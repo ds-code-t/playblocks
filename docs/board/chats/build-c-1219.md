@@ -3,7 +3,7 @@
 status: active
 purpose: Lane C, the tables: phases 2c, 2d, then 8 of the build roadmap (2a and 2b are on main)
 started: 2026-12-19T06:49:50Z
-last seen: 2026-12-19T06:50:12Z
+last seen: 2026-12-19T06:50:58Z
 inbox mark: 2026-12-19T06:49:50Z
 
 ## Log
@@ -19,3 +19,4 @@ inbox mark: 2026-12-19T06:49:50Z
 - 2026-12-19T06:35:34Z ended: Lane C: 2a (the settings table, src/settings) and 2b (defineKind, each kind carries its parts) are on main; plan, open items and the second-pass list are current. Left for the chat that continues: 2c, 2d, then 8. 2c builds on lane A's 3d move of the step-sentence reader out of src/workbench/spec.ts.
 - 2026-12-19T06:49:50Z started: Lane C, the tables: phases 2c, 2d, then 8 of the build roadmap (2a and 2b are on main)
 - 2026-12-19T06:50:12Z claimed phase-2d-workbench-lists
+- 2026-12-19T06:50:58Z claimed phase-8-op-lists
