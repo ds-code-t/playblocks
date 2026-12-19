@@ -7,7 +7,7 @@ import { detectBrowsers } from '../config/index.ts';
 import { data, namedElement } from '../data/index.ts';
 import { outcome } from './outcome.ts';
 import { runSentence } from './run.ts';
-import { setSettings } from './settings.ts';
+import { setSettings } from '../settings/index.ts';
 
 const PAGE = `<table>
   <tr><td><input type="checkbox" aria-label="a1" checked></td><td><input type="checkbox" aria-label="a2" checked></td></tr>

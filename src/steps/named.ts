@@ -19,7 +19,7 @@ import {
 import { getCategory } from '../describe/index.ts';
 import { PbError } from '../registry/index.ts';
 import { flagStep, recordEvent } from '../records/index.ts';
-import { currentSettings } from './settings.ts';
+import { currentSettings } from '../settings/index.ts';
 
 // Each type's definition sets its default value (`defaultValue` in its definition).
 useTypeDefaultValue((type) => getCategory(type)?.defaultValue);

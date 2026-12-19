@@ -12,7 +12,7 @@ import { parseDescription, registerCategory, unregisterCategory } from '../descr
 import { ensurePacks } from './packs.ts';
 import { registerEngine } from './pagequery.ts';
 import { locate, runSentence } from './run.ts';
-import { profile } from './settings.ts';
+import { profile } from '../settings/index.ts';
 
 const CASES = readFileSync(
   join(import.meta.dirname, '../../scripts/fixtures/proglocator/cases.html'),

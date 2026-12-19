@@ -41,7 +41,14 @@ export { defineDefinition, resetDefinition } from './lexicon/index.ts';
 export { defineShortcut, type KeysBySystem, shortcutList } from './steps/index.ts';
 // Profiles: the root profile (the master block, profiles/default/profile.ts), a named profile's
 // file, and a block's own profile, all written profile(...).
-export { type ProfileBlock, type ProfileBodyInput, profile } from './steps/index.ts';
+export {
+  type ProfileBlock,
+  type ProfileBodyInput,
+  profile,
+  type Settings,
+  type SettingsPatch,
+  settingsWithSources,
+} from './settings/index.ts';
 // A settings block of its own: the profile builder's catalog map.
 export { catalogMap, type SettingsBlock } from './data/index.ts';
 // The ledger: a light store tests read and write, shared across runs and machines.
@@ -86,9 +93,6 @@ export {
   throttle,
   screen,
   type ScreenOptions,
-  type Settings,
-  type SettingsPatch,
-  settingsWithSources,
   defineFunction,
   defineStep,
   onFailure,

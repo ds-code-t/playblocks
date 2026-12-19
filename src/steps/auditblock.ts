@@ -15,7 +15,7 @@ import { currentScope, onScopeEnd, type Scope } from '../data/index.ts';
 import { recordEvent } from '../records/index.ts';
 import { runKind } from './hooks.ts';
 import { pauseTrace, resumeTrace } from './recording.ts';
-import { AUDIT_CATEGORIES, type AuditSetting, ownSettings } from './settings.ts';
+import { AUDIT_CATEGORIES, type AuditSetting, ownSettings } from '../settings/index.ts';
 
 type Cat = (typeof AUDIT_CATEGORIES)[number];
 // Lighthouse's timespans measure only these; accessibility and SEO need the snapshot at the end.

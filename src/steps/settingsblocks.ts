@@ -12,7 +12,7 @@ import { join } from 'node:path';
 import { readBlockFile, writeBlockFile } from '../data/index.ts';
 import { PbError } from '../registry/index.ts';
 import { addSecret } from '../template/index.ts';
-import { currentSettings, onCheckServices } from './settings.ts';
+import { currentSettings, onCheckServices } from '../settings/index.ts';
 
 interface SettingsField {
   type: 'text' | 'number' | 'boolean' | string[];

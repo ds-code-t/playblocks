@@ -53,7 +53,7 @@ const lastComposite = new WeakMap<Page, number>();
 async function captureAppeared(ti: TestInfo, page: Page, what: string): Promise<void> {
   if (page.isClosed()) return;
   const { attachScreenshot } = await import('./run.ts');
-  const { currentSettings } = await import('./settings.ts');
+  const { currentSettings } = await import('../settings/index.ts');
   let s: ReturnType<typeof currentSettings> | undefined;
   try {
     s = currentSettings();

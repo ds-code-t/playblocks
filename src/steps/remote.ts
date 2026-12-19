@@ -39,7 +39,7 @@ import {
   fingerprintOf,
 } from '../remote/index.ts';
 import { defineBuiltIn } from '../template/index.ts';
-import { currentSettings, type MachineSetting, runSettings } from './settings.ts';
+import { currentSettings, type MachineSetting, runSettings } from '../settings/index.ts';
 import { registerHealthCheck } from './health.ts';
 import { playblocksVersion } from '../remote/index.ts';
 

@@ -39,7 +39,17 @@ import {
   wantProfileBody,
   writeMasterHeader,
 } from './master.ts';
-import { DEFAULT_TRIGGERS, mergeTriggers, type Triggers } from './triggers.ts';
+import {
+  DEFAULT_TRIGGERS,
+  HOOK_MOMENTS,
+  type HealthItem,
+  type HookItem,
+  type Hooks,
+  type HooksPatch,
+  mergeHooks,
+  mergeTriggers,
+  type Triggers,
+} from './whenever.ts';
 
 /** When a joiner drops focus: never, only after text fields and text areas, or after any page interaction. */
 type FocusRule = 'never' | 'text' | 'any';
@@ -366,7 +376,7 @@ interface RevealPermissions {
   resize: boolean;
 }
 
-export const REVEAL_DEFAULTS: RevealPermissions = {
+const REVEAL_DEFAULTS: RevealPermissions = {
   scroll: true,
   expand: false,
   open: false,
@@ -395,51 +405,6 @@ export interface AuditSetting {
 }
 export const AUDIT_CATEGORIES = ['performance', 'accessibility', 'best-practices', 'seo'] as const;
 
-/** The four moments a hook can run at. */
-const HOOK_MOMENTS = ['beforePhrase', 'afterPhrase', 'beforeStep', 'afterStep'] as const;
-export type HookMoment = (typeof HOOK_MOMENTS)[number];
-
-/** One hook item: a built-in action (do), or a sentence to run (step, or run "<flow>"). */
-/** One whenever row on a moment: a step to run (a row's own), or one of PlayBlocks' built-in items. */
-export interface HookItem {
-  do?: string;
-  step?: string;
-  when?: {
-    position?: 'first' | 'last' | 'only' | 'any';
-    verbs?: string[];
-    kinds?: ('page' | 'element' | 'check' | 'wait')[];
-    status?: 'passed' | 'failed';
-  };
-  /** A default row that is off until a block switches it on (whenever: { name: 'on' }). */
-  off?: true;
-}
-
-/** One health check as a block attaches it (built-in by name, or the project's own). */
-export interface HealthItem {
-  /** A built-in check: network, browsers, versions, machines. */
-  check?: string;
-  /** Or: this address answers (with this status; any 2xx or 3xx by default). */
-  url?: string;
-  status?: number;
-  /** Or: this named service call answers without an error. */
-  call?: string;
-  /** Or (below the master block): this step works. */
-  step?: string;
-  /** What a failing check does: warn (default) or stop the run (or the test, below the master block). */
-  onFail?: 'warn' | 'stop';
-  /** When, on the master block: start, launch (default), end. */
-  at?: ('start' | 'launch' | 'end')[];
-  /** At the end: run only when these signals were hit at least this often in the run. */
-  ifSignals?: Record<string, number>;
-  /** For people and agents: what a failure means. */
-  about?: string;
-}
-
-/** Hooks by moment, each a map of named items; 'off' switches an inherited item off. */
-type Hooks = Partial<Record<HookMoment, Record<string, HookItem | 'off'>>>;
-/** Hooks as a block sets them: also inherit: false to start a moment empty. */
-export type HooksPatch = Partial<Record<HookMoment, Record<string, HookItem | 'off' | boolean>>>;
-
 /** Part of the settings, as a project, test, flow, block or step sets them. */
 export type SettingsPatch = Partial<
   Omit<
@@ -464,44 +429,6 @@ export type SettingsPatch = Partial<
   focus?: Partial<Settings['focus']>;
   reveal?: Partial<RevealPermissions>;
   hooks?: HooksPatch;
-};
-
-/**
- * PlayBlocks' default whenever rows, by name: what each is and how it reads as a whenever line.
- * Their definitions are the default hooks and triggers below; a block switches one by its name.
- */
-export const DEFAULT_ROWS: Record<string, { about: string; example: string }> = {
-  screenshot: {
-    about:
-      'A screenshot after each page interaction (a phrase that navigates, clicks or types), captioned "after: <phrase>". On by default.',
-    example: "whenever: { screenshot: 'off' }",
-  },
-  'freeze page': {
-    about: 'A frozen copy of the page before each element action, for picture mode. On by default.',
-    example: "whenever: { 'freeze page': 'off' }",
-  },
-  'loop limit': {
-    about:
-      'Stops a loop that runs too long: more than 1000 passes or 10 minutes fails the step. On by default.',
-    example: "whenever: { 'loop limit': 'off' }",
-  },
-  'wait for loading': {
-    about: 'Waits for loading to finish (the Loading element type) before each phrase. Off by default.',
-    example: "whenever: { 'wait for loading': 'on' }",
-  },
-  'accessibility snapshot': {
-    about: 'The page as a screen reader sees it, attached as text after each step. Off by default.',
-    example: "whenever: { 'accessibility snapshot': 'on' }",
-  },
-  'audit snapshot': {
-    about:
-      "A Lighthouse snapshot of the page after each step, in the test's audit report. Workbench runs only; off by default.",
-    example: "whenever: { 'audit snapshot': 'on' }",
-  },
-  pause: {
-    about: 'Stops after each step like a breakpoint until Continue. Workbench runs only; off by default.',
-    example: "whenever: { pause: 'on' }",
-  },
 };
 
 export const SETTINGS_DEFAULTS: Settings = {
@@ -1574,27 +1501,6 @@ function checkHealth(v: unknown, where: string): void {
       if (![...HEALTH_KINDS, 'status', 'onFail', 'at', 'ifSignals', 'about'].includes(k))
         throw new PbError('E_INPUT', `health check "${name}" in ${where}: unknown part "${k}"`);
   }
-}
-
-/** Merge hooks by name: a patch adds items, merges into an inherited item of the same name, switches one off, or starts a moment empty. */
-function mergeHooks(into: Hooks, p: HooksPatch | undefined): Hooks {
-  if (!p) return into;
-  const out: Hooks = { ...into };
-  for (const m of HOOK_MOMENTS) {
-    const patch = p[m];
-    if (!patch) continue;
-    const base: Record<string, HookItem | 'off'> = patch.inherit === false ? {} : { ...(into[m] ?? {}) };
-    for (const [name, it] of Object.entries(patch)) {
-      if (name === 'inherit') continue;
-      if (it === 'off' || it === false) base[name] = 'off';
-      else if (it && typeof it === 'object') {
-        const had = base[name];
-        base[name] = had && had !== 'off' ? { ...had, ...it } : { ...it };
-      }
-    }
-    out[m] = base;
-  }
-  return out;
 }
 
 function merge(into: Settings, p: SettingsPatch | undefined): Settings {

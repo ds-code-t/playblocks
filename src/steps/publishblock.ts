@@ -4,7 +4,7 @@
 // complete. The local dashboard is rebuilt at the run's end when localDashboard is on.
 import type { Scope } from '../data/index.ts';
 import { recordEvent } from '../records/index.ts';
-import { currentSettings, type PublishSetting } from './settings.ts';
+import { currentSettings, type PublishSetting } from '../settings/index.ts';
 
 /** A publish setting as a target and its token's variable, or nothing when it is off. */
 function publishTarget(v: PublishSetting | undefined): { to: string; token?: string } | undefined {

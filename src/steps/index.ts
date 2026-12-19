@@ -34,27 +34,6 @@ export {
   type StepIndex,
   writeFrozen,
 } from './frozen.ts';
-export {
-  checkSettings,
-  currentSettings,
-  diagnosisMay,
-  LAUNCH_ENV,
-  launchRows,
-  SETTINGS_DEFAULTS,
-  type Settings,
-  type SettingsPatch,
-  profile,
-  settingsWithSources,
-} from './settings.ts';
-export {
-  addWheneverLine,
-  MASTER_FILE,
-  masterPath,
-  type ProfileBlock,
-  type ProfileBodyInput,
-  readMaster,
-  writeMasterHeader,
-} from './master.ts';
 export { serviceSettings, writeSecretField, writeSettingsBlock } from './settingsblocks.ts';
 export { checkClip } from './clips.ts';
 export {

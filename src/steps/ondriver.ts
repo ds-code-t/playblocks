@@ -26,7 +26,7 @@ import {
   type SNode,
   type SourceRecord,
 } from '../snapshot/index.ts';
-import { currentSettings } from './settings.ts';
+import { currentSettings } from '../settings/index.ts';
 import { identityFallback, trustedKeys, warnIfDistrusted } from './profiles.ts';
 
 /** The attributes an identity may rest on here: the usual ones, with the profile's trust. */

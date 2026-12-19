@@ -17,70 +17,7 @@
 import type { Page, TestInfo } from '@playwright/test';
 import { currentScope, type Scope } from '../data/index.ts';
 import { effectiveSignals, recordEvent, textMatcher } from '../records/index.ts';
-import type { HookItem } from './settings.ts';
-
-const TRIGGER_ON = [
-  'url change',
-  'page load',
-  'page change',
-  'every',
-  'step time',
-  'test time',
-  'loop',
-  'signal',
-  // The page is blocked: a dialog that freezes it (alert,
-  // confirm, prompt, "leave this page?"). It fires the moment one opens, not at a safe point: the
-  // page answers nothing until then. Its step is the answer: accept, dismiss or answer "…" to the Dialog.
-  'page blocked',
-] as const;
-type TriggerOn = (typeof TRIGGER_ON)[number];
-
-export interface TriggerItem extends HookItem {
-  on: TriggerOn;
-  /** every: how often, in seconds. */
-  seconds?: number;
-  /** Fire at most once (per test). */
-  once?: boolean;
-  /** At least this many ms between firings. */
-  gap?: number;
-  /** Start checking only this many ms after the test started. */
-  delay?: number;
-  /** step time, test time: the limit in ms. loop: the time limit of one loop, in ms. */
-  over?: number;
-  /** loop: the most passes of one loop. */
-  passes?: number;
-  /** step time, test time, loop: what follows when the limit is reached. */
-  onLimit?: 'fail' | 'end step';
-  /** With onLimit: end step, a sentence to run after the step is stopped. */
-  cleanup?: string;
-  /** signal: the signal it reacts to; it pays for checking it live, after each step, on the text the page shows. */
-  signal?: string;
-}
-
-export type Triggers = Record<string, TriggerItem | 'off'>;
-
-/** PlayBlocks' default whenever row that is not on a moment (DEFAULT_ROWS says what it is). */
-export const DEFAULT_TRIGGERS: Triggers = {
-  'loop limit': {
-    on: 'loop',
-    passes: 1000,
-    over: 10 * 60_000,
-    onLimit: 'fail',
-  },
-};
-
-/** Merge triggers by name, as hooks merge: add, merge into an inherited one, or switch one off. */
-export function mergeTriggers(into: Triggers, p: Triggers | undefined): Triggers {
-  if (!p) return into;
-  const out: Triggers = { ...into };
-  for (const [name, it] of Object.entries(p)) {
-    const had = out[name];
-    out[name] = it !== 'off' && had && had !== 'off' ? { ...had, ...it } : it;
-  }
-  return out;
-}
-
-// ---------- at run time ----------
+import type { TriggerItem, Triggers } from '../settings/index.ts';
 
 interface State {
   fired: number;
@@ -252,7 +189,7 @@ export async function fireTriggersAt(
         break;
       case 'signal': {
         if (point !== 'step' || !item.signal || !kit.page || kit.page.isClosed()) break;
-        const { currentSettings } = await import('./settings.ts');
+        const { currentSettings } = await import('../settings/index.ts');
         const def = effectiveSignals(currentSettings().signals)[item.signal];
         const pats = def?.on.text ?? [];
         if (!pats.length) break;

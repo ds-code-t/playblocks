@@ -8,7 +8,7 @@ import type { FullConfig } from '@playwright/test';
 import { checkTreeNames } from '../data/index.ts';
 import { newLaunchId, RESULTS_DIR } from '../records/index.ts';
 import { healthLine, type HealthResult, runHealth } from './health.ts';
-import { launchNameOf, runSettings } from './settings.ts';
+import { launchNameOf, runSettings } from '../settings/index.ts';
 import { recoverInterrupted } from './runrecover.ts';
 import { prepareRunForMachines } from './remote.ts';
 

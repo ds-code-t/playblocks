@@ -136,7 +136,7 @@ test('a closed tab: fails at once with the tab to select, or selects it when rev
   const browser = await chromium.launch({
     channel: ch && ch.channel !== 'chromium' ? ch.channel : undefined,
   });
-  const { profile } = await import('./settings.ts');
+  const { profile } = await import('../settings/index.ts');
   try {
     const page = await browser.newPage();
     await page.setContent(`<div role="tablist">

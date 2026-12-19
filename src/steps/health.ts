@@ -17,7 +17,7 @@ import {
   readSystemProxy,
 } from '../config/index.ts';
 import { PbError } from '../registry/index.ts';
-import type { HealthItem } from './settings.ts';
+import type { HealthItem } from '../settings/index.ts';
 
 type Moment = 'start' | 'launch' | 'end' | 'before';
 

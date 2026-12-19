@@ -12,7 +12,7 @@ import {
   runSummary,
   signalCounts,
 } from './health.ts';
-import { checkSettings, SETTINGS_DEFAULTS } from './settings.ts';
+import { checkSettings, SETTINGS_DEFAULTS } from '../settings/index.ts';
 
 test('health checks: built in by default, one registry, pass, warn or stop', async (t) => {
   const root = tempDir(t, 'pb-health-');

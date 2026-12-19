@@ -54,7 +54,7 @@ import { checkTypeTags } from './tags.ts';
 import { recordEvent, tagTest } from '../records/index.ts';
 import { readBlockFile, writeBlockFile } from '../data/index.ts';
 import { resolve } from '../template/index.ts';
-import { checkSettings, currentSettings, splitProfile } from './settings.ts';
+import { checkSettings, currentSettings, splitProfile } from '../settings/index.ts';
 import { ENTRY_SECTIONS, lazyModule, PbError } from '../registry/index.ts';
 import { toPosix } from '../paths/index.ts';
 

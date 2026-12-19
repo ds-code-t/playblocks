@@ -13,7 +13,7 @@ import {
   writeSecretField,
   writeSettingsBlock,
 } from './settingsblocks.ts';
-import { checkSettings } from './settings.ts';
+import { checkSettings } from '../settings/index.ts';
 
 test('a service defined in the root profile: defaults, secrets from the environment (masked), never in a file', (t) => {
   const dir = tempDir(t, 'pb-sblocks-');

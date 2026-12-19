@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { agentConfig, maskConsole } from './reportportal.ts';
-import { checkSettings, envLayer } from './settings.ts';
+import { checkSettings, envLayer } from '../settings/index.ts';
 
 test('the agent gets every option, the key from the named secret, the launch name and steps on', () => {
   const r = agentConfig(

@@ -205,7 +205,7 @@ test('the grammar keeps the older meanings: margins, value lists, option modes, 
 test("a block's own profile that changes words: its steps read with them, proved first; outside it they do not", async () => {
   const { withScope } = await import('../data/index.ts');
   const { parseSentence } = await import('./grammar.ts');
-  const { profile } = await import('./settings.ts');
+  const { profile } = await import('../settings/index.ts');
   const line = 'ensure the "Case" Row is archived';
   withScope('test', 'archive', () => {
     profile({ grammar: { words: [{ key: 'archived', kind: 'state', about: 'Moved to the archive.' }] } });

@@ -113,7 +113,7 @@ test('human mode names only what a person sees', async () => {
 });
 
 test('visible means a person can see and read it: the 4 px and contrast floors as settings, the same in both modes', async (t) => {
-  const { profile } = await import('./settings.ts');
+  const { profile } = await import('../settings/index.ts');
   const ch = detectBrowsers()[0];
   const browser = await chromium.launch({
     channel: ch && ch.channel !== 'chromium' ? ch.channel : undefined,

@@ -1930,7 +1930,7 @@
   // block, a repeat, a step). It stays out of the way until opened: from the toolbar for the
   // project, from a block's menu for that block. Inherited values show faintly with their source.
   const SETTINGS_BLOCKS = ['pb_log', 'pb_repeat', 'pb_line', 'pb_step', 'pb_run'];
-  // The settings panel's rows: the program's (SETTING_ROWS in src/steps/settings.ts), from the schema.
+  // The settings panel's rows: the program's (src/settings), from the schema.
   const SETTING_ROWS = () => window.pbSchema?.settingRows ?? [];
 
   // Each setting's area, for the profile's Definitions tab (the headline settings are its Main area).

@@ -52,16 +52,12 @@ import {
   withFailureSlot,
   writeSentence,
   writeStep,
-  checkSettings,
-  LAUNCH_ENV,
-  launchRows,
   itReachProblems,
   handsDownSubject,
   unsureFormProblems,
   readPieces,
   stepEngine,
   underTheHood,
-  currentSettings,
   ensureProfile,
 } from '../steps/index.ts';
 import { setWorkbenchLaunch, type WorkbenchLaunch, workbenchLaunch } from '../config/index.ts';
@@ -257,6 +253,7 @@ import {
 } from './wbguide.ts';
 import { makeCall, makeFlow, makeTest, type SeenRequest, type StepValue, stepValues } from './makeinto.ts';
 import { relativePosix, toPosix } from '../paths/index.ts';
+import { checkSettings, LAUNCH_ENV, launchRows, currentSettings } from '../settings/index.ts';
 
 const SPEC_READ: OpTags = { input: ['control'], view: ['full'], on: ['cli', 'mcp', 'gui'], effect: 'read' };
 const SPEC_WRITE: OpTags = { ...SPEC_READ, effect: 'write' };

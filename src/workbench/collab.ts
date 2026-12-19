@@ -7,10 +7,11 @@ import { basename, dirname, join } from 'node:path';
 import { Hub, type HubEvent, type Session, type SessionManager } from '../agent/index.ts';
 import { shot } from '../driver-browser/index.ts';
 import { invokeActor, invokeSurface, PbError } from '../registry/index.ts';
-import { currentSettings, notePersonInput } from '../steps/index.ts';
+import { notePersonInput } from '../steps/index.ts';
 import { type Identity, identityOf, query, replay, type Snapshot, type SNode } from '../snapshot/index.ts';
 import { type FrameAt, FrameWorlds } from './frameworld.ts';
 import { installOverlay } from './overlay.ts';
+import { currentSettings } from '../settings/index.ts';
 
 /** Floating UI, vendored for overlay placements (see scripts/vendor.ts). */
 /** Largest chat attachment, in bytes (attachments are sent inline to every page). */

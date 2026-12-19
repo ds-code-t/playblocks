@@ -9,6 +9,7 @@
       "records",
       "calls",
       "steps",
+      "settings",
       "describe",
       "select",
       "lexicon"
@@ -53,6 +54,7 @@
       "dashboard",
       "workbench",
       "steps",
+      "settings",
       "sandbox",
       "search",
       "remote",
@@ -117,6 +119,7 @@
       "dashboard",
       "record-tools",
       "steps",
+      "settings",
       "select",
       "watch",
       "records",
@@ -151,6 +154,7 @@
       "driver-browser",
       "snapshot",
       "steps",
+      "settings",
       "config",
       "data",
       "template",
@@ -158,6 +162,21 @@
       "lexicon",
       "describe",
       "paths",
+      "backbone"
+    ]
+  },
+  "settings": {
+    "side": "library",
+    "deps": [
+      "registry",
+      "config",
+      "data",
+      "template",
+      "records",
+      "calls",
+      "snapshot",
+      "describe",
+      "lexicon",
       "backbone"
     ]
   },
@@ -182,7 +201,8 @@
       "remote",
       "lexicon",
       "backbone",
-      "paths"
+      "paths",
+      "settings"
     ]
   },
   "search-core": {

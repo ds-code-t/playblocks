@@ -31,7 +31,7 @@ import { PbError } from '../registry/index.ts';
 import { recordEvent } from '../records/index.ts';
 import { maskText } from '../template/index.ts';
 import { getTestScope } from '../data/index.ts';
-import { currentSettings, diagnosisMay } from './settings.ts';
+import { currentSettings, diagnosisMay } from '../settings/index.ts';
 import { fullAxTree } from './axtree.ts';
 import { checkCopy } from './copycheck.ts';
 

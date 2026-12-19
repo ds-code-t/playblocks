@@ -14,7 +14,7 @@ import { recordEvent } from '../records/index.ts';
 import { PbError } from '../registry/index.ts';
 import { defineBuiltIn } from '../template/index.ts';
 import { auditSnapshot } from './auditblock.ts';
-import { currentSettings, type HookItem, type HookMoment, rowsInForce } from './settings.ts';
+import { currentSettings, type HookItem, type HookMoment, rowsInForce } from '../settings/index.ts';
 
 /** "workbench" for every run the Workbench starts (sandbox or not); "plain" for everything else. */
 export function runKind(): 'workbench' | 'plain' {

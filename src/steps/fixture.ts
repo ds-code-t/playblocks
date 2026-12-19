@@ -37,9 +37,9 @@ import { runAfterTest } from './pacing.ts';
 import { finishWatch, watchPage } from './watching.ts';
 import { finishRecording } from './recording.ts';
 import { finishAudits } from './auditblock.ts';
-import { runMasterBody } from './master.ts';
+import { runMasterBody } from '../settings/index.ts';
 import { releaseTestLocks } from './lock.ts';
-import { currentSettings, triggersInForce } from './settings.ts';
+import { currentSettings, triggersInForce } from '../settings/index.ts';
 import { closeMachineClients, remoteConnectOptions, remoteTestEnd, remoteTestStart } from './remote.ts';
 import {
   triggerTestEnd,

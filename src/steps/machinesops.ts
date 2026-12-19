@@ -20,9 +20,9 @@ import {
   updateMachinesState,
 } from '../remote/index.ts';
 import { desktopReport } from './desktopscan.ts';
-import { readMaster } from './master.ts';
+import { readMaster } from '../settings/index.ts';
 import { machineList } from './remote.ts';
-import { checkSettings, type MachineSetting, runSettings, writeMasterSettings } from './settings.ts';
+import { checkSettings, type MachineSetting, runSettings, writeMasterSettings } from '../settings/index.ts';
 
 const READ = { input: ['control'], view: ['full'], on: ['cli', 'mcp', 'gui'], effect: 'read' } as const;
 const WRITE = { ...READ, effect: 'write' } as const;

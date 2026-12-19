@@ -12,7 +12,7 @@
 // by name, title, order, or by who opened it ("in Alice's Browser"), but nothing requires that.
 import { VALUE_PARTS } from '../lexicon/index.ts';
 import { playwrightProxy } from '../config/index.ts';
-import { currentSettings } from './settings.ts';
+import { currentSettings } from '../settings/index.ts';
 import { closeSync, mkdirSync, openSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 import type {

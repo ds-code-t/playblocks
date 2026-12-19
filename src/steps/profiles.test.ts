@@ -8,7 +8,8 @@ import { test } from 'node:test';
 import YAML from 'yaml';
 import { tempDir } from '../../scripts/testkit.ts';
 import { readBlockFile, writeBlockFile } from '../data/index.ts';
-import { catalogKeys, resetCatalog } from '../data/index.ts';
+import { catalogKeys, resetCatalog, withScope } from '../data/index.ts';
+import { profile, rowsInForce, settingsWithSources } from '../settings/index.ts';
 import { getCategory } from '../describe/index.ts';
 import { profileIncludeOp, profileListOp, profileLocaleOp, profileSettleOp, profileShowOp } from './ops.ts';
 import { ensureProfile, type LearnedLike } from './profiles.ts';
@@ -387,4 +388,46 @@ test("a nested profile's effective view names the profile that defines each type
   const from = (k: string) => v.entries.find((e) => e.section === 'types' && e.key.toLowerCase() === k)?.from;
   assert.equal(from('field'), 'Pega');
   assert.equal(from('claim card'), 'Pega/Claims');
+});
+
+test("a named profile's body runs where it is switched on: its standalone whenever lines reach there", async (t) => {
+  const dir = tempDir(t, 'pb-namedbody-');
+  const was = process.cwd();
+  process.chdir(dir);
+  t.after(() => process.chdir(was));
+  const { addWheneverLine, profileRows } = await import('../settings/index.ts');
+  const { pb } = await import('./run.ts');
+  const { parseSentence } = await import('./grammar.ts');
+  mkdirSync(join(dir, 'profiles', 'Pega'), { recursive: true });
+  writeFileSync(
+    join(dir, 'profiles', 'Pega', 'profile.ts'),
+    "import { profile } from 'playblocks';\nexport default profile({ stepPause: 5 });\n",
+  );
+  assert.equal(addWheneverLine(dir, 'Pega', 'whenever a step ends, log "pega"'), 'profiles/Pega/profile.ts');
+  const text = readFileSync(join(dir, 'profiles', 'Pega', 'profile.ts'), 'utf8');
+  assert.match(text, /import \{ pb, profile \} from 'playblocks';/);
+  assert.match(
+    text,
+    /export default profile\(\{ stepPause: 5 \}, async \(\) => \{\n {2}await pb\("whenever a step ends, log \\"pega\\""\);\n\}\);/,
+  );
+  assert.deepEqual(
+    profileRows(dir, 'Pega', (l) => parseSentence(l).actions[0]?.whenever).map(
+      (r) => (r as { step: string }).step,
+    ),
+    ['log "pega"'],
+  );
+  // A unit test has no installed package: the file imports PlayBlocks from its source here.
+  const { pathToFileURL } = await import('node:url');
+  writeFileSync(
+    join(dir, 'profiles', 'Pega', 'profile.ts'),
+    text.replace("'playblocks'", `'${pathToFileURL(join(import.meta.dirname, '..', 'index.ts')).href}'`),
+  );
+  await withScope('test', 'pega', async () => {
+    profile('Pega');
+    await pb('save "x" as "y"');
+    const names = Object.values(rowsInForce(settingsWithSources().settings).hooks).flatMap((m) =>
+      Object.keys(m ?? {}),
+    );
+    assert.ok(names.includes('whenever a step ends, log "pega"'), names.join(', '));
+  });
 });

@@ -7,7 +7,7 @@ import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from '
 import { hostname } from 'node:os';
 import { dirname, join } from 'node:path';
 import { closeLedgerFile, LEDGER_DIR } from './ledger.ts';
-import { runSettings } from './settings.ts';
+import { runSettings } from '../settings/index.ts';
 
 /** Whether a process is still running (on this machine). */
 function alive(pid: number | undefined): boolean {

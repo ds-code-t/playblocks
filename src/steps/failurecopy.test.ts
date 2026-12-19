@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { Page } from '@playwright/test';
 import { compositeAt, failureCopyOf } from './failurecopy.ts';
-import { SETTINGS_DEFAULTS } from './settings.ts';
+import { SETTINGS_DEFAULTS } from '../settings/index.ts';
 
 test('failureDiagnosis: on by default with a 3 s budget; off; or a budget and a cut (G38)', () => {
   assert.equal(SETTINGS_DEFAULTS.failureDiagnosis, 'on');
@@ -16,16 +16,16 @@ test('composite: the step recipe by default, an ordinary setting', () => {
 });
 
 test('visibility and reveal: settings with defaults, set one part at a time', async () => {
-  const { checkSettings, REVEAL_DEFAULTS } = await import('./settings.ts');
+  const { checkSettings } = await import('../settings/index.ts');
   assert.equal(SETTINGS_DEFAULTS.visibility.opacity, 0.05);
-  assert.equal(REVEAL_DEFAULTS.scroll, true);
-  assert.equal(REVEAL_DEFAULTS.expand, false);
+  assert.equal(SETTINGS_DEFAULTS.reveal.scroll, true);
+  assert.equal(SETTINGS_DEFAULTS.reveal.expand, false);
   assert.throws(() => checkSettings({ visibility: { opacity: 'low' } }, 'a test'), /visibility.opacity/);
   assert.throws(() => checkSettings({ reveal: { teleport: true } }, 'a test'), /reveal.teleport/);
 });
 
 test('failureDiagnosis is checked; an unknown setting name is refused', async () => {
-  const { checkSettings, settingsWithSources } = await import('./settings.ts');
+  const { checkSettings, settingsWithSources } = await import('../settings/index.ts');
   assert.deepEqual(checkSettings({ failureDiagnosis: 'off' }, 'a test'), { failureDiagnosis: 'off' });
   assert.throws(() => checkSettings({ failureCopy: 'off' }, 'a test'), /unknown setting/);
   assert.throws(() => checkSettings({ failureDiagnosis: 'maybe' }, 'a test'), /on, off or/);

@@ -9,8 +9,8 @@
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { defineOp, type OpDef, PbError } from '../registry/index.ts';
-import { MASTER_FILE, masterPath, writeMasterHeader } from '../steps/index.ts';
 import { loadRegistry } from './catalog.ts';
+import { MASTER_FILE, masterPath, writeMasterHeader } from '../settings/index.ts';
 
 /** The guide's folder in the package (the same from src/cli and dist/cli). */
 export const GUIDE_DIR = join(import.meta.dirname, '..', '..', 'guide');

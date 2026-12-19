@@ -6,7 +6,7 @@ import { recordEvent } from '../records/index.ts';
 import { resolve } from '../template/index.ts';
 import { parseSentence } from './grammar.ts';
 import { onPageBlocked } from './session.ts';
-import type { TriggerItem } from './triggers.ts';
+import type { TriggerItem } from '../settings/index.ts';
 
 /** The answer a "page blocked" trigger gives: its step read as one dialog phrase. */
 export function dialogAnswerOf(

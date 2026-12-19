@@ -82,7 +82,7 @@ test('a driver without an overlay (Mac, Linux) cannot choose it; a browser sessi
 });
 
 test('the desktopGuide setting is inherited (here from the environment layer); guide.mode chooses per session', async (t) => {
-  const { checkSettings } = await import('../steps/index.ts');
+  const { checkSettings } = await import('../settings/index.ts');
   const { guideMode } = await import('./ops.ts');
   assert.deepEqual(checkSettings({ desktopGuide: 'overlay' }, 'the master block'), {
     desktopGuide: 'overlay',

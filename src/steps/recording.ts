@@ -15,7 +15,7 @@ import { join } from 'node:path';
 import { gzipSync } from 'node:zlib';
 import type { CDPSession, Locator, Page, TestInfo } from '@playwright/test';
 import { durationMs, maskText } from '../template/index.ts';
-import { currentSettings, type DiagnosisLevel, type DiagnosisSetting } from './settings.ts';
+import { currentSettings, type DiagnosisLevel, type DiagnosisSetting } from '../settings/index.ts';
 
 const RANK: Record<DiagnosisLevel, number> = { off: 0, light: 1, full: 2 };
 

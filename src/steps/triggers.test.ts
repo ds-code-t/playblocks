@@ -3,18 +3,17 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Scope } from '../data/index.ts';
 import {
-  DEFAULT_TRIGGERS,
   fireTriggersAt,
-  mergeTriggers,
   stopIfTold,
   triggerTestEnd,
   triggerTestStart,
   unwatchStep,
   watchStep,
 } from './triggers.ts';
+import { mergeTriggers, SETTINGS_DEFAULTS } from '../settings/index.ts';
 
 test('triggers merge by name: add, merge into an inherited one, switch off', () => {
-  const m = mergeTriggers(DEFAULT_TRIGGERS, {
+  const m = mergeTriggers(SETTINGS_DEFAULTS.triggers, {
     'loop limit': { on: 'loop', passes: 5 },
     mine: { on: 'url change', step: 'x' },
   });

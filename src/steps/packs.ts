@@ -7,7 +7,7 @@
 import type { Page } from '@playwright/test';
 import { countMarkers, PACKS, packsOn, setPackTypes } from '../describe/index.ts';
 import { recordEvent } from '../records/index.ts';
-import { currentSettings } from './settings.ts';
+import { currentSettings } from '../settings/index.ts';
 
 const seen = new WeakMap<Page, string>();
 const watched = new WeakSet<Page>();

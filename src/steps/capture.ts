@@ -7,7 +7,7 @@
 import type { Page } from '@playwright/test';
 import type { BrowserDriver } from '../driver-browser/index.ts';
 import { type Recipe, recipeOf, type SnapshotFile, THRESHOLDS } from '../snapshot/index.ts';
-import { currentSettings } from './settings.ts';
+import { currentSettings } from '../settings/index.ts';
 import { recordEvent } from '../records/index.ts';
 
 /** How long an unchanged capture is reused (ms). */

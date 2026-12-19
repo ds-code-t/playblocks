@@ -20,14 +20,13 @@ import { join } from 'node:path';
 import { defaultConfig } from '../config/index.ts';
 import { WORDS } from '../backbone/index.ts';
 import {
-  addWheneverLine,
-  readMaster,
   parseSentence,
   profileSettings,
   secretFieldKey,
   writeSecretField,
   writeSettingsBlock,
 } from '../steps/index.ts';
+import { addWheneverLine, readMaster } from '../settings/index.ts';
 
 const READ = { input: ['control'], view: ['full'], on: ['cli', 'mcp', 'gui'], effect: 'read' } as const;
 const WRITE = { input: ['control'], view: ['full'], on: ['cli', 'mcp', 'gui'], effect: 'write' } as const;

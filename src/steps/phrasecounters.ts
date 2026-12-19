@@ -4,7 +4,7 @@
 // DevTools session for this. Chromium only; another browser records none.
 import type { CDPSession, Page } from '@playwright/test';
 import { counterDelta, readSample, type StepCounters } from '../watch/index.ts';
-import { currentSettings } from './settings.ts';
+import { currentSettings } from '../settings/index.ts';
 
 const sessions = new WeakMap<Page, { client: CDPSession; ready: { on: boolean } }>();
 

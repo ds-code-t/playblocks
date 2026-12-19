@@ -26,8 +26,8 @@ import { BUILT_IN_PROGRAMS } from './apps.ts';
 import { BUILTIN_CAUSES } from './causes.ts';
 import { GRAMMAR_FILE, profileGrammarFile, stepDefinitions } from './core.ts';
 import { PROFILES_DIR, profileSettings, readProfileFolder } from './profiles.ts';
-import { MASTER_FILE, readMaster } from './master.ts';
-import { DEFAULT_ROWS, SETTINGS_DEFS } from './settings.ts';
+import { MASTER_FILE, readMaster } from '../settings/index.ts';
+import { DEFAULT_ROWS, SETTINGS_DEFS } from '../settings/index.ts';
 import { settingsBlocks } from './settingsblocks.ts';
 import { toPosix } from '../paths/index.ts';
 
@@ -37,7 +37,7 @@ const FILES = {
   catalog: 'src/describe/catalog.ts',
   packs: 'src/describe/packs.ts',
   valueTypes: 'src/lexicon/valuetypes.ts',
-  settings: 'src/steps/settings.ts',
+  settings: 'src/settings/settings.ts',
   signals: 'src/records/signals.ts',
   services: 'src/steps/settingsblocks.ts',
   secretFields: 'src/driver/secret.ts',

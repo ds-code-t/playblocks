@@ -23,7 +23,7 @@ import { type PictureIn, type PictureMode, type PictureOut, PicturePolicy } from
 import { addSecret, readSecret } from '../template/index.ts';
 import { RP_PICTURES_ANNOTATION } from './rpannotation.ts';
 import { rootOf } from './runsetup.ts';
-import { launchNameOf, type ReportPortalSetting, runSettings } from './settings.ts';
+import { launchNameOf, type ReportPortalSetting, runSettings } from '../settings/index.ts';
 
 const RP_AGENT = '@reportportal/agent-js-playwright';
 const RP_KEY_SECRET = 'reportPortalApiKey';

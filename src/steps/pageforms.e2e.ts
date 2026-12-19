@@ -71,7 +71,7 @@ test('an unknown type name goes through Custom *: tried as a custom tag, noted u
 test('comparison modifiers on a page: loosely per comparison, the comparison setting, a profile override of verify noted', async (t) => {
   const { browser, page } = await open('<table><tr><td>Order DONE</td></tr></table>');
   t.after(() => browser.close());
-  const { setSettings } = await import('./settings.ts');
+  const { setSettings } = await import('../settings/index.ts');
   const { currentScope } = await import('../data/index.ts');
   const { defineDefinition, resetDefinitions } = await import('../lexicon/index.ts');
   const ok = (s: string) => runSentence(page, s, { timeout: 300 });

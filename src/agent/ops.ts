@@ -1,5 +1,5 @@
 // Agent operations over live sessions. Each is defined once and tagged; surfaces filter.
-import { diagnosisMay, hasPicture, locateOn, revealOn } from '../steps/index.ts';
+import { hasPicture, locateOn, revealOn } from '../steps/index.ts';
 import { sessionHost } from './drivestep.ts';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, join, relative, resolve } from 'node:path';
@@ -34,6 +34,7 @@ import {
   type SNode,
 } from '../snapshot/index.ts';
 import { dialogLine, type Session, type SessionManager } from './sessions.ts';
+import { diagnosisMay } from '../settings/index.ts';
 
 const HUMAN_READ: OpTags = {
   input: ['human', 'control'],

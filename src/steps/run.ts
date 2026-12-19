@@ -162,8 +162,8 @@ import {
   takeRows,
   useProfile,
   triggersInForce,
-} from './settings.ts';
-import { runProfileBodies } from './master.ts';
+} from '../settings/index.ts';
+import { runProfileBodies } from '../settings/index.ts';
 import { answerWhileBlock } from './blocked.ts';
 import { keepSoftCopy, noteFailedTarget } from './failurecopy.ts';
 import { inBackground, markRunning, waitForState } from './background.ts';
@@ -231,9 +231,8 @@ import {
   unwatchStep,
   watchLoads,
   watchStep as watchTriggers,
-  type TriggerItem,
-  type Triggers,
 } from './triggers.ts';
+import type { TriggerItem, Triggers } from '../settings/index.ts';
 import {
   failureSlot,
   listOf,

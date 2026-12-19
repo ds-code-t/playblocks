@@ -170,7 +170,7 @@ test('each state gives the same answer as a filter and as a check', async () => 
 test('Main Area, look everywhere, built-in profiles per frame', async () => {
   const browser = await launch();
   const { ensurePacks, packsNow, profilesPerFrame } = await import('./packs.ts');
-  const { profile } = await import('./settings.ts');
+  const { profile } = await import('../settings/index.ts');
   try {
     const page = await browser.newPage();
     const ok = (s: string) => runSentence(page, s, { timeout: 1500 });

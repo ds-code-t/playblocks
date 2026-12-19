@@ -10,9 +10,10 @@
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { defineOp, PbError } from '../registry/index.ts';
-import { parseSentence, PHRASES, SETTINGS_DEFAULTS, type StepAction } from '../steps/index.ts';
+import { parseSentence, PHRASES, type StepAction } from '../steps/index.ts';
 import { loadRegistry } from './catalog.ts';
 import { relativePosix } from '../paths/index.ts';
+import { SETTINGS_DEFAULTS } from '../settings/index.ts';
 
 type Place = 'consumer' | 'workbench' | 'other';
 

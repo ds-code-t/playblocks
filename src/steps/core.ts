@@ -36,7 +36,7 @@ import {
 import { PbError } from '../registry/index.ts';
 import { carriedType } from '../template/index.ts';
 import { passOverIt } from './outcome.ts';
-import { currentSettings } from './settings.ts';
+import { currentSettings } from '../settings/index.ts';
 
 /** The project's own definitions, read from `grammar.json` at the project's root. */
 export const GRAMMAR_FILE = 'grammar.json';

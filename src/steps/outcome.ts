@@ -21,7 +21,7 @@ import {
   step,
   useTable,
 } from '../data/index.ts';
-import { type SettingsPatch, useProfile } from './settings.ts';
+import { type SettingsPatch, useProfile } from '../settings/index.ts';
 import { recordEvent } from '../records/index.ts';
 import { PbError } from '../registry/index.ts';
 import { isKey, registerName } from '../template/index.ts';

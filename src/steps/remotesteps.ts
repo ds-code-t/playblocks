@@ -7,7 +7,7 @@ import { resolve } from '../template/index.ts';
 import { spanMs } from './ledger.ts';
 import { reserveDesktop } from './remote.ts';
 import { defineStep } from './run.ts';
-import { currentSettings, profile } from './settings.ts';
+import { currentSettings, profile } from '../settings/index.ts';
 
 const info = () => {
   try {

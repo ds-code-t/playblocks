@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import { chromium } from '@playwright/test';
 import { detectBrowsers } from '../config/index.ts';
 import { runSentence } from './run.ts';
-import { profile } from './settings.ts';
+import { profile } from '../settings/index.ts';
 
 const MENU = `
   <style>

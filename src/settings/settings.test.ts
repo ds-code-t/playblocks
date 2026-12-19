@@ -321,48 +321,6 @@ test('intrusiveness and network: groups inherited one part at a time; never make
   });
 });
 
-test("a named profile's body runs where it is switched on: its standalone whenever lines reach there", async (t) => {
-  const dir = tempDir(t, 'pb-namedbody-');
-  const was = process.cwd();
-  process.chdir(dir);
-  t.after(() => process.chdir(was));
-  const { addWheneverLine, profileRows } = await import('./master.ts');
-  const { pb } = await import('./run.ts');
-  const { parseSentence } = await import('./grammar.ts');
-  mkdirSync(join(dir, 'profiles', 'Pega'), { recursive: true });
-  writeFileSync(
-    join(dir, 'profiles', 'Pega', 'profile.ts'),
-    "import { profile } from 'playblocks';\nexport default profile({ stepPause: 5 });\n",
-  );
-  assert.equal(addWheneverLine(dir, 'Pega', 'whenever a step ends, log "pega"'), 'profiles/Pega/profile.ts');
-  const text = readFileSync(join(dir, 'profiles', 'Pega', 'profile.ts'), 'utf8');
-  assert.match(text, /import \{ pb, profile \} from 'playblocks';/);
-  assert.match(
-    text,
-    /export default profile\(\{ stepPause: 5 \}, async \(\) => \{\n {2}await pb\("whenever a step ends, log \\"pega\\""\);\n\}\);/,
-  );
-  assert.deepEqual(
-    profileRows(dir, 'Pega', (l) => parseSentence(l).actions[0]?.whenever).map(
-      (r) => (r as { step: string }).step,
-    ),
-    ['log "pega"'],
-  );
-  // A unit test has no installed package: the file imports PlayBlocks from its source here.
-  const { pathToFileURL } = await import('node:url');
-  writeFileSync(
-    join(dir, 'profiles', 'Pega', 'profile.ts'),
-    text.replace("'playblocks'", `'${pathToFileURL(join(import.meta.dirname, '..', 'index.ts')).href}'`),
-  );
-  await withScope('test', 'pega', async () => {
-    profile('Pega');
-    await pb('save "x" as "y"');
-    const names = Object.values(rowsInForce(settingsWithSources().settings).hooks).flatMap((m) =>
-      Object.keys(m ?? {}),
-    );
-    assert.ok(names.includes('whenever a step ends, log "pega"'), names.join(', '));
-  });
-});
-
 test('heapValve: the heap safety valve reads its threshold from the settings in force', async () => {
   const { currentScope, heapUse, relieveHeap, resetHeapValve } = await import('../data/index.ts');
   assert.ok(heapUse() > 0 && heapUse() < 1);

@@ -59,8 +59,8 @@ import {
   PROFILE_PARTS,
   splitProfile,
   writeMasterSettings,
-} from './settings.ts';
-import { MASTER_FILE, readMaster, sourceOf, writeMasterHeader } from './master.ts';
+} from '../settings/index.ts';
+import { MASTER_FILE, readMaster, sourceOf, writeMasterHeader } from '../settings/index.ts';
 import { machinesOps } from './machinesops.ts';
 import { hintKinds, hintsFor } from './hints.ts';
 import { appFolders, flowNamesIn, testTitlesIn } from './appfolders.ts';
@@ -647,7 +647,7 @@ const profileExportOp = defineOp({
       );
     // A block's resolved settings (its own and what it inherits), each with where it came from.
     if (i.settings && Object.keys(i.settings).length) {
-      const { checkSettings } = await import('./settings.ts');
+      const { checkSettings } = await import('../settings/index.ts');
       checkSettings(i.settings, `the settings exported to ${i.to}`);
       for (const [k, val] of Object.entries(i.settings))
         parts.push(
@@ -1119,7 +1119,7 @@ const profileRowsOp = defineOp({
     name: { type: 'string', pos: 0, default: 'default', desc: 'the profile (default: the root profile)' },
   },
   async run(i: { name?: string }, ctx) {
-    const { profileRows } = await import('./master.ts');
+    const { profileRows } = await import('../settings/index.ts');
     return {
       profile: i.name ?? 'default',
       rows: profileRows(ctx.cwd, i.name ?? 'default', (line) => {

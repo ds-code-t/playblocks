@@ -11,7 +11,7 @@
 // all workers share, and waits while the person is using the machine (shared control).
 import { profileSections } from './profiles.ts';
 import { networkEnv } from '../config/index.ts';
-import { currentSettings } from './settings.ts';
+import { currentSettings } from '../settings/index.ts';
 import { withThresholds } from './capture.ts';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { mkdirSync, statSync, writeFileSync } from 'node:fs';

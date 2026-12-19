@@ -90,7 +90,7 @@ How a state is detected is written four times: a switch in `src/steps/run.ts` (f
 
 ### 3. Settings: every setting four to six times (L)
 
-`src/steps/settings.ts` (2,393 lines) states a setting in the `Settings` type (with its choices), in `SETTINGS_DEFAULTS` (57 keys), in `SETTINGS_DEFS` (72: explanation and example), in `SETTING_ROWS` (74: label, kind or choices, group), in the check (a ladder from line 1214 with its own lists: which keys are numbers, `RULES`, `HEALTH_KINDS`, `HOOK_KEYS`), in `RUN_WIDE`, and in the merge. `emptyEvery` is at lines 68, 512, 613 and 2328. The three tables do not hold the same keys.
+`src/settings/settings.ts` (2,393 lines) states a setting in the `Settings` type (with its choices), in `SETTINGS_DEFAULTS` (57 keys), in `SETTINGS_DEFS` (72: explanation and example), in `SETTING_ROWS` (74: label, kind or choices, group), in the check (a ladder from line 1214 with its own lists: which keys are numbers, `RULES`, `HEALTH_KINDS`, `HOOK_KEYS`), in `RUN_WIDE`, and in the merge. `emptyEvery` is at lines 68, 512, 613 and 2328. The three tables do not hold the same keys.
 
 **The master to make.** One table, a row per setting: key, explanation, example, label, group, the kind of value or its choices or (for a map) the shape of a value, the default, whether it is run-wide, how a block's value joins the one above. The type, the defaults, the check, the panel, the reference page and the environment names are read from it. `guide/writing.md` lists the run-wide settings by hand; it reads the table too. This is item 3 of the 2026-12-17 audit, wider than it was drawn there.
 

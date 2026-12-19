@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import { tempDir } from '../../scripts/testkit.ts';
 import { getWorkerScope, readRunStore, resetTree, saveToRun, saveValue, withScope } from '../data/index.ts';
 import { resolve } from '../template/index.ts';
-import { checkSettings, settingsWithSources } from './settings.ts';
+import { checkSettings, settingsWithSources } from '../settings/index.ts';
 import { partNeeds, scanProject, scanSource } from './desktopscan.ts';
 
 test('the remote machine settings: machines, runOn, desktop, desktopLease, priority, exclusive, bench', () => {

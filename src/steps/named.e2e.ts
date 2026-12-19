@@ -9,7 +9,7 @@ import { currentScope, withScope } from '../data/index.ts';
 import { clearLooseFlags, flagsNow } from '../records/index.ts';
 import { resolve } from '../template/index.ts';
 import { findNamedLocator, nameLocator } from './named.ts';
-import { setSettings } from './settings.ts';
+import { setSettings } from '../settings/index.ts';
 
 async function launch(): Promise<Browser> {
   const ch = detectBrowsers()[0];

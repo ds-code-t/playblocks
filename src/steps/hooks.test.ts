@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { withScope } from '../data/index.ts';
 import { HOOK_CATALOG, type HookInfo, type HookKit, hookKind, runHooks, runKind } from './hooks.ts';
-import { profile } from './settings.ts';
+import { profile } from '../settings/index.ts';
 import { pb } from './run.ts';
 
 function kit(log: string[], over: Partial<HookKit> = {}): HookKit {

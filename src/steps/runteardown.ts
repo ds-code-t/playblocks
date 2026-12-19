@@ -8,7 +8,7 @@ import type { FullConfig } from '@playwright/test';
 import { healthLine, type HealthResult, runHealth, runSummary, signalCounts } from './health.ts';
 import { closeRunLedger } from './ledger.ts';
 import { resultsOf, rootOf } from './runsetup.ts';
-import { runSettings } from './settings.ts';
+import { runSettings } from '../settings/index.ts';
 
 /** The run's counts so far, from the records the reporter wrote. */
 function countsIn(dir: string): { failed: number; passed: number; timedOut: number } {
