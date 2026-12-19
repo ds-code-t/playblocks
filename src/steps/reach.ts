@@ -67,8 +67,8 @@ async function reachRect(page: Page, reach: Reach): Promise<[number, number, num
 export async function pictureAtReach(page: Page, reach: Reach): Promise<Buffer | undefined> {
   if (reach === 'page') return undefined;
   const rect = await reachRect(page, reach);
-  const g = rect ? await platformGrabber() : null;
-  if (!rect || !g) {
+  const backend = rect ? await platformGrabber() : null;
+  if (!rect || !backend) {
     if (!noted) {
       noted = true;
       recordEvent({
@@ -79,5 +79,5 @@ export async function pictureAtReach(page: Page, reach: Reach): Promise<Buffer |
     }
     return undefined;
   }
-  return g.screenshot(rect);
+  return backend.screenshot(rect);
 }

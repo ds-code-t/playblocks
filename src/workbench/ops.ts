@@ -13,6 +13,7 @@ import {
   viewSentence,
 } from '../agent/index.ts';
 import { resetCatalog, yaml } from '../data/index.ts';
+import { shot } from '../driver-browser/index.ts';
 import type { SNode, Snapshot } from '../snapshot/index.ts';
 import { runInNewContext } from 'node:vm';
 import YAML from 'yaml';
@@ -1783,7 +1784,7 @@ const wbMirror = defineOp({
         const size =
           p.viewportSize() ??
           (await p.evaluate(() => ({ width: window.innerWidth, height: window.innerHeight })));
-        const data = (await p.screenshot({ type: 'jpeg', quality: 60, caret: 'initial' })).toString('base64');
+        const data = (await shot(p, { type: 'jpeg', quality: 60 })).toString('base64');
         return { data, width: size.width, height: size.height, url: p.url() };
       }
       case 'click':

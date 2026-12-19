@@ -5,6 +5,7 @@ import { EventEmitter } from 'node:events';
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import { Hub, type HubEvent, type Session, type SessionManager } from '../agent/index.ts';
+import { shot } from '../driver-browser/index.ts';
 import { invokeActor, invokeSurface, PbError } from '../registry/index.ts';
 import { currentSettings, notePersonInput } from '../steps/index.ts';
 import { type Identity, identityOf, query, replay, type Snapshot, type SNode } from '../snapshot/index.ts';
@@ -514,9 +515,10 @@ export class Collab extends EventEmitter {
         const half = Math.max(5, Math.min(200, z.r));
         const left = Math.max(0, Math.min((vp?.width ?? 1e6) - half * 2, z.x - half));
         const top = Math.max(0, Math.min((vp?.height ?? 1e6) - half * 2, z.y - half));
-        const png = await z.s.page
-          .screenshot({ clip: { x: left, y: top, width: half * 2, height: half * 2 }, scale: 'css' })
-          .catch(() => undefined);
+        const png = await shot(z.s.page, {
+          clip: { x: left, y: top, width: half * 2, height: half * 2 },
+          scale: 'css',
+        }).catch(() => undefined);
         if (png)
           await z.s.page
             .evaluate((m) => (window as any).__pbFromHost?.(m), {

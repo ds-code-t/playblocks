@@ -2,6 +2,14 @@
 
 Generated from `src/modules.json` (`npm run backbone`); do not edit by hand. Each is the one place its job is done: use it, and never write a copy of it in another module (`npm run check:boundaries` finds the known copies). A new shared utility is a module with `shared` in `src/modules.json`.
 
+## `driver-browser` (`src/driver-browser/index.ts`)
+
+Every picture Playwright takes of a page, a locator or an element (`shot`): taken with the text caret left as it is, so nothing is written into the page for a picture. The browser driver, its complete copy and its views live here too.
+
+Public names: `BrowserDriver`, `completeCopy`, `exposeClosedRoots`, `openCopy`, `otherSizes`, `pageVariants`, `passiveLock`, `shot`, `sizesLine`, `tryVariants`.
+
+Never by hand: `page.screenshot(`.
+
 ## `paths` (`src/paths/index.ts`)
 
 Every path that is stored, written by a person (a step, a data file, a template) or sent to another machine: the "/" form PlayBlocks stores, a written path checked and resolved for the machine and OS it is meant for (with an explicit message when it cannot be used there), a program to open, and a Windows command line built from a list of arguments. Paths that stay on this computer otherwise use Node's own path tools.

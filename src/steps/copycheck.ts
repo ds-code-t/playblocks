@@ -4,7 +4,7 @@
 // (a person, an agent, the copy's views) knows its boxes and pictures may not be what was on screen.
 // Everything is read from outside the live page: its screenshot and its scroll come from the browser.
 import type { Page } from '@playwright/test';
-import { openCopy } from '../driver-browser/index.ts';
+import { openCopy, shot } from '../driver-browser/index.ts';
 import { decodePng, type Image } from '../select/index.ts';
 
 /** Past this share of differing pixels, the copy is unreliable for positions and pictures. */
@@ -52,7 +52,7 @@ export async function checkCopy(
   const browser = page.context().browser();
   const size = page.viewportSize();
   if (!browser || !size || browser.browserType().name() !== 'chromium') return { html };
-  const live = decodePng(await page.screenshot({ scale: 'css', animations: 'allow' }));
+  const live = decodePng(await shot(page, { scale: 'css', animations: 'allow' }));
   let scroll = { x: 0, y: 0 };
   const cdp = await page.context().newCDPSession(page);
   try {
@@ -66,7 +66,7 @@ export async function checkCopy(
   const opened = await openCopy(html, { browser, viewport: size });
   try {
     await opened.page.evaluate(([x, y]) => window.scrollTo(x, y), [scroll.x, scroll.y] as const);
-    const copy = decodePng(await opened.page.screenshot({ scale: 'css', animations: 'allow' }));
+    const copy = decodePng(await shot(opened.page, { scale: 'css', animations: 'allow' }));
     const differs = Math.round(differingShare(live, copy) * 1000) / 1000;
     const reliable = differs <= threshold;
     const mark = ` data-pb-check="${differs}"${reliable ? '' : ' data-pb-unreliable="positions pictures"'}`;

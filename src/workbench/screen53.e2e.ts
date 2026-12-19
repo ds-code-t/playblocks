@@ -7,6 +7,7 @@ import { type Browser, chromium } from '@playwright/test';
 import { freshProject } from '../../scripts/testkit.ts';
 import { loadRegistry } from '../cli/index.ts';
 import { detectBrowsers } from '../config/index.ts';
+import { shot } from '../driver-browser/index.ts';
 import { startWorkbench } from './index.ts';
 
 let browser: Browser;
@@ -30,11 +31,11 @@ test('s', async () => {
 test('the screen block shows its picture and saves back', async (t) => {
   const dir = freshProject(t, { 'package.json': '{ "type": "module" }\n', 'p.spec.ts': SPEC });
   // A recorded picture: take one of a tiny page.
-  const shot = await browser.newPage({ viewport: { width: 300, height: 200 } });
-  await shot.setContent('<button>Open</button>');
+  const tiny = await browser.newPage({ viewport: { width: 300, height: 200 } });
+  await tiny.setContent('<button>Open</button>');
   mkdirSync(join(dir, 'screens', 'Open-account'), { recursive: true });
-  writeFileSync(join(dir, 'screens', 'Open-account', 'screen.png'), await shot.screenshot());
-  await shot.close();
+  writeFileSync(join(dir, 'screens', 'Open-account', 'screen.png'), await shot(tiny));
+  await tiny.close();
   const wb = await startWorkbench({ cwd: dir, registry: await loadRegistry(), host: false });
   t.after(() => wb.stop());
   const page = await browser.newPage({ viewport: { width: 1400, height: 900 } });

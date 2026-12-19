@@ -8,6 +8,7 @@
 // it to show); anything else says plainly that it is not available inside a closed root.
 import type { ElementHandle, Locator, Page } from '@playwright/test';
 import { type Description, formatDescription } from '../describe/index.ts';
+import { shot } from '../driver-browser/index.ts';
 import { PbError } from '../registry/index.ts';
 
 const hasClosed = new WeakMap<Page, { at: number; n: number }>();
@@ -202,7 +203,7 @@ function handleLocator(page: Page, handles: ElementHandle<Element>[]): Locator {
     setInputFiles: (f: unknown, o?: object) => one().setInputFiles(f as never, o),
     scrollIntoViewIfNeeded: (o?: object) => one().scrollIntoViewIfNeeded(o),
     boundingBox: () => one().boundingBox(),
-    screenshot: (o?: object) => one().screenshot(o),
+    screenshot: (o?: object) => shot(one(), o),
     textContent: () => one().textContent(),
     innerText: () => one().innerText(),
     innerHTML: () => one().innerHTML(),

@@ -207,6 +207,7 @@ import {
   unfocusApps,
 } from './apps.ts';
 import { resolveKeys } from '../driver/index.ts';
+import { shot } from '../driver-browser/index.ts';
 import { compareValues, type DriverState, runOnDriver } from './ondriver.ts';
 import { blankedInLastShot, withMaskedPage } from './maskshot.ts';
 import { pictureAtReach } from './reach.ts';
@@ -3710,13 +3711,13 @@ async function runInApp(a: StepAction, app: App, ctx: RunCtx, state: DriverState
             contentType: 'text/plain',
           })
           .catch(() => {});
-      const shot = await app.driver.screenshot().catch(() => undefined);
-      if (shot) await ti.attach(`app: ${app.name}`, { body: shot, contentType: 'image/png' }).catch(() => {});
+      const png = await app.driver.screenshot().catch(() => undefined);
+      if (png) await ti.attach(`app: ${app.name}`, { body: png, contentType: 'image/png' }).catch(() => {});
       // The viewer: the window's picture with its accessibility tree drawn over it.
       if (snap && currentSettings().viewer !== 'off') {
         const file = ti.outputPath('diagnosis', `viewer-${app.name.replace(/[^\w-]+/g, '_')}.html`);
         mkdirSync(dirname(file), { recursive: true });
-        const picture = shot ? `data:image/png;base64,${Buffer.from(shot).toString('base64')}` : undefined;
+        const picture = png ? `data:image/png;base64,${Buffer.from(png).toString('base64')}` : undefined;
         writeFileSync(
           file,
           maskText(viewerHtml(snap.file, { title: `${app.name}: the window at the failure`, picture })),
@@ -5334,7 +5335,7 @@ async function attachPartScreenshot(
   };
   const file = ti.outputPath(`pb-shots/${String(++shotN).padStart(4, '0')}-part.png`);
   await withMaskedPage(page, currentSettings().maskScreenshots, () =>
-    page.screenshot({ path: file, type: 'png', timeout: 3000, caret: 'initial', fullPage: true, clip }),
+    shot(page, { path: file, type: 'png', timeout: 3000, fullPage: true, clip }),
   );
   const hash = createHash('sha256').update(readFileSync(file)).digest('hex').slice(0, 12);
   recordEvent({ type: 'shot', name, img: hash, part: { ...clip } });
@@ -5417,9 +5418,7 @@ export async function attachScreenshot(page: Page | undefined, name: string): Pr
         writeFileSync(file, wide);
         return;
       }
-      // caret: 'initial' keeps the text caret as it is: Playwright's default hides it by writing a
-      // style into the page, a change the page can see (AGENTS.md principle 19).
-      await page.screenshot({ path: file, type: 'png', timeout: 3000, caret: 'initial' });
+      await shot(page, { path: file, type: 'png', timeout: 3000 });
     });
     // Stored once: a picture with the same bytes as this
     // test's last one is not attached again; the log's shot entry points at the first.

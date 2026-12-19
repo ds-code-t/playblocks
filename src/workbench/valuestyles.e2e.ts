@@ -8,6 +8,7 @@ import { type Browser, chromium } from '@playwright/test';
 import { freshProject } from '../../scripts/testkit.ts';
 import { loadRegistry } from '../cli/index.ts';
 import { detectBrowsers } from '../config/index.ts';
+import { shot } from '../driver-browser/index.ts';
 import { startWorkbench } from './index.ts';
 
 let browser: Browser;
@@ -106,5 +107,5 @@ test('pills are styled by where their value comes from', async (t) => {
       .getAllBlocks(false)
       .some((b: any) => b.type === 'sb_value' && /\$default\(users\.ada\.email/.test(b.value_())),
   );
-  await page.screenshot({ path: process.env.PB_SHOT ?? '/tmp/valuestyles.png' });
+  await shot(page, { path: process.env.PB_SHOT ?? '/tmp/valuestyles.png' });
 });

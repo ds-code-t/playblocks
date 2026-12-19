@@ -12,6 +12,7 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Locator, Page } from '@playwright/test';
+import { shot } from '../driver-browser/index.ts';
 import { PbError } from '../registry/index.ts';
 import { decodePng, ssim } from '../select/index.ts';
 import { log, type LogOptions } from './outcome.ts';
@@ -116,7 +117,7 @@ export async function captureScreen(page: Page, name: string, cwd = process.cwd(
   const dir = screenDir(name, cwd);
   mkdirSync(dir, { recursive: true });
   const file = join(dir, 'screen.png');
-  await page.screenshot({ path: file, fullPage: true, scale: 'css' });
+  await shot(page, { path: file, fullPage: true, scale: 'css' });
   return file;
 }
 
@@ -153,7 +154,7 @@ export async function screen(
         const pic = join(dir, 'screen.png');
         if (recording || !existsSync(pic)) await captureScreen(page, name);
         else if (look === 'looks') {
-          const now = decodePng(await page.screenshot({ fullPage: true, scale: 'css' }));
+          const now = decodePng(await shot(page, { fullPage: true, scale: 'css' }));
           const score = ssim(decodePng(readFileSync(pic)), now);
           if (score < likeness)
             throw new PbError(

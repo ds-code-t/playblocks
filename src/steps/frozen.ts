@@ -15,6 +15,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { gunzipSync, gzipSync } from 'node:zlib';
 import type { Page, TestInfo } from '@playwright/test';
+import { shot } from '../driver-browser/index.ts';
 import { PbError } from '../registry/index.ts';
 import { fromFrozen, type SnapshotFile } from '../snapshot/index.ts';
 import { maskText } from '../template/index.ts';
@@ -124,7 +125,7 @@ export async function freezePage(page: Page, cwd = process.cwd()): Promise<Froze
         .catch(() => false);
       if (!shown) continue;
       const i = n++;
-      const png = await h.screenshot({ timeout: 2000 }).catch(() => undefined);
+      const png = await shot(h, { timeout: 2000 }).catch(() => undefined);
       if (png) shots[String(i)] = storeAsset(png, 'image/png', cwd);
     }
   }

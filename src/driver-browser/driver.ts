@@ -13,6 +13,7 @@ import {
 import { PbError } from '../registry/index.ts';
 import { exposeClosedRoots } from './closed.ts';
 import { publishRefs, refOf } from './refs.ts';
+import { shot } from './shot.ts';
 import {
   captureDomSnapshot,
   type DomSnapResult,
@@ -284,8 +285,7 @@ export class BrowserDriver implements Driver {
     this.#backend = backend;
     if (recipe.picture) {
       const t = performance.now();
-      screenshot = await page
-        .screenshot({ scale: 'css', type: 'jpeg', quality: 70, timeout: 3000, caret: 'initial' })
+      screenshot = await shot(page, { scale: 'css', type: 'jpeg', quality: 70, timeout: 3000 })
         .then((b) => `data:image/jpeg;base64,${b.toString('base64')}`)
         .catch(() => undefined);
       picMs = Math.round(performance.now() - t);
@@ -394,8 +394,7 @@ export class BrowserDriver implements Driver {
     let picMs = 0;
     if (recipe.picture) {
       const t = performance.now();
-      screenshot = await page
-        .screenshot({ scale: 'css', type: 'jpeg', quality: 70, timeout: 3000, caret: 'initial' })
+      screenshot = await shot(page, { scale: 'css', type: 'jpeg', quality: 70, timeout: 3000 })
         .then((b) => `data:image/jpeg;base64,${b.toString('base64')}`)
         .catch(() => undefined);
       picMs = Math.round(performance.now() - t);
@@ -450,7 +449,7 @@ export class BrowserDriver implements Driver {
     for (let attempt = 0; ; attempt++) {
       const before = await scrollNow();
       const at = Date.now();
-      const png = await this.page.screenshot({ fullPage: !!opts.fullPage, scale: 'css' });
+      const png = await shot(this.page, { fullPage: !!opts.fullPage, scale: 'css' });
       const after = await scrollNow();
       if ((before.x === after.x && before.y === after.y) || attempt > 0) return { png, scroll: after, at };
     }
@@ -753,7 +752,7 @@ export class BrowserDriver implements Driver {
 
   screenshot(opts: { fullPage?: boolean } = {}): Promise<Buffer> {
     // CSS pixels, so a picture lines up with snapshot boxes on any device pixel ratio.
-    return this.page.screenshot({ fullPage: opts.fullPage, scale: 'css' });
+    return shot(this.page, { fullPage: opts.fullPage, scale: 'css' });
   }
 
   async close(): Promise<void> {

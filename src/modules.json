@@ -99,7 +99,11 @@
   },
   "driver-browser": {
     "side": "library",
-    "deps": ["registry", "driver", "snapshot"]
+    "deps": ["registry", "driver", "snapshot"],
+    "shared": {
+      "about": "Every picture Playwright takes of a page, a locator or an element (`shot`): taken with the text caret left as it is, so nothing is written into the page for a picture. The browser driver, its complete copy and its views live here too.",
+      "copies": ["page.screenshot("]
+    }
   },
   "agent": {
     "side": "workbench",
@@ -144,6 +148,7 @@
     "deps": [
       "registry",
       "agent",
+      "driver-browser",
       "snapshot",
       "steps",
       "config",

@@ -16,6 +16,7 @@ import {
 } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { join, resolve } from 'node:path';
+import { shot } from '../driver-browser/index.ts';
 import { decodePicture, dhash, gridOf, hamming, palette, paletteCloseness } from '../records/index.ts';
 import { PbError } from '../registry/index.ts';
 import { log, type LogOptions } from './outcome.ts';
@@ -193,7 +194,7 @@ export async function checkClip(
       const page = pageInFocus();
       if (!page) throw new PbError('E_STATE', 'checking a clip needs a page');
       const items = clip.items ? (await freezePage(page)).items : undefined;
-      const pic = decodePicture(await page.screenshot({ type: 'png', caret: 'initial', timeout: 3000 }));
+      const pic = decodePicture(await shot(page, { type: 'png', timeout: 3000 }));
       const r = clipScore(clip, { items, ph: dhash(gridOf(pic)), pal: palette(pic) });
       const parts = [
         r.structure !== undefined ? `structure ${Math.round(r.structure * 100)}%` : undefined,

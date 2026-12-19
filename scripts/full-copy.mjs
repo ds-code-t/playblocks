@@ -15,6 +15,7 @@ import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { chromium } from 'playwright';
+import { shot } from '../src/driver-browser/index.ts';
 
 const OUT = join(tmpdir(), 'pb-full-copy');
 // ROWS adds a big table below the canvas; BUDGET=1 builds the copy with a cut walk, plain markup for
@@ -88,7 +89,7 @@ await page
   .locator('body')
   .evaluate(() => window.scrollTo(0, 0));
 await page.waitForTimeout(200);
-writeFileSync(join(OUT, 'live.png'), await page.screenshot());
+writeFileSync(join(OUT, 'live.png'), await shot(page));
 
 // ---------------- from outside: sessions for the main target and each out-of-process frame ----------------
 const t0 = performance.now();
@@ -544,7 +545,7 @@ const copyLevels = await cp.evaluate(([sx, sy]) => {
   visit(document, [], [0, 0], window);
   return out;
 }, docScroll);
-writeFileSync(join(OUT, 'copy.png'), await cp.screenshot());
+writeFileSync(join(OUT, 'copy.png'), await shot(cp));
 await cctx.close();
 const pixdiff = Number(
   execFileSync('python3', [
