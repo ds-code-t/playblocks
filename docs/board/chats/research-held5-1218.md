@@ -1,0 +1,10 @@
+# Chat "research-held5-1218"
+
+status: active
+purpose: Research: add the last held calls and the look-back from the repo's history to docs/review/2026-12-18-held-calls.md. Writes only docs/review.
+started: 2026-12-19T00:26:28Z
+last seen: 2026-12-19T00:26:28Z
+inbox mark: 2026-12-19T00:26:28Z
+
+## Log
+- 2026-12-19T00:26:28Z started: Research: add the last held calls and the look-back from the repo's history to docs/review/2026-12-18-held-calls.md. Writes only docs/review.
