@@ -10,6 +10,7 @@ import {
   missingFiles,
   historyWords,
   sentencesInCode,
+  unreadPieces,
   unreadSentences,
 } from './check-leftovers.ts';
 import { tempDir } from './testkit.ts';
@@ -50,7 +51,7 @@ const CLEAN = {
 
 test('a clean repository has no leftovers', async (t) => {
   const dir = repo(t, CLEAN);
-  for (const r of await checkLeftovers(dir)) assert.deepEqual(r.problems, [], r.rule);
+  for (const r of (await checkLeftovers(dir)).rules) assert.deepEqual(r.problems, [], r.rule);
 });
 
 test('rule 1: a file that points to a file that does not exist', (t) => {
@@ -116,6 +117,67 @@ test('rule 3: a step sentence (examples, guide, docs) the grammar in force does 
     /the grammar reads, and the project step/,
   );
   assert.equal(at('examples/shop/data/apps/crm.yaml:2: ensure the "Home" Heading is shwon').length, 1);
+});
+
+test('rule 4: a piece of the step language reads as a line or as the piece it is; code, commands and single words are left alone', async (t) => {
+  const dir = repo(t, {
+    ...CLEAN,
+    'guide/writing.md': [
+      'A line: `click the "Save" Button`. A thing: `the Row with a checked Checkbox`. A claim: `is displayed`.',
+      'A filter: `containing "A"`. A word of the registry: `more than`. A save option: `kept secret`.',
+      'A hole stands for a piece: `in the "Orders" Table, ...`, `click … 3 times` and `drag ... to ...`.',
+      'Left alone: `npm run check`, `chat send "hello"`, `grammar.card`, `--since <code>`, `maxRetries`,',
+      '`data/users/alice.yaml`, `step(sentence)`, `act click \'the "Go" Button\'`, `{ "cold": false }`,',
+      '`loosely` and `"Save"`.',
+      '',
+      '```',
+      'click the "Save" Button, then wait for 1 second',
+      '```',
+      '',
+      '```sh',
+      'the Button "Save" the',
+      '```',
+      '',
+    ].join('\n'),
+  });
+  const r = await checkLeftovers(dir);
+  for (const rule of r.rules) assert.deepEqual(rule.problems, [], rule.rule);
+  // The nine inline pieces and the line of the block with no language; nothing else is a piece.
+  assert.equal(r.read.pieces, 10);
+});
+
+test('rule 4: a piece the grammar reads as no line and as no piece is listed with what the reader says; the plan, the open items and the review are not read', async (t) => {
+  const wrong = 'Not built: `the Button "Save" the`.\n';
+  const dir = repo(t, {
+    ...CLEAN,
+    'guide/writing.md': [
+      'Wrong: `the Button "Save" the`, `is containing "A" displayed`, `click the wobble Button`,',
+      '`click ... the the`, `the Row with a wobbly Cell ...` and `wobble the "Save" Button`.',
+      '',
+      '```text',
+      'ensure the "Save" Button visible is',
+      '```',
+      '',
+    ].join('\n'),
+    'docs/plan.md': `# The plan\n\n${wrong}`,
+    'docs/open-items.md': wrong,
+    'docs/review/report.md': wrong,
+    // A project's page is read with the project's own words: its element type and its step.
+    'examples/shop/README.md':
+      'Its own words: `the "Total" Price Tag` and `set the "Dark" theme`. Wrong: `the Price Tag "Total" the`.\n',
+  });
+  const p = await unreadPieces(dir);
+  const at = (prefix: string) => p.filter((x) => x.startsWith(prefix));
+  assert.equal(p.length, 8, p.join('\n'));
+  assert.match(at('guide/writing.md:1: `the Button "Save" the`')[0], /it reads as no line and as no piece/);
+  assert.match(at('guide/writing.md:1: `is containing "A" displayed`')[0], /cannot stand here/);
+  assert.match(at('guide/writing.md:1: `click the wobble Button`')[0], /"wobble" is not a known word/);
+  assert.match(at('guide/writing.md:2: `click ... the the`')[0], /with each hole filled/);
+  assert.match(at('guide/writing.md:2: `the Row with a wobbly Cell ...`')[0], /"wobbly" is not a known word/);
+  // A first word the grammar does not have, in a piece that holds `the`: a step, not a command.
+  assert.match(at('guide/writing.md:2: `wobble the "Save" Button`')[0], /"wobble" is not a known word/);
+  assert.equal(at('guide/writing.md:5: `ensure the "Save" Button visible is`').length, 1);
+  assert.equal(at('examples/shop/README.md:1: `the Price Tag "Total" the`').length, 1);
 });
 
 test('a sentence spliced from code reads with the code as a value; a sentence in a variable is not a written one', () => {

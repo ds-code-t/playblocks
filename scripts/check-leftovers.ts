@@ -10,6 +10,33 @@
 //    grammar for the guide and the docs. A sentence a
 //    test expects to be refused (`expect(pb('…')).rejects.toThrow(/…/)`) is refused by the reader,
 //    with a message that matches what the test expects.
+// 4. Every piece of the step language a page teaches with is read by the grammar in force for the
+//    page, as a line or as the piece it is. The pages are the hand-written docs, except the plan,
+//    the open items and the review reports, which name forms that are refused or not built on
+//    purpose. The pieces are the page's inline code and the lines of its fenced blocks that name no
+//    language (or `text`).
+//    - Which pieces are the step language. A piece of two or more words that is written only with
+//      what a step is written with (words, texts in double quotes, values in single quotes, patterns
+//      between slashes, numbers, ordinals and picks, references, holes, parentheses, and a comma,
+//      colon, semicolon or full stop after a word), and that shows one of two signs of the language:
+//      its first word is the grammar's (a word of its lexicon, or a name it knows), or it holds one of
+//      the words that carry the grammar and no meaning of their own (`the`, `a`, `is`, `does`,
+//      `ensure`, `it`: the kinds the grammar names for its hints). Anything else is code, a command
+//      or a term, and is left alone: a piece holding any other character (`grammar.card`, `--since
+//      <code>`, `data/users/alice.yaml`, `maxRetries`), and a piece with neither sign (`npm run
+//      check`, `chat send "hello"`). So a command that shows a sign is written as the command it is:
+//      by its operation's name (`log.find`), in full (`npx playblocks wait "Saved"`), and with what
+//      it is given in quotes, as a shell needs it (`act click 'the "Go" Button'`); a label or a typed
+//      text goes in plain quotes, and data in braces (`{ "cold": false }`). One word alone names
+//      something and is no piece.
+//    - How a piece is read. As a line, by the same reader as rule 3; or as any kind the grammar's
+//      templates make (a thing, a claim, a filter, a save option, …), by an engine built from the
+//      same definitions with that kind as its start; or as one word of the grammar's registry
+//      (`more than`). A kind that another kind can be by itself (a thing is a list of things) needs
+//      no engine of its own: what reads as it reads as the other.
+//    - A hole. `...` or `…` stands for one piece that is not written. A piece with holes reads when
+//      it reads with each hole filled by the grammar's own shortest example of one of its kinds
+//      (`Row` for a thing, `"Save"` for a value, `scroll` for a step, `exists` for a claim, …).
 //
 // Usage: node scripts/check-leftovers.ts [root]. Exits non-zero and lists each problem.
 import { execFileSync } from 'node:child_process';
@@ -19,11 +46,14 @@ import { dirname, join, relative, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { parse } from '@babel/parser';
 import YAML from 'yaml';
+import { buildTables, type Engine, lex, lookup, parse as parseWords, read } from '../src/backbone/index.ts';
+import { makesOf } from '../src/backbone/lookup.ts';
 import {
   defineStep,
   loadActorFiles,
   loadSelectorFiles,
   parseSentence,
+  stepEngine,
   withBlockGrammar,
 } from '../src/steps/index.ts';
 import { registerCategory } from '../src/describe/index.ts';
@@ -347,9 +377,274 @@ function refusal(sentence: string, grammar: Record<string, unknown>[]): string |
   }
 }
 
-/** Problems with the sentences of one place, read in the folder their grammar comes from. */
-async function readAll(root: string, at: string, files: string[], project: boolean): Promise<string[]> {
-  const out: string[] = [];
+// ---------- 4. pieces of the step language ----------
+
+/** A piece of code a page teaches with, as the page writes it. */
+interface Piece {
+  file: string;
+  line: number;
+  text: string;
+}
+
+/** The pages that teach the step language: the hand-written docs, but for those that name refused forms on purpose. */
+function teachingPages(files: string[]): string[] {
+  return handWrittenDocs(files).filter(
+    (f) => f !== 'docs/plan.md' && f !== 'docs/open-items.md' && !f.startsWith('docs/review/'),
+  );
+}
+
+/** The code of a Markdown page: its inline code, and the lines of a fenced block that names no language (or `text`). */
+function codeInMarkdown(file: string, text: string): Piece[] {
+  const out: Piece[] = [];
+  let fence: { mark: string; plain: boolean } | undefined;
+  text.split('\n').forEach((l, i) => {
+    const m = /^\s*(`{3,}|~{3,})\s*(\S*)/.exec(l);
+    if (fence) {
+      if (m?.[1].startsWith(fence.mark) && m[2] === '') fence = undefined;
+      else if (fence.plain && l.trim()) out.push({ file, line: i + 1, text: l.trim() });
+      return;
+    }
+    if (m) {
+      fence = { mark: m[1], plain: m[2] === '' || m[2] === 'text' };
+      return;
+    }
+    for (const c of l.matchAll(/(`+)(.+?)\1(?!`)/g)) out.push({ file, line: i + 1, text: c[2].trim() });
+  });
+  return out;
+}
+
+/**
+ * What a step is written with: a text, a value, a pattern, a reference (with its members), a pick,
+ * a number or an ordinal, a hole, a parenthesis, a word.
+ */
+const STEP_WORD =
+  /"(?:[^"\\]|\\.)*"|'[^']*'|\/(?:[^/\\\s]|\\.)(?:[^/\\]|\\.)*\/[a-z]*|\{\{.*?\}\}(?:\.[A-Za-z0-9][\w-]*)*|#\d+|\d+(?:st|nd|rd|th)?|\.\.\.|…|[()]|[A-Za-z]+(?:-[A-Za-z]+)*/y;
+const isHole = (w: string): boolean => w === '...' || w === '…';
+
+/**
+ * The words of a piece written only with what a step is written with, each with its place; undefined
+ * for a piece that holds anything else. A word with a capital inside it (`maxRetries`) is a name in
+ * code. A mark (`,` `;` `:` `.`) stands right after a word, with a space, a closing parenthesis or
+ * the end after it; an opening parenthesis stands at the start or after a space.
+ */
+function stepWords(text: string): { text: string; at: number }[] | undefined {
+  const out: { text: string; at: number }[] = [];
+  let i = 0;
+  while (i < text.length) {
+    if (text[i] === ' ') {
+      i++;
+      continue;
+    }
+    STEP_WORD.lastIndex = i;
+    const w = STEP_WORD.exec(text)?.[0];
+    if (!w || (/^[A-Za-z]/.test(w) && /[a-z][A-Z]/.test(w))) return undefined;
+    if (w !== '(' && w !== ')') out.push({ text: w, at: i });
+    i += w.length;
+    if (w === '(') continue;
+    if (/[,;:.]/.test(text[i] ?? '') && /^[ )]?$/.test(text.slice(i + 1, i + 2))) i++;
+    if (i < text.length && text[i] !== ' ' && text[i] !== ')') return undefined;
+  }
+  return out;
+}
+
+const written = (words: { text: string }[]): string[] => words.map((w) => w.text);
+
+/** Whether a piece begins with a word of the grammar: a word of its lexicon, a name it knows, or what is no word at all. */
+function beginsInTheGrammar(words: string[], engine: Engine): boolean {
+  const { lexicon, capitals } = engine.compiled;
+  if (!/^[A-Za-z]/.test(words[0])) return true;
+  if (/^[a-z]/.test(words[0])) return lexicon.has(words[0]);
+  // A run of capitalised words is one name: the run that begins the piece, or the start of it.
+  const end = words.findIndex((w) => !/^[A-Z]/.test(w));
+  const run = words.slice(0, end < 0 ? words.length : end);
+  return run.some((_, n) => capitals.has(run.slice(0, n + 1).join(' ')));
+}
+
+/**
+ * Whether a piece holds one of the words that carry the grammar and no meaning of their own (an
+ * article, `is`, `does`, a mode word, `it`: the kinds the grammar names for its hints). A verb, a
+ * state or a type name is no sign of a step: a command may be written with the same word.
+ */
+function holdsGrammarWord(words: string[], r: PieceReader): boolean {
+  return words.some((w) => r.carriers.has(w));
+}
+
+/** What reads the pieces of one grammar: its line engine, and an engine per kind, built when first needed. */
+interface PieceReader {
+  line: Engine;
+  /** The kinds no other kind can be by itself, those that hold the most kinds first. */
+  kinds: string[];
+  engines: Map<string, Engine | undefined>;
+  /** The grammar's own shortest example of each kind it makes: what a hole may stand for. */
+  fillers: string[];
+  /** The words that carry the grammar and no meaning of their own, each written as one word. */
+  carriers: Set<string>;
+  /** Why each piece read so far is refused (undefined: it reads). */
+  read: Map<string, string | undefined>;
+}
+const pieceReaders = new WeakMap<Engine, PieceReader>();
+
+function pieceReader(line: Engine): PieceReader {
+  const had = pieceReaders.get(line);
+  if (had) return had;
+  const { productions } = line.compiled;
+  const built = new Set(productions.map((p) => p.lhs));
+  const made = [...new Set(line.defs.templates.flatMap(makesOf))].filter((k) => built.has(k));
+  // What each symbol can be by itself: a rule with one part.
+  const alone = new Map<string, string[]>();
+  for (const p of productions)
+    if (p.rhs.length === 1 && built.has(p.rhs[0])) alone.set(p.lhs, [...(alone.get(p.lhs) ?? []), p.rhs[0]]);
+  const holds = new Map<string, Set<string>>();
+  for (const k of made) {
+    const seen = new Set<string>();
+    const todo = [k];
+    for (let x = todo.pop(); x !== undefined; x = todo.pop())
+      for (const y of alone.get(x) ?? [])
+        if (!seen.has(y)) {
+          seen.add(y);
+          todo.push(y);
+        }
+    holds.set(k, seen);
+  }
+  const inside = (a: string, b: string): boolean => (holds.get(b) as Set<string>).has(a);
+  const kinds = made
+    .filter((k, i) => !made.some((o, j) => o !== k && inside(k, o) && (!inside(o, k) || j < i)))
+    .filter((k) => k !== line.defs.start)
+    .sort((a, b) => (holds.get(b) as Set<string>).size - (holds.get(a) as Set<string>).size);
+  const reader: PieceReader = {
+    line,
+    kinds,
+    engines: new Map(),
+    fillers: [...new Set(made.map((k) => line.compiled.sample(k)))],
+    carriers: new Set(
+      line.compiled.forms
+        .filter((f) => (line.defs.hints?.kinds ?? []).includes(f.kind) && !f.text.includes(' '))
+        .map((f) => f.text),
+    ),
+    read: new Map(),
+  };
+  pieceReaders.set(line, reader);
+  return reader;
+}
+
+/** The engine that reads one kind: the line engine's words and rules, started at that kind. Undefined when its tables are not sound. */
+function kindEngine(r: PieceReader, kind: string): Engine | undefined {
+  if (!r.engines.has(kind)) {
+    const tables = buildTables(kind, r.line.compiled.productions, { mode: 'lalr' });
+    r.engines.set(kind, tables.conflicts.length ? undefined : { ...r.line, tables });
+  }
+  return r.engines.get(kind);
+}
+
+/** Whether the reader gets to the end of a text without refusing a word of it (more may follow). */
+function goesOn(engine: Engine, text: string): boolean {
+  const words = lex(engine, text);
+  if (!words.ok) return false;
+  const r = parseWords(engine.tables, words.tokens);
+  return r.ok || r.at < 0;
+}
+
+/** Whether a text cut at its holes reads with each hole filled by one of the grammar's examples. */
+function readsFilled(engine: Engine, parts: string[], fillers: string[]): boolean {
+  const fill = (done: string, i: number): boolean => {
+    if (i === parts.length - 1) return read(engine, done + parts[i], { hints: false }).ok;
+    for (const f of fillers) {
+      const next = `${done}${parts[i]} ${f} `;
+      if (goesOn(engine, next) && fill(next, i + 1)) return true;
+    }
+    return false;
+  };
+  return fill('', 0);
+}
+
+/** Why the grammar reads a piece as no line and as no piece of any kind, or undefined when it reads it. */
+function pieceRefusal(
+  r: PieceReader,
+  text: string,
+  words: { text: string; at: number }[],
+): string | undefined {
+  if (r.read.has(text)) return r.read.get(text);
+  const holes = words.filter((w) => isHole(w.text));
+  /** Whether some kind's engine reads it, the engines built one by one until one does. */
+  const asSomeKind = (reads: (e: Engine) => boolean): boolean =>
+    r.kinds.some((k) => {
+      const e = kindEngine(r, k);
+      return e !== undefined && reads(e);
+    });
+  let why: string | undefined;
+  if (holes.length) {
+    const parts: string[] = [];
+    let from = 0;
+    for (const h of holes) {
+      parts.push(text.slice(from, h.at));
+      from = h.at + h.text.length;
+    }
+    parts.push(text.slice(from));
+    const filled = (e: Engine): boolean => readsFilled(e, parts, r.fillers);
+    if (!filled(r.line) && !asSomeKind(filled)) {
+      // A word the grammar does not have, wherever it stands, is the reason.
+      const lexed = lex(r.line, parts.join(' "x" '));
+      why = lexed.ok
+        ? "with each hole filled by the grammar's example of a kind, it reads as no line and as no piece"
+        : lexed.message;
+    }
+  } else {
+    // As a line (the reader of rule 3), as one word of the registry by itself (`more than`), or as a
+    // piece of some kind.
+    const asLine = refusal(text, []);
+    if (
+      asLine !== undefined &&
+      !lookup(text, r.line).hits.some((h) => h.is === 'word' || h.is === 'fixed word') &&
+      !asSomeKind((e) => read(e, text, { hints: false }).ok)
+    ) {
+      const stop = read(r.line, text);
+      why = stop.ok
+        ? asLine
+        : `it reads as no line and as no piece: ${stop.message}${stop.tryThis?.length ? ` (this reads: ${stop.tryThis.join(' | ')})` : ''}`;
+    }
+  }
+  r.read.set(text, why);
+  return why;
+}
+
+/** The pieces of a page that are written in the step language, with why the grammar in force refuses each that it does. */
+function readPieces(file: string, text: string): { pieces: number; problems: string[] } {
+  const r = pieceReader(withBlockGrammar([], () => stepEngine()));
+  const problems: string[] = [];
+  let pieces = 0;
+  for (const p of codeInMarkdown(file, text)) {
+    const words = stepWords(p.text);
+    if (
+      !words ||
+      words.length < 2 ||
+      !(beginsInTheGrammar(written(words), r.line) || holdsGrammarWord(written(words), r))
+    )
+      continue;
+    pieces++;
+    const why = pieceRefusal(r, p.text, words);
+    if (why !== undefined) problems.push(`${p.file}:${p.line}: \`${p.text}\`: ${why}`);
+  }
+  return { pieces, problems };
+}
+
+// ---------- reading rules 3 and 4, each place with its grammar ----------
+
+/** What reading one place gave: the problems with its step sentences and with its pieces, and how many of each were read. */
+interface Read {
+  sentences: string[];
+  pieces: string[];
+  count: { sentences: number; pieces: number };
+}
+
+/** Reads the sentences and the pieces of one place, in the folder their grammar comes from. */
+async function readAll(
+  root: string,
+  at: string,
+  files: string[],
+  project: boolean,
+  into: Read,
+): Promise<void> {
+  const out = into.sentences;
   const was = process.cwd();
   process.chdir(at);
   try {
@@ -360,6 +655,8 @@ async function readAll(root: string, at: string, files: string[], project: boole
     const found: { s: StepSentence; grammar: Record<string, unknown>[][] }[] = [];
     const steps: ProjectWords['steps'] = [];
     const categories: ProjectWords['categories'] = [];
+    const pages: { file: string; text: string }[] = [];
+    const teaching = new Set(teachingPages(files));
     for (const f of files) {
       const text = readFileSync(join(root, f), 'utf8');
       if (/\.(ts|mts|mjs|js)$/.test(f)) {
@@ -376,15 +673,17 @@ async function readAll(root: string, at: string, files: string[], project: boole
           }
         } catch {}
         for (const s of r.sentences) found.push({ s, grammar: scoped.get(s.sentence) ?? [] });
-      } else if (f.endsWith('.md'))
+      } else if (f.endsWith('.md')) {
         for (const s of sentencesInMarkdown(f, text)) found.push({ s, grammar: [] });
-      else if (/\.ya?ml$/.test(f)) for (const s of sentencesInYaml(f, text)) found.push({ s, grammar: [] });
+        if (teaching.has(f)) pages.push({ file: f, text });
+      } else if (/\.ya?ml$/.test(f)) for (const s of sentencesInYaml(f, text)) found.push({ s, grammar: [] });
     }
     // The project's own steps, as the project defines them (they run when the grammar does not read a line).
     if (project) {
       for (const c of categories) registerCategory(c.name, c.def as never);
       for (const p of steps) defineStep(p, () => undefined);
     }
+    into.count.sentences += found.length;
     for (const { s, grammar } of found) {
       const why = refusal(s.sentence, grammar.shift() ?? []);
       const where = `${s.file}:${s.line}: ${s.sentence}`;
@@ -397,10 +696,14 @@ async function readAll(root: string, at: string, files: string[], project: boole
       else if (why !== undefined && s.refused !== true && !s.refused.test(why))
         out.push(`${where}: the test expects ${s.refused}; the reader says: ${why}`);
     }
+    for (const p of pages) {
+      const r = readPieces(p.file, p.text);
+      into.count.pieces += r.pieces;
+      into.pieces.push(...r.problems);
+    }
   } finally {
     process.chdir(was);
   }
-  return out;
 }
 
 /** The example projects: each folder of examples/ with a package.json. */
@@ -414,61 +717,77 @@ function exampleProjects(files: string[]): string[] {
   ];
 }
 
-/** Step sentences in examples/, guide/ and the hand-written docs that the grammar in force for them does not read. */
-export async function unreadSentences(root: string, files: string[] = repoFiles(root)): Promise<string[]> {
-  const out: string[] = [];
+/** Rules 3 and 4 over the repository: every step sentence and every piece, read by the grammar in force for it. */
+async function readRepository(root: string, files: string[]): Promise<Read> {
+  const out: Read = { sentences: [], pieces: [], count: { sentences: 0, pieces: 0 } };
   const projects = exampleProjects(files);
   const text = (f: string) => /\.(md|ts|mts|mjs|js|ya?ml)$/.test(f) && !NOT_OURS(f) && !f.endsWith('.d.ts');
+  const inEmptyFolder = async (these: string[]): Promise<void> => {
+    const empty = mkdtempSync(join(tmpdir(), 'pb-leftovers-'));
+    try {
+      await readAll(root, empty, these, false, out);
+    } finally {
+      rmSync(empty, { recursive: true, force: true });
+    }
+  };
   // Read the guide and the docs first: the shipped grammar only, in an empty folder, before any
   // project's words load.
-  const guide = [
+  await inEmptyFolder([
     ...new Set([
       ...files.filter((f) => f.startsWith('guide/') && text(f)),
       ...handWrittenDocs(files).filter((f) => !f.startsWith('examples/')),
     ]),
-  ];
-  const empty = mkdtempSync(join(tmpdir(), 'pb-leftovers-'));
-  try {
-    out.push(...(await readAll(root, empty, guide, false)));
-  } finally {
-    rmSync(empty, { recursive: true, force: true });
-  }
+  ]);
   for (const p of projects) {
     // The demo site's own pages and scripts are the app under test, not steps.
     const own = files.filter((f) => f.startsWith(`${p}/`) && text(f) && !f.startsWith(`${p}/site/`));
-    out.push(...(await readAll(root, join(root, ...p.split('/')), own, true)));
+    await readAll(root, join(root, ...p.split('/')), own, true, out);
   }
   const loose = files.filter(
     (f) => f.startsWith('examples/') && text(f) && !projects.some((p) => f.startsWith(`${p}/`)),
   );
-  if (loose.length) {
-    const empty2 = mkdtempSync(join(tmpdir(), 'pb-leftovers-'));
-    try {
-      out.push(...(await readAll(root, empty2, loose, false)));
-    } finally {
-      rmSync(empty2, { recursive: true, force: true });
-    }
-  }
+  if (loose.length) await inEmptyFolder(loose);
   return out;
 }
 
-/** Every leftover, by rule. */
-export async function checkLeftovers(root: string): Promise<{ rule: string; problems: string[] }[]> {
+/** Step sentences in examples/, guide/ and the hand-written docs that the grammar in force for them does not read. */
+export async function unreadSentences(root: string, files: string[] = repoFiles(root)): Promise<string[]> {
+  return (await readRepository(root, files)).sentences;
+}
+
+/** Pieces of the step language in the pages that teach it that the grammar in force for them reads as no line and as no piece. */
+export async function unreadPieces(root: string, files: string[] = repoFiles(root)): Promise<string[]> {
+  return (await readRepository(root, files)).pieces;
+}
+
+/** Every leftover, by rule, and how much rules 3 and 4 read. */
+export async function checkLeftovers(
+  root: string,
+): Promise<{ rules: { rule: string; problems: string[] }[]; read: Read['count'] }> {
   const files = repoFiles(root);
-  return [
-    { rule: 'a file points to a file that does not exist', problems: missingFiles(root, files) },
-    { rule: 'a hand-written doc holds a history word', problems: historyWords(root, files) },
-    {
-      rule: 'a step sentence in examples/, guide/ or a hand-written doc is not read by the grammar in force for it',
-      problems: await unreadSentences(root, files),
-    },
-  ];
+  const read = await readRepository(root, files);
+  return {
+    rules: [
+      { rule: 'a file points to a file that does not exist', problems: missingFiles(root, files) },
+      { rule: 'a hand-written doc holds a history word', problems: historyWords(root, files) },
+      {
+        rule: 'a step sentence in examples/, guide/ or a hand-written doc is not read by the grammar in force for it',
+        problems: read.sentences,
+      },
+      {
+        rule: 'a piece of the step language in a page that teaches it is not read by the grammar in force for it, as a line or as the piece it is',
+        problems: read.pieces,
+      },
+    ],
+    read: read.count,
+  };
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const root = process.argv[2] ?? join(import.meta.dirname, '..');
   let failed = 0;
-  for (const { rule, problems } of await checkLeftovers(root)) {
+  const { rules, read: count } = await checkLeftovers(root);
+  for (const { rule, problems } of rules) {
     if (!problems.length) continue;
     failed += problems.length;
     console.error(`${rule}:`);
@@ -478,7 +797,9 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     console.error(`leftover check: ${failed} problem(s)`);
     process.exit(1);
   }
-  console.log('leftover check: nothing old or undefined');
+  console.log(
+    `leftover check: nothing old or undefined (${count.sentences} step sentences and ${count.pieces} pieces read)`,
+  );
   // Loading the project's grammar may leave handles open; nothing else is left to do.
   process.exit(0);
 }
