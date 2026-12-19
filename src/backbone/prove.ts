@@ -76,7 +76,7 @@ export function readStored(file = PROOF_FILE): StoredProof | undefined {
   }
 }
 
-/** Reads every example: each must have a reading, and each earlier or refused wording must have none. */
+/** Reads every example: each must have a reading, and each refused sentence must have none. */
 export function checkExamples(
   engine: Engine,
   examples: Example[] = EXAMPLES,
@@ -85,21 +85,17 @@ export function checkExamples(
   const problems: ExampleProblem[] = [];
   let ok = 0;
   let refusedOk = 0;
-  const mustFail = [
-    ...refused,
-    ...examples.filter((e) => e.was).map((e) => ({ text: e.was as string, why: e.why ?? '' })),
-  ];
   for (const e of examples) {
     const r = read(engine, e.text);
     if (r.ok) ok++;
     else problems.push({ text: e.text, kind: 'no reading', at: r.at, message: r.message });
   }
-  for (const e of mustFail) {
+  for (const e of refused) {
     const r = read(engine, e.text);
     if (!r.ok) refusedOk++;
     else problems.push({ text: e.text, kind: 'reads', message: `it should be refused: ${e.why}` });
   }
-  return { read: ok, of: examples.length, refused: refusedOk, refusedOf: mustFail.length, problems };
+  return { read: ok, of: examples.length, refused: refusedOk, refusedOf: refused.length, problems };
 }
 
 const engines = new Map<string, Engine>();

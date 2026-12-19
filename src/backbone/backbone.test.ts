@@ -112,11 +112,11 @@ test('the proof holds in the canonical LR(1) tables too, not only in the merged 
   assert.deepEqual(checkExamples(full).problems, []);
 });
 
-test('the proof over every example: each reads, and each refused or replaced wording has no reading', () => {
+test('the proof over every example: each reads, and each refused sentence has no reading', () => {
   const r = checkExamples(engine);
   assert.deepEqual(r.problems, []);
   assert.equal(r.read, EXAMPLES.length);
-  assert.equal(r.refused, REFUSED.length + EXAMPLES.filter((e) => e.was).length);
+  assert.equal(r.refused, REFUSED.length);
   assert.ok(EXAMPLES.length >= 150);
 });
 

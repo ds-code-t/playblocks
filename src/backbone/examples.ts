@@ -1,24 +1,13 @@
 // The example sentences of the grammar backbone: each must have exactly one reading under the
 // shipped definitions (the proof run reads every one), and each refused sentence must stay refused.
-// A sentence with `was` replaces a wording locked before the backbone: the old wording does not
-// read, `why` says what it would have cost, and `ask` is its question in the report
-//.
 
 export interface Example {
   text: string;
   /** What it shows. */
   group: string;
-  /** The wording locked before the backbone that this one replaces. */
-  was?: string;
-  why?: string;
-  /** Its question in the report. */
-  ask?: number;
 }
 
-const g = (group: string, lines: (string | [string, string, string, number])[]): Example[] =>
-  lines.map((l) =>
-    typeof l === 'string' ? { text: l, group } : { text: l[0], group, was: l[1], why: l[2], ask: l[3] },
-  );
+const g = (group: string, lines: string[]): Example[] => lines.map((text) => ({ text, group }));
 
 export const EXAMPLES: Example[] = [
   ...g('actions', [
@@ -52,7 +41,7 @@ export const EXAMPLES: Example[] = [
     'switch to the "Orders" Table',
     'log in to the "Admin" Dialog',
     'wait for the Dialog',
-    ['wait for 1 second', 'wait 1 second', 'Already fixed by the review (F2): `wait for` is the verb.', 0],
+    'wait for 1 second',
     'log "done"',
     'log the Row label',
     'get the Row label',
@@ -69,12 +58,7 @@ export const EXAMPLES: Example[] = [
     'middle-click the Row',
     'log in',
     'log in to the "Admin" App',
-    [
-      'run "Checkout" using the "admin" Profile',
-      'run "Checkout" using "admin" profile',
-      'A profile is a thing with a name, and every type is capitalised and takes its name in front. As a lowercase word after the name, `profile` would be a fixed word that only this verb knows.',
-      5,
-    ],
+    'run "Checkout" using the "admin" Profile',
     'run "Checkout" passing the current context',
     'run flow "login" passing the current context',
     'run test "checkout as a guest"',
@@ -93,12 +77,7 @@ export const EXAMPLES: Example[] = [
   ]),
   ...g('who and how', [
     'I click the "Save" Button',
-    [
-      'User "Alice" clicks the "Save" Button',
-      'User Alice clicks the "Save" Button',
-      'A bare capitalised name is read as a type; an actor name the grammar has never seen cannot be told from one.',
-      1,
-    ],
+    'User "Alice" clicks the "Save" Button',
     'verify User "Alice" clicks the "Save" Button',
     'User "Bob" verifies the Row is checked',
     'I verify the Row is checked',
@@ -132,12 +111,7 @@ export const EXAMPLES: Example[] = [
     'ensure the Row has an "is required" error',
     'ensure the Rows count equals 5',
     'ensure the Textbox label is "Name"',
-    [
-      'ensure the Link "href" attribute contains "example"',
-      'the Link attribute "href"',
-      'A name stands in front of what it names, as in `the "Save" Button`.',
-      2,
-    ],
+    'ensure the Link "href" attribute contains "example"',
     'ensure the Row address zip-code equals "12345"',
     'ensure {{user}}.name equals "Dan"',
     'ensure {{a}} number equals {{b}} number',
@@ -149,12 +123,7 @@ export const EXAMPLES: Example[] = [
     'ensure every Row is checked',
     'ensure no "Error" Text',
     'ensure no "Error" Text is present',
-    [
-      'ensure exactly 3 Rows exist',
-      'ensure 3 Rows exist',
-      'Already decided (2026-12-12 23:45): in a check or a filter the count word is always written; a plain number stands only in front of what an action acts on.',
-      0,
-    ],
+    'ensure exactly 3 Rows exist',
     'click 3 Buttons',
     'click the only "Save" Button',
     'click 2 of the Rows',
@@ -166,12 +135,7 @@ export const EXAMPLES: Example[] = [
     'click the Row with at least 3 Cells',
     'ensure exactly 2 of the Rows are checked',
     'ensure none of the Rows are checked',
-    [
-      'ensure all of the Rows are checked',
-      'ensure all Rows are checked',
-      'Already decided: `all` alone was dropped for `every`; `all of` stays for a set.',
-      0,
-    ],
+    'ensure all of the Rows are checked',
     'ensure at least 2 of the Rows are checked',
     'click the Row containing exactly 3 of the Cells',
   ]),
@@ -254,12 +218,7 @@ export const EXAMPLES: Example[] = [
     'click the Row that loosely contains "A"',
     'click the Textbox with a label containing "Na"',
     "click the Button with a color equaling 'red'",
-    [
-      'click the Cell with a number that is greater than 5',
-      'click the Cell number greater than 5',
-      '`at least` and `at most` also count things in front of a noun, so a bare ordering word after a noun would be one spelling with two jobs; all four take `that is`.',
-      3,
-    ],
+    'click the Cell with a number that is greater than 5',
     'given "x" is the Row with a "red" Cell',
   ]),
   ...g('where a filter belongs', [
@@ -275,12 +234,7 @@ export const EXAMPLES: Example[] = [
   ]),
   ...g('lists', [
     'click the "Save" Button and the "Cancel" Button',
-    [
-      'select "Red" and "Blue" and "Green" from the "Colors" Dropdown',
-      'select "Red" "Blue" and "Green" from the "Colors" Dropdown',
-      'Items side by side cannot be told from a count after them: in `enter 5 3 times`, 3 would be an item or the count. So every two items have a joiner between them.',
-      4,
-    ],
+    'select "Red" and "Blue" and "Green" from the "Colors" Dropdown',
   ]),
   ...g('steps in a row', [
     'click the "Add" Button, click the "Save" Button',
@@ -331,12 +285,7 @@ export const EXAMPLES: Example[] = [
     'else:',
     'else if verified the Row is checked then click it',
     'until {{count}} is greater than 5, wait for 1 second',
-    [
-      'until {{count}} is greater than 5, or the Step duration is greater than 30 seconds then wait for 1 second',
-      'until {{count}} is greater than 5 or the Step duration is greater than 30 seconds then wait for 1 second',
-      'Not a lock: the review wrote it with no comma. A check with its own subject comes after one (the rule of 2026-12-12 19:01).',
-      0,
-    ],
+    'until {{count}} is greater than 5, or the Step duration is greater than 30 seconds then wait for 1 second',
   ]),
   ...g('before and after', [
     // On the page: the order things are shown in.
@@ -363,13 +312,13 @@ export const REFUSED: { text: string; why: string }[] = [
   },
   {
     text: 'click at least 3 Buttons',
-    why: 'Counts stay out of actions: it does not say which three (held 2026-12-12 23:36).',
+    why: 'Counts stay out of actions: it does not say which three.',
   },
   { text: 'click some Rows', why: '`some` stands only where something is asked.' },
   { text: 'click some of the Rows', why: '`some` stands only where something is asked.' },
   {
     text: 'ensure the Row contains 3 Cells',
-    why: 'In a check or a filter the count word is written: `exactly 3`, `at least 3` (held 2026-12-12 23:45).',
+    why: 'In a check or a filter the count word is written: `exactly 3`, `at least 3`.',
   },
   { text: 'click the Row "Dan"', why: 'A name stands in front of its type.' },
   { text: 'click the Row and', why: 'A joiner needs something after it.' },

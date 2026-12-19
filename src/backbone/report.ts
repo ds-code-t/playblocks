@@ -164,7 +164,7 @@ export function backboneReport(engine: Engine, proof: ProofResult, examples: Exa
   p(
     '## Example sentences, each with its one reading',
     '',
-    'A reading is written `template(part=… part=…)`; `filters=[…]` on a noun holds what describes it. A sentence marked **was** replaces an earlier wording, which no longer reads; the number is its question in the report.',
+    'A reading is written `template(part=… part=…)`; `filters=[…]` on a noun holds what describes it.',
     '',
   );
   const groups = [...new Set(examples.map((e) => e.group))];
@@ -176,7 +176,6 @@ export function backboneReport(engine: Engine, proof: ProofResult, examples: Exa
       p(
         `  - ${r.ok ? code(show(r.reading)) : `**no reading**: ${r.message}`}${r.ok && r.needsBefore ? ' (needs an `if` on the line before)' : ''}`,
       );
-      if (e.was) p(`  - **was** ${code(e.was)}. ${e.why ?? ''}${e.ask ? ` (question ${e.ask})` : ''}`);
     }
     p('');
   }
