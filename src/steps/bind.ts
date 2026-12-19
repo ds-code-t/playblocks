@@ -1480,7 +1480,10 @@ for (const k of ['accept', 'dismiss'] as const)
         throw cannot(v.node, v.ctx.line, 'a Dialog is answered with `answer "Ava" to the Dialog`');
       return { verb: 'dialog', dialog: k, now: true };
     }
-    return { verb: k === 'accept' ? 'click' : 'close', ...el(v.a, v.ctx) };
+    // On any other thing, accepting is a click and dismissing closes that thing (never the tab).
+    return k === 'accept'
+      ? { verb: 'click', ...el(v.a, v.ctx) }
+      : { verb: 'close', kind: 'element', ...el(v.a, v.ctx) };
   });
 
 /** A part of the Browser: a setting, a cookie, a stored value (`the Browser "token" cookie`). */

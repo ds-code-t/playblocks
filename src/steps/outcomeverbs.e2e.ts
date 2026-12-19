@@ -1,5 +1,6 @@
 // The outcome verbs on a page: open, close, expand,
-// collapse, minimize, maximize; each type says how, and each ends in its state.
+// collapse, minimize, maximize; each type says how, and each ends in its state. `dismiss` on a
+// message closes the message.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { type Browser, chromium, type Page } from '@playwright/test';
@@ -15,7 +16,8 @@ const PAGE = `
   <button onclick="this.parentElement.dataset.state = 'minimized'">Minimize</button>
   <button onclick="this.parentElement.dataset.state = 'maximized'">Maximize</button>
 </section>
-<div role="region" aria-label="Stuck">nothing to open</div>`;
+<div role="region" aria-label="Stuck">nothing to open</div>
+<div class="toast">Saved <button aria-label="Close" onclick="this.parentElement.remove()">x</button></div>`;
 
 async function open(): Promise<{ browser: Browser; page: Page }> {
   const ch = detectBrowsers()[0];
@@ -58,4 +60,12 @@ test('outcome verbs: a disclosure, a dialog, a window, and a clear failure', asy
   assert.equal(await page.locator('section').getAttribute('data-state'), 'maximized');
   // Nothing says how: a clear error that names the fix.
   await assert.rejects(run('expand the "Stuck" Region'), /does not say how it is expanded/);
+});
+
+test('dismiss on a message closes the message, as close does, and the page stays open', async (t) => {
+  const { browser, page } = await open();
+  t.after(() => browser.close());
+  await runSentence(page, 'dismiss the Toast', { timeout: 1500 });
+  assert.equal(page.isClosed(), false);
+  assert.equal(await page.locator('.toast').count(), 0);
 });
