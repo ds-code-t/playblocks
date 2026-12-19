@@ -111,6 +111,7 @@ function recordFile(results: string, r: RunRecord): string {
 
 export const runsBaseline = defineOp({
   name: 'runs.baseline',
+  group: 'records',
   summary: 'Mark a run as the golden baseline, or clear that mark. The mark is a tag on the record',
   tags: { ...tags, effect: 'write' },
   params: {
@@ -139,6 +140,7 @@ export const runsBaseline = defineOp({
 
 export const runsTrend = defineOp({
   name: 'runs.trend',
+  group: 'records',
   summary: 'One test over its last runs: result, duration, script version, commit, and where it diverged',
   tags,
   params: {
@@ -221,6 +223,7 @@ function harRows(entries: Entry[]): HarRow[] {
 
 export const exportHar = defineOp({
   name: 'export.har',
+  group: 'records',
   summary: 'Write a HAR of one run. Secret headers are redacted. The file is the result, not the reply',
   tags,
   params: { run: { type: 'string', required: true, pos: 0 } },
@@ -238,6 +241,7 @@ export const exportHar = defineOp({
 
 export const exportPerfetto = defineOp({
   name: 'export.perfetto',
+  group: 'records',
   summary:
     'Write a Perfetto trace (Trace Event JSON) of a run or a launch: steps, phrases and calls as nested slices, logs as instants, a lane per run; open it in ui.perfetto.dev. No network call',
   tags,
@@ -266,6 +270,7 @@ export const exportPerfetto = defineOp({
 
 export const exportOtel = defineOp({
   name: 'export.otel',
+  group: 'records',
   summary: 'Write OTLP-JSON traces and logs for a run or a launch. No network call',
   tags,
   params: { run: { type: 'string', required: true, pos: 0, desc: 'a run id or a launch id' } },

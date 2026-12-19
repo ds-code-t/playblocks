@@ -17,6 +17,7 @@ const MARK_STYLES = ['highlight', 'point', 'warn', 'done'] as const;
 
 const wbMark = defineOp({
   name: 'wb.mark',
+  group: 'window',
   summary:
     'Mark a Workbench component by its name (block:<id>, palette:<type>, row:<path>, tab:<file>, button:<command>, … as wb.state --markable and wb.snap list them) with a style and a word, and an optional note shown in it; never changes the test',
   tags: TAGS,
@@ -52,6 +53,7 @@ const wbMark = defineOp({
 
 const wbUnmark = defineOp({
   name: 'wb.unmark',
+  group: 'window',
   summary: 'Remove a mark by its id, or every mark with --all (the component is left as it was)',
   tags: TAGS,
   host: 'session',

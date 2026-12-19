@@ -36,6 +36,7 @@ export {
   unexplained,
   type Written,
 } from './definitions.ts';
+export { OP_GROUPS } from './groups.ts';
 export { lazyModule } from './lazy.ts';
 export { asLines } from './lines.ts';
 export { type Params, type ParamSpec, validate } from './schema.ts';

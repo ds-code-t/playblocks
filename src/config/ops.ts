@@ -18,6 +18,7 @@ import { runSuite, suiteDefinition, suiteGrep, suiteNames } from './suite.ts';
 
 const configShow = defineOp({
   name: 'config.show',
+  group: 'setup',
   summary: 'Show the merged configuration and where each value came from',
   tags: { input: ['control'], view: ['full'], on: ['cli', 'mcp', 'gui'], effect: 'read' },
   params: { key: { type: 'string', pos: 0, desc: 'only keys starting with this' } },
@@ -29,6 +30,7 @@ const configShow = defineOp({
 
 const testRun = defineOp({
   name: 'test',
+  group: 'running',
   summary: 'Run Playwright tests with the PlayBlocks defaults merged with the project config',
   tags: { input: ['control'], view: ['full'], on: ['cli', 'mcp', 'gui'], effect: 'write' },
   params: {
@@ -147,6 +149,7 @@ export function suggestWorkers(m: { cores: number; freeGb: number; load: number 
 
 const machineOp = defineOp({
   name: 'machine',
+  group: 'machines',
   summary:
     'This machine: CPU cores, free memory and load, and a suggested number of workers for a wide parallel run (a suggestion; test --workers stays as given)',
   tags: { input: ['control'], view: ['full'], on: ['cli', 'mcp', 'gui'], effect: 'read' },
@@ -169,6 +172,7 @@ const machineOp = defineOp({
 
 const suiteRun = defineOp({
   name: 'suite.run',
+  group: 'running',
   summary: 'Run a suite (data/suites/<name>.yaml): each test on its own, grouped under one launch',
   tags: { input: ['control'], view: ['full'], on: ['cli', 'mcp', 'gui'], effect: 'write' },
   params: {
@@ -185,6 +189,7 @@ const suiteRun = defineOp({
 
 const suiteShow = defineOp({
   name: 'suite.show',
+  group: 'running',
   summary: 'Show what a suite picks and the filter it runs with',
   tags: { input: ['control'], view: ['full'], on: ['cli', 'mcp', 'gui'], effect: 'read' },
   params: { name: { type: 'string', pos: 0, required: true, desc: 'the suite' } },
@@ -196,6 +201,7 @@ const suiteShow = defineOp({
 
 const suiteList = defineOp({
   name: 'suite.list',
+  group: 'running',
   summary: 'The suites in the data tree (data/suites/)',
   tags: { input: ['control'], view: ['full'], on: ['cli', 'mcp', 'gui'], effect: 'read' },
   params: {},
@@ -207,6 +213,7 @@ const suiteList = defineOp({
 /** What a Playwright project sets, for the Workbench's panel. */
 const projectsList = defineOp({
   name: 'projects.list',
+  group: 'setup',
   summary:
     "The project's Playwright projects (profiles) and what each sets: browser, base URL, screen, device traits, workers, PlayBlocks settings. Run them with test --project a,b",
   tags: { input: ['control'], view: ['full'], on: ['cli', 'mcp', 'gui'], effect: 'read' },
@@ -260,6 +267,7 @@ const PW_TAGS = { input: ['control'], view: ['full'], on: ['cli', 'mcp', 'gui'] 
 
 export const pwconfigShow = defineOp({
   name: 'pwconfig.show',
+  group: 'setup',
   summary:
     "Playwright's config as the master block's top slot shows it: each top-level setting and use.<name>, a plain value or the code that works it out; and the plain values PlayBlocks sets by default (its defaults block shows them, view only)",
   tags: { ...PW_TAGS, effect: 'read' },
@@ -281,6 +289,7 @@ export const pwconfigShow = defineOp({
 
 export const pwconfigSet = defineOp({
   name: 'pwconfig.set',
+  group: 'setup',
   summary:
     "Change one plain value in playwright.config.ts in place (workers, retries, use.headless ...), keeping the file's layout and comments",
   tags: { ...PW_TAGS, effect: 'write' },
@@ -312,6 +321,7 @@ const PW_NEEDED = new Set(['reporter', 'globalSetup', 'globalTeardown', 'testIgn
 
 const pwconfigOptions = defineOp({
   name: 'pwconfig.options',
+  group: 'setup',
   summary:
     "Every option the installed Playwright supports: plain name, value, where it comes from (your file, default, needed to run, Playwright's default), its description, whether it is General",
   tags: { ...PW_TAGS, effect: 'read' },
@@ -356,6 +366,7 @@ const pwconfigOptions = defineOp({
 
 const pwconfigReset = defineOp({
   name: 'pwconfig.reset',
+  group: 'setup',
   summary:
     "Take one setting out of playwright.config.ts (its own line), so Playwright's default applies again",
   tags: { ...PW_TAGS, effect: 'write' },

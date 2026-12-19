@@ -85,6 +85,7 @@ async function send(cdp: CDPSession, method: string, params?: Record<string, unk
 
 const netGet = defineOp({
   name: 'net.get',
+  group: 'devtools',
   summary:
     'One finished request: redacted headers, timing, and a pointer plus the size of its body. The body stays on the computer',
   tags: READ,
@@ -123,6 +124,7 @@ const netGet = defineOp({
 
 const netSearch = defineOp({
   name: 'net.search',
+  group: 'devtools',
   summary: 'Which stored response contains this text. A pointer and a few words, not the body',
   tags: READ,
   host: 'session',
@@ -187,6 +189,7 @@ async function readTrace(cdp: CDPSession): Promise<string> {
 
 const perfTrace = defineOp({
   name: 'perf.trace',
+  group: 'devtools',
   summary: 'Record a Chrome performance trace on this session (start or stop). The file is gzipped JSON',
   tags: WRITE,
   host: 'session',
@@ -234,6 +237,7 @@ const perfTrace = defineOp({
 
 const perfInsights = defineOp({
   name: 'perf.insights',
+  group: 'devtools',
   summary:
     'The top insights of a performance trace: at most five lines, under 2 KB. The trace stays in its file',
   tags: READ,
@@ -258,6 +262,7 @@ const perfInsights = defineOp({
 
 const emulate = defineOp({
   name: 'emulate',
+  group: 'devtools',
   summary:
     'Set how the page is seen: colour scheme, motion, contrast, viewport, network, locale and the rest. The reply lists what this call replaced. --reset restores the defaults',
   tags: WRITE,
@@ -495,6 +500,7 @@ async function nodeIdOf(
 
 const styles = defineOp({
   name: 'styles',
+  group: 'devtools',
   summary:
     'The matched CSS rules of one element: the winning declaration, the ones it overrides, and a custom property resolved. Under 2 KB',
   tags: READ,
@@ -528,6 +534,7 @@ const styles = defineOp({
 
 const listeners = defineOp({
   name: 'listeners',
+  group: 'devtools',
   summary: 'The event listeners on one element: the event, the script and the line. The page is not paused',
   tags: READ,
   host: 'session',
@@ -566,6 +573,7 @@ interface AxNode {
 
 const axQuery = defineOp({
   name: 'ax.query',
+  group: 'devtools',
   summary:
     "Ask Chromium's accessibility tree. A role or a name filters it. --full saves the whole tree and returns the path and the count. A ref is compared with the snapshot through the merge rules",
   tags: READ,

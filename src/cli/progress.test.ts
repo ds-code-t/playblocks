@@ -8,6 +8,7 @@ test('--progress prints notes and still returns the envelope', async () => {
   const reg = new Registry().add(
     defineOp({
       name: 'a.work',
+      group: 'tools',
       summary: 'reports',
       tags: { input: ['control'], view: ['full'], on: ['cli'], effect: 'read' },
       run(_i, ctx) {

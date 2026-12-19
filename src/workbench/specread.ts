@@ -206,6 +206,7 @@ function rowOf(rel: string, lines: Map<Block, number>, at: string, b: Block): Tr
 
 const specTree = defineOp({
   name: 'spec.tree',
+  group: 'sentences',
   summary:
     'A test or flow file as its blocks, one level at a time (like log.tree): each block with its pointer, kind, short label, line and, for a step, the run log key (file:line:hash); --at opens one block, --find lists every block whose label holds the text',
   example: 'npx playblocks spec.tree tests/checkout.spec.ts --find "Pay"',
@@ -286,6 +287,7 @@ interface ScopeRow {
 
 const specScope = defineOp({
   name: 'spec.scope',
+  group: 'sentences',
   summary:
     'Everything in force at one block: each setting with the layer it came from (defaults, master block, launch, each enclosing block), the profile chain, and the given lines fused to it (those just above it); --run adds what the last run resolved there, each value with its layer',
   example: 'npx playblocks spec.scope tests/checkout.spec.ts 2/0 --run',

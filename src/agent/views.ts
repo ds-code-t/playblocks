@@ -33,6 +33,7 @@ export function matchesView(sentence: string, row: Record<string, unknown>): boo
 
 export const viewSet = defineOp({
   name: 'view.set',
+  group: 'page',
   summary: 'Remember a filter: a step sentence the grammar reads. It is resolved when a call uses it',
   tags: { ...tags, effect: 'write' },
   host: 'session',
@@ -57,6 +58,7 @@ export const viewSet = defineOp({
 
 export const viewList = defineOp({
   name: 'view.list',
+  group: 'page',
   summary: 'The filters set on this session',
   tags,
   host: 'session',
@@ -69,6 +71,7 @@ export const viewList = defineOp({
 
 export const viewDrop = defineOp({
   name: 'view.drop',
+  group: 'page',
   summary: 'Forget one filter, or all of them when no name is given',
   tags: { ...tags, effect: 'write' },
   host: 'session',

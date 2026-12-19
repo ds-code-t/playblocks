@@ -137,6 +137,8 @@ async function revealNode(
 
 const sessionStart = defineOp({
   name: 'session.start',
+  group: 'sessions',
+  listed: { on: 'core', rank: 1, says: 'a URL or app' },
   summary: 'Start a browser session (optionally open a URL), or a desktop session with --app or --window',
   example: 'npx playblocks session.start https://shop.example.com --headed',
   tags: HUMAN_WRITE,
@@ -200,6 +202,7 @@ const sessionStart = defineOp({
 
 export const sessionLean = defineOp({
   name: 'session.lean',
+  group: 'sessions',
   summary:
     'Turn lean replies on or off for this session: lean for simple tasks, off (full replies) when you are lost or debugging',
   tags: HUMAN_WRITE,
@@ -217,6 +220,8 @@ export const sessionLean = defineOp({
 
 const sessionStop = defineOp({
   name: 'session.stop',
+  group: 'sessions',
+  listed: { on: 'core', rank: 9, says: 'ends' },
   summary: 'Stop a session (or all with --all)',
   tags: HUMAN_WRITE,
   host: 'session',
@@ -234,6 +239,7 @@ const sessionStop = defineOp({
 
 const sessionList = defineOp({
   name: 'session.list',
+  group: 'sessions',
   summary: 'List sessions',
   tags: HUMAN_READ,
   host: 'session',
@@ -242,6 +248,7 @@ const sessionList = defineOp({
 
 const open = defineOp({
   name: 'open',
+  group: 'page',
   summary: 'Go to a URL in the session',
   tags: HUMAN_WRITE,
   host: 'session',
@@ -257,6 +264,8 @@ const open = defineOp({
 
 export const snap = defineOp({
   name: 'snap',
+  group: 'page',
+  listed: { on: 'core', rank: 2, says: 'for an outline with refs (n12) and fingerprints (fp:...)' },
   summary:
     'Snapshot the session: compact outline (human mode: visible and reachable only). The head gives targets (controls to act on) and, for a desktop window, window=normal|minimized|maximized',
   tags: HUMAN_READ,
@@ -423,6 +432,8 @@ function outlineText(sn: Snapshot, mode: 'human' | 'full'): string {
 
 export const snapDiff = defineOp({
   name: 'snap.diff',
+  group: 'page',
+  listed: { on: 'core', rank: 6, says: 'shows what changed' },
   summary:
     'Lines that appeared, changed or vanished between two snapshots (a live session, or stored pointers snap:<id>). --since compares one snapshot with the latest',
   tags: HUMAN_READ,
@@ -466,6 +477,8 @@ export const snapDiff = defineOp({
 
 const find = defineOp({
   name: 'find',
+  group: 'page',
+  listed: { on: 'core', rank: 3, says: 'a ref or a description like the "Save" Button' },
   summary:
     'Find elements by description, role=, text=, css=, or XPath (reachable ones include reveal actions)',
   tags: HUMAN_READ,
@@ -482,6 +495,7 @@ const find = defineOp({
 
 const findExplain = defineOp({
   name: 'find.explain',
+  group: 'page',
   summary:
     'Run a query on the session with an explanation: the grouping read, and how many elements each part keeps',
   tags: HUMAN_READ,
@@ -507,6 +521,7 @@ const findExplain = defineOp({
 
 const reveal = defineOp({
   name: 'reveal',
+  group: 'page',
   summary: 'Bring a reachable element into view the way a person would (scroll, expand, open, resize)',
   tags: HUMAN_WRITE,
   host: 'session',
@@ -523,6 +538,7 @@ const reveal = defineOp({
 
 const evidenceAgent = defineOp({
   name: 'evidence',
+  group: 'snapshots',
   summary:
     "One element's evidence on the live page: every source's claim, the facts behind its level, why it is hidden, and what could not be checked",
   tags: { ...HUMAN_READ, view: ['full'] },
@@ -546,6 +562,7 @@ const DEVICE_MODES: Record<string, string | Record<string, unknown>> = {
 
 const resize = defineOp({
   name: 'resize',
+  group: 'pictures',
   summary: 'Resize the session window to any width and height (browser sessions)',
   tags: HUMAN_WRITE,
   host: 'session',
@@ -568,6 +585,7 @@ const resize = defineOp({
 
 const device = defineOp({
   name: 'device',
+  group: 'pictures',
   summary:
     'Reopen the session page as a device: desktop, tablet, phone, or any Playwright device name (size, touch, mobile flag and browser identity)',
   tags: HUMAN_WRITE,
@@ -601,6 +619,7 @@ const device = defineOp({
 
 const variantsOp = defineOp({
   name: 'variants',
+  group: 'pictures',
   summary:
     "The page's own variants, read from its style sheets through DevTools (widths, orientation, pointer, colour scheme, motion, contrast, forced colours, print); with --try, each is applied in turn and what a person sees changes is listed",
   tags: { ...HUMAN_READ, view: ['full'] },
@@ -624,6 +643,8 @@ const variantsOp = defineOp({
 
 const act = defineOp({
   name: 'act',
+  group: 'page',
+  listed: { on: 'core', rank: 4, says: 'on it' },
   summary:
     'Act on an element: click, dblclick, rightclick, hover, focus, type, paste, clear, press, select, check, uncheck, scroll, upload (fill is control tier)',
   tags: HUMAN_WRITE,
@@ -705,6 +726,7 @@ const act = defineOp({
 
 const wait = defineOp({
   name: 'wait',
+  group: 'page',
   summary: 'Wait for text to appear (or disappear with --gone), a load state, or a number of milliseconds',
   tags: HUMAN_READ,
   host: 'session',
@@ -745,6 +767,7 @@ const wait = defineOp({
 
 const screenshot = defineOp({
   name: 'screenshot',
+  group: 'pictures',
   summary:
     'Save a screenshot of what is on screen (--full for the whole page; --of <element> for part of it, --around <px> to grow it)',
   // It writes a file.
@@ -853,6 +876,7 @@ const screenshot = defineOp({
 
 const screenshotDiff = defineOp({
   name: 'screenshot.diff',
+  group: 'pictures',
   summary:
     'How the live screen differs from a stored picture: the percent changed, whether it is a shift or a new region, and the boxes. No picture is returned',
   tags: HUMAN_READ,
@@ -902,6 +926,7 @@ const screenshotDiff = defineOp({
 
 const evalOp = defineOp({
   name: 'eval',
+  group: 'page',
   summary: 'Evaluate JavaScript in the page (control tier)',
   tags: CONTROL_WRITE,
   host: 'session',
@@ -934,6 +959,7 @@ const evalOp = defineOp({
 
 const cdp = defineOp({
   name: 'cdp',
+  group: 'devtools',
   summary: 'Send a Chrome DevTools Protocol command (control tier)',
   tags: CONTROL_WRITE,
   host: 'session',
@@ -975,6 +1001,7 @@ const cdp = defineOp({
 
 const cdpSubscribe = defineOp({
   name: 'cdp.subscribe',
+  group: 'devtools',
   summary: 'Listen for DevTools events on the session page. Rows arrive on watch as kind cdp',
   tags: CONTROL_WRITE,
   host: 'session',
@@ -995,6 +1022,7 @@ const cdpSubscribe = defineOp({
 
 const cdpUnsubscribe = defineOp({
   name: 'cdp.unsubscribe',
+  group: 'devtools',
   summary: 'Stop DevTools events. With no names, stop all of them',
   tags: CONTROL_WRITE,
   host: 'session',
@@ -1009,6 +1037,7 @@ const cdpUnsubscribe = defineOp({
 
 export const cdpDescribe = defineOp({
   name: 'cdp.describe',
+  group: 'devtools',
   summary: 'Parameters and result of a DevTools domain or method, from the installed protocol',
   tags: CONTROL_READ,
   params: { name: { type: 'string', required: true, pos: 0 } },
@@ -1019,6 +1048,7 @@ export const cdpDescribe = defineOp({
 
 export const cdpMethods = defineOp({
   name: 'cdp.methods',
+  group: 'devtools',
   summary: "DevTools domain names, or one domain's methods and events",
   tags: CONTROL_READ,
   params: { domain: { type: 'string', pos: 0, desc: 'a domain; omit it for the domain list' } },
@@ -1029,6 +1059,7 @@ export const cdpMethods = defineOp({
 
 const cdpSessions = defineOp({
   name: 'cdp.sessions',
+  group: 'devtools',
   summary: 'How many DevTools sessions this page has opened (one shared session stays at 1)',
   tags: CONTROL_READ,
   host: 'session',
@@ -1046,6 +1077,7 @@ const cdpSessions = defineOp({
  */
 const vitals = defineOp({
   name: 'vitals',
+  group: 'events',
   summary:
     "The page's vital signs, short: load timings, LCP, CLS, INP so far, long tasks, DOM size and JS heap (read with Performance observers and the DevTools Performance domain)",
   tags: CONTROL_READ,
@@ -1147,6 +1179,7 @@ const vitals = defineOp({
 
 const audit = defineOp({
   name: 'audit',
+  group: 'audit',
   summary:
     "A Lighthouse audit of the session's page: scores, the main metrics, what to fix first (with the flagged node's selector), and the full report. file: and about:blank use snapshot mode. Takes 10 to 30 s; Workbench and agents only, never part of a saved test",
   tags: CONTROL_READ,
@@ -1210,6 +1243,7 @@ const audit = defineOp({
 
 const auditReport = defineOp({
   name: 'audit.report',
+  group: 'audit',
   summary: 'The full Lighthouse report of an audit, as HTML (the report path that audit returned)',
   tags: CONTROL_READ,
   params: { file: { type: 'string', required: true, pos: 0 } },
@@ -1223,6 +1257,7 @@ const auditReport = defineOp({
 
 const network = defineOp({
   name: 'network',
+  group: 'events',
   summary: 'Recent network requests of the session',
   tags: CONTROL_READ,
   host: 'session',
@@ -1232,6 +1267,7 @@ const network = defineOp({
 
 const logs = defineOp({
   name: 'logs',
+  group: 'records',
   summary: 'Console messages and page errors of the session',
   tags: CONTROL_READ,
   host: 'session',
@@ -1251,6 +1287,7 @@ function watchOf(ctx: Parameters<typeof sessionsOf>[0], id?: string) {
 
 const watch = defineOp({
   name: 'watch',
+  group: 'events',
   summary:
     "The session's event stream: console, errors (with stacks), network (joined by id), WebSockets, dialogs, downloads, navigation, the person's own input and DOM changes. --since is the cursor; --wait returns as soon as a matching row arrives",
   tags: CONTROL_READ,
@@ -1318,6 +1355,7 @@ const watch = defineOp({
 
 const diagnoseOp = defineOp({
   name: 'diagnose',
+  group: 'records',
   summary:
     'A short summary of what went wrong in the session, for an agent: page errors with their first frame, failed and 4xx/5xx requests, console errors and warnings, the last input',
   tags: CONTROL_READ,
@@ -1331,6 +1369,7 @@ const diagnoseOp = defineOp({
 
 const screenCapture = defineOp({
   name: 'capture.screen',
+  group: 'pictures',
   summary: "Save the session's page as a screen block's picture (screens/<name>/screen.png)",
   tags: { input: ['control'], view: ['full'], on: ['cli', 'mcp', 'gui'], effect: 'write' },
   host: 'session',

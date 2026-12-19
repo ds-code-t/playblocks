@@ -85,6 +85,7 @@ function writePointer(file: string): { file: string; updated: boolean } {
 
 export const agentsGuide = defineOp({
   name: 'agents.guide',
+  group: 'setup',
   summary:
     "The guide for AI agents in a project that uses PlayBlocks: the first page (what it is, the Workbench boundary, the first tool for each task), or a chapter (running, writing, design, blocks, workbench, debugging, triage, strategies, operations); --write puts a pointer to it in the project's AGENTS.md",
   tags: { input: ['human', 'control'], view: ['human', 'full'], on: ['cli', 'mcp', 'gui'], effect: 'read' },
@@ -103,6 +104,7 @@ export const agentsGuide = defineOp({
 
 export const initOp = defineOp({
   name: 'init',
+  group: 'setup',
   summary:
     'Set up a project for PlayBlocks in one go: a pointer to the installed guide in AGENTS.md and CLAUDE.md, the PlayBlocks MCP server in .mcp.json (both kept up to date when run again), and, when the project has none, its default profile, with no locale until one is chosen',
   tags: { input: ['control'], view: ['full'], on: ['cli', 'mcp', 'gui'], effect: 'write' },

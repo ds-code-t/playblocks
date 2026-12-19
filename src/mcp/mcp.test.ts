@@ -67,6 +67,7 @@ test('tools/list documents encoding once, and tools/call encoding lines matches 
   const reg = new Registry().add(
     defineOp({
       name: 'a.echo',
+      group: 'tools',
       summary: 'echo',
       tags: { input: ['human'], view: ['human'], on: ['mcp', 'cli'], effect: 'read' },
       run: () => ({ a: 1 }),

@@ -4,6 +4,7 @@ import { call, definitionEffect, listDefinitions, protocolOf } from './call.ts';
 
 const listOp = defineOp({
   name: 'calls.list',
+  group: 'calls',
   summary: 'List service call definitions with protocol and effect',
   tags: { input: ['control'], view: ['full'], on: ['cli', 'mcp', 'gui'], effect: 'read' },
   run: (_i, ctx) =>
@@ -18,6 +19,7 @@ const listOp = defineOp({
 
 const callOp = defineOp({
   name: 'call',
+  group: 'calls',
   summary: 'Run a named service call (REST, SOAP, database)',
   tags: { input: ['control'], view: ['full'], on: ['cli', 'mcp', 'gui'], effect: 'write' },
   params: {

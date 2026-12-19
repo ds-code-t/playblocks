@@ -51,6 +51,7 @@ function galleryExamples(): {
 
 const galleryList = defineOp({
   name: 'gallery.list',
+  group: 'collab',
   summary:
     'The examples gallery: runnable uses of each kind of block (the lines, what each shows). They ship with PlayBlocks; no op writes one',
   tags: READ,
@@ -60,6 +61,7 @@ const galleryList = defineOp({
 
 const galleryOpen = defineOp({
   name: 'gallery.open',
+  group: 'collab',
   summary:
     "Open the examples gallery in the Workbench window (in the scratch area, never in the project): a block type's examples, or one example by id, and play it with --run",
   tags: TAGS,
@@ -81,6 +83,7 @@ const galleryOpen = defineOp({
 
 const tutorialList = defineOp({
   name: 'tutorial.list',
+  group: 'collab',
   summary:
     'The built-in Workbench tutorials (one walks through the Workbench and builds a click step; one per block kind): id, title, steps. They ship with PlayBlocks; no op writes one',
   tags: READ,
@@ -103,6 +106,7 @@ const tutorialList = defineOp({
 
 const tutorialStart = defineOp({
   name: 'tutorial.start',
+  group: 'collab',
   summary:
     'Start a tutorial in the Workbench window for the person (tutorial.list names them; "workbench" is the first one). It goes one step at a time and waits for the person',
   tags: TAGS,
@@ -125,6 +129,7 @@ const tutorialStart = defineOp({
 
 const tutorialState = defineOp({
   name: 'tutorial.state',
+  group: 'collab',
   summary:
     'The running tutorial and its step, whether it waits for the person, and the progress kept in the browser',
   tags: READ,
@@ -135,6 +140,7 @@ const tutorialState = defineOp({
 
 const tutorialNext = defineOp({
   name: 'tutorial.next',
+  group: 'collab',
   summary: "The running tutorial's next step; refused while the step waits for the person to do it",
   tags: TAGS,
   host: 'session',
@@ -144,6 +150,7 @@ const tutorialNext = defineOp({
 
 const tutorialBack = defineOp({
   name: 'tutorial.back',
+  group: 'collab',
   summary: "The running tutorial's previous step",
   tags: TAGS,
   host: 'session',
@@ -153,6 +160,7 @@ const tutorialBack = defineOp({
 
 const tutorialStop = defineOp({
   name: 'tutorial.stop',
+  group: 'collab',
   summary: 'Stop the running tutorial (its progress stays in the browser)',
   tags: TAGS,
   host: 'session',
@@ -162,6 +170,7 @@ const tutorialStop = defineOp({
 
 const scratchOpen = defineOp({
   name: 'scratch.open',
+  group: 'collab',
   summary:
     'Open the scratch area in the Workbench: a canvas to try blocks on, never saved into the project (kept in the browser until cleared); --close closes it',
   tags: TAGS,
@@ -173,6 +182,7 @@ const scratchOpen = defineOp({
 
 const scratchState = defineOp({
   name: 'scratch.state',
+  group: 'collab',
   summary: 'What is on the scratch area: whether it is open, its block kinds and its sentence steps',
   tags: READ,
   host: 'session',
@@ -182,6 +192,7 @@ const scratchState = defineOp({
 
 const scratchClear = defineOp({
   name: 'scratch.clear',
+  group: 'collab',
   summary: 'Take everything off the scratch area (it only ever lived in the browser)',
   tags: TAGS,
   host: 'session',

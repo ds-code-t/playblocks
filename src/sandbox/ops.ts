@@ -24,6 +24,7 @@ const name = { type: 'string', required: true, pos: 0, desc: 'the sandbox' } as 
 
 const sandboxCreate = defineOp({
   name: 'sandbox.create',
+  group: 'running',
   summary:
     'Make a sandbox: a throw-away branch of the project files inside .playblocks/sandboxes/ (owner, time to live)',
   tags: WRITE,
@@ -38,6 +39,7 @@ const sandboxCreate = defineOp({
 
 const sandboxList = defineOp({
   name: 'sandbox.list',
+  group: 'running',
   summary: 'The sandboxes, with their owner, age, changes and whether they have expired',
   tags: READ,
   run: (_i, ctx) => listSandboxes(ctx.cwd).map(({ base: _b, ...s }) => s),
@@ -45,6 +47,7 @@ const sandboxList = defineOp({
 
 const sandboxWrite = defineOp({
   name: 'sandbox.write',
+  group: 'running',
   summary:
     "Put a file's new text into a sandbox (the project's own file is untouched); --from copies a file's text",
   tags: WRITE,
@@ -61,6 +64,7 @@ const sandboxWrite = defineOp({
 
 const sandboxRead = defineOp({
   name: 'sandbox.read',
+  group: 'running',
   summary: 'A file as the sandbox sees it (its own copy, or the project file)',
   tags: READ,
   params: { name, path: { type: 'string', required: true, pos: 1 } },
@@ -71,6 +75,7 @@ const sandboxRead = defineOp({
 
 const sandboxDelete = defineOp({
   name: 'sandbox.delete',
+  group: 'running',
   summary: 'Delete a file in a sandbox only (a tombstone)',
   tags: WRITE,
   params: { name, path: { type: 'string', required: true, pos: 1 } },
@@ -79,6 +84,7 @@ const sandboxDelete = defineOp({
 
 const sandboxDiff = defineOp({
   name: 'sandbox.diff',
+  group: 'running',
   summary:
     'What a sandbox changes (add, update, delete), and which files the project changed since (conflicts)',
   tags: READ,
@@ -88,6 +94,7 @@ const sandboxDiff = defineOp({
 
 const sandboxRun = defineOp({
   name: 'sandbox.run',
+  group: 'running',
   summary:
     "Run tests on the project with a sandbox's changes applied; the records join the project's results",
   tags: WRITE,
@@ -102,6 +109,7 @@ const sandboxRun = defineOp({
 
 const sandboxPromote = defineOp({
   name: 'sandbox.promote',
+  group: 'running',
   summary:
     "Copy a sandbox's changes into the project (refuses files the project changed since, unless --force)",
   tags: WRITE,
@@ -111,6 +119,7 @@ const sandboxPromote = defineOp({
 
 const sandboxDrop = defineOp({
   name: 'sandbox.drop',
+  group: 'running',
   summary: 'Delete a sandbox and everything in it',
   tags: WRITE,
   params: { name },
@@ -122,6 +131,7 @@ const sandboxDrop = defineOp({
 
 const sandboxClean = defineOp({
   name: 'sandbox.clean',
+  group: 'running',
   summary: 'Drop every expired sandbox',
   tags: WRITE,
   run: (_i, ctx) => ({ dropped: cleanSandboxes(ctx.cwd) }),

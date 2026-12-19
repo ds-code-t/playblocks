@@ -9,6 +9,7 @@ import { startWorkbench, type Workbench } from './server.ts';
 // An op that never answers, like an agent's `chat wait` with nobody replying.
 const hang = defineOp({
   name: 'test.hang',
+  group: 'running',
   summary: 'never returns',
   tags: { input: ['control'], view: ['full'], on: ['cli'], effect: 'read' },
   params: {},

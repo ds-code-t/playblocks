@@ -234,6 +234,12 @@ async function answerArmed(s: Session): Promise<string | undefined> {
 
 export const stepOp = defineOp({
   name: 'step',
+  group: 'sentences',
+  listed: {
+    on: 'core',
+    rank: 5,
+    says: 'runs a whole sentence on the live session (--diff adds what changed)',
+  },
   summary:
     'Run a reusable step sentence on the session (browser or desktop) through its driver, e.g. click the "Save" Button, then ensure the "Saved" Text is visible',
   tags: { input: ['human', 'control'], view: ['human', 'full'], on: ['cli', 'mcp', 'gui'], effect: 'write' },
@@ -359,6 +365,8 @@ function shortCounters(c: Record<string, unknown>): string {
 /** Answer the page's open dialog, as a person clicks OK or Cancel (and types into a prompt). */
 export const dialogOp = defineOp({
   name: 'dialog',
+  group: 'page',
+  listed: { on: 'core', rank: 7, says: 'answers a page dialog' },
   summary:
     "Answer the page's open dialog (alert, confirm, prompt): accept or dismiss, with text for a prompt. snap names an open one as [blocking]",
   tags: { input: ['human'], view: ['human'], on: ['cli', 'mcp', 'gui'], effect: 'write' },

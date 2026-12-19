@@ -216,6 +216,7 @@ function trustCertificate(cwd: string, t: Omit<Trusted, 'at'>): { bundle: string
 
 const certSettingsOp = defineOp({
   name: 'net.certs',
+  group: 'devtools',
   summary:
     "The machine's proxy and certificate settings as Node sees them (proxy variables, bundled, system and extra CA certificates, whether checks are off) and the certificates the person trusted for this project; read-only",
   tags: READ,
@@ -225,6 +226,7 @@ const certSettingsOp = defineOp({
 
 const certChainOp = defineOp({
   name: 'net.chain',
+  group: 'devtools',
   summary:
     'Fetch the certificate chain a site serves (leaf first) and say whether this machine trusts it, and why not; read-only, through the proxy in the environment',
   example: 'npx playblocks net.chain intranet.example.com:8443',
@@ -245,6 +247,7 @@ const certChainOp = defineOp({
 
 const certTrustOp = defineOp({
   name: 'net.trust',
+  group: 'devtools',
   summary:
     "Trust a certificate a site serves, for this project: the person's own action in the Workbench, never an agent's; it is recorded (who, when, which) in .playblocks/certs and written to a bundle for NODE_EXTRA_CA_CERTS",
   // The person's own click in the Workbench: a human-mode action on the gui surface only.

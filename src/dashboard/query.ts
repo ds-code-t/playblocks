@@ -34,6 +34,7 @@ export { parseSearch } from './search.ts';
 
 export const queryOp = defineOp({
   name: 'dashboard.query',
+  group: 'dashboard',
   summary:
     "Runs from the index, newest first, with the total count (filters: status, title, entity, tag, error, launch; or one line: --q 'status:failed tag:@smoke entity:account=ACC-1 since:2d -error:timeout checkout')",
   tags: READ,
@@ -130,6 +131,7 @@ function elementQuery(q: string): { cat?: string; name?: string } {
 
 export const xrefOp = defineOp({
   name: 'xref',
+  group: 'records',
   summary:
     'Everything in the records that touched an element: runs, steps, log lines, errors, and screenshots (newest first)',
   tags: READ,
@@ -222,6 +224,7 @@ export function overlapGroups<T extends { start: number; end: number }>(runs: T[
 
 export const overlapOp = defineOp({
   name: 'overlap',
+  group: 'page',
   summary:
     'Runs that overlapped in time and share failure text (2 or more runs): the quickest way to spot environment-caused failures',
   tags: READ,
@@ -278,6 +281,7 @@ export const overlapOp = defineOp({
 
 export const stepsOp = defineOp({
   name: 'dashboard.steps',
+  group: 'dashboard',
   summary:
     'Steps by kind, tag or name (the declaring steps themselves; --inside lists the steps nested in them)',
   tags: READ,

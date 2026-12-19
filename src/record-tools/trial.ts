@@ -473,6 +473,7 @@ const TRIAL_TAGS = { input: ['control'], view: ['full'], on: ['cli', 'mcp'], eff
 
 const trialInit = defineOp({
   name: 'trial.init',
+  group: 'trials',
   summary: 'Write the field-trial kit into the project (trials/README.md and the answers schema)',
   tags: TRIAL_TAGS,
   params: { force: { type: 'boolean', desc: 'overwrite an existing kit' } },
@@ -489,6 +490,7 @@ const trialInit = defineOp({
 
 const trialStart = defineOp({
   name: 'trial.start',
+  group: 'trials',
   summary: 'Start a field trial: from now on every CLI and MCP call in this project is timed and logged',
   tags: TRIAL_TAGS,
   params: {
@@ -531,6 +533,7 @@ const trialStart = defineOp({
 
 const trialAnswer = defineOp({
   name: 'trial.answer',
+  group: 'trials',
   summary:
     "An efficiency trial's answer to one task (the task's id, then the answer); scored when the trial stops",
   tags: TRIAL_TAGS,
@@ -560,6 +563,7 @@ function currentOrLatest(cwd: string): string {
 
 const trialReport = defineOp({
   name: 'trial.report',
+  group: 'trials',
   summary:
     "The agent's own words for the running (or latest) trial: missing, unclear, shorter, wished-for tools, cold start",
   tags: TRIAL_TAGS,
@@ -579,6 +583,7 @@ const trialReport = defineOp({
 
 const trialStop = defineOp({
   name: 'trial.stop',
+  group: 'trials',
   summary: 'Stop the running trial and write its report (report.json and report.html) from the call log',
   tags: TRIAL_TAGS,
   params: {},
@@ -608,6 +613,7 @@ const trialStop = defineOp({
 
 const trialList = defineOp({
   name: 'trial.list',
+  group: 'trials',
   summary: 'The trials in this project, oldest first, with their main measures',
   tags: { ...TRIAL_TAGS, effect: 'read' },
   params: {},

@@ -27,6 +27,7 @@ test('the built CLI forwards ops to the host already running, and starts none fo
   const cwd = tempDir(t, 'pb-lazy-host-');
   const ops = defineOp({
     name: 'ops',
+    group: 'tools',
     summary: 'the host index',
     tags: { input: ['human'], view: ['human'], on: ['cli'], effect: 'read' },
     params: { prefix: { type: 'string', pos: 0 } },

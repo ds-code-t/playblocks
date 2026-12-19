@@ -4,6 +4,7 @@ import { serveMcp } from './server.ts';
 
 const mcpServe = defineOp({
   name: 'mcp',
+  group: 'setup',
   summary:
     "Run the MCP server on stdio (--human limits it to human-mode tools; --person also makes its input the person's own, for an agent playing the person in a trial). It joins the running hub (Workbench or session host) or becomes the hub itself",
   tags: { input: ['control'], view: ['full'], on: ['cli'], effect: 'write' },

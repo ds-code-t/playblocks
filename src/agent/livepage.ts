@@ -646,6 +646,7 @@ function delayOf(n: number | undefined): number {
 
 const netMock = defineOp({
   name: 'net.mock',
+  group: 'devtools',
   summary: 'Answer a matching request with a status and a body. The rule stays on this session',
   tags: WRITE,
   host: 'session',
@@ -668,6 +669,7 @@ const netMock = defineOp({
 
 const netBlock = defineOp({
   name: 'net.block',
+  group: 'devtools',
   summary: 'Fail a matching request. The rule stays on this session until net.clear',
   tags: WRITE,
   host: 'session',
@@ -682,6 +684,7 @@ const netBlock = defineOp({
 
 const netThrottle = defineOp({
   name: 'net.throttle',
+  group: 'devtools',
   summary: 'Delay a matching request, then let the next route or the network answer it',
   tags: WRITE,
   host: 'session',
@@ -698,6 +701,7 @@ const netThrottle = defineOp({
 
 const netRules = defineOp({
   name: 'net.rules',
+  group: 'devtools',
   summary: 'The route rules on this session. A step receipt also names them',
   tags: READ,
   host: 'session',
@@ -709,6 +713,7 @@ const netRules = defineOp({
 
 const netClear = defineOp({
   name: 'net.clear',
+  group: 'devtools',
   summary: 'Remove one route rule, or every rule this session installed. A step route stays',
   tags: WRITE,
   host: 'session',
@@ -724,6 +729,7 @@ const netClear = defineOp({
 
 const logpointSet = defineOp({
   name: 'logpoint.set',
+  group: 'devtools',
   summary: 'Log an expression when a script line runs. The page does not pause',
   tags: WRITE,
   host: 'session',
@@ -775,6 +781,7 @@ const logpointSet = defineOp({
 
 const logpointList = defineOp({
   name: 'logpoint.list',
+  group: 'devtools',
   summary: 'The logpoints set on this session',
   tags: READ,
   host: 'session',
@@ -792,6 +799,7 @@ const logpointList = defineOp({
 
 const logpointDrop = defineOp({
   name: 'logpoint.drop',
+  group: 'devtools',
   summary: 'Remove one logpoint',
   tags: WRITE,
   host: 'session',
@@ -821,6 +829,7 @@ const logpointDrop = defineOp({
 
 const memSnapshot = defineOp({
   name: 'mem.snapshot',
+  group: 'devtools',
   summary: 'Write a heap snapshot and return the largest classes, detached nodes and retainers',
   tags: READ,
   host: 'session',
@@ -855,6 +864,7 @@ const memSnapshot = defineOp({
 
 const memDiff = defineOp({
   name: 'mem.diff',
+  group: 'devtools',
   summary: 'How a later class list grew against an earlier one. Two lists, or two snapshot files',
   tags: READ,
   params: {
@@ -868,6 +878,7 @@ const memDiff = defineOp({
 
 const memCounters = defineOp({
   name: 'mem.counters',
+  group: 'devtools',
   summary: 'Heap, nodes, documents and listeners. --gc collects garbage first',
   tags: READ,
   host: 'session',
@@ -904,6 +915,7 @@ const memCounters = defineOp({
 
 const netResend = defineOp({
   name: 'net.resend',
+  group: 'devtools',
   summary:
     "Send a request the page made again, with the session's cookies: status, time and size, not the body. A request with a body needs --body",
   tags: WRITE,
@@ -941,6 +953,7 @@ const netResend = defineOp({
 
 const auditForms = defineOp({
   name: 'audit.forms',
+  group: 'audit',
   summary:
     "Chrome's form check on the live page (a field without a label, a bad autocomplete, duplicate ids): one short line each",
   tags: READ,

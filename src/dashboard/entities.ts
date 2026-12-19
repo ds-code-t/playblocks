@@ -96,6 +96,7 @@ function entityLinks(db: Db, kind: string | undefined, id: string): Row {
 
 export const entitiesOp = defineOp({
   name: 'entities',
+  group: 'records',
   summary:
     'Business entities the tests worked with (account=ACC-1), the most often failing first: runs, failed runs, tests, last seen; --of kind=id shows everything linked to one',
   tags: READ,

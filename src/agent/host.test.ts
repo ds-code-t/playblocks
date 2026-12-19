@@ -294,6 +294,7 @@ test('a client that goes away cancels its call: the op sees its signal aborted',
   });
   const op = defineOp({
     name: 'test.slow',
+    group: 'running',
     summary: 'waits until cancelled',
     tags: { input: ['control'], view: ['full'], on: ['cli'], effect: 'read' },
     async run(_i, ctx) {
@@ -343,6 +344,7 @@ test("a generated page's refused op has the same envelope as every other refusal
 test('GET /ops lists operations, and a progress call streams notes then the envelope', async (t) => {
   const op = defineOp({
     name: 'test.note',
+    group: 'running',
     summary: 'reports progress',
     tags: { input: ['control'], view: ['full'], on: ['cli'], effect: 'read' },
     host: 'session',
@@ -381,6 +383,7 @@ test('cancelling a forwarded call settles once, and the next call still runs', a
   t.after(() => process.off('unhandledRejection', onUnhandled));
   const slow = defineOp({
     name: 'test.slow',
+    group: 'running',
     summary: 'waits until the caller goes away',
     tags: { input: ['control'], view: ['full'], on: ['cli'], effect: 'read' },
     host: 'session',
@@ -400,6 +403,7 @@ test('cancelling a forwarded call settles once, and the next call still runs', a
   });
   const ping = defineOp({
     name: 'test.quick',
+    group: 'running',
     summary: 'returns at once',
     tags: { input: ['control'], view: ['full'], on: ['cli'], effect: 'read' },
     host: 'session',

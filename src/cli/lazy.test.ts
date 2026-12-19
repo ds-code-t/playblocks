@@ -10,6 +10,7 @@ test('the CLI forwards through the schema a running host serves', async (t) => {
   const cwd = tempDir(t, 'pb-lazy-');
   const op = defineOp({
     name: 'session.ping',
+    group: 'sessions',
     summary: 'pong',
     tags: { input: ['control'], view: ['full'], on: ['cli'], effect: 'read' },
     host: 'session',

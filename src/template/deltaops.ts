@@ -30,6 +30,7 @@ const asDelta = (d: unknown): Delta => {
 
 export const deltaMake = defineOp({
   name: 'delta.make',
+  group: 'data',
   summary:
     'Change referenced data just here: a delta on the reference (set, delete, blank, required, link), pinned to the original Git commit and content hash',
   tags: READ,
@@ -55,6 +56,7 @@ export const deltaMake = defineOp({
 
 export const deltaStatusOp = defineOp({
   name: 'delta.status',
+  group: 'data',
   summary:
     'How a delta stands: the version it was made against, whether the original changed since, changes that do not fit the original as it is now, required fields missing',
   tags: READ,
@@ -67,6 +69,7 @@ export const deltaStatusOp = defineOp({
 
 export const deltaAdapt = defineOp({
   name: 'delta.adapt',
+  group: 'data',
   summary:
     'Adapt a delta to the original as it is now: drop changes that do not fit it and pin it to the new version',
   tags: READ,
@@ -79,6 +82,7 @@ export const deltaAdapt = defineOp({
 
 export const deltaOriginal = defineOp({
   name: 'delta.original',
+  group: 'data',
   summary: "The original's text at the commit a delta was made against (to compare, or go back to it)",
   tags: READ,
   params: { delta: { type: 'json', required: true, pos: 0 } },
@@ -95,6 +99,7 @@ export const deltaOriginal = defineOp({
 
 export const payloadTree = defineOp({
   name: 'payload.tree',
+  group: 'data',
   summary:
     'A JSON, YAML or XML body as one tree (XML: @attributes, #text, _comment, _cdata, _pi, _declaration, _doctype)',
   tags: READ,
@@ -112,6 +117,7 @@ export const payloadTree = defineOp({
 
 export const payloadPatch = defineOp({
   name: 'payload.patch',
+  group: 'data',
   summary:
     'Edit an original JSON, YAML or XML body: only the parts touched change, everything else stays byte for byte',
   tags: WRITE,

@@ -27,6 +27,7 @@ test('requests do not block each other, and an unknown method is an error', asyn
   const reg = new Registry().add(
     defineOp({
       name: 'a.slow',
+      group: 'tools',
       summary: 'waits',
       tags,
       async run() {
@@ -62,6 +63,7 @@ test('a progress token sends notifications, and cancel sends no result', async (
   const reg = new Registry().add(
     defineOp({
       name: 'a.slow',
+      group: 'tools',
       summary: 'waits until cancelled',
       tags,
       async run(_i, ctx) {
@@ -107,7 +109,9 @@ test('a progress token sends notifications, and cancel sends no result', async (
 
 test('subscriptions/listen sends only opted-in events', async () => {
   const hub = new Hub();
-  const reg = new Registry().add(defineOp({ name: 'a.echo', summary: 'echo', tags, run: () => ({}) }));
+  const reg = new Registry().add(
+    defineOp({ name: 'a.echo', group: 'tools', summary: 'echo', tags, run: () => ({}) }),
+  );
   const { input, output, lines } = pair();
   const done = serveMcp({ registry: reg, input, output, tools: 'all', services: { hub } });
   hub.publish('person', 'click', { run: 'r1' });

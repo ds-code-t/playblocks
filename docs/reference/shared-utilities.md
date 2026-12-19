@@ -22,7 +22,7 @@ Never by hand: `replaceAll('\\', '/')`, `replace(/\\/g, '/')`, `split(sep).join(
 
 Every operation (`defineOp`: its parameters, tags and reply envelope) and every error a person or agent sees (`PbError`: a code, a message, and a tentative possible cause).
 
-Public names: `asLines`, `checkDefinition`, `DefEntry`, `DefinedAt`, `defineKind`, `defineOp`, `Envelope`, `ERROR_CODES`, `invoke`, `invokeActor`, `InvokeOptions`, `invokeSurface`, `isHumanOp`, `KindDef`, `KindEntry`, `kindId`, `KindPart`, `kinds`, `KindWrite`, `lazyModule`, `missingPlaywright`, `noteTrialCall`, `OpContext`, `OpDef`, `opEntry`, `OpTags`, `Params`, `ParamSpec`, `PbError`, `ProgressNote`, `raceSignal`, `Registry`, `servedKind`, `surface`, `Surface`, `SURFACES`, `tagString`, `toErrorInfo`, `TrialCall`, `unexplained`, `validate`, `Written`.
+Public names: `asLines`, `checkDefinition`, `DefEntry`, `DefinedAt`, `defineKind`, `defineOp`, `Envelope`, `ERROR_CODES`, `invoke`, `invokeActor`, `InvokeOptions`, `invokeSurface`, `isHumanOp`, `KindDef`, `KindEntry`, `kindId`, `KindPart`, `kinds`, `KindWrite`, `lazyModule`, `missingPlaywright`, `noteTrialCall`, `OP_GROUPS`, `OpContext`, `OpDef`, `opEntry`, `OpTags`, `Params`, `ParamSpec`, `PbError`, `ProgressNote`, `raceSignal`, `Registry`, `servedKind`, `surface`, `Surface`, `SURFACES`, `tagString`, `toErrorInfo`, `TrialCall`, `unexplained`, `validate`, `Written`.
 
 ## `watch` (`src/watch/index.ts`)
 

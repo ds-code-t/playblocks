@@ -241,6 +241,7 @@ export function strictGaps(rows: CoverageRow[]): { kind: string; name: string; m
 
 export const coverageOp = defineOp({
   name: 'coverage',
+  group: 'running',
   summary:
     "Where each of PlayBlocks' features is tested (phrase forms, operations, settings), from the test sources; --write saves docs/regression/coverage.md",
   tags: { input: ['control'], view: ['full'], on: ['cli', 'mcp'], effect: 'read' },

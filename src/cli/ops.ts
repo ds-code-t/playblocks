@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import {
   defineOp,
   invoke,
+  OP_GROUPS,
   type OpDef,
   PbError,
   type Registry,
@@ -18,190 +19,10 @@ import {
 const CLI_TAGS = { input: ['control'], view: ['full'], on: ['cli', 'mcp', 'gui'], effect: 'read' } as const;
 const tags = (t: Partial<OpDef['tags']> = {}): OpDef['tags'] => ({ ...CLI_TAGS, ...t });
 
-/**
- * The broad groups of operations (the full list is too large to hand an agent at once): `ops` shows
- * this short index, `ops <group>` the operations in a group, `ops <operation>` one operation with its
- * parameters, and `ops --all` everything. Every operation belongs to a group (a test checks it),
- * matched by the start of its name.
- */
-const OP_GROUPS: { group: string; summary: string; ops: string[] }[] = [
-  {
-    group: 'page',
-    summary: 'Look at and act on the open page or app: snap, find, act, wait, reveal, a dialog, views',
-    ops: [
-      'act',
-      'find',
-      'snap',
-      'reveal',
-      'wait',
-      'dialog',
-      'view',
-      'open',
-      'point',
-      'eval',
-      'overlay',
-      'overlap',
-    ],
-  },
-  {
-    group: 'snapshots',
-    summary: 'Stored composite snapshots: query, select, evidence, describe, frozen copies',
-    ops: ['snapshot', 'select', 'evidence', 'describe', 'frozen'],
-  },
-  {
-    group: 'pictures',
-    summary: 'Screenshots and screen pictures, clips, window size and device views',
-    ops: ['screenshot', 'screen', 'capture', 'clip', 'resize', 'device', 'variants'],
-  },
-  {
-    group: 'events',
-    summary: 'What happened on the page: watch, network, vitals, events, attention rules',
-    ops: ['watch', 'network', 'vitals', 'events', 'attention'],
-  },
-  {
-    group: 'sessions',
-    summary: 'Browser and desktop sessions, the local host, shared control and recording',
-    ops: ['session', 'host', 'control', 'record'],
-  },
-  {
-    // Split from sessions (agent metrics F3: the group was 12 KB, larger than the whole index).
-    group: 'window',
-    summary: 'The Workbench window: wb.state, wb.snap, open, select, mark, layout, palette',
-    ops: ['wb', 'workbench', 'palette'],
-  },
-  {
-    group: 'collab',
-    summary:
-      'With the person: chat, questions, guides, tutorials, the examples gallery, scratch area, pause and the run trail',
-    ops: ['chat', 'ask', 'guide', 'query', 'tutorial', 'gallery', 'scratch', 'pause', 'trail'],
-  },
-  {
-    group: 'sentences',
-    summary:
-      'The step language: parse and check sentences, a line cut into its blocks, run one step, specs, blocks, categories, templates',
-    ops: [
-      'parse',
-      'sentence',
-      'phrases',
-      'hints',
-      'step',
-      'spec',
-      'check',
-      'template',
-      'resolve',
-      'categories',
-      'types',
-      'code',
-      'blocks',
-    ],
-  },
-  {
-    group: 'running',
-    summary: 'Run tests and suites, sandboxes, demos, coverage, reports and the launch settings',
-    ops: ['test', 'suite', 'sandbox', 'demo', 'coverage', 'report', 'launch'],
-  },
-  {
-    // Split from running (agent metrics F3: the group was 13.8 KB).
-    group: 'setup',
-    summary:
-      'Set-up and health: init, config, settings, Playwright config, upgrade, doctor, MCP, agents guide',
-    ops: ['init', 'config', 'settings', 'pwconfig', 'upgrade', 'doctor', 'projects', 'mcp', 'agents'],
-  },
-  {
-    group: 'profiles',
-    summary: 'Profiles: includes, locale, clashes',
-    ops: ['profile'],
-  },
-  {
-    group: 'definitions',
-    summary: "A profile's definitions, by kind",
-    ops: ['defs'],
-  },
-  {
-    group: 'records',
-    summary:
-      'What runs left behind: records, logs, failures and their diagnosis, triage, the project library',
-    ops: [
-      'records',
-      'runs',
-      'triage',
-      'diagnose',
-      'logs',
-      'library',
-      'entities',
-      'bookmark',
-      'xref',
-      'export',
-    ],
-  },
-  {
-    group: 'look',
-    summary:
-      'Look for anything: search (find anywhere, narrow, exact), the log ladder (summary, tree, find, get, deep, patterns), pictures, signals, analysis',
-    ops: ['search', 'log', 'shots', 'signals', 'failures', 'index', 'analyze', 'visual'],
-  },
-  {
-    group: 'dashboard',
-    summary: 'The dashboard: search runs, build or serve it, publish pages',
-    ops: ['dashboard', 'page', 'admin'],
-  },
-  {
-    group: 'data',
-    summary:
-      'Data files and keys, flows, values made from requests, reserved values, the project tree, value types',
-    ops: [
-      'data',
-      'keys',
-      'make',
-      'fields',
-      'flows',
-      'reserved',
-      'targets',
-      'delta',
-      'payload',
-      'project',
-      'valuetypes',
-    ],
-  },
-  {
-    group: 'calls',
-    summary: 'Service calls and the services list',
-    ops: ['call', 'calls', 'services'],
-  },
-  {
-    group: 'machines',
-    summary:
-      'Remote machines: the list, pausing, benching, picking one for a need, the installer, the desktop scan',
-    ops: ['machines', 'machine', 'desktop'],
-  },
-  { group: 'audit', summary: 'Lighthouse audits of pages and blocks', ops: ['audit'] },
-  {
-    group: 'devtools',
-    summary:
-      'Chrome DevTools on the live page: commands, subscriptions, network rules, logpoints and a heap summary',
-    ops: ['cdp', 'state', 'net', 'perf', 'emulate', 'styles', 'listeners', 'ax', 'logpoint', 'mem'],
-  },
-  { group: 'trials', summary: 'Agent field trials: start, stop, report, compare', ops: ['trial'] },
-  {
-    group: 'grammar',
-    summary: 'The grammar: prove it, look a word up, read a line, list the templates and words',
-    ops: ['grammar'],
-  },
-  {
-    group: 'tools',
-    summary: 'This index, running any operation by name, and running several in one call',
-    ops: ['ops', 'run', 'batch'],
-  },
-];
-
-/** The group an operation belongs to, by the first word of its name. */
-export function groupOf(op: string): string | undefined {
-  const first = op.split('.')[0];
-  return OP_GROUPS.find((g) => g.ops.includes(first))?.group;
-}
-
 const opsList = defineOp({
   name: 'ops',
+  group: 'tools',
+  listed: { on: 'core' },
   summary: 'The operations: a short index of groups; a group, an operation (with its parameters), or --all',
   tags: tags({ input: ['human', 'control'], view: ['human', 'full'] }),
   params: {
@@ -230,10 +51,11 @@ const opsList = defineOp({
       return it;
     };
     if (!i.prefix && !i.all)
-      return OP_GROUPS.map((g) => {
-        const ops = listed.filter((op) => groupOf(op.name) === g.group);
-        return { group: g.group, summary: g.summary, count: ops.length };
-      })
+      return (Object.entries(OP_GROUPS) as [string, string][])
+        .map(([group, summary]) => {
+          const ops = listed.filter((op) => op.group === group);
+          return { group, summary, count: ops.length };
+        })
         .filter((g) => g.count > 0)
         .concat([
           {
@@ -244,8 +66,8 @@ const opsList = defineOp({
           },
         ]);
     const prefix = i.prefix?.replace(/ /g, '.');
-    if (prefix && OP_GROUPS.some((g) => g.group === prefix))
-      return listed.filter((op) => groupOf(op.name) === prefix).map((op) => item(op));
+    if (prefix && prefix in OP_GROUPS)
+      return listed.filter((op) => op.group === prefix).map((op) => item(op));
     return listed
       .filter((op) => !prefix || op.name.startsWith(prefix))
       .map((op) => item(op, op.name === prefix));
@@ -254,6 +76,7 @@ const opsList = defineOp({
 
 const runOp = defineOp({
   name: 'run',
+  group: 'tools',
   summary: 'Run an operation by name with JSON input',
   tags: tags({ input: ['human', 'control'], view: ['human', 'full'], effect: 'write' }),
   params: {
@@ -283,6 +106,8 @@ const BATCH_MAX = 32;
 
 export const batch = defineOp({
   name: 'batch',
+  group: 'tools',
+  listed: { on: 'core', rank: 8, says: 'runs several calls in one' },
   summary:
     'Run an ordered list of operations on the same session and return one result per entry. Stops on the first error unless --onError continue. A nested batch is refused',
   tags: tags({ input: ['human', 'control'], view: ['human', 'full'], effect: 'write' }),
@@ -393,6 +218,7 @@ function findPlaywright(cwd: string): { version: string; dir: string } | null {
 
 const doctor = defineOp({
   name: 'doctor',
+  group: 'setup',
   summary: 'Check Node, Playwright, browsers and the working directory',
   tags: tags(),
   async run(_i, ctx) {

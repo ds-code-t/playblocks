@@ -9,6 +9,7 @@ const tags = { input: ['control'], view: ['full'], on: ['cli'], effect: 'write' 
 
 const hostServe = defineOp({
   name: 'host.serve',
+  group: 'sessions',
   summary: 'Run the local session host in this terminal (the CLI starts one on demand)',
   tags,
   params: { port: { type: 'number', default: 0 } },
@@ -21,6 +22,7 @@ const hostServe = defineOp({
 
 const hostStop = defineOp({
   name: 'host.stop',
+  group: 'sessions',
   summary: 'Stop the local session host and its sessions',
   tags,
   run(_i, ctx) {
@@ -39,6 +41,7 @@ const pageTags = {
 
 const pagePublish = defineOp({
   name: 'page.publish',
+  group: 'dashboard',
   summary:
     'Serve a one-off page for the person (a form, a comparison, a report) from the hub; it can only call registry ops. Returns its link',
   tags: pageTags,
@@ -78,6 +81,7 @@ const pagePublish = defineOp({
 
 const pageRemove = defineOp({
   name: 'page.remove',
+  group: 'dashboard',
   summary: 'Stop serving a generated page (all pages go when the hub stops)',
   tags: pageTags,
   host: 'session',

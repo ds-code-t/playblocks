@@ -133,6 +133,7 @@ function projectProof(file: string, ctx: OpContext, opts: { force?: boolean; wri
 
 const grammarKeep = defineOp({
   name: 'grammar.keep',
+  group: 'grammar',
   summary:
     "Prove a project's own definitions on top of the shipped ones and, when they pass, keep the proof beside the file (name.proof.json), so that later runs answer from it until a definition changes",
   tags: WRITE,
@@ -142,6 +143,7 @@ const grammarKeep = defineOp({
 
 const grammarProve = defineOp({
   name: 'grammar.prove',
+  group: 'grammar',
   summary:
     'Prove the grammar backbone: build the parser from the templates and words and report every conflict, naming the words or templates that collide; answers from the proof kept in Git when no definition changed',
   example: 'npx playblocks grammar.prove --force',
@@ -176,6 +178,7 @@ const grammarProve = defineOp({
 
 const grammarLookup = defineOp({
   name: 'grammar.lookup',
+  group: 'grammar',
   summary:
     'Look up any word, form, alias, fixed word, mark, template, family, kind or slot of the grammar backbone: what it is, its forms, and the templates it fills',
   example: 'npx playblocks grammar.lookup containing',
@@ -205,6 +208,7 @@ const grammarLookup = defineOp({
 
 const grammarRead = defineOp({
   name: 'grammar.read',
+  group: 'grammar',
   summary:
     'Read one line with the grammar backbone: its one reading and what each step stands under (openers, conditions), or where it stops, what could stand there, and the nearest lines that do read',
   example: 'npx playblocks grammar.read \'click the "Save" Button\'',
@@ -238,6 +242,7 @@ const grammarRead = defineOp({
 
 const grammarTemplates = defineOp({
   name: 'grammar.templates',
+  group: 'grammar',
   summary:
     'List the templates of the grammar backbone, all or those that make one thing or are filled by one kind',
   tags: READ,
@@ -271,6 +276,7 @@ const grammarTemplates = defineOp({
 
 const grammarTags = defineOp({
   name: 'grammar.tags',
+  group: 'grammar',
   summary:
     'List the tag library in force: each tag, what it means, the words and the types carrying it, the words needing it, and for the verbs and states among those the state a verb ends in and each opposite (a profile adds tags in its grammar.json under tags, and gives them to words under tagged)',
   example: 'npx playblocks grammar.tags --hidden',

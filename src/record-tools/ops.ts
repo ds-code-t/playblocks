@@ -23,6 +23,7 @@ const WRITE = { ...READ, effect: 'write' } as const;
 
 const listOp = defineOp({
   name: 'records.list',
+  group: 'records',
   summary: 'List run records, newest first',
   example: 'npx playblocks records.list --launch l7',
   tags: READ,
@@ -32,6 +33,7 @@ const listOp = defineOp({
 
 const launchesOp = defineOp({
   name: 'records.launches',
+  group: 'records',
   summary: 'List launches with counts and commit',
   tags: READ,
   run: (_i, ctx) =>
@@ -109,6 +111,7 @@ async function perfFindings(file: string): Promise<string[]> {
  */
 const openOp = defineOp({
   name: 'records.open',
+  group: 'records',
   summary:
     'Show one record, with its diagnosis (diagnosis.md and the failure recording) when it failed; --perf reads the performance trace; --html writes a report',
   tags: READ,
@@ -156,6 +159,7 @@ const openOp = defineOp({
 
 const entitiesOp = defineOp({
   name: 'records.entities',
+  group: 'records',
   summary: 'Find entity usages across records',
   tags: READ,
   params: { kind: { type: 'string', pos: 0 }, id: { type: 'string', pos: 1 } },
@@ -177,6 +181,7 @@ const entitiesOp = defineOp({
 
 const errorsOp = defineOp({
   name: 'records.errors',
+  group: 'records',
   summary: 'Find errors across records',
   tags: READ,
   params: { scope: { type: 'string', enum: ['universal', 'environmental', 'entity'] } },
@@ -211,6 +216,7 @@ function withNote(e: unknown, note: string): unknown {
 
 const rerunOp = defineOp({
   name: 'records.rerun',
+  group: 'records',
   summary: 'Rerun the test of a record at its commit with its uncommitted changes',
   tags: WRITE,
   params: {
@@ -291,6 +297,7 @@ const rerunOp = defineOp({
 
 const rerunCleanupOp = defineOp({
   name: 'records.rerun-cleanup',
+  group: 'records',
   summary:
     'Remove a worktree kept by records rerun --keep (its node_modules link first, never the link target)',
   tags: WRITE,
@@ -313,6 +320,7 @@ const rerunCleanupOp = defineOp({
 
 const pinOp = defineOp({
   name: 'records.pin',
+  group: 'records',
   summary: 'Pin a launch so pruning old records never removes it (--off unpins it)',
   tags: WRITE,
   params: {
@@ -329,6 +337,7 @@ const pinOp = defineOp({
 
 const cleanOp = defineOp({
   name: 'records.clean',
+  group: 'records',
   summary:
     "Clean up old local run records now, by the root profile's run-wide cleanUp setting (profiles/default/profile.ts, cleanUp: { days, size, on }); for a scheduled CI job. Pinned runs and the newest launch are kept",
   tags: WRITE,
@@ -346,6 +355,7 @@ const cleanOp = defineOp({
 
 const branchOp = defineOp({
   name: 'records.branch',
+  group: 'records',
   summary: 'Write the spec as it ran into a new spec file linked to the record',
   tags: WRITE,
   params: {
@@ -393,6 +403,7 @@ export function shotsReferenced(files: ZipEntry[]): string[] {
 
 const exportOp = defineOp({
   name: 'records.export',
+  group: 'records',
   summary: 'Export a record or a whole launch as one zip',
   tags: WRITE,
   params: { id: { type: 'string', required: true, pos: 0, desc: 'record id or launch id' } },

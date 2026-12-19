@@ -69,6 +69,7 @@ import { relativePosix } from '../paths/index.ts';
 
 const parseOp = defineOp({
   name: 'parse',
+  group: 'sentences',
   summary: 'Show the plan of a reusable step sentence (phrases and actions)',
   tags: { input: ['human', 'control'], view: ['human', 'full'], on: ['cli', 'mcp', 'gui'], effect: 'read' },
   params: {
@@ -137,6 +138,7 @@ function readableActions(actions: unknown): unknown {
 
 const phrasesOp = defineOp({
   name: 'phrases',
+  group: 'sentences',
   summary: 'Every sentence form the step grammar reads, with an example of each',
   tags: { input: ['human', 'control'], view: ['human', 'full'], on: ['cli', 'mcp', 'gui'], effect: 'read' },
   run: () => PHRASES,
@@ -144,6 +146,7 @@ const phrasesOp = defineOp({
 
 const hintsOp = defineOp({
   name: 'hints',
+  group: 'sentences',
   summary:
     'Hints for steps in order (a repeat with no count check before it, a plain plural ...): each with a message and, when there is one, a fix',
   tags: { input: ['human', 'control'], view: ['human', 'full'], on: ['cli', 'mcp', 'gui'], effect: 'read' },
@@ -162,6 +165,7 @@ const hintsOp = defineOp({
 
 const schemaOp = defineOp({
   name: 'phrases.schema',
+  group: 'sentences',
   summary:
     'The step grammar as data (verbs, slots, the words by kind, the claims a check can make, actors, categories), for building blocks',
   tags: { input: ['human', 'control'], view: ['human', 'full'], on: ['cli', 'mcp', 'gui'], effect: 'read' },
@@ -320,6 +324,7 @@ function claimWords(cwd: string): { claim: string; takes: boolean }[] {
 
 const settingsShowOp = defineOp({
   name: 'settings.show',
+  group: 'setup',
   summary:
     "PlayBlocks' default settings, the master block's (the root profile, the project's settings for everything: profiles/default/profile.ts), the launch block's rows (each setting's value before any test, and the layer it came from: master, environment, Workbench), and help for each (the settings panel)",
   example: 'npx playblocks settings.show',
@@ -355,6 +360,7 @@ const settingsShowOp = defineOp({
 
 const settingsNetworkOp = defineOp({
   name: 'settings.network',
+  group: 'setup',
   summary:
     'The network doctor: which proxy and certificates are used and where they came from, certificates expiring soon, machine-wide variables that quietly override the project, and (with --reach) whether the proxy and each target answer',
   tags: { input: ['human', 'control'], view: ['human', 'full'], on: ['cli', 'mcp', 'gui'], effect: 'read' },
@@ -377,6 +383,7 @@ const settingsNetworkOp = defineOp({
 
 const profileLearnOp = defineOp({
   name: 'profile.learn',
+  group: 'profiles',
   summary:
     "Learn an app's structure from snapshots of its screens: which attributes are unique and stable, in which environments each was seen (a test ID seen only in dev is unsafe for QA), and its repeating groups and Sections. Written on the app's profile block (profiles/<App>/profile.ts): attributes.trust and attributes.distrust (an ordinary setting; an attribute the person already placed stays where it is), the evidence under learned:, merged with what was learned before",
   tags: { input: ['control'], view: ['full'], on: ['cli', 'mcp', 'gui'], effect: 'write' },
@@ -412,6 +419,7 @@ const profileLearnOp = defineOp({
 // Profiles as folders.
 export const profileListOp = defineOp({
   name: 'profile.list',
+  group: 'profiles',
   summary:
     'The profile folders under profiles/: what each includes and its open clashes (two includes defining one type, unsettled on its settings block)',
   tags: { input: ['human'], view: ['human', 'full'], on: ['cli', 'mcp', 'gui'], effect: 'read' },
@@ -443,6 +451,7 @@ export const profileListOp = defineOp({
 
 export const profileShowOp = defineOp({
   name: 'profile.show',
+  group: 'profiles',
   summary:
     'A profile with its includes resolved: every element type it puts in force and where it came from (its own, an included folder, a built-in profile), the clashes its settings block has not settled, and notes for the upgrade check',
   example: 'npx playblocks profile.show Pega',
@@ -462,6 +471,7 @@ export const profileShowOp = defineOp({
 
 export const profileSettleOp = defineOp({
   name: 'profile.settle',
+  group: 'profiles',
   summary:
     "Settle a clash between a profile's includes on its settings block: a winner for one type (--type Field --winner Pega; no winner removes the line), or --ordered to let the includes list's order decide",
   example: 'npx playblocks profile.settle Claims --type Field --winner Pega',
@@ -483,6 +493,7 @@ export const profileSettleOp = defineOp({
 
 export const profileIncludeOp = defineOp({
   name: 'profile.include',
+  group: 'profiles',
   summary:
     'Include another profile folder or a built-in profile (builtin:pega) in a profile: by reference (a line on its settings block, a built-in profile pinnable with --version), or --copy (its types written into the profile, each stamped with where it came from)',
   example: 'npx playblocks profile.include Claims Pega',
@@ -501,6 +512,7 @@ export const profileIncludeOp = defineOp({
 
 export const profileLocaleOp = defineOp({
   name: 'profile.locale',
+  group: 'profiles',
   summary:
     "Read or set a profile's locale (us, ca, uk, au, eu or none): how dates, numbers and money are written",
   example: 'npx playblocks profile.locale default us',
@@ -526,6 +538,7 @@ export const profileLocaleOp = defineOp({
 // The effective view of a profile.
 const profileEffectiveOp = defineOp({
   name: 'profile.effective',
+  group: 'profiles',
   summary:
     "A profile's full effective state: every inheritable entry (element types, verbs, shortcuts, programs, icons, services, causes, secret fields) with its definition and the layer it comes from, own or inherited, and this profile's entries (deleted, re-pointed, conditional)",
   example: 'npx playblocks profile.effective Pega --section types --inherited',
@@ -556,6 +569,7 @@ const profileEffectiveOp = defineOp({
  */
 const profileExportOp = defineOp({
   name: 'profile.export',
+  group: 'profiles',
   summary: "A profile's resolved view as a standalone profile (profiles/<to>/), each entry's origin noted",
   example: 'npx playblocks profile.export Pega/Claims --to Claims-standalone',
   tags: { input: ['control'], view: ['full'], on: ['cli', 'mcp', 'gui'], effect: 'write' },
@@ -711,6 +725,7 @@ const profileExportOp = defineOp({
 
 const profileNewOp = defineOp({
   name: 'profile.new',
+  group: 'profiles',
   summary:
     'Make a new, empty project profile: the folder profiles/<name>/ (nested: Pega/Claims makes it inside Pega)',
   example: 'npx playblocks profile.new Pega/Claims',
@@ -741,6 +756,7 @@ function readProfileGrammar(file: string): Record<string, unknown> {
 
 const profileGrammarOp = defineOp({
   name: 'profile.grammar',
+  group: 'profiles',
   summary:
     "A profile's own words, templates and word kinds and what words mean there (profiles/<name>/grammar.json, inherited by the profiles inside it; the project's own for default: grammar.json at its root): show them, add or give again a word, a template or a kind, take a word out, put one back, or set or drop a meaning. Every change is proved with the profile's whole chain first; one that would make a line read two ways is refused and nothing is written",
   example: 'npx playblocks profile.grammar Pega --action remove --key Button',
@@ -870,6 +886,7 @@ const profileGrammarOp = defineOp({
 
 const profileEntryOp = defineOp({
   name: 'profile.entry',
+  group: 'profiles',
   summary:
     "Change one entry of a profile's effective view, on its settings block: copy (the inherited definition becomes the profile's own, stamped where it came from), conditional (its own value holds only while --when is true), repoint (inherit from --from: PlayBlocks, default or a profile in the chain), reset (drop the entry). To switch one off: defs.change <entry> --action off",
   tags: { input: ['human'], view: ['human', 'full'], on: ['cli', 'mcp', 'gui'], effect: 'write' },
@@ -902,6 +919,7 @@ const profileEntryOp = defineOp({
 // The built-in profile tree.
 export const profileTreeOp = defineOp({
   name: 'profile.tree',
+  group: 'profiles',
   summary:
     'The built-in profile tree: global, then browser (a profile per browser, the platform profiles under it) and desktop (Windows, Mac, Linux), each with its name prefixes, the consonant-pair pattern, name attributes and the unknown-type fallback; the branch in force is marked',
   tags: { input: ['human'], view: ['human', 'full'], on: ['cli', 'mcp', 'gui'], effect: 'read' },
@@ -933,6 +951,7 @@ export const profileTreeOp = defineOp({
 
 export const profileMapOp = defineOp({
   name: 'profile.map',
+  group: 'profiles',
   summary:
     "The profile builder's catalog map: the default type catalog mapped onto an app from snapshots of its screens (per type: found and matched by the built-in, overridden by the profile or project with evidence, or not present; proposed new types), saved as a block in profiles/<App>/catalog-map.ts (an old catalog-map.yaml is read and replaced). --again reruns it on the same snapshots (what the upgrade check does) and lists what changed",
   tags: { input: ['control'], view: ['full'], on: ['cli', 'mcp', 'gui'], effect: 'write' },
@@ -1000,6 +1019,7 @@ export const profileMapOp = defineOp({
  */
 export const upgradeCheckOp = defineOp({
   name: 'upgrade.check',
+  group: 'setup',
   summary:
     "After a PlayBlocks upgrade: list what changed in the built-in element types and built-in profiles since the project last checked (pb_settings/upgrade.ts), find the tests that use them, rerun each profile's catalog map on its own snapshots (profile map --again) and only those tests, and report. A tool, never part of a plain run; warnings only. The first check records the baseline",
   tags: { input: ['control'], view: ['full'], on: ['cli', 'mcp', 'gui'], effect: 'write' },
@@ -1029,6 +1049,7 @@ export const upgradeCheckOp = defineOp({
 
 export const reportCoverageOp = defineOp({
   name: 'report.coverage',
+  group: 'running',
   summary:
     "Make a PlayBlocks coverage report (the agents' guide, coverage-report): the structured part from the profile builder's catalog maps, every app word scrubbed into placeholders; refused while it holds a URL, host, e-mail, address, long number, a deny-list name (--deny, or coverage-deny.txt) or page text. Writes coverage-report/coverage-report.yaml and notes.md for the person to read and post by hand; uploads nothing",
   tags: { input: ['human'], view: ['human', 'full'], on: ['cli', 'mcp', 'gui'], effect: 'write' },
@@ -1093,6 +1114,7 @@ function withSetting(
 
 const profileRowsOp = defineOp({
   name: 'profile.rows',
+  group: 'profiles',
   summary:
     "The whenever lines a profile's body holds (default: the root profile): its standalone rows, which reach wherever the profile is in force, each as the grammar reads it",
   tags: { input: ['human', 'control'], view: ['human', 'full'], on: ['cli', 'mcp', 'gui'], effect: 'read' },
@@ -1116,6 +1138,7 @@ const profileRowsOp = defineOp({
 
 const settingsSetOp = defineOp({
   name: 'settings.set',
+  group: 'setup',
   summary: `Write the settings of a settings block: the master block's (${MASTER_FILE}, its header; its body is kept) or, with --profile, a profile's (profiles/<name>/profile.ts; how the profile is made is kept). The whole map, as the panel shows it; or one setting with --key and --value, keeping the rest`,
   example: 'npx playblocks settings.set --key dialogWait --value 5000 --profile Pega',
   tags: { input: ['human', 'control'], view: ['human', 'full'], on: ['cli', 'mcp', 'gui'], effect: 'write' },
@@ -1226,6 +1249,7 @@ function editCategoriesFile(
 
 const categoriesListOp = defineOp({
   name: 'categories.list',
+  group: 'sentences',
   summary: 'Every element category with its query, where it looks (here or anywhere) and where it comes from',
   tags: { input: ['human', 'control'], view: ['human', 'full'], on: ['cli', 'mcp', 'gui'], effect: 'read' },
   async run(_i, ctx) {
@@ -1239,6 +1263,7 @@ const categoriesListOp = defineOp({
 
 export const categoriesSetOp = defineOp({
   name: 'categories.set',
+  group: 'sentences',
   summary: `Define or edit an element type in the project (${CATEGORIES_FILE}); a built-in one becomes the project's own copy, with where it was copied from`,
   example: 'npx playblocks categories.set Picker css=.picker --where anywhere --profile Pega',
   tags: { input: ['human', 'control'], view: ['human', 'full'], on: ['cli', 'mcp', 'gui'], effect: 'write' },
@@ -1517,6 +1542,7 @@ async function writeWholeType(
 
 export const categoriesShowOp = defineOp({
   name: 'categories.show',
+  group: 'sentences',
   summary:
     "One element type as its definition block: what it is, its names and plurals, routes, comparison words, variants, settings, and whether it is built in or the project's",
   example: 'npx playblocks categories.show Picker',
@@ -1549,6 +1575,7 @@ export const categoriesShowOp = defineOp({
 
 export const categoriesResetOp = defineOp({
   name: 'categories.reset',
+  group: 'sentences',
   summary:
     "Remove the project's own definition of a category (or, with --profile, the profile's own): the one from above is in force again, a built-in one back to PlayBlocks' defaults",
   example: 'npx playblocks categories.reset Picker --profile Pega',
@@ -1587,6 +1614,7 @@ export const categoriesResetOp = defineOp({
 
 const screenPicture = defineOp({
   name: 'screen.picture',
+  group: 'pictures',
   summary:
     "A screen block's picture (as a data URL, scaled by the browser) and the elements its steps act on",
   tags: { input: ['human', 'control'], view: ['human', 'full'], on: ['cli', 'mcp', 'gui'], effect: 'read' },
@@ -1606,6 +1634,7 @@ const screenPicture = defineOp({
 /** Make a clip from a run: steps from..to kept as plain data in clips/<name>/. */
 const clipMakeOp = defineOp({
   name: 'clip.make',
+  group: 'pictures',
   summary:
     'Keep a stretch of a run (its pictures, the page it ended on, what was entered and changed) as a clip in clips/<name>/, for the step: check the clip "<name>"',
   tags: { input: ['human', 'control'], view: ['human', 'full'], on: ['cli', 'mcp', 'gui'], effect: 'write' },
@@ -1626,6 +1655,7 @@ const clipMakeOp = defineOp({
 
 const clipListOp = defineOp({
   name: 'clip.list',
+  group: 'pictures',
   summary: "The project's clips (clips/<name>/clip.json)",
   tags: { input: ['human', 'control'], view: ['human', 'full'], on: ['cli', 'mcp', 'gui'], effect: 'read' },
   async run(_i, ctx) {
@@ -1675,6 +1705,7 @@ export const ops: OpDef[] = [
  */
 const runTargetsOp = defineOp({
   name: 'targets',
+  group: 'data',
   summary:
     'What a run step can run, read from the folders without running anything: calls, apps and their flows, flows, tests; each with the reference to write in run "..."',
   tags: { input: ['human', 'control'], view: ['human', 'full'], on: ['cli', 'mcp', 'gui'], effect: 'read' },

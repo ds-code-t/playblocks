@@ -35,6 +35,7 @@ function grammarVersion(cwd: string, chain = profileChain()): string {
 
 const grammarCard = defineOp({
   name: 'grammar.card',
+  group: 'grammar',
   summary:
     'The whole step language in a few KB, from the registry of definitions in force (shipped, project and profile words): the step shapes with an example each, every word kind with its words, how many of each other kind there are, and a version code. Read it once and keep it; read it again only when the version code changes',
   example: 'npx playblocks grammar.card --since 3f2a9c1b7d4e',
@@ -120,6 +121,7 @@ const STOP = new Set([
 
 const grammarSuggest = defineOp({
   name: 'grammar.suggest',
+  group: 'grammar',
   summary:
     'Rough words in ("double click", "I need to wait"), the exact words of the grammar in force and the step shapes that fit out, ranked from the registry of definitions: each word\'s key, its forms and aliases, and what it is (its explanation), each with its example; a writing aid that never reads a step',
   example: 'npx playblocks grammar.suggest "wait until the spinner is gone"',
@@ -183,6 +185,7 @@ const grammarSuggest = defineOp({
 
 const grammarWords = defineOp({
   name: 'grammar.words',
+  group: 'grammar',
   summary:
     'Every definition of the program, from the one registry: words, templates, word kinds, element types, value types, states, settings, signals, triggers, services, secret fields and operations, each with what it is, an example and where it is defined (PlayBlocks, the project, a profile) or removed. Everything defined anywhere, or with --here what is in force for a profile. The one place to ask what exists',
   example: 'npx playblocks grammar.words --kind verb --find click',
@@ -248,6 +251,7 @@ const grammarWords = defineOp({
 
 const grammarExplain = defineOp({
   name: 'grammar.explain',
+  group: 'grammar',
   summary:
     "Each word of a line with what it is and an example, from the registry of definitions in force: what Block info and a block's hover show. It looks the words up and never reads or runs the step",
   example: 'npx playblocks grammar.explain \'verify the "Total" Text loosely contains "40"\'',

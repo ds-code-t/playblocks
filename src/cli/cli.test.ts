@@ -4,10 +4,10 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import type { Envelope } from '../registry/index.ts';
+import { type Envelope, OP_GROUPS } from '../registry/index.ts';
 import { matchOp, parseArgs, toInput } from './args.ts';
 import { main } from './main.ts';
-import { groupOf, playwrightInRange } from './ops.ts';
+import { playwrightInRange } from './ops.ts';
 
 const run = async (argv: string[]) => {
   const lines: string[] = [];
@@ -94,11 +94,9 @@ test('ops is a short index of groups; a group lists its operations; every operat
     const size = JSON.stringify(await run(['ops', g.group])).length;
     assert.ok(size < 7000, `ops ${g.group} is ${size} bytes`);
   }
-  for (const surface of ['library', 'agent', 'mcp', 'gui']) {
-    const all = await run(['ops', '--all', '--for', surface]);
-    const missing = (all.items as { op: string }[]).map((o) => o.op).filter((op) => !groupOf(op));
-    assert.deepEqual(missing, [], `operations on ${surface} without a group in OP_GROUPS`);
-  }
+  // Every group holds an operation an agent can call (an operation's group is typed, so none lacks one).
+  for (const group of Object.keys(OP_GROUPS))
+    assert.ok((await run(['ops', group])).items?.length, `the group ${group} has no operation`);
   // One operation by its full name shows its parameters.
   const one = await run(['ops', 'find']);
   assert.ok((one.items as { op: string; params?: object }[]).find((o) => o.op === 'find')?.params);

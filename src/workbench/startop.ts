@@ -5,6 +5,7 @@ import { closeAppWindows, openWindow } from './window.ts';
 
 const workbenchOp = defineOp({
   name: 'workbench',
+  group: 'window',
   summary: 'Start the Workbench GUI in a browser tab (also the session host for CLI calls)',
   tags: { input: ['control'], view: ['full'], on: ['cli'], effect: 'write' },
   params: {

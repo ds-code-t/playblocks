@@ -2,6 +2,7 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { type ErrorInfo, PbError, toErrorInfo } from './errors.ts';
+import type { OpGroup } from './groups.ts';
 import { type Params, validate } from './schema.ts';
 
 type Tier = 'human' | 'control';
@@ -52,7 +53,15 @@ export interface OpContext {
 
 export interface OpDef<I = any> {
   name: string;
+  /** The group the operation is listed in (`ops <group>`). */
+  group: OpGroup;
   summary: string;
+  /**
+   * Listed as a tool of its own by default on MCP: `core` everywhere, `person` on the human-mode surface
+   * (an agent in the person's place). A core tool's `says` is its clause in the agent's first
+   * instructions ("session_start a URL or app"), in the order of `rank`.
+   */
+  listed?: { on: 'core' | 'person'; says?: string; rank?: number };
   /** How it is called, when its call shape from the parameters does not show it well. */
   example?: string;
   tags: OpTags;

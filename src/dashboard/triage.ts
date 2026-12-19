@@ -207,6 +207,7 @@ function triage(cwd: string, target: string): Triage {
 
 export const triageOp = defineOp({
   name: 'triage',
+  group: 'records',
   summary:
     'Triage a failure in one call: find the test (by title or error text), its history, whether it is the same test as when it last passed, what changed, and what else failed with it (the environment)',
   tags: { input: ['control'], view: ['full'], on: ['cli', 'mcp', 'gui'], effect: 'read' },

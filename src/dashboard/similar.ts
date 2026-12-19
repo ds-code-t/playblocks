@@ -62,6 +62,7 @@ function pictureFile(cwd: string, ref: string): string {
 
 export const similarOp = defineOp({
   name: 'shots.similar',
+  group: 'look',
   summary:
     'Has a screen like this been seen before? A step picture (img:<id>, or a run with --step) against every picture in the history: where it looked alike, where only its colours (app or theme) match, and the page style',
   tags: { input: ['control'], view: ['full'], on: ['cli', 'mcp', 'gui'], effect: 'read' },

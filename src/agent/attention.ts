@@ -326,6 +326,7 @@ defineKind({
 /** The rules in force for this folder, and any problem that kept the project's file out. */
 export const attentionRules = defineOp({
   name: 'attention.rules',
+  group: 'events',
   summary:
     'The attention rules in force (shipped defaults plus attention.json) and any problem with that file',
   tags: { input: ['human'], view: ['human'], on: ['cli', 'mcp', 'gui'], effect: 'read' },

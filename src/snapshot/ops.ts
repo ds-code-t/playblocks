@@ -47,6 +47,7 @@ const READ = {
 
 const queryOp = defineOp({
   name: 'snapshot.query',
+  group: 'snapshots',
   summary: 'Query a saved snapshot (CSS, XPath, role=, text=, ref, or an element description)',
   tags: READ,
   params: {
@@ -61,6 +62,7 @@ const queryOp = defineOp({
 
 const selectOp = defineOp({
   name: 'select',
+  group: 'snapshots',
   summary:
     'Run a query (AND, OR, NOT, >>, colours, named selectors) on a saved snapshot, with an explanation',
   tags: READ,
@@ -89,6 +91,7 @@ const selectOp = defineOp({
 
 const selectParse = defineOp({
   name: 'select.parse',
+  group: 'snapshots',
   summary: 'Read a query into its tree (operands, AND, OR, NOT, >>), for query blocks',
   tags: READ,
   params: { q: { type: 'string', required: true, pos: 0 } },
@@ -97,6 +100,7 @@ const selectParse = defineOp({
 
 const selectFormat = defineOp({
   name: 'select.format',
+  group: 'snapshots',
   summary: 'Write a query tree back as text, with parentheses only where they are needed',
   tags: READ,
   params: { tree: { type: 'json', required: true } },
@@ -109,6 +113,7 @@ const selectFormat = defineOp({
 
 const outlineOp = defineOp({
   name: 'snapshot.outline',
+  group: 'snapshots',
   summary: 'Compact outline of a saved snapshot',
   tags: READ,
   params: {
@@ -132,6 +137,7 @@ const outlineOp = defineOp({
 
 const atOp = defineOp({
   name: 'snapshot.at',
+  group: 'snapshots',
   summary: 'What is at a point of a saved snapshot: the nodes there, top-most first',
   tags: READ,
   params: {
@@ -151,6 +157,7 @@ const atOp = defineOp({
 
 const nodeOp = defineOp({
   name: 'snapshot.node',
+  group: 'snapshots',
   summary: 'Details of one node: role, name, level, reveal, label, identity',
   tags: READ,
   params: {
@@ -169,6 +176,7 @@ const nodeOp = defineOp({
 
 const replayOp = defineOp({
   name: 'snapshot.replay',
+  group: 'snapshots',
   summary: 'Find a node of one snapshot in another (reports the strategy that matched)',
   tags: READ,
   params: {
@@ -184,6 +192,7 @@ const replayOp = defineOp({
 
 const evidenceOp = defineOp({
   name: 'snapshot.evidence',
+  group: 'snapshots',
   summary:
     "One node's evidence: every source's claim, the facts behind its level, and what could not be checked",
   tags: { ...READ, view: ['full'] },
@@ -198,6 +207,7 @@ const evidenceOp = defineOp({
 
 const viewerOp = defineOp({
   name: 'snapshot.viewer',
+  group: 'snapshots',
   summary:
     'Write the viewer for a stored snapshot: its picture with every element drawn over it as a box to click (a still page; it never touches the app or page)',
   tags: { ...READ, effect: 'write' },
@@ -215,6 +225,7 @@ const viewerOp = defineOp({
 
 export const focusOp = defineOp({
   name: 'snapshot.focus',
+  group: 'snapshots',
   summary:
     "The focus mode (G131): a mini composite of one element (a ref) or region (x,y,w,h) of a saved snapshot, linked to it: its box within the parent, the parent's refs, order and boxes kept, so what is found in it maps straight back. Saved beside the parent as <file>.focus-<ref>.json; replies with its outline",
   tags: { ...READ, effect: 'write' },

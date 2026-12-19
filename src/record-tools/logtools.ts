@@ -139,6 +139,7 @@ function runsIn(results: string, scope: { run?: string; test?: string; launch?: 
 
 const runsSummary = defineOp({
   name: 'runs.summary',
+  group: 'records',
   summary:
     'Start here: a launch in a few lines (failed tests, failure groups, signals), or one test with its failing step, first signs, baseline differences and next calls',
   example: 'npx playblocks runs.summary --run r42',
@@ -198,6 +199,7 @@ const runsSummary = defineOp({
 
 export const logFind = defineOp({
   name: 'log.find',
+  group: 'look',
   summary:
     "Entry heads in one test's log (or a launch's), filtered by kind, source, step, level, text or time; repeats folded",
   example: 'npx playblocks log.find --run r42 --level error --text "timeout"',
@@ -267,6 +269,7 @@ export const logFind = defineOp({
 
 const logGet = defineOp({
   name: 'log.get',
+  group: 'look',
   summary:
     "Full entries by pointer (r1a2b/e212), with entries around them; stacks folded to the project's own frames",
   example: 'npx playblocks log.get r42:118 --around 3',
@@ -306,6 +309,7 @@ const logGet = defineOp({
 
 const logTree = defineOp({
   name: 'log.tree',
+  group: 'look',
   summary:
     'A test, step or block as a tree: one line per child with status, time and counts; expand one level at a time',
   example: 'npx playblocks log.tree r42 --depth 2',
@@ -346,6 +350,7 @@ const logTree = defineOp({
 
 const logDeep = defineOp({
   name: 'log.deep',
+  group: 'look',
   summary: 'Deep entries (logDepth: deep) of a test, or under one entry: finding, waiting, hooks, triggers',
   tags,
   params: {
@@ -378,6 +383,7 @@ const logDeep = defineOp({
 
 const logPatterns = defineOp({
   name: 'log.patterns',
+  group: 'look',
   summary:
     "The log's repeated shapes (templates) in a test or launch, by count, with one example each; new: only those the last passes never had",
   tags,
@@ -415,6 +421,7 @@ const logPatterns = defineOp({
 
 const logFiles = defineOp({
   name: 'log.files',
+  group: 'look',
   summary: "A test's files and their sizes, for reading them directly when really needed",
   tags,
   params: { run: { type: 'string', required: true, pos: 0 } },
@@ -460,6 +467,7 @@ function scanRuns(
 
 const findText = defineOp({
   name: 'search.text',
+  group: 'look',
   summary:
     'Search logs (and what was on screen) by words, "exact case", \'any case\' or /regex/: pointer rows with the match',
   example: 'npx playblocks search.text "Out of stock" --run r42',
@@ -502,6 +510,7 @@ function snippet(text: string, m: string): string {
 
 const findFirst = defineOp({
   name: 'search.first',
+  group: 'look',
   summary:
     'Where a text first appeared in a test: in the log, the network and console, and on screen, in time order',
   tags,
@@ -533,6 +542,7 @@ const findFirst = defineOp({
 
 const findAcross = defineOp({
   name: 'search.across',
+  group: 'look',
   summary:
     'The same failure, template or text across tests and runs: grouped by test with counts, first and last seen',
   tags,
@@ -603,6 +613,7 @@ function minhash(text: string): number[] {
 
 const findSimilar = defineOp({
   name: 'search.similar',
+  group: 'look',
   summary:
     'Entries like one (an error, say): the same template first, then near matches by MinHash, marked same or similar',
   tags,
@@ -655,6 +666,7 @@ export function lastPass(
 
 export const runsDiff = defineOp({
   name: 'runs.diff',
+  group: 'records',
   summary:
     'Two runs side by side (last pass, or --baseline last-pass|golden|rolling:N): where the script and the steps diverge',
   example: 'npx playblocks runs.diff r42',
@@ -735,6 +747,7 @@ function templateText(_es: Entry[], e: Entry): string {
 
 const failuresGroups = defineOp({
   name: 'failures.groups',
+  group: 'look',
   summary:
     'Failures of a launch grouped by signature (the same failure in many tests), with counts, first seen and machines',
   tags,
@@ -787,6 +800,7 @@ function flipOf(results: string, r: RunRecord): FlipFrame[] {
 
 const shotsTimeline = defineOp({
   name: 'shots.timeline',
+  group: 'look',
   summary:
     "A test's pictures step by step: the share of the screen each step changed, steps that look the same folded, areas ignored as volatile",
   tags,
@@ -828,6 +842,7 @@ const shotsTimeline = defineOp({
 
 const shotsAt = defineOp({
   name: 'shots.at',
+  group: 'look',
   summary:
     'What was on screen at a step (or a time): the picture as a pointer, what changed, and the text a person saw there',
   tags,
@@ -867,6 +882,7 @@ const shotsAt = defineOp({
 
 const shotsFind = defineOp({
   name: 'shots.find',
+  group: 'look',
   summary:
     'The first step whose screen showed a text (from the pages kept before element actions and the failure copy)',
   tags,
@@ -906,6 +922,7 @@ function picOf(results: string, ref: string, cwd: string): { file: string; launc
 
 const shotsDiff = defineOp({
   name: 'shots.diff',
+  group: 'look',
   summary: 'How two pictures differ: the share changed and up to 4 boxes (no image)',
   tags,
   params: {
@@ -935,6 +952,7 @@ const shotsDiff = defineOp({
 
 const shotsText = defineOp({
   name: 'shots.text',
+  group: 'look',
   summary:
     'Words read from a picture by the Windows OCR engine, with their boxes. A path, an img: id, or the live session when neither is given',
   tags,
@@ -995,6 +1013,7 @@ const shotsText = defineOp({
 
 const shotsGet = defineOp({
   name: 'shots.get',
+  group: 'look',
   summary: 'A picture: its metadata (default), or the file to open, only when its meaning matters',
   tags,
   params: {
@@ -1013,6 +1032,7 @@ const shotsGet = defineOp({
 
 const indexRebuild = defineOp({
   name: 'index.rebuild',
+  group: 'look',
   summary:
     'Rebuild the history (baselines across launches) from the run records; the files themselves are the source',
   tags: { ...tags, effect: 'write' },
@@ -1063,6 +1083,7 @@ function hitsOf(results: string, r: RunRecord): Hit[] {
 
 const signalsFirst = defineOp({
   name: 'signals.first',
+  group: 'look',
   summary:
     'For a failed test: where each signal first appeared, and whether it was still there at the failure',
   tags,
@@ -1087,6 +1108,7 @@ const signalsFirst = defineOp({
 
 const signalsList = defineOp({
   name: 'signals.list',
+  group: 'look',
   summary: 'Signal hits across a launch (or since a time), counted, with pointers; by signal or machine',
   tags,
   params: {
@@ -1119,6 +1141,7 @@ const signalsList = defineOp({
 
 const signalsRegistry = defineOp({
   name: 'signals.registry',
+  group: 'look',
   summary:
     "The signals in force (PlayBlocks' own and the project's, from the master block), each with what it means",
   tags,
@@ -1157,6 +1180,7 @@ function projectSignals(cwd: string): Record<string, SignalDef | 'off'> | undefi
 
 const signalsScan = defineOp({
   name: 'signals.scan',
+  group: 'look',
   summary:
     'Scan a test or a whole launch for signals now (passed tests too): writes the hits, never changes a test',
   tags: { ...tags, effect: 'write' },
@@ -1190,6 +1214,7 @@ const signalsScan = defineOp({
 
 const signalsTry = defineOp({
   name: 'signals.try',
+  group: 'look',
   summary: 'Dry run of a signal definition on a run or launch: what it would hit (for writing new signals)',
   tags,
   params: {
@@ -1225,6 +1250,7 @@ const signalsTry = defineOp({
 
 const visualCompare = defineOp({
   name: 'visual.compare',
+  group: 'look',
   summary:
     "A test's step pictures against its last pass: steps that look different, and steps whose change pattern differs (information only)",
   tags,
@@ -1308,6 +1334,7 @@ export function cutLog(
 
 const logCut = defineOp({
   name: 'log.cut',
+  group: 'look',
   summary:
     "Cut a test's log down first: keep a window round each anchor (errors, failure, signals, calls, or any search: text, /regex/, an account number, a pointer), drop what went as in the last pass and the noise; says what it cut",
   example: 'npx playblocks log.cut r42 --around failure --drop same-as-pass,noise',
@@ -1407,6 +1434,7 @@ const logCut = defineOp({
 
 export const runsCause = defineOp({
   name: 'runs.cause',
+  group: 'records',
   summary:
     'Why a run failed, in one small reply: the first failing step, the earlier step where it diverged from the last pass, and the first signal',
   tags,

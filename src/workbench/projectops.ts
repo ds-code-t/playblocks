@@ -93,6 +93,7 @@ function projectTree(root: string, dir = root, depth = 0): FileNode[] {
 
 export const projectFiles = defineOp({
   name: 'project.files',
+  group: 'data',
   summary:
     "The project's folders and files as one nested tree, each file with its kind (test, flow, call, data, types, profile)",
   tags: READ,
@@ -104,6 +105,7 @@ export const projectFiles = defineOp({
 
 export const projectFile = defineOp({
   name: 'project.file',
+  group: 'data',
   summary: 'One project file: its text, and for YAML, JSON and XML what it holds as data',
   tags: READ,
   params: { path: { type: 'string', required: true, pos: 0, desc: 'the path from the project folder' } },
@@ -126,6 +128,7 @@ export const projectFile = defineOp({
 
 const projectFileSave = defineOp({
   name: 'project.save',
+  group: 'data',
   summary: 'Write one project file that is not code (data, text, .cmd); YAML, JSON and XML must still read',
   tags: WRITE,
   params: {
@@ -382,6 +385,7 @@ function editJson(text: string, edits: DataEdit[]): string {
 
 export const dataEdit = defineOp({
   name: 'data.edit',
+  group: 'data',
   summary:
     "The data editor's change to a YAML, JSON or XML file's text, not written until saved: set, remove, rename, or restore a branch; comments and layout kept (XML: @name an attribute, #text the text, tag[2] the second tag)",
   example:
@@ -432,6 +436,7 @@ const VALUE_TYPES_FILE = 'valuetypes.selectors.yaml';
 
 export const valueTypesList = defineOp({
   name: 'valuetypes.list',
+  group: 'data',
   summary:
     'Every value type in force (in a profile with --profile): its pattern (the regex it is found by), its own check, the type it is a variant of, its examples, whether it can make one up, and where it was defined',
   tags: READ,
@@ -492,6 +497,7 @@ function valueTypesFile(cwd: string, profile?: string): string {
 
 export const valueTypesTry = defineOp({
   name: 'valuetypes.try',
+  group: 'data',
   summary:
     'Try a value type on some text: the values its pattern finds that pass its check (and those that only look like one), whether the whole text is one, and each value’s parts',
   example: 'npx playblocks valuetypes.try "Order number" "your order ORD-104233 is ready"',
@@ -531,6 +537,7 @@ export const valueTypesTry = defineOp({
 
 export const valueTypesGenerate = defineOp({
   name: 'valuetypes.generate',
+  group: 'data',
   summary: 'Make up values of a value type (for test data), each with its parts',
   tags: READ,
   params: {
@@ -579,6 +586,7 @@ const VALUE_PART_PARAMS: Record<string, ParamSpec> = Object.fromEntries(
 
 export const valueTypesSave = defineOp({
   name: 'valuetypes.save',
+  group: 'data',
   summary: `Define or change one of the project's own value types (written to ${VALUE_TYPES_FILE}): a lowercase name, its pattern, an optional check written as a regex, the type it is a variant of, what it is (about) and examples`,
   example: 'npx playblocks valuetypes.save "Order number" "ORD-[0-9]{6}" --examples ORD-104233',
   tags: WRITE,
@@ -674,6 +682,7 @@ export const valueTypesSave = defineOp({
 
 export const valueTypesRemove = defineOp({
   name: 'valuetypes.remove',
+  group: 'data',
   summary: `Remove one of the project's own value types (from ${VALUE_TYPES_FILE})`,
   tags: WRITE,
   params: {
@@ -778,6 +787,7 @@ function searchProject(root: string, query: string, kinds?: string[], limit = 50
 
 const projectSearch = defineOp({
   name: 'project.search',
+  group: 'data',
   summary:
     'Search the whole project at once: file names, test and flow titles, data keys and values; one ranked list with where each hit is',
   tags: READ,
@@ -807,6 +817,7 @@ const projectSearch = defineOp({
  */
 const projectReady = defineOp({
   name: 'project.ready',
+  group: 'data',
   summary:
     'Whether the project can run its tests: PlayBlocks installed where its package.json names it (node_modules/playblocks), and what to do when it is not',
   tags: READ,
@@ -830,6 +841,7 @@ const projectReady = defineOp({
 /** A new file or folder of the project (New file…, New folder…, a new data file). */
 const projectNew = defineOp({
   name: 'project.new',
+  group: 'data',
   summary: 'A new file (--text, or empty) or --folder in the project',
   example: 'npx playblocks project.new data/users/carol.yaml --text "{}"',
   tags: { ...READ, effect: 'write' },

@@ -221,6 +221,7 @@ const WRITE = { ...READ, effect: 'write' } as const;
 
 const servicesListOp = defineOp({
   name: 'services.list',
+  group: 'calls',
   summary: `The services the tests depend on (${SERVICES_FILE}), with their health history, the tests that use each, and servers seen in runs but not listed`,
   tags: READ,
   run: (_i, ctx) => servicesStatus(ctx.cwd),
@@ -228,6 +229,7 @@ const servicesListOp = defineOp({
 
 const servicesHarvestOp = defineOp({
   name: 'services.harvest',
+  group: 'calls',
   summary: `Propose entries for ${SERVICES_FILE} from the service calls and from every server the tests talked to; --write adds the ones not listed yet`,
   tags: WRITE,
   params: {
@@ -250,6 +252,7 @@ const servicesHarvestOp = defineOp({
 
 const servicesCheckOp = defineOp({
   name: 'services.check',
+  group: 'calls',
   summary:
     "Check services now (their address and their read-only calls), without a test run: the Services page's Rerun",
   tags: READ,
@@ -273,6 +276,7 @@ const servicesCheckOp = defineOp({
 
 const servicesInitOp = defineOp({
   name: 'services.init',
+  group: 'calls',
   summary: `Start the standard service health test: tests/health.spec.ts, and ${SERVICES_FILE} from the harvest when it is missing`,
   tags: WRITE,
   params: { dir: { type: 'string', default: 'tests', desc: 'the folder for health.spec.ts' } },

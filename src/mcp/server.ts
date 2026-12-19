@@ -45,31 +45,16 @@ export function inputSchema(params: Params = {}): Record<string, unknown> {
 }
 
 /**
- * The tools listed by default: the few an agent uses on almost every task. The tool list stays in the
- * agent's context for the whole session, so it is kept short; every other operation is one lookup away.
- * The initialize instructions say how: `ops` lists the groups (sent with them), `ops <group>` one
- * group's operations, `ops <operation>` its parameters, and `op` runs it. PLAYBLOCKS_MCP_TOOLS=all
- * lists every operation as its own tool.
+ * The tools listed by default are the operations that say so (`listed` in their definition): the few an
+ * agent uses on almost every task, and on the human-mode surface (`mcp --human`, an agent in the
+ * person's place) also what `ask` needs, since its answer arrives as an event. The tool list stays in
+ * the agent's context for the whole session, so it is kept short; every other operation is one lookup
+ * away. The initialize instructions say how: `ops` lists the groups (sent with them), `ops <group>`
+ * one group's operations, `ops <operation>` its parameters, and `op` runs it.
+ * PLAYBLOCKS_MCP_TOOLS=all lists every operation as its own tool.
  */
-const CORE_TOOLS = new Set([
-  'session.start',
-  'session.stop',
-  'snap',
-  'snap.diff',
-  'find',
-  'act',
-  'step',
-  // a page dialog blocks the page until it is answered: one call away, never via `op`
-  'dialog',
-  'batch',
-  'ops',
-]);
-
-/**
- * The human-mode surface (`mcp --human`, an agent in the person's place) also lists what `ask`
- * needs, since its answer arrives as an event.
- */
-const PERSON_TOOLS = new Set(['ask', 'events.wait', 'guide.place']);
+const listedHere = (op: OpDef, person: boolean): boolean =>
+  op.listed?.on === 'core' || (person && op.listed?.on === 'person');
 
 /** The generic tool: run any operation by name. */
 const OP_TOOL = {
@@ -93,9 +78,7 @@ export function toolList(
   mode: 'core' | 'all' = 'all',
 ): { name: string; description: string; inputSchema: Record<string, unknown> }[] {
   const person = s.name === SURFACES.mcpHuman.name;
-  const ops = reg
-    .list(s)
-    .filter((op) => mode === 'all' || CORE_TOOLS.has(op.name) || (person && PERSON_TOOLS.has(op.name)));
+  const ops = reg.list(s).filter((op) => mode === 'all' || listedHere(op, person));
   const tools = ops.map((op: OpDef) => ({
     name: toolName(op.name),
     description: `${op.summary} [${tagString(op)}]`,
@@ -140,18 +123,35 @@ const stringsOf = (v: unknown): string[] | undefined => {
   return xs.length ? xs : undefined;
 };
 
-/** What an agent reads first: how to work, in the fewest words that get it right. */
+/**
+ * What an agent reads first: how to work, in the fewest words that get it right. `@core` is the line
+ * that names the core tools, each with its own clause from its definition (`listed.says`).
+ */
 const MCP_INSTRUCTIONS = [
   'PlayBlocks: Playwright tests written as plain sentences (pb("click the \\"Save\\" Button")), with a Workbench for people.',
-  'Core tools (listed): session_start a URL or app, snap for an outline with refs (n12) and fingerprints (fp:...), find and act on a ref or a description like the "Save" Button, step runs a whole sentence on the live session (--diff adds what changed), snap_diff shows what changed, dialog answers a page dialog, batch runs several calls in one, session_stop ends.',
+  '@core',
   'Everything else is one lookup away, in groups (below): call ops <group> to list that group\'s operations, ops <operation> for its parameters, then op {"name": "...", "input": {...}} to run it. Look up before guessing a name. New here? op agents.guide gives the first page.',
   'Lean replies: session_start --lean makes snap, step and watch replies smaller by default (no fingerprints, fewer lines, short counters); use it for simple tasks, and session.lean false (or full flags) when you are lost or debugging. snap --under <ref or fp:...> or --roles button,link returns only that part of the page.',
   'Replies are JSON envelopes {ok, items, err: {code, msg, cause}}; read err.cause first. tools/call may pass encoding "lines" for the key=value form. A long call can include _meta.progressToken; notifications/cancelled stops it and leaves the session open; subscriptions/listen opts this connection in to hub events; if one is missed, watch --since (the page) or events_wait (the person, with the Workbench) reads it.',
-].join('\n');
+];
+
+/** The core tools' line: each core tool that has a clause, in its rank. */
+function coreLine(reg: Registry, s: Surface): string {
+  const core = reg
+    .list(s)
+    .filter((op) => op.listed?.on === 'core' && op.listed.says)
+    .sort((a, b) => (a.listed!.rank ?? 0) - (b.listed!.rank ?? 0))
+    .map((op) => `${toolName(op.name)} ${op.listed!.says}`);
+  return `Core tools (listed): ${core.join(', ')}.`;
+}
+
+const instructions = (reg: Registry, s: Surface): string =>
+  MCP_INSTRUCTIONS.map((l) => (l === '@core' ? coreLine(reg, s) : l)).join('\n');
 
 /** The instructions sent at initialize: the text above and the group index, from the `ops` operation. */
 async function connectInstructions(reg: Registry, s: Surface): Promise<string> {
-  if (!reg.has('ops')) return MCP_INSTRUCTIONS;
+  const first = instructions(reg, s);
+  if (!reg.has('ops')) return first;
   const env = await invoke(reg, 'ops', {}, { surface: s, cwd: process.cwd() }).catch(() => undefined);
   const groups = (env?.items ?? []) as { group?: string; summary?: string; count?: number }[];
   const lines = groups
@@ -171,9 +171,7 @@ async function connectInstructions(reg: Registry, s: Surface): Promise<string> {
   // What the person sees: the window's snapshot, for when it matters, not by default.
   if (reg.has('wb.snap'))
     grammar += `\nWhat the person sees: wb_snap gives the Workbench window in tagged parts, for when it matters exactly what they see (above all when you and they are confused about a screen), for debugging PlayBlocks, or when they ask; not for routine reads (wb_state). Read its counter first: wb_snap --since <counter> says "same" in a few bytes.`;
-  return lines.length
-    ? `${MCP_INSTRUCTIONS}${grammar}\nGroups:\n${lines.join('\n')}`
-    : `${MCP_INSTRUCTIONS}${grammar}`;
+  return lines.length ? `${first}${grammar}\nGroups:\n${lines.join('\n')}` : `${first}${grammar}`;
 }
 
 /** Serve MCP on stdin/stdout until stdin closes. */

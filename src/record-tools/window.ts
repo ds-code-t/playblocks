@@ -116,6 +116,7 @@ function anchorOf(entries: Entry[], at: string, run: string): number {
 
 export const runsWindow = defineOp({
   name: 'runs.window',
+  group: 'records',
   summary:
     'One window on the timeline around a failure, a pointer or a time: logs, calls, signals, pictures and steps, in order. --back moves the window to where the run diverged from the last pass',
   tags,

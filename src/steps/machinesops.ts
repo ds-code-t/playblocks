@@ -71,6 +71,7 @@ async function look(name: string, cwd: string) {
 
 const machinesList = defineOp({
   name: 'machines.list',
+  group: 'machines',
   summary:
     "The machines list with each machine's state: reachable, PlayBlocks version, slots and queue, the desktop lease, paused (centrally or on the machine), benched, and failure stats (tests, failures, machine problems)",
   tags: READ,
@@ -102,6 +103,7 @@ const machinesList = defineOp({
  */
 const machinesScreen = defineOp({
   name: 'machines.screen',
+  group: 'machines',
   summary:
     "A frame of a machine's whole screen, view only, for troubleshooting (off unless the machine allows it; logged and announced there; time-limited; not masked)",
   tags: READ,
@@ -144,6 +146,7 @@ const machinesScreen = defineOp({
 
 const machinesAdd = defineOp({
   name: 'machines.add',
+  group: 'machines',
   summary:
     "Add or change a machine in the list (the master block's machines setting): name, address, port, tags, min, relay, fingerprint, proxy, notes",
   tags: WRITE,
@@ -179,6 +182,7 @@ const machinesAdd = defineOp({
 
 const machinesRemove = defineOp({
   name: 'machines.remove',
+  group: 'machines',
   summary: 'Remove a machine from the list',
   tags: WRITE,
   params: { name: { type: 'string', required: true, pos: 0 } },
@@ -236,6 +240,7 @@ const CONTROL: [op: 'pause' | 'resume' | 'bench' | 'unbench', summary: string][]
 const controlOps: OpDef[] = CONTROL.map(([op, summary]) =>
   defineOp({
     name: `machines.${op}`,
+    group: 'machines',
     summary,
     tags: WRITE,
     params: { name: { type: 'string', required: true, pos: 0 }, reason: { type: 'string', pos: 1 } },
@@ -246,6 +251,7 @@ const controlOps: OpDef[] = CONTROL.map(([op, summary]) =>
 
 const machinesPick = defineOp({
   name: 'machines.pick',
+  group: 'machines',
   summary:
     'Which machine a requirement ("Windows 11 with Edge", "tag:finance", a name) would get now, and why the others would not',
   tags: READ,
@@ -338,6 +344,7 @@ function repoOf(cwd: string): string {
 
 const machinesRun = defineOp({
   name: 'machines.run',
+  group: 'machines',
   summary:
     "Whole-run mode: the machine checks out a branch or commit of this repository (cloned once, then only updated), installs it and runs its tests there, as the test user; this computer holds the run map and gets each test's records as it ends. The machine must allow it (machine.serve --whole-run)",
   tags: { ...WRITE, on: ['cli'] },
@@ -390,6 +397,7 @@ const machinesRun = defineOp({
 
 const desktopScanOp = defineOp({
   name: 'desktop.scan',
+  group: 'machines',
   summary:
     "Which tests control a desktop (their own steps open or use an app, or a flow they call does) and so take the machine's desktop lease when they start; warns where a called flow may touch a desktop app and the scan cannot tell",
   tags: READ,

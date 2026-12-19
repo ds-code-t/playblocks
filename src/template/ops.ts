@@ -104,6 +104,7 @@ function sourceFiles(root: string): string[] {
 
 const resolveOp = defineOp({
   name: 'resolve',
+  group: 'sentences',
   summary: 'Resolve a {{...}} template (secrets masked)',
   tags: { input: ['control'], view: ['full'], on: ['cli', 'mcp', 'gui'], effect: 'read' },
   params: {
@@ -119,6 +120,7 @@ const resolveOp = defineOp({
 
 const keysList = defineOp({
   name: 'keys.list',
+  group: 'data',
   summary:
     'Every key in the project: data files, calls, flows, and selectors, with their files (clashes shown)',
   tags: READ,
@@ -127,6 +129,7 @@ const keysList = defineOp({
 
 const keysShow = defineOp({
   name: 'keys.show',
+  group: 'data',
   summary: 'The value of a data key from the files layer',
   example: 'npx playblocks keys.show users.ada',
   tags: READ,
@@ -162,6 +165,7 @@ const keysShow = defineOp({
 
 const keysWhere = defineOp({
   name: 'keys.where',
+  group: 'data',
   summary: 'Where a key is defined and where specs and data use it',
   tags: READ,
   params: { key: { type: 'string', required: true, pos: 0 } },
@@ -182,6 +186,7 @@ const keysWhere = defineOp({
 
 const keysExplain = defineOp({
   name: 'keys.explain',
+  group: 'data',
   summary: 'Resolve a {{...}} template and name the layer that answered each reference',
   tags: { ...READ, input: ['control'], view: ['full'] },
   params: { template: { type: 'string', required: true, pos: 0 } },
@@ -202,6 +207,7 @@ onResolve((e) => capture?.(e));
 
 const keysWrite = defineOp({
   name: 'keys.write',
+  group: 'data',
   summary:
     "Change a value in a data file by key path (users.admin.name), keeping the file's comments and layout; other files are untouched",
   example: 'npx playblocks keys.write users.ada.name \'"Ada"\'',
@@ -316,6 +322,7 @@ const keysWrite = defineOp({
 
 export const templateCheck = defineOp({
   name: 'template.check',
+  group: 'sentences',
   summary:
     'Problems in a {{ }} template (bad syntax, unknown functions, a name read as subtraction), for red pills',
   tags: READ,
@@ -340,6 +347,7 @@ function children(v: unknown): { name: string; kind: string; preview: string }[]
 
 export const dataTree = defineOp({
   name: 'data.tree',
+  group: 'data',
   summary:
     'One level of the data tree (or of a file) for the click-in reference picker: the parts under a path, each with its kind and a preview',
   tags: READ,
@@ -376,6 +384,7 @@ export const dataTree = defineOp({
 
 export const dataFiles = defineOp({
   name: 'data.files',
+  group: 'data',
   summary: 'Files under the data root (searchable), for the file selector; files are only read, never run',
   tags: READ,
   params: { query: { type: 'string', pos: 0, desc: 'part of the path, any case' } },
@@ -437,6 +446,7 @@ function treeFile(path: string, cwd: string): { file: string; inner: string[] } 
 
 export const keysRename = defineOp({
   name: 'keys.rename',
+  group: 'data',
   summary:
     'Rename a key or a data path everywhere: lists every place first (dry run by default); with --apply changes each reference and the data entry',
   tags: { input: ['control'], view: ['full'], on: ['cli', 'mcp', 'gui'], effect: 'write' },
@@ -531,6 +541,7 @@ npx --no-install playblocks data.names || {
 
 const dataNames = defineOp({
   name: 'data.names',
+  group: 'data',
   summary:
     'Check the data tree for names that clash in one folder ignoring extension, case, spaces and punctuation (a file and a folder too); fails when any do. --install adds it as a Git pre-push hook',
   tags: { ...READ, effect: 'write' },

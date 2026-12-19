@@ -6,12 +6,14 @@ import { defineOp, ERROR_CODES, invoke, PbError, Registry, SURFACES, surface, ta
 
 const human = defineOp({
   name: 'page.click',
+  group: 'dashboard',
   summary: 'click like a person',
   tags: { input: ['human'], view: ['human'], on: ['library', 'cli', 'mcp', 'gui'], effect: 'write' },
   run: (_i, ctx) => ({ mode: ctx.mode }),
 });
 const both = defineOp({
   name: 'page.find',
+  group: 'dashboard',
   summary: 'find in either mode',
   tags: { input: ['human', 'control'], view: ['human', 'full'], on: ['cli', 'mcp', 'gui'], effect: 'read' },
   params: { q: { type: 'string', required: true, pos: 0 } },
@@ -19,18 +21,21 @@ const both = defineOp({
 });
 const control = defineOp({
   name: 'page.cdp',
+  group: 'dashboard',
   summary: 'raw CDP',
   tags: { input: ['control'], view: ['full'], on: ['cli', 'mcp'], effect: 'write' },
   run: () => 'ok',
 });
 const libOnly = defineOp({
   name: 'data.set',
+  group: 'data',
   summary: 'library only',
   tags: { input: ['control'], view: ['full'], on: ['library'], effect: 'write' },
   run: () => 1,
 });
 const many = defineOp({
   name: 'list.many',
+  group: 'tools',
   summary: 'many items',
   tags: { input: ['control'], view: ['full'], on: ['cli'], effect: 'read' },
   run: () =>
@@ -38,6 +43,7 @@ const many = defineOp({
 });
 const fail = defineOp({
   name: 'boom',
+  group: 'tools',
   summary: 'fails',
   tags: { input: ['control'], view: ['full'], on: ['cli'], effect: 'read' },
   run: () => {

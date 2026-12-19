@@ -7,6 +7,7 @@ function regOf() {
   const seen: string[] = [];
   const one = defineOp({
     name: 'a.one',
+    group: 'tools',
     summary: 'first',
     tags: { input: ['human', 'control'], view: ['human', 'full'], on: ['cli', 'mcp', 'gui'], effect: 'read' },
     run: () => {
@@ -16,6 +17,7 @@ function regOf() {
   });
   const two = defineOp({
     name: 'b.two',
+    group: 'tools',
     summary: 'fails',
     tags: { input: ['human', 'control'], view: ['human', 'full'], on: ['cli', 'mcp', 'gui'], effect: 'read' },
     run: () => {
@@ -25,6 +27,7 @@ function regOf() {
   });
   const three = defineOp({
     name: 'c.three',
+    group: 'tools',
     summary: 'third',
     tags: { input: ['human', 'control'], view: ['human', 'full'], on: ['cli', 'mcp', 'gui'], effect: 'read' },
     run: () => {
@@ -34,6 +37,7 @@ function regOf() {
   });
   const fullOnly = defineOp({
     name: 'only.full',
+    group: 'tools',
     summary: 'full access',
     tags: { input: ['control'], view: ['full'], on: ['cli', 'mcp', 'gui'], effect: 'read' },
     run: () => {

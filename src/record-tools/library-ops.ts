@@ -28,6 +28,7 @@ async function withLibrary<T>(ctx: OpContext, fn: (lib: Library) => T): Promise<
 
 const libraryLog = defineOp({
   name: 'library.log',
+  group: 'records',
   summary: 'The project library history: launches, runs, and edits (newest first)',
   tags: READ,
   params: { max: { type: 'number', default: 30 } },
@@ -45,6 +46,7 @@ const libraryLog = defineOp({
 
 const libraryDiff = defineOp({
   name: 'library.diff',
+  group: 'records',
   summary: 'What a launch changed against its Git commit (the uncommitted changes it ran with)',
   tags: READ,
   params: {
@@ -59,6 +61,7 @@ const libraryDiff = defineOp({
 
 const libraryRestore = defineOp({
   name: 'library.restore',
+  group: 'records',
   summary: 'Write the project files as a launch (or a branch) ran them into a folder',
   tags: WRITE,
   params: {
@@ -79,6 +82,7 @@ const libraryRestore = defineOp({
 
 const libraryBranch = defineOp({
   name: 'library.branch',
+  group: 'records',
   summary: 'Start a branch at a launch, for edits made from one of its runs',
   tags: WRITE,
   params: {
@@ -91,6 +95,7 @@ const libraryBranch = defineOp({
 
 const libraryExport = defineOp({
   name: 'library.export',
+  group: 'records',
   summary: 'Pack the project library and the files kept beside it into one portable zip',
   tags: WRITE,
   params: { out: { type: 'string', default: 'playblocks-library.zip' } },

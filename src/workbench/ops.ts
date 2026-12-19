@@ -316,6 +316,7 @@ function safePath(cwd: string, file: string): string {
 
 const specList = defineOp({
   name: 'spec.list',
+  group: 'sentences',
   summary: 'List spec files in the project',
   tags: SPEC_READ,
   run: (_i, ctx) => specFiles(ctx.cwd),
@@ -342,6 +343,7 @@ function projectFlows(cwd: string, file: string): string[] {
  */
 export const sentenceRead = defineOp({
   name: 'sentence.read',
+  group: 'sentences',
   summary:
     "Cut lines into the pieces the Workbench's blocks show (phrases, joins, queries with their parts), or say where each stops",
   tags: SPEC_READ,
@@ -388,6 +390,7 @@ export const sentenceRead = defineOp({
  */
 const sentenceFits = defineOp({
   name: 'sentence.fits',
+  group: 'sentences',
   summary:
     'For a thing, the words it does not take, by kind:key (a verb, a state, a place word or a part needs a tag its type does not carry); for a phrase, the element types that do not carry a tag one of its words needs',
   example: 'npx playblocks sentence.fits --thing \'the "Name" Textbox\'',
@@ -408,6 +411,7 @@ const sentenceFits = defineOp({
 
 const specOpen = defineOp({
   name: 'spec.open',
+  group: 'sentences',
   summary: 'Open a spec file as blocks (code outside the PlayBlocks shape stays as code blocks)',
   example: 'npx playblocks spec.open tests/checkout.spec.ts --outline',
   tags: SPEC_READ,
@@ -475,6 +479,7 @@ function annotateCalls(model: SpecModel, cwd: string): void {
 /** A new test file with one test in it, or a flow file with one flow, ready to open as blocks (New test, New flow). */
 export const specNew = defineOp({
   name: 'spec.new',
+  group: 'sentences',
   summary: 'A new test file with one test (tests/<name>.spec.ts), or --flow a flow file (flows/<name>.ts)',
   example: 'npx playblocks spec.new "Checkout with a coupon"',
   tags: SPEC_WRITE,
@@ -512,6 +517,7 @@ export const specNew = defineOp({
 
 const specSave = defineOp({
   name: 'spec.save',
+  group: 'sentences',
   summary: 'Save blocks back to the spec file (unchanged blocks keep their exact text)',
   tags: SPEC_WRITE,
   params: { file: { type: 'string', required: true, pos: 0 }, model: { type: 'json', required: true } },
@@ -600,6 +606,7 @@ function checkSpecText(text: string, cwd?: string): { line: number; problem: str
 
 const checkOp = defineOp({
   name: 'check',
+  group: 'sentences',
   summary:
     'Check every spec: pb() sentences the grammar does not read, and {{ }} templates with bad syntax or unknown functions',
   tags: SPEC_READ,
@@ -628,6 +635,7 @@ function newStepId(taken: string): string {
 
 const bookmarkOp = defineOp({
   name: 'bookmark',
+  group: 'records',
   summary:
     'Give the pb() step on a line a permanent ID, so other steps can reference what it saved ({{#s7f3k2.id}}); an existing ID is kept',
   tags: SPEC_WRITE,
@@ -713,6 +721,7 @@ function findPbCall(
 
 const runsLog = defineOp({
   name: 'runs.log',
+  group: 'records',
   summary:
     'The latest run of each test in a spec, for the log view: steps with status, each phrase as it ran (time and outcome), the warnings, every resolved value (with its layer), and every save (with its step); live events while a run is going',
   tags: SPEC_READ,
@@ -860,6 +869,7 @@ const runsLog = defineOp({
 
 const runsAttachment = defineOp({
   name: 'runs.attachment',
+  group: 'records',
   summary: 'A screenshot kept with a run record, as a data URL (for the replay bar)',
   tags: SPEC_READ,
   params: {
@@ -883,6 +893,7 @@ const runsAttachment = defineOp({
  */
 const runsFlip = defineOp({
   name: 'runs.flip',
+  group: 'records',
   summary: "A run's timeline for the flipbook: its frames (step pictures), marks and the pointer's path",
   tags: SPEC_READ,
   params: {
@@ -907,6 +918,7 @@ const runsFlip = defineOp({
 
 const launchShow = defineOp({
   name: 'launch.show',
+  group: 'running',
   summary:
     "The launch block: each setting's value for the next Workbench run with the layer it comes from (master, environment, Workbench) and every layer underneath, plus your own choices for Workbench runs (projects, headed, base URL, workers)",
   tags: SPEC_READ,
@@ -928,6 +940,7 @@ const launchShow = defineOp({
 
 const launchSet = defineOp({
   name: 'launch.set',
+  group: 'running',
   summary:
     "Change your own choices for Workbench runs (the launch block's Workbench layer, never saved to a file): projects, headed, base URL, workers, and settings such as the pace between steps (stepPause)",
   example: 'npx playblocks launch.set --headed --baseUrl http://localhost:3000',
@@ -966,6 +979,7 @@ function pathsOf(v: unknown, at = '', out: { path: string; sample: string }[] = 
 
 export const fieldsSuggest = defineOp({
   name: 'fields.suggest',
+  group: 'data',
   summary:
     'The fields of a named step, to reach into its pill: the base fields every step has, what its action returns (the schema), and fields seen in past runs with a sample value (records are only read)',
   tags: SPEC_READ,
@@ -1051,6 +1065,7 @@ export const fieldsSuggest = defineOp({
 
 const reservedList = defineOp({
   name: 'reserved.list',
+  group: 'data',
   summary:
     "The reserved objects: PlayBlocks' own ($INITIATOR, $BROWSERS, $BROWSER, $APPS, $APP) and the project's (defineConstant, defineLive), found by reading its code without running it",
   tags: SPEC_READ,
@@ -1111,6 +1126,7 @@ function specFrozenDir(cwd: string, file: string): string {
 
 const frozenSteps = defineOp({
   name: 'frozen.steps',
+  group: 'snapshots',
   summary:
     'The frozen page of each page step of each test in a spec, as the last run saved them (picture mode)',
   tags: SPEC_READ,
@@ -1142,6 +1158,7 @@ function runFrozenFile(cwd: string, launch: string, dir: string, file: string): 
 
 const frozenPage = defineOp({
   name: 'frozen.page',
+  group: 'snapshots',
   summary:
     "One frozen page as HTML with its pictures and styles inlined: a test's saved step (file, test, n), a run's copy (launch, dir, attachment), or a named check (check)",
   tags: SPEC_READ,
@@ -1182,6 +1199,7 @@ const frozenPage = defineOp({
 
 const frozenAccept = defineOp({
   name: 'frozen.accept',
+  group: 'snapshots',
   summary: "Accept the page a run saw as the check's new saved page (after a frozen-page check failed)",
   tags: SPEC_WRITE,
   params: {
@@ -1297,6 +1315,7 @@ function flowMap(cwd: string): { nodes: MapNode[]; edges: { from: string; to: st
 
 const flowsMap = defineOp({
   name: 'flows.map',
+  group: 'data',
   summary: 'The project as a graph of tests, flows and run steps, with a Mermaid version for docs',
   tags: SPEC_READ,
   params: { mermaid: { type: 'boolean', desc: 'Mermaid text only' } },
@@ -1330,6 +1349,7 @@ const flowsMap = defineOp({
  */
 const flowsTests = defineOp({
   name: 'flows.tests',
+  group: 'data',
   summary: 'Write the spec file that runs flows marked `test: true` as top-level tests (tests/flows.spec.ts)',
   tags: SPEC_WRITE,
   params: {},
@@ -1346,6 +1366,7 @@ const flowsTests = defineOp({
 /** The fixed values in some steps, each with a suggested input name ("Make into…"). */
 const makeValues = defineOp({
   name: 'make.values',
+  group: 'data',
   summary: 'The fixed values some steps type or pick, each with a suggested input name',
   tags: SPEC_READ,
   params: { sentences: { type: 'strings', required: true, pos: 0 } },
@@ -1355,6 +1376,7 @@ const makeValues = defineOp({
 /** Make steps into a flow or a test, or a seen request into a service call. */
 const makeInto = defineOp({
   name: 'make.into',
+  group: 'data',
   summary:
     'Make steps into a flow (values become inputs with defaults) or a test (values become a table), or a request into a service call',
   tags: SPEC_WRITE,
@@ -1382,6 +1404,7 @@ const makeInto = defineOp({
 /** The fetch and XHR requests the latest run saw (from its watch rows), newest run first. */
 const makeRequests = defineOp({
   name: 'make.requests',
+  group: 'data',
   summary: "The fetch and XHR requests the latest run saw, from its tests' watch rows",
   tags: SPEC_READ,
   params: {},
@@ -1415,6 +1438,7 @@ const makeRequests = defineOp({
 /** Where a Workbench run is paused at a breakpoint, or null. */
 const pauseState = defineOp({
   name: 'pause.state',
+  group: 'collab',
   summary: 'Where the running test is paused at a breakpoint, or null',
   tags: SPEC_READ,
   params: {},
@@ -1436,6 +1460,7 @@ const pauseState = defineOp({
  */
 const pauseRequest = defineOp({
   name: 'pause.request',
+  group: 'collab',
   summary: 'Pause (before the next step, as a breakpoint does) or stop a running Workbench test from outside',
   tags: SPEC_WRITE,
   params: {
@@ -1451,6 +1476,7 @@ const pauseRequest = defineOp({
 /** The execution trail of a Workbench run: the step running now and the two before it. */
 const runTrail = defineOp({
   name: 'trail.state',
+  group: 'collab',
   summary:
     'The step a Workbench run is on now and the two before it (the execution trail), and whether it is paused',
   tags: SPEC_READ,
@@ -1474,6 +1500,7 @@ const runTrail = defineOp({
 /** Go on from a breakpoint: continue, step (stop at the next step) or stop the test. */
 export const pauseResume = defineOp({
   name: 'pause.resume',
+  group: 'collab',
   summary: 'Go on from a breakpoint: continue, step (to the next step), or stop the test',
   tags: SPEC_WRITE,
   params: {
@@ -1501,6 +1528,7 @@ export const pauseResume = defineOp({
  */
 export const pauseValues = defineOp({
   name: 'pause.values',
+  group: 'collab',
   summary:
     "While a test is paused: the value maps' names (and ids); with keys, those values (masked ones stay masked). Change them with pause.resume --edits",
   tags: SPEC_READ,
@@ -1527,6 +1555,7 @@ export const pauseValues = defineOp({
 
 const specEmit = defineOp({
   name: 'spec.emit',
+  group: 'sentences',
   summary: 'Turn blocks into spec text without saving',
   tags: SPEC_READ,
   params: { model: { type: 'json', required: true } },
@@ -1538,6 +1567,7 @@ const specEmit = defineOp({
 
 const specParse = defineOp({
   name: 'spec.parse',
+  group: 'sentences',
   summary: 'Turn spec text into blocks',
   tags: SPEC_READ,
   params: {
@@ -1577,6 +1607,7 @@ async function sessionWithOverlay(
 
 const overlayInject = defineOp({
   name: 'overlay.inject',
+  group: 'page',
   summary: 'Inject the in-page editor overlay (chat, steps, pointing, recording) into the session page',
   tags: { ...SPEC_WRITE, input: ['control'] },
   host: 'session',
@@ -1590,6 +1621,7 @@ const overlayInject = defineOp({
 
 const chatSend = defineOp({
   name: 'chat.send',
+  group: 'collab',
   summary: 'Send the person a chat message (in the page, or the Workbench chat window)',
   tags: COLLAB,
   host: 'session',
@@ -1622,6 +1654,7 @@ const chatSend = defineOp({
 
 const chatOpen = defineOp({
   name: 'chat.open',
+  group: 'collab',
   summary:
     'Open the chat in its own app window (for desktop work and pages that should stay untouched); it can float on top of other windows',
   tags: COLLAB,
@@ -1646,6 +1679,7 @@ const chatOpen = defineOp({
 
 const paletteList = defineOp({
   name: 'palette.list',
+  group: 'window',
   summary: 'The elements picked into the palette: each as a step phrase, its role, name and attributes',
   tags: COLLAB_READ,
   host: 'session',
@@ -1694,6 +1728,7 @@ async function paletteOf(s: Session, c: Collab, snap: Snapshot, node: SNode) {
  */
 const wbMirror = defineOp({
   name: 'wb.mirror',
+  group: 'window',
   summary:
     "The session page mirrored in the Workbench: frame (its picture when the screen changes), the person's click, dblclick, move, wheel, key or type passed to it, or pick (the element there onto the palette)",
   tags: COLLAB,
@@ -1793,6 +1828,7 @@ const wbMirror = defineOp({
 
 const paletteAdd = defineOp({
   name: 'palette.add',
+  group: 'window',
   summary: 'Add an element to the palette (the person sees it in the chat panel)',
   tags: COLLAB,
   host: 'session',
@@ -1806,6 +1842,7 @@ const paletteAdd = defineOp({
 
 const paletteClear = defineOp({
   name: 'palette.clear',
+  group: 'window',
   summary: 'Remove one element from the palette, or all of them',
   tags: COLLAB,
   host: 'session',
@@ -1822,6 +1859,7 @@ const paletteClear = defineOp({
 
 const wbOpen = defineOp({
   name: 'wb.open',
+  group: 'window',
   summary:
     'Open a spec (or flow) in the Workbench window, as blocks; or a definition by its pointer (defs:project/Pega/type/Dropdown opens it in Blockly, as a click on its row does)',
   example: 'npx playblocks wb.open defs:project/type/Picker',
@@ -1840,6 +1878,7 @@ const wbOpen = defineOp({
 
 const wbView = defineOp({
   name: 'wb.view',
+  group: 'window',
   summary:
     'Switch the Workbench view: blocks, code, or the log view (templates or resolved values) of a run (--run <launch id>, default the latest)',
   tags: COLLAB,
@@ -1854,6 +1893,7 @@ const wbView = defineOp({
 
 const wbSelect = defineOp({
   name: 'wb.select',
+  group: 'window',
   summary:
     'The shared block selection (W10): select a block (by its text, or the nth step: #3), scroll to it and make it flash; or several (--blocks), add to the selection, toggle, a range from the anchor, or clear it. The person sees it labelled "selected by agent"',
   tags: COLLAB,
@@ -1900,6 +1940,7 @@ const wbSelect = defineOp({
 
 const wbHighlight = defineOp({
   name: 'wb.highlight',
+  group: 'window',
   summary:
     'Point at blocks without changing the selection: a dashed outline labelled "highlighted by agent" (W10); --clear takes it away',
   tags: COLLAB,
@@ -1920,6 +1961,7 @@ const wbHighlight = defineOp({
 
 const wbMenu = defineOp({
   name: 'wb.menu',
+  group: 'window',
   summary:
     'Open a top-bar menu (file, view, run, settings, help) and keep it open to show it to the person, or close it (G1); wb.state reports the open menu',
   tags: COLLAB,
@@ -1936,6 +1978,7 @@ const wbMenu = defineOp({
 
 const wbDialog = defineOp({
   name: 'wb.dialog',
+  group: 'window',
   summary:
     'Close a dialog open in the Workbench window by its id, or every one (G4); wb.state lists the open dialogs',
   tags: COLLAB,
@@ -1946,6 +1989,7 @@ const wbDialog = defineOp({
 
 const wbAdd = defineOp({
   name: 'wb.add',
+  group: 'window',
   summary:
     'Add a whole block to the open canvas by its kind (wb.blocks lists them): after the selected step, else at the end of the root block; a value goes in a free slot of the selected block',
   tags: COLLAB,
@@ -1963,6 +2007,7 @@ const wbAdd = defineOp({
 
 const wbDashboard = defineOp({
   name: 'wb.dashboard',
+  group: 'window',
   summary:
     'Show the dashboard in the Workbench window, filtered (text, status, tag, entity, error, launch, run) or as the timeline',
   tags: COLLAB,
@@ -1991,6 +2036,7 @@ const wbDashboard = defineOp({
 
 const wbQuery = defineOp({
   name: 'wb.query',
+  group: 'window',
   summary: 'Open the query builder in the Workbench with a query, its counts checked on the session',
   tags: COLLAB,
   host: 'session',
@@ -2002,6 +2048,7 @@ const wbQuery = defineOp({
 
 const wbLayout = defineOp({
   name: 'wb.layout',
+  group: 'window',
   summary:
     'Read or arrange the Workbench window: panel sizes and collapse (explorer, inspector: the Profile panel on the right, chat), the Explorer mode, theme, density, and the Workbench preferences (most tabs open, the view a test opens in); --reset first restores the panels',
   example: 'npx playblocks wb.layout --mode flows --maxTabs 8',
@@ -2059,6 +2106,7 @@ const wbLayout = defineOp({
 
 const wbCommand = defineOp({
   name: 'wb.command',
+  group: 'window',
   summary:
     'The Workbench command registry (every menu item, shortcut and palette entry, each with the op behind it); with a name, run that command in the window',
   tags: COLLAB,
@@ -2072,6 +2120,7 @@ const wbCommand = defineOp({
 
 const wbExplorer = defineOp({
   name: 'wb.explorer',
+  group: 'window',
   summary:
     "Drive the Explorer: pick its mode (tests, flows, data, files), filter it, expand or collapse a node, or reveal and select one by pointer (file:…, data:…; defs:… shows that profile, kind or entry in the Inspector's profile editor)",
   example: 'npx playblocks wb.explorer --reveal defs:project/Pega/type',
@@ -2097,6 +2146,7 @@ const wbExplorer = defineOp({
 
 const wbSearch = defineOp({
   name: 'wb.search',
+  group: 'window',
   summary:
     'Drive the search box: the query and the scopes it covers (tests, flows, data, definitions, files); returns the hits it shows',
   tags: COLLAB,
@@ -2119,6 +2169,7 @@ const wbSearch = defineOp({
 
 const wbTab = defineOp({
   name: 'wb.tab',
+  group: 'window',
   summary:
     'The canvas tabs: list them (file, dirty), switch to one, or close one; a tab with unsaved edits is never closed by an agent',
   tags: COLLAB,
@@ -2137,6 +2188,7 @@ const wbTab = defineOp({
 
 const wbState = defineOp({
   name: 'wb.state',
+  group: 'window',
   summary:
     'What the Workbench window shows now: the file, the view, the root block and the blocks parked beside it, the selected block and the shared selection (who selected each), the dashboard, the layout, the open tabs, the Explorer, the search box, the open menu and dialogs, and Follow the agent',
   example: 'npx playblocks wb.state --markable',
@@ -2182,6 +2234,7 @@ export function blockCatalog(): {
 
 const wbBlocks = defineOp({
   name: 'wb.blocks',
+  group: 'window',
   summary:
     'The whole blocks the canvas offers, by group (steps, structure, flows and calls, control, values and data, code), each with its plain name and one line of help; a query narrows them',
   tags: COLLAB_READ,
@@ -2235,6 +2288,7 @@ const wbBlocks = defineOp({
 
 const wbStyles = defineOp({
   name: 'wb.styles',
+  group: 'window',
   summary:
     'The style dictionary: what each visual style in the Workbench blocks means (full-mode outline, picked, whenever rows switched, inherited, the value styles of pills); the block info shows the same entries',
   tags: COLLAB_READ,
@@ -2258,6 +2312,7 @@ const wbStyles = defineOp({
 
 const wbReport = defineOp({
   name: 'wb.report',
+  group: 'window',
   summary: 'The Workbench window reports what it shows (used by the window itself)',
   tags: COLLAB,
   host: 'session',
@@ -2279,6 +2334,7 @@ const wbReport = defineOp({
 
 const wbDone = defineOp({
   name: 'wb.done',
+  group: 'window',
   summary: 'The Workbench window finished an action (used by the window itself)',
   tags: COLLAB,
   host: 'session',
@@ -2296,6 +2352,7 @@ const wbDone = defineOp({
 
 const chatDock = defineOp({
   name: 'chat.dock',
+  group: 'collab',
   summary: 'Put a popped-out chat back into the page: the panel returns and the chat window closes',
   tags: COLLAB,
   host: 'session',
@@ -2308,6 +2365,7 @@ const chatDock = defineOp({
 
 const chatWait = defineOp({
   name: 'chat.wait',
+  group: 'collab',
   summary: "Wait for the person's next reply (other operations keep working meanwhile)",
   tags: COLLAB_READ,
   host: 'session',
@@ -2322,6 +2380,7 @@ const chatWait = defineOp({
 
 const chatRead = defineOp({
   name: 'chat.read',
+  group: 'collab',
   summary: 'Chat history with read receipts (--unread for person messages not yet seen by the agent)',
   tags: COLLAB_READ,
   host: 'session',
@@ -2335,6 +2394,8 @@ const chatRead = defineOp({
 
 const ask = defineOp({
   name: 'ask',
+  group: 'collab',
+  listed: { on: 'person' },
   summary:
     'Ask the person a question (choices, a text answer, or a file); returns its id at once (the answer comes as an event), or the answer with --wait',
   tags: COLLAB,
@@ -2381,6 +2442,8 @@ const ask = defineOp({
 
 const eventsWait = defineOp({
   name: 'events.wait',
+  group: 'events',
+  listed: { on: 'person' },
   summary:
     'Wait for what the person did: chat, answers, guide steps, pointing, checks, lost targets (one cursor for all)',
   tags: COLLAB_READ,
@@ -2420,6 +2483,7 @@ const eventsWait = defineOp({
 
 const guideCatalog = defineOp({
   name: 'guide.catalog',
+  group: 'collab',
   summary: 'Every page tool with its options',
   tags: COLLAB_READ,
   run: () => CATALOG,
@@ -2482,6 +2546,8 @@ interface Miss {
 
 const guidePlace = defineOp({
   name: 'guide.place',
+  group: 'collab',
+  listed: { on: 'person' },
   summary:
     'Place highlights, borders, labels, arrows, spotlights, magnifiers, badges, comments, or a checklist (batch) on a page or, with a wb: target, in the Workbench window; reports visibility, overlaps, and missing targets',
   tags: COLLAB,
@@ -2528,6 +2594,7 @@ const guidePlace = defineOp({
  */
 const queryView = defineOp({
   name: 'query.view',
+  group: 'collab',
   summary:
     'Draw what a query means on the page: a labelled border for each place it looks in or by (in, with, near …), outermost first, the element it picks lit, and the claim on it last; misses are reported',
   example: 'npx playblocks query.view \'the "Save" Button in the "Main" Section\' --claim "is enabled"',
@@ -2566,6 +2633,7 @@ const queryView = defineOp({
 
 const guideClear = defineOp({
   name: 'guide.clear',
+  group: 'collab',
   summary: 'Remove every placement',
   tags: COLLAB,
   host: 'session',
@@ -2585,6 +2653,7 @@ const guideClear = defineOp({
 
 export const guideMode = defineOp({
   name: 'guide.mode',
+  group: 'collab',
   summary:
     'How a desktop session guides the person: the chat window (default, the desktopGuide setting) or an overlay drawn over the app that lets clicks through and never takes its focus',
   tags: COLLAB,
@@ -2603,6 +2672,7 @@ export const guideMode = defineOp({
 
 const guideList = defineOp({
   name: 'guide.list',
+  group: 'collab',
   summary:
     'List the current placements with visibility (why not, covered by what) and overlaps; lost: true marks one whose element left the page, away: true one made on another page',
   tags: COLLAB,
@@ -2722,6 +2792,7 @@ async function runWalk(
 
 const walkthrough = defineOp({
   name: 'guide.walkthrough',
+  group: 'collab',
   summary:
     'Guide the person one step at a time (spotlight, badge, comment); each step ends when they do its action. Returns an id at once; guide.step and guide.done arrive as events (--wait to hold)',
   tags: COLLAB,
@@ -2751,6 +2822,7 @@ const walkthrough = defineOp({
 
 const point = defineOp({
   name: 'point',
+  group: 'page',
   summary: 'Ask the person to click an element; returns its ref, role, name, and identity',
   tags: COLLAB,
   host: 'session',
@@ -2780,6 +2852,7 @@ const point = defineOp({
 
 const demo = defineOp({
   name: 'demo',
+  group: 'running',
   summary: 'Demonstrate actions visibly, step by step (highlight, label, then act)',
   tags: { ...COLLAB, input: ['human', 'control'] },
   host: 'session',
@@ -2856,6 +2929,7 @@ const demo = defineOp({
 
 const controlTake = defineOp({
   name: 'control.take',
+  group: 'sessions',
   summary: 'Take input control (agent or person); the other watches until it is handed back',
   tags: COLLAB,
   host: 'session',
@@ -2874,6 +2948,7 @@ const controlTake = defineOp({
 
 const controlRelease = defineOp({
   name: 'control.release',
+  group: 'sessions',
   summary: 'Hand input control back (nobody claims it)',
   tags: COLLAB,
   host: 'session',
@@ -2887,6 +2962,7 @@ const controlRelease = defineOp({
 
 const controlStatus = defineOp({
   name: 'control.status',
+  group: 'sessions',
   summary: 'Who drives input now',
   tags: COLLAB_READ,
   host: 'session',
@@ -2895,6 +2971,7 @@ const controlStatus = defineOp({
 
 const recordStart = defineOp({
   name: 'record.start',
+  group: 'sessions',
   summary:
     "Record the person's actions as reusable step sentences (or Playwright code when no sentence fits)",
   tags: COLLAB,
@@ -2910,6 +2987,7 @@ const recordStart = defineOp({
 
 const recordStop = defineOp({
   name: 'record.stop',
+  group: 'sessions',
   summary:
     'Stop recording and return the recorded steps, including what the page sends late (it is flushed first)',
   tags: COLLAB,
@@ -2931,6 +3009,7 @@ const GUI_ONLY: OpTags = {
 
 const chatShare = defineOp({
   name: 'chat.share',
+  group: 'collab',
   summary: 'The person shares a picture of a window or the screen with the agent (chat window)',
   tags: GUI_ONLY,
   host: 'session',
@@ -2953,6 +3032,7 @@ const chatShare = defineOp({
 
 const chatPerson = defineOp({
   name: 'chat.person',
+  group: 'collab',
   summary: 'The person sends a chat message (Workbench GUI and chat window)',
   tags: GUI_ONLY,
   host: 'session',
@@ -2964,6 +3044,7 @@ const chatPerson = defineOp({
 
 const chatAnswer = defineOp({
   name: 'chat.answer',
+  group: 'collab',
   summary: 'The person answers a question card',
   tags: GUI_ONLY,
   host: 'session',
@@ -2976,6 +3057,7 @@ const chatAnswer = defineOp({
 
 const chatMarkRead = defineOp({
   name: 'chat.seen',
+  group: 'collab',
   summary: 'The person has seen these messages (read receipts)',
   tags: GUI_ONLY,
   host: 'session',
@@ -2988,6 +3070,7 @@ const chatMarkRead = defineOp({
 
 const questionsOpen = defineOp({
   name: 'chat.questions',
+  group: 'collab',
   summary: 'Open question cards waiting for the person',
   tags: { ...GUI_ONLY, effect: 'read' },
   host: 'session',
@@ -3002,6 +3085,7 @@ const questionsOpen = defineOp({
 
 const recorded = defineOp({
   name: 'record.list',
+  group: 'sessions',
   summary: 'Steps recorded so far',
   tags: COLLAB_READ,
   host: 'session',
@@ -3010,6 +3094,7 @@ const recorded = defineOp({
 
 const blocksList = defineOp({
   name: 'blocks.list',
+  group: 'sentences',
   summary: "The project's own functions and flows, with parameters and help, read from source (never run)",
   tags: SPEC_READ,
   run: (_i, ctx) => projectDefinitions(ctx.cwd).map(({ start: _s, end: _e, ...d }) => d),
@@ -3017,6 +3102,7 @@ const blocksList = defineOp({
 
 const blocksWrite = defineOp({
   name: 'blocks.write',
+  group: 'sentences',
   summary: 'The builder: write a new function (defineFunction with typed parameters) into the blocks folder',
   tags: SPEC_WRITE,
   params: {
@@ -3030,6 +3116,7 @@ const blocksWrite = defineOp({
 
 const codeDefinition = defineOp({
   name: 'code.definition',
+  group: 'sentences',
   summary: "A project function's or flow's real TypeScript, by name, to open in the code editor",
   tags: SPEC_READ,
   params: { name: { type: 'string', required: true, pos: 0 } },
@@ -3041,6 +3128,7 @@ const codeDefinition = defineOp({
 
 const codeSave = defineOp({
   name: 'code.save',
+  group: 'sentences',
   summary:
     "Save a project source file edited in the Workbench (the project's own code only; never PlayBlocks' built-in steps)",
   tags: SPEC_WRITE,
@@ -3068,6 +3156,7 @@ const codeSave = defineOp({
  */
 const typesFamily = defineOp({
   name: 'types.family',
+  group: 'sentences',
   summary:
     'Every element type with the types it builds on and the types that build on it (its variants), and whether its plural is a guess',
   tags: { input: ['human', 'control'], view: ['human', 'full'], on: ['cli', 'mcp', 'gui'], effect: 'read' },
@@ -3135,6 +3224,7 @@ function projectTypes(cwd: string): { confirmed: Set<string>; written: Map<strin
  */
 const typesConfirm = defineOp({
   name: 'types.confirm',
+  group: 'sentences',
   summary: "Confirm (or correct) an element type's plural, a guess until then; stored in its definition",
   tags: { input: ['human', 'control'], view: ['human', 'full'], on: ['cli', 'mcp', 'gui'], effect: 'write' },
   params: {

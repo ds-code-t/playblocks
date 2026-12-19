@@ -17,6 +17,7 @@ const tags = { input: ['control'], view: ['full'], on: ['cli', 'mcp', 'gui'], ef
 
 export const buildOp = defineOp({
   name: 'dashboard.build',
+  group: 'dashboard',
   summary: 'Build the static dashboard (app plus index.db) from run records',
   tags,
   // One fixed folder inside .playblocks, its path always given. With no runs yet it is still built, and
@@ -32,6 +33,7 @@ export const buildOp = defineOp({
 
 const publishOp = defineOp({
   name: 'dashboard.publish',
+  group: 'dashboard',
   summary:
     'Add run records to a shared dashboard and rebuild it there: --to pages:owner/repo (GitHub Pages) or folder:path',
   tags,
@@ -82,6 +84,7 @@ const publishOp = defineOp({
 
 const openOp = defineOp({
   name: 'dashboard',
+  group: 'dashboard',
   summary:
     'The live dashboard, served by the local hub (the session host or the Workbench); returns its link',
   tags: { ...tags, effect: 'read' },
@@ -98,6 +101,7 @@ const openOp = defineOp({
 
 const serveOp = defineOp({
   name: 'dashboard.serve',
+  group: 'dashboard',
   summary:
     'Serve the dashboard on its own (a static preview, as on GitHub Pages), with polling for new records; with --live, an always-on server that takes live events from tests',
   tags: { ...tags, on: ['cli'] },
@@ -164,6 +168,7 @@ const list = (s?: string) =>
 
 export const adminRequestOp = defineOp({
   name: 'admin.request',
+  group: 'dashboard',
   summary:
     'Write a deletion request into pb_settings/deletions/ (commit it through a pull request; a workflow applies it once merged)',
   tags,
@@ -195,6 +200,7 @@ export const adminRequestOp = defineOp({
 
 export const adminApplyOp = defineOp({
   name: 'admin.apply',
+  group: 'dashboard',
   summary:
     'Apply the deletion requests and the retention on main to a published dashboard (the workflow runs this after a merge)',
   tags,
@@ -210,6 +216,7 @@ export const adminApplyOp = defineOp({
 
 export const adminRetentionOp = defineOp({
   name: 'admin.retention',
+  group: 'dashboard',
   summary: 'Show the retention of each store, from pb_settings/retention.json on main (or the defaults)',
   tags: { ...tags, effect: 'read' },
   params: {},
