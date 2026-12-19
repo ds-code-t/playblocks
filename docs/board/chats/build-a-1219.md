@@ -3,7 +3,7 @@
 status: active
 purpose: Lane A, the grammar: roadmap phases 1, 3a, 3b, 3c, 3d, 3e
 started: 2026-12-19T05:05:49Z
-last seen: 2026-12-19T05:57:15Z
+last seen: 2026-12-19T06:06:37Z
 inbox mark: 2026-12-19T05:42:45Z
 
 ## Log
@@ -15,3 +15,4 @@ inbox mark: 2026-12-19T05:42:45Z
 - 2026-12-19T05:48:31Z 3a: pushed 1a91c2f (the project-step API, its registry, sentences and readers are gone; one way in, proved by src/cli/oneway.test.ts); finishing the last looks
 - 2026-12-19T05:55:09Z claimed phase-3d-one-spec-sentence-reader
 - 2026-12-19T05:57:15Z 3a: pushed (1a91c2f and the follow-up); npm run check passes; running the remaining targeted e2e files
+- 2026-12-19T06:06:37Z phase 1: needs on every word kind and the one fit function built (the reader refuses a misfit line; tags placed, checkable, selectable, pressable, windowed, runnable, pictured; Thing and data roots); checks running before the first push
