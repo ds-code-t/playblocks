@@ -15,6 +15,7 @@ const P = (
       write(p: Parts): string;
       changes(p: Parts): string[];
       look(t: string): { family: string; label: string; changed: boolean };
+      switchOf(t: string): { on: boolean; flipped: string } | undefined;
       positionIndex(s: string): string;
       positionSpec(s: string): string | undefined;
       joinPath(s: string[]): string;
@@ -58,6 +59,16 @@ test('grey and live pills, values with types', () => {
   assert.deepEqual(P.parse("{{'a b'}}"), { kind: 'value', type: 'text', value: 'a b' });
   assert.equal(P.write({ kind: 'value', type: 'text', value: 'say "hi"' }), '{{"say \\"hi\\""}}');
   assert.equal(resolve(P.write({ kind: 'value', type: 'text', value: 'say "hi"' })), 'say "hi"');
+});
+
+test('a true-or-false value is a switch: which it is, and the other one as written', () => {
+  assert.deepEqual(P.switchOf('{{true}}'), { on: true, flipped: '{{false}}' });
+  assert.deepEqual(P.switchOf('{{false}}'), { on: false, flipped: '{{true}}' });
+  // Flipping twice gives the value back.
+  assert.equal(P.switchOf(P.switchOf('{{true}}')!.flipped)!.flipped, '{{true}}');
+  // Words, a text that says true, a number, a reference and a true-or-false rule are not switches.
+  for (const t of ['true', '{{"true"}}', '{{1}}', '{{done}}', '{{$truthy(done)}}', '{{run:true}}'])
+    assert.equal(P.switchOf(t), undefined, t);
 });
 
 test('positions count from one and write the zero-based form around the whole query', () => {

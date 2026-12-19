@@ -40,10 +40,22 @@
     return 'normal';
   }
 
+  /**
+   * A true-or-false value (`{{true}}`, `{{false}}`) is drawn as a switch: whether it is on, and the
+   * other one as the reader writes it. Undefined for any other text.
+   */
+  function switchOf(text) {
+    const p = parse(text);
+    if (p.kind !== 'value' || p.type !== 'bool') return undefined;
+    const on = p.value === 'true';
+    return { on, flipped: R().write({ ...p, value: !on }) };
+  }
+
   const api = {
     STYLES,
     known,
     styleOf,
+    switchOf,
     get LAYERS() {
       return R().LAYERS;
     },

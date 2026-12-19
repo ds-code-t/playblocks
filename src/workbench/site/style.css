@@ -1941,6 +1941,10 @@ g.sb-chip > text {
   fill: #f0fdfa !important;
   font-weight: 600;
 }
+/* A true-or-false value flips on a click. */
+g.sb-switch {
+  cursor: pointer;
+}
 g.sb-value > g.sb-resolved > text {
   fill: #0f766e !important;
   font-style: italic;

@@ -434,6 +434,43 @@ window.pbSentence = (() => {
     const profile = block && window.pbProfiles?.profileAt?.(block);
     return call('sentence.read', { lines, ...(profile ? { profile } : {}) });
   };
+  /**
+   * A value that is one true-or-false reference (`{{true}}`, `"{{false}}"`) is a switch: whether it
+   * is on and the other one as written, from the reference reader (`pbPills.switchOf`).
+   */
+  const switchOf = (cut) =>
+    cut?.segs.length === 1 && cut.segs[0].t === 'ref'
+      ? window.pbPills?.switchOf?.(`{{${cut.segs[0].v}}}`)
+      : undefined;
+  // The toggle of a switch, and the gap between it and the word after it.
+  const SWITCH = { width: 26, height: 14, gap: 5 };
+  const SWITCH_TIP = 'True or false: click to flip it. Shift+click to type a reference instead.';
+  /** The toggle: a track, green when on, with its knob on that side. */
+  function switchToggle(on) {
+    const el = (name, attrs) => {
+      const x = document.createElementNS('http://www.w3.org/2000/svg', name);
+      for (const [k, v] of Object.entries(attrs)) x.setAttribute(k, String(v));
+      return x;
+    };
+    const g = el('g', { class: 'pb-switch', 'data-on': on });
+    g.append(
+      el('rect', {
+        width: SWITCH.width,
+        height: SWITCH.height,
+        rx: SWITCH.height / 2,
+        fill: on ? '#2e7d32' : '#9e9e9e',
+        stroke: '#fff',
+        'stroke-width': 1,
+      }),
+      el('circle', {
+        cx: on ? SWITCH.width - SWITCH.height / 2 : SWITCH.height / 2,
+        cy: SWITCH.height / 2,
+        r: SWITCH.height / 2 - 1.5,
+        fill: '#fff',
+      }),
+    );
+    return g;
+  }
   /** A text field that says when its editor closes (the value is laid out again only then). */
   class PieceField extends B.FieldTextInput {
     onFinishEditing_(v) {
@@ -444,6 +481,35 @@ window.pbSentence = (() => {
     getDisplayText_() {
       const t = super.getDisplayText_();
       return this.glyph_ ? `${this.glyph_} ${t}` : t;
+    }
+    /** A switch (`switch_`: whether it is on, and how to flip it) has its toggle in front of its word. */
+    initView() {
+      super.initView();
+      if (!this.switch_) return;
+      const g = this.getSvgRoot();
+      g.classList.add('sb-switch');
+      g.append(switchToggle(this.switch_.on));
+    }
+    /** The field is wider by its toggle: the toggle where the word stood, the word after it. */
+    updateSize_(margin) {
+      super.updateSize_(margin);
+      const toggle = this.switch_ && this.getSvgRoot()?.querySelector(':scope > .pb-switch');
+      if (!toggle) return;
+      const text = this.getTextElement();
+      const x = Number(text.getAttribute('x')) || 0;
+      const room = SWITCH.width + SWITCH.gap;
+      text.setAttribute('x', String(x + room));
+      this.size_.width += room;
+      this.positionBorderRect_();
+      toggle.setAttribute('transform', `translate(${x}, ${(this.size_.height - SWITCH.height) / 2})`);
+    }
+    /**
+     * A click on a switch flips it; with Shift held it opens the editor, as a click on any other
+     * value does. A value a run resolved is being read, not edited, so it is not flipped.
+     */
+    showEditor_(e, ...rest) {
+      if (this.switch_ && !e?.shiftKey && !this.getSourceBlock()?.resolved_) this.switch_.flip();
+      else super.showEditor_(e, ...rest);
     }
   }
   /** The style of a reference by its name (external, constant, live …), from the value-style dictionary. */
@@ -505,7 +571,14 @@ window.pbSentence = (() => {
       }
       const shape = (c) =>
         JSON.stringify(
-          c ? [c.open, c.segs.map((x) => x.t), valueColour(c) ? swatchSrc(valueColour(c)) : 0] : null,
+          c
+            ? [
+                c.open,
+                c.segs.map((x) => x.t),
+                valueColour(c) ? swatchSrc(valueColour(c)) : 0,
+                switchOf(c)?.on ?? null,
+              ]
+            : null,
         );
       const now = segmentsOf(raw);
       const fieldsDiffer = now?.segs.some(
@@ -538,6 +611,9 @@ window.pbSentence = (() => {
       const row = this.appendDummyInput('VAL');
       const cut = segmentsOf(this.raw_);
       this.cut_ = cut;
+      // A true-or-false value is a switch: 'true' or 'false', else undefined.
+      const sw = switchOf(cut);
+      this.switch_ = sw ? String(sw.on) : undefined;
       const field = (v, check) => {
         const f = new PieceField(v, check);
         f.SERIALIZABLE = false;
@@ -561,16 +637,15 @@ window.pbSentence = (() => {
               ? 'num'
               : 'text';
         cut.segs.forEach((x, i) => {
-          if (x.t === 'ref')
-            row.appendField(
-              field(x.v, (v) =>
-                String(v)
-                  .replace(/^\s*\{\{|\}\}\s*$/g, '')
-                  .trim(),
-              ),
-              `R${i}`,
+          if (x.t === 'ref') {
+            const f = field(x.v, (v) =>
+              String(v)
+                .replace(/^\s*\{\{|\}\}\s*$/g, '')
+                .trim(),
             );
-          else row.appendField(field(x.v), `T${i}`);
+            if (sw) f.switch_ = { on: sw.on, flip: () => this.flipSwitch_() };
+            row.appendField(f, `R${i}`);
+          } else row.appendField(field(x.v), `T${i}`);
         });
       }
       if (res !== undefined) {
@@ -599,6 +674,11 @@ window.pbSentence = (() => {
       input.addEventListener('blur', () => setTimeout(() => input.remove(), 0));
       input.click();
     },
+    /** Flip a switch: its value becomes the other of true and false, its quotes kept. */
+    flipSwitch_() {
+      const sw = switchOf(this.cut_);
+      if (sw) this.setValue_(rawOf({ ...this.cut_, segs: segmentsOf(sw.flipped).segs }));
+    },
     /**
      * Where its value comes from, drawn on it: each reference chip by its own style (dashed for an
      * external reference, a mark before its name), and the whole value when it is fixed when a browser
@@ -618,7 +698,7 @@ window.pbSentence = (() => {
           f.glyph_ = glyph;
           f.forceRerender?.();
         }
-        f.setTooltip?.(id === 'normal' ? VALUE_TIP : `${st.label}: ${st.help}`);
+        f.setTooltip?.(id !== 'normal' ? `${st.label}: ${st.help}` : this.switch_ ? SWITCH_TIP : VALUE_TIP);
         const g = f.getSvgRoot?.();
         if (g) g.dataset.pbStyle = id;
       });
