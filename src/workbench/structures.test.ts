@@ -1,0 +1,70 @@
+// The table of structures: each row is read as what it says, its choices that are words of the
+// grammar are named by their set, and the page is served the same words the reader takes.
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { test } from 'node:test';
+import { loadRegistry } from '../cli/index.ts';
+import { emitSpec, parseSpec } from './spec.ts';
+import { GROUPS, STRUCTURES, WORD_SETS } from './structures.ts';
+import { ROLES } from './tables.ts';
+
+const site = (f: string) => readFileSync(join(import.meta.dirname, 'site', f), 'utf8');
+
+test("each structure's example is read as its kind and written back byte for byte", () => {
+  for (const s of STRUCTURES) {
+    const src = `${s.example}\n`;
+    const { blocks, trailer } = parseSpec(src, { flows: ['checkout'] });
+    assert.equal(blocks.length, 1, s.name);
+    assert.equal(blocks[0].kind, s.kind, `${s.name}: ${s.example}`);
+    assert.equal(emitSpec({ blocks, trailer }), src, s.name);
+  }
+});
+
+test('every kind of the spec model has a structure, and each names a group, a role and a block that exist', () => {
+  const kinds = new Set(STRUCTURES.map((s) => s.kind));
+  for (const k of ['step', 'group', 'log', 'table', 'test', 'describe', 'parked', 'flow', 'loop', 'lock'])
+    assert.ok(kinds.has(k as never), k);
+  for (const k of ['screen', 'repeat', 'if', 'data', 'call', 'code']) assert.ok(kinds.has(k as never), k);
+  const roles = new Set(ROLES.map((r) => r.id));
+  const js = ['blocks.js', 'sentence.js'].map(site).join('\n');
+  for (const s of STRUCTURES) {
+    assert.ok(
+      GROUPS.some((g) => g.id === s.group),
+      s.name,
+    );
+    if (s.role) assert.ok(roles.has(s.role), `${s.name}: ${s.role}`);
+    if (!s.block) continue;
+    assert.match(
+      js,
+      new RegExp(`(B\\.Blocks\\.${s.block} =|type: '${s.block}'|Blocks\\[?'?${s.block})`),
+      s.block,
+    );
+    // Every field a part names is a field the block draws.
+    for (const p of s.parts) if (p.field) assert.ok(js.includes(`'${p.field}'`), `${s.block}: ${p.field}`);
+  }
+});
+
+test("a part's choices that are words of the grammar name their set: no row lists one, and the page is served the same words", async () => {
+  const sets = Object.entries(WORD_SETS).map(([name, set]) => ({ name, words: new Set(set.words()) }));
+  for (const s of STRUCTURES)
+    for (const p of s.parts)
+      if (p.kind === 'choice')
+        for (const c of p.choices)
+          for (const set of sets)
+            assert.ok(
+              !set.words.has(c.value) && !set.words.has(c.label),
+              `${s.name}: the choice "${c.value}" of ${p.key} is a word of ${set.name}: name the set (words: '${set.name}')`,
+            );
+  // The menus are filled from the grammar the page is served, under the set's name.
+  const reg = await loadRegistry();
+  const schema = (await reg
+    .get('phrases.schema')
+    .run({} as never, { cwd: process.cwd() } as never)) as Record<string, unknown>;
+  for (const s of STRUCTURES)
+    for (const p of s.parts) {
+      if (p.kind === 'words')
+        assert.deepEqual(schema[p.words], WORD_SETS[p.words].words(), `${s.name}: ${p.key}`);
+      if (p.kind === 'form') assert.ok(Array.isArray(schema[p.forms]), `${s.name}: ${p.key} (${p.forms})`);
+    }
+});

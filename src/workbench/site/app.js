@@ -258,14 +258,14 @@
   });
   // A file's own blocks (a test, a group of tests, a flow) are not dragged from Blocks: a right-click
   // on the canvas adds one at the end of the open file, through its setup (where each test is one
-  // line), then opens a new test to fill in.
-  const FILE_BLOCKS = [
-    ['pb_test', 'Add a test', 'TITLE', 'new test', (f) => !/(^|\/)flows\//.test(f)],
-    ['pb_describe', 'Add a group of tests', 'TITLE', 'group', (f) => !/(^|\/)flows\//.test(f)],
-    ['pb_flow', 'Add a flow', 'TITLE', 'New flow', (f) => /(^|\/)flows\//.test(f)],
-  ];
+  // line), then opens a new test to fill in. Which blocks, their menu's words, their first title and
+  // the files that hold them are the program's (the table of structures).
+  const FILE_BLOCKS = (window.pbStructures ?? []).filter((x) => x.add);
+  const inFlows = (f) => /(^|\/)flows\//.test(f);
   async function addToFile(type) {
-    const [, , field, base] = FILE_BLOCKS.find(([t]) => t === type);
+    const { add, parts } = FILE_BLOCKS.find((x) => x.block === type);
+    const { field } = parts.find((p) => p.key === 'title');
+    const base = add.title;
     if (!state.file) throw new Error('Open a file first: File ▸ New makes one');
     if (state.test !== window.pbTestView.SETUP) await switchTest(window.pbTestView.SETUP);
     const root = window.pbBlocks.rootOf(ws);
@@ -293,12 +293,15 @@
     else b.select?.();
     status(`Added ${title} to ${state.file}: save to keep it`);
   }
-  for (const [i, [type, label, , , fits]] of FILE_BLOCKS.entries())
+  for (const [i, { block: type, add }] of FILE_BLOCKS.entries())
     Blockly.ContextMenuRegistry.registry.register({
       id: `pb_file_${type}`,
       scopeType: Blockly.ContextMenuRegistry.ScopeType.WORKSPACE,
-      displayText: label,
-      preconditionFn: (s) => (s.workspace === ws && state.file && fits(state.file) ? 'enabled' : 'hidden'),
+      displayText: add.label,
+      preconditionFn: (s) =>
+        s.workspace === ws && state.file && inFlows(state.file) === (add.in === 'flows')
+          ? 'enabled'
+          : 'hidden',
       callback: () => addToFile(type).catch((e) => status(e.message, true)),
       weight: 20 + i,
     });
@@ -1811,7 +1814,7 @@
       menu(
         `pb_fails_${v}`,
         `If it fails: ${words}`,
-        ['pb_step', 'pb_line', 'pb_log', 'pb_run'],
+        window.pbBlocks.withPart('ifItFails'),
         (b) => {
           window.pbBlocks.setFails(b, v);
           changed(b);
@@ -1861,7 +1864,9 @@
   // Defaults, the project's global settings, and any block with settings (a log or container
   // block, a repeat, a step). It stays out of the way until opened: from the toolbar for the
   // project, from a block's menu for that block. Inherited values show faintly with their source.
-  const SETTINGS_BLOCKS = ['pb_log', 'pb_repeat', 'pb_line', 'pb_step', 'pb_run'];
+  const SETTINGS_BLOCKS = window.pbBlocks.withPart('settings');
+  /** The blocks that are one step sentence: the step, the typed step, the run. */
+  const STEP_BLOCKS = window.pbBlocks.withPart('sentence');
   // The settings panel's rows: the program's (src/settings), from the schema.
   const SETTING_ROWS = () => window.pbSchema?.settingRows ?? [];
 
@@ -2266,7 +2271,7 @@
   menu(
     'pb_export_view',
     'Export as a standalone profile…',
-    [...SETTINGS_BLOCKS, 'pb_test', 'pb_group', 'pb_describe', 'pb_using'],
+    (window.pbStructures ?? []).filter((x) => x.view).map((x) => x.block),
     exportBlockView,
     1.1,
   );
@@ -2303,9 +2308,7 @@
       else d.background = b.getFieldValue('NAME');
       window.pbBlocks.setData(b, d);
       b.setTooltip(
-        d.background
-          ? `Runs in the background as "${d.background}"`
-          : 'Run a function or flow with its arguments',
+        d.background ? `Runs in the background as "${d.background}"` : window.pbBlocks.helpOf('pb_call'),
       );
       status(
         d.background
@@ -2317,7 +2320,7 @@
     3,
   );
   // Any block with steps, and any step, can carry a small table.
-  menu('pb_block_table', 'Table…', SETTINGS_BLOCKS, (b) => editTable(b, 'table'), 2);
+  menu('pb_block_table', 'Table…', window.pbBlocks.withPart('table'), (b) => editTable(b, 'table'), 2);
   window.pbEditTable = editTable;
 
   /** slot: edit a block's own table (data.table) instead of a table block's rows. */
@@ -3287,8 +3290,7 @@
   // (values become a table); or a request the last run saw becomes a service call.
   async function makeInto(first) {
     const blocks = [];
-    for (let b = first; b; b = b.getNextBlock())
-      if (['pb_line', 'pb_step', 'pb_run'].includes(b.type)) blocks.push(b);
+    for (let b = first; b; b = b.getNextBlock()) if (STEP_BLOCKS.includes(b.type)) blocks.push(b);
     const sentences = blocks.map((b) => window.pbBlocks.toModel(b).sentence);
     let values = [];
     let requests = [];
@@ -3370,7 +3372,7 @@
       }
     };
   }
-  menu('pb_make_into', 'Make into…', ['pb_line', 'pb_step', 'pb_run'], (b) => makeInto(b), 1);
+  menu('pb_make_into', 'Make into…', STEP_BLOCKS, (b) => makeInto(b), 1);
   window.pbMakeInto = makeInto;
 
   // Breakpoints: "Pause here" on a step marks it (red outline); a
@@ -3385,7 +3387,7 @@
     id: 'pb_breakpoint',
     scopeType: Blockly.ContextMenuRegistry.ScopeType.BLOCK,
     displayText: (s) => (breakpoints.has(s.block.id) ? 'Remove the pause' : 'Pause here'),
-    preconditionFn: (s) => (['pb_line', 'pb_step', 'pb_run'].includes(s.block?.type) ? 'enabled' : 'hidden'),
+    preconditionFn: (s) => (STEP_BLOCKS.includes(s.block?.type) ? 'enabled' : 'hidden'),
     callback: (s) => {
       if (breakpoints.has(s.block.id)) breakpoints.delete(s.block.id);
       else breakpoints.add(s.block.id);
@@ -5516,7 +5518,7 @@
   function findBlock(spec, w = ws) {
     const steps = w.getAllBlocks(true).filter((b) => !b.outputConnection);
     const nth = /^#(\d+)$/.exec(spec.trim());
-    const phraseSteps = steps.filter((b) => ['pb_line', 'pb_step', 'pb_run'].includes(b.type));
+    const phraseSteps = steps.filter((b) => STEP_BLOCKS.includes(b.type));
     const b = nth
       ? (phraseSteps.length ? phraseSteps : steps)[Number(nth[1]) - 1]
       : (steps.find((x) => blockText(x) === spec) ??

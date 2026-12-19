@@ -24,8 +24,10 @@
 //
 // The Workbench's own tables (its blocks, styles, commands and tutorials) are the program's, served
 // to the page as `tables.js` (src/workbench/tables.ts). A page script that sets one of the names
-// that script sets, lists two or more commands by their ids, or holds the text of a row of a served
-// table (a block's help, a style's meaning, a tutorial's step …) keeps a copy of it, and fails.
+// that script sets, lists two or more commands by their ids or two or more blocks of the table of
+// structures by their types (which blocks have a part is the table's: a page script asks it), or
+// holds the text of a row of a served table (a block's help, a style's meaning, a tutorial's step …)
+// keeps a copy of it, and fails.
 //
 // Meaning, not paint: the program names the colour roles and the role sheet (roles.css) holds the
 // colour of each. A colour value in a page script fails: a hex colour (`#5b80a5`, `#fff`), a colour
@@ -341,10 +343,11 @@ export function colourValuesIn(file: string, text: string): Found[] {
   return out;
 }
 
-/** What the program serves the page: the names `tables.js` sets, the command ids, and the texts of every row. */
+/** What the program serves the page: the names `tables.js` sets, the command ids, the blocks of the structures, and the texts of every row. */
 interface ServedTables {
   names: Set<string>;
   commands: Set<string>;
+  blocks: Set<string>;
   texts: Set<string>;
 }
 
@@ -364,7 +367,13 @@ export function servedTables(script = pageTables()): ServedTables {
   };
   walk(window);
   const commands = (window.pbCommands as { id: string }[] | undefined) ?? [];
-  return { names: new Set(Object.keys(window)), commands: new Set(commands.map((c) => c.id)), texts };
+  const structures = (window.pbStructures as { block?: string }[] | undefined) ?? [];
+  return {
+    names: new Set(Object.keys(window)),
+    commands: new Set(commands.map((c) => c.id)),
+    blocks: new Set(structures.flatMap((x) => (x.block ? [x.block] : []))),
+    texts,
+  };
 }
 
 /** Every copy of a served table in one page script's text. */
@@ -384,7 +393,16 @@ export function servedCopiesIn(file: string, text: string, served: ServedTables)
       served.names.has(n.left.name.text)
     )
       at(n, `${n.left.name.text}, a table the program serves`);
-    const ids = (list: string[]) => new Set(list.filter((x) => served.commands.has(x)));
+    // Two or more ids of one served table: its command ids (also in a row: a call's arguments, an
+    // object's values), or its blocks of the structures (as a list's own elements: a list of block
+    // definitions, each naming its type, is no copy).
+    const ids = (list: string[], own: string[] = list) => {
+      const commands = new Set(list.filter((x) => served.commands.has(x)));
+      const blocks = new Set(own.filter((x) => served.blocks.has(x)));
+      return commands.size > 1
+        ? { found: commands, what: 'command ids' }
+        : { found: blocks, what: BLOCK_LIST };
+    };
     if (ts.isArrayLiteralExpression(n)) {
       // An id as an element, or in an element's row: a call's arguments, an object's values.
       const row = (e: ts.Node): ts.Node[] =>
@@ -393,14 +411,14 @@ export function servedCopiesIn(file: string, text: string, served: ServedTables)
           : ts.isObjectLiteralExpression(e)
             ? e.properties.flatMap((p) => (ts.isPropertyAssignment(p) ? [p.initializer] : []))
             : [e];
-      const found = ids(
-        n.elements.flatMap(row).flatMap((e) => (textOf(e) !== undefined ? [textOf(e)!] : [])),
-      );
-      if (found.size > 1) at(n, `an array of ${found.size} command ids (${[...found].join(', ')})`);
+      const texts = (list: ts.Node[]) => list.flatMap((e) => (textOf(e) !== undefined ? [textOf(e)!] : []));
+      const { found, what } = ids(texts(n.elements.flatMap(row)), texts([...n.elements]));
+      if (found.size > 1) at(n, `an array of ${found.size} ${what} (${[...found].join(', ')})`);
     } else if (ts.isObjectLiteralExpression(n)) {
-      const found = ids(n.properties.flatMap((p) => (p.name && nameOf(p.name) ? [nameOf(p.name)!] : [])));
-      if (found.size > 1)
-        at(n, `the keys of an object: ${found.size} command ids (${[...found].join(', ')})`);
+      const { found, what } = ids(
+        n.properties.flatMap((p) => (p.name && nameOf(p.name) ? [nameOf(p.name)!] : [])),
+      );
+      if (found.size > 1) at(n, `the keys of an object: ${found.size} ${what} (${[...found].join(', ')})`);
     }
     ts.forEachChild(n, visit);
   };
@@ -408,12 +426,35 @@ export function servedCopiesIn(file: string, text: string, served: ServedTables)
   return out;
 }
 
+/** What a list of blocks of the table of structures is called in a finding. */
+const BLOCK_LIST = 'blocks of the structures';
+
+/**
+ * The page scripts of the other lanes that still list blocks of the structures by their types, each
+ * an open item: `look.js` (the loop regions and the blocks a file holds) and `picture.js` (the step
+ * blocks). The list only shrinks.
+ */
+const BLOCK_LISTS_TO_MOVE = ['src/workbench/site/look.js', 'src/workbench/site/picture.js'];
+
 /** Every colour value and every copy of a served table in the page scripts under root. */
-export function pageCopies(root: string, served = servedTables(), toMove = COLOURS_TO_MOVE): Found[] {
+export function pageCopies(
+  root: string,
+  served = servedTables(),
+  toMove = COLOURS_TO_MOVE,
+  listsToMove = BLOCK_LISTS_TO_MOVE,
+): Found[] {
   const out: Found[] = [];
   for (const f of pageScripts(root)) {
     const text = readFileSync(join(root, f), 'utf8');
-    out.push(...servedCopiesIn(f, text, served));
+    const copies = servedCopiesIn(f, text, served);
+    const lists = copies.filter((c) => c.what.includes(BLOCK_LIST));
+    out.push(...copies.filter((c) => !listsToMove.includes(f) || !lists.includes(c)));
+    if (listsToMove.includes(f) && !lists.length)
+      out.push({
+        file: f,
+        line: 1,
+        what: 'no list of blocks of the structures any more: take it off BLOCK_LISTS_TO_MOVE and its open item',
+      });
     const colours = colourValuesIn(f, text);
     if (!toMove.includes(f)) out.push(...colours);
     else if (!colours.length)

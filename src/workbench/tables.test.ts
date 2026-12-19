@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { runInNewContext } from 'node:vm';
 import { main } from '../cli/index.ts';
+import { STRUCTURES } from './structures.ts';
 import { BLOCKS, COMMANDS, pageTables, ROLES, styleDictionary, tutorials } from './tables.ts';
 
 const SITE = join(import.meta.dirname, 'site');
@@ -43,8 +44,15 @@ test('the page is served the same tables as the program holds', () => {
   runInNewContext(pageTables(), box);
   // Plain copies: values made in the sandbox carry its own prototypes.
   const w = JSON.parse(JSON.stringify(box.window)) as Record<string, unknown>;
-  assert.deepEqual(Object.keys(w), ['pbBlockCatalog', 'pbStyleDictionary', 'pbCommands', 'pbTutorialList']);
+  assert.deepEqual(Object.keys(w), [
+    'pbBlockCatalog',
+    'pbStructures',
+    'pbStyleDictionary',
+    'pbCommands',
+    'pbTutorialList',
+  ]);
   assert.deepEqual((w.pbBlockCatalog as { blocks: unknown[] }).blocks, BLOCKS);
+  assert.deepEqual(w.pbStructures, JSON.parse(JSON.stringify(STRUCTURES)));
   assert.deepEqual(w.pbStyleDictionary, styleDictionary());
   assert.deepEqual(w.pbCommands, COMMANDS);
   assert.deepEqual(w.pbTutorialList, tutorials());

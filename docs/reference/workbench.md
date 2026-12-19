@@ -8,25 +8,25 @@ A whole block the Workbench canvas offers, in its group of the block catalog, dr
 
 | Name | What it is | Example |
 | --- | --- | --- |
-| `pb_call` | The "call a service" block. A service call from calls/ (REST, SOAP, SQL). | `npx playblocks wb.add pb_call` |
-| `pb_code` | The "raw code" block. Code kept exactly as written; read-only when the blocks cannot show it. | `npx playblocks wb.add pb_code` |
-| `pb_data` | The "data value" block. A value written in the spec: JSON, XML or YAML. | `npx playblocks wb.add pb_data` |
+| `pb_call` | The "call a service" block. A call of a flow or a function of the project with its arguments, one argument for each of its parameters; right-click opens its definition, or runs it in the background. | `npx playblocks wb.add pb_call` |
+| `pb_code` | The "raw code" block. Code kept exactly as written; read-only when the blocks cannot show it. Right-click to edit its text. | `npx playblocks wb.add pb_code` |
+| `pb_data` | The "data value" block. A value written in the spec, JSON, XML or YAML: right-click to edit it. | `npx playblocks wb.add pb_data` |
 | `pb_describe` | The "group of tests" block. A group of tests that share a title. | `npx playblocks wb.add pb_describe` |
-| `pb_flow` | The "flow" block. A named, reusable set of steps with parameters. | `npx playblocks wb.add pb_flow` |
-| `pb_group` | The "step group" block. A named step that holds other steps; it shows as one step in the report. | `npx playblocks wb.add pb_group` |
-| `pb_if` | The "if (in code)" block. A TypeScript if around steps; an else is added from its menu. | `npx playblocks wb.add pb_if` |
-| `pb_line` | The "step" block. One step: its phrases in a row. A colon at the end nests steps under it. | `npx playblocks wb.add pb_line` |
-| `pb_lock` | The "lock" block. Steps that hold a lock on a key (a host, a login, the machine): how many at once, the gap between them, their weight. | `npx playblocks wb.add pb_lock` |
-| `pb_log` | The "log block" block. Steps inside a log message; or a container that passes its settings to them. | `npx playblocks wb.add pb_log` |
-| `pb_loop` | The "loop (in code)" block. A TypeScript loop (for or while) around the steps inside. | `npx playblocks wb.add pb_loop` |
-| `pb_repeat` | The "repeat" block. Repeat the steps inside a number of times or until something holds. | `npx playblocks wb.add pb_repeat` |
-| `pb_run` | The "run a flow or test" block. Run a flow or a test by name. | `npx playblocks wb.add pb_run` |
-| `pb_screen` | The "on the screen" block. Steps that run against one screen or app. | `npx playblocks wb.add pb_screen` |
-| `pb_step` | The "typed step" block. A step as text: a sentence typed whole. | `npx playblocks wb.add pb_step` |
-| `pb_table` | The "table" block. A table of rows, saved by the normal save rules. | `npx playblocks wb.add pb_table` |
-| `pb_test` | The "test" block. A test: its steps run in a fresh browser. | `npx playblocks wb.add pb_test` |
-| `pb_using` | The "using a profile" block. A profile around steps: its words, types and settings hold for the steps inside only. | `npx playblocks wb.add pb_using` |
-| `pb_whenever` | The "whenever" block. Triggers, one per row: when a condition happens (the page loads, a step ends, every 5 seconds), its step runs; watched while the steps inside run. | `npx playblocks wb.add pb_whenever` |
+| `pb_flow` | The "flow" block. A flow: a named, reusable set of steps with parameters, its named sets of defaults, and whether it also runs as a test. | `npx playblocks wb.add pb_flow` |
+| `pb_group` | The "step group" block. A named step that holds other steps; it shows as one step in the report. Boxed, an error inside points at it. | `npx playblocks wb.add pb_group` |
+| `pb_if` | The "if (in code)" block. One condition block: if asks a condition; try and verify ask whether their steps work (a no is quiet for try, a soft failure for verify). The steps inside run on yes; an else, added from its menu, runs on no. | `npx playblocks wb.add pb_if` |
+| `pb_line` | The "step" block. One step: its phrases in a row, cut by the grammar. A colon at the end nests steps under it. | `npx playblocks wb.add pb_line` |
+| `pb_lock` | The "lock" block. Steps that hold a lock on a key (a host, a login, the machine): everyone who works out the same key shares one pool. Slots: how many at once (1: one at a time); gap: at least this many ms between two entries; weight: how many slots these steps take. | `npx playblocks wb.add pb_lock` |
+| `pb_log` | The "log block" block. A log block: steps inside it, a message when it starts, one when it finishes and one if it fails; its type is a level, or a container (no messages: it holds steps and passes its settings to them), or ensure or verify. It gives back true or false. | `npx playblocks wb.add pb_log` |
+| `pb_loop` | The "loop (in code)" block. A TypeScript loop, for or while, around the steps inside. | `npx playblocks wb.add pb_loop` |
+| `pb_repeat` | The "repeat" block. Repeat the steps inside: a number of times, while or until a condition holds (checked at the top before each pass, or at the bottom after it), or for every or any item of a list or row of a table. Inside, `{{pass}}` is the pass number; for a list the current item can be the context of the steps inside. | `npx playblocks wb.add pb_repeat` |
+| `pb_run` | The "run a flow or test" block. Run a flow (by its name, wherever it is defined), a test (its file and title, as its own run) or a service call from calls/, by name. It waits until it is done unless it runs in the background; using a profile picks a named set of the flow's defaults, with gives it a map of values, and passing the current context lets it read what this step can read. Steps dragged under it run after it. | `npx playblocks wb.add pb_run` |
+| `pb_screen` | The "on the screen" block. Steps written against a picture of the page (screens/<name>/): each step must still act on the element it was written against; layout also checks where, looks also how the page looks. The first run records the picture. | `npx playblocks wb.add pb_screen` |
+| `pb_step` | The "typed step" block. A step as text: a sentence typed whole, read by the grammar; the second field saves what it returns. | `npx playblocks wb.add pb_step` |
+| `pb_table` | The "table" block. A table of rows saved by the normal save rules, each row one entry. A blank cell saves nothing; null and empty text are special values. Right-click: Edit table… | `npx playblocks wb.add pb_table` |
+| `pb_test` | The "test" block. A test: its steps run in a fresh browser; the second field lists what it uses (`{ page }`). | `npx playblocks wb.add pb_test` |
+| `pb_using` | The "using a profile" block. A profile around steps: its words, types and settings hold for the steps inside only. Click its head to see the profile on the right. | `npx playblocks wb.add pb_using` |
+| `pb_whenever` | The "whenever" block. Triggers, one per row: when a condition happens (the page loads, a step ends, every 5 seconds), its one step runs at the next safe point; watched while the steps inside run, and not outside them. | `npx playblocks wb.add pb_whenever` |
 | `sb_check` | The "check" block. A check: a thing, the claim in its own colour, and what it is compared with. | `npx playblocks wb.add sb_check` |
 | `sb_do` | The "action" block. An action: click, enter, select … Drop it in a step, or on its own to make one. | `npx playblocks wb.add sb_do` |
 | `sb_else` | The "else" block. Else: runs when the if before it did not. | `npx playblocks wb.add sb_else` |

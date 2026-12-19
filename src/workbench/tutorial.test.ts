@@ -27,14 +27,19 @@ test('every block kind in the block catalog has its own mini tutorial; ids are u
       assert.ok(id && html.includes(`id="${id}"`), `${type}: ${s.target} is in the window`);
     }
   }
-  for (const b of blockCatalog().blocks) {
+  // A block of the Blocks tab is placed in the scratch area; one a file holds is found on the canvas.
+  const cat = blockCatalog();
+  for (const b of cat.blocks) {
     const t = all.find((x) => x.id === `block:${b.type}`);
     assert.ok(t, `a tutorial for ${b.type}`);
     assert.equal(t.block, b.type);
-    assert.ok(
+    const inFile = cat.groups.find((g) => g.id === b.group)?.where === 'canvas';
+    assert.equal(
       t.steps.some((s) => s.until?.scratchBlock === b.type),
-      `${b.type}: the person places the block in the scratch area`,
+      !inFile,
+      `${b.type}: the person places the block in the scratch area, unless a file holds it`,
     );
+    if (inFile) assert.match(t.steps[1].text, /right-click the canvas and pick "Add a/, b.type);
   }
   for (const t of all) {
     assert.ok(t.steps.length >= 2, t.id);

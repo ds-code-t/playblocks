@@ -553,7 +553,7 @@
       const b = window.pbWorkspace.getBlockById(blockG.getAttribute('data-id'));
       if (!b) return null;
       const steps = window.pbWorkspace.getAllBlocks(true).filter((x) => !x.outputConnection);
-      const n = steps.filter((x) => ['pb_line', 'pb_step', 'pb_run'].includes(x.type)).indexOf(b) + 1;
+      const n = steps.filter((x) => window.pbBlocks.withPart('sentence').includes(x.type)).indexOf(b) + 1;
       return {
         target: n ? `wb:block:#${n}` : `wb:block:${b.toString().slice(0, 60)}`,
         kind: 'block',

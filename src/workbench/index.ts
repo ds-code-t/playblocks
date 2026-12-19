@@ -11,6 +11,8 @@ import { startOps } from './startop.ts';
 
 export { startWorkbench } from './server.ts';
 export { type Block, emitSpec, importedFlows, parkedLines, parseSpec, splitStatements } from './spec.ts';
+export { type Part, STRUCTURES, WORD_SETS } from './structures.ts';
+export { blockCatalog } from './tables.ts';
 export const ops = [
   ...wbOps,
   ...startOps,

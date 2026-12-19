@@ -10,6 +10,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { defineKind, type KindEntry } from '../registry/index.ts';
+import { GROUPS, type GroupId, STRUCTURES } from './structures.ts';
 
 // ---------- colour roles ----------
 
@@ -119,149 +120,84 @@ export const ROLES: Role[] = [
 
 // ---------- blocks ----------
 
-/** The groups of the block catalog: the main pieces first, the rarer ones last. */
-const BLOCK_GROUPS = [
-  { id: 'build', name: 'Build a step' },
-  { id: 'tests', name: 'Test and group blocks' },
-  { id: 'flows', name: 'Flow and call blocks' },
-  { id: 'more', name: 'More blocks' },
-] as const;
-type GroupId = (typeof BLOCK_GROUPS)[number]['id'];
-
 interface Block {
   /** The Blockly block it makes. */
   type: string;
   /** Its plain name. */
   name: string;
   group: GroupId;
-  /** One line of help. */
+  /** What it is. */
   help: string;
   /** The colour role it is drawn in; the step's own blocks take theirs from the grammar's word kinds. */
   role?: string;
 }
-const B = (type: string, name: string, group: GroupId, help: string, role?: string): Block => ({
-  type,
-  name,
-  group,
-  help,
-  ...(role ? { role } : {}),
-});
 
 /**
- * Every whole block the canvas offers, with its plain name, its group, one line of help and its
- * colour role. The phrase blocks are the four kinds of phrase; which verb, claim or part a phrase
- * holds is chosen inside it, from the grammar's own words.
+ * The phrase blocks a step is built of: what a phrase acts on and the four kinds of phrase. Which
+ * verb, claim or part a phrase holds is chosen inside it, from the grammar's own words.
  */
-export const BLOCKS: Block[] = [
-  B('pb_line', 'step', 'build', 'One step: its phrases in a row. A colon at the end nests steps under it.'),
-  B(
-    'sb_query',
-    'thing',
-    'build',
-    'A thing on the page, or a value of a type: right-click to clip on a position, a name or "with …".',
-  ),
-  B(
-    'sb_value',
-    'value or reference',
-    'build',
-    'A value: text, a number, or a reference (a teal chip, its name without braces). Right-click to insert a reference into a text.',
-  ),
-  B(
-    'sb_do',
-    'action',
-    'build',
-    'An action: click, enter, select … Drop it in a step, or on its own to make one.',
-  ),
-  B(
-    'sb_check',
-    'check',
-    'build',
-    'A check: a thing, the claim in its own colour, and what it is compared with.',
-  ),
-  B(
-    'sb_if',
-    'if',
-    'build',
-    'An if: the rest of the line runs only when it holds; with nothing after it, the steps nested under it do.',
-  ),
-  B('sb_else', 'else', 'build', 'Else: runs when the if before it did not.'),
-  B(
-    'sb_within',
-    'in …',
-    'build',
-    'In a thing: the rest of the line, or the steps nested under it, act inside it.',
-  ),
-  B('pb_test', 'test', 'tests', 'A test: its steps run in a fresh browser.', 'test'),
-  B('pb_describe', 'group of tests', 'tests', 'A group of tests that share a title.', 'test-group'),
-  B(
-    'pb_group',
-    'step group',
-    'tests',
-    'A named step that holds other steps; it shows as one step in the report.',
-    'step-group',
-  ),
-  B(
-    'pb_log',
-    'log block',
-    'tests',
-    'Steps inside a log message; or a container that passes its settings to them.',
-    'log',
-  ),
-  B(
-    'pb_using',
-    'using a profile',
-    'tests',
-    'A profile around steps: its words, types and settings hold for the steps inside only.',
-    'profile',
-  ),
-  B('pb_screen', 'on the screen', 'tests', 'Steps that run against one screen or app.', 'screen'),
-  B(
-    'pb_lock',
-    'lock',
-    'more',
-    'Steps that hold a lock on a key (a host, a login, the machine): how many at once, the gap between them, their weight.',
-    'lock',
-  ),
-  B('pb_flow', 'flow', 'flows', 'A named, reusable set of steps with parameters.', 'flow'),
-  B('pb_run', 'run a flow or test', 'flows', 'Run a flow or a test by name.', 'call'),
-  B('pb_call', 'call a service', 'flows', 'A service call from calls/ (REST, SOAP, SQL).', 'call'),
-  B(
-    'pb_repeat',
-    'repeat',
-    'more',
-    'Repeat the steps inside a number of times or until something holds.',
-    'loop',
-  ),
-  B(
-    'pb_whenever',
-    'whenever',
-    'more',
-    'Triggers, one per row: when a condition happens (the page loads, a step ends, every 5 seconds), its step runs; watched while the steps inside run.',
-    'whenever',
-  ),
-  B('pb_table', 'table', 'more', 'A table of rows, saved by the normal save rules.', 'table'),
-  B('pb_data', 'data value', 'more', 'A value written in the spec: JSON, XML or YAML.', 'data'),
-  B('pb_step', 'typed step', 'more', 'A step as text: a sentence typed whole.', 'step'),
-  B(
-    'pb_if',
-    'if (in code)',
-    'more',
-    'A TypeScript if around steps; an else is added from its menu.',
-    'code-if',
-  ),
-  B('pb_loop', 'loop (in code)', 'more', 'A TypeScript loop (for or while) around the steps inside.', 'loop'),
-  B(
-    'pb_code',
-    'raw code',
-    'more',
-    'Code kept exactly as written; read-only when the blocks cannot show it.',
-    'code',
-  ),
+const PHRASES: Block[] = [
+  {
+    type: 'sb_query',
+    name: 'thing',
+    group: 'things',
+    help: 'A thing on the page, or a value of a type: right-click to clip on a position, a name or "with …".',
+  },
+  {
+    type: 'sb_value',
+    name: 'value or reference',
+    group: 'things',
+    help: 'A value: text, a number, or a reference (a teal chip, its name without braces). Right-click to insert a reference into a text.',
+  },
+  {
+    type: 'sb_do',
+    name: 'action',
+    group: 'actions',
+    help: 'An action: click, enter, select … Drop it in a step, or on its own to make one.',
+  },
+  {
+    type: 'sb_check',
+    name: 'check',
+    group: 'checks',
+    help: 'A check: a thing, the claim in its own colour, and what it is compared with.',
+  },
+  {
+    type: 'sb_if',
+    name: 'if',
+    group: 'conditions',
+    help: 'An if: the rest of the line runs only when it holds; with nothing after it, the steps nested under it do.',
+  },
+  { type: 'sb_else', name: 'else', group: 'conditions', help: 'Else: runs when the if before it did not.' },
+  {
+    type: 'sb_within',
+    name: 'in …',
+    group: 'context',
+    help: 'In a thing: the rest of the line, or the steps nested under it, act inside it.',
+  },
 ];
 
+/**
+ * Every whole block the canvas offers, by group, with its plain name, what it is and its colour
+ * role: in each group the phrase blocks first, then the structures, as the table of structures
+ * holds them (`structures.ts`).
+ */
+export const BLOCKS: Block[] = GROUPS.flatMap((g) => [
+  ...PHRASES.filter((b) => b.group === g.id),
+  ...STRUCTURES.filter((s) => s.block && s.group === g.id).map((s) => ({
+    type: s.block!,
+    name: s.name,
+    group: s.group,
+    help: s.about,
+    ...(s.role ? { role: s.role } : {}),
+  })),
+]);
+
 /** The block catalog: its groups and its blocks. */
-export function blockCatalog(): { groups: { id: string; name: string }[]; blocks: Block[] } {
-  return { groups: BLOCK_GROUPS.map((g) => ({ ...g })), blocks: BLOCKS.map((b) => ({ ...b })) };
+export function blockCatalog(): {
+  groups: { id: string; name: string; where: string }[];
+  blocks: Block[];
+} {
+  return { groups: GROUPS.map((g) => ({ ...g })), blocks: BLOCKS.map((b) => ({ ...b })) };
 }
 
 // ---------- styles ----------
@@ -539,8 +475,25 @@ interface Written {
  */
 export function tutorials(): Tutorial[] {
   const w = JSON.parse(readFileSync(join(import.meta.dirname, 'tutorials.json'), 'utf8')) as Written;
+  // Where a person finds a block: at the top of the profile's Blocks tab, in a group of it, or, for
+  // the blocks a file holds, on the canvas of an open file.
+  const findIt = (b: Block): TutorialStep => {
+    const group = GROUPS.find((g) => g.id === b.group)!;
+    if (group.where === 'canvas')
+      return {
+        title: 'Find it',
+        text: `A ${b.name} is not in Blocks: a file holds it. With a file open, right-click the canvas and pick "${STRUCTURES.find((s) => s.block === b.type)!.add!.label}": it goes at the end of the file.`,
+        target: '#tabs',
+      };
+    return {
+      title: 'Find it',
+      text: `In the profile on the right, ${group.where === 'top' ? 'at the top of Blocks' : `open Blocks › "${group.name}"`} and drag "${b.name}" into the "Scratch area" block, where the steps tried live.`,
+      target: '#scratch-panel',
+      until: { scratchBlock: b.type },
+    };
+  };
   const ofBlock = (b: Block): Tutorial => {
-    const group = BLOCK_GROUPS.find((g) => g.id === b.group)!.name;
+    const inFile = GROUPS.find((g) => g.id === b.group)!.where === 'canvas';
     return {
       id: `block:${b.type}`,
       kind: 'block',
@@ -549,17 +502,14 @@ export function tutorials(): Tutorial[] {
       steps: [
         {
           title: b.name,
-          text: `${b.help} You will try it in the scratch area, which is never saved into your project.`,
+          text: inFile
+            ? b.help
+            : `${b.help} You will try it in the scratch area, which is never saved into your project.`,
           target: '#tabs',
-          scratch: true,
+          ...(inFile ? {} : { scratch: true }),
         },
-        {
-          title: 'Find it',
-          text: `In the scratch area's block list on its left, open "${group}" and drag "${b.name}" into the "Scratch area" block, where the steps tried live.`,
-          target: '#scratch-panel',
-          until: { scratchBlock: b.type },
-        },
-        { title: 'Try it', text: w.try[b.type] ?? b.help, target: '#scratch-panel' },
+        findIt(b),
+        { title: 'Try it', text: w.try[b.type] ?? b.help, target: inFile ? '#tabs' : '#scratch-panel' },
       ],
     };
   };
@@ -580,13 +530,14 @@ export function tutorials(): Tutorial[] {
 
 /**
  * The tables as the page is served them (`tables.js`, before every other page script): the block
- * catalog, the style dictionary, the commands and the tutorials.
+ * catalog, the table of structures, the style dictionary, the commands and the tutorials.
  */
 export function pageTables(): string {
   const set = (name: string, value: unknown) => `window.${name} = ${JSON.stringify(value)};`;
   return [
     "// The Workbench's own tables, served by the program (src/workbench/tables.ts).",
     set('pbBlockCatalog', blockCatalog()),
+    set('pbStructures', STRUCTURES),
     set('pbStyleDictionary', styleDictionary()),
     set('pbCommands', COMMANDS),
     set('pbTutorialList', tutorials()),
@@ -614,10 +565,10 @@ defineKind({
       label: 'Group',
       about: 'The group of the block catalog it is listed in.',
       kind: 'choice',
-      values: BLOCK_GROUPS.map((g) => g.id),
+      values: GROUPS.map((g) => g.id),
       required: true,
     },
-    { key: 'help', label: 'Help', about: 'One line of help.', kind: 'text', required: true },
+    { key: 'help', label: 'Help', about: 'What it is.', kind: 'text', required: true },
     { key: 'role', label: 'Colour role', about: 'The colour role it is drawn in.', kind: 'text' },
   ],
   entries: (): KindEntry[] =>
@@ -625,7 +576,7 @@ defineKind({
       key: b.type,
       about: `The "${b.name}" block. ${b.help}`,
       example: `npx playblocks wb.add ${b.type}`,
-      group: BLOCK_GROUPS.find((g) => g.id === b.group)!.name,
+      group: GROUPS.find((g) => g.id === b.group)!.name,
     })),
 });
 
