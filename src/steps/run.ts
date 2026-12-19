@@ -7240,7 +7240,7 @@ export async function pb(
   await loadUsersFromData(process.cwd());
   await loadSelectorFiles(process.cwd());
   // The profile in force before the sentence is read: its types are names the grammar knows;
-  // its own blocks folder (functions, steps) loads once.
+  // its own blocks folder (its functions) loads once.
   await loadProfileBlocks(currentSettings().profile);
   ensureProfile(currentSettings().profile);
   // Apps as folders: an app the sentence names is loaded, its values worked out.
