@@ -1,13 +1,14 @@
-// Build labels (a rule of the leftover check): a file's name and a comment say what the code holds
-// and does, never which build wrote it. Git keeps that.
+// Build labels (a rule of the leftover check): a file's name, a comment and a test's name say what
+// the code holds and does, never which build wrote it. Git keeps that.
 //
-// - A source file's name holds no number: `phase70.ts`, `round2.e2e.ts` and `held-2026-12-11.test.ts`
-//   name a build, not what the file holds. (`e2e` in a name is the kind of test, not a number.)
-// - A comment holds no date, no build's number (`batch 17`, `phase 62`, `round 9`, `decision 5`) and
-//   no decision id (a capital or two with three digits, `G166`, or with an item, `B10-3`).
+// - A source file's name holds no number: a name with one names a build or a day, not what the file
+//   holds. (The letters e2e in a name are the kind of test, not a number.)
+// - A comment or a test's name holds no date, no build's number (the word batch, phase, round or
+//   decision with a number after it) and no decision id (a capital or two with three digits, or with
+//   one or two digits, a dash and an item's number).
 //
-// Names of things that exist today are not labels: a regression check (`W13`), a principle by its
-// number, a key (`F5`), a version. The patterns are kept narrow enough to leave those alone.
+// Names of things that exist today are not labels: a regression check, a principle by its number, a
+// key, a version. The patterns are kept narrow enough to leave those alone.
 import { readFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import ts from 'typescript';
@@ -77,13 +78,38 @@ export function labelsInComments(file: string, text: string): string[] {
   return out;
 }
 
-/** Comment lines of the source files that hold a build label. */
+/** The names of a file's tests (`test('…')`, `describe('…')`) that hold a build label, as `line: what: the name`. */
+export function labelsInTestNames(file: string, text: string): string[] {
+  const out: string[] = [];
+  const sf = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);
+  const visit = (n: ts.Node) => {
+    if (ts.isCallExpression(n) && n.arguments[0] && ts.isStringLiteralLike(n.arguments[0])) {
+      let callee: ts.Expression = n.expression;
+      while (ts.isPropertyAccessExpression(callee)) callee = callee.expression;
+      if (ts.isIdentifier(callee) && /^(test|it|describe)$/.test(callee.text)) {
+        const name = n.arguments[0].text;
+        const hit = LABELS.find((x) => x.re.test(name));
+        if (hit)
+          out.push(
+            `${sf.getLineAndCharacterOfPosition(n.arguments[0].getStart(sf)).line + 1}: ${hit.is}: ${name}`,
+          );
+      }
+    }
+    ts.forEachChild(n, visit);
+  };
+  visit(sf);
+  return out;
+}
+
+/** Comment lines and test names of the source files that hold a build label. */
 export function labelledComments(root: string, files: string[]): string[] {
   const out: string[] = [];
   for (const f of files) {
     if (!ours(f, ['src', 'scripts', 'examples']) || !/\.(m?ts|m?js)$/.test(f) || f.endsWith('.d.ts'))
       continue;
-    for (const l of labelsInComments(f, readFileSync(join(root, f), 'utf8'))) out.push(`${f}:${l}`);
+    const text = readFileSync(join(root, f), 'utf8');
+    for (const l of labelsInComments(f, text)) out.push(`${f}:${l}`);
+    if (/\.(test|e2e|spec)\.ts$/.test(f)) for (const l of labelsInTestNames(f, text)) out.push(`${f}:${l}`);
   }
   return out;
 }

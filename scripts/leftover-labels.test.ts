@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { labelledNames, labelsInComments } from './leftover-labels.ts';
+import { labelledNames, labelsInComments, labelsInTestNames } from './leftover-labels.ts';
 
 test('a file name with a number is a build label; e2e is the kind of test', () => {
   assert.deepEqual(
@@ -34,5 +34,17 @@ test('a comment with a date, a build number or a decision id is reported; code a
   assert.deepEqual(labelsInComments('a.ts', text), [
     '1: a date: // A cache per run (decided 2030-01-02).',
     "3: a build's number: /** Kept whole (batch 4, Z123; see Y7-2). */",
+  ]);
+});
+
+test("a test's name with a build label is reported", () => {
+  const text = [
+    "test('a save keeps its value (batch 4)', () => {});",
+    "test.skip('Z123: a list is split', () => {});",
+    "test('a list of 3 items is split', () => {});",
+  ].join('\n');
+  assert.deepEqual(labelsInTestNames('a.test.ts', text), [
+    "1: a build's number: a save keeps its value (batch 4)",
+    '2: a decision id: Z123: a list is split',
   ]);
 });
