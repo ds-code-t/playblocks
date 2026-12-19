@@ -191,8 +191,8 @@ function targetQuery(
   t: Exclude<Target, { it: true }>,
   readingOrder = false,
 ): { q: string; ordinal?: number } {
-  // A type defined by a query with a picture operand (a query is part of a type's definition since
-  // `where the query is` went, 2026-12-13 01:01) is scored the same way.
+  // A type defined by a query with a picture operand (a query is part of a type's definition) is
+  // scored the same way.
   const own = !t.selector && !t.where && t.category ? getCategory(t.category)?.query : undefined;
   const fromType = own && hasPicture(own) ? own : undefined;
   const pic = t.selector ? `@${t.selector}` : (t.where ?? fromType);
@@ -221,9 +221,9 @@ function targetQuery(
 }
 
 /**
- * Batch 13, G153: on a desktop, matches are counted in reading order of their drawn boxes (rows
- * from the top, each left to right), never in the order of the app's tree, which follows how the
- * program added its controls. A page keeps its own order.
+ * On a desktop, matches are counted in reading order of their drawn boxes (rows from the top, each
+ * left to right), never in the order of the app's tree, which follows how the program added its
+ * controls. A page keeps its own order.
  */
 function inReadingOrder(h: DriverHost, snap: Snapshot, nodes: SNode[]): SNode[] {
   return h.kind === 'desktop' && nodes.length > 1 ? snap.readingOrder(nodes) : nodes;
@@ -268,7 +268,7 @@ export async function locateOn(
     });
   }
   if (!isRef && ordinal !== undefined && h.kind === 'desktop') {
-    // G153: every match, in reading order of the drawn boxes, then the ordinal's pick.
+    // Every match, in reading order of the drawn boxes, then the ordinal's pick.
     const all = snap.readingOrder(query(snap, target, { mode }).map((x) => snap.node(x.ref)));
     if (all.length) return { snap, node: pickOrdinal(all, ordinal, target) };
   }
@@ -369,8 +369,8 @@ export async function revealOn(
     };
   }
   if (cur.node.level === 'visible') return { ...cur, did: did.join(', ') };
-  // Never suggest what was just tried and failed (round 8, R8-19a: "try: dismiss n40" after four
-  // dismisses had failed).
+  // Never suggest what was just tried and failed ("try: dismiss n40" after four dismisses had
+  // failed).
   const next = cur.node.reveal ? revealText(cur.node.reveal) : undefined;
   const tried = next !== undefined && did.includes(next);
   const ev = evidenceLine(evidence(cur.snap, cur.node.ref));
@@ -496,8 +496,8 @@ export async function runOnDriver(
     if (!t) throw new PbError('E_INPUT', `"${a.verb}" needs an element`);
     // A description the locked grammar reads with "it" in it (`the Button after it`, and `the next
     // Button`, which is the same): "it" is the element the step before found. Without this the
-    // live runner acted on "it" itself (2026-12-14 evening: `click the Button after it` clicked B
-    // again, where a test run clicks C).
+    // live runner would act on "it" itself (`click the Button after it` would click B again, where
+    // a test run clicks C).
     if ('it' in t && t === a.target && a.lex?.query && lexicon && hasIt(a.lex.query)) {
       if (!st.prev) throw new PbError('E_INPUT', '"it" has nothing to refer to');
       if (/^(w\d+)?(f\d+)*n\d+$/.test(st.prev))
@@ -518,8 +518,8 @@ export async function runOnDriver(
     return st.prev;
   };
   // A description that matches nothing yet is looked for again until the step's timeout, on a
-  // fresh snapshot each time, as Playwright waits on a page (Grok's Casita retest, 2026-12-06: a
-  // fresh window's menu bar, and an Electron app's web content, arrive after the window).
+  // fresh snapshot each time, as Playwright waits on a page (a fresh window's menu bar, and an
+  // Electron app's web content, arrive after the window).
   const findWaiting = async (q: string) => {
     const end = Date.now() + timeout;
     const isRef = /^(w\d+)?(f\d+)*n\d+$/.test(q);
@@ -1032,8 +1032,8 @@ export async function runOnDriver(
   return { done, saved };
 
   /**
-   * A count check in the locked grammar on a driver (2026-12-12: `the number of` is gone, so the
-   * Rows count is checked here): true when it was one and held, false when it is not a count check.
+   * A count check in the locked grammar on a driver (the Rows count is checked here): true when it
+   * was one and held, false when it is not a count check.
    */
   async function lexCount(a: StepAction): Promise<boolean> {
     const c = a.lex!.check!;

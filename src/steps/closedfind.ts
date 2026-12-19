@@ -1,9 +1,8 @@
-// Human mode on top of the DevTools snapshot (Dan, voice, 2026-12-04 16:55, build order left to
-// Claude). Playwright's locators cannot enter a closed shadow root; the composite snapshot can (see
-// driver-browser/closed.ts). When a step's element is not found the ordinary way, and the page has
-// closed roots, the description is looked up in the snapshot, among the elements only DevTools
-// showed, and the step acts on those through element handles: real mouse and keys at the
-// element, as a person would.
+// Human mode on top of the DevTools snapshot. Playwright's locators cannot enter a closed shadow
+// root; the composite snapshot can (see driver-browser/closed.ts). When a step's element is not
+// found the ordinary way, and the page has closed roots, the description is looked up in the
+// snapshot, among the elements only DevTools showed, and the step acts on those through element
+// handles: real mouse and keys at the element, as a person would.
 //
 // What comes back stands in for a Locator for what steps do with one (act, read, check, wait for
 // it to show); anything else says plainly that it is not available inside a closed root.

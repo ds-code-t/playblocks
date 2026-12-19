@@ -1,7 +1,7 @@
-// Phase 58: the audit toggle. A block that switches `audit` on is audited by Lighthouse from its
-// start to its end, nested blocks included; a nested block that switches it off pauses it, and the
-// outer audit goes on in a new part. At the block's end the page is audited as it stands. Workbench
-// runs only: a plain run of the same spec audits nothing and fails nothing.
+// The audit toggle. A block that switches `audit` on is audited by Lighthouse from its start to its
+// end, nested blocks included; a nested block that switches it off pauses it, and the outer audit
+// goes on in a new part. At the block's end the page is audited as it stands. Workbench runs only:
+// a plain run of the same spec audits nothing and fails nothing.
 import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { createServer } from 'node:http';

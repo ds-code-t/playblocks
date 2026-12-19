@@ -1,15 +1,14 @@
-// Possible causes as a registry of blocks (batch 10, G135; Dan, voice, 2026-12-07 09:39 to 09:40,
-// locked). Each entry says "when this error or condition shows up, add this possible cause".
-// PlayBlocks ships its own entries as references (BUILTIN_CAUSES); a project adds its own on a
-// profile's block (`causes: [{ when, cause }]`, the default profile or any profile in force)
-// and may override a built-in one by its id (`replaces: '<id>'`, or `cause: off` to drop it).
-// The project's lines show first, marked as the project's (the dashboard and Workbench colour them
-// differently); the built-in ones are still listed below them.
+// Possible causes as a registry of blocks. Each entry says "when this error or condition shows up,
+// add this possible cause". PlayBlocks ships its own entries as references (BUILTIN_CAUSES); a
+// project adds its own on a profile's block (`causes: [{ when, cause }]`, the default profile or
+// any profile in force) and may override a built-in one by its id (`replaces: '<id>'`, or
+// `cause: off` to drop it). The project's lines show first, marked as the project's (the dashboard
+// and Workbench colour them differently); the built-in ones are still listed below them.
 //
 // `when` is one of:
 //   /regex/flags        the failure's text matches
-//   condition:<name>    the test ran into that condition earlier (a flagged step, G158; a pinned
-//                       built-in profile of another version, G160; hover-only content, G148)
+//   condition:<name>    the test ran into that condition earlier (a flagged step; a pinned
+//                       built-in profile of another version; hover-only content)
 //   code:<E_CODE>       the PlayBlocks error code
 //   any other text      the failure's text contains it (any case)
 // A cause may say {detail}: the condition's own words ("the value typed at step ... still held

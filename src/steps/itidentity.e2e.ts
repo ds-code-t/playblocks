@@ -1,5 +1,5 @@
-// `it` is the same element by the one identity check (Dan, 2026-12-17 night review): the same live
-// element first, then a real id, then its row's text keys; a pick by position is never run again.
+// `it` is the same element by the one identity check: the same live element first, then a real id,
+// then its row's text keys; a pick by position is never run again.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { chromium } from '@playwright/test';

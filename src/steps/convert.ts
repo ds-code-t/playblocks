@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
-// Format conversions and a deep merge as $ functions (Phase 52; pickleball's ~XML, ~YAML and
-// ~merge directives as the idea): read XML or YAML text as data, write data as XML or YAML text,
-// and merge one object into another.
+// Format conversions and a deep merge as $ functions (pickleball's ~XML, ~YAML and ~merge
+// directives as the idea): read XML or YAML text as data, write data as XML or YAML text, and merge
+// one object into another.
 import type * as YAMLTypes from 'yaml';
 import { escapeXml, parseXml } from '../calls/index.ts';
 import { PbError, lazyModule } from '../registry/index.ts';

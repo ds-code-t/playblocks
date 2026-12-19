@@ -74,8 +74,8 @@ test('the locked grammar on a page: actions, loops, waits and no-action', async 
   const { browser, page } = await open();
   t.after(() => browser.close());
   const run = (s: string) => runSentence(page, s, { timeout: 2000 });
-  // An ordinal inside a quantifier works per member.
-  // (uncheck is dropped, 2026-12-12: a click flips each box, so the third Row's box is now ticked.)
+  // An ordinal inside a quantifier works per member (a click flips each box, so the third Row's
+  // box ends up ticked).
   await run('click the 1st Checkbox in every Row');
   assert.deepEqual(
     await page.locator('input').evaluateAll((els) => els.map((e) => (e as HTMLInputElement).checked)),
@@ -197,8 +197,8 @@ test('the how-many words on a page (held 2026-12-11): some, counts, the only, a 
   assert.equal(await logOf(page), 'Add;Save;');
   await fails('click 3 Buttons', /2 found, and it needs 3/);
   await fails('click the only 1 Button', /"the only" says there are exactly 1/);
-  // A count word other than a plain number is for checks only, never in an action (held
-  // 2026-12-12 23:36): `click at most 5 Buttons` does not read; every one is `every`.
+  // A count word other than a plain number is for checks only, never in an action: `click at most
+  // 5 Buttons` does not read; every one is `every`.
   await fails('click at most 5 Buttons', /cannot stand here/);
   await ok('click every Button');
   assert.equal(await logOf(page), 'Add;Save;Add;Save;');

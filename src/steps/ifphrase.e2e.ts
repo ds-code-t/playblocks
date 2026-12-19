@@ -1,5 +1,5 @@
-// An if's condition is a phrase of its own in the run's record (the open gaps, 2026-12-17): the live
-// sweep and the log view light it like any phrase, with whether it held as its value.
+// An if's condition is a phrase of its own in the run's record: the live sweep and the log view
+// light it like any phrase, with whether it held as its value.
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';

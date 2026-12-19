@@ -199,10 +199,10 @@ let versionNotes: string[] = [];
 const PIN_NOTE = /pins the built-in profile "([^"]+)" to (\S+);/;
 
 /**
- * Batch 14, G160 (B5-7 with an addition): a pinned built-in profile of another version is a
- * warning, never a failure, and every test that runs under it is tagged with the mismatch (its
- * record's tags, the dashboard, what agents read); a later failure lists it as a possible cause.
- * Once per test, however many steps put the profile in force.
+ * A pinned built-in profile of another version is a warning, never a failure, and every test that
+ * runs under it is tagged with the mismatch (its record's tags, the dashboard, what agents read); a
+ * later failure lists it as a possible cause. Once per test, however many steps put the profile in
+ * force.
  */
 function tagMismatches(): void {
   for (const n of versionNotes) {
@@ -246,7 +246,7 @@ interface ProfileSections {
    * built-in entry it overrides (cause `off` drops that one).
    */
   causes: { when: string; cause: string; from?: string; replaces?: string }[];
-  /** Secret-field definitions (G120's blocks), added to the secretFields setting's list. */
+  /** Secret-field definitions (blocks), added to the secretFields setting's list. */
   secretFields: SecretFieldDef[];
   /**
    * Services by name: what each is (its fields, the settings block for its values) and its health
@@ -677,7 +677,7 @@ function setSection(s: ProfileSections, section: Keyed, item: string, v: unknown
 
 /**
  * Load the code of the profiles in the chain (each folder's own `blocks/`: template functions and
- * steps defined with defineFunction and defineStep; batch 11, G142). Once per folder per process.
+ * steps defined with defineFunction and defineStep). Once per folder per process.
  */
 export async function loadProfileBlocks(name: string | undefined, cwd = process.cwd()): Promise<void> {
   for (const n of profileChain(name, cwd)) {

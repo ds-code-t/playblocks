@@ -211,8 +211,8 @@ const inTurn = new AsyncLocalStorage<boolean>();
 export async function desktopTurn<T>(fn: () => Promise<T>): Promise<T> {
   if (inTurn.getStore()) return fn();
   const maxWait = Number(process.env.PLAYBLOCKS_DESKTOP_WAIT_MS ?? 600_000);
-  // Tests take the machine's desktop for the whole test (2026-12-04, locked: a lock on the machine,
-  // exclusive), so two tests never mix their input; outside a test (the Workbench) one action holds it.
+  // Tests take the machine's desktop for the whole test (a lock on the machine, exclusive), so two
+  // tests never mix their input; outside a test (the Workbench) one action holds it.
   const ti = currentInfo();
   // The machine the step acts on: the focused app's (remote mode), this one in whole-run mode.
   const remote = (focusedApp(ti)?.driver as { machine?: string } | undefined)?.machine ?? localMachineName();

@@ -1,4 +1,5 @@
-// Batches 10 and 11 (design.md, locked 2026-12-07 10:12 and 16:08): the build of G129 to G150.
+// On a real page: a label wrapped round a dropdown, the close sign, Selection and Option, named
+// variants, states as filters and as checks, and Main Area with built-in profiles per frame.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { type Browser, chromium } from '@playwright/test';

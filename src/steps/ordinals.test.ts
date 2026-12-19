@@ -1,8 +1,8 @@
-// Batch 13, G153: a desktop window with several red buttons in different places, picked by ordinal
-// (the 1st, the 2nd, the last, every), counted in reading order of the drawn boxes, not in the
-// order of the app's tree. The window is the test app's "Red buttons" tab
-// (examples/consumer/winapp/TestApp.cs) drawn here as a snapshot and a picture; the real window is
-// checked on Windows (attended, examples/consumer/tests/playblocks-self-tests/S45-windows-apps.spec.ts).
+// A desktop window with several red buttons in different places, picked by ordinal (the 1st, the
+// 2nd, the last, every), counted in reading order of the drawn boxes, not in the order of the app's
+// tree. The window is the test app's "Red buttons" tab (examples/consumer/winapp/TestApp.cs) drawn
+// here as a snapshot and a picture; the real window is checked on Windows (attended,
+// examples/consumer/tests/playblocks-self-tests/S45-windows-apps.spec.ts).
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { Driver } from '../driver/index.ts';
@@ -59,7 +59,7 @@ function host(kind: 'desktop' | 'browser' = 'desktop') {
   return { h, acted, names };
 }
 
-// A query is part of a type's definition (`where the query is` was dropped 2026-12-13 01:01).
+// A query is part of a type's definition.
 registerCategory('Red Button', { query: 'role=button AND paint~#d32f2f>40%' });
 const RED = 'Red Button';
 

@@ -1,12 +1,11 @@
-// The coverage report (batch 5, item 14, G117; Dan, 2026-12-07 01:03 to 02:00, locked; research
-// and coverage-report-agent-instructions.md). A consumer project's
-// agent makes it (the guide page "coverage-report", then `playblocks report coverage`): this gathers
-// the structured part from the profile builder's catalog maps (profiles/<App>/catalog-map.ts, a block),
-// the profiles' own definitions and the snapshots the maps were made from, scrubs every app word
-// into numbered placeholders, and refuses to write a report that still holds anything that looks
-// like a URL, a host, an e-mail, an address, a long number, a word from the project's deny list or
-// a word seen as page text. The person reads both files and posts them by hand to a "Coverage
-// report" issue on the PlayBlocks repository; nothing is uploaded from here.
+// The coverage report. A consumer project's agent makes it (the guide page "coverage-report", then
+// `playblocks report coverage`): this gathers the structured part from the profile builder's
+// catalog maps (profiles/<App>/catalog-map.ts, a block), the profiles' own definitions and the
+// snapshots the maps were made from, scrubs every app word into numbered placeholders, and refuses
+// to write a report that still holds anything that looks like a URL, a host, an e-mail, an address,
+// a long number, a word from the project's deny list or a word seen as page text. The person reads
+// both files and posts them by hand to a "Coverage report" issue on the PlayBlocks repository;
+// nothing is uploaded from here.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type * as YAMLTypes from 'yaml';

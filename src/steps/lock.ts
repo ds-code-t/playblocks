@@ -305,10 +305,9 @@ export function machineName(wsEndpoint?: string): string {
 }
 
 /**
- * $MACHINE (shape 2026-12-06): the machine where the action takes
- * place now, read-only, in the same shape as $INITIATOR (name, os, ip, screens, scaling, session).
- * The focused app's machine, else the machine the test's browsers run on, else this computer.
- * `here` is true when that is the initiator.
+ * $MACHINE: the machine where the action takes place now, read-only, in the same shape as
+ * $INITIATOR (name, os, ip, screens, scaling, session). The focused app's machine, else the machine
+ * the test's browsers run on, else this computer. `here` is true when that is the initiator.
  */
 let machineNow: () => Record<string, unknown> | undefined = () => undefined;
 export function useMachineNow(fn: () => Record<string, unknown> | undefined): void {

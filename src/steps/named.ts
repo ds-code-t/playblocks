@@ -32,7 +32,7 @@ onNamedFallback((why) => {
   flagStep('named-fallback', why);
 });
 
-/** The attributes trusted as unique keys when nothing else says (batch 14's defaults). */
+/** The attributes trusted as unique keys when nothing else says. */
 const TRUSTED = ['id', 'data-testid', 'data-test-id', 'data-test', 'data-qa', 'data-key', 'data-id', 'name'];
 
 /** A trusted key: the element's own trusted attribute, and its nearest container's. */

@@ -106,7 +106,7 @@ import './desktopscan.ts';
 import './remotesteps.ts';
 export { registerHealthCheck } from './health.ts';
 export { ensureProfile, profileSettings } from './profiles.ts';
-// G175: a spec file's real nesting and the `it` reach rule over it (the save check).
+// A spec file's real nesting and the `it` reach rule over it (the save check).
 export { itReachProblems, unsureFormProblems } from './specnest.ts';
 export { handsDownSubject } from './itreach.ts';
 // A line cut into the pieces the Workbench's blocks show, from the grammar's reading.

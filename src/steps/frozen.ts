@@ -44,9 +44,9 @@ interface FrozenPage {
   /** A hash of the page's structure, to see whether it changed. */
   hash: string;
   /**
-   * The window's size when frozen (absent in pages frozen before 2026-12-05). Elements carry their
-   * boxes then (`data-pb-box`, as a live capture writes them), so `frozenSnapshot` gives a frozen
-   * page the human view: what was on screen, what needed a scroll, what lay under a cover.
+   * The window's size when frozen. Elements carry their boxes then (`data-pb-box`, as a live
+   * capture writes them), so `frozenSnapshot` gives a frozen page the human view: what was on
+   * screen, what needed a scroll, what lay under a cover.
    */
   viewport?: { width: number; height: number };
 }
@@ -537,8 +537,7 @@ export async function freezeForStep(
   counters.set(ti, n);
   // Nothing changed on the page since its last freeze (same URL, scroll, size and no change seen
   // by the page's change counter): the last frozen copy is the page now, so it is reused instead of
-  // reading every element again (Grok's Casita retest, 2026-12-06: on 20,000 rows each freeze cost
-  // seconds before every click).
+  // reading every element again (on 20,000 rows each freeze costs seconds before every click).
   // On a page where a freeze is slow (over the step budget), focus moving is not a reason to read
   // every element again: only a change to the page's content, URL, scroll or size is.
   const key = await pageKey(page);

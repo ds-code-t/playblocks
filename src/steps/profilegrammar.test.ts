@@ -8,9 +8,9 @@ import { main } from '../cli/index.ts';
 import { definitionOf } from '../lexicon/index.ts';
 import { stepEngine } from './core.ts';
 
-// Dan, 2026-12-14 1:47 PM: one profile and inheritance system for every word. A profile's
-// grammar.json adds or takes out words on top of the profiles above it, proved with the whole
-// chain; its meanings apply where the profile is in force.
+// One profile and inheritance system for every word. A profile's grammar.json adds or takes out
+// words on top of the profiles above it, proved with the whole chain; its meanings apply where the
+// profile is in force.
 const dir = mkdtempSync(join(tmpdir(), 'pb-pgram-'));
 mkdirSync(join(dir, 'profiles', 'Pega', 'Claims'), { recursive: true });
 after(() => rmSync(dir, { recursive: true, force: true }));

@@ -1,7 +1,5 @@
-// The whole sentences held on 2026-12-11, read by the step reader. The
-// pieces (targets, checks, loop heads) are in src/lexicon/held-2026-12-11.test.ts. A sentence the
-// core does not read yet is marked todo with the slice that will build it; take the mark off when
-// its slice lands. Nothing here is locked.
+// Whole sentences, read by the step reader. A sentence the core does not read yet is marked todo
+// with the slice that will build it; take the mark off when its slice lands. Nothing here is locked.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { parseSentence } from './grammar.ts';

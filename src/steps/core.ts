@@ -1,14 +1,13 @@
-// The grammar a project's steps are read with: the shipped
-// definitions of the backbone, the element types the project has (the catalog, its profiles and its
-// own types, from src/describe), and the project's own kinds, templates and words in `grammar.json`
-// at the project's root, then the same file in each profile of the chain in force (Dan, 2026-12-14
-// 1:47 PM: one profile and inheritance system for every word): profiles/default/grammar.json, then
-// profiles/Pega/grammar.json, then profiles/Pega/Claims/grammar.json, each on top of the one before.
-// A profile may add words, or take out and give again a word that is not fixed, exactly as the
-// project file may; the whole chain goes through the proof, so a profile can never make a line read
-// two ways. What words mean (`meanings`) loads into the lexicon, scoped to the profile that gives
-// it. A set that does not pass is not used, and the error says which file. Built once for each set,
-// and again when the set changes.
+// The grammar a project's steps are read with: the shipped definitions of the backbone, the element
+// types the project has (the catalog, its profiles and its own types, from src/describe), and the
+// project's own kinds, templates and words in `grammar.json` at the project's root, then the same
+// file in each profile of the chain in force (one profile and inheritance system for every word):
+// profiles/default/grammar.json, then profiles/Pega/grammar.json, then
+// profiles/Pega/Claims/grammar.json, each on top of the one before. A profile may add words, or take
+// out and give again a word that is not fixed, exactly as the project file may; the whole chain goes
+// through the proof, so a profile can never make a line read two ways. What words mean (`meanings`)
+// loads into the lexicon, scoped to the profile that gives it. A set that does not pass is not used,
+// and the error says which file. Built once for each set, and again when the set changes.
 import { existsSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import {

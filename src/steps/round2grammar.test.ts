@@ -1,4 +1,5 @@
-// The step parser's forms built in the second round of 2026-12-09.
+// The built-in profile tree and a profile under one of its nodes, and the step parser's forms for
+// drag, colon headers, count agreement, bare templates and `Custom *`.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { parseSentence } from './grammar.ts';

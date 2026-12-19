@@ -1,5 +1,5 @@
-// Order and length in steps (Dan, 2026-12-18): text has no order unless alphabetically; longer and
-// shorter compare lengths.
+// Order and length in steps: text has no order unless alphabetically; longer and shorter compare
+// lengths.
 import assert from 'node:assert/strict';
 import { type TestContext, test } from 'node:test';
 import { chromium } from '@playwright/test';

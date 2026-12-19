@@ -1,7 +1,7 @@
-// Phase 57: the failure recording. Off by default; light keeps slow work and the accessibility
-// view; full adds the last seconds of the screen and Chrome's performance trace. Saved only when a
-// test fails, into its run record's diagnosis folder; `records open --perf` reads the trace
-// with the DevTools trace engine.
+// The failure recording. Off by default; light keeps slow work and the accessibility view; full
+// adds the last seconds of the screen and Chrome's performance trace. Saved only when a test fails,
+// into its run record's diagnosis folder; `records open --perf` reads the trace with the DevTools
+// trace engine.
 import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';

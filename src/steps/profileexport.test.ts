@@ -1,6 +1,5 @@
-// Exporting a profile's resolved view as a standalone profile (the open gaps, 2026-12-17): every
-// entry in force that is not PlayBlocks' own is copied, each with where it came from, and the new
-// profile reads alone.
+// Exporting a profile's resolved view as a standalone profile: every entry in force that is not
+// PlayBlocks' own is copied, each with where it came from, and the new profile reads alone.
 import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';

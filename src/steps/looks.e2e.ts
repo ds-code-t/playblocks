@@ -1,6 +1,6 @@
-// A phrase's look comes from the grammar (2026-12-17, Dan: no second copy of the grammar's logic in
-// the editor): a verb carrying `quiet` is drawn muted, a word carrying `repeats` in the loop colour,
-// and a project's own words carry the same tags.
+// A phrase's look comes from the grammar (no second copy of the grammar's logic in the editor): a
+// verb carrying `quiet` is drawn muted, a word carrying `repeats` in the loop colour, and a
+// project's own words carry the same tags.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { freshProject } from '../../scripts/testkit.ts';

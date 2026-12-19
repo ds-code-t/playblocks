@@ -104,11 +104,10 @@ export function pageAdapter(deps: PageDeps): Adapter<PageNode> {
       // A named variant: `multiselect_Dropdown` is the Dropdown type, that variant.
       const vm = /^([a-z][a-z0-9-]*)_(.+)$/.exec(typed ?? '');
       const type = vm ? vm[2] : typed;
-      // A comparison word on the identifier (with the identifier containing "Case"; held 2026-12-11
-      // 23:27) is the finder's own name match in that mode, so the type's definition of what it is
-      // found by decides, as it does for the text in front of a type.
-      // A pattern (`the /^Case/ Field`, `where the identifier is /Case/`) is the
-      // finder's regex match, anchored as the comparison word says.
+      // A comparison word on the identifier (with the identifier containing "Case") is the finder's
+      // own name match in that mode, so the type's definition of what it is found by decides, as it
+      // does for the text in front of a type. A pattern (`the /^Case/ Field`, `where the identifier
+      // is /Case/`) is the finder's regex match, anchored as the comparison word says.
       const re = name?.quote === 'regex' ? name.text : undefined;
       const match: Description['match'] = re
         ? 'regex'
@@ -276,7 +275,7 @@ export function pageAdapter(deps: PageDeps): Adapter<PageNode> {
               ? el.value
               : undefined;
         if (vt === 'label') {
-          // The label's own words, without the control it is wrapped round (G136: the label text of
+          // The label's own words, without the control it is wrapped round (the label text of
           // `<label>Size <select>…</select></label>` would carry every option).
           const own = (l: HTMLElement | undefined) => {
             if (!l) return '';
@@ -289,15 +288,15 @@ export function pageAdapter(deps: PageDeps): Adapter<PageNode> {
         if (vt === 'name') return el.getAttribute('aria-label') ?? el.getAttribute('name') ?? shown;
         if (vt === 'content') return shown || typed || '';
         // value, and the default value (a field's typed value, else its text). A Button has a value
-        // property too, usually empty: what it holds is then its text (held 2026-12-11 17:35: on a
-        // plain element the value is the text).
+        // property too, usually empty: what it holds is then its text (on a plain element the value
+        // is the text).
         return typed || shown;
       }, vtype);
     },
     async hasValue(n) {
       // A control has a value when something is set in it: typed, chosen, ticked (an empty Textbox
-      // has none; Dan, 23:33). A container has one when it holds any text or any control at all
-      //  (empty Cells and Rows do not count).
+      // has none). A container has one when it holds any text or any control at all (empty Cells
+      // and Rows do not count).
       return n.h.evaluate((node) => {
         const x = node as Element;
         const CONTROL =

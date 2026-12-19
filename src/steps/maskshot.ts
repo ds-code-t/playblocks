@@ -58,7 +58,7 @@ function restore(): void {
 
 /** Take a screenshot with the masked values blanked for that instant (when the setting is on). */
 let blanked = 0;
-/** How many values the last shot blanked (a picture taken masked says so: batch 3). */
+/** How many values the last shot blanked (a picture taken masked says so). */
 export const blankedInLastShot = (): number => blanked;
 
 export async function withMaskedPage<T>(page: Page, on: boolean, shoot: () => Promise<T>): Promise<T> {

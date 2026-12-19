@@ -1,7 +1,6 @@
-// The failure recording (Dan, 2026-12-03, locked at 21:24; Phase 57;
-//). While a test runs, a rolling recording keeps only its
-// most recent stretch; when the test fails, that stretch is saved into its diagnosis. Off
-// everywhere by default (setting `diagnosis`, or PLAYBLOCKS_DIAGNOSIS for a whole run).
+// The failure recording. While a test runs, a rolling recording keeps only its most recent stretch;
+// when the test fails, that stretch is saved into its diagnosis. Off everywhere by default (setting
+// `diagnosis`, or PLAYBLOCKS_DIAGNOSIS for a whole run).
 //
 //   light: slow frames, layout shifts and slow interactions (an in-page observer, Long Animation
 //          Frames, Chrome 123+), and the accessibility view at the moment of failure.

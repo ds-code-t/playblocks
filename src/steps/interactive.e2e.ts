@@ -1,5 +1,5 @@
-// The interactive state on a live page (Dan, 2026-12-18): a control, or what sits inside one, that
-// can be acted on now; plain text is not.
+// The interactive state on a live page: a control, or what sits inside one, that can be acted on
+// now; plain text is not.
 import assert from 'node:assert/strict';
 import { type TestContext, test } from 'node:test';
 import { chromium } from '@playwright/test';

@@ -1,6 +1,6 @@
-// Definitions as blocks (plan, 2026-12-16 23:52): the whole owns the word. A type says how `in`
-// reads when it is the whole (what it opens is in it too) and how close `near` is when it is the
-// thing placed; a verb done a type's way may be several lines, run in order as one step.
+// Definitions as blocks: the whole owns the word. A type says how `in` reads when it is the whole
+// (what it opens is in it too) and how close `near` is when it is the thing placed; a verb done a
+// type's way may be several lines, run in order as one step.
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import { type Browser, chromium, type Page } from '@playwright/test';

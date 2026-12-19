@@ -148,9 +148,9 @@ export async function pathTarget(ref: string, cwd = process.cwd()): Promise<Path
 }
 
 /**
- * The one test of the project with this title (run test "checkout as a guest"; held 2026-12-11
- * 15:20). A written name is the usual reference: it has to name one thing. No test, or more than
- * one, is refused, and the answer names the path form that says which.
+ * The one test of the project with this title (run test "checkout as a guest"). A written name is
+ * the usual reference: it has to name one thing. No test, or more than one, is refused, and the
+ * answer names the path form that says which.
  */
 export function testNamed(title: string, cwd = process.cwd()): { kind: 'test'; file: string; title: string } {
   const want = title.trim().toLowerCase();
@@ -228,10 +228,9 @@ export async function runTestByPath(
 }
 
 /**
- * Register every flow that has `test: true` as a regular top-level test (Dan, 2026-12-03,
- * locked): once per named set of defaults ("Checkout as admin"), or once with its defaults.
- * Playwright collects tests synchronously, so the spec file imports each flows file first, then
- * calls flowTests().
+ * Register every flow that has `test: true` as a regular top-level test: once per named set of
+ * defaults ("Checkout as admin"), or once with its defaults. Playwright collects tests
+ * synchronously, so the spec file imports each flows file first, then calls flowTests().
  * (The Workbench writes that file, tests/flows.spec.ts, when a flow's "run as a test" is ticked.)
  */
 export function flowTests(): void {

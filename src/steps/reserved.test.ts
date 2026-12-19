@@ -1,5 +1,5 @@
-// `where` is reserved (Dan, 2026-12-17): the grammar keeps its place beside `with` and `containing`,
-// PlayBlocks gives it no meaning, and nothing offers it until a profile gives it one.
+// `where` is reserved: the grammar keeps its place beside `with` and `containing`, PlayBlocks gives
+// it no meaning, and nothing offers it until a profile gives it one.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { defineDefinition, resetDefinition } from '../lexicon/index.ts';

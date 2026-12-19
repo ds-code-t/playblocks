@@ -1,8 +1,8 @@
-// The "needs investigation" marker (Dan, voice, 2026-12-05 22:07, locked; a rule for every failure
-// in PlayBlocks). A failure is checked against a fixed list of known causes. When one explains it,
-// the error already says so. When none does, or the sources disagree, or something could not be
-// checked, the gap is written into the run record as a structured marker: what is known, what is
-// not explained, and where the evidence is. No intelligence here: agents read the markers later.
+// The "needs investigation" marker (a rule for every failure in PlayBlocks). A failure is checked
+// against a fixed list of known causes. When one explains it, the error already says so. When none
+// does, or the sources disagree, or something could not be checked, the gap is written into the run
+// record as a structured marker: what is known, what is not explained, and where the evidence is.
+// No intelligence here: agents read the markers later.
 import type { Evidence } from '../snapshot/index.ts';
 import { BUILTIN_CAUSES } from './causes.ts';
 

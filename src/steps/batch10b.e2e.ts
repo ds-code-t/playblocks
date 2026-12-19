@@ -1,5 +1,5 @@
-// Batches 10 and 11, the restarted build: G132 (reference icons from eight libraries),
-// G141 (pseudo-elements read as drawn content), G144 (colour decides severity once identified).
+// On a real page: reference icons from eight libraries, pseudo-elements read as drawn content, and
+// colour deciding severity once something else says it is a status message.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { type Browser, chromium, firefox } from '@playwright/test';
