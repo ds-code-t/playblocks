@@ -13,6 +13,7 @@ import { join } from 'node:path';
 import { readBlockFile, writeBlockFile } from '../data/index.ts';
 import { CATALOG, CATALOG_CHANGES, catalogVersion, PACKS } from '../describe/index.ts';
 import { relativePosix } from '../paths/index.ts';
+import { stepCalls } from '../spec-steps/index.ts';
 
 const UPGRADE_FILE = join('pb_settings', 'upgrade.ts');
 const FN = 'upgradeCheck';
@@ -113,7 +114,7 @@ export function testFiles(cwd: string): string[] {
 
 const reEscape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-/** Whether a test's text names a type: `Button`, `Buttons`, `searchable_Dropdown`, any case of each word. */
+/** Whether text names a type: `Button`, `Buttons`, `searchable_Dropdown`, any case of each word. */
 function namesType(text: string, type: string): boolean {
   const words = type.trim().split(/\s+/).map(reEscape).join('\\s+');
   return new RegExp(`(^|[^\\w])(\\w+_)?${words}(e?s)?(?![\\w])`, 'i').test(text);
@@ -142,9 +143,13 @@ function testsUsing(cwd: string, changes: DefinitionChange[]): { file: string; u
   const out: { file: string; uses: string[] }[] = [];
   for (const f of testFiles(cwd)) {
     const text = readFileSync(f, 'utf8');
+    // A type is used where a step sentence of the file names it.
+    const said = stepCalls(text)
+      .map((c) => c.sentence ?? c.pieces?.join(' ') ?? '')
+      .join('\n');
     const uses = new Set<string>();
     for (const c of changes) {
-      if (c.type && namesType(text, c.type))
+      if (c.type && namesType(said, c.type))
         uses.add(c.builtIn ? `${c.type} (built-in profile ${c.builtIn})` : c.type);
       else if (c.builtIn && !c.type && namesType(text, c.builtIn)) uses.add(`built-in profile ${c.builtIn}`);
     }

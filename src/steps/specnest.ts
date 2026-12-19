@@ -1,11 +1,12 @@
-// A spec file's real nesting: which pb() steps sit inside the callback of which, so
+// A spec file's real nesting: which steps sit inside the callback of which, so
 // the save check can run the `it` reach rule over the tree as written. `it` in a nested step reaches
 // its parent only through a colon and a subject (`for every Row:`); under a subjectless header
 // (`repeat 3 times:`) it has nothing to point at, a save-time error. Parsing only: nothing runs.
 import { unsureTypeForms } from '../describe/index.ts';
+import { stepCalls } from '../spec-steps/index.ts';
 import { checkItReach, handsDownSubject, type StepNode } from './itreach.ts';
 
-/** One pb() call in a file: its sentence, line, where its arguments span, and the calls inside it. */
+/** One step of a file: its sentence, line, where its call spans, and the steps inside it. */
 interface SpecStep extends StepNode {
   line: number;
   start: number;
@@ -13,87 +14,20 @@ interface SpecStep extends StepNode {
   children: SpecStep[];
 }
 
-/** Skip a string, template or comment starting at i; returns the index after it (or i when none). */
-function skip(text: string, i: number): number {
-  const c = text[i];
-  if (c === '/' && text[i + 1] === '/') {
-    const e = text.indexOf('\n', i);
-    return e < 0 ? text.length : e;
-  }
-  if (c === '/' && text[i + 1] === '*') {
-    const e = text.indexOf('*/', i + 2);
-    return e < 0 ? text.length : e + 2;
-  }
-  if (c === '"' || c === "'" || c === '`') {
-    for (let j = i + 1; j < text.length; j++) {
-      if (text[j] === '\\') {
-        j++;
-        continue;
-      }
-      if (c === '`' && text[j] === '$' && text[j + 1] === '{') {
-        j = closeOf(text, j + 1, '{', '}') - 1;
-        continue;
-      }
-      if (text[j] === c) return j + 1;
-    }
-    return text.length;
-  }
-  return i;
-}
-
-/** The index after the bracket that closes the one at i. */
-function closeOf(text: string, i: number, open: string, close: string): number {
-  let depth = 0;
-  for (let j = i; j < text.length; j++) {
-    const k = skip(text, j);
-    if (k !== j) {
-      j = k - 1;
-      continue;
-    }
-    if (text[j] === open) depth++;
-    else if (text[j] === close) {
-      depth--;
-      if (!depth) return j + 1;
-    }
-  }
-  return text.length;
-}
-
-/** Every pb() call of a spec file as a tree: a call inside another's arguments (its callback) is its child. */
+/** Every step of a spec file as a tree: a step inside another's call (its callback) is its child. */
 export function specSteps(text: string): SpecStep[] {
-  const flat: SpecStep[] = [];
-  const re = /\bpb\(\s*(['"`])/y;
-  for (let i = 0; i < text.length; i++) {
-    const k = skip(text, i);
-    if (k !== i) {
-      // A call's sentence is itself a string: look at the call before skipping past it.
-      i = k - 1;
-      continue;
-    }
-    if (text[i] !== 'p') continue;
-    re.lastIndex = i;
-    const m = re.exec(text);
-    if (!m || m.index !== i) continue;
-    const open = i + 2;
-    const end = closeOf(text, open, '(', ')');
-    const q = m[1];
-    const s0 = m.index + m[0].length;
-    const sEnd = skip(text, s0 - 1);
-    const raw = text.slice(s0, sEnd - 1);
-    const sentence = q === '`' && /\$\{/.test(raw) ? '' : raw.replace(/\\(.)/g, '$1');
-    flat.push({
-      sentence,
-      line: text.slice(0, i).split('\n').length,
-      start: open,
-      end,
-      children: [],
-    });
-    i = sEnd - 1;
-  }
-  // Containment makes the tree (calls come in source order).
+  // Containment makes the tree (the reader gives the calls in the order written).
   const roots: SpecStep[] = [];
   const stack: SpecStep[] = [];
-  for (const s of flat) {
+  for (const c of stepCalls(text)) {
+    if (c.how !== 'step') continue;
+    const s: SpecStep = {
+      sentence: c.sentence ?? '',
+      line: c.line,
+      start: c.start,
+      end: c.end,
+      children: [],
+    };
     while (stack.length && s.start >= stack[stack.length - 1].end) stack.pop();
     if (stack.length) stack[stack.length - 1].children.push(s);
     else roots.push(s);

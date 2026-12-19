@@ -14,6 +14,7 @@ import { parseSentence, PHRASES, type StepAction } from '../steps/index.ts';
 import { loadRegistry } from './catalog.ts';
 import { relativePosix } from '../paths/index.ts';
 import { SETTINGS_DEFAULTS } from '../settings/index.ts';
+import { stepCalls } from '../spec-steps/index.ts';
 
 type Place = 'consumer' | 'workbench' | 'other';
 
@@ -63,12 +64,14 @@ export function placeOf(rel: string): Place {
   return 'other';
 }
 
-/** Sentences written in a test: pb('...'), the step tool's sentence, steps in flows and blocks. */
+/**
+ * Sentences written in a test: its step calls (the ones in the spec files it holds as text too), the
+ * step tool's sentence, steps in flows and blocks.
+ */
 export function sentencesIn(text: string): string[] {
-  const out: string[] = [];
+  const out = stepCalls(text, { quoted: true }).flatMap((c) => c.sentence ?? c.pieces?.join('x') ?? []);
   const q = String.raw`(['"\x60])((?:\\.|(?!\1)[^\\])*?)\1`;
   for (const re of [
-    new RegExp(String.raw`\bpb\(\s*${q}`, 'g'),
     new RegExp(String.raw`'step',\s*${q}`, 'g'),
     new RegExp(String.raw`\bsentence:\s*${q}`, 'g'),
     new RegExp(String.raw`\bstep:\s*${q}`, 'g'),

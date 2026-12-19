@@ -7,6 +7,7 @@ import { pathToFileURL } from 'node:url';
 import { PbError } from '../registry/index.ts';
 import { buildConfig, findProjectConfig } from './project.ts';
 import { toPosix } from '../paths/index.ts';
+import { stepCalls } from '../spec-steps/index.ts';
 
 function resolvePlaywrightCli(cwd: string): string {
   for (const base of [join(cwd, 'package.json'), import.meta.filename]) {
@@ -161,9 +162,9 @@ export function failureText(
   if (step) parts.push(`in "${step.slice(0, 160)}"`);
   else if (loc)
     try {
-      const src = readFileSync(loc.file, 'utf8').split('\n')[loc.line - 1] ?? '';
-      const m = /\bpb\(\s*(['"`])((?:\\.|(?!\1).)*)\1/.exec(src);
-      if (m) parts.push(`in "${m[2].slice(0, 160)}"`);
+      const at = stepCalls(readFileSync(loc.file, 'utf8')).find((c) => c.line === loc.line);
+      const sentence = at?.sentence ?? at?.pieces?.join('…');
+      if (sentence) parts.push(`in "${sentence.slice(0, 160)}"`);
     } catch {
       // the source may have moved
     }

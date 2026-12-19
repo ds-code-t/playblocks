@@ -12,6 +12,7 @@
 import { readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { stepCalls } from '../spec-steps/index.ts';
 import {
   blockCall,
   getTestScope,
@@ -207,24 +208,15 @@ export function profileRows(root: string, profile: string, read: (line: string) 
   const rel = `profiles/${profile}/profile.ts`;
   const file = join(root, 'profiles', ...profile.split('/'), 'profile.ts');
   if (!readBlockFile(file, 'profile', rel)) return [];
-  const { args } = blockCall(readFileSync(file, 'utf8'), rel, 'profile');
+  const text = readFileSync(file, 'utf8');
+  const body = blockCall(text, rel, 'profile').args[1] as
+    | { start?: number | null; end?: number | null }
+    | undefined;
   const out: unknown[] = [];
-  const walk = (n: unknown): void => {
-    if (!n || typeof n !== 'object') return;
-    if (Array.isArray(n)) {
-      for (const x of n) walk(x);
-      return;
-    }
-    const node = n as { type?: string; callee?: { type?: string; name?: string }; arguments?: unknown[] };
-    if (node.type === 'CallExpression' && node.callee?.type === 'Identifier' && node.callee.name === 'pb') {
-      const first = node.arguments?.[0] as { type?: string; value?: string } | undefined;
-      if (first?.type === 'StringLiteral' && typeof first.value === 'string') {
-        const row = read(first.value);
-        if (row) out.push(row);
-      }
-    }
-    for (const [k, v] of Object.entries(node)) if (k !== 'loc' && k !== 'start' && k !== 'end') walk(v);
-  };
-  walk(args[1]);
+  if (body?.start == null || body.end == null) return out;
+  for (const c of stepCalls(text.slice(body.start, body.end))) {
+    const row = c.how === 'step' && c.sentence !== undefined ? read(c.sentence) : undefined;
+    if (row) out.push(row);
+  }
   return out;
 }
