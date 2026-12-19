@@ -1521,7 +1521,7 @@ async function runPasskey(a: StepAction, ctx: RunCtx): Promise<unknown> {
     saveIt(ctx, { ...a, saveHow: { ...(a.saveHow ?? {}), oneEntry: true } }, credentials);
     return credentials;
   }
-  const v = resolve((a.value ?? '').replace(/\[\[([\s\S]*?)\]\]/g, '$1'));
+  const v = resolve(a.value ?? '');
   const list = Array.isArray(v) ? v : v ? [v] : [];
   if (!list.length)
     throw new PbError('E_INPUT', 'no passkeys to use', {
@@ -1870,7 +1870,7 @@ const textOut = (v?: string, how = 'used') => {
   } catch (e) {
     // A value that is one reference finding nothing: under warn and off it is used as written.
     if (mode === 'error' || !(e instanceof PbError) || e.code !== 'E_TEMPLATE') throw e;
-    out = (v ?? '').replace(/\[\[([\s\S]*?)\]\]/g, '$1').trim();
+    out = (v ?? '').trim();
     takeHoles();
     holes.push(out);
   }
@@ -4324,7 +4324,7 @@ async function runActions(actions: StepAction[], ctx: RunCtx): Promise<unknown> 
     if (a.verb === 'return') {
       // return "x": the sentence stops here and hands back the value.
       await preResolve(a, ctx);
-      const r = resolve((a.value ?? '').replace(/\[\[([\s\S]*?)\]\]/g, '$1'));
+      const r = resolve(a.value ?? '');
       setIt(r === null ? undefined : r);
       return r === null ? undefined : r;
     }
@@ -5434,7 +5434,7 @@ async function runGet(a: StepAction, ctx: RunCtx, save = true): Promise<unknown[
       return source as unknown[];
     }
   } else if (g.from?.value !== undefined) {
-    source = resolve(g.from.value.replace(/\[\[([\s\S]*?)\]\]/g, '$1'));
+    source = resolve(g.from.value);
   } else {
     source = currentIt();
     if (source === undefined)
@@ -6146,7 +6146,7 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
     case 'call': {
       // A service call by name (calls/ in the data tree), or a call definition given inline.
       const { call } = await import('../calls/index.ts');
-      const raw = (a.value ?? '').replace(/\[\[([\s\S]*?)\]\]/g, '$1');
+      const raw = a.value ?? '';
       const v = resolve(raw);
       let params = a.input !== undefined ? (resolve(a.input) as Record<string, unknown>) : {};
       if (a.passParent) params = { ...parentMap(ctx.caller), ...(params ?? {}) };
