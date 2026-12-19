@@ -46,54 +46,58 @@ export function decodePng(buf: Uint8Array): Image {
   if (!channels) throw new PbError('E_UNSUPPORTED', `PNG colour type ${color} is not supported`);
   const raw = inflateSync(Buffer.concat(idat));
   const stride = width * channels;
+  // Undo each row's filter in place, in a loop of its own for each filter: a window's picture is
+  // millions of bytes.
   const px = new Uint8Array(stride * height);
-  let prev = new Uint8Array(stride);
+  const n = channels;
   for (let y = 0; y < height; y++) {
     const f = raw[y * (stride + 1)];
-    const line = raw.subarray(y * (stride + 1) + 1, (y + 1) * (stride + 1));
-    const out = px.subarray(y * stride, (y + 1) * stride);
-    for (let x = 0; x < stride; x++) {
-      const a = x >= channels ? out[x - channels] : 0;
-      const b = prev[x];
-      const c = x >= channels ? prev[x - channels] : 0;
-      let v = line[x];
-      if (f === 1) v += a;
-      else if (f === 2) v += b;
-      else if (f === 3) v += (a + b) >> 1;
-      else if (f === 4) {
-        const p = a + b - c;
-        const pa = Math.abs(p - a);
-        const pb = Math.abs(p - b);
-        const pc = Math.abs(p - c);
-        v += pa <= pb && pa <= pc ? a : pb <= pc ? b : c;
+    const src = y * (stride + 1) + 1;
+    const at = y * stride;
+    const up = at - stride;
+    if (f === 0 || (f === 2 && y === 0)) px.set(raw.subarray(src, src + stride), at);
+    else if (f === 1) {
+      for (let x = 0; x < n; x++) px[at + x] = raw[src + x];
+      for (let x = n; x < stride; x++) px[at + x] = raw[src + x] + px[at + x - n];
+    } else if (f === 2) {
+      for (let x = 0; x < stride; x++) px[at + x] = raw[src + x] + px[up + x];
+    } else if (f === 3) {
+      for (let x = 0; x < stride; x++) {
+        const a = x >= n ? px[at + x - n] : 0;
+        const b = y > 0 ? px[up + x] : 0;
+        px[at + x] = raw[src + x] + ((a + b) >> 1);
       }
-      out[x] = v & 255;
-    }
-    prev = out;
+    } else if (f === 4) {
+      for (let x = 0; x < stride; x++) {
+        const a = x >= n ? px[at + x - n] : 0;
+        const b = y > 0 ? px[up + x] : 0;
+        const c = x >= n && y > 0 ? px[up + x - n] : 0;
+        const p = a + b - c;
+        const pa = p > a ? p - a : a - p;
+        const pb = p > b ? p - b : b - p;
+        const pc = p > c ? p - c : c - p;
+        px[at + x] = raw[src + x] + (pa <= pb && pa <= pc ? a : pb <= pc ? b : c);
+      }
+    } else throw new PbError('E_INPUT', `not a PNG image: row filter ${f}`);
   }
+  if (color === 6) return { width, height, data: px };
   const data = new Uint8Array(width * height * 4);
-  for (let i = 0; i < width * height; i++) {
-    const s = i * channels;
-    let r: number;
-    let g: number;
-    let b: number;
-    let al = 255;
-    if (color === 0 || color === 4) {
-      r = g = b = px[s];
-      if (color === 4) al = px[s + 1];
+  for (let i = 0, s = 0, o = 0; i < width * height; i++, s += n, o += 4) {
+    if (color === 2) {
+      data[o] = px[s];
+      data[o + 1] = px[s + 1];
+      data[o + 2] = px[s + 2];
+      data[o + 3] = 255;
     } else if (color === 3) {
       const k = px[s];
-      r = palette?.[k * 3] ?? 0;
-      g = palette?.[k * 3 + 1] ?? 0;
-      b = palette?.[k * 3 + 2] ?? 0;
-      al = trns?.[k] ?? 255;
+      data[o] = palette?.[k * 3] ?? 0;
+      data[o + 1] = palette?.[k * 3 + 1] ?? 0;
+      data[o + 2] = palette?.[k * 3 + 2] ?? 0;
+      data[o + 3] = trns?.[k] ?? 255;
     } else {
-      r = px[s];
-      g = px[s + 1];
-      b = px[s + 2];
-      if (color === 6) al = px[s + 3];
+      data[o] = data[o + 1] = data[o + 2] = px[s];
+      data[o + 3] = color === 4 ? px[s + 1] : 255;
     }
-    data.set([r, g, b, al], i * 4);
   }
   return { width, height, data };
 }
@@ -109,6 +113,42 @@ export function crop(img: Image, x: number, y: number, w: number, h: number): Im
   const data = new Uint8Array(W * H * 4);
   for (let r = 0; r < H; r++)
     data.set(img.data.subarray(((y0 + r) * img.width + x0) * 4, ((y0 + r) * img.width + x1) * 4), r * W * 4);
+  return { width: W, height: H, data };
+}
+
+/** The image at another size, each new pixel the average of the area it covers. */
+export function resize(img: Image, w: number, h: number): Image {
+  const W = Math.max(1, Math.round(w));
+  const H = Math.max(1, Math.round(h));
+  if (W === img.width && H === img.height) return img;
+  const data = new Uint8Array(W * H * 4);
+  const sx = img.width / W;
+  const sy = img.height / H;
+  for (let y = 0; y < H; y++) {
+    const y0 = Math.min(img.height - 1, Math.floor(y * sy));
+    const y1 = Math.min(img.height, Math.max(y0 + 1, Math.floor((y + 1) * sy)));
+    for (let x = 0; x < W; x++) {
+      const x0 = Math.min(img.width - 1, Math.floor(x * sx));
+      const x1 = Math.min(img.width, Math.max(x0 + 1, Math.floor((x + 1) * sx)));
+      let r = 0;
+      let g = 0;
+      let b = 0;
+      let a = 0;
+      for (let yy = y0; yy < y1; yy++)
+        for (let i = (yy * img.width + x0) * 4, end = (yy * img.width + x1) * 4; i < end; i += 4) {
+          r += img.data[i];
+          g += img.data[i + 1];
+          b += img.data[i + 2];
+          a += img.data[i + 3];
+        }
+      const n = (y1 - y0) * (x1 - x0);
+      const o = (y * W + x) * 4;
+      data[o] = Math.round(r / n);
+      data[o + 1] = Math.round(g / n);
+      data[o + 2] = Math.round(b / n);
+      data[o + 3] = Math.round(a / n);
+    }
+  }
   return { width: W, height: H, data };
 }
 

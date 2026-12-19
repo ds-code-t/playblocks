@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { deflateSync } from 'node:zlib';
 import { test } from 'node:test';
 import { pictureTransform, Snapshot, snapshotBackend } from '../snapshot/index.ts';
-import { crop, decodePng, encodePng, type Image, registerSelector, select, ssim } from './index.ts';
+import { crop, decodePng, encodePng, type Image, registerSelector, resize, select, ssim } from './index.ts';
 import { tempDir } from '../../scripts/testkit.ts';
 
 const blank = (w: number, h: number, rgb = [255, 255, 255]): Image => {
@@ -103,4 +104,86 @@ test('a device-scale picture with scroll lines up through the picture transform 
   const shotTransform = pictureTransform({ x: 0, y: 50 }, { fullPage: true, imageScale: 2 });
   assert.deepEqual(names({ shotTransform }), ['Delete']);
   assert.deepEqual(names({ shotOffset: { x: 0, y: 50 } }), [], 'the old offset alone misses at ratio 2');
+});
+
+test('resize averages the area each new pixel covers', () => {
+  // Three by two, in screen pixels at one and a half for each CSS pixel: two by... one row of two.
+  const px = (r: number, g: number, b: number) => [r, g, b, 255];
+  const img: Image = {
+    width: 4,
+    height: 2,
+    data: new Uint8Array([
+      ...px(0, 0, 0),
+      ...px(100, 0, 0),
+      ...px(0, 200, 0),
+      ...px(0, 0, 0),
+      ...px(100, 0, 0),
+      ...px(200, 0, 0),
+      ...px(0, 200, 0),
+      ...px(0, 0, 40),
+    ]),
+  };
+  const half = resize(img, 2, 1);
+  assert.deepEqual([half.width, half.height], [2, 1]);
+  assert.deepEqual([...half.data], [100, 0, 0, 255, 0, 100, 10, 255]);
+  assert.equal(resize(img, 4, 2), img, 'the same size is the same image');
+});
+
+test('decodePng undoes every row filter, with and without transparency', () => {
+  const width = 5;
+  const height = 6;
+  for (const channels of [3, 4]) {
+    // Pixels with no pattern a filter could hide behind.
+    const px = Uint8Array.from(
+      { length: width * height * channels },
+      (_, i) => (i * 37 + ((i * i) % 11) * 19) & 255,
+    );
+    const stride = width * channels;
+    const raw = new Uint8Array((stride + 1) * height);
+    for (let y = 0; y < height; y++) {
+      // Rows take the filters in turn: none, sub, up, average, Paeth, and up again on the last.
+      const f = y % 5;
+      raw[y * (stride + 1)] = f;
+      for (let x = 0; x < stride; x++) {
+        const a = x >= channels ? px[y * stride + x - channels] : 0;
+        const b = y > 0 ? px[(y - 1) * stride + x] : 0;
+        const c = x >= channels && y > 0 ? px[(y - 1) * stride + x - channels] : 0;
+        const p = a + b - c;
+        const paeth =
+          Math.abs(p - a) <= Math.abs(p - b) && Math.abs(p - a) <= Math.abs(p - c)
+            ? a
+            : Math.abs(p - b) <= Math.abs(p - c)
+              ? b
+              : c;
+        const predicted = [0, a, b, (a + b) >> 1, paeth][f];
+        raw[y * (stride + 1) + 1 + x] = (px[y * stride + x] - predicted) & 255;
+      }
+    }
+    // The file: this module's own header and end, around the rows as filtered above.
+    const blank = encodePng({ width, height, data: new Uint8Array(width * height * 4) });
+    const chunk = (type: string, body: Uint8Array) => {
+      const head = Buffer.alloc(8);
+      head.writeUInt32BE(body.length, 0);
+      head.write(type, 4, 'ascii');
+      return Buffer.concat([head, body, Buffer.alloc(4)]);
+    };
+    const header = Buffer.from(blank.subarray(8, 33));
+    header[8 + 9] = channels === 4 ? 6 : 2;
+    const png = Buffer.concat([
+      blank.subarray(0, 8),
+      header,
+      chunk('IDAT', deflateSync(raw)),
+      chunk('IEND', new Uint8Array()),
+    ]);
+    const img = decodePng(png);
+    const want: number[] = [];
+    for (let i = 0; i < width * height; i++)
+      want.push(
+        px[i * channels],
+        px[i * channels + 1],
+        px[i * channels + 2],
+        channels === 4 ? px[i * channels + 3] : 255,
+      );
+    assert.deepEqual([...img.data], want, `${channels} channels`);
+  }
 });
