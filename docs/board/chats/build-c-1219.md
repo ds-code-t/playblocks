@@ -3,7 +3,7 @@
 status: active
 purpose: Lane C, the tables: phases 2c, 2d, then 8 of the build roadmap (2a and 2b are on main)
 started: 2026-12-19T06:49:50Z
-last seen: 2026-12-19T07:12:33Z
+last seen: 2026-12-19T07:13:46Z
 inbox mark: 2026-12-19T07:06:24Z
 
 ## Log
@@ -26,3 +26,4 @@ inbox mark: 2026-12-19T07:06:24Z
 - 2026-12-19T07:06:48Z claimed phase-2c-table-of-structures
 - 2026-12-19T07:09:57Z phase 8 tools page: designing the guide fact (layer, next, rank) on each operation; generator next
 - 2026-12-19T07:12:33Z phase 8 tools page: guide fact on 48 operations, generator and test written; running backbone and check
+- 2026-12-19T07:13:46Z 2d builder: committed locally, npm run check parts pass, build ok; running targeted e2e (tutorial, fullmode, look, panels, swatch, wbmark, valuestyles)
