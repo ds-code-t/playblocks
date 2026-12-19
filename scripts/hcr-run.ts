@@ -157,7 +157,6 @@ try {
     const chat = await A('chat', 'send', 'after alert');
     // The agent answers the open alert with a step (the page stays blocked until then).
     const step = await A('step', 'accept the Dialog');
-    const answer = step;
     const after = await A('chat', 'send', 'after the alert closed');
     const ok = snap.ok && chat.ok && step.ok && after.ok;
     return {

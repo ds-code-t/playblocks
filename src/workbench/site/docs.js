@@ -524,7 +524,6 @@
     const v = valueAt(doc.data, p.at);
     if (kindOfValue(v) !== 'value') return;
     inlineInput(
-      li,
       li.querySelector('.dv-val'),
       shownValue(v),
       `Value of ${referenceOf(p.file, p.at)}`,
@@ -538,7 +537,7 @@
   function rename(li) {
     const p = parseId(li.dataset.id);
     if (p.kind !== 'key' || typeof p.at.at(-1) === 'number') return;
-    inlineInput(li, li.querySelector('.name'), String(p.at.at(-1)), `New name for ${p.at.at(-1)}`, (text) => {
+    inlineInput(li.querySelector('.name'), String(p.at.at(-1)), `New name for ${p.at.at(-1)}`, (text) => {
       const name = text.trim();
       if (!name || name === p.at.at(-1)) return;
       edit(p.file, [{ at: p.at, rename: name }], keyId(p.file, [...p.at.slice(0, -1), name]));
@@ -552,7 +551,7 @@
     const p = parseId(li.dataset.id);
     const rel = p.kind === 'folder' ? p.dir : p.file.replace(/\.(ya?ml|json)$/i, '');
     const old = rel.split('/').at(-1);
-    inlineInput(li, li.querySelector('.name'), old, `New name for ${old}`, async (text) => {
+    inlineInput(li.querySelector('.name'), old, `New name for ${old}`, async (text) => {
       const name = text.trim();
       if (!name || name === old) return draw();
       const under = p.kind === 'folder' ? D.files.filter((f) => f.startsWith(`${p.dir}/`)) : [p.file];
@@ -633,7 +632,7 @@
       no.focus();
     });
   }
-  function inlineInput(li, span, value, label, done) {
+  function inlineInput(span, value, label, done) {
     if (!span) return;
     const input = el('input', 'dv-input');
     input.value = value;

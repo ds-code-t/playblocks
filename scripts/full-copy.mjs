@@ -63,7 +63,7 @@ document.getElementById('cv').getContext('2d').fillText('Canvas words 77',5,20);
 
 const serve = (body) =>
   new Promise((ok) => {
-    const s = createServer((q, r) => {
+    const s = createServer((_q, r) => {
       r.writeHead(200, { 'content-type': 'text/html' });
       r.end(typeof body === 'function' ? body() : body);
     });

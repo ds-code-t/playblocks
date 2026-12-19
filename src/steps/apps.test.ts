@@ -17,7 +17,6 @@ import {
   setDesktopDriverFactory,
   switchApp,
 } from './apps.ts';
-import { parseSentence, writeAction } from './grammar.ts';
 import { driverHost, runOnDriver } from './ondriver.ts';
 import { tempDir } from '../../scripts/testkit.ts';
 

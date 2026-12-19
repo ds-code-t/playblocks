@@ -42,7 +42,6 @@ import {
   onSave,
   registerFileShape,
   type Scope,
-  type ScopeKind,
   saveToRun,
   saveValue,
   step,

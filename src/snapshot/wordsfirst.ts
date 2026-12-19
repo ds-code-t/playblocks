@@ -1,5 +1,4 @@
-// The words-first locator (batch 5, G105, G109 to G111, G113; Dan, voice, 2026-12-07 01:12 to 02:00,
-// locked;, prototype `scripts/proglocator.js`).
+// The words-first locator.
 //
 // The quoted words are found first (text nodes and names held in attributes, in the page, open
 // shadow roots and same-origin frames), then each hit takes the type's routes to an element of the

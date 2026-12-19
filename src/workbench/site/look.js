@@ -203,7 +203,7 @@ window.pbLook = (() => {
     g.replaceChildren();
     const root = line.getSvgRoot();
     const ps = phrasesOf(line);
-    const { each, colon, base } = regionsOf(line, memo);
+    const { each, colon } = regionsOf(line, memo);
     // The colon at the end of the line takes its region's colour; the steps under it its bar.
     root.dataset.region = colon ?? '';
     root.classList.toggle('sb-colon', !!(line.colon_ || line.getInputTargetBlock('THEN')));

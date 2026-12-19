@@ -8,8 +8,6 @@ import { test } from 'node:test';
 import { tempDir } from '../../scripts/testkit.ts';
 import type { PbError } from '../registry/index.ts';
 import { testNamed } from './flows.ts';
-import { parseSentence } from './grammar.ts';
-import { writeLine } from './write.ts';
 
 test('a written name is the one test of the project with that title', (t) => {
   const dir = tempDir(t, 'pb-runkinds-');

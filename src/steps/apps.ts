@@ -14,7 +14,7 @@ import { networkEnv } from '../config/index.ts';
 import { currentSettings } from './settings.ts';
 import { withThresholds } from './capture.ts';
 import { AsyncLocalStorage } from 'node:async_hooks';
-import { closeSync, mkdirSync, openSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { mkdirSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { isAbsolute, join, resolve as resolvePath } from 'node:path';
 import { test as base, type TestInfo } from '@playwright/test';

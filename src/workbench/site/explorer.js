@@ -224,7 +224,6 @@
   /** Fold or unfold a folder row of the Tests or Flows tree: the rows under it hide or show. */
   function foldFolder(li, fold = li.getAttribute('aria-expanded') === 'true') {
     li.setAttribute('aria-expanded', String(!fold));
-    const lv = Number(li.getAttribute('aria-level'));
     const under = childrenOf(li);
     for (const n of under) {
       if (fold) n.dataset.folded = '1';

@@ -4,7 +4,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { parseSentence } from './grammar.ts';
-import { writeLine } from './write.ts';
 
 const first = (s: string) => parseSentence(s).actions[0];
 

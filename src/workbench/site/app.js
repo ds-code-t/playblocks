@@ -1057,7 +1057,7 @@
         const cols = [...new Set(v.flatMap((r) => Object.keys(r)))];
         return html`<details class="dblock" open data-path=${path.join('.')}><summary>${label(k, v)} <span class="muted">table, ${v.length} rows</span></summary>
           <table class="grid dtable"><thead><tr>${cols.map((c) => html`<th>${c}</th>`)}</tr></thead><tbody>${v.map(
-            (r, i) =>
+            (r) =>
               html`<tr>${cols.map(
                 (c) =>
                   html`<td><input .value=${live(r[c] === undefined ? '' : r[c] === null ? 'null' : String(r[c]))} ?readonly=${!editable()} @change=${(

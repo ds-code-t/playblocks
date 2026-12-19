@@ -5,6 +5,8 @@
 //     scripts/ file.
 //  2. No file the build compiles (tsconfig.build.json), and no file in dist/ when it is built,
 //     imports scripts/ (the test kit), a test, an e2e test or examples/.
+//  3. No unit test (`*.test.ts`) stands a project up with the built package (`freshProject`): a
+//     test that needs it is an e2e test (`*.e2e.ts`), so `npm run check` passes with nothing built.
 import { spawnSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve, sep } from 'node:path';
@@ -79,8 +81,24 @@ function jsFiles(dir: string, out: string[] = []): string[] {
   return out;
 }
 
+/** The unit tests under a folder that stand a project up with the built package. */
+export function unitTestsNeedingTheBuild(dir: string, out: string[] = []): string[] {
+  for (const name of readdirSync(dir)) {
+    if (name === 'node_modules' || name === 'vendor' || name === 'fixtures') continue;
+    const p = join(dir, name);
+    if (statSync(p).isDirectory()) unitTestsNeedingTheBuild(p, out);
+    else if (/\.test\.ts$/.test(name) && /\bfreshProject\s*\(/.test(readFileSync(p, 'utf8'))) out.push(p);
+  }
+  return out;
+}
+
 export function checkPack(): string[] {
   const problems: string[] = [];
+  for (const top of ['src', 'scripts'])
+    for (const file of unitTestsNeedingTheBuild(join(REPO, top)))
+      problems.push(
+        `${relative(REPO, file)} is a unit test that needs the built package (freshProject): make it an e2e test`,
+      );
   const packed = (
     JSON.parse(npm(['pack', '--dry-run', '--json', '--ignore-scripts'])) as { files: { path: string }[] }[]
   )[0].files;

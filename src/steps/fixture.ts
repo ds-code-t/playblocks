@@ -97,7 +97,6 @@ function pruneOldRecords(info: TestInfo): void {
   const dir = process.env.PLAYBLOCKS_RESULTS_DIR
     ? resolvePath(root, process.env.PLAYBLOCKS_RESULTS_DIR)
     : join(root, RESULTS_DIR);
-  const s = currentSettings();
   try {
     // The root profile's cleanUp setting.
     cleanUp(root, dir, 'run', { launch: id });

@@ -55,7 +55,7 @@ test('a colour value shows a swatch; the picker writes the colour back in its fo
           .getAllBlocks(true)
           .find((x: any) => x.type === 'sb_value' && x.value_() === raw);
         const click = HTMLInputElement.prototype.click;
-        HTMLInputElement.prototype.click = function () {};
+        HTMLInputElement.prototype.click = () => {};
         b.pickColour_();
         HTMLInputElement.prototype.click = click;
         const input = document.querySelector('input[type=color]') as HTMLInputElement;

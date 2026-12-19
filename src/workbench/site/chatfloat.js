@@ -42,7 +42,7 @@
     return { x: Math.round(clampX(r.left)), y: 0, side, h: Math.max(0, room.above) };
   }
   /** Keep a floating panel's box inside the window (a title bar always reachable). */
-  function keepInside(x, y, w, h, vw, vh) {
+  function keepInside(x, y, w, vw, vh) {
     return {
       x: Math.round(Math.max(0, Math.min(vw - Math.min(w, vw), x))),
       y: Math.round(Math.max(0, Math.min(vh - 32, y))),
@@ -102,7 +102,7 @@
         panel.removeAttribute('data-pb-anchor-lost');
       } else panel.setAttribute('data-pb-anchor-lost', ''); // its target is hidden: it stays put
     }
-    ({ x, y } = keepInside(x, y, w, h, innerWidth, innerHeight));
+    ({ x, y } = keepInside(x, y, w, innerWidth, innerHeight));
     Object.assign(panel.style, { left: `${x}px`, top: `${y}px`, width: `${w}px`, height: `${h}px` });
   }
   let raf = 0;

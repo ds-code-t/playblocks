@@ -17,7 +17,6 @@ import {
   type Operand,
   pickPosition,
   pluralOf,
-  QUANTITY,
   singularOf,
   type Check,
   type Claim,
@@ -25,10 +24,8 @@ import {
   type Thing,
   type Value,
   type ValueList,
-  valueState,
   verbForms,
   writeCheck,
-  writeOperand,
 } from './index.ts';
 
 // The trees come from the grammar's one reading, as every step's do.

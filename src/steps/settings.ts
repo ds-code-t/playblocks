@@ -1576,19 +1576,6 @@ function checkHealth(v: unknown, where: string): void {
   }
 }
 
-const HOOK_KEYS = new Set([
-  'do',
-  'step',
-  'run',
-  'caption',
-  'message',
-  'ms',
-  'categories',
-  'when',
-  'if',
-  'ifItFails',
-]);
-
 /** Merge hooks by name: a patch adds items, merges into an inherited item of the same name, switches one off, or starts a moment empty. */
 export function mergeHooks(into: Hooks, p: HooksPatch | undefined): Hooks {
   if (!p) return into;

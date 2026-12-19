@@ -6,7 +6,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { checkBoundaries, sharedUtilitiesPage } from './check-boundaries.ts';
 import { checkLicenses, licenseAllowed } from './check-licenses.ts';
-import { testOnlyFile, testOnlyImports } from './check-pack.ts';
+import { testOnlyFile, testOnlyImports, unitTestsNeedingTheBuild } from './check-pack.ts';
 
 const fx = join(import.meta.dirname, 'fixtures');
 
@@ -88,6 +88,20 @@ test('package check: a shipped file importing the test kit, a test or the demo i
     './appdialog.e2e.ts',
     '../../examples/consumer/setup.ts',
   ]);
+});
+
+test('package check: a unit test that stands a project up with the built package is reported', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'pb-pack-'));
+  try {
+    // Written in two halves, so this file does not itself read as a unit test that calls it.
+    const call = `const dir = ${'fresh'}${'Project'}(t, { 'package.json': '{}' });\n`;
+    writeFileSync(join(dir, 'a.test.ts'), call);
+    writeFileSync(join(dir, 'b.e2e.ts'), call);
+    writeFileSync(join(dir, 'c.test.ts'), "const line = 'the test kit has freshProject';\n");
+    assert.deepEqual(unitTestsNeedingTheBuild(dir), [join(dir, 'a.test.ts')]);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 test('a shared utility is the one place its job is done, and its page is current', (t) => {

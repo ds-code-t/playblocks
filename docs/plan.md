@@ -8,17 +8,19 @@ Everything that is part of the program is defined once, in one place, with its e
 
 Every definition is an entry of one registry, with its explanation and an example where it is defined: `npx playblocks grammar.words` lists every word, template, word kind, element type, value type, state, setting, signal, trigger, service, secret field and operation, with where each is defined, and `--here` what is in force for a profile. One reader, the backbone, reads every line; the lexicon only says what the words mean.
 
-## Locked, waiting for Dan's go: phase 0 (Dan, 2026-12-18 17:57 and 18:02)
+## Being built: phase 0, then the rest of the roadmap (Dan, 2026-12-18 17:57 to 19:00)
 
-Dan locks phase 0 of `docs/review/2026-12-18-build-roadmap.md`, and **no chat builds it until Dan starts a build chat for it himself**. That chat begins by going over, before any code:
+Dan locked phase 0 of `docs/review/2026-12-18-build-roadmap.md` and, at 19:00, gave the go: build it as the build chat recommends, then the roadmap's other phases in the order the chat finds best, with every judgment call listed in `docs/open-items.md` for review. With that go:
 
-- the held list, `docs/review/2026-12-18-held-calls.md` (held, not locked), and the check results, `docs/review/2026-12-18-held-checks.md`, and fits phase 0 to them where they touch it;
-- the order of the whole roadmap with the guards placed: each structural guard and each check of the held list (the "Could it have been made impossible?" table and the look-back there) belongs in the commit that removes the copy it guards, so nothing can come back between phases;
-- the clean-up as a whole (held 54 to 58 and 83): what goes, and the second pass that proves it.
+- The four guards are built in full, each in the commit of the removal it guards.
+- Held call 7 is locked for phase 0: the spell check goes whole, not only its word list.
+- `AGENTS.md` and the board's README are corrected where phase 0 makes them untrue.
+- Every removal gets a second pass by a chat that did not build it (held call 57): `docs/open-items.md` lists what that chat runs.
+- The joined variant form and the describe reader (held calls 54 and 56) go in phase 3b, with the guard that only the grammar exports a reader; the pipe code and the build labels (55 and 83) go in phase 0.
 
-It brings to Dan any change to phase 0 and the order it proposes, then builds phase 0.
+The order after phase 0 is the roadmap's: 1, 3a and 3b, 2a, 4, 5, 6, 7, the rest of 2, 8, with the guards as placed there. The held list (`docs/review/2026-12-18-held-calls.md`) and its checks (`docs/review/2026-12-18-held-checks.md`) are fitted to each phase as it is built.
 
-Phase 0, as locked:
+Phase 0, what is left:
 
 - The table block writes its save place with the grammar's save words, in the grammar's order (`save "{{table}}" to the test as "users"`).
 - The tag check works on the reading, not through the runner's verb, so `dismiss` gets its hint.
@@ -26,7 +28,6 @@ Phase 0, as locked:
 - The dead reference code goes: `splitPipes` and `parseFilter` in `src/template/parse.ts`, the pipe branch in `src/template/expr.ts`, and the pattern of `src/workbench/site/refs.js` that reads a pipe and spaces inside the braces.
 - The guide's three refused fragments (`guide/writing.md`), the notes `was`, `why` and `ask` in `src/backbone/examples.ts`, and the marker `OLD_START` in `src/cli/agentguide.ts`.
 - The outside reader: a document's labels listed once (`labelsOf`, `src/driver-browser/domsnap.ts`); a text area's typed value from the reply; the focused element by selector; the 30,000-node cut (`HUGE_NODES`) and the route to the reader in the page go; quiet diagnosis keeps the composite; every shot without the caret style; refs handed to the page only while an overlay is open; the explanation of `completeCopy` says what the code keeps.
-- The seven unit tests that need the built package become e2e tests, so `npm run check` passes on a fresh clone; the unused imports and variables go.
 - The 25 files named after a build are renamed for what they hold, or deleted when nothing they hold exists.
 - The open bug `src/workbench/switchpill.e2e.ts`.
 - Four guards, each in the commit of the removal it guards (Dan, 2026-12-18 18:20): the leftover check refuses build labels in file names and comments and reads the board's folder (with the 25 files); a check fails on an export nothing imports (with the dead tables and the pipe code); every example in a hand-written page is read by the grammar, fragments too, each as the piece it is (with the guide's fragments); a page script holds no literal list of the grammar's words (with the claim menu and the spell check).

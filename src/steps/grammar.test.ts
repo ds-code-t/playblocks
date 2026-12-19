@@ -1,16 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { main } from '../cli/index.ts';
-import {
-  agree,
-  PHRASES,
-  parseSentence,
-  registerActorName,
-  registerSentence,
-  underTheHood,
-  writeAction,
-  writeLine,
-} from './index.ts';
+import { PHRASES, parseSentence, registerSentence, writeLine } from './index.ts';
 
 const one = (s: string) => {
   const p = parseSentence(s);

@@ -2,7 +2,6 @@
 // person, timing each hand-off between them: a walkthrough, typing (with the blinking caret),
 // chat and a question.
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { after, before, test } from 'node:test';
 import { type Browser, chromium, type Page } from '@playwright/test';

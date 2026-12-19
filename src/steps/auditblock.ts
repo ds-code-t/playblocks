@@ -57,22 +57,6 @@ interface TestAudits {
 
 const tests = new WeakMap<TestInfo, TestAudits>();
 
-/**
- * Lighthouse's config for one part: it must not change the page under test (no throttling, no
- * screen emulation, no storage reset). Each part's categories are its own flags.
- */
-function lhConfig() {
-  return {
-    extends: 'lighthouse:default',
-    settings: {
-      throttlingMethod: 'provided',
-      screenEmulation: { disabled: true },
-      formFactor: 'desktop',
-      disableStorageReset: true,
-    },
-  };
-}
-
 /** The audit setting as one shape: off, or the categories and the end snapshot. */
 export function auditOf(v: unknown): { on: boolean; cats: Cat[]; snapshot: boolean } {
   if (v === 'on') return { on: true, cats: [...AUDIT_CATEGORIES], snapshot: true };

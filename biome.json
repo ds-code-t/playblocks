@@ -28,6 +28,11 @@
         "noControlCharactersInRegex": "off",
         "noAssignInExpressions": "off"
       },
+      "correctness": {
+        "noUnusedImports": "error",
+        "noUnusedVariables": "error",
+        "noUnusedFunctionParameters": "error"
+      },
       "complexity": {
         "noForEach": "off",
         "useLiteralKeys": "off",

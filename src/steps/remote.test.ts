@@ -5,8 +5,6 @@ import { test } from 'node:test';
 import { tempDir } from '../../scripts/testkit.ts';
 import { getWorkerScope, readRunStore, resetTree, saveToRun, saveValue, withScope } from '../data/index.ts';
 import { resolve } from '../template/index.ts';
-import { parseSentence } from './grammar.ts';
-import { writeLine } from './write.ts';
 import { checkSettings, settingsWithSources } from './settings.ts';
 import { partNeeds, scanProject, scanSource } from './desktopscan.ts';
 

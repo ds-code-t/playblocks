@@ -22,7 +22,6 @@ import {
   readRunStore,
   type Scope,
   strictRoot,
-  treeNames,
   treeValue,
   NamedElement,
   AsyncDefinitionNeeded,
@@ -593,8 +592,6 @@ interface Val {
   layers: string[];
 }
 
-type Fn = (args: Val[], call: Extract<Expr, { t: 'call' }>) => Val;
-
 const one = (v: unknown, from: Val[]): Val => ({
   value: v,
   secret: from.some((a) => a.secret),
@@ -603,7 +600,6 @@ const one = (v: unknown, from: Val[]): Val => ({
 // Nothing found is null (the pill's default), so functions see null rather than failing; a step
 // that needs a value says so when it runs.
 const need = (a: Val | undefined, _fn: string): unknown => (!a || a.missing !== undefined ? null : a.value);
-const list = (a: Val) => a.entries ?? (Array.isArray(a.value) ? a.value : [a.value]);
 
 /**
  * PlayBlocks' own $ functions. They cover what JSONata
@@ -1031,14 +1027,6 @@ export function templateProblem(
     if (!JSONATA_FUNCTIONS.has(m[1]) && !ours.has(m[1]))
       return `unknown function "${m[1]}" ($${m[1]}(...)): not JSONata's, PlayBlocks' or the project's`;
   return undefined;
-}
-
-function treeNamesSafe(cwd: string): string[] {
-  try {
-    return treeNames(cwd);
-  } catch {
-    return [];
-  }
 }
 
 /** How deep a chain of references may go before it is an error (G163's backstop). */
