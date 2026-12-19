@@ -4,7 +4,8 @@
      save, wait, log …), a check, an if or else, an "in …", a loop. A thing (the query object) takes
      the colour of what its phrase does with it: blue when it is acted on, orange when it is checked,
      violet in a condition; the parts clipped on it are lighter shades of the same colour. A
-     reference is a teal chip. The role colours live in style.css, keyed by the blocks' classes.
+     reference is a teal chip. The role colours live in style.css, keyed by the blocks' classes; the
+     colours of the regions and of a run's marks are roles of the role sheet (roles.css).
    - The region a phrase sits in (after an if, after an else, inside an "in …", in a loop, inside
      what a colon found) is a faint wash behind that stretch of the line and one band along its
      foot that changes colour where the region does. A colon's region runs down the nested steps
@@ -20,13 +21,8 @@ window.pbLook = (() => {
   const B = Blockly;
   const SVG = 'http://www.w3.org/2000/svg';
   const sentence = () => window.pbSentence;
-  const REGION = {
-    if: '#8b5cf6',
-    else: '#94a3b8',
-    within: '#06b6d4',
-    loop: '#ec4899',
-    ctx: '#3b82f6',
-  };
+  /** The colour of a region: a role of the role sheet (roles.css). */
+  const regionColour = (r) => window.pbRole(`region-${r}`);
   const REGION_NAME = {
     if: 'only when the if holds',
     else: 'only when the if did not hold',
@@ -225,7 +221,7 @@ window.pbLook = (() => {
           width: Math.max(0, s.x1 - s.x0),
           height: bottom - top,
           rx: 5,
-          fill: REGION[s.region],
+          fill: regionColour(s.region),
         });
         const title = el('title');
         title.textContent = `Runs ${REGION_NAME[s.region]}`;
@@ -246,7 +242,7 @@ window.pbLook = (() => {
         const span = Math.max(1, segs.at(-1).x1 - segs[0].x0);
         const at = (x) => Math.min(1, Math.max(0, (x - segs[0].x0) / span));
         for (const s of segs) {
-          const c = s.region ? REGION[s.region] : '#000';
+          const c = regionColour(s.region || 'none');
           const o = s.region ? 1 : 0;
           grad.append(el('stop', { offset: at(s.x0 + 6), 'stop-color': c, 'stop-opacity': o }));
           grad.append(el('stop', { offset: at(s.x1 - 6), 'stop-color': c, 'stop-opacity': o }));
@@ -288,7 +284,7 @@ window.pbLook = (() => {
             width: 4,
             height: Math.max(0, h - 2),
             rx: 2,
-            fill: REGION[region],
+            fill: regionColour(region),
           }),
         );
     }
@@ -350,13 +346,13 @@ window.pbLook = (() => {
     svg.style.position = 'absolute';
     svg.innerHTML = `<defs>
       <linearGradient id="sb-sweep" x1="0" x2="1" y1="0" y2="0">
-        <stop offset="0" stop-color="#fde68a" stop-opacity="0"/>
-        <stop offset="0.5" stop-color="#fde68a" stop-opacity="0.8"/>
-        <stop offset="1" stop-color="#fde68a" stop-opacity="0"/>
+        <stop offset="0" style="stop-color: var(--role-run-sweep)" stop-opacity="0"/>
+        <stop offset="0.5" style="stop-color: var(--role-run-sweep)" stop-opacity="0.8"/>
+        <stop offset="1" style="stop-color: var(--role-run-sweep)" stop-opacity="0"/>
         <animateTransform attributeName="gradientTransform" type="translate" from="-1 0" to="1 0" dur="1.3s" repeatCount="indefinite"/>
       </linearGradient>
       <pattern id="sb-hatch" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-        <rect width="3" height="7" fill="#f59e0b" fill-opacity="0.45"/>
+        <rect width="3" height="7" style="fill: var(--role-warning-hatch)" fill-opacity="0.45"/>
       </pattern>
     </defs>`;
     document.body.append(svg);
@@ -521,6 +517,5 @@ window.pbLook = (() => {
     markLive,
     clear,
     assign,
-    REGION,
   };
 })();

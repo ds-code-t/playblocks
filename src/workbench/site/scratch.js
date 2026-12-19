@@ -64,9 +64,7 @@
     if (ws) return ws;
     // No toolbox: blocks come from the profile's tree, dropped or added here while this tab shows.
     ws = window.Blockly.inject('scratch-ws', {
-      theme:
-        window.pbThemes?.[document.documentElement.dataset.theme === 'light' ? 'light' : 'dark'] ??
-        window.pbTheme,
+      theme: window.pbTheme,
       trashcan: true,
       zoom: { controls: true, wheel: true, startScale: 0.9 },
       move: { scrollbars: true, drag: true, wheel: false },

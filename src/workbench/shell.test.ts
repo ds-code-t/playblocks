@@ -3,15 +3,11 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { runInNewContext } from 'node:vm';
 import { loadRegistry, main } from '../cli/index.ts';
+import { blockCatalog, COMMANDS } from './tables.ts';
 
-const site = (f: string) => readFileSync(join(import.meta.dirname, 'site', f), 'utf8');
-
-test('every Workbench command names an op that exists (W1: one command registry)', async () => {
-  const ctx = { window: {} as { pbCommands?: { id: string; op?: string }[] } };
-  runInNewContext(site('commands.js'), ctx);
-  const commands = [...ctx.window.pbCommands!];
+test('every Workbench command names an op that exists (one command registry)', async () => {
+  const commands = COMMANDS;
   assert.ok(commands.length > 20);
   const reg = await loadRegistry();
   const names = new Set(reg.list().map((o) => o.name));
@@ -20,14 +16,8 @@ test('every Workbench command names an op that exists (W1: one command registry)
   assert.equal(new Set(commands.map((c) => c.id)).size, commands.length, 'command ids are unique');
 });
 
-test('the block menu and the toolbox read one catalog, every block in a group (W2)', () => {
-  const ctx = {
-    window: {} as {
-      pbBlockCatalog?: { groups: { id: string }[]; blocks: { type: string; group: string }[] };
-    },
-  };
-  runInNewContext(site('blockcatalog.js'), { ...ctx, globalThis: ctx.window });
-  const cat = ctx.window.pbBlockCatalog!;
+test('the block menu and the toolbox read one catalog, every block in a group', () => {
+  const cat = blockCatalog();
   const groups = new Set(cat.groups.map((g) => g.id));
   assert.deepEqual([...cat.blocks.filter((b) => !groups.has(b.group)).map((b) => b.type)], []);
   assert.equal(new Set(cat.blocks.map((b) => b.type)).size, cat.blocks.length);

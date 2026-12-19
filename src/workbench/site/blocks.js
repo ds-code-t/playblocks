@@ -4,22 +4,9 @@
    were not edited are saved back exactly as they were. */
 window.pbBlocks = (() => {
   const B = Blockly;
-  const COLORS = {
-    test: 210,
-    describe: 230,
-    step: 140,
-    group: 165,
-    flow: 290,
-    call: 275,
-    loop: 30,
-    if: 50,
-    data: 330,
-    code: 0,
-    log: 190,
-    using: 25,
-    table: 330,
-    lock: 0,
-  };
+  /** The colour of a block of the catalog, from the role the program gives it. */
+  const roleOf = (type) => window.pbRole.ofBlock(type);
+  const role = (id) => window.pbRole(id);
   /**
    * A block's title is never blank (new call 2): the comment above the code, else the function's
    * name, else a short summary of the code.
@@ -96,7 +83,7 @@ window.pbBlocks = (() => {
       args1: [{ type: 'input_statement', name: 'BODY' }],
       previousStatement: null,
       nextStatement: null,
-      colour: COLORS.test,
+      colour: roleOf('pb_test'),
     },
     {
       type: 'pb_describe',
@@ -106,7 +93,7 @@ window.pbBlocks = (() => {
       args1: [{ type: 'input_statement', name: 'BODY' }],
       previousStatement: null,
       nextStatement: null,
-      colour: COLORS.describe,
+      colour: roleOf('pb_describe'),
     },
     {
       type: 'pb_step',
@@ -117,7 +104,7 @@ window.pbBlocks = (() => {
       ],
       previousStatement: null,
       nextStatement: null,
-      colour: COLORS.step,
+      colour: roleOf('pb_step'),
       tooltip: 'Reusable step sentence; the second field is "save as" (optional variable name)',
     },
     {
@@ -131,7 +118,7 @@ window.pbBlocks = (() => {
       args1: [{ type: 'input_statement', name: 'BODY' }],
       previousStatement: null,
       nextStatement: null,
-      colour: COLORS.group,
+      colour: roleOf('pb_group'),
     },
     {
       type: 'pb_using',
@@ -141,7 +128,7 @@ window.pbBlocks = (() => {
       args1: [{ type: 'input_statement', name: 'BODY' }],
       previousStatement: null,
       nextStatement: null,
-      colour: COLORS.using,
+      colour: roleOf('pb_using'),
     },
     {
       type: 'pb_flow',
@@ -156,7 +143,7 @@ window.pbBlocks = (() => {
       args1: [{ type: 'input_statement', name: 'BODY' }],
       previousStatement: null,
       nextStatement: null,
-      colour: COLORS.flow,
+      colour: roleOf('pb_flow'),
     },
     {
       type: 'pb_loop',
@@ -176,7 +163,7 @@ window.pbBlocks = (() => {
       args1: [{ type: 'input_statement', name: 'BODY' }],
       previousStatement: null,
       nextStatement: null,
-      colour: COLORS.loop,
+      colour: roleOf('pb_loop'),
     },
     {
       type: 'pb_if',
@@ -192,7 +179,7 @@ window.pbBlocks = (() => {
       // No else until one is asked for (right-click ▸ Add an else): an if is not forced to have one.
       previousStatement: null,
       nextStatement: null,
-      colour: COLORS.if,
+      colour: roleOf('pb_if'),
       extensions: ['pb_if_starts_true', 'pb_if_form'],
     },
     {
@@ -210,7 +197,7 @@ window.pbBlocks = (() => {
       args1: [{ type: 'input_statement', name: 'BODY' }],
       previousStatement: null,
       nextStatement: null,
-      colour: COLORS.log,
+      colour: roleOf('pb_log'),
       extensions: ['pb_log_ends'],
     },
     {
@@ -223,7 +210,7 @@ window.pbBlocks = (() => {
       ],
       previousStatement: null,
       nextStatement: null,
-      colour: COLORS.table,
+      colour: roleOf('pb_table'),
     },
     {
       type: 'pb_data',
@@ -243,7 +230,7 @@ window.pbBlocks = (() => {
       ],
       previousStatement: null,
       nextStatement: null,
-      colour: COLORS.data,
+      colour: roleOf('pb_data'),
       tooltip: 'Data value: right-click → Edit text',
     },
     {
@@ -252,7 +239,7 @@ window.pbBlocks = (() => {
       args0: [{ type: 'field_label_serializable', name: 'PREVIEW', text: '// code' }],
       previousStatement: null,
       nextStatement: null,
-      colour: COLORS.code,
+      colour: roleOf('pb_code'),
       tooltip: 'Custom code, kept exactly: right-click → Edit text',
     },
   ];
@@ -409,7 +396,7 @@ window.pbBlocks = (() => {
   const svg = (body) =>
     `data:image/svg+xml;utf8,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16">${body}</svg>`)}`;
   const PLUS_SVG = svg(
-    '<circle cx="8" cy="8" r="7" fill="#fff" opacity=".85"/><path d="M8 4v8M4 8h8" stroke="#2e7d32" stroke-width="2"/>',
+    `<circle cx="8" cy="8" r="7" fill="${role('mark-ink')}" opacity=".85"/><path d="M8 4v8M4 8h8" stroke="${role('add')}" stroke-width="2"/>`,
   );
 
   /** The template text a slot's block holds: a pill, or a position / reach-into block around one. */
@@ -606,7 +593,7 @@ window.pbBlocks = (() => {
     init() {
       this.setPreviousStatement(true);
       this.setNextStatement(true);
-      this.setColour('#8d6e63');
+      this.setColour(roleOf('pb_lock'));
       this.setTooltip(
         'A lock around steps: everyone who works out the same key shares one pool. Slots: how many at once (1: one at a time); gap: at least this many ms between two entries; weight: how many slots these steps take.',
       );
@@ -630,7 +617,7 @@ window.pbBlocks = (() => {
     init() {
       this.setPreviousStatement(true);
       this.setNextStatement(true);
-      this.setColour(COLORS.log);
+      this.setColour(roleOf('pb_screen'));
       this.setTooltip(
         'A screen: the steps inside are written against a picture of the page. Each step must still act on the element it was written against; "layout" also checks where, "looks" also how the page looks. The first run records the picture.',
       );
@@ -684,7 +671,7 @@ window.pbBlocks = (() => {
     init() {
       this.setPreviousStatement(true);
       this.setNextStatement(true);
-      this.setColour(COLORS.loop);
+      this.setColour(roleOf('pb_repeat'));
       this.setTooltip(
         'Repeat the steps inside: a number of times (counted down, it ends at zero), or while / until a condition holds. ' +
           'Checked at the top, before each pass, or at the bottom, after each pass (so the steps run once first). ' +
@@ -788,7 +775,7 @@ window.pbBlocks = (() => {
     init() {
       this.setPreviousStatement(true);
       this.setNextStatement(true);
-      this.setColour(COLORS.call);
+      this.setColour(roleOf('pb_run'));
       this.setTooltip(
         'Run a flow (by its name, wherever it is defined, or a path: flows/x.ts > Name), a test (tests/a.spec.ts > its title, as its own run), ' +
           'or a service call (from calls/). It waits until it is done unless it runs in the background. ' +
@@ -870,7 +857,7 @@ window.pbBlocks = (() => {
       this.params_ = null;
       this.setPreviousStatement(true);
       this.setNextStatement(true);
-      this.setColour(COLORS.call);
+      this.setColour(roleOf('pb_call'));
       this.setInputsInline(true);
       this.setTooltip('Run a function or flow with its arguments (right-click: open the definition)');
       this.updateShape_('flow', 'page', '');
@@ -958,9 +945,6 @@ window.pbBlocks = (() => {
   // variant is the same: a name, its parts (its find rule, a reference, when or unless it applies)
   // and its own variants. A part is added from the type's or variant's right-click menu, which
   // offers only the parts not there yet, and taken off with Delete. A query part holds query blocks.
-  const DEF_COLOUR = '#7a5c2e';
-  const VARIANT_COLOUR = '#9a7a44';
-  const PART_COLOUR = '#8c6d3f';
   /**
    * The parts of a type or a variant, and of a value type: the program's own tables (TYPE_PARTS in
    * src/describe/typeparts.ts, VALUE_PARTS in src/lexicon/valueparts.ts), read from the schema. Each
@@ -1042,7 +1026,7 @@ window.pbBlocks = (() => {
     init() {
       this.setPreviousStatement(true, 'pb_part');
       this.setNextStatement(true, 'pb_part');
-      this.setColour(PART_COLOUR);
+      this.setColour(role('definition-part'));
       this.setInputsInline(true);
       this.setTooltip(`${p.label}${p.after ? ` … ${p.after}` : ''} (${p.key})`);
       const row = this.appendDummyInput('ROW').appendField(p.label);
@@ -1119,7 +1103,7 @@ window.pbBlocks = (() => {
   }
   B.Blocks.pb_valuetypedef = {
     init() {
-      this.setColour('#5b7a8c');
+      this.setColour(role('value-type'));
       this.setTooltip(
         'A value type: how a value of it is found in text and checked, and what it is a variant of. How it reads, writes and compares values is code, listed here read only.',
       );
@@ -1142,7 +1126,7 @@ window.pbBlocks = (() => {
     init() {
       this.setPreviousStatement(true, 'pb_wayline');
       this.setNextStatement(true, 'pb_wayline');
-      this.setColour(140);
+      this.setColour(role('verb-way'));
       this.appendDummyInput().appendField(new B.FieldTextInput('click it'), 'S');
       this.setTooltip(
         'A step: "it" is the element, {{value}} what the step typed or chose; "run <key>" runs a flow; "usual" does it the usual way. Read by the grammar when saved.',
@@ -1154,7 +1138,7 @@ window.pbBlocks = (() => {
     init() {
       this.setPreviousStatement(true, 'pb_part');
       this.setNextStatement(true, 'pb_part');
-      this.setColour('#8a8f9c');
+      this.setColour(role('definition-line'));
       this.appendDummyInput()
         .appendField('kept as it is:')
         .appendField(new B.FieldLabel(''), 'K')
@@ -1164,7 +1148,7 @@ window.pbBlocks = (() => {
   };
   B.Blocks.pb_typedef = {
     init() {
-      this.setColour(DEF_COLOUR);
+      this.setColour(role('definition'));
       this.setTooltip(
         'An element type: its parts (right-click › Add a part…) and its variants. Saved whole; checked so every type still resolves and every verb line reads.',
       );
@@ -1198,7 +1182,7 @@ window.pbBlocks = (() => {
   // file is where it changes.
   B.Blocks.pb_defentry = {
     init() {
-      this.setColour('#6b6f7b');
+      this.setColour(role('definition-entry'));
       this.setTooltip('A definition: what it is and where it is defined. It changes in its file.');
       this.appendDummyInput('T')
         .appendField(new B.FieldLabel(''), 'KIND')
@@ -1212,7 +1196,7 @@ window.pbBlocks = (() => {
   };
   B.Blocks.pb_variant = {
     init() {
-      this.setColour(VARIANT_COLOUR);
+      this.setColour(role('variant'));
       this.setTooltip(
         'A variant: accepted wherever its type is, and only stricter. Its find rule tells its elements; every other part it has is its own for them.',
       );
@@ -1255,7 +1239,7 @@ window.pbBlocks = (() => {
   // parked: kept in the file at its top level inside parked(...), drawn greyed, never run.
   B.Blocks.pb_file = {
     init() {
-      this.setColour('#4b5563');
+      this.setColour(role('file-root'));
       this.setTooltip(
         "A file's setup: everything it holds outside its tests (hooks, code, groups), each test one locked line. The root of this work area; it is not written into the file.",
       );
@@ -1269,7 +1253,7 @@ window.pbBlocks = (() => {
   // A root that holds steps and is never saved: the scratch area.
   B.Blocks.pb_holder = {
     init() {
-      this.setColour('#4b5563');
+      this.setColour(role('file-root'));
       this.setTooltip('The root of this work area: what it says is what the steps inside belong to.');
       this.appendDummyInput('T').appendField(new B.FieldLabel(''), 'LABEL');
       this.appendStatementInput('BODY').setCheck(null);
@@ -1280,7 +1264,7 @@ window.pbBlocks = (() => {
   // line per entry; a click on an entry opens it.
   B.Blocks.pb_collection = {
     init() {
-      this.setColour('#6b6f7b');
+      this.setColour(role('definition-entry'));
       this.setTooltip(
         "A profile's collection of definitions: one line per entry. Click an entry to open it.",
       );
@@ -1291,7 +1275,7 @@ window.pbBlocks = (() => {
   };
   B.Blocks.pb_defline = {
     init() {
-      this.setColour('#8a8f9c');
+      this.setColour(role('definition-line'));
       this.appendDummyInput('T')
         .appendField(new B.FieldLabel(''), 'KIND')
         .appendField(new B.FieldLabel(''), 'KEY')
@@ -1305,7 +1289,7 @@ window.pbBlocks = (() => {
   // A query builder's root: the query is the one block in its slot.
   B.Blocks.pb_queryroot = {
     init() {
-      this.setColour('#4b5563');
+      this.setColour(role('file-root'));
       this.setTooltip('The query: the one block in its slot is what it finds.');
       this.appendValueInput('QUERY').appendField('the query');
       this.setDeletable(false);
@@ -1407,7 +1391,7 @@ window.pbBlocks = (() => {
   // whole map shows as text, changed in its file. On the defaults block it is locked: copy to change.
   B.Blocks.pb_setting = {
     init() {
-      this.setColour('#6b7280');
+      this.setColour(role('setting'));
       this.appendDummyInput('ROW').appendField(new B.FieldLabel(''), 'KEY');
       this.setPreviousStatement(true, 'pb_setting');
       this.setNextStatement(true, 'pb_setting');
@@ -1455,7 +1439,7 @@ window.pbBlocks = (() => {
   // A step held by a hook or a trigger: the sentence it runs.
   B.Blocks.pb_heldstep = {
     init() {
-      this.setColour(210);
+      this.setColour(role('held-step'));
       this.appendDummyInput().appendField('do').appendField(new B.FieldTextInput(''), 'SENTENCE');
       this.setPreviousStatement(true, 'pb_heldstep');
       this.setTooltip('The step this runs: a sentence like any step.');
@@ -1468,7 +1452,7 @@ window.pbBlocks = (() => {
   ])
     B.Blocks[type] = {
       init() {
-        this.setColour(type === 'pb_hook' ? '#8a6d3b' : '#7a4f8a');
+        this.setColour(role(type === 'pb_hook' ? 'hook' : 'whenever'));
         this.appendDummyInput('HEAD')
           .appendField(what)
           .appendField(new B.FieldLabel(''), 'NAME')
@@ -1487,12 +1471,12 @@ window.pbBlocks = (() => {
   // line, view only; a value is changed by copying it to the root profile (or playwright.config.ts).
   B.Blocks.pb_defaults = {
     init() {
-      this.setColour('#4b5060');
+      this.setColour(role('defaults'));
       this.setTooltip(
         "PlayBlocks' defaults, Playwright's included: view only. Right-click a value to copy it to the root profile (or playwright.config.ts) and change it there.",
       );
       const caret = (open) =>
-        `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12"><path d="${open ? 'M1 3h10L6 9z' : 'M3 1v10l6-5z'}" fill="#fff"/></svg>`)}`;
+        `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12"><path d="${open ? 'M1 3h10L6 9z' : 'M3 1v10l6-5z'}" fill="${role('mark-ink')}"/></svg>`)}`;
       this.caret_ = caret;
       this.appendDummyInput('T')
         .appendField(
@@ -1533,7 +1517,7 @@ window.pbBlocks = (() => {
   };
   B.Blocks.pb_whenever = {
     init() {
-      this.setColour('#7a4f8a');
+      this.setColour(roleOf('pb_whenever'));
       this.setTooltip(
         'Whenever: one row per trigger, each its condition and the one step it runs, at the next safe point. The steps inside are where the triggers are watched; outside them they are not.',
       );
@@ -1607,14 +1591,14 @@ window.pbBlocks = (() => {
 
   B.Blocks.pb_master = {
     init() {
-      this.setColour('#5b5f6b');
+      this.setColour(role('master'));
       this.setTooltip(
         "The master block, the root profile (profiles/default/profile.ts): Playwright's config on top (constants, read once before any test), PlayBlocks' settings in the header, and every test and flow inside, inheriting from it.",
       );
       // In the main canvas it frames the open test (Dan, t223u: no dialog, no separate workspace): a
       // slim header line by default; the caret opens the Playwright slot and the settings in place.
       const caret = (open) =>
-        `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12"><path d="${open ? 'M1 3h10L6 9z' : 'M3 1v10l6-5z'}" fill="#fff"/></svg>`)}`;
+        `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12"><path d="${open ? 'M1 3h10L6 9z' : 'M3 1v10l6-5z'}" fill="${role('mark-ink')}"/></svg>`)}`;
       this.caret_ = caret;
       this.appendDummyInput('T')
         .appendField(
@@ -1642,7 +1626,7 @@ window.pbBlocks = (() => {
   };
   B.Blocks.pb_pwconfig = {
     init() {
-      this.setColour('#2e7d6b');
+      this.setColour(role('playwright-options'));
       this.setPreviousStatement(true, 'pwconfig');
       this.setTooltip(
         'playwright.config.ts, as Playwright reads it. Plain values are fields that rewrite the file in place (its layout and comments kept); anything worked out in code opens as text. Never overridden by a step or a flow.',
@@ -1701,7 +1685,7 @@ window.pbBlocks = (() => {
         );
       this.setInputsInline(true);
       this.setOutput(true, 'Pill');
-      this.setColour(PILL_COLORS.function);
+      this.setColour(role('value-function'));
       this.setTooltip(
         'Pick a position from every match: 2, a list (1,3), a range (3-7) or a mix, counted from 1',
       );
@@ -1713,7 +1697,7 @@ window.pbBlocks = (() => {
       this.appendDummyInput().appendField(').').appendField(new B.FieldTextInput('name'), 'PATH');
       this.setInputsInline(true);
       this.setOutput(true, 'Pill');
-      this.setColour(PILL_COLORS.function);
+      this.setColour(role('value-function'));
       this.setTooltip('Reach into the result: a path after it, like (users[role="admin"])[0].addr.city');
     },
   };
@@ -2463,25 +2447,8 @@ window.pbBlocks = (() => {
   // ---- data pills ----
   // Compact by default and read like the text; colour says the type. Clicking opens the pill
   // editor (type, layers, how it comes back, and the data it points to).
-  const PILL_COLORS = {
-    grey: '#9e9e9e',
-    text: 160,
-    number: 210,
-    bool: 20,
-    empty: 0,
-    list: 180,
-    object: 290,
-    reference: 260,
-    pinned: 320,
-    function: 30,
-    reserved: '#3fb6a8',
-    // Tagged literals: raw as written, mask hidden, any other tag.
-    raw: '#78909c',
-    mask: '#455a64',
-    tagged: '#607d8b',
-    slot: '#8d6e63',
-    bad: '#d32f2f',
-  };
+  /** A pill's colour: the role of its family (the template module's `look`). */
+  const pillColour = (family) => role(`value-${family}`);
   /** The pill's family (kept for older callers): text, number, reference, ... */
   function pillKind(t) {
     const fam = window.pbPills.look(t).family;
@@ -2492,7 +2459,7 @@ window.pbBlocks = (() => {
       this.text_ = '';
       this.appendDummyInput().appendField(new B.FieldLabelSerializable('""'), 'LABEL');
       this.setOutput(true, 'Pill');
-      this.setColour(PILL_COLORS.grey);
+      this.setColour(pillColour('grey'));
     },
     saveExtraState() {
       return { text: this.text_, ...(this.hint_ ? { hint: this.hint_ } : {}) };
@@ -2513,7 +2480,7 @@ window.pbBlocks = (() => {
       if (st.dash) path.setAttribute('stroke-dasharray', st.dash);
       else path.removeAttribute('stroke-dasharray');
       path.setAttribute('stroke-width', String(st.width));
-      if (this.style_ && this.style_ !== 'normal') path.setAttribute('stroke', '#f5e9c8');
+      if (this.style_ && this.style_ !== 'normal') path.setAttribute('stroke', role('value-styled-edge'));
       path.setAttribute('data-pb-style', this.style_ ?? 'normal');
     },
     render(...args) {
@@ -2530,7 +2497,7 @@ window.pbBlocks = (() => {
       const sl = this.slot_;
       this.kind_ = 'slot';
       this.style_ = 'normal';
-      this.setColour(PILL_COLORS.slot);
+      this.setColour(pillColour('slot'));
       const name = `${sl.category ? `${sl.category}: ` : ''}${sl.raw}`;
       const seen = this.lastSeen_;
       const label = seen !== undefined ? `${name} · last seen ${JSON.stringify(seen)}` : `‹${name}›`;
@@ -2541,7 +2508,7 @@ window.pbBlocks = (() => {
       this.setTooltip(this.tip_);
       const path = this.pathObject?.svgPath;
       path?.setAttribute('stroke-dasharray', '4 3');
-      path?.setAttribute('stroke', '#f5e9c8');
+      path?.setAttribute('stroke', role('value-styled-edge'));
       this.getSvgRoot?.()?.classList.add('pb-slot');
     },
     /** Log view: show the value this pill resolved to in the last run (or undefined to show the template). */
@@ -2569,10 +2536,10 @@ window.pbBlocks = (() => {
     setProblem_(problem) {
       this.problem_ = problem || '';
       if (problem) {
-        this.setColour(PILL_COLORS.bad);
+        this.setColour(pillColour('bad'));
         this.setWarningText?.(problem);
       } else {
-        this.setColour(PILL_COLORS[window.pbPills.look(this.text_).family]);
+        this.setColour(pillColour(window.pbPills.look(this.text_).family));
         this.setWarningText?.(null);
       }
     },
@@ -2586,7 +2553,7 @@ window.pbBlocks = (() => {
       }
       const look = window.pbPills.look(t);
       this.kind_ = look.family === 'grey' ? 'text' : look.family;
-      this.setColour(PILL_COLORS[look.family]);
+      this.setColour(pillColour(look.family));
       // Where the value comes from and whether it can change (the value-style dictionary).
       this.style_ = this.hint_ ?? window.pbPills.styleOf(t);
       const st = window.pbPills.STYLES[this.style_] ?? window.pbPills.STYLES.normal;
@@ -2609,7 +2576,6 @@ window.pbBlocks = (() => {
   // ---- query blocks ----
   // A query is built from blocks: operands, AND/OR groups (a nested block is a group, so no
   // parentheses are typed), NOT, and "inside" stages. The blocks write the same text query.
-  const Q_COLOR = 200;
   /** The kinds of query operand, from the library's one table (phrases.schema). */
   const KINDS = () =>
     (schema().queryOperands ?? []).map((k) => ({ ...k, re: new RegExp(k.pattern, k.flags) }));
@@ -2695,13 +2661,13 @@ window.pbBlocks = (() => {
         .appendField(new B.FieldTextInput('the "Save" Button'), 'TEXT')
         .appendField(new B.FieldLabelSerializable(''), 'COUNT');
       this.setOutput(true, 'Q');
-      this.setColour(Q_COLOR);
+      this.setColour(role('query'));
       this.setTooltip(
         'One kind of element test: a description, role=, text=, css=, XPath, colours, an image, or a named selector',
       );
     },
   };
-  const group = (word, colour) => ({
+  const group = (word, colourRole) => ({
     onchange: keepInQuery,
     customContextMenu(options) {
       queryMenu(this, options);
@@ -2709,7 +2675,7 @@ window.pbBlocks = (() => {
     init() {
       this.count_ = 2;
       this.setOutput(true, 'Q');
-      this.setColour(colour);
+      this.setColour(role(colourRole));
       this.setInputsInline(false);
       this.updateShape_();
     },
@@ -2732,8 +2698,8 @@ window.pbBlocks = (() => {
       }
     },
   });
-  B.Blocks.q_and = group('AND', 120);
-  B.Blocks.q_or = group('OR', 60);
+  B.Blocks.q_and = group('AND', 'query-all');
+  B.Blocks.q_or = group('OR', 'query-any');
   B.Blocks.q_not = {
     onchange: keepInQuery,
     customContextMenu(options) {
@@ -2745,7 +2711,7 @@ window.pbBlocks = (() => {
         .appendField('NOT')
         .appendField(new B.FieldLabelSerializable(''), 'COUNT');
       this.setOutput(true, 'Q');
-      this.setColour(0);
+      this.setColour(role('query-not'));
     },
   };
   B.Blocks.q_within = {
@@ -2760,7 +2726,7 @@ window.pbBlocks = (() => {
         .appendField(new B.FieldLabelSerializable(''), 'COUNT');
       this.appendValueInput('INNER').setCheck('Q').appendField('find');
       this.setOutput(true, 'Q');
-      this.setColour(270);
+      this.setColour(role('query-inside'));
     },
   };
 

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { join, sep } from 'node:path';
 import { test } from 'node:test';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -7,7 +7,14 @@ import { tmpdir } from 'node:os';
 import { checkBoundaries, sharedUtilitiesPage } from './check-boundaries.ts';
 import { unusedExports } from './check-exports.ts';
 import { checkLicenses, licenseAllowed } from './check-licenses.ts';
-import { grammarWordKinds, pageWordLists } from './check-page-words.ts';
+import {
+  colourValuesIn,
+  grammarWordKinds,
+  pageCopies,
+  pageWordLists,
+  servedCopiesIn,
+  servedTables,
+} from './check-page-words.ts';
 import { testOnlyFile, testOnlyImports, unitTestsNeedingTheBuild } from './check-pack.ts';
 import { stepEngine } from '../src/steps/index.ts';
 
@@ -98,6 +105,87 @@ test("page-words check: the words are the program's own, by kind, without type n
   // A form that is not the key counts too: the filter form of a claim verb, the plural of a unit.
   for (const f of engine.compiled.forms.filter((x) => x.kind === 'claimverb' || x.kind === 'unit'))
     assert.ok(words.get(f.text)?.has(f.kind), f.text);
+});
+
+test('page-words check: a colour value in a page script fails, in every form one is written', () => {
+  const scratch = [
+    "const a = '#5b80a5';",
+    'const b = `<path fill="#fff"/>`;',
+    "const c = 'rgb(0 0 0 / 35%)';",
+    'block.setColour(210);',
+    'const d = { colour: 330 };',
+    'const e = `<rect fill="white"/>`;',
+    "const f = { stroke: 'red' };",
+    "el.setAttribute('fill', 'black');",
+    "el.style.color = 'teal';",
+  ].join('\n');
+  const found = colourValuesIn('src/demo/site/paint.js', scratch).map((f) => `${f.line}: ${f.what}`);
+  assert.deepEqual(found, [
+    '1: the colour #5b80a5',
+    '2: the colour #fff',
+    '3: the colour function rgb(…)',
+    '6: the colour "white" for fill',
+    '4: the Blockly hue 210',
+    '5: the Blockly hue 330 for colour',
+    '7: the colour "red" for stroke',
+    '8: the colour "black" for fill',
+    '9: the colour "teal" for color',
+  ]);
+  // What is not a colour: a selector, a role read from the role sheet, a colour place given none.
+  const clean = [
+    "$('#add').hidden = true;",
+    "$('#def-title').textContent = '';",
+    "block.setColour(window.pbRole('test'));",
+    'const g = `<stop style="stop-color: var(--role-run-sweep)"/>`;',
+    "const h = { fill: 'none' };",
+  ].join('\n');
+  assert.deepEqual(colourValuesIn('src/demo/site/clean.js', clean), []);
+});
+
+test('page-words check: a table the program serves, put back in a page script, fails', () => {
+  const served = servedTables();
+  assert.ok(served.names.has('pbCommands') && served.names.has('pbBlockCatalog'), [...served.names].join());
+  const scratch = [
+    "window.pbCommands = [{ id: 'file.save', title: 'Save' }];",
+    "const MENU = [C('file.save', 'Save'), C('view.chat', 'Chat')];",
+    "const KEYS = { 'file.save': 'Ctrl+S', 'search.focus': 'Ctrl+K' };",
+    "const help = 'A test: its steps run in a fresh browser.';",
+    'globalThis.pbStyleDictionary = {};',
+  ].join('\n');
+  const found = servedCopiesIn('src/demo/site/copy.js', scratch, served).map((f) => `${f.line}: ${f.what}`);
+  assert.deepEqual(found, [
+    '4: the text of a served row ("A test: its steps run in a fresh browser…")',
+    '1: pbCommands, a table the program serves',
+    '2: an array of 2 command ids (file.save, view.chat)',
+    '3: the keys of an object: 2 command ids (file.save, search.focus)',
+    '5: pbStyleDictionary, a table the program serves',
+  ]);
+  // One command named alone is a script using it, not a copy of the table.
+  assert.deepEqual(servedCopiesIn('src/demo/site/one.js', "run('file.save');", served), []);
+});
+
+test('page-words check: the page scripts under the repository hold no colour and no served table, and the list of scripts still to move only shrinks', () => {
+  const root = join(import.meta.dirname, '..');
+  assert.deepEqual(pageCopies(root), []);
+  const dir = mkdtempSync(join(tmpdir(), 'pb-paint-'));
+  try {
+    mkdirSync(join(dir, 'src', 'demo', 'site'), { recursive: true });
+    execFileSync('git', ['init', '-q'], { cwd: dir });
+    writeFileSync(join(dir, 'src', 'demo', 'site', 'paint.js'), "const a = '#5b80a5';\n");
+    writeFileSync(join(dir, 'src', 'demo', 'site', 'moved.js'), 'const a = 1;\n');
+    const found = pageCopies(dir, servedTables(), ['src/demo/site/moved.js']).map(
+      (f) => `${f.file}:${f.line}: ${f.what}`,
+    );
+    assert.deepEqual(found, [
+      'src/demo/site/moved.js:1: no colour value any more: take it off COLOURS_TO_MOVE and its open item',
+      'src/demo/site/paint.js:1: the colour #5b80a5',
+    ]);
+    const r = spawnSync(process.execPath, [join(import.meta.dirname, 'check-page-words.ts'), dir]);
+    assert.equal(r.status, 1);
+    assert.match(String(r.stderr), /paint\.js:1: the colour #5b80a5/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 test('license expressions', () => {

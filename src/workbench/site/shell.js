@@ -1,6 +1,6 @@
 /* The Workbench shell (GUI plan W1): four panels (Explorer, Canvas, Profile, Chat) with
    splitters, collapse to a rail, a remembered layout, the menu bar and command palette over the
-   one command registry (commands.js), light, dark and system themes, density, the keyboard map,
+   one command registry (the program's commands, `pbCommands`), light, dark and system themes, density, the keyboard map,
    and `reveal()`, which opens whatever menu, tab, mode or panel holds an element. The layout lives
    in this browser only (principle 17: nothing here is written into the project); `wb.layout`
    reads and sets the same state, so an agent can arrange the window it shares with a person. */

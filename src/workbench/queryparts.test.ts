@@ -42,7 +42,7 @@ test('every query block uses it', () => {
     'q_within = {\n    onchange: keepInQuery',
   ])
     assert.ok(js.includes(b), b);
-  assert.match(js, /const group = \(word, colour\) => \(\{\n {4}onchange: keepInQuery/);
+  assert.match(js, /const group = \(word, colourRole\) => \(\{\n {4}onchange: keepInQuery/);
 });
 
 // Locally run e2e (canvasclean, 1 in 3 runs): a read right after the query was built found a part

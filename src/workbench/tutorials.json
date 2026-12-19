@@ -1,0 +1,167 @@
+{
+  "workbench": {
+    "id": "workbench",
+    "kind": "workbench",
+    "title": "Build your first test: one click step",
+    "steps": [
+      {
+        "title": "The top bar",
+        "text": "File, View, Run and Settings hold every command. The search box finds tests, flows, data and definitions (type > for commands). The chip says who drives: you, or an agent.",
+        "target": "#topbar"
+      },
+      {
+        "title": "The Explorer",
+        "text": "On the left, what you work on, one kind per tab, each a tree: \"Tests\" lists your test files, each with the tests in it, and the suites (with \"New test\" at the top). \"Flows\" lists the flow files, each with its flows. \"Data\" lists your data folders and files; one opens in the data editor. \"Files\" is every file of the project, as on disk. The \"«\" collapses the Explorer; the \"»\" on the rail it leaves brings it back.",
+        "target": "#explorer-modes"
+      },
+      {
+        "title": "A scratch area",
+        "text": "Open the scratch area: Help ▸ Scratch area. Nothing you do there is saved into your project.",
+        "target": "#menu-help",
+        "until": {
+          "selector": "#scratch-panel.on"
+        }
+      },
+      {
+        "title": "The canvas",
+        "show": ["#tabs"],
+        "text": "The middle is the canvas. Everything you open there is a tab above it: a test, a flow, a data branch, this scratch area (a dot means unsaved edits; ✕ closes it). An open test has four views above it, one at a time: Text, Blocks, Picture (the page each step acted on in the last run) and Code.",
+        "target": "#scratch-panel"
+      },
+      {
+        "title": "Add a step",
+        "text": "In the profile on the right, open Blocks › \"Build a step\" and drag the first block, \"step\", into the \"Scratch area\" block, where the steps tried live.",
+        "target": "#profile-editor",
+        "until": {
+          "scratchBlock": "pb_line"
+        }
+      },
+      {
+        "title": "A click",
+        "text": "The step clicks the \"Save\" Button. Its thing is one blue-edged block: \"the\", the name in quotes, and its type (Button, Link, Field…). Click its name to change it; right-click the thing to clip on a position or \"in …\".",
+        "target": "#scratch-panel",
+        "until": {
+          "scratchSentence": "^click\\b"
+        }
+      },
+      {
+        "title": "Try it on a page",
+        "text": "With a page open (View ▸ Page and Record), \"Try on the page\" runs the step there. Without one, the step is still checked as you write it.",
+        "target": "#scratch-try"
+      },
+      {
+        "title": "The profile",
+        "text": "On the right is the profile: everything you can use, in one tree (blocks, verbs, element types, settings …), each drawn as its block. Drag one onto the canvas; hover it to see its forms; right-click it to edit, override, copy, switch off or see examples. The search box on top finds anything in it. What you select is explained under the tree.",
+        "target": "#profile-editor"
+      },
+      {
+        "title": "Done",
+        "text": "That is a whole step. Put it inside a test (File ▸ open a test, or the test block) to keep it. Right-click any block and pick \"Show me how\" for its own short tutorial.",
+        "target": "#topbar"
+      }
+    ]
+  },
+  "try": {
+    "pb_line": "It starts as a click on a \"Save\" Button. Drop an action, a check or an if into the empty slot at its end, or right-click it to add one.",
+    "sb_query": "Right-click it to clip on a position (2nd), a name, or a part such as \"in the Orders Table\"; with parts on, it folds into one pill: click to open it.",
+    "sb_value": "Click its text and type: \"text\" in quotes, a number, or a {{reference}}.",
+    "sb_do": "Pick the action from its first word; drop a thing or a value into its slots.",
+    "sb_check": "Pick the claim in the middle (is visible, equals, contains …): a claim that compares takes a value on its right.",
+    "sb_if": "Drop it at the end of a step: with nothing after it, it ends in a colon and the steps nested under it run only when it holds. Hover the foot of its C for + else.",
+    "sb_else": "Put it on the line after an if: its nested steps run when the if did not hold.",
+    "sb_within": "Name a thing to work inside: the rest of the line, or the steps nested under it, act within it.",
+    "pb_test": "Drag a sentence step inside it: a test is a list of steps that runs in a fresh browser.",
+    "pb_describe": "Put two tests inside it: a group of tests shares a name and its settings.",
+    "pb_group": "Put two steps inside it and give it a title: the log shows them as one named step.",
+    "pb_log": "Write a message: the run log shows it, with what the steps inside it did.",
+    "pb_screen": "Name the screen and put steps inside: they act only on that screen.",
+    "pb_lock": "Give the key (a host, a login, the machine) and put steps inside: everyone with the same key takes turns.",
+    "pb_flow": "Give it a name and steps: a flow is a reusable part that tests run by name.",
+    "pb_run": "Pick a flow or a test to run from here; what it gives back can be saved.",
+    "pb_call": "Pick a service from your calls folder: the step calls it and can save what came back.",
+    "pb_repeat": "Set how many times, or until when: the steps inside repeat.",
+    "pb_whenever": "Pick a condition for its row and the step it runs; right-click to add a row. Put steps inside: the triggers are watched only while they run.",
+    "pb_table": "Type a few rows: a table becomes data the steps inside can use row by row.",
+    "pb_data": "Write a small piece of JSON or YAML that the test can refer to by name.",
+    "pb_step": "Type a sentence into it, for example click the \"Save\" Button. The grammar checks the words as you type.",
+    "pb_if": "Write a condition, then the steps to run when it holds (and an else if you want one).",
+    "pb_loop": "Loop over rows or a list: the steps inside run once for each item.",
+    "pb_code": "Plain TypeScript the blocks cannot show as words: it runs as written."
+  },
+  "made": [
+    {
+      "block": "pb_master",
+      "name": "Master block",
+      "steps": [
+        {
+          "title": "The master block",
+          "text": "The master block is the root profile: View ▸ Project overview shows it with every test inside it. Its header holds PlayBlocks' settings and Playwright's options; every test and flow inherits them. A test opened on its own shows only itself.",
+          "target": "#menu-view"
+        },
+        {
+          "title": "Open and close it",
+          "text": "Click the small arrow on the master block to open its settings in place, and again to fold them away. A setting changed there changes it for every test in the project.",
+          "target": "#menu-view"
+        },
+        {
+          "title": "Its options list",
+          "text": "The full list of Playwright options is in the profile on the right: pick Project in the breadcrumb, then \"Playwright config\" in its tree.",
+          "target": "#profile-editor"
+        }
+      ]
+    },
+    {
+      "block": "pb_pwconfig",
+      "name": "Playwright options",
+      "steps": [
+        {
+          "title": "Playwright options",
+          "text": "Inside the master block, the Playwright options are read once before any test runs: the browser, the base address, timeouts. They are constants for the whole run.",
+          "target": "#menu-view"
+        },
+        {
+          "title": "Change one",
+          "text": "In the project overview, change a value in the master block's options row: playwright.config.ts changes the same way. Tests read the new value on their next run.",
+          "target": "#menu-view"
+        }
+      ]
+    },
+    {
+      "block": "pb_typedef",
+      "name": "Element type",
+      "steps": [
+        {
+          "title": "An element type",
+          "text": "An element type says how to find one kind of element on a page (a Button, a Picker). It lives in a profile, or in the project itself, and every step that names the type uses it.",
+          "target": "#profile-editor"
+        },
+        {
+          "title": "Open one as blocks",
+          "text": "In the profile on the right, pick a profile in the breadcrumb and open Things › element types in its tree, then double-click a type: it opens in its own editor as one block, with how it is found and what it keeps.",
+          "target": "#profile-editor"
+        },
+        {
+          "title": "Copy before you change",
+          "text": "A type that comes from another profile or from PlayBlocks is never changed where it comes from: right-click it and choose \"Override here\", and the profile shown gets its own copy to change.",
+          "target": "#profile-editor"
+        }
+      ]
+    },
+    {
+      "block": "pb_variant",
+      "name": "Variant",
+      "steps": [
+        {
+          "title": "A variant",
+          "text": "A variant is another way the same kind of element can look: a Picker that is a dropdown on one screen and a list on another. Variants nest inside their element type.",
+          "target": "#profile-editor"
+        },
+        {
+          "title": "Add one",
+          "text": "In an element type opened as blocks, drag a variant into \"its variants\". Choose \"found by\" with its own rule, or \"uses the find rule of\" another type's variant to share it.",
+          "target": "#profile-editor"
+        }
+      ]
+    }
+  ]
+}

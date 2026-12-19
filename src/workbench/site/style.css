@@ -1211,8 +1211,8 @@ table.launch .tag.from-master {
   background: #3d4659;
 }
 
-/* Full mode and picked blocks (2026-12-04; meanings in styles.js, the style dictionary). */
-/* A parked stack: loose beside the root block, kept in the file, never run (styles.js "parked"). */
+/* Full mode and picked blocks (their meanings: the style dictionary, `wb.styles`). */
+/* A parked stack: loose beside the root block, kept in the file, never run (the style "parked"). */
 g.pb-parked {
   opacity: 0.5;
   filter: grayscale(1);
@@ -2356,7 +2356,7 @@ g.sb-ghost-else:hover image {
   opacity: 0.9;
 }
 
-/* Where a reference's value comes from (the value-style dictionary, pills in styles.js): its chip's
+/* Where a reference's value comes from (the value styles of the style dictionary): its chip's
    outline, and the whole value's when it is fixed when a browser opens. */
 g.sb-chip[data-pb-style="external"] > rect {
   stroke: #f5e9c8 !important;

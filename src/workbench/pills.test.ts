@@ -1,11 +1,13 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import './site/styles.js';
-import './site/pills.js';
-
-// The page loads the template module's reader as window.pbRef; here it is imported.
-(globalThis as unknown as { pbRef: unknown }).pbRef = reference;
 import { reference, resolve } from '../template/index.ts';
+import { styleDictionary } from './tables.ts';
+
+// The page is served the style dictionary and loads the template module's reader as window.pbRef;
+// here both are set before the page script runs.
+Object.assign(globalThis, { pbStyleDictionary: styleDictionary(), pbRef: reference });
+const PAGE_SCRIPT: string = './site/pills.js';
+await import(PAGE_SCRIPT);
 
 type Parts = Record<string, unknown>;
 const P = (

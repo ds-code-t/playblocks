@@ -22,53 +22,39 @@
   // The live dashboard is a page of the same hub.
   $('#dashboard').href = `/dashboard/?t=${window.PB?.token}`;
 
-  // Graphite and amber: the workspace is a dark board the blocks stand out on.
-  const THEME = Blockly.Theme.defineTheme('pb-graphite', {
-    base: Blockly.Themes.Classic,
-    componentStyles: {
-      workspaceBackgroundColour: '#1a1e26',
-      toolboxBackgroundColour: '#151920',
-      toolboxForegroundColour: '#e8ebf1',
-      flyoutBackgroundColour: '#212733',
-      flyoutForegroundColour: '#e8ebf1',
-      flyoutOpacity: 0.97,
-      scrollbarColour: '#4a5366',
-      scrollbarOpacity: 0.7,
-      insertionMarkerColour: '#f5a524',
-      insertionMarkerOpacity: 0.5,
-      cursorColour: '#f5a524',
-      selectedGlowColour: '#f5a524',
-    },
-    fontStyle: { family: 'system-ui, -apple-system, Segoe UI, sans-serif', weight: '500', size: 11 },
-  });
-  // The light theme pair: the same roles on a light board; the shell's theme switch picks one.
-  const LIGHT = Blockly.Theme.defineTheme('pb-paper', {
-    base: Blockly.Themes.Classic,
-    componentStyles: {
-      workspaceBackgroundColour: '#f4f5f7',
-      toolboxBackgroundColour: '#ffffff',
-      toolboxForegroundColour: '#1b1f27',
-      flyoutBackgroundColour: '#ffffff',
-      flyoutForegroundColour: '#1b1f27',
-      flyoutOpacity: 0.97,
-      scrollbarColour: '#aab2c0',
-      scrollbarOpacity: 0.7,
-      insertionMarkerColour: '#b86e00',
-      insertionMarkerOpacity: 0.5,
-      cursorColour: '#b86e00',
-      selectedGlowColour: '#b86e00',
-    },
-    fontStyle: { family: 'system-ui, -apple-system, Segoe UI, sans-serif', weight: '500', size: 11 },
-  });
-  window.pbThemes = { dark: THEME, light: LIGHT };
-  const themeNow = () => (document.documentElement.dataset.theme === 'light' ? LIGHT : THEME);
+  // The board the blocks stand on, in the theme in force: its colours are roles of the role sheet
+  // (roles.css), the dark board by default and the light one with the light theme.
+  const role = (id) => window.pbRole(id);
+  const boards = {};
+  const themeNow = () => {
+    const mode = document.documentElement.dataset.theme === 'light' ? 'light' : 'dark';
+    boards[mode] ??= Blockly.Theme.defineTheme(mode === 'light' ? 'pb-paper' : 'pb-graphite', {
+      base: Blockly.Themes.Classic,
+      componentStyles: {
+        workspaceBackgroundColour: role('board'),
+        toolboxBackgroundColour: role('board-panel'),
+        toolboxForegroundColour: role('board-ink'),
+        flyoutBackgroundColour: role('board-flyout'),
+        flyoutForegroundColour: role('board-ink'),
+        flyoutOpacity: 0.97,
+        scrollbarColour: role('board-scrollbar'),
+        scrollbarOpacity: 0.7,
+        insertionMarkerColour: role('board-mark'),
+        insertionMarkerOpacity: 0.5,
+        cursorColour: role('board-mark'),
+        selectedGlowColour: role('board-mark'),
+      },
+      fontStyle: { family: 'system-ui, -apple-system, Segoe UI, sans-serif', weight: '500', size: 11 },
+    });
+    return boards[mode];
+  };
   // Every work area (the canvas, the definition editor, the scratch area …) takes the theme in force.
   Object.defineProperty(window, 'pbTheme', { get: themeNow, configurable: true });
   // No toolbox: the blocks to drag in are in the profile's tree, the right panel.
   const ws = Blockly.inject('blockly', {
     theme: themeNow(),
     trashcan: true,
-    grid: { spacing: 22, length: 2, colour: '#2b3240', snap: true },
+    grid: { spacing: 22, length: 2, colour: role('board-grid'), snap: true },
     zoom: { controls: true, wheel: true, startScale: 0.9 },
     move: { scrollbars: true, drag: true, wheel: false },
   });

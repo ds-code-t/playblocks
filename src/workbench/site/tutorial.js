@@ -1,4 +1,4 @@
-/* The tutorial runner (GUI plan W14, Dan t220u): plays a predefined tutorial (tutorials.js) in the
+/* The tutorial runner: plays a shipped tutorial (the program serves them, `pbTutorialList`) in the
    Workbench window with no agent driving it. Each step is a card placed beside its target, with the
    target outlined (the in-window highlight and label style; never a modal, Q27), and waits for the
    person: a step with `until` goes on by itself once that is true; Next, Back and Stop are on the
@@ -18,6 +18,11 @@
     <menu><button type="button" id="tutorial-back">Back</button><button type="button" id="tutorial-next">Next</button><button type="button" id="tutorial-stop">Stop</button></menu>`;
   document.body.append(card);
   let run = null; // { id, step }
+  /** The shipped tutorials, as the program serves them. */
+  const tutorials = {
+    all: () => window.pbTutorialList ?? [],
+    get: (id) => (window.pbTutorialList ?? []).find((t) => t.id === id),
+  };
   let timer;
 
   const read = () => {
@@ -32,7 +37,7 @@
       localStorage.setItem(KEY, JSON.stringify(v));
     } catch {}
   };
-  const tut = () => (run ? window.pbTutorials.get(run.id) : null);
+  const tut = () => (run ? tutorials.get(run.id) : null);
 
   /** Whether the step's `until` holds now. */
   function done(s) {
@@ -120,7 +125,7 @@
     card.style.top = `${top}px`;
   }
   function start(id, from = 0) {
-    const t = window.pbTutorials.get(id);
+    const t = tutorials.get(id);
     if (!t) throw new Error(`no tutorial "${id}" (tutorial.list lists them)`);
     run = { id, step: Math.max(0, Math.min(from, t.steps.length - 1)) };
     draw();
@@ -160,7 +165,7 @@
     text.textContent = '';
     const ul = document.createElement('ul');
     ul.className = 'tutorial-list';
-    for (const t of window.pbTutorials.all()) {
+    for (const t of tutorials.all()) {
       const li = document.createElement('li');
       const b = document.createElement('button');
       b.type = 'button';
@@ -176,7 +181,7 @@
     card.hidden = false;
     card.classList.add('listing');
     place(null);
-    return { listed: window.pbTutorials.all().length };
+    return { listed: tutorials.all().length };
   }
   function state() {
     const t = tut();
@@ -211,7 +216,7 @@
   function tutorialFor(block) {
     for (let b = block; b; b = b.getParent?.()) {
       const id = `block:${b.type}`;
-      if (window.pbTutorials.get(id)) return id;
+      if (tutorials.get(id)) return id;
     }
     return null;
   }
@@ -240,7 +245,7 @@
       scopeType: CM.ScopeType.WORKSPACE,
       displayText: () => {
         const b = selectedBlock();
-        return `Show me how: ${window.pbTutorials.get(tutorialFor(b))?.title.replace(/^How the "|" block works$/g, '') ?? ''}`;
+        return `Show me how: ${tutorials.get(tutorialFor(b))?.title.replace(/^How the "|" block works$/g, '') ?? ''}`;
       },
       preconditionFn: () => (tutorialFor(selectedBlock()) ? 'enabled' : 'hidden'),
       callback: () => start(tutorialFor(selectedBlock())),
@@ -257,6 +262,6 @@
   (window.pbGuiHandlers ??= {}).tutorial = drive;
   // A tutorial the person was in when the page reloaded picks up where it was.
   const was = read().current;
-  if (was?.id) setTimeout(() => window.pbTutorials.get(was.id) && start(was.id, was.step), 500);
+  if (was?.id) setTimeout(() => tutorials.get(was.id) && start(was.id, was.step), 500);
   window.pbTutorial = { start, next, back, stop, state, drive, tutorialFor };
 })();

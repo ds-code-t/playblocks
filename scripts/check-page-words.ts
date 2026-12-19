@@ -1,5 +1,5 @@
 // The page-words check (npm run check:page-words): a page script holds no literal list of the
-// grammar's words.
+// grammar's words, no table the program serves the page, and no colour value.
 //
 // A menu, a filter or a pattern in a page script that lists words of the grammar is a second copy
 // of the grammar, and it drifts: a word the grammar gains is missing from it, and a word the grammar
@@ -22,13 +22,24 @@
 // What is not text is not looked at: a name of the code (a property or a method written without
 // quotes) is the script's own, and a comparison or a choice between two strings is logic, not a list.
 //
-// Usage: node scripts/check-page-words.ts [root]. Exits non-zero and lists each list it found.
+// The Workbench's own tables (its blocks, styles, commands and tutorials) are the program's, served
+// to the page as `tables.js` (src/workbench/tables.ts). A page script that sets one of the names
+// that script sets, lists two or more commands by their ids, or holds the text of a row of a served
+// table (a block's help, a style's meaning, a tutorial's step …) keeps a copy of it, and fails.
+//
+// Meaning, not paint: the program names the colour roles and the role sheet (roles.css) holds the
+// colour of each. A colour value in a page script fails: a hex colour (`#5b80a5`, `#fff`), a colour
+// function (`rgb(…)`, `hsl(…)` …), a Blockly hue (`setColour(210)`, `colour: 210`), and a colour
+// named where a colour goes (`fill="white"`, `{ stroke: 'red' }`).
+//
+// Usage: node scripts/check-page-words.ts [root]. Exits non-zero and lists each copy it found.
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import ts from 'typescript';
 import { stepEngine } from '../src/steps/index.ts';
+import { pageTables } from '../src/workbench/tables.ts';
 
 /** One list of the grammar's words in a page script. */
 interface WordList {
@@ -199,18 +210,241 @@ export function pageWordLists(root: string, words = grammarWordKinds()): WordLis
   return pageScripts(root).flatMap((f) => wordListsIn(f, readFileSync(join(root, f), 'utf8'), words));
 }
 
+/** One colour value, or one copy of a served table, in a page script. */
+interface Found {
+  file: string;
+  line: number;
+  what: string;
+}
+
+/**
+ * Page scripts whose colours are still to move to the role sheet, each an open item in
+ * docs/open-items.md ("Bugs"). The check fails when one of them holds no colour any more, so this
+ * list only shrinks.
+ */
+const COLOURS_TO_MOVE = ['src/workbench/site/sentence.js', 'src/workbench/site/picture.js'];
+
+/** A hex colour: six or eight digits, or three or four that are not a word (`#fff`, `#0af`, not `#add`). */
+const HEX = /#([0-9a-f]{8}|[0-9a-f]{6}|[0-9a-f]{3,4})(?![\w-])/gi;
+const isHexColour = (digits: string): boolean =>
+  digits.length >= 6 || /\d/.test(digits) || new Set(digits.toLowerCase()).size === 1;
+const COLOUR_FUNCTION = /\b(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch)\(/gi;
+/** A colour named where a colour goes, in text: an attribute or a style property. */
+const NAMED_IN_TEXT =
+  /(?:^|[\s;{"'])(fill|stroke|stop-color|flood-color|lighting-color|color|background(?:-color)?|(?:border|outline)(?:-[a-z]+)?-color)\s*[:=]\s*["']?([a-z]+)\b/gi;
+/** The properties and attributes whose value is a colour, as code names them. */
+const COLOUR_NAMES = new Set([
+  'fill',
+  'stroke',
+  'stop-color',
+  'color',
+  'background',
+  'backgroundColor',
+  'background-color',
+  'borderColor',
+  'outlineColor',
+]);
+/** Values a colour place takes that are not a colour of their own. */
+const NOT_A_COLOUR = new Set([
+  'none',
+  'currentcolor',
+  'transparent',
+  'inherit',
+  'initial',
+  'unset',
+  'var',
+  'url',
+  'auto',
+]);
+const isNamedColour = (v: string): boolean => /^[a-z]+$/i.test(v) && !NOT_A_COLOUR.has(v.toLowerCase());
+
+/** The text pieces of a script's strings and templates, each with where it starts. */
+function texts(sf: ts.SourceFile): { text: string; at: ts.Node }[] {
+  const out: { text: string; at: ts.Node }[] = [];
+  const visit = (n: ts.Node) => {
+    if (
+      ts.isStringLiteral(n) ||
+      ts.isNoSubstitutionTemplateLiteral(n) ||
+      ts.isTemplateHead(n) ||
+      ts.isTemplateMiddle(n) ||
+      ts.isTemplateTail(n)
+    )
+      out.push({ text: n.text, at: n });
+    ts.forEachChild(n, visit);
+  };
+  visit(sf);
+  return out;
+}
+
+const nameOf = (n: ts.PropertyName | ts.Expression): string | undefined =>
+  ts.isIdentifier(n) || ts.isStringLiteral(n) ? n.text : undefined;
+
+/** Every colour value in one page script's text, by the rules above. */
+export function colourValuesIn(file: string, text: string): Found[] {
+  const sf = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.JS);
+  const out: Found[] = [];
+  const at = (n: ts.Node, what: string) =>
+    out.push({ file, line: sf.getLineAndCharacterOfPosition(n.getStart(sf)).line + 1, what });
+  for (const t of texts(sf)) {
+    for (const m of t.text.matchAll(HEX)) if (isHexColour(m[1])) at(t.at, `the colour ${m[0]}`);
+    for (const m of t.text.matchAll(COLOUR_FUNCTION)) at(t.at, `the colour function ${m[0]}…)`);
+    for (const m of t.text.matchAll(NAMED_IN_TEXT))
+      if (isNamedColour(m[2])) at(t.at, `the colour "${m[2]}" for ${m[1]}`);
+  }
+  const visit = (n: ts.Node) => {
+    // A Blockly hue: setColour(210), or a colour property given a number.
+    if (
+      ts.isCallExpression(n) &&
+      ts.isPropertyAccessExpression(n.expression) &&
+      n.expression.name.text === 'setColour' &&
+      n.arguments[0] &&
+      ts.isNumericLiteral(n.arguments[0])
+    )
+      at(n, `the Blockly hue ${n.arguments[0].text}`);
+    if (ts.isPropertyAssignment(n)) {
+      const name = nameOf(n.name);
+      if (name && /colou?r$/i.test(name) && ts.isNumericLiteral(n.initializer))
+        at(n, `the Blockly hue ${n.initializer.text} for ${name}`);
+      // A colour named in code: { fill: 'red' }.
+      if (
+        name &&
+        COLOUR_NAMES.has(name) &&
+        ts.isStringLiteral(n.initializer) &&
+        isNamedColour(n.initializer.text)
+      )
+        at(n, `the colour "${n.initializer.text}" for ${name}`);
+    }
+    // el.setAttribute('fill', 'red'), el.style.color = 'red'.
+    if (
+      ts.isCallExpression(n) &&
+      ts.isPropertyAccessExpression(n.expression) &&
+      n.expression.name.text === 'setAttribute' &&
+      n.arguments.length === 2 &&
+      ts.isStringLiteral(n.arguments[0]) &&
+      COLOUR_NAMES.has(n.arguments[0].text) &&
+      ts.isStringLiteral(n.arguments[1]) &&
+      isNamedColour(n.arguments[1].text)
+    )
+      at(n, `the colour "${n.arguments[1].text}" for ${n.arguments[0].text}`);
+    if (
+      ts.isBinaryExpression(n) &&
+      n.operatorToken.kind === ts.SyntaxKind.EqualsToken &&
+      ts.isPropertyAccessExpression(n.left) &&
+      COLOUR_NAMES.has(n.left.name.text) &&
+      ts.isStringLiteral(n.right) &&
+      isNamedColour(n.right.text)
+    )
+      at(n, `the colour "${n.right.text}" for ${n.left.name.text}`);
+    ts.forEachChild(n, visit);
+  };
+  visit(sf);
+  return out;
+}
+
+/** What the program serves the page: the names `tables.js` sets, the command ids, and the texts of every row. */
+interface ServedTables {
+  names: Set<string>;
+  commands: Set<string>;
+  texts: Set<string>;
+}
+
+/** A text long enough to be a row's own writing, not a word every script may use. */
+const ROW_TEXT = 40;
+
+/** The tables as the program serves them, read from the script it serves. */
+export function servedTables(script = pageTables()): ServedTables {
+  const window: Record<string, unknown> = {};
+  new Function('window', script)(window);
+  const texts = new Set<string>();
+  const walk = (v: unknown) => {
+    if (typeof v === 'string') {
+      if (v.length >= ROW_TEXT) texts.add(v);
+    } else if (Array.isArray(v)) v.forEach(walk);
+    else if (v && typeof v === 'object') Object.values(v).forEach(walk);
+  };
+  walk(window);
+  const commands = (window.pbCommands as { id: string }[] | undefined) ?? [];
+  return { names: new Set(Object.keys(window)), commands: new Set(commands.map((c) => c.id)), texts };
+}
+
+/** Every copy of a served table in one page script's text. */
+export function servedCopiesIn(file: string, text: string, served: ServedTables): Found[] {
+  const sf = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.JS);
+  const out: Found[] = [];
+  const at = (n: ts.Node, what: string) =>
+    out.push({ file, line: sf.getLineAndCharacterOfPosition(n.getStart(sf)).line + 1, what });
+  for (const t of texts(sf))
+    if (served.texts.has(t.text.trim())) at(t.at, `the text of a served row ("${t.text.slice(0, 40)}…")`);
+  const visit = (n: ts.Node) => {
+    // window.pbCommands = …, globalThis.pbCommands = …
+    if (
+      ts.isBinaryExpression(n) &&
+      n.operatorToken.kind === ts.SyntaxKind.EqualsToken &&
+      ts.isPropertyAccessExpression(n.left) &&
+      served.names.has(n.left.name.text)
+    )
+      at(n, `${n.left.name.text}, a table the program serves`);
+    const ids = (list: string[]) => new Set(list.filter((x) => served.commands.has(x)));
+    if (ts.isArrayLiteralExpression(n)) {
+      // An id as an element, or in an element's row: a call's arguments, an object's values.
+      const row = (e: ts.Node): ts.Node[] =>
+        ts.isCallExpression(e)
+          ? [...e.arguments]
+          : ts.isObjectLiteralExpression(e)
+            ? e.properties.flatMap((p) => (ts.isPropertyAssignment(p) ? [p.initializer] : []))
+            : [e];
+      const found = ids(
+        n.elements.flatMap(row).flatMap((e) => (textOf(e) !== undefined ? [textOf(e)!] : [])),
+      );
+      if (found.size > 1) at(n, `an array of ${found.size} command ids (${[...found].join(', ')})`);
+    } else if (ts.isObjectLiteralExpression(n)) {
+      const found = ids(n.properties.flatMap((p) => (p.name && nameOf(p.name) ? [nameOf(p.name)!] : [])));
+      if (found.size > 1)
+        at(n, `the keys of an object: ${found.size} command ids (${[...found].join(', ')})`);
+    }
+    ts.forEachChild(n, visit);
+  };
+  visit(sf);
+  return out;
+}
+
+/** Every colour value and every copy of a served table in the page scripts under root. */
+export function pageCopies(root: string, served = servedTables(), toMove = COLOURS_TO_MOVE): Found[] {
+  const out: Found[] = [];
+  for (const f of pageScripts(root)) {
+    const text = readFileSync(join(root, f), 'utf8');
+    out.push(...servedCopiesIn(f, text, served));
+    const colours = colourValuesIn(f, text);
+    if (!toMove.includes(f)) out.push(...colours);
+    else if (!colours.length)
+      out.push({
+        file: f,
+        line: 1,
+        what: 'no colour value any more: take it off COLOURS_TO_MOVE and its open item',
+      });
+  }
+  return out;
+}
+
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const root = resolve(process.argv[2] ?? join(import.meta.dirname, '..'));
   const found = pageWordLists(root);
-  if (found.length) {
-    for (const l of found)
-      console.error(
-        `  ${l.file}:${l.line}: ${l.how} lists ${l.words.length} ${l.kind} words of the grammar (${l.words.join(', ')})`,
-      );
+  const copies = pageCopies(root);
+  for (const l of found)
+    console.error(
+      `  ${l.file}:${l.line}: ${l.how} lists ${l.words.length} ${l.kind} words of the grammar (${l.words.join(', ')})`,
+    );
+  for (const c of copies) console.error(`  ${c.file}:${c.line}: ${c.what}`);
+  if (found.length)
     console.error(
       `page-words check: ${found.length} list(s) of the grammar's words in page scripts: ask the program for them (phrases.schema)`,
     );
-    process.exit(1);
-  }
-  console.log("page-words check ok: no page script lists the grammar's words");
+  if (copies.length)
+    console.error(
+      `page-words check: ${copies.length} colour value(s) or served table(s) in page scripts: a colour is a role of roles.css (pbRole), a table is served by the program (tables.js)`,
+    );
+  if (found.length || copies.length) process.exit(1);
+  console.log(
+    "page-words check ok: no page script lists the grammar's words, a served table or a colour value",
+  );
 }

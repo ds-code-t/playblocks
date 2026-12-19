@@ -15,12 +15,12 @@ import {
 import { resetCatalog, yaml } from '../data/index.ts';
 import { livePicture } from '../driver-browser/index.ts';
 import type { SNode, Snapshot } from '../snapshot/index.ts';
-import { runInNewContext } from 'node:vm';
 import YAML from 'yaml';
 import { defineOp, type OpContext, type OpDef, type OpTags, PbError, raceSignal } from '../registry/index.ts';
 import { asClaim, stepCalls } from '../spec-steps/index.ts';
 import { CATALOG, type Collab, describeAction, type Placement, type PlacementKind } from './collab.ts';
 import { blockLabel, emitSpec, importedFlows, parseSpec, quote, type SpecModel, stepLists } from './spec.ts';
+import { blockCatalog, styleDictionary } from './tables.ts';
 import {
   blocksDir,
   checkFile,
@@ -2150,34 +2150,11 @@ const wbState = defineOp({
   },
 });
 
-/** The style dictionary (src/workbench/site/styles.js), read by the server as the page reads it. */
-function styleDictionary(): {
-  pills: Record<string, { label: string; help: string }>;
-  blocks: Record<string, { label: string; look: string; help: string }>;
-} {
-  // The page's own file, run in a sandbox of its own: one source for the page and the server.
-  const text = readFileSync(join(import.meta.dirname, 'site', 'styles.js'), 'utf8');
-  const box: { globalThis: { pbStyleDictionary?: ReturnType<typeof styleDictionary> } } = { globalThis: {} };
-  runInNewContext(text, box);
-  return box.globalThis.pbStyleDictionary!;
-}
-
-/** The block catalog (src/workbench/site/blockcatalog.js), read by the server as the page reads it. */
-export function blockCatalog(): {
-  groups: { id: string; name: string }[];
-  blocks: { type: string; name: string; group: string; help: string }[];
-} {
-  const text = readFileSync(join(import.meta.dirname, 'site', 'blockcatalog.js'), 'utf8');
-  const box: { globalThis: { pbBlockCatalog?: ReturnType<typeof blockCatalog> } } = { globalThis: {} };
-  runInNewContext(text, box);
-  return box.globalThis.pbBlockCatalog!;
-}
-
 const wbBlocks = defineOp({
   name: 'wb.blocks',
   group: 'window',
   summary:
-    'The whole blocks the canvas offers, by group (steps, structure, flows and calls, control, values and data, code), each with its plain name and one line of help; a query narrows them',
+    'The whole blocks the canvas offers, by group of the block catalog, each with its plain name, one line of help and its colour role; a query narrows them',
   tags: COLLAB_READ,
   params: {
     q: {
@@ -2231,7 +2208,7 @@ const wbStyles = defineOp({
   name: 'wb.styles',
   group: 'window',
   summary:
-    'The style dictionary: what each visual style in the Workbench blocks means (full-mode outline, picked, whenever rows switched, inherited, the value styles of pills); the block info shows the same entries',
+    'The style dictionary: what each visual style in the Workbench blocks means (full-mode outline, picked, whenever rows switched, inherited, the value styles of pills, the colour roles); the block info shows the same entries',
   tags: COLLAB_READ,
   params: { style: { type: 'string', pos: 0, desc: 'one style by its id' } },
   run(i: { style?: string }) {
@@ -2240,6 +2217,12 @@ const wbStyles = defineOp({
       ...Object.fromEntries(Object.entries(d.blocks).map(([k, v]) => [k, { ...v, on: 'block' }])),
       ...Object.fromEntries(
         Object.entries(d.pills).map(([k, v]) => [k, { label: v.label, help: v.help, on: 'value' }]),
+      ),
+      ...Object.fromEntries(
+        Object.entries(d.roles).map(([k, v]) => [
+          `--role-${k}`,
+          { label: v.label, help: v.about, on: 'colour' },
+        ]),
       ),
     };
     if (i.style) {

@@ -7,8 +7,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { runInNewContext } from 'node:vm';
 import { loadRegistry } from '../cli/index.ts';
-import { blockCatalog } from './ops.ts';
-import { tutorials } from './tutorialops.ts';
+import { blockCatalog, COMMANDS, pageTables, tutorials } from './tables.ts';
 
 const site = (f: string) => readFileSync(join(import.meta.dirname, 'site', f), 'utf8');
 const html = site('index.html');
@@ -46,11 +45,10 @@ test('every block kind in the block catalog has its own mini tutorial; ids are u
         assert.ok(['selector', 'scratchBlock', 'scratchSentence'].includes(k), `${t.id}: until ${k}`);
     }
   }
-  // The page's own copy (tutorials.js with the block catalog in one window) is the same data.
+  // The page is served the same tutorials (tables.js, from the program).
   const w: Record<string, unknown> = {};
-  runInNewContext(site('blockcatalog.js'), { window: w, globalThis: w });
-  runInNewContext(site('tutorials.js'), { window: w, globalThis: w });
-  const page = (w.pbTutorials as { all(): { id: string }[] }).all().map((t) => t.id);
+  runInNewContext(pageTables(), { window: w });
+  const page = (w.pbTutorialList as { id: string }[]).map((t) => t.id);
   assert.deepEqual([...page], ids);
 });
 
@@ -107,22 +105,20 @@ test('the tabs, Explorer modes and the views of a test each carry a plain toolti
 });
 
 test('the Help menu opens the tutorials and the scratch area; its commands name real ops', async () => {
-  const w: { pbCommands?: { id: string; op: string; click?: string }[] } = {};
-  runInNewContext(site('commands.js'), { window: w, globalThis: w });
   const reg = await loadRegistry();
   for (const [id, op, sel] of [
     ['help.tutorial', 'tutorial.start', '#help-tutorial'],
     ['help.tutorials', 'tutorial.list', '#help-tutorials'],
     ['help.scratch', 'scratch.open', '#help-scratch'],
   ]) {
-    const c = w.pbCommands?.find((x) => x.id === id);
+    const c = COMMANDS.find((x) => x.id === id);
     assert.ok(c, id);
     assert.equal(c.op, op);
     assert.equal(c.click, sel);
     assert.ok(reg.get(op), op);
     assert.match(html, new RegExp(`id="${sel.slice(1)}"`));
   }
-  for (const f of ['tutorials.js', 'scratch.js', 'tutorial.js', 'tutorial.css'])
+  for (const f of ['tables.js', 'scratch.js', 'tutorial.js', 'tutorial.css'])
     assert.match(html, new RegExp(f.endsWith('.css') ? `href="${f}"` : `src="${f}"`));
 });
 
@@ -264,7 +260,8 @@ test('Grok r2 (HCR 72): "Show me how" is in every block\'s right-click menu (a p
     clearInterval: () => {},
   });
   const ctx = Object.assign(Object.create(window), { window, document, globalThis: window });
-  for (const f of ['blockcatalog.js', 'tutorials.js', 'tutorial.js']) runInNewContext(site(f), ctx);
+  runInNewContext(pageTables(), ctx);
+  runInNewContext(site('tutorial.js'), ctx);
   const tut = (window as unknown as { pbTutorial: { tutorialFor(b: unknown): string | null } }).pbTutorial;
   (window as unknown as { pbTutorial: { start: unknown } }).pbTutorial.start = (id: string) =>
     started.push(id);

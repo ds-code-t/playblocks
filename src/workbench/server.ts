@@ -13,6 +13,7 @@ import { openWindow } from './window.ts';
 import { Collab } from './collab.ts';
 import { isInside } from './ops.ts';
 import { pageModule } from './libserve.ts';
+import { pageTables } from './tables.ts';
 
 const SITE = join(dirname(import.meta.filename), 'site');
 
@@ -124,6 +125,11 @@ export async function startWorkbench(o: WorkbenchOptions): Promise<Workbench> {
         `<script>window.PB = ${JSON.stringify({ token, surface: o.human ? 'gui-human' : 'gui' })};</script>`,
       );
       res.writeHead(200, { 'content-type': TYPES['.html'], 'cache-control': 'no-store' }).end(html);
+      return true;
+    }
+    // The Workbench's own tables (blocks, styles, commands, tutorials), from the program.
+    if (url.pathname === '/tables.js') {
+      res.writeHead(200, { 'content-type': TYPES['.js'], 'cache-control': 'no-cache' }).end(pageTables());
       return true;
     }
     // The reference reader as browser modules: the pills use the template module itself (libserve.ts).

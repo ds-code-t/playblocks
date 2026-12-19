@@ -1,0 +1,75 @@
+// The Workbench's own tables: each a kind of the registry, served to the page, and the colour roles
+// each with exactly one colour in the role sheet.
+import assert from 'node:assert/strict';
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { test } from 'node:test';
+import { runInNewContext } from 'node:vm';
+import { main } from '../cli/index.ts';
+import { BLOCKS, COMMANDS, pageTables, ROLES, styleDictionary, tutorials } from './tables.ts';
+
+const SITE = join(import.meta.dirname, 'site');
+
+test('the role sheet holds one colour for each role the program names, and nothing else', () => {
+  const css = readFileSync(join(SITE, 'roles.css'), 'utf8');
+  const named = new Set(ROLES.map((r) => r.id));
+  assert.equal(named.size, ROLES.length, 'role ids are unique');
+  // The dark board and every other role in :root; the light theme may give a role another colour.
+  const [root, ...themed] = css.split(/:root\[data-theme="light"\]/);
+  const own = [...root.matchAll(/--role-([a-z-]+):/g)].map((m) => m[1]);
+  assert.deepEqual([...own].sort(), [...named].sort());
+  for (const t of themed)
+    for (const [, id] of t.matchAll(/--role-([a-z-]+):/g))
+      assert.ok(named.has(id), `the light theme's ${id}`);
+});
+
+test('every role a block or a page script names is a role of the program', () => {
+  const named = new Set(ROLES.map((r) => r.id));
+  for (const b of BLOCKS) if (b.role) assert.ok(named.has(b.role), `${b.type}: ${b.role}`);
+  // The roles a page script names as they are written: role('x'), pbRole('x'), a pill's family, a region.
+  for (const f of readdirSync(SITE).filter((n) => n.endsWith('.js'))) {
+    const js = readFileSync(join(SITE, f), 'utf8');
+    for (const [, id] of js.matchAll(/\b(?:role|pbRole)\('([a-z-]+)'\)/g))
+      assert.ok(named.has(id), `${f}: ${id}`);
+    for (const [, id] of js.matchAll(/\bpillColour\('([a-z]+)'\)/g))
+      assert.ok(named.has(`value-${id}`), `${f}: ${id}`);
+    for (const [, id] of js.matchAll(/\broleOf\('([a-z_]+)'\)/g))
+      assert.ok(BLOCKS.find((b) => b.type === id)?.role, `${f}: ${id} is a block of the catalog with a role`);
+  }
+});
+
+test('the page is served the same tables as the program holds', () => {
+  const box: { window: Record<string, unknown> } = { window: {} };
+  runInNewContext(pageTables(), box);
+  // Plain copies: values made in the sandbox carry its own prototypes.
+  const w = JSON.parse(JSON.stringify(box.window)) as Record<string, unknown>;
+  assert.deepEqual(Object.keys(w), ['pbBlockCatalog', 'pbStyleDictionary', 'pbCommands', 'pbTutorialList']);
+  assert.deepEqual((w.pbBlockCatalog as { blocks: unknown[] }).blocks, BLOCKS);
+  assert.deepEqual(w.pbStyleDictionary, styleDictionary());
+  assert.deepEqual(w.pbCommands, COMMANDS);
+  assert.deepEqual(w.pbTutorialList, tutorials());
+});
+
+test('blocks, styles and commands are kinds of the registry: grammar.words lists each, explained', async () => {
+  const words = async (kind: string) => {
+    const e = await main(['grammar.words', '--kind', kind], { out: () => {}, cwd: process.cwd(), env: {} });
+    assert.ok(e.ok, JSON.stringify(e));
+    return (
+      e.items as { entries: { key: string; about: string; example: string; where: { file?: string }[] }[] }[]
+    )[0].entries;
+  };
+  const blocks = await words('block');
+  assert.deepEqual(blocks.map((e) => e.key).sort(), BLOCKS.map((b) => b.type).sort());
+  const styles = await words('style');
+  for (const id of ['full-mode', 'secret', '--role-test'])
+    assert.ok(
+      styles.some((e) => e.key === id),
+      id,
+    );
+  const commands = await words('command');
+  assert.deepEqual(commands.map((e) => e.key).sort(), COMMANDS.map((c) => c.id).sort());
+  for (const e of [...blocks, ...styles, ...commands]) {
+    assert.ok(e.about && e.example, e.key);
+    assert.equal(e.where[0].file, 'src/workbench/tables.ts');
+  }
+});

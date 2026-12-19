@@ -975,7 +975,7 @@
           if (!overview.ws) {
             const B = window.Blockly;
             overview.ws = B.inject($('#overview-ws', s), {
-              theme: window.pbThemes?.[document.documentElement.dataset.theme === 'light' ? 'light' : 'dark'],
+              theme: window.pbTheme,
               trashcan: false,
               zoom: { controls: true, wheel: true, startScale: 0.9 },
               move: { scrollbars: true, drag: true, wheel: false },

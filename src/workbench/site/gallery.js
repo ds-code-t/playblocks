@@ -4,7 +4,7 @@
    line, what happened and why ("the if did not hold, so this was skipped").
 
    This file is the gallery's only data, shipped with PlayBlocks and read by the page and by the
-   server (`gallery.list`, through vm, as tutorials.js is). A line indented by two spaces is nested
+   server (`gallery.list`, through vm). A line indented by two spaces is nested
    under the line above it. Only a few examples for now, to judge the look before filling it. */
 (() => {
   // A small page the examples act on: a heading, a table of orders, and a form.

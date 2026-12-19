@@ -1,0 +1,90 @@
+/* The colour of each role the Workbench draws with, one variable per role (`--role-<id>`). The
+   program names the roles and says what each is for (`npx playblocks wb.styles`, the colour
+   styles); a page script reads a colour from here (`pbRole`) and holds none of its own. */
+:root {
+  /* The blocks of a test, a flow and the structures around steps. */
+  --role-test: #5b80a5;
+  --role-test-group: #5b67a5;
+  --role-step: #5ba574;
+  --role-step-group: #5ba593;
+  --role-log: #5b99a5;
+  --role-screen: #5b99a5;
+  --role-profile: #a57a5b;
+  --role-lock: #8d6e63;
+  --role-flow: #995ba5;
+  --role-call: #865ba5;
+  --role-loop: #a5805b;
+  --role-code-if: #a5995b;
+  --role-whenever: #7a4f8a;
+  --role-table: #a55b80;
+  --role-data: #a55b80;
+  --role-code: #a55b5b;
+  --role-held-step: #5b80a5;
+  --role-hook: #8a6d3b;
+  /* The root blocks and the settings around every test. */
+  --role-master: #5b5f6b;
+  --role-defaults: #4b5060;
+  --role-playwright-options: #2e7d6b;
+  --role-setting: #6b7280;
+  --role-file-root: #4b5563;
+  /* The definition editor. */
+  --role-definition: #7a5c2e;
+  --role-variant: #9a7a44;
+  --role-definition-part: #8c6d3f;
+  --role-value-type: #5b7a8c;
+  --role-verb-way: #5ba574;
+  --role-definition-line: #8a8f9c;
+  --role-definition-entry: #6b6f7b;
+  /* Values in slots. */
+  --role-value-grey: #9e9e9e;
+  --role-value-text: #5ba58c;
+  --role-value-number: #5b80a5;
+  --role-value-bool: #a5745b;
+  --role-value-empty: #a55b5b;
+  --role-value-list: #5ba5a5;
+  --role-value-object: #995ba5;
+  --role-value-reference: #745ba5;
+  --role-value-pinned: #a55b8c;
+  --role-value-function: #a5805b;
+  --role-value-reserved: #3fb6a8;
+  --role-value-raw: #78909c;
+  --role-value-mask: #455a64;
+  --role-value-tagged: #607d8b;
+  --role-value-slot: #8d6e63;
+  --role-value-bad: #d32f2f;
+  --role-value-styled-edge: #f5e9c8;
+  /* The query builder. */
+  --role-query: #5b8ca5;
+  --role-query-all: #5ba55b;
+  --role-query-any: #a5a55b;
+  --role-query-not: #a55b5b;
+  --role-query-inside: #805ba5;
+  /* The regions of a line and the marks of a run. */
+  --role-region-if: #8b5cf6;
+  --role-region-else: #94a3b8;
+  --role-region-within: #06b6d4;
+  --role-region-loop: #ec4899;
+  --role-region-ctx: #3b82f6;
+  --role-region-none: #000;
+  --role-run-sweep: #fde68a;
+  --role-warning-hatch: #f59e0b;
+  /* Small marks drawn on blocks. */
+  --role-mark-ink: #fff;
+  --role-add: #2e7d32;
+  /* The board the blocks stand on: the dark theme here, the light one below. */
+  --role-board: #1a1e26;
+  --role-board-grid: #2b3240;
+  --role-board-panel: #151920;
+  --role-board-flyout: #212733;
+  --role-board-ink: #e8ebf1;
+  --role-board-scrollbar: #4a5366;
+  --role-board-mark: #f5a524;
+}
+:root[data-theme="light"] {
+  --role-board: #f4f5f7;
+  --role-board-panel: #ffffff;
+  --role-board-flyout: #ffffff;
+  --role-board-ink: #1b1f27;
+  --role-board-scrollbar: #aab2c0;
+  --role-board-mark: #b86e00;
+}

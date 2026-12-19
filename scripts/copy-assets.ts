@@ -1,4 +1,5 @@
-// Copy non-TypeScript assets (src/**/site/*, desktop helper scripts) into dist after tsc.
+// Copy non-TypeScript assets (src/**/site/*, desktop helper scripts, the data files a module reads
+// at run time) into dist after tsc.
 import { cpSync, existsSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -20,6 +21,10 @@ function walk(dir: string): void {
   }
 }
 if (existsSync(DIST)) walk(SRC);
+
+/** Data files a module reads at run time, beside its code. */
+const DATA = ['workbench/tutorials.json'];
+if (existsSync(DIST)) for (const f of DATA) cpSync(join(SRC, f), join(DIST, f));
 
 // The op manifest: names, params and where each op runs, so the CLI can forward a call to the
 // session host without loading every module (see readManifest in src/cli/main.ts).

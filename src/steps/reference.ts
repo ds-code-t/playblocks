@@ -41,6 +41,12 @@ export const REFERENCE_PAGES: { file: string; title: string; intro: string }[] =
       'Every operation: the same on the CLI (`npx playblocks <name>`), over MCP and in the Workbench. `npx playblocks ops <name>` gives its parameters.',
   },
   {
+    file: 'workbench.md',
+    title: "The Workbench's own tables",
+    intro:
+      'The blocks the Workbench canvas offers, the styles of its blocks and values with each colour role (the colours are the variables of `src/workbench/site/roles.css`), and the commands of its window. The Workbench registers them (`src/workbench/tables.ts`) and serves the page the same tables.',
+  },
+  {
     file: GENERAL_PAGE,
     title: 'Other definitions',
     intro:

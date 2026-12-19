@@ -1,13 +1,15 @@
-// The built-in tutorials and the scratch area (GUI plan W14, Dan t220u). Tutorials are predefined
-// data shipped with the package (site/tutorials.js) and run in the Workbench with no agent; an agent
-// can list, start, move and stop one, but no op writes one. The person's progress lives in their
-// browser, never in the project. The scratch area is a canvas to try blocks on; nothing on it is
-// ever written under the project (its own page state, kept in the browser until cleared).
+// The built-in tutorials and the scratch area. Tutorials are written by hand, shipped with the
+// package (tutorials.json, assembled with the block catalog in tables.ts) and run in the Workbench
+// with no agent; an agent can list, start, move and stop one, but no op writes one. The person's
+// progress lives in their browser, never in the project. The scratch area is a canvas to try blocks
+// on; nothing on it is ever written under the project (its own page state, kept in the browser
+// until cleared).
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { runInNewContext } from 'node:vm';
 import { defineOp, type OpTags, PbError } from '../registry/index.ts';
 import { collabOf } from './ops.ts';
+import { tutorials } from './tables.ts';
 
 const TAGS: OpTags = {
   input: ['human', 'control'],
@@ -16,25 +18,6 @@ const TAGS: OpTags = {
   effect: 'write',
 };
 const READ: OpTags = { ...TAGS, effect: 'read' };
-
-type TutorialStep = {
-  title: string;
-  text: string;
-  target?: string;
-  scratch?: boolean;
-  until?: Record<string, string>;
-};
-type Tutorial = { id: string; kind: string; title: string; block?: string; steps: TutorialStep[] };
-
-/** The shipped tutorials, read by the server as the page reads them (site/tutorials.js with the block catalog). */
-export function tutorials(): Tutorial[] {
-  const site = join(import.meta.dirname, 'site');
-  const box: { globalThis: { pbTutorials?: { all(): Tutorial[] } } } = { globalThis: {} };
-  runInNewContext(readFileSync(join(site, 'blockcatalog.js'), 'utf8'), box);
-  runInNewContext(readFileSync(join(site, 'tutorials.js'), 'utf8'), box);
-  // Plain copies: values made in the sandbox carry its own prototypes.
-  return JSON.parse(JSON.stringify(box.globalThis.pbTutorials!.all()));
-}
 
 /** The shipped examples gallery, read as the page reads it (site/gallery.js). */
 function galleryExamples(): {

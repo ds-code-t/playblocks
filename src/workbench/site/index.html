@@ -5,6 +5,7 @@
 <title>PlayBlocks Workbench</title>
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="roles.css">
 <link rel="stylesheet" href="shell.css">
 <link rel="stylesheet" href="tutorial.css">
 <!--config-->
@@ -16,8 +17,8 @@
 <body>
 <header id="topbar">
   <h1>PlayBlocks</h1>
-  <!-- One menu bar (W1): every item is a command of the one registry (commands.js); items that were
-       toolbar buttons keep their ids, so the code and tests that use them still do. -->
+  <!-- One menu bar: every item is a command of the one registry (the program's commands, served in
+       tables.js); items that are buttons of the window keep their ids. -->
   <div id="menubar" role="menubar" aria-label="Main menu">
     <div class="menu" data-menu="file"><button type="button" class="menu-btn" id="menu-file" role="menuitem" aria-haspopup="menu" aria-expanded="false">File</button>
       <div class="menu-list" role="menu" aria-labelledby="menu-file" hidden>
@@ -278,15 +279,14 @@
   <button type="submit" value="cancel">Close</button><button type="submit" id="data-save" value="save" hidden>Save to the file</button></menu></form></dialog>
 <script src="vendor/codemirror.js"></script>
 <script src="vendor/lit.js"></script>
+<script src="tables.js"></script>
+<script src="roles.js"></script>
 <script src="api.js"></script>
 <script src="split.js"></script>
-<script src="commands.js"></script>
 <script src="shell.js"></script>
 <script src="inline.js"></script>
-<script src="styles.js"></script>
 <script src="refs.js"></script>
 <script src="pills.js"></script>
-<script src="blockcatalog.js"></script>
 <script src="header.js"></script>
 <script src="fused.js"></script>
 <script src="queryparts.js"></script>
@@ -313,7 +313,6 @@
 <script src="chatfloat.js"></script>
 <script src="projectview.js"></script>
 <script src="picture.js"></script>
-<script src="tutorials.js"></script>
 <script src="gallery.js"></script>
 <script src="scratch.js"></script>
 <script src="tutorial.js"></script>
