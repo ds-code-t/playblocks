@@ -85,7 +85,7 @@ function cutValue(v: unknown, limit = 2000): unknown {
   return { cut: true, size: text.length, head: text.slice(0, limit) };
 }
 
-// Every resolved reference and every save is kept with its step (data-model decision 12).
+// Every resolved reference and every save is kept with its step.
 onResolve((e) => {
   recordEvent({
     type: 'resolve',

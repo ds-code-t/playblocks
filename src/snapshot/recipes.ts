@@ -31,11 +31,11 @@ export interface Recipe {
 }
 
 /**
- * The sources a recipe uses on a surface (Dan, 2026-12-06 00:22, locked: steps choose their sources
- * together with the recipes). The facts every composite needs come from the cheapest sources that
- * tell them, within the tier; a recipe's parts add their second opinions (accessibility names,
- * closed shadow roots, the picture) where they exist. Sources that touch the page beyond reading
- * it are never picked by default. What nobody here can tell is named.
+ * The sources a recipe uses on a surface (steps choose their sources together with the recipes).
+ * The facts every composite needs come from the cheapest sources that tell them, within the tier; a
+ * recipe's parts add their second opinions (accessibility names, closed shadow roots, the picture)
+ * where they exist. Sources that touch the page beyond reading it are never picked by default.
+ * What nobody here can tell is named.
  */
 export function sourcesFor(
   recipe: Recipe,

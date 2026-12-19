@@ -107,7 +107,7 @@ export function stateOk(n: SNode, s: string, own?: string): boolean {
       return !n.value;
     case 'focused':
       return n.el.hasAttribute('data-pb-focused');
-    // Item 19: shown or not, from the node's level.
+    // Shown or not, from the node's level.
     case 'visible':
     case 'displayed':
       return n.level === 'visible';

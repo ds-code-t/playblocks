@@ -1,8 +1,6 @@
-// Layered logs (Dan, voice, 2026-12-06 11:52 to 12:17, locked; design from
-//, which supersedes the first note where they
-// differ). One timeline per test attempt: every source writes entries into the same stream, with
-// short keys, a parent (the block, step or phrase it happened in), the step's index, a template id
-// for its message and folded repeats. Pure functions: the reporter writes the files.
+// Layered logs. One timeline per test attempt: every source writes entries into the same stream,
+// with short keys, a parent (the block, step or phrase it happened in), the step's index, a
+// template id for its message and folded repeats. Pure functions: the reporter writes the files.
 import { createHash } from 'node:crypto';
 
 /** One log entry (one line of log.jsonl). Defaults are left out. */

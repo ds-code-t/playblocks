@@ -1,5 +1,4 @@
-// Expressions inside {{ }} (batch 16 and 17, G162 and G166; lexicon "Expressions and resolution",
-// Dan, 2026-12-08 14:04 to 14:30, locked as batch 17).
+// Expressions inside {{ }}.
 //
 // Before JSONata sees an expression, PlayBlocks prepares it in two passes, both on tokens of one
 // parser that pairs every delimiter ({{ }}, quotes, backticks, parentheses, brackets, braces),
@@ -67,7 +66,7 @@ function quoteEnd(src: string, at: number): number {
   return -1;
 }
 
-/** Pass 1: sealed operands, bare splices and references inside strings. */
+/** The first pass: sealed operands, bare splices and references inside strings. */
 export function prepareReferences(src: string, hooks: PrepareHooks): string {
   let out = '';
   let i = 0;
@@ -145,7 +144,7 @@ function unpaired(text: string): string | undefined {
 
 type Tok = { k: 'str' | 'open' | 'close' | 'sep' | 'nullish' | 'text'; v: string };
 
-/** Tokens for pass 2: quoted text, comments and regexes stay whole and are never rewritten. */
+/** Tokens for the second pass: quoted text, comments and regexes stay whole and are never rewritten. */
 function tokens(src: string): Tok[] {
   const out: Tok[] = [];
   let text = '';
@@ -193,7 +192,7 @@ function tokens(src: string): Tok[] {
   return out;
 }
 
-/** Pass 2: ` && `, ` || ` and `??` into JSONata's own forms. */
+/** The second pass: ` && `, ` || ` and `??` into JSONata's own forms. */
 export function rewriteOperators(src: string): string {
   if (!/&&|\|\||\?\?/.test(src)) return src;
   const toks = tokens(src);

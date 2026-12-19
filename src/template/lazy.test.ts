@@ -1,5 +1,5 @@
-// Batch 16 and 17: lazy resolution, everything resolves, cycles, tagged literals,
-// expressions with sealed operands and familiar operators, truthiness.
+// Lazy resolution, everything resolves, cycles, tagged literals, expressions with sealed operands
+// and familiar operators, truthiness.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { data, withScope } from '../data/index.ts';

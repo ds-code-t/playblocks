@@ -78,9 +78,8 @@ const rank = (c: Cost) => COSTS.indexOf(c);
 const selectors = new Map<string, string | (() => string)>();
 
 /**
- * A named selector's query now (Dan, voice, 2026-12-04 14:50, agreed): a fixed query, or a small
- * flow that returns one, free to choose by app, browser or environment. Not cached: it runs each
- * time it is used.
+ * A named selector's query at this moment: a fixed query, or a small flow that returns one, free to
+ * choose by app, browser or environment. Not cached: it runs each time it is used.
  */
 function selectorBody(name: string): string | undefined {
   const s = selectors.get(name);

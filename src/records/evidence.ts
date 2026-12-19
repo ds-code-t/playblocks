@@ -1,9 +1,7 @@
-// What the reporter writes beside each record when an attempt ends (Dan, voice, 2026-12-06 11:52
-// to 12:17, locked;, section 12):
-// the entry timeline (log.jsonl and, where depth was raised and kept, deep.jsonl.gz), the
-// pictures stored once with change scores, the signal scan with the failure back-scan, the
-// analysis against earlier passes, the summary and the index rows. Passive: it reads what the
-// test left behind and never changes a test.
+// What the reporter writes beside each record when an attempt ends: the entry timeline (log.jsonl
+// and, where depth was raised and kept, deep.jsonl.gz), the pictures stored once with change
+// scores, the signal scan with the failure back-scan, the analysis against earlier passes, the
+// summary and the index rows. Passive: it reads what the test left behind and never changes a test.
 import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { gunzipSync, gzipSync } from 'node:zlib';

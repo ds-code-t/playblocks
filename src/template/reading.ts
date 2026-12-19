@@ -171,7 +171,7 @@ export function toQuery(src: string): string {
   return isExpression(src) ? src.trim() : pathToQuery(src);
 }
 
-/** The false words (batch 17's merged rule): exactly one of these, once cleaned, is false. */
+/** The false words: exactly one of these, once cleaned, is false. */
 const FALSE_WORDS = ['false', 'no', 'null', 'nil', 'undefined', 'none', 'off', 'nan'];
 
 const PAIRS: Record<string, string> = { '"': '"', "'": "'", '`': '`', '(': ')', '[': ']', '{': '}' };
@@ -202,13 +202,11 @@ function truthText(v: string): string {
 }
 
 /**
- * What counts as false in a condition (batch 17, G166: the 2026-12-02 false-values rule merged with
- * the 2026-12-08 truthiness default, Dan, 13:25 to 13:37, locked 15:30). Missing, null, the real
- * false, 0 and NaN, an empty list or object are false. Text is cleaned (truthText), then it is false
- * when empty or blank, exactly one of the false words (false, no, null, nil, undefined, none, off,
- * nan), or a number equal to zero (`0.00`, `-0`). Anything else is true (`no no`, `Nono`,
- * `No thanks`, `100`). An unresolved template is missing, so false. "As written" (plain
- * JavaScript) stays a choice: $asWritten.
+ * What counts as false in a condition. Missing, null, the real false, 0 and NaN, an empty list or
+ * object are false. Text is cleaned (truthText), then it is false when empty or blank, exactly one
+ * of the false words (false, no, null, nil, undefined, none, off, nan), or a number equal to zero
+ * (`0.00`, `-0`). Anything else is true (`no no`, `Nono`, `No thanks`, `100`). An unresolved
+ * template is missing, so false. "As written" (plain JavaScript) stays a choice: $asWritten.
  */
 export function truthy(v: unknown): boolean {
   if (v === undefined || v === null || v === false) return false;

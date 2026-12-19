@@ -22,7 +22,7 @@ test('dates and times: arithmetic, formats with zones, durations, business days,
   assert.equal(r('{{$duration("300 ms")}}'), 300);
   assert.equal(r('{{$duration("2 mins 5 secs")}}'), 125_000);
   assert.equal(r('{{$humanDuration(9000000)}}'), '2 hours 30 minutes');
-  // Friday 2026-07-03 + 1 business day, with Monday a holiday: Tuesday.
+  // Friday 3 July 2026 + 1 business day, with Monday a holiday: Tuesday.
   assert.equal(
     r('{{$addBusinessDays("2026-07-03T12:00:00Z", 1, ["2026-07-06"])}}'),
     '2026-07-07T12:00:00.000Z',

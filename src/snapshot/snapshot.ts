@@ -126,8 +126,8 @@ function intersect(a: Box, b: Box): Box | undefined {
 /**
  * How far to scroll a box into a clip along one axis, or undefined when the scroll range does not
  * reach. The range never goes below zero: a page a scrollbar's width narrower than the window has
- * nothing to scroll sideways, not a negative amount (round 8, R8-2: that sent headed sessions to
- * resize the window).
+ * nothing to scroll sideways, not a negative amount (which would send headed sessions to resize the
+ * window).
  */
 export function scrollDelta(
   b: Box,
@@ -668,10 +668,9 @@ export class Snapshot {
   }
 
   /**
-   * A frame's content is only as visible as the frame (found by the composite deep test,
-   * 2026-12-05): a frame's own hit tests cannot see a modal dialog, a cover or a scroll in the
-   * page around it. Content of a hidden frame is hidden; content of a frame that must be revealed
-   * first needs the frame's reveal steps before its own.
+   * A frame's content is only as visible as the frame: a frame's own hit tests cannot see a modal
+   * dialog, a cover or a scroll in the page around it. Content of a hidden frame is hidden; content
+   * of a frame that must be revealed first needs the frame's reveal steps before its own.
    */
   #frameLevels(): void {
     for (const n of this.nodes) {

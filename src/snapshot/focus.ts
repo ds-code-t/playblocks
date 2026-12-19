@@ -1,10 +1,9 @@
-// The focus mode (batch 10, G131; Dan, voice, 2026-12-07 09:31 to 09:32, locked; was G105's unbuilt
-// part): a full composite of one element or region, a mini composite linked to the one it came
-// from. It records its bounding box within the parent composite, and its nodes keep the parent's
-// ids (refs), order and boxes, so anything found in it maps straight back. Uses: picture, colour,
-// canvas and OCR matching inside one region; an agent zooming in on one area without paying for
-// the whole page; a failure capturing just the area around the broken element; heavy checks on part
-// of a giant page. Extendable: it is an ordinary snapshot file with a `focus` link.
+// The focus mode: a full composite of one element or region, a mini composite linked to the one it
+// came from. It records its bounding box within the parent composite, and its nodes keep the
+// parent's ids (refs), order and boxes, so anything found in it maps straight back. Uses: picture,
+// colour, canvas and OCR matching inside one region; an agent zooming in on one area without paying
+// for the whole page; a failure capturing just the area around the broken element; heavy checks on
+// part of a giant page. Extendable: it is an ordinary snapshot file with a `focus` link.
 //
 // A core with generic inputs (principle 21): a snapshot and an element or a box in, a snapshot file
 // out. Nothing here captures; the parent composite is the input.

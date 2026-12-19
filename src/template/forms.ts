@@ -1,5 +1,4 @@
-// The four template forms in a step (batch 17, G166; lexicon "Template references", Dan, 2026-12-08
-// 12:40 to 14:03, locked 15:30). Where a reference sits says what it is:
+// The four template forms in a step. Where a reference sits says what it is:
 //
 //   - bare `{{x}}`: a wildcard, spliced in as text; the step is read only after filling, so it can
 //     stand for anything, even two words (`is not`) or a verb. Filled with nothing, it vanishes.
@@ -10,8 +9,8 @@
 //   - declared `'Category: {{x}}'`: a slot of a named category, checked against what fills it.
 //     Filled with nothing, it stays a placeholder, so PlayBlocks knows what belonged there.
 //
-// A reference to something that does not exist at all is unresolved, apart from empty: batch 14's
-// warning and flag. This module only reads and fills; parsing the sentence is the grammar's.
+// A reference to something that does not exist at all is unresolved, apart from empty: a warning
+// and a flag on the step. This module only reads and fills; parsing the sentence is the grammar's.
 // Nothing here resolves until asked: `templateForms` only parses (save checks and previews use it).
 import { PbError } from '../registry/index.ts';
 import { scan } from './parse.ts';
@@ -126,7 +125,7 @@ function dropClosingQuotes(parts: FormPart[]): FormPart[] {
 interface FormFill {
   /** The value (for slots and strings), or undefined when nothing was found. */
   value: unknown;
-  /** Nothing exists under the name at all (unresolved: batch 14's warning and flag). */
+  /** Nothing exists under the name at all (unresolved: a warning and a flag on the step). */
   missing: boolean;
   /** Found, and empty (a real value: the empty string, null, an empty list). */
   empty: boolean;

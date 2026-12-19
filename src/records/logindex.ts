@@ -2,8 +2,8 @@
 // log templates, picture changes and failure signature, for baselines (the last passes of the same
 // test), run diffs and "the same failure elsewhere". Derived: it can be deleted and rebuilt from
 // the records (`playblocks index rebuild`). Searching the logs themselves is a scan of the plain
-// files: no full-text index in the first build (Grok's session B, 2026-12-06: a byte scan answered
-// in under a millisecond, and FTS5's word tokens missed "error" inside "TimeoutError").
+// files, with no full-text index: a byte scan answers in under a millisecond, and FTS5's word
+// tokens miss "error" inside "TimeoutError".
 import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';

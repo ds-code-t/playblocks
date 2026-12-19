@@ -1,9 +1,9 @@
-// Watching the browser (Phase 51): one event stream per page, shaped for agents to read cheaply.
-// Every row is one flat JSON object: seq (the cursor), at, kind, sub, the kind's own fields, and
-// the step that was running. Kinds: console, error, net, ws, dialog, download, nav, popup, input
-// (the person's own trusted clicks, keys, typing, changes and submits, pushed at once through a
-// page binding), dom (summarised mutations), log (Chromium's violations and interventions),
-// cdp (a subscribed DevTools event), step.
+// Watching the browser: one event stream per page, shaped for agents to read cheaply. Every row is
+// one flat JSON object: seq (the cursor), at, kind, sub, the kind's own fields, and the step that
+// was running. Kinds: console, error, net, ws, dialog, download, nav, popup, input (the person's
+// own trusted clicks, keys, typing, changes and submits, pushed at once through a page binding),
+// dom (summarised mutations), log (Chromium's violations and interventions), cdp (a subscribed
+// DevTools event), step.
 // Rows live in a ring and can spill to an NDJSON file; secrets are redacted before anything is kept.
 import { createHash } from 'node:crypto';
 import { isSecretField } from '../driver/index.ts';
@@ -719,11 +719,11 @@ export class Watch {
         .exposeBinding('__pbWatchPush', (_src, json: string) => {
           try {
             const r = JSON.parse(json) as WatchInput & { pts?: [number, number, number][] };
-            // The page sends no times (R14-1: nothing time-stamped ever passes through the page);
-            // the time is taken here, and a pointer path's points come as "ms before it was sent".
+            // The page sends no times (nothing time-stamped ever passes through the page); the
+            // time is taken here, and a pointer path's points come as "ms before it was sent".
             const now = Date.now();
             if (Array.isArray(r.pts)) r.pts = r.pts.map(([ago, x, y]) => [now - ago, x, y]);
-            // The agent's own input is marked as the agent's, and its pointer path is not kept (I-1):
+            // The agent's own input is marked as the agent's, and its pointer path is not kept:
             // only the person's input is `person: true`, with its path.
             const agent = r.kind === 'input' && this.#byAgent(now);
             if (agent && r.sub === 'path') return;
@@ -999,8 +999,8 @@ export function diagnose(
   const reqs = new Map<number, WatchRow>();
   for (const r of rows) if (r.kind === 'net' && r.sub === 'request') reqs.set(r.id as number, r);
   const errors = rows.filter((r) => r.kind === 'error');
-  // A missing favicon is the browser asking on its own, never the page's fault (field trial
-  // 2026-12-04: it showed in every diagnosis).
+  // A missing favicon is the browser asking on its own, never the page's fault (left in, it shows
+  // in every diagnosis).
   const favicon = (r: WatchRow) =>
     /\/favicon\.ico(\?|$)/.test(String(reqs.get(r.id as number)?.url ?? r.url ?? ''));
   const badNet = rows.filter(

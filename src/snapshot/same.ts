@@ -1,7 +1,7 @@
 // Identity: is this the same element as before? One check, used wherever an element must be the
 // same one over time (`it` after a step, a loop over rows that change, a retry, the flip book's
 // frames, a snapshot delta), in Node over a snapshot and in the page over live elements (its source
-// is put into the page as it is, so it imports nothing). Dan, 2026-12-17 night and 2026-12-18:
+// is put into the page as it is, so it imports nothing). It asks, in this order:
 //
 //   1. the same live element, still there (DevTools' backend node id, the UI Automation runtime id,
 //      or the element itself in the page); where its member (its row, list item or card) has a key,
@@ -25,9 +25,9 @@ export const KEY_ATTRS = ['data-key', 'data-row-key', 'data-rowid', 'row-id', 'd
 export const ID_ATTRS = ['data-testid', 'data-test', 'data-qa', 'id', 'automationid', 'name'];
 
 /**
- * The trusted list by default, in priority order (Dan, 2026-12-18): test ids, ids, row keys, the
- * desktop's AutomationId, a field's name, its title, what it shows (`text`), and its aria-label last
- * (some apps put a position in it, "Row 3 of 20"), then `only`: the only one of its kind in its
+ * The trusted list by default, in priority order: test ids, ids, row keys, the desktop's
+ * AutomationId, a field's name, its title, what it shows (`text`), and its aria-label last (some
+ * apps put a position in it, "Card 3 of 20"), then `only`: the only one of its kind in its
  * container, the container found again by its own keys (a Save that becomes Speichern, a Play that
  * becomes Pause; a second one appearing, the key drops out). A profile's `attributes.trust` goes
  * first and its `attributes.distrust` is left out. A row index (aria-rowindex) is a position, never

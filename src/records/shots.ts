@@ -1,8 +1,6 @@
-// Screenshots kept light (Dan, voice, 2026-12-06 11:52 to 12:17, locked; design in
-//, section 7). Pictures identical as a person
-// sees them are stored and sent once; every step has a visual-change score against the step
-// before (the share of the screen that changed, shown as it is: no "big" cut-off and no noise
-// drop by default, after Grok's measurements, session A, 2026-12-06: both hid changes a person
+// Screenshots kept light. Pictures identical as a person sees them are stored and sent once; every
+// step has a visual-change score against the step before (the share of the screen that changed,
+// shown as it is: no "big" cut-off and no noise drop by default, since both hide changes a person
 // sees); the changed areas are kept as boxes (JSON), never baked into pictures. A region that keeps
 // changing by itself (a clock, a caret) is learned and ignored, and the log says so. Pictures are
 // PNG (a reshoot is byte-identical). Nothing here touches the page: it runs after the test.
@@ -473,8 +471,8 @@ export function processShots(
       w: d.pic.width,
       h: d.pic.height,
     };
-    // The share counts every area, the ones that change by themselves too (item 43: the score still
-    // shows them); how much of it came from those areas is said apart.
+    // The share counts every area, the ones that change by themselves too (the score still shows
+    // them); how much of it came from those areas is said apart.
     const c = prev?.grid ? compareGrids(prev.grid, d.grid, d.pic, v, ignoreBase) : undefined;
     const cv = c && volatile.size && prev?.grid ? compareGrids(prev.grid, d.grid, d.pic, v, ignore) : c;
     const id = put(i, ext);

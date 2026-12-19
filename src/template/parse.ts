@@ -30,8 +30,8 @@ export function scan(src: string): Part[] {
     if (src.startsWith('{{', i) && !/\s/.test(src[i + 2] ?? ' ')) {
       const end = findClose(src, i + 2);
       if (end < 0) {
-        // No close at all, on one line or over several: plain text, never an error (batch 9's
-        // B9-1, confirmed by batch 14, G157). Only a whole reference on one line is a template.
+        // No close at all, on one line or over several: plain text, never an error. Only a whole
+        // reference on one line is a template.
         text += src[i++];
         continue;
       }

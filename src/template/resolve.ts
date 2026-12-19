@@ -509,10 +509,10 @@ function lookupRef(e: Extract<Expr, { t: 'ref' }>, o: ResolveOptions, raw = fals
     }
     if (base === MISSING) continue;
     let v = walkPath(base, rest, indexable ? (entries ?? [base]) : [base], entries ?? [base]);
-    // Everything resolves by default (batch 16, G163; replaces the data model's "values set at run
-    // time are values"): a value saved during the run that holds a reference resolves it when it is
-    // read, as data files always did. Only the part that is used resolves (so a file may refer to
-    // its own other values without looping); the parts still missing stay as written, and are noted.
+    // Everything resolves by default: a value saved during the run that holds a reference resolves
+    // it when it is read, as a data file's values do. Only the part that is used resolves (so a
+    // file may refer to its own other values without looping); the parts still missing stay as
+    // written, and are noted.
     if (layer !== 'override' && v !== MISSING && !raw) v = resolveData(v, o, [head, ...rest].join('.'));
     return v === MISSING
       ? MISSING
@@ -1029,7 +1029,7 @@ export function templateProblem(
   return undefined;
 }
 
-/** How deep a chain of references may go before it is an error (G163's backstop). */
+/** How deep a chain of references may go before it is an error (a backstop against loops). */
 let depthLimit = 50;
 /** Set the depth limit of reference chains (default 50). */
 export function setResolveDepthLimit(n: number): void {
@@ -1119,9 +1119,9 @@ let prepared: [string, string] | undefined;
 
 /**
  * A reference's text ready to read. An expression (after any prefix, it starts with (or $ or a
- * quote) has its nested references prepared as batch 17 locks (sealed '{{x}}' operands, bare
- * splices, strings filled) and its familiar operators rewritten (&&, ||, ??); a path has its nested
- * references put in as names (the strict path rule).
+ * quote) has its nested references prepared (sealed '{{x}}' operands, bare splices, strings
+ * filled) and its familiar operators rewritten (&&, ||, ??); a path has its nested references put
+ * in as names (the strict path rule).
  */
 function prepareRef(raw: string, o: ResolveOptions): string {
   prepared = undefined;
@@ -1184,11 +1184,10 @@ function resolveRefInner(raw: string, o: ResolveOptions): Resolved {
 }
 
 /**
- * Unfilled templates (Dan, 2026-12-05 02:03 to 02:09, locked; design from
- *): a missing reference inside text stays as written, and
- * each one is noted here, from the parse, never by scanning the result for braces, so double
- * braces that arrive inside a value (JSON, Angular, Handlebars, page text) are never mistaken for
- * templates. Steps read the list right after resolving, where the value leaves PlayBlocks.
+ * Unfilled templates: a missing reference inside text stays as written, and each one is noted
+ * here, from the parse, never by scanning the result for braces, so double braces that arrive
+ * inside a value (JSON, Angular, Handlebars, page text) are never mistaken for templates. Steps
+ * read the list right after resolving, where the value leaves PlayBlocks.
  */
 let holes: string[] = [];
 let holeDepth = 0;

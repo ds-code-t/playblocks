@@ -53,8 +53,8 @@ test('logs, pictures, signals, analysis and the search tools over a real run', a
   // Deep entries were raised and the test failed: kept.
   assert.ok(existsSync(join(runDir, 'deep.jsonl.gz')));
   // Pictures: PNG, stored once per launch by their bytes. The second click changed only a little (a
-  // focus ring): a tiny change gets a tiny share with its box, never "unchanged" (Dan, 2026-12-06
-  // 18:00); only the same bytes are "no change".
+  // focus ring): a tiny change gets a tiny share with its box, never "unchanged"; only the same
+  // bytes are "no change".
   const shots = log.filter((e) => e.k === 'shot');
   assert.ok(shots.length >= 2);
   assert.ok(readdirSync(join(last, 'shots')).every((f) => f.endsWith('.png')));

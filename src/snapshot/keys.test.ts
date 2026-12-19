@@ -1,6 +1,6 @@
-// Identity's text keys and member ids (Dan, 2026-12-17 night review): a redrawn row is found again
-// by the ids and texts no other row shares; keys that are gone or shared drop out; keys that
-// disagree fail the step, and so does an element with none left.
+// Identity's text keys and member ids: a redrawn row is found again by the ids and texts no other
+// row shares; keys that are gone or shared drop out; keys that disagree fail the step, and so does
+// an element with none left.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {

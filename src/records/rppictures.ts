@@ -1,7 +1,7 @@
-// Which pictures go to ReportPortal (Dan, 2026-12-06, locked; Grok's measured research: dedupe
-// before sending). By default nothing for passing steps: a failure sends its picture, and the step
-// before it only when the coarse grid says the two differ. Every distinct picture is sent once per
-// launch; a later one with the same bytes is a line of text saying where it was first.
+// Which pictures go to ReportPortal (deduped before sending). By default nothing for passing steps:
+// a failure sends its picture, and the step before it only when the coarse grid says the two
+// differ. Every distinct picture is sent once per launch; a later one with the same bytes is a line
+// of text saying where it was first.
 import { compareGrids, decodePicture, gridOf, sha12, VISUAL_DEFAULTS, type VisualSettings } from './shots.ts';
 
 /**

@@ -1,5 +1,5 @@
-// Phase 51: a real page watched: console, page errors with stacks, network joined by id, a failed
-// request, a dialog, the person's own (trusted) clicks and typing pushed at once, and DOM changes.
+// A real page watched: console, page errors with stacks, network joined by id, a failed request, a
+// dialog, the person's own (trusted) clicks and typing pushed at once, and DOM changes.
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import { type Browser, chromium } from '@playwright/test';

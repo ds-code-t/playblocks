@@ -1,5 +1,5 @@
-// The interactive state (Dan, 2026-12-18): something a person acts on, or what sits inside one, that
-// can be acted on now; per element, not per type.
+// The interactive state: something a person acts on, or what sits inside one, that can be acted on
+// now; per element, not per type.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { query, Snapshot } from './index.ts';

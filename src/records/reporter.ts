@@ -491,8 +491,8 @@ export default class PlayBlocksReporter implements Reporter {
       trace,
       parent,
       rerunOf: this.#launch.rerunOf,
-      // Conditions the test ran under are tags too (batch 14, G160: a pinned built-in profile of
-      // another version), so the dashboard and agents see the state the test ran in.
+      // Conditions the test ran under are tags too (a pinned built-in profile of another version),
+      // so the dashboard and agents see the state the test ran in.
       tags: [
         ...new Set([
           ...test.tags,

@@ -1,10 +1,9 @@
-// The profile builder's catalog map (batch 5, item 14, G118; Dan, 2026-12-07 01:45 to 02:00,
-// locked): the default type catalog mapped onto one app from snapshots of its screens. Per type:
-// found and matched by the built-in definition, overridden by the app's profile or project (with
-// evidence: how many elements each finds, and how far they agree), or not present; and proposed
-// new types (a repeated, classed element no catalog type covers), each built on the nearest
-// built-in. Rerun by the upgrade check: the map keeps the snapshots and the PlayBlocks version it
-// was made with, and a rerun lists what changed per type.
+// The profile builder's catalog map: the default type catalog mapped onto one app from snapshots of
+// its screens. Per type: found and matched by the built-in definition, overridden by the app's
+// profile or project (with evidence: how many elements each finds, and how far they agree), or not
+// present; and proposed new types (a repeated, classed element no catalog type covers), each built
+// on the nearest built-in. Rerun by the upgrade check: the map keeps the snapshots and the
+// PlayBlocks version it was made with, and a rerun lists what changed per type.
 import {
   builtinCategory,
   catalogVersion,

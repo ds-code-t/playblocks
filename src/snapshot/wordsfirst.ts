@@ -166,7 +166,7 @@ export function wordsFirst(q: WordsQuery, env: WordsEnv): WordsResult {
       if (hash >= 0 && (kind === 'use' || hash === 0)) s = s.slice(hash + 1);
       else s = (s.split(/[?#]/)[0].split('/').filter(Boolean).pop() ?? '').replace(/\.[a-z0-9]{1,5}$/i, '');
     }
-    // The consonant-pair pattern (B10-1, row 10): `pxTable`, `czButton` drop their prefix.
+    // The consonant-pair pattern: `pxTable`, `czButton` drop their prefix.
     if (q.clean?.pattern) s = s.replace(new RegExp(q.clean.pattern), '');
     const words = s
       .replace(/([a-z])([A-Z])/g, '$1 $2')
@@ -736,7 +736,7 @@ export function wordsFirst(q: WordsQuery, env: WordsEnv): WordsResult {
         .join(' ');
       // "x" is a close sign only as the drawn glyph, a whole word, or an icon library's name for it
       // (`bi-x`, `fa-x`, `lucide-x`); never a bare class or a class prefix (Ext JS's `x-btn`).
-      // A whole class token the type lists (Close Button: `x`) counts on a real button (row 11).
+      // A whole class token the type lists (Close Button: `x`) counts on a real button.
       if (
         kind === 'class' &&
         L.tokens?.includes(v.toLowerCase()) &&
@@ -904,8 +904,8 @@ export function wordsFirst(q: WordsQuery, env: WordsEnv): WordsResult {
         }
       }
       // Words on another control, or a label linked to one, name that control: they never reach a
-      // different element of the type by climbing (batch 10 build: `the "Fruit" multiselect_Dropdown`
-      // took the multi-select beside the plain one its label wraps).
+      // different element of the type by climbing (or `the "Fruit" multiselect_Dropdown` would take
+      // the multi-select beside the plain one its label wraps).
       if (namesAnotherControl(h)) continue;
       if (has('shared box') || has('flat run')) {
         if (has('value beside') && isHeaderish(h)) continue;
@@ -1050,12 +1050,12 @@ export function wordsFirst(q: WordsQuery, env: WordsEnv): WordsResult {
 }
 
 /**
- * What an element's ::before and ::after draw in a live page (batch 10, G141; research
- *): the computed content of each, when drawn (not display none,
- * visible, opacity above 0, a font size), with strings and attr() read; the alt-text form
- * (`"\f00d" / "Close"`) gives the name; a private-use glyph (an icon font) is named through the
- * page's own stylesheet rule that sets it (same-origin sheets; `.fa-xmark::before{content:"\f00d"}`
- * and custom properties such as Font Awesome 6's `--fa`). Plain JavaScript: also sent to the page.
+ * What an element's ::before and ::after draw in a live page: the computed content of each, when
+ * drawn (not display none, visible, opacity above 0, a font size), with strings and attr() read;
+ * the alt-text form (`"\f00d" / "Close"`) gives the name; a private-use glyph (an icon font) is
+ * named through the page's own stylesheet rule that sets it (same-origin sheets;
+ * `.fa-xmark::before{content:"\f00d"}` and custom properties such as Font Awesome 6's `--fa`).
+ * Plain JavaScript: also sent to the page.
  */
 export function drawnPseudo(el: Element): { before: string; after: string; name: string } {
   const out = { before: '', after: '', name: '' };
