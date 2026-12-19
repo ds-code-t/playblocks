@@ -3,7 +3,7 @@
 status: active
 purpose: Build lane B (the capture) of docs/plan.md: phases 4a, 4b, 4d, 5a, 5b, 5c, and 4c once lane C has pushed 2a
 started: 2026-12-19T05:06:06Z
-last seen: 2026-12-19T06:47:29Z
+last seen: 2026-12-19T06:57:50Z
 inbox mark: 2026-12-19T06:32:21Z
 
 ## Log
@@ -15,3 +15,4 @@ inbox mark: 2026-12-19T06:32:21Z
 - 2026-12-19T06:45:26Z claimed phase-4c-4d-the-level
 - 2026-12-19T06:45:28Z claimed phase-5a-one-stored-tree
 - 2026-12-19T06:47:29Z 4a and 4b are on main; builders in their own worktrees are on 4c with 4d, and on 5a
+- 2026-12-19T06:57:50Z 4c+4d and 5a builders restarted after a usage limit; working in their own worktrees
