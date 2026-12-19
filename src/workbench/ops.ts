@@ -18,17 +18,9 @@ import type { SNode, Snapshot } from '../snapshot/index.ts';
 import { runInNewContext } from 'node:vm';
 import YAML from 'yaml';
 import { defineOp, type OpContext, type OpDef, type OpTags, PbError, raceSignal } from '../registry/index.ts';
+import { asClaim, stepCalls } from '../spec-steps/index.ts';
 import { CATALOG, type Collab, describeAction, type Placement, type PlacementKind } from './collab.ts';
-import {
-  blockLabel,
-  emitSpec,
-  importedFlows,
-  parseSpec,
-  quote,
-  type SpecModel,
-  stepLists,
-  stepsInScope,
-} from './spec.ts';
+import { blockLabel, emitSpec, importedFlows, parseSpec, quote, type SpecModel, stepLists } from './spec.ts';
 import {
   blocksDir,
   checkFile,
@@ -551,7 +543,6 @@ const specSave = defineOp({
   },
 });
 
-/** Every pb() sentence and {{ }} template in a spec, checked; problems with their line. */
 /** The project's own $ functions (defineFunction), read from source. */
 function projectFunctions(cwd?: string): string[] {
   if (!cwd) return [];
@@ -564,41 +555,27 @@ function projectFunctions(cwd?: string): string[] {
   }
 }
 
+/** Every step sentence and {{ }} template in a spec, checked; problems with their line. */
 function checkSpecText(text: string, cwd?: string): { line: number; problem: string; sentence?: string }[] {
   const out: { line: number; problem: string; sentence?: string }[] = [];
   const known = projectFunctions(cwd);
-  const lines = text.split('\n');
-  const re = /\bpb(?:\.test)?\(\s*(['"])((?:\\.|(?!\1).)*)\1/g;
-  // Each step is read with the grammar the blocks around it give (a block's own unnamed profile),
-  // matched to the lines in document order.
-  const scoped = new Map<string, Record<string, unknown>[][]>();
-  try {
-    for (const s of stepsInScope(parseSpec(text))) {
-      const q = scoped.get(s.sentence) ?? [];
-      q.push(s.grammar);
-      scoped.set(s.sentence, q);
-    }
-  } catch {}
-  lines.forEach((l, n) => {
-    for (const m of l.matchAll(re)) {
-      const sentence = m[2].replace(/\\(.)/g, '$1');
-      const grammar = scoped.get(sentence)?.shift() ?? [];
-      // A dynamic step's shape is known only when it runs: its grammar is not checked here.
-      if (/dynamic:\s*true/.test(l.slice(m.index))) continue;
-      try {
-        withBlockGrammar(grammar as never, () =>
-          parseSentence(
-            /^\s*pb\.test/.test(l.slice(m.index)) && !/^(ensure|verify)\b/i.test(sentence)
-              ? `ensure ${sentence}`
-              : sentence,
-          ),
-        );
-      } catch (e) {
-        out.push({ line: n + 1, problem: (e as Error).message, sentence });
-      }
-      for (const p of checkTemplate(sentence, cwd, known)) out.push({ line: n + 1, problem: p, sentence });
-    }
+  const calls = stepCalls(text, {
+    unread: (at) => out.push({ line: at.line, problem: `the file is not read as TypeScript: ${at.why}` }),
   });
+  for (const c of calls) {
+    // A sentence put together when the test runs, or a dynamic step, is known only then.
+    if (c.sentence === undefined || c.dynamic) continue;
+    const sentence = c.sentence;
+    try {
+      // Each step is read with the grammar the blocks around it give.
+      withBlockGrammar(c.grammar as never, () =>
+        parseSentence(c.how === 'test' ? asClaim(sentence) : sentence),
+      );
+    } catch (e) {
+      out.push({ line: c.line, problem: (e as Error).message, sentence });
+    }
+    for (const p of checkTemplate(sentence, cwd, known)) out.push({ line: c.line, problem: p, sentence });
+  }
   // `it` over the file's real nesting: under a subjectless header it is an error.
   out.push(...itReachProblems(text));
   return out.sort((a, b) => a.line - b.line);
@@ -653,10 +630,13 @@ const bookmarkOp = defineOp({
     // The call may run over several lines: the sentence, its options object (nested
     // braces and strings included) and steps nested under it after that.
     const lineStart = lines.slice(0, i.line - 1).join('\n').length + (i.line > 1 ? 1 : 0);
-    const call = findPbCall(text, lineStart, lineStart + l.length);
+    const call = stepCalls(text).find(
+      (c) => c.how === 'step' && c.start >= lineStart && c.start < lineStart + l.length,
+    );
     if (!call) throw new PbError('E_INPUT', `line ${i.line} has no pb() call`);
-    const opts = call.opts;
-    const existing = opts ? /\bid\s*:\s*['"]([\w-]+)['"]/.exec(opts.text)?.[1] : undefined;
+    const opts = call.options && { ...call.options, text: text.slice(call.options.start, call.options.end) };
+    const written = opts?.values.id;
+    const existing = typeof written === 'string' && /^[\w-]+$/.test(written) ? written : undefined;
     const id = existing ?? newStepId(text);
     if (existing && !i.name) return { file: i.file, line: i.line, id, changed: false };
     // Keep the other options as typed (commas inside their strings included); drop only the
@@ -675,49 +655,11 @@ const bookmarkOp = defineOp({
     const obj = `{ ${fields.join(', ')} }`;
     const next = opts
       ? text.slice(0, opts.start) + obj + text.slice(opts.end)
-      : `${text.slice(0, call.afterSentence)}, ${obj}${text.slice(call.afterSentence)}`;
+      : `${text.slice(0, call.text.end)}, ${obj}${text.slice(call.text.end)}`;
     writeFileSync(p, next);
     return { file: i.file, line: i.line, id, changed: true };
   },
 });
-
-/** A pb() call starting between from and to: where its sentence ends and its options object, if any. */
-function findPbCall(
-  text: string,
-  from: number,
-  to: number,
-): { afterSentence: number; opts?: { start: number; end: number; text: string } } | undefined {
-  const re = /\bpb\(\s*/g;
-  re.lastIndex = from;
-  const m = re.exec(text);
-  if (!m || m.index >= to) return undefined;
-  let k = m.index + m[0].length;
-  const q = text[k];
-  if (q !== "'" && q !== '"' && q !== '`') return undefined;
-  for (k++; k < text.length && text[k] !== q; k++) if (text[k] === '\\') k++;
-  if (k >= text.length) return undefined;
-  const afterSentence = k + 1;
-  let j = afterSentence;
-  while (/\s/.test(text[j] ?? '')) j++;
-  if (text[j] !== ',') return { afterSentence };
-  j++;
-  while (/\s/.test(text[j] ?? '')) j++;
-  if (text[j] !== '{') return { afterSentence };
-  const start = j;
-  let depth = 0;
-  let quote = '';
-  for (; j < text.length; j++) {
-    const c = text[j];
-    if (quote) {
-      if (c === '\\') j++;
-      else if (c === quote) quote = '';
-    } else if (c === "'" || c === '"' || c === '`') quote = c;
-    else if (c === '{') depth++;
-    else if (c === '}' && --depth === 0)
-      return { afterSentence, opts: { start, end: j + 1, text: text.slice(start, j + 1) } };
-  }
-  return undefined;
-}
 
 const runsLog = defineOp({
   name: 'runs.log',
@@ -996,13 +938,12 @@ export const fieldsSuggest = defineOp({
     if (i.file) {
       try {
         const text = readFileSync(safePath(ctx.cwd, i.file), 'utf8');
-        const re = new RegExp(
-          String.raw`pb\(\s*(['"\`])((?:\\.|(?!\1).)*)\1\s*,\s*\{[^}]*name:\s*(['"\`])${i.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\3`,
+        const named = stepCalls(text).find(
+          (c) => c.sentence !== undefined && c.options?.values.name === i.name,
         );
-        const m = re.exec(text);
-        if (m) {
+        if (named) {
           known = true;
-          const plan = parseSentence(m[2].replace(/\\(['"`\\])/g, '$1'));
+          const plan = parseSentence(named.sentence!);
           const last = plan.actions.at(-1);
           // What the last line's verb says its step gives back (the word's own line).
           result = verbRead(last?.word, ctx.cwd)?.gives;

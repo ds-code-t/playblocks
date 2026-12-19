@@ -5,6 +5,7 @@
 // written in a predictable shape.
 import { parse as parseBabel, parseExpression } from '@babel/parser';
 import { PbError } from '../registry/index.ts';
+import { type StepCall, stepCallAt } from '../spec-steps/index.ts';
 import { failureSlot, IF_FORMS, LOG_TYPES, REPEAT_SLOTS, savePlaces } from '../steps/index.ts';
 
 /** The forms of the condition block that ask with steps, each through its helper (`attempt`, `verify`). */
@@ -473,7 +474,6 @@ function container<T extends Block>(b: T, raw: string): T {
 }
 
 const RE = {
-  step: new RegExp(String.raw`^(?:(?:const|let)\s+(\w+)\s*=\s*)?await\s+pb\(\s*${STR}\s*\)\s*;?\s*$`),
   group: new RegExp(String.raw`^await\s+step\(\s*${STR}\s*,\s*async\s*\(\s*\)\s*=>\s*\{`),
   test: new RegExp(
     String.raw`^test(\.only|\.skip|\.fixme|\.fail)?\(\s*${STR}\s*,\s*async\s*\(([^)]*)\)\s*=>\s*\{`,
@@ -496,39 +496,39 @@ const RE = {
   yaml: /^(export\s+)?const\s+(\w+)\s*=\s*yaml`([^`]*)`\s*;?\s*$/,
 };
 
-const STEP_HEAD = new RegExp(String.raw`^(?:(?:const|let)\s+(\w+)\s*=\s*)?await\s+pb\(\s*${STR}\s*`);
+/** A statement that is one awaited call, its result kept under a name or not: what stands before the call. */
+const AWAITED = /^(?:(?:const|let)\s+(\w+)\s*=\s*)?await\s+/;
+const ONE_STRING = new RegExp(`^${STR}$`);
 
-/** await pb('sentence'[, { options }]): a step; `verify …` / `try …` in front become its "if it fails". */
-function stepCall(code: string): Extract<Block, { kind: 'step' }> | undefined {
-  const m = STEP_HEAD.exec(code);
-  if (!m || (m[2].startsWith('`') && m[2].includes('${'))) return undefined;
-  let rest = code.slice(m[0].length);
-  let opts: string | undefined;
-  // A call the formatter spread over lines ends with a comma before its bracket: `pb(\n  '...',\n);`
-  if (/^,\s*\)\s*;?\s*$/.test(rest)) rest = rest.replace(/^,\s*/, '');
-  if (rest.startsWith(',') && !/^,\s*async\b/.test(rest)) {
-    const o = rest.slice(1).trimStart();
-    if (!o.startsWith('{')) return undefined;
-    const at = code.length - o.length;
-    const end = matchBracket(code, at);
-    if (end < 0) return undefined;
-    opts = code.slice(at, end + 1);
-    rest = code.slice(end + 1);
-  }
+/** The step call a statement is (`[const x =] await <step call>;`, its sentence one written string), where the library's reader finds it. */
+function ownStepCall(code: string): { call: StepCall; saveAs?: string } | undefined {
+  const m = AWAITED.exec(code);
+  const call = m ? stepCallAt(code, m[0].length) : undefined;
+  if (!m || call?.how !== 'step' || call.sentence === undefined) return undefined;
+  if (!ONE_STRING.test(code.slice(call.text.start, call.text.end))) return undefined;
+  if (!/^\s*;?\s*$/.test(code.slice(call.end))) return undefined;
+  return { call, ...(m[1] ? { saveAs: m[1] } : {}) };
+}
+
+/** A step: its sentence, options and nested steps; `verify …` / `try …` in front become its "if it fails". */
+function stepBlock(
+  code: string,
+  { call, saveAs }: { call: StepCall; saveAs?: string },
+): Extract<Block, { kind: 'step' }> | undefined {
+  // The arguments are the sentence, then an options object, then an async callback; the last two may be left out.
+  if (call.args !== 1 + (call.options ? 1 : 0) + (call.body ? 1 : 0)) return undefined;
+  const opts = call.options ? code.slice(call.options.start, call.options.end) : undefined;
+  const afterOpts = call.options?.end ?? call.text.end;
   // Steps nested under it: , async (...) => { ... })
   let nested: { body: Block[]; tail: string; params: string } | undefined;
-  const fn = /^\s*,\s*async\s*\(([^)]*)\)\s*=>\s*\{/.exec(rest);
-  if (fn) {
-    const braceAt = code.length - rest.length + fn[0].length - 1;
-    const { inner, afterBrace } = bodyParts(code, braceAt);
-    if (!/^\}\s*\)\s*;?\s*$/.test(afterBrace)) return undefined;
-    nested = { ...parseBody(inner), params: fn[1].trim() };
-    rest = ')';
-  }
-  if (!/^\s*\)\s*;?\s*$/.test(rest)) return undefined;
+  if (call.body) {
+    const fn = /^\s*,\s*async\s*\(([^)]*)\)\s*=>\s*\{$/.exec(code.slice(afterOpts, call.body.start));
+    if (!fn || !/^\}\s*\)$/.test(code.slice(call.body.end, call.end))) return undefined;
+    nested = { ...parseBody(code.slice(call.body.start, call.body.end)), params: fn[1].trim() };
+  } else if (!/^\s*,?\s*\)$/.test(code.slice(afterOpts, call.end))) return undefined;
   // A table saved by a step is the table block (tableCall), not a step with options.
   if (opts && /\bwith\s*:\s*\{\s*table\s*:\s*table\(/.test(opts)) return undefined;
-  let sentence = unquote(m[2]);
+  let sentence = call.sentence!;
   // `verify <action>` / `try <step>` in front (failureSlot); `softly` and `try to` are dropped.
   const slot = /^\s*(verify|try)\s/i.test(sentence) ? failureSlot(sentence) : undefined;
   const ifItFails = slot?.ifItFails;
@@ -536,7 +536,7 @@ function stepCall(code: string): Extract<Block, { kind: 'step' }> | undefined {
   return {
     kind: 'step',
     sentence,
-    ...(m[1] ? { saveAs: m[1] } : {}),
+    ...(saveAs ? { saveAs } : {}),
     ...(ifItFails ? { ifItFails } : {}),
     ...(opts ? { opts } : {}),
     ...(settingsIn(opts) ? { settings: settingsIn(opts) } : {}),
@@ -562,20 +562,26 @@ function cellOf(n: { type: string; value?: unknown; name?: string } | null): unk
   throw new Error('not a literal cell');
 }
 
-const TABLE_CALL =
-  /^await\s+pb\(\s*'save "\{\{table\}\}"(?: ([^"']+))? as "((?:[^"\\]|\\.)*)"'\s*,\s*\{\s*with\s*:\s*\{\s*table\s*:\s*table\(/;
+/** The sentence of the table block as written: `'save "{{table}}" <place> as "<name>"'`. */
+const TABLE_SENTENCE = /^'save "\{\{table\}\}"(?: ([^"']+))? as "((?:[^"\\]|\\.)*)"'$/;
+const TABLE_OPTIONS = /^\{\s*with\s*:\s*\{\s*table\s*:\s*table\(/;
 
 /**
  * await pb('save "{{table}}" to the test as "users"', { with: { table: table([...]) } }): the table
  * block. The place, when one is written, is one of the grammar's (`savePlaces`), where the grammar
  * reads it: after what is saved, before its name.
  */
-function tableCall(code: string): Extract<Block, { kind: 'table' }> | undefined {
-  const m = TABLE_CALL.exec(code);
-  if (!m || (m[1] !== undefined && !savePlaces().includes(m[1]))) return undefined;
-  const open = m[0].length - 1;
+function tableBlock(
+  code: string,
+  { call, saveAs }: { call: StepCall; saveAs?: string },
+): Extract<Block, { kind: 'table' }> | undefined {
+  if (saveAs || !call.options || call.args !== 2) return undefined;
+  const m = TABLE_SENTENCE.exec(code.slice(call.text.start, call.text.end));
+  const o = TABLE_OPTIONS.exec(code.slice(call.options.start, call.options.end));
+  if (!m || !o || (m[1] !== undefined && !savePlaces().includes(m[1]))) return undefined;
+  const open = call.options.start + o[0].length - 1;
   const close = matchBracket(code, open);
-  if (close < 0 || !/^\)\s*,?\s*\}\s*,?\s*\}\s*\)\s*;?\s*$/.test(code.slice(close))) return undefined;
+  if (close < 0 || !/^\)\s*,?\s*\}\s*,?\s*\}\s*,?\s*\)$/.test(code.slice(close, call.end))) return undefined;
   try {
     const args = parseExpression(`[${code.slice(open + 1, close)}]`) as unknown as {
       elements: { type: string; elements?: unknown[]; properties?: unknown[] }[];
@@ -967,9 +973,10 @@ function parseStatement(stmt: string): Block {
     return { head: stmt.slice(0, stmt.length - code.length) + h, body, tail, close: afterBrace, cm };
   };
   try {
-    const st = stepCall(code);
+    const own = ownStepCall(code);
+    const st = own && stepBlock(code, own);
     if (st) return container(st, stmt);
-    const tb = tableCall(code);
+    const tb = own && tableBlock(code, own);
     if (tb) return container(tb, stmt);
     if ((m = SCREEN_HEAD.exec(code))) {
       const p = tryBody(m, RE.closeLog);
@@ -1743,47 +1750,4 @@ export function blockLabel(b: Block): string {
       return /^import\b/.test(first) ? 'imports' : first.length > 60 ? `${first.slice(0, 57)}…` : first;
     }
   }
-}
-
-/** A step of a spec in document order, with the grammar the blocks around it give (outermost first). */
-interface StepInScope {
-  sentence: string;
-  grammar: Record<string, unknown>[];
-}
-
-/** The grammar part of a profile written as code: `profile({ grammar: { ... } })` as a statement. */
-function grammarOfStatement(code: string): Record<string, unknown> | undefined {
-  const m = /^\s*(?:await\s+)?profile\(\s*(\{[\s\S]*\})\s*\)\s*;?\s*$/.exec(code);
-  if (!m) return undefined;
-  try {
-    const v = fromLiteral(parseExpression(m[1]) as unknown as Lit) as { grammar?: unknown };
-    return v?.grammar && typeof v.grammar === 'object' ? (v.grammar as Record<string, unknown>) : undefined;
-  } catch {
-    return undefined;
-  }
-}
-
-/**
- * Every step of a spec in document order, each with the grammar layers of the blocks around it: a
- * block's own unnamed profile (`profile: { grammar }` in its options) and a `profile({ grammar })`
- * statement earlier in the same body. The spec check reads each step with them.
- */
-export function stepsInScope(model: SpecModel): StepInScope[] {
-  const out: StepInScope[] = [];
-  const walk = (blocks: Block[], outer: Record<string, unknown>[]) => {
-    let here = outer;
-    for (const b of blocks) {
-      if (b.kind === 'code') {
-        const g = grammarOfStatement(b.code);
-        if (g) here = [...here, g];
-        continue;
-      }
-      const own = (b as { settings?: { grammar?: Record<string, unknown> } }).settings?.grammar;
-      const inner = own ? [...here, own] : here;
-      if (b.kind === 'step') out.push({ sentence: b.sentence, grammar: inner });
-      for (const list of stepLists(b)) walk(list, inner);
-    }
-  };
-  walk(model.blocks, []);
-  return out;
 }

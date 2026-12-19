@@ -60,12 +60,13 @@
       "remote",
       "lexicon",
       "backbone",
-      "paths"
+      "paths",
+      "spec-steps"
     ]
   },
   "config": {
     "side": "library",
-    "deps": ["registry", "records", "template", "win-helper", "paths"]
+    "deps": ["registry", "records", "template", "win-helper", "paths", "spec-steps"]
   },
   "data": {
     "side": "library",
@@ -163,7 +164,8 @@
       "describe",
       "paths",
       "backbone",
-      "watch"
+      "watch",
+      "spec-steps"
     ]
   },
   "settings": {
@@ -178,7 +180,8 @@
       "snapshot",
       "describe",
       "lexicon",
-      "backbone"
+      "backbone",
+      "spec-steps"
     ]
   },
   "steps": {
@@ -203,7 +206,8 @@
       "lexicon",
       "backbone",
       "paths",
-      "settings"
+      "settings",
+      "spec-steps"
     ]
   },
   "search-core": {
@@ -241,5 +245,13 @@
   "backbone": {
     "side": "library",
     "deps": ["registry"]
+  },
+  "spec-steps": {
+    "side": "library",
+    "deps": [],
+    "shared": {
+      "about": "Where the step sentences of a file are: every step call of a TypeScript or JavaScript text in the order written (`stepCalls`), each with its sentence, its line and place, its options, its nested steps and the grammar the blocks around it give; the step call a statement is (`stepCallAt`); a sentence asked as a claim (`asClaim`). The one place that knows the calls that hold a step sentence by name: a pattern or a syntax walk that finds them for itself is a copy.",
+      "copies": ["pb\\(", "pb\\\\(", "pb(?:", "=== 'pb'"]
+    }
   }
 }

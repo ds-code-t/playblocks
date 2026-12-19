@@ -260,6 +260,7 @@ import {
   withData,
 } from '../lexicon/index.ts';
 import { local as localPath } from '../paths/index.ts';
+import { asClaim } from '../spec-steps/index.ts';
 import { pageAdapter } from './lexrun.ts';
 import { findNamedLocator, nameLocator } from './named.ts';
 import { isMany, quantityHolds } from './tally.ts';
@@ -7645,7 +7646,7 @@ pb.test = async (sentence: string, opts: { page?: Page; timeout?: number } = {})
   await loadUsersFromData(process.cwd());
   await loadSelectorFiles(process.cwd());
   ensureProfile(currentSettings().profile);
-  const plan = parseSentence(/^\s*(ensure|verify)\b/i.test(sentence) ? sentence : `ensure ${sentence}`);
+  const plan = parseSentence(asClaim(sentence));
   const ti = info();
   const ctx = await newCtx({ page: opts.page }, ti, plan.actions[0]);
   const ok = await testPlan(plan.actions, ctx, opts.timeout ?? 1000);

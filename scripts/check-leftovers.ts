@@ -59,7 +59,7 @@ import {
   withBlockGrammar,
 } from '../src/steps/index.ts';
 import { registerCategory } from '../src/describe/index.ts';
-import { parseSpec, stepsInScope } from '../src/workbench/spec.ts';
+import { asClaim, type StepCall, stepCalls } from '../src/spec-steps/index.ts';
 import { labelledComments, labelledNames } from './leftover-labels.ts';
 
 const posix = (p: string): string => p.split(sep).join('/');
@@ -167,31 +167,13 @@ interface StepSentence {
   sentence: string;
   /** A test expects the step to fail: the message it expects (a pattern), or any message (true). */
   refused?: RegExp | true;
+  /** The grammar the blocks around it give, outermost first. */
+  grammar?: Record<string, unknown>[];
 }
 
 type Node = { type: string; [k: string]: unknown };
 const isNode = (v: unknown): v is Node =>
   typeof v === 'object' && v !== null && typeof (v as Node).type === 'string';
-
-/**
- * The text of a sentence argument. A piece of code spliced in (`'navigate to "' + site + '"'`,
- * `${account}`) is a value given when the step runs: it stands as the value `x`. Anything else
- * (a variable holding the sentence) is not a written sentence.
- */
-function sentenceText(n: Node): string | undefined {
-  if (n.type === 'StringLiteral') return n.value as string;
-  if (n.type === 'TemplateLiteral') {
-    const quasis = n.quasis as { value: { cooked: string } }[];
-    return quasis.map((q) => q.value.cooked).join('x');
-  }
-  if (n.type === 'BinaryExpression' && n.operator === '+') {
-    const l = sentenceText(n.left as Node);
-    const r = sentenceText(n.right as Node);
-    if (l === undefined && r === undefined) return undefined;
-    return `${l ?? 'x'}${r ?? 'x'}`;
-  }
-  return undefined;
-}
 
 const calleeName = (n: Node): string | undefined => {
   const c = n.callee as Node;
@@ -200,18 +182,6 @@ const calleeName = (n: Node): string | undefined => {
     return `${(c.object as Node).name}.${(c.property as Node).name}`;
   return undefined;
 };
-
-const optionsOf = (call: Node): Node | undefined => {
-  const o = (call.arguments as Node[])[1];
-  return o?.type === 'ObjectExpression' ? o : undefined;
-};
-const propOf = (obj: Node | undefined, key: string): Node | undefined =>
-  (obj?.properties as Node[] | undefined)?.find(
-    (p) =>
-      p.type === 'ObjectProperty' &&
-      (((p.key as Node).type === 'Identifier' && (p.key as Node).name === key) ||
-        ((p.key as Node).type === 'StringLiteral' && (p.key as Node).value === key)),
-  )?.value as Node | undefined;
 
 /** What a test expects of a call it wraps: `expect(<call>).rejects.toThrow(<pattern>)`. */
 function expectedRefusal(chain: Node[]): RegExp | true | undefined {
@@ -274,10 +244,32 @@ interface ProjectWords {
   categories: { name: string; def: Record<string, unknown> }[];
 }
 
+/**
+ * A step call of a file as the sentence the grammar reads. A piece of code spliced in
+ * (`'navigate to "' + site + '"'`, `${account}`) is a value given when the step runs: it stands as
+ * the value `x`. A sentence that is not written (a variable), or a dynamic step's (a template
+ * supplies its words when it runs), is none.
+ */
+function sentenceOf(file: string, c: StepCall, line = c.line): StepSentence | undefined {
+  const s = c.sentence ?? c.pieces?.join('x');
+  if (s === undefined || c.dynamic) return undefined;
+  return { file, line, sentence: c.how === 'test' ? asClaim(s) : s, grammar: c.grammar };
+}
+
 /** The step sentences of a TypeScript or JavaScript file, and the project words it defines. */
 export function sentencesInCode(file: string, text: string): { sentences: StepSentence[] } & ProjectWords {
-  const sentences: StepSentence[] = [];
   const categories: ProjectWords['categories'] = [];
+  // The steps are where the library's reader finds them; this walk adds what a test around a step expects of it.
+  const at = new Map<number, StepSentence>();
+  const sentences = stepCalls(text, {
+    unread: (e) => {
+      throw new Error(`${file}:${e.line}: not read as TypeScript: ${e.why}`);
+    },
+  }).flatMap((c) => {
+    const s = sentenceOf(file, c);
+    if (s && c.how !== 'check') at.set(c.start, s);
+    return s ?? [];
+  });
   const ast = parse(text, {
     sourceType: 'module',
     plugins: ['typescript'],
@@ -285,30 +277,11 @@ export function sentencesInCode(file: string, text: string): { sentences: StepSe
   });
   const visit = (n: Node, up: Node[]) => {
     if (n.type === 'CallExpression') {
-      const name = calleeName(n);
+      const step = at.get(n.start as number);
+      const refused = step && expectedRefusal(up.slice(-4).reverse());
+      if (step && refused) step.refused = refused;
       const first = (n.arguments as Node[])[0];
-      if ((name === 'pb' || name === 'pb.test') && first) {
-        const opts = optionsOf(n);
-        // A dynamic step's shape is known only when it runs (a template supplies its words).
-        const dynamic = propOf(opts, 'dynamic');
-        const s = dynamic?.type === 'BooleanLiteral' && dynamic.value ? undefined : sentenceText(first);
-        const line = (first.loc as { start: { line: number } }).start.line;
-        if (s !== undefined) {
-          const refused = expectedRefusal(up.slice(-4).reverse());
-          sentences.push({
-            file,
-            line,
-            sentence: name === 'pb.test' && !/^\s*(ensure|verify)\b/i.test(s) ? `ensure ${s}` : s,
-            ...(refused ? { refused } : {}),
-          });
-        }
-        // A named step's check, run when it is reused: a sentence too.
-        const check = propOf(opts, 'check');
-        const c = check && sentenceText(check);
-        if (c !== undefined && check)
-          sentences.push({ file, line: (check.loc as { start: { line: number } }).start.line, sentence: c });
-      }
-      if (name === 'registerCategory' && first?.type === 'StringLiteral') {
+      if (calleeName(n) === 'registerCategory' && first?.type === 'StringLiteral') {
         const def = literal((n.arguments as Node[])[1] ?? { type: 'ObjectExpression', properties: [] });
         if (def && typeof def === 'object')
           categories.push({ name: first.value as string, def: def as Record<string, unknown> });
@@ -325,19 +298,46 @@ export function sentencesInCode(file: string, text: string): { sentences: StepSe
   return { sentences, categories };
 }
 
-/** The step sentences of a Markdown page: the `pb('…')` and `pb.test('…')` calls in its code. */
+/** The code a Markdown page shows: each fenced block whole and each code span of a line, with the line it starts on. */
+function shownCode(text: string): { line: number; code: string }[] {
+  const out: { line: number; code: string }[] = [];
+  let fence: { mark: string; line: number; lines: string[] } | undefined;
+  text.split('\n').forEach((l, i) => {
+    const mark = /^\s*(```+|~~~+)/.exec(l)?.[1];
+    if (fence) {
+      if (mark?.startsWith(fence.mark)) {
+        out.push({ line: fence.line, code: fence.lines.join('\n') });
+        fence = undefined;
+      } else fence.lines.push(l);
+    } else if (mark) fence = { mark, line: i + 2, lines: [] };
+    else for (const m of l.matchAll(/(`+)(.+?)\1/g)) out.push({ line: i + 1, code: m[2] });
+  });
+  if (fence) out.push({ line: fence.line, code: fence.lines.join('\n') });
+  return out;
+}
+
+/** Code a page leaves out, written as three dots before a closing bracket (`{ … }`, `table([...])`). */
+const LEFT_OUT = /(?:\.\.\.|…)(?=\s*[\])}])/g;
+
+/** The step sentences of a Markdown page: the step calls in its code. */
 function sentencesInMarkdown(file: string, text: string): StepSentence[] {
   const out: StepSentence[] = [];
-  text.split('\n').forEach((l, i) => {
-    for (const m of l.matchAll(/\bpb(\.test)?\(\s*(['"])((?:\\.|(?!\2).)*)\2/g)) {
-      const s = m[3].replace(/\\(.)/g, '$1');
-      out.push({
-        file,
-        line: i + 1,
-        sentence: m[1] && !/^\s*(ensure|verify)\b/i.test(s) ? `ensure ${s}` : s,
-      });
+  for (const { line, code: shown } of shownCode(text)) {
+    const code = shown.replace(LEFT_OUT, 'x');
+    let whole = true;
+    const calls = stepCalls(code, { unread: () => (whole = false) }).map((c) => ({
+      c,
+      line: line + c.line - 1,
+    }));
+    // A piece of code a page shows in part (with words left out) is read line by line.
+    const found = whole
+      ? calls
+      : code.split('\n').flatMap((l, i) => stepCalls(l).map((c) => ({ c, line: line + i })));
+    for (const { c, line: at } of found) {
+      const s = sentenceOf(file, c, at);
+      if (s) out.push({ file: s.file, line: s.line, sentence: s.sentence });
     }
-  });
+  }
   return out;
 }
 
@@ -649,7 +649,7 @@ async function readAll(
       await loadActorFiles(at);
       await loadSelectorFiles(at);
     }
-    const found: { s: StepSentence; grammar: Record<string, unknown>[][] }[] = [];
+    const found: StepSentence[] = [];
     const categories: ProjectWords['categories'] = [];
     const pages: { file: string; text: string }[] = [];
     const teaching = new Set(teachingPages(files));
@@ -658,26 +658,17 @@ async function readAll(
       if (/\.(ts|mts|mjs|js)$/.test(f)) {
         const r = sentencesInCode(f, text);
         categories.push(...r.categories);
-        // The grammar the blocks around each step give, matched to the steps in document order.
-        const scoped = new Map<string, Record<string, unknown>[][]>();
-        try {
-          for (const s of stepsInScope(parseSpec(text))) {
-            const q = scoped.get(s.sentence) ?? [];
-            q.push(s.grammar);
-            scoped.set(s.sentence, q);
-          }
-        } catch {}
-        for (const s of r.sentences) found.push({ s, grammar: scoped.get(s.sentence) ?? [] });
+        found.push(...r.sentences);
       } else if (f.endsWith('.md')) {
-        for (const s of sentencesInMarkdown(f, text)) found.push({ s, grammar: [] });
+        found.push(...sentencesInMarkdown(f, text));
         if (teaching.has(f)) pages.push({ file: f, text });
-      } else if (/\.ya?ml$/.test(f)) for (const s of sentencesInYaml(f, text)) found.push({ s, grammar: [] });
+      } else if (/\.ya?ml$/.test(f)) found.push(...sentencesInYaml(f, text));
     }
     // The project's own element types, as the project defines them.
     if (project) for (const c of categories) registerCategory(c.name, c.def as never);
     into.count.sentences += found.length;
-    for (const { s, grammar } of found) {
-      const why = refusal(s.sentence, grammar.shift() ?? []);
+    for (const s of found) {
+      const why = refusal(s.sentence, s.grammar ?? []);
       const where = `${s.file}:${s.line}: ${s.sentence}`;
       if (s.refused === undefined) {
         if (why !== undefined) out.push(`${where}: ${why}`);

@@ -32,6 +32,14 @@ Public names: `BODY_CAP_DENSE`, `ChangeEntry`, `codeOf`, `counterDelta`, `diagno
 
 Never by hand: `Page.createIsolatedWorld`, `Runtime.addBinding`.
 
+## `spec-steps` (`src/spec-steps/index.ts`)
+
+Where the step sentences of a file are: every step call of a TypeScript or JavaScript text in the order written (`stepCalls`), each with its sentence, its line and place, its options, its nested steps and the grammar the blocks around it give; the step call a statement is (`stepCallAt`); a sentence asked as a claim (`asClaim`). The one place that knows the calls that hold a step sentence by name: a pattern or a syntax walk that finds them for itself is a copy.
+
+Public names: `asClaim`, `StepCall`, `stepCallAt`, `stepCalls`.
+
+Never by hand: `pb\(`, `pb\\(`, `pb(?:`, `=== 'pb'`.
+
 ## `win-helper` (`src/win-helper/index.ts`)
 
 Every call into Windows: the Windows helper program, one request per line (`helperOnce` for a single answer, the driver's backend for a session). Nothing starts PowerShell, cmd or a script host.
