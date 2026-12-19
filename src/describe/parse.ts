@@ -80,11 +80,6 @@ export interface Description {
   item?: boolean;
   /** "the parent Section" (1) or "the grandparent Section" (2): the container that takes in another. */
   parentLevel?: 1 | 2;
-  /**
-   * A named variant joined to the type: `the "Country" searchable_Dropdown` is a
-   * Dropdown of the searchable variant. Joined, it can never collide with modifier words.
-   */
-  variant?: string;
 }
 
 const ORDINAL_WORDS: Record<string, number> = {
@@ -269,12 +264,6 @@ function parseHead(tokens: Token[], src: string): Description {
     d.parentLevel = up[1] === 'parent' ? 1 : 2;
     words.shift();
   }
-  // A lowercase variant name joined to the type by an underscore: searchable_Dropdown.
-  const vm = /^([a-z][a-z0-9]*)_(\S+)$/.exec(words[0] ?? '');
-  if (vm) {
-    d.variant = vm[1];
-    words[0] = vm[2];
-  }
   if (words.length) {
     const name = words.join(' ');
     // Type names are case-sensitive and start with a capital: `Label` is the
@@ -393,7 +382,7 @@ export function formatDescription(d: Description): string {
   const pattern = d.text !== undefined && !d.exact && d.match === 'regex';
   if (pattern) parts.push(`/${d.text}/`);
   if (d.text !== undefined && d.exact) parts.push(quote(d.text));
-  if (d.category) parts.push(d.variant ? `${d.variant}_${typeWord(d)}` : typeWord(d));
+  if (d.category) parts.push(typeWord(d));
   if (d.group !== undefined) parts.push(['group', 'parent group', 'grandparent group'][d.group]);
   if (d.text !== undefined && !d.exact && !pattern) {
     const word = d.match === 'starts' ? 'starting with' : d.match === 'ends' ? 'ending with' : 'containing';

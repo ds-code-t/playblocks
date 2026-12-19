@@ -28,7 +28,6 @@ export {
   holdsValue,
   namedApart,
   suggestPlural,
-  narrowCategory,
   checkTypeName,
   checkCategories,
   registerCategory,

@@ -16,7 +16,7 @@ test('the first check records the baseline; a later one lists what changed and t
     writeFileSync(join(cwd, f), text);
   };
   put('tests/pay.spec.ts', 'await pb(\'click the "Pay" Button\');\n');
-  put('tests/pick.spec.ts', 'await pb(\'select "Spain" in the "Country" searchable_Dropdown\');\n');
+  put('tests/pick.spec.ts', 'await pb(\'select "Spain" in the "Country" Dropdown\');\n');
   put('tests/other.spec.ts', 'await pb(\'navigate to "/"\');\n');
   const first = await upgradeCheck(cwd, { run: false });
   assert.equal(first.first, true);

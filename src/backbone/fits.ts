@@ -77,8 +77,6 @@ function carried(engine: Engine, said: SaidOf): string[] | undefined {
   if (said.is === 'unknown') return undefined;
   if (said.is === 'word') return tagsOf(defs, wordOf(defs, said.kind, said.key));
   if (said.is === 'thing') {
-    // A variant joined to its type may add tags of its own: what it carries is not known here.
-    if (said.type.includes('_')) return undefined;
     const word = wordOf(defs, 'type', said.type);
     // A name no definition has is the fallback type's.
     const tags = word ? tagsOf(defs, word) : engine.openNames ? (engine.openTags ?? []) : undefined;

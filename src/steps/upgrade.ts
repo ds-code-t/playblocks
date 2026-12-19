@@ -114,10 +114,10 @@ export function testFiles(cwd: string): string[] {
 
 const reEscape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-/** Whether text names a type: `Button`, `Buttons`, `searchable_Dropdown`, any case of each word. */
+/** Whether text names a type: `Button`, `Buttons`, any case of each word. */
 function namesType(text: string, type: string): boolean {
   const words = type.trim().split(/\s+/).map(reEscape).join('\\s+');
-  return new RegExp(`(^|[^\\w])(\\w+_)?${words}(e?s)?(?![\\w])`, 'i').test(text);
+  return new RegExp(`(^|[^\\w])${words}(e?s)?(?![\\w])`, 'i').test(text);
 }
 
 /** Tests that use what changed: a changed type named in them, or a changed built-in profile included. */

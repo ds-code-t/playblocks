@@ -258,23 +258,6 @@ export function lex(engine: Engine, text: string): LexResult {
           at: i,
           message: 'a number with letters or a decimal point goes in single quotes',
         };
-    } else if (/^[a-z][a-z0-9-]*_[A-Z]/.test(rest)) {
-      // A named variant of a type: `multiselect_Dropdown`. The variant goes in front of the
-      // type's key, which keeps the type's own role.
-      const v = (/^[a-z][a-z0-9-]*_/.exec(rest) as RegExpExecArray)[0];
-      const after = rest.slice(v.length);
-      const run = (/^[A-Z][\w-]*( [A-Z][\w-]*)*/.exec(after) as RegExpExecArray)[0];
-      const words = run.split(' ');
-      let found: string | undefined;
-      for (let n = words.length; n > 0 && !found; n--) {
-        const name = words.slice(0, n).join(' ');
-        if (capitals.has(name)) found = name;
-      }
-      const e = found ? (capitals.get(found) as { term: string; info?: Record<string, unknown> }) : undefined;
-      if (!found || !e || e.info?.kind !== 'type')
-        return { ok: false, at: i, message: `"${v}${words[0]}" names a variant of a type that is not known` };
-      push(e.term, i, i + v.length + found.length, { ...e.info, key: `${v}${String(e.info.key)}` });
-      i += v.length + found.length;
     } else if (/[A-Z]/.test(ch)) {
       // A run of capitalised words is one name: the longest known name that starts here.
       const run = (/^[A-Z][\w-]*( [A-Z][\w-]*)*/.exec(rest) as RegExpExecArray)[0];

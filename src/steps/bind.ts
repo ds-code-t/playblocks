@@ -752,12 +752,6 @@ function describeThing(o: Operand): Description | undefined {
     if (o.position && !o.position.to) d.ordinal = o.position.fromEnd ? -o.position.n : o.position.n;
     return o.filters.length || o.quant || o.count || o.pick !== undefined ? undefined : d;
   }
-  // A named variant: `multiselect_Dropdown`.
-  const variant = /^([a-z][a-z0-9-]*)_(.+)$/.exec(o.type ?? '');
-  if (variant) {
-    d.variant = variant[1];
-    o = { ...o, type: variant[2] };
-  }
   if (o.query) d.selector = o.query.replace(/^@/, '');
   // `the "Save" Element` is anything called that: the runner's description with no type (the
   // older `click "Save"`).

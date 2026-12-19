@@ -40,7 +40,7 @@ What phase 0 found and left for the lanes is in `docs/open-items.md` under "Bugs
 
 In `docs/open-items.md` under "Locked, to build": the describe reader's fold (`docs/review/2026-12-17-one-master-audit.md`).
 
-A variant is named in a step like any element type, by its own name (`the "Dark" Toggle`, Toggle a variant of Checkbox); it is accepted wherever its parent is and may only be stricter, and what it does differently lives underneath, in its definition (Dan, 2026-12-17 21:41). The joined form (`the "Country" searchable_Dropdown`) is deleted from the describe reader and everywhere else it is read or written. It cannot come back once the grammar is the only reader: the describe reader is folded into it, so the joined form is simply not something PlayBlocks reads (written, it fails as an unknown type name, as any typo does), with no separate pattern check. A variant's name is a type name like any other, its parent named only in its definition, so the hard error for one name with two meanings covers it.
+A variant is named in a step like any element type, by its own name (`the "Dark" Toggle`, Toggle a variant of Checkbox); it is accepted wherever its parent is and may only be stricter, and what it does differently lives underneath, in its definition (Dan, 2026-12-17 21:41). A name joined to its type is no word of the grammar.
 
 ## The one-master pass (Dan, 2026-12-17 11:27, principle 25)
 

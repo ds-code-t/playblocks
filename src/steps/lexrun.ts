@@ -101,9 +101,6 @@ export function pageAdapter(deps: PageDeps): Adapter<PageNode> {
   const box = async (n: PageNode) => n.h.boundingBox();
   return {
     async find(typed, { name, within, how, query }) {
-      // A named variant: `multiselect_Dropdown` is the Dropdown type, that variant.
-      const vm = /^([a-z][a-z0-9-]*)_(.+)$/.exec(typed ?? '');
-      const type = vm ? vm[2] : typed;
       // A comparison word on the identifier (with the identifier containing "Case") is the finder's
       // own name match in that mode, so the type's definition of what it is found by decides, as it
       // does for the text in front of a type. A pattern (`the /^Case/ Field`, `where the identifier
@@ -129,10 +126,9 @@ export function pageAdapter(deps: PageDeps): Adapter<PageNode> {
                 ? `[\\s\\S]*(?:${re})`
                 : `[\\s\\S]*(?:${re})[\\s\\S]*`;
       const d: Description = {
-        ...(type ? { category: type } : {}),
-        ...(vm ? { variant: vm[1] } : {}),
+        ...(typed ? { category: typed } : {}),
         // A name no type has goes through Custom *.
-        ...(type && !getCategory(type) && customCategory(type) ? { custom: true } : {}),
+        ...(typed && !getCategory(typed) && customCategory(typed) ? { custom: true } : {}),
         ...(anchored !== undefined ? { text: anchored } : name ? { text: String(lexValue(name) ?? '') } : {}),
         ...(loose ? { byName: true } : {}),
         ...(match ? { match } : {}),
@@ -150,7 +146,7 @@ export function pageAdapter(deps: PageDeps): Adapter<PageNode> {
       // A type called by its column header (a Cell) is named from outside
       // the place it is looked for in (`the "Amount" Cell in the "Bread" Row`: the header is not in
       // the Row), so it is found on the whole page and kept when it is inside.
-      if (name && within && type && getCategory(type)?.routes?.includes('on it without a header')) {
+      if (name && within && typed && getCategory(typed)?.routes?.includes('on it without a header')) {
         const all = await nodesOf(await deps.locate(d, deps.root));
         const inside: typeof all = [];
         for (const n of all)

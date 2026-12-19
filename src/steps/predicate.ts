@@ -10,7 +10,6 @@ import {
   customCategory,
   getCategory,
   type Holds,
-  narrowCategory,
   slotOf,
   stateRow,
   stateShows,
@@ -20,12 +19,10 @@ import { carriesTag } from './core.ts';
 import { type PageTree, pageTreeOf } from './pagequery.ts';
 import { looksLikeQuery } from '../select/index.ts';
 
-/** The type a description names, narrowed to its variant when one is joined to it. */
+/** The type a description names. */
 export function categoryOf(d: Description, holds?: Holds): Category | undefined {
   if (!d.category) return undefined;
-  return d.variant
-    ? narrowCategory(d.category, d.variant, holds)
-    : (getCategory(d.category, holds) ?? (d.custom ? customCategory(d.category) : undefined));
+  return getCategory(d.category, holds) ?? (d.custom ? customCategory(d.category) : undefined);
 }
 
 /**
@@ -49,8 +46,8 @@ interface SlotNote {
 }
 
 /**
- * The elements in state `st` for a description's type, as one page tree: the variant a step named,
- * else per element the variant it matched first (each variant's slot, or the type's when it has
+ * The elements in state `st` for a description's type, as one page tree: per element the variant it
+ * matched first (each variant's slot, or the type's when it has
  * none), else the type's slot, else a profile's or the project's meaning of the state, else the
  * state's row in the state table. `not <state>` is what the state's tree does not hold for.
  * Undefined: a state of presence that nothing nearer than its row tells (the runner then looks at
@@ -60,12 +57,11 @@ interface SlotNote {
 export function stateTree(
   st: string,
   type: string | undefined,
-  variant?: string,
   holds?: Holds,
   notes?: SlotNote[],
 ): PageTree | undefined {
   if (st.startsWith('not ')) {
-    const arg = stateTree(st.slice(4), type, variant, holds, notes);
+    const arg = stateTree(st.slice(4), type, holds, notes);
     return arg ? { op: 'not', arg } : undefined;
   }
   const own = (v?: string) => {
@@ -77,7 +73,6 @@ export function stateTree(
         ? builtinTree(st)
         : undefined;
   };
-  if (variant) return own(variant);
   const base = own();
   const vs = type ? variantsOf(type, holds) : [];
   const special = vs.filter((v) => slotOf(type, 'states', st, v.name)?.from.includes(' variant '));

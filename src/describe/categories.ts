@@ -254,8 +254,6 @@ export interface Category {
    * which `it` is the element, or `run <key>`. A matched variant's verb comes first.
    */
   verbs?: Record<string, string>;
-  /** Set on a type narrowed to one variant (`searchable_Dropdown`): the variant's name. */
-  narrowedTo?: string;
   /** A built-in profile or profile it came from (logged when it decides a find). */
   pack?: string;
   /** Variant blocks left loose in the definition editor: kept in the file, never read as variants. */
@@ -661,42 +659,6 @@ export function variantFind(v: Variant, holds?: Holds, seen = new Set<Category>(
   return v.keep ? `(${q}) AND (${v.keep})` : q;
 }
 
-/**
- * A type narrowed to one of its named variants (`the "Country" searchable_Dropdown`):
- * the type's elements that the variant's find rule tells, with the variant's slots over the type's.
- */
-export function narrowCategory(name: string, variant: string, holds?: Holds): Category {
-  const hit = names().get(key(name));
-  const raw = hit ? rawOf(hit.own) : undefined;
-  if (!hit || !raw) throw new PbError('E_INPUT', `unknown element category "${name}"`);
-  const vs = raw.variants ?? [];
-  const flat = (x: string) => x.toLowerCase().replace(/[^a-z0-9]/g, '');
-  const i = vs.findIndex((v, k) => flat(variantName(v, k)) === flat(variant));
-  if (i < 0)
-    throw new PbError('E_INPUT', `the ${hit.own} type has no variant "${variant}"`, {
-      candidates: vs.map((v, k) => flat(variantName(v, k))),
-      possibleCause: `this may be because a step names a variant joined to its type (${variant}_${name}); the type's definition lists its variants by name`,
-    });
-  const v = vs[i];
-  const t = resolved(raw, holds);
-  const own = categoryQuery({ ...raw, variants: undefined });
-  const vq = variantFind(v, holds);
-  const query = own && vq ? `(${own}) AND (${vq})` : (vq ?? own);
-  return {
-    ...t,
-    roles: [],
-    css: undefined,
-    ...(query ? { query } : {}),
-    variants: undefined,
-    states: { ...t.states, ...v.states },
-    words: { ...t.words, ...v.words },
-    ...(v.routes ? { routes: v.routes } : {}),
-    ...(v.hiddenNames !== undefined ? { hiddenNames: v.hiddenNames } : {}),
-    ...(v.mousePath ? { mousePath: v.mousePath } : {}),
-    narrowedTo: variantName(v, i),
-  };
-}
-
 /** Which kind of slot a lookup asks for: a state's meaning or a comparison word's. */
 type SlotKind = 'states' | 'words' | 'of' | 'relations';
 
@@ -844,8 +806,8 @@ export function rolesOfTypes(having: string): Set<string> {
 const NEAR_PIXELS = 300;
 
 /** How close `near` counts for the thing placed (the word's owner): its type's relations part, else 300. */
-export function nearPixels(type?: string, variant?: string): number {
-  const v = type ? slotOf(type, 'relations', 'near', variant)?.value : undefined;
+export function nearPixels(type?: string): number {
+  const v = type ? slotOf(type, 'relations', 'near')?.value : undefined;
   return v ? Number(v) : NEAR_PIXELS;
 }
 

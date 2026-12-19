@@ -79,7 +79,7 @@ test('Selection, Dropdown selection, and an Option is displayed when a person co
   }
 });
 
-test('named variants, lowercase_Type in steps, sub-definitions never named', async () => {
+test('a variant is matched by itself; a type of its own names one kind in a step', async () => {
   const browser = await launch();
   try {
     const page = await browser.newPage();
@@ -91,15 +91,18 @@ test('named variants, lowercase_Type in steps, sub-definitions never named', asy
     const ok = (s: string) => runSentence(page, s, { timeout: 1500 });
     const bad = async (s: string, re: RegExp) =>
       assert.rejects(() => runSentence(page, s, { timeout: 500 }), re);
-    await ok('ensure the "Tags" multiselect_Dropdown is displayed');
-    await ok('ensure the "City" searchable_Dropdown is displayed');
-    await ok('ensure the "Pet" editable_Dropdown is displayed');
-    await ok('ensure the "Fruit" Dropdown is displayed');
-    await bad('ensure the "Fruit" multiselect_Dropdown is displayed', /./);
-    await bad('ensure the "City" editable_Dropdown is displayed', /./);
-    await bad('click the "Fruit" angular_Dropdown', /no variant "angular"/);
+    // The Dropdown is every kind.
+    for (const name of ['Tags', 'Fruit', 'Pet', 'City'])
+      await ok(`ensure the "${name}" Dropdown is displayed`);
+    // One kind, named in steps: a type found by the variant's find rule.
+    registerCategory('Pick List', { roles: [], variants: [{ ref: 'dropdown/multiselect' }] });
+    registerCategory('Filter Box', { roles: [], variants: [{ ref: 'dropdown/searchable' }] });
+    await ok('ensure the "Tags" Pick List is displayed');
+    await ok('ensure the "City" Filter Box is displayed');
+    await bad('ensure the "Fruit" Pick List is displayed', /./);
+    await bad('ensure the "Pet" Filter Box is displayed', /./);
     assert.equal(await page.locator('select').count(), 2);
-    // A project's own named variants bring their own state slots.
+    // A project's own variants bring their own state slots, used for the elements they match.
     registerCategory('Toggle box', {
       roles: ['checkbox', 'switch'],
       tags: ['checkable'],
@@ -111,11 +114,10 @@ test('named variants, lowercase_Type in steps, sub-definitions never named', asy
       <span role="switch" class="fancy is-on" aria-checked="false" aria-label="Wifi" tabindex="0">Wifi</span>
       <label><input type="checkbox" checked> Sound</label>`);
     await ok('ensure the "Wifi" Toggle Box is checked');
-    await ok('ensure the "Wifi" fancy_Toggle Box is checked');
     await ok('ensure the "Sound" Toggle Box is checked');
     await ok('ensure the checked Toggle Box is "Wifi"');
   } finally {
-    unregisterCategory('Toggle box');
+    for (const t of ['Pick List', 'Filter Box', 'Toggle box']) unregisterCategory(t);
     await browser.close();
   }
 });

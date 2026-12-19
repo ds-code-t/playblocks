@@ -56,7 +56,6 @@ test('the writer writes every plan in the grammar, and an unchanged line as it w
     'ensure exactly 3 Checkboxes are checked',
     'ensure the "Add" Button contains none of ("Save" and "Delete")',
     'under the hood, click the "b2" Checkbox',
-    'ensure the "Tags" multiselect_Dropdown is visible',
     'save the "Order ID" Text to the test as "orderId"',
     'pass the test with "done" without cleanup',
     'ensure the "Color" Dropdown options equal "Red" and "Blue"',

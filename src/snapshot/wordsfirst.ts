@@ -904,8 +904,8 @@ export function wordsFirst(q: WordsQuery, env: WordsEnv): WordsResult {
         }
       }
       // Words on another control, or a label linked to one, name that control: they never reach a
-      // different element of the type by climbing (or `the "Fruit" multiselect_Dropdown` would take
-      // the multi-select beside the plain one its label wraps).
+      // different element of the type by climbing (or a label wrapping a plain select would name the
+      // multi-select beside it).
       if (namesAnotherControl(h)) continue;
       if (has('shared box') || has('flat run')) {
         if (has('value beside') && isHeaderish(h)) continue;

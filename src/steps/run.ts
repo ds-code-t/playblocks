@@ -732,7 +732,7 @@ function candidates(root: Root, d: Description, mode: StepMode): Locator {
   for (const s of d.states) {
     // One predicate for filters and checks: the matched variant's slot, the type's,
     // the default element's, else the built-in meaning.
-    const tree = stateTree(s, d.category, d.variant, holdsNow);
+    const tree = stateTree(s, d.category, holdsNow);
     if (tree) {
       loc = keep(loc, tree);
       continue;
@@ -799,7 +799,7 @@ async function pick(loc: Locator, d: Description, page: Page, mode: StepMode): P
       const sameCol = Math.abs(cx - tx) < Math.max(b.width, tBox.width);
       const ok =
         c.rel === 'near'
-          ? dist <= nearPixels(d.category, d.variant) &&
+          ? dist <= nearPixels(d.category) &&
             (await el.evaluate((e, t) => !e.contains(t as Node) && !(t as Node).contains(e), tEl))
           : c.rel === 'left of'
             ? cx < tBox.x && sameRow
@@ -974,10 +974,7 @@ async function locateIn(
     root = inner;
     // The whole owns `in`: a type whose relations part says `in: opens` also holds what it opens
     // (aria-controls, aria-owns), a list drawn elsewhere on the page.
-    if (
-      c.target.category &&
-      slotOf(c.target.category, 'relations', 'in', c.target.variant)?.value === 'opens'
-    ) {
+    if (c.target.category && slotOf(c.target.category, 'relations', 'in')?.value === 'opens') {
       const ids = await inner
         .evaluate((e) =>
           `${e.getAttribute('aria-controls') ?? ''} ${e.getAttribute('aria-owns') ?? ''}`
@@ -2685,12 +2682,12 @@ async function checkState(
   // then the other's; so do invisible and hidden.
   const tree =
     st === 'visible'
-      ? (stateTree('visible', d?.category, d?.variant) ?? stateTree('displayed', d?.category, d?.variant))
+      ? (stateTree('visible', d?.category) ?? stateTree('displayed', d?.category))
       : st === 'displayed'
-        ? (stateTree('displayed', d?.category, d?.variant) ?? stateTree('visible', d?.category, d?.variant))
+        ? (stateTree('displayed', d?.category) ?? stateTree('visible', d?.category))
         : st === 'hidden'
-          ? stateTree('hidden', d?.category, d?.variant)
-          : stateTree(st, d?.category, d?.variant);
+          ? stateTree('hidden', d?.category)
+          : stateTree(st, d?.category);
   if (tree) {
     const one = loc.first();
     const holds = async () => {
@@ -5607,7 +5604,7 @@ async function dependingOn(a: StepAction, ctx: RunCtx): Promise<{ done: boolean;
     !variants.some(({ v }) => v.verbs?.[a.verb]) &&
     !typeWay &&
     !general &&
-    !tagged(t.variant) &&
+    !tagged() &&
     !variants.some(({ v, i }) => tagged(variantName(v, i)))
   )
     return { done: false };
@@ -5643,7 +5640,7 @@ async function dependingOn(a: StepAction, ctx: RunCtx): Promise<{ done: boolean;
   const own = hit?.v.verbs?.[a.verb]?.trim();
   // The variant's way, the type's, a tag's (the type's tags in order, a variant's added ones after),
   // then the profile's.
-  const byTag = tagged(hit ? variantName(hit.v, hit.i) : t.variant);
+  const byTag = tagged(hit ? variantName(hit.v, hit.i) : undefined);
   const way = !usual(own)
     ? own
     : !usual(typeWay)

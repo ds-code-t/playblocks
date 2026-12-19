@@ -196,10 +196,11 @@ export const CATALOG: Record<string, Category> = {
     roles: ['textbox', 'searchbox', 'spinbutton', 'checkbox', 'radio', 'combobox', 'slider'],
     routes: CONTROL,
   },
-  // Built-in variants named by what a person sees: searchable (type to filter the
-  // list), multiselect, editable (type your own value); plain Dropdown is every kind. How each
-  // library builds the shape is a sub-definition inside the variant, matched by itself and never
-  // named in steps. First match decides: multiselect, then editable, then searchable.
+  // Built-in variants by what a person sees: searchable (type to filter the list), multiselect,
+  // editable (type your own value); a step names the Dropdown, every kind. How each library builds
+  // the shape is a sub-definition inside the variant, matched by itself. First match decides:
+  // multiselect, then editable, then searchable. A project that names one kind in its steps gives
+  // it a type of its own, found by that variant (`ref: 'dropdown/searchable'`).
   dropdown: {
     tags: ['choosable', 'settable', 'expandable'],
     about: 'A control that opens a list to choose from, a native select or one an app draws.',

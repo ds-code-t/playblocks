@@ -224,7 +224,7 @@ export const TYPE_PARTS: TypePart[] = [
 ];
 
 /** Keys a definition keeps that no part draws: its name, its variants and its bookkeeping. */
-export const TYPE_META = ['name', 'variants', 'parked', 'copied', 'pack', 'version', 'narrowedTo'] as const;
+export const TYPE_META = ['name', 'variants', 'parked', 'copied', 'pack', 'version'] as const;
 
 /** The top-level keys a type definition may set in a file: every part's, and its bookkeeping. */
 export const TYPE_KEYS: ReadonlySet<string> = new Set([

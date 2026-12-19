@@ -204,7 +204,7 @@ export function matchDescription(
     : undefined;
   // How a state shows for this type, when something nearer than its shipped row says.
   const shows = (state: string): string | undefined =>
-    stateShows(state.replace(/^not /, ''), d.category, d.variant)?.value;
+    stateShows(state.replace(/^not /, ''), d.category)?.value;
   let list = pool.filter((n) => {
     if (fromQuery && !fromQuery.has(n)) return false;
     if (n.tag === 'html' || n.tag === 'body' || n.tag === 'head') return false;
