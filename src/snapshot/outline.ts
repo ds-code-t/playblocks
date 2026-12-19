@@ -3,6 +3,7 @@
 //   n12 button "Save"
 //   n14 textbox "Email" ="ava@x.test" [required]
 //   n20 link "Next" ~scroll page dy=900
+import { rolesOfTypes } from '../describe/index.ts';
 import { nodeFp } from './fp.ts';
 import type { RevealAction, SNode } from './model.ts';
 import { INTERACTIVE } from './roles.ts';
@@ -125,11 +126,8 @@ export function outline(snap: Snapshot, opts: OutlineOptions = {}): string {
     if (name) line += ` ${JSON.stringify(name.slice(0, 80))}`;
     if (n.value !== undefined && n.value !== '' && n.value !== name)
       line += ` =${JSON.stringify(n.value.slice(0, 60))}`;
-    const st = n.states.filter((s) => {
-      if (s === 'unchecked') return ['checkbox', 'radio', 'switch'].includes(n.role);
-      if (s === 'collapsed') return n.role === 'button' || n.role === 'group';
-      return true;
-    });
+    // Closed is said only of what opens in place: the roles of the types that carry `expandable`.
+    const st = n.states.filter((s) => s !== 'collapsed' || rolesOfTypes('expandable').has(n.role));
     if (st.length) line += ` [${st.join(',')}]`;
     if (n.label && n.label.score < 1) line += ` (label ${n.label.ref} ${n.label.score})`;
     if (n.level === 'reachable' && n.reveal) line += ` ~${revealText(n.reveal)}`;

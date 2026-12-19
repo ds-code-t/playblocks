@@ -12,8 +12,11 @@ import {
   type Holds,
   narrowCategory,
   slotOf,
+  stateRow,
+  stateShows,
   variantsOf,
 } from '../describe/index.ts';
+import { stepDefinitions } from './core.ts';
 import { type PageTree, pageTreeOf } from './pagequery.ts';
 import { looksLikeQuery } from '../select/index.ts';
 
@@ -24,9 +27,6 @@ export function categoryOf(d: Description, holds?: Holds): Category | undefined 
     ? narrowCategory(d.category, d.variant, holds)
     : (getCategory(d.category, holds) ?? (d.custom ? customCategory(d.category) : undefined));
 }
-
-/** States whose built-in meaning is visibility: they keep their own code unless a type's slot says. */
-const SHOWN_STATES = new Set(['visible', 'displayed', 'invisible', 'hidden', 'present']);
 
 /**
  * A slot's value as a page tree: `builtin:<state>` names a built-in meaning (Option's displayed is
@@ -42,6 +42,13 @@ function slotTree(value: string): PageTree | undefined {
 
 const builtinTree = (st: string): PageTree => ({ op: 'operand', o: { k: 'state', s: st } });
 
+/** Is the state one of presence (whether a thing is there and shows): the grammar's own tag on the word. */
+function ofPresence(st: string): boolean {
+  return stepDefinitions().words.some(
+    (w) => w.kind === 'state' && w.key === st && !!w.tags?.includes('presence'),
+  );
+}
+
 /** What the run log says about where a state's meaning came from (only when not built in). */
 interface SlotNote {
   state: string;
@@ -49,10 +56,13 @@ interface SlotNote {
 }
 
 /**
- * The elements in state `st` for a description's type, as one page tree: the variant a step named
- *, else per element the variant it matched first (each variant's slot, or the type's when
- * it has none), else the type's slot, else the built-in meaning. Undefined: a visibility state with
- * no slot anywhere (the caller keeps its own visibility code), or a slot the engine cannot run.
+ * The elements in state `st` for a description's type, as one page tree: the variant a step named,
+ * else per element the variant it matched first (each variant's slot, or the type's when it has
+ * none), else the type's slot, else a profile's or the project's meaning of the state, else the
+ * state's row in the state table. `not <state>` is what the state's tree does not hold for.
+ * Undefined: a state of presence that nothing nearer than its row tells (the runner then looks at
+ * the page as a person would, by the visibility settings), a state nothing says how to tell, or a
+ * slot the engine cannot run.
  */
 export function stateTree(
   st: string,
@@ -61,10 +71,14 @@ export function stateTree(
   holds?: Holds,
   notes?: SlotNote[],
 ): PageTree | undefined {
+  if (st.startsWith('not ')) {
+    const arg = stateTree(st.slice(4), type, variant, holds, notes);
+    return arg ? { op: 'not', arg } : undefined;
+  }
   const own = (v?: string) => {
-    const s = slotOf(type, 'states', st, v);
+    const s = stateShows(st, type, v);
     if (s) notes?.push({ state: st, from: s.from });
-    return s ? slotTree(s.value) : SHOWN_STATES.has(st) ? undefined : builtinTree(st);
+    return s ? slotTree(s.value) : !ofPresence(st) && stateRow(st)?.filter ? builtinTree(st) : undefined;
   };
   if (variant) return own(variant);
   const base = own();

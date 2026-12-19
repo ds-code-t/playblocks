@@ -462,7 +462,7 @@ function thingOf(r: N, c: BindCtx): Operand {
     if (t.quant === 'every' && !pos.to) t.nth = pos;
     else t.position = pos;
   }
-  for (const s of many(r.states)) if (typeof s === 'string') t.states.push({ state: stateName(s) });
+  for (const s of many(r.states)) if (typeof s === 'string') t.states.push({ state: s });
   if (r.name !== undefined) {
     const nv = litValue(r.name as string);
     // A pattern in front of a type is its identifier's: `the /^Na/ Textbox`.
@@ -528,15 +528,12 @@ interface Bound {
   special?: Partial<StepAction>;
 }
 
-/** A state word as the runner names it (`read-only` is its `readonly`). */
-const stateName = (s: string): string => (s === 'read-only' ? 'readonly' : s);
-
 const not = (cl: Claim, yes: unknown): Claim => (yes ? ({ ...cl, not: !cl.not } as Claim) : cl);
 
 function stateClaim(r: Reading, c: BindCtx): Claim {
   if (typeof r === 'string') {
     if (r === 'present') return { kind: 'exists' };
-    return { kind: 'state', state: stateName(r) };
+    return { kind: 'state', state: r };
   }
   if (idOf(r) === 'state.group') return stateClaim(r.group as Reading, c);
   if (idOf(r) === 'states')

@@ -206,6 +206,11 @@ export function useLocale(f: () => Locale): void {
 }
 
 /** Who says which profiles are in force (the step runner, at start). */
+/** The profiles in force where a word is used now, outermost first. */
+export function profilesInForce(): string[] {
+  return inForce();
+}
+
 export function useProfilesInForce(f: () => string[]): void {
   inForce = f;
 }

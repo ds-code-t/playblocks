@@ -1188,12 +1188,6 @@ export async function runOnDriver(
               a.compare,
             );
           break;
-        case 'enabled':
-          ok = !!n && !n.states.includes('disabled');
-          break;
-        case 'editable':
-          ok = !!n && !n.states.includes('disabled') && !n.states.includes('readonly');
-          break;
         case 'empty':
           ok = !!n && !n.value && !text;
           break;

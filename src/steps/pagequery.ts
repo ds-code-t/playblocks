@@ -4,7 +4,7 @@
 // the pb= selector engine, which evaluates them inside the page in an isolated world.
 import { SEVERITY_SHAPES } from '../describe/index.ts';
 import { type FrameLocator, type Locator, type Page, selectors } from '@playwright/test';
-import { type Description, getCategory, NEW_STATES, parseDescription } from '../describe/index.ts';
+import { type Description, getCategory, parseDescription, STATE_TABLE } from '../describe/index.ts';
 import { PbError } from '../registry/index.ts';
 import {
   CONTAINER_SEL,
@@ -292,10 +292,6 @@ function engineSource(): string {
     } catch { return undefined; }
   }
   const SHOWN = (el) => { try { return el.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true }); } catch { return true; } };
-  // One predicate per state word: the built-in meaning a filter and a check share.
-  const NEW_STATE_FNS = { ${NEW_STATES.filter((x) => x.dom)
-    .map((x) => `${JSON.stringify(x.name)}: ${x.dom!.toString()}`)
-    .join(', ')} };
   function deepActive(doc) { let a = doc.activeElement; while (a && a.shadowRoot && a.shadowRoot.activeElement) a = a.shadowRoot.activeElement; return a; }
   function isDisabled(el) { return (typeof el.matches === 'function' && el.matches(':disabled')) || !!el.closest('[aria-disabled="true"]'); }
   function isReadonly(el) { return el.readOnly === true || el.getAttribute('aria-readonly') === 'true'; }
@@ -325,30 +321,18 @@ function engineSource(): string {
     if (box) owners.push(box);
     return owners.some((o) => SHOWN(o) && !isDisabled(o));
   }
+  // One predicate per state word, a filter and a check alike: each state's rule in the state table
+  // (src/describe/states.ts), given the helpers above. "pickable" is no state word: a type's slot
+  // may name it (builtin:pickable).
+  const PAGE_HELP = { shown: SHOWN, disabled: isDisabled, readonly: isReadonly, editable: isEditable, filled: isFilled, active: deepActive, pseudo: drawnPseudo };
+  const STATE_RULES = { ${Object.entries(STATE_TABLE)
+    .filter(([, row]) => row.filter)
+    .map(([name, row]) => `${JSON.stringify(name)}: ${row.filter!.toString()}`)
+    .join(', ')} };
   function stateIs(el, s) {
-    const a = (n) => el.getAttribute(n);
-    switch (s) {
-      case 'checked': return el.checked === true || a('aria-checked') === 'true';
-      case 'unchecked': return !(el.checked === true || a('aria-checked') === 'true' || a('aria-checked') === 'mixed');
-      case 'disabled': return isDisabled(el);
-      case 'enabled': return !isDisabled(el);
-      case 'expanded': return a('aria-expanded') === 'true' || (el.tagName === 'DETAILS' && el.open);
-      case 'collapsed': return a('aria-expanded') === 'false' || (el.tagName === 'DETAILS' && !el.open);
-      case 'selected': return el.selected === true || a('aria-selected') === 'true';
-      // A "*" drawn by its label's::before or::after marks it required too.
-      case 'required': return el.required === true || a('aria-required') === 'true' || [...(el.labels || [])].some((l) => [l, ...l.querySelectorAll('span, abbr, b')].some((x) => { const d = drawnPseudo(x); return /^\\s*\\*\\s*$/.test(d.before) || /^\\s*\\*\\s*$/.test(d.after); }));
-      case 'readonly': return isReadonly(el);
-      case 'editable': return isEditable(el);
-      case 'focused': return el === deepActive(el.ownerDocument);
-      case 'filled': return isFilled(el);
-      case 'empty': return !isFilled(el);
-      case 'present': return el.isConnected;
-      case 'visible': case 'displayed': return SHOWN(el);
-      case 'invisible': return !SHOWN(el);
-      case 'pickable': return optionPickable(el);
-    }
-    const f = NEW_STATE_FNS[s];
-    return f ? !!f(el) : false;
+    if (s === 'pickable') return optionPickable(el);
+    const rule = Object.prototype.hasOwnProperty.call(STATE_RULES, s) ? STATE_RULES[s] : undefined;
+    return rule ? !!rule(el, PAGE_HELP) : false;
   }
   const WORDS_LAST = new Map();
   function words(q, scope) {

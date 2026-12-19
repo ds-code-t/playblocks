@@ -71,7 +71,6 @@ import {
   type Variant,
   variantFind,
   variantName,
-  stateDef,
   categoryWord,
   hasLineBreak,
   namePattern,
@@ -724,8 +723,6 @@ function candidates(root: Root, d: Description, mode: StepMode): Locator {
   }
   if (cat?.wordless)
     loc = loc.locator(`pb=${JSON.stringify({ op: 'operand', o: { k: 'wordless' }, self: true })}`);
-  // Filters come from the same root, so they stay in the same frame.
-  const page = { locator: (css: string) => root.locator(css) };
   for (const s of d.states) {
     // One predicate for filters and checks: the matched variant's slot, the type's,
     // the default element's, else the built-in meaning.
@@ -734,34 +731,14 @@ function candidates(root: Root, d: Description, mode: StepMode): Locator {
       loc = keep(loc, tree);
       continue;
     }
-    // Shown or not: visible and displayed keep
-    // the shown ones; invisible and hidden keep those present but not shown (by default they agree;
-    // a type can tell them apart).
-    if (s === 'visible' || s === 'displayed' || s === 'invisible' || s === 'hidden') {
-      loc = loc.filter({ visible: s === 'visible' || s === 'displayed' });
-      continue;
-    }
-    // The element type's own way of showing the state first, then the standard one.
-    const css =
-      cat?.states?.[s] ??
-      {
-        required: '[required], [aria-required="true"]',
-        readonly: '[readonly], [aria-readonly="true"]',
-        'read-only': '[readonly], [aria-readonly="true"]',
-        focused: ':focus',
-        editable: ':enabled:not([readonly])',
-      }[s] ??
-      stateDef(s)?.css;
-    // Filled and empty read what the field holds now (the typed value), in the page.
-    if (!css && (s === 'filled' || s === 'empty')) {
-      loc = loc.and(
-        page.locator(`pb=${JSON.stringify({ op: 'operand', o: { k: 'filled', want: s === 'filled' } })}`),
-      );
-      continue;
-    }
-    if (!css && stateDef(s))
-      throw new PbError('E_UNSUPPORTED', `"${s}" works in checks, not yet as a filter: ensure ... is ${s}`);
-    if (css) loc = loc.and(page.locator(css));
+    // A state of presence that nothing nearer than its row tells is what a person could see:
+    // visible and displayed keep the shown ones, invisible and hidden those present but not shown
+    // (by default they agree; a type can tell them apart); present keeps them all.
+    const denied = s.startsWith('not ');
+    const word = denied ? s.slice(4) : s;
+    if (word === 'visible' || word === 'displayed' || word === 'invisible' || word === 'hidden')
+      loc = loc.filter({ visible: (word === 'visible' || word === 'displayed') !== denied });
+    else if (word !== 'present') throw noWayToTell(word);
   }
   if (d.where) loc = loc.and(compileQuery(root as Page, d.where, (r, dd) => candidates(r, dd, mode)));
   return loc.locator(NOT_OVERLAY);
@@ -2729,11 +2706,6 @@ async function checkState(
     return;
   }
   const x = not ? e(loc).not : e(loc);
-  const poll = (fn: (el: Element) => boolean) =>
-    (not
-      ? e.poll(() => loc.evaluate(fn), { timeout }).not
-      : e.poll(() => loc.evaluate(fn), { timeout })
-    ).toBe(true);
   // Visible means a person could see and read it: shown by the browser,
   // not nearly transparent, its text not under the "too small to read" floor and standing out
   // enough from its background. The floors are the inherited setting visibility (text, ink,
@@ -2768,46 +2740,16 @@ async function checkState(
       const holds = async () => (await loc.count()) > 0 && !(await seen());
       return (not ? e.poll(holds, { timeout }).not : e.poll(holds, { timeout })).toBe(true);
     }
-    case 'enabled':
-      return x.toBeEnabled({ timeout });
-    case 'disabled':
-      return x.toBeDisabled({ timeout });
-    case 'checked':
-      return x.toBeChecked({ timeout });
-    case 'unchecked':
-      return (not ? e(loc) : e(loc).not).toBeChecked({ timeout });
-    case 'focused':
-      return x.toBeFocused({ timeout });
-    case 'editable':
-      return x.toBeEditable({ timeout });
-    case 'readonly':
-      return (not ? e(loc) : e(loc).not).toBeEditable({ timeout });
-    case 'empty':
-      return x.toBeEmpty({ timeout });
-    case 'expanded':
-      return poll(
-        (el) =>
-          el.getAttribute('aria-expanded') === 'true' ||
-          (el.tagName === 'DETAILS' && (el as HTMLDetailsElement).open),
-      );
-    case 'collapsed':
-      return poll(
-        (el) =>
-          el.getAttribute('aria-expanded') === 'false' ||
-          (el.tagName === 'DETAILS' && !(el as HTMLDetailsElement).open),
-      );
-    case 'required':
-      return poll(
-        (el) => (el as HTMLInputElement).required === true || el.getAttribute('aria-required') === 'true',
-      );
-    case 'selected':
-      return poll(
-        (el) => (el as HTMLOptionElement).selected === true || el.getAttribute('aria-selected') === 'true',
-      );
   }
-  const def = stateDef(st);
-  if (def?.dom) return poll(def.dom);
-  throw new PbError('E_INPUT', `unknown state "${st}"`);
+  throw noWayToTell(st);
+}
+
+/** A state that neither a type, a profile, the project nor the state table says how to tell. */
+function noWayToTell(state: string): PbError {
+  return new PbError('E_INPUT', `nothing says how "${state}" shows`, {
+    possibleCause:
+      'this may be because the state is a word of the project with no meaning yet: give it one in the grammar file (meanings: { "state:<word>": { "shows": "<selector or query>" } }), or say how the type shows it in its states part',
+  });
 }
 
 async function runCheck(a: StepAction, ctx: RunCtx): Promise<void> {

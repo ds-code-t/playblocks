@@ -1,4 +1,5 @@
 // Implicit ARIA roles, accessible names, values, and states for canonical markup.
+import { rolesOfTypes } from '../describe/index.ts';
 import { ATTR } from './model.ts';
 
 export const norm = (s: string | null | undefined): string => (s ?? '').replace(/\s+/g, ' ').trim();
@@ -270,9 +271,10 @@ export function statesOf(el: Element, role: string): string[] {
     attr(ATTR.checked) === 'true' ||
     attr('aria-checked') === 'true' ||
     (el.hasAttribute('checked') && attr(ATTR.checked) !== 'false');
+  // Not ticked is noted where it can be ticked: it says so itself, or it is a control whose value
+  // is its tick (the types that say so).
   if (checked) s.push('checked');
-  else if (['checkbox', 'radio', 'switch', 'menuitemcheckbox', 'menuitemradio'].includes(role))
-    s.push('unchecked');
+  else if (el.hasAttribute('aria-checked') || rolesOfTypes('value:checked').has(role)) s.push('unchecked');
   if (el.hasAttribute('disabled') || attr('aria-disabled') === 'true' || el.closest('fieldset[disabled]'))
     s.push('disabled');
   if (el.hasAttribute('selected') || attr('aria-selected') === 'true') s.push('selected');
