@@ -8,6 +8,23 @@ window.pbBlocks = (() => {
   const roleOf = (type) => window.pbRole.ofBlock(type);
   const role = (id) => window.pbRole(id);
   /**
+   * The table of structures the program serves (tables.js): each block of the spec shape with its
+   * parts. A block's help, its menus' choices and the text of a new block's fields are read here.
+   */
+  const structures = () => window.pbStructures ?? [];
+  const structureOf = (type) => structures().find((x) => x.block === type);
+  /** The blocks whose structure has a part: a sentence, settings, a table … */
+  const withPart = (key) =>
+    structures()
+      .filter((x) => x.block && x.parts.some((p) => p.key === key))
+      .map((x) => x.block);
+  /** What a block of the catalog is: its help. */
+  const helpOf = (type) => window.pbBlockCatalog.blocks.find((b) => b.type === type)?.help ?? '';
+  /** The part a block's field shows. */
+  const partAt = (type, field) => structureOf(type).parts.find((p) => p.field === field);
+  /** A part's own choices as a menu's rows. */
+  const choicesAt = (type, field) => partAt(type, field).choices.map((c) => [c.label, c.value]);
+  /**
    * A block's title is never blank (new call 2): the comment above the code, else the function's
    * name, else a short summary of the code.
    */
@@ -70,15 +87,24 @@ window.pbBlocks = (() => {
   }
   if (!B.registry.hasItem(B.registry.Type.FIELD, 'pb_served'))
     B.fieldRegistry.register('pb_served', ServedDropdown);
+  /**
+   * A block's field as its part says: a menu of its own choices, a menu the program serves (the
+   * grammar's words of a set, or one of the library's forms), a tick, or text, with what a new block
+   * shows in it.
+   */
+  const fieldOf = (type, name) => {
+    const p = partAt(type, name);
+    if (p.kind === 'choice') return { type: 'field_dropdown', name, options: choicesAt(type, name) };
+    if (p.kind === 'words' || p.kind === 'form') return { type: 'pb_served', name, rows: p.words ?? p.forms };
+    if (p.kind === 'flag') return { type: 'field_checkbox', name, checked: false };
+    return { type: 'field_input', name, text: p.text ?? '' };
+  };
 
   const defs = [
     {
       type: 'pb_test',
       message0: 'test %1 ( %2 )',
-      args0: [
-        { type: 'field_input', name: 'TITLE', text: 'new test' },
-        { type: 'field_input', name: 'FIXTURES', text: '{ page }' },
-      ],
+      args0: [fieldOf('pb_test', 'TITLE'), fieldOf('pb_test', 'FIXTURES')],
       message1: '%1',
       args1: [{ type: 'input_statement', name: 'BODY' }],
       previousStatement: null,
@@ -88,7 +114,7 @@ window.pbBlocks = (() => {
     {
       type: 'pb_describe',
       message0: 'describe %1',
-      args0: [{ type: 'field_input', name: 'TITLE', text: 'group' }],
+      args0: [fieldOf('pb_describe', 'TITLE')],
       message1: '%1',
       args1: [{ type: 'input_statement', name: 'BODY' }],
       previousStatement: null,
@@ -98,22 +124,15 @@ window.pbBlocks = (() => {
     {
       type: 'pb_step',
       message0: '%1 %2',
-      args0: [
-        { type: 'field_input', name: 'SENTENCE', text: 'click the "Save" Button' },
-        { type: 'field_input', name: 'SAVEAS', text: '' },
-      ],
+      args0: [fieldOf('pb_step', 'SENTENCE'), fieldOf('pb_step', 'SAVEAS')],
       previousStatement: null,
       nextStatement: null,
       colour: roleOf('pb_step'),
-      tooltip: 'Reusable step sentence; the second field is "save as" (optional variable name)',
     },
     {
       type: 'pb_group',
       message0: 'step %1 boxed %2',
-      args0: [
-        { type: 'field_input', name: 'TITLE', text: 'group' },
-        { type: 'field_checkbox', name: 'BOX', checked: false },
-      ],
+      args0: [fieldOf('pb_group', 'TITLE'), fieldOf('pb_group', 'BOX')],
       message1: '%1',
       args1: [{ type: 'input_statement', name: 'BODY' }],
       previousStatement: null,
@@ -123,7 +142,7 @@ window.pbBlocks = (() => {
     {
       type: 'pb_using',
       message0: 'using the %1 Profile:',
-      args0: [{ type: 'field_input', name: 'NAME', text: 'admin' }],
+      args0: [fieldOf('pb_using', 'NAME')],
       message1: '%1',
       args1: [{ type: 'input_statement', name: 'BODY' }],
       previousStatement: null,
@@ -134,10 +153,10 @@ window.pbBlocks = (() => {
       type: 'pb_flow',
       message0: 'flow %1 %2 ( %3 ) boxed %4',
       args0: [
-        { type: 'field_input', name: 'NAME', text: 'flow' },
-        { type: 'field_input', name: 'TITLE', text: 'Flow' },
-        { type: 'field_input', name: 'PARAMS', text: '' },
-        { type: 'field_checkbox', name: 'BOX', checked: false },
+        fieldOf('pb_flow', 'NAME'),
+        fieldOf('pb_flow', 'TITLE'),
+        fieldOf('pb_flow', 'PARAMS'),
+        fieldOf('pb_flow', 'BOX'),
       ],
       message1: '%1',
       args1: [{ type: 'input_statement', name: 'BODY' }],
@@ -148,17 +167,7 @@ window.pbBlocks = (() => {
     {
       type: 'pb_loop',
       message0: '%1 ( %2 )',
-      args0: [
-        {
-          type: 'field_dropdown',
-          name: 'KEYWORD',
-          options: [
-            ['for', 'for'],
-            ['while', 'while'],
-          ],
-        },
-        { type: 'field_input', name: 'HEAD', text: 'const item of items' },
-      ],
+      args0: [fieldOf('pb_loop', 'KEYWORD'), fieldOf('pb_loop', 'HEAD')],
       message1: '%1',
       args1: [{ type: 'input_statement', name: 'BODY' }],
       previousStatement: null,
@@ -170,10 +179,7 @@ window.pbBlocks = (() => {
       // The one condition block: if asks a condition; try and verify ask whether
       // the steps in "when these work" work. The steps inside run on yes; else runs on no.
       message0: '%1 ( %2 )',
-      args0: [
-        { type: 'pb_served', name: 'FORM', rows: 'ifForms' },
-        { type: 'field_input', name: 'COND', text: 'condition' },
-      ],
+      args0: [fieldOf('pb_if', 'FORM'), fieldOf('pb_if', 'COND')],
       message1: '%1',
       args1: [{ type: 'input_statement', name: 'BODY' }],
       // No else until one is asked for (right-click ▸ Add an else): an if is not forced to have one.
@@ -186,12 +192,12 @@ window.pbBlocks = (() => {
       type: 'pb_log',
       message0: '%1 %2 %3 %4 %5 %6',
       args0: [
-        { type: 'pb_served', name: 'TYPE', rows: 'logTypes' },
-        { type: 'field_input', name: 'MESSAGE', text: 'Checking out' },
-        { type: 'field_label', name: 'DONE_L', text: 'when done' },
-        { type: 'field_input', name: 'DONE', text: '' },
-        { type: 'field_label', name: 'FAILED_L', text: 'when it fails' },
-        { type: 'field_input', name: 'FAILED', text: '' },
+        fieldOf('pb_log', 'TYPE'),
+        fieldOf('pb_log', 'MESSAGE'),
+        { type: 'field_label', name: 'DONE_L', text: partAt('pb_log', 'DONE').label },
+        fieldOf('pb_log', 'DONE'),
+        { type: 'field_label', name: 'FAILED_L', text: partAt('pb_log', 'FAILED').label },
+        fieldOf('pb_log', 'FAILED'),
       ],
       message1: '%1',
       args1: [{ type: 'input_statement', name: 'BODY' }],
@@ -204,8 +210,8 @@ window.pbBlocks = (() => {
       type: 'pb_table',
       message0: 'save table as %1 %2 %3',
       args0: [
-        { type: 'field_input', name: 'NAME', text: 'rows' },
-        { type: 'pb_served', name: 'TO', rows: 'savePlaces' },
+        fieldOf('pb_table', 'NAME'),
+        fieldOf('pb_table', 'TO'),
         { type: 'field_label_serializable', name: 'PREVIEW', text: '' },
       ],
       previousStatement: null,
@@ -216,22 +222,13 @@ window.pbBlocks = (() => {
       type: 'pb_data',
       message0: '%1 %2 %3',
       args0: [
-        {
-          type: 'field_dropdown',
-          name: 'FORMAT',
-          options: [
-            ['JSON', 'json'],
-            ['XML', 'xml'],
-            ['YAML', 'yaml'],
-          ],
-        },
-        { type: 'field_input', name: 'NAME', text: 'payload' },
+        fieldOf('pb_data', 'FORMAT'),
+        fieldOf('pb_data', 'NAME'),
         { type: 'field_label_serializable', name: 'PREVIEW', text: '{ }' },
       ],
       previousStatement: null,
       nextStatement: null,
       colour: roleOf('pb_data'),
-      tooltip: 'Data value: right-click → Edit text',
     },
     {
       type: 'pb_code',
@@ -240,29 +237,10 @@ window.pbBlocks = (() => {
       previousStatement: null,
       nextStatement: null,
       colour: roleOf('pb_code'),
-      tooltip: 'Custom code, kept exactly: right-click → Edit text',
     },
   ];
-  // Help on every block (the info the Workbench shows on hover).
-  const BLOCK_HELP = {
-    pb_test: 'A test: its steps run in a fresh browser; the second field lists what it uses ({ page }).',
-    pb_describe: 'A group of tests that share a title.',
-    pb_step: 'A step as text: a sentence PlayBlocks reads; the second field saves what it returns.',
-    pb_group:
-      'A named step (test.step) that holds other steps; it shows as one step in the report. Boxed: errors point here.',
-    pb_flow: 'A flow: a named, reusable set of steps with parameters.',
-    pb_loop: 'A JavaScript loop (for / while) around the steps inside.',
-    pb_if:
-      'One condition block: if asks a condition; try and verify ask whether their steps work (a no is quiet for try, a soft failure for verify). The steps inside run on yes; else runs on no.',
-    pb_data: 'A value written in the spec (JSON, XML or YAML): right-click to edit it.',
-    pb_using:
-      'A profile around steps: its words, types and settings hold for the steps inside only. Click its head to see the profile on the right.',
-    pb_log:
-      'A log block: steps inside it, a message when it starts, one when it finishes and one if it fails; the type picks a level, or "container" (no messages: it holds steps and passes its settings to them). It gives back true or false. Right-click: "if it fails", Settings…',
-    pb_table:
-      'A table saved by the normal save rules (each row one entry). A blank cell saves nothing; null and empty text are special values. Right-click: Edit table…',
-  };
-  for (const d of defs) if (!d.tooltip && BLOCK_HELP[d.type]) d.tooltip = BLOCK_HELP[d.type];
+  // What each block is, from the block catalog (the hover's details read the same).
+  for (const d of defs) d.tooltip = helpOf(d.type);
   // A new if block starts on "is true" (the false-values rule). An if
   // read from code keeps what the code says: no wrapper is "as written".
   // "When done" and "when it fails" are plain phrases that show once they say something: a new log
@@ -594,22 +572,17 @@ window.pbBlocks = (() => {
       this.setPreviousStatement(true);
       this.setNextStatement(true);
       this.setColour(roleOf('pb_lock'));
-      this.setTooltip(
-        'A lock around steps: everyone who works out the same key shares one pool. Slots: how many at once (1: one at a time); gap: at least this many ms between two entries; weight: how many slots these steps take.',
-      );
+      this.setTooltip(helpOf('pb_lock'));
       const num = (v) => {
         const n = Number(v);
         return v === '' ? '' : Number.isFinite(n) && n >= 0 ? String(n) : null;
       };
-      this.appendDummyInput('HEAD')
-        .appendField('lock on')
-        .appendField(new B.FieldTextInput('{{$PAGE.host}}'), 'KEY')
-        .appendField('slots')
-        .appendField(new B.FieldTextInput('1', num), 'SLOTS')
-        .appendField('gap ms')
-        .appendField(new B.FieldTextInput('', num), 'GAP')
-        .appendField('weight')
-        .appendField(new B.FieldTextInput('', num), 'WEIGHT');
+      // Each field after its part's label, holding what a new block shows.
+      const head = this.appendDummyInput('HEAD');
+      for (const p of structureOf('pb_lock').parts.filter((x) => x.field))
+        head
+          .appendField(p.label)
+          .appendField(new B.FieldTextInput(p.text ?? '', p.kind === 'number' ? num : undefined), p.field);
       this.appendStatementInput('BODY');
     },
   };
@@ -618,28 +591,18 @@ window.pbBlocks = (() => {
       this.setPreviousStatement(true);
       this.setNextStatement(true);
       this.setColour(roleOf('pb_screen'));
-      this.setTooltip(
-        'A screen: the steps inside are written against a picture of the page. Each step must still act on the element it was written against; "layout" also checks where, "looks" also how the page looks. The first run records the picture.',
-      );
+      this.setTooltip(helpOf('pb_screen'));
       this.appendDummyInput('HEAD')
         .appendField('on the screen')
         .appendField(
-          new B.FieldTextInput('Open account', (v) => {
+          new B.FieldTextInput(partAt('pb_screen', 'NAME').text, (v) => {
             setTimeout(() => this.loadPicture_(v));
             return v;
           }),
           'NAME',
         )
-        .appendField('check')
-        .appendField(
-          new B.FieldDropdown([
-            ['the elements', 'elements'],
-            ['elements and layout', 'layout'],
-            ['elements, layout and looks', 'looks'],
-            ['nothing', 'none'],
-          ]),
-          'LOOK',
-        );
+        .appendField(partAt('pb_screen', 'LOOK').label)
+        .appendField(new B.FieldDropdown(choicesAt('pb_screen', 'LOOK')), 'LOOK');
       this.appendDummyInput('PIC').appendField(new B.FieldImage('', 1, 1, 'no picture yet'), 'PICTURE');
       this.appendStatementInput('BODY');
     },
@@ -672,13 +635,7 @@ window.pbBlocks = (() => {
       this.setPreviousStatement(true);
       this.setNextStatement(true);
       this.setColour(roleOf('pb_repeat'));
-      this.setTooltip(
-        'Repeat the steps inside: a number of times (counted down, it ends at zero), or while / until a condition holds. ' +
-          'Checked at the top, before each pass, or at the bottom, after each pass (so the steps run once first). ' +
-          'Inside, {{pass}} is the pass number. Running out of the safety limit is an error. ' +
-          'For every / for any go through a list (elements, a saved list, a key, what a get reads): every needs at least one item, any allows none. ' +
-          'Inside, the "current item" and "loop count" pills read the item and its place; "use as context" makes the item the context of the steps inside.',
-      );
+      this.setTooltip(helpOf('pb_repeat'));
       this.appendStatementInput('BODY');
       this.addSlot_(false, 'times', '3');
     },
@@ -698,7 +655,7 @@ window.pbBlocks = (() => {
       const row = this.appendDummyInput('SLOT')
         .appendField(bottom ? 'repeat again' : 'repeat')
         .appendField(
-          new ServedDropdown(SERVED.repeatSlots, (v) => {
+          new ServedDropdown(SERVED[partAt('pb_repeat', 'MODE').forms], (v) => {
             const was = this.getFieldValue('MODE');
             // Setting the mode while the slot is being built is not a change.
             if (v === was || this.slotting_) return v;
@@ -776,11 +733,7 @@ window.pbBlocks = (() => {
       this.setPreviousStatement(true);
       this.setNextStatement(true);
       this.setColour(roleOf('pb_run'));
-      this.setTooltip(
-        'Run a flow (by its name, wherever it is defined, or a path: flows/x.ts > Name), a test (tests/a.spec.ts > its title, as its own run), ' +
-          'or a service call (from calls/). It waits until it is done unless it runs in the background. ' +
-          "Using the profile: a named set of the flow's defaults. With: a map of values. Passing the current context: it reads what this step can read. Steps dragged under it run after it.",
-      );
+      this.setTooltip(helpOf('pb_run'));
       this.appendDummyInput('HEAD')
         .appendField(
           new B.FieldDropdown(
@@ -859,7 +812,7 @@ window.pbBlocks = (() => {
       this.setNextStatement(true);
       this.setColour(roleOf('pb_call'));
       this.setInputsInline(true);
-      this.setTooltip('Run a function or flow with its arguments (right-click: open the definition)');
+      this.setTooltip(helpOf('pb_call'));
       this.updateShape_('flow', 'page', '');
     },
     saveExtraState() {
@@ -1518,9 +1471,7 @@ window.pbBlocks = (() => {
   B.Blocks.pb_whenever = {
     init() {
       this.setColour(roleOf('pb_whenever'));
-      this.setTooltip(
-        'Whenever: one row per trigger, each its condition and the one step it runs, at the next safe point. The steps inside are where the triggers are watched; outside them they are not.',
-      );
+      this.setTooltip(helpOf('pb_whenever'));
       this.appendDummyInput('HEAD').appendField('whenever');
       this.appendStatementInput('BODY').setCheck(null).appendField('while these run');
       this.setPreviousStatement(true);
@@ -2008,7 +1959,7 @@ window.pbBlocks = (() => {
   // ---- nesting under any step ----
   // Every step block is a plain line. While a block is dragged, each step opens a slot under it
   // (an upside-down L); a slot left empty when the drag ends closes again.
-  const NESTABLE = new Set(['pb_line', 'pb_step', 'pb_run']);
+  const NESTABLE = new Set(withPart('sentence'));
   function thenInput(b) {
     let inp = b.getInput('THEN');
     if (!inp) {
@@ -2843,6 +2794,8 @@ window.pbBlocks = (() => {
 
   return {
     info,
+    helpOf,
+    withPart,
     aboutOf,
     load,
     setRoot,

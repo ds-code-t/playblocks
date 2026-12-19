@@ -30,7 +30,7 @@
       },
       {
         "title": "Add a step",
-        "text": "In the profile on the right, open Blocks › \"Build a step\" and drag the first block, \"step\", into the \"Scratch area\" block, where the steps tried live.",
+        "text": "In the profile on the right, drag the first block of Blocks, \"step\", into the \"Scratch area\" block, where the steps tried live.",
         "target": "#profile-editor",
         "until": {
           "scratchBlock": "pb_line"

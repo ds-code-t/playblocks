@@ -19,28 +19,16 @@
   const ROOT = 'project';
 
   /**
-   * The Blocks tab: what lands on the canvas, by what it is in a step. Each group holds blocks of
-   * the catalog and the words of its kinds, each word under a plain label (never the grammar's
-   * internal kind name). Which kinds a group lists is the program's (each kind names its group, More
-   * when it names none), so a new kind shows with no change here.
+   * The Blocks tab: what lands on the canvas, by what it is in a step. The groups and their blocks
+   * are the block catalog's (the program's table of structures): the step block every step starts
+   * from at the top, above the groups, then each group the tab unfolds; the blocks a file holds (a
+   * test, a group of tests, a flow) are not here, a right-click on the canvas adds them. Each group
+   * also holds the words of its kinds, each word under a plain label (never the grammar's internal
+   * kind name). Which kinds a group lists is the program's (each kind names its group, More when it
+   * names none), so a new kind shows with no change here.
    */
-  /** The block every step starts from: first in the tab, above the groups. */
-  const FIRST_BLOCK = 'pb_line';
-  /**
-   * The groups, each block where it is used in a step. A test, a group of tests and a flow are not
-   * here: a file holds them, and New (or the canvas's right-click) makes them.
-   */
-  const BLOCK_GROUPS_ = [
-    { name: 'Things', blocks: ['sb_query', 'sb_value'] },
-    { name: 'Actions', blocks: ['sb_do', 'pb_call', 'pb_log'] },
-    { name: 'Checks', blocks: ['sb_check'] },
-    {
-      name: 'Conditions, groups and flows',
-      blocks: ['sb_if', 'sb_else', 'pb_repeat', 'pb_whenever', 'pb_group', 'pb_run', 'pb_lock'],
-    },
-    { name: 'Context', blocks: ['sb_within', 'pb_using', 'pb_screen'] },
-    { name: 'More', blocks: ['pb_table', 'pb_data', 'pb_step', 'pb_if', 'pb_loop', 'pb_code'] },
-  ];
+  const catalogNow = () => window.pbBlockCatalog ?? { groups: [], blocks: [] };
+  const blocksIn = (id) => catalogNow().blocks.filter((b) => b.group === id);
   /**
    * Every kind of definition as the program describes it (the schema's kinds): its name for people,
    * the tab and group it is listed in, what one is made of, and whether one can be added or
@@ -48,14 +36,17 @@
    */
   const kindsNow = () => window.pbSchema?.kinds ?? [];
   const kindOf = (k) => kindsNow().find((x) => x.id === k);
-  /** Each group with the kinds whose words it lists: each kind names its group. */
+  /** Each group the tab unfolds, with its blocks and the kinds whose words it lists: each kind names its group. */
   const blockGroups = () =>
-    BLOCK_GROUPS_.map((g) => ({
-      ...g,
-      kinds: kindsNow()
-        .filter((k) => k.tab !== 'definitions' && k.group === g.name)
-        .map((k) => k.id),
-    }));
+    catalogNow()
+      .groups.filter((g) => g.where === 'tab')
+      .map((g) => ({
+        name: g.name,
+        blocks: blocksIn(g.id),
+        kinds: kindsNow()
+          .filter((k) => k.tab !== 'definitions' && k.group === g.name)
+          .map((k) => k.id),
+      }));
 
   /**
    * The Definitions tab (what shapes a run but never lands on the canvas, one level by kind): the
@@ -630,16 +621,13 @@
     );
   }
   function blocksTab() {
-    const cat = window.pbBlockCatalog ?? { groups: [], blocks: [] };
     const fitsBlock = (b) => hit(`${b.name} ${b.type} ${b.help}`) && (!S.withExamples || blockHasExamples(b));
     const present = new Set(S.groups.map((g) => g.defKind));
     const out = [];
-    const first = cat.blocks.find((b) => b.type === FIRST_BLOCK);
-    if (first && fitsBlock(first)) out.push(blockLeaf(first));
+    for (const g of catalogNow().groups.filter((x) => x.where === 'top'))
+      for (const b of blocksIn(g.id).filter(fitsBlock)) out.push(blockLeaf(b));
     for (const g of blockGroups()) {
-      const blocks = g.blocks
-        .map((t) => cat.blocks.find((b) => b.type === t))
-        .filter((b) => b && fitsBlock(b));
+      const blocks = g.blocks.filter(fitsBlock);
       const kinds = g.kinds.filter((k) => present.has(k) && wordsOf(k).length);
       if (!blocks.length && !kinds.length) continue;
       const n = blocks.length + kinds.reduce((a, k) => a + wordsOf(k).length, 0);
@@ -1773,7 +1761,7 @@
     const b = window.pbBlockCatalog?.blocks.find((x) => x.type === type);
     if (!b) return null;
     S.tab = 'blocks';
-    const g = blockGroups().find((x) => x.blocks.includes(type));
+    const g = blockGroups().find((x) => x.blocks.includes(b));
     if (g) S.open.add(`g:${g.name}`);
     S.find.blocks = '';
     draw();

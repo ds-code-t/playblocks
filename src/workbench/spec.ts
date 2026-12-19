@@ -6,7 +6,8 @@
 import { parse as parseBabel, parseExpression } from '@babel/parser';
 import { PbError } from '../registry/index.ts';
 import { type StepCall, stepCallAt } from '../spec-steps/index.ts';
-import { failureSlot, IF_FORMS, LOG_TYPES, REPEAT_SLOTS, savePlaces } from '../steps/index.ts';
+import { failureSlot, IF_FORMS, LOG_TYPES, REPEAT_SLOTS } from '../steps/index.ts';
+import { choicesOf, optionParts, packageNames, wordsOf } from './structures.ts';
 
 /** The forms of the condition block that ask with steps, each through its helper (`attempt`, `verify`). */
 type AskForm = Extract<(typeof IF_FORMS)[number], { helper: string }>;
@@ -475,11 +476,12 @@ function container<T extends Block>(b: T, raw: string): T {
 
 const RE = {
   group: new RegExp(String.raw`^await\s+step\(\s*${STR}\s*,\s*async\s*\(\s*\)\s*=>\s*\{`),
+  // A test's and a group's way of running (`test.skip(…)`): the choices of their part.
   test: new RegExp(
-    String.raw`^test(\.only|\.skip|\.fixme|\.fail)?\(\s*${STR}\s*,\s*async\s*\(([^)]*)\)\s*=>\s*\{`,
+    String.raw`^test((?:\.(?:${choicesOf('test', 'mod').join('|')}))?)\(\s*${STR}\s*,\s*async\s*\(([^)]*)\)\s*=>\s*\{`,
   ),
   describe: new RegExp(
-    String.raw`^test\.describe(\.only|\.skip|\.serial|\.parallel)?\(\s*${STR}\s*,\s*(?:async\s*)?\(\s*\)\s*=>\s*\{`,
+    String.raw`^test\.describe((?:\.(?:${choicesOf('describe', 'mod').join('|')}))?)\(\s*${STR}\s*,\s*(?:async\s*)?\(\s*\)\s*=>\s*\{`,
   ),
   flow: new RegExp(
     String.raw`^(export\s+)?const\s+(\w+)\s*=\s*flow\(\s*${STR}\s*,\s*async\s*\(([^)]*)\)\s*=>\s*\{`,
@@ -568,8 +570,8 @@ const TABLE_OPTIONS = /^\{\s*with\s*:\s*\{\s*table\s*:\s*table\(/;
 
 /**
  * await pb('save "{{table}}" to the test as "users"', { with: { table: table([...]) } }): the table
- * block. The place, when one is written, is one of the grammar's (`savePlaces`), where the grammar
- * reads it: after what is saved, before its name.
+ * block. The place, when one is written, is one of the grammar's words its part names, where the
+ * grammar reads it: after what is saved, before its name.
  */
 function tableBlock(
   code: string,
@@ -578,7 +580,7 @@ function tableBlock(
   if (saveAs || !call.options || call.args !== 2) return undefined;
   const m = TABLE_SENTENCE.exec(code.slice(call.text.start, call.text.end));
   const o = TABLE_OPTIONS.exec(code.slice(call.options.start, call.options.end));
-  if (!m || !o || (m[1] !== undefined && !savePlaces().includes(m[1]))) return undefined;
+  if (!m || !o || (m[1] !== undefined && !wordsOf('table', 'saveTo').includes(m[1]))) return undefined;
   const open = call.options.start + o[0].length - 1;
   const close = matchBracket(code, open);
   if (close < 0 || !/^\)\s*,?\s*\}\s*,?\s*\}\s*,?\s*\)$/.test(code.slice(close, call.end))) return undefined;
@@ -823,8 +825,9 @@ function logOptions(text: string | undefined): Partial<Extract<Block, { kind: 'l
     } catch {
       return undefined;
     }
-    if (['done', 'failed', 'ifItFails', 'name', 'type'].includes(k) && typeof v === 'string') out[k] = v;
-    else if ((k === 'screenshot' || k === 'skip') && typeof v === 'boolean') out[k] = v;
+    // An option as its part says (a text, a tick, the block's own profile, a named profile).
+    const part = optionParts('log').find((x) => x.option === k && fits(x.kind, v));
+    if (part) out[part.key] = v;
     // A picture of part of the screen: { of: 'the "Total" Section', around: 20 }.
     else if (
       k === 'screenshot' &&
@@ -836,8 +839,6 @@ function logOptions(text: string | undefined): Partial<Extract<Block, { kind: 'l
       )
     )
       out[k] = v;
-    else if (k === 'profile' && v && typeof v === 'object' && !Array.isArray(v)) out.settings = v;
-    else if (k === 'profile' && typeof v === 'string' && v) out.profileName = v;
     else return undefined;
   }
   if (out.ifItFails === 'stop') delete out.ifItFails;
@@ -852,10 +853,12 @@ const SCREEN_HEAD = new RegExp(
   String.raw`^(?:(?:const|let)\s+(\w+)\s*=\s*)?await\s+screen\(\s*${STR}\s*,\s*async\s*\(\s*\)\s*=>\s*\{`,
 );
 
+/** A loop in code: one of its part's keywords, then its head in parentheses. */
+const LOOP_HEAD = new RegExp(String.raw`^(${choicesOf('loop', 'keyword').join('|')})\s*\(`);
 const REPEAT_HEAD = /^(?:(?:const|let)\s+(\w+)\s*=\s*)?await\s+repeat\(/;
 const LOCK_HEAD = /^(?:(?:const|let)\s+(\w+)\s*=\s*)?await\s+lock\(/;
 
-/** The lock block's options: key (text), slots, gap and weight (numbers). Anything else stays code. */
+/** The lock block's options, each as its part says (the key a text, slots, gap and weight numbers). Anything else stays code. */
 function lockOptions(
   text: string,
 ): Pick<Extract<Block, { kind: 'lock' }>, 'key' | 'slots' | 'gap' | 'weight'> | undefined {
@@ -869,11 +872,20 @@ function lockOptions(
     } catch {
       return undefined;
     }
-    if (k === 'key' && typeof v === 'string') out.key = v;
-    else if (['slots', 'gap', 'weight'].includes(k) && typeof v === 'number') out[k] = v;
-    else return undefined;
+    const part = optionParts('lock').find((x) => x.option === k && fits(x.kind, v));
+    if (!part) return undefined;
+    out[part.key] = v;
   }
   return typeof out.key === 'string' ? (out as { key: string }) : undefined;
+}
+
+/** Whether a value read from an options object is one a part of this kind holds. */
+function fits(kind: string, v: unknown): boolean {
+  if (kind === 'text' || kind === 'form') return typeof v === 'string';
+  if (kind === 'number') return typeof v === 'number';
+  if (kind === 'flag') return typeof v === 'boolean';
+  if (kind === 'settings') return !!v && typeof v === 'object' && !Array.isArray(v);
+  return false;
 }
 
 /** await repeat(SLOT, async (params) => { ... }) -> the slot's parts, or undefined. */
@@ -1172,7 +1184,7 @@ function parseStatement(stmt: string): Block {
         );
       }
     }
-    if ((m = /^(for|while)\s*\(/.exec(code))) {
+    if ((m = LOOP_HEAD.exec(code))) {
       const pc = matchBracket(code, m[0].length - 1);
       const rest = code.slice(pc + 1);
       const bm = /^\s*\{/.exec(rest);
@@ -1184,7 +1196,7 @@ function parseStatement(stmt: string): Block {
           return container(
             {
               kind: 'loop',
-              keyword: m[1] as 'for' | 'while',
+              keyword: m[1] as Extract<Block, { kind: 'loop' }>['keyword'],
               head_: code.slice(m[0].length, pc),
               body,
               head: stmt.slice(0, stmt.length - code.length) + head,
@@ -1549,12 +1561,13 @@ function emitBlock(b: Block, depth: number): string {
       return `${head}${inner}${keepFrame && !held ? tail : `\n${ind}`}${close}`;
     }
     case 'lock': {
-      const o = [
-        `key: ${quote(b.key)}`,
-        b.slots !== undefined ? `slots: ${b.slots}` : '',
-        b.gap !== undefined ? `gap: ${b.gap}` : '',
-        b.weight !== undefined ? `weight: ${b.weight}` : '',
-      ].filter(Boolean);
+      // Each option its part writes, in the part's order: a text quoted, a number as it is.
+      const own = b as unknown as Record<string, unknown>;
+      const o = optionParts('lock')
+        .filter((p) => own[p.key] !== undefined)
+        .map(
+          (p) => `${p.option}: ${typeof own[p.key] === 'string' ? quote(own[p.key] as string) : own[p.key]}`,
+        );
       const head = keepFrame
         ? c.head
         : `${nl}${b.saveAs ? `const ${b.saveAs} = ` : ''}await lock({ ${o.join(', ')} }, async () => {`;
@@ -1662,24 +1675,7 @@ export function emitSpec(model: SpecModel): string {
 }
 
 /** Names the blocks write that come from the package: added to its import when missing. */
-const PACKAGE_NAMES = [
-  'log',
-  'ensure',
-  'verify',
-  'works',
-  'attempt',
-  'isTrue',
-  'hasValue',
-  'hasNoValue',
-  'table',
-  'repeat',
-  'screen',
-  'lock',
-  'inBackground',
-  'waitFor',
-  'parked',
-  'profile',
-];
+const PACKAGE_NAMES = packageNames();
 
 function withImports(text: string): string {
   const used = PACKAGE_NAMES.filter((n) => new RegExp(String.raw`(?<![.\w$])${n}\(`).test(text));

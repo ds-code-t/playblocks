@@ -142,23 +142,26 @@ test('page-words check: a colour value in a page script fails, in every form one
   assert.deepEqual(colourValuesIn('src/demo/site/clean.js', clean), []);
 });
 
-test('page-words check: a table the program serves, put back in a page script, fails', () => {
+test('page-words check: a table the program serves, put back in a page script, fails; a list of block definitions does not', () => {
   const served = servedTables();
   assert.ok(served.names.has('pbCommands') && served.names.has('pbBlockCatalog'), [...served.names].join());
   const scratch = [
     "window.pbCommands = [{ id: 'file.save', title: 'Save' }];",
     "const MENU = [C('file.save', 'Save'), C('view.chat', 'Chat')];",
     "const KEYS = { 'file.save': 'Ctrl+S', 'search.focus': 'Ctrl+K' };",
-    "const help = 'A test: its steps run in a fresh browser.';",
+    "const help = 'Else: runs when the if before it did not.';",
     'globalThis.pbStyleDictionary = {};',
+    "const STEPS = ['pb_line', 'pb_step'];",
+    "const DEFS = [{ type: 'pb_test', message0: 'test' }, { type: 'pb_flow', message0: 'flow' }];",
   ].join('\n');
   const found = servedCopiesIn('src/demo/site/copy.js', scratch, served).map((f) => `${f.line}: ${f.what}`);
   assert.deepEqual(found, [
-    '4: the text of a served row ("A test: its steps run in a fresh browser…")',
+    '4: the text of a served row ("Else: runs when the if before it did not…")',
     '1: pbCommands, a table the program serves',
     '2: an array of 2 command ids (file.save, view.chat)',
     '3: the keys of an object: 2 command ids (file.save, search.focus)',
     '5: pbStyleDictionary, a table the program serves',
+    '6: an array of 2 blocks of the structures (pb_line, pb_step)',
   ]);
   // One command named alone is a script using it, not a copy of the table.
   assert.deepEqual(servedCopiesIn('src/demo/site/one.js', "run('file.save');", served), []);
