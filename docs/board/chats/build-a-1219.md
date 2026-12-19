@@ -3,7 +3,7 @@
 status: active
 purpose: Lane A, the grammar: roadmap phases 1, 3a, 3b, 3c, 3d, 3e
 started: 2026-12-19T05:05:49Z
-last seen: 2026-12-19T07:46:09Z
+last seen: 2026-12-19T07:53:58Z
 inbox mark: 2026-12-19T07:05:11Z
 
 ## Log
@@ -30,3 +30,4 @@ inbox mark: 2026-12-19T07:05:11Z
 - 2026-12-19T07:45:21Z released phase-1-words-say-their-facts: every word says the tag it needs and the reader refuses a misfit (aa077c4); one table says how each of the 41 states shows, a project's state is a definition, the hand lists are gone (f2792a3)
 - 2026-12-19T07:45:23Z claimed phase-3b-one-reader
 - 2026-12-19T07:46:09Z 3c: one reference reader built and checked locally (npm run check passes); running targeted e2e before the push
+- 2026-12-19T07:53:58Z 3c: pushed c8303f6 (one reference reader in src/template/reference.ts, [[text]] gone, held call 76, check:references); npm run check passes; targeted e2e pass but folding.e2e (known on main)
