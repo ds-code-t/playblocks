@@ -98,6 +98,7 @@ Value types and the grammar's definitions, on the one registry of definitions:
   - `src/workbench/flowsets.e2e.ts`: the flow's row (`[data-file="flows/greet.ts"]`) never shows in the Explorer.
   - `src/workbench/machines.e2e.ts`: the Machines page waits for a page that never opens.
   - `src/records/records.e2e.ts`, "with the library on, a launch and its runs go into the project library": the check "the screenshot is inside" finds 2 where it expects 1.
+  - `src/steps/wordsfirst.e2e.ts`: its two Firefox tests need Firefox, which is tech debt.
   - `src/agent/pagetools.e2e.ts`, first test: it ends with `shots.text`, which needs the Windows OCR engine, so it fails on Linux; everything before that line passes.
 - `parse` reads a line with the grammar of the folder the process runs in, not the project's: a word a project has just defined is unknown to `parse` and known to `sentence.read` (`parseSentence` calls `stepEngine()` with no folder).
 - When a block is edited, the step writer writes `dismiss the "Saved" Toast` back as `close the "Saved" Toast` and `accept the "Go" Button` as `click …`, and error messages name `close`. The plan keeps the word that was read (`word`); the one writer of phase 6c uses it.
