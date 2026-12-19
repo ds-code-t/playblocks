@@ -1570,12 +1570,13 @@ function emitBlock(b: Block, depth: number): string {
         b.skip ? 'skip: true' : '',
       ].filter(Boolean);
       // The slot is written under its option of repeat(); a slot over items may hand the item on as the context.
-      const held = REPEAT_SLOTS.find((x) => x.slot === b.slot)!;
-      const over = 'over' in held ? held.over : undefined;
+      const held = REPEAT_SLOTS.find((x) => x.slot === b.slot);
+      const option = held?.option ?? b.slot;
+      const over = held && 'over' in held ? held.over : undefined;
       const first =
         over === 'rows'
-          ? `${held.option}: ${b.table?.rows.length ? tableCode(b.table) : b.value}`
-          : `${held.option}: ${b.value}${over === 'items' && b.context ? ', context: true' : ''}`;
+          ? `${option}: ${b.table?.rows.length ? tableCode(b.table) : b.value}`
+          : `${option}: ${b.value}${over === 'items' && b.context ? ', context: true' : ''}`;
       const slot = b.slot === 'times' && !opts.length ? b.value : `{ ${[first, ...opts].join(', ')} }`;
       const head = keepFrame
         ? c.head
