@@ -371,7 +371,7 @@ export function wordsFirst(q: WordsQuery, env: WordsEnv): WordsResult {
       );
     }
     // A header row of plain words: the words share their line only with other plain words, and
-    // values line up under them (research: column headers are never a read-only Field's label).
+    // values line up under them (column headers are never a read-only Field's label).
     const c = h.closest('td, [role=cell], [role=gridcell]') ?? h;
     const row = c.parentElement;
     const hb = B(c);

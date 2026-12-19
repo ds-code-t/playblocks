@@ -818,8 +818,8 @@ export class Snapshot {
         if (sc >= 0.5 && !this.#controlBetween(c, t)) pairs.push({ c, t, s: sc });
       }
     }
-    // One label, one control (composite rebuild C3, a classifier run once): the strongest pairs
-    // win, so a text that labels the field beside it does not also name a slider further down.
+    // One label, one control (a classifier run once): the strongest pairs win, so a text that
+    // labels the field beside it does not also name a slider further down.
     pairs.sort((a, b) => b.s - a.s || a.c.order - b.c.order);
     const usedLabels = new Set<SNode>();
     for (const { c, t, s: sc } of pairs) {

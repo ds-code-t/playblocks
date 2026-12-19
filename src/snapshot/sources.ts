@@ -8,7 +8,7 @@ type CostClass = 'cheap' | 'medium' | 'heavy';
 type Surface = 'browser' | 'desktop';
 
 /**
- * What a source can tell (K3, the source contract): structure and meaning, geometry, the facts
+ * What a source can tell (the source contract): structure and meaning, geometry, the facts
  * visibility is worked out from, and pixels. A new input, even one nobody has thought of yet,
  * plugs in by declaring these; queries, views and levels never ask for a source by name.
  */

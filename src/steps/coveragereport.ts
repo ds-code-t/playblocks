@@ -35,7 +35,7 @@ open close more less add remove delete edit save cancel search filter sort menu 
 x widget w container wrapper group layout content body page screen
 `;
 
-/** Public platform and library prefixes PlayBlocks already knows (research list). */
+/** Public platform and library prefixes PlayBlocks already knows. */
 const PLATFORM_WORDS = [
   'px',
   'py',

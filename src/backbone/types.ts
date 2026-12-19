@@ -51,7 +51,7 @@ export const CATALOG_TYPES: TypeName[] = [
   { name: 'Column' },
   { name: 'Header Filter', also: ['Column Filter'] },
   // The catalog also gives Sort Control the other name "Sort Button", which is a type of its own
-  // further down: one spelling for two words, which the proof refuses. Left out here (call B51 of the report).
+  // further down: one spelling for two words, which the proof refuses. Left out here.
   { name: 'Sort Control' },
   { name: 'Pagination', plural: 'Paginations', also: ['Pager'] },
   { name: 'List' },

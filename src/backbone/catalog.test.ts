@@ -15,7 +15,7 @@ const cap = (s: string): string =>
 /**
  * The one name the copy leaves out, and why: the catalog lists `sort button` as a type of its own
  * and also as another name of `sort control`. One spelling is one word, so the backbone keeps the
- * type and drops the other name (call B51 of the report). The catalog itself is not changed.
+ * type and drops the other name. The catalog itself is not changed.
  */
 const LEFT_OUT: Record<string, string[]> = { 'Sort Control': ['Sort Button'] };
 

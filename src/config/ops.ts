@@ -86,12 +86,12 @@ const testRun = defineOp({
     const own = wb ? workbenchLaunch(ctx.cwd) : {};
     const base = baseUrl ?? own.baseUrl;
     ctx.progress?.({ progress: 1, message: 'test' });
-    // A run limited to some steps says so when none of them ran (Grok r3: a sentence split into
-    // words matched nothing, and the run still read "1 passed").
+    // A run limited to some steps says so when none of them ran (a sentence split into words
+    // matches nothing, and the run would still read "1 passed").
     const scoped = !!(from || only?.length);
     const ranLog = join(ctx.cwd, '.playblocks', 'scope-ran.log');
     if (scoped) rmSync(ranLog, { force: true });
-    // Each Workbench run starts a fresh trail (Grok r3 read a trail left by the run before).
+    // Each Workbench run starts a fresh trail (never one left by the run before).
     if (wb) rmSync(join(ctx.cwd, '.playblocks', 'trail.json'), { force: true });
     const checkScope = <T>(r: T): T => {
       if (!scoped) return r;

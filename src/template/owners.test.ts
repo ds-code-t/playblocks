@@ -1,5 +1,5 @@
-// Investigation 6: the two stores in the template module that had no owner and no
-// release. A masked text belongs to the test that masked it; the compiled-expression cache is bounded.
+// The two stores of the template module have an owner and a release: a masked text belongs to the
+// test that masked it; the compiled-expression cache is bounded.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { COMPILED_MAX, compiledCount, compileQuery } from './query.ts';

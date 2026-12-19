@@ -3,10 +3,10 @@ import { taggedSpans } from './tagged.ts';
 type Part = { kind: 'text'; text: string } | { kind: 'ref'; raw: string; start?: number; end?: number };
 
 /**
- * Split a template into text and {{...}} parts. `\{{` is a literal `{{`. Only a real template counts
- * (D5 8, 9, 12): `{{` and `}}` with no whitespace just inside either
- * brace and no line break inside. Anything else (`{{ price }}`, a pairing spread over lines in a
- * document) is plain text. Spaces in the middle stay allowed (`{{price * 2}}`).
+ * Split a template into text and {{...}} parts. `\{{` is a literal `{{`. Only a real template
+ * counts: `{{` and `}}` with no whitespace just inside either brace and no line break inside.
+ * Anything else (`{{ price }}`, a pairing spread over lines in a document) is plain text. Spaces in
+ * the middle stay allowed (`{{price * 2}}`).
  */
 export function scan(src: string): Part[] {
   const parts: Part[] = [];

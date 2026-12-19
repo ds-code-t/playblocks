@@ -406,7 +406,7 @@ function writeStep0(given: StepAction): string {
       if (a.timeout !== undefined && a.orTime && a.target)
         return `wait for ${T(a.target)} or ${duration(a.timeout)}`;
       if (a.timeout !== undefined)
-        // `wait up to` (dropped 02:28): a limit is a claim joined by `or`.
+        // A limit is a claim joined by `or`.
         return untilLimited(`${T(a.target)} is visible`, a.timeout);
       return `wait for ${T(a.target)}`;
     case 'download':
@@ -812,7 +812,7 @@ function writeAssert(a: StepAction): string {
     return `${mode} ${owner(a.target)} ${quote(a.attr ?? '')} attribute is${not} ${V(a.value)}`;
   }
   if (a.tense === 'new') {
-    // `has appeared`, `has become` (dropped 21:21): what holds now; the before is a check of its own.
+    // What holds now; the before is a check of its own.
     const now = { ...a, tense: undefined };
     return writeAssert(now);
   }

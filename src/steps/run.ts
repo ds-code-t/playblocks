@@ -1441,8 +1441,8 @@ async function revealLocator(loc: Locator, allowExpand = true): Promise<void> {
   const controls = [...(await list.getProperties()).values()].map((h) => h.asElement()).filter((e) => !!e);
   if (!controls.length) return compositeReveal(first);
   if (!allowExpand) {
-    // The hint names the control by the project's own element type when one fits (call 20, a
-    // Toggle), else as a person finds it: a summary by its text, anything else as a Button.
+    // The hint names the control by the project's own element type when one fits (a Toggle), else
+    // as a person finds it: a summary by its text, anything else as a Button.
     const own = categoryList()
       .filter((c) => c.source === 'project')
       .map((c) => ({ name: c.name, css: getCategory(c.name)?.css }))
@@ -5000,7 +5000,7 @@ async function runLex(a: StepAction, ctx: RunCtx): Promise<unknown> {
   if (a.verb === 'drag' && lx.to) return runLexDrag(a, ctx, ev, end);
   const q = lx.query!;
   let t = await ev.targets(q);
-  // provisional P5: an action waits for its members to appear, as Playwright's actions do.
+  // An action waits for its members to appear, as Playwright's actions do.
   while (!t.items.length && !t.noAction && Date.now() < end) {
     await sleep(200);
     t = await ev.targets(q);
@@ -5418,7 +5418,7 @@ export async function attachScreenshot(page: Page | undefined, name: string): Pr
         return;
       }
       // caret: 'initial' keeps the text caret as it is: Playwright's default hides it by writing a
-      // style into the page, a change the page can see (AGENTS.md principle 19; research M49).
+      // style into the page, a change the page can see (AGENTS.md principle 19).
       await page.screenshot({ path: file, type: 'png', timeout: 3000, caret: 'initial' });
     });
     // Stored once: a picture with the same bytes as this

@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import { main } from '../cli/index.ts';
 import { noteStep, scopeVerdict, takeRequest } from './breakpoints.ts';
 
-// Q19 and the playhead: a Workbench run plays from a step (the steps before it leading up),
+// The playhead: a Workbench run plays from a step (the steps before it leading up),
 // or only the selected steps and then ends; pause and stop between steps from outside; the trail.
 
 test('a selection plays only its steps, in order, then ends the test', () => {

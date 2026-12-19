@@ -158,7 +158,7 @@ export function addSecret(value: unknown, o: MaskOptions = {}): void {
   }
   if (typeof value !== 'string' || !value.length) return;
   if (value.length < 3 && !warnedShort && !maskShort()) {
-    // Code review C15: say so once instead of staying silent.
+    // Say so once instead of staying silent.
     warnedShort = true;
     process.emitWarning(
       'a secret shorter than 3 characters is masked where it is used as a secret, but not inside free text (logs, page text) unless the maskShortValues setting is on',

@@ -183,9 +183,9 @@ async function pictureMatches(
 
 /**
  * A step's target as a query: the description in words, with a picture operand (`where
- * "paint~..."`) joined by AND, as the page path does (Casita retest 3: written as a where clause,
- * the picture part was never scored and 7 buttons matched). The ordinal of a picture query is
- * kept apart: it picks among the matches.
+ * "paint~..."`) joined by AND, as the page path does (written as a where clause, the picture part
+ * is never scored, and every button matches). The ordinal of a picture query is kept apart: it
+ * picks among the matches.
  */
 function targetQuery(
   t: Exclude<Target, { it: true }>,
@@ -577,8 +577,8 @@ export async function runOnDriver(
     }
     let n = await target(q);
     // A disabled element takes no input: wait for it to be enabled, as Playwright does on a page,
-    // instead of reporting a click that did nothing (Casita retest 2: the form behind an open
-    // message box was disabled, and clicks on it "passed").
+    // instead of reporting a click that did nothing (the form behind an open message box is
+    // disabled, and clicks on it would "pass").
     if (USES_ENABLED.has(action.name) && n.states.includes('disabled')) {
       const end = Date.now() + timeout;
       while (n.states.includes('disabled')) {

@@ -182,10 +182,9 @@ export const ATTR = {
   alt: 'data-pb-alt',
   cut: 'data-pb-cut',
   /**
-   * Every source's claim per field, when a second source spoke (K1, "The composite from a clean
-   * sheet"): JSON `{ field: [{ s: source, v: value }] }`. The resolved value stays in the markup;
-   * the tree's own claim is the markup itself and is listed only once another source disagrees or
-   * agrees.
+   * Every source's claim per field, when a second source spoke: JSON
+   * `{ field: [{ s: source, v: value }] }`. The resolved value stays in the markup; the tree's own
+   * claim is the markup itself and is listed only once another source disagrees or agrees.
    */
   claims: 'data-pb-claims',
   /**

@@ -353,7 +353,7 @@ export class Watch {
   readonly rows: WatchRow[] = [];
   /** The page's open dialog, while it waits for an answer. */
   openDialog?: OpenDialog;
-  /** Agent input running now, and when the last one ended: its rows are not the person's (I-1). */
+  /** Agent input running now, and when the last one ended: its rows are not the person's. */
   #agentInputs = 0;
   #agentInputEnded = 0;
 
@@ -689,7 +689,7 @@ export class Watch {
       ws.on('framereceived', frame('received'));
       ws.on('close', () => this.push({ kind: 'ws', sub: 'closed', url }));
     });
-    // A crash (B-2): Playwright's own event, since Inspector events need a domain the watch does not enable.
+    // A crash: Playwright's own event, since Inspector events need a domain the watch does not enable.
     page.on('crash', () =>
       this.#once('crash', () =>
         this.push({ kind: 'log', sub: 'crash', level: 'error', text: 'the page crashed' }),

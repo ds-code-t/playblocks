@@ -136,7 +136,7 @@ function foldStack(stack: string): { head: string; folded: string; inApp?: strin
 }
 
 /**
- * A failure's signature (research 6.3): the error's template, plus the first frame in the
+ * A failure's signature: the error's template, plus the first frame in the
  * project's code (file and function, no line numbers), plus the step's phrase template.
  */
 function signatureOf(message: string, stack = '', phrase = ''): string {

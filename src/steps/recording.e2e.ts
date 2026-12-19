@@ -76,8 +76,8 @@ async function run(t: test.TestContext, level: string) {
 }
 
 test('the failure recording: off by default, light, full, and raised by one step', async (t) => {
-  // Off: no recording; a failed test keeps only the complete copy and the composite (G38,
-  // setting failureDiagnosis, on by default), and a passing test keeps nothing.
+  // Off: no recording; a failed test keeps only the complete copy and the composite (setting
+  // failureDiagnosis, on by default), and a passing test keeps nothing.
   {
     const dir = await run(t, 'off');
     const recs = records(dir);

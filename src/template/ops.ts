@@ -214,7 +214,7 @@ const keysWrite = defineOp({
     const [head, ...rest] = parsePath(i.path).map(String);
     if ([head, ...rest].some((k) => k === '__proto__' || k === 'constructor' || k === 'prototype' || !k))
       throw new PbError('E_INPUT', `not a writable key path: ${i.path}`);
-    // A key names a data file by its own key, or (the data tree, W4) by its folders and name.
+    // A key names a data file by its own key, or (the data tree) by its folders and name.
     let e: { file: string } | undefined = catalogEntry(head, 'data', ctx.cwd);
     if (!e) {
       const segs = [head, ...rest];

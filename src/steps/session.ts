@@ -658,8 +658,8 @@ export async function loadSelectorFiles(root: string): Promise<void> {
   // The catalog rescans on its own schedule; reload only when the selector files changed.
   const files = [...catalog(root).values()].filter((e) => e.kind === 'selectors');
   // A profile's own value types (profiles/<name>/valuetypes.selectors.yaml): the catalog leaves
-  // profile folders to the profile loader, which reads element types, not value types (Grok GUI
-  // finding 3), so they are read here, each scoped to its profile.
+  // profile folders to the profile loader, which reads element types, not value types, so they are
+  // read here, each scoped to its profile.
   const profileTypes = profileValueTypeFiles(root);
   const sig = [...files.map((e) => e.file), ...profileTypes]
     .map((f) => `${f}:${statSync(f).mtimeMs}`)
