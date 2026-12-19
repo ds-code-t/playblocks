@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Reader fixture</title>
+<!-- PlayBlocks test page, written from scratch. Everything the outside reader's markup writer
+     handles: labels three ways, typed text areas, shadow roots (open, closed, one in another),
+     a frame, a cover, a hover rule, the top layer and a focused field in a shadow root. -->
+<style>
+  body { font: 14px/1.4 sans-serif; margin: 12px; width: 600px; }
+  p { margin: 4px 0; }
+  .menu .items { display: none; margin: 0; }
+  .menu:hover .items { display: block; }
+  .seen-by-readers { position: absolute; clip: rect(0 0 0 0); width: 1px; height: 1px; overflow: hidden; }
+  .needed::after { content: " *"; color: #b00020; }
+  .box { height: 40px; overflow: auto; }
+  .cover { position: fixed; left: 0; top: 560px; width: 300px; height: 40px; background: #fff; z-index: 5; }
+  .under { position: fixed; left: 10px; top: 565px; }
+  .faint { opacity: 0.4; }
+  .gone { display: none; }
+  .unseen { visibility: hidden; }
+  #tip { position: fixed; inset: 4px 4px auto auto; margin: 0; width: 120px; height: 24px; }
+  iframe { width: 300px; height: 70px; border: 0; }
+</style>
+</head>
+<body>
+<h1>Order desk</h1>
+<form action="#">
+  <p><label for="name">Name</label> <input id="name" value="Ada"></p>
+  <p><label>Email <input type="email" placeholder="you@example.test"></label></p>
+  <p><span id="street-a">Street</span> <span id="street-b">and number</span> <input aria-labelledby="street-a street-b missing-id"></p>
+  <p><label for="notes" class="needed">Notes</label> <textarea id="notes">starting text</textarea></p>
+  <p><label>Comment <textarea rows="1"></textarea></label></p>
+  <p><textarea rows="1" class="bare">untouched &amp; plain</textarea> <textarea rows="1" aria-label="Aside"></textarea></p>
+  <p><label for="pw">Password</label> <input id="pw" type="password" value="hunter22"></p>
+  <p><label for="twin">First twin</label> <label for="twin">Second twin</label> <input id="twin"></p>
+  <p><label for="other">Wraps one, points at another <input id="wrapped"></label> <input id="other"></p>
+  <p><label><input type="checkbox" checked> Gift wrap</label>
+     <label><input type="radio" name="speed" value="slow"> Slow</label>
+     <label><input type="radio" name="speed" value="fast" checked> Fast</label></p>
+  <p><label for="size">Size</label>
+     <select id="size"><option>Small</option><optgroup label="Big"><option selected>Large</option></optgroup></select>
+     <select aria-label="Unlabelled by markup" multiple size="2"><option>One</option><option>Two</option></select></p>
+  <p><input type="submit" value="Send order"> <input type="hidden" name="token" value="t-1">
+     <button type="button" class="icon-only"><i class="icon"></i></button>
+     <a href="#help" class="faint">Help</a> <a>No address</a>
+     <span class="seen-by-readers">Only a screen reader hears this</span></p>
+  <p><label for="in-open">A light label for a field in a shadow root</label>
+     <label for="dup">Twice</label> <input id="dup"> <input id="dup"></p>
+</form>
+<div class="menu"><button>More</button><ul class="items"><li><a href="#edit">Edit</a></li><li><a href="#drop">Drop</a></li></ul></div>
+<details><summary>History</summary><label for="since">Since</label> <input id="since" value="2020"></details>
+<div class="box"><p>One</p><p>Two</p><p><label>Deep in a box <input></label></p></div>
+<div class="gone"><label>Not laid out <input value="x"></label></div>
+<div class="unseen"><button>Unseen</button></div>
+<div id="open-host"><span>Slotted words</span></div>
+<div id="closed-host"></div>
+<iframe title="Billing" srcdoc="&lt;label for='card'&gt;Card name&lt;/label&gt; &lt;input id='card'&gt; &lt;label&gt;Memo &lt;textarea rows='1'&gt;memo start&lt;/textarea&gt;&lt;/label&gt;"></iframe>
+<button class="under">Under</button>
+<div class="cover">cover</div>
+<div id="tip" popover="manual">Tip</div>
+<script>
+  const open = document.getElementById('open-host').attachShadow({ mode: 'open' });
+  open.innerHTML =
+    '<label for="in-open">Inside open</label> <input id="in-open"> <slot></slot> <label>Open area <textarea rows="1">open start</textarea></label>';
+  const closed = document.getElementById('closed-host').attachShadow({ mode: 'closed' });
+  closed.innerHTML =
+    '<label>Inside closed <textarea rows="1">closed start</textarea></label> <button>Closed button</button> <div id="deep"></div>';
+  const deep = closed.getElementById('deep').attachShadow({ mode: 'closed' });
+  deep.innerHTML = '<label for="deep-in">Deep</label> <input id="deep-in">';
+  // Typed values: each differs from the element's own text.
+  document.getElementById('notes').value = 'typed notes';
+  document.querySelector('label > textarea').value = 'typed comment';
+  open.querySelector('textarea').value = 'typed in open';
+  closed.querySelector('textarea').value = 'typed in closed';
+  document.getElementById('name').value = 'Ada Lovelace';
+  document.getElementById('tip').showPopover();
+  addEventListener('load', () => {
+    open.getElementById('in-open').focus();
+    document.documentElement.dataset.ready = '1';
+  });
+</script>
+</body>
+</html>

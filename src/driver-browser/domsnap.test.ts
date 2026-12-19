@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { test } from 'node:test';
 import { deflateSync, inflateSync } from 'node:zlib';
-import { averagePng, hoverRulesIn, imageColourOf, serializeDomSnapshot } from './domsnap.ts';
+import { parseMarkup, RECIPES } from '../snapshot/index.ts';
+import { averagePng, hoverRulesIn, imageColourOf, serializeDomSnapshot, useParser } from './domsnap.ts';
 
 test('hover rules that show content are read from a style sheet', () => {
   const rules = hoverRulesIn(
@@ -118,4 +121,35 @@ test('a DOMSnapshot reply becomes canonical markup: boxes, hidden, values, cover
   );
   assert.match(r.html, /<input data-pb-id="n3"[^>]*data-pb-value="typed"/);
   assert.equal(r.backend.get('n2'), 4);
+});
+
+// The kept page (fixtures/reader.html: labels three ways, typed text areas, shadow roots, a frame, a
+// cover, a hover rule, the top layer, a focused field) as DevTools' reply, and the markup written
+// from it. `node scripts/reader-fixture.ts` makes the reply again; `--markup` the markup too.
+test('the kept page: its reply gives the kept markup, byte for byte', () => {
+  const dir = join(import.meta.dirname, 'fixtures');
+  const kept = JSON.parse(readFileSync(join(dir, 'reader.reply.json'), 'utf8'));
+  useParser(parseMarkup);
+  const r = serializeDomSnapshot(kept.reply, {
+    maxHits: RECIPES.step.hits,
+    closedRoots: true,
+    viewport: kept.viewport,
+    topLayer: new Set(kept.top),
+    focused: kept.focused,
+    hoverRules: kept.hoverRules,
+    values: new Map(kept.values),
+  });
+  assert.equal(r.html, readFileSync(join(dir, 'reader.markup.html'), 'utf8'));
+  // What the page is there for, each seen in the markup.
+  assert.match(r.html, /<input [^>]*id="name"[^>]*data-pb-shown="Name"/);
+  assert.match(r.html, /<input [^>]*type="email"[^>]*data-pb-shown="Email \| you@example.test"/);
+  assert.match(
+    r.html,
+    /<input [^>]*aria-labelledby="street-a street-b missing-id" data-pb-shown="Street \| and number"/,
+  );
+  assert.match(r.html, /<input [^>]*id="twin" data-pb-shown="First twin \| Second twin"/);
+  assert.match(r.html, /<textarea [^>]*id="notes"[^>]*data-pb-value="typed notes">starting text</);
+  assert.match(r.html, /<textarea [^>]*data-pb-closed="1"[^>]*data-pb-value="typed in closed">closed start</);
+  assert.match(r.html, /<input [^>]*id="in-open"[^>]*data-pb-focused="1"/);
+  assert.match(r.html, /<input data-pb-id="f1n\d+" id="card" data-pb-shown="Card name"/);
 });
