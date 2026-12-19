@@ -1,8 +1,7 @@
-// The recorder and the shield in a child frame live in an isolated world of their own (Chromium's
-// worlds, as the capture's focus read in src/driver-browser/domsnap.ts uses). A frame sandboxed
-// without allow-scripts runs none of the page's scripts, so a recorder installed in the page's own
-// world hears nothing there; an isolated world still runs. The page's own scripts cannot see or
-// change it either.
+// The recorder and the shield in a child frame live in an isolated world of their own (one of
+// Chromium's script worlds). A frame sandboxed without allow-scripts runs none of the page's
+// scripts, so a recorder installed in the page's own world hears nothing there; an isolated world
+// still runs. The page's own scripts cannot see or change it either.
 //
 // Messages go up through a binding named for the world (Runtime.addBinding), and come down by
 // evaluating in the world's context. A frame from another site has its own target; it gets a
