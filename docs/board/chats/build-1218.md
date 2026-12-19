@@ -3,7 +3,7 @@
 status: active
 purpose: Build chat: phase 0 of docs/plan.md, after reading the 2026-12-18 review files (held calls, held checks, build roadmap)
 started: 2026-12-19T01:30:50Z
-last seen: 2026-12-19T01:30:50Z
+last seen: 2026-12-19T01:32:10Z
 inbox mark: 2026-12-19T01:30:50Z
 
 ## Log
@@ -73,3 +73,4 @@ inbox mark: 2026-12-19T01:30:50Z
 - 2026-12-18T09:27:44Z ended: Built the 2026-12-18 locks: tags, order and length words, identity by one trusted list, locale profiles, unreadable values; open-items sorted by what each waits on
 - 2026-12-18T09:27:50Z ended: Built the 2026-12-18 locks: tags, order and length words, identity by one trusted list, locale profiles, unreadable values; open-items sorted by what each waits on
 - 2026-12-19T01:30:50Z started: Build chat: phase 0 of docs/plan.md, after reading the 2026-12-18 review files (held calls, held checks, build roadmap)
+- 2026-12-19T01:32:10Z claimed phase-0
