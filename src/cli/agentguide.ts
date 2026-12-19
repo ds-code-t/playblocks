@@ -67,16 +67,13 @@ This project tests its app with PlayBlocks (Playwright tests whose steps are pla
 `;
 
 const START = '<!-- playblocks:start (written by `playblocks init`; edit outside these markers) -->';
-const OLD_START =
-  '<!-- playblocks:start (written by `playblocks agents guide --write`; edit outside these markers) -->';
 const END = '<!-- playblocks:end -->';
 
-/** Put the pointer in a Markdown file, between markers, replacing an older PlayBlocks section. */
+/** Put the pointer in a Markdown file, between markers, in place of the PlayBlocks section already there. */
 function writePointer(file: string): { file: string; updated: boolean } {
   const block = `${START}\n${POINTER}${END}\n`;
   const was = existsSync(file) ? readFileSync(file, 'utf8') : '';
-  let at = was.indexOf(START);
-  if (at < 0) at = was.indexOf(OLD_START);
+  const at = was.indexOf(START);
   const end = was.indexOf(END);
   const next =
     at >= 0 && end > at
