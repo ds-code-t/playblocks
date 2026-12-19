@@ -19,7 +19,7 @@
     "side": "library",
     "deps": [],
     "shared": {
-      "about": "Every operation (`defineOp`: its parameters, tags and reply envelope) and every error a person or agent sees (`PbError`: a code, a message, and a tentative possible cause)."
+      "about": "Every operation (`defineOp`: its parameters, tags and reply envelope), every axis of the tags with what each value means (`TAG_AXES`), the level of a part and the one rule that refuses one that needs more than the level in force (`mayRun`), and every error a person or agent sees (`PbError`: a code, a message, and a tentative possible cause)."
     }
   },
   "win-helper": {

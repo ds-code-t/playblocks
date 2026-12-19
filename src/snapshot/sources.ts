@@ -4,6 +4,8 @@
 // not independent evidence (Chromium's accessibility tree is computed from the DOM; OCR reads the
 // pixels), so cross-checks ask `independent(a, b)` first.
 
+import { LEVELS, type Level, reaches } from '../registry/index.ts';
+
 type CostClass = 'cheap' | 'medium' | 'heavy';
 type Surface = 'browser' | 'desktop';
 
@@ -34,10 +36,6 @@ export type Fact =
   /** The person's own input, as it happens. */
   | 'input';
 
-/** How far a source reaches into the app (principle 19): from outside, an isolated script, the page's own world. */
-type Tier = 'out' | 'iso' | 'page' | 'any';
-const TIERS: Tier[] = ['out', 'iso', 'page', 'any'];
-
 interface SourceInfo {
   name: string;
   surfaces: Surface[];
@@ -48,8 +46,8 @@ interface SourceInfo {
   what: string;
   /** What it can tell. */
   facts?: Fact[];
-  /** The least intrusive tier it runs at. */
-  tier?: Tier;
+  /** The level it needs (how far it reaches into the app). */
+  level: Level;
   /** Where it exists: browser engines (chromium, firefox, webkit) or platforms (win32, darwin, linux). */
   only?: string[];
   /** Written by people, not read from the app (overrides): never picked to learn something. */
@@ -61,21 +59,21 @@ export interface Place {
   surface: Surface;
   /** The browser engine or the OS platform. */
   engine?: string;
-  /** The highest tier allowed (default: any). */
-  tier?: Tier;
+  /** The level in force there (default: anything). */
+  level?: Level;
 }
 
 /**
- * The sources that can tell `facts` here, cheapest first, within the tier. Facts no allowed
+ * The sources that can tell `facts` here, cheapest first, within the level in force. Facts no allowed
  * source can tell come back as `missing`: an honest "can't tell yet", never a guess.
  */
 export function pickSources(facts: Fact[], place: Place): { use: SourceInfo[]; missing: Fact[] } {
-  const max = TIERS.indexOf(place.tier ?? 'any');
+  const inForce = place.level ?? 'anything';
   const rank = { cheap: 0, medium: 1, heavy: 2 };
   const ok = sources()
     .filter((s) => s.facts?.length && !s.authored && s.surfaces.includes(place.surface))
     .filter((s) => !s.only || !place.engine || s.only.includes(place.engine))
-    .filter((s) => TIERS.indexOf(s.tier ?? 'any') <= max)
+    .filter((s) => reaches(inForce, s.level))
     .sort((a, b) => rank[a.cost] - rank[b.cost]);
   const use: SourceInfo[] = [];
   const missing: Fact[] = [];
@@ -101,7 +99,9 @@ export interface SourceReport {
 
 const REGISTRY = new Map<string, SourceInfo>();
 
+/** The one way a source is made: its level is required, and a source without one is refused. */
 export function registerSource(info: SourceInfo): void {
+  if (!LEVELS.includes(info.level)) throw new Error(`source ${info.name} has no level`);
   REGISTRY.set(info.name, info);
 }
 
@@ -132,7 +132,7 @@ for (const s of [
   {
     name: 'dom',
     facts: ['structure', 'role', 'name', 'text', 'value', 'states', 'box', 'style', 'hit', 'colors'],
-    tier: 'page',
+    level: 'page',
     surfaces: ['browser'],
     cost: 'cheap',
     what: 'the page walked in the page (structure, boxes, hit tests, colours)',
@@ -140,7 +140,7 @@ for (const s of [
   {
     name: 'devtools-closed',
     facts: ['closed-shadow', 'structure'],
-    tier: 'out',
+    level: 'outside',
     only: ['chromium'],
     surfaces: ['browser'],
     cost: 'medium',
@@ -149,7 +149,7 @@ for (const s of [
   {
     name: 'canvas-text',
     facts: ['text', 'box'],
-    tier: 'page',
+    level: 'page',
     surfaces: ['browser'],
     cost: 'cheap',
     what: 'text noted as the page draws it on a canvas',
@@ -157,7 +157,7 @@ for (const s of [
   {
     name: 'ax-browser',
     facts: ['role', 'name', 'states', 'value'],
-    tier: 'out',
+    level: 'outside',
     only: ['chromium'],
     surfaces: ['browser'],
     cost: 'medium',
@@ -167,7 +167,7 @@ for (const s of [
   {
     name: 'ax-cdp',
     facts: ['role', 'name', 'states', 'value'],
-    tier: 'out',
+    level: 'outside',
     only: ['chromium'],
     surfaces: ['browser'],
     cost: 'heavy',
@@ -177,7 +177,7 @@ for (const s of [
   {
     name: 'domsnapshot',
     facts: ['structure', 'text', 'value', 'box', 'style', 'paint-order', 'listeners'],
-    tier: 'out',
+    level: 'outside',
     only: ['chromium'],
     surfaces: ['browser'],
     cost: 'cheap',
@@ -187,7 +187,7 @@ for (const s of [
   {
     name: 'chrome-counters',
     facts: ['changed'],
-    tier: 'out',
+    level: 'outside',
     only: ['chromium'],
     surfaces: ['browser'],
     cost: 'cheap',
@@ -196,7 +196,7 @@ for (const s of [
   {
     name: 'feed-observer',
     facts: ['changed', 'past', 'input'],
-    tier: 'iso',
+    level: 'isolated',
     only: ['chromium'],
     surfaces: ['browser'],
     cost: 'cheap',
@@ -205,7 +205,7 @@ for (const s of [
   {
     name: 'feed-observer-in-page',
     facts: ['past', 'input'],
-    tier: 'page',
+    level: 'page',
     only: ['firefox', 'webkit'],
     surfaces: ['browser'],
     cost: 'cheap',
@@ -217,13 +217,13 @@ for (const s of [
     cost: 'medium',
     what: 'Windows UI Automation',
     facts: ['structure', 'role', 'name', 'value', 'states', 'box'],
-    tier: 'out',
+    level: 'outside',
     only: ['win32'],
   },
   {
     name: 'uia-class',
     facts: ['role'],
-    tier: 'out',
+    level: 'outside',
     only: ['win32'],
     surfaces: ['desktop'],
     cost: 'cheap',
@@ -235,13 +235,13 @@ for (const s of [
     surfaces: ['desktop'],
     cost: 'cheap',
     what: 'Win32 window data (class names, styles)',
-    tier: 'out',
+    level: 'outside',
     only: ['win32'],
   },
   {
     name: 'msaa',
     facts: ['role'],
-    tier: 'out',
+    level: 'outside',
     only: ['win32'],
     surfaces: ['desktop'],
     cost: 'cheap',
@@ -253,13 +253,13 @@ for (const s of [
     cost: 'medium',
     what: 'macOS Accessibility (AX)',
     facts: ['structure', 'role', 'name', 'value', 'states', 'box'],
-    tier: 'out',
+    level: 'outside',
     only: ['darwin'],
   },
   {
     name: 'cdp',
     facts: ['structure', 'role', 'name', 'text', 'value', 'states', 'box', 'style', 'hit', 'colors'],
-    tier: 'page',
+    level: 'page',
     // Only inside an Electron or WebView2 app PlayBlocks launched with a DevTools port.
     only: ['embedded-web'],
     surfaces: ['desktop'],
@@ -273,13 +273,13 @@ for (const s of [
     cost: 'medium',
     what: 'Linux AT-SPI',
     facts: ['structure', 'role', 'name', 'value', 'states', 'box'],
-    tier: 'out',
+    level: 'outside',
     only: ['linux'],
   },
   {
     name: 'pixels',
     facts: ['pixels'],
-    tier: 'out',
+    level: 'outside',
     surfaces: ['browser', 'desktop'],
     cost: 'medium',
     what: 'a picture of the page or window',
@@ -287,7 +287,7 @@ for (const s of [
   {
     name: 'ocr',
     facts: ['text', 'box'],
-    tier: 'out',
+    level: 'outside',
     surfaces: ['browser', 'desktop'],
     cost: 'heavy',
     derivedFrom: ['pixels'],
@@ -296,14 +296,66 @@ for (const s of [
   {
     name: 'override',
     facts: ['role', 'name', 'value', 'box'],
-    tier: 'out',
+    level: 'outside',
     authored: true,
     surfaces: ['browser', 'desktop'],
     cost: 'cheap',
     what: "a test author's fix for a bad tree (data files next to the selectors)",
   },
-] as SourceInfo[])
+  // Parts of the capture that tell no fact of their own here, each with the level it needs.
+  {
+    name: 'page-picture',
+    level: 'page',
+    surfaces: ['browser'],
+    cost: 'heavy',
+    what: 'a picture of the whole page beyond the window, taken by Playwright: the page sees a resize event',
+  },
+  {
+    name: 'live-picture',
+    level: 'outside',
+    only: ['chromium'],
+    surfaces: ['browser'],
+    cost: 'cheap',
+    what: "DevTools' screencast: a picture sent when the screen changes",
+  },
+  {
+    name: 'complete-copy',
+    level: 'outside',
+    only: ['chromium'],
+    surfaces: ['browser'],
+    cost: 'heavy',
+    what: 'the complete offline copy of the page, every frame and shadow root, built from outside',
+  },
+  {
+    name: 'frozen-page',
+    level: 'page',
+    surfaces: ['browser'],
+    cost: 'heavy',
+    what: 'the page frozen for picture mode, taken in the page',
+  },
+  {
+    name: 'locators',
+    level: 'isolated',
+    surfaces: ['browser'],
+    cost: 'cheap',
+    what: "Playwright's locators and PlayBlocks' selector engine, in Playwright's own isolated world",
+  },
+  {
+    name: 'step-reads',
+    level: 'page',
+    surfaces: ['browser'],
+    cost: 'cheap',
+    what: "a step's own reads of the page (labels, names, sections, keys), in the page's own world",
+  },
+] satisfies SourceInfo[])
   registerSource(s);
+
+/** The level a source needs (how far it reaches into the app). */
+export function sourceLevel(name: string): Level {
+  const s = REGISTRY.get(name);
+  if (!s) throw new Error(`no source ${name}`);
+  return s.level;
+}
 
 /** The source that built a snapshot's tree, by its kind, when the snapshot does not say. */
 export function baseSource(kind: 'browser' | 'desktop', reports?: SourceReport[]): string {

@@ -9,6 +9,7 @@ import {
   invoke,
   OP_GROUPS,
   type OpDef,
+  type OpTags,
   PbError,
   type Registry,
   SURFACES,
@@ -17,7 +18,7 @@ import {
 } from '../registry/index.ts';
 
 const CLI_TAGS = { input: ['control'], view: ['full'], on: ['cli', 'mcp', 'gui'], effect: 'read' } as const;
-const tags = (t: Partial<OpDef['tags']> = {}): OpDef['tags'] => ({ ...CLI_TAGS, ...t });
+const tags = (t: Partial<OpTags> = {}): OpTags => ({ ...CLI_TAGS, ...t });
 
 const opsList = defineOp({
   name: 'ops',

@@ -13,7 +13,8 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Locator, Page } from '@playwright/test';
 import { shot } from '../driver-browser/index.ts';
-import { PbError } from '../registry/index.ts';
+import { PbError, type Reach } from '../registry/index.ts';
+import { reachOf } from '../settings/index.ts';
 import { decodePng, ssim } from '../select/index.ts';
 import { log, type LogOptions } from './outcome.ts';
 
@@ -113,11 +114,16 @@ export async function screenElement(key: string, loc: Locator): Promise<void> {
 }
 
 /** Save a screen's picture of the page now (screen.png in screens/<name>/). */
-export async function captureScreen(page: Page, name: string, cwd = process.cwd()): Promise<string> {
+export async function captureScreen(
+  page: Page,
+  name: string,
+  cwd = process.cwd(),
+  reach?: Reach,
+): Promise<string> {
   const dir = screenDir(name, cwd);
   mkdirSync(dir, { recursive: true });
   const file = join(dir, 'screen.png');
-  await shot(page, { path: file, fullPage: true, scale: 'css' });
+  await shot(page, { path: file, fullPage: true, scale: 'css', reach });
   return file;
 }
 
@@ -152,9 +158,10 @@ export async function screen(
       const page = pageInFocus();
       if (page && look !== 'none') {
         const pic = join(dir, 'screen.png');
-        if (recording || !existsSync(pic)) await captureScreen(page, name);
+        const reach = reachOf('steps');
+        if (recording || !existsSync(pic)) await captureScreen(page, name, undefined, reach);
         else if (look === 'looks') {
-          const now = decodePng(await shot(page, { fullPage: true, scale: 'css' }));
+          const now = decodePng(await shot(page, { fullPage: true, scale: 'css', reach }));
           const score = ssim(decodePng(readFileSync(pic)), now);
           if (score < likeness)
             throw new PbError(

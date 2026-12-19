@@ -4,6 +4,7 @@ export { ERROR_CODES, missingPlaywright, PbError, toErrorInfo } from './errors.t
 export {
   defineOp,
   type Envelope,
+  gateLevels,
   type InvokeOptions,
   invoke,
   invokeActor,
@@ -39,6 +40,17 @@ export {
 export { OP_GROUPS } from './groups.ts';
 export { GUIDE_LAYERS, type GuideLayer } from './layers.ts';
 export { lazyModule } from './lazy.ts';
+export {
+  highest,
+  type Impact,
+  LEVELS,
+  type Level,
+  mayRun,
+  type Reach,
+  reaches,
+  TAG_AXES,
+  type Where,
+} from './tags.ts';
 export { asLines } from './lines.ts';
 export { type Params, type ParamSpec, validate } from './schema.ts';
 export { noteTrialCall, type TrialCall } from './trial.ts';

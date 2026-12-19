@@ -7,7 +7,7 @@
 import type { Page } from '@playwright/test';
 import type { BrowserDriver } from '../driver-browser/index.ts';
 import { type Recipe, recipeOf, type SnapshotFile, THRESHOLDS } from '../snapshot/index.ts';
-import { currentSettings } from '../settings/index.ts';
+import { currentSettings, reachOf } from '../settings/index.ts';
 import { recordEvent } from '../records/index.ts';
 import { type FeedStamp, feedOf } from '../watch/index.ts';
 
@@ -60,10 +60,11 @@ export async function pageCapture(
   const recipe = recipeOf(currentSettings().composite);
   // Steps choose their sources together with the recipe.
   const engine = page.context().browser()?.browserType().name();
-  // The capture reads the page (tier "page"); nothing that changes it is picked.
-  const plan = sourcesFor(recipe, { surface: 'browser', engine, tier: 'page' });
+  // The capture reads the page within the level in force for steps; nothing that changes it is picked.
+  const reach = reachOf('steps');
+  const plan = sourcesFor(recipe, { surface: 'browser', engine, level: reach.level });
   const t0 = performance.now();
-  const file = withThresholds(applyOverrides(await driver.snapshot({ ...recipe, ...plan.parts })));
+  const file = withThresholds(applyOverrides(await driver.snapshot({ ...recipe, ...plan.parts }, { reach })));
   const ms = Math.round(performance.now() - t0);
   file.sources = [
     ...(file.sources ?? []),

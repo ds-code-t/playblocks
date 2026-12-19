@@ -14,8 +14,9 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import type { CDPSession, Page } from '@playwright/test';
-import { PbError } from '../registry/index.ts';
+import { mayRun, PbError, type Reach } from '../registry/index.ts';
 import { crop, decodePng, encodePng, type Image, resize } from '../select/index.ts';
+import { sourceLevel } from '../snapshot/index.ts';
 import { ask, outside, screenScale } from './session.ts';
 
 /** A rectangle of a picture, in CSS pixels. */
@@ -35,8 +36,10 @@ interface ShotOptions {
   path?: string;
   /** Only this part: of the window, or of the whole page with `fullPage`. */
   clip?: PictureBox;
-  /** The whole page, beyond the window. The page can notice this one (a resize event). */
+  /** The whole page, beyond the window. The page can notice this one (a resize event): it needs the level page. */
   fullPage?: boolean;
+  /** The level in force where the picture is asked for: a whole page below `page` is refused. */
+  reach?: Reach;
   /** In CSS pixels, whatever the screen's pixel ratio: boxes and pixels then share units. */
   scale?: 'css';
   /**
@@ -140,6 +143,8 @@ async function playwrightShot(page: Page, o: ShotOptions): Promise<Buffer> {
 
 /** A picture of a page: its window as the screen shows it, or the whole page with `fullPage`. */
 export async function shot(page: Page, options: ShotOptions = {}): Promise<Buffer> {
+  if (options.fullPage && options.reach)
+    mayRun('a picture of the whole page', sourceLevel('page-picture'), options.reach);
   const cdp = options.fullPage ? undefined : await outside(page);
   const pic = cdp ? await windowShot(cdp, options) : await playwrightShot(page, options);
   if (options.path) {

@@ -5,7 +5,7 @@ import { setCallNetwork } from '../calls/index.ts';
 import { callProxy, chooseCertificate, playwrightProxy } from '../config/index.ts';
 import { currentScope, onHeapRelief, readBlockFile, type Scope, useHeapValve } from '../data/index.ts';
 import { PACKS, readInclude } from '../describe/index.ts';
-import { PbError } from '../registry/index.ts';
+import { PbError, type Reach } from '../registry/index.ts';
 import { type LiveTarget, recordEvent, useLiveTarget } from '../records/index.ts';
 import { useMaskShort } from '../template/index.ts';
 import {
@@ -50,7 +50,7 @@ export function envLayer(env: NodeJS.ProcessEnv = process.env): {
   const from: Record<string, string> = {};
   if (env === process.env) warnUnknownEnv(env);
   // A setting's own variable first, then one part of it at a time
-  // (PLAYBLOCKS_INTRUSIVENESS_NEVER=true for a run on a live site).
+  // (PLAYBLOCKS_INTRUSIVENESS_STEPS=isolated for a run on a live site).
   for (const v of settingVariables()) {
     const raw = env[v.name];
     if (raw === undefined || raw === '') continue;
@@ -395,7 +395,9 @@ export function settingsWithSources(
   const note = (p: SettingsPatch | undefined, from: string) => {
     if (!p) return;
     for (const [k, v] of Object.entries(p)) {
-      if (k === 'focus') for (const j of Object.keys(v as object)) sources[`focus.${j}`] = from;
+      // The parts of these two are set one at a time, so each part says where it came from.
+      if (k === 'focus' || k === 'intrusiveness')
+        for (const j of Object.keys(v as object)) sources[`${k}.${j}`] = from;
       else if (k === 'hooks') {
         for (const [m, items] of Object.entries(v as object))
           for (const n of Object.keys(items as object))
@@ -406,7 +408,8 @@ export function settingsWithSources(
     }
   };
   for (const k of Object.keys(SETTINGS_DEFAULTS)) {
-    if (k === 'focus') for (const j of ['normal', 'chained']) sources[`focus.${j}`] = 'default';
+    if (k === 'focus' || k === 'intrusiveness')
+      for (const j of Object.keys(SETTINGS_DEFAULTS[k])) sources[`${k}.${j}`] = 'default';
     else if (k === 'hooks') {
       for (const [m, items] of Object.entries(SETTINGS_DEFAULTS.hooks))
         for (const n of Object.keys(items ?? {})) sources[`hooks.${m}.${n}`] = 'default';
@@ -559,19 +562,31 @@ export function triggersInForce(scope: Scope = currentScope()): {
   return { triggers: rowsInForce(currentSettings(scope)).triggers, definedAt };
 }
 
+/** The moments the level is set for: the parts of the setting intrusiveness. */
+type LevelPart = 'steps' | 'hardFailure' | 'softFailure' | 'agents';
+
 /**
- * How far diagnosis may go for this kind of moment, from the intrusiveness settings: never turns
- * everything quiet; a soft failure never goes live.
+ * The level in force for a moment here, and where it was set: the one reading of the setting
+ * intrusiveness. What may run there is decided by `mayRun` with it.
  */
-export function diagnosisMay(
-  kind: 'hard' | 'soft' | 'agent',
-  st: Settings = currentSettings(),
-): 'live' | 'copy' | 'quiet' {
-  const i = st.intrusiveness;
-  if (i.never) return 'quiet';
-  if (kind === 'hard') return i.hardFailure;
-  if (kind === 'soft') return i.softFailure;
-  return i.agents === 'any' ? 'live' : 'quiet';
+export function reachOf(part: LevelPart, scope?: Scope): Reach {
+  const { settings, sources } = settingsWithSources(scope);
+  return { level: settings.intrusiveness[part], part, from: sources[`intrusiveness.${part}`] ?? 'default' };
+}
+
+/** The same for the run as a whole, outside any test (agents and the Workbench). */
+export function runReachOf(part: LevelPart, root = process.cwd()): Reach {
+  const s = runSettings(root);
+  const env = envLayer().from;
+  const name = env[`intrusiveness.${part}`] ?? env.intrusiveness;
+  const from = workbenchLayer().intrusiveness?.[part]
+    ? 'Workbench'
+    : name
+      ? `environment (${name})`
+      : masterSettings(root).intrusiveness?.[part]
+        ? 'master'
+        : 'default';
+  return { level: s.intrusiveness[part], part, from };
 }
 
 // Service calls use the network map's chosen entries: the proxy, and a named certificate trusted on

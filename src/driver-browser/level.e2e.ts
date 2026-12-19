@@ -1,14 +1,17 @@
-// A run locked to the most passive level never reads a page from inside it: where
-// the capture would need the in-page reader, it is refused, saying why. A page's size never sends
-// it to the in-page reader.
+// Below the level page a capture never reads a page from inside it: where it would need the reader
+// in the page, it is refused by the one rule, saying why. A page's size never sends it to the reader
+// in the page.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { chromium } from '@playwright/test';
 import { detectBrowsers } from '../config/index.ts';
 import { RECIPES } from '../snapshot/index.ts';
-import { BrowserDriver, passiveLock } from './index.ts';
+import type { Reach } from '../registry/index.ts';
+import { BrowserDriver } from './index.ts';
 
-test('locked to passive, the in-page reader is refused; otherwise it is used', async (t) => {
+const at = (level: Reach['level']): Reach => ({ level, part: 'steps', from: 'master' });
+
+test('below the level page the reader in the page is refused; at page it is used', async (t) => {
   const ch = detectBrowsers()[0];
   const browser = await chromium.launch({
     channel: ch && ch.channel !== 'chromium' ? ch.channel : undefined,
@@ -19,22 +22,19 @@ test('locked to passive, the in-page reader is refused; otherwise it is used', a
   const d = new BrowserDriver(page);
   const walker = { ...RECIPES.step, base: 'walker' as const };
   assert.ok((await d.snapshot(walker)).html.includes('Save'));
-  // One capture that may only be taken from outside (quiet diagnosis) refuses it the same way.
-  await assert.rejects(
-    d.snapshot(walker, { outsideOnly: true }),
-    /cannot be read passively: the recipe asks for the walker/,
-  );
-  assert.ok((await d.snapshot(RECIPES.step, { outsideOnly: true })).html.includes('Save'));
-  passiveLock.on = () => true;
-  t.after(() => {
-    passiveLock.on = () => false;
-  });
-  await assert.rejects(d.snapshot(walker), /cannot be read passively: the recipe asks for the walker/);
+  assert.ok((await d.snapshot(walker, { reach: at('page') })).html.includes('Save'));
+  for (const level of ['outside', 'isolated'] as const)
+    await assert.rejects(
+      d.snapshot(walker, { reach: at(level) }),
+      new RegExp(
+        `reading this page in the page \\(the recipe asks for the walker\\) needs the level page, and the level in force here is ${level} \\(intrusiveness.steps, from master\\)`,
+      ),
+    );
   // From outside it still reads.
-  assert.ok((await d.snapshot()).html.includes('Save'));
+  assert.ok((await d.snapshot(RECIPES.step, { reach: at('outside') })).html.includes('Save'));
 });
 
-test('a page of over 30,000 nodes is read from outside, locked to passive too', async (t) => {
+test('a page of over 30,000 nodes is read from outside, at the level outside too', async (t) => {
   const ch = detectBrowsers()[0];
   const browser = await chromium.launch({
     channel: ch && ch.channel !== 'chromium' ? ch.channel : undefined,
@@ -55,8 +55,8 @@ test('a page of over 30,000 nodes is read from outside, locked to passive too', 
   });
   assert.ok(nodes > 30_000, `${nodes} nodes`);
   const d = new BrowserDriver(page);
-  const read = async () => {
-    const file = await d.snapshot();
+  const read = async (reach?: Reach) => {
+    const file = await d.snapshot(RECIPES.step, { reach });
     assert.equal(d.lastBase?.base, 'domsnapshot');
     assert.equal(file.sources?.[0]?.name, 'domsnapshot');
     assert.ok((file.sources?.[0]?.nodes ?? 0) > 24_000);
@@ -64,9 +64,5 @@ test('a page of over 30,000 nodes is read from outside, locked to passive too', 
     assert.match(file.html, />Last of all<\/button>/);
   };
   await read();
-  passiveLock.on = () => true;
-  t.after(() => {
-    passiveLock.on = () => false;
-  });
-  await read();
+  await read(at('outside'));
 });

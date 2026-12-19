@@ -40,8 +40,8 @@ const at = (i: number, n: number, extra: Partial<HookInfo> = {}): HookInfo => ({
 
 test('principle 17: every Workbench-only item is passive', () => {
   for (const [name, k] of Object.entries(HOOK_CATALOG))
-    if (k.where === 'workbench') assert.equal(k.effect, 'passive', name);
-  assert.deepEqual(hookKind({ step: 'click the "A" Button' }).effect, 'active');
+    if (k.where === 'workbench') assert.equal(k.impact, 'passive', name);
+  assert.deepEqual(hookKind({ step: 'click the "A" Button' }).impact, 'active');
   assert.throws(() => hookKind({ do: 'teleport' }), /no built-in hook item "teleport"/);
 });
 

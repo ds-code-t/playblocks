@@ -1,7 +1,7 @@
 // The network, the clock and downloads in steps (pickleball's agent tools as the idea).
 import { readFileSync } from 'node:fs';
 import { expect } from '@playwright/test';
-import { pb, resolve, test } from 'playblocks';
+import { pb, profile, resolve, test } from 'playblocks';
 
 const PAGE = `
 <button id="load" onclick="fetch('https://shop.test/api/orders').then(r => r.json()).then(d => out.textContent = d.length + ' orders').catch(e => out.textContent = 'offline')">Load</button>
@@ -15,6 +15,8 @@ test.beforeEach(async ({ page }) => {
 });
 
 test('answer the page with a value or a status; stop answering; block', async () => {
+  // An answer made up changes what the app gets: the level anything, which a test says it may reach.
+  profile({ intrusiveness: { steps: 'anything' } });
   // (A list saved with "save" goes in as one entry per item; $all reads them all back.)
   await pb('save {{[{"id": 1}, {"id": 2}]}} as "orders"');
   await pb('answer "/api/orders" with "{{$all(orders)}}"');
@@ -27,6 +29,7 @@ test('answer the page with a value or a status; stop answering; block', async ()
 });
 
 test('wait for a request the phrase before makes, and keep its response', async () => {
+  profile({ intrusiveness: { steps: 'anything' } });
   await pb('answer "/api/orders" with {{[{"id": 7}]}}');
   await pb('click the "Load" Button, then wait for the "/api/orders" Request, then save it as "resp"');
   expect(resolve('{{resp.status}}')).toBe(200);

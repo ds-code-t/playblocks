@@ -8,7 +8,7 @@ import { NETWORK_DEFAULTS, type NetworkSettings } from '../config/index.ts';
 import { HEAP_VALVE_DEFAULT } from '../data/index.ts';
 import { BLANKS } from '../lexicon/index.ts';
 import type { SignalDef, SignalScan, VisualSettings } from '../records/index.ts';
-import { PbError } from '../registry/index.ts';
+import { LEVELS, PbError, TAG_AXES } from '../registry/index.ts';
 import { type RecipeSetting, THRESHOLDS, type Thresholds } from '../snapshot/index.ts';
 import {
   any,
@@ -219,36 +219,37 @@ export const SETTINGS = {
     value: ms({ label: 'How long "accept the Dialog" waits for a desktop dialog, ms', default: 3000 }),
   },
   intrusiveness: {
-    about:
-      'How far diagnosis may touch the page: { hardFailure: live (default) | copy | quiet, softFailure: copy (default) | quiet, agents: any (default) | quiet, never: false }. live: anything on the running page (the test has stopped); copy: the complete offline copy and the composite, nothing changed; quiet: only what DevTools reads from outside (the copy, and the composite wherever the page can be read from outside). never: true turns all of it off, for real automation on production sites.',
-    example: "intrusiveness: { softFailure: 'quiet' }",
+    about: `How far PlayBlocks may reach into the app: the level, ${LEVELS.join(', ')} (least first). ${LEVELS.map((l) => `${l}: ${TAG_AXES.level.values[l]}`).join('; ')}. Every part of PlayBlocks says the level it needs; a part that needs more than the level in force fails and says so, and the level is never raised quietly. Set for four moments: the steps of a test, diagnosis after a hard failure, diagnosis after a soft failure (whose failures are noted, never failing the test), and agents and the Workbench. A run locked to the least level sets it on the master block. Each step's entry in the run record says the level it ran at.`,
+    example: "intrusiveness: { steps: 'isolated', softFailure: 'outside' }",
     group: 'Intrusiveness and diagnosis',
     value: parts({
-      never: flag({
-        label: 'Never intrusive (real automation on live sites)',
-        default: false,
+      steps: choice(LEVELS, {
+        label: 'The steps of a test may reach',
+        default: 'page',
         about:
-          'Never intrusive (the most passive level): no probing, no alerts, nothing changed in the page, even when a step fails; diagnosis uses only what can be read quietly from outside. Pages are read only through DevTools: a browser without them (Firefox, WebKit) is refused before the test starts, and a page that needs the reader inside it (print emulation) fails that step, saying so.',
-        example: 'intrusiveness: { never: true }',
+          "The steps of a test. A browser step's own reads (labels, names, sections, keys) run in the page's own world, so browser steps need page, and below it each one fails, saying so; a step of a desktop app needs outside.",
+        example: "intrusiveness: { steps: 'page' }",
       }),
-      hardFailure: choice(['live', 'copy', 'quiet'], {
-        label: 'After a hard failure, diagnosis may go',
-        default: 'live',
-        about: 'After a hard failure: live (default; anything, the test has stopped), copy, or quiet.',
-        example: "intrusiveness: { hardFailure: 'copy' }",
-      }),
-      softFailure: choice(['copy', 'quiet'], {
-        label: 'After a soft failure, diagnosis uses',
-        default: 'copy',
+      hardFailure: choice(LEVELS, {
+        label: 'After a hard failure, diagnosis may reach',
+        default: 'anything',
         about:
-          'After a soft failure (the test carries on): copy (default; the offline copy at that moment, never live) or quiet.',
-        example: "intrusiveness: { softFailure: 'quiet' }",
+          "Diagnosis after a hard failure (the test has stopped): anything by default; the complete copy and the composite are read from outside, the failing element's listeners need anything.",
+        example: "intrusiveness: { hardFailure: 'outside' }",
       }),
-      agents: choice(['any', 'quiet'], {
-        label: 'The Workbench and agents may',
-        default: 'any',
-        about: 'The Workbench and agents: any (default, at their declared tier) or quiet.',
-        example: "intrusiveness: { agents: 'quiet' }",
+      softFailure: choice(LEVELS, {
+        label: 'After a soft failure, diagnosis may reach',
+        default: 'outside',
+        about:
+          'Diagnosis after a soft failure (the test carries on, and the digging happens on the copy): outside by default.',
+        example: "intrusiveness: { softFailure: 'outside' }",
+      }),
+      agents: choice(LEVELS, {
+        label: 'The Workbench and agents may reach',
+        default: 'anything',
+        about:
+          "The Workbench's and agents' operations, each with its own level (ops lists them): anything by default.",
+        example: "intrusiveness: { agents: 'page' }",
       }),
     }),
   },

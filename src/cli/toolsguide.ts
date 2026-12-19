@@ -19,6 +19,7 @@ const FRAME: Partial<Record<GuideLayer, { intro?: string; notes?: string[] }>> =
   isolate: {
     notes: [
       'A page dialog (alert, confirm, prompt) blocks the page. `snap` then returns `{"blocked": "dialog"}` and one line, `dialog confirm "..." [blocking]`; a `step` that opened it says so in its reply, and any other call that needs the page fails at once with `E_STATE`. Answer it with `npx playblocks step \'accept the Dialog\'` (or `dismiss`, or `answer "Ava" to the Dialog` for a prompt), or `dialog accept|dismiss`. To answer it in the same call, put the answer after the step that opens it: `npx playblocks step \'click the "Delete" Button, then dismiss the Dialog\'` answers the confirm as it opens, goes on, and lists it under `dialogs`.',
+      "Every operation, step and part of the capture needs a level: how far it reaches into the app (`outside`, `isolated`, `page`, `anything`, least first; `ops` shows each operation's as `lvl:`). The setting `intrusiveness` says the level in force for the steps of a test, diagnosis after a hard and a soft failure, and agents. A call or a step that needs more fails with `E_LEVEL`, naming the level it needs, the level in force and where that is set; it is never raised quietly. Ask the person before setting a higher level (`intrusiveness: { agents: 'anything' }` on the master block).",
     ],
   },
   control: {

@@ -1,4 +1,4 @@
-// Playwright browser driver. Human-tier actions use real mouse and keyboard input.
+// Playwright browser driver. Actions with human input use real mouse and keyboard input.
 import type { CDPSession, ElementHandle, Frame, Page } from '@playwright/test';
 import {
   type Action,
@@ -9,7 +9,7 @@ import {
   type Driver,
   type WaitCondition,
 } from '../driver/index.ts';
-import { PbError } from '../registry/index.ts';
+import { mayRun, PbError, type Reach } from '../registry/index.ts';
 import { exposeClosedRoots } from './closed.ts';
 import { publishRefs, refOf } from './refs.ts';
 import { type Image, decodePng } from '../select/index.ts';
@@ -34,6 +34,7 @@ import {
   type RevealAction,
   type SnapshotFile,
   parseMarkup,
+  sourceLevel,
 } from '../snapshot/index.ts';
 
 useParser(parseMarkup);
@@ -61,13 +62,6 @@ function frameMarkup(html: string): string {
     .replace(/<\/body>(?![\s\S]*<\/body>)/, '</pb-body>');
 }
 
-/**
- * Whether the run is locked to the most passive level: then the in-page reader is refused (a
- * browser without DevTools, print emulation, a DOMSnapshot that failed), never used quietly. Set by
- * the steps layer from its settings (intrusiveness.never).
- */
-export const passiveLock = { on: (): boolean => false };
-
 export class BrowserDriver implements Driver {
   readonly kind = 'browser' as const;
   readonly page: Page;
@@ -87,10 +81,11 @@ export class BrowserDriver implements Driver {
    * The page's composite. DevTools' DOMSnapshot builds it from outside the page, whatever the page's
    * size. The reader in the page (src/driver/capture.ts) builds it where the recipe pins it (print
    * emulation), in a browser without DevTools (Firefox, WebKit) and when DOMSnapshot fails; `lastBase`
-   * says which and why. `outsideOnly` refuses the reader in the page for this capture, as the
-   * passive lock does for every capture.
+   * says which and why. The reader in the page needs the level page: with `reach`, the level in
+   * force where the capture is asked for, a capture below it is refused by the one rule, never
+   * taken in the page quietly.
    */
-  async snapshot(recipe: Recipe = RECIPES.step, opts: { outsideOnly?: boolean } = {}): Promise<SnapshotFile> {
+  async snapshot(recipe: Recipe = RECIPES.step, opts: { reach?: Reach } = {}): Promise<SnapshotFile> {
     let why = 'the recipe asks for the walker';
     if (recipe.base !== 'walker') {
       const cdp = await this.page
@@ -110,15 +105,7 @@ export class BrowserDriver implements Driver {
       }
     }
     this.lastBase = { base: 'walker', why };
-    // A run locked to the most passive level never reads the page from inside it, not quietly; nor
-    // does a capture that may only be taken from outside.
-    const locked = passiveLock.on();
-    if (locked || opts.outsideOnly)
-      throw new PbError('E_UNSUPPORTED', `this page cannot be read passively: ${why}`, {
-        possibleCause: locked
-          ? 'the run may be locked to the most passive level (intrusiveness: { never: true }), and reading this page needs the reader inside it'
-          : 'this capture may only be taken from outside the page (quiet diagnosis), and reading this page needs the reader inside it',
-      });
+    if (opts.reach) mayRun(`reading this page in the page (${why})`, sourceLevel('dom'), opts.reach);
     return this.#fromWalker(recipe);
   }
 
@@ -463,7 +450,7 @@ export class BrowserDriver implements Driver {
    * (read before and after, from outside; a picture taken while the page scrolled is retaken once).
    */
   async picture(
-    opts: { fullPage?: boolean } = {},
+    opts: { fullPage?: boolean; reach?: Reach } = {},
   ): Promise<{ png: Buffer; scroll: { x: number; y: number }; at: number }> {
     const cdp = await outside(this.page);
     const scrollNow = async () => {
@@ -476,7 +463,7 @@ export class BrowserDriver implements Driver {
     for (let attempt = 0; ; attempt++) {
       const before = await scrollNow();
       const at = Date.now();
-      const png = await shot(this.page, { fullPage: !!opts.fullPage, scale: 'css' });
+      const png = await shot(this.page, { fullPage: !!opts.fullPage, scale: 'css', reach: opts.reach });
       const after = await scrollNow();
       if ((before.x === after.x && before.y === after.y) || attempt > 0) return { png, scroll: after, at };
     }

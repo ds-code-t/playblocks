@@ -35,7 +35,7 @@ test('failureDiagnosis is checked; an unknown setting name is refused', async ()
   assert.equal(typeof settingsWithSources, 'function');
 });
 
-test('quiet diagnosis reads the composite from outside only: a page that cannot be read from outside has none, and says why', async () => {
+test('diagnosis below the level page reads the composite from outside only: a page that cannot be read from outside has none, and says why', async () => {
   // A browser without DevTools: no session can be opened, so only the reader in the page is left.
   const inPage: string[] = [];
   const page = {
@@ -53,11 +53,14 @@ test('quiet diagnosis reads the composite from outside only: a page that cannot 
     }),
   } as unknown as Page;
   await assert.rejects(
-    compositeAt(page, true),
-    /^PbError: diagnosis is quiet here \(intrusiveness\), and this page cannot be read passively: no DevTools in this browser$/,
+    compositeAt(page, { level: 'outside', part: 'softFailure', from: 'default' }),
+    /^PbError: reading this page in the page \(no DevTools in this browser\) needs the level page, and the level in force here is outside \(intrusiveness.softFailure, from default\)$/,
   );
-  assert.deepEqual(inPage, [], 'quiet never asks the reader in the page');
-  // Not quiet: the reader in the page is used.
-  await assert.rejects(compositeAt(page, false), /the reader in the page was asked/);
+  assert.deepEqual(inPage, [], 'below page the reader in the page is never asked');
+  // At page: the reader in the page is used.
+  await assert.rejects(
+    compositeAt(page, { level: 'page', part: 'hardFailure', from: 'default' }),
+    /the reader in the page was asked/,
+  );
   assert.ok(inPage.length > 0);
 });

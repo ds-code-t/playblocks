@@ -13,7 +13,6 @@ export {
 } from './master.ts';
 export {
   currentSettings,
-  diagnosisMay,
   envLayer,
   LAUNCH_ENV,
   launchNameOf,
@@ -22,7 +21,9 @@ export {
   ownSettings,
   PROFILE_PARTS,
   profile,
+  reachOf,
   rowsInForce,
+  runReachOf,
   runSettings,
   setRows,
   setSettings,

@@ -1,5 +1,5 @@
 // Playwright browser driver behind the driver interface.
-export { BrowserDriver, passiveLock } from './driver.ts';
+export { BrowserDriver } from './driver.ts';
 export { exposeClosedRoots } from './closed.ts';
 export { completeCopy, openCopy } from './copy.ts';
 export { livePicture, watchPictures } from './live.ts';

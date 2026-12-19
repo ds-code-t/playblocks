@@ -27,11 +27,11 @@ import {
   styleFingerprint,
   viewerHtml,
 } from '../snapshot/index.ts';
-import { PbError } from '../registry/index.ts';
+import { mayRun, type Reach } from '../registry/index.ts';
 import { recordEvent } from '../records/index.ts';
 import { maskText } from '../template/index.ts';
 import { getTestScope } from '../data/index.ts';
-import { currentSettings, diagnosisMay } from '../settings/index.ts';
+import { currentSettings, reachOf } from '../settings/index.ts';
 import { fullAxTree } from './axtree.ts';
 import { checkCopy } from './copycheck.ts';
 
@@ -57,20 +57,12 @@ export function failureCopyOf(v: unknown): { on: boolean; budgetMs: number; cut:
 }
 
 /**
- * The composite of the page at a failure. Quiet diagnosis (intrusiveness) reads it from outside the
- * page only: where the page cannot be read from outside (a browser without DevTools, print
- * emulation, a DOMSnapshot that failed) there is none, and the error says why.
+ * The composite of the page at a failure, within the level in force for that moment's diagnosis:
+ * read from outside, and in the page only where that level reaches page (a browser without DevTools,
+ * print emulation, a DOMSnapshot that failed); below it there is none, and the error says why.
  */
-export async function compositeAt(page: Page, quiet: boolean): Promise<SnapshotFile> {
-  try {
-    return await new BrowserDriver(page).snapshot(RECIPES.failure, { outsideOnly: quiet });
-  } catch (e) {
-    if (quiet && e instanceof PbError && e.code === 'E_UNSUPPORTED')
-      throw new PbError('E_UNSUPPORTED', `diagnosis is quiet here (intrusiveness), and ${e.message}`, {
-        possibleCause: e.possibleCause,
-      });
-    throw e;
-  }
+export function compositeAt(page: Page, reach: Reach): Promise<SnapshotFile> {
+  return new BrowserDriver(page).snapshot(RECIPES.failure, { reach });
 }
 
 /** At the end of a failed test, while the page is open: the copy and the composite. Never throws. */
@@ -113,7 +105,7 @@ export async function keepFailureCopy(ti: TestInfo, page: Page | undefined): Pro
   } catch (e) {
     out.push(`- No complete copy: ${(e as Error).message.split('\n')[0]}`);
   }
-  // The full accessibility tree, read by DevTools from outside, so quiet diagnosis keeps it too.
+  // The full accessibility tree, read by DevTools from outside.
   try {
     const ax = await fullAxTree(page);
     if (ax) {
@@ -125,12 +117,9 @@ export async function keepFailureCopy(ti: TestInfo, page: Page | undefined): Pro
       );
     }
   } catch {}
-  // Quiet diagnosis (intrusiveness) keeps only what DevTools reads from outside: the composite too,
-  // wherever the page can be read from outside.
-  // The settings of the test that failed (this runs after its body, outside its scope).
-  const quiet = diagnosisMay('hard', currentSettings(getTestScope(ti))) === 'quiet';
+  // The level of the test that failed (this runs after its body, outside its scope).
   try {
-    const file = await compositeAt(page, quiet);
+    const file = await compositeAt(page, reachOf('hardFailure', getTestScope(ti)));
     const f = join(dir, 'snapshot.json');
     writeFileSync(f, maskText(JSON.stringify(file)));
     kept.files.push('diagnosis/snapshot.json');
@@ -219,8 +208,8 @@ const softCount = new WeakMap<TestInfo, number>();
 
 /**
  * A soft failure (the test carries on): the diagnosis digs on the offline copy at that moment, never
- * live. The complete copy and the composite are kept; quiet reads the composite from outside the
- * page only, and where the page cannot be read from outside the run log says why there is none.
+ * live. The complete copy and the composite are kept, within the level in force after a soft
+ * failure; where the page cannot be read at that level the run log says why there is none.
  * Kept in diagnosis/soft-<n>/. Never throws.
  */
 export async function keepSoftCopy(
@@ -243,7 +232,7 @@ export async function keepSoftCopy(
     });
     if (copy.html) writeFileSync(join(dir, 'copy.html'), maskText(copy.html));
     try {
-      const file = await compositeAt(page, diagnosisMay('soft') === 'quiet');
+      const file = await compositeAt(page, reachOf('softFailure'));
       writeFileSync(join(dir, 'snapshot.json'), maskText(JSON.stringify(file)));
     } catch (e) {
       recordEvent({
@@ -289,6 +278,18 @@ export async function maskFieldSecrets(page: Page | undefined, ti?: TestInfo): P
   if (!page || page.isClosed?.() || typeof page.frames !== 'function') return 0;
   const defs = secretFieldsOf(ti);
   if (!defs) return 0;
+  // The fields are read in the page's own world: the level page after a hard failure. Refused, the
+  // run log says the values could not be read, so they are not hidden.
+  try {
+    mayRun(
+      "reading the page's secret-looking fields",
+      'page',
+      reachOf('hardFailure', ti && getTestScope(ti)),
+    );
+  } catch (e) {
+    recordEvent({ type: 'log', level: 'warn', msg: `hideSecrets: ${(e as Error).message}` });
+    return 0;
+  }
   const { onSecretValue } = await import('../records/index.ts');
   // One expression with the rule's text and the definitions in it (in-page code cannot import).
   const expr = `(() => { const by = (${isSecretFieldBy.toString()}); const d = ${JSON.stringify(defs)};

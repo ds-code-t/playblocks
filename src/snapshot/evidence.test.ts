@@ -70,21 +70,21 @@ test("the CLI shows one node's evidence (snapshot evidence)", async (t) => {
   assert.ok(JSON.stringify(r).includes('transparent'), JSON.stringify(r).slice(0, 300));
 });
 
-test('the source contract picks the cheapest sources that can tell, within the tier (K3)', async () => {
+test('the source contract picks the cheapest sources that can tell, within the level', async () => {
   const { pickSources, registerSource } = await import('./sources.ts');
   const out = pickSources(['structure', 'name', 'hit', 'pixels'], {
     surface: 'browser',
     engine: 'chromium',
-    tier: 'out',
+    level: 'outside',
   });
   assert.deepEqual(
     out.use.map((s) => s.name),
     ['domsnapshot', 'ax-browser', 'pixels'],
   );
-  // Nothing at the outside tier gives hit tests on Chromium yet: an honest gap.
+  // Nothing at the level outside gives hit tests on Chromium yet: an honest gap.
   assert.deepEqual(out.missing, ['hit']);
   assert.deepEqual(
-    pickSources(['structure'], { surface: 'browser', engine: 'firefox', tier: 'out' }).missing,
+    pickSources(['structure'], { surface: 'browser', engine: 'firefox', level: 'outside' }).missing,
     ['structure'],
   );
   assert.equal(pickSources(['structure'], { surface: 'desktop', engine: 'linux' }).use[0].name, 'atspi');
@@ -95,11 +95,20 @@ test('the source contract picks the cheapest sources that can tell, within the t
     cost: 'cheap',
     what: 'a test',
     facts: ['hit'],
-    tier: 'out',
+    level: 'outside',
   });
   assert.deepEqual(
-    pickSources(['hit'], { surface: 'browser', engine: 'chromium', tier: 'out' }).use.map((s) => s.name),
+    pickSources(['hit'], { surface: 'browser', engine: 'chromium', level: 'outside' }).use.map((s) => s.name),
     ['test-vision'],
+  ); // Below a source's level it is never picked: the observer in the page is not used at isolated.
+  assert.deepEqual(
+    pickSources(['past'], { surface: 'browser', engine: 'firefox', level: 'isolated' }).missing,
+    ['past'],
+  );
+  // A source with no level does not register: nothing reads the app without saying how far it reaches.
+  assert.throws(
+    () => registerSource({ name: 'test-blind', surfaces: ['browser'], cost: 'cheap', what: 'x' } as never),
+    /source test-blind has no level/,
   );
 });
 

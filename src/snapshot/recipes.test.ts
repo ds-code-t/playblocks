@@ -16,15 +16,15 @@ test('composite recipes: a name, or a name with parts changed (K5)', () => {
 
 test('recipes choose their sources through the picker; slow pages step down', async () => {
   const { sourcesFor, RECIPES } = await import('./recipes.ts');
-  const step = sourcesFor(RECIPES.step, { surface: 'browser', engine: 'chromium', tier: 'page' });
+  const step = sourcesFor(RECIPES.step, { surface: 'browser', engine: 'chromium', level: 'page' });
   assert.ok(step.use.includes('dom'));
   assert.ok(step.use.includes('ax-browser') && step.use.includes('devtools-closed'));
   assert.deepEqual(step.parts, { axNames: true, closedRoots: true, picture: false });
   // Firefox has no DevTools closed roots or accessibility names: the parts the recipe asks for drop out.
-  const ff = sourcesFor(RECIPES.step, { surface: 'browser', engine: 'firefox', tier: 'page' });
+  const ff = sourcesFor(RECIPES.step, { surface: 'browser', engine: 'firefox', level: 'page' });
   assert.deepEqual(ff.parts, { axNames: false, closedRoots: false, picture: false });
   assert.equal(
-    sourcesFor(RECIPES.agent, { surface: 'browser', engine: 'chromium', tier: 'page' }).parts.picture,
+    sourcesFor(RECIPES.agent, { surface: 'browser', engine: 'chromium', level: 'page' }).parts.picture,
     true,
   );
   assert.ok((RECIPES.step.budgetMs ?? 0) > 0);

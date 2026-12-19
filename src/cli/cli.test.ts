@@ -60,7 +60,7 @@ test('ops lists tags compactly and run forwards', async () => {
   assert.deepEqual(env.items, [
     {
       op: 'doctor',
-      tags: 'in:c view:f on:cli,mcp,gui read',
+      tags: 'in:c view:f on:cli,mcp,gui read lvl:o',
       summary: 'Check Node, Playwright, browsers and the working directory',
     },
   ]);
@@ -92,7 +92,7 @@ test('ops is a short index of groups; a group lists its operations; every operat
   // No group is larger than a few pages of the index.
   for (const g of groups) {
     const size = JSON.stringify(await run(['ops', g.group])).length;
-    assert.ok(size < 7000, `ops ${g.group} is ${size} bytes`);
+    assert.ok(size < 7500, `ops ${g.group} is ${size} bytes`);
   }
   // Every group holds an operation an agent can call (an operation's group is typed, so none lacks one).
   for (const group of Object.keys(OP_GROUPS))

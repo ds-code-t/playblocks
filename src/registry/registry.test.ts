@@ -2,7 +2,22 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { tempDir } from '../../scripts/testkit.ts';
-import { defineOp, ERROR_CODES, invoke, PbError, Registry, SURFACES, surface, tagString } from './index.ts';
+import {
+  defineOp,
+  ERROR_CODES,
+  gateLevels,
+  highest,
+  invoke,
+  LEVELS,
+  mayRun,
+  type OpDef,
+  PbError,
+  reaches,
+  Registry,
+  SURFACES,
+  surface,
+  tagString,
+} from './index.ts';
 
 const human = defineOp({
   name: 'page.click',
@@ -129,7 +144,78 @@ test('budget truncates and writes the full output to a file', async (t) => {
 });
 
 test('tag strings and error code table', () => {
-  assert.equal(tagString(both), 'in:h+c view:h+f on:cli,mcp,gui read');
+  assert.equal(tagString(both), 'in:h+c view:h+f on:cli,mcp,gui read lvl:o');
   assert.equal(ERROR_CODES.E_TIMEOUT.retry, true);
   assert.equal(ERROR_CODES.E_TIER.retry, false);
+});
+
+test('every operation has a level: its own, or one worked out in one place; one without does not register', () => {
+  const tags = { input: ['human'], view: ['human'], on: ['cli'], effect: 'read' } as const;
+  const run = () => undefined;
+  assert.equal(
+    defineOp({ name: 'files.read', summary: 'x', group: 'dashboard', tags, run }).tags.level,
+    'outside',
+  );
+  assert.equal(
+    defineOp({ name: 'live.look', summary: 'x', group: 'dashboard', tags, host: 'session', run }).tags.level,
+    'page',
+  );
+  const control = { ...tags, input: ['control'] } as const;
+  assert.equal(
+    defineOp({ name: 'live.poke', summary: 'x', group: 'dashboard', tags: control, host: 'session', run })
+      .tags.level,
+    'anything',
+  );
+  const own = defineOp({
+    name: 'live.read',
+    summary: 'x',
+    group: 'dashboard',
+    tags: { ...control, level: 'outside' },
+    host: 'session',
+    run,
+  });
+  assert.equal(own.tags.level, 'outside');
+  assert.match(tagString(own), /lvl:o$/);
+  // An operation made without defineOp has no level, and the registry refuses it.
+  const bare = { name: 'bare.op', summary: 'x', group: 'dashboard', tags, run } as unknown as OpDef;
+  assert.throws(() => new Registry().add(bare), /op bare\.op has no level/);
+});
+
+test('one rule for every level: a part that needs more than the level in force is refused, saying where it is set', async () => {
+  assert.deepEqual(LEVELS, ['outside', 'isolated', 'page', 'anything']);
+  assert.ok(reaches('page', 'isolated') && !reaches('isolated', 'page'));
+  assert.equal(highest('outside', 'page', 'isolated'), 'page');
+  const reach = { level: 'isolated', part: 'steps', from: 'master' } as const;
+  assert.doesNotThrow(() => mayRun('a look', 'outside', reach));
+  assert.throws(
+    () => mayRun('"click the "Go" Button"', 'page', reach),
+    (e: PbError) =>
+      e.code === 'E_LEVEL' &&
+      e.message ===
+        '"click the "Go" Button" needs the level page, and the level in force here is isolated (intrusiveness.steps, from master)' &&
+      /intrusiveness: \{ steps: 'page' \}/.test(e.possibleCause ?? ''),
+  );
+  // Agents: the calls of a process run at the level its gate gives.
+  const r = new Registry().add(
+    defineOp({
+      name: 'live.poke',
+      summary: 'x',
+      group: 'dashboard',
+      tags: { input: ['control'], view: ['full'], on: ['cli'], effect: 'write' },
+      host: 'session',
+      run: () => 'poked',
+    }),
+  );
+  gateLevels(() => ({ level: 'page', part: 'agents', from: 'default' }));
+  try {
+    const env = await invoke(r, 'live.poke', {}, { surface: surface('cli', 'full') });
+    assert.equal(env.err?.code, 'E_LEVEL');
+    assert.match(
+      env.err!.msg,
+      /"live\.poke" needs the level anything, and the level in force here is page \(intrusiveness\.agents/,
+    );
+  } finally {
+    gateLevels(() => undefined);
+  }
+  assert.equal((await invoke(r, 'live.poke', {}, { surface: surface('cli', 'full') })).ok, true);
 });

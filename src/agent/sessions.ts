@@ -8,6 +8,7 @@ import { detectBrowsers } from '../config/index.ts';
 import type { Driver } from '../driver/index.ts';
 import { BrowserDriver } from '../driver-browser/index.ts';
 import { PbError } from '../registry/index.ts';
+import { runReachOf } from '../settings/index.ts';
 import { Snapshot } from '../snapshot/index.ts';
 import { BODY_CAP_DENSE, Watch } from '../watch/index.ts';
 import { armDenseExceptions } from './livepage.ts';
@@ -344,7 +345,12 @@ export class SessionManager {
   /** Capture a snapshot, keep it as the session's latest, and save it to disk. */
   async snap(s: Session): Promise<Snapshot> {
     blockedBy(s);
-    const file = await s.driver.snapshot().catch((e: Error) => {
+    // A page is read in the page only where the agents' level reaches page.
+    const read =
+      s.driver instanceof BrowserDriver
+        ? s.driver.snapshot(undefined, { reach: runReachOf('agents') })
+        : s.driver.snapshot();
+    const file = await read.catch((e: Error) => {
       // The page went away while it was read (closed a moment ago): named as blockedBy names it.
       if (/has been closed|Target closed/i.test(e.message) && s.kind === 'browser')
         throw new PbError('E_STATE', `the page of session ${s.id} was closed`, {

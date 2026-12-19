@@ -15,7 +15,15 @@ import { matchesView, viewDrop, viewList, viewSentence, viewSet } from './views.
 import { attentionRules } from './attention.ts';
 import { descriptionOf } from '../record-tools/index.ts';
 import type { Hub } from './hub.ts';
-import { defineOp, type OpContext, type OpDef, type OpTags, PbError, raceSignal } from '../registry/index.ts';
+import {
+  defineOp,
+  gateLevels,
+  type OpContext,
+  type OpDef,
+  type OpTags,
+  PbError,
+  raceSignal,
+} from '../registry/index.ts';
 import {
   agentFacts,
   diffOutlines,
@@ -34,7 +42,10 @@ import {
   type SNode,
 } from '../snapshot/index.ts';
 import { dialogLine, type Session, type SessionManager } from './sessions.ts';
-import { diagnosisMay } from '../settings/index.ts';
+import { runReachOf } from '../settings/index.ts';
+
+// Every call of an agent or the Workbench runs at the level in force for agents (intrusiveness.agents).
+gateLevels((ctx) => (ctx.surface === 'library' ? undefined : runReachOf('agents', ctx.cwd)));
 
 const HUMAN_READ: OpTags = {
   input: ['human', 'control'],
@@ -274,7 +285,7 @@ export const snap = defineOp({
   listed: { on: 'core', rank: 2, says: 'for an outline with refs (n12) and fingerprints (fp:...)' },
   summary:
     'Snapshot the session: compact outline (human mode: visible and reachable only). The head gives targets (controls to act on) and, for a desktop window, window=normal|minimized|maximized',
-  tags: HUMAN_READ,
+  tags: { ...HUMAN_READ, level: 'outside' },
   host: 'session',
   params: {
     ...sessionParam,
@@ -891,7 +902,7 @@ const screenshotDiff = defineOp({
   guide: { layer: 'see', rank: 1, next: '`shots_text` when the question is the words' },
   summary:
     "How the live screen differs from a stored picture: the percent changed, whether it is a shift or a new region, and the boxes. No picture is returned. With no picture named, the screen now against the session's last screenshot (the unmarked one, when --marks drew on it)",
-  tags: HUMAN_READ,
+  tags: { ...HUMAN_READ, level: 'outside' },
   host: 'session',
   params: {
     a: { type: 'string', pos: 0, desc: 'a png path, or now for the live screen' },
@@ -940,7 +951,7 @@ const evalOp = defineOp({
   name: 'eval',
   group: 'page',
   guide: { layer: 'devtools', rank: 17, next: '`step` when you meant to change the page' },
-  summary: 'Evaluate JavaScript in the page (control tier). --pure only reads and refuses a write',
+  summary: 'Evaluate JavaScript in the page (control input). --pure only reads and refuses a write',
   tags: CONTROL_WRITE,
   host: 'session',
   params: {
@@ -951,12 +962,6 @@ const evalOp = defineOp({
   async run(i: { js: string; pure?: boolean; session?: string }, ctx) {
     const s = sessionsOf(ctx).get(i.session);
     if (!s.page) throw new PbError('E_UNSUPPORTED', 'eval works on browser sessions');
-    // Scripts in the page are what a page can notice: not when agents are kept quiet.
-    if (diagnosisMay('agent') === 'quiet')
-      throw new PbError('E_STATE', 'eval runs a script in the page, and agents are kept quiet here', {
-        possibleCause:
-          'intrusiveness.agents may be quiet here (or intrusiveness.never on), so only snapshot and evidence read the page',
-      });
     if (i.pure) {
       const { pureEval } = await import('./livepage.ts');
       return { value: await pureEval(s, i.js) };
@@ -973,7 +978,7 @@ const evalOp = defineOp({
 const cdp = defineOp({
   name: 'cdp',
   group: 'devtools',
-  summary: 'Send a Chrome DevTools Protocol command (control tier)',
+  summary: 'Send a Chrome DevTools Protocol command (control input)',
   tags: CONTROL_WRITE,
   host: 'session',
   params: {
@@ -1274,7 +1279,7 @@ const network = defineOp({
   name: 'network',
   group: 'events',
   summary: 'Recent network requests of the session',
-  tags: CONTROL_READ,
+  tags: { ...CONTROL_READ, level: 'outside' },
   host: 'session',
   params: { ...sessionParam },
   run: (i: { session?: string }, ctx) => [...sessionsOf(ctx).get(i.session).network].reverse(),
@@ -1284,7 +1289,7 @@ const logs = defineOp({
   name: 'logs',
   group: 'records',
   summary: 'Console messages and page errors of the session',
-  tags: CONTROL_READ,
+  tags: { ...CONTROL_READ, level: 'outside' },
   host: 'session',
   params: { ...sessionParam },
   run: (i: { session?: string }, ctx) => [...sessionsOf(ctx).get(i.session).logs].reverse(),
@@ -1305,7 +1310,7 @@ const watch = defineOp({
   group: 'events',
   summary:
     "The session's event stream: console, errors (with stacks), network (joined by id), WebSockets, dialogs, downloads, navigation, the person's own input and DOM changes. --since is the cursor; --wait returns as soon as a matching row arrives",
-  tags: CONTROL_READ,
+  tags: { ...CONTROL_READ, level: 'isolated' },
   host: 'session',
   params: {
     ...sessionParam,

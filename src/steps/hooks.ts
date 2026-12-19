@@ -2,19 +2,22 @@
 // block's own rows, whenever a phrase ends, …), and PlayBlocks' default rows, each named and
 // switched on or off by name: the screenshot after each page interaction and the frozen page before
 // each element action (on), wait for loading, the accessibility snapshot, the audit snapshot and
-// pause (off). Every item carries two flags (AGENTS.md principle 17):
+// pause (off). Every item carries three tags (`TAG_AXES` in the registry):
 //   where it can run: everywhere (plain Playwright) or Workbench only;
-//   whether it affects the test: passive (only watches) or active (part of the test).
+//   its impact: passive (only watches) or active (part of the test);
+//   its level: how far it reaches into the app, checked against the level in force for steps.
 // Anything Workbench only is passive. On a plain run a Workbench-only item is skipped quietly and
-// noted once in the test's record. A passive item never fails a test (its failure is noted); an
-// active one (a row's step) fails like any step, unless its own mode word softens it.
+// noted once in the test's record. A passive item never fails a test (its failure, a refusal by its
+// level too, is noted); an active one (a row's step) fails like any step, unless its own mode word
+// softens it.
 import { AsyncLocalStorage } from 'node:async_hooks';
 import type { Page, TestInfo } from '@playwright/test';
 import { recordEvent } from '../records/index.ts';
-import { PbError } from '../registry/index.ts';
+import { sourceLevel } from '../snapshot/index.ts';
+import { type Impact, type Level, mayRun, PbError, type Where } from '../registry/index.ts';
 import { defineBuiltIn } from '../template/index.ts';
 import { auditSnapshot } from './auditblock.ts';
-import { currentSettings, type HookItem, type HookMoment, rowsInForce } from '../settings/index.ts';
+import { currentSettings, type HookItem, type HookMoment, reachOf, rowsInForce } from '../settings/index.ts';
 
 /** "workbench" for every run the Workbench starts (sandbox or not); "plain" for everything else. */
 export function runKind(): 'workbench' | 'plain' {
@@ -24,49 +27,65 @@ export function runKind(): 'workbench' | 'plain' {
 }
 
 interface HookKind {
-  where: 'everywhere' | 'workbench';
-  effect: 'passive' | 'active';
+  where: Where;
+  impact: Impact;
+  level: Level;
   summary: string;
 }
 
-/** The built-in items. A `step` or `run` item (a sentence) is everywhere and active. */
+/**
+ * The built-in items. A `step` or `run` item (a sentence) is everywhere and active, and its own
+ * phrases are checked against the level as they run.
+ */
 export const HOOK_CATALOG: Record<string, HookKind> = {
   screenshot: {
     where: 'everywhere',
-    effect: 'passive',
+    impact: 'passive',
+    level: sourceLevel('pixels'),
     summary: 'a screenshot of the visible page (caption: its name; default "after: <phrase>")',
   },
   'freeze page': {
     where: 'everywhere',
-    effect: 'passive',
+    impact: 'passive',
+    level: sourceLevel('frozen-page'),
     summary: 'a frozen page for picture mode (before element actions)',
   },
   'accessibility snapshot': {
     where: 'everywhere',
-    effect: 'passive',
+    impact: 'passive',
+    level: sourceLevel('locators'),
     summary: 'the page as a screen reader sees it, attached as text',
   },
   'wait for loading': {
     where: 'everywhere',
-    effect: 'active',
+    impact: 'active',
+    level: 'page',
     summary: 'wait for loading to finish (the Loading category)',
   },
   'audit snapshot': {
     where: 'workbench',
-    effect: 'passive',
+    impact: 'passive',
+    level: 'anything',
     summary:
       "a Lighthouse snapshot of the page as it stands (categories), in the test's audit report; Workbench runs only",
   },
   pause: {
     where: 'workbench',
-    effect: 'passive',
+    impact: 'passive',
+    level: 'outside',
     summary: 'stop here like a breakpoint until Continue; Workbench runs only',
   },
 };
 
-/** The two flags of an item, whatever it is. */
+/** The tags of an item, whatever it is. */
 export function hookKind(item: HookItem): HookKind {
-  if (item.step) return { where: 'everywhere', effect: 'active', summary: 'runs a sentence like any step' };
+  if (item.step)
+    return {
+      where: 'everywhere',
+      impact: 'active',
+      level: 'outside',
+      summary: 'runs a sentence like any step',
+    };
   const k = item.do ? HOOK_CATALOG[item.do] : undefined;
   if (!k)
     throw new PbError('E_INPUT', `no built-in hook item "${item.do}"`, {
@@ -178,10 +197,11 @@ export async function runHooks(moment: HookMoment, info: HookInfo, kit: HookKit)
     }
     await current.run({ ...info, moment }, async () => {
       try {
+        mayRun(`the hook item "${name}"`, kind.level, reachOf('steps'));
         await runItem(name, item, info, kit);
       } catch (e) {
         const message = (e as Error).message;
-        if (kind.effect === 'passive') {
+        if (kind.impact === 'passive') {
           // A passive item from a hook is background evidence: its failure is noted, never thrown.
           recordEvent({ type: 'hook', moment, name, status: 'failed', message });
           return;

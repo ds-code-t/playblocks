@@ -32,7 +32,7 @@ A command: the same operation on the CLI, MCP, the Workbench and in code.
 | `categories.reset` | Remove the project's own definition of a category (or, with --profile, the profile's own): the one from above is in force again, a built-in one back to PlayBlocks' defaults | `npx playblocks categories.reset Picker --profile Pega` |
 | `categories.set` | Define or edit an element type in the project (categories.selectors.yaml); a built-in one becomes the project's own copy, with where it was copied from | `npx playblocks categories.set Picker css=.picker --where anywhere --profile Pega` |
 | `categories.show` | One element type as its definition block: what it is, its names and plurals, routes, comparison words, variants, settings, and whether it is built in or the project's | `npx playblocks categories.show Picker` |
-| `cdp` | Send a Chrome DevTools Protocol command (control tier) | `npx playblocks cdp <method>` |
+| `cdp` | Send a Chrome DevTools Protocol command (control input) | `npx playblocks cdp <method>` |
 | `cdp.describe` | Parameters and result of a DevTools domain or method, from the installed protocol | `npx playblocks cdp.describe <name>` |
 | `cdp.methods` | DevTools domain names, or one domain's methods and events | `npx playblocks cdp.methods [domain]` |
 | `cdp.sessions` | How many DevTools sessions this page has opened (one shared session stays at 1) | `npx playblocks cdp.sessions` |
@@ -88,7 +88,7 @@ A command: the same operation on the CLI, MCP, the Workbench and in code.
 | `doctor` | Check Node, Playwright, browsers and the working directory | `npx playblocks doctor` |
 | `emulate` | Set how the page is seen: colour scheme, motion, contrast, viewport, network, CPU rate, locale, the position, a device sensor and the rest. The reply lists what this call replaced. --reset restores the defaults | `npx playblocks emulate` |
 | `entities` | Business entities the tests worked with (account=ACC-1), the most often failing first: runs, failed runs, tests, last seen; --of kind=id shows everything linked to one | `npx playblocks entities [of]` |
-| `eval` | Evaluate JavaScript in the page (control tier). --pure only reads and refuses a write | `npx playblocks eval <js>` |
+| `eval` | Evaluate JavaScript in the page (control input). --pure only reads and refuses a write | `npx playblocks eval <js>` |
 | `events.wait` | Wait for what the person did in the Workbench: chat, answers, guide steps, pointing, checks, lost targets (one cursor for all); without a running Workbench it says so | `npx playblocks events.wait` |
 | `evidence` | One element's evidence on the live page: every source's claim, the facts behind its level, why it is hidden, and what could not be checked | `npx playblocks evidence <target>` |
 | `export.har` | Write a HAR of one run beside the run and return its path: the file is the result, not the reply. Secret headers are redacted. No network call | `npx playblocks export.har <run>` |

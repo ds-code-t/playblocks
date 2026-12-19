@@ -114,7 +114,8 @@ import {
   IDENTITY_KEYS,
   wordsQueryFor,
 } from '../snapshot/index.ts';
-import { PbError } from '../registry/index.ts';
+import { type Level, mayRun, PbError, reaches } from '../registry/index.ts';
+import { APP_NEEDS, browserNeeds } from './levels.ts';
 import {
   hasValue,
   nameForQuery,
@@ -159,8 +160,8 @@ import {
   runSettings,
   SETTINGS_DEFAULTS,
   type Settings,
-  diagnosisMay,
   type HooksPatch,
+  reachOf,
   type SettingsPatch,
   setRows,
   takeRows,
@@ -3729,6 +3730,14 @@ function treePlaceOf(ctx: RunCtx): void {
   }
 }
 
+/**
+ * The level in force for a phrase here (intrusiveness.steps) and the level it needs: its driver's
+ * from outside in a desktop app, else its way in a browser page (src/steps/levels.ts).
+ */
+function phraseLevel(a: StepAction, ctx: RunCtx): { reach: ReturnType<typeof reachOf>; needs: Level } {
+  return { reach: reachOf('steps'), needs: runsInApp(a, ctx) ? APP_NEEDS : browserNeeds(a) };
+}
+
 async function runPhraseHeld(a: StepAction, ctx: RunCtx, run: () => Promise<unknown>): Promise<unknown> {
   const t0 = Date.now();
   // The change in Chrome's counters across the phrase, at the deep and trace log depths.
@@ -3779,10 +3788,13 @@ async function runPhraseHeld(a: StepAction, ctx: RunCtx, run: () => Promise<unkn
     ...extra,
   });
   const kit = phraseKit(a, ctx);
+  // The level the phrase runs at (the setting in force for steps) and the level it needs.
+  const level = phraseLevel(a, ctx);
   await runHooks('beforePhrase', hookInfo({}), kit);
   ctx.acted = undefined;
   const softBefore = outcome().soft;
   try {
+    mayRun(`"${phraseText(a)}"`, level.needs, level.reach);
     r = await run();
     // After a step on an element, its keys are taken again where it is now.
     if (ctx.acted) await retakeHeld(ctx.acted, a, ctx);
@@ -3823,6 +3835,8 @@ async function runPhraseHeld(a: StepAction, ctx: RunCtx, run: () => Promise<unkn
         type: 'phrase',
         phrase: phraseText(a),
         status: 'failed',
+        level: level.reach.level,
+        needs: level.needs,
         ms: Date.now() - t0,
         ...(await countersNow()),
       });
@@ -3867,8 +3881,9 @@ async function runPhraseHeld(a: StepAction, ctx: RunCtx, run: () => Promise<unkn
         noteFailedTarget(ctx.ti, writeTarget(a.target));
       setIt(undefined);
       // The element the phrase was acting on: what listens to it, when the recording is on.
-      // Reading its listeners marks the element and pauses scripts briefly: live diagnosis only.
-      if (ctx.acted && diagnosisMay('hard') === 'live') await noteFailingElement(ctx.ti, ctx.page, ctx.acted);
+      // Reading its listeners marks the element: diagnosis that may reach anything after a hard failure.
+      if (ctx.acted && reaches(reachOf('hardFailure').level, 'anything'))
+        await noteFailingElement(ctx.ti, ctx.page, ctx.acted);
       // Nothing matched the description: name what is there with a close name (a misspelt
       // "Archived" would otherwise fail only as "toBeDisabled() failed").
       await suggestNames(e as Error, a, ctx).catch(() => {});
@@ -3917,6 +3932,8 @@ async function runPhraseHeld(a: StepAction, ctx: RunCtx, run: () => Promise<unkn
     type: 'phrase',
     phrase: phraseText(a),
     status,
+    level: level.reach.level,
+    needs: level.needs,
     ms: Date.now() - t0,
     ...(value === undefined ? {} : { value }),
     ...(await countersNow()),
@@ -4160,6 +4177,9 @@ async function runActions(actions: StepAction[], ctx: RunCtx): Promise<unknown> 
     const a = actions[i];
     if (a.verb === 'if' || a.verb === 'elseif' || a.verb === 'else') {
       const t0 = Date.now();
+      // A condition reads like any phrase, at the level in force for steps.
+      const level = phraseLevel(a, ctx);
+      if (a.verb !== 'else') mayRun(`"${writeAction(a)}"`, level.needs, level.reach);
       if (a.verb === 'if') {
         inIf = true;
         active = await conditionHolds(a, ctx);
@@ -4172,6 +4192,8 @@ async function runActions(actions: StepAction[], ctx: RunCtx): Promise<unknown> 
         type: 'phrase',
         phrase: writeAction(a),
         status: 'passed',
+        level: level.reach.level,
+        needs: level.needs,
         ms: Date.now() - t0,
         value: active,
       });
@@ -5078,8 +5100,11 @@ async function betweenPhrases(a: StepAction, next: StepAction | undefined, ctx: 
   const st = currentSettings();
   const rule = next.chained ? st.focus.chained : st.focus.normal;
   if (typeof ctx.page.evaluate !== 'function') return;
-  if (rule === 'any' || (rule === 'text' && TEXT_VERBS.has(a.verb)))
+  // Dropping focus is a script in the page: it needs the level page.
+  if (rule === 'any' || (rule === 'text' && TEXT_VERBS.has(a.verb))) {
+    mayRun('dropping focus between phrases (the setting focus)', 'page', reachOf('steps'));
     await ctx.page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur?.()).catch(() => {});
+  }
   const pause = next.chained ? st.chainedPause : st.phrasePause;
   if (pause > 0) await ctx.page.waitForTimeout(pause);
 }
@@ -5192,6 +5217,7 @@ async function attachPartScreenshot(
       path: file,
       timeout: 3000,
       fullPage: true,
+      reach: reachOf('steps'),
       clip,
       cover: async () =>
         (await masks.cover()).map((b) => ({ ...b, x: b.x + win.scroll.x, y: b.y + win.scroll.y })),

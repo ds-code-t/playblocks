@@ -16,7 +16,9 @@ import { gzipSync } from 'node:zlib';
 import type { CDPSession, Locator, Page, TestInfo } from '@playwright/test';
 import { durationMs, maskText } from '../template/index.ts';
 import { feedOf } from '../watch/index.ts';
-import { currentSettings, type DiagnosisLevel, type DiagnosisSetting } from '../settings/index.ts';
+import { currentSettings, type DiagnosisLevel, type DiagnosisSetting, reachOf } from '../settings/index.ts';
+import { mayRun } from '../registry/index.ts';
+import { sourceLevel } from '../snapshot/index.ts';
 
 const RANK: Record<DiagnosisLevel, number> = { off: 0, light: 1, full: 2 };
 
@@ -207,15 +209,13 @@ export async function recordPage(ti: TestInfo | undefined, page: Page | undefine
     pr = { frames: [] };
     rec.pages.set(page, pr);
   }
-  // The slow frames come from the change feed's observer, a script in the tab: never with "never
-  // intrusive" (the screen and trace are read from outside, so they stay).
-  if (!pr.observed && currentSettings().intrusiveness?.never) {
-    pr.observed = true;
-    rec.off.set('slow frames', 'off: diagnosis is never intrusive here (intrusiveness.never)');
-  }
+  // The slow frames come from the change feed's observer, an isolated script, kept while the steps
+  // run: it needs the level isolated there (the screen and trace are read from outside, so they
+  // stay). Refused, it is noted, never failing the test.
   if (!pr.observed) {
     pr.observed = true;
     try {
+      mayRun('the slow frames of the failure recording', sourceLevel('feed-observer'), reachOf('steps'));
       await feedOf(page).keep('perf');
     } catch (e) {
       rec.off.set('slow frames', (e as Error).message.split('\n')[0]);

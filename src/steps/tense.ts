@@ -15,12 +15,18 @@
 import type { Page } from '@playwright/test';
 import type { Description } from '../describe/index.ts';
 import { type ChangeEntry, feedOf } from '../watch/index.ts';
+import { reaches } from '../registry/index.ts';
+import { sourceLevel } from '../snapshot/index.ts';
+import { reachOf } from '../settings/index.ts';
 
 export type Tense = 'past' | 'new';
 
 /** Keep the change log on a page (on the document it shows now, and on each one after it). */
 export async function recordChanges(page: Page | undefined): Promise<void> {
   if (!page || typeof page.context !== 'function') return;
+  // The change feed's observer is an isolated script: kept only where the steps' level reaches it
+  // (below it a check about the past is refused by the one rule).
+  if (!reaches(reachOf('steps').level, sourceLevel('feed-observer'))) return;
   try {
     await feedOf(page).keep('log');
   } catch {

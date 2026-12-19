@@ -22,6 +22,7 @@ Start at the top layer that can answer. Each line is one tool, what it returns, 
 - `runs_window`: One window on the timeline around a failure, a pointer or a time: logs, calls, signals, pictures and steps, in order. --back moves the window to where the run diverged from the last pass. Next: `state_digest` or `signals_first` when the question is what an earlier step left behind.
 - `snap_diff`: Lines that appeared, changed or vanished between two snapshots (a live session, or stored pointers snap:<id>). --since compares one snapshot with the latest. Next: `find` or `act` on a ref from those lines.
 - A page dialog (alert, confirm, prompt) blocks the page. `snap` then returns `{"blocked": "dialog"}` and one line, `dialog confirm "..." [blocking]`; a `step` that opened it says so in its reply, and any other call that needs the page fails at once with `E_STATE`. Answer it with `npx playblocks step 'accept the Dialog'` (or `dismiss`, or `answer "Ava" to the Dialog` for a prompt), or `dialog accept|dismiss`. To answer it in the same call, put the answer after the step that opens it: `npx playblocks step 'click the "Delete" Button, then dismiss the Dialog'` answers the confirm as it opens, goes on, and lists it under `dialogs`.
+- Every operation, step and part of the capture needs a level: how far it reaches into the app (`outside`, `isolated`, `page`, `anything`, least first; `ops` shows each operation's as `lvl:`). The setting `intrusiveness` says the level in force for the steps of a test, diagnosis after a hard and a soft failure, and agents. A call or a step that needs more fails with `E_LEVEL`, naming the level it needs, the level in force and where that is set; it is never raised quietly. Ask the person before setting a higher level (`intrusiveness: { agents: 'anything' }` on the master block).
 
 ## See
 
@@ -67,7 +68,7 @@ Most of these are the `devtools` group. Ask for the summary. Do not ask for a ra
 - `logpoint_set`: Log an expression when a script line runs. The page does not pause. Next: `logpoint_list`, then `logpoint_drop`.
 - `mem_counters`: Heap, nodes, documents and listeners. --gc collects garbage first. Next: `mem_snapshot`.
 - `mem_snapshot`: Write a heap snapshot and return the eight largest classes, detached nodes and retainers. A snapshot over 48 MB stays on disk and is not summarised. Next: `mem_diff` against an earlier class list.
-- `eval`: Evaluate JavaScript in the page (control tier). --pure only reads and refuses a write. Next: `step` when you meant to change the page.
+- `eval`: Evaluate JavaScript in the page (control input). --pure only reads and refuses a write. Next: `step` when you meant to change the page.
 - `ax_query`: Ask Chromium's accessibility tree. A role or a name filters it. --full saves the whole tree and returns the path and the count. A ref is compared with the snapshot through the merge rules. Next: `find` when you need to act.
 - `export_har`: Write a HAR of one run beside the run and return its path: the file is the result, not the reply. Secret headers are redacted. No network call.
 - `export_otel`: Write OTLP-JSON traces and logs for a run or a launch beside it and return the path. No network call.

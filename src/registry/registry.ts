@@ -5,21 +5,29 @@ import { type ErrorInfo, PbError, toErrorInfo } from './errors.ts';
 import type { OpGroup } from './groups.ts';
 import type { GuideLayer } from './layers.ts';
 import { type Params, validate } from './schema.ts';
+import {
+  type Availability,
+  type Effect,
+  type Input,
+  type Level,
+  mayRun,
+  type Reach,
+  type View,
+} from './tags.ts';
 
-type Tier = 'human' | 'control';
-type View = 'human' | 'full';
-type Availability = 'library' | 'cli' | 'mcp' | 'gui';
-type Effect = 'read' | 'write';
 type Mode = 'human' | 'full';
 
+/** An operation's tags as it is defined, each axis as `TAG_AXES` (tags.ts) states it. */
 export interface OpTags {
   /** How it acts. List both when the op has a mode setting. */
-  input: readonly Tier[];
+  input: readonly Input[];
   /** What it sees. */
   view: readonly View[];
   /** Who can call it. */
   on: readonly Availability[];
   effect: Effect;
+  /** How far it reaches into the app; none given: `levelOf` its other facts. */
+  level?: Level;
 }
 
 /** A progress note from a long operation. The surface decides where it goes. */
@@ -70,16 +78,32 @@ export interface OpDef<I = any> {
   guide?: { layer: GuideLayer; next?: string; rank?: number };
   /** How it is called, when its call shape from the parameters does not show it well. */
   example?: string;
-  tags: OpTags;
+  /** Its tags; a registered operation always has its level. */
+  tags: OpTags & { level: Level };
   params?: Params;
   /** Where the op must run. "session" ops run in the process that holds live sessions. */
   host?: 'session';
   run(input: I, ctx: OpContext): unknown;
 }
 
-export function defineOp<I = any>(def: OpDef<I>): OpDef<I> {
+/** An operation as it is defined: its level may be left to `levelOf`. */
+type OpInput<I> = Omit<OpDef<I>, 'tags'> & { tags: OpTags };
+
+/**
+ * The level of an operation that states none, from the facts it states: one that does not run
+ * where the live sessions are works on files, records and the program itself and touches no app
+ * (outside); one there that acts only beyond a person (control input alone) may do anything; any
+ * other one reads and acts on a live page the way steps do (page).
+ */
+function levelOf(def: OpInput<unknown>): Level {
+  if (def.host !== 'session') return 'outside';
+  return def.tags.input.includes('human') ? 'page' : 'anything';
+}
+
+/** The one way an operation is made: its level is its own, or `levelOf` its facts. */
+export function defineOp<I = any>(def: OpInput<I>): OpDef<I> {
   if (!/^[a-z][a-z0-9-]*(\.[a-z][a-z0-9-]*)*$/.test(def.name)) throw new Error(`bad op name ${def.name}`);
-  return def;
+  return { ...def, tags: { ...def.tags, level: def.tags.level ?? levelOf(def) } };
 }
 
 /** True when the op may run in human mode (allowed for human input and human view). */
@@ -126,6 +150,8 @@ export class Registry {
   add(...ops: OpDef[]): this {
     for (const op of ops) {
       if (this.#ops.has(op.name)) throw new Error(`duplicate op ${op.name}`);
+      // Nothing runs without saying how far it reaches into the app.
+      if (!op.tags?.level) throw new Error(`op ${op.name} has no level (make it with defineOp)`);
       this.#ops.set(op.name, op);
     }
     return this;
@@ -170,12 +196,22 @@ export class Registry {
   }
 }
 
-/** Compact one-line tag string, e.g. "in:h+c view:h+f on:lib,cli,mcp read". */
+/** Compact one-line tag string, e.g. "in:h+c view:h+f on:lib,cli,mcp read lvl:o" (the level by its initial). */
 export function tagString(op: OpDef): string {
   const t = op.tags;
   const ab = (xs: readonly string[]) => xs.map((x) => x[0]).join('+');
   const on = t.on.map((x) => (x === 'library' ? 'lib' : x)).join(',');
-  return `in:${ab(t.input)} view:${ab(t.view)} on:${on} ${t.effect}`;
+  return `in:${ab(t.input)} view:${ab(t.view)} on:${on} ${t.effect} lvl:${t.level[0]}`;
+}
+
+let levelGate: ((ctx: OpContext) => Reach | undefined) | undefined;
+
+/**
+ * The level in force for the calls of a process (agents and the Workbench): set once by the module
+ * that knows the settings. An operation that needs more is refused by the one rule (`mayRun`).
+ */
+export function gateLevels(fn: (ctx: OpContext) => Reach | undefined): void {
+  levelGate = fn;
 }
 
 // ---------- envelope ----------
@@ -338,6 +374,8 @@ export async function invoke(
       signal: opts.signal,
       progress: opts.progress,
     };
+    const reach = op.tags.level === 'outside' ? undefined : levelGate?.(ctx);
+    if (reach) mayRun(`"${name}"`, op.tags.level, reach);
     const args = validate(op.params ?? {}, input);
     let items = toItems(
       await surfaceStore.run(s.name, () => actorStore.run(ctx.actor!, () => op.run(args, ctx))),

@@ -5,12 +5,12 @@ import { test } from 'node:test';
 import { getTestScope, Scope, withScope } from '../data/index.ts';
 import { MASTER_FILE, masterPath, readMaster } from './master.ts';
 import {
-  diagnosisMay,
   envLayer,
   LAUNCH_ENV,
   launchRows,
   masterSettings,
   profile,
+  reachOf,
   rowsInForce,
   settingsWithSources,
   writeMasterSettings,
@@ -287,15 +287,16 @@ test('a mistyped PLAYBLOCKS_ variable is named, with the closest known one', asy
   );
 });
 
-test('intrusiveness and network: groups inherited one part at a time; never makes diagnosis quiet', (t) => {
+test('intrusiveness and network: groups inherited one part at a time; the level in force says where it was set', (t) => {
   inProject(t, () => {
     writeMasterSettings({
       network: { proxies: { qa: { url: 'http://qa:3128' } }, proxy: 'qa' },
-      intrusiveness: { softFailure: 'quiet' },
+      intrusiveness: { softFailure: 'isolated' },
     });
     withScope('test', 't', () => {
-      assert.equal(diagnosisMay('hard'), 'live');
-      assert.equal(diagnosisMay('soft'), 'quiet');
+      assert.deepEqual(reachOf('hardFailure'), { level: 'anything', part: 'hardFailure', from: 'default' });
+      assert.deepEqual(reachOf('softFailure'), { level: 'isolated', part: 'softFailure', from: 'master' });
+      assert.equal(reachOf('steps').level, 'page');
       // A block names a certificate entry: the master's proxy entry is still the one in force.
       profile({ network: { certificates: { corp: { file: 'corp.pem' } }, certificate: 'corp' } });
       const s = settingsWithSources().settings;
@@ -303,20 +304,19 @@ test('intrusiveness and network: groups inherited one part at a time; never make
       assert.deepEqual(Object.keys(s.network.proxies).sort(), ['environment', 'qa', 'system']);
       assert.equal(s.network.certificate, 'corp');
       withScope('step', 'production', () => {
-        profile({ intrusiveness: { never: true } });
-        assert.equal(diagnosisMay('hard'), 'quiet');
-        assert.equal(diagnosisMay('agent'), 'quiet');
-        assert.equal(settingsWithSources().settings.intrusiveness.softFailure, 'quiet');
+        profile({ intrusiveness: { steps: 'outside' } });
+        assert.deepEqual(reachOf('steps'), { level: 'outside', part: 'steps', from: 'step "production"' });
+        assert.equal(settingsWithSources().settings.intrusiveness.softFailure, 'isolated');
       });
     });
     assert.throws(
-      () => profile({ intrusiveness: { hardFailure: 'loud' as 'live' } }),
-      /"intrusiveness.hardFailure" in a step is live, copy or quiet/,
+      () => profile({ intrusiveness: { hardFailure: 'live' as 'page' } }),
+      /"intrusiveness.hardFailure" in a step is outside, isolated, page or anything/,
     );
     assert.throws(() => profile({ network: { proxy: 3 as unknown as string } }), /network\.proxy.*is a name/);
     // One part from the environment, for a run on a live site.
-    const env = envLayer({ PLAYBLOCKS_INTRUSIVENESS_NEVER: 'true' });
-    assert.deepEqual(env.patch.intrusiveness, { never: true });
+    const env = envLayer({ PLAYBLOCKS_INTRUSIVENESS_STEPS: 'isolated' });
+    assert.deepEqual(env.patch.intrusiveness, { steps: 'isolated' });
   });
 });
 

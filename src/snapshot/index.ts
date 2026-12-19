@@ -32,7 +32,7 @@ export { iou, mergeRecords, type SourceRecord } from './merge.ts';
 export { loadSnapshot, ops } from './ops.ts';
 export { applyOverrides, type Override, setOverrides } from './overrides.ts';
 export { resolve } from './policy.ts';
-export { independent, pickSources } from './sources.ts';
+export { independent, pickSources, sourceLevel } from './sources.ts';
 export { agentFacts, outline, revealText, windowLine } from './outline.ts';
 export { nodeFp } from './fp.ts';
 export { diffOutlines } from './diff.ts';

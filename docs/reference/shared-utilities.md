@@ -6,7 +6,7 @@ Generated from `src/modules.json` (`npm run backbone`); do not edit by hand. Eac
 
 Every picture of a browser page. A stored picture of the window (`shot`) is DevTools' capture from outside, with no clip, so the page cannot notice it; a part is cut from it, what must not show is painted over it (`boxesShowing` finds where a text shows, from outside) and it is resized on this computer, never in the page. The live picture (`livePicture`) is DevTools' screencast, sent when the screen changes. Only a picture beyond the window (`fullPage`) is taken by Playwright, the caret left as it is. The browser driver, its complete copy and its views live here too.
 
-Public names: `boxesShowing`, `BrowserDriver`, `completeCopy`, `exposeClosedRoots`, `livePicture`, `openCopy`, `otherSizes`, `pageVariants`, `passiveLock`, `PictureBox`, `shot`, `sizesLine`, `tryVariants`, `watchPictures`, `windowOf`.
+Public names: `boxesShowing`, `BrowserDriver`, `completeCopy`, `exposeClosedRoots`, `livePicture`, `openCopy`, `otherSizes`, `pageVariants`, `PictureBox`, `shot`, `sizesLine`, `tryVariants`, `watchPictures`, `windowOf`.
 
 Never by hand: `page.screenshot(`, `Page.captureScreenshot`, `Page.startScreencast`.
 
@@ -20,9 +20,9 @@ Never by hand: `replaceAll('\\', '/')`, `replace(/\\/g, '/')`, `split(sep).join(
 
 ## `registry` (`src/registry/index.ts`)
 
-Every operation (`defineOp`: its parameters, tags and reply envelope) and every error a person or agent sees (`PbError`: a code, a message, and a tentative possible cause).
+Every operation (`defineOp`: its parameters, tags and reply envelope), every axis of the tags with what each value means (`TAG_AXES`), the level of a part and the one rule that refuses one that needs more than the level in force (`mayRun`), and every error a person or agent sees (`PbError`: a code, a message, and a tentative possible cause).
 
-Public names: `asLines`, `checkDefinition`, `DefEntry`, `DefinedAt`, `defineKind`, `defineOp`, `Envelope`, `ERROR_CODES`, `GUIDE_LAYERS`, `GuideLayer`, `invoke`, `invokeActor`, `InvokeOptions`, `invokeSurface`, `isHumanOp`, `KindDef`, `KindEntry`, `kindId`, `KindPart`, `kinds`, `KindWrite`, `lazyModule`, `missingPlaywright`, `noteTrialCall`, `OP_GROUPS`, `OpContext`, `OpDef`, `opEntry`, `OpTags`, `Params`, `ParamSpec`, `PbError`, `ProgressNote`, `raceSignal`, `Registry`, `servedKind`, `surface`, `Surface`, `SURFACES`, `tagString`, `toErrorInfo`, `TrialCall`, `unexplained`, `validate`, `Written`.
+Public names: `asLines`, `checkDefinition`, `DefEntry`, `DefinedAt`, `defineKind`, `defineOp`, `Envelope`, `ERROR_CODES`, `gateLevels`, `GUIDE_LAYERS`, `GuideLayer`, `highest`, `Impact`, `invoke`, `invokeActor`, `InvokeOptions`, `invokeSurface`, `isHumanOp`, `KindDef`, `KindEntry`, `kindId`, `KindPart`, `kinds`, `KindWrite`, `lazyModule`, `Level`, `LEVELS`, `mayRun`, `missingPlaywright`, `noteTrialCall`, `OP_GROUPS`, `OpContext`, `OpDef`, `opEntry`, `OpTags`, `Params`, `ParamSpec`, `PbError`, `ProgressNote`, `raceSignal`, `Reach`, `reaches`, `Registry`, `servedKind`, `surface`, `Surface`, `SURFACES`, `TAG_AXES`, `tagString`, `toErrorInfo`, `TrialCall`, `unexplained`, `validate`, `Where`, `Written`.
 
 ## `spec-steps` (`src/spec-steps/index.ts`)
 

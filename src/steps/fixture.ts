@@ -234,26 +234,6 @@ export const test: TestType<
     await use(proxy && !contextOptions?.proxy ? { ...contextOptions, proxy } : contextOptions);
   },
   page: async ({ page, browser }, use, info) => {
-    // A run locked to the most passive level (intrusiveness: { never: true }) reads pages only from
-    // outside, through DevTools: a browser without them is refused before the test starts, and a
-    // page that would need the reader inside it fails its step (the driver refuses it).
-    const { passiveLock } = await import('../driver-browser/index.ts');
-    passiveLock.on = () => {
-      try {
-        return currentSettings().intrusiveness.never;
-      } catch {
-        return false;
-      }
-    };
-    if (passiveLock.on() && browser.browserType().name() !== 'chromium')
-      throw new PbError(
-        'E_UNSUPPORTED',
-        `${browser.browserType().name()} cannot be read passively: it has no DevTools to read the page from outside`,
-        {
-          possibleCause:
-            'the run may be locked to the most passive level (intrusiveness: { never: true }); Chrome or Edge read pages from outside',
-        },
-      );
     usePage(page, info);
     watchLoads(page);
     // Canvas text is noted as it is drawn, so from before the first page loads; the change log is

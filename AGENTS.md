@@ -43,14 +43,15 @@ Composite snapshots (browser pages, page structure, and desktops in one format) 
 
 ## Operation tagging
 
-Each operation is defined once in one registry and carries tags on four axes. An operation lists every tag that applies to it.
+Each operation is defined once in one registry and carries tags on five axes, stated once with their meanings in `src/registry/tags.ts`. An operation lists every tag that applies to it.
 
-- **Input tier:** how it acts. `human` (as a person would) or `control` (CDP, BiDi, in-page scripts, network, files).
+- **Input:** how it acts. `human` (as a person would) or `control` (CDP, BiDi, in-page scripts, network, files).
 - **View:** what it sees. `human` (only what a person could see or reach) or `full` (everything).
 - **Availability:** who can call it. Any combination of `library`, `cli`, `mcp`, and `gui`.
 - **Side effects:** `read` (only reads) or `write` (changes something).
+- **Level:** how far it reaches into the app (principle 19): `outside`, `isolated`, `page` or `anything`. One the operation does not state is worked out from its other facts in one place, and `ops` shows it.
 
-Tiers are nested. A `human` tag means "allowed in human mode", not "humans only". Every wider mode includes it.
+Inputs and views are nested. A `human` tag means "allowed in human mode", not "humans only". Every wider mode includes it.
 
 Each surface is a filter over the registry. An agent surface takes everything. A human-mode surface takes only operations tagged `human`. Tests get only operations tagged `library`. The filter also fixes the mode, so a human-mode caller cannot widen its view. An operation that works in both modes is one operation with a mode setting, not two. A separate operation exists only when the behavior is truly different.
 

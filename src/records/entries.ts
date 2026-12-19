@@ -271,7 +271,15 @@ export function buildEntries(b: BuildInput, tpl: Templates): { entries: Entry[];
           msg: clip(String(ev.phrase ?? '')),
           ...(typeof ev.ms === 'number' ? { ms: ev.ms } : {}),
           ...(ev.status === 'failed' ? { ok: false as const } : {}),
-          ...(ev.counters ? { d: { counters: ev.counters } } : {}),
+          // The level the phrase ran at and the level it needed (intrusiveness.steps).
+          ...(ev.level || ev.counters
+            ? {
+                d: {
+                  ...(ev.level ? { level: ev.level, needs: ev.needs } : {}),
+                  ...(ev.counters ? { counters: ev.counters } : {}),
+                },
+              }
+            : {}),
         };
         break;
       case 'save':

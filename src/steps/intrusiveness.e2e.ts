@@ -1,7 +1,8 @@
-// Diagnosis intrusiveness: after a soft failure the test
-// carries on and the page is copied as it was then (digging happens on the copy, never live); with
-// "never intrusive" only what is read from outside is kept (the copy, and the composite, which
-// DevTools reads from outside), and nothing is marked in the page.
+// The level (intrusiveness): after a soft failure the test carries on and the page is copied as it
+// was then (digging happens on the copy, never live); diagnosis at the level outside keeps only what
+// is read from outside (the copy, and the composite, which DevTools reads from outside), and nothing
+// is marked in the page. A step that needs more than the level in force fails and says so, and each
+// phrase's entry says the level it ran at.
 import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -23,7 +24,7 @@ function recordDirs(dir: string): Map<string, string> {
   return out;
 }
 
-test('soft failures are copied at that moment; never intrusive keeps what is read from outside, the composite too', async (t) => {
+test('soft failures are copied at that moment; diagnosis at outside keeps what is read from outside, the composite too', async (t) => {
   const dir = freshProject(t, {
     'playwright.config.ts':
       "import { defineConfig } from 'playblocks';\nexport default defineConfig({ workers: 1 });\n",
@@ -36,8 +37,8 @@ test('soft copy', async ({ page }) => {
   await pb('verify the "3 orders" Text is "4 orders"');
   await pb('ensure the "Orders" Heading is visible');
 });
-test('never', async ({ page }) => {
-  profile({ intrusiveness: { never: true } });
+test('outside', async ({ page }) => {
+  profile({ intrusiveness: { hardFailure: 'outside', softFailure: 'outside' } });
   await pb('verify the "3 orders" Text is "4 orders"');
   await pb('click the "Go" Button', { timeout: 800 }).catch(() => {});
   // Nothing was marked in the page while diagnosing the click.
@@ -57,9 +58,9 @@ test('never', async ({ page }) => {
     atts.some((f) => /viewer-click/.test(f)),
     atts.join(', '),
   );
-  const never = recs.get('never')!;
+  const never = recs.get('outside')!;
   assert.ok(existsSync(join(never, 'diagnosis', 'soft-1', 'copy.html')));
-  // Quiet keeps the composite: it is read from outside, never by the reader in the page.
+  // At outside the composite is kept: it is read from outside, never by the reader in the page.
   const readBy = (file: string) =>
     (JSON.parse(readFileSync(file, 'utf8')) as { sources: { name: string }[] }).sources.map((s) => s.name);
   const softSources = readBy(join(never, 'diagnosis', 'soft-1', 'snapshot.json'));
@@ -67,7 +68,7 @@ test('never', async ({ page }) => {
   assert.ok(!existsSync(join(never, 'diagnosis', 'listeners.json')), 'no listener probing');
   // The same at the end of the failed test: the composite is in its diagnosis, and the note says so.
   const results = readdirSync(join(dir, 'test-results'), { recursive: true }).map(String);
-  const md = results.find((f) => /never/.test(f) && f.endsWith('diagnosis.md'))!;
+  const md = results.find((f) => /outside/.test(f) && f.endsWith('diagnosis.md'))!;
   const text = readFileSync(join(dir, 'test-results', md), 'utf8');
   assert.match(text, /The composite at the failure, every element with its level and why/);
   assert.doesNotMatch(text, /No composite/);
@@ -75,6 +76,51 @@ test('never', async ({ page }) => {
     join(dir, 'test-results', md.replace(/diagnosis\.md$/, ''), 'diagnosis', 'snapshot.json'),
   );
   assert.ok(atFailure.includes('domsnapshot') && !atFailure.includes('dom'), atFailure.join(', '));
+});
+
+test('a step that needs more than the level in force fails and says so; each phrase says the level it ran at', async (t) => {
+  const dir = freshProject(t, {
+    'playwright.config.ts':
+      "import { defineConfig } from 'playblocks';\nexport default defineConfig({ workers: 1 });\n",
+    'l.spec.ts': `import { pb, profile, test } from 'playblocks';
+test('locked', async ({ page }) => {
+  profile({ intrusiveness: { steps: 'isolated' } });
+  await page.setContent('<button>Go</button>');
+  await pb('log "nothing in the page"');
+  await pb('click the "Go" Button');
+});
+test('free', async ({ page }) => {
+  await page.setContent('<button>Go</button>');
+  await pb('click the "Go" Button');
+});
+`,
+  });
+  await assert.rejects(runTests(dir, {}), /1 failed/);
+  const recs = recordDirs(dir);
+  const phrases = (title: string) =>
+    (
+      JSON.parse(readFileSync(join(recs.get(title)!, 'record.json'), 'utf8')).events as Record<
+        string,
+        unknown
+      >[]
+    ).filter((e) => e.type === 'phrase');
+  const locked = phrases('locked');
+  assert.deepEqual(
+    locked.map((e) => [e.phrase, e.status, e.level, e.needs]),
+    [
+      ['log "nothing in the page"', 'passed', 'isolated', 'outside'],
+      ['click the "Go" Button', 'failed', 'isolated', 'page'],
+    ],
+  );
+  const record = readFileSync(join(recs.get('locked')!, 'record.json'), 'utf8');
+  assert.match(
+    record,
+    /needs the level page, and the level in force here is isolated \(intrusiveness\.steps, from test \\"locked\\"\)/,
+  );
+  assert.deepEqual(
+    phrases('free').map((e) => [e.status, e.level, e.needs]),
+    [['passed', 'page', 'page']],
+  );
 });
 
 test('a failure on an element hidden at this size says where it is seen, from the copy (call 14)', async (t) => {

@@ -129,7 +129,9 @@ class PageFeed implements ChangeFeed {
 
   #counters(): Promise<CDPSession | null> {
     this.#outside ??= (async () => {
-      if (!pickSources(['changed'], { surface: 'browser', engine: this.#engine(), tier: 'out' }).use.length)
+      if (
+        !pickSources(['changed'], { surface: 'browser', engine: this.#engine(), level: 'outside' }).use.length
+      )
         return null;
       try {
         const cdp = await this.#page.context().newCDPSession(this.#page);
@@ -187,7 +189,7 @@ class PageFeed implements ChangeFeed {
     if (!this.#world) {
       // Where the observer may run here: an isolated script, or (a browser without DevTools) the page.
       const { use } = pickSources(['past'], { surface: 'browser', engine: this.#engine() });
-      if (use[0]?.tier === 'iso') {
+      if (use[0]?.level === 'isolated') {
         const world = new IsolatedWorld(page, { name: WORLD, binding: SEND, onCall });
         try {
           await world.start(source);

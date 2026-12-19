@@ -104,7 +104,7 @@ test("a variable's text is read by its row's kind, and no setting's variable is 
   assert.equal(read('dialogWait', '5000'), 5000);
   assert.equal(read('launchName', '2026'), '2026');
   assert.equal(read('diagnosis', 'full'), 'full');
-  assert.equal(read('intrusiveness.never', 'true'), true);
+  assert.equal(read('intrusiveness.steps', 'isolated'), 'isolated');
   assert.equal(read('reportPortal.project', 'true'), 'true');
   assert.deepEqual(read('focus', '{"normal":"any"}'), { normal: 'any' });
   // Every setting variable is known to the typo check, and only as a setting.

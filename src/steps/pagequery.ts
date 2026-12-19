@@ -6,6 +6,7 @@ import { SEVERITY_SHAPES } from '../describe/index.ts';
 import { type FrameLocator, type Locator, type Page, selectors } from '@playwright/test';
 import { type Description, getCategory, parseDescription, STATE_TABLE } from '../describe/index.ts';
 import { PbError } from '../registry/index.ts';
+import { reachOf } from '../settings/index.ts';
 import {
   CONTAINER_SEL,
   IDENTITY_KEYS,
@@ -781,7 +782,7 @@ export async function locatePicture(
   const { file: kept, driver } = await pageCapture(page);
   const file = { ...kept, ...(kept.frame ? { frame: { ...kept.frame } } : {}) };
   // One frame of reference for tree and picture: CSS-scale pixels, the scroll at the shot.
-  const pic = await driver.picture({ fullPage: true });
+  const pic = await driver.picture({ fullPage: true, reach: reachOf('steps') });
   const treeScroll = file.frame?.scroll ?? pic.scroll;
   if (file.frame) Object.assign(file.frame, { imageAt: pic.at, imageScale: 1 });
   const snap = new Snapshot(file);

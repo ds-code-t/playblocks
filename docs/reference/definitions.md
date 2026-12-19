@@ -272,7 +272,7 @@ A way a query names elements: by a description, a role, text, a selector …
 | `words` | The elements of a type that the quoted words reach by the type's routes. | `words=Textbox:"Email"` |
 | `xpath` | An XPath (xpath1= or xpath3= to choose the engine; XPath 3 runs on a snapshot). | `xpath=//table//tr[2]` |
 
-## Error codes (16)
+## Error codes (17)
 
 The code of an error in a reply: what went wrong, and whether trying again may work.
 
@@ -285,6 +285,7 @@ The code of an error in a reply: what went wrong, and whether trying again may w
 | `E_INPUT` | Invalid input. Trying the same call again gives the same error. | `{"ok":false,"err":{"code":"E_INPUT","msg":"invalid input","retry":false}}` |
 | `E_INTERNAL` | Internal error. Trying the same call again gives the same error. | `{"ok":false,"err":{"code":"E_INTERNAL","msg":"internal error","retry":false}}` |
 | `E_IO` | File or network error. Trying again may work. | `{"ok":false,"err":{"code":"E_IO","msg":"file or network error","retry":true}}` |
+| `E_LEVEL` | Needs a higher level than the one in force. Trying the same call again gives the same error. | `{"ok":false,"err":{"code":"E_LEVEL","msg":"needs a higher level than the one in force","retry":false}}` |
 | `E_NOT_FOUND` | Not found. Trying the same call again gives the same error. | `{"ok":false,"err":{"code":"E_NOT_FOUND","msg":"not found","retry":false}}` |
 | `E_STALE_REF` | Reference is stale; take a new snapshot. Trying again may work. | `{"ok":false,"err":{"code":"E_STALE_REF","msg":"reference is stale; take a new snapshot","retry":true}}` |
 | `E_STATE` | Not valid in the current state. Trying the same call again gives the same error. | `{"ok":false,"err":{"code":"E_STATE","msg":"not valid in the current state","retry":false}}` |
