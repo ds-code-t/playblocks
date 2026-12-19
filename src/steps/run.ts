@@ -185,7 +185,7 @@ import {
 } from './browserprops.ts';
 import { inScreen, screenElement } from './screen.ts';
 import { isBigPage, newMoment, noteFindsHeld, noteFindTime } from './capture.ts';
-import { checkPage, freezeForStep } from './frozen.ts';
+import { checkPage, keepStepFrame } from './frames.ts';
 import { maybePause, noteStep, scopeVerdict, takeRequest } from './breakpoints.ts';
 import { type HookInfo, type HookKit, runHooks, runTriggerItem } from './hooks.ts';
 import './convert.ts';
@@ -1773,7 +1773,7 @@ interface RunCtx {
   exclude?: string[];
   /** Positions looked in (under, above, near): tokens marked on the page. */
   within?: string[];
-  /** The sentence being run (for frozen pages). */
+  /** The sentence being run (for the pages kept before its steps). */
   sentence?: string;
   /** With a page passed on purpose: the browser in focus when the sentence started (not followed). */
   pinnedFocus?: Session | null;
@@ -3707,7 +3707,7 @@ function treePlaceOf(ctx: RunCtx): void {
       setActiveBranch({ kind: 'browser', ...(name ? { browser: name } : {}) });
     }
   } catch {
-    // a page without a browser object (a frozen page, a stand-in): the branch stays
+    // a page without a browser object (a stand-in): the branch stays
   }
 }
 
@@ -3754,8 +3754,8 @@ async function runPhraseHeld(a: StepAction, ctx: RunCtx, run: () => Promise<unkn
     await refreshReserved(ctx.sentence, currentSettings().liveCache);
   let r: unknown;
   let status = 'passed';
-  // Hooks before the phrase: by default, the page an element action acts on is frozen
-  // first, for picture mode.
+  // Hooks before the phrase: by default, the page an element action acts on is kept first, as a
+  // frame of the run record, for picture mode.
   const pos = phrasePos.get(a);
   const hookInfo = (extra: Partial<HookInfo>): HookInfo => ({
     moment: 'beforePhrase',
@@ -3785,14 +3785,14 @@ async function runPhraseHeld(a: StepAction, ctx: RunCtx, run: () => Promise<unkn
     r = await run();
     // After a step on an element, its keys are taken again where it is now.
     if (ctx.acted) await retakeHeld(ctx.acted, a, ctx);
-    // A check that failed softly: the test carries on, so the page is copied as it is now.
+    // A check that failed softly: the test carries on, so the page is kept as it is now.
     if (a.verb === 'assert' && ctx.ti && outcome().soft > softBefore) {
       const kept = await keepSoftCopy(ctx.ti, ctx.page);
       if (kept)
         recordEvent({
           type: 'log',
           level: 'info',
-          msg: `soft failure: the page at that moment is in ${kept}`,
+          msg: `soft failure: the page at that moment is kept as frame ${kept} of the run record`,
         });
     }
     // What the browsers look like may have changed: $BROWSERS and $BROWSER are read afresh next time.
@@ -3807,13 +3807,13 @@ async function runPhraseHeld(a: StepAction, ctx: RunCtx, run: () => Promise<unkn
     // A failed check inside softly() (or a "softly" sentence) is recorded; the steps go on.
     if (a.verb === 'assert' && isSoft()) {
       softFail(e as Error);
-      // The test carries on: the page is copied as it is now, and any digging happens on the copy.
+      // The test carries on: the page is kept as it is now, and any digging happens on that frame.
       const kept = await keepSoftCopy(ctx.ti, ctx.page);
       if (kept)
         recordEvent({
           type: 'log',
           level: 'info',
-          msg: `soft failure: the page at that moment is in ${kept}`,
+          msg: `soft failure: the page at that moment is kept as frame ${kept} of the run record`,
         });
       r = false;
       status = 'soft-failed';
@@ -5128,9 +5128,9 @@ function phraseKit(a: StepAction, ctx: RunCtx): HookKit {
     ti: ctx.ti,
     kinds,
     screenshot: (caption) => attachScreenshot(ctx.page, caption),
-    freeze: async () => {
+    keepPage: async () => {
       if (!ctx.page || !ctx.ti || typeof ctx.page.evaluate !== 'function' || ctx.page.isClosed?.()) return;
-      await freezeForStep(
+      await keepStepFrame(
         ctx.page,
         ctx.ti,
         ctx.sentence ?? phraseText(a),
@@ -5227,28 +5227,6 @@ export async function attachPicture(name: string, png: Buffer): Promise<void> {
   await ti.attach(name, { path: file, contentType: 'image/png' });
 }
 
-/** The complete copy with a step's picture, when completeCopy is 'steps'. */
-async function keepCompleteCopy(page: Page, name: string): Promise<void> {
-  let when: string | undefined;
-  try {
-    when = currentSettings().completeCopy;
-  } catch {}
-  if (when !== 'steps') return;
-  const ti = info();
-  if (!ti) return;
-  const { completeCopy } = await import('../driver-browser/index.ts');
-  const { secretFieldsOf } = await import('./failurecopy.ts');
-  const copy = await completeCopy(page, { budgetMs: 3000, secretFields: secretFieldsOf(ti) });
-  if (!copy.html) return;
-  const file = ti.outputPath(`pb-copies/${String(shotN).padStart(4, '0')}.html`);
-  mkdirSync(dirname(file), { recursive: true });
-  writeFileSync(file, maskText(copy.html));
-  await ti.attach(`copy: ${name.replace(/^after: /, '')}`.slice(0, 160), {
-    path: file,
-    contentType: 'text/html',
-  });
-}
-
 const lastDrain = new WeakMap<Page, number>();
 
 /** Record the page's changes since the last time they were read, as one delta. */
@@ -5271,8 +5249,6 @@ export async function attachScreenshot(page: Page | undefined, name: string): Pr
     // What changed on the page since the last capture, from its change log: the
     // deltas between pictures, so the page can be rebuilt at any moment.
     if (/^(after|appeared): /.test(name)) await recordDeltas(page);
-    // The heavy level forced here: the complete copy with this step's picture.
-    if (name.startsWith('after: ')) await keepCompleteCopy(page, name).catch(() => undefined);
     // Masked values are painted over on the stored picture; a picture taken outside a step
     // (something appeared) masks too.
     let mask = true;

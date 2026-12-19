@@ -9,7 +9,7 @@
 // The driver (src/driver-browser/driver.ts, `snapshot`) uses the walker only where DevTools cannot
 // read the page: a browser without them, print emulation, a reply that failed.
 import type { CDPSession } from '@playwright/test';
-import { isSecretField } from '../driver/index.ts';
+import { DROPPED_ATTRIBUTE, isSecretField, WHOLE_ATTRIBUTE } from '../driver/index.ts';
 import { decodePng, type Image } from '../select/index.ts';
 
 /** Styles read for every laid-out node, in this order. */
@@ -133,8 +133,8 @@ export interface DomSnapResult {
 }
 
 const SKIP = new Set(['SCRIPT', 'STYLE', 'NOSCRIPT', 'TEMPLATE', 'LINK', 'META', 'BASE']);
-const KEEP_ATTR =
-  /^(id|class|name|type|role|href|alt|title|placeholder|for|lang|dir|tabindex|hidden|disabled|readonly|required|multiple|size|open|selected|checked|aria-[\w-]+|data-(?!pb-)[\w-]+|value|min|max|step|maxlength|pattern|autocomplete|src|action|method|target|rel|scope|colspan|rowspan|contenteditable|draggable|label|inert|popover|popovertarget|popovertargetaction)$/i;
+const DROPPED = new RegExp(DROPPED_ATTRIBUTE, 'i');
+const WHOLE = new RegExp(WHOLE_ATTRIBUTE, 'i');
 const VOID = /^(area|base|br|col|embed|hr|img|input|link|meta|source|track|wbr)$/;
 const CONTROL = /^(button|a|input|select|textarea|summary)$/;
 const CONTROL_ROLE = /^(button|link|tab|menuitem|checkbox|radio|switch|option|combobox)$/;
@@ -315,13 +315,32 @@ export async function focusedNode(
   }
 }
 
+/** A style sheet DevTools lists: its text, and where it comes from. */
+interface SheetText {
+  text: string;
+  /** The element that holds it (a <style> or a <link>), by DevTools' backend id. */
+  owner?: number;
+  /** Its address (a linked sheet), against which its own addresses are read. */
+  url?: string;
+  /** Made by a script (adopted, not in the document). */
+  made: boolean;
+  /** The page's own sheet (not the browser's or an extension's). */
+  regular: boolean;
+}
+
 /**
- * Rules that show content on hover ("menu:hover .items { display: block }"), read from every
- * style sheet DevTools lists, cross-origin ones included (the in-page fallback cannot read those).
+ * Every style sheet DevTools lists, as text, cross-origin ones included (the in-page fallback cannot
+ * read those). Read once per capture: the hover rules come from them, and a frame's drawing keeps them.
  */
-export async function hoverRulesOf(cdp: CDPSession): Promise<{ full: string; host: string }[]> {
-  const ids: string[] = [];
-  const onAdd = (e: { header: { styleSheetId: string } }) => ids.push(e.header.styleSheetId);
+export async function styleSheetsOf(cdp: CDPSession): Promise<SheetText[]> {
+  const headers: {
+    styleSheetId: string;
+    ownerNode?: number;
+    sourceURL?: string;
+    isConstructed?: boolean;
+    origin?: string;
+  }[] = [];
+  const onAdd = (e: { header: (typeof headers)[number] }) => headers.push(e.header);
   cdp.on('CSS.styleSheetAdded', onAdd);
   try {
     await cdp.send('DOM.enable');
@@ -331,17 +350,66 @@ export async function hoverRulesOf(cdp: CDPSession): Promise<{ full: string; hos
   } finally {
     cdp.off('CSS.styleSheetAdded', onAdd);
   }
-  const out: { full: string; host: string }[] = [];
-  for (const id of ids.slice(0, 200)) {
+  const out: SheetText[] = [];
+  for (const h of headers.slice(0, 200)) {
     try {
-      const { text } = (await cdp.send('CSS.getStyleSheetText', { styleSheetId: id })) as { text: string };
-      out.push(...hoverRulesIn(text));
+      const { text } = (await cdp.send('CSS.getStyleSheetText', { styleSheetId: h.styleSheetId })) as {
+        text: string;
+      };
+      out.push({
+        text,
+        ...(h.ownerNode !== undefined ? { owner: h.ownerNode } : {}),
+        ...(h.sourceURL ? { url: h.sourceURL } : {}),
+        made: !!h.isConstructed,
+        regular: (h.origin ?? 'regular') === 'regular',
+      });
     } catch {
       // A sheet that went away.
     }
   }
   await cdp.send('CSS.disable').catch(() => {});
   return out;
+}
+
+/** Rules that show content on hover ("menu:hover .items { display: block }") in the page's sheets. */
+export function hoverRulesOfSheets(sheets: SheetText[]): { full: string; host: string }[] {
+  return sheets.flatMap((s) => hoverRulesIn(s.text));
+}
+
+/**
+ * The sheets a drawing of the top document applies, in the order the document holds them: the
+ * page's own, held by an element of the document itself (a sheet inside a shadow root styles only
+ * that root, and one made by a script is not in the document), each with its addresses made whole.
+ */
+export function documentSheets(reply: DsReply, sheets: SheetText[]): string[] {
+  const d = reply.documents[0];
+  if (!d) return [];
+  const N = d.nodes;
+  const at = new Map<number, number>();
+  N.backendNodeId.forEach((b, i) => {
+    at.set(b, i);
+  });
+  const shadow = new Set(N.shadowRootType?.index ?? []);
+  const inShadow = (i: number) => {
+    for (let p = N.parentIndex[i]; p >= 0; p = N.parentIndex[p]) if (shadow.has(p)) return true;
+    return false;
+  };
+  const docUrl = reply.strings[d.documentURL] ?? '';
+  return sheets
+    .filter(
+      (s) => s.regular && !s.made && s.owner !== undefined && at.has(s.owner) && !inShadow(at.get(s.owner)!),
+    )
+    .sort((a, b) => at.get(a.owner!)! - at.get(b.owner!)!)
+    .map((s) =>
+      s.text.replace(/url\(\s*(['"]?)([^'")]+)\1\s*\)/g, (m, _q, u: string) => {
+        if (u.startsWith('data:') || u.startsWith('#')) return m;
+        try {
+          return `url("${new URL(u, s.url || docUrl).href}")`;
+        } catch {
+          return m;
+        }
+      }),
+    );
 }
 
 /** The hover-reveal rules in one style sheet's text (comments and at-rule wrappers ignored). */
@@ -784,7 +852,7 @@ export function serializeDomSnapshot(reply: DsReply, opts: DomSnapOptions): DomS
     };
 
     const ser = (el: Nd, hiddenAncestor: boolean, unpaintedAncestor: boolean) => {
-      if (SKIP.has(el.name) || el.pseudo) return;
+      if (SKIP.has(el.name.toUpperCase()) || el.pseudo) return;
       if (attr(el, 'data-pb-overlay') !== null) return;
       if (el.shadow === 'user-agent') return;
       if (el.shadow === 'closed' && !opts.closedRoots) return;
@@ -805,11 +873,11 @@ export function serializeDomSnapshot(reply: DsReply, opts: DomSnapOptions): DomS
       for (const [k, v] of Object.entries(pseudoOf(el)))
         parts.push(` data-pb-${k}="${escA(v.slice(0, 200))}"`);
       for (const [k, v0] of el.attrs) {
-        if (!KEEP_ATTR.test(k)) continue;
+        if (DROPPED.test(k)) continue;
         let v = v0;
         if (k === 'value' && v && secret(el)) v = '******';
         if (k === 'src' && v.startsWith('data:')) v = 'data:…';
-        parts.push(` ${k}="${escA(v.slice(0, 500))}"`);
+        parts.push(` ${k}="${escA(WHOLE.test(k) ? v : v.slice(0, 500))}"`);
       }
       // No layout object: DOMSnapshot has no styles for it either. Told apart by where it sits:
       // inside a closed <details> or under content-visibility: hidden it is laid out but not

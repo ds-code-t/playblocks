@@ -75,7 +75,7 @@ export const RECIPES: Record<string, Recipe> = {
   },
   // Agents and the Workbench look at the page: the picture too.
   agent: { name: 'agent', hits: 4000, axNames: true, closedRoots: true, picture: true },
-  // When a test fails: everything a person needs to see why (the complete copy comes on top).
+  // When a test fails: everything a person needs to see why (the page kept as a frame comes on top).
   failure: { name: 'failure', hits: 4000, axNames: true, closedRoots: true, picture: true },
 };
 

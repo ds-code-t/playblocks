@@ -46,9 +46,9 @@ const onAppear = new WeakSet<Page>();
 const lastComposite = new WeakMap<Page, number>();
 
 /**
- * The picture (always, capped by the page side at one per 300 ms) and the composite (at most one
- * every 2 s) of something that just appeared. The picture joins the step pictures on the timeline;
- * the composite is kept as the test's attachment and gives the page's style fingerprint.
+ * The picture (always, capped by the page side at one per 300 ms) and the page (at most once
+ * every 2 s) when something just appeared. The picture joins the step pictures on the timeline; the
+ * page is kept as a frame of the run record and gives the page's style fingerprint.
  */
 async function captureAppeared(ti: TestInfo, page: Page, what: string): Promise<void> {
   if (page.isClosed()) return;
@@ -63,17 +63,18 @@ async function captureAppeared(ti: TestInfo, page: Page, what: string): Promise<
   const t = Date.now();
   if (t - (lastComposite.get(page) ?? 0) < 2000) return;
   lastComposite.set(page, t);
-  const { BrowserDriver } = await import('../driver-browser/index.ts');
-  const { Snapshot, styleFingerprint } = await import('../snapshot/index.ts');
+  const { BrowserDriver, frameDrawing } = await import('../driver-browser/index.ts');
+  const { frameOf, Snapshot, styleFingerprint } = await import('../snapshot/index.ts');
   const { recordEvent } = await import('../records/index.ts');
-  const file = await new BrowserDriver(page).snapshot();
+  const { maskText } = await import('../template/index.ts');
+  const { keepFrame } = await import('./frames.ts');
+  const driver = new BrowserDriver(page);
+  const file = await driver.snapshot();
   recordEvent({ type: 'style', ...styleFingerprint(new Snapshot(file).nodes) });
-  const out = ti.outputPath(`pb-appeared-${t}.json`);
-  writeFileSync(out, JSON.stringify(file));
-  await ti.attach(`composite: appeared ${what}`.slice(0, 160), {
-    path: out,
-    contentType: 'application/json',
-  });
+  // The page while it shows, kept as a frame of the run record like every kept page.
+  const { drawing, assets } = await frameDrawing(page, file, driver.lastSheets);
+  const frame = frameOf({ ...file, html: maskText(file.html) }, drawing);
+  await keepFrame(ti, { frame, assets, ms: Date.now() - t }, { name: `when ${what} appeared`.slice(0, 160) });
 }
 
 /** Mark the step that is running, so every row carries it. */

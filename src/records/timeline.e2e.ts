@@ -57,16 +57,15 @@ test('a brief toast, the deltas and the input track on one timeline', async (t) 
     .map((l) => JSON.parse(l));
   const record = JSON.parse(readFileSync(join(recDir, 'record.json'), 'utf8'));
   const dump = () => JSON.stringify(log.filter((e) => /shot|delta|input|dom/.test(e.k)).slice(0, 40));
-  // The toast was caught as a picture while it showed, and its composite kept.
+  // The toast was caught as a picture while it showed, and the page then kept as a frame.
   assert.ok(
     log.some((e) => e.k === 'shot' && /^appeared: status/.test(e.msg)),
     dump(),
   );
-  assert.ok(
-    (record.attachments as { name: string }[]).some((a) => a.name.startsWith('composite: appeared')),
-    JSON.stringify(record.attachments.map((a: { name: string }) => a.name)),
-  );
-  // Its style fingerprint came from that composite.
+  const shown = log.find((e) => e.k === 'frame' && /^when status/.test(e.msg));
+  assert.ok(shown, JSON.stringify(log.filter((e) => e.k === 'frame')));
+  assert.ok(existsSync(join(recDir, '..', 'frames', `${shown.ref[0].slice(6)}.json.gz`)));
+  // Its style fingerprint came from that page.
   assert.match(record.files.style?.fp ?? '', /^[0-9a-f]{12}$/);
   // Deltas: the toast appeared and went away between captures.
   const deltas = log.filter((e) => e.k === 'delta');

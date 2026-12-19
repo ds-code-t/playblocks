@@ -23,6 +23,8 @@ export interface SnapshotFile {
   };
   /** Screenshot file next to the snapshot, if any. */
   screenshot?: string;
+  /** What a drawing of the page needs that the tree does not hold (a frame of a run or a saved check). */
+  drawing?: Drawing;
   /** Where the snapshot was taken from; absent in older snapshots. */
   frame?: FrameOfReference;
   /** Nested frames: each iframe's content box inside the top viewport (offset, then scale). */
@@ -41,6 +43,19 @@ export interface SnapshotFile {
    * the parent composite, the parent's file; its nodes keep the parent's refs, order and boxes.
    */
   focus?: { ref?: string; box: Box; parent?: string; nodes: number; of: number };
+}
+
+/**
+ * What a drawing of a page (the Drawable copy) needs beside its tree, read from outside at the same
+ * moment. Each is an asset's name: its bytes are stored once, by their content, beside the frames.
+ */
+export interface Drawing {
+  /** The page's style sheets, as text, in the order they apply. */
+  sheets: string[];
+  /** What the page shows by its address (pictures, fonts): the address and its asset. */
+  assets: Record<string, string>;
+  /** What a copy cannot draw (a canvas, a video, a frame in the window), by ref: its picture. */
+  pictures: Record<string, string>;
 }
 
 /**

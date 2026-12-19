@@ -14,7 +14,17 @@ import {
 } from '../agent/index.ts';
 import { resetCatalog, yaml } from '../data/index.ts';
 import { livePicture } from '../driver-browser/index.ts';
-import type { SNode, Snapshot } from '../snapshot/index.ts';
+import {
+  assetIn,
+  drawFrame,
+  frameFile,
+  readFrame,
+  saveFrame,
+  savedFrame,
+  type SNode,
+  type Snapshot,
+  type SnapshotFile,
+} from '../snapshot/index.ts';
 import YAML from 'yaml';
 import { defineOp, type OpContext, type OpDef, type OpTags, PbError, raceSignal } from '../registry/index.ts';
 import { asClaim, stepCalls } from '../spec-steps/index.ts';
@@ -23,13 +33,8 @@ import { blockLabel, emitSpec, importedFlows, parseSpec, quote, type SpecModel, 
 import { blockCatalog, styleDictionary } from './tables.ts';
 import {
   blocksDir,
-  checkFile,
   flowFiles,
-  frozenDir,
-  frozenHtmlInline,
-  readFrozen,
-  type StepIndex,
-  writeFrozen,
+  frozenStore,
   flowTestsFile,
   loadActorFiles,
   loadSelectorFiles,
@@ -737,7 +742,18 @@ const runsLog = defineOp({
           title: r.test.title,
           dir: dirOf,
           attachments: (r.attachments ?? []).filter((a) => a.file && /^image\//.test(a.type)),
-          frozen: (r.attachments ?? []).filter((a) => a.file && /^frozen( check)?: /.test(a.name)),
+          // The pages the run kept, in order: each step's frame and a failed check's.
+          frames: ev
+            .filter((e) => e.type === 'frame')
+            .map((e) => ({
+              step: e.step,
+              name: e.name,
+              frame: e.frame,
+              ...(e.check ? { check: e.check } : {}),
+              ...(e.sentence ? { sentence: e.sentence } : {}),
+              ...(e.target ? { target: e.target } : {}),
+              ...(e.url ? { url: e.url } : {}),
+            })),
           line: r.test.line,
           retry: r.retry ?? 0,
           status: r.status,
@@ -1052,107 +1068,117 @@ const reservedList = defineOp({
   },
 });
 
-// ---------- picture mode: the frozen page of each step ----------
+// ---------- picture mode: the page of each step, from the run records ----------
 
-/** frozen/<spec without its extension>/ for a spec file in the project. */
-function specFrozenDir(cwd: string, file: string): string {
-  const p = safePath(cwd, file);
-  return join(
-    frozenDir(cwd),
-    relative(cwd, p)
-      .replaceAll(sep, '/')
-      .replace(/\.[cm]?[jt]s$/, ''),
-  );
-}
-
-const frozenSteps = defineOp({
-  name: 'frozen.steps',
-  group: 'snapshots',
-  summary:
-    'The frozen page of each page step of each test in a spec, as the last run saved them (picture mode)',
-  tags: SPEC_READ,
-  params: { file: { type: 'string', required: true, pos: 0 } },
-  run(i: { file: string }, ctx) {
-    const dir = specFrozenDir(ctx.cwd, i.file);
-    if (!existsSync(dir)) return { tests: [] };
-    const tests: { test: string; title: string; path: string[]; steps: StepIndex['steps'] }[] = [];
-    for (const d of readdirSync(dir).sort()) {
-      const f = join(dir, d, 'index.json');
-      if (!existsSync(f)) continue;
-      try {
-        const idx = JSON.parse(readFileSync(f, 'utf8')) as StepIndex;
-        tests.push({ test: d, title: idx.title ?? d, path: idx.path ?? [idx.title ?? d], steps: idx.steps });
-      } catch {}
-    }
-    return { tests };
-  },
-});
-
-/** A run's attached frozen page (gzip JSON), checked to be inside the run records. */
-function runFrozenFile(cwd: string, launch: string, dir: string, file: string): string {
+/** A launch folder of the run records: a store of frames (checked to be inside the records). */
+function launchStore(cwd: string, launch: string): string {
   const results = process.env.PLAYBLOCKS_RESULTS_DIR ?? join(cwd, RESULTS_DIR);
-  const p = resolve(results, launch, dir, file);
+  const p = resolve(results, launch);
   if (!isInside(results, p) || !existsSync(p))
-    throw new PbError('E_NOT_FOUND', 'no such page in the run records');
+    throw new PbError('E_NOT_FOUND', `no run ${launch} in the run records`);
   return p;
 }
 
-const frozenPage = defineOp({
-  name: 'frozen.page',
+/** A frame drawn as a page (the Drawable copy), with where it was. */
+function drawn(f: SnapshotFile, id: string, store: string) {
+  return {
+    html: drawFrame(f, (n) => assetIn(store, n)),
+    title: f.meta?.title ?? '',
+    url: f.meta?.url ?? '',
+    frame: id,
+  };
+}
+
+const framesSteps = defineOp({
+  name: 'frames.steps',
   group: 'snapshots',
   summary:
-    "One frozen page as HTML with its pictures and styles inlined: a test's saved step (file, test, n), a run's copy (launch, dir, attachment), or a named check (check)",
+    "The page each page step of each test in a spec acted on, in the spec's latest run (picture mode): each step's frame in the run records",
+  tags: SPEC_READ,
+  params: { file: { type: 'string', required: true, pos: 0 } },
+  async run(i: { file: string }, ctx) {
+    const log = (await runsLog.run({ file: i.file }, ctx)) as {
+      tests: {
+        id: string;
+        title: string;
+        launch: string;
+        frames: {
+          name: string;
+          frame: string;
+          check?: string;
+          sentence?: string;
+          target?: string;
+          url?: string;
+        }[];
+      }[];
+    };
+    return {
+      tests: log.tests
+        .map((t) => ({
+          test: t.id,
+          title: t.title,
+          path: [t.title],
+          launch: t.launch,
+          steps: t.frames
+            .filter((f) => !f.check)
+            .map((f, k) => ({
+              n: k + 1,
+              sentence: f.sentence ?? f.name,
+              phrase: f.name,
+              ...(f.target ? { target: f.target } : {}),
+              url: f.url,
+              frame: f.frame,
+            })),
+        }))
+        .filter((t) => t.steps.length),
+    };
+  },
+});
+
+const framesPage = defineOp({
+  name: 'frames.page',
+  group: 'snapshots',
+  summary:
+    "One kept page drawn as HTML with its pictures and styles inlined (the Drawable copy): a run's frame (launch and frame), or a Frozen Page check's saved page (check)",
   tags: SPEC_READ,
   params: {
-    file: { type: 'string', desc: 'the spec file (with test and n)' },
-    test: { type: 'string', desc: "the test's folder, from frozen.steps" },
-    n: { type: 'number', desc: 'the step number' },
-    launch: { type: 'string', desc: 'a run (with dir and attachment)' },
-    dir: { type: 'string' },
-    attachment: { type: 'string', desc: "the attachment's file, from runs.log" },
-    check: { type: 'string', desc: 'the name of a frozen-page check' },
+    launch: { type: 'string', desc: 'a run (with frame)' },
+    frame: { type: 'string', desc: "the frame's id, from frames.steps or runs.log" },
+    check: { type: 'string', desc: 'the name of a Frozen Page check' },
   },
-  run(
-    i: {
-      file?: string;
-      test?: string;
-      n?: number;
-      launch?: string;
-      dir?: string;
-      attachment?: string;
-      check?: string;
-    },
-    ctx,
-  ) {
-    let p: string;
-    if (i.check !== undefined) p = checkFile(i.check, ctx.cwd);
-    else if (i.launch && i.dir && i.attachment) p = runFrozenFile(ctx.cwd, i.launch, i.dir, i.attachment);
-    else if (i.file && i.test && i.n !== undefined) {
-      const base = specFrozenDir(ctx.cwd, i.file);
-      p = join(base, i.test, `${String(i.n).padStart(3, '0')}.page.gz`);
-      if (!isInside(base, p)) throw new PbError('E_INPUT', 'no such test');
-    } else throw new PbError('E_INPUT', 'give file, test and n; or launch, dir and attachment; or check');
-    if (!existsSync(p)) throw new PbError('E_NOT_FOUND', 'no frozen page there yet: run the test first');
-    const f = readFrozen(p);
-    return { html: frozenHtmlInline(f, ctx.cwd), title: f.title, url: f.url, items: f.items, hash: f.hash };
+  run(i: { launch?: string; frame?: string; check?: string }, ctx) {
+    if (i.check !== undefined) {
+      const store = frozenStore(i.check, ctx.cwd);
+      const f = savedFrame(store);
+      if (!f)
+        throw new PbError(
+          'E_NOT_FOUND',
+          `no saved page for the Frozen Page "${i.check}" yet: run its check once`,
+        );
+      return drawn(f, '', store);
+    }
+    if (!i.launch || !i.frame) throw new PbError('E_INPUT', 'give launch and frame, or check');
+    const store = launchStore(ctx.cwd, i.launch);
+    const file = frameFile(store, i.frame);
+    if (!existsSync(file)) throw new PbError('E_NOT_FOUND', 'no such page in the run records');
+    return drawn(readFrame(file), i.frame, store);
   },
 });
 
 const frozenAccept = defineOp({
   name: 'frozen.accept',
   group: 'snapshots',
-  summary: "Accept the page a run saw as the check's new saved page (after a frozen-page check failed)",
+  summary: "Accept the page a run saw as a Frozen Page check's new saved page (after the check failed)",
   tags: SPEC_WRITE,
   params: {
     check: { type: 'string', required: true },
     launch: { type: 'string', required: true },
-    dir: { type: 'string', required: true },
-    attachment: { type: 'string', required: true },
+    frame: { type: 'string', required: true },
   },
-  run(i: { check: string; launch: string; dir: string; attachment: string }, ctx) {
-    const f = readFrozen(runFrozenFile(ctx.cwd, i.launch, i.dir, i.attachment));
-    const to = checkFile(i.check, ctx.cwd);
-    writeFrozen(to, f);
+  run(i: { check: string; launch: string; frame: string }, ctx) {
+    const store = launchStore(ctx.cwd, i.launch);
+    const to = frozenStore(i.check, ctx.cwd);
+    saveFrame(to, readFrame(frameFile(store, i.frame)), (n) => assetIn(store, n));
     return { saved: relative(ctx.cwd, to).replaceAll(sep, '/') };
   },
 });
@@ -3227,8 +3253,8 @@ export const ops: OpDef[] = [
   launchSet,
   wbStyles,
   pauseValues,
-  frozenSteps,
-  frozenPage,
+  framesSteps,
+  framesPage,
   frozenAccept,
   makeInto,
   makeRequests,

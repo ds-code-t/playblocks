@@ -319,19 +319,12 @@ for (const s of [
     what: "DevTools' screencast: a picture sent when the screen changes",
   },
   {
-    name: 'complete-copy',
+    name: 'frame-drawing',
     level: 'outside',
     only: ['chromium'],
     surfaces: ['browser'],
-    cost: 'heavy',
-    what: 'the complete offline copy of the page, every frame and shadow root, built from outside',
-  },
-  {
-    name: 'frozen-page',
-    level: 'page',
-    surfaces: ['browser'],
-    cost: 'heavy',
-    what: 'the page frozen for picture mode, taken in the page',
+    cost: 'cheap',
+    what: "what a drawing of a kept page needs beside its tree: its style sheets, the pictures and fonts it shows from the browser's cache, and pictures of what a copy cannot draw",
   },
   {
     name: 'locators',

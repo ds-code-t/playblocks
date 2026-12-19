@@ -4,7 +4,7 @@
 // summary and the index rows. Passive: it reads what the test left behind and never changes a test.
 import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { gunzipSync, gzipSync } from 'node:zlib';
+import { gzipSync } from 'node:zlib';
 import { buildEntries, type Entry, entryLine, type Templates, templateOf } from './entries.ts';
 import type { History, HistoryRun } from './logindex.ts';
 import {
@@ -28,6 +28,7 @@ import {
   scanText,
 } from './signals.ts';
 import { relativePosix } from '../paths/index.ts';
+import { frameFile, readFrame } from '../snapshot/index.ts';
 
 interface EvidenceInput {
   launchDir: string;
@@ -43,10 +44,6 @@ interface EvidenceInput {
   steps: { title: string; path: string; start: number; ms: number; ok: boolean; err?: string; id?: string }[];
   events: Record<string, unknown>[];
   errors: { msg: string; stack?: string }[];
-  /** Frozen pages kept before element actions: their name ("frozen: <phrase>") and file. */
-  frozen: { name: string; file: string }[];
-  /** The complete copy kept at a failure, if any. */
-  failureCopy?: string;
   machine?: string;
   branch?: string;
   /** The browser's watch stream kept for a failed test. */
@@ -310,15 +307,14 @@ export function writeEvidence(inp: EvidenceInput, tpl: Templates, history?: Hist
               ? { x: (e.d as { x: number }).x, y: (e.d as { y: number }).y }
               : {}),
           })),
-        // The composite kept before each element step (the frozen page): the timeline's view of the
-        // page at that moment, by the step's time.
-        pages: inp.frozen
-          .map((f) => {
-            const phrase = f.name.replace(/^frozen: /, '').slice(0, 160);
-            const e = entries.find((x) => x.k === 'phrase' && x.msg === phrase);
-            return e ? { t: e.t, st: e.st, file: relativePosix(inp.runDir, f.file) } : undefined;
-          })
-          .filter(Boolean),
+        // The frames of the run record: the page before each element step, by its time.
+        pages: entries
+          .filter((e) => e.k === 'frame' && e.ref?.[0])
+          .map((e) => ({
+            t: e.t,
+            ...(e.st !== undefined ? { st: e.st } : {}),
+            file: relativePosix(inp.runDir, frameFile(inp.launchDir, String(e.ref![0]).slice(6))),
+          })),
         pointer: entries
           .filter((e) => e.k === 'input')
           .flatMap((e) => {
@@ -330,29 +326,19 @@ export function writeEvidence(inp: EvidenceInput, tpl: Templates, history?: Hist
     );
     files.flip = 'flip.json';
   }
-  // 3. Text a person saw: frozen pages before element actions, the failure's copy.
+  // 3. Text a person saw: the pages the run kept (before element actions, at a failure).
   const texts: { st?: number; at?: string; img?: string; text: string; t?: number }[] = [];
-  for (const f of inp.frozen) {
+  for (const e of entries) {
+    if (e.k !== 'frame' || !e.ref?.[0]) continue;
     try {
-      const raw = readFileSync(f.file);
-      const html = raw[0] === 0x1f ? gunzipSync(raw).toString('utf8') : raw.toString('utf8');
-      const phrase = f.name.replace(/^frozen: /, '');
-      const e = entries.find((x) => x.k === 'phrase' && x.msg === phrase.slice(0, 160));
+      const f = readFrame(frameFile(inp.launchDir, String(e.ref[0]).slice(6)));
       texts.push({
-        ...(e?.st ? { st: e.st } : {}),
-        ...(e ? { at: `e${e.id}`, t: e.t } : {}),
-        text: textOfHtml(html).slice(0, 50000),
+        ...(e.st ? { st: e.st } : {}),
+        at: `e${e.id}`,
+        t: e.t,
+        text: textOfHtml(f.html).slice(0, 50000),
       });
     } catch {}
-  }
-  if (inp.failureCopy && existsSync(inp.failureCopy)) {
-    const lastStep = [...entries].reverse().find((e) => e.k === 'step');
-    texts.push({
-      ...(lastStep?.st ? { st: lastStep.st } : {}),
-      at: 'failure',
-      text: textOfHtml(readFileSync(inp.failureCopy, 'utf8')).slice(0, 50000),
-      t: inp.ms,
-    });
   }
   // 4. Signals, for failed tests (always) and passed ones when signalScan.passed is end.
   const scan = { ...SIGNAL_SCAN_DEFAULTS, ...(settings.signalScan ?? {}) };

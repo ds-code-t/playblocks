@@ -98,9 +98,9 @@ A command: the same operation on the CLI, MCP, the Workbench and in code.
 | `find.explain` | Run a query on the session with an explanation: the grouping read, and how many elements each part keeps | `npx playblocks find.explain <q>` |
 | `flows.map` | The project as a graph of tests, flows and run steps, with a Mermaid version for docs | `npx playblocks flows.map` |
 | `flows.tests` | Write the spec file that runs flows marked `test: true` as top-level tests (tests/flows.spec.ts) | `npx playblocks flows.tests` |
-| `frozen.accept` | Accept the page a run saw as the check's new saved page (after a frozen-page check failed) | `npx playblocks frozen.accept --check <check> --launch <launch> --dir <dir> --attachment <attachment>` |
-| `frozen.page` | One frozen page as HTML with its pictures and styles inlined: a test's saved step (file, test, n), a run's copy (launch, dir, attachment), or a named check (check) | `npx playblocks frozen.page` |
-| `frozen.steps` | The frozen page of each page step of each test in a spec, as the last run saved them (picture mode) | `npx playblocks frozen.steps <file>` |
+| `frames.page` | One kept page drawn as HTML with its pictures and styles inlined (the Drawable copy): a run's frame (launch and frame), or a Frozen Page check's saved page (check) | `npx playblocks frames.page` |
+| `frames.steps` | The page each page step of each test in a spec acted on, in the spec's latest run (picture mode): each step's frame in the run records | `npx playblocks frames.steps <file>` |
+| `frozen.accept` | Accept the page a run saw as a Frozen Page check's new saved page (after the check failed) | `npx playblocks frozen.accept --check <check> --launch <launch> --frame <frame>` |
 | `gallery.list` | The examples gallery: runnable uses of each kind of block (the lines, what each shows). They ship with PlayBlocks; no op writes one | `npx playblocks gallery.list` |
 | `gallery.open` | Open the examples gallery in the Workbench window (in the scratch area, never in the project): a block type's examples, or one example by id, and play it with --run | `npx playblocks gallery.open` |
 | `grammar.card` | The whole step language in a few KB, from the registry of definitions in force (shipped, project and profile words): the step shapes with an example each, every word kind with its words, how many of each other kind there are, and a version code. Read it once and keep it; read it again only when the version code changes | `npx playblocks grammar.card --since 3f2a9c1b7d4e` |

@@ -1,4 +1,4 @@
-// Picture mode and the Run view (mockups approved). A run saves the page
+// Picture mode and the Run view (mockups approved). A run keeps the page
 // each page step acts on; picture mode shows them with numbered markers, adds a step for an element
 // clicked on the page, and plays them as a flip-book. The Run view shows one run, view only.
 import assert from 'node:assert/strict';
@@ -22,14 +22,14 @@ after(async () => {
 const SPEC = `import { test, pb } from 'playblocks';
 
 test('pays', async ({ page }) => {
-  await page.setContent('<h1>Pay for your order</h1><label>Card number <input id="c"></label> <label>Expiry <input id="e"></label> <button>Pay</button> <a href="#help">Help</a> <label>Color <select><option>Red</option><option>Blue</option><option>Green</option></select></label>');
-  await pb('enter "4242" into the "Card number" Textbox');
+  await page.setContent('<h1>Pay for your order</h1><label>Full name <input id="c"></label> <label>Expiry <input id="e"></label> <button>Pay</button> <a href="#help">Help</a> <label>Color <select><option>Red</option><option>Blue</option><option>Green</option></select></label>');
+  await pb('enter "Ada" into the "Full name" Textbox');
   await pb('enter "12/30" into the "Expiry" Textbox');
   await pb('click the "Pay" Button');
 });
 `;
 
-test('picture mode shows the saved page of each step; the Run view shows a run', async (t) => {
+test('picture mode shows the page each step kept; the Run view shows a run', async (t) => {
   const dir = freshProject(t, {
     'package.json': '{ "type": "module" }\n',
     'playwright.config.ts': "import { defineConfig } from 'playblocks';\nexport default defineConfig({});\n",
@@ -79,7 +79,7 @@ test('picture mode shows the saved page of each step; the Run view shows a run',
     ),
   );
   await page.waitForSelector('#pic-frame[data-shown="3"]');
-  assert.equal(await frame.locator('#c').getAttribute('value'), '4242');
+  assert.equal(await frame.locator('#c').getAttribute('value'), 'Ada');
 
   // Clicking the link on the page adds a click step after the shown step; right-click marks as required.
   const count = () =>
@@ -153,7 +153,7 @@ test('picture mode shows the saved page of each step; the Run view shows a run',
   await page.frameLocator('#run-live').locator('button', { hasText: 'Pay' }).waitFor();
   await page.frameLocator('#run-saved').locator('button', { hasText: 'Pay' }).waitFor();
   await page.waitForFunction(() =>
-    /Same as the saved page/.test(document.querySelector('#run-verdict')!.textContent ?? ''),
+    /Same as the latest run/.test(document.querySelector('#run-verdict')!.textContent ?? ''),
   );
   await page.click('#run-back');
   assert.equal(await page.isHidden('#runview'), true);

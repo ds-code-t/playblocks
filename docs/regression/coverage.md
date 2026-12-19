@@ -694,8 +694,8 @@ Templates tested: 106 of 149. Words tested: 208 of 436. Operations tested: 390 o
 | `flows.map` |  | 2 |  |  |
 | `flows.tests` |  | 2 |  |  |
 | `frozen.accept` |  | 1 |  |  |
-| `frozen.page` |  | 1 |  |  |
-| `frozen.steps` |  | 1 |  |  |
+| `frames.page` |  | 1 |  |  |
+| `frames.steps` |  | 1 |  |  |
 | `gallery.list` |  | 2 |  |  |
 | `gallery.open` |  | 1 |  |  |
 | `grammar.card` |  |  | 2 |  |

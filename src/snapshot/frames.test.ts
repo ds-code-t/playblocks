@@ -1,0 +1,140 @@
+// Frames: one way a page is stored, and the Drawable copy drawn from one.
+import assert from 'node:assert/strict';
+import { existsSync, readdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { test } from 'node:test';
+import { gzipSync } from 'node:zlib';
+import { tempDir } from '../../scripts/testkit.ts';
+import {
+  assetIn,
+  assetName,
+  drawFrame,
+  frameFile,
+  frameOf,
+  packFrame,
+  readFrame,
+  savedFrame,
+  saveFrame,
+  storeAsset,
+  storeFrame,
+} from './frames.ts';
+import type { SnapshotFile } from './model.ts';
+import { Snapshot } from './snapshot.ts';
+
+const PNG = Buffer.from('a picture');
+const CSS = Buffer.from('h1 { color: green } .card { background: url("https://app.test/bg.png") }');
+const png = assetName(PNG, 'image/png');
+const css = assetName(CSS, 'text/css');
+
+const capture: SnapshotFile = {
+  v: 1,
+  kind: 'browser',
+  viewport: { width: 800, height: 600 },
+  html: `<html data-pb-id="n0"><head data-pb-id="n1"><title data-pb-id="n2">Desk</title></head><body data-pb-id="n3" data-pb-box="0,0,800,600">
+<h1 data-pb-id="n4" data-pb-box="0,0,100,20" style="margin: 0">Orders</h1><img data-pb-id="n5" src="/logo.png" alt="Logo" data-pb-box="0,20,10,10">
+<input data-pb-id="n6" id="name" data-pb-value="Ada" data-pb-box="0,40,100,20"><input data-pb-id="n7" type="checkbox" data-pb-checked="true">
+<select data-pb-id="n8" data-pb-value="Blue"><option data-pb-id="n9">Red</option><option data-pb-id="n10">Blue</option></select>
+<textarea data-pb-id="n11" data-pb-value="a note"></textarea><canvas data-pb-id="n12" data-pb-box="0,80,40,20"></canvas>
+<img data-pb-id="n13" src="https://elsewhere.test/x.png" alt="Unknown"><a data-pb-id="n14" href="javascript:go()">Go</a><div data-pb-id="n15" class="card"></div></body></html>`,
+  meta: { url: 'https://app.test/desk', title: 'Desk', capturedAt: '2026-01-01T00:00:00.000Z' },
+  frame: { scroll: { x: 0, y: 0 }, scale: 1, treeAt: 123 },
+  screenshot: 'data:image/jpeg;base64,AAAA',
+  sources: [{ name: 'domsnapshot', ms: 5, nodes: 16 }],
+};
+const drawing = {
+  sheets: [css],
+  assets: { 'https://app.test/logo.png': png, 'https://app.test/bg.png': png },
+  pictures: { n12: png },
+};
+
+test('a frame is the tree and its drawing: the same page twice is one frame, stored once, read as a snapshot', (t) => {
+  const store = tempDir(t, 'pb-frames-');
+  const a = frameOf(capture, drawing);
+  // The capture's own notes and times are not the page.
+  assert.equal(a.screenshot, undefined);
+  assert.equal(a.sources, undefined);
+  assert.equal(a.meta?.capturedAt, undefined);
+  const b = frameOf(
+    { ...capture, meta: { ...capture.meta, capturedAt: 'later' }, frame: { ...capture.frame!, treeAt: 999 } },
+    drawing,
+  );
+  assert.equal(packFrame(a).id, packFrame(b).id);
+  const id = storeFrame(store, packFrame(a).bytes);
+  assert.equal(storeFrame(store, packFrame(b).bytes), id);
+  assert.deepEqual(readdirSync(join(store, 'frames')), [`${id}.json.gz`]);
+  const back = readFrame(frameFile(store, id));
+  assert.equal(new Snapshot(back).nodes.find((n) => n.name === 'Orders')?.role, 'heading');
+});
+
+test('the store has no place for a second form of a page', (t) => {
+  const store = tempDir(t, 'pb-frames-');
+  const refused = (x: unknown, why: RegExp) =>
+    assert.throws(() => storeFrame(store, gzipSync(JSON.stringify(x))), why);
+  const a = frameOf(capture, drawing);
+  // A page copied in the page's own world, with its own markup and a list of what it means.
+  refused(
+    {
+      html: '<!doctype html><html><body><button>Pay</button></body></html>',
+      title: 'Desk',
+      url: 'x',
+      items: [],
+    },
+    /it holds "title"/,
+  );
+  // A frame that carries another tree beside its own.
+  refused({ ...a, copy: '<html><body>x</body></html>' }, /it holds "copy"/);
+  refused({ ...a, items: [{ role: 'button', name: 'Pay' }] }, /it holds "items"/);
+  // Markup that is not the canonical tree: no refs, scripts, declared shadow roots.
+  refused({ ...a, html: '<html><body><button>Pay</button></body></html>' }, /not the canonical tree/);
+  refused({ ...a, html: `${a.html}<script>go()</script>` }, /scripts or shadow roots/);
+  refused(
+    {
+      ...a,
+      html: a.html.replace('<h1', '<div><template shadowrootmode="open"><b>x</b></template></div><h1'),
+    },
+    /scripts or shadow roots/,
+  );
+  // A drawing that holds markup or text in place of the names of stored assets.
+  refused({ ...a, drawing: { ...drawing, sheets: ['h1 { color: red }'] } }, /other than asset names/);
+  refused({ ...a, drawing: { ...drawing, html: '<html></html>' } }, /a drawing of another shape/);
+  assert.equal(existsSync(join(store, 'frames')), false);
+  // Reading refuses the same.
+  const f = join(store, 'other.json.gz');
+  writeFileSync(f, gzipSync(JSON.stringify({ ...a, items: [] })));
+  assert.throws(() => readFrame(f), /it holds "items"/);
+});
+
+test('a saved frame is a store of its own, with the assets it uses', (t) => {
+  const store = tempDir(t, 'pb-frames-');
+  const assets = new Map([
+    [png, PNG],
+    [css, CSS],
+  ]);
+  saveFrame(store, frameOf(capture, drawing), (n) => assets.get(n));
+  saveFrame(store, frameOf(capture, drawing), (n) => assets.get(n));
+  assert.equal(readdirSync(join(store, 'frames')).length, 1);
+  assert.equal(savedFrame(store)?.meta?.title, 'Desk');
+  assert.deepEqual(assetIn(store, css), CSS);
+  assert.throws(() => storeAsset(store, '../escape.png', PNG), /not an asset's name/);
+});
+
+test('the Drawable copy: no scripts, the state written as values, every address an asset or nothing', () => {
+  const assets = new Map([
+    [png, PNG],
+    [css, CSS],
+  ]);
+  const html = drawFrame(frameOf(capture, drawing), (n) => assets.get(n));
+  const data = `data:image/png;base64,${PNG.toString('base64')}`;
+  assert.match(html, /^<!doctype html><html/);
+  assert.match(html, /<style>h1 \{ color: green \} \.card \{ background: url\("data:image\/png;base64,/);
+  assert.ok(html.includes(`src="${data}" alt="Logo"`));
+  assert.match(html, /<img src="" alt="Unknown"|<img[^>]*alt="Unknown"[^>]*src=""|src="" [^>]*alt="Unknown"/);
+  assert.match(html, /<input value="Ada"[^>]*id="name"/);
+  assert.match(html, /<input checked[^>]*type="checkbox"/);
+  assert.match(html, /<option selected[^>]*>Blue<\/option>/);
+  assert.match(html, />a note<\/textarea>/);
+  assert.match(html, /<img[^>]*data-pb-was="canvas"[^>]*>/);
+  assert.doesNotMatch(html, /javascript:/);
+  assert.doesNotMatch(html, /data-pb-(value|box|checked)=/);
+  assert.match(html, /style="margin: 0"/);
+});

@@ -5,6 +5,8 @@ import {
   type CaptureOptions,
   type CaptureResult,
   capturePage,
+  DROPPED_ATTRIBUTE,
+  WHOLE_ATTRIBUTE,
   imageBackdrops,
   type Driver,
   type WaitCondition,
@@ -20,7 +22,9 @@ import {
   captureDomSnapshot,
   type DomSnapResult,
   focusedNode,
-  hoverRulesOf,
+  documentSheets,
+  hoverRulesOfSheets,
+  styleSheetsOf,
   imageColourOf,
   imagesBehindText,
   serializeDomSnapshot,
@@ -46,6 +50,8 @@ interface BaseChoice {
 }
 
 const REFS = 'playblocks.refs';
+/** The attributes the markup keeps, handed to the reader in the page by their source. */
+const ATTRIBUTES = { dropped: DROPPED_ATTRIBUTE, whole: WHOLE_ATTRIBUTE };
 
 /** A picture as a data URL, by what its bytes are (a picture that was resized is a PNG). */
 const pictureUrl = (b: Buffer): string =>
@@ -70,6 +76,8 @@ export class BrowserDriver implements Driver {
   #backend?: Map<string, number>;
   /** How the last snapshot was built. */
   lastBase?: BaseChoice;
+  /** The style sheets the last capture's page applies, as text, in order (for a frame's drawing). */
+  lastSheets: string[] = [];
   timeout: number;
 
   constructor(page: Page, opts: { timeout?: number } = {}) {
@@ -92,10 +100,7 @@ export class BrowserDriver implements Driver {
   ): Promise<SnapshotFile> {
     let why = 'the recipe asks for the walker';
     if (recipe.base !== 'walker') {
-      const cdp = await this.page
-        .context()
-        .newCDPSession(this.page)
-        .catch(() => undefined);
+      const cdp = await outside(this.page);
       why = 'no DevTools in this browser';
       if (cdp) {
         const choice: BaseChoice = { base: 'domsnapshot', why: 'read from outside, through DevTools' };
@@ -113,7 +118,10 @@ export class BrowserDriver implements Driver {
     return this.#fromWalker(recipe);
   }
 
-  /** The snapshot built from DevTools' DOMSnapshot, read from outside the page (closes the session). */
+  /**
+   * The snapshot built from DevTools' DOMSnapshot, read from outside the page on its own session,
+   * which keeps nothing switched on after it.
+   */
   async #fromDomSnapshot(
     recipe: Recipe,
     choice: BaseChoice,
@@ -148,7 +156,9 @@ export class BrowserDriver implements Driver {
       scale = px;
       const top = await topLayerOf(cdp);
       const focused = await focusedNode(cdp, reply, recipe.closedRoots);
-      const hoverRules = await hoverRulesOf(cdp).catch(() => []);
+      const sheets = await styleSheetsOf(cdp).catch(() => []);
+      const hoverRules = hoverRulesOfSheets(sheets);
+      this.lastSheets = documentSheets(reply, sheets);
       // Background images behind text: the average colour of what DevTools paints there, from one
       // picture of the window taken from outside, within a short budget. Off screen: not known.
       const imageBg = new Map<number, string>();
@@ -242,7 +252,7 @@ export class BrowserDriver implements Driver {
       }
       axMs = Math.round(performance.now() - axAt);
     } finally {
-      await cdp.detach().catch(() => {});
+      await cdp.send('DOM.disable').catch(() => {});
     }
     let html = withNames(r.html, named);
     let nodes = r.count;
@@ -251,12 +261,8 @@ export class BrowserDriver implements Driver {
     let k = frames.length + 1;
     for (const frame of page.frames()) {
       if (frame === main || frame.isDetached()) continue;
-      let fcdp: CDPSession;
-      try {
-        fcdp = await page.context().newCDPSession(frame);
-      } catch {
-        continue; // Same process: already in the reply.
-      }
+      const fcdp = await outside(frame);
+      if (!fcdp) continue; // Same process: already in the reply.
       try {
         const box = await (await frame.frameElement()).boundingBox();
         if (!box) continue;
@@ -294,7 +300,7 @@ export class BrowserDriver implements Driver {
       } catch {
         // A frame that navigated or closed during capture is skipped.
       } finally {
-        await fcdp.detach().catch(() => {});
+        await fcdp.send('DOM.disable').catch(() => {});
       }
     }
     this.#backend = backend;
@@ -343,7 +349,13 @@ export class BrowserDriver implements Driver {
     const page = this.page;
     const main = page.mainFrame();
     this.#frames = new Map([['', main]]);
-    const opts: CaptureOptions = { prefix: '', offsetX: 0, offsetY: 0, maxHits: recipe.hits };
+    const opts: CaptureOptions = {
+      prefix: '',
+      offsetX: 0,
+      offsetY: 0,
+      maxHits: recipe.hits,
+      attributes: ATTRIBUTES,
+    };
     // Closed shadow roots and what sits in them, through DevTools (Chromium).
     if (recipe.closedRoots) await exposeClosedRoots(page).catch(() => 0);
     const t0 = performance.now();
@@ -395,6 +407,7 @@ export class BrowserDriver implements Driver {
           offsetX: box.x + left,
           offsetY: box.y + top,
           maxHits: 500,
+          attributes: ATTRIBUTES,
         })) as CaptureResult;
         this.#frames.set(prefix, frame);
         nodes += sub.count;

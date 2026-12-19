@@ -56,7 +56,7 @@ export default async function runTeardown(config: FullConfig): Promise<void> {
 
 /**
  * The passive structure analysis after a run: across the pages this run
- * kept (frozen pages before element actions, failures' composites), the repeating structures and
+ * kept (the frames before element actions, failures' composites), the repeating structures and
  * which attributes are stable, with the profile builder's own code. Information only, in
  * structure.json beside the launch; it changes no profile (that cluster is paused).
  */
@@ -66,10 +66,10 @@ async function structureAfterRun(dir: string): Promise<void> {
     if (!d.isDirectory()) continue;
     const comp = join(dir, d.name, 'diagnosis', 'snapshot.json');
     if (existsSync(comp)) files.push(comp);
-    const att = join(dir, d.name, 'attachments');
-    if (existsSync(att))
-      for (const f of readdirSync(att)) if (/frozen.*\.gz$/.test(f)) files.push(join(att, f));
   }
+  // The pages the run kept before element actions: the launch's frames.
+  const frames = join(dir, 'frames');
+  if (existsSync(frames)) for (const f of readdirSync(frames)) files.push(join(frames, f));
   if (files.length < 2) return;
   const { learnStructure, loadSnapshot } = await import('../snapshot/index.ts');
   const t0 = Date.now();

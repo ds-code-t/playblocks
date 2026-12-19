@@ -13,6 +13,8 @@ export interface CaptureOptions {
   offsetY: number;
   /** Maximum elements that get a five-point hit test. */
   maxHits: number;
+  /** The attributes the markup keeps: `DROPPED_ATTRIBUTE` and `WHOLE_ATTRIBUTE` by their source. */
+  attributes: { dropped: string; whole: string };
 }
 
 export interface CaptureResult {
@@ -58,8 +60,8 @@ export function capturePage(opts: CaptureOptions): CaptureResult {
   const vw = window.innerWidth;
   const vh = window.innerHeight;
   const SKIP = new Set(['SCRIPT', 'STYLE', 'NOSCRIPT', 'TEMPLATE']);
-  const KEEP_ATTR =
-    /^(id|class|name|type|role|href|alt|title|placeholder|for|lang|dir|tabindex|hidden|disabled|readonly|required|multiple|size|open|selected|checked|aria-[\w-]+|data-(?!pb-)[\w-]+|value|min|max|step|maxlength|pattern|autocomplete|src|action|method|target|rel|scope|colspan|rowspan|contenteditable|draggable|label|inert|popover|popovertarget|popovertargetaction)$/i;
+  const DROPPED = new RegExp(opts.attributes.dropped, 'i');
+  const WHOLE = new RegExp(opts.attributes.whole, 'i');
   const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   const escA = (s: string) => esc(s).replace(/"/g, '&quot;');
   const r1 = (x: number) => Math.round(x * 10) / 10;
@@ -353,7 +355,7 @@ export function capturePage(opts: CaptureOptions): CaptureResult {
     return parts.filter(Boolean).join(' | ').replace(/\s+/g, ' ').trim();
   };
   const ser = (el: Element, out: string[], hiddenAncestor: boolean) => {
-    if (SKIP.has(el.tagName) || isOverlay(el)) return;
+    if (SKIP.has(el.tagName.toUpperCase()) || isOverlay(el)) return;
     const ref = `${opts.prefix}n${n++}`;
     store.byRef.set(ref, el);
     store.byEl.set(el, ref);
@@ -363,11 +365,11 @@ export function capturePage(opts: CaptureOptions): CaptureResult {
     // Inside a closed shadow root: only DevTools showed it; acting there uses real input.
     if (inClosed) parts.push(' data-pb-closed="1"');
     for (const a of Array.from(el.attributes)) {
-      if (!KEEP_ATTR.test(a.name)) continue;
+      if (DROPPED.test(a.name)) continue;
       let v = a.value;
       if (a.name === 'value' && v && secret(el)) v = '******';
       if (a.name === 'src' && v.startsWith('data:')) v = 'data:…';
-      parts.push(` ${a.name}="${escA(v.slice(0, 500))}"`);
+      parts.push(` ${a.name}="${escA(WHOLE.test(a.name) ? v : v.slice(0, 500))}"`);
     }
     const displayNone = cs.display === 'none';
     if (displayNone) parts.push(' data-pb-display="none"');

@@ -1,11 +1,11 @@
-// Views of the complete copy.
+// Views of the Drawable copy (a page drawn from a frame: `drawFrame`).
 //
 // - Other sizes: the copy opened at other window sizes, and one element's level at each ("off the
 //   page at 390x844, visible at 1280x800"). Run on request or after a failure, never on normal steps.
 // - One component: the copy with one element alone (its page's styles kept), to look at it or test
 //   it by itself.
 //
-// Both work on the copy only: the live page is never touched (principle 19). The copy has no
+// Both work on the drawing only: the live page is never touched (principle 19). It has no
 // scripts, so what a script would do at another size (a menu that collapses into a button) shows
 // only when the page's own styles do it.
 import type { Browser, Page } from '@playwright/test';
@@ -34,11 +34,11 @@ export async function otherSizes(
   q: string,
   opts: {
     sizes?: { width: number; height: number }[];
-    launch?: (engine: string) => Promise<Browser>;
+    launch?: () => Promise<Browser>;
     browser?: Browser;
     mode?: 'human' | 'full';
   } = {},
-): Promise<{ views: SizeView[]; engine: string; note?: string }> {
+): Promise<{ views: SizeView[] }> {
   const sizes = opts.sizes ?? VIEW_SIZES;
   const opened = await openCopy(html, { viewport: sizes[0], launch: opts.launch, browser: opts.browser });
   try {
@@ -47,7 +47,7 @@ export async function otherSizes(
       await opened.page.setViewportSize(s);
       views.push({ size: `${s.width}x${s.height}`, ...(await levelOf(opened.page, q, opts.mode ?? 'full')) });
     }
-    return { views, engine: opened.engine, ...(opened.note ? { note: opened.note } : {}) };
+    return { views };
   } finally {
     await opened.close();
   }
@@ -82,7 +82,7 @@ export function sizesLine(views: SizeView[]): string {
 export async function oneComponent(
   html: string,
   q: string,
-  opts: { launch?: (engine: string) => Promise<Browser> } = {},
+  opts: { launch?: () => Promise<Browser> } = {},
 ): Promise<{ html: string; ref: string }> {
   const opened = await openCopy(html, { launch: opts.launch });
   try {

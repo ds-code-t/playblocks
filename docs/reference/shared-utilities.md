@@ -4,9 +4,9 @@ Generated from `src/modules.json` (`npm run backbone`); do not edit by hand. Eac
 
 ## `driver-browser` (`src/driver-browser/index.ts`)
 
-Every picture of a browser page. A stored picture of the window (`shot`) is DevTools' capture from outside, with no clip, so the page cannot notice it; a part is cut from it, what must not show is painted over it (`boxesShowing` finds where a text shows, from outside) and it is resized on this computer, never in the page. The live picture (`livePicture`) is DevTools' screencast, sent when the screen changes. Only a picture beyond the window (`fullPage`) is taken by Playwright, the caret left as it is. The browser driver, its complete copy and its views live here too.
+Every picture of a browser page. A stored picture of the window (`shot`) is DevTools' capture from outside, with no clip, so the page cannot notice it; a part is cut from it, what must not show is painted over it (`boxesShowing` finds where a text shows, from outside) and it is resized on this computer, never in the page. The live picture (`livePicture`) is DevTools' screencast, sent when the screen changes. Only a picture beyond the window (`fullPage`) is taken by Playwright, the caret left as it is. The browser driver, a frame's drawing read from outside, and opening the Drawable copy and its views live here too.
 
-Public names: `boxesShowing`, `BrowserDriver`, `completeCopy`, `exposeClosedRoots`, `livePicture`, `openCopy`, `otherSizes`, `pageVariants`, `PictureBox`, `shot`, `sizesLine`, `tryVariants`, `watchPictures`, `windowOf`.
+Public names: `boxesShowing`, `BrowserDriver`, `exposeClosedRoots`, `frameDrawing`, `livePicture`, `openCopy`, `otherSizes`, `pageVariants`, `PictureBox`, `shot`, `sizesLine`, `tryVariants`, `watchPictures`, `windowOf`.
 
 Never by hand: `page.screenshot(`, `Page.captureScreenshot`, `Page.startScreencast`.
 

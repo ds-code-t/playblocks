@@ -1,19 +1,22 @@
-// The DevTools session PlayBlocks reads a page through from outside: one for each page, opened
-// when first asked for and kept while the page lives. Nothing of it runs in the tab, and it holds
-// no emulation of its own, so what it reads is the page as the screen shows it.
-import type { CDPSession, Page } from '@playwright/test';
+// The DevTools session PlayBlocks reads a page through from outside: one for each page (and each
+// frame of another process), opened when first asked for and kept while it lives, never closed by a
+// read: closing a DevTools session takes the page's virtual passkey devices with it. Nothing of it
+// runs in the tab, and it holds no emulation of its own, so what it reads is the page as the screen
+// shows it.
+import type { CDPSession, Frame, Page } from '@playwright/test';
 
-const sessions = new WeakMap<Page, Promise<CDPSession | undefined>>();
+const sessions = new WeakMap<Page | Frame, Promise<CDPSession | undefined>>();
 
-/** The page's DevTools session, or undefined in a browser that has none (Firefox, WebKit). */
-export function outside(page: Page): Promise<CDPSession | undefined> {
-  let s = sessions.get(page);
+/**
+ * The DevTools session of a page, or of a frame in a process of its own; undefined in a browser that
+ * has none (Firefox, WebKit) and for a frame in its page's process (the page's session reads it).
+ */
+export function outside(target: Page | Frame): Promise<CDPSession | undefined> {
+  let s = sessions.get(target);
   if (!s) {
-    s = page
-      .context()
-      .newCDPSession(page)
-      .catch(() => undefined);
-    sessions.set(page, s);
+    const context = 'context' in target ? target.context() : target.page().context();
+    s = context.newCDPSession(target).catch(() => undefined);
+    sessions.set(target, s);
   }
   return s;
 }

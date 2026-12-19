@@ -1,4 +1,4 @@
-// The frozen-page check as a sentence: explicit, compared by meaning;
+// The Frozen Page check as a sentence: explicit, compared by meaning;
 // the first run saves the page. Steps nested under it run when it holds.
 import { expect } from '@playwright/test';
 import { pb, resolve, test } from 'playblocks';

@@ -116,7 +116,7 @@ Fixes: a project's own state can be defined (the audit's defect 4).
 
 ### Phase 5. One stored tree (L; lane B; calls 14 and 15)
 
-- **5a. The Drawable copy comes from the outside read**, with assets from the browser's cache, so the app's server gets no second request. Goes: the in-page freeze (`src/steps/frozen.ts`, 657 lines) and its format; the complete copy as a second format. Picture mode, frozen checks and clips read the one copy.
+- **5a. The Drawable copy comes from the outside read**, with assets from the browser's cache, so the app's server gets no second request. Goes: the in-page freeze (the steps module's `frozen.ts`, 657 lines) and its format; the complete copy as a second format. Picture mode, frozen checks and clips read the one copy.
 - **5b. One "same element" and one "how alike"** for screen blocks, clips and frozen checks (`src/snapshot/same.ts` and one comparison). Goes: their three own comparisons.
 - **5c. Frames are kept as changes**, keyed by the live element, with boxes relative to the parent and a keyframe on navigation. Refs live as long as the element. Goes: refs numbered again in each snapshot, 50 whole files per session, the outline diff by ref (measured there: 44 KB after a scroll that changes 5 nodes).
 

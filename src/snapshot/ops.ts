@@ -18,7 +18,6 @@ import {
   parseQuery,
   select,
 } from '../select/index.ts';
-import { type FrozenLike, fromFrozen } from './frozen.ts';
 import { parseBox, Snapshot } from './snapshot.ts';
 import { viewerHtml } from './viewer.ts';
 
@@ -27,15 +26,14 @@ export function loadSnapshot(file: string, cwd = process.cwd()): Snapshot {
   let text: string;
   try {
     const bytes = readFileSync(path);
-    // A frozen page (`.page.gz`) reads as a snapshot too: the frozen snapshot.
+    // A stored frame (`frames/<id>.json.gz`) is a snapshot: it reads as one.
     text = (bytes[0] === 0x1f && bytes[1] === 0x8b ? gunzipSync(bytes) : bytes).toString('utf8');
   } catch {
     throw new PbError('E_NOT_FOUND', `no snapshot file ${file}`);
   }
   if (/^\s*</.test(text))
     return new Snapshot({ v: 1, kind: 'browser', viewport: { width: 1280, height: 720 }, html: text });
-  const data = JSON.parse(text) as SnapshotFile | FrozenLike;
-  return new Snapshot('v' in data ? data : fromFrozen(data));
+  return new Snapshot(JSON.parse(text) as SnapshotFile);
 }
 
 const READ = {

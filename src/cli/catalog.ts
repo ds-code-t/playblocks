@@ -67,6 +67,7 @@ export const PREFIX_OWNER: Record<string, string | string[]> = {
   pause: 'workbench',
   make: 'workbench',
   frozen: 'workbench',
+  frames: 'workbench',
   reserved: 'workbench',
   fields: 'workbench',
   launch: 'workbench',

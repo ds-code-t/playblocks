@@ -2,7 +2,20 @@
 // windows, with levels (visible, reachable, hidden), pre-map, queries, and identity.
 // No Playwright and no driver dependency; works offline on saved snapshots.
 export { isSnapshotFile, snapshotData } from './asdata.ts';
-export { fromFrozen } from './frozen.ts';
+export {
+  assetIn,
+  assetName,
+  assetsOf,
+  drawFrame,
+  frameFile,
+  frameOf,
+  packFrame,
+  readFrame,
+  savedFrame,
+  saveFrame,
+  storeAsset,
+  storeFrame,
+} from './frames.ts';
 export { graftHost, graftPage } from './graft.ts';
 export { type Identity, identityOf, reanchor, replay } from './identity.ts';
 export {
@@ -18,6 +31,7 @@ export {
 } from './same.ts';
 export { applyBox, applyPoint, compose, IDENTITY, invert, pictureTransform } from './frame.ts';
 export {
+  type Drawing,
   type NestedFrame,
   type RevealAction,
   type SNode,

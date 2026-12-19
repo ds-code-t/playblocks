@@ -18,3 +18,9 @@ The module is the one pixel source for a browser page, a shared utility (`docs/r
 - `windowOf(page)` says where the window is in the page and how large both are, from outside.
 
 The driver's `picture` and `screenshot`, the step pictures and their masking, screen blocks, clips, the copy's self-check, the failure recording's last seconds and the Workbench's Page tab and magnifier all use it. `shot.test.ts` fails on a `.screenshot(` call, a DevTools capture or a screencast that goes past it, and the module boundary check refuses one in another module.
+
+## A frame's drawing
+
+A page is stored in one way: as a frame, the canonical tree with what a drawing of it needs (`src/snapshot/frames.ts`). The tree keeps every attribute a drawing needs (inline styles, sizes, an SVG's shapes: `src/driver/attributes.ts`, for both readers), and the capture reads the style sheets' text through DevTools once, for the hover rules and for the drawing (`lastSheets`, in the order the document applies them; a sheet in a shadow root or made by a script is left out). `frameDrawing(page, file, sheets)` adds the rest from outside: the pictures and fonts the page shows, read from the browser's own cache (`Page.getResourceContent`, which answers from what the page has loaded; what is not there is left out and draws as nothing), and a picture of each canvas, video and frame in the window, cut from one picture of the window. Nothing scrolls, and nothing runs in the page or asks its server for an image or a font. DevTools' style agent reads a linked style sheet that the server does not let the browser keep again from the server, once per document, the first time any capture reads the sheets.
+
+`openCopy(html)` opens a Drawable copy (`drawFrame`) in a browser; `views.ts` opens it at other window sizes (`otherSizes`) and cuts one component out of it (`oneComponent`).

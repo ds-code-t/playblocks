@@ -33,6 +33,7 @@ import { Templates } from './entries.ts';
 import { writeEvidence } from './evidence.ts';
 import { type History, openHistory } from './logindex.ts';
 import { storePicture } from './shots.ts';
+import { storeAsset, storeFrame } from '../snapshot/index.ts';
 import { RESULTS_DIR } from './model.ts';
 import { titlePathFileIndex, toPosix } from './paths.ts';
 
@@ -381,6 +382,22 @@ export default class PlayBlocksReporter implements Reporter {
         trace = toPosix(relative(dir, a.path));
         continue;
       }
+      // Kept pages (frames) and what their drawings use are stored once per launch, by their content
+      // (frames/<id>.json.gz, assets/<name>); the run log's frame entries name them.
+      if (a.body && a.name.startsWith('frame: ')) {
+        try {
+          storeFrame(this.#dir, a.body);
+        } catch (e) {
+          process.emitWarning(`PlayBlocks kept no page for ${test.title}: ${(e as Error).message}`, {
+            code: 'PLAYBLOCKS_FRAME',
+          });
+        }
+        continue;
+      }
+      if (a.body && a.name.startsWith('asset: ')) {
+        storeAsset(this.#dir, a.name.slice(7), a.body);
+        continue;
+      }
       // Step pictures are stored once per launch, by the hash of their bytes (shots/<id>.jpg).
       if (
         a.path &&
@@ -405,7 +422,7 @@ export default class PlayBlocksReporter implements Reporter {
         } else copyFileSync(a.path, target);
         attachments.push({ name: a.name, file: `attachments/${name}`, type: a.contentType });
       } else if (a.body) {
-        // Attached as bytes (a frozen page, a note): kept as a file like the others.
+        // Attached as bytes (a note): kept as a file like the others.
         const ext = /gzip/.test(a.contentType)
           ? 'gz'
           : /json/.test(a.contentType)
@@ -523,12 +540,6 @@ export default class PlayBlocksReporter implements Reporter {
             msg: this.#mask((e.message ?? e.value ?? 'error').replace(ANSI, '').split('\n')[0]),
             ...(e.stack ? { stack: this.#mask(e.stack.replace(ANSI, '')) } : {}),
           })),
-          frozen: attachments
-            .filter((a) => a.file && a.name.startsWith('frozen: '))
-            .map((a) => ({ name: a.name, file: join(dir, a.file!) })),
-          failureCopy: existsSync(join(dir, 'diagnosis', 'copy.html'))
-            ? join(dir, 'diagnosis', 'copy.html')
-            : undefined,
           watchFile: attachments.find((a) => a.name === 'watch.ndjson' && a.file)?.file
             ? join(dir, attachments.find((a) => a.name === 'watch.ndjson')!.file!)
             : undefined,

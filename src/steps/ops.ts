@@ -407,7 +407,7 @@ const profileLearnOp = defineOp({
     "Learn an app's structure from snapshots of its screens: which attributes are unique and stable, in which environments each was seen (a test ID seen only in dev is unsafe for QA), and its repeating groups and Sections. Written on the app's profile block (profiles/<App>/profile.ts): attributes.trust and attributes.distrust (an ordinary setting; an attribute the person already placed stays where it is), the evidence under learned:, merged with what was learned before",
   tags: { input: ['control'], view: ['full'], on: ['cli', 'mcp', 'gui'], effect: 'write' },
   params: {
-    files: { type: 'strings', required: true, pos: 0, desc: 'snapshot files (JSON, or a frozen page)' },
+    files: { type: 'strings', required: true, pos: 0, desc: 'snapshot files (JSON, or a stored frame)' },
     app: { type: 'string', required: true, desc: 'the app, and its profile folder profiles/<App>/' },
     env: {
       type: 'string',
@@ -976,7 +976,7 @@ export const profileMapOp = defineOp({
   tags: { input: ['control'], view: ['full'], on: ['cli', 'mcp', 'gui'], effect: 'write' },
   params: {
     app: { type: 'string', required: true, pos: 0, desc: 'the app, and its profile folder profiles/<App>/' },
-    files: { type: 'strings', pos: 1, desc: 'snapshot files (JSON, or a frozen page)' },
+    files: { type: 'strings', pos: 1, desc: 'snapshot files (JSON, or a stored frame)' },
     again: { type: 'boolean', desc: 'rerun on the snapshots of the last map and list what changed' },
   },
   async run(i: { app: string; files?: string[]; again?: boolean }, ctx) {

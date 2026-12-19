@@ -234,14 +234,14 @@ export const SETTINGS = {
         label: 'After a hard failure, diagnosis may reach',
         default: 'anything',
         about:
-          "Diagnosis after a hard failure (the test has stopped): anything by default; the complete copy and the composite are read from outside, the failing element's listeners need anything.",
+          "Diagnosis after a hard failure (the test has stopped): anything by default; the page kept as a frame and the composite are read from outside, the failing element's listeners need anything.",
         example: "intrusiveness: { hardFailure: 'outside' }",
       }),
       softFailure: choice(LEVELS, {
         label: 'After a soft failure, diagnosis may reach',
         default: 'outside',
         about:
-          'Diagnosis after a soft failure (the test carries on, and the digging happens on the copy): outside by default.',
+          'Diagnosis after a soft failure (the test carries on, and the digging happens on the page kept at that moment): outside by default.',
         example: "intrusiveness: { softFailure: 'outside' }",
       }),
       agents: choice(LEVELS, {
@@ -265,7 +265,7 @@ export const SETTINGS = {
   },
   hideSecrets: {
     about:
-      "Hide the values of secret-looking fields in the files about a failure (the complete copy, the runner's error-context.md): off by default. Which fields count is defined in profiles: a profile's secretFields list ({ type, autocomplete: [tokens], words: [words in the field's name, label or placeholder], attribute: { name: regex } }) on top of PlayBlocks' own (password, card, one-time code, named secret). Values explicitly marked secret ({{secret:...}}, the value map) are always hidden.",
+      "Hide the values of secret-looking fields in the runner's files about a failure (its error-context.md): off by default; the pages PlayBlocks keeps never hold a password, card number or one-time code. Which fields count is defined in profiles: a profile's secretFields list ({ type, autocomplete: [tokens], words: [words in the field's name, label or placeholder], attribute: { name: regex } }) on top of PlayBlocks' own (password, card, one-time code, named secret). Values explicitly marked secret ({{secret:...}}, the value map) are always hidden.",
     example: 'hideSecrets: true',
     group: 'Intrusiveness and diagnosis',
     value: flag({
@@ -275,22 +275,12 @@ export const SETTINGS = {
   },
   failureDiagnosis: {
     about:
-      "Failure diagnosis: when a test fails, explain it from the complete offline copy of the page (every frame and shadow root, typed values, no scripts) and the composite at that moment, with each element's level and why, kept in its diagnosis: on (default, 3 s budget), off, or { budgetMs, cut } (cut: containers with more children are copied as plain markup). Chromium pages; built from outside, so the page cannot see it.",
-    example: 'failureDiagnosis: { budgetMs: 5000 }',
+      "Failure diagnosis: when a test fails, explain it from the page at that moment, while it is still open: the page kept as a frame of the run record (its tree, style sheets and pictures, read from outside, so the page cannot see it; its Drawable copy is checked against the window's picture and opened at other window sizes for an element that is not seen), the composite with each element's level and why, and the full accessibility tree, in its diagnosis; a soft failure keeps its frame too. On (default) or off.",
+    example: "failureDiagnosis: 'off'",
     group: 'Intrusiveness and diagnosis',
-    value: either([choice(['on', 'off']), parts({ budgetMs: num(), cut: num() }, { whole: true })], {
-      label: 'Failure diagnosis: explain a failure from the complete copy of the page',
+    value: choice(['on', 'off'], {
+      label: 'Failure diagnosis: explain a failure from the page at that moment',
       default: 'on',
-    }),
-  },
-  completeCopy: {
-    about:
-      "When the complete copy of the page is kept (the heavy level of capture: the page itself, every frame and shadow root, styles and pictures packed in, scripts removed, so it can be opened and asked questions later): failure (default), steps (also with every step picture, as 'copy: <step>'), never. Whatever it is set to, a test keeps deltas between steps, a frozen page before each step on an element (the 'freeze page' row), and a composite when something notable appears and at a failure (failureDiagnosis).",
-    example: "completeCopy: 'steps'",
-    group: 'Intrusiveness and diagnosis',
-    value: choice(['failure', 'steps', 'never'], {
-      label: 'Keep the complete copy of the page (the heavy capture) on',
-      default: 'failure',
     }),
   },
   audit: {
@@ -728,7 +718,7 @@ export const SETTINGS = {
   },
   whenever: {
     about:
-      "Switch named whenever rows for this block and what is inside it: name: 'off' switches one off (PlayBlocks' default rows: screenshot after each page interaction, freeze page before each element action, loop limit; or a row from above, named by its line), name: 'on' switches on a default that is off by default (accessibility snapshot, audit snapshot, wait for loading, pause). Whenever rows themselves are whenever lines, never settings.",
+      "Switch named whenever rows for this block and what is inside it: name: 'off' switches one off (PlayBlocks' default rows: screenshot after each page interaction, keep page before each element action, loop limit; or a row from above, named by its line), name: 'on' switches on a default that is off by default (accessibility snapshot, audit snapshot, wait for loading, pause). Whenever rows themselves are whenever lines, never settings.",
     example: "whenever: { screenshot: 'off' }",
     value: named(choice(['on', 'off'])),
   },

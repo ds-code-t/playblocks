@@ -10,6 +10,12 @@ Composite snapshot engine (no Playwright, no drivers; offline). Input is a snaps
 
 CLI: `playblocks snapshot query|outline|node|replay`.
 
+## Frames: the one way a page is stored
+
+`frames.ts`. A frame is the canonical tree at a moment with its `drawing` (the style sheets, the pictures and fonts the page shows, and a picture of each canvas, video and frame in the window, each an asset's name), read from outside at the same moment. `frameOf(file, drawing)` keeps the tree's facts and drops the capture's own notes and times, so the same page twice is the same frame; `packFrame` gives its bytes and id. A store is a folder: `frames/<id>.json.gz`, each frame once, and `assets/<name>`, each asset once by its content. A run's launch folder is one (the reporter stores what the steps attach); so is each page a person saves on purpose (a Frozen Page check under `frozen/<name>/`, a clip's last page), with `saveFrame` and `savedFrame`. Every frame is checked as it is packed, stored and read: the canonical tree (refs on its elements, no scripts, no shadow roots of its own) and asset names, nothing else, so a store has no place for a second form of a page (`frames.test.ts`). A stored frame is a snapshot: `loadSnapshot` reads one.
+
+`drawFrame(frame, asset)` is the Drawable copy, a view: a page without scripts written from a frame, its sheets in its head and every picture and font inlined, typed values, ticks and choices written as the fields' values, a canvas, video or frame shown as its picture. Picture mode, the Run view, a failure's diagnosis, its self-check and its other window sizes draw it when they ask; it is never stored.
+
 - `snapshotBackend(snap, { screenshot, cwd })` runs `select` queries on a snapshot: CSS, XPath 1 (built in) and XPath 3 (optional `fontoxpath`, picked by syntax; `xpath1=`/`xpath3=` force one), role, text, descriptions, colours (`fg~`, `bg~`, CIEDE2000), and picture operands when a screenshot is given. Ops: `select`, `select.parse`, `select.format`.
 - `snapshotData()` (the page as data) gives each element its tag and its own attributes (`attributes`, without PlayBlocks' `data-pb-*` capture marks), so a step can read any attribute: `{{page: elements[name="Top"].attributes.title}}`.
 

@@ -63,7 +63,7 @@ const BROWSER_WAYS: Record<StepAction['verb'], Way> = {
   clock: 'page',
   passkey: 'outside',
   browser: 'outside',
-  frozen: () => sourceLevel('frozen-page'),
+  frozen: () => sourceLevel('frame-drawing'),
   clip: 'outside',
   download: 'outside',
   end: 'outside',

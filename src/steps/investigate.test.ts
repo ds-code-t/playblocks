@@ -4,9 +4,9 @@ import { investigationOf } from './investigate.ts';
 
 test('needs investigation: only when no known cause explains it, sources disagree, or something was not checked', () => {
   assert.equal(investigationOf(['nothing matches the "Svae" Button; did you mean "Save"?']), undefined);
-  const odd = investigationOf(['Test timeout of 30000ms exceeded.'], [], ['diagnosis/copy.html']);
+  const odd = investigationOf(['Test timeout of 30000ms exceeded.'], [], ['diagnosis/snapshot.json']);
   assert.deepEqual(odd?.why, ['no known cause explains this failure']);
-  assert.deepEqual(odd?.evidence, ['diagnosis/copy.html']);
+  assert.deepEqual(odd?.evidence, ['diagnosis/snapshot.json']);
   const disagree = investigationOf(
     ['the "Save" Button is covered'],
     [

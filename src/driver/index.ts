@@ -1,4 +1,5 @@
 // The driver interface shared by every target, and the in-page capture script.
+export { DROPPED_ATTRIBUTE, WHOLE_ATTRIBUTE } from './attributes.ts';
 export { type CaptureOptions, type CaptureResult, capturePage, imageBackdrops } from './capture.ts';
 export {
   ACTION_NAMES,

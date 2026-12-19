@@ -2,8 +2,9 @@
 // run's timeline kept as plain data in the project (clips/<name>/clip.json and its pictures), so it
 // is in Git, editable, and runs without PlayBlocks' stores. A clip becomes a step in later tests:
 // `check the clip "Checkout" at least 80% alike` compares the screen now with the clip's last frame,
-// by structure (the page's controls and key text, as a frozen page compares them) and by picture
-// (its perceptual hash and colours), and says how alike, in parts. The clip also keeps what was
+// by structure (the page's controls and key text, as a Frozen Page check compares them) and by
+// picture (its perceptual hash and colours), and says how alike, in parts. The clip keeps the run's
+// last page within the stretch as a frame (a store of its own, clips/<name>/page/), and what was
 // entered and what changed on the way, to show how the screen was reached.
 import {
   copyFileSync,
@@ -14,13 +15,13 @@ import {
   statSync,
   writeFileSync,
 } from 'node:fs';
-import { gunzipSync } from 'node:zlib';
 import { join, resolve } from 'node:path';
 import { shot } from '../driver-browser/index.ts';
 import { decodePicture, dhash, gridOf, hamming, palette, paletteCloseness } from '../records/index.ts';
 import { PbError } from '../registry/index.ts';
 import { log, type LogOptions } from './outcome.ts';
-import { freezePage, likeness, type PageItem } from './frozen.ts';
+import { assetIn, readFrame, saveFrame, savedFrame, frameFile } from '../snapshot/index.ts';
+import { likeness, type PageItem, pageItems, takeFrame } from './frames.ts';
 
 const CLIPS_DIR = 'clips';
 
@@ -33,8 +34,6 @@ export interface Clip {
   /** Default closeness for the check (0 to 1). */
   closeness: number;
   frames: { t: number; st?: number; file: string; ph?: string; pal?: string }[];
-  /** The page's meaning at the clip's last frame (controls and key text), when the run kept it. */
-  items?: PageItem[];
   /** What happened on the way: input and changes, with their times. */
   marks: { t: number; k: string; msg: string }[];
 }
@@ -87,7 +86,7 @@ export function makeClip(
   cwd: string,
   ref: string,
   o: { name: string; from?: number; to?: number; closeness?: number; version?: string },
-): { dir: string; frames: number; items: number; marks: number } {
+): { dir: string; frames: number; page: boolean; marks: number } {
   const { dir, launch, record } = findRun(cwd, ref);
   const flipFile = join(dir, 'flip.json');
   if (!existsSync(flipFile))
@@ -124,17 +123,17 @@ export function makeClip(
       ...(ph.get(f.img) ?? {}),
     };
   });
-  // The page's meaning at the clip's end: the last frozen page the run kept within the stretch.
-  let items: PageItem[] | undefined;
-  for (const a of [...((record.attachments ?? []) as { name: string; file?: string }[])].reverse()) {
-    if (!a.name.startsWith('frozen: ') || !a.file) continue;
+  // The page at the clip's end: the last frame the run kept within the stretch, saved with the clip.
+  const lastFrame = [...log]
+    .reverse()
+    .find((e) => e.k === 'frame' && e.st !== undefined && e.st >= from && e.st <= to && e.ref?.[0]);
+  let page = false;
+  if (lastFrame) {
+    const store = join(dir, '..');
+    const id = String(lastFrame.ref[0]).replace(/^frame:/, '');
     try {
-      const raw = readFileSync(join(dir, a.file));
-      const page = JSON.parse((raw[0] === 0x1f ? gunzipSync(raw) : raw).toString('utf8'));
-      if (Array.isArray(page.items)) {
-        items = page.items;
-        break;
-      }
+      saveFrame(join(out, 'page'), readFrame(frameFile(store, id)), (n) => assetIn(store, n));
+      page = true;
     } catch {}
   }
   const marks = log
@@ -148,16 +147,16 @@ export function makeClip(
     made: new Date().toISOString(),
     closeness: o.closeness ?? 0.8,
     frames: clipFrames,
-    ...(items ? { items } : {}),
     marks,
   };
   writeFileSync(join(out, 'clip.json'), `${JSON.stringify(clip, null, 2)}\n`);
-  return { dir: out, frames: clipFrames.length, items: items?.length ?? 0, marks: marks.length };
+  return { dir: out, frames: clipFrames.length, page, marks: marks.length };
 }
 
-/** How alike the screen now is to a clip's last frame, in parts (0 to 1). */
+/** How alike the screen now is to a clip's last picture and its saved page, in parts (0 to 1). */
 export function clipScore(
   clip: Clip,
+  saved: PageItem[] | undefined,
   now: { items?: PageItem[]; ph?: string; pal?: string },
 ): { score: number; structure?: number; picture?: number; missing: string[]; added: string[] } {
   const last = clip.frames.at(-1);
@@ -166,7 +165,7 @@ export function clipScore(
     const byHash = 1 - hamming(last.ph, now.ph) / 64;
     picture = last.pal && now.pal ? (byHash + paletteCloseness(last.pal, now.pal)) / 2 : byHash;
   }
-  const l = clip.items && now.items ? likeness(clip.items, now.items) : undefined;
+  const l = saved && now.items ? likeness(saved, now.items) : undefined;
   const structure = l?.score;
   const score =
     structure !== undefined && picture !== undefined
@@ -193,9 +192,14 @@ export async function checkClip(
       const { pageInFocus } = await import('./run.ts');
       const page = pageInFocus();
       if (!page) throw new PbError('E_STATE', 'checking a clip needs a page');
-      const items = clip.items ? (await freezePage(page)).items : undefined;
+      const saved = savedFrame(join(clipDir(name, cwd), 'page'));
+      const items = saved ? pageItems((await takeFrame(page)).frame) : undefined;
       const pic = decodePicture(await shot(page, { type: 'png', timeout: 3000 }));
-      const r = clipScore(clip, { items, ph: dhash(gridOf(pic)), pal: palette(pic) });
+      const r = clipScore(clip, saved && pageItems(saved), {
+        items,
+        ph: dhash(gridOf(pic)),
+        pal: palette(pic),
+      });
       const parts = [
         r.structure !== undefined ? `structure ${Math.round(r.structure * 100)}%` : undefined,
         r.picture !== undefined ? `picture ${Math.round(r.picture * 100)}%` : undefined,

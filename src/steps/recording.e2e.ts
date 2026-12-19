@@ -76,8 +76,8 @@ async function run(t: test.TestContext, level: string) {
 }
 
 test('the failure recording: off by default, light, full, and raised by one step', async (t) => {
-  // Off: no recording; a failed test keeps only the complete copy and the composite (setting
-  // failureDiagnosis, on by default), and a passing test keeps nothing.
+  // Off: no recording; a failed test keeps only the page at the failure (a frame of the run record)
+  // and the composite (setting failureDiagnosis, on by default), and a passing test keeps nothing.
   {
     const dir = await run(t, 'off');
     const recs = records(dir);
@@ -85,7 +85,6 @@ test('the failure recording: off by default, light, full, and raised by one step
     const failed = recs.find((r) => r.title === 'fails')!;
     assert.deepEqual(readdirSync(join(failed.dir, 'diagnosis')).sort(), [
       'ax.json',
-      'copy.html',
       'snapshot.json',
       'viewer.html',
     ]);
@@ -99,7 +98,10 @@ test('the failure recording: off by default, light, full, and raised by one step
     );
     assert.ok(inv, 'a needs-investigation marker');
     assert.match(readFileSync(join(failed.dir, inv.file), 'utf8'), /"needed": true/);
-    assert.match(readFileSync(join(failed.dir, 'diagnosis', 'copy.html'), 'utf8'), /data-pb-copy="complete"/);
+    assert.match(
+      readFileSync(join(failed.dir, att.file), 'utf8'),
+      /kept as frame [0-9a-f]{12} of the run record/,
+    );
     assertAxTree(join(failed.dir, 'diagnosis'));
   }
   // Light: slow work and the accessibility view, no screen, no trace; nothing kept for the passing test.
@@ -109,14 +111,7 @@ test('the failure recording: off by default, light, full, and raised by one step
     assert.ok(!existsSync(join(recs.find((r) => r.title === 'passes')!.dir, 'diagnosis')));
     const failed = recs.find((r) => r.title === 'fails')!;
     const files = readdirSync(join(failed.dir, 'diagnosis')).sort();
-    assert.deepEqual(files, [
-      'aria.yaml',
-      'ax.json',
-      'copy.html',
-      'slow-work.json',
-      'snapshot.json',
-      'viewer.html',
-    ]);
+    assert.deepEqual(files, ['aria.yaml', 'ax.json', 'slow-work.json', 'snapshot.json', 'viewer.html']);
     assertAxTree(join(failed.dir, 'diagnosis'));
     assert.match(readFileSync(join(failed.dir, 'diagnosis', 'aria.yaml'), 'utf8'), /button "Slow"/);
     const slow = JSON.parse(readFileSync(join(failed.dir, 'diagnosis', 'slow-work.json'), 'utf8'));

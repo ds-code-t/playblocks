@@ -370,14 +370,14 @@ test('s', async () => {
   // A step without options gains them; removing the only setting removes the options.
   const one = parseSpec(`await pb('click the "A" Button');\n`);
   (one.blocks[0] as Extract<Block, { kind: 'step' }>).settings = {
-    whenever: { 'freeze page': 'off' },
+    whenever: { 'keep page': 'off' },
   };
   assert.equal(
     emitSpec(one).trimStart(),
-    `await pb('click the "A" Button', { profile: { whenever: { 'freeze page': 'off' } } });\n`,
+    `await pb('click the "A" Button', { profile: { whenever: { 'keep page': 'off' } } });\n`,
   );
   const two = parseSpec(
-    `await pb('click the "A" Button', { profile: { whenever: { 'freeze page': 'off' } } });\n`,
+    `await pb('click the "A" Button', { profile: { whenever: { 'keep page': 'off' } } });\n`,
   );
   (two.blocks[0] as Extract<Block, { kind: 'step' }>).settings = {};
   assert.equal(emitSpec(two).trimStart(), `await pb('click the "A" Button');\n`);

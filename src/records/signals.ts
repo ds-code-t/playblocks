@@ -253,7 +253,7 @@ export function scanLog(signals: Record<string, SignalDef>, entries: Entry[], sc
   return out;
 }
 
-/** Text matches over the text a person saw at each step (from frozen pages or OCR of patches). */
+/** Text matches over the text a person saw at each step (from the pages kept before steps, or OCR of patches). */
 export function scanText(
   signals: Record<string, SignalDef>,
   texts: { st?: number; at?: string; img?: string; text: string; t?: number }[],

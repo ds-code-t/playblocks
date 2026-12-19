@@ -30,7 +30,7 @@ export type HooksPatch = Partial<Record<HookMoment, Record<string, HookItem | 'o
 /** PlayBlocks' default whenever rows on the moments, each named; the off ones are switched on by name. */
 export const DEFAULT_HOOKS: Hooks = {
   beforePhrase: {
-    'freeze page': { do: 'freeze page', when: { kinds: ['element'] } },
+    'keep page': { do: 'keep page', when: { kinds: ['element'] } },
     'wait for loading': { do: 'wait for loading', off: true },
   },
   afterPhrase: { screenshot: { do: 'screenshot', when: { kinds: ['page'] } } },
@@ -134,9 +134,10 @@ export const DEFAULT_ROWS: Record<string, { about: string; example: string }> = 
       'A screenshot after each page interaction (a phrase that navigates, clicks or types), captioned "after: <phrase>". On by default.',
     example: "whenever: { screenshot: 'off' }",
   },
-  'freeze page': {
-    about: 'A frozen copy of the page before each element action, for picture mode. On by default.',
-    example: "whenever: { 'freeze page': 'off' }",
+  'keep page': {
+    about:
+      'The page before each element action, kept in the run record as a frame (its tree, and the style sheets and pictures a drawing of it needs, all read from outside the page), for picture mode and the Run view. On by default.',
+    example: "whenever: { 'keep page': 'off' }",
   },
   'loop limit': {
     about:

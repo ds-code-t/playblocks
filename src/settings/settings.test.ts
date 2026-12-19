@@ -197,23 +197,23 @@ test('the launch block: master, then PLAYBLOCKS_ variables, then the Workbench; 
 
 test("whenever rows are switched by name: PlayBlocks' defaults on or off, a default that is off by default switched on", () => {
   const d = SETTINGS_DEFAULTS.hooks;
-  assert.ok(d.afterPhrase?.screenshot && d.beforePhrase?.['freeze page']);
+  assert.ok(d.afterPhrase?.screenshot && d.beforePhrase?.['keep page']);
   const names = (h: ReturnType<typeof rowsInForce>['hooks']) =>
     Object.values(h)
       .flatMap((m) => Object.keys(m ?? {}))
       .sort();
   withScope('test', 'rows', () => {
-    assert.deepEqual(names(rowsInForce(settingsWithSources().settings).hooks), ['freeze page', 'screenshot']);
+    assert.deepEqual(names(rowsInForce(settingsWithSources().settings).hooks), ['keep page', 'screenshot']);
     assert.deepEqual(Object.keys(rowsInForce(settingsWithSources().settings).triggers), ['loop limit']);
-    profile({ whenever: { 'accessibility snapshot': 'on', 'freeze page': 'off', 'loop limit': 'off' } });
+    profile({ whenever: { 'accessibility snapshot': 'on', 'keep page': 'off', 'loop limit': 'off' } });
     const r = rowsInForce(settingsWithSources().settings);
     assert.deepEqual(names(r.hooks), ['accessibility snapshot', 'screenshot']);
     assert.deepEqual(Object.keys(r.triggers), []);
     withScope('step', 'a', () => {
-      profile({ whenever: { 'freeze page': 'on' } });
+      profile({ whenever: { 'keep page': 'on' } });
       assert.deepEqual(names(rowsInForce(settingsWithSources().settings).hooks), [
         'accessibility snapshot',
-        'freeze page',
+        'keep page',
         'screenshot',
       ]);
     });

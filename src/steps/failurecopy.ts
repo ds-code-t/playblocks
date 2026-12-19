@@ -1,13 +1,14 @@
-// Explaining a failure with the complete copy: when a test fails, while its
-// page is still open, PlayBlocks keeps the complete offline copy of the page and the
-// composite snapshot at that moment, with every node's level and the reason, in the test's
-// diagnosis. On by default with a time budget (setting `failureDiagnosis`). The copy is built from
-// outside (principle 19), and so is the composite wherever DevTools can read the page; values in
-// secret fields and masked values never leave.
+// Explaining a failure from the page at that moment: when a test fails, while its page is still
+// open, PlayBlocks keeps the page as a frame of the run record (its tree and what a drawing of it
+// needs, the one way a page is stored) and the composite snapshot read for it, with every node's
+// level and the reason, in the test's diagnosis. On by default (setting `failureDiagnosis`). Both
+// come from one read from outside (principle 19) wherever DevTools can read the page; values in
+// secret fields and masked values never leave. The Drawable copy of the frame (a view) is checked
+// against the window's picture, and opened at other window sizes for an element that is not seen.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Page, TestInfo } from '@playwright/test';
-import { BrowserDriver, completeCopy, otherSizes, sizesLine } from '../driver-browser/index.ts';
+import { BrowserDriver, frameDrawing, otherSizes, sizesLine } from '../driver-browser/index.ts';
 import {
   isSecretFieldBy,
   SECRET_FIELD_DEFAULTS,
@@ -16,10 +17,12 @@ import {
 } from '../driver/index.ts';
 import { profileSections } from './profiles.ts';
 import {
+  drawFrame,
   type Evidence,
   evidence,
   evidenceLine,
   focusOf,
+  frameOf,
   query,
   RECIPES,
   Snapshot,
@@ -34,6 +37,7 @@ import { getTestScope } from '../data/index.ts';
 import { currentSettings, reachOf } from '../settings/index.ts';
 import { fullAxTree } from './axtree.ts';
 import { checkCopy } from './copycheck.ts';
+import { keepFrame } from './frames.ts';
 
 const lines = new WeakMap<TestInfo, string[]>();
 const failedTarget = new WeakMap<TestInfo, string>();
@@ -44,67 +48,55 @@ export function noteFailedTarget(ti: TestInfo | undefined, description: string):
 }
 const found = new WeakMap<TestInfo, { evidence: Evidence[]; files: string[] }>();
 
-/** The evidence the copy found for the elements a failure names, and where it was kept. */
+/** The evidence the diagnosis found for the elements a failure names, and where it was kept. */
 export function failureEvidence(ti: TestInfo): { evidence: Evidence[]; files: string[] } {
   return found.get(ti) ?? { evidence: [], files: [] };
 }
 
-/** The copy's settings: off, on (3 s budget), or a budget and a cut. */
-export function failureCopyOf(v: unknown): { on: boolean; budgetMs: number; cut: number } {
-  if (v === 'off' || v === false) return { on: false, budgetMs: 0, cut: 0 };
-  const o = (typeof v === 'object' && v ? v : {}) as { budgetMs?: number; cut?: number };
-  return { on: true, budgetMs: o.budgetMs ?? 3000, cut: o.cut ?? 500 };
+/** Whether a failure is explained (setting failureDiagnosis). */
+function diagnosisOn(v: unknown): boolean {
+  return v !== 'off';
 }
 
 /**
- * The composite of the page at a failure, within the level in force for that moment's diagnosis:
- * read from outside, and in the page only where that level reaches page (a browser without DevTools,
- * print emulation, a DOMSnapshot that failed); below it there is none, and the error says why.
+ * The composite of the page at a failure, and the style sheets the same read found (for the
+ * frame's drawing), within the level in force for that moment's diagnosis: read from outside, and
+ * in the page only where that level reaches page (a browser without DevTools, print emulation, a
+ * DOMSnapshot that failed); below it there is none, and the error says why.
  */
-export function compositeAt(page: Page, reach: Reach, canvasText = false): Promise<SnapshotFile> {
-  return new BrowserDriver(page).snapshot(RECIPES.failure, { reach, canvasText });
+export async function compositeAt(
+  page: Page,
+  reach: Reach,
+  canvasText = false,
+): Promise<{ file: SnapshotFile; sheets: string[] }> {
+  const driver = new BrowserDriver(page);
+  const file = await driver.snapshot(RECIPES.failure, { reach, canvasText });
+  return { file, sheets: driver.lastSheets };
 }
 
-/** At the end of a failed test, while the page is open: the copy and the composite. Never throws. */
+/** The page at a failure as a frame of the run record: kept, and given back to be drawn. */
+async function keepFailureFrame(
+  ti: TestInfo,
+  page: Page,
+  at: { file: SnapshotFile; sheets: string[] },
+  name: string,
+): Promise<{ id: string; frame: SnapshotFile; assets: Map<string, Buffer> }> {
+  const t0 = performance.now();
+  const { drawing, assets } = await frameDrawing(page, at.file, at.sheets);
+  const frame = frameOf({ ...at.file, html: maskText(at.file.html) }, drawing);
+  const id = await keepFrame(ti, { frame, assets, ms: Math.round(performance.now() - t0) }, { name });
+  return { id, frame, assets };
+}
+
+/** At the end of a failed test, while the page is open: its frame and its composite. Never throws. */
 export async function keepFailureCopy(ti: TestInfo, page: Page | undefined): Promise<void> {
   if (ti.status === ti.expectedStatus || !page || page.isClosed?.()) return;
-  const want = failureCopyOf(currentSettings(getTestScope(ti)).failureDiagnosis);
-  if (!want.on) return;
+  if (!diagnosisOn(currentSettings(getTestScope(ti)).failureDiagnosis)) return;
   const out: string[] = [];
   const kept = { evidence: [] as Evidence[], files: [] as string[] };
   found.set(ti, kept);
   const dir = ti.outputPath('diagnosis');
   mkdirSync(dir, { recursive: true });
-  let copyHtml: string | undefined;
-  try {
-    const copy = await completeCopy(page, {
-      budgetMs: want.budgetMs,
-      cut: want.cut,
-      secretFields: secretFieldsOf(ti),
-    });
-    copyHtml = copy.html;
-    if (copy.html) {
-      // The self-check: the copy drawn again beside the live viewport; marked when they differ.
-      const checked = await checkCopy(page, copy.html).catch(() => ({ html: copy.html!, check: undefined }));
-      copy.html = checked.html;
-      copyHtml = checked.html;
-      const f = join(dir, 'copy.html');
-      writeFileSync(f, maskText(copy.html));
-      kept.files.push('diagnosis/copy.html');
-      await ti
-        .attach('diagnosis: complete copy', { path: f, contentType: 'text/html' })
-        .catch(() => undefined);
-      out.push(
-        `- The complete copy of the page (every frame and shadow root, typed values, no scripts; ${copy.frames} frame(s), ${copy.shadows} shadow root(s), ${copy.ms} ms${copy.note ? `; ${copy.note}` : ''}): \`diagnosis/copy.html\``,
-      );
-      if (checked.check && !checked.check.reliable)
-        out.push(
-          `- The copy differs from what was on screen in ${Math.round(checked.check.differs * 100)}% of the viewport: its positions and pictures are not reliable (the composite's are)`,
-        );
-    } else out.push(`- No complete copy: ${copy.note}`);
-  } catch (e) {
-    out.push(`- No complete copy: ${(e as Error).message.split('\n')[0]}`);
-  }
   // The full accessibility tree, read by DevTools from outside.
   try {
     const ax = await fullAxTree(page);
@@ -119,11 +111,28 @@ export async function keepFailureCopy(ti: TestInfo, page: Page | undefined): Pro
   } catch {}
   // The level of the test that failed (this runs after its body, outside its scope).
   try {
-    const file = await compositeAt(
+    const at = await compositeAt(
       page,
       reachOf('hardFailure', getTestScope(ti)),
       currentSettings(getTestScope(ti)).canvasText,
     );
+    const file = at.file;
+    // The page as a frame of the run record, and its Drawable copy checked against the window.
+    let drawn: string | undefined;
+    try {
+      const fr = await keepFailureFrame(ti, page, at, 'the page at the failure');
+      drawn = drawFrame(fr.frame, (n) => fr.assets.get(n));
+      out.push(
+        `- The page at the failure, kept as frame ${fr.id} of the run record (its tree, style sheets and pictures; no scripts): \`playblocks frames.page --launch <launch> --frame ${fr.id}\` draws it`,
+      );
+      const check = await checkCopy(page, drawn).catch(() => undefined);
+      if (check && !check.reliable)
+        out.push(
+          `- Its drawing differs from what was on screen in ${Math.round(check.differs * 100)}% of the window: its positions and pictures are not reliable (the composite's are)`,
+        );
+    } catch (e) {
+      out.push(`- No frame of the page: ${(e as Error).message.split('\n')[0]}`);
+    }
     const f = join(dir, 'snapshot.json');
     writeFileSync(f, maskText(JSON.stringify(file)));
     kept.files.push('diagnosis/snapshot.json');
@@ -176,24 +185,24 @@ export async function keepFailureCopy(ti: TestInfo, page: Page | undefined): Pro
       out.push(
         `- ${r} (${ev.role} "${ev.name}"): ${ev.level}${evidenceLine(ev) ? `; ${evidenceLine(ev)}` : ''}`,
       );
-      // Other sizes, on the copy: is it seen in a wider or narrower window? One element, a
-      // short budget; the live page is not touched.
-      // Only when the page's styles change with the window's width (a cheap look at the copy).
+      // Other sizes, on the page's drawing: is it seen in a wider or narrower window? One element,
+      // a short budget; the live page is not touched. Only when the page's styles change with the
+      // window's width (a cheap look at the drawing).
       if (
         !sized &&
         ev.level !== 'visible' &&
-        copyHtml &&
+        drawn &&
         ev.name &&
-        /@media[^{]*\b(?:min|max)-width|\bwidth\s*[<>]/.test(copyHtml)
+        /@media[^{]*\b(?:min|max)-width|\bwidth\s*[<>]/.test(drawn)
       ) {
         sized = true;
         const browser = page.context().browser() ?? undefined;
         const q = `role=${ev.role}[name="${ev.name.replace(/"/g, '')}"]`;
         const views = await Promise.race([
-          otherSizes(copyHtml, q, { browser }).then((x) => x.views),
+          otherSizes(drawn, q, { browser }).then((x) => x.views),
           new Promise<undefined>((done) => setTimeout(() => done(undefined), 2500)),
         ]).catch(() => undefined);
-        if (views) out.push(`  - at other sizes, on the copy: ${sizesLine(views)}`);
+        if (views) out.push(`  - at other sizes, on its drawing: ${sizesLine(views)}`);
       }
     }
   } catch (e) {
@@ -202,7 +211,7 @@ export async function keepFailureCopy(ti: TestInfo, page: Page | undefined): Pro
   lines.set(ti, out);
 }
 
-/** The lines the copy adds to diagnosis.md. */
+/** The lines the page at the failure adds to diagnosis.md. */
 export function failureCopyLines(ti: TestInfo): string[] {
   const l = lines.get(ti);
   return l?.length ? ['', '### The page at the failure', '', ...l, ''] : [];
@@ -211,42 +220,29 @@ export function failureCopyLines(ti: TestInfo): string[] {
 const softCount = new WeakMap<TestInfo, number>();
 
 /**
- * A soft failure (the test carries on): the diagnosis digs on the offline copy at that moment, never
- * live. The complete copy and the composite are kept, within the level in force after a soft
- * failure; where the page cannot be read at that level the run log says why there is none.
- * Kept in diagnosis/soft-<n>/. Never throws.
+ * A soft failure (the test carries on): any digging happens on the page as it was at that moment,
+ * never live. The page is kept as a frame of the run record, within the level in force after a soft
+ * failure; where the page cannot be read at that level the run log says why there is none. Gives
+ * the frame's id. Never throws.
  */
 export async function keepSoftCopy(
   ti: TestInfo | undefined,
   page: Page | undefined,
 ): Promise<string | undefined> {
   if (!ti || !page || page.isClosed?.() || typeof page.evaluate !== 'function') return undefined;
-  const want = failureCopyOf(currentSettings().failureDiagnosis);
-  if (!want.on) return undefined;
+  if (!diagnosisOn(currentSettings().failureDiagnosis)) return undefined;
   const n = (softCount.get(ti) ?? 0) + 1;
   softCount.set(ti, n);
   if (n > 5) return undefined;
-  const dir = ti.outputPath('diagnosis', `soft-${n}`);
-  mkdirSync(dir, { recursive: true });
   try {
-    const copy = await completeCopy(page, {
-      budgetMs: want.budgetMs,
-      cut: want.cut,
-      secretFields: secretFieldsOf(ti),
+    const at = await compositeAt(page, reachOf('softFailure'), currentSettings().canvasText);
+    return (await keepFailureFrame(ti, page, at, `the page at soft failure ${n}`)).id;
+  } catch (e) {
+    recordEvent({
+      type: 'log',
+      level: 'info',
+      msg: `soft failure: no frame of the page: ${(e as Error).message.split('\n')[0]}`,
     });
-    if (copy.html) writeFileSync(join(dir, 'copy.html'), maskText(copy.html));
-    try {
-      const file = await compositeAt(page, reachOf('softFailure'), currentSettings().canvasText);
-      writeFileSync(join(dir, 'snapshot.json'), maskText(JSON.stringify(file)));
-    } catch (e) {
-      recordEvent({
-        type: 'log',
-        level: 'info',
-        msg: `soft failure: no composite in diagnosis/soft-${n}: ${(e as Error).message.split('\n')[0]}`,
-      });
-    }
-    return `diagnosis/soft-${n}`;
-  } catch {
     return undefined;
   }
 }
@@ -255,7 +251,7 @@ export async function keepSoftCopy(
  * The definitions of secret-looking fields a failure's files hide: none unless hideSecrets is on.
  * PlayBlocks' own, then those the profiles in force define (their secretFields lists).
  */
-export function secretFieldsOf(ti?: TestInfo): SecretFieldDef[] | false {
+function secretFieldsOf(ti?: TestInfo): SecretFieldDef[] | false {
   try {
     const hide = currentSettings(ti ? getTestScope(ti) : undefined).hideSecrets;
     if (!hide) return false;

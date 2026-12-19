@@ -1,6 +1,6 @@
 // Clips: a stretch of a run kept as plain data in clips/, then
-// checked in a later test by structure and picture; a changed page is told apart, in parts. With
-// completeCopy: 'steps', each step keeps the complete copy too. The step written in the
+// checked in a later test by structure and picture; a changed page is told apart, in parts. The clip
+// keeps the run's last page within the stretch as a frame of its own. The step written in the
 // consumer test below: pb('ensure the "Checkout" Clip likeness is at least 85').
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
@@ -13,9 +13,8 @@ import { runTests } from '../config/index.ts';
 const PAGE = (extra: string) =>
   `<!doctype html><body style="margin:0;font:16px sans-serif"><h1>Checkout</h1><label>Card <input id="c"></label><button>Pay</button>${extra}</body>`;
 
-const SPEC = (extra: string, check: boolean) => `import { pb, profile, test } from 'playblocks';
+const SPEC = (extra: string, check: boolean) => `import { pb, test } from 'playblocks';
 test('checkout', async ({ page }) => {
-  profile({ completeCopy: 'steps' });
   await page.setContent(${JSON.stringify(PAGE(extra))});
   await pb('enter "4111" into the "Card" Textbox');
   await pb('click the "Pay" Button');
@@ -40,12 +39,14 @@ test('a clip made from a run is checked later, by structure and picture', async 
   const clip = JSON.parse(readFileSync(join(dir, 'clips', 'Checkout', 'clip.json'), 'utf8'));
   assert.ok(clip.frames.length >= 1);
   assert.ok(existsSync(join(dir, 'clips', 'Checkout', clip.frames[0].file)));
-  assert.ok(clip.items?.length, 'the page it ended on (the frozen page) is kept');
+  assert.ok(
+    existsSync(join(dir, 'clips', 'Checkout', 'page', 'frames')),
+    'the page it ended on is kept as a frame',
+  );
   assert.ok(clip.marks.some((m: { k: string }) => m.k === 'input'));
   assert.match(clip.version, /\d/);
-  // completeCopy: 'steps' kept a copy with each step picture.
-  const rec = JSON.parse(readFileSync(join(dir, 'playblocks-results', id, 'record.json'), 'utf8'));
-  assert.ok((rec.attachments as { name: string }[]).some((a) => a.name.startsWith('copy: ')));
+  // The run wrote nothing into the project: its pages are in its record.
+  assert.equal(existsSync(join(dir, 'frozen')), false);
   // The same page passes the clip check.
   writeFileSync(join(dir, 'c.spec.ts'), SPEC('', true));
   const ok = await runTests(dir, {});

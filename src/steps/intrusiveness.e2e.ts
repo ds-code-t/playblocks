@@ -1,7 +1,7 @@
-// The level (intrusiveness): after a soft failure the test carries on and the page is copied as it
-// was then (digging happens on the copy, never live); diagnosis at the level outside keeps only what
-// is read from outside (the copy, and the composite, which DevTools reads from outside), and nothing
-// is marked in the page. A step that needs more than the level in force fails and says so, and each
+// The level (intrusiveness): after a soft failure the test carries on and the page is kept as it was
+// then, as a frame of the run record (digging happens on that frame, never live); diagnosis at the
+// level outside keeps only what is read from outside (the frame and the composite, which DevTools
+// reads from outside), and nothing is marked in the page. A step that needs more than the level in force fails and says so, and each
 // phrase's entry says the level it ran at.
 import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
@@ -24,7 +24,7 @@ function recordDirs(dir: string): Map<string, string> {
   return out;
 }
 
-test('soft failures are copied at that moment; diagnosis at outside keeps what is read from outside, the composite too', async (t) => {
+test('soft failures keep the page at that moment; diagnosis at outside keeps what is read from outside, the composite too', async (t) => {
   const dir = freshProject(t, {
     'playwright.config.ts':
       "import { defineConfig } from 'playblocks';\nexport default defineConfig({ workers: 1 });\n",
@@ -49,9 +49,17 @@ test('outside', async ({ page }) => {
   });
   await assert.rejects(runTests(dir, {}), /2 failed/);
   const recs = recordDirs(dir);
-  const soft = join(recs.get('soft copy')!, 'diagnosis', 'soft-1');
-  assert.ok(existsSync(join(soft, 'copy.html')), 'the copy at the soft failure');
-  assert.ok(existsSync(join(soft, 'snapshot.json')), 'the composite at the soft failure');
+  // The page at the soft failure, a frame of the run record (stored in the launch's frames).
+  const softFrame = (rec: string) => {
+    const log = readFileSync(join(rec, 'log.jsonl'), 'utf8')
+      .trim()
+      .split('\n')
+      .map((l) => JSON.parse(l) as { k: string; msg: string; ref?: string[] });
+    const e = log.find((x) => x.k === 'frame' && x.msg === 'the page at soft failure 1');
+    return e?.ref && join(rec, '..', 'frames', `${e.ref[0].slice(6)}.json.gz`);
+  };
+  const kept = softFrame(recs.get('soft copy')!);
+  assert.ok(kept && existsSync(kept), 'the page at the soft failure');
   // The viewer after each page interaction (setting viewer: steps).
   const atts = readdirSync(join(recs.get('soft copy')!, 'attachments'));
   assert.ok(
@@ -59,12 +67,11 @@ test('outside', async ({ page }) => {
     atts.join(', '),
   );
   const never = recs.get('outside')!;
-  assert.ok(existsSync(join(never, 'diagnosis', 'soft-1', 'copy.html')));
-  // At outside the composite is kept: it is read from outside, never by the reader in the page.
+  // At outside the page is kept too: it is read from outside (the reader in the page is refused there).
+  const outsideFrame = softFrame(never);
+  assert.ok(outsideFrame && existsSync(outsideFrame), 'the page at the soft failure, read from outside');
   const readBy = (file: string) =>
     (JSON.parse(readFileSync(file, 'utf8')) as { sources: { name: string }[] }).sources.map((s) => s.name);
-  const softSources = readBy(join(never, 'diagnosis', 'soft-1', 'snapshot.json'));
-  assert.ok(softSources.includes('domsnapshot') && !softSources.includes('dom'), softSources.join(', '));
   assert.ok(!existsSync(join(never, 'diagnosis', 'listeners.json')), 'no listener probing');
   // The same at the end of the failed test: the composite is in its diagnosis, and the note says so.
   const results = readdirSync(join(dir, 'test-results'), { recursive: true }).map(String);
@@ -123,7 +130,7 @@ test('free', async ({ page }) => {
   );
 });
 
-test('a failure on an element hidden at this size says where it is seen, from the copy (call 14)', async (t) => {
+test('a failure on an element hidden at this size says where it is seen, from its drawing', async (t) => {
   const page = `<style>.narrow { display: none } @media (max-width: 800px) { .narrow { display: inline } }</style>
 <h1>Orders</h1><button class="narrow">Menu</button>`;
   const dir = freshProject(t, {
@@ -141,7 +148,7 @@ test('hidden here', async ({ page }) => {
     .map(String)
     .find((f) => f.endsWith('diagnosis.md'))!;
   const text = readFileSync(join(dir, 'test-results', md), 'utf8');
-  assert.match(text, /at other sizes, on the copy: .*visible at 768x1024, 390x844/);
+  assert.match(text, /at other sizes, on its drawing: .*visible at 768x1024, 390x844/);
   // The viewer: the picture with the boxes, a still page.
   const viewer = readFileSync(
     join(dir, 'test-results', md.replace(/diagnosis\.md$/, ''), 'diagnosis', 'viewer.html'),

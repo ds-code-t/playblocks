@@ -1,5 +1,5 @@
 // Whenever lines before and after each phrase and each step. PlayBlocks' default rows (a
-// screenshot after each page interaction, a frozen page before each element action) are named and
+// screenshot after each page interaction, the page kept before each element action) are named and
 // switched on or off for a block; a block's own rows are whenever lines watched while its steps run.
 // Each row says where it can run (everywhere or Workbench only) and whether it affects the test.
 import { expect } from '@playwright/test';

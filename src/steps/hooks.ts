@@ -1,6 +1,6 @@
 // What runs before and after each phrase and each step: the whenever rows on those moments (a
 // block's own rows, whenever a phrase ends, …), and PlayBlocks' default rows, each named and
-// switched on or off by name: the screenshot after each page interaction and the frozen page before
+// switched on or off by name: the screenshot after each page interaction and the page kept before
 // each element action (on), wait for loading, the accessibility snapshot, the audit snapshot and
 // pause (off). Every item carries three tags (`TAG_AXES` in the registry):
 //   where it can run: everywhere (plain Playwright) or Workbench only;
@@ -44,11 +44,11 @@ export const HOOK_CATALOG: Record<string, HookKind> = {
     level: sourceLevel('pixels'),
     summary: 'a screenshot of the visible page (caption: its name; default "after: <phrase>")',
   },
-  'freeze page': {
+  'keep page': {
     where: 'everywhere',
     impact: 'passive',
-    level: sourceLevel('frozen-page'),
-    summary: 'a frozen page for picture mode (before element actions)',
+    level: sourceLevel('frame-drawing'),
+    summary: 'the page kept in the run record as a frame, for picture mode (before element actions)',
   },
   'accessibility snapshot': {
     where: 'everywhere',
@@ -124,7 +124,7 @@ export interface HookKit {
   /** The phrase's verb group, for `when.kinds`. */
   kinds: Set<'page' | 'element' | 'check' | 'wait'>;
   screenshot(caption: string): Promise<boolean>;
-  freeze(): Promise<void>;
+  keepPage(): Promise<void>;
   sentence(text: string, ifItFails: 'stop' | 'soft' | 'ignore', title: string): Promise<unknown>;
   pause(): Promise<void>;
 }
@@ -242,8 +242,8 @@ async function runItem(name: string, item: HookItem, info: HookInfo, kit: HookKi
       await kit.screenshot(`${info.moment.startsWith('before') ? 'before' : 'after'}: ${label}`);
       return;
     }
-    case 'freeze page':
-      await kit.freeze();
+    case 'keep page':
+      await kit.keepPage();
       return;
     case 'accessibility snapshot': {
       if (!kit.page || !kit.ti || kit.page.isClosed?.()) return;

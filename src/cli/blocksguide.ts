@@ -31,7 +31,7 @@ const AROUND = [
   '**Picture mode**: each page step shown on the page as it was saved; click an element to add a step; right-click to mark it required.',
   '**The settings panel** (a block\'s menu, Settings…): pauses, waits, focus, the failure recording, the audit toggle and its submenu, and hooks (inherited ones shown faintly, with "Off here" and "+ Add"). Blocks that set hooks have a dashed amber edge.',
   'Agents edit blocks through the same model: `spec_open`, `spec_save`, `spec_parse`, `spec_emit`, and drive the GUI with `wb_open`, `wb_view`, `wb_select`, `wb_state`. `wb_blocks` lists the blocks by group, and `wb_add <block>` adds one.',
-  "Picture mode's pages come from the frozen pages saved before element actions: `frozen_steps`, `frozen_page`, and `frozen_accept` (a run's page becomes a check's new saved page). `capture_screen` saves a session's page as a screen block's picture.",
+  "Picture mode's pages come from the run records: each element action keeps the page before it as a frame (`frames_steps` lists them for a spec's latest run, `frames_page` draws one as a page without scripts), and `frozen_accept` makes the page a run saw a Frozen Page check's new saved page. `capture_screen` saves a session's page as a screen block's picture.",
 ];
 
 /** Where a group's blocks are found. */

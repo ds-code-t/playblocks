@@ -19,17 +19,7 @@ export { inBackground, waitFor } from './background.ts';
 export { type RepeatOptions, repeat } from './repeat.ts';
 export { parked } from './parked.ts';
 export { fileDefines, flowFiles, flowTests, flowTestsFile } from './flows.ts';
-export {
-  checkFile,
-  checkPage,
-  freezePage,
-  frozenDir,
-  frozenHtml,
-  frozenHtmlInline,
-  readFrozen,
-  type StepIndex,
-  writeFrozen,
-} from './frozen.ts';
+export { checkPage, frozenStore } from './frames.ts';
 export { serviceSettings } from './settingsblocks.ts';
 export { kindsHere } from './defs.ts';
 export { checkClip } from './clips.ts';

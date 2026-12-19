@@ -11,8 +11,9 @@ import { detectBrowsers } from '../src/config/index.ts';
 import {
   captureDomSnapshot,
   focusedNode,
-  hoverRulesOf,
+  hoverRulesOfSheets,
   serializeDomSnapshot,
+  styleSheetsOf,
   topLayerOf,
   useParser,
 } from '../src/driver-browser/domsnap.ts';
@@ -31,7 +32,7 @@ try {
   const reply = await captureDomSnapshot(cdp);
   const top = await topLayerOf(cdp);
   const focused = await focusedNode(cdp, reply, true);
-  const hoverRules = await hoverRulesOf(cdp);
+  const hoverRules = hoverRulesOfSheets(await styleSheetsOf(cdp));
   // The page's address names this computer's folders: out, so the file says nothing about where it was made.
   reply.strings = reply.strings.map((s) => (s === address ? 'fixtures/reader.html' : s));
   writeFileSync(

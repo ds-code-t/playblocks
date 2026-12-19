@@ -1,18 +1,18 @@
 /* Picture mode and the Run view (mockups approved the same day).
 
-   Picture mode shows a test as the pages its steps acted on: the frozen page saved before each
-   page step, with numbered markers on what each step touches. Clicking an element on the page adds
+   Picture mode shows a test as the pages its steps acted on in its latest run: each page step's
+   frame from the run records, drawn as a page without scripts, with numbered markers on what each step touches. Clicking an element on the page adds
    a step for it (a click for buttons and links, an entry for fields), right after the step shown;
    right-click "Mark as required" adds an ensure step. The flip-book plays the steps as a quick
    animation.
 
    The Run view shows one run, view only: each step passed or failed, and for a page step the page
-   that run saw beside the saved one. A failed frozen-page check can be accepted as the new saved
-   page from there. */
+   that run saw beside the latest run's. A failed Frozen Page check shows the page it saw beside the
+   check's saved page, and can be accepted as the new saved page from there. */
 (() => {
   const { call } = window.pbApi;
   const { html, render: draw } = window.pbLit;
-  // The saved-page frames are made when first used, not with the page: an empty
+  // The page frames are made when first used, not with the page: an empty
   // sandboxed frame at load logged "Blocked script execution in 'about:blank'" once per frame.
   const FRAMES = new Set(['#pic-frame', '#run-saved', '#run-live']);
   const makeFrame = (s) => {
@@ -36,7 +36,7 @@
 
   const pic = { tests: [], test: null, n: 0, pages: new Map(), flip: 0 };
 
-  // ---------- finding what a step names, on a frozen page ----------
+  // ---------- finding what a step names, on a kept page ----------
 
   const clean = (s) =>
     String(s || '')
@@ -98,7 +98,7 @@
     return 'Text';
   }
 
-  /** The element a target like `the "Card number" Textbox` names, on the frozen page. */
+  /** The element a target like `the "Card number" Textbox` names, on the kept page. */
   function findTarget(doc, target) {
     if (!target || !doc?.body) return null;
     const q = /"([^"]*)"/.exec(target)?.[1];
@@ -251,7 +251,7 @@
     setMode('picture');
     let r;
     try {
-      [r] = await call('frozen.steps', { file });
+      [r] = await call('frames.steps', { file });
     } catch (e) {
       return status(e.message, true);
     }
@@ -277,7 +277,8 @@
   async function pageOf(n) {
     const key = `${pic.test.test}#${n}`;
     if (!pic.pages.has(key)) {
-      const [p] = await call('frozen.page', { file: app().state.file, test: pic.test.test, n });
+      const step = pic.test.steps.find((x) => x.n === n);
+      const [p] = await call('frames.page', { launch: pic.test.launch, frame: step?.frame });
       pic.pages.set(key, p);
     }
     return pic.pages.get(key);
@@ -312,6 +313,7 @@
       mark(frame.contentDocument);
       frame.dataset.shown = String(n);
     };
+    pic.url = p.url;
     frame.srcdoc = p.html;
     $('#pic-where').textContent = `${p.title ? `${p.title} · ` : ''}${p.url}`;
   }
@@ -392,14 +394,14 @@
           if (control.matches('select')) return requireOptions(control);
           addStep(s);
         };
-        // The frozen-page check (explicit, never automatic): this page by meaning, 70% alike by default.
+        // The Frozen Page check (explicit, never automatic): this page by meaning, 70% alike by default.
         $('#pic-checkpage').onclick = () => {
           menu.hidden = true;
           const title =
             clean(doc.title) ||
             (() => {
               try {
-                return new URL(doc.documentElement.dataset.pbFrozen || '').pathname;
+                return new URL(pic.url || '').pathname;
               } catch {
                 return 'page';
               }
@@ -424,7 +426,7 @@
       $('#pic-test'),
     );
     $('#pic-caption').textContent = step
-      ? `Saved page · before step ${step.n}${here[0] && here[0].n < step.n ? ` · steps ${here[0].n}–${step.n - 1} already done here` : ''}`
+      ? `Latest run · before step ${step.n}${here[0] && here[0].n < step.n ? ` · steps ${here[0].n}–${step.n - 1} already done here` : ''}`
       : '';
     draw(
       html`${here.map(
@@ -480,7 +482,7 @@
   const runTab = {
     kind: 'run',
     label: 'Run',
-    title: 'One run, view only: each step passed or failed, and the page it saw beside the saved one',
+    title: "One run, view only: each step passed or failed, and the page it saw beside the latest run's",
     dirty: () => false,
     show() {
       $('#runview').classList.add('doc-view', 'on');
@@ -521,7 +523,7 @@
       d.tests[0];
     let saved = { tests: [] };
     try {
-      [saved] = await call('frozen.steps', { file });
+      [saved] = await call('frames.steps', { file });
     } catch {}
     run.saved = saved.tests.find((t) => t.title === run.test.title);
     setMode('steps');
@@ -533,23 +535,24 @@
     await showRunStep(run.step);
   }
 
-  /** The frozen attachment of a record step: the k-th page saved by a phrase in its sentence. */
-  function frozenOf(i) {
+  /** The page a record step kept: the k-th page kept by a phrase in its sentence, or a failed check's. */
+  function keptOf(i) {
     const t = run.test;
     const s = t.steps[i];
-    const list = t.frozen || [];
+    const list = t.frames || [];
     const check = /the "([^"]+)" Frozen Page|check the frozen page "([^"]+)"/.exec(s.title || '');
     if (check) check[1] = check[1] ?? check[2];
     if (check) {
-      const a = list.find((x) => x.name === `frozen check: ${check[1]}`);
+      const a = list.find((x) => x.check === check[1]);
       return a ? { live: a, check: check[1] } : { check: check[1] };
     }
-    // Page steps in order: each record step that saved a page takes the next one.
+    // Page steps in order: each record step that kept a page takes the next one.
+    const pages = list.filter((x) => !x.check);
     let k = 0;
     for (let j = 0; j <= i; j++) {
-      const a = list.filter((x) => x.name.startsWith('frozen: '))[k];
+      const a = pages[k];
       if (!a) return {};
-      if ((t.steps[j].title || '').includes(a.name.slice(8))) {
+      if ((t.steps[j].title || '').includes(a.name)) {
         if (j === i) return { live: a, n: k + 1 };
         k++;
       }
@@ -561,19 +564,14 @@
     run.step = i;
     drawRun();
     const t = run.test;
-    const f = frozenOf(i);
+    const f = keptOf(i);
     const live = $('#run-live');
     const saved = $('#run-saved');
     $('#run-verdict').textContent = t.steps[i]?.err ? String(t.steps[i].err).split('\n')[0] : '';
     $('#run-accept').hidden = !(f.check && f.live);
     $('#run-accept').onclick = async () => {
       try {
-        const [r] = await call('frozen.accept', {
-          check: f.check,
-          launch: t.launch,
-          dir: t.dir,
-          attachment: f.live.file,
-        });
+        const [r] = await call('frozen.accept', { check: f.check, launch: t.launch, frame: f.live.frame });
         status(`Saved as the new page for "${f.check}": ${r.saved}`);
       } catch (e) {
         status(e.message, true);
@@ -585,7 +583,7 @@
         return null;
       }
       try {
-        const [p] = await call('frozen.page', input);
+        const [p] = await call('frames.page', input);
         frame.srcdoc = p.html;
         return p;
       } catch (e) {
@@ -594,24 +592,22 @@
       }
     };
     const [a, b] = await Promise.all([
-      load(
-        live,
-        'This step saved no page.',
-        f.live && { launch: t.launch, dir: t.dir, attachment: f.live.file },
-      ),
+      load(live, 'This step kept no page.', f.live && { launch: t.launch, frame: f.live.frame }),
       load(
         saved,
-        'No saved page for this step.',
+        'No page for this step in the latest run.',
         f.check !== undefined
           ? { check: f.check }
-          : f.n && run.saved
-            ? { file: app().state.file, test: run.saved.test, n: f.n }
+          : f.n && run.saved?.steps[f.n - 1]
+            ? { launch: run.saved.launch, frame: run.saved.steps[f.n - 1].frame }
             : null,
       ),
     ]);
     if (a && b && !t.steps[i]?.err)
       $('#run-verdict').textContent =
-        a.hash === b.hash ? 'Same as the saved page.' : 'Changed since this run: the saved page is newer.';
+        a.frame === b.frame
+          ? "Same as the latest run's page."
+          : "Changed since this run: the latest run's page differs.";
   }
 
   function drawRun() {
@@ -690,7 +686,7 @@
   $('#run-test').addEventListener('change', async (e) => {
     run.test = run.tests.find((t) => t.title === e.target.value) || run.test;
     try {
-      const [saved] = await call('frozen.steps', { file: app().state.file });
+      const [saved] = await call('frames.steps', { file: app().state.file });
       run.saved = saved.tests.find((t) => t.title === run.test.title);
     } catch {}
     await showRunStep(0);

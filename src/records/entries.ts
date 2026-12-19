@@ -9,7 +9,7 @@ export interface Entry {
   id: number;
   /** ms since the attempt started. */
   t: number;
-  /** test, step, phrase, save, call, log, error, shot, signal, trigger, hook, note, net, console, pageerror, ... */
+  /** test, step, phrase, save, call, log, error, shot, frame, signal, trigger, hook, note, net, console, pageerror, ... */
   k: string;
   /** The entry it happened in. */
   p?: number;
@@ -332,6 +332,20 @@ export function buildEntries(b: BuildInput, tpl: Templates): { entries: Entry[];
                 },
               }
             : {}),
+        };
+        break;
+      case 'frame':
+        // The page before a step, kept as a frame of the run record (frames/<id>.json.gz).
+        e = {
+          ...base,
+          k: 'frame',
+          msg: clip(String(ev.name ?? 'page')),
+          ref: [`frame:${String(ev.frame)}`],
+          d: {
+            ...(ev.sentence ? { sentence: String(ev.sentence) } : {}),
+            ...(ev.target ? { target: String(ev.target) } : {}),
+            ...(ev.url ? { url: String(ev.url) } : {}),
+          },
         };
         break;
       case 'entity':

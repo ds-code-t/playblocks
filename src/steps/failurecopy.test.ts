@@ -1,14 +1,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { Page } from '@playwright/test';
-import { compositeAt, failureCopyOf } from './failurecopy.ts';
+import { compositeAt } from './failurecopy.ts';
 import { SETTINGS_DEFAULTS } from '../settings/index.ts';
 
-test('failureDiagnosis: on by default with a 3 s budget; off; or a budget and a cut (G38)', () => {
+test('failureDiagnosis: on by default', () => {
   assert.equal(SETTINGS_DEFAULTS.failureDiagnosis, 'on');
-  assert.deepEqual(failureCopyOf('on'), { on: true, budgetMs: 3000, cut: 500 });
-  assert.deepEqual(failureCopyOf('off'), { on: false, budgetMs: 0, cut: 0 });
-  assert.deepEqual(failureCopyOf({ budgetMs: 800 }), { on: true, budgetMs: 800, cut: 500 });
 });
 
 test('composite: the step recipe by default, an ordinary setting', () => {
@@ -28,10 +25,7 @@ test('failureDiagnosis is checked; an unknown setting name is refused', async ()
   const { checkSettings, settingsWithSources } = await import('../settings/index.ts');
   assert.deepEqual(checkSettings({ failureDiagnosis: 'off' }, 'a test'), { failureDiagnosis: 'off' });
   assert.throws(() => checkSettings({ failureCopy: 'off' }, 'a test'), /unknown setting/);
-  assert.throws(
-    () => checkSettings({ failureDiagnosis: 'maybe' }, 'a test'),
-    /on or off, or \{ budgetMs, cut \}/,
-  );
+  assert.throws(() => checkSettings({ failureDiagnosis: { budgetMs: 800 } }, 'a test'), /failureDiagnosis/);
   assert.equal(typeof settingsWithSources, 'function');
 });
 

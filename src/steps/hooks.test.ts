@@ -12,8 +12,8 @@ function kit(log: string[], over: Partial<HookKit> = {}): HookKit {
       log.push(`shot ${c}`);
       return true;
     },
-    freeze: async () => {
-      log.push('freeze');
+    keepPage: async () => {
+      log.push('keep page');
     },
     sentence: async (t) => {
       log.push(`step ${t}`);

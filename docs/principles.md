@@ -67,7 +67,7 @@ The reasons behind the design that are not part of the program itself. Everythin
 - Structure owns the nodes; pixels and OCR fill holes and cross-check, and never rebuild the hierarchy. Disagreements are kept as alternatives with their sources; sources derived from each other never confirm each other.
 - Working out the human view never scrolls, clicks, expands or resizes anything.
 - Regular tests write nothing into the page. Default capture is as rich as a per-step time budget allows and never touches the page; anything a page could notice is opt-in.
-- After a soft failure the test carries on; digging happens on the offline copy, never on the live page.
+- After a soft failure the test carries on; digging happens on the page kept at that moment, never on the live page.
 - The composite timeline is the one capture; every other picture is a view of it. Overlays are drawn by the viewer, never burned into a stored picture; the only change to a stored picture is masking secrets.
 - On live pages, queries compile to Playwright's own locators, so auto-waiting, strict mode and retries keep working.
 - PlayBlocks' own injected UI is invisible to snapshots, the human view, recording and step locators, and no event on it reaches the page. The in-page overlay works on the strictest pages (CSP, Trusted Types): it builds DOM nodes, never HTML strings.
