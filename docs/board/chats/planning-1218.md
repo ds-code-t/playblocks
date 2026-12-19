@@ -3,9 +3,10 @@
 status: active
 purpose: Planning: record Dan's lock of phase 0 (not to build until Dan starts it), the held list and the bugs the checks found. Documents only.
 started: 2026-12-19T01:02:53Z
-last seen: 2026-12-19T01:02:55Z
+last seen: 2026-12-19T01:08:51Z
 inbox mark: 2026-12-19T01:02:53Z
 
 ## Log
 - 2026-12-19T01:02:53Z started: Planning: record Dan's lock of phase 0 (not to build until Dan starts it), the held list and the bugs the checks found. Documents only.
 - 2026-12-19T01:02:55Z claimed plan-lock-1218
+- 2026-12-19T01:08:51Z claimed review-guards-1218
