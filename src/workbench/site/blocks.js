@@ -2520,50 +2520,7 @@ window.pbBlocks = (() => {
     render(...args) {
       const r = B.BlockSvg.prototype.render.apply(this, args);
       this.applyStyle_?.();
-      this.drawSwitch_?.();
       return r;
-    },
-    /**
-     * Switch pills: a true-or-false value drawn as a toggle, flipped
-     * by clicking (shift-click opens the editor). It is an ordinary value: the text stays {{true}}
-     * or {{false}}.
-     */
-    drawSwitch_() {
-      const g = this.getSvgRoot?.();
-      if (!g) return;
-      const had = g.querySelector(':scope > .pb-switch');
-      // Kept as it is when nothing changed, so renders do not churn the page.
-      if (had && had.getAttribute('data-on') === String(this.switch_ === 'true') && this.switch_) return;
-      had?.remove();
-      if (!this.switch_) return;
-      const NS = 'http://www.w3.org/2000/svg';
-      const on = this.switch_ === 'true';
-      const sw = document.createElementNS(NS, 'g');
-      sw.setAttribute('class', 'pb-switch');
-      sw.setAttribute('data-on', String(on));
-      sw.setAttribute('transform', 'translate(10, 6)');
-      const track = document.createElementNS(NS, 'rect');
-      for (const [k, v] of Object.entries({
-        width: 26,
-        height: 14,
-        rx: 7,
-        fill: on ? '#2e7d32' : '#9e9e9e',
-        stroke: '#fff',
-        'stroke-width': 1,
-      }))
-        track.setAttribute(k, String(v));
-      const knob = document.createElementNS(NS, 'circle');
-      for (const [k, v] of Object.entries({ cx: on ? 19 : 7, cy: 7, r: 5.5, fill: '#fff' }))
-        knob.setAttribute(k, String(v));
-      sw.append(track, knob);
-      g.append(sw);
-    },
-    /** Flip a switch pill. */
-    toggleSwitch_() {
-      if (!this.switch_) return false;
-      this.setPill_(this.switch_ === 'true' ? '{{false}}' : '{{true}}');
-      this.render?.();
-      return true;
     },
     /**
      * A slot or declared slot: a pill of its category, a placeholder (dashed) because a
@@ -2634,12 +2591,8 @@ window.pbBlocks = (() => {
       // Where the value comes from and whether it can change (the value-style dictionary).
       this.style_ = this.hint_ ?? window.pbPills.styleOf(t);
       const st = window.pbPills.STYLES[this.style_] ?? window.pbPills.STYLES.normal;
-      this.switch_ = /^\{\{\s*(true|false)\s*\}\}$/.exec(t)?.[1];
-      // A switch pill leaves room on the left for the toggle drawn over it.
-      const label = this.switch_ ? `\u2007\u2007\u2007\u2007\u2007 ${this.switch_}` : look.label;
-      this.setFieldValue(st.glyph && !this.switch_ ? `${st.glyph} ${label}` : label, 'LABEL');
+      this.setFieldValue(st.glyph ? `${st.glyph} ${look.label}` : look.label, 'LABEL');
       this.applyStyle_();
-      this.drawSwitch_?.();
       const changes = window.pbPills.changes(look.parts);
       this.tip_ =
         look.family === 'grey'
