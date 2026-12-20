@@ -5677,7 +5677,8 @@ export async function pb(
             recordEvent({
               type: 'plan',
               sentence,
-              plan: plan.actions,
+              // What the plan does; the line it was read from is the sentence above.
+              plan: JSON.parse(JSON.stringify(plan.actions, (k, v) => (k === 'reading' ? undefined : v))),
               actor: currentActor(ti, ctx.caller),
               ...(opts.name ? { name: opts.name } : {}),
               ...(opts.tags?.length ? { tags: opts.tags } : {}),

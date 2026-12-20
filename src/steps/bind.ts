@@ -35,7 +35,6 @@ import {
 } from '../lexicon/index.ts';
 import { PbError } from '../registry/index.ts';
 import {
-  type Phrase,
   type Plan,
   type PlanParts,
   type StepAction,
@@ -964,7 +963,20 @@ function bareCheck(subject: Operand): Check | undefined {
   };
 }
 
-function assertOf(check: N | Reading, mode: string | undefined, c: BindCtx): StepAction {
+function assertOf(check: N | Reading, mode: string | undefined, c: BindCtx, actor?: Reading): StepAction {
+  const a = assertOf0(check, mode, c);
+  // A check's reading is the step it is, with its mode word: `ensure the Row is checked`.
+  a.reading ??= {
+    is: 'step.check',
+    at: (check as N).at,
+    ...(actor !== undefined ? { actor } : {}),
+    mode: mode ?? 'ensure',
+    checks: check,
+  } as N;
+  return a;
+}
+
+function assertOf0(check: N | Reading, mode: string | undefined, c: BindCtx): StepAction {
   const r = check as N;
   const base: StepAction = { word: word(mode === 'verify' ? 'verify' : 'ensure') };
   if (idOf(r) === 'check.bare') {
@@ -1982,6 +1994,7 @@ function bindStep(n: N, c: BindCtx): Built {
       else if (q.extra.quote === 'kind' && q.extra.text === s.saveAs)
         acts[k] = { word: word('get'), get: { items: [{ match: q.extra.text }], from } };
     }
+    for (const a of acts) a.reading ??= n;
     const how = failureOf(str(n.mode));
     return { actions: acts, ...(how ? { ifItFails: how } : {}) };
   }
@@ -1991,7 +2004,7 @@ function bindStep(n: N, c: BindCtx): Built {
     const checks = n.checks as N;
     const list = idOf(checks) === 'checks' ? (checks.items as Reading[]) : [checks];
     const asserts = list.map((x) => {
-      const s = assertOf(x, mode, c);
+      const s = assertOf(x, mode, c, n.actor as Reading | undefined);
       if (actor) s.actor = actor;
       return s;
     });
@@ -2016,13 +2029,14 @@ function bindStep(n: N, c: BindCtx): Built {
           {
             word: word('step.define'),
             define: { name, text, value: o.quote === 'template' ? `{{${o.text}}}` : o.text },
+            reading: n,
           },
         ],
       };
-    return { actions: [{ word: word('step.define'), ...element(o), define: { name, text } }] };
+    return { actions: [{ word: word('step.define'), ...element(o), define: { name, text }, reading: n }] };
   }
   if (id === 'step.whenever')
-    return { actions: [{ word: word('step.whenever'), whenever: wheneverRow(n, c) }] };
+    return { actions: [{ word: word('step.whenever'), whenever: wheneverRow(n, c), reading: n }] };
   throw cannot(n, c.line, 'this step cannot be read');
 }
 
@@ -2082,6 +2096,12 @@ function readingEnd(r: unknown): number | undefined {
 }
 
 function condAction(n: N, c: BindCtx): StepAction {
+  const a = condAction0(n, c);
+  a.reading ??= n;
+  return a;
+}
+
+function condAction0(n: N, c: BindCtx): StepAction {
   const mode = str(n.mode);
   if (n.checks !== undefined) {
     const checks = n.checks as N;
@@ -2104,6 +2124,7 @@ function condAction(n: N, c: BindCtx): StepAction {
               by: (checks.join === 'or' ? 'or' : 'and') as 'and' | 'or',
               items: asserts.map(chainItem),
             },
+            reading: { is: 'step.check', at: checks.at, mode: 'ensure', checks } as N,
           };
     return {
       word: word('if'),
@@ -2115,6 +2136,14 @@ function condAction(n: N, c: BindCtx): StepAction {
   const actor = actorOf(n.actor as Reading);
   if (actor) acts[0].actor = actor;
   if (isNode(n.naming)) keepName(acts[0], textOf(n.naming.name as string));
+  // The step tried is the step it is: its actor, its action and its name.
+  acts[0].reading = {
+    is: 'step.act',
+    at: (n.action as N).at,
+    ...(n.actor !== undefined ? { actor: n.actor } : {}),
+    action: n.action,
+    ...(n.naming !== undefined ? { naming: n.naming } : {}),
+  } as N;
   return {
     word: word('if'),
     works: acts[0],
@@ -2147,7 +2176,11 @@ function truthOf(a: StepAction): Pick<StepAction, 'value' | 'truth' | 'negate'> 
 }
 
 /** A group of actions that runs as one: what an opener, a condition or a sentence covers. */
-const group = (actions: StepAction[]): StepAction => ({ word: word('group'), group: actions });
+const group = (actions: StepAction[], reading: Reading): StepAction => ({
+  word: word('group'),
+  group: actions,
+  reading: reading as N,
+});
 
 interface ChainOut {
   actions: StepAction[];
@@ -2207,7 +2240,8 @@ function bindChain(n: Reading, c: BindCtx, marks: string[]): ChainOut {
       return { actions: [...steps.actions, ...els.actions], ...(els.colon ? { colon: true } : {}) };
     }
     case 'else': {
-      if (tagOf(n) === 'block') return { actions: [{ word: word('else'), endsColon: true }], colon: true };
+      if (tagOf(n) === 'block')
+        return { actions: [{ word: word('else'), endsColon: true, reading: n }], colon: true };
       const then = n.then as N;
       // `else if …`: one else that is an if; what it covers stays in the same if, flat.
       if (
@@ -2216,17 +2250,17 @@ function bindChain(n: Reading, c: BindCtx, marks: string[]): ChainOut {
         idOf(then.cond as N) === 'cond.branch' &&
         tagOf(then) !== 'block'
       ) {
-        const head = { ...condAction(then.cond as N, c), word: word('else') };
+        const head = { ...condAction(then.cond as N, c), word: word('else'), reading: n };
         const inner = bindChain(then.then as Reading, c, marks);
         return { ...inner, actions: [head, ...inner.actions] };
       }
       if (isNode(then) && idOf(then) === 'chain.cond' && idOf(then.cond as N) === 'cond.branch')
         return {
-          actions: [{ ...condAction(then.cond as N, c), word: word('else'), endsColon: true }],
+          actions: [{ ...condAction(then.cond as N, c), word: word('else'), endsColon: true, reading: n }],
           colon: true,
         };
       const rest = bindChain(then, c, marks);
-      return { ...rest, actions: [{ word: word('else') }, ...rest.actions] };
+      return { ...rest, actions: [{ word: word('else'), reading: n }, ...rest.actions] };
     }
     case 'chain.after': {
       const steps = bindChain(n.steps as Reading, c, marks);
@@ -2260,7 +2294,7 @@ function bindChain(n: Reading, c: BindCtx, marks: string[]): ChainOut {
         };
         mark(then.actions);
       }
-      const g = group([head, ...then.actions]);
+      const g = group([head, ...then.actions], n);
       return {
         actions: [g],
         ...(then.colon ? { colon: true } : {}),
@@ -2273,7 +2307,7 @@ function bindChain(n: Reading, c: BindCtx, marks: string[]): ChainOut {
         const head = loopAction(cond, c);
         if (tagOf(n) === 'block') return { actions: [{ ...head, endsColon: true }], colon: true };
         const then = bindChain(n.then as Reading, c, marks);
-        return { actions: [group([head, ...then.actions])], ...(then.colon ? { colon: true } : {}) };
+        return { actions: [group([head, ...then.actions], n)], ...(then.colon ? { colon: true } : {}) };
       }
       const head = condAction(cond, c);
       if (tagOf(n) === 'block') return { actions: [{ ...head, endsColon: true }], colon: true };
@@ -2282,7 +2316,7 @@ function bindChain(n: Reading, c: BindCtx, marks: string[]): ChainOut {
       // A condition inside a condition: the inner one and its else stay together.
       const nested = isNode(then) && idOf(then) === 'chain.cond';
       return {
-        actions: [group([head, ...(nested ? [group(inner.actions)] : inner.actions)])],
+        actions: [group([head, ...(nested ? [group(inner.actions, then)] : inner.actions)], n)],
         ...(inner.colon ? { colon: true } : {}),
       };
     }
@@ -2294,6 +2328,7 @@ function bindChain(n: Reading, c: BindCtx, marks: string[]): ChainOut {
         word: word('group'),
         group: [],
         wrap: { ...(how ? { ifItFails: how } : {}), ...(name ? { as: name } : {}) },
+        reading: n,
       };
       if (tagOf(n) === 'block') return { actions: [{ ...head, endsColon: true }], colon: true };
       const then = bindChain(n.then as Reading, c, marks);
@@ -2307,6 +2342,12 @@ function bindChain(n: Reading, c: BindCtx, marks: string[]): ChainOut {
 
 /** An opener: a context (`in the Table`), a loop over things (`for every Row`), or a count (`3 times`). */
 function openerAction(o: N, chain: N, c: BindCtx): StepAction {
+  const a = openerAction0(o, chain, c);
+  a.reading ??= o;
+  return a;
+}
+
+function openerAction0(o: N, chain: N, c: BindCtx): StepAction {
   if (idOf(o) === 'opener.times')
     return { word: word('repeat'), loop: { kind: 'times', times: String(o.count) } };
   if (idOf(o) === 'opener.hood') return { word: word('opener.hood'), hood: true };
@@ -2363,7 +2404,7 @@ function openerAction(o: N, chain: N, c: BindCtx): StepAction {
     };
   }
   // A context: what follows is looked for in what it names.
-  const items = filters.map((f) => contextAction(f as N, c));
+  const items = filters.map((f) => ({ ...contextAction(f as N, c), reading: f as N }));
   const joined = head.join === 'or' ? 'or' : 'and';
   const out: StepAction =
     items.length === 1 ? items[0] : { word: word('in'), contexts: { by: joined, items } };
@@ -2401,6 +2442,15 @@ function contextAction(f: N, c: BindCtx): StepAction {
 
 /** `until <claim> then …`: a loop that checks before each pass; `or the Step duration …` is a limit. */
 function loopAction(cond: N, c: BindCtx): StepAction {
+  const a = loopAction0(cond, c);
+  a.reading ??= cond;
+  if (a.untilAction) a.untilAction.reading ??= cond;
+  if (a.untilAction?.works)
+    a.untilAction.works.reading ??= { is: 'step.act', at: (cond.action as N).at, action: cond.action } as N;
+  return a;
+}
+
+function loopAction0(cond: N, c: BindCtx): StepAction {
   const checks = cond.checks as N;
   if (checks === undefined) {
     const acts = bindAction(cond.action as N, c);
@@ -2434,6 +2484,7 @@ function loopAction(cond: N, c: BindCtx): StepAction {
       : {
           word: word('ensure'),
           chain: { by: checks.join === 'or' ? 'or' : 'and', items: asserts.map(chainItem) },
+          reading: { is: 'step.check', at: checks.at, mode: 'ensure', checks } as N,
         };
   return {
     word: word('repeat'),
@@ -2590,7 +2641,7 @@ export function bindLine(line: string, engine: Engine): Plan {
     } else {
       // A period ends a sentence: its comma openers and conditions end with it.
       if (out.ifItFails) for (const a of out.actions) a.ifItFails = out.ifItFails;
-      into.push(out.actions.length === 1 ? out.actions[0] : group(out.actions));
+      into.push(out.actions.length === 1 ? out.actions[0] : group(out.actions, s));
     }
     // A colon opener reaches past the period, to the end of the line.
     if (out.tail) into = out.tail;
@@ -2617,31 +2668,29 @@ export function bindLine(line: string, engine: Engine): Plan {
   }
   for (const a of allActions(actions)) inBrowserOf(a);
   saidOf(actions);
-  // The text as typed, for writing an unchanged line back; the mode word in front is the plan's own,
-  // so the line starts where the reading's step after it starts (a check there takes its own word).
-  const first = allActions(actions)[0];
-  const body = ifItFails ? afterMode(r.reading) : undefined;
-  const typed = (
-    body !== undefined ? `${first && isCheck(first) ? `${first.word} ` : ''}${line.slice(body)}` : line
-  )
-    .trim()
-    .replace(/\.$/, '');
-  // A line the lexicon runs is one piece, as the older reader gave it (the blocks open it as a row).
-  const phrases =
-    actions.length === 1 && actions[0].lex?.query && !actions[0].loop
-      ? [{ kind: 'action' as const, text: typed }]
-      : piecesOf(r.reading, line, typed);
   const plan: PlanParts = {
     sentence: line,
+    reading: r.reading,
     actions,
-    phrases,
-    raw: { phrases: [typed], joins: [] },
     ...(colon ? { colon: true } : {}),
     ...(colonGuard ? { colonGuard: true } : {}),
     ...(ifItFails ? { ifItFails } : {}),
   };
   // The one place a plan is made: the binding of the reading above.
   return plan as Plan;
+}
+
+/**
+ * The step after the failure-mode word in front of a line (`verify click …`, `try the … is
+ * visible`), as written: the line from where the reading's step after it starts. A check there
+ * takes its own word back.
+ */
+export function afterFailureSlot(plan: Plan): string {
+  const body = afterMode(plan.reading) ?? 0;
+  const first = allActions(plan.actions)[0];
+  return `${first && isCheck(first) ? `${first.word} ` : ''}${plan.sentence.slice(body)}`
+    .trim()
+    .replace(/\.$/, '');
 }
 
 /** A noun's text after the how-many word the reading puts in front of it (`every`, `any`, `no`). */
@@ -2664,50 +2713,6 @@ function afterMode(r: Reading): number | undefined {
   return undefined;
 }
 
-/**
- * The line in pieces, for the blocks and for `parse --phrases`: the verb, what it acts on, the link
- * word and the second slot (`enter` · `"Ava"` · `into` · `the "Name" Textbox`), read from the
- * reading's own places. A line of another shape is one piece.
- */
-function piecesOf(reading: Reading, line: string, typed: string): Phrase[] {
-  const step = isNode(reading) && idOf(reading) === 'step.act' ? reading : undefined;
-  const act = step && isNode(step.action) ? (step.action as N) : undefined;
-  if (!act || step?.actor !== undefined || step?.naming !== undefined || step?.repeat !== undefined)
-    return [{ kind: 'action', text: typed }];
-  const slot = (k: string) =>
-    isNode(act[k]) || typeof act[k] === 'string' ? (act[k] as Reading) : undefined;
-  const a = slot('obj') ?? slot('a');
-  const b = slot('b');
-  const at = (x: Reading | undefined): number | undefined => (isNode(x) ? x.at : undefined);
-  const kindOf = (x: Reading): Phrase['kind'] =>
-    isNode(x) && (idOf(x) === 'noun.thing' || idOf(x) === 'noun.of' || idOf(x) === 'thing.selector')
-      ? 'target'
-      : 'value';
-  // Where a bare written value starts: the first quote, reference or number after the verb.
-  const startOf = (x: Reading | undefined, from: number): number | undefined => {
-    if (x === undefined) return undefined;
-    const n = at(x);
-    if (n !== undefined) return n;
-    const k = line.indexOf(String(x), from);
-    return k >= 0 ? k : undefined;
-  };
-  const end = line.replace(/[.\s]+$/, '').length;
-  const aAt = startOf(a, act.at);
-  if (aAt === undefined) return [{ kind: 'action', text: typed }];
-  const out: Phrase[] = [{ kind: 'action', text: line.slice(act.at, aAt).trimEnd() }];
-  const bAt = startOf(b, aAt);
-  if (b === undefined || bAt === undefined || typeof act.link !== 'string') {
-    out.push({ kind: kindOf(a as Reading), text: line.slice(aAt, end) });
-    return out;
-  }
-  const linkAt = line.lastIndexOf(` ${act.link} `, bAt);
-  if (linkAt < aAt) return [{ kind: 'action', text: typed }];
-  out.push({ kind: kindOf(a as Reading), text: line.slice(aAt, linkAt) });
-  out.push({ kind: 'joiner', text: act.link });
-  out.push({ kind: kindOf(b), text: line.slice(bAt, end) });
-  return out;
-}
-
 /** What a lexicon query or check says, for the run log and its messages: written from what was read. */
 function saidOf(x: unknown): void {
   if (Array.isArray(x)) {
@@ -2724,7 +2729,8 @@ function saidOf(x: unknown): void {
       // A form the lexicon's writer has no words for keeps an empty text; the run still has the plan.
     }
   }
-  for (const [k, v] of Object.entries(o)) if (k !== 'lex' && v && typeof v === 'object') saidOf(v);
+  for (const [k, v] of Object.entries(o))
+    if (k !== 'lex' && k !== 'reading' && v && typeof v === 'object') saidOf(v);
 }
 
 /** Every action of a plan, groups opened, in order (for tools that look at what a line does). */

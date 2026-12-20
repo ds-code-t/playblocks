@@ -2257,11 +2257,7 @@ window.pbBlocks = (() => {
             // A new row has no reading yet: the server writes its line from the fields.
             return {
               ...r,
-              phrase: {
-                actions: r.phrase?.actions ?? [],
-                raw: r.phrase?.raw ?? { phrases: [], joins: [] },
-                edited: [action],
-              },
+              phrase: { actions: r.phrase?.actions ?? [], edited: [action] },
             };
           }),
           body: body(),

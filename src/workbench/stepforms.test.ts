@@ -43,7 +43,7 @@ const SPEC = [
 test('every held form reads and is written back as typed', () => {
   for (const s of SENTENCES) {
     const p = parseSentence(s);
-    assert.equal(withFailureSlot(s, writeSentence(p.actions, p.raw, p.actions)), s, s);
+    assert.equal(withFailureSlot(s, writeSentence(p.actions, p)), s, s);
   }
 });
 
@@ -58,7 +58,7 @@ test('a one-line until-then group is shown in the writer words and saved as type
     ],
     joins: [' then '],
   });
-  assert.equal(withFailureSlot(sentence, writeSentence(p.actions, p.raw, p.actions)), sentence);
+  assert.equal(withFailureSlot(sentence, writeSentence(p.actions, p)), sentence);
 });
 
 test('the compare and path menus are the adverbs the binder reads, one row per stored value', async () => {

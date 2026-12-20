@@ -13,11 +13,11 @@ import {
   useThingReader,
 } from '../element-types/index.ts';
 import { PbError } from '../registry/index.ts';
-import { TEMPLATES, WORDS } from '../backbone/index.ts';
+import { type Reading, type ReadingNode, TEMPLATES, WORDS } from '../backbone/index.ts';
 import { isReference, referenceEnd, references } from '../template/index.ts';
 import type { KeysBySystem, MousePath } from '../driver/index.ts';
 import type { Tense } from './tense.ts';
-import { bindLine, describeText } from './bind.ts';
+import { afterFailureSlot, bindLine, describeText } from './bind.ts';
 import { afterActor, stepEngine } from './core.ts';
 import {
   type Check as LexCheck,
@@ -173,6 +173,8 @@ export interface StepAction {
    * what it does is that word's, and what the word needs of the thing it acts on is asked of it.
    */
   word: Word;
+  /** The piece of the line's reading this action was bound from: what it says, written back. */
+  reading?: ReadingNode;
   /** The actor doing this phrase ("I" or a registered actor name), when the phrase names one. */
   actor?: string;
   target?: Target;
@@ -477,11 +479,6 @@ export interface StepAction {
   window?: number;
 }
 
-export interface Phrase {
-  kind: 'action' | 'target' | 'value' | 'context' | 'joiner' | 'check' | 'actor';
-  text: string;
-}
-
 /** The mark of a plan the binder made from the backbone's reading of a line. */
 declare const boundReading: unique symbol;
 
@@ -492,7 +489,10 @@ declare const boundReading: unique symbol;
  */
 export interface Plan {
   readonly [boundReading]: true;
+  /** The line as written. */
   sentence: string;
+  /** The backbone's one reading of the line: where every piece stands, and what it is. */
+  reading: Reading;
   actions: StepAction[];
   /**
    * The sentence ends with a colon: what its last phrase
@@ -504,9 +504,6 @@ export interface Plan {
    * steps stand under the same condition, so they run only when that phrase ran.
    */
   colonGuard?: boolean;
-  phrases: Phrase[];
-  /** Each phrase as typed, and the joiner typed before each phrase after the first. */
-  raw: { phrases: string[]; joins: string[] };
   /** The failure-mode slot in front of the step (failureSlot): verify is soft, try is ignore. */
   ifItFails?: 'soft' | 'ignore';
 }
@@ -526,7 +523,7 @@ export function failureSlot(sentence: string): { rest: string; ifItFails: 'soft'
   } catch {
     return undefined;
   }
-  return plan.ifItFails ? { rest: plan.raw.phrases[0], ifItFails: plan.ifItFails } : undefined;
+  return plan.ifItFails ? { rest: afterFailureSlot(plan), ifItFails: plan.ifItFails } : undefined;
 }
 
 /**

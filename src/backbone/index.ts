@@ -30,7 +30,7 @@ export {
   withProject,
 } from './project.ts';
 export { lookup } from './lookup.ts';
-export { readPieces } from './pieces.ts';
+export { phraseText, readPieces } from './pieces.ts';
 export { buildTables, parse } from './lr.ts';
 export { ops } from './ops.ts';
 export { checkExamples, engineFor, hashOf, prove, readStored } from './prove.ts';

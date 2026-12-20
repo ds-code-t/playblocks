@@ -88,7 +88,7 @@ test('a plan comes from the binder alone: the same line gives the same plan from
   writeFileSync(join(cwd, 'package.json'), '{ "name": "x", "type": "module" }\n');
   const line = 'click the "Save" Button, then ensure the "Saved" Text is displayed';
   const plan = parseSentence(line);
-  const [raw] = (await main(['parse', line, '--raw'], { out: () => {}, cwd, env: {} })).items as {
+  const [raw] = (await main(['parse', line, '--verbose'], { out: () => {}, cwd, env: {} })).items as {
     actions: unknown;
   }[];
   assert.deepEqual(JSON.parse(JSON.stringify(raw.actions)), JSON.parse(JSON.stringify(plan.actions)));

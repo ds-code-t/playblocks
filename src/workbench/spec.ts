@@ -45,10 +45,9 @@ export type Block =
       pieces?: unknown;
       /** What the step reaches under the hood in human mode, when it does (spec.open). */
       hood?: string;
-      /** Set when the sentence is a built-in phrase step: its actions and raw text (spec.open). */
+      /** Set when the sentence is a built-in phrase step: its actions (spec.open). */
       phrase?: {
         actions: unknown[];
-        raw: { phrases: string[]; joins: string[] };
         edited?: unknown[];
         /** Slots and declared slots in the sentence, drawn as placeholder pills. */
         slots?: {

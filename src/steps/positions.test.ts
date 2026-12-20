@@ -6,7 +6,11 @@ import { bindLine } from './bind.ts';
 import { dialogAnswerOf } from './blocked.ts';
 import { stepEngine } from './core.ts';
 
-const plan = (line: string) => bindLine(line, stepEngine()).actions as unknown as Record<string, unknown>[];
+/** What a line's plan does: its actions, without the reading each was bound from. */
+const plan = (line: string) =>
+  JSON.parse(
+    JSON.stringify(bindLine(line, stepEngine()).actions, (k, v) => (k === 'reading' ? undefined : v)),
+  ) as Record<string, unknown>[];
 const filterOf = (a: Record<string, unknown>) =>
   (a.lex as { query: { filters: { word: string; object: { kind: string } }[] } }).query.filters[0];
 

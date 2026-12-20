@@ -145,7 +145,7 @@ function annotateSteps(model: SpecModel): void {
   eachStepReach(model.blocks, (b, reach) => {
     try {
       const p = readStep(b.sentence, reach);
-      b.phrase = { actions: p.actions, raw: p.raw };
+      b.phrase = { actions: p.actions };
       // The line cut into the pieces its blocks show (the grammar's reading; the pieces give the line back).
       const cut = readPieces(stepEngine(), b.sentence);
       if (cut.ok) b.pieces = cut.pieces;
@@ -207,17 +207,12 @@ function keepSlotQuotes(sentence: string, slots: { written: string; text: string
 function writeEditedSteps(model: SpecModel): void {
   eachStepReach(model.blocks, (b, reach) => {
     const p = b.phrase;
-    const joins = (p as { joins?: (string | null)[] } | undefined)?.joins;
     // Nothing changed in the block: the sentence stays exactly as typed (a lone colon header such
     // as `for every Row as "r":` does not survive the writer on its own).
-    const same =
-      p?.edited &&
-      JSON.stringify(p.edited) === JSON.stringify(p.actions) &&
-      (!joins || joins.every((j, k) => j === null || j === undefined || j === p.raw.joins[k]));
+    const same = p?.edited && JSON.stringify(p.edited) === JSON.stringify(p.actions);
     if (p?.edited && !same) {
-      // Joiners chosen in the block (then, and, a comma, _) replace the ones typed.
-      const raw = joins ? { ...p.raw, joins: joins.map((j, k) => j ?? p.raw.joins[k]) } : p.raw;
-      let sentence = writeSentence(p.edited as StepAction[], raw, p.actions as StepAction[]);
+      const from = b.sentence.trim() ? readStep(b.sentence, reach) : undefined;
+      let sentence = writeSentence(p.edited as StepAction[], from);
       // The failure-mode word typed in front of the step (verify, try) is not one of its actions:
       // an edit in the blocks keeps it.
       sentence = withFailureSlot(b.sentence, sentence);

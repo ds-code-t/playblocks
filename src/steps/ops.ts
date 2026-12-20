@@ -43,8 +43,10 @@ import { entrySections } from './kinds.ts';
 import {
   DEFINITIONS,
   KIND_LABELS,
+  phraseText,
   QUOTES,
   read as readLine,
+  readPieces,
   TEMPLATES,
   WORDS,
   wordsOffMenus,
@@ -82,22 +84,23 @@ const parseOp = defineOp({
   tags: { input: ['human', 'control'], view: ['human', 'full'], on: ['cli', 'mcp', 'gui'], effect: 'read' },
   params: {
     sentence: { type: 'string', required: true, pos: 0 },
-    phrases: { type: 'boolean', desc: 'phrases only' },
-    raw: { type: 'boolean', desc: 'the actions with the phrases and joiners as typed (for blocks)' },
+    phrases: { type: 'boolean', desc: 'the phrases only, each as the line says it' },
   },
-  async run(i: { sentence: string; phrases?: boolean; raw?: boolean }, ctx) {
+  async run(i: { sentence: string; phrases?: boolean }, ctx) {
     await loadActorFiles(ctx.cwd);
     await loadSelectorFiles(ctx.cwd);
     const plan = parseSentence(i.sentence);
-    if (i.phrases) return plan.phrases;
-    if (i.raw) return { actions: plan.actions, raw: plan.raw };
+    // The line's phrases, cut by its reading.
+    const cut = readPieces(stepEngine(), i.sentence);
+    const phrases = cut.ok ? cut.pieces.phrases.map((p) => `${p.kind}: ${phraseText(p)}`) : [];
+    if (i.phrases) return phrases;
     // The same hints the Workbench shows, for this sentence on its own.
     const hints = hintsFor([i.sentence]).map(({ step: _s, ...h }) => h);
     return ctx.verbose
       ? { ...plan, ...(hints.length ? { hints } : {}) }
       : {
           actions: readableActions(plan.actions),
-          phrases: plan.phrases.map((p) => `${p.kind}: ${p.text}`),
+          phrases,
           ...(hints.length ? { hints } : {}),
         };
   },
@@ -117,6 +120,8 @@ function readableActions(actions: unknown): unknown {
     const out: Record<string, unknown> = {};
     const isElement = Array.isArray(o.states) && Array.isArray(o.context) && 'exact' in o;
     for (const [k, v] of Object.entries(o)) {
+      // What the line said is the sentence itself; the reading behind each action is for writing.
+      if (k === 'reading') continue;
       if (
         isElement &&
         (k === 'exact' || k === 'text' || k === 'match' || k === 'caseSensitive' || k === 'adverb')

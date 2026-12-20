@@ -10,7 +10,15 @@ import { quote } from '../element-types/index.ts';
 import { modifierNames, writeCheck, writeOperand } from '../lexicon/index.ts';
 import { PbError } from '../registry/index.ts';
 import { hasReference, isReference, mapReferences, referenceEnd } from '../template/index.ts';
-import { isCheck, type Plan, type StepAction, word, writeAction, writeTarget } from './grammar.ts';
+import {
+  failureSlot,
+  isCheck,
+  type Plan,
+  type StepAction,
+  word,
+  writeAction,
+  writeTarget,
+} from './grammar.ts';
 import { afterActor, stepDefinitions } from './core.ts';
 
 /** True when a text is one reference, with nothing around it. */
@@ -721,24 +729,16 @@ function writeGroup(a: StepAction): string {
 }
 
 /** A plan's actions as one line of the grammar. */
-export function writeLine(given: StepAction[], raw?: Plan['raw'], original?: StepAction[]): string {
-  // A line read whole and left as it was is written back as typed.
-  if (
-    raw &&
-    original &&
-    raw.phrases.length === 1 &&
-    !raw.joins.length &&
-    JSON.stringify(given) === JSON.stringify(original)
-  )
-    return raw.phrases[0];
+export function writeLine(given: StepAction[], from?: Plan): string {
+  // A line read and left as it was is written back as typed (the failure-mode word in front is the
+  // plan's own, not one of its actions).
+  if (from && JSON.stringify(given) === JSON.stringify(from.actions))
+    return failureSlot(from.sentence)?.rest ?? from.sentence.trim().replace(/\.$/, '');
   // An opener's time window is carried by each check after it (`within`), which writes it.
   const actions = given.filter((x) => !(x.word === 'group' && !x.group?.length && x.window !== undefined));
-  if (actions.length !== given.length) raw = undefined;
-  const typed = raw && raw.phrases.length === actions.length ? raw : undefined;
   let out = '';
   actions.forEach((a, i) => {
-    const same = typed && original?.[i] && JSON.stringify(original[i]) === JSON.stringify(a);
-    const text = same && typed ? typed.phrases[i] : writeStep(a);
+    const text = writeStep(a);
     const prev = actions[i - 1];
     const join = a.gesture
       ? ' -> '
@@ -761,8 +761,7 @@ export function writeLine(given: StepAction[], raw?: Plan['raw'], original?: Ste
                 : a.word === 'else'
                   ? ', '
                   : ', then ';
-    // A joiner the person chose (the blocks' join dropdown) is kept; otherwise the one the plan says.
-    if (i) out += raw?.joins?.[i - 1] ?? (same ? typed?.joins[i - 1] : undefined) ?? join;
+    if (i) out += join;
     out += text;
   });
   if (actions[actions.length - 1]?.endsColon && !out.trimEnd().endsWith(':')) out += ':';

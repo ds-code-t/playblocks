@@ -231,6 +231,11 @@ function textOf(p: Piece): string {
   return q.head + q.filters.map((f) => f.word + textOf(f.obj) + f.rest).join('');
 }
 
+/** The text of a phrase, exactly as it stands in the line. */
+export function phraseText(p: PhrasePiece): string {
+  return p.pieces.map(textOf).join('');
+}
+
 /** The text of a line from its pieces. */
 export function lineText(l: LinePieces): string {
   return (

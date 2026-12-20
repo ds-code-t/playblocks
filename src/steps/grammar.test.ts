@@ -25,7 +25,8 @@ test("round trip: the line written from each sentence form's example reads as th
     try {
       const plan = parseSentence(p.example);
       line = writeLine(plan.actions);
-      if (JSON.stringify(parseSentence(line).actions) !== JSON.stringify(plan.actions)) {
+      const does = (as: unknown) => JSON.stringify(as, (k, v) => (k === 'reading' ? undefined : v));
+      if (does(parseSentence(line).actions) !== does(plan.actions)) {
         gaps.push(p.template);
         continue;
       }

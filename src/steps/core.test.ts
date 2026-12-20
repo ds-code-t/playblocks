@@ -10,7 +10,11 @@ import { parseSentence } from './grammar.ts';
 import { ops } from './ops.ts';
 import { writeLine } from './write.ts';
 
-const plan = (line: string) => bindLine(line, stepEngine()).actions;
+/** What a line's plan does: its actions, without the reading each was bound from. */
+const plan = (line: string) =>
+  JSON.parse(
+    JSON.stringify(bindLine(line, stepEngine()).actions, (k, v) => (k === 'reading' ? undefined : v)),
+  );
 const same = (a: unknown, b: unknown) => {
   const sorted = (x: unknown): unknown =>
     Array.isArray(x)
@@ -23,6 +27,7 @@ const same = (a: unknown, b: unknown) => {
                 ([k, v]) =>
                   v !== undefined &&
                   k !== 'text' &&
+                  k !== 'reading' &&
                   !(k === 'target' && 'lex' in x && (v as { it?: boolean }).it),
               )
               .sort(([p], [q]) => p.localeCompare(q))
@@ -60,7 +65,7 @@ test('the writer writes every plan in the grammar, and an unchanged line as it w
     'ensure the "Color" Dropdown options equal "Red" and "Blue"',
   ]) {
     const p = bindLine(line, stepEngine());
-    assert.equal(writeLine(p.actions, p.raw, p.actions), line.replace(/\.$/, ''));
+    assert.equal(writeLine(p.actions, p), line.replace(/\.$/, ''));
     // Written fresh, it reads back to the same plan.
     same(plan(writeLine(p.actions)), p.actions);
   }
