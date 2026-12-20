@@ -1312,7 +1312,7 @@
       ['pb_code', 'code', 'Custom code, kept exactly.'],
     ])
       out.push({ group: 'Control', label, help: h, block: type });
-    // One example of each sentence form, from the grammar's phrase table: last, as there are many
+    // One example of each sentence form, each template's own: last, as there are many
     // and the list shows the first 80 (typing narrows it).
     for (const p of sc.phrases || [])
       out.push({

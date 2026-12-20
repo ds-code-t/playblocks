@@ -6,7 +6,7 @@ import { tempDir } from '../../scripts/testkit.ts';
 import { invoke, Registry, SURFACES } from '../registry/index.ts';
 import { bindLine, defineBinder } from './bind.ts';
 import { stepEngine, useGrammar } from './core.ts';
-import { PHRASES, parseSentence } from './grammar.ts';
+import { parseSentence } from './grammar.ts';
 import { ops } from './ops.ts';
 import { writeLine } from './write.ts';
 
@@ -100,13 +100,6 @@ test('an element named in an app says which app: the runner looks there', () => 
     const [a] = plan(step);
     assert.deepEqual(a.inApp, { name: 'Calculator' });
     assert.equal(writeLine([a]), step);
-  }
-});
-
-test('the phrase table is in the grammar: each example reads and writes back as it is', () => {
-  for (const p of PHRASES) {
-    const plan = bindLine(p.example, stepEngine());
-    assert.equal(writeLine(plan.actions), p.example, p.example);
   }
 });
 

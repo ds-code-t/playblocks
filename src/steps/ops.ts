@@ -28,7 +28,7 @@ import {
 import { VALUE_CODE_PARTS, VALUE_PARTS } from '../lexicon/index.ts';
 import { IF_FORMS, IF_IT_FAILS, LOG_TYPES, REPEAT_SLOTS, TRUE_WHEN } from './modes.ts';
 import { WHENEVER_ON } from './whenon.ts';
-import { parseSentence, PHRASES, schema } from './grammar.ts';
+import { parseSentence, schema } from './grammar.ts';
 import { compareWords, pathWords } from './write.ts';
 import { profileChain, savePlaces, stepDefinitions, stepEngine, timeUnits, wordFormsOf } from './core.ts';
 import { definitionsHere, kindsHere } from './defs.ts';
@@ -136,12 +136,26 @@ function readableActions(actions: unknown): unknown {
   return walk(actions);
 }
 
+/**
+ * The sentence forms of the grammar in force: each template whose own example reads as a whole line,
+ * with that example. The phrases operation lists them and the Workbench's add-step picker offers them.
+ */
+export function phraseForms(cwd: string): { template: string; example: string; about: string }[] {
+  const engine = stepEngine(cwd);
+  return engine.defs.templates.flatMap((t) =>
+    t.example && readLine(engine, t.example).ok
+      ? [{ template: t.id, example: t.example, about: t.about }]
+      : [],
+  );
+}
+
 const phrasesOp = defineOp({
   name: 'phrases',
   group: 'sentences',
-  summary: 'Every sentence form the step grammar reads, with an example of each',
+  summary:
+    'Every sentence form the step grammar reads: each template of the grammar in force whose own example is a whole line, with that example',
   tags: { input: ['human', 'control'], view: ['human', 'full'], on: ['cli', 'mcp', 'gui'], effect: 'read' },
-  run: () => PHRASES,
+  run: (_i, ctx) => phraseForms(ctx.cwd),
 });
 
 const hintsOp = defineOp({
@@ -177,6 +191,8 @@ const schemaOp = defineOp({
     const stepKinds = new Set(here.filter((k) => k.step).map((k) => k.id));
     return {
       ...schema(),
+      // One example of each sentence form, for the add-step picker.
+      phrases: phraseForms(ctx.cwd),
       categories: categoryNames(),
       // Each element type's declared plural, for the blocks (a plural shows in its own colour).
       plurals: Object.fromEntries(categoryNames().map((n) => [n, categoryWord(n)?.pluralWord ?? n])),

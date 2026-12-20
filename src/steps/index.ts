@@ -2,7 +2,6 @@
 // on Playwright locators inside test.step.
 export { eachRow, expect, longText, test } from './fixture.ts';
 export {
-  PHRASES,
   ERROR_KINDS,
   failureSlot,
   withFailureSlot,

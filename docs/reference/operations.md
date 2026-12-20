@@ -57,7 +57,7 @@ A command: the same operation on the CLI, MCP, the Workbench and in code.
 | `control.release` | Hand input control back (nobody claims it) | `npx playblocks control.release` |
 | `control.status` | Who drives input now | `npx playblocks control.status` |
 | `control.take` | Take input control (agent or person); the other watches until it is handed back | `npx playblocks control.take` |
-| `coverage` | Where each of PlayBlocks' features is tested (phrase forms, operations, settings), from the test sources; --write saves docs/regression/coverage.md | `npx playblocks coverage` |
+| `coverage` | Where each of PlayBlocks' features is tested (the grammar's templates and words, operations, settings), from the test sources; --write saves docs/regression/coverage.md | `npx playblocks coverage` |
 | `dashboard` | The live dashboard, served by the local hub (the session host or the Workbench); returns its link | `npx playblocks dashboard` |
 | `dashboard.build` | Build the static dashboard (app plus index.db) from run records | `npx playblocks dashboard.build` |
 | `dashboard.publish` | Add run records to a shared dashboard and rebuild it there: --to pages:owner/repo (GitHub Pages) or folder:path | `npx playblocks dashboard.publish` |
@@ -206,7 +206,7 @@ A command: the same operation on the CLI, MCP, the Workbench and in code.
 | `payload.tree` | A JSON, YAML or XML body as one tree (XML: @attributes, #text, _comment, _cdata, _pi, _declaration, _doctype) | `npx playblocks payload.tree [file]` |
 | `perf.insights` | The top insights of a performance trace: at most five lines, under 2 KB. The trace stays in its file | `npx playblocks perf.insights` |
 | `perf.trace` | Record a Chrome performance trace on this session (start or stop). The file is gzipped JSON | `npx playblocks perf.trace <action>` |
-| `phrases` | Every sentence form the step grammar reads, with an example of each | `npx playblocks phrases` |
+| `phrases` | Every sentence form the step grammar reads: each template of the grammar in force whose own example is a whole line, with that example | `npx playblocks phrases` |
 | `phrases.schema` | The step grammar as data (verbs, slots, the words by kind, the claims a check can make, actors, categories), for building blocks | `npx playblocks phrases.schema` |
 | `point` | Ask the person to click an element; returns its ref, role, name, and identity | `npx playblocks point [prompt]` |
 | `profile.effective` | A profile's full effective state: every inheritable entry (element types, verbs, shortcuts, programs, icons, services, causes, secret fields) with its definition and the layer it comes from, own or inherited, and this profile's entries (deleted, re-pointed, conditional) | `npx playblocks profile.effective Pega --section types --inherited` |

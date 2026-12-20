@@ -26,7 +26,7 @@ Every lane works the same way:
 | --- | --- | --- |
 | A, the grammar | 3b, 3e | `src/backbone`, `src/lexicon`, `src/describe`, the binder, writer, tags and hints in `src/steps`, the sentence scripts of the Workbench |
 | B, the capture | 4d, 5a, 5b, 5c | `src/driver-browser`, `src/snapshot`, `src/watch`, the capture files in `src/steps`, the flip book and the viewer |
-| C, the tables | 2c, then the rest of 8 (built: its lists of operation names, each operation naming its group and whether MCP lists it, and `guide/tools.md`, written from each operation's layer and next call) | the settings (`src/settings`), the spec reader, the definitions operations, the Workbench's tables, the guide |
+| C, the tables | 2c, then the rest of 8 (built: its lists of operation names, each operation naming its group and whether MCP lists it, `guide/tools.md`, written from each operation's layer and next call, and `phrases` and the coverage map, from each template's and word's own example) | the settings (`src/settings`), the spec reader, the definitions operations, the Workbench's tables, the guide |
 
 Lane B's level (4c) is born as one row of the settings table (`src/settings/table.ts`; the module's README says what a row holds and what reads it): the row is the only place the setting is stated.
 

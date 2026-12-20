@@ -1,6 +1,6 @@
 // The coverage map: tests for every feature wherever it runs.
 // Every feature PlayBlocks offers, and where a test exercises it:
-//   - every sentence form (the phrase table), as a consumer test (examples/consumer: through the
+//   - every template and word of the grammar (each with its own example), as a consumer test (examples/consumer: through the
 //     public package) and from the Workbench (its e2e tests: the step tool, blocks, runs);
 //   - every operation (CLI, MCP, the Workbench's buttons all call these);
 //   - every setting.
@@ -9,8 +9,9 @@
 // is not in docs/regression/coverage-exceptions.md with a reason.
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { lex, parse, type Reading, read } from '../backbone/index.ts';
 import { defineOp, PbError } from '../registry/index.ts';
-import { parseSentence, PHRASES, type StepAction } from '../steps/index.ts';
+import { stepEngine } from '../steps/index.ts';
 import { loadRegistry } from './catalog.ts';
 import { relativePosix } from '../paths/index.ts';
 import { SETTINGS_DEFAULTS } from '../settings/index.ts';
@@ -19,29 +20,15 @@ import { stepCalls } from '../spec-steps/index.ts';
 type Place = 'consumer' | 'workbench' | 'other';
 
 interface CoverageRow {
-  kind: 'phrase' | 'op' | 'setting';
-  /** The phrase form's signature, the op's name, the setting's key. */
+  kind: 'template' | 'word' | 'op' | 'setting';
+  /** The template's id, the word's key, the op's name, the setting's key. */
   name: string;
-  /** An example (phrases) or the summary (ops). */
+  /** Its own example (a template, a word), or the summary (ops). */
   example: string;
   /** Test files that exercise it, by where they run. */
   where: Record<Place, string[]>;
   /** Why it has no test, from the exceptions file. */
   excused?: string;
-}
-
-/** What tells phrase forms apart: the verb and the parts that change what it does. */
-export function signature(a: StepAction): string {
-  const parts: string[] = [a.verb];
-  if (a.kind) parts.push(a.kind);
-  if (a.expect) parts.push(a.expect);
-  if (a.browserOp) parts.push(a.browserOp);
-  if (a.mouse) parts.push(a.mouse);
-  if (a.app || a.inApp) parts.push('app');
-  if (a.inBrowser) parts.push('in-browser');
-  if (a.contexts) parts.push('list');
-  if (a.place) parts.push(a.place);
-  return parts.join(':');
 }
 
 const SKIP = new Set(['node_modules', 'dist', '.git', 'playblocks-results', 'test-results', '.playblocks']);
@@ -86,7 +73,7 @@ function exceptions(root: string): Map<string, string> {
   const m = new Map<string, string>();
   if (!existsSync(f)) return m;
   for (const line of readFileSync(f, 'utf8').split('\n')) {
-    const r = /^\|\s*`([^`]+)`\s*\|\s*(phrase|op|setting)\s*\|\s*(.+?)\s*\|$/.exec(line);
+    const r = /^\|\s*`([^`]+)`\s*\|\s*(template|word|op|setting)\s*\|\s*(.+?)\s*\|$/.exec(line);
     if (r) m.set(`${r[2]} ${r[1]}`, r[3]);
   }
   return m;
@@ -111,30 +98,50 @@ export async function coverageMap(root: string): Promise<CoverageRow[]> {
     const p = placeOf(rel);
     if (!w[p].includes(rel)) w[p].push(rel);
   };
-  // Phrase forms.
-  const forms = new Map<string, CoverageRow>();
-  for (const p of PHRASES) {
-    let sigs: string[];
-    try {
-      sigs = parseSentence(p.example).actions.map(signature);
-    } catch {
-      continue;
-    }
-    for (const sig of sigs)
-      if (!forms.has(sig)) forms.set(sig, { kind: 'phrase', name: sig, example: p.example, where: empty() });
-  }
+  // The grammar's templates and words, each with its own example: a sentence in a test covers every
+  // template its parse went through and every word in it, as a token or as a value of its reading.
+  const engine = stepEngine(root);
+  const templates = new Map<string, CoverageRow>(
+    engine.defs.templates.map((t) => [
+      t.id,
+      { kind: 'template', name: t.id, example: t.example ?? '', where: empty() },
+    ]),
+  );
+  const words = new Map<string, CoverageRow>(
+    engine.defs.words.map((w) => [
+      w.key,
+      { kind: 'word', name: w.key, example: w.example ?? '', where: empty() },
+    ]),
+  );
+  type Tree = { id?: string; term?: string; text?: string; info?: { key?: unknown }; children?: Tree[] };
+  const visit = (n: Tree, rel: string): void => {
+    // A production's id is its template's, or the template's with a suffix after ~ or :.
+    const t = n.id && templates.get(n.id.split(/[~:]/)[0]!);
+    if (t) add(t.where, rel);
+    // A word: the key the lexer found, or a word written as itself ('the', 'some').
+    const key = n.info?.key ?? (n.term?.startsWith("'") ? n.text : undefined);
+    const w = typeof key === 'string' && words.get(key);
+    if (w) add(w.where, rel);
+    for (const c of n.children ?? []) visit(c, rel);
+  };
+  // A word the reading holds as a value (a word of several, 'greater than').
+  const leaves = (r: Reading, rel: string): void => {
+    if (typeof r === 'string') {
+      const w = words.get(r);
+      if (w) add(w.where, rel);
+    } else
+      for (const [k, v] of Object.entries(r))
+        if (k !== 'is' && k !== 'at')
+          for (const x of Array.isArray(v) ? v : [v]) if (typeof x !== 'number') leaves(x, rel);
+  };
   for (const { rel, text } of texts)
     for (const s of sentencesIn(text)) {
-      let acts: StepAction[];
-      try {
-        acts = parseSentence(s).actions;
-      } catch {
-        continue;
-      }
-      for (const sig of acts.map(signature)) {
-        const row = forms.get(sig);
-        if (row) add(row.where, rel);
-      }
+      const reading = read(engine, s);
+      if (!reading.ok) continue;
+      leaves(reading.reading, rel);
+      const lexed = lex(engine, s);
+      const tree = lexed.ok ? parse(engine.tables, lexed.tokens) : undefined;
+      if (tree?.ok) visit(tree.tree as Tree, rel);
     }
   // Operations: their name as written in a test (CLI words, MCP name, or the op's own name).
   const reg = await loadRegistry();
@@ -170,7 +177,7 @@ export async function coverageMap(root: string): Promise<CoverageRow[]> {
       if (re.test(text) && /settings|Settings|\bprofile\(|\bprofile:\s*\{/.test(text)) add(row.where, rel);
   }
   const ex = exceptions(root);
-  const rows = [...forms.values(), ...ops, ...settings];
+  const rows = [...templates.values(), ...words.values(), ...ops, ...settings];
   for (const r of rows) {
     const why = ex.get(`${r.kind} ${r.name}`);
     if (why) r.excused = why;
@@ -193,7 +200,7 @@ export function coverageMarkdown(rows: CoverageRow[]): string {
     '',
     'Generated by `playblocks coverage --write` from the test sources (no run needed). Each row is a feature and the number of test files that exercise it: **consumer** (`examples/consumer`, through the public package), **Workbench** (the Workbench, agent, MCP and sandbox tests), **other** (unit and e2e tests elsewhere). `src/cli/coverage.test.ts` fails when a feature has no test and is not excused in `coverage-exceptions.md`.',
     '',
-    `Phrase forms tested: ${count('phrase')}. Operations tested: ${count('op')}. Settings tested: ${count('setting')}.`,
+    `Templates tested: ${count('template')}. Words tested: ${count('word')}. Operations tested: ${count('op')}. Settings tested: ${count('setting')}.`,
     '',
   ];
   const section = (kind: CoverageRow['kind'], title: string, head: string) => {
@@ -205,7 +212,9 @@ export function coverageMarkdown(rows: CoverageRow[]): string {
     );
     for (const r of rows.filter((x) => x.kind === kind)) {
       const label =
-        kind === 'phrase' ? `\`${r.name}\` (${r.example.replace(/\|/g, '\\|')})` : `\`${r.name}\``;
+        r.example && (kind === 'template' || kind === 'word')
+          ? `\`${r.name}\` (${r.example.replace(/\|/g, '\\|')})`
+          : `\`${r.name}\``;
       const note = tested(r) ? '' : r.excused ? `excused: ${r.excused}` : '**no test**';
       lines.push(
         `| ${label} | ${cell(r.where.consumer)} | ${cell(r.where.workbench)} | ${cell(r.where.other)} | ${note} |`,
@@ -213,7 +222,8 @@ export function coverageMarkdown(rows: CoverageRow[]): string {
     }
     lines.push('');
   };
-  section('phrase', 'Phrase forms', 'form (example)');
+  section('template', 'Templates', 'template (its example)');
+  section('word', 'Words', 'word (its example)');
   section('op', 'Operations', 'operation');
   section('setting', 'Settings', 'setting');
   return lines.join('\n');
@@ -246,7 +256,7 @@ export const coverageOp = defineOp({
   name: 'coverage',
   group: 'running',
   summary:
-    "Where each of PlayBlocks' features is tested (phrase forms, operations, settings), from the test sources; --write saves docs/regression/coverage.md",
+    "Where each of PlayBlocks' features is tested (the grammar's templates and words, operations, settings), from the test sources; --write saves docs/regression/coverage.md",
   tags: { input: ['control'], view: ['full'], on: ['cli', 'mcp'], effect: 'read' },
   params: {
     write: { type: 'boolean', desc: 'write docs/regression/coverage.md' },
