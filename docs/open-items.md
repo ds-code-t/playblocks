@@ -224,8 +224,6 @@ Value types and the grammar's definitions, on the one registry of definitions:
 
 - The one-master pass (principle 25): the copies left are listed in `docs/review/2026-12-17-one-master-audit.md`, largest first (the writer is the largest).
 
-- From phase 5c, for the chat that continues lane B:
-
 - From phase 1, each with the phase that builds it:
   - A bare reference's need is asked when it resolves (principle 24): `click the "Name" Textbox, then dismiss it` reads, and nothing asks `dismissible` of what `it` turns out to be. The runner keeps no type for what `it`, a stored thing or the Parent of a thing resolves to; the one runner asks the word's need of the element found (phase 6).
   - The runner's lists keyed by its own verb names stay until the plan's verb is the grammar's word (phase 6a): `INPUT_VERBS`, `ELEMENT_VERBS`, `GESTURE_VERBS`, `VALUE_VERBS`, `TEXT_VERBS` and `PAGE_VERBS` in `src/steps/run.ts`, `VALUE_VERBS` in `src/workbench/makeinto.ts`, and the runner's own check codes `exists`, `none` and `count` beside the presence states (`aboutPresence` in `src/steps/run.ts`). The presence states' own reading on a live page (`checkState`, `candidates` and `seeksHidden` in `src/steps/run.ts`, the presence cases of `src/steps/ondriver.ts`) goes with the one runner (phase 6).
