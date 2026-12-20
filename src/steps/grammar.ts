@@ -13,11 +13,20 @@ import {
   useThingReader,
 } from '../element-types/index.ts';
 import { PbError } from '../registry/index.ts';
-import { type Reading, type ReadingNode, TEMPLATES, WORDS } from '../backbone/index.ts';
+import {
+  read,
+  type Reading,
+  type ReadingNode,
+  type Source,
+  TEMPLATES,
+  WORDS,
+  writeNode,
+  writeReading,
+} from '../backbone/index.ts';
 import { isReference, referenceEnd, references } from '../template/index.ts';
 import type { KeysBySystem, MousePath } from '../driver/index.ts';
 import type { Tense } from './tense.ts';
-import { afterFailureSlot, bindLine, describeText } from './bind.ts';
+import { afterFailureSlot, bindLine, describeText, wheneverReading } from './bind.ts';
 import { afterActor, stepEngine } from './core.ts';
 import {
   type Check as LexCheck,
@@ -1270,6 +1279,38 @@ function getText(a: StepAction): string {
  */
 export function parseSentence(sentence: string): Plan {
   return bindLine(sentence, stepEngine());
+}
+
+/**
+ * A plan's reading, edited, written back as its line in the grammar in force: what was not edited
+ * keeps the words the line had for it.
+ */
+export function rewrite(plan: Plan, edited: Reading): string {
+  return writeReading(stepEngine(), edited, [{ line: plan.sentence, reading: plan.reading }]);
+}
+
+/**
+ * A whenever row written as its line (what the editor's whenever block edits): the reading of the
+ * row, keeping the words of the line it was and of its step as typed.
+ */
+export function wheneverLine(row: Omit<WheneverRow, 'name'>, was?: string): string {
+  const engine = stepEngine();
+  const from: Source[] = [];
+  for (const line of [row.step, was]) {
+    const r = line ? read(engine, line) : undefined;
+    if (r?.ok) from.push({ line: line as string, reading: r.reading });
+  }
+  return writeReading(engine, wheneverReading(row, engine), from);
+}
+
+/** What an action says, in the grammar's wording of the piece of its line it was bound from. */
+export function said(a: StepAction): string {
+  try {
+    if (a.reading) return writeNode(stepEngine(), a.reading);
+  } catch {
+    // A piece the grammar has no wording for on its own is named by its word.
+  }
+  return a.word;
 }
 
 /** A description in words, read as a step's slot reads it, in the grammar in force: the one way in. */

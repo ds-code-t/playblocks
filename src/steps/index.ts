@@ -7,10 +7,14 @@ export {
   withFailure,
   withFailureSlot,
   parseSentence,
+  type Plan,
   readClaim,
   RECORD_BASE,
+  rewrite,
+  said,
   underTheHood,
   type StepAction,
+  wheneverLine,
 } from './grammar.ts';
 export { tagFits } from './tags.ts';
 export { blocksDir, defineFunction } from './blocks.ts';

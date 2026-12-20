@@ -2,6 +2,7 @@
 // Nothing here reads text: every cut comes from where the reading's nodes start and end, and
 // joining the pieces' text gives the line back exactly.
 import { endAt, type Engine, type Reading, type ReadingNode, read } from './engine.ts';
+import { readingEnd } from './write.ts';
 import type { Definitions } from './language.ts';
 import { wordsTagged } from './tags.ts';
 
@@ -49,16 +50,6 @@ type LinePieces = {
 type N = ReadingNode & Record<string, unknown>;
 const isNode = (v: unknown): v is N => !!v && typeof v === 'object' && !Array.isArray(v) && 'is' in v;
 const base = (n: N): string => n.is.split('/')[0];
-/** Where a node's text ends, its nested nodes included (a thing's filters end after the thing). */
-function deepEnd(n: N): number {
-  let end = endAt(n) ?? n.at;
-  for (const [k, v] of Object.entries(n)) {
-    if (k === 'is' || k === 'at') continue;
-    for (const x of Array.isArray(v) ? v : [v]) if (isNode(x)) end = Math.max(end, deepEnd(x));
-  }
-  return end;
-}
-
 const CONTAINERS = new Set(['sentences', 'steps']);
 const isContainer = (n: N) => CONTAINERS.has(base(n)) || n.is.startsWith('chain.');
 /** A list of values written in a row (`"Cheese" and "Basil"`): one value piece. */
@@ -131,7 +122,7 @@ function piecesIn(line: string, n: N, from: number, to: number, skip?: (k: strin
       return;
     }
     if (!isNode(x)) return;
-    const end = deepEnd(x);
+    const end = readingEnd(x) ?? x.at;
     const b = base(x);
     // `in the Row` as an opener: an implicit subject whose filters hold the real thing.
     if (b === 'noun.ref' && x.word === 'anything') {
@@ -172,7 +163,7 @@ function piecesIn(line: string, n: N, from: number, to: number, skip?: (k: strin
 
 /** A query node: its head and the filters clipped onto it. */
 function queryOf(line: string, n: N): QueryPiece {
-  const end = deepEnd(n);
+  const end = readingEnd(n) ?? n.at;
   const filters = Array.isArray(n.filters) ? (n.filters as unknown[]).filter(isNode) : [];
   const b = base(n);
   const structured = (b === 'noun.thing' || b === 'noun.value') && filters.every((f) => f.at > n.at);
@@ -314,7 +305,7 @@ export function piecesOf(line: string, reading: Reading, defs?: Definitions): Li
     // A phrase runs to where the next one (or its mark) starts; its own end is where its words stop.
     const nextMark = marks.find((m) => m.at > n.at && (!next || m.at <= next.at));
     const limit = Math.min(next ? next.at : bodyEnd, nextMark ? nextMark.at : bodyEnd);
-    const own = Math.min(deepEnd(n), limit);
+    const own = Math.min(readingEnd(n) ?? n.at, limit);
     const end = base(n) === 'else' && isNode(n.then) ? Math.min(n.then.at, own) : own;
     const stop = line.slice(n.at, end).trimEnd().length + n.at;
     if (i) joins.push(line.slice(prevEnd, n.at));

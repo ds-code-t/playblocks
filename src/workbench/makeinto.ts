@@ -9,7 +9,8 @@
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { PbError } from '../registry/index.ts';
-import { parseSentence, writeSentence } from '../steps/index.ts';
+import type { Reading } from '../backbone/index.ts';
+import { parseSentence, rewrite } from '../steps/index.ts';
 import { relativePosix } from '../paths/index.ts';
 import { hasReference } from '../template/index.ts';
 
@@ -64,17 +65,41 @@ export function stepValues(sentences: string[]): StepValue[] {
   return out;
 }
 
-/** The sentences with the chosen values replaced by {{name}}. */
+/** A copy of a reading with one node or written value in it put in another's place. */
+function swap(r: Reading, from: (x: Reading) => boolean, to: Reading): Reading {
+  let done = false;
+  const walk = (x: unknown): unknown => {
+    if (done) return x;
+    if ((typeof x === 'string' || (x && typeof x === 'object' && !Array.isArray(x))) && from(x as Reading)) {
+      done = true;
+      return to;
+    }
+    if (Array.isArray(x)) return x.map(walk);
+    if (!x || typeof x !== 'object') return x;
+    return Object.fromEntries(Object.entries(x).map(([k, v]) => [k, k === 'is' || k === 'at' ? v : walk(v)]));
+  };
+  return walk(r) as Reading;
+}
+
+/** A written value in double quotes, as the text it stands for. */
+const unquoted = (x: Reading): string | undefined =>
+  typeof x === 'string' && /^".*"$/s.test(x) ? x.slice(1, -1).replace(/\\(.)/g, '$1') : undefined;
+
+/** The sentences with the chosen values replaced by {{name}}: their readings edited, written back. */
 function withInputs(sentences: string[], inputs: StepValue[]): string[] {
   return sentences.map((s, step) => {
     const mine = inputs.filter((i) => i.step === step);
     if (!mine.length) return s;
     const plan = parseSentence(s);
-    const actions = plan.actions.map((a, phrase) => {
-      const i = mine.find((x) => x.phrase === phrase);
-      return i ? { ...a, value: `{{${i.name}}}` } : a;
-    });
-    return writeSentence(actions);
+    let reading = plan.reading;
+    for (const i of mine) {
+      const a = plan.actions[i.phrase];
+      if (!a?.reading || a.value === undefined) continue;
+      // The value's place in the reading of its phrase holds the reference instead.
+      const action = swap(a.reading, (x) => unquoted(x) === a.value, `"{{${i.name}}}"`);
+      reading = swap(reading, (x) => x === a.reading, action);
+    }
+    return rewrite(plan, reading);
   });
 }
 

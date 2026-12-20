@@ -48,7 +48,8 @@ export type Block =
       /** Set when the sentence is a built-in phrase step: its actions (spec.open). */
       phrase?: {
         actions: unknown[];
-        edited?: unknown[];
+        /** A whenever row as its block edits it: the server writes its line. */
+        row?: Record<string, unknown>;
         /** Slots and declared slots in the sentence, drawn as placeholder pills. */
         slots?: {
           form: 'slot' | 'declared';

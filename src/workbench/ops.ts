@@ -29,6 +29,7 @@ import {
 } from '../snapshot/index.ts';
 import YAML from 'yaml';
 import { defineOp, type OpContext, type OpDef, type OpTags, PbError, raceSignal } from '../registry/index.ts';
+import { readingEnd, type ReadingNode } from '../backbone/index.ts';
 import { stepCalls } from '../spec-steps/index.ts';
 import { CATALOG, type Collab, describeAction, type Placement, type PlacementKind } from './collab.ts';
 import { blockLabel, emitSpec, importedFlows, parseSpec, quote, type SpecModel, stepLists } from './spec.ts';
@@ -46,10 +47,10 @@ import {
   tagFits,
   withBlockGrammar,
   RECORD_BASE,
+  type Plan,
+  said,
   type StepAction,
-  withFailureSlot,
-  writeSentence,
-  writeStep,
+  wheneverLine,
   itReachProblems,
   handsDownSubject,
   unsureFormProblems,
@@ -98,47 +99,24 @@ const eachStepReach = (
 /** Read a step's sentence. */
 const readStep = (sentence: string, _reach?: boolean) => parseSentence(sentence);
 
-/** A one-action group's member lines, and the joiner the writer puts between each pair.
- * Display only. The actions are not rewritten, so an untouched save keeps the typed sentence.
- * A member the writer cannot say leaves the group with nothing to show.
+/**
+ * A one-action group's member lines, each in the grammar's wording of the piece of the line it was
+ * read from, and the text the line has between each pair. Display only: an untouched save keeps the
+ * typed sentence.
  */
-export function groupShown(actions: StepAction[]): { lines: string[]; joins: string[] } {
-  const only = actions.length === 1 ? actions[0] : undefined;
+export function groupShown(plan: Plan): { lines: string[]; joins: string[] } {
+  const only = plan.actions.length === 1 ? plan.actions[0] : undefined;
   const members = only?.word === 'group' ? only.group : undefined;
-  if (!members?.length) return { lines: [], joins: [] };
-  const lines: string[] = [];
-  for (const member of members) {
-    try {
-      const line = writeLineOf(member);
-      if (!line) return { lines: [], joins: [] };
-      lines.push(line);
-    } catch {
-      return { lines: [], joins: [] };
-    }
-  }
+  if (!members?.length || members.some((m) => !m.reading)) return { lines: [], joins: [] };
+  const lines = members.map(said);
   const joins: string[] = [];
   for (let i = 1; i < members.length; i++) {
-    try {
-      const both = writeSentence(members.slice(0, i + 1));
-      const head = writeSentence(members.slice(0, i));
-      const tail = lines[i] ?? '';
-      joins.push(
-        both.startsWith(head) && both.endsWith(tail) && both.length >= head.length + tail.length
-          ? both.slice(head.length, both.length - tail.length)
-          : ' ',
-      );
-    } catch {
-      joins.push(' ');
-    }
+    const before = members[i - 1].reading as ReadingNode;
+    const at = (members[i].reading as ReadingNode).at;
+    joins.push(plan.sentence.slice(readingEnd(before) ?? before.at, at));
   }
   return { lines, joins };
 }
-
-/** One action as the writer would show it on its own, including a colon the line writer adds. */
-const writeLineOf = (action: StepAction): string => {
-  const line = writeSentence([action]);
-  return line || writeStep(action);
-};
 
 /** Mark each step with its reading (its actions and pieces), or with the reader's reason when the grammar does not read it. */
 function annotateSteps(model: SpecModel): void {
@@ -157,7 +135,7 @@ function annotateSteps(model: SpecModel): void {
         );
       const hood = [...new Set(flat(p.actions).map(underTheHood).filter(Boolean))];
       if (hood.length) b.hood = hood.join('; ');
-      const shown = groupShown(p.actions);
+      const shown = groupShown(p);
       if (shown.lines.length) b.phrase.shown = shown;
       // Slots and declared slots ('{{x}}', 'Category: {{x}}'): the parser reads their
       // text, the blocks draw them as placeholder pills and write their quotes back.
@@ -193,42 +171,14 @@ function stepSlots(
   }
 }
 
-/** A slot keeps its single quotes when the step is written again from the blocks. */
-function keepSlotQuotes(sentence: string, slots: { written: string; text: string }[]): string {
-  let out = sentence;
-  for (const sl of slots) {
-    if (out.includes(sl.written)) continue;
-    out = out.replace(`"${sl.text}"`, sl.written);
-  }
-  return out;
-}
-
-/** Turn edited phrase steps back into sentences (unchanged phrases keep their text). */
+/**
+ * A whenever row edited in its block is written as its line: the row's reading, written by the
+ * grammar. Nothing else edits a plan: a step edited in the blocks is the text of its pieces.
+ */
 function writeEditedSteps(model: SpecModel): void {
-  eachStepReach(model.blocks, (b, reach) => {
-    const p = b.phrase;
-    // Nothing changed in the block: the sentence stays exactly as typed (a lone colon header such
-    // as `for every Row as "r":` does not survive the writer on its own).
-    const same = p?.edited && JSON.stringify(p.edited) === JSON.stringify(p.actions);
-    if (p?.edited && !same) {
-      const from = b.sentence.trim() ? readStep(b.sentence, reach) : undefined;
-      let sentence = writeSentence(p.edited as StepAction[], from);
-      // The failure-mode word typed in front of the step (verify, try) is not one of its actions:
-      // an edit in the blocks keeps it.
-      sentence = withFailureSlot(b.sentence, sentence);
-      // A colon header edited in the blocks keeps its colon (its nested steps follow it).
-      if (/:\s*$/.test(b.sentence) && !/:\s*$/.test(sentence)) sentence = `${sentence}:`;
-      const slots = stepSlots(b.sentence);
-      if (slots.length) sentence = keepSlotQuotes(sentence, slots);
-      try {
-        readStep(sentence, reach);
-      } catch (e) {
-        // A type chosen through Custom * is saved as written: it reads through
-        // the unknown-type fallback where a profile turns it on, and is flagged until defined.
-        if (!/unknown element category/.test((e as Error).message)) throw e;
-      }
-      b.sentence = sentence;
-    }
+  eachStepReach(model.blocks, (b) => {
+    const row = b.phrase?.row as Parameters<typeof wheneverLine>[0] | undefined;
+    if (row) b.sentence = wheneverLine(row, b.sentence || undefined);
     delete b.phrase;
     delete b.pieces;
     delete b.hood;

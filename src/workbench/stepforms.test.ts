@@ -51,7 +51,7 @@ test('a one-line until-then group is shown in the writer words and saved as type
   const sentence =
     'until the Spinner is hidden, or the Step duration is greater than 5 seconds then wait for 1 second';
   const p = parseSentence(sentence);
-  assert.deepEqual(groupShown(p.actions), {
+  assert.deepEqual(groupShown(p), {
     lines: [
       'until the Loading is hidden, or the Step duration is greater than 5 seconds',
       'wait for 1 second',

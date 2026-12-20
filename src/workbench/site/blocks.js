@@ -2253,12 +2253,8 @@ window.pbBlocks = (() => {
                 (k) => (was[k] ?? null) === (w[k] ?? null),
               );
             if (same) return r;
-            const action = { word: 'step.whenever', whenever: w };
-            // A new row has no reading yet: the server writes its line from the fields.
-            return {
-              ...r,
-              phrase: { actions: r.phrase?.actions ?? [], edited: [action] },
-            };
+            // An edited or new row: the server writes its line from the row.
+            return { ...r, phrase: { actions: r.phrase?.actions ?? [], row: w } };
           }),
           body: body(),
         };

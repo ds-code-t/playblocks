@@ -14,6 +14,7 @@ import {
   type Reading,
   type ReadingNode,
   read,
+  readingEnd,
   readThing,
   wordsTagged,
 } from '../backbone/index.ts';
@@ -61,17 +62,6 @@ const many = (r: unknown): Reading[] =>
         ? (r.items as Reading[])
         : [r as Reading];
 const str = (r: unknown): string | undefined => (typeof r === 'string' ? r : undefined);
-
-/** Where a noun ends with all that was attached to it (its filters come after it in the line). */
-function fullEnd(r: Reading): number {
-  if (!isNode(r)) return 0;
-  let end = endAt(r) ?? r.at;
-  for (const [k, v] of Object.entries(r)) {
-    if (k === 'is' || k === 'at') continue;
-    for (const x of Array.isArray(v) ? v : [v]) if (isNode(x)) end = Math.max(end, fullEnd(x));
-  }
-  return end;
-}
 
 /** A reading the binder cannot run, said where it stands. */
 function cannot(n: N | undefined, line: string, what: string, cause?: string): PbError {
@@ -2078,21 +2068,60 @@ function wheneverRow(n: N, c: BindCtx): WheneverRow {
   return row;
 }
 
-/** Where a reading ends in its line: the furthest end of the node and every node inside it. */
-function readingEnd(r: unknown): number | undefined {
-  if (Array.isArray(r)) {
-    const ends = r.map(readingEnd).filter((e): e is number => e !== undefined);
-    return ends.length ? Math.max(...ends) : undefined;
+/** A span of time as the reading of `5 seconds`: the largest unit it is a whole number of. */
+function spanReading(ms: number): N {
+  const [unit, size] = Object.entries(UNIT_MS)
+    .sort((a, b) => b[1] - a[1])
+    .find(([, u]) => ms >= u && ms % u === 0) ?? ['millisecond', 1];
+  return { is: 'when.span', at: 0, count: String(ms / size), unit } as N;
+}
+
+/**
+ * A whenever row as the reading of its line (what the editor's whenever block edits): the moment by
+ * the grammar's own template and tag, the step as the grammar reads it, then the options. The
+ * inverse of `wheneverRow`.
+ */
+export function wheneverReading(row: Omit<WheneverRow, 'name'>, engine: Engine): N {
+  const moment = WHENEVER_ON.find((x) => x.on === row.on);
+  let when: N;
+  if (row.on === 'every') when = { is: 'when.every', at: 0, span: spanReading(row.ms ?? 0) } as N;
+  else if (row.on === 'signal')
+    when = { is: 'when.signal', at: 0, signal: `"${(row.signal ?? '').replace(/["\\]/g, '\\$&')}"` } as N;
+  else if (row.on === 'loop')
+    when = (
+      row.passes !== undefined
+        ? { is: 'when.loop/passes', at: 0, passes: String(row.passes) }
+        : { is: 'when.loop/time', at: 0, span: spanReading(row.ms ?? 0) }
+    ) as N;
+  else {
+    const tag = moment && 'when' in moment ? moment.when : undefined;
+    // The template whose form carries the tag is the grammar's, not a list of the runner's.
+    const template = [...engine.compiled.meta.values()].find(
+      (m) => m.tag === tag && m.template?.startsWith('when.'),
+    )?.template;
+    if (!tag || !template) throw new PbError('E_INPUT', `a whenever line cannot watch for "${row.on}"`);
+    when = {
+      is: `${template}/${tag}`,
+      at: 0,
+      ...(moment && 'takes' in moment && moment.takes === 'span' ? { span: spanReading(row.ms ?? 0) } : {}),
+    } as N;
   }
-  if (!isNode(r as Reading)) return undefined;
-  const n = r as N;
-  let end = endAt(n);
-  for (const [k, v] of Object.entries(n)) {
-    if (k === 'is' || k === 'at') continue;
-    const e = readingEnd(v);
-    if (e !== undefined && (end === undefined || e > end)) end = e;
-  }
-  return end;
+  const step = read(engine, row.step);
+  if (!step.ok) throw new PbError('E_INPUT', `cannot read "${row.step}": ${step.message}`);
+  const opts: N[] = [
+    ...(row.once ? [{ is: 'when.opt/once', at: 0 } as N] : []),
+    ...(row.gap ? [{ is: 'when.opt/gap', at: 0, span: spanReading(row.gap) } as N] : []),
+    ...(row.delay ? [{ is: 'when.opt/delay', at: 0, span: spanReading(row.delay) } as N] : []),
+  ];
+  return {
+    is: 'step.whenever',
+    at: 0,
+    when,
+    step: step.reading,
+    ...(opts.length
+      ? { opts: opts.length === 1 ? opts[0] : ({ is: 'when.opts', at: 0, items: opts } as N) }
+      : {}),
+  } as N;
 }
 
 function condAction(n: N, c: BindCtx): StepAction {
@@ -2394,7 +2423,7 @@ function openerAction0(o: N, chain: N, c: BindCtx): StepAction {
       each: {
         need,
         // The members as the runner finds them: the noun after its how-many word, which `need` carries.
-        what: afterDet(c.line.slice(obj.at, fullEnd(obj)), det),
+        what: afterDet(c.line.slice(obj.at, readingEnd(obj) ?? obj.at), det),
         context: true,
         ...(name ? { as: name } : {}),
         ...(colon ? { colon: true } : {}),
