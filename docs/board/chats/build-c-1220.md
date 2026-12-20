@@ -4,7 +4,7 @@ status: active
 purpose: Lane C: land phase 2c (table of structures), then the rest of phase 8 (guide grammar chapter, gallery from the examples)
 started: 2026-12-20T01:57:15Z
 last seen: 2026-12-20T02:31:55Z
-inbox mark: 2026-12-20T02:32:09Z
+inbox mark: 2026-12-20T02:43:52Z
 
 ## Log
 - 2026-12-20T01:57:15Z started: Lane C: land phase 2c (table of structures), then the rest of phase 8 (guide grammar chapter, gallery from the examples)
