@@ -3,7 +3,9 @@
 // same doer runs on a page and on a driver; one file holds each family of words (`input.ts`,
 // `page.ts` …).
 // A project may replace a shipped doer with `defineDoer` (principle 22).
+import { categoryList, typeTags } from '../element-types/index.ts';
 import { PbError } from '../registry/index.ts';
+import { verbRead } from './core.ts';
 import { type StepAction, type Target, word } from './grammar.ts';
 import type { Surface } from './surface.ts';
 
@@ -84,7 +86,58 @@ export function defineDoer(key: string, d: Doer, takes?: (a: StepAction) => bool
 /** The doer of a phrase's word, if it has one for what the phrase acts on. */
 export function doerOf(a: StepAction): Doer | undefined {
   const x = doers.get(a.word);
-  return x && (!x.takes || x.takes(a)) ? x.d : undefined;
+  if (!x || (x.takes && !x.takes(a))) return undefined;
+  const need = bareNeed(a);
+  return need ? (p, k) => x.d(p, needing(k, p, need)) : x.d;
+}
+
+/**
+ * The tag a word needs of its thing, where the thing is a bare reference (`it`, a stored thing):
+ * its type is known only when it resolves, so the need is asked then (principle 24). A thing
+ * named with its type was checked when the line was read.
+ */
+function bareNeed(a: StepAction): string | undefined {
+  if (!a.target || !('it' in a.target)) return undefined;
+  const needs = verbRead(a.word)?.needs;
+  return typeof needs === 'string' ? needs : needs?.thing;
+}
+
+/** The kit with its surface asking a word's need of the element a bare reference resolves to, once. */
+function needing(k: DoKit, a: StepAction, need: string): DoKit {
+  let asked = false;
+  const ask = async (hit: unknown) => {
+    if (asked) return;
+    asked = true;
+    const types = categoryList()
+      .map((c) => c.name)
+      .filter((t) => typeTags(t).includes(need));
+    if (types.length && (await k.surface.isA(hit, types))) return;
+    throw new PbError('E_INPUT', `"${a.word}" needs the tag ${need}, which what "it" is does not carry`, {
+      possibleCause: types.length
+        ? `this may be because "it" is none of the types that carry ${need} (${types.slice(0, 6).join(', ')})`
+        : `this may be because no type in force carries ${need}`,
+    });
+  };
+  return Object.create(k, {
+    surface: {
+      get() {
+        const s = k.surface;
+        return {
+          ...s,
+          each: (p: StepAction, thing: Target, visit: (hit: unknown) => Promise<unknown>) =>
+            s.each(p, thing, async (hit) => {
+              await ask(hit);
+              return visit(hit);
+            }),
+          async now(p: StepAction, thing: Target, mode?: 'human' | 'full') {
+            const hits = await s.now(p, thing, mode);
+            if (hits[0] !== undefined) await ask(hits[0]);
+            return hits;
+          },
+        };
+      },
+    },
+  });
 }
 
 /** The words that have a doer, for the test that holds binders and doers in step. */

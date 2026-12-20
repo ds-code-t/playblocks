@@ -199,49 +199,59 @@ export function pageSurface(page: Page, side: PageSide): Surface<Locator> {
   };
 }
 
+/**
+ * How long one read of an element waits for it (ms): a read never waits for an element that went
+ * away meanwhile, since the check that asked looks again.
+ */
+const READ_MS = 1000;
+
 /** What a person sees of an element on the page now; undefined when nothing is there. */
 async function seenOnPage(l: Locator): Promise<Seen | undefined> {
   if (isStandIn(l)) return standIn(l);
   if (!(await l.count().catch(() => 0))) return undefined;
   const one = l.first();
   const read = await one
-    .evaluate((el) => {
-      const tag = el.tagName.toLowerCase();
-      const e = el as HTMLInputElement;
-      // A field holds what is typed in it, a dropdown the options chosen (their words, not their codes).
-      const held =
-        el instanceof HTMLSelectElement
-          ? [...el.selectedOptions].map((o) => o.text.trim()).join(', ')
-          : el instanceof HTMLTextAreaElement ||
-              (el instanceof HTMLInputElement &&
-                !['checkbox', 'radio', 'button', 'submit', 'reset', 'image', 'file', 'hidden'].includes(
-                  e.type,
-                ))
-            ? e.value
-            : undefined;
-      const aria = el.getAttribute('aria-expanded');
-      return {
-        tag,
-        // biome-ignore lint/performance/useDomNodeTextContent: the text a person sees (no hidden text)
-        text: ((el as HTMLElement).innerText ?? el.textContent ?? '').toString(),
-        held,
-        value: 'value' in e && typeof e.value === 'string' ? e.value : undefined,
-        expanded:
-          tag === 'details'
-            ? (el as HTMLDetailsElement).open
-            : aria === 'true'
-              ? true
-              : aria === 'false'
-                ? false
-                : undefined,
-      };
-    })
+    .evaluate(
+      (el) => {
+        const tag = el.tagName.toLowerCase();
+        const e = el as HTMLInputElement;
+        // A field holds what is typed in it, a dropdown the options chosen (their words, not their codes).
+        const held =
+          el instanceof HTMLSelectElement
+            ? [...el.selectedOptions].map((o) => o.text.trim()).join(', ')
+            : el instanceof HTMLTextAreaElement ||
+                (el instanceof HTMLInputElement &&
+                  !['checkbox', 'radio', 'button', 'submit', 'reset', 'image', 'file', 'hidden'].includes(
+                    e.type,
+                  ))
+              ? e.value
+              : undefined;
+        const aria = el.getAttribute('aria-expanded');
+        return {
+          tag,
+          // biome-ignore lint/performance/useDomNodeTextContent: the text a person sees (no hidden text)
+          text: ((el as HTMLElement).innerText ?? el.textContent ?? '').toString(),
+          held,
+          value: 'value' in e && typeof e.value === 'string' ? e.value : undefined,
+          expanded:
+            tag === 'details'
+              ? (el as HTMLDetailsElement).open
+              : aria === 'true'
+                ? true
+                : aria === 'false'
+                  ? false
+                  : undefined,
+        };
+      },
+      undefined,
+      { timeout: READ_MS },
+    )
     .catch(() => undefined);
   if (!read) return undefined;
   /** Drawn, and readable by the floors in force (opacity, text size, ink). */
   const shown = async () =>
     (await one.isVisible().catch(() => false)) &&
-    (await one.evaluate(readableBy, currentSettings().visibility).catch(() => true));
+    (await one.evaluate(readableBy, currentSettings().visibility, { timeout: READ_MS }).catch(() => true));
   return {
     tag: read.tag,
     text: read.text,
@@ -275,22 +285,26 @@ async function seenOnPage(l: Locator): Promise<Seen | undefined> {
       }
       throw noWayToTell(word);
     },
-    attribute: (name) => one.getAttribute(name),
+    attribute: (name) => one.getAttribute(name, { timeout: READ_MS }),
     options: () =>
-      one.evaluate((el) => {
-        const own =
-          el instanceof HTMLSelectElement
-            ? Array.from(el.options)
-            : Array.from(el.querySelectorAll('[role="option"], option'));
-        const ctrl = el.getAttribute('aria-controls') || el.getAttribute('aria-owns');
-        const list = !own.length && ctrl ? document.getElementById(ctrl) : null;
-        const opts = own.length
-          ? own
-          : list
-            ? Array.from(list.querySelectorAll('[role="option"], option'))
-            : [];
-        return opts.map((o) => (o as HTMLElement).innerText ?? o.textContent ?? '');
-      }),
+      one.evaluate(
+        (el) => {
+          const own =
+            el instanceof HTMLSelectElement
+              ? Array.from(el.options)
+              : Array.from(el.querySelectorAll('[role="option"], option'));
+          const ctrl = el.getAttribute('aria-controls') || el.getAttribute('aria-owns');
+          const list = !own.length && ctrl ? document.getElementById(ctrl) : null;
+          const opts = own.length
+            ? own
+            : list
+              ? Array.from(list.querySelectorAll('[role="option"], option'))
+              : [];
+          return opts.map((o) => (o as HTMLElement).innerText ?? o.textContent ?? '');
+        },
+        undefined,
+        { timeout: READ_MS },
+      ),
     markers: (kind) => markersOf(one, kind),
   };
 }
@@ -332,10 +346,14 @@ async function standIn(l: Locator): Promise<Seen | undefined> {
 /** Is any part of the element inside the viewport now? */
 export async function inViewport(l: Locator): Promise<boolean> {
   return l
-    .evaluate((el) => {
-      const r = el.getBoundingClientRect();
-      return r.bottom > 0 && r.right > 0 && r.top < window.innerHeight && r.left < window.innerWidth;
-    })
+    .evaluate(
+      (el) => {
+        const r = el.getBoundingClientRect();
+        return r.bottom > 0 && r.right > 0 && r.top < window.innerHeight && r.left < window.innerWidth;
+      },
+      undefined,
+      { timeout: READ_MS },
+    )
     .catch(() => false);
 }
 
@@ -512,5 +530,6 @@ async function markersOf(
       };
     },
     { css, kind },
+    { timeout: READ_MS },
   );
 }

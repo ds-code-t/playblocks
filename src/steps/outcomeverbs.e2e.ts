@@ -69,3 +69,15 @@ test('dismiss on a message closes the message, as close does, and the page stays
   assert.equal(page.isClosed(), false);
   assert.equal(await page.locator('.toast').count(), 0);
 });
+
+test('a bare reference is asked what its word needs when it resolves', async (t) => {
+  const { browser, page } = await open();
+  t.after(() => browser.close());
+  await page.setContent(`${PAGE}<label>Name <input type="text"></label>`);
+  const run = (s: string) => runSentence(page, s, { timeout: 1500 });
+  // A Textbox carries no dismissible: dismissing what "it" turns out to be is refused, naming why.
+  await assert.rejects(run('click the "Name" Textbox, then dismiss it'), /needs the tag dismissible/);
+  // A Toast does: "it" is the Toast found by the phrase before, and it is dismissed.
+  await run('wait for the Toast, then dismiss it');
+  assert.equal(await page.locator('.toast').count(), 0);
+});
