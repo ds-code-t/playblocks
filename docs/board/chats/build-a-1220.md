@@ -3,7 +3,7 @@
 status: active
 purpose: Lane A, the grammar: roadmap phase 3e (small copies: types.ts, word forms, mouse paths, the alias guard)
 started: 2026-12-20T02:36:00Z
-last seen: 2026-12-20T03:13:22Z
+last seen: 2026-12-20T03:13:29Z
 inbox mark: 2026-12-20T03:04:43Z
 
 ## Log
@@ -12,3 +12,4 @@ inbox mark: 2026-12-20T03:04:43Z
 - 2026-12-20T02:40:27Z claimed phase-3e-mouse-paths
 - 2026-12-20T03:12:36Z 3e: pushed d67def4 (types from their definitions, one name one definition, word forms by one set of rules, the switched-off state bug); mouse paths with the builder
 - 2026-12-20T03:12:41Z released phase-3e-type-names: pushed d67def4: the grammar reads the catalog's and lexicon's own types (src/backbone/types.ts, its writer and test gone), one name is one definition (refused as a set of types loads; Sort Control has no other name), word forms by one set of rules (formByRule; agree and toS gone), a state taken out takes its opposite and end state with it (profileeditor.e2e passes)
+- 2026-12-20T03:13:29Z claimed bug-sentence-draws
