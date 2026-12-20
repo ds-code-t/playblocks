@@ -44,7 +44,6 @@ export {
 } from './categories.ts';
 export { CATALOG, CATALOG_CHANGES } from './catalog.ts';
 export { ICON_MEANINGS, iconNamesOf, meaningsOfName, setProfileIconNames } from './icons.ts';
-export { ops } from './ops.ts';
 export {
   clashMessage,
   type IncludeRef,

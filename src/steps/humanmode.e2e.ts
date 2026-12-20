@@ -41,7 +41,7 @@ test('the aria-label Checkbox: human mode says no box is called that; under the 
 });
 
 test('two queries per definition: the unrestricted one joins outside human mode', async (t) => {
-  const { registerCategory, unregisterCategory } = await import('../describe/index.ts');
+  const { registerCategory, unregisterCategory } = await import('../element-types/index.ts');
   registerCategory('Order Card', { roles: [], css: '.card', unrestricted: 'css=[data-testid=order-card]' });
   t.after(() => unregisterCategory('Order Card'));
   const ch = detectBrowsers()[0];

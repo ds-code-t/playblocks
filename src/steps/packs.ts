@@ -5,7 +5,7 @@
 // add their name prefixes and name attributes. The run log says which profiles each frame switched
 // on, and why.
 import type { Page } from '@playwright/test';
-import { countMarkers, PACKS, packsOn, setPackTypes } from '../describe/index.ts';
+import { countMarkers, PACKS, packsOn, setPackTypes } from '../element-types/index.ts';
 import { recordEvent } from '../records/index.ts';
 import { currentSettings } from '../settings/index.ts';
 

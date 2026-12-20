@@ -6,7 +6,7 @@ import { withThresholds } from './capture.ts';
 import type { Page } from '@playwright/test';
 import { type Action, type Driver, resolveKeys } from '../driver/index.ts';
 import { PbError } from '../registry/index.ts';
-import { categoryList, type Description, getCategory } from '../describe/index.ts';
+import { categoryList, type Description, getCategory } from '../element-types/index.ts';
 import {
   applyOverrides,
   evidence,
@@ -45,7 +45,7 @@ const trusted = () => {
   const set = currentSettings().identity as Partial<{ rows: number; spots: number }> | undefined;
   return { trusted: trustedKeys(IDENTITY_KEYS), rows: set?.rows ?? 3000, spots: set?.spots ?? 60 };
 };
-import { formatDescription, type MatchMode, textMatches } from '../describe/index.ts';
+import { formatDescription, type MatchMode, textMatches } from '../element-types/index.ts';
 import { parseSentence, type StepAction, type Target, underTheHood, writeAction } from './grammar.ts';
 import { ORDER_OPS, orderHolds } from '../lexicon/index.ts';
 import { IDENTITY_KEYS } from '../snapshot/index.ts';
@@ -135,7 +135,7 @@ function driverKey(k: string): string {
     .join('+');
 }
 
-/** The same match modes as the browser (describe/match.ts), the comparing adverb deciding which. */
+/** The same match modes as the browser (element-types/match.ts), the comparing adverb deciding which. */
 export function compareValues(
   op: StepAction['op'],
   left: string,

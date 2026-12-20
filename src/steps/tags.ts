@@ -16,7 +16,7 @@ import {
   type TagDef,
   type WordDef,
 } from '../backbone/index.ts';
-import { typeTags, type Variants, variantList } from '../describe/index.ts';
+import { typeTags, type Variants, variantList } from '../element-types/index.ts';
 import { PbError } from '../registry/index.ts';
 import { stepDefinitions, stepEngine } from './core.ts';
 import { VERBS } from './grammar.ts';

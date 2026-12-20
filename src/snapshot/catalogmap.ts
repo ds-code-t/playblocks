@@ -11,7 +11,7 @@ import {
   categoryQuery,
   categorySource,
   getCategory,
-} from '../describe/index.ts';
+} from '../element-types/index.ts';
 import type { SNode } from './model.ts';
 import { query } from './query.ts';
 import type { Snapshot } from './snapshot.ts';

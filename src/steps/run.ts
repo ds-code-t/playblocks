@@ -82,7 +82,7 @@ import {
   treeList,
   treeValue,
   thingReader,
-} from '../describe/index.ts';
+} from '../element-types/index.ts';
 import { networkRootCause } from '../config/index.ts';
 import {
   currentStepPath,
@@ -2285,7 +2285,7 @@ const INPUT_VERBS = new Set([
  * The set is picked once, in page order; each element is held and keeps a signature (the nearest
  * ID up to the set's container, its text, tag, role, name, label, link, test id and the text of
  * its row or card). Before each action the held element is used if it is still there. When the
- * page redrew it, it is found again by scoring (describe/refind.ts):
+ * page redrew it, it is found again by scoring (element-types/refind.ts):
  * every element matching now that was not acted on is scored, the only exact match wins outright,
  * otherwise one is taken only when it clearly beats the runner-up. Identical lookalikes are settled
  * by the count alone (as many left as still to do). With no clear winner the step stops and says
@@ -2544,7 +2544,7 @@ async function runKeys(page: Page, expr: string): Promise<void> {
 }
 
 /**
- * Text as a compare mode sees it: one set of modes everywhere (describe/match.ts).
+ * Text as a compare mode sees it: one set of modes everywhere (element-types/match.ts).
  * `lines`: the expected text has a line break, so line breaks count.
  */
 function compareText(v: unknown, mode: StepAction['compare'], lines = false): string {

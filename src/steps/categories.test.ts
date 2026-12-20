@@ -8,7 +8,7 @@ import { test } from 'node:test';
 import YAML from 'yaml';
 import { tempDir } from '../../scripts/testkit.ts';
 import { resetCatalog } from '../data/index.ts';
-import { getCategory, unregisterCategory } from '../describe/index.ts';
+import { getCategory, unregisterCategory } from '../element-types/index.ts';
 import { categoriesResetOp, categoriesSetOp, categoriesShowOp, CATEGORIES_FILE } from './ops.ts';
 import { loadSelectorFiles } from './session.ts';
 

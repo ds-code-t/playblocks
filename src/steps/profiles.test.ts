@@ -10,7 +10,7 @@ import { tempDir } from '../../scripts/testkit.ts';
 import { readBlockFile, writeBlockFile } from '../data/index.ts';
 import { catalogKeys, resetCatalog, withScope } from '../data/index.ts';
 import { profile, rowsInForce, settingsWithSources } from '../settings/index.ts';
-import { getCategory } from '../describe/index.ts';
+import { getCategory } from '../element-types/index.ts';
 import { profileIncludeOp, profileListOp, profileLocaleOp, profileSettleOp, profileShowOp } from './ops.ts';
 import { ensureProfile, type LearnedLike } from './profiles.ts';
 
@@ -206,7 +206,7 @@ test('trust in attributes on the profile block: learned, kept where the person p
 test('everything named lives in a profile: the default profile first, nested profiles, sections', async (t) => {
   const { profileChain, profileSections, loadProfileBlocks } = await import('./profiles.ts');
   const { shortcut } = await import('../driver/index.ts');
-  const { meaningsOfName } = await import('../describe/index.ts');
+  const { meaningsOfName } = await import('../element-types/index.ts');
   const { readServices } = await import('../calls/index.ts');
   const cwd = tempDir(t, 'pb-profiles-g142-');
   t.after(() => {

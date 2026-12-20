@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import { type Browser, chromium, type Page } from '@playwright/test';
 import { detectBrowsers } from '../config/index.ts';
-import { registerCategory, unregisterCategory } from '../describe/index.ts';
+import { registerCategory, unregisterCategory } from '../element-types/index.ts';
 import { runSentence } from './run.ts';
 
 const PAGE = `

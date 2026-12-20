@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { type Browser, chromium } from '@playwright/test';
 import { detectBrowsers } from '../config/index.ts';
-import { registerCategory, unregisterCategory } from '../describe/index.ts';
+import { registerCategory, unregisterCategory } from '../element-types/index.ts';
 import { runSentence } from './run.ts';
 
 async function launch(): Promise<Browser> {

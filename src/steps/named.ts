@@ -16,7 +16,7 @@ import {
   useNamedFallback,
   useTypeDefaultValue,
 } from '../data/index.ts';
-import { getCategory } from '../describe/index.ts';
+import { getCategory } from '../element-types/index.ts';
 import { PbError } from '../registry/index.ts';
 import { flagStep, recordEvent } from '../records/index.ts';
 import { currentSettings } from '../settings/index.ts';

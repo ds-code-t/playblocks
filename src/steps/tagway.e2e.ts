@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { type TestContext, test } from 'node:test';
 import { chromium } from '@playwright/test';
 import { detectBrowsers } from '../config/index.ts';
-import { registerCategory, unregisterCategory } from '../describe/index.ts';
+import { registerCategory, unregisterCategory } from '../element-types/index.ts';
 import { useGrammar } from './core.ts';
 import { runSentence } from './run.ts';
 

@@ -88,7 +88,7 @@ Builds:
 - States and comparing words move onto tags: the six new tags and `placed`. A state says its opposite; an outcome verb says the state it ends in; a verb says what its action gives back. A word's `group` becomes the first of its tags.
 - One table says how each of the 41 states shows, with a snapshot rule and a filter rule. A project's `meanings` may define a state.
 
-Goes: a type's `accepts` part with its check and its hint branch; `STATE_SLOTS`, `STATES`, `OPPOSITE` and the split that `NEW_STATES` marks (`src/describe/states.ts`, the describe reader); `OUTCOME_NEEDS`, `OUTCOME_STATE`, `VERB_RESULT`, `LOOK_TAGS`; the role lists in `src/snapshot/outline.ts` and `src/snapshot/roles.ts` that say which controls show `unchecked`; a type's `data` flag (with call 4); the two tests that restate a list.
+Goes: a type's `accepts` part with its check and its hint branch; `STATE_SLOTS`, `STATES`, `OPPOSITE` and the split that `NEW_STATES` marks (`src/element-types/states.ts`, the describe reader); `OUTCOME_NEEDS`, `OUTCOME_STATE`, `VERB_RESULT`, `LOOK_TAGS`; the role lists in `src/snapshot/outline.ts` and `src/snapshot/roles.ts` that say which controls show `unchecked`; a type's `data` flag (with call 4); the two tests that restate a list.
 
 Fixes: a project's own state can be defined (the audit's defect 4).
 

@@ -25,7 +25,7 @@ import {
   iconNamesOf,
   namePattern,
   SEVERITY_SHAPES,
-} from '../describe/index.ts';
+} from '../element-types/index.ts';
 import { ICON_REFS } from './iconrefs.ts';
 import { INPUT_ROLES, TAG_ROLES } from './roles.ts';
 

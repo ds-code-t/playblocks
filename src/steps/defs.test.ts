@@ -49,7 +49,9 @@ test("every example of a word is a line the grammar reads (templates' examples m
       e.kind !== 'template' &&
       // A tag's example is the command that lists the tags, not a line.
       e.kind !== 'tag' &&
-      e.where.some((w) => w.file === 'src/backbone/definitions.ts' || w.file === 'src/describe/catalog.ts'),
+      e.where.some(
+        (w) => w.file === 'src/backbone/definitions.ts' || w.file === 'src/element-types/catalog.ts',
+      ),
   );
   assert.ok(lines.length > 300);
   const refused = lines

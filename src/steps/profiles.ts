@@ -40,7 +40,7 @@ import {
   unregisterCategory,
   activeBranch,
   onActiveBranch,
-} from '../describe/index.ts';
+} from '../element-types/index.ts';
 import {
   type KeysBySystem,
   type SecretFieldDef,

@@ -1,7 +1,7 @@
 // The consonant-pair prefix pattern, held on the global built-in profile.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { CONSONANT_PREFIX } from '../describe/index.ts';
+import { CONSONANT_PREFIX } from '../element-types/index.ts';
 import { cleanAttributeName } from './index.ts';
 
 test('the consonant-pair pattern: pxTable and czButton lose their prefix, isOpen and noData keep their words', async () => {

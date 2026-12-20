@@ -60,7 +60,7 @@ import {
   formatDescription,
   thingReader,
   typeDefinition,
-} from '../describe/index.ts';
+} from '../element-types/index.ts';
 import { RESULTS_DIR, type RunRecord } from '../records/index.ts';
 
 type Blocks = SpecModel['blocks'];

@@ -24,7 +24,7 @@ import {
   TYPE_PARTS,
   typeDefinition,
   type Variant,
-} from '../describe/index.ts';
+} from '../element-types/index.ts';
 import { VALUE_CODE_PARTS, VALUE_PARTS } from '../lexicon/index.ts';
 import { IF_FORMS, IF_IT_FAILS, LOG_TYPES, REPEAT_SLOTS, TRUE_WHEN } from './modes.ts';
 import { WHENEVER_ON } from './whenon.ts';
@@ -445,7 +445,7 @@ export const profileListOp = defineOp({
   params: {},
   async run(_i: Record<string, never>, ctx) {
     const { profileNames, readProfileFolder, showProfile } = await import('./profiles.ts');
-    const { includeName } = await import('../describe/index.ts');
+    const { includeName } = await import('../element-types/index.ts');
     return profileNames(ctx.cwd).map((n) => {
       const f = readProfileFolder(ctx.cwd, n)!;
       let clashes: unknown[] = [];
@@ -951,7 +951,7 @@ export const profileTreeOp = defineOp({
   },
   async run(i: { at?: string }) {
     const { activeBranch, chainOf, describeTree, PACKS, profileTree, treeList, treeValue } = await import(
-      '../describe/index.ts'
+      '../element-types/index.ts'
     );
     const branch = i.at ? chainOf(i.at) : activeBranch();
     return {
@@ -1347,7 +1347,7 @@ export const categoriesSetOp = defineOp({
       throw new PbError('E_INPUT', 'where is "here" or "anywhere"');
     // What a type name may hold.
     // A built-in type's own key (the Workbench edits `loading`) is not a new name.
-    const { checkTypeName } = await import('../describe/index.ts');
+    const { checkTypeName } = await import('../element-types/index.ts');
     if (!builtinCategory(i.name)) checkTypeName(i.name);
     if (!i.query && !i.usual && !i.variants?.length)
       throw new PbError(
@@ -1418,7 +1418,7 @@ export const categoriesSetOp = defineOp({
     await loadSelectorFiles(ctx.cwd);
     // Checked like the grammar: every type must still resolve, its
     // references followed, or the change is taken back and nothing stays written.
-    const { checkCategories } = await import('../describe/index.ts');
+    const { checkCategories } = await import('../element-types/index.ts');
     const problems = checkCategories();
     if (problems.length) {
       if (before === undefined) rmSync(file, { force: true });
@@ -1499,7 +1499,7 @@ async function writeWholeType(
       'E_INPUT',
       "definition is the type's definition as a map ({ query, variants, states … })",
     );
-  const { checkTypeName, checkCategories } = await import('../describe/index.ts');
+  const { checkTypeName, checkCategories } = await import('../element-types/index.ts');
   const file = typesFile(cwd, profile);
   // A name already written in the file is the type's own (it keeps its key there); a new one is checked.
   if (!builtinCategory(name) && !storedType(file, name)) checkTypeName(name);

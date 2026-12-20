@@ -125,7 +125,7 @@ test("defs.tree lists PlayBlocks' own definitions with the file of each, and --f
     assert.ok((await nodes('defs.tree', 'PlayBlocks')).some((n) => n.pointer === 'PlayBlocks/type'));
     const types = await nodes('defs.tree', 'PlayBlocks/type');
     assert.ok(
-      types.some((n) => n.pointer === 'PlayBlocks/type/Button' && n.file === 'src/describe/catalog.ts'),
+      types.some((n) => n.pointer === 'PlayBlocks/type/Button' && n.file === 'src/element-types/catalog.ts'),
     );
     assert.ok(
       (await nodes('defs.tree', 'PlayBlocks/verb')).some((n) => n.file === 'src/backbone/definitions.ts'),

@@ -10,7 +10,7 @@
       "calls",
       "steps",
       "settings",
-      "describe",
+      "element-types",
       "select",
       "lexicon"
     ]
@@ -47,7 +47,7 @@
       "template",
       "record-tools",
       "calls",
-      "describe",
+      "element-types",
       "snapshot",
       "agent",
       "mcp",
@@ -88,13 +88,13 @@
     "side": "library",
     "deps": ["registry", "data", "template", "records"]
   },
-  "describe": {
+  "element-types": {
     "side": "library",
     "deps": ["registry", "lexicon", "template"]
   },
   "snapshot": {
     "side": "library",
-    "deps": ["registry", "describe", "select"]
+    "deps": ["registry", "element-types", "select"]
   },
   "driver": {
     "side": "library",
@@ -145,7 +145,7 @@
   },
   "dashboard": {
     "side": "workbench",
-    "deps": ["registry", "records", "record-tools", "describe", "calls", "search-core"]
+    "deps": ["registry", "records", "record-tools", "element-types", "calls", "search-core"]
   },
   "workbench": {
     "side": "workbench",
@@ -161,7 +161,7 @@
       "template",
       "records",
       "lexicon",
-      "describe",
+      "element-types",
       "paths",
       "backbone",
       "watch",
@@ -178,7 +178,7 @@
       "records",
       "calls",
       "snapshot",
-      "describe",
+      "element-types",
       "lexicon",
       "backbone",
       "spec-steps"
@@ -189,7 +189,7 @@
     "deps": [
       "registry",
       "data",
-      "describe",
+      "element-types",
       "records",
       "template",
       "select",

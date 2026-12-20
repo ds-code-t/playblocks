@@ -131,7 +131,7 @@ The table shows that "the whole owns it" covers states, comparisons and verbs, w
 
 **G2. The editor shows 5 of about 30 parts of a type.**
 
-- `Category` in `src/describe/categories.ts` has about 30 slots: find rule, unrestricted query, states, comparison routing, `of`, content, default value, verbs, routes, mouse path, look, wait-for, movable and more. A variant has its own `when`, `unless`, `keep` and `verbs`.
+- `Category` in `src/element-types/categories.ts` has about 30 slots: find rule, unrestricted query, states, comparison routing, `of`, content, default value, verbs, routes, mouse path, look, wait-for, movable and more. A variant has its own `when`, `unless`, `keep` and `verbs`.
 - `categories.show` returns only the find rule, routes, a summary of the comparison words, and where/hidden names/mouse path.
 - So the "Checkbox" block Dan opened shows its query and an empty variants slot, but not how it is checked or clicked.
 

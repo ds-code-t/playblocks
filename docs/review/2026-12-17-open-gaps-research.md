@@ -45,7 +45,7 @@ The judgment-call lists in open items wait for Dan's review; research cannot set
 
 **What it is.** Parts the editor draws read only because no block exists for them: `lookTokens`, `fingerprints`, `formsConfirmed`, `textOnly`, `columnOnly`, `data`.
 
-**What is decided.** Each is already a slot a file may set (the loader's list in `src/steps/session.ts`), with its meaning in `Category` (`src/describe/categories.ts`).
+**What is decided.** Each is already a slot a file may set (the loader's list in `src/steps/session.ts`), with its meaning in `Category` (`src/element-types/categories.ts`).
 
 **How it fits.** All of them are plain data: two lists of words (`lookTokens`, `fingerprints`) and four yes/no flags. The editor's part table takes them as two `list` parts and four `flag` parts, with no new kind of block.
 

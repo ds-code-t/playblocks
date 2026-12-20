@@ -1,6 +1,6 @@
 // One predicate for filters and checks: a check is a filter on the step's element, using the
 // matched variant's definition, then an assertion on what is left. Every state and comparison word
-// is one layered slot lookup (`slotOf` in src/describe/categories.ts): the matched variant, then
+// is one layered slot lookup (`slotOf` in src/element-types/categories.ts): the matched variant, then
 // the type, then the default element, each by source. An empty slot uses the built-in meaning, the
 // in-page `state` operand.
 import type { Locator } from '@playwright/test';
@@ -14,7 +14,7 @@ import {
   stateRow,
   stateShows,
   variantsOf,
-} from '../describe/index.ts';
+} from '../element-types/index.ts';
 import { carriesTag } from './core.ts';
 import { type PageTree, pageTreeOf } from './pagequery.ts';
 import { looksLikeQuery } from '../select/index.ts';

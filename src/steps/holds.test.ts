@@ -2,7 +2,7 @@
 // holds. The catalog says which types hold a value of their own, apart from what they are called.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { getCategory, holdsValue, namedApart } from '../describe/index.ts';
+import { getCategory, holdsValue, namedApart } from '../element-types/index.ts';
 
 test('a Textbox and a Dropdown hold a value of their own; a Button, a Row and a Cell hold their text', () => {
   for (const t of ['Textbox', 'Dropdown', 'Field', 'Combobox'])

@@ -1,5 +1,5 @@
 // The snapshot backend for the select module: runs query operands on a captured tree.
-import { getCategory, thingReader } from '../describe/index.ts';
+import { getCategory, thingReader } from '../element-types/index.ts';
 import { PbError } from '../registry/index.ts';
 import { type Backend, type Cost, operandKind } from '../select/index.ts';
 import { readFileSync } from 'node:fs';

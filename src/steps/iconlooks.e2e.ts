@@ -88,7 +88,7 @@ test('a drawn glyph tells severity; colour decides it only once something else s
   const browser = await launch();
   t.after(() => browser.close());
   const page = await browser.newPage();
-  const { FLUENT_SEVERITY_SHAPES } = await import('../describe/index.ts');
+  const { FLUENT_SEVERITY_SHAPES } = await import('../element-types/index.ts');
   const warnPath = Object.entries(FLUENT_SEVERITY_SHAPES).find(([, v]) => v === 'warning')![0];
   await page.setContent(`${PSEUDO}
     <div id="g1" role="status" style="background:#e6f4ea;color:#137333;padding:4px">Saved</div>

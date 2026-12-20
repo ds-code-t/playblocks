@@ -2,9 +2,9 @@
 // (AND is locator.and, OR is locator.or, >> searches inside), so auto-waiting, strict mode and
 // expect retries all work. Parts Playwright has no native form for (NOT and colour) run in
 // the pb= selector engine, which evaluates them inside the page in an isolated world.
-import { SEVERITY_SHAPES } from '../describe/index.ts';
+import { SEVERITY_SHAPES } from '../element-types/index.ts';
 import { type FrameLocator, type Locator, type Page, selectors } from '@playwright/test';
-import { type Description, getCategory, STATE_TABLE, thingReader } from '../describe/index.ts';
+import { type Description, getCategory, STATE_TABLE, thingReader } from '../element-types/index.ts';
 import { PbError } from '../registry/index.ts';
 import { reachOf } from '../settings/index.ts';
 import {
@@ -323,7 +323,7 @@ function engineSource(): string {
     return owners.some((o) => SHOWN(o) && !isDisabled(o));
   }
   // One predicate per state word, a filter and a check alike: each state's rule in the state table
-  // (src/describe/states.ts), given the helpers above. "pickable" is no state word: a type's slot
+  // (src/element-types/states.ts), given the helpers above. "pickable" is no state word: a type's slot
   // may name it (builtin:pickable).
   const PAGE_HELP = { shown: SHOWN, disabled: isDisabled, readOnly: isReadOnly, editable: isEditable, filled: isFilled, active: deepActive, pseudo: drawnPseudo };
   const STATE_RULES = { ${Object.entries(STATE_TABLE)

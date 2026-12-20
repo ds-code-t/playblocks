@@ -21,7 +21,7 @@ How: lines through `grammar.read`; data and flows through the library in a scrat
 | 2 | **Inside a flow, `save … to the test` stays in the flow**, without a word. | real Playwright run | 16; a bug |
 | 3 | **`run "Checkout" as "checkout"` reads, but the run refuses it after the flow has already run** ("as names a thing, and run has none"). | real Playwright run | 16 |
 | 4 | **A flow's and a named step's values keep only the last.** Run twice, `{{Checkout.total}}` and `{{Checkout.total[]}}` give only the second run's value: `finishStep` merges a run's values over the last (`src/data/layers.ts`). The same for a named step group. | real run; library | 16, 84 |
-| 25 | **The joined variant form still reads in the grammar**: `click the searchable_Dropdown` reads. Ten source files read or write it: `src/backbone/engine.ts`, `src/steps/bind.ts`, `src/steps/lexrun.ts`, `src/steps/upgrade.ts`, the describe reader, `src/describe/categories.ts`, `src/snapshot/wordsfirst.ts`, and the tests `src/steps/core.test.ts`, `src/steps/pagetypes.e2e.ts`, `src/steps/upgrade.test.ts`. | search; `grammar.read` | 54 |
+| 25 | **The joined variant form still reads in the grammar**: `click the searchable_Dropdown` reads. Ten source files read or write it: `src/backbone/engine.ts`, `src/steps/bind.ts`, `src/steps/lexrun.ts`, `src/steps/upgrade.ts`, the describe reader, `src/element-types/categories.ts`, `src/snapshot/wordsfirst.ts`, and the tests `src/steps/core.test.ts`, `src/steps/pagetypes.e2e.ts`, `src/steps/upgrade.test.ts`. | search; `grammar.read` | 54 |
 | 24 | **16 forms the old reader reads and the grammar refuses**: `the second Link`, `the tenth Row`, `all Buttons`, `exactly 2 Buttons` (in an action), `inside`, `within`, `next to`, `under`, `following`, `preceding`, `where the query is "css=…"`, `the item of …`, curly quotes, `@checkout.save` with no article, `the Dropdown with the Selection "France"`, `near "Email"`. Both read `the Links that are not displayed` and `the Link after "Billing"`; both refuse `the parent group of …` and `the parent Section of …`. | `parseDescription` against `grammar.read` | 56 |
 
 ## What does not read yet (build work)
@@ -53,7 +53,7 @@ How: lines through `grammar.read`; data and flows through the library in a scrat
 | 20 | `click every "Delete" Button` with none fails ("there is nothing to click"); `any` with none passes; `the` with none fails | 49 |
 | 21 | Quote marks in a value stay characters: `enter "Hi {{nm}}" into the "Note" Textbox`, with `nm` holding `Ada" and click the "Save`, typed exactly that and clicked nothing; an escaped quote in a literal is typed as a quote | 26 |
 | 11 | A variant reads its own writing into its parent's plain form and leaves the rest to its parent, so siblings convert through the parent (`src/lexicon/valuetypes.ts`). One level is written down; a deeper path is not tested | 33, 35 |
-| 13 | Value parts (`VALUE_PARTS`, `src/lexicon/valueparts.ts`) and element type parts (`TYPE_PARTS`, `src/describe/typeparts.ts`) are two tables with no shared code | 32 |
+| 13 | Value parts (`VALUE_PARTS`, `src/lexicon/valueparts.ts`) and element type parts (`TYPE_PARTS`, `src/element-types/typeparts.ts`) are two tables with no shared code | 32 |
 | — | The master profile is already TypeScript (`profiles/default/profile.ts`, a `profile(...)` call the Workbench shows as the root block); a profile folder's definitions are JSON files | 86 |
 | — | `save "62704" zip-code as "zip"` reads (a shipped value type after a quoted value) | 33 |
 

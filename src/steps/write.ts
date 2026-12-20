@@ -5,7 +5,7 @@
 // Most actions are written by the writer of src/steps/grammar.ts, whose words are the
 // grammar's; the actions the grammar writes another way are written here, each in the wording of its
 // template (definitions in src/backbone/definitions.ts).
-import { quote } from '../describe/index.ts';
+import { quote } from '../element-types/index.ts';
 import { modifierNames, writeCheck, writeOperand } from '../lexicon/index.ts';
 import { PbError } from '../registry/index.ts';
 import { hasReference, isReference, mapReferences, referenceEnd } from '../template/index.ts';

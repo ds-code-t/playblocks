@@ -129,7 +129,9 @@ test('defs.tree is the registry as profile > kind > entry, each entry with its f
     const all = (await run('defs.tree', 'project/Pega/type', '--inherited')).nodes;
     assert.ok(all.length > types.length);
     assert.ok(
-      all.some((n) => n.mark === 'locked' && n.from === 'PlayBlocks' && n.file === 'src/describe/catalog.ts'),
+      all.some(
+        (n) => n.mark === 'locked' && n.from === 'PlayBlocks' && n.file === 'src/element-types/catalog.ts',
+      ),
     );
     // PlayBlocks' own entries are locked, with the source file that ships them.
     const verbs = (await run('defs.tree', 'PlayBlocks/verb')).nodes;

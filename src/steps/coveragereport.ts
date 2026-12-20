@@ -9,7 +9,14 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type * as YAMLTypes from 'yaml';
-import { catalogVersion, categoryNames, countMarkers, PACKS, packsOn, ROUTES } from '../describe/index.ts';
+import {
+  catalogVersion,
+  categoryNames,
+  countMarkers,
+  PACKS,
+  packsOn,
+  ROUTES,
+} from '../element-types/index.ts';
 import { lazyModule, PbError } from '../registry/index.ts';
 import { loadSnapshot, type CatalogMap } from '../snapshot/index.ts';
 import { catalogMapFile, profileNames, readCatalogMap, readProfileFolder } from './profiles.ts';

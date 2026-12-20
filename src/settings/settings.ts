@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { setCallNetwork } from '../calls/index.ts';
 import { callProxy, chooseCertificate, playwrightProxy } from '../config/index.ts';
 import { currentScope, onHeapRelief, readBlockFile, type Scope, useHeapValve } from '../data/index.ts';
-import { PACKS, readInclude } from '../describe/index.ts';
+import { PACKS, readInclude } from '../element-types/index.ts';
 import { PbError, type Reach } from '../registry/index.ts';
 import { type LiveTarget, recordEvent, useLiveTarget } from '../records/index.ts';
 import { useMaskShort } from '../template/index.ts';

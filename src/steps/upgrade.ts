@@ -11,7 +11,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { readBlockFile, writeBlockFile } from '../data/index.ts';
-import { CATALOG, CATALOG_CHANGES, catalogVersion, PACKS } from '../describe/index.ts';
+import { CATALOG, CATALOG_CHANGES, catalogVersion, PACKS } from '../element-types/index.ts';
 import { relativePosix } from '../paths/index.ts';
 import { stepCalls } from '../spec-steps/index.ts';
 

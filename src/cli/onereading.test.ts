@@ -18,7 +18,7 @@ import {
   readThing,
   TEMPLATES,
 } from '../backbone/index.ts';
-import { type Description, thingReader, useThingReader } from '../describe/index.ts';
+import { type Description, thingReader, useThingReader } from '../element-types/index.ts';
 import { select } from '../select/index.ts';
 import { query, Snapshot, snapshotBackend } from '../snapshot/index.ts';
 import { describeText, parseSentence, stepEngine } from '../steps/index.ts';

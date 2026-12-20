@@ -9,7 +9,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { DEFINITIONS, type Definitions, type WordDef } from '../backbone/index.ts';
 import { catalog } from '../data/index.ts';
-import { CATALOG, PACKS } from '../describe/index.ts';
+import { CATALOG, PACKS } from '../element-types/index.ts';
 import { definitionOf, valueTypeDef } from '../lexicon/index.ts';
 import { toPosix } from '../paths/index.ts';
 import {
@@ -31,8 +31,8 @@ import { PROFILES_DIR, profileSettings, readProfileFolder } from './profiles.ts'
 const SHIPPED = 'PlayBlocks';
 const FILES = {
   grammar: 'src/backbone/definitions.ts',
-  catalog: 'src/describe/catalog.ts',
-  packs: 'src/describe/packs.ts',
+  catalog: 'src/element-types/catalog.ts',
+  packs: 'src/element-types/packs.ts',
   valueTypes: 'src/lexicon/valuetypes.ts',
 };
 

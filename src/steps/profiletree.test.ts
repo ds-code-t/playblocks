@@ -48,7 +48,7 @@ test('a project profile under a node of the tree is in force only on that branch
   const { mkdirSync, writeFileSync } = await import('node:fs');
   const { join } = await import('node:path');
   const { tempDir } = await import('../../scripts/testkit.ts');
-  const { setActiveBranch, activeBranch } = await import('../describe/index.ts');
+  const { setActiveBranch, activeBranch } = await import('../element-types/index.ts');
   const { profileChain } = await import('./profiles.ts');
   const cwd = tempDir(t, 'pb-under-');
   mkdirSync(join(cwd, 'profiles', 'Desk'), { recursive: true });

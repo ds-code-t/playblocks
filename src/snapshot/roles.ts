@@ -1,5 +1,5 @@
 // Implicit ARIA roles, accessible names, values, and states for canonical markup.
-import { rolesOfTypes } from '../describe/index.ts';
+import { rolesOfTypes } from '../element-types/index.ts';
 import { ATTR } from './model.ts';
 
 export const norm = (s: string | null | undefined): string => (s ?? '').replace(/\s+/g, ' ').trim();
@@ -266,7 +266,7 @@ export function controlValue(el: Element): string | undefined {
 
 /**
  * What the markup says of a node's states, noted as the snapshot is taken, each by its word in the
- * grammar: the state table's snapshot rules read them (src/describe/states.ts).
+ * grammar: the state table's snapshot rules read them (src/element-types/states.ts).
  */
 export function statesOf(el: Element, role: string): string[] {
   const s: string[] = [];
@@ -288,7 +288,7 @@ export function statesOf(el: Element, role: string): string[] {
   else if (exp === 'false' || el.tagName.toLowerCase() === 'details') s.push('collapsed');
   if (el.hasAttribute('required') || attr('aria-required') === 'true') s.push('required');
   if (el.hasAttribute('readonly') || attr('aria-readonly') === 'true') s.push('read-only');
-  // The states of src/describe/states.ts, the same on every surface's markup.
+  // The states of src/element-types/states.ts, the same on every surface's markup.
   if (el.closest('[inert]')) s.push('inert');
   if (attr('aria-invalid') === 'true') s.push('invalid');
   if (el.closest('[aria-busy="true"]')) s.push('busy');

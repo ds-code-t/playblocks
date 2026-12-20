@@ -1,5 +1,5 @@
 // The grammar a project's steps are read with: the shipped definitions of the backbone, the element
-// types the project has (the catalog, its profiles and its own types, from src/describe), and the
+// types the project has (the catalog, its profiles and its own types, from src/element-types), and the
 // project's own kinds, templates and words in `grammar.json` at the project's root, then the same
 // file in each profile of the chain in force (one profile and inheritance system for every word):
 // profiles/default/grammar.json, then profiles/Pega/grammar.json, then
@@ -24,7 +24,7 @@ import {
   wordsTagged,
 } from '../backbone/index.ts';
 import { dataFile } from '../data/index.ts';
-import { categoryNames, getCategory, typeTags } from '../describe/index.ts';
+import { categoryNames, getCategory, typeTags } from '../element-types/index.ts';
 import {
   DURATION_UNITS,
   defineMeaning,

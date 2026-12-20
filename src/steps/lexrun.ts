@@ -4,7 +4,7 @@
 // own locate (words-first, profiles, packs); states go through the runner's own checks, so a state
 // means the same in the locked grammar as in the older one.
 import type { ElementHandle, Locator, Page } from '@playwright/test';
-import { customCategory, type Description, getCategory, nearPixels, slotOf } from '../describe/index.ts';
+import { customCategory, type Description, getCategory, nearPixels, slotOf } from '../element-types/index.ts';
 import { type Adapter, storedMode, type Value } from '../lexicon/index.ts';
 import { hasReference, lazyValue, resolve } from '../template/index.ts';
 

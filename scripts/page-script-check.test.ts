@@ -55,7 +55,7 @@ test('the page functions sent as their own source (words-first, capture, the mar
   for (const f of [
     'snapshot/wordsfirst.ts',
     'driver/capture.ts',
-    'describe/packs.ts',
+    'element-types/packs.ts',
     'driver/secret.ts',
     'watch/observer.ts',
   ]) {

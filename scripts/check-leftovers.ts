@@ -58,7 +58,7 @@ import {
   stepEngine,
   withBlockGrammar,
 } from '../src/steps/index.ts';
-import { registerCategory } from '../src/describe/index.ts';
+import { registerCategory } from '../src/element-types/index.ts';
 import { asClaim, type StepCall, stepCalls } from '../src/spec-steps/index.ts';
 import { labelledComments, labelledNames } from './leftover-labels.ts';
 

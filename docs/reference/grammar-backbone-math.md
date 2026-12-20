@@ -311,5 +311,5 @@ Every step is read by the backbone; the binder (`src/steps/bind.ts`) turns the o
 
 One record is kept in step by a test:
 
-- **The catalog of element types** (`src/describe/catalog.ts`). The backbone holds a copy of its names; `catalog.test.ts` fails when the two differ.
+- **The catalog of element types** (`src/element-types/catalog.ts`). The backbone holds a copy of its names; `catalog.test.ts` fails when the two differ.
 

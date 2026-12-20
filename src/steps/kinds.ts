@@ -4,7 +4,7 @@
 // `defs.add`, `defs.change`, `grammar.words` and the reference pages read these and nothing else. A
 // kind whose definitions live in a module above this one is made there, the same way.
 import { type Definitions, KIND_LABELS, KINDS, type TemplateDef, type WordDef } from '../backbone/index.ts';
-import { ICON_MEANINGS, TYPE_PARTS } from '../describe/index.ts';
+import { ICON_MEANINGS, TYPE_PARTS } from '../element-types/index.ts';
 import { SECRET_FIELD_DEFAULTS, type SecretFieldDef, secretFieldKey, shortcutList } from '../driver/index.ts';
 import { VALUE_PARTS } from '../lexicon/index.ts';
 import { DEFAULT_SIGNALS, type SignalDef } from '../records/index.ts';
@@ -592,7 +592,7 @@ defineKind({
   block: 'sb_query',
   step: 'name',
   about: 'An icon meaning (close, menu …) and the icon names that stand for it.',
-  file: 'src/describe/icons.ts',
+  file: 'src/element-types/icons.ts',
   parts: [
     {
       key: 'value',

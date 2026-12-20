@@ -2,7 +2,7 @@
 // dashboard.query (lean run list), xref (everything that touched an element), and overlap
 // (runs that ran at the same time and failed the same way).
 import { join } from 'node:path';
-import { thingReader } from '../describe/index.ts';
+import { thingReader } from '../element-types/index.ts';
 import { resultsDir } from '../record-tools/index.ts';
 import { defineOp, type OpContext, PbError } from '../registry/index.ts';
 

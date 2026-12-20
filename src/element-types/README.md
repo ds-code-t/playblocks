@@ -1,4 +1,4 @@
-# describe
+# element-types
 
 The element types (the catalog, the project's and its profiles' types, their parts and their variants) and what the runner finds: a `Description` of an element (`{ category, text, exact, ordinal, states, context }`), as the grammar's reading of a thing binds it. Categories map to ARIA roles; `registerCategory()` adds project categories.
 
@@ -6,4 +6,4 @@ Nothing here reads text. A description in words (`the 2nd "Save" Button`, `the l
 
 How each state of the grammar shows is one table, `states.ts`: a row per state, with a rule for a live page (run by the isolated in-page engine, as a filter and as a check) and one for a snapshot, or what it is asked of when that is not an element (a value, a step, a kept picture). `stateShows` finds how a state shows here, nearest first: a variant's `states` part, its type's, the type it is a kind of, a profile's or the project's meaning of the word (`state:<word>`), then the row.
 
-CLI: `playblocks describe categories`; a description is read with `playblocks grammar.read '<line>'`.
+CLI: `playblocks categories.list`; a description is read with `playblocks grammar.read '<line>'`.

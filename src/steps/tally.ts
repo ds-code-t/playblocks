@@ -1,6 +1,6 @@
 // How a check on several elements tallies: one rule for a page and a desktop, so `ensure no Dialog
 // is visible` means the same wherever it runs.
-import type { Description } from '../describe/index.ts';
+import type { Description } from '../element-types/index.ts';
 import { currentSettings } from '../settings/index.ts';
 
 /** A description of several elements: every, a plural, any, no, or exactly N. */

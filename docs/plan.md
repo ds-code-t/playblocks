@@ -24,25 +24,19 @@ Every lane works the same way:
 
 | Lane | Phases, in order | Files it owns |
 | --- | --- | --- |
-| A, the grammar | 3b, 3e | `src/backbone`, `src/lexicon`, `src/describe`, the binder, writer, tags and hints in `src/steps`, the sentence scripts of the Workbench |
+| A, the grammar | 3e | `src/backbone`, `src/lexicon`, `src/element-types`, the binder, writer, tags and hints in `src/steps`, the sentence scripts of the Workbench |
 | B, the capture | 5a, 5b, 5c | `src/driver-browser`, `src/snapshot`, `src/watch`, the capture files in `src/steps`, the flip book and the viewer |
 | C, the tables | the rest of 8: the guide's grammar chapter around a short frame, the gallery from the examples (built: its lists of operation names, each operation naming its group and whether MCP lists it; `guide/tools.md`, written from each operation's layer and next call; `phrases` and the coverage map, from each template's and word's own example; `guide/blocks.md`, written from the table of structures) | the settings (`src/settings`), the spec reader and the table of structures (`src/workbench/structures.ts`), the definitions operations, the Workbench's tables, the guide |
 
 Lane B's level (4c) is born as one row of the settings table (`src/settings/table.ts`; the module's README says what a row holds and what reads it): the row is the only place the setting is stated.
 
-Lane A's 3b is the clean-up Dan stressed (held calls 54 and 56): the joined variant form and the describe module's reader are deleted everywhere in one step, nothing kept, with the guard that only the grammar module may export a reader of a sentence or a thing, and the test that every way in (a step, `find`, a query, the dashboard's search, the menus) gives one reading. `docs/review/2026-12-18-held-checks.md` lists the ten files that read or write the joined form and the 16 forms only the describe reader takes: each becomes grammar or goes.
-
-After the lanes: phase 6, the one runner, by a chat of its own once lane A has finished 3b and lane B has finished 5. It starts by writing the design as a page in `docs/review` (what a verb's definition holds, the adapters' surface, the order of 6a to 6c, what each step deletes), posts it on the board, and builds it; Dan reads the page when he is back and may redirect. Phase 7 (views as components) follows phase 5 and may run beside phase 6.
+After the lanes: phase 6, the one runner, by a chat of its own once lane B has finished 5 (lane A's one reader, 3b, is built). It starts by writing the design as a page in `docs/review` (what a verb's definition holds, the adapters' surface, the order of 6a to 6c, what each step deletes), posts it on the board, and builds it; Dan reads the page when he is back and may redirect. Phase 7 (views as components) follows phase 5 and may run beside phase 6.
 
 What phase 0 found and left for the lanes is in `docs/open-items.md` under "Bugs" and "Locked, to build".
 
-## Phase 3b in detail: what is left
-
-The grammar is the one reader of a thing (`readThing`; the guard is rule 6 of `scripts/check-boundaries.ts` and `src/cli/onereading.test.ts`). Left: the describe module, which now holds only the element types, their catalog and the description the runner finds, moves to a module named for what it holds (held call 66), in one commit of moves and import lines.
-
 ## The one-master pass (Dan, 2026-12-17 11:27, principle 25)
 
-The core logic and the grammar are the master of every representation, the meta level included. `docs/review/2026-12-17-one-master-audit.md` lists what is done and every copy left, each with its master. The roadmap places each of them in a phase (3b, 3e, 6c); the lane that builds it deletes its line there.
+The core logic and the grammar are the master of every representation, the meta level included. `docs/review/2026-12-17-one-master-audit.md` lists what is done and every copy left, each with its master. The roadmap places each of them in a phase (3e, 6c); the lane that builds it deletes its line there.
 
 ## What waits on Dan (Dan, 2026-12-17 10:07: "Can you fully implement all the gaps")
 

@@ -3,7 +3,7 @@
 //   n12 button "Save"
 //   n14 textbox "Email" ="ava@x.test" [required]
 //   n20 link "Next" ~scroll page dy=900
-import { rolesOfTypes } from '../describe/index.ts';
+import { rolesOfTypes } from '../element-types/index.ts';
 import { nodeFp } from './fp.ts';
 import type { RevealAction, SNode } from './model.ts';
 import { INTERACTIVE } from './roles.ts';

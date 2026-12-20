@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { chromium } from '@playwright/test';
 import { detectBrowsers } from '../config/index.ts';
-import { registerCategory } from '../describe/index.ts';
+import { registerCategory } from '../element-types/index.ts';
 import { BrowserDriver } from '../driver-browser/index.ts';
 import { query, Snapshot } from '../snapshot/index.ts';
 import { runSentence } from './run.ts';

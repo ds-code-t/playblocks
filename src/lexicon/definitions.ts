@@ -12,7 +12,7 @@
 // - quantifiers (`every`, `any`, `no`): how the members tally in a check, and what an action acts on;
 // - acting words (`ensure`, `verify`): hard or soft;
 // - states (`archived`, `checked`): how a state shows, where a profile or a project says it its own
-//   way; the shipped default of each is its row in the state table (src/describe/states.ts).
+//   way; the shipped default of each is its row in the state table (src/element-types/states.ts).
 // An override of a core word (every, any, no, ensure, verify) is reported by `coreOverrides`, so
 // the run log and the Workbench note it: it changes every test that uses it.
 //

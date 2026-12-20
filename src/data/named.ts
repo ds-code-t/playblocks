@@ -45,8 +45,8 @@ export function useTypeDefaultValue(fn: (type: string) => DefaultValueRule | und
   typeRule = fn;
 }
 
-// PlayBlocks' built-in types: the type definitions carry `defaultValue` too (describe's
-// catalog); these back them up where the describe module is not loaded.
+// PlayBlocks' built-in types: the type definitions carry `defaultValue` too (the element types'
+// catalog); these back them up where the element types module is not loaded.
 for (const t of ['textbox', 'text box', 'dropdown', 'select', 'combobox', 'slider'])
   registerDefaultValue(t, 'value');
 for (const t of ['checkbox', 'switch', 'toggle', 'radio', 'radio button', 'toggle button'])

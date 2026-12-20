@@ -17,8 +17,8 @@ import {
   readThing,
 } from '../backbone/index.ts';
 import { modifierOf, PATH_ADVERBS } from './adverbs.ts';
-import type { Description } from '../describe/index.ts';
-import { getCategory, categoryWord, stateAskedOf } from '../describe/index.ts';
+import type { Description } from '../element-types/index.ts';
+import { getCategory, categoryWord, stateAskedOf } from '../element-types/index.ts';
 import type { KeysBySystem } from '../driver/index.ts';
 import type { Check, Claim, Filter, Operand, Position, Thing, Value, ValueList } from '../lexicon/index.ts';
 import {

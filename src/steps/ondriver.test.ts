@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import type { Driver } from '../driver/index.ts';
 import { driverHost, runOnDriver } from './ondriver.ts';
-import { registerCategory } from '../describe/index.ts';
+import { registerCategory } from '../element-types/index.ts';
 
 const SHOP = JSON.parse(
   readFileSync(join(import.meta.dirname, '..', 'snapshot', 'fixtures', 'shop.json'), 'utf8'),

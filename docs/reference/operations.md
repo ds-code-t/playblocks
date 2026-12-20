@@ -2,7 +2,7 @@
 
 Generated from the registry of definitions (`npm run backbone`); do not edit by hand. Every operation: the same on the CLI (`npx playblocks <name>`), over MCP and in the Workbench. `npx playblocks ops <name>` gives its parameters. `npx playblocks grammar.words --kind <kind>` lists the same entries with those of the project and its profiles.
 
-## Operations (390)
+## Operations (389)
 
 A command: the same operation on the CLI, MCP, the Workbench and in code.
 
@@ -79,7 +79,6 @@ A command: the same operation on the CLI, MCP, the Workbench and in code.
 | `delta.original` | The original's text at the commit a delta was made against (to compare, or go back to it) | `npx playblocks delta.original <delta>` |
 | `delta.status` | How a delta stands: the version it was made against, whether the original changed since, changes that do not fit the original as it is now, required fields missing | `npx playblocks delta.status <delta>` |
 | `demo` | Demonstrate actions visibly, step by step (highlight, label, then act) | `npx playblocks demo --steps <steps>` |
-| `describe.categories` | List element categories | `npx playblocks describe.categories` |
 | `desktop.scan` | Which tests control a desktop (their own steps open or use an app, or a flow they call does) and so take the machine's desktop lease when they start; warns where a called flow may touch a desktop app and the scan cannot tell | `npx playblocks desktop.scan` |
 | `device` | Reopen the session page as a device: desktop, tablet, phone, or any Playwright device name (size, touch, mobile flag and browser identity) | `npx playblocks device <mode>` |
 | `diagnose` | A short summary of what went wrong in the session, for an agent: page errors with their first frame, failed and 4xx/5xx requests, console errors and warnings, the last input | `npx playblocks diagnose` |

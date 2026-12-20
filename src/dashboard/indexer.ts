@@ -11,7 +11,7 @@ import {
   statSync,
 } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { type Description, formatDescription } from '../describe/index.ts';
+import { type Description, formatDescription } from '../element-types/index.ts';
 import { scriptVersion } from '../records/index.ts';
 import { listLaunches, listRecords } from '../record-tools/index.ts';
 

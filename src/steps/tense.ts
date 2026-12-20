@@ -13,7 +13,7 @@
 // observer (src/watch/index.ts), so a check can ask about the past, even about a toast that showed
 // for a moment between two steps.
 import type { Page } from '@playwright/test';
-import type { Description } from '../describe/index.ts';
+import type { Description } from '../element-types/index.ts';
 import { type ChangeEntry, feedOf } from '../watch/index.ts';
 import { reaches } from '../registry/index.ts';
 import { sourceLevel } from '../snapshot/index.ts';

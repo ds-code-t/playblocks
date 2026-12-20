@@ -9,7 +9,7 @@ import {
   thingReader,
   stateRow,
   stateShows,
-} from '../describe/index.ts';
+} from '../element-types/index.ts';
 import { PbError } from '../registry/index.ts';
 import type { Box, Level, RevealAction, SNode } from './model.ts';
 import type { Snapshot } from './snapshot.ts';
@@ -59,7 +59,7 @@ function distance(a: SNode, b: SNode): number {
   return Math.abs(a.order - b.order) * 40;
 }
 
-/** A node's name, label, text or value against the text, in the quotes' match mode (describe/match.ts). */
+/** A node's name, label, text or value against the text, in the quotes' match mode (element-types/match.ts). */
 function nodeTextMatches(n: SNode, text: string, exact: boolean, mode: MatchMode = 'normal'): boolean {
   const fields = [n.name, n.label?.text ?? '', n.text, n.value ?? ''];
   return fields.some((f) => textMatches(f, text, mode, exact ? 'is' : 'contains'));

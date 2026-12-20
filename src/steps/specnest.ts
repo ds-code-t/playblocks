@@ -2,7 +2,7 @@
 // the save check can run the `it` reach rule over the tree as written. `it` in a nested step reaches
 // its parent only through a colon and a subject (`for every Row:`); under a subjectless header
 // (`repeat 3 times:`) it has nothing to point at, a save-time error. Parsing only: nothing runs.
-import { unsureTypeForms } from '../describe/index.ts';
+import { unsureTypeForms } from '../element-types/index.ts';
 import { stepCalls } from '../spec-steps/index.ts';
 import { checkItReach, handsDownSubject, type StepNode } from './itreach.ts';
 

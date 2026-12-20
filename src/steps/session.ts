@@ -667,7 +667,7 @@ export async function loadSelectorFiles(root: string): Promise<void> {
   if (selectorsFrom === root && sig === selectorsSig) return;
   const { registerSelector } = await import('../select/index.ts');
   const { registerCategory, unregisterCategory, TYPE_KEYS, TYPE_PARTS } = await import(
-    '../describe/index.ts'
+    '../element-types/index.ts'
   );
   // A category removed from a file (reset to its defaults) must not linger.
   for (const n of fileCategories) unregisterCategory(n);
@@ -714,7 +714,7 @@ export async function loadSelectorFiles(root: string): Promise<void> {
     // reference that replaces them.
     for (const [name, q] of Object.entries((v.categories ?? {}) as Record<string, unknown>)) {
       // What a type name may hold, for names a project writes.
-      const { builtinCategory, checkTypeName } = await import('../describe/index.ts');
+      const { builtinCategory, checkTypeName } = await import('../element-types/index.ts');
       try {
         if (!builtinCategory(name)) checkTypeName(name);
       } catch (err) {

@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { type Browser, chromium, firefox, type Page } from '@playwright/test';
 import { detectBrowsers } from '../config/index.ts';
-import { registerCategory, unregisterCategory } from '../describe/index.ts';
+import { registerCategory, unregisterCategory } from '../element-types/index.ts';
 import { describeInForce } from './grammar.ts';
 import { ensurePacks } from './packs.ts';
 import { registerEngine } from './pagequery.ts';

@@ -158,7 +158,7 @@ test('content is definable per type (a Textbox its value, a project type an attr
     '<label>Name <input value="Ada"></label><img class="logo" alt="Acme logo" src="data:,">',
   );
   t.after(() => browser.close());
-  const { registerCategory, unregisterCategory } = await import('../describe/index.ts');
+  const { registerCategory, unregisterCategory } = await import('../element-types/index.ts');
   registerCategory('Logo', { roles: [], css: 'img.logo', content: 'alt' });
   t.after(() => unregisterCategory('Logo'));
   const ok = (s: string) => runSentence(page, s, { timeout: 300 });

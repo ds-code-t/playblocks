@@ -900,7 +900,7 @@ window.pbBlocks = (() => {
   // offers only the parts not there yet, and taken off with Delete. A query part holds query blocks.
   /**
    * The parts of a type or a variant, and of a value type: the program's own tables (TYPE_PARTS in
-   * src/describe/typeparts.ts, VALUE_PARTS in src/lexicon/valueparts.ts), read from the schema. Each
+   * src/element-types/typeparts.ts, VALUE_PARTS in src/lexicon/valueparts.ts), read from the schema. Each
    * part's block is made when the schema arrives (registerParts).
    */
   let TYPE_PARTS = [];

@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import { after, test } from 'node:test';
 import { misfits, read } from '../backbone/index.ts';
 import { main } from '../cli/index.ts';
-import { registerCategory, typeTags, unregisterCategory } from '../describe/index.ts';
+import { registerCategory, typeTags, unregisterCategory } from '../element-types/index.ts';
 import { defineValueType, removeValueType, valueTypeTags } from '../lexicon/index.ts';
 import { stepDefinitions, stepEngine } from './core.ts';
 import { parseSentence } from './grammar.ts';

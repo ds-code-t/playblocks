@@ -12,7 +12,7 @@ import {
   formatDescription,
   quote,
   useThingReader,
-} from '../describe/index.ts';
+} from '../element-types/index.ts';
 import { PbError } from '../registry/index.ts';
 import { isReference, referenceEnd, references } from '../template/index.ts';
 import type { KeysBySystem } from '../driver/index.ts';

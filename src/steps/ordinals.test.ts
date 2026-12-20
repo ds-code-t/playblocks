@@ -8,7 +8,7 @@ import { test } from 'node:test';
 import type { Driver } from '../driver/index.ts';
 import { encodePng } from '../select/index.ts';
 import { driverHost, runOnDriver } from './ondriver.ts';
-import { registerCategory } from '../describe/index.ts';
+import { registerCategory } from '../element-types/index.ts';
 
 // The tree order is how the program added them (scrambled on purpose); reading order is
 // Top left, Top right, Middle, Bottom left, Bottom right. "Plain" is grey.

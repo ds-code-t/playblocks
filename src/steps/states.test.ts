@@ -8,7 +8,7 @@ import { test } from 'node:test';
 import { tempDir } from '../../scripts/testkit.ts';
 import { main } from '../cli/index.ts';
 import { resetCatalog } from '../data/index.ts';
-import { categoryNames, getCategory, STATE_TABLE, stateRow } from '../describe/index.ts';
+import { categoryNames, getCategory, STATE_TABLE, stateRow } from '../element-types/index.ts';
 import { query, Snapshot } from '../snapshot/index.ts';
 import { stepDefinitions } from './core.ts';
 import { stateTree } from './predicate.ts';

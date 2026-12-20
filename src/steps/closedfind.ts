@@ -7,7 +7,7 @@
 // What comes back stands in for a Locator for what steps do with one (act, read, check, wait for
 // it to show); anything else says plainly that it is not available inside a closed root.
 import type { ElementHandle, Locator, Page } from '@playwright/test';
-import { type Description, formatDescription } from '../describe/index.ts';
+import { type Description, formatDescription } from '../element-types/index.ts';
 import { PbError } from '../registry/index.ts';
 import { canvasTextOn } from './canvastext.ts';
 
