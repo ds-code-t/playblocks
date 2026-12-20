@@ -1,7 +1,6 @@
 // The agent channel. One event inbox, questions and walkthroughs that return at once, placement batches
 // that report back, and secrets that are never recorded.
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { after, before, test } from 'node:test';
 import { type Browser, chromium, type Page } from '@playwright/test';
@@ -9,6 +8,7 @@ import { freshProject } from '../../scripts/testkit.ts';
 import { loadRegistry, main } from '../cli/index.ts';
 import { detectBrowsers } from '../config/index.ts';
 import type { Envelope } from '../registry/index.ts';
+import { readFrame } from '../snapshot/index.ts';
 import { startWorkbench } from './index.ts';
 
 let browser: Browser;
@@ -199,7 +199,8 @@ test('values in password, card, and one-time-code fields are never recorded or c
   assert.ok(steps.includes('Ava'), steps);
   const snap = JSON.stringify(await agent('snap'));
   assert.ok(!snap.includes('hunter22') && !snap.includes('4111111111111111'));
-  const file = readFileSync(wb.sessions.get().lastFile!, 'utf8');
+  // The session's latest snapshot, a frame of its store.
+  const file = readFrame(wb.sessions.get().lastFile!).html;
   assert.ok(file.includes('Ava'), 'the capture keeps ordinary values');
   assert.ok(!file.includes('hunter22') && !file.includes('4111111111111111'));
 });
