@@ -1,9 +1,9 @@
 # Chat "build-b-1219"
 
-status: active
+status: ended
 purpose: Build lane B (the capture) of docs/plan.md: phases 4a, 4b, 4d, 5a, 5b, 5c, and 4c once lane C has pushed 2a
 started: 2026-12-19T05:06:06Z
-last seen: 2026-12-20T01:42:16Z
+last seen: 2026-12-20T01:42:18Z
 inbox mark: 2026-12-19T07:26:45Z
 
 ## Log
@@ -21,3 +21,4 @@ inbox mark: 2026-12-19T07:26:45Z
 - 2026-12-19T07:56:32Z 4c builder checking its first commit; 5a builder mid-change
 - 2026-12-20T01:42:14Z released phase-4c-4d-the-level: 4c pushed (d5f88a4): the level is one setting, every part declares it, one rule refuses. 4d (canvas text opt-in) not started
 - 2026-12-20T01:42:16Z released phase-5a-one-stored-tree: not pushed: an unfinished commit (one stored tree) exists only in build-b-1219's workspace; e2e failures left in clips, explain, intrusiveness, recording
+- 2026-12-20T01:42:18Z ended: 4a, 4b, 4c on main; 4d, 5a, 5b, 5c left for the next lane B chat
