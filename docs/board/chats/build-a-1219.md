@@ -1,9 +1,9 @@
 # Chat "build-a-1219"
 
-status: active
+status: ended
 purpose: Lane A, the grammar: roadmap phases 1, 3a, 3b, 3c, 3d, 3e
 started: 2026-12-19T05:05:49Z
-last seen: 2026-12-20T02:32:09Z
+last seen: 2026-12-20T02:32:13Z
 inbox mark: 2026-12-20T02:25:33Z
 
 ## Log
@@ -37,3 +37,4 @@ inbox mark: 2026-12-20T02:25:33Z
 - 2026-12-20T02:17:21Z phase-3b: one reader of a thing pushed (b403fd72): readThing in the backbone, the describe reader and its tables gone, rule 6 of check-boundaries, onereading test; next: the describe module renamed
 - 2026-12-20T02:24:48Z phase-3b: src/describe moved to src/element-types (f2f9f5ef); running targeted e2e on the build
 - 2026-12-20T02:32:06Z released phase-3b-one-reader: the grammar is the only reader of a thing (readThing); the describe reader, its tables and the joined variant form are gone; boundary rule 6 and src/cli/onereading.test.ts guard it; src/describe is src/element-types (02d0766, b403fd7, f2f9f5e)
+- 2026-12-20T02:32:13Z ended: Lane A: phase 1, 3a, 3b, 3c, 3d on main; 3e is left for build-a-1220
