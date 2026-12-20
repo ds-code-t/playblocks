@@ -8,6 +8,8 @@ import { chromium, type Page } from '@playwright/test';
 import { detectBrowsers } from '../config/index.ts';
 import { queryOne, type Recipe, RECIPES, Snapshot } from '../snapshot/index.ts';
 import { BrowserDriver } from './index.ts';
+// The grammar the queries read descriptions with is put together by the steps module.
+import '../steps/index.ts';
 
 const launch = (args: string[] = []) => {
   const ch = detectBrowsers()[0];

@@ -4,6 +4,8 @@ import { chromium } from '@playwright/test';
 import { detectBrowsers } from '../config/index.ts';
 import { queryOne, Snapshot } from '../snapshot/index.ts';
 import { BrowserDriver } from './index.ts';
+// The grammar the queries read descriptions with is put together by the steps module.
+import '../steps/index.ts';
 
 test('capture flattens shadow roots, stitches frames, masks passwords, and acts by ref', async () => {
   const ch = detectBrowsers()[0];

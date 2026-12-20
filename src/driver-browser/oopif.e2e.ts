@@ -9,6 +9,8 @@ import { detectBrowsers } from '../config/index.ts';
 import { queryOne, Snapshot } from '../snapshot/index.ts';
 import { decodePng } from '../select/index.ts';
 import { BrowserDriver, shot } from './index.ts';
+// The grammar the queries read descriptions with is put together by the steps module.
+import '../steps/index.ts';
 
 test('a cross-origin (out-of-process) frame is captured, with its own refs and offset', async (t) => {
   const server = createServer((req, res) => {
