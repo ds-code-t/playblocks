@@ -1,42 +1,5 @@
 import type { Recipe, RevealAction, SnapshotFile } from '../snapshot/index.ts';
 
-export type ActionName =
-  | 'click'
-  | 'dblclick'
-  | 'rightclick'
-  | 'hover'
-  | 'focus'
-  | 'type'
-  | 'clear'
-  | 'fill'
-  | 'paste'
-  | 'press'
-  | 'select'
-  | 'check'
-  | 'uncheck'
-  | 'scroll'
-  | 'upload';
-
-/** Actions a person can do. Everything else (fill) is control tier. */
-export const HUMAN_ACTIONS: ReadonlySet<ActionName> = new Set<ActionName>([
-  'click',
-  'dblclick',
-  'rightclick',
-  'hover',
-  'focus',
-  'type',
-  'clear',
-  'paste',
-  'press',
-  'select',
-  'check',
-  'uncheck',
-  'scroll',
-  'upload',
-]);
-
-export const ACTION_NAMES: readonly ActionName[] = [...HUMAN_ACTIONS, 'fill'];
-
 /**
  * The path the mouse takes to an element: one of the grammar's path adverbs (`straight` when
  * unset). `horizontally` goes along first, then up or down; `vertically` up or down first, then
@@ -44,23 +7,55 @@ export const ACTION_NAMES: readonly ActionName[] = [...HUMAN_ACTIONS, 'fill'];
  */
 export type MousePath = string;
 
-export interface Action {
-  name: ActionName;
-  /** Text to type or fill. */
-  text?: string;
-  /** Key or chord for press, e.g. "Enter" or "Control+A". */
-  key?: string;
-  /** Option labels for select. */
-  values?: string[];
-  dx?: number;
-  dy?: number;
-  /** A point on the page (CSS pixels from its top left): a click, double-click or hover there, on the page itself. */
-  at?: [number, number];
-  files?: string[];
-  /** Stops a long action (typing) between chunks when the caller has gone (the client disconnected). */
-  signal?: AbortSignal;
-  /** The path the mouse takes to the element (hover). */
-  path?: MousePath;
+/**
+ * What a driver does at an element, or at the page: mechanics only, never a word of the grammar.
+ * What a word does is its doer's (`src/steps`), which gives these.
+ *
+ * - `pointer: 'press'`: press and let go, `count` times, with a button and the keys held.
+ * - `pointer: 'move'`: move the pointer there, along a path.
+ * - `focus`: give it the keyboard focus.
+ * - `keys`: press a key or a chord (`Enter`, `Control+A`), at the element or wherever the focus is.
+ * - `text`: `type` it key by key, `paste` it at once, `replace` what is there (select all, delete,
+ *   then type), or `set` the value straight (control tier: no key is pressed).
+ * - `choose`: pick options of a list by their labels.
+ * - `scroll`: turn the wheel over it by so many pixels.
+ * - `files`: give a file input these files.
+ *
+ * `at` is a point on the page (CSS pixels from its top left) for a press or a move at the page
+ * itself: what is drawn rather than listed (a canvas) is reached this way.
+ */
+export type Gesture =
+  | {
+      pointer: 'press';
+      button?: 'left' | 'right' | 'middle';
+      count?: 1 | 2;
+      hold?: string[];
+      at?: [number, number];
+    }
+  | { pointer: 'move'; path?: MousePath; at?: [number, number] }
+  | { focus: true }
+  | { keys: string }
+  | { text: string; how: 'type' | 'paste' | 'replace' | 'set'; signal?: AbortSignal }
+  | { choose: string[] }
+  | { scroll: { dx: number; dy: number } }
+  | { files: string[] };
+
+/** Whether a person could make this gesture: every one but setting a value straight. */
+export function humanGesture(g: Gesture): boolean {
+  return !('how' in g && g.how === 'set');
+}
+
+/** The gesture's kind in one word, for the run log and error messages. */
+export function gestureKind(
+  g: Gesture,
+): 'press' | 'move' | 'focus' | 'keys' | 'text' | 'choose' | 'scroll' | 'files' {
+  if ('pointer' in g) return g.pointer;
+  if ('focus' in g) return 'focus';
+  if ('keys' in g) return 'keys';
+  if ('text' in g) return 'text';
+  if ('choose' in g) return 'choose';
+  if ('scroll' in g) return 'scroll';
+  return 'files';
 }
 
 export type WaitCondition =
@@ -95,8 +90,8 @@ export interface Driver {
   snapshot(recipe?: Recipe): Promise<SnapshotFile>;
   /** Count live matches of a native locator (CSS or XPath for browsers, native path for desktops). */
   find(locator: string): Promise<number>;
-  /** Act on an element by ref from the latest snapshot. */
-  act(ref: string, action: Action): Promise<void>;
+  /** Give a gesture at an element by ref from the latest snapshot, or at `page` itself. */
+  act(ref: string, gesture: Gesture): Promise<void>;
   /**
    * Press on an element and move to another element (to.ref) or by an offset (to.dx, to.dy), then
    * let go, the way a person drags.

@@ -1,7 +1,7 @@
 // Reusable step sentences run on any driver (browser or desktop) through the snapshot
 // engine: each phrase finds its element in a fresh snapshot and acts by ref. This is how
 // pb() sentences run on desktop targets, where there are no Playwright locators.
-import type { Action, Driver } from '../driver/index.ts';
+import type { Driver, Gesture } from '../driver/index.ts';
 import { defineOp, PbError, raceSignal } from '../registry/index.ts';
 import { outline, type SNode, type Snapshot, snapshotChanges } from '../snapshot/index.ts';
 import { type DriverHost, parseSentence, runOnDriver as runOnHost } from '../steps/index.ts';
@@ -68,10 +68,10 @@ async function runWithReceipt(
   const driver = new Proxy(raw, {
     get(target, prop, receiver) {
       if (prop === 'act')
-        return (ref: string, action: Action) => {
+        return (ref: string, gesture: Gesture) => {
           stopped();
           note(ref);
-          return target.act(ref, action);
+          return target.act(ref, gesture);
         };
       if (prop === 'drag' && typeof target.drag === 'function')
         return (ref: string, to: { ref?: string; dx?: number; dy?: number }) => {

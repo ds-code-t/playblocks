@@ -3,7 +3,8 @@ import { hasPicture, locateOn, revealOn } from '../steps/index.ts';
 import { sessionHost } from './drivestep.ts';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, join, relative, resolve } from 'node:path';
-import { type Action, type ActionName, ACTION_NAMES, HUMAN_ACTIONS } from '../driver/index.ts';
+import { humanGesture } from '../driver/index.ts';
+import { ACT_NAMES, type ActFields, type ActName, gestureOf } from './gestures.ts';
 import { diagnose } from '../watch/index.ts';
 import { crop, decodePng, drawMarks, encodePng, MARK_TINTS } from '../select/index.ts';
 import { regionDiff } from '../records/index.ts';
@@ -683,7 +684,7 @@ const act = defineOp({
   tags: HUMAN_WRITE,
   host: 'session',
   params: {
-    action: { type: 'string', required: true, pos: 0, enum: ACTION_NAMES },
+    action: { type: 'string', required: true, pos: 0, enum: ACT_NAMES },
     target: {
       type: 'string',
       required: true,
@@ -701,58 +702,53 @@ const act = defineOp({
     ...sessionParam,
   },
   async run(
-    i: { action: ActionName; target: string; session?: string; x?: number; y?: number } & Omit<
-      Action,
-      'name'
+    i: { action: ActName; target: string; session?: string; x?: number; y?: number } & Omit<
+      ActFields,
+      'at' | 'signal'
     >,
     ctx,
   ) {
-    if (ctx.mode === 'human' && !HUMAN_ACTIONS.has(i.action)) {
+    const fields: ActFields = {
+      ...i,
+      key: i.key === undefined ? undefined : keyName(i.key),
+      ...(i.x !== undefined && i.y !== undefined ? { at: [i.x, i.y] as [number, number] } : {}),
+      signal: ctx.signal,
+    };
+    const probe = gestureOf(i.action, fields);
+    if (ctx.mode === 'human' && probe && !humanGesture(probe)) {
       throw new PbError('E_TIER', `"${i.action}" is not a human action`, {
         possibleCause:
           i.action === 'fill' ? 'fill may have been meant as type, which is the human action' : undefined,
       });
     }
-    if ((i.action === 'type' || i.action === 'fill' || i.action === 'paste') && i.text === undefined)
-      throw new PbError('E_INPUT', `${i.action} needs the text to enter`, {
-        possibleCause: 'the text may be missing from the call (--text "...")',
-      });
     const m = sessionsOf(ctx);
     const s = m.get(i.session);
-    const action: Action = {
-      name: i.action,
-      text: i.text,
-      key: i.key === undefined ? undefined : keyName(i.key),
-      values: i.values,
-      dx: i.dx,
-      dy: i.dy,
-      ...(i.x !== undefined && i.y !== undefined ? { at: [i.x, i.y] as [number, number] } : {}),
-      files: i.files,
-      signal: ctx.signal,
-    };
     if (i.target === 'page') {
-      if (action.at && !['click', 'dblclick', 'rightclick', 'hover'].includes(i.action))
+      if (fields.at && !(probe && 'pointer' in probe))
         throw new PbError(
           'E_INPUT',
           `a point on the page takes click, dblclick, rightclick or hover, not ${i.action}`,
         );
+      if (!probe) throw new PbError('E_INPUT', `${i.action} needs an element`);
       m.gate?.(s, 'agent');
-      await m.input(s, () => s.driver.act('page', action), ctx.signal);
-      return { target: 'page', action: i.action, ...(action.at ? { at: action.at } : {}) };
+      await m.input(s, () => s.driver.act('page', probe), ctx.signal);
+      return { target: 'page', action: i.action, ...(fields.at ? { at: fields.at } : {}) };
     }
     m.gate?.(s, 'agent');
     const loc = await locate(m, s, i.target, ctx.mode);
     const r = await revealNode(m, s, loc.snap, loc.node);
-    try {
-      await m.input(s, () => s.driver.act(r.node.ref, action), ctx.signal);
-    } catch (e) {
-      if ((e as PbError).code !== 'E_STALE_REF') throw e;
-      // The page changed since the snapshot: find the element again once.
-      const id = identityOf(r.snap, r.node.ref, { live: s.driver.liveOf?.()?.(r.node.ref) });
-      const fresh = await m.snap(s);
-      const again = replay(fresh, id, { liveOf: s.driver.liveOf?.() });
-      await m.input(s, () => s.driver.act(again.ref, action), ctx.signal);
-    }
+    const gesture = gestureOf(i.action, fields, r.node.states);
+    if (gesture)
+      try {
+        await m.input(s, () => s.driver.act(r.node.ref, gesture), ctx.signal);
+      } catch (e) {
+        if ((e as PbError).code !== 'E_STALE_REF') throw e;
+        // The page changed since the snapshot: find the element again once.
+        const id = identityOf(r.snap, r.node.ref, { live: s.driver.liveOf?.()?.(r.node.ref) });
+        const fresh = await m.snap(s);
+        const again = replay(fresh, id, { liveOf: s.driver.liveOf?.() });
+        await m.input(s, () => s.driver.act(again.ref, gesture), ctx.signal);
+      }
     return { ref: r.node.ref, action: i.action, ...(r.did ? { revealed: r.did } : {}), url: s.page?.url() };
   },
 });

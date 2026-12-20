@@ -4,6 +4,8 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import {
+  type ActName,
+  gestureOf,
   locate,
   matchesView,
   revealNode,
@@ -2720,14 +2722,9 @@ async function runWalk(
       const ref = placed[0].ref!;
       c.doers.clear();
       c.doers.set(card.id, async () => {
-        const action = st.action ?? 'click';
-        await m.input(s, () =>
-          s.driver.act(ref, {
-            name: action,
-            ...(action === 'type' ? { text: st.value ?? '' } : {}),
-            ...(action === 'select' ? { values: [st.value ?? ''] } : {}),
-          }),
-        );
+        const states = s.last?.byRef.get(ref)?.states;
+        const g = gestureOf(st.action ?? 'click', { text: st.value ?? '', values: [st.value ?? ''] }, states);
+        if (g) await m.input(s, () => s.driver.act(ref, g));
         c.resolveDid(ref);
       });
       await c.place(s, placed, true);
@@ -2876,7 +2873,9 @@ const demo = defineOp({
         });
         await c.place(s, [hl, { id: c.id('p'), kind: 'label', ref: hl.ref, text: label }], true);
         await new Promise((r) => setTimeout(r, i.pause));
-        await m.input(s, () => s.driver.act(hl.ref!, { name: st.action as never, text: st.text }));
+        const states = s.last?.byRef.get(hl.ref!)?.states;
+        const g = gestureOf(st.action as ActName, { text: st.text }, states);
+        if (g) await m.input(s, () => s.driver.act(hl.ref!, g));
         done.push(label);
       }
     } finally {

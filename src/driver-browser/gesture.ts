@@ -1,0 +1,148 @@
+// One gesture given to a browser page, as a person gives it: the real mouse and keyboard through
+// Playwright. The browser driver (by ref) and the steps' page adapter (by locator) both give their
+// input here.
+import type { ElementHandle, Locator, Page } from '@playwright/test';
+import { type Gesture, gestureKind } from '../driver/index.ts';
+import { PbError } from '../registry/index.ts';
+import { kept } from './session.ts';
+
+const CANONICAL_KEYS = [
+  'CapsLock',
+  'NumLock',
+  'ScrollLock',
+  'Enter',
+  'Escape',
+  'Tab',
+  'Backspace',
+  'Delete',
+  'Insert',
+  'Home',
+  'End',
+  'PageUp',
+  'PageDown',
+  'ArrowUp',
+  'ArrowDown',
+  'ArrowLeft',
+  'ArrowRight',
+  'Control',
+  'Shift',
+  'Alt',
+  'Meta',
+  'Space',
+];
+
+/** Key names in any letter case ("capslock", "f13") become the names the browser knows. */
+export function browserKey(chord: string): string {
+  return chord
+    .split('+')
+    .map((k) => {
+      if (/^f\d{1,2}$/i.test(k)) return k.toUpperCase();
+      return CANONICAL_KEYS.find((c) => c.toLowerCase() === k.toLowerCase()) ?? k;
+    })
+    .join('+');
+}
+
+/** F13 to F24: Playwright's keyboard has no such keys, so Chromium gets them through CDP. */
+async function extraFunctionKey(page: Page, chord: string): Promise<void> {
+  const parts = chord.split('+');
+  const key = parts.pop()!;
+  const n = Number(key.slice(1));
+  const mods =
+    (parts.includes('Alt') ? 1 : 0) |
+    (parts.includes('Control') ? 2 : 0) |
+    (parts.includes('Meta') ? 4 : 0) |
+    (parts.includes('Shift') ? 8 : 0);
+  const cdp = await kept(page, key);
+  const base = { key, code: key, windowsVirtualKeyCode: 0x7c + n - 13, modifiers: mods };
+  await cdp.send('Input.dispatchKeyEvent', { type: 'rawKeyDown', ...base });
+  await cdp.send('Input.dispatchKeyEvent', { type: 'keyUp', ...base });
+}
+
+/** Give one gesture at an element (a ref's handle or a locator), or at the page itself. */
+export async function giveGesture(
+  page: Page,
+  el: ElementHandle | Locator | undefined,
+  g: Gesture,
+  timeout?: number,
+): Promise<void> {
+  // A ref's handle and a locator take the same calls.
+  const at = el as Locator | undefined;
+  // An unknown key name is the caller's mistake (E_INPUT), as on the desktop, not an internal error.
+  const press = async (raw: string) => {
+    const key = browserKey(raw);
+    const fn = /^F(1[3-9]|2[0-4])$/.exec(key.split('+').at(-1) ?? '');
+    if (fn) return extraFunctionKey(page, key);
+    return page.keyboard.press(key).catch((e: Error) => {
+      if (/Unknown key/i.test(e.message))
+        throw new PbError('E_INPUT', `unknown key "${key}"`, {
+          possibleCause:
+            'the key name may be misspelt (Enter, Tab, Escape, Backspace, Delete, ArrowDown, PageDown, F5, Control+A, or one character)',
+        });
+      throw e;
+    });
+  };
+  // Long text goes in pieces, so a caller that has gone away stops it between them.
+  const type = async (text: string, signal?: AbortSignal) => {
+    const chars = Array.from(text);
+    for (let i = 0; i < chars.length; i += 256) {
+      if (signal?.aborted) throw new PbError('E_STATE', 'the call was cancelled (the client went away)');
+      await page.keyboard.type(chars.slice(i, i + 256).join(''));
+    }
+  };
+  if (!at) {
+    if ('keys' in g) return press(g.keys);
+    // The page itself scrolls with the wheel, as a person scrolls it.
+    if ('scroll' in g) {
+      const vp = page.viewportSize() ?? { width: 1280, height: 720 };
+      await page.mouse.move(vp.width / 2, vp.height / 2);
+      await page.mouse.wheel(g.scroll.dx, g.scroll.dy);
+      return;
+    }
+    if ('text' in g && g.how === 'type') return type(g.text, g.signal);
+    if ('text' in g && g.how === 'paste') return page.keyboard.insertText(g.text);
+    // A point on the page, as a person's pointer goes there.
+    if ('pointer' in g && g.at) {
+      const [x, y] = g.at;
+      await page.mouse.move(x, y, { steps: 4 });
+      if (g.pointer === 'press')
+        await page.mouse.click(x, y, { button: g.button ?? 'left', clickCount: g.count ?? 1 });
+      return;
+    }
+    throw new PbError('E_INPUT', `a ${gestureKind(g)} needs an element, or a point on the page`);
+  }
+  if ('pointer' in g) {
+    if (g.pointer === 'move') return at.hover({ timeout });
+    const modifiers = g.hold?.map(browserKey) as ('Alt' | 'Control' | 'Meta' | 'Shift')[] | undefined;
+    const o = { button: g.button ?? 'left', timeout, ...(modifiers?.length ? { modifiers } : {}) } as const;
+    return g.count === 2 ? at.dblclick(o) : at.click(o);
+  }
+  if ('focus' in g) return at.focus();
+  if ('keys' in g) {
+    await at.focus();
+    return press(g.keys);
+  }
+  if ('text' in g) {
+    if (g.how === 'set') return at.fill(g.text, { timeout });
+    await at.click({ timeout });
+    if (g.how === 'replace') {
+      await page.keyboard.press(process.platform === 'darwin' ? 'Meta+A' : 'Control+A');
+      await page.keyboard.press('Backspace');
+    }
+    // A person's paste: the text arrives at once, as one input event, where the caret is.
+    if (g.how === 'paste') return page.keyboard.insertText(g.text);
+    return type(g.text, g.signal);
+  }
+  if ('choose' in g) {
+    await at.selectOption(
+      g.choose.map((label) => ({ label })),
+      { timeout },
+    );
+    return;
+  }
+  if ('scroll' in g) {
+    await at.hover({ timeout });
+    await page.mouse.wheel(g.scroll.dx, g.scroll.dy);
+    return;
+  }
+  return at.setInputFiles(g.files, { timeout });
+}

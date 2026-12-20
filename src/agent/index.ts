@@ -19,6 +19,7 @@ export {
   stopHost,
   writeHost,
 } from './host.ts';
+export { type ActName, gestureOf } from './gestures.ts';
 export { Hub, type HubEvent } from './hub.ts';
 export { locate, revealNode, sessionsOf } from './ops.ts';
 export { attachAttention } from './attention.ts';

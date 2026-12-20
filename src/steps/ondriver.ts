@@ -4,7 +4,9 @@
 // sessions, so a phrase means the same thing in both places (AGENTS.md principle 17).
 import { withThresholds } from './capture.ts';
 import type { Page } from '@playwright/test';
-import { type Action, type Driver, resolveKeys } from '../driver/index.ts';
+import { type Driver, type Gesture, resolveKeys } from '../driver/index.ts';
+import { driverSurface } from './driveradapter.ts';
+import { pageControls } from './surface.ts';
 import { PbError } from '../registry/index.ts';
 import { categoryList, type Description, getCategory } from '../element-types/index.ts';
 import {
@@ -385,21 +387,9 @@ export function revealWords(snap: Snapshot, s: RevealAction): string {
   }
 }
 
-/** Actions a disabled element cannot take: they wait for it to be enabled. */
-const USES_ENABLED = new Set([
-  'click',
-  'dblclick',
-  'rightclick',
-  'type',
-  'paste',
-  'clear',
-  'fill',
-  'press',
-  'check',
-  'uncheck',
-  'select',
-  'upload',
-]);
+/** Whether a disabled element refuses this gesture (it waits to be enabled): all but moving over, focusing and scrolling. */
+const usesEnabled = (g: Gesture) =>
+  !('focus' in g || 'scroll' in g || ('pointer' in g && g.pointer === 'move'));
 
 /** A host over a bare driver (tests, scripts): snapshots kept in memory, input given straight away. */
 export function driverHost(driver: Driver, cwd = process.cwd(), page?: Page): DriverHost {
@@ -501,9 +491,10 @@ export async function runOnDriver(
     const asWritten = once ? (s: Snapshot): Promise<SNode[]> => matchAll(s, q, 'full') : undefined;
     return (await revealOn(h, loc.snap, loc.node, currentSettings().reveal, asWritten)).node;
   };
-  const act = async (a: StepAction, action: Action) => {
-    const q = desc(a);
-    if (a.target && !('it' in a.target) && a.target.every) {
+  /** The element a thing names, or each one it names every one of (each found again before its turn). */
+  const each = async (a: StepAction, thing: Target, visit: (n: SNode) => Promise<unknown>) => {
+    const q = desc(a, thing);
+    if (!('it' in thing) && thing.every) {
       // The set is picked once; each element is found again by its identity before its turn, so a
       // window that redraws as it goes acts on each original element once.
       let first = await h.snap();
@@ -530,29 +521,37 @@ export async function runOnDriver(
           if (/could be any of/.test((e as Error).message)) throw e;
           continue;
         }
-        noteInput(h.kind, action);
-        await h.input(() => h.driver.act(ref, action));
+        await visit(now.node(ref));
       }
       return;
     }
-    let n = await target(q);
-    // A disabled element takes no input: wait for it to be enabled, as Playwright does on a page,
-    // instead of reporting a click that did nothing (the form behind an open message box is
-    // disabled, and clicks on it would "pass").
-    if (USES_ENABLED.has(action.name) && n.states.includes('disabled')) {
-      const end = Date.now() + timeout;
-      while (n.states.includes('disabled')) {
-        if (Date.now() > end)
-          throw new PbError('E_STATE', `${q} is disabled`, {
-            possibleCause:
-              'a dialog in front of it may need an answer first (accept or dismiss the Dialog), or it may still be disabled',
-          });
-        await sleep(200);
-        n = await target(q);
-      }
+    await visit(await target(q));
+  };
+  const surface = driverSurface(h, each);
+  /**
+   * A disabled element takes no input: wait for it to be enabled, as Playwright does on a page,
+   * instead of reporting a click that did nothing (the form behind an open message box is
+   * disabled, and clicks on it would "pass").
+   */
+  const enabled = async (n: SNode, q: string): Promise<SNode> => {
+    const end = Date.now() + timeout;
+    while (n.states.includes('disabled')) {
+      if (Date.now() > end)
+        throw new PbError('E_STATE', `${q} is disabled`, {
+          possibleCause:
+            'a dialog in front of it may need an answer first (accept or dismiss the Dialog), or it may still be disabled',
+        });
+      await sleep(200);
+      n = await target(q);
     }
-    noteInput(h.kind, action, n.box);
-    await h.input(() => h.driver.act(n.ref, action));
+    return n;
+  };
+  const act = (a: StepAction, g: Gesture) => {
+    if (!a.target) throw new PbError('E_INPUT', `"${a.word}" needs an element`);
+    const t = a.target;
+    return surface.each(a, t, async (n) =>
+      surface.input(usesEnabled(g) ? await enabled(n, st.prev ?? n.ref) : n, g),
+    );
   };
   const until = async (what: string, ok: () => Promise<boolean>, seen?: () => string | undefined) => {
     const end = Date.now() + timeout;
@@ -566,17 +565,8 @@ export async function runOnDriver(
       await sleep(200);
     }
   };
-  const browserOnly = (verb: string) => {
-    if (!h.page)
-      throw new PbError('E_UNSUPPORTED', `"${verb}" needs a browser; this is a ${h.kind} app`, {
-        possibleCause:
-          'the step may be running in an app, not a browser ("switch to the 1st Browser" moves to one)',
-      });
-    return h.page;
-  };
   const key = (k: string) => {
-    noteInput(h.kind, { name: 'press', key: driverKey(k) });
-    return h.input(() => h.driver.act('page', { name: 'press', key: driverKey(k) }));
+    return surface.input(undefined, { keys: driverKey(k) });
   };
   /**
    * An outcome verb on an element (open, close, expand, collapse, minimize, maximize) in an app or
@@ -600,14 +590,11 @@ export async function runOnDriver(
     // Dismissing a thing that is no Dialog closes it.
     const shuts = a.word === 'close' || a.word === 'dismiss' || a.word === 'collapse';
     const fresh = async () => (await matchAll(await h.snap(), q, 'full'))[0];
-    const click = async (ref: string, box?: SNode['box']) => {
-      noteInput(h.kind, { name: 'click' }, box);
-      await h.input(() => h.driver.act(ref, { name: 'click' }));
-    };
+    const click = (at: SNode) => surface.input(at, { pointer: 'press' });
     const disclosure = n.states.includes('expanded') || n.states.includes('collapsed');
     if ((opens || shuts) && disclosure) {
       const state = opens ? 'expanded' : 'collapsed';
-      if (!n.states.includes(state)) await click(n.ref, n.box);
+      if (!n.states.includes(state)) await click(n);
       await until(
         `${said}: it did not become ${state}`,
         async () => !!(await fresh())?.states.includes(state),
@@ -647,7 +634,7 @@ export async function runOnDriver(
       throw new PbError('E_NOT_FOUND', `${said}: no ${name} button in it`, {
         possibleCause: `this may be because it ${a.word}s another way (give its type a ${a.word} verb in its definition, or click the button meant)`,
       });
-    await click(btns[0]!.ref, snapNow.node(btns[0]!.ref).box);
+    await click(snapNow.node(btns[0]!.ref));
     await until(
       `${said}: it did not become ${state === 'gone' ? 'closed' : state}`,
       async () => {
@@ -769,16 +756,16 @@ export async function runOnDriver(
     const doing = a.dialog ? 'answer' : a.word;
     switch (doing) {
       case 'navigate to':
-        await browserOnly('navigate').goto(T(a.value));
+        await pageControls(surface, a.word).goto(T(a.value));
         break;
       case 'go back':
-        await browserOnly('go back').goBack();
+        await pageControls(surface, a.word).back();
         break;
       case 'go forward':
-        await browserOnly('go forward').goForward();
+        await pageControls(surface, a.word).forward();
         break;
       case 'reload the page':
-        await browserOnly('reload').reload();
+        await pageControls(surface, a.word).reload();
         break;
       case 'in':
         if (a.contexts) throw new PbError('E_UNSUPPORTED', 'a list of contexts runs only in a browser');
@@ -789,7 +776,7 @@ export async function runOnDriver(
         // The mouse path: the phrase's, else its element type's default (a menu item: horizontally).
         const t = a.target && !('it' in a.target) ? (a.target as Description) : undefined;
         const path = a.path ?? (t?.category ? getCategory(t.category)?.mousePath : undefined);
-        await act(a, { name: 'hover', ...(path ? { path } : {}) });
+        await act(a, { pointer: 'move', ...(path ? { path } : {}) });
         break;
       }
       case 'click':
@@ -799,27 +786,30 @@ export async function runOnDriver(
       case 'alt-click':
       case 'meta-click':
       case 'accept':
-        await act(a, { name: 'click' });
+        await act(a, {
+          pointer: 'press',
+          ...(a.button ? { button: a.button } : {}),
+          ...(a.modifiers?.length ? { hold: a.modifiers } : {}),
+        });
         break;
       case 'double-click':
-        await act(a, { name: 'dblclick' });
+        await act(a, { pointer: 'press', count: 2 });
         break;
       case 'right-click':
-        await act(a, { name: 'rightclick' });
+        await act(a, { pointer: 'press', button: 'right' });
         break;
       case 'clear':
-        await act(a, { name: 'clear' });
+        await act(a, { text: '', how: mode === 'full' ? 'set' : 'replace' });
         break;
       case 'enter':
         if (!a.target) {
-          noteInput(h.kind, { name: 'type', text: T(a.value) });
-          await h.input(() => h.driver.act('page', { name: 'type', text: T(a.value) }));
+          await surface.input(undefined, { text: T(a.value), how: 'type' });
           break;
         }
-        await act(a, { name: mode === 'full' ? 'fill' : 'type', text: T(a.value) });
+        await act(a, { text: T(a.value), how: mode === 'full' ? 'set' : 'type' });
         break;
       case 'paste':
-        await act(a, { name: 'paste', text: T(a.value) });
+        await act(a, { text: T(a.value), how: 'paste' });
         break;
       case 'set':
         if (a.saveAs !== undefined) {
@@ -827,11 +817,10 @@ export async function runOnDriver(
           opts.save?.(a.saveAs, T(a.value), a);
           break;
         }
-        await act(a, { name: 'clear' });
-        await act(a, { name: mode === 'full' ? 'fill' : 'type', text: T(a.value) });
+        await act(a, { text: T(a.value), how: mode === 'full' ? 'set' : 'replace' });
         break;
       case 'select':
-        await act(a, { name: 'select', values: a.values?.map(T) ?? [T(a.value)] });
+        await act(a, { choose: a.values?.map(T) ?? [T(a.value)] });
         break;
       case 'press': {
         const by = a.keysBySystem
@@ -840,7 +829,7 @@ export async function runOnDriver(
         const keys = resolveKeys(T(a.value), by);
         for (let k = 0; keys !== undefined && k < (a.times ?? 1); k++)
           for (const one of keys.trim().split(/\s+/).map(driverKey)) {
-            if (a.target) await act(a, { name: 'press', key: one });
+            if (a.target) await act(a, { keys: one });
             else await key(one);
           }
         break;
@@ -853,11 +842,13 @@ export async function runOnDriver(
         if (a.target) await target(desc(a));
         else
           await h.input(() =>
-            h.driver.act('page', { name: 'scroll', dy: (a.direction === 'up' ? -1 : 1) * (a.amount ?? 600) }),
+            h.driver.act('page', {
+              scroll: { dx: 0, dy: (a.direction === 'up' ? -1 : 1) * (a.amount ?? 600) },
+            }),
           );
         break;
       case 'attach':
-        await act(a, { name: 'upload', files: [T(a.value)] });
+        await act(a, { files: [T(a.value)] });
         break;
       case 'drag': {
         if (!h.driver.drag) throw new PbError('E_UNSUPPORTED', `this ${h.kind} driver cannot drag`);
@@ -881,7 +872,7 @@ export async function runOnDriver(
         // Tabs inside an app (Notepad's tabs on Windows 11): click the tab, as a person does.
         if (a.kind === 'tab' && a.value !== undefined) {
           const n = await target(`the ${JSON.stringify(T(a.value))} Tab`);
-          await h.input(() => h.driver.act(n.ref, { name: 'click' }));
+          await surface.input(n, { pointer: 'press' });
           break;
         }
         if (a.kind === 'tab' && a.tab) {
@@ -926,7 +917,7 @@ export async function runOnDriver(
         if (a.kind === 'tab') {
           if (a.value !== undefined) {
             const n = await target(`the ${JSON.stringify(T(a.value))} Tab`);
-            await h.input(() => h.driver.act(n.ref, { name: 'click' }));
+            await surface.input(n, { pointer: 'press' });
           }
           await key(resolveKeys('Close tab') ?? 'Control+W');
           break;
@@ -1061,8 +1052,8 @@ export async function runOnDriver(
       const hit = query(await h.snap(), 'Dialog', { mode }).at(-1);
       if (hit) {
         h.armed = undefined;
-        if (arm.text !== undefined)
-          await h.input(() => h.driver.act('page', { name: 'type', text: arm.text }));
+        const typed = arm.text;
+        if (typed !== undefined) await surface.input(undefined, { text: typed, how: 'type' });
         await key(arm.action === 'accept' ? 'Enter' : 'Escape');
         return;
       }
@@ -1208,22 +1199,6 @@ export async function runOnDriver(
  * an app, with its time and, for an element, the middle of its box. Typed text is counted, never
  * kept. On a page the watch stream records trusted input of every kind instead.
  */
-function noteInput(
-  kind: string,
-  action: { name: string; key?: string; text?: string },
-  box?: { x: number; y: number; w: number; h: number },
-): void {
-  if (kind !== 'desktop') return;
-  recordEvent({
-    type: 'input',
-    sub: action.name,
-    t: Date.now(),
-    ...(box ? { x: Math.round(box.x + box.w / 2), y: Math.round(box.y + box.h / 2) } : {}),
-    ...(action.key ? { key: action.key } : {}),
-    ...(action.text !== undefined ? { chars: action.text.length } : {}),
-  });
-}
-
 /** Whether a locked-grammar operand refers to "it" anywhere (a relation's other side). */
 function hasIt(q: unknown): boolean {
   if (!q || typeof q !== 'object') return false;

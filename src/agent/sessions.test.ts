@@ -11,10 +11,10 @@ function fakeDriver(log: string[]): Driver {
   return {
     kind: 'desktop',
     snapshot: async () => ({ v: 1, kind: 'desktop', viewport: { w: 10, h: 10 }, html: '<body></body>' }),
-    act: async (_ref: string, a: { name: string; text?: string }) => {
-      log.push(`${a.name}:${a.text}:start`);
+    act: async (_ref: string, a: { how?: string; text?: string }) => {
+      log.push(`${a.how}:${a.text}:start`);
       await new Promise((r) => setTimeout(r, 20));
-      log.push(`${a.name}:${a.text}:end`);
+      log.push(`${a.how}:${a.text}:end`);
     },
     reveal: async () => {},
     wait: async () => {},
@@ -31,9 +31,9 @@ test('input on one session runs one call at a time, and a call whose client left
   const gone = new AbortController();
   gone.abort();
   const results = await Promise.allSettled([
-    m.input(s, () => s.driver.act('n1', { name: 'type', text: 'a' })),
-    m.input(s, () => s.driver.act('n1', { name: 'type', text: 'b' })),
-    m.input(s, () => s.driver.act('n1', { name: 'type', text: 'c' }), gone.signal),
+    m.input(s, () => s.driver.act('n1', { text: 'a', how: 'type' })),
+    m.input(s, () => s.driver.act('n1', { text: 'b', how: 'type' })),
+    m.input(s, () => s.driver.act('n1', { text: 'c', how: 'type' }), gone.signal),
   ]);
   assert.deepEqual(log, ['type:a:start', 'type:a:end', 'type:b:start', 'type:b:end']);
   assert.equal(results[2].status, 'rejected');

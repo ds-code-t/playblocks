@@ -173,19 +173,18 @@ test('actions use real input at element centers; fill uses the Value pattern', a
   const { b, d } = await driver('notepad.uia.json');
   const snap = new Snapshot(await d.snapshot());
   const editor = queryOne(snap, 'the "Text Editor" Textbox').ref;
-  await d.act(editor, { name: 'type', text: 'hello' });
+  await d.act(editor, { text: 'hello', how: 'type' });
   // The editor already has the keyboard focus: no click, which would move the caret.
   assert.deepEqual(b.calls.at(-1), { fn: 'type', args: ['hello'] });
   assert.equal(b.calls.at(-2)?.fn, 'attach');
-  await assert.rejects(d.act(editor, { name: 'type' }), /needs the text/);
   const after = new Snapshot(await d.snapshot());
   assert.equal(after.node(queryOne(after, 'the "Text Editor" Textbox').ref).value, 'hello');
-  await d.act(queryOne(after, 'the "File" Menu Item').ref, { name: 'click' });
+  await d.act(queryOne(after, 'the "File" Menu Item').ref, { pointer: 'press' });
   const menu = new Snapshot(await d.snapshot());
   assert.equal(queryOne(menu, 'the "Exit" Menu Item').level, 'visible');
-  await d.act(queryOne(menu, 'the "Text Editor" Textbox').ref, { name: 'fill', text: 'x' });
+  await d.act(queryOne(menu, 'the "Text Editor" Textbox').ref, { text: 'x', how: 'set' });
   assert.deepEqual(b.calls.at(-1), { fn: 'setValue', args: ['42.1.3', 'x'] });
-  await d.act('page', { name: 'press', key: 'Control+S' });
+  await d.act('page', { keys: 'Control+S' });
   assert.deepEqual(b.calls.at(-1), { fn: 'keys', args: ['Control+S'] });
   await d.reveal([
     { action: 'resize', target: 'window', width: 900, height: 700 },
@@ -197,18 +196,18 @@ test('actions use real input at element centers; fill uses the Value pattern', a
   );
   assert.equal(await d.find("/Window[@Name='*Untitled - Notepad']/MenuBar[@AutomationId='MenuBar']/*"), 7);
   assert.ok((await d.screenshot()).length > 10);
-  await assert.rejects(d.act('n999', { name: 'click' }), (e: { code: string }) => e.code === 'E_STALE_REF');
+  await assert.rejects(
+    d.act('n999', { pointer: 'press' }),
+    (e: { code: string }) => e.code === 'E_STALE_REF',
+  );
 });
 
-test('check, select, and scroll on the settings window', async () => {
+test('press and scroll on the settings window', async () => {
   const b = new RecordedUiaBackend(states('settings.uia.json'));
   const d = await new WindowsDriver(b, { window: 'Settings' }).attach();
   const s = new Snapshot(await d.snapshot());
-  await d.act(queryOne(s, 'the "Dark mode" Checkbox').ref, { name: 'check' });
+  await d.act(queryOne(s, 'the "Dark mode" Checkbox').ref, { pointer: 'press' });
   assert.equal(b.calls.at(-1)?.fn, 'click');
-  const n = b.calls.length;
-  await d.act(queryOne(s, 'the "Dark mode" Checkbox').ref, { name: 'uncheck' });
-  assert.equal(b.calls.length, n, 'already unchecked: no click');
   const list = queryOne(s, 'the "Devices" Listbox').ref;
   await d.reveal([{ action: 'scroll', target: list, dx: 0, dy: 300 }]);
   assert.deepEqual(b.calls.at(-1), { fn: 'wheel', args: [245, 220, 0, 300] });
@@ -315,7 +314,7 @@ test('typing is read back: lost keys and lost Shift are fixed, and a field that 
     (t) => t.replace('W', 'w').replace('(', '9'),
     (t) => t.slice(0, t.length - 5),
   );
-  await d.act(editor, { name: 'type', text: want });
+  await d.act(editor, { text: want, how: 'type' });
   assert.equal(b.text, `start ${want}`);
   assert.ok(
     b.typed.some((t) => t.startsWith('\b')),
@@ -327,7 +326,7 @@ test('typing is read back: lost keys and lost Shift are fixed, and a field that 
   const d2 = await new WindowsDriver(c, { app: 'notepad.exe' }).attach();
   await d2.snapshot();
   await assert.rejects(
-    d2.act(editor, { name: 'type', text: 'abcdefghijklmnopqrstuvwxyz' }),
+    d2.act(editor, { text: 'abcdefghijklmnopqrstuvwxyz', how: 'type' }),
     /typed text did not arrive: \d+ of 26/,
   );
 });
@@ -340,7 +339,7 @@ test('typing counts whole characters: emoji-dense text arrives exactly, and chun
   const want = 'ab cd 😀 ef 👍🏽 gh 🇺🇸 ij 👨‍👩‍👧 kl é '.repeat(8);
   // Drop the last three characters of the first chunk once: the fix must remove only what is wrong.
   b.faults.push((t) => graphemes(t).slice(0, -3).join(''));
-  await d.act(editor, { name: 'type', text: want });
+  await d.act(editor, { text: want, how: 'type' });
   assert.equal(b.text, `start ${want}`);
   for (const t of b.typed) {
     const plain = t.replace(/\x08/g, '');
@@ -364,7 +363,7 @@ test('broken halves of an emoji in the field are removed, with the character bef
   // Notepad got the flag's two low halves where the whole flag belongs (DDFA DDFA D83C DDF8),
   // and a replacement character before the family.
   b.faults.push((t) => t.replace('🇺🇸', '\udDFA\uDDFA\uD83C\uDDF8').replace('👨', '\uFFFD\uFFFD👨'));
-  await d.act(editor, { name: 'type', text: want });
+  await d.act(editor, { text: want, how: 'type' });
   assert.equal(b.text, `start ${want}`);
   const { broken, rightPrefix } = await import('./driver.ts');
   assert.ok(broken('\uDDFA') && broken('\uFFFD') && !broken('🇺🇸'));
@@ -380,7 +379,7 @@ test('the catch-up wait: an app that is behind is waited for, not repaired', asy
   const snap = new Snapshot(await d.snapshot());
   const editor = queryOne(snap, 'the "Text Editor" Textbox').ref;
   const want = 'the quick brown fox jumps over the lazy dog. '.repeat(3);
-  await d.act(editor, { name: 'type', text: want });
+  await d.act(editor, { text: want, how: 'type' });
   assert.equal(b.text, `start ${want}`);
   assert.ok(!b.typed.some((t) => t.includes('\b')), 'nothing was deleted: the driver waited');
 });
@@ -390,7 +389,7 @@ test('chunks grow from 64 to 128 to 256 after three clean chunks each', async ()
   const d = await new WindowsDriver(b, { app: 'notepad.exe' }).attach();
   const snap = new Snapshot(await d.snapshot());
   const editor = queryOne(snap, 'the "Text Editor" Textbox').ref;
-  await d.act(editor, { name: 'type', text: 'a'.repeat(64 * 3 + 128 * 3 + 256 * 2) });
+  await d.act(editor, { text: 'a'.repeat(64 * 3 + 128 * 3 + 256 * 2), how: 'type' });
   assert.deepEqual(
     b.typed.map((t) => t.length),
     [64, 64, 64, 128, 128, 128, 256, 256],
@@ -405,7 +404,7 @@ test('chunks grow from 64 to 128 to 256 after three clean chunks each', async ()
     (t) => t,
     (t) => t.slice(0, -1),
   );
-  await d2.act(editor, { name: 'type', text: 'b'.repeat(600) });
+  await d2.act(editor, { text: 'b'.repeat(600), how: 'type' });
   assert.equal(c.text, `start ${'b'.repeat(600)}`);
   const lens = c.typed.filter((t) => !t.includes('\b')).map((t) => t.length);
   assert.ok(lens[4] < 128, `after a mismatch the next chunk is smaller (${lens.join(',')})`);
@@ -417,7 +416,7 @@ test('paste: the exact text must arrive (text already there does not count); the
   const d = await new WindowsDriver(b, { app: 'notepad.exe' }).attach();
   const snap = new Snapshot(await d.snapshot());
   const editor = queryOne(snap, 'the "Text Editor" Textbox').ref;
-  await d.act(editor, { name: 'paste', text: ' ok' });
+  await d.act(editor, { text: ' ok', how: 'paste' });
   assert.equal(b.text, 'hello world ok');
   const calls = b.calls.map((c) => c.fn);
   assert.ok(
@@ -427,7 +426,7 @@ test('paste: the exact text must arrive (text already there does not count); the
   // "world" is already in the field, but the paste lost a character: an error, not ok.
   b.pasteFault = (t) => t.slice(1);
   await assert.rejects(
-    d.act(editor, { name: 'paste', text: 'world' }),
+    d.act(editor, { text: 'world', how: 'paste' }),
     (e: PbError) => e.code === 'E_STATE' && /did not arrive as sent/.test(e.message),
   );
   assert.equal(b.calls.at(-1)?.fn, 'pasteDone', 'the clipboard is given back after a failed paste too');
@@ -445,7 +444,7 @@ test('a cancelled type stops between chunks', async () => {
     return orig(t);
   };
   await assert.rejects(
-    d.act(editor, { name: 'type', text: 'x'.repeat(1000), signal: ctrl.signal }),
+    d.act(editor, { text: 'x'.repeat(1000), how: 'type', signal: ctrl.signal }),
     /cancelled/,
   );
   assert.equal(b.typed.length, 1);
@@ -869,15 +868,15 @@ test('mouse paths on the desktop: horizontally first moves along the row, then d
   const snap = new Snapshot(await d.snapshot());
   const file = queryOne(snap, 'the "File" Menu Item').ref;
   const editor = queryOne(snap, 'the "Text Editor" Textbox').ref;
-  await d.act(file, { name: 'hover' });
+  await d.act(file, { pointer: 'move' });
   const at = b.calls.at(-1)!.args as number[];
-  await d.act(editor, { name: 'hover', path: 'horizontally' });
+  await d.act(editor, { pointer: 'move', path: 'horizontally' });
   const moves = b.calls.slice(-2).map((c) => c.args as number[]);
   assert.equal(b.calls.at(-2)!.fn, 'move');
   // The corner: the editor's x on the File item's row, then the editor itself.
   assert.equal(moves[0][1], at[1]);
   assert.equal(moves[0][0], moves[1][0]);
-  await d.act(file, { name: 'hover', path: 'vertically' });
+  await d.act(file, { pointer: 'move', path: 'vertically' });
   const v = b.calls.slice(-2).map((c) => c.args as number[]);
   assert.equal(v[0][0], moves[1][0]);
   assert.equal(v[0][1], v[1][1]);
@@ -889,24 +888,24 @@ test('mouse paths on the desktop follow the page rule: straight by default, a dr
   const file = queryOne(snap, 'the "File" Menu Item').ref;
   const editor = queryOne(snap, 'the "Text Editor" Textbox').ref;
   // No path named: straight, one move, never row or column first.
-  await d.act(file, { name: 'click' });
+  await d.act(file, { pointer: 'press' });
   const n = b.calls.length;
-  await d.act(editor, { name: 'hover' });
+  await d.act(editor, { pointer: 'move' });
   assert.deepEqual(
     b.calls.slice(n).map((c) => c.fn),
     ['move'],
   );
   // A path with no motion of its own (a project's own adverb) goes straight too.
   const m = b.calls.length;
-  await d.act(file, { name: 'hover', path: 'diagonally' });
+  await d.act(file, { pointer: 'move', path: 'diagonally' });
   assert.deepEqual(
     b.calls.slice(m).map((c) => c.fn),
     ['move'],
   );
   // The driver remembers where it put the mouse after a click too.
-  await d.act(file, { name: 'click' });
+  await d.act(file, { pointer: 'press' });
   const at = b.calls.at(-1)!.args as number[];
-  await d.act(editor, { name: 'hover', path: 'vertically' });
+  await d.act(editor, { pointer: 'move', path: 'vertically' });
   const v = b.calls.slice(-2).map((c) => c.args as number[]);
   assert.equal(v[0][0], at[0], 'down from where the click left the mouse');
   // A drag: straight by default, with the corner when a path is named.

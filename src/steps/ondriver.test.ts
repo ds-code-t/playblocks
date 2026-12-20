@@ -185,9 +185,9 @@ test('a desktop dialog already open is answered by "the Dialog"; with none open 
   const driver = {
     kind: 'desktop',
     snapshot: async () => (open ? withDialog : bare),
-    act: async (_ref: string, a: { name: string; key?: string }) => {
-      if (a.name === 'press') {
-        keys.push(a.key ?? '');
+    act: async (_ref: string, a: { keys?: string }) => {
+      if (a.keys !== undefined) {
+        keys.push(a.keys);
         open = false;
       }
     },

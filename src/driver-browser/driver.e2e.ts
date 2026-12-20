@@ -41,13 +41,13 @@ test('capture flattens shadow roots, stitches frames, masks passwords, and acts 
     const under = queryOne(snap, 'the "Under" Button');
     assert.equal(under.level, 'reachable');
     assert.equal(under.reveal?.[0].action, 'dismiss');
-    await d.act(shadow.ref, { name: 'click' });
-    await d.act(framed.ref, { name: 'click' });
+    await d.act(shadow.ref, { pointer: 'press' });
+    await d.act(framed.ref, { pointer: 'press' });
     const after = new Snapshot(await d.snapshot());
     assert.equal(queryOne(after, 'the "shadow done" Button').level, 'visible');
     assert.equal(queryOne(after, 'the "framed done" Button').level, 'visible');
     await assert.rejects(
-      d.act(shadow.ref.replace(/\d+$/, '999999999'), { name: 'click' }),
+      d.act(shadow.ref.replace(/\d+$/, '999999999'), { pointer: 'press' }),
       /gone|unknown ref/,
     );
     assert.equal(await d.find('css=h1'), 1);
@@ -113,7 +113,7 @@ test('closed shadow roots through DevTools, and text drawn on a canvas, in the s
     assert.match(file.html, /<a data-pb-id="n\d+" data-pb-closed="1" href="#x"[^>]*>Deeper<\/a>/);
     assert.match(file.html, /<button data-pb-id="f\d+n\d+"[^>]*>In frame<\/button>/);
     const b = queryOne(snap, 'the "Inside" Button');
-    await d.act(b.ref, { name: 'click' });
+    await d.act(b.ref, { pointer: 'press' });
     // Canvas text with a box in the canvas; cleared text is gone.
     const t =
       /<pb-canvas-text data-pb-id="([^"]+)" data-pb-canvas="[^"]+" data-pb-box="([^"]+)">Total 42</.exec(

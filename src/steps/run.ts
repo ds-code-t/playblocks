@@ -183,6 +183,8 @@ import {
 } from './browserprops.ts';
 import { inScreen, screenElement } from './screen.ts';
 import { isBigPage, newMoment, noteFindsHeld, noteFindTime } from './capture.ts';
+import { pageSurface } from './pageadapter.ts';
+import { pageControls, type Surface } from './surface.ts';
 import { checkPage, keepStepFrame } from './frames.ts';
 import { maybePause, noteStep, scopeVerdict, takeRequest } from './breakpoints.ts';
 import { type HookInfo, type HookKit, runHooks, runTriggerItem } from './hooks.ts';
@@ -6091,12 +6093,13 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
   if (a.get) return runGet(a, ctx);
   switch (a.word) {
     case 'navigate to': {
+      const controls = pageControls(surfaceOf(ctx), a.word);
       if (!a.place) {
-        await page.goto(textOut(a.value, 'navigated to'));
+        await controls.goto(textOut(a.value, 'navigated to'));
         return;
       }
       const p = placeOf(a.place, text(a.value), ctx);
-      await page.goto(p.url);
+      await controls.goto(p.url);
       if (a.place === 'app') await noteAppVersion(text(a.value), { ...p.def, url: p.url }, page, ctx.ti);
       return;
     }
@@ -6142,13 +6145,13 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
       });
     }
     case 'go back':
-      await page.goBack();
+      await pageControls(surfaceOf(ctx), a.word).back();
       return;
     case 'go forward':
-      await page.goForward();
+      await pageControls(surfaceOf(ctx), a.word).forward();
       return;
     case 'reload the page':
-      await page.reload();
+      await pageControls(surfaceOf(ctx), a.word).reload();
       return;
     case 'open':
       if (a.kind === 'element') return outcomeVerb(a, ctx);
@@ -6585,105 +6588,6 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
       }
       break;
   }
-  const loc = await targetOf(a.target!, ctx);
-  // Acting on what is not there fails saying so (the aria-label Checkbox bug: never another box).
-  if (
-    a.target &&
-    ('it' in a.target
-      ? isPinned(loc)
-      : !isMany(a.target as Description) && (a.target as Description).quantity === undefined) &&
-    !isStandIn(loc) &&
-    typeof loc.count === 'function'
-  )
-    await presentOrSay(loc, a, ctx, ctx.timeout);
-  // Auto-scroll off: working something out of view, or moving the mouse to it, fails.
-  if (
-    currentSettings().autoScroll === false &&
-    (operates(a.word) || carriesTag('verb', a.word, 'mouse')) &&
-    a.target &&
-    !('it' in a.target) &&
-    !isStandIn(loc) &&
-    !(await inViewport(loc.first()))
-  )
-    throw new PbError('E_STATE', `${writeAction(a)}: it is out of view, and auto-scroll is off`, {
-      possibleCause:
-        'this may be because the page must be scrolled to it first (scroll to it), or auto-scroll is meant to be on',
-    });
-  ctx.prev = loc;
-  ctx.acted = loc;
-  // Full mode may act on what a person cannot see, never silently.
-  if (ctx.mode === 'full' && operates(a.word) && !('it' in a.target!)) {
-    let shown = true;
-    try {
-      shown = await loc.first().isVisible();
-    } catch {
-      shown = true;
-    }
-    if (!shown)
-      recordEvent({
-        type: 'log',
-        level: 'warn',
-        msg: `full mode: ${a.word} on ${writeTarget(a.target!)}, which a person cannot see`,
-      });
-  }
-  // Inert content is seen but takes no input: say so at once in human mode,
-  // instead of a click waiting out its time-out.
-  if (ctx.mode === 'human' && operates(a.word) && !('it' in a.target!)) {
-    // Stand-ins (closed roots, canvas text) refuse evaluate, even to look it up: treat as not inert.
-    let inert = false;
-    let faded = 1;
-    const readFade = () =>
-      loc
-        .first()
-        .evaluate(
-          (el) => {
-            // How faded it is, as a person sees it: opacity and filter opacity, multiplied down.
-            let o = 1;
-            for (let e: Element | null = el; e; e = e.parentElement) {
-              const cs = getComputedStyle(e);
-              o *= Number(cs.opacity);
-              for (const m of (cs.filter || '').matchAll(/opacity\(\s*([\d.]+)(%?)\s*\)/g))
-                o *= Number(m[1]) / (m[2] ? 100 : 1);
-            }
-            return [!!el.closest('[inert]'), o] as [boolean, number];
-          },
-          undefined,
-          { timeout: 1000 },
-        )
-        .catch(() => [false, 1] as [boolean, number]);
-    try {
-      [inert, faded] = await readFade();
-      // A fade-in is waited for, within the step's time.
-      const until = Date.now() + (timeout ?? 5000);
-      while (!inert && faded < currentSettings().visibility.opacity && Date.now() < until) {
-        await new Promise((r) => setTimeout(r, 100));
-        [inert, faded] = await readFade();
-      }
-    } catch {
-      inert = false;
-    }
-    // Transparent (an opacity 0.01 button was clicked): a person cannot see it.
-    if (faded < currentSettings().visibility.opacity)
-      throw new PbError(
-        'E_STATE',
-        `${writeTarget(a.target!)} is transparent (opacity ${Math.round(faded * 1000) / 1000}): a person cannot see it to ${a.word} it`,
-        {
-          possibleCause:
-            'this may be because it is still fading in, or it is hidden on purpose (full mode acts on hidden elements)',
-        },
-      );
-    if (inert)
-      throw new PbError(
-        'E_STATE',
-        `${writeTarget(a.target!)} is visible but not interactive (inert): a person cannot ${a.word} it`,
-        {
-          possibleCause:
-            'this may be because the page has not made it active yet; an open dialog often makes the rest inert until it closes',
-        },
-      );
-  }
-  // Inside a screen block, the element is checked against (or recorded for) the screen's picture.
-  if (inScreen() && !('it' in a.target!)) await screenElement(writeTarget(a.target!), loc);
   const act = async (l: Locator): Promise<unknown> => {
     switch (a.word) {
       case 'click':
@@ -6894,7 +6798,129 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
     }
     throw new PbError('E_INPUT', `"${a.word}" has no way to run here`);
   };
-  const t = a.target as Target;
+  let r: unknown;
+  await surfaceOf(ctx).each(a, a.target as Target, async (l) => {
+    r = await act(l);
+  });
+  return r;
+}
+
+/** The page's surface for a phrase: its finding by locator, its input and its controls. */
+function surfaceOf(ctx: RunCtx): Surface<Locator> {
+  return pageSurface(ctx.page, (a, thing, visit) => eachOnPage(a, thing, visit, ctx), ctx.timeout);
+}
+
+/**
+ * Visit the element a phrase's thing names, or each one of a set: found, revealed, and checked as
+ * a person would before input (there, in view, not inert, not transparent).
+ */
+async function eachOnPage(
+  a: StepAction,
+  thing: Target,
+  visit: (l: Locator) => Promise<unknown>,
+  ctx: RunCtx,
+): Promise<void> {
+  const timeout = ctx.timeout;
+  const loc = await targetOf(thing, ctx);
+  // Acting on what is not there fails saying so (the aria-label Checkbox bug: never another box).
+  if (
+    a.target &&
+    ('it' in a.target
+      ? isPinned(loc)
+      : !isMany(a.target as Description) && (a.target as Description).quantity === undefined) &&
+    !isStandIn(loc) &&
+    typeof loc.count === 'function'
+  )
+    await presentOrSay(loc, a, ctx, ctx.timeout);
+  // Auto-scroll off: working something out of view, or moving the mouse to it, fails.
+  if (
+    currentSettings().autoScroll === false &&
+    (operates(a.word) || carriesTag('verb', a.word, 'mouse')) &&
+    a.target &&
+    !('it' in a.target) &&
+    !isStandIn(loc) &&
+    !(await inViewport(loc.first()))
+  )
+    throw new PbError('E_STATE', `${writeAction(a)}: it is out of view, and auto-scroll is off`, {
+      possibleCause:
+        'this may be because the page must be scrolled to it first (scroll to it), or auto-scroll is meant to be on',
+    });
+  ctx.prev = loc;
+  ctx.acted = loc;
+  // Full mode may act on what a person cannot see, never silently.
+  if (ctx.mode === 'full' && operates(a.word) && !('it' in a.target!)) {
+    let shown = true;
+    try {
+      shown = await loc.first().isVisible();
+    } catch {
+      shown = true;
+    }
+    if (!shown)
+      recordEvent({
+        type: 'log',
+        level: 'warn',
+        msg: `full mode: ${a.word} on ${writeTarget(a.target!)}, which a person cannot see`,
+      });
+  }
+  // Inert content is seen but takes no input: say so at once in human mode,
+  // instead of a click waiting out its time-out.
+  if (ctx.mode === 'human' && operates(a.word) && !('it' in a.target!)) {
+    // Stand-ins (closed roots, canvas text) refuse evaluate, even to look it up: treat as not inert.
+    let inert = false;
+    let faded = 1;
+    const readFade = () =>
+      loc
+        .first()
+        .evaluate(
+          (el) => {
+            // How faded it is, as a person sees it: opacity and filter opacity, multiplied down.
+            let o = 1;
+            for (let e: Element | null = el; e; e = e.parentElement) {
+              const cs = getComputedStyle(e);
+              o *= Number(cs.opacity);
+              for (const m of (cs.filter || '').matchAll(/opacity\(\s*([\d.]+)(%?)\s*\)/g))
+                o *= Number(m[1]) / (m[2] ? 100 : 1);
+            }
+            return [!!el.closest('[inert]'), o] as [boolean, number];
+          },
+          undefined,
+          { timeout: 1000 },
+        )
+        .catch(() => [false, 1] as [boolean, number]);
+    try {
+      [inert, faded] = await readFade();
+      // A fade-in is waited for, within the step's time.
+      const until = Date.now() + (timeout ?? 5000);
+      while (!inert && faded < currentSettings().visibility.opacity && Date.now() < until) {
+        await new Promise((r) => setTimeout(r, 100));
+        [inert, faded] = await readFade();
+      }
+    } catch {
+      inert = false;
+    }
+    // Transparent (an opacity 0.01 button was clicked): a person cannot see it.
+    if (faded < currentSettings().visibility.opacity)
+      throw new PbError(
+        'E_STATE',
+        `${writeTarget(a.target!)} is transparent (opacity ${Math.round(faded * 1000) / 1000}): a person cannot see it to ${a.word} it`,
+        {
+          possibleCause:
+            'this may be because it is still fading in, or it is hidden on purpose (full mode acts on hidden elements)',
+        },
+      );
+    if (inert)
+      throw new PbError(
+        'E_STATE',
+        `${writeTarget(a.target!)} is visible but not interactive (inert): a person cannot ${a.word} it`,
+        {
+          possibleCause:
+            'this may be because the page has not made it active yet; an open dialog often makes the rest inert until it closes',
+        },
+      );
+  }
+  // Inside a screen block, the element is checked against (or recorded for) the screen's picture.
+  if (inScreen() && !('it' in a.target!)) await screenElement(writeTarget(a.target!), loc);
+  const t = thing;
   if (!('it' in t) && isMany(t as Description)) {
     const d = t as Description;
     if (d.quantity === 'no')
@@ -6910,7 +6936,10 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
         .catch(() => {});
     const n = await loc.count();
     // any: one if there is one, and no failure when there is none.
-    if (d.quantity === 'any') return n ? act(loc.first()) : undefined;
+    if (d.quantity === 'any') {
+      if (n) await visit(loc.first());
+      return;
+    }
     if (typeof d.quantity === 'number' && n !== d.quantity)
       throw new PbError('E_ASSERT', `exactly ${d.quantity} expected, ${n} found: ${writeTarget(d)}`);
     // every / all with nothing to act on is an error, as with "repeat for every" (the same word
@@ -6926,10 +6955,10 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
           ? `this may be because a plural asks for more than one, and only one is here (the ${categoryWord(d.category!)?.singular ?? 'element'}, or any ${categoryWord(d.category!)?.singular ?? 'element'}, takes one)`
           : undefined,
       });
-    await actOnEach(loc, n, act, ctx);
+    await actOnEach(loc, n, visit, ctx);
     return;
   }
-  return act(loc);
+  await visit(loc);
 }
 
 async function runQuantifiedCheck(a: StepAction, ctx: RunCtx): Promise<void> {

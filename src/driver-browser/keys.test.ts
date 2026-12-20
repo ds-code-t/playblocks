@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { browserKey } from './driver.ts';
+import { browserKey } from './gesture.ts';
 
 test('browser key names in any letter case become the names the browser knows', () => {
   for (const [given, want] of [

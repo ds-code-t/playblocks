@@ -153,7 +153,7 @@ test('a minimized window is clicked where the control is after it is restored, n
   const file = await d.snapshot();
   const ref = /<button\b[^>]*data-pb-id="(n\d+)"[^>]*aria-label="Close"/.exec(file.html)?.[1];
   assert.ok(ref, file.html.slice(0, 500));
-  await d.act(ref, { name: 'click' });
+  await d.act(ref, { pointer: 'press' });
   const click = b.calls.find((c) => c.fn === 'click');
   // Restored Close is at 850,100 size 46x30. The parked box would have been 1783,23.
   assert.deepEqual(click?.args.slice(0, 2), [873, 115]);

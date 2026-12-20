@@ -1,0 +1,52 @@
+// The surface: the only thing a word's doer touches. It knows no word of the grammar, only
+// mechanics: the frame (the stored tree of the app now), visiting the elements a step names, giving
+// a gesture, and a browser's own controls where there are some. Two adapters give it: the page
+// (`pageadapter.ts`, Playwright's locators and real input) and a driver acting by ref
+// (`driveradapter.ts`, desktops, remote machines and the Workbench's `step`).
+import type { Gesture } from '../driver/index.ts';
+import { PbError, type Level } from '../registry/index.ts';
+import type { Snapshot } from '../snapshot/index.ts';
+import type { StepAction, Target } from './grammar.ts';
+
+/** A browser's own controls: going to an address, back, forward, reloading. */
+export interface PageControls {
+  goto(url: string): Promise<unknown>;
+  back(): Promise<unknown>;
+  forward(): Promise<unknown>;
+  reload(): Promise<unknown>;
+}
+
+/**
+ * Where a step's words are done. `H` is the adapter's own hold on an element (a locator, a node of
+ * the latest snapshot); a doer only hands it back.
+ */
+export interface Surface<H = unknown> {
+  /** How far this adapter reaches into the app (principle 19). */
+  readonly level: Level;
+  /** The tags of where it runs (`browser`, `desktop`, `windows` …), for a tag's own way of a word. */
+  readonly tags: readonly string[];
+  /** The latest frame: the app's tree now, as the snapshot engine reads it. */
+  frame(): Promise<Snapshot>;
+  /**
+   * Visit the element a step's thing names, found, waited for and revealed by the settings in
+   * force, or each one when it names every one (each found again before its turn).
+   */
+  each(a: StepAction, thing: Target, visit: (hit: H) => Promise<unknown>): Promise<void>;
+  /** Give one gesture at an element, or where the focus is (no element). */
+  input(at: H | undefined, g: Gesture): Promise<void>;
+  /** The browser's own controls, where the surface has a browser page. */
+  readonly page?: PageControls;
+}
+
+/** The browser's controls of a surface, or the word's clear refusal where it has none. */
+export function pageControls(s: Surface, word: string): PageControls {
+  if (s.page) return s.page;
+  throw new PbError(
+    'E_UNSUPPORTED',
+    `"${word}" needs a browser page; this is a ${s.tags[0] ?? 'surface'} with none`,
+    {
+      possibleCause:
+        'the step may be running in an app, not a browser ("switch to the 1st Browser" moves to one)',
+    },
+  );
+}

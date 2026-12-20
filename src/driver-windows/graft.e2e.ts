@@ -61,7 +61,7 @@ test('a desktop app with a DevTools port: its page is grafted in and acted on th
   assert.ok(query(snap, 'the "Close" Button').length === 1, 'the window keeps its own controls');
   const b = snap.node(buy[0].ref);
   assert.ok(b.box && b.box.y >= 40, `moved below the title bar: ${JSON.stringify(b.box)}`);
-  await driver.act(buy[0].ref, { name: 'click' });
+  await driver.act(buy[0].ref, { pointer: 'press' });
   const after = new Snapshot(await driver.snapshot());
   assert.equal(query(after, 'text="bought"').length, 1);
 });

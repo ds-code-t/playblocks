@@ -1,7 +1,6 @@
 // Playwright browser driver. Actions with human input use real mouse and keyboard input.
 import type { CDPSession, ElementHandle, Frame, Page } from '@playwright/test';
 import {
-  type Action,
   type CaptureOptions,
   type CaptureResult,
   capturePage,
@@ -9,6 +8,7 @@ import {
   WHOLE_ATTRIBUTE,
   imageBackdrops,
   type Driver,
+  type Gesture,
   type WaitCondition,
 } from '../driver/index.ts';
 import { mayRun, PbError, type Reach } from '../registry/index.ts';
@@ -18,6 +18,7 @@ import { type Image, decodePng } from '../select/index.ts';
 import { type DrawnParts, drawnPartsOf } from './frame.ts';
 import { kept, outside, screenScale } from './session.ts';
 import { shot } from './shot.ts';
+import { giveGesture } from './gesture.ts';
 import {
   averageColour,
   captureDomSnapshot,
@@ -693,123 +694,8 @@ export class BrowserDriver implements Driver {
     return this.#refs ? publishRefs(this.page, await this.#liveRefs(), this.#frames) : 0;
   }
 
-  async act(ref: string, a: Action): Promise<void> {
-    const page = this.page;
-    const timeout = this.timeout;
-    // An unknown key name is the caller's mistake (E_INPUT), as on the desktop, not an internal error.
-    const press = async (raw: string) => {
-      const key = browserKey(raw);
-      const fn = /^F(1[3-9]|2[0-4])$/.exec(key.split('+').at(-1) ?? '');
-      if (fn) return this.#extraFunctionKey(key);
-      return page.keyboard.press(key).catch((e: Error) => {
-        if (/Unknown key/i.test(e.message))
-          throw new PbError('E_INPUT', `unknown key "${key}"`, {
-            possibleCause:
-              'the key name may be misspelt (Enter, Tab, Escape, Backspace, Delete, ArrowDown, PageDown, F5, Control+A, or one character)',
-          });
-        throw e;
-      });
-    };
-    if (a.name === 'press' && ref === 'page') {
-      await press(a.key ?? 'Enter');
-      return;
-    }
-    // The page itself scrolls with the wheel, as a person scrolls it.
-    if (a.name === 'scroll' && ref === 'page') {
-      const vp = this.page.viewportSize() ?? { width: 1280, height: 720 };
-      await this.page.mouse.move(vp.width / 2, vp.height / 2);
-      await this.page.mouse.wheel(a.dx ?? 0, a.dy ?? 400);
-      return;
-    }
-    if (a.name === 'type' && ref === 'page') {
-      await this.page.keyboard.type(a.text ?? '');
-      return;
-    }
-    // A point on the page, as a person's pointer goes there: what is drawn rather than listed (a
-    // canvas, a block of the Workbench's editor) is reached this way.
-    if (ref === 'page' && a.at && ['click', 'dblclick', 'rightclick', 'hover'].includes(a.name)) {
-      const [x, y] = a.at;
-      await this.page.mouse.move(x, y, { steps: 4 });
-      if (a.name === 'click') await this.page.mouse.click(x, y);
-      else if (a.name === 'dblclick') await this.page.mouse.dblclick(x, y);
-      else if (a.name === 'rightclick') await this.page.mouse.click(x, y, { button: 'right' });
-      return;
-    }
-    const el = await this.handle(ref);
-    switch (a.name) {
-      case 'click':
-        return el.click({ timeout });
-      case 'dblclick':
-        return el.dblclick({ timeout });
-      case 'rightclick':
-        return el.click({ button: 'right', timeout });
-      case 'hover':
-        return el.hover({ timeout });
-      case 'focus':
-        return el.focus();
-      case 'type': {
-        await el.click({ timeout });
-        // Long text goes in pieces, so a caller that has gone away stops it between them.
-        const chars = Array.from(a.text ?? '');
-        for (let i = 0; i < chars.length; i += 256) {
-          if (a.signal?.aborted)
-            throw new PbError('E_STATE', 'the call was cancelled (the client went away)');
-          await page.keyboard.type(chars.slice(i, i + 256).join(''));
-        }
-        return;
-      }
-      case 'clear':
-        await el.click({ timeout });
-        await page.keyboard.press(process.platform === 'darwin' ? 'Meta+A' : 'Control+A');
-        await page.keyboard.press('Backspace');
-        return;
-      case 'fill':
-        return el.fill(a.text ?? '', { timeout });
-      case 'paste':
-        // A person's paste: the text arrives at once, as one input event, where the caret is.
-        await el.click({ timeout });
-        await page.keyboard.insertText(a.text ?? '');
-        return;
-      case 'press':
-        await el.focus();
-        await press(a.key ?? 'Enter');
-        return;
-      case 'select':
-        await el.selectOption(
-          (a.values ?? [a.text ?? '']).map((label) => ({ label })),
-          { timeout },
-        );
-        return;
-      case 'check':
-        return el.check({ timeout });
-      case 'uncheck':
-        return el.uncheck({ timeout });
-      case 'scroll': {
-        await el.hover({ timeout });
-        await page.mouse.wheel(a.dx ?? 0, a.dy ?? 300);
-        return;
-      }
-      case 'upload':
-        return el.setInputFiles(a.files ?? [], { timeout });
-      default:
-        throw new PbError('E_INPUT', `unknown action "${(a as Action).name}"`);
-    }
-  }
-
-  /** F13 to F24: Playwright's keyboard has no such keys, so Chromium gets them through CDP. */
-  async #extraFunctionKey(chord: string): Promise<void> {
-    const parts = chord.split('+');
-    const key = parts.pop()!;
-    const n = Number(key.slice(1));
-    const mods =
-      (parts.includes('Alt') ? 1 : 0) |
-      (parts.includes('Control') ? 2 : 0) |
-      (parts.includes('Meta') ? 4 : 0) |
-      (parts.includes('Shift') ? 8 : 0);
-    const cdp = await kept(this.page, key);
-    const base = { key, code: key, windowsVirtualKeyCode: 0x7c + n - 13, modifiers: mods };
-    await cdp.send('Input.dispatchKeyEvent', { type: 'rawKeyDown', ...base });
-    await cdp.send('Input.dispatchKeyEvent', { type: 'keyUp', ...base });
+  async act(ref: string, g: Gesture): Promise<void> {
+    return giveGesture(this.page, ref === 'page' ? undefined : await this.handle(ref), g, this.timeout);
   }
 
   /** Drag an element onto another one, or by an offset in pixels, with the real mouse. */
@@ -876,42 +762,6 @@ export class BrowserDriver implements Driver {
   async close(): Promise<void> {
     await this.page.close();
   }
-}
-
-const CANONICAL_KEYS = [
-  'CapsLock',
-  'NumLock',
-  'ScrollLock',
-  'Enter',
-  'Escape',
-  'Tab',
-  'Backspace',
-  'Delete',
-  'Insert',
-  'Home',
-  'End',
-  'PageUp',
-  'PageDown',
-  'ArrowUp',
-  'ArrowDown',
-  'ArrowLeft',
-  'ArrowRight',
-  'Control',
-  'Shift',
-  'Alt',
-  'Meta',
-  'Space',
-];
-
-/** Key names in any letter case ("capslock", "f13") become the names the browser knows. */
-export function browserKey(chord: string): string {
-  return chord
-    .split('+')
-    .map((k) => {
-      if (/^f\d{1,2}$/i.test(k)) return k.toUpperCase();
-      return CANONICAL_KEYS.find((c) => c.toLowerCase() === k.toLowerCase()) ?? k;
-    })
-    .join('+');
 }
 
 const escAttr = (v: string) => v.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');

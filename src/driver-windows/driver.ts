@@ -1,7 +1,8 @@
 // Windows UI Automation driver behind the shared driver interface.
 import {
-  type Action,
   type Driver,
+  type Gesture,
+  gestureKind,
   type MousePath,
   type OverlayItem,
   resolveKeys,
@@ -607,108 +608,95 @@ export class WindowsDriver implements Driver {
     });
   }
 
-  async act(ref: string, a: Action): Promise<void> {
+  async act(ref: string, g: Gesture): Promise<void> {
     // Grafted web content is acted on through the page, as in a browser.
     const web = this.#webRef(ref);
-    if (web) return web.driver.act(web.ref, a);
+    if (web) return web.driver.act(web.ref, g);
     const b = this.backend;
-    if (a.name === 'press' && ref === 'page') return b.keys(a.key ?? 'Enter');
-    // Typing with no element: into whatever has the keyboard focus, as a person types.
-    if (a.name === 'type' && ref === 'page') {
-      if (a.text === undefined)
-        throw new PbError('E_INPUT', 'type needs the text', {
-          possibleCause: 'the text may be missing from the call (--text "...")',
-        });
-      await b.front?.();
-      // Checked like typing into an element when the focused element has a value to read back (a plain
-      // type into Notepad can drop keys).
-      const focusedRid = b.value
-        ? findFocused(await b.tree(this.root).catch(() => undefined))?.runtimeId
-        : undefined;
-      if (focusedRid) return this.#typeChecked(focusedRid, a.text, a.signal);
-      return b.type(a.text);
+    if ('pointer' in g && g.pointer === 'press' && (g.button === 'middle' || g.hold?.length))
+      throw new PbError(
+        'E_UNSUPPORTED',
+        g.hold?.length
+          ? `pressing with ${g.hold.join('+')} held is not given on a Windows desktop`
+          : 'the middle mouse button is not given on a Windows desktop',
+      );
+    if (ref === 'page') {
+      if ('keys' in g) return b.keys(g.keys);
+      // Typing with no element: into whatever has the keyboard focus, as a person types.
+      if ('text' in g && g.how === 'type') {
+        await b.front?.();
+        // Checked like typing into an element when the focused element has a value to read back (a plain
+        // type into Notepad can drop keys).
+        const focusedRid = b.value
+          ? findFocused(await b.tree(this.root).catch(() => undefined))?.runtimeId
+          : undefined;
+        if (focusedRid) return this.#typeChecked(focusedRid, g.text, g.signal);
+        return b.type(g.text);
+      }
+      if ('scroll' in g) {
+        const [x, y] = this.#center('n0');
+        return b.wheel(x, y, g.scroll.dx, g.scroll.dy);
+      }
+      throw new PbError('E_INPUT', `a ${gestureKind(g)} on a desktop needs an element`);
     }
-    if (a.name === 'scroll' && ref === 'page') {
-      const [x, y] = this.#center('n0');
-      return b.wheel(x, y, a.dx ?? 0, a.dy ?? 300);
-    }
-    if ((a.name === 'type' || a.name === 'paste') && a.text === undefined)
-      throw new PbError('E_INPUT', `${a.name} needs the text`, {
-        possibleCause: 'the text may be missing from the call (--text "...")',
-      });
+    if ('files' in g)
+      throw new PbError(
+        'E_UNSUPPORTED',
+        'giving files is a browser input; type the path into the file dialog instead',
+      );
     const [x, y] = await this.#point(ref);
     // Clicking an element that already has the keyboard focus would move the caret or drop
     // a selection (Ctrl+A then Delete), so keys go straight to it.
+    const keyed = 'keys' in g || ('text' in g && (g.how === 'type' || g.how === 'paste'));
     const focused =
-      (a.name === 'type' || a.name === 'paste' || a.name === 'press') &&
+      keyed &&
       (b.hasFocus ? await b.hasFocus(this.#rid(ref)).catch(() => false) : this.#node(ref)?.focused === true);
     const from = this.#mouse;
-    // The driver remembers where it put the mouse: every action that clicks or
-    // moves there, so the next path starts from the right place.
-    if (
-      ['click', 'dblclick', 'rightclick', 'hover', 'type', 'paste', 'clear', 'check', 'uncheck'].includes(
-        a.name,
-      )
-    )
-      if (!(focused && (a.name === 'type' || a.name === 'paste'))) this.#mouse = { x, y };
-    switch (a.name) {
-      case 'click':
-        return b.click(x, y);
-      case 'dblclick':
-        return b.click(x, y, { count: 2 });
-      case 'rightclick':
-        return b.click(x, y, { button: 'right' });
-      case 'hover':
-        // A mouse path: one side of the corner first, from where it is.
-        if ((a.path === 'horizontally' || a.path === 'vertically') && from)
-          await b.move(a.path === 'horizontally' ? x : from.x, a.path === 'horizontally' ? from.y : y);
-        return b.move(x, y);
-      case 'focus':
-        return b.focus(this.#rid(ref));
-      case 'type':
-        if (!focused) await b.click(x, y);
-        return this.#typeChecked(this.#rid(ref), a.text ?? '', a.signal);
-      case 'paste':
-        if (!focused) await b.click(x, y);
-        return this.#paste(this.#rid(ref), a.text ?? '');
-      case 'clear':
+    // The driver remembers where it put the mouse: every gesture that presses or moves there, so
+    // the next path starts from the right place.
+    if (('pointer' in g || ('text' in g && g.how !== 'set')) && !focused) this.#mouse = { x, y };
+    if ('pointer' in g) {
+      if (g.pointer === 'press')
+        return b.click(x, y, {
+          ...(g.button === 'right' ? { button: 'right' as const } : {}),
+          ...(g.count === 2 ? { count: 2 } : {}),
+        });
+      // A mouse path: one side of the corner first, from where it is.
+      if ((g.path === 'horizontally' || g.path === 'vertically') && from)
+        await b.move(g.path === 'horizontally' ? x : from.x, g.path === 'horizontally' ? from.y : y);
+      return b.move(x, y);
+    }
+    if ('focus' in g) return b.focus(this.#rid(ref));
+    if ('keys' in g) {
+      if (!focused) await b.click(x, y);
+      return b.keys(g.keys);
+    }
+    if ('text' in g) {
+      if (g.how === 'set') return b.setValue(this.#rid(ref), g.text);
+      if (g.how === 'replace') {
         await b.click(x, y);
         // Select all for this system: Command+A on a Mac (Control is the real Control key).
         await b.keys(resolveKeys('Select all') ?? 'Control+A');
-        return b.keys('Backspace');
-      case 'fill':
-        return b.setValue(this.#rid(ref), a.text ?? '');
-      case 'press':
-        if (!focused) await b.click(x, y);
-        return b.keys(a.key ?? 'Enter');
-      case 'check':
-      case 'uncheck': {
-        const on = this.#node(ref)?.toggle === 'On';
-        if (on !== (a.name === 'check')) await b.click(x, y);
-        return;
+        await b.keys('Backspace');
+        return g.text ? this.#typeChecked(this.#rid(ref), g.text, g.signal) : undefined;
       }
-      case 'select': {
-        // Open the list the way a person would, then click the option by name.
-        await b.click(x, y);
-        const snap = uiaToMarkup(await b.tree(this.root));
-        const want = (a.values ?? [a.text ?? ''])[0];
-        const ref2 = [
-          ...snap.html.matchAll(/data-pb-id="(n\d+)"[^>]*role="option"[^>]*aria-label="([^"]*)"/g),
-        ].find((m) => m[2] === want)?.[1];
-        if (!ref2) throw new PbError('E_NOT_FOUND', `no option "${want}"`);
-        const r = snap.rects.get(ref2)!;
-        return b.click(Math.round(r[0] + r[2] / 2), Math.round(r[1] + r[3] / 2));
-      }
-      case 'scroll':
-        return b.wheel(x, y, a.dx ?? 0, a.dy ?? 300);
-      case 'upload':
-        throw new PbError(
-          'E_UNSUPPORTED',
-          'upload is a browser action; type the path into the file dialog instead',
-        );
-      default:
-        throw new PbError('E_INPUT', `unknown action "${(a as Action).name}"`);
+      if (!focused) await b.click(x, y);
+      if (g.how === 'paste') return this.#paste(this.#rid(ref), g.text);
+      return this.#typeChecked(this.#rid(ref), g.text, g.signal);
     }
+    if ('choose' in g) {
+      // Open the list the way a person would, then click the option by name.
+      await b.click(x, y);
+      const snap = uiaToMarkup(await b.tree(this.root));
+      const want = g.choose[0] ?? '';
+      const ref2 = [
+        ...snap.html.matchAll(/data-pb-id="(n\d+)"[^>]*role="option"[^>]*aria-label="([^"]*)"/g),
+      ].find((m) => m[2] === want)?.[1];
+      if (!ref2) throw new PbError('E_NOT_FOUND', `no option "${want}"`);
+      const r = snap.rects.get(ref2)!;
+      return b.click(Math.round(r[0] + r[2] / 2), Math.round(r[1] + r[3] / 2));
+    }
+    return b.wheel(x, y, g.scroll.dx, g.scroll.dy);
   }
 
   /** Drag an element onto another one, or by an offset in pixels. */

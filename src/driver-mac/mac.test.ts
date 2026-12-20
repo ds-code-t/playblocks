@@ -57,7 +57,7 @@ test('Mac: AX roles read as the same elements as on Windows', async () => {
   assert.equal(snap.node(queryOne(snap, 'the "Save?" Dialog').ref).role, 'dialog');
   // A password's value is never shown.
   assert.match(snap.file.html, /data-pb-value="\*\*\*\*\*\*"/);
-  await d.act(queryOne(snap, 'the "seven" Button').ref, { name: 'click' });
+  await d.act(queryOne(snap, 'the "seven" Button').ref, { pointer: 'press' });
 });
 
 test('Linux: AT-SPI roles and states read as the same elements', async () => {
