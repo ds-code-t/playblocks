@@ -3,7 +3,7 @@
 status: active
 purpose: phase 6c, the one writer (then 6b step 4's reads from the frame)
 started: 2026-12-20T18:33:02Z
-last seen: 2026-12-20T20:17:59Z
+last seen: 2026-12-20T20:18:06Z
 inbox mark: 2026-12-20T18:33:02Z
 
 ## Log
@@ -11,3 +11,4 @@ inbox mark: 2026-12-20T18:33:02Z
 - 2026-12-20T18:33:07Z claimed phase-6c-one-writer
 - 2026-12-20T19:28:16Z 6c steps 1 and 2 pushed; on step 3 (deleting the old writers)
 - 2026-12-20T20:17:59Z released phase-6c-one-writer: 6c done: plan keeps its reading, one writer from templates, old writers deleted
+- 2026-12-20T20:18:06Z claimed phase-6b-step4-frame-reads
