@@ -3,8 +3,9 @@
 status: active
 purpose: Lane B: finish phase 5c (refs forgotten on a new document, markup at the attempt's end, desktop refs from runtime id, search adapter's ref levels)
 started: 2026-12-20T04:04:02Z
-last seen: 2026-12-20T04:04:02Z
+last seen: 2026-12-20T04:05:30Z
 inbox mark: 2026-12-20T04:04:02Z
 
 ## Log
 - 2026-12-20T04:04:02Z started: Lane B: finish phase 5c (refs forgotten on a new document, markup at the attempt's end, desktop refs from runtime id, search adapter's ref levels)
+- 2026-12-20T04:05:30Z claimed 5c-refs-new-document
