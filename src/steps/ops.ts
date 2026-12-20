@@ -5,6 +5,7 @@ import { flowFiles } from './flows.ts';
 import type * as YAMLTypes from 'yaml';
 import { resetCatalog } from '../data/index.ts';
 import { screenDir } from './screen.ts';
+import type { Identity } from '../snapshot/index.ts';
 import { settingsBlocks } from './settingsblocks.ts';
 import { defineOp, type OpDef, PbError, lazyModule, servedKind } from '../registry/index.ts';
 
@@ -1645,7 +1646,22 @@ const screenPicture = defineOp({
     return {
       name: i.name,
       picture: existsSync(pic) ? `data:image/png;base64,${readFileSync(pic).toString('base64')}` : null,
-      elements: existsSync(els) ? JSON.parse(readFileSync(els, 'utf8')) : {},
+      // What each step's element was, as a person reads it (its identity is the screen's own).
+      elements: existsSync(els)
+        ? Object.fromEntries(
+            Object.entries(JSON.parse(readFileSync(els, 'utf8')) as Record<string, Identity>).map(
+              ([k, id]) => [
+                k,
+                {
+                  tag: id.fingerprint.tag,
+                  role: id.fingerprint.role,
+                  name: id.fingerprint.name,
+                  box: id.fingerprint.box,
+                },
+              ],
+            ),
+          )
+        : {},
     };
   },
 });

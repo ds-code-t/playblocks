@@ -41,7 +41,8 @@ const noted = <T extends { note?: string }>(r: T): T => {
   if (r.note) recordEvent({ type: 'log', level: 'info', msg: `finding it again: ${r.note}` });
   return r;
 };
-const trusted = () => {
+/** The trusted list in force and the identity limits, as the one "same element" takes them. */
+export const trusted = () => {
   const set = currentSettings().identity as Partial<{ rows: number; spots: number }> | undefined;
   return { trusted: trustedKeys(IDENTITY_KEYS), rows: set?.rows ?? 3000, spots: set?.spots ?? 60 };
 };

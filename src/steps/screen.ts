@@ -1,12 +1,13 @@
-// Screen blocks: steps written against a picture of the
-// page. screen(name, fn, { look }) is a container whose name points at screens/<name>/: the page's
-// picture (screen.png) and, for each element a step inside acts on, what it was (elements.json).
-// The steps stay the truth: they run as always. The picture adds checks:
+// Screen blocks: steps written against a picture of the page. screen(name, fn, { look }) is a
+// container whose name points at screens/<name>/: the page when the block started (a frame, in a
+// store of its own, and a picture of the window, screen.png) and, for each element a step inside acts
+// on, what says which element it was (its identity, elements.json). The steps stay the truth: they
+// run as always. The saved page adds checks:
 // - "elements" (the default): each step's element must still be the element the step was written
-//   against (same tag, and the same id or text), so a description that now finds something else
-//   fails at once;
+//   against, by the one "same element" (src/snapshot/same.ts), so a description that now finds
+//   something else fails at once;
 // - "layout": those elements also keep their places (each centre within a tolerance, 48 px);
-// - "looks": the whole page also looks the same (structural similarity at least 0.9).
+// - "looks": the page also looks the same, by the one comparison (`howAlike`: at least 0.9).
 // The first run (or PLAYBLOCKS_SCREENS=update) records instead of checking.
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -15,34 +16,38 @@ import type { Locator, Page } from '@playwright/test';
 import { shot } from '../driver-browser/index.ts';
 import { PbError, type Reach } from '../registry/index.ts';
 import { reachOf } from '../settings/index.ts';
-import { decodePng, ssim } from '../select/index.ts';
+import {
+  howAlike,
+  type Identity,
+  identityOf,
+  likenessChanges,
+  likenessLine,
+  replay,
+  type SNode,
+  saveFrame,
+  savedFrame,
+  Snapshot,
+} from '../snapshot/index.ts';
 import { log, type LogOptions } from './outcome.ts';
 
 type ScreenLook = 'elements' | 'layout' | 'looks' | 'none';
 
 export interface ScreenOptions extends Omit<LogOptions, 'type'> {
-  /** What the picture checks (default elements). */
+  /** What the saved page checks (default elements). */
   look?: ScreenLook;
   /** How far an element's centre may move for "layout" (px, default 48). */
   tolerance?: number;
-  /** How alike the page must look for "looks" (0 to 1, default 0.9). */
+  /** How alike the page must be for "looks" (0 to 1, default 0.9). */
   likeness?: number;
-}
-
-interface ScreenElement {
-  tag: string;
-  id?: string;
-  text?: string;
-  box: { x: number; y: number; w: number; h: number };
 }
 
 interface ScreenState {
   name: string;
-  dir: string;
   look: ScreenLook;
   tolerance: number;
   recording: boolean;
-  elements: Record<string, ScreenElement>;
+  /** Each step's element by how the step describes it: what says which element it was. */
+  elements: Record<string, Identity>;
   problems: string[];
 }
 
@@ -55,53 +60,59 @@ export function screenDir(name: string, cwd = process.cwd()): string {
   return join(cwd, 'screens', slug(name));
 }
 
-async function describeEl(loc: Locator): Promise<ScreenElement | undefined> {
-  const first = loc.first();
-  if (!(await first.count().catch(() => 0))) return undefined;
-  return first
-    .evaluate((el) => {
-      const r = el.getBoundingClientRect();
-      const t = (
-        (el as HTMLElement).innerText ||
-        (el as HTMLInputElement).value ||
-        el.getAttribute('aria-label') ||
-        ''
-      )
-        .trim()
-        .slice(0, 80);
-      return {
-        tag: el.tagName.toLowerCase(),
-        ...(el.id ? { id: el.id } : {}),
-        ...(t ? { text: t } : {}),
-        box: { x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.width), h: Math.round(r.height) },
-      };
-    })
-    .catch(() => undefined);
+/** The node a step's element is in the page's capture now, with the capture. */
+async function nodeNow(loc: Locator): Promise<{ snap: Snapshot; node: SNode } | undefined> {
+  const { pageCapture } = await import('./capture.ts');
+  const cap = await pageCapture(loc.page());
+  const handle = await loc
+    .first()
+    .elementHandle({ timeout: 500 })
+    .catch(() => null);
+  const ref = handle ? await cap.driver.refOf(handle) : undefined;
+  const snap = new Snapshot(cap.file);
+  return ref && snap.byRef.has(ref) ? { snap, node: snap.node(ref) } : undefined;
 }
+
+/** How a message names an element: its tag, its id, and what it reads as. */
+const said = (tag: string, id: string | null | undefined, name: string) =>
+  `<${tag}${id ? ` #${id}` : ''}> "${name}"`;
 
 /**
  * Called by the step runner for each element a step inside a screen acts on (keyed by how the step
- * describes it): records it, or checks it against the picture's record.
+ * describes it): records it, or checks it against the screen's record.
  */
 export async function screenElement(key: string, loc: Locator): Promise<void> {
   const st = active.getStore();
   if (!st || st.look === 'none') return;
-  const now = await describeEl(loc);
+  const now = await nodeNow(loc).catch(() => undefined);
   if (!now) return;
+  const { trusted } = await import('./ondriver.ts');
+  const opts = trusted();
   const was = st.elements[key];
   if (st.recording || !was) {
-    st.elements[key] = now;
+    // No live element: a saved screen is read in another run, where DevTools' ids mean nothing.
+    st.elements[key] = identityOf(now.snap, now.node.ref, opts);
     return;
   }
-  const same = was.tag === now.tag && (was.id ? was.id === now.id : was.text === now.text);
-  if (!same)
+  const f = was.fingerprint;
+  const wasSaid = said(f.tag, f.ids.id, f.name || f.text);
+  let found: string | undefined;
+  try {
+    found = replay(now.snap, was, { rows: opts.rows, spots: opts.spots }).ref;
+  } catch (e) {
     st.problems.push(
-      `${key} now finds <${now.tag}${now.id ? ` #${now.id}` : ''}> "${now.text ?? ''}", not the <${was.tag}${was.id ? ` #${was.id}` : ''}> "${was.text ?? ''}" the screen was written against`,
+      `${key}: the ${wasSaid} the screen was written against ${(e as Error).message.replace(/^element \S+ /, '')}`,
     );
-  else if (st.look === 'layout' || st.look === 'looks') {
-    const c = (b: ScreenElement['box']) => [b.x + b.w / 2, b.y + b.h / 2];
-    const [x0, y0] = c(was.box);
-    const [x1, y1] = c(now.box);
+  }
+  const n = now.node;
+  if (found !== undefined && found !== n.ref)
+    st.problems.push(
+      `${key} now finds ${said(n.tag, n.el.getAttribute('id'), n.name)}, not the ${wasSaid} the screen was written against`,
+    );
+  else if (found !== undefined && (st.look === 'layout' || st.look === 'looks') && f.box && n.box) {
+    const c = (b: { x: number; y: number; w: number; h: number }) => [b.x + b.w / 2, b.y + b.h / 2];
+    const [x0, y0] = c(f.box);
+    const [x1, y1] = c(n.box);
     const moved = Math.hypot(x1 - x0, y1 - y0);
     if (moved > st.tolerance)
       st.problems.push(`${key} moved ${Math.round(moved)} px (allowed ${st.tolerance})`);
@@ -113,7 +124,10 @@ export async function screenElement(key: string, loc: Locator): Promise<void> {
     });
 }
 
-/** Save a screen's picture of the page now (screen.png in screens/<name>/). */
+/**
+ * Save a screen's page now: its frame (a store of its own in screens/<name>/) and a picture of the
+ * window (screen.png). Gives the picture's file.
+ */
 export async function captureScreen(
   page: Page,
   name: string,
@@ -122,13 +136,16 @@ export async function captureScreen(
 ): Promise<string> {
   const dir = screenDir(name, cwd);
   mkdirSync(dir, { recursive: true });
+  const { takeFrame } = await import('./frames.ts');
+  const now = await takeFrame(page);
+  saveFrame(dir, now.frame, (n) => now.assets.get(n));
   const file = join(dir, 'screen.png');
-  await shot(page, { path: file, fullPage: true, scale: 'css', reach });
+  await shot(page, { path: file, type: 'png', scale: 'css', reach });
   return file;
 }
 
 /**
- * A screen block: the steps inside run as always, with the screen's picture checking that they
+ * A screen block: the steps inside run as always, with the screen's saved page checking that they
  * still act on the elements they were written against (and, by the look setting, where those are
  * and how the page looks). Gives back what the log container gives back.
  */
@@ -144,7 +161,6 @@ export async function screen(
   const recording = update || !existsSync(file);
   const st: ScreenState = {
     name,
-    dir,
     look,
     tolerance,
     recording,
@@ -159,14 +175,21 @@ export async function screen(
       if (page && look !== 'none') {
         const pic = join(dir, 'screen.png');
         const reach = reachOf('steps');
-        if (recording || !existsSync(pic)) await captureScreen(page, name, undefined, reach);
+        const saved = savedFrame(dir);
+        if (recording || !existsSync(pic) || !saved) await captureScreen(page, name, undefined, reach);
         else if (look === 'looks') {
-          const now = decodePng(await shot(page, { fullPage: true, scale: 'css', reach }));
-          const score = ssim(decodePng(readFileSync(pic)), now);
-          if (score < likeness)
+          const { takeFrame } = await import('./frames.ts');
+          const l = howAlike(
+            { frame: saved, picture: readFileSync(pic) },
+            {
+              frame: (await takeFrame(page)).frame,
+              picture: await shot(page, { type: 'png', scale: 'css', reach }),
+            },
+          );
+          if (l.score < likeness)
             throw new PbError(
               'E_ASSERT',
-              `screen "${name}" looks different (likeness ${score.toFixed(2)} < ${likeness})`,
+              `screen "${name}" looks different: ${likenessLine(l, 'the saved screen')}, needs ${Math.round(likeness * 100)}%${likenessChanges(l)}`,
               {
                 possibleCause:
                   'this may be because the screen changed since it was saved, intended or not (PLAYBLOCKS_SCREENS=update saves it again)',

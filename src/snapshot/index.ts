@@ -1,6 +1,7 @@
 // Composite snapshot engine: one canonical tree for browser pages and desktop
 // windows, with levels (visible, reachable, hidden), pre-map, queries, and identity.
 // No Playwright and no driver dependency; works offline on saved snapshots.
+export { howAlike, likenessChanges, likenessLine } from './alike.ts';
 export { isSnapshotFile, snapshotData } from './asdata.ts';
 export {
   assetIn,

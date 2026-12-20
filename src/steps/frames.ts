@@ -8,7 +8,7 @@
 //
 // A Frozen Page check (`ensure the "Receipt" Frozen Page likeness is at least 70`) is the one page a
 // person saves on purpose in the project: a store of its own under frozen/<name>/, in the same frame
-// format, compared by meaning with the page now.
+// format, compared with the page now by the one comparison (`howAlike`).
 import { join } from 'node:path';
 import type { Page, TestInfo } from '@playwright/test';
 import { frameDrawing } from '../driver-browser/index.ts';
@@ -18,11 +18,13 @@ import { currentSettings } from '../settings/index.ts';
 import {
   assetsOf,
   frameOf,
+  howAlike,
+  likenessChanges,
+  likenessLine,
   packFrame,
   recipeOf,
   saveFrame,
   savedFrame,
-  Snapshot,
   type SnapshotFile,
 } from '../snapshot/index.ts';
 import { maskText } from '../template/index.ts';
@@ -127,73 +129,6 @@ export async function keepStepFrame(
   );
 }
 
-// ---------- comparing by meaning ----------
-
-/** One control or piece of key text, in page order: what a page means, for comparisons. */
-export interface PageItem {
-  role: string;
-  name: string;
-}
-
-/** The roles that make up what a page means: its controls, headings, pictures and tables. */
-const MEANING = new Set([
-  'button',
-  'link',
-  'textbox',
-  'searchbox',
-  'combobox',
-  'listbox',
-  'checkbox',
-  'radio',
-  'switch',
-  'slider',
-  'spinbutton',
-  'tab',
-  'menuitem',
-  'heading',
-  'img',
-  'table',
-]);
-
-/** What a frame means: what a person sees of its controls and key text, in page order. */
-export function pageItems(frame: SnapshotFile): PageItem[] {
-  return new Snapshot(frame).nodes
-    .filter((n) => n.level === 'visible' && MEANING.has(n.role))
-    .map((n) => ({ role: n.role, name: n.name.replace(/\s+/g, ' ').trim().slice(0, 80) }));
-}
-
-const key = (i: PageItem) => `${i.role}|${i.name.toLowerCase()}`;
-
-/**
- * How alike two pages are by meaning (0 to 1): the same controls with the same roles and names,
- * the same key text, in roughly the same order (twice the longest common run over both lengths).
- * Class names, ids and other attributes play no part.
- */
-export function likeness(
-  a: PageItem[],
-  b: PageItem[],
-): { score: number; missing: string[]; added: string[] } {
-  const x = a.map(key);
-  const y = b.map(key);
-  if (!x.length && !y.length) return { score: 1, missing: [], added: [] };
-  const dp: number[][] = Array.from({ length: x.length + 1 }, () => new Array<number>(y.length + 1).fill(0));
-  for (let i = x.length - 1; i >= 0; i--)
-    for (let j = y.length - 1; j >= 0; j--)
-      dp[i][j] = x[i] === y[j] ? dp[i + 1][j + 1] + 1 : Math.max(dp[i + 1][j], dp[i][j + 1]);
-  const ys = new Set(y);
-  const xs = new Set(x);
-  // Shown as written on the page, not as compared.
-  const shownAs = new Map<string, string>();
-  for (const i of [...a, ...b])
-    if (!shownAs.has(key(i))) shownAs.set(key(i), i.name ? `${i.role} "${i.name}"` : i.role);
-  const show = (k: string) => shownAs.get(k) ?? k;
-  return {
-    score: (2 * dp[0][0]) / (x.length + y.length),
-    missing: [...new Set(x.filter((k) => !ys.has(k)))].map(show),
-    added: [...new Set(y.filter((k) => !xs.has(k)))].map(show),
-  };
-}
-
 // ---------- the Frozen Page check ----------
 
 const slug = (n: string) =>
@@ -241,7 +176,7 @@ export async function checkPage(
       const saved = process.env.PLAYBLOCKS_FROZEN === 'update' ? undefined : savedFrame(store);
       if (!saved) saveFrame(store, now.frame, (n) => now.assets.get(n));
       else {
-        const l = likeness(pageItems(saved), pageItems(now.frame));
+        const l = howAlike({ frame: saved }, { frame: now.frame });
         if (l.score < closeness) {
           // The run keeps the page it saw, so the Run view can show it beside the saved one and
           // accept it as the new saved page.
@@ -252,9 +187,7 @@ export async function checkPage(
             );
           throw new PbError(
             'E_ASSERT',
-            `the page is ${Math.round(l.score * 100)}% alike to the frozen page "${name}" (needs ${Math.round(closeness * 100)}%)${
-              l.missing.length ? `; missing: ${l.missing.slice(0, 8).join(', ')}` : ''
-            }${l.added.length ? `; new: ${l.added.slice(0, 8).join(', ')}` : ''}`,
+            `${likenessLine(l, `the frozen page "${name}"`)}, needs ${Math.round(closeness * 100)}%${likenessChanges(l)}`,
             {
               possibleCause:
                 'this may be because the page changed since the frozen page was saved, intended or not (PLAYBLOCKS_FROZEN=update saves it again)',

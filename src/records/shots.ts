@@ -99,7 +99,7 @@ export function gridOf(p: Pic): Float32Array {
 }
 
 /** A 64-bit difference hash, as 16 hex characters (for comparing runs: distance in bits). */
-export function dhash(grid: Float32Array): string {
+function dhash(grid: Float32Array): string {
   let bits = '';
   for (let y = 0; y < 8; y++)
     for (let x = 0; x < 8; x++) {
@@ -118,7 +118,7 @@ export function dhash(grid: Float32Array): string {
  * Colours are cut to 8 levels a channel; the background (the commonest colour along the edges) comes
  * first: `bg:<rgb>;<rgb>:<share>,...` with up to 6 colours, shares in hundredths.
  */
-export function palette(p: Pic): string {
+function palette(p: Pic): string {
   const bin = (i: number) => ((p.data[i] >> 5) << 6) | ((p.data[i + 1] >> 5) << 3) | (p.data[i + 2] >> 5);
   const all = new Map<number, number>();
   const edge = new Map<number, number>();

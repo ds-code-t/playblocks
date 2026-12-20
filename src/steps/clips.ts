@@ -1,9 +1,8 @@
 // Clips (the name is Claude's): a short stretch of an earlier
 // run's timeline kept as plain data in the project (clips/<name>/clip.json and its pictures), so it
 // is in Git, editable, and runs without PlayBlocks' stores. A clip becomes a step in later tests:
-// `check the clip "Checkout" at least 80% alike` compares the screen now with the clip's last frame,
-// by structure (the page's controls and key text, as a Frozen Page check compares them) and by
-// picture (its perceptual hash and colours), and says how alike, in parts. The clip keeps the run's
+// `ensure the "Checkout" Clip likeness is at least 80` compares the screen now with the clip's last
+// page and picture by the one comparison (`howAlike`), and says how alike, in parts. The clip keeps the run's
 // last page within the stretch as a frame (a store of its own, clips/<name>/page/), and what was
 // entered and what changed on the way, to show how the screen was reached.
 import {
@@ -17,15 +16,23 @@ import {
 } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { shot } from '../driver-browser/index.ts';
-import { decodePicture, dhash, gridOf, hamming, palette, paletteCloseness } from '../records/index.ts';
 import { PbError } from '../registry/index.ts';
 import { log, type LogOptions } from './outcome.ts';
-import { assetIn, readFrame, saveFrame, savedFrame, frameFile } from '../snapshot/index.ts';
-import { likeness, type PageItem, pageItems, takeFrame } from './frames.ts';
+import {
+  assetIn,
+  frameFile,
+  howAlike,
+  likenessChanges,
+  likenessLine,
+  readFrame,
+  saveFrame,
+  savedFrame,
+} from '../snapshot/index.ts';
+import { takeFrame } from './frames.ts';
 
 const CLIPS_DIR = 'clips';
 
-export interface Clip {
+interface Clip {
   name: string;
   /** Where it was taken from: the run, its test, the steps; PlayBlocks' version; when. */
   from: { run: string; test: string; steps: [number, number]; launch: string };
@@ -33,7 +40,7 @@ export interface Clip {
   made: string;
   /** Default closeness for the check (0 to 1). */
   closeness: number;
-  frames: { t: number; st?: number; file: string; ph?: string; pal?: string }[];
+  frames: { t: number; st?: number; file: string }[];
   /** What happened on the way: input and changes, with their times. */
   marks: { t: number; k: string; msg: string }[];
 }
@@ -101,10 +108,6 @@ export function makeClip(
     .split('\n')
     .filter(Boolean)
     .map((l) => JSON.parse(l));
-  const ph = new Map<string, { ph?: string; pal?: string }>();
-  for (const e of log)
-    if (e.k === 'shot' && e.ref?.[0])
-      ph.set(String(e.ref[0]).replace(/^img:/, ''), { ph: e.d?.ph, pal: e.d?.pal });
   const frames = (flip.frames as { img: string; st?: number; t: number }[]).filter(
     (f) => f.st === undefined || (f.st >= from && f.st <= to),
   );
@@ -120,7 +123,6 @@ export function makeClip(
       t: f.t - t0,
       ...(f.st !== undefined ? { st: f.st } : {}),
       file: `frames/${f.img}.png`,
-      ...(ph.get(f.img) ?? {}),
     };
   });
   // The page at the clip's end: the last frame the run kept within the stretch, saved with the clip.
@@ -153,27 +155,6 @@ export function makeClip(
   return { dir: out, frames: clipFrames.length, page, marks: marks.length };
 }
 
-/** How alike the screen now is to a clip's last picture and its saved page, in parts (0 to 1). */
-export function clipScore(
-  clip: Clip,
-  saved: PageItem[] | undefined,
-  now: { items?: PageItem[]; ph?: string; pal?: string },
-): { score: number; structure?: number; picture?: number; missing: string[]; added: string[] } {
-  const last = clip.frames.at(-1);
-  let picture: number | undefined;
-  if (last?.ph && now.ph) {
-    const byHash = 1 - hamming(last.ph, now.ph) / 64;
-    picture = last.pal && now.pal ? (byHash + paletteCloseness(last.pal, now.pal)) / 2 : byHash;
-  }
-  const l = saved && now.items ? likeness(saved, now.items) : undefined;
-  const structure = l?.score;
-  const score =
-    structure !== undefined && picture !== undefined
-      ? structure * 0.7 + picture * 0.3
-      : (structure ?? picture ?? 0);
-  return { score, structure, picture, missing: l?.missing ?? [], added: l?.added ?? [] };
-}
-
 interface CheckClipOptions extends Omit<LogOptions, 'type'> {
   closeness?: number;
 }
@@ -192,27 +173,22 @@ export async function checkClip(
       const { pageInFocus } = await import('./run.ts');
       const page = pageInFocus();
       if (!page) throw new PbError('E_STATE', 'checking a clip needs a page');
-      const saved = savedFrame(join(clipDir(name, cwd), 'page'));
-      const items = saved ? pageItems((await takeFrame(page)).frame) : undefined;
-      const pic = decodePicture(await shot(page, { type: 'png', timeout: 3000 }));
-      const r = clipScore(clip, saved && pageItems(saved), {
-        items,
-        ph: dhash(gridOf(pic)),
-        pal: palette(pic),
-      });
-      const parts = [
-        r.structure !== undefined ? `structure ${Math.round(r.structure * 100)}%` : undefined,
-        r.picture !== undefined ? `picture ${Math.round(r.picture * 100)}%` : undefined,
-      ].filter(Boolean);
-      const line = `the screen is ${Math.round(r.score * 100)}% like the clip "${name}" (${parts.join(', ')}; made from ${clip.from.test}, steps ${clip.from.steps.join(' to ')})`;
-      if (r.score < closeness)
-        throw new PbError(
-          'E_ASSERT',
-          `${line}, needs ${Math.round(closeness * 100)}%${r.missing.length ? `; missing: ${r.missing.slice(0, 8).join(', ')}` : ''}${
-            r.added.length ? `; new: ${r.added.slice(0, 8).join(', ')}` : ''
-          }`,
-          { possibleCause: 'this may be because the page changed since the clip was made (intended or not)' },
-        );
+      const dir = clipDir(name, cwd);
+      const saved = savedFrame(join(dir, 'page'));
+      const last = clip.frames.at(-1);
+      const pic = last && existsSync(join(dir, last.file)) ? readFileSync(join(dir, last.file)) : undefined;
+      const l = howAlike(
+        { frame: saved, picture: pic },
+        {
+          frame: saved ? (await takeFrame(page)).frame : undefined,
+          picture: pic ? await shot(page, { type: 'png', timeout: 3000 }) : undefined,
+        },
+      );
+      const line = `${likenessLine(l, `the clip "${name}"`)}, made from ${clip.from.test}, steps ${clip.from.steps.join(' to ')}`;
+      if (l.score < closeness)
+        throw new PbError('E_ASSERT', `${line}, needs ${Math.round(closeness * 100)}%${likenessChanges(l)}`, {
+          possibleCause: 'this may be because the page changed since the clip was made (intended or not)',
+        });
       const { recordEvent } = await import('../records/index.ts');
       recordEvent({ type: 'log', level: 'info', msg: line });
     },
