@@ -240,6 +240,7 @@ test('a placement finds its element again after a re-render, and is marked lost 
     const [placed] = await ok(
       agent('guide', 'place', '--items', JSON.stringify([{ kind: 'highlight', target: 'the "Buy" Button' }])),
     );
+    const first = (await ok(agent('guide', 'list')))[0].ref;
     await page.locator('#redo').evaluate((e) => (e as HTMLElement).click());
     const until = async (want: (p: { ref: string; lost?: boolean }) => boolean) => {
       for (let i = 0; i < 40; i++) {
@@ -252,7 +253,7 @@ test('a placement finds its element again after a re-render, and is marked lost 
       );
     };
     // The re-rendered button is a new element: found again under its own ref, and highlighted.
-    const found = await until((p) => p.ref !== placed.ref && !p.lost);
+    const found = await until((p) => p.ref !== first && !p.lost);
     await page.waitForFunction((ref) => {
       const w = window as any;
       const el = w[Symbol.for('playblocks.refs')]?.byRef.get(ref);
