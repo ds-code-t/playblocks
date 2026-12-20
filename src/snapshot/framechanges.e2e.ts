@@ -71,9 +71,9 @@ test("a frame kept as changes: bytes per step for the capture report's five acti
   ];
   await step('a row added at the top', () =>
     page.evaluate(() => {
-      const tr = document.createElement('tr');
-      tr.innerHTML = '<td>new</td>';
-      document.getElementById('rows')?.prepend(tr);
+      // A row like the others, so the table's columns keep their widths.
+      const rows = document.getElementById('rows') as HTMLElement;
+      rows.prepend(rows.firstElementChild?.cloneNode(true) as Node);
     }),
   );
   for (const r of rows) console.log(`# ${r}`);
