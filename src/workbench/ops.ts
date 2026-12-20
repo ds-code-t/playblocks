@@ -2154,7 +2154,7 @@ const wbBlocks = defineOp({
   name: 'wb.blocks',
   group: 'window',
   summary:
-    'The whole blocks the canvas offers, by group of the block catalog, each with its plain name, one line of help and its colour role; a query narrows them',
+    'The whole blocks the canvas offers, by group of the block catalog, each with its plain name, one line of help and its colour role; a query narrows them, and a word of a step puts the block that holds it first',
   tags: COLLAB_READ,
   params: {
     q: {
@@ -2192,9 +2192,13 @@ const wbBlocks = defineOp({
       const phrase = c.blocks.find((b) => b.type === holder);
       if (w && phrase) {
         const why = `"${w.word}" is a ${w.kind === 'verb' ? 'verb' : `${w.kind} word`} of the grammar: ${w.kind === 'verb' ? 'pick it in an action phrase' : 'write it in a step'}`;
+        // The block that holds the word is the answer, so its group comes first.
         const g = groups.find((x) => x.blocks.some((b) => b.type === holder));
-        if (g) for (const b of g.blocks) if (b.type === holder) Object.assign(b, { why });
-        if (!g) {
+        if (g) {
+          for (const b of g.blocks) if (b.type === holder) Object.assign(b, { why });
+          groups.splice(groups.indexOf(g), 1);
+          groups.unshift(g);
+        } else {
           const name = c.groups.find((x) => x.id === phrase.group)?.name ?? 'Steps';
           groups.unshift({ group: name, blocks: [{ ...phrase, why }] });
         }

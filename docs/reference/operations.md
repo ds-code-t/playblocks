@@ -375,7 +375,7 @@ A command: the same operation on the CLI, MCP, the Workbench and in code.
 | `wait` | Wait for text to appear (or disappear with --gone), a load state, or a number of milliseconds | `npx playblocks wait [text]` |
 | `watch` | The session's event stream: console, errors (with stacks), network (joined by id), WebSockets, dialogs, downloads, navigation, the person's own input and DOM changes. --since is the cursor; --wait returns as soon as a matching row arrives | `npx playblocks watch` |
 | `wb.add` | Add a whole block to the open canvas by its kind (wb.blocks lists them): after the selected step, else at the end of the root block; a value goes in a free slot of the selected block | `npx playblocks wb.add <type>` |
-| `wb.blocks` | The whole blocks the canvas offers, by group of the block catalog, each with its plain name, one line of help and its colour role; a query narrows them | `npx playblocks wb.blocks [q]` |
+| `wb.blocks` | The whole blocks the canvas offers, by group of the block catalog, each with its plain name, one line of help and its colour role; a query narrows them, and a word of a step puts the block that holds it first | `npx playblocks wb.blocks [q]` |
 | `wb.command` | The Workbench command registry (every menu item, shortcut and palette entry, each with the op behind it); with a name, run that command in the window | `npx playblocks wb.command [command]` |
 | `wb.dashboard` | Show the dashboard in the Workbench window, filtered (text, status, tag, entity, error, launch, run) or as the timeline | `npx playblocks wb.dashboard` |
 | `wb.dialog` | Close a dialog open in the Workbench window by its id, or every one (G4); wb.state lists the open dialogs | `npx playblocks wb.dialog <close>` |

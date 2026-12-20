@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { tempDir } from '../../scripts/testkit.ts';
 import { parseSentence } from '../steps/index.ts';
+import { blockCatalog } from '../workbench/index.ts';
 import { agentsGuide, GUIDE_DIR, guideChapters, guidePage, initOp } from './agentguide.ts';
 import { loadRegistry } from './catalog.ts';
 
@@ -40,18 +41,20 @@ test('the guide: a first page with a task table, chapters on demand, operations 
   assert.match(await guidePage('operations'), /`triage`/);
 });
 
-test("every tool the guide names exists, and every family of operations is mentioned in the guide's own chapters", async () => {
+test("every tool and block the guide names exists, and every family of operations is mentioned in the guide's own chapters", async () => {
   const reg = await loadRegistry();
   const names = new Set(reg.list().map((o) => o.name));
   const mcpName = (n: string) => n.replaceAll('.', '_');
-  const known = new Set([...names, ...[...names].map(mcpName)]);
+  // The blocks page names each block by its type (`pb_line`), which reads like a tool's name.
+  const blocks = blockCatalog().blocks.map((b) => b.type);
+  const known = new Set([...names, ...[...names].map(mcpName), ...blocks]);
   const text = readdirSync(GUIDE_DIR)
     .map((f) => readFileSync(join(GUIDE_DIR, f), 'utf8'))
     .join('\n');
-  // Backticked tool names that look like operations (snake_case MCP names) must exist.
+  // Backticked names that look like operations (snake_case MCP names) must be an operation or a block.
   for (const m of text.matchAll(/`([a-z]+_[a-z_]+)`/g))
     if (!m[1].startsWith('playblocks_'))
-      assert.ok(known.has(m[1]), `the guide names ${m[1]}, that is no operation`);
+      assert.ok(known.has(m[1]), `the guide names ${m[1]}, that is no operation and no block`);
   // A new family of operations without a word in the guide fails here: write about it first.
   const families = new Set([...names].map((n) => n.split('.')[0]));
   const lower = text.toLowerCase();
