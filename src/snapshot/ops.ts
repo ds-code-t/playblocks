@@ -1,5 +1,5 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
-import { gunzipSync } from 'node:zlib';
+import { readFrame } from './frames.ts';
 import { dirname, join, resolve } from 'node:path';
 import { defineOp, type OpDef, PbError } from '../registry/index.ts';
 import { evidence } from './evidence.ts';
@@ -26,9 +26,11 @@ export function loadSnapshot(file: string, cwd = process.cwd()): Snapshot {
   let text: string;
   try {
     const bytes = readFileSync(path);
-    // A stored frame (`frames/<id>.json.gz`) is a snapshot: it reads as one.
-    text = (bytes[0] === 0x1f && bytes[1] === 0x8b ? gunzipSync(bytes) : bytes).toString('utf8');
-  } catch {
+    // A stored frame (`frames/<id>.json.gz`, whole or kept as changes) is a snapshot: it reads as one.
+    if (bytes[0] === 0x1f && bytes[1] === 0x8b) return new Snapshot(readFrame(path));
+    text = bytes.toString('utf8');
+  } catch (e) {
+    if (e instanceof PbError) throw e;
     throw new PbError('E_NOT_FOUND', `no snapshot file ${file}`);
   }
   if (/^\s*</.test(text))

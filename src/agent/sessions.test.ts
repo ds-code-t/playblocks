@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
-import { existsSync, readdirSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { tempDir } from '../../scripts/testkit.ts';
 import type { Driver } from '../driver/index.ts';
-import { MAX_SNAPS, SessionManager } from './sessions.ts';
+import { readFrame } from '../snapshot/index.ts';
+import { SessionManager } from './sessions.ts';
 
 function fakeDriver(log: string[]): Driver {
   return {
@@ -38,16 +39,42 @@ test('input on one session runs one call at a time, and a call whose client left
   assert.equal(results[2].status, 'rejected');
 });
 
-test('a session keeps its last snapshot files only, and removes them when it stops', async (t) => {
+test('a session keeps its snapshots as frames, each as its changes against the one before, until it stops', async (t) => {
   const cwd = tempDir(t, 'pb-snaps-');
   const m = new SessionManager(cwd);
-  const s = m.adopt(fakeDriver([]));
-  for (let i = 0; i < MAX_SNAPS + 10; i++) await m.snap(s);
-  const dir = join(cwd, '.playblocks', 'snapshots');
-  assert.equal(readdirSync(dir).length, MAX_SNAPS);
-  assert.ok(existsSync(s.lastFile!));
+  let ticked = -1;
+  const rows = () =>
+    Array.from(
+      { length: 40 },
+      (_, i) =>
+        `<pb-row data-pb-id="n${10 + i}" data-pb-box="0,${i * 20},400,20">Row ${i} <pb-check data-pb-id="n${100 + i}" data-pb-checked="${i === ticked}"></pb-check></pb-row>`,
+    ).join('');
+  const driver = {
+    ...fakeDriver([]),
+    snapshot: async () => ({
+      v: 1,
+      kind: 'desktop',
+      viewport: { width: 400, height: 800 },
+      html: `<pb-window data-pb-id="n1">${rows()}</pb-window>`,
+    }),
+  } as unknown as Driver;
+  const s = m.adopt(driver);
+  for (let i = 0; i < 60; i++) {
+    ticked = i % 40;
+    await m.snap(s);
+  }
+  const store = join(cwd, '.playblocks', 'snapshots', s.id);
+  assert.equal(JSON.parse(readFileSync(join(store, 'snapshots.json'), 'utf8')).length, 60);
+  assert.equal(s.lastId, `${s.id}-60`);
+  // Every snapshot reads back from the store; most are kept as their changes.
+  assert.match(readFrame(s.lastFile!).html, /Row 19 <pb-check data-pb-id="n119" data-pb-checked="true">/);
+  const sizes = readdirSync(join(store, 'frames')).map((f) => statSync(join(store, 'frames', f)).size);
+  assert.ok(
+    sizes.filter((n) => n < 400).length > 30,
+    `most frames are a few hundred bytes: ${sizes.join(' ')}`,
+  );
   await m.stop(s.id);
-  assert.equal(readdirSync(dir).length, 0);
+  assert.equal(existsSync(store), false);
 });
 
 test('a session keeps its newest 500 console lines and network entries (C12)', async () => {

@@ -138,3 +138,35 @@ test('the Drawable copy: no scripts, the state written as values, every address 
   assert.doesNotMatch(html, /data-pb-(value|box|checked)=/);
   assert.match(html, /style="margin: 0"/);
 });
+
+test('a frame is stored as its changes against the frame before it, read back whole, and whole on navigation', (t) => {
+  const store = tempDir(t, 'pb-frames-');
+  const rows = (ticked: number, url = 'https://app.test/rows') =>
+    frameOf({
+      v: 1,
+      kind: 'browser',
+      viewport: { width: 800, height: 600 },
+      html: `<html data-pb-id="n1"><body data-pb-id="n2" data-pb-box="0,0,800,600">${Array.from(
+        { length: 40 },
+        (_, i) =>
+          `<label data-pb-id="n${10 + i}" data-pb-box="0,${i * 20},800,20">Row ${i} <input data-pb-id="n${100 + i}" type="checkbox" data-pb-checked="${i === ticked}" data-pb-box="700,${i * 20 + 2},16,16"></label>`,
+      ).join('')}</body></html>`,
+      meta: { url },
+    });
+  const a = rows(-1);
+  const first = packFrame(a);
+  assert.ok(first.whole);
+  storeFrame(store, first.bytes);
+  const b = rows(3);
+  const second = packFrame(b, { id: first.id, frame: a, depth: first.depth });
+  assert.ok(!second.whole, 'a tick is kept as changes');
+  assert.ok(second.bytes.length < first.bytes.length / 2);
+  assert.equal(storeFrame(store, second.bytes), second.id);
+  assert.equal(JSON.stringify(readFrame(frameFile(store, second.id))), JSON.stringify(b));
+  // The same frame's id whole or as changes: the same page twice is one frame.
+  assert.equal(second.id, packFrame(b).id);
+  // Another address is a navigation: whole.
+  assert.ok(packFrame(rows(4, 'https://app.test/other'), { id: second.id, frame: b, depth: 1 }).whole);
+  // Changes against a frame the store does not hold are refused.
+  assert.throws(() => storeFrame(tempDir(t, 'pb-frames-'), second.bytes), /no frame|ENOENT|not/);
+});

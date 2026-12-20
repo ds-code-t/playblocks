@@ -26,7 +26,8 @@ import {
 } from '../registry/index.ts';
 import {
   agentFacts,
-  diffOutlines,
+  frameFile,
+  snapshotChanges,
   focusOf,
   identityOf,
   INTERACTIVE,
@@ -41,7 +42,7 @@ import {
   Snapshot,
   type SNode,
 } from '../snapshot/index.ts';
-import { dialogLine, type Session, type SessionManager } from './sessions.ts';
+import { dialogLine, type Session, type SessionManager, snapshotStore } from './sessions.ts';
 import { runReachOf } from '../settings/index.ts';
 
 // Every call of an agent or the Workbench runs at the level in force for agents (intrusiveness.agents).
@@ -339,9 +340,13 @@ export const snap = defineOp({
       const f = focusOf(full, {
         ...(box ? { box } : { ref: i.focus }),
         margin: i.margin,
-        parentFile: relative(ctx.cwd, s.lastFile!),
+        ...(s.lastFile ? { parentFile: relative(ctx.cwd, s.lastFile) } : {}),
       });
-      focusFile = `${s.lastFile!.replace(/\.json$/i, '')}.focus-${i.focus.replace(/[^\w.-]+/g, '_')}.json`;
+      // Beside the session's frames: a view of one of them, written when asked.
+      focusFile = join(
+        snapshotStore(ctx.cwd, s.id),
+        `${s.lastId}.focus-${i.focus.replace(/[^\w.-]+/g, '_')}.json`,
+      );
       writeFileSync(focusFile, JSON.stringify(f));
       sn = new Snapshot(f);
     }
@@ -353,8 +358,8 @@ export const snap = defineOp({
       ...(facts.window ? { window: facts.window } : {}),
       targets: facts.targets,
       // The snapshot's id, as snap.diff --since takes it (agent metrics F4: it was only in the file name).
-      id: basename(focusFile ?? s.lastFile!).replace(/\.json$/, ''),
-      file: relative(ctx.cwd, focusFile ?? s.lastFile!),
+      id: focusFile ? basename(focusFile).replace(/\.json$/, '') : s.lastId,
+      ...(focusFile || s.lastFile ? { file: relative(ctx.cwd, (focusFile ?? s.lastFile) as string) } : {}),
       ...(focusFile ? { focus: sn.file.focus } : {}),
       visible: c.visible,
       reachable: c.reachable,
@@ -376,8 +381,14 @@ export const snap = defineOp({
     const mark = windowLine(sn);
     if (mark && !lines.some((l) => l.startsWith(`${mark.split(' ')[0]} `))) lines.unshift(mark);
     if (i.since) {
-      const earlier = outlineText(loadSnapshot(snapshotPath(ctx.cwd, i.since), ctx.cwd), ctx.mode);
-      const diff = diffOutlines(earlier, lines.join('\n'), i.max ?? 50);
+      const earlier = loadSnapshot(snapshotPath(ctx.cwd, i.since), ctx.cwd);
+      const shown = lines;
+      const diff = snapshotChanges(
+        earlier,
+        sn,
+        (x) => (x === sn ? shown : outlineLines(x, ctx.mode)),
+        i.max ?? 50,
+      );
       lines = diff.lines.length ? diff.lines : ['no changes'];
     }
     // A view by query: the part under one element, or only some roles.
@@ -408,12 +419,24 @@ export const snap = defineOp({
   },
 });
 
-/** A session snapshot id, a pointer (snap:s1-3 or snap:s1-3/n12), or a file path. */
+/**
+ * A session snapshot id (`s1-3`, or a focus view of one, `s1-3.focus-n12`), a pointer (snap:s1-3 or
+ * snap:s1-3/n12), or a file path: the frame it is in the session's store.
+ */
 function snapshotPath(cwd: string, id: string): string {
   if (existsSync(resolve(cwd, id))) return resolve(cwd, id);
   const key = id.replace(/^snap:/, '').split('/')[0] ?? id;
-  const named = join(cwd, '.playblocks', 'snapshots', key.endsWith('.json') ? key : `${key}.json`);
-  if (existsSync(named)) return named;
+  const m = /^(.+)-(\d+)(\.focus-.+)?$/.exec(key.replace(/\.json$/, ''));
+  if (m) {
+    const store = snapshotStore(cwd, m[1]);
+    if (m[3] && existsSync(join(store, `${key.replace(/\.json$/, '')}.json`)))
+      return join(store, `${key.replace(/\.json$/, '')}.json`);
+    const list = join(store, 'snapshots.json');
+    const frame = existsSync(list)
+      ? (JSON.parse(readFileSync(list, 'utf8')) as string[])[Number(m[2]) - 1]
+      : undefined;
+    if (frame) return frameFile(store, frame);
+  }
   throw new PbError('E_NOT_FOUND', `no snapshot "${id}"`, {
     possibleCause:
       'the id may be a session snapshot such as s1-3, a pointer snap:s1-3, or the latest (snap.diff --since <id>)',
@@ -438,13 +461,13 @@ function commonColour(sn: Snapshot): string | undefined {
   return best;
 }
 
-function outlineText(sn: Snapshot, mode: 'human' | 'full'): string {
+function outlineLines(sn: Snapshot, mode: 'human' | 'full'): string[] {
   const lines = outline(sn, { mode })
     .split('\n')
     .filter((l) => l.length > 0);
   const mark = windowLine(sn);
   if (mark && !lines.some((l) => l.startsWith(`${mark.split(' ')[0]} `))) lines.unshift(mark);
-  return lines.join('\n');
+  return lines;
 }
 
 export const snapDiff = defineOp({
@@ -481,7 +504,7 @@ export const snapDiff = defineOp({
     const later = toId ?? 'latest';
     const earlier = await load(fromId);
     const laterSn = await load(later);
-    const diff = diffOutlines(outlineText(earlier, ctx.mode), outlineText(laterSn, ctx.mode), i.max);
+    const diff = snapshotChanges(earlier, laterSn, (x) => outlineLines(x, ctx.mode), i.max);
     let lines = diff.lines;
     if (i.node) lines = lines.filter((l) => l.includes(i.node!));
     if (!lines.length) lines = ['no changes'];

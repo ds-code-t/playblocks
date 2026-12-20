@@ -9,7 +9,7 @@ import type { Driver } from '../driver/index.ts';
 import { BrowserDriver } from '../driver-browser/index.ts';
 import { PbError } from '../registry/index.ts';
 import { runReachOf, runSettings } from '../settings/index.ts';
-import { Snapshot } from '../snapshot/index.ts';
+import { type FrameBase, frameFile, frameOf, packFrame, Snapshot, storeFrame } from '../snapshot/index.ts';
 import { BODY_CAP_DENSE, Watch } from '../watch/index.ts';
 import { armDenseExceptions } from './livepage.ts';
 
@@ -35,10 +35,15 @@ export interface Session {
   page?: Page;
   context?: BrowserContext;
   browser?: Browser;
-  /** Latest snapshot. Refs from it are valid until the next one. */
+  /** Latest snapshot. A ref of a capture from outside stays the element's while it lives. */
   last?: Snapshot;
+  /** The latest snapshot's id (`s1-3`) and its frame in the session's store. */
+  lastId?: string;
   lastFile?: string;
   snaps: number;
+  /** The frame each snapshot of the session is, in order; the next is kept as changes against the last. */
+  frames: string[];
+  base?: FrameBase;
   logs: LogEntry[];
   network: NetEntry[];
   /** The page's event stream: console, errors, network, input, DOM,... */
@@ -123,8 +128,10 @@ export function pushCapped<T>(list: T[], item: T, max = MAX_LOG): void {
   list.push(item);
   while (list.length > max) list.shift();
 }
-/** Snapshot files kept per session. */
-export const MAX_SNAPS = 50;
+/** Where a session keeps its snapshots: a store of frames, each kept as changes against the one before. */
+export function snapshotStore(cwd: string, session: string): string {
+  return join(cwd, '.playblocks', 'snapshots', session);
+}
 
 export class SessionManager {
   readonly sessions = new Map<string, Session>();
@@ -199,6 +206,7 @@ export class SessionManager {
       kind: driver.kind,
       driver,
       snaps: 0,
+      frames: [],
       logs: [],
       network: [],
       cdpOpens: 0,
@@ -371,12 +379,24 @@ export class SessionManager {
     s.snaps++;
     // The Workbench's in-page tools look refs up in the page: while one is open there, it gets them.
     await this.handRefs(s);
-    const dir = join(this.cwd, '.playblocks', 'snapshots');
-    mkdirSync(dir, { recursive: true });
-    s.lastFile = join(dir, `${s.id}-${s.snaps}.json`);
-    writeFileSync(s.lastFile, JSON.stringify(file));
-    // Keep the last MAX_SNAPS snapshot files of a session.
-    if (s.snaps > MAX_SNAPS) rmSync(join(dir, `${s.id}-${s.snaps - MAX_SNAPS}.json`), { force: true });
+    // Kept as a frame of the session's store, as a run record keeps its pages: whole, or as its
+    // changes against the snapshot before.
+    const store = snapshotStore(this.cwd, s.id);
+    s.lastId = `${s.id}-${s.snaps}`;
+    try {
+      const frame = frameOf(file);
+      const packed = packFrame(frame, s.base);
+      storeFrame(store, packed.bytes);
+      s.base = { id: packed.id, frame, depth: packed.depth };
+      s.frames.push(packed.id);
+      s.lastFile = frameFile(store, packed.id);
+    } catch {
+      // A capture that is no frame of the canonical tree is not kept: its id names nothing on disk.
+      s.frames.push('');
+      s.lastFile = undefined;
+    }
+    mkdirSync(store, { recursive: true });
+    writeFileSync(join(store, 'snapshots.json'), JSON.stringify(s.frames));
     return snap;
   }
 
@@ -391,10 +411,8 @@ export class SessionManager {
     if (s.browser) await s.browser.close().catch(() => {});
     else await s.driver.close().catch(() => {});
     await detached;
-    // The session's snapshot files go with it.
-    const dir = join(this.cwd, '.playblocks', 'snapshots');
-    for (let n = Math.max(1, s.snaps - MAX_SNAPS + 1); n <= s.snaps; n++)
-      rmSync(join(dir, `${s.id}-${n}.json`), { force: true });
+    // The session's snapshots go with it.
+    rmSync(snapshotStore(this.cwd, s.id), { recursive: true, force: true });
     return s.id;
   }
 

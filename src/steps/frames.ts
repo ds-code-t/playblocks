@@ -17,6 +17,7 @@ import { PbError } from '../registry/index.ts';
 import { currentSettings } from '../settings/index.ts';
 import {
   assetsOf,
+  type FrameBase,
   frameOf,
   howAlike,
   likenessChanges,
@@ -51,7 +52,8 @@ export async function takeFrame(page: Page): Promise<Taken> {
 }
 
 // What this worker has attached already: a frame or an asset goes to the reporter once.
-const sentFrames = new Set<string>();
+/** Each frame sent, with how many changes lie under it as it was sent. */
+const sentDepth = new Map<string, number>();
 const sentAssets = new Set<string>();
 
 /** What the run log says about a kept frame. */
@@ -64,18 +66,24 @@ interface FrameNote {
   check?: string;
 }
 
+/** The frame each test kept last: the next one is kept as its changes against it. */
+const lastKept = new WeakMap<TestInfo, FrameBase>();
+
 /** Keep a frame in the run record: the one way a page enters it. Gives the frame's id. */
 export async function keepFrame(ti: TestInfo, taken: Taken, note: FrameNote): Promise<string> {
-  const { id, bytes } = packFrame(taken.frame);
+  const { id, bytes, depth } = packFrame(taken.frame, lastKept.get(ti));
+  // A frame this worker sent already is in the store as it was sent then: the chain under it is that one's.
+  const under = sentDepth.get(id) ?? depth;
+  lastKept.set(ti, { id, frame: taken.frame, depth: under });
   for (const name of assetsOf(taken.frame)) {
     const b = taken.assets.get(name);
     if (!b || sentAssets.has(name)) continue;
     await ti.attach(`asset: ${name}`, { body: b, contentType: 'application/octet-stream' });
     sentAssets.add(name);
   }
-  if (!sentFrames.has(id)) {
+  if (!sentDepth.has(id)) {
     await ti.attach(`frame: ${id}`, { body: bytes, contentType: 'application/gzip' });
-    sentFrames.add(id);
+    sentDepth.set(id, depth);
   }
   recordEvent({ type: 'frame', frame: id, ...note, url: taken.frame.meta?.url });
   return id;

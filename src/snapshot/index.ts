@@ -10,6 +10,7 @@ export {
   drawFrame,
   frameFile,
   frameOf,
+  type FrameBase,
   packFrame,
   readFrame,
   savedFrame,
@@ -50,7 +51,7 @@ export { resolve } from './policy.ts';
 export { independent, pickSources, sourceLevel } from './sources.ts';
 export { agentFacts, outline, revealText, windowLine } from './outline.ts';
 export { nodeFp } from './fp.ts';
-export { diffOutlines } from './diff.ts';
+export { snapshotChanges } from './diff.ts';
 export { query, queryOne, stateOk } from './query.ts';
 export { INPUT_ROLES, INTERACTIVE, NAME_FROM_CONTENT, nameOf, norm, roleOf, TAG_ROLES } from './roles.ts';
 export { contrastRatio, parseBox, Snapshot } from './snapshot.ts';

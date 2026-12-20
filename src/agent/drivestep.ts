@@ -3,7 +3,7 @@
 // pb() sentences run on desktop targets, where there are no Playwright locators.
 import type { Action, Driver } from '../driver/index.ts';
 import { defineOp, PbError, raceSignal } from '../registry/index.ts';
-import { diffOutlines, outline, type SNode } from '../snapshot/index.ts';
+import { outline, type SNode, type Snapshot, snapshotChanges } from '../snapshot/index.ts';
 import { type DriverHost, parseSentence, runOnDriver as runOnHost } from '../steps/index.ts';
 import { captureStepCounters } from './counters.ts';
 import { sessionsOf } from './ops.ts';
@@ -45,6 +45,7 @@ async function runWithReceipt(
   const mode = opts.mode ?? 'human';
   let acted: { ref: string; box?: string } | undefined;
   let before = '';
+  let beforeSnap: Snapshot | undefined;
   // A page dialog stops the step (G-1): the click that opened it does not return until the dialog
   // is answered, so the step replies with the blocking state, and anything the unfinished run
   // tries afterwards fails instead of running on quietly once the dialog is answered.
@@ -56,6 +57,7 @@ async function runWithReceipt(
     const box = boxText(n);
     acted = { ref, ...(box ? { box } : {}) };
     before = base.last ? outline(base.last, { mode }) : before;
+    beforeSnap = base.last ?? beforeSnap;
   };
   const stopped = () => {
     if (stop.on)
@@ -164,10 +166,19 @@ async function runWithReceipt(
   // A dialog the step opened at its very end blocks the page: that is the change, and the page is not read.
   if (acted && dialogLine(s)) changed = true;
   else if (acted) {
-    const after = outline(await host.snap(), { mode });
+    const afterSnap = await host.snap();
+    const after = outline(afterSnap, { mode });
     changed = after !== before;
     // --diff: the outline lines the step's last action changed, as snap.diff gives them (one call).
-    if (opts.diff) diff = changed ? diffOutlines(before, after, opts.diff).lines : ['no changes'];
+    const lines = (sn: Snapshot) =>
+      outline(sn, { mode })
+        .split('\n')
+        .filter((l) => l.length > 0);
+    if (opts.diff)
+      diff =
+        changed && beforeSnap
+          ? snapshotChanges(beforeSnap, afterSnap, lines, opts.diff).lines
+          : ['no changes'];
   } else if (opts.diff) diff = ['no element was acted on'];
   if (!opts.receipt) return { ...ran, ...(diff ? { diff } : {}) };
   return {

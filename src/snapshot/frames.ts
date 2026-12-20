@@ -4,7 +4,10 @@
 // picture of each canvas, video and frame in the window), all read from outside at that moment.
 //
 // A store is a folder: `frames/<id>.json.gz`, each frame once by its content, and `assets/<name>`,
-// each asset once by its content. A run's launch folder is one (the reporter stores what the steps
+// each asset once by its content. A frame is stored whole (a keyframe) or as its changes against the
+// frame before it in the same store (`changes.ts`): whole when there is none, on navigation, every
+// so many frames, and when the changes would be more than about a third of the whole; its id is the
+// whole frame's either way, so the same page twice is one frame. A run's launch folder is one (the reporter stores what the steps
 // attach), and so is each page a person saves on purpose (a Frozen Page check, a clip). Every frame
 // is checked as it is packed, stored and read: the canonical tree and asset names, nothing else, so
 // a store has no place for a second form of a page.
@@ -13,9 +16,10 @@
 // something asks to see or open it, and never stored.
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { gunzipSync, gzipSync } from 'node:zlib';
 import { PbError } from '../registry/index.ts';
+import { changesOf, type FrameChanges, withChanges } from './changes.ts';
 import type { Drawing, SnapshotFile } from './model.ts';
 import { parseMarkup } from './snapshot.ts';
 
@@ -106,18 +110,107 @@ export function frameOf(file: SnapshotFile, drawing?: Drawing): SnapshotFile {
   return out;
 }
 
-/** A frame as stored bytes, and its id (the same tree twice has the same id). */
-export function packFrame(frame: SnapshotFile): { id: string; bytes: Buffer } {
-  assertFrame(frame);
-  const json = JSON.stringify(frame);
-  return { id: createHash('sha256').update(json).digest('hex').slice(0, 12), bytes: gzipSync(json) };
+/** The frame a stored frame was kept against: its id, the frame, and how many changes lie under it. */
+export interface FrameBase {
+  id: string;
+  frame: SnapshotFile;
+  depth: number;
 }
 
-const unpack = (bytes: Buffer): SnapshotFile => {
-  const f = JSON.parse(gunzipSync(bytes).toString('utf8')) as unknown;
+/** A new keyframe after this many frames kept as changes, so a reader never replays a long chain. */
+const KEY_EVERY = 25;
+/** Changes are kept only while they are smaller than this share of the whole frame. */
+const CHANGES_SHARE = 1 / 3;
+
+/** A frame kept as its changes against the frame before it. */
+interface StoredChanges {
+  v: 1;
+  kind: 'changes';
+  base: string;
+  changes: FrameChanges;
+}
+
+const idOf = (json: string) => createHash('sha256').update(json).digest('hex').slice(0, 12);
+
+/**
+ * A frame as stored bytes, and its id (the same tree twice has the same id). With `base`, the frame
+ * kept before it in the same store, it is stored as its changes where that is worth it.
+ */
+export function packFrame(
+  frame: SnapshotFile,
+  base?: FrameBase,
+): { id: string; bytes: Buffer; depth: number; whole: boolean } {
+  assertFrame(frame);
+  const json = JSON.stringify(frame);
+  const id = idOf(json);
+  const whole = () => ({ id, bytes: gzipSync(json), depth: 0, whole: true });
+  if (
+    !base ||
+    base.id === id ||
+    base.depth + 1 >= KEY_EVERY ||
+    base.frame.kind !== frame.kind ||
+    base.frame.meta?.url !== frame.meta?.url
+  )
+    return whole();
+  const changes = changesOf(base.frame, frame);
+  if (!changes) return whole();
+  const stored: StoredChanges = { v: 1, kind: 'changes', base: base.id, changes };
+  const text = JSON.stringify(stored);
+  if (text.length > json.length * CHANGES_SHARE) return whole();
+  // Kept as changes only when they read back as the very frame.
+  const back = withChanges(base.frame, changes);
+  if (!back || JSON.stringify(back) !== json) return whole();
+  return { id, bytes: gzipSync(text), depth: base.depth + 1, whole: false };
+}
+
+/** Refuse a frame kept as changes that is not one. */
+function assertChanges(x: Record<string, unknown>): asserts x is StoredChanges & Record<string, unknown> {
+  const no = (why: string): never => {
+    throw new PbError('E_INPUT', `not a frame's changes: ${why}`, {
+      possibleCause:
+        'this may be because it holds another form of a page: changes are written by `packFrame` alone',
+    });
+  };
+  const keys = Object.keys(x).sort().join(',');
+  if (keys !== 'base,changes,kind,v' || x.v !== 1) no(`it holds ${keys}`);
+  if (typeof x.base !== 'string' || !/^[0-9a-f]{12}$/.test(x.base)) no('no frame it is kept against');
+  const c = x.changes as FrameChanges;
+  if (!c || typeof c !== 'object' || !c.set || !Array.isArray(c.gone) || !c.top) no('no changes');
+  for (const r of Object.values(c.set))
+    if (typeof r?.o !== 'string' || !/ data-pb-id="/.test(r.o) || /<script\b|shadowrootmode/i.test(r.o))
+      no('an element that is not one of the canonical tree');
+}
+
+/** The frames read back lately, by file: a chain of changes is read once. */
+const recent = new Map<string, SnapshotFile>();
+const remember = (file: string, f: SnapshotFile) => {
+  recent.delete(file);
+  recent.set(file, f);
+  if (recent.size > 64) recent.delete(recent.keys().next().value as string);
+};
+
+/** A frame from its stored bytes; one kept as changes is read against its base, in the same store. */
+function unpackIn(store: string | undefined, bytes: Buffer): SnapshotFile {
+  const x = JSON.parse(gunzipSync(bytes).toString('utf8')) as Record<string, unknown>;
+  if (x.kind !== 'changes') {
+    assertFrame(x);
+    return x;
+  }
+  assertChanges(x);
+  if (store === undefined) throw new PbError('E_INPUT', "a frame's changes are read in their store");
+  const at = frameFile(store, x.base);
+  if (!existsSync(at))
+    throw new PbError(
+      'E_INPUT',
+      `not a frame's changes here: the frame ${x.base} they are kept against is not in this store`,
+    );
+  const base = readFrame(at);
+  const f = withChanges(base, x.changes);
+  if (!f)
+    throw new PbError('E_INPUT', `a frame's changes do not fit the frame ${x.base} they are kept against`);
   assertFrame(f);
   return f;
-};
+}
 
 /** Where a stored frame lives in a store. */
 export function frameFile(store: string, id: string): string {
@@ -125,13 +218,17 @@ export function frameFile(store: string, id: string): string {
   return join(store, 'frames', `${id}.json.gz`);
 }
 
-/** Store a frame's bytes once in a store (checked first); gives its id. */
+/**
+ * Store a frame's bytes once in a store (checked first: changes are read against a frame the store
+ * holds); gives its id.
+ */
 export function storeFrame(store: string, bytes: Buffer): string {
-  const { id, bytes: packed } = packFrame(unpack(bytes));
+  const f = unpackIn(store, bytes);
+  const id = idOf(JSON.stringify(f));
   const file = frameFile(store, id);
   if (!existsSync(file)) {
     mkdirSync(join(store, 'frames'), { recursive: true });
-    writeFileSync(file, packed);
+    writeFileSync(file, bytes);
   }
   return id;
 }
@@ -145,9 +242,13 @@ export function storeAsset(store: string, name: string, bytes: Uint8Array): void
   writeFileSync(file, bytes);
 }
 
-/** A stored frame. */
+/** A stored frame, whole or read back from its changes and the frames under them in its store. */
 export function readFrame(file: string): SnapshotFile {
-  return unpack(readFileSync(file));
+  const had = recent.get(file);
+  if (had) return had;
+  const f = unpackIn(dirname(dirname(file)), readFileSync(file));
+  remember(file, f);
+  return f;
 }
 
 /** The asset names a frame's drawing uses. */

@@ -23,12 +23,9 @@ test('snap, step, snap.diff shows the change the step made', async (t) => {
   assert.ok((await cli('session', 'start', url)).ok);
   const snap = await cli('snap');
   assert.ok(snap.ok, JSON.stringify(snap.err));
-  const head = snap.items?.[0] as { file?: string };
-  const key = String(head.file ?? '')
-    .split(/[/\\]/)
-    .pop()
-    ?.replace(/\.json$/, '');
-  assert.ok(key, JSON.stringify(head));
+  // The snapshot's id, as snap.diff --since takes it.
+  const key = (snap.items?.[0] as { id?: string } | undefined)?.id;
+  assert.ok(key, JSON.stringify(snap.items?.[0]));
   const step = await cli('step', 'click the "Go" Button', '--timeout', '8000');
   assert.ok(step.ok, JSON.stringify(step.err));
   const receipt = (step.items ?? []).find((x) => typeof x === 'string' && x.startsWith('receipt '));
