@@ -1,0 +1,10 @@
+# Chat "build-runner-1220c"
+
+status: active
+purpose: Phase 6: 6b steps 3-5 (one core loop, reads from the frame, bare reference's need), then 6c (one writer)
+started: 2026-12-20T16:45:28Z
+last seen: 2026-12-20T16:45:28Z
+inbox mark: 2026-12-20T16:45:28Z
+
+## Log
+- 2026-12-20T16:45:28Z started: Phase 6: 6b steps 3-5 (one core loop, reads from the frame, bare reference's need), then 6c (one writer)
