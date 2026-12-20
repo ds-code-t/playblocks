@@ -2,13 +2,14 @@
 // finds its element in a fresh snapshot and acts by ref. Saved tests use it for desktop apps
 // (apps are contexts like browsers) and the Workbench's `step` tool uses it for its
 // sessions, so a phrase means the same thing in both places (AGENTS.md principle 17).
+import { resolve } from 'node:path';
 import { withThresholds } from './capture.ts';
 import type { Page } from '@playwright/test';
 import { type Driver, type Gesture, resolveKeys } from '../driver/index.ts';
 import { driverSurface } from './driveradapter.ts';
-import { pageControls } from './surface.ts';
 import { type DoKit, doerOf } from './doers.ts';
 import './input.ts';
+import './page.ts';
 import { PbError } from '../registry/index.ts';
 import { categoryList, type Description, getCategory } from '../element-types/index.ts';
 import {
@@ -493,7 +494,7 @@ export async function runOnDriver(
     await visit(await target(q));
   };
   const surface = driverSurface(h, { each, root: async () => (st.scope ? target(st.scope) : undefined) });
-  const kit: DoKit = { surface, mode, text: T };
+  const kit: DoKit = { surface, mode, text: T, path: (p) => resolve(h.cwd, p) };
   /**
    * A disabled element takes no input: wait for it to be enabled, as Playwright does on a page,
    * instead of reporting a click that did nothing (the form behind an open message box is
@@ -727,18 +728,6 @@ export async function runOnDriver(
       continue;
     }
     switch (doing) {
-      case 'navigate to':
-        await pageControls(surface, a.word).goto(T(a.value));
-        break;
-      case 'go back':
-        await pageControls(surface, a.word).back();
-        break;
-      case 'go forward':
-        await pageControls(surface, a.word).forward();
-        break;
-      case 'reload the page':
-        await pageControls(surface, a.word).reload();
-        break;
       case 'in':
         if (a.contexts) throw new PbError('E_UNSUPPORTED', 'a list of contexts runs only in a browser');
         st.scope = words(a.target!);
@@ -752,27 +741,6 @@ export async function runOnDriver(
         }
         await act(a, { text: T(a.value), how: mode === 'full' ? 'set' : 'replace' });
         break;
-      case 'attach':
-        await act(a, { files: [T(a.value)] });
-        break;
-      case 'drag': {
-        if (!h.driver.drag) throw new PbError('E_UNSUPPORTED', `this ${h.kind} driver cannot drag`);
-        const from = await target(desc(a));
-        const to = a.to ? await target(desc(a, a.to)) : undefined;
-        // The mouse path (the page rule): the phrase's, else the destination type's.
-        const dest = a.to && !('it' in a.to) ? (a.to as Description) : undefined;
-        const path = a.path ?? (dest?.category ? getCategory(dest.category)?.mousePath : undefined);
-        await h.input(() =>
-          h.driver.drag!(
-            from.ref,
-            to
-              ? { ref: to.ref, ...(path ? { path } : {}) }
-              : { dx: a.by?.x ?? 0, dy: a.by?.y ?? 0, ...(path ? { path } : {}) },
-          ),
-        );
-        st.prev = undefined;
-        break;
-      }
       case 'switch to':
         // Tabs inside an app (Notepad's tabs on Windows 11): click the tab, as a person does.
         if (a.kind === 'tab' && a.value !== undefined) {

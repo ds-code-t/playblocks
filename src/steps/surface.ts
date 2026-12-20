@@ -3,7 +3,7 @@
 // a gesture, and a browser's own controls where there are some. Two adapters give it: the page
 // (`pageadapter.ts`, Playwright's locators and real input) and a driver acting by ref
 // (`driveradapter.ts`, desktops, remote machines and the Workbench's `step`).
-import type { Gesture } from '../driver/index.ts';
+import type { Gesture, MousePath } from '../driver/index.ts';
 import { PbError, type Level } from '../registry/index.ts';
 import type { Snapshot } from '../snapshot/index.ts';
 import type { StepAction, Target } from './grammar.ts';
@@ -41,6 +41,11 @@ export interface Surface<H = unknown> {
   each(a: StepAction, thing: Target, visit: (hit: H) => Promise<unknown>): Promise<void>;
   /** Give one gesture at an element, or where the focus is (no element). */
   input(at: H | undefined, g: Gesture): Promise<void>;
+  /**
+   * Press on an element, move to another (or by an offset) along a path, and let go, the way a
+   * person drags.
+   */
+  drag(from: H, to: H | { by: { x: number; y: number } }, path: MousePath): Promise<void>;
   /** What a person sees of an element now: its role, its states and the value it holds. */
   look(hit: H): Promise<Look>;
   /** Bring an element into view as a person does (the wheel), or say it cannot be. */

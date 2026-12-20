@@ -182,10 +182,11 @@ import {
 } from './browserprops.ts';
 import { inScreen, screenElement } from './screen.ts';
 import { isBigPage, newMoment, noteFindsHeld, noteFindTime } from './capture.ts';
-import { centreOf, mouseAt, mousePoint, moveAlong, pageSurface, turns } from './pageadapter.ts';
+import { mousePoint, moveAlong, pageSurface } from './pageadapter.ts';
 import { type DoKit, doerOf } from './doers.ts';
 import { pathOf } from './input.ts';
-import { pageControls, type Surface } from './surface.ts';
+import './page.ts';
+import type { Surface } from './surface.ts';
 import { checkPage, keepStepFrame } from './frames.ts';
 import { maybePause, noteStep, scopeVerdict, takeRequest } from './breakpoints.ts';
 import { type HookInfo, type HookKit, runHooks, runTriggerItem } from './hooks.ts';
@@ -1773,7 +1774,6 @@ interface RunCtx {
   session?: Session;
   ti?: TestInfo;
   /** A drag's destination found by the lexicon, when both sides are locked-grammar queries. */
-  dragTo?: Locator;
   /** "in the \"Calculator\" App," / "in the Root Context,": the app for the rest of this sentence. */
   app?: App;
   /** The element the phrase in progress found and is acting on (for the failure recording). */
@@ -2435,11 +2435,6 @@ async function runMouse(a: StepAction, ctx: RunCtx): Promise<void> {
   else await page.mouse.up();
 }
 
-/**
- * The keys a press phrase presses here: a shortcut's name (Select
- * all, Copy …) becomes its keys for this system; a key block takes this system's slot. Undefined:
- * the block has no keys for this system, so nothing is pressed.
- */
 /** A comparing word in the form a person reads after "expected it to" (`be`, `contain`, `start with`), the grammar's own. */
 function heldWord(word: string): string {
   return word === 'is' ? 'be' : (wordFormsOf(stepEngine().compiled).get(word)?.many ?? word);
@@ -4728,14 +4723,13 @@ async function runLexDrag(
     });
   const srcs = nodes(from.items);
   const tos = nodes(dests);
-  let r: unknown;
   for (const s of srcs)
-    for (const d of tos)
-      r = await runAction(
-        { ...a, lex: undefined, target: { it: true }, to: { it: true } },
-        { ...ctx, prev: s, dragTo: d },
-      );
-  return r;
+    for (const d of tos) {
+      const here = { ...ctx, prev: s };
+      const surface = surfaceOf(here);
+      await surface.each(a, { it: true }, (from) => surface.drag(from, d, pathOf(a)));
+    }
+  return undefined;
 }
 
 /**
@@ -6012,17 +6006,6 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
   const doer = doerOf(a);
   if (doer) return doer(a, kitOf(ctx));
   switch (a.word) {
-    case 'navigate to': {
-      const controls = pageControls(surfaceOf(ctx), a.word);
-      if (!a.place) {
-        await controls.goto(textOut(a.value, 'navigated to'));
-        return;
-      }
-      const p = placeOf(a.place, text(a.value), ctx);
-      await controls.goto(p.url);
-      if (a.place === 'app') await noteAppVersion(text(a.value), { ...p.def, url: p.url }, page, ctx.ti);
-      return;
-    }
     case 'log in': {
       // Logging in is ordinary steps: the app's login sentences, run with the
       // current user's information ({{user.credentials.user}}) and the app's ({{app.url}}).
@@ -6064,15 +6047,6 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
         unresolved: currentSettings().unresolved,
       });
     }
-    case 'go back':
-      await pageControls(surfaceOf(ctx), a.word).back();
-      return;
-    case 'go forward':
-      await pageControls(surfaceOf(ctx), a.word).forward();
-      return;
-    case 'reload the page':
-      await pageControls(surfaceOf(ctx), a.word).reload();
-      return;
     case 'open':
       if (a.kind === 'element') return outcomeVerb(a, ctx);
       if (a.kind === 'browser') {
@@ -6493,54 +6467,6 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
           return l.pressSequentially(textOut(a.value, 'typed'), { timeout });
         }
         return l.fill(textOut(a.value, 'typed'), { timeout });
-      case 'drag': {
-        if (a.by) {
-          // Drag by an offset: press at the centre, move in steps, release (a person's drag).
-          const box = await l.boundingBox({ timeout });
-          if (!box) throw new PbError('E_STATE', `${writeTarget(a.target!)} has no box to drag`);
-          const x = box.x + box.width / 2;
-          const y = box.y + box.height / 2;
-          await page.mouse.move(x, y);
-          await page.mouse.down();
-          await page.mouse.move(x + a.by.x, y + a.by.y, { steps: 8 });
-          await page.mouse.up();
-          mouseAt.set(page, { x: x + a.by.x, y: y + a.by.y });
-          return;
-        }
-        // A destination the lexicon found comes in ready; otherwise the step's own.
-        const to = ctx.dragTo ?? (await targetOf(a.to!, ctx));
-        const path = pathOf(a, a.to);
-        if (turns(path)) {
-          // A person's drag along the path: press at the centre, move round the corner, release.
-          const from = await centreOf(l, timeout);
-          const end = await centreOf(to.first(), timeout);
-          if (from && end) {
-            await moveAlong(page, from, 'straight');
-            await page.mouse.down();
-            await moveAlong(page, end, path);
-            await page.mouse.up();
-            return;
-          }
-        }
-        return l.dragTo(to, { timeout });
-      }
-      case 'attach': {
-        if (a.newFile) {
-          // A file made on the spot, in the test's output folder (or .playblocks/files outside a test).
-          const name = text(a.value);
-          const file = info()?.outputPath('files', name) ?? join(process.cwd(), '.playblocks', 'files', name);
-          mkdirSync(join(file, '..'), { recursive: true });
-          const body = resolve(a.input ?? '');
-          writeFileSync(
-            file,
-            typeof body === 'string' || Buffer.isBuffer(body) ? body : JSON.stringify(body, null, 2),
-          );
-          await l.setInputFiles(file, { timeout });
-          return { name, file };
-        }
-        // A path written in the step or data: relative to the project, or absolute on this computer.
-        return l.setInputFiles(localPath(text(a.value)), { timeout });
-      }
       case 'save': {
         const v = await l.evaluate((e) => {
           const el = e as HTMLInputElement;
@@ -6578,6 +6504,26 @@ function kitOf(ctx: RunCtx): DoKit {
     surface: surfaceOf(ctx),
     mode: ctx.mode,
     text: (v, how) => (how ? textOut(v, how) : text(v)),
+    path: (p) => localPath(p),
+    test: {
+      async place(kind, name) {
+        const p = placeOf(kind, name, ctx);
+        return {
+          url: p.url,
+          arrived: async () => {
+            if (kind === 'app') await noteAppVersion(name, { ...p.def, url: p.url }, ctx.page, ctx.ti);
+          },
+        };
+      },
+      newFile(name, body) {
+        // In the test's output folder, or .playblocks/files outside a test.
+        const file = info()?.outputPath('files', name) ?? join(process.cwd(), '.playblocks', 'files', name);
+        mkdirSync(join(file, '..'), { recursive: true });
+        const v = resolve(body ?? '');
+        writeFileSync(file, typeof v === 'string' || Buffer.isBuffer(v) ? v : JSON.stringify(v, null, 2));
+        return file;
+      },
+    },
   };
 }
 

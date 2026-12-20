@@ -2,6 +2,7 @@
 // Workbench's `step`. Input goes to the driver as gestures, in the host's turn (the desktop lock).
 import { type Driver, type Gesture, gestureKind } from '../driver/index.ts';
 import { recordEvent } from '../records/index.ts';
+import { PbError } from '../registry/index.ts';
 import type { Snapshot, SNode } from '../snapshot/index.ts';
 import type { StepAction, Target } from './grammar.ts';
 import type { PageControls, Surface } from './surface.ts';
@@ -47,6 +48,13 @@ export function driverSurface(h: DriverSide, finding: Finding): Surface<SNode> {
     async input(at, g) {
       noteInput(h.kind, g, at?.box);
       await h.input(() => h.driver.act(at?.ref ?? 'page', g));
+    },
+    async drag(from, to, path) {
+      const drag = h.driver.drag?.bind(h.driver);
+      if (!drag) throw new PbError('E_UNSUPPORTED', `this ${h.kind} driver cannot drag`);
+      await h.input(() =>
+        drag(from.ref, 'by' in to ? { dx: to.by.x, dy: to.by.y, path } : { ref: to.ref, path }),
+      );
     },
     look: async (n) => ({
       role: n.role,

@@ -4,7 +4,7 @@
 import type { Gesture, MousePath } from '../driver/index.ts';
 import type { Description } from '../element-types/index.ts';
 import { PbError } from '../registry/index.ts';
-import { defineDoer, type DoKit } from './doers.ts';
+import { defineDoer, type DoKit, testSide } from './doers.ts';
 import { listOf, type StepAction, type Target } from './grammar.ts';
 import { parseKeys } from './keys.ts';
 import { categoryOf } from './predicate.ts';
@@ -138,3 +138,27 @@ for (const w of ['scroll', 'scroll up', 'scroll down', 'scroll left', 'scroll ri
     const across = a.direction === 'left' || a.direction === 'right';
     return k.surface.input(undefined, { scroll: { dx: across ? by : 0, dy: across ? 0 : by } });
   });
+
+// Files go to a file input: a path the step writes (relative to the project), or a file made on the
+// spot from the phrase's value.
+defineDoer('attach', async (a, k) => {
+  const name = k.text(a.value);
+  const file = a.newFile ? testSide(k, a.word, 'a new file').newFile(name, a.input) : k.path(name);
+  await atEach(a, k, { files: [file] });
+  return a.newFile ? { name, file } : undefined;
+});
+
+// Dragging presses on the thing and lets go on the destination (or by an offset), along the
+// phrase's path or the destination type's.
+defineDoer('drag', async (a, k) => {
+  if (a.by) {
+    const by = a.by;
+    return k.surface.each(a, thing(a), (from) => k.surface.drag(from, { by }, 'straight'));
+  }
+  if (!a.to) throw new PbError('E_INPUT', `"${a.word}" needs where to drag it`);
+  let to: unknown;
+  await k.surface.each(a, a.to, async (hit) => {
+    to = hit;
+  });
+  return k.surface.each(a, thing(a), (from) => k.surface.drag(from, to, pathOf(a, a.to)));
+});

@@ -15,7 +15,7 @@ import type { Look, Surface } from './surface.ts';
  * Where the mouse is, per page: a point, or the element it last clicked or hovered (its centre is
  * read only when a mouse path needs it, so ordinary steps pay nothing).
  */
-export const mouseAt = new WeakMap<Page, { x: number; y: number } | Locator>();
+const mouseAt = new WeakMap<Page, { x: number; y: number } | Locator>();
 
 export async function mousePoint(page: Page): Promise<{ x: number; y: number } | undefined> {
   const m = mouseAt.get(page);
@@ -25,7 +25,7 @@ export async function mousePoint(page: Page): Promise<{ x: number; y: number } |
 }
 
 /** Whether a path turns a corner: `horizontally` and `vertically` do; any other goes straight. */
-export function turns(path: MousePath): boolean {
+function turns(path: MousePath): boolean {
   return path === 'horizontally' || path === 'vertically';
 }
 
@@ -41,7 +41,7 @@ export async function moveAlong(page: Page, to: { x: number; y: number }, path: 
 }
 
 /** The centre of an element on the page, scrolled into view; undefined for a stand-in with no box. */
-export async function centreOf(l: Locator, timeout?: number): Promise<{ x: number; y: number } | undefined> {
+async function centreOf(l: Locator, timeout?: number): Promise<{ x: number; y: number } | undefined> {
   try {
     await l.scrollIntoViewIfNeeded({ timeout });
     const b = await l.boundingBox({ timeout });
@@ -88,6 +88,34 @@ export function pageSurface(page: Page, side: PageSide): Surface<Locator> {
       await giveGesture(page, at, g, timeout);
       // Where the mouse ends up, for a mouse path that starts here.
       if (at && 'pointer' in g) mouseAt.set(page, at);
+    },
+    async drag(from, to, path) {
+      if ('by' in to) {
+        // By an offset: press at the centre, move in steps, let go.
+        const box = await from.boundingBox({ timeout });
+        if (!box) throw new PbError('E_STATE', 'the element has no box to drag');
+        const x = box.x + box.width / 2;
+        const y = box.y + box.height / 2;
+        await page.mouse.move(x, y);
+        await page.mouse.down();
+        await page.mouse.move(x + to.by.x, y + to.by.y, { steps: 8 });
+        await page.mouse.up();
+        mouseAt.set(page, { x: x + to.by.x, y: y + to.by.y });
+        return;
+      }
+      if (turns(path)) {
+        // Along the path: press at the centre, move round the corner, let go.
+        const a = await centreOf(from, timeout);
+        const b = await centreOf(to.first(), timeout);
+        if (a && b) {
+          await moveAlong(page, a, 'straight');
+          await page.mouse.down();
+          await moveAlong(page, b, path);
+          await page.mouse.up();
+          return;
+        }
+      }
+      await from.dragTo(to, { timeout });
     },
     look: (l) => lookAt(l),
     async show(l) {
