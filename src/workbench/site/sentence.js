@@ -5,13 +5,13 @@
    line is saved as it was. Every offer in a menu is a line the grammar reads (principle 24): the
    editor asks the grammar first and greys what it refuses, with the grammar's reason.
 
-   pb_line   one step: its phrases in a row; a colon at the end nests steps under it (the C).
-   sb_do     an action phrase (`click …`), sb_check a check (`ensure … is visible`), sb_if (`if …`),
-             sb_else, sb_within (`in the 2nd Row`), sb_other (a phrase kept as its words).
-   sb_query  a thing on the page or a value of a type: its head (`the 2nd "Save" Button`) and the
-             parts clipped onto it (`with the "x" Text`). Folded to one tidy pill when it has
-             parts; a click opens it in place, one at a time in a line.
-   sb_value  a value as written (`"Ada"`, `{{order.id}}`, `3`). */
+   The blocks, each found in the block catalog by what it draws (`draws` on its row): the line (one
+   step: its phrases in a row; a colon at the end nests steps under it, the C); a phrase of each
+   kind, an action (`click …`), a check (`ensure … is visible`), an if, an else and an in … (`in
+   the 2nd Row`); a thing (a thing on the page or a value of a type: its head, `the 2nd "Save"
+   Button`, and the parts clipped onto it, `with the "x" Text`, folded to one tidy pill when it has
+   parts, a click opening it in place); and a value as written (`"Ada"`, `{{order.id}}`, `3`). A
+   phrase of no kind of its own is kept as its words in this page's own block. */
 window.pbSentence = (() => {
   const B = Blockly;
   const call = (op, input) => window.pbApi.call(op, input);
@@ -21,25 +21,46 @@ window.pbSentence = (() => {
   const words = (k) => schema().grammar?.[k] || [];
 
   const HUE = { do: 140, check: 28, if: 48, else: 48, within: 185, other: '#7c8591' };
-  const KIND_NAME = {
-    do: 'action',
-    check: 'check',
-    if: 'if',
-    else: 'else',
-    within: 'within',
-    other: 'phrase',
+  /** The blocks of the catalog that draw a part of a step's reading (`draws` on each row). */
+  const drawing = () => window.pbBlockCatalog.blocks.filter((b) => b.draws);
+  /** The block of the catalog that draws a kind of phrase (`do`, `check` …), and its row. */
+  const phraseRow = (kind) => drawing().find((b) => b.draws.phrase === kind);
+  /**
+   * A phrase of no kind the catalog draws (the reading's `other`: words it keeps as they are, or a
+   * line it does not read) is drawn by this page's own block, which no menu offers.
+   */
+  const KEPT_AS_WORDS = 'sb_other';
+  const phraseType = (kind) => phraseRow(kind)?.type ?? KEPT_AS_WORDS;
+  /** The block that draws a piece of a phrase (`query`, `value`) or the whole line (`line`). */
+  const drawnBy = (part) =>
+    drawing().find((b) => (part === 'line' ? b.draws.line : b.draws.piece === part))?.type;
+  const PHRASES = [
+    ...drawing()
+      .filter((b) => b.draws.phrase)
+      .map((b) => b.type),
+    KEPT_AS_WORDS,
+  ];
+  /** Each block this page draws a step with, by what it draws, as the catalog names it. */
+  const T = {
+    line: drawnBy('line'),
+    query: drawnBy('query'),
+    value: drawnBy('value'),
+    do: phraseType('do'),
+    check: phraseType('check'),
+    if: phraseType('if'),
+    else: phraseType('else'),
+    within: phraseType('within'),
   };
-  const PHRASES = Object.keys(HUE).map((k) => `sb_${k}`);
   const isPhrase = (b) => !!b && PHRASES.includes(b.type);
-  const isLine = (b) => b?.type === 'pb_line';
+  const isLine = (b) => b?.type === T.line;
 
   // ---- text of the blocks ----
   /** A filter the grammar read with nothing after its word ("that is finished") has no slot to fill. */
   const bare = (obj) => !obj || (obj.t === 'value' && !obj.text);
   function operandText(b) {
     if (!b) return '"…"';
-    if (b.type === 'sb_value') return b.value_();
-    if (b.type === 'sb_query') return queryText(b);
+    if (b.type === T.value) return b.value_();
+    if (b.type === T.query) return queryText(b);
     return '';
   }
   function queryText(b) {
@@ -157,9 +178,9 @@ window.pbSentence = (() => {
       root.classList.add(`sb-${b.type.replace(/^sb_|^pb_/, '')}`, 'sb-s');
       if (isPhrase(b)) root.classList.add('sb-phrase');
       // How the phrase is drawn is the grammar's (its look: a quiet verb, a repeating word).
-      root.classList.toggle('sb-r-rest', b.type === 'sb_do' && !!b.look_?.quiet);
+      root.classList.toggle('sb-r-rest', b.type === T.do && !!b.look_?.quiet);
       root.classList.toggle('sb-r-loop', !!b.look_?.loop);
-      if (b.type === 'sb_value') {
+      if (b.type === T.value) {
         for (const k of ['ref', 'text', 'num', 'raw']) root.classList.remove(`sb-v-${k}`);
         root.classList.add(`sb-v-${b.cut_ ? b.kind_ : 'raw'}`);
       }
@@ -169,15 +190,15 @@ window.pbSentence = (() => {
           if (!g) continue;
           if (f.name?.startsWith('W') && b.tpl_?.[Number(f.name.slice(1))]?.joint)
             g.classList.add('sb-joint');
-          if (f.name === 'W0' && b.type === 'sb_do') g.classList.add('sb-verb');
-          if (f.name?.startsWith('W') && b.type !== 'sb_do' && !b.tpl_?.[Number(f.name.slice(1))]?.joint)
+          if (f.name === 'W0' && b.type === T.do) g.classList.add('sb-verb');
+          if (f.name?.startsWith('W') && b.type !== T.do && !b.tpl_?.[Number(f.name.slice(1))]?.joint)
             g.classList.add('sb-keyword');
           if (/^J\d+$/.test(f.name ?? '')) g.classList.add('sb-join');
           if (f.name === 'TAIL') g.classList.add('sb-tail');
           if (f.name === 'GHOSTELSE') g.classList.add('sb-ghost-else');
-          if (b.type === 'sb_value' && /^R\d+$/.test(f.name ?? '')) g.classList.add('sb-chip');
-          if (b.type === 'sb_value' && /^(T\d+|V)$/.test(f.name ?? '')) g.classList.add('sb-words');
-          if (b.type === 'sb_query' && f.name === 'NAME') g.classList.add('sb-words');
+          if (b.type === T.value && /^R\d+$/.test(f.name ?? '')) g.classList.add('sb-chip');
+          if (b.type === T.value && /^(T\d+|V)$/.test(f.name ?? '')) g.classList.add('sb-words');
+          if (b.type === T.query && f.name === 'NAME') g.classList.add('sb-words');
           if (f.name === 'LABEL') g.classList.add('sb-resolved');
           if (/^FX\d+$/.test(f.name ?? '')) g.classList.add('sb-x');
         }
@@ -193,7 +214,9 @@ window.pbSentence = (() => {
         this.setOutput(true, 'Phrase');
         this.setInputsInline(true);
         this.setColour(HUE[kind]);
-        this.setTooltip(`${KIND_NAME[kind]} phrase: right-click for more, or drop another phrase after it`);
+        this.setTooltip(
+          `${phraseRow(kind)?.name ?? 'a'} phrase: right-click for more, or drop another phrase after it`,
+        );
       },
       saveExtraState() {
         return { tpl: this.tpl_, ...(this.look_ ? { look: this.look_ } : {}) };
@@ -267,7 +290,7 @@ window.pbSentence = (() => {
             const slot = Math.max(-1, ...tpl.filter((x) => x.slot !== undefined).map((x) => x.slot)) + 1;
             tpl.splice(i + 1, 0, { slot });
             this.setTemplate_(tpl);
-            const v2 = this.workspace.newBlock('sb_value');
+            const v2 = this.workspace.newBlock(T.value);
             v2.loadExtraState({ raw: '"…"' });
             v2.initSvg?.();
             v2.render?.();
@@ -287,7 +310,8 @@ window.pbSentence = (() => {
     };
   }
   const claimOptions = () => claims().map(([w]) => w);
-  for (const kind of Object.keys(HUE)) B.Blocks[`sb_${kind}`] = phraseDef(kind);
+  for (const b of drawing()) if (b.draws.phrase) B.Blocks[b.type] = phraseDef(b.draws.phrase);
+  B.Blocks[KEPT_AS_WORDS] = phraseDef('other');
 
   /** The quotes the grammar reads (a text, then any other value), as the program serves them. */
   const quotes = () => schema().quotes || [];
@@ -1032,7 +1056,7 @@ window.pbSentence = (() => {
     },
     refresh_() {
       const last = lastPhrase(this);
-      const opener = last && ['sb_if', 'sb_else', 'sb_within'].includes(last.type);
+      const opener = last && [T.if, T.else, T.within].includes(last.type);
       const nested = !!this.getInputTargetBlock('THEN');
       // The colon passes on what the line found or holds; steps nested under a plain action have
       // none (they run after it, inside its step).
@@ -1040,7 +1064,7 @@ window.pbSentence = (() => {
       const showThen = colon || nested || this.nest_;
       const typed = this.tail_ ?? '';
       let tail = typed;
-      if (colon && !/:\s*$/.test(typed)) tail = last?.type === 'sb_if' ? ' then:' : ':';
+      if (colon && !/:\s*$/.test(typed)) tail = last?.type === T.if ? ' then:' : ':';
       if (!colon && /:\s*$/.test(typed)) tail = typed.replace(/\s*(then\s*)?:\s*$/, '');
       this.tail_ = tail;
       this.setFieldValue(tail.trim(), 'TAIL');
@@ -1051,7 +1075,7 @@ window.pbSentence = (() => {
       // While a block is dragged other steps may open an L to take it; an empty one closes after.
       if (!showThen && this.getInput('THEN') && !nested && !this.workspace.isDragging?.())
         this.removeInput('THEN');
-      this.ghostElse_(last?.type === 'sb_if' && colon);
+      this.ghostElse_(last?.type === T.if && colon);
       this.foldMark_();
       decorate(this);
       // Under the hood (human mode reaches past what a person sees): a light bluish outline and why.
@@ -1068,7 +1092,7 @@ window.pbSentence = (() => {
     /** The faint "+ else" at the foot of an if's C: a click adds the else line beneath. */
     ghostElse_(show) {
       const next = this.getNextBlock();
-      const hasElse = isLine(next) && next.getInputTargetBlock('P0')?.type === 'sb_else';
+      const hasElse = isLine(next) && next.getInputTargetBlock('P0')?.type === T.else;
       const want = show && !hasElse;
       if (want && !this.getInput('GHOST')) {
         this.appendDummyInput('GHOST').appendField(
@@ -1168,7 +1192,7 @@ window.pbSentence = (() => {
   function operandBlock(ws, piece) {
     if (piece.t === 'query') {
       const q = piece.q;
-      const b = newBlock(ws, 'sb_query');
+      const b = newBlock(ws, T.query);
       b.loadExtraState({
         parts: q.parts,
         head: q.parts
@@ -1188,7 +1212,7 @@ window.pbSentence = (() => {
       });
       return b;
     }
-    const b = newBlock(ws, 'sb_value');
+    const b = newBlock(ws, T.value);
     b.loadExtraState({ raw: piece.text });
     return b;
   }
@@ -1214,7 +1238,7 @@ window.pbSentence = (() => {
       });
   }
   function phraseBlock(ws, ph) {
-    const b = newBlock(ws, `sb_${ph.kind}`);
+    const b = newBlock(ws, phraseType(ph.kind));
     b.loadExtraState({ tpl: templateOf(ph.pieces), build: ph.pieces, look: ph.look });
     return b;
   }
@@ -1239,9 +1263,9 @@ window.pbSentence = (() => {
   }
   /** The join a new phrase gets after the one before it. */
   function defaultJoin(prev) {
-    if (prev?.type === 'sb_if') return ' then ';
-    if (prev?.type === 'sb_else') return ' ';
-    if (prev?.type === 'sb_within') return ', ';
+    if (prev?.type === T.if) return ' then ';
+    if (prev?.type === T.else) return ' ';
+    if (prev?.type === T.within) return ', ';
     return ', then ';
   }
   function render(b) {
@@ -1256,8 +1280,8 @@ window.pbSentence = (() => {
   function foldQueries(root) {
     for (const d of root.getDescendants(false))
       if (
-        d.type === 'sb_query' &&
-        d.getParent()?.type !== 'sb_query' &&
+        d.type === T.query &&
+        d.getParent()?.type !== T.query &&
         (d.filters_.length || queryText(d).length > LONG)
       )
         d.setCollapsed(true);
@@ -1273,9 +1297,9 @@ window.pbSentence = (() => {
       for (const d of line.getDescendants(false))
         if (
           d !== q &&
-          d.type === 'sb_query' &&
+          d.type === T.query &&
           !d.isCollapsed() &&
-          d.getParent()?.type !== 'sb_query' &&
+          d.getParent()?.type !== T.query &&
           !q.getDescendants(false).includes(d) &&
           !d.getDescendants(false).includes(q)
         )
@@ -1337,7 +1361,7 @@ window.pbSentence = (() => {
       const i = text.indexOf(from);
       return i < 0 ? null : text.slice(0, i) + to + text.slice(i + from.length);
     };
-    if (block.type === 'sb_query') {
+    if (block.type === T.query) {
       const now = queryText(block);
       for (const [label, next] of queryOffers(block)) {
         const cand = swap(now, next);
@@ -1350,7 +1374,7 @@ window.pbSentence = (() => {
         if (x.slot !== undefined) return;
         const list = x.joint
           ? claimOptions()
-          : i === 0 && block.type === 'sb_do'
+          : i === 0 && block.type === T.do
             ? VERBS().map((v) => `${v} `)
             : [];
         for (const w of list) {
@@ -1425,7 +1449,7 @@ window.pbSentence = (() => {
   }
   /** A line's outer queries, in order (to open the same one again after the line is laid out anew). */
   const queriesOf = (line) =>
-    line.getDescendants(true).filter((d) => d.type === 'sb_query' && d.getParent()?.type !== 'sb_query');
+    line.getDescendants(true).filter((d) => d.type === T.query && d.getParent()?.type !== T.query);
   async function reopen(line, at) {
     const q = queriesOf(line)[at];
     if (q) zoom(q);
@@ -1472,8 +1496,8 @@ window.pbSentence = (() => {
     const ws = line.workspace;
     B.Events.setGroup(true);
     try {
-      const e = newBlock(ws, 'pb_line');
-      const el = newBlock(ws, 'sb_else');
+      const e = newBlock(ws, T.line);
+      const el = newBlock(ws, T.else);
       el.loadExtraState({ tpl: [{ text: 'else' }] });
       e.loadExtraState({ lead: '', tail: ':', colon: true, joins: [] });
       e.getInput('P0').connection.connect(el.outputConnection);
@@ -1495,7 +1519,7 @@ window.pbSentence = (() => {
     const xy = b.getRelativeToSurfaceXY();
     B.Events.setGroup(true);
     try {
-      const line = newBlock(ws, 'pb_line');
+      const line = newBlock(ws, T.line);
       setData(line, { sentence: '' });
       line.initSvg?.();
       line.render?.();
@@ -1543,7 +1567,7 @@ window.pbSentence = (() => {
       `sb_q_${label}`,
       `Add ${label}`,
       (b) =>
-        b?.type === 'sb_query' &&
+        b?.type === T.query &&
         !b.isCollapsed() &&
         queryOffers(b).some(([l]) => l === label) &&
         (b.refusals_?.MENU?.[label] ? 'disabled' : true),
@@ -1553,7 +1577,7 @@ window.pbSentence = (() => {
   add(
     'sb_q_filter',
     'Add a part: with, in, near … ▸',
-    (b) => b?.type === 'sb_query' && !b.isCollapsed(),
+    (b) => b?.type === T.query && !b.isCollapsed(),
     (b) => openFilterMenu(b),
     -2,
   );
@@ -1567,14 +1591,14 @@ window.pbSentence = (() => {
   add(
     'sb_q_take',
     (b) => `Take off "${b.getFieldValue?.(`FW${b.filters_.length - 1}`)?.trim() ?? ''} …"`,
-    (b) => b?.type === 'sb_query' && b.filters_?.length > 0 && !b.isCollapsed(),
+    (b) => b?.type === T.query && b.filters_?.length > 0 && !b.isCollapsed(),
     (b) => takeOff(b, b.filters_.length - 1),
     -1,
   );
   add(
     'sb_q_fold',
     (b) => (b.isCollapsed() ? 'Open it' : 'Fold it into one pill'),
-    (b) => b?.type === 'sb_query',
+    (b) => b?.type === T.query,
     (b) => (b.isCollapsed() ? zoom(b) : b.setCollapsed(true)),
     -4,
   );
@@ -1582,7 +1606,7 @@ window.pbSentence = (() => {
   add(
     'sb_v_ref',
     (b) => (b.kind_ === 'ref' ? 'Put it in a text, to add words around it' : 'Insert a reference'),
-    (b) => b?.type === 'sb_value',
+    (b) => b?.type === T.value,
     (b) => {
       if (b.kind_ === 'ref') {
         const name = b.liveSegs_()[0].v;
@@ -1594,7 +1618,7 @@ window.pbSentence = (() => {
   );
   // The value picker on each reference chip (up to four): the data tree, layers, defaults, kinds.
   const refAt = (b, n) =>
-    b?.type === 'sb_value' && !b.isInFlyout
+    b?.type === T.value && !b.isInFlyout
       ? b.cut_?.segs.map((x, i) => [x, i]).filter(([x]) => x.t === 'ref')[n]
       : undefined;
   for (let n = 0; n < 4; n++)
@@ -1609,14 +1633,14 @@ window.pbSentence = (() => {
   add(
     'sb_v_words',
     'Add words after it',
-    (b) => b?.type === 'sb_value' && b.kind_ === 'text' && b.cut_?.segs.at(-1)?.t === 'ref',
+    (b) => b?.type === T.value && b.kind_ === 'text' && b.cut_?.segs.at(-1)?.t === 'ref',
     (b) => b.addText_(),
     -3,
   );
   add(
     'sb_v_make_ref',
     'Make it a reference',
-    (b) => b?.type === 'sb_value' && b.kind_ !== 'ref',
+    (b) => b?.type === T.value && b.kind_ !== 'ref',
     (b) => {
       b.setValue_('{{name}}');
       b.editLast_('R');
@@ -1627,9 +1651,7 @@ window.pbSentence = (() => {
     'sb_line_colon',
     (b) => (b.colon_ || b.nest_ ? 'Nest no steps under it' : 'Nest steps under it'),
     (b) =>
-      isLine(b) &&
-      !b.getInputTargetBlock('THEN') &&
-      !['sb_if', 'sb_else', 'sb_within'].includes(lastPhrase(b)?.type),
+      isLine(b) && !b.getInputTargetBlock('THEN') && ![T.if, T.else, T.within].includes(lastPhrase(b)?.type),
     async (b) => {
       if (b.colon_ || b.nest_) {
         b.colon_ = false;
@@ -1652,8 +1674,8 @@ window.pbSentence = (() => {
     'Add an else below',
     (b) =>
       isLine(b) &&
-      lastPhrase(b)?.type === 'sb_if' &&
-      !(isLine(b.getNextBlock()) && b.getNextBlock().getInputTargetBlock('P0')?.type === 'sb_else'),
+      lastPhrase(b)?.type === T.if &&
+      !(isLine(b.getNextBlock()) && b.getNextBlock().getInputTargetBlock('P0')?.type === T.else),
     (b) => addElse(b),
     -3,
   );
@@ -1865,7 +1887,7 @@ window.pbSentence = (() => {
       person switched away from opens again as it was left, edits included. */
   function operandPieces(b) {
     if (!b) return { t: 'value', text: '"…"' };
-    if (b.type === 'sb_value') return { t: 'value', text: b.value_() };
+    if (b.type === T.value) return { t: 'value', text: b.value_() };
     const f = (n) => (b.getField(n) ? b.getFieldValue(n) : undefined);
     const q = { parts: b.parts_, filters: [] };
     if (b.parts_) {
@@ -1908,11 +1930,11 @@ window.pbSentence = (() => {
   /** Make a line block from a sentence (the add-step picker, the scratch area, the gallery). */
   async function lineFromText(ws, text) {
     const [r] = await call('sentence.read', { lines: [text] });
-    const line = newBlock(ws, 'pb_line');
+    const line = newBlock(ws, T.line);
     setData(line, { sentence: '' });
     if (r.ok) buildLine(line, r.pieces);
     else {
-      const o = newBlock(ws, 'sb_other');
+      const o = newBlock(ws, KEPT_AS_WORDS);
       o.loadExtraState({ tpl: [{ text }] });
       line.getInput('P0').connection.connect(o.outputConnection);
     }
@@ -1935,7 +1957,7 @@ window.pbSentence = (() => {
     const query = queryText(q);
     const ph = q.getParent();
     let claim;
-    if (ph?.type === 'sb_check') {
+    if (ph?.type === T.check) {
       const t = phraseText(ph);
       const at = t.indexOf(query);
       if (at >= 0) claim = t.slice(at + query.length).trim() || undefined;
@@ -1963,10 +1985,10 @@ window.pbSentence = (() => {
     ws.getParentSvg().addEventListener('dblclick', (e) => {
       const g = e.target.closest?.('g.blocklyDraggable[data-id]');
       const b = g && ws.getBlockById(g.getAttribute('data-id'));
-      if (!b || b.isInFlyout || !(isPhrase(b) || isLine(b) || b.type === 'sb_query')) return;
+      if (!b || b.isInFlyout || !(isPhrase(b) || isLine(b) || b.type === T.query)) return;
       e.stopPropagation();
       if (b.isCollapsed()) {
-        if (b.type === 'sb_query') zoom(b);
+        if (b.type === T.query) zoom(b);
         else b.setCollapsed(false);
       } else b.setCollapsed(true);
     });
@@ -1992,12 +2014,12 @@ window.pbSentence = (() => {
       }
       if (e.type === B.Events.CLICK && e.blockId) {
         const b = ws.getBlockById(e.blockId);
-        if (b?.type === 'sb_query' && !b.isInFlyout) queryView(b);
-        if (b?.type === 'sb_query' && b.isCollapsed()) zoom(b);
+        if (b?.type === T.query && !b.isInFlyout) queryView(b);
+        if (b?.type === T.query && b.isCollapsed()) zoom(b);
       }
       if (e.type === B.Events.SELECTED && e.newElementId) {
         const b = ws.getBlockById(e.newElementId);
-        if (b && (b.type === 'sb_query' || isPhrase(b))) askAbout(b);
+        if (b && (b.type === T.query || isPhrase(b))) askAbout(b);
       }
     });
   }
@@ -2016,14 +2038,14 @@ window.pbSentence = (() => {
   ];
   /** The serialized form of pieces (Blockly's JSON), for the toolbox and anything else that appends blocks. */
   function operandJson(p) {
-    if (p.t !== 'query') return { type: 'sb_value', extraState: { raw: p.text } };
+    if (p.t !== 'query') return { type: T.value, extraState: { raw: p.text } };
     const q = p.q;
     const inputs = {};
     q.filters.forEach((f, k) => {
       if (f.obj && !(f.obj.t === 'value' && !f.obj.text)) inputs[`F${k}`] = { block: operandJson(f.obj) };
     });
     return {
-      type: 'sb_query',
+      type: T.query,
       extraState: {
         parts: q.parts,
         head: q.parts
@@ -2047,7 +2069,7 @@ window.pbSentence = (() => {
     for (const [k, p] of ph.pieces.filter((x) => x.t !== 'word').entries())
       inputs[`X${k}`] = { block: operandJson(p) };
     return {
-      type: `sb_${ph.kind}`,
+      type: phraseType(ph.kind),
       extraState: { tpl: templateOf(ph.pieces), ...(ph.look ? { look: ph.look } : {}) },
       inputs,
     };
@@ -2056,7 +2078,7 @@ window.pbSentence = (() => {
     const inputs = {};
     for (const [k, ph] of pieces.phrases.entries()) inputs[`P${k}`] = { block: phraseJson(ph) };
     return {
-      type: 'pb_line',
+      type: T.line,
       extraState: {
         lead: pieces.lead,
         tail: pieces.tail,
@@ -2082,9 +2104,12 @@ window.pbSentence = (() => {
       else if (k === 'query' || k === 'value' || k === 'ref')
         json = operandJson(ph[0].pieces.find((x) => (k === 'query' ? x.t === 'query' : x.t === 'value')));
       else json = phraseJson(k === 'else' ? ph.find((x) => x.kind === 'else') : ph[0]);
-      // Keyed by block type: the step is pb_line, the others sb_<kind>; a value and a reference are
-      // two tools of the one value block.
-      const type = k === 'line' ? 'pb_line' : k === 'ref' ? 'sb_value' : `sb_${k}`;
+      // Keyed by the block that draws it, as the catalog says; a value and a reference are two tools
+      // of the one value block.
+      const type =
+        k === 'line' || k === 'query' || k === 'value' || k === 'ref'
+          ? drawnBy(k === 'ref' ? 'value' : k)
+          : phraseType(k);
       const entry = { kind: 'block', ...json };
       out[type] = out[type] ? [].concat(out[type], entry) : entry;
     });
