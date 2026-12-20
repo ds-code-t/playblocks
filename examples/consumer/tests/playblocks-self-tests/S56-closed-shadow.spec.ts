@@ -1,7 +1,7 @@
 // Obscured content: closed shadow roots are seen through DevTools,
 // and steps act inside them as a person would. Chromium only.
 import { expect } from '@playwright/test';
-import { pb, test } from 'playblocks';
+import { pb, profile, test } from 'playblocks';
 
 test('a widget behind a closed shadow root: type, click, a root inside a root', async ({ browserName }) => {
   test.skip(browserName !== 'chromium', 'DevTools reaches closed roots in Chromium only');
@@ -16,6 +16,8 @@ test('a widget behind a closed shadow root: type, click, a root inside a root', 
 
 test('text drawn on a canvas: found, read and clicked where it is drawn', async ({ browserName }) => {
   test.skip(browserName !== 'chromium', 'the same notes work elsewhere, but this demo runs in Chromium');
+  // Canvas text is off by default: this test says it may note what the page draws.
+  profile({ canvasText: true });
   await pb('navigate to the "Closed" Page');
   await pb('ensure the "Total 42" Text is visible');
   await pb('click the "Refresh" Text');
