@@ -264,6 +264,23 @@ export function controlValue(el: Element): string | undefined {
   return el.getAttribute('aria-valuenow') ?? undefined;
 }
 
+/** A label of a field draws a lone "*" before or after it, or in a part of it: the field is required. */
+function starredLabel(el: Element): boolean {
+  if (!/^(input|select|textarea)$/i.test(el.tagName)) return false;
+  const id = el.getAttribute('id');
+  const labels = [
+    ...(id ? [...el.ownerDocument.querySelectorAll(`label[for="${CSS_ESCAPE(id)}"]`)] : []),
+    ...(el.closest('label') ? [el.closest('label') as Element] : []),
+  ];
+  const star = (x: Element) =>
+    /^\s*\*\s*$/.test(x.getAttribute('data-pb-before') ?? '') ||
+    /^\s*\*\s*$/.test(x.getAttribute('data-pb-after') ?? '');
+  return labels.some((l) => [l, ...l.querySelectorAll('span, abbr, b')].some(star));
+}
+
+/** An id written into a CSS selector. */
+const CSS_ESCAPE = (s: string) => s.replace(/["\\]/g, '\\$&');
+
 /**
  * What the markup says of a node's states, noted as the snapshot is taken, each by its word in the
  * grammar: the state table's snapshot rules read them (src/element-types/states.ts).
@@ -278,7 +295,12 @@ export function statesOf(el: Element, role: string): string[] {
   // Not ticked is noted where it can be ticked: it says so itself, or it is a control whose value
   // is its tick (the types that say so).
   if (checked) s.push('checked');
-  else if (el.hasAttribute('aria-checked') || rolesOfTypes('value:checked').has(role)) s.push('unchecked');
+  // A box that is partly ticked is neither.
+  else if (
+    attr('aria-checked') !== 'mixed' &&
+    (el.hasAttribute('aria-checked') || rolesOfTypes('value:checked').has(role))
+  )
+    s.push('unchecked');
   if (el.hasAttribute('disabled') || attr('aria-disabled') === 'true' || el.closest('fieldset[disabled]'))
     s.push('disabled');
   if (el.hasAttribute('selected') || attr('aria-selected') === 'true') s.push('selected');
@@ -286,11 +308,11 @@ export function statesOf(el: Element, role: string): string[] {
   if (exp === 'true' || (el.tagName.toLowerCase() === 'details' && el.hasAttribute('open')))
     s.push('expanded');
   else if (exp === 'false' || el.tagName.toLowerCase() === 'details') s.push('collapsed');
-  if (el.hasAttribute('required') || attr('aria-required') === 'true') s.push('required');
+  if (el.hasAttribute('required') || attr('aria-required') === 'true' || starredLabel(el)) s.push('required');
   if (el.hasAttribute('readonly') || attr('aria-readonly') === 'true') s.push('read-only');
   // The states of src/element-types/states.ts, the same on every surface's markup.
   if (el.closest('[inert]')) s.push('inert');
-  if (attr('aria-invalid') === 'true') s.push('invalid');
+  if (attr('aria-invalid') === 'true' || el.hasAttribute(ATTR.userInvalid)) s.push('invalid');
   if (el.closest('[aria-busy="true"]')) s.push('busy');
   if (attr('aria-pressed') === 'true') s.push('pressed');
   else if (attr('aria-pressed') === 'false') s.push('unpressed');

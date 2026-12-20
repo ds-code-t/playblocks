@@ -105,6 +105,8 @@ interface DomSnapOptions {
   /** Backend ids of the top-layer elements, and of the focused element, when known. */
   topLayer?: Set<number>;
   focused?: number;
+  /** Backend ids of the fields a person left invalid (`:user-invalid`), read from outside. */
+  userInvalid?: Set<number>;
   /** Average colours of background images behind text, by backend id ("r,g,b"). */
   imageBg?: Map<number, string>;
   /** Selectors from the page's style sheets that show content on hover. */
@@ -328,6 +330,31 @@ export async function focusedNode(
     }
   } catch {
     return undefined;
+  }
+}
+
+/**
+ * The fields a person has left invalid (`:user-invalid`: edited, and failing the field's own
+ * rules), by backend id: the browser matches the selector, from outside, with no script in the page.
+ */
+export async function userInvalidNodes(cdp: CDPSession): Promise<Set<number>> {
+  try {
+    await cdp.send('DOM.enable');
+    const { root } = (await cdp.send('DOM.getDocument', { depth: 0 })) as { root: { nodeId: number } };
+    const { nodeIds } = (await cdp.send('DOM.querySelectorAll', {
+      nodeId: root.nodeId,
+      selector: ':user-invalid',
+    })) as { nodeIds: number[] };
+    const ids = await Promise.all(
+      nodeIds.map(
+        async (nodeId) =>
+          ((await cdp.send('DOM.describeNode', { nodeId })) as { node: { backendNodeId: number } }).node
+            .backendNodeId,
+      ),
+    );
+    return new Set(ids);
+  } catch {
+    return new Set();
   }
 }
 
@@ -1021,6 +1048,7 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
           }
         }
         if (opts.focused !== undefined && opts.focused === el.backend) parts.push(' data-pb-focused="1"');
+        if (opts.userInvalid?.has(el.backend)) parts.push(' data-pb-user-invalid="1"');
         if (tag === 'iframe' || tag === 'frame') parts.push(` data-pb-frame="${ref}"`);
         if (tag === 'html') {
           const pw = d.contentWidth !== undefined ? d.contentWidth / scale : dvw;

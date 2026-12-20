@@ -71,6 +71,8 @@ const ON_STEP: readonly StateSubject[] = ['step'];
 
 /** The roles a field has, for asking whether one may be left empty. */
 const FIELD_ROLES = /^(textbox|searchbox|combobox|spinbutton|listbox|checkbox|radio)$/;
+/** The roles of what takes typing. */
+const TYPED_ROLES = /^(textbox|searchbox|combobox|spinbutton)$/;
 
 /** How each of the grammar's states shows. */
 export const STATE_TABLE: Record<string, StateRow> = {
@@ -85,8 +87,12 @@ export const STATE_TABLE: Record<string, StateRow> = {
     filter: (el) => (el as HTMLInputElement).checked === true || el.getAttribute('aria-checked') === 'true',
     snapshot: (n) => n.states.includes('checked'),
   },
+  // Asked of what can be ticked: a box, a radio button, a switch, or what says it is ticked or not.
   unchecked: {
     filter: (el) =>
+      el.matches(
+        'input[type=checkbox], input[type=radio], [aria-checked], [role=checkbox], [role=radio], [role=switch]',
+      ) &&
       !(
         (el as HTMLInputElement).checked === true ||
         el.getAttribute('aria-checked') === 'true' ||
@@ -127,7 +133,7 @@ export const STATE_TABLE: Record<string, StateRow> = {
       (el.tagName === 'DETAILS' && !el.hasAttribute('open')) ||
       el.hasAttribute('data-minimized') ||
       el.getAttribute('data-state') === 'minimized',
-    snapshot: (n) => n.states.includes('minimized'),
+    snapshot: (n) => n.states.includes('minimized') || (n.tag === 'details' && !n.el.hasAttribute('open')),
   },
   maximized: {
     filter: (el) =>
@@ -158,17 +164,33 @@ export const STATE_TABLE: Record<string, StateRow> = {
       ),
     snapshot: (n) => n.states.includes('required'),
   },
+  // Asked of a field.
   optional: {
-    filter: (el) => !(el as HTMLInputElement).required && el.getAttribute('aria-required') !== 'true',
+    filter: (el, p) =>
+      el.matches(
+        'input:not([type=hidden], [type=button], [type=submit], [type=reset], [type=image], [type=range], [type=color], [type=file]), select, textarea, [role=textbox], [role=searchbox], [role=combobox], [role=spinbutton], [role=listbox], [role=checkbox], [role=radio]',
+      ) &&
+      !(el as HTMLInputElement).required &&
+      el.getAttribute('aria-required') !== 'true' &&
+      ![...((el as HTMLInputElement).labels ?? [])].some((l) =>
+        [l, ...l.querySelectorAll('span, abbr, b')].some((x) => {
+          const d = p.pseudo(x);
+          return /^\s*\*\s*$/.test(d.before) || /^\s*\*\s*$/.test(d.after);
+        }),
+      ),
     snapshot: (n) => !n.states.includes('required') && FIELD_ROLES.test(n.role),
   },
   focused: {
     filter: (el, p) => el === p.active(el.ownerDocument),
     snapshot: (n) => n.el.hasAttribute('data-pb-focused'),
   },
+  // Asked of what takes typing.
   editable: {
     filter: (el, p) => p.editable(el),
-    snapshot: (n) => !n.states.includes('disabled') && !n.states.includes('read-only'),
+    snapshot: (n) =>
+      (TYPED_ROLES.test(n.role) || n.tag === 'select') &&
+      !n.states.includes('disabled') &&
+      !n.states.includes('read-only'),
   },
   'read-only': { filter: (el, p) => p.readOnly(el), snapshot: (n) => n.states.includes('read-only') },
   // A value is empty or blank too (`valueState` in src/lexicon/evaluate.ts tells it there).
@@ -176,8 +198,18 @@ export const STATE_TABLE: Record<string, StateRow> = {
   filled: { filter: (el, p) => p.filled(el), snapshot: (n) => !!n.value || !!n.text.trim() },
   blank: {
     of: ON_BOTH,
-    filter: (el) =>
-      !String((el as HTMLInputElement).value ?? (el as HTMLElement).innerText ?? el.textContent ?? '').trim(),
+    // A field holds its value; a box that is ticked, a button or anything else its text.
+    filter: (el) => {
+      const t = el.tagName;
+      const own =
+        (t === 'INPUT' &&
+          !/^(checkbox|radio|submit|button|reset|image|hidden)$/i.test((el as HTMLInputElement).type)) ||
+        t === 'TEXTAREA' ||
+        t === 'SELECT';
+      return !String(
+        own ? (el as HTMLInputElement).value : ((el as HTMLElement).innerText ?? el.textContent ?? ''),
+      ).trim();
+    },
     snapshot: (n) => !(n.value ?? n.text).trim(),
   },
   invalid: {

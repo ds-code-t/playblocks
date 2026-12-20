@@ -193,6 +193,8 @@ export const ATTR = {
   hash: 'data-pb-hash',
   value: 'data-pb-value',
   checked: 'data-pb-checked',
+  /** A field a person left invalid (the browser's `:user-invalid`). */
+  userInvalid: 'data-pb-user-invalid',
   src: 'data-pb-src',
   from: 'data-pb-from',
   suspect: 'data-pb-suspect',

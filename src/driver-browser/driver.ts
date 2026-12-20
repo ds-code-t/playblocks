@@ -32,6 +32,7 @@ import {
   readDomTree,
   topLayerOf,
   useParser,
+  userInvalidNodes,
 } from './domsnap.ts';
 import {
   type NestedFrame,
@@ -201,6 +202,7 @@ export class BrowserDriver implements Driver {
       scale = px;
       const topLayer = await topLayerOf(cdp);
       const focused = await focusedNode(cdp, reply, recipe.closedRoots);
+      const userInvalid = await userInvalidNodes(cdp);
       const sheetTexts = await styleSheetsOf(cdp).catch(() => []);
       const hoverRules = hoverRulesOfSheets(sheetTexts);
       sheets = documentSheets(reply, sheetTexts);
@@ -241,6 +243,7 @@ export class BrowserDriver implements Driver {
         px,
         topLayer,
         focused,
+        userInvalid,
         hoverRules,
         imageBg,
       });
@@ -322,6 +325,7 @@ export class BrowserDriver implements Driver {
           viewport: { width: owner.inner.w, height: owner.inner.h },
           px: scale,
           focused: await focusedNode(fcdp, reply, recipe.closedRoots),
+          userInvalid: await userInvalidNodes(fcdp),
           prefix,
           offset: { x: owner.inner.x, y: owner.inner.y },
         });

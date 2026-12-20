@@ -296,9 +296,11 @@ function engineSource(): string {
   function deepActive(doc) { let a = doc.activeElement; while (a && a.shadowRoot && a.shadowRoot.activeElement) a = a.shadowRoot.activeElement; return a; }
   function isDisabled(el) { return (typeof el.matches === 'function' && el.matches(':disabled')) || !!el.closest('[aria-disabled="true"]'); }
   function isReadOnly(el) { return el.readOnly === true || el.getAttribute('aria-readonly') === 'true'; }
+  // A field holds its value; a box that is ticked, a button or anything else holds its text.
   function isFilled(el) {
-    const v = el.value;
-    return typeof v === 'string' && el.tagName !== 'BUTTON' && el.tagName !== 'LI' && el.tagName !== 'OPTION' ? v !== '' : !!(el.textContent || '').trim();
+    const t = el.tagName;
+    const own = (t === 'INPUT' && !/^(checkbox|radio|submit|button|reset|image|hidden)$/i.test(el.type)) || t === 'TEXTAREA' || t === 'SELECT';
+    return own ? el.value !== '' : !!(el.textContent || '').trim();
   }
   function isEditable(el) {
     if (isDisabled(el) || isReadOnly(el)) return false;
