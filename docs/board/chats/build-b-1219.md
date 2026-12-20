@@ -3,7 +3,7 @@
 status: active
 purpose: Build lane B (the capture): phases 4d, 5a, 5b, 5c (4a, 4b, 4c are on main)
 started: 2026-12-20T01:46:37Z
-last seen: 2026-12-20T02:30:53Z
+last seen: 2026-12-20T02:46:26Z
 inbox mark: 2026-12-20T01:46:37Z
 
 ## Log
@@ -30,3 +30,4 @@ inbox mark: 2026-12-20T01:46:37Z
 - 2026-12-20T02:11:09Z released phase-4d-canvas-text: pushed 99c6d9d: canvas text off by default, switched on by canvasText at the level page
 - 2026-12-20T02:20:55Z 5a builder running
 - 2026-12-20T02:30:53Z 5a builder rebasing over 4c
+- 2026-12-20T02:46:26Z released phase-5a-one-stored-tree: pushed a7d51fb: a page is kept only as a frame, drawn from outside; the frozen page and the complete copy as a second format are gone
