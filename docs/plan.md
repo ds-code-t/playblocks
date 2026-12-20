@@ -30,7 +30,7 @@ Every lane works the same way:
 
 Lane B's level (4c) is born as one row of the settings table (`src/settings/table.ts`; the module's README says what a row holds and what reads it): the row is the only place the setting is stated.
 
-Phase 6, the one runner, can start now: lane B's phase 5 and lane A's one reader (3b) are built. A chat of its own builds it. It starts by writing the design as a page in `docs/review` (what a verb's definition holds, the adapters' surface, the order of 6a to 6c, what each step deletes), posts it on the board, and builds it; Dan reads the page when he is back and may redirect. Phase 7 (views as components), which follows phase 5, can start too and may run beside phase 6.
+Phase 6, the one runner, is being built by its own chat from its design, `docs/review/2026-12-19-one-runner-design.md` (what a verb's definition holds, the surface and its two adapters, the order of 6a to 6c and what each deletes); Dan reads the page when he is back and may redirect. Its judgment calls are in `docs/open-items.md`. Phase 7 (views as components), which follows phase 5, can start too and may run beside phase 6.
 
 What phase 0 found and left for the lanes is in `docs/open-items.md` under "Bugs" and "Locked, to build".
 
