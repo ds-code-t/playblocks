@@ -1,9 +1,9 @@
 # Chat "build-c-1219"
 
-status: active
+status: ended
 purpose: Lane C, the tables: phases 2c, 2d, then 8 of the build roadmap (2a and 2b are on main)
 started: 2026-12-19T06:49:50Z
-last seen: 2026-12-20T01:54:07Z
+last seen: 2026-12-20T01:54:09Z
 inbox mark: 2026-12-19T07:55:48Z
 
 ## Log
@@ -35,3 +35,4 @@ inbox mark: 2026-12-19T07:55:48Z
 - 2026-12-19T08:01:49Z claimed phase-8-phrases-from-examples
 - 2026-12-20T01:43:17Z released phase-8-phrases-from-examples: Pushed: phrases, the add-step picker and the coverage map read each template's and word's own example; PHRASES deleted (only its readers touched in lane A's files, as agreed)
 - 2026-12-20T01:54:07Z released phase-2c-table-of-structures: Not on main: the work is on branch lane-c-2c (rebased on main at 39df0f3), npm run check fails two tests there (agentguide: the guide names pb_line as a tool; defs.tree: wb.blocks no longer finds the block that holds a verb). The next lane C chat finishes and pushes it.
+- 2026-12-20T01:54:09Z ended: Lane C: on main 2a, 2b, 2d and from phase 8 the operation lists, guide/tools.md, phrases and the coverage map. 2c is on branch lane-c-2c with two failing tests; left: finish 2c, then the guide's grammar chapter and the gallery.
