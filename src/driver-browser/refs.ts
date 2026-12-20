@@ -3,7 +3,9 @@
 // (`n812`, `f812n35`), so the same element has the same ref in every capture while it lives. A
 // frame's prefix is `f` and its <iframe> element's own number, after the prefix of the process that
 // holds the <iframe>; an out-of-process frame's prefix also names its process, whose ids repeat the
-// top page's. The walker numbers its refs in the page and keeps them there.
+// top page's. The walker numbers its refs in the page and keeps them there. A capture's refs hold
+// in the main frame's document it read (`documentOf`): once the page shows another document, they
+// name nothing.
 //
 // - refOf: the ref of an element a step holds, read without writing anything into the page.
 // - publishRefs: the Workbench's in-page tools (overlay placements, pointing, recording) look refs
@@ -76,6 +78,19 @@ async function tree(cdp: CDPSession): Promise<CdpNode> {
   } finally {
     await cdp.send('DOM.disable').catch(() => {});
   }
+}
+
+/**
+ * The document the page's main frame shows, read from outside (DevTools' loader id, new for each
+ * document the frame loads and the same through a change of address within it). A navigation to
+ * another document may start the renderer's backend ids again, so a ref is good only in the
+ * document its capture read.
+ */
+export async function documentOf(cdp: CDPSession): Promise<string | undefined> {
+  const { frameTree } = (await cdp.send('Page.getFrameTree').catch(() => ({ frameTree: undefined }))) as {
+    frameTree?: { frame: { loaderId?: string } };
+  };
+  return frameTree?.frame.loaderId;
 }
 
 /** A DOMSnapshot capture's ref of an element: the prefix of the frames it is in, then its backend id. */

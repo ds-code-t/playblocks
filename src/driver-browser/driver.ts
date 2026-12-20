@@ -13,7 +13,7 @@ import {
 } from '../driver/index.ts';
 import { mayRun, PbError, type Reach } from '../registry/index.ts';
 import { exposeClosedRoots } from './closed.ts';
-import { backendOf, framePrefix, processOf, publishRefs, refOf } from './refs.ts';
+import { backendOf, documentOf, framePrefix, processOf, publishRefs, refOf } from './refs.ts';
 import { type Image, decodePng } from '../select/index.ts';
 import { kept, outside, screenScale } from './session.ts';
 import { shot } from './shot.ts';
@@ -78,6 +78,11 @@ export class BrowserDriver implements Driver {
   #frames = new Map<string, Frame>();
   /** The refs of the last capture, when it was built from DOMSnapshot (each names its live element). */
   #refs?: Set<string>;
+  /**
+   * The main frame's document the last DOMSnapshot capture read. Once the page shows another, the
+   * capture's refs are forgotten: the renderer may number its elements again from the start.
+   */
+  #document?: string;
   /** How the last snapshot was built. */
   lastBase?: BaseChoice;
   /** The style sheets the last capture's page applies, as text, in order (for a frame's drawing). */
@@ -144,6 +149,8 @@ export class BrowserDriver implements Driver {
     let axMs = 0;
     let oopCount = 0;
     let scale = 1;
+    // Read before the tree, so a navigation during the capture forgets its refs.
+    const shown = await documentOf(cdp);
     try {
       const reply = await captureDomSnapshot(cdp);
       // The window in CSS pixels, and the screen's pixels for one of them: both from outside.
@@ -303,6 +310,7 @@ export class BrowserDriver implements Driver {
       }
     }
     this.#refs = refs;
+    this.#document = shown;
     if (recipe.picture) {
       const t = performance.now();
       screenshot = await shot(page, { scale: 'css', type: 'jpeg', quality: 70, timeout: 3000 })
@@ -345,6 +353,7 @@ export class BrowserDriver implements Driver {
   /** The in-page walker (src/driver/capture.ts): print emulation, and browsers without DevTools. */
   async #fromWalker(recipe: Recipe): Promise<SnapshotFile> {
     this.#refs = undefined;
+    this.#document = undefined;
     const page = this.page;
     const main = page.mainFrame();
     this.#frames = new Map([['', main]]);
@@ -497,7 +506,7 @@ export class BrowserDriver implements Driver {
 
   /** The live element for a ref from the latest snapshot. */
   async handle(ref: string): Promise<ElementHandle<Element>> {
-    if (this.#refs) return this.#handleByBackend(ref);
+    if (this.#refs) return this.#handleByBackend(ref, await this.#liveRefs());
     const m = /^(f\d+)?n\d+$/.exec(ref);
     const frame = this.#frames.get(m?.[1] ?? '');
     if (!m || !frame)
@@ -527,9 +536,14 @@ export class BrowserDriver implements Driver {
    * the walker holds them), and read back from whichever frame of that process has it. Only when an
    * action needs it.
    */
-  async #handleByBackend(ref: string): Promise<ElementHandle<Element>> {
+  async #handleByBackend(ref: string, refs: Set<string>): Promise<ElementHandle<Element>> {
     const id = backendOf(ref);
-    if (id === undefined || !this.#refs?.has(ref))
+    if (!refs.size && this.#refs?.has(ref))
+      throw new PbError('E_STALE_REF', `ref "${ref}" is from another document than the one the page shows`, {
+        possibleCause:
+          'the page may have gone to another page since the snapshot (a new snapshot gives current refs)',
+      });
+    if (id === undefined || !refs.has(ref))
       throw new PbError('E_STALE_REF', `unknown ref "${ref}"`, {
         possibleCause: 'the ref may be from an earlier snapshot (a new snapshot gives current refs)',
       });
@@ -580,19 +594,36 @@ export class BrowserDriver implements Driver {
    * walker capture, or by its backend id through DevTools after a DOMSnapshot one (nothing written).
    */
   async refOf(handle: ElementHandle): Promise<string | undefined> {
-    if (this.#refs) return refOf(this.page, handle, this.#refs, this.#frames).catch(() => undefined);
+    if (this.#refs)
+      return refOf(this.page, handle, await this.#liveRefs(), this.#frames).catch(() => undefined);
     return handle
       .evaluate((e, key) => (window as any)[Symbol.for(key)]?.byEl.get(e) as string | undefined, REFS)
       .catch(() => undefined);
   }
 
   /**
-   * The live element behind each ref of the last DOMSnapshot capture: the ref itself, which is made
-   * from it (its backend node id, with the prefix that names its process).
+   * The last DOMSnapshot capture's refs while the page still shows the document it read; none once
+   * it shows another (read from outside, one call), so an old ref never names an element of the new
+   * page.
+   */
+  async #liveRefs(): Promise<Set<string>> {
+    const refs = this.#refs ?? new Set<string>();
+    if (!refs.size || this.#document === undefined) return refs;
+    const cdp = await outside(this.page);
+    const now = cdp ? await documentOf(cdp) : undefined;
+    return now === undefined || now === this.#document ? refs : new Set();
+  }
+
+  /**
+   * The live element behind each ref of the last DOMSnapshot capture: the ref, which is made from it
+   * (its backend node id, with the prefix that names its process), in the document the capture read
+   * (`n35@<document>`), so an element of an earlier document is never taken for one of a later
+   * document that reuses its number.
    */
   liveOf(): ((ref: string) => string | undefined) | undefined {
     const refs = this.#refs;
-    return refs ? (ref) => (refs.has(ref) ? ref : undefined) : undefined;
+    const doc = this.#document;
+    return refs ? (ref) => (refs.has(ref) ? (doc ? `${ref}@${doc}` : ref) : undefined) : undefined;
   }
 
   /**
@@ -600,7 +631,7 @@ export class BrowserDriver implements Driver {
    * overlay, pointing, recording), as a walker capture leaves them. Only while one is open there.
    */
   async publishRefs(): Promise<number> {
-    return this.#refs ? publishRefs(this.page, this.#refs, this.#frames) : 0;
+    return this.#refs ? publishRefs(this.page, await this.#liveRefs(), this.#frames) : 0;
   }
 
   async act(ref: string, a: Action): Promise<void> {

@@ -60,7 +60,7 @@ test('a row added at the top and a scroll leave every untouched element its ref;
 
   // The ref from the first capture still acts on the same element, and reads back from it.
   const live = d.liveOf()!;
-  assert.equal(live(row.ref), row.ref);
+  assert.match(live(row.ref)!, new RegExp(`^${row.ref}@.`), 'the element, in the document the capture read');
   assert.equal(live(doomed.ref), undefined);
   const h = await d.handle(row.ref);
   assert.equal(await h.textContent(), 'Row 20');
@@ -122,4 +122,41 @@ test('a frame of another site keeps its refs, named by its <iframe>, and its ids
     ),
     'Inside',
   );
+});
+
+test('a ref names nothing once the page shows another document; a change of address within it keeps them', async (t) => {
+  const server = createServer((req, res) => {
+    res.setHeader('content-type', 'text/html');
+    res.end(
+      req.url === '/b'
+        ? '<h2>Other site</h2><p>One</p><p>Two</p><button>There</button>'
+        : '<h1>First site</h1><p>Alpha</p><button>Here</button>',
+    );
+  });
+  await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
+  t.after(() => server.close());
+  const port = (server.address() as AddressInfo).port;
+  const browser = await launch(['--site-per-process']);
+  t.after(() => browser.close());
+  const page = await browser.newPage({ viewport: { width: 800, height: 600 } });
+  await page.goto(`http://127.0.0.1:${port}/a`);
+  const d = new BrowserDriver(page);
+  const first = new Snapshot(await d.snapshot());
+  const here = byText(first, 'button', 'Here');
+  const was = d.liveOf()!(here.ref);
+
+  // Within the document: the address changes, the refs hold.
+  await page.evaluate(() => history.pushState({}, '', '/a#more'));
+  assert.equal(await (await d.handle(here.ref)).textContent(), 'Here');
+
+  // Another site: every ref of the first capture names nothing, whatever the new page numbers.
+  await page.goto(`http://localhost:${port}/b`);
+  await assert.rejects(d.handle(here.ref), /another document than/);
+  for (const n of first.nodes) await assert.rejects(d.handle(n.ref), /another document than/);
+  assert.equal(await d.publishRefs(), 0);
+  const second = new Snapshot(await d.snapshot());
+  const live = d.liveOf()!;
+  for (const n of second.nodes) assert.notEqual(live(n.ref), was, `${n.ref} is not the first page's button`);
+  assert.equal(await (await d.handle(byText(second, 'button', 'There').ref)).textContent(), 'There');
+  assert.equal(await d.refOf((await page.$('button'))!), byText(second, 'button', 'There').ref);
 });
