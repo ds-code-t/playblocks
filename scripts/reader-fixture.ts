@@ -12,7 +12,7 @@ import {
   captureDomSnapshot,
   focusedNode,
   hoverRulesOfSheets,
-  serializeDomSnapshot,
+  readDomTree,
   styleSheetsOf,
   topLayerOf,
   useParser,
@@ -41,7 +41,7 @@ try {
   );
   if (process.argv.includes('--markup')) {
     useParser(parseMarkup);
-    const r = serializeDomSnapshot(reply, {
+    const r = readDomTree(reply, {
       maxHits: RECIPES.step.hits,
       closedRoots: true,
       viewport,
@@ -49,7 +49,7 @@ try {
       focused,
       hoverRules,
     });
-    writeFileSync(join(dir, 'reader.markup.html'), r.html);
+    writeFileSync(join(dir, 'reader.markup.html'), r.write().html);
   }
 } finally {
   await browser.close();

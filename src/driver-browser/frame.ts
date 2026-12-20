@@ -10,6 +10,33 @@ import { assetName, type Drawing, type SnapshotFile } from '../snapshot/index.ts
 import { outside } from './session.ts';
 import { shot } from './shot.ts';
 
+/** The attributes that may name an address a drawing shows (a picture, a font, a poster, a sheet). */
+export const ADDRESS_ATTRIBUTE = /^(?:src|poster|srcset|href|xlink:href|style)$/;
+/** Elements a drawing cannot draw from the tree: their picture is taken from the window. */
+export const UNDRAWABLE = /^(?:canvas|video|iframe|frame|embed|object)$/;
+
+/** An element a drawing cannot draw, by its ref and its box in the window. */
+export interface DrawnPart {
+  ref: string;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+/**
+ * What a drawing needs of a capture beside its sheets: the page's address and window, the
+ * attributes that may name an address (as the markup writes them) and the elements it cannot draw
+ * with their boxes. A capture read from outside gives them from its tree before its markup is
+ * written (`PageRead.drawn`); `drawnPartsOf` reads them from a snapshot's markup.
+ */
+export interface DrawnParts {
+  url: string;
+  viewport: { width: number; height: number };
+  addresses: Iterable<[string, string]>;
+  undrawable: DrawnPart[];
+}
+
 /** What a frame's drawing holds, and the bytes of each asset it names. */
 interface FrameDrawing {
   drawing: Drawing;
@@ -27,8 +54,8 @@ const unescapeAttr = (v: string) =>
     .replace(/&amp;/g, '&');
 const CSS_URL = /url\(\s*(['"]?)([^'")]+)\1\s*\)/g;
 
-/** Every address the tree and the sheets name, made whole against the page's address. */
-function addressesIn(html: string, sheets: string[], base: string): Set<string> {
+/** Every address the tree's attributes and the sheets name, made whole against the page's address. */
+function addressesIn(attrs: Iterable<[string, string]>, sheets: string[], base: string): Set<string> {
   const out = new Set<string>();
   const add = (u: string) => {
     const t = u.trim();
@@ -37,10 +64,9 @@ function addressesIn(html: string, sheets: string[], base: string): Set<string> 
       out.add(new URL(t, base).href);
     } catch {}
   };
-  for (const m of html.matchAll(/\s(src|poster|srcset|href|xlink:href|style)="([^"]*)"/g)) {
-    const v = unescapeAttr(m[2]);
-    if (m[1] === 'style') for (const c of v.matchAll(CSS_URL)) add(c[2]);
-    else if (m[1] === 'srcset') for (const c of v.split(',')) add(c.trim().split(/\s+/)[0] ?? '');
+  for (const [k, v] of attrs) {
+    if (k === 'style') for (const c of v.matchAll(CSS_URL)) add(c[2]);
+    else if (k === 'srcset') for (const c of v.split(',')) add(c.trim().split(/\s+/)[0] ?? '');
     else add(v);
   }
   for (const s of sheets) for (const c of s.matchAll(CSS_URL)) add(c[2]);
@@ -62,26 +88,35 @@ async function loaded(cdp: CDPSession): Promise<{ frameId: string; urls: Map<str
   return { frameId: frameTree.frame.id, urls: new Map(frameTree.resources.map((r) => [r.url, r.mimeType])) };
 }
 
-/** Elements a copy cannot draw, on show in the window: their refs and boxes, from the tree. */
-function undrawable(file: SnapshotFile): { ref: string; x: number; y: number; w: number; h: number }[] {
-  const out: { ref: string; x: number; y: number; w: number; h: number }[] = [];
-  const { width, height } = file.viewport;
-  for (const m of file.html.matchAll(
-    /<(?:canvas|video|iframe|frame|embed|object) data-pb-id="([^"]+)"[^>]*?data-pb-box="([^"]+)"/g,
-  )) {
-    const [x, y, w, h] = m[2].split(',').map(Number);
-    if (!(w >= 1 && h >= 1) || x + w <= 0 || y + h <= 0 || x >= width || y >= height) continue;
-    out.push({ ref: m[1], x, y, w, h });
+/** What a drawing needs of a snapshot, read from its markup. */
+export function drawnPartsOf(file: SnapshotFile, page?: Page): DrawnParts {
+  const addresses: [string, string][] = [];
+  const undrawable: DrawnPart[] = [];
+  for (const m of file.html.matchAll(/<([a-z][\w-]*) data-pb-id="([^"]+)"([^>]*)>/g)) {
+    for (const a of m[3].matchAll(/\s([\w:-]+)="([^"]*)"/g))
+      if (ADDRESS_ATTRIBUTE.test(a[1])) addresses.push([a[1], unescapeAttr(a[2])]);
+    const box = UNDRAWABLE.test(m[1]) ? /\sdata-pb-box="([^"]+)"/.exec(m[3]) : null;
+    if (box) {
+      const [x, y, w, h] = box[1].split(',').map(Number);
+      undrawable.push({ ref: m[2], x, y, w, h });
+    }
   }
-  return out;
+  return { url: file.meta?.url ?? page?.url() ?? '', viewport: file.viewport, addresses, undrawable };
 }
+
+/** The parts a drawing cannot draw that show in the window. */
+const inWindow = (parts: DrawnParts): DrawnPart[] =>
+  parts.undrawable.filter(
+    ({ x, y, w, h }) =>
+      w >= 1 && h >= 1 && x + w > 0 && y + h > 0 && x < parts.viewport.width && y < parts.viewport.height,
+  );
 
 /**
  * The drawing of a capture: its sheets (`sheets`, from the capture's own read), the pictures and
  * fonts it shows from the page's cache, and pictures of what a copy cannot draw. What is not in the
  * cache, or not readable, is left out and draws as nothing.
  */
-export async function frameDrawing(page: Page, file: SnapshotFile, sheets: string[]): Promise<FrameDrawing> {
+export async function frameDrawing(page: Page, parts: DrawnParts, sheets: string[]): Promise<FrameDrawing> {
   const assets = new Map<string, Buffer>();
   const keep = (bytes: Buffer, type: string) => {
     const name = assetName(bytes, type);
@@ -93,8 +128,8 @@ export async function frameDrawing(page: Page, file: SnapshotFile, sheets: strin
     assets: {},
     pictures: {},
   };
-  const base = file.meta?.url ?? page.url();
-  const want = addressesIn(file.html, sheets, base);
+  const base = parts.url || page.url();
+  const want = addressesIn(parts.addresses, sheets, base);
   let cache = read.get(page);
   if (!cache) read.set(page, (cache = new Map()));
   const missing = [...want].filter((u) => !cache.has(u));
@@ -129,14 +164,14 @@ export async function frameDrawing(page: Page, file: SnapshotFile, sheets: strin
     assets.set(a.name, a.bytes);
     drawing.assets[url] = a.name;
   }
-  const parts = undrawable(file);
-  if (parts.length) {
+  const shown = inWindow(parts);
+  if (shown.length) {
     let win: Image | undefined;
     try {
       win = decodePng(await shot(page, { scale: 'css', timeout: 3000 }));
     } catch {}
     if (win)
-      for (const p of parts) {
+      for (const p of shown) {
         const img = crop(win, p.x, p.y, p.w, p.h);
         if (img.width && img.height) drawing.pictures[p.ref] = keep(encodePng(img), 'image/png');
       }

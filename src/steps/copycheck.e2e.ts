@@ -9,8 +9,9 @@ import { checkCopy } from './copycheck.ts';
 
 async function drawn(page: Page): Promise<string> {
   const d = new BrowserDriver(page);
-  const file = await d.snapshot();
-  const { drawing, assets } = await frameDrawing(page, file, d.lastSheets);
+  const read = await d.read();
+  const file = read.file();
+  const { drawing, assets } = await frameDrawing(page, read.drawn, read.sheets);
   return drawFrame(frameOf(file, drawing), (n) => assets.get(n));
 }
 

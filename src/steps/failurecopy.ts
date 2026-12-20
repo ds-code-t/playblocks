@@ -8,7 +8,13 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Page, TestInfo } from '@playwright/test';
-import { BrowserDriver, frameDrawing, otherSizes, sizesLine } from '../driver-browser/index.ts';
+import {
+  BrowserDriver,
+  type DrawnParts,
+  frameDrawing,
+  otherSizes,
+  sizesLine,
+} from '../driver-browser/index.ts';
 import {
   isSecretFieldBy,
   SECRET_FIELD_DEFAULTS,
@@ -68,21 +74,20 @@ export async function compositeAt(
   page: Page,
   reach: Reach,
   canvasText = false,
-): Promise<{ file: SnapshotFile; sheets: string[] }> {
-  const driver = new BrowserDriver(page);
-  const file = await driver.snapshot(RECIPES.failure, { reach, canvasText });
-  return { file, sheets: driver.lastSheets };
+): Promise<{ file: SnapshotFile; sheets: string[]; drawn: DrawnParts }> {
+  const read = await new BrowserDriver(page).read(RECIPES.failure, { reach, canvasText });
+  return { file: read.file(), sheets: read.sheets, drawn: read.drawn };
 }
 
 /** The page at a failure as a frame of the run record: kept, and given back to be drawn. */
 async function keepFailureFrame(
   ti: TestInfo,
   page: Page,
-  at: { file: SnapshotFile; sheets: string[] },
+  at: { file: SnapshotFile; sheets: string[]; drawn: DrawnParts },
   name: string,
 ): Promise<{ id: string; frame: SnapshotFile; assets: Map<string, Buffer> }> {
   const t0 = performance.now();
-  const { drawing, assets } = await frameDrawing(page, at.file, at.sheets);
+  const { drawing, assets } = await frameDrawing(page, at.drawn, at.sheets);
   const frame = frameOf({ ...at.file, html: maskText(at.file.html) }, drawing);
   const id = await keepFrame(ti, { frame, assets, ms: Math.round(performance.now() - t0) }, { name });
   return { id, frame, assets };

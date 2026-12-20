@@ -29,6 +29,7 @@ import {
 } from '../config/index.ts';
 import { PbError } from '../registry/index.ts';
 import { dropMasks, dropMaskStore, resolve } from '../template/index.ts';
+import { writeHeldFrames } from './frames.ts';
 import { recordDeltas, type StepMode, usePage } from './run.ts';
 import { closeTestSessions, registerBrowser, registerTestSession } from './session.ts';
 import { closeTestApps } from './apps.ts';
@@ -186,6 +187,8 @@ export const test: TestType<
       } finally {
         unwatchStep(testScope);
         triggerTestEnd(info);
+        // The pages its steps read and held are written now, into its run record.
+        await writeHeldFrames(info).catch(() => {});
       }
       // Background runs finish (and report a lost failure) before the browsers close.
       try {

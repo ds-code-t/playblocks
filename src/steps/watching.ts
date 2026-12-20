@@ -69,10 +69,11 @@ async function captureAppeared(ti: TestInfo, page: Page, what: string): Promise<
   const { maskText } = await import('../template/index.ts');
   const { keepFrame } = await import('./frames.ts');
   const driver = new BrowserDriver(page);
-  const file = await driver.snapshot();
+  const read = await driver.read();
+  const file = read.file();
   recordEvent({ type: 'style', ...styleFingerprint(new Snapshot(file).nodes) });
   // The page while it shows, kept as a frame of the run record like every kept page.
-  const { drawing, assets } = await frameDrawing(page, file, driver.lastSheets);
+  const { drawing, assets } = await frameDrawing(page, read.drawn, read.sheets);
   const frame = frameOf({ ...file, html: maskText(file.html) }, drawing);
   await keepFrame(ti, { frame, assets, ms: Date.now() - t }, { name: `when ${what} appeared`.slice(0, 160) });
 }

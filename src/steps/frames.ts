@@ -1,6 +1,8 @@
 // The page a step acts on, kept as a frame: the canonical tree of the page before each element
 // action (the "keep page" whenever row, on by default), with what a drawing of it needs, all read
-// from outside the page (src/driver-browser/frame.ts). A frame goes into the run record and only
+// from outside the page (src/driver-browser/frame.ts). The step reads the page and its drawing; the
+// markup is written at the attempt's end (`writeHeldFrames`), or before any other page is kept, so a
+// step pays for the read alone; a step that needs the snapshot writes it at once, once. A frame goes into the run record and only
 // there: it is attached to the test (each frame and each asset once per worker), the reporter stores
 // it once per launch by its content (frames/<id>.json.gz, assets/<name>), and the run log's `frame`
 // entry names it, with the step's sentence and target. Picture mode, the Run view and clips read
@@ -12,7 +14,7 @@
 import { join } from 'node:path';
 import type { Page, TestInfo } from '@playwright/test';
 import { frameDrawing } from '../driver-browser/index.ts';
-import { recordEvent } from '../records/index.ts';
+import { currentStepPath, recordEvent } from '../records/index.ts';
 import { PbError } from '../registry/index.ts';
 import { currentSettings } from '../settings/index.ts';
 import {
@@ -30,7 +32,7 @@ import {
 } from '../snapshot/index.ts';
 import { maskText } from '../template/index.ts';
 import type { FeedStamp } from '../watch/index.ts';
-import { pageCapture, pageStamp } from './capture.ts';
+import { pageRead, pageStamp } from './capture.ts';
 import { log, type LogOptions } from './outcome.ts';
 
 /** A frame just taken, with the bytes of the assets its drawing names. */
@@ -41,14 +43,35 @@ interface Taken {
   ms: number;
 }
 
-/** The frame of the page now: the step's capture (reused while nothing changed) and its drawing. */
-export async function takeFrame(page: Page): Promise<Taken> {
+/** A page read now, its frame made when wanted (`frame()`, once). */
+interface Held {
+  frame(): SnapshotFile;
+  assets: Map<string, Buffer>;
+  /** How long the read took (ms), the markup left out. */
+  ms: number;
+  /** How many elements the read holds. */
+  elements: number;
+}
+
+/** The page now: the step's read (reused while nothing changed) and its drawing; the frame when wanted. */
+async function readFrame(page: Page): Promise<Held> {
   const t0 = performance.now();
-  const { file, driver } = await pageCapture(page);
-  const { drawing, assets } = await frameDrawing(page, file, driver.lastSheets);
-  // Values saved under secret keys (and secret sources) never reach a kept page.
-  const frame = frameOf({ ...file, html: maskText(file.html) }, drawing);
-  return { frame, assets, ms: Math.round(performance.now() - t0) };
+  const { read } = await pageRead(page);
+  const { drawing, assets } = await frameDrawing(page, read.drawn, read.sheets);
+  let frame: SnapshotFile | undefined;
+  return {
+    // Values saved under secret keys (and secret sources) never reach a kept page.
+    frame: () => (frame ??= frameOf({ ...read.file(), html: maskText(read.file().html) }, drawing)),
+    assets,
+    ms: Math.round(performance.now() - t0),
+    elements: read.elements,
+  };
+}
+
+/** The frame of the page now, made at once. */
+export async function takeFrame(page: Page): Promise<Taken> {
+  const held = await readFrame(page);
+  return { frame: held.frame(), assets: held.assets, ms: held.ms };
 }
 
 // What this worker has attached already: a frame or an asset goes to the reporter once.
@@ -69,8 +92,53 @@ interface FrameNote {
 /** The frame each test kept last: the next one is kept as its changes against it. */
 const lastKept = new WeakMap<TestInfo, FrameBase>();
 
+/** A step's page, read and not yet written, with its note and the moment it was read. */
+interface Waiting {
+  held: Held;
+  note: FrameNote;
+  when: { at: number; step: string };
+}
+/** Each test's pages waiting to be written, in the order they were read. */
+const waiting = new WeakMap<TestInfo, Waiting[]>();
+/**
+ * How many elements a test's unwritten pages hold at most: each holds DevTools' reply and the tree
+ * taken from it, about 2.6 KB an element (measured: 15 MB for 5,616). Past it the oldest are written
+ * in the step that reads the next.
+ */
+const HOLD_ELEMENTS = 30_000;
+
+/**
+ * Write the pages a test's steps read and held, in their order, each into the run record with the
+ * moment it was read. At the attempt's end (the steps' fixture), and before any other page is kept.
+ */
+export async function writeHeldFrames(ti: TestInfo, hold?: number): Promise<void> {
+  const list = waiting.get(ti);
+  // A read held twice (the page unchanged) counts once.
+  const held = () => [...new Set(list?.map((w) => w.held))].reduce((n, h) => n + h.elements, 0);
+  while (list?.length && (hold === undefined || held() > hold)) {
+    const w = list.shift()!;
+    let frame: SnapshotFile;
+    try {
+      frame = w.held.frame();
+    } catch {
+      continue;
+    }
+    await keepOne(ti, { frame, assets: w.held.assets, ms: w.held.ms }, w.note, w.when).catch(() => undefined);
+  }
+}
+
 /** Keep a frame in the run record: the one way a page enters it. Gives the frame's id. */
 export async function keepFrame(ti: TestInfo, taken: Taken, note: FrameNote): Promise<string> {
+  await writeHeldFrames(ti);
+  return keepOne(ti, taken, note);
+}
+
+async function keepOne(
+  ti: TestInfo,
+  taken: Taken,
+  note: FrameNote,
+  when?: { at: number; step: string },
+): Promise<string> {
   const { id, bytes, depth } = packFrame(taken.frame, lastKept.get(ti));
   // A frame this worker sent already is in the store as it was sent then: the chain under it is that one's.
   const under = sentDepth.get(id) ?? depth;
@@ -85,11 +153,11 @@ export async function keepFrame(ti: TestInfo, taken: Taken, note: FrameNote): Pr
     await ti.attach(`frame: ${id}`, { body: bytes, contentType: 'application/gzip' });
     sentDepth.set(id, depth);
   }
-  recordEvent({ type: 'frame', frame: id, ...note, url: taken.frame.meta?.url });
+  recordEvent({ type: 'frame', frame: id, ...note, url: taken.frame.meta?.url }, when);
   return id;
 }
 
-const lastTaken = new WeakMap<Page, { stamp: FeedStamp; taken: Taken }>();
+const lastTaken = new WeakMap<Page, { stamp: FeedStamp; held: Held }>();
 /** Pages whose read took longer than the step's budget: their steps keep pictures and changes only. */
 const tooBig = new WeakSet<Page>();
 
@@ -109,32 +177,34 @@ export async function keepStepFrame(
   if (tooBig.has(page)) return;
   const stamp = await pageStamp(page);
   const last = lastTaken.get(page);
-  let taken: Taken;
-  if (last && stamp && last.stamp.any === stamp.any) taken = last.taken;
+  const when = { at: Date.now(), step: currentStepPath() };
+  let held: Held;
+  if (last && stamp && last.stamp.any === stamp.any) held = last.held;
   else {
     try {
-      taken = await takeFrame(page);
+      held = await readFrame(page);
     } catch {
       return;
     }
     const budget = recipeOf(currentSettings().composite).budgetMs;
-    if (budget && taken.ms > budget) {
+    if (budget && held.ms > budget) {
       tooBig.add(page);
       recordEvent({
         type: 'log',
         level: 'info',
-        msg: `reading the page took ${taken.ms} ms, over the step budget of ${budget} ms: from here on its steps keep their pictures and changes, not the page's tree`,
+        msg: `reading the page took ${held.ms} ms, over the step budget of ${budget} ms: from here on its steps keep their pictures and changes, not the page's tree`,
       });
     }
     // The read moves Chrome's counters: the stamp kept is the one after it, and only when the
     // page's content stayed as it was while it was read.
     const after = await pageStamp(page);
-    if (stamp && after && stamp.content === after.content) lastTaken.set(page, { stamp: after, taken });
+    if (stamp && after && stamp.content === after.content) lastTaken.set(page, { stamp: after, held });
     else lastTaken.delete(page);
   }
-  await keepFrame(ti, taken, { name: phrase, sentence, ...(target ? { target } : {}) }).catch(
-    () => undefined,
-  );
+  let list = waiting.get(ti);
+  if (!list) waiting.set(ti, (list = []));
+  list.push({ held, note: { name: phrase, sentence, ...(target ? { target } : {}) }, when });
+  await writeHeldFrames(ti, HOLD_ELEMENTS);
 }
 
 // ---------- the Frozen Page check ----------

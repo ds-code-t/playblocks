@@ -4,6 +4,12 @@
 // styles and live form values. This file turns that reply into the same canonical markup the
 // in-page walker (src/driver/capture.ts) writes, so the snapshot engine reads both alike.
 //
+// Reading and writing are apart: `readDomTree` takes the reply apart and walks it for what must be
+// read from the live page while the step lasts (the controls the markup names nothing, the canvases
+// on show, the frames of other processes) and what a frame's drawing needs (the addresses, the
+// elements a drawing cannot draw from the tree); the tree's `write` writes the markup, hit tests,
+// colours and hover marks included, when the snapshot is wanted.
+//
 // Nothing here runs in the page or writes into it: hit tests come from paint order and boxes,
 // hover rules from the style sheets DevTools hands over, focus and the top layer from DevTools.
 // The driver (src/driver-browser/driver.ts, `snapshot`) uses the walker only where DevTools cannot
@@ -11,6 +17,7 @@
 import type { CDPSession } from '@playwright/test';
 import { DROPPED_ATTRIBUTE, isSecretField, WHOLE_ATTRIBUTE } from '../driver/index.ts';
 import { decodePng, type Image } from '../select/index.ts';
+import { ADDRESS_ATTRIBUTE, type DrawnPart, UNDRAWABLE } from './frame.ts';
 import { framePrefix, refFor } from './refs.ts';
 
 /** Styles read for every laid-out node, in this order. */
@@ -111,10 +118,9 @@ interface DomSnapOptions {
   offset?: { x: number; y: number };
 }
 
-export interface DomSnapResult {
-  html: string;
+/** A reply taken apart and walked: what the step reads live, and the markup when it is wanted. */
+export interface DomTree {
   count: number;
-  skippedHits: number;
   /** Controls nothing in the markup names, for the accessibility tree to name. */
   noName: string[];
   /** Every ref written, each made from its element's backend node id (`refs.ts`). */
@@ -130,10 +136,16 @@ export interface DomSnapResult {
   }[];
   /** Canvases on show, for their drawn text (a \u0002ref\u0002 mark sits where it goes). */
   canvases: { ref: string; box: { x: number; y: number; w: number; h: number } }[];
+  /** The attributes that may name an address, as the markup writes them (a frame's drawing reads them). */
+  addresses: [string, string][];
+  /** The elements a drawing cannot draw from the tree, with the box the markup gives them. */
+  undrawable: DrawnPart[];
   url: string;
   title: string;
   scroll: { x: number; y: number };
   viewport: { width: number; height: number };
+  /** The markup, written once when first asked for; `skippedHits` elements in view went untested. */
+  write(): { html: string; skippedHits: number };
 }
 
 const SKIP = new Set(['SCRIPT', 'STYLE', 'NOSCRIPT', 'TEMPLATE', 'LINK', 'META', 'BASE']);
@@ -444,7 +456,7 @@ export function hoverRulesIn(css: string): { full: string; host: string }[] {
 }
 
 /** Turn a DOMSnapshot reply into canonical markup with data-pb-* capture attributes. */
-export function serializeDomSnapshot(reply: DsReply, opts: DomSnapOptions): DomSnapResult {
+export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
   const S = reply.strings;
   const str = (i: number | undefined) => (i === undefined || i < 0 ? '' : (S[i] ?? ''));
   const prefix0 = opts.prefix ?? '';
@@ -734,88 +746,104 @@ export function serializeDomSnapshot(reply: DsReply, opts: DomSnapOptions): DomS
     return undefined;
   };
 
-  // Overflow clips from ancestors, per document, for the hit tests (top-down).
-  const clipFor = (n: Nd, inherited: Box | undefined) => {
-    n.clipTo = inherited;
-    let next = inherited;
-    const st = n.style;
-    if (st?.position === 'fixed') next = undefined;
-    if (n.type === 1 && n.box && st && (st['overflow-x'] !== 'visible' || st['overflow-y'] !== 'visible')) {
-      const tag = n.name;
-      if (tag !== 'HTML' && tag !== 'BODY') next = intersect(next, n.box);
-    }
-    for (const k of n.kids) clipFor(k, next);
-  };
-  for (const list of docs) if (list[0]) clipFor(list[0], undefined);
-
-  // Hit-test grids: the nodes a pointer can land on, per document, bucketed by 64 px cells.
-  const CELL = 64;
-  const grids = docs.map((list) => {
-    const g = new Map<string, Nd[]>();
-    for (const n of list) {
-      if (n.type !== 1 || !n.box || n.pseudo || n.paint === undefined) continue;
+  // Overflow clips and hit-test grids: made when the markup is written, for its hit tests.
+  const hitTests = () => {
+    // Overflow clips from ancestors, per document, for the hit tests (top-down).
+    const clipFor = (n: Nd, inherited: Box | undefined) => {
+      n.clipTo = inherited;
+      let next = inherited;
       const st = n.style;
-      if (!st || st['pointer-events'] === 'none' || st.visibility !== 'visible') continue;
-      if (n.box.w <= 0 || n.box.h <= 0) continue;
-      // A pseudo box reaching outside its owner (an absolutely placed × or badge) is where a click
-      // lands on the owner too: the owner's hit box takes it in.
-      let own = n.box;
-      for (const k of n.kids)
-        if (k.pseudo && k.box && k.box.w > 0 && k.box.h > 0) {
-          const x = Math.min(own.x, k.box.x);
-          const y = Math.min(own.y, k.box.y);
-          own = {
-            x,
-            y,
-            w: Math.max(own.x + own.w, k.box.x + k.box.w) - x,
-            h: Math.max(own.y + own.h, k.box.y + k.box.h) - y,
-          };
-        }
-      if (own !== n.box) n.hitBox = own;
-      const b = n.clipTo ? intersect(n.clipTo, own) : own;
-      if (!b || b.w <= 0 || b.h <= 0) continue;
-      const x0 = Math.floor(Math.max(0, b.x) / CELL);
-      const y0 = Math.floor(Math.max(0, b.y) / CELL);
-      const x1 = Math.floor(Math.min(opts.viewport.width * 4, b.x + b.w) / CELL);
-      const y1 = Math.floor(Math.min(opts.viewport.height * 4, b.y + b.h) / CELL);
-      for (let x = x0; x <= x1; x++)
-        for (let y = y0; y <= y1; y++) {
-          const k = `${x},${y}`;
-          let a = g.get(k);
-          if (!a) g.set(k, (a = []));
-          a.push(n);
-        }
-    }
-    return g;
-  });
-  const order = new Map<Nd, number>();
-  let seq = 0;
-  for (const list of docs) for (const n of list) order.set(n, seq++);
-  const topAt = (doc: number, x: number, y: number): Nd | undefined => {
-    const cand = grids[doc].get(`${Math.floor(x / CELL)},${Math.floor(y / CELL)}`) ?? [];
-    let best: Nd | undefined;
-    for (const n of cand) {
-      const b = n.clipTo ? intersect(n.clipTo, n.hitBox ?? n.box!) : (n.hitBox ?? n.box!);
-      if (!b || x < b.x || y < b.y || x >= b.x + b.w || y >= b.y + b.h) continue;
-      if (!best || n.paint! > best.paint! || (n.paint === best.paint && order.get(n)! > order.get(best)!))
-        best = n;
-    }
-    return best;
+      if (st?.position === 'fixed') next = undefined;
+      if (n.type === 1 && n.box && st && (st['overflow-x'] !== 'visible' || st['overflow-y'] !== 'visible')) {
+        const tag = n.name;
+        if (tag !== 'HTML' && tag !== 'BODY') next = intersect(next, n.box);
+      }
+      for (const k of n.kids) clipFor(k, next);
+    };
+    for (const list of docs) if (list[0]) clipFor(list[0], undefined);
+
+    // Hit-test grids: the nodes a pointer can land on, per document, bucketed by 64 px cells.
+    const CELL = 64;
+    const grids = docs.map((list) => {
+      const g = new Map<string, Nd[]>();
+      for (const n of list) {
+        if (n.type !== 1 || !n.box || n.pseudo || n.paint === undefined) continue;
+        const st = n.style;
+        if (!st || st['pointer-events'] === 'none' || st.visibility !== 'visible') continue;
+        if (n.box.w <= 0 || n.box.h <= 0) continue;
+        // A pseudo box reaching outside its owner (an absolutely placed × or badge) is where a click
+        // lands on the owner too: the owner's hit box takes it in.
+        let own = n.box;
+        for (const k of n.kids)
+          if (k.pseudo && k.box && k.box.w > 0 && k.box.h > 0) {
+            const x = Math.min(own.x, k.box.x);
+            const y = Math.min(own.y, k.box.y);
+            own = {
+              x,
+              y,
+              w: Math.max(own.x + own.w, k.box.x + k.box.w) - x,
+              h: Math.max(own.y + own.h, k.box.y + k.box.h) - y,
+            };
+          }
+        if (own !== n.box) n.hitBox = own;
+        const b = n.clipTo ? intersect(n.clipTo, own) : own;
+        if (!b || b.w <= 0 || b.h <= 0) continue;
+        const x0 = Math.floor(Math.max(0, b.x) / CELL);
+        const y0 = Math.floor(Math.max(0, b.y) / CELL);
+        const x1 = Math.floor(Math.min(opts.viewport.width * 4, b.x + b.w) / CELL);
+        const y1 = Math.floor(Math.min(opts.viewport.height * 4, b.y + b.h) / CELL);
+        for (let x = x0; x <= x1; x++)
+          for (let y = y0; y <= y1; y++) {
+            const k = `${x},${y}`;
+            let a = g.get(k);
+            if (!a) g.set(k, (a = []));
+            a.push(n);
+          }
+      }
+      return g;
+    });
+    const order = new Map<Nd, number>();
+    let seq = 0;
+    for (const list of docs) for (const n of list) order.set(n, seq++);
+    const topAt = (doc: number, x: number, y: number): Nd | undefined => {
+      const cand = grids[doc].get(`${Math.floor(x / CELL)},${Math.floor(y / CELL)}`) ?? [];
+      let best: Nd | undefined;
+      for (const n of cand) {
+        const b = n.clipTo ? intersect(n.clipTo, n.hitBox ?? n.box!) : (n.hitBox ?? n.box!);
+        if (!b || x < b.x || y < b.y || x >= b.x + b.w || y >= b.y + b.h) continue;
+        if (!best || n.paint! > best.paint! || (n.paint === best.paint && order.get(n)! > order.get(best)!))
+          best = n;
+      }
+      return best;
+    };
+    return topAt;
   };
+  let topAt: ReturnType<typeof hitTests> = () => undefined;
 
   const refs: string[] = [];
   const covers = new Map<string, Nd>();
   const noName: string[] = [];
-  const frames: DomSnapResult['frames'] = [];
-  const outOfProcess: DomSnapResult['outOfProcess'] = [];
-  const canvases: DomSnapResult['canvases'] = [];
+  const frames: DomTree['frames'] = [];
+  const outOfProcess: DomTree['outOfProcess'] = [];
+  const canvases: DomTree['canvases'] = [];
+  const addresses: [string, string][] = [];
+  const undrawable: DrawnPart[] = [];
   let count = 0;
   let hits = 0;
   let skipped = 0;
   const vw = opts.viewport.width;
   const vh = opts.viewport.height;
+  /** An attribute's value as the markup writes it, or undefined where it is left out. */
+  const written = (el: Nd, k: string, v0: string): string | undefined => {
+    if (DROPPED.test(k)) return undefined;
+    let v = v0;
+    if (k === 'value' && v && secret(el)) v = '******';
+    if (k === 'src' && v.startsWith('data:')) v = 'data:…';
+    return WHOLE.test(k) ? v : v.slice(0, 500);
+  };
 
-  const serDoc = (di: number, prefix: string, off: { x: number; y: number }): string => {
+  // One walk for both: reading (`write` false) gathers the lists, writing gives the markup.
+  const serDoc = (di: number, prefix: string, off: { x: number; y: number }, write: boolean): string => {
     const list = docs[di];
     const htmlNode = list.find((n) => n.type === 1 && n.name === 'HTML');
     if (!htmlNode) return '';
@@ -865,138 +893,148 @@ export function serializeDomSnapshot(reply: DsReply, opts: DomSnapOptions): DomS
       }
       // The ref is made from the live element, so it stays the same in every capture while it lives.
       const ref = refFor(prefix, el.backend);
-      count++;
-      el.ref = ref;
-      refs.push(ref);
       const tag = el.name.toLowerCase();
       const st = el.style;
-      const parts: string[] = [`<${tag} data-pb-id="${ref}"`];
-      if (el.shadow === 'closed') parts.push(' data-pb-closed="1"');
-      // Drawn pseudo content, on the owner: words, glyphs, required marks, units, counts.
-      for (const [k, v] of Object.entries(pseudoOf(el)))
-        parts.push(` data-pb-${k}="${escA(v.slice(0, 200))}"`);
-      for (const [k, v0] of el.attrs) {
-        if (DROPPED.test(k)) continue;
-        let v = v0;
-        if (k === 'value' && v && secret(el)) v = '******';
-        if (k === 'src' && v.startsWith('data:')) v = 'data:…';
-        parts.push(` ${k}="${escA(WHOLE.test(k) ? v : v.slice(0, 500))}"`);
-      }
       // No layout object: DOMSnapshot has no styles for it either. Told apart by where it sits:
       // inside a closed <details> or under content-visibility: hidden it is laid out but not
       // painted; with laid-out children it is display: contents; an <option> is drawn by the
       // browser's own list; anything else is display: none.
       const kind = st ? 'styled' : noLayoutKind(el, hiddenAncestor, unpaintedAncestor);
       const displayNone = st ? st.display === 'none' : kind === 'none';
-      if (displayNone && !hiddenAncestor) parts.push(' data-pb-display="none"');
-      const parentSt = ofEl(el.parent)?.style;
-      const vis = st?.visibility;
-      if (vis === 'hidden' || vis === 'collapse') parts.push(' data-pb-hidden="1"');
-      else if (st && (parentSt?.visibility === 'hidden' || parentSt?.visibility === 'collapse'))
-        parts.push(' data-pb-hidden="0"');
-      if (st) {
-        const opacity =
-          Number(st.opacity) * (st.filter && st.filter !== 'none' ? filterOpacity(st.filter) : 1);
-        if (opacity < 1) parts.push(` data-pb-opacity="${Math.round(opacity * 1000) / 1000}"`);
-        if (clipsAll(st.clip, st['clip-path'])) parts.push(' data-pb-clipped="1"');
-      }
       // content-visibility: hidden skips painting what is inside.
       const unpaintedHere = unpaintedAncestor;
       const cvHidden = st?.['content-visibility'] === 'hidden';
-      if (opts.topLayer?.has(el.backend)) {
-        if (tag === 'dialog' && attr(el, 'popover') === null) parts.push(' data-pb-modal="1"');
-        parts.push(' data-pb-top="1"');
-      }
-      if (noName.length < 50 && unnamedControl(el)) noName.push(ref);
       const hidden = hiddenAncestor || displayNone || unpaintedHere || kind === 'unpainted';
-      if ((CONTROL.test(tag) || CONTROL_ROLE.test(attr(el, 'role') ?? '')) && !hiddenAncestor) {
-        const seen = shownWords(el);
-        parts.push(` data-pb-shown="${escA(seen.slice(0, 300))}"`);
-      }
       const b = el.box;
       const clipsOverflow = !!st && (st['overflow-x'] !== 'visible' || st['overflow-y'] !== 'visible');
-      const hasElKid = el.kids.some((k) => k.type === 1);
-      if (!hidden && b && (b.w > 0 || b.h > 0 || (clipsOverflow && hasElKid))) {
-        parts.push(` data-pb-box="${r1(b.x + off.x)},${r1(b.y + off.y)},${r1(b.w)},${r1(b.h)}"`);
-        const contains = /\b(?:paint|strict|content)\b/.test(st?.contain ?? '');
-        const ov =
-          st && st['overflow-y'] !== 'visible'
-            ? st['overflow-y']
-            : st && st['overflow-x'] !== 'visible'
-              ? st['overflow-x']
-              : contains
-                ? 'clip'
-                : 'visible';
-        if (ov !== 'visible' && tag !== 'html' && tag !== 'body') {
-          parts.push(` data-pb-ov="${ov}"`);
-          const s = el.scrollR ?? [0, 0, b.w, b.h];
-          const c = el.clientR ?? [0, 0, b.w, b.h];
-          parts.push(` data-pb-scroll="${r1(s[0])},${r1(s[1])},${s[2]},${s[3]},${c[2]},${c[3]}"`);
+      const boxed =
+        !hidden && !!b && (b.w > 0 || b.h > 0 || (clipsOverflow && el.kids.some((k) => k.type === 1)));
+      if (!write) {
+        count++;
+        el.ref = ref;
+        refs.push(ref);
+        for (const [k, v0] of el.attrs)
+          if (ADDRESS_ATTRIBUTE.test(k)) {
+            const v = written(el, k, v0);
+            if (v) addresses.push([k, v]);
+          }
+        if (noName.length < 50 && unnamedControl(el)) noName.push(ref);
+        if (boxed && b && UNDRAWABLE.test(tag))
+          undrawable.push({ ref, x: b.x + off.x, y: b.y + off.y, w: b.w, h: b.h });
+      }
+      if (write) {
+        const parts: string[] = [`<${tag} data-pb-id="${ref}"`];
+        if (el.shadow === 'closed') parts.push(' data-pb-closed="1"');
+        // Drawn pseudo content, on the owner: words, glyphs, required marks, units, counts.
+        for (const [k, v] of Object.entries(pseudoOf(el)))
+          parts.push(` data-pb-${k}="${escA(v.slice(0, 200))}"`);
+        for (const [k, v0] of el.attrs) {
+          const v = written(el, k, v0);
+          if (v !== undefined) parts.push(` ${k}="${escA(v)}"`);
         }
-        const ownText = el.kids.some((k) => k.type === 3 && k.value.trim());
-        if (ownText && st) {
-          const fg = rgb(st.color);
-          if (fg) {
-            let f = `${fg.r},${fg.g},${fg.b}`;
-            let bg = effectiveBg(el);
-            const fromImage = bgFromImage;
-            const blend = blendOf(el);
-            if (blend) {
-              f = mix(f, blend.backdrop, blend.f);
-              bg = mix(bg, blend.backdrop, blend.f);
+        if (displayNone && !hiddenAncestor) parts.push(' data-pb-display="none"');
+        const parentSt = ofEl(el.parent)?.style;
+        const vis = st?.visibility;
+        if (vis === 'hidden' || vis === 'collapse') parts.push(' data-pb-hidden="1"');
+        else if (st && (parentSt?.visibility === 'hidden' || parentSt?.visibility === 'collapse'))
+          parts.push(' data-pb-hidden="0"');
+        if (st) {
+          const opacity =
+            Number(st.opacity) * (st.filter && st.filter !== 'none' ? filterOpacity(st.filter) : 1);
+          if (opacity < 1) parts.push(` data-pb-opacity="${Math.round(opacity * 1000) / 1000}"`);
+          if (clipsAll(st.clip, st['clip-path'])) parts.push(' data-pb-clipped="1"');
+        }
+        if (opts.topLayer?.has(el.backend)) {
+          if (tag === 'dialog' && attr(el, 'popover') === null) parts.push(' data-pb-modal="1"');
+          parts.push(' data-pb-top="1"');
+        }
+        if ((CONTROL.test(tag) || CONTROL_ROLE.test(attr(el, 'role') ?? '')) && !hiddenAncestor) {
+          const seen = shownWords(el);
+          parts.push(` data-pb-shown="${escA(seen.slice(0, 300))}"`);
+        }
+        if (boxed && b) {
+          parts.push(` data-pb-box="${r1(b.x + off.x)},${r1(b.y + off.y)},${r1(b.w)},${r1(b.h)}"`);
+          const contains = /\b(?:paint|strict|content)\b/.test(st?.contain ?? '');
+          const ov =
+            st && st['overflow-y'] !== 'visible'
+              ? st['overflow-y']
+              : st && st['overflow-x'] !== 'visible'
+                ? st['overflow-x']
+                : contains
+                  ? 'clip'
+                  : 'visible';
+          if (ov !== 'visible' && tag !== 'html' && tag !== 'body') {
+            parts.push(` data-pb-ov="${ov}"`);
+            const s = el.scrollR ?? [0, 0, b.w, b.h];
+            const c = el.clientR ?? [0, 0, b.w, b.h];
+            parts.push(` data-pb-scroll="${r1(s[0])},${r1(s[1])},${s[2]},${s[3]},${c[2]},${c[3]}"`);
+          }
+          const ownText = el.kids.some((k) => k.type === 3 && k.value.trim());
+          if (ownText && st) {
+            const fg = rgb(st.color);
+            if (fg) {
+              let f = `${fg.r},${fg.g},${fg.b}`;
+              let bg = effectiveBg(el);
+              const fromImage = bgFromImage;
+              const blend = blendOf(el);
+              if (blend) {
+                f = mix(f, blend.backdrop, blend.f);
+                bg = mix(bg, blend.backdrop, blend.f);
+              }
+              parts.push(` data-pb-fg="${f}" data-pb-bg="${bg}"${fromImage ? ' data-pb-bgimg="1"' : ''}`);
             }
-            parts.push(` data-pb-fg="${f}" data-pb-bg="${bg}"${fromImage ? ' data-pb-bgimg="1"' : ''}`);
+            if (el.offsetH && el.offsetH > 0 && b.h > 0) {
+              const px = Number.parseFloat(st['font-size']) * (b.h / el.offsetH);
+              if (px < 8) parts.push(` data-pb-font="${Math.round(px * 10) / 10}"`);
+            }
           }
-          if (el.offsetH && el.offsetH > 0 && b.h > 0) {
-            const px = Number.parseFloat(st['font-size']) * (b.h / el.offsetH);
-            if (px < 8) parts.push(` data-pb-font="${Math.round(px * 10) / 10}"`);
+          const inView = b.x + b.w > 0 && b.y + b.h > 0 && b.x < dvw && b.y < dvh;
+          const interesting = ownText || INTERESTING.test(tag) || attr(el, 'role') !== null;
+          if (inView && interesting && hits >= opts.maxHits && b.w >= 1 && b.h >= 1) {
+            skipped++;
+            parts.push(' data-pb-cut="hit"');
+          } else if (inView && interesting && b.w >= 1 && b.h >= 1) {
+            hits++;
+            const h = hitTest(el, b);
+            if (h.tested) parts.push(` data-pb-hit="${h.count}"`);
+            if (h.tested && !h.count && h.cover) {
+              covers.set(ref, h.cover);
+              parts.push(`\u0001${ref}\u0001`);
+            }
           }
         }
-        const inView = b.x + b.w > 0 && b.y + b.h > 0 && b.x < dvw && b.y < dvh;
-        const interesting = ownText || INTERESTING.test(tag) || attr(el, 'role') !== null;
-        if (inView && interesting && hits >= opts.maxHits && b.w >= 1 && b.h >= 1) {
-          skipped++;
-          parts.push(' data-pb-cut="hit"');
-        } else if (inView && interesting && b.w >= 1 && b.h >= 1) {
-          hits++;
-          const h = hitTest(el, b);
-          if (h.tested) parts.push(` data-pb-hit="${h.count}"`);
-          if (h.tested && !h.count && h.cover) {
-            covers.set(ref, h.cover);
-            parts.push(`\u0001${ref}\u0001`);
+        if (tag === 'input' || tag === 'textarea' || tag === 'select') {
+          const type = (attr(el, 'type') ?? '').toLowerCase();
+          if (tag === 'input' && (type === 'checkbox' || type === 'radio'))
+            parts.push(` data-pb-checked="${!!el.checked}"`);
+          else if (tag === 'select') {
+            const opts2 = el.kids
+              .flatMap((k) => (k.name === 'OPTGROUP' ? k.kids : [k]))
+              .filter((k) => k.name === 'OPTION');
+            const sel =
+              opts2.find((o) => o.selected) ?? (attr(el, 'multiple') === null ? opts2[0] : undefined);
+            parts.push(` data-pb-value="${escA(sel ? textOf(sel).replace(/\s+/g, ' ').trim() : '')}"`);
+          } else {
+            const v =
+              el.inputValue ?? el.textValue ?? (tag === 'textarea' ? textOf(el) : (attr(el, 'value') ?? ''));
+            parts.push(` data-pb-value="${escA(secret(el) && v ? '******' : v.slice(0, 500))}"`);
           }
         }
-      }
-      if (tag === 'input' || tag === 'textarea' || tag === 'select') {
-        const type = (attr(el, 'type') ?? '').toLowerCase();
-        if (tag === 'input' && (type === 'checkbox' || type === 'radio'))
-          parts.push(` data-pb-checked="${!!el.checked}"`);
-        else if (tag === 'select') {
-          const opts2 = el.kids
-            .flatMap((k) => (k.name === 'OPTGROUP' ? k.kids : [k]))
-            .filter((k) => k.name === 'OPTION');
-          const sel = opts2.find((o) => o.selected) ?? (attr(el, 'multiple') === null ? opts2[0] : undefined);
-          parts.push(` data-pb-value="${escA(sel ? textOf(sel).replace(/\s+/g, ' ').trim() : '')}"`);
-        } else {
-          const v =
-            el.inputValue ?? el.textValue ?? (tag === 'textarea' ? textOf(el) : (attr(el, 'value') ?? ''));
-          parts.push(` data-pb-value="${escA(secret(el) && v ? '******' : v.slice(0, 500))}"`);
+        if (opts.focused !== undefined && opts.focused === el.backend) parts.push(' data-pb-focused="1"');
+        if (tag === 'iframe' || tag === 'frame') parts.push(` data-pb-frame="${ref}"`);
+        if (tag === 'html') {
+          const pw = d.contentWidth !== undefined ? d.contentWidth / scale : dvw;
+          const ph = d.contentHeight !== undefined ? d.contentHeight / scale : dvh;
+          // What shows of the viewport: the root's client size leaves the scrollbars out.
+          const cw = el.clientR?.[2] || dvw;
+          const chh = el.clientR?.[3] || dvh;
+          parts.push(
+            ` data-pb-page-scroll="${r1((d.scrollOffsetX ?? 0) / scale)},${r1((d.scrollOffsetY ?? 0) / scale)},${Math.round(pw)},${Math.round(ph)},${Math.round(Math.min(cw, dvw))},${Math.round(Math.min(chh, dvh))}"`,
+          );
         }
+        parts.push('>');
+        out.push(parts.join(''));
       }
-      if (opts.focused !== undefined && opts.focused === el.backend) parts.push(' data-pb-focused="1"');
-      if (tag === 'iframe' || tag === 'frame') parts.push(` data-pb-frame="${ref}"`);
-      if (tag === 'html') {
-        const pw = d.contentWidth !== undefined ? d.contentWidth / scale : dvw;
-        const ph = d.contentHeight !== undefined ? d.contentHeight / scale : dvh;
-        // What shows of the viewport: the root's client size leaves the scrollbars out.
-        const cw = el.clientR?.[2] || dvw;
-        const chh = el.clientR?.[3] || dvh;
-        parts.push(
-          ` data-pb-page-scroll="${r1((d.scrollOffsetX ?? 0) / scale)},${r1((d.scrollOffsetY ?? 0) / scale)},${Math.round(pw)},${Math.round(ph)},${Math.round(Math.min(cw, dvw))},${Math.round(Math.min(chh, dvh))}"`,
-        );
-      }
-      parts.push('>');
-      out.push(parts.join(''));
       for (const k of el.kids) serNode(k, hidden, unpaintedHere || cvHidden);
       // A same-process frame's document, laid in place; an out-of-process one is left to the driver.
       if ((tag === 'iframe' || tag === 'frame') && !hidden && b) {
@@ -1004,9 +1042,10 @@ export function serializeDomSnapshot(reply: DsReply, opts: DomSnapOptions): DomS
         const at = { x: b.x + off.x + c[0], y: b.y + off.y + c[1] };
         if (el.contentDoc !== undefined && docs[el.contentDoc]) {
           const fp = framePrefix(prefix0, el.backend);
-          frames.push({ prefix: fp, ref, offset: { x: at.x, y: at.y }, scale: 1 });
-          out.push(frameMarkupOf(serDoc(el.contentDoc, fp, at)));
-        } else
+          if (!write) frames.push({ prefix: fp, ref, offset: { x: at.x, y: at.y }, scale: 1 });
+          const inner = serDoc(el.contentDoc, fp, at, write);
+          if (write) out.push(frameMarkupOf(inner));
+        } else if (!write)
           outOfProcess.push({
             ref,
             box: { x: b.x + off.x, y: b.y + off.y, w: b.w, h: b.h },
@@ -1015,15 +1054,15 @@ export function serializeDomSnapshot(reply: DsReply, opts: DomSnapOptions): DomS
       }
       // Text drawn on a canvas (steps/canvastext.ts): filled in by the driver, which asks the page.
       if (tag === 'canvas' && !hidden && b) {
-        canvases.push({ ref, box: { x: b.x + off.x, y: b.y + off.y, w: b.w, h: b.h } });
-        out.push(`\u0002${ref}\u0002`);
+        if (!write) canvases.push({ ref, box: { x: b.x + off.x, y: b.y + off.y, w: b.w, h: b.h } });
+        else out.push(`\u0002${ref}\u0002`);
       }
-      if (!VOID.test(tag)) out.push(`</${tag}>`);
+      if (write && !VOID.test(tag)) out.push(`</${tag}>`);
     };
     const serNode = (c: Nd, hidden: boolean, unpainted: boolean) => {
       if (c.type === 3) {
         if (c.shadow === 'user-agent' || (c.shadow === 'closed' && !opts.closedRoots)) return;
-        out.push(esc(c.value));
+        if (write) out.push(esc(c.value));
       } else if (c.type === 1) ser(c, hidden, unpainted);
       else if (c.type === 9 || c.type === 11) for (const k of c.kids) serNode(k, hidden, unpainted);
     };
@@ -1031,24 +1070,32 @@ export function serializeDomSnapshot(reply: DsReply, opts: DomSnapOptions): DomS
     return out.join('');
   };
 
-  const html0 = serDoc(0, prefix0, opts.offset ?? { x: 0, y: 0 });
-  // Name the element covering each covered element, now that every element has a ref.
-  let html = html0.replace(/\u0001([^\u0001]+)\u0001/g, (_m, ref: string) => {
-    let c: Nd | undefined = covers.get(ref);
-    while (c && !c.ref) c = c.parent;
-    return c?.ref ? ` data-pb-cover="${c.ref}"` : '';
-  });
-  if (opts.hoverRules?.length) html = markHoverBy(html, opts.hoverRules);
+  const origin = opts.offset ?? { x: 0, y: 0 };
+  serDoc(0, prefix0, origin, false);
+  let markup: { html: string; skippedHits: number } | undefined;
+  const writeMarkup = () => {
+    topAt = hitTests();
+    const html0 = serDoc(0, prefix0, origin, true);
+    // Name the element covering each covered element, now that every element has a ref.
+    let html = html0.replace(/\u0001([^\u0001]+)\u0001/g, (_m, ref: string) => {
+      let c: Nd | undefined = covers.get(ref);
+      while (c && !c.ref) c = c.parent;
+      return c?.ref ? ` data-pb-cover="${c.ref}"` : '';
+    });
+    if (opts.hoverRules?.length) html = markHoverBy(html, opts.hoverRules);
+    return { html, skippedHits: skipped };
+  };
   const d0 = reply.documents[0];
   return {
-    html,
+    write: () => (markup ??= writeMarkup()),
     count,
-    skippedHits: skipped,
     noName,
     refs,
     frames,
     outOfProcess,
     canvases,
+    addresses,
+    undrawable,
     url: str(d0?.documentURL),
     title: str(d0?.title),
     scroll: { x: (d0?.scrollOffsetX ?? 0) / scale, y: (d0?.scrollOffsetY ?? 0) / scale },

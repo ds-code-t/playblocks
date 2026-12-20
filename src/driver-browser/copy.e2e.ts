@@ -14,8 +14,9 @@ import { oneComponent, otherSizes, sizesLine } from './views.ts';
 /** The page now as a frame and its drawing, as a step keeps it. */
 async function drawn(page: Page) {
   const d = new BrowserDriver(page);
-  const file = await d.snapshot();
-  const { drawing, assets } = await frameDrawing(page, file, d.lastSheets);
+  const read = await d.read();
+  const file = read.file();
+  const { drawing, assets } = await frameDrawing(page, read.drawn, read.sheets);
   const frame = frameOf(file, drawing);
   return { frame, assets, html: drawFrame(frame, (n) => assets.get(n)) };
 }

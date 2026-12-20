@@ -5,7 +5,7 @@
 // for at most a short time, since an animation the compositor draws alone moves nothing the feed
 // counts.
 import type { Page } from '@playwright/test';
-import type { BrowserDriver } from '../driver-browser/index.ts';
+import type { BrowserDriver, DrawnParts } from '../driver-browser/index.ts';
 import { type Recipe, recipeOf, type SnapshotFile, THRESHOLDS } from '../snapshot/index.ts';
 import { currentSettings, reachOf } from '../settings/index.ts';
 import { recordEvent } from '../records/index.ts';
@@ -14,10 +14,22 @@ import { type FeedStamp, feedOf } from '../watch/index.ts';
 /** How long an unchanged capture is reused (ms). */
 const CAPTURE_REUSE_MS = 750;
 
+/** The page read in a step: what a frame's drawing needs now, and its snapshot when wanted. */
+interface StepRead {
+  drawn: DrawnParts;
+  sheets: string[];
+  /** How long the read took in the step (ms). */
+  ms: number;
+  /** How many elements it holds. */
+  elements: number;
+  /** The snapshot, its markup written the first time it is asked for. */
+  file(): SnapshotFile;
+}
+
 interface Kept {
   key: string;
   at: number;
-  file: SnapshotFile;
+  read: StepRead;
   driver: BrowserDriver;
 }
 
@@ -47,10 +59,22 @@ const overBudget = new WeakSet<Page>();
 export async function pageCapture(
   page: Page,
 ): Promise<{ file: SnapshotFile; driver: BrowserDriver; reused: boolean }> {
+  const { read, driver, reused } = await pageRead(page);
+  return { file: read.file(), driver, reused };
+}
+
+/**
+ * The page now, read as `pageCapture` reads it, with its snapshot's markup written only when it is
+ * wanted: a kept page waits for the attempt's end (`frames.ts`), a step that needs the snapshot
+ * writes it at once, and both get the same one.
+ */
+export async function pageRead(
+  page: Page,
+): Promise<{ read: StepRead; driver: BrowserDriver; reused: boolean }> {
   const key = await captureKey(page);
   const k = kept.get(page);
   if (k && key && k.key === key && Date.now() - k.at <= CAPTURE_REUSE_MS) {
-    return { file: k.file, driver: k.driver, reused: true };
+    return { read: k.read, driver: k.driver, reused: true };
   }
   const { BrowserDriver } = await import('../driver-browser/index.ts');
   const driver = new BrowserDriver(page);
@@ -64,24 +88,34 @@ export async function pageCapture(
   const reach = reachOf('steps');
   const plan = sourcesFor(recipe, { surface: 'browser', engine, level: reach.level });
   const t0 = performance.now();
-  const file = withThresholds(
-    applyOverrides(
-      await driver.snapshot(
-        { ...recipe, ...plan.parts },
-        { reach, canvasText: currentSettings().canvasText },
-      ),
-    ),
+  const raw = await driver.read(
+    { ...recipe, ...plan.parts },
+    { reach, canvasText: currentSettings().canvasText },
   );
   const ms = Math.round(performance.now() - t0);
-  file.sources = [
-    ...(file.sources ?? []),
-    {
-      name: 'recipe',
-      ms,
-      nodes: 0,
-      note: `${recipe.name}: ${plan.use.join(', ')}${plan.missing.length ? `; nobody here tells ${plan.missing.join(', ')}` : ''}`,
-    },
-  ];
+  // The cut-offs in force now, for the snapshot written later (the overrides are the project's own).
+  const visibility = currentSettings().visibility;
+  let file: SnapshotFile | undefined;
+  const write = (): SnapshotFile => {
+    const f = withThresholds(applyOverrides(raw.file()), visibility);
+    f.sources = [
+      ...(f.sources ?? []),
+      {
+        name: 'recipe',
+        ms,
+        nodes: 0,
+        note: `${recipe.name}: ${plan.use.join(', ')}${plan.missing.length ? `; nobody here tells ${plan.missing.join(', ')}` : ''}`,
+      },
+    ];
+    return f;
+  };
+  const read: StepRead = {
+    drawn: raw.drawn,
+    sheets: raw.sheets,
+    ms,
+    elements: raw.elements,
+    file: () => (file ??= write()),
+  };
   // Over the recipe's budget: said once per page, and nothing changes.
   if (recipe.budgetMs && ms > recipe.budgetMs && !overBudget.has(page)) {
     overBudget.add(page);
@@ -93,9 +127,9 @@ export async function pageCapture(
   }
   // The capture itself may change the page (closed roots are handed over): key it after.
   const after = await captureKey(page);
-  if (after) kept.set(page, { key: after, at: Date.now(), file, driver });
+  if (after) kept.set(page, { key: after, at: Date.now(), read, driver });
   else kept.delete(page);
-  return { file, driver, reused: false };
+  return { read, driver, reused: false };
 }
 
 /**
@@ -143,8 +177,7 @@ function recipeNow(_page: Page): Recipe {
 }
 
 /** The visibility cut-offs in force (setting "visibility"), written into the file when not the defaults. */
-export function withThresholds(file: SnapshotFile): SnapshotFile {
-  const v = currentSettings().visibility;
+export function withThresholds(file: SnapshotFile, v = currentSettings().visibility): SnapshotFile {
   if (Object.entries(v).some(([k, n]) => THRESHOLDS[k as keyof typeof THRESHOLDS] !== n)) file.thresholds = v;
   return file;
 }

@@ -15,19 +15,20 @@ import { mayRun, PbError, type Reach } from '../registry/index.ts';
 import { exposeClosedRoots } from './closed.ts';
 import { backendOf, documentOf, framePrefix, processOf, publishRefs, refOf } from './refs.ts';
 import { type Image, decodePng } from '../select/index.ts';
+import { type DrawnParts, drawnPartsOf } from './frame.ts';
 import { kept, outside, screenScale } from './session.ts';
 import { shot } from './shot.ts';
 import {
   averageColour,
   captureDomSnapshot,
-  type DomSnapResult,
+  type DomTree,
   focusedNode,
   documentSheets,
   hoverRulesOfSheets,
   styleSheetsOf,
   imageColourOf,
   imagesBehindText,
-  serializeDomSnapshot,
+  readDomTree,
   topLayerOf,
   useParser,
 } from './domsnap.ts';
@@ -42,6 +43,18 @@ import {
 } from '../snapshot/index.ts';
 
 useParser(parseMarkup);
+
+/** A page read now, its snapshot written when wanted (`BrowserDriver.read`). */
+interface PageRead {
+  /** What a frame's drawing needs of the page, read with it. */
+  drawn: DrawnParts;
+  /** The style sheets the page applies, as text, in order. */
+  sheets: string[];
+  /** How many elements it holds (what holding it unwritten costs). */
+  elements: number;
+  /** The snapshot; its markup is written the first time it is asked for. */
+  file(): SnapshotFile;
+}
 
 /** The snapshot's base: which reader built the tree, and why. */
 interface BaseChoice {
@@ -107,6 +120,20 @@ export class BrowserDriver implements Driver {
     recipe: Recipe = RECIPES.step,
     opts: { reach?: Reach; canvasText?: boolean } = {},
   ): Promise<SnapshotFile> {
+    return (await this.read(recipe, opts)).file();
+  }
+
+  /**
+   * The page now, read as `snapshot` reads it, with its markup left to be written when the snapshot
+   * is wanted (`file()`, once): read from outside, the step reads DevTools' reply and what only the
+   * live page can say (the names Chrome gives unnamed controls, the text on canvases, the frames of
+   * other processes, the window's picture) and what a frame's drawing needs; writing the markup, its
+   * hit tests, colours and hover marks waits. The walker's read is whole at once.
+   */
+  async read(
+    recipe: Recipe = RECIPES.step,
+    opts: { reach?: Reach; canvasText?: boolean } = {},
+  ): Promise<PageRead> {
     let why = 'the recipe asks for the walker';
     if (recipe.base !== 'walker') {
       const cdp = await outside(this.page);
@@ -124,31 +151,37 @@ export class BrowserDriver implements Driver {
     }
     this.lastBase = { base: 'walker', why };
     if (opts.reach) mayRun(`reading this page in the page (${why})`, sourceLevel('dom'), opts.reach);
-    return this.#fromWalker(recipe);
+    const file = await this.#fromWalker(recipe);
+    return {
+      drawn: drawnPartsOf(file, this.page),
+      sheets: this.lastSheets,
+      elements: file.html.split(' data-pb-id="').length - 1,
+      file: () => file,
+    };
   }
 
   /**
-   * The snapshot built from DevTools' DOMSnapshot, read from outside the page on its own session,
-   * which keeps nothing switched on after it.
+   * The page read from DevTools' DOMSnapshot, from outside the page on its own session, which keeps
+   * nothing switched on after it; the markup is written when the snapshot is first wanted.
    */
   async #fromDomSnapshot(
     recipe: Recipe,
     choice: BaseChoice,
     cdp: CDPSession,
     canvasText: boolean,
-  ): Promise<SnapshotFile> {
+  ): Promise<PageRead> {
     const page = this.page;
     const main = page.mainFrame();
     const t0 = performance.now();
-    let r: DomSnapResult;
+    let top: DomTree;
     const refs = new Set<string>();
-    const frames: NestedFrame[] = [];
     let screenshot: string | undefined;
     let picMs = 0;
     let named: Record<string, string> = {};
     let axMs = 0;
-    let oopCount = 0;
     let scale = 1;
+    let sheets: string[] = [];
+    const canvasMarks = new Map<string, string>();
     // Read before the tree, so a navigation during the capture forgets its refs.
     const shown = await documentOf(cdp);
     try {
@@ -165,11 +198,12 @@ export class BrowserDriver implements Driver {
           height: 720,
         };
       scale = px;
-      const top = await topLayerOf(cdp);
+      const topLayer = await topLayerOf(cdp);
       const focused = await focusedNode(cdp, reply, recipe.closedRoots);
-      const sheets = await styleSheetsOf(cdp).catch(() => []);
-      const hoverRules = hoverRulesOfSheets(sheets);
-      this.lastSheets = documentSheets(reply, sheets);
+      const sheetTexts = await styleSheetsOf(cdp).catch(() => []);
+      const hoverRules = hoverRulesOfSheets(sheetTexts);
+      sheets = documentSheets(reply, sheetTexts);
+      this.lastSheets = sheets;
       // Background images behind text: the average colour of what DevTools paints there, from one
       // picture of the window taken from outside, within a short budget. Off screen: not known.
       const imageBg = new Map<number, string>();
@@ -199,22 +233,20 @@ export class BrowserDriver implements Driver {
           // Not readable: the colour under the image stands.
         }
       }
-      r = serializeDomSnapshot(reply, {
+      top = readDomTree(reply, {
         maxHits: recipe.hits,
         closedRoots: recipe.closedRoots,
         viewport: vp,
         px,
-        topLayer: top,
+        topLayer,
         focused,
         hoverRules,
         imageBg,
       });
-      for (const ref of r.refs) refs.add(ref);
-      frames.push(...r.frames);
+      for (const ref of top.refs) refs.add(ref);
       // Canvas text the page drew (steps/canvastext.ts keeps notes in the page; read per canvas),
       // only with canvas text on: off, nothing is asked of the page.
-      const canvasMarks = new Map<string, string>();
-      for (const c of canvasText ? r.canvases.slice(0, 20) : []) {
+      for (const c of canvasText ? top.canvases.slice(0, 20) : []) {
         try {
           const { object } = await cdp.send('DOM.resolveNode', { backendNodeId: backendOf(c.ref) });
           const got = (await cdp.send('Runtime.callFunctionOn', {
@@ -250,19 +282,21 @@ export class BrowserDriver implements Driver {
           // A canvas that went away.
         }
       }
-      r.html = r.html.replace(/\u0002([^\u0002]+)\u0002/g, (_m, ref: string) => canvasMarks.get(ref) ?? '');
       // Controls the markup gives no name: Chromium's accessibility tree, per candidate.
       const axAt = performance.now();
-      if (recipe.axNames && r.noName.length) {
-        named = await axNamesBy(cdp, r.noName).catch(() => ({}));
+      if (recipe.axNames && top.noName.length) {
+        named = await axNamesBy(cdp, top.noName).catch(() => ({}));
       }
       axMs = Math.round(performance.now() - axAt);
     } finally {
       await cdp.send('DOM.disable').catch(() => {});
     }
-    let html = withNames(r.html, named);
-    let nodes = r.count;
     // Out-of-process frames: their own DevTools session, the same reader, laid in by their box.
+    const others: { tree: DomTree; owner: string }[] = [];
+    const frames: NestedFrame[] = [...top.frames];
+    const addresses = [top.addresses];
+    const undrawable = [...top.undrawable];
+    let nodes = top.count;
     this.#frames = new Map([['', main]]);
     for (const frame of page.frames()) {
       if (frame === main || frame.isDetached()) continue;
@@ -271,7 +305,7 @@ export class BrowserDriver implements Driver {
       try {
         const box = await (await frame.frameElement()).boundingBox();
         if (!box) continue;
-        const owner = r.outOfProcess.find(
+        const owner = top.outOfProcess.find(
           (o) =>
             Math.abs(o.box.x - box.x) < 2 &&
             Math.abs(o.box.y - box.y) < 2 &&
@@ -281,7 +315,7 @@ export class BrowserDriver implements Driver {
         // Its prefix is made from its <iframe> element, in the top page's process.
         const prefix = framePrefix('', backendOf(owner.ref)!);
         const reply = await captureDomSnapshot(fcdp);
-        const sub = serializeDomSnapshot(reply, {
+        const sub = readDomTree(reply, {
           maxHits: 500,
           closedRoots: recipe.closedRoots,
           viewport: { width: owner.inner.w, height: owner.inner.h },
@@ -293,15 +327,12 @@ export class BrowserDriver implements Driver {
         for (const ref of sub.refs) refs.add(ref);
         this.#frames.set(prefix, frame);
         nodes += sub.count;
-        oopCount++;
+        others.push({ tree: sub, owner: owner.ref });
+        addresses.push(sub.addresses);
+        undrawable.push(...sub.undrawable);
         frames.push(
           { prefix, ref: owner.ref, offset: { x: owner.inner.x, y: owner.inner.y }, scale: 1 },
           ...sub.frames,
-        );
-        const marker = new RegExp(`(<iframe\\b[^>]*data-pb-frame="${owner.ref}"[^>]*>)`);
-        html = html.replace(
-          marker,
-          (m) => `${m}${frameMarkup(sub.html.replace(/\u0002[^\u0002]+\u0002/g, ''))}`,
         );
       } catch {
         // A frame that navigated or closed during capture is skipped.
@@ -318,35 +349,63 @@ export class BrowserDriver implements Driver {
         .catch(() => undefined);
       picMs = Math.round(performance.now() - t);
     }
+    const readMs = performance.now() - t0;
+    const capturedAt = new Date().toISOString();
+    const treeAt = Date.now();
+    const url = top.url || page.url();
+    let file: SnapshotFile | undefined;
+    /** The markup, written once: the top page's, its canvases' text and names, each frame of another process laid in. */
+    const write = (): SnapshotFile => {
+      const w0 = performance.now();
+      const own = top.write();
+      let html = withNames(
+        own.html.replace(/\u0002([^\u0002]+)\u0002/g, (_m, ref: string) => canvasMarks.get(ref) ?? ''),
+        named,
+      );
+      for (const { tree, owner } of others) {
+        const marker = new RegExp(`(<iframe\\b[^>]*data-pb-frame="${owner}"[^>]*>)`);
+        html = html.replace(
+          marker,
+          (m) => `${m}${frameMarkup(tree.write().html.replace(/\u0002[^\u0002]+\u0002/g, ''))}`,
+        );
+      }
+      const ms = Math.round(readMs + performance.now() - w0);
+      return {
+        v: 1,
+        kind: 'browser',
+        viewport: top.viewport,
+        html,
+        ...(screenshot ? { screenshot } : {}),
+        meta: { url, title: top.title, capturedAt },
+        frame: { scroll: top.scroll, scale, treeAt },
+        sources: [
+          {
+            name: 'domsnapshot',
+            ms,
+            nodes,
+            note: `base: ${choice.why}${others.length ? `; ${others.length} out-of-process frame(s) read in their own session` : ''}`,
+            ...(own.skippedHits ? { cut: 'maxNodes' as const, limit: recipe.hits } : {}),
+          },
+          ...(screenshot ? [{ name: 'pixels', ms: picMs, nodes: 0, note: `recipe ${recipe.name}` }] : []),
+          ...(recipe.axNames && top.noName.length
+            ? [
+                {
+                  name: 'ax-browser',
+                  ms: axMs,
+                  nodes: Object.keys(named).length,
+                  note: `${top.noName.length} unnamed controls asked`,
+                },
+              ]
+            : []),
+        ],
+        ...(frames.length ? { frames } : {}),
+      };
+    };
     return {
-      v: 1,
-      kind: 'browser',
-      viewport: r.viewport,
-      html,
-      ...(screenshot ? { screenshot } : {}),
-      meta: { url: r.url || page.url(), title: r.title, capturedAt: new Date().toISOString() },
-      frame: { scroll: r.scroll, scale, treeAt: Date.now() },
-      sources: [
-        {
-          name: 'domsnapshot',
-          ms: Math.round(performance.now() - t0),
-          nodes,
-          note: `base: ${choice.why}${oopCount ? `; ${oopCount} out-of-process frame(s) read in their own session` : ''}`,
-          ...(r.skippedHits ? { cut: 'maxNodes' as const, limit: recipe.hits } : {}),
-        },
-        ...(screenshot ? [{ name: 'pixels', ms: picMs, nodes: 0, note: `recipe ${recipe.name}` }] : []),
-        ...(recipe.axNames && r.noName.length
-          ? [
-              {
-                name: 'ax-browser',
-                ms: axMs,
-                nodes: Object.keys(named).length,
-                note: `${r.noName.length} unnamed controls asked`,
-              },
-            ]
-          : []),
-      ],
-      ...(frames.length ? { frames } : {}),
+      drawn: { url, viewport: top.viewport, addresses: addresses.flat(), undrawable },
+      sheets,
+      elements: nodes,
+      file: () => (file ??= write()),
     };
   }
 

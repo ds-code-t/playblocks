@@ -82,3 +82,52 @@ test("a frame kept as changes: bytes per step for the capture report's five acti
     assert.ok(p.bytes.length < whole / 10, `a small share of the whole frame: ${p.bytes.length} of ${whole}`);
   }
 });
+
+test('a step reads the page and the markup waits: the step time, and the same frame either way', async (t) => {
+  const ch = detectBrowsers()[0];
+  const browser = await chromium.launch({
+    channel: ch && ch.channel !== 'chromium' ? ch.channel : undefined,
+  });
+  t.after(() => browser.close());
+  const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+  await page.setContent(PAGE);
+  const d = new BrowserDriver(page);
+  await d.snapshot(); // warm: the first read switches DevTools' agents on
+  const median = (xs: number[]) => [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)];
+  const reads: number[] = [];
+  const writes: number[] = [];
+  const held: { file(): unknown }[] = [];
+  const heap0 = process.memoryUsage().heapUsed;
+  for (let i = 0; i < 7; i++) {
+    const t0 = performance.now();
+    const read = await d.read();
+    const t1 = performance.now();
+    held.push(read);
+    reads.push(t1 - t0);
+    if (i === 6) {
+      const w0 = performance.now();
+      read.file();
+      writes.push(performance.now() - w0);
+    }
+  }
+  const heldMb = (process.memoryUsage().heapUsed - heap0) / 7 / 1e6;
+  for (const r of held.slice(0, 6)) {
+    const w0 = performance.now();
+    r.file();
+    writes.push(performance.now() - w0);
+  }
+  const wholeMs = [];
+  for (let i = 0; i < 5; i++) {
+    const t0 = performance.now();
+    await d.snapshot();
+    wholeMs.push(performance.now() - t0);
+  }
+  console.log(
+    `# a step's read ${Math.round(median(reads))} ms (the markup waits); writing the markup later ${Math.round(median(writes))} ms; a whole snapshot in the step ${Math.round(median(wholeMs))} ms; a held read about ${heldMb.toFixed(1)} MB`,
+  );
+  // The same page read either way is the same frame.
+  const later = await d.read();
+  const now = await d.snapshot();
+  assert.equal(packFrame(frameOf(later.file())).id, packFrame(frameOf(now)).id);
+  assert.ok(median(reads) < median(wholeMs), 'the step pays for the read alone');
+});

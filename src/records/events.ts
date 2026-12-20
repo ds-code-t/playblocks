@@ -53,13 +53,17 @@ export function currentStepPath(): string {
   return titles.join(' > ');
 }
 
-/** Append one event to the current test attempt. Outside a test it is a no-op and returns false. */
-export function recordEvent(event: PbEvent): boolean {
+/**
+ * Append one event to the current test attempt. Outside a test it is a no-op and returns false.
+ * `when` gives the moment it belongs to, for an event written after it (a page kept in a step and
+ * written at the attempt's end): its time and the step it was in.
+ */
+export function recordEvent(event: PbEvent, when?: { at: number; step: string }): boolean {
   const ti = info();
   if (!ti) return false;
   const file = eventsFile(ti.project.outputDir, ti.testId, ti.retry);
   mkdirSync(join(file, '..'), { recursive: true });
-  const stamped = { ...maskDeep(event), at: Date.now(), step: currentStepPath() };
+  const stamped = { ...maskDeep(event), at: when?.at ?? Date.now(), step: when?.step ?? currentStepPath() };
   appendFileSync(file, JSON.stringify(stamped) + '\n');
   // A block's live reporting sends the same event, as it happens.
   const live = liveTargetNow();

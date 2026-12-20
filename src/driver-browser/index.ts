@@ -8,4 +8,4 @@ export { kept, outside, windowOf } from './session.ts';
 export { type PictureBox, shot } from './shot.ts';
 export { otherSizes, sizesLine } from './views.ts';
 export { pageVariants, tryVariants } from './variants.ts';
-export { frameDrawing } from './frame.ts';
+export { type DrawnParts, frameDrawing } from './frame.ts';

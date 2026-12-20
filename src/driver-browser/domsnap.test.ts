@@ -10,7 +10,7 @@ import {
   textShowing,
   hoverRulesIn,
   imageColourOf,
-  serializeDomSnapshot,
+  readDomTree,
   useParser,
 } from './domsnap.ts';
 
@@ -119,11 +119,12 @@ test('a DOMSnapshot reply becomes canonical markup: boxes, hidden, values, cover
       },
     ],
   };
-  const r = serializeDomSnapshot(reply as never, {
+  const tree = readDomTree(reply as never, {
     maxHits: 100,
     closedRoots: true,
     viewport: { width: 800, height: 600 },
   });
+  const r = { ...tree, ...tree.write() };
   assert.match(
     r.html,
     /<button data-pb-id="n4"[^>]*data-pb-box="10,10,60,20"[^>]*data-pb-hit="\d" data-pb-cover="n7"/,
@@ -140,7 +141,7 @@ test('the kept page: its reply gives the kept markup, byte for byte', () => {
   const dir = join(import.meta.dirname, 'fixtures');
   const kept = JSON.parse(readFileSync(join(dir, 'reader.reply.json'), 'utf8'));
   useParser(parseMarkup);
-  const r = serializeDomSnapshot(kept.reply, {
+  const tree = readDomTree(kept.reply, {
     maxHits: RECIPES.step.hits,
     closedRoots: true,
     viewport: kept.viewport,
@@ -148,6 +149,14 @@ test('the kept page: its reply gives the kept markup, byte for byte', () => {
     focused: kept.focused,
     hoverRules: kept.hoverRules,
   });
+  const r = tree.write();
+  // What the step reads before the markup is written: the lists it reads live, and what a drawing needs.
+  assert.equal(tree.refs.length, (r.html.match(/ data-pb-id="/g) ?? []).length);
+  assert.ok(
+    tree.undrawable.some((p) => r.html.includes(`<iframe data-pb-id="${p.ref}"`)),
+    'the frame, to picture',
+  );
+  assert.equal(tree.write(), r, 'written once');
   assert.equal(r.html, readFileSync(join(dir, 'reader.markup.html'), 'utf8'));
   // What the page is there for, each seen in the markup.
   assert.match(r.html, /<input [^>]*id="name"[^>]*data-pb-shown="Name"/);
