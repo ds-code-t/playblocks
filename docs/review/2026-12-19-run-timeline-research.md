@@ -56,6 +56,17 @@ What it shows:
 - **The outside read sees everything here,** at about 20 ms a read on this small page (9 ms per 1,000 nodes in the step, measured on 2026-12-18).
 - Taking a snapshot, a stored picture or one of Playwright's screenshots while the live picture runs does not stop or slow it (measured: about 60 pictures a second before and after each).
 
+What the live picture costs to send (Chrome 158, 1280 by 800, one second each):
+
+| Asked for | Idle | One toast | A spinner turning |
+|---|---|---|---|
+| full size, JPEG quality 60 (the Page tab, the failure recording) | 0 | 1 picture, 68 KB | 59 pictures, 3.8 MB |
+| 160 by 120, quality 30 | 0 | 1 picture, 1 KB | 60 pictures, 57 KB |
+| the same, each picture acknowledged 250 ms late | 0 | 1 picture, 1 KB | 12 pictures, 11 KB |
+| the same, `everyNthFrame: 6` | 0 | **0** | 10 pictures, 10 KB |
+
+A small picture is enough for a bell; a late acknowledgement caps the rate without losing a change (Chrome sends the newest picture once acknowledged); `everyNthFrame` skips a lone change, so it is no use for a bell.
+
 ## 4. The design
 
 ### 4.1 Streams, as sources and as bells
@@ -132,10 +143,14 @@ It is a composite of sources about the same things (elements, windows), at one m
 
 Lane B's files (`src/watch`, the capture files in `src/steps`, the flip book and the viewer), the records' entries, the settings table (lane C) for the one setting, and phase 7's views. Nothing here changes them.
 
-## 8. Questions for Dan
+## 8. Dan's answers (2026-12-19 23:59)
 
-1. One density setting with light, failure and dense, the others its parts? Its name?
-2. The live picture as the bell on every run (no pictures while nothing changes; a spinner sends 60 a second, which the noise rule drops), or only in failure and dense?
-3. Links by async stack: dense only, or failure too?
-4. Gaps 1 and 2: open items now, as bugs?
-5. Flip steps: lock the name?
+All five recommendations, locked, with two requirements of his own: `light` must be very light, above all with the browser on another machine (a VDI), and agents in a consumer project control the density as freely as people do, for the steps and actions they run themselves and for parts of the tests they write. What is to build, and the judgment calls left for review, are in `docs/open-items.md` (Locked, to build: the run timeline; and three bugs).
+
+- One setting, `timeline`: `light`, `onFailure`, `dense`; plain runs `light` until a measurement says `onFailure` costs little; Workbench runs `dense`. The `keep page` and `screenshot` rows stay rows.
+- The live picture is the bell on every run, small and acknowledged late (the table in section 3), measured for CPU on a parallel run and for bytes on a remote run first.
+- Links by async stack in `dense` only; links by address at every density.
+- Both gaps of section 6 are bugs.
+- No "flip steps": the view is the flip book, and steps written from it are ordinary steps.
+
+On a remote browser every picture and every page read crosses the network (remote mode tunnels Playwright's server; `src/remote`). A page read before each element action sends DevTools' whole reply each time, since the changes are worked out on the initiator. `light` is then set by a budget per step, in time and in bytes over the network, measured on a remote run; where the bell's bytes pass it, the bell runs beside the browser and only "changed, here" crosses.
