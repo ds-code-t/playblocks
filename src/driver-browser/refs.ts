@@ -1,7 +1,9 @@
-// Refs of a DOMSnapshot capture and the live page. The walker keeps its refs in the
-// page; a DOMSnapshot capture keeps them outside (ref to DevTools' backend node id). These map
-// between the two by a node's path: child indices from its document, a "s" hop into a shadow root
-// and an "f" hop into a frame's document.
+// Refs of a DOMSnapshot capture and the live page. A DOMSnapshot capture makes each element's ref
+// from its live element: the prefix of the frames it is in, then DevTools' backend node id
+// (`n812`, `f812n35`), so the same element has the same ref in every capture while it lives. A
+// frame's prefix is `f` and its <iframe> element's own number, after the prefix of the process that
+// holds the <iframe>; an out-of-process frame's prefix also names its process, whose ids repeat the
+// top page's. The walker numbers its refs in the page and keeps them there.
 //
 // - refOf: the ref of an element a step holds, read without writing anything into the page.
 // - publishRefs: the Workbench's in-page tools (overlay placements, pointing, recording) look refs
@@ -50,21 +52,6 @@ const ownRoot = (n: CdpNode) => n.shadowRoots?.find((r) => r.shadowRootType !== 
 /** Element children only (the page's own index space). */
 const els = (n: CdpNode | undefined) => (n?.children ?? []).filter((c) => c.nodeType === 1);
 
-function walk(root: CdpNode, path: Step[]): CdpNode | undefined {
-  let n: CdpNode | undefined = root;
-  // The document's first element child is <html>: paths start at the document.
-  for (let i = 0; i < path.length && n; i++) {
-    const s = path[i];
-    if (s === 's') {
-      const k = path[++i] as number;
-      // One shadow root per host; its children are the next index.
-      n = els(ownRoot(n))[k];
-    } else if (s === 'f') n = n.contentDocument;
-    else n = els(n)[s];
-  }
-  return n;
-}
-
 function pathsOf(root: CdpNode): Map<number, Step[]> {
   const out = new Map<number, Step[]>();
   const visit = (n: CdpNode, p: Step[]) => {
@@ -91,33 +78,69 @@ async function tree(cdp: CDPSession): Promise<CdpNode> {
   }
 }
 
+/** A DOMSnapshot capture's ref of an element: the prefix of the frames it is in, then its backend id. */
+export const refFor = (prefix: string, backend: number): string => `${prefix}n${backend}`;
+
 /**
- * Backend node ids are numbered per renderer process: a frame from another origin runs in its own
- * process and repeats the top page's ids. Each ref belongs to the process of the frame its prefix
- * names (`f3n12`); a ref with no such prefix to the top page's.
+ * A frame's prefix: `f` and its <iframe> element's backend id, after the prefix of the process that
+ * holds the <iframe> ('' for the top page's).
  */
-function ownFrame(ref: string, outOfProcess: Map<string, Frame>, main: Frame): Frame {
-  const f = outOfProcess.get(/^(f\d+)n\d+$/.exec(ref)?.[1] ?? '');
-  return f && f !== main ? f : main;
+export const framePrefix = (process: string, owner: number): string => `${process}f${owner}`;
+
+/** The backend node id a DOMSnapshot capture's ref is made from. */
+export function backendOf(ref: string): number | undefined {
+  const m = /^(?:f\d+)*n(\d+)$/.exec(ref);
+  return m ? Number(m[1]) : undefined;
 }
 
-/** The ref a DOMSnapshot capture gave the element a handle points at, if it was captured. */
+/**
+ * The frame whose process a ref's backend id belongs to. Backend node ids are numbered per renderer
+ * process: a frame from another site runs in its own process and repeats the top page's ids, so its
+ * refs start with its own prefix (`f812n35`), which `outOfProcess` maps to it. Any other ref
+ * belongs to the top page's process, its same-process frames included.
+ */
+export function processOf(ref: string, outOfProcess: Map<string, Frame>, main: Frame): Frame {
+  const first = /^f\d+/.exec(ref)?.[0];
+  return (first !== undefined ? outOfProcess.get(first) : undefined) ?? main;
+}
+
+/**
+ * The ref a DOMSnapshot capture gave the element a handle points at, if that ref was in it: the
+ * element's backend id read through DevTools by its path, in the session of each process the path
+ * goes through.
+ */
 export async function refOf(
   page: Page,
   handle: ElementHandle,
-  backend: Map<string, number>,
+  refs: Set<string>,
   outOfProcess: Map<string, Frame> = new Map(),
 ): Promise<string | undefined> {
   const path = await pathOf(handle);
-  const cdp = await outside(page);
-  if (!cdp) return undefined;
-  const n = walk(await tree(cdp), path);
+  const top = await outside(page);
+  if (!top) return undefined;
+  let n: CdpNode | undefined = await tree(top);
+  let process = '';
+  let prefix = '';
+  // The document's first element child is <html>: paths start at the document.
+  for (let i = 0; i < path.length && n; i++) {
+    const s = path[i];
+    if (s === 's') n = els(ownRoot(n))[path[++i] as number];
+    else if (s === 'f') {
+      prefix = framePrefix(process, n.backendNodeId);
+      if (n.contentDocument) n = n.contentDocument;
+      else {
+        // Another process: its own kept session, its own ids.
+        const frame = outOfProcess.get(prefix);
+        const cdp = frame ? await outside(frame) : undefined;
+        if (!cdp) return undefined;
+        n = await tree(cdp);
+        process = prefix;
+      }
+    } else n = els(n)[s];
+  }
   if (!n) return undefined;
-  // Only refs of the top page's process share its ids.
-  for (const [ref, id] of backend)
-    if (id === n.backendNodeId && ownFrame(ref, outOfProcess, page.mainFrame()) === page.mainFrame())
-      return ref;
-  return undefined;
+  const ref = refFor(prefix, n.backendNodeId);
+  return refs.has(ref) ? ref : undefined;
 }
 
 /**
@@ -128,21 +151,23 @@ export async function refOf(
  */
 export async function publishRefs(
   page: Page,
-  backend: Map<string, number>,
+  refs: Iterable<string>,
   outOfProcess: Map<string, Frame> = new Map(),
 ): Promise<number> {
   await exposeClosedRoots(page).catch(() => 0);
   // Each process's refs are read in its own session: ids repeat across processes.
   const main = page.mainFrame();
   const byRoot = new Map<Frame, Map<string, number>>([[main, new Map()]]);
-  for (const [ref, id] of backend) {
-    const root = ownFrame(ref, outOfProcess, main);
+  for (const ref of refs) {
+    const id = backendOf(ref);
+    if (id === undefined) continue;
+    const root = processOf(ref, outOfProcess, main);
     let m = byRoot.get(root);
     if (!m) byRoot.set(root, (m = new Map()));
     m.set(ref, id);
   }
   let n = 0;
-  for (const [root, refs] of byRoot) n += await publishIn(page, root, refs).catch(() => 0);
+  for (const [root, list] of byRoot) n += await publishIn(page, root, list).catch(() => 0);
   return n;
 }
 

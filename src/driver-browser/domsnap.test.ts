@@ -58,7 +58,7 @@ test('a small PNG averages to its colour; a one-colour SVG is that colour', () =
   assert.equal(imageColourOf('url(https://x/y.png)'), undefined);
 });
 
-test('a DOMSnapshot reply becomes canonical markup: boxes, hidden, values, covers', () => {
+test('a DOMSnapshot reply becomes canonical markup: boxes, hidden, values, covers, refs by live element', () => {
   const strings = [
     '#document',
     'HTML',
@@ -126,10 +126,11 @@ test('a DOMSnapshot reply becomes canonical markup: boxes, hidden, values, cover
   });
   assert.match(
     r.html,
-    /<button data-pb-id="n2"[^>]*data-pb-box="10,10,60,20"[^>]*data-pb-hit="\d" data-pb-cover="n4"/,
+    /<button data-pb-id="n4"[^>]*data-pb-box="10,10,60,20"[^>]*data-pb-hit="\d" data-pb-cover="n7"/,
   );
-  assert.match(r.html, /<input data-pb-id="n3"[^>]*data-pb-value="typed"/);
-  assert.equal(r.backend.get('n2'), 4);
+  assert.match(r.html, /<input data-pb-id="n6"[^>]*data-pb-value="typed"/);
+  // Each element's ref is made from its backend node id, whatever its place in the page.
+  assert.deepEqual(r.refs, ['n2', 'n3', 'n4', 'n6', 'n7']);
 });
 
 // The kept page (fixtures/reader.html: labels three ways, typed text areas, shadow roots, a frame, a
@@ -159,7 +160,7 @@ test('the kept page: its reply gives the kept markup, byte for byte', () => {
   assert.match(r.html, /<textarea [^>]*id="notes"[^>]*data-pb-value="typed notes">starting text</);
   assert.match(r.html, /<textarea [^>]*data-pb-closed="1"[^>]*data-pb-value="typed in closed">closed start</);
   assert.match(r.html, /<input [^>]*id="in-open"[^>]*data-pb-focused="1"/);
-  assert.match(r.html, /<input data-pb-id="f1n\d+" id="card" data-pb-shown="Card name"/);
+  assert.match(r.html, /<input data-pb-id="f\d+n\d+" id="card" data-pb-shown="Card name"/);
 });
 
 test("where a text shows: a hit for each box, by document, in the reply's own pixels", () => {

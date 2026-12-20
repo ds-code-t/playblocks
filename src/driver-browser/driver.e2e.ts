@@ -32,8 +32,9 @@ test('capture flattens shadow roots, stitches frames, masks passwords, and acts 
     const shadow = queryOne(snap, 'the "Shadow" Button');
     assert.equal(shadow.level, 'visible');
     const framed = queryOne(snap, 'the "Framed" Button');
-    assert.match(framed.ref, /^f1n\d+$/);
+    // A frame's refs start with its <iframe>'s own number.
     const iframe = snap.nodes.find((n) => n.tag === 'iframe')!;
+    assert.ok(framed.ref.startsWith(`${iframe.ref.replace(/^n/, 'f')}n`), framed.ref);
     assert.ok(iframe.box!.y > 20 && framed.box!.y >= iframe.box!.y, 'frame offset applied');
     const under = queryOne(snap, 'the "Under" Button');
     assert.equal(under.level, 'reachable');
@@ -43,7 +44,10 @@ test('capture flattens shadow roots, stitches frames, masks passwords, and acts 
     const after = new Snapshot(await d.snapshot());
     assert.equal(queryOne(after, 'the "shadow done" Button').level, 'visible');
     assert.equal(queryOne(after, 'the "framed done" Button').level, 'visible');
-    await assert.rejects(d.act(shadow.ref.replace(/\d+$/, '9999'), { name: 'click' }), /gone|unknown ref/);
+    await assert.rejects(
+      d.act(shadow.ref.replace(/\d+$/, '999999999'), { name: 'click' }),
+      /gone|unknown ref/,
+    );
     assert.equal(await d.find('css=h1'), 1);
   } finally {
     await browser.close();
@@ -105,7 +109,7 @@ test('closed shadow roots through DevTools, and text drawn on a canvas, in the s
     // Inside closed roots (one inside another), marked; a frame in a closed root is stitched.
     assert.match(file.html, /<button data-pb-id="n\d+" data-pb-closed="1"[^>]*>Inside<\/button>/);
     assert.match(file.html, /<a data-pb-id="n\d+" data-pb-closed="1" href="#x"[^>]*>Deeper<\/a>/);
-    assert.match(file.html, /<button data-pb-id="f1n\d+"[^>]*>In frame<\/button>/);
+    assert.match(file.html, /<button data-pb-id="f\d+n\d+"[^>]*>In frame<\/button>/);
     const b = queryOne(snap, 'the "Inside" Button');
     await d.act(b.ref, { name: 'click' });
     // Canvas text with a box in the canvas; cleared text is gone.

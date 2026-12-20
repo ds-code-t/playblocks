@@ -11,6 +11,7 @@
 import type { CDPSession } from '@playwright/test';
 import { DROPPED_ATTRIBUTE, isSecretField, WHOLE_ATTRIBUTE } from '../driver/index.ts';
 import { decodePng, type Image } from '../select/index.ts';
+import { framePrefix, refFor } from './refs.ts';
 
 /** Styles read for every laid-out node, in this order. */
 const STYLES = [
@@ -101,7 +102,10 @@ interface DomSnapOptions {
   imageBg?: Map<number, string>;
   /** Selectors from the page's style sheets that show content on hover. */
   hoverRules?: { full: string; host: string }[];
-  /** Prefix for refs, and for each further document; the top document is ''. */
+  /**
+   * The prefix of the process this reply comes from: '' for the top page, an out-of-process frame's
+   * own prefix for its reply. Refs and the prefixes of same-process frames start with it.
+   */
   prefix?: string;
   /** Offset of this capture's top document inside the top viewport (an out-of-process frame). */
   offset?: { x: number; y: number };
@@ -113,8 +117,8 @@ export interface DomSnapResult {
   skippedHits: number;
   /** Controls nothing in the markup names, for the accessibility tree to name. */
   noName: string[];
-  /** Ref to DevTools' backend node id: how a ref is acted on later. */
-  backend: Map<string, number>;
+  /** Every ref written, each made from its element's backend node id (`refs.ts`). */
+  refs: string[];
   /** Same-process frames, laid in place: prefix, the iframe's ref, offset. */
   frames: { prefix: string; ref: string; offset: { x: number; y: number }; scale: number }[];
   /** Iframes with no document here (out of process): ref and box, for the driver to fill. */
@@ -125,7 +129,7 @@ export interface DomSnapResult {
     inner: { x: number; y: number; w: number; h: number };
   }[];
   /** Canvases on show, for their drawn text (a \u0002ref\u0002 mark sits where it goes). */
-  canvases: { ref: string; backend: number; box: { x: number; y: number; w: number; h: number } }[];
+  canvases: { ref: string; box: { x: number; y: number; w: number; h: number } }[];
   url: string;
   title: string;
   scroll: { x: number; y: number };
@@ -799,7 +803,7 @@ export function serializeDomSnapshot(reply: DsReply, opts: DomSnapOptions): DomS
     return best;
   };
 
-  const backend = new Map<string, number>();
+  const refs: string[] = [];
   const covers = new Map<string, Nd>();
   const noName: string[] = [];
   const frames: DomSnapResult['frames'] = [];
@@ -808,7 +812,6 @@ export function serializeDomSnapshot(reply: DsReply, opts: DomSnapOptions): DomS
   let count = 0;
   let hits = 0;
   let skipped = 0;
-  let frameSeq = 1;
   const vw = opts.viewport.width;
   const vh = opts.viewport.height;
 
@@ -816,7 +819,6 @@ export function serializeDomSnapshot(reply: DsReply, opts: DomSnapOptions): DomS
     const list = docs[di];
     const htmlNode = list.find((n) => n.type === 1 && n.name === 'HTML');
     if (!htmlNode) return '';
-    let n = 0;
     const out: string[] = [];
     const d = reply.documents[di];
     const dvw = di === 0 ? vw : (list[0]?.box?.w ?? vw);
@@ -861,10 +863,11 @@ export function serializeDomSnapshot(reply: DsReply, opts: DomSnapOptions): DomS
         for (const k of el.kids) serNode(k, hiddenAncestor, unpaintedAncestor);
         return;
       }
-      const ref = `${prefix}n${n++}`;
+      // The ref is made from the live element, so it stays the same in every capture while it lives.
+      const ref = refFor(prefix, el.backend);
       count++;
       el.ref = ref;
-      backend.set(ref, el.backend);
+      refs.push(ref);
       const tag = el.name.toLowerCase();
       const st = el.style;
       const parts: string[] = [`<${tag} data-pb-id="${ref}"`];
@@ -1000,7 +1003,7 @@ export function serializeDomSnapshot(reply: DsReply, opts: DomSnapOptions): DomS
         const c = el.clientR ?? [0, 0, b.w, b.h];
         const at = { x: b.x + off.x + c[0], y: b.y + off.y + c[1] };
         if (el.contentDoc !== undefined && docs[el.contentDoc]) {
-          const fp = `${prefix0}f${frameSeq++}`;
+          const fp = framePrefix(prefix0, el.backend);
           frames.push({ prefix: fp, ref, offset: { x: at.x, y: at.y }, scale: 1 });
           out.push(frameMarkupOf(serDoc(el.contentDoc, fp, at)));
         } else
@@ -1012,7 +1015,7 @@ export function serializeDomSnapshot(reply: DsReply, opts: DomSnapOptions): DomS
       }
       // Text drawn on a canvas (steps/canvastext.ts): filled in by the driver, which asks the page.
       if (tag === 'canvas' && !hidden && b) {
-        canvases.push({ ref, backend: el.backend, box: { x: b.x + off.x, y: b.y + off.y, w: b.w, h: b.h } });
+        canvases.push({ ref, box: { x: b.x + off.x, y: b.y + off.y, w: b.w, h: b.h } });
         out.push(`\u0002${ref}\u0002`);
       }
       if (!VOID.test(tag)) out.push(`</${tag}>`);
@@ -1042,7 +1045,7 @@ export function serializeDomSnapshot(reply: DsReply, opts: DomSnapOptions): DomS
     count,
     skippedHits: skipped,
     noName,
-    backend,
+    refs,
     frames,
     outOfProcess,
     canvases,

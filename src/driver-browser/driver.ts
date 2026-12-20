@@ -13,7 +13,7 @@ import {
 } from '../driver/index.ts';
 import { mayRun, PbError, type Reach } from '../registry/index.ts';
 import { exposeClosedRoots } from './closed.ts';
-import { publishRefs, refOf } from './refs.ts';
+import { backendOf, framePrefix, processOf, publishRefs, refOf } from './refs.ts';
 import { type Image, decodePng } from '../select/index.ts';
 import { kept, outside, screenScale } from './session.ts';
 import { shot } from './shot.ts';
@@ -71,9 +71,13 @@ function frameMarkup(html: string): string {
 export class BrowserDriver implements Driver {
   readonly kind = 'browser' as const;
   readonly page: Page;
+  /**
+   * The frame of each prefix: after a walker capture, every frame it read; after a DOMSnapshot one,
+   * the top page ('') and each out-of-process frame (`refs.ts`, `processOf`).
+   */
   #frames = new Map<string, Frame>();
-  /** Ref to DevTools' backend node id, when the last capture was built from DOMSnapshot. */
-  #backend?: Map<string, number>;
+  /** The refs of the last capture, when it was built from DOMSnapshot (each names its live element). */
+  #refs?: Set<string>;
   /** How the last snapshot was built. */
   lastBase?: BaseChoice;
   /** The style sheets the last capture's page applies, as text, in order (for a frame's drawing). */
@@ -132,7 +136,7 @@ export class BrowserDriver implements Driver {
     const main = page.mainFrame();
     const t0 = performance.now();
     let r: DomSnapResult;
-    const backend = new Map<string, number>();
+    const refs = new Set<string>();
     const frames: NestedFrame[] = [];
     let screenshot: string | undefined;
     let picMs = 0;
@@ -198,14 +202,14 @@ export class BrowserDriver implements Driver {
         hoverRules,
         imageBg,
       });
-      for (const [k, v] of r.backend) backend.set(k, v);
+      for (const ref of r.refs) refs.add(ref);
       frames.push(...r.frames);
       // Canvas text the page drew (steps/canvastext.ts keeps notes in the page; read per canvas),
       // only with canvas text on: off, nothing is asked of the page.
       const canvasMarks = new Map<string, string>();
       for (const c of canvasText ? r.canvases.slice(0, 20) : []) {
         try {
-          const { object } = await cdp.send('DOM.resolveNode', { backendNodeId: c.backend });
+          const { object } = await cdp.send('DOM.resolveNode', { backendNodeId: backendOf(c.ref) });
           const got = (await cdp.send('Runtime.callFunctionOn', {
             objectId: object.objectId!,
             returnByValue: true,
@@ -243,12 +247,7 @@ export class BrowserDriver implements Driver {
       // Controls the markup gives no name: Chromium's accessibility tree, per candidate.
       const axAt = performance.now();
       if (recipe.axNames && r.noName.length) {
-        named = await axNamesBy(cdp, r.noName, async (ref) => {
-          const id = r.backend.get(ref);
-          if (id === undefined) return undefined;
-          const { object } = await cdp.send('DOM.resolveNode', { backendNodeId: id });
-          return object.objectId;
-        }).catch(() => ({}));
+        named = await axNamesBy(cdp, r.noName).catch(() => ({}));
       }
       axMs = Math.round(performance.now() - axAt);
     } finally {
@@ -258,7 +257,6 @@ export class BrowserDriver implements Driver {
     let nodes = r.count;
     // Out-of-process frames: their own DevTools session, the same reader, laid in by their box.
     this.#frames = new Map([['', main]]);
-    let k = frames.length + 1;
     for (const frame of page.frames()) {
       if (frame === main || frame.isDetached()) continue;
       const fcdp = await outside(frame);
@@ -273,7 +271,8 @@ export class BrowserDriver implements Driver {
             Math.abs(o.box.w - box.width) < 2,
         );
         if (!owner) continue;
-        const prefix = `f${k++}`;
+        // Its prefix is made from its <iframe> element, in the top page's process.
+        const prefix = framePrefix('', backendOf(owner.ref)!);
         const reply = await captureDomSnapshot(fcdp);
         const sub = serializeDomSnapshot(reply, {
           maxHits: 500,
@@ -284,7 +283,7 @@ export class BrowserDriver implements Driver {
           prefix,
           offset: { x: owner.inner.x, y: owner.inner.y },
         });
-        for (const [ref, v] of sub.backend) backend.set(ref, v);
+        for (const ref of sub.refs) refs.add(ref);
         this.#frames.set(prefix, frame);
         nodes += sub.count;
         oopCount++;
@@ -303,7 +302,7 @@ export class BrowserDriver implements Driver {
         await fcdp.send('DOM.disable').catch(() => {});
       }
     }
-    this.#backend = backend;
+    this.#refs = refs;
     if (recipe.picture) {
       const t = performance.now();
       screenshot = await shot(page, { scale: 'css', type: 'jpeg', quality: 70, timeout: 3000 })
@@ -345,7 +344,7 @@ export class BrowserDriver implements Driver {
 
   /** The in-page walker (src/driver/capture.ts): print emulation, and browsers without DevTools. */
   async #fromWalker(recipe: Recipe): Promise<SnapshotFile> {
-    this.#backend = undefined;
+    this.#refs = undefined;
     const page = this.page;
     const main = page.mainFrame();
     this.#frames = new Map([['', main]]);
@@ -498,7 +497,7 @@ export class BrowserDriver implements Driver {
 
   /** The live element for a ref from the latest snapshot. */
   async handle(ref: string): Promise<ElementHandle<Element>> {
-    if (this.#backend) return this.#handleByBackend(ref);
+    if (this.#refs) return this.#handleByBackend(ref);
     const m = /^(f\d+)?n\d+$/.exec(ref);
     const frame = this.#frames.get(m?.[1] ?? '');
     if (!m || !frame)
@@ -523,19 +522,20 @@ export class BrowserDriver implements Driver {
   }
 
   /**
-   * The live element for a ref of a DOMSnapshot capture: DevTools resolves its backend id, the
-   * element is held in its own window's ref map (as the walker holds them), and read back from
-   * whichever frame has it. Only when an action needs it.
+   * The live element for a ref of a DOMSnapshot capture: DevTools resolves the backend id the ref is
+   * made from, in the session of its process; the element is held in its own window's ref map (as
+   * the walker holds them), and read back from whichever frame of that process has it. Only when an
+   * action needs it.
    */
   async #handleByBackend(ref: string): Promise<ElementHandle<Element>> {
-    const id = this.#backend?.get(ref);
-    if (id === undefined)
+    const id = backendOf(ref);
+    if (id === undefined || !this.#refs?.has(ref))
       throw new PbError('E_STALE_REF', `unknown ref "${ref}"`, {
         possibleCause: 'the ref may be from an earlier snapshot (a new snapshot gives current refs)',
       });
-    const m = /^(f\d+)?n\d+$/.exec(ref);
-    const own = m?.[1] ? this.#frames.get(m[1]) : undefined;
-    const cdp = await kept(own ?? this.page, 'acting by ref');
+    const main = this.page.mainFrame();
+    const own = processOf(ref, this.#frames, main);
+    const cdp = await kept(own === main ? this.page : own, 'acting by ref');
     try {
       const { object } = await cdp.send('DOM.resolveNode', { backendNodeId: id });
       if (!object.objectId) throw new Error('gone');
@@ -555,7 +555,9 @@ export class BrowserDriver implements Driver {
         possibleCause: 'the page may have changed since the snapshot (a new snapshot gives current refs)',
       });
     }
-    for (const frame of own ? [own] : this.page.frames()) {
+    // The frames of its process: its own frame and the frames inside it.
+    const inside = (f: Frame | null): boolean => !!f && (f === own || inside(f.parentFrame()));
+    for (const frame of this.page.frames().filter(inside)) {
       const h = await frame
         .evaluateHandle(
           ([r, key]) => {
@@ -575,23 +577,22 @@ export class BrowserDriver implements Driver {
 
   /**
    * The ref the last snapshot gave the element a handle points at: from the page's ref map after a
-   * walker capture, or by its path through DevTools after a DOMSnapshot one (nothing written).
+   * walker capture, or by its backend id through DevTools after a DOMSnapshot one (nothing written).
    */
   async refOf(handle: ElementHandle): Promise<string | undefined> {
-    if (this.#backend) return refOf(this.page, handle, this.#backend, this.#frames).catch(() => undefined);
+    if (this.#refs) return refOf(this.page, handle, this.#refs, this.#frames).catch(() => undefined);
     return handle
       .evaluate((e, key) => (window as any)[Symbol.for(key)]?.byEl.get(e) as string | undefined, REFS)
       .catch(() => undefined);
   }
 
-  /** The live element behind each ref of the last DOMSnapshot capture: its backend node id. */
+  /**
+   * The live element behind each ref of the last DOMSnapshot capture: the ref itself, which is made
+   * from it (its backend node id, with the prefix that names its process).
+   */
   liveOf(): ((ref: string) => string | undefined) | undefined {
-    const map = this.#backend;
-    if (!map) return undefined;
-    return (ref) => {
-      const id = map.get(ref);
-      return id === undefined ? undefined : String(id);
-    };
+    const refs = this.#refs;
+    return refs ? (ref) => (refs.has(ref) ? ref : undefined) : undefined;
   }
 
   /**
@@ -599,7 +600,7 @@ export class BrowserDriver implements Driver {
    * overlay, pointing, recording), as a walker capture leaves them. Only while one is open there.
    */
   async publishRefs(): Promise<number> {
-    return this.#backend ? publishRefs(this.page, this.#backend, this.#frames) : 0;
+    return this.#refs ? publishRefs(this.page, this.#refs, this.#frames) : 0;
   }
 
   async act(ref: string, a: Action): Promise<void> {
@@ -845,25 +846,17 @@ function withNames(html: string, named: Record<string, string>): string {
   return html;
 }
 
-/** Accessibility names for refs, each resolved to a DevTools object by the caller. */
-async function axNamesBy(
-  cdp: CDPSession,
-  refs: string[],
-  resolve: (ref: string) => Promise<string | undefined>,
-): Promise<Record<string, string>> {
+/** Accessibility names for refs of a DOMSnapshot capture, asked by the backend id each is made from. */
+async function axNamesBy(cdp: CDPSession, refs: string[]): Promise<Record<string, string>> {
   const out: Record<string, string> = {};
   for (const ref of refs) {
-    const id = await resolve(ref).catch(() => undefined);
-    if (!id) continue;
-    const ax = (await cdp.send('Accessibility.getPartialAXTree', {
-      objectId: id,
-      fetchRelatives: false,
-    })) as {
+    const ax = (await cdp
+      .send('Accessibility.getPartialAXTree', { backendNodeId: backendOf(ref), fetchRelatives: false })
+      .catch(() => ({}))) as {
       nodes?: { ignored?: boolean; name?: { value?: unknown } }[];
     };
     const name = ax.nodes?.find((n) => !n.ignored)?.name?.value;
     if (typeof name === 'string' && name.trim()) out[ref] = name.trim().slice(0, 200);
-    await cdp.send('Runtime.releaseObject', { objectId: id }).catch(() => {});
   }
   await cdp.send('Accessibility.disable').catch(() => {});
   return out;

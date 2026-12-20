@@ -61,7 +61,7 @@ test("a text area's typed value comes from the reply: in a frame and a closed sh
   );
   assert.match(
     file.html,
-    /<textarea data-pb-id="f1n\d+"[^>]*data-pb-value="typed in the frame"[^>]*>frame start</,
+    /<textarea data-pb-id="f\d+n\d+"[^>]*data-pb-value="typed in the frame"[^>]*>frame start</,
   );
   assert.equal(await page.evaluate(() => (window as unknown as { reads: number }).reads), 0);
 });
@@ -115,7 +115,7 @@ test('the focused element is found by selector, through shadow roots and frames,
   await page.frameLocator('iframe').locator('#framed').focus();
   assert.match(
     focusedTags((await d.snapshot()).html).join('\n'),
-    /^<input data-pb-id="f1n\d+" id="framed"[^>]*>$/,
+    /^<input data-pb-id="f\d+n\d+" id="framed"[^>]*>$/,
   );
 });
 

@@ -251,17 +251,13 @@ test('a placement finds its element again after a re-render, and is marked lost 
         `placement did not change: ${JSON.stringify(await ok(agent('guide', 'list')))} from ${JSON.stringify(placed)}`,
       );
     };
-    // The re-rendered button is found again and highlighted (refs may keep the same name).
-    await page.waitForFunction(
-      (ref) => {
-        const w = window as any;
-        const el = w[Symbol.for('playblocks.refs')]?.byRef.get(ref);
-        return !!el?.isConnected && !!w.__pbOverlay.host.shadowRoot.querySelector('.hl');
-      },
-      (await ok(agent('guide', 'list')))[0].ref,
-    );
-    const found = (await ok(agent('guide', 'list')))[0];
-    assert.ok(!found.lost);
+    // The re-rendered button is a new element: found again under its own ref, and highlighted.
+    const found = await until((p) => p.ref !== placed.ref && !p.lost);
+    await page.waitForFunction((ref) => {
+      const w = window as any;
+      const el = w[Symbol.for('playblocks.refs')]?.byRef.get(ref);
+      return !!el?.isConnected && !!w.__pbOverlay.host.shadowRoot.querySelector('.hl');
+    }, found.ref);
     await page.locator('#drop').evaluate((e) => (e as HTMLElement).click());
     const lost = await until((p) => !!p.lost);
     assert.equal(lost.ref, found.ref);
