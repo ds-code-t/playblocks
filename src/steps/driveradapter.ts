@@ -20,11 +20,18 @@ interface DriverSide {
   input<T>(fn: () => Promise<T>): Promise<T>;
 }
 
-/** The driver's surface; `each` is the runner's finding by the snapshot engine. */
-export function driverSurface(
-  h: DriverSide,
-  each: (a: StepAction, thing: Target, visit: (n: SNode) => Promise<unknown>) => Promise<void>,
-): Surface<SNode> {
+/** What the adapter is given by the runner: its finding by the snapshot engine, and the context in force. */
+interface Finding {
+  each(a: StepAction, thing: Target, visit: (n: SNode) => Promise<unknown>): Promise<void>;
+  /** The context's element (`in the "Notes" Textbox, …`), if any. */
+  root(): Promise<SNode | undefined>;
+}
+
+/** The roles of an element a person types in. */
+const TAKES_TEXT = new Set(['textbox', 'searchbox', 'combobox', 'spinbutton']);
+
+/** The driver's surface. */
+export function driverSurface(h: DriverSide, finding: Finding): Surface<SNode> {
   const page = h.page;
   const controls: PageControls | undefined = page && {
     goto: (u) => page.goto(u),
@@ -36,10 +43,21 @@ export function driverSurface(
     level: 'outside',
     tags: h.kind === 'desktop' ? ['desktop', systemTag()] : ['browser'],
     frame: () => h.snap(),
-    each,
+    each: finding.each,
     async input(at, g) {
       noteInput(h.kind, g, at?.box);
       await h.input(() => h.driver.act(at?.ref ?? 'page', g));
+    },
+    look: async (n) => ({
+      role: n.role,
+      states: n.states,
+      ...(n.value !== undefined ? { value: n.value } : {}),
+    }),
+    // Finding an element revealed it already: scrolled into view, what covered it put away.
+    show: async () => {},
+    async here() {
+      const n = await finding.root();
+      return n && TAKES_TEXT.has(n.role) ? n : undefined;
     },
     ...(controls ? { page: controls } : {}),
   };

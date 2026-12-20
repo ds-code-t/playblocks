@@ -35,7 +35,9 @@ test('key expressions: sequences, chords, holds and nested holds', () => {
 // Keys by system.
 test('Control is Control everywhere; shortcuts and the key block pick the keys for the system', async () => {
   const { resolveKeys, shortcutList, defineShortcut, currentSystem } = await import('../driver/index.ts');
-  const { keysToPress } = await import('./run.ts');
+  const { keyGestures } = await import('./input.ts');
+  const kit = { text: (v: string | undefined) => v ?? '' } as never;
+  const keysToPress = (a: never) => keyGestures(a, kit).map((g) => ('keys' in g ? g.keys : ''))[0];
   assert.equal(resolveKeys('Control+A', undefined, 'mac'), 'Control+A');
   assert.equal(resolveKeys('Select all', undefined, 'mac'), 'Meta+A');
   assert.equal(resolveKeys('select ALL', undefined, 'windows'), 'Control+A');

@@ -1,0 +1,140 @@
+// The doers of the pointer and the keys: pressing (the clicks), moving over, pressing keys,
+// typing, pasting, clearing, choosing and scrolling. Each word's meaning is written once here and
+// done the same way on a page and on a driver; the surface gives the gestures.
+import type { Gesture, MousePath } from '../driver/index.ts';
+import type { Description } from '../element-types/index.ts';
+import { PbError } from '../registry/index.ts';
+import { defineDoer, type DoKit } from './doers.ts';
+import { listOf, type StepAction, type Target } from './grammar.ts';
+import { parseKeys } from './keys.ts';
+import { categoryOf } from './predicate.ts';
+import { resolveKeys } from '../driver/index.ts';
+
+/** The thing a phrase acts on, or its clear refusal. */
+function thing(a: StepAction): Target {
+  if (!a.target) throw new PbError('E_INPUT', `"${a.word}" needs an element`);
+  return a.target;
+}
+
+/** One gesture at the element a phrase names, or at each one. */
+const atEach = (a: StepAction, k: DoKit, g: Gesture) =>
+  k.surface.each(a, thing(a), (hit) => k.surface.input(hit, g));
+
+/**
+ * The path the mouse takes for a phrase: what the phrase says, else its element type's default (a
+ * menu item goes horizontally), else straight.
+ */
+export function pathOf(a: StepAction, t: Target | undefined = a.target): MousePath {
+  if (a.path) return a.path;
+  const d = t && !('it' in t) && !listOf(t) ? (t as Description) : undefined;
+  return (d?.category ? categoryOf(d)?.mousePath : undefined) ?? 'straight';
+}
+
+// The clicks: one press, with the button and the keys the word holds (`shift-click`); `accept` on
+// anything but a Dialog presses it.
+for (const w of [
+  'click',
+  'middle-click',
+  'shift-click',
+  'control-click',
+  'alt-click',
+  'meta-click',
+  'accept',
+])
+  defineDoer(w, (a, k) =>
+    atEach(a, k, {
+      pointer: 'press',
+      ...(a.button ? { button: a.button } : {}),
+      ...(a.modifiers?.length ? { hold: a.modifiers } : {}),
+    }),
+  );
+defineDoer('double-click', (a, k) => atEach(a, k, { pointer: 'press', count: 2 }));
+defineDoer('right-click', (a, k) => atEach(a, k, { pointer: 'press', button: 'right' }));
+defineDoer('hover over', (a, k) => atEach(a, k, { pointer: 'move', path: pathOf(a) }));
+
+/** The keys a phrase presses, as gestures: chords pressed in turn, and keys held round others. */
+export function keyGestures(a: StepAction, k: Pick<DoKit, 'text'>): Gesture[] {
+  const by = a.keysBySystem
+    ? Object.fromEntries(Object.entries(a.keysBySystem).map(([s, v]) => [s, k.text(v ?? '')]))
+    : undefined;
+  const expr = resolveKeys(k.text(a.value ?? ''), by);
+  if (expr === undefined) return [];
+  return parseKeys(expr).map((op) =>
+    'press' in op
+      ? { keys: op.press }
+      : 'down' in op
+        ? { keys: op.down, hold: 'down' }
+        : { keys: op.up, hold: 'up' },
+  );
+}
+
+/** Keys given where the focus is, `times` over; a key held when something fails is let go. */
+async function giveKeys(a: StepAction, k: DoKit): Promise<void> {
+  const keys = keyGestures(a, k);
+  const held: string[] = [];
+  try {
+    for (let n = 0; n < (a.times ?? 1); n++)
+      for (const g of keys) {
+        await k.surface.input(undefined, g);
+        if ('hold' in g && g.hold === 'down') held.push(g.keys);
+        else if ('hold' in g && g.hold === 'up') held.splice(held.lastIndexOf(g.keys), 1);
+      }
+  } finally {
+    for (const key of held.reverse())
+      await k.surface.input(undefined, { keys: key, hold: 'up' }).catch(() => {});
+  }
+}
+
+// Keys go to the element, focused first, or to whatever has the focus.
+defineDoer('press', async (a, k) => {
+  if (!a.target) return giveKeys(a, k);
+  await k.surface.each(a, a.target, async (hit) => {
+    await k.surface.input(hit, { focus: true });
+    await giveKeys(a, k);
+  });
+});
+
+/**
+ * Text goes in after what a field holds: the field is pressed, the caret goes to the end, and the
+ * text is typed (pasted at once with `paste`, and in full access). Full access sets a named field's
+ * value straight to what it held and the text.
+ */
+async function textIn(a: StepAction, k: DoKit, how: 'type' | 'paste'): Promise<void> {
+  const typed = k.text(a.value, 'typed');
+  const into = async (hit: unknown) => {
+    await k.surface.input(hit, { pointer: 'press' });
+    await k.surface.input(undefined, { keys: 'End' });
+  };
+  if (!a.target) {
+    // Into the element the context gives, else wherever the focus is.
+    const here = await k.surface.here();
+    if (here) await into(here);
+    return k.surface.input(undefined, { text: typed, how: k.mode === 'full' ? 'paste' : how });
+  }
+  await k.surface.each(a, a.target, async (hit) => {
+    if (k.mode === 'full' && how === 'type') {
+      const held = (await k.surface.look(hit)).value ?? '';
+      return k.surface.input(hit, { text: held + typed, how: 'set' });
+    }
+    await into(hit);
+    await k.surface.input(undefined, { text: typed, how });
+  });
+}
+defineDoer('enter', (a, k) => textIn(a, k, 'type'));
+defineDoer('paste', (a, k) => textIn(a, k, 'paste'));
+
+defineDoer('clear', (a, k) => atEach(a, k, { text: '', how: k.mode === 'full' ? 'set' : 'replace' }));
+
+defineDoer('select', (a, k) =>
+  atEach(a, k, { choose: (a.values ?? [a.value ?? '']).map((v) => k.text(v, 'selected')) }),
+);
+
+// Scrolling to a thing brings it into view as a person does; with none, the page scrolls by an
+// amount in the word's direction.
+for (const w of ['scroll', 'scroll up', 'scroll down', 'scroll left', 'scroll right'])
+  defineDoer(w, async (a, k) => {
+    if (a.target) return k.surface.each(a, a.target, (hit) => k.surface.show(hit));
+    const by = (a.direction === 'up' || a.direction === 'left' ? -1 : 1) * (a.amount ?? 600);
+    const across = a.direction === 'left' || a.direction === 'right';
+    return k.surface.input(undefined, { scroll: { dx: across ? by : 0, dy: across ? 0 : by } });
+  });

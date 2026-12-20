@@ -7,6 +7,8 @@ import type { Page } from '@playwright/test';
 import { type Driver, type Gesture, resolveKeys } from '../driver/index.ts';
 import { driverSurface } from './driveradapter.ts';
 import { pageControls } from './surface.ts';
+import { type DoKit, doerOf } from './doers.ts';
+import './input.ts';
 import { PbError } from '../registry/index.ts';
 import { categoryList, type Description, getCategory } from '../element-types/index.ts';
 import {
@@ -100,43 +102,6 @@ interface DriverRunOptions {
 }
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
-
-const KEYS: Record<string, string> = {
-  enter: 'Enter',
-  return: 'Enter',
-  tab: 'Tab',
-  escape: 'Escape',
-  esc: 'Escape',
-  space: 'Space',
-  backspace: 'Backspace',
-  delete: 'Delete',
-  del: 'Delete',
-  up: 'ArrowUp',
-  down: 'ArrowDown',
-  left: 'ArrowLeft',
-  right: 'ArrowRight',
-  home: 'Home',
-  end: 'End',
-  pgup: 'PageUp',
-  pgdn: 'PageDown',
-  ctrl: 'Control',
-  control: 'Control',
-  shift: 'Shift',
-  alt: 'Alt',
-  option: 'Alt',
-  meta: 'Meta',
-  cmd: 'Meta',
-  command: 'Meta',
-  win: 'Meta',
-};
-
-/** Key names a person types (enter, ctrl+a) in the driver's spelling. */
-function driverKey(k: string): string {
-  return k
-    .split('+')
-    .map((p) => KEYS[p.trim().toLowerCase()] ?? p.trim())
-    .join('+');
-}
 
 /** Find one element: a ref from the latest snapshot, or any query on a fresh snapshot. */
 /** Every node a query with a picture operand (image=, paint~) matches, scored on the window's picture. */
@@ -527,7 +492,8 @@ export async function runOnDriver(
     }
     await visit(await target(q));
   };
-  const surface = driverSurface(h, each);
+  const surface = driverSurface(h, { each, root: async () => (st.scope ? target(st.scope) : undefined) });
+  const kit: DoKit = { surface, mode, text: T };
   /**
    * A disabled element takes no input: wait for it to be enabled, as Playwright does on a page,
    * instead of reporting a click that did nothing (the form behind an open message box is
@@ -566,7 +532,7 @@ export async function runOnDriver(
     }
   };
   const key = (k: string) => {
-    return surface.input(undefined, { keys: driverKey(k) });
+    return surface.input(undefined, { keys: k });
   };
   /**
    * An outcome verb on an element (open, close, expand, collapse, minimize, maximize) in an app or
@@ -754,6 +720,12 @@ export async function runOnDriver(
       throw new PbError('E_UNSUPPORTED', `"${a.word}" steps run only in a browser`);
     // Accepting, dismissing and answering a Dialog are its answers, done one way.
     const doing = a.dialog ? 'answer' : a.word;
+    const doer = a.dialog ? undefined : doerOf(a);
+    if (doer) {
+      await doer(a, kit);
+      done.push(a.word);
+      continue;
+    }
     switch (doing) {
       case 'navigate to':
         await pageControls(surface, a.word).goto(T(a.value));
@@ -772,45 +744,6 @@ export async function runOnDriver(
         st.scope = words(a.target!);
         st.prev = undefined;
         break;
-      case 'hover over': {
-        // The mouse path: the phrase's, else its element type's default (a menu item: horizontally).
-        const t = a.target && !('it' in a.target) ? (a.target as Description) : undefined;
-        const path = a.path ?? (t?.category ? getCategory(t.category)?.mousePath : undefined);
-        await act(a, { pointer: 'move', ...(path ? { path } : {}) });
-        break;
-      }
-      case 'click':
-      case 'middle-click':
-      case 'shift-click':
-      case 'control-click':
-      case 'alt-click':
-      case 'meta-click':
-      case 'accept':
-        await act(a, {
-          pointer: 'press',
-          ...(a.button ? { button: a.button } : {}),
-          ...(a.modifiers?.length ? { hold: a.modifiers } : {}),
-        });
-        break;
-      case 'double-click':
-        await act(a, { pointer: 'press', count: 2 });
-        break;
-      case 'right-click':
-        await act(a, { pointer: 'press', button: 'right' });
-        break;
-      case 'clear':
-        await act(a, { text: '', how: mode === 'full' ? 'set' : 'replace' });
-        break;
-      case 'enter':
-        if (!a.target) {
-          await surface.input(undefined, { text: T(a.value), how: 'type' });
-          break;
-        }
-        await act(a, { text: T(a.value), how: mode === 'full' ? 'set' : 'type' });
-        break;
-      case 'paste':
-        await act(a, { text: T(a.value), how: 'paste' });
-        break;
       case 'set':
         if (a.saveAs !== undefined) {
           saved[a.saveAs] = T(a.value);
@@ -818,34 +751,6 @@ export async function runOnDriver(
           break;
         }
         await act(a, { text: T(a.value), how: mode === 'full' ? 'set' : 'replace' });
-        break;
-      case 'select':
-        await act(a, { choose: a.values?.map(T) ?? [T(a.value)] });
-        break;
-      case 'press': {
-        const by = a.keysBySystem
-          ? Object.fromEntries(Object.entries(a.keysBySystem).map(([k, v]) => [k, T(v)]))
-          : undefined;
-        const keys = resolveKeys(T(a.value), by);
-        for (let k = 0; keys !== undefined && k < (a.times ?? 1); k++)
-          for (const one of keys.trim().split(/\s+/).map(driverKey)) {
-            if (a.target) await act(a, { keys: one });
-            else await key(one);
-          }
-        break;
-      }
-      case 'scroll':
-      case 'scroll up':
-      case 'scroll down':
-      case 'scroll left':
-      case 'scroll right':
-        if (a.target) await target(desc(a));
-        else
-          await h.input(() =>
-            h.driver.act('page', {
-              scroll: { dx: 0, dy: (a.direction === 'up' ? -1 : 1) * (a.amount ?? 600) },
-            }),
-          );
         break;
       case 'attach':
         await act(a, { files: [T(a.value)] });

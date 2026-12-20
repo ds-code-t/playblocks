@@ -89,6 +89,11 @@ export async function giveGesture(
       await page.keyboard.type(chars.slice(i, i + 256).join(''));
     }
   };
+  // Holding a key down or letting it go, wherever the focus is.
+  if ('keys' in g && g.hold) {
+    const key = browserKey(g.keys);
+    return g.hold === 'down' ? page.keyboard.down(key) : page.keyboard.up(key);
+  }
   if (!at) {
     if ('keys' in g) return press(g.keys);
     // The page itself scrolls with the wheel, as a person scrolls it.
@@ -133,10 +138,22 @@ export async function giveGesture(
     return type(g.text, g.signal);
   }
   if ('choose' in g) {
-    await at.selectOption(
-      g.choose.map((label) => ({ label })),
-      { timeout },
-    );
+    if (await at.evaluate((e) => e.tagName === 'SELECT').catch(() => false)) {
+      await at.selectOption(
+        g.choose.map((label) => ({ label })),
+        { timeout },
+      );
+      return;
+    }
+    // A list of the page's own making: opened the way a person opens it, then each option by name.
+    for (const o of g.choose) {
+      await at.click({ timeout });
+      await page
+        .getByRole('option', { name: o, exact: true })
+        .or(page.getByRole('menuitem', { name: o, exact: true }))
+        .first()
+        .click({ timeout });
+    }
     return;
   }
   if ('scroll' in g) {

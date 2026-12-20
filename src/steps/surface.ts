@@ -8,6 +8,13 @@ import { PbError, type Level } from '../registry/index.ts';
 import type { Snapshot } from '../snapshot/index.ts';
 import type { StepAction, Target } from './grammar.ts';
 
+/** What a person sees of an element: its role (`checkbox`, `combobox`, `textbox` …), its states and its value. */
+export interface Look {
+  role: string;
+  states: readonly string[];
+  value?: string;
+}
+
 /** A browser's own controls: going to an address, back, forward, reloading. */
 export interface PageControls {
   goto(url: string): Promise<unknown>;
@@ -34,6 +41,12 @@ export interface Surface<H = unknown> {
   each(a: StepAction, thing: Target, visit: (hit: H) => Promise<unknown>): Promise<void>;
   /** Give one gesture at an element, or where the focus is (no element). */
   input(at: H | undefined, g: Gesture): Promise<void>;
+  /** What a person sees of an element now: its role, its states and the value it holds. */
+  look(hit: H): Promise<Look>;
+  /** Bring an element into view as a person does (the wheel), or say it cannot be. */
+  show(hit: H): Promise<void>;
+  /** The element the context in force gives, when it takes text (`in the "Notes" Textbox, enter "hi"`). */
+  here(): Promise<H | undefined>;
   /** The browser's own controls, where the surface has a browser page. */
   readonly page?: PageControls;
 }

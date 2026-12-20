@@ -1312,6 +1312,11 @@ export function defineBinder(word: string, b: VerbBinder): void {
   binders.set(word, b);
 }
 
+/** The words that have a binder, for the test that holds binders and doers in step. */
+export function binderWords(): string[] {
+  return [...binders.keys()];
+}
+
 const el = (r: Reading | undefined, c: BindCtx) => (r === undefined ? {} : element(operand(r, c)));
 const need = (r: Reading | undefined, v: VerbInput, what: string): Reading => {
   if (r === undefined) throw cannot(v.node, v.ctx.line, `this step needs ${what}`);

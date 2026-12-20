@@ -171,7 +171,6 @@ import { runProfileBodies } from '../settings/index.ts';
 import { answerWhileBlock } from './blocked.ts';
 import { keepSoftCopy, noteFailedTarget } from './failurecopy.ts';
 import { inBackground, markRunning, waitForState } from './background.ts';
-import { parseKeys } from './keys.ts';
 import { afterTest, skipCleanups } from './pacing.ts';
 import {
   clearStored,
@@ -183,7 +182,9 @@ import {
 } from './browserprops.ts';
 import { inScreen, screenElement } from './screen.ts';
 import { isBigPage, newMoment, noteFindsHeld, noteFindTime } from './capture.ts';
-import { pageSurface } from './pageadapter.ts';
+import { centreOf, mouseAt, mousePoint, moveAlong, pageSurface, turns } from './pageadapter.ts';
+import { type DoKit, doerOf } from './doers.ts';
+import { pathOf } from './input.ts';
 import { pageControls, type Surface } from './surface.ts';
 import { checkPage, keepStepFrame } from './frames.ts';
 import { maybePause, noteStep, scopeVerdict, takeRequest } from './breakpoints.ts';
@@ -212,7 +213,6 @@ import {
   switchApp,
   unfocusApps,
 } from './apps.ts';
-import { type MousePath, resolveKeys } from '../driver/index.ts';
 import { shot, windowOf } from '../driver-browser/index.ts';
 import { type DriverState, runOnDriver } from './ondriver.ts';
 import { maskCover } from './maskshot.ts';
@@ -2244,20 +2244,6 @@ async function runClock(a: StepAction, ctx: RunCtx): Promise<void> {
   }
 }
 
-/** Where PlayBlocks last left the mouse on each page (for "move the mouse by ..."). */
-/**
- * Where the mouse is, per page: a point, or the element it last clicked or hovered (its centre is
- * read only when a mouse path needs it, so ordinary steps pay nothing).
- */
-const mouseAt = new WeakMap<Page, { x: number; y: number } | Locator>();
-
-async function mousePoint(page: Page): Promise<{ x: number; y: number } | undefined> {
-  const m = mouseAt.get(page);
-  if (!m || 'x' in m) return m;
-  const b = await m.boundingBox({ timeout: 300 }).catch(() => null);
-  return b ? { x: b.x + b.width / 2, y: b.y + b.height / 2 } : undefined;
-}
-
 /**
  * "every" over a page that changes as it goes.
  * The set is picked once, in page order; each element is held and keeps a signature (the nearest
@@ -2426,44 +2412,6 @@ async function healthForStep(ti: object, ctx: RunCtx): Promise<void> {
     recordEvent({ type: 'log', level: r.level === 'pass' ? 'info' : 'warn', msg: `health ${healthLine(r)}` });
 }
 
-/** The mouse phrases: press it on an element, release it, move it. */
-/**
- * The path the mouse takes for this phrase: what the phrase says, else
- * its element type's default (a menu item goes horizontally), else straight.
- */
-function pathOf(a: StepAction, t: Target | undefined = a.target): MousePath {
-  if (a.path) return a.path;
-  const d = t && !('it' in t) && !listOf(t) ? (t as Description) : undefined;
-  return (d?.category ? categoryOf(d)?.mousePath : undefined) ?? 'straight';
-}
-
-/** Whether a path turns a corner: `horizontally` and `vertically` do; any other goes straight. */
-function turns(path: MousePath): boolean {
-  return path === 'horizontally' || path === 'vertically';
-}
-
-/** Move the mouse to a point along a path: one side of the corner first, or straight. */
-async function moveAlong(page: Page, to: { x: number; y: number }, path: MousePath): Promise<void> {
-  const from = await mousePoint(page);
-  if (turns(path) && from) {
-    const corner = path === 'horizontally' ? { x: to.x, y: from.y } : { x: from.x, y: to.y };
-    await page.mouse.move(corner.x, corner.y, { steps: 5 });
-  }
-  await page.mouse.move(to.x, to.y, { steps: 5 });
-  mouseAt.set(page, to);
-}
-
-/** The centre of an element on the page, scrolled into view; undefined for a stand-in with no box. */
-async function centreOf(l: Locator, timeout?: number): Promise<{ x: number; y: number } | undefined> {
-  try {
-    await l.scrollIntoViewIfNeeded({ timeout });
-    const b = await l.boundingBox({ timeout });
-    return b ? { x: b.x + b.width / 2, y: b.y + b.height / 2 } : undefined;
-  } catch {
-    return undefined;
-  }
-}
-
 async function runMouse(a: StepAction, ctx: RunCtx): Promise<void> {
   const page = ctx.page;
   const centre = async (t: Target) => {
@@ -2492,36 +2440,6 @@ async function runMouse(a: StepAction, ctx: RunCtx): Promise<void> {
  * all, Copy …) becomes its keys for this system; a key block takes this system's slot. Undefined:
  * the block has no keys for this system, so nothing is pressed.
  */
-export function keysToPress(a: StepAction, text: (v: string) => string = (v) => v): string | undefined {
-  const by = a.keysBySystem
-    ? Object.fromEntries(Object.entries(a.keysBySystem).map(([k, v]) => [k, text(v ?? '')]))
-    : undefined;
-  return resolveKeys(text(a.value ?? ''), by);
-}
-
-/**
- * A key expression: "Control+A Backspace" presses two chords in turn; "Control[A B]"
- * holds Control while A then B are pressed; holds nest. A key held when something fails is
- * released, so the page is never left with a key down.
- */
-async function runKeys(page: Page, expr: string): Promise<void> {
-  const held: string[] = [];
-  try {
-    for (const op of parseKeys(expr)) {
-      if ('press' in op) await page.keyboard.press(op.press);
-      else if ('down' in op) {
-        await page.keyboard.down(op.down);
-        held.push(op.down);
-      } else {
-        await page.keyboard.up(op.up);
-        held.splice(held.lastIndexOf(op.up), 1);
-      }
-    }
-  } finally {
-    for (const k of held.reverse()) await page.keyboard.up(k).catch(() => {});
-  }
-}
-
 /** A comparing word in the form a person reads after "expected it to" (`be`, `contain`, `start with`), the grammar's own. */
 function heldWord(word: string): string {
   return word === 'is' ? 'be' : (wordFormsOf(stepEngine().compiled).get(word)?.many ?? word);
@@ -6091,6 +6009,8 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
   if (a.outcome) return endStep(a);
   if (a.level !== undefined) return logStep(a);
   if (a.get) return runGet(a, ctx);
+  const doer = doerOf(a);
+  if (doer) return doer(a, kitOf(ctx));
   switch (a.word) {
     case 'navigate to': {
       const controls = pageControls(surfaceOf(ctx), a.word);
@@ -6467,48 +6387,6 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
         if (a.orTime) return true;
       }
       return;
-    case 'scroll':
-    case 'scroll up':
-    case 'scroll down':
-    case 'scroll left':
-    case 'scroll right':
-      if (!a.target) {
-        const by = (a.direction === 'up' || a.direction === 'left' ? -1 : 1) * (a.amount ?? 600);
-        if (a.direction === 'left' || a.direction === 'right') await page.mouse.wheel(by, 0);
-        else await page.mouse.wheel(0, by);
-        return;
-      }
-      break;
-    case 'press':
-      if (!a.target) {
-        const keys = keysToPress(a, text);
-        for (let k = 0; keys !== undefined && k < (a.times ?? 1); k++) await runKeys(page, keys);
-        return;
-      }
-      break;
-    case 'enter': {
-      if (a.target) break;
-      // enter "x" with no target: into the target the context gives (in the
-      // "Notes" Text Area, enter "hello"), else into the Active Element, what has focus now.
-      const root = ctx.root as Locator | undefined;
-      if (root && root !== (page as unknown) && typeof (root as Locator).count === 'function') {
-        const editable = await root
-          .first()
-          .evaluate((el) =>
-            el.matches(
-              'input, textarea, select, [contenteditable=""], [contenteditable=true], [role=textbox]',
-            ),
-          )
-          .catch(() => false);
-        if (editable) {
-          await root.first().click({ timeout: ctx.timeout });
-          await page.keyboard.press('End').catch(() => {});
-        }
-      }
-      if (human) await page.keyboard.type(textOut(a.value, 'typed'));
-      else await page.keyboard.insertText(textOut(a.value, 'typed'));
-      return;
-    }
     case 'ensure':
     case 'verify':
       if (softCheck(a.word)) {
@@ -6590,71 +6468,6 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
   }
   const act = async (l: Locator): Promise<unknown> => {
     switch (a.word) {
-      case 'click':
-      case 'middle-click':
-      case 'shift-click':
-      case 'control-click':
-      case 'alt-click':
-      case 'meta-click':
-      case 'accept':
-        if (a.modifiers?.length || a.button)
-          return l.click({
-            timeout,
-            ...(a.button ? { button: a.button } : {}),
-            modifiers: a.modifiers as ('Shift' | 'Control' | 'Alt' | 'Meta')[],
-          });
-        if (!human && !(await l.isVisible())) return l.dispatchEvent('click');
-        await l.click({ timeout });
-        // Where the mouse ends up, for a mouse path that starts here.
-        mouseAt.set(page, l);
-        return;
-      case 'double-click':
-        return l.dblclick({ timeout });
-      case 'right-click':
-        return l.click({ button: 'right', timeout });
-      case 'hover over': {
-        const path = pathOf(a);
-        const at = turns(path) && mouseAt.has(page) ? await centreOf(l, timeout) : undefined;
-        if (turns(path) && at && (await mousePoint(page))) {
-          await moveAlong(page, at, path);
-          // The way there may have closed it (a submenu left on the way): say so, as a person would see.
-          const under = await l
-            .evaluate(
-              (el, p) => {
-                const e = document.elementFromPoint(p.x, p.y);
-                return !!e && (e === el || el.contains(e));
-              },
-              at,
-              { timeout: 500 },
-            )
-            // Not found any more (it closed on the way) counts as gone.
-            .catch(() => false);
-          if (!under)
-            throw new PbError(
-              'E_STATE',
-              `the mouse went ${path} and ${writeTarget(a.target!)} was gone when it arrived`,
-              {
-                possibleCause: `this may be because the path went over something that closed what was open (${path === 'horizontally' ? 'vertically' : 'horizontally'} or straight goes another way)`,
-              },
-            );
-          return;
-        }
-        await l.hover({ timeout });
-        mouseAt.set(page, l);
-        return;
-      }
-      case 'enter':
-        if (human) {
-          await l.click({ timeout });
-          await l.press('End');
-          return l.pressSequentially(textOut(a.value, 'typed'), { timeout });
-        }
-        return l.fill((await l.inputValue({ timeout })) + textOut(a.value, 'typed'), { timeout });
-      case 'paste':
-        // A person's paste: the whole text arrives at once where the caret is.
-        await l.click({ timeout });
-        await l.press('End');
-        return l.page().keyboard.insertText(text(a.value));
       case 'set':
         {
           // `set … to`: the thing ends holding exactly that value; each kind
@@ -6680,62 +6493,6 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
           return l.pressSequentially(textOut(a.value, 'typed'), { timeout });
         }
         return l.fill(textOut(a.value, 'typed'), { timeout });
-      case 'clear':
-        if (human) {
-          await l.click({ timeout });
-          await l.press('ControlOrMeta+a');
-          return l.press('Backspace');
-        }
-        return l.fill('', { timeout });
-      case 'select': {
-        const opts = (a.values ?? [a.value ?? '']).map((x) => textOut(x, 'selected'));
-        const native = await l.evaluate((e) => e.tagName === 'SELECT').catch(() => false);
-        if (native)
-          return l.selectOption(
-            opts.map((label) => ({ label })),
-            { timeout },
-          );
-        // A custom dropdown: open it the way a person would, then pick each option by name.
-        for (const o of opts) {
-          await l.click({ timeout });
-          const opt = l
-            .page()
-            .getByRole('option', { name: o, exact: true })
-            .or(l.page().getByRole('menuitem', { name: o, exact: true }));
-          await opt.first().click({ timeout });
-        }
-        return;
-      }
-      case 'press':
-        // Focus the element, then the keys (holds included) go to it.
-        await l.focus({ timeout });
-        {
-          const keys = keysToPress(a, text);
-          for (let k = 0; keys !== undefined && k < (a.times ?? 1); k++) await runKeys(page, keys);
-        }
-        return;
-      case 'scroll':
-      case 'scroll up':
-      case 'scroll down':
-      case 'scroll left':
-      case 'scroll right':
-        if (human) {
-          for (
-            let k = 0;
-            k < 30 &&
-            !(await l.first().evaluate((e) => {
-              const r = e.getBoundingClientRect();
-              return r.top >= 0 && r.bottom <= innerHeight;
-            }));
-            k++
-          ) {
-            const up = await l.first().evaluate((e) => e.getBoundingClientRect().top < 0);
-            await page.mouse.wheel(0, up ? -300 : 300);
-            await page.waitForTimeout(30);
-          }
-          return;
-        }
-        return l.scrollIntoViewIfNeeded({ timeout });
       case 'drag': {
         if (a.by) {
           // Drag by an offset: press at the centre, move in steps, release (a person's drag).
@@ -6807,7 +6564,21 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
 
 /** The page's surface for a phrase: its finding by locator, its input and its controls. */
 function surfaceOf(ctx: RunCtx): Surface<Locator> {
-  return pageSurface(ctx.page, (a, thing, visit) => eachOnPage(a, thing, visit, ctx), ctx.timeout);
+  return pageSurface(ctx.page, {
+    each: (a, thing, visit) => eachOnPage(a, thing, visit, ctx),
+    root: () => (ctx.root && ctx.root !== (ctx.page as unknown) ? (ctx.root as Locator) : undefined),
+    mode: ctx.mode,
+    timeout: ctx.timeout,
+  });
+}
+
+/** What a word's doer is given on a page. */
+function kitOf(ctx: RunCtx): DoKit {
+  return {
+    surface: surfaceOf(ctx),
+    mode: ctx.mode,
+    text: (v, how) => (how ? textOut(v, how) : text(v)),
+  };
 }
 
 /**

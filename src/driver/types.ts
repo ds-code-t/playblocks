@@ -14,7 +14,8 @@ export type MousePath = string;
  * - `pointer: 'press'`: press and let go, `count` times, with a button and the keys held.
  * - `pointer: 'move'`: move the pointer there, along a path.
  * - `focus`: give it the keyboard focus.
- * - `keys`: press a key or a chord (`Enter`, `Control+A`), at the element or wherever the focus is.
+ * - `keys`: press a key or a chord (`Enter`, `Control+A`), at the element or wherever the focus is;
+ *   with `hold`, only hold one key down or let it go (a chord held while others are pressed).
  * - `text`: `type` it key by key, `paste` it at once, `replace` what is there (select all, delete,
  *   then type), or `set` the value straight (control tier: no key is pressed).
  * - `choose`: pick options of a list by their labels.
@@ -34,7 +35,7 @@ export type Gesture =
     }
   | { pointer: 'move'; path?: MousePath; at?: [number, number] }
   | { focus: true }
-  | { keys: string }
+  | { keys: string; hold?: 'down' | 'up' }
   | { text: string; how: 'type' | 'paste' | 'replace' | 'set'; signal?: AbortSignal }
   | { choose: string[] }
   | { scroll: { dx: number; dy: number } }

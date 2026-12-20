@@ -620,8 +620,20 @@ export class WindowsDriver implements Driver {
           ? `pressing with ${g.hold.join('+')} held is not given on a Windows desktop`
           : 'the middle mouse button is not given on a Windows desktop',
       );
+    if ('keys' in g && g.hold)
+      throw new PbError('E_UNSUPPORTED', `holding ${g.keys} down is not given on a Windows desktop`, {
+        possibleCause:
+          'this may be because the step holds a key round others (Control[A B]); a chord pressed at once (Control+A) is given',
+      });
     if (ref === 'page') {
       if ('keys' in g) return b.keys(g.keys);
+      // Pasting with no element: into whatever has the keyboard focus.
+      if ('text' in g && g.how === 'paste') {
+        await b.front?.();
+        const focusedRid = findFocused(await b.tree(this.root).catch(() => undefined))?.runtimeId;
+        if (focusedRid) return this.#paste(focusedRid, g.text);
+        return b.type(g.text);
+      }
       // Typing with no element: into whatever has the keyboard focus, as a person types.
       if ('text' in g && g.how === 'type') {
         await b.front?.();
