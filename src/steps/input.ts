@@ -162,3 +162,19 @@ defineDoer('drag', async (a, k) => {
   });
   return k.surface.each(a, thing(a), (from) => k.surface.drag(from, to, pathOf(a, a.to)));
 });
+
+// The mouse on its own: its button pressed on a thing (moved there first), let go (on a thing, or
+// where it is), and moved to a thing or by an offset.
+defineDoer('press the mouse on', async (a, k) => {
+  await atEach(a, k, { pointer: 'move', path: pathOf(a) });
+  await k.surface.input(undefined, { pointer: 'down' });
+});
+defineDoer('release the mouse', async (a, k) => {
+  if (a.target) await atEach(a, k, { pointer: 'move', path: pathOf(a) });
+  await k.surface.input(undefined, { pointer: 'up' });
+});
+defineDoer('move the mouse', (a, k) =>
+  a.by
+    ? k.surface.input(undefined, { pointer: 'move', by: a.by })
+    : atEach(a, k, { pointer: 'move', path: pathOf(a) }),
+);

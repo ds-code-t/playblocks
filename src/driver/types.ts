@@ -12,7 +12,8 @@ export type MousePath = string;
  * What a word does is its doer's (`src/steps`), which gives these.
  *
  * - `pointer: 'press'`: press and let go, `count` times, with a button and the keys held.
- * - `pointer: 'move'`: move the pointer there, along a path.
+ * - `pointer: 'move'`: move the pointer there, along a path, or `by` so many pixels from where it is.
+ * - `pointer: 'down'` and `'up'`: press the mouse's button where it is, or let it go.
  * - `focus`: give it the keyboard focus.
  * - `keys`: press a key or a chord (`Enter`, `Control+A`), at the element or wherever the focus is;
  *   with `hold`, only hold one key down or let it go (a chord held while others are pressed).
@@ -33,13 +34,19 @@ export type Gesture =
       hold?: string[];
       at?: [number, number];
     }
-  | { pointer: 'move'; path?: MousePath; at?: [number, number] }
+  | { pointer: 'move'; path?: MousePath; at?: [number, number]; by?: { x: number; y: number } }
+  | { pointer: 'down' | 'up' }
   | { focus: true }
   | { keys: string; hold?: 'down' | 'up' }
   | { text: string; how: 'type' | 'paste' | 'replace' | 'set'; signal?: AbortSignal }
   | { choose: string[] }
   | { scroll: { dx: number; dy: number } }
   | { files: string[] };
+
+/** Whether a gesture holds the mouse's button down or lets it go, where the mouse is. */
+export function buttonGesture(g: Gesture): g is { pointer: 'down' | 'up' } {
+  return 'pointer' in g && (g.pointer === 'down' || g.pointer === 'up');
+}
 
 /** Whether a person could make this gesture: every one but setting a value straight. */
 export function humanGesture(g: Gesture): boolean {
@@ -49,7 +56,7 @@ export function humanGesture(g: Gesture): boolean {
 /** The gesture's kind in one word, for the run log and error messages. */
 export function gestureKind(
   g: Gesture,
-): 'press' | 'move' | 'focus' | 'keys' | 'text' | 'choose' | 'scroll' | 'files' {
+): 'press' | 'move' | 'down' | 'up' | 'focus' | 'keys' | 'text' | 'choose' | 'scroll' | 'files' {
   if ('pointer' in g) return g.pointer;
   if ('focus' in g) return 'focus';
   if ('keys' in g) return 'keys';

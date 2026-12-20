@@ -2,7 +2,7 @@
 // Playwright. The browser driver (by ref) and the steps' page adapter (by locator) both give their
 // input here.
 import type { ElementHandle, Locator, Page } from '@playwright/test';
-import { type Gesture, gestureKind } from '../driver/index.ts';
+import { buttonGesture, type Gesture, gestureKind } from '../driver/index.ts';
 import { PbError } from '../registry/index.ts';
 import { kept } from './session.ts';
 
@@ -94,6 +94,13 @@ export async function giveGesture(
     const key = browserKey(g.keys);
     return g.hold === 'down' ? page.keyboard.down(key) : page.keyboard.up(key);
   }
+  // The mouse's button where the mouse is.
+  if (buttonGesture(g)) return g.pointer === 'down' ? page.mouse.down() : page.mouse.up();
+  if ('pointer' in g && g.pointer === 'move' && g.by)
+    throw new PbError(
+      'E_INPUT',
+      'moving the mouse by an offset needs where the mouse is; the page adapter keeps it',
+    );
   if (!at) {
     if ('keys' in g) return press(g.keys);
     // The page itself scrolls with the wheel, as a person scrolls it.

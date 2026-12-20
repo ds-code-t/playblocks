@@ -182,7 +182,7 @@ import {
 } from './browserprops.ts';
 import { inScreen, screenElement } from './screen.ts';
 import { isBigPage, newMoment, noteFindsHeld, noteFindTime } from './capture.ts';
-import { mousePoint, moveAlong, pageSurface } from './pageadapter.ts';
+import { pageSurface } from './pageadapter.ts';
 import { type DoKit, doerOf } from './doers.ts';
 import { pathOf } from './input.ts';
 import './page.ts';
@@ -2410,29 +2410,6 @@ async function healthForStep(ti: object, ctx: RunCtx): Promise<void> {
   });
   for (const r of results)
     recordEvent({ type: 'log', level: r.level === 'pass' ? 'info' : 'warn', msg: `health ${healthLine(r)}` });
-}
-
-async function runMouse(a: StepAction, ctx: RunCtx): Promise<void> {
-  const page = ctx.page;
-  const centre = async (t: Target) => {
-    const loc = (await targetOf(t, ctx)).first();
-    await loc.scrollIntoViewIfNeeded({ timeout: ctx.timeout });
-    const box = await loc.boundingBox({ timeout: ctx.timeout });
-    if (!box) throw new PbError('E_STATE', `${writeTarget(t)} has no box on the page`);
-    ctx.prev = loc;
-    return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
-  };
-  const go = (p: { x: number; y: number }) => moveAlong(page, p, a.by ? 'straight' : pathOf(a));
-  if (a.mouse === 'move') {
-    if (a.by) {
-      const at = (await mousePoint(page)) ?? { x: 0, y: 0 };
-      return go({ x: at.x + a.by.x, y: at.y + a.by.y });
-    }
-    return go(await centre(a.target!));
-  }
-  if (a.target) await go(await centre(a.target));
-  if (a.mouse === 'down') await page.mouse.down();
-  else await page.mouse.up();
 }
 
 /** A comparing word in the form a person reads after "expected it to" (`be`, `contain`, `start with`), the grammar's own. */
@@ -5992,7 +5969,6 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
   const human = mode === 'human';
   // The words whose object says what they do: the mouse, the network, the Clock, passkeys, a
   // download, a kept picture, the Browser's storage, a Dialog, an end, a log.
-  if (a.mouse) return runMouse(a, ctx);
   if (a.download) return (armed.get(a) ?? armWait(a, ctx)).then((f) => f());
   if (a.net) return runNetwork(a, ctx);
   if (a.clock) return runClock(a, ctx);

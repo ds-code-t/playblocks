@@ -2,6 +2,7 @@
 export { DROPPED_ATTRIBUTE, WHOLE_ATTRIBUTE } from './attributes.ts';
 export { type CaptureOptions, type CaptureResult, capturePage, imageBackdrops } from './capture.ts';
 export {
+  buttonGesture,
   type Driver,
   type Gesture,
   gestureKind,

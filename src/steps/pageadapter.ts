@@ -17,7 +17,7 @@ import type { Look, Surface } from './surface.ts';
  */
 const mouseAt = new WeakMap<Page, { x: number; y: number } | Locator>();
 
-export async function mousePoint(page: Page): Promise<{ x: number; y: number } | undefined> {
+async function mousePoint(page: Page): Promise<{ x: number; y: number } | undefined> {
   const m = mouseAt.get(page);
   if (!m || 'x' in m) return m;
   const b = await m.boundingBox({ timeout: 300 }).catch(() => null);
@@ -30,7 +30,7 @@ function turns(path: MousePath): boolean {
 }
 
 /** Move the mouse to a point along a path: one side of the corner first, or straight. */
-export async function moveAlong(page: Page, to: { x: number; y: number }, path: MousePath): Promise<void> {
+async function moveAlong(page: Page, to: { x: number; y: number }, path: MousePath): Promise<void> {
   const from = await mousePoint(page);
   if (turns(path) && from) {
     const corner = path === 'horizontally' ? { x: to.x, y: from.y } : { x: from.x, y: to.y };
@@ -70,6 +70,11 @@ export function pageSurface(page: Page, side: PageSide): Surface<Locator> {
     frame: async () => new Snapshot((await pageCapture(page)).file),
     each: side.each,
     async input(at, g) {
+      // By an offset from where the mouse is.
+      if ('pointer' in g && g.pointer === 'move' && g.by) {
+        const from = (await mousePoint(page)) ?? { x: 0, y: 0 };
+        return moveAlong(page, { x: from.x + g.by.x, y: from.y + g.by.y }, 'straight');
+      }
       if (at && 'pointer' in g && g.pointer === 'move' && !g.at && turns(g.path ?? 'straight')) {
         if (await moveTurning(page, at, g.path ?? 'straight', timeout)) return;
       }

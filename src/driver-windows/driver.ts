@@ -1,5 +1,6 @@
 // Windows UI Automation driver behind the shared driver interface.
 import {
+  buttonGesture,
   type Driver,
   type Gesture,
   gestureKind,
@@ -620,6 +621,20 @@ export class WindowsDriver implements Driver {
           ? `pressing with ${g.hold.join('+')} held is not given on a Windows desktop`
           : 'the middle mouse button is not given on a Windows desktop',
       );
+    if (buttonGesture(g))
+      throw new PbError(
+        'E_UNSUPPORTED',
+        `holding the mouse's button ${g.pointer} is not given on a Windows desktop`,
+        {
+          possibleCause: 'this may be because the step presses and lets go apart; drag … to … is given',
+        },
+      );
+    if ('pointer' in g && g.pointer === 'move' && g.by) {
+      const from = this.#mouse;
+      if (!from) throw new PbError('E_STATE', 'moving the mouse by an offset needs a place it was put first');
+      this.#mouse = { x: from.x + g.by.x, y: from.y + g.by.y };
+      return b.move(this.#mouse.x, this.#mouse.y);
+    }
     if ('keys' in g && g.hold)
       throw new PbError('E_UNSUPPORTED', `holding ${g.keys} down is not given on a Windows desktop`, {
         possibleCause:
