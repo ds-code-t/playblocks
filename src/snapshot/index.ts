@@ -51,12 +51,13 @@ export { type Recipe, RECIPES, type RecipeSetting, recipeOf, sourcesFor } from '
 export { iou, mergeRecords, type SourceRecord } from './merge.ts';
 export { loadSnapshot, ops } from './ops.ts';
 export { applyOverrides, type Override, setOverrides } from './overrides.ts';
+export { type HeldRead, holdRead } from './held.ts';
 export { resolve } from './policy.ts';
 export { independent, pickSources, sourceLevel } from './sources.ts';
 export { agentFacts, outline, revealText, windowLine } from './outline.ts';
 export { nodeFp } from './fp.ts';
 export { snapshotChanges } from './diff.ts';
-export { type Query, query, queryOne, stateOk, thingQuery } from './query.ts';
+export { type Query, query, queryOne, stateOk, stateWay, thingQuery } from './query.ts';
 export { INPUT_ROLES, INTERACTIVE, NAME_FROM_CONTENT, nameOf, norm, roleOf, TAG_ROLES } from './roles.ts';
 export { contrastRatio, parseBox, REF_FORM, Snapshot } from './snapshot.ts';
 export { COLOR_RE, deltaE, parseColor, snapshotBackend, xpathEngine } from './select.ts';

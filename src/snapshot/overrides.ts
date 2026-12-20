@@ -5,6 +5,7 @@
 // engine as the source "override" (first in the policy table), so its view shows them in its
 // provenance.
 import { type SourceRecord, mergeRecords } from './merge.ts';
+import { heldRead, holdRead } from './held.ts';
 import type { Box, SnapshotFile } from './model.ts';
 import { query } from './query.ts';
 import { Snapshot } from './snapshot.ts';
@@ -40,13 +41,16 @@ export function applyOverrides(file: SnapshotFile, list: readonly Override[] = o
   const here = `${file.meta?.title ?? ''} ${file.meta?.url ?? ''} ${file.meta?.app ?? ''}`;
   const apply = list.filter((o) => !o.where || here.includes(o.where));
   if (!apply.length) return file;
-  return { ...file, layer: { ...(file.layer ?? {}), overrides: apply.map((o) => ({ ...o })) } };
+  return holdRead(
+    { ...file, layer: { ...(file.layer ?? {}), overrides: apply.map((o) => ({ ...o })) } },
+    heldRead(file),
+  );
 }
 
 /** The markup a Snapshot reads: the facts with the definitions layer laid on (the facts unchanged). */
 function layeredHtml(file: SnapshotFile): string {
   const apply = file.layer?.overrides ?? [];
-  const raw: SnapshotFile = { ...file, layer: undefined };
+  const raw: SnapshotFile = holdRead({ ...file, layer: undefined }, heldRead(file));
   if (!apply.length) return file.html;
   const snap = new Snapshot(raw);
   const records: SourceRecord[] = [];

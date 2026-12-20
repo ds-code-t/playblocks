@@ -2,6 +2,7 @@
 // sections, labels, colors, indexes). Same input, same output.
 import type * as Linkedom from 'linkedom';
 import { lazyModule, PbError } from '../registry/index.ts';
+import { heldRead } from './held.ts';
 import {
   ATTR,
   type Box,
@@ -59,6 +60,11 @@ function provenance(n: SNode, el: Element): void {
   if (residual) n.residual = Number(residual);
   const cut = el.getAttribute(ATTR.cut);
   if (cut) n.cut = cut;
+  const length = el.getAttribute(ATTR.valueLength);
+  if (length) {
+    n.valueLength = Number(length);
+    n.cut ??= 'value';
+  }
   const claims = el.getAttribute(ATTR.claims);
   if (claims) {
     try {
@@ -319,6 +325,15 @@ export class Snapshot {
     return this.doc.documentElement;
   }
 
+  /**
+   * What an element holds, in full: a secret field's value and a long one as the step's read holds
+   * them in memory, else the value the markup keeps. For the step's own check only: never written
+   * or shown (a node's `value` is the kept frame's).
+   */
+  heldValue(n: SNode): string | undefined {
+    return heldRead(this.file)?.values.get(n.ref) ?? n.value;
+  }
+
   node(ref: string): SNode {
     const n = this.byRef.get(ref);
     if (!n)
@@ -341,6 +356,7 @@ export class Snapshot {
   }
 
   #build(): void {
+    const held = heldRead(this.file);
     let i = 0;
     // Refs written by the capture win; generated ones never collide with them.
     const used = new Set<string>();
@@ -362,7 +378,8 @@ export class Snapshot {
         tag: el.tagName.toLowerCase(),
         role,
         name: nameOf(el, role),
-        text: contentText(el).slice(0, 200),
+        // A read held in memory gives the text as drawn (`heldValue` gives its values in full).
+        text: (held?.drawn.get(ref) || contentText(el)).slice(0, held ? undefined : 200),
         value: controlValue(el),
         states: statesOf(el, role),
         level: 'visible',

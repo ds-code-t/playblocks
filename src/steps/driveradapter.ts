@@ -4,7 +4,7 @@ import { type Driver, type Gesture, gestureKind } from '../driver/index.ts';
 import { recordEvent } from '../records/index.ts';
 import { PbError } from '../registry/index.ts';
 import { getCategory } from '../element-types/index.ts';
-import { MARKER_TYPE, markersIn, type Snapshot, type SNode, stateOk } from '../snapshot/index.ts';
+import { MARKER_TYPE, markersIn, type Snapshot, type SNode, stateOk, stateWay } from '../snapshot/index.ts';
 import type { StepAction, Target } from './grammar.ts';
 import type { PageControls, Seen, Surface } from './surface.ts';
 
@@ -108,12 +108,14 @@ export function driverSurface(h: DriverSide, finding: Finding): Surface<SNode> {
 /** What a person sees of an element, as the snapshot has it. */
 function seenOf(snap: Snapshot, n: SNode): Seen {
   const field = TAKES_TEXT.has(n.role);
+  // The step's read holds every value in full, a secret field's too; the kept frame masks and cuts.
+  const value = snap.heldValue(n);
   return {
     tag: n.tag,
     // A text field's text is what is typed in it.
-    text: (n.text || (field ? (n.value ?? '') : '')).trim(),
-    ...(field ? { held: n.value ?? '' } : {}),
-    ...(n.value !== undefined ? { value: n.value } : {}),
+    text: (n.text || (field ? (value ?? '') : '')).trim(),
+    ...(field ? { held: value ?? '' } : {}),
+    ...(value !== undefined ? { value } : {}),
     ...(n.states.includes('expanded')
       ? { expanded: true }
       : n.states.includes('collapsed')
@@ -121,7 +123,8 @@ function seenOf(snap: Snapshot, n: SNode): Seen {
         : {}),
     top: !snap.ancestors(n).some((x) => x.role === 'window'),
     why: async () => n.why,
-    state: async (word) => stateOk(n, word),
+    // A type's own way of a state, by the variant the element matches first, as on a page.
+    state: async (word, type) => stateOk(n, word, stateWay(snap, type)(word, n)),
     attribute: async (name) => n.el.getAttribute(name),
     options: async () =>
       snap.nodes

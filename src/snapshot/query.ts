@@ -9,6 +9,7 @@ import {
   textMatches,
   thingReader,
   stateRow,
+  stateByVariant,
   stateShows,
 } from '../element-types/index.ts';
 import { PbError } from '../registry/index.ts';
@@ -108,6 +109,33 @@ export function stateOk(n: SNode, s: string, own?: string): boolean {
     }
   }
   return stateRow(s)?.snapshot?.(n) ?? n.states.includes(s);
+}
+
+/**
+ * How each state shows for a type in this snapshot, when something nearer than its shipped row
+ * says: by the variant an element matches first, as the page's engine reads it, else by the type.
+ * Undefined: the shipped row (`stateOk` without a way).
+ */
+export function stateWay(
+  snap: Snapshot,
+  type: string | undefined,
+): (state: string, n: SNode) => string | undefined {
+  const byVariant = new Map<string, ReturnType<typeof stateByVariant>>();
+  let finds: Set<SNode>[] | undefined;
+  return (state, n) => {
+    const st = state.replace(/^not /, '');
+    let ways = byVariant.get(st);
+    if (!ways) byVariant.set(st, (ways = stateByVariant(st, type)));
+    if (ways.own.size) {
+      const vs = ways.variants;
+      finds ??= vs.map(
+        (v) => new Set(select(snapshotBackend(snap, { mode: 'full' }), v.find).nodes as SNode[]),
+      );
+      const k = finds.findIndex((f) => f.has(n));
+      if (k >= 0 && ways.own.has(vs[k].name)) return stateShows(st, type, vs[k].name)?.value;
+    }
+    return stateShows(st, type)?.value;
+  };
 }
 
 /** Keep only the innermost of nested matches (text found in a cell and its row). */
@@ -228,9 +256,7 @@ export function matchDescription(
   const fromQuery = cat?.query
     ? new Set(select(snapshotBackend(snap, { mode: 'full' }), cat.query).nodes)
     : undefined;
-  // How a state shows for this type, when something nearer than its shipped row says.
-  const shows = (state: string): string | undefined =>
-    stateShows(state.replace(/^not /, ''), d.category)?.value;
+  const shows = stateWay(snap, d.category);
   let list = pool.filter((n) => {
     if (fromQuery && !fromQuery.has(n)) return false;
     if (n.tag === 'html' || n.tag === 'body' || n.tag === 'head') return false;
@@ -238,7 +264,7 @@ export function matchDescription(
     if (cat?.roles.length && !cat.roles.includes(n.role)) return false;
     if (d.text !== undefined && !nodeTextMatches(n, d.text, d)) return false;
     if (human && !shownOk(n, d, !!cat?.hiddenNames)) return false;
-    return d.states.every((s) => stateOk(n, s, shows(s)));
+    return d.states.every((s) => stateOk(n, s, shows(s, n)));
   });
   if (!cat?.roles.length) list = innermost(snap, list);
   // Words first: the type's routes from the quoted words join the set, page order.
@@ -252,7 +278,7 @@ export function matchDescription(
       const inPool = new Set(pool);
       const got = wordsFirst(wq, snapshotWordsEnv(snap, fromQuery))
         .found.map((e) => snap.byEl.get(e))
-        .filter((n): n is SNode => !!n && inPool.has(n) && d.states.every((s) => stateOk(n, s, shows(s))));
+        .filter((n): n is SNode => !!n && inPool.has(n) && d.states.every((s) => stateOk(n, s, shows(s, n))));
       const all =
         (cat.look && d.text === undefined) || cat.columnOnly ? got : [...new Set([...list, ...got])];
       list = all.sort((a, b) => a.order - b.order);

@@ -17,6 +17,7 @@
 import type { CDPSession } from '@playwright/test';
 import { DROPPED_ATTRIBUTE, isSecretField, WHOLE_ATTRIBUTE } from '../driver/index.ts';
 import { decodePng, type Image } from '../select/index.ts';
+import type { HeldRead } from '../snapshot/index.ts';
 import { ADDRESS_ATTRIBUTE, type DrawnPart, UNDRAWABLE } from './frame.ts';
 import { framePrefix, refFor } from './refs.ts';
 
@@ -80,6 +81,8 @@ interface DsDoc {
     /** Each layout object's text, pseudo-elements' drawn content included. */
     text?: number[];
   };
+  /** The pieces each layout text is drawn in: a line's run each, with its box. */
+  textBoxes?: { layoutIndex: number[]; bounds: number[][]; start: number[]; length: number[] };
   scrollOffsetX?: number;
   scrollOffsetY?: number;
   contentWidth?: number;
@@ -146,8 +149,11 @@ export interface DomTree {
   title: string;
   scroll: { x: number; y: number };
   viewport: { width: number; height: number };
-  /** The markup, written once when first asked for; `skippedHits` elements in view went untested. */
-  write(): { html: string; skippedHits: number };
+  /**
+   * The markup, written once when first asked for; `skippedHits` elements in view went untested;
+   * `held` is what only the step's read holds (never written).
+   */
+  write(): { html: string; skippedHits: number; held: HeldRead };
 }
 
 const SKIP = new Set(['SCRIPT', 'STYLE', 'NOSCRIPT', 'TEMPLATE', 'LINK', 'META', 'BASE']);
@@ -215,6 +221,11 @@ interface Box {
   h: number;
 }
 
+/** One run of drawn text: a piece of a text node on one line. */
+interface Run extends Box {
+  t: string;
+}
+
 /** One node of the reply, with what the serializer needs, linked across documents. */
 interface Nd {
   i: number;
@@ -232,6 +243,8 @@ interface Nd {
   pseudoKind?: string;
   /** The text its layout objects draw (pseudo-elements: their content, counters and attr() filled in). */
   ltext?: string;
+  /** A text node's drawn runs, with the page's case, each with its box (CSS pixels). */
+  runs?: Run[];
   style?: Record<StyleName, string>;
   /** Box in this document's viewport, CSS pixels. */
   box?: Box;
@@ -555,6 +568,23 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
       const t = L.text?.[li];
       if (t !== undefined && t >= 0 && S[t]) n.ltext = (n.ltext ?? '') + S[t];
     });
+    // Each text node's runs as drawn: the layout text (the page's case) cut where each line's run is.
+    const T = d.textBoxes;
+    T?.layoutIndex.forEach((li, k) => {
+      const n = list[L.nodeIndex[li]];
+      const t = L.text?.[li];
+      if (!n || n.type !== 3 || t === undefined || t < 0) return;
+      const b = T.bounds[k];
+      const run = S[t]?.substr(T.start[k], T.length[k]) ?? '';
+      if (run)
+        (n.runs ??= []).push({
+          t: run,
+          x: b[0] / scale - sx,
+          y: b[1] / scale - sy,
+          w: b[2] / scale,
+          h: b[3] / scale,
+        });
+    });
     docs.push(list);
   });
 
@@ -701,6 +731,56 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
     },
   });
   const secret = (n: Nd) => isSecretField(fieldLike(n));
+  /** What only the step's read holds, by ref: values masked or cut in the markup, and the text as drawn. */
+  const held: HeldRead = { values: new Map(), drawn: new Map() };
+  /** A text node's drawn runs, where a person can read them: not in a part the markup leaves out. */
+  const runsOf = (n: Nd): Run[] => {
+    if (n.shadow === 'user-agent' || (n.shadow === 'closed' && !opts.closedRoots)) return [];
+    const v = n.parent?.style?.visibility;
+    return v === 'hidden' || v === 'collapse' ? [] : (n.runs ?? []);
+  };
+  const runsMemo = new Map<Nd, { run: Run; node: Nd }[]>();
+  /** Every drawn run inside an element, in the order of its tree: its own document only, no pseudo content. */
+  const runsIn = (n: Nd): { run: Run; node: Nd }[] => {
+    let got = runsMemo.get(n);
+    if (got) return got;
+    got = [];
+    for (const k of n.kids) {
+      if (k.pseudo) continue;
+      if (k.type === 3) for (const run of runsOf(k)) got.push({ run, node: k });
+      else if (k.type === 1 || k.type === 11) {
+        if (k.type === 1 && SKIP.has(k.name)) continue;
+        for (const r of runsIn(k)) got.push(r);
+      }
+    }
+    runsMemo.set(n, got);
+    return got;
+  };
+  /**
+   * The text a person reads in an element, as drawn: the runs in order, a line that starts lower
+   * begins a new line, runs on one line with a gap between them are spaced, and runs that touch are
+   * joined. A run that wraps within one text node keeps the space it wrapped at.
+   */
+  const drawnText = (n: Nd): string => {
+    const runs = runsIn(n);
+    if (!runs.length) return '';
+    let out = runs[0].run.t;
+    for (let i = 1; i < runs.length; i++) {
+      const a = runs[i - 1];
+      const b = runs[i];
+      const spaced = /\s$/.test(a.run.t) || /^\s/.test(b.run.t);
+      const below = b.run.y >= a.run.y + a.run.h * 0.5;
+      if (a.node === b.node) out += spaced ? '' : ' ';
+      else if (below) out += '\n';
+      else if (!spaced && b.run.x - (a.run.x + a.run.w) > 1) out += ' ';
+      out += b.run.t;
+    }
+    return out
+      .split('\n')
+      .map((line) => line.replace(/[ \t\u00a0]+/g, ' ').trim())
+      .filter(Boolean)
+      .join('\n');
+  };
   const unnamedControl = (n: Nd): boolean => {
     const tag = n.name.toLowerCase();
     const role = attr(n, 'role') ?? '';
@@ -950,6 +1030,8 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
           undrawable.push({ ref, x: b.x + off.x, y: b.y + off.y, w: b.w, h: b.h });
       }
       if (write) {
+        const drawn = drawnText(el);
+        if (drawn) held.drawn.set(ref, drawn);
         const parts: string[] = [`<${tag} data-pb-id="${ref}"`];
         if (el.shadow === 'closed') parts.push(' data-pb-closed="1"');
         // Drawn pseudo content, on the owner: words, glyphs, required marks, units, counts.
@@ -1045,11 +1127,25 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
             const chosen = opts2.filter((o) => o.selected);
             if (!chosen.length && attr(el, 'multiple') === null && opts2[0]) chosen.push(opts2[0]);
             const words = chosen.map((o) => textOf(o).replace(/\s+/g, ' ').trim()).join(', ');
-            parts.push(` data-pb-value="${escA(words)}"`);
+            parts.push(` data-pb-value="${escA(words.slice(0, 500))}"`);
+            if (words.length > 500) {
+              parts.push(` data-pb-value-length="${words.length}"`);
+              held.values.set(ref, words);
+            }
           } else {
             const v =
               el.inputValue ?? el.textValue ?? (tag === 'textarea' ? textOf(el) : (attr(el, 'value') ?? ''));
-            parts.push(` data-pb-value="${escA(secret(el) && v ? '******' : v.slice(0, 500))}"`);
+            // The step's read holds the value in full; the kept frame masks a secret and cuts a long one.
+            if (secret(el) && v) {
+              parts.push(' data-pb-value="******"');
+              held.values.set(ref, v);
+            } else {
+              parts.push(` data-pb-value="${escA(v.slice(0, 500))}"`);
+              if (v.length > 500) {
+                parts.push(` data-pb-value-length="${v.length}"`);
+                held.values.set(ref, v);
+              }
+            }
           }
         }
         if (opts.focused !== undefined && opts.focused === el.backend) parts.push(' data-pb-focused="1"');
@@ -1105,7 +1201,7 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
 
   const origin = opts.offset ?? { x: 0, y: 0 };
   serDoc(0, prefix0, origin, false);
-  let markup: { html: string; skippedHits: number } | undefined;
+  let markup: { html: string; skippedHits: number; held: HeldRead } | undefined;
   const writeMarkup = () => {
     topAt = hitTests();
     const html0 = serDoc(0, prefix0, origin, true);
@@ -1116,7 +1212,8 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
       return c?.ref ? ` data-pb-cover="${c.ref}"` : '';
     });
     if (opts.hoverRules?.length) html = markHoverBy(html, opts.hoverRules);
-    return { html, skippedHits: skipped };
+    runsMemo.clear();
+    return { html, skippedHits: skipped, held };
   };
   const d0 = reply.documents[0];
   return {

@@ -35,6 +35,8 @@ import {
   userInvalidNodes,
 } from './domsnap.ts';
 import {
+  type HeldRead,
+  holdRead,
   type NestedFrame,
   type Recipe,
   RECIPES,
@@ -363,48 +365,55 @@ export class BrowserDriver implements Driver {
     const write = (): SnapshotFile => {
       const w0 = performance.now();
       const own = top.write();
+      // What only the step's read holds, of every document read here.
+      const held: HeldRead = { values: new Map(own.held.values), drawn: new Map(own.held.drawn) };
       let html = withNames(
         own.html.replace(/\u0002([^\u0002]+)\u0002/g, (_m, ref: string) => canvasMarks.get(ref) ?? ''),
         named,
       );
       for (const { tree, owner } of others) {
         const marker = new RegExp(`(<iframe\\b[^>]*data-pb-frame="${owner}"[^>]*>)`);
-        html = html.replace(
-          marker,
-          (m) => `${m}${frameMarkup(tree.write().html.replace(/\u0002[^\u0002]+\u0002/g, ''))}`,
-        );
+        html = html.replace(marker, (m) => {
+          const sub = tree.write();
+          for (const [ref, v] of sub.held.values) held.values.set(ref, v);
+          for (const [ref, t] of sub.held.drawn) held.drawn.set(ref, t);
+          return `${m}${frameMarkup(sub.html.replace(/\u0002[^\u0002]+\u0002/g, ''))}`;
+        });
       }
       const ms = Math.round(readMs + performance.now() - w0);
-      return {
-        v: 1,
-        kind: 'browser',
-        viewport: top.viewport,
-        html,
-        ...(screenshot ? { screenshot } : {}),
-        meta: { url, title: top.title, capturedAt },
-        frame: { scroll: top.scroll, scale, treeAt },
-        sources: [
-          {
-            name: 'domsnapshot',
-            ms,
-            nodes,
-            note: `base: ${choice.why}${others.length ? `; ${others.length} out-of-process frame(s) read in their own session` : ''}`,
-            ...(own.skippedHits ? { cut: 'maxNodes' as const, limit: recipe.hits } : {}),
-          },
-          ...(screenshot ? [{ name: 'pixels', ms: picMs, nodes: 0, note: `recipe ${recipe.name}` }] : []),
-          ...(recipe.axNames && top.noName.length
-            ? [
-                {
-                  name: 'ax-browser',
-                  ms: axMs,
-                  nodes: Object.keys(named).length,
-                  note: `${top.noName.length} unnamed controls asked`,
-                },
-              ]
-            : []),
-        ],
-        ...(frames.length ? { frames } : {}),
-      };
+      return holdRead(
+        {
+          v: 1,
+          kind: 'browser',
+          viewport: top.viewport,
+          html,
+          ...(screenshot ? { screenshot } : {}),
+          meta: { url, title: top.title, capturedAt },
+          frame: { scroll: top.scroll, scale, treeAt },
+          sources: [
+            {
+              name: 'domsnapshot',
+              ms,
+              nodes,
+              note: `base: ${choice.why}${others.length ? `; ${others.length} out-of-process frame(s) read in their own session` : ''}`,
+              ...(own.skippedHits ? { cut: 'maxNodes' as const, limit: recipe.hits } : {}),
+            },
+            ...(screenshot ? [{ name: 'pixels', ms: picMs, nodes: 0, note: `recipe ${recipe.name}` }] : []),
+            ...(recipe.axNames && top.noName.length
+              ? [
+                  {
+                    name: 'ax-browser',
+                    ms: axMs,
+                    nodes: Object.keys(named).length,
+                    note: `${top.noName.length} unnamed controls asked`,
+                  },
+                ]
+              : []),
+          ],
+          ...(frames.length ? { frames } : {}),
+        },
+        held,
+      );
     };
     return {
       drawn: { url, viewport: top.viewport, addresses: addresses.flat(), undrawable },

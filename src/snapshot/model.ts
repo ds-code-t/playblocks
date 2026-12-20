@@ -162,6 +162,8 @@ export interface SNode {
   residual?: number;
   /** What was left unchecked: "hit" (no hit test, over budget), "value" (cut at a length). */
   cut?: string;
+  /** A value the kept frame cut: its full length. */
+  valueLength?: number;
 }
 
 /** Capture attributes written by drivers. */
@@ -201,6 +203,8 @@ export const ATTR = {
   residual: 'data-pb-residual',
   alt: 'data-pb-alt',
   cut: 'data-pb-cut',
+  /** A value the kept frame cut (past 500 characters): its full length. */
+  valueLength: 'data-pb-value-length',
   /**
    * Every source's claim per field, when a second source spoke: JSON
    * `{ field: [{ s: source, v: value }] }`. The resolved value stays in the markup; the tree's own

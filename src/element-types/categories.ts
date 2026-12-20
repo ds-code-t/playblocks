@@ -898,7 +898,7 @@ export function nearPixels(type?: string): number {
 }
 
 /** The variants of a type in force (narrowing ones), each with its find rule: for telling which matched. */
-export function variantsOf(type: string, holds?: Holds): { name: string; find: string; v: Variant }[] {
+function variantsOf(type: string, holds?: Holds): { name: string; find: string; v: Variant }[] {
   const own = names().get(key(type))?.own;
   const raw = own ? rawOf(own) : undefined;
   if (!raw?.variants?.length) return [];
@@ -908,6 +908,26 @@ export function variantsOf(type: string, holds?: Holds): { name: string; find: s
       return { name: variantName(v, i), find: variantFind(v, holds) ?? '', v };
     })
     .filter((x) => x.find);
+}
+
+/**
+ * How a state shows by variant, for the page's engine and the frame's query alike: the type's
+ * variants in force in order (an element takes the first it matches), and the names of those whose
+ * own `states` part says how this state shows. An element of any other variant, or of none, takes
+ * the type's way (`stateShows` without a variant).
+ */
+export function stateByVariant(
+  state: string,
+  type: string | undefined,
+  holds?: Holds,
+): { variants: { name: string; find: string }[]; own: Set<string> } {
+  const variants = type ? variantsOf(type, holds) : [];
+  const own = new Set(
+    variants
+      .filter((v) => slotOf(type, 'states', state, v.name)?.from.includes(' variant '))
+      .map((v) => v.name),
+  );
+  return { variants: own.size ? variants : [], own };
 }
 
 /** Look up a category by any name it answers to: its own, an alias, or a declared plural. */

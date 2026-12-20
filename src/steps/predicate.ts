@@ -10,10 +10,9 @@ import {
   customCategory,
   getCategory,
   type Holds,
-  slotOf,
+  stateByVariant,
   stateRow,
   stateShows,
-  variantsOf,
 } from '../element-types/index.ts';
 import { carriesTag } from './core.ts';
 import { type PageTree, pageTreeOf } from './pagequery.ts';
@@ -74,16 +73,15 @@ export function stateTree(
         : undefined;
   };
   const base = own();
-  const vs = type ? variantsOf(type, holds) : [];
-  const special = vs.filter((v) => slotOf(type, 'states', st, v.name)?.from.includes(' variant '));
-  if (!special.length) return base;
+  const { variants: vs, own: ownWay } = stateByVariant(st, type, holds);
+  if (!ownWay.size) return base;
   // First match decides an element's variant: variant k holds for what matches its find rule and
   // none before it; what matches no variant uses the type's meaning.
   const finds = vs.map((v) => pageTreeOf(v.find));
   if (finds.some((f) => !f)) return base;
   const args: PageTree[] = [];
   vs.forEach((v, k) => {
-    const pred = special.includes(v) ? own(v.name) : base;
+    const pred = ownWay.has(v.name) ? own(v.name) : base;
     if (!pred) return;
     const before = finds.slice(0, k) as PageTree[];
     args.push({

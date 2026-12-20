@@ -8,9 +8,18 @@ import { test } from 'node:test';
 import { tempDir } from '../../scripts/testkit.ts';
 import { main } from '../cli/index.ts';
 import { resetCatalog } from '../data/index.ts';
-import { categoryNames, getCategory, STATE_TABLE, stateRow } from '../element-types/index.ts';
-import { query, Snapshot } from '../snapshot/index.ts';
+import {
+  categoryNames,
+  getCategory,
+  registerCategory,
+  STATE_TABLE,
+  stateRow,
+  unregisterCategory,
+} from '../element-types/index.ts';
+import { query, Snapshot, stateOk, stateWay } from '../snapshot/index.ts';
 import { stepDefinitions } from './core.ts';
+// The grammar the queries read descriptions with is put together by the steps module.
+import './index.ts';
 import { stateTree } from './predicate.ts';
 
 const archived = {
@@ -116,4 +125,31 @@ test('the state table has one row for each state of the grammar, and each shippe
   for (const name of categoryNames())
     for (const s of Object.keys(getCategory(name)?.states ?? {}))
       assert.ok(states.includes(s), `${name}: ${s}`);
+});
+
+test("the frame's query reads a type's own way of a state by its variants, as the page's engine does", () => {
+  registerCategory('Toggle box', {
+    roles: ['checkbox', 'switch'],
+    tags: ['checkable'],
+    variants: { fancy: { find: 'css=.fancy', states: { checked: '.is-on' } } },
+  });
+  try {
+    const snap =
+      desk(`<span role="switch" class="fancy is-on" aria-checked="false" aria-label="Wifi">Wifi</span>
+      <span role="switch" aria-checked="false" aria-label="Bluetooth">Bluetooth</span>
+      <input type="checkbox" checked aria-label="Sound">`);
+    // The fancy one by its own part, the rest by the shipped row.
+    assert.deepEqual(
+      query(snap, 'the checked Toggle Boxes').map((n) => n.name),
+      ['Wifi', 'Sound'],
+    );
+    const wifi = snap.node(query(snap, 'the "Wifi" Toggle Box')[0].ref);
+    const bt = snap.node(query(snap, 'the "Bluetooth" Toggle Box')[0].ref);
+    const way = stateWay(snap, 'Toggle box');
+    assert.ok(stateOk(wifi, 'checked', way('checked', wifi)));
+    assert.ok(!stateOk(bt, 'checked', way('checked', bt)));
+    assert.ok(stateOk(bt, 'not checked', way('not checked', bt)));
+  } finally {
+    unregisterCategory('Toggle box');
+  }
 });

@@ -206,3 +206,52 @@ test('every option chosen in a list that takes several is kept, as the page read
   assert.ok(ref);
   assert.equal(snap.node(ref).value, 'Green, Blue');
 });
+
+test('the read holds the text as drawn and every value in full; the kept frame masks and cuts', async (t) => {
+  const browser = await launch();
+  t.after(() => browser.close());
+  const page = await browser.newPage({ viewport: { width: 800, height: 600 } });
+  await page.setContent(`<div id="case" style="text-transform:uppercase">Save   now</div>
+    <div id="blocks"><div>first</div><div>second</div></div>
+    <div id="inline"><b>a</b><b>b</b></div>
+    <div id="flex" style="display:flex;gap:10px"><span>left</span><span>right</span></div>
+    <div id="part">Shown <span style="display:none">hidden</span><span style="visibility:hidden">unseen</span></div>
+    <label>Password <input id="pw" type="password"></label>
+    <textarea id="long"></textarea>`);
+  await page.fill('#pw', 's3cret-word');
+  const long = 'x'.repeat(620);
+  await page.fill('#long', long);
+  const file = await new BrowserDriver(page).snapshot();
+  const snap = new Snapshot(file);
+  const byId = (id: string) => {
+    const ref = new RegExp(`<[a-z]+ data-pb-id="([^"]+)"[^>]*\\bid="${id}"`).exec(file.html)?.[1];
+    assert.ok(ref, id);
+    return snap.node(ref);
+  };
+  const innerText = (id: string) => page.locator(`#${id}`).evaluate((e) => (e as HTMLElement).innerText);
+  // The text as drawn: the page's case, a block below starts a new line, runs that touch join, a gap spaces.
+  assert.equal(byId('case').text, 'SAVE NOW');
+  assert.equal(byId('case').text, await innerText('case'));
+  assert.equal(byId('blocks').text, 'first\nsecond');
+  assert.equal(byId('blocks').text, await innerText('blocks'));
+  assert.equal(byId('inline').text, await innerText('inline'));
+  assert.equal(byId('flex').text, 'left right');
+  assert.equal(byId('part').text, 'Shown');
+  // The markup keeps the page's own words.
+  assert.match(file.html, />Save {3}now</);
+  // A password's value: held for the step, masked in the kept frame, nowhere in what is written.
+  const pw = byId('pw');
+  assert.equal(pw.value, '******');
+  assert.equal(snap.heldValue(pw), 's3cret-word');
+  assert.ok(!JSON.stringify(file).includes('s3cret'), 'the written file holds no password');
+  // A long value: held in full, cut in the kept frame, which says so with the full length.
+  const ta = byId('long');
+  assert.equal(snap.heldValue(ta), long);
+  assert.equal(ta.value?.length, 500);
+  assert.equal(ta.valueLength, 620);
+  assert.equal(ta.cut, 'value');
+  assert.match(file.html, /data-pb-value-length="620"/);
+  // A copy written and read again is the kept frame alone.
+  const again = new Snapshot(JSON.parse(JSON.stringify(file)));
+  assert.equal(again.heldValue(again.node(pw.ref)), '******');
+});
