@@ -24,7 +24,7 @@ Every lane works the same way:
 
 | Lane | Phases, in order | Files it owns |
 | --- | --- | --- |
-| A, the grammar | 3e | `src/backbone`, `src/lexicon`, `src/element-types`, the binder, writer, tags and hints in `src/steps`, the sentence scripts of the Workbench |
+| A, the grammar | none left: phases 1 and 3 are built. What is left in its files waits on phase 6 (the writer, 6c, and the lists the runner keys by its own verb names, 6a) or is a bug listed in `docs/open-items.md` (the sentence script's colours, which wait on colour roles for the word kinds; `parse` reading with the folder's grammar; the binder taking the unknown word out of the reader's message) | `src/backbone`, `src/lexicon`, `src/element-types`, the binder, writer, tags and hints in `src/steps`, the sentence scripts of the Workbench |
 | B, the capture | 5c | `src/driver-browser`, `src/snapshot`, `src/watch`, the capture files in `src/steps`, the flip book and the viewer |
 | C, the tables | none left: phases 2 and 8 are built; the gallery's look and whether its examples run on a page of their own wait on Dan | the settings (`src/settings`), the spec reader and the table of structures (`src/workbench/structures.ts`), the definitions operations, the Workbench's tables and its gallery, the guide |
 
@@ -36,7 +36,7 @@ What phase 0 found and left for the lanes is in `docs/open-items.md` under "Bugs
 
 ## The one-master pass (Dan, 2026-12-17 11:27, principle 25)
 
-The core logic and the grammar are the master of every representation, the meta level included. `docs/review/2026-12-17-one-master-audit.md` lists what is done and every copy left, each with its master. The roadmap places each of them in a phase (3e, 6c); the lane that builds it deletes its line there.
+The core logic and the grammar are the master of every representation, the meta level included. `docs/review/2026-12-17-one-master-audit.md` lists what is done and every copy left, each with its master. The one copy left, the writer, is phase 6c; the chat that builds it deletes its line there.
 
 ## What waits on Dan (Dan, 2026-12-17 10:07: "Can you fully implement all the gaps")
 
