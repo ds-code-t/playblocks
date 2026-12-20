@@ -27,14 +27,13 @@ import {
   definitionOf,
   DURATION_UNITS,
   hasReading,
-  storedMode,
+  comparesValues,
   unitFamily,
   writeCheck,
   writeOperand,
 } from '../lexicon/index.ts';
 import { PbError } from '../registry/index.ts';
 import {
-  OP_OF_WORD,
   type Phrase,
   type Plan,
   type PlanParts,
@@ -827,7 +826,7 @@ function describeThing(o: Operand): Description | undefined {
     ) {
       d.text = f.object.text;
       d.exact = false;
-      if (f.word !== 'contains') d.match = f.word === 'starts with' ? 'starts' : 'ends';
+      if (f.word !== 'contains') d.match = f.word;
     } else if ((f.word === 'contains' || f.word === 'with') && f.object.kind === 'thing') {
       // A thing inside it: the runner's own `contains` place (`the Dropdown with the "France" Selection`).
       const t = describeThing(f.object);
@@ -913,31 +912,17 @@ function element(o: Operand): Pick<StepAction, 'target' | 'lex' | 'inApp' | 'noA
 }
 
 /**
- * A value compared with a value, when every modifier is one the runner stores.
- * `loosely` is ignore-case, `literally` is exact, `numerically` is the ordinary comparison.
- * Anything else stays with the lexicon.
+ * A value compared with a value by the runner's own comparison: the adverb it is compared by
+ * (empty when none is written), when the two sides name one adverb at most. A pattern compared
+ * with an adverb, or two adverbs, stay with the lexicon's check.
  */
-function heldValueCompare(
-  subject: Operand,
-  claim: Claim,
-): 'ignore-case' | 'exact' | 'letters' | 'alphabetical' | 'plain' | undefined {
+function heldValueCompare(subject: Operand, claim: Claim): string | undefined {
   if (subject.kind !== 'value' || claim.kind !== 'couple' || claim.object.kind !== 'value') return undefined;
   if (subject.quote === 'kind' || claim.object.quote === 'kind') return undefined;
-  const mods = [subject.modifier, claim.object.modifier].filter((m): m is string => !!m);
-  if (mods.length && (subject.quote === 'regex' || claim.object.quote === 'regex')) return undefined;
-  if (!mods.length) return 'plain';
-  const modes = mods.map((m) => {
-    const stored = storedMode(m);
-    // A project's own modifier is compared by the modifier itself, not a held mode.
-    return stored === 'normal' ? 'plain' : (stored ?? 'other');
-  });
-  const kinds = new Set(modes.filter((m) => m !== 'plain'));
-  if (modes.includes('other') || kinds.size > 1) return undefined;
-  if (modes.includes('letters')) return 'letters';
-  if (modes.includes('alphabetical')) return 'alphabetical';
-  if (modes.includes('ignore-case')) return 'ignore-case';
-  if (modes.includes('exact')) return 'exact';
-  return 'plain';
+  const mods = new Set([subject.modifier, claim.object.modifier].filter((m): m is string => !!m));
+  if (mods.size && (subject.quote === 'regex' || claim.object.quote === 'regex')) return undefined;
+  if (mods.size > 1) return undefined;
+  return [...mods][0] ?? '';
 }
 
 /**
@@ -1052,14 +1037,11 @@ function assertOf(check: N | Reading, mode: string | undefined, c: BindCtx): Ste
           target: d,
           values: items.map((x) => valueText(x)),
           ...(b.claim.word === 'equals' ? { exactOptions: true } : {}),
-          // `options loosely contain "red"`: the older `('red')`, any case.
-          ...(items.some((x) => x.kind === 'value' && storedMode(x.modifier) === 'ignore-case')
-            ? { compare: 'ignore-case' as const }
-            : items.some((x) => x.kind === 'value' && x.modifier && storedMode(x.modifier) === 'exact')
-              ? { compare: 'exact' as const }
-              : items.some((x) => x.kind === 'value' && storedMode(x.modifier) === 'letters')
-                ? { compare: 'letters' as const }
-                : {}),
+          // `options loosely contain "red"`: the options compared by that adverb.
+          ...((m) => (m ? { compare: m } : {}))(
+            items.find((x): x is Extract<Operand, { kind: 'value' }> => x.kind === 'value' && !!x.modifier)
+              ?.modifier,
+          ),
         };
     }
   }
@@ -1111,9 +1093,7 @@ function assertOf(check: N | Reading, mode: string | undefined, c: BindCtx): Ste
   // A margin: two values compared, so far apart at most. An adverb on that comparison stays.
   if (b.margin !== undefined && b.claim.kind === 'couple') {
     const mode =
-      subject.kind === 'value' && b.claim.object.kind === 'value'
-        ? heldValueCompare(subject, b.claim)
-        : ('plain' as const);
+      subject.kind === 'value' && b.claim.object.kind === 'value' ? heldValueCompare(subject, b.claim) : '';
     if (mode !== undefined)
       return {
         ...base,
@@ -1122,7 +1102,7 @@ function assertOf(check: N | Reading, mode: string | undefined, c: BindCtx): Ste
         op: opOf(b.claim),
         value: valueText(b.claim.object),
         margin: b.margin,
-        ...(mode !== 'plain' ? { compare: mode } : {}),
+        ...(mode ? { compare: mode } : {}),
         ...(b.claim.not ? { not: true } : {}),
       };
   }
@@ -1149,7 +1129,7 @@ function assertOf(check: N | Reading, mode: string | undefined, c: BindCtx): Ste
       obj?.kind === 'list' &&
       (obj.by === 'and' || obj.by === 'or') &&
       obj.items.every((x) => x.kind === 'value' && !x.modifier) &&
-      OP_OF_WORD[word] !== undefined
+      comparesValues(word)
     ) {
       const values = obj.items.map((x) => valueText(x));
       return {
@@ -1171,7 +1151,7 @@ function assertOf(check: N | Reading, mode: string | undefined, c: BindCtx): Ste
     b.claim.kind === 'couple' &&
     b.claim.object.kind === 'value' &&
     b.claim.object.quote !== 'kind' &&
-    OP_OF_WORD[b.claim.word] !== undefined
+    comparesValues(b.claim.word)
   ) {
     const mode = heldValueCompare(subject, b.claim);
     if (mode !== undefined)
@@ -1181,7 +1161,7 @@ function assertOf(check: N | Reading, mode: string | undefined, c: BindCtx): Ste
         subject: valueText(subject),
         op: opOf(b.claim),
         value: valueText(b.claim.object),
-        ...(mode !== 'plain' ? { compare: mode } : {}),
+        ...(mode ? { compare: mode } : {}),
         ...(b.claim.not ? { not: true } : {}),
       };
   }
@@ -1270,7 +1250,7 @@ function assertOf(check: N | Reading, mode: string | undefined, c: BindCtx): Ste
 
 function opOf(cl: Extract<Claim, { kind: 'couple' }>): StepAction['op'] {
   if (cl.is) return 'is';
-  return OP_OF_WORD[cl.word] ?? 'equals';
+  return comparesValues(cl.word) ? cl.word : 'equals';
 }
 function valueText(o: Operand): string {
   if (o.kind !== 'value') throw new PbError('E_INPUT', 'a value is compared with a value');

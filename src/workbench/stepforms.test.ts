@@ -63,21 +63,23 @@ test('a one-line until-then group is shown in the writer words and saved as type
 
 test('the compare and path menus are the adverbs the binder reads, one row per stored value', async () => {
   assert.deepEqual(compareWords(), [
-    ['(no adverb) / numerically', 'normal'],
-    ['loosely', 'ignore-case'],
-    ['literally / precisely', 'exact'],
-    ['alphanumerically', 'letters'],
+    ['(no adverb)', 'default'],
+    ['loosely', 'loosely'],
+    ['precisely', 'precisely'],
+    ['literally', 'literally'],
+    ['numerically', 'numerically'],
+    ['alphanumerically', 'alphanumerically'],
+    ['alphabetically', 'alphabetically'],
   ]);
   // The path menu is the grammar's path words, each stored as itself.
   const [none, ...paths] = pathWords();
   assert.deepEqual(none, ['(default path)', 'default']);
   assert.ok(paths.length && paths.every(([w, v]) => w === v), JSON.stringify(paths));
   // Every word offered reads in the grammar with the value its row stores.
-  for (const [label, value] of compareWords())
-    for (const w of label.split(' / ').filter((x) => x !== '(no adverb)')) {
-      const p = parseSentence(`ensure "a" ${w} equals "a"`);
-      assert.equal(p.actions[0]?.compare ?? 'normal', value === 'normal' ? 'normal' : value, `${w}`);
-    }
+  for (const [, w] of compareWords().slice(1)) {
+    const p = parseSentence(`ensure "a" ${w} equals "a"`);
+    assert.equal(p.actions[0]?.compare, w, w);
+  }
   // And the writer writes each back as the grammar reads it.
   for (const [w, value] of paths) {
     const line = `${w} hover over the "Save" Button`;

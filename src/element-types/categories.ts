@@ -15,7 +15,7 @@
 // a variant with `when` (or `unless`) is a conditional: use it only when that query holds on the
 // page.
 import type { SEVERITIES, WAIT_FOR, WHERE } from './typeparts.ts';
-import { definitionOf, formByRule, pluralOf, profilesInForce } from '../lexicon/index.ts';
+import { definitionOf, formByRule, pluralOf, profilesInForce, TEXT_WORDS } from '../lexicon/index.ts';
 import { readFileSync } from 'node:fs';
 import { PbError } from '../registry/index.ts';
 import { CATALOG } from './catalog.ts';
@@ -49,9 +49,12 @@ export type Route = (typeof ROUTES)[number];
 const RELATION_SLOTS = ['in', 'near'] as const;
 type RelationSlot = (typeof RELATION_SLOTS)[number];
 
-/** The comparison words a type can route itself. */
-const WORD_SLOTS = ['is', 'contains', 'starts', 'ends', 'matches'] as const;
-type WordSlot = (typeof WORD_SLOTS)[number];
+/**
+ * The comparison words a type can route itself: the lexicon's words that compare text, by their keys,
+ * and `pattern` for a written pattern (`/…/`), which no word names.
+ */
+const WORD_SLOTS: readonly string[] = [...Object.keys(TEXT_WORDS).filter((w) => w !== 'with'), 'pattern'];
+type WordSlot = string;
 
 /** One way a type matches: a reference to a built-in definition, or a query of its own. */
 export interface Variant {
@@ -451,7 +454,7 @@ export function registerCategory(
     if (!(ROUTES as readonly string[]).includes(r))
       throw new PbError('E_INPUT', `category "${name}": unknown route "${r}"`, { candidates: [...ROUTES] });
   for (const w of Object.keys(cat.words ?? {}))
-    if (!(WORD_SLOTS as readonly string[]).includes(w))
+    if (!WORD_SLOTS.includes(w))
       throw new PbError('E_INPUT', `category "${name}": unknown comparison word "${w}"`, {
         candidates: [...WORD_SLOTS],
       });
@@ -515,7 +518,7 @@ function checkSlots(
         'this may be because the base is the type it is a kind of (element when unset; thing for what does not live on a screen)',
     });
   for (const w of Object.keys(d.words ?? {}))
-    if (!(WORD_SLOTS as readonly string[]).includes(w))
+    if (!WORD_SLOTS.includes(w))
       throw new PbError('E_INPUT', `category "${name}": unknown comparison word "${w}"`, {
         candidates: [...WORD_SLOTS],
       });

@@ -72,8 +72,8 @@ import {
   variantName,
   categoryWord,
   hasLineBreak,
-  namePattern,
-  normalizeText,
+  nameWord,
+  namePatternOf,
   textMatches,
   chooseAgain,
   type Signature,
@@ -214,11 +214,11 @@ import {
 } from './apps.ts';
 import { type MousePath, resolveKeys } from '../driver/index.ts';
 import { shot, windowOf } from '../driver-browser/index.ts';
-import { compareValues, type DriverState, runOnDriver } from './ondriver.ts';
+import { type DriverState, runOnDriver } from './ondriver.ts';
 import { maskCover } from './maskshot.ts';
 import { pictureAtReach } from './reach.ts';
 import { tagWay } from './tags.ts';
-import { carriesTag, verbRead } from './core.ts';
+import { carriesTag, stepEngine, verbRead, wordFormsOf } from './core.ts';
 import { track } from './tracked.ts';
 import { changesSince, entryMatches, lastBlockStart, noteBlockStart, recordChanges } from './tense.ts';
 import type { ChangeEntry } from '../watch/index.ts';
@@ -257,14 +257,14 @@ import {
   convert,
   coreOverrides,
   DataNode,
+  adverbDef,
   DEFAULT_MODIFIER,
   type Operand as LexOperand,
   type Thing as LexThing,
   writeOperand as lexWriteOperand,
   definitionOf,
   Evaluator,
-  ORDER_OPS,
-  orderHolds,
+  compareStated,
   BLANKS,
   useBlanks,
   useLocale,
@@ -407,17 +407,9 @@ function currentPage(): Page | undefined {
 
 const escRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-function nameMatcher(
-  text: string,
-  exact: boolean,
-  d?: Pick<Description, 'match' | 'caseSensitive' | 'mode'>,
-): RegExp {
-  const raw = String(resolve(text));
-  // The comparing adverb decides the match (loosely: any case; precisely: exact; alphanumerically: letters).
-  const mode = d?.mode ?? 'normal';
-  if (d?.match === 'regex') return new RegExp(`^(?:${raw})$`, mode === 'ignore-case' ? 'i' : '');
-  const how = d?.match === 'starts' ? 'starts' : d?.match === 'ends' ? 'ends' : exact ? 'is' : 'contains';
-  return namePattern(raw, mode, how);
+/** The pattern a description's name is found by, its references filled; its comparing word and adverb decide. */
+function nameMatcher(text: string, d: Pick<Description, 'match' | 'exact' | 'adverb'>): RegExp {
+  return namePatternOf(d, String(resolve(text)));
 }
 
 /** Where elements are looked for: a page, an element, or the inside of a frame. */
@@ -473,17 +465,9 @@ export function setWordsFirst(on: boolean): void {
   wordsFirstOn = on;
 }
 
-/** The comparison word a description uses (the slots a type can route). */
-function wordSlotOf(d: Description): 'is' | 'contains' | 'starts' | 'ends' | 'matches' {
-  return d.match === 'starts'
-    ? 'starts'
-    : d.match === 'ends'
-      ? 'ends'
-      : d.match === 'regex'
-        ? 'matches'
-        : d.exact
-          ? 'is'
-          : 'contains';
+/** The comparison word a description uses (the slots a type can route): its word, or `pattern`. */
+function wordSlotOf(d: Description): string {
+  return d.match === 'regex' ? 'pattern' : nameWord(d);
 }
 
 /** The query a type stands for, apart from its words. */
@@ -590,10 +574,10 @@ function candidates(root: Root, d: Description, mode: StepMode): Locator {
   // with what is typed or chosen, and only the name in front of the type and "labelled" read the
   // label. On any other type what an element holds is its text, found as before.
   if (d.text !== undefined && !d.exact && !d.byName && namedApart(cat)) {
-    const pattern = nameMatcher(d.text, d.exact, d);
+    const pattern = nameMatcher(d.text, d);
     return candidates(
       root,
-      { ...d, text: undefined, exact: true, match: undefined, mode: undefined, caseSensitive: undefined },
+      { ...d, text: undefined, exact: true, match: undefined, adverb: undefined, caseSensitive: undefined },
       mode,
     ).locator(
       `pb=${JSON.stringify({ op: 'operand', o: { k: 'held', re: pattern.source, flags: pattern.flags }, self: true })}`,
@@ -610,7 +594,7 @@ function candidates(root: Root, d: Description, mode: StepMode): Locator {
     return l.locator(NOT_OVERLAY);
   }
   const hiddenToo = mode === 'full' || seeksHidden(d);
-  const name = d.text !== undefined ? nameMatcher(d.text, d.exact, d) : undefined;
+  const name = d.text !== undefined ? nameMatcher(d.text, d) : undefined;
   // States are no longer handed to getByRole: one predicate serves filters and checks.
   const st: Record<string, boolean> = {};
   let loc: Locator;
@@ -667,8 +651,9 @@ function candidates(root: Root, d: Description, mode: StepMode): Locator {
   // the rule is for the things a person acts on and reads. A control is also
   // found by the words it shows when they differ from its hidden name ("Dark" for "Dark mode").
   // Chained on the candidates (a "self" filter), so only they are tested.
-  const letters = d.mode === 'letters';
-  const cs = !!d.caseSensitive || d.mode === undefined || d.mode === 'normal' || d.mode === 'exact';
+  const sees = adverbDef(d.adverb).sees ?? {};
+  const letters = sees.only === 'letters';
+  const cs = !!d.caseSensitive || (!sees.case && !sees.only && !sees.order);
   const shown = (v: string, exact: boolean) =>
     `pb=${JSON.stringify({ op: 'operand', o: { k: 'shown', v, exact, letters, cs }, self: true })}`;
   if (
@@ -1203,12 +1188,12 @@ function emptiedBy(snap: Snapshot, t: Description, mode: StepMode = 'human'): st
       text: t.text,
       exact: t.exact,
       ...(t.match ? { match: t.match } : {}),
-      ...(t.mode ? { mode: t.mode } : {}),
+      ...(t.adverb ? { adverb: t.adverb } : {}),
     };
     const how =
-      t.match === 'starts'
+      t.match === 'starts with'
         ? 'starting with'
-        : t.match === 'ends'
+        : t.match === 'ends with'
           ? 'ending with'
           : t.match === 'regex'
             ? 'matching'
@@ -2557,65 +2542,10 @@ async function runKeys(page: Page, expr: string): Promise<void> {
   }
 }
 
-/**
- * Text as a compare mode sees it: one set of modes everywhere (element-types/match.ts).
- * `lines`: the expected text has a line break, so line breaks count.
- */
-function compareText(v: unknown, mode: StepAction['compare'], lines = false): string {
-  return normalizeText(v, mode ?? 'normal', lines);
+/** A comparing word in the form a person reads after "expected it to" (`be`, `contain`, `start with`), the grammar's own. */
+function heldWord(word: string): string {
+  return word === 'is' ? 'be' : (wordFormsOf(stepEngine().compiled).get(word)?.many ?? word);
 }
-
-const isNumberish = (v: unknown) =>
-  typeof v === 'number' || (typeof v === 'string' && v.trim() !== '' && !Number.isNaN(Number(v)));
-
-function compare(
-  op: StepAction['op'],
-  left: unknown,
-  right: unknown,
-  numeric: boolean,
-  mode?: StepAction['compare'],
-  margin?: number,
-): boolean {
-  const ln = Number(left);
-  const rn = Number(right);
-  // Numbers compare as numbers first (12.50 equals 12.5), unless the comparison is exact text.
-  const asNumbers = numeric || (mode !== 'exact' && isNumberish(left) && isNumberish(right));
-  // The line-break rule: line breaks count only when the expected text (the right side) has one.
-  const multiline = typeof right === 'string' && hasLineBreak(right);
-  const L = compareText(left, mode, multiline);
-  const R = compareText(right, mode, multiline);
-  switch (op ?? 'is') {
-    case 'is':
-    case 'equals':
-      if (asNumbers) return margin !== undefined ? Math.abs(ln - rn) <= Math.abs(margin) : ln === rn;
-      return L === R;
-    case 'contains':
-      return L.includes(R);
-    case 'starts':
-      return L.startsWith(R);
-    case 'ends':
-      return L.endsWith(R);
-    case 'matches':
-      return new RegExp(`^(?:${String(right)})$`, mode === 'ignore-case' ? 'i' : '').test(L);
-    case 'gt':
-    case 'gte':
-    case 'lt':
-    case 'lte':
-    case 'longer':
-    case 'shorter':
-      // One rule for the order and length words (the lexicon's).
-      return orderHolds(ORDER_OPS[op as string], left, right, mode === 'alphabetical');
-  }
-}
-
-const HELD_WORDS: Record<string, string> = {
-  is: 'be',
-  equals: 'equal',
-  contains: 'contain',
-  starts: 'start with',
-  ends: 'end with',
-  matches: 'match',
-};
 
 /** Whether the element holds a value of its own: a field one types in, or a dropdown. */
 async function isField(loc: Locator): Promise<boolean> {
@@ -2639,10 +2569,10 @@ function heldBy(loc: Locator): Promise<string> {
   });
 }
 
+/** What Playwright's text matchers are given for a comparing word: the text for `is` and `equals`, else a pattern. */
 function textMatcher(op: StepAction['op'], v: string): string | RegExp {
-  if (op === 'starts') return new RegExp(`^\\s*${escRe(v)}`);
-  if (op === 'ends') return new RegExp(`${escRe(v)}\\s*$`);
-  if (op === 'matches') return new RegExp(`^(?:${v})$`);
+  if (op === 'starts with') return new RegExp(`^\\s*${escRe(v)}`);
+  if (op === 'ends with') return new RegExp(`${escRe(v)}\\s*$`);
   if (op === 'contains') return new RegExp(escRe(v));
   return v;
 }
@@ -2804,7 +2734,9 @@ async function runCheck(a: StepAction, ctx: RunCtx): Promise<void> {
         );
       // A list of values (5 is greater than (6, 5, or 4)): each compared, joined by and or or.
       const rights = a.valueList ? a.valueList.values.map((x) => forUse(resolve(x))) : [right];
-      const each = rights.map((r) => compare(a.op, left, r, numeric, a.compare, a.margin));
+      const each = rights.map((r) =>
+        compareStated(a.op ?? 'is', left, r, { adverb: a.compare, numeric, margin: a.margin }),
+      );
       const ok = a.valueList?.by === 'or' ? each.some(Boolean) : each.every(Boolean);
       const shown = a.valueList
         ? `(${rights.map((r) => JSON.stringify(r)).join(a.valueList.by === 'or' ? ', or ' : ', and ')})`
@@ -2825,7 +2757,7 @@ async function runCheck(a: StepAction, ctx: RunCtx): Promise<void> {
       const loc = (await find(a.target!, ctx)).first();
       ctx.prev = loc;
       const want = (a.values ?? []).map((x) => text(x));
-      const mode = a.compare ?? 'normal';
+      const adverb = a.compare;
       const read = () =>
         loc.evaluate((el) => {
           const own =
@@ -2843,8 +2775,8 @@ async function runCheck(a: StepAction, ctx: RunCtx): Promise<void> {
         });
       const holds = (have: string[]) =>
         a.exactOptions
-          ? have.length === want.length && want.every((w, k) => textMatches(have[k], w, mode))
-          : want.every((w) => have.some((h) => textMatches(h, w, mode)));
+          ? have.length === want.length && want.every((w, k) => textMatches(have[k], w, adverb))
+          : want.every((w) => have.some((h) => textMatches(h, w, adverb)));
       let seen: string[] = [];
       await e
         .poll(
@@ -2883,11 +2815,11 @@ async function runCheck(a: StepAction, ctx: RunCtx): Promise<void> {
       else {
         const p = e.poll(() => loc.count(), { timeout });
         const m = {
-          gt: 'toBeGreaterThan',
-          gte: 'toBeGreaterThanOrEqual',
-          lt: 'toBeLessThan',
-          lte: 'toBeLessThanOrEqual',
-        }[a.op as 'gt'];
+          'greater than': 'toBeGreaterThan',
+          'at least': 'toBeGreaterThanOrEqual',
+          'less than': 'toBeLessThan',
+          'at most': 'toBeLessThanOrEqual',
+        }[a.op as 'greater than'];
         await (p as unknown as Record<string, (n: number) => Promise<void>>)[m](n);
       }
       return;
@@ -2914,7 +2846,7 @@ async function runCheck(a: StepAction, ctx: RunCtx): Promise<void> {
         async () => {
           have = await loc.first().getAttribute(name, { timeout });
           if (v === undefined) return have !== null;
-          return have !== null && textMatches(have, v, a.compare ?? 'exact');
+          return have !== null && textMatches(have, v, a.compare ?? 'precisely');
         },
         { timeout, message: `the ${name} attribute${v !== undefined ? ` ${JSON.stringify(v)}` : ''}` },
       )
@@ -2960,7 +2892,9 @@ async function runCheck(a: StepAction, ctx: RunCtx): Promise<void> {
       .poll(
         async () => {
           seen = await read();
-          return compare(op, held ? seen.trim() : seen, held ? (v ?? '').trim() : v, false, a.compare);
+          return compareStated(op, held ? seen.trim() : seen, held ? (v ?? '').trim() : v, {
+            adverb: a.compare,
+          });
         },
         {
           timeout,
@@ -2975,7 +2909,7 @@ async function runCheck(a: StepAction, ctx: RunCtx): Promise<void> {
     await polled.catch(() => {
       throw new PbError(
         'E_ASSERT',
-        `${writeTarget(a.target!)} holds ${JSON.stringify(seen)}; expected it ${not ? 'not ' : ''}to ${HELD_WORDS[op ?? 'is'] ?? op} ${JSON.stringify(v)}`,
+        `${writeTarget(a.target!)} holds ${JSON.stringify(seen)}; expected it ${not ? 'not ' : ''}to ${heldWord(op)} ${JSON.stringify(v)}`,
         {
           possibleCause:
             'this may be because a comparison reads what the element holds (what is typed in a field, the option chosen in a dropdown); its label is read by the name in front of the type, or by "labelled"',
@@ -3000,7 +2934,7 @@ async function runCheck(a: StepAction, ctx: RunCtx): Promise<void> {
         .poll(
           async () => {
             seen = await read().catch(() => '');
-            return compare('is', seen.trim(), (v ?? '').trim(), false, a.compare);
+            return compareStated('is', seen.trim(), (v ?? '').trim(), { adverb: a.compare });
           },
           { timeout, message: `is ${JSON.stringify(v)}` },
         )
@@ -3101,8 +3035,7 @@ async function checkMarker(
   const holds = async () => {
     const m = await markersOf(loc, kind);
     seen = m.words;
-    if (v !== undefined)
-      return m.words.some((w) => textMatches(w, v, a.compare ?? 'normal') || w.includes(v));
+    if (v !== undefined) return m.words.some((w) => textMatches(w, v, a.compare) || w.includes(v));
     return m.words.length > 0 || m.invalid;
   };
   await e
@@ -5021,14 +4954,14 @@ async function runTensedCheck(a: StepAction, ctx: RunCtx): Promise<void> {
     if (e.kind === 'hide') return false;
     switch (a.expect) {
       case 'value':
-        return e.value !== undefined && compareValues('is', e.value, v ?? '', false, a.compare);
+        return e.value !== undefined && compareStated('is', e.value, v ?? '', { adverb: a.compare });
       case 'text':
-        return compareValues(a.op ?? 'is', e.text, v ?? '', false, a.compare);
+        return compareStated(a.op ?? 'is', e.text, v ?? '', { adverb: a.compare });
       case 'contains':
         return e.text.includes(v ?? '');
       // was "x", has become "x": what it showed, a field's value else its text.
       case 'shows':
-        return compareValues('is', e.value ?? e.text, v ?? '', false, a.compare);
+        return compareStated('is', e.value ?? e.text, v ?? '', { adverb: a.compare });
       default:
         return true;
     }

@@ -10,16 +10,7 @@ import { quote } from '../element-types/index.ts';
 import { modifierNames, writeCheck, writeOperand } from '../lexicon/index.ts';
 import { PbError } from '../registry/index.ts';
 import { hasReference, isReference, mapReferences, referenceEnd } from '../template/index.ts';
-import {
-  type CheckOp,
-  isCheck,
-  type Plan,
-  type StepAction,
-  word,
-  writeAction,
-  writeTarget,
-} from './grammar.ts';
-import { comparingAdverbs, MODE_ADVERB } from './adverbs.ts';
+import { isCheck, type Plan, type StepAction, word, writeAction, writeTarget } from './grammar.ts';
 import { afterActor, stepDefinitions } from './core.ts';
 
 /** True when a text is one reference, with nothing around it. */
@@ -153,25 +144,12 @@ const counted = (line: string): string =>
       .replace(/\b(has|have|with|without) (\d+) (?=\S|$)/g, '$1 exactly $2 '),
   );
 
-const ADVERB = MODE_ADVERB;
-
 /**
- * The compare menu, built from what the binder reads: one row per value the runner stores,
- * labelled with the adverb the writer emits for it first, then every other adverb that binds to
- * the same value (`literally / precisely`). `(no adverb)` is the plain comparison. One stored value
- * is one row, so a block reopens on the row it was saved from.
+ * The compare menu: the comparing adverbs in force, each stored as itself; `(no adverb)` is the
+ * default comparison.
  */
 export function compareWords(): [string, string][] {
-  const rows: [string, string][] = [];
-  for (const value of ['normal', 'ignore-case', 'exact', 'letters'] as const) {
-    const first = value === 'normal' ? '(no adverb)' : ADVERB[value];
-    if (!first) continue;
-    const others = comparingAdverbs()
-      .filter(([w, v]) => v === value && w !== first)
-      .map(([w]) => w);
-    rows.push([[first, ...others].join(' / '), value]);
-  }
-  return rows;
+  return [['(no adverb)', 'default'], ...modifierNames().map((w): [string, string] => [w, w])];
 }
 
 /** The mouse-path menu: the grammar's path adverbs in force, each stored as itself. */
@@ -181,20 +159,20 @@ export function pathWords(cwd?: string): [string, string][] {
     ...wordsTagged(stepDefinitions(cwd), 'path').map((w): [string, string] => [w, w]),
   ];
 }
-const OP_WORD: Partial<Record<CheckOp, [string, string]>> = {
+const OP_WORD: Partial<Record<string, [string, string]>> = {
   is: ['equals', 'equal'],
   equals: ['equals', 'equal'],
   contains: ['contains', 'contain'],
-  starts: ['starts with', 'start with'],
-  ends: ['ends with', 'end with'],
+  'starts with': ['starts with', 'start with'],
+  'ends with': ['ends with', 'end with'],
 };
 
 function writeStep0(given: StepAction): string {
   // A value compared with an adverb. A margin stays on the same comparison.
   if (isCheck(given) && given.expect === 'compare' && given.compare && given.subject !== undefined) {
-    const adv = ADVERB[given.compare];
+    const adv = given.compare;
     const w = given.op ? OP_WORD[given.op] : undefined;
-    if (!adv || !w) throw new NoWording(writeAction(given), 'this comparison has no adverb form');
+    if (!w) throw new NoWording(writeAction(given), 'this comparison has no adverb form');
     const v = (x: unknown) => `"${String(x).replace(/"/g, '\\"')}"`;
     const head = given.word;
     const within = given.margin !== undefined ? ` within ${given.margin}` : '';
@@ -445,7 +423,7 @@ function writeStep0(given: StepAction): string {
     case 'verify':
       // The options a Dropdown offers (the older `has exactly the options (…)`).
       if (a.expect === 'options' && a.target && a.values)
-        return `${a.word} ${T(a.target)} options ${a.not ? 'do not ' : ''}${a.compare && ADVERB[a.compare] ? `${ADVERB[a.compare]} ` : ''}${a.exactOptions ? 'equal' : 'contain'} ${a.values.map((x) => V(x)).join(' and ')}`;
+        return `${a.word} ${T(a.target)} options ${a.not ? 'do not ' : ''}${a.compare ? `${a.compare} ` : ''}${a.exactOptions ? 'equal' : 'contain'} ${a.values.map((x) => V(x)).join(' and ')}`;
       return writeAssert(a);
   }
   return modern(writeAction(a));
@@ -702,16 +680,7 @@ function writeAssert(a: StepAction): string {
   const mode = a.word;
   const not = a.not ? ' not' : '';
   if (a.expect === 'url' || a.expect === 'title') {
-    const op =
-      a.op === 'contains'
-        ? 'contains'
-        : a.op === 'starts'
-          ? 'starts with'
-          : a.op === 'ends'
-            ? 'ends with'
-            : a.op === 'matches'
-              ? 'contains'
-              : 'is';
+    const op = a.op === 'contains' || a.op === 'starts with' || a.op === 'ends with' ? a.op : 'is';
     return `${mode} the ${a.expect} ${a.not ? (op === 'is' ? 'is not' : `does not ${op.replace(/s( |$)/, '$1')}`) : op} ${V(a.value)}`;
   }
   // The article agrees with the word right after it (`a "too long" error`, `an "is required" error`).

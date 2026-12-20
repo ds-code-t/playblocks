@@ -1,0 +1,35 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { defineDefinition, resetDefinition } from './definitions.ts';
+import { namePattern, seeText, textMatches } from './text.ts';
+
+test('each comparing adverb sees text its own way: tidied, any case, as written, letters only', () => {
+  assert.ok(textMatches('  Pay\tnow  please ', 'Pay now please'));
+  assert.ok(!textMatches('pay now', 'Pay now'));
+  assert.ok(textMatches('PAY  NOW', 'pay now', 'loosely'));
+  assert.ok(!textMatches('Pay  now', 'Pay now', 'literally'));
+  assert.ok(textMatches('Pay now', 'Pay now', 'precisely'));
+  assert.ok(textMatches('Pay-now!', 'Paynow', 'alphanumerically'));
+  assert.ok(textMatches('Total: 12 items', 'items', undefined, 'ends with'));
+});
+
+test('the line-break rule: line breaks count only when the expected text has one', () => {
+  assert.ok(textMatches('Order\nconfirmed', 'Order confirmed'));
+  assert.ok(textMatches('Order \r\n\n  confirmed', 'order confirmed', 'loosely'));
+  assert.ok(textMatches('Line one  \n   Line two', 'Line one\nLine two'));
+  assert.ok(!textMatches('Line one Line two', 'Line one\nLine two'));
+  assert.equal(seeText('a \n\n b', undefined, true), 'a\nb');
+  assert.ok(!textMatches('a\nb', 'a b', 'literally'));
+});
+
+test('a name pattern compares by each adverb, and an adverb that is only a function names nothing', (t) => {
+  assert.ok(namePattern('Save now').test('Save   now'));
+  assert.ok(!namePattern('Save').test('save'));
+  assert.ok(namePattern('Save', 'loosely').test('SAVE'));
+  assert.ok(namePattern('Save', 'alphanumerically').test('Sa-ve!'));
+  assert.ok(namePattern('Sa', 'loosely', 'starts with').test('save'));
+  defineDefinition('modifier', 'accent-blindly', (h, w) => h.normalize('NFD').replace(/\p{M}/gu, '') === w);
+  t.after(() => resetDefinition('modifier', 'accent-blindly'));
+  assert.ok(textMatches('Café', 'Cafe', 'accent-blindly'));
+  assert.throws(() => namePattern('Cafe', 'accent-blindly'), /no way of seeing text/);
+});

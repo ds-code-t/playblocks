@@ -161,15 +161,15 @@ test('the grammar keeps the older meanings: margins, value lists, option modes, 
   // An adverb and a margin are both the runner's: neither is dropped on the way back.
   const both = one(`ensure "{{total}}" loosely equals "12.50" within '0.01'`)[0];
   assert.equal(both.expect, 'compare');
-  assert.equal(both.compare, 'ignore-case');
+  assert.equal(both.compare, 'loosely');
   assert.equal(both.margin, 0.01);
   assert.equal(writeLine([both]), `ensure "{{total}}" loosely equals "12.50" within '0.01'`);
   const loose = one(`ensure "{{total}}" loosely equals "12.50"`)[0];
-  assert.equal(loose.compare, 'ignore-case');
+  assert.equal(loose.compare, 'loosely');
   assert.equal(loose.margin, undefined);
   assert.equal(writeLine([loose]), `ensure "{{total}}" loosely equals "12.50"`);
   const exact = one(`ensure "{{total}}" literally equals "12.50" within '0.01'`)[0];
-  assert.equal(exact.compare, 'exact');
+  assert.equal(exact.compare, 'literally');
   assert.equal(exact.margin, 0.01);
   assert.equal(writeLine([exact]), `ensure "{{total}}" literally equals "12.50" within '0.01'`);
   assert.deepEqual(one('ensure "b" is "a" or "b" or "c"')[0].valueList, {
@@ -178,7 +178,7 @@ test('the grammar keeps the older meanings: margins, value lists, option modes, 
   });
   const opts = one('ensure the "Color" Dropdown options loosely contain "red" and "light green"')[0];
   assert.equal(opts.expect, 'options');
-  assert.equal(opts.compare, 'ignore-case');
+  assert.equal(opts.compare, 'loosely');
   assert.equal(
     writeLine([opts]),
     'ensure the "Color" Dropdown options loosely contain "red" and "light green"',

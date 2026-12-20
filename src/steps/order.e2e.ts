@@ -19,5 +19,6 @@ test('order and length on values and on what the page shows', async (t: TestCont
   await ok('ensure "Robert" is longer than 3');
   await ok('ensure "{{x}}" is shorter than "Robert"'.replace('{{x}}', 'Bob'));
   await ok('ensure the "Name" Textbox is longer than 5');
-  await assert.rejects(ok('ensure "Bob" is greater than "Al"'), /has none/);
+  // Text has no order of its own: the line is refused as it is read, naming the adverb that gives one.
+  await assert.rejects(ok('ensure "Bob" is greater than "Al"'), /alphabetically gives it one/);
 });

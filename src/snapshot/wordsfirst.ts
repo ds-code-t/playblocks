@@ -23,7 +23,7 @@ import {
   GLOBAL_PREFIXES,
   ICON_MEANINGS,
   iconNamesOf,
-  namePattern,
+  namePatternOf,
   SEVERITY_SHAPES,
 } from '../element-types/index.ts';
 import { ICON_REFS } from './iconrefs.ts';
@@ -1440,22 +1440,10 @@ export function wordsQueryFor(d: Description, cat: Category, o: WordsOptions): W
   const routes = cat.routes;
   if (!routes?.length) return undefined;
   if (d.text === undefined && !cat.look && !o.column) return undefined;
-  const how = d.match === 'starts' ? 'starts' : d.match === 'ends' ? 'ends' : d.exact ? 'is' : 'contains';
-  const re =
-    d.text === undefined
-      ? undefined
-      : d.match === 'regex'
-        ? new RegExp(`^(?:${d.text})$`, d.mode === 'ignore-case' ? 'i' : '')
-        : namePattern(d.text, d.mode ?? 'normal', how);
+  const re = d.text === undefined ? undefined : namePatternOf(d, d.text);
   const look = cat.look ? ICON_MEANINGS[cat.look] : undefined;
-  const rowRe =
-    o.row?.text !== undefined
-      ? namePattern(o.row.text, o.row.mode ?? 'normal', o.row.exact ? 'is' : 'contains')
-      : undefined;
-  const colRe =
-    o.column?.text !== undefined
-      ? namePattern(o.column.text, o.column.mode ?? 'normal', o.column.exact ? 'is' : 'contains')
-      : undefined;
+  const rowRe = o.row?.text !== undefined ? namePatternOf(o.row, o.row.text) : undefined;
+  const colRe = o.column?.text !== undefined ? namePatternOf(o.column, o.column.text) : undefined;
   return {
     ...(d.text !== undefined ? { words: d.text } : {}),
     ...(re ? { re: [re.source, re.flags] as [string, string] } : {}),

@@ -4,7 +4,7 @@ import {
   type Description,
   getCategory,
   hasProjectCategory,
-  type MatchMode,
+  nameWord,
   textMatches,
   thingReader,
   stateRow,
@@ -59,10 +59,10 @@ function distance(a: SNode, b: SNode): number {
   return Math.abs(a.order - b.order) * 40;
 }
 
-/** A node's name, label, text or value against the text, in the quotes' match mode (element-types/match.ts). */
-function nodeTextMatches(n: SNode, text: string, exact: boolean, mode: MatchMode = 'normal'): boolean {
+/** A node's name, label, text or value against the text, by the description's comparing word and adverb. */
+function nodeTextMatches(n: SNode, text: string, d: Description): boolean {
   const fields = [n.name, n.label?.text ?? '', n.text, n.value ?? ''];
-  return fields.some((f) => textMatches(f, text, mode, exact ? 'is' : 'contains'));
+  return fields.some((f) => textMatches(f, text, d.adverb, nameWord(d)));
 }
 
 /**
@@ -135,7 +135,7 @@ function shownOk(n: SNode, d: Description, hiddenNames: boolean): boolean {
   return shown
     .split(' | ')
     .concat(shown)
-    .some((p) => textMatches(p, d.text!, d.mode ?? 'normal', d.exact ? 'is' : 'contains'));
+    .some((p) => textMatches(p, d.text!, d.adverb, nameWord(d)));
 }
 
 export function matchDescription(
@@ -210,7 +210,7 @@ export function matchDescription(
     if (n.tag === 'html' || n.tag === 'body' || n.tag === 'head') return false;
     if (cat?.css && !n.el.matches(cat.css)) return false;
     if (cat?.roles.length && !cat.roles.includes(n.role)) return false;
-    if (d.text !== undefined && !nodeTextMatches(n, d.text, d.exact, d.mode)) return false;
+    if (d.text !== undefined && !nodeTextMatches(n, d.text, d)) return false;
     if (human && !shownOk(n, d, !!cat?.hiddenNames)) return false;
     return d.states.every((s) => stateOk(n, s, shows(s)));
   });
@@ -367,9 +367,7 @@ function sectionsByLabel(snap: Snapshot, d: Description, pool: SNode[]): SNode[]
   ]);
   const labels = innermost(
     snap,
-    snap.nodes.filter(
-      (n) => n.text && textMatches(n.text, d.text!, d.mode ?? 'normal', d.exact ? 'is' : 'contains'),
-    ),
+    snap.nodes.filter((n) => n.text && textMatches(n.text, d.text!, d.adverb, nameWord(d))),
   );
   const out: SNode[] = [];
   for (const l of labels.slice(0, 20)) {

@@ -46,9 +46,9 @@ export const trusted = () => {
   const set = currentSettings().identity as Partial<{ rows: number; spots: number }> | undefined;
   return { trusted: trustedKeys(IDENTITY_KEYS), rows: set?.rows ?? 3000, spots: set?.spots ?? 60 };
 };
-import { formatDescription, type MatchMode, textMatches } from '../element-types/index.ts';
+import { formatDescription, textMatches } from '../element-types/index.ts';
 import { parseSentence, type StepAction, type Target, underTheHood, writeAction } from './grammar.ts';
-import { ORDER_OPS, orderHolds } from '../lexicon/index.ts';
+import { compareStated } from '../lexicon/index.ts';
 import { IDENTITY_KEYS } from '../snapshot/index.ts';
 import { recordEvent } from '../records/index.ts';
 import { isMany, quantityHolds } from './tally.ts';
@@ -134,38 +134,6 @@ function driverKey(k: string): string {
     .split('+')
     .map((p) => KEYS[p.trim().toLowerCase()] ?? p.trim())
     .join('+');
-}
-
-/** The same match modes as the browser (element-types/match.ts), the comparing adverb deciding which. */
-export function compareValues(
-  op: StepAction['op'],
-  left: string,
-  right: string,
-  numeric: boolean,
-  mode: MatchMode = 'normal',
-): boolean {
-  const [ln, rn] = [Number(left), Number(right)];
-  switch (op ?? 'is') {
-    case 'is':
-    case 'equals':
-      return numeric ? ln === rn : textMatches(left, right, mode, 'is');
-    case 'contains':
-      return textMatches(left, right, mode, 'contains');
-    case 'starts':
-      return textMatches(left, right, mode, 'starts');
-    case 'ends':
-      return textMatches(left, right, mode, 'ends');
-    case 'matches':
-      return new RegExp(`^(?:${right})$`, mode === 'ignore-case' ? 'i' : '').test(left);
-    case 'gt':
-    case 'gte':
-    case 'lt':
-    case 'lte':
-    case 'longer':
-    case 'shorter':
-      // One rule for the order and length words (the lexicon's).
-      return orderHolds(ORDER_OPS[op as string], left, right, mode === 'alphabetical');
-  }
 }
 
 /** Find one element: a ref from the latest snapshot, or any query on a fresh snapshot. */
@@ -1111,14 +1079,14 @@ export async function runOnDriver(
       case 'url': {
         const snap = await h.snap();
         const have = String((a.expect === 'title' ? snap.file.meta?.title : snap.file.meta?.url) ?? '');
-        if (compareValues(a.op, have, v, false, a.compare) === not)
+        if (compareStated(a.op ?? 'is', have, v, { adverb: a.compare }) === not)
           throw new PbError('E_ASSERT', `the ${a.expect} is "${have}"`);
         return;
       }
       case 'compare': {
         const numeric = !!a.numbers?.includes('value');
         const subject = T(a.subject);
-        if (compareValues(a.op, subject, v, numeric, a.compare) === not)
+        if (compareStated(a.op ?? 'is', subject, v, { adverb: a.compare, numeric, margin: a.margin }) === not)
           throw new PbError('E_ASSERT', `"${subject}" ${not ? 'not ' : ''}${a.op} "${v}" is false`);
         return;
       }
@@ -1126,7 +1094,7 @@ export async function runOnDriver(
         const d = desc(a);
         return until(`the number of ${d} is not ${a.op ?? 'is'} ${v}`, async () => {
           const n = query(await h.snap(), d, { mode }).length;
-          return compareValues(a.op === 'is' || !a.op ? 'equals' : a.op, String(n), v, true) !== not;
+          return compareStated(a.op ?? 'is', String(n), v, { numeric: true }) !== not;
         });
       }
       case 'none': {
@@ -1196,7 +1164,7 @@ export async function runOnDriver(
           ok = !!n && (text.includes(v) || (n.value ?? '').includes(v));
           break;
         case 'text':
-          ok = !!n && compareValues(a.op ?? 'is', text, v, false, a.compare);
+          ok = !!n && compareStated(a.op ?? 'is', text, v, { adverb: a.compare });
           break;
         case 'value':
           ok = !!n && (n.value ?? '') === v;
@@ -1205,17 +1173,13 @@ export async function runOnDriver(
         case 'shows':
           ok =
             !!n &&
-            compareValues(
-              'is',
-              field || (n.value ?? '') !== '' ? (n.value ?? text) : text,
-              v,
-              false,
-              a.compare,
-            );
+            compareStated('is', field || (n.value ?? '') !== '' ? (n.value ?? text) : text, v, {
+              adverb: a.compare,
+            });
           break;
         case 'attribute': {
           const have = n?.el.getAttribute(a.attr ?? '') ?? null;
-          ok = have !== null && (a.value === undefined || textMatches(have, v, a.compare ?? 'exact'));
+          ok = have !== null && (a.value === undefined || textMatches(have, v, a.compare ?? 'precisely'));
           break;
         }
         case 'marker': {
@@ -1227,7 +1191,7 @@ export async function runOnDriver(
           ok =
             !!n &&
             (a.value !== undefined
-              ? m.words.some((w) => w.includes(v) || textMatches(w, v, a.compare ?? 'normal'))
+              ? m.words.some((w) => w.includes(v) || textMatches(w, v, a.compare))
               : m.words.length > 0 || m.invalid);
           break;
         }

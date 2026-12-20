@@ -58,9 +58,10 @@ export {
 } from './profiles.ts';
 export { countMarkers, PACKS, packsOn, SEVERITY_SHAPES } from './packs.ts';
 export { FLUENT_SEVERITY_SHAPES } from './fluentshapes.ts';
-export { type Description, formatDescription, quote } from './description.ts';
+export { type Description, formatDescription, nameWord, namePatternOf, quote } from './description.ts';
 export { thingReader, useThingReader } from './reader.ts';
-export { hasLineBreak, type MatchMode, namePattern, normalizeText, textMatches } from './match.ts';
+// What the comparing adverbs do to text is the lexicon's; the snapshot and the drivers ask through here.
+export { hasLineBreak, textMatches } from '../lexicon/index.ts';
 export { STATE_TABLE, stateAskedOf, stateRow } from './states.ts';
 export { chooseAgain, type Signature } from './refind.ts';
 export {

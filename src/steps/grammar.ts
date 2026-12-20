@@ -18,7 +18,6 @@ import { isReference, referenceEnd, references } from '../template/index.ts';
 import type { KeysBySystem, MousePath } from '../driver/index.ts';
 import type { Tense } from './tense.ts';
 import { bindLine, describeText } from './bind.ts';
-import { MODE_ADVERB } from './adverbs.ts';
 import { afterActor, stepEngine } from './core.ts';
 import {
   type Check as LexCheck,
@@ -26,6 +25,7 @@ import {
   type Operand,
   writeOperand as lexWriteOperand,
   writeLoopHead,
+  ordersValues,
 } from '../lexicon/index.ts';
 
 /** The mark of a word key the grammar has: only `word` and the binder give one. */
@@ -110,21 +110,6 @@ interface GetSpec {
   /** Where from: a value (text or data), or elements found on the page; none means "it". */
   from?: { value?: string; target?: Target };
 }
-
-/** Check operators for values, text, title and URL. */
-export type CheckOp =
-  | 'is'
-  | 'equals'
-  | 'contains'
-  | 'starts'
-  | 'ends'
-  | 'matches'
-  | 'gt'
-  | 'gte'
-  | 'lt'
-  | 'lte'
-  | 'longer'
-  | 'shorter';
 
 import { WHENEVER_ON, type WheneverOn } from './whenon.ts';
 
@@ -259,13 +244,13 @@ export interface StepAction {
   tense?: Tense;
   /** A past or new check's time window in ms ("in the last 5 seconds"); default: since the last block. */
   within?: number;
-  /** Operator for text, title, URL, value and count checks. */
-  op?: CheckOp;
   /**
-   * How a check compares text, from the quote style or the compare dropdown:
-   * normal (spaces cleaned up, case kept), ignore-case (loosely), exact (literally, precisely), letters (alphanumerically).
+   * The comparing word of a text, title, URL, value or count check, by its key in the grammar
+   * (`is`, `equals`, `contains`, `starts with`, `greater than` …); what it means is the lexicon's.
    */
-  compare?: 'ignore-case' | 'exact' | 'letters' | 'alphabetical';
+  op?: string;
+  /** The comparing adverb a check compares by (`loosely`, `precisely` …); the default when none is written. */
+  compare?: string;
   /** ensure "{{total}}" equals "12.5" within 0.01: how far apart two numbers (or times) may be. */
   margin?: number;
   /** Left side of a value check: ensure "{{total}}" equals "12.50". */
@@ -584,20 +569,6 @@ export function withFailureSlot(typed: string, written: string): string {
 
 // ---------- the schema ----------
 
-/** The comparing words and the runner's code for each. */
-export const OP_OF_WORD: Record<string, CheckOp> = {
-  equals: 'equals',
-  contains: 'contains',
-  'starts with': 'starts',
-  'ends with': 'ends',
-  'greater than': 'gt',
-  'at least': 'gte',
-  'less than': 'lt',
-  'at most': 'lte',
-  'longer than': 'longer',
-  'shorter than': 'shorter',
-};
-
 // ---------- actors ----------
 
 const actors = new Map<string, string>(); // lower-case name -> key
@@ -785,11 +756,10 @@ const V = (x?: string) => {
   }
   return `"${out}${esc(v.slice(at))}"`;
 };
-/** The words the writer puts for a comparison code (`is` in front of the order words). */
-const OPW = (op?: CheckOp): string => {
-  const word = Object.keys(OP_OF_WORD).find((w) => OP_OF_WORD[w] === op);
-  if (!word) return 'is';
-  return /than$|^at (least|most)$/.test(word) ? `is ${word}` : word;
+/** The words the writer puts for a comparing word (`is` in front of the order and length words). */
+const OPW = (op?: string): string => {
+  if (!op || op === 'is') return 'is';
+  return ordersValues(op) ? `is ${op}` : op;
 };
 
 function secs(ms: number): string {
@@ -801,7 +771,7 @@ function secs(ms: number): string {
 function checkText(a: StepAction): string {
   // The way of comparing is its adverb, right before the comparing word (`loosely equals`, `is not
   // loosely`, `does not loosely contain`).
-  const quoted = checkTextPlain(a, a.compare ? MODE_ADVERB[a.compare] : undefined);
+  const quoted = checkTextPlain(a, a.compare);
   let plural = listOf(a.target) ? quoted.replace(/\) is /, ') are ') : quoted;
   // More than one element reads as a plural: Buttons are visible, all Buttons have.
   const tg = a.target && !('it' in a.target) && !listOf(a.target) ? (a.target as Description) : undefined;
@@ -886,7 +856,7 @@ function checkTextPlain(a: StepAction, adv?: string): string {
       return `${T(a.target)} ${adverbed(not ? 'is not' : 'is', adv)} ${V(a.value)}`;
     case 'text': {
       if (a.op && a.op !== 'is') {
-        const w = a.op === 'starts' ? 'starts with' : a.op === 'ends' ? 'ends with' : 'matches';
+        const w = a.op;
         return `${T(a.target)} ${adverbed(not ? `does not ${w.replace(/^(start|end|match)(e?s)/, '$1')}` : w, adv)} ${V(a.value)}`;
       }
       return `${T(a.target)} ${not ? 'does not have text' : 'has text'} ${V(a.value)}`;

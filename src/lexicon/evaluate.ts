@@ -29,7 +29,8 @@ import {
 import type { Claim, Filter, Operand, Position, Thing, Value, ValueList } from './tree.ts';
 import { quantityIn, quantityOf } from './quantity.ts';
 import { isPlural } from './tree.ts';
-import { DEFAULT_MODIFIER, definitionOf, type Holds, storedMode, type UseContext } from './definitions.ts';
+import { definitionOf, type Holds, type UseContext } from './definitions.ts';
+import { adverbDef, hasLineBreak, seeText, TEXT_WORDS } from './text.ts';
 import { DataNode, isDataType } from './data.ts';
 
 export interface Adapter<N> {
@@ -315,30 +316,12 @@ function identifierHow(word: string | undefined): string | undefined {
  * What each comparison word does with two texts, by the word's key in the grammar: the shipped
  * meaning, which a type, a variant or a profile overrides with defineDefinition('coupling', key, …).
  */
-export const TEXT_WORDS: Readonly<Record<string, (have: string, want: string) => boolean>> = {
-  equals: (a, b) => a === b,
-  contains: (a, b) => a.includes(b),
-  with: (a, b) => a.includes(b),
-  'starts with': (a, b) => a.startsWith(b),
-  'ends with': (a, b) => a.endsWith(b),
-};
-
 /** What each order word does with two numbers, by its key in the grammar. */
 export const ORDER_WORDS: Readonly<Record<string, (have: number, want: number) => boolean>> = {
   'greater than': (h, w) => h > w,
   'less than': (h, w) => h < w,
   'at least': (h, w) => h >= w,
   'at most': (h, w) => h <= w,
-};
-
-/** The order and length words by the runner's operator names. */
-export const ORDER_OPS: Readonly<Record<string, string>> = {
-  gt: 'greater than',
-  gte: 'at least',
-  lt: 'less than',
-  lte: 'at most',
-  longer: 'longer than',
-  shorter: 'shorter than',
 };
 
 /**
@@ -419,17 +402,11 @@ export function compareValues(word: string, have: unknown, want: unknown, o: Com
   // equals; with no definition of its own it means what equals means.
   if (word === 'is') return compareValues('equals', have, want, o);
   if (ORDER_WORDS[word] || word === 'longer than' || word === 'shorter than')
-    return orderHolds(word, have, want, storedMode(o.modifier) === 'alphabetical');
+    return orderHolds(word, have, want, adverbDef(o.modifier, o.at).sees?.order === 'letters');
   // The comparison modifier: the one the comparison names, else the default (`numerically`:
   // whitespace-normalised and case-sensitive). One that compares raw text skips the clean-up of spacing.
-  const name = o.modifier ?? DEFAULT_MODIFIER;
-  const m = definitionOf('modifier', name, o.at);
-  if (!m)
-    throw new PbError('E_INPUT', `no comparison modifier "${name}"`, {
-      possibleCause:
-        'this may be because the adverb is not defined in the profiles in force (loosely, precisely and literally are shipped)',
-    });
-  const clean = m.def.raw ? (s: string) => s : norm;
+  const m = adverbDef(o.modifier, o.at);
+  const clean = m.sees?.spacing === 'raw' ? (s: string) => s : norm;
   const h = clean(String(have ?? ''));
   if (want instanceof RegExp || word === 'match') {
     const re = want instanceof RegExp ? want : new RegExp(String(want));
@@ -444,12 +421,57 @@ export function compareValues(word: string, have: unknown, want: unknown, o: Com
             : src;
     return new RegExp(anchored, re.flags).test(h);
   }
-  const w = clean(String(want ?? ''));
   if (typeof have === 'number' && word === 'equals') return have === Number(want);
   const by = TEXT_WORDS[word];
   if (!by) throw new PbError('E_INPUT', `"${word}" does not compare values`);
-  const base = (a: string, b: string): boolean => by(a, b);
-  return m.def(h, w, word, base);
+  if (m.sees) return by(seeText(have, o.modifier, false, o.at), seeText(want, o.modifier, false, o.at));
+  return m(h, clean(String(want ?? '')), word, by);
+}
+
+/** The words that compare two written or stored values in a step, the plan's `op` (`with` is a filter on things). */
+export function comparesValues(word: string): boolean {
+  return (
+    word === 'is' || (word !== 'with' && !!TEXT_WORDS[word]) || !!ORDER_WORDS[word] || LENGTH_WORDS.has(word)
+  );
+}
+
+const LENGTH_WORDS = new Set(['longer than', 'shorter than']);
+
+/** The words that order two values or compare their lengths (`is greater than`, `is longer than`). */
+export function ordersValues(word: string): boolean {
+  return !!ORDER_WORDS[word] || LENGTH_WORDS.has(word);
+}
+
+const isNumberish = (v: unknown) =>
+  typeof v === 'number' || (typeof v === 'string' && v.trim() !== '' && !Number.isNaN(Number(v)));
+
+/**
+ * Two values compared in a step (the plan's comparing word and adverb): numbers compare as numbers
+ * first (12.50 equals 12.5) unless the adverb takes the text as written, with a margin when one is
+ * given; the order and length words go by their one rule; every other word compares text as the
+ * adverb sees it, line breaks following the right side.
+ */
+export function compareStated(
+  word: string,
+  left: unknown,
+  right: unknown,
+  o: { adverb?: string; numeric?: boolean; margin?: number } = {},
+): boolean {
+  const w = word === 'is' ? 'equals' : word;
+  const m = adverbDef(o.adverb);
+  if (ORDER_WORDS[w] || LENGTH_WORDS.has(w)) return orderHolds(w, left, right, m.sees?.order === 'letters');
+  if (
+    w === 'equals' &&
+    (o.numeric || (m.sees?.spacing !== 'raw' && isNumberish(left) && isNumberish(right)))
+  ) {
+    const [ln, rn] = [Number(left), Number(right)];
+    return o.margin !== undefined ? Math.abs(ln - rn) <= Math.abs(o.margin) : ln === rn;
+  }
+  const lines = typeof right === 'string' && hasLineBreak(right);
+  const by = TEXT_WORDS[w];
+  if (!by) throw new PbError('E_INPUT', `"${word}" does not compare values`);
+  const [L, R] = [seeText(left, o.adverb, lines), seeText(right, o.adverb, lines)];
+  return m.sees ? by(L, R) : m(L, R, w, by);
 }
 
 // ---------- positions ----------

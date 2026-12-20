@@ -29,10 +29,23 @@ export interface DefScope {
 /** What a coupling word holds on its right side (a redefinition may depend on what the word holds). */
 export type Holds = 'text' | 'number' | 'regex' | 'element';
 
+/** How a comparing adverb sees text: what it does to both sides before they are compared (src/lexicon/text.ts). */
+export interface Sees {
+  /** `any`: case is not counted. */
+  case?: 'any';
+  /** `raw`: the text as it comes, spacing not tidied and nothing normalised. */
+  spacing?: 'raw';
+  /** `letters`: only letters and digits count, in any case. */
+  only?: 'letters';
+  /** `letters`: text comes in an order, by its letters, as a dictionary orders it (case not counted). */
+  order?: 'letters';
+}
+
 /**
  * A comparison modifier: does `have` meet `want` for this comparison word? `base` is the plain test.
- * `raw`: the texts are compared as they come, spacing not tidied. `stored`: the compare mode the
- * runner keeps for it, when it is one of the runner's own (a project's modifier has none).
+ * `sees`: how it sees text, when it says so; both sides are seen that way before the function is
+ * asked, and a page finder can match a name by it. A modifier with no `sees` (a project's function)
+ * is given text tidied and decides by its function alone.
  */
 export type Modifier = ((
   have: string,
@@ -40,8 +53,7 @@ export type Modifier = ((
   word: string,
   base: (have: string, want: string) => boolean,
 ) => boolean) & {
-  raw?: boolean;
-  stored?: 'normal' | 'ignore-case' | 'exact' | 'letters' | 'alphabetical';
+  sees?: Sees;
 };
 
 /** The comparison where a comparison names none and no setting chooses another. */
@@ -228,11 +240,6 @@ export function modifierNames(): string[] {
   return [...table.keys()].filter((k) => k.startsWith('modifier:')).map((k) => k.slice('modifier:'.length));
 }
 
-/** The compare mode the runner keeps for a comparing adverb, when it is one of the runner's own. */
-export function storedMode(adverb: string | undefined): Modifier['stored'] {
-  return definitionOf('modifier', adverb ?? DEFAULT_MODIFIER)?.def.stored;
-}
-
 function ship<K extends Kind>(kind: K, word: string, def: Kinds[K]): void {
   const k = keyOf(kind, word);
   table.set(k, [
@@ -243,54 +250,26 @@ function ship<K extends Kind>(kind: K, word: string, def: Kinds[K]): void {
 
 // ---------- the shipped defaults ----------
 
-const modifier = (f: Modifier, extra: { raw?: boolean; stored?: Modifier['stored'] }): Modifier =>
-  Object.assign(f, extra);
+/** A shipped adverb: how it sees text says everything; what is left is the plain test. */
+const seeing = (sees: Sees): Modifier =>
+  Object.assign(
+    (h: string, w: string, _word: string, base: (a: string, b: string) => boolean) => base(h, w),
+    { sees },
+  );
 /** Loosely: case is not counted. */
-ship(
-  'modifier',
-  'loosely',
-  modifier((h, w, _word, base) => base(h.toLowerCase(), w.toLowerCase()), { stored: 'ignore-case' }),
-);
-/** Precisely and literally: the text as it comes, spacing not tidied (evaluate.ts skips the clean-up). */
-ship(
-  'modifier',
-  'precisely',
-  modifier((h, w, _word, base) => base(h, w), { raw: true, stored: 'exact' }),
-);
-ship(
-  'modifier',
-  'literally',
-  modifier((h, w, _word, base) => base(h, w), { raw: true, stored: 'exact' }),
-);
-/** The default: whitespace-normalised (done before), case-sensitive. */
-ship(
-  'modifier',
-  'numerically',
-  modifier((h, w, _word, base) => base(h, w), { stored: 'normal' }),
-);
-/**
- * Alphanumerically: only the letters and digits count, in any case. The runner compares it as the
- * `letters` mode (describe's match modes); this is the lexicon's own reading of the same rule.
- */
-const lettersOnly = (t: string) =>
-  t
-    .normalize('NFC')
-    .replace(/[^\p{L}\p{N}]+/gu, '')
-    .toLowerCase();
-ship(
-  'modifier',
-  'alphanumerically',
-  modifier((h, w, _word, base) => base(lettersOnly(h), lettersOnly(w)), { stored: 'letters' }),
-);
+ship('modifier', 'loosely', seeing({ case: 'any' }));
+/** Precisely and literally: the text as it comes, spacing not tidied. */
+ship('modifier', 'precisely', seeing({ spacing: 'raw' }));
+ship('modifier', 'literally', seeing({ spacing: 'raw' }));
+/** The default: whitespace tidied, case counted. */
+ship('modifier', 'numerically', seeing({}));
+/** Alphanumerically: only the letters and digits count, in any case. */
+ship('modifier', 'alphanumerically', seeing({ only: 'letters' }));
 /**
  * Alphabetically: text compared as it is for equals and the text words, and ordered by its letters
  * for the order words (`greater than`), as a dictionary orders it (case not counted).
  */
-ship(
-  'modifier',
-  'alphabetically',
-  modifier((h, w, _word, base) => base(h, w), { stored: 'alphabetical' }),
-);
+ship('modifier', 'alphabetically', seeing({ order: 'letters' }));
 ship('quantifier', 'every', { check: (p, n) => n > 0 && p === n });
 ship('quantifier', 'some', { check: (p) => p > 0 });
 ship('quantifier', 'any', { check: (p) => p > 0 });

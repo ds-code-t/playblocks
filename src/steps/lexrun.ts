@@ -5,7 +5,7 @@
 // means the same in the locked grammar as in the older one.
 import type { ElementHandle, Locator, Page } from '@playwright/test';
 import { customCategory, type Description, getCategory, nearPixels, slotOf } from '../element-types/index.ts';
-import { type Adapter, storedMode, type Value } from '../lexicon/index.ts';
+import { type Adapter, type Value } from '../lexicon/index.ts';
 import { hasReference, lazyValue, resolve } from '../template/index.ts';
 
 export interface PageNode {
@@ -108,11 +108,9 @@ export function pageAdapter(deps: PageDeps): Adapter<PageNode> {
       const re = name?.quote === 'regex' ? name.text : undefined;
       const match: Description['match'] = re
         ? 'regex'
-        : how === 'starts with'
-          ? 'starts'
-          : how === 'ends with'
-            ? 'ends'
-            : undefined;
+        : how === 'starts with' || how === 'ends with'
+          ? how
+          : undefined;
       const loose = !!name && ((!!how && how !== 'equals') || !!re);
       // (The finder's regex match is whole: ^(?:…)$.)
       const anchored =
@@ -133,9 +131,7 @@ export function pageAdapter(deps: PageDeps): Adapter<PageNode> {
         ...(loose ? { byName: true } : {}),
         ...(match ? { match } : {}),
         // Its comparing adverb (`that loosely equals "save"`) is the finder's own name match in that way.
-        ...(name?.modifier && storedMode(name.modifier) && storedMode(name.modifier) !== 'normal'
-          ? { mode: storedMode(name.modifier) }
-          : {}),
+        ...(name?.modifier ? { adverb: name.modifier } : {}),
         exact: !loose,
         states: [],
         context: [],

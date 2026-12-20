@@ -5,8 +5,8 @@
 //   the checked "Remember me" Checkbox
 //   the Textbox near the "Email" Label        the Button containing "Sav"
 // Nothing here reads text: a description in words is read by the grammar (`thingReader`).
-import type { MatchMode } from './match.ts';
 import { isReference } from '../template/index.ts';
+import { adverbDef, namePattern } from '../lexicon/index.ts';
 import { categoryWord } from './categories.ts';
 
 type Relation =
@@ -33,8 +33,8 @@ export interface Description {
   text?: string;
   /** Exact text match (default) or contains ("containing"). */
   exact: boolean;
-  /** Other text matches: starting with, ending with, matching (a regular expression, whole name). */
-  match?: 'starts' | 'ends' | 'regex';
+  /** Other text matches, by the comparing word (`starts with`, `ends with`), or a written pattern matching the whole name. */
+  match?: 'starts with' | 'ends with' | 'regex';
   /**
    * The text is the identifier (what the type is found by) even though it is not the exact name:
    * `with the identifier containing "Case"`. Without this, text that is not
@@ -44,11 +44,10 @@ export interface Description {
   /** Case-sensitive (otherwise any case). */
   caseSensitive?: boolean;
   /**
-   * How its name is compared, from the comparing adverb on it (`with an identifier that loosely
-   * equals "save"`): loosely any case, precisely exact, alphanumerically letters and digits only;
-   * the plain way when none is written.
+   * The comparing adverb its name is compared by (`with an identifier that loosely equals "save"`),
+   * as the lexicon defines it; the default when none is written.
    */
-  mode?: MatchMode;
+  adverb?: string;
   /** A named selector (@key) standing for the whole element. */
   selector?: string;
   /** "every": each match. */
@@ -152,7 +151,8 @@ export function formatDescription(d: Description): string {
   if (d.text !== undefined && d.exact) parts.push(quote(d.text));
   parts.push(d.group === 0 ? 'Group' : typeWord(d));
   if (d.text !== undefined && !d.exact && !pattern) {
-    const word = d.match === 'starts' ? 'starting with' : d.match === 'ends' ? 'ending with' : 'containing';
+    const word =
+      d.match === 'starts with' ? 'starting with' : d.match === 'ends with' ? 'ending with' : 'containing';
     parts.push(word, quote(d.text));
   }
   for (const x of d.states.filter((s) => s.startsWith('not ')))
@@ -166,4 +166,19 @@ export function formatDescription(d: Description): string {
       parts.push(c.rel, formatDescription(c.target));
   });
   return parts.join(' ');
+}
+
+/** The comparing word a description's name is matched by: its own, else `equals` when exact, `contains` when not. */
+export function nameWord(d: Pick<Description, 'match' | 'exact'>): string {
+  return d.match === 'starts with' || d.match === 'ends with' ? d.match : d.exact ? 'equals' : 'contains';
+}
+
+/**
+ * A pattern for a description's name as a browser reports it, by its comparing word and adverb; a
+ * written pattern matches the whole name, in any case when the adverb counts none.
+ */
+export function namePatternOf(d: Pick<Description, 'match' | 'exact' | 'adverb'>, text: string): RegExp {
+  if (d.match === 'regex')
+    return new RegExp(`^(?:${text})$`, adverbDef(d.adverb).sees?.case === 'any' ? 'i' : '');
+  return namePattern(text, d.adverb, nameWord(d));
 }

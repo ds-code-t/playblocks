@@ -48,8 +48,8 @@ export function entryMatches(e: ChangeEntry, d: Description, roles?: string[]): 
   if (d.text === undefined) return true;
   const want = norm(d.text);
   const has = [e.name, e.text].map((x) => norm(x));
-  if (d.match === 'starts') return has.some((x) => x.startsWith(want));
-  if (d.match === 'ends') return has.some((x) => x.endsWith(want));
+  if (d.match === 'starts with') return has.some((x) => x.startsWith(want));
+  if (d.match === 'ends with') return has.some((x) => x.endsWith(want));
   return d.exact ? has.some((x) => x === want) : has.some((x) => x.includes(want));
 }
 

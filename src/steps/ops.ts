@@ -24,7 +24,7 @@ import {
   typeDefinition,
   type Variant,
 } from '../element-types/index.ts';
-import { pluralOf, VALUE_CODE_PARTS, VALUE_PARTS } from '../lexicon/index.ts';
+import { DEFAULT_MODIFIER, pluralOf, VALUE_CODE_PARTS, VALUE_PARTS } from '../lexicon/index.ts';
 import { IF_FORMS, IF_IT_FAILS, LOG_TYPES, REPEAT_SLOTS, TRUE_WHEN } from './modes.ts';
 import { WHENEVER_ON } from './whenon.ts';
 import { parseSentence, schema } from './grammar.ts';
@@ -117,23 +117,26 @@ function readableActions(actions: unknown): unknown {
     const out: Record<string, unknown> = {};
     const isElement = Array.isArray(o.states) && Array.isArray(o.context) && 'exact' in o;
     for (const [k, v] of Object.entries(o)) {
-      if (isElement && (k === 'exact' || k === 'text' || k === 'match' || k === 'caseSensitive')) continue;
+      if (
+        isElement &&
+        (k === 'exact' || k === 'text' || k === 'match' || k === 'caseSensitive' || k === 'adverb')
+      )
+        continue;
       out[k] = walk(v);
     }
     if (isElement && typeof o.text === 'string') {
       const how =
-        o.match === 'starts'
-          ? 'starts with'
-          : o.match === 'ends'
-            ? 'ends with'
-            : o.match === 'regex'
-              ? 'matches the pattern'
-              : o.exact
-                ? 'whole text'
-                : 'contains';
+        o.match === 'regex'
+          ? 'matches the pattern'
+          : typeof o.match === 'string'
+            ? o.match
+            : o.exact
+              ? 'whole text'
+              : 'contains';
       out.value = {
         text: o.text,
-        rule: 'case kept; extra spaces and line breaks ignored',
+        // The adverb it is compared by, as the lexicon says (the default when none is written).
+        adverb: typeof o.adverb === 'string' ? o.adverb : DEFAULT_MODIFIER,
         compare: how,
         ...(o.caseSensitive ? { caseSensitive: true } : {}),
         role: 'element text',
