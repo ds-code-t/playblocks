@@ -7,7 +7,7 @@
 // and a loop (take). A loop is an action's scope stretched over nested steps, so it takes what an
 // action takes and has no column of its own. To add a how-many word: one row here.
 
-export interface Quantity {
+interface Quantity {
   /** The word as stored on a thing: its `quant`, or its count's `word` (`exactly` is the bare count). */
   word: string;
   /** wrap: the word wraps what it counts (every Row). count: the word and a number stand in front (at least 3 Rows). */
@@ -29,7 +29,7 @@ export interface Quantity {
   take(n: number): { atLeast: number; atMost?: number; noMore?: boolean; none?: boolean };
 }
 
-export const QUANTITY: readonly Quantity[] = [
+const QUANTITY: readonly Quantity[] = [
   {
     word: 'every',
     shape: 'wrap',

@@ -86,7 +86,7 @@ export function pluralOf(name: string): { word: string; unsure?: boolean } {
 }
 
 /** Levenshtein distance, for "did you mean" (spell check from the same word list). */
-export function distance(a: string, b: string): number {
+function distance(a: string, b: string): number {
   const m = a.length;
   const n = b.length;
   if (!m) return n;

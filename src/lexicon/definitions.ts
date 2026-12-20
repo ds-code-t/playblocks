@@ -20,7 +20,7 @@
 import { PbError } from '../registry/index.ts';
 
 /** Where a definition applies: a type, one of its variants, a profile; none is the global default. */
-export interface DefScope {
+interface DefScope {
   type?: string;
   variant?: string;
   profile?: string;
@@ -60,16 +60,16 @@ export type Modifier = ((
 export const DEFAULT_MODIFIER = 'numerically';
 
 /** A coupling word's own meaning over values. */
-export type Coupling = (have: unknown, want: unknown) => boolean;
+type Coupling = (have: unknown, want: unknown) => boolean;
 
 /** A quantifier's meaning: how a check tallies (`passed` of `members`), and which items an action takes. */
-export interface QuantifierDef {
+interface QuantifierDef {
   check?(passed: number, members: number): boolean;
   act?<T>(items: T[]): T[];
 }
 
 /** An acting word: `ensure` stops the test when it fails, `verify` notes the failure and goes on. */
-export interface ActingDef {
+interface ActingDef {
   soft: boolean;
 }
 
@@ -103,7 +103,7 @@ const table = new Map<string, Entry<Kind>[]>();
 const keyOf = (kind: Kind, word: string) => `${kind}:${norm(word)}`;
 
 /** The core words: an override of one is always noted. */
-export const CORE_WORDS = ['every', 'any', 'no', 'ensure', 'verify'];
+const CORE_WORDS = ['every', 'any', 'no', 'ensure', 'verify'];
 
 /**
  * Define (or override) a word's meaning. With no scope it replaces the global default; with a type,
@@ -278,7 +278,7 @@ ship('acting', 'ensure', { soft: false });
 ship('acting', 'verify', { soft: true });
 
 /** The kinds of meaning a definitions file may give (principle 22). */
-export const MEANING_KINDS: Kind[] = ['modifier', 'coupling', 'quantifier', 'acting', 'state'];
+const MEANING_KINDS: Kind[] = ['modifier', 'coupling', 'quantifier', 'acting', 'state'];
 
 /**
  * A word's meaning given as data, as a profile's or the project's grammar.json writes it under

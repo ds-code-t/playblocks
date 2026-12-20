@@ -1,0 +1,284 @@
+// The core: the one loop over a plan's actions, for both adapters. It owns the plan's structure
+// (conditions and what they cover, groups and their context, the failure slot, `or`, a context
+// over each of a set, loops, `return`, phrases joined by `->`, a phrase repeated a number of
+// times) and hands every phrase to its side: the page's (`run.ts`, a test's `pb()` and
+// `runSentence`) or the driver's (`ondriver.ts`, desktops, remote machines and the Workbench's
+// `step`). A side gives mechanics and its own way of doing a phrase; it never runs a structure.
+import { EndSignal } from '../data/index.ts';
+import { recordEvent } from '../records/index.ts';
+import { PbError } from '../registry/index.ts';
+import type { Description } from '../element-types/index.ts';
+import { currentSettings } from '../settings/index.ts';
+import { truthy } from '../template/index.ts';
+import { listOf, type StepAction, writeAction } from './grammar.ts';
+import type { IfItFails } from './modes.ts';
+
+/** What a failure slot gives: whether the phrase worked, and its value. */
+export interface Kept {
+  ok: boolean;
+  value?: unknown;
+}
+
+/** What the loop needs of where it runs. `C` is the side's own place: what a phrase runs in. */
+export interface LoopSide<C> {
+  /** Run one phrase, the side's way; its value is `it` for the phrase after it. */
+  phrase(a: StepAction, c: C): Promise<unknown>;
+  /** A claim's quick look (a condition's, a loop's): false when it does not hold; a broken one throws. */
+  check(claim: StepAction, c: C): Promise<boolean>;
+  /** `if <step>`: the step run for real, or only tried (`if able to`, a quick look). */
+  attempt(a: StepAction, c: C, quick: boolean): Promise<unknown>;
+  /** `if "{{x}}"`, `if "{{x}}" has a value` …: a value's truth, by the condition's word. */
+  truth(a: StepAction): boolean;
+  /** A failure kept softly (`if verified`): recorded, and the steps go on. */
+  soft(err: Error): void;
+  /** Before a condition is read (the level it needs). */
+  reading?(a: StepAction, c: C): void;
+  /** A condition was decided: the run log says so. */
+  decided(a: StepAction, holds: boolean, ms: number, c: C): void;
+  /** Whether the last phrase of the line was passed over by a condition that did not hold. */
+  passedOver?(a: StepAction, c: C, yes: boolean): void;
+  /** A group's own place: its context ends with it. */
+  enter(c: C): C;
+  /** What a group changed beyond its own context (a tab switched to, an app) carries back out. */
+  leave(c: C, inner: C): void;
+  /** A group's value kept under a name (`… as "x"`). */
+  keep(name: string, v: unknown, c: C): void;
+  /** Run a phrase with a failure slot (`ensure`, `verify`, `try`). */
+  guard(how: IfItFails, fn: () => Promise<unknown>): Promise<Kept>;
+  /** The rest of the line once in each element a context names (`in every Row, …`). */
+  eachContext(many: Description, c: C, rest: (c: C) => Promise<unknown>): Promise<void>;
+  /** A `repeat` over each item a thing or a value names; the body is the rest of the line or the steps nested under it. */
+  repeatEach(a: StepAction, c: C, body: ((c: C) => Promise<unknown>) | undefined): Promise<void>;
+  /** A loop's pass begins (from 1): `{{$loop}}`. */
+  pass(k: number): void;
+  /** A loop's body place, taken at each pass (an item's element is its context and `it`). */
+  inBody(c: C): C;
+  /** Steps nested under a loop that ends the line with a colon, when it covers no rest of the line. */
+  nested?(c: C): ((c: C) => Promise<unknown>) | undefined;
+  /** Before a phrase, set up what the next phrase answers (a Dialog, a wait); true when the next is done by it. */
+  ahead?(a: StepAction, next: StepAction, c: C): Promise<boolean>;
+  /** Phrases joined by `->`: one gesture, nothing between them. */
+  gesture?(group: StepAction[], c: C): Promise<unknown>;
+  /** After a phrase, before the next (a name kept, focus dropped, a pause). */
+  after?(a: StepAction, next: StepAction | undefined, c: C): Promise<void>;
+  /** A number of times as written (`3`, `{{n}}`). */
+  times(t: string): number;
+  /** Stop before the next phrase when a trigger said so (never mid-phrase). */
+  stop?(): void;
+}
+
+/** Whether a failure is one `or` passes over: a line that cannot be read or run here is not. */
+function passable(e: unknown): boolean {
+  return !(
+    e instanceof EndSignal ||
+    (e instanceof PbError && (e.code === 'E_INPUT' || e.code === 'E_UNSUPPORTED'))
+  );
+}
+
+/** The context over a set that a context phrase names, when it names more than one (`in every Row`). */
+function manyContext(a: StepAction): Description | undefined {
+  if (a.word !== 'in') return undefined;
+  const only = a.contexts ? (a.contexts.items.length === 1 ? a.contexts.items[0] : undefined) : a;
+  const t = only?.target;
+  if (!only || !t || 'it' in t || listOf(t) || only.relation || only.not) return undefined;
+  const d = t as Description;
+  return d.every || d.plural ? d : undefined;
+}
+
+/** Run a plan's actions in order; the value is the last phrase's (or what `return` gave). */
+export async function runPlan<C>(actions: StepAction[], side: LoopSide<C>, c: C): Promise<unknown> {
+  let result: unknown;
+  // A condition covers the rest of the line, split by `else if` and `else`; phrases before it always run.
+  let inIf = false;
+  let active = true;
+  let taken = false;
+  for (let i = 0; i < actions.length; i++) {
+    const a = actions[i];
+    if (a.word === 'if' || a.word === 'else') {
+      const elseIf = a.word === 'else' && !!(a.cond || a.works || a.truth || a.chain);
+      const t0 = Date.now();
+      if (a.word === 'if' || elseIf) side.reading?.(a, c);
+      if (a.word === 'if') {
+        inIf = true;
+        active = await holds(a, side, c);
+      } else if (elseIf) active = !taken && (await holds(a, side, c));
+      else active = !taken;
+      taken ||= active;
+      side.decided(a, active, Date.now() - t0, c);
+      continue;
+    }
+    if (inIf && !active) {
+      side.passedOver?.(a, c, true);
+      continue;
+    }
+    side.passedOver?.(a, c, false);
+    // A group runs what an opener, a condition or a sentence covers; its context ends with it. A
+    // mode word with a colon guards the group.
+    if (a.word === 'group') {
+      const inner = side.enter(c);
+      const run = () => runPlan(a.group ?? [], side, inner);
+      if (a.wrap?.ifItFails) {
+        const g = await side.guard(a.wrap.ifItFails, run);
+        result = a.wrap.ifItFails === 'ignore' ? g.ok : g.value;
+      } else result = await run();
+      if (a.wrap?.as) side.keep(a.wrap.as, result, c);
+      side.leave(c, inner);
+      continue;
+    }
+    // A phrase with its own failure slot on a line of several (`verify`, `try`).
+    if (a.ifItFails) {
+      const g = await side.guard(a.ifItFails, () => runPlan([{ ...a, ifItFails: undefined }], side, c));
+      result = a.ifItFails === 'ignore' ? g.ok : g.value;
+      continue;
+    }
+    // Joined by `or`: the first that works.
+    if (a.orElse) {
+      try {
+        result = await runPlan([{ ...a, orElse: undefined }], side, c);
+      } catch (e) {
+        if (!passable(e)) throw e;
+        recordEvent({
+          type: 'log',
+          level: 'info',
+          msg: `${a.word} did not work (${(e as Error).message.split('\n')[0]}); trying the next`,
+        });
+        result = await runPlan([a.orElse], side, c);
+      }
+      continue;
+    }
+    // `in every Row, …`: the rest of the line runs once in each match.
+    const many = manyContext(a);
+    if (many) {
+      const rest = actions.slice(i + 1);
+      await side.eachContext(many, c, (inner) => runPlan(rest, side, inner));
+      return result;
+    }
+    // A loop covers the rest of the line, or the steps nested under its colon.
+    if (a.word === 'repeat') {
+      const rest = actions.slice(i + 1);
+      const body = rest.length ? (inner: C) => runPlan(rest, side, side.inBody(inner)) : side.nested?.(c);
+      if (a.loop) return loopPasses(a, side, c, body);
+      await side.repeatEach(a, c, body);
+      return result;
+    }
+    const next = actions[i + 1];
+    if (next && side.ahead && (await side.ahead(a, next, c))) {
+      result = await side.phrase(a, c);
+      i++;
+      continue;
+    }
+    // `return`: the line stops here and gives its value back.
+    if (a.word === 'return') return side.phrase(a, c);
+    side.stop?.();
+    // Phrases joined by `->` are one gesture: nothing at all runs between them.
+    if (next?.gesture && side.gesture) {
+      let j = i;
+      while (actions[j + 1]?.gesture) j++;
+      result = await side.gesture(actions.slice(i, j + 1), c);
+      i = j;
+      await side.after?.(actions[j], actions[j + 1], c);
+      continue;
+    }
+    if (a.repeatTimes !== undefined) {
+      // `click the Button 3 times`: only this phrase repeats.
+      const n = side.times(a.repeatTimes);
+      const once = { ...a, repeatTimes: undefined };
+      for (let k = 0; k < n; k++) result = await side.phrase(once, c);
+    } else result = await side.phrase(a, c);
+    await side.after?.(a, next, c);
+  }
+  return result;
+}
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/**
+ * `repeat N times` and `repeat until|while <claim> [or limits]`. A named limit ends the loop
+ * quietly with true or false; with none, the safety limits (1000 passes, 10 minutes) apply and
+ * running out fails (the wait rule, applied to repeat).
+ */
+async function loopPasses<C>(
+  a: StepAction,
+  side: LoopSide<C>,
+  c: C,
+  body: ((c: C) => Promise<unknown>) | undefined,
+): Promise<unknown> {
+  const h = a.loop!;
+  if (h.kind === 'times') {
+    const n = side.times(h.times);
+    for (let k = 1; k <= n; k++) {
+      side.pass(k);
+      side.stop?.();
+      await body?.(c);
+    }
+    return n;
+  }
+  const limited = h.limits !== undefined;
+  const maxPasses = h.limits?.times ?? 1000;
+  const end = Date.now() + (h.limits?.ms ?? 10 * 60_000);
+  for (let pass = 1; ; pass++) {
+    side.pass(pass);
+    side.stop?.();
+    // The claim is checked before each pass.
+    if (a.untilAction && (await holds(a.untilAction, side, c))) return true;
+    await body?.(c);
+    if (pass >= maxPasses || Date.now() > end) {
+      if (limited) return false;
+      throw new PbError(
+        'E_TIMEOUT',
+        `${writeAction(a)}: ran out (${pass} passes) before the claim came true`,
+        {
+          possibleCause:
+            'this may be because the claim never came true; name a limit with or (or 3 minutes, or 5 times) to end it quietly with false',
+        },
+      );
+    }
+    await sleep(currentSettings().checkGap ?? 200);
+  }
+}
+
+/** Does a condition hold now: a claim, a step that runs, a value's truth, or a chain of them. */
+export async function holds<C>(a: StepAction, side: LoopSide<C>, c: C): Promise<boolean> {
+  if (a.verified) {
+    // `if verified`: a condition that does not hold gives false, as any condition does, and is also
+    // recorded as a soft failure.
+    const h = await holds({ ...a, verified: false }, side, c);
+    if (!h) side.soft(new PbError('E_ASSERT', `if verified: the condition did not hold (${writeAction(a)})`));
+    return h;
+  }
+  if (a.negate) return !(await holds({ ...a, negate: false }, side, c));
+  const chain = a.chain ?? a.cond?.chain;
+  if (chain) {
+    for (const item of chain.items) {
+      const h = await holds({ word: a.word, ...item }, side, c);
+      if (chain.by === 'or' && h) return true;
+      if (chain.by === 'and' && !h) return false;
+    }
+    return chain.by === 'and';
+  }
+  if (a.works && !a.able) {
+    // `if <step>`: the step runs for real (its failure fails the test, as anywhere), and the
+    // condition is its result: the value it gave, read as true or false, else true.
+    const r = await side.attempt(a.works, c, false);
+    const h = r === undefined ? true : truthy(r);
+    recordEvent({ type: 'condition', text: writeAction(a.works), holds: h });
+    return h;
+  }
+  if (a.works) {
+    // `if able to <step>`: true when it works, its failure kept, never thrown.
+    try {
+      await side.attempt(a.works, c, true);
+      return true;
+    } catch (e) {
+      recordEvent({
+        type: 'condition',
+        text: writeAction(a.works),
+        holds: false,
+        error: (e as Error).message,
+      });
+      return false;
+    }
+  }
+  if (!a.cond) return side.truth(a);
+  return side.check(a.cond, c);
+}

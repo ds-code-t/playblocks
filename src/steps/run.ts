@@ -211,7 +211,8 @@ import {
   unfocusApps,
 } from './apps.ts';
 import { shot, windowOf } from '../driver-browser/index.ts';
-import { type DriverState, runOnDriver } from './ondriver.ts';
+import { type DriverState, phraseOnDriver } from './ondriver.ts';
+import { holds, type LoopSide, runPlan } from './loop.ts';
 import { maskCover } from './maskshot.ts';
 import { pictureAtReach } from './reach.ts';
 import { tagWay } from './tags.ts';
@@ -3390,7 +3391,7 @@ async function runInApp(a: StepAction, app: App, ctx: RunCtx, state: DriverState
   return savedValue;
 
   function runAppPhrase() {
-    return runOnDriver(app.host, [a], {
+    return phraseOnDriver(app.host, a, {
       mode: ctx.mode === 'human' ? 'human' : 'full',
       timeout: ctx.timeout,
       dialogWait: currentSettings().dialogWait,
@@ -3826,94 +3827,9 @@ async function runChain(a: StepAction, ctx: RunCtx): Promise<void> {
 }
 
 /** An inline if's condition: a value by its rule, or a check that passes or fails at once. */
-async function conditionHolds(a: StepAction, ctx: RunCtx): Promise<boolean> {
-  if (a.verified) {
-    // if verified: the verify mode. A condition that does not hold gives
-    // false, as any condition does, and is also recorded as a soft failure.
-    const holds = await conditionHolds({ ...a, verified: false }, ctx);
-    if (!holds)
-      softFail(new PbError('E_ASSERT', `if verified: the condition did not hold (${writeAction(a)})`));
-    return holds;
-  }
-  if (a.negate) return !(await conditionHolds({ ...a, negate: false }, ctx));
-  if (a.chain) {
-    for (const item of a.chain.items) {
-      const h = await conditionHolds({ word: word('if'), ...item }, ctx);
-      if (a.chain.by === 'or' && h) return true;
-      if (a.chain.by === 'and' && !h) return false;
-    }
-    return a.chain.by === 'and';
-  }
-  // `if A, or B`: the chain is the condition's truth. It does not have to pass the way an ensure does.
-  if (a.cond?.chain) return conditionHolds({ word: word('if'), chain: a.cond.chain }, ctx);
-  // A lexicon check (`"A-1" is not blank`) is that check. It does not hold is false; a broken
-  // check (an unknown state) is still an error.
-  if (a.cond?.lex?.check) {
-    try {
-      await runAction(
-        { ...a.cond, word: word('ensure') },
-        { ...ctx, timeout: currentSettings().conditionLook },
-      );
-      return true;
-    } catch (e) {
-      if (e instanceof PbError && e.code === 'E_ASSERT') return false;
-      throw e;
-    }
-  }
-  if (a.works && !a.able) {
-    // `if <step>`: the step runs for real (its failure fails the
-    // test, as anywhere), and the condition is its result: the value it returned, read as true or
-    // false, else true.
-    const r = await runPhrase(a.works, ctx, () => runAction(a.works!, ctx));
-    const holds = r === undefined ? true : truthy(r);
-    recordEvent({ type: 'condition', text: writeAction(a.works), holds });
-    return holds;
-  }
-  if (a.works) {
-    // `if able to <step>`: the try mode; true when it works, its failure kept, never thrown.
-    try {
-      await runPhrase(a.works, ctx, () =>
-        runAction(a.works!, { ...ctx, timeout: currentSettings().conditionLook }),
-      );
-      return true;
-    } catch (e) {
-      recordEvent({
-        type: 'condition',
-        text: writeAction(a.works),
-        holds: false,
-        error: (e as Error).message,
-      });
-      return false;
-    }
-  }
-  if (!a.cond) {
-    const v = resolve(a.value ?? '');
-    const unfilled = takeHoles();
-    if (a.truth === 'resolved') return !unfilled.length;
-    switch (a.truth ?? 'true') {
-      case 'false':
-        return !truthy(v);
-      case 'value':
-        return hasValue(v);
-      case 'novalue':
-        return !hasValue(v);
-      default:
-        return truthy(v);
-    }
-  }
-  await preResolve(a.cond, ctx);
-  try {
-    // A quick look, not a wait: the "condition look" setting (250 ms by default).
-    // `it` after `then` is the condition's thing, so what the check found stays on this context.
-    const look: RunCtx = { ...ctx, timeout: currentSettings().conditionLook };
-    await runCheck({ ...a.cond, word: word('ensure') }, look);
-    if (look.prev) ctx.prev = look.prev;
-    return true;
-  } catch (e) {
-    // A failed check is a false condition; a broken one (an unknown category, a bad value) is an error.
-    if (e instanceof PbError) throw e;
-    return false;
-  }
+/** Does a condition hold now, on a page (the one rule, `holds` in `loop.ts`). */
+function conditionHolds(a: StepAction, ctx: RunCtx): Promise<boolean> {
+  return holds(a, PAGE_SIDE, ctx);
 }
 
 /** For a line ending `if …:` or `else …:`: whether a branch of that if was taken, by the scope its lines are in. */
@@ -3928,205 +3844,176 @@ async function runActions(actions: StepAction[], ctx: RunCtx): Promise<unknown> 
     const real = actions.filter((x) => x.word !== 'if' && x.word !== 'else');
     for (const [i, x] of real.entries()) phrasePos.set(x, { index: i + 1, count: real.length });
   }
-  let result: unknown;
-  // Inline ifs: the if covers the rest of the sentence, split by else
-  // if and else; phrases before it always run.
-  let inIf = false;
-  let active = true;
-  let taken = false;
-  for (let i = 0; i < actions.length; i++) {
-    const a = actions[i];
-    if (a.word === 'if' || a.word === 'else') {
-      const elseIf = a.word === 'else' && !!(a.cond || a.works || a.truth || a.chain);
-      const t0 = Date.now();
-      // A condition reads like any phrase, at the level in force for steps.
-      const level = phraseLevel(a, ctx);
-      if (a.word === 'if' || elseIf) mayRun(`"${writeAction(a)}"`, level.needs, level.reach);
-      if (a.word === 'if') {
-        inIf = true;
-        active = await conditionHolds(a, ctx);
-      } else if (elseIf) active = !taken && (await conditionHolds(a, ctx));
-      else active = !taken;
-      taken ||= active;
-      recordEvent({ type: 'condition', text: writeAction(a), holds: active });
-      // The condition is a phrase of its own: the live sweep and the log view light it like any.
-      recordEvent({
-        type: 'phrase',
-        phrase: writeAction(a),
-        status: 'passed',
-        level: level.reach.level,
-        needs: level.needs,
-        ms: Date.now() - t0,
-        value: active,
-      });
-      continue;
-    }
-    if (inIf && !active) {
-      ctx.skippedLast = true;
-      continue;
-    }
-    ctx.skippedLast = false;
-    // The grammar core: a group runs what an opener, a condition or a sentence covers;
-    // its context ends with it. A mode word with a colon guards the group.
-    if (a.word === 'group') {
-      const inner: RunCtx = { ...ctx };
-      const run = () => runActions(a.group ?? [], inner);
-      if (a.wrap?.ifItFails) {
-        const g = await guarded(a.wrap.ifItFails, run);
-        result = a.wrap.ifItFails === 'ignore' ? g.ok : g.value;
-      } else result = await run();
-      ctx.skippedLast = inner.skippedLast;
-      if (a.wrap?.as) data.set(a.wrap.as, result);
-      // What the group changed beyond its own context (a tab switched to, an app) stays.
-      ctx.page = inner.page;
-      ctx.session = inner.session;
-      ctx.app = inner.app;
-      continue;
-    }
-    // A step with its own failure mode on a line of several (verify, try).
-    if (a.ifItFails) {
-      const g = await guarded(a.ifItFails, () => runActions([{ ...a, ifItFails: undefined }], ctx));
-      result = a.ifItFails === 'ignore' ? g.ok : g.value;
-      continue;
-    }
-    // Joined by `or`: the first that works; a step that cannot be read is no failure to pass over.
-    if (a.orElse) {
-      try {
-        result = await runActions([{ ...a, orElse: undefined }], ctx);
-      } catch (e) {
-        if (
-          e instanceof EndSignal ||
-          (e instanceof PbError && (e.code === 'E_INPUT' || e.code === 'E_UNSUPPORTED'))
-        )
-          throw e;
-        recordEvent({
-          type: 'log',
-          level: 'info',
-          msg: `${writeAction({ ...a, orElse: undefined })} did not work (${(e as Error).message.split('\n')[0]}); trying the next`,
-        });
-        result = await runActions([a.orElse], ctx);
-      }
-      continue;
-    }
-    // "in every Row,...": the rest of the sentence runs once in each match; a
-    // context matching several elements otherwise takes the first.
-    const only =
-      a.word !== 'in'
-        ? undefined
-        : a.contexts
-          ? a.contexts.items.length === 1
-            ? a.contexts.items[0]
-            : undefined
-          : a;
-    const many =
-      only?.target && !('it' in only.target) && !listOf(only.target)
-        ? (only.target as Description)
-        : undefined;
-    if (many && !only!.relation && !only!.not && (many.every || many.plural)) {
-      const rest = actions.slice(i + 1);
-      await forEachItem(
-        writeTarget({ ...many, every: true, plural: false }),
-        { need: 'any', context: true },
-        () => runActions(rest, { ...ctx, prev: undefined, root: eachRoot.getStore()?.loc ?? ctx.root }),
-        ctx,
-      );
-      return result;
-    }
-    if (a.word === 'repeat') {
-      // A loop covers the rest of the sentence, or the steps nested under its colon.
-      const rest = actions.slice(i + 1);
-      const nested = ctx.nested;
-      const body = rest.length
-        ? () =>
-            runActions(rest, {
-              ...ctx,
-              nested: undefined,
-              prev: eachRoot.getStore()?.loc,
-              root: eachRoot.getStore()?.loc ?? ctx.root,
-            })
-        : nested
-          ? () => nested()
-          : undefined;
-      if (a.loop) return runLoop(a, body, ctx);
-      const e = a.each!;
-      if (e.need === 'no') {
-        // for no Row: runs nothing: the no-action label.
-        noActionLabel(a, 'no');
-        return result;
-      }
-      await forEachItem(
-        a.lex?.query?.kind === 'thing' ? a.lex.query : e.what,
-        { need: e.need, context: e.context || !!e.as, shown: e.what },
-        async (item) => {
-          if (e.as) await namedStore(e.as, item, { what: e.what, loc: eachRoot.getStore()?.loc });
-          return body?.();
-        },
-        ctx,
-      );
-      return result;
-    }
-    // "click X, then wait for the download / the request to ...": start waiting before the click.
-    const after = actions[i + 1];
-    if (after && !(a.download || a.net === 'await') && (after.download || after.net === 'await'))
-      armed.set(after, armWait(after, ctx));
-    // "click X and accept the Dialog" on a page: arm the page's handler before the click. In a
-    // desktop app the dialog is a window in the app's tree, and the dialog phrase answers it there.
-    const next = actions[i + 1];
-    if (next?.dialog && !a.dialog && !runsInApp(a, ctx)) {
-      await pageForActor(next.actor ? next : a, ctx);
-      if (ctx.session)
-        ctx.session.armed = {
-          action: next.dialog!,
-          text: next.value !== undefined ? text(next.value) : undefined,
-        };
-      result = await runPhrase(a, ctx, () => runAction(a, ctx));
-      i++;
-      continue;
-    }
+  return runPlan(actions, PAGE_SIDE, ctx);
+}
+
+/** The page's side of the one loop (`loop.ts`): how a phrase, a condition and a set are done here. */
+const PAGE_SIDE: LoopSide<RunCtx> = {
+  async phrase(a, ctx) {
+    // return: the value given back (what the evaluator reads, or a value as written).
     if (a.word === 'return') {
-      // return: the sentence stops here and gives back the value (what the evaluator reads, or a
-      // value as written).
       const r = await runAction(a, ctx);
       setIt(r);
       return r;
     }
-    // A watchdog trigger stopped the step: stop here, before the next phrase (never mid-phrase).
-    stopIfTold();
-    // Phrases joined by arrows (->) are one gesture: nothing at all runs
-    // between them (no pause, focus change, hooks or triggers), and the run log has one unit, with
-    // the snapshot before and after it.
-    if (actions[i + 1]?.gesture) {
-      let j = i;
-      while (actions[j + 1]?.gesture) j++;
-      const group = actions.slice(i, j + 1);
-      const odd = group.find((x) => !actsOnElement(x) && !isGesture(x));
-      if (odd)
-        throw new PbError('E_INPUT', `"${phraseText(odd)}" cannot be part of a gesture joined by ->`, {
-          possibleCause:
-            'this may be because an arrow joins only actions on the page (move, hover, click, drag, press, type); other phrases join with a comma or a semicolon',
-        });
-      gestureText.set(a, group.map((x) => phraseText(x)).join(' -> '));
-      result = await runPhrase(a, ctx, async () => {
-        let r: unknown;
-        for (const x of group) r = await inHumanMode(x, ctx);
-        return r;
-      });
-      recordEvent({ type: 'gesture', phrases: group.length, text: gestureText.get(a) });
-      i = j;
-      await betweenPhrases(actions[j], actions[j + 1], ctx);
-      continue;
+    return runPhrase(a, ctx, () => inHumanMode(a, ctx));
+  },
+  reading(a, ctx) {
+    // A condition reads like any phrase, at the level in force for steps.
+    const level = phraseLevel(a, ctx);
+    mayRun(`"${writeAction(a)}"`, level.needs, level.reach);
+  },
+  async check(cond, ctx) {
+    // A lexicon check (`"A-1" is not blank`) is that check. It does not hold is false; a broken
+    // check (an unknown state) is still an error.
+    if (cond.lex?.check) {
+      try {
+        await runAction(
+          { ...cond, word: word('ensure') },
+          { ...ctx, timeout: currentSettings().conditionLook },
+        );
+        return true;
+      } catch (e) {
+        if (e instanceof PbError && e.code === 'E_ASSERT') return false;
+        throw e;
+      }
     }
-    if (a.repeatTimes !== undefined) {
-      // "click the Button 3 times": only this phrase repeats.
-      const n = convert(resolveTimes(a.repeatTimes), 'times') as number;
-      const once = { ...a, repeatTimes: undefined };
-      for (let k = 0; k < n; k++) result = await runPhrase(once, ctx, () => inHumanMode(once, ctx));
-    } else result = await runPhrase(a, ctx, () => inHumanMode(a, ctx));
+    await preResolve(cond, ctx);
+    try {
+      // A quick look, not a wait: the "condition look" setting (250 ms by default). `it` after
+      // `then` is the condition's thing, so what the check found stays on this context.
+      const look: RunCtx = { ...ctx, timeout: currentSettings().conditionLook };
+      await runCheck({ ...cond, word: word('ensure') }, look);
+      if (look.prev) ctx.prev = look.prev;
+      return true;
+    } catch (e) {
+      // A failed check is a false condition; a broken one (an unknown category, a bad value) is an error.
+      if (e instanceof PbError) throw e;
+      return false;
+    }
+  },
+  attempt: (a, ctx, quick) =>
+    runPhrase(a, ctx, () => runAction(a, quick ? { ...ctx, timeout: currentSettings().conditionLook } : ctx)),
+  truth(a) {
+    const v = resolve(a.value ?? '');
+    const unfilled = takeHoles();
+    if (a.truth === 'resolved') return !unfilled.length;
+    switch (a.truth ?? 'true') {
+      case 'false':
+        return !truthy(v);
+      case 'value':
+        return hasValue(v);
+      case 'novalue':
+        return !hasValue(v);
+      default:
+        return truthy(v);
+    }
+  },
+  soft: (err) => softFail(err),
+  decided(a, holds, ms, ctx) {
+    recordEvent({ type: 'condition', text: writeAction(a), holds });
+    // The condition is a phrase of its own: the live sweep and the log view light it like any.
+    const level = phraseLevel(a, ctx);
+    recordEvent({
+      type: 'phrase',
+      phrase: writeAction(a),
+      status: 'passed',
+      level: level.reach.level,
+      needs: level.needs,
+      ms,
+      value: holds,
+    });
+  },
+  passedOver(_a, ctx, yes) {
+    ctx.skippedLast = yes;
+  },
+  enter: (ctx) => ({ ...ctx }),
+  leave(ctx, inner) {
+    ctx.skippedLast = inner.skippedLast;
+    // What the group changed beyond its own context (a tab switched to, an app) stays.
+    ctx.page = inner.page;
+    ctx.session = inner.session;
+    ctx.app = inner.app;
+  },
+  keep: (name, v) => data.set(name, v),
+  async guard(how, fn) {
+    const g = await guarded(how, fn);
+    return { ok: g.ok, value: g.value };
+  },
+  async eachContext(many, ctx, rest) {
+    await forEachItem(
+      writeTarget({ ...many, every: true, plural: false }),
+      { need: 'any', context: true },
+      () => rest({ ...ctx, prev: undefined, root: eachRoot.getStore()?.loc ?? ctx.root }),
+      ctx,
+    );
+  },
+  async repeatEach(a, ctx, body) {
+    const e = a.each!;
+    if (e.need === 'no') {
+      // for no Row: runs nothing: the no-action label.
+      noActionLabel(a, 'no');
+      return;
+    }
+    await forEachItem(
+      a.lex?.query?.kind === 'thing' ? a.lex.query : e.what,
+      { need: e.need, context: e.context || !!e.as, shown: e.what },
+      async (item) => {
+        if (e.as) await namedStore(e.as, item, { what: e.what, loc: eachRoot.getStore()?.loc });
+        return body?.(ctx);
+      },
+      ctx,
+    );
+  },
+  pass: (k) => data.set('$loop', k),
+  inBody: (ctx) => ({
+    ...ctx,
+    nested: undefined,
+    prev: eachRoot.getStore()?.loc,
+    root: eachRoot.getStore()?.loc ?? ctx.root,
+  }),
+  nested: (ctx) => (ctx.nested ? () => Promise.resolve(ctx.nested!()) : undefined),
+  async ahead(a, next, ctx) {
+    // "click X, then wait for the download / the request to ...": start waiting before the click.
+    if (!(a.download || a.net === 'await') && (next.download || next.net === 'await'))
+      armed.set(next, armWait(next, ctx));
+    // "click X and accept the Dialog" on a page: the page's handler is armed before the click, and
+    // answers the dialog the moment it opens. In a desktop app the dialog is a window in the app's
+    // tree, and the dialog phrase answers it there.
+    if (!next.dialog || a.dialog || runsInApp(a, ctx)) return false;
+    await pageForActor(next.actor ? next : a, ctx);
+    if (ctx.session)
+      ctx.session.armed = {
+        action: next.dialog,
+        text: next.value !== undefined ? text(next.value) : undefined,
+      };
+    return true;
+  },
+  async gesture(group, ctx) {
+    const odd = group.find((x) => !actsOnElement(x) && !isGesture(x));
+    if (odd)
+      throw new PbError('E_INPUT', `"${phraseText(odd)}" cannot be part of a gesture joined by ->`, {
+        possibleCause:
+          'this may be because an arrow joins only actions on the page (move, hover, click, drag, press, type); other phrases join with a comma or a semicolon',
+      });
+    const a = group[0];
+    // One unit in the run log, with the snapshot before and after it.
+    gestureText.set(a, group.map((x) => phraseText(x)).join(' -> '));
+    const r = await runPhrase(a, ctx, async () => {
+      let v: unknown;
+      for (const x of group) v = await inHumanMode(x, ctx);
+      return v;
+    });
+    recordEvent({ type: 'gesture', phrases: group.length, text: gestureText.get(a) });
+    return r;
+  },
+  async after(a, next, ctx) {
     if (a.nameAs) await nameFound(a, ctx);
-    await betweenPhrases(a, actions[i + 1], ctx);
-  }
-  return result;
-}
+    await betweenPhrases(a, next, ctx);
+  },
+  times: (t) => convert(resolveTimes(t), 'times') as number,
+  stop: stopIfTold,
+};
 
 /**
  * Read a step (the bare template form): as written first, where a bare {{x}} stands as a
@@ -4327,46 +4214,6 @@ function resolveTimes(t: string): unknown {
 }
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
-
-/**
- * repeat N times / repeat until|while <claim> [or limits]. A named limit ends the loop
- * quietly with true or false; with none, the safety limits (1000 passes, 10 minutes) apply and
- * running out fails (the wait rule, applied to repeat).
- */
-async function runLoop(a: StepAction, body: (() => unknown) | undefined, ctx: RunCtx): Promise<unknown> {
-  const h = a.loop!;
-  if (h.kind === 'times') {
-    const n = convert(resolveTimes(h.times), 'times') as number;
-    for (let k = 1; k <= n; k++) {
-      data.set('$loop', k);
-      stopIfTold();
-      await body?.();
-    }
-    return n;
-  }
-  const limited = h.limits !== undefined;
-  const maxPasses = h.limits?.times ?? 1000;
-  const end = Date.now() + (h.limits?.ms ?? 10 * 60_000);
-  for (let pass = 1; ; pass++) {
-    data.set('$loop', pass);
-    stopIfTold();
-    // A loop the grammar read checks its claim before each pass.
-    if (a.untilAction && (await conditionHolds(a.untilAction, ctx))) return true;
-    await body?.();
-    if (pass >= maxPasses || Date.now() > end) {
-      if (limited) return false;
-      throw new PbError(
-        'E_TIMEOUT',
-        `${writeAction(a)}: ran out (${pass} passes) before the claim came true`,
-        {
-          possibleCause:
-            'this may be because the claim never came true; name a limit with or (or 3 minutes, or 5 times) to end it quietly with false',
-        },
-      );
-    }
-    await sleep(currentSettings().checkGap ?? 200);
-  }
-}
 
 /** The page adapter for the lexicon's evaluator, over this phrase's context. */
 function lexEvaluator(

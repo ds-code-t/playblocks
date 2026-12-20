@@ -193,7 +193,7 @@ function readsWithALocale(v: unknown, name: string): boolean {
 }
 
 /** What the locale in force says (the settings a locale profile sets). */
-export interface Locale {
+interface Locale {
   dateOrder?: 'month-first' | 'day-first';
   decimalMark?: '.' | ',';
   currencySigns?: Record<string, string>;

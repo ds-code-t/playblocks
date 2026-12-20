@@ -7,7 +7,7 @@ import { formByRule } from './forms.ts';
 import { quantityOf } from './quantity.ts';
 
 /** The how-many words that wrap what they count. Their meaning is one row each in quantity.ts. */
-export type Quantifier = 'every' | 'some' | 'any' | 'no';
+type Quantifier = 'every' | 'some' | 'any' | 'no';
 /** The count words before a number: exactly is the default, never written. */
 export type CountWord = 'exactly' | 'more than' | 'fewer than' | 'at least' | 'at most' | 'the only';
 
@@ -137,7 +137,7 @@ export interface PartFilter {
 }
 
 /** A value type wrapping what is on its right with `of`: `count of Rows`, `matches of /x/ in...`. */
-export interface OfWrapper {
+interface OfWrapper {
   kind: 'of';
   vtype: string;
   /** `the /x/ match in …`: the first match only. */
@@ -158,7 +158,7 @@ interface ItRef {
  * Words as a person typed them into a piece of the Workbench's rows: written into the line as they
  * are, and read by the grammar when the line is read. Never run: the evaluator refuses it.
  */
-export interface Words {
+interface Words {
   kind: 'words';
   text: string;
 }
@@ -211,69 +211,9 @@ export function useWordForms(f: (key: string) => WordForms | undefined): void {
 }
 
 /** A word in the form its place calls for; a word the grammar does not give is a relation (`near`). */
-export function formFor(key: string, role: 'filter' | 'claim', plural = false): string {
+function formFor(key: string, role: 'filter' | 'claim', plural = false): string {
   const f = formsOf(key) ?? { filter: key, one: `is ${key}`, many: `are ${key}` };
   return role === 'filter' ? f.filter : plural ? f.many : f.one;
-}
-
-/** The claim slot: the last filter of the subject's own level pops out. */
-export function popClaim(subject: Operand): Check {
-  // A where-filter has no claim form: it stays in the subject.
-  const tail = subject.kind === 'thing' ? subject.filters[subject.filters.length - 1] : undefined;
-  if (subject.kind === 'thing' && subject.filters.length && tail?.kind !== 'part' && tail?.kind !== 'any') {
-    const last = subject.filters[subject.filters.length - 1] as Exclude<Filter, { kind: 'any' }>;
-    const rest = { ...subject, filters: subject.filters.slice(0, -1) };
-    const claim: Claim =
-      last.kind === 'state'
-        ? { kind: 'state', state: last.state, ...(last.not ? { not: true } : {}) }
-        : last.kind === 'type'
-          ? { kind: 'type', type: last.type, ...(last.not ? { not: true } : {}) }
-          : last.kind === 'valued'
-            ? { kind: 'valued', ...(last.not ? { not: true } : {}) }
-            : last.kind === 'part'
-              ? { ...last }
-              : {
-                  kind: 'couple',
-                  word: last.word,
-                  object: last.object,
-                  ...(last.and ? { and: last.and } : {}),
-                  ...(last.not ? { not: true } : {}),
-                };
-    return { subject: rest, claim, popped: 'filter' };
-  }
-  return { subject, claim: { kind: 'exists' }, popped: 'exists' };
-}
-
-/** Push a claim back in as the subject's last filter (when another piece is added). */
-export function pushClaim(c: Check): Operand {
-  // exists has no filter form; is the … (same) stays a claim; is a <Type> goes in as its filter.
-  if (
-    c.subject.kind !== 'thing' ||
-    c.claim.kind === 'exists' ||
-    c.claim.kind === 'same' ||
-    c.claim.kind === 'all' ||
-    c.claim.kind === 'any'
-  )
-    return c.subject;
-  const f: Filter =
-    c.claim.kind === 'state'
-      ? { kind: 'state', state: c.claim.state, ...(c.claim.not ? { not: true } : {}) }
-      : c.claim.kind === 'type'
-        ? { kind: 'type', type: c.claim.type, ...(c.claim.not ? { not: true } : {}) }
-        : c.claim.kind === 'valued'
-          ? { kind: 'valued', ...(c.claim.not ? { not: true } : {}) }
-          : c.claim.kind === 'part'
-            ? { ...c.claim }
-            : {
-                kind: 'couple',
-                word: (c.claim as Extract<Claim, { kind: 'couple' }>).word,
-                object: (c.claim as Extract<Claim, { kind: 'couple' }>).object,
-                ...((c.claim as Extract<Claim, { kind: 'couple' }>).and
-                  ? { and: (c.claim as Extract<Claim, { kind: 'couple' }>).and }
-                  : {}),
-                ...(c.claim.not ? { not: true } : {}),
-              };
-  return { ...c.subject, filters: [...c.subject.filters, f] };
 }
 
 // ---------- writing back: the form each position calls for ----------
@@ -412,9 +352,6 @@ export function writeOperand(o: Operand): string {
   }
 }
 
-/** The parts of a thing that `with the …` names. */
-export const PART_WORDS = new Set(['identifier', 'label', 'text', 'value', 'content']);
-
 function partText(f: PartFilter): string {
   const cmp = writeClaim(
     {
@@ -434,7 +371,7 @@ function writeTest(c: Claim): string {
 }
 
 /** The claim in its claim form, agreeing with its subject. */
-export function writeClaim(c: Claim, plural: boolean): string {
+function writeClaim(c: Claim, plural: boolean): string {
   const be = plural ? 'are' : 'is';
   switch (c.kind) {
     case 'exists':
@@ -474,11 +411,4 @@ export function writeCheck(c: Check): string {
   );
   if (c.claim.kind === 'exists' && c.popped === 'exists') return subj;
   return `${subj} ${writeClaim(c.claim, plural)}`;
-}
-
-/** Every quantified operand in a query, for the one-quantified-slot rule. */
-export function quantifiedIn(o: Operand | undefined): Thing[] {
-  if (!o) return [];
-  if (o.kind === 'thing' && o.quant) return [o];
-  return [];
 }

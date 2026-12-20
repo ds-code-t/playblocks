@@ -3,96 +3,63 @@
 // forms for the editor. Nothing here reads text: the grammar (src/backbone) reads every line and the
 // binder (src/steps/bind.ts) makes the tree. The evaluator takes a small adapter (principle 21), so it
 // is tested with plain trees.
-export { closest, distance, formByRule, pluralOf, type RuleForm } from './forms.ts';
+export { closest, formByRule, pluralOf, type RuleForm } from './forms.ts';
 export {
   type Check,
   type Claim,
   type CountWord,
   type Filter,
-  formFor,
-  isPlural,
-  type OfWrapper,
   type Operand,
   type PartFilter,
-  PART_WORDS,
-  popClaim,
   type Position,
-  pushClaim,
-  type Quantifier,
-  quantifiedIn,
   type Thing,
   type Value,
   type ValueList,
   useWordForms,
-  type Words,
   type WordForms,
   writeCheck,
-  writeClaim,
   writeOperand,
 } from './tree.ts';
 export {
-  type ActingDef,
-  type Coupling,
-  CORE_WORDS,
   coreOverrides,
-  type DefScope,
   defineDefinition,
   defineMeaning,
   resetDefinitionsFrom,
-  MEANING_KINDS,
   definitionOf,
-  type Holds,
-  type Modifier,
   modifierNames,
   DEFAULT_MODIFIER,
-  type Sees,
-  type QuantifierDef,
   resetDefinition,
   resetDefinitions,
   shippedMeanings,
-  type UseContext,
 } from './definitions.ts';
 export {
   type Adapter,
-  type CompareOptions,
   holdsKind,
-  holdsOf,
   isOfValueType,
-  type CheckResult,
   compareStated,
   compareValues,
   comparesValues,
   convert,
   durationOf,
-  type EvalOptions,
   Evaluator,
   everyNth,
   ORDER_WORDS,
   orderHolds,
   ordersValues,
-  type Item,
   pickPosition,
-  valueState,
 } from './evaluate.ts';
-export { adverbDef, hasLineBreak, namePattern, seeText, TEXT_WORDS, textMatches } from './text.ts';
+export { adverbDef, hasLineBreak, namePattern, TEXT_WORDS, textMatches } from './text.ts';
 export {
   checkQuantifiedSlots,
-  type Limits,
   type LoopHead,
-  writeLimits,
   writeLoopHead,
 } from './steps.ts';
 export {
-  DATA_TYPES,
   DataNode,
-  type DataSplit,
-  dataFind,
   dataText,
   defineDataSplit,
-  isDataType,
   withData,
 } from './data.ts';
-export { QUANTITY, type Quantity, quantityIn, quantityOf } from './quantity.ts';
 export {
   compareTyped,
   convertTo,
@@ -112,7 +79,6 @@ export {
   valueTypeNames,
   valueTypeProfiles,
   BLANKS,
-  type Locale,
   useBlanks,
   useLocale,
   profilesInForce,
@@ -120,4 +86,4 @@ export {
   zipExists,
   zipState,
 } from './valuetypes.ts';
-export { VALUE_CODE_PARTS, VALUE_PARTS, type ValuePart } from './valueparts.ts';
+export { VALUE_CODE_PARTS, VALUE_PARTS } from './valueparts.ts';

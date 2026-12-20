@@ -72,7 +72,7 @@ export interface Adapter<N> {
   it?(word: 'it' | 'them'): N[] | unknown | Promise<N[] | unknown>;
 }
 
-export interface EvalOptions {
+interface EvalOptions {
   /** `every` on an empty set: fail (the default), warn, or silent. */
   emptyEvery?: 'fail' | 'warn' | 'silent';
   /** Where a warning goes. */
@@ -86,7 +86,7 @@ export interface EvalOptions {
 }
 
 /** How a comparison is made: the modifier it names and where it is used (type, profiles). */
-export interface CompareOptions {
+interface CompareOptions {
   modifier?: string;
   at?: UseContext;
   /** The value type both sides are compared as: its definition's precision and tolerance apply. */
@@ -98,12 +98,12 @@ export interface CompareOptions {
 }
 
 /** What a coupling word holds on its right side, for definitions per kind of object. */
-export function holdsOf(want: unknown): Holds {
+function holdsOf(want: unknown): Holds {
   return want instanceof RegExp ? 'regex' : typeof want === 'number' ? 'number' : 'text';
 }
 
 /** One member of a set: an element, or a plain value. */
-export type Item<N> = { node: N } | { value: unknown };
+type Item<N> = { node: N } | { value: unknown };
 
 interface Fixed<N> {
   kind: 'fixed';
@@ -1106,7 +1106,7 @@ export class Evaluator<N> {
   }
 }
 
-export interface CheckResult {
+interface CheckResult {
   pass: boolean;
   members: number;
   passed: number;
@@ -1115,7 +1115,7 @@ export interface CheckResult {
 }
 
 /** States of a value: empty (nothing at all) and blank (nothing but white space). */
-export function valueState(v: unknown, state: string): boolean {
+function valueState(v: unknown, state: string): boolean {
   const s = v === undefined || v === null ? '' : typeof v === 'string' ? v : JSON.stringify(v);
   switch (state) {
     case 'empty':

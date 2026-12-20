@@ -56,12 +56,15 @@ export const trusted = () => {
 };
 import { formatDescription, textMatches } from '../element-types/index.ts';
 import { parseSentence, type StepAction, type Target, underTheHood, writeAction } from './grammar.ts';
-import { compareStated } from '../lexicon/index.ts';
+import { compareStated, writeOperand } from '../lexicon/index.ts';
 import { IDENTITY_KEYS } from '../snapshot/index.ts';
 import { recordEvent } from '../records/index.ts';
+import { data } from '../data/index.ts';
 import { isMany, quantityHolds } from './tally.ts';
 import { hasPicture } from './pagequery.ts';
 import { loadSelectorFiles } from './session.ts';
+import { type Kept, type LoopSide, runPlan } from './loop.ts';
+import type { IfItFails } from './modes.ts';
 
 /** What a sentence needs from where it runs: a driver, fresh snapshots, and a way to give input. */
 export interface DriverHost {
@@ -376,18 +379,37 @@ export function driverHost(driver: Driver, cwd = process.cwd(), page?: Page): Dr
   return h;
 }
 
-/** Run one sentence (or parsed phrases) on a driver. Returns the verbs done and the values saved. */
+/** Run one sentence (or parsed phrases) on a driver, by the one loop. Returns the words done and the values saved. */
 export async function runOnDriver(
   h: DriverHost,
   sentence: string | StepAction[],
   opts: DriverRunOptions = {},
 ): Promise<{ done: string[]; saved: Record<string, string> }> {
+  const actions = typeof sentence === 'string' ? parseSentence(sentence).actions : sentence;
+  const run = await onDriver(h, opts);
+  await runPlan(actions, run.side, opts.state ?? {});
+  return { done: run.done, saved: run.saved };
+}
+
+/** One phrase on a driver, in a line the page's loop runs (a desktop app in a test). */
+export async function phraseOnDriver(
+  h: DriverHost,
+  a: StepAction,
+  opts: DriverRunOptions = {},
+): Promise<unknown> {
+  return (await onDriver(h, opts)).side.phrase(a, opts.state ?? {});
+}
+
+/** The driver's side of the one loop: its phrases, its conditions and what it keeps as it goes. */
+async function onDriver(
+  h: DriverHost,
+  opts: DriverRunOptions,
+): Promise<{ side: LoopSide<DriverState>; done: string[]; saved: Record<string, string> }> {
   const mode = opts.mode ?? 'human';
   const timeout = opts.timeout ?? 5000;
   const T = (v: string | undefined) => (v === undefined ? '' : opts.text ? opts.text(v) : v);
-  const actions = typeof sentence === 'string' ? parseSentence(sentence).actions : sentence;
-  const lexicon = actions.some((a) => a.lex?.query) ? await import('../lexicon/index.ts') : undefined;
-  const st = opts.state ?? {};
+  /** The place the phrase in progress runs in: what a context scoped, what `it` is. */
+  let st: DriverState = opts.state ?? {};
   const done: string[] = [];
   const saved: Record<string, string> = {};
   const ordinals = new Map<string, number>();
@@ -417,7 +439,7 @@ export async function runOnDriver(
     // Button`, which is the same): "it" is the element the step before found. Without this the
     // live runner would act on "it" itself (`click the Button after it` would click B again, where
     // a test run clicks C).
-    if ('it' in t && t === a.target && a.lex?.query && lexicon && hasIt(a.lex.query)) {
+    if ('it' in t && t === a.target && a.lex?.query && hasIt(a.lex.query)) {
       if (!st.prev) throw new PbError('E_INPUT', '"it" has nothing to refer to');
       if (/^(w\d+)?(f\d+)*n\d+$/.test(st.prev))
         throw new PbError(
@@ -429,7 +451,7 @@ export async function runOnDriver(
           },
         );
       const mark = '\u0001it\u0001';
-      const written = lexicon.writeOperand(withIt(a.lex.query, mark) as never);
+      const written = writeOperand(withIt(a.lex.query, mark) as never);
       st.prev = written.split(`"${mark}"`).join(st.prev);
       return st.prev;
     }
@@ -671,59 +693,8 @@ export async function runOnDriver(
       msg: `${said}: it is ${state === 'gone' ? 'closed' : state}`,
     });
   };
-  // Inline ifs, as a test run reads them: the if covers the rest of the line, split by else if and
-  // else; phrases before it always run.
-  let inIf = false;
-  let active = true;
-  let taken = false;
-  const holds = async (c: StepAction): Promise<boolean> => {
-    const cond = c.cond as StepAction | undefined;
-    if (!cond) return false;
-    try {
-      await check({ ...cond, timeout: 0 } as StepAction);
-      return true;
-    } catch (e) {
-      if (
-        (e as PbError).code === 'E_ASSERT' ||
-        (e as PbError).code === 'E_TIMEOUT' ||
-        (e as PbError).code === 'E_NOT_FOUND'
-      )
-        return false;
-      throw e;
-    }
-  };
-  for (const [i, a] of actions.entries()) {
-    if (a.word === 'if' || a.word === 'else') {
-      const elseIf = a.word === 'else' && (a.cond || a.works || a.truth || a.chain);
-      if (a.word === 'if') {
-        inIf = true;
-        active = await holds(a);
-      } else if (elseIf) active = !taken && (await holds(a));
-      else active = !taken;
-      taken ||= active;
-      const said = elseIf ? 'else if' : a.word;
-      recordEvent({ type: 'condition', text: said, holds: active });
-      done.push(`${said}:${active ? 'held' : 'not held'}`);
-      continue;
-    }
-    if (inIf && !active) {
-      done.push(`skipped ${a.word}`);
-      continue;
-    }
-    // A group (what an opener or a condition covers) runs its own phrases in order.
-    if (a.word === 'group') {
-      const r = await runOnDriver(h, a.group ?? [], { ...opts, state: st });
-      done.push(...r.done);
-      Object.assign(saved, r.saved);
-      continue;
-    }
-    // "click X, then accept the Dialog": the answer is set before the click, so the dialog the
-    // click opens is answered the moment it opens (as a test run does).
-    const after = actions[i + 1];
-    if (after?.dialog && !a.dialog && h.kind !== 'desktop') {
-      h.armed = { action: after.dialog!, text: after.value !== undefined ? T(after.value) : undefined };
-      (after as { preArmed?: boolean }).preArmed = true;
-    }
+  /** A phrase of the driver's own: a doer, or one the driver does its own way. */
+  const phrase = async (a: StepAction): Promise<unknown> => {
     // Named under the hood: allowed in human mode, and noted in the run log.
     const hood = mode === 'human' ? underTheHood(a) : undefined;
     if (hood) {
@@ -735,15 +706,128 @@ export async function runOnDriver(
     if (a.net || a.clock || a.passkey || a.browserOp || a.download || a.kept)
       throw new PbError('E_UNSUPPORTED', `"${a.word}" steps run only in a browser`);
     // Accepting, dismissing and answering a Dialog are its answers, done one way.
-    const doing = a.dialog ? 'answer' : a.word;
     const doer = a.dialog ? undefined : doerOf(a);
     if (doer) {
       it = await doer(a, kit);
       done.push(a.level !== undefined ? `log: ${T(a.value)}` : a.word);
-      // return: the sentence stops here and gives its value back.
-      if (a.word === 'return') break;
-      continue;
+      return it;
     }
+    await own(a);
+    done.push(a.word);
+    return undefined;
+  };
+  /** A failure slot on a live session: a soft failure is a line in the run log, a try gives false. */
+  const guard = async (how: IfItFails, fn: () => Promise<unknown>): Promise<Kept> => {
+    try {
+      return { ok: true, value: await fn() };
+    } catch (e) {
+      if (how === 'stop') throw e;
+      recordEvent({
+        type: how === 'soft' ? 'soft-failure' : 'attempt-failed',
+        message: (e as Error).message,
+      });
+      return { ok: false };
+    }
+  };
+  const side: LoopSide<DriverState> = {
+    phrase: (a, c) => {
+      st = c;
+      return phrase(a);
+    },
+    async check(cond, c) {
+      st = c;
+      try {
+        await check({ ...cond, timeout: 0 } as StepAction);
+        return true;
+      } catch (e) {
+        const code = (e as PbError).code;
+        if (code === 'E_ASSERT' || code === 'E_TIMEOUT' || code === 'E_NOT_FOUND') return false;
+        throw e;
+      }
+    },
+    attempt: (a, c) => side.phrase(a, c),
+    truth: (a) => {
+      const v = T(a.value);
+      if (a.truth === 'value' || a.truth === 'resolved') return v !== '';
+      if (a.truth === 'novalue') return v === '';
+      const t = !/^(|false|no|0)$/i.test(v.trim());
+      return a.truth === 'false' ? !t : t;
+    },
+    soft: (err) => recordEvent({ type: 'soft-failure', message: err.message }),
+    decided(a, held) {
+      const said = a.word === 'else' && (a.cond || a.works || a.truth || a.chain) ? 'else if' : a.word;
+      recordEvent({ type: 'condition', text: said, holds: held });
+      done.push(`${said}:${held ? 'held' : 'not held'}`);
+    },
+    passedOver(a, _c, yes) {
+      if (yes) done.push(`skipped ${a.word}`);
+    },
+    enter: (c) => ({ ...c }),
+    leave() {},
+    keep(name, v) {
+      saved[name] = typeof v === 'string' ? v : JSON.stringify(v);
+      opts.save?.(name, saved[name], { word: 'save', saveAs: name } as StepAction);
+    },
+    guard,
+    async eachContext(many, c, rest) {
+      st = c;
+      const each1 = { word: 'in', target: many } as StepAction;
+      await each(each1, { ...many, every: true, plural: false }, (n) =>
+        rest({ ...c, scope: `ref=${n.ref}`, prev: undefined }),
+      );
+    },
+    async repeatEach(a, c, body) {
+      st = c;
+      const e = a.each!;
+      if (e.need === 'no') {
+        recordEvent({ type: 'log', level: 'info', msg: `${e.what}: no ${e.what} runs nothing` });
+        return;
+      }
+      const q = a.lex?.query?.kind === 'thing' ? writeOperand(a.lex.query) : undefined;
+      if (q === undefined)
+        throw new PbError('E_UNSUPPORTED', `repeating for each ${e.what} runs in a test`, {
+          possibleCause: 'this may be because the members are values, which a live session does not hold',
+        });
+      const scoped = st.scope ? `${st.scope} >> ${q}` : q;
+      const nodes = await matchAll(await h.snap(), scoped);
+      if (!nodes.length && e.need === 'every')
+        throw new PbError('E_NOT_FOUND', `for every ${e.what}: there is nothing to repeat for`, {
+          possibleCause: `this may be because "every" needs at least one; "for any ${e.what}" is the form that allows none`,
+        });
+      for (const [k, n] of nodes.entries()) {
+        side.pass(k + 1);
+        await body?.(
+          e.context || e.as
+            ? { ...c, scope: `ref=${n.ref}`, prev: `ref=${n.ref}` }
+            : { ...c, prev: `ref=${n.ref}` },
+        );
+      }
+    },
+    pass: (k) => data.set('$loop', k),
+    inBody: (c) => c,
+    async ahead(a, next) {
+      // "click X, then accept the Dialog": the answer is set before the click, so the dialog the
+      // click opens is answered the moment it opens (as a test run does).
+      if (next.dialog && !a.dialog && h.kind !== 'desktop') {
+        h.armed = { action: next.dialog, text: next.value !== undefined ? T(next.value) : undefined };
+        (next as { preArmed?: boolean }).preArmed = true;
+      }
+      return false;
+    },
+    async after(a) {
+      if (h.armed && !a.dialog) await answerDialog();
+    },
+    times(t) {
+      const n = Number(T(t));
+      if (!Number.isInteger(n) || n < 0) throw new PbError('E_INPUT', `"${t}" is not a number of times`);
+      return n;
+    },
+  };
+  return { side, done, saved };
+
+  /** A phrase the driver does its own way (contexts, switching, outcome verbs, a Dialog, waits, checks). */
+  async function own(a: StepAction): Promise<void> {
+    const doing = a.dialog ? 'answer' : a.word;
     switch (doing) {
       case 'in':
         if (a.contexts) throw new PbError('E_UNSUPPORTED', 'a list of contexts runs only in a browser');
@@ -875,10 +959,7 @@ export async function runOnDriver(
       default:
         throw new PbError('E_UNSUPPORTED', `"${a.word}" steps run only in a browser`);
     }
-    if (h.armed && !a.dialog) await answerDialog();
-    done.push(a.word);
   }
-  return { done, saved };
 
   /**
    * A count check in the locked grammar on a driver (the Rows count is checked here): true when it

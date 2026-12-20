@@ -5,7 +5,7 @@ import type { Operand } from './tree.ts';
 
 // ---------- loops and waits ----------
 
-export interface Limits {
+interface Limits {
   /** A time limit (`or 3 minutes`). */
   ms?: number;
   /** A pass limit (`or 5 times`). */
@@ -32,7 +32,7 @@ export function writeLoopHead(h: LoopHead): string {
   }
 }
 
-export function writeLimits(l?: Limits): string {
+function writeLimits(l?: Limits): string {
   if (!l) return '';
   const parts: string[] = [];
   if (l.ms !== undefined) {

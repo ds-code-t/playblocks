@@ -10,7 +10,7 @@
 import { PbError } from '../registry/index.ts';
 import type { Adapter } from './evaluate.ts';
 
-export const DATA_TYPES = ['Data Table', 'Data Row', 'Data Cell'] as const;
+const DATA_TYPES = ['Data Table', 'Data Row', 'Data Cell'] as const;
 
 const key = (s: string) => s.trim().toLowerCase().replace(/\s+/g, ' ');
 
@@ -36,7 +36,7 @@ export class DataNode {
 }
 
 /** How a container divides into its parts (the whole defines its split). */
-export type DataSplit = (value: unknown) => { value: unknown; header?: string }[];
+type DataSplit = (value: unknown) => { value: unknown; header?: string }[];
 
 const splits = new Map<string, DataSplit>();
 const SHIPPED: Record<string, DataSplit> = {
@@ -77,7 +77,7 @@ export function dataText(v: unknown): string {
 }
 
 /** Every data element of a type inside a value (the value itself as a Data Table when asked). */
-export function dataFind(type: string, root: unknown, within?: DataNode): DataNode[] {
+function dataFind(type: string, root: unknown, within?: DataNode): DataNode[] {
   const t = key(type);
   const tableOf = (v: unknown, parent?: DataNode) => new DataNode('Data Table', v, 0, parent);
   const top = within ?? tableOf(root);

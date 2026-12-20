@@ -2,7 +2,7 @@
 // made of). A file may hold the first list; the second is what only code can say, by name, so the
 // editor lists it read only with where it is written. The loader and the editor read these tables.
 
-export interface ValuePart {
+interface ValuePart {
   id: string;
   label: string;
   kind: 'text' | 'list' | 'csv' | 'number' | 'map-number';
