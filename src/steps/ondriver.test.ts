@@ -327,7 +327,7 @@ test('outcome verbs in an app: expand and collapse a tree item, minimize, maximi
   assert.deepEqual(clicks, ['n6', 'n6', 'n3', 'n2', 'n4']);
   // A thing with no sign of how it opens says so.
   app.open = true;
-  await assert.rejects(run('expand the "Close" Button'), /neither expanded nor collapsed/);
+  await assert.rejects(run('expand the "Close" Button'), /does not say how it is expanded/);
 });
 
 test('close the 1st window of a name clicks that window, not every window of the name', async () => {
@@ -458,7 +458,7 @@ test('a check with a quantity in an app tallies every match, as a page does', as
   await run('ensure any Checkbox is checked');
   await assert.rejects(
     run('ensure no Checkbox is checked'),
-    /no Checkboxes are checked, but it holds for 2 of 3/,
+    /no Checkboxes are checked: it holds for 2 of 3/,
   );
   await run('ensure exactly 2 Checkboxes are checked');
   await assert.rejects(run('ensure the Checkboxes are checked'), /holds for 2 of 3/);

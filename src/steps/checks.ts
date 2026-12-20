@@ -1,0 +1,418 @@
+// The checks: `ensure` and `verify`, one doer for both adapters. A check reads only what the
+// surface says a person sees of an element (`Seen`) and the values the kit resolves, waits by
+// looking again until the claim holds or the step's time runs out, and fails saying what it saw.
+// `verify` fails softly where its definition says so.
+import { type Description, categoryWord } from '../element-types/index.ts';
+import { compareStated, textMatches } from '../lexicon/index.ts';
+import { PbError } from '../registry/index.ts';
+import { forUse } from '../template/index.ts';
+import { type DoKit, defineDoer } from './doers.ts';
+import { listOf, type StepAction, type Target, writeAction, writeTarget } from './grammar.ts';
+import { carriesTag, stepEngine, wordFormsOf } from './core.ts';
+import type { Seen, Surface } from './surface.ts';
+import { isMany, quantityHolds } from './tally.ts';
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+/** How long a check waits between looks. */
+const GAP = 100;
+
+/** A failure a check gives: an assertion, or time running out on one. */
+function asserted(e: unknown): boolean {
+  const code = (e as PbError).code;
+  return code === 'E_ASSERT' || code === 'E_TIMEOUT' || !!(e as { matcherResult?: unknown }).matcherResult;
+}
+
+/** A check: it holds, or it fails (softly where its word says so: `false` is then its value). */
+async function check(a: StepAction, k: DoKit): Promise<unknown> {
+  try {
+    await claim(a, k);
+    return undefined;
+  } catch (e) {
+    if (asserted(e) && k.failSoftly(a, e as Error)) return false;
+    throw e;
+  }
+}
+defineDoer('ensure', check);
+defineDoer('verify', check);
+
+/** Look until a test holds or the time runs out; true when it held. */
+export async function lookUntil(k: DoKit, test: () => Promise<boolean>): Promise<boolean> {
+  const end = Date.now() + k.timeout;
+  for (;;) {
+    if (await test()) return true;
+    if (Date.now() >= end) return false;
+    await sleep(Math.min(GAP, Math.max(0, end - Date.now())));
+  }
+}
+
+/**
+ * Is a check about whether the thing is there or showing, where a missing thing is an answer: a
+ * word of the grammar's presence group (a state, or `exists`), or a check of how many.
+ */
+function aboutPresence(expect: string | undefined): boolean {
+  return (
+    !!expect &&
+    (expect === 'none' ||
+      expect === 'count' ||
+      carriesTag('state', expect, 'presence') ||
+      carriesTag('claimverb', expect, 'presence'))
+  );
+}
+
+/** A comparing word in the form a person reads after "expected it to" (`be`, `contain`, `start with`), the grammar's own. */
+function heldWord(word: string): string {
+  return word === 'is' ? 'be' : (wordFormsOf(stepEngine().compiled).get(word)?.many ?? word);
+}
+
+async function claim(a: StepAction, k: DoKit): Promise<void> {
+  const not = !!a.not;
+  const v = a.value !== undefined ? k.text(a.value) : undefined;
+  if (a.chain) return chain(a, k);
+  if (a.tense) {
+    if (!k.past) throw new PbError('E_UNSUPPORTED', `"${writeAction(a)}" looks back in a browser's timeline`);
+    return k.past(a);
+  }
+  switch (a.expect) {
+    case 'compare':
+      return compare(a, k);
+    case 'resolved': {
+      // Every template written in the text is filled: only templates from the reading count, never
+      // braces that came inside a value.
+      const unfilled = k.unfilled(a.subject ?? '');
+      if (!unfilled.length === not)
+        throw new PbError(
+          'E_ASSERT',
+          not
+            ? `"${a.subject}" is resolved`
+            : `${unfilled.join(', ')} ${unfilled.length > 1 ? 'are' : 'is'} not filled`,
+        );
+      return;
+    }
+    case 'title':
+    case 'url': {
+      const s = k.surface;
+      let have = '';
+      const ok = await lookUntil(k, async () => {
+        const w = await s.where();
+        have = a.expect === 'title' ? w.title : w.url;
+        return compareStated(a.op ?? 'is', have, v ?? '', { adverb: a.compare }) !== not;
+      });
+      if (!ok) throw new PbError('E_ASSERT', `the ${a.expect} is "${have}"`);
+      return;
+    }
+    case 'dialog': {
+      const s = k.surface;
+      const read = s.page?.dialog;
+      if (!read) throw new PbError('E_UNSUPPORTED', 'dialog checks run only in a browser');
+      let have = '';
+      const ok = await lookUntil(k, async () => {
+        have = read() ?? '';
+        return compareStated(a.op === 'contains' ? 'contains' : 'is', have, v ?? '') !== not;
+      });
+      if (!ok) throw new PbError('E_ASSERT', `the last dialog said "${have}"`);
+      return;
+    }
+    case 'count': {
+      const s = k.surface;
+      let n = 0;
+      const ok = await lookUntil(k, async () => {
+        n = (await s.now(a, a.target!)).length;
+        return compareStated(a.op ?? 'is', n, Number(v), { numeric: true }) !== not;
+      });
+      if (!ok)
+        throw new PbError('E_ASSERT', `${writeTarget(a.target!)}: there are ${n}, not ${a.op ?? 'is'} ${v}`);
+      return;
+    }
+    case 'none': {
+      const s = k.surface;
+      let n = 0;
+      const ok = await lookUntil(k, async () => {
+        n = 0;
+        for (const hit of await s.now(a, a.target!, 'full'))
+          if (await (await s.seen(hit))?.state('visible').catch(() => false)) n++;
+        return n === 0;
+      });
+      if (!ok) throw new PbError('E_ASSERT', `${writeTarget(a.target!)}: ${n} still there`);
+      return;
+    }
+  }
+  const t = a.target!;
+  if (!('it' in t) && !listOf(t) && isMany(t as Description)) return tally(a, t as Description, v, k);
+  return one(a, t, v, k);
+}
+
+/** `ensure A and B`, `ensure A or B`: each a condition, looked at again until the chain holds. */
+async function chain(a: StepAction, k: DoKit): Promise<void> {
+  const ch = a.chain!;
+  let seen: boolean[] = [];
+  const ok = await lookUntil(k, async () => {
+    seen = [];
+    for (const item of ch.items) seen.push(await k.holds({ word: a.word, ...item } as StepAction));
+    return ch.by === 'or' ? seen.some(Boolean) : seen.every(Boolean);
+  });
+  if (ok) return;
+  const text = writeAction(a).replace(/^\S+\s+/, '');
+  const failed = ch.items.filter((_x, i) => !seen[i]).length;
+  throw new PbError(
+    'E_ASSERT',
+    `${text}: ${ch.by === 'or' ? 'none of them held' : `${failed} of ${ch.items.length} did not hold`} after ${k.timeout} ms`,
+  );
+}
+
+/** Two values compared (`"{{total}}" is greater than 5`), or one with a list of them. */
+function compare(a: StepAction, k: DoKit): void {
+  const left = forUse(k.value(a.subject ?? ''));
+  const right = forUse(k.value(a.value ?? ''));
+  // The order and length words say for themselves what they compare.
+  const numeric =
+    (a.numbers?.includes('value') ?? false) || (typeof left === 'number' && typeof right === 'number');
+  if (numeric && (Number.isNaN(Number(left)) || Number.isNaN(Number(right))))
+    throw new PbError(
+      'E_INPUT',
+      `cannot compare as numbers: ${JSON.stringify(left)} and ${JSON.stringify(right)}`,
+    );
+  // A list of values (5 is greater than (6, 5, or 4)): each compared, joined by and or or.
+  const rights = a.valueList ? a.valueList.values.map((x) => forUse(k.value(x))) : [right];
+  const each = rights.map((r) =>
+    compareStated(a.op ?? 'is', left, r, { adverb: a.compare, numeric, margin: a.margin }),
+  );
+  const ok = a.valueList?.by === 'or' ? each.some(Boolean) : each.every(Boolean);
+  if (ok !== !!a.not) return;
+  const shown = a.valueList
+    ? `(${rights.map((r) => JSON.stringify(r)).join(a.valueList.by === 'or' ? ', or ' : ', and ')})`
+    : JSON.stringify(right);
+  throw new PbError('E_ASSERT', `${JSON.stringify(left)} ${a.not ? 'not ' : ''}${a.op ?? 'is'} ${shown}`);
+}
+
+/** The type a claim's thing names, for a type's own way of telling a state. */
+function typeOf(t: Target): string | undefined {
+  return 'it' in t || listOf(t) ? undefined : (t as Description).category;
+}
+
+/** Does what a person sees of an element hold the claim (before `not`)? */
+async function holdsOn(seen: Seen, a: StepAction, v: string | undefined, type?: string): Promise<boolean> {
+  const adverb = a.compare;
+  switch (a.expect) {
+    case 'exists':
+      return true;
+    case 'contains':
+      return compareStated(
+        'contains',
+        seen.held?.trim() ?? seen.text,
+        (seen.held !== undefined ? v?.trim() : v) ?? '',
+        {
+          adverb,
+        },
+      );
+    case 'text':
+      return compareStated(
+        a.op ?? 'is',
+        seen.held?.trim() ?? seen.text,
+        (seen.held !== undefined ? v?.trim() : v) ?? '',
+        {
+          adverb,
+        },
+      );
+    case 'value':
+      return compareStated('is', seen.value ?? '', v ?? '', { adverb });
+    // is "x": a field's value, a dropdown's chosen options, else its text.
+    case 'shows':
+      return compareStated('is', (seen.held ?? seen.text).trim(), (v ?? '').trim(), { adverb });
+    case 'attribute': {
+      // The markup's attribute: a starting value, not what a person sees now.
+      const have = await seen.attribute(a.attr ?? '');
+      return have !== null && (v === undefined || textMatches(have, v, adverb ?? 'precisely'));
+    }
+    case 'marker': {
+      const m = await seen.markers(a.marker ?? 'error');
+      return v !== undefined
+        ? m.words.some((w) => textMatches(w, v, adverb) || w.includes(v))
+        : m.words.length > 0 || m.invalid;
+    }
+    case 'options': {
+      // A dropdown's options: at least these, in any order, or exactly these, in this order.
+      const want = a.values ?? [];
+      const have = await seen.options();
+      return a.exactOptions
+        ? have.length === want.length && want.every((w, i) => textMatches(have[i], w, adverb))
+        : want.every((w) => have.some((h) => textMatches(h, w, adverb)));
+    }
+    default:
+      return seen.state(a.expect!, type);
+  }
+}
+
+/** What a person sees of it, in a few words, for a failure. */
+function said(seen: Seen): string {
+  return seen.held !== undefined ? `it holds "${seen.held}"` : `it shows "${seen.text.trim().slice(0, 80)}"`;
+}
+
+/** A claim about one element: looked at again until it holds; a missing one fails saying so. */
+async function one(a: StepAction, t: Target, v: string | undefined, k: DoKit): Promise<void> {
+  const s = k.surface;
+  const not = !!a.not;
+  // `invisible` and `hidden` look for what is present but not shown, so they look in full.
+  const mode = a.expect === 'invisible' || a.expect === 'hidden' ? 'full' : k.mode;
+  const presence = aboutPresence(a.expect);
+  const type = typeOf(t);
+  const values = a.expect === 'options' ? (a.values ?? []).map((x) => k.text(x)) : undefined;
+  const asked = values ? { ...a, values } : a;
+  let last: Seen | undefined;
+  let found = false;
+  const ok = await lookUntil(k, async () => {
+    const [hit] = await s.now(a, t, mode);
+    const seen = hit ? await s.seen(hit) : undefined;
+    if (!seen) {
+      last = undefined;
+      // Nothing there: an answer for a check of whether it is there (it is not), else looked for again.
+      return presence && not;
+    }
+    found = true;
+    last = seen;
+    return (await holdsOn(seen, asked, v, type)) !== not;
+  });
+  if (ok) return;
+  if (!found && !presence) throw await missing(a, t, s, k);
+  const showing = a.expect === 'visible' || a.expect === 'displayed';
+  // What it has, said beside what was expected: a dropdown's options, why it is not shown.
+  const extra =
+    a.expect === 'options'
+      ? `it has ${JSON.stringify(await last?.options().catch(() => []))}`
+      : showing && !not
+        ? await last?.why()
+        : undefined;
+  throw failure(asked, t, v, last, extra);
+}
+
+/** The failure of a claim about one element, saying what it saw. */
+function failure(
+  a: StepAction,
+  t: Target,
+  v: string | undefined,
+  seen: Seen | undefined,
+  why?: string,
+): PbError {
+  const not = !!a.not;
+  const what = writeTarget(t);
+  const vs = JSON.stringify(v);
+  switch (a.expect) {
+    case 'contains':
+    case 'text':
+      if (seen?.held !== undefined)
+        return new PbError(
+          'E_ASSERT',
+          `${what} holds ${JSON.stringify(seen.held)}; expected it ${not ? 'not ' : ''}to ${heldWord(a.expect === 'contains' ? 'contains' : (a.op ?? 'is'))} ${vs}`,
+          {
+            possibleCause:
+              'this may be because a comparison reads what the element holds (what is typed in a field, the option chosen in a dropdown); its label is read by the name in front of the type, or by "labelled"',
+          },
+        );
+      break;
+    case 'shows':
+      return new PbError(
+        'E_ASSERT',
+        `${what} is ${JSON.stringify((seen?.held ?? seen?.text ?? '').trim())}${not ? '' : `, not ${vs}`}`,
+      );
+    case 'attribute':
+      return new PbError(
+        'E_ASSERT',
+        `${what} does not have the ${a.attr} attribute${v !== undefined ? ` ${vs}` : ''}${not ? ' (expected none)' : ''}`,
+        {
+          possibleCause:
+            a.attr === 'value' || a.attr === 'checked'
+              ? `this may be because the ${a.attr} attribute is only the starting value, not what a person sees now ("has value" or "is checked" reads that)`
+              : undefined,
+        },
+      );
+    case 'marker': {
+      const kind = a.marker ?? 'error';
+      return new PbError(
+        'E_ASSERT',
+        `${what} ${not ? 'has' : 'has no'} ${kind}${v !== undefined ? ` ${vs}` : ''}`,
+        {
+          possibleCause: `this may be because no marker is linked by aria-errormessage or aria-describedby or drawn next to the field, or this app's markers look different (an element type named ${kind === 'error' ? 'Error' : kind === 'warning' ? 'Warning' : 'Info'} sets how they look)`,
+        },
+      );
+    }
+    case 'options':
+      return new PbError(
+        'E_ASSERT',
+        `${what} ${not ? 'has' : 'does not have'} ${a.exactOptions ? 'exactly ' : ''}the options ${JSON.stringify(a.values)}${why ? `; ${why}` : ''}`,
+        {
+          possibleCause: a.exactOptions
+            ? 'this may be because "exactly" also requires no other options and the same order'
+            : undefined,
+        },
+      );
+    case 'value':
+    case 'exists':
+      break;
+    default:
+      return new PbError(
+        'E_ASSERT',
+        `${what} is ${not ? '' : 'not '}${a.expect}${why ? `: ${why}` : ''}`,
+        seen ? undefined : { possibleCause: 'it may not be on the page' },
+      );
+  }
+  return new PbError(
+    'E_ASSERT',
+    `expected ${writeAction(a)}${seen ? `, but ${said(seen)}` : ', but nothing matches it'}`,
+  );
+}
+
+/** Nothing a claim names is there: say so, never with another element's state. */
+async function missing(a: StepAction, t: Target, s: Surface, k: DoKit): Promise<PbError> {
+  // `it` is the element the step before acted on: never found again by position or likeness.
+  if ('it' in t)
+    return new PbError('E_STALE_REF', `${writeAction(a)}: it was removed`, {
+      possibleCause:
+        'this may be because the page removed or redrew it, and neither its ids nor the texts of its row point to an element now; a step that names it again finds it fresh',
+    });
+  const d = t as Description;
+  // In human mode, a name only a screen reader hears names nothing.
+  const hiddenName = k.mode === 'human' && (await s.now(a, t, 'full').catch(() => [])).length > 0;
+  return new PbError(
+    'E_NOT_FOUND',
+    `${writeAction(a)}: no ${d.category ?? 'element'}${d.text !== undefined ? ` is called "${d.text}"` : ' was found'}${
+      hiddenName ? ' that a person can see (the name is only under the hood)' : ''
+    }`,
+    {
+      possibleCause: hiddenName
+        ? 'this may be because the name is only an aria-label or another hidden name; in human mode only what a person can see names a thing (step out of human mode for this phrase, or name it by what shows)'
+        : 'this may be because nothing on the page matches the description yet',
+    },
+  );
+}
+
+/** A claim about several elements (`every Checkbox is checked`): each told, tallied by the one rule. */
+async function tally(a: StepAction, d: Description, v: string | undefined, k: DoKit): Promise<void> {
+  const s = k.surface;
+  const not = !!a.not;
+  let n = 0;
+  let ok = 0;
+  const held = await lookUntil(k, async () => {
+    const hits = await s.now(a, d);
+    n = hits.length;
+    ok = 0;
+    for (const hit of hits) {
+      const seen = await s.seen(hit);
+      if (seen && (await holdsOn(seen, a, v, d.category)) !== not) ok++;
+    }
+    // every needs something to check: a page that has not drawn its checkboxes yet must not pass
+    // "every Checkbox is checked".
+    return quantityHolds(d, n, ok);
+  });
+  if (held) return;
+  const kind = categoryWord(d.category ?? '')?.singular ?? 'element';
+  throw new PbError(
+    'E_ASSERT',
+    d.every && n === 0
+      ? `${writeAction(a)}: no ${kind} was found, and every needs at least one`
+      : `${writeAction(a)}: it holds for ${ok} of ${n} ${d.category ?? 'elements'}`,
+    d.every && n === 0
+      ? {
+          possibleCause: `this may be because the check needs at least one; when none is fine, the check is what must not be there (ensure no ${kind} is not ...)`,
+        }
+      : undefined,
+  );
+}

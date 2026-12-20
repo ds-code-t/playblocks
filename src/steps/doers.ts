@@ -12,6 +12,16 @@ export interface DoKit {
   readonly surface: Surface;
   /** Human mode (what a person can do) or full access. */
   readonly mode: 'human' | 'full';
+  /** How long the phrase waits and looks (ms). */
+  readonly timeout: number;
+  /** Whether a failure of this phrase is soft here (its word's definition), and if so record it. */
+  failSoftly(a: StepAction, err: Error): boolean;
+  /** Does a condition hold now (the one rule of the loop, on this surface)? */
+  holds(a: StepAction): Promise<boolean>;
+  /** The templates a text leaves unfilled. */
+  unfilled(v: string): string[];
+  /** A past or new check (`was visible`, `has appeared`), where the surface keeps a timeline. */
+  past?(a: StepAction): Promise<void>;
   /** A value as written, resolved where the phrase uses it; `how` says what it leaves as (typed, selected). */
   text(v: string | undefined, how?: string): string;
   /** A value as written, resolved to what it holds (text, a number, a map, a list). */
@@ -60,16 +70,21 @@ export function testSide(k: DoKit, word: string, what: string): TestSide {
 /** How one word is done; what it gives back is `it` for the phrase after it. */
 type Doer = (a: StepAction, k: DoKit) => Promise<unknown>;
 
-const doers = new Map<string, Doer>();
+const doers = new Map<string, { d: Doer; takes?: (a: StepAction) => boolean }>();
 
-/** How a word is done, keyed by the word's key; a key the grammar lacks fails at once. */
-export function defineDoer(key: string, d: Doer): void {
-  doers.set(word(key), d);
+/**
+ * How a word is done, keyed by the word's key; a key the grammar lacks fails at once. `takes` says
+ * what of the word the doer does where the word has several things it acts on (`close` an element
+ * here; a browser, a tab or an app is the side's own).
+ */
+export function defineDoer(key: string, d: Doer, takes?: (a: StepAction) => boolean): void {
+  doers.set(word(key), { d, ...(takes ? { takes } : {}) });
 }
 
-/** The doer of a phrase's word, if it has one. */
+/** The doer of a phrase's word, if it has one for what the phrase acts on. */
 export function doerOf(a: StepAction): Doer | undefined {
-  return doers.get(a.word);
+  const x = doers.get(a.word);
+  return x && (!x.takes || x.takes(a)) ? x.d : undefined;
 }
 
 /** The words that have a doer, for the test that holds binders and doers in step. */

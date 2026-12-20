@@ -20,12 +20,42 @@ export interface Look {
   text?: string;
 }
 
+/**
+ * What a person sees of an element now, as a claim reads it: its text, what it holds, its states
+ * and the rest. Each adapter reads it its own way; a check reads only this.
+ */
+export interface Seen {
+  tag: string;
+  /** What a person reads of it: its rendered text. */
+  text: string;
+  /** What it holds when it holds a value of its own: what is typed in a field, the options chosen in a dropdown. */
+  held?: string;
+  /** Its value as the app has it (a field's typed value). */
+  value?: string;
+  /** A disclosure's state: open (true) or shut (false); undefined when it is none. */
+  expanded?: boolean;
+  /** The app's own window: nothing above it is a window (a desktop's). */
+  top?: boolean;
+  /** Why a person cannot see it, in a few words, when that is known (covered, too faint to read). */
+  why(): Promise<string | undefined>;
+  /** A state, by the type's own way, the project's or the state table; one nothing says how to tell is an error. */
+  state(word: string, type?: string): Promise<boolean>;
+  /** An attribute of its markup (a starting value, not what a person sees now). */
+  attribute(name: string): Promise<string | null>;
+  /** A dropdown's options, by their words. */
+  options(): Promise<string[]>;
+  /** The words of the markers attached to it (an error, a warning, a note), and whether it says it is invalid. */
+  markers(kind: 'error' | 'warning' | 'info'): Promise<{ words: string[]; invalid: boolean }>;
+}
+
 /** A browser's own controls: going to an address, back, forward, reloading. */
 export interface PageControls {
   goto(url: string): Promise<unknown>;
   back(): Promise<unknown>;
   forward(): Promise<unknown>;
   reload(): Promise<unknown>;
+  /** The last page dialog's message, where the browser keeps it. */
+  dialog?(): string | undefined;
 }
 
 /**
@@ -46,6 +76,21 @@ export interface Surface<H = unknown> {
   each(a: StepAction, thing: Target, visit: (hit: H) => Promise<unknown>): Promise<void>;
   /** How many elements a thing names now. */
   count(a: StepAction, thing: Target): Promise<number>;
+  /**
+   * The elements a thing names now, without waiting or revealing (none is an answer); hidden ones
+   * too in `full`. The first is `it` for the phrase after.
+   */
+  now(a: StepAction, thing: Target, mode?: 'human' | 'full'): Promise<H[]>;
+  /** What a person sees of an element now; undefined when it is gone. */
+  seen(hit: H): Promise<Seen | undefined>;
+  /** The first element inside one that a query names (a disclosure's summary, a Close Button). */
+  inside(hit: H, q: string): Promise<H | undefined>;
+  /** Ask an element to do something its own way, by a script in the page; only a surface with scripts in the page has it. */
+  own?(hit: H, how: 'show' | 'close'): Promise<void>;
+  /** The address and the title now. */
+  where(): Promise<{ url: string; title: string }>;
+  /** Whether an element is one of these types (the first that it is), as the types are found. */
+  isA(hit: H, types: readonly string[]): Promise<string | undefined>;
   /** Give one gesture at an element, or where the focus is (no element). */
   input(at: H | undefined, g: Gesture): Promise<void>;
   /**
@@ -74,4 +119,12 @@ export function pageControls(s: Surface, word: string): PageControls {
         'the step may be running in an app, not a browser ("switch to the 1st Browser" moves to one)',
     },
   );
+}
+
+/** A state that neither a type, a profile, the project nor the state table says how to tell. */
+export function noWayToTell(state: string): PbError {
+  return new PbError('E_INPUT', `nothing says how "${state}" shows`, {
+    possibleCause:
+      'this may be because the state is a word of the project with no meaning yet: give it one in the grammar file (meanings: { "state:<word>": { "shows": "<selector or query>" } }), or say how the type shows it in its states part',
+  });
 }

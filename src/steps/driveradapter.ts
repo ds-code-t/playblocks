@@ -3,9 +3,10 @@
 import { type Driver, type Gesture, gestureKind } from '../driver/index.ts';
 import { recordEvent } from '../records/index.ts';
 import { PbError } from '../registry/index.ts';
-import type { Snapshot, SNode } from '../snapshot/index.ts';
+import { getCategory } from '../element-types/index.ts';
+import { MARKER_TYPE, markersIn, type Snapshot, type SNode, stateOk } from '../snapshot/index.ts';
 import type { StepAction, Target } from './grammar.ts';
-import type { PageControls, Surface } from './surface.ts';
+import type { PageControls, Seen, Surface } from './surface.ts';
 
 /** What the adapter needs of the host a sentence runs on. */
 interface DriverSide {
@@ -30,6 +31,14 @@ interface Finding {
   count(a: StepAction, thing: Target): Promise<number>;
   /** The context's element (`in the "Notes" Textbox, …`), if any. */
   root(): Promise<SNode | undefined>;
+  /** The elements a thing names in a fresh snapshot, in the mode given. */
+  now(a: StepAction, thing: Target, mode?: 'human' | 'full'): Promise<SNode[]>;
+  /** The same element in a fresh snapshot, and that snapshot; undefined when it is gone. */
+  again(n: SNode): Promise<{ snap: Snapshot; node: SNode } | undefined>;
+  /** The first element inside one that a query names. */
+  inside(n: SNode, q: string): Promise<SNode | undefined>;
+  /** Whether an element is one of these types (the first that it is), in a fresh snapshot. */
+  isA(n: SNode, types: readonly string[]): Promise<string | undefined>;
 }
 
 /** The roles of an element a person types in. */
@@ -50,6 +59,17 @@ export function driverSurface(h: DriverSide, finding: Finding): Surface<SNode> {
     frame: () => h.snap(),
     each: finding.each,
     count: finding.count,
+    now: finding.now,
+    async seen(n) {
+      const got = await finding.again(n);
+      return got && seenOf(got.snap, got.node);
+    },
+    inside: finding.inside,
+    isA: finding.isA,
+    async where() {
+      const meta = (await h.snap()).file.meta;
+      return { url: String(meta?.url ?? ''), title: String(meta?.title ?? '') };
+    },
     async input(at, g) {
       // A disabled element takes no input: it is waited for, as Playwright waits on a page, rather
       // than a press reported that did nothing (the form behind an open message box is disabled).
@@ -82,6 +102,32 @@ export function driverSurface(h: DriverSide, finding: Finding): Surface<SNode> {
       return n && TAKES_TEXT.has(n.role) ? n : undefined;
     },
     ...(controls ? { page: controls } : {}),
+  };
+}
+
+/** What a person sees of an element, as the snapshot has it. */
+function seenOf(snap: Snapshot, n: SNode): Seen {
+  const field = TAKES_TEXT.has(n.role);
+  return {
+    tag: n.tag,
+    // A text field's text is what is typed in it.
+    text: (n.text || (field ? (n.value ?? '') : '')).trim(),
+    ...(field ? { held: n.value ?? '' } : {}),
+    ...(n.value !== undefined ? { value: n.value } : {}),
+    ...(n.states.includes('expanded')
+      ? { expanded: true }
+      : n.states.includes('collapsed')
+        ? { expanded: false }
+        : {}),
+    top: !snap.ancestors(n).some((x) => x.role === 'window'),
+    why: async () => n.why,
+    state: async (word) => stateOk(n, word),
+    attribute: async (name) => n.el.getAttribute(name),
+    options: async () =>
+      snap.nodes
+        .filter((o) => o.role === 'option' && snap.ancestors(o).includes(n))
+        .map((o) => o.name || o.text),
+    markers: async (kind) => markersIn(snap, n, kind, getCategory(MARKER_TYPE[kind])?.css),
   };
 }
 

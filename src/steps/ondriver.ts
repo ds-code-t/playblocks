@@ -13,6 +13,8 @@ import './page.ts';
 import './fields.ts';
 import './flow.ts';
 import './values.ts';
+import './checks.ts';
+import './outcomeverbs.ts';
 import { PbError } from '../registry/index.ts';
 import { categoryList, type Description, getCategory } from '../element-types/index.ts';
 import {
@@ -20,14 +22,11 @@ import {
   evidence,
   evidenceLine,
   identityOf,
-  MARKER_TYPE,
-  markersIn,
   mergeRecords,
   query,
   queryOne,
   replay,
   type RevealAction,
-  stateOk,
   revealText,
   Snapshot,
   type SnapshotFile,
@@ -54,16 +53,16 @@ export const trusted = () => {
   const set = currentSettings().identity as Partial<{ rows: number; spots: number }> | undefined;
   return { trusted: trustedKeys(IDENTITY_KEYS), rows: set?.rows ?? 3000, spots: set?.spots ?? 60 };
 };
-import { formatDescription, textMatches } from '../element-types/index.ts';
-import { parseSentence, type StepAction, type Target, underTheHood, writeAction } from './grammar.ts';
-import { compareStated, writeOperand } from '../lexicon/index.ts';
+import { formatDescription } from '../element-types/index.ts';
+import { parseSentence, type StepAction, type Target, underTheHood, word } from './grammar.ts';
+import { definitionOf, writeOperand } from '../lexicon/index.ts';
 import { IDENTITY_KEYS } from '../snapshot/index.ts';
 import { recordEvent } from '../records/index.ts';
 import { data } from '../data/index.ts';
-import { isMany, quantityHolds } from './tally.ts';
+import { references } from '../template/index.ts';
 import { hasPicture } from './pagequery.ts';
 import { loadSelectorFiles } from './session.ts';
-import { type Kept, type LoopSide, runPlan } from './loop.ts';
+import { holds, type Kept, type LoopSide, runPlan } from './loop.ts';
 import type { IfItFails } from './modes.ts';
 
 /** What a sentence needs from where it runs: a driver, fresh snapshots, and a way to give input. */
@@ -363,6 +362,12 @@ export function revealWords(snap: Snapshot, s: RevealAction): string {
 const usesEnabled = (g: Gesture) =>
   !('focus' in g || 'scroll' in g || ('pointer' in g && g.pointer === 'move'));
 
+/** Whether a check word fails softly (its definition's say; `verify` when nothing says). */
+function softly(w: string): boolean {
+  const d = definitionOf('acting', w);
+  return d ? d.def.soft : w === 'verify';
+}
+
 /** A host over a bare driver (tests, scripts): snapshots kept in memory, input given straight away. */
 export function driverHost(driver: Driver, cwd = process.cwd(), page?: Page): DriverHost {
   const h: DriverHost = {
@@ -518,9 +523,55 @@ async function onDriver(
     }
     await visit(await target(q));
   };
+  /** What each element was found by (its description and place among the matches), to find it again. */
+  const foundBy = new WeakMap<SNode, { q: string; i: number }>();
   const surface = driverSurface(h, {
-    each,
+    each: (a, thing, visit) =>
+      each(a, thing, (n) => {
+        if (!foundBy.has(n) && st.prev) foundBy.set(n, { q: st.prev, i: 0 });
+        return visit(n);
+      }),
     count: async (a, thing) => query(await h.snap(), desc(a, thing), { mode }).length,
+    async now(a, thing, m = mode) {
+      const q = desc(a, thing);
+      const all = await matchAll(await h.snap(), q, m);
+      const o = ordinals.get(q);
+      const nodes =
+        o === undefined ? all : [o === -1 ? all.at(-1) : all[o - 1]].filter((n): n is SNode => !!n);
+      for (const [i, n] of nodes.entries()) foundBy.set(n, { q, i: o === undefined ? i : all.indexOf(n) });
+      return nodes;
+    },
+    async again(n) {
+      const f = foundBy.get(n);
+      const snap = await h.snap();
+      if (!f) return snap.byRef.has(n.ref) ? { snap, node: snap.node(n.ref) } : undefined;
+      const node = (await matchAll(snap, f.q, 'full'))[f.i];
+      if (node) foundBy.set(node, f);
+      return node && { snap, node };
+    },
+    async isA(n, types) {
+      const f = foundBy.get(n);
+      const snap = await h.snap();
+      const node = f ? (await matchAll(snap, f.q, 'full'))[f.i] : snap.byRef.get(n.ref);
+      if (!node) return undefined;
+      for (const type of types) {
+        const all = formatDescription({
+          category: type,
+          states: [],
+          context: [],
+          exact: false,
+          every: true,
+        } as Description);
+        if ((await matchAll(snap, all, 'full')).includes(node)) return type;
+      }
+      return undefined;
+    },
+    async inside(n, q) {
+      const f = foundBy.get(n);
+      const snap = await h.snap();
+      const hit = query(snap, `${f ? f.q : `ref=${n.ref}`} >> ${q}`, { mode: 'full' })[0];
+      return hit && snap.node(hit.ref);
+    },
     ready: (n, g) => (usesEnabled(g) ? enabled(n, st.prev ?? n.ref) : Promise.resolve(n)),
     root: async () => (st.scope ? target(st.scope) : undefined),
   });
@@ -529,6 +580,15 @@ async function onDriver(
   const kit: DoKit = {
     surface,
     mode,
+    timeout,
+    failSoftly(a, err) {
+      if (!softly(a.word)) return false;
+      recordEvent({ type: 'soft-failure', message: err.message });
+      opts.log?.(`soft failure: ${err.message}`);
+      return true;
+    },
+    holds: (a) => holds(a, side, st),
+    unfilled: (v) => references(T(v)).map((r) => `{{${r.raw}}}`),
     text: T,
     value: T,
     path: (p) => resolve(h.cwd, p),
@@ -564,134 +624,8 @@ async function onDriver(
     }
     return n;
   };
-  const until = async (what: string, ok: () => Promise<boolean>, seen?: () => string | undefined) => {
-    const end = Date.now() + timeout;
-    for (;;) {
-      if (await ok()) return;
-      if (Date.now() > end) {
-        // Say what was there, not only what was expected.
-        const got = seen?.();
-        throw new PbError('E_ASSERT', got ? `${what}, but ${got}` : what);
-      }
-      await sleep(200);
-    }
-  };
   const key = (k: string) => {
     return surface.input(undefined, { keys: k });
-  };
-  /**
-   * An outcome verb on an element (open, close, expand, collapse, minimize, maximize) in an app or
-   * a driver session: the same rules as on a page (run.ts outcomeVerb), on the snapshot's signs. A
-   * disclosure (expanded or collapsed) is clicked open or shut; a window's Minimize, Maximize or
-   * Close button inside it is clicked. Then the step waits for the verb's state and fails clearly
-   * when it never comes (desktop outcome verbs).
-   */
-  const outcome = async (a: StepAction) => {
-    const q = desc(a);
-    const said = writeAction(a);
-    const n = await target(q);
-    // The session's own window (nothing above it is a window). Closing it is done when that
-    // window is gone, not when its title changes: Notepad renames itself and asks to save.
-    const seenSnap = h.last;
-    const closingTop =
-      !!seenSnap &&
-      seenSnap.byRef.get(n.ref) === n &&
-      !seenSnap.ancestors(n).some((a) => a.role === 'window');
-    const opens = a.word === 'open' || a.word === 'expand';
-    // Dismissing a thing that is no Dialog closes it.
-    const shuts = a.word === 'close' || a.word === 'dismiss' || a.word === 'collapse';
-    const fresh = async () => (await matchAll(await h.snap(), q, 'full'))[0];
-    const click = (at: SNode) => surface.input(at, { pointer: 'press' });
-    const disclosure = n.states.includes('expanded') || n.states.includes('collapsed');
-    if ((opens || shuts) && disclosure) {
-      const state = opens ? 'expanded' : 'collapsed';
-      if (!n.states.includes(state)) await click(n);
-      await until(
-        `${said}: it did not become ${state}`,
-        async () => !!(await fresh())?.states.includes(state),
-      );
-      recordEvent({
-        type: 'log',
-        level: 'info',
-        msg: `${said}: it is ${state}`,
-      });
-      return;
-    }
-    if (a.word === 'open')
-      throw new PbError('E_INPUT', `${said}: it does not say how it is opened`, {
-        possibleCause:
-          'this may be because it is neither expanded nor collapsed (a tree item, a combo box); click what opens it, or give its type an open verb in its definition',
-      });
-    if (a.word === 'expand' || a.word === 'collapse')
-      throw new PbError('E_INPUT', `${said}: it is neither expanded nor collapsed`, {
-        possibleCause: `this may be because it ${a.word}s another way; give its type a ${a.word} verb in its definition`,
-      });
-    // A window: its own button (a title bar's Minimize, Maximize or Close).
-    const state = shuts ? 'gone' : a.word === 'minimize' ? 'minimized' : 'maximized';
-    if (state !== 'gone' && n.states.includes(state)) {
-      recordEvent({
-        type: 'log',
-        level: 'info',
-        msg: `${said}: it is already ${state}`,
-      });
-      return;
-    }
-    const name = shuts ? 'Close' : a.word === 'minimize' ? 'Minimize' : 'Maximize';
-    const snapNow = await h.snap();
-    const btns = query(snapNow, `${q} >> the "${name}" Button`, {
-      mode: 'full',
-    });
-    if (!btns.length)
-      throw new PbError('E_NOT_FOUND', `${said}: no ${name} button in it`, {
-        possibleCause: `this may be because it ${a.word}s another way (give its type a ${a.word} verb in its definition, or click the button meant)`,
-      });
-    await click(snapNow.node(btns[0]!.ref));
-    await until(
-      `${said}: it did not become ${state === 'gone' ? 'closed' : state}`,
-      async () => {
-        if (state === 'gone') {
-          // One snapshot: the old name going away is not enough when this is the session
-          // window. A save prompt renames it and leaves it open.
-          let snap: Snapshot;
-          try {
-            snap = await h.snap();
-          } catch {
-            return true;
-          }
-          const m = (await matchAll(snap, q, 'full'))[0];
-          if (m?.level === 'visible') return false;
-          if (!closingTop) return true;
-          const windows = snap.nodes.filter((w) => w.role === 'window' && w.level === 'visible');
-          // A second window is a prompt (Notepad's save dialog). It will not close on its own.
-          if (windows.length > 1)
-            throw new PbError('E_ASSERT', `${said}: it did not become closed, but the window is still open`, {
-              possibleCause: 'a prompt in the window may need an answer first (for example a save dialog)',
-            });
-          return windows.length === 0;
-        }
-        const m = await fresh();
-        // A minimized window may leave the tree, or stay with its state.
-        if (state === 'minimized') return !m || m.states.includes('minimized');
-        return (
-          !!m?.states.includes('maximized') ||
-          (!!m &&
-            query(await h.snap(), `${q} >> the "Restore" Button`, {
-              mode: 'full',
-            }).length > 0)
-        );
-      },
-      () =>
-        state === 'gone' &&
-        closingTop &&
-        h.last?.nodes.some((w) => w.role === 'window' && w.level === 'visible')
-          ? 'the window is still open'
-          : undefined,
-    );
-    recordEvent({
-      type: 'log',
-      level: 'info',
-      msg: `${said}: it is ${state === 'gone' ? 'closed' : state}`,
-    });
   };
   /** A phrase of the driver's own: a doer, or one the driver does its own way. */
   const phrase = async (a: StepAction): Promise<unknown> => {
@@ -705,6 +639,11 @@ async function onDriver(
     // browser runner's.
     if (a.net || a.clock || a.passkey || a.browserOp || a.download || a.kept)
       throw new PbError('E_UNSUPPORTED', `"${a.word}" steps run only in a browser`);
+    // A count check in the grammar's words, on the snapshot.
+    if (a.lex?.check && (a.word === 'ensure' || a.word === 'verify') && (await lexCount(a))) {
+      done.push(a.word);
+      return undefined;
+    }
     // Accepting, dismissing and answering a Dialog are its answers, done one way.
     const doer = a.dialog ? undefined : doerOf(a);
     if (doer) {
@@ -737,7 +676,10 @@ async function onDriver(
     async check(cond, c) {
       st = c;
       try {
-        await check({ ...cond, timeout: 0 } as StepAction);
+        await doerOf({ ...cond, word: word('ensure') })!(
+          { ...cond, word: word('ensure') },
+          { ...kit, timeout: 0 },
+        );
         return true;
       } catch (e) {
         const code = (e as PbError).code;
@@ -849,21 +791,11 @@ async function onDriver(
           'E_UNSUPPORTED',
           `"${a.word}" to a ${a.kind ?? 'window'} is not a step inside an app`,
         );
-      case 'expand':
-      case 'collapse':
-      case 'minimize':
-      case 'maximize':
-        await outcome(a);
-        break;
       case 'close':
       case 'dismiss':
-        if (a.kind === 'element') {
-          await outcome(a);
-          break;
-        }
         // An app's own window by its name: its Close button, as a person closes it.
         if (a.kind === 'window' && a.value !== undefined && h.kind === 'desktop') {
-          await outcome({
+          await phrase({
             ...a,
             kind: 'element',
             value: undefined,
@@ -945,16 +877,7 @@ async function onDriver(
         }
         break;
       }
-      case 'ensure':
-      case 'verify':
-        if (a.lex?.check && (await lexCount(a))) break;
-        await check(a);
-        break;
       case 'open':
-        if (a.kind === 'element') {
-          await outcome(a);
-          break;
-        }
         throw new PbError('E_UNSUPPORTED', `"${a.word}" steps run only in tests (pb())`);
       default:
         throw new PbError('E_UNSUPPORTED', `"${a.word}" steps run only in a browser`);
@@ -1005,137 +928,6 @@ async function onDriver(
       }
       if (Date.now() > end) return;
       await sleep(200);
-    }
-  }
-
-  async function check(a: StepAction): Promise<void> {
-    const not = !!a.not;
-    const v = T(a.value);
-    switch (a.expect) {
-      case 'title':
-      case 'url': {
-        const snap = await h.snap();
-        const have = String((a.expect === 'title' ? snap.file.meta?.title : snap.file.meta?.url) ?? '');
-        if (compareStated(a.op ?? 'is', have, v, { adverb: a.compare }) === not)
-          throw new PbError('E_ASSERT', `the ${a.expect} is "${have}"`);
-        return;
-      }
-      case 'compare': {
-        const numeric = !!a.numbers?.includes('value');
-        const subject = T(a.subject);
-        if (compareStated(a.op ?? 'is', subject, v, { adverb: a.compare, numeric, margin: a.margin }) === not)
-          throw new PbError('E_ASSERT', `"${subject}" ${not ? 'not ' : ''}${a.op} "${v}" is false`);
-        return;
-      }
-      case 'count': {
-        const d = desc(a);
-        return until(`the number of ${d} is not ${a.op ?? 'is'} ${v}`, async () => {
-          const n = query(await h.snap(), d, { mode }).length;
-          return compareStated(a.op ?? 'is', String(n), v, { numeric: true }) !== not;
-        });
-      }
-      case 'none': {
-        const d = desc(a);
-        return until(`${d} is still there`, async () =>
-          query(await h.snap(), d, { mode: 'full' }).every((x) => x.level !== 'visible'),
-        );
-      }
-      case 'dialog':
-        throw new PbError('E_UNSUPPORTED', 'dialog checks run only in a browser');
-    }
-    let last: string | undefined;
-    const t = a.target;
-    // Several elements (`no Dialog is visible`, every, any, a count): each is tested with the one
-    // predicate below and tallied by the page's rule (tally.ts), never the first match alone.
-    if (t && !('it' in t) && isMany(t)) {
-      const one = { ...t, every: false, plural: false, quantity: undefined } as Description;
-      const d = desc(a, one);
-      let found = 0;
-      let passed = 0;
-      return until(
-        `expected ${writeAction(a)}`,
-        async () => {
-          const snap = await h.snap();
-          const all = await matchAll(snap, d, 'full');
-          found = all.length;
-          passed = 0;
-          for (const n of all) if ((await holdsFor(snap, n)) !== not) passed++;
-          return quantityHolds(t, found, passed);
-        },
-        () => `it holds for ${passed} of ${found}`,
-      );
-    }
-    const d = desc(a);
-    return until(
-      `expected ${d} ${not ? 'not ' : ''}to be ${a.expect}${a.value !== undefined ? ` "${v}"` : ''}`,
-      async () => {
-        const snap = await h.snap();
-        const all = await matchAll(snap, d, 'full');
-        const o = ordinals.get(d);
-        const n = o === undefined ? all[0] : o === -1 ? all.at(-1) : all[o - 1];
-        return (await holdsFor(snap, n)) !== not;
-      },
-      () => last,
-    );
-
-    /** Does one element (or none found) hold the check, before `not`? Notes what it saw in `last`. */
-    async function holdsFor(snap: Snapshot, n: SNode | undefined): Promise<boolean> {
-      // A text field's text is what is typed in it.
-      const field = !!n && /^(textbox|searchbox|combobox|spinbutton)$/.test(n.role);
-      const text = `${n?.text || (field ? (n?.value ?? '') : '')}`.trim();
-      last = !n
-        ? 'nothing matches it'
-        : `it has ${n.value !== undefined && n.value !== '' ? `value "${n.value}"` : `text "${text}"`} and is ${n.level}${n.states.length ? `, ${n.states.join(', ')}` : ''}`;
-      let ok: boolean;
-      switch (a.expect) {
-        case 'exists':
-          ok = !!n;
-          break;
-        case 'hidden':
-          ok = n?.level !== 'visible';
-          break;
-        case 'visible':
-          ok = n?.level === 'visible';
-          break;
-        case 'contains':
-          ok = !!n && (text.includes(v) || (n.value ?? '').includes(v));
-          break;
-        case 'text':
-          ok = !!n && compareStated(a.op ?? 'is', text, v, { adverb: a.compare });
-          break;
-        case 'value':
-          ok = !!n && (n.value ?? '') === v;
-          break;
-        // is "x" (has text and has value are dropped): a field's value, else its text.
-        case 'shows':
-          ok =
-            !!n &&
-            compareStated('is', field || (n.value ?? '') !== '' ? (n.value ?? text) : text, v, {
-              adverb: a.compare,
-            });
-          break;
-        case 'attribute': {
-          const have = n?.el.getAttribute(a.attr ?? '') ?? null;
-          ok = have !== null && (a.value === undefined || textMatches(have, v, a.compare ?? 'precisely'));
-          break;
-        }
-        case 'marker': {
-          const kind = a.marker ?? 'error';
-          const m = n
-            ? markersIn(snap, n, kind, getCategory(MARKER_TYPE[kind])?.css)
-            : { words: [], invalid: false };
-          if (m.words.length) last += `; ${kind} markers: ${JSON.stringify(m.words)}`;
-          ok =
-            !!n &&
-            (a.value !== undefined
-              ? m.words.some((w) => w.includes(v) || textMatches(w, v, a.compare))
-              : m.words.length > 0 || m.invalid);
-          break;
-        }
-        default:
-          ok = !!n && stateOk(n, a.expect!);
-      }
-      return ok;
     }
   }
 }

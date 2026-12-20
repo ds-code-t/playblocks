@@ -6,10 +6,14 @@ import type { Locator, Page } from '@playwright/test';
 import type { MousePath } from '../driver/index.ts';
 import { giveGesture } from '../driver-browser/index.ts';
 import { PbError } from '../registry/index.ts';
-import { Snapshot } from '../snapshot/index.ts';
+import { MARKER_CSS, MARKER_TYPE, Snapshot } from '../snapshot/index.ts';
 import { pageCapture } from './capture.ts';
+import { getCategory } from '../element-types/index.ts';
+import { currentSettings } from '../settings/index.ts';
+import { isStandIn } from './closedfind.ts';
 import type { StepAction, Target } from './grammar.ts';
-import type { Look, Surface } from './surface.ts';
+import { keep, stateTree } from './predicate.ts';
+import { type Look, noWayToTell, type Seen, type Surface } from './surface.ts';
 
 /**
  * Where the mouse is, per page: a point, or the element it last clicked or hovered (its centre is
@@ -56,6 +60,14 @@ interface PageSide {
   each(a: StepAction, thing: Target, visit: (l: Locator) => Promise<unknown>): Promise<void>;
   /** How many elements a thing names now. */
   count(thing: Target): Promise<number>;
+  /** The elements a thing names now, in the mode given (the first is `it` after). */
+  now(thing: Target, mode?: 'human' | 'full'): Promise<Locator[]>;
+  /** A query in words, inside an element. */
+  inside(l: Locator, q: string): Locator;
+  /** The last page dialog's message. */
+  dialog(): string | undefined;
+  /** Every element of a type, found as a step finds it. */
+  ofType(type: string): Promise<Locator>;
   /** The context's element (`in the "Notes" Textbox, …`), if any. */
   root(): Locator | undefined;
   mode: 'human' | 'full';
@@ -72,6 +84,33 @@ export function pageSurface(page: Page, side: PageSide): Surface<Locator> {
     frame: async () => new Snapshot((await pageCapture(page)).file),
     each: side.each,
     count: (_a, thing) => side.count(thing),
+    now: (_a, thing, m) => side.now(thing, m),
+    seen: (l) => seenOnPage(l),
+    async inside(l, q) {
+      const inner = q.startsWith('css=') ? l.first().locator(q.slice(4)) : side.inside(l.first(), q);
+      return (await inner.count().catch(() => 0)) ? inner.first() : undefined;
+    },
+    async own(l, how) {
+      await l
+        .first()
+        .evaluate(
+          (d, h) => (h === 'show' ? (d as HTMLDialogElement).show() : (d as HTMLDialogElement).close()),
+          how,
+        );
+    },
+    where: async () => ({ url: page.url(), title: await page.title() }),
+    async isA(l, types) {
+      for (const type of types)
+        if (
+          (await l
+            .first()
+            .and(await side.ofType(type))
+            .count()
+            .catch(() => 0)) > 0
+        )
+          return type;
+      return undefined;
+    },
     async input(at, g) {
       // By an offset from where the mouse is.
       if ('pointer' in g && g.pointer === 'move' && g.by) {
@@ -155,9 +194,204 @@ export function pageSurface(page: Page, side: PageSide): Surface<Locator> {
       back: () => page.goBack(),
       forward: () => page.goForward(),
       reload: () => page.reload(),
+      dialog: () => side.dialog(),
     },
   };
 }
+
+/** What a person sees of an element on the page now; undefined when nothing is there. */
+async function seenOnPage(l: Locator): Promise<Seen | undefined> {
+  if (isStandIn(l)) return standIn(l);
+  if (!(await l.count().catch(() => 0))) return undefined;
+  const one = l.first();
+  const read = await one
+    .evaluate((el) => {
+      const tag = el.tagName.toLowerCase();
+      const e = el as HTMLInputElement;
+      // A field holds what is typed in it, a dropdown the options chosen (their words, not their codes).
+      const held =
+        el instanceof HTMLSelectElement
+          ? [...el.selectedOptions].map((o) => o.text.trim()).join(', ')
+          : el instanceof HTMLTextAreaElement ||
+              (el instanceof HTMLInputElement &&
+                !['checkbox', 'radio', 'button', 'submit', 'reset', 'image', 'file', 'hidden'].includes(
+                  e.type,
+                ))
+            ? e.value
+            : undefined;
+      const aria = el.getAttribute('aria-expanded');
+      return {
+        tag,
+        // biome-ignore lint/performance/useDomNodeTextContent: the text a person sees (no hidden text)
+        text: ((el as HTMLElement).innerText ?? el.textContent ?? '').toString(),
+        held,
+        value: 'value' in e && typeof e.value === 'string' ? e.value : undefined,
+        expanded:
+          tag === 'details'
+            ? (el as HTMLDetailsElement).open
+            : aria === 'true'
+              ? true
+              : aria === 'false'
+                ? false
+                : undefined,
+      };
+    })
+    .catch(() => undefined);
+  if (!read) return undefined;
+  /** Drawn, and readable by the floors in force (opacity, text size, ink). */
+  const shown = async () =>
+    (await one.isVisible().catch(() => false)) &&
+    (await one.evaluate(readableBy, currentSettings().visibility).catch(() => true));
+  return {
+    tag: read.tag,
+    text: read.text,
+    ...(read.held !== undefined ? { held: read.held } : {}),
+    ...(read.value !== undefined ? { value: read.value } : {}),
+    ...(read.expanded !== undefined ? { expanded: read.expanded } : {}),
+    async why() {
+      if (!(await one.isVisible().catch(() => false))) return undefined;
+      return (await shown()) ? undefined : 'it is drawn, but too faint or too small for a person to read';
+    },
+    async state(word, type) {
+      // A type's own way first: displayed and visible are similar words, each reading its own slot
+      // first, then the other's.
+      const tree =
+        word === 'visible'
+          ? (stateTree('visible', type) ?? stateTree('displayed', type))
+          : word === 'displayed'
+            ? (stateTree('displayed', type) ?? stateTree('visible', type))
+            : stateTree(word, type);
+      if (tree) return (await keep(one, tree).count()) > 0;
+      switch (word) {
+        // With auto-scroll off, visible is in the viewport now.
+        case 'visible':
+          return (await shown()) && (currentSettings().autoScroll !== false || (await inViewport(one)));
+        case 'displayed':
+          return shown();
+        // Present but not shown.
+        case 'hidden':
+        case 'invisible':
+          return !(await shown());
+      }
+      throw noWayToTell(word);
+    },
+    attribute: (name) => one.getAttribute(name),
+    options: () =>
+      one.evaluate((el) => {
+        const own =
+          el instanceof HTMLSelectElement
+            ? Array.from(el.options)
+            : Array.from(el.querySelectorAll('[role="option"], option'));
+        const ctrl = el.getAttribute('aria-controls') || el.getAttribute('aria-owns');
+        const list = !own.length && ctrl ? document.getElementById(ctrl) : null;
+        const opts = own.length
+          ? own
+          : list
+            ? Array.from(list.querySelectorAll('[role="option"], option'))
+            : [];
+        return opts.map((o) => (o as HTMLElement).innerText ?? o.textContent ?? '');
+      }),
+    markers: (kind) => markersOf(one, kind),
+  };
+}
+
+/** An element inside a closed root or drawn on a canvas: what its stand-in can say. */
+async function standIn(l: Locator): Promise<Seen | undefined> {
+  if (!(await l.count().catch(() => 0))) return undefined;
+  const norm = (x: string | null) => (x ?? '').replace(/\s+/g, ' ').trim();
+  const none = (what: string) => async (): Promise<never> => {
+    throw new PbError('E_UNSUPPORTED', `${what} cannot be read inside a closed root or on a canvas`);
+  };
+  return {
+    tag: '',
+    text: norm(
+      await Promise.resolve()
+        .then(() => l.textContent())
+        .catch(() => ''),
+    ),
+    ...(await (async () => {
+      // A stand-in that has no value (text drawn on a canvas) says so by throwing.
+      try {
+        return { value: await l.inputValue() };
+      } catch {
+        return {};
+      }
+    })()),
+    why: async () => undefined,
+    async state(word) {
+      if (word === 'visible' || word === 'displayed') return l.isVisible();
+      if (word === 'hidden' || word === 'invisible') return l.isHidden();
+      throw new PbError('E_UNSUPPORTED', `"${word}" cannot be checked inside a closed root or on a canvas`);
+    },
+    attribute: none('an attribute'),
+    options: none('the options'),
+    markers: none('the markers'),
+  };
+}
+
+/** Is any part of the element inside the viewport now? */
+export async function inViewport(l: Locator): Promise<boolean> {
+  return l
+    .evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      return r.bottom > 0 && r.right > 0 && r.top < window.innerHeight && r.left < window.innerWidth;
+    })
+    .catch(() => false);
+}
+
+/**
+ * Whether a person could read an element: not too faint (opacity), its text not under the "too
+ * small to read" floor and standing out enough from its background (the setting visibility).
+ */
+const readableBy = (el: Element, t: { opacity: number; text: number; ink: number }): boolean => {
+  let o = 1;
+  for (let x: Element | null = el; x; x = x.parentElement) o *= Number(getComputedStyle(x).opacity);
+  if (o < t.opacity) return false;
+  const holders = new Set<Element>();
+  const w = el.ownerDocument.createTreeWalker(el, 4);
+  for (let n = w.nextNode(); n; n = w.nextNode())
+    if ((n as Text).data.trim() && (n as Text).parentElement) holders.add((n as Text).parentElement!);
+  if (!holders.size) return true;
+  const rgb = (c: string) => {
+    const m = /rgba?\(([\d.]+),\s*([\d.]+),\s*([\d.]+)(?:,\s*([\d.]+))?/.exec(c);
+    return m ? { r: +m[1], g: +m[2], b: +m[3], a: m[4] === undefined ? 1 : +m[4] } : undefined;
+  };
+  const lum = (c: { r: number; g: number; b: number }) => {
+    const f = (v: number) => {
+      const x = v / 255;
+      return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4;
+    };
+    return 0.2126 * f(c.r) + 0.7152 * f(c.g) + 0.0722 * f(c.b);
+  };
+  for (const h of holders) {
+    const cs = getComputedStyle(h);
+    const he = h as HTMLElement;
+    const r = h.getBoundingClientRect();
+    const scale = he.offsetHeight > 0 && r.height > 0 ? r.height / he.offsetHeight : 1;
+    if (parseFloat(cs.fontSize) * scale < t.text) continue;
+    const fg = rgb(cs.color);
+    if (!fg || fg.a === 0) continue;
+    let bg: { r: number; g: number; b: number; a: number } | undefined;
+    let picture = false;
+    for (let x: Element | null = h; x; x = x.parentElement) {
+      const xs = getComputedStyle(x);
+      if (xs.backgroundImage && xs.backgroundImage !== 'none') {
+        picture = true;
+        break;
+      }
+      const c = rgb(xs.backgroundColor);
+      if (c && c.a > 0) {
+        bg = c;
+        break;
+      }
+    }
+    if (picture) return true;
+    const b = bg ?? { r: 255, g: 255, b: 255, a: 1 };
+    const [hi, lo] = [lum(fg), lum(b)].sort((p, q) => q - p);
+    if ((hi + 0.05) / (lo + 0.05) >= t.ink) return true;
+  }
+  return false;
+};
 
 /**
  * The mouse along a path that turns a corner, from where it is: false when the mouse's place is
@@ -223,4 +457,60 @@ async function lookAt(l: Locator): Promise<Look> {
       return { role, states, value, text };
     })
     .catch(() => ({ role: '', states: [] }));
+}
+
+/** The words of the visible markers attached to an element: linked by aria-errormessage or
+ * aria-describedby, or placed next to it (siblings and the field's container, up to two levels). */
+async function markersOf(
+  loc: Locator,
+  kind: 'error' | 'warning' | 'info',
+): Promise<{ words: string[]; invalid: boolean }> {
+  const css = getCategory(MARKER_TYPE[kind])?.css ?? MARKER_CSS[kind];
+  return loc.first().evaluate(
+    (el, { css, kind }) => {
+      const CONTROLS =
+        'input:not([type=hidden]), select, textarea, [role="textbox"], [role="combobox"], [role="checkbox"], [role="radio"], [contenteditable="true"]';
+      const shown = (n: Element) => {
+        const h = n as HTMLElement;
+        const r = h.getBoundingClientRect();
+        const st = getComputedStyle(h);
+        return r.width > 0 && r.height > 0 && st.visibility !== 'hidden' && st.display !== 'none';
+      };
+      const words = (n: Element) => ((n as HTMLElement).innerText ?? n.textContent ?? '').trim();
+      const found = new Set<Element>();
+      const root = el.getRootNode() as Document | ShadowRoot;
+      const ids = [
+        ...(kind === 'error' ? (el.getAttribute('aria-errormessage') ?? '').split(/\s+/) : []),
+        ...(el.getAttribute('aria-describedby') ?? '').split(/\s+/),
+      ].filter(Boolean);
+      for (const id of ids) {
+        const m = root.getElementById?.(id) ?? document.getElementById(id);
+        if (!m || !shown(m) || !words(m)) continue;
+        // A linked error message counts as an error; a description counts only when it looks the part.
+        const viaError = kind === 'error' && el.getAttribute('aria-errormessage')?.split(/\s+/).includes(id);
+        if (viaError || m.matches(css) || m.querySelector(css)) found.add(m);
+      }
+      let box: Element | null = el.parentElement;
+      for (let k = 0; box && k < 2; k++, box = box.parentElement) {
+        for (const m of Array.from(box.querySelectorAll(css))) {
+          if (m === el || m.contains(el) || el.contains(m)) continue;
+          // Not another field's marker: the control nearest before it (or, failing that, after it) is this one.
+          const ctrls = Array.from(box.querySelectorAll(CONTROLS));
+          const before = ctrls.filter((c) => c.compareDocumentPosition(m) & Node.DOCUMENT_POSITION_FOLLOWING);
+          const near = before.length
+            ? before[before.length - 1]
+            : ctrls.find((c) => m.compareDocumentPosition(c) & Node.DOCUMENT_POSITION_FOLLOWING);
+          if (near && near !== el && !el.contains(near) && !near.contains(el)) continue;
+          if (shown(m) && words(m)) found.add(m);
+        }
+        if (found.size) break;
+      }
+      const out = [...found].filter((m) => ![...found].some((o) => o !== m && o.contains(m)));
+      return {
+        words: out.map(words),
+        invalid: kind === 'error' && el.getAttribute('aria-invalid') === 'true',
+      };
+    },
+    { css, kind },
+  );
 }

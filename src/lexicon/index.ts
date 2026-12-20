@@ -48,7 +48,7 @@ export {
   ordersValues,
   pickPosition,
 } from './evaluate.ts';
-export { adverbDef, hasLineBreak, namePattern, TEXT_WORDS, textMatches } from './text.ts';
+export { adverbDef, namePattern, TEXT_WORDS, textMatches } from './text.ts';
 export {
   checkQuantifiedSlots,
   type LoopHead,

@@ -64,10 +64,8 @@ import {
   variantFind,
   variantName,
   categoryWord,
-  hasLineBreak,
   nameWord,
   namePatternOf,
-  textMatches,
   chooseAgain,
   type Signature,
   activeBranch,
@@ -87,8 +85,6 @@ import {
 } from '../records/index.ts';
 import {
   isSnapshotFile,
-  MARKER_CSS,
-  MARKER_TYPE,
   outline,
   Snapshot,
   type SnapshotFile,
@@ -175,14 +171,16 @@ import {
 } from './browserprops.ts';
 import { inScreen, screenElement } from './screen.ts';
 import { isBigPage, newMoment, noteFindsHeld, noteFindTime } from './capture.ts';
-import { pageSurface } from './pageadapter.ts';
+import { inViewport, pageSurface } from './pageadapter.ts';
 import { type DoKit, doerOf, type TestSide } from './doers.ts';
+import './checks.ts';
+import './outcomeverbs.ts';
 import { pathOf } from './input.ts';
 import './page.ts';
 import './fields.ts';
 import { runKeyed } from './flow.ts';
 import { getValues } from './values.ts';
-import type { Surface } from './surface.ts';
+import { noWayToTell, type Surface } from './surface.ts';
 import { checkPage, keepStepFrame } from './frames.ts';
 import { maybePause, noteStep, scopeVerdict, takeRequest } from './breakpoints.ts';
 import { type HookInfo, type HookKit, runHooks, runTriggerItem } from './hooks.ts';
@@ -196,7 +194,7 @@ import { namedSelectors } from '../select/index.ts';
 import { appFlow, appsNamedIn, appValues, prepareApp } from './appfolders.ts';
 import { noteAppVersion } from './appversion.ts';
 import { canvasTextHere, canvasTextOn } from './canvastext.ts';
-import { checkStandIn, findInClosed, isStandIn } from './closedfind.ts';
+import { findInClosed, isStandIn } from './closedfind.ts';
 import { loadFlows } from './flows.ts';
 import {
   type App,
@@ -216,7 +214,7 @@ import { holds, type LoopSide, runPlan } from './loop.ts';
 import { maskCover } from './maskshot.ts';
 import { pictureAtReach } from './reach.ts';
 import { tagWay } from './tags.ts';
-import { carriesTag, stepEngine, verbRead, wordFormsOf } from './core.ts';
+import { carriesTag, verbRead } from './core.ts';
 import { changesSince, entryMatches, lastBlockStart, noteBlockStart, recordChanges } from './tense.ts';
 import type { ChangeEntry } from '../watch/index.ts';
 import {
@@ -271,7 +269,7 @@ import {
 import { local as localPath } from '../paths/index.ts';
 import { pageAdapter } from './lexrun.ts';
 import { findNamedLocator, nameLocator } from './named.ts';
-import { isMany, quantityHolds } from './tally.ts';
+import { isMany } from './tally.ts';
 
 import {
   type StepMode,
@@ -400,8 +398,6 @@ function currentPage(): Page | undefined {
 }
 
 // ---------- locating ----------
-
-const escRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /** The pattern a description's name is found by, its references filled; its comparing word and adverb decide. */
 function nameMatcher(text: string, d: Pick<Description, 'match' | 'exact' | 'adverb'>): RegExp {
@@ -2408,121 +2404,6 @@ async function healthForStep(ti: object, ctx: RunCtx): Promise<void> {
     recordEvent({ type: 'log', level: r.level === 'pass' ? 'info' : 'warn', msg: `health ${healthLine(r)}` });
 }
 
-/** A comparing word in the form a person reads after "expected it to" (`be`, `contain`, `start with`), the grammar's own. */
-function heldWord(word: string): string {
-  return word === 'is' ? 'be' : (wordFormsOf(stepEngine().compiled).get(word)?.many ?? word);
-}
-
-/** Whether the element holds a value of its own: a field one types in, or a dropdown. */
-async function isField(loc: Locator): Promise<boolean> {
-  try {
-    if (!(await loc.count())) return false;
-    return await loc.first().evaluate((el) => {
-      if (el instanceof HTMLSelectElement || el instanceof HTMLTextAreaElement) return true;
-      if (!(el instanceof HTMLInputElement)) return false;
-      return !['checkbox', 'radio', 'button', 'submit', 'reset', 'image', 'file', 'hidden'].includes(el.type);
-    });
-  } catch {
-    return false;
-  }
-}
-
-/** What a field holds: what is typed in it, or the options chosen (their words, not their codes). */
-function heldBy(loc: Locator): Promise<string> {
-  return loc.first().evaluate((el) => {
-    if (el instanceof HTMLSelectElement) return [...el.selectedOptions].map((o) => o.text.trim()).join(', ');
-    return (el as HTMLInputElement).value ?? '';
-  });
-}
-
-/** What Playwright's text matchers are given for a comparing word: the text for `is` and `equals`, else a pattern. */
-function textMatcher(op: StepAction['op'], v: string): string | RegExp {
-  if (op === 'starts with') return new RegExp(`^\\s*${escRe(v)}`);
-  if (op === 'ends with') return new RegExp(`${escRe(v)}\\s*$`);
-  if (op === 'contains') return new RegExp(escRe(v));
-  return v;
-}
-
-async function checkState(
-  e: typeof expect,
-  loc: Locator,
-  st: string,
-  not: boolean,
-  timeout?: number,
-  d?: Description,
-): Promise<void> {
-  // One predicate: the check is the filter on the step's element, then an
-  // assertion on what is left. A shown word keeps its own code unless a type's slot says otherwise
-  // (Option's displayed: a person could pick it). In checks, displayed and visible are one word.
-  // displayed and visible are similar words: each reads its own slot first,
-  // then the other's; so do invisible and hidden.
-  const tree =
-    st === 'visible'
-      ? (stateTree('visible', d?.category) ?? stateTree('displayed', d?.category))
-      : st === 'displayed'
-        ? (stateTree('displayed', d?.category) ?? stateTree('visible', d?.category))
-        : st === 'hidden'
-          ? stateTree('hidden', d?.category)
-          : stateTree(st, d?.category);
-  if (tree) {
-    const one = loc.first();
-    const holds = async () => {
-      if ((await loc.count()) === 0) return not;
-      return (await keep(one, tree).count()) > 0;
-    };
-    await e
-      .poll(holds, { timeout, message: `${not ? 'not ' : ''}${st}` })
-      .toBe(!not)
-      .catch((err: Error) => {
-        throw new PbError(
-          'E_ASSERT',
-          `${d ? formatDescription(d) : 'the element'} is ${not ? '' : 'not '}${st}`,
-          {
-            possibleCause: err.message.includes('0 elements') ? 'it may not be on the page' : undefined,
-          },
-        );
-      });
-    return;
-  }
-  const x = not ? e(loc).not : e(loc);
-  // Visible means a person could see and read it: shown by the browser,
-  // not nearly transparent, its text not under the "too small to read" floor and standing out
-  // enough from its background. The floors are the inherited setting visibility (text, ink,
-  // opacity); the answer is the same in human and full mode.
-  const thr = currentSettings().visibility;
-  const seen = async () =>
-    (await loc.count()) > 0 &&
-    (await loc.first().isVisible()) &&
-    (await loc
-      .first()
-      .evaluate(readableBy, thr)
-      .catch(() => true));
-  switch (st) {
-    case 'visible':
-    case 'displayed': {
-      // With auto-scroll off, visible is in the viewport now.
-      if (st === 'visible' && currentSettings().autoScroll === false) {
-        const inView = async () => (await seen()) && (await inViewport(loc.first()));
-        return e.poll(inView, { timeout, message: 'in view now (auto-scroll is off)' }).toBe(!not);
-      }
-      if (not) return e.poll(seen, { timeout }).toBe(false);
-      await x.toBeVisible({ timeout });
-      return e
-        .poll(seen, { timeout, message: 'visible, but too faint or too small for a person to read' })
-        .toBe(true);
-    }
-    // hidden is there but not showing; a check that also passes when the element is missing is
-    // `not visible`. By default it agrees with invisible.
-    case 'hidden':
-    case 'invisible': {
-      // Present but not shown: a missing element is not invisible, it is not present.
-      const holds = async () => (await loc.count()) > 0 && !(await seen());
-      return (not ? e.poll(holds, { timeout }).not : e.poll(holds, { timeout })).toBe(true);
-    }
-  }
-  throw noWayToTell(st);
-}
-
 /**
  * Does a description keep what is there but not shown (`invisible`, `hidden`, `not visible`): it
  * then looks among the hidden ones too.
@@ -2531,391 +2412,6 @@ function seeksHidden(d: Description): boolean {
   return d.states.some(
     (s) => s === 'invisible' || s === 'hidden' || s === 'not visible' || s === 'not displayed',
   );
-}
-
-/** A state that neither a type, a profile, the project nor the state table says how to tell. */
-function noWayToTell(state: string): PbError {
-  return new PbError('E_INPUT', `nothing says how "${state}" shows`, {
-    possibleCause:
-      'this may be because the state is a word of the project with no meaning yet: give it one in the grammar file (meanings: { "state:<word>": { "shows": "<selector or query>" } }), or say how the type shows it in its states part',
-  });
-}
-
-async function runCheck(a: StepAction, ctx: RunCtx): Promise<void> {
-  if (a.chain) return runChain(a, ctx);
-  if (a.tense) return runTensedCheck(a, ctx);
-  const tg = a.target;
-  if (
-    tg &&
-    !('it' in tg) &&
-    !listOf(tg) &&
-    isMany(tg as Description) &&
-    a.expect !== 'count' &&
-    a.expect !== 'none'
-  )
-    return runQuantifiedCheck(a, ctx);
-  const { page } = ctx;
-  const timeout = ctx.timeout;
-  // A verify's failure is caught where the check runs and recorded softly (runAction).
-  const e = expect;
-  const not = !!a.not;
-  const v = a.value !== undefined ? text(a.value) : undefined;
-  switch (a.expect) {
-    case 'title':
-    case 'url': {
-      const m = a.op === 'is' || !a.op ? v! : textMatcher(a.op, v!);
-      const x = not ? e(page).not : e(page);
-      if (a.expect === 'title') await x.toHaveTitle(m, { timeout });
-      else await x.toHaveURL(m, { timeout });
-      return;
-    }
-    case 'resolved': {
-      // Every template written in the text is filled: only templates from the parse
-      // count, never braces that came inside a value.
-      resolve(a.subject ?? '');
-      const unfilled = [...new Set(takeHoles())];
-      if (!unfilled.length === !!not) {
-        const err = new PbError(
-          'E_ASSERT',
-          not
-            ? `"${a.subject}" is resolved`
-            : `${unfilled.join(', ')} ${unfilled.length > 1 ? 'are' : 'is'} not filled`,
-        );
-        if (softCheck(a.word)) softFail(err);
-        else throw err;
-      }
-      return;
-    }
-    case 'compare': {
-      // Compared: tagged literals come off.
-      const left = forUse(resolve(a.subject ?? ''));
-      const right = forUse(resolve(a.value ?? ''));
-      // The order and length words say for themselves what they compare (orderHolds).
-      const numeric =
-        (a.numbers?.includes('value') ?? false) || (typeof left === 'number' && typeof right === 'number');
-      if (numeric && (Number.isNaN(Number(left)) || Number.isNaN(Number(right))))
-        throw new PbError(
-          'E_INPUT',
-          `cannot compare as numbers: ${JSON.stringify(left)} and ${JSON.stringify(right)}`,
-        );
-      // A list of values (5 is greater than (6, 5, or 4)): each compared, joined by and or or.
-      const rights = a.valueList ? a.valueList.values.map((x) => forUse(resolve(x))) : [right];
-      const each = rights.map((r) =>
-        compareStated(a.op ?? 'is', left, r, { adverb: a.compare, numeric, margin: a.margin }),
-      );
-      const ok = a.valueList?.by === 'or' ? each.some(Boolean) : each.every(Boolean);
-      const shown = a.valueList
-        ? `(${rights.map((r) => JSON.stringify(r)).join(a.valueList.by === 'or' ? ', or ' : ', and ')})`
-        : JSON.stringify(right);
-      e(ok !== not, `${JSON.stringify(left)} ${not ? 'not ' : ''}${a.op ?? 'is'} ${shown}`).toBe(true);
-      return;
-    }
-    case 'dialog': {
-      const s = ctx.session;
-      await e
-        .poll(() => s?.lastDialog ?? '', { timeout, message: 'the last dialog message' })
-        [a.op === 'contains' ? 'toContain' : 'toBe'](v!);
-      return;
-    }
-    case 'options': {
-      // A dropdown's options: at least these, in any order, or exactly
-      // these, in this order; each compared in the quotes' match mode.
-      const loc = (await find(a.target!, ctx)).first();
-      ctx.prev = loc;
-      const want = (a.values ?? []).map((x) => text(x));
-      const adverb = a.compare;
-      const read = () =>
-        loc.evaluate((el) => {
-          const own =
-            el instanceof HTMLSelectElement
-              ? Array.from(el.options)
-              : Array.from(el.querySelectorAll('[role="option"], option'));
-          const ctrl = el.getAttribute('aria-controls') || el.getAttribute('aria-owns');
-          const list = !own.length && ctrl ? document.getElementById(ctrl) : null;
-          const opts = own.length
-            ? own
-            : list
-              ? Array.from(list.querySelectorAll('[role="option"], option'))
-              : [];
-          return opts.map((o) => (o as HTMLElement).innerText ?? o.textContent ?? '');
-        });
-      const holds = (have: string[]) =>
-        a.exactOptions
-          ? have.length === want.length && want.every((w, k) => textMatches(have[k], w, adverb))
-          : want.every((w) => have.some((h) => textMatches(h, w, adverb)));
-      let seen: string[] = [];
-      await e
-        .poll(
-          async () => {
-            seen = await read();
-            return holds(seen);
-          },
-          {
-            timeout,
-            message: `${a.exactOptions ? 'exactly ' : ''}the options ${JSON.stringify(want)}`,
-          },
-        )
-        .toBe(!not)
-        .catch(() => {
-          throw new PbError(
-            'E_ASSERT',
-            `${writeTarget(a.target!)} ${not ? 'has' : 'does not have'} ${a.exactOptions ? 'exactly ' : ''}the options ${JSON.stringify(want)}; it has ${JSON.stringify(seen)}`,
-            {
-              possibleCause: a.exactOptions
-                ? 'this may be because "exactly" also requires no other options and the same order'
-                : undefined,
-            },
-          );
-        });
-      return;
-    }
-    case 'none': {
-      const loc = (await find(a.target!, ctx)).filter({ visible: true });
-      await e(loc).toHaveCount(0, { timeout });
-      return;
-    }
-    case 'count': {
-      const loc = await find(a.target!, ctx);
-      const n = Number(text(a.value));
-      if (!a.op || a.op === 'is') await (not ? e(loc).not : e(loc)).toHaveCount(n, { timeout });
-      else {
-        const p = e.poll(() => loc.count(), { timeout });
-        const m = {
-          'greater than': 'toBeGreaterThan',
-          'at least': 'toBeGreaterThanOrEqual',
-          'less than': 'toBeLessThan',
-          'at most': 'toBeLessThanOrEqual',
-        }[a.op as 'greater than'];
-        await (p as unknown as Record<string, (n: number) => Promise<void>>)[m](n);
-      }
-      return;
-    }
-  }
-  // "invisible" looks for what is present but not shown, so it looks in full.
-  const loc = await find(
-    a.target!,
-    ctx,
-    a.expect === 'invisible' || a.expect === 'hidden' ? 'full' : ctx.mode,
-  );
-  ctx.prev = loc;
-  // A check about something it names needs that thing there: when nothing is found it fails saying
-  // so, never with the state of another element or a state turned round. In human mode, a name
-  // only a screen reader hears names nothing.
-  if (!aboutPresence(a.expect) && !isStandIn(loc)) await presentOrSay(loc, a, ctx, timeout);
-  if (a.expect === 'marker') return checkMarker(e, loc, a, not, v, timeout);
-  if (a.expect === 'attribute') {
-    // The HTML attribute itself: a starting value, not what a person sees now.
-    const name = a.attr ?? '';
-    let have: string | null = null;
-    await e
-      .poll(
-        async () => {
-          have = await loc.first().getAttribute(name, { timeout });
-          if (v === undefined) return have !== null;
-          return have !== null && textMatches(have, v, a.compare ?? 'precisely');
-        },
-        { timeout, message: `the ${name} attribute${v !== undefined ? ` ${JSON.stringify(v)}` : ''}` },
-      )
-      .toBe(!not)
-      .catch(() => {
-        throw new PbError(
-          'E_ASSERT',
-          `${writeTarget(a.target!)} ${have === null ? 'has no' : `has the ${name} attribute ${JSON.stringify(have)}, not`}${have === null ? ` ${name} attribute` : ''}${not ? ' (expected none)' : ''}`,
-          {
-            possibleCause:
-              name === 'value' || name === 'checked'
-                ? `this may be because the ${name} attribute is only the starting value, not what a person sees now ("has value" or "is checked" reads that)`
-                : undefined,
-          },
-        );
-      });
-    return;
-  }
-  // Inside a closed shadow root or drawn on a canvas: checked by polling (expect cannot take it).
-  if (isStandIn(loc)) return checkStandIn(loc, a.expect!, not, v, timeout);
-  const x = not ? e(loc).not : e(loc);
-  // What a comparison word reads: what the element holds. A field holds
-  // what is typed in it and a dropdown the options chosen, which is not its text (an input has none,
-  // a text area's is what the page first drew, a dropdown's is every option), so a field is read
-  // here and compared; any other element holds its text, compared as before.
-  const held = (a.expect === 'contains' || a.expect === 'text') && (await isField(loc));
-  // A compare mode other than normal reads the element's text and compares it that way.
-  // An expected text with a line break is compared the same way: its line breaks must line up.
-  if (
-    (a.compare || (v !== undefined && hasLineBreak(v)) || held) &&
-    (a.expect === 'contains' || a.expect === 'text' || a.expect === 'value')
-  ) {
-    let seen = '';
-    const read = () =>
-      a.expect === 'value'
-        ? loc.first().inputValue({ timeout })
-        : held
-          ? heldBy(loc)
-          : // biome-ignore lint/performance/useDomNodeTextContent: compare the text a person sees (no hidden text)
-            loc.first().evaluate((el) => (el as HTMLElement).innerText ?? el.textContent ?? '');
-    const op = a.expect === 'contains' ? 'contains' : (a.op ?? 'is');
-    const polled = e
-      .poll(
-        async () => {
-          seen = await read();
-          return compareStated(op, held ? seen.trim() : seen, held ? (v ?? '').trim() : v, {
-            adverb: a.compare,
-          });
-        },
-        {
-          timeout,
-          message: `${a.expect} ${op} ${JSON.stringify(v)}${a.compare ? ` (${a.compare})` : ''}`,
-        },
-      )
-      .toBe(!not);
-    if (!held) {
-      await polled;
-      return;
-    }
-    await polled.catch(() => {
-      throw new PbError(
-        'E_ASSERT',
-        `${writeTarget(a.target!)} holds ${JSON.stringify(seen)}; expected it ${not ? 'not ' : ''}to ${heldWord(op)} ${JSON.stringify(v)}`,
-        {
-          possibleCause:
-            'this may be because a comparison reads what the element holds (what is typed in a field, the option chosen in a dropdown); its label is read by the name in front of the type, or by "labelled"',
-        },
-      );
-    });
-    return;
-  }
-  switch (a.expect) {
-    case 'shows': {
-      // What the element shows: a field's value, a dropdown's chosen options, else its text.
-      let seen = '';
-      const read = () =>
-        loc.first().evaluate((el) => {
-          if (el instanceof HTMLSelectElement)
-            return [...el.selectedOptions].map((o) => o.text.trim()).join(', ');
-          if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) return el.value;
-          // biome-ignore lint/performance/useDomNodeTextContent: what a person sees
-          return ((el as HTMLElement).innerText ?? el.textContent ?? '').trim();
-        });
-      await e
-        .poll(
-          async () => {
-            seen = await read().catch(() => '');
-            return compareStated('is', seen.trim(), (v ?? '').trim(), { adverb: a.compare });
-          },
-          { timeout, message: `is ${JSON.stringify(v)}` },
-        )
-        .toBe(!not)
-        .catch(() => {
-          throw new PbError(
-            'E_ASSERT',
-            `${writeTarget(a.target!)} is ${JSON.stringify(seen)}${not ? '' : `, not ${JSON.stringify(v)}`}`,
-          );
-        });
-      return;
-    }
-    case 'exists':
-      return x.toBeAttached({ timeout });
-    case 'contains':
-      return x.toContainText(v!, { timeout });
-    case 'text':
-      return x.toHaveText(textMatcher(a.op, v!), { timeout });
-    case 'value':
-      return x.toHaveValue(v!, { timeout });
-  }
-  const tc =
-    a.target && !('it' in a.target) && !listOf(a.target) ? (a.target as Description).category : undefined;
-  return checkState(e, loc, a.expect!, not, timeout, tc ? (a.target as Description) : undefined);
-}
-
-/** The words of the visible markers attached to an element: linked by aria-errormessage or
- * aria-describedby, or placed next to it (siblings and the field's container, up to two levels). */
-async function markersOf(
-  loc: Locator,
-  kind: 'error' | 'warning' | 'info',
-): Promise<{ words: string[]; invalid: boolean }> {
-  const css = getCategory(MARKER_TYPE[kind])?.css ?? MARKER_CSS[kind];
-  return loc.first().evaluate(
-    (el, { css, kind }) => {
-      const CONTROLS =
-        'input:not([type=hidden]), select, textarea, [role="textbox"], [role="combobox"], [role="checkbox"], [role="radio"], [contenteditable="true"]';
-      const shown = (n: Element) => {
-        const h = n as HTMLElement;
-        const r = h.getBoundingClientRect();
-        const st = getComputedStyle(h);
-        return r.width > 0 && r.height > 0 && st.visibility !== 'hidden' && st.display !== 'none';
-      };
-      const words = (n: Element) => ((n as HTMLElement).innerText ?? n.textContent ?? '').trim();
-      const found = new Set<Element>();
-      const root = el.getRootNode() as Document | ShadowRoot;
-      const ids = [
-        ...(kind === 'error' ? (el.getAttribute('aria-errormessage') ?? '').split(/\s+/) : []),
-        ...(el.getAttribute('aria-describedby') ?? '').split(/\s+/),
-      ].filter(Boolean);
-      for (const id of ids) {
-        const m = root.getElementById?.(id) ?? document.getElementById(id);
-        if (!m || !shown(m) || !words(m)) continue;
-        // A linked error message counts as an error; a description counts only when it looks the part.
-        const viaError = kind === 'error' && el.getAttribute('aria-errormessage')?.split(/\s+/).includes(id);
-        if (viaError || m.matches(css) || m.querySelector(css)) found.add(m);
-      }
-      let box: Element | null = el.parentElement;
-      for (let k = 0; box && k < 2; k++, box = box.parentElement) {
-        for (const m of Array.from(box.querySelectorAll(css))) {
-          if (m === el || m.contains(el) || el.contains(m)) continue;
-          // Not another field's marker: the control nearest before it (or, failing that, after it) is this one.
-          const ctrls = Array.from(box.querySelectorAll(CONTROLS));
-          const before = ctrls.filter((c) => c.compareDocumentPosition(m) & Node.DOCUMENT_POSITION_FOLLOWING);
-          const near = before.length
-            ? before[before.length - 1]
-            : ctrls.find((c) => m.compareDocumentPosition(c) & Node.DOCUMENT_POSITION_FOLLOWING);
-          if (near && near !== el && !el.contains(near) && !near.contains(el)) continue;
-          if (shown(m) && words(m)) found.add(m);
-        }
-        if (found.size) break;
-      }
-      const out = [...found].filter((m) => ![...found].some((o) => o !== m && o.contains(m)));
-      return {
-        words: out.map(words),
-        invalid: kind === 'error' && el.getAttribute('aria-invalid') === 'true',
-      };
-    },
-    { css, kind },
-  );
-}
-
-async function checkMarker(
-  e: typeof expect,
-  loc: Locator,
-  a: StepAction,
-  not: boolean,
-  v: string | undefined,
-  timeout?: number,
-): Promise<void> {
-  const kind = a.marker ?? 'error';
-  if (isStandIn(loc))
-    throw new PbError('E_UNSUPPORTED', `cannot read ${kind} markers on an element inside a closed part`, {
-      possibleCause:
-        'this may be because the field is inside a closed part, where its markers are not drawn (the marker itself can be checked: the "Email is required" Text is visible)',
-    });
-  let seen: string[] = [];
-  const holds = async () => {
-    const m = await markersOf(loc, kind);
-    seen = m.words;
-    if (v !== undefined) return m.words.some((w) => textMatches(w, v, a.compare) || w.includes(v));
-    return m.words.length > 0 || m.invalid;
-  };
-  await e
-    .poll(holds, { timeout, message: `${kind} marker${v !== undefined ? ` ${JSON.stringify(v)}` : ''}` })
-    .toBe(!not)
-    .catch(() => {
-      throw new PbError(
-        'E_ASSERT',
-        `${writeTarget(a.target!)} ${not ? 'has' : 'has no'} ${kind}${v !== undefined ? ` ${JSON.stringify(v)}` : ''}${seen.length ? `; markers seen: ${JSON.stringify(seen)}` : ''}`,
-        {
-          possibleCause: `this may be because no marker is linked by aria-errormessage or aria-describedby or drawn next to the field, or this app's markers look different (an element type named ${MARKER_TYPE[kind]} sets how they look)`,
-        },
-      );
-    });
 }
 
 /** Save by the saving rules: to the run store, or to a scope; with the sentence's marks. */
@@ -3802,31 +3298,18 @@ function withoutExcluded(loc: Locator, ctx: RunCtx): Locator {
   return loc.and(ctx.page.locator(`pb=${JSON.stringify(args.length === 1 ? args[0] : { op: 'and', args })}`));
 }
 
-/**
- * A chain of checks under ensure or verify: looked at in quick rounds
- * until all hold (and) or one holds (or), or the wait time runs out.
- */
-async function runChain(a: StepAction, ctx: RunCtx): Promise<void> {
-  const ch = a.chain!;
-  const timeout = ctx.timeout ?? currentSettings().waitTime ?? 5000;
-  const end = Date.now() + timeout;
-  let seen: boolean[] = [];
-  for (;;) {
-    seen = [];
-    for (const item of ch.items) seen.push(await conditionHolds({ word: word('if'), ...item }, ctx));
-    const ok = ch.by === 'or' ? seen.some(Boolean) : seen.every(Boolean);
-    if (ok) return;
-    if (Date.now() >= end) break;
-    await new Promise((r) => setTimeout(r, 100));
-  }
-  const text = writeAction({ ...a, word: word('ensure') }).replace(/^ensure\s+/, '');
-  const failed = ch.items.filter((_x, i) => !seen[i]).length;
-  const msg = `${text}: ${ch.by === 'or' ? 'none of them held' : `${failed} of ${ch.items.length} did not hold`} after ${timeout} ms`;
-  if (softCheck(a.word)) softFail(new PbError('E_ASSERT', msg));
-  else throw new PbError('E_ASSERT', msg);
+/** An inline if's condition: a value by its rule, or a check that passes or fails at once. */
+/** A check run by its doer on this page (`checks.ts`), as `ensure` or `verify` runs it. */
+function checked(a: StepAction, ctx: RunCtx): Promise<unknown> {
+  return doerOf(a)!(a, kitOf(ctx));
 }
 
-/** An inline if's condition: a value by its rule, or a check that passes or fails at once. */
+/** A check that did not hold (it failed, or what it names is not there), not a broken one. */
+function failedCheck(e: unknown): boolean {
+  const code = (e as PbError).code;
+  return code === 'E_ASSERT' || code === 'E_TIMEOUT' || code === 'E_NOT_FOUND' || code === 'E_STALE_REF';
+}
+
 /** Does a condition hold now, on a page (the one rule, `holds` in `loop.ts`). */
 function conditionHolds(a: StepAction, ctx: RunCtx): Promise<boolean> {
   return holds(a, PAGE_SIDE, ctx);
@@ -3883,13 +3366,13 @@ const PAGE_SIDE: LoopSide<RunCtx> = {
       // A quick look, not a wait: the "condition look" setting (250 ms by default). `it` after
       // `then` is the condition's thing, so what the check found stays on this context.
       const look: RunCtx = { ...ctx, timeout: currentSettings().conditionLook };
-      await runCheck({ ...cond, word: word('ensure') }, look);
+      await checked({ ...cond, word: word('ensure') }, look);
       if (look.prev) ctx.prev = look.prev;
       return true;
     } catch (e) {
       // A failed check is a false condition; a broken one (an unknown category, a bad value) is an error.
-      if (e instanceof PbError) throw e;
-      return false;
+      if (failedCheck(e)) return false;
+      throw e;
     }
   },
   attempt: (a, ctx, quick) =>
@@ -4634,15 +4117,11 @@ async function runTensedCheck(a: StepAction, ctx: RunCtx): Promise<void> {
       );
   }
   if (a.not) holds = !holds;
-  const said = writeAction(a);
-  if (!holds) {
-    const err = new PbError(
+  if (!holds)
+    throw new PbError(
       'E_ASSERT',
-      `${said}: no${a.not ? ', it did' : ''} (looked back to ${new Date(since).toISOString().slice(11, 23)}; ${entries.length} change${entries.length === 1 ? '' : 's'} of that element seen)`,
+      `${writeAction(a)}: no${a.not ? ', it did' : ''} (looked back to ${new Date(since).toISOString().slice(11, 23)}; ${entries.length} change${entries.length === 1 ? '' : 's'} of that element seen)`,
     );
-    if (softCheck(a.word)) softFail(err);
-    else throw err;
-  }
 }
 
 const inTrigger = new AsyncLocalStorage<true>();
@@ -4977,62 +4456,6 @@ function restsOnTrusted(want: Signature, got: Signature): boolean {
   );
 }
 
-/**
- * In the page: whether an element a browser shows can be seen and read by a person:
- * its opacity down the tree at least the floor; when it has text of its own, some of that text drawn
- * at least the "too small to read" floor (after zoom and scaling) and standing out from the colour
- * behind it by at least the ink floor (a background picture counts as standing out).
- */
-const readableBy = (el: Element, t: { opacity: number; text: number; ink: number }): boolean => {
-  let o = 1;
-  for (let x: Element | null = el; x; x = x.parentElement) o *= Number(getComputedStyle(x).opacity);
-  if (o < t.opacity) return false;
-  const holders = new Set<Element>();
-  const w = el.ownerDocument.createTreeWalker(el, 4);
-  for (let n = w.nextNode(); n; n = w.nextNode())
-    if ((n as Text).data.trim() && (n as Text).parentElement) holders.add((n as Text).parentElement!);
-  if (!holders.size) return true;
-  const rgb = (c: string) => {
-    const m = /rgba?\(([\d.]+),\s*([\d.]+),\s*([\d.]+)(?:,\s*([\d.]+))?/.exec(c);
-    return m ? { r: +m[1], g: +m[2], b: +m[3], a: m[4] === undefined ? 1 : +m[4] } : undefined;
-  };
-  const lum = (c: { r: number; g: number; b: number }) => {
-    const f = (v: number) => {
-      const x = v / 255;
-      return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4;
-    };
-    return 0.2126 * f(c.r) + 0.7152 * f(c.g) + 0.0722 * f(c.b);
-  };
-  for (const h of holders) {
-    const cs = getComputedStyle(h);
-    const he = h as HTMLElement;
-    const r = h.getBoundingClientRect();
-    const scale = he.offsetHeight > 0 && r.height > 0 ? r.height / he.offsetHeight : 1;
-    if (parseFloat(cs.fontSize) * scale < t.text) continue;
-    const fg = rgb(cs.color);
-    if (!fg || fg.a === 0) continue;
-    let bg: { r: number; g: number; b: number; a: number } | undefined;
-    let picture = false;
-    for (let x: Element | null = h; x; x = x.parentElement) {
-      const xs = getComputedStyle(x);
-      if (xs.backgroundImage && xs.backgroundImage !== 'none') {
-        picture = true;
-        break;
-      }
-      const c = rgb(xs.backgroundColor);
-      if (c && c.a > 0) {
-        bg = c;
-        break;
-      }
-    }
-    if (picture) return true;
-    const b = bg ?? { r: 255, g: 255, b: 255, a: 1 };
-    const [hi, lo] = [lum(fg), lum(b)].sort((p, q) => q - p);
-    if ((hi + 0.05) / (lo + 0.05) >= t.ink) return true;
-  }
-  return false;
-};
-
 /** Actions already handed to a variant's own way (so "usual" and nested steps do not loop). */
 const ownWay = new WeakSet<StepAction>();
 
@@ -5169,48 +4592,8 @@ async function dependingOn(a: StepAction, ctx: RunCtx): Promise<{ done: boolean;
   }
 }
 
-/**
- * Close an element: the close action looks for a Close Button inside it
- * (the type's own `close` verb, or the profile's, has already had its turn in dependingOn). The
- * definition it uses is the Close Button type in force, so a profile changes both at once.
- */
-async function closeElement(a: StepAction, ctx: RunCtx): Promise<unknown> {
-  const el = (await find(a.target!, ctx)).first();
-  const btn = el.locator(`pb=${JSON.stringify({ op: 'operand', o: { k: 'words', q: closeQuery(ctx) } })}`);
-  const n = await btn.count();
-  if (!n)
-    throw new PbError('E_NOT_FOUND', `${writeAction(a)}: no Close Button in it`, {
-      possibleCause:
-        'this may be because it closes another way (give its type a close verb in its definition, or click the button meant)',
-    });
-  recordEvent({ type: 'log', level: 'info', msg: `${writeAction(a)}: clicks the Close Button in it` });
-  await btn.first().click({ timeout: ctx.timeout });
-  return undefined;
-}
-
-/** Is any part of the element inside the viewport now? */
-async function inViewport(l: Locator): Promise<boolean> {
-  return l
-    .evaluate((el) => {
-      const r = el.getBoundingClientRect();
-      return r.bottom > 0 && r.right > 0 && r.top < window.innerHeight && r.left < window.innerWidth;
-    })
-    .catch(() => false);
-}
-
 /** Does a word work the thing it acts on (the tag `operates`), which an inert one refuses? */
 const operates = (w: string): boolean => carriesTag('verb', w, 'operates');
-
-/**
- * Is a check about whether the thing is there or showing, where a missing thing is an answer: a
- * word of the grammar's presence group (a state, or `exists`), or a check of how many (`none`, `count`).
- */
-const aboutPresence = (expect: string | undefined): boolean =>
-  !!expect &&
-  (expect === 'none' ||
-    expect === 'count' ||
-    carriesTag('state', expect, 'presence') ||
-    carriesTag('claimverb', expect, 'presence'));
 
 /** Wait for the checked element; when it never comes, fail saying nothing is called that. */
 async function presentOrSay(loc: Locator, a: StepAction, ctx: RunCtx, timeout?: number): Promise<void> {
@@ -5257,125 +4640,6 @@ async function presentOrSay(loc: Locator, a: StepAction, ctx: RunCtx, timeout?: 
     }
     await sleep(100);
   }
-}
-
-/**
- * An outcome verb on an element: open, close, expand, collapse,
- * minimize, maximize. The type's own way (its verbs) has had its turn in dependingOn; the built-in
- * way works on the page's own signs: a disclosure (`details`, `aria-expanded`) is clicked open or
- * shut, a `dialog` shown or closed, a window's Minimize or Maximize button clicked, a Close Button
- * inside clicked. Then the step waits for the verb's state, and fails clearly when it never comes.
- */
-async function outcomeVerb(a: StepAction, ctx: RunCtx): Promise<unknown> {
-  // Dismissing a thing that is no Dialog closes it, as `close` does.
-  const verb = a.word === 'dismiss' ? 'close' : a.word;
-  // What is opened may not be shown yet (a closed dialog). In human mode what is not shown is not
-  // there, so it is opened by what a person uses (its type's open verb);
-  // outside human mode it is looked for among the hidden too.
-  let el = (
-    await find(a.target!, { ...ctx, timeout: Math.min(ctx.timeout ?? 1500, 1500) }).catch(() => undefined)
-  )?.first();
-  if ((!el || !(await el.count())) && (verb === 'open' || verb === 'expand' || verb === 'maximize')) {
-    if (ctx.mode === 'human')
-      throw new PbError(
-        'E_NOT_FOUND',
-        `${writeAction(a)}: it is not shown, so in human mode it is not there`,
-        {
-          possibleCause:
-            'this may be because it is opened by something a person clicks (click that), or its type needs an open verb in its definition',
-        },
-      );
-    el = (await find(a.target!, { ...ctx, mode: 'full' })).first();
-  }
-  if (!el) el = (await find(a.target!, ctx)).first();
-  const signs = await el
-    .evaluate((x) => ({
-      tag: x.tagName,
-      open: x.hasAttribute('open'),
-      expanded: x.getAttribute('aria-expanded'),
-      controls: x.getAttribute('aria-controls'),
-    }))
-    .catch(() => undefined);
-  const said = writeAction(a);
-  const clickToggle = async () => {
-    if (signs?.tag === 'DETAILS')
-      await el.locator(':scope > summary').first().click({ timeout: ctx.timeout });
-    else await el.click({ timeout: ctx.timeout });
-  };
-  const opened = signs?.tag === 'DETAILS' ? signs.open : signs?.expanded === 'true';
-  const disclosure = signs?.tag === 'DETAILS' || signs?.expanded === 'true' || signs?.expanded === 'false';
-  // The state the word says it ends in (the grammar's own line for the verb).
-  const ends = verbRead(a.word)?.ends;
-  let state = ends;
-  if ((verb === 'expand' || verb === 'open') && disclosure) {
-    if (!opened) await clickToggle();
-    state = 'expanded';
-  } else if ((verb === 'collapse' || verb === 'close') && disclosure) {
-    if (opened) await clickToggle();
-    state = 'collapsed';
-  } else if (verb === 'open' && signs?.tag === 'DIALOG') {
-    await el.evaluate((d) => (d as HTMLDialogElement).show());
-  } else if (verb === 'close' && signs?.tag === 'DIALOG' && !(await hasCloseButton(el, ctx))) {
-    await el.evaluate((d) => (d as HTMLDialogElement).close());
-  } else if (verb === 'close') {
-    await closeElement(a, ctx);
-  } else if (verb === 'minimize' || verb === 'maximize') {
-    const word = verb === 'minimize' ? /^(minimi[sz]e|minimum)$/i : /^(maximi[sz]e|maximum|full ?screen)$/i;
-    const btn = el.getByRole('button', { name: word });
-    if (!(await btn.count()))
-      throw new PbError(
-        'E_NOT_FOUND',
-        `${said}: no ${verb === 'minimize' ? 'Minimize' : 'Maximize'} button in it`,
-        {
-          possibleCause: `this may be because it ${verb}s another way (give its type a ${verb} verb in its definition)`,
-        },
-      );
-    await btn.first().click({ timeout: ctx.timeout });
-  } else {
-    throw new PbError('E_INPUT', `${said}: it does not say how it is ${ends}`, {
-      possibleCause: `this may be because it is neither a disclosure (details, aria-expanded) nor a dialog; give its type a ${verb} verb in its definition`,
-    });
-  }
-  // The outcome: the verb's state, waited for (a hidden thing may be gone from the page altogether).
-  const plan = parseSentence(`ensure it is ${state}`);
-  const ok = await testPlan(
-    plan.actions,
-    { ...ctx, prev: el },
-    ctx.timeout ?? currentSettings().waitTime ?? 5000,
-  );
-  if (!ok)
-    throw new PbError('E_ASSERT', `${said}: it did not become ${state}`, {
-      possibleCause: `this may be because the page did not respond to the ${verb}, or its type ${verb}s another way (give the type a ${verb} verb)`,
-    });
-  recordEvent({ type: 'log', level: 'info', msg: `${said}: it is ${state}` });
-  return undefined;
-}
-
-async function hasCloseButton(el: Locator, ctx: RunCtx): Promise<boolean> {
-  try {
-    return (
-      (await el
-        .locator(`pb=${JSON.stringify({ op: 'operand', o: { k: 'words', q: closeQuery(ctx) } })}`)
-        .count()) > 0
-    );
-  } catch {
-    return false;
-  }
-}
-
-/** The words-first query of the Close Button type in force, with no words: found by its look. */
-function closeQuery(ctx: RunCtx) {
-  const cat = getCategory('Close Button');
-  if (!cat) throw new PbError('E_NOT_FOUND', 'the Close Button type is removed in this project');
-  return wordsQueryFor(
-    { category: 'Close Button', states: [], context: [], exact: true } as Description,
-    cat,
-    {
-      human: ctx.mode === 'human',
-      clean: nameLists(),
-      pictures: false,
-    },
-  );
 }
 
 /** `the "Checkout" Clip is alike`: the screen now against a picture kept before. */
@@ -5514,7 +4778,7 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
       );
     if (isCheck(a)) {
       try {
-        await Promise.any(list.items.map((t) => runCheck({ ...a, target: t, word: word('ensure') }, ctx)));
+        await Promise.any(list.items.map((t) => checked({ ...a, target: t, word: word('ensure') }, ctx)));
       } catch {
         throw fail();
       }
@@ -5669,7 +4933,6 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
       return;
     }
     case 'open':
-      if (a.kind === 'element') return outcomeVerb(a, ctx);
       if (a.kind === 'browser') {
         const props = (a.props ?? []).map(([k, v]) => [text(k), text(v)] as [string, string]);
         unfocusApps(ctx.ti);
@@ -5776,14 +5039,8 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
       }
       await switchTab(ctx, text(a.value), true);
       return;
-    case 'expand':
-    case 'collapse':
-    case 'minimize':
-    case 'maximize':
-      return outcomeVerb(a, ctx);
     case 'close':
     case 'dismiss': {
-      if (a.kind === 'element') return outcomeVerb(a, ctx);
       if (a.kind === 'browser') {
         await closeBrowser(ctx.ti);
         ctx.session = undefined;
@@ -5856,26 +5113,6 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
         if (a.orTime) return true;
       }
       return;
-    case 'ensure':
-    case 'verify':
-      if (softCheck(a.word)) {
-        // A verify fails softly: recorded, and the steps go on (its diagnosis uses the copy).
-        try {
-          return await runCheck(a, ctx);
-        } catch (err) {
-          const code = (err as PbError).code;
-          if (
-            (err as { matcherResult?: unknown }).matcherResult ||
-            code === 'E_ASSERT' ||
-            code === 'E_TIMEOUT'
-          ) {
-            softFail(err as Error);
-            return false;
-          }
-          throw err;
-        }
-      }
-      return runCheck(a, ctx);
     case 'take a screenshot': {
       // Always taken, whatever the hooks say: it was asked for.
       if (a.target) {
@@ -5901,6 +5138,21 @@ function surfaceOf(ctx: RunCtx): Surface<Locator> {
   return pageSurface(ctx.page, {
     each: (a, thing, visit) => eachOnPage(a, thing, visit, ctx),
     count: async (thing) => (await find(thing, ctx)).count(),
+    async now(thing, m) {
+      const loc = await find(thing, ctx, m ?? ctx.mode);
+      ctx.prev = loc;
+      const n = await loc.count().catch(() => 0);
+      if (!n) return [];
+      return isMany(thing as Description) ? Array.from({ length: n }, (_, i) => loc.nth(i)) : [loc];
+    },
+    inside: (l, q) => compileQuery(l as unknown as Page, q, (r, d) => candidates(r, d, ctx.mode)),
+    dialog: () => ctx.session?.lastDialog,
+    ofType: (type) =>
+      locate(
+        ctx.page,
+        { category: type, states: [], context: [], exact: false, every: true } as Description,
+        'full',
+      ),
     root: () => (ctx.root && ctx.root !== (ctx.page as unknown) ? (ctx.root as Locator) : undefined),
     mode: ctx.mode,
     timeout: ctx.timeout,
@@ -5921,6 +5173,18 @@ function kitOf(ctx: RunCtx): DoKit {
       return surfaceOf(ctx);
     },
     mode: ctx.mode,
+    timeout: ctx.timeout ?? currentSettings().waitTime ?? 5000,
+    failSoftly(a, err) {
+      if (!softCheck(a.word)) return false;
+      softFail(err);
+      return true;
+    },
+    holds: (a) => conditionHolds(a, ctx),
+    unfilled(v) {
+      resolve(v);
+      return [...new Set(takeHoles())];
+    },
+    past: (a) => runTensedCheck(a, ctx),
     text: (v, how) => (how ? textOut(v, how) : text(v)),
     value: (v) => resolve(v),
     path: (p) => localPath(p),
@@ -6115,47 +5379,6 @@ async function eachOnPage(
   await visit(loc);
 }
 
-async function runQuantifiedCheck(a: StepAction, ctx: RunCtx): Promise<void> {
-  const d = a.target as Description;
-  const loc = await find(d, ctx);
-  const end = Date.now() + (ctx.timeout ?? 5000);
-  let n = 0;
-  let ok = 0;
-  for (;;) {
-    n = await loc.count();
-    ok = 0;
-    for (let i = 0; i < n; i++)
-      if (
-        await testPlan(
-          [{ ...a, target: { it: true }, word: word('ensure') }],
-          { ...ctx, prev: loc.nth(i) },
-          50,
-        )
-      )
-        ok++;
-    // every needs something to check: a page that has not drawn its checkboxes yet must not pass
-    // "every Checkbox is checked" (the one tally rule, tally.ts).
-    const holds = quantityHolds(d, n, ok);
-    if (holds) return;
-    if (Date.now() > end) break;
-    await new Promise((r) => setTimeout(r, 200));
-  }
-  const kind = categoryWord(d.category ?? '')?.singular ?? 'element';
-  const err = new PbError(
-    'E_ASSERT',
-    d.every && n === 0
-      ? `${writeAction(a)}: no ${kind} was found, and every needs at least one`
-      : `${writeAction(a)}: it holds for ${ok} of ${n} ${d.category ?? 'elements'}`,
-    d.every && n === 0
-      ? {
-          possibleCause: `this may be because the check needs at least one; when none is fine, the check is what must not be there (ensure no ${kind} is not ...)`,
-        }
-      : undefined,
-  );
-  if (softCheck(a.word)) softFail(err);
-  else throw err;
-}
-
 async function switchTab(ctx: RunCtx, title: string, stay = false): Promise<void> {
   const s = ctx.session;
   if (!s) throw new PbError('E_STATE', "switching tabs needs PlayBlocks' test (or usePage)");
@@ -6204,7 +5427,7 @@ async function testPlan(
         await runAction(a, ctx);
         continue;
       }
-      await runCheck({ ...a, word: word('ensure') }, { ...ctx, timeout: ctx.timeout ?? timeout });
+      await checked({ ...a, word: word('ensure') }, { ...ctx, timeout: ctx.timeout ?? timeout });
     } catch (e) {
       if (e instanceof PbError && (e.code === 'E_INPUT' || e.code === 'E_UNSUPPORTED')) throw e;
       return false;
