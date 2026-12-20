@@ -2,12 +2,21 @@
 // log and repeat blocks take (principle 25: the one table of each). The spec reader and writer read
 // and write them, and the editor draws them with these words.
 
-/** What a block's failure does to its test: stop it (the default), keep going marked failed, or ignore it. */
+/**
+ * What a block's failure does to its test: stop it (the default), keep going marked failed, or
+ * ignore it; `word` is the grammar's mode word that says it in front of a step.
+ */
 export const IF_IT_FAILS = [
-  { mode: 'stop', words: 'stop the test' },
-  { mode: 'soft', words: 'keep going, marked failed' },
-  { mode: 'ignore', words: 'ignore it (true or false)' },
+  { mode: 'stop', word: 'ensure', words: 'stop the test' },
+  { mode: 'soft', word: 'verify', words: 'keep going, marked failed' },
+  { mode: 'ignore', word: 'try', words: 'ignore it (true or false)' },
 ] as const;
+
+/** How a step's failure counts, by the mode word in front of it; nothing for `ensure`, the default. */
+export function failureOf(word: string | undefined): 'soft' | 'ignore' | undefined {
+  const m = IF_IT_FAILS.find((x) => x.word === word)?.mode;
+  return m === 'soft' || m === 'ignore' ? m : undefined;
+}
 export type IfItFails = (typeof IF_IT_FAILS)[number]['mode'];
 
 /**

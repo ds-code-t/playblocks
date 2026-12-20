@@ -3,8 +3,8 @@
 // Hints live in one registry, like block info, so later ones are added the same way. The
 // Workbench shows them on the block they concern (each can be dismissed, and turned off by kind);
 // the agents' tools return the same hints with parse and check. Plain test runs never see them.
-import { categoryNames, categoryWord, customTagOf, suggestPlural } from '../element-types/index.ts';
-import { closest } from '../lexicon/index.ts';
+import { categoryNames, categoryWord, customTagOf } from '../element-types/index.ts';
+import { closest, writeCheck } from '../lexicon/index.ts';
 import { checkItReach } from './itreach.ts';
 import { catalogEntry, pathHead } from '../data/index.ts';
 import { isCheck, parseSentence, type StepAction } from './grammar.ts';
@@ -21,6 +21,28 @@ interface Hint {
   fix?: { label: string; insert?: 'before' | 'after'; replace?: boolean; sentence: string };
   /** Code that can never run: the step itself (part of it), or the steps nested under it, shaded. */
   shade?: 'this' | 'nested';
+}
+
+/** Does a step check a count (`… count is at least 1`, `exactly 2 Rows`), as its plan says? */
+function countsBefore(actions: StepAction[]): boolean {
+  return allActions(actions).some(
+    (a) =>
+      a.expect === 'count' ||
+      (a.lex?.check?.subject.kind === 'thing' &&
+        (a.lex.check.subject.vtype === 'count' || a.lex.check.subject.count !== undefined)),
+  );
+}
+
+/** The values a step checks for having a value (`has a value`, `has no value`, `is resolved`), as its plan says. */
+function valueChecked(actions: StepAction[]): string[] {
+  const out: string[] = [];
+  for (const a of allActions(actions)) {
+    const c = a.lex?.check;
+    if (c?.claim.kind === 'valued' && c.subject.kind === 'value') out.push(c.subject.text);
+    if (a.expect === 'resolved' && a.subject !== undefined) out.push(a.subject);
+    if (a.truth && a.truth !== 'true' && a.truth !== 'false' && a.value !== undefined) out.push(a.value);
+  }
+  return out;
 }
 
 interface HintRule {
@@ -69,7 +91,6 @@ export function hintsFor(sentences: string[], off: string[] = []): Hint[] {
 }
 
 const cap = (w: string) => w.replace(/\b\w/g, (x) => x.toUpperCase());
-const pluralOf = (word: string) => cap(categoryWord(word)?.pluralWord ?? suggestPlural(word));
 
 // A sentence that does not read gets a hint saying why, so no hint is never silent.
 defineHint({
@@ -90,21 +111,28 @@ defineHint({
   check(steps, i) {
     const rep = allActions(steps[i]!.actions).find((a) => a.word === 'repeat' && a.each?.need === 'every');
     if (!rep?.each) return undefined;
-    const prev = steps[i - 1]?.sentence ?? '';
-    if (/\bcount\b/i.test(prev)) return undefined;
-    const what = rep.each.what.trim();
-    // "Row in the "Orders" Table" -> "Rows in the "Orders" Table"; data ({{orders}}) as it is.
-    const m = /^([A-Z][\w ]*?)(\s+(?:in|of|on|below)\b[\s\S]*)?$/.exec(what);
-    // The Rows count in the "Orders" Table; data as it is, with its count after it ({{orders}} count).
-    const counted =
-      m && references(what)[0]?.start !== 0 ? `the ${pluralOf(m[1]!)} count${m[2] ?? ''}` : `${what} count`;
+    if (countsBefore(steps[i - 1]?.actions ?? [])) return undefined;
+    // The members' count, as the grammar writes it (`the Rows count in the "Orders" Table is at
+    // least 1`); data as it is, with its count after it (`{{orders}} count`).
+    const q = rep.lex?.query;
+    const sentence =
+      q?.kind === 'thing'
+        ? `ensure ${writeCheck({
+            subject: { ...q, quant: undefined, article: 'the', plural: true, vtype: 'count' },
+            claim: {
+              kind: 'couple',
+              word: 'at least',
+              object: { kind: 'value', quote: 'number', text: '1' },
+            },
+          })}`
+        : `ensure ${rep.each.what.trim()} count is at least 1`;
     return {
       message:
         'An empty set fails `every` by default (the emptyEvery setting can lower it): this loop fails when there is nothing. Write `for any` to allow none, or check the count first to make the minimum explicit.',
       fix: {
         label: 'Add the count check before it',
         insert: 'before',
-        sentence: `ensure ${counted} is at least 1`,
+        sentence,
       },
     };
   },
@@ -212,12 +240,8 @@ defineHint({
       for (const a of st.actions) {
         if (k < i && a.saveAs) saved.add(pathHead(a.saveAs));
       }
-      for (const r of references(st.sentence)) {
-        const head = /^[A-Za-z_][\w-]*/.exec(r.raw)?.[0];
-        const after = st.sentence.slice(r.end);
-        if (head && /^\s+(?:has\s+a\s+value|has\s+no\s+value|is\s+fully\s+resolved)/i.test(after))
-          checked.add(head);
-      }
+      for (const text of valueChecked(st.actions))
+        for (const r of references(text)) checked.add(pathHead(r.raw));
       for (const m of st.sentence.matchAll(
         /\$(?:default|hasValue|hasNoValue|ifEmpty|required)\(\s*([A-Za-z_][\w-]*)/g,
       ))

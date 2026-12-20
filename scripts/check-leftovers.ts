@@ -55,11 +55,12 @@ import {
   loadActorFiles,
   loadSelectorFiles,
   parseSentence,
+  readClaim,
   stepEngine,
   withBlockGrammar,
 } from '../src/steps/index.ts';
 import { registerCategory } from '../src/element-types/index.ts';
-import { asClaim, type StepCall, stepCalls } from '../src/spec-steps/index.ts';
+import { type StepCall, stepCalls } from '../src/spec-steps/index.ts';
 import { labelledComments, labelledNames } from './leftover-labels.ts';
 
 const posix = (p: string): string => p.split(sep).join('/');
@@ -165,6 +166,8 @@ interface StepSentence {
   file: string;
   line: number;
   sentence: string;
+  /** Asked as a claim (`pb.test`): a bare claim reads with its mode word in front. */
+  claim?: boolean;
   /** A test expects the step to fail: the message it expects (a pattern), or any message (true). */
   refused?: RegExp | true;
   /** The grammar the blocks around it give, outermost first. */
@@ -253,7 +256,7 @@ interface ProjectWords {
 function sentenceOf(file: string, c: StepCall, line = c.line): StepSentence | undefined {
   const s = c.sentence ?? c.pieces?.join('x');
   if (s === undefined || c.dynamic) return undefined;
-  return { file, line, sentence: c.how === 'test' ? asClaim(s) : s, grammar: c.grammar };
+  return { file, line, sentence: s, ...(c.how === 'test' ? { claim: true } : {}), grammar: c.grammar };
 }
 
 /** The step sentences of a TypeScript or JavaScript file, and the project words it defines. */
@@ -335,7 +338,8 @@ function sentencesInMarkdown(file: string, text: string): StepSentence[] {
       : code.split('\n').flatMap((l, i) => stepCalls(l).map((c) => ({ c, line: line + i })));
     for (const { c, line: at } of found) {
       const s = sentenceOf(file, c, at);
-      if (s) out.push({ file: s.file, line: s.line, sentence: s.sentence });
+      if (s)
+        out.push({ file: s.file, line: s.line, sentence: s.sentence, ...(s.claim ? { claim: true } : {}) });
     }
   }
   return out;
@@ -365,9 +369,9 @@ function sentencesInYaml(file: string, text: string): StepSentence[] {
 }
 
 /** Why the reader refuses a sentence, or undefined when it reads it. */
-function refusal(sentence: string, grammar: Record<string, unknown>[]): string | undefined {
+function refusal(sentence: string, grammar: Record<string, unknown>[], claim = false): string | undefined {
   try {
-    withBlockGrammar(grammar as never, () => parseSentence(sentence));
+    withBlockGrammar(grammar as never, () => (claim ? readClaim(sentence) : parseSentence(sentence)));
     return undefined;
   } catch (e) {
     return (e as Error).message;
@@ -668,7 +672,7 @@ async function readAll(
     if (project) for (const c of categories) registerCategory(c.name, c.def as never);
     into.count.sentences += found.length;
     for (const s of found) {
-      const why = refusal(s.sentence, s.grammar ?? []);
+      const why = refusal(s.sentence, s.grammar ?? [], s.claim);
       const where = `${s.file}:${s.line}: ${s.sentence}`;
       if (s.refused === undefined) {
         if (why !== undefined) out.push(`${where}: ${why}`);

@@ -17,6 +17,7 @@ import {
   readThing,
   wordsTagged,
 } from '../backbone/index.ts';
+import { failureOf } from './modes.ts';
 import { modifierOf } from './adverbs.ts';
 import type { Description } from '../element-types/index.ts';
 import { getCategory, categoryWord, stateAskedOf } from '../element-types/index.ts';
@@ -320,7 +321,7 @@ function operand(r: Reading, c: BindCtx): Operand {
       // So many of a list of values: `none of ("Save" and "Delete")`.
       if (inner.kind === 'list' || inner.kind === 'value') {
         const items = inner.kind === 'list' ? inner.items : [inner];
-        const n = (x: unknown) => Number(String(x).replace(/ of$/, ''));
+        const n = (x: unknown) => Number.parseInt(String(x), 10);
         const how: { word: string; n?: number } | undefined =
           isNode(det) && (idOf(det) === 'of.quant' || idOf(det) === 'of.quant.act')
             ? {
@@ -349,10 +350,10 @@ function operand(r: Reading, c: BindCtx): Operand {
       if (isNode(det) && idOf(det) === 'order.of')
         return {
           ...base,
-          count: { word: det.word as never, n: Number(String(det.count).replace(/ of$/, '')) },
+          count: { word: det.word as never, n: Number.parseInt(String(det.count), 10) },
         };
       if (isNode(det) && idOf(det) === 'of.number')
-        return { ...base, count: { word: 'exactly', n: Number(String(det.count).replace(/ of$/, '')) } };
+        return { ...base, count: { word: 'exactly', n: Number.parseInt(String(det.count), 10) } };
       throw cannot(r, c.line, 'this how-many word cannot be read');
     }
     case 'noun.part': {
@@ -1626,6 +1627,14 @@ defineBinder('save', (v) => {
   for (const o of many(v.node.options)) applySaveOption(out, o, v);
   return out;
 });
+/** Where a save goes, by the grammar's save option that says it. */
+const SAVE_PLACES: Record<string, StepAction['saveTo']> = {
+  'to the step': 'step',
+  'to the parent': 'parent',
+  'to the test': 'test',
+  'to the run': 'run',
+};
+
 function applySaveOption(out: Unworded, o: Reading, v: VerbInput): void {
   const how = (out.saveHow ??= {});
   if (isNode(o) && idOf(o) === 'saveopt.keep') {
@@ -1634,8 +1643,8 @@ function applySaveOption(out: Unworded, o: Reading, v: VerbInput): void {
     return;
   }
   const w = str(o) ?? '';
-  const to = /^to the (step|parent|test|run)$/.exec(w);
-  if (to) out.saveTo = to[1] as StepAction['saveTo'];
+  const to = SAVE_PLACES[w];
+  if (to) out.saveTo = to;
   else if (w === 'kept whole') how.oneEntry = true;
   else if (w === 'kept constant') how.constant = true;
   else if (w === 'kept secret') how.secret = true;
@@ -1827,9 +1836,17 @@ defineBinder('track', (v) => {
     trackKind: slotText(v.b),
   };
   const what = str(v.node.options);
-  if (what) out.trackRole = what.replace(/^that was /, '') as StepAction['trackRole'];
+  if (what) out.trackRole = TRACK_ROLES[what];
   return out;
 });
+
+/** What a tracked value's role is, by the grammar's option that says it. */
+const TRACK_ROLES: Record<string, StepAction['trackRole']> = {
+  'that was created': 'created',
+  'that was reused': 'reused',
+  'that was modified': 'modified',
+  'that was closed': 'closed',
+};
 
 // ---------- steps and lines ----------
 
@@ -1960,11 +1977,8 @@ function bindStep(n: N, c: BindCtx): Built {
       else if (q.extra.quote === 'kind' && q.extra.text === s.saveAs)
         acts[k] = { word: word('get'), get: { items: [{ match: q.extra.text }], from } };
     }
-    const mode = str(n.mode);
-    return {
-      actions: acts,
-      ...(mode === 'verify' ? { ifItFails: 'soft' } : mode === 'try' ? { ifItFails: 'ignore' } : {}),
-    };
+    const how = failureOf(str(n.mode));
+    return { actions: acts, ...(how ? { ifItFails: how } : {}) };
   }
   if (id === 'step.check') {
     const mode = str(n.mode);
@@ -1979,7 +1993,9 @@ function bindStep(n: N, c: BindCtx): Built {
     const out = idOf(checks) === 'checks' && checks.join === 'or' ? [orElse(asserts)] : asserts;
     // `ensure the "Save" Button is visible as "seen"`: what the check found is named.
     if (isNode(n.naming)) out[out.length - 1].nameAs = { name: textOf(n.naming.name as string) };
-    return { actions: out, ...(mode === 'try' ? { ifItFails: 'ignore' } : {}) };
+    // `verify` in front of a check is the check's own word; `try` is how its failure counts.
+    const how = failureOf(mode);
+    return { actions: out, ...(how === 'ignore' ? { ifItFails: how } : {}) };
   }
   if (id === 'step.define') {
     // A given line (`given "x" is <thing>`): it runs nothing and belongs to the step after it; a
@@ -2268,7 +2284,7 @@ function bindChain(n: Reading, c: BindCtx, marks: string[]): ChainOut {
     case 'chain.mode': {
       const mode = str(n.mode);
       const name = isNode(n.naming) ? textOf(n.naming.name as string) : undefined;
-      const how = mode === 'verify' ? 'soft' : mode === 'try' ? 'ignore' : undefined;
+      const how = failureOf(mode);
       const head: StepAction = {
         word: word('group'),
         group: [],
@@ -2331,8 +2347,8 @@ function openerAction(o: N, chain: N, c: BindCtx): StepAction {
       word: word('repeat'),
       each: {
         need,
-        // The members as the runner finds them: the noun with its how-many word, which `need` carries.
-        what: c.line.slice(obj.at, fullEnd(obj)).replace(/^(every|any|no)\s+/, ''),
+        // The members as the runner finds them: the noun after its how-many word, which `need` carries.
+        what: afterDet(c.line.slice(obj.at, fullEnd(obj)), det),
         context: true,
         ...(name ? { as: name } : {}),
         ...(colon ? { colon: true } : {}),
@@ -2581,7 +2597,7 @@ export function bindLine(line: string, engine: Engine): Plan {
   const last = allActions(actions).at(-1);
   let colonGuard = false;
   if (colon && last?.endsColon && !last.nameAs) {
-    if (last.word === 'run' || last.word === 'run test' || last.word === 'run flow')
+    if (engine.defs.words.some((w) => w.kind === 'verb' && w.key === last.word && w.tags?.includes('runs')))
       throw new PbError('E_INPUT', `"${line.trim()}" a step that runs a flow takes no colon`, {
         possibleCause:
           'this may be because a flow is sealed and gets only its map, so it cannot be a context; steps nested under it are ordinary follow-ups',
@@ -2596,12 +2612,15 @@ export function bindLine(line: string, engine: Engine): Plan {
   }
   for (const a of allActions(actions)) inBrowserOf(a);
   saidOf(actions);
-  // The text as typed, for writing an unchanged line back; the mode word in front is the plan's own.
+  // The text as typed, for writing an unchanged line back; the mode word in front is the plan's own,
+  // so the line starts where the reading's step after it starts (a check there takes its own word).
   const first = allActions(actions)[0];
-  const check = !!first && isCheck(first);
+  const body = ifItFails ? afterMode(r.reading) : undefined;
   const typed = (
-    ifItFails ? line.trim().replace(/^(verify|try)\s+/, check ? 'ensure ' : '') : line.trim()
-  ).replace(/\.$/, '');
+    body !== undefined ? `${first && isCheck(first) ? `${first.word} ` : ''}${line.slice(body)}` : line
+  )
+    .trim()
+    .replace(/\.$/, '');
   // A line the lexicon runs is one piece, as the older reader gave it (the blocks open it as a row).
   const phrases =
     actions.length === 1 && actions[0].lex?.query && !actions[0].loop
@@ -2618,6 +2637,26 @@ export function bindLine(line: string, engine: Engine): Plan {
   };
   // The one place a plan is made: the binding of the reading above.
   return plan as Plan;
+}
+
+/** A noun's text after the how-many word the reading puts in front of it (`every`, `any`, `no`). */
+function afterDet(text: string, det: unknown): string {
+  return typeof det === 'string' && text.startsWith(`${det} `) ? text.slice(det.length).trimStart() : text;
+}
+
+/** Where the step after a failure-mode word (`verify click …`, `try the … is visible`) starts in its line. */
+function afterMode(r: Reading): number | undefined {
+  if (!isNode(r)) return undefined;
+  if ((idOf(r) === 'step.act' || idOf(r) === 'step.check') && r.mode !== undefined) {
+    // The first piece after the mode word: an actor, the action or the checks.
+    const at = Object.values(r).flatMap((v) => (isNode(v) && typeof v.at === 'number' ? [v.at] : []));
+    return at.length ? Math.min(...at) : undefined;
+  }
+  for (const v of Object.values(r)) {
+    const at = Array.isArray(v) ? afterMode(v[0]) : afterMode(v as Reading);
+    if (at !== undefined) return at;
+  }
+  return undefined;
 }
 
 /**

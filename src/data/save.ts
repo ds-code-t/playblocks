@@ -17,7 +17,7 @@ import { parsePath } from './path.ts';
 import { notifySave, type Scope } from './scope.ts';
 
 type SaveHow = 'append' | 'overwrite' | 'insert';
-export type Rule = 'non-null' | 'non-blank' | 'numbers' | 'text';
+type Rule = 'non-null' | 'non-blank' | 'numbers' | 'text';
 
 export interface SaveOptions {
   /** Keep a list as one entry instead of adding its items one by one. */
@@ -133,7 +133,7 @@ function marksOf(scope: Scope, path: string): MarkEntry[] {
 }
 
 /** Whether a value fits a rule (the "if non-blank" modifier uses this too). */
-export function fitsRule(v: unknown, rule: Rule): boolean {
+function fitsRule(v: unknown, rule: Rule): boolean {
   switch (rule) {
     case 'non-null':
       return v !== null && v !== undefined;

@@ -27,7 +27,7 @@ import {
 } from '../snapshot/index.ts';
 import YAML from 'yaml';
 import { defineOp, type OpContext, type OpDef, type OpTags, PbError, raceSignal } from '../registry/index.ts';
-import { asClaim, stepCalls } from '../spec-steps/index.ts';
+import { stepCalls } from '../spec-steps/index.ts';
 import { CATALOG, type Collab, describeAction, type Placement, type PlacementKind } from './collab.ts';
 import { blockLabel, emitSpec, importedFlows, parseSpec, quote, type SpecModel, stepLists } from './spec.ts';
 import { blockCatalog, styleDictionary } from './tables.ts';
@@ -40,6 +40,7 @@ import {
   loadSelectorFiles,
   ERROR_KINDS,
   parseSentence,
+  readClaim,
   tagFits,
   withBlockGrammar,
   RECORD_BASE,
@@ -574,7 +575,7 @@ function checkSpecText(text: string, cwd?: string): { line: number; problem: str
     try {
       // Each step is read with the grammar the blocks around it give.
       withBlockGrammar(c.grammar as never, () =>
-        parseSentence(c.how === 'test' ? asClaim(sentence) : sentence),
+        c.how === 'test' ? readClaim(sentence) : parseSentence(sentence),
       );
     } catch (e) {
       out.push({ line: c.line, problem: (e as Error).message, sentence });

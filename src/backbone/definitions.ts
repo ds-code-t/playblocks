@@ -2093,7 +2093,8 @@ export const WORDS: WordDef[] = [
     },
     (k) =>
       verb(k, [does('Thing')], 'input', {
-        tags: ['mouse'],
+        // Moving over a thing or holding the mouse down on it does not work it.
+        tags: k === 'hover over' || k === 'press the mouse on' ? ['mouse'] : ['mouse', 'operates'],
         gives: k === 'press the mouse on' ? MOUSE_ONLY : element('text'),
       }),
   ),
@@ -2138,6 +2139,7 @@ export const WORDS: WordDef[] = [
     gives: { shape: 'the tab or frame it switched to' },
   }),
   verb('accept', [does('Thing')], 'outcome', {
+    tags: ['operates'],
     about: 'Accepts a dialog, as its OK button does.',
     example: 'accept the Dialog',
     gives: { shape: "the dialog's text" },
@@ -2161,24 +2163,28 @@ export const WORDS: WordDef[] = [
     },
   ),
   verb('clear', [does('Any')], 'outcome', {
+    tags: ['operates'],
     needs: { thing: 'typeable' },
     about: 'Empties it: a field, or a part of the Browser such as a cookie.',
     example: 'clear the "Search" Textbox',
     gives: element('value'),
   }),
   verb('enter', [maybePuts('Value', 'into', 'Thing')], 'input', {
+    tags: ['operates'],
     needs: 'typeable',
     about: 'Types a value into it; with no target, into the Active Element.',
     example: 'enter "Ada" into the "Name" Textbox',
     gives: element('value'),
   }),
   verb('paste', [maybePuts('Value', 'into', 'Thing')], 'input', {
+    tags: ['operates'],
     needs: 'typeable',
     about: 'Pastes a value into it, as from the clipboard.',
     example: 'paste "{{address}}" into the "Address" Textarea',
     gives: element('value'),
   }),
   verb('press', [maybePuts('Text', 'on', 'Thing')], 'input', {
+    tags: ['operates'],
     about: 'Presses keys by their names, optionally on something.',
     example: 'press "Enter" on the "Search" Textbox',
     gives: element(),
@@ -2191,7 +2197,8 @@ export const WORDS: WordDef[] = [
       'alt-click': ['Clicks it with Alt held.', 'alt-click the "Docs" Link'],
       'meta-click': ['Clicks it with the Meta key (Command, Windows) held.', 'meta-click the "Docs" Link'],
     },
-    (k) => word('verb', k, { variantOf: 'click', tags: ['input', 'mouse'], gives: element('text') }),
+    (k) =>
+      word('verb', k, { variantOf: 'click', tags: ['input', 'mouse', 'operates'], gives: element('text') }),
   ),
   verb('scroll', [maybePuts('-', 'to', 'Thing')], 'input', {
     about: 'Scrolls until it is in view.',
@@ -2240,12 +2247,14 @@ export const WORDS: WordDef[] = [
     (k) => verb(k, [does('-')], 'input', { gives: ADDRESS }),
   ),
   verb('set', [puts('Any', 'to', 'Value')], 'outcome', {
+    tags: ['operates'],
     needs: { thing: 'settable' },
     about: 'Brings it to a value, however its type is set.',
     example: 'set the "Volume" Slider to "80"',
     gives: element('value'),
   }),
   verb('select', [puts('Text', 'from', 'Thing')], 'outcome', {
+    tags: ['operates'],
     needs: 'choosable',
     about: 'Chooses a written value from a list or a dropdown.',
     example: 'select "Blue" from the "Colour" Dropdown',
@@ -2311,6 +2320,7 @@ export const WORDS: WordDef[] = [
     gives: ADDRESS,
   }),
   verb('run', [does('Text'), { template: 'action.options', accepts: { A: 'Text', O: 'RunOpts' } }], 'flow', {
+    tags: ['runs'],
     about: 'Runs a flow or a test by its name, with an input, a profile or the current context.',
     example: 'run "Checkout" passing "{{order}}"',
     gives: { shape: "the flow's or test's return value" },
@@ -2323,7 +2333,7 @@ export const WORDS: WordDef[] = [
     (k) =>
       word('verb', k, {
         variantOf: 'run',
-        tags: ['flow'],
+        tags: ['flow', 'runs'],
         gives: { shape: "the flow's or test's return value" },
       }),
   ),
@@ -3181,10 +3191,15 @@ const TAGS: Definitions['tags'] = {
   },
   // ----- what an action does: a verb carries these
   mouse: { about: 'Moves the mouse to what it acts on, along a path a step may name.' },
+  operates: {
+    about:
+      'Works the thing it acts on as a person does: presses it, types into it, chooses or sets what it holds. A thing a person cannot work (an inert one) refuses it.',
+  },
   input: { about: 'Gives the page input as a person does: the mouse, the keyboard, the address bar.' },
   outcome: { about: 'Brings a thing to a state, however its type gets there.' },
   data: { about: 'Works with values: reads, keeps, tracks or drops them.' },
   flow: { about: 'Steers the run: logging, calling, running flows, ending a test, the network, the clock.' },
+  runs: { about: 'Runs a flow or a test by its name and comes back with what it returns.' },
   // ----- the groups of the other words
   order: { about: 'Compares by order or by size: more, less, between, before, after.' },
   inclusion: { about: 'Says what holds what: in, of, from, with, containing.' },

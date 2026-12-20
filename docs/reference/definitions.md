@@ -85,7 +85,7 @@ A desktop program by name, with where it is on each system.
 | `textedit` | darwin TextEdit | `open the "textedit" App` |
 | `wordpad` | win32 write.exe | `open the "wordpad" App` |
 
-## Word tags (46)
+## Word tags (48)
 
 A word tag: what the words carrying it have in common, and whether the step menus offer them.
 
@@ -110,6 +110,7 @@ A word tag: what the words carrying it have in common, and whether the step menu
 | `inclusion` | Says what holds what: in, of, from, with, containing. | `npx playblocks grammar.tags` |
 | `input` | Gives the page input as a person does: the mouse, the keyboard, the address bar. | `npx playblocks grammar.tags` |
 | `mouse` | Moves the mouse to what it acts on, along a path a step may name. | `npx playblocks grammar.tags` |
+| `operates` | Works the thing it acts on as a person does: presses it, types into it, chooses or sets what it holds. A thing a person cannot work (an inert one) refuses it. | `npx playblocks grammar.tags` |
 | `order` | Compares by order or by size: more, less, between, before, after. | `npx playblocks grammar.tags` |
 | `orderable` | Its values come in an order (a number, money, a date, a time, an amount in units). | `npx playblocks grammar.tags` |
 | `outcome` | Brings a thing to a state, however its type gets there. | `npx playblocks grammar.tags` |
@@ -126,6 +127,7 @@ A word tag: what the words carrying it have in common, and whether the step menu
 | `repeats` | Runs what follows again and again: the editor draws its phrase in the loop colour. | `npx playblocks grammar.tags` |
 | `rules` | Says which values a save keeps or requires. | `npx playblocks grammar.tags` |
 | `runnable` | It runs and ends, passed or failed (a step, a flow). | `npx playblocks grammar.tags` |
+| `runs` | Runs a flow or a test by its name and comes back with what it returns. | `npx playblocks grammar.tags` |
 | `selectable` | It is one of a set from which some are chosen (an option, a tab, a row). | `npx playblocks grammar.tags` |
 | `settable` | It holds a value a person sets, however its type does that (a box, a check box, a slider, a file field), so it can be required, valid or read-only. | `npx playblocks grammar.tags` |
 | `sized` | Its values have a length (text, a list). | `npx playblocks grammar.tags` |

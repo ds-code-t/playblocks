@@ -111,6 +111,7 @@ interface GetSpec {
   from?: { value?: string; target?: Target };
 }
 
+import { IF_IT_FAILS } from './modes.ts';
 import { WHENEVER_ON, type WheneverOn } from './whenon.ts';
 
 /** A span of time in a whenever line: the largest whole unit (2 seconds, 1 minute, 250 milliseconds). */
@@ -289,12 +290,6 @@ export interface StepAction {
     as?: string;
     mode?: 'insert' | 'overwrite' | 'set';
   };
-  /**
-   * "if" on an action: a quiet condition on what it works on. A state
-   * of its element (click the "Cookie" Button if visible) or a rule on its value (save ... if
-   * non-blank); a miss skips the action.
-   */
-  onlyIf?: string;
   /** Where a save goes: step (default), parent, test, run, override. */
   saveTo?: 'step' | 'parent' | 'test' | 'run';
   direction?: 'up' | 'down' | 'left' | 'right';
@@ -520,24 +515,18 @@ export interface Plan {
 export type PlanParts = Omit<Plan, typeof boundReading>;
 
 /**
- * The failure-mode slot in front of a step. ensure, verify and try are one
- * family and differ only in what a failure does: ensure stops the flow (on an action it is the
- * default and is not written), verify records a soft failure and goes on, try ignores the failure.
- * They are the step's "if it fails" (stop, soft, ignore) written as one word.
- * Read here: verify or try in front of an action or of its actor, and try in front of a claim.
- * `ensure <claim>` and `verify <claim>` are the checks they always were, and `try …` keeps its form.
+ * The failure-mode word in front of a step, as the grammar reads it: `verify` in front of an action
+ * is soft, `try` in front of a step ignores its failure (a check after it is an `ensure`). The step
+ * without it, and how its failure counts; nothing when the line has none or does not read.
  */
 export function failureSlot(sentence: string): { rest: string; ifItFails: 'soft' | 'ignore' } | undefined {
-  const m = /^\s*(verify|try)\s+(?!to\s)([\s\S]+)$/i.exec(sentence);
-  if (!m) return undefined;
-  const mode = m[1].toLowerCase();
-  const w = /^([A-Za-z][\w-]*)/.exec(m[2])?.[1] ?? '';
-  const action =
-    (VERB_WORDS.has(w.toLowerCase()) && !/^(ensure|verify|try)$/i.test(w)) ||
-    w === ACTOR_KEYWORD ||
-    w === 'I';
-  if (action) return { rest: m[2], ifItFails: mode === 'verify' ? 'soft' : 'ignore' };
-  return mode === 'try' ? { rest: `ensure ${m[2]}`, ifItFails: 'ignore' } : undefined;
+  let plan: Plan;
+  try {
+    plan = parseSentence(sentence);
+  } catch {
+    return undefined;
+  }
+  return plan.ifItFails ? { rest: plan.raw.phrases[0], ifItFails: plan.ifItFails } : undefined;
 }
 
 /**
@@ -561,10 +550,39 @@ function countOf(t: Target | undefined, T: (t: Target | undefined) => string): s
  */
 export function withFailureSlot(typed: string, written: string): string {
   const slot = failureSlot(typed);
-  if (!slot) return written;
-  if (slot.ifItFails === 'soft') return `verify ${written}`;
-  const claim = !/^\s*try\s+ensure\b/i.test(typed) && /^ensure\s/.test(slot.rest);
-  return claim ? written.replace(/^ensure\s+/, 'try ') : `try ${written}`;
+  return slot ? withFailure(slot.ifItFails, written) : written;
+}
+
+/**
+ * A sentence asked as a claim (`pb.test`): a check as written (`ensure …`, `verify …`), else the
+ * claim read as a check with the default mode word in front, as the grammar reads it.
+ */
+export function readClaim(sentence: string): Plan {
+  try {
+    const plan = parseSentence(sentence);
+    if (plan.actions[0] && isCheck(plan.actions[0])) return plan;
+  } catch {
+    // A bare claim reads only with its mode word.
+  }
+  return parseSentence(`${IF_IT_FAILS[0].word} ${sentence}`);
+}
+
+/**
+ * A step written with the mode word that says how its failure counts (`verify click …`, `try …`); a
+ * check's own word gives way to `try`, as the grammar reads `try the Toast is hidden`.
+ */
+export function withFailure(how: 'soft' | 'ignore', written: string): string {
+  const mode = IF_IT_FAILS.find((x) => x.mode === how)!.word;
+  if (how === 'soft') return `${mode} ${written}`;
+  let first: StepAction | undefined;
+  try {
+    first = parseSentence(written).actions[0];
+  } catch {
+    // A step that reads only once its references are filled keeps its words as written.
+  }
+  return first && isCheck(first) && written.startsWith(`${first.word} `)
+    ? `${mode} ${written.slice(first.word.length + 1)}`
+    : `${mode} ${written}`;
 }
 
 // ---------- the schema ----------
@@ -593,11 +611,6 @@ export function actorKey(name: string): string | undefined {
   if (name === 'I' || name === 'User') return 'me';
   return actors.get(name.toLowerCase());
 }
-
-/** The first word of every verb of the shipped grammar: what may follow `verify` or `try` in front of an action. */
-const VERB_WORDS = new Set(
-  WORDS.filter((w) => w.kind === 'verb').map((w) => w.key.split(' ')[0].toLowerCase()),
-);
 
 /**
  * The subject keyword: "User Alice clicks..." names an actor, the way a quoted
@@ -713,8 +726,6 @@ function tensed(text: string, a: StepAction): string {
   }
   return out;
 }
-
-export const ONLY_IF_RULES = ['non-blank', 'non-null', 'numbers', 'text'];
 
 // ---------- writing ----------
 
@@ -928,10 +939,6 @@ export function writeAction(a: StepAction): string {
     if (a.word === 'drag' && a.lex.to) return `drag ${a.lex.text} to ${lexWriteOperand(a.lex.to)}`;
     const head = writeAction({ ...a, lex: undefined, noAction: undefined });
     return head.replace(/\bit$|\bit(?=\s)/, a.lex.text);
-  }
-  if (a.onlyIf) {
-    const { onlyIf, ...rest } = a;
-    return `${writeAction(rest)} if ${onlyIf}`;
   }
   if (a.inBrowser) {
     const { inBrowser, ...rest } = a;

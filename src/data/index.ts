@@ -68,10 +68,8 @@ export {
   treeNameKey,
 } from './tree.ts';
 export {
-  fitsRule,
   onSecretValue,
   onSkip,
-  type Rule,
   saveValue,
   linkedEntries,
   writeMatches,

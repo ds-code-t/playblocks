@@ -310,8 +310,3 @@ export function stepCallAt(text: string, at: number): StepCall | undefined {
   if (!HOLDER_HEAD.test(text.slice(at, at + 40))) return undefined;
   return stepCalls(text).find((c) => c.start === at && c.how !== 'check');
 }
-
-/** A sentence asked as a claim, as the grammar reads it: a claim says `ensure` or `verify` first. */
-export function asClaim(sentence: string): string {
-  return /^\s*(ensure|verify)\b/i.test(sentence) ? sentence : `ensure ${sentence}`;
-}

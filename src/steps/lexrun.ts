@@ -5,7 +5,7 @@
 // means the same in the locked grammar as in the older one.
 import type { ElementHandle, Locator, Page } from '@playwright/test';
 import { customCategory, type Description, getCategory, nearPixels, slotOf } from '../element-types/index.ts';
-import { type Adapter, type Value } from '../lexicon/index.ts';
+import type { Adapter, Value } from '../lexicon/index.ts';
 import { hasReference, lazyValue, resolve } from '../template/index.ts';
 
 export interface PageNode {

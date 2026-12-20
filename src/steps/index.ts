@@ -4,8 +4,10 @@ export { eachRow, expect, longText, test } from './fixture.ts';
 export {
   ERROR_KINDS,
   failureSlot,
+  withFailure,
   withFailureSlot,
   parseSentence,
+  readClaim,
   RECORD_BASE,
   underTheHood,
   type StepAction,

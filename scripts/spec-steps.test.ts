@@ -9,7 +9,7 @@ import { test } from 'node:test';
 import { sentencesIn } from '../src/cli/coverage.ts';
 import { main } from '../src/cli/index.ts';
 import { failureText } from '../src/config/runner.ts';
-import { asClaim, stepCalls } from '../src/spec-steps/index.ts';
+import { stepCalls } from '../src/spec-steps/index.ts';
 import { specSteps } from '../src/steps/specnest.ts';
 import { type Block, parseSpec, stepLists } from '../src/workbench/spec.ts';
 import { checkBoundaries } from './check-boundaries.ts';
@@ -182,8 +182,8 @@ for (const [name, row] of Object.entries(TEXTS))
 
     // The leftover check: every sentence as the grammar reads it, with its scope.
     assert.deepEqual(
-      sentencesInCode('x.spec.ts', row.text).sentences.map((s) => [s.sentence, s.grammar?.length]),
-      row.steps.map(([how, s, layers]) => [how === 'test' ? asClaim(s) : s, layers]),
+      sentencesInCode('x.spec.ts', row.text).sentences.map((s) => [s.sentence, !!s.claim, s.grammar?.length]),
+      row.steps.map(([how, s, layers]) => [s, how === 'test', layers]),
       'the leftover check',
     );
 

@@ -46,8 +46,6 @@ import {
   saveValue,
   step,
   writeMatches,
-  fitsRule,
-  type Rule,
   EndSignal,
   enclosingBlocks,
   namedElement,
@@ -241,6 +239,7 @@ import {
   listOf,
   movesOnPage,
   parseSentence,
+  readClaim,
   typesText,
   word,
   type StepAction,
@@ -248,7 +247,6 @@ import {
   writeAction,
   underTheHood,
   writeTarget,
-  ONLY_IF_RULES,
   type WheneverRow,
 } from './grammar.ts';
 import { WHENEVER_ON } from './whenon.ts';
@@ -272,7 +270,6 @@ import {
   withData,
 } from '../lexicon/index.ts';
 import { local as localPath } from '../paths/index.ts';
-import { asClaim } from '../spec-steps/index.ts';
 import { pageAdapter } from './lexrun.ts';
 import { findNamedLocator, nameLocator } from './named.ts';
 import { isMany, quantityHolds } from './tally.ts';
@@ -590,7 +587,7 @@ function candidates(root: Root, d: Description, mode: StepMode): Locator {
     const words = String(resolve(d.text!)).replace(/\\/g, '\\\\').replace(/"/g, '\\"');
     const own = categoryQueryOf(cat!);
     const q = slot.replace(/\$words/g, words);
-    let l = compileQuery(root, own ? `(${own}) AND (${q})` : q, (r, dd) => candidates(r, dd, mode));
+    const l = compileQuery(root, own ? `(${own}) AND (${q})` : q, (r, dd) => candidates(r, dd, mode));
     return l.locator(NOT_OVERLAY);
   }
   const hiddenToo = mode === 'full' || seeksHidden(d);
@@ -1534,10 +1531,13 @@ type NamedElementStore = (
 const namedStore: NamedElementStore = async (name, item, found) => {
   // An element: the data side's named element (description, trusted key, snapshot; .live, .query).
   if (found.loc) {
-    const type =
-      /^(?:the\s+|a\s+|an\s+)?(?:\d+(?:st|nd|rd|th)\s+|"[^"]*"\s+)*([A-Z][\w-]*(?:\s+[A-Z][\w-]*)*)/.exec(
-        found.what,
-      )?.[1];
+    // Its type, as the grammar reads the description.
+    let type: string | undefined;
+    try {
+      type = thingReader()(found.what).category;
+    } catch {
+      type = undefined;
+    }
     const one = type ? (categoryWord(type)?.singular ?? type) : 'Element';
     await nameLocator(name, found.loc, {
       type: one[0].toUpperCase() + one.slice(1),
@@ -2255,28 +2255,6 @@ async function mousePoint(page: Page): Promise<{ x: number; y: number } | undefi
   const b = await m.boundingBox({ timeout: 300 }).catch(() => null);
   return b ? { x: b.x + b.width / 2, y: b.y + b.height / 2 } : undefined;
 }
-
-/**
- * The words that give input to an element, which an inert one refuses: pressing, typing, choosing
- * and setting it. Moving over it, scrolling to it, dragging it and attaching to it are not refused.
- */
-const INPUT_WORDS = new Set([
-  'click',
-  'double-click',
-  'right-click',
-  'middle-click',
-  'shift-click',
-  'control-click',
-  'alt-click',
-  'meta-click',
-  'accept',
-  'enter',
-  'paste',
-  'set',
-  'clear',
-  'select',
-  'press',
-]);
 
 /**
  * "every" over a page that changes as it goes.
@@ -3057,11 +3035,6 @@ function saveIt(ctx: RunCtx, a: StepAction, v0: unknown): void {
   // save … as mask|raw|key: the data side's convertDataType.
   const v = a.saveType ? convertDataType(v0, a.saveType) : v0;
   const h = a.saveHow ?? {};
-  // "save ... if non-blank": a value that does not fit is not saved, quietly.
-  if (a.onlyIf && (ONLY_IF_RULES as string[]).includes(a.onlyIf) && !fitsRule(v, a.onlyIf as Rule)) {
-    recordEvent({ type: 'condition', text: `save as ${a.saveAs} if ${a.onlyIf}`, holds: false });
-    return;
-  }
   const mark =
     h.single ||
     h.constant ||
@@ -4056,30 +4029,6 @@ async function conditionHolds(a: StepAction, ctx: RunCtx): Promise<boolean> {
   }
 }
 
-/** The "if" on an action: a state of its element, or a rule on its value. */
-async function onlyIfHolds(a: StepAction, ctx: RunCtx): Promise<boolean> {
-  const w = a.onlyIf!;
-  if ((ONLY_IF_RULES as string[]).includes(w)) {
-    // A save checks the value it is about to save (saveIt); anything else checks its own value.
-    if (a.word === 'save') return true;
-    return fitsRule(resolve(a.value ?? ''), w as Rule);
-  }
-  if (!a.target || 'it' in a.target)
-    throw new PbError('E_INPUT', `"if ${w}" needs an element to look at`, {
-      possibleCause:
-        'this may be because the condition names no element (click the "Cookie" Button if visible names one)',
-    });
-  const not = w.startsWith('not ');
-  const state = w.replace(/^not\s+/, '');
-  const cond: StepAction = {
-    word: word('ensure'),
-    target: a.target,
-    expect: state === 'present' ? 'exists' : state,
-    ...(not ? { not: true } : {}),
-  };
-  return conditionHolds({ word: word('if'), cond }, ctx);
-}
-
 /** For a line ending `if …:` or `else …:`: whether a branch of that if was taken, by the scope its lines are in. */
 const ifTaken = new WeakMap<object, boolean>();
 
@@ -4170,15 +4119,6 @@ async function runActions(actions: StepAction[], ctx: RunCtx): Promise<unknown> 
         });
         result = await runActions([a.orElse], ctx);
       }
-      continue;
-    }
-    // "... if visible", "... if non-blank": a miss skips this action, quietly.
-    if (a.onlyIf && !(await onlyIfHolds(a, ctx))) {
-      recordEvent({
-        type: 'condition',
-        text: `${writeAction({ ...a, onlyIf: undefined })} if ${a.onlyIf}`,
-        holds: false,
-      });
       continue;
     }
     // "in every Row,...": the rest of the sentence runs once in each match; a
@@ -5664,12 +5604,19 @@ async function inViewport(l: Locator): Promise<boolean> {
     .catch(() => false);
 }
 
+/** Does a word work the thing it acts on (the tag `operates`), which an inert one refuses? */
+const operates = (w: string): boolean => carriesTag('verb', w, 'operates');
+
 /**
  * Is a check about whether the thing is there or showing, where a missing thing is an answer: a
- * state of the grammar's presence group, or the runner's own `exists`, `none` and `count`.
+ * word of the grammar's presence group (a state, or `exists`), or a check of how many (`none`, `count`).
  */
 const aboutPresence = (expect: string | undefined): boolean =>
-  !!expect && (['exists', 'none', 'count'].includes(expect) || carriesTag('state', expect, 'presence'));
+  !!expect &&
+  (expect === 'none' ||
+    expect === 'count' ||
+    carriesTag('state', expect, 'presence') ||
+    carriesTag('claimverb', expect, 'presence'));
 
 /** Wait for the checked element; when it never comes, fail saying nothing is called that. */
 async function presentOrSay(loc: Locator, a: StepAction, ctx: RunCtx, timeout?: number): Promise<void> {
@@ -6649,10 +6596,10 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
     typeof loc.count === 'function'
   )
     await presentOrSay(loc, a, ctx, ctx.timeout);
-  // Auto-scroll off: acting on something out of view fails.
+  // Auto-scroll off: working something out of view, or moving the mouse to it, fails.
   if (
     currentSettings().autoScroll === false &&
-    (INPUT_WORDS.has(a.word) || a.word === 'hover over') &&
+    (operates(a.word) || carriesTag('verb', a.word, 'mouse')) &&
     a.target &&
     !('it' in a.target) &&
     !isStandIn(loc) &&
@@ -6665,7 +6612,7 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
   ctx.prev = loc;
   ctx.acted = loc;
   // Full mode may act on what a person cannot see, never silently.
-  if (ctx.mode === 'full' && INPUT_WORDS.has(a.word) && !('it' in a.target!)) {
+  if (ctx.mode === 'full' && operates(a.word) && !('it' in a.target!)) {
     let shown = true;
     try {
       shown = await loc.first().isVisible();
@@ -6681,7 +6628,7 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
   }
   // Inert content is seen but takes no input: say so at once in human mode,
   // instead of a click waiting out its time-out.
-  if (ctx.mode === 'human' && INPUT_WORDS.has(a.word) && !('it' in a.target!)) {
+  if (ctx.mode === 'human' && operates(a.word) && !('it' in a.target!)) {
     // Stand-ins (closed roots, canvas text) refuse evaluate, even to look it up: treat as not inert.
     let inert = false;
     let faded = 1;
@@ -7590,7 +7537,7 @@ pb.test = async (sentence: string, opts: { page?: Page; timeout?: number } = {})
   await loadUsersFromData(process.cwd());
   await loadSelectorFiles(process.cwd());
   ensureProfile(currentSettings().profile);
-  const plan = parseSentence(asClaim(sentence));
+  const plan = readClaim(sentence);
   const ti = info();
   const ctx = await newCtx({ page: opts.page }, ti, plan.actions[0]);
   const ok = await testPlan(plan.actions, ctx, opts.timeout ?? 1000);

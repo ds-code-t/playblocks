@@ -6,7 +6,7 @@
 import { parse as parseBabel, parseExpression } from '@babel/parser';
 import { PbError } from '../registry/index.ts';
 import { type StepCall, stepCallAt } from '../spec-steps/index.ts';
-import { failureSlot, IF_FORMS, LOG_TYPES, REPEAT_SLOTS } from '../steps/index.ts';
+import { failureSlot, IF_FORMS, LOG_TYPES, REPEAT_SLOTS, withFailure } from '../steps/index.ts';
 import { choicesOf, optionParts, packageNames, wordsOf } from './structures.ts';
 
 /** The forms of the condition block that ask with steps, each through its helper (`attempt`, `verify`). */
@@ -531,10 +531,11 @@ function stepBlock(
   // A table saved by a step is the table block (tableCall), not a step with options.
   if (opts && /\bwith\s*:\s*\{\s*table\s*:\s*table\(/.test(opts)) return undefined;
   let sentence = call.sentence!;
-  // `verify <action>` / `try <step>` in front (failureSlot); `softly` and `try to` are dropped.
-  const slot = /^\s*(verify|try)\s/i.test(sentence) ? failureSlot(sentence) : undefined;
+  // The mode word in front of a step, as the grammar reads it (`verify <action>`, `try <step>`): the
+  // block holds the step without it and how its failure counts.
+  const slot = failureSlot(sentence);
   const ifItFails = slot?.ifItFails;
-  if (slot) sentence = sentence.replace(/^\s*(?:verify|try)\s+/i, '');
+  if (slot) sentence = slot.rest;
   return {
     kind: 'step',
     sentence,
@@ -1489,7 +1490,7 @@ function emitBlock(b: Block, depth: number): string {
   const nl = `\n${ind}`;
   switch (b.kind) {
     case 'step': {
-      const pre = b.ifItFails === 'soft' ? 'verify ' : b.ifItFails === 'ignore' ? 'try ' : '';
+      const line = b.ifItFails ? withFailure(b.ifItFails, b.sentence) : b.sentence;
       {
         let opts =
           JSON.stringify(b.settings ?? {}) === JSON.stringify(settingsIn(b.opts) ?? {})
@@ -1498,7 +1499,7 @@ function emitBlock(b: Block, depth: number): string {
         if (JSON.stringify(b.table ?? null) !== JSON.stringify(tableIn(b.opts) ?? null))
           opts = withProp(opts, 'table', b.table?.rows.length ? tableCode(b.table) : undefined);
         if (!!b.skip !== skipIn(b.opts)) opts = withProp(opts, 'skip', b.skip ? 'true' : undefined);
-        const head = `${nl}${b.saveAs ? `const ${b.saveAs} = ` : ''}await pb(${quote(pre + b.sentence)}${opts ? `, ${opts}` : ''}`;
+        const head = `${nl}${b.saveAs ? `const ${b.saveAs} = ` : ''}await pb(${quote(line)}${opts ? `, ${opts}` : ''}`;
         // Steps nested under it run after the sentence, inside its step.
         if (b.body?.length)
           return `${head}, async (${b.params ?? ''}) => {${emitBody(b.body, depth + 1)}${own && b.tail !== undefined ? b.tail : `\n${ind}`}});`;

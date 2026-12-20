@@ -3,7 +3,14 @@
 // (stop, soft, ignore); inside a condition they are `if verified` and `if able to`.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { ACTOR_KEYWORD, failureSlot, parseSentence, withFailureSlot } from './grammar.ts';
+import {
+  ACTOR_KEYWORD,
+  failureSlot,
+  parseSentence,
+  readClaim,
+  withFailure,
+  withFailureSlot,
+} from './grammar.ts';
 import { writeLine } from './write.ts';
 
 test('the slot in front of a step: verify is soft, try is ignore; a check keeps its verb', () => {
@@ -16,7 +23,10 @@ test('the slot in front of a step: verify is soft, try is ignore; a check keeps 
     ifItFails: 'ignore',
   });
   // in front of the actor too
-  assert.equal(failureSlot(`try ${ACTOR_KEYWORD} Alice clicks the "Save" Button`)?.ifItFails, 'ignore');
+  assert.deepEqual(failureSlot(`try ${ACTOR_KEYWORD} "Alice" clicks the "Save" Button`), {
+    rest: `${ACTOR_KEYWORD} "Alice" clicks the "Save" Button`,
+    ifItFails: 'ignore',
+  });
   // try in front of a claim: a check whose failure is ignored
   assert.deepEqual(failureSlot('try the Toast is hidden'), {
     rest: 'ensure the Toast is hidden',
@@ -54,4 +64,11 @@ test('a rewritten step keeps the word typed in front of it', () => {
     assert.equal(withFailureSlot(s, writeLine(plan.actions)), s, s);
     assert.equal(parseSentence(withFailureSlot(s, writeLine(plan.actions))).ifItFails, plan.ifItFails, s);
   }
+});
+
+test('a claim asked on its own reads as a check with the default mode word', () => {
+  assert.equal(readClaim('the "Save" Button is visible').actions[0].word, 'ensure');
+  assert.equal(readClaim('verify the "Save" Button is visible').actions[0].word, 'verify');
+  assert.equal(withFailure('ignore', 'ensure the Toast is hidden'), 'try the Toast is hidden');
+  assert.equal(withFailure('soft', 'click the "Save" Button'), 'verify click the "Save" Button');
 });

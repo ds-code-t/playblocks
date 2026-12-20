@@ -26,9 +26,9 @@ Public names: `asLines`, `checkDefinition`, `DefEntry`, `DefinedAt`, `defineKind
 
 ## `spec-steps` (`src/spec-steps/index.ts`)
 
-Where the step sentences of a file are: every step call of a TypeScript or JavaScript text in the order written (`stepCalls`), each with its sentence, its line and place, its options, its nested steps and the grammar the blocks around it give; the step call a statement is (`stepCallAt`); a sentence asked as a claim (`asClaim`). The one place that knows the calls that hold a step sentence by name: a pattern or a syntax walk that finds them for itself is a copy.
+Where the step sentences of a file are: every step call of a TypeScript or JavaScript text in the order written (`stepCalls`), each with its sentence, its line and place, its options, its nested steps and the grammar the blocks around it give; and the step call a statement is (`stepCallAt`). The one place that knows the calls that hold a step sentence by name: a pattern or a syntax walk that finds them for itself is a copy.
 
-Public names: `asClaim`, `StepCall`, `stepCallAt`, `stepCalls`.
+Public names: `StepCall`, `stepCallAt`, `stepCalls`.
 
 Never by hand: `pb\(`, `pb\\(`, `pb(?:`, `=== 'pb'`.
 

@@ -447,9 +447,9 @@ the step does something
 
 | Key | Forms | Aliases | Fills | Tags | Note |
 |---|---|---|---|---|---|
-| `click` | base: `click`, s: `clicks`° |  | action.do (Obj=ActThing) | input, mouse | Clicks it with the mouse, as a person does. Gives back the element (name, role, text). |
-| `double-click` | base: `double-click`, s: `double-clicks`° |  | action.do (Obj=ActThing) | input, mouse | Clicks it twice quickly. Gives back the element (name, role, text). |
-| `right-click` | base: `right-click`, s: `right-clicks`° |  | action.do (Obj=ActThing) | input, mouse | Clicks it with the right mouse button. Gives back the element (name, role, text). |
+| `click` | base: `click`, s: `clicks`° |  | action.do (Obj=ActThing) | input, mouse, operates | Clicks it with the mouse, as a person does. Gives back the element (name, role, text). |
+| `double-click` | base: `double-click`, s: `double-clicks`° |  | action.do (Obj=ActThing) | input, mouse, operates | Clicks it twice quickly. Gives back the element (name, role, text). |
+| `right-click` | base: `right-click`, s: `right-clicks`° |  | action.do (Obj=ActThing) | input, mouse, operates | Clicks it with the right mouse button. Gives back the element (name, role, text). |
 | `hover over` | base: `hover over`, s: `hovers over`° |  | action.do (Obj=ActThing) | input, mouse | Moves the mouse over it and leaves it there. Gives back the element (name, role, text). |
 | `press the mouse on` | base: `press the mouse on`, s: `presses the mouse on`° |  | action.do (Obj=ActThing) | input, mouse | Presses the mouse button down on it and holds it. Gives back nothing: the mouse moves. |
 | `close` | base: `close`, s: `closes`° |  | action.do (Obj=ActThing) | outcome | Closes it, whatever closing takes for its type. Ends in `not visible`. Gives back the element (name, role). |
@@ -458,18 +458,18 @@ the step does something
 | `minimize` | base: `minimize`, s: `minimizes`° |  | action.do (Obj=ActThing) | outcome | Hides a window to the taskbar. Needs the tag windowed of what it is said of. Ends in `minimized`. Gives back the element (name, role). |
 | `maximize` | base: `maximize`, s: `maximizes`° |  | action.do (Obj=ActThing) | outcome | Makes a window as big as the screen. Needs the tag windowed of what it is said of. Ends in `maximized`. Gives back the element (name, role). |
 | `switch to` | base: `switch to`, s: `switches to`° |  | action.do (Obj=ActThing) | outcome | Makes it the current one: a tab, a browser, a window, a frame. Gives back the tab or frame it switched to. |
-| `accept` | base: `accept`, s: `accepts`° |  | action.do (Obj=ActThing) | outcome | Accepts a dialog, as its OK button does. Gives back the dialog's text. |
+| `accept` | base: `accept`, s: `accepts`° |  | action.do (Obj=ActThing) | outcome, operates | Accepts a dialog, as its OK button does. Gives back the dialog's text. |
 | `dismiss` | base: `dismiss`, s: `dismisses`° |  | action.do (Obj=ActThing) | outcome | Dismisses a dialog or a message, as its cancel or close does. Needs the tag dismissible of what it is said of. Ends in `not visible`. Gives back the dialog's text. |
 | `open` | base: `open`, s: `opens`° |  | action.do (Obj=ActThing); action.options (A=ActThing, O=OpenOpts) | outcome | Opens it: an app, a browser, a page, a menu. A Browser may be opened with settings. Ends in `visible`. Gives back the browser or app it opened. |
-| `clear` | base: `clear`, s: `clears`° |  | action.do (Obj=ActAny) | outcome | Empties it: a field, or a part of the Browser such as a cookie. Needs the tag typeable when it holds a thing of what it is said of. Gives back the element (name, role, value). |
-| `enter` | base: `enter`, s: `enters`° |  | action.put.optional (A=Value, B=ActThing, link="into") | input | Types a value into it; with no target, into the Active Element. Needs the tag typeable of what it is said of. Gives back the element (name, role, value). |
-| `paste` | base: `paste`, s: `pastes`° |  | action.put.optional (A=Value, B=ActThing, link="into") | input | Pastes a value into it, as from the clipboard. Needs the tag typeable of what it is said of. Gives back the element (name, role, value). |
-| `press` | base: `press`, s: `presses`° |  | action.put.optional (A=Text, B=ActThing, link="on") | input | Presses keys by their names, optionally on something. Gives back the element (name, role). |
-| `middle-click` | base: `middle-click`, s: `middle-clicks`° |  | action.do (Obj=ActThing) | input, mouse | variant of click Clicks it with the middle mouse button. Gives back the element (name, role, text). |
-| `shift-click` | base: `shift-click`, s: `shift-clicks`° |  | action.do (Obj=ActThing) | input, mouse | variant of click Clicks it with Shift held. Gives back the element (name, role, text). |
-| `control-click` | base: `control-click`, s: `control-clicks`° |  | action.do (Obj=ActThing) | input, mouse | variant of click Clicks it with Control held. Gives back the element (name, role, text). |
-| `alt-click` | base: `alt-click`, s: `alt-clicks`° |  | action.do (Obj=ActThing) | input, mouse | variant of click Clicks it with Alt held. Gives back the element (name, role, text). |
-| `meta-click` | base: `meta-click`, s: `meta-clicks`° |  | action.do (Obj=ActThing) | input, mouse | variant of click Clicks it with the Meta key (Command, Windows) held. Gives back the element (name, role, text). |
+| `clear` | base: `clear`, s: `clears`° |  | action.do (Obj=ActAny) | outcome, operates | Empties it: a field, or a part of the Browser such as a cookie. Needs the tag typeable when it holds a thing of what it is said of. Gives back the element (name, role, value). |
+| `enter` | base: `enter`, s: `enters`° |  | action.put.optional (A=Value, B=ActThing, link="into") | input, operates | Types a value into it; with no target, into the Active Element. Needs the tag typeable of what it is said of. Gives back the element (name, role, value). |
+| `paste` | base: `paste`, s: `pastes`° |  | action.put.optional (A=Value, B=ActThing, link="into") | input, operates | Pastes a value into it, as from the clipboard. Needs the tag typeable of what it is said of. Gives back the element (name, role, value). |
+| `press` | base: `press`, s: `presses`° |  | action.put.optional (A=Text, B=ActThing, link="on") | input, operates | Presses keys by their names, optionally on something. Gives back the element (name, role). |
+| `middle-click` | base: `middle-click`, s: `middle-clicks`° |  | action.do (Obj=ActThing) | input, mouse, operates | variant of click Clicks it with the middle mouse button. Gives back the element (name, role, text). |
+| `shift-click` | base: `shift-click`, s: `shift-clicks`° |  | action.do (Obj=ActThing) | input, mouse, operates | variant of click Clicks it with Shift held. Gives back the element (name, role, text). |
+| `control-click` | base: `control-click`, s: `control-clicks`° |  | action.do (Obj=ActThing) | input, mouse, operates | variant of click Clicks it with Control held. Gives back the element (name, role, text). |
+| `alt-click` | base: `alt-click`, s: `alt-clicks`° |  | action.do (Obj=ActThing) | input, mouse, operates | variant of click Clicks it with Alt held. Gives back the element (name, role, text). |
+| `meta-click` | base: `meta-click`, s: `meta-clicks`° |  | action.do (Obj=ActThing) | input, mouse, operates | variant of click Clicks it with the Meta key (Command, Windows) held. Gives back the element (name, role, text). |
 | `scroll` | base: `scroll`, s: `scrolls`° |  | action.put.optional (A=nothing, B=ActThing, link="to") | input | Scrolls until it is in view. Gives back the element (name, role). |
 | `scroll up` | base: `scroll up`, s: `scrolls up`° |  | action.put.optional (A=nothing, B=Value, link="by") | input | Scrolls up by so many pixels, or one screen. Gives back the element (name, role). |
 | `scroll down` | base: `scroll down`, s: `scrolls down`° |  | action.put.optional (A=nothing, B=Value, link="by") | input | Scrolls down by so many pixels, or one screen. Gives back the element (name, role). |
@@ -482,8 +482,8 @@ the step does something
 | `go back` | base: `go back`, s: `goes back`° |  | action.do (Obj=nothing) | input | Goes back a page, as the browser's back button does. Gives back the address (url, title). |
 | `go forward` | base: `go forward`, s: `goes forward`° |  | action.do (Obj=nothing) | input | Goes forward a page, as the browser's forward button does. Gives back the address (url, title). |
 | `reload the page` | base: `reload the page`, s: `reloads the page`° |  | action.do (Obj=nothing) | input | Loads the page again. Gives back the address (url, title). |
-| `set` | base: `set`, s: `sets`° |  | action.put (A=ActAny, B=Value, link="to") | outcome | Brings it to a value, however its type is set. Needs the tag settable when it holds a thing of what it is said of. Gives back the element (name, role, value). |
-| `select` | base: `select`, s: `selects`° |  | action.put (A=Text, B=ActThing, link="from") | outcome | Chooses a written value from a list or a dropdown. Needs the tag choosable of what it is said of. Gives back the element (name, role, value). |
+| `set` | base: `set`, s: `sets`° |  | action.put (A=ActAny, B=Value, link="to") | outcome, operates | Brings it to a value, however its type is set. Needs the tag settable when it holds a thing of what it is said of. Gives back the element (name, role, value). |
+| `select` | base: `select`, s: `selects`° |  | action.put (A=Text, B=ActThing, link="from") | outcome, operates | Chooses a written value from a list or a dropdown. Needs the tag choosable of what it is said of. Gives back the element (name, role, value). |
 | `attach` | base: `attach`, s: `attaches`° |  | action.put (A=ActAny, B=ActThing, link="to") | outcome | Gives a file to a file upload: a file by its name, or a new File made first. Needs the tag attachable of what it is said of. Gives back the element (name, role, value). |
 | `wait for` | base: `wait for`, s: `waits for`° |  | action.do (Obj=ActAny) | outcome, quiet | Waits until it is there, or until a time has passed. Gives back nothing: it waits. |
 | `save` | base: `save`, s: `saves`° |  | action.do (Obj=ActAny); action.options (A=ActAny, O=SaveOpts) | data, quiet | Keeps what it names under a name, for later steps. Gives back what it saved. |
@@ -495,9 +495,9 @@ the step does something
 | `warn` | base: `warn`, s: `warns`° |  | action.do (Obj=Value) | flow, quiet | Writes a line to the run log at the warn level. Gives back the message logged. |
 | `fail the step` | base: `fail the step`, s: `fails the step`° |  | action.put (A=nothing, B=Value, link="with") | flow, quiet | fixed: fails the step Fails the step with a reason. |
 | `log in` | base: `log in`, s: `logs in`° |  | action.put.optional (A=nothing, B=ActThing, link="to") | flow | Logs in with the project's own login steps; with no place named, where the project says. Gives back the address (url, title). |
-| `run` | base: `run`, s: `runs`° |  | action.do (Obj=Text); action.options (A=Text, O=RunOpts) | flow | Runs a flow or a test by its name, with an input, a profile or the current context. Gives back the flow's or test's return value. |
-| `run test` | base: `run test`, s: `runs test`° |  | action.do (Obj=Text); action.options (A=Text, O=RunOpts) | flow | variant of run Runs a test by its name. Gives back the flow's or test's return value. |
-| `run flow` | base: `run flow`, s: `runs flow`° |  | action.do (Obj=Text); action.options (A=Text, O=RunOpts) | flow | variant of run Runs a flow by its name. Gives back the flow's or test's return value. |
+| `run` | base: `run`, s: `runs`° |  | action.do (Obj=Text); action.options (A=Text, O=RunOpts) | flow, runs | Runs a flow or a test by its name, with an input, a profile or the current context. Gives back the flow's or test's return value. |
+| `run test` | base: `run test`, s: `runs test`° |  | action.do (Obj=Text); action.options (A=Text, O=RunOpts) | flow, runs | variant of run Runs a test by its name. Gives back the flow's or test's return value. |
+| `run flow` | base: `run flow`, s: `runs flow`° |  | action.do (Obj=Text); action.options (A=Text, O=RunOpts) | flow, runs | variant of run Runs a flow by its name. Gives back the flow's or test's return value. |
 | `go offline` | base: `go offline`, s: `goes offline`° |  | action.do (Obj=nothing) | flow | Cuts the page off from the network. |
 | `go online` | base: `go online`, s: `goes online`° |  | action.do (Obj=nothing) | flow | Gives the page its network back. |
 | `audit the page` | base: `audit the page`, s: `audits the page`° |  | action.do (Obj=nothing) | flow, quiet | Runs a Lighthouse audit of the page as it is. |

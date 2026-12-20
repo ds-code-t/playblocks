@@ -1,7 +1,7 @@
 // The reader of where a file's step sentences are: what it gives for each way a step is written.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { asClaim, stepCallAt, stepCalls } from './index.ts';
+import { stepCallAt, stepCalls } from './index.ts';
 
 const WORDS = { words: [{ key: 'archived', kind: 'state', about: 'Moved to the archive.' }] };
 const OWN = { words: [{ key: 'parked', kind: 'state', about: 'Set aside.' }] };
@@ -125,9 +125,4 @@ test('text that is not TypeScript gives no step and says where it stops', () => 
   assert.equal(stops.length, 1);
   assert.equal(stops[0].line, 2);
   assert.deepEqual(stepCalls(`await pb('click it'`), []);
-});
-
-test('a claim says ensure or verify first', () => {
-  assert.equal(asClaim('the "Save" Button is visible'), 'ensure the "Save" Button is visible');
-  assert.equal(asClaim('verify the "Save" Button is visible'), 'verify the "Save" Button is visible');
 });

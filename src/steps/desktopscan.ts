@@ -11,8 +11,10 @@ import { join, resolve } from 'node:path';
 import { useDesktopNeed } from './remote.ts';
 import { relativePosix } from '../paths/index.ts';
 import { hasReference } from '../template/index.ts';
-
-const DESKTOP = /"[^"\n]+"\s+App\b|\bthe App\b|\bthe Root Context\b|\bopenApp\(|\bin the "[^"\n]+" App\b/;
+import { type StepCall, stepCalls } from '../spec-steps/index.ts';
+import { carriesTag } from './core.ts';
+import { parseSentence } from './grammar.ts';
+import { allActions } from './bind.ts';
 
 interface Part {
   direct: boolean;
@@ -31,16 +33,34 @@ interface FileScan {
 const FLOW = /(?:export\s+)?(?:const|let)\s+(\w+)\s*=\s*flow\(\s*(['"`])(.*?)\2|\bflow\(\s*(['"`])(.*?)\4/g;
 const TEST = /\btest(?:\.(?:only|skip|fixme|fail|slow))?\(\s*(['"`])(.*?)\1/g;
 
-function partOf(text: string): Part {
+/**
+ * What a flow's or a test's code does with desktops: its steps as the grammar reads them (an app
+ * opened, closed or acted in, the Root Context), the flows they run by name, and the functions the
+ * code calls (`openApp(…)` among them).
+ */
+function partOf(text: string, calls: StepCall[]): Part {
   const names: string[] = [];
   const dynamic: string[] = [];
-  for (const m of text.matchAll(/\brun\s+"([^"\n]+)"/g)) {
-    const n = m[1].includes('>') ? m[1].split('>').pop()!.trim() : m[1];
-    if (hasReference(n)) dynamic.push(n);
-    else names.push(n);
-  }
   const idents = [...text.matchAll(/\b([A-Za-z_]\w*)\s*\(/g)].map((m) => m[1]);
-  return { direct: DESKTOP.test(text), names, idents, dynamic };
+  let direct = idents.includes('openApp');
+  for (const c of calls) {
+    if (c.sentence === undefined) continue;
+    let actions: ReturnType<typeof allActions>;
+    try {
+      actions = allActions(parseSentence(c.sentence).actions);
+    } catch {
+      continue;
+    }
+    for (const a of actions) {
+      if (a.kind === 'app' || a.app || a.inApp) direct = true;
+      if (carriesTag('verb', a.word, 'runs') && a.value !== undefined) {
+        const n = a.value.includes('>') ? a.value.split('>').pop()!.trim() : a.value;
+        if (hasReference(n)) dynamic.push(n);
+        else names.push(n);
+      }
+    }
+  }
+  return { direct, names, idents, dynamic };
 }
 
 /** Cut one file into its flows and tests (each up to the next flow or test). */
@@ -54,10 +74,15 @@ export function scanSource(text: string): FileScan {
     marks.push({ at: m.index, kind: 'test', name: m[2] });
   }
   marks.sort((a, b) => a.at - b.at);
+  const calls = stepCalls(text);
   const out: FileScan = { flows: [], tests: [] };
   marks.forEach((mk, i) => {
-    const body = text.slice(mk.at, marks[i + 1]?.at ?? text.length);
-    const part = partOf(body);
+    const end = marks[i + 1]?.at ?? text.length;
+    const body = text.slice(mk.at, end);
+    const part = partOf(
+      body,
+      calls.filter((c) => c.start >= mk.at && c.start < end),
+    );
     if (mk.kind === 'flow') out.flows.push({ ...(mk.ident ? { ident: mk.ident } : {}), name: mk.name, part });
     else out.tests.push({ title: mk.name, part });
   });

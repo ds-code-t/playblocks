@@ -208,8 +208,6 @@ function writeStep0(given: StepAction): string {
     const { path, ...rest } = a;
     return `${path} ${writeStep(rest)}`;
   }
-  if (a.onlyIf)
-    throw new NoWording(writeAction(a), 'a quiet condition on an action is written as an `if` before it');
   if (a.inBrowser || a.inApp) {
     const { inBrowser, inApp, ...rest } = a;
     const where = inApp
