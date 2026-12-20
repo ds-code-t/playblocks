@@ -3,7 +3,7 @@
 status: active
 purpose: Build lane B (the capture) of docs/plan.md: phases 4a, 4b, 4d, 5a, 5b, 5c, and 4c once lane C has pushed 2a
 started: 2026-12-19T05:06:06Z
-last seen: 2026-12-19T07:56:32Z
+last seen: 2026-12-20T01:42:14Z
 inbox mark: 2026-12-19T07:26:45Z
 
 ## Log
@@ -19,3 +19,4 @@ inbox mark: 2026-12-19T07:26:45Z
 - 2026-12-19T07:17:28Z builders on 4c+4d and 5a editing; nothing pushed yet
 - 2026-12-19T07:36:53Z 4c builder has a first commit locally; 5a builder mid-change
 - 2026-12-19T07:56:32Z 4c builder checking its first commit; 5a builder mid-change
+- 2026-12-20T01:42:14Z released phase-4c-4d-the-level: 4c pushed (d5f88a4): the level is one setting, every part declares it, one rule refuses. 4d (canvas text opt-in) not started
