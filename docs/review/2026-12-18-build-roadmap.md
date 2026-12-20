@@ -105,7 +105,7 @@ Fixes: a project's own state can be defined (the audit's defect 4).
 - **3b. The describe reader folds into the backbone** (locked). The 14 forms only it reads go with it, and so does the joined variant form in the six places that read or write it. `docs/open-items.md` lists two things as missing that the grammar reads today: a state as a filter (`the Links that are not displayed`) and a quoted text after `after`. `near "Email"` is still refused.
 - **3c. The reference language has one reading.** The evaluator works from the parts `reference.parse` gives. The 63 places that detect `{{` for themselves ask the template module. `[[text]]` gets one reader and an entry in the registry, or goes (call 6).
 - **3d. The reader that knows where a file's step sentences are moves below the Workbench.** Nine patterns in five files find a file's `pb` calls for themselves; three of them sit outside the Workbench, in the library's runner, its nesting check and the coverage, because the one reader is on the Workbench's side. Moved into a library module, one reader serves all of them.
-- **3e. Small copies, when their files are touched**: the type names copied into `src/backbone/types.ts`, word forms made in four places, the mouse paths.
+- **3e. Small copies, when their files are touched**: the type names copied into the backbone, word forms made in four places, the mouse paths.
 
 ### Phase 4. The capture from outside (M each; lane B; calls 10 to 13)
 

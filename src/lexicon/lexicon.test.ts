@@ -13,18 +13,17 @@ import {
   closest,
   Evaluator,
   everyNth,
-  formOf,
+  formByRule,
   type Operand,
   pickPosition,
   pluralOf,
-  singularOf,
   type Check,
   type Claim,
   type CountWord,
   type Thing,
   type Value,
+  type RuleForm,
   type ValueList,
-  verbForms,
   writeCheck,
 } from './index.ts';
 
@@ -140,25 +139,29 @@ async function find(all: N[], src: string | Operand) {
 
 // ---------- word forms ----------
 
-describe('word forms from the dictionary', () => {
-  test('plurals: irregular from the list, the rest by rule and marked unsure', () => {
+describe('word forms', () => {
+  test("the editor's guess at a plural: irregular from the list, the rest by the rules and marked unsure", () => {
     assert.deepEqual(pluralOf('Child'), { word: 'Children' });
-    assert.deepEqual(pluralOf('Checkbox'), { word: 'Checkboxes' });
-    assert.deepEqual(pluralOf('Column Header Cell'), { word: 'Column Header Cells' });
-    assert.deepEqual(pluralOf('Gizmo'), { word: 'Gizmos', unsure: true });
+    assert.deepEqual(pluralOf('Checkbox'), { word: 'Checkboxes', unsure: true });
+    assert.deepEqual(pluralOf('Column Header Cell'), { word: 'Column Header Cells', unsure: true });
+    assert.deepEqual(pluralOf('Loading'), { word: 'Loading' });
     assert.deepEqual(pluralOf('Case ID'), { word: 'Case IDs' });
-    assert.equal(singularOf('Children')?.word, 'Child');
-    assert.equal(singularOf('Rows')?.word, 'Row');
-    assert.equal(singularOf('Loading'), undefined);
-    assert.equal(singularOf('Box'), undefined);
   });
-  test('verbs looked up exactly: hoping is hope, hopping is hop', () => {
-    assert.deepEqual(formOf('hoping'), { base: 'hope', form: 'ing' });
-    assert.deepEqual(formOf('hopping'), { base: 'hop', form: 'ing' });
-    assert.deepEqual(formOf('overlaps'), { base: 'overlap', form: 's' });
-    assert.equal(verbForms('equal').ing, 'equaling');
-    assert.equal(verbForms('start with').s, 'starts with');
-    assert.equal(verbForms('wibble').unsure, true);
+  test('the usual rules, one set for the grammar and the guesses', () => {
+    const rows: [string, RuleForm, string][] = [
+      ['box', 'plural', 'boxes'],
+      ['entry', 'plural', 'entries'],
+      ['radio', 'plural', 'radios'],
+      ['go', 's', 'goes'],
+      ['press', 's', 'presses'],
+      ['hope', 'ing', 'hoping'],
+      ['hop', 'ing', 'hopping'],
+      ['drag', 'past', 'dragged'],
+      ['equal', 'ing', 'equaling'],
+      ['carry', 'past', 'carried'],
+      ['display', 'past', 'displayed'],
+    ];
+    for (const [w, f, want] of rows) assert.equal(formByRule(w, f), want, `${w} ${f}`);
   });
   test('spell check gives the closest known word', () => {
     assert.equal(closest('Chekbox', ['Checkbox', 'Button']), 'Checkbox');

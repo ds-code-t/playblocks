@@ -20,13 +20,12 @@ import {
   getCategory,
   catalogVersion,
   hasProjectCategory,
-  suggestPlural,
   TYPE_META,
   TYPE_PARTS,
   typeDefinition,
   type Variant,
 } from '../element-types/index.ts';
-import { VALUE_CODE_PARTS, VALUE_PARTS } from '../lexicon/index.ts';
+import { pluralOf, VALUE_CODE_PARTS, VALUE_PARTS } from '../lexicon/index.ts';
 import { IF_FORMS, IF_IT_FAILS, LOG_TYPES, REPEAT_SLOTS, TRUE_WHEN } from './modes.ts';
 import { WHENEVER_ON } from './whenon.ts';
 import { parseSentence, schema } from './grammar.ts';
@@ -1355,8 +1354,8 @@ export const categoriesSetOp = defineOp({
         'E_INPUT',
         'a type needs a query, a reference to a built-in type (usual), or variants',
       );
-    // The plural is declared: the suggestion is filled in unless one is given.
-    const plural = i.plural ?? suggestPlural(i.name);
+    // The plural is declared: the editor's guess is filled in unless one is given.
+    const plural = i.plural ?? pluralOf(i.name).word;
     const v = catalogVersion();
     const variants: Variant[] | undefined = i.variants?.length
       ? i.variants.map((x) => (x.usual && !x.version ? { ...x, version: v } : x))

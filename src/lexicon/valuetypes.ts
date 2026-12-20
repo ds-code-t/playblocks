@@ -283,6 +283,30 @@ export function valueTypeTags(name: string, profiles: string[] = inForce()): str
   return [...new Set(out)];
 }
 
+/**
+ * The tags of each value type PlayBlocks ships that carries any, its own and up its variant line,
+ * whatever a project or a profile defines (a unit of a measured type is its type's, and gives none).
+ */
+export function shippedValueTypeTags(): Record<string, string[]> {
+  const shipped = new Map([...BUILT_IN, ...MEASURED].map((d) => [d.name, d]));
+  const out: Record<string, string[]> = {};
+  for (const [name, d] of shipped) {
+    if (d.of && shipped.get(d.of)?.units) continue;
+    const tags: string[] = [];
+    const seen = new Set<string>();
+    for (
+      let at: ValueTypeDef | undefined = d;
+      at && !seen.has(at.name);
+      at = at.of ? shipped.get(at.of) : undefined
+    ) {
+      seen.add(at.name);
+      tags.push(...(at.tags ?? []));
+    }
+    if (tags.length) out[name] = [...new Set(tags)];
+  }
+  return out;
+}
+
 /** Every value type with a definition somewhere (the project's, the shipped ones, any profile's). */
 export function valueTypeNames(): string[] {
   return [...new Set([...TYPES.keys(), ...[...SCOPED].filter(([, by]) => by.size).map(([n]) => n)])];

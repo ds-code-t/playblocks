@@ -120,7 +120,6 @@ export const CATALOG: Record<string, Category> = {
     content: 'value',
     roles: ['textbox', 'searchbox', 'spinbutton'],
     aliases: ['text box'],
-    plural: 'textboxes',
     routes: CONTROL,
   },
   textarea: {
@@ -146,7 +145,6 @@ export const CATALOG: Record<string, Category> = {
     example: 'enter "shoes" into the Searchbox',
     roles: ['searchbox'],
     aliases: ['search box'],
-    plural: 'searchboxes',
     routes: CONTROL,
   },
   // The Active Element: whatever has the keyboard focus now, read from the
@@ -158,7 +156,6 @@ export const CATALOG: Record<string, Category> = {
     roles: [],
     css: ':focus',
     wordless: true,
-    plural: 'active elements',
   },
   'password box': {
     tags: ['typeable', 'settable'],
@@ -167,7 +164,6 @@ export const CATALOG: Record<string, Category> = {
     roles: [],
     css: 'input[type="password"]',
     aliases: ['password field'],
-    plural: 'password boxes',
     routes: CONTROL,
   },
   'date box': {
@@ -177,7 +173,6 @@ export const CATALOG: Record<string, Category> = {
     roles: [],
     css: 'input[type="date"], input[type="datetime-local"], input[type="month"], input[type="week"], input[placeholder*="date" i], input[name*="date" i], input[id*="date" i], input[aria-label*="date" i]',
     aliases: ['date picker', 'date textbox', 'date field'],
-    plural: 'date boxes',
     routes: CONTROL,
   },
   'file upload': {
@@ -279,7 +274,6 @@ export const CATALOG: Record<string, Category> = {
     roles: [],
     query:
       'css=option:checked, [role="option"][aria-selected="true"], [role="tab"][aria-selected="true"], [role="row"][aria-selected="true"], [role="treeitem"][aria-selected="true"], [role="gridcell"][aria-selected="true"], input[type="radio"]:checked, [role="radio"][aria-checked="true"], [role="menuitemradio"][aria-checked="true"]',
-    plural: 'selections',
     routes: OWN,
     states: { displayed: 'builtin:pickable' },
   },
@@ -291,7 +285,6 @@ export const CATALOG: Record<string, Category> = {
     roles: [],
     query:
       'css=select option:checked, [role="listbox"] [role="option"][aria-selected="true"], input[role="combobox"], input[list]',
-    plural: 'dropdown selections',
     routes: OWN,
     states: { displayed: 'builtin:pickable' },
   },
@@ -411,7 +404,6 @@ export const CATALOG: Record<string, Category> = {
     example: 'click the "Price" Sort Control',
     roles: [],
     css: '[aria-sort], th button[aria-label*="sort" i], [role="columnheader"] button[aria-label*="sort" i], [role="columnheader"] [class*="sort" i], th [class*="sort" i]',
-    aliases: ['sort button'],
     routes: ['column band'],
   },
   pagination: {
@@ -420,7 +412,6 @@ export const CATALOG: Record<string, Category> = {
     roles: [],
     css: '[class*="pagination" i], [class*="pager" i], nav[aria-label*="pagination" i], nav[aria-label*="pages" i], mat-paginator, .ag-paging-panel',
     aliases: ['pager'],
-    plural: 'paginations',
     routes: OWN,
   },
   list: {
@@ -610,7 +601,6 @@ export const CATALOG: Record<string, Category> = {
     roles: [],
     css: '[class*="info" i], .help, .hint, .help-text, [class*="hint" i], [role="status"]',
     aliases: ['info message'],
-    plural: 'infos',
     routes: OWN,
     severity: 'info',
   },

@@ -162,7 +162,7 @@ Nine patterns in five files find the `pb` calls in a file's text (`src/workbench
 
 ### 12. The type names are copied into the grammar (S)
 
-`src/backbone/types.ts` is a copy of the catalog's 122 type names, with their plurals and other names, kept in step by `src/backbone/catalog.test.ts`, so that the backbone reads nothing of the running project. The steps module already puts the two together for a project (`src/steps/core.ts`); the shipped proof can take the names the same way, and the copy and its test go. The copy leaves out one name on purpose: the catalog has `Sort Button` as a type and also as another name of `Sort Control`, which "one name, one meaning" refuses. It is to be settled in the catalog (a question for Dan).
+The backbone holds a generated copy of the catalog's 122 type names, with their plurals and other names, kept in step by a test, so that the backbone reads nothing of the running project. The steps module already puts the two together for a project (`src/steps/core.ts`); the shipped proof can take the names the same way, and the copy and its test go. The copy leaves out one name on purpose: the catalog has `Sort Button` as a type and also as another name of `Sort Control`, which "one name, one meaning" refuses. It is to be settled in the catalog (a question for Dan).
 
 ### 13. Small copies (S each)
 

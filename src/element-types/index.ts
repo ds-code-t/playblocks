@@ -23,6 +23,7 @@ export {
   customCategory,
   customTagOf,
   unsureTypeForms,
+  guessPlural,
   getCategory,
   categoryWord,
   holdsValue,
@@ -41,6 +42,8 @@ export {
   unregisterCategory,
   nearPixels,
   typeTags,
+  typeNames,
+  type TypeNames,
 } from './categories.ts';
 export { CATALOG, CATALOG_CHANGES } from './catalog.ts';
 export { ICON_MEANINGS, iconNamesOf, meaningsOfName, setProfileIconNames } from './icons.ts';

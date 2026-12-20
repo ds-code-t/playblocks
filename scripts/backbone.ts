@@ -1,30 +1,14 @@
-// Writes what the grammar backbone takes from the catalog and the value types (src/backbone/types.ts),
-// runs the proof of the grammar backbone, keeps the passing hash (src/backbone/proof.json) and
+// Runs the proof of the grammar backbone, keeps the passing hash (src/backbone/proof.json) and
 // writes the reference pages: docs/reference/grammar-backbone.md, and one page per kind of the
 // registry of definitions (src/steps/reference.ts), the agents' map of tools, guide/tools.md, from
 // each operation's guide (src/cli/toolsguide.ts), and the guide's page of the Workbench's blocks,
 // guide/blocks.md, from the block catalog and the table of structures (src/cli/blocksguide.ts), and
 // the guide's grammar chapter, guide/writing.md, with a page for each kind of word in guide/grammar/,
 // from the grammar's words (src/cli/grammarguide.ts) (npm run backbone).
-import { spawnSync } from 'node:child_process';
-import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { typesFile } from './backbone-types.ts';
 
 const root = join(import.meta.dirname, '..');
-// First, since the shipped definitions read it: the file is laid out by the formatter, and written
-// only when what it holds changed.
-const typesPath = join(root, 'src', 'backbone', 'types.ts');
-const before = readFileSync(typesPath, 'utf8');
-writeFileSync(typesPath, typesFile());
-spawnSync(
-  process.execPath,
-  [join(root, 'node_modules', '@biomejs', 'biome', 'bin', 'biome'), 'format', '--write', typesPath],
-  {
-    cwd: root,
-  },
-);
-if (readFileSync(typesPath, 'utf8') !== before) console.log('src/backbone/types.ts rewritten');
 
 const { loadRegistry } = await import('../src/cli/catalog.ts');
 const { sharedUtilitiesPage } = await import('./check-boundaries.ts');

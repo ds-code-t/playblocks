@@ -3,7 +3,7 @@
 // each position calls for. Nothing here reads text: the grammar reads every line. How a word is
 // written (`contains`, `containing`, `contain`; `near`, `is near`) is the grammar's: the steps module
 // hands the writer the forms of the grammar in force (`useWordForms`).
-import { pluralOf } from './forms.ts';
+import { formByRule } from './forms.ts';
 import { quantityOf } from './quantity.ts';
 
 /** The how-many words that wrap what they count. Their meaning is one row each in quantity.ts. */
@@ -196,7 +196,7 @@ export interface Check {
 
 // ---------- how a word is written ----------
 
-/** The forms of a comparison or relation word: as a filter, and as a claim about one or several. */
+/** The forms of a comparison or relation word (as a filter, and as a claim about one or several), or of a type (one and many). */
 export interface WordForms {
   filter: string;
   one: string;
@@ -331,7 +331,9 @@ function typeText(th: Thing): string {
         : th.count
           ? th.count.n !== 1
           : !!th.plural;
-  return many ? pluralOf(th.type).word : th.type;
+  if (!many) return th.type;
+  // The grammar's many form of the type; a name it does not give takes the usual rule.
+  return formsOf(th.type)?.many ?? th.type.replace(/\S+$/, (w) => formByRule(w, 'plural'));
 }
 
 export function writeOperand(o: Operand): string {

@@ -11,6 +11,7 @@ import { PbError } from '../registry/index.ts';
 import { hasReference, isReference, mapReferences, referenceEnd } from '../template/index.ts';
 import { type CheckOp, type Plan, type StepAction, writeAction, writeTarget } from './grammar.ts';
 import { comparingAdverbs, MODE_ADVERB, PATH_ADVERBS } from './adverbs.ts';
+import { afterActor } from './core.ts';
 
 /** True when a text is one reference, with nothing around it. */
 const whole = (v: unknown): boolean => typeof v === 'string' && v === v.trim() && isReference(v);
@@ -205,7 +206,7 @@ function writeStep0(given: StepAction): string {
   if (a.orElse) return `${writeStep({ ...a, orElse: undefined })} or ${writeStep(a.orElse)}`;
   if (a.actor && a.actor !== 'I') {
     const rest = writeStep({ ...a, actor: undefined });
-    return `User ${quote(a.actor)} ${toS(rest)}`;
+    return `User ${quote(a.actor)} ${afterActor(rest)}`;
   }
   if (a.nameAs && a.verb !== 'save')
     return `${writeStep({ ...a, nameAs: undefined })} as ${quote(a.nameAs.name)}`;
@@ -699,20 +700,6 @@ function writeAssert(a: StepAction): string {
     return `${mode} the Dialog ${a.op === 'contains' ? 'contains' : 'is'} ${V(a.value)}`;
   if (a.expect === 'resolved') return `${mode} ${V(a.subject)} is${not} resolved`;
   return modern(writeAction(a)).replace(/^ensure there is no (.*)$/, 'ensure no $1 exists');
-}
-
-/** The verb of a written step in its form after a named actor (`clicks`). */
-function toS(step: string): string {
-  const m = /^(verify |try )?([a-z-]+)([\s\S]*)$/.exec(step);
-  if (!m) return step;
-  const [, mode, verb, rest] = m;
-  if (verb === 'ensure') return `${mode ?? ''}ensures${rest}`;
-  const s = /(s|x|z|ch|sh)$/.test(verb)
-    ? `${verb}es`
-    : /[^aeiou]y$/.test(verb)
-      ? `${verb.slice(0, -1)}ies`
-      : `${verb}s`;
-  return `${mode ?? ''}${s}${rest}`;
 }
 
 function writeGroup(a: StepAction): string {

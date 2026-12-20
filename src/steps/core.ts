@@ -19,12 +19,13 @@ import {
   engineFor,
   type ProjectDefinitions,
   readProject,
+  typeWord,
   type WordDef,
   withProject,
   wordsTagged,
 } from '../backbone/index.ts';
 import { dataFile } from '../data/index.ts';
-import { categoryNames, getCategory, typeTags } from '../element-types/index.ts';
+import { getCategory, typeNames, typeTags } from '../element-types/index.ts';
 import {
   DURATION_UNITS,
   defineMeaning,
@@ -173,22 +174,50 @@ export function wordFormsOf(c: Compiled): Map<string, WordForms> {
   const out = new Map<string, WordForms>();
   const by = new Map<string, Record<string, string>>();
   for (const f of c.forms)
-    if (!f.alias && ['claimverb', 'relation', 'order'].includes(f.kind)) {
+    if (!f.alias && ['claimverb', 'relation', 'order', 'type'].includes(f.kind)) {
       const k = `${f.kind}\u0000${f.key}`;
       by.set(k, { ...(by.get(k) ?? {}), [f.role]: f.text });
     }
   for (const [k, r] of by) {
     const [kind, key] = k.split('\u0000');
     if (kind === 'claimverb') out.set(key, { filter: r.ing ?? key, one: r.one ?? key, many: r.many ?? key });
+    else if (kind === 'type') out.set(key, { filter: key, one: r.one ?? key, many: r.many ?? key });
     else if (r.word) out.set(key, { filter: r.word, one: `is ${r.word}`, many: `are ${r.word}` });
   }
   return out;
 }
 
+/** Each word's form at the head of a line and after a named actor (`click` clicks, `ensure` ensures), per grammar. */
+const actorForms = new WeakMap<Engine, [string, string][]>();
+
+/**
+ * A step written after a named actor: its first word in the form the grammar in force gives it there
+ * (`click the "Save" Button` is `clicks the "Save" Button`, `go back` is `goes back`). A step whose
+ * first word has no such form stays as it is.
+ */
+export function afterActor(step: string, cwd: string = process.cwd()): string {
+  const e = stepEngine(cwd);
+  let pairs = actorForms.get(e);
+  if (!pairs) {
+    const head = new Map<string, string>();
+    const after = new Map<string, string>();
+    for (const f of e.compiled.forms) {
+      if (f.alias) continue;
+      const k = `${f.kind}\u0000${f.key}`;
+      if (f.role === 's') after.set(k, f.text);
+      else if (f.role === 'base' || f.role === 'front') head.set(k, f.text);
+    }
+    pairs = [...head].flatMap(([k, h]): [string, string][] => (after.has(k) ? [[h, after.get(k)!]] : []));
+    // The longest first, so `double-click` is not read as `double`.
+    pairs.sort((a, b) => b[0].length - a[0].length);
+    actorForms.set(e, pairs);
+  }
+  const hit = pairs.find(([h]) => step === h || step.startsWith(`${h} `));
+  return hit ? hit[1] + step.slice(hit[0].length) : step;
+}
+
 let forms = wordFormsOf(compile(DEFINITIONS));
 useWordForms((key) => forms.get(key));
-
-const title = (k: string): string => k.replace(/(^|[\s-])([a-z])/g, (_, a, b) => `${a}${b.toUpperCase()}`);
 
 /** Words a check reads with in place of the settings in force (the spec check walks a file's blocks). */
 let readingWith: ProjectDefinitions[] | undefined;
@@ -265,12 +294,14 @@ export function stepEngine(
   );
   for (const w of DEFINITIONS.words) for (const a of w.aliases ?? []) shipped.add(a.text.toLowerCase());
   const own = new Set((project.words ?? []).map((w) => w.key.toLowerCase()));
-  // The project's element types (its profiles and its own) are words of the grammar like the shipped ones.
-  const types: { key: string; kind: string }[] = categoryNames()
-    .filter((k) => !k.includes('*') && !shipped.has(k) && !own.has(k))
-    .map((k) => ({ key: title(k), kind: 'type' }));
+  // The project's element types (its profiles and its own) are words of the grammar made as the
+  // shipped ones are: each with its plural and its other names.
+  const projectTypes = typeNames('in force').filter(
+    (t) => !shipped.has(t.name.toLowerCase()) && !own.has(t.name.toLowerCase()),
+  );
+  const types: WordDef[] = projectTypes.map((t) => typeWord({ ...t, tags: undefined }));
   // What each of them carries: its definition's tags in force (a value type's, the lexicon's).
-  const carried = new Map<string, string[]>(types.map((t) => [t.key, typeTags(t.key)]));
+  const carried = new Map<string, string[]>(projectTypes.map((t) => [t.name, t.tags ?? []]));
   // The pattern library's names are value types: `every caseId Match in "{{email}}"`.
   const words = new Set(DEFINITIONS.words.map((w) => w.key));
   for (const k of patternNames(cwd))

@@ -149,6 +149,20 @@ export function withProject(base: Definitions, project: ProjectDefinitions): Mer
         more = true;
       }
   }
+  // A state taken out is no word another word may point at: a state's opposite and the state a verb
+  // ends in go from the words that named it.
+  const gone = (k: string | undefined) => !!k && removed.has(k) && !givenAgain.has(k);
+  const kept = base.words
+    .filter((w) => !removed.has(w.key))
+    .map((w) => {
+      if (!gone(w.opposite) && !gone(w.ends?.replace(/^not /, ''))) return w;
+      const { opposite, ends, ...rest } = w;
+      return {
+        ...rest,
+        ...(opposite !== undefined && !gone(opposite) ? { opposite } : {}),
+        ...(ends !== undefined && !gone(ends.replace(/^not /, '')) ? { ends } : {}),
+      };
+    });
   const defs: Definitions = {
     ...base,
     kinds: taken(
@@ -161,7 +175,7 @@ export function withProject(base: Definitions, project: ProjectDefinitions): Mer
       base.templates.filter((t) => !removedTemplates.has(t.id)),
       project.templates,
     ),
-    words: [...base.words.filter((w) => !removed.has(w.key)), ...added],
+    words: [...kept, ...added],
     within: { ...base.within, ...(project.within ?? {}) },
   };
   const tagged = withTags(defs, base, project, problems);

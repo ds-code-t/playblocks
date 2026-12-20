@@ -58,11 +58,11 @@ import {
 } from '../steps/index.ts';
 import { setWorkbenchLaunch, type WorkbenchLaunch, workbenchLaunch } from '../config/index.ts';
 import { builtInReserved, checkTemplate, hasReference, templateForms } from '../template/index.ts';
-import { pluralOf } from '../lexicon/index.ts';
 import {
   categoryNames,
   type Description,
   formatDescription,
+  guessPlural,
   thingReader,
   typeDefinition,
 } from '../element-types/index.ts';
@@ -3138,7 +3138,7 @@ const typesFamily = defineOp({
     return defs.map((d) => {
       const name = own(d);
       const plural = String((d.plurals as string[] | undefined)?.[0] ?? '');
-      const dict = pluralOf(name);
+      const dict = guessPlural(name);
       return {
         name,
         source: d.source,
@@ -3148,7 +3148,7 @@ const typesFamily = defineOp({
         buildsOn: builds.get(name) ?? [],
         variants: [...builds].filter(([, on]) => on.includes(name)).map(([n]) => n),
         plural,
-        // A plural the dictionary does not know and nobody wrote down is a guess.
+        // A plural only the rules made, for a word they are not known to be right for, is a guess.
         ...(d.source !== 'built-in' &&
         dict.unsure &&
         dict.word.toLowerCase() === plural.toLowerCase() &&

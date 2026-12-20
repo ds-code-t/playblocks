@@ -11,7 +11,8 @@ import {
   type Use,
   type WordDef,
 } from './language.ts';
-import { CATALOG_TYPES, VALUE_TYPE_TAGS } from './types.ts';
+import { type TypeNames, typeNames } from '../element-types/index.ts';
+import { shippedValueTypeTags } from '../lexicon/index.ts';
 
 // ---------- kinds ----------
 
@@ -1545,6 +1546,8 @@ const ADDRESS: WordDef['gives'] = { shape: 'the address', fields: ['url', 'title
 /** A verb that moves nothing on the page but the mouse. */
 const MOUSE_ONLY: WordDef['gives'] = { shape: 'nothing: the mouse moves' };
 
+/** The tags each value type PlayBlocks ships carries, from its definition in the lexicon. */
+const VALUE_TYPE_TAGS = shippedValueTypeTags();
 /** A value type of the lexicon, with the tags its definition there gives it. */
 const carrying = (w: WordDef): WordDef =>
   VALUE_TYPE_TAGS[w.key] ? { ...w, tags: [...(w.tags ?? []), ...VALUE_TYPE_TAGS[w.key]] } : w;
@@ -1556,6 +1559,22 @@ const FIXED_TYPES: Record<string, string> = {
   'Active Element': 'the one thing that has the focus',
   Loading: 'what the page shows while it is busy',
 };
+
+/**
+ * An element type as a word of the grammar, PlayBlocks' own and a project's alike: its name, its
+ * declared plural, each other name in the one and the many form, and its tags after its group.
+ */
+export function typeWord(t: TypeNames, group?: string): WordDef {
+  return word('type', t.name, {
+    forms: t.plural ? { many: t.plural } : undefined,
+    aliases: (t.also ?? []).flatMap((text) => [
+      { text, role: 'one' },
+      { text: makeForm(text, 'plural') as string, role: 'many' },
+    ]),
+    fixed: FIXED_TYPES[t.name],
+    ...(group || t.tags?.length ? { tags: [...(group ? [group] : []), ...(t.tags ?? [])] } : {}),
+  });
+}
 
 export const WORDS: WordDef[] = [
   // ----- structure
@@ -1805,6 +1824,8 @@ export const WORDS: WordDef[] = [
     example: 'ensure the "File" Text ends with ".pdf"',
   }),
   claimVerb('overlaps', 'Thing', 'place', {
+    // The rules double a last consonant after one syllable only.
+    forms: { ing: 'overlapping', past: 'overlapped' },
     needs: 'placed',
     about: 'Covers part of what it names on the screen.',
     example: 'ensure the Toast overlaps the "Pay" Button',
@@ -2955,17 +2976,7 @@ export const WORDS: WordDef[] = [
     fixed: 'the context a line starts in',
     tags: ['context', 'placed'],
   }),
-  ...CATALOG_TYPES.map((t) =>
-    word('type', t.name, {
-      forms: t.plural ? { many: t.plural } : undefined,
-      aliases: (t.also ?? []).flatMap((text) => [
-        { text, role: 'one' },
-        { text: makeForm(text, 'plural') as string, role: 'many' },
-      ]),
-      fixed: FIXED_TYPES[t.name],
-      tags: ['catalog', ...(t.tags ?? [])],
-    }),
-  ),
+  ...typeNames('shipped').map((t) => typeWord(t, 'catalog')),
   ...explained(
     {
       Parent: ['The element that directly holds the one on its left.', 'click the Parent of the "Ada" Text'],

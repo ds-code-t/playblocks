@@ -15,7 +15,7 @@
 // a variant with `when` (or `unless`) is a conditional: use it only when that query holds on the
 // page.
 import type { MOUSE_PATHS, SEVERITIES, WAIT_FOR, WHERE } from './typeparts.ts';
-import { definitionOf, pluralOf, profilesInForce } from '../lexicon/index.ts';
+import { definitionOf, formByRule, pluralOf, profilesInForce } from '../lexicon/index.ts';
 import { readFileSync } from 'node:fs';
 import { PbError } from '../registry/index.ts';
 import { CATALOG } from './catalog.ts';
@@ -273,10 +273,12 @@ export function catalogVersion(): string {
   return version;
 }
 
-/** The plural PlayBlocks suggests for a name (box -> boxes, entry -> entries, button -> buttons). */
+/**
+ * The plural of a type name that declares none (box -> boxes, entry -> entries, button -> buttons):
+ * its last word by the usual rules, as the grammar makes it.
+ */
 export function suggestPlural(name: string): string {
-  // From the dictionary: only a word missing from it is guessed by the usual rules.
-  return pluralOf(name.trim()).word;
+  return name.trim().replace(/\S+$/, (w) => formByRule(w, 'plural'));
 }
 
 /** The query a category stands for: its own query, or its roles/css written as one. */
@@ -357,23 +359,58 @@ function namesOf(own: string, c: Category): { singular: string[]; plural: string
 
 let index: Map<string, { own: string; plural: boolean }> | undefined;
 
-/** Name -> type, rebuilt when a project registers a type. Project types win over built-in names. */
+/** A type's name as a step writes it: each word with a capital (`sort control` is `Sort Control`). */
+const titled = (own: string): string =>
+  own
+    .split(' ')
+    .map((w) => w[0].toUpperCase() + w.slice(1))
+    .join(' ');
+
+/**
+ * Name -> type, rebuilt when a project registers a type. A source higher up gives its own definition
+ * of a type (the same name), never another type's name: one name is one definition, so a name (an
+ * alias, a plural) that two types answer to is refused here, as the set that brings it loads.
+ */
 function names(): Map<string, { own: string; plural: boolean }> {
   if (index) return index;
   const m = new Map<string, { own: string; plural: boolean }>();
-  const add = (own: string, c: Category) => {
+  const sources = [Object.entries(builtins), branchTypes, packTypes, custom, profileTypes];
+  const live = (own: string) => !profileRemoved.has(own);
+  // Each type in force by its own name, its definition the highest source's.
+  const inForce = new Map<string, Category>();
+  for (const src of sources) for (const [k, c] of src) if (live(k)) inForce.set(k, c);
+  for (const [own, c] of inForce) {
     const n = namesOf(own, c);
-    for (const x of n.singular) m.set(x, { own, plural: false });
-    for (const x of n.plural) if (!n.singular.includes(x)) m.set(x, { own, plural: true });
-  };
-  for (const [k, c] of Object.entries(builtins)) add(k, c);
-  for (const [k, c] of branchTypes) add(k, c);
-  for (const [k, c] of packTypes) add(k, c);
-  for (const [k, c] of custom) add(k, c);
-  for (const [k, c] of profileTypes) add(k, c);
-  for (const [x, v] of [...m]) if (profileRemoved.has(v.own)) m.delete(x);
+    const put = (x: string, plural: boolean) => {
+      const had = m.get(x);
+      if (had && had.own !== own)
+        throw new PbError(
+          'E_INPUT',
+          `"${titled(x)}" names two element types, ${titled(had.own)} and ${titled(own)}: one name is one definition`,
+          {
+            possibleCause:
+              "this may be because an alias or a plural of one type is another type's name or alias; an alias is the same type under another name, and two types are two definitions (make one a variant of the other to match both)",
+          },
+        );
+      m.set(x, { own, plural });
+    };
+    for (const x of n.singular) put(x, false);
+    for (const x of n.plural) if (!n.singular.includes(x)) put(x, true);
+  }
   index = m;
   return m;
+}
+
+/** Put a set of types in force, or leave the one before in force when its names clash. */
+function refusingClashes(undo: () => void): void {
+  index = undefined;
+  try {
+    names();
+  } catch (e) {
+    undo();
+    index = undefined;
+    throw e;
+  }
 }
 
 /**
@@ -416,12 +453,13 @@ export function registerCategory(
       throw new PbError('E_INPUT', `category "${name}": unknown comparison word "${w}"`, {
         candidates: [...WORD_SLOTS],
       });
+  const had = custom.get(key(name));
   custom.set(key(name), {
     ...cat,
     roles: cat.roles ?? [],
     ...(cat.plural ? { plural: key(cat.plural) } : {}),
   });
-  index = undefined;
+  refusingClashes(() => (had ? custom.set(key(name), had) : custom.delete(key(name))));
 }
 
 /** Each variant has a find rule: a reference, a query, roles or css, or sub-definitions that do. */
@@ -743,6 +781,55 @@ function basesOf(own: string): string[] {
   return out;
 }
 
+/** An element type as the grammar names it: its name, a declared plural, its other names, its tags. */
+export interface TypeNames {
+  name: string;
+  plural?: string;
+  also?: string[];
+  tags?: string[];
+}
+
+/**
+ * The element types as words of the grammar, each by its name as a step writes it: PlayBlocks' own
+ * as it ships them (`shipped`: their tags come down the catalog's own bases, whatever a project or a
+ * profile defines), or every type in force with its tags in force. The fallback for a name no
+ * definition has is no word.
+ */
+export function typeNames(which: 'shipped' | 'in force'): TypeNames[] {
+  const shippedTags = (own: string): string[] => {
+    const chain = [own];
+    for (let at = own; at !== ROOT; ) {
+      const said = builtins[at]?.base;
+      const next = said
+        ? key(said) in builtins
+          ? key(said)
+          : undefined
+        : at === DEFAULT_BASE
+          ? ROOT
+          : DEFAULT_BASE;
+      if (!next || chain.includes(next)) break;
+      chain.push(next);
+      at = next;
+    }
+    return [...new Set(chain.reverse().flatMap((b) => builtins[b]?.tags ?? []))];
+  };
+  const entries: [string, Category | undefined][] =
+    which === 'shipped' ? Object.entries(builtins) : categoryNames().map((k) => [k, rawOf(k)]);
+  const out: TypeNames[] = [];
+  for (const [own, c] of entries) {
+    if (own.includes('*') || !c) continue;
+    const tags = which === 'shipped' ? shippedTags(own) : typeTags(own);
+    const also = (c.aliases ?? []).map(titled);
+    out.push({
+      name: titled(own),
+      ...(c.plural ? { plural: titled(c.plural) } : {}),
+      ...(also.length ? { also } : {}),
+      ...(tags.length ? { tags } : {}),
+    });
+  }
+  return out;
+}
+
 /**
  * A type's tags in force: those of every type it is a kind of (its base, up to the root), its own,
  * and with a variant (`searchable`, nested `multiselect/tag box`) the tags each variant on the way
@@ -827,6 +914,20 @@ export function getCategory(name: string, holds?: Holds): Category | undefined {
 }
 
 /**
+ * The editor's guess at the plural of a type name nobody confirmed: the dictionary's, or the rules'.
+ * The rules' is unsure, unless the last word ends a type PlayBlocks ships, whose plural the grammar
+ * already makes by them (`Gadget Box` is sure, as `Date Box` is).
+ */
+export function guessPlural(name: string): { word: string; unsure?: boolean } {
+  const guess = pluralOf(name);
+  if (!guess.unsure) return guess;
+  const last = key(name).split(' ').pop() ?? '';
+  return Object.keys(builtins).some((k) => k === last || k.endsWith(` ${last}`))
+    ? { word: guess.word }
+    : guess;
+}
+
+/**
  * The project's types whose plural is still a guess: the stored plural is what the
  * dictionary's rules made for a word it does not know, and nobody confirmed it (`formsConfirmed`).
  */
@@ -834,7 +935,7 @@ export function unsureTypeForms(): { type: string; plural: string }[] {
   const out: { type: string; plural: string }[] = [];
   for (const [own, c] of [...custom, ...profileTypes]) {
     if (c.formsConfirmed || builtins[own]) continue;
-    const guess = pluralOf(own);
+    const guess = guessPlural(own);
     if (!guess.unsure) continue;
     const plural = (c.plural ?? guess.word).toLowerCase();
     if (plural === guess.word.toLowerCase()) out.push({ type: own, plural });
@@ -940,6 +1041,7 @@ export function unregisterCategory(name: string): void {
  * reference; a later one wins over an earlier one for the same type. Replaces the set before.
  */
 export function setPackTypes(packs: { pack: string; types: Record<string, Partial<Category>> }[]): void {
+  const had = [...packTypes];
   packTypes.clear();
   for (const { pack, types } of packs)
     for (const [name, def] of Object.entries(types))
@@ -949,7 +1051,10 @@ export function setPackTypes(packs: { pack: string; types: Record<string, Partia
         ...(def.variants ? { variants: variantList(def.variants as Variants) } : {}),
         pack,
       });
-  index = undefined;
+  refusingClashes(() => {
+    packTypes.clear();
+    for (const [k, c] of had) packTypes.set(k, c);
+  });
 }
 
 /**
@@ -957,6 +1062,7 @@ export function setPackTypes(packs: { pack: string; types: Record<string, Partia
  * profile:<name>` so the run log says where a definition came from.
  */
 export function setProfileTypes(types: { name: string; def: Partial<Category>; from: string }[]): void {
+  const had = [...profileTypes];
   profileTypes.clear();
   for (const t of types) {
     const def = t.def as Category;
@@ -970,7 +1076,10 @@ export function setProfileTypes(types: { name: string; def: Partial<Category>; f
       pack: def.pack ?? t.from,
     });
   }
-  index = undefined;
+  refusingClashes(() => {
+    profileTypes.clear();
+    for (const [k, c] of had) profileTypes.set(k, c);
+  });
 }
 
 /** The name of a variant ("depending on" picks verbs by it): its own, its reference, or its place. */

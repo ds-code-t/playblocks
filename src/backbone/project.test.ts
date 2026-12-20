@@ -212,6 +212,23 @@ test('a project may replace or take out a shipped word, except a fixed one or on
   assert.match(unknown.problems[0].message, /"wibble" is not a shipped word/);
 });
 
+test('a state taken out takes what rests on it: no word keeps it as its opposite or the state it ends in', () => {
+  // enabled says its opposite is disabled; close ends in not visible.
+  const r = loadProject(DEFINITIONS, { remove: ['disabled', 'visible'] });
+  assert.ok(r.ok, r.ok ? '' : r.problems[0]?.message);
+  const word = (key: string) => r.engine.defs.words.find((w) => w.key === key);
+  assert.equal(word('enabled')?.opposite, undefined);
+  assert.equal(word('invisible')?.opposite, undefined);
+  assert.ok(!r.engine.defs.words.some((w) => w.ends?.replace(/^not /, '') === 'visible'));
+  // Given again, it keeps its place.
+  const again = loadProject(DEFINITIONS, {
+    remove: ['disabled'],
+    words: [{ ...DEFINITIONS.words.find((w) => w.key === 'disabled')! }],
+  });
+  assert.ok(again.ok, again.ok ? '' : again.problems[0]?.message);
+  assert.equal(again.engine.defs.words.find((w) => w.key === 'enabled')?.opposite, 'disabled');
+});
+
 test("a project's proof is kept beside its file, answers while nothing changed, and runs again after a change", async () => {
   const dir = mkdtempSync(join(tmpdir(), 'pb-backbone-project-'));
   try {

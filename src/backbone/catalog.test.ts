@@ -1,26 +1,16 @@
-// What the backbone takes from the catalog and the value types (src/backbone/types.ts) is written
-// by `npm run backbone` from them, so that the backbone reads nothing of the running project. This
-// test fails when that file is not what the catalog and the value types give now.
+// The grammar reads the element types and the value types from their definitions: every catalog
+// type is a word under each of its names, with its tags, and one name is one definition, refused as
+// the set of types that brings a second meaning loads.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { catalogTypes, valueTypeTagsShipped } from '../../scripts/backbone-types.ts';
+import { registerCategory, typeNames, unregisterCategory } from '../element-types/index.ts';
+import { shippedValueTypeTags } from '../lexicon/index.ts';
 import { DEFINITIONS, engineFor, read } from './index.ts';
-import { CATALOG_TYPES, VALUE_TYPE_TAGS } from './types.ts';
-
-test('the file is current: every catalog type with its plural, other names and tags, every value type with its tags', () => {
-  assert.deepEqual(CATALOG_TYPES, catalogTypes(), 'run `npm run backbone`');
-  assert.deepEqual(VALUE_TYPE_TAGS, valueTypeTagsShipped(), 'run `npm run backbone`');
-});
-
-test('another name that is a type of its own stays that type: one spelling is one word', () => {
-  const names = new Set(CATALOG_TYPES.map((t) => t.name));
-  for (const t of CATALOG_TYPES) for (const a of t.also ?? []) assert.ok(!names.has(a), `${a} of ${t.name}`);
-});
 
 test('every catalog type is a word of the backbone, under each of its names, one and many, with its tags', () => {
   const engine = engineFor();
   const types = new Map(DEFINITIONS.words.filter((w) => w.kind === 'type').map((w) => [w.key, w]));
-  for (const t of CATALOG_TYPES) {
+  for (const t of typeNames('shipped')) {
     const word = types.get(t.name);
     assert.ok(word, t.name);
     // Its group first, then what its definition carries.
@@ -38,10 +28,28 @@ test('every catalog type is a word of the backbone, under each of its names, one
 
 test('every value type of the lexicon that carries tags is a word of the backbone carrying them', () => {
   const words = new Map(DEFINITIONS.words.filter((w) => w.kind === 'valuetype').map((w) => [w.key, w]));
-  for (const [name, tags] of Object.entries(VALUE_TYPE_TAGS)) {
+  for (const [name, tags] of Object.entries(shippedValueTypeTags())) {
     const chain: string[] = [];
     for (let w = words.get(name); w; w = w.variantOf ? words.get(w.variantOf) : undefined)
       chain.push(...(w.tags ?? []));
     for (const t of tags) assert.ok(chain.includes(t), `${name} carries ${t}`);
+  }
+});
+
+test('one name is one definition: an alias that is another type name is refused as it loads', () => {
+  // Card is also called Tile; Dropdown is also called Select.
+  assert.throws(
+    () => registerCategory('Panel', { roles: [], aliases: ['button'] }),
+    /"Button" names two element types, Button and Panel/,
+  );
+  assert.throws(() => registerCategory('Select', { roles: [] }), /"Select" names two element types/);
+  // Refused, so nothing of it is in force.
+  assert.ok(!typeNames('in force').some((t) => t.name === 'Panel' || t.name === 'Select'));
+  // A project's own definition of a type keeps its names, and adds names of its own.
+  registerCategory('Button', { roles: ['button'], aliases: ['knob'] });
+  try {
+    assert.deepEqual(typeNames('in force').find((t) => t.name === 'Button')?.also, ['Knob']);
+  } finally {
+    unregisterCategory('Button');
   }
 });

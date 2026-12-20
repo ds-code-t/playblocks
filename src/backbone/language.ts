@@ -29,6 +29,7 @@
 // Built-in lexemes, in capitals: TEXT "…", VALUE '…', PATTERN /…/, REF {{…}}, NUMBER 3,
 // COUNTOF `3 of`, ORDINAL 2nd, PICK #2, MEMBER .name, TYPE (a capitalised type name). Marks are
 // fixed words: ','.
+import { formByRule } from '../lexicon/index.ts';
 
 type Layer = 'structure' | 'grammar' | 'vocabulary';
 
@@ -309,41 +310,12 @@ export function parsePattern(pattern: string): Form[] {
 // ---------- forms made from a key ----------
 
 const VOWEL = /[aeiouy]/;
-/** Words whose last consonant doubles (`overlap` → `overlapping`). */
-const DOUBLES = new Set(['overlap', 'drag', 'log', 'set', 'get', 'run', 'drop', 'stop', 'swap', 'tap']);
-const IRREGULAR_PAST: Record<string, string> = {
-  have: 'had',
-  set: 'set',
-  get: 'got',
-  run: 'ran',
-  go: 'went',
-  take: 'took',
-  is: 'was',
-};
 
 /** Applies `f` to the first written word of a phrase (`start with` → `starts with`). */
 const onFirst = (phrase: string, f: (w: string) => string): string => {
   const [head, ...rest] = phrase.split(' ');
   return [f(head), ...rest].join(' ');
 };
-const doubled = (w: string): string =>
-  DOUBLES.has(w) && /[^aeiou][aeiou][bdgmnprt]$/.test(w) ? w + w[w.length - 1] : w;
-
-export function sForm(w: string): string {
-  if (/(s|x|z|ch|sh|o)$/.test(w)) return `${w}es`;
-  if (/[^aeiou]y$/.test(w)) return `${w.slice(0, -1)}ies`;
-  return `${w}s`;
-}
-function ingForm(w: string): string {
-  if (/[^aeiou]e$/.test(w) && w.length > 2) return `${w.slice(0, -1)}ing`;
-  return `${doubled(w)}ing`;
-}
-function pastForm(w: string): string {
-  if (IRREGULAR_PAST[w]) return IRREGULAR_PAST[w];
-  if (w.endsWith('e')) return `${w}d`;
-  if (/[^aeiou]y$/.test(w)) return `${w.slice(0, -1)}ied`;
-  return `${doubled(w)}ed`;
-}
 
 /** The stem of a key: the key, or the key with the `s` off its first word (`contains` → `contain`). */
 export function stemOf(key: string, stem: KindDef['stem']): string {
@@ -360,10 +332,10 @@ export function makeForm(key: string, make: RoleDef['make'], stem?: KindDef['ste
   if (make === 'plural') {
     const words = key.split(' ');
     const last = words[words.length - 1];
-    return [...words.slice(0, -1), sForm(last)].join(' ');
+    return [...words.slice(0, -1), formByRule(last, 'plural')].join(' ');
   }
   if (!VOWEL.test(base)) return undefined;
-  return onFirst(base, make === 's' ? sForm : make === 'ing' ? ingForm : pastForm);
+  return onFirst(base, (w) => formByRule(w, make));
 }
 
 /** Every written form of a word: role, text, and the tags of an alias. */

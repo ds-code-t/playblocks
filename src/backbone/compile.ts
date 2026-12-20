@@ -13,11 +13,11 @@ import {
   formsOf,
   type Part,
   parsePattern,
-  sForm,
   stemOf,
   type TemplateDef,
   type WordDef,
 } from './language.ts';
+import { formByRule } from '../lexicon/index.ts';
 import type { Production } from './lr.ts';
 
 export const LEXEMES = [
@@ -383,7 +383,7 @@ export function compile(defs: Definitions): Compiled {
       if (made.length)
         bad(
           'definition',
-          `"${w.key}": a ${kind.id} is written in the form that ends in s ("${w.key.replace(/^\S+/, sForm)}"), from which its other forms are made; or give its ${made.map((r) => r.id).join(', ')} forms by hand`,
+          `"${w.key}": a ${kind.id} is written in the form that ends in s ("${w.key.replace(/^\S+/, (x) => formByRule(x, 's'))}"), from which its other forms are made; or give its ${made.map((r) => r.id).join(', ')} forms by hand`,
           [w.key],
         );
     }

@@ -19,7 +19,7 @@ import type { KeysBySystem } from '../driver/index.ts';
 import type { Tense } from './tense.ts';
 import { bindLine, describeText } from './bind.ts';
 import { MODE_ADVERB } from './adverbs.ts';
-import { stepEngine } from './core.ts';
+import { afterActor, stepEngine } from './core.ts';
 import {
   type Check as LexCheck,
   type LoopHead,
@@ -924,21 +924,6 @@ export function actorKey(name: string): string | undefined {
   return actors.get(name.toLowerCase());
 }
 
-/** Third-person form of a verb phrase: click -> clicks, press -> presses, go back -> goes back. */
-function agree(words: string): string {
-  const parts = words.split(' ');
-  const i = parts[0] === 'double' || parts[0] === 'right' ? 1 : 0;
-  const w = parts[i];
-  if (w.includes('-')) {
-    const [a, b] = w.split('-');
-    parts[i] = `${a}-${agree(b)}`;
-  } else if (w === 'go') parts[i] = 'goes';
-  else if (/[^aeiou]y$/.test(w)) parts[i] = `${w.slice(0, -1)}ies`;
-  else if (/(s|sh|ch|x|z)$/.test(w)) parts[i] = `${w}es`;
-  else parts[i] = `${w}s`;
-  return parts.join(' ');
-}
-
 const VERB_WORDS = new Set(
   VERBS.flatMap((v) => v.words.map((w) => w.split(' ')[0].toLowerCase())).concat([
     'end',
@@ -1577,13 +1562,8 @@ export function writeAction(a: StepAction): string {
   if (!a.actor) return body;
   if (a.actor === 'I') return `I ${body}`;
   const subject = a.actor === ACTOR_KEYWORD ? ACTOR_KEYWORD : `${ACTOR_KEYWORD} ${a.actor}`;
-  // Agreement: the verb words (before the first quote or target) take the third-person form.
-  const sig = VERBS.flatMap((v) => v.words)
-    .sort((x, y) => y.length - x.length)
-    .find((w) => body.toLowerCase().startsWith(`${w} `) || body.toLowerCase() === w);
-  return sig
-    ? `${subject} ${agree(body.slice(0, sig.length))}${body.slice(sig.length)}`
-    : `${subject} ${body}`;
+  // Agreement: the first word takes the form the grammar gives it after a named actor.
+  return `${subject} ${afterActor(body)}`;
 }
 
 // ---------- the editor's phrase rows ----------

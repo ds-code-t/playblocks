@@ -33,7 +33,7 @@ The reasons behind the design that are not part of the program itself. Everythin
 - Every comparison word follows one rule: a value type's format and tolerance apply the same way to equals, greater than and less than; exact types have a tolerance of zero.
 - A declared type is never converted silently; a conversion gives a new value and never changes the original, which is always kept exactly as it came in.
 - Keys are always explicit: nothing invents a name for a value.
-- The word-form dictionary (plurals, verb forms, spelling) is used only by the editor and the save check; runs use only the stored text.
+- The word-form dictionary (irregular plurals, spelling) is used only by the editor and the save check; runs use only the stored text.
 
 ## Never guess
 

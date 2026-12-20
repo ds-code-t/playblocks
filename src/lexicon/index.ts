@@ -3,8 +3,7 @@
 // forms for the editor. Nothing here reads text: the grammar (src/backbone) reads every line and the
 // binder (src/steps/bind.ts) makes the tree. The evaluator takes a small adapter (principle 21), so it
 // is tested with plain trees.
-export { closest, distance, formOf, inDictionary, pluralOf, singularOf, verbForms } from './forms.ts';
-export type { FormOf } from './forms.ts';
+export { closest, distance, formByRule, pluralOf, type RuleForm } from './forms.ts';
 export {
   type Check,
   type Claim,
@@ -107,6 +106,7 @@ export {
   valuesIn,
   valueTypeDef,
   valueTypeTags,
+  shippedValueTypeTags,
   valueTypeNames,
   valueTypeProfiles,
   BLANKS,
