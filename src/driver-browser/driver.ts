@@ -83,9 +83,13 @@ export class BrowserDriver implements Driver {
    * emulation), in a browser without DevTools (Firefox, WebKit) and when DOMSnapshot fails; `lastBase`
    * says which and why. The reader in the page needs the level page: with `reach`, the level in
    * force where the capture is asked for, a capture below it is refused by the one rule, never
-   * taken in the page quietly.
+   * taken in the page quietly. `canvasText` reads the notes of text drawn on each canvas (the
+   * setting canvasText); without it nothing is asked of the page about canvases.
    */
-  async snapshot(recipe: Recipe = RECIPES.step, opts: { reach?: Reach } = {}): Promise<SnapshotFile> {
+  async snapshot(
+    recipe: Recipe = RECIPES.step,
+    opts: { reach?: Reach; canvasText?: boolean } = {},
+  ): Promise<SnapshotFile> {
     let why = 'the recipe asks for the walker';
     if (recipe.base !== 'walker') {
       const cdp = await this.page
@@ -97,7 +101,7 @@ export class BrowserDriver implements Driver {
         const choice: BaseChoice = { base: 'domsnapshot', why: 'read from outside, through DevTools' };
         this.lastBase = choice;
         try {
-          return await this.#fromDomSnapshot(recipe, choice, cdp);
+          return await this.#fromDomSnapshot(recipe, choice, cdp, !!opts.canvasText);
         } catch (e) {
           // DOMSnapshot is experimental in the protocol: a failed call falls back to the walker, and says so.
           why = `DOMSnapshot failed (${(e as Error).message.split('\n')[0]})`;
@@ -110,7 +114,12 @@ export class BrowserDriver implements Driver {
   }
 
   /** The snapshot built from DevTools' DOMSnapshot, read from outside the page (closes the session). */
-  async #fromDomSnapshot(recipe: Recipe, choice: BaseChoice, cdp: CDPSession): Promise<SnapshotFile> {
+  async #fromDomSnapshot(
+    recipe: Recipe,
+    choice: BaseChoice,
+    cdp: CDPSession,
+    canvasText: boolean,
+  ): Promise<SnapshotFile> {
     const page = this.page;
     const main = page.mainFrame();
     const t0 = performance.now();
@@ -181,9 +190,10 @@ export class BrowserDriver implements Driver {
       });
       for (const [k, v] of r.backend) backend.set(k, v);
       frames.push(...r.frames);
-      // Canvas text the page drew (steps/canvastext.ts keeps notes in the page; read per canvas).
+      // Canvas text the page drew (steps/canvastext.ts keeps notes in the page; read per canvas),
+      // only with canvas text on: off, nothing is asked of the page.
       const canvasMarks = new Map<string, string>();
-      for (const c of r.canvases.slice(0, 20)) {
+      for (const c of canvasText ? r.canvases.slice(0, 20) : []) {
         try {
           const { object } = await cdp.send('DOM.resolveNode', { backendNodeId: c.backend });
           const got = (await cdp.send('Runtime.callFunctionOn', {

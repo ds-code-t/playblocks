@@ -236,10 +236,10 @@ export const test: TestType<
   page: async ({ page, browser }, use, info) => {
     usePage(page, info);
     watchLoads(page);
-    // Canvas text is noted as it is drawn, so from before the first page loads; the change log is
-    // kept from here too (the change feed's observer, in a world of its own), so it covers the
-    // first page from its first moment.
-    await recordCanvasText(page);
+    // Canvas text, where the settings in force switch it on, is noted as it is drawn, so from
+    // before the first page loads; the change log is kept from here too (the change feed's
+    // observer, in a world of its own), so it covers the first page from its first moment.
+    await canvasTextHere(page);
     await recordChanges(page);
     await watchPage(info, page);
     registerTestSession(info, page, browser);
@@ -280,7 +280,7 @@ export const test: TestType<
 
 export { expect };
 import { cleanUp, recordEvent, REPORTER_PATH, RESULTS_DIR } from '../records/index.ts';
-import { recordCanvasText } from './canvastext.ts';
+import { canvasTextHere } from './canvastext.ts';
 import { RP_PICTURES_ANNOTATION } from './rpannotation.ts';
 import { keepFailureCopy, maskFieldSecrets } from './failurecopy.ts';
 import { stateAtEnd, stateAtStart } from './teststate.ts';

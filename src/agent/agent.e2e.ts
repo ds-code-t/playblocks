@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline';
@@ -36,6 +36,12 @@ const BIN = join(import.meta.dirname, '..', 'cli', 'bin.ts');
 
 test('CLI: open, snap, find off screen, reveal, act; human mode filtering', async (t) => {
   const cwd = tempDir(t, 'pb-agent-');
+  // Canvas text is switched on for the run, on the master block.
+  mkdirSync(join(cwd, 'profiles', 'default'), { recursive: true });
+  writeFileSync(
+    join(cwd, 'profiles', 'default', 'profile.ts'),
+    "import { profile } from 'playblocks';\nexport default profile({ canvasText: true });\n",
+  );
   const cli = (...argv: string[]): Promise<Envelope> => main(argv, { out: () => {}, cwd, env: {} });
   try {
     assert.ok((await cli('session', 'start', url)).ok);

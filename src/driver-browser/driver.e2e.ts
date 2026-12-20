@@ -98,7 +98,9 @@ test('closed shadow roots through DevTools, and text drawn on a canvas, in the s
     );
     await page.goto('http://pb.test/');
     const d = new BrowserDriver(page);
-    const file = await d.snapshot();
+    // Without canvas text asked for, nothing of it is read.
+    assert.doesNotMatch((await d.snapshot()).html, /pb-canvas-text/);
+    const file = await d.snapshot(undefined, { canvasText: true });
     const snap = new Snapshot(file);
     // Inside closed roots (one inside another), marked; a frame in a closed root is stitched.
     assert.match(file.html, /<button data-pb-id="n\d+" data-pb-closed="1"[^>]*>Inside<\/button>/);

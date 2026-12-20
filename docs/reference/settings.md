@@ -2,7 +2,7 @@
 
 Generated from the registry of definitions (`npm run backbone`); do not edit by hand. Every setting PlayBlocks has, and the signals, triggers, service blocks and secret-field definitions it ships. A block sets any of them, and the blocks below inherit it. `npx playblocks grammar.words --kind <kind>` lists the same entries with those of the project and its profiles.
 
-## Settings (75)
+## Settings (76)
 
 A setting on a block, inherited below it and overridden at any level.
 
@@ -13,6 +13,7 @@ A setting on a block, inherited below it and overridden at any level.
 | `bench` | Benching: { after: 3 (machine problems in a row: failed connections, browsers that do not start, hung desktop steps; not ordinary test failures), timeoutsAcross: 2 (plain timeouts count only when that many different tests time out in a row there) } or off. A benched machine takes no new tests until put back on the Machines page. | `bench: { after: 5 }` |
 | `blanks` | The writings that mean no value is there, case and spaces not counted: empty, N/A, NA, null, nil and a lone dash. A search skips a blank value quietly (another value that cannot be read is skipped with a warning), and a check on one fails saying it is blank. A profile extends the list by writing it with its own added. | `blanks: ['', 'N/A', 'NA', 'null', 'nil', '-', '–', '—', 'n.v.']` |
 | `builtInProfiles` | Built-in profiles (Pega, Salesforce, Angular Material, MUI, Ant Design, SAP, ServiceNow, Oracle JET, Dynamics, Workday, AG Grid, Kendo, DevExpress, Bootstrap, Fluent and more): ordinary profiles PlayBlocks ships, switched on per frame by the markers that frame shows, counted inside shadow roots too (auto, the default), or pinned by name: { pega: on, bootstrap: off }. A marker that other sites use too needs a second clue. A profile that ships a Main Area has it on once the profile is on; a project replaces it by defining Main Area itself. The run log names the profiles switched on in each frame. | `builtInProfiles: { pega: 'on', bootstrap: 'off' }` |
+| `canvasText` | Find text a page draws on a canvas (a label on a chart): off by default. On, PlayBlocks notes each piece of text as the page draws it (it wraps the canvas's fillText, strokeText and clearRect in the page's own world, which the page can notice), from the block it is set on; the capture then shows each piece where it is drawn, so a step can find, read and click it. Text drawn before it was on is not known. It needs the level page (intrusiveness.steps) and is refused below it. Off, nothing of it enters the page. | `canvasText: true` |
 | `chainedPause` | The pause with the chained joiner ";" (ms); usually none. | `chainedPause: 0` |
 | `checkGap` | The gap between checks of an `until` loop or a wait (ms). | `checkGap: 500` |
 | `cleanUp` | Run-wide (the root profile only): keeping runs. Local run records older than days go, oldest first, and past size together the oldest go first; on lists the moments that clean (run, workbench, dashboard, ledger; all four by default). Pinned runs, the newest launch and the running one are always kept; 3 days and 2GB by default. | `cleanUp: { days: 30, size: '5GB', on: ['run', 'workbench'] }` |

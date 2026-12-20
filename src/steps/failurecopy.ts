@@ -61,8 +61,8 @@ export function failureCopyOf(v: unknown): { on: boolean; budgetMs: number; cut:
  * read from outside, and in the page only where that level reaches page (a browser without DevTools,
  * print emulation, a DOMSnapshot that failed); below it there is none, and the error says why.
  */
-export function compositeAt(page: Page, reach: Reach): Promise<SnapshotFile> {
-  return new BrowserDriver(page).snapshot(RECIPES.failure, { reach });
+export function compositeAt(page: Page, reach: Reach, canvasText = false): Promise<SnapshotFile> {
+  return new BrowserDriver(page).snapshot(RECIPES.failure, { reach, canvasText });
 }
 
 /** At the end of a failed test, while the page is open: the copy and the composite. Never throws. */
@@ -119,7 +119,11 @@ export async function keepFailureCopy(ti: TestInfo, page: Page | undefined): Pro
   } catch {}
   // The level of the test that failed (this runs after its body, outside its scope).
   try {
-    const file = await compositeAt(page, reachOf('hardFailure', getTestScope(ti)));
+    const file = await compositeAt(
+      page,
+      reachOf('hardFailure', getTestScope(ti)),
+      currentSettings(getTestScope(ti)).canvasText,
+    );
     const f = join(dir, 'snapshot.json');
     writeFileSync(f, maskText(JSON.stringify(file)));
     kept.files.push('diagnosis/snapshot.json');
@@ -232,7 +236,7 @@ export async function keepSoftCopy(
     });
     if (copy.html) writeFileSync(join(dir, 'copy.html'), maskText(copy.html));
     try {
-      const file = await compositeAt(page, reachOf('softFailure'));
+      const file = await compositeAt(page, reachOf('softFailure'), currentSettings().canvasText);
       writeFileSync(join(dir, 'snapshot.json'), maskText(JSON.stringify(file)));
     } catch (e) {
       recordEvent({

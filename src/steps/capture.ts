@@ -64,7 +64,14 @@ export async function pageCapture(
   const reach = reachOf('steps');
   const plan = sourcesFor(recipe, { surface: 'browser', engine, level: reach.level });
   const t0 = performance.now();
-  const file = withThresholds(applyOverrides(await driver.snapshot({ ...recipe, ...plan.parts }, { reach })));
+  const file = withThresholds(
+    applyOverrides(
+      await driver.snapshot(
+        { ...recipe, ...plan.parts },
+        { reach, canvasText: currentSettings().canvasText },
+      ),
+    ),
+  );
   const ms = Math.round(performance.now() - t0);
   file.sources = [
     ...(file.sources ?? []),

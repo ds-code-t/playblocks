@@ -253,6 +253,16 @@ export const SETTINGS = {
       }),
     }),
   },
+  canvasText: {
+    about:
+      "Find text a page draws on a canvas (a label on a chart): off by default. On, PlayBlocks notes each piece of text as the page draws it (it wraps the canvas's fillText, strokeText and clearRect in the page's own world, which the page can notice), from the block it is set on; the capture then shows each piece where it is drawn, so a step can find, read and click it. Text drawn before it was on is not known. It needs the level page (intrusiveness.steps) and is refused below it. Off, nothing of it enters the page.",
+    example: 'canvasText: true',
+    group: 'Intrusiveness and diagnosis',
+    value: flag({
+      label: 'Find text drawn on a canvas (wraps the drawing calls in the page)',
+      default: false,
+    }),
+  },
   hideSecrets: {
     about:
       "Hide the values of secret-looking fields in the files about a failure (the complete copy, the runner's error-context.md): off by default. Which fields count is defined in profiles: a profile's secretFields list ({ type, autocomplete: [tokens], words: [words in the field's name, label or placeholder], attribute: { name: regex } }) on top of PlayBlocks' own (password, card, one-time code, named secret). Values explicitly marked secret ({{secret:...}}, the value map) are always hidden.",

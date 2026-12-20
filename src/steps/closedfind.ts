@@ -9,6 +9,7 @@
 import type { ElementHandle, Locator, Page } from '@playwright/test';
 import { type Description, formatDescription } from '../describe/index.ts';
 import { PbError } from '../registry/index.ts';
+import { canvasTextOn } from './canvastext.ts';
 
 const hasClosed = new WeakMap<Page, { at: number; n: number }>();
 
@@ -31,14 +32,17 @@ export async function findInClosed(
     n = await exposeClosedRoots(page).catch(() => 0);
     hasClosed.set(page, { at: Date.now(), n });
   }
-  const canvas = await page
-    .evaluate(() => {
-      const notes = (window as any)[Symbol.for('playblocks.canvas')] as
-        | WeakMap<Element, unknown[]>
-        | undefined;
-      return !!notes && [...document.querySelectorAll('canvas')].some((c) => !!notes.get(c)?.length);
-    })
-    .catch(() => false);
+  // The notes of canvas text are asked for only where canvas text is on.
+  const canvas = canvasTextOn()
+    ? await page
+        .evaluate(() => {
+          const notes = (window as any)[Symbol.for('playblocks.canvas')] as
+            | WeakMap<Element, unknown[]>
+            | undefined;
+          return !!notes && [...document.querySelectorAll('canvas')].some((c) => !!notes.get(c)?.length);
+        })
+        .catch(() => false)
+    : false;
   if (!n && !canvas) return undefined;
   const { pageCapture } = await import('./capture.ts');
   const { Snapshot, query } = await import('../snapshot/index.ts');

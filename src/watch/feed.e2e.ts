@@ -1,8 +1,8 @@
 // The change feed, proved by running: a page that watches its own world runs a real test (enter a
 // text, click, check a text, and checks about the past) with the watch stream on, and finds nothing
 // of the feed: no name or symbol on its window, no mark on its root element, its own observer and
-// the browser's own functions as they were, and not one call into its world while the feed's
-// observer notes its changes and the person's input.
+// the browser's own functions (the canvas's drawing calls too) as they were, and not one call into
+// its world while the feed's observer notes its changes and the person's input.
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -41,7 +41,8 @@ const DESK = `<!doctype html><html><head><title>Desk</title><script>
     notNative: ['MutationObserver', 'PerformanceObserver', 'ResizeObserver', 'IntersectionObserver', 'Event', 'ProgressEvent', 'queueMicrotask', 'setTimeout']
       .filter((n) => !native(window[n]))
       .concat(['observe', 'disconnect', 'takeRecords'].filter((n) => !native(MutationObserver.prototype[n])))
-      .concat(['removeEventListener'].filter((n) => !native(EventTarget.prototype[n]))),
+      .concat(['removeEventListener'].filter((n) => !native(EventTarget.prototype[n])))
+      .concat(['fillText', 'strokeText', 'clearRect'].filter((n) => !native(CanvasRenderingContext2D.prototype[n]))),
     records,
   });
 })();
@@ -126,12 +127,8 @@ test('a page that watches its own world sees nothing of the change feed', async 
   };
   const added = (now: string[], plain: string[]) => now.filter((n) => !plain.includes(n));
   assert.deepEqual(added(seen.look.names, seen.twin.names), [], 'no name on the window');
-  // Canvas text is a script in the page by nature: its symbol is its own and not the feed's.
-  assert.deepEqual(
-    added(seen.look.symbols, seen.twin.symbols).filter((s) => s !== 'Symbol(playblocks.canvas)'),
-    [],
-    'no symbol on the window',
-  );
+  // Canvas text is off by default: nothing of it either.
+  assert.deepEqual(added(seen.look.symbols, seen.twin.symbols), [], 'no symbol on the window');
   assert.deepEqual(seen.look.root, seen.twin.root, 'no mark on the root element');
   assert.deepEqual(seen.look.notNative, [], "the browser's own observers and timers are untouched");
   assert.ok(seen.look.records > 0, "the page's own observer still gets its records");

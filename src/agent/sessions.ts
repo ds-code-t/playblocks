@@ -8,7 +8,7 @@ import { detectBrowsers } from '../config/index.ts';
 import type { Driver } from '../driver/index.ts';
 import { BrowserDriver } from '../driver-browser/index.ts';
 import { PbError } from '../registry/index.ts';
-import { runReachOf } from '../settings/index.ts';
+import { runReachOf, runSettings } from '../settings/index.ts';
 import { Snapshot } from '../snapshot/index.ts';
 import { BODY_CAP_DENSE, Watch } from '../watch/index.ts';
 import { armDenseExceptions } from './livepage.ts';
@@ -247,10 +247,8 @@ export class SessionManager {
       viewport: { width: o.width ?? 1280, height: o.height ?? 720 },
     });
     const page = await context.newPage();
-    // Text drawn on a canvas is noted as it is drawn, as in tests (composite deep test: a session's
-    // pages had no canvas text, since only the test fixture installed the recorder).
-    const { recordCanvasText } = await import('../steps/index.ts');
-    await recordCanvasText(page);
+    // Text drawn on a canvas is noted as it is drawn where the run switches canvas text on, as in tests.
+    await this.#canvasText(page);
     const s = this.adopt(new BrowserDriver(page), { page, context, browser });
     if (debugPort) s.debugPort = debugPort;
     if (o.dense) s.dense = true;
@@ -277,8 +275,7 @@ export class SessionManager {
     const old = s.context;
     const context = await s.browser.newContext(options);
     const page = await context.newPage();
-    const { recordCanvasText } = await import('../steps/index.ts');
-    await recordCanvasText(page);
+    await this.#canvasText(page);
     // Awaited once the old context is closed, which ends a crashed page's CDP session (see stop).
     const detached = s.cdp?.detach().catch(() => {});
     s.cdp = undefined;
@@ -342,13 +339,23 @@ export class SessionManager {
     return s;
   }
 
+  /** Canvas text on a session's page where the run switches it on (the setting canvasText). */
+  async #canvasText(page: Page): Promise<void> {
+    if (!runSettings(this.cwd).canvasText) return;
+    const { recordCanvasText } = await import('../steps/index.ts');
+    await recordCanvasText(page, runReachOf('agents', this.cwd));
+  }
+
   /** Capture a snapshot, keep it as the session's latest, and save it to disk. */
   async snap(s: Session): Promise<Snapshot> {
     blockedBy(s);
     // A page is read in the page only where the agents' level reaches page.
     const read =
       s.driver instanceof BrowserDriver
-        ? s.driver.snapshot(undefined, { reach: runReachOf('agents') })
+        ? s.driver.snapshot(undefined, {
+            reach: runReachOf('agents', this.cwd),
+            canvasText: runSettings(this.cwd).canvasText,
+          })
         : s.driver.snapshot();
     const file = await read.catch((e: Error) => {
       // The page went away while it was read (closed a moment ago): named as blockedBy names it.

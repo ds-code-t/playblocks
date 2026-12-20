@@ -113,8 +113,9 @@ import {
   drawnPseudo,
   IDENTITY_KEYS,
   wordsQueryFor,
+  sourceLevel,
 } from '../snapshot/index.ts';
-import { type Level, mayRun, PbError, reaches } from '../registry/index.ts';
+import { highest, type Level, mayRun, PbError, reaches } from '../registry/index.ts';
 import { APP_NEEDS, browserNeeds } from './levels.ts';
 import {
   hasValue,
@@ -196,7 +197,7 @@ import { healthBefore, healthLine } from './health.ts';
 import { namedSelectors } from '../select/index.ts';
 import { appFlow, appsNamedIn, appValues, prepareApp } from './appfolders.ts';
 import { noteAppVersion } from './appversion.ts';
-import { recordCanvasText } from './canvastext.ts';
+import { canvasTextHere, canvasTextOn } from './canvastext.ts';
 import { checkStandIn, findInClosed, isStandIn } from './closedfind.ts';
 import { isPathRef, loadFlows, pathTarget, runTestByPath, testNamed } from './flows.ts';
 import {
@@ -3382,6 +3383,22 @@ function distance(a: string, b: string): number {
  * does, with the possible cause "appears on hover": an element with the step's words that is hidden
  * now and that a `:hover` rule of the page's styles would show. A step that hovers first reaches it.
  */
+/**
+ * A Text not found on a page with a canvas while canvas text is off: the text may be drawn on the
+ * canvas, which nothing reads then. A tentative cause, never a verdict.
+ */
+async function canvasCause(e: Error, a: StepAction, ctx: RunCtx): Promise<void> {
+  const t = a.target;
+  if (!t || 'it' in t || t.category !== 'Text' || !ctx.page || ctx.page.isClosed() || canvasTextOn()) return;
+  if (!/not found|nothing matches|is called|to be visible|not visible|Timeout|exceeded/i.test(e.message))
+    return;
+  if (!(await ctx.page.locator('canvas').count())) return;
+  addToError(
+    e,
+    'Possible cause: the text may be drawn on a canvas, and canvas text is off here (canvasText: true on the block finds it; it needs the level page)',
+  );
+}
+
 async function hoverCause(e: Error, a: StepAction, ctx: RunCtx): Promise<void> {
   const t = a.target;
   if (!t || 'it' in t || !ctx.page || ctx.page.isClosed()) return;
@@ -3735,7 +3752,13 @@ function treePlaceOf(ctx: RunCtx): void {
  * from outside in a desktop app, else its way in a browser page (src/steps/levels.ts).
  */
 function phraseLevel(a: StepAction, ctx: RunCtx): { reach: ReturnType<typeof reachOf>; needs: Level } {
-  return { reach: reachOf('steps'), needs: runsInApp(a, ctx) ? APP_NEEDS : browserNeeds(a) };
+  if (runsInApp(a, ctx)) return { reach: reachOf('steps'), needs: APP_NEEDS };
+  // Canvas text on, a phrase in a browser page keeps its notes of drawn text in the page.
+  const needs = browserNeeds(a);
+  return {
+    reach: reachOf('steps'),
+    needs: canvasTextOn() ? highest(needs, sourceLevel('canvas-text')) : needs,
+  };
 }
 
 async function runPhraseHeld(a: StepAction, ctx: RunCtx, run: () => Promise<unknown>): Promise<unknown> {
@@ -3815,7 +3838,7 @@ async function runPhraseHeld(a: StepAction, ctx: RunCtx, run: () => Promise<unkn
     watchLoads(ctx.page);
     // The change log, for checks about the past.
     await recordChanges(ctx.page);
-    await recordCanvasText(ctx.page);
+    await canvasTextHere(ctx.page);
   } catch (e) {
     // A failed check inside softly() (or a "softly" sentence) is recorded; the steps go on.
     if (a.verb === 'assert' && isSoft()) {
@@ -3847,6 +3870,7 @@ async function runPhraseHeld(a: StepAction, ctx: RunCtx, run: () => Promise<unkn
       // record, record.json, error-context.md and the runner's report carry it.
       // Hover-only content: said before the registry's lines, so it sits under them.
       if (e instanceof Error) await hoverCause(e, a, ctx).catch(() => undefined);
+      if (e instanceof Error) await canvasCause(e, a, ctx).catch(() => undefined);
       const cause = (e as { possibleCause?: unknown }).possibleCause;
       const own = typeof cause === 'string' && cause ? cause : undefined;
       // The possible-cause registry: the project's lines first (marked as the project's),
@@ -7353,7 +7377,7 @@ export async function pb(
             // "Since the last block" starts at the step before this one (past and new checks).
             noteBlockStart(ti);
             await recordChanges(ctx.page);
-            await recordCanvasText(ctx.page);
+            await canvasTextHere(ctx.page);
             // Watchdog triggers on this step's time (running alongside).
             myScope = data.scope;
             {

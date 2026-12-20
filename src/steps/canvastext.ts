@@ -1,10 +1,15 @@
 // Canvas text (last of the obscured-content order). Text drawn on a
-// canvas is pixels: no DOM path sees it. PlayBlocks keeps a note of each piece of text as the page
-// draws it (fillText and strokeText, with the transform in force), per canvas, cleared with the
-// canvas; the capture turns the notes into pb-canvas-text children with their boxes, so a step can
-// find the text, read it, and click where it is. The drawing itself is untouched (the page's own
-// call still runs). Text drawn before PlayBlocks was on the page is not known.
+// canvas is pixels: no DOM path sees it. With the setting canvasText on, PlayBlocks keeps a note of
+// each piece of text as the page draws it (fillText and strokeText, with the transform in force),
+// per canvas, cleared with the canvas; the capture turns the notes into pb-canvas-text children
+// with their boxes, so a step can find the text, read it, and click where it is. The drawing itself
+// is untouched (the page's own call still runs), but the wrap is in the page's own world, so it
+// needs the level page (the source canvas-text). Off, the default, nothing of it enters the page.
+// Text drawn before it was on is not known.
 import type { Page } from '@playwright/test';
+import { mayRun, type Reach } from '../registry/index.ts';
+import { currentSettings, reachOf } from '../settings/index.ts';
+import { sourceLevel } from '../snapshot/index.ts';
 
 /** Runs in the page (serialized): no references outside its body. */
 export function canvasTextRecorder(): void {
@@ -86,10 +91,28 @@ export function canvasTextRecorder(): void {
 
 const installed = new WeakSet<Page>();
 
-/** Keep notes of canvas text on a page, from its next document on (and on the one it shows now). */
-export async function recordCanvasText(page: Page | undefined): Promise<void> {
+/**
+ * Keep notes of canvas text on a page, from its next document on (and on the one it shows now), at
+ * the level in force `reach`: below page it is refused by the one rule.
+ */
+export async function recordCanvasText(page: Page | undefined, reach: Reach): Promise<void> {
   if (!page || installed.has(page) || typeof page.addInitScript !== 'function') return;
+  mayRun('canvas text (the setting canvasText)', sourceLevel('canvas-text'), reach);
   installed.add(page);
   await page.addInitScript(canvasTextRecorder).catch(() => undefined);
   await page.evaluate(canvasTextRecorder).catch(() => undefined);
+}
+
+/** Whether canvas text is on for the block in force (the setting canvasText). */
+export function canvasTextOn(): boolean {
+  try {
+    return currentSettings().canvasText;
+  } catch {
+    return false;
+  }
+}
+
+/** Canvas text on a test's page where the block in force switches it on; nothing otherwise. */
+export async function canvasTextHere(page: Page | undefined): Promise<void> {
+  if (page && canvasTextOn()) await recordCanvasText(page, reachOf('steps'));
 }
