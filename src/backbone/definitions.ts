@@ -1896,6 +1896,10 @@ export const WORDS: WordDef[] = [
   }),
   ...explained(
     {
+      straight: [
+        'The mouse moves in a straight line to what it acts on.',
+        'straight hover over the "Settings" Menu Item',
+      ],
       horizontally: [
         'The mouse moves along first, then up or down, to reach what it acts on.',
         'horizontally hover over the "Settings" Menu Item',
@@ -1903,10 +1907,6 @@ export const WORDS: WordDef[] = [
       vertically: [
         'The mouse moves up or down first, then along, to reach what it acts on.',
         'vertically hover over the "Settings" Menu Item',
-      ],
-      straight: [
-        'The mouse moves in a straight line to what it acts on.',
-        'straight hover over the "Settings" Menu Item',
       ],
     },
     (k) => word('adverb', k, { tags: ['path'], appliesTo: { action: '' }, needs: 'mouse' }),

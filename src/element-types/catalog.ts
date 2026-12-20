@@ -70,7 +70,7 @@ export const CATALOG: Record<string, Category> = {
     example: 'click the "Rename" Menu Item',
     roles: ['menuitem', 'menuitemcheckbox', 'menuitemradio'],
     aliases: ['menuitem'],
-    mousePath: 'horizontal',
+    mousePath: 'horizontally',
     routes: OWN,
   },
   tab: {

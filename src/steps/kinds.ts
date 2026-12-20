@@ -24,6 +24,7 @@ import { addWheneverLine, DEFAULT_ROWS, readMaster, settingEntries } from '../se
 import { builtInReserved, functionEntries, sourceEntries } from '../template/index.ts';
 import { BUILT_IN_PROGRAMS } from './apps.ts';
 import { BUILTIN_CAUSES } from './causes.ts';
+import { typePartsHere } from './core.ts';
 import { parseSentence } from './grammar.ts';
 import { hintKinds } from './hints.ts';
 import { KEYED_SECTIONS, profileSettings } from './profiles.ts';
@@ -334,6 +335,36 @@ function tableParts(
   return [...out.values()];
 }
 
+/**
+ * An element type's parts as a kind's parts, from the type parts given: the table itself (a part whose
+ * choices are the grammar's words takes any value), or the parts in force with their choices.
+ */
+function typeKindParts(parts: typeof TYPE_PARTS): KindPart[] {
+  return [
+    ...tableParts(parts, ['about', 'example', 'query', 'usual']),
+    {
+      key: 'variants',
+      label: 'Its variants',
+      kind: 'any',
+      about: 'Its variants, each with the parts of a variant.',
+    },
+  ];
+}
+
+/**
+ * A kind with its parts' choices in force for the project: an element type's mouse path offers the
+ * grammar's path words, a project's own included. Every other kind is as it is defined, and so is
+ * this one while the project's grammar does not load (its error is the grammar's to give).
+ */
+export function kindHere(k: KindDef, cwd: string): KindDef {
+  if (k.id !== 'type') return k;
+  try {
+    return { ...k, parts: typeKindParts(typePartsHere(cwd)) };
+  } catch {
+    return k;
+  }
+}
+
 /** What three of the grammar's kinds say beyond being kinds of words: they are definitions with files of their own. */
 const TYPE_KIND: Partial<KindDef> = {
   label: 'Element types',
@@ -346,15 +377,7 @@ const TYPE_KIND: Partial<KindDef> = {
   // A type is kept in a selector file, which holds each name once by itself.
   once: undefined,
   page: 'element-types.md',
-  parts: [
-    ...tableParts(TYPE_PARTS, ['about', 'example', 'query', 'usual']),
-    {
-      key: 'variants',
-      label: 'Its variants',
-      kind: 'any',
-      about: 'Its variants, each with the parts of a variant.',
-    },
-  ],
+  parts: typeKindParts(TYPE_PARTS),
   add: async ({ call, key, value, inProfile }) => {
     const r = await call('categories.set', { ...value, name: key, ...inProfile });
     return { via: 'categories.set', ...(typeof r.file === 'string' ? { file: r.file } : {}) };

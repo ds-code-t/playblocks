@@ -18,7 +18,7 @@ import {
 } from '../backbone/index.ts';
 import { typeTags, type Variants, variantList } from '../element-types/index.ts';
 import { PbError } from '../registry/index.ts';
-import { stepDefinitions, stepEngine } from './core.ts';
+import { stepDefinitions, stepEngine, typePartsHere } from './core.ts';
 import { VERBS } from './grammar.ts';
 
 /** The tag library in force: every tag by name. */
@@ -43,10 +43,11 @@ export function tagWay(
 
 /**
  * A type's words are words in force, and its variants' at every depth: each tag it carries is a tag
- * of the library, and each state its `states` part says how it shows is a state of the grammar (a
- * project's own state too). One that is not fails the type's loading, naming it. There is no list of
- * states to check against: the grammar's registry is the one. `chain` is the profile chain the type
- * is loaded under.
+ * of the library, each state its `states` part says how it shows is a state of the grammar (a
+ * project's own state too), and a part whose choices are the grammar's words carrying a tag (the
+ * mouse path: a word tagged `path`) holds one of them. One that is not fails the type's loading,
+ * naming it. There is no list of states or paths to check against: the grammar's registry is the
+ * one. `chain` is the profile chain the type is loaded under.
  */
 export function checkTypeWords(
   name: string,
@@ -58,6 +59,7 @@ export function checkTypeWords(
   const defs = stepDefinitions(cwd, chain);
   const library = defs.tags ?? {};
   const states = new Set(defs.words.filter((w) => w.kind === 'state').map((w) => w.key));
+  const wordParts = typePartsHere(cwd, chain).filter((p) => p.words);
   const visit = (d: { tags?: unknown; states?: unknown; variants?: unknown }, path: string) => {
     for (const t of Array.isArray(d.tags) ? (d.tags as unknown[]) : [])
       if (typeof t === 'string' && !library[t])
@@ -84,6 +86,19 @@ export function checkTypeWords(
               'this may be because the state is spelt another way, or because no profile in force defines it (a project adds a state in its grammar.json, under words, with kind state)',
           },
         );
+    for (const p of wordParts) {
+      const v = (d as Record<string, unknown>)[p.key];
+      const choices = (p.values ?? []) as string[];
+      if (v !== undefined && !choices.includes(v as string))
+        throw new PbError(
+          'E_INPUT',
+          `${where}: the type "${name}"${path} says ${p.label} ${JSON.stringify(v)}, which is no word of the grammar tagged ${p.words} (${choices.join(', ')})`,
+          {
+            candidates: choices,
+            possibleCause: `this may be because the word is spelt another way, or because no profile in force defines it (a project adds one in its grammar.json, under words, with the tag ${p.words})`,
+          },
+        );
+    }
     for (const v of variantList(d.variants as Variants | undefined))
       visit(v, `${path}, variant ${v.name ?? v.usual ?? '?'}`);
   };

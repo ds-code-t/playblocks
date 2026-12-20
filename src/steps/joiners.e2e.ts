@@ -94,8 +94,9 @@ test('mouse paths: straight, horizontally first (a menu item by default), vertic
     // Vertically first goes down Export's column first, over Import, and the submenu closes.
     await page.setContent(CASCADE);
     await runSentence(page, 'hover over the "Export" Menuitem', { timeout: 2000 });
-    await assert.rejects(() =>
-      runSentence(page, 'vertically hover over the "PDF" Menuitem', { timeout: 1000 }),
+    await assert.rejects(
+      () => runSentence(page, 'vertically hover over the "PDF" Menuitem', { timeout: 1000 }),
+      /the mouse went vertically and/,
     );
     assert.ok((await entered()).includes('Import'), `went down first: ${await entered()}`);
   } finally {

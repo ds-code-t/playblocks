@@ -666,9 +666,7 @@ export async function loadSelectorFiles(root: string): Promise<void> {
     .join('|');
   if (selectorsFrom === root && sig === selectorsSig) return;
   const { registerSelector } = await import('../select/index.ts');
-  const { registerCategory, unregisterCategory, TYPE_KEYS, TYPE_PARTS } = await import(
-    '../element-types/index.ts'
-  );
+  const { registerCategory, unregisterCategory, TYPE_KEYS } = await import('../element-types/index.ts');
   // A category removed from a file (reset to its defaults) must not linger.
   for (const n of fileCategories) unregisterCategory(n);
   fileCategories.clear();
@@ -740,8 +738,12 @@ export async function loadSelectorFiles(root: string): Promise<void> {
             possibleCause: `the type may be missing its find rule (${name}: css=.card   or   ${name}: { query: css=.card, where: anywhere }   or   ${name}: { variants: [{ usual: Checkbox }, { query: role=switch }] })`,
           },
         );
-      // Every part with choices takes one of them (the type parts table: where, mousePath, waitFor …).
-      for (const p of TYPE_PARTS)
+      // Its tags, states and mouse path (and its variants') are words in force.
+      const { checkTypeWords } = await import('./tags.ts');
+      checkTypeWords(name, def, e.file, root);
+      // Every part with choices takes one of them (the type parts in force: where, mousePath, waitFor …).
+      const { typePartsHere } = await import('./core.ts');
+      for (const p of typePartsHere(root))
         if (p.kind === 'choice' && p.on !== 'variant' && p.values) {
           const v = (def as Record<string, unknown>)[p.key];
           if (v !== undefined && !p.values.includes(v as string))
@@ -750,9 +752,6 @@ export async function loadSelectorFiles(root: string): Promise<void> {
               `${e.file}: category "${name}": ${p.key} is ${(p.values as string[]).map((x) => `"${x}"`).join(' or ')}`,
             );
         }
-      // Its tags and states (and its variants') are tags and states in force.
-      const { checkTypeWords } = await import('./tags.ts');
-      checkTypeWords(name, def, e.file, root);
       const known = Object.fromEntries(
         Object.entries(def).filter(([k, x]) => TYPE_KEYS.has(k) && x !== undefined),
       );

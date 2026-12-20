@@ -25,7 +25,7 @@ import {
 } from '../registry/index.ts';
 import { MASTER_FILE, readMaster } from '../settings/index.ts';
 import { GRAMMAR_FILE, profileGrammarFile, stepDefinitions } from './core.ts';
-import { wordKind } from './kinds.ts';
+import { kindHere, wordKind } from './kinds.ts';
 import { PROFILES_DIR, profileSettings, readProfileFolder } from './profiles.ts';
 
 const SHIPPED = 'PlayBlocks';
@@ -300,7 +300,7 @@ export function kindsHere(cwd: string): KindDef[] {
   try {
     own = stepDefinitions(cwd, ['default']).kinds.filter((k) => !ids.has(k.id));
   } catch {}
-  return [...defined, ...own.map(wordKind)];
+  return [...defined.map((k) => kindHere(k, cwd)), ...own.map(wordKind)];
 }
 
 // ---------- everything ----------

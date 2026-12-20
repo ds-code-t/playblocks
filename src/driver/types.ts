@@ -37,6 +37,13 @@ export const HUMAN_ACTIONS: ReadonlySet<ActionName> = new Set<ActionName>([
 
 export const ACTION_NAMES: readonly ActionName[] = [...HUMAN_ACTIONS, 'fill'];
 
+/**
+ * The path the mouse takes to an element: one of the grammar's path adverbs (`straight` when
+ * unset). `horizontally` goes along first, then up or down; `vertically` up or down first, then
+ * along; any other goes straight.
+ */
+export type MousePath = string;
+
 export interface Action {
   name: ActionName;
   /** Text to type or fill. */
@@ -52,8 +59,8 @@ export interface Action {
   files?: string[];
   /** Stops a long action (typing) between chunks when the caller has gone (the client disconnected). */
   signal?: AbortSignal;
-  /** The path the mouse takes to the element (hover): straight, or one side of the corner first. */
-  path?: 'straight' | 'horizontal' | 'vertical';
+  /** The path the mouse takes to the element (hover). */
+  path?: MousePath;
 }
 
 export type WaitCondition =
@@ -94,10 +101,7 @@ export interface Driver {
    * Press on an element and move to another element (to.ref) or by an offset (to.dx, to.dy), then
    * let go, the way a person drags.
    */
-  drag?(
-    ref: string,
-    to: { ref?: string; dx?: number; dy?: number; path?: 'straight' | 'horizontal' | 'vertical' },
-  ): Promise<void>;
+  drag?(ref: string, to: { ref?: string; dx?: number; dy?: number; path?: MousePath }): Promise<void>;
   /** Perform reveal actions the way a person would. */
   reveal(steps: RevealAction[]): Promise<void>;
   wait(cond: WaitCondition, timeoutMs?: number): Promise<void>;

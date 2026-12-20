@@ -21,7 +21,6 @@ import {
   catalogVersion,
   hasProjectCategory,
   TYPE_META,
-  TYPE_PARTS,
   typeDefinition,
   type Variant,
 } from '../element-types/index.ts';
@@ -30,7 +29,15 @@ import { IF_FORMS, IF_IT_FAILS, LOG_TYPES, REPEAT_SLOTS, TRUE_WHEN } from './mod
 import { WHENEVER_ON } from './whenon.ts';
 import { parseSentence, schema } from './grammar.ts';
 import { compareWords, pathWords } from './write.ts';
-import { profileChain, savePlaces, stepDefinitions, stepEngine, timeUnits, wordFormsOf } from './core.ts';
+import {
+  profileChain,
+  savePlaces,
+  stepDefinitions,
+  stepEngine,
+  timeUnits,
+  typePartsHere,
+  wordFormsOf,
+} from './core.ts';
 import { definitionsHere, kindsHere } from './defs.ts';
 import { entrySections } from './kinds.ts';
 import {
@@ -224,12 +231,12 @@ const schemaOp = defineOp({
         pattern: pattern.source,
         flags: pattern.flags,
       })),
-      paths: pathWords(),
+      paths: pathWords(ctx.cwd),
       // The sections a profile's entries name, each with its kind of definition (the registry's).
       sections: entrySections(),
       // What a definition is made of: an element type's parts and bookkeeping, a value type's parts
       // (those a file holds, and those only code says). The editor draws exactly these.
-      typeParts: TYPE_PARTS,
+      typeParts: typePartsHere(ctx.cwd),
       // The tag library in force a type or a value type picks its tags from (a hidden or locked tag
       // is PlayBlocks' own to give).
       tags: Object.entries(stepDefinitions(ctx.cwd).tags ?? {})

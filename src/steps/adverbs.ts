@@ -33,10 +33,3 @@ export const MODE_ADVERB: Readonly<Record<string, string | undefined>> = {
   letters: 'alphanumerically',
   alphabetical: 'alphabetically',
 };
-
-/** What each path adverb binds to (the mouse path on hover and move). */
-export const PATH_ADVERBS: [string, 'straight' | 'horizontal' | 'vertical'][] = [
-  ['straight', 'straight'],
-  ['horizontally', 'horizontal'],
-  ['vertically', 'vertical'],
-];

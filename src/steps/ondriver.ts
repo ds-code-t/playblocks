@@ -809,7 +809,7 @@ export async function runOnDriver(
         st.prev = undefined;
         break;
       case 'hover': {
-        // The mouse path: the phrase's, else its element type's default (a menu item: horizontal).
+        // The mouse path: the phrase's, else its element type's default (a menu item: horizontally).
         const t = a.target && !('it' in a.target) ? (a.target as Description) : undefined;
         const path = a.path ?? (t?.category ? getCategory(t.category)?.mousePath : undefined);
         await act(a, { name: 'hover', ...(path ? { path } : {}) });

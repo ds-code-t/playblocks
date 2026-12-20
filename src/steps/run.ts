@@ -212,7 +212,7 @@ import {
   switchApp,
   unfocusApps,
 } from './apps.ts';
-import { resolveKeys } from '../driver/index.ts';
+import { type MousePath, resolveKeys } from '../driver/index.ts';
 import { shot, windowOf } from '../driver-browser/index.ts';
 import { compareValues, type DriverState, runOnDriver } from './ondriver.ts';
 import { maskCover } from './maskshot.ts';
@@ -2451,23 +2451,24 @@ async function healthForStep(ti: object, ctx: RunCtx): Promise<void> {
 /** The mouse phrases: press it on an element, release it, move it. */
 /**
  * The path the mouse takes for this phrase: what the phrase says, else
- * its element type's default (a menu item goes horizontally first), else straight.
+ * its element type's default (a menu item goes horizontally), else straight.
  */
-function pathOf(a: StepAction, t: Target | undefined = a.target): 'straight' | 'horizontal' | 'vertical' {
+function pathOf(a: StepAction, t: Target | undefined = a.target): MousePath {
   if (a.path) return a.path;
   const d = t && !('it' in t) && !listOf(t) ? (t as Description) : undefined;
   return (d?.category ? categoryOf(d)?.mousePath : undefined) ?? 'straight';
 }
 
-/** Move the mouse to a point along a path: straight, or one side of the corner first. */
-async function moveAlong(
-  page: Page,
-  to: { x: number; y: number },
-  path: 'straight' | 'horizontal' | 'vertical',
-): Promise<void> {
+/** Whether a path turns a corner: `horizontally` and `vertically` do; any other goes straight. */
+function turns(path: MousePath): boolean {
+  return path === 'horizontally' || path === 'vertically';
+}
+
+/** Move the mouse to a point along a path: one side of the corner first, or straight. */
+async function moveAlong(page: Page, to: { x: number; y: number }, path: MousePath): Promise<void> {
   const from = await mousePoint(page);
-  if (path !== 'straight' && from) {
-    const corner = path === 'horizontal' ? { x: to.x, y: from.y } : { x: from.x, y: to.y };
+  if (turns(path) && from) {
+    const corner = path === 'horizontally' ? { x: to.x, y: from.y } : { x: from.x, y: to.y };
     await page.mouse.move(corner.x, corner.y, { steps: 5 });
   }
   await page.mouse.move(to.x, to.y, { steps: 5 });
@@ -6781,8 +6782,8 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
         return l.click({ button: 'right', timeout });
       case 'hover': {
         const path = pathOf(a);
-        const at = path !== 'straight' && mouseAt.has(page) ? await centreOf(l, timeout) : undefined;
-        if (path !== 'straight' && at && (await mousePoint(page))) {
+        const at = turns(path) && mouseAt.has(page) ? await centreOf(l, timeout) : undefined;
+        if (turns(path) && at && (await mousePoint(page))) {
           await moveAlong(page, at, path);
           // The way there may have closed it (a submenu left on the way): say so, as a person would see.
           const under = await l
@@ -6799,9 +6800,9 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
           if (!under)
             throw new PbError(
               'E_STATE',
-              `the mouse went ${path === 'horizontal' ? 'horizontally' : 'vertically'} first and ${writeTarget(a.target!)} was gone when it arrived`,
+              `the mouse went ${path} and ${writeTarget(a.target!)} was gone when it arrived`,
               {
-                possibleCause: `this may be because the path went over something that closed what was open (${path === 'horizontal' ? 'vertically first' : 'horizontally first'} or straight goes another way)`,
+                possibleCause: `this may be because the path went over something that closed what was open (${path === 'horizontally' ? 'vertically' : 'horizontally'} or straight goes another way)`,
               },
             );
           return;
@@ -6920,7 +6921,7 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
         // A destination the lexicon found comes in ready; otherwise the step's own.
         const to = ctx.dragTo ?? (await targetOf(a.to!, ctx));
         const path = pathOf(a, a.to);
-        if (path !== 'straight') {
+        if (turns(path)) {
           // A person's drag along the path: press at the centre, move round the corner, release.
           const from = await centreOf(l, timeout);
           const end = await centreOf(to.first(), timeout);

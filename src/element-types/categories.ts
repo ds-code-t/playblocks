@@ -14,7 +14,7 @@
 // `{ usual: 'checkbox' }` is "do the usual", carrying every setting of the referenced definition;
 // a variant with `when` (or `unless`) is a conditional: use it only when that query holds on the
 // page.
-import type { MOUSE_PATHS, SEVERITIES, WAIT_FOR, WHERE } from './typeparts.ts';
+import type { SEVERITIES, WAIT_FOR, WHERE } from './typeparts.ts';
 import { definitionOf, formByRule, pluralOf, profilesInForce } from '../lexicon/index.ts';
 import { readFileSync } from 'node:fs';
 import { PbError } from '../registry/index.ts';
@@ -99,7 +99,8 @@ export interface Variant {
   relations?: Partial<Record<RelationSlot, string>>;
   routes?: Route[];
   hiddenNames?: boolean;
-  mousePath?: (typeof MOUSE_PATHS)[number];
+  /** One of the grammar's path adverbs (`straight` when unset), checked as the type loads. */
+  mousePath?: string;
   /**
    * Sub-definitions: how each library builds this shape (a native select, an ARIA
    * combobox), matched by themselves and never named in steps. Their find rules join to make the
@@ -180,10 +181,11 @@ export interface Category {
    */
   hiddenNames?: boolean;
   /**
-   * The path the mouse takes to this type of element when a step does not say: a menu item goes
-   * horizontally first, so a submenu stays open on the way.
+   * The path the mouse takes to this type of element when a step does not say: one of the grammar's
+   * path adverbs (`straight` when unset), checked as the type loads. A menu item goes horizontally,
+   * so a submenu stays open on the way.
    */
-  mousePath?: (typeof MOUSE_PATHS)[number];
+  mousePath?: string;
   /**
    * What a named element of this type gives as its value, like a toString: the
    * part of its saved snapshot `{{order}}` reads: `value` (what is typed or chosen), `checked` (on

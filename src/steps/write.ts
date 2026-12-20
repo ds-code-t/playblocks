@@ -5,13 +5,14 @@
 // Most actions are written by the writer of src/steps/grammar.ts, whose words are the
 // grammar's; the actions the grammar writes another way are written here, each in the wording of its
 // template (definitions in src/backbone/definitions.ts).
+import { wordsTagged } from '../backbone/index.ts';
 import { quote } from '../element-types/index.ts';
 import { modifierNames, writeCheck, writeOperand } from '../lexicon/index.ts';
 import { PbError } from '../registry/index.ts';
 import { hasReference, isReference, mapReferences, referenceEnd } from '../template/index.ts';
 import { type CheckOp, type Plan, type StepAction, writeAction, writeTarget } from './grammar.ts';
-import { comparingAdverbs, MODE_ADVERB, PATH_ADVERBS } from './adverbs.ts';
-import { afterActor } from './core.ts';
+import { comparingAdverbs, MODE_ADVERB } from './adverbs.ts';
+import { afterActor, stepDefinitions } from './core.ts';
 
 /** True when a text is one reference, with nothing around it. */
 const whole = (v: unknown): boolean => typeof v === 'string' && v === v.trim() && isReference(v);
@@ -165,9 +166,12 @@ export function compareWords(): [string, string][] {
   return rows;
 }
 
-/** The mouse-path menu: the path adverbs the binder reads, the value stored for each. */
-export function pathWords(): [string, string][] {
-  return [['(default path)', 'default'], ...PATH_ADVERBS.map(([w, v]): [string, string] => [w, v])];
+/** The mouse-path menu: the grammar's path adverbs in force, each stored as itself. */
+export function pathWords(cwd?: string): [string, string][] {
+  return [
+    ['(default path)', 'default'],
+    ...wordsTagged(stepDefinitions(cwd), 'path').map((w): [string, string] => [w, w]),
+  ];
 }
 const OP_WORD: Partial<Record<CheckOp, [string, string]>> = {
   is: ['equals', 'equal'],
@@ -216,7 +220,7 @@ function writeStep0(given: StepAction): string {
   }
   if (a.path) {
     const { path, ...rest } = a;
-    return `${PATH_ADVERBS.find(([, v]) => v === path)?.[0] ?? 'straight'} ${writeStep(rest)}`;
+    return `${path} ${writeStep(rest)}`;
   }
   if (a.onlyIf)
     throw new NoWording(writeAction(a), 'a quiet condition on an action is written as an `if` before it');

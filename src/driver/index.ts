@@ -7,6 +7,7 @@ export {
   type ActionName,
   type Driver,
   HUMAN_ACTIONS,
+  type MousePath,
   type OverlayItem,
   type WaitCondition,
 } from './types.ts';

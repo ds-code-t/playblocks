@@ -15,8 +15,9 @@ import {
   type ReadingNode,
   read,
   readThing,
+  wordsTagged,
 } from '../backbone/index.ts';
-import { modifierOf, PATH_ADVERBS } from './adverbs.ts';
+import { modifierOf } from './adverbs.ts';
 import type { Description } from '../element-types/index.ts';
 import { getCategory, categoryWord, stateAskedOf } from '../element-types/index.ts';
 import type { KeysBySystem } from '../driver/index.ts';
@@ -1924,9 +1925,9 @@ function bindAction(n: N, c: BindCtx): StepAction[] {
     const s = b(input);
     // The plan keeps the word the grammar read: what the word needs is asked of it.
     s.word = w;
+    // A path adverb is the mouse path, kept as the word read.
     const adv = str(n.adverb);
-    const path = PATH_ADVERBS.find(([w]) => w === adv)?.[1];
-    if (path) s.path = path;
+    if (adv && wordsTagged(c.engine.defs, 'path').includes(adv)) s.path = adv;
     out.push(s);
   }
   // `click or hover over the Button`: the first that works.

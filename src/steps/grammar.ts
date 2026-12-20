@@ -15,7 +15,7 @@ import {
 } from '../element-types/index.ts';
 import { PbError } from '../registry/index.ts';
 import { isReference, referenceEnd, references } from '../template/index.ts';
-import type { KeysBySystem } from '../driver/index.ts';
+import type { KeysBySystem, MousePath } from '../driver/index.ts';
 import type { Tense } from './tense.ts';
 import { bindLine, describeText } from './bind.ts';
 import { MODE_ADVERB } from './adverbs.ts';
@@ -333,10 +333,10 @@ export interface StepAction {
    */
   gesture?: boolean;
   /**
-   * The path the mouse takes to its element: straight (the default),
-   * horizontally first, or vertically first. An element type may set its own default (a menu item).
+   * The path the mouse takes to its element: the path adverb the line says (`horizontally`). An
+   * element type may set its own default (a menu item); straight when neither says.
    */
-  path?: 'straight' | 'horizontal' | 'vertical';
+  path?: MousePath;
   /**
    * repeat for every / any <what>: the rest of the sentence runs once per
    * item. "every" needs at least one item; "any" allows none. A colon after it makes the current
@@ -1280,7 +1280,7 @@ export function writeAction(a: StepAction): string {
   }
   if (a.path) {
     const { path, ...rest } = a;
-    return `${writeAction(rest)} ${path === 'horizontal' ? 'horizontally first' : path === 'vertical' ? 'vertically first' : 'straight'}`;
+    return `${path} ${writeAction(rest)}`;
   }
   const body = ((): string => {
     switch (a.verb) {

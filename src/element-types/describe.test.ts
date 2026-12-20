@@ -47,7 +47,7 @@ test('element types: aliases, declared plurals (nothing guessed), references to 
   }
   registerCategory('Slow menu item', { variants: [{ usual: 'Menu item' }] });
   try {
-    assert.equal(getCategory('Slow menu item')!.mousePath, 'horizontal', 'the mouse path comes with it');
+    assert.equal(getCategory('Slow menu item')!.mousePath, 'horizontally', 'the mouse path comes with it');
   } finally {
     unregisterCategory('Slow menu item');
   }

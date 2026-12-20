@@ -871,13 +871,13 @@ test('mouse paths on the desktop: horizontally first moves along the row, then d
   const editor = queryOne(snap, 'the "Text Editor" Textbox').ref;
   await d.act(file, { name: 'hover' });
   const at = b.calls.at(-1)!.args as number[];
-  await d.act(editor, { name: 'hover', path: 'horizontal' });
+  await d.act(editor, { name: 'hover', path: 'horizontally' });
   const moves = b.calls.slice(-2).map((c) => c.args as number[]);
   assert.equal(b.calls.at(-2)!.fn, 'move');
   // The corner: the editor's x on the File item's row, then the editor itself.
   assert.equal(moves[0][1], at[1]);
   assert.equal(moves[0][0], moves[1][0]);
-  await d.act(file, { name: 'hover', path: 'vertical' });
+  await d.act(file, { name: 'hover', path: 'vertically' });
   const v = b.calls.slice(-2).map((c) => c.args as number[]);
   assert.equal(v[0][0], moves[1][0]);
   assert.equal(v[0][1], v[1][1]);
@@ -896,16 +896,23 @@ test('mouse paths on the desktop follow the page rule: straight by default, a dr
     b.calls.slice(n).map((c) => c.fn),
     ['move'],
   );
+  // A path with no motion of its own (a project's own adverb) goes straight too.
+  const m = b.calls.length;
+  await d.act(file, { name: 'hover', path: 'diagonally' });
+  assert.deepEqual(
+    b.calls.slice(m).map((c) => c.fn),
+    ['move'],
+  );
   // The driver remembers where it put the mouse after a click too.
   await d.act(file, { name: 'click' });
   const at = b.calls.at(-1)!.args as number[];
-  await d.act(editor, { name: 'hover', path: 'vertical' });
+  await d.act(editor, { name: 'hover', path: 'vertically' });
   const v = b.calls.slice(-2).map((c) => c.args as number[]);
   assert.equal(v[0][0], at[0], 'down from where the click left the mouse');
   // A drag: straight by default, with the corner when a path is named.
   await d.drag!(file, { ref: editor });
   assert.equal(b.calls.at(-1)!.args.length, 4);
-  await d.drag!(file, { ref: editor, path: 'horizontal' });
+  await d.drag!(file, { ref: editor, path: 'horizontally' });
   const g = b.calls.at(-1)!.args as [number, number, number, number, { x: number; y: number }];
   assert.deepEqual(g[4], { x: g[2], y: g[1] });
 });

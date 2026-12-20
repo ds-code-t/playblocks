@@ -7,13 +7,15 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, test } from 'node:test';
-import { misfits, read } from '../backbone/index.ts';
+import { misfits, read, wordsTagged } from '../backbone/index.ts';
 import { main } from '../cli/index.ts';
-import { registerCategory, typeTags, unregisterCategory } from '../element-types/index.ts';
+import { CATALOG, registerCategory, typeTags, unregisterCategory } from '../element-types/index.ts';
 import { defineValueType, removeValueType, valueTypeTags } from '../lexicon/index.ts';
-import { stepDefinitions, stepEngine } from './core.ts';
-import { parseSentence } from './grammar.ts';
-import { tagFits } from './tags.ts';
+import { tempDir } from '../../scripts/testkit.ts';
+import { stepDefinitions, stepEngine, useGrammar } from './core.ts';
+import { parseSentence, writeAction } from './grammar.ts';
+import { checkTypeWords, tagFits } from './tags.ts';
+import { writeLine } from './write.ts';
 
 const dir = mkdtempSync(join(tmpdir(), 'pb-tags-'));
 // A project of its own for the operations test: nothing another test writes is in force in it.
@@ -296,4 +298,79 @@ test('a type carrying a tag the library does not have is refused as it loads; a 
   );
   const ok = await run('parse', 'click the Promo Card');
   assert.ok(ok.ok, JSON.stringify(ok.err));
+});
+
+test("a type's mouse path is a word of the grammar tagged path, checked as it loads; a project's own path word is a choice with nothing else changed", async (t) => {
+  // Two projects: one with no types of its own, and one with a type whose path is no word.
+  const cwd = tempDir(t, 'pb-paths-');
+  const typed = tempDir(t, 'pb-paths-typed-');
+  for (const d of [cwd, typed]) writeFileSync(join(d, 'package.json'), '{ "type": "module" }\n');
+  writeFileSync(
+    join(typed, 'categories.selectors.yaml'),
+    'categories:\n  Slide Menu:\n    query: css=.slide\n    mousePath: diagonally\n',
+  );
+  const call = (...a: string[]) => main(a, { out: () => {}, cwd, env: {} });
+  const callTyped = (...a: string[]) => main(a, { out: () => {}, cwd: typed, env: {} });
+  const served = async () => {
+    const r = (await call('phrases.schema')) as {
+      ok: boolean;
+      items?: {
+        typeParts: { key: string; values?: string[] }[];
+        kinds: { id: string; parts: { key: string; values?: string[] }[] }[];
+      }[];
+    };
+    assert.ok(r.ok, JSON.stringify(r));
+    const { typeParts, kinds } = r.items![0];
+    const values = typeParts.find((p) => p.key === 'mousePath')!.values!;
+    // The editor's part and the kind's part (what defs.add checks) offer the same choices.
+    const ofKind = kinds.find((k) => k.id === 'type')!.parts.find((p) => p.key === 'mousePath')!;
+    assert.deepEqual(ofKind.values, values);
+    return values;
+  };
+  const shipped = await served();
+  assert.deepEqual(shipped, wordsTagged(stepDefinitions(cwd), 'path'));
+  // Every built-in type's path is one of them.
+  for (const [name, def] of Object.entries(CATALOG)) checkTypeWords(name, def, 'the catalog', cwd);
+  // A path the grammar does not have is refused as the type loads, on the type and on a variant.
+  const bad = await callTyped('parse', 'hover over the Slide Menu');
+  assert.equal(bad.ok, false);
+  assert.ok(
+    String(bad.err?.msg).includes(
+      `the type "Slide Menu" says the mouse goes to it "diagonally", which is no word of the grammar tagged path (${shipped.join(', ')})`,
+    ),
+    String(bad.err?.msg),
+  );
+  assert.throws(
+    () =>
+      checkTypeWords(
+        'Slide Menu',
+        { variants: [{ name: 'slanted', query: 'css=.x', mousePath: 'diagonally' }] },
+        'a file',
+        cwd,
+      ),
+    /the type "Slide Menu", variant slanted says the mouse goes to it "diagonally"/,
+  );
+  // A project's own adverb tagged path: a choice of the part as served, the type loads, the line
+  // keeps the word as its path and is written back as read.
+  useGrammar({
+    words: [
+      {
+        kind: 'adverb',
+        key: 'diagonally',
+        about: 'The mouse moves on a slant to what it acts on.',
+        example: 'diagonally hover over the "Settings" Menu Item',
+        tags: ['path'],
+        appliesTo: { action: '' },
+        needs: 'mouse',
+      },
+    ],
+  });
+  t.after(() => useGrammar(undefined));
+  assert.deepEqual(await served(), [...shipped, 'diagonally']);
+  const ok = await callTyped('parse', 'diagonally hover over the Slide Menu');
+  assert.ok(ok.ok, JSON.stringify(ok.err));
+  const [a] = parseSentence('diagonally hover over the "Settings" Menu Item').actions;
+  assert.equal(a.path, 'diagonally');
+  assert.equal(writeLine([a]), 'diagonally hover over the "Settings" Menu Item');
+  assert.equal(writeAction(a), 'diagonally hover over the "Settings" Menu Item');
 });

@@ -25,7 +25,7 @@ import {
   wordsTagged,
 } from '../backbone/index.ts';
 import { dataFile } from '../data/index.ts';
-import { getCategory, typeNames, typeTags } from '../element-types/index.ts';
+import { getCategory, TYPE_PARTS, typeNames, typeTags } from '../element-types/index.ts';
 import {
   DURATION_UNITS,
   defineMeaning,
@@ -433,6 +433,16 @@ export function timeUnits(cwd: string = process.cwd()): { unit: string; many: st
 /** The grammar in force for a chain of profiles: the shipped definitions, the project's and each profile's words, merged and proved. */
 export function stepDefinitions(cwd: string = process.cwd(), chain: string[] = profileChain()): Definitions {
   return stepEngine(cwd, chain).defs;
+}
+
+/**
+ * An element type's parts with their choices in force: a part whose choices are the grammar's words
+ * carrying a tag (`words`) has those words as its `values`, in the order the grammar defines them,
+ * a project's own word with the tag included. The editor, the kind's parts and the loader read these.
+ */
+export function typePartsHere(cwd?: string, chain?: string[]): typeof TYPE_PARTS {
+  const defs = stepDefinitions(cwd, chain);
+  return TYPE_PARTS.map((p) => (p.words ? { ...p, values: wordsTagged(defs, p.words) } : p));
 }
 
 /** Does a word of the grammar in force carry a tag (a word's group is its first tag)? */

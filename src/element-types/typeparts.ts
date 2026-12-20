@@ -28,6 +28,11 @@ interface TypePart {
   on: 'type' | 'variant' | 'both';
   /** The choices (a choice), or the [label, value] pairs (a map-choice). */
   values?: readonly (string | readonly [string, string])[];
+  /**
+   * The choices are the grammar's words carrying this tag (a choice): the grammar in force says them,
+   * a project's own word with the tag included, and the steps module serves them as `values`.
+   */
+  words?: string;
   /** The keys a map-query takes. */
   keys?: readonly string[];
   /** Words after the value. */
@@ -42,8 +47,6 @@ interface TypePart {
 
 /** Where a type looks: here only, or anywhere. */
 export const WHERE = ['here', 'anywhere'] as const;
-/** How the mouse travels to an element. */
-export const MOUSE_PATHS = ['straight', 'horizontal', 'vertical'] as const;
 /** What waiting for an element waits until. */
 export const WAIT_FOR = ['appears', 'gone'] as const;
 /** What a type may stand for. */
@@ -170,7 +173,7 @@ export const TYPE_PARTS: TypePart[] = [
     label: 'the mouse goes to it',
     kind: 'choice',
     key: 'mousePath',
-    values: MOUSE_PATHS,
+    words: 'path',
     on: 'both',
   },
   {

@@ -2,6 +2,7 @@
 import {
   type Action,
   type Driver,
+  type MousePath,
   type OverlayItem,
   resolveKeys,
   type WaitCondition,
@@ -653,8 +654,8 @@ export class WindowsDriver implements Driver {
         return b.click(x, y, { button: 'right' });
       case 'hover':
         // A mouse path: one side of the corner first, from where it is.
-        if (a.path && a.path !== 'straight' && from)
-          await b.move(a.path === 'horizontal' ? x : from.x, a.path === 'horizontal' ? from.y : y);
+        if ((a.path === 'horizontally' || a.path === 'vertically') && from)
+          await b.move(a.path === 'horizontally' ? x : from.x, a.path === 'horizontally' ? from.y : y);
         return b.move(x, y);
       case 'focus':
         return b.focus(this.#rid(ref));
@@ -705,18 +706,15 @@ export class WindowsDriver implements Driver {
   }
 
   /** Drag an element onto another one, or by an offset in pixels. */
-  async drag(
-    ref: string,
-    to: { ref?: string; dx?: number; dy?: number; path?: 'straight' | 'horizontal' | 'vertical' },
-  ): Promise<void> {
+  async drag(ref: string, to: { ref?: string; dx?: number; dy?: number; path?: MousePath }): Promise<void> {
     const b = this.backend;
     if (!b.drag) throw new PbError('E_UNSUPPORTED', `the ${b.name} backend cannot drag`);
     const [x1, y1] = await this.#point(ref);
     const [x2, y2] = to.ref ? await this.#point(to.ref) : [x1 + (to.dx ?? 0), y1 + (to.dy ?? 0)];
-    // The page rule (part 6): straight unless the step or the target's type says
-    // otherwise; one side of the corner first, then the other.
+    // Straight unless the step or the target's type says horizontally or vertically: one side of
+    // the corner first, then the other.
     const corner =
-      to.path === 'horizontal' ? { x: x2, y: y1 } : to.path === 'vertical' ? { x: x1, y: y2 } : undefined;
+      to.path === 'horizontally' ? { x: x2, y: y1 } : to.path === 'vertically' ? { x: x1, y: y2 } : undefined;
     this.#mouse = { x: x2, y: y2 };
     return b.drag(x1, y1, x2, y2, corner);
   }
