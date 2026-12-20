@@ -1,0 +1,141 @@
+# The run record as a composite over time
+
+Research for Dan, 2026-12-19 night (chat talk-1219, a planning talk). Nothing is built here. The question: one run record that is itself a composite of every useful source (the live picture, a composite read of the page at each capture, DevTools, Playwright, the logs), each used as a source of data, as a bell that says "capture now", or both. Light by default, denser for failure analysis, dense on request for debugging and flip steps. The composite snapshot stays what it is: the composite of one moment, for the query language, human mode, the levels, lazily made views and desktops in the same shape.
+
+Companion pages: `docs/review/2026-12-18-composite-one-capture-research.md` (the one capture, the timeline's "now" end), `docs/review/2026-12-19-composite-off-the-shelf.md` (Playwright's trace and rrweb against ours).
+
+## 1. In short
+
+1. **Two composites, one shape.** The moment composite (the composite snapshot) stays the unit. The run timeline is a composite over time: streams of pictures, frames, log entries, network and console rows, input and counters, joined by time and by keys (the step, the frame, the element's live ref, the request). The timeline holds frames of the moment composite and never a second kind of page.
+2. **Most streams exist already.** One run record keeps a layered log (`log.jsonl`), the watch rows, frames stored as changes, pictures with change scores and, when switched on, the failure recording's ring. A run even captures on change already: when something notable appears, it takes a picture and a frame. What is new is a better bell, one setting for density, links between streams, and views on it.
+3. **The bell: measured (section 3).** The live picture is the only tripwire that sees every visible change, inside closed shadow roots and cross-site frames included. The bell a run uses now (the observer's "something notable appeared") sees neither shadow roots nor frames. Chrome's counters, read on the top page, miss a change inside a cross-site frame. The outside read sees all of it, in about 20 ms on the test page.
+4. **Noise is judged by the page, not the pixels.** A picture that arrives where the page's stamp did not move, or where only a running CSS animation moved (DevTools' Animation domain says so, from outside), or where the only changed element has changed over and over, is not captured. An empty change against the last frame is dropped.
+5. **Density is one setting.** About ten settings each decide a slice of what a run keeps today. One setting with three values (light, failure, dense), set on any block like every setting, would be their master.
+6. **Links between streams can be exact, not only by time.** A request started by the page's markup matches an element's address in the frame. A request started by a script carries its async stack: measured, a Save's request leads back to the click handler, a poll's to a timer.
+7. **Off the shelf:** Chrome's own domains (screencast, counters, Animation, DOMSnapshot, Network, async stacks, the trace ring) do the work, from outside. Playwright's trace stays beside the record (its waits are read already). rrweb is not used. On Windows, Desktop Duplication's changed rectangles are the live picture and the bell, and UI Automation events are bells (needs a Windows run).
+
+## 2. What a run keeps today
+
+| Stream | Where | By default | What starts it | Level |
+|---|---|---|---|---|
+| Steps, phrases, calls, saves, errors, signals | `log.jsonl`, one layered timeline per attempt: each entry with its time, its parent and its step index | on | the runner | none |
+| The page before each element action | a frame of the run record, stored as changes (`frames/`) | on (the "keep page" whenever row) | each element action | outside |
+| A picture after each page interaction | the pictures, stored once, with a change score against the step before | on (the "screenshot" whenever row) | each page interaction | outside |
+| Something notable appeared | a picture (at most one per 300 ms) and a frame (at most one per 2 s), from outside (`src/steps/watching.ts`) | on | the observer's rule: a dialog, alert, status, tooltip, menu or list box, a popover, or a fixed or absolute element over z-index 100 | isolated (the bell), outside (the capture) |
+| Network, console, page errors, WebSockets, dialogs, downloads, navigations, popups, input | `watch.ndjson`, and into `log.jsonl` as entries with their source; each row with the step that ran | on (`PLAYBLOCKS_WATCH=0` turns it off) | the page's events | outside, the input rows isolated |
+| What finding, waiting, hooks and triggers did, and full values | `deep.jsonl.gz` | `logDepth` normal; deep in the Workbench; kept per `keepDeep` (on failure) | the runner | none |
+| The failure recording | the diagnosis | `diagnosis` off; light keeps slow frames and layout shifts; full also the screen's last seconds (at most 5 pictures a second, 30 s) and Chrome's trace ring | a ring in memory, written on failure | isolated and outside |
+| The failure explained | the diagnosis | `failureDiagnosis` on | the failure | outside, more after a hard failure |
+| Playwright's trace | beside the record, when the project keeps it | the project's choice | Playwright | Playwright's own |
+
+Settings that each decide a slice of what is kept: `diagnosis`, `logDepth`, `keepDeep`, `viewer`, `visual`, `pictureReach`, `composite`, the `whenever` rows (keep page, screenshot), `failureDiagnosis`, `audit`, `liveReport`.
+
+## 3. Which tripwire sees which change (measured)
+
+Chrome 158 (Playwright 1.65.2), headless, 800 by 600, a page served on 127.0.0.1 with a frame served on localhost (another site, so another process). Each change made once; one second watched; the stamp sampled every 50 ms (so a spinner's count is capped by the sampling). Two runs, the same counts. The scripts live outside the repository; each row below is one function call on the page.
+
+| The change | Live picture: pictures sent | Chrome's counters (the feed's stamp on the top page): changes | The observer's log: entries | Animation domain: CSS animations started | The outside read sees it (time) |
+|---|---|---|---|---|---|
+| nothing (idle) | 0 | 0 | 0 | 0 | |
+| a toast in the document | 1 | 1 | 4 | 0 | yes (19 to 21 ms) |
+| a toast in an open shadow root | 1 | 1 | **0** | 0 | yes (20 to 22 ms) |
+| a toast in a closed shadow root | 1 | 1 | **0** | 0 | yes (18 to 21 ms) |
+| a toast in a cross-site frame | 1 | **0** | **0** | 0 | yes (17 to 20 ms) |
+| an attribute nothing draws | 0 | 1 | 0 | 0 | |
+| a change below the window | 0 | 1 | 3 | 0 | |
+| a CSS spinner turning | 61 to 63 | 19 to 20 | 0 | 1 | |
+| a script spinner turning | 62 to 63 | 19 | 0 | 0 | |
+
+What it shows:
+
+- **The live picture sees every visible change and nothing else.** Closed shadow roots and cross-site frames included; nothing when idle; nothing for a change off screen or one that is not drawn. A spinner sends a picture every frame (about 60 a second).
+- **The observer's log, and so the bell a run uses now, sees only the document itself.** A change inside a shadow root (open or closed) or a frame is missing. A toast in a web component or in a cross-site frame is neither logged nor captured today.
+- **Chrome's counters, as the feed reads them, miss a cross-site frame.** The frame runs in another process with counters of its own. The stamp says "unchanged" while that frame changed; a reused capture is capped at 750 ms (`CAPTURE_REUSE_MS`), so the cost is a stale read, never a wrong click.
+- **The counters see what the picture cannot:** a change off screen, or one nothing draws.
+- **DevTools' Animation domain names a CSS animation once, when it starts,** from outside. A spinner driven by a script raises no such event.
+- **The outside read sees everything here,** at about 20 ms a read on this small page (9 ms per 1,000 nodes in the step, measured on 2026-12-18).
+- Taking a snapshot, a stored picture or one of Playwright's screenshots while the live picture runs does not stop or slow it (measured: about 60 pictures a second before and after each).
+
+## 4. The design
+
+### 4.1 Streams, as sources and as bells
+
+| Stream | Source of | Bell for | Level | Where |
+|---|---|---|---|---|
+| Live picture (DevTools' screencast) | pictures | any visible change | outside | Chrome; Windows: Desktop Duplication |
+| Chrome's counters, scroll, size, address | the stamp | changes off screen or not drawn | outside | Chrome, per process |
+| Animation domain | noise: a CSS animation is running | (filter only) | outside | Chrome |
+| Frame (the moment composite, read from outside) | the page at that moment | | outside | every surface |
+| Watch rows: network, console, errors, dialogs, navigations | the rows | a dialog, a navigation, an error, a response after the step's input | outside | Chrome |
+| The observer | the person's trusted input; exact change counts | (today: notable appearances) | isolated | Chrome |
+| Step boundaries | the step entries | before an element action, after a page interaction | none | the runner |
+| A heartbeat | | every few seconds while the counters move | none | the runner |
+| Chrome's trace ring | performance at the failure | | outside | Chrome |
+| Async stacks on requests | who started a request | | outside | Chrome |
+| UI Automation events (structure, property, notification) | | a desktop change | outside | Windows (C7) |
+| Playwright's trace | the waiting log of each call (read now) | | Playwright's | beside the record |
+
+rrweb is not among them: its recorder runs in the page and cannot see closed shadow roots or cross-site frames; what it records, the frames and the bell above cover from outside.
+
+### 4.2 When to capture
+
+1. **A bell rings:** a picture arrives, a step boundary, a dialog, a navigation or an error, or the heartbeat.
+2. **Has the page itself changed?** The feed's stamp against the last kept frame. Unchanged: keep the picture only, or nothing. (For a picture from a cross-site frame the top page's stamp says unchanged: see 6.1.)
+3. **Is it noise?** A CSS animation is running (Animation domain) and the picture changed only inside that element's box; or the only changed element has changed in each of the last few kept frames (keyed by its live ref): mute it for a while.
+4. **Capture:** read the frame from outside, keep it as changes against the last frame. An empty change is dropped.
+5. **Caps:** at most one frame per so many milliseconds, a ring of so many seconds, as today's `appeared` capture already caps itself.
+
+### 4.3 Density: one setting
+
+One setting, set on any block, inherited, overridden or pinned (principle 18); the level (principle 19) still caps what each value may use.
+
+- **light** (default): what a run keeps today (steps, a frame before each element action, a picture after each page interaction, notable appearances, the watch rows), with the live picture as the bell for appearances once the gap in 6.1 is fixed.
+- **failure**: light, plus a dense ring in memory (frames on change, pictures up to 5 a second, the deep log, Chrome's trace ring) for the last stretch, written only when the test or the block fails. Today's `diagnosis: full` and `keepDeep: onFailure`, made one thing.
+- **dense**: everything written as it comes: frames on every change, the pictures, the deep log, the async stacks for links. For debugging, recording a walk through, and flip steps.
+
+The settings in section 2 become this setting's parts, as `diagnosis` holds `{ level, screen, window }` today; none stays a second way to say the same thing.
+
+Size, from the 2026-12-18 measurements on a 5,600-node page (not measured as a whole): a whole frame 35 KB zipped; a tick 0.3 KB, three letters typed 0.2 KB, a toast 0.4 KB, a hover menu 0.6 KB; a whole frame again every 25 frames or on navigation. A dense two-minute test with 300 changes would keep roughly 150 KB of changes and a dozen whole frames, about 600 KB, plus its pictures.
+
+### 4.4 Links between streams
+
+Keys the record has: the time, the entry's parent and step index, the frame's id, the element's live ref (DevTools' backend node id, the same while the element lives, phase 5c), the request's id, the picture's id. Links written as fields on the entries they belong to (records stay the source of truth; the timeline view is derived):
+
+- **A request and the element that asked for it.**
+  - Started by markup (an image, a style sheet, a form): its address against the `src`, `href` or `action` of the elements in the frame of that moment. Exact.
+  - Started by a script: its async stack (DevTools' `Runtime.setAsyncCallStackDepth`, from outside). Measured: a Save's request reads `(fetch) ← setTimeout ← onSaveClick`, a poll's `pollTimer ← setInterval ← (page start)`, an image's `← Image ← the function that made it`. A request whose stack leads back into the step's own input is caused by the step and its target element; any other is background. Without async stacks, all three read only their last function. Untested: the cost on a busy page, and apps whose framework listens once at the root (the link is then to the step's input, which is what is wanted).
+- **Input and its element:** the step's target (known), and the person's own input rows against the frame at that point (Pick).
+- **Console messages and errors:** their script line and step (kept now).
+- **An appearance and its element:** its ref in the frame taken then.
+- **A response and what it changed:** the first frame after it whose change shows values from the response body. An idea only.
+
+### 4.5 Views on it
+
+- **Flip steps** (Dan's held name): the flip book's slider over frames (their Drawable copies) rather than pictures, with the network calls, console messages and links of that moment beside the page.
+- **Queries across time** (tech debt): the query language over a range of frames, "in any frame between step 3 and step 5".
+- **The failure's back-scan** over the ring.
+- **Exports:** HAR and OTLP are built from plain rows now. A Playwright trace export is not worth it while its format is internal.
+
+Phase 7 builds the views as components (Picture, Outline, Marks, Drawable copy, Changes, Entries, Playhead, Pick); the timeline is their data.
+
+## 5. The moment composite stays
+
+It is a composite of sources about the same things (elements, windows), at one moment: the query language reads it, human mode and the levels are its facts, its views are made lazily, and a desktop's tree is written in the same shape. Network calls, console messages and input are things that happened, not things on show; they live beside it on the timeline, joined by time and keys, and never inside a frame.
+
+## 6. Gaps found on the way
+
+1. **A toast inside a shadow root or a frame is neither logged nor captured today** (measured, section 3). The observer listens on the document only, and the bell for notable appearances is the observer's.
+2. **The stamp misses a cross-site frame's changes** (measured). The feed reads Chrome's counters on the top page's session only.
+3. **About ten settings decide density** (section 2).
+
+## 7. Where it touches the build
+
+Lane B's files (`src/watch`, the capture files in `src/steps`, the flip book and the viewer), the records' entries, the settings table (lane C) for the one setting, and phase 7's views. Nothing here changes them.
+
+## 8. Questions for Dan
+
+1. One density setting with light, failure and dense, the others its parts? Its name?
+2. The live picture as the bell on every run (no pictures while nothing changes; a spinner sends 60 a second, which the noise rule drops), or only in failure and dense?
+3. Links by async stack: dense only, or failure too?
+4. Gaps 1 and 2: open items now, as bugs?
+5. Flip steps: lock the name?
