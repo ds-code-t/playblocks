@@ -163,3 +163,26 @@ On a remote browser every picture and every page read crosses the network (remot
 - Only the settings that decide what is kept for after the run become the density's parts (`diagnosis`, `logDepth`, `keepDeep`, `viewer`, `pictureReach`, `visual`'s keeping of pictures, `failureDiagnosis`). `composite` (which sources a step reads) and `level` change function and stay their own.
 - Capture is not free for the page; every run record states its density, the dashboard shows it when two runs are compared, and a difference between runs of different densities is flagged as possibly the capture's.
 - `dense` in the Workbench is a switch shown there, on by default, not a hidden default.
+
+## 10. What a check's read costs (measured 2026-12-20, chat build-capture-1220)
+
+The question of `docs/plan.md` (frame reads): once a check reads the frame, what does each look cost, in time and in bytes, with the browser here and with the browser on another machine, and where is the read worked out. Measured on the build machine (Linux, Chrome, headless, 1280 by 800) on a page of 6,020 elements (an order table of 600 rows, eight cells each), once still and once with a CSS spinner turning. A check looks as `lookUntil` does (`src/steps/checks.ts`): the page's read (`pageRead` in `src/steps/capture.ts`: the stamp, a new read where it moved, else the last one for at most 750 ms), a snapshot built once per read, its query, 100 ms, again, for 5 seconds. "Remote" is the same browser served by Playwright's server (`launchServer`, as remote mode tunnels it, `src/remote`) through a local relay that adds 30 ms each way and caps the link at 20 Mbit/s; "local" is the same relay with no delay and no cap, so the bytes are counted the same way. The scripts live outside the repository.
+
+| | local, still | local, spinner | remote, still | remote, spinner |
+|---|---|---|---|---|
+| one stamp | 3 ms, 2.2 KB | 2 ms, 2.2 KB | 76 ms, 2.3 KB | 63 ms, 2.2 KB |
+| one read | 339 ms, 202 KB | 268 ms, 201 KB | 615 ms, 202 KB | 559 ms, 201 KB |
+| DevTools' reply alone | 169 ms, 196 KB (1.8 MB as JSON) | 167 ms | 309 ms | 291 ms |
+| the snapshot built and queried | 230 ms | 235 ms | 225 ms | 222 ms |
+| looks a second | 4.2 | 2.0 | 2.5 | 1.1 |
+| reads a second | 1.0 | 1.6 | 0.8 | 1.1 |
+| bytes a second | 208 KB | 331 KB | 161 KB | 225 KB |
+
+What it shows:
+
+- **A spinner makes every look read again.** Chrome's counters move all the time, so the stamp never matches; on a still page a read is reused for 750 ms (`CAPTURE_REUSE_MS`), so even a still page is read about once a second while a check waits.
+- **The bytes are not the cost.** DevTools' reply is 1.8 MB as JSON, but Playwright's connection compresses it to about 200 KB: 80 ms of a 20 Mbit/s link. With a spinner a waiting check uses about 9% of that link.
+- **The round trips were.** Before this measurement a read asked DevTools 21 questions one after another (the tree, the window, the DOM domain three times, the top layer, the focus, the invalid fields, each style sheet): 1,450 ms a read through the relay, 0.5 looks a second with a spinner. The read now sends its questions together, in the order they must be answered (`domRoot` in `src/driver-browser/domsnap.ts`): four round trips (the stamp, the tree with the window and the DOM, the questions on it, the stamp after), 560 ms a read through the relay, and the same answers.
+- **Locally the time is the reader's own work:** turning the reply into the tree and the snapshot (about 100 ms) and building the snapshot to query (about 230 ms on 6,000 elements), not the browser.
+
+**Decided** (Dan's rule: decided once from the measurement, the same for every run): the read and its changes stay on the initiator. Working them out beside the browser would save at most the 80 ms of transfer a read and would need a program of ours running beside every remote browser; the round trips it would also save are now four. A run Dan attends on a real VDI confirms the remote numbers (`docs/open-items.md`, "Waits on a Windows run (attended)").

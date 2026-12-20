@@ -23,6 +23,7 @@ import {
   averageColour,
   captureDomSnapshot,
   type DomTree,
+  domRoot,
   focusedNode,
   documentSheets,
   hoverRulesOfSheets,
@@ -187,11 +188,21 @@ export class BrowserDriver implements Driver {
     let sheets: string[] = [];
     const canvasMarks = new Map<string, string>();
     // Read before the tree, so a navigation during the capture forgets its refs.
-    const shown = await documentOf(cdp);
+    // Every question of the read sent together and answered in order (a browser on another
+    // machine is asked in a few round trips): the document first, so a navigation during the
+    // capture forgets its refs; the tree; the window in CSS pixels and the screen's pixels for one
+    // of them; DevTools' DOM and the style sheets for the questions after it.
+    const shownAsked = documentOf(cdp);
+    const replied = captureDomSnapshot(cdp);
+    const asked = Promise.all([shownAsked, replied, screenScale(cdp), styleSheetsOf(cdp).catch(() => [])]);
+    const dom = domRoot(cdp);
+    const elsewhere = Promise.all([
+      topLayerOf(cdp, dom),
+      focusedNode(cdp, replied, recipe.closedRoots, dom),
+      userInvalidNodes(cdp, dom),
+    ]);
+    const [shown, reply, px, sheetTexts] = await asked;
     try {
-      const reply = await captureDomSnapshot(cdp);
-      // The window in CSS pixels, and the screen's pixels for one of them: both from outside.
-      const px = await screenScale(cdp);
       const root = reply.documents[0]?.layout;
       const rootBox = root?.bounds[root.nodeIndex.indexOf(0)];
       const vp = page.viewportSize() ??
@@ -202,10 +213,7 @@ export class BrowserDriver implements Driver {
           height: 720,
         };
       scale = px;
-      const topLayer = await topLayerOf(cdp);
-      const focused = await focusedNode(cdp, reply, recipe.closedRoots);
-      const userInvalid = await userInvalidNodes(cdp);
-      const sheetTexts = await styleSheetsOf(cdp).catch(() => []);
+      const [topLayer, focused, userInvalid] = await elsewhere;
       const hoverRules = hoverRulesOfSheets(sheetTexts);
       sheets = documentSheets(reply, sheetTexts);
       this.lastSheets = sheets;
@@ -295,7 +303,7 @@ export class BrowserDriver implements Driver {
       }
       axMs = Math.round(performance.now() - axAt);
     } finally {
-      await cdp.send('DOM.disable').catch(() => {});
+      void cdp.send('DOM.disable').catch(() => {});
     }
     // Out-of-process frames: their own DevTools session, the same reader, laid in by their box.
     const others: { tree: DomTree; owner: string }[] = [];
@@ -320,14 +328,20 @@ export class BrowserDriver implements Driver {
         if (!owner) continue;
         // Its prefix is made from its <iframe> element, in the top page's process.
         const prefix = framePrefix('', backendOf(owner.ref)!);
-        const reply = await captureDomSnapshot(fcdp);
+        const replied = captureDomSnapshot(fcdp);
+        const froot = domRoot(fcdp);
+        const [reply, focused, userInvalid] = await Promise.all([
+          replied,
+          focusedNode(fcdp, replied, recipe.closedRoots, froot),
+          userInvalidNodes(fcdp, froot),
+        ]);
         const sub = readDomTree(reply, {
           maxHits: 500,
           closedRoots: recipe.closedRoots,
           viewport: { width: owner.inner.w, height: owner.inner.h },
           px: scale,
-          focused: await focusedNode(fcdp, reply, recipe.closedRoots),
-          userInvalid: await userInvalidNodes(fcdp),
+          focused,
+          userInvalid,
           prefix,
           offset: { x: owner.inner.x, y: owner.inner.y },
         });
@@ -344,7 +358,7 @@ export class BrowserDriver implements Driver {
       } catch {
         // A frame that navigated or closed during capture is skipped.
       } finally {
-        await fcdp.send('DOM.disable').catch(() => {});
+        void fcdp.send('DOM.disable').catch(() => {});
       }
     }
     this.#refs = refs;

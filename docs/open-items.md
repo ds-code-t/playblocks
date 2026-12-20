@@ -343,6 +343,7 @@ Held call 57: every removal is proved by a chat that did not make it, by running
 
 ## Waits on a Windows run (attended)
 
+- A check's read on a real VDI, to confirm the numbers measured through a local relay (`docs/review/2026-12-19-run-timeline-research.md`, section 10: 30 ms each way, 20 Mbit/s): on the 6,000-element order page with a spinner, one read about 560 ms and 200 KB, a check looking about once a second and using about 225 KB a second. If the VDI's numbers are far worse, the decision to keep the read on the initiator is taken again from them.
 - The first release through `.github/workflows/release.yml` (a `v*` tag; the repository needs the secret `NPM_TOKEN`), and whether a strict Windows machine refuses the unsigned helper (signing through SignPath Foundation only if one does).
 - The next direct-control round on the Windows laptop: the Phase 69 runs (the two-run stale-baseline test; the consumer test twice, once changed) and `watch` leaving out the agent's own input. Kept apart from the GUI run so a failure is easy to trace.
 - The desktop reruns that open and close their own Notepad window (`45-windows-apps`, `notepad.e2e`, `graft.e2e`, `44-desktop-apps`).

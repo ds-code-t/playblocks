@@ -9,6 +9,7 @@ import { pathToFileURL } from 'node:url';
 import { chromium } from '@playwright/test';
 import { detectBrowsers } from '../src/config/index.ts';
 import {
+  domRoot,
   captureDomSnapshot,
   focusedNode,
   hoverRulesOfSheets,
@@ -30,8 +31,9 @@ try {
   await page.waitForSelector('html[data-ready]');
   const cdp = await page.context().newCDPSession(page);
   const reply = await captureDomSnapshot(cdp);
-  const top = await topLayerOf(cdp);
-  const focused = await focusedNode(cdp, reply, true);
+  const dom = domRoot(cdp);
+  const top = await topLayerOf(cdp, dom);
+  const focused = await focusedNode(cdp, reply, true, dom);
   const hoverRules = hoverRulesOfSheets(await styleSheetsOf(cdp));
   // The page's address names this computer's folders: out, so the file says nothing about where it was made.
   reply.strings = reply.strings.map((s) => (s === address ? 'fixtures/reader.html' : s));

@@ -274,23 +274,40 @@ export async function captureDomSnapshot(cdp: CDPSession): Promise<DsReply> {
 }
 
 /**
+ * DevTools' DOM for one read's questions, enabled and its document asked for once: every node id
+ * the read's questions use comes from this one document (asking again would forget them). Each
+ * question below waits on it and they are sent together, so a browser on another machine is asked
+ * in a few round trips, not one per call. Undefined: no DOM domain here.
+ */
+export function domRoot(cdp: CDPSession): Promise<number | undefined> {
+  return Promise.all([cdp.send('DOM.enable'), cdp.send('DOM.getDocument', { depth: 0 })])
+    .then(([, d]) => (d as { root: { nodeId: number } }).root.nodeId)
+    .catch(() => undefined);
+}
+
+/** Each node's backend id, asked together. */
+const backendsOf = (cdp: CDPSession, nodeIds: number[]): Promise<number[]> =>
+  Promise.all(
+    nodeIds.map(
+      async (nodeId) =>
+        ((await cdp.send('DOM.describeNode', { nodeId })) as { node: { backendNodeId: number } }).node
+          .backendNodeId,
+    ),
+  );
+
+/**
  * Top-layer elements (modal dialogs, open popovers, full screen), from DevTools. Best effort: a
  * failure leaves them unknown, never guessed.
  */
-export async function topLayerOf(cdp: CDPSession): Promise<Set<number>> {
-  const top = new Set<number>();
+export async function topLayerOf(cdp: CDPSession, root: Promise<number | undefined>): Promise<Set<number>> {
   try {
-    await cdp.send('DOM.enable');
-    await cdp.send('DOM.getDocument', { depth: 0 });
+    if ((await root) === undefined) return new Set();
     const { nodeIds } = (await cdp.send('DOM.getTopLayerElements')) as { nodeIds: number[] };
-    for (const id of nodeIds) {
-      const d = (await cdp.send('DOM.describeNode', { nodeId: id })) as { node: { backendNodeId: number } };
-      top.add(d.node.backendNodeId);
-    }
+    return new Set(await backendsOf(cdp, nodeIds));
   } catch {
     // An older Chromium without the call: no top layer known.
+    return new Set();
   }
-  return top;
 }
 
 /**
@@ -303,8 +320,9 @@ export async function topLayerOf(cdp: CDPSession): Promise<Set<number>> {
  */
 export async function focusedNode(
   cdp: CDPSession,
-  reply: DsReply,
+  reply: DsReply | Promise<DsReply>,
   closedRoots: boolean,
+  root: Promise<number | undefined>,
 ): Promise<number | undefined> {
   const match = async (scope: number) =>
     ((await cdp.send('DOM.querySelector', { nodeId: scope, selector: ':focus' })) as { nodeId: number })
@@ -316,11 +334,11 @@ export async function focusedNode(
       }
     ).nodeIds;
   try {
-    await cdp.send('DOM.enable');
-    const { root } = (await cdp.send('DOM.getDocument', { depth: 0 })) as { root: { nodeId: number } };
-    let at = await match(root.nodeId);
+    const top = await root;
+    if (top === undefined) return undefined;
+    let at = await match(top);
     if (!at) {
-      const frames = reply.documents.slice(1).map((d) => d.nodes.backendNodeId[0]);
+      const frames = (await reply).documents.slice(1).map((d) => d.nodes.backendNodeId[0]);
       const docs = frames.length ? await pushed(frames) : [];
       at = (await Promise.all(docs.map((id) => (id ? match(id).catch(() => 0) : 0)))).find(Boolean) ?? 0;
     }
@@ -350,22 +368,18 @@ export async function focusedNode(
  * The fields a person has left invalid (`:user-invalid`: edited, and failing the field's own
  * rules), by backend id: the browser matches the selector, from outside, with no script in the page.
  */
-export async function userInvalidNodes(cdp: CDPSession): Promise<Set<number>> {
+export async function userInvalidNodes(
+  cdp: CDPSession,
+  root: Promise<number | undefined>,
+): Promise<Set<number>> {
   try {
-    await cdp.send('DOM.enable');
-    const { root } = (await cdp.send('DOM.getDocument', { depth: 0 })) as { root: { nodeId: number } };
+    const top = await root;
+    if (top === undefined) return new Set();
     const { nodeIds } = (await cdp.send('DOM.querySelectorAll', {
-      nodeId: root.nodeId,
+      nodeId: top,
       selector: ':user-invalid',
     })) as { nodeIds: number[] };
-    const ids = await Promise.all(
-      nodeIds.map(
-        async (nodeId) =>
-          ((await cdp.send('DOM.describeNode', { nodeId })) as { node: { backendNodeId: number } }).node
-            .backendNodeId,
-      ),
-    );
-    return new Set(ids);
+    return new Set(await backendsOf(cdp, nodeIds));
   } catch {
     return new Set();
   }
@@ -399,31 +413,36 @@ export async function styleSheetsOf(cdp: CDPSession): Promise<SheetText[]> {
   const onAdd = (e: { header: (typeof headers)[number] }) => headers.push(e.header);
   cdp.on('CSS.styleSheetAdded', onAdd);
   try {
-    await cdp.send('DOM.enable');
-    await cdp.send('CSS.enable');
+    // Sent together, in order: the DOM domain is on before the CSS domain asks for it.
+    await Promise.all([cdp.send('DOM.enable'), cdp.send('CSS.enable')]);
   } catch {
     return [];
   } finally {
     cdp.off('CSS.styleSheetAdded', onAdd);
   }
+  // Every sheet's text asked for together.
+  const texts = await Promise.all(
+    headers.slice(0, 200).map((h) =>
+      cdp
+        .send('CSS.getStyleSheetText', { styleSheetId: h.styleSheetId })
+        .then((r) => (r as { text: string }).text)
+        .catch(() => undefined),
+    ),
+  );
   const out: SheetText[] = [];
-  for (const h of headers.slice(0, 200)) {
-    try {
-      const { text } = (await cdp.send('CSS.getStyleSheetText', { styleSheetId: h.styleSheetId })) as {
-        text: string;
-      };
-      out.push({
-        text,
-        ...(h.ownerNode !== undefined ? { owner: h.ownerNode } : {}),
-        ...(h.sourceURL ? { url: h.sourceURL } : {}),
-        made: !!h.isConstructed,
-        regular: (h.origin ?? 'regular') === 'regular',
-      });
-    } catch {
-      // A sheet that went away.
-    }
+  for (const [i, h] of headers.slice(0, 200).entries()) {
+    const text = texts[i];
+    // A sheet that went away.
+    if (text === undefined) continue;
+    out.push({
+      text,
+      ...(h.ownerNode !== undefined ? { owner: h.ownerNode } : {}),
+      ...(h.sourceURL ? { url: h.sourceURL } : {}),
+      made: !!h.isConstructed,
+      regular: (h.origin ?? 'regular') === 'regular',
+    });
   }
-  await cdp.send('CSS.disable').catch(() => {});
+  void cdp.send('CSS.disable').catch(() => {});
   return out;
 }
 
