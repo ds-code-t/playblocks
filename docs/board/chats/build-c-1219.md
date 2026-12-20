@@ -3,7 +3,7 @@
 status: active
 purpose: Lane C, the tables: phases 2c, 2d, then 8 of the build roadmap (2a and 2b are on main)
 started: 2026-12-19T06:49:50Z
-last seen: 2026-12-19T08:01:49Z
+last seen: 2026-12-20T01:43:17Z
 inbox mark: 2026-12-19T07:55:48Z
 
 ## Log
@@ -33,3 +33,4 @@ inbox mark: 2026-12-19T07:55:48Z
 - 2026-12-19T07:35:59Z released phase-2d-workbench-lists: Pushed b6ebf26: blocks, styles and commands are kinds (src/workbench/tables.ts), served as tables.js; tutorials a data file; colour roles in roles.css; the page-words check refuses a served table or a colour in a page script
 - 2026-12-19T07:57:11Z 2c: table of structures (src/workbench/structures.ts) in; catalog, Blocks tab, file blocks, menus, spec reader and guide/blocks.md read it; running the e2e next
 - 2026-12-19T08:01:49Z claimed phase-8-phrases-from-examples
+- 2026-12-20T01:43:17Z released phase-8-phrases-from-examples: Pushed: phrases, the add-step picker and the coverage map read each template's and word's own example; PHRASES deleted (only its readers touched in lane A's files, as agreed)
