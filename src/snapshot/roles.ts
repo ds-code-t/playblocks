@@ -258,8 +258,11 @@ export function controlValue(el: Element): string | undefined {
   }
   if (tag === 'textarea') return el.textContent ?? '';
   if (tag === 'select') {
-    const sel = el.querySelector('option[selected]') ?? el.querySelector('option');
-    return sel ? norm(sel.textContent) : '';
+    // Every option chosen, their words joined, as the page reads them.
+    const chosen = [...el.querySelectorAll('option[selected]')];
+    const first = el.hasAttribute('multiple') ? null : el.querySelector('option');
+    if (!chosen.length && first) chosen.push(first);
+    return chosen.map((o) => norm(o.textContent)).join(', ');
   }
   return el.getAttribute('aria-valuenow') ?? undefined;
 }

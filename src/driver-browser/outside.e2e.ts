@@ -174,3 +174,35 @@ test('a bordered frame: both readers lay its document inside the border and mark
   assert.deepEqual(outsideRead, { inside: [67, 77], focused: ['input'] });
   assert.deepEqual(inPage, outsideRead);
 });
+
+test('every option chosen in a list that takes several is kept, as the page reads them', async (t) => {
+  const browser = await launch();
+  t.after(() => browser.close());
+  const page = await browser.newPage({ viewport: { width: 800, height: 600 } });
+  await page.setContent(`<select id="many" multiple>
+      <option selected>Red</option><option>Green</option><option>Blue</option>
+    </select>
+    <select id="one"><option>Small</option><option>Large</option></select>
+    <select id="none" multiple><option>A</option><option>B</option></select>`);
+  await page.locator('#many').selectOption(['Green', 'Blue']);
+  const file = await new BrowserDriver(page).snapshot();
+  const read = await page.evaluate(() =>
+    ['many', 'one', 'none'].map((id) =>
+      [...(document.getElementById(id) as HTMLSelectElement).selectedOptions]
+        .map((o) => o.text.trim())
+        .join(', '),
+    ),
+  );
+  assert.deepEqual(read, ['Green, Blue', 'Small', '']);
+  assert.match(file.html, /<select [^>]*id="many"[^>]*data-pb-value="Green, Blue"/);
+  assert.match(file.html, /<select [^>]*id="one"[^>]*data-pb-value="Small"/);
+  assert.match(file.html, /<select [^>]*id="none"[^>]*data-pb-value=""/);
+  // Each option says whether it is chosen now; the markup's own choice (Red) is not.
+  const chosen = [...file.html.matchAll(/<option [^>]*selected=""[^>]*>([^<]*)/g)].map((m) => m[1]);
+  assert.deepEqual(chosen, ['Green', 'Blue', 'Small']);
+  // The snapshot's node holds them all.
+  const snap = new Snapshot(file);
+  const ref = /<select data-pb-id="([^"]+)"[^>]*id="many"/.exec(file.html)?.[1];
+  assert.ok(ref);
+  assert.equal(snap.node(ref).value, 'Green, Blue');
+});

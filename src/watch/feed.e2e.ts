@@ -272,3 +272,54 @@ test('a document written in place keeps its feed: the log, the input and the sta
   assert.notEqual((await feed.stamp())?.any, before?.any);
   assert.ok((await feed.changes(start)).every((e) => e.text !== 'Saved'));
 });
+
+test('a change inside a cross-site frame moves the stamp, from outside and with the observer', async (t) => {
+  const { createServer } = await import('node:http');
+  const serve = (html: string) =>
+    new Promise<{ close: () => void; port: number }>((resolve) => {
+      const server = createServer((_q, r) => {
+        r.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
+        r.end(html);
+      });
+      server.listen(0, '127.0.0.1', () =>
+        resolve({ close: () => server.close(), port: (server.address() as { port: number }).port }),
+      );
+    });
+  const child = await serve('<!doctype html><p id="t">first</p>');
+  // 127.0.0.1 and localhost are different sites, so the frame runs in a process of its own.
+  const parent = await serve(
+    `<!doctype html><p>Parent</p><iframe src="http://localhost:${child.port}/"></iframe>`,
+  );
+  const ch = detectBrowsers()[0];
+  const browser = await chromium.launch({
+    channel: ch && ch.channel !== 'chromium' ? ch.channel : undefined,
+  });
+  t.after(async () => {
+    await browser.close();
+    child.close();
+    parent.close();
+  });
+  for (const observed of [false, true]) {
+    const page = await browser.newPage();
+    await page.goto(`http://127.0.0.1:${parent.port}/`);
+    const frame = page.frames().find((f) => f.url().includes(`localhost:${child.port}`));
+    assert.ok(frame, 'the cross-site frame loaded');
+    const feed = feedOf(page);
+    if (observed) await feed.keep('log');
+    await page.waitForTimeout(200);
+    const before = await feed.stamp();
+    await frame.evaluate(() => {
+      document.getElementById('t')!.textContent = 'second, and longer';
+    });
+    await page.waitForTimeout(150);
+    const after = await feed.stamp();
+    const how = observed ? 'with the observer' : 'from outside';
+    assert.notEqual(after?.any, before?.any, `the frame's change moves the stamp, ${how}`);
+    assert.notEqual(after?.content, before?.content, `the frame's change moves the content, ${how}`);
+    await page.waitForTimeout(200);
+    const still = await feed.stamp();
+    await page.waitForTimeout(200);
+    assert.deepEqual(await feed.stamp(), still, `a page left alone keeps its stamp, ${how}`);
+    await page.close();
+  }
+});

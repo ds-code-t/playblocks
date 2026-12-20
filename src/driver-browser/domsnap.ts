@@ -956,9 +956,12 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
         for (const [k, v] of Object.entries(pseudoOf(el)))
           parts.push(` data-pb-${k}="${escA(v.slice(0, 200))}"`);
         for (const [k, v0] of el.attrs) {
+          // An option says whether it is chosen now, not whether the markup chose it.
+          if (tag === 'option' && k.toLowerCase() === 'selected') continue;
           const v = written(el, k, v0);
           if (v !== undefined) parts.push(` ${k}="${escA(v)}"`);
         }
+        if (tag === 'option' && el.selected) parts.push(' selected=""');
         if (displayNone && !hiddenAncestor) parts.push(' data-pb-display="none"');
         const parentSt = ofEl(el.parent)?.style;
         const vis = st?.visibility;
@@ -1038,9 +1041,11 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
             const opts2 = el.kids
               .flatMap((k) => (k.name === 'OPTGROUP' ? k.kids : [k]))
               .filter((k) => k.name === 'OPTION');
-            const sel =
-              opts2.find((o) => o.selected) ?? (attr(el, 'multiple') === null ? opts2[0] : undefined);
-            parts.push(` data-pb-value="${escA(sel ? textOf(sel).replace(/\s+/g, ' ').trim() : '')}"`);
+            // Every option chosen, as the page reads them: their words, joined.
+            const chosen = opts2.filter((o) => o.selected);
+            if (!chosen.length && attr(el, 'multiple') === null && opts2[0]) chosen.push(opts2[0]);
+            const words = chosen.map((o) => textOf(o).replace(/\s+/g, ' ').trim()).join(', ');
+            parts.push(` data-pb-value="${escA(words)}"`);
           } else {
             const v =
               el.inputValue ?? el.textValue ?? (tag === 'textarea' ? textOf(el) : (attr(el, 'value') ?? ''));

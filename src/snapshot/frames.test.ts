@@ -33,7 +33,7 @@ const capture: SnapshotFile = {
   html: `<html data-pb-id="n0"><head data-pb-id="n1"><title data-pb-id="n2">Desk</title></head><body data-pb-id="n3" data-pb-box="0,0,800,600">
 <h1 data-pb-id="n4" data-pb-box="0,0,100,20" style="margin: 0">Orders</h1><img data-pb-id="n5" src="/logo.png" alt="Logo" data-pb-box="0,20,10,10">
 <input data-pb-id="n6" id="name" data-pb-value="Ada" data-pb-box="0,40,100,20"><input data-pb-id="n7" type="checkbox" data-pb-checked="true">
-<select data-pb-id="n8" data-pb-value="Blue"><option data-pb-id="n9">Red</option><option data-pb-id="n10">Blue</option></select>
+<select data-pb-id="n8" data-pb-value="Blue"><option data-pb-id="n9">Red</option><option data-pb-id="n10" selected="">Blue</option></select>
 <textarea data-pb-id="n11" data-pb-value="a note"></textarea><canvas data-pb-id="n12" data-pb-box="0,80,40,20"></canvas>
 <img data-pb-id="n13" src="https://elsewhere.test/x.png" alt="Unknown"><a data-pb-id="n14" href="javascript:go()">Go</a><div data-pb-id="n15" class="card"></div></body></html>`,
   meta: { url: 'https://app.test/desk', title: 'Desk', capturedAt: '2026-01-01T00:00:00.000Z' },
@@ -131,7 +131,7 @@ test('the Drawable copy: no scripts, the state written as values, every address 
   assert.match(html, /<img src="" alt="Unknown"|<img[^>]*alt="Unknown"[^>]*src=""|src="" [^>]*alt="Unknown"/);
   assert.match(html, /<input value="Ada"[^>]*id="name"/);
   assert.match(html, /<input checked[^>]*type="checkbox"/);
-  assert.match(html, /<option selected[^>]*>Blue<\/option>/);
+  assert.match(html, /<option data-pb-id="n10" selected[^>]*>Blue<\/option>/);
   assert.match(html, />a note<\/textarea>/);
   assert.match(html, /<img[^>]*data-pb-was="canvas"[^>]*>/);
   assert.doesNotMatch(html, /javascript:/);

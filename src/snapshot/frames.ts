@@ -391,15 +391,6 @@ export function drawFrame(frame: SnapshotFile, asset: (name: string) => Uint8Arr
         else el.removeAttribute('checked');
       } else if (value !== null && type !== 'file') el.setAttribute('value', value);
     } else if (tag === 'textarea' && value !== null) el.textContent = value;
-    else if (tag === 'select' && value !== null) {
-      let chosen = false;
-      for (const o of [...el.querySelectorAll('option')]) {
-        const on: boolean = !chosen && (o.textContent ?? '').replace(/\s+/g, ' ').trim() === value;
-        chosen ||= on;
-        if (on) o.setAttribute('selected', '');
-        else o.removeAttribute('selected');
-      }
-    }
     const picture = ref ? d.pictures[ref] : undefined;
     if (picture) {
       const img = doc.createElement('img');

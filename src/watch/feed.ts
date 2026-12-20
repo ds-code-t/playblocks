@@ -15,7 +15,7 @@
 //
 // A desktop feeds the same interface from its accessibility service's change events.
 import { randomBytes } from 'node:crypto';
-import type { CDPSession, Page } from '@playwright/test';
+import type { CDPSession, Frame, Page } from '@playwright/test';
 import { isSecretField } from '../driver/index.ts';
 import { pickSources } from '../snapshot/index.ts';
 import { masked } from './masker.ts';
@@ -109,6 +109,11 @@ class PageFeed implements ChangeFeed {
   readonly #rows = new Set<(row: FeedRow) => void>();
   /** Chrome's own session for the counters; null where the browser has no DevTools. */
   #outside?: Promise<CDPSession | null>;
+  /**
+   * A frame from another site runs in a process of its own, with counters of its own: its own
+   * session, by frame; null for a frame in the page's process, which the page's counters cover.
+   */
+  readonly #frameCounters = new Map<Frame, Promise<CDPSession | null>>();
   /** The observer's world (Chrome), or 'page' where it runs in the page. */
   #world?: IsolatedWorld | 'page';
   #queue: Promise<void> = Promise.resolve();
@@ -120,7 +125,10 @@ class PageFeed implements ChangeFeed {
     this.#page = page;
     page.on('framenavigated', (f) => {
       if (f === page.mainFrame()) this.#navs++;
+      // A frame that navigates may move to a process of its own, or back.
+      else this.#frameCounters.delete(f);
     });
+    page.on('framedetached', (f) => this.#frameCounters.delete(f));
   }
 
   #engine(): string | undefined {
@@ -144,6 +152,40 @@ class PageFeed implements ChangeFeed {
     return this.#outside;
   }
 
+  /** The counters' session of a frame from another site; null for a frame in the page's process. */
+  #countersOf(f: Frame): Promise<CDPSession | null> {
+    let got = this.#frameCounters.get(f);
+    if (!got) {
+      got = this.#page
+        .context()
+        .newCDPSession(f)
+        .then(async (cdp) => {
+          await cdp.send('Performance.enable');
+          return cdp;
+        })
+        .catch(() => null);
+      this.#frameCounters.set(f, got);
+    }
+    return got;
+  }
+
+  /** Each frame from another site's counters, in the frames' order: what the page's counters miss. */
+  async #framesDrawn(): Promise<string> {
+    const main = this.#page.mainFrame();
+    const frames = this.#page.frames().filter((f) => f !== main && !f.isDetached());
+    if (!frames.length) return '';
+    const sessions = await Promise.all(frames.map((f) => this.#countersOf(f)));
+    const each = await Promise.all(
+      sessions.map((cdp) =>
+        cdp
+          ?.send('Performance.getMetrics')
+          .then((m) => drawnOf(m.metrics, true))
+          .catch(() => 'gone'),
+      ),
+    );
+    return each.filter((d) => d !== undefined).join(',');
+  }
+
   async stamp(): Promise<FeedStamp | undefined> {
     if (this.#page.isClosed()) return undefined;
     const cdp = await this.#counters();
@@ -151,21 +193,31 @@ class PageFeed implements ChangeFeed {
     const world = this.#world instanceof IsolatedWorld ? this.#world : undefined;
     const top = world?.top();
     try {
-      const [metrics, seen, layout] = await Promise.all([
+      const [metrics, seen, frames, layout] = await Promise.all([
         cdp.send('Performance.getMetrics'),
-        top ? world!.evaluate(top, ask('at')) : undefined,
+        // The observer of every frame's document, the top one first.
+        top
+          ? Promise.all(
+              [top, ...world!.worlds().filter((w) => w.cdp !== top.cdp || w.frameId !== top.frameId)].map(
+                (w) => world!.evaluate(w, ask('at')),
+              ),
+            )
+          : undefined,
+        this.#framesDrawn(),
         top ? undefined : cdp.send('Page.getLayoutMetrics'),
       ]);
-      const count = (name: string) => metrics.metrics.find((m) => m.name === name)?.value ?? 0;
       const where = `${this.#page.url()}|${this.#navs}`;
-      const drawn = `${count('LayoutCount')}.${count('RecalcStyleCount')}`;
-      // The observer counts every change of the document exactly, and reads the scroll and the
+      const drawn = drawnOf(metrics.metrics, false);
+      // The observer counts every change of each document exactly, and reads the scroll and the
       // window size unseen.
-      if (typeof seen === 'string') return { any: `${where}|${drawn}|${seen}`, content: `${where}|${seen}` };
+      if (seen && typeof seen[0] === 'string') {
+        const docs = seen.filter((x) => typeof x === 'string').join(',');
+        return { any: `${where}|${drawn}|${frames}|${docs}`, content: `${where}|${docs}` };
+      }
       // From outside alone: Chrome's node count stands in for the changes nothing draws.
       const l = layout ?? (await cdp.send('Page.getLayoutMetrics'));
       const view = `${l.cssVisualViewport.pageX},${l.cssVisualViewport.pageY}|${l.cssLayoutViewport.clientWidth}x${l.cssLayoutViewport.clientHeight}`;
-      const any = `${where}|${drawn}.${count('Nodes')}|${view}`;
+      const any = `${where}|${drawn}.${count(metrics.metrics, 'Nodes')}|${frames}|${view}`;
       return { any, content: any };
     } catch {
       return undefined;
@@ -267,6 +319,12 @@ class PageFeed implements ChangeFeed {
     }
   }
 }
+
+type Metric = { name: string; value: number };
+const count = (metrics: Metric[], name: string): number => metrics.find((m) => m.name === name)?.value ?? 0;
+/** What a process drew: its layouts and style passes, and with `nodes` its node count. */
+const drawnOf = (metrics: Metric[], nodes: boolean): string =>
+  `${count(metrics, 'LayoutCount')}.${count(metrics, 'RecalcStyleCount')}${nodes ? `.${count(metrics, 'Nodes')}` : ''}`;
 
 const feeds = new WeakMap<Page, ChangeFeed>();
 
