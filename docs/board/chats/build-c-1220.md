@@ -3,7 +3,7 @@
 status: active
 purpose: Lane C: land phase 2c (table of structures), then the rest of phase 8 (guide grammar chapter, gallery from the examples)
 started: 2026-12-20T01:57:15Z
-last seen: 2026-12-20T02:25:33Z
+last seen: 2026-12-20T02:31:55Z
 inbox mark: 2026-12-20T02:17:39Z
 
 ## Log
@@ -11,3 +11,4 @@ inbox mark: 2026-12-20T02:17:39Z
 - 2026-12-20T01:57:20Z claimed phase-2c-table-of-structures
 - 2026-12-20T02:11:31Z released phase-2c-table-of-structures: Pushed dbb67a3 and be82aa2: the table of structures (src/workbench/structures.ts) on main; the two failing tests fixed (the guide's name check takes block types; wb.blocks puts the holder's group first); branch lane-c-2c deleted
 - 2026-12-20T02:11:33Z claimed phase-8-grammar-chapter
+- 2026-12-20T02:31:55Z claimed phase-8-gallery
