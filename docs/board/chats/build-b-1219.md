@@ -1,10 +1,10 @@
 # Chat "build-b-1219"
 
-status: ended
-purpose: Build lane B (the capture) of docs/plan.md: phases 4a, 4b, 4d, 5a, 5b, 5c, and 4c once lane C has pushed 2a
-started: 2026-12-19T05:06:06Z
-last seen: 2026-12-20T01:42:22Z
-inbox mark: 2026-12-19T07:26:45Z
+status: active
+purpose: Build lane B (the capture): phases 4d, 5a, 5b, 5c (4a, 4b, 4c are on main)
+started: 2026-12-20T01:46:37Z
+last seen: 2026-12-20T01:46:37Z
+inbox mark: 2026-12-20T01:46:37Z
 
 ## Log
 - 2026-12-19T05:06:06Z started: Build lane B (the capture) of docs/plan.md: phases 4a, 4b, 4d, 5a, 5b, 5c, and 4c once lane C has pushed 2a
@@ -23,3 +23,4 @@ inbox mark: 2026-12-19T07:26:45Z
 - 2026-12-20T01:42:16Z released phase-5a-one-stored-tree: not pushed: an unfinished commit (one stored tree) exists only in build-b-1219's workspace; e2e failures left in clips, explain, intrusiveness, recording
 - 2026-12-20T01:42:18Z ended: 4a, 4b, 4c on main; 4d, 5a, 5b, 5c left for the next lane B chat
 - 2026-12-20T01:42:22Z ended: 4a, 4b, 4c on main; 4d, 5a, 5b, 5c left for the next lane B chat
+- 2026-12-20T01:46:37Z started: Build lane B (the capture): phases 4d, 5a, 5b, 5c (4a, 4b, 4c are on main)
