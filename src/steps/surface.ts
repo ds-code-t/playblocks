@@ -8,11 +8,16 @@ import { PbError, type Level } from '../registry/index.ts';
 import type { Snapshot } from '../snapshot/index.ts';
 import type { StepAction, Target } from './grammar.ts';
 
-/** What a person sees of an element: its role (`checkbox`, `combobox`, `textbox` …), its states and its value. */
+/**
+ * What a person sees of an element: its role (`checkbox`, `combobox`, `textbox` …), its states
+ * (`checked`, `disabled`, `editable` for a box that takes typing), the value it holds and what a
+ * person reads of it (a field's value, else its text).
+ */
 export interface Look {
   role: string;
   states: readonly string[];
   value?: string;
+  text?: string;
 }
 
 /** A browser's own controls: going to an address, back, forward, reloading. */
@@ -39,6 +44,8 @@ export interface Surface<H = unknown> {
    * force, or each one when it names every one (each found again before its turn).
    */
   each(a: StepAction, thing: Target, visit: (hit: H) => Promise<unknown>): Promise<void>;
+  /** How many elements a thing names now. */
+  count(a: StepAction, thing: Target): Promise<number>;
   /** Give one gesture at an element, or where the focus is (no element). */
   input(at: H | undefined, g: Gesture): Promise<void>;
   /**

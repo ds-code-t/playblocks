@@ -10,6 +10,9 @@ import { driverSurface } from './driveradapter.ts';
 import { type DoKit, doerOf } from './doers.ts';
 import './input.ts';
 import './page.ts';
+import './fields.ts';
+import './flow.ts';
+import './values.ts';
 import { PbError } from '../registry/index.ts';
 import { categoryList, type Description, getCategory } from '../element-types/index.ts';
 import {
@@ -493,8 +496,34 @@ export async function runOnDriver(
     }
     await visit(await target(q));
   };
-  const surface = driverSurface(h, { each, root: async () => (st.scope ? target(st.scope) : undefined) });
-  const kit: DoKit = { surface, mode, text: T, path: (p) => resolve(h.cwd, p) };
+  const surface = driverSurface(h, {
+    each,
+    count: async (a, thing) => query(await h.snap(), desc(a, thing), { mode }).length,
+    ready: (n, g) => (usesEnabled(g) ? enabled(n, st.prev ?? n.ref) : Promise.resolve(n)),
+    root: async () => (st.scope ? target(st.scope) : undefined),
+  });
+  /** What the phrase before gave (`it`). */
+  let it: unknown;
+  const kit: DoKit = {
+    surface,
+    mode,
+    text: T,
+    value: T,
+    path: (p) => resolve(h.cwd, p),
+    it: () => it,
+    keep(a, v) {
+      const kept = typeof v === 'string' ? v : JSON.stringify(v);
+      saved[a.saveAs!] = kept;
+      opts.save?.(a.saveAs!, kept, a);
+    },
+    forget(name) {
+      delete saved[name];
+    },
+    say(level, msg) {
+      recordEvent({ type: 'log', level: level as 'info', msg });
+      opts.log?.(msg);
+    },
+  };
   /**
    * A disabled element takes no input: wait for it to be enabled, as Playwright does on a page,
    * instead of reporting a click that did nothing (the form behind an open message box is
@@ -512,13 +541,6 @@ export async function runOnDriver(
       n = await target(q);
     }
     return n;
-  };
-  const act = (a: StepAction, g: Gesture) => {
-    if (!a.target) throw new PbError('E_INPUT', `"${a.word}" needs an element`);
-    const t = a.target;
-    return surface.each(a, t, async (n) =>
-      surface.input(usesEnabled(g) ? await enabled(n, st.prev ?? n.ref) : n, g),
-    );
   };
   const until = async (what: string, ok: () => Promise<boolean>, seen?: () => string | undefined) => {
     const end = Date.now() + timeout;
@@ -695,13 +717,6 @@ export async function runOnDriver(
       Object.assign(saved, r.saved);
       continue;
     }
-    if (a.level !== undefined) {
-      const msg = T(a.value);
-      recordEvent({ type: 'log', level: (a.level as 'info') ?? 'info', msg });
-      opts.log?.(msg);
-      done.push(`log: ${msg}`);
-      continue;
-    }
     // "click X, then accept the Dialog": the answer is set before the click, so the dialog the
     // click opens is answered the moment it opens (as a test run does).
     const after = actions[i + 1];
@@ -717,14 +732,16 @@ export async function runOnDriver(
     }
     // The network, the clock, passkeys, the Browser's storage, downloads and kept pictures are the
     // browser runner's.
-    if (a.net || a.clock || a.passkey || a.browserOp || a.download || a.kept || a.outcome || a.get)
+    if (a.net || a.clock || a.passkey || a.browserOp || a.download || a.kept)
       throw new PbError('E_UNSUPPORTED', `"${a.word}" steps run only in a browser`);
     // Accepting, dismissing and answering a Dialog are its answers, done one way.
     const doing = a.dialog ? 'answer' : a.word;
     const doer = a.dialog ? undefined : doerOf(a);
     if (doer) {
-      await doer(a, kit);
-      done.push(a.word);
+      it = await doer(a, kit);
+      done.push(a.level !== undefined ? `log: ${T(a.value)}` : a.word);
+      // return: the sentence stops here and gives its value back.
+      if (a.word === 'return') break;
       continue;
     }
     switch (doing) {
@@ -732,14 +749,6 @@ export async function runOnDriver(
         if (a.contexts) throw new PbError('E_UNSUPPORTED', 'a list of contexts runs only in a browser');
         st.scope = words(a.target!);
         st.prev = undefined;
-        break;
-      case 'set':
-        if (a.saveAs !== undefined) {
-          saved[a.saveAs] = T(a.value);
-          opts.save?.(a.saveAs, T(a.value), a);
-          break;
-        }
-        await act(a, { text: T(a.value), how: mode === 'full' ? 'set' : 'replace' });
         break;
       case 'switch to':
         // Tabs inside an app (Notepad's tabs on Windows 11): click the tab, as a person does.
@@ -857,25 +866,8 @@ export async function runOnDriver(
         if (a.lex?.check && (await lexCount(a))) break;
         await check(a);
         break;
-      case 'save': {
-        let v: string;
-        if (a.expect === 'count') v = String(query(await h.snap(), desc(a), { mode }).length);
-        else if (a.target) {
-          // What a person reads: a field's value, else the element's name, else its text.
-          const n = await target(desc(a));
-          const field = /^(textbox|searchbox|combobox|spinbutton)$/.test(n.role);
-          // A label reads as its caption (a WinForms label named "Status" shows "Ready").
-          v = (field ? (n.value ?? '') : n.role === 'text' ? n.text || n.name : n.name || n.text).trim();
-        } else v = T(a.value);
-        saved[a.saveAs!] = v;
-        opts.save?.(a.saveAs!, v, a);
-        break;
-      }
       case 'open':
-      case 'run':
-      case 'run test':
-      case 'run flow':
-        if (a.word === 'open' && a.kind === 'element') {
+        if (a.kind === 'element') {
           await outcome(a);
           break;
         }

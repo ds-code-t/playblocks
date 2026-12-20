@@ -13,7 +13,6 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 import { loadBlocks } from './blocks.ts';
 import {
   currentIt,
-  endTest,
   guarded,
   hardFail,
   type IfItFails,
@@ -27,9 +26,6 @@ import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import {
-  catalogEntry,
-  flowNamed,
-  flowNames,
   flowPage,
   flowParent,
   useTable,
@@ -47,7 +43,6 @@ import {
   step,
   writeMatches,
   EndSignal,
-  enclosingBlocks,
   namedElement,
   holdDefinitions,
   scopeDefinition,
@@ -117,7 +112,6 @@ import { highest, type Level, mayRun, PbError, reaches } from '../registry/index
 import { APP_NEEDS, browserNeeds } from './levels.ts';
 import {
   hasValue,
-  nameForQuery,
   registerSource,
   truthy,
   resolve,
@@ -170,8 +164,7 @@ import {
 import { runProfileBodies } from '../settings/index.ts';
 import { answerWhileBlock } from './blocked.ts';
 import { keepSoftCopy, noteFailedTarget } from './failurecopy.ts';
-import { inBackground, markRunning, waitForState } from './background.ts';
-import { afterTest, skipCleanups } from './pacing.ts';
+import { markRunning, waitForState } from './background.ts';
 import {
   clearStored,
   getStored,
@@ -183,9 +176,12 @@ import {
 import { inScreen, screenElement } from './screen.ts';
 import { isBigPage, newMoment, noteFindsHeld, noteFindTime } from './capture.ts';
 import { pageSurface } from './pageadapter.ts';
-import { type DoKit, doerOf } from './doers.ts';
+import { type DoKit, doerOf, type TestSide } from './doers.ts';
 import { pathOf } from './input.ts';
 import './page.ts';
+import './fields.ts';
+import { runKeyed } from './flow.ts';
+import { getValues } from './values.ts';
 import type { Surface } from './surface.ts';
 import { checkPage, keepStepFrame } from './frames.ts';
 import { maybePause, noteStep, scopeVerdict, takeRequest } from './breakpoints.ts';
@@ -201,7 +197,7 @@ import { appFlow, appsNamedIn, appValues, prepareApp } from './appfolders.ts';
 import { noteAppVersion } from './appversion.ts';
 import { canvasTextHere, canvasTextOn } from './canvastext.ts';
 import { checkStandIn, findInClosed, isStandIn } from './closedfind.ts';
-import { isPathRef, loadFlows, pathTarget, runTestByPath, testNamed } from './flows.ts';
+import { loadFlows } from './flows.ts';
 import {
   type App,
   allApps,
@@ -220,7 +216,6 @@ import { maskCover } from './maskshot.ts';
 import { pictureAtReach } from './reach.ts';
 import { tagWay } from './tags.ts';
 import { carriesTag, stepEngine, verbRead, wordFormsOf } from './core.ts';
-import { track } from './tracked.ts';
 import { changesSince, entryMatches, lastBlockStart, noteBlockStart, recordChanges } from './tense.ts';
 import type { ChangeEntry } from '../watch/index.ts';
 import {
@@ -1657,7 +1652,7 @@ export async function itemsOf(
     const pins = await Promise.all((await loc.elementHandles()).map(pinOf));
     return { items, page: ctx.page, locs: items.map((_, n) => loc.nth(n)), locAt: heldAt(pins) };
   }
-  return { items: await runGet({ ...a, saveAs: '\u0000each' }, ctx, false) };
+  return { items: await getValues({ ...a, saveAs: '\u0000each' }, kitOf(ctx), false) };
 }
 
 /** The members of a set of elements, or undefined when the description is not one. */
@@ -4088,18 +4083,12 @@ async function runActions(actions: StepAction[], ctx: RunCtx): Promise<unknown> 
       i++;
       continue;
     }
-    if (a.word === 'return' && a.lex?.query) {
-      // return the Price: what the evaluator reads.
-      const v = await runLexOperand(a.lex.query, ctx);
-      setIt(v);
-      return v;
-    }
     if (a.word === 'return') {
-      // return "x": the sentence stops here and hands back the value.
-      await preResolve(a, ctx);
-      const r = resolve(a.value ?? '');
-      setIt(r === null ? undefined : r);
-      return r === null ? undefined : r;
+      // return: the sentence stops here and gives back the value (what the evaluator reads, or a
+      // value as written).
+      const r = await runAction(a, ctx);
+      setIt(r);
+      return r;
     }
     // A watchdog trigger stopped the step: stop here, before the next phrase (never mid-phrase).
     stopIfTold();
@@ -4546,22 +4535,6 @@ async function nameFound(a: StepAction, ctx: RunCtx): Promise<void> {
     }
   }
   throw none(writeTarget(last.target as Description));
-}
-
-/** run test "…" / run flow "…" named something of the other kind. */
-function notA(want: 'test' | 'flow', key: string, got: string): PbError {
-  return new PbError('E_INPUT', `"${key}" is a ${got}, not a ${want}`, {
-    possibleCause: `this may be because the step says what it runs; this one is run ${got === 'test' ? 'test' : 'flow'} "${key}" (or run "${key}", which takes either)`,
-  });
-}
-
-/** run flow "…": no flow has the name (a named step is not a flow). */
-function noFlow(key: string): PbError {
-  return new PbError('E_NOT_FOUND', `no flow called "${key}"`, {
-    possibleCause:
-      'this may be because no flow (flow("Name", ...)) in the project has this name, or it is defined only in a test file that is not running; a path reaches a flow anywhere (run flow "flows/checkout.ts > Checkout")',
-    candidates: flowNames().slice(0, 20),
-  });
 }
 
 function softCheck(word?: string): boolean {
@@ -5098,7 +5071,7 @@ async function preResolve(a: StepAction, ctx: RunCtx): Promise<void> {
       }
       let value: unknown;
       if (h.source === 'page') value = await pageData(h.rest, ctx);
-      else value = h.source === 'step' ? await runInline(h.rest, ctx) : await runKeyed(h.rest, ctx);
+      else value = h.source === 'step' ? await runInline(h.rest, ctx) : await runKeyed(h.rest, testOf(ctx));
       const name = `__pb${++preN}`;
       data.set(name, value);
       out += `{{${name}}}`;
@@ -5123,27 +5096,6 @@ async function pageData(q: string, ctx: RunCtx): Promise<unknown> {
 // A saved snapshot in the data tree reads as its elements, like a live page.
 registerFileShape(isSnapshotFile, (v) => snapshotData(new Snapshot(v as SnapshotFile)));
 
-/** Every text leaf in a value, wherever it is nested (a value that is not text becomes text). */
-function leaves(v: unknown, out: string[] = []): string[] {
-  if (v === null || v === undefined) return out;
-  if (Array.isArray(v)) for (const x of v) leaves(x, out);
-  else if (typeof v === 'object') for (const x of Object.values(v)) leaves(x, out);
-  else out.push(String(v));
-  return out;
-}
-
-/** Every value of a property, wherever it is nested. */
-function propertyValues(v: unknown, name: string, out: unknown[] = []): unknown[] {
-  if (Array.isArray(v)) for (const x of v) propertyValues(x, name, out);
-  else if (v && typeof v === 'object') {
-    for (const [k, x] of Object.entries(v)) {
-      if (k === name) out.push(x);
-      else propertyValues(x, name, out);
-    }
-  }
-  return out;
-}
-
 /** Frozen copies of elements: what they showed and their attributes at that moment. */
 async function frozenCopies(loc: Locator): Promise<Record<string, unknown>[]> {
   return loc.evaluateAll((els) =>
@@ -5164,103 +5116,9 @@ async function frozenCopies(loc: Locator): Promise<Record<string, unknown>[]> {
   );
 }
 
-/**
- * get: collect matches, properties or query results from text, data or elements. Results come back
- * as one flat list; each item's list is saved under its own name (the match's name, the property's
- * name) unless the step names a key.
- */
-async function runGet(a: StepAction, ctx: RunCtx, save = true): Promise<unknown[]> {
-  const g = a.get!;
-  let source: unknown;
-  if (g.from?.target) {
-    source = await frozenCopies(await find(g.from.target, ctx));
-    if (!g.items.length) {
-      const name = a.saveAs;
-      if (name === undefined)
-        throw new PbError('E_INPUT', 'say where to save the elements: get ... as "name"', {
-          possibleCause: `this may be because the phrase gives no name to save them as (${writeAction(a)} as "rows")`,
-        });
-      saveIt(ctx, { ...a, saveAs: name }, source);
-      return source as unknown[];
-    }
-  } else if (g.from?.value !== undefined) {
-    source = resolve(g.from.value);
-  } else {
-    source = currentIt();
-    if (source === undefined)
-      throw new PbError('E_INPUT', 'say where to get it from: get ... from "{{value}}"', {
-        possibleCause: 'this may be because the phrase before returned nothing, so there is no "it" to read',
-      });
-  }
-  const all: unknown[] = [];
-  const named: [string, unknown[]][] = [];
-  for (const item of g.items) {
-    let found: unknown[];
-    let name: string | undefined;
-    if ('match' in item) {
-      name = item.match;
-      const pattern = item.pattern ?? resolve(`{{data:patterns.${nameForQuery(item.match)}}}`);
-      if (typeof pattern !== 'string' || !pattern)
-        throw new PbError('E_NOT_FOUND', `no pattern named "${item.match}" in the pattern library`, {
-          possibleCause: `this may be because data/patterns has no ${item.match} (a pattern written in place, "${item.match}" matching "...", needs none)`,
-        });
-      const re = new RegExp(pattern, 'g');
-      // One capturing group gives that group; otherwise the whole match.
-      found = leaves(source).flatMap((t) => [...t.matchAll(re)].map((m) => (m.length === 2 ? m[1] : m[0])));
-    } else if ('property' in item) {
-      name = item.property;
-      found = propertyValues(source, item.property);
-    } else {
-      const r = runQuery(item.query, source as Record<string, unknown>);
-      found = r === undefined ? [] : Array.isArray(r) ? r : [r];
-    }
-    all.push(...found);
-    // A named item is saved under its name. A query with no name is the phrase's result, so
-    // `get …, then save it as "name"` can keep it (the following save holds the key).
-    if (a.saveAs === undefined && name !== undefined) named.push([name, found]);
-  }
-  if (!save) return all;
-  if (a.saveAs !== undefined) saveIt(ctx, a, all);
-  else for (const [name, found] of named) saveIt(ctx, { ...a, saveAs: name }, found);
-  return all;
-}
-
 async function runInline(sentence: string, ctx: RunCtx): Promise<unknown> {
   const plan = parseSentence(sentence);
   return step(sentence, () => runActions(plan.actions, ctx), { box: true });
-}
-
-async function runKeyed(ref: string, ctx: RunCtx): Promise<unknown> {
-  const [head, ...rest] = ref.split('.');
-  const pick = (v: unknown) =>
-    rest.length ? resolve(`{{__k.${rest.join('.')}}}`, { values: { __k: v } }) : v;
-  if (!flowNamed(head)) await loadFlows();
-  const c = flowNamed(head);
-  if (c) return pick(await c());
-  const sentence = namedSentences.get(head);
-  if (sentence) return pick(await pb(sentence, { page: ctx.page, name: head }));
-  const fin = finishedStep(head);
-  if (fin) return pick('$RETURN' in fin && !rest.length ? fin.$RETURN : fin);
-  const call = callEntry(head);
-  if (call) return pick(await call());
-  const v = resolve(`{{key:${ref}}}`);
-  if (v === null)
-    throw new PbError('E_NOT_FOUND', `nothing has the key "${head}"`, {
-      possibleCause:
-        'this may be because no named step (pb(..., { name })), flow, call in calls/ or file with that key: line exists, or it has another name; the key is ' +
-        head,
-    });
-  return v;
-}
-
-/** A service call by key (calls/ in the data tree, or a .call file), run when used. */
-function callEntry(key: string): (() => Promise<unknown>) | undefined {
-  const def = resolve(`{{data:calls.${key}}}`) ?? (catalogEntry(key, 'call') ? `call:${key}` : null);
-  if (def === null || def === undefined) return undefined;
-  return async () => {
-    const { call } = await import('../calls/index.ts');
-    return call(key, {}, { unresolved: currentSettings().unresolved });
-  };
 }
 
 /** Whether a re-found element rests on a trusted attribute (an id, a test id, the profile's own). */
@@ -5334,7 +5192,7 @@ const ownWay = new WeakSet<StepAction>();
 /**
  * "Depending on": when the target's type has variants with their own way for this
  * verb, find which variant the element matched (the first, in order) and run that way: a step
- * sentence with "it" standing for the element, "run <key>" for a flow or step by key, or "usual"
+ * sentence with "it" standing for the element (`run "<key>"` for a flow or step by key), or "usual"
  * for the default. The run log says which branch ran.
  */
 let verbDepth = 0;
@@ -5428,13 +5286,12 @@ async function dependingOn(a: StepAction, ctx: RunCtx): Promise<{ done: boolean;
   ownWay.add(a);
   verbDepth++;
   try {
-    // A way is one line or several, run in order as one step; each line a sentence, or `run <key>`.
+    // A way is one line or several, each a step sentence (`run "<key>"` runs a flow or step by key),
+    // run in order as one step.
     const lines = way
       .split(/\r?\n/)
       .map((l) => l.trim())
       .filter(Boolean);
-    const only = lines.length === 1 ? /^run\s+(\S+)$/i.exec(lines[0]) : null;
-    if (only) return { done: true, value: await runKeyed(only[1], ctx) };
     // The value the step typed or chose is {{value}} in each sentence.
     const v = a.value !== undefined ? String(resolve(a.value)) : '';
     const sentences = lines.map((l) => mapReferences(l, (raw) => (raw === 'value' ? v : undefined)));
@@ -5447,8 +5304,7 @@ async function dependingOn(a: StepAction, ctx: RunCtx): Promise<{ done: boolean;
         for (const sentence of sentences) {
           // `it` is the element on every line of the way.
           ctx.prev = loc.first();
-          const run = /^run\s+(\S+)$/i.exec(sentence);
-          last = run ? await runKeyed(run[1], ctx) : await runActions(parseSentence(sentence).actions, ctx);
+          last = await runActions(parseSentence(sentence).actions, ctx);
         }
         return last;
       },
@@ -5683,15 +5539,6 @@ async function checkKept(a: StepAction): Promise<unknown> {
   return checkClip(text(a.value ?? ''), a.closeness !== undefined ? { closeness: a.closeness } : {});
 }
 
-/** A log step only logs; at the error level it also fails the step with its message. */
-function logStep(a: StepAction): void {
-  const msg = text(a.value);
-  const level = a.level ?? 'info';
-  recordEvent({ type: 'log', level, msg });
-  if (level === 'error') throw new PbError('E_ASSERT', msg);
-  return;
-}
-
 /** The browser's properties and storage: set, saved, cleared. */
 async function browserStep(a: StepAction, ctx: RunCtx): Promise<unknown> {
   const s = ctx.session ?? focusedBrowser(ctx.ti);
@@ -5739,28 +5586,12 @@ async function dialogStep(a: StepAction, ctx: RunCtx): Promise<void> {
   });
 }
 
-/** An end step: the test, this flow or a named block ends, passed, failed or soft-failed. */
-function endStep(a: StepAction): unknown {
-  const why = a.value !== undefined ? text(a.value) : '';
-  const value = a.returns !== undefined ? resolve(a.returns) : undefined;
-  const blocks = enclosingBlocks();
-  // "end this flow" outside any flow ends the test, the same as "end the test".
-  const target = a.endTarget === 'flow' && !blocks.inFlow ? 'test' : (a.endTarget ?? 'test');
-  if (target !== 'test') {
-    if (target !== 'flow' && !blocks.names.includes(target))
-      throw new PbError('E_NOT_FOUND', `this step is not inside a block named "${target}"`, {
-        candidates: blocks.names,
-        possibleCause: blocks.names.length
-          ? `the name may differ from the blocks around it: ${blocks.names.map((n) => `"${n}"`).join(', ')}`
-          : 'this may be because no block around this step has a name (only "this flow" and "the test" can be ended here)',
-      });
-    throw new EndSignal(target, a.outcome ?? 'pass', value, why, !!a.force);
-  }
-  if (a.noCleanup) skipCleanups();
-  if (a.outcome === 'fail') throw new PbError('E_ASSERT', why || 'the test failed on purpose');
-  if (a.outcome === 'soft') softFail(new Error(why || 'the test ended as soft failed'));
-  endTest(why);
-  return value;
+/** A step that needs a browser where none is open. */
+function noBrowser(): PbError {
+  return new PbError('E_STATE', 'there is no browser to act in', {
+    possibleCause:
+      "this may be because no browser was opened before this step: no 'open a new Browser', no navigate step, and no page fixture ({ page }) in the test",
+  });
 }
 
 async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
@@ -5923,64 +5754,42 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
     await openBrowser(ctx.ti, { step: data.scope.name, by: currentActor(ctx.ti, ctx.caller) });
     focusCtx(ctx);
   }
-  if (
-    !ctx.page &&
-    // Opening, logging, saving, running, switching, calling, returning, ending, forgetting and
-    // tracking need no page.
-    ![
-      'open',
-      'save',
-      'insert',
-      'run',
-      'run test',
-      'run flow',
-      'switch to',
-      'call',
-      'return',
-      'forget',
-      'track',
-    ].includes(a.word) &&
-    a.level === undefined &&
-    a.outcome === undefined &&
-    !(a.word === 'set' && a.saveAs !== undefined) &&
-    // A plain wait for some time needs no page.
-    !(a.word === 'wait for' && a.ms !== undefined && !a.target && !a.loading) &&
-    !(a.get && !a.get.from?.target) &&
-    // Waiting on a step's status needs no page.
-    !(a.word === 'wait for' && a.stepState) &&
-    // A value check compares two values; it needs no page.
-    !(isCheck(a) && a.expect === 'compare') &&
-    // Closing a desktop app needs no browser either.
-    !(a.word === 'close' && a.kind === 'app')
-  )
-    throw new PbError('E_STATE', 'there is no browser to act in', {
-      possibleCause:
-        "this may be because no browser was opened before this step: no 'open a new Browser', no navigate step, and no page fixture ({ page }) in the test",
-    });
   // One definition block per type, its verbs branching by the variant that matched ("depending
   // on"): the variant's own way for this verb, or the usual.
   {
     const own = await dependingOn(a, ctx);
     if (own.done) return own.value;
   }
+  // The words whose object says what they do: the network, the Clock, passkeys, a download, a kept
+  // picture, the Browser's storage, a Dialog. Each needs a browser.
+  if (a.download || a.net || a.clock || a.passkey || a.kept || a.dialog) {
+    if (!ctx.page) throw noBrowser();
+    if (a.download) return (armed.get(a) ?? armWait(a, ctx)).then((f) => f());
+    if (a.net) return runNetwork(a, ctx);
+    if (a.clock) return runClock(a, ctx);
+    if (a.passkey) return runPasskey(a, ctx);
+    if (a.kept) return checkKept(a);
+    return dialogStep(a, ctx);
+  }
+  if (a.browserOp) return browserStep(a, ctx);
+  // A word's doer: one that reaches for the page where there is none is refused by the kit.
+  const doer = doerOf(a);
+  if (doer) return doer(a, kitOf(ctx));
+  if (
+    !ctx.page &&
+    // Opening, switching, a plain wait, a wait on a step's status, a value check and closing an
+    // app need no page.
+    !['open', 'switch to'].includes(a.word) &&
+    !(a.word === 'wait for' && a.ms !== undefined && !a.target && !a.loading) &&
+    !(a.word === 'wait for' && a.stepState) &&
+    !(isCheck(a) && a.expect === 'compare') &&
+    !(a.word === 'close' && a.kind === 'app')
+  )
+    throw noBrowser();
   const { mode } = ctx;
   const page = ctx.page;
   const timeout = ctx.timeout;
-  const human = mode === 'human';
-  // The words whose object says what they do: the mouse, the network, the Clock, passkeys, a
-  // download, a kept picture, the Browser's storage, a Dialog, an end, a log.
-  if (a.download) return (armed.get(a) ?? armWait(a, ctx)).then((f) => f());
-  if (a.net) return runNetwork(a, ctx);
-  if (a.clock) return runClock(a, ctx);
-  if (a.passkey) return runPasskey(a, ctx);
-  if (a.kept) return checkKept(a);
-  if (a.browserOp) return browserStep(a, ctx);
-  if (a.dialog) return dialogStep(a, ctx);
-  if (a.outcome) return endStep(a);
-  if (a.level !== undefined) return logStep(a);
-  if (a.get) return runGet(a, ctx);
-  const doer = doerOf(a);
-  if (doer) return doer(a, kitOf(ctx));
+  const _human = mode === 'human';
   switch (a.word) {
     case 'log in': {
       // Logging in is ordinary steps: the app's login sentences, run with the
@@ -6012,17 +5821,6 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
       await noteAppVersion(name, { ...app.def, url: app.url }, page, ctx.ti);
       return;
     }
-    case 'call': {
-      // A service call by name (calls/ in the data tree), or a call definition given inline.
-      const { call } = await import('../calls/index.ts');
-      const raw = a.value ?? '';
-      const v = resolve(raw);
-      let params = a.input !== undefined ? (resolve(a.input) as Record<string, unknown>) : {};
-      if (a.passParent) params = { ...parentMap(ctx.caller), ...(params ?? {}) };
-      return call((v && typeof v === 'object' ? v : String(v)) as Parameters<typeof call>[0], params ?? {}, {
-        unresolved: currentSettings().unresolved,
-      });
-    }
     case 'open':
       if (a.kind === 'element') return outcomeVerb(a, ctx);
       if (a.kind === 'browser') {
@@ -6052,132 +5850,6 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
         });
         return;
       }
-    case 'run':
-    case 'run test':
-    case 'run flow': {
-      // Run and come back: a flow by name, or a named sentence. A flow gets an explicit map of
-      // named values; nothing else.
-      const key = text(a.value);
-      if (a.atEnd) {
-        // Resolved now (the values as they are), run when the test ends.
-        const input = a.input !== undefined ? resolve(a.input) : undefined;
-        const page = ctx.page;
-        afterTest(key, async () => {
-          if (a.runs === 'test') {
-            const t = isPathRef(key) ? await pathTarget(key) : testNamed(key);
-            if (t.kind !== 'test') throw notA('test', key, t.kind);
-            return (await runTestByPath(t.file, t.title, (input as Record<string, unknown>) ?? {})).saved;
-          }
-          if (!flowNamed(key)) await loadFlows();
-          const f = flowNamed(key);
-          if (f) return f(input as Record<string, unknown> | undefined);
-          if (a.runs === 'flow') throw noFlow(key);
-          const sentence = namedSentences.get(key);
-          if (sentence) return pb(sentence, { page });
-          throw new PbError('E_NOT_FOUND', `nothing to run called "${key}"`);
-        });
-        return;
-      }
-      let input = a.input !== undefined ? resolve(a.input) : undefined;
-      const inputHoles = takeHoles();
-      if (input !== undefined && (input === null || typeof input !== 'object' || Array.isArray(input)))
-        throw new PbError('E_INPUT', `run "${key}" with ... needs a map of named values`, {
-          possibleCause: `this may be because what follows "with" is not a map of named values (run "${key}" with {{({"name": "Ada"})}}, or a saved map: {{buyer}})`,
-        });
-      // "passing the parent's map": the values of the step this sentence is nested in, under the
-      // call's own map.
-      if (a.passParent) input = { ...parentMap(ctx.caller), ...((input as Record<string, unknown>) ?? {}) };
-      const set = a.set !== undefined ? text(a.set) : undefined;
-      // The run block's toggles: bring my settings (on by default), run as if nested.
-      const how = {
-        ...(a.callSettings === 'without'
-          ? { bringSettings: false }
-          : a.callSettings === 'nested'
-            ? { asIfNested: true }
-            : {}),
-        ...(inputHoles.length ? { holes: inputHoles } : {}),
-      };
-      // run test "…": the kind is said, so only a test will do. A path says
-      // which file; a written name is the one test of the project with that title.
-      if (a.runs === 'test') {
-        if (set !== undefined)
-          throw new PbError(
-            'E_INPUT',
-            `run test "${key}" with "${set}": a set of defaults belongs to a flow`,
-            {
-              possibleCause: `this may be because plain text after "with" names a flow's set of defaults; a test takes a map of named values (run test "${key}" with {{buyer}})`,
-            },
-          );
-        const t = isPathRef(key) ? await pathTarget(key) : testNamed(key);
-        if (t.kind !== 'test') throw notA('test', key, t.kind);
-        const go = async () =>
-          (await runTestByPath(t.file, t.title, (input as Record<string, unknown>) ?? {})).saved;
-        if (a.background) {
-          inBackground(key, go);
-          return undefined;
-        }
-        return go();
-      }
-      // A plain name is a flow's name, wherever it is defined; a path reaches any flow or test.
-      if (isPathRef(key)) {
-        const t = await pathTarget(key);
-        // run flow "…": the kind is said, so a test at that path is refused.
-        if (a.runs === 'flow' && t.kind === 'test') throw notA('flow', key, t.kind);
-        if (t.kind === 'call') {
-          const { call } = await import('../calls/index.ts');
-          const go = () =>
-            call(t.def as Parameters<typeof call>[0], (input as Record<string, unknown>) ?? {}, {
-              unresolved: currentSettings().unresolved,
-            });
-          if (a.background) {
-            inBackground(key, go);
-            return undefined;
-          }
-          return go();
-        }
-        if (t.kind === 'test') {
-          const go = async () => {
-            const r = await runTestByPath(t.file, t.title, (input as Record<string, unknown>) ?? {});
-            return r.saved;
-          };
-          if (a.background) {
-            inBackground(key, go);
-            return undefined;
-          }
-          return go();
-        }
-        const f = t.flow;
-        if (a.background) {
-          inBackground(key, () => f(input as Record<string, unknown> | undefined, set, how));
-          return undefined;
-        }
-        return f(input as Record<string, unknown> | undefined, set, how);
-      }
-      if (!flowNamed(key)) await loadFlows();
-      const c = flowNamed(key);
-      if (c && a.background) {
-        // Start it and move straight on; its record is live ({{Name.$status}}).
-        inBackground(key, () => c(input as Record<string, unknown> | undefined, set, how));
-        return undefined;
-      }
-      if (c) return c(input as Record<string, unknown> | undefined, set, how);
-      if (a.runs === 'flow') throw noFlow(key);
-      if (set !== undefined)
-        throw new PbError('E_NOT_FOUND', `no flow called "${key}" (a set of defaults belongs to a flow)`, {
-          candidates: flowNames().slice(0, 20),
-        });
-      const sentence = namedSentences.get(key);
-      if (sentence && a.background) {
-        inBackground(key, () => pb(sentence, { page: ctx.page }));
-        return undefined;
-      }
-      if (sentence) return pb(sentence, { page: ctx.page });
-      throw new PbError('E_NOT_FOUND', `nothing to run called "${key}"`, {
-        possibleCause:
-          'this may be because no flow (flow("Name", ...)) or named step (pb(..., { name })) has this name, or it is not loaded yet',
-        candidates: [...flowNames(), ...namedSentences.keys()].slice(0, 20),
-      });
-    }
     case 'in': {
       if (a.contexts) {
         await applyContexts(a.contexts, ctx);
@@ -6357,14 +6029,6 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
         }
       }
       return runCheck(a, ctx);
-    case 'forget':
-      for (const n of a.values ?? []) data.forget(text(n));
-      return;
-    case 'track': {
-      const v = a.fromIt ? currentIt() : resolve(a.value ?? '');
-      track(text(a.trackKind ?? ''), String(v), a.trackRole, info()?.title);
-      return;
-    }
     case 'take a screenshot': {
       // Always taken, whatever the hooks say: it was asked for.
       if (a.target) {
@@ -6381,107 +6045,57 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
       await attachScreenshot(page, `screenshot: ${caption}`);
       return caption;
     }
-    case 'get':
-      return runGet(a, ctx);
-    case 'save':
-    case 'insert':
-    case 'set':
-      if (a.fromIt) {
-        // save as "x": the full result of the phrase just before.
-        const v = currentIt();
-        if (v === undefined)
-          throw new PbError('E_INPUT', 'the phrase before returned nothing to save', {
-            possibleCause:
-              'this may be because the phrase before returned nothing to save (a value or an element can be saved: save "{{x}}" as "y", save the "Total" Text as "y")',
-          });
-        saveIt(ctx, a, v);
-        return v;
-      }
-      if (!a.target) {
-        const v = resolve(a.value ?? '');
-        const holes = takeHoles();
-        if (a.saveHow?.mode === 'set') {
-          writeInto(ctx, a, v);
-          return v;
-        }
-        saveIt(ctx, a, v);
-        // Text saved with templates still unfilled keeps them, to fill when it is read later.
-        if (a.saveAs && typeof v === 'string') data.scope.owner(a.saveAs)?.markHoles(a.saveAs, holes);
-        return v;
-      }
-      if (a.expect === 'count') {
-        const n = await (await find(a.target, ctx)).count();
-        saveIt(ctx, a, n);
-        return n;
-      }
-      break;
   }
-  const act = async (l: Locator): Promise<unknown> => {
-    switch (a.word) {
-      case 'set':
-        {
-          // `set … to`: the thing ends holding exactly that value; each kind
-          // of element reaches it its own way.
-          const kind = await l
-            .evaluate((el) => {
-              const e = el as HTMLInputElement;
-              if (e.tagName === 'SELECT') return 'select';
-              if (e.tagName === 'INPUT' && (e.type === 'checkbox' || e.type === 'radio')) return 'check';
-              const role = e.getAttribute('role');
-              return role === 'checkbox' || role === 'switch' || role === 'radio' ? 'check' : 'text';
-            })
-            .catch(() => 'text');
-          if (kind === 'select') return l.selectOption({ label: textOut(a.value, 'typed') }, { timeout });
-          if (kind === 'check') {
-            const on = !/^(false|no|off|0|unchecked)$/i.test(textOut(a.value, 'typed').trim());
-            return l.setChecked(on, { timeout });
-          }
-        }
-        if (human) {
-          await l.click({ timeout });
-          await l.press('ControlOrMeta+a');
-          return l.pressSequentially(textOut(a.value, 'typed'), { timeout });
-        }
-        return l.fill(textOut(a.value, 'typed'), { timeout });
-      case 'save': {
-        const v = await l.evaluate((e) => {
-          const el = e as HTMLInputElement;
-          return ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName)
-            ? el.value
-            : // biome-ignore lint/performance/useDomNodeTextContent: `save` keeps the rendered text a person sees (no hidden text, CSS-applied whitespace and case)
-              (el as HTMLElement).innerText.trim();
-        });
-        saveIt(ctx, a, v);
-        return v;
-      }
-    }
-    throw new PbError('E_INPUT', `"${a.word}" has no way to run here`);
-  };
-  let r: unknown;
-  await surfaceOf(ctx).each(a, a.target as Target, async (l) => {
-    r = await act(l);
-  });
-  return r;
+  throw new PbError('E_INPUT', `"${a.word}" has no way to run here`);
 }
 
 /** The page's surface for a phrase: its finding by locator, its input and its controls. */
 function surfaceOf(ctx: RunCtx): Surface<Locator> {
   return pageSurface(ctx.page, {
     each: (a, thing, visit) => eachOnPage(a, thing, visit, ctx),
+    count: async (thing) => (await find(thing, ctx)).count(),
     root: () => (ctx.root && ctx.root !== (ctx.page as unknown) ? (ctx.root as Locator) : undefined),
     mode: ctx.mode,
     timeout: ctx.timeout,
   });
 }
 
+/** What only a test reaches, for what a key names. */
+function testOf(ctx: RunCtx): TestSide {
+  return kitOf(ctx).test!;
+}
+
 /** What a word's doer is given on a page. */
 function kitOf(ctx: RunCtx): DoKit {
   return {
-    surface: surfaceOf(ctx),
+    // A doer that reaches for the page where none is open is refused.
+    get surface() {
+      if (!ctx.page) throw noBrowser();
+      return surfaceOf(ctx);
+    },
     mode: ctx.mode,
     text: (v, how) => (how ? textOut(v, how) : text(v)),
+    value: (v) => resolve(v),
     path: (p) => localPath(p),
+    it: () => currentIt(),
+    keep(a, v) {
+      // Text saved with templates still unfilled keeps them, to fill when it is read later.
+      const holes = takeHoles();
+      if (a.saveHow?.mode === 'set') return writeInto(ctx, a, v);
+      saveIt(ctx, a, v);
+      if (a.saveAs && typeof v === 'string') data.scope.owner(a.saveAs)?.markHoles(a.saveAs, holes);
+    },
+    forget: (name) => data.forget(name),
+    say: (level, msg) => recordEvent({ type: 'log', level: level as 'info', msg }),
+    copies: async (thing) => frozenCopies(await find(thing, ctx)),
     test: {
+      parent: () => parentMap(ctx.caller),
+      named(name) {
+        const sentence = namedSentences.get(name);
+        return sentence === undefined ? undefined : () => pb(sentence, { page: ctx.page });
+      },
+      namedKeys: () => [...namedSentences.keys()],
+      title: () => info()?.title,
       async place(kind, name) {
         const p = placeOf(kind, name, ctx);
         return {

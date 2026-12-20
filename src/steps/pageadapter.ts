@@ -54,6 +54,8 @@ async function centreOf(l: Locator, timeout?: number): Promise<{ x: number; y: n
 /** What the page adapter is given by the runner: its finding, the context in force, the mode and the time. */
 interface PageSide {
   each(a: StepAction, thing: Target, visit: (l: Locator) => Promise<unknown>): Promise<void>;
+  /** How many elements a thing names now. */
+  count(thing: Target): Promise<number>;
   /** The context's element (`in the "Notes" Textbox, …`), if any. */
   root(): Locator | undefined;
   mode: 'human' | 'full';
@@ -69,6 +71,7 @@ export function pageSurface(page: Page, side: PageSide): Surface<Locator> {
     tags: ['browser'],
     frame: async () => new Snapshot((await pageCapture(page)).file),
     each: side.each,
+    count: (_a, thing) => side.count(thing),
     async input(at, g) {
       // By an offset from where the mouse is.
       if ('pointer' in g && g.pointer === 'move' && g.by) {
@@ -204,9 +207,20 @@ async function lookAt(l: Locator): Promise<Look> {
               : tag.toLowerCase());
       const checked =
         e.type === 'checkbox' || e.type === 'radio' ? e.checked : e.getAttribute('aria-checked') === 'true';
-      const states = [...(checked ? ['checked'] : []), ...(e.disabled ? ['disabled'] : [])];
+      // A box that takes typing (a combo box that is a text box is typed in, not chosen from).
+      const typed =
+        (tag === 'INPUT' && !/^(checkbox|radio)$/.test(e.type)) || tag === 'TEXTAREA' || e.isContentEditable;
+      const states = [
+        ...(checked ? ['checked'] : []),
+        ...(e.disabled ? ['disabled'] : []),
+        ...(typed ? ['editable'] : []),
+      ];
       const value = 'value' in e && typeof e.value === 'string' ? e.value : undefined;
-      return { role, states, value };
+      // What a person reads: a field's value, else the rendered text (no hidden text, CSS case applied).
+      const field = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
+      // biome-ignore lint/performance/useDomNodeTextContent: the rendered text a person sees
+      const text = field ? (value ?? '') : (e as HTMLElement).innerText.trim();
+      return { role, states, value, text };
     })
     .catch(() => ({ role: '', states: [] }));
 }

@@ -233,7 +233,7 @@ const DEFAULT_PROFILE = 'default';
  */
 interface ProfileSections {
   // In each map, the value "off" switches off the entry of that name (a later profile may give it again).
-  /** Action words: a verb done the profile's way for every element (a step sentence, or run <key>). */
+  /** Action words: a verb done the profile's way for every element (step sentences; `run "<key>"` runs a flow or step by key). */
   verbs: Record<string, string>;
   /** Keyboard shortcut names: { "Save all": { windows: Control+Shift+S, mac: Meta+Alt+S } }. */
   shortcuts: Record<string, KeysBySystem | 'off'>;

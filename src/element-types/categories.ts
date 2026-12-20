@@ -81,7 +81,7 @@ export interface Variant {
   keep?: string;
   /**
    * Verbs this variant does its own way ("depending on" the matched variant): verb to a
-   * step sentence or a flow key ("run <key>"); "usual" hands back to the default.
+   * step sentence (`run "<key>"` runs a flow or step by key); "usual" hands back to the default.
    */
   verbs?: Record<string, string>;
   /** Tags it adds to its parent's: a variant keeps every tag of its parent and may add, never remove. */
@@ -255,7 +255,7 @@ export interface Category {
   copied?: { from: string; version: string; at: string };
   /**
    * Verbs the type does its own way, as a variant's: verb to a step sentence in
-   * which `it` is the element, or `run <key>`. A matched variant's verb comes first.
+   * which `it` is the element (`run "<key>"` runs a flow or step by key). A matched variant's verb comes first.
    */
   verbs?: Record<string, string>;
   /** A built-in profile or profile it came from (logged when it decides a find). */

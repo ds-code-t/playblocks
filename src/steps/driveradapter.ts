@@ -24,6 +24,10 @@ interface DriverSide {
 /** What the adapter is given by the runner: its finding by the snapshot engine, and the context in force. */
 interface Finding {
   each(a: StepAction, thing: Target, visit: (n: SNode) => Promise<unknown>): Promise<void>;
+  /** The element as it is when it may take a gesture (a disabled one is waited for until it is enabled). */
+  ready(n: SNode, g: Gesture): Promise<SNode>;
+  /** How many elements a thing names in a fresh snapshot. */
+  count(a: StepAction, thing: Target): Promise<number>;
   /** The context's element (`in the "Notes" Textbox, …`), if any. */
   root(): Promise<SNode | undefined>;
 }
@@ -45,9 +49,13 @@ export function driverSurface(h: DriverSide, finding: Finding): Surface<SNode> {
     tags: h.kind === 'desktop' ? ['desktop', systemTag()] : ['browser'],
     frame: () => h.snap(),
     each: finding.each,
+    count: finding.count,
     async input(at, g) {
-      noteInput(h.kind, g, at?.box);
-      await h.input(() => h.driver.act(at?.ref ?? 'page', g));
+      // A disabled element takes no input: it is waited for, as Playwright waits on a page, rather
+      // than a press reported that did nothing (the form behind an open message box is disabled).
+      const n = at && (await finding.ready(at, g));
+      noteInput(h.kind, g, n?.box);
+      await h.input(() => h.driver.act(n?.ref ?? 'page', g));
     },
     async drag(from, to, path) {
       const drag = h.driver.drag?.bind(h.driver);
@@ -56,11 +64,17 @@ export function driverSurface(h: DriverSide, finding: Finding): Surface<SNode> {
         drag(from.ref, 'by' in to ? { dx: to.by.x, dy: to.by.y, path } : { ref: to.ref, path }),
       );
     },
-    look: async (n) => ({
-      role: n.role,
-      states: n.states,
-      ...(n.value !== undefined ? { value: n.value } : {}),
-    }),
+    look: async (n) => {
+      const field = TAKES_TEXT.has(n.role);
+      return {
+        role: n.role,
+        states: field ? [...n.states, 'editable'] : n.states,
+        ...(n.value !== undefined ? { value: n.value } : {}),
+        // What a person reads: a field's value, a label's caption (a WinForms label named "Status"
+        // shows "Ready"), else the element's name, else its text.
+        text: (field ? (n.value ?? '') : n.role === 'text' ? n.text || n.name : n.name || n.text).trim(),
+      };
+    },
     // Finding an element revealed it already: scrolled into view, what covered it put away.
     show: async () => {},
     async here() {

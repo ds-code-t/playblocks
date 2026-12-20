@@ -1467,7 +1467,7 @@ function storedType(file: string, name: string): Record<string, unknown> | undef
 /**
  * Every line of every verb done a type's own way (the type's and each variant's, nested ones too)
  * must be read by the grammar, or the type is not written: a line is a sentence with `it` for the
- * element and `{{value}}` for what the step typed or chose, `run <key>`, or `usual`.
+ * element and `{{value}}` for what the step typed or chose, `run "<key>"`, or `usual`.
  */
 function checkVerbLines(name: string, d: Record<string, unknown>): void {
   const walk = (x: Record<string, unknown>, where: string) => {
