@@ -3,7 +3,7 @@
 status: active
 purpose: Build lane B (the capture): phases 4d, 5a, 5b, 5c (4a, 4b, 4c are on main)
 started: 2026-12-20T01:46:37Z
-last seen: 2026-12-20T01:46:42Z
+last seen: 2026-12-20T01:58:41Z
 inbox mark: 2026-12-20T01:46:37Z
 
 ## Log
@@ -26,3 +26,4 @@ inbox mark: 2026-12-20T01:46:37Z
 - 2026-12-20T01:46:37Z started: Build lane B (the capture): phases 4d, 5a, 5b, 5c (4a, 4b, 4c are on main)
 - 2026-12-20T01:46:40Z claimed phase-4d-canvas-text
 - 2026-12-20T01:46:42Z claimed phase-5a-one-stored-tree
+- 2026-12-20T01:58:41Z 4d and 5a builders running
