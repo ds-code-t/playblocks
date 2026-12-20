@@ -104,7 +104,7 @@ One setting, set on any block, inherited, overridden or pinned (principle 18); t
 - **failure**: light, plus a dense ring in memory (frames on change, pictures up to 5 a second, the deep log, Chrome's trace ring) for the last stretch, written only when the test or the block fails. Today's `diagnosis: full` and `keepDeep: onFailure`, made one thing.
 - **dense**: everything written as it comes: frames on every change, the pictures, the deep log, the async stacks for links. For debugging, recording a walk through, and flip steps.
 
-The settings in section 2 become this setting's parts, as `diagnosis` holds `{ level, screen, window }` today; none stays a second way to say the same thing.
+The settings in section 2 that decide only what is kept for after the run become this setting's parts, as `diagnosis` holds `{ level, screen, window }` today; none stays a second way to say the same thing. `composite` and `level` change what a step reads, so they stay their own (section 9).
 
 Size, from the 2026-12-18 measurements on a 5,600-node page (not measured as a whole): a whole frame 35 KB zipped; a tick 0.3 KB, three letters typed 0.2 KB, a toast 0.4 KB, a hover menu 0.6 KB; a whole frame again every 25 frames or on navigation. A dense two-minute test with 300 changes would keep roughly 150 KB of changes and a dozen whole frames, about 600 KB, plus its pictures.
 
@@ -154,3 +154,12 @@ All five recommendations, locked, with two requirements of his own: `light` must
 - No "flip steps": the view is the flip book, and steps written from it are ordinary steps.
 
 On a remote browser every picture and every page read crosses the network (remote mode tunnels Playwright's server; `src/remote`). A page read before each element action sends DevTools' whole reply each time, since the changes are worked out on the initiator. `light` is then set by a budget per step, in time and in bytes over the network, measured on a remote run; where the bell's bytes pass it, the bell runs beside the browser and only "changed, here" crosses.
+
+## 9. Dan's rules on function (2026-12-20 08:44)
+
+- The density changes only what is kept for after the run, never what a step sees, waits on or decides; the same test gives the same result at every density, on every machine. Different results on a VDI must never come from a different capture.
+- Nothing sets the density by itself: not the machine, not a budget, not anything during the run. Where the bell runs on a remote machine is a design decided once from the measurement, never a switch at run time, and keeps the same data either way.
+- A step that needs more capture to work (a check on a toast, a query over the past) gets it from its own need at every density; the density stays as set, so what runs keep stays comparable. What a step read to decide is kept with its entry at every density.
+- Only the settings that decide what is kept for after the run become the density's parts (`diagnosis`, `logDepth`, `keepDeep`, `viewer`, `pictureReach`, `visual`'s keeping of pictures, `failureDiagnosis`). `composite` (which sources a step reads) and `level` change function and stay their own.
+- Capture is not free for the page; every run record states its density, the dashboard shows it when two runs are compared, and a difference between runs of different densities is flagged as possibly the capture's.
+- `dense` in the Workbench is a switch shown there, on by default, not a hidden default.
