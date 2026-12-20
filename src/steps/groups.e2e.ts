@@ -1,5 +1,5 @@
-// group, parent and grandparent groups, Section by label, item, and context in the element's own
-// words.
+// A Group, the Parent of a Group and of that, a Section by its label, the Item of a match, and
+// context, in the grammar's words.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { chromium } from '@playwright/test';
@@ -83,16 +83,16 @@ test('groups, Sections, items and between', async () => {
     // The snapshot (desktop apps, agents, stored pages) reads the same words the same way.
     const snap = new Snapshot(await new BrowserDriver(page).snapshot());
     const texts = (q: string) => query(snap, q).map((m) => snap.node(m.ref).text.trim());
-    assert.deepEqual(texts('every "Open" Button in the 2nd group').length, 3);
-    assert.equal(query(snap, 'every "Open" Button in the 1st parent group').length, 5);
+    assert.deepEqual(texts('every "Open" Button in the 2nd Group').length, 3);
+    assert.equal(query(snap, 'every "Open" Button in the Parent of the 1st Group').length, 5);
     assert.ok(texts('the "Returns" Section')[0].includes('Return 2'));
     assert.deepEqual(texts('every Button between the "Totals" Heading and the "Notes" Heading'), [
       'Sum',
       'Average',
     ]);
-    const item = snap.node(query(snap, 'the item of the 3rd "Open" Button')[0].ref);
+    const item = snap.node(query(snap, 'the Item of the 3rd "Open" Button')[0].ref);
     assert.equal(item.el.getAttribute('class'), 'wrap');
-    assert.equal(snap.node(query(snap, 'the parent "Orders" Section')[0].ref).tag, 'main');
+    assert.equal(snap.node(query(snap, 'the Parent of the "Orders" Section')[0].ref).tag, 'main');
   } finally {
     await browser.close();
   }

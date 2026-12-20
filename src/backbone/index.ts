@@ -9,10 +9,11 @@ export {
   type Engine,
   endAt,
   lex,
+  QUOTES,
   type Reading,
   type ReadingNode,
   read,
-  readAs,
+  readThing,
   show,
 } from './engine.ts';
 export { lacks, misfits, type SaidOf, saidOf } from './fits.ts';

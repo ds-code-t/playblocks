@@ -5,8 +5,8 @@ import {
   getCategory,
   hasProjectCategory,
   type MatchMode,
-  parseDescription,
   textMatches,
+  thingReader,
   stateRow,
   stateShows,
 } from '../describe/index.ts';
@@ -148,7 +148,7 @@ export function matchDescription(
   if (d.group !== undefined)
     throw new PbError('E_INPUT', 'a group is never found by itself: say what is in it', {
       possibleCause:
-        'this may be because a group is only a context for what is in it (every Row in the 2nd group)',
+        'this may be because a group is only a context for what is in it (every Row in the 2nd Group)',
     });
   if (d.parentLevel) {
     // The parent (or grandparent) Section: the nearest container taking in another label.
@@ -250,14 +250,6 @@ export function matchDescription(
       // The elements that hold a match; a position in the inner description counts inside each.
       list = list.filter((n) => {
         const inside = ctxPool.filter((o) => o !== n && n.el.contains(o.el));
-        if (c.target.spelling?.textWord === 'with the text' && c.target.ordinal !== undefined) {
-          const counted = matchDescription(
-            snap,
-            { ...c.target, text: undefined, spelling: undefined },
-            inside,
-          );
-          return counted.some((o) => nodeTextMatches(o, c.target.text!, true, c.target.mode));
-        }
         return matchDescription(snap, c.target, inside).length > 0;
       });
       continue;
@@ -353,7 +345,7 @@ function inGroup(list: SNode[], g: Description): SNode[] {
         : g.ordinal - 1;
   if (want === -2)
     throw new PbError('E_AMBIGUOUS', `there are ${order.length} groups: say which`, {
-      possibleCause: 'this may be because no position says which group (in the 1st group, in the last group)',
+      possibleCause: 'this may be because no position says which group (in the 1st Group, in the last Group)',
     });
   return list.filter((_, k) => idx[k] === want);
 }
@@ -463,7 +455,7 @@ export function query(snap: Snapshot, q: string, opts: QueryOptions = {}): Match
     );
     return keep(innermost(snap, hits));
   }
-  return keep(matchDescription(snap, parseDescription(s), [...allowed], undefined, mode === 'human'));
+  return keep(matchDescription(snap, thingReader()(s), [...allowed], undefined, mode === 'human'));
 }
 
 /** Exactly one match, or E_NOT_FOUND / E_AMBIGUOUS with candidates. */

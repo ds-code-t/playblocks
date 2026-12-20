@@ -10,7 +10,7 @@ import {
   misfits,
   type Reading,
   read,
-  readAs,
+  readThing,
   type SaidOf,
   saidOf,
   type TagDef,
@@ -144,7 +144,7 @@ export function tagFits(i: { thing?: string; phrase?: string }): {
   const engine = stepEngine();
   if (i.thing) {
     // The thing is read as a thing: the piece it is, by the grammar's own rules for one.
-    const r = readAs(engine, i.thing, 'Thing', { fits: false });
+    const r = readThing(engine, i.thing, { fits: false });
     const things = r.ok ? saidOf(r.reading).filter((s) => s.is === 'thing') : [];
     for (const said of things)
       for (const w of engine.defs.words) {

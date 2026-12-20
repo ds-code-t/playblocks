@@ -1,7 +1,5 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { parseDescription } from './index.ts';
-import { formatDescription } from './parse.ts';
 import { namePattern, normalizeText, textMatches } from './match.ts';
 
 test('one set of match modes: normal, any case, exact, letters', () => {
@@ -26,11 +24,7 @@ test('the line-break rule: line breaks count only when the expected text has one
   assert.ok(!textMatches('a\nb', 'a b', 'exact'));
 });
 
-test('a name is in double quotes; no other quote names a thing', () => {
-  assert.equal(parseDescription('the "Save" Button').text, 'Save');
-  assert.equal(formatDescription(parseDescription('the “Save” Button')), 'the "Save" Button');
-  for (const odd of [`the 'save' Button`, 'the `Save` Button', 'the ~Save~ Button'])
-    assert.throws(() => parseDescription(odd), odd);
+test('a name pattern compares in each match mode', () => {
   assert.ok(namePattern('Save now', 'normal').test('Save   now'));
   assert.ok(!namePattern('Save', 'normal').test('save'));
   assert.ok(namePattern('Save', 'ignore-case').test('SAVE'));

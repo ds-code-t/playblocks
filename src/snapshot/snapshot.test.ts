@@ -18,6 +18,8 @@ import {
   type SnapshotFile,
   xpath,
 } from './index.ts';
+// A description in words is read by the project's grammar, which the steps module hands in.
+import '../steps/index.ts';
 
 const fx = join(import.meta.dirname, 'fixtures');
 const shopFile = JSON.parse(readFileSync(join(fx, 'shop.json'), 'utf8')) as SnapshotFile;
@@ -144,10 +146,10 @@ test('element descriptions: ordinals and context', () => {
   const last = queryOne(shop, 'the last "View" Link in the "Orders" Table');
   assert.equal(last.ref, views[1].ref);
   assert.equal(queryOne(shop, 'the 1st "View" Link').ref, views[0].ref);
-  assert.equal(queryOne(shop, 'the "View" Link near "B2"').ref, views[1].ref);
-  assert.equal(queryOne(shop, 'the 1st "Save" Button after "Remember me"').level, 'visible');
+  assert.equal(queryOne(shop, 'the "View" Link near the "B2" Element').ref, views[1].ref);
+  assert.equal(queryOne(shop, 'the 1st "Save" Button after the "Remember me" Element').level, 'visible');
   assert.equal(query(shop, 'the Textbox in the "Billing" Form').length, 2);
-  assert.equal(queryOne(shop, 'the Link right of "Home"').name, 'Orders');
+  assert.equal(queryOne(shop, 'the Link right of the "Home" Element').name, 'Orders');
   assert.equal(queryOne(shop, 'the Button containing "Sho"').name, 'Show panel');
   assert.throws(
     () => queryOne(shop, 'the "Save" Button'),
@@ -289,7 +291,7 @@ test('identity replay: each strategy, and stale refs', () => {
 });
 
 test('desktop markup: same roles, queries, levels, and identity by AutomationId', () => {
-  assert.equal(queryOne(notepad, 'the "File" Menu item').role, 'menuitem');
+  assert.equal(queryOne(notepad, 'the "File" Menu Item').role, 'menuitem');
   const editor = queryOne(notepad, 'the "Text Editor" Textbox');
   assert.equal(notepad.node(editor.ref).value, 'hello');
   assert.equal(queryOne(notepad, 'the "Close" Button').level, 'visible');
@@ -361,8 +363,6 @@ test('CLI ops on saved snapshots', async (t) => {
   assert.equal((node.items![0] as { role: string }).role, 'link');
   const rp = await main(['snapshot', 'replay', 's.json', ref, 's.json'], io);
   assert.equal((rp.items![0] as { ref: string }).ref, ref);
-  const d = await main(['describe', 'parse', 'the', '2nd', '"Save"', 'Button'], io);
-  assert.equal((d.items![0] as { ordinal: number }).ordinal, 2);
 });
 
 test('select on snapshots: AND, OR, NOT, >>, colour, explain', async () => {

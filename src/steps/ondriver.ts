@@ -193,24 +193,15 @@ function targetQuery(
 ): { q: string; ordinal?: number } {
   // A type defined by a query with a picture operand (a query is part of a type's definition) is
   // scored the same way.
-  const own = !t.selector && !t.where && t.category ? getCategory(t.category)?.query : undefined;
+  const own = !t.selector && t.category ? getCategory(t.category)?.query : undefined;
   const fromType = own && hasPicture(own) ? own : undefined;
-  const pic = t.selector ? `@${t.selector}` : (t.where ?? fromType);
+  const pic = t.selector ? `@${t.selector}` : fromType;
   if (pic && hasPicture(pic)) {
-    const rest = t.selector
-      ? undefined
-      : fromType
-        ? t.text !== undefined
-          ? formatDescription({
-              ...t,
-              category: undefined,
-              where: undefined,
-              ordinal: undefined,
-              every: false,
-            })
-          : undefined
-        : formatDescription({ ...t, where: undefined, ordinal: undefined, every: false });
-    const q = rest && (t.category || t.text !== undefined) ? `${rest} AND (${pic})` : pic;
+    const rest =
+      fromType && t.text !== undefined
+        ? formatDescription({ ...t, category: undefined, ordinal: undefined, every: false })
+        : undefined;
+    const q = rest ? `${rest} AND (${pic})` : pic;
     return { q, ordinal: t.every ? undefined : t.ordinal };
   }
   // On a desktop the ordinal counts the drawn boxes in reading order, so it is kept apart

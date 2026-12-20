@@ -8,6 +8,11 @@
 //  5. A shared utility (a module with "shared" in modules.json) is the one place its job is done:
 //     no other module writes its own copy (each of its "copies" is a piece of code that does that
 //     job by hand). `sharedUtilitiesPage` lists the shared utilities (docs/reference/shared-utilities.md).
+//  6. One reader: the grammar module (`backbone`) is the only reader of a sentence or a thing. A
+//     function anywhere else that takes a text and gives back a reading (the backbone's own, or one
+//     bound for running: a description, an operand, a thing, a check, a plan, a target) takes it from
+//     the grammar: it calls the backbone's reader, or a function that does, or the reader the grammar
+//     hands in (`thingReader`), and what is handed in is such a function.
 // Test files (*.test.ts, *.e2e.ts) follow rule 1 only.
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve, sep } from 'node:path';
@@ -113,7 +118,69 @@ export function checkBoundaries(srcDir: string): string[] {
         problems.push(`${where}: library module imports workbench module "${to}"`);
     }
   }
+  problems.push(...secondReaders(srcDir));
   return problems;
+}
+
+/** The module that reads: the grammar. Its reader's names, as the module exports them. */
+const GRAMMAR = 'backbone';
+const GRAMMAR_READERS = ['read', 'readAs', 'readThing'];
+/** What a reading is called, read or bound: a function from text to one of these is a reader. */
+const READING = /\b(Reading|ReadingNode|Description|Operand|Thing|Check|Plan|Target)\b/;
+/** The slot through which the grammar's reader reaches a module below the grammar's binder. */
+const HANDED = ['thingReader'];
+
+/**
+ * Rule 6: every function from text to a reading, outside the grammar module, with what it calls.
+ * A function is grounded when its body calls the grammar's reader or a grounded function; the rest
+ * are second readers.
+ */
+function secondReaders(srcDir: string): string[] {
+  const found: { file: string; name: string; body: string }[] = [];
+  const handedIn: { file: string; name: string }[] = [];
+  const decl =
+    /^[ \t]*(?:export\s+)?(?:async\s+)?function\s+(\w+)\s*(?:<[^>]*>)?\(([^)]*)\)\s*:\s*([^{]+)\{|^[ \t]*(?:export\s+)?const\s+(\w+)\s*=\s*(?:async\s*)?\(([^)]*)\)\s*:\s*([^=]+)=>/gm;
+  for (const file of walk(srcDir)) {
+    if (!file.endsWith('.ts') || /\.(test|e2e)\.ts$/.test(file)) continue;
+    if (owner(srcDir, file) === GRAMMAR) continue;
+    const text = readFileSync(file, 'utf8');
+    for (const m of text.matchAll(decl)) {
+      const name = m[1] ?? m[4];
+      const params = m[2] ?? m[5];
+      const returns = m[3] ?? m[6];
+      if (!/^\s*\w+\??\s*:\s*string\b/.test(params) || !READING.test(returns)) continue;
+      // The body: up to the next declaration that starts a line.
+      const start = (m.index ?? 0) + m[0].length;
+      const next = /\n(?:export |function |const |async function |\/\*\*|\/\/ -)/.exec(text.slice(start));
+      found.push({ file, name, body: text.slice(start, next ? start + next.index : undefined) });
+    }
+    for (const m of text.matchAll(/\buse(\w*)Reader\(\s*(\w+)\s*\)/g)) handedIn.push({ file, name: m[2] });
+  }
+  const calls = (body: string, names: string[]) => names.some((n) => new RegExp(`\\b${n}\\s*\\(`).test(body));
+  const grounded = new Set<string>();
+  let more = true;
+  while (more) {
+    more = false;
+    for (const f of found)
+      if (!grounded.has(f.name) && calls(f.body, [...GRAMMAR_READERS, ...HANDED, ...grounded])) {
+        grounded.add(f.name);
+        more = true;
+      }
+  }
+  return [
+    ...found
+      .filter((f) => !grounded.has(f.name))
+      .map(
+        (f) =>
+          `${relative(srcDir, f.file)}: ${f.name} reads a text into a reading without the grammar; read it with ${GRAMMAR}/index.ts (${GRAMMAR_READERS.join(', ')})`,
+      ),
+    ...handedIn
+      .filter((h) => !grounded.has(h.name))
+      .map(
+        (h) =>
+          `${relative(srcDir, h.file)}: hands in ${h.name} as the reader of a thing, which does not read with ${GRAMMAR}/index.ts`,
+      ),
+  ];
 }
 
 /** The shared utilities page, from modules.json and each module's public names. */

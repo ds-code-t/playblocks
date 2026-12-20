@@ -47,7 +47,7 @@ test('UI Automation tree converts into canonical markup', () => {
   const editor = queryOne(snap, 'the "Text Editor" Textbox');
   assert.equal(snap.node(editor.ref).value, '');
   assert.equal(queryOne(snap, 'css=[automationid="15"]').ref, editor.ref);
-  assert.equal(queryOne(snap, 'the "File" Menu item').level, 'visible');
+  assert.equal(queryOne(snap, 'the "File" Menu Item').level, 'visible');
   assert.equal(c.refs.get(close.ref), '42.1.1.3');
 });
 
@@ -61,8 +61,8 @@ test('levels and reveal on desktop markup: collapsed items, scrolled lists, disa
   assert.deepEqual(queryOne(s, 'the "Device 15" Option').reveal, [
     { action: 'scroll', target: devices.ref, dx: 0, dy: 300 },
   ]);
-  const docs = queryOne(s, 'the "Documents" Tree item');
-  assert.deepEqual(queryOne(s, 'the "Reports" Tree item').reveal, [{ action: 'expand', target: docs.ref }]);
+  const docs = queryOne(s, 'the "Documents" Tree Item');
+  assert.deepEqual(queryOne(s, 'the "Reports" Tree Item').reveal, [{ action: 'expand', target: docs.ref }]);
   assert.ok(s.node(queryOne(s, 'the "Apply" Button').ref).states.includes('disabled'));
   assert.equal(query(s, 'the enabled "Apply" Button').length, 0);
   assert.ok(s.node(queryOne(s, 'the unchecked "Dark mode" Checkbox').ref));
@@ -142,7 +142,7 @@ test('a renamed desktop element is the same live element (its runtime id)', () =
     html: m2.html,
   });
   const m1 = uiaToMarkup(a);
-  const file = queryOne(s1, 'the "File" Menu item');
+  const file = queryOne(s1, 'the "File" Menu Item');
   // Renamed, its AutomationId gone: the same live element (its runtime id) is still it.
   const r = replay(s2, identityOf(s1, file.ref, { live: m1.refs.get(file.ref) }), {
     liveOf: (ref) => m2.refs.get(ref),
@@ -180,9 +180,9 @@ test('actions use real input at element centers; fill uses the Value pattern', a
   await assert.rejects(d.act(editor, { name: 'type' }), /needs the text/);
   const after = new Snapshot(await d.snapshot());
   assert.equal(after.node(queryOne(after, 'the "Text Editor" Textbox').ref).value, 'hello');
-  await d.act(queryOne(after, 'the "File" Menu item').ref, { name: 'click' });
+  await d.act(queryOne(after, 'the "File" Menu Item').ref, { name: 'click' });
   const menu = new Snapshot(await d.snapshot());
-  assert.equal(queryOne(menu, 'the "Exit" Menu item').level, 'visible');
+  assert.equal(queryOne(menu, 'the "Exit" Menu Item').level, 'visible');
   await d.act(queryOne(menu, 'the "Text Editor" Textbox').ref, { name: 'fill', text: 'x' });
   assert.deepEqual(b.calls.at(-1), { fn: 'setValue', args: ['42.1.3', 'x'] });
   await d.act('page', { name: 'press', key: 'Control+S' });
@@ -237,9 +237,9 @@ test('the same agent operations work on a desktop session (recorded Notepad)', a
   const typed = await run('act', { action: 'type', target: 'the "Text Editor" Textbox', text: 'hello' });
   assert.ok(typed.ok, JSON.stringify(typed.err));
   assert.deepEqual(b.calls.at(-1), { fn: 'type', args: ['hello'] });
-  const menu = await run('act', { action: 'click', target: 'the "File" Menu item' });
+  const menu = await run('act', { action: 'click', target: 'the "File" Menu Item' });
   assert.ok(menu.ok, JSON.stringify(menu.err));
-  assert.equal((await run('find', { q: 'the "Exit" Menu item' })).items?.length, 1);
+  assert.equal((await run('find', { q: 'the "Exit" Menu Item' })).items?.length, 1);
   assert.equal(
     (await run('act', { action: 'fill', target: 'the "Text Editor" Textbox', text: 'x' })).err?.code,
     'E_TIER',
@@ -738,7 +738,7 @@ test('real dumps (composite corpus): classic combo box value, label colons, nowh
   assert.equal(queryOne(gedit, 'the "Save" Button').level, 'visible', 'the copy laid out nowhere is hidden');
   const notepad = load('desktop-notepad.uia.json');
   assert.match(notepad.reduced ?? '', /looks reduced/);
-  assert.throws(() => queryOne(notepad, 'the "File" Menu item'), /looks reduced/);
+  assert.throws(() => queryOne(notepad, 'the "File" Menu Item'), /looks reduced/);
 });
 
 test('helper cuts reach the snapshot as cut marks (C3)', () => {
@@ -867,7 +867,7 @@ test('a Windows Forms grid: Custom rows and cells read as rows and cells named b
 test('mouse paths on the desktop: horizontally first moves along the row, then down', async () => {
   const { b, d } = await driver('notepad.uia.json');
   const snap = new Snapshot(await d.snapshot());
-  const file = queryOne(snap, 'the "File" Menu item').ref;
+  const file = queryOne(snap, 'the "File" Menu Item').ref;
   const editor = queryOne(snap, 'the "Text Editor" Textbox').ref;
   await d.act(file, { name: 'hover' });
   const at = b.calls.at(-1)!.args as number[];
@@ -886,7 +886,7 @@ test('mouse paths on the desktop: horizontally first moves along the row, then d
 test('mouse paths on the desktop follow the page rule: straight by default, a drag takes the named corner', async () => {
   const { b, d } = await driver('notepad.uia.json');
   const snap = new Snapshot(await d.snapshot());
-  const file = queryOne(snap, 'the "File" Menu item').ref;
+  const file = queryOne(snap, 'the "File" Menu Item').ref;
   const editor = queryOne(snap, 'the "Text Editor" Textbox').ref;
   // No path named: straight, one move, never row or column first.
   await d.act(file, { name: 'click' });

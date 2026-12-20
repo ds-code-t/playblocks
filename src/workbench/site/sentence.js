@@ -289,32 +289,35 @@ window.pbSentence = (() => {
   const claimOptions = () => claims().map(([w]) => w);
   for (const kind of Object.keys(HUE)) B.Blocks[`sb_${kind}`] = phraseDef(kind);
 
+  /** The quotes the grammar reads (a text, then any other value), as the program serves them. */
+  const quotes = () => schema().quotes || [];
+  /** The quote a written value stands in, and its words; undefined when it stands in none. */
+  const unquote = (s) => {
+    const q = quotes().find((x) => s.length >= 2 && s.startsWith(x) && s.endsWith(x));
+    return q === undefined ? undefined : { q, inner: s.slice(q.length, s.length - q.length) };
+  };
   /**
    * Words written in quotes (a thing's name): shown and edited without the quotes, kept with them.
    * Typing your own quotes keeps them as typed.
    */
-  const QUOTED = /^(["'\u201c])([\s\S]*)(["'\u201d])$/;
   class WordsField extends B.FieldTextInput {
     getText_() {
-      return String(this.getValue() ?? '').replace(QUOTED, '$2');
+      const v = String(this.getValue() ?? '');
+      return unquote(v)?.inner ?? v;
     }
     getEditorText_(value) {
-      return String(value ?? '').replace(QUOTED, '$2');
+      const v = String(value ?? '');
+      return unquote(v)?.inner ?? v;
     }
     getValueFromEditorText_(text) {
       const t = String(text ?? '');
-      if (QUOTED.test(t)) return t;
-      const m = QUOTED.exec(String(this.getValue() ?? ''));
-      return m ? `${m[1]}${t}${m[3]}` : `"${t}"`;
+      if (unquote(t)) return t;
+      const q = unquote(String(this.getValue() ?? ''))?.q ?? quotes()[0] ?? '';
+      return `${q}${t}${q}`;
     }
   }
 
   // ---- values: text, a number, or references shown as chips (no braces, no quotes) ----
-  const QUOTES = [
-    ['"', '"'],
-    ["'", "'"],
-    ['\u201c', '\u201d'],
-  ];
   // Where references are is the template module's reading (/lib/template/reference.js).
   const R = () => window.pbRef;
   /**
@@ -326,7 +329,8 @@ window.pbSentence = (() => {
     const lone = s === s.trim() ? R()?.onlyReference(s) : undefined;
     if (lone !== undefined && !R().hasReference(lone))
       return { open: '', close: '', segs: [{ t: 'ref', v: lone, raw: lone }] };
-    for (const [o, c] of QUOTES) {
+    for (const o of quotes()) {
+      const c = o;
       if (s.length < 2 || !s.startsWith(o) || !s.endsWith(c)) continue;
       const inner = s.slice(o.length, s.length - c.length);
       if (inner.includes(c) || inner.includes('\\')) return null;

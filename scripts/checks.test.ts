@@ -24,11 +24,12 @@ test('boundary check passes a clean tree', () => {
   assert.deepEqual(checkBoundaries(join(fx, 'boundary-ok')), []);
 });
 
-test('boundary check reports internals, undeclared and library->workbench imports', () => {
+test('boundary check reports internals, undeclared and library->workbench imports, and a second reader', () => {
   const p = checkBoundaries(join(fx, 'boundary-bad'));
   assert.ok(p.some((x) => x.includes('imports internals of "a"')));
   assert.ok(p.some((x) => x.includes('does not declare a dependency on "w"')));
   assert.ok(p.some((x) => x.includes('library module imports workbench module "w"')));
+  assert.ok(p.some((x) => x.includes('readWidget reads a text into a reading without the grammar')));
 });
 
 test('boundary CLI exits non-zero on a violation', () => {

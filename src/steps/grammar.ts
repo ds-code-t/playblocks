@@ -6,12 +6,18 @@
 // writer writes its canonical words, and the Workbench builds its dropdowns from it, so the
 // blocks can only offer what the parser reads.
 import { BROWSER_PROPS } from './browserprops.ts';
-import { type Description, formatDescription, quote, customTagOf } from '../describe/index.ts';
+import {
+  type Description,
+  customTagOf,
+  formatDescription,
+  quote,
+  useThingReader,
+} from '../describe/index.ts';
 import { PbError } from '../registry/index.ts';
 import { isReference, referenceEnd, references } from '../template/index.ts';
 import type { KeysBySystem } from '../driver/index.ts';
 import type { Tense } from './tense.ts';
-import { bindLine } from './bind.ts';
+import { bindLine, describeText } from './bind.ts';
 import { MODE_ADVERB } from './adverbs.ts';
 import { stepEngine } from './core.ts';
 import {
@@ -1121,11 +1127,7 @@ function checkText(a: StepAction): string {
   // More than one element reads as a plural: Buttons are visible, all Buttons have.
   const tg = a.target && !('it' in a.target) && !listOf(a.target) ? (a.target as Description) : undefined;
   const many =
-    !!tg &&
-    (tg.plural ||
-      tg.quantity === 'no' ||
-      (typeof tg.quantity === 'number' && tg.quantity !== 1) ||
-      (tg.every && tg.spelling?.article === 'all'));
+    !!tg && (tg.plural || tg.quantity === 'no' || (typeof tg.quantity === 'number' && tg.quantity !== 1));
   if (many && tg) {
     const head = T(tg);
     if (plural.startsWith(head))
@@ -1243,7 +1245,6 @@ export function underTheHood(a: StepAction): string | undefined {
       if (d.selector) return `the named selector @${d.selector}`;
       if (d.custom)
         return `the unknown type "${d.category}" through Custom * (tried as the <${customTagOf(d.category!)}> tag)`;
-      if (d.where) return `the page query "${d.where}"`;
     }
   }
   return undefined;
@@ -1595,6 +1596,12 @@ export function writeAction(a: StepAction): string {
 export function parseSentence(sentence: string): Plan {
   return bindLine(sentence, stepEngine());
 }
+
+/** A description in words, read as a step's slot reads it, in the grammar in force: the one way in. */
+export function describeInForce(text: string): Description {
+  return describeText(text, stepEngine());
+}
+useThingReader(describeInForce);
 
 // ---------- what the Workbench builds its blocks from ----------
 

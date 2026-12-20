@@ -56,7 +56,8 @@ export {
 } from './profiles.ts';
 export { countMarkers, PACKS, packsOn, SEVERITY_SHAPES } from './packs.ts';
 export { FLUENT_SEVERITY_SHAPES } from './fluentshapes.ts';
-export { type Description, formatDescription, parseDescription, quote } from './parse.ts';
+export { type Description, formatDescription, quote } from './description.ts';
+export { thingReader, useThingReader } from './reader.ts';
 export { hasLineBreak, type MatchMode, namePattern, normalizeText, textMatches } from './match.ts';
 export { STATE_TABLE, stateAskedOf, stateRow } from './states.ts';
 export { chooseAgain, type Signature } from './refind.ts';

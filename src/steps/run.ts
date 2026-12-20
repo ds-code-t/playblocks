@@ -81,7 +81,7 @@ import {
   setActiveBranch,
   treeList,
   treeValue,
-  parseDescription,
+  thingReader,
 } from '../describe/index.ts';
 import { networkRootCause } from '../config/index.ts';
 import {
@@ -557,7 +557,7 @@ async function wordsRoute(loc: Locator, t: Description, mode: StepMode): Promise
 function candidates(root: Root, d: Description, mode: StepMode): Locator {
   if (d.selector) {
     const loc = compileQuery(root as Page, `@${d.selector}`, (r, dd) => candidates(r, dd, mode));
-    return d.where ? loc.and(compileQuery(root as Page, d.where, (r, dd) => candidates(r, dd, mode))) : loc;
+    return loc;
   }
   if (isFrame(d)) {
     const all = root.locator('iframe, frame');
@@ -576,8 +576,6 @@ function candidates(root: Root, d: Description, mode: StepMode): Locator {
       ? byAttr.or(root.locator(`pb=${JSON.stringify({ op: 'operand', o: { k: 'words', q: wq } })}`))
       : byAttr;
   }
-  if (!d.category && d.text === undefined && d.where)
-    return compileQuery(root as Page, d.where, (r, dd) => candidates(r, dd, mode)).locator(NOT_OVERLAY);
   const cat = d.category ? categoryOf(d, holdsNow) : undefined;
   if (d.category && !cat) throw new PbError('E_INPUT', `unknown element category "${d.category}"`);
   // What a comparison word reads: what the element holds. Text that is not
@@ -585,9 +583,7 @@ function candidates(root: Root, d: Description, mode: StepMode): Locator {
   // with). On a type whose elements hold a value of their own (a Textbox, a Dropdown) it is compared
   // with what is typed or chosen, and only the name in front of the type and "labelled" read the
   // label. On any other type what an element holds is its text, found as before.
-  // "with the text "Ann"" is the element's own text, exactly: the same reading.
-  const ownText = d.spelling?.textWord === 'with the text';
-  if (d.text !== undefined && (!d.exact || ownText) && !d.byName && namedApart(cat)) {
+  if (d.text !== undefined && !d.exact && !d.byName && namedApart(cat)) {
     const pattern = nameMatcher(d.text, d.exact, d);
     return candidates(
       root,
@@ -605,7 +601,6 @@ function candidates(root: Root, d: Description, mode: StepMode): Locator {
     const own = categoryQueryOf(cat!);
     const q = slot.replace(/\$words/g, words);
     let l = compileQuery(root, own ? `(${own}) AND (${q})` : q, (r, dd) => candidates(r, dd, mode));
-    if (d.where) l = l.and(compileQuery(root as Page, d.where, (r, dd) => candidates(r, dd, mode)));
     return l.locator(NOT_OVERLAY);
   }
   const hiddenToo = mode === 'full' || seeksHidden(d);
@@ -748,7 +743,6 @@ function candidates(root: Root, d: Description, mode: StepMode): Locator {
       loc = loc.filter({ visible: (word === 'visible' || word === 'displayed') !== denied });
     else if (word !== 'present') throw noWayToTell(word);
   }
-  if (d.where) loc = loc.and(compileQuery(root as Page, d.where, (r, dd) => candidates(r, dd, mode)));
   return loc.locator(NOT_OVERLAY);
 }
 
@@ -851,25 +845,8 @@ export async function locate(
   if (d.group !== undefined)
     throw new PbError('E_INPUT', 'a group is never found by itself: say what is in it', {
       possibleCause:
-        'this may be because a group is only a context for what is in it (every Row in the 2nd group)',
+        'this may be because a group is only a context for what is in it (every Row in the 2nd Group)',
     });
-  // "the first Cell with the text "Ann"" counts first, then filters: the first
-  // Cell, if its text is Ann. "the first "Ann" Cell" filters first.
-  if (d.spelling?.textWord === 'with the text' && d.ordinal !== undefined && d.text !== undefined) {
-    const counted = await locate(
-      page,
-      { ...d, text: undefined, exact: true, spelling: undefined },
-      mode,
-      start,
-    );
-    const named = await locate(
-      page,
-      { ...d, ordinal: undefined, spelling: undefined, context: d.context.filter((c) => c.rel === 'in') },
-      mode,
-      start,
-    );
-    return counted.and(named);
-  }
   // A column given as context ("in the "Price" Column"): the elements in that column's band.
   const colCtx = d.context.find(
     (x) => x.rel === 'in' && !!x.target.category && categoryWord(x.target.category)?.own === 'column',
@@ -1026,7 +1003,7 @@ async function holding(
   start: Root,
 ): Promise<Locator> {
   const nothing = base.and(base.locator('xpath=self::*[false()]'));
-  if (inner.ordinal === undefined && !inner.context.length && inner.spelling?.textWord !== 'with the text') {
+  if (inner.ordinal === undefined && !inner.context.length) {
     const relative = isFrameLocator(start) ? start : page;
     return base.filter({ has: candidates(relative, { ...inner, every: false }, mode) });
   }
@@ -1590,18 +1567,9 @@ function namedTarget(t?: Target): { $named: string; via: 'live' | 'query' } | un
   return { $named: m[1], via: (m[2] as 'live' | 'query' | undefined) ?? 'live' };
 }
 
-/** A description read back from its text (a named element's stored description). */
+/** A description read back from its text (a named element's stored description), as a step reads it. */
 function readTarget(desc: string): Target {
-  // A description is read by the grammar; one stored in the describe module's own words (a named
-  // element saved before) is read by that module (the grammar core keeps the two apart).
-  let a: StepAction | undefined;
-  try {
-    a = parseSentence(`click ${desc}`).actions[0];
-  } catch {
-    return parseDescription(desc);
-  }
-  if (a?.target) return a.target;
-  throw new PbError('E_INPUT', `cannot read the description "${desc}"`);
+  return thingReader()(desc);
 }
 
 /** The short "no action" label: the step ran on nothing, so nothing was done. */
@@ -1940,7 +1908,7 @@ async function find(t: Target, ctx: RunCtx, mode = ctx.mode): Promise<Locator> {
   }
   // A project type whose query is a picture (`paint~`, `image=`) is found on a snapshot.
   // The page query compiler reads that operand as an element type, which it is not.
-  if (t.category && !t.where && !t.selector) {
+  if (t.category && !t.selector) {
     const pictured = getCategory(t.category);
     if (pictured?.query && hasPicture(pictured.query)) {
       const loc = await locatePicture(ctx.page, pictured.query, mode === 'full' ? 'full' : 'human');
@@ -1950,13 +1918,9 @@ async function find(t: Target, ctx: RunCtx, mode = ctx.mode): Promise<Locator> {
     }
   }
   // Picture operands (image=, paint~) run on a snapshot and walk back to an ordinary locator.
-  const pic = t.selector ? `@${t.selector}` : t.where;
+  const pic = t.selector ? `@${t.selector}` : undefined;
   if (pic && hasPicture(pic)) {
-    const rest = t.selector
-      ? undefined
-      : formatDescription({ ...t, where: undefined, ordinal: undefined, every: false });
-    const q = rest && (t.category || t.text !== undefined) ? `${rest} AND (${pic})` : pic;
-    const loc = await locatePicture(ctx.page, q, mode);
+    const loc = await locatePicture(ctx.page, pic, mode);
     if (t.ordinal === undefined || t.every) return loc;
     return t.ordinal === -1 ? loc.last() : loc.nth(t.ordinal - 1);
   }
@@ -2000,7 +1964,7 @@ async function find(t: Target, ctx: RunCtx, mode = ctx.mode): Promise<Locator> {
   }
   // Frames: every type looks everywhere unless a Main Area is defined.
   // Nothing found the ordinary way: what sits in closed shadow roots, through DevTools (Chromium).
-  if (!t.selector && !t.where && typeof ctx.page?.context === 'function' && n === 0) {
+  if (!t.selector && typeof ctx.page?.context === 'function' && n === 0) {
     const closed = await findInClosed(ctx.page, t, mode).catch(() => undefined);
     if (closed) {
       if (t.ordinal !== undefined && !t.every)

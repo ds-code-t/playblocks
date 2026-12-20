@@ -675,7 +675,6 @@ Templates tested: 106 of 149. Words tested: 208 of 436. Operations tested: 390 o
 | `delta.status` |  |  | 1 |  |
 | `demo` | 5 | 2 | 9 |  |
 | `describe.categories` |  |  | 1 |  |
-| `describe.parse` |  |  | 1 |  |
 | `desktop.scan` |  |  | 1 |  |
 | `device` | 1 | 2 | 5 |  |
 | `diagnose` |  |  | 1 |  |

@@ -3,6 +3,8 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { applyOverrides, outline, queryOne, Snapshot, type SnapshotFile } from './index.ts';
+// A description in words is read by the project's grammar, which the steps module hands in.
+import '../steps/index.ts';
 
 test('overrides correct a bad tree and add what it lacks, marked as overrides (C12)', () => {
   const file: SnapshotFile = {

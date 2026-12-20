@@ -77,7 +77,7 @@ const WORD_KEYS = new Set([
   'join',
   'adverb',
 ]);
-const valueLike = (s: string) => /^["'“{@/#]|^-?\d/.test(s);
+const valueLike = (s: string) => /^["'{@/#]|^-?\d/.test(s);
 
 const kindOf = (n: N): PhraseKind => {
   const b = base(n);

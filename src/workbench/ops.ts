@@ -58,7 +58,7 @@ import {
   categoryNames,
   type Description,
   formatDescription,
-  parseDescription,
+  thingReader,
   typeDefinition,
 } from '../describe/index.ts';
 import { RESULTS_DIR, type RunRecord } from '../records/index.ts';
@@ -2541,7 +2541,7 @@ const queryView = defineOp({
   },
   async run(i: { query: string; claim?: string; session?: string }, ctx) {
     const { s, c, m } = await sessionWithOverlay(ctx, i.session);
-    const d = parseDescription(i.query);
+    const d = thingReader()(i.query);
     const items: PlaceInput[] = [];
     const scopes = (x: Description) => {
       for (const k of x.context) {

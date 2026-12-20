@@ -15,6 +15,8 @@ import { atspiToUia } from '../src/driver-linux/index.ts';
 import { axToUia } from '../src/driver-mac/index.ts';
 import { uiaToMarkup } from '../src/driver-windows/index.ts';
 import { identityOf, query, replay, Snapshot, type SnapshotFile } from '../src/snapshot/index.ts';
+// A description in words is read by the project's grammar, which the steps module hands in.
+import '../src/steps/index.ts';
 
 const root = resolve(import.meta.dirname, '..');
 const CORPUS = join(root, 'src/snapshot/corpus');

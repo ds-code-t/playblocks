@@ -52,7 +52,7 @@ All six are still open. What this audit adds to each:
 - `VERBS`: 44 rows of words, slots, drivers and an example. Of its 56 words, 20 are not verbs of the grammar: seven are refused outright (`click on`, `double click`, `right click`, `reload`, `refresh the page`, `wait up to`, `set the browser's`), the rest are mode words, relations, or a verb with its link word. 40 verbs of the grammar are not in it.
 - `PHRASES`, `VERB_RESULT`, `CHECK_STATES`, `SAVE_TARGETS`, `SYMBOLS`, all served by `phrases.schema`. No page reads `saveTargets` or `symbols`.
 
-Writing a plan back takes three writers and a fourth that corrects them: `formatDescription` (`src/describe/parse.ts`), the tree writer (`src/lexicon/tree.ts`), `writeAction` (`src/steps/grammar.ts`, 347 lines) and `src/steps/write.ts` (905 lines), whose `modern`, `adverbs`, `relatives`, `everyNotAll`, `capitals` and `noTests` rewrite the other three's wording with patterns until the grammar reads it (`where the identifier is …` into `with an identifier equaling …`, `attribute "href"` into `"href" attribute`, a comparing adverb from after the value to before the verb, `parent group` into `Parent of the Group`). Ten comments in `src/steps/bind.ts` say a field is shaped as the reader before the grammar gave it.
+Writing a plan back takes three writers and a fourth that corrects them: `formatDescription` (the describe module), the tree writer (`src/lexicon/tree.ts`), `writeAction` (`src/steps/grammar.ts`, 347 lines) and `src/steps/write.ts` (905 lines), whose `modern`, `adverbs`, `relatives`, `everyNotAll`, `capitals` and `noTests` rewrite the other three's wording with patterns until the grammar reads it (`where the identifier is …` into `with an identifier equaling …`, `attribute "href"` into `"href" attribute`, a comparing adverb from after the value to before the verb, `parent group` into `Parent of the Group`). Ten comments in `src/steps/bind.ts` say a field is shaped as the reader before the grammar gave it.
 
 Around the plan, the runner keeps facts about words as 15 name lists: `INPUT_VERBS`, `ELEMENT_VERBS`, `GESTURE_VERBS`, `VALUE_VERBS`, `TEXT_VERBS`, `PAGE_VERBS`, `PRESENCE_CHECKS`, `OUTCOME_STATE` and one unnamed list in `src/steps/run.ts`; `SHOWN_STATES` in `src/steps/predicate.ts`; four in `src/steps/bind.ts` (two of value states, the log words, the run words); `VALUE_VERBS` in `src/workbench/makeinto.ts`. A project's own verb (principle 22) can be in none of them.
 
@@ -76,11 +76,11 @@ And 37 patterns in 13 files name the grammar's words themselves, 12 of them in t
 | --- | --- | --- |
 | `CHECK_STATES` | `src/steps/grammar.ts` | 33: four the grammar refuses, 12 missing |
 | `STATE_SLOTS` (what a type may define or accept) | `src/describe/states.ts` | 28: 13 missing |
-| `STATES` and `OPPOSITE` (the describe reader) | `src/describe/parse.ts` | 28: 13 missing; 9 opposites |
+| `STATES` and `OPPOSITE` (the describe reader) | the describe reader | 28: 13 missing; 9 opposites |
 | `NEW_STATES` (how a state shows, as a table) | `src/describe/states.ts` | 13, with the other words `in error`, `not required`, `has a value` |
 | a type's `accepts.states` | each type | no shipped type has one |
 
-How a state is detected is written four times: a switch in `src/steps/run.ts` (from line 2880) for the live page, a switch in `src/steps/pagequery.ts:333` for the in-page filter, `statesOf` in `src/snapshot/roles.ts` for a snapshot (it also gives `open`, `closed` and `readonly`, which are no words of the grammar), and the table for the 13. Which roles show `unchecked` or `collapsed` is a rule of its own in `src/snapshot/outline.ts:129`. The key of `read-only` under the hood is `readonly` (`src/describe/parse.ts:271`, `src/steps/lexrun.ts:164`).
+How a state is detected is written four times: a switch in `src/steps/run.ts` (from line 2880) for the live page, a switch in `src/steps/pagequery.ts:333` for the in-page filter, `statesOf` in `src/snapshot/roles.ts` for a snapshot (it also gives `open`, `closed` and `readonly`, which are no words of the grammar), and the table for the 13. Which roles show `unchecked` or `collapsed` is a rule of its own in `src/snapshot/outline.ts:129`. The key of `read-only` under the hood is `readonly` (the describe reader, `src/steps/lexrun.ts:164`).
 
 **The master.** The grammar's state words say that a state exists, what it is, its opposite and the tag it needs. One table says how each shows, for all 41: the table `src/describe/states.ts` has for 13, grown to all, with a row's page selector, in-page check and snapshot rule.
 
@@ -181,7 +181,7 @@ Dan, 2026-12-17 21:45: a cleanup of all such leftovers. "Refused" means the gram
 
 | Form | Who still reads or writes it | Where it goes |
 | --- | --- | --- |
-| The joined variant (`searchable_Dropdown`) | the grammar's own engine (`src/backbone/engine.ts:243`), `src/steps/bind.ts:750`, `src/steps/lexrun.ts:104`, the describe reader and writer (`src/describe/parse.ts:309` and `:432`), the upgrade check's pattern (`src/steps/upgrade.ts:120`); comments in `src/describe/categories.ts` and `src/snapshot/wordsfirst.ts`; tests in `src/steps/core.test.ts`, `src/steps/pagetypes.e2e.ts` and `src/steps/upgrade.test.ts` | deleted in all six places; it still reads and binds today, the engine included |
+| The joined variant (`searchable_Dropdown`) | the grammar's own engine (`src/backbone/engine.ts:243`), `src/steps/bind.ts:750`, `src/steps/lexrun.ts:104`, the describe reader and writer, the upgrade check's pattern (`src/steps/upgrade.ts:120`); comments in `src/describe/categories.ts` and `src/snapshot/wordsfirst.ts`; tests in `src/steps/core.test.ts`, `src/steps/pagetypes.e2e.ts` and `src/steps/upgrade.test.ts` | deleted in all six places; it still reads and binds today, the engine included |
 | `second` … `tenth` (refused) | the describe reader (`ORDINAL_WORDS`) | with the fold: `2nd` |
 | `all Buttons`, `exactly 2 Buttons` in an action (refused) | the describe reader; `everyNotAll` in the writer undoes the first | with the fold |
 | `inside`, `within`, `next to`, `under`, `following`, `preceding` (refused) | the describe reader (`REL_WORDS`); the writer's patterns name `under` | with the fold |

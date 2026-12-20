@@ -294,7 +294,7 @@
           }
         },
         {
-          "q": "the \"Documents\" Tree item",
+          "q": "the \"Documents\" Tree Item",
           "expect": {
             "role": "treeitem",
             "name": "Documents"
@@ -406,7 +406,7 @@
       "format": "uia",
       "queries": [
         {
-          "q": "the \"File\" Menu item",
+          "q": "the \"File\" Menu Item",
           "expect": {
             "role": "menuitem",
             "name": "File"

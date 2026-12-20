@@ -2,7 +2,7 @@
 // dashboard.query (lean run list), xref (everything that touched an element), and overlap
 // (runs that ran at the same time and failed the same way).
 import { join } from 'node:path';
-import { parseDescription } from '../describe/index.ts';
+import { thingReader } from '../describe/index.ts';
 import { resultsDir } from '../record-tools/index.ts';
 import { defineOp, type OpContext, PbError } from '../registry/index.ts';
 
@@ -122,7 +122,7 @@ function elementQuery(q: string): { cat?: string; name?: string } {
   const role = /^([a-z ]+)=(.+)$/i.exec(q);
   if (role) return { cat: role[1].trim().toLowerCase(), name: role[2].trim().toLowerCase() };
   try {
-    const d = parseDescription(q);
+    const d = thingReader()(q);
     if (d.text !== undefined || d.category)
       return { cat: d.category?.toLowerCase(), name: d.text?.toLowerCase() };
   } catch {}

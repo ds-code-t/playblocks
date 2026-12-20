@@ -105,14 +105,14 @@ test('a drawn glyph tells severity; colour decides it only once something else s
   void sev;
   const idOf = async (d: string) => {
     const { locate } = await import('./run.ts');
-    const { parseDescription } = await import('../describe/index.ts');
-    const loc = (await locate(page, parseDescription(d), 'human')).first();
+    const { describeInForce } = await import('./grammar.ts');
+    const loc = (await locate(page, describeInForce(d), 'human')).first();
     return (await loc.getAttribute('id', { timeout: 2000 }).catch(() => null)) ?? '(none)';
   };
-  assert.equal(await idOf('the Warning banner'), 'm1');
-  assert.equal(await idOf('the Success banner'), 'g1');
-  assert.equal(await idOf('the Error banner'), 'r1');
-  assert.equal(await idOf('the "Check the date" Warning banner'), 'f1');
+  assert.equal(await idOf('the Warning Banner'), 'm1');
+  assert.equal(await idOf('the Success Banner'), 'g1');
+  assert.equal(await idOf('the Error Banner'), 'r1');
+  assert.equal(await idOf('the "Check the date" Warning Banner'), 'f1');
   // Colour alone never makes a status message: the red paragraph is no banner.
-  assert.notEqual(await idOf('the "Red words in a plain paragraph" Error banner'), 'plain');
+  assert.notEqual(await idOf('the "Red words in a plain paragraph" Error Banner'), 'plain');
 });

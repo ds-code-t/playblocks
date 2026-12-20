@@ -8,7 +8,8 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { type Browser, chromium, firefox, type Page } from '@playwright/test';
 import { detectBrowsers } from '../config/index.ts';
-import { parseDescription, registerCategory, unregisterCategory } from '../describe/index.ts';
+import { registerCategory, unregisterCategory } from '../describe/index.ts';
+import { describeInForce } from './grammar.ts';
 import { ensurePacks } from './packs.ts';
 import { registerEngine } from './pagequery.ts';
 import { locate, runSentence } from './run.ts';
@@ -59,7 +60,7 @@ async function launch(which: 'chromium' | 'firefox'): Promise<Browser> {
 }
 
 async function idOf(page: Page, d: string, mode: 'human' | 'full' = 'human'): Promise<string> {
-  const loc = (await locate(page, parseDescription(d), mode)).first();
+  const loc = (await locate(page, describeInForce(d), mode)).first();
   return (await loc.getAttribute('id', { timeout: 3000 }).catch(() => null)) ?? '(none)';
 }
 
@@ -87,7 +88,7 @@ for (const which of ['chromium', 'firefox'] as const) {
       true,
     );
     const field = (
-      await locate(page, parseDescription('the "Amount" Field in the Row containing "Bob"'))
+      await locate(page, describeInForce('the "Amount" Field in the Row containing "Bob"'))
     ).first();
     assert.equal(await field.textContent(), '7.50');
     // With no Main Area defined a step looks everywhere, frames included.
@@ -128,12 +129,12 @@ for (const which of ['chromium', 'firefox'] as const) {
     await page.setContent(CATALOG);
     // Buttons named by their look: glyph, icon-font ligature, sprite symbol, then the picture.
     assert.equal(await idOf(page, 'the Hamburger Button'), 'hb');
-    assert.equal(await idOf(page, 'the More button'), 'kebab');
+    assert.equal(await idOf(page, 'the More Button'), 'kebab');
     assert.equal(await idOf(page, 'the Kebab'), 'kebab');
-    assert.equal(await idOf(page, 'the Close button'), 'x');
-    assert.equal(await idOf(page, 'the Settings button'), 'gear', 'the picture match, last resort');
+    assert.equal(await idOf(page, 'the Close Button'), 'x');
+    assert.equal(await idOf(page, 'the Settings Button'), 'gear', 'the picture match, last resort');
     // Linked names: a tab names its panel; a frame inside a tab panel takes the tab's name.
-    assert.equal(await idOf(page, 'the "Billing" Tab panel'), 'p2');
+    assert.equal(await idOf(page, 'the "Billing" Tab Panel'), 'p2');
     assert.equal(await idOf(page, 'the "Billing" Frame'), 'billing-frame');
     // Names inside attributes, cleaned: pyWorkArea is "work area" (platform prefix dropped).
     assert.equal(await idOf(page, 'the "work area" Frame'), 'pyWorkArea');
@@ -141,8 +142,8 @@ for (const which of ['chromium', 'firefox'] as const) {
     assert.equal(await idOf(page, 'the "Totals" Section containing the "42" Text'), 'totals');
     assert.equal(await idOf(page, 'the "Totals" Section containing the "43" Text'), '(none)');
     // Severity: one rule, strongest clue first; colour never alone.
-    assert.equal(await idOf(page, 'the Error banner'), 'ban-err');
-    assert.equal(await idOf(page, 'the Info banner'), 'ban-info');
+    assert.equal(await idOf(page, 'the Error Banner'), 'ban-err');
+    assert.equal(await idOf(page, 'the Info Banner'), 'ban-info');
     assert.equal(await idOf(page, 'the "Copied" Toast'), 'toast');
     assert.equal(await idOf(page, 'the "New" Badge'), 'badge');
     // Rows: a numbered column names its rows; otherwise a row is its whole text.
@@ -154,7 +155,7 @@ for (const which of ['chromium', 'firefox'] as const) {
     // Header cells are their own types: Cell is a value cell only.
     assert.equal(await idOf(page, 'the "Qty" Cell in the "1" Row'), 'q1');
     assert.equal(
-      await (await locate(page, parseDescription('the "Qty" Column header'))).first().textContent(),
+      await (await locate(page, describeInForce('the "Qty" Column Header'))).first().textContent(),
       'Qty',
     );
     // The predicate words.
@@ -163,13 +164,13 @@ for (const which of ['chromium', 'firefox'] as const) {
     await runSentence(page, 'ensure the "Hidden words" Text is invisible', { timeout: 500 });
     await assert.rejects(runSentence(page, 'ensure the "Gone" Text is invisible', { timeout: 500 }));
     await runSentence(page, 'ensure the "One" Link is displayed', { timeout: 500 });
-    assert.equal(await (await locate(page, parseDescription('the Links that are not displayed'))).count(), 1);
+    assert.equal(await (await locate(page, describeInForce('the Links that are not displayed'))).count(), 1);
     // Platform packs by the page's markers, pinned off and back by the builtInProfiles setting.
     await page.setContent(
       '<div class="alert alert-danger" id="bs">Oops</div><button class="btn">x</button><nav class="navbar"></nav>',
     );
     assert.ok((await ensurePacks(page)).includes('bootstrap'));
-    assert.equal(await idOf(page, 'the Error banner'), 'bs');
+    assert.equal(await idOf(page, 'the Error Banner'), 'bs');
     profile({ builtInProfiles: { bootstrap: 'off' } });
     assert.ok(!(await ensurePacks(page)).includes('bootstrap'));
     profile({ builtInProfiles: { bootstrap: 'auto' } });

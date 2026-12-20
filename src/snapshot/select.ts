@@ -1,5 +1,5 @@
 // The snapshot backend for the select module: runs query operands on a captured tree.
-import { getCategory, parseDescription } from '../describe/index.ts';
+import { getCategory, thingReader } from '../describe/index.ts';
 import { PbError } from '../registry/index.ts';
 import { type Backend, type Cost, operandKind } from '../select/index.ts';
 import { readFileSync } from 'node:fs';
@@ -363,7 +363,7 @@ export function snapshotBackend(snap: Snapshot, opts: BackendOptions = {}): Back
       if (kind !== 'desc')
         throw new PbError('E_INPUT', `a ${operandKind(s).label} operand does not run on a snapshot: ${s}`);
       return {
-        nodes: matchDescription(snap, parseDescription(s), scope, all, mode === 'human'),
+        nodes: matchDescription(snap, thingReader()(s), scope, all, mode === 'human'),
         engine: 'description',
       };
     },

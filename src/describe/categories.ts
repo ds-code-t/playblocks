@@ -19,7 +19,6 @@ import { definitionOf, pluralOf, profilesInForce } from '../lexicon/index.ts';
 import { readFileSync } from 'node:fs';
 import { PbError } from '../registry/index.ts';
 import { CATALOG } from './catalog.ts';
-import { stateRow } from './states.ts';
 import { onBranchChange, treeTypes, treeValue } from './tree.ts';
 
 /** The routes quoted words can take to an element of a type (words first). */
@@ -723,11 +722,6 @@ export function stateShows(
   if (slot) return slot;
   const meant = definitionOf('state', state, { type, variant, profiles: profilesInForce() });
   return meant ? { value: meant.def.shows, from: meant.from } : undefined;
-}
-
-/** Is this word a state: one with a shipped row, or one a profile in force or the project gives a meaning. */
-export function isStateWord(word: string): boolean {
-  return !!stateRow(word) || !!definitionOf('state', word, { profiles: profilesInForce() });
 }
 
 /** The root of the element types: every type is a kind of it. */

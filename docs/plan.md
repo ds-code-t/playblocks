@@ -36,11 +36,9 @@ After the lanes: phase 6, the one runner, by a chat of its own once lane A has f
 
 What phase 0 found and left for the lanes is in `docs/open-items.md` under "Bugs" and "Locked, to build".
 
-## Phase 3b in detail: what Dan locked on 2026-12-17 afternoon
+## Phase 3b in detail: what is left
 
-In `docs/open-items.md` under "Locked, to build": the describe reader's fold (`docs/review/2026-12-17-one-master-audit.md`).
-
-A variant is named in a step like any element type, by its own name (`the "Dark" Toggle`, Toggle a variant of Checkbox); it is accepted wherever its parent is and may only be stricter, and what it does differently lives underneath, in its definition (Dan, 2026-12-17 21:41). A name joined to its type is no word of the grammar.
+The grammar is the one reader of a thing (`readThing`; the guard is rule 6 of `scripts/check-boundaries.ts` and `src/cli/onereading.test.ts`). Left: the describe module, which now holds only the element types, their catalog and the description the runner finds, moves to a module named for what it holds (held call 66), in one commit of moves and import lines.
 
 ## The one-master pass (Dan, 2026-12-17 11:27, principle 25)
 

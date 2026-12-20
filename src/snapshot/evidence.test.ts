@@ -4,6 +4,8 @@ import { evidence, evidenceLine } from './evidence.ts';
 import { mergeRecords } from './merge.ts';
 import { queryOne } from './query.ts';
 import { Snapshot } from './snapshot.ts';
+// A description in words is read by the project's grammar, which the steps module hands in.
+import '../steps/index.ts';
 
 const page = {
   v: 1 as const,

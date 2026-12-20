@@ -3,6 +3,8 @@ import { test } from 'node:test';
 import { graftHost, graftPage } from './graft.ts';
 import { queryOne } from './query.ts';
 import { Snapshot } from './snapshot.ts';
+// A description in words is read by the project's grammar, which the steps module hands in.
+import '../steps/index.ts';
 
 const desktop = {
   v: 1 as const,

@@ -6,6 +6,8 @@ import { gzipSync } from 'node:zlib';
 import { tempDir } from '../../scripts/testkit.ts';
 import { loadSnapshot } from './ops.ts';
 import { queryOne } from './query.ts';
+// A description in words is read by the project's grammar, which the steps module hands in.
+import '../steps/index.ts';
 
 test('a frozen page reads as a snapshot, with the human view when it kept its boxes (deep test)', (t) => {
   const dir = tempDir(t, 'pb-frozen-');

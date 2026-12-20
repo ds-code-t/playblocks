@@ -7,7 +7,15 @@
 // the verb's key (`defineBinder`), without touching the grammar. A verb with no binder has no
 // meaning, and a line that uses it is refused. The plan is made here and nowhere else: a step
 // reaches the runner only as the binding of the backbone's reading.
-import { endAt, type Engine, lookup, type Reading, type ReadingNode, read } from '../backbone/index.ts';
+import {
+  endAt,
+  type Engine,
+  lookup,
+  type Reading,
+  type ReadingNode,
+  read,
+  readThing,
+} from '../backbone/index.ts';
 import { modifierOf, PATH_ADVERBS } from './adverbs.ts';
 import type { Description } from '../describe/index.ts';
 import { getCategory, categoryWord, stateAskedOf } from '../describe/index.ts';
@@ -782,7 +790,12 @@ function describeThing(o: Operand): Description | undefined {
   }
   if (o.pick !== undefined) return undefined;
   for (const f of o.filters) {
-    if (f.kind !== 'couple' || f.not || f.and) return undefined;
+    // A state after the type (`the Links that are not displayed`) filters like one in front of it.
+    if (f.kind === 'state') {
+      d.states.push(f.not ? `not ${f.state}` : f.state);
+      continue;
+    }
+    if (f.kind !== 'couple' || f.not || (f.and && f.word !== 'between')) return undefined;
     if (['in', 'near', 'before', 'after', 'above', 'below', 'left of', 'right of'].includes(f.word)) {
       // In a stored thing (`the Link in {{r}}`): what the reference holds, as the older reader read it.
       if (f.object.kind === 'value' && f.object.quote === 'template' && !f.object.vtype) {
@@ -796,9 +809,21 @@ function describeThing(o: Operand): Description | undefined {
       // A how-many word in a place (`in every Row`) works per member: the lexicon's reading.
       if (!t || t.every || t.quantity !== undefined) return undefined;
       d.context.push({ rel: f.word as never, target: t });
-    } else if (f.word === 'contains' && f.object.kind === 'value' && f.object.quote === 'double' && !d.text) {
+    } else if (f.word === 'between' && f.object.kind === 'thing' && f.and?.kind === 'thing') {
+      const from = describeThing(f.object);
+      const to = describeThing(f.and);
+      if (!from || !to) return undefined;
+      d.context.push({ rel: 'after', target: from, between: true }, { rel: 'before', target: to });
+    } else if (
+      (f.word === 'contains' || f.word === 'starts with' || f.word === 'ends with') &&
+      f.object.kind === 'value' &&
+      f.object.quote === 'double' &&
+      !f.object.modifier &&
+      d.text === undefined
+    ) {
       d.text = f.object.text;
       d.exact = false;
+      if (f.word !== 'contains') d.match = f.word === 'starts with' ? 'starts' : 'ends';
     } else if ((f.word === 'contains' || f.word === 'with') && f.object.kind === 'thing') {
       // A thing inside it: the runner's own `contains` place (`the Dropdown with the "France" Selection`).
       const t = describeThing(f.object);
@@ -2467,14 +2492,35 @@ function nearestWords(word: string, pool: string[]): string[] {
  * "Order" Rows' })`) is read as the object of `get`, so nothing reads a description another way.
  */
 export function readQuery(text: string, engine: Engine): Operand {
-  const line = `get ${text.trim()}`;
-  const r = read(engine, line);
-  if (!r.ok) throw new PbError('E_INPUT', `cannot read "${text.trim()}": ${r.message}`);
-  let n = r.reading as N;
-  if (idOf(n) === 'sentences' && Array.isArray(n.items) && n.items.length === 1) n = n.items[0] as N;
-  const action = isNode(n.action) ? (n.action as N) : undefined;
-  if (!action || !isNode(action.obj)) throw cannot(n, line, 'this is not a description');
-  return operand(action.obj as Reading, { line, engine });
+  const line = text.trim();
+  const r = readThing(engine, line);
+  if (!r.ok) throw new PbError('E_INPUT', `cannot read "${line}": ${r.message}`);
+  return operand(r.reading, { line, engine });
+}
+
+/**
+ * A description in words as the runner's target: the grammar's one reading of a thing
+ * (`readThing`), bound as a step's slot binds it. Every way in that is handed a description in
+ * words (an agent's find, a query over a snapshot or a live page, the dashboard's search, the
+ * Workbench's query view) reads it here; a thing the runner's target cannot say is refused, naming
+ * the step that can.
+ */
+export function describeText(text: string, engine: Engine): Description {
+  const line = text.trim();
+  const r = readThing(engine, line);
+  if (!r.ok) throw new PbError('E_INPUT', `cannot read "${line}": ${r.message}`);
+  const o = operand(r.reading, { line, engine });
+  if (o.kind !== 'thing')
+    throw new PbError('E_INPUT', `"${line}" names no thing`, {
+      possibleCause:
+        'this may be because a thing is named by its type, with a text in front of it (the "Save" Button)',
+    });
+  const d = describeThing(o);
+  if (!d)
+    throw new PbError('E_INPUT', `"${line}" is read by the grammar, but not as a description to find`, {
+      possibleCause: `this may be because it counts or compares what it finds, which a step does (ensure ${line} …)`,
+    });
+  return d;
 }
 
 /** What a check means, read by the grammar as the check of `ensure …`: its subject and its claim. */

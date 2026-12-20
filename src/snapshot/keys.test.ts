@@ -13,6 +13,8 @@ import {
   replay,
   Snapshot,
 } from './index.ts';
+// A description in words is read by the project's grammar, which the steps module hands in.
+import '../steps/index.ts';
 
 const { hash } = keyBook({
   member: MEMBER_SEL,

@@ -11,6 +11,8 @@ import {
   Snapshot,
   type SnapshotFile,
 } from './index.ts';
+// A description in words is read by the project's grammar, which the steps module hands in.
+import '../steps/index.ts';
 
 const desktop = (html: string): SnapshotFile => ({
   v: 1,

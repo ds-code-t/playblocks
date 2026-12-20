@@ -168,12 +168,12 @@ const ROLE_CATEGORY: Record<string, string> = {
   listbox: 'Listbox',
   option: 'Option',
   tab: 'Tab',
-  menuitem: 'Menu item',
+  menuitem: 'Menu Item',
   heading: 'Heading',
   img: 'Image',
   cell: 'Cell',
   switch: 'Switch',
-  treeitem: 'Tree item',
+  treeitem: 'Tree Item',
   slider: 'Slider',
 };
 

@@ -4,6 +4,8 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { query, Snapshot } from './index.ts';
 import { stateOk } from './query.ts';
+// A description in words is read by the project's grammar, which the steps module hands in.
+import '../steps/index.ts';
 
 const page = new Snapshot({
   v: 1,

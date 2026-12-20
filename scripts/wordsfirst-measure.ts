@@ -8,8 +8,8 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { type Browser, chromium, type Page } from '@playwright/test';
 import { detectBrowsers } from '../src/config/index.ts';
-import { parseDescription } from '../src/describe/index.ts';
 import { registerEngine } from '../src/steps/pagequery.ts';
+import { describeInForce } from '../src/steps/grammar.ts';
 import { locate, runSentence, setWordsFirst } from '../src/steps/run.ts';
 import { runPega, servePega } from './pega-torture.ts';
 
@@ -30,7 +30,6 @@ const RIGHT: [string, string, ('human' | 'full')?][] = [
   ['the "Accept terms" Checkbox', 'c-terms'],
   ['the "Share data" Checkbox', 'c-share'],
   ['the "City:" Textbox', 't-colon'],
-  ['the ~City~ Textbox', 't-colon'],
   ['the "Country" Dropdown', 's-country'],
   ['the "Yes" Radio in the "Contact by phone" Group', 'r-phone-yes'],
   ['the "Yes" Radio', 'r-email-yes'],
@@ -55,7 +54,7 @@ async function cases(page: Page): Promise<{ right: number; of: number; ms: numbe
   for (const [d, want, mode] of RIGHT) {
     let got = '(none)';
     try {
-      const loc = (await locate(page, parseDescription(d), mode ?? 'human')).first();
+      const loc = (await locate(page, describeInForce(d), mode ?? 'human')).first();
       got = (await loc.getAttribute('id', { timeout: 1500 }).catch(() => null)) ?? '(none)';
     } catch (e) {
       got = `error: ${(e as Error).message.split('\n')[0].slice(0, 60)}`;

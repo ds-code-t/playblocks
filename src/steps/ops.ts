@@ -36,6 +36,7 @@ import { entrySections } from './kinds.ts';
 import {
   DEFINITIONS,
   KIND_LABELS,
+  QUOTES,
   read as readLine,
   TEMPLATES,
   WORDS,
@@ -242,6 +243,8 @@ const schemaOp = defineOp({
       kinds: here.map(servedKind),
       // The option word of each kind of option a phrase may take.
       optionKinds: Object.entries(KIND_LABELS).flatMap(([k, v]) => (v.option ? [[k, v.option]] : [])),
+      // The quotes the grammar reads: a text in the first, any other value in the second.
+      quotes: [QUOTES.text, QUOTES.value],
       // The grammar's small words: its articles, context words, `is` and `does`, its joiners and the
       // words between steps (the run's phrase is matched to its block by the other words).
       smallWords: [

@@ -5,17 +5,15 @@
 // Most actions are written by the writer of src/steps/grammar.ts, whose words are the
 // grammar's; the actions the grammar writes another way are written here, each in the wording of its
 // template (definitions in src/backbone/definitions.ts).
-import { type Description, quote } from '../describe/index.ts';
+import { quote } from '../describe/index.ts';
 import { modifierNames, writeCheck, writeOperand } from '../lexicon/index.ts';
 import { PbError } from '../registry/index.ts';
-import { hasReference, isReference, mapReferences, referenceEnd, references } from '../template/index.ts';
+import { hasReference, isReference, mapReferences, referenceEnd } from '../template/index.ts';
 import { type CheckOp, type Plan, type StepAction, writeAction, writeTarget } from './grammar.ts';
 import { comparingAdverbs, MODE_ADVERB, PATH_ADVERBS } from './adverbs.ts';
 
 /** True when a text is one reference, with nothing around it. */
 const whole = (v: unknown): boolean => typeof v === 'string' && v === v.trim() && isReference(v);
-/** True when a text starts with a reference (a stored thing named first). */
-const refFirst = (v: string): boolean => references(v)[0]?.start === 0;
 /** A written value, in double quotes; a reference inside it is written as it is. */
 const V = (x?: string): string => {
   const v = x ?? '';
@@ -25,31 +23,6 @@ const V = (x?: string): string => {
   if (hasReference(v)) return `"${v.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`;
   return quote(v);
 };
-/** `all Rows` is an older spelling of `every Row`: the grammar has one wording for it. */
-const everyNotAll = <V>(x: V): V =>
-  Array.isArray(x)
-    ? (x.map(everyNotAll) as V)
-    : x && typeof x === 'object'
-      ? (Object.fromEntries(
-          Object.entries(x)
-            .filter(([k, v]) => !(k === 'spelling' && (v as { article?: string })?.article === 'all'))
-            .map(([k, v]) => [k, everyNotAll(v)]),
-        ) as V)
-      : x;
-/** A type is written in capitals, word by word, as the grammar spells it (`Icon Button`). */
-const capitals = <V>(x: V): V =>
-  Array.isArray(x)
-    ? (x.map(capitals) as V)
-    : x && typeof x === 'object'
-      ? (Object.fromEntries(
-          Object.entries(x).map(([k, v]) => [
-            k,
-            k === 'category' && typeof v === 'string' && !v.includes('*')
-              ? v.replace(/(^|\s)([a-z])/g, (_, a: string, b: string) => `${a}${b.toUpperCase()}`)
-              : capitals(v),
-          ]),
-        ) as V)
-      : x;
 /** Change only the words outside quotes, patterns and references. */
 const outside = (s: string, f: (x: string) => string): string => {
   const refs: string[] = [];
@@ -59,66 +32,7 @@ const outside = (s: string, f: (x: string) => string): string => {
     .join('')
     .replace(/\u0001(\d+)\u0002/g, (_, n: string) => refs[Number(n)]!);
 };
-/** Groups, items and parents as the grammar names them: types of their own (the plan, 4.3). */
-const relatives = (s: string): string =>
-  outside(s, (x) =>
-    x
-      .replace(/\bthe (\S+ )?parent group\b/g, 'the Parent of the $1Group')
-      .replace(/\bthe parent /g, 'the Parent of the ')
-      .replace(/\bthe item of\b/g, 'the Item of')
-
-      .replace(/\bgroups?\b/g, (g) => (g === 'groups' ? 'Groups' : 'Group')),
-  );
-const T = (t: StepAction['target']): string => {
-  // A thing named by its text alone is `the "Save" Element`; a stored thing alone is its reference.
-  const d = t && !('it' in t && t.it) ? (t as Description) : undefined;
-  const only =
-    d &&
-    !d.category &&
-    !d.selector &&
-    !d.where &&
-    d.text !== undefined &&
-    !d.states?.length &&
-    !d.context?.length &&
-    !d.every &&
-    d.quantity === undefined &&
-    !d.ordinal &&
-    !d.item &&
-    !d.parentLevel &&
-    d.group === undefined;
-  if (d?.where !== undefined)
-    throw new NoWording(
-      `where the query is ${quote(d.where)}`,
-      "a query belongs in a type's definition (2026-12-13 01:01): define a type with it and name the type",
-    );
-  if (d && only) {
-    if (whole(d.text)) return d.text as string;
-    return `the ${quote(d.text as string)} Element`;
-  }
-  return relatives(writeTarget(capitals(everyNotAll(elements(t)))));
-};
-/** A place named by its text alone (`near "A-2"`) is `the "A-2" Element`, as at the top. */
-function elements<V>(x: V): V {
-  if (Array.isArray(x)) return x.map(elements) as V;
-  if (!x || typeof x !== 'object') return x;
-  const o = Object.fromEntries(Object.entries(x).map(([k, v]) => [k, elements(v)])) as Record<
-    string,
-    unknown
-  >;
-  if (Array.isArray(o.context))
-    o.context = (o.context as { rel: string; target: Description }[]).map((c) =>
-      c.target &&
-      !c.target.category &&
-      c.target.text !== undefined &&
-      !c.target.selector &&
-      !c.target.where &&
-      c.target.group === undefined &&
-      !refFirst(c.target.text)
-        ? { ...c, target: { ...c.target, category: 'Element' } }
-        : c,
-    );
-  return o as V;
-}
+const T = (t: StepAction['target']): string => writeTarget(t);
 
 function duration(ms: number): string {
   for (const [u, n] of [
@@ -282,20 +196,7 @@ function writeStep0(given: StepAction): string {
     const thing = T(given.target);
     if (head.endsWith(thing)) return `${head} in the ${V(inApp.name)} App`;
   }
-  // One spelling: types in capitals, `every` and not `all`; a thing named by its text alone is
-  // `the "Save" Element`, in every place (the older `click "Save"`).
-  const t0 = given.target && !('it' in given.target) ? (given.target as Description) : undefined;
-  const textOnly =
-    t0 &&
-    !t0.category &&
-    t0.text !== undefined &&
-    !refFirst(t0.text) &&
-    !t0.selector &&
-    !t0.where &&
-    t0.group === undefined;
-  const a = capitals(
-    everyNotAll(elements(textOnly ? { ...given, target: { ...t0, category: 'Element' } } : given)),
-  );
+  const a = given;
   if (a.verb === 'group') return writeGroup(a);
   if (a.ifItFails) {
     const s = writeStep({ ...a, ifItFails: undefined });
@@ -639,36 +540,34 @@ function adverbs(s: string): string {
 
 function modern(s: string): string {
   return adverbs(
-    relatives(
-      s
-        // So many of a list of values goes in parentheses, joined by `and`:
-        // `none of ("Save" and "Delete")`; a plain number is `exactly`.
-        .replace(
-          /\b((?:none|any|all|exactly|at least|at most|more than|fewer than) (?:\d+ )?|\d+ )of ((?:"(?:[^"\\]|\\.)*"\s+)+"(?:[^"\\]|\\.)*")/g,
-          (_, how: string, list: string) =>
-            `${/^\d/.test(how) ? `exactly ${how}` : how}of (${(list.match(/"(?:[^"\\]|\\.)*"/g) ?? []).join(' and ')})`,
-        )
-        // A part's name stands in front: `the Link "href" attribute`.
-        .replace(/\battribute "([^"]*)"/g, '"$1" attribute')
-        // A part compared is written after `with` (the grammar has no `where`): `with a label containing "x"`.
-        .replace(
-          /\bwhere the (identifier|label|text|value|content|"[^"]*" attribute) (is not|is|contains|does not contain|starts with|ends with) /g,
-          (_, part: string, word: string) => {
-            const p = part;
-            const ing: Record<string, string> = {
-              is: 'equaling',
-              'is not': 'not equaling',
-              contains: 'containing',
-              'does not contain': 'not containing',
-              'starts with': 'starting with',
-              'ends with': 'ending with',
-            };
-            return `with ${/^[aeiou]/i.test(p) ? 'an' : 'a'} ${p} ${ing[word]} `;
-          },
-        )
-        // A value type in front of a type (`the URL`) is lowercase.
-        .replace(/\bthe (URL|Title)\b(?! [A-Z])/g, (_, w) => `the ${w.toLowerCase()}`),
-    ),
+    s
+      // So many of a list of values goes in parentheses, joined by `and`:
+      // `none of ("Save" and "Delete")`; a plain number is `exactly`.
+      .replace(
+        /\b((?:none|any|all|exactly|at least|at most|more than|fewer than) (?:\d+ )?|\d+ )of ((?:"(?:[^"\\]|\\.)*"\s+)+"(?:[^"\\]|\\.)*")/g,
+        (_, how: string, list: string) =>
+          `${/^\d/.test(how) ? `exactly ${how}` : how}of (${(list.match(/"(?:[^"\\]|\\.)*"/g) ?? []).join(' and ')})`,
+      )
+      // A part's name stands in front: `the Link "href" attribute`.
+      .replace(/\battribute "([^"]*)"/g, '"$1" attribute')
+      // A part compared is written after `with` (the grammar has no `where`): `with a label containing "x"`.
+      .replace(
+        /\bwhere the (identifier|label|text|value|content|"[^"]*" attribute) (is not|is|contains|does not contain|starts with|ends with) /g,
+        (_, part: string, word: string) => {
+          const p = part;
+          const ing: Record<string, string> = {
+            is: 'equaling',
+            'is not': 'not equaling',
+            contains: 'containing',
+            'does not contain': 'not containing',
+            'starts with': 'starting with',
+            'ends with': 'ending with',
+          };
+          return `with ${/^[aeiou]/i.test(p) ? 'an' : 'a'} ${p} ${ing[word]} `;
+        },
+      )
+      // A value type in front of a type (`the URL`) is lowercase.
+      .replace(/\bthe (URL|Title)\b(?! [A-Z])/g, (_, w) => `the ${w.toLowerCase()}`),
   );
 }
 

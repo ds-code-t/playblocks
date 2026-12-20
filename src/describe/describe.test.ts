@@ -1,69 +1,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { formatDescription, getCategory, parseDescription, registerCategory, setTreeNode } from './index.ts';
+import { getCategory, registerCategory } from './index.ts';
 
-test('ordinal, text, category', () => {
-  assert.deepEqual(parseDescription('the 2nd "Save" Button'), {
-    exact: true,
-    states: [],
-    context: [],
-    ordinal: 2,
-    text: 'Save',
-    category: 'Button',
-  });
-  assert.equal(parseDescription('the last "View" Link').ordinal, -1);
-  assert.equal(parseDescription('first Link').ordinal, 1);
-});
-
-test('states and contains', () => {
-  const d = parseDescription('the checked "Remember me" Checkbox');
-  assert.deepEqual(d.states, ['checked']);
-  const c = parseDescription('the Button containing "Sav"');
-  assert.equal(c.exact, false);
-  assert.equal(c.text, 'Sav');
-});
-
-test('context phrases', () => {
-  const d = parseDescription('the last "View" Link in the "Orders" Table near "Total"');
-  assert.equal(d.context.length, 2);
-  assert.deepEqual(d.context[0], {
-    rel: 'in',
-    target: { exact: true, states: [], context: [], text: 'Orders', category: 'Table' },
-  });
-  assert.equal(d.context[1].rel, 'near');
-  assert.equal(d.context[1].target.text, 'Total');
-  assert.equal(parseDescription('the Textbox right of "Email"').context[0].rel, 'right of');
-  assert.equal(parseDescription('the "Pay" Button after "Billing"').context[0].rel, 'after');
-});
-
-test('categories: plural, multi-word, custom, unknown', () => {
+test('categories: plural, project types', () => {
   assert.deepEqual(getCategory('Buttons')?.roles, ['button']);
-  assert.equal(parseDescription('the "Go" Menu item').category, 'Menu item');
-  // Type names are case-sensitive and capitalised: lowercase is refused.
-  assert.throws(() => parseDescription('the "Go" menu item'), /is lowercase/);
-  // An underscore counts as a space.
-  assert.equal(parseDescription('the "Go" Menu_item').category, 'Menu_item');
   registerCategory('Card', { roles: [], css: '.card' });
-  assert.equal(parseDescription('the "Plan" Card').category, 'Card');
-  // An unknown type name goes to the Custom * fallback; switched off, it is refused.
-  assert.equal(parseDescription('the "x" Gizmo').custom, true);
-  setTreeNode('global', { unknownTypes: 'off' });
-  try {
-    assert.throws(() => parseDescription('the "x" Gizmo'), /unknown element category "Gizmo"/);
-  } finally {
-    setTreeNode('global', undefined);
-  }
-  assert.throws(() => parseDescription('the'), /names no element/);
-});
-
-test('round trip', () => {
-  for (const s of [
-    'the 2nd "Save" Button',
-    'the checked "Remember me" Checkbox in the "Login" Form',
-    'the Button containing "Sav"',
-  ]) {
-    assert.equal(formatDescription(parseDescription(s)), s);
-  }
+  assert.deepEqual(getCategory('Card')?.css, '.card');
 });
 
 test('element types: aliases, declared plurals (nothing guessed), references to other types', async () => {
@@ -180,49 +122,6 @@ test('the default catalog: header cells are their own types, look-named buttons,
     'look-named buttons may read hidden names',
   );
   assert.equal(getCategory('Error banner')!.severity, 'error');
-});
-
-test('descriptions: contains as a relation, states as filters after the type', async () => {
-  const { formatDescription, parseDescription } = await import('./parse.ts');
-  const r = parseDescription('the Row containing the first "Ann" Cell');
-  assert.equal(r.context[0].rel, 'contains');
-  assert.equal(r.context[0].target.ordinal, 1);
-  assert.equal(r.context[0].target.text, 'Ann');
-  assert.equal(formatDescription(r), 'the Row containing the 1st "Ann" Cell');
-  // with the text, named, which and where "…" are not words of the grammar.
-  for (const s of [
-    'the Cell with' + ' the text "Ann"',
-    'the Button named' + ' "Save"',
-    'the Button where' + ' "css=x"',
-  ])
-    assert.throws(() => parseDescription(s), s);
-  assert.equal(parseDescription('the Section containing the "Total" Text').context[0].rel, 'contains');
-  assert.equal(
-    parseDescription('the Button containing "Sav"').exact,
-    false,
-    'a quoted text stays the text filter',
-  );
-  assert.deepEqual(parseDescription('the Links that are not displayed').states, ['not displayed']);
-  assert.deepEqual(parseDescription('the displayed Links').states, ['displayed']);
-  assert.deepEqual(parseDescription('the Buttons that are visible').states, ['visible']);
-});
-
-test('quantities in descriptions read and write back by their grammar', async () => {
-  const { formatDescription, parseDescription } = await import('./parse.ts');
-  const back = (s: string) => formatDescription(parseDescription(s));
-  assert.equal(back('all Button'), 'all Buttons');
-  assert.equal(back('every Buttons'), 'every Button');
-  assert.equal(back('any Buttons'), 'any Button');
-  assert.equal(back('no Button'), 'no Buttons');
-  assert.equal(back('exactly 1 Buttons'), 'exactly 1 Button');
-  assert.equal(back('exactly 3 Button'), 'exactly 3 Buttons');
-  assert.equal(back('Text boxes'), 'Text boxes');
-  assert.deepEqual(
-    [parseDescription('Buttons').plural, parseDescription('the Button').plural],
-    [true, undefined],
-  );
-  // exactly is for numbers only: not a case switch before text.
-  assert.throws(() => parseDescription('exactly "Save" Button'));
 });
 
 test('what a type name may hold', async () => {

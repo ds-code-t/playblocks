@@ -90,7 +90,7 @@
   },
   "describe": {
     "side": "library",
-    "deps": ["registry", "lexicon"]
+    "deps": ["registry", "lexicon", "template"]
   },
   "snapshot": {
     "side": "library",

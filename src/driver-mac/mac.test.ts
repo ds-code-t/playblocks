@@ -9,6 +9,8 @@ import { atspiToUia } from '../driver-linux/index.ts';
 import { RecordedUiaBackend, WindowsDriver } from '../driver-windows/index.ts';
 import { queryOne, Snapshot } from '../snapshot/index.ts';
 import { type AxNode, axToUia } from './index.ts';
+// A description in words is read by the project's grammar, which the steps module hands in.
+import '../steps/index.ts';
 
 const CALC: AxNode = {
   id: '0',

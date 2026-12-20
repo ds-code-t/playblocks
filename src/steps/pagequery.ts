@@ -4,7 +4,7 @@
 // the pb= selector engine, which evaluates them inside the page in an isolated world.
 import { SEVERITY_SHAPES } from '../describe/index.ts';
 import { type FrameLocator, type Locator, type Page, selectors } from '@playwright/test';
-import { type Description, getCategory, parseDescription, STATE_TABLE } from '../describe/index.ts';
+import { type Description, getCategory, STATE_TABLE, thingReader } from '../describe/index.ts';
 import { PbError } from '../registry/index.ts';
 import { reachOf } from '../settings/index.ts';
 import {
@@ -163,7 +163,7 @@ function pageOperand(src: string, human = true): PageOperand {
   if (kind.kind === 'builtin') return { k: 'state', s: s.slice(kind.prefix.length) };
   if (kind.kind === 'named')
     throw new PbError('E_INPUT', `the named selector ${s} is expanded before it runs: write it in a query`);
-  const d = parseDescription(s);
+  const d = thingReader()(s);
   if (d.ordinal !== undefined || d.context.length)
     throw new PbError(
       'E_INPUT',
@@ -724,7 +724,7 @@ export function compileQuery(root: Root, q: string | Node, describeEl: DescribeF
           return r.getByRole(rm[1] as Parameters<Page['getByRole']>[0], {
             ...(rm[3] !== undefined ? { name: rm[3], exact: !rm[2] } : {}),
           });
-        return descLoc(parseDescription(s), r);
+        return descLoc(thingReader()(s), r);
       }
       case 'and': {
         // Native parts first, then engine parts narrow them.

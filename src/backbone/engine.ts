@@ -17,6 +17,12 @@ import { ADVERB_SITES, type AdverbSite, type Definitions, distance, type Templat
 import { type Misfit, misfits } from './fits.ts';
 import { buildTables, type Node, parse, type Tables, type Token } from './lr.ts';
 
+/**
+ * The quotes the grammar reads: a text a person sees in double quotes (`"Save"`), any other value
+ * in single quotes (`'5'`, `'Button: {{x}}'`). No other mark quotes anything.
+ */
+export const QUOTES = { text: '"', value: "'" } as const;
+
 /** Bumped when the engine itself changes what it accepts, so a cached proof is not trusted. */
 export const ENGINE_VERSION = 'backbone-5';
 
@@ -163,15 +169,15 @@ export function lex(engine: Engine, text: string): LexResult {
       continue;
     }
     const rest = text.slice(i);
-    if (ch === '"') {
+    if (ch === QUOTES.text) {
       // A quote inside is written with a backslash: `"people[role=\\"admin\\"]"`.
       let end = i + 1;
-      while (end < text.length && text[end] !== '"') end += text[end] === '\\' ? 2 : 1;
+      while (end < text.length && text[end] !== QUOTES.text) end += text[end] === '\\' ? 2 : 1;
       if (end >= text.length) end = -1;
       if (end < 0) return { ok: false, at: i, message: 'a double quote is never closed' };
       push('TEXT', i, end + 1);
       i = end + 1;
-    } else if (ch === "'") {
+    } else if (ch === QUOTES.value) {
       // A run of single quotes is a fence: it closes at a run of the same length.
       const open = (/^'+/.exec(rest) as RegExpExecArray)[0].length;
       let j = i + open;
@@ -684,12 +690,27 @@ const startedAt = new WeakMap<Compiled, Map<string, Tables>>();
  * Read a piece of a line as the piece it is (a thing, a claim, a filter): the engine's own words
  * and rules, started at what a template makes instead of at a line.
  */
-export function readAs(engine: Engine, text: string, makes: string, opts: ReadOptions = {}): ReadResult {
+function readAs(engine: Engine, text: string, makes: string, opts: ReadOptions = {}): ReadResult {
   const by = startedAt.get(engine.compiled) ?? new Map<string, Tables>();
   startedAt.set(engine.compiled, by);
   let tables = by.get(makes);
   if (!tables) by.set(makes, (tables = buildTables(makes, engine.compiled.productions, { mode: 'lalr' })));
   return read({ ...engine, tables }, text, { hints: false, ...opts });
+}
+
+/**
+ * Read a text as a thing: the one reading of a description, wherever one comes in (a step's slot, an
+ * agent's find, a query, the dashboard's search, the Workbench's menus). It reads what stands where
+ * a step names a thing or a value (`the "Save" Button`, `every Row in the "Orders" Table`,
+ * `exactly 2 Buttons`) or where an action takes one (`3 checked "Agree" Checkboxes`, the first three
+ * found), with the engine's own words and rules. The two places differ only in how many they take,
+ * so a text reads in at most one of them, or the same in both.
+ */
+export function readThing(engine: Engine, text: string, opts: ReadOptions = {}): ReadResult {
+  const named = readAs(engine, text.trim(), 'Any', opts);
+  if (named.ok) return named;
+  const acted = readAs(engine, text.trim(), 'ActAny', opts);
+  return acted.ok ? acted : named;
 }
 
 interface ReadOptions {

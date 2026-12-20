@@ -5,6 +5,17 @@ import { type OpDef, Registry } from '../registry/index.ts';
 
 type Loader = () => Promise<OpDef[]>;
 
+/**
+ * A module whose operations read a description in words (a query, a search) reads it with the
+ * project's grammar, which the steps module puts together and hands in as it loads.
+ */
+const withGrammar =
+  (load: Loader): Loader =>
+  async () => {
+    await import('../steps/index.ts');
+    return load();
+  };
+
 export const MODULE_LOADERS: Record<string, Loader> = {
   cli: async () => (await import('./ops.ts')).ops,
   config: async () => (await import('../config/index.ts')).ops,
@@ -12,14 +23,14 @@ export const MODULE_LOADERS: Record<string, Loader> = {
   'record-tools': async () => (await import('../record-tools/index.ts')).ops,
   calls: async () => (await import('../calls/index.ts')).ops,
   describe: async () => (await import('../describe/index.ts')).ops,
-  snapshot: async () => (await import('../snapshot/index.ts')).ops,
+  snapshot: withGrammar(async () => (await import('../snapshot/index.ts')).ops),
   agent: async () => (await import('../agent/index.ts')).ops,
   mcp: async () => (await import('../mcp/index.ts')).ops,
-  dashboard: async () => (await import('../dashboard/index.ts')).ops,
+  dashboard: withGrammar(async () => (await import('../dashboard/index.ts')).ops),
   workbench: async () => (await import('../workbench/index.ts')).ops,
   steps: async () => (await import('../steps/index.ts')).ops,
   sandbox: async () => (await import('../sandbox/index.ts')).ops,
-  search: async () => (await import('../search/index.ts')).ops,
+  search: withGrammar(async () => (await import('../search/index.ts')).ops),
   remote: async () => (await import('../remote/index.ts')).ops,
   backbone: async () => (await import('../backbone/index.ts')).ops,
 };
