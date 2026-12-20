@@ -91,6 +91,15 @@ export type Part =
   | (PartBase & { kind: 'words'; words: WordSet })
   | (PartBase & { kind: 'form'; forms: FormSet });
 
+/**
+ * What part of a step's reading a block draws, as the grammar cuts a line into pieces: the whole
+ * line, a kind of phrase, or a piece of a phrase (what it acts on or checks, a value).
+ */
+export type Draws =
+  | { line: true }
+  | { phrase: 'do' | 'check' | 'if' | 'else' | 'within' }
+  | { piece: 'query' | 'value' };
+
 /** One structure. */
 interface Structure {
   /** The Blockly block that draws it; a parked block is drawn by the blocks it holds. */
@@ -115,6 +124,8 @@ interface Structure {
   add?: { label: string; title: string; in: 'tests' | 'flows' };
   /** Its view (the profile in force at it, with every setting it holds or inherits) can be exported as a profile. */
   view?: true;
+  /** The part of a step's reading it draws, when it draws one. */
+  draws?: Draws;
 }
 
 // ---------- the parts several structures share ----------
@@ -182,6 +193,7 @@ export const STRUCTURES: readonly Structure[] = [
   {
     block: 'pb_line',
     name: 'step',
+    draws: { line: true },
     kind: 'step',
     call: 'pb',
     about: 'One step: its phrases in a row, cut by the grammar. A colon at the end nests steps under it.',

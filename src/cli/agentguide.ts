@@ -4,7 +4,9 @@
 // Workbench boundary, a task-to-first-tool table) and chapters read only when a task needs them.
 // The operations chapter is generated from the registry. guide/tools.md, the layered map, is written
 // from each operation's `guide` (its layer and the call that comes next) by `npm run backbone`
-// (src/cli/toolsguide.ts); guideChapters() picks that file up with the others. A consumer project's AGENTS.md and
+// (src/cli/toolsguide.ts), the blocks page from the table of structures (src/cli/blocksguide.ts) and the
+// grammar chapter, writing.md, with a page for each kind of word in guide/grammar/, from the grammar's
+// words (src/cli/grammarguide.ts); guideChapters() picks those files up with the others. A consumer project's AGENTS.md and
 // CLAUDE.md hold only a pointer to it (`playblocks init`), never a copy that goes stale.
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -15,15 +17,17 @@ import { MASTER_FILE, masterPath, writeMasterHeader } from '../settings/index.ts
 /** The guide's folder in the package (the same from src/cli and dist/cli). */
 export const GUIDE_DIR = join(import.meta.dirname, '..', '..', 'guide');
 
-/** The chapters, by name (README is the first page). */
+/** The chapters, by name (README is the first page); a chapter's own pages are named by its folder (`grammar/verb`). */
 export function guideChapters(): string[] {
-  return [
-    ...readdirSync(GUIDE_DIR)
-      .filter((f) => f.endsWith('.md') && f !== 'README.md')
-      .map((f) => f.slice(0, -3))
-      .sort(),
-    'operations',
-  ];
+  const pages = (dir: string, prefix: string): string[] =>
+    readdirSync(join(GUIDE_DIR, dir), { withFileTypes: true }).flatMap((f) =>
+      f.isDirectory()
+        ? pages(join(dir, f.name), `${prefix}${f.name}/`)
+        : f.name.endsWith('.md') && !(prefix === '' && f.name === 'README.md')
+          ? [`${prefix}${f.name.slice(0, -3)}`]
+          : [],
+    );
+  return [...pages('', '').sort(), 'operations'];
 }
 
 /** The operations chapter: every operation of this installed version, from the registry. */
@@ -55,7 +59,7 @@ export async function guidePage(chapter?: string): Promise<string> {
   const name = chapter.toLowerCase().replace(/\.md$/, '');
   if (name === 'operations') return operationsChapter();
   const file = join(GUIDE_DIR, `${name}.md`);
-  if (!existsSync(file))
+  if (!guideChapters().includes(name) || !existsSync(file))
     throw new PbError('E_NOT_FOUND', `no guide chapter "${chapter}"`, { candidates: guideChapters() });
   return readFileSync(file, 'utf8');
 }

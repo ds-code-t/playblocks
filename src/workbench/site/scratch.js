@@ -3,9 +3,10 @@
    Blockly workspace and the same block menu, marked "not saved". What is on it is kept in this
    browser (localStorage) across reloads until the person clears it (A-call, Q23); nothing is ever
    written under the project. "Try on the page" runs its sentence steps on the open session through
-   the ordinary `step` op, as the Try box does. The examples gallery (gallery.js) opens
-   here too: an example is loaded into the scratch area and played line by line with a log that says
-   what happened. */
+   the ordinary `step` op, as the Try box does. The examples gallery opens here too: its examples are
+   the grammar's own sentence forms (`gallery.list`, made by the program from the grammar in force),
+   loaded into the scratch area and played on the page open in the session with a log that says what
+   happened. */
 (() => {
   const $ = (s) => document.querySelector(s);
   const KEY = 'pb.scratch.v1';
@@ -157,10 +158,26 @@
     }
     return { ran: list };
   }
-  // ---- the examples gallery (gallery.js): opened on request, played with a narrated log ----
+  // ---- the examples gallery: opened on request, played with a narrated log ----
+  // Asked of the program when the page loads and each time the gallery opens, so a word or a
+  // template the project adds shows.
+  let examples = [];
+  const loadGallery = () =>
+    window.pbApi
+      .call('gallery.list')
+      .then((r) => {
+        examples = r;
+      })
+      .catch(() => {});
+  window.pbGallery = {
+    all: () => examples,
+    of: (type) => examples.filter((e) => e.blocks.includes(type)),
+  };
+  void loadGallery();
   let shown = null;
   /** Examples of a block type (or every example); given examples of a definition, those. */
-  function openGallery(type, given) {
+  async function openGallery(type, given) {
+    if (!given) await loadGallery();
     const list = given ?? (type ? window.pbGallery.of(type) : window.pbGallery.all());
     open();
     const bar = $('#gallery-bar');
@@ -345,9 +362,10 @@
   async function drive(e) {
     if (e.gallery !== undefined) return openGallery(e.gallery || undefined);
     if (e.example) {
+      await loadGallery();
       const ex = window.pbGallery.all().find((x) => x.id === e.example);
       if (!ex) throw new Error(`no example "${e.example}"`);
-      openGallery(ex.blocks[0]);
+      await openGallery(ex.blocks[0]);
       await loadExample(ex);
       return e.run ? runExample() : state();
     }

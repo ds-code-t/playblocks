@@ -116,7 +116,7 @@ The judgment-call lists in open items wait for Dan's review; research cannot set
 **The examples gallery** (four examples; "fill it for every block kind once Dan has judged the look").
 
 - Decided: the program is the design, with one source and no second copy. Every definition in the registry has its own example line, and the grammar's phrase table holds one checked example of every sentence form (`phraseTable` in `src/steps/grammar.ts`, each one read and written back by a test).
-- How it fits: the gallery's examples are a hand-written second set (`src/workbench/site/gallery.js`). Filling it by hand for every block kind would make a third. The fit is to make the gallery from what exists: per block kind, the phrase table's examples of that kind, plus the small page they run on.
+- How it fits: the gallery's examples are a hand-written second set (the page script `gallery.js`). Filling it by hand for every block kind would make a third. The fit is to make the gallery from what exists: per block kind, the phrase table's examples of that kind, plus the small page they run on.
 - **Needs Dan:** the look, which this item has waited on since 2026-12-15.
 
 **`where` beside `with`** (`the Cell where the text is "Ann"`).

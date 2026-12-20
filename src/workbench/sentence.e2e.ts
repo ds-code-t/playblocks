@@ -199,11 +199,14 @@ test("a phrase dropped from the profile's tree becomes a step; the gallery plays
   const after = await lines(page);
   assert.ok(after.includes('if the "Total" Text is visible then:'), JSON.stringify(after));
 
-  // The gallery (Help ▸ Examples gallery): examples open in the scratch area, never in the
-  // project; Run says what happened.
+  // The gallery (Help ▸ Examples gallery): the grammar's own sentence forms open in the scratch
+  // area, never in the project; Run plays one on the page open and says what happened.
   await clickMoved(page, '#help-gallery');
   await page.waitForSelector('#gallery-bar:not([hidden])');
-  await page.getByRole('listitem').filter({ hasText: 'An if over nested steps (the colon)' }).click();
+  await page
+    .locator('#gallery-list button')
+    .filter({ hasText: /^if the "Save" Button is visible then click it$/ })
+    .click();
   await page.waitForTimeout(500);
   await page.click('#gallery-run');
   await page.waitForSelector('#gallery-log li.done', { timeout: 20000 });
@@ -212,13 +215,6 @@ test("a phrase dropped from the profile's tree becomes a step; the gallery plays
     log.some((l) => /the if did not hold/.test(l)),
     log.join('\n'),
   );
-  assert.ok(
-    log.some((l) => /the else ran/.test(l)),
-    log.join('\n'),
-  );
-  assert.ok(
-    log.some((l) => /log: the else ran/.test(l)),
-    log.join('\n'),
-  );
-  assert.ok(!readFileSync(join(dir, 'tests/a.spec.ts'), 'utf8').includes('Goodbye'));
+  assert.ok(!log.some((l) => /failed/.test(l)), log.join('\n'));
+  assert.ok(!readFileSync(join(dir, 'tests/a.spec.ts'), 'utf8').includes('"Save" Button is visible'));
 });

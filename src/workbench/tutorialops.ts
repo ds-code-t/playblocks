@@ -4,10 +4,8 @@
 // progress lives in their browser, never in the project. The scratch area is a canvas to try blocks
 // on; nothing on it is ever written under the project (its own page state, kept in the browser
 // until cleared).
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
-import { runInNewContext } from 'node:vm';
 import { defineOp, type OpTags, PbError } from '../registry/index.ts';
+import { gallery } from './gallery.ts';
 import { collabOf } from './ops.ts';
 import { tutorials } from './tables.ts';
 
@@ -19,34 +17,21 @@ const TAGS: OpTags = {
 };
 const READ: OpTags = { ...TAGS, effect: 'read' };
 
-/** The shipped examples gallery, read as the page reads it (site/gallery.js). */
-function galleryExamples(): {
-  id: string;
-  blocks: string[];
-  title: string;
-  about: string;
-  lines: string[];
-}[] {
-  const box: { globalThis: { pbGallery?: { all(): unknown[] } } } = { globalThis: {} };
-  runInNewContext(readFileSync(join(import.meta.dirname, 'site', 'gallery.js'), 'utf8'), box);
-  return JSON.parse(JSON.stringify(box.globalThis.pbGallery!.all()));
-}
-
 const galleryList = defineOp({
   name: 'gallery.list',
   group: 'collab',
   summary:
-    'The examples gallery: runnable uses of each kind of block (the lines, what each shows). They ship with PlayBlocks; no op writes one',
+    "The examples gallery: for each block a step's reading draws, a handful of the grammar's sentence forms whose example it draws a part of (the line, what the form is), from the grammar in force; no op writes one",
   tags: READ,
   params: { block: { type: 'string', desc: 'only the examples of this block type, e.g. sb_if' } },
-  run: (i: { block?: string }) => galleryExamples().filter((e) => !i.block || e.blocks.includes(i.block)),
+  run: (i: { block?: string }, ctx) => gallery(ctx.cwd).filter((e) => !i.block || e.blocks.includes(i.block)),
 });
 
 const galleryOpen = defineOp({
   name: 'gallery.open',
   group: 'collab',
   summary:
-    "Open the examples gallery in the Workbench window (in the scratch area, never in the project): a block type's examples, or one example by id, and play it with --run",
+    "Open the examples gallery in the Workbench window (in the scratch area, never in the project): a block type's examples, or one example by id, and play it with --run on the page open in the session",
   tags: TAGS,
   host: 'session',
   params: {
@@ -55,7 +40,7 @@ const galleryOpen = defineOp({
     run: { type: 'boolean', desc: 'play the example and return what each line did' },
   },
   run: (i: { block?: string; example?: string; run?: boolean }, ctx) => {
-    if (i.example && !galleryExamples().some((e) => e.id === i.example))
+    if (i.example && !gallery(ctx.cwd).some((e) => e.id === i.example))
       throw new PbError('E_INPUT', `no example "${i.example}" (gallery.list names them)`);
     return collabOf(ctx).gui({
       action: 'scratch',

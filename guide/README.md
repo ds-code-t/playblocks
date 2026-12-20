@@ -38,7 +38,7 @@ Never open raw files first (log.jsonl, screenshots, snapshot JSON): every reply 
 
 | Task | First tool | Then read |
 | --- | --- | --- |
-| Write or change a test | `phrases` (every sentence form), `parse "<sentence>"` (check without running), `spec_open` / `spec_save` | `writing`, `design` |
+| Write or change a test | `phrases` (every sentence form), `parse "<sentence>"` (check without running), `spec_open` / `spec_save` | `writing` (then a kind's page, `grammar/verb`), `library`, `design` |
 | Run tests | `test` (`--grep`, `--rows`, `--project`, `--workers`) | `running` |
 | A test failed (yours or reported) | `runs_summary` (the launch), `runs_summary --run <r…>` (one test), then its `next:` line; `triage "<title or error text>"` | `triage`, `debugging` |
 | Look for anything in runs, pages or pictures | `search_find "<words>"`, then `search_narrow`, `search_exact` | this page, "How to look" |
@@ -49,7 +49,7 @@ Never open raw files first (log.jsonl, screenshots, snapshot JSON): every reply 
 | Slow or hard-to-use page | `vitals`, `audit`; the audit toggle on a block | `debugging` |
 | Try a risky change | `sandbox_create`, `sandbox_write`, `sandbox_run` | `running` |
 | Edit the Workbench's blocks | `wb_open`, `wb_view`, `wb_select` | `blocks` |
-| Desktop apps (Windows) | `open the "Calculator" App` in a sentence; `session_start --app notepad.exe` | `writing` |
+| Desktop apps (Windows) | `open the "Calculator" App` in a sentence; `session_start --app notepad.exe` | `writing`, `library` |
 | Try PlayBlocks and report on it | `trial_start` | `trials` |
 | Make a PlayBlocks coverage report | `profile_map`, then `report_coverage` | `coverage-report` |
 | See what a PlayBlocks upgrade changed, and rerun the tests it touches | `upgrade_check` | `upgrade` |
@@ -57,4 +57,4 @@ Never open raw files first (log.jsonl, screenshots, snapshot JSON): every reply 
 
 ## Chapters
 
-`running` · `writing` · `design` · `coverage-report` · `blocks` · `workbench` · `debugging` · `triage` · `strategies` · `trials` · `upgrade` · `tools` · `operations` (every operation, generated from this installed version: it has no file, only `agents guide operations`).
+`running` · `writing` (the grammar, a page for each kind of word: `grammar/<kind>`) · `library` · `design` · `coverage-report` · `blocks` · `workbench` · `debugging` · `triage` · `strategies` · `trials` · `upgrade` · `tools` · `operations` (every operation, generated from this installed version: it has no file, only `agents guide operations`).

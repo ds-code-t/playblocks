@@ -12,7 +12,7 @@ export {
 } from './grammar.ts';
 export { tagFits } from './tags.ts';
 export { blocksDir, defineFunction } from './blocks.ts';
-export { ops } from './ops.ts';
+export { ops, phraseForms } from './ops.ts';
 export { afterTest, throttle } from './pacing.ts';
 export { captureScreen, type ScreenOptions, screen } from './screen.ts';
 export { inBackground, waitFor } from './background.ts';
@@ -21,7 +21,7 @@ export { parked } from './parked.ts';
 export { fileDefines, flowFiles, flowTests, flowTestsFile } from './flows.ts';
 export { checkPage, frozenStore } from './frames.ts';
 export { serviceSettings } from './settingsblocks.ts';
-export { kindsHere } from './defs.ts';
+export { definitionsAnywhere, kindsHere } from './defs.ts';
 export { checkClip } from './clips.ts';
 export {
   always,

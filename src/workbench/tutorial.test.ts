@@ -183,7 +183,7 @@ test('an agent can list, start, move and stop a tutorial and use the scratch are
     await run('scratch.clear');
     await run('scratch.open', { close: true });
     await run('gallery.open', { block: 'sb_if' });
-    await run('gallery.open', { example: 'if-colon', run: true });
+    await run('gallery.open', { example: 'chain.cond', run: true });
     await assert.rejects(async () => run('gallery.open', { example: 'nope' }), /no example "nope"/);
     assert.ok(((await run('gallery.list', { block: 'sb_query' })) as unknown[]).length >= 1);
     await assert.rejects(async () => run('tutorial.start', { id: 'nope' }), /no tutorial "nope"/);
@@ -199,7 +199,7 @@ test('an agent can list, start, move and stop a tutorial and use the scratch are
       { action: 'scratch', clear: true },
       { action: 'scratch', close: true },
       { action: 'scratch', gallery: 'sb_if' },
-      { action: 'scratch', example: 'if-colon', run: true },
+      { action: 'scratch', example: 'chain.cond', run: true },
     ]);
     // Nothing of a tutorial or the scratch area is written under the project.
     assert.equal(execFileSync('git', ['status', '--porcelain'], { cwd: dir, encoding: 'utf8' }), '');

@@ -1613,7 +1613,7 @@ export const WORDS: WordDef[] = [
     uses: [{ template: 'actor.self' }],
   }),
   word('actor', 'User', {
-    about: 'A named user does the step: `User Ada clicks …`.',
+    about: 'A named user does the step: `User "Ada" clicks …`.',
     example: 'User "Ada" clicks the "Save" Button',
     uses: [{ template: 'actor.named' }],
   }),

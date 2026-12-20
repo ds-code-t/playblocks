@@ -10,7 +10,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { defineKind, type KindEntry } from '../registry/index.ts';
-import { GROUPS, type GroupId, STRUCTURES } from './structures.ts';
+import { type Draws, GROUPS, type GroupId, STRUCTURES } from './structures.ts';
 
 // ---------- colour roles ----------
 
@@ -130,6 +130,8 @@ interface Block {
   help: string;
   /** The colour role it is drawn in; the step's own blocks take theirs from the grammar's word kinds. */
   role?: string;
+  /** The part of a step's reading it draws (the examples gallery shows the forms that draw it). */
+  draws?: Draws;
 }
 
 /**
@@ -139,37 +141,49 @@ interface Block {
 const PHRASES: Block[] = [
   {
     type: 'sb_query',
+    draws: { piece: 'query' },
     name: 'thing',
     group: 'things',
     help: 'A thing on the page, or a value of a type: right-click to clip on a position, a name or "with …".',
   },
   {
     type: 'sb_value',
+    draws: { piece: 'value' },
     name: 'value or reference',
     group: 'things',
     help: 'A value: text, a number, or a reference (a teal chip, its name without braces). Right-click to insert a reference into a text.',
   },
   {
     type: 'sb_do',
+    draws: { phrase: 'do' },
     name: 'action',
     group: 'actions',
     help: 'An action: click, enter, select … Drop it in a step, or on its own to make one.',
   },
   {
     type: 'sb_check',
+    draws: { phrase: 'check' },
     name: 'check',
     group: 'checks',
     help: 'A check: a thing, the claim in its own colour, and what it is compared with.',
   },
   {
     type: 'sb_if',
+    draws: { phrase: 'if' },
     name: 'if',
     group: 'conditions',
     help: 'An if: the rest of the line runs only when it holds; with nothing after it, the steps nested under it do.',
   },
-  { type: 'sb_else', name: 'else', group: 'conditions', help: 'Else: runs when the if before it did not.' },
+  {
+    type: 'sb_else',
+    draws: { phrase: 'else' },
+    name: 'else',
+    group: 'conditions',
+    help: 'Else: runs when the if before it did not.',
+  },
   {
     type: 'sb_within',
+    draws: { phrase: 'within' },
     name: 'in …',
     group: 'context',
     help: 'In a thing: the rest of the line, or the steps nested under it, act inside it.',
@@ -189,6 +203,7 @@ export const BLOCKS: Block[] = GROUPS.flatMap((g) => [
     group: s.group,
     help: s.about,
     ...(s.role ? { role: s.role } : {}),
+    ...(s.draws ? { draws: s.draws } : {}),
   })),
 ]);
 

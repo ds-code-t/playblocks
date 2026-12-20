@@ -1,0 +1,150 @@
+// The guide's grammar chapter, guide/writing.md, and a page for each kind of word, guide/grammar/<kind>.md,
+// written from the grammar's words: a short index of the kinds, then a kind's page with its words by
+// group, then one word with `grammar.lookup <word>`, so an agent never loads the whole grammar at once.
+// Only the frame below is written by hand: how a sentence is put together (what no one word says) and
+// the commands that check a line. `npm run backbone` writes the pages (they ship in the package); a test
+// fails when a page on disk is not what this writes.
+import { engineFor, read } from '../backbone/index.ts';
+import { type DefEntry, kinds as kindsOfRegistry } from '../registry/index.ts';
+import { definitionsAnywhere } from '../steps/index.ts';
+
+/** The chapter's file in the guide folder, and the folder of the kinds' pages beside it. */
+export const GRAMMAR_PAGE = 'writing.md';
+export const KINDS_FOLDER = 'grammar';
+
+const TITLE = 'Writing tests';
+
+const OPENING =
+  "A test is an ordinary Playwright spec whose steps are sentences, each read by the grammar before it runs: a line the grammar does not read fails before anything runs, with the reader's reason. This chapter is the frame: how a sentence is put together. The words come after it, one page for each kind; what is around the steps (values, saving, flows, settings, data) is the chapter `library`.";
+
+const EXAMPLE = `import { flow, log, pb, profile, repeat, test } from 'playblocks';
+
+test('checkout', async ({ page }) => {
+  await pb('navigate to the "Shop" Page');
+  await pb('enter "{{user.email}}" into the "Email" Textbox, then click the "Sign in" Button');
+  await pb('ensure the "Terms" Checkbox is checked, then ensure the "Pay" Button is enabled');
+  await pb('save the "Order ID" Text to the test as "orderId"');
+});`;
+
+/** How a sentence is put together: the rules of the structure, which no one word says. */
+const HOW = [
+  'A step is phrases in a row. `, then` or `, and` joins steps (`click the "Save" Button, then wait for 1 second`), and a check after a comma says its own `ensure`. Lists join by `and` or `or` with no comma: `click the "Save" Button or the "OK" Button` (the first that works); parentheses group them (`none of ("Save" and "Delete")`).',
+  'A thing is `the "<name>" <Type>`: the name is in double quotes and keeps its case, and a type name starts with a capital (`Label` the element, `label` a value type). An unknown type name (`the Order Card`) goes to `Custom *` (the `<order-card>` tag), noted in the run log. Positions and picks: `Row #2` picks first and `the 2nd Row containing "A"` filters first; `the 1st to 3rd Rows`, `the 2nd from last Row`, `every 2nd Cell`. A place in front of a phrase holds for the phrase: `in the "Orders" Table, click the 2nd "View" Button`. Stored data is a thing too: `the Data Row containing "Ada" in {{users}}`, `the "price" Data Cell of the Data Row #2 in {{orders}}`, `for every Data Row in {{orders}}:`. `under the hood, …` finds by what the page is made of.',
+  'The `-ing` form filters (`Row containing "A"`, `Cell equaling "x"`) and the plain verb claims (`Row #2 contains "A"`). `every`, `any` and `no` wrap a description or sit in a chain (`the Row with every checked Checkbox`, `Row with no checked Cells`); counts take an order word (`Row with at least 2 checked Cells`); a value type reads its left side (`Cells count equals 6`, `the count of Rows containing "A"`). In a check with no claim written, the last filter is the claim (`ensure the Row containing "Done"`). A count outside an action says its word: `ensure exactly 3 Buttons are visible`. `it` points back to one thing; after `A and B` say `them`.',
+  'Comparing: text is compared with its spaces evened out and its case kept; an adverb before the comparing word says otherwise (`loosely contains "x"`, `literally equals "a  b"`), and a filter takes it as `that loosely contains "x"`. A value read as a value type compares by that type, the same way for `equals`, `greater than` and `less than` (`"9:30 PM" time equals "21:30"`); `about` allows what the type allows and `within` gives a margin (`ensure the "Wait" Text duration equals 2 hours within 10 minutes`).',
+  'Conditions and loops: `if <condition> then …, else …` on one line; a line ending in `then:` or `else:` holds the steps nested under it; `for every Row:` (`for every|any|no X [as "name"]`), `3 times:`, `until <claim>:` with a limit (`until <claim>, or the Step round is greater than 5:`), `click … 3 times`. A mode in front changes what a failure does (`verify …`, `try …`); `pass the test`, `fail the test with "why"`, `soft-fail the test` and `leave this flow` end one (`anyway`, `returning {{x}}`, `without cleanup` after them).',
+  "References in a step: a bare `{{x}}` is put into the step before it is read (filled with nothing, it vanishes: an optional `not`); `\"{{x}}\"` is a text (empty is a real value); `'{{x}}'` is a slot and `'number: {{x}}'` a slot of a kind (unfilled, they stay as visible placeholders). Nothing resolves until the phrase using it runs.",
+  'Contexts: browsers and desktop apps are named like things: `open a new Browser as "Admin"`, `switch to the 2nd Browser`, `in the "Alice" Browser, click …`, `open the "Calculator" App`, `in the "Calculator" App, click the "7" Button` (for the rest of the sentence), `… in the "Calculator" App` (one phrase), `in the Root Context, click the "Start" Button` (the desktop), `close the App`. Desktop steps take turns, one at a time per machine.',
+  'Whenever lines: `whenever <condition>, <step>`, its options after the step (`once`, `spaced by 2 seconds`, `delayed by 1 second`); the steps nested under the last whenever line are where it is watched.',
+];
+
+/** The commands that learn the language and check a line before it runs. */
+const CHECK = [
+  '`grammar card`: every step shape and word kind with its words, a few KB, with a version code (keep it; `--since <code>` says whether it changed).',
+  '`phrases`: every sentence form with its own example. `grammar suggest "double click"` turns rough words into the exact ones; `grammar read "<line>"` and `parse "<sentence>"` read a line without running it.',
+  '`check`: every sentence and template of the project (`check <file>` for one spec); `hints`: the hints the Workbench shows on steps in order.',
+  "`grammar.lookup <word>`: one word in full, its forms, tags and what it needs; `grammar.words --here`: every definition in force for a profile, the project's own words included; `grammar.tags`: the tag library.",
+  "The grammar is the project's own: `grammar.json` at the project root, or a block's unnamed profile (`profile({ grammar: { … } })`), adds or takes out words and templates, proved like the shipped ones (`npx playblocks grammar.prove --definitions grammar.json`).",
+];
+
+/** A sentence ends with a full stop. */
+const sentence = (s: string): string => (/[.!?]$/.test(s.trim()) ? s.trim() : `${s.trim()}.`);
+const capital = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
+
+/** A kind of word as the guide shows it: its id, its name for people, what it is and an example. */
+interface GuideKind {
+  id: string;
+  name: string;
+  about: string;
+  example: string;
+  words: DefEntry[];
+}
+
+/** The shipped words of each word kind, in the registry's order of kinds, and the tags that name the groups. */
+function shipped(root: string): { kinds: GuideKind[]; tags: Map<string, string> } {
+  const entries = definitionsAnywhere(root).filter((e) => e.where.some((w) => w.from === 'PlayBlocks'));
+  const tags = new Map(entries.filter((e) => e.kind === 'tag').map((e) => [e.key, e.about]));
+  const kinds = kindsOfRegistry()
+    .filter((k) => k.layer)
+    .map((k) => ({
+      id: k.id,
+      name: capital(k.label),
+      about: k.about,
+      example: k.example ?? '',
+      words: entries
+        .filter((w) => w.kind === k.id)
+        .sort((a, b) => a.key.localeCompare(b.key, 'en', { sensitivity: 'base' })),
+    }))
+    .filter((k) => k.words.length);
+  return { kinds, tags };
+}
+
+const page = (k: GuideKind): string => `${KINDS_FOLDER}/${k.id}`;
+
+let engine: ReturnType<typeof engineFor> | undefined;
+/**
+ * A word's example: a line as it is; one that is no line is a value of the word's type (a value
+ * type's own examples are values: `40 EUR`), shown as a step writes a value, in double quotes.
+ */
+function shown(example: string): string {
+  if (!example) return '';
+  engine ??= engineFor();
+  return read(engine, example).ok ? ` \`${example}\`` : ` Written \`"${example}"\`.`;
+}
+
+/** The chapter: the frame, then the index of the kinds. */
+export function grammarPage(root: string): string {
+  const { kinds } = shipped(root);
+  const out = [
+    `# ${TITLE}`,
+    '',
+    `Generated by \`npm run backbone\` from the grammar's words and the frame in \`src/cli/grammarguide.ts\`; do not edit by hand.`,
+    '',
+    OPENING,
+    '',
+    '```ts',
+    EXAMPLE,
+    '```',
+    '',
+    '## How a sentence is put together',
+    '',
+    ...HOW.map((h) => `- ${h}`),
+    '',
+    '## Learn the language and check a line',
+    '',
+    ...CHECK.map((c) => `- ${c}`),
+    '',
+    '## The words, by kind',
+    '',
+    `Every word of the shipped grammar, one page for each kind (\`agents guide ${KINDS_FOLDER}/<kind>\`, or the file \`guide/${KINDS_FOLDER}/<kind>.md\`), its words by group, each with what it is and an example. One word in full: \`grammar.lookup <word>\`.`,
+    '',
+    ...kinds.map(
+      (k) =>
+        `- **${k.name}** (\`${page(k)}\`, ${k.words.length} ${k.words.length === 1 ? 'word' : 'words'}): ${sentence(capital(k.about))}${k.example ? ` \`${k.example}\`` : ''}`,
+    ),
+  ];
+  return `${out.join('\n')}\n`;
+}
+
+/** Each kind's page, by its file name in the folder of the kinds' pages. */
+export function kindPages(root: string): Record<string, string> {
+  const { kinds, tags } = shipped(root);
+  const pages: Record<string, string> = {};
+  for (const k of kinds) {
+    const out = [
+      `# ${k.name} (\`${k.id}\`)`,
+      '',
+      `Generated by \`npm run backbone\` from the grammar's words; do not edit by hand. ${sentence(capital(k.about))}${k.example ? ` \`${k.example}\`` : ''} The frame is the chapter \`writing\`; one word in full: \`grammar.lookup <word>\`; the project's own: \`grammar.words --kind ${k.id} --here\`.`,
+    ];
+    const groups = [...new Set(k.words.map((w) => (w as { group?: string }).group ?? ''))].sort();
+    for (const g of groups) {
+      const words = k.words.filter((w) => ((w as { group?: string }).group ?? '') === g);
+      if (groups.length > 1 || g) out.push('', g ? `## ${g}` : '## Other', '');
+      else out.push('');
+      if (g && tags.has(g)) out.push(sentence(tags.get(g)!), '');
+      for (const w of words) out.push(`- \`${w.key}\`: ${sentence(w.about)}${shown(w.example)}`);
+    }
+    pages[`${k.id}.md`] = `${out.join('\n')}\n`;
+  }
+  return pages;
+}

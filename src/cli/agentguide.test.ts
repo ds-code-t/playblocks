@@ -48,7 +48,8 @@ test("every tool and block the guide names exists, and every family of operation
   // The blocks page names each block by its type (`pb_line`), which reads like a tool's name.
   const blocks = blockCatalog().blocks.map((b) => b.type);
   const known = new Set([...names, ...[...names].map(mcpName), ...blocks]);
-  const text = readdirSync(GUIDE_DIR)
+  const text = readdirSync(GUIDE_DIR, { recursive: true, encoding: 'utf8' })
+    .filter((f) => f.endsWith('.md'))
     .map((f) => readFileSync(join(GUIDE_DIR, f), 'utf8'))
     .join('\n');
   // Backticked names that look like operations (snake_case MCP names) must be an operation or a block.

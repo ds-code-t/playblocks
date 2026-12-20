@@ -242,7 +242,7 @@ says who does the step
 | Key | Forms | Aliases | Fills | Tags | Note |
 |---|---|---|---|---|---|
 | `I` | word: `I` |  | actor.self |  | The person running the test does the step. |
-| `User` | word: `User` |  | actor.named |  | A named user does the step: `User Ada clicks …`. |
+| `User` | word: `User` |  | actor.named |  | A named user does the step: `User "Ada" clicks …`. |
 
 ### condition (grammar)
 
