@@ -19,6 +19,7 @@ import { feedOf } from '../watch/index.ts';
 import { currentSettings, type DiagnosisLevel, type DiagnosisSetting, reachOf } from '../settings/index.ts';
 import { mayRun } from '../registry/index.ts';
 import { sourceLevel } from '../snapshot/index.ts';
+import { outside } from '../driver-browser/index.ts';
 
 const RANK: Record<DiagnosisLevel, number> = { off: 0, light: 1, full: 2 };
 
@@ -91,16 +92,15 @@ export async function noteFailingElement(
 ): Promise<void> {
   const rec = ti ? recs.get(ti) : undefined;
   if (!rec || rec.level === 'off' || !page || page.isClosed?.()) return;
-  let cdp: CDPSession | undefined;
-  try {
-    cdp = await page.context().newCDPSession(page);
-  } catch {
+  const cdp = await outside(page);
+  if (!cdp) {
     rec.off.set('event listeners', 'Chromium only');
     return;
   }
+  const urls = new Map<string, string>();
+  const parsed = (e: { scriptId: string; url: string }) => urls.set(e.scriptId, e.url);
   try {
-    const urls = new Map<string, string>();
-    cdp.on('Debugger.scriptParsed', (e: { scriptId: string; url: string }) => urls.set(e.scriptId, e.url));
+    cdp.on('Debugger.scriptParsed', parsed);
     await cdp.send('Debugger.enable');
     await loc.first().evaluate((el) => el.setAttribute('data-pb-failing', ''), undefined, { timeout: 1000 });
     const name =
@@ -165,7 +165,10 @@ export async function noteFailingElement(
   } catch (e) {
     rec.off.set('event listeners', (e as Error).message.split('\n')[0]);
   } finally {
-    await cdp.detach().catch(() => {});
+    // The page's kept session is left as it was found: no debugger, no objects held.
+    cdp.off('Debugger.scriptParsed', parsed);
+    await cdp.send('Runtime.releaseObjectGroup', { objectGroup: 'pb' }).catch(() => {});
+    await cdp.send('Debugger.disable').catch(() => {});
   }
 }
 
@@ -251,7 +254,8 @@ async function startTrace(rec: Rec, page: Page): Promise<void> {
   try {
     // Tracing is browser-wide, but it must start from the page's own session so the trace names
     // its frames (the DevTools trace engine needs them).
-    const cdp = await page.context().newCDPSession(page);
+    const cdp = await outside(page);
+    if (!cdp) throw new Error('no DevTools');
     await cdp.send('Tracing.start', {
       traceConfig: {
         recordMode: 'recordContinuously',
@@ -460,7 +464,6 @@ export async function finishRecording(ti: TestInfo): Promise<void> {
     } catch (e) {
       rec.off.set('performance trace', (e as Error).message.split('\n')[0]);
     }
-    await rec.trace.cdp.detach().catch(() => undefined);
   }
   if (failed && rec.listeners) {
     mkdirSync(dir, { recursive: true });

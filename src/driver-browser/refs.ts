@@ -9,6 +9,7 @@
 //   the page (src/agent/sessions.ts, `handRefs`): a snap alone writes nothing.
 import type { CDPSession, ElementHandle, Frame, Page } from '@playwright/test';
 import { CLOSED_KEY, exposeClosedRoots } from './closed.ts';
+import { outside } from './session.ts';
 
 type Step = number | 's' | 'f';
 
@@ -80,9 +81,14 @@ function pathsOf(root: CdpNode): Map<number, Step[]> {
   return out;
 }
 
+/** The whole tree from the kept session; the DOM agent is switched off again after it, as after a capture. */
 async function tree(cdp: CDPSession): Promise<CdpNode> {
-  const { root } = (await cdp.send('DOM.getDocument', { depth: -1, pierce: true })) as { root: CdpNode };
-  return root;
+  try {
+    const { root } = (await cdp.send('DOM.getDocument', { depth: -1, pierce: true })) as { root: CdpNode };
+    return root;
+  } finally {
+    await cdp.send('DOM.disable').catch(() => {});
+  }
 }
 
 /**
@@ -103,18 +109,15 @@ export async function refOf(
   outOfProcess: Map<string, Frame> = new Map(),
 ): Promise<string | undefined> {
   const path = await pathOf(handle);
-  const cdp = await page.context().newCDPSession(page);
-  try {
-    const n = walk(await tree(cdp), path);
-    if (!n) return undefined;
-    // Only refs of the top page's process share its ids.
-    for (const [ref, id] of backend)
-      if (id === n.backendNodeId && ownFrame(ref, outOfProcess, page.mainFrame()) === page.mainFrame())
-        return ref;
-    return undefined;
-  } finally {
-    await cdp.detach().catch(() => {});
-  }
+  const cdp = await outside(page);
+  if (!cdp) return undefined;
+  const n = walk(await tree(cdp), path);
+  if (!n) return undefined;
+  // Only refs of the top page's process share its ids.
+  for (const [ref, id] of backend)
+    if (id === n.backendNodeId && ownFrame(ref, outOfProcess, page.mainFrame()) === page.mainFrame())
+      return ref;
+  return undefined;
 }
 
 /**
@@ -148,13 +151,9 @@ async function publishIn(page: Page, root: Frame, backend: Map<string, number>):
   const isMain = root === page.mainFrame();
   // Paths below are from root's document; frameAt takes paths from the top.
   const base: Step[] = isMain ? [] : [...(await pathOf(await root.frameElement())), 'f'];
-  const cdp = await page.context().newCDPSession(isMain ? page : root);
-  let paths: Map<number, Step[]>;
-  try {
-    paths = pathsOf(await tree(cdp));
-  } finally {
-    await cdp.detach().catch(() => {});
-  }
+  const cdp = (isMain ? undefined : await outside(root)) ?? (await outside(page));
+  if (!cdp) return 0;
+  const paths = pathsOf(await tree(cdp));
   // Group by document: a path's frame hops say which frame holds it.
   const byFrame = new Map<string, { hops: Step[][]; list: [string, (number | 's')[]][] }>();
   for (const [ref, id] of backend) {

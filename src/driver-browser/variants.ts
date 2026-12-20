@@ -2,9 +2,10 @@
 // media conditions from its style sheets through DevTools, from outside (widths, orientation,
 // pointer, colour scheme, motion, contrast, forced colours, print), and turn them into the exact
 // set of variants worth trying. Trying one changes only the browser's emulation, never the page.
-import type { CDPSession, Page } from '@playwright/test';
+import type { Page } from '@playwright/test';
 import { RECIPES, Snapshot } from '../snapshot/index.ts';
 import { BrowserDriver } from './driver.ts';
+import { kept, outside } from './session.ts';
 
 interface Variant {
   /** A short name: "width < 768", "prefers-color-scheme: dark", "print". */
@@ -32,12 +33,8 @@ const FEATURES: Record<string, string[]> = {
 
 /** The page's media conditions, read through DevTools (every frame's sheets in the main process). */
 export async function pageVariants(page: Page): Promise<PageVariants> {
-  let cdp: CDPSession;
-  try {
-    cdp = await page.context().newCDPSession(page);
-  } catch {
-    return { conditions: [], variants: [] };
-  }
+  const cdp = await outside(page);
+  if (!cdp) return { conditions: [], variants: [] };
   try {
     await cdp.send('DOM.enable');
     await cdp.send('CSS.enable');
@@ -48,7 +45,9 @@ export async function pageVariants(page: Page): Promise<PageVariants> {
       variants: variantsOf(conditions, page.viewportSize() ?? { width: 1280, height: 720 }),
     };
   } finally {
-    await cdp.detach().catch(() => undefined);
+    // The kept session is left as a capture leaves it: no agent switched on.
+    await cdp.send('CSS.disable').catch(() => undefined);
+    await cdp.send('DOM.disable').catch(() => undefined);
   }
 }
 
@@ -99,7 +98,7 @@ function variantsOf(conditions: string[], base: { width: number; height: number 
 /** Apply a variant to the page (emulation only); returns how to undo it. */
 async function applyVariant(page: Page, v: Variant): Promise<() => Promise<void>> {
   const before = page.viewportSize();
-  const cdp = await page.context().newCDPSession(page);
+  const cdp = await kept(page, 'a variant');
   if (v.viewport) await page.setViewportSize(v.viewport);
   if (v.media || v.features)
     await cdp.send('Emulation.setEmulatedMedia', { media: v.media ?? '', features: v.features ?? [] });
@@ -119,7 +118,6 @@ async function applyVariant(page: Page, v: Variant): Promise<() => Promise<void>
     if (v.touch)
       await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: false }).catch(() => undefined);
     if (before && v.viewport) await page.setViewportSize(before);
-    await cdp.detach().catch(() => undefined);
   };
 }
 

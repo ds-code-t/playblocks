@@ -16,6 +16,7 @@ import { recordEvent } from '../records/index.ts';
 import { runKind } from './hooks.ts';
 import { pauseTrace, resumeTrace } from './recording.ts';
 import { AUDIT_CATEGORIES, type AuditSetting, ownSettings } from '../settings/index.ts';
+import { kept } from '../driver-browser/index.ts';
 
 type Cat = (typeof AUDIT_CATEGORIES)[number];
 // Lighthouse's timespans measure only these; accessibility and SEO need the snapshot at the end.
@@ -121,9 +122,8 @@ async function connect(ti: TestInfo, t: TestAudits, page: Page): Promise<LhFlow>
     import('lighthouse'),
   ]);
   // The test's own tab: Playwright and Puppeteer each ask Chrome for its target id.
-  const pw = await page.context().newCDPSession(page);
+  const pw = await kept(page, 'an audit');
   const { targetInfo } = (await pw.send('Target.getTargetInfo')) as { targetInfo: { targetId: string } };
-  await pw.detach();
   const browser = await puppeteer.connect({ browserURL: `http://127.0.0.1:${port}`, defaultViewport: null });
   let ppPage: unknown;
   for (const target of browser.targets()) {

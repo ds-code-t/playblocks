@@ -57,37 +57,27 @@ export async function boxesShowing(page: Page, holds: (text: string) => boolean)
     for (const backend of found.hosts) hosts.push({ cdp: session, backend, at });
   };
   await read(cdp, { x: 0, y: 0 });
-  // A frame of another process is read on its own session and laid in where its frame element sits.
-  const opened: CDPSession[] = [];
-  try {
-    for (const frame of hosts.length ? page.frames() : []) {
-      if (frame === page.mainFrame() || frame.isDetached()) continue;
-      const fcdp = await page
-        .context()
-        .newCDPSession(frame)
-        .catch(() => undefined);
-      if (!fcdp) continue; // Same process: already in a reply.
-      opened.push(fcdp);
-      try {
-        const at = await (await frame.frameElement()).boundingBox();
-        if (!at) continue;
-        for (const host of hosts) {
-          const box = await frameBox(host.cdp, host.backend).catch(() => undefined);
-          if (
-            !box ||
-            Math.abs(host.at.x + box.border.x - at.x) >= 2 ||
-            Math.abs(host.at.y + box.border.y - at.y) >= 2
-          )
-            continue;
-          await read(fcdp, { x: host.at.x + box.inner.x, y: host.at.y + box.inner.y });
-          break;
-        }
-      } catch {
-        // A frame that navigated or closed meanwhile shows nothing to cover.
+  for (const frame of hosts.length ? page.frames() : []) {
+    if (frame === page.mainFrame() || frame.isDetached()) continue;
+    const fcdp = await outside(frame);
+    if (!fcdp) continue; // Same process: already in a reply.
+    try {
+      const at = await (await frame.frameElement()).boundingBox();
+      if (!at) continue;
+      for (const host of hosts) {
+        const box = await frameBox(host.cdp, host.backend).catch(() => undefined);
+        if (
+          !box ||
+          Math.abs(host.at.x + box.border.x - at.x) >= 2 ||
+          Math.abs(host.at.y + box.border.y - at.y) >= 2
+        )
+          continue;
+        await read(fcdp, { x: host.at.x + box.inner.x, y: host.at.y + box.inner.y });
+        break;
       }
+    } catch {
+      // A frame that navigated or closed meanwhile shows nothing to cover.
     }
-  } finally {
-    for (const s of opened) await s.detach().catch(() => {});
   }
   return boxes;
 }

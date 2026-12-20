@@ -15,7 +15,7 @@ import { mayRun, PbError, type Reach } from '../registry/index.ts';
 import { exposeClosedRoots } from './closed.ts';
 import { publishRefs, refOf } from './refs.ts';
 import { type Image, decodePng } from '../select/index.ts';
-import { outside, screenScale } from './session.ts';
+import { kept, outside, screenScale } from './session.ts';
 import { shot } from './shot.ts';
 import {
   averageColour,
@@ -535,9 +535,7 @@ export class BrowserDriver implements Driver {
       });
     const m = /^(f\d+)?n\d+$/.exec(ref);
     const own = m?.[1] ? this.#frames.get(m[1]) : undefined;
-    const cdp = await this.page
-      .context()
-      .newCDPSession(own && own !== this.page.mainFrame() ? own : this.page);
+    const cdp = await kept(own ?? this.page, 'acting by ref');
     try {
       const { object } = await cdp.send('DOM.resolveNode', { backendNodeId: id });
       if (!object.objectId) throw new Error('gone');
@@ -556,8 +554,6 @@ export class BrowserDriver implements Driver {
       throw new PbError('E_STALE_REF', `element ${ref} is gone`, {
         possibleCause: 'the page may have changed since the snapshot (a new snapshot gives current refs)',
       });
-    } finally {
-      await cdp.detach().catch(() => {});
     }
     for (const frame of own ? [own] : this.page.frames()) {
       const h = await frame
@@ -719,16 +715,10 @@ export class BrowserDriver implements Driver {
       (parts.includes('Control') ? 2 : 0) |
       (parts.includes('Meta') ? 4 : 0) |
       (parts.includes('Shift') ? 8 : 0);
-    let cdp: CDPSession;
-    try {
-      cdp = await this.page.context().newCDPSession(this.page);
-    } catch {
-      throw new PbError('E_UNSUPPORTED', `${key} needs a Chromium browser`);
-    }
+    const cdp = await kept(this.page, key);
     const base = { key, code: key, windowsVirtualKeyCode: 0x7c + n - 13, modifiers: mods };
     await cdp.send('Input.dispatchKeyEvent', { type: 'rawKeyDown', ...base });
     await cdp.send('Input.dispatchKeyEvent', { type: 'keyUp', ...base });
-    await cdp.detach().catch(() => {});
   }
 
   /** Drag an element onto another one, or by an offset in pixels, with the real mouse. */
@@ -875,6 +865,7 @@ async function axNamesBy(
     if (typeof name === 'string' && name.trim()) out[ref] = name.trim().slice(0, 200);
     await cdp.send('Runtime.releaseObject', { objectId: id }).catch(() => {});
   }
+  await cdp.send('Accessibility.disable').catch(() => {});
   return out;
 }
 
@@ -883,27 +874,25 @@ async function axNames(
   page: import('@playwright/test').Page,
   refs: string[],
 ): Promise<Record<string, string>> {
-  const cdp = await page.context().newCDPSession(page);
+  const cdp = await outside(page);
   const out: Record<string, string> = {};
-  try {
-    for (const ref of refs) {
-      const r = (await cdp.send('Runtime.evaluate', {
-        expression: `window[Symbol.for('playblocks.refs')]?.byRef.get(${JSON.stringify(ref)})`,
-      })) as { result: { objectId?: string } };
-      const id = r.result.objectId;
-      if (!id) continue;
-      const ax = (await cdp.send('Accessibility.getPartialAXTree', {
-        objectId: id,
-        fetchRelatives: false,
-      })) as {
-        nodes?: { ignored?: boolean; name?: { value?: unknown } }[];
-      };
-      const name = ax.nodes?.find((n) => !n.ignored)?.name?.value;
-      if (typeof name === 'string' && name.trim()) out[ref] = name.trim().slice(0, 200);
-      await cdp.send('Runtime.releaseObject', { objectId: id }).catch(() => {});
-    }
-  } finally {
-    await cdp.detach().catch(() => {});
+  if (!cdp) return out;
+  for (const ref of refs) {
+    const r = (await cdp.send('Runtime.evaluate', {
+      expression: `window[Symbol.for('playblocks.refs')]?.byRef.get(${JSON.stringify(ref)})`,
+    })) as { result: { objectId?: string } };
+    const id = r.result.objectId;
+    if (!id) continue;
+    const ax = (await cdp.send('Accessibility.getPartialAXTree', {
+      objectId: id,
+      fetchRelatives: false,
+    })) as {
+      nodes?: { ignored?: boolean; name?: { value?: unknown } }[];
+    };
+    const name = ax.nodes?.find((n) => !n.ignored)?.name?.value;
+    if (typeof name === 'string' && name.trim()) out[ref] = name.trim().slice(0, 200);
+    await cdp.send('Runtime.releaseObject', { objectId: id }).catch(() => {});
   }
+  await cdp.send('Accessibility.disable').catch(() => {});
   return out;
 }

@@ -8,6 +8,7 @@
 //
 // Chromium only. Elsewhere nothing is exposed and the snapshot sees what it saw before.
 import type { CDPSession, Frame, Page } from '@playwright/test';
+import { outside } from './session.ts';
 
 export const CLOSED_KEY = 'playblocks.closed';
 
@@ -33,7 +34,13 @@ function closedRoots(n: CdpNode | undefined, out: CdpNode[] = []): CdpNode[] {
 }
 
 async function exposeIn(cdp: CDPSession): Promise<number> {
-  const { root } = (await cdp.send('DOM.getDocument', { depth: -1, pierce: true })) as { root: CdpNode };
+  let root: CdpNode;
+  try {
+    ({ root } = (await cdp.send('DOM.getDocument', { depth: -1, pierce: true })) as { root: CdpNode });
+  } finally {
+    // Switched off again after the read, as after a capture; backend ids stay good.
+    await cdp.send('DOM.disable').catch(() => {});
+  }
   const roots = closedRoots(root);
   let n = 0;
   for (const r of roots) {
@@ -59,8 +66,6 @@ async function exposeIn(cdp: CDPSession): Promise<number> {
   return n;
 }
 
-const sessions = new WeakMap<Page, CDPSession | null>();
-
 /**
  * Hand every closed shadow root in the page (and its out-of-process frames) to the capture.
  * Returns how many were handed over; 0 outside Chromium.
@@ -81,45 +86,28 @@ export async function exposeClosedRoots(page: Page): Promise<number> {
 }
 
 async function exposeAll(page: Page): Promise<number> {
-  let cdp = sessions.get(page);
-  if (cdp === null) return 0;
-  if (!cdp) {
-    try {
-      cdp = await page.context().newCDPSession(page);
-      sessions.set(page, cdp);
-      page.once('close', () => sessions.delete(page));
-    } catch {
-      sessions.set(page, null);
-      return 0;
-    }
-  }
+  const cdp = await outside(page);
+  if (!cdp) return 0;
   let n = 0;
   try {
     n += await exposeIn(cdp);
   } catch {
-    sessions.delete(page);
     return 0;
   }
   // Out-of-process frames (cross-origin, sandboxed without scripts) answer through their own session.
   for (const f of page.frames()) {
     if (f === page.mainFrame() || f.isDetached()) continue;
-    n += await oopif(page, f);
+    n += await oopif(f);
   }
   return n;
 }
 
-async function oopif(page: Page, f: Frame): Promise<number> {
-  let s: CDPSession | undefined;
-  try {
-    s = await page.context().newCDPSession(f);
-  } catch {
-    return 0; // a same-process frame: the page's own session already covered it
-  }
+async function oopif(f: Frame): Promise<number> {
+  const s = await outside(f);
+  if (!s) return 0; // a same-process frame: the page's own session already covered it
   try {
     return await exposeIn(s);
   } catch {
     return 0;
-  } finally {
-    await s.detach().catch(() => {});
   }
 }

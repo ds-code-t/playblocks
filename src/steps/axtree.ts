@@ -1,6 +1,7 @@
 // The full accessibility tree for a failure record: read by DevTools from outside the page,
 // roles and names only, capped. Chromium only; another browser writes none.
 import type { Page } from '@playwright/test';
+import { outside } from '../driver-browser/index.ts';
 
 const CAP = 20_000;
 
@@ -21,10 +22,7 @@ interface AxTreeFile {
 }
 
 export async function fullAxTree(page: Page): Promise<AxTreeFile | undefined> {
-  const client = await page
-    .context()
-    .newCDPSession(page)
-    .catch(() => undefined);
+  const client = await outside(page);
   if (!client) return undefined;
   try {
     const r = (await client.send('Accessibility.getFullAXTree')) as { nodes: AxNode[] };
@@ -48,6 +46,7 @@ export async function fullAxTree(page: Page): Promise<AxTreeFile | undefined> {
     const kept = r.nodes.length - ignored;
     return { v: 1, nodes, ignored, ...(kept > CAP ? { cut: kept - CAP } : {}) };
   } finally {
-    await client.detach().catch(() => undefined);
+    // The page's kept session is left as a capture leaves it.
+    await client.send('Accessibility.disable').catch(() => undefined);
   }
 }

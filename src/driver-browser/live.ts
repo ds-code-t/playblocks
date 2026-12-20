@@ -1,8 +1,15 @@
 // The live end of the pixel source: the page's window as the screen shows it now, sent when the
-// screen changes. DevTools' screencast from outside, on a session of its own: no picture is asked
-// for while nothing changes, and the page takes no part.
+// screen changes. DevTools' screencast from outside, on the page's kept session (stopped when nobody
+// watches, the session kept): no picture is asked for while nothing changes, and the page takes no part.
 import type { CDPSession, Page } from '@playwright/test';
 import { PbError } from '../registry/index.ts';
+import { outside } from './session.ts';
+
+type ScreencastFrame = {
+  data: string;
+  sessionId: number;
+  metadata: { deviceWidth: number; deviceHeight: number };
+};
 
 /** One picture of the live window. */
 interface LiveFrame {
@@ -27,6 +34,7 @@ class LiveView {
   #waiting: (() => void)[] = [];
   #watchers = new Set<(frame: LiveFrame) => void>();
   #idle?: NodeJS.Timeout;
+  #onFrame?: (f: ScreencastFrame) => void;
 
   constructor(page: Page) {
     this.#page = page;
@@ -35,15 +43,12 @@ class LiveView {
   #start(): Promise<CDPSession> {
     clearTimeout(this.#idle);
     this.#cdp ??= (async () => {
-      const cdp = await this.#page
-        .context()
-        .newCDPSession(this.#page)
-        .catch(() => undefined);
+      const cdp = await outside(this.#page, 'screencast');
       if (!cdp)
         throw new PbError('E_UNSUPPORTED', 'the live picture of a page needs DevTools', {
           possibleCause: 'this may be because the browser is not Chrome or Edge',
         });
-      cdp.on('Page.screencastFrame', (f) => {
+      this.#onFrame = (f) => {
         cdp.send('Page.screencastFrameAck', { sessionId: f.sessionId }).catch(() => {});
         const frame = {
           seq: ++seq,
@@ -54,7 +59,8 @@ class LiveView {
         this.#frame = frame;
         for (const w of this.#waiting.splice(0)) w();
         for (const w of this.#watchers) w(frame);
-      });
+      };
+      cdp.on('Page.screencastFrame', this.#onFrame);
       await cdp.send('Page.startScreencast', { format: 'jpeg', quality: 60 });
       return cdp;
     })();
@@ -106,7 +112,10 @@ class LiveView {
     this.#cdp = undefined;
     this.#frame = undefined;
     for (const w of this.#waiting.splice(0)) w();
-    await cdp?.detach().catch(() => {});
+    if (!cdp) return;
+    if (this.#onFrame) cdp.off('Page.screencastFrame', this.#onFrame);
+    this.#onFrame = undefined;
+    await cdp.send('Page.stopScreencast').catch(() => {});
   }
 }
 

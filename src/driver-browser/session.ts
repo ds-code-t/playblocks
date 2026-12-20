@@ -4,20 +4,39 @@
 // runs in the tab, and it holds no emulation of its own, so what it reads is the page as the screen
 // shows it.
 import type { CDPSession, Frame, Page } from '@playwright/test';
+import { PbError } from '../registry/index.ts';
 
-const sessions = new WeakMap<Page | Frame, Promise<CDPSession | undefined>>();
+const sessions = new WeakMap<Page | Frame, Map<string, Promise<CDPSession | undefined>>>();
 
 /**
  * The DevTools session of a page, or of a frame in a process of its own; undefined in a browser that
  * has none (Firefox, WebKit) and for a frame in its page's process (the page's session reads it).
+ * `lane` keeps a second session for a stream that must not share one with the reads (the live
+ * picture's screencast); it is kept and never closed either.
  */
-export function outside(target: Page | Frame): Promise<CDPSession | undefined> {
-  let s = sessions.get(target);
+export function outside(
+  target: Page | Frame,
+  lane: 'reads' | 'screencast' = 'reads',
+): Promise<CDPSession | undefined> {
+  let lanes = sessions.get(target);
+  if (!lanes) sessions.set(target, (lanes = new Map()));
+  let s = lanes.get(lane);
   if (!s) {
     const context = 'context' in target ? target.context() : target.page().context();
     s = context.newCDPSession(target).catch(() => undefined);
-    sessions.set(target, s);
+    lanes.set(lane, s);
   }
+  return s;
+}
+
+/**
+ * The kept session of a page, or of a frame of another process (the page's own where the frame
+ * shares its process), for a read or an input that needs DevTools; refused where a browser has none.
+ */
+export async function kept(target: Page | Frame, what: string): Promise<CDPSession> {
+  const page = 'context' in target ? target : target.page();
+  const s = (target !== page ? await outside(target) : undefined) ?? (await outside(page));
+  if (!s) throw new PbError('E_UNSUPPORTED', `${what} needs a Chromium browser`);
   return s;
 }
 

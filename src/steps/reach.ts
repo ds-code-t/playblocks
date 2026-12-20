@@ -5,6 +5,7 @@
 // own helper (the one desktop apps use); a headless run has no desktop, so it falls back to the page
 // and says so once.
 import type { Page } from '@playwright/test';
+import { kept } from '../driver-browser/index.ts';
 import { recordEvent } from '../records/index.ts';
 
 type Reach = 'page' | 'window' | 'screen';
@@ -40,11 +41,10 @@ async function reachRect(page: Page, reach: Reach): Promise<[number, number, num
   if (headless !== false && !process.env.PLAYBLOCKS_HEADED) return undefined;
   if (reach === 'window') {
     try {
-      const cdp = await page.context().newCDPSession(page);
+      const cdp = await kept(page, 'a picture of the window');
       const { bounds } = (await cdp.send('Browser.getWindowForTarget')) as {
         bounds: { left: number; top: number; width: number; height: number };
       };
-      await cdp.detach().catch(() => undefined);
       return [bounds.left, bounds.top, bounds.width, bounds.height];
     } catch {
       return undefined;
