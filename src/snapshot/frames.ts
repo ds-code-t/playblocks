@@ -212,6 +212,60 @@ function unpackIn(store: string | undefined, bytes: Buffer): SnapshotFile {
   return f;
 }
 
+/** Where an agent session keeps its snapshots: a store of frames, each kept as changes against the one before. */
+export function sessionStore(cwd: string, session: string): string {
+  return join(cwd, '.playblocks', 'snapshots', session);
+}
+
+/** The frame of each of a session's snapshots in order (`s1-1` first); '' for a capture that is no frame. */
+export function keepSessionIndex(store: string, frames: string[]): void {
+  mkdirSync(store, { recursive: true });
+  writeFileSync(join(store, 'snapshots.json'), JSON.stringify(frames));
+}
+
+/**
+ * The file of a session's snapshot by its id: `s1-3` is the third snapshot of session `s1`, a frame
+ * of its store; `s1-3.focus-n12` a focus view written beside them.
+ */
+export function sessionSnapshotFile(cwd: string, key: string): string | undefined {
+  const m = /^(.+)-(\d+)(\.focus-.+)?$/.exec(key);
+  if (!m) return undefined;
+  const store = sessionStore(cwd, m[1]);
+  if (m[3]) {
+    const view = join(store, `${key}.json`);
+    return existsSync(view) ? view : undefined;
+  }
+  const frame = sessionIndex(store)[Number(m[2]) - 1];
+  return frame ? frameFile(store, frame) : undefined;
+}
+
+/** Every session snapshot kept under a folder, by its id, with its file. */
+export function sessionSnapshots(cwd: string): { key: string; file: string }[] {
+  const root = join(cwd, '.playblocks', 'snapshots');
+  const out: { key: string; file: string }[] = [];
+  if (!existsSync(root)) return out;
+  for (const session of readdirSync(root).sort()) {
+    const store = join(root, session);
+    sessionIndex(store).forEach((frame, i) => {
+      if (frame) out.push({ key: `${session}-${i + 1}`, file: frameFile(store, frame) });
+    });
+    for (const f of readdirSync(store)
+      .filter((x) => x.includes('.focus-') && x.endsWith('.json'))
+      .sort())
+      out.push({ key: f.slice(0, -'.json'.length), file: join(store, f) });
+  }
+  return out;
+}
+
+function sessionIndex(store: string): string[] {
+  const list = join(store, 'snapshots.json');
+  try {
+    return existsSync(list) ? (JSON.parse(readFileSync(list, 'utf8')) as string[]) : [];
+  } catch {
+    return [];
+  }
+}
+
 /** Where a stored frame lives in a store. */
 export function frameFile(store: string, id: string): string {
   if (!/^[0-9a-f]{12}$/.test(id)) throw new PbError('E_INPUT', `no frame "${id}"`);

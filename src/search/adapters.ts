@@ -20,14 +20,14 @@
 // One pointer format (the logs' own): r1a2b (a test attempt), r1a2b/e212 (an entry),
 // r1a2b/e10..e40 (a span), r1a2b/st9 (a step), r1a2b/t1000..5000 (a time range), r1a2b/d4 (a deep
 // entry), snap:<key> and snap:<key>/n12 (a snapshot and a node), img:<id>@x,y,w,h (a picture region).
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { basename, join } from 'node:path';
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { gunzipSync } from 'node:zlib';
 import { type Entry, readLog, type RunRecord } from '../records/index.ts';
 import { listLaunches, listRecords, resultsDir } from '../record-tools/index.ts';
 import { PbError } from '../registry/index.ts';
 import { decodePicture, sha12 } from '../records/index.ts';
-import { loadSnapshot, type Snapshot, type SNode } from '../snapshot/index.ts';
+import { loadSnapshot, REF_FORM, type Snapshot, sessionSnapshots, type SNode } from '../snapshot/index.ts';
 import {
   type Img,
   range,
@@ -140,14 +140,7 @@ export function snapshotFiles(
   run?: RunRecord,
 ): { key: string; file: string }[] {
   const out: { key: string; file: string }[] = [];
-  if (!run) {
-    const sd = join(cwd, '.playblocks', 'snapshots');
-    if (existsSync(sd))
-      for (const f of readdirSync(sd)
-        .filter((x) => x.endsWith('.json'))
-        .sort())
-        out.push({ key: basename(f, '.json'), file: join(sd, f) });
-  }
+  if (!run) out.push(...sessionSnapshots(cwd));
   for (const r of run ? [run] : listRecords(results, listLaunches(results)[0]?.id)) {
     const f = join(results, r.id, 'diagnosis', 'snapshot.json');
     if (existsSync(f)) out.push({ key: `${ptrOf(r)}.failure`, file: f });
@@ -179,10 +172,13 @@ interface Scope {
   box?: [number, number, number, number];
 }
 
+/** A snapshot's pointer: `snap:<key>`, with an element's ref after a slash (`snap:s1-3/f812f40n50`). */
+const SNAP_POINTER = new RegExp(`^snap:([^/]+)(?:\\/(${REF_FORM.source}))?$`);
+
 /** Read a pointer. Unknown forms say which forms there are. */
 export function scopeOf(cwd: string, ptr: string, runOf: (results: string, ref: string) => RunRecord): Scope {
   const results = resultsDir(cwd);
-  let m = /^snap:([^/]+)(?:\/((?:f\d+)?n\d+))?$/.exec(ptr);
+  let m = SNAP_POINTER.exec(ptr);
   if (m) {
     const f =
       snapshotFiles(cwd, results).find((s) => s.key === m![1]) ??

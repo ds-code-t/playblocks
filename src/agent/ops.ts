@@ -26,7 +26,8 @@ import {
 } from '../registry/index.ts';
 import {
   agentFacts,
-  frameFile,
+  sessionSnapshotFile,
+  sessionStore,
   snapshotChanges,
   focusOf,
   identityOf,
@@ -42,7 +43,7 @@ import {
   Snapshot,
   type SNode,
 } from '../snapshot/index.ts';
-import { dialogLine, type Session, type SessionManager, snapshotStore } from './sessions.ts';
+import { dialogLine, type Session, type SessionManager } from './sessions.ts';
 import { runReachOf } from '../settings/index.ts';
 
 // Every call of an agent or the Workbench runs at the level in force for agents (intrusiveness.agents).
@@ -344,7 +345,7 @@ export const snap = defineOp({
       });
       // Beside the session's frames: a view of one of them, written when asked.
       focusFile = join(
-        snapshotStore(ctx.cwd, s.id),
+        sessionStore(ctx.cwd, s.id),
         `${s.lastId}.focus-${i.focus.replace(/[^\w.-]+/g, '_')}.json`,
       );
       writeFileSync(focusFile, JSON.stringify(f));
@@ -425,18 +426,9 @@ export const snap = defineOp({
  */
 function snapshotPath(cwd: string, id: string): string {
   if (existsSync(resolve(cwd, id))) return resolve(cwd, id);
-  const key = id.replace(/^snap:/, '').split('/')[0] ?? id;
-  const m = /^(.+)-(\d+)(\.focus-.+)?$/.exec(key.replace(/\.json$/, ''));
-  if (m) {
-    const store = snapshotStore(cwd, m[1]);
-    if (m[3] && existsSync(join(store, `${key.replace(/\.json$/, '')}.json`)))
-      return join(store, `${key.replace(/\.json$/, '')}.json`);
-    const list = join(store, 'snapshots.json');
-    const frame = existsSync(list)
-      ? (JSON.parse(readFileSync(list, 'utf8')) as string[])[Number(m[2]) - 1]
-      : undefined;
-    if (frame) return frameFile(store, frame);
-  }
+  const key = (id.replace(/^snap:/, '').split('/')[0] ?? id).replace(/\.json$/, '');
+  const file = sessionSnapshotFile(cwd, key);
+  if (file) return file;
   throw new PbError('E_NOT_FOUND', `no snapshot "${id}"`, {
     possibleCause:
       'the id may be a session snapshot such as s1-3, a pointer snap:s1-3, or the latest (snap.diff --since <id>)',

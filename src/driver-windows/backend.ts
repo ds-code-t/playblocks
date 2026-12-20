@@ -23,6 +23,13 @@ export type MouseButton = 'left' | 'right';
 
 export interface UiaBackend {
   readonly name: string;
+  /**
+   * Whether an element's id names the live element while it lives (UI Automation's runtime id), so
+   * its ref stays the same from one snapshot to the next. A reader whose ids are its place in the
+   * tree (a path of child indexes, as the Mac and Linux helpers give) leaves it out: a place can hold
+   * another element after a change.
+   */
+  readonly liveIds?: boolean;
   /** Launch or attach; returns the window's root runtime id. */
   attach(target: WindowTarget): Promise<{ pid: number; root: string }>;
   /** Dump the window's tree. */
@@ -106,6 +113,7 @@ interface InputCall {
  */
 export class RecordedUiaBackend implements UiaBackend {
   readonly name = 'recorded';
+  readonly liveIds: boolean = true;
   readonly calls: InputCall[] = [];
   readonly states: UiaNode[];
   #i = 0;

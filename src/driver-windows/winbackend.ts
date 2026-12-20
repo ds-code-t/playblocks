@@ -123,6 +123,7 @@ function requestTimeout(cmd: string, args: Record<string, unknown> = {}): number
 
 export class WinHelperBackend implements UiaBackend {
   readonly name = 'windows';
+  readonly liveIds: boolean = true;
   #proc?: ChildProcessWithoutNullStreams;
   #id = 0;
   #waiting = new Map<number, { res: (v: unknown) => void; rej: (e: Error) => void; timer: NodeJS.Timeout }>();

@@ -30,6 +30,13 @@ import {
 const linkedom = lazyModule<typeof Linkedom>('linkedom');
 
 /** The snapshot engine's DOM parser, for drivers that match selectors on captured markup. */
+/**
+ * The form of an element's ref, unanchored: `n12` (the page's own or a desktop window's), each frame
+ * level a capture from outside goes through before it (`f812n35`, `f812f40n50`), and a grafted web
+ * page's prefix (`w1f812n35`).
+ */
+export const REF_FORM = /(?:w\d+)?(?:f\d+)*n\d+/;
+
 export function parseMarkup(html: string): Document {
   return linkedom.parseHTML(html).document as unknown as Document;
 }

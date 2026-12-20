@@ -196,6 +196,40 @@ function pathStep(n: UiaNode, siblings: UiaNode[]): string {
   return same.length > 1 ? `${n.type}[${same.indexOf(n) + 1}]` : n.type;
 }
 
+/**
+ * The refs of a desktop window's snapshots, kept across them. With live ids (UI Automation's runtime
+ * id, `42.330210.4.12`) an element keeps its number while it lives, so the same element has the same
+ * ref in every snapshot; an element gone from a snapshot loses its number, and a number is never
+ * given again, so an old ref never names another element. Without live ids every element of a
+ * snapshot gets a new number.
+ */
+export class RuntimeRefs {
+  readonly live: boolean;
+  #next = 0;
+  #byId = new Map<string, number>();
+
+  constructor(opts: { live?: boolean } = {}) {
+    this.live = opts.live ?? true;
+  }
+
+  /** Number one snapshot: `ref` for each element in walk order, then `done` to keep the numbers. */
+  begin(): { ref(runtimeId: string): string; done(): void } {
+    const now = new Map<string, number>();
+    return {
+      ref: (id) => {
+        // An id met twice in one tree is two elements to the snapshot: the second gets a number of its own.
+        let k = this.live && id && !now.has(id) ? this.#byId.get(id) : undefined;
+        if (k === undefined) k = this.#next++;
+        if (this.live && id && !now.has(id)) now.set(id, k);
+        return `n${k}`;
+      },
+      done: () => {
+        this.#byId = now;
+      },
+    };
+  }
+}
+
 export interface ConvertResult {
   html: string;
   /** Ref -> runtime id, for acting on elements later. */
@@ -206,12 +240,15 @@ export interface ConvertResult {
   origin: [number, number];
 }
 
-/** Convert a UI Automation window tree into canonical markup with capture attributes. */
-export function uiaToMarkup(root: UiaNode): ConvertResult {
+/**
+ * Convert a UI Automation window tree into canonical markup with capture attributes. `ids` keeps the
+ * refs of the window's snapshots (a driver keeps one); without it the refs are numbered in walk order.
+ */
+export function uiaToMarkup(root: UiaNode, ids: RuntimeRefs = new RuntimeRefs()): ConvertResult {
   const [ox, oy, ww, wh] = root.rect ?? [0, 0, 1280, 720];
   const refs = new Map<string, string>();
   const rects = new Map<string, [number, number, number, number]>();
-  let i = 0;
+  const number = ids.begin();
   const out: string[] = [];
   const walk = (n: UiaNode, path: string, siblings: UiaNode[]) => {
     // A message box or other classic dialog box (#32770) inside the app's window is a dialog, so
@@ -219,7 +256,7 @@ export function uiaToMarkup(root: UiaNode): ConvertResult {
     // The app's own top window is never one: answering it would close the app.
     const eff = n !== root && n.type === 'Window' && n.className === '#32770' ? 'Dialog' : effectiveType(n);
     const spec = MAP[eff] ?? { tag: 'pb-pane' };
-    const ref = `n${i++}`;
+    const ref = number.ref(n.runtimeId);
     refs.set(ref, n.runtimeId);
     const myPath = `${path}/${pathStep(n, siblings)}`;
     const a: string[] = [`data-pb-id="${ref}"`];
@@ -309,5 +346,6 @@ export function uiaToMarkup(root: UiaNode): ConvertResult {
     out.push(`</${spec.tag}>`);
   };
   walk(root, '', [root]);
+  number.done();
   return { html: out.join(''), refs, rects, viewport: { width: ww, height: wh }, origin: [ox, oy] };
 }

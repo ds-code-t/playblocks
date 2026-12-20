@@ -10,7 +10,7 @@ import {
 import { PbError } from '../registry/index.ts';
 import { graftHost, graftPage, type RevealAction, type SnapshotFile } from '../snapshot/index.ts';
 import type { OverlayShape, UiaBackend, WindowInfo, WindowTarget } from './backend.ts';
-import { type ConvertResult, type UiaNode, uiaToMarkup } from './uia.ts';
+import { type ConvertResult, RuntimeRefs, type UiaNode, uiaToMarkup } from './uia.ts';
 
 /**
  * How many page targets an app's DevTools port lists: 0 when it does not answer within the time,
@@ -66,12 +66,15 @@ export class WindowsDriver implements Driver {
   root = '';
   pid = 0;
   #last?: ConvertResult;
+  /** The refs of this window's snapshots, kept from one to the next (`RuntimeRefs`). */
+  #ids: RuntimeRefs;
   #tree?: UiaNode;
   timeout = 10_000;
 
   constructor(backend: UiaBackend, target: WindowTarget) {
     this.backend = backend;
     this.target = target;
+    this.#ids = new RuntimeRefs({ live: backend.liveIds === true });
   }
 
   /** Where the driver's own notes go (the run log, set by the step layer). */
@@ -258,7 +261,7 @@ export class WindowsDriver implements Driver {
     }
     this.#tree = tree;
     const info = await this.backend.windowInfo?.().catch(() => undefined);
-    const c = uiaToMarkup(tree);
+    const c = uiaToMarkup(tree, this.#ids);
     this.#last = c;
     const file: SnapshotFile = {
       v: 1,
@@ -369,9 +372,12 @@ export class WindowsDriver implements Driver {
     return [Math.round(r[0] + r[2] / 2), Math.round(r[1] + r[3] / 2)];
   }
 
-  /** The live element behind each ref of the last snapshot: its UI Automation runtime id. */
+  /**
+   * The live element behind each ref of the last snapshot: its UI Automation runtime id. A reader
+   * whose ids are places in the tree (the Mac and Linux helpers) knows no live element.
+   */
   liveOf(): ((ref: string) => string | undefined) | undefined {
-    const refs = this.#last?.refs;
+    const refs = this.backend.liveIds ? this.#last?.refs : undefined;
     return refs ? (ref) => refs.get(ref) : undefined;
   }
 

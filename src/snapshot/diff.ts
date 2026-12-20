@@ -4,10 +4,9 @@
 // line came into the outline or left it, so a scroll or a row added above lists the few elements that
 // moved, not every line whose box moved with them.
 import { changedRefs } from './changes.ts';
-import type { Snapshot } from './snapshot.ts';
+import { REF_FORM, type Snapshot } from './snapshot.ts';
 
-/** A snapshot ref: n12, f2n12, w1f2n12. */
-const REF = /^(?:w\d+)?(?:f\d+)*n\d+$/;
+const REF = new RegExp(`^${REF_FORM.source}$`);
 
 interface OutlineChanges {
   added: string[];

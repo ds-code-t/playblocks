@@ -1,6 +1,6 @@
 // Live sessions: one browser page (or, later, desktop window) per session, with its
 // latest snapshot, console logs, and network log.
-import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { rmSync } from 'node:fs';
 import { type AddressInfo, createServer } from 'node:net';
 import { join } from 'node:path';
 import type { Browser, BrowserContext, CDPSession, Page } from '@playwright/test';
@@ -9,7 +9,16 @@ import type { Driver } from '../driver/index.ts';
 import { BrowserDriver } from '../driver-browser/index.ts';
 import { PbError } from '../registry/index.ts';
 import { runReachOf, runSettings } from '../settings/index.ts';
-import { type FrameBase, frameFile, frameOf, packFrame, Snapshot, storeFrame } from '../snapshot/index.ts';
+import {
+  type FrameBase,
+  frameFile,
+  frameOf,
+  keepSessionIndex,
+  packFrame,
+  Snapshot,
+  sessionStore,
+  storeFrame,
+} from '../snapshot/index.ts';
 import { BODY_CAP_DENSE, Watch } from '../watch/index.ts';
 import { armDenseExceptions } from './livepage.ts';
 
@@ -127,10 +136,6 @@ export const MAX_LOG = 500;
 export function pushCapped<T>(list: T[], item: T, max = MAX_LOG): void {
   list.push(item);
   while (list.length > max) list.shift();
-}
-/** Where a session keeps its snapshots: a store of frames, each kept as changes against the one before. */
-export function snapshotStore(cwd: string, session: string): string {
-  return join(cwd, '.playblocks', 'snapshots', session);
 }
 
 export class SessionManager {
@@ -381,7 +386,7 @@ export class SessionManager {
     await this.handRefs(s);
     // Kept as a frame of the session's store, as a run record keeps its pages: whole, or as its
     // changes against the snapshot before.
-    const store = snapshotStore(this.cwd, s.id);
+    const store = sessionStore(this.cwd, s.id);
     s.lastId = `${s.id}-${s.snaps}`;
     try {
       const frame = frameOf(file);
@@ -395,8 +400,7 @@ export class SessionManager {
       s.frames.push('');
       s.lastFile = undefined;
     }
-    mkdirSync(store, { recursive: true });
-    writeFileSync(join(store, 'snapshots.json'), JSON.stringify(s.frames));
+    keepSessionIndex(store, s.frames);
     return snap;
   }
 
@@ -412,7 +416,7 @@ export class SessionManager {
     else await s.driver.close().catch(() => {});
     await detached;
     // The session's snapshots go with it.
-    rmSync(snapshotStore(this.cwd, s.id), { recursive: true, force: true });
+    rmSync(sessionStore(this.cwd, s.id), { recursive: true, force: true });
     return s.id;
   }
 

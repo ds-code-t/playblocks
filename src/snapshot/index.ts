@@ -11,10 +11,14 @@ export {
   frameFile,
   frameOf,
   type FrameBase,
+  keepSessionIndex,
   packFrame,
   readFrame,
   savedFrame,
   saveFrame,
+  sessionSnapshotFile,
+  sessionSnapshots,
+  sessionStore,
   storeAsset,
   storeFrame,
 } from './frames.ts';
@@ -54,7 +58,7 @@ export { nodeFp } from './fp.ts';
 export { snapshotChanges } from './diff.ts';
 export { query, queryOne, stateOk } from './query.ts';
 export { INPUT_ROLES, INTERACTIVE, NAME_FROM_CONTENT, nameOf, norm, roleOf, TAG_ROLES } from './roles.ts';
-export { contrastRatio, parseBox, Snapshot } from './snapshot.ts';
+export { contrastRatio, parseBox, REF_FORM, Snapshot } from './snapshot.ts';
 export { COLOR_RE, deltaE, parseColor, snapshotBackend, xpathEngine } from './select.ts';
 export { xpath } from './xpath.ts';
 export { viewerHtml } from './viewer.ts';
