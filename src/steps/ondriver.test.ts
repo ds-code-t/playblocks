@@ -456,10 +456,7 @@ test('a check with a quantity in an app tallies every match, as a page does', as
   // The first match alone is checked: every and no would both have passed on it.
   await assert.rejects(run('ensure every Checkbox is checked'), /holds for 2 of 3/);
   await run('ensure any Checkbox is checked');
-  await assert.rejects(
-    run('ensure no Checkbox is checked'),
-    /no Checkboxes are checked: it holds for 2 of 3/,
-  );
+  await assert.rejects(run('ensure no Checkbox is checked'), /no Checkbox is checked: it holds for 2 of 3/);
   await run('ensure exactly 2 Checkboxes are checked');
   await assert.rejects(run('ensure the Checkboxes are checked'), /holds for 2 of 3/);
   now = boxes([false, false]);

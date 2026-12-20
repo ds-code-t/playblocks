@@ -5,7 +5,6 @@ export {
   ERROR_KINDS,
   failureSlot,
   withFailure,
-  withFailureSlot,
   parseSentence,
   type Plan,
   readClaim,
@@ -84,4 +83,4 @@ export { readPieces } from '../backbone/index.ts';
 export { bindLine, describeText, readCheck, readQuery } from './bind.ts';
 export { profileChain, savePlaces, stepEngine, verbRead, withBlockGrammar } from './core.ts';
 export { IF_FORMS, LOG_TYPES, REPEAT_SLOTS } from './modes.ts';
-export { compareWords, pathWords, writeLine, writeLine as writeSentence, writeStep } from './write.ts';
+export { compareWords, pathWords } from './adverbs.ts';

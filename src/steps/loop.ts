@@ -10,7 +10,7 @@ import { PbError } from '../registry/index.ts';
 import type { Description } from '../element-types/index.ts';
 import { currentSettings } from '../settings/index.ts';
 import { truthy } from '../template/index.ts';
-import { listOf, type StepAction, writeAction } from './grammar.ts';
+import { listOf, said, type StepAction } from './grammar.ts';
 import type { IfItFails } from './modes.ts';
 
 /** What a failure slot gives: whether the phrase worked, and its value. */
@@ -224,14 +224,10 @@ async function loopPasses<C>(
     await body?.(c);
     if (pass >= maxPasses || Date.now() > end) {
       if (limited) return false;
-      throw new PbError(
-        'E_TIMEOUT',
-        `${writeAction(a)}: ran out (${pass} passes) before the claim came true`,
-        {
-          possibleCause:
-            'this may be because the claim never came true; name a limit with or (or 3 minutes, or 5 times) to end it quietly with false',
-        },
-      );
+      throw new PbError('E_TIMEOUT', `${said(a)}: ran out (${pass} passes) before the claim came true`, {
+        possibleCause:
+          'this may be because the claim never came true; name a limit with or (or 3 minutes, or 5 times) to end it quietly with false',
+      });
     }
     await sleep(currentSettings().checkGap ?? 200);
   }
@@ -243,7 +239,7 @@ export async function holds<C>(a: StepAction, side: LoopSide<C>, c: C): Promise<
     // `if verified`: a condition that does not hold gives false, as any condition does, and is also
     // recorded as a soft failure.
     const h = await holds({ ...a, verified: false }, side, c);
-    if (!h) side.soft(new PbError('E_ASSERT', `if verified: the condition did not hold (${writeAction(a)})`));
+    if (!h) side.soft(new PbError('E_ASSERT', `if verified: the condition did not hold (${said(a)})`));
     return h;
   }
   if (a.negate) return !(await holds({ ...a, negate: false }, side, c));
@@ -261,7 +257,7 @@ export async function holds<C>(a: StepAction, side: LoopSide<C>, c: C): Promise<
     // condition is its result: the value it gave, read as true or false, else true.
     const r = await side.attempt(a.works, c, false);
     const h = r === undefined ? true : truthy(r);
-    recordEvent({ type: 'condition', text: writeAction(a.works), holds: h });
+    recordEvent({ type: 'condition', text: said(a.works), holds: h });
     return h;
   }
   if (a.works) {
@@ -272,7 +268,7 @@ export async function holds<C>(a: StepAction, side: LoopSide<C>, c: C): Promise<
     } catch (e) {
       recordEvent({
         type: 'condition',
-        text: writeAction(a.works),
+        text: said(a.works),
         holds: false,
         error: (e as Error).message,
       });

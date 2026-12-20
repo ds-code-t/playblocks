@@ -7,7 +7,7 @@
 // What comes back stands in for a Locator for what steps do with one (act, read, check, wait for
 // it to show); anything else says plainly that it is not available inside a closed root.
 import type { ElementHandle, Locator, Page } from '@playwright/test';
-import { type Description, formatDescription } from '../element-types/index.ts';
+import type { Description } from '../element-types/index.ts';
 import { PbError } from '../registry/index.ts';
 import { canvasTextOn } from './canvastext.ts';
 
@@ -45,7 +45,7 @@ export async function findInClosed(
     : false;
   if (!n && !canvas) return undefined;
   const { pageCapture } = await import('./capture.ts');
-  const { Snapshot, query } = await import('../snapshot/index.ts');
+  const { Snapshot, query, thingQuery } = await import('../snapshot/index.ts');
   // The page's composite capture for this moment, shared with picture queries and page data.
   const { file, driver } = await pageCapture(page);
   const snap = new Snapshot(file);
@@ -57,8 +57,9 @@ export async function findInClosed(
       ...file.html.matchAll(/data-pb-id="([^"]+)" data-pb-canvas="([^"]+)" data-pb-box="([^"]+)">([^<]*)</g),
     ].map((m) => [m[1]!, { canvas: m[2]!, box: m[3]!.split(',').map(Number), text: m[4]! }] as const),
   );
-  const q = formatDescription({ ...t, ordinal: undefined, every: false });
-  const refs = query(snap, q, { mode }).map((m) => m.ref);
+  const refs = query(snap, thingQuery({ ...t, ordinal: undefined, every: false }), { mode }).map(
+    (m) => m.ref,
+  );
   const onCanvas = refs.filter((r) => painted.has(r));
   if (onCanvas.length) {
     const spots: CanvasSpot[] = [];

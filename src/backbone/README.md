@@ -2,7 +2,7 @@
 
 The grammar backbone (asked by Dan, 2026-12-13): a template language, a proof that every line has at most one reading, and a lookup of every word, form and template.
 
-**At the core (2026-12-13, Dan, 17:18).** Every step is read by it: `src/steps/bind.ts` binds a reading into the runner's plan, `src/steps/write.ts` writes a plan back, and `src/steps/core.ts` builds a project's grammar (the shipped definitions, the project's element types and pattern names, and `grammar.json` at its root, all through the proof). The backbone reads PlayBlocks' own element types and value types from their definitions (`typeNames('shipped')` in the element types' module, `shippedValueTypeTags` in the lexicon) and nothing of the running project: the steps module adds the project's types, made into words by the same `typeWord`. Report:.
+**At the core (2026-12-13, Dan, 17:18).** Every step is read by it: `src/steps/bind.ts` binds a reading into the runner's plan, which keeps the reading; `write.ts` here writes a reading back, the one writer; and `src/steps/core.ts` builds a project's grammar (the shipped definitions, the project's element types and pattern names, and `grammar.json` at its root, all through the proof). The backbone reads PlayBlocks' own element types and value types from their definitions (`typeNames('shipped')` in the element types' module, `shippedValueTypeTags` in the lexicon) and nothing of the running project: the steps module adds the project's types, made into words by the same `typeWord`. Report:.
 
 How it works and why it is a proof:. Every kind, template, word and example reading: (generated).
 

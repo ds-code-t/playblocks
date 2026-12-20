@@ -31,8 +31,6 @@ import {
   hasReading,
   comparesValues,
   unitFamily,
-  writeCheck,
-  writeOperand,
 } from '../lexicon/index.ts';
 import { PbError } from '../registry/index.ts';
 import {
@@ -726,7 +724,15 @@ function claimOf(r: Reading, c: BindCtx): Bound {
 }
 
 /** A simple thing as the runner's description, for the steps the runner runs on its own. */
-function describeThing(o: Operand): Description | undefined {
+/**
+ * A lexicon thing as the runner's description, where one says it all; `it` in it, when given, is
+ * the element the step before found (`the Button after it`).
+ */
+export function describeOperand(o: Operand, it?: Description): Description | undefined {
+  return describeThing(o, it);
+}
+
+function describeThing(o: Operand, it?: Description): Description | undefined {
   if (o.kind !== 'thing' || o.vtype || o.nth || o.test || o.countAfter) return undefined;
   // A comparison modifier is the lexicon's: such a thing is found by the lexicon.
   if (JSON.stringify(o).includes('"modifier"')) return undefined;
@@ -736,7 +742,7 @@ function describeThing(o: Operand): Description | undefined {
   if ((o.type === 'Item' || o.type === 'Parent') && o.filters.length === 1 && !o.name && !o.states.length) {
     const f = o.filters[0];
     if (f.kind === 'couple' && f.word === 'of' && !f.not && !f.and) {
-      const inner = describeThing(f.object);
+      const inner = describeThing(f.object, it);
       if (!inner) return undefined;
       if (o.type === 'Item') return inner.item ? undefined : { ...inner, item: true };
       if (inner.group !== undefined)
@@ -798,13 +804,13 @@ function describeThing(o: Operand): Description | undefined {
         });
         continue;
       }
-      const t = describeThing(f.object);
+      const t = f.object.kind === 'it' && it ? it : describeThing(f.object, it);
       // A how-many word in a place (`in every Row`) works per member: the lexicon's reading.
       if (!t || t.every || t.quantity !== undefined) return undefined;
       d.context.push({ rel: f.word as never, target: t });
     } else if (f.word === 'between' && f.object.kind === 'thing' && f.and?.kind === 'thing') {
-      const from = describeThing(f.object);
-      const to = describeThing(f.and);
+      const from = describeThing(f.object, it);
+      const to = describeThing(f.and, it);
       if (!from || !to) return undefined;
       d.context.push({ rel: 'after', target: from, between: true }, { rel: 'before', target: to });
     } else if (
@@ -819,7 +825,7 @@ function describeThing(o: Operand): Description | undefined {
       if (f.word !== 'contains') d.match = f.word;
     } else if ((f.word === 'contains' || f.word === 'with') && f.object.kind === 'thing') {
       // A thing inside it: the runner's own `contains` place (`the Dropdown with the "France" Selection`).
-      const t = describeThing(f.object);
+      const t = describeThing(f.object, it);
       if (!t || t.every || t.quantity !== undefined) return undefined;
       d.context.push({ rel: 'contains', target: t });
     } else return undefined;
@@ -883,12 +889,12 @@ function element(o: Operand): Pick<StepAction, 'target' | 'lex' | 'inApp' | 'noA
   // the runner's exact quantity.
   // (The lexicon's query stands beside the runner's `it`, as the older reader wrote it: the blocks
   // read it so.)
-  if (o.kind === 'thing' && o.count) return { target: { it: true }, lex: { text: '', query: o } };
+  if (o.kind === 'thing' && o.count) return { target: { it: true }, lex: { query: o } };
   const d = describeThing(o);
   if (!d)
     return {
       target: { it: true },
-      lex: { text: '', query: o },
+      lex: { query: o },
       ...(o.kind === 'thing' && o.quant === 'no' ? { noAction: 'no' as const } : {}),
     };
   // `in the "Calculator" App` on an element says which app it is in (the runner's own field).
@@ -975,11 +981,11 @@ function assertOf0(check: N | Reading, mode: string | undefined, c: BindCtx): St
     if (subject.kind === 'value')
       return { ...base, expect: 'compare', subject: valueText(subject), truth: 'true' };
     const popped = bareCheck(subject);
-    if (popped) return { ...base, lex: { text: '', check: popped } };
+    if (popped) return { ...base, lex: { check: popped } };
     const d = describeThing(subject);
     return d
       ? { ...base, target: d, expect: 'exists' }
-      : { ...base, lex: { text: '', check: { subject, claim: { kind: 'exists' } } } };
+      : { ...base, lex: { check: { subject, claim: { kind: 'exists' } } } };
   }
   if (idOf(r) !== 'check') throw cannot(r, c.line, 'this check cannot be read');
   const subjR = r.subject as Reading;
@@ -996,14 +1002,14 @@ function assertOf0(check: N | Reading, mode: string | undefined, c: BindCtx): St
   // A comparison by a value type's definition (its precision and tolerance, `about`, a margin on
   // something read off the page) is the evaluator's.
   if (!optionsOf && typedCompare(operand(subjR, c), b))
-    return { ...base, lex: { text: '', check: { subject: operand(subjR, c), claim: b.claim } } };
+    return { ...base, lex: { check: { subject: operand(subjR, c), claim: b.claim } } };
   if (
     !optionsOf &&
     held === undefined &&
     (JSON.stringify(b.claim).includes('"modifier"') ||
       JSON.stringify(operand(subjR, c)).includes('"modifier"'))
   )
-    return { ...base, lex: { text: '', check: { subject: operand(subjR, c), claim: b.claim } } };
+    return { ...base, lex: { check: { subject: operand(subjR, c), claim: b.claim } } };
   // A picture kept before: `the "Checkout" Clip is alike`, `… likeness is at least 80`.
   const pic = (x: Reading): StepAction['kept'] =>
     typeOf(x) === 'Clip' ? 'Clip' : typeOf(x) === 'Frozen Page' ? 'Frozen Page' : undefined;
@@ -1246,7 +1252,7 @@ function assertOf0(check: N | Reading, mode: string | undefined, c: BindCtx): St
       if (cl.is) return { ...base, target: d, expect: 'shows', value: valueText(cl.object), ...no };
     }
   }
-  const out: StepAction = { ...base, lex: { text: '', check: { subject, claim: b.claim } as Check } };
+  const out: StepAction = { ...base, lex: { check: { subject, claim: b.claim } as Check } };
   if (b.within !== undefined) out.within = b.within;
   return out;
 }
@@ -1284,7 +1290,7 @@ function pastOf2(base: StepAction, subject: Operand, b: Bound, at: N, c: BindCtx
   void at;
   void c;
   const { target: _t, ...rest } = out;
-  return { ...rest, lex: { text: '', check: { subject, claim: cl } as Check } };
+  return { ...rest, lex: { check: { subject, claim: cl } as Check } };
 }
 
 // ---------- verbs: one binder per verb key, replaceable ----------
@@ -1398,7 +1404,7 @@ defineBinder('drag', (v) => {
   const df = describeThing(from);
   const dt = describeThing(to);
   if (df && dt) return { target: df, to: dt };
-  return { lex: { text: '', query: from, to } };
+  return { lex: { query: from, to } };
 });
 defineBinder('enter', (v) =>
   v.b === undefined ? { value: slotText(v.a) } : { value: slotText(v.a), ...el(v.b, v.ctx) },
@@ -1608,7 +1614,7 @@ function readSlot(r: Reading, v: VerbInput): Partial<StepAction> {
     // A value converted to a value type with a plain form (`"{{c}}" hex`, `"{{x}}" date text`): the
     // evaluator converts it.
     if (many(r.parts).some((p) => isNode(p) && hasReading(str(p.type) ?? '')))
-      return { lex: { text: '', query: operand(r, v.ctx) } };
+      return { lex: { query: operand(r, v.ctx) } };
     return {
       value: textOf(r.of as string),
       ...(type === 'mask' || type === 'raw' || type === 'key' ? { saveType: type } : {}),
@@ -1617,7 +1623,7 @@ function readSlot(r: Reading, v: VerbInput): Partial<StepAction> {
   const o = operand(r, v.ctx);
   const d = describeThing(o);
   if (d) return { target: d };
-  return { lex: { text: '', query: o } };
+  return { lex: { query: o } };
 }
 
 defineBinder('save', (v) => {
@@ -1688,7 +1694,7 @@ defineBinder('get', (v) => {
   if (readsDataValues(o)) return dataGet(o, undefined);
   const d = describeThing(o);
   if (d) return { get: { items: [], from: { target: d } } };
-  return { lex: { text: '', query: o } };
+  return { lex: { query: o } };
 });
 defineBinder('insert', (v) => ({
   value: slotText(v.a),
@@ -1828,7 +1834,7 @@ defineBinder('return', (v) => {
   const a = need(v.a, v, 'what it returns');
   const s = slotText(a);
   if (s !== undefined) return { value: s };
-  return { lex: { text: '', query: operand(a, v.ctx) } };
+  return { lex: { query: operand(a, v.ctx) } };
 });
 defineBinder('take a screenshot', (v) => ({
   ...el(v.b, v.ctx),
@@ -2066,6 +2072,35 @@ function wheneverRow(n: N, c: BindCtx): WheneverRow {
     if (t === 'delay') row.delay = spanMs(o.span);
   }
   return row;
+}
+
+/**
+ * The piece of a step's reading that `as "name"` names: the nearest thing before the name (the last
+ * noun written in what the step acts on or checks), or, in parentheses, the whole of them. A
+ * how-many word in front of it says how many the step took, not which it names: it is `the` there.
+ */
+export function namedThing(a: StepAction, engine: Engine): N | undefined {
+  const step = a.reading;
+  if (!step) return undefined;
+  const act = isNode(step.action) ? (step.action as N) : undefined;
+  const checks = isNode(step.checks) ? (step.checks as N) : undefined;
+  // What the step acts on or checks; for an opener, the opener itself (`in the Table as "t"`).
+  const obj = (act?.obj ?? act?.a ?? checks?.subject ?? step) as Reading;
+  if (!isNode(obj)) return undefined;
+  if (a.nameAs?.whole && idOf(obj) === 'noun.group' && isNode(obj.group)) return obj.group as N;
+  const nouns: N[] = [];
+  const walk = (x: unknown): void => {
+    if (Array.isArray(x)) for (const y of x) walk(y);
+    else if (isNode(x)) {
+      if (engine.templates.get(idOf(x))?.opens) nouns.push(x);
+      for (const [k, v] of Object.entries(x)) if (k !== 'is' && k !== 'at') walk(v);
+    }
+  };
+  walk(obj);
+  const near = nouns.sort((p, q) => p.at - q.at).at(-1);
+  if (!near) return undefined;
+  const det = near.det;
+  return typeof det === 'string' && ['the', 'a'].includes(det) ? near : ({ ...near, det: 'the' } as N);
 }
 
 /** A span of time as the reading of `5 seconds`: the largest unit it is a whole number of. */
@@ -2429,7 +2464,7 @@ function openerAction0(o: N, chain: N, c: BindCtx): StepAction {
         ...(colon ? { colon: true } : {}),
       },
       // Values read out of data are the runner's get (as `get` binds them), not a set of elements.
-      ...(readsDataValues(what) ? {} : { lex: { text: '', query: what } }),
+      ...(readsDataValues(what) ? {} : { lex: { query: what } }),
     };
   }
   // A context: what follows is looked for in what it names.
@@ -2463,10 +2498,10 @@ function contextAction(f: N, c: BindCtx): StepAction {
         ...(rel ? { relation: rel } : {}),
         ...(f.not ? { not: true } : {}),
       };
-    return { word: word('in'), lex: { text: '', query: obj }, ...(rel ? { relation: rel } : {}) };
+    return { word: word('in'), lex: { query: obj }, ...(rel ? { relation: rel } : {}) };
   }
   // Any other filter in front: what follows is looked for in anything it describes.
-  return { word: word('in'), lex: { text: '', query: { kind: 'thing', states: [], filters: fs } } };
+  return { word: word('in'), lex: { query: { kind: 'thing', states: [], filters: fs } } };
 }
 
 /** `until <claim> then …`: a loop that checks before each pass; `or the Step duration …` is a limit. */
@@ -2696,7 +2731,6 @@ export function bindLine(line: string, engine: Engine): Plan {
       });
   }
   for (const a of allActions(actions)) inBrowserOf(a);
-  saidOf(actions);
   const plan: PlanParts = {
     sentence: line,
     reading: r.reading,
@@ -2740,26 +2774,6 @@ function afterMode(r: Reading): number | undefined {
     if (at !== undefined) return at;
   }
   return undefined;
-}
-
-/** What a lexicon query or check says, for the run log and its messages: written from what was read. */
-function saidOf(x: unknown): void {
-  if (Array.isArray(x)) {
-    for (const y of x) saidOf(y);
-    return;
-  }
-  if (!x || typeof x !== 'object') return;
-  const o = x as Record<string, unknown>;
-  const lx = o.lex as { text?: string; check?: Check; query?: Operand } | undefined;
-  if (lx && typeof lx === 'object' && 'text' in lx && !lx.text) {
-    try {
-      lx.text = lx.check ? writeCheck(lx.check) : lx.query ? writeOperand(lx.query) : '';
-    } catch {
-      // A form the lexicon's writer has no words for keeps an empty text; the run still has the plan.
-    }
-  }
-  for (const [k, v] of Object.entries(o))
-    if (k !== 'lex' && k !== 'reading' && v && typeof v === 'object') saidOf(v);
 }
 
 /** Every action of a plan, groups opened, in order (for tools that look at what a line does). */

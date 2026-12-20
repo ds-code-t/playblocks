@@ -11,11 +11,11 @@ import {
   statSync,
 } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { type Description, formatDescription } from '../element-types/index.ts';
+import type { Description } from '../element-types/index.ts';
 import { scriptVersion } from '../records/index.ts';
 import { listLaunches, listRecords } from '../record-tools/index.ts';
 
-export const SCHEMA_VERSION = '9';
+export const SCHEMA_VERSION = '10';
 
 const SCHEMA = `
 CREATE TABLE launches (id TEXT PRIMARY KEY, started_at TEXT, ended_at TEXT, status TEXT, commit_sha TEXT, branch TEXT, dirty INTEGER,
@@ -33,7 +33,7 @@ CREATE TABLE logs (run TEXT, at INTEGER, level TEXT, msg TEXT, step TEXT);
 CREATE TABLE calls (run TEXT, at INTEGER, name TEXT, protocol TEXT, effect TEXT, status INTEGER, ms INTEGER, step TEXT);
 CREATE TABLE attachments (run TEXT, idx INTEGER, name TEXT, file TEXT, type TEXT);
 CREATE TABLE tags (run TEXT, tag TEXT);
-CREATE TABLE targets (run TEXT, idx INTEGER, sid TEXT, word TEXT, cat TEXT, name TEXT, target TEXT);
+CREATE TABLE targets (run TEXT, idx INTEGER, sid TEXT, word TEXT, cat TEXT, name TEXT);
 CREATE TABLE stepmeta (run TEXT, step TEXT, title TEXT, name TEXT, kind TEXT, tags TEXT);
 CREATE TABLE signals (run TEXT, gid TEXT, sig TEXT, src TEXT, st TEXT, at TEXT, img TEXT, m TEXT);
 CREATE TABLE sigs (run TEXT, sig TEXT, msg TEXT);
@@ -157,7 +157,7 @@ function insertLaunch(
   const C = ins('calls', 8);
   const A = ins('attachments', 5);
   const T = ins('tags', 2);
-  const P = ins('targets', 7);
+  const P = ins('targets', 6);
   const M2 = ins('stepmeta', 6);
   const V = ins('appversions', 5);
   let entities = 0;
@@ -356,7 +356,6 @@ function insertLaunch(
           a.word,
           nul(d.category?.toLowerCase()),
           nul(d.text?.toLowerCase()),
-          formatDescription(d),
         );
       }
     }

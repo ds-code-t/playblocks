@@ -2,6 +2,7 @@
 import {
   categoryWord,
   type Description,
+  thingLabel,
   getCategory,
   hasProjectCategory,
   nameWord,
@@ -17,7 +18,32 @@ import { xpath } from './xpath.ts';
 import { roleOf } from './roles.ts';
 import { NAME_NOISE, NAME_PREFIXES, type WordsEnv, wordsFirst, wordsQueryFor } from './wordsfirst.ts';
 import { snapshotBackend, XPATH3_RE, xpathEngine } from './select.ts';
-import { select, tokenize as tokenizeQuery } from '../select/index.ts';
+import { formatQuery, type Node, select, tokenize as tokenizeQuery } from '../select/index.ts';
+
+/** A query: its text, or a tree whose operands may hold a description the grammar read. */
+export type Query = string | Node;
+
+/** A thing the grammar read, as a query of one operand: the snapshot reads the description itself. */
+export const thingQuery = (d: Description): Node => ({ op: 'operand', src: thingLabel(d), thing: d });
+
+/** What a message says of a query: its words, the name it looks for, and the query without the name. */
+function aboutQuery(q: Query): { said: string; name?: string; typeOnly?: Query } {
+  if (typeof q !== 'string') {
+    const d = q.op === 'operand' ? (q.thing as Description | undefined) : undefined;
+    if (d?.text === undefined) return { said: formatQuery(q) };
+    return {
+      said: formatQuery(q),
+      name: d.text,
+      typeOnly: thingQuery({ ...d, text: undefined, match: undefined }),
+    };
+  }
+  const name = /"([^"]+)"/.exec(q)?.[1];
+  const typeOnly = q
+    .replace(/"[^"]*"/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return { said: q, ...(name ? { name } : {}), ...(typeOnly && typeOnly !== q.trim() ? { typeOnly } : {}) };
+}
 
 type QueryMode = 'human' | 'full';
 
@@ -402,12 +428,20 @@ function sectionsByLabel(snap: Snapshot, d: Description, pool: SNode[]): SNode[]
 
 const ROLE_RE = /^role=([\w-]+)(?:\[name(\*?)=["']([^"']*)["']\])?$/;
 
-/** Run any query. Kind is chosen by prefix: css=, xpath= (or /...), role=, text=, ref, else a description. */
-export function query(snap: Snapshot, q: string, opts: QueryOptions = {}): Match[] {
+/**
+ * Run any query. Kind is chosen by prefix: css=, xpath= (or /...), role=, text=, ref, else a
+ * description; a tree runs its operands, a description held in one as it is.
+ */
+export function query(snap: Snapshot, q: Query, opts: QueryOptions = {}): Match[] {
   const mode = opts.mode ?? 'human';
   const allowed = new Set(snap.inView(mode));
   const keep = (nodes: SNode[]) =>
     nodes.filter((n) => allowed.has(n) && (!opts.level || n.level === opts.level)).map(toMatch);
+  if (typeof q !== 'string') {
+    if (q.op === 'operand' && q.thing !== undefined)
+      return keep(matchDescription(snap, q.thing as Description, [...allowed], undefined, mode === 'human'));
+    return keep(select(snapshotBackend(snap, { mode, level: opts.level }), q).nodes);
+  }
   const s = q.trim();
   if (tokenizeQuery(s).some((t) => t.t === 'and' || t.t === 'or' || t.t === 'not' || t.t === 'within'))
     return keep(select(snapshotBackend(snap, { mode, level: opts.level }), s).nodes);
@@ -457,7 +491,8 @@ export function query(snap: Snapshot, q: string, opts: QueryOptions = {}): Match
 }
 
 /** Exactly one match, or E_NOT_FOUND / E_AMBIGUOUS with candidates. */
-export function queryOne(snap: Snapshot, q: string, opts: QueryOptions = {}): Match {
+export function queryOne(snap: Snapshot, q: Query, opts: QueryOptions = {}): Match {
+  const about = aboutQuery(q);
   const m = query(snap, q, opts);
   if (m.length === 1) return m[0];
   // Full mode: one match a person can see among hidden ones is the one meant.
@@ -469,19 +504,24 @@ export function queryOne(snap: Snapshot, q: string, opts: QueryOptions = {}): Ma
   }
   if (!m.length) {
     const hidden = (opts.mode ?? 'human') === 'human' ? query(snap, q, { mode: 'full' }) : [];
-    const close = hidden.length ? [] : closeNames(snap, q);
-    throw new PbError('E_NOT_FOUND', `nothing matches ${q}${snap.reduced ? ` (${snap.reduced})` : ''}`, {
-      possibleCause: hidden.length
-        ? `this may be because ${hidden.length} match(es) exist but are not visible or reachable (full view only)${hiddenWhy(snap, hidden)}`
-        : close.length
-          ? caseOnly(q, close)
-            ? `the step's words may differ only in letter case: the page says "${close[0]}" (double quotes keep case; single quotes, '${caseOnly(q, close)}', ignore it)`
-            : `the name may be misspelt: the page has ${close.map((c) => `"${c}"`).join(' and ')}, close to it but not the same`
-          : absentWhy(snap, q, opts),
-      ...(close.length ? { candidates: close } : {}),
-    });
+    const close = hidden.length ? [] : closeNames(snap, about.name);
+    const caseOf = caseOnly(about.name, close);
+    throw new PbError(
+      'E_NOT_FOUND',
+      `nothing matches ${about.said}${snap.reduced ? ` (${snap.reduced})` : ''}`,
+      {
+        possibleCause: hidden.length
+          ? `this may be because ${hidden.length} match(es) exist but are not visible or reachable (full view only)${hiddenWhy(snap, hidden)}`
+          : close.length
+            ? caseOf
+              ? `the step's words may differ only in letter case: the page says "${close[0]}" (double quotes keep case; single quotes, '${caseOf}', ignore it)`
+              : `the name may be misspelt: the page has ${close.map((c) => `"${c}"`).join(' and ')}, close to it but not the same`
+            : absentWhy(snap, about.typeOnly, opts),
+        ...(close.length ? { candidates: close } : {}),
+      },
+    );
   }
-  throw new PbError('E_AMBIGUOUS', `${m.length} elements match ${q}`, {
+  throw new PbError('E_AMBIGUOUS', `${m.length} elements match ${about.said}`, {
     possibleCause:
       'this may be because nothing in the description tells them apart (an ordinal, the 2nd ..., or a context, in the "..." Table, would)',
     candidates: m.slice(0, 8).map((x) => `${x.ref} ${x.role} "${x.name}"`),
@@ -492,19 +532,15 @@ export function queryOne(snap: Snapshot, q: string, opts: QueryOptions = {}): Ma
  * The cause when nothing matches, nothing is hidden and no name is close: what the page has
  * of that type, or that it has none, and an open dialog that may stand in front of it.
  */
-function absentWhy(snap: Snapshot, q: string, opts: QueryOptions): string {
+function absentWhy(snap: Snapshot, typeOnly: Query | undefined, opts: QueryOptions): string {
   const dialog = snap.nodes.find(
     (n) => (n.role === 'dialog' || n.role === 'alertdialog') && n.level === 'visible',
   );
   const front = dialog
     ? `; a dialog${dialog.name ? ` "${dialog.name}"` : ''} is open and may be in front of it`
     : '';
-  const typeOnly = q
-    .replace(/"[^"]*"/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
   let same: string[] = [];
-  if (typeOnly && typeOnly !== q.trim()) {
+  if (typeOnly) {
     try {
       same = [
         ...new Set(
@@ -545,27 +581,25 @@ function editDistance(a: string, b: string): number {
   return d[b.length];
 }
 
-/** The quoted text when the closest name differs from it only in letter case. */
-function caseOnly(q: string, close: string[]): string | undefined {
-  const m = /"([^"]+)"/.exec(q);
-  return m && close[0] && close[0].toLowerCase() === m[1].trim().toLowerCase() ? m[1] : undefined;
+/** The name looked for, when the closest name differs from it only in letter case. */
+function caseOnly(name: string | undefined, close: string[]): string | undefined {
+  return name && close[0] && close[0].toLowerCase() === name.trim().toLowerCase() ? name : undefined;
 }
 
 /**
  * Names in the snapshot close to the quoted text of a query that matched nothing ("Archived" ->
  * "Archive"), for the error's fix.
  */
-function closeNames(snap: Snapshot, q: string): string[] {
-  const m = /"([^"]+)"/.exec(q);
-  if (!m) return [];
-  const want = m[1].toLowerCase();
+function closeNames(snap: Snapshot, name: string | undefined): string[] {
+  if (!name) return [];
+  const want = name.toLowerCase();
   const names = [...new Set(snap.nodes.map((n) => (n.name || '').trim()).filter((n) => n && n.length <= 80))];
   return names
     .map((n) => ({ n, d: editDistance(want, n.toLowerCase()) }))
     .filter(
       ({ n, d }) =>
         // A name that differs only in letter case is offered too (first: its distance is 0).
-        n.trim() !== m[1].trim() &&
+        n.trim() !== name.trim() &&
         (d <= Math.max(2, Math.floor(want.length / 3)) || n.toLowerCase().includes(want)),
     )
     .sort((a, b) => a.d - b.d)

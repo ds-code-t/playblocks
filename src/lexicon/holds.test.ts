@@ -3,15 +3,7 @@
 // Textbox where the label contains "Nam"`, `where the identifier is "name" ignoring case`.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import {
-  type Adapter,
-  type Check,
-  Evaluator,
-  type PartFilter,
-  type Thing,
-  type Value,
-  writeCheck,
-} from './index.ts';
+import { type Adapter, type Check, Evaluator, type PartFilter, type Thing, type Value } from './index.ts';
 import { readCheck, readQuery, stepEngine } from '../steps/index.ts';
 
 // The trees come from the grammar's one reading, as every step's do.
@@ -190,18 +182,14 @@ test('a state only elements have is asked of the elements, a value state of the 
   assert.equal(await check('the "Notes" Textbox value is empty'), true);
 });
 
-test('a pattern is compared by is, contains, starts with, ends with; written back as typed', () => {
-  assert.equal(
-    writeCheck(parseCheck('the "Name" Textbox contains /^Ada/', P)),
-    'the "Name" Textbox contains /^Ada/',
-  );
+test('a pattern is compared by is, contains, starts with, ends with', () => {
   assert.throws(() => parseCheck('the "Name" Textbox matches /^Ada/', P));
   const c = parseCheck('the "Name" Textbox contains /^Ada/', P);
   assert.equal(c.claim.kind, 'couple');
   assert.equal(c.subject.kind === 'thing' && c.subject.vtype, undefined);
 });
 
-test('has a value: an empty field has none; as a claim and as a filter, written back as typed', async () => {
+test('has a value: an empty field has none; as a claim and as a filter', async () => {
   assert.equal(await check('the "Name" Textbox has a value'), true);
   assert.equal(await check('the "Notes" Textbox has a value'), false);
   assert.equal(await check('the "Notes" Textbox has no value'), true);
@@ -209,14 +197,4 @@ test('has a value: an empty field has none; as a claim and as a filter, written 
   assert.equal(await check('every Textbox has a value'), false);
   assert.deepEqual(await find('Textbox that has a value'), ['Name', 'Email']);
   assert.deepEqual(await find('Textbox that has no value'), ['Notes']);
-  for (const s of [
-    'the "Name" Textbox has a value',
-    'the Textboxes have no value',
-    'the Textbox that has a value is visible',
-  ])
-    assert.equal(writeCheck(parseCheck(s, P)), s);
-  assert.equal(
-    writeCheck(parseCheck('the "Notes" Textbox does not have a value', P)),
-    'the "Notes" Textbox has no value',
-  );
 });

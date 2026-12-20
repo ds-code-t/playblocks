@@ -4,21 +4,17 @@
 // binder (src/steps/bind.ts) makes the tree. The evaluator takes a small adapter (principle 21), so it
 // is tested with plain trees.
 export { closest, formByRule, pluralOf, type RuleForm } from './forms.ts';
-export {
-  type Check,
-  type Claim,
-  type CountWord,
-  type Filter,
-  type Operand,
-  type PartFilter,
-  type Position,
-  type Thing,
-  type Value,
-  type ValueList,
-  useWordForms,
-  type WordForms,
-  writeCheck,
-  writeOperand,
+export type {
+  Check,
+  Claim,
+  CountWord,
+  Filter,
+  Operand,
+  PartFilter,
+  Position,
+  Thing,
+  Value,
+  ValueList,
 } from './tree.ts';
 export {
   coreOverrides,
@@ -45,14 +41,12 @@ export {
   everyNth,
   ORDER_WORDS,
   orderHolds,
-  ordersValues,
   pickPosition,
 } from './evaluate.ts';
 export { adverbDef, namePattern, TEXT_WORDS, textMatches } from './text.ts';
 export {
   checkQuantifiedSlots,
   type LoopHead,
-  writeLoopHead,
 } from './steps.ts';
 export {
   DataNode,

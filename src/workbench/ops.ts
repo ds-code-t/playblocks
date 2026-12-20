@@ -29,7 +29,7 @@ import {
 } from '../snapshot/index.ts';
 import YAML from 'yaml';
 import { defineOp, type OpContext, type OpDef, type OpTags, PbError, raceSignal } from '../registry/index.ts';
-import { readingEnd, type ReadingNode } from '../backbone/index.ts';
+import { readingEnd, type ReadingNode, readThing } from '../backbone/index.ts';
 import { stepCalls } from '../spec-steps/index.ts';
 import { CATALOG, type Collab, describeAction, type Placement, type PlacementKind } from './collab.ts';
 import { blockLabel, emitSpec, importedFlows, parseSpec, quote, type SpecModel, stepLists } from './spec.ts';
@@ -62,14 +62,7 @@ import {
 } from '../steps/index.ts';
 import { setWorkbenchLaunch, type WorkbenchLaunch, workbenchLaunch } from '../config/index.ts';
 import { builtInReserved, checkTemplate, hasReference, templateForms } from '../template/index.ts';
-import {
-  categoryNames,
-  type Description,
-  formatDescription,
-  guessPlural,
-  thingReader,
-  typeDefinition,
-} from '../element-types/index.ts';
+import { categoryNames, guessPlural, typeDefinition } from '../element-types/index.ts';
 import { RESULTS_DIR, type RunRecord } from '../records/index.ts';
 
 type Blocks = SpecModel['blocks'];
@@ -2515,19 +2508,21 @@ const queryView = defineOp({
   },
   async run(i: { query: string; claim?: string; session?: string }, ctx) {
     const { s, c, m } = await sessionWithOverlay(ctx, i.session);
-    const d = thingReader()(i.query);
+    // The query as the grammar reads it: each thing it is looked in or beside, as the query writes it.
+    const read = readThing(stepEngine(), i.query);
+    if (!read.ok) throw new PbError('E_INPUT', `cannot read "${i.query}": ${read.message}`);
     const items: PlaceInput[] = [];
-    const scopes = (x: Description) => {
-      for (const k of x.context) {
-        scopes(k.target);
-        items.push({
-          kind: 'border',
-          target: formatDescription(k.target),
-          text: `${k.rel} ${formatDescription(k.target)}`,
-        });
+    const scopes = (x: unknown) => {
+      if (!x || typeof x !== 'object' || Array.isArray(x)) return;
+      for (const f of ((x as ReadingNode).filters as ReadingNode[] | undefined) ?? []) {
+        const obj = f.obj as ReadingNode | undefined;
+        if (!obj || typeof obj !== 'object') continue;
+        scopes(obj);
+        const text = i.query.slice(obj.at, readingEnd(obj) ?? obj.at).trim();
+        items.push({ kind: 'border', target: text, text: `${f.word} ${text}` });
       }
     };
-    scopes(d);
+    scopes(read.reading);
     items.push({ kind: 'highlight', target: i.query, text: 'this one' });
     if (i.claim) items.push({ kind: 'label', target: i.query, text: i.claim });
     const { placed, miss } = await resolvePlacements(ctx, s, m, c, items);

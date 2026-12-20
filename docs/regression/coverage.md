@@ -59,7 +59,7 @@ Templates tested: 106 of 149. Words tested: 208 of 436. Operations tested: 390 o
 | `callopts` (call the "Create order" Service passing "{{order}}") | 1 |  |  |  |
 | `callopt` (passing "{{order}}") |  |  |  | **no test** |
 | `openopts` (having "Device" set to "iPhone 13") | 1 | 1 |  |  |
-| `endopts` (fail the test anyway without cleanup) | 1 |  |  |  |
+| `endopts` (pass the test anyway without cleanup) | 1 |  |  |  |
 | `endopt.word` (pass the test anyway) |  |  |  | **no test** |
 | `endopt.returning` (returning {{total}}) | 1 |  |  |  |
 | `trackopts` (that was created) | 1 |  |  |  |

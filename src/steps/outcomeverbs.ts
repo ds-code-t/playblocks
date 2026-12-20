@@ -10,7 +10,7 @@ import type { Description } from '../element-types/index.ts';
 import { lookUntil } from './checks.ts';
 import { verbRead } from './core.ts';
 import { type DoKit, defineDoer } from './doers.ts';
-import { type StepAction, writeAction } from './grammar.ts';
+import { said as stepSaid, type StepAction } from './grammar.ts';
 import type { Surface } from './surface.ts';
 
 /** The words whose way ends in a state of the element. */
@@ -25,7 +25,7 @@ async function outcome(a: StepAction, k: DoKit): Promise<unknown> {
   const s = k.surface;
   // Dismissing a thing that is no Dialog closes it, as `close` does.
   const verb = a.word === 'dismiss' ? 'close' : a.word;
-  const said = writeAction(a);
+  const said = stepSaid(a);
   const t = a.target!;
   const type = 'it' in t ? undefined : (t as Description).category;
   // What is opened may not be shown yet (a closed dialog). In human mode what is not shown is not

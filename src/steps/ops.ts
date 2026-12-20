@@ -28,7 +28,7 @@ import { DEFAULT_MODIFIER, pluralOf, VALUE_CODE_PARTS, VALUE_PARTS } from '../le
 import { IF_FORMS, IF_IT_FAILS, LOG_TYPES, REPEAT_SLOTS, TRUE_WHEN } from './modes.ts';
 import { WHENEVER_ON } from './whenon.ts';
 import { parseSentence, schema } from './grammar.ts';
-import { compareWords, pathWords } from './write.ts';
+import { compareWords, pathWords } from './adverbs.ts';
 import {
   profileChain,
   savePlaces,

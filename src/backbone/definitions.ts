@@ -668,7 +668,7 @@ export const TEMPLATES: TemplateDef[] = [
     seq: true,
     pattern: 'EndOpt | EndOpts EndOpt',
     about: 'How a step that ends the test or a flow ends it, in a row.',
-    example: 'fail the test anyway without cleanup',
+    example: 'pass the test anyway without cleanup',
   },
   {
     id: 'endopt.word',

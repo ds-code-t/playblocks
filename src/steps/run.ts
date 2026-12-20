@@ -55,8 +55,8 @@ import {
   type Holds,
   hasProjectCategory,
   type Description,
-  formatDescription,
   getCategory,
+  thingLabel,
   nearPixels,
   slotOf,
   namedApart,
@@ -103,7 +103,9 @@ import {
   IDENTITY_KEYS,
   wordsQueryFor,
   sourceLevel,
+  thingQuery,
 } from '../snapshot/index.ts';
+import { writeNode } from '../backbone/index.ts';
 import { highest, type Level, mayRun, PbError, reaches } from '../registry/index.ts';
 import { APP_NEEDS, browserNeeds } from './levels.ts';
 import {
@@ -214,7 +216,7 @@ import { holds, type LoopSide, runPlan } from './loop.ts';
 import { maskCover } from './maskshot.ts';
 import { pictureAtReach } from './reach.ts';
 import { tagWay } from './tags.ts';
-import { carriesTag, verbRead } from './core.ts';
+import { carriesTag, stepEngine, verbRead } from './core.ts';
 import { changesSince, entryMatches, lastBlockStart, noteBlockStart, recordChanges } from './tense.ts';
 import type { ChangeEntry } from '../watch/index.ts';
 import {
@@ -240,14 +242,14 @@ import {
   typesText,
   word,
   type StepAction,
+  said,
   type Target,
-  writeAction,
+  targetLabel,
   underTheHood,
-  writeTarget,
   type WheneverRow,
 } from './grammar.ts';
 import { WHENEVER_ON } from './whenon.ts';
-import { allActions, readQuery, readsDataValues } from './bind.ts';
+import { allActions, namedThing, readQuery, readsDataValues } from './bind.ts';
 import {
   convert,
   coreOverrides,
@@ -256,7 +258,6 @@ import {
   DEFAULT_MODIFIER,
   type Operand as LexOperand,
   type Thing as LexThing,
-  writeOperand as lexWriteOperand,
   definitionOf,
   Evaluator,
   compareStated,
@@ -1158,7 +1159,7 @@ function emptiedBy(snap: Snapshot, t: Description, mode: StepMode = 'human'): st
     try {
       return query(
         snap,
-        formatDescription({ ...d, ordinal: undefined, every: true, plural: false, quantity: undefined }),
+        thingQuery({ ...d, ordinal: undefined, every: true, plural: false, quantity: undefined }),
         { mode },
       ).length;
     } catch {
@@ -1200,7 +1201,7 @@ function emptiedBy(snap: Snapshot, t: Description, mode: StepMode = 'human'): st
   }
   for (const c of t.context) {
     d = { ...d, context: [...d.context, c] };
-    steps.push({ what: `${c.rel} ${formatDescription(c.target)}`, d });
+    steps.push({ what: `${c.rel} ${thingLabel(c.target)}`, d });
   }
   const parts: string[] = [];
   for (const s of steps) {
@@ -1223,7 +1224,7 @@ async function explainTimeout(e: Error, a: StepAction, ctx: RunCtx): Promise<voi
   try {
     const { pageCapture } = await import('./capture.ts');
     const snap = new Snapshot((await pageCapture(page)).file);
-    const hit = query(snap, writeTarget(t), { mode: 'full' })[0];
+    const hit = query(snap, thingQuery(t as Description), { mode: 'full' })[0];
     if (!hit) {
       // An empty set: name the filter that emptied it.
       const line = emptiedBy(snap, t as Description, ctx.mode);
@@ -1560,8 +1561,8 @@ function readTarget(desc: string): Target {
 
 /** The short "no action" label: the step ran on nothing, so nothing was done. */
 function noActionLabel(a: StepAction, why: 'no' | 'not' | 'empty'): void {
-  recordEvent({ type: 'noAction', text: writeAction({ ...a, noAction: undefined }), why });
-  info()?.annotations.push({ type: 'no action', description: writeAction(a) });
+  recordEvent({ type: 'noAction', text: said(a), why });
+  info()?.annotations.push({ type: 'no action', description: said(a) });
 }
 
 /** The empty-set setting for every: fail (default), warn or silent. */
@@ -1611,7 +1612,7 @@ export async function itemsOf(
   if (typeof what !== 'string') {
     const set = await lexItems(what, ctxIn);
     if (set) return set;
-    throw new PbError('E_INPUT', `cannot repeat for ${lexWriteOperand(what)}: it is not a set of elements`);
+    throw new PbError('E_INPUT', 'cannot repeat for what it names: it is not a set of elements');
   }
   const src = what.trim();
   if (isReference(src)) return { items: toList(resolve(src)) };
@@ -1719,7 +1720,7 @@ async function forEachItem(
     ? got.items
     : got.items.filter((x) => !(x && typeof x === 'object' && (x as { $skip?: unknown }).$skip));
   const shown =
-    o.shown ?? (typeof what === 'string' ? what : Array.isArray(what) ? 'the list' : lexWriteOperand(what));
+    o.shown ?? (typeof what === 'string' ? what : Array.isArray(what) ? 'the list' : 'what it names');
   if (o.need === 'every' && !items.length && !emptyEveryAllows(shown))
     throw new PbError('E_NOT_FOUND', `for every ${shown}: there is nothing to repeat for`, {
       possibleCause: `this may be because "every" needs at least one; "for any ${shown}" is the form that allows none`,
@@ -1935,7 +1936,7 @@ async function find(t: Target, ctx: RunCtx, mode = ctx.mode): Promise<Locator> {
   const route = n > 0 && deepOn() ? await wordsRoute(loc, t, mode) : undefined;
   deepEntry(
     'find',
-    `${n} match${n === 1 ? '' : 'es'} for ${writeTarget(t)}${route ? ` (route: ${route})` : ''}`,
+    `${n} match${n === 1 ? '' : 'es'} for ${targetLabel(t)}${route ? ` (route: ${route})` : ''}`,
     {
       ms: findMs,
     },
@@ -2085,7 +2086,7 @@ async function waitAnywhere(
     if (Date.now() > end)
       throw new PbError(
         'E_TIMEOUT',
-        `${gone ? 'still there' : 'not found'} anywhere on the page after ${timeout} ms: ${writeTarget(t)}`,
+        `${gone ? 'still there' : 'not found'} anywhere on the page after ${timeout} ms: ${targetLabel(t)}`,
       );
     await ctx.page.waitForTimeout(100);
   }
@@ -2939,7 +2940,7 @@ function phraseText(a: StepAction): string {
   const g = gestureText.get(a);
   if (g) return g;
   try {
-    return writeAction(a);
+    return said(a);
   } catch {
     return a.word;
   }
@@ -3157,7 +3158,7 @@ async function runPhraseHeld(a: StepAction, ctx: RunCtx, run: () => Promise<unkn
         );
       if (actsOnElement(a) || isCheck(a)) await explainTimeout(e as Error, a, ctx);
       if (a.target && !('it' in a.target) && !listOf(a.target))
-        noteFailedTarget(ctx.ti, writeTarget(a.target));
+        noteFailedTarget(ctx.ti, targetLabel(a.target));
       setIt(undefined);
       // The element the phrase was acting on: what listens to it, when the recording is on.
       // Reading its listeners marks the element: diagnosis that may reach anything after a hard failure.
@@ -3204,7 +3205,7 @@ async function runPhraseHeld(a: StepAction, ctx: RunCtx, run: () => Promise<unkn
   // Triggers whose condition holds now fire here, a safe point after the phrase.
   await fireTriggers('phrase', kit);
   if (r === undefined && actsOnElement(a) && a.target && ctx.prev)
-    r = { element: writeTarget(a.target), locator: String(ctx.prev) };
+    r = { element: actedOnWords(a), locator: String(ctx.prev) };
   setIt(r);
   const value = lightValue(r);
   recordEvent({
@@ -3344,7 +3345,7 @@ const PAGE_SIDE: LoopSide<RunCtx> = {
   reading(a, ctx) {
     // A condition reads like any phrase, at the level in force for steps.
     const level = phraseLevel(a, ctx);
-    mayRun(`"${writeAction(a)}"`, level.needs, level.reach);
+    mayRun(`"${said(a)}"`, level.needs, level.reach);
   },
   async check(cond, ctx) {
     // A lexicon check (`"A-1" is not blank`) is that check. It does not hold is false; a broken
@@ -3394,12 +3395,12 @@ const PAGE_SIDE: LoopSide<RunCtx> = {
   },
   soft: (err) => softFail(err),
   decided(a, holds, ms, ctx) {
-    recordEvent({ type: 'condition', text: writeAction(a), holds });
+    recordEvent({ type: 'condition', text: said(a), holds });
     // The condition is a phrase of its own: the live sweep and the log view light it like any.
     const level = phraseLevel(a, ctx);
     recordEvent({
       type: 'phrase',
-      phrase: writeAction(a),
+      phrase: said(a),
       status: 'passed',
       level: level.reach.level,
       needs: level.needs,
@@ -3425,7 +3426,7 @@ const PAGE_SIDE: LoopSide<RunCtx> = {
   },
   async eachContext(many, ctx, rest) {
     await forEachItem(
-      writeTarget({ ...many, every: true, plural: false }),
+      targetLabel({ ...many, every: true, plural: false }),
       { need: 'any', context: true },
       () => rest({ ...ctx, prev: undefined, root: eachRoot.getStore()?.loc ?? ctx.root }),
       ctx,
@@ -3788,15 +3789,12 @@ async function nameFound(a: StepAction, ctx: RunCtx): Promise<void> {
   if (a.lex) {
     const top = a.lex.check ? a.lex.check.subject : a.lex.query;
     if (!top || top.kind !== 'thing')
-      throw new PbError(
-        'E_INPUT',
-        `as ${JSON.stringify(name)} names a thing, and "${writeAction({ ...a, nameAs: undefined })}" has none`,
-      );
+      throw new PbError('E_INPUT', `as ${JSON.stringify(name)} names a thing, and "${said(a)}" has none`);
     const ev = lexEvaluator(ctx);
     const plain = (t: LexThing): LexThing => ({ ...t, quant: undefined, count: undefined, test: undefined });
     let thing = top as LexThing;
     let node = (await ev.nodes(plain(thing)))[0];
-    if (!node) throw none(lexWriteOperand(thing));
+    if (!node) throw none(said(a));
     while (!whole) {
       // The last relation of the thing, when it leads to another thing: that one is nearer.
       const f = thing.filters[thing.filters.length - 1];
@@ -3808,7 +3806,7 @@ async function nameFound(a: StepAction, ctx: RunCtx): Promise<void> {
           hit = m;
           break;
         }
-      if (!hit) throw none(lexWriteOperand(inner));
+      if (!hit) throw none(namedWords(a));
       node = hit;
       thing = inner;
     }
@@ -3817,24 +3815,21 @@ async function nameFound(a: StepAction, ctx: RunCtx): Promise<void> {
       return;
     }
     await namedStore(name, node, {
-      what: lexWriteOperand(plain(thing)),
+      what: namedWords(a),
       loc: (node as { loc: Locator }).loc,
     });
     return;
   }
   const t = a.target;
   if (!t || 'it' in t || listOf(t))
-    throw new PbError(
-      'E_INPUT',
-      `as ${JSON.stringify(name)} names a thing, and "${writeAction({ ...a, nameAs: undefined })}" has none`,
-    );
+    throw new PbError('E_INPUT', `as ${JSON.stringify(name)} names a thing, and "${said(a)}" has none`);
   const d = t as Description;
   // A context phrase made its thing the place the next phrases look in; anything else left it in prev.
   const own = a.word === 'in' ? (ctx.root as Locator) : (ctx.prev ?? (await find(d, ctx)));
   const last = d.context[d.context.length - 1];
   if (whole || !last || a.word === 'in') {
     await namedStore(name, own, {
-      what: writeTarget({ ...d, context: whole ? d.context : [] }),
+      what: namedWords(a),
       loc: own.first(),
     });
     return;
@@ -3860,11 +3855,41 @@ async function nameFound(a: StepAction, ctx: RunCtx): Promise<void> {
       [handle, last.rel] as const,
     );
     if (joined) {
-      await namedStore(name, c, { what: writeTarget(last.target as Description), loc: c });
+      await namedStore(name, c, { what: namedWords(a), loc: c });
       return;
     }
   }
-  throw none(writeTarget(last.target as Description));
+  throw none(namedWords(a));
+}
+
+/**
+ * The words of what `as "name"` names, written by the grammar from the step's reading: what the
+ * named element's description is, read again by `.query`.
+ */
+function namedWords(a: StepAction): string {
+  const node = namedThing(a, stepEngine());
+  if (!node)
+    throw new PbError(
+      'E_INPUT',
+      `as ${JSON.stringify(a.nameAs?.name)} names a thing, and "${said(a)}" has none`,
+    );
+  return writeNode(stepEngine(), node);
+}
+
+/**
+ * The words of the element a step acted on, as the grammar writes the step's object (`the Logged
+ * Button`); a thing the step names otherwise, by its label.
+ */
+function actedOnWords(a: StepAction): string {
+  const act = a.reading?.action as { obj?: unknown } | undefined;
+  const obj = act && typeof act === 'object' ? act.obj : undefined;
+  if (!obj || typeof obj !== 'object' || !('is' in obj)) return targetLabel(a.target);
+  try {
+    return writeNode(stepEngine(), obj as Parameters<typeof writeNode>[1]);
+  } catch {
+    // A piece the grammar has no wording for alone: the thing's label.
+    return targetLabel(a.target);
+  }
 }
 
 function softCheck(word?: string): boolean {
@@ -3914,13 +3939,13 @@ async function runLex(a: StepAction, ctx: RunCtx): Promise<unknown> {
       await sleep(200);
       r = await ev.check(lx.check.subject, lx.check.claim);
     }
-    recordEvent({ type: 'condition', text: writeAction(a), holds: r.pass });
+    recordEvent({ type: 'condition', text: said(a), holds: r.pass });
     if (r.pass) return true;
     const err = new PbError(
       'E_ASSERT',
       r.empty === 'fail'
-        ? `${writeAction(a)}: nothing was found, and every needs at least one`
-        : `${writeAction(a)}: it holds for ${r.passed} of ${r.members}`,
+        ? `${said(a)}: nothing was found, and every needs at least one`
+        : `${said(a)}: it holds for ${r.passed} of ${r.members}`,
       r.empty === 'fail'
         ? {
             possibleCause:
@@ -3947,13 +3972,13 @@ async function runLex(a: StepAction, ctx: RunCtx): Promise<unknown> {
     return undefined;
   }
   if (!t.items.length)
-    throw new PbError('E_NOT_FOUND', `${writeAction(a)}: nothing was found`, {
+    throw new PbError('E_NOT_FOUND', `${said(a)}: nothing was found`, {
       possibleCause: 'this may be because nothing on the page matches the description yet',
     });
   let r: unknown;
   for (const it of t.items) {
     if (!('node' in it) || it.node instanceof DataNode)
-      throw new PbError('E_INPUT', `${writeAction(a)}: a value cannot be acted on`);
+      throw new PbError('E_INPUT', `${said(a)}: a value cannot be acted on`);
     r = await runAction({ ...a, lex: undefined, target: { it: true } }, { ...ctx, prev: it.node.loc });
   }
   return r;
@@ -3988,7 +4013,7 @@ async function runLexDrag(
   if (!from.items.length || !to.items.length)
     throw new PbError(
       'E_NOT_FOUND',
-      `${writeAction(a)}: ${from.items.length ? 'no destination' : 'nothing to drag'} was found`,
+      `${said(a)}: ${from.items.length ? 'no destination' : 'nothing to drag'} was found`,
       {
         possibleCause: 'this may be because nothing on the page matches the description yet',
       },
@@ -3998,7 +4023,7 @@ async function runLexDrag(
   const nodes = (xs: typeof from.items) =>
     xs.map((x) => {
       if (!('node' in x) || x.node instanceof DataNode)
-        throw new PbError('E_INPUT', `${writeAction(a)}: a value cannot be dragged`);
+        throw new PbError('E_INPUT', `${said(a)}: a value cannot be dragged`);
       return x.node.loc;
     });
   const srcs = nodes(from.items);
@@ -4120,7 +4145,7 @@ async function runTensedCheck(a: StepAction, ctx: RunCtx): Promise<void> {
   if (!holds)
     throw new PbError(
       'E_ASSERT',
-      `${writeAction(a)}: no${a.not ? ', it did' : ''} (looked back to ${new Date(since).toISOString().slice(11, 23)}; ${entries.length} change${entries.length === 1 ? '' : 's'} of that element seen)`,
+      `${said(a)}: no${a.not ? ', it did' : ''} (looked back to ${new Date(since).toISOString().slice(11, 23)}; ${entries.length} change${entries.length === 1 ? '' : 's'} of that element seen)`,
     );
 }
 
@@ -4197,7 +4222,7 @@ function phraseKit(a: StepAction, ctx: RunCtx): HookKit {
         ctx.ti,
         ctx.sentence ?? phraseText(a),
         phraseText(a),
-        a.target && !('it' in a.target) ? writeTarget(a.target) : undefined,
+        a.target && !('it' in a.target) ? targetLabel(a.target) : undefined,
       );
     },
     sentence: (t, ifItFails, title) => hookSentence(t, ifItFails, title, ctx.page),
@@ -4602,7 +4627,7 @@ async function presentOrSay(loc: Locator, a: StepAction, ctx: RunCtx, timeout?: 
     if (Date.now() >= end) {
       // "it" is the element the step before acted on: never found again by position or likeness.
       if (a.target && 'it' in a.target)
-        throw new PbError('E_STALE_REF', `${writeAction(a)}: it was removed`, {
+        throw new PbError('E_STALE_REF', `${said(a)}: it was removed`, {
           possibleCause:
             'this may be because the page removed or redrew it, and neither its ids nor the texts of its row point to an element now; a step that names it again finds it fresh',
         });
@@ -4628,7 +4653,7 @@ async function presentOrSay(loc: Locator, a: StepAction, ctx: RunCtx, timeout?: 
       }
       throw new PbError(
         'E_NOT_FOUND',
-        `${writeAction(a)}: no ${t?.category ?? 'element'}${t?.text !== undefined ? ` is called "${t.text}"` : ' was found'}${
+        `${said(a)}: no ${t?.category ?? 'element'}${t?.text !== undefined ? ` is called "${t.text}"` : ' was found'}${
           hiddenName ? ' that a person can see (the name is only under the hood)' : ''
         }`,
         {
@@ -4720,7 +4745,7 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
       find(readTarget(desc), ctx).catch(() => undefined),
     );
     if (got.warning) recordEvent({ type: 'log', level: 'warn', msg: got.warning });
-    if (!got.found) throw new PbError('E_NOT_FOUND', `${writeAction(a)}: the named element was not found`);
+    if (!got.found) throw new PbError('E_NOT_FOUND', `${said(a)}: the named element was not found`);
     return runAction({ ...a, target: { it: true } }, { ...ctx, prev: got.found });
   }
   // A value read by the evaluator: what a save, a log, a get or a return reads.
@@ -4761,9 +4786,9 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
       const passed: string[] = [];
       for (const t of list.items)
         if (await testPlan([{ ...a, target: t, word: word('ensure') }], ctx, 300))
-          passed.push(writeTarget(t));
+          passed.push(targetLabel(t));
       if (passed.length) {
-        const err = new PbError('E_ASSERT', `${writeAction(a)}: it holds for ${passed.join(', ')}`);
+        const err = new PbError('E_ASSERT', `${said(a)}: it holds for ${passed.join(', ')}`);
         if (softCheck(a.word)) softFail(err);
         else throw err;
       }
@@ -4772,10 +4797,7 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
     // Any (or): every item is watched at once; the first one ready is used.
     const n = list.items.length;
     const fail = () =>
-      new PbError(
-        isCheck(a) ? 'E_ASSERT' : 'E_NOT_FOUND',
-        `none of the ${n} items passed: ${writeAction(a)}`,
-      );
+      new PbError(isCheck(a) ? 'E_ASSERT' : 'E_NOT_FOUND', `none of the ${n} items passed: ${said(a)}`);
     if (isCheck(a)) {
       try {
         await Promise.any(list.items.map((t) => checked({ ...a, target: t, word: word('ensure') }, ctx)));
@@ -5116,7 +5138,7 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
     case 'take a screenshot': {
       // Always taken, whatever the hooks say: it was asked for.
       if (a.target) {
-        const caption = a.value !== undefined ? text(a.value) : writeTarget(a.target);
+        const caption = a.value !== undefined ? text(a.value) : targetLabel(a.target);
         await attachPartScreenshot(
           page,
           `screenshot: ${caption}`,
@@ -5259,7 +5281,7 @@ async function eachOnPage(
     !isStandIn(loc) &&
     !(await inViewport(loc.first()))
   )
-    throw new PbError('E_STATE', `${writeAction(a)}: it is out of view, and auto-scroll is off`, {
+    throw new PbError('E_STATE', `${said(a)}: it is out of view, and auto-scroll is off`, {
       possibleCause:
         'this may be because the page must be scrolled to it first (scroll to it), or auto-scroll is meant to be on',
     });
@@ -5277,7 +5299,7 @@ async function eachOnPage(
       recordEvent({
         type: 'log',
         level: 'warn',
-        msg: `full mode: ${a.word} on ${writeTarget(a.target!)}, which a person cannot see`,
+        msg: `full mode: ${a.word} on ${targetLabel(a.target!)}, which a person cannot see`,
       });
   }
   // Inert content is seen but takes no input: say so at once in human mode,
@@ -5320,7 +5342,7 @@ async function eachOnPage(
     if (faded < currentSettings().visibility.opacity)
       throw new PbError(
         'E_STATE',
-        `${writeTarget(a.target!)} is transparent (opacity ${Math.round(faded * 1000) / 1000}): a person cannot see it to ${a.word} it`,
+        `${targetLabel(a.target!)} is transparent (opacity ${Math.round(faded * 1000) / 1000}): a person cannot see it to ${a.word} it`,
         {
           possibleCause:
             'this may be because it is still fading in, or it is hidden on purpose (full mode acts on hidden elements)',
@@ -5329,7 +5351,7 @@ async function eachOnPage(
     if (inert)
       throw new PbError(
         'E_STATE',
-        `${writeTarget(a.target!)} is visible but not interactive (inert): a person cannot ${a.word} it`,
+        `${targetLabel(a.target!)} is visible but not interactive (inert): a person cannot ${a.word} it`,
         {
           possibleCause:
             'this may be because the page has not made it active yet; an open dialog often makes the rest inert until it closes',
@@ -5337,7 +5359,7 @@ async function eachOnPage(
       );
   }
   // Inside a screen block, the element is checked against (or recorded for) the screen's picture.
-  if (inScreen() && !('it' in a.target!)) await screenElement(writeTarget(a.target!), loc);
+  if (inScreen() && !('it' in a.target!)) await screenElement(targetLabel(a.target!), loc);
   const t = thing;
   if (!('it' in t) && isMany(t as Description)) {
     const d = t as Description;
@@ -5359,16 +5381,16 @@ async function eachOnPage(
       return;
     }
     if (typeof d.quantity === 'number' && n !== d.quantity)
-      throw new PbError('E_ASSERT', `exactly ${d.quantity} expected, ${n} found: ${writeTarget(d)}`);
+      throw new PbError('E_ASSERT', `exactly ${d.quantity} expected, ${n} found: ${targetLabel(d)}`);
     // every / all with nothing to act on is an error, as with "repeat for every" (the same word
     // means the same thing).
     if (d.every && n === 0)
-      throw new PbError('E_NOT_FOUND', `${writeTarget(d)}: there is nothing to ${a.word}`, {
+      throw new PbError('E_NOT_FOUND', `${targetLabel(d)}: there is nothing to ${a.word}`, {
         possibleCause: `this may be because a plural needs at least one (any ${categoryWord(d.category ?? '')?.singular ?? 'element'} acts on one if there is one, and on none without failing)`,
       });
     // A plural means more than one, as in plain English.
     if (d.plural && !d.every && n < 2)
-      throw new PbError('E_NOT_FOUND', `"${d.category}" means more than one; ${n} found: ${writeTarget(d)}`, {
+      throw new PbError('E_NOT_FOUND', `"${d.category}" means more than one; ${n} found: ${targetLabel(d)}`, {
         possibleCause: n
           ? `this may be because a plural asks for more than one, and only one is here (the ${categoryWord(d.category!)?.singular ?? 'element'}, or any ${categoryWord(d.category!)?.singular ?? 'element'}, takes one)`
           : undefined,

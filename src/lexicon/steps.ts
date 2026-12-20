@@ -1,5 +1,5 @@
 // Sentence-level forms of the evaluator's steps: the loop heads and limits as the runner holds them,
-// written back in the grammar's wording, and the one-quantified-slot rule. Nothing here reads text.
+// and the one-quantified-slot rule. Nothing here reads or writes text.
 import { PbError } from '../registry/index.ts';
 import type { Operand } from './tree.ts';
 
@@ -19,37 +19,6 @@ export type LoopHead =
   | { kind: 'times'; times: string }
   /** repeat until|while <claim> [or limits]. */
   | { kind: 'until' | 'while'; claim: string; limits?: Limits };
-
-/** Write a loop head back in its locked form. */
-export function writeLoopHead(h: LoopHead): string {
-  switch (h.kind) {
-    case 'for':
-      return `for ${h.need === 'count' ? '' : `${h.need} `}${h.what}${h.as ? ` as "${h.as}"` : ''}`;
-    case 'times':
-      return `repeat ${h.times} times`;
-    default:
-      return `repeat ${h.kind} ${h.claim}${writeLimits(h.limits)}`;
-  }
-}
-
-function writeLimits(l?: Limits): string {
-  if (!l) return '';
-  const parts: string[] = [];
-  if (l.ms !== undefined) {
-    const ms = l.ms;
-    parts.push(
-      ms % 3_600_000 === 0
-        ? `${ms / 3_600_000} hour${ms === 3_600_000 ? '' : 's'}`
-        : ms % 60_000 === 0
-          ? `${ms / 60_000} minute${ms === 60_000 ? '' : 's'}`
-          : ms % 1000 === 0
-            ? `${ms / 1000} second${ms === 1000 ? '' : 's'}`
-            : `${ms} ms`,
-    );
-  }
-  if (l.times !== undefined) parts.push(`${l.times} times`);
-  return parts.map((p) => ` or ${p}`).join('');
-}
 
 // ---------- one quantified slot per step ----------
 

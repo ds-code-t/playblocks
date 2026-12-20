@@ -7,7 +7,7 @@ import { compareStated, textMatches } from '../lexicon/index.ts';
 import { PbError } from '../registry/index.ts';
 import { forUse } from '../template/index.ts';
 import { type DoKit, defineDoer } from './doers.ts';
-import { listOf, type StepAction, type Target, writeAction, writeTarget } from './grammar.ts';
+import { listOf, said as stepSaid, type StepAction, type Target, targetLabel } from './grammar.ts';
 import { carriesTag, stepEngine, wordFormsOf } from './core.ts';
 import type { Seen, Surface } from './surface.ts';
 import { isMany, quantityHolds } from './tally.ts';
@@ -69,7 +69,7 @@ async function claim(a: StepAction, k: DoKit): Promise<void> {
   const v = a.value !== undefined ? k.text(a.value) : undefined;
   if (a.chain) return chain(a, k);
   if (a.tense) {
-    if (!k.past) throw new PbError('E_UNSUPPORTED', `"${writeAction(a)}" looks back in a browser's timeline`);
+    if (!k.past) throw new PbError('E_UNSUPPORTED', `"${stepSaid(a)}" looks back in a browser's timeline`);
     return k.past(a);
   }
   switch (a.expect) {
@@ -120,7 +120,7 @@ async function claim(a: StepAction, k: DoKit): Promise<void> {
         return compareStated(a.op ?? 'is', n, Number(v), { numeric: true }) !== not;
       });
       if (!ok)
-        throw new PbError('E_ASSERT', `${writeTarget(a.target!)}: there are ${n}, not ${a.op ?? 'is'} ${v}`);
+        throw new PbError('E_ASSERT', `${targetLabel(a.target!)}: there are ${n}, not ${a.op ?? 'is'} ${v}`);
       return;
     }
     case 'none': {
@@ -132,7 +132,7 @@ async function claim(a: StepAction, k: DoKit): Promise<void> {
           if (await (await s.seen(hit))?.state('visible').catch(() => false)) n++;
         return n === 0;
       });
-      if (!ok) throw new PbError('E_ASSERT', `${writeTarget(a.target!)}: ${n} still there`);
+      if (!ok) throw new PbError('E_ASSERT', `${targetLabel(a.target!)}: ${n} still there`);
       return;
     }
   }
@@ -151,7 +151,7 @@ async function chain(a: StepAction, k: DoKit): Promise<void> {
     return ch.by === 'or' ? seen.some(Boolean) : seen.every(Boolean);
   });
   if (ok) return;
-  const text = writeAction(a).replace(/^\S+\s+/, '');
+  const text = stepSaid(a).replace(/^\S+\s+/, '');
   const failed = ch.items.filter((_x, i) => !seen[i]).length;
   throw new PbError(
     'E_ASSERT',
@@ -293,7 +293,7 @@ function failure(
   why?: string,
 ): PbError {
   const not = !!a.not;
-  const what = writeTarget(t);
+  const what = targetLabel(t);
   const vs = JSON.stringify(v);
   switch (a.expect) {
     case 'contains':
@@ -356,7 +356,7 @@ function failure(
   }
   return new PbError(
     'E_ASSERT',
-    `expected ${writeAction(a)}${seen ? `, but ${said(seen)}` : ', but nothing matches it'}`,
+    `expected ${stepSaid(a)}${seen ? `, but ${said(seen)}` : ', but nothing matches it'}`,
   );
 }
 
@@ -364,7 +364,7 @@ function failure(
 async function missing(a: StepAction, t: Target, s: Surface, k: DoKit): Promise<PbError> {
   // `it` is the element the step before acted on: never found again by position or likeness.
   if ('it' in t)
-    return new PbError('E_STALE_REF', `${writeAction(a)}: it was removed`, {
+    return new PbError('E_STALE_REF', `${stepSaid(a)}: it was removed`, {
       possibleCause:
         'this may be because the page removed or redrew it, and neither its ids nor the texts of its row point to an element now; a step that names it again finds it fresh',
     });
@@ -373,7 +373,7 @@ async function missing(a: StepAction, t: Target, s: Surface, k: DoKit): Promise<
   const hiddenName = k.mode === 'human' && (await s.now(a, t, 'full').catch(() => [])).length > 0;
   return new PbError(
     'E_NOT_FOUND',
-    `${writeAction(a)}: no ${d.category ?? 'element'}${d.text !== undefined ? ` is called "${d.text}"` : ' was found'}${
+    `${stepSaid(a)}: no ${d.category ?? 'element'}${d.text !== undefined ? ` is called "${d.text}"` : ' was found'}${
       hiddenName ? ' that a person can see (the name is only under the hood)' : ''
     }`,
     {
@@ -407,8 +407,8 @@ async function tally(a: StepAction, d: Description, v: string | undefined, k: Do
   throw new PbError(
     'E_ASSERT',
     d.every && n === 0
-      ? `${writeAction(a)}: no ${kind} was found, and every needs at least one`
-      : `${writeAction(a)}: it holds for ${ok} of ${n} ${d.category ?? 'elements'}`,
+      ? `${stepSaid(a)}: no ${kind} was found, and every needs at least one`
+      : `${stepSaid(a)}: it holds for ${ok} of ${n} ${d.category ?? 'elements'}`,
     d.every && n === 0
       ? {
           possibleCause: `this may be because the check needs at least one; when none is fine, the check is what must not be there (ensure no ${kind} is not ...)`,

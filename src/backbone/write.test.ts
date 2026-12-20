@@ -84,3 +84,11 @@ test('a piece of a reading is written in the wording of its template', () => {
   assert.equal(writeNode(engine, check), 'ensure the "Saved" Toast is visible');
   assert.equal(writeNode(engine, act), 'click the "Save" Button');
 });
+
+test('a thing with filters is written alone, its filters after it as a run has them', () => {
+  const step = readingOf('click the Link in the Row containing "Bo"') as ReadingNode;
+  const link = (step.action as ReadingNode).obj as ReadingNode;
+  const row = ((link.filters as ReadingNode[])[0] as ReadingNode).obj as ReadingNode;
+  assert.equal(writeNode(engine, link), 'the Link in the Row containing "Bo"');
+  assert.equal(writeNode(engine, row), 'the Row containing "Bo"');
+});

@@ -20,7 +20,6 @@ test('next is the thing after it; previous is the last one before it', () => {
   assert.equal(filterOf(next).object.kind, 'it');
   const prev = plan('click the "A" Button, then click the previous Button')[1];
   assert.equal(filterOf(prev).word, 'before');
-  assert.match((prev.lex as { text: string }).text, /^the last Button before it$/);
 });
 
 test('next and previous tabs are positions from the current tab', () => {

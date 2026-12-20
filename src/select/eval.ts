@@ -27,6 +27,8 @@ export interface Backend<N> {
     src: string,
     scope: N[],
     hints?: { threshold?: number },
+    /** The thing itself, when the operand holds one rather than text (its `src` is then a label). */
+    thing?: unknown,
   ): { nodes: N[]; reasons?: Map<N, string>; engine?: string; scores?: Map<N, number> };
 }
 
@@ -154,6 +156,7 @@ export function select<N>(backend: Backend<N>, q: string | Node, opts: SelectOpt
 
   const costOf = (n: Node): number => {
     if (n.op === 'operand') {
+      if (n.thing !== undefined) return rank('dom');
       const named = /^@([\w.-]+)$/.exec(n.src);
       const body = named && selectorBody(named[1]);
       return body ? costOf(parseQuery(body)) : rank(backend.cost(n.src));
@@ -171,7 +174,7 @@ export function select<N>(backend: Backend<N>, q: string | Node, opts: SelectOpt
     let scores: Stage['scores'];
     switch (n.op) {
       case 'operand': {
-        const named = /^@([\w.-]+)$/.exec(n.src);
+        const named = n.thing === undefined ? /^@([\w.-]+)$/.exec(n.src) : null;
         if (named) {
           const body = selectorBody(named[1]);
           if (!body)
@@ -189,7 +192,7 @@ export function select<N>(backend: Backend<N>, q: string | Node, opts: SelectOpt
           engine = `@${named[1]}`;
           break;
         }
-        const r = backend.operand(n.src, scope, { threshold: thresholds.at(-1) });
+        const r = backend.operand(n.src, scope, { threshold: thresholds.at(-1) }, n.thing);
         out = r.nodes;
         engine = r.engine;
         if (r.scores?.size)

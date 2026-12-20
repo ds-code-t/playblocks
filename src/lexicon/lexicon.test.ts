@@ -24,7 +24,6 @@ import {
   type Value,
   type RuleForm,
   type ValueList,
-  writeCheck,
 } from './index.ts';
 
 // The trees come from the grammar's one reading, as every step's do.
@@ -241,7 +240,6 @@ describe('quantifiers: the worked table', () => {
     assert.equal((await check(boxes, 'some Checkboxes are checked')).pass, true);
     assert.equal((await check(boxes, 'some Checkboxes are disabled')).pass, false);
     assert.equal((await check(empty, 'some Checkboxes are checked')).pass, false, 'on nothing it is false');
-    assert.equal(writeCheck(parseCheck('some Checkboxes are checked', P)), 'some Checkboxes are checked');
   });
   test('one table: a count as a test tallies the members that pass; the only asserts how many there are', async () => {
     const boxes = tree({
@@ -269,10 +267,6 @@ describe('quantifiers: the worked table', () => {
     );
     assert.equal((await check(boxes, 'the only 2 checked Checkboxes are checked')).pass, true);
     assert.equal((await check(boxes, 'the only 2 Checkboxes are checked')).pass, false, 'there are 3, not 2');
-    assert.equal(
-      writeCheck(parseCheck('the only 3 Checkboxes are checked', P)),
-      'the only 3 Checkboxes are checked',
-    );
   });
   test('one table: a count where a word acts says how many to take', async () => {
     const boxes = tree({
@@ -373,10 +367,6 @@ describe('quantifiers: the worked table', () => {
     assert.equal(await holds('the Row containing "Closed" is the 2nd checked Row'), true);
     assert.equal(await holds('the Row containing "Closed" is the 1st Row'), false);
     assert.equal(await holds('the Row containing "Closed" is not the 1st Row'), true);
-    assert.equal(
-      writeCheck(parseCheck('the Row containing "Closed" is the 2nd checked Row', P)),
-      'the Row containing "Closed" is the 2nd checked Row',
-    );
     // is a <Type> as a filter: a type check, nothing is searched for.
     assert.deepEqual(await find(page, 'Row containing "Open" that is a Row'), ['Open']);
     assert.deepEqual(await find(page, 'Row that is not a Cell'), ['Open', 'Closed']);
@@ -456,8 +446,6 @@ describe('quantifiers: the worked table', () => {
     // the other uses of is: a state, a value
     assert.equal(await holds('the 3rd Cell is checked'), true);
     assert.equal(await holds('the 1st Cell is "42"'), true);
-    for (const src of ['the Cell contains a number', 'the Cell contains a number or a date'])
-      assert.equal(writeCheck(parseCheck(src, P)), src, 'written back as read');
     // the rules themselves
     assert.equal(isOfValueType('1,234.5', 'number'), true);
     assert.equal(isOfValueType('1,23', 'number'), false);
@@ -674,20 +662,6 @@ describe('loops, waits and limits', () => {
     checkQuantifiedSlots([q('every Card'), q('the "Archive" Panel')], 'drag');
     checkQuantifiedSlots([q('every Card'), q('every Panel')], 'drag', true);
   });
-});
-
-test('two filters are joined as the grammar reads them: `and that` only after a that clause', async () => {
-  const { writeOperand } = await import('./tree.ts');
-  const thing = (filters: unknown[]) =>
-    writeOperand({ kind: 'thing', det: 'the', type: 'Element', states: [], filters } as never);
-  const contains = {
-    kind: 'couple',
-    word: 'contains',
-    object: { kind: 'value', text: 'Open', quote: 'double' },
-  };
-  const row = { kind: 'type', type: 'Row' };
-  assert.equal(thing([contains, row]), 'Element containing "Open" that is a Row');
-  assert.equal(thing([row, { kind: 'valued' }]), 'Element that is a Row and that has a value');
 });
 
 test('a search skips a blank value quietly and an unreadable one with a warning; nothing comparable fails the step', async () => {

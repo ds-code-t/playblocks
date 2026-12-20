@@ -12,7 +12,6 @@ import { existsSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import {
   type Compiled,
-  compile,
   DEFINITIONS,
   type Definitions,
   type Engine,
@@ -31,11 +30,9 @@ import {
   defineMeaning,
   isWholeValue,
   resetDefinitionsFrom,
-  useWordForms,
   valueTypeDef,
   valueTypeNames,
   valueTypeTags,
-  type WordForms,
 } from '../lexicon/index.ts';
 import { PbError } from '../registry/index.ts';
 import { carriedType } from '../template/index.ts';
@@ -170,6 +167,13 @@ function patternNames(cwd: string): string[] {
  * its forms (`containing`, `contains`, `contain`), a relation and an order word with `is` (`near`,
  * `is near`, `are near`).
  */
+/** The forms of a comparison or relation word (as a filter, and as a claim about one or several), or of a type. */
+interface WordForms {
+  filter: string;
+  one: string;
+  many: string;
+}
+
 export function wordFormsOf(c: Compiled): Map<string, WordForms> {
   const out = new Map<string, WordForms>();
   const by = new Map<string, Record<string, string>>();
@@ -186,38 +190,6 @@ export function wordFormsOf(c: Compiled): Map<string, WordForms> {
   }
   return out;
 }
-
-/** Each word's form at the head of a line and after a named actor (`click` clicks, `ensure` ensures), per grammar. */
-const actorForms = new WeakMap<Engine, [string, string][]>();
-
-/**
- * A step written after a named actor: its first word in the form the grammar in force gives it there
- * (`click the "Save" Button` is `clicks the "Save" Button`, `go back` is `goes back`). A step whose
- * first word has no such form stays as it is.
- */
-export function afterActor(step: string, cwd: string = process.cwd()): string {
-  const e = stepEngine(cwd);
-  let pairs = actorForms.get(e);
-  if (!pairs) {
-    const head = new Map<string, string>();
-    const after = new Map<string, string>();
-    for (const f of e.compiled.forms) {
-      if (f.alias) continue;
-      const k = `${f.kind}\u0000${f.key}`;
-      if (f.role === 's') after.set(k, f.text);
-      else if (f.role === 'base' || f.role === 'front') head.set(k, f.text);
-    }
-    pairs = [...head].flatMap(([k, h]): [string, string][] => (after.has(k) ? [[h, after.get(k)!]] : []));
-    // The longest first, so `double-click` is not read as `double`.
-    pairs.sort((a, b) => b[0].length - a[0].length);
-    actorForms.set(e, pairs);
-  }
-  const hit = pairs.find(([h]) => step === h || step.startsWith(`${h} `));
-  return hit ? hit[1] + step.slice(hit[0].length) : step;
-}
-
-let forms = wordFormsOf(compile(DEFINITIONS));
-useWordForms((key) => forms.get(key));
 
 /** Words a check reads with in place of the settings in force (the spec check walks a file's blocks). */
 let readingWith: ProjectDefinitions[] | undefined;
@@ -390,8 +362,6 @@ export function stepEngine(
     e = { ...base, defs, openNames: true, openTags, valueTypesOf };
     built.set(key, e);
   }
-  // The writer writes each word the way the grammar in force does.
-  forms = wordFormsOf(e.compiled);
   return e;
 }
 

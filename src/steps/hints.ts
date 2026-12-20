@@ -4,11 +4,40 @@
 // Workbench shows them on the block they concern (each can be dismissed, and turned off by kind);
 // the agents' tools return the same hints with parse and check. Plain test runs never see them.
 import { categoryNames, categoryWord, customTagOf } from '../element-types/index.ts';
-import { closest, writeCheck } from '../lexicon/index.ts';
+import { read, type ReadingNode, writeReading } from '../backbone/index.ts';
+import { closest } from '../lexicon/index.ts';
 import { checkItReach } from './itreach.ts';
 import { catalogEntry, pathHead } from '../data/index.ts';
 import { isCheck, parseSentence, type StepAction } from './grammar.ts';
 import { allActions } from './bind.ts';
+import { stepEngine } from './core.ts';
+
+/** The check of a count, as the grammar reads it: its subject is the members it counts. */
+const COUNT_CHECK = 'ensure the Rows count is at least 1';
+
+/**
+ * The check that a loop's members are there (`for every Row in the Table` gives `ensure the Rows
+ * count in the Table is at least 1`): the count check's reading with the loop's members as what it
+ * counts, written by the grammar.
+ */
+function countCheck(rep: StepAction): string | undefined {
+  const opener = rep.reading;
+  const head = opener?.head as ReadingNode | undefined;
+  const members = (head?.filters as ReadingNode[] | undefined)?.[0]?.obj as ReadingNode | undefined;
+  const engine = stepEngine();
+  const model = read(engine, COUNT_CHECK);
+  if (!members || typeof members !== 'object' || !model.ok) return undefined;
+  const step = model.reading as ReadingNode;
+  const check = step.checks as ReadingNode;
+  const part = check.subject as ReadingNode;
+  const of = { ...members, det: 'the', number: 'many' } as ReadingNode;
+  const edited = { ...step, checks: { ...check, subject: { ...part, of } } } as ReadingNode;
+  try {
+    return writeReading(engine, edited, [{ line: COUNT_CHECK, reading: model.reading }]);
+  } catch {
+    return undefined;
+  }
+}
 import { hasReference, references } from '../template/index.ts';
 
 interface Hint {
@@ -112,20 +141,11 @@ defineHint({
     const rep = allActions(steps[i]!.actions).find((a) => a.word === 'repeat' && a.each?.need === 'every');
     if (!rep?.each) return undefined;
     if (countsBefore(steps[i - 1]?.actions ?? [])) return undefined;
-    // The members' count, as the grammar writes it (`the Rows count in the "Orders" Table is at
+    // The members' count, written by the grammar (`the Rows count in the "Orders" Table is at
     // least 1`); data as it is, with its count after it (`{{orders}} count`).
-    const q = rep.lex?.query;
     const sentence =
-      q?.kind === 'thing'
-        ? `ensure ${writeCheck({
-            subject: { ...q, quant: undefined, article: 'the', plural: true, vtype: 'count' },
-            claim: {
-              kind: 'couple',
-              word: 'at least',
-              object: { kind: 'value', quote: 'number', text: '1' },
-            },
-          })}`
-        : `ensure ${rep.each.what.trim()} count is at least 1`;
+      (rep.lex?.query?.kind === 'thing' && countCheck(rep)) ||
+      `ensure ${rep.each.what.trim()} count is at least 1`;
     return {
       message:
         'An empty set fails `every` by default (the emptyEvery setting can lower it): this loop fails when there is nothing. Write `for any` to allow none, or check the count first to make the minimum explicit.',

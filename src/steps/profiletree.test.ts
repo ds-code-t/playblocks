@@ -22,19 +22,21 @@ test('the op profile.tree shows the built-in profile tree and a branch', async (
 });
 
 test('drag reads locked-grammar queries on both sides and writes them back', async () => {
-  const { writeLine } = await import('./write.ts');
+  const { writeReading } = await import('../backbone/index.ts');
+  const { stepEngine } = await import('./core.ts');
   const p = parseSentence('drag the 2nd Item to the Region #2');
   assert.equal(p.actions[0].word, 'drag');
   assert.ok(p.actions[0].lex?.to);
-  assert.equal(writeLine(p.actions), 'drag the 2nd Item to the Region #2');
+  assert.equal(writeReading(stepEngine(), p.reading), 'drag the 2nd Item to the Region #2');
   // The older form still reads as before.
   assert.equal(parseSentence('drag the "A" Card to the "Done" Column').actions[0].lex, undefined);
   assert.throws(() => parseSentence('drag every Item to every Region'), /quantifier in two slots/);
 });
 
 test('colon headers, count agreement, bare templates, Custom * in the lexicon', async () => {
-  const { writeLine } = await import('./write.ts');
-  const round = (s: string) => writeLine(parseSentence(s).actions);
+  const { writeReading } = await import('../backbone/index.ts');
+  const { stepEngine } = await import('./core.ts');
+  const round = (s: string) => writeReading(stepEngine(), parseSentence(s).reading);
   assert.equal(round('for every Row as "r":'), 'for every Row as "r":');
   assert.equal(round('in the "Orders" Table:'), 'in the "Orders" Table:');
   assert.equal(round('ensure Rows count equals 3'), 'ensure Rows count equals 3');

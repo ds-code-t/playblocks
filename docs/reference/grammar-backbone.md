@@ -95,7 +95,7 @@ A kind is a category of words: the forms each word has, and what each must be ab
 | callopts | CallOpts | `CallOpt \| CallOpts CallOpt` | What a call is given, in a row. | `call the "Create order" Service passing "{{order}}"` |  |
 | callopt | CallOpt | `[context] 'passing' 'the' 'current' 'context' \| [input] 'passing' Text1:input` | A call given the current context, or a value as its input (only these: what follows a thing could describe it). | `passing "{{order}}"` |  |
 | openopts | OpenOpts | `'having' Settings` | Settings a thing is opened with (`with` would read as a filter of what is opened). | `having "Device" set to "iPhone 13"` |  |
-| endopts | EndOpts | `EndOpt \| EndOpts EndOpt` | How a step that ends the test or a flow ends it, in a row. | `fail the test anyway without cleanup` |  |
+| endopts | EndOpts | `EndOpt \| EndOpts EndOpt` | How a step that ends the test or a flow ends it, in a row. | `pass the test anyway without cleanup` |  |
 | endopt.word | EndOpt | `Endoption` | One end option. | `pass the test anyway` |  |
 | endopt.returning | EndOpt | `'returning' Text1:returns` | What a flow that ends gives back. | `returning {{total}}` |  |
 | trackopts | TrackOpts | `Trackoption` | What happened to a tracked value. | `that was created` |  |

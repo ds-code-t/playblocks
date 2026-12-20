@@ -150,7 +150,7 @@ export const xrefOp = defineOp({
       if (cat) cond.push('t.cat = ?') && p.push(cat);
       const steps = db
         .prepare(
-          `SELECT t.run, t.sid, t.word, t.target, s.title, s.ok, r.start_ms FROM targets t JOIN runs r ON r.id = t.run
+          `SELECT t.run, t.sid, t.word, s.title, s.ok, r.start_ms FROM targets t JOIN runs r ON r.id = t.run
            LEFT JOIN steps s ON s.run = t.run AND s.idx = t.idx WHERE ${cond.join(' AND ')} ORDER BY r.start_ms DESC`,
         )
         .all(...p);

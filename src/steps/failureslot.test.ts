@@ -3,15 +3,9 @@
 // (stop, soft, ignore); inside a condition they are `if verified` and `if able to`.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import {
-  ACTOR_KEYWORD,
-  failureSlot,
-  parseSentence,
-  readClaim,
-  withFailure,
-  withFailureSlot,
-} from './grammar.ts';
-import { writeLine } from './write.ts';
+import { ACTOR_KEYWORD, failureSlot, parseSentence, readClaim, withFailure } from './grammar.ts';
+import { writeReading } from '../backbone/index.ts';
+import { stepEngine } from './core.ts';
 
 test('the slot in front of a step: verify is soft, try is ignore; a check keeps its verb', () => {
   assert.deepEqual(failureSlot('verify click the "Save" Button'), {
@@ -52,7 +46,7 @@ test('the step reader carries the slot on the plan', () => {
   assert.equal(parseSentence('verify the Toast is hidden').actions[0].word, 'verify');
 });
 
-test('a rewritten step keeps the word typed in front of it', () => {
+test('a step written back from its reading keeps the word typed in front of it', () => {
   for (const s of [
     'verify click the "Save" Button',
     'try click the "Dismiss" Button',
@@ -61,8 +55,9 @@ test('a rewritten step keeps the word typed in front of it', () => {
     'verify the Toast is hidden',
   ]) {
     const plan = parseSentence(s);
-    assert.equal(withFailureSlot(s, writeLine(plan.actions)), s, s);
-    assert.equal(parseSentence(withFailureSlot(s, writeLine(plan.actions))).ifItFails, plan.ifItFails, s);
+    const written = writeReading(stepEngine(), plan.reading);
+    assert.equal(written, s, s);
+    assert.equal(parseSentence(written).ifItFails, plan.ifItFails, s);
   }
 });
 

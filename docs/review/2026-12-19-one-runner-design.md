@@ -10,7 +10,7 @@ One sentence, two runners, three writers.
 
 - **The Playwright runner**, `src/steps/run.ts` (7,706 lines). `runAction` switches on the plan's own verb names (`dblclick`, `overwrite`, `assert`, `dialog`, `mouse`, `network`, `end` …, 57 of them) and finds, waits and reads through Playwright locators and 41 `evaluate` calls in the page.
 - **The driver runner**, `src/steps/ondriver.ts` (1,245 lines). The same verb names again (about 60 cases), acting by ref on a fresh snapshot. Desktop apps in saved tests and the Workbench's `step` run through it. Its header says a phrase "means the same thing in both places"; that is kept true by hand.
-- **The writers**: `writeAction` in `src/steps/grammar.ts`, `src/steps/write.ts`, and the lexicon's tree writer, with `formatDescription` for things. Each writes a plan back as text from the runner's fields, so each must know every field.
+- **The writers**: `writeAction` in `src/steps/grammar.ts`, the steps module's `write.ts`, and the lexicon's tree writer, with `formatDescription` for things. Each writes a plan back as text from the runner's fields, so each must know every field.
 
 The binder (`src/steps/bind.ts`) is already the shape the runner should have: one function per word of the grammar, looked up by the word's key (`defineBinder('double-click', …)`), replaceable by a project. It then throws the word away and names the action with a runner verb.
 
@@ -108,7 +108,7 @@ Each step ends with main working, the checks passing and the targeted e2e files 
 
 1. The plan keeps the reading it came from (the reading node and its line); the raw phrases and joiners go, since the reading already holds where every piece stands.
 2. The backbone writes a reading back from its templates: a node is written by filling its template's pattern with its children, so an unedited reading gives its line exactly and an edited one gives the grammar's wording. An edit in the Workbench changes the reading, never the plan's runner fields.
-3. Goes: `writeAction`, `src/steps/write.ts`, the lexicon's tree writer (`writeOperand`, `writeCheck`, `writeLoopHead`), `formatDescription`, `ROUND_TRIP_GAPS` (every sentence form's example comes back as itself, by construction). The one-master audit's last line (the writer) is deleted.
+3. Goes: `writeAction`, the steps module's `write.ts`, the lexicon's tree writer (`writeOperand`, `writeCheck`, `writeLoopHead`), `formatDescription`, `ROUND_TRIP_GAPS` (every sentence form's example comes back as itself, by construction). The one-master audit's last line (the writer) is deleted.
 
 ## 5. What is not done here
 

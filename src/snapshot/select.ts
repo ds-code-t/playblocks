@@ -1,5 +1,5 @@
 // The snapshot backend for the select module: runs query operands on a captured tree.
-import { getCategory, thingReader } from '../element-types/index.ts';
+import { type Description, getCategory, thingReader } from '../element-types/index.ts';
 import { PbError } from '../registry/index.ts';
 import { type Backend, type Cost, operandKind } from '../select/index.ts';
 import { readFileSync } from 'node:fs';
@@ -213,7 +213,13 @@ export function snapshotBackend(snap: Snapshot, opts: BackendOptions = {}): Back
       if (k.kind === 'desc' && /\b(near|above|below|left of|right of)\b/i.test(src)) return 'box';
       return k.cost;
     },
-    operand(src, scope, hints) {
+    operand(src, scope, hints, thing) {
+      // A description the grammar read, held as it is.
+      if (thing !== undefined)
+        return {
+          nodes: matchDescription(snap, thing as Description, scope, all, mode === 'human'),
+          engine: 'description',
+        };
       const s = src.trim();
       if (snap.byRef.has(s)) return { nodes: inScope(scope, [snap.node(s)]), engine: 'ref' };
       const kind = operandKind(s).kind;

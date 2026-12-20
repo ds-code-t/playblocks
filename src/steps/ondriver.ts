@@ -23,6 +23,7 @@ import {
   evidenceLine,
   identityOf,
   mergeRecords,
+  type Query,
   query,
   queryOne,
   replay,
@@ -32,7 +33,10 @@ import {
   type SnapshotFile,
   type SNode,
   type SourceRecord,
+  thingQuery,
 } from '../snapshot/index.ts';
+import { formatQuery, type Node, parseQuery } from '../select/index.ts';
+import { describeOperand } from './bind.ts';
 import { currentSettings } from '../settings/index.ts';
 import { identityFallback, trustedKeys, warnIfDistrusted } from './profiles.ts';
 
@@ -53,9 +57,8 @@ export const trusted = () => {
   const set = currentSettings().identity as Partial<{ rows: number; spots: number }> | undefined;
   return { trusted: trustedKeys(IDENTITY_KEYS), rows: set?.rows ?? 3000, spots: set?.spots ?? 60 };
 };
-import { formatDescription } from '../element-types/index.ts';
-import { parseSentence, type StepAction, type Target, underTheHood, word } from './grammar.ts';
-import { definitionOf, writeOperand } from '../lexicon/index.ts';
+import { parseSentence, said, type StepAction, type Target, underTheHood, word } from './grammar.ts';
+import { definitionOf } from '../lexicon/index.ts';
 import { IDENTITY_KEYS } from '../snapshot/index.ts';
 import { recordEvent } from '../records/index.ts';
 import { data } from '../data/index.ts';
@@ -87,10 +90,40 @@ export interface DriverHost {
 /** What carries over from one phrase to the next in a sentence (or a pb() call). */
 export interface DriverState {
   /** A leading context phrase ("in the X Table, ...") scopes the rest. */
-  scope?: string;
+  scope?: Query;
   /** What "it" refers to. */
-  prev?: string;
+  prev?: Query;
 }
+
+/** A query as a tree: one given as text is read as text. */
+const asNode = (q: Query): Node => (typeof q === 'string' ? parseQuery(q) : q);
+/** A query inside another (`>>`). */
+const within = (scope: Query, inner: Query): Query => ({
+  op: 'within',
+  scope: asNode(scope),
+  inner: asNode(inner),
+});
+/** A query in a message: its text, or the labels of its operands. */
+const saidOf = (q: Query): string => (typeof q === 'string' ? q : formatQuery(q));
+/** A query as a key, to know it again. */
+const keyOf = (q: Query): string => (typeof q === 'string' ? q : JSON.stringify(q));
+/** Whether a query has a picture operand (image=, paint~): those are scored on the window's picture. */
+const pictured = (q: Query): boolean => {
+  if (typeof q === 'string') return hasPicture(q);
+  if (q.op === 'operand') return q.thing === undefined && hasPicture(q.src);
+  if (q.op === 'not') return pictured(q.arg);
+  if (q.op === 'within') return pictured(q.scope) || pictured(q.inner);
+  return q.args.some(pictured);
+};
+/** The description a query holds, when it names one thing: what `it` is, after a step that found it. */
+const thingOf = (q: Query | undefined): Description | undefined =>
+  !q || typeof q === 'string'
+    ? undefined
+    : q.op === 'operand'
+      ? (q.thing as Description | undefined)
+      : q.op === 'within'
+        ? thingOf(q.inner)
+        : undefined;
 
 interface DriverRunOptions {
   mode?: 'human' | 'full';
@@ -114,7 +147,7 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 async function pictureMatches(
   h: DriverHost,
   snap: Snapshot,
-  q: string,
+  q: Query,
   mode: 'human' | 'full',
 ): Promise<SNode[]> {
   const { decodePng, select } = await import('../select/index.ts');
@@ -123,16 +156,17 @@ async function pictureMatches(
   return select(snapshotBackend(snap, { mode, screenshot: shot, cwd: h.cwd }), q).nodes;
 }
 
+/** A Tab by its name, as a person picks it in an app. */
+const tabNamed = (name: string): Query =>
+  thingQuery({ exact: true, states: [], context: [], category: 'Tab', text: name });
+
 /**
- * A step's target as a query: the description in words, with a picture operand (`where
+ * A step's target as a query: the description itself, with a picture operand (`where
  * "paint~..."`) joined by AND, as the page path does (written as a where clause, the picture part
  * is never scored, and every button matches). The ordinal of a picture query is kept apart: it
  * picks among the matches.
  */
-function targetQuery(
-  t: Exclude<Target, { it: true }>,
-  readingOrder = false,
-): { q: string; ordinal?: number } {
+function targetQuery(t: Exclude<Target, { it: true }>, readingOrder = false): { q: Query; ordinal?: number } {
   // A type defined by a query with a picture operand (a query is part of a type's definition) is
   // scored the same way.
   const own = !t.selector && t.category ? getCategory(t.category)?.query : undefined;
@@ -141,16 +175,16 @@ function targetQuery(
   if (pic && hasPicture(pic)) {
     const rest =
       fromType && t.text !== undefined
-        ? formatDescription({ ...t, category: undefined, ordinal: undefined, every: false })
+        ? thingQuery({ ...t, category: undefined, ordinal: undefined, every: false })
         : undefined;
-    const q = rest ? `${rest} AND (${pic})` : pic;
+    const q: Query = rest ? { op: 'and', args: [rest, parseQuery(pic)] } : pic;
     return { q, ordinal: t.every ? undefined : t.ordinal };
   }
   // On a desktop the ordinal counts the drawn boxes in reading order, so it is kept apart
   // and picked from every match; on a page the query's own order stays.
   if (readingOrder && t.ordinal !== undefined && !t.every)
-    return { q: formatDescription({ ...t, ordinal: undefined, every: false }), ordinal: t.ordinal };
-  return { q: formatDescription({ ...t, every: false }) };
+    return { q: thingQuery({ ...t, ordinal: undefined, every: false }), ordinal: t.ordinal };
+  return { q: thingQuery({ ...t, every: false }) };
 }
 
 /**
@@ -163,39 +197,39 @@ function inReadingOrder(h: DriverHost, snap: Snapshot, nodes: SNode[]): SNode[] 
 }
 
 /** The ordinal's pick among matches already in order: 1-based, -1 the last. */
-function pickOrdinal(all: SNode[], ordinal: number, target: string): SNode {
+function pickOrdinal(all: SNode[], ordinal: number, target: Query): SNode {
   const n = ordinal === -1 ? all.at(-1) : all[ordinal - 1];
   if (!n)
     throw new PbError(
       'E_NOT_FOUND',
-      `nothing matches ${target} (number ${ordinal === -1 ? 'last' : ordinal} of ${all.length})`,
+      `nothing matches ${saidOf(target)} (number ${ordinal === -1 ? 'last' : ordinal} of ${all.length})`,
     );
   return n;
 }
 
 export async function locateOn(
   h: DriverHost,
-  target: string,
+  target: Query,
   mode: 'human' | 'full',
   ordinal?: number,
 ): Promise<{ snap: Snapshot; node: SNode }> {
-  const isRef = /^(w\d+)?(f\d+)*n\d+$/.test(target);
+  const isRef = typeof target === 'string' && /^(w\d+)?(f\d+)*n\d+$/.test(target);
   await loadSelectorFiles(h.cwd);
   const snap = isRef && h.last ? h.last : await h.snap();
-  if (isRef && !snap.byRef.has(target))
+  if (isRef && !snap.byRef.has(target as string))
     throw new PbError('E_STALE_REF', `no element ${target} in the latest snapshot`, {
       possibleCause: 'the ref may be from an earlier snapshot (snap gives current refs)',
     });
-  if (!isRef && hasPicture(target)) {
+  if (!isRef && pictured(target)) {
     // Picture operands score crops of the screenshot (the viewport, or the app's window).
     const all = inReadingOrder(h, snap, await pictureMatches(h, snap, target, mode));
     if (ordinal !== undefined) return { snap, node: pickOrdinal(all, ordinal, target) };
     if (all.length === 1) return { snap, node: all[0] };
     if (!all.length)
-      throw new PbError('E_NOT_FOUND', `nothing matches ${target}`, {
+      throw new PbError('E_NOT_FOUND', `nothing matches ${saidOf(target)}`, {
         possibleCause: 'no part of the screen scored close enough to the picture (it may not be shown yet)',
       });
-    throw new PbError('E_AMBIGUOUS', `${all.length} elements match ${target}`, {
+    throw new PbError('E_AMBIGUOUS', `${all.length} elements match ${saidOf(target)}`, {
       possibleCause: 'the description may match several elements (AND, an ordinal or >> narrows it)',
       candidates: all.slice(0, 8).map((n) => `${n.ref} ${n.role} "${n.name}"`),
     });
@@ -226,7 +260,7 @@ export async function locateOn(
 async function ocrFallback(
   h: DriverHost,
   snap: Snapshot,
-  target: string,
+  target: Query,
   mode: 'human' | 'full',
 ): Promise<{ snap: Snapshot; node: SNode } | undefined> {
   const d = h.driver as unknown as {
@@ -418,27 +452,27 @@ async function onDriver(
   const done: string[] = [];
   const saved: Record<string, string> = {};
   const ordinals = new Map<string, number>();
-  const words = (t: Target): string => {
+  const words = (t: Target): Query => {
     if ('it' in t) {
       if (!st.prev) throw new PbError('E_INPUT', '"it" has nothing to refer to');
       return st.prev;
     }
-    // The description written back in words, context and all; the snapshot query reads it.
+    // The description itself, in what a context scoped; the snapshot query reads it.
     const { q: d, ordinal } = targetQuery(t, h.kind === 'desktop');
-    const q = st.scope ? `${st.scope} >> ${d}` : d;
-    if (ordinal !== undefined) ordinals.set(q, ordinal);
+    const q = st.scope ? within(st.scope, d) : d;
+    if (ordinal !== undefined) ordinals.set(keyOf(q), ordinal);
     return q;
   };
   /** Every node a query matches: picture operands are scored on the window's picture. */
-  const matchAll = async (snap: Snapshot, q: string, m: 'human' | 'full' = mode): Promise<SNode[]> =>
+  const matchAll = async (snap: Snapshot, q: Query, m: 'human' | 'full' = mode): Promise<SNode[]> =>
     inReadingOrder(
       h,
       snap,
-      hasPicture(q)
+      pictured(q)
         ? await pictureMatches(h, snap, q, m)
         : query(snap, q, { mode: m }).map((x) => snap.node(x.ref)),
     );
-  const desc = (a: StepAction, t = a.target): string => {
+  const desc = (a: StepAction, t = a.target): Query => {
     if (!t) throw new PbError('E_INPUT', `"${a.word}" needs an element`);
     // A description the locked grammar reads with "it" in it (`the Button after it`, and `the next
     // Button`, which is the same): "it" is the element the step before found. Without this the
@@ -446,18 +480,23 @@ async function onDriver(
     // a test run clicks C).
     if ('it' in t && t === a.target && a.lex?.query && hasIt(a.lex.query)) {
       if (!st.prev) throw new PbError('E_INPUT', '"it" has nothing to refer to');
-      if (/^(w\d+)?(f\d+)*n\d+$/.test(st.prev))
+      const before = thingOf(st.prev);
+      if (!before)
         throw new PbError(
           'E_UNSUPPORTED',
-          `"${a.lex.text}" needs the step before to describe its element, not a ref`,
+          `"${said(a)}" needs the step before to describe its element, not a ref`,
           {
             possibleCause:
               'the step before may have acted on a ref (n12): describe that element in words instead',
           },
         );
-      const mark = '\u0001it\u0001';
-      const written = writeOperand(withIt(a.lex.query, mark) as never);
-      st.prev = written.split(`"${mark}"`).join(st.prev);
+      const d = describeOperand(a.lex.query, before);
+      if (!d)
+        throw new PbError('E_UNSUPPORTED', `"${said(a)}" runs in a test`, {
+          possibleCause:
+            'this may be because what it names is found by the lexicon, which a live session does not run',
+        });
+      st.prev = thingQuery(d);
       return st.prev;
     }
     st.prev = words(t);
@@ -466,12 +505,12 @@ async function onDriver(
   // A description that matches nothing yet is looked for again until the step's timeout, on a
   // fresh snapshot each time, as Playwright waits on a page (a fresh window's menu bar, and an
   // Electron app's web content, arrive after the window).
-  const findWaiting = async (q: string) => {
+  const findWaiting = async (q: Query) => {
     const end = Date.now() + timeout;
-    const isRef = /^(w\d+)?(f\d+)*n\d+$/.test(q);
+    const isRef = typeof q === 'string' && /^(w\d+)?(f\d+)*n\d+$/.test(q);
     for (;;) {
       try {
-        return await locateOn(h, q, mode, ordinals.get(q));
+        return await locateOn(h, q, mode, ordinals.get(keyOf(q)));
       } catch (e) {
         // A slow snapshot must not end the wait while time remains (the step looks until its timeout).
         if ((e as PbError).code !== 'E_NOT_FOUND' || isRef || Date.now() >= end) throw e;
@@ -479,11 +518,11 @@ async function onDriver(
       }
     }
   };
-  const target = async (q: string) => {
+  const target = async (q: Query) => {
     const loc = await findWaiting(q);
     // The step's query as written is the identity check's last link after a reveal, only where it
     // named one thing and found exactly one: a pick by position is never run again.
-    const once = ordinals.get(q) === undefined && (await matchAll(loc.snap, q, mode)).length === 1;
+    const once = ordinals.get(keyOf(q)) === undefined && (await matchAll(loc.snap, q, mode)).length === 1;
     const asWritten = once ? (s: Snapshot): Promise<SNode[]> => matchAll(s, q, 'full') : undefined;
     return (await revealOn(h, loc.snap, loc.node, currentSettings().reveal, asWritten)).node;
   };
@@ -501,7 +540,7 @@ async function onDriver(
         nodes = await matchAll(first, q);
       }
       if (!nodes.length)
-        throw new PbError('E_NOT_FOUND', `nothing matches ${q}`, {
+        throw new PbError('E_NOT_FOUND', `nothing matches ${saidOf(q)}`, {
           possibleCause: `none may have appeared within ${timeout} ms (snap shows what is there)`,
         });
       const live = h.driver.liveOf?.();
@@ -524,7 +563,7 @@ async function onDriver(
     await visit(await target(q));
   };
   /** What each element was found by (its description and place among the matches), to find it again. */
-  const foundBy = new WeakMap<SNode, { q: string; i: number }>();
+  const foundBy = new WeakMap<SNode, { q: Query; i: number }>();
   const surface = driverSurface(h, {
     each: (a, thing, visit) =>
       each(a, thing, (n) => {
@@ -535,7 +574,7 @@ async function onDriver(
     async now(a, thing, m = mode) {
       const q = desc(a, thing);
       const all = await matchAll(await h.snap(), q, m);
-      const o = ordinals.get(q);
+      const o = ordinals.get(keyOf(q));
       const nodes =
         o === undefined ? all : [o === -1 ? all.at(-1) : all[o - 1]].filter((n): n is SNode => !!n);
       for (const [i, n] of nodes.entries()) foundBy.set(n, { q, i: o === undefined ? i : all.indexOf(n) });
@@ -555,13 +594,7 @@ async function onDriver(
       const node = f ? (await matchAll(snap, f.q, 'full'))[f.i] : snap.byRef.get(n.ref);
       if (!node) return undefined;
       for (const type of types) {
-        const all = formatDescription({
-          category: type,
-          states: [],
-          context: [],
-          exact: false,
-          every: true,
-        } as Description);
+        const all = thingQuery({ category: type, states: [], context: [], exact: false, every: true });
         if ((await matchAll(snap, all, 'full')).includes(node)) return type;
       }
       return undefined;
@@ -569,7 +602,7 @@ async function onDriver(
     async inside(n, q) {
       const f = foundBy.get(n);
       const snap = await h.snap();
-      const hit = query(snap, `${f ? f.q : `ref=${n.ref}`} >> ${q}`, { mode: 'full' })[0];
+      const hit = query(snap, within(f ? f.q : `ref=${n.ref}`, q), { mode: 'full' })[0];
       return hit && snap.node(hit.ref);
     },
     ready: (n, g) => (usesEnabled(g) ? enabled(n, st.prev ?? n.ref) : Promise.resolve(n)),
@@ -611,11 +644,11 @@ async function onDriver(
    * instead of reporting a click that did nothing (the form behind an open message box is
    * disabled, and clicks on it would "pass").
    */
-  const enabled = async (n: SNode, q: string): Promise<SNode> => {
+  const enabled = async (n: SNode, q: Query): Promise<SNode> => {
     const end = Date.now() + timeout;
     while (n.states.includes('disabled')) {
       if (Date.now() > end)
-        throw new PbError('E_STATE', `${q} is disabled`, {
+        throw new PbError('E_STATE', `${saidOf(q)} is disabled`, {
           possibleCause:
             'a dialog in front of it may need an answer first (accept or dismiss the Dialog), or it may still be disabled',
         });
@@ -725,12 +758,14 @@ async function onDriver(
         recordEvent({ type: 'log', level: 'info', msg: `${e.what}: no ${e.what} runs nothing` });
         return;
       }
-      const q = a.lex?.query?.kind === 'thing' ? writeOperand(a.lex.query) : undefined;
-      if (q === undefined)
+      const d = a.lex?.query?.kind === 'thing' ? describeOperand(a.lex.query) : undefined;
+      if (d === undefined)
         throw new PbError('E_UNSUPPORTED', `repeating for each ${e.what} runs in a test`, {
-          possibleCause: 'this may be because the members are values, which a live session does not hold',
+          possibleCause:
+            'this may be because the members are values, which a live session does not hold, or are found by the lexicon',
         });
-      const scoped = st.scope ? `${st.scope} >> ${q}` : q;
+      const q = thingQuery(d);
+      const scoped = st.scope ? within(st.scope, q) : q;
       const nodes = await matchAll(await h.snap(), scoped);
       if (!nodes.length && e.need === 'every')
         throw new PbError('E_NOT_FOUND', `for every ${e.what}: there is nothing to repeat for`, {
@@ -779,7 +814,7 @@ async function onDriver(
       case 'switch to':
         // Tabs inside an app (Notepad's tabs on Windows 11): click the tab, as a person does.
         if (a.kind === 'tab' && a.value !== undefined) {
-          const n = await target(`the ${JSON.stringify(T(a.value))} Tab`);
+          const n = await target(tabNamed(T(a.value)));
           await surface.input(n, { pointer: 'press' });
           break;
         }
@@ -814,7 +849,7 @@ async function onDriver(
         }
         if (a.kind === 'tab') {
           if (a.value !== undefined) {
-            const n = await target(`the ${JSON.stringify(T(a.value))} Tab`);
+            const n = await target(tabNamed(T(a.value)));
             await surface.input(n, { pointer: 'press' });
           }
           await key(resolveKeys('Close tab') ?? 'Control+W');
@@ -872,7 +907,7 @@ async function onDriver(
           const hits = query(await h.snap(), d, { mode });
           if (gone ? hits.length === 0 : hits.length > 0) break;
           if (Date.now() > end)
-            throw new PbError('E_TIMEOUT', `"${d}" did not ${gone ? 'disappear' : 'appear'}`);
+            throw new PbError('E_TIMEOUT', `"${saidOf(d)}" did not ${gone ? 'disappear' : 'appear'}`);
           await sleep(200);
         }
         break;
@@ -891,15 +926,17 @@ async function onDriver(
   async function lexCount(a: StepAction): Promise<boolean> {
     const c = a.lex!.check!;
     if (c.subject.kind !== 'thing' || c.subject.vtype !== 'count' || c.claim.kind !== 'couple') return false;
-    const { compareValues, writeOperand } = await import('../lexicon/index.ts');
-    const described = writeOperand({ ...c.subject, vtype: undefined, countAfter: undefined });
+    const { compareValues } = await import('../lexicon/index.ts');
+    const d = describeOperand({ ...c.subject, vtype: undefined, countAfter: undefined });
+    if (!d) throw new PbError('E_UNSUPPORTED', `"${said(a)}" runs in a test`);
+    const described = thingQuery(d);
     const want = c.claim.object.kind === 'value' ? Number(c.claim.object.text) : Number.NaN;
     const end = Date.now() + (opts.timeout ?? currentSettings().waitTime ?? 5000);
     for (;;) {
       const n = query(await h.snap(), described, { mode }).length;
       const holds = compareValues(c.claim.is ? 'is' : c.claim.word, n, want) !== !!c.claim.not;
       if (holds) return true;
-      if (Date.now() > end) throw new PbError('E_ASSERT', `${a.lex!.text}: there are ${n}`);
+      if (Date.now() > end) throw new PbError('E_ASSERT', `${said(a)}: there are ${n}`);
       await sleep(200);
     }
   }
@@ -943,13 +980,4 @@ function hasIt(q: unknown): boolean {
   const o = q as { kind?: string; word?: string };
   if (o.kind === 'it' && o.word !== 'them') return true;
   return Object.values(q).some((v) => (Array.isArray(v) ? v.some(hasIt) : typeof v === 'object' && hasIt(v)));
-}
-
-/** The operand with each "it" written as a quoted mark, put back as the earlier element's words. */
-function withIt(q: unknown, mark: string): unknown {
-  if (!q || typeof q !== 'object') return q;
-  if (Array.isArray(q)) return q.map((x) => withIt(x, mark));
-  const o = q as { kind?: string; word?: string };
-  if (o.kind === 'it' && o.word !== 'them') return { kind: 'value', quote: 'double', text: mark };
-  return Object.fromEntries(Object.entries(q).map(([k, v]) => [k, withIt(v, mark)]));
 }

@@ -1,10 +1,13 @@
 // The locked grammar's sentence forms in the step parser.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { writeReading } from '../backbone/index.ts';
+import { stepEngine } from './core.ts';
 import { parseSentence } from './grammar.ts';
-import { writeLine } from './write.ts';
 
-const round = (s: string, want = s) => assert.equal(writeLine(parseSentence(s).actions), want);
+/** A line's plan written back from its reading by the templates alone, in the grammar's wording. */
+const round = (s: string, want = s) =>
+  assert.equal(writeReading(stepEngine(), parseSentence(s).reading), want);
 
 test('no and not with actions do nothing, marked for the report', () => {
   assert.equal(parseSentence('click no Button').actions[0].noAction, 'no');

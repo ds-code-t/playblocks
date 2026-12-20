@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { loadRegistry } from '../cli/index.ts';
 import { invoke, SURFACES } from '../registry/index.ts';
-import { compareWords, parseSentence, pathWords, withFailureSlot, writeSentence } from '../steps/index.ts';
+import { compareWords, parseSentence, pathWords, rewrite } from '../steps/index.ts';
 import { groupShown } from './ops.ts';
 import { emitSpec, parseSpec } from './spec.ts';
 
@@ -43,11 +43,11 @@ const SPEC = [
 test('every held form reads and is written back as typed', () => {
   for (const s of SENTENCES) {
     const p = parseSentence(s);
-    assert.equal(withFailureSlot(s, writeSentence(p.actions, p)), s, s);
+    assert.equal(rewrite(p, p.reading), s, s);
   }
 });
 
-test('a one-line until-then group is shown in the writer words and saved as typed', () => {
+test("a one-line until-then group is shown in the grammar's words and saved as typed", () => {
   const sentence =
     'until the Spinner is hidden, or the Step duration is greater than 5 seconds then wait for 1 second';
   const p = parseSentence(sentence);
@@ -58,7 +58,7 @@ test('a one-line until-then group is shown in the writer words and saved as type
     ],
     joins: [' then '],
   });
-  assert.equal(withFailureSlot(sentence, writeSentence(p.actions, p)), sentence);
+  assert.equal(rewrite(p, p.reading), sentence);
 });
 
 test('the compare and path menus are the adverbs the binder reads, one row per stored value', async () => {
@@ -80,12 +80,10 @@ test('the compare and path menus are the adverbs the binder reads, one row per s
     const p = parseSentence(`ensure "a" ${w} equals "a"`);
     assert.equal(p.actions[0]?.compare, w, w);
   }
-  // And the writer writes each back as the grammar reads it.
+  // Each reads with the value its row stores.
   for (const [w, value] of paths) {
-    const line = `${w} hover over the "Save" Button`;
-    const p = parseSentence(line);
+    const p = parseSentence(`${w} hover over the "Save" Button`);
     assert.equal(p.actions[0]?.path, value, w);
-    assert.equal(writeSentence(p.actions), line);
   }
   const reg = await loadRegistry();
   const out = (await invoke(reg, 'phrases.schema', {}, { surface: SURFACES.agent, cwd: process.cwd() })) as {

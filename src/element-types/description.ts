@@ -5,9 +5,7 @@
 //   the checked "Remember me" Checkbox
 //   the Textbox near the "Email" Label        the Button containing "Sav"
 // Nothing here reads text: a description in words is read by the grammar (`thingReader`).
-import { isReference } from '../template/index.ts';
 import { adverbDef, namePattern } from '../lexicon/index.ts';
-import { categoryWord } from './categories.ts';
 
 type Relation =
   | 'in'
@@ -79,93 +77,24 @@ export interface Description {
   parentLevel?: 1 | 2;
 }
 
-const ORD_TEXT = (n: number) =>
-  n === -1
-    ? 'last'
-    : `${n}${n % 10 === 1 && n % 100 !== 11 ? 'st' : n % 10 === 2 && n % 100 !== 12 ? 'nd' : n % 10 === 3 && n % 100 !== 13 ? 'rd' : 'th'}`;
-
-/** Quote text for a sentence: double quotes, with inner quotes and backslashes escaped. */
-export const quote = (s: string): string => `"${s.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`;
-
 /**
- * The type's word as the quantity reads: no Buttons, exactly 3 Buttons; any Button, every Button,
- * exactly 1 Button; a plain plural stays a plural.
+ * A thing named in a message, as an outline names an element: its type and its name (`Button
+ * "Save"`), its pick, its states and where it is. Never a line of the grammar: what a step says is
+ * its reading's, written by the grammar.
  */
-function typeWord(d: Description): string {
-  const name = d.category ?? 'Element';
-  const w = categoryWord(name);
-  if (!w) return name;
-  const many = d.every
-    ? false
-    : d.quantity === 'no'
-      ? true
-      : typeof d.quantity === 'number'
-        ? d.quantity !== 1
-        : d.quantity === 'any'
-          ? false
-          : !!d.plural;
-  if (many === w.plural) return name;
-  const word = many ? w.pluralWord : w.singular;
-  // Each word starts with a capital, as a type is spelt.
-  return word
-    .split(' ')
-    .map((x) => x[0].toUpperCase() + x.slice(1))
-    .join(' ');
-}
-
-/** Write a description in the grammar's words: what the grammar reads back as the same description. */
-export function formatDescription(d: Description): string {
-  if (d.item) return `the Item of ${formatDescription({ ...d, item: undefined })}`;
+export function thingLabel(d: Description): string {
+  if (d.item) return `item of ${thingLabel({ ...d, item: undefined })}`;
   if (d.parentLevel)
-    return `the Parent of ${formatDescription({ ...d, parentLevel: d.parentLevel === 2 ? 1 : undefined })}`;
-  if (d.group) return `the Parent of ${formatDescription({ ...d, group: (d.group - 1) as 0 | 1 })}`;
-  // A stored thing alone is its reference.
-  if (
-    d.text !== undefined &&
-    d.text === d.text.trim() &&
-    isReference(d.text) &&
-    !d.category &&
-    d.group === undefined &&
-    !d.states.length &&
-    !d.context.length &&
-    d.ordinal === undefined &&
-    !d.every &&
-    d.quantity === undefined
-  )
-    return d.text;
-  const lead = d.every
-    ? 'every'
-    : d.quantity === 'any' || d.quantity === 'no'
-      ? d.quantity
-      : typeof d.quantity === 'number'
-        ? `exactly ${d.quantity}`
-        : 'the';
-  if (d.selector) return `${lead} @${d.selector}`;
-  const parts = [lead];
-  if (d.ordinal !== undefined) parts.push(ORD_TEXT(d.ordinal));
-  // A state stands in front of the type; one that is denied stands after it.
-  parts.push(...d.states.filter((x) => !x.startsWith('not ')));
-  // A pattern goes in front of the type: `the /^Case/ Field`.
-  const pattern = d.text !== undefined && !d.exact && d.match === 'regex';
-  if (pattern) parts.push(`/${d.text}/`);
-  if (d.text !== undefined && d.exact) parts.push(quote(d.text));
-  parts.push(d.group === 0 ? 'Group' : typeWord(d));
-  if (d.text !== undefined && !d.exact && !pattern) {
-    const word =
-      d.match === 'starts with' ? 'starting with' : d.match === 'ends with' ? 'ending with' : 'containing';
-    parts.push(word, quote(d.text));
-  }
-  for (const x of d.states.filter((s) => s.startsWith('not ')))
-    parts.push(d.plural || typeof d.quantity === 'number' || d.quantity === 'no' ? 'that are' : 'that is', x);
-  d.context.forEach((c, k) => {
-    const next = d.context[k + 1];
-    if (c.between && next?.rel === 'before')
-      parts.push('between', formatDescription(c.target), 'and', formatDescription(next.target));
-    else if (c.rel === 'contains') parts.push('containing', formatDescription(c.target));
-    else if (!(k && d.context[k - 1].between && c.rel === 'before'))
-      parts.push(c.rel, formatDescription(c.target));
-  });
-  return parts.join(' ');
+    return `parent of ${thingLabel({ ...d, parentLevel: d.parentLevel === 2 ? 1 : undefined })}`;
+  if (d.group) return `parent of ${thingLabel({ ...d, group: (d.group - 1) as 0 | 1 })}`;
+  const type = d.selector ? `@${d.selector}` : d.group === 0 ? 'Group' : (d.category ?? 'Element');
+  let out = `${d.every ? 'every ' : ''}${type}`;
+  if (d.text !== undefined)
+    out += d.exact ? ` "${d.text}"` : ` ${d.match === 'regex' ? `/${d.text}/` : `~"${d.text}"`}`;
+  if (d.ordinal !== undefined) out += ` #${d.ordinal < 0 ? `${-d.ordinal} from last` : d.ordinal}`;
+  if (d.states.length) out += ` (${d.states.join(', ')})`;
+  for (const c of d.context) out += `, ${c.rel} ${thingLabel(c.target)}`;
+  return out;
 }
 
 /** The comparing word a description's name is matched by: its own, else `equals` when exact, `contains` when not. */

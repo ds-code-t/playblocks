@@ -5,13 +5,7 @@
 // The grammar (the backbone) reads every line; the binder makes the plan; this file holds the
 // plan's shape and writes a plan back in the grammar's wording.
 import { BROWSER_PROPS } from './browserprops.ts';
-import {
-  type Description,
-  customTagOf,
-  formatDescription,
-  quote,
-  useThingReader,
-} from '../element-types/index.ts';
+import { type Description, customTagOf, thingLabel, useThingReader } from '../element-types/index.ts';
 import { PbError } from '../registry/index.ts';
 import {
   read,
@@ -23,19 +17,11 @@ import {
   writeNode,
   writeReading,
 } from '../backbone/index.ts';
-import { isReference, referenceEnd, references } from '../template/index.ts';
 import type { KeysBySystem, MousePath } from '../driver/index.ts';
 import type { Tense } from './tense.ts';
 import { afterFailureSlot, bindLine, describeText, wheneverReading } from './bind.ts';
-import { afterActor, stepEngine } from './core.ts';
-import {
-  type Check as LexCheck,
-  type LoopHead,
-  type Operand,
-  writeOperand as lexWriteOperand,
-  writeLoopHead,
-  ordersValues,
-} from '../lexicon/index.ts';
+import { stepEngine } from './core.ts';
+import type { Check as LexCheck, LoopHead, Operand } from '../lexicon/index.ts';
 
 /** The mark of a word key the grammar has: only `word` and the binder give one. */
 declare const grammarWord: unique symbol;
@@ -121,41 +107,7 @@ interface GetSpec {
 }
 
 import { IF_IT_FAILS } from './modes.ts';
-import { WHENEVER_ON, type WheneverOn } from './whenon.ts';
-
-/** A span of time in a whenever line: the largest whole unit (2 seconds, 1 minute, 250 milliseconds). */
-function writeSpan(ms: number): string {
-  const units: [number, string][] = [
-    [86_400_000, 'day'],
-    [3_600_000, 'hour'],
-    [60_000, 'minute'],
-    [1000, 'second'],
-    [1, 'millisecond'],
-  ];
-  const [size, unit] = units.find(([u]) => ms % u === 0 && ms >= u) ?? [1, 'millisecond'];
-  const n = ms / size;
-  return `${n} ${unit}${n === 1 ? '' : 's'}`;
-}
-
-/** A whenever row written as its line: the condition, a comma, its step, then its options. */
-function writeWhenever(r: Omit<WheneverRow, 'name'>): string {
-  const ms = r.ms ?? 0;
-  const cond: Record<WheneverRow['on'], string> = {
-    ...(Object.fromEntries(WHENEVER_ON.map((x) => [x.on, x.words])) as Record<WheneverRow['on'], string>),
-    every: `every ${writeSpan(ms)}`,
-    signal: `the "${r.signal ?? ''}" signal shows`,
-    'step time': `a step takes over ${writeSpan(ms)}`,
-    'test time': `the test takes over ${writeSpan(ms)}`,
-    loop:
-      r.passes !== undefined ? `a loop runs over ${r.passes} passes` : `a loop runs over ${writeSpan(ms)}`,
-  };
-  const opts = [
-    r.once ? 'once' : '',
-    r.gap ? `spaced by ${writeSpan(r.gap)}` : '',
-    r.delay ? `delayed by ${writeSpan(r.delay)}` : '',
-  ].filter(Boolean);
-  return `whenever ${cond[r.on]}, ${r.step}${opts.length ? ` ${opts.join(' ')}` : ''}`;
-}
+import type { WheneverOn } from './whenon.ts';
 
 /** One whenever line, as the grammar reads it. */
 export interface WheneverRow {
@@ -357,7 +309,7 @@ export interface StepAction {
    * (in-chain quantifiers, counts, #n picks, ranges, every Nth, value types, of): run by the lexicon's
    * evaluator. query: an action's object; check: a check's subject and claim.
    */
-  lex?: { text: string; query?: Operand; check?: LexCheck; to?: Operand };
+  lex?: { query?: Operand; check?: LexCheck; to?: Operand };
   /** The sentence ends with a colon after this phrase (a header of nested steps): written back with it. */
   endsColon?: boolean;
   /** no and not with actions: nothing is done; the report carries a short "no action" label. */
@@ -536,30 +488,6 @@ export function failureSlot(sentence: string): { rest: string; ifItFails: 'soft'
 }
 
 /**
- * `the Rows count in the "Orders" Table`: count goes right after the type,
- * before the places it is looked in.
- */
-function countOf(t: Target | undefined, T: (t: Target | undefined) => string): string {
-  const d = t as Description | undefined;
-  if (!d || !('context' in d)) return `the ${T(t).replace(/^the /, '')} count`;
-  const whole = T({ ...d, plural: true } as Target);
-  const base = T({ ...d, plural: true, context: [] } as Target);
-  const art = /^(the|every|any|no|all)\s/i.test(base) ? '' : 'the ';
-  return `${art}${base} count${whole.slice(base.length)}`;
-}
-
-/**
- * Put the failure-mode word typed in front of a step back in front of its rewritten sentence (the
- * writer writes a plan's actions, and the slot is not one of them). `try the Toast is hidden` is
- * read as the check `ensure the Toast is hidden` with its failure ignored, so its `ensure` goes
- * back to `try`.
- */
-export function withFailureSlot(typed: string, written: string): string {
-  const slot = failureSlot(typed);
-  return slot ? withFailure(slot.ifItFails, written) : written;
-}
-
-/**
  * A sentence asked as a claim (`pb.test`): a check as written (`ensure …`, `verify …`), else the
  * claim read as a check with the default mode word in front, as the grammar reads it.
  */
@@ -645,42 +573,6 @@ export function unknownUser(words: string): PbError {
   });
 }
 
-// ---------- splitting ----------
-
-/** The condition as written after "if". */
-function conditionText(
-  a: Pick<StepAction, 'cond' | 'value' | 'truth' | 'negate' | 'chain' | 'works' | 'verified' | 'able'>,
-): string {
-  if (a.verified) return `verified ${conditionText({ ...a, verified: false })}`;
-  if (a.negate) return `not ${conditionText({ ...a, negate: false })}`;
-  if (a.chain)
-    return writeParenList(
-      a.chain.items.map((x) => conditionText(x)),
-      a.chain.by,
-    );
-  if (a.works) return `${a.able ? 'able to ' : ''}${writeAction(a.works)}`;
-  if (a.cond) return writeAction(a.cond).replace(/^ensure\s+/, '');
-  const rule = {
-    true: '',
-    false: ' is false',
-    value: ' has a value',
-    novalue: ' has no value',
-    resolved: ' is resolved',
-  }[a.truth ?? 'true'];
-  const v = a.value ?? '';
-  return `${isReference(v) && v === v.trim() ? v : V(v)}${rule}`;
-}
-
-/** One slot per system, written back as the grammar reads it: `'Mac: Meta+A; Windows, Linux: Control+A'`. */
-function keysBySystemText(k: KeysBySystem, _V?: (v: string | undefined) => string): string {
-  const name = { mac: 'Mac', windows: 'Windows', linux: 'Linux', otherwise: 'otherwise' } as const;
-  const groups = new Map<string, string[]>();
-  for (const sys of ['mac', 'windows', 'linux', 'otherwise'] as const)
-    if (k[sys] !== undefined) groups.set(k[sys]!, [...(groups.get(k[sys]!) ?? []), name[sys]]);
-  const text = [...groups].map(([keys, systems]) => `${systems.join(', ')}: ${keys}`).join('; ');
-  return `'${text.replace(/'/g, "\\'")}'`;
-}
-
 // ---------- parsing ----------
 
 /**
@@ -707,191 +599,6 @@ export function listOf(t?: Target): ListTarget | undefined {
   return t && !('it' in t) ? (t as { list?: ListTarget }).list : undefined;
 }
 
-/** A check written back in its tense, with its window. */
-function tensed(text: string, a: StepAction): string {
-  if (!a.tense) return text;
-  let out = text;
-  if (a.tense === 'new') {
-    out = out
-      .replace(/ is not visible$/, ' has not appeared')
-      .replace(/ is visible$/, ' has appeared')
-      .replace(/ is not (["'{].*)$/, ' has not become $1')
-      .replace(/ is (["'{].*)$/, ' has become $1');
-  } else {
-    out = out
-      .replace(/ is (not )?(\S.*)$/, ' was $1$2')
-      .replace(/ does not (contain) (\S.*)$/, ' did not $1 $2')
-      .replace(/ contains (\S.*)$/, ' contained $1');
-  }
-  if (a.within !== undefined) {
-    const s = a.within / 1000;
-    out +=
-      Number.isInteger(s / 60) && s >= 60
-        ? ` in the last ${s / 60} minute${s === 60 ? '' : 's'}`
-        : ` in the last ${s} second${s === 1 ? '' : 's'}`;
-  }
-  return out;
-}
-
-// ---------- writing ----------
-
-/** (A, B, or C); two items: (A or B). */
-function writeParenList(items: string[], by: 'and' | 'or'): string {
-  if (items.length === 2) return `(${items[0]} ${by} ${items[1]})`;
-  return `(${items.slice(0, -1).join(', ')}, ${by} ${items.at(-1)})`;
-}
-
-const ORD = (d: Description) => formatDescription(d);
-const ORDINAL = (n: number) =>
-  `${n}${n % 100 >= 11 && n % 100 <= 13 ? 'th' : (['th', 'st', 'nd', 'rd'][n % 10] ?? 'th')}`;
-const T = (x?: Target): string => {
-  if (!x) return '';
-  if ('it' in x) return 'it';
-  const list = (x as { list?: ListTarget }).list;
-  if (list?.paren)
-    return writeParenList(
-      list.items.map((i) => T(i)),
-      list.joined ?? 'and',
-    );
-  if (list?.joined) return list.items.map((i) => T(i)).join(` ${list.joined} `);
-  if (list) return `${list.quantifier} of (${list.items.map((i) => T(i)).join(', ')})`;
-  return ORD(x);
-};
-/** An element target as a sentence writes it (the "Save" Button, every Row, it). */
-export const writeTarget = (x?: Target): string => T(x);
-/** A quoted value; references inside it are written as they are (they are sealed when read). */
-const V = (x?: string) => {
-  const v = x ?? '';
-  const refs = references(v);
-  if (!refs.length) return quote(v);
-  const esc = (s: string) => s.replace(/["\\]/g, '\\$&');
-  let out = '';
-  let at = 0;
-  for (const r of refs) {
-    out += esc(v.slice(at, r.start)) + v.slice(r.start, r.end);
-    at = r.end;
-  }
-  return `"${out}${esc(v.slice(at))}"`;
-};
-/** The words the writer puts for a comparing word (`is` in front of the order and length words). */
-const OPW = (op?: string): string => {
-  if (!op || op === 'is') return 'is';
-  return ordersValues(op) ? `is ${op}` : op;
-};
-
-function secs(ms: number): string {
-  if (ms % 60_000 === 0 && ms >= 60_000) return `${ms / 60_000} ${ms === 60_000 ? 'minute' : 'minutes'}`;
-  if (ms % 1000 === 0 || ms >= 1000) return `${ms / 1000} ${ms === 1000 ? 'second' : 'seconds'}`;
-  return `${ms} ms`;
-}
-
-function checkText(a: StepAction): string {
-  // The way of comparing is its adverb, right before the comparing word (`loosely equals`, `is not
-  // loosely`, `does not loosely contain`).
-  const quoted = checkTextPlain(a, a.compare);
-  let plural = listOf(a.target) ? quoted.replace(/\) is /, ') are ') : quoted;
-  // More than one element reads as a plural: Buttons are visible, all Buttons have.
-  const tg = a.target && !('it' in a.target) && !listOf(a.target) ? (a.target as Description) : undefined;
-  const many =
-    !!tg && (tg.plural || tg.quantity === 'no' || (typeof tg.quantity === 'number' && tg.quantity !== 1));
-  if (many && tg) {
-    const head = T(tg);
-    if (plural.startsWith(head))
-      plural =
-        head +
-        plural
-          .slice(head.length)
-          .replace(
-            /^ (is|has|does|was|exists|contains|had)\b/,
-            (_m, v: string) =>
-              ` ${({ is: 'are', has: 'have', does: 'do', was: 'were', exists: 'exist', contains: 'contain', had: 'had' } as Record<string, string>)[v]}`,
-          );
-  }
-  return tensed(a.margin !== undefined ? `${plural} within ${a.margin}` : plural, a);
-}
-
-/** A comparing phrase with its adverb in place: `loosely equals`, `is not loosely`, `does not loosely contain`. */
-function adverbed(phrase: string, adv: string | undefined): string {
-  if (!adv) return phrase;
-  const m = /^(is not|is|does not)(?: |$)(.*)$/.exec(phrase);
-  return m ? `${m[1]} ${adv}${m[2] ? ` ${m[2]}` : ''}` : `${adv} ${phrase}`;
-}
-
-function checkTextPlain(a: StepAction, adv?: string): string {
-  const not = a.not;
-  switch (a.expect) {
-    case 'title':
-    case 'url': {
-      const w = OPW(a.op);
-      const n = not
-        ? w === 'is'
-          ? 'is not'
-          : `does not ${w.replace(/s( |$)/, '$1').replace(/^matche$/, 'match')}`
-        : w;
-      return `the ${a.expect === 'url' ? 'URL' : 'title'} ${adverbed(n, adv)} ${V(a.value)}`;
-    }
-    case 'count':
-      return `${countOf(a.target, T)} ${a.op && a.op !== 'is' ? OPW(a.op) : 'is'} ${a.value}`;
-    case 'none':
-      return `there is no ${T(a.target).replace(/^the /, '')}`;
-    case 'dialog':
-      return `the Dialog ${a.op === 'contains' ? 'contains' : 'says'} ${V(a.value)}`;
-    case 'resolved':
-      return `${V(a.subject)} is ${not ? 'not ' : ''}resolved`;
-    case 'compare': {
-      const num = (side: 'subject' | 'value', x?: string) => (a.numbers?.includes(side) ? (x ?? '') : V(x));
-      const left = num('subject', a.subject);
-      if (a.op === 'is' && a.value === '') return `${left} is ${not ? 'not ' : ''}empty`;
-      const w = OPW(a.op);
-      const n = not
-        ? w.startsWith('is ')
-          ? `is not ${w.slice(3)}`
-          : w === 'is'
-            ? 'is not'
-            : `does not ${w.replace(/^(contain|start|end|match|equal)(e?s)/, '$1')}`
-        : w;
-      const right = a.valueList
-        ? writeParenList(
-            a.valueList.values.map((x) => (/^-?\d+(?:\.\d+)?$/.test(x) ? x : V(x))),
-            a.valueList.by,
-          )
-        : num('value', a.value);
-      return `${left} ${adverbed(n, adv)} ${right}`;
-    }
-    case 'options': {
-      const list = (a.values ?? []).map((x) => V(x));
-      const l = list.length === 1 ? list[0] : writeParenList(list, 'and');
-      return `${T(a.target)} ${not ? 'does not have' : 'has'} ${a.exactOptions ? 'exactly ' : ''}the options ${l}`;
-    }
-    case 'exists':
-      return `${T(a.target)} ${not ? 'does not exist' : 'exists'}`;
-    case 'contains':
-      return `${T(a.target)} ${adverbed(not ? 'does not contain' : 'contains', adv)} ${V(a.value)}`;
-    case 'value':
-      return `${T(a.target)} ${not ? 'does not have value' : 'has value'} ${V(a.value)}`;
-    case 'shows':
-      return `${T(a.target)} ${adverbed(not ? 'is not' : 'is', adv)} ${V(a.value)}`;
-    case 'text': {
-      if (a.op && a.op !== 'is') {
-        const w = a.op;
-        return `${T(a.target)} ${adverbed(not ? `does not ${w.replace(/^(start|end|match)(e?s)/, '$1')}` : w, adv)} ${V(a.value)}`;
-      }
-      return `${T(a.target)} ${not ? 'does not have text' : 'has text'} ${V(a.value)}`;
-    }
-    case 'attribute': {
-      const n = /^[a-z][\w:.-]*$/i.test(a.attr ?? '') ? a.attr : V(a.attr ?? '');
-      return `${T(a.target)} has ${not ? 'no' : 'the'} ${n} attribute${a.value !== undefined ? ` ${V(a.value)}` : ''}`;
-    }
-    case 'marker': {
-      const word = a.marker === 'warning' ? 'warning' : a.marker === 'info' ? 'info' : 'error';
-      const art = a.marker === 'info' ? '' : a.marker === 'warning' ? 'a ' : 'an ';
-      return `${T(a.target)} has ${not ? 'no ' : art}${word}${a.value !== undefined ? ` ${V(a.value)}` : ''}`;
-    }
-    default:
-      return `${T(a.target)} is ${not ? 'not ' : ''}${a.expect}`;
-  }
-}
-
 /**
  * What a phrase names explicitly under the hood: an HTML attribute,
  * a page query (CSS or XPath) or a named selector. Allowed anywhere, human mode included; the blocks
@@ -914,360 +621,6 @@ export function underTheHood(a: StepAction): string | undefined {
     }
   }
   return undefined;
-}
-
-/** Write one action in canonical words (with the subject and agreeing verb, if any). */
-export function writeAction(a: StepAction): string {
-  if (a.nameAs) {
-    // The name goes back at the end; parentheses go back round the thing they named.
-    const text = writeAction({ ...a, nameAs: undefined });
-    const thing = a.lex?.query
-      ? lexWriteOperand(a.lex.query)
-      : a.target && !('it' in a.target)
-        ? writeTarget(a.target)
-        : undefined;
-    const grouped =
-      a.nameAs.whole && thing && text.endsWith(thing) ? `${text.slice(0, -thing.length)}(${thing})` : text;
-    return `${grouped} as ${JSON.stringify(a.nameAs.name)}`;
-  }
-  if (a.saveType) {
-    const plain = writeAction({ ...a, saveType: undefined });
-    const end = referenceEnd(plain, /^save\s+/.exec(plain)?.[0].length ?? -1);
-    if (end > 0) return `${plain.slice(0, end)} ${a.saveType}${plain.slice(end)}`;
-    return plain.replace(/^(save\s+(?:"(?:\\.|[^"\\])*"|\S+))/, `$1 ${a.saveType}`);
-  }
-  if (a.repeatTimes !== undefined) {
-    const n = a.repeatTimes;
-    return `${writeAction({ ...a, repeatTimes: undefined })} ${/^\d+$/.test(n) ? n : V(n)} times`;
-  }
-  if (a.lex) {
-    if (isCheck(a)) return `${a.word} ${a.lex.text}`;
-    if (a.word === 'drag' && a.lex.to) return `drag ${a.lex.text} to ${lexWriteOperand(a.lex.to)}`;
-    const head = writeAction({ ...a, lex: undefined, noAction: undefined });
-    return head.replace(/\bit$|\bit(?=\s)/, a.lex.text);
-  }
-  if (a.inBrowser) {
-    const { inBrowser, ...rest } = a;
-    const where = inBrowser.owner ? `${inBrowser.owner}'s Browser` : `the ${V(inBrowser.name)} Browser`;
-    return `${writeAction(rest)} in ${where}`;
-  }
-  if (a.inApp) {
-    const { inApp, ...rest } = a;
-    return `${writeAction(rest)} ${inApp.desktop ? 'in the Root Context' : `in the ${V(inApp.name)} App`}`;
-  }
-  if (a.path) {
-    const { path, ...rest } = a;
-    return `${path} ${writeAction(rest)}`;
-  }
-  const body = ((): string => {
-    // The words whose object says what they do (a Clock, a Dialog, a request, the Browser's storage).
-    if (a.net) return networkText(a);
-    if (a.clock) return clockText(a);
-    if (a.passkey) return passkeyText(a);
-    if (a.browserOp) return browserText(a);
-    if (a.dialog)
-      return `${a.word === 'answer' ? `answer ${V(a.value)} to` : a.dialog} the ${a.now ? '' : 'next '}Dialog`;
-    if (a.mouse) {
-      if (a.mouse === 'down') return `press the mouse on ${T(a.target)}`;
-      if (a.mouse === 'up') return `release the mouse${a.target ? ` on ${T(a.target)}` : ''}`;
-      return a.by ? `move the mouse by ${a.by.x}, ${a.by.y}` : `move the mouse to ${T(a.target)}`;
-    }
-    if (a.outcome) return endText(a);
-    if (a.kept)
-      return `${a.word} the ${V(a.value)} ${a.kept}${a.closeness !== undefined ? ` likeness is at least ${Math.round(a.closeness * 100)}` : ' is alike'}`;
-    if (a.download) return 'wait for the Download';
-    switch (a.word) {
-      // A whenever line from its row: as read when unchanged, written again from its fields when edited.
-      case 'step.whenever':
-        return a.whenever ? writeWhenever(a.whenever) : '';
-      case 'group':
-        return (a.group ?? []).map((x) => writeAction(x)).join(', ');
-      case 'take a screenshot':
-        return `take a screenshot${a.target ? ` of ${writeTarget(a.target)}${a.around !== undefined ? ` reaching ${a.around} pixels around it` : ''}` : ''}${a.value !== undefined ? ` as ${V(a.value)}` : ''}`;
-      case 'repeat':
-        return a.loop
-          ? writeLoopHead(a.loop)
-          : writeLoopHead({
-              kind: 'for',
-              need: a.each!.need,
-              what: a.each!.what,
-              ...(a.each!.as ? { as: a.each!.as } : {}),
-            });
-      case 'if':
-        return `if ${conditionText(a)}`;
-      case 'else':
-        return a.cond || a.works || a.truth || a.chain ? `else if ${conditionText(a)}` : 'else';
-      case 'navigate to':
-        return a.place
-          ? `navigate to the ${V(a.value)} ${a.place === 'app' ? 'App' : 'Page'}`
-          : `navigate to ${V(a.value)}`;
-      case 'log in':
-        return a.place ? `log in to the ${V(a.value)} App` : `log in to ${V(a.value)}`;
-      case 'log':
-      case 'trace':
-      case 'debug':
-      case 'warn':
-      case 'fail the step':
-        return `log ${V(a.value)}${a.level && a.level !== 'info' ? ` as ${a.level}` : ''}`;
-      case 'return':
-        return `return ${V(a.value)}`;
-      case 'call':
-        return `call ${a.place ? `the ${V(a.value)} Service` : V(a.value)}${a.input !== undefined ? ` with ${V(a.input)}` : ''}${a.passParent ? ' passing the current context' : ''}`;
-      case 'go back':
-      case 'go forward':
-      case 'reload the page':
-        return a.word;
-      case 'click':
-      case 'middle-click':
-      case 'shift-click':
-      case 'control-click':
-      case 'alt-click':
-      case 'meta-click':
-      case 'double-click':
-      case 'right-click':
-      case 'hover over':
-      case 'accept':
-      case 'dismiss':
-      case 'expand':
-      case 'collapse':
-      case 'minimize':
-      case 'maximize':
-        return `${a.word} ${T(a.target)}`;
-      case 'forget':
-        return `forget ${(a.values ?? []).map(V).join(', ')}`;
-      case 'track':
-        return `track ${a.fromIt ? 'it' : V(a.value)} as ${/^[aeiou]/i.test(a.trackKind ?? '') ? 'an' : 'a'} ${V(a.trackKind)}${a.trackRole ? ` that was ${a.trackRole}` : ''}`;
-      case 'enter':
-        return a.target ? `enter ${V(a.value)} into ${T(a.target)}` : `enter ${V(a.value)}`;
-      case 'paste':
-        return `paste ${V(a.value)} into ${T(a.target)}`;
-      case 'clear':
-        return `clear ${T(a.target)}`;
-      case 'select':
-        return `select ${(a.values ?? [a.value ?? '']).map(V).join(', ')} from ${T(a.target)}`;
-      case 'press':
-        return `press ${a.keysBySystem ? keysBySystemText(a.keysBySystem, V) : V(a.value)}${a.target ? ` on ${T(a.target)}` : ''}${a.times ? ` ${a.times} times` : ''}`;
-      case 'scroll':
-      case 'scroll up':
-      case 'scroll down':
-      case 'scroll left':
-      case 'scroll right':
-        return a.target ? `scroll to ${T(a.target)}` : `scroll ${a.direction} by ${a.amount}`;
-      case 'drag':
-        return a.by ? `drag ${T(a.target)} by ${a.by.x}, ${a.by.y}` : `drag ${T(a.target)} to ${T(a.to)}`;
-      case 'attach':
-        if (a.newFile) return `attach a new file ${V(a.value)} with ${V(a.input)} to ${T(a.target)}`;
-        return `attach ${V(a.value)} to ${T(a.target)}`;
-      case 'wait for':
-        if (a.stepState)
-          return `wait ${a.timeout ? `up to ${secs(a.timeout)} ` : ''}until the ${V(a.value)} step ${
-            { finished: 'has finished', running: 'is running', passed: 'has passed', failed: 'has failed' }[
-              a.stepState
-            ]
-          }`;
-        if (a.loading) return `wait for loading to finish${a.orTime ? ` or ${secs(a.timeout!)}` : ''}`;
-        if (a.ms !== undefined) return `wait ${secs(a.ms)}`;
-        // gone comes from the type (a Loading is waited for until it is gone); `to disappear` is
-        // dropped, so nothing is written for it.
-        if (a.orTime) return `wait for ${T(a.target)} or ${secs(a.timeout!)}`;
-        return `wait ${a.timeout ? `up to ${secs(a.timeout)} ` : ''}for ${T(a.target)}`;
-      case 'switch to':
-        if (a.kind === 'app')
-          return a.app?.desktop ? 'switch to the desktop' : `switch to the ${V(a.value)} App`;
-        if (a.kind === 'browser')
-          return a.index !== undefined
-            ? `switch to the ${ORDINAL(a.index)} Browser`
-            : a.owner
-              ? `switch to ${a.owner}'s Browser`
-              : a.tab
-                ? `switch to the ${a.tab} Browser`
-                : `switch to the ${V(a.value)} Browser`;
-        if (a.index !== undefined)
-          return `switch to the ${ORDINAL(a.index)} ${a.kind === 'window' ? 'Window' : 'Tab'}`;
-        return a.tab
-          ? `switch to the ${a.tab} ${a.kind === 'window' ? 'Window' : 'Tab'}`
-          : `switch to the ${V(a.value)} ${a.kind === 'window' ? 'Window' : 'Tab'}`;
-      case 'close':
-        if (a.kind === 'element') return `close ${T(a.target)}`;
-        return a.value !== undefined
-          ? `close the ${a.index !== undefined ? `${ORDINAL(a.index)} ` : ''}${V(a.value)} ${a.kind === 'window' ? 'Window' : a.kind === 'app' ? 'App' : 'Tab'}`
-          : `close the ${a.kind === 'window' ? 'Window' : a.kind === 'browser' ? 'Browser' : a.kind === 'app' ? 'App' : 'Tab'}`;
-      case 'open':
-        if (a.kind === 'browser')
-          return `open a new Browser${a.value !== undefined ? ` as ${V(a.value)}` : ''}${
-            a.props?.length ? ` with ${a.props.map(([k, v]) => `${V(k)} ${V(v)}`).join(' and ')}` : ''
-          }`;
-        if (a.kind === 'element') return `open ${T(a.target)}`;
-        return `open the ${V(a.value)} App`;
-      case 'opener.hood':
-        return 'under the hood';
-      case 'in':
-        if (a.app) return a.app.desktop ? 'in the Root Context' : `in the ${V(a.app.name)} App`;
-        if (a.contexts)
-          return writeParenList(
-            a.contexts.items.map((x) => writeAction(x)),
-            a.contexts.by,
-          );
-        return `${a.not ? 'not ' : ''}${a.relation ?? 'in'} ${T(a.target)}`;
-      case 'run':
-      case 'run test':
-      case 'run flow':
-        if (a.atEnd)
-          return `when the test ends, run ${a.runs ? `${a.runs} ` : ''}${V(a.value)}${a.input !== undefined ? ` with ${V(a.input)}` : ''}`;
-        return `run ${a.runs ? `${a.runs} ` : ''}${V(a.value)}${a.input !== undefined ? ` with ${V(a.input)}` : ''}${
-          a.set !== undefined ? ` using the ${V(a.set)} profile` : ''
-        }${a.callSettings === 'nested' || a.passParent ? ' passing the current context' : ''}${a.background ? ' in the background' : ''}${
-          a.callSettings === 'without' ? ' without my settings' : ''
-        }`;
-      case 'ensure':
-      case 'verify':
-        if (a.chain)
-          return `${a.word} ${writeParenList(
-            a.chain.items.map((x) => conditionText(x)),
-            a.chain.by,
-          )}`;
-        return `${a.word} ${checkText(a)}`;
-      case 'set':
-        if (a.target) return `set ${T(a.target)} to ${V(a.value)}`;
-        return `set ${V(a.saveAs)} to ${V(a.value)}${a.saveTo ? ` to the ${a.saveTo}` : ''}`;
-      case 'step.define':
-        return `given ${V(a.define?.name)} is ${a.define?.text ?? ''}`;
-      case 'insert':
-      case 'save': {
-        if (a.get) return getText(a);
-        const what = a.fromIt
-          ? ''
-          : a.expect === 'count'
-            ? countOf(a.target, T)
-            : a.target
-              ? T(a.target)
-              : V(a.value);
-        const to = a.saveTo ? ` to the ${a.saveTo}` : '';
-        const h = a.saveHow;
-        if (h?.mode === 'insert') return `insert ${V(a.value)} into ${V(a.saveAs)}${to}`;
-        if (h?.mode === 'overwrite') return `overwrite ${V(a.saveAs)} with ${V(a.value)}${to}`;
-        if (h?.mode === 'set') return `set ${V(a.saveAs)} to ${V(a.value)}${to}`;
-        const mark = h?.constant
-          ? ' as a constant'
-          : h?.single
-            ? ' as a single value'
-            : h?.oneEntry
-              ? ' as one entry'
-              : h?.linked
-                ? ' as a linked map'
-                : '';
-        const secret = `${h?.as ? ` under "${h.as}"` : ''}${h?.secret ? ' as a secret' : ''}`;
-        const n =
-          h?.keep === undefined
-            ? ''
-            : h.whenFull === 'error'
-              ? ` keeping ${h.keep} at most`
-              : ` keeping the ${h.whenFull === 'ignore' ? 'first' : 'last'} ${h.keep}`;
-        const only = h?.ignore?.length ? ` keeping ${h.ignore.join(' and ')} only` : '';
-        const req = h?.rules?.length ? ` requiring ${h.rules.join(' and ')}` : '';
-        return `save ${what ? `${what} ` : ''}as ${V(a.saveAs)}${mark}${secret}${n}${only}${req}${to}`;
-      }
-      case 'get':
-        return getText(a);
-      default:
-        return `${a.word}${a.target ? ` ${T(a.target)}` : ''}`;
-    }
-  })();
-  if (!a.actor) return body;
-  if (a.actor === 'I') return `I ${body}`;
-  const subject = a.actor === ACTOR_KEYWORD ? ACTOR_KEYWORD : `${ACTOR_KEYWORD} ${a.actor}`;
-  // Agreement: the first word takes the form the grammar gives it after a named actor.
-  return `${subject} ${afterActor(body)}`;
-}
-
-/** A network step written back. */
-function networkText(a: StepAction): string {
-  if (a.net === 'answer')
-    return `when the page calls ${V(a.value)}, answer with ${a.status ? `status ${a.status}${a.input !== undefined ? ' and ' : ''}` : ''}${a.input !== undefined ? V(a.input) : ''}`;
-  if (a.net === 'await')
-    return `wait ${a.timeout ? `up to ${secs(a.timeout)} ` : ''}for the ${V(a.value)} Request`;
-  if (a.net === 'block' || a.net === 'stop') return `${a.word} ${V(a.value)}`;
-  return a.word;
-}
-
-/** A step on the Clock written back. */
-function clockText(a: StepAction): string {
-  if (a.clock === 'forward') return `advance the Clock by ${secs(a.ms!)}`;
-  if (a.clock === 'resume') return 'resume the Clock';
-  if (a.clock === 'pause') return `pause the Clock${a.value !== undefined ? ` at ${V(a.value)}` : ''}`;
-  return `set the Clock to ${V(a.value)}`;
-}
-
-/** A passkey step written back. */
-function passkeyText(a: StepAction): string {
-  return a.passkey === 'add'
-    ? 'add a passkey device to the browser'
-    : a.passkey === 'save'
-      ? `save the passkeys as ${V(a.saveAs)}${a.saveTo ? ` to the ${a.saveTo}` : ''}`
-      : `use the passkeys ${V(a.value)}`;
-}
-
-/** A step on the Browser's settings or storage written back. */
-function browserText(a: StepAction): string {
-  const store =
-    a.store === 'cookie'
-      ? ' cookie'
-      : a.store === 'local'
-        ? ' local storage'
-        : a.store === 'session'
-          ? ' session storage'
-          : '';
-  const site = a.site !== undefined ? ` for ${V(a.site)}` : '';
-  if (a.browserOp === 'clear')
-    return `clear the browser's ${a.store === 'cookie' ? 'cookies' : a.store === 'local' ? 'local storage' : 'session storage'}`;
-  if (a.browserOp === 'save')
-    return `save the browser's ${V(a.prop)}${store}${site} as ${V(a.saveAs)}${a.saveTo ? ` to the ${a.saveTo}` : ''}`;
-  return `set the browser's ${V(a.prop)}${store}${site} to ${V(a.value)}`;
-}
-
-/** An end step written back. */
-function endText(a: StepAction): string {
-  if (
-    a.endTarget &&
-    (a.endTarget !== 'test' ||
-      a.outcome === 'soft' ||
-      a.force ||
-      a.returns !== undefined ||
-      a.noCleanup ||
-      a.outcome === 'fail')
-  )
-    return `end ${a.endTarget === 'flow' ? 'this flow' : a.endTarget === 'test' ? 'the test' : V(a.endTarget)}${
-      a.outcome === 'fail'
-        ? ' as failed'
-        : a.outcome === 'soft'
-          ? ' as soft failed'
-          : a.force
-            ? ' as passed anyway'
-            : ''
-    }${a.returns !== undefined ? ` returning ${isReference(a.returns) ? a.returns : V(a.returns)}` : ''}${
-      a.value !== undefined ? ` because ${V(a.value)}` : ''
-    }${a.noCleanup ? ' without cleanup' : ''}`;
-  return a.outcome === 'fail'
-    ? `fail the test${a.value !== undefined ? ` with ${V(a.value)}` : ''}`
-    : `end the test here${a.value !== undefined ? ` because ${V(a.value)}` : ''}`;
-}
-
-/** A get step written back: what it collects, where from, and its name. */
-function getText(a: StepAction): string {
-  const g = a.get ?? { items: [] };
-  const items = g.items.map((x) =>
-    'match' in x
-      ? x.pattern === undefined
-        ? `the ${V(x.match)} pattern`
-        : `${V(x.match)} matching ${V(x.pattern)}`
-      : 'property' in x
-        ? `the ${V(x.property)} property`
-        : `the query ${V(x.query)}`,
-  );
-  const what = items.length ? items.join(', ') : T(g.from?.target);
-  const from = items.length && g.from ? ` from ${g.from.target ? T(g.from.target) : V(g.from.value)}` : '';
-  const to = a.saveTo ? ` to the ${a.saveTo}` : '';
-  return `get ${what}${from}${a.saveAs !== undefined ? ` as ${V(a.saveAs)}` : ''}${to}`;
 }
 
 // ---------- the editor's phrase rows ----------
@@ -1301,6 +654,14 @@ export function wheneverLine(row: Omit<WheneverRow, 'name'>, was?: string): stri
     if (r?.ok) from.push({ line: line as string, reading: r.reading });
   }
   return writeReading(engine, wheneverReading(row, engine), from);
+}
+
+/** A target named in a message (`Button "Save"`, `it`, the items of a list): never a line of the grammar. */
+export function targetLabel(t?: Target): string {
+  if (!t) return '';
+  if ('it' in t) return 'it';
+  const list = listOf(t);
+  return list ? list.items.map(targetLabel).join(', ') : thingLabel(t);
 }
 
 /** What an action says, in the grammar's wording of the piece of its line it was bound from. */

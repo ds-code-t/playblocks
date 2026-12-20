@@ -13,9 +13,8 @@ import { CATALOG, registerCategory, typeTags, unregisterCategory } from '../elem
 import { defineValueType, removeValueType, valueTypeTags } from '../lexicon/index.ts';
 import { tempDir } from '../../scripts/testkit.ts';
 import { stepDefinitions, stepEngine, useGrammar } from './core.ts';
-import { parseSentence, writeAction } from './grammar.ts';
+import { parseSentence, said } from './grammar.ts';
 import { checkTypeWords, tagFits } from './tags.ts';
-import { writeLine } from './write.ts';
 
 const dir = mkdtempSync(join(tmpdir(), 'pb-tags-'));
 // A project of its own for the operations test: nothing another test writes is in force in it.
@@ -371,6 +370,5 @@ test("a type's mouse path is a word of the grammar tagged path, checked as it lo
   assert.ok(ok.ok, JSON.stringify(ok.err));
   const [a] = parseSentence('diagonally hover over the "Settings" Menu Item').actions;
   assert.equal(a.path, 'diagonally');
-  assert.equal(writeLine([a]), 'diagonally hover over the "Settings" Menu Item');
-  assert.equal(writeAction(a), 'diagonally hover over the "Settings" Menu Item');
+  assert.equal(said(a), 'diagonally hover over the "Settings" Menu Item');
 });

@@ -8,7 +8,10 @@ import { bindLine, defineBinder } from './bind.ts';
 import { stepEngine, useGrammar } from './core.ts';
 import { parseSentence } from './grammar.ts';
 import { ops } from './ops.ts';
-import { writeLine } from './write.ts';
+import { writeReading } from '../backbone/index.ts';
+
+/** A plan written back from its reading by the templates alone, in the grammar's wording. */
+const written = (line: string) => writeReading(stepEngine(), bindLine(line, stepEngine()).reading);
 
 /** What a line's plan does: its actions, without the reading each was bound from. */
 const plan = (line: string) =>
@@ -54,7 +57,7 @@ test('a step is read by the grammar and bound into the plan the runner runs', ()
   assert.throws(() => plan('click on the Row'), /cannot read "click on the Row"/);
 });
 
-test('the writer writes every plan in the grammar, and an unchanged line as it was typed', () => {
+test('the writer writes every reading in the grammar, and an unchanged line as it was typed', () => {
   for (const line of [
     'click the "Save" Button, then wait for 1 second',
     'ensure exactly 3 Checkboxes are checked',
@@ -65,9 +68,9 @@ test('the writer writes every plan in the grammar, and an unchanged line as it w
     'ensure the "Color" Dropdown options equal "Red" and "Blue"',
   ]) {
     const p = bindLine(line, stepEngine());
-    assert.equal(writeLine(p.actions, p), line.replace(/\.$/, ''));
-    // Written fresh, it reads back to the same plan.
-    same(plan(writeLine(p.actions)), p.actions);
+    assert.equal(writeReading(stepEngine(), p.reading, [{ line, reading: p.reading }]), line);
+    // Written from the templates alone, it reads back to the same plan.
+    same(plan(written(line)), p.actions);
   }
 });
 
@@ -101,7 +104,7 @@ test('an element named in an app says which app: the runner looks there', () => 
   for (const { step } of [{ step: 'click the "7" Button in the "Calculator" App' }]) {
     const [a] = plan(step);
     assert.deepEqual(a.inApp, { name: 'Calculator' });
-    assert.equal(writeLine([a]), step);
+    assert.equal(written(step), step);
   }
 });
 
@@ -168,15 +171,24 @@ test('the grammar keeps the older meanings: margins, value lists, option modes, 
   assert.equal(both.expect, 'compare');
   assert.equal(both.compare, 'loosely');
   assert.equal(both.margin, 0.01);
-  assert.equal(writeLine([both]), `ensure "{{total}}" loosely equals "12.50" within '0.01'`);
+  assert.equal(
+    written(`ensure "{{total}}" loosely equals "12.50" within '0.01'`),
+    `ensure "{{total}}" loosely equals "12.50" within '0.01'`,
+  );
   const loose = one(`ensure "{{total}}" loosely equals "12.50"`)[0];
   assert.equal(loose.compare, 'loosely');
   assert.equal(loose.margin, undefined);
-  assert.equal(writeLine([loose]), `ensure "{{total}}" loosely equals "12.50"`);
+  assert.equal(
+    written(`ensure "{{total}}" loosely equals "12.50"`),
+    `ensure "{{total}}" loosely equals "12.50"`,
+  );
   const exact = one(`ensure "{{total}}" literally equals "12.50" within '0.01'`)[0];
   assert.equal(exact.compare, 'literally');
   assert.equal(exact.margin, 0.01);
-  assert.equal(writeLine([exact]), `ensure "{{total}}" literally equals "12.50" within '0.01'`);
+  assert.equal(
+    written(`ensure "{{total}}" literally equals "12.50" within '0.01'`),
+    `ensure "{{total}}" literally equals "12.50" within '0.01'`,
+  );
   assert.deepEqual(one('ensure "b" is "a" or "b" or "c"')[0].valueList, {
     by: 'or',
     values: ['a', 'b', 'c'],
@@ -185,7 +197,7 @@ test('the grammar keeps the older meanings: margins, value lists, option modes, 
   assert.equal(opts.expect, 'options');
   assert.equal(opts.compare, 'loosely');
   assert.equal(
-    writeLine([opts]),
+    written('ensure the "Color" Dropdown options loosely contain "red" and "light green"'),
     'ensure the "Color" Dropdown options loosely contain "red" and "light green"',
   );
   const inB = one('ensure the "Hello" Heading is visible in the "Bob" Browser')[0];
@@ -193,8 +205,8 @@ test('the grammar keeps the older meanings: margins, value lists, option modes, 
   assert.throws(() => one('run "Greet":'), /takes no colon/);
   assert.throws(() => one('click the "View" Button:'), /a colon goes after a phrase that finds something/);
   assert.equal(
-    writeLine(one('ensure 5 is greater than (4 and 3 and 1)')),
-    'ensure "5" is greater than (4 and 3 and 1)',
+    written('ensure 5 is greater than (4 and 3 and 1)'),
+    'ensure 5 is greater than (4 and 3 and 1)',
   );
 });
 

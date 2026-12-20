@@ -24,6 +24,17 @@ const JOINER = /^(,?)([a-z]+)~/;
 /** Names a reading keeps for itself; a template never fills them. */
 const OWN = new Set(['is', 'at']);
 
+/** A reading on one line with its parts in a fixed order: two readings that say the same are equal. */
+function canon(r: Value): string {
+  if (Array.isArray(r)) return `[${r.map((x) => canon(x as Value)).join(' ')}]`;
+  if (!isNode(r)) return String(r);
+  const parts = Object.keys(r)
+    .filter((k) => !OWN.has(k))
+    .sort()
+    .map((k) => `${k}=${canon(r[k] as Value)}`);
+  return parts.length ? `${r.is}(${parts.join(' ')})` : r.is;
+}
+
 /** Where a node's text ends in its line, the nodes inside it included. */
 export function readingEnd(n: Value): number | undefined {
   if (Array.isArray(n)) {
@@ -190,7 +201,7 @@ class Writer {
    */
   keptText(v: Value): string | undefined {
     if (!isNode(v) || this.agrees_(v)) return undefined;
-    return this.kept.get(`${show(v)}@${v.at}`);
+    return this.kept.get(`${canon(v)}@${v.at}`);
   }
 
   /** Whether a node holds words that agree with what they are said of, itself or inside it. */
@@ -250,7 +261,7 @@ class Writer {
     // a named actor, `seconds` after 5); any order reads the same.
     const ps = [...(this.ix.byLhs.get(sym) ?? [])].sort((a, b) => this.agrees(b, v) - this.agrees(a, v));
     for (const p of ps) {
-      const key = `${p.id}|${isNode(v) ? `${show(v)}@${v.at}` : JSON.stringify(v)}`;
+      const key = `${p.id}|${isNode(v) ? `${canon(v)}@${v.at}` : JSON.stringify(v)}`;
       if (this.active.has(key)) continue;
       this.active.add(key);
       const frame = this.frames.at(-1);
@@ -487,7 +498,9 @@ class Writer {
   /** Whether a subject is several things: a noun written in its plural, or things joined by `and`. */
   plural(v: Value): boolean {
     if (!isNode(v)) return false;
-    if (v.number === 'many') return true;
+    if (v.number === 'many' || tagOf(v.is) === 'many') return true;
+    // A part read in its plural (`the Dropdown options`) is several.
+    if (isNode(v.parts) && tagOf((v.parts as N).is) === 'many') return true;
     // So many of a set (`none of the Rows`): as many as the set.
     if (baseOf(v.is) === 'noun.of') return this.plural(v.of as Value);
     return v.join === 'and' && Array.isArray(v.items) && v.items.length > 1;
@@ -659,7 +672,7 @@ function keptNodes(reading: Reading, line: string, into: Map<string, string>): v
       return;
     }
     if (!isNode(v)) return;
-    into.set(`${show(v)}@${v.at}`, textOf(v, line));
+    into.set(`${canon(v)}@${v.at}`, textOf(v, line));
     for (const [k, x] of Object.entries(v)) if (!OWN.has(k)) visit(x as Value);
   };
   visit(reading);
@@ -668,7 +681,12 @@ function keptNodes(reading: Reading, line: string, into: Map<string, string>): v
 /** What a reading's template makes: the symbols a node of it is written as. */
 function makesOf(engine: Engine, node: Reading): string[] {
   if (!isNode(node)) return [engine.compiled.start];
-  return indexOf(engine).lhsOf.get(baseOf(node.is)) ?? [];
+  const ix = indexOf(engine);
+  const own = ix.lhsOf.get(baseOf(node.is)) ?? [];
+  // A noun with filters is written by a run that holds it, its filters as the run's links.
+  if (!node.filters) return own;
+  const runs = [...engine.templates.values()].filter((t) => t.run).flatMap((t) => ix.lhsOf.get(t.id) ?? []);
+  return [...own, ...runs.filter((s) => !own.includes(s))];
 }
 
 /** A reading and the line it was read from: what a writer keeps of it is the line's own text. */
@@ -684,8 +702,8 @@ export interface Source {
  * the same reading.
  */
 export function writeReading(engine: Engine, reading: Reading, from: Source[] = []): string {
-  const want = show(reading);
-  for (const f of from) if (show(f.reading) === want) return f.line;
+  const want = canon(reading);
+  for (const f of from) if (canon(f.reading) === want) return f.line;
   const kept = new Map<string, string>();
   for (const f of from) keptNodes(f.reading, f.line, kept);
   for (const keep of from.length ? [kept, new Map<string, string>()] : [kept]) {
@@ -693,9 +711,9 @@ export function writeReading(engine: Engine, reading: Reading, from: Source[] = 
     if (!tokens) continue;
     const line = joinTokens(tokens, indexOf(engine).vowel);
     const back = read(engine, line, { hints: false });
-    if (back.ok && show(back.reading) === want) return line;
+    if (back.ok && canon(back.reading) === want) return line;
   }
-  throw new PbError('E_UNSUPPORTED', `${want} has no wording in the grammar`, {
+  throw new PbError('E_UNSUPPORTED', `${show(reading)} has no wording in the grammar`, {
     possibleCause: 'this may be because the reading was edited into a shape no line reads as',
   });
 }

@@ -126,7 +126,7 @@ Today the Playwright runner and the driver runner each know what `click`, `enter
 
 - **6a. The plan keeps the grammar's own names.** Goes: the 57 runner verb names, the 12 comparison codes, the stored ways of comparing, the 15 name lists (they are tags since phase 1), and the 37 patterns that name the grammar's words.
 - **6b. A step's reads come from the frame.** Goes: about 50 `evaluate` calls in `src/steps/run.ts` (the `steps` module holds 100 calls that run or install a script in a page), the live-page state switch, and the browser-only and desktop-only differences in finding an element again. The steps' default level becomes "an isolated script".
-- **6c. One writer.** The plan keeps the reading it came from. Goes: the tree writer, `writeAction`, `formatDescription`, and `src/steps/write.ts` (905 lines) with its rewriting patterns.
+- **6c. One writer.** The plan keeps the reading it came from. Goes: the tree writer, `writeAction`, `formatDescription`, and the steps module's `write.ts` (905 lines) with its rewriting patterns.
 - **6d. A browser run from outside only** is then the driver adapter on a browser with input through DevTools. It is the capture report's change 10, and smaller once the one core exists. Built only if call 11 asks for it.
 
 ### Phase 7. Views as components (L; after 5; beside 6)

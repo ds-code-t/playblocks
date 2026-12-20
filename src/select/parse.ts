@@ -6,7 +6,11 @@
 import { PbError } from '../registry/index.ts';
 
 export type Node =
-  | { op: 'operand'; src: string }
+  /**
+   * One operand: its text, or a thing its backend reads itself (a description the grammar read),
+   * with a label for explanations.
+   */
+  | { op: 'operand'; src: string; thing?: unknown }
   | { op: 'and' | 'or'; args: Node[] }
   | { op: 'not'; arg: Node }
   | { op: 'within'; scope: Node; inner: Node };

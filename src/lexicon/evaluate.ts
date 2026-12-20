@@ -437,11 +437,6 @@ export function comparesValues(word: string): boolean {
 
 const LENGTH_WORDS = new Set(['longer than', 'shorter than']);
 
-/** The words that order two values or compare their lengths (`is greater than`, `is longer than`). */
-export function ordersValues(word: string): boolean {
-  return !!ORDER_WORDS[word] || LENGTH_WORDS.has(word);
-}
-
 const isNumberish = (v: unknown) =>
   typeof v === 'number' || (typeof v === 'string' && v.trim() !== '' && !Number.isNaN(Number(v)));
 
