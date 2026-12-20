@@ -224,7 +224,7 @@ export function sessionHost(m: SessionManager, s: Session): DriverHost {
 function firstDialogPhrase(sentence: string): { action: 'accept' | 'dismiss'; text?: string } | undefined {
   try {
     const a = parseSentence(sentence).actions[0];
-    if (a?.verb !== 'dialog' || !a.dialog) return undefined;
+    if (!a?.dialog) return undefined;
     return { action: a.dialog, ...(a.value !== undefined ? { text: a.value } : {}) };
   } catch {
     return undefined;

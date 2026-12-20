@@ -19,7 +19,6 @@ import {
 import { typeTags, type Variants, variantList } from '../element-types/index.ts';
 import { PbError } from '../registry/index.ts';
 import { stepDefinitions, stepEngine, typePartsHere } from './core.ts';
-import { VERBS } from './grammar.ts';
 
 /** The tag library in force: every tag by name. */
 function tagLibrary(): Record<string, TagDef> {
@@ -28,15 +27,14 @@ function tagLibrary(): Record<string, TagDef> {
 
 /** A verb done a tag's way: the first of the type's tags (in its order) whose tag has a way for it. */
 export function tagWay(
-  verb: string,
+  word: string,
   type: string,
   variant?: string,
 ): { tag: string; way: string } | undefined {
   const library = tagLibrary();
-  const words = VERBS.find((v) => v.verb === verb)?.words ?? [verb];
   for (const tag of typeTags(type, variant)) {
-    const ways = library[tag]?.verbs ?? {};
-    for (const w of [verb, ...words]) if (ways[w]?.trim()) return { tag, way: ways[w].trim() };
+    const way = library[tag]?.verbs?.[word]?.trim();
+    if (way) return { tag, way };
   }
   return undefined;
 }

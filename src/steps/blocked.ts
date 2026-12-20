@@ -17,7 +17,7 @@ export function dialogAnswerOf(
   try {
     const actions = parseSentence(sentence).actions;
     const a = actions.length === 1 ? actions[0] : undefined;
-    if (!a || a.verb !== 'dialog' || !a.dialog) return undefined;
+    if (!a?.dialog) return undefined;
     return { action: a.dialog, ...(a.value !== undefined ? { text: String(resolve(a.value)) } : {}) };
   } catch {
     return undefined;

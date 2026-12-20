@@ -7,7 +7,7 @@ import { categoryNames, categoryWord, customTagOf, suggestPlural } from '../elem
 import { closest } from '../lexicon/index.ts';
 import { checkItReach } from './itreach.ts';
 import { catalogEntry, pathHead } from '../data/index.ts';
-import { parseSentence, type StepAction } from './grammar.ts';
+import { isCheck, parseSentence, type StepAction } from './grammar.ts';
 import { allActions } from './bind.ts';
 import { hasReference, references } from '../template/index.ts';
 
@@ -88,7 +88,7 @@ defineHint({
   id: 'repeat-without-count',
   about: 'a repeat for every item with no count check before it',
   check(steps, i) {
-    const rep = allActions(steps[i]!.actions).find((a) => a.verb === 'repeat' && a.each?.need === 'every');
+    const rep = allActions(steps[i]!.actions).find((a) => a.word === 'repeat' && a.each?.need === 'every');
     if (!rep?.each) return undefined;
     const prev = steps[i - 1]?.sentence ?? '';
     if (/\bcount\b/i.test(prev)) return undefined;
@@ -145,11 +145,11 @@ defineHint({
   about: 'steps that can never run',
   check(steps, i) {
     const flat = (xs: StepAction[]): StepAction[] =>
-      xs.flatMap((a) => (a.verb === 'group' ? flat((a as { group?: StepAction[] }).group ?? []) : [a]));
+      xs.flatMap((a) => (a.word === 'group' ? flat((a as { group?: StepAction[] }).group ?? []) : [a]));
     const acts = flat(steps[i]!.actions);
     for (const [k, a] of acts.entries()) {
       const each = (a as { each?: { need?: string; what?: string; colon?: boolean } }).each;
-      if (a.verb === 'repeat' && each?.need === 'no') {
+      if (a.word === 'repeat' && each?.need === 'no') {
         const rest = acts.slice(k + 1).length > 0;
         if (rest || each.colon)
           return {
@@ -159,7 +159,7 @@ defineHint({
       }
       const cond = (a as { cond?: { expect?: string; subject?: unknown; value?: unknown; op?: string } })
         .cond;
-      if (a.verb === 'if' && cond?.expect === 'compare' && (cond.op === 'is' || cond.op === 'equals')) {
+      if (a.word === 'if' && cond?.expect === 'compare' && (cond.op === 'is' || cond.op === 'equals')) {
         const plain = (x: unknown) => typeof x === 'string' && !hasReference(x);
         if (plain(cond.subject) && plain(cond.value)) {
           const holds = String(cond.subject).trim() === String(cond.value).trim();
@@ -183,7 +183,7 @@ defineHint({
   check(steps, i) {
     for (const a of steps[i]!.actions) {
       // "the number of Rows" counts: the plural there is how people say it.
-      if (a.verb === 'assert' && (a.expect === 'count' || a.expect === 'none')) continue;
+      if (isCheck(a) && (a.expect === 'count' || a.expect === 'none')) continue;
       for (const t of [a.target, a.to]) {
         if (!t || 'it' in t) continue;
         if (t.plural && t.quantity === undefined && !t.every && t.category)

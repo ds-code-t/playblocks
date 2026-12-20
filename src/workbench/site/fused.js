@@ -15,7 +15,7 @@
   /** Whether a step is a whenever line, from its plan. */
   const isWhenever = (m) => {
     const acts = m && m.kind === 'step' && m.phrase && m.phrase.actions;
-    return !!(acts && acts.length === 1 && acts[0].verb === 'whenever');
+    return !!(acts && acts.length === 1 && acts[0].word === 'step.whenever');
   };
   /** Consecutive whenever lines as whenever blocks: { kind: 'whenever', rows, body }. */
   const foldWhenever = (list) => {

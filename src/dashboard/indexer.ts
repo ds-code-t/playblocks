@@ -33,7 +33,7 @@ CREATE TABLE logs (run TEXT, at INTEGER, level TEXT, msg TEXT, step TEXT);
 CREATE TABLE calls (run TEXT, at INTEGER, name TEXT, protocol TEXT, effect TEXT, status INTEGER, ms INTEGER, step TEXT);
 CREATE TABLE attachments (run TEXT, idx INTEGER, name TEXT, file TEXT, type TEXT);
 CREATE TABLE tags (run TEXT, tag TEXT);
-CREATE TABLE targets (run TEXT, idx INTEGER, sid TEXT, verb TEXT, cat TEXT, name TEXT, target TEXT);
+CREATE TABLE targets (run TEXT, idx INTEGER, sid TEXT, word TEXT, cat TEXT, name TEXT, target TEXT);
 CREATE TABLE stepmeta (run TEXT, step TEXT, title TEXT, name TEXT, kind TEXT, tags TEXT);
 CREATE TABLE signals (run TEXT, gid TEXT, sig TEXT, src TEXT, st TEXT, at TEXT, img TEXT, m TEXT);
 CREATE TABLE sigs (run TEXT, sig TEXT, msg TEXT);
@@ -346,14 +346,14 @@ function insertLaunch(
     for (const ev of r.events) {
       if (ev.type !== 'plan') continue;
       const i = r.steps.findIndex((s) => s.title === ev.sentence);
-      for (const a of (ev.plan as { verb: string; target?: Description | { it: true } }[]) ?? []) {
+      for (const a of (ev.plan as { word: string; target?: Description | { it: true } }[]) ?? []) {
         if (!a.target || 'it' in a.target) continue;
         const d = a.target as Description;
         P.run(
           r.id,
           i < 0 ? null : i,
           i < 0 ? null : nul(r.steps[i].id),
-          a.verb,
+          a.word,
           nul(d.category?.toLowerCase()),
           nul(d.text?.toLowerCase()),
           formatDescription(d),

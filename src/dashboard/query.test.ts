@@ -15,7 +15,7 @@ function addPlan(results: string, launch: string, sentence: string, target: Reco
     const f = join(results, launch, d, 'record.json');
     const r = JSON.parse(readFileSync(f, 'utf8'));
     r.steps[1].title = sentence;
-    r.events.push({ type: 'plan', sentence, step: sentence, plan: [{ verb: 'click', target }] });
+    r.events.push({ type: 'plan', sentence, step: sentence, plan: [{ word: 'click', target }] });
     r.logs.push({ at: 0, msg: 'clicked Pay now', step: sentence });
     writeFileSync(f, JSON.stringify(r));
   }
@@ -85,7 +85,7 @@ test('dashboard.query, xref, and overlap answer from the index', async (t) => {
 
   const x = await cli(cwd, 'xref', 'the "Pay" Button');
   assert.equal(x.runs.length, 1);
-  assert.deepEqual(x.steps[0].verb, 'click');
+  assert.deepEqual(x.steps[0].word, 'click');
   assert.match(x.steps[0].step, /^shop\.spec\.ts:5:/);
   assert.deepEqual(
     x.logs.map((l: { msg: string }) => l.msg),

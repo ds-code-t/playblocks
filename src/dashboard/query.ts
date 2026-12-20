@@ -150,7 +150,7 @@ export const xrefOp = defineOp({
       if (cat) cond.push('t.cat = ?') && p.push(cat);
       const steps = db
         .prepare(
-          `SELECT t.run, t.sid, t.verb, t.target, s.title, s.ok, r.start_ms FROM targets t JOIN runs r ON r.id = t.run
+          `SELECT t.run, t.sid, t.word, t.target, s.title, s.ok, r.start_ms FROM targets t JOIN runs r ON r.id = t.run
            LEFT JOIN steps s ON s.run = t.run AND s.idx = t.idx WHERE ${cond.join(' AND ')} ORDER BY r.start_ms DESC`,
         )
         .all(...p);
@@ -180,7 +180,7 @@ export const xrefOp = defineOp({
         runs,
         steps: steps
           .filter((s) => runIds.includes(String(s.run)))
-          .map((s) => ({ run: s.run, step: s.sid ?? s.title, verb: s.verb, ok: s.ok === 1 })),
+          .map((s) => ({ run: s.run, step: s.sid ?? s.title, word: s.word, ok: s.ok === 1 })),
         logs,
         errors: errors.map((e) => ({ run: e.run, msg: String(e.msg).split('\n')[0] })),
         screenshots: shots,

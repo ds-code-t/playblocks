@@ -104,7 +104,7 @@ export interface HookInfo {
   first?: boolean;
   last?: boolean;
   only?: boolean;
-  verb?: string;
+  word?: string;
   phrase?: string;
   sentence?: string;
   depth?: number;
@@ -136,7 +136,7 @@ defineBuiltIn('HOOK', 'live', () => current.getStore() ?? null, {
   cache: 0,
   example: 'moment',
   about:
-    'The hook running now, null outside a hook: its moment, whether it is on a phrase or a step, and the verb, phrase and sentence it runs around.',
+    'The hook running now, null outside a hook: its moment, whether it is on a phrase or a step, and the word, phrase and sentence it runs around.',
 });
 
 /** True while a hook runs: a hook's own steps trigger no hooks. */
@@ -151,7 +151,7 @@ function applies(item: HookItem, info: HookInfo, kit: HookKit): boolean {
     if (w.position === 'last' && !info.last) return false;
     if (w.position === 'only' && !info.only) return false;
   }
-  if (w?.verbs?.length && !(info.verb && w.verbs.includes(info.verb))) return false;
+  if (w?.verbs?.length && !(info.word && w.verbs.includes(info.word))) return false;
   if (w?.kinds?.length && !w.kinds.some((k) => kit.kinds.has(k))) return false;
   if (w?.status === 'failed' && !info.failed) return false;
   if (w?.status === 'passed' && info.passed === false) return false;

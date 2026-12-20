@@ -485,7 +485,7 @@ export async function runOnDriver(
         : query(snap, q, { mode: m }).map((x) => snap.node(x.ref)),
     );
   const desc = (a: StepAction, t = a.target): string => {
-    if (!t) throw new PbError('E_INPUT', `"${a.verb}" needs an element`);
+    if (!t) throw new PbError('E_INPUT', `"${a.word}" needs an element`);
     // A description the locked grammar reads with "it" in it (`the Button after it`, and `the next
     // Button`, which is the same): "it" is the element the step before found. Without this the
     // live runner would act on "it" itself (`click the Button after it` would click B again, where
@@ -628,8 +628,9 @@ export async function runOnDriver(
       !!seenSnap &&
       seenSnap.byRef.get(n.ref) === n &&
       !seenSnap.ancestors(n).some((a) => a.role === 'window');
-    const opens = a.verb === 'open' || a.verb === 'expand';
-    const shuts = a.verb === 'close' || a.verb === 'collapse';
+    const opens = a.word === 'open' || a.word === 'expand';
+    // Dismissing a thing that is no Dialog closes it.
+    const shuts = a.word === 'close' || a.word === 'dismiss' || a.word === 'collapse';
     const fresh = async () => (await matchAll(await h.snap(), q, 'full'))[0];
     const click = async (ref: string, box?: SNode['box']) => {
       noteInput(h.kind, { name: 'click' }, box);
@@ -650,17 +651,17 @@ export async function runOnDriver(
       });
       return;
     }
-    if (a.verb === 'open')
+    if (a.word === 'open')
       throw new PbError('E_INPUT', `${said}: it does not say how it is opened`, {
         possibleCause:
           'this may be because it is neither expanded nor collapsed (a tree item, a combo box); click what opens it, or give its type an open verb in its definition',
       });
-    if (a.verb === 'expand' || a.verb === 'collapse')
+    if (a.word === 'expand' || a.word === 'collapse')
       throw new PbError('E_INPUT', `${said}: it is neither expanded nor collapsed`, {
-        possibleCause: `this may be because it ${a.verb}s another way; give its type a ${a.verb} verb in its definition`,
+        possibleCause: `this may be because it ${a.word}s another way; give its type a ${a.word} verb in its definition`,
       });
     // A window: its own button (a title bar's Minimize, Maximize or Close).
-    const state = a.verb === 'close' ? 'gone' : a.verb === 'minimize' ? 'minimized' : 'maximized';
+    const state = shuts ? 'gone' : a.word === 'minimize' ? 'minimized' : 'maximized';
     if (state !== 'gone' && n.states.includes(state)) {
       recordEvent({
         type: 'log',
@@ -669,14 +670,14 @@ export async function runOnDriver(
       });
       return;
     }
-    const name = a.verb === 'close' ? 'Close' : a.verb === 'minimize' ? 'Minimize' : 'Maximize';
+    const name = shuts ? 'Close' : a.word === 'minimize' ? 'Minimize' : 'Maximize';
     const snapNow = await h.snap();
     const btns = query(snapNow, `${q} >> the "${name}" Button`, {
       mode: 'full',
     });
     if (!btns.length)
       throw new PbError('E_NOT_FOUND', `${said}: no ${name} button in it`, {
-        possibleCause: `this may be because it ${a.verb}s another way (give its type a ${a.verb} verb in its definition, or click the button meant)`,
+        possibleCause: `this may be because it ${a.word}s another way (give its type a ${a.word} verb in its definition, or click the button meant)`,
       });
     await click(btns[0]!.ref, snapNow.node(btns[0]!.ref).box);
     await until(
@@ -748,29 +749,31 @@ export async function runOnDriver(
     }
   };
   for (const [i, a] of actions.entries()) {
-    if (a.verb === 'if' || a.verb === 'elseif' || a.verb === 'else') {
-      if (a.verb === 'if') {
+    if (a.word === 'if' || a.word === 'else') {
+      const elseIf = a.word === 'else' && (a.cond || a.works || a.truth || a.chain);
+      if (a.word === 'if') {
         inIf = true;
         active = await holds(a);
-      } else if (a.verb === 'elseif') active = !taken && (await holds(a));
+      } else if (elseIf) active = !taken && (await holds(a));
       else active = !taken;
       taken ||= active;
-      recordEvent({ type: 'condition', text: a.verb, holds: active });
-      done.push(`${a.verb}:${active ? 'held' : 'not held'}`);
+      const said = elseIf ? 'else if' : a.word;
+      recordEvent({ type: 'condition', text: said, holds: active });
+      done.push(`${said}:${active ? 'held' : 'not held'}`);
       continue;
     }
     if (inIf && !active) {
-      done.push(`skipped ${a.verb}`);
+      done.push(`skipped ${a.word}`);
       continue;
     }
     // A group (what an opener or a condition covers) runs its own phrases in order.
-    if (a.verb === 'group') {
+    if (a.word === 'group') {
       const r = await runOnDriver(h, a.group ?? [], { ...opts, state: st });
       done.push(...r.done);
       Object.assign(saved, r.saved);
       continue;
     }
-    if (a.verb === 'log') {
+    if (a.level !== undefined) {
       const msg = T(a.value);
       recordEvent({ type: 'log', level: (a.level as 'info') ?? 'info', msg });
       opts.log?.(msg);
@@ -780,7 +783,7 @@ export async function runOnDriver(
     // "click X, then accept the Dialog": the answer is set before the click, so the dialog the
     // click opens is answered the moment it opens (as a test run does).
     const after = actions[i + 1];
-    if (after?.verb === 'dialog' && a.verb !== 'dialog' && h.kind !== 'desktop') {
+    if (after?.dialog && !a.dialog && h.kind !== 'desktop') {
       h.armed = { action: after.dialog!, text: after.value !== undefined ? T(after.value) : undefined };
       (after as { preArmed?: boolean }).preArmed = true;
     }
@@ -790,25 +793,31 @@ export async function runOnDriver(
       recordEvent({ type: 'log', level: 'info', msg: `under the hood: names ${hood}` });
       warnIfDistrusted(hood);
     }
-    switch (a.verb) {
-      case 'navigate':
+    // The network, the clock, passkeys, the Browser's storage, downloads and kept pictures are the
+    // browser runner's.
+    if (a.net || a.clock || a.passkey || a.browserOp || a.download || a.kept || a.outcome || a.get)
+      throw new PbError('E_UNSUPPORTED', `"${a.word}" steps run only in a browser`);
+    // Accepting, dismissing and answering a Dialog are its answers, done one way.
+    const doing = a.dialog ? 'answer' : a.word;
+    switch (doing) {
+      case 'navigate to':
         await browserOnly('navigate').goto(T(a.value));
         break;
-      case 'back':
+      case 'go back':
         await browserOnly('go back').goBack();
         break;
-      case 'forward':
+      case 'go forward':
         await browserOnly('go forward').goForward();
         break;
-      case 'reload':
+      case 'reload the page':
         await browserOnly('reload').reload();
         break;
-      case 'context':
+      case 'in':
         if (a.contexts) throw new PbError('E_UNSUPPORTED', 'a list of contexts runs only in a browser');
         st.scope = words(a.target!);
         st.prev = undefined;
         break;
-      case 'hover': {
+      case 'hover over': {
         // The mouse path: the phrase's, else its element type's default (a menu item: horizontally).
         const t = a.target && !('it' in a.target) ? (a.target as Description) : undefined;
         const path = a.path ?? (t?.category ? getCategory(t.category)?.mousePath : undefined);
@@ -816,24 +825,40 @@ export async function runOnDriver(
         break;
       }
       case 'click':
-      case 'dblclick':
-      case 'rightclick':
-      case 'check':
-      case 'uncheck':
+      case 'middle-click':
+      case 'shift-click':
+      case 'control-click':
+      case 'alt-click':
+      case 'meta-click':
+      case 'accept':
+        await act(a, { name: 'click' });
+        break;
+      case 'double-click':
+        await act(a, { name: 'dblclick' });
+        break;
+      case 'right-click':
+        await act(a, { name: 'rightclick' });
+        break;
       case 'clear':
-        await act(a, { name: a.verb });
+        await act(a, { name: 'clear' });
         break;
       case 'enter':
+        if (!a.target) {
+          noteInput(h.kind, { name: 'type', text: T(a.value) });
+          await h.input(() => h.driver.act('page', { name: 'type', text: T(a.value) }));
+          break;
+        }
         await act(a, { name: mode === 'full' ? 'fill' : 'type', text: T(a.value) });
         break;
       case 'paste':
         await act(a, { name: 'paste', text: T(a.value) });
         break;
-      case 'type':
-        noteInput(h.kind, { name: 'type', text: T(a.value) });
-        await h.input(() => h.driver.act('page', { name: 'type', text: T(a.value) }));
-        break;
-      case 'overwrite':
+      case 'set':
+        if (a.saveAs !== undefined) {
+          saved[a.saveAs] = T(a.value);
+          opts.save?.(a.saveAs, T(a.value), a);
+          break;
+        }
         await act(a, { name: 'clear' });
         await act(a, { name: mode === 'full' ? 'fill' : 'type', text: T(a.value) });
         break;
@@ -853,6 +878,10 @@ export async function runOnDriver(
         break;
       }
       case 'scroll':
+      case 'scroll up':
+      case 'scroll down':
+      case 'scroll left':
+      case 'scroll right':
         if (a.target) await target(desc(a));
         else
           await h.input(() =>
@@ -880,7 +909,7 @@ export async function runOnDriver(
         st.prev = undefined;
         break;
       }
-      case 'switch':
+      case 'switch to':
         // Tabs inside an app (Notepad's tabs on Windows 11): click the tab, as a person does.
         if (a.kind === 'tab' && a.value !== undefined) {
           const n = await target(`the ${JSON.stringify(T(a.value))} Tab`);
@@ -893,7 +922,7 @@ export async function runOnDriver(
         }
         throw new PbError(
           'E_UNSUPPORTED',
-          `"${a.verb}" to a ${a.kind ?? 'window'} is not a step inside an app`,
+          `"${a.word}" to a ${a.kind ?? 'window'} is not a step inside an app`,
         );
       case 'expand':
       case 'collapse':
@@ -902,6 +931,7 @@ export async function runOnDriver(
         await outcome(a);
         break;
       case 'close':
+      case 'dismiss':
         if (a.kind === 'element') {
           await outcome(a);
           break;
@@ -934,7 +964,7 @@ export async function runOnDriver(
           break;
         }
         throw new PbError('E_UNSUPPORTED', `closing a ${a.kind ?? 'window'} is not a step inside an app`);
-      case 'dialog':
+      case 'answer':
         // A browser's own dialogs: a saved test's page handler answers them (pb()). On a live session
         // the answer is armed on the host, and the agent's step answers the next page dialog the
         // moment it opens. An open dialog is answered with `dialog`.
@@ -973,7 +1003,7 @@ export async function runOnDriver(
           }
         }
         break;
-      case 'wait': {
+      case 'wait for': {
         if (a.ms !== undefined) {
           await sleep(a.ms);
           break;
@@ -990,7 +1020,8 @@ export async function runOnDriver(
         }
         break;
       }
-      case 'assert':
+      case 'ensure':
+      case 'verify':
         if (a.lex?.check && (await lexCount(a))) break;
         await check(a);
         break;
@@ -1010,16 +1041,18 @@ export async function runOnDriver(
       }
       case 'open':
       case 'run':
-        if (a.verb === 'open' && a.kind === 'element') {
+      case 'run test':
+      case 'run flow':
+        if (a.word === 'open' && a.kind === 'element') {
           await outcome(a);
           break;
         }
-        throw new PbError('E_UNSUPPORTED', `"${a.verb}" steps run only in tests (pb())`);
+        throw new PbError('E_UNSUPPORTED', `"${a.word}" steps run only in tests (pb())`);
       default:
-        throw new PbError('E_UNSUPPORTED', `"${a.verb}" steps run only in a browser`);
+        throw new PbError('E_UNSUPPORTED', `"${a.word}" steps run only in a browser`);
     }
-    if (h.armed && a.verb !== 'dialog') await answerDialog();
-    done.push(a.verb);
+    if (h.armed && !a.dialog) await answerDialog();
+    done.push(a.word);
   }
   return { done, saved };
 

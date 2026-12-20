@@ -23,8 +23,6 @@ export interface StepValue {
   name: string;
 }
 
-const VALUE_VERBS = new Set(['enter', 'type', 'overwrite', 'paste', 'select']);
-
 /** A camelCase name from words. */
 export function nameFrom(words: string, fallback = 'value'): string {
   const parts = words
@@ -51,7 +49,10 @@ export function stepValues(sentences: string[]): StepValue[] {
       return;
     }
     plan.actions.forEach((a, phrase) => {
-      if (!VALUE_VERBS.has(a.verb) || a.value === undefined || hasReference(a.value)) return;
+      // A value typed, pasted, chosen or set into a thing (a set of a saved name is no thing's value).
+      const into =
+        ['enter', 'paste', 'select'].includes(a.word) || (a.word === 'set' && a.target !== undefined);
+      if (!into || a.value === undefined || hasReference(a.value)) return;
       const t = a.target && !('it' in a.target) ? a.target : undefined;
       let name = nameFrom(t?.text ?? t?.category ?? 'value');
       const n = (used.get(name) ?? 0) + 1;

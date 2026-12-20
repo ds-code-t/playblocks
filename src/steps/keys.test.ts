@@ -48,12 +48,12 @@ test('Control is Control everywhere; shortcuts and the key block pick the keys f
   // system presses nothing.
   const sys = currentSystem();
   const a = {
-    verb: 'press',
+    word: 'press',
     keysBySystem: { mac: 'Meta+A', windows: 'Control+A', linux: 'Control+A' },
   } as never;
   assert.equal(keysToPress(a), sys === 'mac' ? 'Meta+A' : 'Control+A');
   const other = sys === 'mac' ? { windows: 'Copy' } : { mac: 'Copy' };
-  assert.equal(keysToPress({ verb: 'press', keysBySystem: other } as never), undefined);
-  const named = { verb: 'press', keysBySystem: { [sys === 'mac' ? 'mac' : sys]: 'Copy' } } as never;
+  assert.equal(keysToPress({ word: 'press', keysBySystem: other } as never), undefined);
+  const named = { word: 'press', keysBySystem: { [sys === 'mac' ? 'mac' : sys]: 'Copy' } } as never;
   assert.equal(keysToPress(named), sys === 'mac' ? 'Meta+C' : 'Control+C');
 });

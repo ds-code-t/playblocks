@@ -40,6 +40,9 @@ import {
   type PlanParts,
   type StepAction,
   type WheneverRow,
+  isCheck,
+  word,
+  wordRead,
 } from './grammar.ts';
 import { WHENEVER_ON } from './whenon.ts';
 import { isReference, onlyReference } from '../template/index.ts';
@@ -977,7 +980,7 @@ function bareCheck(subject: Operand): Check | undefined {
 
 function assertOf(check: N | Reading, mode: string | undefined, c: BindCtx): StepAction {
   const r = check as N;
-  const base: StepAction = { verb: 'assert', check: mode === 'verify' ? 'verify' : 'ensure' };
+  const base: StepAction = { word: word(mode === 'verify' ? 'verify' : 'ensure') };
   if (idOf(r) === 'check.bare') {
     const subject = operand(r.subject as Reading, c);
     // A value on its own is judged by its truth (the false-values rule).
@@ -1014,15 +1017,20 @@ function assertOf(check: N | Reading, mode: string | undefined, c: BindCtx): Ste
   )
     return { ...base, lex: { text: '', check: { subject: operand(subjR, c), claim: b.claim } } };
   // A picture kept before: `the "Checkout" Clip is alike`, `… likeness is at least 80`.
-  const pic = (x: Reading): 'clip' | 'frozen' | undefined =>
-    typeOf(x) === 'Clip' ? 'clip' : typeOf(x) === 'Frozen Page' ? 'frozen' : undefined;
+  const pic = (x: Reading): StepAction['kept'] =>
+    typeOf(x) === 'Clip' ? 'Clip' : typeOf(x) === 'Frozen Page' ? 'Frozen Page' : undefined;
   if (pic(subjR) && b.claim.kind === 'state' && b.claim.state === 'alike')
-    return { verb: pic(subjR)!, value: nameOf(subjR), ...(b.claim.not ? { not: true } : {}) };
+    return { ...base, kept: pic(subjR), value: nameOf(subjR), ...(b.claim.not ? { not: true } : {}) };
   if (isNode(subjR) && idOf(subjR) === 'noun.part' && pic(subjR.of as Reading) && b.claim.kind === 'couple') {
     const n = Number(b.claim.object.kind === 'value' ? b.claim.object.text : Number.NaN);
     if (b.claim.word !== 'at least' || Number.isNaN(n))
       throw cannot(r, c.line, 'a likeness is checked with `is at least` and a percent');
-    return { verb: pic(subjR.of as Reading)!, value: nameOf(subjR.of as Reading), closeness: n / 100 };
+    return {
+      ...base,
+      kept: pic(subjR.of as Reading),
+      value: nameOf(subjR.of as Reading),
+      closeness: n / 100,
+    };
   }
   // The options a Dropdown offers: `… options equal "Red" and "Blue"` (all of them), `… options contain "Red"`.
   if (isNode(subjR) && idOf(subjR) === 'noun.part' && b.claim.kind === 'couple' && !b.claim.not) {
@@ -1312,7 +1320,9 @@ interface VerbInput {
   ctx: BindCtx;
 }
 
-type VerbBinder = (v: VerbInput) => StepAction;
+/** What a verb's binder gives: the action without its word, which the binder sets from the reading. */
+type Unworded = Omit<StepAction, 'word'>;
+type VerbBinder = (v: VerbInput) => Unworded;
 
 const binders = new Map<string, VerbBinder>();
 
@@ -1368,21 +1378,17 @@ function keysBySystemOf(t: string): KeysBySystem | undefined {
   return out;
 }
 
-function simple(verb: StepAction['verb']): VerbBinder {
-  return (v) => ({ verb, ...el(v.a, v.ctx) });
-}
-
-for (const [k, verb] of [
-  ['click', 'click'],
-  ['double-click', 'dblclick'],
-  ['right-click', 'rightclick'],
-  ['hover over', 'hover'],
-  ['expand', 'expand'],
-  ['collapse', 'collapse'],
-  ['minimize', 'minimize'],
-  ['maximize', 'maximize'],
-] as const)
-  defineBinder(k, simple(verb));
+for (const k of [
+  'click',
+  'double-click',
+  'right-click',
+  'hover over',
+  'expand',
+  'collapse',
+  'minimize',
+  'maximize',
+])
+  defineBinder(k, (v) => el(v.a, v.ctx));
 for (const [k, extra] of [
   ['middle-click', { button: 'middle' }],
   ['shift-click', { modifiers: ['Shift'] }],
@@ -1390,56 +1396,48 @@ for (const [k, extra] of [
   ['alt-click', { modifiers: ['Alt'] }],
   ['meta-click', { modifiers: ['Meta'] }],
 ] as const)
-  defineBinder(k, (v) => ({ verb: 'click', ...el(v.a, v.ctx), ...(extra as Partial<StepAction>) }));
+  defineBinder(k, (v) => ({ ...el(v.a, v.ctx), ...(extra as Partial<StepAction>) }));
 
-defineBinder('press the mouse on', (v) => ({ verb: 'mouse', mouse: 'down', ...el(v.a, v.ctx) }));
-defineBinder('release the mouse', (v) => ({ verb: 'mouse', mouse: 'up', ...el(v.b, v.ctx) }));
+defineBinder('press the mouse on', (v) => ({ mouse: 'down', ...el(v.a, v.ctx) }));
+defineBinder('release the mouse', (v) => ({ mouse: 'up', ...el(v.b, v.ctx) }));
 defineBinder('move the mouse', (v) =>
-  v.link === 'by'
-    ? { verb: 'mouse', mouse: 'move', by: offset(v.b, v) }
-    : { verb: 'mouse', mouse: 'move', ...el(v.b, v.ctx) },
+  v.link === 'by' ? { mouse: 'move', by: offset(v.b, v) } : { mouse: 'move', ...el(v.b, v.ctx) },
 );
 defineBinder('drag', (v) => {
   const from = operand(need(v.a, v, 'what it drags'), v.ctx);
-  if (v.link === 'by') return { verb: 'drag', ...element(from), by: offset(v.b, v) };
+  if (v.link === 'by') return { ...element(from), by: offset(v.b, v) };
   const to = operand(need(v.b, v, 'where it drags to'), v.ctx);
   const df = describeThing(from);
   const dt = describeThing(to);
-  if (df && dt) return { verb: 'drag', target: df, to: dt };
-  return { verb: 'drag', lex: { text: '', query: from, to } };
+  if (df && dt) return { target: df, to: dt };
+  return { lex: { text: '', query: from, to } };
 });
 defineBinder('enter', (v) =>
-  v.b === undefined
-    ? { verb: 'type', value: slotText(v.a) }
-    : { verb: 'enter', value: slotText(v.a), ...el(v.b, v.ctx) },
+  v.b === undefined ? { value: slotText(v.a) } : { value: slotText(v.a), ...el(v.b, v.ctx) },
 );
-defineBinder('paste', (v) => ({ verb: 'paste', value: slotText(v.a), ...el(v.b, v.ctx) }));
+defineBinder('paste', (v) => ({ value: slotText(v.a), ...el(v.b, v.ctx) }));
 defineBinder('press', (v) => {
   const t = slotText(v.a) ?? '';
   const keys = keysBySystemOf(t);
-  return { verb: 'press', ...(keys ? { keysBySystem: keys } : { value: t }), ...el(v.b, v.ctx) };
+  return { ...(keys ? { keysBySystem: keys } : { value: t }), ...el(v.b, v.ctx) };
 });
-defineBinder('scroll', (v) =>
-  v.b === undefined ? { verb: 'scroll', direction: 'down' } : { verb: 'scroll', ...el(v.b, v.ctx) },
-);
+defineBinder('scroll', (v) => (v.b === undefined ? { direction: 'down' } : { ...el(v.b, v.ctx) }));
 for (const d of ['up', 'down', 'left', 'right'] as const)
   defineBinder(`scroll ${d}`, (v) => ({
-    verb: 'scroll',
     direction: d as never,
     ...(v.b !== undefined ? { amount: Number(slotText(v.b)) } : {}),
   }));
 defineBinder('navigate to', (v) => {
   const t = typeOf(v.a);
-  if (t === 'App' || t === 'Page')
-    return { verb: 'navigate', value: nameOf(v.a), place: t === 'App' ? 'app' : 'page' };
-  return { verb: 'navigate', value: slotText(v.a) };
+  if (t === 'App' || t === 'Page') return { value: nameOf(v.a), place: t === 'App' ? 'app' : 'page' };
+  return { value: slotText(v.a) };
 });
-defineBinder('go back', () => ({ verb: 'back' }));
-defineBinder('go forward', () => ({ verb: 'forward' }));
-defineBinder('reload the page', () => ({ verb: 'reload' }));
+defineBinder('go back', () => ({}));
+defineBinder('go forward', () => ({}));
+defineBinder('reload the page', () => ({}));
 
 /** Things that are not on the page: the browser, its tabs, the desktop, apps. */
-function place(r: Reading | undefined, verb: StepAction['verb'], v: VerbInput): StepAction | undefined {
+function place(r: Reading | undefined, v: VerbInput): Unworded | undefined {
   const t = typeOf(r);
   const name = nameOf(r);
   const pos = positionWord(r);
@@ -1448,7 +1446,6 @@ function place(r: Reading | undefined, verb: StepAction['verb'], v: VerbInput): 
     case 'Window':
     case 'Browser':
       return {
-        verb,
         kind: t === 'Tab' ? 'tab' : t === 'Window' ? 'window' : 'browser',
         // `the new Tab` is the one just opened; `next` and `previous` are positions from the current
         // one: the tab to its right, the tab to its left.
@@ -1463,20 +1460,18 @@ function place(r: Reading | undefined, verb: StepAction['verb'], v: VerbInput): 
           : {}),
       };
     case 'App':
-      return { verb, kind: 'app', ...(name !== undefined ? { value: name } : {}) };
+      return { kind: 'app', ...(name !== undefined ? { value: name } : {}) };
     case 'Root Context':
-      return { verb, kind: 'app', app: { desktop: true } };
+      return { kind: 'app', app: { desktop: true } };
     default:
       void v;
       return undefined;
   }
 }
-for (const k of ['switch to', 'close'] as const) {
-  const verb = k === 'switch to' ? 'switch' : k;
-  defineBinder(k, (v) => place(v.a, verb, v) ?? { verb, kind: 'element', ...el(v.a, v.ctx) });
-}
+for (const k of ['switch to', 'close'])
+  defineBinder(k, (v) => place(v.a, v) ?? { kind: 'element', ...el(v.a, v.ctx) });
 defineBinder('open', (v) => {
-  const p = place(v.a, 'open', v);
+  const p = place(v.a, v);
   if (p?.kind === 'browser') {
     // Opening a Browser always opens a new one; `new` says so and is not a tab.
     delete p.tab;
@@ -1491,7 +1486,7 @@ defineBinder('open', (v) => {
   }
   if (v.node.options !== undefined)
     throw cannot(v.node, v.ctx.line, 'only a Browser is opened with settings');
-  return p ?? { verb: 'open', kind: 'element', ...el(v.a, v.ctx) };
+  return p ?? { kind: 'element', ...el(v.a, v.ctx) };
 });
 for (const k of ['accept', 'dismiss'] as const)
   defineBinder(k, (v) => {
@@ -1501,12 +1496,10 @@ for (const k of ['accept', 'dismiss'] as const)
       // An answer to a prompt is its own step: `with "Ava"` here would only describe the Dialog.
       if (isNode(v.a) && many((v.a as N).filters).length)
         throw cannot(v.node, v.ctx.line, 'a Dialog is answered with `answer "Ava" to the Dialog`');
-      return { verb: 'dialog', dialog: k, now: true };
+      return { dialog: k, now: true };
     }
     // On any other thing, accepting is a click and dismissing closes that thing (never the tab).
-    return k === 'accept'
-      ? { verb: 'click', ...el(v.a, v.ctx) }
-      : { verb: 'close', kind: 'element', ...el(v.a, v.ctx) };
+    return k === 'accept' ? { ...el(v.a, v.ctx) } : { kind: 'element', ...el(v.a, v.ctx) };
   });
 
 /** A part of the Browser: a setting, a cookie, a stored value (`the Browser "token" cookie`). */
@@ -1534,42 +1527,39 @@ defineBinder('clear', (v) => {
   const bp = browserPart(v.a);
   if (bp?.store)
     return {
-      verb: 'browser',
       browserOp: 'clear',
       store: bp.store,
       ...(bp.prop !== undefined ? { prop: bp.prop } : {}),
     };
-  return { verb: 'clear', ...el(v.a, v.ctx) };
+  return { ...el(v.a, v.ctx) };
 });
 
 defineBinder('set', (v) => {
   const bp = browserPart(v.a);
   if (bp)
     return {
-      verb: 'browser',
       browserOp: 'set',
       prop: bp.prop,
       ...(bp.store ? { store: bp.store } : {}),
       value: slotText(v.b),
     };
   const t = typeOf(v.a);
-  if (t === 'Clock') return { verb: 'clock', clock: 'set', value: slotText(v.b) };
+  if (t === 'Clock') return { clock: 'set', value: slotText(v.b) };
   if (typeof v.a === 'string' && !isNode(v.a))
     // A saved name, written clean: its history goes. A query into stored
     // data (`set "users[role='admin'].status" to "active"`) sets every match, as the older reader did.
     return {
-      verb: 'save',
       value: slotText(v.b),
       saveAs: textOf(v.a),
       saveHow: { mode: /[[\]*.]/.test(textOf(v.a)) ? 'set' : 'overwrite' },
     };
-  return { verb: 'overwrite', value: slotText(v.b), ...el(v.a, v.ctx) };
+  return { value: slotText(v.b), ...el(v.a, v.ctx) };
 });
 defineBinder('select', (v) => {
   const a = need(v.a, v, 'what it selects');
   const values =
     isNode(a) && Array.isArray(a.items) ? (a.items as Reading[]).map((x) => slotText(x) ?? '') : undefined;
-  return { verb: 'select', ...(values ? { values } : { value: slotText(a) }), ...el(v.b, v.ctx) };
+  return { ...(values ? { values } : { value: slotText(a) }), ...el(v.b, v.ctx) };
 });
 defineBinder('attach', (v) => {
   const a = need(v.a, v, 'what it attaches');
@@ -1578,22 +1568,21 @@ defineBinder('attach', (v) => {
     const n = a as N;
     const content = many(n.filters).find((f) => isNode(f) && f.word === 'contains') as N | undefined;
     return {
-      verb: 'attach',
       ...(positionWord(a) === 'new' ? { newFile: true } : {}),
       value: nameOf(a),
       ...(content ? { input: slotText(content.obj as Reading) } : {}),
       ...el(v.b, v.ctx),
     };
   }
-  return { verb: 'attach', value: slotText(a), ...el(v.b, v.ctx) };
+  return { value: slotText(a), ...el(v.b, v.ctx) };
 });
 defineBinder('wait for', (v) => {
   const a = need(v.a, v, 'what it waits for');
-  if (isNode(a) && idOf(a) === 'lit.amount') return { verb: 'wait', ms: msOf(a) };
+  if (isNode(a) && idOf(a) === 'lit.amount') return { ms: msOf(a) };
   const t = typeOf(a);
-  if (t === 'Loading') return { verb: 'wait', loading: true };
-  if (t === 'Download') return { verb: 'download' };
-  if (t === 'Request') return { verb: 'network', net: 'await', value: nameOf(a) };
+  if (t === 'Loading') return { loading: true };
+  if (t === 'Download') return { download: true };
+  if (t === 'Request') return { net: 'await', value: nameOf(a) };
   if (t === 'Step') {
     const n = a as N;
     const st = [
@@ -1602,7 +1591,7 @@ defineBinder('wait for', (v) => {
     ]
       .map((x) => str(x))
       .find((x) => !!x && stateAskedOf(x).includes('step'));
-    return { verb: 'wait', value: nameOf(a), stepState: (st ?? 'finished') as StepAction['stepState'] };
+    return { value: nameOf(a), stepState: (st ?? 'finished') as StepAction['stepState'] };
   }
   // `wait for the "Done" Text or 20 seconds`: a thing, waited for at most that long, quietly.
   if (isNode(a) && idOf(a) === 'anys' && a.join === 'or') {
@@ -1610,7 +1599,7 @@ defineBinder('wait for', (v) => {
     const last = items[items.length - 1];
     if (items.length === 2 && isNode(last) && idOf(last) === 'lit.amount') {
       const o = operand(items[0], v.ctx);
-      return { verb: 'wait', ...element(o), gone: false, timeout: msOf(last), orTime: true };
+      return { ...element(o), gone: false, timeout: msOf(last), orTime: true };
     }
   }
   const o = operand(a, v.ctx);
@@ -1618,7 +1607,7 @@ defineBinder('wait for', (v) => {
   // Each type says what waiting for it means: the Loading is gone.
   const own = t ? categoryWord(t)?.own : undefined;
   const gone = !!(own && getCategory(own)?.waitFor === 'gone');
-  return { verb: 'wait', ...target, gone };
+  return { ...target, gone };
 });
 
 /** What a save, a get or a log reads: a thing, a part, a value, `it`. */
@@ -1645,20 +1634,19 @@ function readSlot(r: Reading, v: VerbInput): Partial<StepAction> {
 
 defineBinder('save', (v) => {
   const a = need(v.a, v, 'what it saves');
-  if (typeOf(a) === 'Passkey') return { verb: 'passkey', passkey: 'save' };
+  if (typeOf(a) === 'Passkey') return { passkey: 'save' };
   const bp = browserPart(a);
   if (bp?.store)
     return {
-      verb: 'browser',
       browserOp: 'save',
       store: bp.store,
       ...(bp.prop !== undefined ? { prop: bp.prop } : {}),
     };
-  const out: StepAction = { verb: 'save', ...readSlot(a, v) };
+  const out: Unworded = { ...readSlot(a, v) };
   for (const o of many(v.node.options)) applySaveOption(out, o, v);
   return out;
 });
-function applySaveOption(out: StepAction, o: Reading, v: VerbInput): void {
+function applySaveOption(out: Unworded, o: Reading, v: VerbInput): void {
   const how = (out.saveHow ??= {});
   if (isNode(o) && idOf(o) === 'saveopt.keep') {
     how.keep = Number(o.count);
@@ -1698,41 +1686,37 @@ defineBinder('get', (v) => {
     // A pattern written in place is that pattern; a value type's name is looked up in the pattern
     // library (data/patterns), as the runner does for a name with no pattern.
     if (o.extra.quote === 'regex')
-      return { verb: 'get', get: { items: [{ match: o.extra.text, pattern: o.extra.text }], from } };
-    return { verb: 'get', get: { items: [{ match: o.extra.text }], from } };
+      return { get: { items: [{ match: o.extra.text, pattern: o.extra.text }], from } };
+    return { get: { items: [{ match: o.extra.text }], from } };
   }
   if (readsDataValues(o)) return dataGet(o, undefined);
   const d = describeThing(o);
-  if (d) return { verb: 'get', get: { items: [], from: { target: d } } };
-  return { verb: 'get', lex: { text: '', query: o } };
+  if (d) return { get: { items: [], from: { target: d } } };
+  return { lex: { text: '', query: o } };
 });
 defineBinder('insert', (v) => ({
-  verb: 'save',
   value: slotText(v.a),
   saveAs: slotText(v.b),
   saveHow: { mode: 'insert' },
 }));
 for (const level of ['trace', 'debug', 'warn'] as const)
-  defineBinder(level, (v) => ({ verb: 'log', level, ...readSlot(need(v.a, v, 'what it logs'), v) }));
+  defineBinder(level, (v) => ({ level, ...readSlot(need(v.a, v, 'what it logs'), v) }));
 defineBinder('fail the step', (v) => ({
-  verb: 'log',
   level: 'error',
   ...readSlot(need(v.b, v, 'what it logs'), v),
 }));
-defineBinder('log', (v) => ({ verb: 'log', level: 'info', ...readSlot(need(v.a, v, 'what it logs'), v) }));
+defineBinder('log', (v) => ({ level: 'info', ...readSlot(need(v.a, v, 'what it logs'), v) }));
 defineBinder('log in', (v) =>
   v.b === undefined
-    ? { verb: 'login' }
+    ? {}
     : {
-        verb: 'login',
         value: nameOf(v.b) ?? slotText(v.b),
         ...(typeOf(v.b) === 'App' ? { place: 'app' } : typeOf(v.b) === 'Page' ? { place: 'page' } : {}),
       },
 );
 for (const k of ['run', 'run test', 'run flow'] as const)
   defineBinder(k, (v) => {
-    const out: StepAction = {
-      verb: 'run',
+    const out: Unworded = {
       value: slotText(v.a),
       ...(k === 'run test' ? { runs: 'test' } : k === 'run flow' ? { runs: 'flow' } : {}),
     };
@@ -1760,21 +1744,21 @@ for (const k of ['run', 'run test', 'run flow'] as const)
     }
     return out;
   });
-defineBinder('go offline', () => ({ verb: 'network', net: 'offline' }));
-defineBinder('go online', () => ({ verb: 'network', net: 'online' }));
-defineBinder('block requests to', (v) => ({ verb: 'network', net: 'block', value: slotText(v.a) }));
-defineBinder('stop answering', (v) => ({ verb: 'network', net: 'stop', value: slotText(v.a) }));
+defineBinder('go offline', () => ({ net: 'offline' }));
+defineBinder('go online', () => ({ net: 'online' }));
+defineBinder('block requests to', (v) => ({ net: 'block', value: slotText(v.a) }));
+defineBinder('stop answering', (v) => ({ net: 'stop', value: slotText(v.a) }));
 defineBinder('answer', (v) => {
   const b = need(v.b, v, 'the answer');
   // `answer "Ava" to the Dialog`: the answer a prompt gets.
   if (v.link === 'to') {
     if (positionWord(b) === 'next' || positionWord(b) === 'previous')
       throw dialogPosition(v.node, v.ctx.line, 'answer');
-    return { verb: 'dialog', dialog: 'accept', value: slotText(v.a), now: true };
+    return { dialog: 'accept', value: slotText(v.a), now: true };
   }
   if (isNode(b) && idOf(b) === 'noun.value' && b.type === 'status')
-    return { verb: 'network', net: 'answer', value: slotText(v.a), status: Number(nameOf(b)) };
-  return { verb: 'network', net: 'answer', value: slotText(v.a), input: slotText(b) };
+    return { net: 'answer', value: slotText(v.a), status: Number(nameOf(b)) };
+  return { net: 'answer', value: slotText(v.a), input: slotText(b) };
 });
 defineBinder('forget', (v) => {
   const a = need(v.a, v, 'what it forgets');
@@ -1782,23 +1766,22 @@ defineBinder('forget', (v) => {
     isNode(a) && Array.isArray(a.items)
       ? (a.items as Reading[]).map((x) => slotText(x) ?? '')
       : [slotText(a) ?? ''];
-  return { verb: 'forget', values };
+  return { values };
 });
 defineBinder('pause', (v) => ({
-  verb: 'clock',
   clock: 'pause',
   ...(v.b !== undefined ? { value: slotText(v.b) } : {}),
 }));
-defineBinder('resume', () => ({ verb: 'clock', clock: 'resume' }));
+defineBinder('resume', () => ({ clock: 'resume' }));
 defineBinder('advance', (v) => {
   const b = need(v.b, v, 'how far');
-  return { verb: 'clock', clock: 'forward', ms: isNode(b) ? msOf(b) : Number(slotText(b)) };
+  return { clock: 'forward', ms: isNode(b) ? msOf(b) : Number(slotText(b)) };
 });
-defineBinder('add', () => ({ verb: 'passkey', passkey: 'add' }));
-defineBinder('use', (v) => ({ verb: 'passkey', passkey: 'use', value: nameOf(v.a) }));
+defineBinder('add', () => ({ passkey: 'add' }));
+defineBinder('use', (v) => ({ passkey: 'use', value: nameOf(v.a) }));
 /** The end step: what ends, how, a reason, what it gives back. */
-function endStep(v: VerbInput, outcome: 'pass' | 'fail' | 'soft', target?: string): StepAction {
-  const out: StepAction = { verb: 'end', outcome, ...(target ? { endTarget: target } : {}) };
+function endStep(v: VerbInput, outcome: 'pass' | 'fail' | 'soft', target?: string): Unworded {
+  const out: Unworded = { outcome, ...(target ? { endTarget: target } : {}) };
   if (v.b !== undefined) out.value = slotText(v.b);
   const o = v.node.options;
   const items =
@@ -1830,10 +1813,7 @@ defineBinder('call', (v) => {
       v.ctx.line,
       'a call is given its input with `passing "…"`; `with` here would describe the Service',
     );
-  const out: StepAction =
-    typeOf(a) === 'Service'
-      ? { verb: 'call', value: nameOf(a), place: 'app' }
-      : { verb: 'call', value: slotText(a) };
+  const out: Unworded = typeOf(a) === 'Service' ? { value: nameOf(a), place: 'app' } : { value: slotText(a) };
   // What it is given: an input, the current context.
   const opts = v.node.options;
   const items =
@@ -1851,11 +1831,10 @@ defineBinder('call', (v) => {
 defineBinder('return', (v) => {
   const a = need(v.a, v, 'what it returns');
   const s = slotText(a);
-  if (s !== undefined) return { verb: 'return', value: s };
-  return { verb: 'return', lex: { text: '', query: operand(a, v.ctx) } };
+  if (s !== undefined) return { value: s };
+  return { lex: { text: '', query: operand(a, v.ctx) } };
 });
 defineBinder('take a screenshot', (v) => ({
-  verb: 'screenshot',
   ...el(v.b, v.ctx),
   ...(isNode(v.node.options) && v.node.options.around !== undefined
     ? { around: Number(v.node.options.around) }
@@ -1863,8 +1842,7 @@ defineBinder('take a screenshot', (v) => ({
 }));
 defineBinder('track', (v) => {
   const a = need(v.a, v, 'what it tracks');
-  const out: StepAction = {
-    verb: 'track',
+  const out: Unworded = {
     ...(isNode(a) && idOf(a) === 'noun.ref' ? { fromIt: true } : { value: slotText(a) }),
     trackKind: slotText(v.b),
   };
@@ -1922,9 +1900,8 @@ function bindAction(n: N, c: BindCtx): StepAction[] {
       throw new PbError('E_INPUT', `cannot read "${c.line}": \`${w}\` has no meaning in this profile`, {
         possibleCause: `this may be because the grammar in force adds the verb \`${w}\` and nothing says what it does; a project's own code is a code line in its test`,
       });
-    const s = b(input);
-    // The plan keeps the word the grammar read: what the word needs is asked of it.
-    s.word = w;
+    // The plan keeps the word the grammar read: what it does and what it needs are that word's.
+    const s: StepAction = { ...b(input), word: wordRead(w) };
     // A path adverb is the mouse path, kept as the word read.
     const adv = str(n.adverb);
     if (adv && wordsTagged(c.engine.defs, 'path').includes(adv)) s.path = adv;
@@ -1942,12 +1919,11 @@ function orElse(xs: StepAction[]): StepAction {
 
 /** `as "name"`: a save key for get, save and a stored browser value; a found thing's name otherwise. */
 function keepName(s: StepAction, name: string, whole?: boolean): void {
-  if (s.verb === 'save' || s.verb === 'passkey' || s.verb === 'get') s.saveAs = name;
-  else if (s.verb === 'browser' && s.browserOp === 'save') s.saveAs = name;
+  if (s.word === 'save' || s.word === 'get') s.saveAs = name;
   // A Browser opened `as "Tokyo"` is known by that name (the older reader's reading).
-  else if (s.verb === 'open' && s.kind === 'browser') s.value = name;
+  else if (s.word === 'open' && s.kind === 'browser') s.value = name;
   // A screenshot `as "Total"` is kept under that name (the older reader's reading).
-  else if (s.verb === 'screenshot') s.value = name;
+  else if (s.word === 'take a screenshot') s.value = name;
   else s.nameAs = { name, ...(whole ? { whole: true } : {}) };
 }
 
@@ -1960,7 +1936,7 @@ function dataGet(q: Thing, saveAs: string | undefined): StepAction {
       ? { value: valueText(root.object) }
       : undefined;
   return {
-    verb: 'get',
+    word: word('get'),
     ...(saveAs !== undefined ? { saveAs } : {}),
     get: { items: [{ query }], ...(from ? { from } : {}) },
   };
@@ -1984,7 +1960,7 @@ function bindStep(n: N, c: BindCtx): Built {
     // `save every /R-(\d+)/ Match in "{{email}}" as "ref"`: the runner's own get, which keeps a
     // pattern's group and saves the list under the name (the older `get "ref" matching …`).
     for (const [k, s] of acts.entries()) {
-      const q = s.verb === 'save' && s.saveAs !== undefined && !s.saveHow ? s.lex?.query : undefined;
+      const q = s.word === 'save' && s.saveAs !== undefined && !s.saveHow ? s.lex?.query : undefined;
       if (q?.kind === 'thing' && q.type === 'Data') {
         const got = dataGet(q, s.saveAs);
         if (got) acts[k] = got;
@@ -1998,11 +1974,11 @@ function bindStep(n: N, c: BindCtx): Built {
       if (from.target === undefined && !('value' in from)) continue;
       if (q.extra.quote === 'regex')
         acts[k] = {
-          verb: 'get',
+          word: word('get'),
           get: { items: [{ match: s.saveAs as string, pattern: q.extra.text }], from },
         };
       else if (q.extra.quote === 'kind' && q.extra.text === s.saveAs)
-        acts[k] = { verb: 'get', get: { items: [{ match: q.extra.text }], from } };
+        acts[k] = { word: word('get'), get: { items: [{ match: q.extra.text }], from } };
     }
     const mode = str(n.mode);
     return {
@@ -2037,14 +2013,15 @@ function bindStep(n: N, c: BindCtx): Built {
       return {
         actions: [
           {
-            verb: 'get',
+            word: word('step.define'),
             define: { name, text, value: o.quote === 'template' ? `{{${o.text}}}` : o.text },
           },
         ],
       };
-    return { actions: [{ verb: 'get', ...element(o), define: { name, text } }] };
+    return { actions: [{ word: word('step.define'), ...element(o), define: { name, text } }] };
   }
-  if (id === 'step.whenever') return { actions: [{ verb: 'whenever', whenever: wheneverRow(n, c) }] };
+  if (id === 'step.whenever')
+    return { actions: [{ word: word('step.whenever'), whenever: wheneverRow(n, c) }] };
   throw cannot(n, c.line, 'this step cannot be read');
 }
 
@@ -2113,7 +2090,7 @@ function condAction(n: N, c: BindCtx): StepAction {
     const truth = asserts.length === 1 ? truthOf(asserts[0]) : undefined;
     if (truth)
       return {
-        verb: 'if',
+        word: word('if'),
         ...truth,
         ...(mode === 'verified' || mode === 'verify' ? { verified: true } : {}),
       };
@@ -2121,19 +2098,27 @@ function condAction(n: N, c: BindCtx): StepAction {
       asserts.length === 1
         ? asserts[0]
         : {
-            verb: 'assert' as const,
+            word: word('ensure'),
             chain: {
               by: (checks.join === 'or' ? 'or' : 'and') as 'and' | 'or',
               items: asserts.map(chainItem),
             },
           };
-    return { verb: 'if', cond, ...(mode === 'verified' || mode === 'verify' ? { verified: true } : {}) };
+    return {
+      word: word('if'),
+      cond,
+      ...(mode === 'verified' || mode === 'verify' ? { verified: true } : {}),
+    };
   }
   const acts = bindAction(n.action as N, c);
   const actor = actorOf(n.actor as Reading);
   if (actor) acts[0].actor = actor;
   if (isNode(n.naming)) keepName(acts[0], textOf(n.naming.name as string));
-  return { verb: 'if', works: acts[0], ...(mode === 'able to' || mode === 'try' ? { able: true } : {}) };
+  return {
+    word: word('if'),
+    works: acts[0],
+    ...(mode === 'able to' || mode === 'try' ? { able: true } : {}),
+  };
 }
 
 /** One claim of a chain: a value's truth is the runner's own fields; anything else stays a check. */
@@ -2161,7 +2146,7 @@ function truthOf(a: StepAction): Pick<StepAction, 'value' | 'truth' | 'negate'> 
 }
 
 /** A group of actions that runs as one: what an opener, a condition or a sentence covers. */
-const group = (actions: StepAction[]): StepAction => ({ verb: 'group', group: actions });
+const group = (actions: StepAction[]): StepAction => ({ word: word('group'), group: actions });
 
 interface ChainOut {
   actions: StepAction[];
@@ -2221,7 +2206,7 @@ function bindChain(n: Reading, c: BindCtx, marks: string[]): ChainOut {
       return { actions: [...steps.actions, ...els.actions], ...(els.colon ? { colon: true } : {}) };
     }
     case 'else': {
-      if (tagOf(n) === 'block') return { actions: [{ verb: 'else', endsColon: true }], colon: true };
+      if (tagOf(n) === 'block') return { actions: [{ word: word('else'), endsColon: true }], colon: true };
       const then = n.then as N;
       // `else if …`: one else that is an if; what it covers stays in the same if, flat.
       if (
@@ -2230,17 +2215,17 @@ function bindChain(n: Reading, c: BindCtx, marks: string[]): ChainOut {
         idOf(then.cond as N) === 'cond.branch' &&
         tagOf(then) !== 'block'
       ) {
-        const head = { ...condAction(then.cond as N, c), verb: 'elseif' as const };
+        const head = { ...condAction(then.cond as N, c), word: word('else') };
         const inner = bindChain(then.then as Reading, c, marks);
         return { ...inner, actions: [head, ...inner.actions] };
       }
       if (isNode(then) && idOf(then) === 'chain.cond' && idOf(then.cond as N) === 'cond.branch')
         return {
-          actions: [{ ...condAction(then.cond as N, c), verb: 'elseif', endsColon: true }],
+          actions: [{ ...condAction(then.cond as N, c), word: word('else'), endsColon: true }],
           colon: true,
         };
       const rest = bindChain(then, c, marks);
-      return { ...rest, actions: [{ verb: 'else' }, ...rest.actions] };
+      return { ...rest, actions: [{ word: word('else') }, ...rest.actions] };
     }
     case 'chain.after': {
       const steps = bindChain(n.steps as Reading, c, marks);
@@ -2255,20 +2240,20 @@ function bindChain(n: Reading, c: BindCtx, marks: string[]): ChainOut {
       const head = openerAction(n.opener as N, n, c);
       if (tagOf(n) === 'block') {
         head.endsColon = true;
-        if (head.verb === 'repeat' && head.each) head.each.colon = true;
+        if (head.word === 'repeat' && head.each) head.each.colon = true;
         return { actions: [head], colon: true };
       }
       const colon = isNode(n.mark) && tagOf(n.mark as N) === 'colon';
-      if (colon && head.verb === 'repeat' && head.each) head.each.colon = true;
+      if (colon && head.word === 'repeat' && head.each) head.each.colon = true;
       const then = bindChain(n.then as Reading, c, marks);
       // The opener covers the rest of its sentence: the runner's context and loop run to the end of
       // the actions they head, so they go in a group of their own. After a colon it covers the rest
       // of the line too.
-      if (head.verb === 'group' && head.window !== undefined) {
+      if (head.word === 'group' && head.window !== undefined) {
         const within = head.window;
         const mark = (xs: StepAction[]) => {
           for (const x of xs) {
-            if (x.verb === 'assert' && x.within === undefined) x.within = within;
+            if (isCheck(x) && x.within === undefined) x.within = within;
             if (x.group) mark(x.group);
           }
         };
@@ -2305,7 +2290,7 @@ function bindChain(n: Reading, c: BindCtx, marks: string[]): ChainOut {
       const name = isNode(n.naming) ? textOf(n.naming.name as string) : undefined;
       const how = mode === 'verify' ? 'soft' : mode === 'try' ? 'ignore' : undefined;
       const head: StepAction = {
-        verb: 'group',
+        word: word('group'),
         group: [],
         wrap: { ...(how ? { ifItFails: how } : {}), ...(name ? { as: name } : {}) },
       };
@@ -2321,15 +2306,16 @@ function bindChain(n: Reading, c: BindCtx, marks: string[]): ChainOut {
 
 /** An opener: a context (`in the Table`), a loop over things (`for every Row`), or a count (`3 times`). */
 function openerAction(o: N, chain: N, c: BindCtx): StepAction {
-  if (idOf(o) === 'opener.times') return { verb: 'repeat', loop: { kind: 'times', times: String(o.count) } };
-  if (idOf(o) === 'opener.hood') return { verb: 'context', hood: true };
+  if (idOf(o) === 'opener.times')
+    return { word: word('repeat'), loop: { kind: 'times', times: String(o.count) } };
+  if (idOf(o) === 'opener.hood') return { word: word('opener.hood'), hood: true };
   const head = o.head as N;
   const f0 = many(head.filters)[0];
   if (isNode(f0) && f0.word === 'in' && isNode(f0.obj) && idOf(f0.obj as N) === 'noun.window') {
     // `in the last 5 seconds, …`: the window the checks after it look back over.
     const win = f0.obj as N;
     const k = isNode(win.position) && win.position.count !== undefined ? Number(win.position.count) : 1;
-    return { verb: 'group', group: [], window: k * (UNIT_MS[str(win.unit) ?? ''] ?? 1000) };
+    return { word: word('group'), group: [], window: k * (UNIT_MS[str(win.unit) ?? ''] ?? 1000) };
   }
   const filters = many(head.filters);
   const name = isNode(o.naming) ? textOf(o.naming.name as string) : undefined;
@@ -2343,7 +2329,7 @@ function openerAction(o: N, chain: N, c: BindCtx): StepAction {
       const w = str((obj.det as N).word);
       const need = w === 'any' ? 'any' : w === 'none' || w === 'no' ? 'no' : 'every';
       return {
-        verb: 'repeat',
+        word: word('repeat'),
         each: {
           need,
           what: obj.of,
@@ -2362,7 +2348,7 @@ function openerAction(o: N, chain: N, c: BindCtx): StepAction {
           ? 'count'
           : 'every';
     return {
-      verb: 'repeat',
+      word: word('repeat'),
       each: {
         need,
         // The members as the runner finds them: the noun with its how-many word, which `need` carries.
@@ -2379,7 +2365,7 @@ function openerAction(o: N, chain: N, c: BindCtx): StepAction {
   const items = filters.map((f) => contextAction(f as N, c));
   const joined = head.join === 'or' ? 'or' : 'and';
   const out: StepAction =
-    items.length === 1 ? items[0] : { verb: 'context', contexts: { by: joined, items } };
+    items.length === 1 ? items[0] : { word: word('in'), contexts: { by: joined, items } };
   if (name) out.nameAs = { name };
   if (colon) out.endsColon = false;
   return out;
@@ -2388,28 +2374,28 @@ function openerAction(o: N, chain: N, c: BindCtx): StepAction {
 function contextAction(f: N, c: BindCtx): StepAction {
   const fs = filterOf(f, c);
   if (fs.length !== 1 || fs[0].kind !== 'couple') throw cannot(f, c.line, 'this opener cannot be read');
-  const word = fs[0].word;
+  const by = fs[0].word;
   const obj = fs[0].object;
   if (isNode(f.obj) && typeOf(f.obj as Reading) === 'Root Context')
-    return { verb: 'context', app: { desktop: true } };
+    return { word: word('in'), app: { desktop: true } };
   if (isNode(f.obj) && typeOf(f.obj as Reading) === 'App')
-    return { verb: 'context', app: { name: nameOf(f.obj as Reading) } };
+    return { word: word('in'), app: { name: nameOf(f.obj as Reading) } };
   const d = describeThing(obj);
   const listed = descriptionList(obj);
-  const rel = word === 'below' ? 'under' : word === 'above' || word === 'near' ? word : undefined;
-  if (word === 'in' || rel) {
+  const rel = by === 'below' ? 'under' : by === 'above' || by === 'near' ? by : undefined;
+  if (by === 'in' || rel) {
     const target = listed ?? d;
     if (target)
       return {
-        verb: 'context',
+        word: word('in'),
         target,
         ...(rel ? { relation: rel } : {}),
         ...(f.not ? { not: true } : {}),
       };
-    return { verb: 'context', lex: { text: '', query: obj }, ...(rel ? { relation: rel } : {}) };
+    return { word: word('in'), lex: { text: '', query: obj }, ...(rel ? { relation: rel } : {}) };
   }
   // Any other filter in front: what follows is looked for in anything it describes.
-  return { verb: 'context', lex: { text: '', query: { kind: 'thing', states: [], filters: fs } } };
+  return { word: word('in'), lex: { text: '', query: { kind: 'thing', states: [], filters: fs } } };
 }
 
 /** `until <claim> then …`: a loop that checks before each pass; `or the Step duration …` is a limit. */
@@ -2418,9 +2404,9 @@ function loopAction(cond: N, c: BindCtx): StepAction {
   if (checks === undefined) {
     const acts = bindAction(cond.action as N, c);
     return {
-      verb: 'repeat',
+      word: word('repeat'),
       loop: { kind: 'until', claim: '' },
-      untilAction: { verb: 'if', works: acts[0], able: true },
+      untilAction: { word: word('if'), works: acts[0], able: true },
     };
   }
   const list = idOf(checks) === 'checks' ? (checks.items as N[]) : [checks];
@@ -2445,17 +2431,17 @@ function loopAction(cond: N, c: BindCtx): StepAction {
     asserts.length === 1
       ? asserts[0]
       : {
-          verb: 'assert',
+          word: word('ensure'),
           chain: { by: checks.join === 'or' ? 'or' : 'and', items: asserts.map(chainItem) },
         };
   return {
-    verb: 'repeat',
+    word: word('repeat'),
     loop: {
       kind: 'until',
       claim: '',
       ...(limits.ms !== undefined || limits.times !== undefined ? { limits } : {}),
     },
-    untilAction: lifted ? { verb: 'if', ...lifted } : { verb: 'if', cond: cond2 },
+    untilAction: lifted ? { word: word('if'), ...lifted } : { word: word('if'), cond: cond2 },
   };
 }
 
@@ -2615,14 +2601,14 @@ export function bindLine(line: string, engine: Engine): Plan {
   const last = allActions(actions).at(-1);
   let colonGuard = false;
   if (colon && last?.endsColon && !last.nameAs) {
-    if (last.verb === 'run')
+    if (last.word === 'run' || last.word === 'run test' || last.word === 'run flow')
       throw new PbError('E_INPUT', `"${line.trim()}" a step that runs a flow takes no colon`, {
         possibleCause:
           'this may be because a flow is sealed and gets only its map, so it cannot be a context; steps nested under it are ordinary follow-ups',
       });
     // On a line with an inline if, the colon stretches the condition over the nested steps.
-    if (allActions(actions).some((a) => a.verb === 'if')) colonGuard = true;
-    else if (!['context', 'repeat', 'group', 'if', 'elseif', 'else'].includes(last.verb))
+    if (allActions(actions).some((a) => a.word === 'if')) colonGuard = true;
+    else if (!['in', 'opener.hood', 'repeat', 'group', 'if', 'else'].includes(last.word))
       throw new PbError('E_INPUT', `"${line.trim()}" a colon goes after a phrase that finds something`, {
         possibleCause:
           'this may be because only a phrase that finds something can be the context of nested steps (in the "Orders" Table:)',
@@ -2631,7 +2617,8 @@ export function bindLine(line: string, engine: Engine): Plan {
   for (const a of allActions(actions)) inBrowserOf(a);
   saidOf(actions);
   // The text as typed, for writing an unchanged line back; the mode word in front is the plan's own.
-  const check = allActions(actions)[0]?.verb === 'assert';
+  const first = allActions(actions)[0];
+  const check = !!first && isCheck(first);
   const typed = (
     ifItFails ? line.trim().replace(/^(verify|try)\s+/, check ? 'ensure ' : '') : line.trim()
   ).replace(/\.$/, '');
@@ -2723,10 +2710,10 @@ function saidOf(x: unknown): void {
  */
 function browserOpeners(actions: StepAction[]): void {
   for (const a of actions) {
-    if (a.verb !== 'group' || !a.group) continue;
+    if (a.word !== 'group' || !a.group) continue;
     const head = a.group[0];
     const t = head?.target as Description | undefined;
-    if (head?.verb === 'context' && t && !('it' in t) && t.category === 'Browser' && t.text !== undefined) {
+    if (head?.word === 'in' && t && !('it' in t) && t.category === 'Browser' && t.text !== undefined) {
       a.group.shift();
       for (const x of allActions(a.group)) x.inBrowser ??= { name: t.text };
     }
@@ -2749,6 +2736,6 @@ function inBrowserOf(a: StepAction): void {
 
 export function allActions(actions: StepAction[]): StepAction[] {
   return actions.flatMap((a) =>
-    a.verb === 'group' ? allActions(a.group ?? []) : a.orElse ? [a, ...allActions([a.orElse])] : [a],
+    a.word === 'group' ? allActions(a.group ?? []) : a.orElse ? [a, ...allActions([a.orElse])] : [a],
   );
 }

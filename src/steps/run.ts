@@ -234,9 +234,15 @@ import {
 } from './triggers.ts';
 import type { TriggerItem, Triggers } from '../settings/index.ts';
 import {
+  actsOnElement,
   failureSlot,
+  isCheck,
+  isGesture,
   listOf,
+  movesOnPage,
   parseSentence,
+  typesText,
+  word,
   type StepAction,
   type Target,
   writeAction,
@@ -1645,7 +1651,7 @@ export async function itemsOf(
   if (lexed) return lexed;
   const plan = parseSentence(`get ${src}`);
   const a = plan.actions[0];
-  if (plan.actions.length !== 1 || a.verb !== 'get' || !a.get)
+  if (plan.actions.length !== 1 || !a.get)
     throw new PbError('E_INPUT', `cannot read what to repeat for: ${what}`, {
       possibleCause:
         'this may be because it is none of what repeat reads: a list ({{orders}}), a saved key (buyers), elements (the "Order" Rows), or what a get reads',
@@ -1879,7 +1885,7 @@ async function retakeHeld(loc: Locator, a: StepAction, ctx: RunCtx): Promise<voi
   if (!held) return;
   const to = (a as { to?: Target }).to;
   const drop =
-    a.verb === 'drag' && to && !('it' in to) ? await find(to, ctx).catch(() => undefined) : undefined;
+    a.word === 'drag' && to && !('it' in to) ? await find(to, ctx).catch(() => undefined) : undefined;
   await (drop?.first() ?? held.root)
     .locator(`pb=${JSON.stringify({ pinRetake: held.pin })}`)
     .count()
@@ -2146,7 +2152,7 @@ function urlMatcher(pattern: string): (url: string) => boolean {
 function armWait(a: StepAction, ctx: RunCtx): Promise<() => Promise<unknown>> {
   const page = ctx.page;
   const timeout = a.timeout ?? ctx.timeout ?? 30_000;
-  if (a.verb === 'download') {
+  if (a.download) {
     const p = page.waitForEvent('download', { timeout });
     p.catch(() => {});
     return Promise.resolve(async () => {
@@ -2265,18 +2271,25 @@ async function mousePoint(page: Page): Promise<{ x: number; y: number } | undefi
   return b ? { x: b.x + b.width / 2, y: b.y + b.height / 2 } : undefined;
 }
 
-/** Verbs that give input to an element (an inert one refuses them). */
-const INPUT_VERBS = new Set([
+/**
+ * The words that give input to an element, which an inert one refuses: pressing, typing, choosing
+ * and setting it. Moving over it, scrolling to it, dragging it and attaching to it are not refused.
+ */
+const INPUT_WORDS = new Set([
   'click',
-  'dblclick',
-  'rightclick',
+  'double-click',
+  'right-click',
+  'middle-click',
+  'shift-click',
+  'control-click',
+  'alt-click',
+  'meta-click',
+  'accept',
   'enter',
   'paste',
-  'overwrite',
+  'set',
   'clear',
   'select',
-  'check',
-  'uncheck',
   'press',
 ]);
 
@@ -2772,7 +2785,7 @@ async function runCheck(a: StepAction, ctx: RunCtx): Promise<void> {
             ? `"${a.subject}" is resolved`
             : `${unfilled.join(', ')} ${unfilled.length > 1 ? 'are' : 'is'} not filled`,
         );
-        if (softCheck(a.check)) softFail(err);
+        if (softCheck(a.word)) softFail(err);
         else throw err;
       }
       return;
@@ -3494,37 +3507,46 @@ function runsInApp(a: StepAction, ctx: RunCtx): boolean {
 
 /** Verbs a phrase can do inside a desktop app (anything else goes to the browser, or is an error). */
 function actsInApp(a: StepAction): boolean {
-  switch (a.verb) {
+  if (a.dialog) return true;
+  switch (a.word) {
     case 'click':
-    case 'dblclick':
-    case 'rightclick':
-    case 'hover':
-    case 'check':
-    case 'uncheck':
+    case 'middle-click':
+    case 'shift-click':
+    case 'control-click':
+    case 'alt-click':
+    case 'meta-click':
+    case 'accept':
+    case 'double-click':
+    case 'right-click':
+    case 'hover over':
     case 'clear':
     case 'enter':
     case 'paste':
-    case 'type':
-    case 'overwrite':
     case 'select':
     case 'press':
     case 'scroll':
+    case 'scroll up':
+    case 'scroll down':
+    case 'scroll left':
+    case 'scroll right':
     case 'drag':
-    case 'dialog':
-    case 'navigate':
-    case 'back':
-    case 'forward':
-    case 'reload':
-      return true;
-    case 'context':
+    case 'navigate to':
+    case 'go back':
+    case 'go forward':
+    case 'reload the page':
+      return !a.browserOp;
+    case 'set':
+      return !!a.target && a.saveAs === undefined && !a.browserOp && !a.clock;
+    case 'in':
       return !!a.target && !a.contexts;
-    case 'wait':
-      return !a.stepState;
-    case 'assert':
-      return a.expect !== 'compare';
+    case 'wait for':
+      return !a.stepState && !a.download && !a.net;
+    case 'ensure':
+    case 'verify':
+      return a.expect !== 'compare' && !a.kept;
     case 'save':
-      return !!a.target;
-    case 'switch':
+      return !!a.target && !a.passkey && !a.browserOp && !a.get;
+    case 'switch to':
     case 'close':
       return a.kind === 'tab';
     default:
@@ -3589,26 +3611,6 @@ async function runInApp(a: StepAction, app: App, ctx: RunCtx, state: DriverState
   }
 }
 
-/** Verbs that act on an element: their phrase gives back the element (a short reference). */
-const ELEMENT_VERBS = new Set([
-  'click',
-  'dblclick',
-  'rightclick',
-  'hover',
-  'enter',
-  'type',
-  'paste',
-  'overwrite',
-  'clear',
-  'select',
-  'check',
-  'uncheck',
-  'press',
-  'scroll',
-  'drag',
-  'attach',
-]);
-
 /**
  * Add a line to an error's message, and to its stack, which is what the test runner reports from
  * (Playwright reads the stack's first lines as the message).
@@ -3642,8 +3644,6 @@ function flagNetworkCause(e: Error, ctx: RunCtx): void {
 
 /** The text of a gesture (phrases joined by ->), kept on its first phrase. */
 const gestureText = new WeakMap<StepAction, string>();
-/** Verbs an arrow can join besides element actions: keys and typing with no element. */
-const GESTURE_VERBS = new Set(['press', 'type', 'wait', 'mouse']);
 
 function phraseText(a: StepAction): string {
   const g = gestureText.get(a);
@@ -3651,7 +3651,7 @@ function phraseText(a: StepAction): string {
   try {
     return writeAction(a);
   } catch {
-    return a.verb;
+    return a.word;
   }
 }
 
@@ -3761,7 +3761,7 @@ async function runPhraseHeld(a: StepAction, ctx: RunCtx, run: () => Promise<unkn
   const hookInfo = (extra: Partial<HookInfo>): HookInfo => ({
     moment: 'beforePhrase',
     kind: 'phrase',
-    verb: a.verb,
+    word: a.word,
     phrase: phraseText(a),
     sentence: ctx.sentence,
     ...(pos
@@ -3787,7 +3787,7 @@ async function runPhraseHeld(a: StepAction, ctx: RunCtx, run: () => Promise<unkn
     // After a step on an element, its keys are taken again where it is now.
     if (ctx.acted) await retakeHeld(ctx.acted, a, ctx);
     // A check that failed softly: the test carries on, so the page is kept as it is now.
-    if (a.verb === 'assert' && ctx.ti && outcome().soft > softBefore) {
+    if (isCheck(a) && ctx.ti && outcome().soft > softBefore) {
       const kept = await keepSoftCopy(ctx.ti, ctx.page);
       if (kept)
         recordEvent({
@@ -3806,7 +3806,7 @@ async function runPhraseHeld(a: StepAction, ctx: RunCtx, run: () => Promise<unkn
     await canvasTextHere(ctx.page);
   } catch (e) {
     // A failed check inside softly() (or a "softly" sentence) is recorded; the steps go on.
-    if (a.verb === 'assert' && isSoft()) {
+    if (isCheck(a) && isSoft()) {
       softFail(e as Error);
       // The test carries on: the page is kept as it is now, and any digging happens on that frame.
       const kept = await keepSoftCopy(ctx.ti, ctx.page);
@@ -3865,7 +3865,7 @@ async function runPhraseHeld(a: StepAction, ctx: RunCtx, run: () => Promise<unkn
           e,
           `PlayBlocks opened it by itself first (${openedNow.join('; ')}), and the step still failed`,
         );
-      if (ELEMENT_VERBS.has(a.verb) || a.verb === 'assert') await explainTimeout(e as Error, a, ctx);
+      if (actsOnElement(a) || isCheck(a)) await explainTimeout(e as Error, a, ctx);
       if (a.target && !('it' in a.target) && !listOf(a.target))
         noteFailedTarget(ctx.ti, writeTarget(a.target));
       setIt(undefined);
@@ -3894,9 +3894,9 @@ async function runPhraseHeld(a: StepAction, ctx: RunCtx, run: () => Promise<unkn
       throw e;
     }
   }
-  if (a.verb === 'assert' && status === 'passed') r = true;
+  if (isCheck(a) && status === 'passed') r = true;
   // The viewer after each page interaction, when the block asks for it (setting "viewer": steps).
-  if (currentSettings().viewer === 'steps' && ctx.ti && ctx.page && PAGE_VERBS.has(a.verb))
+  if (currentSettings().viewer === 'steps' && ctx.ti && ctx.page && movesOnPage(a))
     await attachStepViewer(ctx.ti, ctx.page, phraseText(a));
   // Hooks after the phrase: by default, a screenshot after each page interaction.
   await runHooks(
@@ -3913,7 +3913,7 @@ async function runPhraseHeld(a: StepAction, ctx: RunCtx, run: () => Promise<unkn
   );
   // Triggers whose condition holds now fire here, a safe point after the phrase.
   await fireTriggers('phrase', kit);
-  if (r === undefined && ELEMENT_VERBS.has(a.verb) && a.target && ctx.prev)
+  if (r === undefined && actsOnElement(a) && a.target && ctx.prev)
     r = { element: writeTarget(a.target), locator: String(ctx.prev) };
   setIt(r);
   const value = lightValue(r);
@@ -4019,16 +4019,16 @@ async function runChain(a: StepAction, ctx: RunCtx): Promise<void> {
   let seen: boolean[] = [];
   for (;;) {
     seen = [];
-    for (const item of ch.items) seen.push(await conditionHolds({ verb: 'if', ...item }, ctx));
+    for (const item of ch.items) seen.push(await conditionHolds({ word: word('if'), ...item }, ctx));
     const ok = ch.by === 'or' ? seen.some(Boolean) : seen.every(Boolean);
     if (ok) return;
     if (Date.now() >= end) break;
     await new Promise((r) => setTimeout(r, 100));
   }
-  const text = writeAction({ ...a, check: 'ensure' }).replace(/^ensure\s+/, '');
+  const text = writeAction({ ...a, word: word('ensure') }).replace(/^ensure\s+/, '');
   const failed = ch.items.filter((_x, i) => !seen[i]).length;
   const msg = `${text}: ${ch.by === 'or' ? 'none of them held' : `${failed} of ${ch.items.length} did not hold`} after ${timeout} ms`;
-  if (softCheck(a.check)) softFail(new PbError('E_ASSERT', msg));
+  if (softCheck(a.word)) softFail(new PbError('E_ASSERT', msg));
   else throw new PbError('E_ASSERT', msg);
 }
 
@@ -4045,19 +4045,22 @@ async function conditionHolds(a: StepAction, ctx: RunCtx): Promise<boolean> {
   if (a.negate) return !(await conditionHolds({ ...a, negate: false }, ctx));
   if (a.chain) {
     for (const item of a.chain.items) {
-      const h = await conditionHolds({ verb: 'if', ...item }, ctx);
+      const h = await conditionHolds({ word: word('if'), ...item }, ctx);
       if (a.chain.by === 'or' && h) return true;
       if (a.chain.by === 'and' && !h) return false;
     }
     return a.chain.by === 'and';
   }
   // `if A, or B`: the chain is the condition's truth. It does not have to pass the way an ensure does.
-  if (a.cond?.chain) return conditionHolds({ verb: 'if', chain: a.cond.chain }, ctx);
+  if (a.cond?.chain) return conditionHolds({ word: word('if'), chain: a.cond.chain }, ctx);
   // A lexicon check (`"A-1" is not blank`) is that check. It does not hold is false; a broken
   // check (an unknown state) is still an error.
   if (a.cond?.lex?.check) {
     try {
-      await runAction({ ...a.cond, check: 'ensure' }, { ...ctx, timeout: currentSettings().conditionLook });
+      await runAction(
+        { ...a.cond, word: word('ensure') },
+        { ...ctx, timeout: currentSettings().conditionLook },
+      );
       return true;
     } catch (e) {
       if (e instanceof PbError && e.code === 'E_ASSERT') return false;
@@ -4110,7 +4113,7 @@ async function conditionHolds(a: StepAction, ctx: RunCtx): Promise<boolean> {
     // A quick look, not a wait: the "condition look" setting (250 ms by default).
     // `it` after `then` is the condition's thing, so what the check found stays on this context.
     const look: RunCtx = { ...ctx, timeout: currentSettings().conditionLook };
-    await runCheck({ ...a.cond, check: 'ensure' }, look);
+    await runCheck({ ...a.cond, word: word('ensure') }, look);
     if (look.prev) ctx.prev = look.prev;
     return true;
   } catch (e) {
@@ -4125,7 +4128,7 @@ async function onlyIfHolds(a: StepAction, ctx: RunCtx): Promise<boolean> {
   const w = a.onlyIf!;
   if ((ONLY_IF_RULES as string[]).includes(w)) {
     // A save checks the value it is about to save (saveIt); anything else checks its own value.
-    if (a.verb === 'save') return true;
+    if (a.word === 'save') return true;
     return fitsRule(resolve(a.value ?? ''), w as Rule);
   }
   if (!a.target || 'it' in a.target)
@@ -4136,12 +4139,12 @@ async function onlyIfHolds(a: StepAction, ctx: RunCtx): Promise<boolean> {
   const not = w.startsWith('not ');
   const state = w.replace(/^not\s+/, '');
   const cond: StepAction = {
-    verb: 'assert',
+    word: word('ensure'),
     target: a.target,
     expect: state === 'present' ? 'exists' : state,
     ...(not ? { not: true } : {}),
   };
-  return conditionHolds({ verb: 'if', cond }, ctx);
+  return conditionHolds({ word: word('if'), cond }, ctx);
 }
 
 /** For a line ending `if …:` or `else …:`: whether a branch of that if was taken, by the scope its lines are in. */
@@ -4153,7 +4156,7 @@ const phrasePos = new WeakMap<StepAction, { index: number; count: number }>();
 async function runActions(actions: StepAction[], ctx: RunCtx): Promise<unknown> {
   applyUser(ctx);
   if (actions[0] && !phrasePos.has(actions[0])) {
-    const real = actions.filter((x) => x.verb !== 'if' && x.verb !== 'elseif' && x.verb !== 'else');
+    const real = actions.filter((x) => x.word !== 'if' && x.word !== 'else');
     for (const [i, x] of real.entries()) phrasePos.set(x, { index: i + 1, count: real.length });
   }
   let result: unknown;
@@ -4164,15 +4167,16 @@ async function runActions(actions: StepAction[], ctx: RunCtx): Promise<unknown> 
   let taken = false;
   for (let i = 0; i < actions.length; i++) {
     const a = actions[i];
-    if (a.verb === 'if' || a.verb === 'elseif' || a.verb === 'else') {
+    if (a.word === 'if' || a.word === 'else') {
+      const elseIf = a.word === 'else' && !!(a.cond || a.works || a.truth || a.chain);
       const t0 = Date.now();
       // A condition reads like any phrase, at the level in force for steps.
       const level = phraseLevel(a, ctx);
-      if (a.verb !== 'else') mayRun(`"${writeAction(a)}"`, level.needs, level.reach);
-      if (a.verb === 'if') {
+      if (a.word === 'if' || elseIf) mayRun(`"${writeAction(a)}"`, level.needs, level.reach);
+      if (a.word === 'if') {
         inIf = true;
         active = await conditionHolds(a, ctx);
-      } else if (a.verb === 'elseif') active = !taken && (await conditionHolds(a, ctx));
+      } else if (elseIf) active = !taken && (await conditionHolds(a, ctx));
       else active = !taken;
       taken ||= active;
       recordEvent({ type: 'condition', text: writeAction(a), holds: active });
@@ -4195,7 +4199,7 @@ async function runActions(actions: StepAction[], ctx: RunCtx): Promise<unknown> 
     ctx.skippedLast = false;
     // The grammar core: a group runs what an opener, a condition or a sentence covers;
     // its context ends with it. A mode word with a colon guards the group.
-    if (a.verb === 'group') {
+    if (a.word === 'group') {
       const inner: RunCtx = { ...ctx };
       const run = () => runActions(a.group ?? [], inner);
       if (a.wrap?.ifItFails) {
@@ -4247,7 +4251,7 @@ async function runActions(actions: StepAction[], ctx: RunCtx): Promise<unknown> 
     // "in every Row,...": the rest of the sentence runs once in each match; a
     // context matching several elements otherwise takes the first.
     const only =
-      a.verb !== 'context'
+      a.word !== 'in'
         ? undefined
         : a.contexts
           ? a.contexts.items.length === 1
@@ -4268,7 +4272,7 @@ async function runActions(actions: StepAction[], ctx: RunCtx): Promise<unknown> 
       );
       return result;
     }
-    if (a.verb === 'repeat') {
+    if (a.word === 'repeat') {
       // A loop covers the rest of the sentence, or the steps nested under its colon.
       const rest = actions.slice(i + 1);
       const nested = ctx.nested;
@@ -4303,16 +4307,12 @@ async function runActions(actions: StepAction[], ctx: RunCtx): Promise<unknown> 
     }
     // "click X, then wait for the download / the request to ...": start waiting before the click.
     const after = actions[i + 1];
-    if (
-      after &&
-      a.verb !== after.verb &&
-      (after.verb === 'download' || (after.verb === 'network' && after.net === 'await'))
-    )
+    if (after && !(a.download || a.net === 'await') && (after.download || after.net === 'await'))
       armed.set(after, armWait(after, ctx));
     // "click X and accept the Dialog" on a page: arm the page's handler before the click. In a
     // desktop app the dialog is a window in the app's tree, and the dialog phrase answers it there.
     const next = actions[i + 1];
-    if (next?.verb === 'dialog' && a.verb !== 'dialog' && !runsInApp(a, ctx)) {
+    if (next?.dialog && !a.dialog && !runsInApp(a, ctx)) {
       await pageForActor(next.actor ? next : a, ctx);
       if (ctx.session)
         ctx.session.armed = {
@@ -4323,13 +4323,13 @@ async function runActions(actions: StepAction[], ctx: RunCtx): Promise<unknown> 
       i++;
       continue;
     }
-    if (a.verb === 'return' && a.lex?.query) {
+    if (a.word === 'return' && a.lex?.query) {
       // return the Price: what the evaluator reads.
       const v = await runLexOperand(a.lex.query, ctx);
       setIt(v);
       return v;
     }
-    if (a.verb === 'return') {
+    if (a.word === 'return') {
       // return "x": the sentence stops here and hands back the value.
       await preResolve(a, ctx);
       const r = resolve(a.value ?? '');
@@ -4345,7 +4345,7 @@ async function runActions(actions: StepAction[], ctx: RunCtx): Promise<unknown> 
       let j = i;
       while (actions[j + 1]?.gesture) j++;
       const group = actions.slice(i, j + 1);
-      const odd = group.find((x) => !ELEMENT_VERBS.has(x.verb) && !GESTURE_VERBS.has(x.verb));
+      const odd = group.find((x) => !actsOnElement(x) && !isGesture(x));
       if (odd)
         throw new PbError('E_INPUT', `"${phraseText(odd)}" cannot be part of a gesture joined by ->`, {
           possibleCause:
@@ -4746,9 +4746,9 @@ async function nameFound(a: StepAction, ctx: RunCtx): Promise<void> {
     );
   const d = t as Description;
   // A context phrase made its thing the place the next phrases look in; anything else left it in prev.
-  const own = a.verb === 'context' ? (ctx.root as Locator) : (ctx.prev ?? (await find(d, ctx)));
+  const own = a.word === 'in' ? (ctx.root as Locator) : (ctx.prev ?? (await find(d, ctx)));
   const last = d.context[d.context.length - 1];
-  if (whole || !last || a.verb === 'context') {
+  if (whole || !last || a.word === 'in') {
     await namedStore(name, own, {
       what: writeTarget({ ...d, context: whole ? d.context : [] }),
       loc: own.first(),
@@ -4816,7 +4816,9 @@ function noteCoreOverrides(): void {
 }
 
 /** The verbs whose slot is a value to read, not an element to act on. */
-const VALUE_VERBS = new Set<StepAction['verb']>(['save', 'log', 'get', 'return']);
+/** The words whose value the evaluator reads (a save, a log at any level, a get, a return). */
+const readsValue = (a: StepAction): boolean =>
+  a.level !== undefined || a.word === 'save' || a.word === 'get' || a.word === 'return';
 
 /** What an evaluator operand reads to: one value, a list of values, the elements found, or a count. */
 async function runLexOperand(q: import('../lexicon/index.ts').Operand, ctx: RunCtx): Promise<unknown> {
@@ -4838,7 +4840,7 @@ async function runLex(a: StepAction, ctx: RunCtx): Promise<unknown> {
   const lx = a.lex!;
   const ev = lexEvaluator(ctx);
   const end = Date.now() + (ctx.timeout ?? currentSettings().waitTime ?? 5000);
-  if (a.verb === 'assert' && lx.check) {
+  if (isCheck(a) && lx.check) {
     let r = await ev.check(lx.check.subject, lx.check.claim);
     while (!r.pass && Date.now() < end) {
       await sleep(200);
@@ -4858,13 +4860,13 @@ async function runLex(a: StepAction, ctx: RunCtx): Promise<unknown> {
           }
         : undefined,
     );
-    if (softCheck(a.check)) {
+    if (softCheck(a.word)) {
       softFail(err);
       return false;
     }
     throw err;
   }
-  if (a.verb === 'drag' && lx.to) return runLexDrag(a, ctx, ev, end);
+  if (a.word === 'drag' && lx.to) return runLexDrag(a, ctx, ev, end);
   const q = lx.query!;
   let t = await ev.targets(q);
   // An action waits for its members to appear, as Playwright's actions do.
@@ -4959,8 +4961,7 @@ async function inHumanMode(a: StepAction, ctx: RunCtx): Promise<unknown> {
   const named = hood ?? underTheHood(a);
   if (named) warnIfDistrusted(named);
   const how = currentSettings().humanMode;
-  if (ctx.mode === 'full' || how === 'strict' || (!ELEMENT_VERBS.has(a.verb) && a.verb !== 'assert'))
-    return runAction(a, ctx);
+  if (ctx.mode === 'full' || how === 'strict' || (!actsOnElement(a) && !isCheck(a))) return runAction(a, ctx);
   if (how === 'full') {
     ctx.mode = 'full';
     try {
@@ -5043,7 +5044,7 @@ async function runTensedCheck(a: StepAction, ctx: RunCtx): Promise<void> {
     // What holds now held a moment ago too.
     if (!holds)
       holds = await testPlan(
-        [{ ...a, tense: undefined, within: undefined, not: false, check: 'ensure' }],
+        [{ ...a, tense: undefined, within: undefined, not: false, word: word('ensure') }],
         ctx,
         200,
       );
@@ -5055,7 +5056,7 @@ async function runTensedCheck(a: StepAction, ctx: RunCtx): Promise<void> {
       'E_ASSERT',
       `${said}: no${a.not ? ', it did' : ''} (looked back to ${new Date(since).toISOString().slice(11, 23)}; ${entries.length} change${entries.length === 1 ? '' : 's'} of that element seen)`,
     );
-    if (softCheck(a.check)) softFail(err);
+    if (softCheck(a.word)) softFail(err);
     else throw err;
   }
 }
@@ -5076,21 +5077,18 @@ async function fireTriggers(point: 'phrase' | 'step', kit: HookKit): Promise<voi
   });
 }
 
-const TEXT_VERBS = new Set(['enter', 'type', 'paste', 'overwrite', 'clear']);
-const PAGE_VERBS = new Set([...ELEMENT_VERBS, 'navigate', 'back', 'forward', 'reload', 'login']);
-
 /**
  * The joiner between two phrases: after a page interaction, the normal
  * joiner leaves a short pause for the page to react and may drop focus (by default after text
  * fields); the chained joiner (;) goes straight on and keeps focus. Both are settings.
  */
 async function betweenPhrases(a: StepAction, next: StepAction | undefined, ctx: RunCtx): Promise<void> {
-  if (!next || !ctx.page || !PAGE_VERBS.has(a.verb)) return;
+  if (!next || !ctx.page || !movesOnPage(a)) return;
   const st = currentSettings();
   const rule = next.chained ? st.focus.chained : st.focus.normal;
   if (typeof ctx.page.evaluate !== 'function') return;
   // Dropping focus is a script in the page: it needs the level page.
-  if (rule === 'any' || (rule === 'text' && TEXT_VERBS.has(a.verb))) {
+  if (rule === 'any' || (rule === 'text' && typesText(a))) {
     mayRun('dropping focus between phrases (the setting focus)', 'page', reachOf('steps'));
     await ctx.page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur?.()).catch(() => {});
   }
@@ -5117,10 +5115,10 @@ async function attachStepViewer(ti: TestInfo, page: Page, phrase: string): Promi
 /** What hooks around one phrase work with. */
 function phraseKit(a: StepAction, ctx: RunCtx): HookKit {
   const kinds = new Set<'page' | 'element' | 'check' | 'wait'>();
-  if (PAGE_VERBS.has(a.verb)) kinds.add('page');
-  if (ELEMENT_VERBS.has(a.verb)) kinds.add('element');
-  if (a.verb === 'assert') kinds.add('check');
-  if (a.verb === 'wait') kinds.add('wait');
+  if (movesOnPage(a)) kinds.add('page');
+  if (actsOnElement(a)) kinds.add('element');
+  if (isCheck(a)) kinds.add('check');
+  if (a.word === 'wait for' && !a.download && !a.net) kinds.add('wait');
   return {
     // The phrase may open the page (navigate, log in): read it when used.
     get page() {
@@ -5585,14 +5583,14 @@ async function dependingOn(a: StepAction, ctx: RunCtx): Promise<{ done: boolean;
   if (verbDepth > 0) return { done: false };
   const cat = t.category ? getCategory(t.category) : undefined;
   // A verb switched off in the profiles ("off") is done the usual way again.
-  const profileWay = profileSections().verbs[a.verb];
+  const profileWay = profileSections().verbs[a.word];
   const general = profileWay === 'off' ? undefined : profileWay;
-  const typeWay = cat?.verbs?.[a.verb];
+  const typeWay = cat?.verbs?.[a.word];
   const variants = (cat?.variants ?? []).map((v, i) => ({ v, i }));
   // A tag the type (or one of its variants) carries may do the verb its own way.
-  const tagged = (variant?: string) => (t.category ? tagWay(a.verb, t.category, variant) : undefined);
+  const tagged = (variant?: string) => (t.category ? tagWay(a.word, t.category, variant) : undefined);
   if (
-    !variants.some(({ v }) => v.verbs?.[a.verb]) &&
+    !variants.some(({ v }) => v.verbs?.[a.word]) &&
     !typeWay &&
     !general &&
     !tagged() &&
@@ -5602,7 +5600,7 @@ async function dependingOn(a: StepAction, ctx: RunCtx): Promise<{ done: boolean;
   const loc = await find(t, ctx);
   const root = ctx.root ?? ctx.page;
   let hit: { v: Variant; i: number } | undefined;
-  if (variants.some(({ v }) => v.verbs?.[a.verb]))
+  if (variants.some(({ v }) => v.verbs?.[a.word]))
     for (const x of variants) {
       if (x.v.when || x.v.unless) {
         const holds = (q: string) =>
@@ -5628,7 +5626,7 @@ async function dependingOn(a: StepAction, ctx: RunCtx): Promise<{ done: boolean;
   const usual = (w?: string) => !w || /^(usual|do the usual)$/i.test(w.trim());
   // A variant's "usual" hands back to the click in force: the type's, else the profile's, else the
   // built-in one.
-  const own = hit?.v.verbs?.[a.verb]?.trim();
+  const own = hit?.v.verbs?.[a.word]?.trim();
   // The variant's way, the type's, a tag's (the type's tags in order, a variant's added ones after),
   // then the profile's.
   const byTag = tagged(hit ? variantName(hit.v, hit.i) : undefined);
@@ -5653,14 +5651,14 @@ async function dependingOn(a: StepAction, ctx: RunCtx): Promise<{ done: boolean;
       recordEvent({
         type: 'log',
         level: 'info',
-        msg: `depending on: ${t.category} matched ${name}; ${a.verb} does the usual`,
+        msg: `depending on: ${t.category} matched ${name}; ${a.word} does the usual`,
       });
     return { done: false };
   }
   recordEvent({
     type: 'log',
     level: 'info',
-    msg: `depending on: ${t.category ?? 'the element'}${hit ? ` matched ${name}` : ''}; ${a.verb} runs "${way}" (from ${from})`,
+    msg: `depending on: ${t.category ?? 'the element'}${hit ? ` matched ${name}` : ''}; ${a.word} runs "${way}" (from ${from})`,
   });
   ctx.prev = loc.first();
   ownWay.add(a);
@@ -5795,7 +5793,8 @@ async function presentOrSay(loc: Locator, a: StepAction, ctx: RunCtx, timeout?: 
  * inside clicked. Then the step waits for the verb's state, and fails clearly when it never comes.
  */
 async function outcomeVerb(a: StepAction, ctx: RunCtx): Promise<unknown> {
-  const verb = a.verb;
+  // Dismissing a thing that is no Dialog closes it, as `close` does.
+  const verb = a.word === 'dismiss' ? 'close' : a.word;
   // What is opened may not be shown yet (a closed dialog). In human mode what is not shown is not
   // there, so it is opened by what a person uses (its type's open verb);
   // outside human mode it is looked for among the hidden too.
@@ -5832,7 +5831,7 @@ async function outcomeVerb(a: StepAction, ctx: RunCtx): Promise<unknown> {
   const opened = signs?.tag === 'DETAILS' ? signs.open : signs?.expanded === 'true';
   const disclosure = signs?.tag === 'DETAILS' || signs?.expanded === 'true' || signs?.expanded === 'false';
   // The state the word says it ends in (the grammar's own line for the verb).
-  const ends = verbRead(a.word ?? verb)?.ends;
+  const ends = verbRead(a.word)?.ends;
   let state = ends;
   if ((verb === 'expand' || verb === 'open') && disclosure) {
     if (!opened) await clickToggle();
@@ -5905,6 +5904,94 @@ function closeQuery(ctx: RunCtx) {
   );
 }
 
+/** `the "Checkout" Clip is alike`: the screen now against a picture kept before. */
+async function checkKept(a: StepAction): Promise<unknown> {
+  if (a.kept === 'Frozen Page')
+    return checkPage(text(a.value ?? ''), a.closeness !== undefined ? { closeness: a.closeness } : {});
+  const { checkClip } = await import('./clips.ts');
+  return checkClip(text(a.value ?? ''), a.closeness !== undefined ? { closeness: a.closeness } : {});
+}
+
+/** A log step only logs; at the error level it also fails the step with its message. */
+function logStep(a: StepAction): void {
+  const msg = text(a.value);
+  const level = a.level ?? 'info';
+  recordEvent({ type: 'log', level, msg });
+  if (level === 'error') throw new PbError('E_ASSERT', msg);
+  return;
+}
+
+/** The browser's properties and storage: set, saved, cleared. */
+async function browserStep(a: StepAction, ctx: RunCtx): Promise<unknown> {
+  const s = ctx.session ?? focusedBrowser(ctx.ti);
+  if (!s)
+    throw new PbError('E_STATE', 'no browser is open', {
+      possibleCause: 'this may be because no step has navigated to a page yet',
+    });
+  const site = a.site !== undefined ? text(a.site) : undefined;
+  if (a.browserOp === 'clear') return clearStored(s, a.store!);
+  if (a.browserOp === 'save') {
+    const v = await getStored(s, a.store!, text(a.prop!), site);
+    if (v === undefined) return undefined; // nothing found: nothing saved
+    saveIt(ctx, a, v);
+    return v;
+  }
+  if (a.store) {
+    const v = resolve(a.value ?? '');
+    await setStored(s, a.store, text(a.prop!), v, site);
+    return v;
+  }
+  await setBrowserProp(s, text(a.prop!), text(a.value ?? ''));
+  return text(a.value ?? '');
+}
+
+/**
+ * A dialog answered on its own (no phrase before it in the sentence to open it): the answer for a
+ * dialog that opens within the step's wait. A dialog the step before opened was already answered
+ * the moment it opened (a test answers dialogs at once): say so.
+ */
+async function dialogStep(a: StepAction, ctx: RunCtx): Promise<void> {
+  const timeout = ctx.timeout;
+  const s = ctx.session;
+  if (!s) throw new PbError('E_STATE', "dialogs need PlayBlocks' test (or usePage)");
+  const seen = s.dialogs ?? 0;
+  s.armed = { action: a.dialog!, text: a.value !== undefined ? text(a.value) : undefined };
+  const end = Date.now() + (timeout ?? currentSettings().waitTime ?? 5000);
+  while (s.armed && Date.now() < end) await sleep(100);
+  if (!s.armed) return;
+  s.armed = undefined;
+  throw new PbError('E_NOT_FOUND', `no dialog opened to ${a.dialog}`, {
+    possibleCause:
+      seen && s.lastDialogBy === 'default'
+        ? `a dialog opened earlier ("${s.lastDialog}") and was dismissed at once; write the step that opens it and the answer in one sentence: click the "Delete" Button, then ${a.dialog} the Dialog, or answer every dialog with a trigger on "page blocked"`
+        : 'this may be because nothing opened a dialog: the step that opens it goes before the answer, in the same sentence',
+  });
+}
+
+/** An end step: the test, this flow or a named block ends, passed, failed or soft-failed. */
+function endStep(a: StepAction): unknown {
+  const why = a.value !== undefined ? text(a.value) : '';
+  const value = a.returns !== undefined ? resolve(a.returns) : undefined;
+  const blocks = enclosingBlocks();
+  // "end this flow" outside any flow ends the test, the same as "end the test".
+  const target = a.endTarget === 'flow' && !blocks.inFlow ? 'test' : (a.endTarget ?? 'test');
+  if (target !== 'test') {
+    if (target !== 'flow' && !blocks.names.includes(target))
+      throw new PbError('E_NOT_FOUND', `this step is not inside a block named "${target}"`, {
+        candidates: blocks.names,
+        possibleCause: blocks.names.length
+          ? `the name may differ from the blocks around it: ${blocks.names.map((n) => `"${n}"`).join(', ')}`
+          : 'this may be because no block around this step has a name (only "this flow" and "the test" can be ended here)',
+      });
+    throw new EndSignal(target, a.outcome ?? 'pass', value, why, !!a.force);
+  }
+  if (a.noCleanup) skipCleanups();
+  if (a.outcome === 'fail') throw new PbError('E_ASSERT', why || 'the test failed on purpose');
+  if (a.outcome === 'soft') softFail(new Error(why || 'the test ended as soft failed'));
+  endTest(why);
+  return value;
+}
+
 async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
   // no and not with actions do nothing: the short no-action label.
   if (a.noAction) {
@@ -5924,13 +6011,13 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
     return runAction({ ...a, target: { it: true } }, { ...ctx, prev: got.found });
   }
   // A value read by the evaluator: what a save, a log, a get or a return reads.
-  if (a.lex?.query && !a.lex.check && VALUE_VERBS.has(a.verb)) {
+  if (a.lex?.query && !a.lex.check && readsValue(a)) {
     const v = await runLexOperand(a.lex.query, ctx);
-    if (a.verb === 'save') {
+    if (a.word === 'save') {
       setIt(v);
       return runAction({ ...a, lex: undefined, fromIt: true }, ctx);
     }
-    if (a.verb === 'log') {
+    if (a.level !== undefined) {
       const level = a.level ?? 'info';
       const msg = typeof v === 'string' ? v : JSON.stringify(v);
       recordEvent({ type: 'log', level, msg });
@@ -5953,17 +6040,18 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
     }
     // None of: a check holds when it holds for no item; an action cannot do "none".
     if (list.quantifier === 'none') {
-      if (a.verb !== 'assert')
-        throw new PbError('E_INPUT', `"none of (...)" goes with a check, not with ${a.verb}`, {
+      if (!isCheck(a))
+        throw new PbError('E_INPUT', `"none of (...)" goes with a check, not with ${a.word}`, {
           possibleCause:
             'this may be because "none of" is for checks (ensure none of (the "A" Link, the "B" Button) are visible); an action needs something to act on',
         });
       const passed: string[] = [];
       for (const t of list.items)
-        if (await testPlan([{ ...a, target: t, check: 'ensure' }], ctx, 300)) passed.push(writeTarget(t));
+        if (await testPlan([{ ...a, target: t, word: word('ensure') }], ctx, 300))
+          passed.push(writeTarget(t));
       if (passed.length) {
         const err = new PbError('E_ASSERT', `${writeAction(a)}: it holds for ${passed.join(', ')}`);
-        if (softCheck(a.check)) softFail(err);
+        if (softCheck(a.word)) softFail(err);
         else throw err;
       }
       return;
@@ -5972,20 +6060,21 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
     const n = list.items.length;
     const fail = () =>
       new PbError(
-        a.verb === 'assert' ? 'E_ASSERT' : 'E_NOT_FOUND',
+        isCheck(a) ? 'E_ASSERT' : 'E_NOT_FOUND',
         `none of the ${n} items passed: ${writeAction(a)}`,
       );
-    if (a.verb === 'assert') {
+    if (isCheck(a)) {
       try {
-        await Promise.any(list.items.map((t) => runCheck({ ...a, target: t, check: 'ensure' }, ctx)));
+        await Promise.any(list.items.map((t) => runCheck({ ...a, target: t, word: word('ensure') }, ctx)));
       } catch {
         throw fail();
       }
       return;
     }
     const locs = await Promise.all(list.items.map((t) => find(t, ctx)));
-    const state = a.verb === 'wait' && a.gone ? 'hidden' : 'visible';
-    const wait = a.verb === 'wait' ? (a.timeout ?? ctx.timeout) : ctx.timeout;
+    const waits = a.word === 'wait for';
+    const state = waits && a.gone ? 'hidden' : 'visible';
+    const wait = waits ? (a.timeout ?? ctx.timeout) : ctx.timeout;
     let first: number;
     try {
       first = await Promise.any(
@@ -5997,13 +6086,13 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
         ),
       );
     } catch (e) {
-      if (a.verb === 'wait' && a.orTime) {
+      if (waits && a.orTime) {
         setIt(false);
         return false;
       }
       throw Object.assign(fail(), { cause: e });
     }
-    if (a.verb === 'wait') {
+    if (waits) {
       ctx.prev = locs[first];
       return a.orTime ? true : undefined;
     }
@@ -6030,14 +6119,14 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
     const { inApp: _a, ...rest } = a;
     return runInApp(rest, app, ctx, newAppState());
   }
-  if (a.verb === 'context' && a.app) {
+  if (a.word === 'in' && a.app) {
     ctx.app = await findApp(ctx.ti, a.app, appOpts(ctx));
     ctx.appState = newAppState();
     return;
   }
   // `under the hood, …`: one phrase steps out of human mode and may use
   // the unrestricted query (an aria-label, a test id); it runs, and the log notes it.
-  if (a.verb === 'context' && a.hood) {
+  if (a.word === 'opener.hood') {
     if (ctx.mode === 'human')
       recordEvent({
         type: 'log',
@@ -6059,22 +6148,39 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
   }
   // A step that says where to go opens a browser when none is open:
   // it knows the destination. Any other step with no browser fails with a clear error.
-  if (!ctx.page && (a.verb === 'navigate' || a.verb === 'login')) {
+  if (!ctx.page && (a.word === 'navigate to' || a.word === 'log in')) {
     await openBrowser(ctx.ti, { step: data.scope.name, by: currentActor(ctx.ti, ctx.caller) });
     focusCtx(ctx);
   }
   if (
     !ctx.page &&
-    !['open', 'log', 'save', 'run', 'switch', 'call', 'return', 'end', 'forget', 'track'].includes(a.verb) &&
+    // Opening, logging, saving, running, switching, calling, returning, ending, forgetting and
+    // tracking need no page.
+    ![
+      'open',
+      'save',
+      'insert',
+      'run',
+      'run test',
+      'run flow',
+      'switch to',
+      'call',
+      'return',
+      'forget',
+      'track',
+    ].includes(a.word) &&
+    a.level === undefined &&
+    a.outcome === undefined &&
+    !(a.word === 'set' && a.saveAs !== undefined) &&
     // A plain wait for some time needs no page.
-    !(a.verb === 'wait' && a.ms !== undefined && !a.target && !a.loading) &&
-    !(a.verb === 'get' && !a.get?.from?.target) &&
+    !(a.word === 'wait for' && a.ms !== undefined && !a.target && !a.loading) &&
+    !(a.get && !a.get.from?.target) &&
     // Waiting on a step's status needs no page.
-    !(a.verb === 'wait' && a.stepState) &&
+    !(a.word === 'wait for' && a.stepState) &&
     // A value check compares two values; it needs no page.
-    !(a.verb === 'assert' && a.expect === 'compare') &&
+    !(isCheck(a) && a.expect === 'compare') &&
     // Closing a desktop app needs no browser either.
-    !(a.verb === 'close' && a.kind === 'app')
+    !(a.word === 'close' && a.kind === 'app')
   )
     throw new PbError('E_STATE', 'there is no browser to act in', {
       possibleCause:
@@ -6090,8 +6196,21 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
   const page = ctx.page;
   const timeout = ctx.timeout;
   const human = mode === 'human';
-  switch (a.verb) {
-    case 'navigate': {
+  // The words whose object says what they do: the mouse, the network, the Clock, passkeys, a
+  // download, a kept picture, the Browser's storage, a Dialog, an end, a log.
+  if (a.mouse) return runMouse(a, ctx);
+  if (a.download) return (armed.get(a) ?? armWait(a, ctx)).then((f) => f());
+  if (a.net) return runNetwork(a, ctx);
+  if (a.clock) return runClock(a, ctx);
+  if (a.passkey) return runPasskey(a, ctx);
+  if (a.kept) return checkKept(a);
+  if (a.browserOp) return browserStep(a, ctx);
+  if (a.dialog) return dialogStep(a, ctx);
+  if (a.outcome) return endStep(a);
+  if (a.level !== undefined) return logStep(a);
+  if (a.get) return runGet(a, ctx);
+  switch (a.word) {
+    case 'navigate to': {
       if (!a.place) {
         await page.goto(textOut(a.value, 'navigated to'));
         return;
@@ -6101,7 +6220,7 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
       if (a.place === 'app') await noteAppVersion(text(a.value), { ...p.def, url: p.url }, page, ctx.ti);
       return;
     }
-    case 'login': {
+    case 'log in': {
       // Logging in is ordinary steps: the app's login sentences, run with the
       // current user's information ({{user.credentials.user}}) and the app's ({{app.url}}).
       const name = text(a.value);
@@ -6142,21 +6261,13 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
         unresolved: currentSettings().unresolved,
       });
     }
-    case 'log': {
-      // A log step only logs; at the error level it also fails the step with its message.
-      const msg = text(a.value);
-      const level = a.level ?? 'info';
-      recordEvent({ type: 'log', level, msg });
-      if (level === 'error') throw new PbError('E_ASSERT', msg);
-      return;
-    }
-    case 'back':
+    case 'go back':
       await page.goBack();
       return;
-    case 'forward':
+    case 'go forward':
       await page.goForward();
       return;
-    case 'reload':
+    case 'reload the page':
       await page.reload();
       return;
     case 'open':
@@ -6188,36 +6299,9 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
         });
         return;
       }
-    case 'clip': {
-      const { checkClip } = await import('./clips.ts');
-      return checkClip(text(a.value ?? ''), a.closeness !== undefined ? { closeness: a.closeness } : {});
-    }
-    case 'frozen':
-      return checkPage(text(a.value ?? ''), a.closeness !== undefined ? { closeness: a.closeness } : {});
-    case 'browser': {
-      // The browser's properties and storage.
-      const s = ctx.session ?? focusedBrowser(ctx.ti);
-      if (!s)
-        throw new PbError('E_STATE', 'no browser is open', {
-          possibleCause: 'this may be because no step has navigated to a page yet',
-        });
-      const site = a.site !== undefined ? text(a.site) : undefined;
-      if (a.browserOp === 'clear') return clearStored(s, a.store!);
-      if (a.browserOp === 'save') {
-        const v = await getStored(s, a.store!, text(a.prop!), site);
-        if (v === undefined) return undefined; // nothing found: nothing saved
-        saveIt(ctx, a, v);
-        return v;
-      }
-      if (a.store) {
-        const v = resolve(a.value ?? '');
-        await setStored(s, a.store, text(a.prop!), v, site);
-        return v;
-      }
-      await setBrowserProp(s, text(a.prop!), text(a.value ?? ''));
-      return text(a.value ?? '');
-    }
-    case 'run': {
+    case 'run':
+    case 'run test':
+    case 'run flow': {
       // Run and come back: a flow by name, or a named sentence. A flow gets an explicit map of
       // named values; nothing else.
       const key = text(a.value);
@@ -6341,7 +6425,7 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
         candidates: [...flowNames(), ...namedSentences.keys()].slice(0, 20),
       });
     }
-    case 'context': {
+    case 'in': {
       if (a.contexts) {
         await applyContexts(a.contexts, ctx);
         return;
@@ -6366,26 +6450,7 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
       await applyContexts({ by: 'and', items: [a] }, ctx);
       return;
     }
-    case 'dialog': {
-      // On its own (no phrase before it in the sentence to open it): the answer for a dialog that
-      // opens within the step's wait. A dialog the step before opened was
-      // already answered the moment it opened (a test answers dialogs at once): say so.
-      const s = ctx.session;
-      if (!s) throw new PbError('E_STATE', "dialogs need PlayBlocks' test (or usePage)");
-      const seen = s.dialogs ?? 0;
-      s.armed = { action: a.dialog!, text: a.value !== undefined ? text(a.value) : undefined };
-      const end = Date.now() + (timeout ?? currentSettings().waitTime ?? 5000);
-      while (s.armed && Date.now() < end) await sleep(100);
-      if (!s.armed) return;
-      s.armed = undefined;
-      throw new PbError('E_NOT_FOUND', `no dialog opened to ${a.dialog}`, {
-        possibleCause:
-          seen && s.lastDialogBy === 'default'
-            ? `a dialog opened earlier ("${s.lastDialog}") and was dismissed at once; write the step that opens it and the answer in one sentence: click the "Delete" Button, then ${a.dialog} the Dialog, or answer every dialog with a trigger on "page blocked"`
-            : 'this may be because nothing opened a dialog: the step that opens it goes before the answer, in the same sentence',
-      });
-    }
-    case 'switch':
+    case 'switch to':
       if (a.kind === 'app') {
         const app = await findApp(ctx.ti, a.app ?? { name: text(a.value) }, {
           ...appOpts(ctx),
@@ -6444,7 +6509,8 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
     case 'minimize':
     case 'maximize':
       return outcomeVerb(a, ctx);
-    case 'close': {
+    case 'close':
+    case 'dismiss': {
       if (a.kind === 'element') return outcomeVerb(a, ctx);
       if (a.kind === 'browser') {
         await closeBrowser(ctx.ti);
@@ -6470,7 +6536,7 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
       ctx.root = undefined;
       return;
     }
-    case 'wait':
+    case 'wait for':
       if (a.stepState) return waitForState(text(a.value), a.stepState, a.timeout ?? timeout ?? 30_000);
       if (a.ms !== undefined)
         return page ? page.waitForTimeout(a.ms) : new Promise((r) => setTimeout(r, a.ms));
@@ -6519,6 +6585,10 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
       }
       return;
     case 'scroll':
+    case 'scroll up':
+    case 'scroll down':
+    case 'scroll left':
+    case 'scroll right':
       if (!a.target) {
         const by = (a.direction === 'up' || a.direction === 'left' ? -1 : 1) * (a.amount ?? 600);
         if (a.direction === 'left' || a.direction === 'right') await page.mouse.wheel(by, 0);
@@ -6533,7 +6603,8 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
         return;
       }
       break;
-    case 'type': {
+    case 'enter': {
+      if (a.target) break;
       // enter "x" with no target: into the target the context gives (in the
       // "Notes" Text Area, enter "hello"), else into the Active Element, what has focus now.
       const root = ctx.root as Locator | undefined;
@@ -6555,8 +6626,9 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
       else await page.keyboard.insertText(textOut(a.value, 'typed'));
       return;
     }
-    case 'assert':
-      if (softCheck(a.check)) {
+    case 'ensure':
+    case 'verify':
+      if (softCheck(a.word)) {
         // A verify fails softly: recorded, and the steps go on (its diagnosis uses the copy).
         try {
           return await runCheck(a, ctx);
@@ -6574,32 +6646,6 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
         }
       }
       return runCheck(a, ctx);
-    case 'mouse':
-      return runMouse(a, ctx);
-    case 'network':
-      return runNetwork(a, ctx);
-    case 'end': {
-      const why = a.value !== undefined ? text(a.value) : '';
-      const value = a.returns !== undefined ? resolve(a.returns) : undefined;
-      const blocks = enclosingBlocks();
-      // "end this flow" outside any flow ends the test, the same as "end the test".
-      const target = a.endTarget === 'flow' && !blocks.inFlow ? 'test' : (a.endTarget ?? 'test');
-      if (target !== 'test') {
-        if (target !== 'flow' && !blocks.names.includes(target))
-          throw new PbError('E_NOT_FOUND', `this step is not inside a block named "${target}"`, {
-            candidates: blocks.names,
-            possibleCause: blocks.names.length
-              ? `the name may differ from the blocks around it: ${blocks.names.map((n) => `"${n}"`).join(', ')}`
-              : 'this may be because no block around this step has a name (only "this flow" and "the test" can be ended here)',
-          });
-        throw new EndSignal(target, a.outcome ?? 'pass', value, why, !!a.force);
-      }
-      if (a.noCleanup) skipCleanups();
-      if (a.outcome === 'fail') throw new PbError('E_ASSERT', why || 'the test failed on purpose');
-      if (a.outcome === 'soft') softFail(new Error(why || 'the test ended as soft failed'));
-      endTest(why);
-      return value;
-    }
     case 'forget':
       for (const n of a.values ?? []) data.forget(text(n));
       return;
@@ -6608,13 +6654,7 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
       track(text(a.trackKind ?? ''), String(v), a.trackRole, info()?.title);
       return;
     }
-    case 'clock':
-      return runClock(a, ctx);
-    case 'passkey':
-      return runPasskey(a, ctx);
-    case 'download':
-      return (armed.get(a) ?? armWait(a, ctx)).then((f) => f());
-    case 'screenshot': {
+    case 'take a screenshot': {
       // Always taken, whatever the hooks say: it was asked for.
       if (a.target) {
         const caption = a.value !== undefined ? text(a.value) : writeTarget(a.target);
@@ -6633,6 +6673,8 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
     case 'get':
       return runGet(a, ctx);
     case 'save':
+    case 'insert':
+    case 'set':
       if (a.fromIt) {
         // save as "x": the full result of the phrase just before.
         const v = currentIt();
@@ -6677,7 +6719,7 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
   // Auto-scroll off: acting on something out of view fails.
   if (
     currentSettings().autoScroll === false &&
-    (INPUT_VERBS.has(a.verb) || a.verb === 'hover') &&
+    (INPUT_WORDS.has(a.word) || a.word === 'hover over') &&
     a.target &&
     !('it' in a.target) &&
     !isStandIn(loc) &&
@@ -6690,7 +6732,7 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
   ctx.prev = loc;
   ctx.acted = loc;
   // Full mode may act on what a person cannot see, never silently.
-  if (ctx.mode === 'full' && INPUT_VERBS.has(a.verb) && !('it' in a.target!)) {
+  if (ctx.mode === 'full' && INPUT_WORDS.has(a.word) && !('it' in a.target!)) {
     let shown = true;
     try {
       shown = await loc.first().isVisible();
@@ -6701,12 +6743,12 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
       recordEvent({
         type: 'log',
         level: 'warn',
-        msg: `full mode: ${a.verb} on ${writeTarget(a.target!)}, which a person cannot see`,
+        msg: `full mode: ${a.word} on ${writeTarget(a.target!)}, which a person cannot see`,
       });
   }
   // Inert content is seen but takes no input: say so at once in human mode,
   // instead of a click waiting out its time-out.
-  if (ctx.mode === 'human' && INPUT_VERBS.has(a.verb) && !('it' in a.target!)) {
+  if (ctx.mode === 'human' && INPUT_WORDS.has(a.word) && !('it' in a.target!)) {
     // Stand-ins (closed roots, canvas text) refuse evaluate, even to look it up: treat as not inert.
     let inert = false;
     let faded = 1;
@@ -6744,7 +6786,7 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
     if (faded < currentSettings().visibility.opacity)
       throw new PbError(
         'E_STATE',
-        `${writeTarget(a.target!)} is transparent (opacity ${Math.round(faded * 1000) / 1000}): a person cannot see it to ${a.verb} it`,
+        `${writeTarget(a.target!)} is transparent (opacity ${Math.round(faded * 1000) / 1000}): a person cannot see it to ${a.word} it`,
         {
           possibleCause:
             'this may be because it is still fading in, or it is hidden on purpose (full mode acts on hidden elements)',
@@ -6753,7 +6795,7 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
     if (inert)
       throw new PbError(
         'E_STATE',
-        `${writeTarget(a.target!)} is visible but not interactive (inert): a person cannot ${a.verb} it`,
+        `${writeTarget(a.target!)} is visible but not interactive (inert): a person cannot ${a.word} it`,
         {
           possibleCause:
             'this may be because the page has not made it active yet; an open dialog often makes the rest inert until it closes',
@@ -6763,8 +6805,14 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
   // Inside a screen block, the element is checked against (or recorded for) the screen's picture.
   if (inScreen() && !('it' in a.target!)) await screenElement(writeTarget(a.target!), loc);
   const act = async (l: Locator): Promise<unknown> => {
-    switch (a.verb) {
+    switch (a.word) {
       case 'click':
+      case 'middle-click':
+      case 'shift-click':
+      case 'control-click':
+      case 'alt-click':
+      case 'meta-click':
+      case 'accept':
         if (a.modifiers?.length || a.button)
           return l.click({
             timeout,
@@ -6776,11 +6824,11 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
         // Where the mouse ends up, for a mouse path that starts here.
         mouseAt.set(page, l);
         return;
-      case 'dblclick':
+      case 'double-click':
         return l.dblclick({ timeout });
-      case 'rightclick':
+      case 'right-click':
         return l.click({ button: 'right', timeout });
-      case 'hover': {
+      case 'hover over': {
         const path = pathOf(a);
         const at = turns(path) && mouseAt.has(page) ? await centreOf(l, timeout) : undefined;
         if (turns(path) && at && (await mousePoint(page))) {
@@ -6823,7 +6871,7 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
         await l.click({ timeout });
         await l.press('End');
         return l.page().keyboard.insertText(text(a.value));
-      case 'overwrite':
+      case 'set':
         {
           // `set … to`: the thing ends holding exactly that value; each kind
           // of element reaches it its own way.
@@ -6874,10 +6922,6 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
         }
         return;
       }
-      case 'check':
-        return l.check({ timeout, force: !human });
-      case 'uncheck':
-        return l.uncheck({ timeout, force: !human });
       case 'press':
         // Focus the element, then the keys (holds included) go to it.
         await l.focus({ timeout });
@@ -6887,6 +6931,10 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
         }
         return;
       case 'scroll':
+      case 'scroll up':
+      case 'scroll down':
+      case 'scroll left':
+      case 'scroll right':
         if (human) {
           for (
             let k = 0;
@@ -6964,13 +7012,13 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
         return v;
       }
     }
-    throw new PbError('E_INPUT', `unknown action "${a.verb}"`);
+    throw new PbError('E_INPUT', `"${a.word}" has no way to run here`);
   };
   const t = a.target as Target;
   if (!('it' in t) && isMany(t as Description)) {
     const d = t as Description;
     if (d.quantity === 'no')
-      throw new PbError('E_INPUT', `"no ${d.category ?? 'elements'}" goes with a check, not with ${a.verb}`, {
+      throw new PbError('E_INPUT', `"no ${d.category ?? 'elements'}" goes with a check, not with ${a.word}`, {
         possibleCause:
           'this may be because "no" is for checks (ensure no Buttons are visible); an action needs something to act on',
       });
@@ -6988,7 +7036,7 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
     // every / all with nothing to act on is an error, as with "repeat for every" (the same word
     // means the same thing).
     if (d.every && n === 0)
-      throw new PbError('E_NOT_FOUND', `${writeTarget(d)}: there is nothing to ${a.verb}`, {
+      throw new PbError('E_NOT_FOUND', `${writeTarget(d)}: there is nothing to ${a.word}`, {
         possibleCause: `this may be because a plural needs at least one (any ${categoryWord(d.category ?? '')?.singular ?? 'element'} acts on one if there is one, and on none without failing)`,
       });
     // A plural means more than one, as in plain English.
@@ -7014,7 +7062,13 @@ async function runQuantifiedCheck(a: StepAction, ctx: RunCtx): Promise<void> {
     n = await loc.count();
     ok = 0;
     for (let i = 0; i < n; i++)
-      if (await testPlan([{ ...a, target: { it: true }, check: 'ensure' }], { ...ctx, prev: loc.nth(i) }, 50))
+      if (
+        await testPlan(
+          [{ ...a, target: { it: true }, word: word('ensure') }],
+          { ...ctx, prev: loc.nth(i) },
+          50,
+        )
+      )
         ok++;
     // every needs something to check: a page that has not drawn its checkboxes yet must not pass
     // "every Checkbox is checked" (the one tally rule, tally.ts).
@@ -7023,19 +7077,19 @@ async function runQuantifiedCheck(a: StepAction, ctx: RunCtx): Promise<void> {
     if (Date.now() > end) break;
     await new Promise((r) => setTimeout(r, 200));
   }
-  const word = categoryWord(d.category ?? '')?.singular ?? 'element';
+  const kind = categoryWord(d.category ?? '')?.singular ?? 'element';
   const err = new PbError(
     'E_ASSERT',
     d.every && n === 0
-      ? `${writeAction(a)}: no ${word} was found, and every needs at least one`
+      ? `${writeAction(a)}: no ${kind} was found, and every needs at least one`
       : `${writeAction(a)}: it holds for ${ok} of ${n} ${d.category ?? 'elements'}`,
     d.every && n === 0
       ? {
-          possibleCause: `this may be because the check needs at least one; when none is fine, the check is what must not be there (ensure no ${word} is not ...)`,
+          possibleCause: `this may be because the check needs at least one; when none is fine, the check is what must not be there (ensure no ${kind} is not ...)`,
         }
       : undefined,
   );
-  if (softCheck(a.check)) softFail(err);
+  if (softCheck(a.word)) softFail(err);
   else throw err;
 }
 
@@ -7076,18 +7130,18 @@ async function testPlan(
   allowActions = false,
 ): Promise<boolean> {
   for (const a of actions) {
-    if (a.verb !== 'assert' && a.verb !== 'context' && !allowActions)
+    if (!isCheck(a) && a.word !== 'in' && !allowActions)
       throw new PbError(
         'E_INPUT',
         'pb.test() takes check sentences only, for example: the "Error" Text is visible',
       );
     try {
       await pageForActor(a, ctx);
-      if (a.verb !== 'assert') {
+      if (!isCheck(a)) {
         await runAction(a, ctx);
         continue;
       }
-      await runCheck({ ...a, check: 'ensure' }, { ...ctx, timeout: ctx.timeout ?? timeout });
+      await runCheck({ ...a, word: word('ensure') }, { ...ctx, timeout: ctx.timeout ?? timeout });
     } catch (e) {
       if (e instanceof PbError && (e.code === 'E_INPUT' || e.code === 'E_UNSUPPORTED')) throw e;
       return false;
@@ -7359,7 +7413,7 @@ export async function pb(
             let r: unknown;
             // A loop ending the sentence with a colon runs the nested steps on each pass.
             const lastAction = allActions(plan.actions).at(-1);
-            const loopBody = !!then && !!plan.colon && lastAction?.verb === 'repeat';
+            const loopBody = !!then && !!plan.colon && lastAction?.word === 'repeat';
             if (loopBody) ctx.nested = () => then!(undefined);
             try {
               r = await runActions(plan.actions, ctx);
@@ -7403,10 +7457,16 @@ export async function pb(
             await fireTriggers('step', stepKit);
             // A condition ending with a colon (`if X:`, `else if X:`, `else:`): the nested steps run
             // only on its branch; the line after a taken branch skips its else.
-            const branch = then && plan.colon ? lastAction?.verb : undefined;
+            const branch =
+              then && plan.colon && lastAction
+                ? lastAction.word === 'else' &&
+                  (lastAction.cond || lastAction.works || lastAction.truth || lastAction.chain)
+                  ? 'else if'
+                  : lastAction.word
+                : undefined;
             // A colon after a phrase an inline if guards: the nested steps run when that phrase did.
             let skipNested = !!(plan.colonGuard && ctx.skippedLast);
-            if (branch === 'if' || branch === 'elseif' || branch === 'else') {
+            if (branch === 'if' || branch === 'else if' || branch === 'else') {
               const parentScope = data.scope.parent ?? data.scope;
               const before = ifTaken.get(parentScope);
               const open = branch === 'if' ? true : before === false;

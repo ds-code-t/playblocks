@@ -55,7 +55,7 @@ test('hover gives the short line and a click fills Block info, with each word ex
         short: 'step: click (pb_line)',
         name: 'step',
         type: 'pb_line',
-        actions: [{ verb: 'click', help: 'Clicks it.' }],
+        actions: [{ word: 'click', help: 'Clicks it.' }],
         styles: '',
         text: 'click the "Save" Button',
       }),

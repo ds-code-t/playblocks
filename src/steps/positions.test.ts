@@ -20,30 +20,21 @@ test('next is the thing after it; previous is the last one before it', () => {
 });
 
 test('next and previous tabs are positions from the current tab', () => {
-  assert.deepEqual(plan('switch to the next Tab'), [
-    { verb: 'switch', word: 'switch to', kind: 'tab', tab: 'next' },
-  ]);
-  assert.deepEqual(plan('switch to the previous Tab'), [
-    { verb: 'switch', word: 'switch to', kind: 'tab', tab: 'previous' },
-  ]);
-  assert.deepEqual(plan('switch to the new Tab'), [
-    { verb: 'switch', word: 'switch to', kind: 'tab', tab: 'new' },
-  ]);
+  assert.deepEqual(plan('switch to the next Tab'), [{ word: 'switch to', kind: 'tab', tab: 'next' }]);
+  assert.deepEqual(plan('switch to the previous Tab'), [{ word: 'switch to', kind: 'tab', tab: 'previous' }]);
+  assert.deepEqual(plan('switch to the new Tab'), [{ word: 'switch to', kind: 'tab', tab: 'new' }]);
 });
 
 test('a dialog step answers now; a Dialog has no position', () => {
   assert.deepEqual(plan('click the "Delete" Button, then accept the Dialog')[1], {
-    verb: 'dialog',
     word: 'accept',
     dialog: 'accept',
     now: true,
   });
   assert.deepEqual(plan('answer "Ava" to the Dialog'), [
-    { verb: 'dialog', word: 'answer', dialog: 'accept', value: 'Ava', now: true },
+    { word: 'answer', dialog: 'accept', value: 'Ava', now: true },
   ]);
-  assert.deepEqual(plan('dismiss the Dialog'), [
-    { verb: 'dialog', word: 'dismiss', dialog: 'dismiss', now: true },
-  ]);
+  assert.deepEqual(plan('dismiss the Dialog'), [{ word: 'dismiss', dialog: 'dismiss', now: true }]);
   for (const line of [
     'accept the next Dialog',
     'dismiss the previous Dialog',

@@ -1845,7 +1845,7 @@
     async (b) => {
       const [plan] = await call('parse', { sentence: b.sentence_() }).catch(() => [{ actions: [] }]);
       const items = plan.actions
-        .filter((a) => a.verb === 'get')
+        .filter((a) => a.get)
         .flatMap((a) => a.get.items)
         .filter((x) => 'match' in x && x.pattern);
       if (!items.length) return status('This step has no typed pattern to add', true);
@@ -2599,7 +2599,7 @@
     ['pb_line'],
     async (b) => {
       const [plan] = await call('parse', { sentence: b.sentence_() }).catch(() => [{ actions: [] }]);
-      const run = plan.actions.find((a) => a.verb === 'run');
+      const run = plan.actions.find((a) => a.word.split(' ')[0] === 'run');
       if (!run) return status('This step does not run a flow', true);
       const [g] = await call('flows.map');
       const node = g.nodes.find((n) => n.label === run.value && n.file);
@@ -3359,7 +3359,7 @@
           const run = window.pbBlocks.fromModel(ws, {
             kind: 'step',
             sentence: r.run,
-            phrase: { actions: [{ verb: 'run', value: st.name }], raw: { phrases: [r.run], joins: [] } },
+            phrase: { actions: [{ word: 'run', value: st.name }], raw: { phrases: [r.run], joins: [] } },
           });
           first.dispose(false);
           if (prev) prev.connect(run.previousConnection);
@@ -3636,7 +3636,7 @@
     );
     for (const acts of plans)
       for (const a of acts)
-        if (a.verb === 'save' && a.saveAs) {
+        if (a.saveAs) {
           if (a.saveHow?.constant) known.constants.add(a.saveAs);
           if (a.saveHow?.secret) known.secrets.add(a.saveAs);
         }
@@ -3661,10 +3661,9 @@
       const fixed = new Set();
       let later = '';
       for (const a of acts[k]) {
-        if (a.verb === 'open' && a.kind === 'browser') {
+        if (a.word === 'open' && a.kind === 'browser') {
           for (const [n, v] of a.props ?? []) if (fixedProp(n)) fixed.add(n).add(v);
-        } else if (a.verb === 'browser' && a.browserOp === 'set' && fixedProp(a.prop))
-          later = fixedProp(a.prop).name;
+        } else if (a.browserOp === 'set' && fixedProp(a.prop)) later = fixedProp(a.prop).name;
       }
       for (const v of line.getDescendants(false).filter((x) => x.type === 'sb_value'))
         v.setFixed_?.(fixed.has(v.text_));
@@ -4992,7 +4991,7 @@
       const b = s.block;
       if (b.type === 'pb_call' || b.type === 'pb_run') return openRunPanel(b.getFieldValue('NAME'));
       const [plan] = await call('parse', { sentence: b.sentence_() });
-      const run = plan.actions.find((a) => a.verb === 'run');
+      const run = plan.actions.find((a) => a.word.split(' ')[0] === 'run');
       if (run) return openRunPanel(run.value);
     },
     weight: 5,
@@ -5812,8 +5811,6 @@
   /** The grammar as data for the blocks and their menus (read again when what the menus offer changes). */
   const loadSchema = () =>
     call('phrases.schema').then(([sc]) => {
-      // One help map for the blocks' info icons: each action's help, from the grammar.
-      sc.help = Object.fromEntries((sc.verbs || []).map((v) => [v.verb, v.help || '']));
       window.pbSchema = sc;
       // A source the project registered reads as one in its references (the pills' reader).
       for (const x of sc.sources ?? []) window.pbRef?.addSource(x);

@@ -36,7 +36,6 @@ const same = (a: unknown, b: unknown) => {
 test('a step is read by the grammar and bound into the plan the runner runs', () => {
   same(plan('click the "Save" Button'), [
     {
-      verb: 'click',
       word: 'click',
       target: { exact: true, states: [], context: [], category: 'Button', text: 'Save' },
     },
@@ -81,8 +80,8 @@ test("a project's grammar file adds its own words, and a verb means what its bin
     /cannot read "dance with the "Buy" Button": `dance with` has no meaning in this profile/,
   );
   // A binder gives the verb its meaning.
-  defineBinder('dance with', () => ({ verb: 'click', target: { it: true } }));
-  assert.equal(bindLine('dance with the "Buy" Button', stepEngine(dir)).actions[0].verb, 'click');
+  defineBinder('dance with', () => ({ target: { it: true } }));
+  assert.equal(bindLine('dance with the "Buy" Button', stepEngine(dir)).actions[0].word, 'dance with');
   // An unknown name is a type of its own (the fallback `Custom *`).
   const [o] = bindLine('click the Order Card', stepEngine(dir)).actions;
   assert.equal(o.target && 'category' in o.target ? o.target.category : undefined, 'Order Card');
@@ -90,9 +89,7 @@ test("a project's grammar file adds its own words, and a verb means what its bin
 
 test('the Root Context is the desktop: switching to it leaves every app', () => {
   for (const { step } of [{ step: 'switch to the Root Context' }])
-    assert.deepEqual(plan(step), [
-      { verb: 'switch', word: 'switch to', kind: 'app', app: { desktop: true } },
-    ]);
+    assert.deepEqual(plan(step), [{ word: 'switch to', kind: 'app', app: { desktop: true } }]);
 });
 
 test('an element named in an app says which app: the runner looks there', () => {

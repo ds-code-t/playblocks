@@ -10,21 +10,13 @@ test('playblocks parse', async () => {
     cwd: process.cwd(),
     env: {},
   });
-  assert.equal((env.items![0] as { actions: { verb: string }[] }).actions[0].verb, 'click');
+  assert.equal((env.items![0] as { actions: { word: string }[] }).actions[0].word, 'click');
 });
 
 // The sentence forms whose own example does not come back as the same plan: the binder refuses it, the
 // writer throws, or the line it writes reads as another plan (open items, Bugs). The list only
 // shrinks: a form that comes back whole fails here.
-const ROUND_TRIP_GAPS = [
-  'step.define',
-  'actor.self',
-  'endopts',
-  'check.bare',
-  'of.base',
-  'of.quant.act',
-  'of.number',
-];
+const ROUND_TRIP_GAPS = ['actor.self', 'endopts', 'check.bare', 'of.base', 'of.quant.act', 'of.number'];
 
 test("round trip: the line written from each sentence form's example reads as the same plan, and writes the same", () => {
   const gaps: string[] = [];
@@ -54,17 +46,7 @@ test('quoted values keep backslashes that do not escape a quote', () => {
   assert.equal(b.value, 'a\\nb');
 });
 
-test("every action is explained by a word of the registry, and every one of PlayBlocks' $ functions has help", async () => {
-  const { schema } = await import('./grammar.ts');
-  const { stepEngine } = await import('./core.ts');
+test("every one of PlayBlocks' $ functions has help", async () => {
   const { FUNCTION_HELP, queryFunctionNames } = await import('../template/index.ts');
-  const keys = stepEngine()
-    .defs.words.filter((w) => w.about)
-    .map((w) => w.key.toLowerCase());
-  for (const v of schema().verbs)
-    assert.ok(
-      v.words.some((w) => keys.some((k) => w.toLowerCase() === k || w.toLowerCase().startsWith(`${k} `))),
-      `no word of the registry explains ${v.verb} (${v.words.join(', ')})`,
-    );
   for (const f of queryFunctionNames()) assert.ok(FUNCTION_HELP[f], `no help for $${f}`);
 });

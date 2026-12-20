@@ -446,7 +446,7 @@ test('the table block writes its save place where the grammar reads it, for ever
     assert.equal(line, `save "{{table}}"${place ? ` ${place}` : ''} as "users"`);
     const [save, ...more] = parseSentence(line).actions;
     assert.deepEqual(
-      [save.verb, save.value, save.saveAs, more.length],
+      [save.word, save.value, save.saveAs, more.length],
       ['save', '{{table}}', 'users', 0],
       line,
     );

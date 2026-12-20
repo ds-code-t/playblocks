@@ -101,7 +101,7 @@ const readStep = (sentence: string, _reach?: boolean) => parseSentence(sentence)
  */
 export function groupShown(actions: StepAction[]): { lines: string[]; joins: string[] } {
   const only = actions.length === 1 ? actions[0] : undefined;
-  const members = only?.verb === 'group' ? only.group : undefined;
+  const members = only?.word === 'group' ? only.group : undefined;
   if (!members?.length) return { lines: [], joins: [] };
   const lines: string[] = [];
   for (const member of members) {
@@ -150,7 +150,7 @@ function annotateSteps(model: SpecModel): void {
       // line is outlined and says so (CS 27).
       const flat = (as: StepAction[]): StepAction[] =>
         as.flatMap((a) =>
-          a.verb === 'group' ? flat(a.group ?? []) : a.cond ? [a, a.cond as StepAction] : [a],
+          a.word === 'group' ? flat(a.group ?? []) : a.cond ? [a, a.cond as StepAction] : [a],
         );
       const hood = [...new Set(flat(p.actions).map(underTheHood).filter(Boolean))];
       if (hood.length) b.hood = hood.join('; ');
@@ -1259,7 +1259,7 @@ function flowMap(cwd: string): { nodes: MapNode[]; edges: { from: string; to: st
           return;
         }
         for (const a of plan.actions) {
-          if (a.verb !== 'run' || a.value === undefined) continue;
+          if (!['run', 'run test', 'run flow'].includes(a.word) || a.value === undefined) continue;
           const dynamic = hasReference(a.value);
           const id = dynamic ? `t:${a.value}` : `c:${a.value}`;
           if (!nodes.has(id)) nodes.set(id, { id, label: a.value, kind: dynamic ? 'target' : 'flow' });

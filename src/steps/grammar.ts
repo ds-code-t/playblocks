@@ -2,9 +2,8 @@
 // plan: actions (what runs), phrases (rows for the editor), and the raw text of each phrase and
 // joiner (so an unedited sentence is written back exactly as it was typed).
 //
-// The schema (VERBS, CHECKS, keyword lists) is data: the parser reads its words from it, the
-// writer writes its canonical words, and the Workbench builds its dropdowns from it, so the
-// blocks can only offer what the parser reads.
+// The grammar (the backbone) reads every line; the binder makes the plan; this file holds the
+// plan's shape and writes a plan back in the grammar's wording.
 import { BROWSER_PROPS } from './browserprops.ts';
 import {
   type Description,
@@ -14,6 +13,7 @@ import {
   useThingReader,
 } from '../element-types/index.ts';
 import { PbError } from '../registry/index.ts';
+import { TEMPLATES, WORDS } from '../backbone/index.ts';
 import { isReference, referenceEnd, references } from '../template/index.ts';
 import type { KeysBySystem, MousePath } from '../driver/index.ts';
 import type { Tense } from './tense.ts';
@@ -28,65 +28,72 @@ import {
   writeLoopHead,
 } from '../lexicon/index.ts';
 
-type Verb =
-  | 'whenever'
-  | 'navigate'
-  | 'back'
-  | 'forward'
-  | 'reload'
-  | 'click'
-  | 'dblclick'
-  | 'rightclick'
-  | 'hover'
-  | 'enter'
-  | 'paste'
-  | 'type'
-  | 'overwrite'
-  | 'clear'
-  | 'select'
-  | 'check'
-  | 'uncheck'
-  | 'press'
-  | 'scroll'
-  | 'drag'
-  | 'attach'
-  | 'wait'
-  | 'switch'
-  | 'close'
-  // Outcome verbs: each type says how; each has its state.
-  | 'expand'
-  | 'collapse'
-  | 'minimize'
-  | 'maximize'
-  | 'dialog'
-  | 'context'
-  | 'open'
-  | 'run'
-  | 'assert'
-  | 'save'
-  | 'login'
-  | 'log'
-  | 'return'
-  | 'get'
-  | 'call'
-  | 'screenshot'
-  | 'mouse'
-  | 'network'
-  | 'clock'
-  | 'passkey'
-  | 'browser'
-  | 'frozen'
-  | 'clip'
-  | 'download'
-  | 'end'
-  | 'forget'
-  | 'track'
-  | 'if'
-  | 'elseif'
-  | 'else'
-  | 'repeat'
-  /** Actions that run as one: what an opener or a condition covers. */
-  | 'group';
+/** The mark of a word key the grammar has: only `word` and the binder give one. */
+declare const grammarWord: unique symbol;
+
+/**
+ * What an action of the plan is, by the grammar's own name: the key of the word that made it (a
+ * verb such as `double-click`, `ensure` or `verify` for a check, `if`, `in` for a context), or,
+ * where no word opens it, the template that did (`else`, `repeat`, `opener.hood`,
+ * `step.whenever`, `step.define`), or `group`, the one name the plan adds: actions run as one (what
+ * parentheses, a mode word with a colon or an opener cover). The runner has no names of its own.
+ */
+type Word = string & { readonly [grammarWord]: true };
+
+const shippedKeys = new Set<string>(['group']);
+
+/**
+ * A word of the shipped grammar by its key, for code that names one (a binder, the runner). A key
+ * the shipped grammar lacks fails at once, so no name of the runner's own can stand in a plan.
+ */
+export function word(key: string): Word {
+  if (shippedKeys.size === 1)
+    for (const k of [...WORDS.map((w) => w.key), ...TEMPLATES.map((t) => t.id)]) shippedKeys.add(k);
+  if (!shippedKeys.has(key))
+    throw new PbError(
+      'E_INTERNAL',
+      `"${key}" is no word of the grammar: a plan names its actions by the grammar's words`,
+    );
+  return key as Word;
+}
+
+/** A check: an action its mode word made (`ensure`, `verify`). */
+export const isCheck = (a: { word: Word }): boolean => a.word === 'ensure' || a.word === 'verify';
+
+/** The shipped grammar's verbs by key: what each word is tagged, needs and gives back. */
+const VERB_DEFS = new Map(WORDS.filter((w) => w.kind === 'verb').map((w) => [w.key, w]));
+const givesShape = (a: StepAction): string | undefined =>
+  (VERB_DEFS.get(a.word)?.gives as { shape?: string } | undefined)?.shape;
+
+/**
+ * An action on an element of the page: its word gives the element back and ends in no state of
+ * its own (an outcome verb's type says how it is done). A set of a saved name, the Clock or the
+ * Browser's storage is no action on an element.
+ */
+export const actsOnElement = (a: StepAction): boolean =>
+  givesShape(a) === 'the element' &&
+  !VERB_DEFS.get(a.word)?.ends &&
+  !a.browserOp &&
+  !a.clock &&
+  !(a.word === 'set' && a.saveAs !== undefined);
+
+/** An action that moves the page: one on an element, or one whose word gives back the address. */
+export const movesOnPage = (a: StepAction): boolean => actsOnElement(a) || givesShape(a) === 'the address';
+
+/** An action that types into a field (its word needs a thing that takes typing, or sets a thing). */
+export const typesText = (a: StepAction): boolean =>
+  actsOnElement(a) &&
+  (JSON.stringify(VERB_DEFS.get(a.word)?.needs ?? '').includes('typeable') || a.word === 'set');
+
+/** What an arrow can join besides an action on an element: keys, typing at the focus, a wait, the mouse. */
+export const isGesture = (a: StepAction): boolean =>
+  a.word === 'press' ||
+  (a.word === 'enter' && !a.target) ||
+  (a.word === 'wait for' && !a.download && !a.net) ||
+  !!a.mouse;
+
+/** The key of the word a reading holds, as the binder takes it from the line (the project's own verbs too). */
+export const wordRead = (key: string): Word => key as Word;
 
 export type Target = Description | { it: true };
 
@@ -175,13 +182,11 @@ export interface WheneverRow {
 }
 
 export interface StepAction {
-  verb: Verb;
   /**
-   * The verb as the grammar read it, by its key (`dismiss`, `set`), on every action a verb of the
-   * line made. `verb` says how the runner does the step; what the word needs of the thing it acts
-   * on (its tag) is asked of this word.
+   * The word that made this action, by its key in the grammar (`dismiss`, `set`, `ensure`, `if`):
+   * what it does is that word's, and what the word needs of the thing it acts on is asked of it.
    */
-  word?: string;
+  word: Word;
   /** The actor doing this phrase ("I" or a registered actor name), when the phrase names one. */
   actor?: string;
   target?: Target;
@@ -228,6 +233,8 @@ export interface StepAction {
   props?: [string, string][];
   /** has exactly the options (...): the same options, in the same order (default: at least these, any order). */
   exactOptions?: boolean;
+  /** A picture kept before that the check compares the screen with (`the "Checkout" Clip is alike`). */
+  kept?: 'Clip' | 'Frozen Page';
   /** check the frozen page "Receipt" [at least 70% alike]: closeness from 0 to 1. */
   closeness?: number;
   /** A value compared with each of a list: 5 is greater than (6, 5, or 4). */
@@ -236,8 +243,6 @@ export interface StepAction {
   truth?: 'true' | 'false' | 'value' | 'novalue' | 'resolved';
   /** Several options (select "a", "b" from ...). */
   values?: string[];
-  /** ensure = hard check, verify = soft check. */
-  check?: 'ensure' | 'verify';
   /**
    * What is checked: a state (visible, hidden, enabled, disabled, checked, unchecked, focused,
    * expanded, collapsed, required, selected, editable, read-only, empty), exists, contains, text,
@@ -436,6 +441,8 @@ export interface StepAction {
   stepState?: 'finished' | 'running' | 'passed' | 'failed';
   /** wait for loading to finish */
   loading?: boolean;
+  /** wait for the Download: the next file the page downloads, saved with the run. */
+  download?: boolean;
   /** switch to: new, previous, or a titled Tab/Window (in target). */
   tab?: 'new' | 'next' | 'previous';
   /** What switch/close acts on. */
@@ -577,314 +584,6 @@ export function withFailureSlot(typed: string, written: string): string {
 
 // ---------- the schema ----------
 
-type SlotType =
-  | 'element'
-  | 'text'
-  | 'url'
-  | 'keys'
-  | 'file'
-  | 'option'
-  | 'number'
-  | 'duration'
-  | 'name'
-  | 'app';
-
-interface VerbSig {
-  verb: Verb;
-  /** Accepted words; the first is canonical. */
-  words: string[];
-  /** Slots in order, as written by the canonical form; joiners are fixed words. */
-  slots: ({ slot: SlotType; name: string; optional?: boolean } | { joiner: string })[];
-  /** Drivers that can run it. */
-  drivers: ('browser' | 'desktop')[];
-  example: string;
-}
-
-/** Every action form the grammar reads, in the order the editor lists them. */
-export const VERBS: VerbSig[] = [
-  {
-    verb: 'navigate',
-    words: ['navigate to'],
-    slots: [{ slot: 'url', name: 'value' }],
-    drivers: ['browser'],
-    example: 'navigate to "https://example.com"',
-  },
-  {
-    verb: 'login',
-    words: ['log in to'],
-    slots: [{ slot: 'text', name: 'value' }],
-    drivers: ['browser'],
-    example: 'log in to the "CRM" App',
-  },
-  {
-    verb: 'log',
-    words: ['log'],
-    slots: [{ slot: 'text', name: 'value' }],
-    drivers: ['browser', 'desktop'],
-    example: 'log "Order created"',
-  },
-  {
-    verb: 'mouse',
-    words: ['press the mouse on', 'release the mouse', 'move the mouse'],
-    slots: [{ slot: 'element', name: 'target' }],
-    drivers: ['browser'],
-    example: 'press the mouse on the "Handle" Button',
-  },
-  {
-    verb: 'screenshot',
-    words: ['take a screenshot'],
-    slots: [{ joiner: 'as' }, { slot: 'text', name: 'value' }],
-    drivers: ['browser', 'desktop'],
-    example: 'take a screenshot as "Cart before checkout"',
-  },
-  {
-    verb: 'screenshot',
-    words: ['take a screenshot of'],
-    slots: [{ slot: 'element', name: 'target' }, { joiner: 'as' }, { slot: 'text', name: 'value' }],
-    drivers: ['browser'],
-    example: 'take a screenshot of the "Total" Section as "The total"',
-  },
-  {
-    verb: 'call',
-    words: ['call'],
-    slots: [{ slot: 'text', name: 'value' }],
-    drivers: ['browser', 'desktop'],
-    example: 'call the "Create order" Service',
-  },
-  {
-    verb: 'get',
-    words: ['get'],
-    slots: [{ slot: 'text', name: 'value' }],
-    drivers: ['browser', 'desktop'],
-    example: 'get "caseId" matching "CASE-\\\\d+" from "{{email.body}}"',
-  },
-  {
-    verb: 'return',
-    words: ['return'],
-    slots: [{ slot: 'text', name: 'value' }],
-    drivers: ['browser', 'desktop'],
-    example: 'return "{{order.id}}"',
-  },
-  { verb: 'back', words: ['go back'], slots: [], drivers: ['browser'], example: 'go back' },
-  { verb: 'forward', words: ['go forward'], slots: [], drivers: ['browser'], example: 'go forward' },
-  {
-    verb: 'reload',
-    words: ['reload the page'],
-    slots: [],
-    drivers: ['browser'],
-    example: 'reload the page',
-  },
-  {
-    verb: 'click',
-    words: ['click'],
-    slots: [{ slot: 'element', name: 'target' }],
-    drivers: ['browser', 'desktop'],
-    example: 'click the "Save" Button',
-  },
-  {
-    verb: 'dblclick',
-    words: ['double-click'],
-    slots: [{ slot: 'element', name: 'target' }],
-    drivers: ['browser', 'desktop'],
-    example: 'double click the "Row 1" Cell',
-  },
-  {
-    verb: 'rightclick',
-    words: ['right-click'],
-    slots: [{ slot: 'element', name: 'target' }],
-    drivers: ['browser', 'desktop'],
-    example: 'right click the "File" Link',
-  },
-  {
-    verb: 'hover',
-    words: ['hover over'],
-    slots: [{ slot: 'element', name: 'target' }],
-    drivers: ['browser', 'desktop'],
-    example: 'hover over the "Menu" Button',
-  },
-  {
-    verb: 'enter',
-    words: ['enter'],
-    slots: [{ slot: 'text', name: 'value' }, { joiner: 'into' }, { slot: 'element', name: 'target' }],
-    drivers: ['browser', 'desktop'],
-    example: 'enter "text" into the "Name" Textbox',
-  },
-  {
-    verb: 'paste',
-    words: ['paste'],
-    slots: [{ slot: 'text', name: 'value' }, { joiner: 'into' }, { slot: 'element', name: 'target' }],
-    drivers: ['browser', 'desktop'],
-    example: 'paste "a long text" into the "Notes" Textbox',
-  },
-  {
-    // enter with no target: the context's target, else the Active Element.
-    verb: 'type',
-    words: ['enter'],
-    slots: [{ slot: 'text', name: 'value' }],
-    drivers: ['browser', 'desktop'],
-    example: 'enter "hello"',
-  },
-  {
-    verb: 'overwrite',
-    words: ['set'],
-    slots: [{ slot: 'element', name: 'target' }, { joiner: 'with' }, { slot: 'text', name: 'value' }],
-    drivers: ['browser', 'desktop'],
-    example: 'set the "Name" Textbox to "text"',
-  },
-  {
-    verb: 'clear',
-    words: ['clear'],
-    slots: [{ slot: 'element', name: 'target' }],
-    drivers: ['browser', 'desktop'],
-    example: 'clear the "Name" Textbox',
-  },
-  {
-    verb: 'select',
-    words: ['select'],
-    slots: [{ slot: 'option', name: 'value' }, { joiner: 'from' }, { slot: 'element', name: 'target' }],
-    drivers: ['browser', 'desktop'],
-    example: 'select "Large" from the "Size" Dropdown',
-  },
-  {
-    verb: 'press',
-    words: ['press'],
-    slots: [
-      { slot: 'keys', name: 'value' },
-      { joiner: 'on' },
-      { slot: 'element', name: 'target', optional: true },
-      { slot: 'number', name: 'times', optional: true },
-    ],
-    drivers: ['browser', 'desktop'],
-    example: 'press "Enter"',
-  },
-  {
-    verb: 'scroll',
-    words: ['scroll'],
-    slots: [{ joiner: 'down|up' }, { joiner: 'by' }, { slot: 'number', name: 'amount', optional: true }],
-    drivers: ['browser', 'desktop'],
-    example: 'scroll down by 600',
-  },
-  {
-    verb: 'scroll',
-    words: ['scroll to', 'scroll'],
-    slots: [{ slot: 'element', name: 'target' }],
-    drivers: ['browser', 'desktop'],
-    example: 'scroll to the "Footer" Heading',
-  },
-  {
-    verb: 'drag',
-    words: ['drag'],
-    slots: [{ slot: 'element', name: 'target' }, { joiner: 'to' }, { slot: 'element', name: 'to' }],
-    drivers: ['browser', 'desktop'],
-    example: 'drag the "Card 1" Item to the "Done" Region',
-  },
-  {
-    verb: 'attach',
-    words: ['attach'],
-    slots: [{ slot: 'file', name: 'value' }, { joiner: 'to' }, { slot: 'element', name: 'target' }],
-    drivers: ['browser'],
-    example: 'attach "file.pdf" to the "Upload" File Upload',
-  },
-  {
-    verb: 'wait',
-    words: ['wait for'],
-    slots: [{ slot: 'duration', name: 'ms' }],
-    drivers: ['browser', 'desktop'],
-    example: 'wait for 2 seconds',
-  },
-  {
-    verb: 'wait',
-    words: ['wait for'],
-    slots: [{ slot: 'element', name: 'target' }],
-    drivers: ['browser', 'desktop'],
-    example: 'wait for the "Saved" Text',
-  },
-  {
-    verb: 'switch',
-    words: ['switch to'],
-    slots: [{ slot: 'element', name: 'target' }],
-    drivers: ['browser', 'desktop'],
-    example: 'switch to the new Tab',
-  },
-  {
-    verb: 'close',
-    words: ['close'],
-    slots: [{ slot: 'element', name: 'target' }],
-    drivers: ['browser', 'desktop'],
-    example: 'close the Tab',
-  },
-  ...(['expand', 'collapse', 'minimize', 'maximize'] as const).map((v) => ({
-    verb: v,
-    words: [v],
-    slots: [{ slot: 'element' as const, name: 'target' as const }],
-    drivers: ['browser', 'desktop'] as ('browser' | 'desktop')[],
-    example: `${v} the "${v === 'minimize' || v === 'maximize' ? 'Chat' : 'Details'}" ${v === 'minimize' || v === 'maximize' ? 'Window' : 'Section'}`,
-  })),
-  {
-    verb: 'dialog',
-    words: ['accept', 'dismiss'],
-    slots: [{ joiner: 'the Dialog' }],
-    drivers: ['browser', 'desktop'],
-    example: 'accept the Dialog',
-  },
-  {
-    verb: 'open',
-    words: ['open the'],
-    slots: [{ slot: 'app', name: 'value' }, { joiner: 'App' }],
-    drivers: ['desktop'],
-    example: 'open the "Notepad" App',
-  },
-  {
-    verb: 'clip',
-    words: ['ensure'],
-    slots: [{ slot: 'text', name: 'value' }],
-    drivers: ['browser'],
-    example: 'ensure the "Checkout" Clip likeness is at least 80',
-  },
-  {
-    verb: 'frozen',
-    words: ['ensure'],
-    slots: [{ slot: 'text', name: 'value' }],
-    drivers: ['browser'],
-    example: 'ensure the "Receipt" Frozen Page likeness is at least 70',
-  },
-  {
-    verb: 'browser',
-    words: ["save the browser's", "clear the browser's"],
-    slots: [{ slot: 'text', name: 'prop' }, { joiner: 'to' }, { slot: 'text', name: 'value' }],
-    drivers: ['browser'],
-    example: 'set the browser\'s "Screen size" to "375x812"',
-  },
-  {
-    verb: 'context',
-    words: ['in', 'not in', 'below', 'above', 'near'],
-    slots: [{ slot: 'element', name: 'target' }],
-    drivers: ['browser', 'desktop'],
-    example: 'in the "Orders" Table, click the 2nd "View" Link',
-  },
-  {
-    verb: 'run',
-    words: ['run'],
-    slots: [{ slot: 'name', name: 'value' }],
-    drivers: ['browser', 'desktop'],
-    example: 'run "checkout.payByCard"',
-  },
-  {
-    verb: 'assert',
-    words: ['ensure', 'verify'],
-    slots: [{ slot: 'element', name: 'check' }],
-    drivers: ['browser', 'desktop'],
-    example: 'ensure the "Save" Button is visible',
-  },
-  {
-    verb: 'save',
-    words: ['save'],
-    slots: [{ slot: 'element', name: 'target' }, { joiner: 'as' }, { slot: 'name', name: 'saveAs' }],
-    drivers: ['browser', 'desktop'],
-    example: 'save the "Total" Text as "total"',
-  },
-];
-
 /** The comparing words and the runner's code for each. */
 export const OP_OF_WORD: Record<string, CheckOp> = {
   equals: 'equals',
@@ -908,7 +607,7 @@ export function registerActorName(name: string, key: string = name.toLowerCase()
   const n = name.trim();
   if (!/^[A-Z][\w-]*(?: [A-Z][\w-]*)*$/.test(n))
     throw new PbError('E_INPUT', `actor names are capitalized words: "${name}"`);
-  const clash = VERBS.some((v) => v.words.some((w) => w.toLowerCase() === n.toLowerCase()));
+  const clash = WORDS.some((w) => w.kind === 'verb' && w.key.toLowerCase() === n.toLowerCase());
   if (clash || ['then', 'and', 'the', 'it', 'i', 'user'].includes(n.toLowerCase()))
     throw new PbError('E_INPUT', `actor name "${n}" is a sentence keyword`);
   actors.set(n.toLowerCase(), key);
@@ -924,14 +623,9 @@ export function actorKey(name: string): string | undefined {
   return actors.get(name.toLowerCase());
 }
 
+/** The first word of every verb of the shipped grammar: what may follow `verify` or `try` in front of an action. */
 const VERB_WORDS = new Set(
-  VERBS.flatMap((v) => v.words.map((w) => w.split(' ')[0].toLowerCase())).concat([
-    'end',
-    'fail',
-    'go',
-    'upload',
-    'track',
-  ]),
+  WORDS.filter((w) => w.kind === 'verb').map((w) => w.key.split(' ')[0].toLowerCase()),
 );
 
 /**
@@ -1218,7 +912,7 @@ function checkTextPlain(a: StepAction, adv?: string): string {
  */
 export function underTheHood(a: StepAction): string | undefined {
   if (a.expect === 'attribute') return `the ${a.attr} attribute`;
-  if (a.verb === 'context' && a.hood) return 'what a person cannot see (an exception to human mode)';
+  if (a.hood) return 'what a person cannot see (an exception to human mode)';
   const ts: Target[] = [];
   if (a.target) ts.push(a.target);
   if (a.to) ts.push(a.to);
@@ -1260,8 +954,8 @@ export function writeAction(a: StepAction): string {
     return `${writeAction({ ...a, repeatTimes: undefined })} ${/^\d+$/.test(n) ? n : V(n)} times`;
   }
   if (a.lex) {
-    if (a.verb === 'assert') return `${a.check ?? 'ensure'} ${a.lex.text}`;
-    if (a.verb === 'drag' && a.lex.to) return `drag ${a.lex.text} to ${lexWriteOperand(a.lex.to)}`;
+    if (isCheck(a)) return `${a.word} ${a.lex.text}`;
+    if (a.word === 'drag' && a.lex.to) return `drag ${a.lex.text} to ${lexWriteOperand(a.lex.to)}`;
     const head = writeAction({ ...a, lex: undefined, noAction: undefined });
     return head.replace(/\bit$|\bit(?=\s)/, a.lex.text);
   }
@@ -1283,13 +977,29 @@ export function writeAction(a: StepAction): string {
     return `${path} ${writeAction(rest)}`;
   }
   const body = ((): string => {
-    switch (a.verb) {
+    // The words whose object says what they do (a Clock, a Dialog, a request, the Browser's storage).
+    if (a.net) return networkText(a);
+    if (a.clock) return clockText(a);
+    if (a.passkey) return passkeyText(a);
+    if (a.browserOp) return browserText(a);
+    if (a.dialog)
+      return `${a.word === 'answer' ? `answer ${V(a.value)} to` : a.dialog} the ${a.now ? '' : 'next '}Dialog`;
+    if (a.mouse) {
+      if (a.mouse === 'down') return `press the mouse on ${T(a.target)}`;
+      if (a.mouse === 'up') return `release the mouse${a.target ? ` on ${T(a.target)}` : ''}`;
+      return a.by ? `move the mouse by ${a.by.x}, ${a.by.y}` : `move the mouse to ${T(a.target)}`;
+    }
+    if (a.outcome) return endText(a);
+    if (a.kept)
+      return `${a.word} the ${V(a.value)} ${a.kept}${a.closeness !== undefined ? ` likeness is at least ${Math.round(a.closeness * 100)}` : ' is alike'}`;
+    if (a.download) return 'wait for the Download';
+    switch (a.word) {
       // A whenever line from its row: as read when unchanged, written again from its fields when edited.
-      case 'whenever':
+      case 'step.whenever':
         return a.whenever ? writeWhenever(a.whenever) : '';
       case 'group':
         return (a.group ?? []).map((x) => writeAction(x)).join(', ');
-      case 'screenshot':
+      case 'take a screenshot':
         return `take a screenshot${a.target ? ` of ${writeTarget(a.target)}${a.around !== undefined ? ` reaching ${a.around} pixels around it` : ''}` : ''}${a.value !== undefined ? ` as ${V(a.value)}` : ''}`;
       case 'repeat':
         return a.loop
@@ -1302,140 +1012,70 @@ export function writeAction(a: StepAction): string {
             });
       case 'if':
         return `if ${conditionText(a)}`;
-      case 'elseif':
-        return `else if ${conditionText(a)}`;
       case 'else':
-        return 'else';
-      case 'navigate':
+        return a.cond || a.works || a.truth || a.chain ? `else if ${conditionText(a)}` : 'else';
+      case 'navigate to':
         return a.place
           ? `navigate to the ${V(a.value)} ${a.place === 'app' ? 'App' : 'Page'}`
           : `navigate to ${V(a.value)}`;
-      case 'login':
+      case 'log in':
         return a.place ? `log in to the ${V(a.value)} App` : `log in to ${V(a.value)}`;
       case 'log':
+      case 'trace':
+      case 'debug':
+      case 'warn':
+      case 'fail the step':
         return `log ${V(a.value)}${a.level && a.level !== 'info' ? ` as ${a.level}` : ''}`;
       case 'return':
         return `return ${V(a.value)}`;
       case 'call':
         return `call ${a.place ? `the ${V(a.value)} Service` : V(a.value)}${a.input !== undefined ? ` with ${V(a.input)}` : ''}${a.passParent ? ' passing the current context' : ''}`;
-      case 'back':
-        return 'go back';
-      case 'forward':
-        return 'go forward';
-      case 'reload':
-        return 'reload the page';
+      case 'go back':
+      case 'go forward':
+      case 'reload the page':
+        return a.word;
       case 'click':
-        if (a.button === 'middle') return `middle-click ${T(a.target)}`;
-        if (a.modifiers?.length) return `click ${T(a.target)} holding "${a.modifiers.join('+')}"`;
-        return `click ${T(a.target)}`;
-      case 'network':
-        switch (a.net) {
-          case 'answer':
-            return `when the page calls ${V(a.value)}, answer with ${a.status ? `status ${a.status}${a.input !== undefined ? ' and ' : ''}` : ''}${a.input !== undefined ? V(a.input) : ''}`;
-          case 'block':
-            return `block requests to ${V(a.value)}`;
-          case 'stop':
-            return `stop answering ${V(a.value)}`;
-          case 'await':
-            return `wait ${a.timeout ? `up to ${secs(a.timeout)} ` : ''}for the request to ${V(a.value)}`;
-          default:
-            return `go ${a.net}`;
-        }
-      case 'clock':
-        if (a.clock === 'forward') return `move the clock forward ${secs(a.ms!)}`;
-        if (a.clock === 'resume') return 'let the clock run';
-        return `${a.clock === 'set' ? 'set the clock to' : 'pause the clock at'} ${V(a.value)}`;
-      case 'passkey':
-        return a.passkey === 'add'
-          ? 'add a passkey device to the browser'
-          : a.passkey === 'save'
-            ? `save the passkeys as ${V(a.saveAs)}${a.saveTo ? ` to the ${a.saveTo}` : ''}`
-            : `use the passkeys ${V(a.value)}`;
-      case 'download':
-        return 'wait for the download';
-      case 'clip':
-        return `check the clip ${V(a.value)}${a.closeness !== undefined ? ` at least ${Math.round(a.closeness * 100)}% alike` : ''}`;
-      case 'frozen':
-        return `check the frozen page ${V(a.value)}${a.closeness !== undefined ? ` at least ${Math.round(a.closeness * 100)}% alike` : ''}`;
-      case 'browser': {
-        const store =
-          a.store === 'cookie'
-            ? ' cookie'
-            : a.store === 'local'
-              ? ' local storage'
-              : a.store === 'session'
-                ? ' session storage'
-                : '';
-        const site = a.site !== undefined ? ` for ${V(a.site)}` : '';
-        if (a.browserOp === 'clear')
-          return `clear the browser's ${a.store === 'cookie' ? 'cookies' : a.store === 'local' ? 'local storage' : 'session storage'}`;
-        if (a.browserOp === 'save')
-          return `save the browser's ${V(a.prop)}${store}${site} as ${V(a.saveAs)}${a.saveTo ? ` to the ${a.saveTo}` : ''}`;
-        return `set the browser's ${V(a.prop)}${store}${site} to ${V(a.value)}`;
-      }
-      case 'end':
-        if (
-          a.endTarget &&
-          (a.endTarget !== 'test' ||
-            a.outcome === 'soft' ||
-            a.force ||
-            a.returns !== undefined ||
-            a.noCleanup ||
-            a.outcome === 'fail')
-        )
-          return `end ${a.endTarget === 'flow' ? 'this flow' : a.endTarget === 'test' ? 'the test' : V(a.endTarget)}${
-            a.outcome === 'fail'
-              ? ' as failed'
-              : a.outcome === 'soft'
-                ? ' as soft failed'
-                : a.force
-                  ? ' as passed anyway'
-                  : ''
-          }${a.returns !== undefined ? ` returning ${isReference(a.returns) ? a.returns : V(a.returns)}` : ''}${
-            a.value !== undefined ? ` because ${V(a.value)}` : ''
-          }${a.noCleanup ? ' without cleanup' : ''}`;
-        return a.outcome === 'fail'
-          ? `fail the test${a.value !== undefined ? ` with ${V(a.value)}` : ''}`
-          : `end the test here${a.value !== undefined ? ` because ${V(a.value)}` : ''}`;
+      case 'middle-click':
+      case 'shift-click':
+      case 'control-click':
+      case 'alt-click':
+      case 'meta-click':
+      case 'double-click':
+      case 'right-click':
+      case 'hover over':
+      case 'accept':
+      case 'dismiss':
+      case 'expand':
+      case 'collapse':
+      case 'minimize':
+      case 'maximize':
+        return `${a.word} ${T(a.target)}`;
       case 'forget':
         return `forget ${(a.values ?? []).map(V).join(', ')}`;
       case 'track':
         return `track ${a.fromIt ? 'it' : V(a.value)} as ${/^[aeiou]/i.test(a.trackKind ?? '') ? 'an' : 'a'} ${V(a.trackKind)}${a.trackRole ? ` that was ${a.trackRole}` : ''}`;
-      case 'mouse':
-        if (a.mouse === 'down') return `press the mouse on ${T(a.target)}`;
-        if (a.mouse === 'up') return `release the mouse${a.target ? ` on ${T(a.target)}` : ''}`;
-        return a.by ? `move the mouse by ${a.by.x}, ${a.by.y}` : `move the mouse to ${T(a.target)}`;
-      case 'dblclick':
-        return `double click ${T(a.target)}`;
-      case 'rightclick':
-        return `right click ${T(a.target)}`;
-      case 'hover':
-        return `hover over ${T(a.target)}`;
       case 'enter':
-        return `enter ${V(a.value)} into ${T(a.target)}`;
+        return a.target ? `enter ${V(a.value)} into ${T(a.target)}` : `enter ${V(a.value)}`;
       case 'paste':
         return `paste ${V(a.value)} into ${T(a.target)}`;
-      case 'type':
-        return `enter ${V(a.value)}`;
-      case 'overwrite':
-        return `overwrite ${T(a.target)} with ${V(a.value)}`;
       case 'clear':
         return `clear ${T(a.target)}`;
       case 'select':
         return `select ${(a.values ?? [a.value ?? '']).map(V).join(', ')} from ${T(a.target)}`;
-      case 'check':
-      case 'uncheck':
-        return `${a.verb} ${T(a.target)}`;
       case 'press':
         return `press ${a.keysBySystem ? keysBySystemText(a.keysBySystem, V) : V(a.value)}${a.target ? ` on ${T(a.target)}` : ''}${a.times ? ` ${a.times} times` : ''}`;
       case 'scroll':
+      case 'scroll up':
+      case 'scroll down':
+      case 'scroll left':
+      case 'scroll right':
         return a.target ? `scroll to ${T(a.target)}` : `scroll ${a.direction} by ${a.amount}`;
       case 'drag':
         return a.by ? `drag ${T(a.target)} by ${a.by.x}, ${a.by.y}` : `drag ${T(a.target)} to ${T(a.to)}`;
       case 'attach':
         if (a.newFile) return `attach a new file ${V(a.value)} with ${V(a.input)} to ${T(a.target)}`;
         return `attach ${V(a.value)} to ${T(a.target)}`;
-      case 'wait':
+      case 'wait for':
         if (a.stepState)
           return `wait ${a.timeout ? `up to ${secs(a.timeout)} ` : ''}until the ${V(a.value)} step ${
             { finished: 'has finished', running: 'is running', passed: 'has passed', failed: 'has failed' }[
@@ -1448,7 +1088,7 @@ export function writeAction(a: StepAction): string {
         // dropped, so nothing is written for it.
         if (a.orTime) return `wait for ${T(a.target)} or ${secs(a.timeout!)}`;
         return `wait ${a.timeout ? `up to ${secs(a.timeout)} ` : ''}for ${T(a.target)}`;
-      case 'switch':
+      case 'switch to':
         if (a.kind === 'app')
           return a.app?.desktop ? 'switch to the desktop' : `switch to the ${V(a.value)} App`;
         if (a.kind === 'browser')
@@ -1469,13 +1109,6 @@ export function writeAction(a: StepAction): string {
         return a.value !== undefined
           ? `close the ${a.index !== undefined ? `${ORDINAL(a.index)} ` : ''}${V(a.value)} ${a.kind === 'window' ? 'Window' : a.kind === 'app' ? 'App' : 'Tab'}`
           : `close the ${a.kind === 'window' ? 'Window' : a.kind === 'browser' ? 'Browser' : a.kind === 'app' ? 'App' : 'Tab'}`;
-      case 'expand':
-      case 'collapse':
-      case 'minimize':
-      case 'maximize':
-        return `${a.verb} ${T(a.target)}`;
-      case 'dialog':
-        return `${a.dialog} the ${a.now ? '' : 'next '}Dialog${a.value !== undefined ? ` with ${V(a.value)}` : ''}`;
       case 'open':
         if (a.kind === 'browser')
           return `open a new Browser${a.value !== undefined ? ` as ${V(a.value)}` : ''}${
@@ -1483,8 +1116,9 @@ export function writeAction(a: StepAction): string {
           }`;
         if (a.kind === 'element') return `open ${T(a.target)}`;
         return `open the ${V(a.value)} App`;
-      case 'context':
-        if (a.hood) return 'under the hood';
+      case 'opener.hood':
+        return 'under the hood';
+      case 'in':
         if (a.app) return a.app.desktop ? 'in the Root Context' : `in the ${V(a.app.name)} App`;
         if (a.contexts)
           return writeParenList(
@@ -1493,6 +1127,8 @@ export function writeAction(a: StepAction): string {
           );
         return `${a.not ? 'not ' : ''}${a.relation ?? 'in'} ${T(a.target)}`;
       case 'run':
+      case 'run test':
+      case 'run flow':
         if (a.atEnd)
           return `when the test ends, run ${a.runs ? `${a.runs} ` : ''}${V(a.value)}${a.input !== undefined ? ` with ${V(a.input)}` : ''}`;
         return `run ${a.runs ? `${a.runs} ` : ''}${V(a.value)}${a.input !== undefined ? ` with ${V(a.input)}` : ''}${
@@ -1500,14 +1136,22 @@ export function writeAction(a: StepAction): string {
         }${a.callSettings === 'nested' || a.passParent ? ' passing the current context' : ''}${a.background ? ' in the background' : ''}${
           a.callSettings === 'without' ? ' without my settings' : ''
         }`;
-      case 'assert':
+      case 'ensure':
+      case 'verify':
         if (a.chain)
-          return `${a.check} ${writeParenList(
+          return `${a.word} ${writeParenList(
             a.chain.items.map((x) => conditionText(x)),
             a.chain.by,
           )}`;
-        return `${a.check} ${checkText(a)}`;
+        return `${a.word} ${checkText(a)}`;
+      case 'set':
+        if (a.target) return `set ${T(a.target)} to ${V(a.value)}`;
+        return `set ${V(a.saveAs)} to ${V(a.value)}${a.saveTo ? ` to the ${a.saveTo}` : ''}`;
+      case 'step.define':
+        return `given ${V(a.define?.name)} is ${a.define?.text ?? ''}`;
+      case 'insert':
       case 'save': {
+        if (a.get) return getText(a);
         const what = a.fromIt
           ? ''
           : a.expect === 'count'
@@ -1540,23 +1184,10 @@ export function writeAction(a: StepAction): string {
         const req = h?.rules?.length ? ` requiring ${h.rules.join(' and ')}` : '';
         return `save ${what ? `${what} ` : ''}as ${V(a.saveAs)}${mark}${secret}${n}${only}${req}${to}`;
       }
-      case 'get': {
-        const g = a.get!;
-        const items = g.items.map((x) =>
-          'match' in x
-            ? x.pattern === undefined
-              ? `the ${V(x.match)} pattern`
-              : `${V(x.match)} matching ${V(x.pattern)}`
-            : 'property' in x
-              ? `the ${V(x.property)} property`
-              : `the query ${V(x.query)}`,
-        );
-        const what = items.length ? items.join(', ') : T(g.from?.target);
-        const from =
-          items.length && g.from ? ` from ${g.from.target ? T(g.from.target) : V(g.from.value)}` : '';
-        const to = a.saveTo ? ` to the ${a.saveTo}` : '';
-        return `get ${what}${from}${a.saveAs !== undefined ? ` as ${V(a.saveAs)}` : ''}${to}`;
-      }
+      case 'get':
+        return getText(a);
+      default:
+        return `${a.word}${a.target ? ` ${T(a.target)}` : ''}`;
     }
   })();
   if (!a.actor) return body;
@@ -1564,6 +1195,96 @@ export function writeAction(a: StepAction): string {
   const subject = a.actor === ACTOR_KEYWORD ? ACTOR_KEYWORD : `${ACTOR_KEYWORD} ${a.actor}`;
   // Agreement: the first word takes the form the grammar gives it after a named actor.
   return `${subject} ${afterActor(body)}`;
+}
+
+/** A network step written back. */
+function networkText(a: StepAction): string {
+  if (a.net === 'answer')
+    return `when the page calls ${V(a.value)}, answer with ${a.status ? `status ${a.status}${a.input !== undefined ? ' and ' : ''}` : ''}${a.input !== undefined ? V(a.input) : ''}`;
+  if (a.net === 'await')
+    return `wait ${a.timeout ? `up to ${secs(a.timeout)} ` : ''}for the ${V(a.value)} Request`;
+  if (a.net === 'block' || a.net === 'stop') return `${a.word} ${V(a.value)}`;
+  return a.word;
+}
+
+/** A step on the Clock written back. */
+function clockText(a: StepAction): string {
+  if (a.clock === 'forward') return `advance the Clock by ${secs(a.ms!)}`;
+  if (a.clock === 'resume') return 'resume the Clock';
+  if (a.clock === 'pause') return `pause the Clock${a.value !== undefined ? ` at ${V(a.value)}` : ''}`;
+  return `set the Clock to ${V(a.value)}`;
+}
+
+/** A passkey step written back. */
+function passkeyText(a: StepAction): string {
+  return a.passkey === 'add'
+    ? 'add a passkey device to the browser'
+    : a.passkey === 'save'
+      ? `save the passkeys as ${V(a.saveAs)}${a.saveTo ? ` to the ${a.saveTo}` : ''}`
+      : `use the passkeys ${V(a.value)}`;
+}
+
+/** A step on the Browser's settings or storage written back. */
+function browserText(a: StepAction): string {
+  const store =
+    a.store === 'cookie'
+      ? ' cookie'
+      : a.store === 'local'
+        ? ' local storage'
+        : a.store === 'session'
+          ? ' session storage'
+          : '';
+  const site = a.site !== undefined ? ` for ${V(a.site)}` : '';
+  if (a.browserOp === 'clear')
+    return `clear the browser's ${a.store === 'cookie' ? 'cookies' : a.store === 'local' ? 'local storage' : 'session storage'}`;
+  if (a.browserOp === 'save')
+    return `save the browser's ${V(a.prop)}${store}${site} as ${V(a.saveAs)}${a.saveTo ? ` to the ${a.saveTo}` : ''}`;
+  return `set the browser's ${V(a.prop)}${store}${site} to ${V(a.value)}`;
+}
+
+/** An end step written back. */
+function endText(a: StepAction): string {
+  if (
+    a.endTarget &&
+    (a.endTarget !== 'test' ||
+      a.outcome === 'soft' ||
+      a.force ||
+      a.returns !== undefined ||
+      a.noCleanup ||
+      a.outcome === 'fail')
+  )
+    return `end ${a.endTarget === 'flow' ? 'this flow' : a.endTarget === 'test' ? 'the test' : V(a.endTarget)}${
+      a.outcome === 'fail'
+        ? ' as failed'
+        : a.outcome === 'soft'
+          ? ' as soft failed'
+          : a.force
+            ? ' as passed anyway'
+            : ''
+    }${a.returns !== undefined ? ` returning ${isReference(a.returns) ? a.returns : V(a.returns)}` : ''}${
+      a.value !== undefined ? ` because ${V(a.value)}` : ''
+    }${a.noCleanup ? ' without cleanup' : ''}`;
+  return a.outcome === 'fail'
+    ? `fail the test${a.value !== undefined ? ` with ${V(a.value)}` : ''}`
+    : `end the test here${a.value !== undefined ? ` because ${V(a.value)}` : ''}`;
+}
+
+/** A get step written back: what it collects, where from, and its name. */
+function getText(a: StepAction): string {
+  const g = a.get ?? { items: [] };
+  const items = g.items.map((x) =>
+    'match' in x
+      ? x.pattern === undefined
+        ? `the ${V(x.match)} pattern`
+        : `${V(x.match)} matching ${V(x.pattern)}`
+      : 'property' in x
+        ? `the ${V(x.property)} property`
+        : `the query ${V(x.query)}`,
+  );
+  const what = items.length ? items.join(', ') : T(g.from?.target);
+  const from = items.length && g.from ? ` from ${g.from.target ? T(g.from.target) : V(g.from.value)}` : '';
+  const to = a.saveTo ? ` to the ${a.saveTo}` : '';
+  return `get ${what}${from}${a.saveAs !== undefined ? ` as ${V(a.saveAs)}` : ''}${to}`;
 }
 
 // ---------- the editor's phrase rows ----------
@@ -1619,7 +1340,6 @@ export const ERROR_KINDS = [
 /** The schema the Workbench builds its blocks from. */
 export function schema() {
   return {
-    verbs: VERBS,
     record: RECORD_BASE,
     errorKinds: ERROR_KINDS,
     browserProps: BROWSER_PROPS.map((p) => ({

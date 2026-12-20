@@ -33,13 +33,13 @@ test('the slot in front of a step: verify is soft, try is ignore; a check keeps 
 test('the step reader carries the slot on the plan', () => {
   const soft = parseSentence('verify click the "Save" Button');
   assert.equal(soft.ifItFails, 'soft');
-  assert.equal(soft.actions[0].verb, 'click');
+  assert.equal(soft.actions[0].word, 'click');
   assert.equal(soft.sentence, 'verify click the "Save" Button');
   const tried = parseSentence('try the Toast is hidden');
   assert.equal(tried.ifItFails, 'ignore');
-  assert.equal(tried.actions[0].check, 'ensure');
+  assert.equal(tried.actions[0].word, 'ensure');
   assert.equal(parseSentence('verify the Toast is hidden').ifItFails, undefined);
-  assert.equal(parseSentence('verify the Toast is hidden').actions[0].check, 'verify');
+  assert.equal(parseSentence('verify the Toast is hidden').actions[0].word, 'verify');
 });
 
 test('a rewritten step keeps the word typed in front of it', () => {

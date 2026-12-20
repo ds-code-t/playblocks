@@ -24,7 +24,7 @@ test('the op profile.tree shows the built-in profile tree and a branch', async (
 test('drag reads locked-grammar queries on both sides and writes them back', async () => {
   const { writeLine } = await import('./write.ts');
   const p = parseSentence('drag the 2nd Item to the Region #2');
-  assert.equal(p.actions[0].verb, 'drag');
+  assert.equal(p.actions[0].word, 'drag');
   assert.ok(p.actions[0].lex?.to);
   assert.equal(writeLine(p.actions), 'drag the 2nd Item to the Region #2');
   // The older form still reads as before.

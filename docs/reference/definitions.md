@@ -169,7 +169,7 @@ A reserved object, in capitals: read in a template as {{$NAME.path}}, never clas
 | `$APPS` | Every desktop app the test opened or found: name, title, program, owner, session, current, launched, desktop, pid. Live: read again after each phrase. | `{{$APPS[name = 'Notepad'].title}}` |
 | `$BROWSER` | The browser in focus here: the same fields as one of $BROWSERS. | `{{$BROWSER.tab.title}}` |
 | `$BROWSERS` | Every open browser in the test: name, owner, type, version, session, current, tab and tabs (index, title, url, current). Live: read again after each phrase. | `{{$BROWSERS[owner = 'alice'].tab.title}}` |
-| `$HOOK` | The hook running now, null outside a hook: its moment, whether it is on a phrase or a step, and the verb, phrase and sentence it runs around. | `{{$HOOK.moment}}` |
+| `$HOOK` | The hook running now, null outside a hook: its moment, whether it is on a phrase or a step, and the word, phrase and sentence it runs around. | `{{$HOOK.moment}}` |
 | `$INITIATOR` | The machine and the run, worked out once at the start: os.name, os.version, user, host, ip, ci, vars.HOME (secret-looking names masked), run.tags, run.project, run.startedAt, run.trigger. | `{{$INITIATOR.os.version}}` |
 | `$MACHINE` | The machine where the action takes place now, in the same shape as $INITIATOR (name, os, ip, screens, scaling, session); here is true when that is the initiator. | `{{$MACHINE.name}}` |
 | `$MACHINES` | Every machine in use across the run, read-only. | `{{$MACHINES[0].name}}` |

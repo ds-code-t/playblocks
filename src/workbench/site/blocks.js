@@ -351,17 +351,8 @@ window.pbBlocks = (() => {
       .sort((a, b) => b.length - a.length)[0];
     return key ? about[key] : '';
   };
-  /** What a runner action is: the explanation of the grammar word its sentence starts with. */
-  const actionAbout = (verb) => {
-    const direct = aboutOf(verb);
-    if (direct) return direct;
-    const v = (schema().verbs || []).find((x) => x.verb === verb);
-    for (const w of v?.words ?? []) {
-      const a = aboutOf(w);
-      if (a) return a;
-    }
-    return '';
-  };
+  /** What an action is: the explanation of the grammar word its phrase starts with. */
+  const actionAbout = (word) => aboutOf(word) ?? '';
   /** The block's styles, from the one style dictionary agents read too. */
   const stylesNote = (block) => {
     const ids = window.pbStylesOf?.(block) ?? [];
@@ -793,7 +784,7 @@ window.pbBlocks = (() => {
     /** Fill the fields from the sentence's one run or call phrase. */
     setFrom_(a) {
       const kind =
-        a.verb === 'call' ? 'call' : /\.(spec|test)\.[cm]?[jt]s\s*>/.test(a.value ?? '') ? 'test' : 'flow';
+        a.word === 'call' ? 'call' : /\.(spec|test)\.[cm]?[jt]s\s*>/.test(a.value ?? '') ? 'test' : 'flow';
       this.setFieldValue(kind, 'KIND');
       this.setFieldValue(a.value ?? '', 'NAME');
       this.setFieldValue(a.set ?? '', 'SET');
@@ -1766,7 +1757,8 @@ window.pbBlocks = (() => {
     const phrase = m.kind === 'step' && m.phrase;
     // A sentence that is one run or call phrase opens as the run block.
     const one = phrase && phrase.actions?.length === 1 ? phrase.actions[0] : undefined;
-    const runner = one && ((one.verb === 'run' && !one.atEnd) || one.verb === 'call') ? one : undefined;
+    const runner =
+      one && ((one.word.split(' ')[0] === 'run' && !one.atEnd) || one.word === 'call') ? one : undefined;
     // A sentence the grammar reads is a line of phrase blocks, cut by the grammar's own reading.
     const type = runner
       ? 'pb_run'
@@ -2261,7 +2253,7 @@ window.pbBlocks = (() => {
                 (k) => (was[k] ?? null) === (w[k] ?? null),
               );
             if (same) return r;
-            const action = { verb: 'whenever', whenever: w };
+            const action = { word: 'step.whenever', whenever: w };
             // A new row has no reading yet: the server writes its line from the fields.
             return {
               ...r,
@@ -2786,7 +2778,7 @@ window.pbBlocks = (() => {
       name,
       type: block.type,
       ...(cat?.help ? { about: cat.help } : {}),
-      actions: verbs.map((v) => ({ verb: v, help: actionAbout(v) })),
+      actions: verbs.map((v) => ({ word: v, help: actionAbout(v) })),
       styles: stylesNote(block).trim(),
       text: firstLine(block.toString()),
     };
