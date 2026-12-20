@@ -9,7 +9,7 @@ import type { SNode } from './model.ts';
 
 type MarkerKind = 'error' | 'warning' | 'info';
 
-export const MARKER_CSS: Record<MarkerKind, string> = {
+const MARKER_CSS: Record<MarkerKind, string> = {
   error:
     '[role="alert"], .error, .errors, .invalid-feedback, .field-error, .error-message, [class*="error" i], [class*="invalid" i]',
   warning: '[class*="warning" i], [class*="warn" i]',

@@ -4,9 +4,16 @@
 // feed says nothing changed (the same address, scroll and window size, and no change counted), and
 // for at most a short time, since an animation the compositor draws alone moves nothing the feed
 // counts.
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import type { BrowserDriver, DrawnParts } from '../driver-browser/index.ts';
-import { type Recipe, recipeOf, type SnapshotFile, THRESHOLDS } from '../snapshot/index.ts';
+import {
+  type Recipe,
+  recipeOf,
+  Snapshot,
+  type SnapshotFile,
+  type SNode,
+  THRESHOLDS,
+} from '../snapshot/index.ts';
 import { currentSettings, reachOf } from '../settings/index.ts';
 import { recordEvent } from '../records/index.ts';
 import { type FeedStamp, feedOf } from '../watch/index.ts';
@@ -130,6 +137,39 @@ export async function pageRead(
   if (after) kept.set(page, { key: after, at: Date.now(), read, driver });
   else kept.delete(page);
   return { read, driver, reused: false };
+}
+
+/** The snapshot of each read, built once (building it is most of a read's time on a big page). */
+const snapshots = new WeakMap<StepRead, Snapshot>();
+
+/** The frame now as a snapshot: the page read, reused while nothing changed, built once. */
+export async function pageFrame(page: Page): Promise<{ snap: Snapshot; driver: BrowserDriver }> {
+  const { read, driver } = await pageRead(page);
+  let snap = snapshots.get(read);
+  if (!snap) snapshots.set(read, (snap = new Snapshot(read.file())));
+  return { snap, driver };
+}
+
+/**
+ * The frame's node for the element a locator holds (its first), in the page read now: its ref
+ * found from the live element, never guessed; undefined when it is not there or not in the read.
+ */
+export async function frameNodeOf(
+  l: Locator,
+  timeout = 1000,
+): Promise<{ snap: Snapshot; node: SNode; driver: BrowserDriver } | undefined> {
+  const handle = await l
+    .first()
+    .elementHandle({ timeout })
+    .catch(() => null);
+  if (!handle) return undefined;
+  try {
+    const { snap, driver } = await pageFrame(l.page());
+    const ref = await driver.refOf(handle);
+    return ref && snap.byRef.has(ref) ? { snap, node: snap.node(ref), driver } : undefined;
+  } finally {
+    await handle.dispose().catch(() => {});
+  }
 }
 
 /**

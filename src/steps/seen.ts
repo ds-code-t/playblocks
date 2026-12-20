@@ -1,0 +1,84 @@
+// What a person sees of an element, read from the frame: the one reader both adapters give a
+// check (`Seen`) and a doer that asks what an element is (`Look`). The page adapter and the driver
+// adapter differ only in how they find the element's node in the frame.
+import { getCategory } from '../element-types/index.ts';
+import { MARKER_TYPE, markersIn, type Snapshot, type SNode, stateOk, stateWay } from '../snapshot/index.ts';
+import { currentSettings } from '../settings/index.ts';
+import type { Look, Seen } from './surface.ts';
+
+/** The roles of an element a person types in. */
+const TAKES_TEXT = new Set(['textbox', 'searchbox', 'combobox', 'spinbutton']);
+
+/** Whether any part of a node's box is inside the window. */
+function inWindow(snap: Snapshot, n: SNode): boolean {
+  const b = n.box;
+  const w = snap.viewport;
+  if (!b || !w.w || !w.h) return true;
+  return b.x + b.w > w.x && b.y + b.h > w.y && b.x < w.x + w.w && b.y < w.y + w.h;
+}
+
+/** What a person sees of an element, as the frame has it. */
+export function seenOf(snap: Snapshot, n: SNode): Seen {
+  const field = takesTyping(n);
+  // The step's read holds every value in full, a secret field's too; the kept frame masks and cuts.
+  const value = snap.heldValue(n);
+  // A dropdown holds the options chosen, by their words.
+  const chosen =
+    n.tag === 'select'
+      ? optionsOf(snap, n)
+          .filter((o) => o.states.includes('selected'))
+          .map((o) => (o.name || o.text).trim())
+          .join(', ')
+      : undefined;
+  const state = (word: string, type?: string) => stateOk(n, word, stateWay(snap, type)(word, n), snap);
+  return {
+    tag: n.tag,
+    // A text field's text is what is typed in it.
+    text: (n.text || (field ? (value ?? '') : '')).trim(),
+    ...(chosen !== undefined ? { held: chosen } : field ? { held: value ?? '' } : {}),
+    ...(value !== undefined ? { value } : {}),
+    ...(n.states.includes('expanded')
+      ? { expanded: true }
+      : n.states.includes('collapsed')
+        ? { expanded: false }
+        : {}),
+    top: !snap.ancestors(n).some((x) => x.role === 'window'),
+    why: async () => n.why,
+    async state(word, type) {
+      const is = state(word, type);
+      // With auto-scroll off, visible is in the window now.
+      if (word === 'visible' && is && currentSettings().autoScroll === false) return inWindow(snap, n);
+      return is;
+    },
+    attribute: async (name) => n.el.getAttribute(name),
+    options: async () => optionsOf(snap, n).map((o) => o.name || o.text),
+    markers: async (kind) => markersIn(snap, n, kind, getCategory(MARKER_TYPE[kind])?.css),
+  };
+}
+
+/** The options inside an element, or in the list it controls. */
+function optionsOf(snap: Snapshot, n: SNode): SNode[] {
+  const own = snap.nodes.filter((o) => o.role === 'option' && snap.ancestors(o).includes(n));
+  if (own.length) return own;
+  const list = (n.el.getAttribute('aria-controls') || n.el.getAttribute('aria-owns') || '').trim();
+  const box = list ? snap.nodes.find((o) => o.el.getAttribute('id') === list) : undefined;
+  return box ? snap.nodes.filter((o) => o.role === 'option' && snap.ancestors(o).includes(box)) : [];
+}
+
+/** Whether a person types in it: a text field, a combo box that is a text box (a page's own list is chosen from). */
+export function takesTyping(n: SNode): boolean {
+  return n.states.includes('editable') || (TAKES_TEXT.has(n.role) && n.tag !== 'select');
+}
+
+/** An element's role, states and value (the read's, in full), as the frame has them. */
+export function lookOf(n: SNode, value = n.value): Look {
+  const field = takesTyping(n);
+  return {
+    role: n.role,
+    states: field && !n.states.includes('editable') ? [...n.states, 'editable'] : n.states,
+    ...(value !== undefined ? { value } : {}),
+    // What a person reads: a field's value, a label's caption (a WinForms label named "Status"
+    // shows "Ready"), else the element's name, else its text.
+    text: (field ? (value ?? '') : n.role === 'text' ? n.text || n.name : n.name || n.text).trim(),
+  };
+}

@@ -97,10 +97,10 @@ function nodeTextMatches(n: SNode, text: string, d: Description): boolean {
  * selector on the canonical markup), else the state's snapshot rule in the state table. `not
  * <state>` holds where the state does not.
  */
-export function stateOk(n: SNode, s: string, own?: string): boolean {
-  if (s.startsWith('not ')) return !stateOk(n, s.slice(4), own);
+export function stateOk(n: SNode, s: string, own?: string, snap?: Snapshot): boolean {
+  if (s.startsWith('not ')) return !stateOk(n, s.slice(4), own, snap);
   // Another state's shipped way, by name.
-  if (own?.startsWith('builtin:')) return stateOk(n, own.slice('builtin:'.length));
+  if (own?.startsWith('builtin:')) return stateOk(n, own.slice('builtin:'.length), undefined, snap);
   if (own) {
     try {
       return n.el.matches(own);
@@ -108,7 +108,35 @@ export function stateOk(n: SNode, s: string, own?: string): boolean {
       return false;
     }
   }
+  // "pickable" is no state word: a type's slot may name it (an option a person could pick now).
+  if (s === 'pickable') return snap ? pickable(snap, n) : n.level === 'visible';
   return stateRow(s)?.snapshot?.(n) ?? n.states.includes(s);
+}
+
+/**
+ * An option a person could pick now, as the page's engine reads it: not disabled, and shown, or in
+ * a dropdown that is shown and enabled, or in a list that a shown and enabled field opens.
+ */
+function pickable(snap: Snapshot, n: SNode): boolean {
+  const open = (x: SNode | undefined) => !!x && x.level === 'visible' && !x.states.includes('disabled');
+  if (n.states.includes('disabled')) return false;
+  if (n.level === 'visible') return true;
+  const of = (el: Element | null) => (el ? snap.byEl.get(el) : undefined);
+  const sel = n.el.closest('select');
+  if (sel) return open(of(sel));
+  const list = n.el.closest('[role="listbox"], datalist');
+  if (!list) return false;
+  const id = list.getAttribute('id');
+  const owners = id
+    ? [...snap.doc.querySelectorAll('[aria-controls], [aria-owns], input[list]')].filter((o) =>
+        (o.getAttribute('aria-controls') || o.getAttribute('aria-owns') || o.getAttribute('list') || '')
+          .split(/\s+/)
+          .includes(id),
+      )
+    : [];
+  const box = list.parentElement?.closest('[role="combobox"]');
+  if (box) owners.push(box);
+  return owners.some((o) => open(of(o)));
 }
 
 /**
@@ -264,7 +292,7 @@ export function matchDescription(
     if (cat?.roles.length && !cat.roles.includes(n.role)) return false;
     if (d.text !== undefined && !nodeTextMatches(n, d.text, d)) return false;
     if (human && !shownOk(n, d, !!cat?.hiddenNames)) return false;
-    return d.states.every((s) => stateOk(n, s, shows(s, n)));
+    return d.states.every((s) => stateOk(n, s, shows(s, n), snap));
   });
   if (!cat?.roles.length) list = innermost(snap, list);
   // Words first: the type's routes from the quoted words join the set, page order.
@@ -278,7 +306,9 @@ export function matchDescription(
       const inPool = new Set(pool);
       const got = wordsFirst(wq, snapshotWordsEnv(snap, fromQuery))
         .found.map((e) => snap.byEl.get(e))
-        .filter((n): n is SNode => !!n && inPool.has(n) && d.states.every((s) => stateOk(n, s, shows(s, n))));
+        .filter(
+          (n): n is SNode => !!n && inPool.has(n) && d.states.every((s) => stateOk(n, s, shows(s, n), snap)),
+        );
       const all =
         (cat.look && d.text === undefined) || cat.columnOnly ? got : [...new Set([...list, ...got])];
       list = all.sort((a, b) => a.order - b.order);

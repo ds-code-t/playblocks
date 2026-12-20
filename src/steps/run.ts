@@ -91,8 +91,6 @@ import {
   snapshotData,
   viewerHtml,
   query,
-  type SNode,
-  type RevealAction,
   INPUT_ROLES as SNAP_INPUT_ROLES,
   NAME_NOISE,
   roleOf as snapRoleOf,
@@ -172,7 +170,7 @@ import {
   storedFacts,
 } from './browserprops.ts';
 import { inScreen, screenElement } from './screen.ts';
-import { isBigPage, newMoment, noteFindsHeld, noteFindTime } from './capture.ts';
+import { frameNodeOf, isBigPage, newMoment, noteFindsHeld, noteFindTime } from './capture.ts';
 import { inViewport, pageSurface } from './pageadapter.ts';
 import { type DoKit, doerOf, type TestSide } from './doers.ts';
 import './checks.ts';
@@ -1097,25 +1095,6 @@ async function sectionsByLabel(root: Root, d: Description): Promise<Locator | un
   return found.length ? found.reduce((a, b) => a.or(b)) : undefined;
 }
 
-/** The composite's node for an element on the page (its ref from the last capture), if any. */
-async function nodeOf(
-  el: Locator,
-): Promise<
-  { snap: Snapshot; node: SNode; driver: { reveal(r: RevealAction[]): Promise<void> } } | undefined
-> {
-  const page = el.page();
-  try {
-    const { pageCapture } = await import('./capture.ts');
-    const cap = await pageCapture(page);
-    const snap = new Snapshot(cap.file);
-    const handle = await el.elementHandle({ timeout: 500 });
-    const ref = handle ? await cap.driver.refOf(handle) : undefined;
-    return ref && snap.byRef.has(ref) ? { snap, node: snap.node(ref), driver: cap.driver } : undefined;
-  } catch {
-    return undefined;
-  }
-}
-
 /**
  * What the composite says it takes to show an element no section or control names in the markup's
  * own words (a tab, a popover, a hover menu): do it when the setting "reveal" allows each step,
@@ -1123,7 +1102,7 @@ async function nodeOf(
  * are left to the wait (they often go away by themselves); their reason is added if it times out.
  */
 async function compositeReveal(first: Locator): Promise<void> {
-  const found = await nodeOf(first);
+  const found = await frameNodeOf(first, 500);
   if (!found || found.node.level !== 'reachable') return;
   const steps = (found.node.reveal ?? []).filter((r) => r.action !== 'scroll' && r.action !== 'dismiss');
   if (!steps.length) return;

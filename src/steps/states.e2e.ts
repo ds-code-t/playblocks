@@ -192,7 +192,7 @@ test('visible means a person can see and read it: the 4 px and contrast floors a
     await run('ensure the "Tiny words" Text is invisible');
     await run('ensure the "Faint words" Text is not displayed');
     await run('ensure the "Shrunk words" Text is not visible');
-    await assert.rejects(run('ensure the "Tiny words" Text is visible'), /too faint or too small/);
+    await assert.rejects(run('ensure the "Tiny words" Text is visible'), /too small to read \(3 px\)/);
   }
   // The floors are ordinary settings.
   profile({ visibility: { text: 2, ink: 1 } });

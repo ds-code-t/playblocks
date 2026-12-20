@@ -46,7 +46,7 @@ export {
   type Thresholds,
 } from './model.ts';
 export { type Evidence, evidence, evidenceLine } from './evidence.ts';
-export { MARKER_CSS, MARKER_TYPE, markersIn } from './markers.ts';
+export { MARKER_TYPE, markersIn } from './markers.ts';
 export { type Recipe, RECIPES, type RecipeSetting, recipeOf, sourcesFor } from './recipes.ts';
 export { iou, mergeRecords, type SourceRecord } from './merge.ts';
 export { loadSnapshot, ops } from './ops.ts';
