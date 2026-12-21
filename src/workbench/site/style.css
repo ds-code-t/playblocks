@@ -1805,7 +1805,8 @@ details.setting-group > summary {
 }
 
 /* ---- the look of the step blocks (sentence.js, look.js) ----
-   The colour of a block is its role (--c); the region it runs in is drawn behind it by look.js. */
+   The colour of a block is its role (--c, a role of roles.css); the region it runs in is drawn
+   behind it by look.js. */
 :root {
   --sb-canvas: #1a1e26;
   --sb-ink: #e6e9ef;
@@ -1821,54 +1822,54 @@ details.setting-group > summary {
   --sb-chip-ink: #0f766e;
 }
 g.sb-s {
-  --c: #64748b;
+  --c: var(--role-kept-words);
 }
 g.sb-line {
-  --c: #475569;
+  --c: var(--role-step-line);
 }
 g.sb-do {
-  --c: #16a34a;
+  --c: var(--role-action);
 }
 /* Save, wait, log …: an action that does not work the page is muted. */
 g.sb-do.sb-r-rest {
-  --c: #5f8a74;
+  --c: var(--role-quiet-action);
 }
 g.sb-check {
-  --c: #ea580c;
+  --c: var(--role-check);
 }
 g.sb-if,
 g.sb-else {
-  --c: #7c3aed;
+  --c: var(--role-condition);
 }
 g.sb-within {
-  --c: #0891b2;
+  --c: var(--role-context);
 }
 /* A phrase whose words repeat (the grammar's repeats tag) takes the loop colour, whatever its kind. */
 g.sb-s.sb-r-loop {
-  --c: #db2777;
+  --c: var(--role-repeating);
 }
 /* A thing takes the colour of what its phrase does with it. */
 g.sb-query {
-  --c: #2563eb;
+  --c: var(--role-thing);
 }
 g.sb-check g.sb-query {
-  --c: #ea580c;
+  --c: var(--role-check);
 }
 g.sb-if g.sb-query,
 g.sb-else g.sb-query {
-  --c: #7c3aed;
+  --c: var(--role-condition);
 }
 g.sb-within g.sb-query {
-  --c: #0891b2;
+  --c: var(--role-context);
 }
 g.sb-r-loop g.sb-query {
-  --c: #db2777;
+  --c: var(--role-repeating);
 }
 g.sb-value {
-  --c: #64748b;
+  --c: var(--role-value);
 }
 g.sb-value.sb-v-ref {
-  --c: #0d9488;
+  --c: var(--role-reference);
 }
 g.sb-s > .blocklyPathLight,
 g.sb-s > .blocklyPathDark {
@@ -1917,8 +1918,8 @@ g.sb-value > .blocklyPath {
   stroke-width: 1px;
 }
 g.sb-value.sb-v-ref > .blocklyPath {
-  fill: color-mix(in srgb, #0d9488 14%, #fff);
-  stroke: #0d9488;
+  fill: color-mix(in srgb, var(--c) 14%, #fff);
+  stroke: var(--c);
 }
 g.sb-value > g.sb-words > text,
 g.sb-query > g.sb-words > text {
@@ -1929,7 +1930,7 @@ g.sb-value > g.sb-words > rect {
   fill-opacity: 1 !important;
 }
 g.sb-chip > rect {
-  fill: #0d9488 !important;
+  fill: var(--role-reference) !important;
   fill-opacity: 1 !important;
   stroke: none !important;
   rx: 9px;
@@ -2047,9 +2048,9 @@ g.sb-paint .sb-bracket {
   fill: var(--sb-words) !important;
 }
 .pb-view-reading g.sb-s:not(.sb-full) > g.sb-chip > rect {
-  fill: #0d9488 !important;
+  fill: var(--role-reference) !important;
   fill-opacity: 0.14 !important;
-  stroke: #0d9488 !important;
+  stroke: var(--role-reference) !important;
   stroke-opacity: 0.55 !important;
 }
 .pb-view-reading g.sb-s:not(.sb-full) > g.sb-chip > text {

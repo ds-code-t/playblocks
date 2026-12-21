@@ -3232,36 +3232,37 @@ interface KindLabel {
   label: string;
   option?: string;
   group?: string;
-  block?: string;
+  colour: string;
 }
 
 /**
  * Each word kind's name for people (a heading over its words in the Workbench), and for a kind of
  * option a phrase may take, the word naming that option in the phrase's menu (how, saving …), and
  * the Blocks tab group its words are listed in (More when it names none: a new kind needs nothing),
- * and the block its words make in a step, in whose colour and shape the Workbench draws them.
+ * and the colour role its words are drawn in, by what they say in a step: an action, a check, a
+ * condition, the context, a thing or a value (the Workbench's `style` kind says what each role is).
  * The kinds that are definitions too (element types, value types, states) are named by the
  * registry's kinds; every other kind outside the structure layer has one here (the test checks).
  */
 export const KIND_LABELS: Record<string, KindLabel> = {
-  verb: { label: 'Actions', group: 'Actions', block: 'sb_do' },
-  claimverb: { label: 'Comparisons', group: 'Checks', block: 'sb_check' },
-  condition: { label: 'Conditions', group: 'Conditions, groups and flows', block: 'sb_if' },
-  relation: { label: 'Context words', group: 'Context', block: 'sb_within' },
-  position: { label: 'Positions', group: 'Context', block: 'sb_query' },
-  adverb: { label: 'Adverbs', option: 'how', block: 'sb_do' },
-  unit: { label: 'Units', block: 'sb_value' },
-  quantifier: { label: 'How many', block: 'sb_query' },
-  measure: { label: 'Measures', block: 'sb_check' },
-  order: { label: 'Orders' },
-  saveoption: { label: 'Save options', option: 'saving' },
-  runoption: { label: 'Run options', option: 'running' },
-  trackoption: { label: 'Tracking options', option: 'tracking' },
-  endoption: { label: 'End options', option: 'ending' },
-  mode: { label: 'Modes' },
-  actor: { label: 'Actors' },
+  verb: { label: 'Actions', group: 'Actions', colour: 'action' },
+  claimverb: { label: 'Comparisons', group: 'Checks', colour: 'check' },
+  condition: { label: 'Conditions', group: 'Conditions, groups and flows', colour: 'condition' },
+  relation: { label: 'Context words', group: 'Context', colour: 'context' },
+  position: { label: 'Positions', group: 'Context', colour: 'thing' },
+  adverb: { label: 'Adverbs', option: 'how', colour: 'action' },
+  unit: { label: 'Units', colour: 'value' },
+  quantifier: { label: 'How many', colour: 'thing' },
+  measure: { label: 'Measures', colour: 'value' },
+  order: { label: 'Orders', colour: 'check' },
+  saveoption: { label: 'Save options', option: 'saving', colour: 'action' },
+  runoption: { label: 'Run options', option: 'running', colour: 'action' },
+  trackoption: { label: 'Tracking options', option: 'tracking', colour: 'action' },
+  endoption: { label: 'End options', option: 'ending', colour: 'action' },
+  mode: { label: 'Modes', colour: 'check' },
+  actor: { label: 'Actors', colour: 'action' },
   // The articles are part of every thing: none listed as words of their own.
-  article: { label: 'Articles', group: '' },
+  article: { label: 'Articles', group: '', colour: 'thing' },
 };
 
 export const DEFINITIONS: Definitions = {

@@ -4,7 +4,10 @@
    holds one. */
 window.pbRole = (() => {
   const colour = (id) => getComputedStyle(document.documentElement).getPropertyValue(`--role-${id}`).trim();
+  const blocks = () => window.pbBlockCatalog.blocks;
   /** The colour of the role a block of the catalog is drawn in. */
-  colour.ofBlock = (type) => colour(window.pbBlockCatalog.blocks.find((b) => b.type === type).role);
+  colour.ofBlock = (type) => colour(blocks().find((b) => b.type === type).role);
+  /** The block of the catalog drawn in a role (the first of them): the one the words of that role make. */
+  colour.blockOf = (id) => blocks().find((b) => b.role === id)?.type;
   return colour;
 })();

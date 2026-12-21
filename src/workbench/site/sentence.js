@@ -20,7 +20,8 @@ window.pbSentence = (() => {
   const schema = () => window.pbSchema || {};
   const words = (k) => schema().grammar?.[k] || [];
 
-  const HUE = { do: 140, check: 28, if: 48, else: 48, within: 185, other: '#7c8591' };
+  /** A colour, by its role (roles.css); a block of the catalog names its own. */
+  const role = (id) => window.pbRole(id);
   /** The blocks of the catalog that draw a part of a step's reading (`draws` on each row). */
   const drawing = () => window.pbBlockCatalog.blocks.filter((b) => b.draws);
   /** The block of the catalog that draws a kind of phrase (`do`, `check` …), and its row. */
@@ -213,7 +214,7 @@ window.pbSentence = (() => {
         this.tpl_ = [];
         this.setOutput(true, 'Phrase');
         this.setInputsInline(true);
-        this.setColour(HUE[kind]);
+        this.setColour(kind === 'other' ? role('kept-words') : window.pbRole.ofBlock(this.type));
         this.setTooltip(
           `${phraseRow(kind)?.name ?? 'a'} phrase: right-click for more, or drop another phrase after it`,
         );
@@ -398,12 +399,13 @@ window.pbSentence = (() => {
     const c = colourOf.ctx ?? (colourOf.ctx = document.createElement('canvas').getContext('2d'));
     if (!c) return null;
     // The browser reads every CSS colour: two different starting colours both replaced means it read it.
-    c.fillStyle = '#000001';
-    c.fillStyle = t;
-    const a = c.fillStyle;
-    c.fillStyle = '#000002';
-    c.fillStyle = t;
-    if (a !== c.fillStyle) return null;
+    const read = (start) => {
+      c.fillStyle = start;
+      c.fillStyle = t;
+      return c.fillStyle;
+    };
+    const a = read('black');
+    if (a !== read('white')) return null;
     let r,
       g,
       bl,
@@ -433,8 +435,12 @@ window.pbSentence = (() => {
       const out = `#${hex.slice(1)}${alpha}`;
       return was.upper ? out.toUpperCase() : out.toLowerCase();
     }
-    if (was.form === 'rgb')
-      return a < 1 ? `rgba(${r}, ${g}, ${b}, ${was.alphaText ?? a})` : `rgb(${r}, ${g}, ${b})`;
+    // The colour function it was written with, and its transparency as it was written.
+    const written = (...parts) =>
+      a < 1
+        ? `${was.form}a(${[...parts, was.alphaText ?? a].join(', ')})`
+        : `${was.form}(${parts.join(', ')})`;
+    if (was.form === 'rgb') return written(r, g, b);
     const [R, G, Bl] = [r, g, b].map((x) => x / 255);
     const max = Math.max(R, G, Bl);
     const min = Math.min(R, G, Bl);
@@ -446,12 +452,12 @@ window.pbSentence = (() => {
     h = Math.round((h * 60 + 360) % 360);
     const S = Math.round(s * 100);
     const L = Math.round(l * 100);
-    return a < 1 ? `hsla(${h}, ${S}%, ${L}%, ${was.alphaText ?? a})` : `hsl(${h}, ${S}%, ${L}%)`;
+    return written(h, `${S}%`, `${L}%`);
   }
   const hexOf = (c) => `#${[c.r, c.g, c.b].map((x) => x.toString(16).padStart(2, '0')).join('')}`;
   const swatchSrc = (c) =>
     `data:image/svg+xml,${encodeURIComponent(
-      `<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14"><rect x=".5" y=".5" width="13" height="13" rx="3" fill="rgba(${c.r},${c.g},${c.b},${c.a})" stroke="#0006"/></svg>`,
+      `<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14"><rect x=".5" y=".5" width="13" height="13" rx="3" fill="${hexOf(c)}" fill-opacity="${c.a}" stroke="currentColor" stroke-opacity=".4"/></svg>`,
     )}`;
   /** The colour of a value that is one colour written as a colour, else null. */
   const valueColour = (cut) =>
@@ -476,7 +482,7 @@ window.pbSentence = (() => {
   // The toggle of a switch, and the gap between it and the word after it.
   const SWITCH = { width: 26, height: 14, gap: 5 };
   const SWITCH_TIP = 'True or false: click to flip it. Shift+click to type a reference instead.';
-  /** The toggle: a track, green when on, with its knob on that side. */
+  /** The toggle: a track in the colour of on or off, with its knob on that side. */
   function switchToggle(on) {
     const el = (name, attrs) => {
       const x = document.createElementNS('http://www.w3.org/2000/svg', name);
@@ -489,15 +495,15 @@ window.pbSentence = (() => {
         width: SWITCH.width,
         height: SWITCH.height,
         rx: SWITCH.height / 2,
-        fill: on ? '#2e7d32' : '#9e9e9e',
-        stroke: '#fff',
+        fill: role(on ? 'switch-on' : 'switch-off'),
+        stroke: role('mark-ink'),
         'stroke-width': 1,
       }),
       el('circle', {
         cx: on ? SWITCH.width - SWITCH.height / 2 : SWITCH.height / 2,
         cy: SWITCH.height / 2,
         r: SWITCH.height / 2 - 1.5,
-        fill: '#fff',
+        fill: role('mark-ink'),
       }),
     );
     return g;
@@ -553,7 +559,7 @@ window.pbSentence = (() => {
       this.raw_ = '"…"';
       this.setOutput(true, 'Operand');
       this.setInputsInline(true);
-      this.setColour('#8a94a6');
+      this.setColour(window.pbRole.ofBlock(this.type));
       this.setTooltip(VALUE_TIP);
       // The value without its quotes (`{{x}}` for `"{{x}}"`): what the log view matches a run's values to.
       Object.defineProperty(this, 'text_', {
@@ -826,7 +832,7 @@ window.pbSentence = (() => {
       this.filters_ = [];
       this.setOutput(true, 'Operand');
       this.setInputsInline(true);
-      this.setColour('#2563eb');
+      this.setColour(window.pbRole.ofBlock(this.type));
       this.setTooltip(
         'A thing on the page (or a value of a type): right-click to clip on a position, a name, or "with …"',
       );
@@ -903,12 +909,12 @@ window.pbSentence = (() => {
 
   /** The fold arrows of a line's nested steps: open (▾) and folded (▸). */
   const arrow = (d) =>
-    `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12"><path d="${d}" fill="#475569"/></svg>`)}`;
+    `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12"><path d="${d}" fill="${role('step-line')}"/></svg>`)}`;
   const ARROW_OPEN = arrow('M2 4h8l-4 5z');
   const ARROW_SHUT = arrow('M4 2v8l5-4z');
   /** The × that takes a part off a query. */
   const CROSS = `data:image/svg+xml,${encodeURIComponent(
-    '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><path d="M2 2l6 6M8 2l-6 6" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/></svg>',
+    `<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><path d="M2 2l6 6M8 2l-6 6" stroke="${role('mark-ink')}" stroke-width="1.8" stroke-linecap="round"/></svg>`,
   )}`;
 
   /** One step: its phrases in a row, a colon and the steps nested under it. */
@@ -920,7 +926,7 @@ window.pbSentence = (() => {
       this.setPreviousStatement(true);
       this.setNextStatement(true);
       this.setInputsInline(true);
-      this.setColour(HUE.do);
+      this.setColour(window.pbRole.ofBlock(this.type));
       this.setTooltip(
         'A step: its phrases side by side. Drop a phrase in the empty slot at its end; a colon nests steps under it.',
       );
@@ -1181,7 +1187,7 @@ window.pbSentence = (() => {
   const GHOST_ELSE =
     'data:image/svg+xml;utf8,' +
     encodeURIComponent(
-      '<svg xmlns="http://www.w3.org/2000/svg" width="70" height="22"><rect x="1" y="1" width="68" height="20" rx="10" fill="#fff8d6" fill-opacity="0.35" stroke="#a16207" stroke-width="1.5" stroke-dasharray="4 3"/><text x="35" y="15.5" font-family="system-ui,sans-serif" font-size="12" font-weight="600" fill="#a16207" text-anchor="middle">+ else</text></svg>',
+      `<svg xmlns="http://www.w3.org/2000/svg" width="70" height="22"><rect x="1" y="1" width="68" height="20" rx="10" fill="${role('offer-ground')}" fill-opacity="0.35" stroke="${role('offer')}" stroke-width="1.5" stroke-dasharray="4 3"/><text x="35" y="15.5" font-family="system-ui,sans-serif" font-size="12" font-weight="600" fill="${role('offer')}" text-anchor="middle">+ else</text></svg>`,
     );
 
   // ---- building blocks from the server's pieces ----
@@ -1367,6 +1373,10 @@ window.pbSentence = (() => {
         const cand = swap(now, next);
         if (cand) offers.push({ key: label, line: cand });
       }
+    }
+    if (block.type === T.value) {
+      const cand = masking(block) && swap(block.value_(), masking(block).raw);
+      if (cand) offers.push({ key: MASK, line: cand });
     }
     if (isPhrase(block)) {
       const now = phraseText(block);
@@ -1645,6 +1655,25 @@ window.pbSentence = (() => {
       b.setValue_('{{name}}');
       b.editLast_('R');
     },
+    -3,
+  );
+  /**
+   * A value masked, or shown again (`pbPills.maskOf`): whether it is masked, and the value written the
+   * other way. Undefined for a value it does not go for: a slot, a list, a value read as a type.
+   */
+  function masking(b) {
+    const cut = b?.type === T.value && !b.isInFlyout ? b.cut_ : null;
+    const q = quotes()[0];
+    if (!cut || (cut.open && cut.open !== q)) return undefined;
+    const m = window.pbPills.maskOf(rawOf({ open: '', close: '', segs: b.liveSegs_() }), !!cut.open);
+    return m && { on: m.on, raw: m.quoted ? `${q}${m.text}${q}` : m.text };
+  }
+  const MASK = 'Mask this value';
+  add(
+    'sb_v_mask',
+    (b) => (masking(b).on ? 'Stop masking this value' : MASK),
+    (b) => !!masking(b) && (b.refusals_?.MENU?.[MASK] ? 'disabled' : true),
+    (b) => b.setValue_(masking(b).raw),
     -3,
   );
   add(
@@ -2019,7 +2048,7 @@ window.pbSentence = (() => {
       }
       if (e.type === B.Events.SELECTED && e.newElementId) {
         const b = ws.getBlockById(e.newElementId);
-        if (b && (b.type === T.query || isPhrase(b))) askAbout(b);
+        if (b && (b.type === T.query || b.type === T.value || isPhrase(b))) askAbout(b);
       }
     });
   }

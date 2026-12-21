@@ -19,6 +19,7 @@
 
   /** The style of a pill's value (see STYLES). */
   function styleOf(text) {
+    if (maskOf(text)?.on) return 'secret';
     const p = parse(text);
     if (p.kind === 'reserved') {
       const k =
@@ -51,11 +52,38 @@
     return { on, flipped: R().write({ ...p, value: !on }) };
   }
 
+  /**
+   * A value masked where it is used: the template function `$mask` around it, so the step uses it as
+   * it is and logs, records and pictures show stars. For a value's words (without its quotes, and
+   * whether it stood in them): whether it is masked now, and the words and quotes that turn it the
+   * other way. Undefined for what there is nothing to mask in: no words, or true, false and null,
+   * whose word stands everywhere in a log.
+   */
+  function maskOf(text, quoted = false) {
+    const ref = R().onlyReference(text);
+    const MASK = '$mask(';
+    if (ref?.startsWith(MASK) && R().closing(ref, MASK.length - 1) === ref.length - 1) {
+      const inner = ref.slice(MASK.length, -1).trim();
+      const type = R().literalType(inner);
+      if (type === 'text') return { on: true, text: R().unq(inner), quoted: true };
+      return { on: true, text: type === 'number' ? inner : `{{${inner}}}`, quoted };
+    }
+    const type = R().literalType(ref ?? (quoted ? '' : text));
+    if (!text.trim() || type === 'bool' || type === 'null') return undefined;
+    // A function takes a query: a reference that names its layers or its source goes in as text.
+    const head = ref === undefined ? undefined : R().readHead(ref);
+    if (type === 'number' || (head && !head.source && !head.layers))
+      return { on: false, text: `{{${MASK}${ref ?? text})}}`, quoted };
+    if (ref === undefined && !quoted) return undefined;
+    return { on: false, text: `{{${MASK}${R().q(text)})}}`, quoted: false };
+  }
+
   const api = {
     STYLES,
     known,
     styleOf,
     switchOf,
+    maskOf,
     get LAYERS() {
       return R().LAYERS;
     },

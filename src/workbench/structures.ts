@@ -115,7 +115,7 @@ interface Structure {
   /** How a spec writes it. */
   example: string;
   group: GroupId;
-  /** The colour role it is drawn in; a step's own blocks take theirs from the grammar's word kinds. */
+  /** The colour role its block is drawn in; none for a structure with no block of its own. */
   role?: string;
   parts: readonly Part[];
   /** The names its code may write that come from the package, so an edited file imports them. */
@@ -201,6 +201,7 @@ export const STRUCTURES: readonly Structure[] = [
     about: 'One step: its phrases in a row, cut by the grammar. A colon at the end nests steps under it.',
     example: `await pb('click the "Save" Button');`,
     group: 'step',
+    role: 'step-line',
     parts: STEP_PARTS({
       key: 'sentence',
       label: 'sentence',

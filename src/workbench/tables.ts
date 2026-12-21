@@ -64,28 +64,35 @@ export const ROLES: Role[] = [
     'A line of a definition shown read only, and a part no block draws.',
   ),
   R('definition-entry', 'Registry entry', 'One entry of the registry, or a collection of them, read only.'),
-  // Values in slots: the colour says where a value comes from (the template module's family).
-  R('value-grey', 'Plain text', 'Text written as is.'),
-  R('value-text', 'Text', 'A text value, or text with references in it.'),
-  R('value-number', 'Number', 'A number, or the loop count.'),
-  R('value-bool', 'True or false', 'A value that is true or false.'),
-  R('value-empty', 'Empty', 'The empty value.'),
-  R('value-list', 'List', 'A list value.'),
-  R('value-object', 'Object', 'An object value.'),
-  R('value-reference', 'Reference', 'A reference to a saved value or data.'),
-  R('value-pinned', 'Pinned reference', 'A reference pinned to a layer, a file or a key.'),
-  R('value-function', 'Worked out', 'A query, a pick or a position: a value worked out when the step runs.'),
-  R('value-reserved', 'Reserved value', 'A reserved value such as $BROWSER.'),
-  R('value-raw', 'Raw text', 'A tagged literal kept raw as written.'),
-  R('value-mask', 'Masked text', 'A tagged literal shown hidden.'),
-  R('value-tagged', 'Tagged text', 'Any other tagged literal.'),
-  R('value-slot', 'Empty slot', 'A slot that holds no value yet.'),
-  R('value-bad', 'Bad value', 'A value that does not read.'),
+  // A step: the line, and its phrases and words by what they say (each word kind of the grammar names
+  // one of these, `KIND_LABELS`).
   R(
-    'value-styled-edge',
-    'Styled value edge',
-    'The edge of a value whose style is not normal (a constant, a secret …).',
+    'step-line',
+    'Step',
+    "The line that holds a step's phrases, and the arrow that folds the steps under it.",
   ),
+  R('action', 'Action', 'What a step does: a verb, the words that say how, and the phrase they make.'),
+  R('quiet-action', 'Quiet action', 'An action that does not work the page: its verb carries the tag quiet.'),
+  R('check', 'Check', 'What a step claims about a thing: a state, a comparison, and the phrase they make.'),
+  R('condition', 'Condition', 'What decides whether the rest runs: the phrases if and else.'),
+  R('context', 'Context', 'Where a step looks: a relation, and the phrase "in …".'),
+  R(
+    'repeating',
+    'Repeating',
+    'A phrase that runs again: a word in it carries the tag repeats, whatever its kind.',
+  ),
+  R(
+    'thing',
+    'Thing',
+    'A thing a step names, by its type, its name and its place; inside a phrase it takes the colour of the phrase.',
+  ),
+  R('value', 'Value', 'A value written in a step: text, a number, an amount.'),
+  R('reference', 'Reference', 'A reference to a saved value or data, a chip in the value that holds it.'),
+  R('kept-words', 'Words kept as written', 'A phrase the grammar has no kind for, kept as its words.'),
+  R('switch-on', 'On', 'The switch of a value that is true.'),
+  R('switch-off', 'Off', 'The switch of a value that is false.'),
+  R('offer', 'Offer', 'A line not there yet, offered in place: the faint "+ else" at the foot of an if.'),
+  R('offer-ground', 'Offer ground', 'What is behind the words of an offer.'),
   // The query builder.
   R('query', 'Query operand', 'One test of an element in a query.'),
   R('query-all', 'All of', 'Every test inside must hold.'),
@@ -128,8 +135,8 @@ interface Block {
   group: GroupId;
   /** What it is. */
   help: string;
-  /** The colour role it is drawn in; the step's own blocks take theirs from the grammar's word kinds. */
-  role?: string;
+  /** The colour role it is drawn in. */
+  role: string;
   /** The part of a step's reading it draws (the examples gallery shows the forms that draw it). */
   draws?: Draws;
 }
@@ -144,6 +151,7 @@ const PHRASES: Block[] = [
     draws: { piece: 'query' },
     name: 'thing',
     group: 'things',
+    role: 'thing',
     help: 'A thing on the page, or a value of a type: right-click to clip on a position, a name or "with …".',
   },
   {
@@ -151,6 +159,7 @@ const PHRASES: Block[] = [
     draws: { piece: 'value' },
     name: 'value or reference',
     group: 'things',
+    role: 'value',
     help: 'A value: text, a number, or a reference (a teal chip, its name without braces). Right-click to insert a reference into a text.',
   },
   {
@@ -158,6 +167,7 @@ const PHRASES: Block[] = [
     draws: { phrase: 'do' },
     name: 'action',
     group: 'actions',
+    role: 'action',
     help: 'An action: click, enter, select … Drop it in a step, or on its own to make one.',
   },
   {
@@ -165,6 +175,7 @@ const PHRASES: Block[] = [
     draws: { phrase: 'check' },
     name: 'check',
     group: 'checks',
+    role: 'check',
     help: 'A check: a thing, the claim in its own colour, and what it is compared with.',
   },
   {
@@ -172,6 +183,7 @@ const PHRASES: Block[] = [
     draws: { phrase: 'if' },
     name: 'if',
     group: 'conditions',
+    role: 'condition',
     help: 'An if: the rest of the line runs only when it holds; with nothing after it, the steps nested under it do.',
   },
   {
@@ -179,6 +191,7 @@ const PHRASES: Block[] = [
     draws: { phrase: 'else' },
     name: 'else',
     group: 'conditions',
+    role: 'condition',
     help: 'Else: runs when the if before it did not.',
   },
   {
@@ -186,6 +199,7 @@ const PHRASES: Block[] = [
     draws: { phrase: 'within' },
     name: 'in …',
     group: 'context',
+    role: 'context',
     help: 'In a thing: the rest of the line, or the steps nested under it, act inside it.',
   },
 ];
@@ -202,7 +216,7 @@ export const BLOCKS: Block[] = GROUPS.flatMap((g) => [
     name: s.name,
     group: s.group,
     help: s.about,
-    ...(s.role ? { role: s.role } : {}),
+    role: s.role!,
     ...(s.draws ? { draws: s.draws } : {}),
   })),
 ]);
@@ -283,7 +297,7 @@ const VALUE_STYLES: Record<string, ValueStyle> = {
     glyph: '•••',
     dash: '',
     width: 2,
-    help: 'Saved as a secret: it works in steps, and shows as stars in logs, records and pages.',
+    help: 'Saved as a secret, or masked where it is used: it works in steps, and shows as stars in logs, records and pages.',
   },
 };
 
@@ -636,7 +650,13 @@ defineKind({
       required: true,
     },
     { key: 'help', label: 'Help', about: 'What it is.', kind: 'text', required: true },
-    { key: 'role', label: 'Colour role', about: 'The colour role it is drawn in.', kind: 'text' },
+    {
+      key: 'role',
+      label: 'Colour role',
+      about: 'The colour role it is drawn in.',
+      kind: 'text',
+      required: true,
+    },
   ],
   entries: (): KindEntry[] =>
     BLOCKS.map((b) => ({

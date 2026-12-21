@@ -33,8 +33,10 @@ test('every kind of the spec model has a structure, and each names a group, a ro
       GROUPS.some((g) => g.id === s.group),
       s.name,
     );
-    if (s.role) assert.ok(roles.has(s.role), `${s.name}: ${s.role}`);
+    // A block names its role; a structure with no block of its own names none.
+    assert.equal(!!s.role, !!s.block, s.name);
     if (!s.block) continue;
+    assert.ok(roles.has(s.role!), `${s.name}: ${s.role}`);
     assert.match(
       js,
       new RegExp(`(B\\.Blocks\\.${s.block} =|type: '${s.block}'|Blocks\\[?'?${s.block})`),

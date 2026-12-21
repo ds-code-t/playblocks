@@ -469,8 +469,8 @@
     const why = refused.get(`${n.defKind}:${n.name}`);
     const greyed = (n.runWide && S.at !== ROOT) || !!why;
     const on = S.sel.has(n.pointer);
-    // The block its kind's words make in a step (the kind says which): its colour.
-    const block = kindOf(n.defKind)?.block;
+    // The block its kind's words make in a step: the one drawn in the kind's colour role.
+    const block = window.pbRole.blockOf(kindOf(n.defKind)?.colour);
     const c = S.tab === 'blocks' ? colourOf(block) : '';
     // A word is a part of a step: drawn as the part it makes, plugging in from its left.
     const shape = c ? shapeOf(block) : '';

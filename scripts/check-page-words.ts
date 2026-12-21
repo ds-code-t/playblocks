@@ -224,7 +224,7 @@ interface Found {
  * docs/open-items.md ("Bugs"). The check fails when one of them holds no colour any more, so this
  * list only shrinks.
  */
-const COLOURS_TO_MOVE = ['src/workbench/site/sentence.js', 'src/workbench/site/picture.js'];
+const COLOURS_TO_MOVE = ['src/workbench/site/picture.js'];
 
 /** A hex colour: six or eight digits, or three or four that are not a word (`#fff`, `#0af`, not `#add`). */
 const HEX = /#([0-9a-f]{8}|[0-9a-f]{6}|[0-9a-f]{3,4})(?![\w-])/gi;
@@ -430,9 +430,8 @@ export function servedCopiesIn(file: string, text: string, served: ServedTables)
 const BLOCK_LIST = 'blocks of the structures';
 
 /**
- * The page scripts of the other lanes that still list blocks of the structures by their types, each
- * an open item: `look.js` (the loop regions and the blocks a file holds) and `picture.js` (the step
- * blocks). The list only shrinks.
+ * The page scripts that still list blocks of the structures by their types, each an open item:
+ * `picture.js` (the step blocks). The list only shrinks.
  */
 const BLOCK_LISTS_TO_MOVE = ['src/workbench/site/picture.js'];
 

@@ -35,24 +35,22 @@
   --role-verb-way: #5ba574;
   --role-definition-line: #8a8f9c;
   --role-definition-entry: #6b6f7b;
-  /* Values in slots. */
-  --role-value-grey: #9e9e9e;
-  --role-value-text: #5ba58c;
-  --role-value-number: #5b80a5;
-  --role-value-bool: #a5745b;
-  --role-value-empty: #a55b5b;
-  --role-value-list: #5ba5a5;
-  --role-value-object: #995ba5;
-  --role-value-reference: #745ba5;
-  --role-value-pinned: #a55b8c;
-  --role-value-function: #a5805b;
-  --role-value-reserved: #3fb6a8;
-  --role-value-raw: #78909c;
-  --role-value-mask: #455a64;
-  --role-value-tagged: #607d8b;
-  --role-value-slot: #8d6e63;
-  --role-value-bad: #d32f2f;
-  --role-value-styled-edge: #f5e9c8;
+  /* A step: the line, its phrases and words by what they say, and the small marks in it. */
+  --role-step-line: #475569;
+  --role-action: #16a34a;
+  --role-quiet-action: #5f8a74;
+  --role-check: #ea580c;
+  --role-condition: #7c3aed;
+  --role-context: #0891b2;
+  --role-repeating: #db2777;
+  --role-thing: #2563eb;
+  --role-value: #64748b;
+  --role-reference: #0d9488;
+  --role-kept-words: #64748b;
+  --role-switch-on: #2e7d32;
+  --role-switch-off: #9e9e9e;
+  --role-offer: #a16207;
+  --role-offer-ground: #fff8d6;
   /* The query builder. */
   --role-query: #5b8ca5;
   --role-query-all: #5ba55b;

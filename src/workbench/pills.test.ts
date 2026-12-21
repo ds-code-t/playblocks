@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { reference, resolve } from '../template/index.ts';
+import { maskText, reference, resolve } from '../template/index.ts';
 import { styleDictionary } from './tables.ts';
 
 // The page is served the style dictionary and loads the template module's reader as window.pbRef;
@@ -18,6 +18,7 @@ const P = (
       changes(p: Parts): string[];
       look(t: string): { family: string; label: string; changed: boolean };
       switchOf(t: string): { on: boolean; flipped: string } | undefined;
+      maskOf(t: string, quoted?: boolean): { on: boolean; text: string; quoted: boolean } | undefined;
       positionIndex(s: string): string;
       positionSpec(s: string): string | undefined;
       joinPath(s: string[]): string;
@@ -206,12 +207,65 @@ test('the value-style dictionary: where a value comes from and whether it can ch
     ['{{users.ada.email}}', 'external'],
     ['{{baseEnv}}', 'constant'],
     ['{{pw}}', 'secret'],
+    ['{{$mask(total)}}', 'secret'],
+    ['{{$mask("hunter2")}}', 'secret'],
     ['{{total}}', 'normal'],
     ['plain words', 'normal'],
   ];
   for (const [t, want] of cases) assert.equal(S.styleOf(t), want, t);
   for (const id of ['normal', 'external', 'run-constant', 'constant', 'fixed', 'live', 'secret'])
     assert.ok(S.STYLES[id]?.help, id);
+});
+
+test('a value is masked where it is used, and shown again as it was', () => {
+  // The value's words, whether they stood in quotes, and the value masked (with its quotes).
+  const cases: [string, boolean, string, boolean][] = [
+    ['hunter2', true, '{{$mask("hunter2")}}', false],
+    ['the "Save" Button', true, '{{$mask("the \\"Save\\" Button")}}', false],
+    ["it's }} here", true, '{{$mask("it\'s }} here")}}', false],
+    ['5', true, '{{$mask("5")}}', false],
+    ['5', false, '{{$mask(5)}}', false],
+    ['{{pw}}', true, '{{$mask(pw)}}', true],
+    ['{{pw}}', false, '{{$mask(pw)}}', false],
+    ['{{$default(users.alice.pw, "x")}}', false, '{{$mask($default(users.alice.pw, "x"))}}', false],
+    ['Order {{id}}', true, '{{$mask("Order {{id}}")}}', false],
+    // A reference that names its layers or its source goes in as text: a function takes a query.
+    ['{{run,test:pw}}', true, '{{$mask("{{run,test:pw}}")}}', false],
+    ['{{env:TOKEN}}', true, '{{$mask("{{env:TOKEN}}")}}', false],
+  ];
+  for (const [text, quoted, masked, inQuotes] of cases) {
+    assert.equal(P.maskOf(text, quoted)?.on, false, text);
+    assert.deepEqual(P.maskOf(text, quoted), { on: false, text: masked, quoted: inQuotes }, text);
+    assert.deepEqual(P.maskOf(masked, inQuotes), { on: true, text, quoted }, masked);
+  }
+  // Nothing to mask in: no words, a word that is no value, and true, false and null, whose words stand
+  // everywhere in a log.
+  for (const [text, quoted] of [
+    ['', true],
+    [' ', true],
+    ['visible', false],
+    ['{{true}}', true],
+    ['{{false}}', false],
+    ['{{null}}', false],
+  ] as const)
+    assert.equal(P.maskOf(text, quoted), undefined, text);
+  // Only a value masked as a whole is masked: a query that masks a part of it goes in whole.
+  assert.equal(P.maskOf('{{$mask(a) & $mask(b)}}')?.on, false);
+});
+
+test('a masked value is used as it is and shows as stars', () => {
+  const values = { pw: 'hunter2-pw', id: 'A-4711', n: 123456 };
+  for (const [text, quoted, used] of [
+    ['s3cret-word', true, 's3cret-word'],
+    ['{{pw}}', true, 'hunter2-pw'],
+    ['Order {{id}}', true, 'Order A-4711'],
+    ['{{n}}', false, 123456],
+    ['a "b" c\'d', true, 'a "b" c\'d'],
+  ] as const) {
+    const masked = P.maskOf(text, quoted)!.text;
+    assert.equal(resolve(masked, { values }), used, masked);
+    assert.equal(maskText(`typed ${used}.`), 'typed ******.', masked);
+  }
 });
 
 test('only a real template is a pill: whitespace just inside a brace or a line break is plain text', () => {

@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { runInNewContext } from 'node:vm';
 import { main } from '../cli/index.ts';
+import { kinds } from '../registry/index.ts';
 import { STRUCTURES } from './structures.ts';
 import {
   BLOCKS,
@@ -35,17 +36,34 @@ test('the role sheet holds one colour for each role the program names, and nothi
 
 test('every role a block or a page script names is a role of the program', () => {
   const named = new Set(ROLES.map((r) => r.id));
-  for (const b of BLOCKS) if (b.role) assert.ok(named.has(b.role), `${b.type}: ${b.role}`);
-  // The roles a page script names as they are written: role('x'), pbRole('x'), a pill's family, a region.
+  for (const b of BLOCKS) assert.ok(named.has(b.role), `${b.type}: ${b.role}`);
+  // The roles a page script names as they are written: role('x'), pbRole('x').
   for (const f of readdirSync(SITE).filter((n) => n.endsWith('.js'))) {
     const js = readFileSync(join(SITE, f), 'utf8');
     for (const [, id] of js.matchAll(/\b(?:role|pbRole)\('([a-z-]+)'\)/g))
       assert.ok(named.has(id), `${f}: ${id}`);
-    for (const [, id] of js.matchAll(/\bpillColour\('([a-z]+)'\)/g))
-      assert.ok(named.has(`value-${id}`), `${f}: ${id}`);
     for (const [, id] of js.matchAll(/\broleOf\('([a-z_]+)'\)/g))
       assert.ok(BLOCKS.find((b) => b.type === id)?.role, `${f}: ${id} is a block of the catalog with a role`);
   }
+});
+
+test('every role is drawn by something: a block, a page script or a style sheet', () => {
+  const files = readdirSync(SITE).filter((n) => /\.(js|css)$/.test(n) && n !== 'roles.css');
+  const text = files.map((n) => readFileSync(join(SITE, n), 'utf8')).join('\n');
+  const drawn = new Set(BLOCKS.map((b) => b.role));
+  for (const [, id] of text.matchAll(/'([a-z-]+)'|var\(--role-/g)) if (id) drawn.add(id);
+  for (const [, id] of text.matchAll(/var\(--role-([a-z-]+)\)/g)) drawn.add(id);
+  // A region is drawn by the name it goes by in the look (`region-` and the name).
+  assert.match(text, /pbRole\(`region-\$\{r\}`\)/);
+  const unused = ROLES.map((r) => r.id).filter(
+    (id) => !drawn.has(id) && !drawn.has(id.replace(/^region-/, '')),
+  );
+  assert.deepEqual(unused, []);
+});
+
+test("each word kind's colour role is one a block of a step is drawn in", () => {
+  const drawn = new Set(BLOCKS.filter((b) => b.draws).map((b) => b.role));
+  for (const k of kinds()) if (k.colour) assert.ok(drawn.has(k.colour), `${k.id}: ${k.colour}`);
 });
 
 test('the page is served the same tables as the program holds', () => {

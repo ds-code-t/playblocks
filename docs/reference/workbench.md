@@ -35,12 +35,13 @@ A whole block the Workbench canvas offers, in its group of the block catalog, dr
 | `sb_value` | The "value or reference" block. A value: text, a number, or a reference (a teal chip, its name without braces). Right-click to insert a reference into a text. | `npx playblocks wb.add sb_value` |
 | `sb_within` | The "in …" block. In a thing: the rest of the line, or the steps nested under it, act inside it. | `npx playblocks wb.add sb_within` |
 
-## Styles (86)
+## Styles (84)
 
 A visual style of the Workbench with its meaning: how a value shows where it comes from, how a block shows a fact about itself, and each colour role (its colour is a variable of the role sheet, site/roles.css).
 
 | Name | What it is | Example |
 | --- | --- | --- |
+| `--role-action` | The colour role "Action": What a step does: a verb, the words that say how, and the phrase they make. | `fill: var(--role-action)` |
 | `--role-add` | The colour role "Add": The plus of the add mark. | `fill: var(--role-add)` |
 | `--role-board` | The colour role "Board": The background of every work area. | `fill: var(--role-board)` |
 | `--role-board-flyout` | The colour role "Board flyout": The flyout of blocks over a board. | `fill: var(--role-board-flyout)` |
@@ -50,8 +51,11 @@ A visual style of the Workbench with its meaning: how a value shows where it com
 | `--role-board-panel` | The colour role "Board panel": The panel of blocks beside a board. | `fill: var(--role-board-panel)` |
 | `--role-board-scrollbar` | The colour role "Board scrollbar": The scrollbars of a board. | `fill: var(--role-board-scrollbar)` |
 | `--role-call` | The colour role "Run or call": Running a flow or a test, or calling a service. | `fill: var(--role-call)` |
+| `--role-check` | The colour role "Check": What a step claims about a thing: a state, a comparison, and the phrase they make. | `fill: var(--role-check)` |
 | `--role-code` | The colour role "Raw code": Code kept exactly as written. | `fill: var(--role-code)` |
 | `--role-code-if` | The colour role "If in code": A TypeScript if around steps. | `fill: var(--role-code-if)` |
+| `--role-condition` | The colour role "Condition": What decides whether the rest runs: the phrases if and else. | `fill: var(--role-condition)` |
+| `--role-context` | The colour role "Context": Where a step looks: a relation, and the phrase "in …". | `fill: var(--role-context)` |
 | `--role-data` | The colour role "Data value": A value written in the spec: JSON, XML or YAML. | `fill: var(--role-data)` |
 | `--role-defaults` | The colour role "Defaults": PlayBlocks' own defaults, above the master block. | `fill: var(--role-defaults)` |
 | `--role-definition` | The colour role "Element type": An element type opened as blocks. | `fill: var(--role-definition)` |
@@ -62,11 +66,14 @@ A visual style of the Workbench with its meaning: how a value shows where it com
 | `--role-flow` | The colour role "Flow": A named, reusable set of steps. | `fill: var(--role-flow)` |
 | `--role-held-step` | The colour role "Held step": The step a hook or a trigger runs. | `fill: var(--role-held-step)` |
 | `--role-hook` | The colour role "Hook": A hook: its moment and the step it holds. | `fill: var(--role-hook)` |
+| `--role-kept-words` | The colour role "Words kept as written": A phrase the grammar has no kind for, kept as its words. | `fill: var(--role-kept-words)` |
 | `--role-lock` | The colour role "Lock": Steps that hold a lock on a key. | `fill: var(--role-lock)` |
 | `--role-log` | The colour role "Log block": Steps inside a log message. | `fill: var(--role-log)` |
 | `--role-loop` | The colour role "Loop": A loop or a repeat around steps. | `fill: var(--role-loop)` |
 | `--role-mark-ink` | The colour role "Mark": The arrow that folds a block and the disc behind the add mark. | `fill: var(--role-mark-ink)` |
 | `--role-master` | The colour role "Master block": The root profile, with every test inside it. | `fill: var(--role-master)` |
+| `--role-offer` | The colour role "Offer": A line not there yet, offered in place: the faint "+ else" at the foot of an if. | `fill: var(--role-offer)` |
+| `--role-offer-ground` | The colour role "Offer ground": What is behind the words of an offer. | `fill: var(--role-offer-ground)` |
 | `--role-playwright-options` | The colour role "Playwright options": Playwright's options inside the master block. | `fill: var(--role-playwright-options)` |
 | `--role-profile` | The colour role "Using a profile": A profile around steps. | `fill: var(--role-profile)` |
 | `--role-query` | The colour role "Query operand": One test of an element in a query. | `fill: var(--role-query)` |
@@ -74,37 +81,28 @@ A visual style of the Workbench with its meaning: how a value shows where it com
 | `--role-query-any` | The colour role "Any of": One test inside must hold. | `fill: var(--role-query-any)` |
 | `--role-query-inside` | The colour role "Inside": A test found inside what another found. | `fill: var(--role-query-inside)` |
 | `--role-query-not` | The colour role "Not": The test inside must not hold. | `fill: var(--role-query-not)` |
+| `--role-quiet-action` | The colour role "Quiet action": An action that does not work the page: its verb carries the tag quiet. | `fill: var(--role-quiet-action)` |
+| `--role-reference` | The colour role "Reference": A reference to a saved value or data, a chip in the value that holds it. | `fill: var(--role-reference)` |
 | `--role-region-ctx` | The colour role "Inside what was found": The stretch that acts inside what the step found. | `fill: var(--role-region-ctx)` |
 | `--role-region-else` | The colour role "After an else": The stretch that runs only when the if did not hold. | `fill: var(--role-region-else)` |
 | `--role-region-if` | The colour role "After an if": The stretch of a line that runs only when the if holds. | `fill: var(--role-region-if)` |
 | `--role-region-loop` | The colour role "In a loop": The stretch that runs once each time round the loop. | `fill: var(--role-region-loop)` |
 | `--role-region-none` | The colour role "Outside a region": Where a line is in no region (drawn see-through). | `fill: var(--role-region-none)` |
 | `--role-region-within` | The colour role "Inside "in …"": The stretch that acts inside a thing. | `fill: var(--role-region-within)` |
+| `--role-repeating` | The colour role "Repeating": A phrase that runs again: a word in it carries the tag repeats, whatever its kind. | `fill: var(--role-repeating)` |
 | `--role-run-sweep` | The colour role "Running": The light that sweeps over the phrase being run. | `fill: var(--role-run-sweep)` |
 | `--role-screen` | The colour role "On the screen": Steps that run against one screen or app. | `fill: var(--role-screen)` |
 | `--role-setting` | The colour role "Setting": One setting as a block of one field. | `fill: var(--role-setting)` |
 | `--role-step` | The colour role "Typed step": A step typed as a whole sentence. | `fill: var(--role-step)` |
 | `--role-step-group` | The colour role "Step group": A named step that holds other steps. | `fill: var(--role-step-group)` |
+| `--role-step-line` | The colour role "Step": The line that holds a step's phrases, and the arrow that folds the steps under it. | `fill: var(--role-step-line)` |
+| `--role-switch-off` | The colour role "Off": The switch of a value that is false. | `fill: var(--role-switch-off)` |
+| `--role-switch-on` | The colour role "On": The switch of a value that is true. | `fill: var(--role-switch-on)` |
 | `--role-table` | The colour role "Table": A table of rows. | `fill: var(--role-table)` |
 | `--role-test` | The colour role "Test": A test block. | `fill: var(--role-test)` |
 | `--role-test-group` | The colour role "Group of tests": A group of tests that share a title. | `fill: var(--role-test-group)` |
-| `--role-value-bad` | The colour role "Bad value": A value that does not read. | `fill: var(--role-value-bad)` |
-| `--role-value-bool` | The colour role "True or false": A value that is true or false. | `fill: var(--role-value-bool)` |
-| `--role-value-empty` | The colour role "Empty": The empty value. | `fill: var(--role-value-empty)` |
-| `--role-value-function` | The colour role "Worked out": A query, a pick or a position: a value worked out when the step runs. | `fill: var(--role-value-function)` |
-| `--role-value-grey` | The colour role "Plain text": Text written as is. | `fill: var(--role-value-grey)` |
-| `--role-value-list` | The colour role "List": A list value. | `fill: var(--role-value-list)` |
-| `--role-value-mask` | The colour role "Masked text": A tagged literal shown hidden. | `fill: var(--role-value-mask)` |
-| `--role-value-number` | The colour role "Number": A number, or the loop count. | `fill: var(--role-value-number)` |
-| `--role-value-object` | The colour role "Object": An object value. | `fill: var(--role-value-object)` |
-| `--role-value-pinned` | The colour role "Pinned reference": A reference pinned to a layer, a file or a key. | `fill: var(--role-value-pinned)` |
-| `--role-value-raw` | The colour role "Raw text": A tagged literal kept raw as written. | `fill: var(--role-value-raw)` |
-| `--role-value-reference` | The colour role "Reference": A reference to a saved value or data. | `fill: var(--role-value-reference)` |
-| `--role-value-reserved` | The colour role "Reserved value": A reserved value such as $BROWSER. | `fill: var(--role-value-reserved)` |
-| `--role-value-slot` | The colour role "Empty slot": A slot that holds no value yet. | `fill: var(--role-value-slot)` |
-| `--role-value-styled-edge` | The colour role "Styled value edge": The edge of a value whose style is not normal (a constant, a secret …). | `fill: var(--role-value-styled-edge)` |
-| `--role-value-tagged` | The colour role "Tagged text": Any other tagged literal. | `fill: var(--role-value-tagged)` |
-| `--role-value-text` | The colour role "Text": A text value, or text with references in it. | `fill: var(--role-value-text)` |
+| `--role-thing` | The colour role "Thing": A thing a step names, by its type, its name and its place; inside a phrase it takes the colour of the phrase. | `fill: var(--role-thing)` |
+| `--role-value` | The colour role "Value": A value written in a step: text, a number, an amount. | `fill: var(--role-value)` |
 | `--role-value-type` | The colour role "Value type": A value type opened as blocks. | `fill: var(--role-value-type)` |
 | `--role-variant` | The colour role "Variant": A variant inside its element type. | `fill: var(--role-variant)` |
 | `--role-verb-way` | The colour role "Way of a verb": One line of a verb done a type's way. | `fill: var(--role-verb-way)` |
@@ -123,7 +121,7 @@ A visual style of the Workbench with its meaning: how a value shows where it com
 | `normal` | Normal: A value used here, as written or looked up when the step runs. | `npx playblocks wb.styles normal` |
 | `parked` | Parked (greyed, lying loose beside the root block): Left loose beside the root block: kept in the file inside parked(...), it never runs and is never a test. Drag it into the root block to use it again. | `npx playblocks wb.styles "parked"` |
 | `run-constant` | Run constant: Set once when the run starts and the same in every test and worker ($INITIATOR, defineConstant). | `npx playblocks wb.styles run-constant` |
-| `secret` | Secret: Saved as a secret: it works in steps, and shows as stars in logs, records and pages. | `npx playblocks wb.styles secret` |
+| `secret` | Secret: Saved as a secret, or masked where it is used: it works in steps, and shows as stars in logs, records and pages. | `npx playblocks wb.styles secret` |
 | `selected` | Selected (a strong blue outline, the same on every selected block, and a "selected by you" or "selected by agent" label): This block is in the shared selection (click one, Shift+click a range, Ctrl+click to add or take one out). It stays selected when you click elsewhere in the Workbench; agents see the same selection, so "these blocks" means them. | `npx playblocks wb.styles "selected"` |
 | `selected-agent` | Selected by the agent (the selected outline with a double line and the label "selected by agent"): The agent put this block in the shared selection (wb.select). | `npx playblocks wb.styles "selected-agent"` |
 | `switches whenever rows` | Whenever rows switched here (a dashed amber edge): This block switches named whenever rows on or off for itself and what is inside it (PlayBlocks' screenshot after each page interaction, for one); open its settings to see which. | `npx playblocks wb.styles "switches whenever rows"` |

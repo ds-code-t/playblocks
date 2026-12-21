@@ -99,8 +99,12 @@ export interface KindDef {
   tab?: 'words' | 'definitions';
   /** For a kind whose entries a step writes: the Blocks tab group they are listed in. */
   group?: string;
-  /** The block its entries make in a step: an entry is drawn in that block's colour and shape. */
-  block?: string;
+  /**
+   * For a kind whose entries a step writes: the colour role the Blocks tab draws them in (an action, a
+   * check, a thing …; the Workbench's `style` kind lists the roles). The block of that role is their
+   * shape.
+   */
+  colour?: string;
   /** How a step writes an entry: as a word (`click`, `Button`) or as a quoted name (`the "Copy" shortcut`). */
   step?: 'word' | 'name';
   /** A word kind's layer in the grammar. */

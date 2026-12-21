@@ -28,7 +28,15 @@ import {
   type SnapshotFile,
 } from '../snapshot/index.ts';
 import YAML from 'yaml';
-import { defineOp, type OpContext, type OpDef, type OpTags, PbError, raceSignal } from '../registry/index.ts';
+import {
+  defineOp,
+  kinds,
+  type OpContext,
+  type OpDef,
+  type OpTags,
+  PbError,
+  raceSignal,
+} from '../registry/index.ts';
 import { readingEnd, type ReadingNode, readThing } from '../backbone/index.ts';
 import { stepCalls } from '../spec-steps/index.ts';
 import { CATALOG, type Collab, describeAction, type Placement, type PlacementKind } from './collab.ts';
@@ -2135,20 +2143,23 @@ const wbBlocks = defineOp({
         reg.get('grammar.suggest').run({ text: q, limit: 3 } as never, ctx),
       ).catch(() => undefined)) as { words?: { word: string; kind: string; why: string }[] } | undefined;
       const w = s?.words?.find((x) => /the word itself|its name or a form/.test(x.why) && x.kind !== 'type');
-      // A verb is chosen in an action phrase; any other word of a step is written in a step line.
-      const holder = w?.kind === 'verb' ? 'sb_do' : w?.kind === 'condition' ? 'sb_if' : 'pb_line';
-      const phrase = c.blocks.find((b) => b.type === holder);
-      if (w && phrase) {
-        const why = `"${w.word}" is a ${w.kind === 'verb' ? 'verb' : `${w.kind} word`} of the grammar: ${w.kind === 'verb' ? 'pick it in an action phrase' : 'write it in a step'}`;
+      // The block drawn in its kind's colour role holds it; a kind that names no role is written in a
+      // step's line.
+      const colour = kinds().find((k) => k.id === w?.kind)?.colour;
+      const holder =
+        c.blocks.find((b) => b.role === colour) ?? c.blocks.find((b) => b.draws && 'line' in b.draws);
+      if (w && holder) {
+        const what = w.kind === 'verb' ? 'a verb of the grammar' : `a word of the grammar (${w.kind})`;
+        const why = `"${w.word}" is ${what}: the "${holder.name}" block holds it`;
         // The block that holds the word is the answer, so its group comes first.
-        const g = groups.find((x) => x.blocks.some((b) => b.type === holder));
+        const g = groups.find((x) => x.blocks.some((b) => b.type === holder.type));
         if (g) {
-          for (const b of g.blocks) if (b.type === holder) Object.assign(b, { why });
+          for (const b of g.blocks) if (b.type === holder.type) Object.assign(b, { why });
           groups.splice(groups.indexOf(g), 1);
           groups.unshift(g);
         } else {
-          const name = c.groups.find((x) => x.id === phrase.group)?.name ?? 'Steps';
-          groups.unshift({ group: name, blocks: [{ ...phrase, why }] });
+          const name = c.groups.find((x) => x.id === holder.group)?.name ?? 'Steps';
+          groups.unshift({ group: name, blocks: [{ ...holder, why }] });
         }
       }
     }
