@@ -20,6 +20,6 @@ Everything inside `{{ }}` is JSONata (1.8.7), read one of these ways:
 - **Truthiness:** `truthy()` trims, peels true pairs of quotes and brackets, lowercases; empty, a number equal to zero, or exactly one of `false`, `no`, `null`, `nil`, `undefined`, `none`, `off`, `nan` is false; null, missing, `[]`, `{}` too.
 - **Trace:** every resolution reports its place in the order and its depth (`onResolve`); every top-level template its text before and after filling with the order (`onFill`).
 - One reference alone keeps its type; mixed text becomes text. Nothing found is `null`; bad syntax is `E_TEMPLATE`.
-- `onResolve` reports every resolved reference with the layers that answered and the names it read (`inputs`); run records keep them. `maskText()` hides every secret seen.
+- `onResolve` reports every resolved reference with the layers that answered and the names it read (`inputs`); run records keep them. `maskText()` hides every secret seen, by its whole value. While a secret is typed into a page (`typed`) the page holds only its beginning: `withoutTyped` leaves out the page's words that tell it, and `secretTyped` says that one is being typed (no picture is looked at then).
 
 CLI: `playblocks resolve "<template>"`, `playblocks keys.list|show|where|explain|write`.

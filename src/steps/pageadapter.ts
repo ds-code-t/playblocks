@@ -15,6 +15,7 @@ import type { StepAction, Target } from './grammar.ts';
 import { nodeNow } from './pagefind.ts';
 import { inWindow, lookOf, seenOf, takesTyping } from './seen.ts';
 import type { Look, Seen, Surface } from './surface.ts';
+import { feedOf } from '../watch/index.ts';
 import { stepInput } from './watching.ts';
 
 /**
@@ -97,7 +98,8 @@ export function pageSurface(page: Page, side: PageSide): Surface<Locator> {
         await el.dispatchEvent('click');
         return el.dispose();
       }
-    await giveGesture(page, at, g, timeout);
+    const give = () => giveGesture(page, at, g, timeout);
+    await ('text' in g ? feedOf(page).whileTyping(g.text, give) : give());
     // Where the mouse ends up, for a mouse path that starts here.
     if (at && 'pointer' in g) mouseAt.set(page, at);
   };

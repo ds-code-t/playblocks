@@ -30,7 +30,7 @@ import {
   savedFrame,
   type SnapshotFile,
 } from '../snapshot/index.ts';
-import { maskText } from '../template/index.ts';
+import { maskDeep, maskText } from '../template/index.ts';
 import type { FeedStamp } from '../watch/index.ts';
 import { pageRead, pageStamp } from './capture.ts';
 import { log, type LogOptions } from './outcome.ts';
@@ -53,6 +53,13 @@ interface Held {
   elements: number;
 }
 
+/** A page as it is kept: known secrets masked in its markup, its address and its title. */
+export const maskedFile = (file: SnapshotFile): SnapshotFile => ({
+  ...file,
+  html: maskText(file.html),
+  ...(file.meta ? { meta: maskDeep(file.meta) } : {}),
+});
+
 /** The page now: the step's read (reused while nothing changed) and its drawing; the frame when wanted. */
 async function readFrame(page: Page): Promise<Held> {
   const t0 = performance.now();
@@ -61,7 +68,7 @@ async function readFrame(page: Page): Promise<Held> {
   let frame: SnapshotFile | undefined;
   return {
     // Values saved under secret keys (and secret sources) never reach a kept page.
-    frame: () => (frame ??= frameOf({ ...read.file(), html: maskText(read.file().html) }, drawing)),
+    frame: () => (frame ??= frameOf(maskedFile(read.file()), drawing)),
     assets,
     ms: Math.round(performance.now() - t0),
     elements: read.elements,

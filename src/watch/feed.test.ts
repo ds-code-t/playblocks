@@ -6,7 +6,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 import { test } from 'node:test';
 import type { Page } from '@playwright/test';
-import { feedMarksSource, feedOf } from './index.ts';
+import { feedMarksSource, feedOf, setWatchMasker } from './index.ts';
 
 /** The feed's own files: its observer, and the feed, which hands another world the way to ask it. */
 const FEED = ['src/watch/observer.ts', 'src/watch/feed.ts'];
@@ -108,7 +108,7 @@ function plainPage(): { page: Page; did: string[]; answers: Map<string, unknown>
   return { page: page as unknown as Page, did, answers };
 }
 
-test('a consumer can only ask the feed', () => {
+test('a consumer can only ask the feed, and say what it types', () => {
   const feed = feedOf(plainPage().page);
   assert.deepEqual(Object.getOwnPropertyNames(Object.getPrototypeOf(feed)).sort(), [
     'changes',
@@ -116,7 +116,9 @@ test('a consumer can only ask the feed', () => {
     'keep',
     'onRow',
     'perf',
+    'secretTyped',
     'stamp',
+    'whileTyping',
   ]);
   assert.deepEqual(Object.keys(feed), []);
 });
@@ -145,6 +147,34 @@ test('where a browser has no DevTools the one observer runs in the page, and no 
     { t: 5, kind: 'appear', text: 'Saved', name: '', role: 'generic' },
     { t: 6, kind: 'change', text: '', name: 'Code', role: 'textbox', value: 'hun' },
   ]);
+});
+
+test('the observer is told when a secret is typed and when it is whole, and of no other text', async (t) => {
+  const { page, did } = plainPage();
+  const feed = feedOf(page);
+  await feed.keep('log');
+  setWatchMasker({
+    mask: (s) => s.replaceAll('hunter2', '******'),
+    typed: (text, type) => type(text.includes('hunter2')),
+    withoutTyped: (v) => v,
+  });
+  t.after(() => setWatchMasker({ mask: (s) => s, typed: (_s, type) => type(false), withoutTyped: (v) => v }));
+  const said = async (text: string) => {
+    did.length = 0;
+    await feed.whileTyping(text, async () => void did.push('typed'));
+    return did.map((d) => /typing\(.*\)/.exec(d)?.[0] ?? d);
+  };
+  assert.deepEqual(await said('Ann'), ['typed']);
+  assert.equal(feed.secretTyped, false);
+  assert.deepEqual(await said('hunter2'), ['typing("hunter2")', 'typed', 'typing()']);
+  assert.equal(feed.secretTyped, true);
+  // Told that it is over also when the typing fails.
+  did.length = 0;
+  await assert.rejects(
+    feed.whileTyping('hunter2', () => Promise.reject(new Error('gone'))),
+    /gone/,
+  );
+  assert.match(did.at(-1)!, /typing\(\)/);
 });
 
 test('the marks another world asks for are a function of one document', () => {

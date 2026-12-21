@@ -7,7 +7,15 @@ import { join } from 'node:path';
 import { test as base, type TestInfo } from '@playwright/test';
 import { currentScope, onDefinitionUse, onSave, onSkip, onStepMeta } from '../data/index.ts';
 import { PbError } from '../registry/index.ts';
-import { MASK, maskDeep, onFill, onResolve, onSecret, onTemplateNote } from '../template/index.ts';
+import {
+  MASK,
+  maskDeep,
+  onFill,
+  onResolve,
+  onSecret,
+  onTemplateNote,
+  withoutTyped,
+} from '../template/index.ts';
 import { liveTargetNow, sendLive } from './live.ts';
 
 export type ErrorScope = 'universal' | 'environmental' | 'entity';
@@ -63,7 +71,15 @@ export function recordEvent(event: PbEvent, when?: { at: number; step: string })
   if (!ti) return false;
   const file = eventsFile(ti.project.outputDir, ti.testId, ti.retry);
   mkdirSync(join(file, '..'), { recursive: true });
-  const stamped = { ...maskDeep(event), at: when?.at ?? Date.now(), step: when?.step ?? currentStepPath() };
+  // What a page does by itself while a secret is typed (its address moves) may tell how it begins.
+  const e = event as Record<string, unknown>;
+  const told = e.kind === 'noticed' ? { ...e, msg: withoutTyped(e.msg) } : e;
+  const stamped = {
+    ...maskDeep(told),
+    type: event.type,
+    at: when?.at ?? Date.now(),
+    step: when?.step ?? currentStepPath(),
+  };
   appendFileSync(file, JSON.stringify(stamped) + '\n');
   // A block's live reporting sends the same event, as it happens.
   const live = liveTargetNow();

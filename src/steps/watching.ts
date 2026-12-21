@@ -3,7 +3,7 @@
 // PLAYBLOCKS_WATCH=0 turns it off.
 import { writeFileSync } from 'node:fs';
 import { type Page, type TestInfo, test } from '@playwright/test';
-import { maskText } from '../template/index.ts';
+import { maskText, typed, withoutTyped } from '../template/index.ts';
 import { currentSettings, onBlockProfile, timelineOf } from '../settings/index.ts';
 import { diagnose, setWatchMasker, Watch } from '../watch/index.ts';
 import { bellListens, startBell } from './bell.ts';
@@ -11,7 +11,7 @@ import { failureCopyLines, failureEvidence } from './failurecopy.ts';
 import { investigationOf } from './investigate.ts';
 import { recordingLines, recordPage } from './recording.ts';
 
-setWatchMasker(maskText);
+setWatchMasker({ mask: maskText, typed, withoutTyped });
 
 const watches = new WeakMap<TestInfo, Watch>();
 const off = () => process.env.PLAYBLOCKS_WATCH === '0';

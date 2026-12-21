@@ -43,7 +43,7 @@ import { getTestScope } from '../data/index.ts';
 import { currentSettings, reachOf, timelineOf } from '../settings/index.ts';
 import { fullAxTree } from './axtree.ts';
 import { checkCopy } from './copycheck.ts';
-import { keepFrame } from './frames.ts';
+import { keepFrame, maskedFile } from './frames.ts';
 
 const lines = new WeakMap<TestInfo, string[]>();
 const failedTarget = new WeakMap<TestInfo, string>();
@@ -88,7 +88,7 @@ async function keepFailureFrame(
 ): Promise<{ id: string; frame: SnapshotFile; assets: Map<string, Buffer> }> {
   const t0 = performance.now();
   const { drawing, assets } = await frameDrawing(page, at.drawn, at.sheets);
-  const frame = frameOf({ ...at.file, html: maskText(at.file.html) }, drawing);
+  const frame = frameOf(maskedFile(at.file), drawing);
   const id = await keepFrame(ti, { frame, assets, ms: Math.round(performance.now() - t0) }, { name });
   return { id, frame, assets };
 }

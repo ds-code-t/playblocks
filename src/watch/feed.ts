@@ -19,7 +19,7 @@ import { randomBytes } from 'node:crypto';
 import type { CDPSession, Frame, Page } from '@playwright/test';
 import { isSecretField } from '../driver/index.ts';
 import { pickSources } from '../snapshot/index.ts';
-import { masked } from './masker.ts';
+import { masked, masker } from './masker.ts';
 import {
   type ChangeEntry,
   type FeedParts,
@@ -68,6 +68,13 @@ interface ChangeFeed {
   onRow(fn: (row: FeedRow) => void): () => void;
   /** Slow frames, layout shifts and slow interactions so far (needs them kept). */
   perf(): Promise<FeedPerfEntry[]>;
+  /**
+   * Type a text into the page. Where it holds a known secret, nothing the page shows between two of
+   * its letters is kept: the log notes what changed once the text is whole.
+   */
+  whileTyping<T>(text: string, type: () => Promise<T>): Promise<T>;
+  /** Whether a known secret has been typed into the page: where it went may tell how it begins. */
+  readonly secretTyped: boolean;
 }
 
 const WORLD = 'playblocks-feed';
@@ -124,6 +131,7 @@ class PageFeed implements ChangeFeed {
   #world?: IsolatedWorld | 'page';
   #queue: Promise<void> = Promise.resolve();
   #navs = 0;
+  #secretTyped = false;
   /** The log has been looked through for known secrets up to this moment of the page's clock. */
   #scanned = 0;
 
@@ -278,6 +286,34 @@ class PageFeed implements ChangeFeed {
     }
     if (this.#world === 'page') return this.#page.evaluate(ask(call, arg)).catch(() => undefined);
     return undefined;
+  }
+
+  /** Tell the observer of every frame. */
+  async #tell(call: keyof ObserverApi, arg = ''): Promise<void> {
+    if (this.#page.isClosed()) return;
+    await this.#queue;
+    const world = this.#world;
+    if (world instanceof IsolatedWorld)
+      await Promise.all(world.worlds().map((w) => world.evaluate(w, ask(call, arg))));
+    else if (world === 'page')
+      await Promise.all(this.#page.frames().map((f) => f.evaluate(ask(call, arg)).catch(() => undefined)));
+  }
+
+  get secretTyped(): boolean {
+    return this.#secretTyped;
+  }
+
+  whileTyping<T>(text: string, type: () => Promise<T>): Promise<T> {
+    return masker.typed(text, async (secret) => {
+      if (!secret) return type();
+      this.#secretTyped = true;
+      await this.#tell('typing', JSON.stringify(text));
+      try {
+        return await type();
+      } finally {
+        await this.#tell('typing');
+      }
+    });
   }
 
   #row(payload: string): void {

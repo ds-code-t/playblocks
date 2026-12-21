@@ -159,6 +159,20 @@ export default class PlayBlocksReporter implements Reporter {
     return walk(value) as T;
   }
 
+  /** Mask a file of JSON rows, each value as it is and not as JSON writes it (a quote in a sentence). */
+  #maskRows(text: string): string {
+    return text
+      .split('\n')
+      .map((line) => {
+        try {
+          return line.trim() ? JSON.stringify(this.#mask(JSON.parse(line))) : line;
+        } catch {
+          return this.#mask(line);
+        }
+      })
+      .join('\n');
+  }
+
   onBegin(config: FullConfig, suite: Suite): void {
     this.#root = resolve(
       this.#opts.rootDir ?? (config.configFile ? dirname(config.configFile) : process.cwd()),
@@ -307,7 +321,8 @@ export default class PlayBlocksReporter implements Reporter {
     const file = eventsFile(outDir, test.id, result.retry);
     if (!existsSync(file)) return [];
     const events: StampedEvent[] = [];
-    for (const line of readFileSync(file, 'utf8').split('\n')) {
+    const text = readFileSync(file, 'utf8');
+    for (const line of text.split('\n')) {
       if (!line.trim()) continue;
       try {
         const e = JSON.parse(line) as StampedEvent;
@@ -315,6 +330,9 @@ export default class PlayBlocksReporter implements Reporter {
         else events.push(e);
       } catch {}
     }
+    // An event may be written before what it holds is known to be a secret (a step's own sentence):
+    // the test's output folder keeps none in clear text.
+    if (this.#secretHashes.size) writeFileSync(file, this.#maskRows(text));
     return events;
   }
 
@@ -417,10 +435,11 @@ export default class PlayBlocksReporter implements Reporter {
         mkdirSync(join(dir, 'attachments'), { recursive: true });
         const target = join(dir, 'attachments', name);
         if (/^text\/|json|markdown|xml/.test(a.contentType)) {
-          const text = this.#mask(readFileSync(a.path, 'utf8'));
+          const raw = readFileSync(a.path, 'utf8');
+          const text = /\.(ndjson|jsonl)$/.test(a.path) ? this.#maskRows(raw) : this.#mask(raw);
           writeFileSync(target, text);
           // The test's own output folder keeps no clear-text secrets either (error-context.md).
-          if (text !== readFileSync(a.path, 'utf8')) writeFileSync(a.path, text);
+          if (text !== raw) writeFileSync(a.path, text);
         } else copyFileSync(a.path, target);
         attachments.push({ name: a.name, file: `attachments/${name}`, type: a.contentType });
       } else if (a.body) {
@@ -530,12 +549,12 @@ export default class PlayBlocksReporter implements Reporter {
           startedAt: result.startTime.getTime(),
           ms: result.duration,
           steps: st.steps.map((x) => ({
-            title: x.title,
-            path: x.path,
+            title: this.#mask(x.title),
+            path: this.#mask(x.path),
             start: x.start,
             ms: x.ms,
             ok: x.ok,
-            ...(x.err ? { err: x.err } : {}),
+            ...(x.err ? { err: this.#mask(x.err) } : {}),
             ...(x.id ? { id: x.id } : {}),
           })),
           events: this.#mask(events) as Record<string, unknown>[],

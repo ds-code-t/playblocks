@@ -242,13 +242,19 @@ onSecretValue((v: unknown, owner?: object) => addSecret(v, owner ? { owner } : {
 
 const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
+/** Every value masked in free text now, the longest first. */
+export function maskedValues(): { value: string; anyCase: boolean }[] {
+  const short = maskShort();
+  return [...masks.values()]
+    .filter((m) => short || m.value.length >= 3)
+    .sort((a, b) => b.value.length - a.value.length);
+}
+
 /** Replace every masked value in text with ******. */
 export function maskText(text: string): string {
   // A tagged span shows as its tag says: raw as written, mask only its key or dots.
   let out = displayTagged(text);
-  const short = maskShort();
-  for (const m of [...masks.values()].sort((a, b) => b.value.length - a.value.length)) {
-    if (m.value.length < 3 && !short) continue;
+  for (const m of maskedValues()) {
     out = m.anyCase ? out.replace(new RegExp(escapeRe(m.value), 'gi'), MASK) : out.split(m.value).join(MASK);
   }
   return out;

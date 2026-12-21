@@ -10,7 +10,7 @@ import { appendFileSync, existsSync, mkdirSync, renameSync, statSync, writeFileS
 import { dirname, join } from 'node:path';
 import type { Page, Request } from '@playwright/test';
 import { feedOf } from './feed.ts';
-import { masked } from './masker.ts';
+import { masked, words } from './masker.ts';
 import { mappedFrame } from './sourcemap.ts';
 import { netTimings } from './timing.ts';
 
@@ -205,6 +205,12 @@ function headers(h: Record<string, string>, hit: Set<string>): Record<string, st
 }
 
 const cap = (t: string) => (t.length > TEXT_CAP ? `${t.slice(0, TEXT_CAP)}…` : t);
+
+/** The fields of a row that hold a page's words, not PlayBlocks' own. */
+const WORDS = [
+  ...['text', 'args', 'where', 'stack', 'url', 'body', 'headers', 'redirects'],
+  ...['target', 'value', 'name', 'file'],
+];
 
 /** Listeners waiting for rows (long polls). */
 type Waiter = (row: WatchRow) => void;
@@ -441,6 +447,7 @@ export class Watch {
       ...(this.#step && r.kind !== 'step' ? { step: this.#step } : {}),
     } as WatchRow;
     for (const [k, v] of Object.entries(row)) if (v === undefined || v === '') delete row[k];
+    for (const k of WORDS) if (row[k] !== undefined) row[k] = words(row[k]);
     this.rows.push(row);
     if (this.rows.length > this.#ring) this.rows.splice(0, this.rows.length - this.#ring);
     if (this.#file) {
@@ -513,7 +520,7 @@ export class Watch {
             const args = vals
               .filter((v) => v !== undefined && typeof v !== 'string')
               .map((v) => JSON.stringify(v).slice(0, 80));
-            if (args.length) row.args = args;
+            if (args.length) row.args = words(args);
           },
         );
     });

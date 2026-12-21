@@ -487,7 +487,7 @@ export function writeEvidence(inp: EvidenceInput, tpl: Templates, history?: Hist
       ].join(': ')
     : `${inp.status.toUpperCase()} ${nSteps} steps`;
   const more = [
-    ...(failEntry ? [`log.get ${inp.ptr}/e${failEntry.id} around=3`] : []),
+    ...(failEntry ? [`log.get ${inp.ptr}/e${failEntry.id} --around 3`] : []),
     ...(hits.length ? [`signals.first ${inp.ptr}`] : []),
     ...(shots.length ? [`shots.timeline ${inp.ptr}`] : []),
     ...(baseline.length && failed ? [`runs.diff ${inp.ptr}`] : []),

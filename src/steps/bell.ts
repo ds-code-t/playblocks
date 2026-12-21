@@ -13,13 +13,14 @@
 //
 // A ring reads the page from outside and names what newly shows where the picture changed: what a
 // person sees there that was not shown before (by its ref, the live element's). A spinner that was
-// already turning, a toast going away and the step's own typing ring nothing.
+// already turning, a toast going away and the step's own typing ring nothing. While a secret is typed
+// no picture is looked at: the page shows how it begins, and only the whole of it can be masked.
 import { type Page, type TestInfo, test } from '@playwright/test';
 import type { PictureBox, SmallPicture } from '../driver-browser/index.ts';
 import { PictureBell } from '../driver-browser/index.ts';
 import { currentSettings, timelineOf } from '../settings/index.ts';
 import type { Snapshot } from '../snapshot/index.ts';
-import { maskText } from '../template/index.ts';
+import { secretTyped } from '../template/index.ts';
 import { feedOf, type Watch } from '../watch/index.ts';
 
 /** How often the light bell reads the page's stamp while it listens (ms). */
@@ -101,7 +102,7 @@ async function listen(b: PageBell, gen: number): Promise<void> {
   }
   while (live()) {
     const t = Date.now();
-    const stamp = (await feedOf(b.page).stamp())?.any;
+    const stamp = secretTyped() ? undefined : (await feedOf(b.page).stamp())?.any;
     if (stamp && stamp !== b.stamp) {
       b.stamp = stamp;
       const p = await smallPicture(b.page);
@@ -123,6 +124,7 @@ export function onSmallPicture(fn: (ti: TestInfo, page: Page, p: SmallPicture) =
 
 /** A small picture came: what newly changed in it rings, unless the page went somewhere else. */
 function heard(b: PageBell, p: SmallPicture): void {
+  if (secretTyped()) return;
   for (const fn of takers) fn(b.ti, b.page, p);
   const url = b.page.url();
   if (url !== b.url) {
@@ -190,6 +192,7 @@ async function captureAppeared(b: PageBell, boxes: PictureBox[]): Promise<void> 
   // Read from outside, within the level in force for steps: never taken in the page quietly.
   const { reachOf } = await import('../settings/index.ts');
   const read = await new BrowserDriver(page).read(undefined, { reach: reachOf('steps') });
+  if (secretTyped()) return;
   const file = read.file();
   const snap = new Snapshot(file);
   const before = b.seen ?? lastFrame(page);
@@ -209,11 +212,11 @@ async function captureAppeared(b: PageBell, boxes: PictureBox[]): Promise<void> 
   if (t - (lastComposite.get(page) ?? 0) < 2000) return;
   lastComposite.set(page, t);
   const { recordEvent } = await import('../records/index.ts');
-  const { keepFrame } = await import('./frames.ts');
+  const { keepFrame, maskedFile } = await import('./frames.ts');
   recordEvent({ type: 'style', ...styleFingerprint(snap.nodes) });
   // The page while it shows, kept as a frame of the run record like every kept page.
   const { drawing, assets } = await frameDrawing(page, read.drawn, read.sheets);
-  const frame = frameOf({ ...file, html: maskText(file.html) }, drawing);
+  const frame = frameOf(maskedFile(file), drawing);
   await keepFrame(
     ti,
     { frame, assets, ms: Date.now() - t },

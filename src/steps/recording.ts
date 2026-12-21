@@ -601,7 +601,10 @@ export async function finishRecording(ti: TestInfo): Promise<void> {
   if (rec.trace?.cdp && !rec.trace.paused && !failed) loose = { cdp: rec.trace.cdp, page: rec.trace.page };
   else if (rec.trace?.cdp && !rec.trace.paused) {
     try {
-      const text = await endTrace(rec.trace.cdp);
+      let text = await endTrace(rec.trace.cdp);
+      // Chrome writes every address the page asked for, at each key of a secret too: the places stay.
+      if (text && feedOf(rec.trace.page).secretTyped)
+        text = text.replace(/\b([a-z]+:\/\/[^"\\\s?#]*)[?#][^"\\\s]*/gi, '$1?[redacted]');
       if (text) {
         mkdirSync(dir, { recursive: true });
         const f = join(dir, 'perf-trace.json.gz');

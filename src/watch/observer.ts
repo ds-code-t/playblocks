@@ -49,6 +49,8 @@ export interface ObserverApi {
   log(since: number): string;
   /** These elements (by number) hold a secret: what the log kept of them is redacted, and what it keeps from now on. */
   secret(els: number[]): void;
+  /** A secret is typed from now on (the text), or it is whole (nothing): between the two nothing is noted. */
+  typing(text?: string): void;
   /** The ring of slow frames, layout shifts and slow interactions, as JSON. */
   perf(): string;
 }
@@ -72,6 +74,30 @@ export function feedObserver(cfg: ObserverConfig, isSecret: (el: Element) => boo
     } catch {}
   };
   const ours = (el: Element | null) => !!el?.closest?.('[data-pb-overlay]');
+
+  // ---- a secret being typed ----
+  // Between two letters the page shows a beginning of the secret wherever it repeats what is typed.
+  // Nothing is noted then: what changed is looked at once the text is whole. What still shows less
+  // than the whole of it waits until it changes again, a second at most.
+  let secretText = '';
+  let holding = false;
+  let typings = 0;
+  const late = new Set<Element>();
+  /** Whether a text shows more of the secret's first letter than it did before, the whole secret left out. */
+  const behind = (text: string, before = '') => {
+    if (!secretText) return false;
+    const first = secretText[0].toLowerCase();
+    const count = (t: string) => t.split(secretText).join(' ').toLowerCase().split(first).length;
+    return count(text) > count(before);
+  };
+  /** A text cut between two words, never inside one: a mask cannot find a part of a secret. */
+  const cut = (text: string, n: number) =>
+    text.length > n
+      ? text
+          .slice(0, n + 1)
+          .replace(/\s+\S*$/, '')
+          .slice(0, n)
+      : text;
 
   // ---- every change of the document, counted ----
   let any = 0;
@@ -199,14 +225,18 @@ export function feedObserver(cfg: ObserverConfig, isSecret: (el: Element) => boo
       visibilityProperty: true,
       opacityProperty: true,
     }) ?? !!(el as HTMLElement).offsetParent;
-  const note = (el: Element) => {
+  const note = (el: Element, first = false) => {
     if (!(el instanceof HTMLElement) || el.id === 'pb-layer') return;
-    // textContent, not innerText: no layout is forced for the log.
-    const text = (el.textContent ?? '').replace(/\s+/g, ' ').trim().slice(0, 200);
     const raw =
       'value' in el && typeof (el as HTMLInputElement).value === 'string'
         ? (el as HTMLInputElement).value
         : undefined;
+    // textContent, not innerText: no layout is forced for the log.
+    const text = cut((el.textContent ?? '').replace(/\s+/g, ' ').trim(), 200);
+    if ((first || late.has(el)) && !secretEls.has(el) && behind(`${text}|${raw ?? ''}`, shown.get(el))) {
+      late.add(el);
+      return;
+    }
     const value = raw !== undefined && raw !== '' && (secretEls.has(el) || isSecret(el)) ? '[redacted]' : raw;
     const sig = `${text}|${value ?? ''}`;
     const was = shown.get(el);
@@ -269,28 +299,29 @@ export function feedObserver(cfg: ObserverConfig, isSecret: (el: Element) => boo
     lastEl = el;
     if (log.length > 2000) log.splice(0, log.length - 2000);
   };
-  const sweep = (root: Element) => {
-    note(root);
+  const sweep = (root: Element, first = false) => {
+    note(root, first);
     const all = root.querySelectorAll('*');
-    for (let i = 0; i < all.length && i < 100; i++) note(all[i]);
+    for (let i = 0; i < all.length && i < 100; i++) note(all[i], first);
   };
   let pending = new Set<Element>();
   let queued = false;
-  const flush = () => {
+  const flush = (first = false) => {
     queued = false;
+    if (holding) return;
     // At most 200 changed elements per batch: the log stays cheap on big pages.
     const els = [...pending].slice(0, 200);
     pending = new Set();
     for (const el of els) {
-      sweep(el);
+      sweep(el, first);
       // An element's text changed: its ancestors' text did too (a Text element around it).
-      for (let p = el.parentElement, n = 0; p && n < 3; p = p.parentElement, n++) note(p);
+      for (let p = el.parentElement, n = 0; p && n < 3; p = p.parentElement, n++) note(p, first);
     }
   };
   const later = () => {
     if (queued) return;
     queued = true;
-    queueMicrotask(flush);
+    queueMicrotask(() => flush());
   };
   // The attributes that can show, hide or change what an element holds.
   const LOGGED = new Set(['style', 'class', 'hidden', 'open', 'aria-hidden', 'value', 'disabled']);
@@ -310,7 +341,11 @@ export function feedObserver(cfg: ObserverConfig, isSecret: (el: Element) => boo
   const startLog = () => {
     if (ready && document.body) sweep(document.body);
     hear(document, 'input', (e: Event) => {
-      if (e.target instanceof Element) pending.add(e.target);
+      if (e.target instanceof Element) {
+        pending.add(e.target);
+        // What a secret is typed into is a secret field from then on, whatever it keeps of it.
+        if (holding && 'value' in e.target) secretEls.add(e.target);
+      }
       later();
     });
   };
@@ -324,9 +359,9 @@ export function feedObserver(cfg: ObserverConfig, isSecret: (el: Element) => boo
       labels?.[0]?.textContent ||
       el.getAttribute('placeholder') ||
       el.getAttribute('name') ||
-      (el.textContent || '').trim();
+      (holding || behind(el.textContent || '') ? '' : (el.textContent || '').trim());
     const role = el.getAttribute('role') || el.tagName.toLowerCase();
-    return role + (label ? ` "${String(label).trim().slice(0, 60)}"` : '') + (el.id ? ` #${el.id}` : '');
+    return role + (label ? ` "${cut(String(label).trim(), 60)}"` : '') + (el.id ? ` #${el.id}` : '');
   };
   let added = 0;
   let removed = 0;
@@ -550,6 +585,28 @@ export function feedObserver(cfg: ObserverConfig, isSecret: (el: Element) => boo
           if (el) secretEls.add(el);
           if (e.value !== undefined) e.value = '[redacted]';
         }
+    },
+    typing(text) {
+      upToDate();
+      if (text !== undefined) {
+        if (queued) flush();
+        secretText = text;
+        holding = true;
+        typings++;
+        return;
+      }
+      holding = false;
+      // What came and went between two letters is not looked at: it is gone.
+      pending = new Set([...pending].filter((el) => el.isConnected || shown.has(el)));
+      flush(true);
+      const mine = typings;
+      setTimeout(() => {
+        if (typings !== mine) return;
+        secretText = '';
+        for (const el of late) pending.add(el);
+        late.clear();
+        later();
+      }, 1000);
     },
     perf() {
       return JSON.stringify(ring);
