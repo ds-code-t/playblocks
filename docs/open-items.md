@@ -320,7 +320,6 @@ What an agent pays for a whole task (Dan, 2026-12-20 21:03 to 22:04). `scripts/a
 
 ## Bugs
 
-- `npm run check:exports` now and then stops with `RangeError: Maximum call stack size exceeded`: its walk of the syntax tree recurses once per level, and `src/lexicon/uscities.ts` is 2,697 levels deep (one long chain), near Node's default stack; run again, it passes. The walk wants a loop of its own, not recursion.
 - `src/watch/feed.e2e.ts`, its first test, fails on main: after a default test's steps the page finds `Symbol(playblocks.refs)` on its window. Something a step runs writes the in-page capture's ref map (`src/driver/capture.ts`) into the page's own world.
 - A toast inside a shadow root (open or closed) or a frame is neither logged nor captured: the observer listens on the document only, and it is the bell for "something notable appeared" (`src/watch/observer.ts`, `src/steps/watching.ts`; measured in `docs/review/2026-12-19-run-timeline-research.md`, section 3). No script reaches a closed root, so the fix is the light bell, read from outside (Locked, to build: the run timeline), not a wider observer.
 - The failure recording at `full` asks for the live picture at full size and Chrome's rate (about 60 a second while anything moves, 3.8 MB a second at 1280 by 800) and keeps 5 a second: the rest crosses the session, and the network on a remote browser, for nothing.

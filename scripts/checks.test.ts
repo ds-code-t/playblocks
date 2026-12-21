@@ -17,6 +17,7 @@ import {
 } from './check-page-words.ts';
 import { testOnlyFile, testOnlyImports, unitTestsNeedingTheBuild } from './check-pack.ts';
 import { stepEngine } from '../src/steps/index.ts';
+import { tempDir } from './testkit.ts';
 
 const fx = join(import.meta.dirname, 'fixtures');
 
@@ -50,6 +51,18 @@ test('export check: an export no other file imports is reported; an index, a laz
     'src/a/a.ts: dead',
     'src/a/index.ts: handedToNobody',
   ]);
+});
+
+test('export check: a file nested far deeper than a recursive walk could go is read', (t) => {
+  const root = tempDir(t, 'pb-exports-');
+  execFileSync('git', ['init', '-q'], { cwd: root });
+  mkdirSync(join(root, 'src', 'deep'), { recursive: true });
+  writeFileSync(
+    join(root, 'src', 'deep', 'chain.ts'),
+    `export const chain = ${Array(20000).fill("'a'").join(' + ')};\n`,
+  );
+  writeFileSync(join(root, 'src', 'deep', 'user.ts'), "import { chain } from './chain.ts';\nconsole.log(chain);\n");
+  assert.deepEqual(unusedExports(root), []);
 });
 
 test('page-words check: a list of two words of one kind is reported, in every form a list takes', () => {

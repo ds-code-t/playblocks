@@ -50,6 +50,24 @@ interface FileFacts {
   text: string;
 }
 
+/**
+ * Each node of a tree, a parent before its children, in the order they are written. A loop, not
+ * recursion: a long chain (`src/lexicon/uscities.ts` joins thousands of strings with `+`, one level
+ * each) is deeper than a recursive walk's stack.
+ */
+function walk(root: ts.Node, each: (n: ts.Node) => void): void {
+  const stack: ts.Node[] = [root];
+  while (stack.length) {
+    const n = stack.pop() as ts.Node;
+    each(n);
+    const kids: ts.Node[] = [];
+    ts.forEachChild(n, (c) => {
+      kids.push(c);
+    });
+    for (let i = kids.length - 1; i >= 0; i--) stack.push(kids[i] as ts.Node);
+  }
+}
+
 /** The files the check reads: TypeScript under src/ and scripts/ that Git knows. */
 function sourceFiles(root: string): string[] {
   return execFileSync('git', ['ls-files', '--cached', '--others', '--exclude-standard', 'src', 'scripts'], {
@@ -215,15 +233,13 @@ export function unusedExports(root: string): UnusedExport[] {
             if (ts.isObjectBindingPattern(param)) {
               for (const el of param.elements) take(to, (el.propertyName ?? el.name).getText(sf), f);
             } else {
-              const reads = (x: ts.Node) => {
+              walk(then.body, (x) => {
                 if (ts.isIdentifier(x) && x.text === param.getText(sf) && x !== param) {
                   if (ts.isPropertyAccessExpression(x.parent) && x.parent.expression === x)
                     take(to, x.parent.name.text, f);
                   else take(to, '*', f);
                 }
-                ts.forEachChild(x, reads);
-              };
-              reads(then.body);
+              });
             }
           } else if (ts.isPropertyAccessExpression(p)) take(to, p.name.text, f);
           else if (ts.isVariableDeclaration(p) && ts.isObjectBindingPattern(p.name)) {
@@ -235,11 +251,10 @@ export function unusedExports(root: string): UnusedExport[] {
           else take(to, '*', f);
         }
       }
-      ts.forEachChild(n, visit);
     };
-    visit(sf);
+    walk(sf, visit);
     if (held.length) {
-      const uses = (n: ts.Node) => {
+      walk(sf, (n) => {
         if (ts.isIdentifier(n)) {
           const h = held.find((x) => x.name === n.text);
           const p = n.parent;
@@ -250,9 +265,7 @@ export function unusedExports(root: string): UnusedExport[] {
               take(h.of, '*', f);
           }
         }
-        ts.forEachChild(n, uses);
-      };
-      uses(sf);
+      });
     }
     facts.set(f, { exports, stars, ids, text });
   }
