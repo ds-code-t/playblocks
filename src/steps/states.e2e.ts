@@ -7,6 +7,7 @@ import { detectBrowsers } from '../config/index.ts';
 import { registerCategory } from '../element-types/index.ts';
 import { BrowserDriver } from '../driver-browser/index.ts';
 import { query, Snapshot } from '../snapshot/index.ts';
+import { driverHost, runOnDriver } from './ondriver.ts';
 import { runSentence } from './run.ts';
 
 test("states: checks and filters for the new states, and an element type's own way of showing one", async () => {
@@ -198,4 +199,30 @@ test('visible means a person can see and read it: the 4 px and contrast floors a
   profile({ visibility: { text: 2, ink: 1 } });
   await runSentence(page, 'ensure the "Tiny words" Text is visible', { timeout: 600, mode: 'full' });
   await runSentence(page, 'ensure the "Faint words" Text is visible', { timeout: 600, mode: 'full' });
+});
+
+test('hidden and invisible hold when nothing is found, as Playwright toBeHidden does, on both adapters', async (t) => {
+  const ch = detectBrowsers()[0];
+  const browser = await chromium.launch({
+    channel: ch && ch.channel !== 'chromium' ? ch.channel : undefined,
+  });
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  await page.setContent('<p>Shown words</p><p hidden>Folded words</p>');
+  const h = driverHost(new BrowserDriver(page), process.cwd(), page);
+  for (const run of [
+    (s: string) => runSentence(page, s, { timeout: 600 }),
+    (s: string) => runOnDriver(h, s, { timeout: 600 }),
+  ]) {
+    // Nothing called that: not shown, so hidden and invisible hold, and so does not visible.
+    await run('ensure the "Gone words" Text is hidden');
+    await run('ensure the "Gone words" Text is invisible');
+    await run('ensure the "Gone words" Text is not visible');
+    // Present and not shown: hidden too.
+    await run('ensure the "Folded words" Text is hidden');
+    // A claim that it is shown fails when nothing is there.
+    await assert.rejects(run('ensure the "Gone words" Text is not hidden'));
+    await assert.rejects(run('ensure the "Gone words" Text is visible'));
+    await assert.rejects(run('ensure the "Shown words" Text is hidden'));
+  }
 });

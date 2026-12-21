@@ -235,8 +235,10 @@ async function one(a: StepAction, t: Target, v: string | undefined, k: DoKit): P
     const seen = hit ? await s.seen(hit) : undefined;
     if (!seen) {
       last = undefined;
-      // Nothing there: an answer for a check of whether it is there (it is not), else looked for again.
-      return presence && not;
+      // Nothing there: an answer for a check of whether it is there or shown. A claim that it is not
+      // shown holds (`hidden`, `invisible`, `not visible`, `not present`), as Playwright's
+      // toBeHidden does; one that it is (`not hidden`) does not. Else it is looked for again.
+      return presence && seeksUnseen(a.expect as string) !== not;
     }
     found = true;
     last = seen;
