@@ -19,15 +19,11 @@ test('one quantified slot per step', () => {
   parseSentence('drag every Card to the "Archive" Region');
 });
 
-test('hints: spelling, and it under a subjectless header', async () => {
+test('hints: it under a subjectless header', async () => {
   const { hintsFor } = await import('./hints.ts');
-  const h = hintsFor(['click the "Go" Button', 'click the "Go" Chekbox', 'repeat 3 times:', 'click it']);
+  const h = hintsFor(['click the "Go" Button', 'repeat 3 times:', 'click it']);
   const ids = h.map((x) => `${x.id}@${x.step}`);
-  assert.ok(
-    h.some((x) => x.id === 'spelling' && /Checkbox/.test(x.message)),
-    ids.join(),
-  );
-  assert.ok(ids.includes('it-reach@3'), ids.join());
+  assert.ok(ids.includes('it-reach@2'), ids.join());
   assert.ok(!hintsFor(['for every Row:', 'click it']).some((x) => x.id === 'it-reach'));
 });
 

@@ -4,8 +4,6 @@
 // only the editor's guess for a type a project has not confirmed (`pluralOf`): a guess the rules
 // made is marked unsure until the definition confirms it, and runs never read the dictionary.
 
-import { editDistance } from '../registry/index.ts';
-
 /** Irregular plurals (singular -> plural), lowercase. */
 const PLURALS: Record<string, string> = {
   child: 'children',
@@ -85,19 +83,4 @@ export function pluralOf(name: string): { word: string; unsure?: boolean } {
   const known = PLURALS[lw];
   const word = known ?? formByRule(lw, 'plural');
   return { word: [...parts, keepCase(last, word)].join(' '), ...(known ? {} : { unsure: true }) };
-}
-
-/** The closest of the known words to a typed one, when it is close enough to be a slip. */
-export function closest(typed: string, known: Iterable<string>): string | undefined {
-  let best: string | undefined;
-  let bestD = Number.POSITIVE_INFINITY;
-  for (const k of known) {
-    const d = editDistance(typed.toLowerCase(), k.toLowerCase());
-    if (d < bestD) {
-      bestD = d;
-      best = k;
-    }
-  }
-  const limit = Math.max(1, Math.floor(typed.length / 4));
-  return best !== undefined && bestD <= limit && bestD > 0 ? best : undefined;
 }

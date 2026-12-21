@@ -10,7 +10,6 @@ import {
   resetDefinitions,
   type Adapter,
   checkQuantifiedSlots,
-  closest,
   Evaluator,
   everyNth,
   formByRule,
@@ -161,10 +160,6 @@ describe('word forms', () => {
       ['display', 'past', 'displayed'],
     ];
     for (const [w, f, want] of rows) assert.equal(formByRule(w, f), want, `${w} ${f}`);
-  });
-  test('spell check gives the closest known word', () => {
-    assert.equal(closest('Chekbox', ['Checkbox', 'Button']), 'Checkbox');
-    assert.equal(closest('Zebra', ['Checkbox', 'Button']), undefined);
   });
 });
 

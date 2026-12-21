@@ -238,7 +238,7 @@ Where a template reads a value from by a prefix: {{env: HOME}}.
 | `secret:` | A secret by name, from a secret provider or the environment; masked in logs and records. | `{{secret: apiToken}}` |
 | `suite:` | In an ordered suite, the suite map: each test with its status, and the counts. | `{{suite: tests.Login.status}}` |
 
-## Kinds of hint (8)
+## Kinds of hint (7)
 
 A kind of hint the editor gives on steps in order; a hint never stops a step.
 
@@ -249,7 +249,6 @@ A kind of hint the editor gives on steps in order; a hint never stops a step.
 | `it-reach` | "it" under a header with no subject | `npx playblocks hints "<step>" "<step>" --off it-reach` |
 | `plural-means-two` | a plain plural, which needs at least two | `npx playblocks hints "<step>" "<step>" --off plural-means-two` |
 | `repeat-without-count` | a repeat for every item with no count check before it | `npx playblocks hints "<step>" "<step>" --off repeat-without-count` |
-| `spelling` | an unknown type name, with the closest known one | `npx playblocks hints "<step>" "<step>" --off spelling` |
 | `unknown-key` | a {{key}} that nothing saves, and nothing checks | `npx playblocks hints "<step>" "<step>" --off unknown-key` |
 | `unused-name` | a name given with "as" that nothing uses | `npx playblocks hints "<step>" "<step>" --off unused-name` |
 

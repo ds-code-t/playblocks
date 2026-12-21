@@ -41,7 +41,6 @@ test('hints: a repeat with no count check before it (with its fix), a plain plur
       'dead-code',
       'plural-means-two',
       'unknown-key',
-      'spelling',
       'it-reach',
     ],
   );
