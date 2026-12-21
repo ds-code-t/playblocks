@@ -42,6 +42,22 @@ Dan, 2026-12-21 08:38 and 08:52: the lead's recommendation on each question of `
 
 ### The logic and the grammar engine
 
+- Judgment calls in phase 7's design (step 1e, `docs/review/2026-12-21-phase-7-design.md`, section 9), for review:
+  - The cores stay in the modules that own their data; only the drawn components and the server of browser modules form a new module, `views` (Workbench side), with one Lit for both sites.
+  - A hosted dashboard draws no frames in phase 7: it shows pictures, marks of pixels and input, entries and the playhead; frames need the hub.
+  - Picture mode has no mode of its own: it is the flip book of a spec's latest run with Pick on. The Run view is two linked flip books, the other side the latest run, the last pass or the golden run by choice.
+  - The viewer is opened, never written: the record keeps the frame and the picture it needs, and `timeline.viewer` and `snapshot.viewer` go.
+  - A desktop app's failure keeps a frame of its window and its picture, as a page's does.
+  - A pick never writes `a`: what it writes finds exactly the picked element. The naming order is held call 77's (a type, a trusted key, a place, a position last), and the naming engine lives in `steps`, beside the finder.
+  - Under a context, the copy is dimmed outside the slice, not cut.
+  - The attention rules are the one kind for the glance's shouting and a reply's pointers; a reply that carries a glance carries no pointers.
+  - Red text alone ranks as a warning; it is an error only when a word, a role or an invalid field agrees.
+  - "Started by the step" needs the async stack, which only `dense` keeps; otherwise the glance says "during the step".
+  - `glance` is a setting with one part, its budget of 40 lines; the ten lines of what shouts stay as locked. It comes with input calls that changed the page, when something appears during a check's wait, and from the operation `glance` on a session or a run's step.
+  - Lean sessions, the receipt line and `--diff` go; the glance's head line adds the ref acted on and its box; counters stay. Step 3b deletes the lean way of `scripts/agent-tasks.ts`, and step 5a adds the glance's way.
+  - The pictures' change bars and pixel boxes stay, as the Playhead's bars and as Marks of the kind "pixels", labelled apart from the element changes.
+  - `frames.steps` goes; `runs.flip` keeps its name, read from the log.
+  - Step 4b runs after 4a: it builds on 4a's Entries component.
 - Judgment calls in step 1b (flows, the demo and the Workbench), for review:
   - **A flow's file.** A flow belongs to the file whose `flow(` call defines it, the first file on the call's stack outside PlayBlocks (a project's helper that calls `flow()` makes the helper's file the one); an app folder's flows and `run "<file> > Name"` take the flows that file defines, whatever was imported before, and a path to a file that defines none says so.
   - **A save to the test inside a flow** goes to the test the flow runs in (`runsIn` on a sealed flow's scope); the flow's own reads still see nothing of the test's. A value a flow saves inside a test is saved inside the test (its masked texts end with the test), and a secret saved there belongs to that test.

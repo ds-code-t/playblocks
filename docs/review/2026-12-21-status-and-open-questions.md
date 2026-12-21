@@ -4,14 +4,13 @@ Chat `lead-1221`, 2026-12-21. A review of everything planned and not done, check
 
 ## Where things stand
 
-As of 2026-12-21 10:55 Pacific; main checked by the lead (backbone, type check and `npm run check` pass).
+As of 2026-12-21 11:35 Pacific.
 
-- **Done:** roadmap phases 0 to 6 and 8; frame reads; the setting `timeline`. Wave 1: 1a (the grammar's bugs and Dan's answers on `hidden`, the mode words, `spelling` and the in-chain wording), 1b (flows, the demo, the Workbench) and 1d (what an agent pays: `docs/review/2026-12-21-agent-task-cost.md`).
-- **In progress:** 1c by `build-bell-1221` (built: the light bell, the heavy bell as the part `bell`, toasts in shadow roots and frames, the failure recording's small pictures and trace ring; left: `onFailure` measured and made the default, the remote budget, the refs left on a page's window). 1e, phase 7's design, by `research-1e-1221`.
-- **Free now:** 1f, the second passes of phases 1, 3, 6a, 6c, 2 and 8.
+- **Done:** roadmap phases 0 to 6 and 8; frame reads; the setting `timeline`. Wave 1: 1a (the grammar), 1b (flows, the demo, the Workbench), 1d (what an agent pays) and 1e (phase 7's design, `docs/review/2026-12-21-phase-7-design.md`).
+- **In progress:** 1c by `build-bell-1221` (built: the light bell, the heavy bell, toasts in shadow roots and frames, the failure recording's small pictures and trace ring; left: `onFailure` measured and made the default, the remote budget, the refs left on a page's window). 1f, the passes of phases 1, 2, 3, 6a, 6c, 8 and steps 1a and 1b, in a new chat.
 - **Next:** wave 2 once 1c is released: 2a the labels (alone among builds), 2c the passes of the capture and the runner; 2d is the lead's.
 - **Stale on the board:** `review-pass-1219` (since 2026-12-19, holding `build-labels-everywhere`, which step 2a takes over) and `playblocks-bot` (since 2026-12-15).
-- **Decided:** Dan took every recommendation below (2026-12-21 08:38), and no chat stops for his input (08:52): calls are listed for his review in `docs/open-items.md`. Worth his look first: "Mask this value" went with the pill blocks (step 3a brings it back on the value block).
+- **Decided:** Dan took every recommendation below (2026-12-21 08:38), and no chat stops for his input (08:52): calls are listed for his review in `docs/open-items.md`. Worth his look first: "Mask this value" went with the pill blocks (step 3a brings it back); a misspelt type name gets no warning since the hint kind `spelling` went (step 1a's calls).
 - **Waiting on Dan:** nothing that blocks a step. Deleting the branches named under "The board" waits for his word.
 
 ## How it was checked
