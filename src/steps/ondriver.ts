@@ -17,7 +17,7 @@ import { withThresholds } from './capture.ts';
 import { driverSurface } from './driveradapter.ts';
 import { type DoKit, doerOf } from './doers.ts';
 import { type DriverHost, type DriverState, finder, saidOf, tabNamed, within } from './finder.ts';
-import { parseSentence, said, type StepAction, underTheHood, word } from './grammar.ts';
+import { isCheck, parseSentence, said, type StepAction, underTheHood, word } from './grammar.ts';
 import { holds, type Kept, type LoopSide, runPlan } from './loop.ts';
 import type { IfItFails } from './modes.ts';
 import { warnIfDistrusted } from './profiles.ts';
@@ -147,7 +147,7 @@ async function onDriver(
     if (a.net || a.clock || a.passkey || a.browserOp || a.download || a.kept)
       throw new PbError('E_UNSUPPORTED', `"${a.word}" steps run only in a browser`);
     // A count check in the grammar's words, on the snapshot.
-    if (a.lex?.check && (a.word === 'ensure' || a.word === 'verify') && (await lexCount(a))) {
+    if (a.lex?.check && isCheck(a) && (await lexCount(a))) {
       done.push(a.word);
       return undefined;
     }

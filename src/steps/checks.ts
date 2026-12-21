@@ -1,7 +1,7 @@
-// The checks: `ensure` and `verify`, one doer for both adapters. A check reads only what the
+// The checks (the action `ensure`, whatever mode word the line has), one doer for both adapters. A check reads only what the
 // surface says a person sees of an element (`Seen`) and the values the kit resolves, waits by
 // looking again until the claim holds or the step's time runs out, and fails saying what it saw.
-// `verify` fails softly where its definition says so.
+// It fails softly where the mode word's meaning says so.
 import { type Description, categoryWord, seeksUnseen } from '../element-types/index.ts';
 import { compareStated, textMatches } from '../lexicon/index.ts';
 import { PbError } from '../registry/index.ts';
@@ -33,7 +33,6 @@ async function check(a: StepAction, k: DoKit): Promise<unknown> {
   }
 }
 defineDoer('ensure', check);
-defineDoer('verify', check);
 
 /** Look until a test holds or the time runs out; true when it held. */
 export async function lookUntil(k: DoKit, test: () => Promise<boolean>): Promise<boolean> {

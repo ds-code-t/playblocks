@@ -1,5 +1,5 @@
 // Binders and doers are held in step: a doer is keyed by a verb of the shipped grammar that a
-// binder binds, or by a check's mode word (`ensure`, `verify`), so what a word means and how it is
+// binder binds, or by the check's (`ensure`, a mode word), so what a word means and how it is
 // done are both written under the word itself.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';

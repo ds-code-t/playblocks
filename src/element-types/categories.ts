@@ -88,10 +88,9 @@ export interface Variant {
   tags?: string[];
   /**
    * A variant is a named sub-definition, a map of the same slots as its type. Its find rule
-   * (`find`, the same as `query`, or roles/css) tells its elements; every other slot it sets
-   * overrides the type's for the elements it matched (states, word meanings, routes, verbs).
+   * (`query`, or roles/css) tells its elements; every other slot it sets overrides the type's for
+   * the elements it matched (states, word meanings, routes, verbs).
    */
-  find?: string;
   roles?: string[];
   css?: string;
   states?: Record<string, string>;
@@ -470,7 +469,7 @@ export function registerCategory(
 /** Each variant has a find rule: a reference, a query, roles or css, or sub-definitions that do. */
 function checkVariants(name: string, vs: Variant[]): void {
   for (const v of vs) {
-    if (!v.usual && !v.ref && !v.query && !v.find && !v.roles?.length && !v.css && !v.variants)
+    if (!v.usual && !v.ref && !v.query && !v.roles?.length && !v.css && !v.variants)
       throw new PbError(
         'E_INPUT',
         `category "${name}": each variant has a find rule (a reference with usual, a query, roles or css)`,
@@ -484,7 +483,7 @@ function checkVariants(name: string, vs: Variant[]): void {
 
 /**
  * A definition's slots are the known ones: a word slot by another name is a typo. Its state slots
- * are state words of the grammar in force, which the loader checks there (`checkTypeWords` in
+ * are state words of the grammar in force, which the loader checks there (`checkType` in
  * src/steps/tags.ts): no list of states is kept here to check against.
  */
 function checkSlots(
@@ -688,7 +687,6 @@ export function variantFind(v: Variant, holds?: Holds, seen = new Set<Category>(
     q = b ? categoryQuery(resolved(b, holds, seen)) : undefined;
   } else
     q =
-      v.find ??
       v.query ??
       categoryQuery({ roles: v.roles ?? [], ...(v.css ? { css: v.css } : {}) }) ??
       (() => {

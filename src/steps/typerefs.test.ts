@@ -17,7 +17,7 @@ test("a type uses its own variant's find rule, and another type uses it by path"
     'categories.set',
     'Picker',
     '--variants',
-    JSON.stringify([{ ref: 'picker/searchable' }, { name: 'searchable', find: 'css=.search-pick' }]),
+    JSON.stringify([{ ref: 'picker/searchable' }, { name: 'searchable', query: 'css=.search-pick' }]),
   );
   assert.ok(set.ok, JSON.stringify(set));
   assert.match(String(items(await run('categories.show', 'picker')).query), /css=\.search-pick/);
@@ -64,11 +64,11 @@ test('an own find rule stays beside explicit variants, and the definition shows 
         'Card',
         'css=.card',
         '--variants',
-        JSON.stringify([{ name: 'big', find: 'css=.big' }]),
+        JSON.stringify([{ name: 'big', query: 'css=.big' }]),
       )
     ).ok,
   );
   const d = items(await run('categories.show', 'card'));
   assert.equal(d.own, 'css=.card');
-  assert.deepEqual(d.variants, [{ name: 'big', find: 'css=.big' }]);
+  assert.deepEqual(d.variants, [{ name: 'big', query: 'css=.big' }]);
 });

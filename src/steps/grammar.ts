@@ -19,7 +19,7 @@ import {
 import type { KeysBySystem, MousePath } from '../driver/index.ts';
 import type { Tense } from './tense.ts';
 import { afterFailureSlot, bindLine, describeText, wheneverReading } from './bind.ts';
-import { stepEngine } from './core.ts';
+import { stepEngine, verbRead } from './core.ts';
 import type { Check as LexCheck, LoopHead, Operand } from '../lexicon/index.ts';
 
 /** The mark of a word key the grammar has: only `word` and the binder give one. */
@@ -51,13 +51,19 @@ export function word(key: string): Word {
   return key as Word;
 }
 
-/** A check: an action its mode word made (`ensure`, `verify`). */
-export const isCheck = (a: { word: Word }): boolean => a.word === 'ensure' || a.word === 'verify';
+/**
+ * A check: whatever mode word stands in front of it, its action is the default one's (`ensure`). How
+ * its failure counts is that word's meaning (`ifItFails`), and the word itself is in its reading.
+ */
+export const isCheck = (a: { word: Word }): boolean => a.word === 'ensure';
 
-/** The shipped grammar's verbs by key: what each word is tagged, needs and gives back. */
-const VERB_DEFS = new Map(WORDS.filter((w) => w.kind === 'verb').map((w) => [w.key, w]));
-const givesShape = (a: StepAction): string | undefined =>
-  (VERB_DEFS.get(a.word)?.gives as { shape?: string } | undefined)?.shape;
+/** What a phrase's word gives back, as its definition says. */
+const givesShape = (a: StepAction): string | undefined => verbRead(a.word)?.gives?.shape;
+/** The tags a phrase's word needs of what stands around it. */
+const needsOf = (a: StepAction): string[] => {
+  const needs = verbRead(a.word)?.needs;
+  return typeof needs === 'string' ? [needs] : Object.values(needs ?? {});
+};
 
 /**
  * An action on an element of the page: its word gives the element back and ends in no state of
@@ -66,7 +72,7 @@ const givesShape = (a: StepAction): string | undefined =>
  */
 export const actsOnElement = (a: StepAction): boolean =>
   givesShape(a) === 'the element' &&
-  !VERB_DEFS.get(a.word)?.ends &&
+  !verbRead(a.word)?.ends &&
   !a.browserOp &&
   !a.clock &&
   !(a.word === 'set' && a.saveAs !== undefined);
@@ -74,17 +80,21 @@ export const actsOnElement = (a: StepAction): boolean =>
 /** An action that moves the page: one on an element, or one whose word gives back the address. */
 export const movesOnPage = (a: StepAction): boolean => actsOnElement(a) || givesShape(a) === 'the address';
 
-/** An action that types into a field (its word needs a thing that takes typing, or sets a thing). */
+/** An action that fills a field: its word needs a thing that takes typing, or one whose value is set. */
 export const typesText = (a: StepAction): boolean =>
-  actsOnElement(a) &&
-  (JSON.stringify(VERB_DEFS.get(a.word)?.needs ?? '').includes('typeable') || a.word === 'set');
+  actsOnElement(a) && needsOf(a).some((t) => t === 'typeable' || t === 'settable');
 
-/** What an arrow can join besides an action on an element: keys, typing at the focus, a wait, the mouse. */
-export const isGesture = (a: StepAction): boolean =>
-  a.word === 'press' ||
-  (a.word === 'enter' && !a.target) ||
-  (a.word === 'wait for' && !a.download && !a.net) ||
-  !!a.mouse;
+/**
+ * What an arrow can join: an action on an element, a word that gives the page input as a person does
+ * (tagged `input`) and goes nowhere by it, and a wait between them (not one for the network).
+ */
+export const isGesture = (a: StepAction): boolean => {
+  if (actsOnElement(a)) return true;
+  const gives = givesShape(a);
+  return gives === 'nothing: it waits'
+    ? !a.download && !a.net
+    : gives !== 'the address' && !!verbRead(a.word)?.tags?.includes('input');
+};
 
 /** The key of the word a reading holds, as the binder takes it from the line (the project's own verbs too). */
 export const wordRead = (key: string): Word => key as Word;
@@ -512,8 +522,9 @@ export function withFailure(how: 'soft' | 'ignore', written: string): string {
   } catch {
     // A step that reads only once its references are filled keeps its words as written.
   }
-  return first && isCheck(first) && written.startsWith(`${first.word} `)
-    ? `${mode} ${written.slice(first.word.length + 1)}`
+  const own = first && isCheck(first) ? (first.reading as { mode?: string } | undefined)?.mode : undefined;
+  return own && written.startsWith(`${own} `)
+    ? `${mode} ${written.slice(own.length + 1)}`
     : `${mode} ${written}`;
 }
 

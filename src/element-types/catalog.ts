@@ -209,34 +209,38 @@ export const CATALOG: Record<string, Category> = {
       {
         name: 'multiselect',
         variants: [
-          { name: 'native select', find: 'css=select[multiple]' },
+          { name: 'native select', query: 'css=select[multiple]' },
           {
             name: 'aria listbox',
-            find: 'css=[role="listbox"][aria-multiselectable="true"], [role="combobox"][aria-multiselectable="true"]',
+            query:
+              'css=[role="listbox"][aria-multiselectable="true"], [role="combobox"][aria-multiselectable="true"]',
           },
           {
             name: 'tag box',
-            find: 'css=.ant-select-multiple [role="combobox"], [class*="multiselect" i] [role="combobox"], [class*="multi-select" i] [role="combobox"]',
+            query:
+              'css=.ant-select-multiple [role="combobox"], [class*="multiselect" i] [role="combobox"], [class*="multi-select" i] [role="combobox"]',
           },
         ],
       },
       {
         name: 'editable',
         variants: [
-          { name: 'datalist', find: 'css=input[list]' },
+          { name: 'datalist', query: 'css=input[list]' },
           {
             name: 'free text combobox',
-            find: 'css=input[role="combobox"][aria-autocomplete="none"], input[role="combobox"][aria-autocomplete="inline"]',
+            query:
+              'css=input[role="combobox"][aria-autocomplete="none"], input[role="combobox"][aria-autocomplete="inline"]',
           },
         ],
       },
       {
         name: 'searchable',
         variants: [
-          { name: 'aria combobox', find: 'css=input[role="combobox"]' },
+          { name: 'aria combobox', query: 'css=input[role="combobox"]' },
           {
             name: 'combobox with a search box',
-            find: 'css=[role="combobox"]:has(input:not([type="hidden"])), .ant-select-show-search [role="combobox"]',
+            query:
+              'css=[role="combobox"]:has(input:not([type="hidden"])), .ant-select-show-search [role="combobox"]',
           },
         ],
       },

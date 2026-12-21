@@ -128,7 +128,7 @@ test("the frame's query reads a type's own way of a state by its variants, as th
   registerCategory('Toggle box', {
     roles: ['checkbox', 'switch'],
     tags: ['checkable'],
-    variants: { fancy: { find: 'css=.fancy', states: { checked: '.is-on' } } },
+    variants: { fancy: { query: 'css=.fancy', states: { checked: '.is-on' } } },
   });
   try {
     const snap =

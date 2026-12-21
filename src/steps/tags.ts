@@ -16,8 +16,8 @@ import {
   type TagDef,
   type WordDef,
 } from '../backbone/index.ts';
-import { typeTags, type Variants, variantList } from '../element-types/index.ts';
-import { PbError } from '../registry/index.ts';
+import { strayPart, typeTags, type Variants, variantList } from '../element-types/index.ts';
+import { editDistance, PbError } from '../registry/index.ts';
 import { stepDefinitions, stepEngine, typePartsHere } from './core.ts';
 
 /** The tag library in force: every tag by name. */
@@ -40,14 +40,15 @@ export function tagWay(
 }
 
 /**
- * A type's words are words in force, and its variants' at every depth: each tag it carries is a tag
+ * A type holds the parts a type has and its words are words in force, and its variants' at every
+ * depth: each of its keys is a part of the one table (`TYPE_PARTS`), each tag it carries is a tag
  * of the library, each state its `states` part says how it shows is a state of the grammar (a
  * project's own state too), and a part whose choices are the grammar's words carrying a tag (the
  * mouse path: a word tagged `path`) holds one of them. One that is not fails the type's loading,
  * naming it. There is no list of states or paths to check against: the grammar's registry is the
  * one. `chain` is the profile chain the type is loaded under.
  */
-export function checkTypeWords(
+export function checkType(
   name: string,
   def: { tags?: unknown; states?: unknown; variants?: unknown },
   where: string,
@@ -59,6 +60,19 @@ export function checkTypeWords(
   const states = new Set(defs.words.filter((w) => w.kind === 'state').map((w) => w.key));
   const wordParts = typePartsHere(cwd, chain).filter((p) => p.words);
   const visit = (d: { tags?: unknown; states?: unknown; variants?: unknown }, path: string) => {
+    const on = path ? 'variant' : 'type';
+    const stray = strayPart(d, on);
+    if (stray) {
+      const near = stray.parts.filter((k) => editDistance(k.toLowerCase(), stray.part.toLowerCase(), 2) <= 2);
+      throw new PbError(
+        'E_INPUT',
+        `${where}: the type "${name}"${path} has "${stray.part}", which is no part of a ${on} (its parts: ${stray.parts.join(', ')})`,
+        {
+          ...(near.length ? { candidates: near } : {}),
+          possibleCause: 'this may be because the part is spelt another way',
+        },
+      );
+    }
     for (const t of Array.isArray(d.tags) ? (d.tags as unknown[]) : [])
       if (typeof t === 'string' && !library[t])
         throw new PbError(

@@ -10,7 +10,7 @@ Says that two values are the same.
 
 ## inclusion
 
-Says what holds what: in, of, from, with, containing.
+Says that one thing holds another, or belongs to it.
 
 - `contains`: Holds the text or the thing it names; `containing` in a description. `ensure the "Basket" Section contains "Red Shoes"`
 - `ends with`: Its text ends with the value; `ending with` in a description. `ensure the "File" Text ends with ".pdf"`

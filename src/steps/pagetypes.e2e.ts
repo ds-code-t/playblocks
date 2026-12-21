@@ -107,7 +107,7 @@ test('a variant is matched by itself; a type of its own names one kind in a step
       roles: ['checkbox', 'switch'],
       tags: ['checkable'],
       variants: {
-        fancy: { find: 'css=.fancy', states: { checked: '.is-on' } },
+        fancy: { query: 'css=.fancy', states: { checked: '.is-on' } },
       },
     });
     await page.setContent(`

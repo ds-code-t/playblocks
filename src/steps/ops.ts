@@ -21,6 +21,7 @@ import {
   catalogVersion,
   hasProjectCategory,
   TYPE_META,
+  TYPE_PARTS,
   typeDefinition,
   type Variant,
 } from '../element-types/index.ts';
@@ -99,13 +100,16 @@ const parseOp = defineOp({
     if (i.phrases) return phrases;
     // The same hints the Workbench shows, for this sentence on its own.
     const hints = hintsFor([i.sentence], [], engine).map(({ step: _s, ...h }) => h);
-    return ctx.verbose
-      ? { ...plan, ...(hints.length ? { hints } : {}) }
-      : {
-          actions: readableActions(plan.actions),
-          phrases,
-          ...(hints.length ? { hints } : {}),
-        };
+    if (ctx.verbose) return { ...plan, ...(hints.length ? { hints } : {}) };
+    // Every fact of the plan but the line itself and its reading: what a failure does to the test,
+    // whether the steps nested under it follow.
+    const { sentence: _s, reading: _r, actions, ...facts } = plan;
+    return {
+      ...facts,
+      actions: readableActions(actions),
+      phrases,
+      ...(hints.length ? { hints } : {}),
+    };
   },
 });
 
@@ -1340,7 +1344,7 @@ export const categoriesSetOp = defineOp({
     },
     definition: {
       type: 'json',
-      desc: "the type's whole definition, written as given in place of the other inputs (the definition editor saves this way, so no part it does not show is lost): query or roles/css, variants, states, words, of, relations, accepts, verbs, routes …",
+      desc: `the type's whole definition, written as given in place of the other inputs (the definition editor saves this way): ${[...new Set(TYPE_PARTS.filter((p) => p.on !== 'variant').map((p) => p.key.split('.')[0]))].join(', ')}, variants`,
     },
   },
   async run(
@@ -1566,7 +1570,8 @@ async function writeWholeType(
     await loadSelectorFiles(cwd);
   } catch (e) {
     await takeBack();
-    throw new PbError('E_INPUT', `not changed: ${(e as Error).message}`);
+    const { message, possibleCause, candidates } = e as PbError;
+    throw new PbError('E_INPUT', `not changed: ${message}`, { possibleCause, candidates });
   }
   const problems = checkCategories();
   if (problems.length) {

@@ -666,7 +666,7 @@ export async function loadSelectorFiles(root: string): Promise<void> {
     .join('|');
   if (selectorsFrom === root && sig === selectorsSig) return;
   const { registerSelector } = await import('../select/index.ts');
-  const { registerCategory, unregisterCategory, TYPE_KEYS } = await import('../element-types/index.ts');
+  const { registerCategory, unregisterCategory } = await import('../element-types/index.ts');
   // A category removed from a file (reset to its defaults) must not linger.
   for (const n of fileCategories) unregisterCategory(n);
   fileCategories.clear();
@@ -738,9 +738,9 @@ export async function loadSelectorFiles(root: string): Promise<void> {
             possibleCause: `the type may be missing its find rule (${name}: css=.card   or   ${name}: { query: css=.card, where: anywhere }   or   ${name}: { variants: [{ usual: Checkbox }, { query: role=switch }] })`,
           },
         );
-      // Its tags, states and mouse path (and its variants') are words in force.
-      const { checkTypeWords } = await import('./tags.ts');
-      checkTypeWords(name, def, e.file, root);
+      // Its parts are parts of a type, and its tags, states and mouse path (and its variants') words in force.
+      const { checkType } = await import('./tags.ts');
+      checkType(name, def, e.file, root);
       // Every part with choices takes one of them (the type parts in force: where, mousePath, waitFor …).
       const { typePartsHere } = await import('./core.ts');
       for (const p of typePartsHere(root))
@@ -752,12 +752,7 @@ export async function loadSelectorFiles(root: string): Promise<void> {
               `${e.file}: category "${name}": ${p.key} is ${(p.values as string[]).map((x) => `"${x}"`).join(' or ')}`,
             );
         }
-      const known = Object.fromEntries(
-        Object.entries(def).filter(([k, x]) => TYPE_KEYS.has(k) && x !== undefined),
-      );
-      registerCategory(name, { ...(known as object), pack: def.pack as string | undefined } as Parameters<
-        typeof registerCategory
-      >[1]);
+      registerCategory(name, def as Parameters<typeof registerCategory>[1]);
       fileCategories.add(name);
     }
   }

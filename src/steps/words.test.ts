@@ -62,7 +62,6 @@ test('a name the grammar lacks cannot be made a word', () => {
 test('the plan keeps the word read, for verbs and for the structures around them', () => {
   const words = (line: string) => parseSentence(line).actions.map((a) => a.word);
   assert.deepEqual(words('double-click the "Report" Row'), ['double-click']);
-  assert.deepEqual(words('verify the "Saved" Toast is visible'), ['verify']);
   assert.deepEqual(words('dismiss the "Saved" Toast'), ['dismiss']);
   assert.deepEqual(words('set the "Name" Textbox to "Ada"'), ['set']);
   assert.deepEqual(words('enter "hi"'), ['enter']);

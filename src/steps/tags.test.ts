@@ -14,7 +14,7 @@ import { defineValueType, removeValueType, valueTypeTags } from '../lexicon/inde
 import { tempDir } from '../../scripts/testkit.ts';
 import { stepDefinitions, stepEngine, useGrammar } from './core.ts';
 import { parseSentence, said } from './grammar.ts';
-import { checkTypeWords, tagFits } from './tags.ts';
+import { checkType, tagFits } from './tags.ts';
 
 const dir = mkdtempSync(join(tmpdir(), 'pb-tags-'));
 // A project of its own for the operations test: nothing another test writes is in force in it.
@@ -329,7 +329,7 @@ test("a type's mouse path is a word of the grammar tagged path, checked as it lo
   const shipped = await served();
   assert.deepEqual(shipped, wordsTagged(stepDefinitions(cwd), 'path'));
   // Every built-in type's path is one of them.
-  for (const [name, def] of Object.entries(CATALOG)) checkTypeWords(name, def, 'the catalog', cwd);
+  for (const [name, def] of Object.entries(CATALOG)) checkType(name, def, 'the catalog', cwd);
   // A path the grammar does not have is refused as the type loads, on the type and on a variant.
   const bad = await callTyped('parse', 'hover over the Slide Menu');
   assert.equal(bad.ok, false);
@@ -341,7 +341,7 @@ test("a type's mouse path is a word of the grammar tagged path, checked as it lo
   );
   assert.throws(
     () =>
-      checkTypeWords(
+      checkType(
         'Slide Menu',
         { variants: [{ name: 'slanted', query: 'css=.x', mousePath: 'diagonally' }] },
         'a file',

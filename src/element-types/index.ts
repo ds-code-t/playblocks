@@ -74,4 +74,4 @@ export {
   treeList,
   treeValue,
 } from './tree.ts';
-export { TYPE_KEYS, TYPE_META, TYPE_PARTS } from './typeparts.ts';
+export { strayPart, TYPE_META, TYPE_PARTS } from './typeparts.ts';

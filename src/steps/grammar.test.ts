@@ -20,6 +20,19 @@ test('playblocks parse', async () => {
   assert.equal((env.items![0] as { actions: { word: string }[] }).actions[0].word, 'click');
 });
 
+test("parse's short reply says what a line's failure does to its test, and that steps nested under it follow", async () => {
+  const short = async (line: string) => {
+    const env = await main(['parse', line], { out: () => {}, cwd: process.cwd(), env: {} });
+    assert.ok(env.ok, JSON.stringify(env.err));
+    return env.items![0] as Record<string, unknown>;
+  };
+  assert.equal((await short('verify click the "Save" Button')).ifItFails, 'soft');
+  assert.equal((await short('try the "Save" Button is visible')).ifItFails, 'ignore');
+  assert.equal((await short('in the "Orders" Table:')).colon, true);
+  const plain = await short('click the "Save" Button');
+  assert.deepEqual(Object.keys(plain).sort(), ['actions', 'phrases']);
+});
+
 test("parse and hints read with the grammar of the project they are asked in, not the process's folder", async (t) => {
   const dir = tempDir(t, 'pb-parse-');
   writeFileSync(join(dir, 'package.json'), '{ "type": "module" }\n');

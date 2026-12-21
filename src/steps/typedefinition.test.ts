@@ -113,6 +113,42 @@ test('relations and the base are checked as the type loads; a bad one is refused
   assert.ok(ok.ok, JSON.stringify(ok));
 });
 
+test('a part no type has is refused, naming it and the parts there are, on a type and on a variant, however it is written', async () => {
+  const before = readFileSync(file, 'utf8');
+  for (const [part, why] of [
+    [{ accepts: ['x'] }, /has "accepts", which is no part of a type \(its parts: about, /],
+    [{ data: { a: 1 } }, /has "data", which is no part of a type/],
+    [{ mousepath: 'straight' }, /has "mousepath", which is no part of a type/],
+    [
+      { variants: { fancy: { query: 'css=.fancy', plural: 'Fancies' } } },
+      /, variant fancy has "plural", which is no part of a variant/,
+    ],
+  ] as const) {
+    const r = await run(
+      'categories.set',
+      'Promo Card',
+      '--definition',
+      JSON.stringify({ query: 'css=.promo', ...part }),
+    );
+    assert.equal(r.ok, false, JSON.stringify(part));
+    assert.match(String(r.err?.msg), why);
+    if ('mousepath' in part) assert.deepEqual(r.err?.candidates, ['mousePath']);
+    assert.equal(readFileSync(file, 'utf8'), before);
+  }
+  // Written by hand in a project's file, it is refused as the type loads.
+  const own = mkdtempSync(join(tmpdir(), 'pb-typedef-'));
+  try {
+    writeFileSync(
+      join(own, 'cards.selectors.yaml'),
+      'categories:\n  Promo Card:\n    query: css=.promo\n    accepts: [x]\n',
+    );
+    const read = await main(['parse', 'click the Promo Card'], { out: () => {}, cwd: own, env: {} });
+    assert.match(String(read.err?.msg), /cards\.selectors\.yaml: the type "Promo Card" has "accepts"/);
+  } finally {
+    rmSync(own, { recursive: true, force: true });
+  }
+});
+
 test('a built-in edited whole becomes the project copy, with where it was copied from', async () => {
   const shown = items(await run('categories.show', 'Checkbox'));
   const def = shown.definition as Record<string, unknown>;

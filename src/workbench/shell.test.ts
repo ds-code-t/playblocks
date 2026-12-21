@@ -256,7 +256,7 @@ test("an element type saved without a profile is the project's own, with its fil
       'categories.set',
       'Picker',
       '--variants',
-      JSON.stringify([{ ref: 'picker/searchable' }, { name: 'searchable', find: 'css=.search-pick' }]),
+      JSON.stringify([{ ref: 'picker/searchable' }, { name: 'searchable', query: 'css=.search-pick' }]),
     );
     const own = (await run('defs.tree', 'project/type')).nodes;
     assert.deepEqual(

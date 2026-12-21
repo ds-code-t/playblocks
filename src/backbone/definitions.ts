@@ -3153,13 +3153,13 @@ const TAGS: Definitions['tags'] = {
   // ----- what can be asked of a thing and done to it: an element type carries these
   placed: {
     about:
-      'It has a place on a screen: it can be seen or hidden, and stand near, above or beside another thing. Everything that is a kind of Element carries it; stored data does not.',
+      'It has a place on a screen: a person can see it there or not, and other things have a place relative to it. Everything that is a kind of Element carries it; stored data does not.',
   },
   typeable: { about: 'Text can be typed into it, pasted into it and cleared from it (a text box).' },
   choosable: { about: 'A value is chosen from its options (a dropdown, a list box).' },
   settable: {
     about:
-      'It holds a value a person sets, however its type does that (a box, a check box, a slider, a file field), so it can be required, valid or read-only.',
+      'It holds a value a person sets, however its type does that (a box, a check box, a slider, a file field), so it has the states of a field.',
   },
   expandable: {
     about: 'It opens and closes in place to show what it holds (a section, a tree item, a menu button).',
@@ -3175,7 +3175,7 @@ const TAGS: Definitions['tags'] = {
   windowed: {
     about: 'It is a window, or has one: it can be as big as the screen or put away to the taskbar.',
   },
-  runnable: { about: 'It runs and ends, passed or failed (a step, a flow).' },
+  runnable: { about: 'It runs and comes to an end, well or not (a step, a flow).' },
   pictured: { about: 'It is kept as a picture or a copy of the page, to compare the page with later.' },
   // ----- what can be asked of a value: a value type carries these
   orderable: {
@@ -3201,15 +3201,15 @@ const TAGS: Definitions['tags'] = {
   flow: { about: 'Steers the run: logging, calling, running flows, ending a test, the network, the clock.' },
   runs: { about: 'Runs a flow or a test by its name and comes back with what it returns.' },
   // ----- the groups of the other words
-  order: { about: 'Compares by order or by size: more, less, between, before, after.' },
-  inclusion: { about: 'Says what holds what: in, of, from, with, containing.' },
+  order: { about: 'Compares two values by which comes first or which is the bigger.' },
+  inclusion: { about: 'Says that one thing holds another, or belongs to it.' },
   place: { about: 'Says where a thing is on the screen relative to another.' },
   identity: { about: 'Says that two values are the same.' },
   presence: { about: 'Says whether a thing is there and whether it shows.' },
-  control: { about: 'A state of a control: ticked, chosen, usable, open, pushed in.' },
-  field: { about: 'A state of a field and what it holds: required, filled, valid, focused.' },
-  value: { about: 'A state of a value: true, false, filled in.' },
-  step: { about: 'A state of a step or a flow: running, ended, passed, failed.' },
+  control: { about: 'A state of a control: what a person has done with it, or may do.' },
+  field: { about: 'A state of a field, or of what it holds.' },
+  value: { about: 'A state of a value on its own, with nothing to compare it with.' },
+  step: { about: 'A state of a step or a flow: whether it is still going, and how it went.' },
   picture: { about: 'A state of a kept picture: how it compares with the page now.' },
   comparing: { about: 'Says how two values are compared.' },
   timing: { about: 'Says when a step acts or checks.' },

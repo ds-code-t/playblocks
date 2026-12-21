@@ -97,21 +97,21 @@ A word tag: what the words carrying it have in common, and whether the step menu
 | `choosable` | A value is chosen from its options (a dropdown, a list box). | `npx playblocks grammar.tags` |
 | `comparing` | Says how two values are compared. | `npx playblocks grammar.tags` |
 | `context` | A context a step may name to say where it looks. | `npx playblocks grammar.tags` |
-| `control` | A state of a control: ticked, chosen, usable, open, pushed in. | `npx playblocks grammar.tags` |
+| `control` | A state of a control: what a person has done with it, or may do. | `npx playblocks grammar.tags` |
 | `data` | Works with values: reads, keeps, tracks or drops them. | `npx playblocks grammar.tags` |
 | `dismissible` | It goes away when cancelled or closed (a dialog, a message). | `npx playblocks grammar.tags` |
 | `draggable` | It can be picked up and dropped somewhere else, the thing a drag moves (a card, a row). | `npx playblocks grammar.tags` |
 | `examples` | A project's own element type, used by the example sentences. | `npx playblocks grammar.tags` |
 | `expandable` | It opens and closes in place to show what it holds (a section, a tree item, a menu button). | `npx playblocks grammar.tags` |
-| `field` | A state of a field and what it holds: required, filled, valid, focused. | `npx playblocks grammar.tags` |
+| `field` | A state of a field, or of what it holds. | `npx playblocks grammar.tags` |
 | `flow` | Steers the run: logging, calling, running flows, ending a test, the network, the clock. | `npx playblocks grammar.tags` |
 | `how` | Says how a value is saved. | `npx playblocks grammar.tags` |
 | `identity` | Says that two values are the same. | `npx playblocks grammar.tags` |
-| `inclusion` | Says what holds what: in, of, from, with, containing. | `npx playblocks grammar.tags` |
+| `inclusion` | Says that one thing holds another, or belongs to it. | `npx playblocks grammar.tags` |
 | `input` | Gives the page input as a person does: the mouse, the keyboard, the address bar. | `npx playblocks grammar.tags` |
 | `mouse` | Moves the mouse to what it acts on, along a path a step may name. | `npx playblocks grammar.tags` |
 | `operates` | Works the thing it acts on as a person does: presses it, types into it, chooses or sets what it holds. A thing a person cannot work (an inert one) refuses it. | `npx playblocks grammar.tags` |
-| `order` | Compares by order or by size: more, less, between, before, after. | `npx playblocks grammar.tags` |
+| `order` | Compares two values by which comes first or which is the bigger. | `npx playblocks grammar.tags` |
 | `orderable` | Its values come in an order (a number, money, a date, a time, an amount in units). | `npx playblocks grammar.tags` |
 | `outcome` | Brings a thing to a state, however its type gets there. | `npx playblocks grammar.tags` |
 | `outside` | A thing a step names outside the page: an app, a browser, a file, a step. | `npx playblocks grammar.tags` |
@@ -119,23 +119,23 @@ A word tag: what the words carrying it have in common, and whether the step menu
 | `picture` | A state of a kept picture: how it compares with the page now. | `npx playblocks grammar.tags` |
 | `pictured` | It is kept as a picture or a copy of the page, to compare the page with later. | `npx playblocks grammar.tags` |
 | `place` | Says where a thing is on the screen relative to another. | `npx playblocks grammar.tags` |
-| `placed` | It has a place on a screen: it can be seen or hidden, and stand near, above or beside another thing. Everything that is a kind of Element carries it; stored data does not. | `npx playblocks grammar.tags` |
+| `placed` | It has a place on a screen: a person can see it there or not, and other things have a place relative to it. Everything that is a kind of Element carries it; stored data does not. | `npx playblocks grammar.tags` |
 | `presence` | Says whether a thing is there and whether it shows. | `npx playblocks grammar.tags` |
 | `pressable` | It stays pushed in when pressed, until pressed again (a toggle button). | `npx playblocks grammar.tags` |
 | `quiet` | An action that does not work the page (keeping a value, writing to the log, waiting, ending the test): the editor draws its phrase muted. | `npx playblocks grammar.tags` |
 | `relative` | Named by where it sits among other elements (the Parent of a thing): what it is, is known only when it is found. | `npx playblocks grammar.tags` |
 | `repeats` | Runs what follows again and again: the editor draws its phrase in the loop colour. | `npx playblocks grammar.tags` |
 | `rules` | Says which values a save keeps or requires. | `npx playblocks grammar.tags` |
-| `runnable` | It runs and ends, passed or failed (a step, a flow). | `npx playblocks grammar.tags` |
+| `runnable` | It runs and comes to an end, well or not (a step, a flow). | `npx playblocks grammar.tags` |
 | `runs` | Runs a flow or a test by its name and comes back with what it returns. | `npx playblocks grammar.tags` |
 | `selectable` | It is one of a set from which some are chosen (an option, a tab, a row). | `npx playblocks grammar.tags` |
-| `settable` | It holds a value a person sets, however its type does that (a box, a check box, a slider, a file field), so it can be required, valid or read-only. | `npx playblocks grammar.tags` |
+| `settable` | It holds a value a person sets, however its type does that (a box, a check box, a slider, a file field), so it has the states of a field. | `npx playblocks grammar.tags` |
 | `sized` | Its values have a length (text, a list). | `npx playblocks grammar.tags` |
-| `step` | A state of a step or a flow: running, ended, passed, failed. | `npx playblocks grammar.tags` |
+| `step` | A state of a step or a flow: whether it is still going, and how it went. | `npx playblocks grammar.tags` |
 | `stored` | Found in a value or in stored data, never on a screen. | `npx playblocks grammar.tags` |
 | `timing` | Says when a step acts or checks. | `npx playblocks grammar.tags` |
 | `typeable` | Text can be typed into it, pasted into it and cleared from it (a text box). | `npx playblocks grammar.tags` |
-| `value` | A state of a value: true, false, filled in. | `npx playblocks grammar.tags` |
+| `value` | A state of a value on its own, with nothing to compare it with. | `npx playblocks grammar.tags` |
 | `view` | Read off a thing or a value when the step runs (its text, its label, its value, its plain form): what kind of value comes back is known only then. | `npx playblocks grammar.tags` |
 | `where` | Says how long a saved value lasts: where it is kept. | `npx playblocks grammar.tags` |
 | `windowed` | It is a window, or has one: it can be as big as the screen or put away to the taskbar. | `npx playblocks grammar.tags` |

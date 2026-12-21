@@ -43,7 +43,9 @@ test('the step reader carries the slot on the plan', () => {
   assert.equal(tried.ifItFails, 'ignore');
   assert.equal(tried.actions[0].word, 'ensure');
   assert.equal(parseSentence('verify the Toast is hidden').ifItFails, undefined);
-  assert.equal(parseSentence('verify the Toast is hidden').actions[0].word, 'verify');
+  // A check is one action whatever its mode word: how its failure counts is that word's meaning.
+  const [checked] = parseSentence('verify the Toast is hidden').actions;
+  assert.deepEqual([checked.word, checked.ifItFails], ['ensure', 'soft']);
 });
 
 test('a step written back from its reading keeps the word typed in front of it', () => {
@@ -63,7 +65,8 @@ test('a step written back from its reading keeps the word typed in front of it',
 
 test('a claim asked on its own reads as a check with the default mode word', () => {
   assert.equal(readClaim('the "Save" Button is visible').actions[0].word, 'ensure');
-  assert.equal(readClaim('verify the "Save" Button is visible').actions[0].word, 'verify');
+  assert.equal(readClaim('verify the "Save" Button is visible').actions[0].ifItFails, 'soft');
   assert.equal(withFailure('ignore', 'ensure the Toast is hidden'), 'try the Toast is hidden');
+  assert.equal(withFailure('ignore', 'verify the Toast is hidden'), 'try the Toast is hidden');
   assert.equal(withFailure('soft', 'click the "Save" Button'), 'verify click the "Save" Button');
 });

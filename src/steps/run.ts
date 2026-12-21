@@ -1677,7 +1677,6 @@ function actsInApp(a: StepAction): boolean {
     case 'wait for':
       return !a.stepState && !a.download && !a.net;
     case 'ensure':
-    case 'verify':
       return a.expect !== 'compare' && !a.kept;
     case 'save':
       return !!a.target && !a.passkey && !a.browserOp && !a.get;
@@ -2311,7 +2310,7 @@ const PAGE_SIDE: LoopSide<RunCtx> = {
     return true;
   },
   async gesture(group, ctx) {
-    const odd = group.find((x) => !actsOnElement(x) && !isGesture(x));
+    const odd = group.find((x) => !isGesture(x));
     if (odd)
       throw new PbError('E_INPUT', `"${phraseText(odd)}" cannot be part of a gesture joined by ->`, {
         possibleCause:

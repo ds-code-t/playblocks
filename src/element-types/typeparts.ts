@@ -2,7 +2,7 @@
 // description of it). Each part says what it is in words (its label reads as a sentence with the
 // type's name in front: "Button: also called …"), how it is written in a file (its key, a dotted
 // path for a nested part), what kind of value it holds, its choices, and whether a type, a variant
-// or both may have it. The loader keeps exactly these keys, the editor draws exactly these parts,
+// or both may have it. The loader refuses any other key, the editor draws exactly these parts,
 // and a project's own types are read and drawn by the same table.
 //
 // kind: text (one value), list (each value its own block), csv (a list in one field), query (query
@@ -226,11 +226,29 @@ export const TYPE_PARTS: TypePart[] = [
   },
 ];
 
-/** Keys a definition keeps that no part draws: its name, its variants and its bookkeeping. */
-export const TYPE_META = ['name', 'variants', 'parked', 'copied', 'pack', 'version'] as const;
+/**
+ * Keys a definition keeps that no part draws: its name, its variants and its bookkeeping (variants
+ * left loose in the editor, what it was copied from, the built-in profile it came with, the version a
+ * reference was made against, and an export's note of the profile it came from).
+ */
+export const TYPE_META = ['name', 'variants', 'parked', 'copied', 'pack', 'version', 'note'] as const;
 
-/** The top-level keys a type definition may set in a file: every part's, and its bookkeeping. */
-export const TYPE_KEYS: ReadonlySet<string> = new Set([
-  ...TYPE_PARTS.filter((p) => p.on !== 'variant').map((p) => p.key.split('.')[0]),
-  ...TYPE_META,
-]);
+/** What a variant holds beside its parts: its name, its own variants, and the version its reference was made against. */
+const VARIANT_META = ['name', 'variants', 'version'] as const;
+
+/** The keys a type, or a variant of one, may hold in a file: its parts', and its bookkeeping. */
+const keysOf = (on: 'type' | 'variant', meta: readonly string[]): ReadonlySet<string> =>
+  new Set([
+    ...TYPE_PARTS.filter((p) => p.on === on || p.on === 'both').map((p) => p.key.split('.')[0]),
+    ...meta,
+  ]);
+const KEYS = { type: keysOf('type', TYPE_META), variant: keysOf('variant', VARIANT_META) };
+
+/** The first part a definition holds that a type, or a variant of one, has not, and the parts it may have. */
+export function strayPart(
+  def: object,
+  on: 'type' | 'variant',
+): { part: string; parts: string[] } | undefined {
+  const part = Object.entries(def).find(([k, v]) => v !== undefined && !KEYS[on].has(k))?.[0];
+  return part === undefined ? undefined : { part, parts: [...KEYS[on]] };
+}

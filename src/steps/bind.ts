@@ -990,11 +990,10 @@ function assertOf(check: N | Reading, mode: string | undefined, c: BindCtx, acto
 
 function assertOf0(check: N | Reading, mode: string | undefined, c: BindCtx): StepAction {
   const r = check as N;
-  // The check's own word is the grammar's (`verify`, else `ensure`); how its failure counts is its
-  // mode word's meaning.
+  // How a check's failure counts is its mode word's meaning; the word itself stays in the reading.
   const soft = failureBy(mode, c) === 'soft';
   const base: StepAction = {
-    word: word(mode === 'verify' ? 'verify' : 'ensure'),
+    word: word('ensure'),
     ...(soft ? { ifItFails: 'soft' as const } : {}),
   };
   if (idOf(r) === 'check.bare') {
@@ -2040,8 +2039,8 @@ function bindStep(n: N, c: BindCtx): Built {
     const out = idOf(checks) === 'checks' && checks.join === 'or' ? [orElse(asserts)] : asserts;
     // `ensure the "Save" Button is visible as "seen"`: what the check found is named.
     if (isNode(n.naming)) keepName(out[out.length - 1], textOf(n.naming.name as string), n, c);
-    // `verify` in front of a check is the check's own word; how its failure counts is the mode
-    // word's meaning: a soft one is the check's own, one that ignores it is the line's.
+    // How the failure counts is the mode word's meaning: a soft one is the check's own, one that
+    // ignores it is the line's.
     const how = failureBy(mode, c);
     return { actions: out, ...(how === 'ignore' ? { ifItFails: how } : {}) };
   }
