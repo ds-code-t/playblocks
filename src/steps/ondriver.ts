@@ -70,9 +70,12 @@ export async function runOnDriver(
   sentence: string | StepAction[],
   opts: DriverRunOptions = {},
 ): Promise<{ done: string[]; saved: Record<string, string> }> {
-  const actions = typeof sentence === 'string' ? parseSentence(sentence).actions : sentence;
+  const plan = typeof sentence === 'string' ? parseSentence(sentence) : { actions: sentence };
   const run = await onDriver(h, opts);
-  await runPlan(actions, run.side, opts.state ?? {});
+  const all = () => runPlan(plan.actions, run.side, opts.state ?? {});
+  // The mode word in front of the line (`try click …`) says what its failure does.
+  if ('ifItFails' in plan && plan.ifItFails) await run.side.guard(plan.ifItFails, all);
+  else await all();
   return { done: run.done, saved: run.saved };
 }
 
@@ -168,10 +171,9 @@ async function onDriver(
       return { ok: true, value: await fn() };
     } catch (e) {
       if (how === 'stop') throw e;
-      recordEvent({
-        type: how === 'soft' ? 'soft-failure' : 'attempt-failed',
-        message: (e as Error).message,
-      });
+      const { message } = e as Error;
+      recordEvent({ type: how === 'soft' ? 'soft-failure' : 'attempt-failed', message });
+      opts.log?.(`${how === 'soft' ? 'soft failure' : 'did not work'}: ${message}`);
       return { ok: false };
     }
   };

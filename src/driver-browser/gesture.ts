@@ -58,14 +58,14 @@ async function extraFunctionKey(page: Page, chord: string): Promise<void> {
   await cdp.send('Input.dispatchKeyEvent', { type: 'keyUp', ...base });
 }
 
-/** Give one gesture at an element (a ref's handle or a locator), or at the page itself. */
+/** Give one gesture at an element (a locator, or a handle after a walker capture), or at the page itself. */
 export async function giveGesture(
   page: Page,
   el: ElementHandle | Locator | undefined,
   g: Gesture,
   timeout?: number,
 ): Promise<void> {
-  // A ref's handle and a locator take the same calls.
+  // A handle and a locator take the same calls.
   const at = el as Locator | undefined;
   // An unknown key name is the caller's mistake (E_INPUT), as on the desktop, not an internal error.
   const press = async (raw: string) => {
@@ -146,12 +146,14 @@ export async function giveGesture(
   }
   if ('choose' in g) {
     // Asked in Playwright's isolated world, where an element found in the frame is held.
-    if (
-      (await at
-        .locator('xpath=self::select')
-        .count()
-        .catch(() => 0)) > 0
-    ) {
+    const isSelect =
+      'locator' in at
+        ? (await at
+            .locator('xpath=self::select')
+            .count()
+            .catch(() => 0)) > 0
+        : !!(await (at as ElementHandle).$('xpath=self::select').catch(() => null));
+    if (isSelect) {
       await at.selectOption(
         g.choose.map((label) => ({ label })),
         { timeout },

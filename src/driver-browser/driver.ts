@@ -1,5 +1,5 @@
 // Playwright browser driver. Actions with human input use real mouse and keyboard input.
-import type { CDPSession, ElementHandle, Frame, Page } from '@playwright/test';
+import type { CDPSession, ElementHandle, Frame, Locator, Page } from '@playwright/test';
 import {
   type CaptureOptions,
   type CaptureResult,
@@ -740,14 +740,25 @@ export class BrowserDriver implements Driver {
     return this.#refs ? publishRefs(this.page, await this.#liveRefs(), this.#frames) : 0;
   }
 
+  /**
+   * The live element of a ref as input is given to it: a locator that holds it in Playwright's
+   * isolated world (nothing of the gesture runs in the page's own), or its handle after a walker
+   * capture, which only the page's world has.
+   */
+  async #at(ref: string): Promise<Locator | ElementHandle<Element>> {
+    if (!this.#refs) return this.handle(ref);
+    const { frame, selector } = await this.#handed(ref);
+    return frame.locator(selector);
+  }
+
   async act(ref: string, g: Gesture): Promise<void> {
-    return giveGesture(this.page, ref === 'page' ? undefined : await this.handle(ref), g, this.timeout);
+    return giveGesture(this.page, ref === 'page' ? undefined : await this.#at(ref), g, this.timeout);
   }
 
   /** Drag an element onto another one, or by an offset in pixels, with the real mouse. */
   async drag(ref: string, to: { ref?: string; dx?: number; dy?: number }): Promise<void> {
     const centre = async (r: string) => {
-      const el = await this.handle(r);
+      const el = await this.#at(r);
       await el.scrollIntoViewIfNeeded().catch(() => {});
       const b = await el.boundingBox();
       if (!b) throw new PbError('E_STATE', `element ${r} is not on screen`);
@@ -770,16 +781,16 @@ export class BrowserDriver implements Driver {
           // Wheel over the page edge so a scroll container under the cursor does not take it.
           await page.mouse.move(2, 2);
         } else {
-          const box = await (await this.handle(s.target)).boundingBox();
+          const box = await (await this.#at(s.target)).boundingBox();
           if (!box) throw new PbError('E_STATE', `cannot scroll ${s.target}: not on screen`);
           await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
         }
         await page.mouse.wheel(s.dx ?? 0, s.dy ?? 0);
         await page.waitForTimeout(60);
       } else if (s.action === 'expand' || s.action === 'open' || s.action === 'select') {
-        await (await this.handle(s.target)).click({ timeout: this.timeout });
+        await (await this.#at(s.target)).click({ timeout: this.timeout });
       } else if (s.action === 'hover') {
-        await (await this.handle(s.target)).hover({ timeout: this.timeout });
+        await (await this.#at(s.target)).hover({ timeout: this.timeout });
       } else if (s.action === 'resize') {
         await page.setViewportSize({ width: s.width ?? 1280, height: s.height ?? 720 });
       } else if (s.action === 'dismiss') {

@@ -160,3 +160,54 @@ test('a ref names nothing once the page shows another document; a change of addr
   assert.equal(await (await d.handle(byText(second, 'button', 'There').ref)).textContent(), 'There');
   assert.equal(await d.refOf((await page.$('button'))!), byText(second, 'button', 'There').ref);
 });
+
+test('input given by ref enters nothing into the page: no name on its window, no call or listener in its world, in a closed shadow root and a frame inside it too', async (t) => {
+  const browser = await launch();
+  t.after(() => browser.close());
+  const page = await browser.newPage({ viewport: { width: 800, height: 600 } });
+  await page.setContent(`<script>
+    // The page watches the calls a script in its own world would make.
+    window.__calls = [];
+    for (const [o, names] of [[EventTarget.prototype, ['addEventListener', 'dispatchEvent']], [Node.prototype, ['getRootNode']],
+      [Element.prototype, ['closest', 'matches', 'getBoundingClientRect', 'querySelectorAll']]])
+      for (const name of names) {
+        const own = o[name];
+        o[name] = function (...a) { window.__calls.push(name); return own.apply(this, a); };
+      }
+    window.__said = [];
+  </script>
+  <label>Colour <select id="colour"><option>Red</option><option>Blue</option></select></label>
+  <button onclick="__said.push('open')">Open</button><div id="host"></div>
+  <script>
+    const root = document.getElementById('host').attachShadow({ mode: 'closed' });
+    root.innerHTML = '<button>Closed</button><input aria-label="Note"><iframe srcdoc="&lt;button onclick=&quot;parent.__said.push(1)&quot;>Framed&lt;/button>"></iframe>';
+    root.querySelector('button').onclick = () => __said.push('closed');
+    window.__note = () => root.querySelector('input').value;
+    window.__names = 0;
+    window.__names = Object.getOwnPropertyNames(window).length;
+  </script>`);
+  // A frame in a closed root is in no list the page has: Playwright's own says it is there.
+  while (page.frames().length < 2) await page.waitForTimeout(50);
+  await page.frames()[1].waitForLoadState();
+  const d = new BrowserDriver(page);
+  const snap = new Snapshot(await d.snapshot());
+  const ref = (tag: string, text: string) => byText(snap, tag, text).ref;
+  await page.evaluate('__calls.length = 0');
+  await d.act(ref('button', 'Open'), { pointer: 'press' });
+  await d.act(ref('button', 'Closed'), { pointer: 'press' });
+  await d.act(snap.nodes.find((n) => n.name === 'Note')!.ref, { text: 'hi', how: 'type' });
+  await d.act(snap.nodes.find((n) => n.tag === 'select')!.ref, { choose: ['Blue'] });
+  const calls = await page.evaluate('__calls');
+  assert.deepEqual(calls, [], 'not one call in the page while the input was given');
+  // A click in a frame: Playwright itself asks the page around it whether the point is the frame's.
+  await d.act(ref('button', 'Framed'), { pointer: 'press' });
+  assert.deepEqual(await page.evaluate('__said'), ['open', 'closed', 1]);
+  assert.equal(await page.evaluate('__note()'), 'hi');
+  assert.equal(await page.evaluate("document.getElementById('colour').value"), 'Blue');
+  assert.deepEqual(
+    await page.evaluate(
+      '[Object.getOwnPropertySymbols(window).length, Object.getOwnPropertyNames(window).length - __names]',
+    ),
+    [0, 0],
+  );
+});

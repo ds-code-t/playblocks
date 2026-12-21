@@ -1,9 +1,8 @@
 // A page's finding: in the frame, by the one engine (`finder.ts`), as a driver finds. What is found
 // is a node of the frame; Playwright gives the input, on a locator that holds the node's element by
 // its identity in the pb= engine's isolated world (`pagequery.ts`): the same element while it is
-// there, else the trusted list in its order. Nothing is written into the page. An element only the
-// frame reaches (inside a closed shadow root, or text drawn on a canvas) is a stand-in that acts at
-// the element (`closedfind.ts`).
+// there, else the trusted list in its order. Nothing is written into the page. Text drawn on a canvas,
+// which only the frame holds, is a stand-in that acts where it is drawn (`canvasfind.ts`).
 import type { Frame, Locator, Page } from '@playwright/test';
 import type { BrowserDriver } from '../driver-browser/index.ts';
 import { PbError } from '../registry/index.ts';
@@ -18,7 +17,7 @@ import {
   type SNode,
 } from '../snapshot/index.ts';
 import { pageFrame } from './capture.ts';
-import { standInFor } from './closedfind.ts';
+import { standInFor } from './canvasfind.ts';
 import { type DriverHost, type Finder, type FinderOptions, finder, trusted } from './finder.ts';
 import { trustedKeys } from './profiles.ts';
 
@@ -82,8 +81,8 @@ function heldOf(l: Locator): Held | undefined {
 export const isHeld = (l: Locator): boolean => !!heldOf(l);
 
 /**
- * The element a node of the frame is, as a locator for input: held by a pin, or a stand-in where
- * only the frame reaches it.
+ * The element a node of the frame is, as a locator for input: held by a pin (inside a closed shadow
+ * root too), or a stand-in for text on a canvas.
  */
 export async function hold(page: Page, snap: Snapshot, driver: BrowserDriver, n: SNode): Promise<Locator> {
   const standIn = await standInFor(page, driver, n);

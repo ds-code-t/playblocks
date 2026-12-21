@@ -10,7 +10,7 @@ import { giveGesture } from '../driver-browser/index.ts';
 import { mayRun, PbError } from '../registry/index.ts';
 import { reachOf } from '../settings/index.ts';
 import { pageFrame } from './capture.ts';
-import { isStandIn } from './closedfind.ts';
+import { isStandIn } from './canvasfind.ts';
 import type { StepAction, Target } from './grammar.ts';
 import { nodeNow } from './pagefind.ts';
 import { inWindow, lookOf, seenOf, takesTyping } from './seen.ts';
@@ -192,12 +192,12 @@ async function seenOnPage(l: Locator): Promise<Seen | undefined> {
   return at && seenOf(at.snap, at.node);
 }
 
-/** An element inside a closed root or drawn on a canvas: what its stand-in can say. */
+/** Text drawn on a canvas: what its stand-in can say. */
 async function standIn(l: Locator): Promise<Seen | undefined> {
   if (!(await l.count().catch(() => 0))) return undefined;
   const norm = (x: string | null) => (x ?? '').replace(/\s+/g, ' ').trim();
   const none = (what: string) => async (): Promise<never> => {
-    throw new PbError('E_UNSUPPORTED', `${what} cannot be read inside a closed root or on a canvas`);
+    throw new PbError('E_UNSUPPORTED', `${what} cannot be read of text on a canvas`);
   };
   return {
     tag: '',
@@ -206,19 +206,11 @@ async function standIn(l: Locator): Promise<Seen | undefined> {
         .then(() => l.textContent())
         .catch(() => ''),
     ),
-    ...(await (async () => {
-      // A stand-in that has no value (text drawn on a canvas) says so by throwing.
-      try {
-        return { value: await l.inputValue() };
-      } catch {
-        return {};
-      }
-    })()),
     why: async () => undefined,
     async state(word) {
       if (word === 'visible' || word === 'displayed') return l.isVisible();
       if (word === 'hidden' || word === 'invisible') return l.isHidden();
-      throw new PbError('E_UNSUPPORTED', `"${word}" cannot be checked inside a closed root or on a canvas`);
+      throw new PbError('E_UNSUPPORTED', `"${word}" cannot be checked of text on a canvas`);
     },
     attribute: none('an attribute'),
     options: none('the options'),
