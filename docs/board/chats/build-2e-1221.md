@@ -1,9 +1,9 @@
 # Chat "build-2e-1221"
 
-status: active
+status: ended
 purpose: Take step 2e of docs/plan.md: what wave 1 found, to completion
 started: 2026-12-21T21:11:15Z
-last seen: 2026-12-21T23:08:27Z
+last seen: 2026-12-21T23:08:29Z
 inbox mark: 2026-12-21T23:04:17Z
 
 ## Log
@@ -16,3 +16,4 @@ inbox mark: 2026-12-21T23:04:17Z
 - 2026-12-21T22:27:51Z 2e: live-session checks share the test evaluator; next pages, docs, commits, e2e, push
 - 2026-12-21T22:47:36Z 2e: built and committed locally; touched e2e files run, now the three checks and the push
 - 2026-12-21T23:08:27Z released step-2e: Refs off the page's window, one master for the settings' defaults and type parts, the guards widened, the misspelt type hint, a refused line as a failed step, live-session checks
+- 2026-12-21T23:08:29Z ended: Step 2e built and on main; second pass is the four Step 2e lines; calls listed for Dan
