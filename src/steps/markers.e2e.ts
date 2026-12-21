@@ -111,7 +111,7 @@ test('hints name the project type (call 20); slide-out menus follow the expandab
       <button aria-controls="side" aria-expanded="false" onclick="document.getElementById('side').style.transform='none';this.setAttribute('aria-expanded','true')">Menu</button>
       <nav id="side" style="position:fixed;left:0;top:0;width:200px;transform:translateX(-100%)"><a href="#s">Settings</a></nav>`);
     const run = (s: string) => runSentence(page, s, { timeout: 1000 });
-    await assert.rejects(() => run('enter "x" into the "Street" Textbox'), /click the "Shipping" Text/);
+    await assert.rejects(() => run('enter "x" into the "Street" Textbox'), /click the "Shipping" Button/);
     registerCategory('Toggle', { roles: [], css: 'summary' });
     try {
       await assert.rejects(() => run('enter "x" into the "Street" Textbox'), /click the "Shipping" Toggle/);

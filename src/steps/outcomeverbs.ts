@@ -50,7 +50,7 @@ async function outcome(a: StepAction, k: DoKit): Promise<unknown> {
   const press = (at: unknown) => s.input(at, { pointer: 'press' });
   // A details element opens and shuts by its summary.
   const toggle = async () =>
-    press(seen.tag === 'details' ? ((await s.inside(hit, 'css=:scope > summary')) ?? hit) : hit);
+    press(seen.tag === 'details' ? ((await s.inside(hit, 'css=details > summary')) ?? hit) : hit);
   const ends = verbRead(a.word)?.ends;
   let state = ends;
   if ((verb === 'expand' || verb === 'open') && seen.expanded !== undefined) {

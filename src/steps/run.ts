@@ -740,8 +740,8 @@ async function foundSet(
       ? { snap: now.snap, nodes: [now.node], locs: [ctx.prev!] }
       : { snap: (await pageFrame(ctx.page)).snap, nodes: [], locs: [] };
   }
-  const { find, host } = await finderFor(ctx, t);
-  const nodes = await find.now(finding(t), t);
+  const { find, host, t: own } = await finderFor(ctx, t);
+  const nodes = await find.now(finding(own), own);
   return { snap: host.last!, nodes, locs: await holdAll(ctx, host, nodes) };
 }
 
@@ -947,12 +947,29 @@ async function mainAreaOf(ctx: RunCtx, t: Target): Promise<Query | undefined> {
  * scoped (else the Main Area where one is defined), what it placed and left out, and `it`. A type
  * that looks anywhere (Loading, dialogs) is looked for on the whole page.
  */
-async function finderFor(ctx: RunCtx, t: Target, mode: StepMode = ctx.mode, reveal?: RevealAllow) {
-  const main = await mainAreaOf(ctx, t);
+async function finderFor<T extends Target>(
+  ctx: RunCtx,
+  t0: T,
+  mode: StepMode = ctx.mode,
+  reveal?: RevealAllow,
+) {
+  // A named element as the place to look in (`click the "OK" Button in {{d}}`): that same element,
+  // found the way a named target is, is the scope.
+  const { t, named } = await namedPlace(ctx, t0);
+  const main = named ? undefined : await mainAreaOf(ctx, t);
   const anywhere = !('it' in t) && looksAnywhere(t);
   const state: DriverState = {
-    get scope() {
-      return anywhere ? undefined : (ctx.at.scope ?? main);
+    get scope(): Query | undefined {
+      if (anywhere) return undefined;
+      const outer = ctx.at.scope ?? main;
+      if (!named) return outer;
+      return outer
+        ? {
+            op: 'within',
+            scope: typeof outer === 'string' ? parseQuery(outer) : outer,
+            inner: parseQuery(named),
+          }
+        : named;
     },
     get prev() {
       return ctx.at.prev;
@@ -963,12 +980,47 @@ async function finderFor(ctx: RunCtx, t: Target, mode: StepMode = ctx.mode, reve
     with: anywhere ? undefined : ctx.at.with,
     apart: anywhere ? undefined : ctx.at.apart,
   };
-  return pageFinder(ctx.page, {
-    mode,
-    timeout: ctx.timeout ?? currentSettings().waitTime ?? 5000,
-    state: () => state,
-    ...(reveal ? { reveal } : {}),
-  });
+  return {
+    ...pageFinder(ctx.page, {
+      mode,
+      timeout: ctx.timeout ?? currentSettings().waitTime ?? 5000,
+      state: () => state,
+      ...(reveal ? { reveal } : {}),
+    }),
+    t,
+  };
+}
+
+/** A named element by its trusted key: the one element the frame has for it, in the place the step looks. */
+function namedByKey(ctx: RunCtx): (css: string) => Promise<Locator | undefined> {
+  return async (css) => {
+    const { snap, driver } = await pageFrame(ctx.page);
+    const own = parseQuery(`css=${css}`);
+    const scope = ctx.at.scope;
+    const q: Query = scope
+      ? { op: 'within', scope: typeof scope === 'string' ? parseQuery(scope) : scope, inner: own }
+      : own;
+    const hits = query(snap, q, { mode: 'full' });
+    return hits.length === 1 ? hold(ctx.page, snap, driver, snap.node(hits[0].ref)) : undefined;
+  };
+}
+
+/** A thing placed in a named element (`in {{d}}`): the thing without that place, and the place as a query of the frame now. */
+async function namedPlace<T extends Target>(ctx: RunCtx, t: T): Promise<{ t: T; named?: string }> {
+  if ('it' in t) return { t };
+  const d = t as Description;
+  const c = d.context.find((x) => x.rel === 'in' && namedTarget(x.target));
+  if (!c) return { t };
+  const got = await findNamedLocator(namedTarget(c.target)!, namedByKey(ctx), (desc) =>
+    findOne(readTarget(desc), ctx).catch(() => undefined),
+  );
+  if (got.warning) recordEvent({ type: 'log', level: 'warn', msg: got.warning });
+  const now = got.found && (await nodeNow(got.found));
+  if (!now)
+    throw new PbError('E_NOT_FOUND', `${c.target.text}: the named element was not found`, {
+      possibleCause: 'this may be because the element it names is no longer on the page',
+    });
+  return { t: { ...d, context: d.context.filter((x) => x !== c) } as T, named: `ref=${now.node.ref}` };
 }
 type RevealAllow = () => Partial<Record<RevealAction['action'], boolean>>;
 
@@ -980,8 +1032,8 @@ function holdAll(ctx: RunCtx, host: DriverHost, nodes: SNode[]): Promise<Locator
 /** The elements a thing names now, each held for input (none is an answer); `it` is the element the step before acted on. */
 async function findNow(t: Target, ctx: RunCtx, mode: StepMode = ctx.mode): Promise<Locator[]> {
   if ('it' in t) return ctx.prev ? [ctx.prev] : [];
-  const { find, host } = await finderFor(ctx, t, mode);
-  return holdAll(ctx, host, await find.now(finding(t), t, mode));
+  const { find, host, t: own } = await finderFor(ctx, t, mode);
+  return holdAll(ctx, host, await find.now(finding(own), own, mode));
 }
 
 /**
@@ -993,8 +1045,8 @@ async function findOne(t: Target, ctx: RunCtx, mode: StepMode = ctx.mode): Promi
     if (!ctx.prev) throw new PbError('E_INPUT', '"it" has nothing to refer to');
     return ctx.prev;
   }
-  const { find, host } = await finderFor(ctx, t, mode);
-  const n = await notFoundSaid(finding(t), ctx, () => find.target(find.desc(finding(t), t)));
+  const { find, host, t: own } = await finderFor(ctx, t, mode);
+  const n = await notFoundSaid(finding(t), ctx, () => find.target(find.desc(finding(own), own)));
   return hold(ctx.page, host.last!, host.driver as BrowserDriver, n);
 }
 
@@ -1011,7 +1063,8 @@ async function notFoundSaid<T>(a: StepAction, ctx: RunCtx, fn: () => Promise<T>)
     const d = t as Description;
     if (isMany(d) || d.ordinal !== undefined || d.context.length || !d.category) throw e;
     // Found when what a person cannot see counts too: say why a person cannot.
-    const full = ctx.mode === 'human' ? await foundSet(d, { ...ctx, mode: 'full' }).catch(() => undefined) : undefined;
+    const full =
+      ctx.mode === 'human' ? await foundSet(d, { ...ctx, mode: 'full' }).catch(() => undefined) : undefined;
     const n = full?.nodes[0];
     if (n && n.why === 'transparent') {
       let o = 1;
@@ -1047,7 +1100,8 @@ async function notFoundSaid<T>(a: StepAction, ctx: RunCtx, fn: () => Promise<T>)
       {
         possibleCause: hiddenName
           ? 'this may be because the name is only an aria-label or another hidden name; in human mode only what a person can see names a thing (step out of human mode for this phrase, or name it by what shows)'
-          : ((e as PbError).possibleCause ?? 'this may be because nothing on the page matches the description yet'),
+          : ((e as PbError).possibleCause ??
+            'this may be because nothing on the page matches the description yet'),
       },
     );
   }
@@ -1072,9 +1126,9 @@ async function waitShown(
         if (shows !== gone) return { i, ...(shows ? { loc: ctx.prev } : {}) };
         continue;
       }
-      const { find, host } = await finderFor(ctx, t, 'human');
+      const { find, host, t: own } = await finderFor(ctx, t, 'human');
       const snap = await host.snap();
-      const nodes = await find.matchAll(snap, find.words(t), 'human');
+      const nodes = await find.matchAll(snap, find.words(own), 'human');
       if (!gone && nodes.length)
         return { i, loc: await hold(ctx.page, snap, host.driver as BrowserDriver, nodes[0]) };
       if (gone && !nodes.length) return { i };
@@ -2100,8 +2154,8 @@ async function applyContexts(list: NonNullable<StepAction['contexts']>, ctx: Run
         continue;
       }
       const now = await nodeNow(loc);
-      const { find } = await finderFor(ctx, x);
-      areas.push({ q: d ? find.words(d) : `ref=${now?.node.ref}`, loc });
+      const { find, t: own } = await finderFor(ctx, x);
+      areas.push({ q: d ? find.words(own) : `ref=${now?.node.ref}`, loc });
     }
   }
   ctx.prev = undefined;
@@ -3485,20 +3539,8 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
   // {{order.query}} by its description again (the data side's findNamedLocator).
   const named = namedTarget(a.target);
   if (named) {
-    const got = await findNamedLocator(
-      named,
-      // By its trusted key: the one element the frame has for it, in the place the step looks.
-      async (css) => {
-        const { snap, driver } = await pageFrame(ctx.page);
-        const own = parseQuery(`css=${css}`);
-        const scope = ctx.at.scope;
-        const q: Query = scope
-          ? { op: 'within', scope: typeof scope === 'string' ? parseQuery(scope) : scope, inner: own }
-          : own;
-        const hits = query(snap, q, { mode: 'full' });
-        return hits.length === 1 ? hold(ctx.page, snap, driver, snap.node(hits[0].ref)) : undefined;
-      },
-      (desc) => findOne(readTarget(desc), ctx).catch(() => undefined),
+    const got = await findNamedLocator(named, namedByKey(ctx), (desc) =>
+      findOne(readTarget(desc), ctx).catch(() => undefined),
     );
     if (got.warning) recordEvent({ type: 'log', level: 'warn', msg: got.warning });
     if (!got.found) throw new PbError('E_NOT_FOUND', `${said(a)}: the named element was not found`);
@@ -3750,11 +3792,9 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
         // The place the phrases after look in: found again each time by what it is (a frame means
         // its inside, which the frame holds under it).
         const loc = await findOne(a.target!, ctx);
-        const { find } = await finderFor(ctx, a.target!);
+        const { find, t: own } = await finderFor(ctx, a.target!);
         const scope =
-          'it' in a.target!
-            ? await nodeNow(loc).then((n) => n && `ref=${n.node.ref}`)
-            : find.words(a.target!);
+          'it' in a.target! ? await nodeNow(loc).then((n) => n && `ref=${n.node.ref}`) : find.words(own);
         ctx.root = loc;
         ctx.prev = undefined;
         ctx.at = { ...ctx.at, scope, prev: undefined };
@@ -3901,8 +3941,8 @@ function surfaceOf(ctx: RunCtx): Surface<Locator> {
     each: (a, thing, visit) => eachOnPage(a, thing, visit, ctx),
     async count(thing) {
       if ('it' in thing) return ctx.prev && (await nodeNow(ctx.prev)) ? 1 : 0;
-      const { find } = await finderFor(ctx, thing);
-      return find.count(finding(thing), thing);
+      const { find, t: own } = await finderFor(ctx, thing);
+      return find.count(finding(own), own);
     },
     async now(thing, m) {
       const locs = await findNow(thing, ctx, m ?? ctx.mode);
@@ -4061,7 +4101,11 @@ async function eachOnPage(
   // Auto-scroll off: working something out of view, or moving the mouse to it, fails, and nothing
   // scrolls on its own.
   const still = currentSettings().autoScroll === false && (acts || carriesTag('verb', a.word, 'mouse'));
-  const { find, host } = await finderFor(
+  const {
+    find,
+    host,
+    t: own,
+  } = await finderFor(
     ctx,
     thing,
     ctx.mode,
@@ -4069,7 +4113,7 @@ async function eachOnPage(
   );
   const held = (n: SNode) => hold(ctx.page, host.last!, host.driver as BrowserDriver, n);
   if (still && !('it' in thing) && !isMany(d)) {
-    const first = (await find.now(a, thing))[0];
+    const first = (await find.now(a, own))[0];
     if (first && !inWindow(host.last!, first))
       throw new PbError('E_STATE', `${said(a)}: it is out of view, and auto-scroll is off`, {
         possibleCause:
@@ -4084,10 +4128,10 @@ async function eachOnPage(
   ) {
     // How many there are is part of what it says: wait a little for the first, then count.
     const end = Date.now() + (ctx.timeout ?? currentSettings().waitTime ?? 5000);
-    let n = await find.count(a, thing);
+    let n = await find.count(a, own);
     while (!n && Date.now() < end) {
       await sleep(200);
-      n = await find.count(a, thing);
+      n = await find.count(a, own);
     }
     if (typeof d.quantity === 'number' && n !== d.quantity)
       throw new PbError('E_ASSERT', `exactly ${d.quantity} expected, ${n} found: ${label}`);
@@ -4100,7 +4144,7 @@ async function eachOnPage(
       });
   }
   try {
-    await notFoundSaid(a, ctx, () => find.each(a, thing, async (n) => asAPerson(await held(n), n)));
+    await notFoundSaid(a, ctx, () => find.each(a, own, async (n) => asAPerson(await held(n), n)));
   } catch (e) {
     // every / all with nothing to act on is an error, as with "repeat for every" (the same word
     // means the same thing).
