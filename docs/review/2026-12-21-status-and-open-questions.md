@@ -4,14 +4,14 @@ Chat `lead-1221`, 2026-12-21. A review of everything planned and not done, check
 
 ## Where things stand
 
-As of 2026-12-21 15:55 Pacific.
+As of 2026-12-21 16:10 Pacific.
 
 - **Done:** roadmap phases 0 to 6 and 8; frame reads; the setting `timeline`. Wave 1, all of it: 1a (the grammar), 1b (flows, the demo, the Workbench), 1c (the light and heavy bell, the failure recording's small pictures, plain runs `onFailure`), 1d (what an agent pays), 1e (phase 7's design) and 1f (second passes: 29 lines clean and struck; phases 1, 2a, 3b and 6a not clean).
-- **Running:** 2f (two urgent bugs), 3a (colour roles, masking a value), 3c and 3f (passes), 3d (a failed run as an agent reaches it, and two tests of one title that overwrite one record), 3g (a reference read through a value type), and the design pages of 6b and 6d. Done: 2a, 2c, 2d, 2e, 6a's design (6a in five steps, 6a.1 after 2f and 3a) and 6c's design (`docs/review/2026-12-21-6c-design.md`: 6c becomes 6c-1 profiles, then 6c-2 users and 6c-3 custom steps).
-- **Next:** nothing is free now. 3e waits on 3d; 3b and 4c on 2f; 6a.1 on 2f and 3a.
+- **Running:** 3d (a failed run as an agent reaches it), 3f (passes), 3g (a reference read through a value type). Done since 15:00: 2e, 2f (a link beside one that wraps is not taken as covered; a typed secret's beginnings stay out of the log), 3a (colour roles, masking a value), 3c (passes: phase 0 and 2a not clean yet, now step 3j), and the design pages of 6a, 6b, 6c and 6d (6a to 6d are now steps in parts in `docs/plan.md`).
+- **Next:** free now: 3h, urgent (a kept secret in clear text in the ledger's files, a typed `mask` that hides nothing, named selectors never found), 3k (passes of 2f and 3a), 3b (phase 7a, the glance), 4c (coverage) and 6a.1 (one way to read a value). 3e waits on 3d; 3j on 3h.
 - **Stale on the board:** `review-pass-1219` (since 2026-12-19; its claim is taken over by 2a) and `playblocks-bot` (since 2026-12-15), both holding nothing.
-- **Decided:** Dan took every recommendation below (2026-12-21 08:38), and no chat stops for his input (08:52): calls are listed for his review in `docs/open-items.md`. Worth his look first: "Mask this value" went with the pill blocks (step 3a brings it back); a misspelt type name gets a hint (step 2e).
-- **Waiting on Dan:** nothing that blocks a step. Deleting the branches named under "The board" waits for his word.
+- **Decided:** Dan took every recommendation below (2026-12-21 08:38), and no chat stops for his input (08:52): calls are listed for his review in `docs/open-items.md`. Worth his look first: 6b's calls 2 and 3, which go against `AGENTS.md` principle 15 and the principle that a flow is sealed (step 6b-3 waits on his answer).
+- **Waiting on Dan:** nothing that blocks a step now. Before step 6b-3: whether a flow may read what its test saved, and whether the ledger may outlive a run (`AGENTS.md` principle 15). When he wants it: a full e2e run (about 45 minutes; 81 of 182 e2e files are in no pass since phase 0). Deleting the branches named under "The board".
 
 ## How it was checked
 
