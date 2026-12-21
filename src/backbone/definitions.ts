@@ -3219,7 +3219,10 @@ const TAGS: Definitions['tags'] = {
       'Named by where it sits among other elements (the Parent of a thing): what it is, is known only when it is found.',
     open: true,
   },
-  outside: { about: 'A line can name it, and it is no part of what the screen shows (an app, a browser, a file, a step).' },
+  outside: {
+    about:
+      'A line can name it, and it is no part of what the screen shows (an app, a browser, a file, a step).',
+  },
   stored: { about: 'Found in a value or in stored data, never on a screen.' },
   context: { about: 'A context a step may name to say where it looks.' },
   examples: { about: "A project's own element type, used by the example sentences." },

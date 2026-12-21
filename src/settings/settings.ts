@@ -486,7 +486,10 @@ export function settingsWithSources(
  * the layer it came from, and every layer's own value in order (the overridden ones are those before
  * the last).
  */
-export function launchRows(root = process.cwd()): {
+export function launchRows(
+  root = process.cwd(),
+  env: NodeJS.ProcessEnv = process.env,
+): {
   key: string;
   value: unknown;
   from: string;
@@ -497,8 +500,8 @@ export function launchRows(root = process.cwd()): {
   const layers: [string, Record<string, unknown>][] = [
     ['default', flat(SETTINGS_DEFAULTS as SettingsPatch)],
     ['master', flat(masterSettings(root))],
-    ['environment', flat(envLayer().patch)],
-    ['Workbench', flat(workbenchLayer())],
+    ['environment', flat(envLayer(env).patch)],
+    ['Workbench', flat(workbenchLayer(env))],
   ];
   const keys = [...new Set(layers.flatMap(([, p]) => Object.keys(p)))];
   return keys.map((key) => {

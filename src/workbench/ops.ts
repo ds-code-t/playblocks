@@ -808,16 +808,13 @@ const launchShow = defineOp({
   params: {},
   run(_i: Record<string, never>, ctx) {
     const own = workbenchLaunch(ctx.cwd);
-    const env = { ...process.env, ...(own.settings ? { [LAUNCH_ENV]: JSON.stringify(own.settings) } : {}) };
-    const keep = process.env[LAUNCH_ENV];
-    // The rows read the environment as a run would see it.
-    process.env[LAUNCH_ENV] = env[LAUNCH_ENV] ?? '';
-    try {
-      return { rows: launchRows(ctx.cwd), own };
-    } finally {
-      if (keep === undefined) delete process.env[LAUNCH_ENV];
-      else process.env[LAUNCH_ENV] = keep;
-    }
+    // The environment as a run the Workbench starts would see it.
+    const env = {
+      ...process.env,
+      PLAYBLOCKS_RUN_KIND: 'workbench',
+      ...(own.settings ? { [LAUNCH_ENV]: JSON.stringify(own.settings) } : {}),
+    };
+    return { rows: launchRows(ctx.cwd, env), own };
   },
 });
 
