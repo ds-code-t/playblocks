@@ -79,7 +79,7 @@ Each with the two places that disagree.
 - **C16. A principle edited by a build.** The phase 6b step 4 judgment call rewrote the line on live pages in `docs/principles.md` ("for Dan to read"). Nobody has read it.
 - **C17. The view a test opens in.** The judgment call on the look of the steps, built (`src/workbench/site/look.js`): Text, a preference. Held call 3: blocks by default. The code's "Text" is a style of the blocks, which held call 6 calls "blocks at rest"; held call 6 keeps "Text view" for the stored file. Q11.
 - **C18. The ledger.** `docs/principles.md`: "the ledger is the store tests may read and write". Phase 3a deleted the ledger's sentences, the open item asks why a test's steps would read it, and held call 75 makes reading it explicit by a reference.
-- **C19. The mode words.** `IF_IT_FAILS` in `src/steps/modes.ts` lists `ensure`, `verify` and `try` beside the grammar's own words: a second copy (principle 25) that a project cannot extend (principle 22). Roadmap call 18. Q7.
+- **C19. The mode words.** `IF_IT_FAILS`, the steps module's table of failure modes, lists `ensure`, `verify` and `try` beside the grammar's own words: a second copy (principle 25) that a project cannot extend (principle 22). Roadmap call 18. Q7.
 - **C20. One shared utility.** An edit distance is written five times (`src/steps/run.ts`, `src/steps/bind.ts`, `src/backbone/language.ts`, `src/registry/registry.ts`, `src/lexicon/forms.ts`); `AGENTS.md` asks for one shared utility. Not in the open items.
 - **C21. `docs/plan.md` against itself and `AGENTS.md`.** It keeps the finished lane table (`AGENTS.md`: a finished phase is deleted from the plan), points to "the two research sessions below", which are not there, and its "Left for Dan" names four of the eleven items under "Waits on Dan: decisions".
 - **C22. The glance and phase 7.** Plan step 3 builds the glance as phase 7's Outline and Changes, and no step of the plan schedules phase 7.
@@ -107,7 +107,7 @@ Most blocking first. Each with the answer I would give; Dan took all of them (20
 5. **Q5. Lock the held calls that are built, as built?** 9, 10, 11, 12, 21, 25, 54, 56, 57, 58, 61, 63, 66 to 69, 72, 73, 76, 82; 13 gives way to 84, 30 to 88 and 89. *Mine: yes, so the held list holds only what is not built.*
 6. **Q6. May the lead delete the judgment calls that later builds overtook and fold the repeats, leaving only live calls to go over with you?** *Mine: yes; Git keeps them.*
 7. **Q7. A project's own mode word beside `ensure`, `verify` and `try` (roadmap call 18)?** *Mine: yes: each mode word says its failure behaviour on its definition, and `IF_IT_FAILS` goes.*
-8. **Q8. The pill blocks: port folding a step into a value, or delete them?** `src/workbench/folding.e2e.ts` fails on main. *Mine: delete `pb_pill`, `pb_pos`, `pb_reach` and the folding.*
+8. **Q8. The pill blocks: port folding a step into a value, or delete them?** The Workbench's folding e2e test fails on main. *Mine: delete `pb_pill`, `pb_pos`, `pb_reach` and the folding.*
 9. **Q9. The hint kind `spelling` and the reader's `tryThis`:** *Mine: `spelling` goes (the spell check went); `tryThis` stays as the refusal's "did you mean", which held call 23 builds on.*
 10. **Q10. `AGENTS.md` is yours:** remove `--dense` and "no pipes", say level in principle 19, and point to `ops` in place of the long list of operations (call 24)? *Mine: yes to all four.*
 11. **Q11. A test opens as blocks or as the text style (held call 3)?** *Mine: as blocks, and the style is called "at rest", so "Text" means the stored file only.*
