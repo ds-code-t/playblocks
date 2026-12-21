@@ -3,9 +3,10 @@
 status: active
 purpose: Frame reads step 2 (page finding from the frame, from branch build-frame-finding) then step 3 (still page read, run timeline)
 started: 2026-12-21T01:49:33Z
-last seen: 2026-12-21T01:49:38Z
+last seen: 2026-12-21T02:16:20Z
 inbox mark: 2026-12-21T01:49:33Z
 
 ## Log
 - 2026-12-21T01:49:33Z started: Frame reads step 2 (page finding from the frame, from branch build-frame-finding) then step 3 (still page read, run timeline)
 - 2026-12-21T01:49:38Z claimed frame-reads-step2-3
+- 2026-12-21T02:16:20Z step 2: rebased build-frame-finding; fixing e2e (frame ids per shadow root, Cell by header, row band, in opens/near, hover reach, part pictures from the window, focus from the isolated world)
