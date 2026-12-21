@@ -4,7 +4,9 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { tempDir } from '../../scripts/testkit.ts';
 import { main } from '../cli/index.ts';
-import { writeReading } from '../backbone/index.ts';
+import { type Engine, engineFor, writeReading } from '../backbone/index.ts';
+import type { PbError } from '../registry/index.ts';
+import { bindLine } from './bind.ts';
 import { stepEngine } from './core.ts';
 import { parseSentence, rewrite } from './index.ts';
 import { phraseForms } from './ops.ts';
@@ -35,6 +37,30 @@ test("parse and hints read with the grammar of the project they are asked in, no
   // The process's own folder has no such word.
   assert.notEqual(process.cwd(), dir);
   assert.throws(() => parseSentence(line), /"archived" is not a known word/);
+});
+
+test('a refusal names the words nearest to the one the reader says it does not know, of its kind', () => {
+  const refusal = (line: string, engine: Engine) => {
+    try {
+      bindLine(line, engine);
+    } catch (e) {
+      return e as PbError;
+    }
+    assert.fail(`${line} reads`);
+  };
+  const word = refusal('ensure the "Save" Button is chekd', stepEngine());
+  assert.match(word.message, /"chekd" is not a known word/);
+  assert.deepEqual(word.candidates, ['check', 'checks', 'checked']);
+  // A name the shipped grammar does not know is matched with names, never with words.
+  const name = refusal('ensure the "Go" Chekbos are vizible', engineFor());
+  assert.match(name.message, /"Chekbos" is not a known name/);
+  assert.ok(
+    name.candidates?.length && name.candidates.every((c) => /^[A-Z]/.test(c)),
+    JSON.stringify(name.candidates),
+  );
+  const none = refusal('ensure the "Save" Button is zzqx', stepEngine());
+  assert.equal(none.candidates, undefined);
+  assert.match(String(none.possibleCause), /nothing like "zzqx"/);
 });
 
 test("every sentence form's example comes back as itself, and from the templates alone as the same plan", () => {

@@ -2566,9 +2566,13 @@ function loopAction0(cond: N, c: BindCtx): StepAction {
 
 // ---------- the line ----------
 
-/** The grammar's words closest to an unknown one: only those at the smallest distance, at most 3. */
+/**
+ * The grammar's words closest to an unknown one, of its kind (a name for a name, a word for a
+ * word): only those at the smallest distance, at most 3.
+ */
 function nearestWords(word: string, pool: string[]): string[] {
-  const words = pool.filter((w) => /^[a-z][a-z -]*$/.test(w));
+  const kind = /^[A-Z]/.test(word) ? /^[A-Z][\w -]*$/ : /^[a-z][a-z -]*$/;
+  const words = pool.filter((w) => kind.test(w));
   const scored = words.map((w) => ({ w, d: editDistance(word, w) }));
   const best = Math.min(...scored.map((x) => x.d));
   return scored
@@ -2641,8 +2645,9 @@ export function readCheck(text: string, engine: Engine): Check {
 export function bindLine(line: string, engine: Engine): Plan {
   const r = read(engine, line);
   if (!r.ok) {
-    // An unknown word: the nearest words the grammar has, from its own lookup (no sentence matching).
-    const unknown = /^"([a-z][\w-]*)" is not a known word$/.exec(r.message)?.[1];
+    // A word or name the grammar does not know, as the reader states it: the nearest the grammar
+    // has, from its own lookup.
+    const { unknown } = r;
     const near = unknown ? nearestWords(unknown, lookup(unknown).near) : [];
     throw new PbError('E_INPUT', `cannot read "${line}": ${r.message}`, {
       possibleCause: r.tryThis?.length
@@ -2652,7 +2657,7 @@ export function bindLine(line: string, engine: Engine): Plan {
           : near.length
             ? `this may be a misspelling of ${near.map((w) => `"${w}"`).join(' or ')} (grammar.lookup <word> says what a word does)`
             : unknown
-              ? `the grammar has no word like "${unknown}" (npx playblocks phrases lists the forms)`
+              ? `the grammar has nothing like "${unknown}" (npx playblocks phrases lists the forms)`
               : undefined,
       ...(r.tryThis?.length ? { candidates: r.tryThis } : near.length ? { candidates: near } : {}),
     });
