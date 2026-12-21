@@ -7,3 +7,17 @@ export { toPosix } from '../paths/index.ts';
 export function titlePathFileIndex(project: string): number {
   return project ? 1 : 0;
 }
+
+/**
+ * The part of a Playwright test id that is the test's own. The id is `<the file>-<the test>`, two
+ * hashes: its start is the same for every test of a file, and its end is made of the project, the
+ * file and every title above the test, so two tests of one title have two keys.
+ */
+export function testKey(testId: string): string {
+  return testId.slice(testId.lastIndexOf('-') + 1);
+}
+
+/** A run's short pointer: `r` and the first 4 characters of its test's key, with `.1` for its first retry. */
+export function runPointer(testId: string, retry = 0): string {
+  return `r${testKey(testId).slice(0, 4)}${retry ? `.${retry}` : ''}`;
+}

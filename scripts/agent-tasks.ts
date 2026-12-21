@@ -213,13 +213,10 @@ export function tasks(page: (file: string) => string): Task[] {
           ]
         : undefined;
     });
-  const openRecord = [
-    call(['records', 'list']),
-    call((rs) => {
-      const id = recordId(rs);
-      return id ? ['records', 'open', id] : undefined;
-    }),
-  ];
+  const openRecord = call((rs) => {
+    const r = run(rs);
+    return r ? ['records', 'open', r] : undefined;
+  });
   return [
     {
       name: 'an error that is only red text',
@@ -289,7 +286,6 @@ export function tasks(page: (file: string) => string): Task[] {
       on: 'record',
       held: (rs) => has(rs, /Card declined/),
       ways: {
-        // `shots.get --as file` goes through `run`: the command line takes --as for itself.
         screenshots: record([
           call((rs) => {
             const r = run(rs);
@@ -297,14 +293,11 @@ export function tasks(page: (file: string) => string): Task[] {
           }),
           picture((rs) => {
             const img = pick(rs, /(img:[0-9a-f]+)/);
-            return img
-              ? ['run', 'shots.get', '--input', JSON.stringify({ ref: img, as: 'file' }), '--mode', 'full']
-              : undefined;
+            return img ? ['shots', 'get', img, '--as', 'file'] : undefined;
           }),
         ]),
-        // The pointer runs.summary gives is not a record id: records open needs the list's id.
-        outline: record([...openRecord, failurePage()]),
-        lean: record([...openRecord, failurePage('40')]),
+        outline: record([openRecord, failurePage()]),
+        lean: record([openRecord, failurePage('40')]),
       },
     },
   ];

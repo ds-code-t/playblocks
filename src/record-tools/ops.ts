@@ -6,7 +6,16 @@ import { runTests } from '../config/index.ts';
 import { git, pinLaunch, slug, zip, type ZipEntry } from '../records/index.ts';
 import { defineOp, type OpDef, PbError } from '../registry/index.ts';
 import { recordHtml } from './html.ts';
-import { brief, findLaunch, findRecord, listLaunches, listRecords, recordDir, resultsDir } from './store.ts';
+import {
+  brief,
+  findLaunch,
+  listLaunches,
+  listRecords,
+  RUN_REF,
+  recordDir,
+  resultsDir,
+  runOf,
+} from './store.ts';
 import { libraryOps } from './library-ops.ts';
 import {
   discardRerunPath,
@@ -116,13 +125,13 @@ const openOp = defineOp({
     'Show one record, with its diagnosis (diagnosis.md and the failure recording) when it failed; --perf reads the performance trace; --html writes a report',
   tags: READ,
   params: {
-    id: { type: 'string', required: true, pos: 0, desc: 'a record id or a unique part of one' },
+    id: { type: 'string', required: true, pos: 0, desc: RUN_REF },
     html: { type: 'boolean' },
     perf: { type: 'boolean', desc: "read Chrome's performance trace with the DevTools trace engine" },
   },
   async run(i: { id: string; html?: boolean; perf?: boolean }, ctx) {
     const dir = resultsDir(ctx.cwd);
-    const r = findRecord(dir, i.id);
+    const r = runOf(dir, i.id);
     const rd = recordDir(dir, r);
     if (i.html) {
       const file = join(rd, 'report.html');
@@ -220,12 +229,12 @@ const rerunOp = defineOp({
   summary: 'Rerun the test of a record at its commit with its uncommitted changes',
   tags: WRITE,
   params: {
-    id: { type: 'string', required: true, pos: 0 },
+    id: { type: 'string', required: true, pos: 0, desc: RUN_REF },
     keep: { type: 'boolean', desc: 'keep the worktree' },
   },
   async run(i: { id: string; keep?: boolean }, ctx) {
     const dir = resultsDir(ctx.cwd);
-    const rec = findRecord(dir, i.id);
+    const rec = runOf(dir, i.id);
     const launch = findLaunch(dir, rec.launch);
     const g = launch.git;
     if (!g) throw new PbError('E_STATE', 'the record was not made inside a Git repository');
@@ -359,12 +368,12 @@ const branchOp = defineOp({
   summary: 'Write the spec as it ran into a new spec file linked to the record',
   tags: WRITE,
   params: {
-    id: { type: 'string', required: true, pos: 0 },
+    id: { type: 'string', required: true, pos: 0, desc: RUN_REF },
     name: { type: 'string', required: true, desc: 'new spec file, relative to the project' },
   },
   run(i: { id: string; name: string }, ctx) {
     const dir = resultsDir(ctx.cwd);
-    const rec = findRecord(dir, i.id);
+    const rec = runOf(dir, i.id);
     const specFile = join(recordDir(dir, rec), 'spec.ts');
     if (!existsSync(specFile)) throw new PbError('E_NOT_FOUND', 'the record has no spec text');
     const target = resolve(ctx.cwd, i.name);
@@ -406,7 +415,7 @@ const exportOp = defineOp({
   group: 'records',
   summary: 'Export a record or a whole launch as one zip',
   tags: WRITE,
-  params: { id: { type: 'string', required: true, pos: 0, desc: 'record id or launch id' } },
+  params: { id: { type: 'string', required: true, pos: 0, desc: `${RUN_REF}, or a launch id` } },
   run(i: { id: string }, ctx) {
     const dir = resultsDir(ctx.cwd);
     const launch = listLaunches(dir).find((l) => l.id === i.id);
@@ -416,7 +425,7 @@ const exportOp = defineOp({
       entries = filesUnder(join(dir, launch.id)).map((e) => ({ ...e, name: `${launch.id}/${e.name}` }));
       name = launch.id;
     } else {
-      const rec = findRecord(dir, i.id);
+      const rec = runOf(dir, i.id);
       const ld = join(dir, rec.launch);
       const own = filesUnder(recordDir(dir, rec));
       entries = [

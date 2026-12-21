@@ -15,7 +15,7 @@ import {
   scriptVersion,
 } from '../records/index.ts';
 import { defineOp, PbError } from '../registry/index.ts';
-import { findLaunch, listLaunches, listRecords, resultsDir } from './store.ts';
+import { findLaunch, listLaunches, listRecords, resultsDir, runOf } from './store.ts';
 
 const tags = { input: ['control'], view: ['full'], on: ['cli', 'mcp', 'gui'], effect: 'read' } as const;
 
@@ -132,7 +132,6 @@ export const runsBaseline = defineOp({
         possibleCause: 'the action may be set or clear',
       });
     const results = resultsDir(ctx.cwd);
-    const { runOf } = await import('./logtools.ts');
     const r = runOf(results, i.run);
     const file = recordFile(results, r);
     const raw = JSON.parse(readFileSync(file, 'utf8')) as { tags?: string[] };
@@ -238,7 +237,6 @@ export const exportHar = defineOp({
   tags,
   params: { run: { type: 'string', required: true, pos: 0 } },
   async run(i: { run: string }, ctx) {
-    const { runOf } = await import('./logtools.ts');
     const results = resultsDir(ctx.cwd);
     const r = runOf(results, i.run);
     const rows = harRows(readLog(join(results, r.id)));
@@ -258,7 +256,6 @@ export const exportPerfetto = defineOp({
   tags,
   params: { run: { type: 'string', required: true, pos: 0, desc: 'a run id or a launch id' } },
   async run(i: { run: string }, ctx) {
-    const { runOf } = await import('./logtools.ts');
     const results = resultsDir(ctx.cwd);
     const launch = listLaunches(results).find((l) => l.id === i.run);
     const runs = launch ? listRecords(results, launch.id) : [runOf(results, i.run)];
@@ -288,7 +285,6 @@ export const exportOtel = defineOp({
   tags,
   params: { run: { type: 'string', required: true, pos: 0, desc: 'a run id or a launch id' } },
   async run(i: { run: string }, ctx) {
-    const { runOf } = await import('./logtools.ts');
     const results = resultsDir(ctx.cwd);
     const launch = listLaunches(results).find((l) => l.id === i.run);
     let runs: RunRecord[];

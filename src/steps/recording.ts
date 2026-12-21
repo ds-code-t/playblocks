@@ -611,7 +611,7 @@ export async function finishRecording(ti: TestInfo): Promise<void> {
         writeFileSync(f, gzipSync(maskText(text)));
         await attach('diagnosis: performance trace', f, 'application/gzip');
         lines.push(
-          "- Chrome's performance trace of the last stretch: `diagnosis/perf-trace.json.gz` (open it in DevTools' Performance panel, or run `playblocks diagnose <record> --perf` for its findings)",
+          "- Chrome's performance trace of the last stretch: `diagnosis/perf-trace.json.gz` (open it in DevTools' Performance panel, or run `playblocks records open <record> --perf` for its findings)",
         );
       }
     } catch (e) {

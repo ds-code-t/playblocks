@@ -12,10 +12,10 @@ import {
   shotFile,
   VISUAL_DEFAULTS,
 } from '../records/index.ts';
-import { listLaunches, reply, resultsDir, runOf } from '../record-tools/index.ts';
+import { listLaunches, ptrOf, reply, resultsDir, runOf } from '../record-tools/index.ts';
 import { defineOp, type OpDef, PbError } from '../registry/index.ts';
 import { learnStructure, query, type Snapshot } from '../snapshot/index.ts';
-import { everything, itemsIn, pictureImage, ptrOf, scopeOf, snapshotFiles, snapshotOf } from './adapters.ts';
+import { everything, itemsIn, pictureImage, scopeOf, snapshotFiles, snapshotOf } from './adapters.ts';
 import { type Box, cropImg, hitLines, matcherOf, matchesInImage, searchText } from '../search-core/index.ts';
 
 const tags = { input: ['control'], view: ['full'], on: ['cli', 'mcp', 'gui'], effect: 'read' } as const;

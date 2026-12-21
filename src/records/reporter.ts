@@ -35,7 +35,7 @@ import { type History, openHistory } from './logindex.ts';
 import { storePicture } from './shots.ts';
 import { storeAsset, storeFrame } from '../snapshot/index.ts';
 import { RESULTS_DIR } from './model.ts';
-import { titlePathFileIndex, toPosix } from './paths.ts';
+import { runPointer, testKey, titlePathFileIndex, toPosix } from './paths.ts';
 
 export interface ReporterOptions {
   /** Folder for records. Default: <rootDir>/playblocks-results, or PLAYBLOCKS_RESULTS_DIR. */
@@ -392,7 +392,7 @@ export default class PlayBlocksReporter implements Reporter {
       }),
     ];
 
-    const dirName = `${slug(test.title)}-${test.id.slice(0, 8)}-r${result.retry}`;
+    const dirName = `${slug(test.title)}-${testKey(test.id).slice(0, 8)}-r${result.retry}`;
     const dir = join(this.#dir, dirName);
     mkdirSync(dir, { recursive: true });
     const attachments: RunRecord['attachments'] = [];
@@ -542,7 +542,7 @@ export default class PlayBlocksReporter implements Reporter {
           launchDir: this.#dir,
           runDir: dir,
           runId: record.id,
-          ptr: `r${test.id.slice(0, 4)}${result.retry ? `.${result.retry}` : ''}`,
+          ptr: runPointer(test.id, result.retry),
           launch: this.#launch.id,
           test: { id: test.id, title: test.title },
           status: result.status,

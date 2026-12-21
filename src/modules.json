@@ -79,7 +79,11 @@
   },
   "records": {
     "side": "library",
-    "deps": ["registry", "data", "template", "select", "paths", "snapshot"]
+    "deps": ["registry", "data", "template", "select", "paths", "snapshot"],
+    "shared": {
+      "about": "A run record: how it is written and read, and its short name, `r` and four characters (`runPointer`). They come from the end of Playwright's test id: its start is the file's, the same for every test in it.",
+      "copies": ["test.id.slice(0,", "test_id.slice(0,", "testId.slice(0,", "test?.id ?? '').slice(0,"]
+    }
   },
   "record-tools": {
     "side": "workbench",

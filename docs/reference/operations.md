@@ -261,7 +261,7 @@ A command: the same operation on the CLI, MCP, the Workbench and in code.
 | `runs.log` | The latest run of each test in a spec, for the log view: steps with status, each phrase as it ran (time and outcome), the warnings, every resolved value (with its layer), and every save (with its step); live events while a run is going | `npx playblocks runs.log <file>` |
 | `runs.summary` | Start here: a launch in a few lines (failed tests, failure groups, signals), or one test with its failing step, first signs, baseline differences and next calls | `npx playblocks runs.summary --run r42` |
 | `runs.trend` | One test over its last runs: result, duration, script version, commit, and where it diverged | `npx playblocks runs.trend <test>` |
-| `runs.window` | One window on the timeline around a failure, a pointer or a time: logs, calls, signals, pictures and steps, in order. --back moves the window to where the run diverged from the last pass | `npx playblocks runs.window <run> --at <at>` |
+| `runs.window` | One window on the timeline around a failure (its step from start to error), a pointer or a time: logs, calls, signals, pictures and steps, in order. --back moves the window to where the run diverged from the last pass | `npx playblocks runs.window <run> --at <at>` |
 | `sandbox.clean` | Drop every expired sandbox | `npx playblocks sandbox.clean` |
 | `sandbox.create` | Make a sandbox: a throw-away branch of the project files inside .playblocks/sandboxes/ (owner, time to live) | `npx playblocks sandbox.create <name>` |
 | `sandbox.delete` | Delete a file in a sandbox only (a tombstone) | `npx playblocks sandbox.delete <name> <path>` |
@@ -305,7 +305,7 @@ A command: the same operation on the CLI, MCP, the Workbench and in code.
 | `shots.at` | What was on screen at a step (or a time): the picture as a pointer, what changed, and the text a person saw there | `npx playblocks shots.at <run>` |
 | `shots.diff` | How two pictures differ: the share changed and up to 4 boxes (no image) | `npx playblocks shots.diff <a> <b>` |
 | `shots.find` | The first step whose screen showed a text (from the pages kept before element actions and the failure copy) | `npx playblocks shots.find <run> --q <q>` |
-| `shots.get` | A picture: its metadata (default), or the file to open, only when its meaning matters | `npx playblocks shots.get <ref>` |
+| `shots.get` | A picture (a step picture, or the page at a failure): its metadata (default), or the file to open, only when its meaning matters | `npx playblocks shots.get snap:r1a2b.failure --as file` |
 | `shots.similar` | Has a screen like this been seen before? A step picture (img:<id>, or a run with --step) against every picture in the history: where it looked alike, where only its colours (app or theme) match, and the page style | `npx playblocks shots.similar <ref>` |
 | `shots.text` | Words read from a picture by the Windows OCR engine (another platform says it cannot), with their boxes. A path, an img: id, or the live session when neither is given | `npx playblocks shots.text [ref]` |
 | `shots.timeline` | A test's pictures step by step: the share of the screen each step changed, steps that look the same folded, areas ignored as volatile | `npx playblocks shots.timeline <run>` |

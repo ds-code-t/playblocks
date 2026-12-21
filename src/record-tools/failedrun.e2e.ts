@@ -1,0 +1,89 @@
+// A failed run, as an agent reaches it: a card the bank declines 300 ms after the click, and a check
+// for the order that never comes. The record keeps what the click started, in words and in a
+// picture, and every next call a reply names can be made as it is written. A second test of the same
+// title in the file keeps a record of its own, and each run's pointer leads to that run.
+import assert from 'node:assert/strict';
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { test } from 'node:test';
+import { freshProject } from '../../scripts/testkit.ts';
+import { main } from '../cli/index.ts';
+import { runTests } from '../config/index.ts';
+import type { Envelope } from '../registry/index.ts';
+
+const PAGE = readFileSync(join(import.meta.dirname, '../../scripts/agent-tasks/checkout.html'), 'utf8');
+
+const SPEC = `import { pb, test } from 'playblocks';
+
+test.describe('as a member', () => { test('pay for the order', async ({ page }) => {
+  await page.context().route('https://shop.test/', (r) => r.fulfill({ contentType: 'text/html', body: ${JSON.stringify(PAGE)} }));
+  await page.goto('https://shop.test/');
+  await pb('enter "4000 0000 0000 0002" into the "Card number" Textbox');
+  await pb('click the "Pay" Button');
+  await pb('ensure the "Order placed" Text is visible');
+}); });
+test.describe('as a guest', () => { test('pay for the order', async () => {}); });
+`;
+
+/** The words of a call as a reply writes it, quotes and all. */
+const words = (call: string): string[] => [...call.matchAll(/"([^"]*)"|(\S+)/g)].map((m) => m[1] ?? m[2]);
+
+test('an agent reaches what a failed run saw from its pointer, by the calls the replies name', async (t) => {
+  const dir = freshProject(t, {
+    'playwright.config.ts':
+      "import { defineConfig } from 'playblocks';\nexport default defineConfig({ workers: 1 });\n",
+    'pay.spec.ts': SPEC,
+  });
+  await assert.rejects(runTests(dir, {}));
+  const cli = async (...argv: string[]): Promise<unknown[]> => {
+    const e: Envelope = await main(argv, { out: () => {}, cwd: dir, env: {} });
+    assert.ok(e.ok, `${argv.join(' ')}: ${JSON.stringify(e.err)}`);
+    return e.items ?? [];
+  };
+  // Both tests kept a record, and the failed one's pointer leads to it.
+  const records = (await cli('records', 'list')) as { id: string; status: string }[];
+  assert.deepEqual(records.map((r) => r.status).sort(), ['failed', 'passed'], JSON.stringify(records));
+  const run = /FAIL (r[0-9a-f]{4}) /.exec((await cli('runs', 'summary')).join('\n'))![1];
+
+  // What the click started is in the window at the failure: the picture kept as it appeared, by name.
+  const window = (await cli('runs', 'window', run, '--at', 'failure')) as string[];
+  const appeared = window.find((l) => /kind=pictures img:[0-9a-f]{12} appeared: .*"Card declined"/.test(l));
+  assert.ok(appeared, window.join('\n'));
+  assert.ok(
+    window.some((l) => l.includes(`${run}/e`) && /Order placed" is not visible/.test(l)),
+    window.join('\n'),
+  );
+  // Its picture and the failure's open as files.
+  for (const ref of [/img:[0-9a-f]{12}/.exec(appeared)![0], `snap:${run}.failure`]) {
+    const [file] = (await cli('shots', 'get', ref, '--as', 'file')) as string[];
+    assert.ok(existsSync(file), file);
+  }
+
+  // The record opens by the same pointer.
+  const [record] = (await cli('records', 'open', run)) as { status: string; diagnosis: { text: string } }[];
+  assert.equal(record.status, 'failed');
+  assert.match(record.diagnosis.text, /Order placed/);
+
+  // Every next call named on the way can be made as written; one with a <blank> is a form to fill in.
+  const made = new Set<string>();
+  const follow = async (items: unknown[]): Promise<void> => {
+    for (const l of items) {
+      const next = typeof l === 'string' && /(?:^| · )next: (.+)$/.exec(l);
+      for (const call of next ? next[1].split(' | ') : [])
+        if (!/<\w+>|"<text>"/.test(call) && !made.has(call)) {
+          made.add(call);
+          await follow(await cli(...words(call)));
+        }
+    }
+  };
+  for (const start of [
+    ['runs', 'summary'],
+    ['runs', 'cause', run],
+    ['runs', 'window', run, '--at', 'failure'],
+    ['shots', 'at', run, '--step', '2'],
+    ['log', 'cut', run],
+    ['signals', 'first', run],
+  ])
+    await follow(await cli(...start));
+  assert.ok(made.size >= 5, [...made].join('\n'));
+});

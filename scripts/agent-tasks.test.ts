@@ -70,15 +70,20 @@ test('a tally sums the replies: bytes / 4, pictures by their pixels, calls and t
 test('the call words in the report leave out the server, the record id and the picture id', () => {
   const sum = tally(named('why'), 'outline', [
     reply(['session', 'start', 'http://127.0.0.1:4455/form.html'], []),
-    reply(['records', 'open', '20261231-235959-ab12/pay-for-the-order-64e7b26f-r0'], []),
-    reply(['run', 'shots.get', '--input', '{"ref":"img:0123abcd","as":"file"}'], []),
+    reply(['records', 'open', 'r64e7'], []),
+    reply(
+      ['snapshot.outline', 'playblocks-results/20261231-235959-ab12/pay-64e7b26f-r0/diagnosis/snapshot.json'],
+      [],
+    ),
+    reply(['shots', 'get', 'img:0123abcd', '--as', 'file'], []),
   ]);
   assert.deepEqual(
     sum.steps.map((s) => s.call),
     [
       'session start form.html',
-      'records open <record>',
-      `run shots.get --input '{"ref":"img:<last>","as":"file"}'`,
+      'records open <run>',
+      'snapshot.outline playblocks-results/<record>/diagnosis/snapshot.json',
+      'shots get img:<last> --as file',
     ],
   );
 });
@@ -172,10 +177,15 @@ test('the failed run is held when a reply says what the page said', () => {
   assert.equal(tally(t, 'outline', [summary]).score, 'missed');
   const page = reply(['snapshot.outline', 'f'], ['# Checkout\nn24 button "Pay"\nn26 text "Card declined"']);
   assert.equal(tally(t, 'lean', [summary, page]).score, 'held');
-  // The record's id comes from the list, and the outline is of the page kept at the failure.
-  const list = reply(['records', 'list'], [{ id: '20261231-235959-ab12/pay-for-the-order-64e7b26f-r0' }]);
-  const outline = t.ways.lean[3].argv as (rs: Reply[]) => string[] | undefined;
-  assert.deepEqual(outline([summary, list]), [
+  // The record opens by the pointer the summary gives, and the outline is of the page it keeps at the failure.
+  const open = t.ways.lean[1].argv as (rs: Reply[]) => string[] | undefined;
+  assert.deepEqual(open([summary]), ['records', 'open', 'r64e7']);
+  const record = reply(
+    ['records', 'open', 'r64e7'],
+    [{ id: '20261231-235959-ab12/pay-for-the-order-64e7b26f-r0' }],
+  );
+  const outline = t.ways.lean[2].argv as (rs: Reply[]) => string[] | undefined;
+  assert.deepEqual(outline([summary, record]), [
     'snapshot.outline',
     'playblocks-results/20261231-235959-ab12/pay-for-the-order-64e7b26f-r0/diagnosis/snapshot.json',
     '--max',

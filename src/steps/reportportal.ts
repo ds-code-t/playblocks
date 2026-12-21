@@ -19,7 +19,13 @@ import type {
   TestResult,
   TestStep,
 } from '@playwright/test/reporter';
-import { type PictureIn, type PictureMode, type PictureOut, PicturePolicy } from '../records/index.ts';
+import {
+  type PictureIn,
+  type PictureMode,
+  type PictureOut,
+  PicturePolicy,
+  runPointer,
+} from '../records/index.ts';
 import { addSecret, readSecret } from '../template/index.ts';
 import { RP_PICTURES_ANNOTATION } from './rpannotation.ts';
 import { rootOf } from './runsetup.ts';
@@ -200,7 +206,7 @@ export default class ReportPortalBlock implements Reporter {
     if (failed)
       agent.sendTestItemLog?.(
         {
-          message: `PlayBlocks: the whole run (flipbook, timeline, log) is run r${test.id.slice(0, 4)} in the PlayBlocks dashboard; agents: playblocks runs summary --run r${test.id.slice(0, 4)}`,
+          message: `PlayBlocks: the whole run (flipbook, timeline, log) is run ${runPointer(test.id)} in the PlayBlocks dashboard; agents: playblocks runs summary --run ${runPointer(test.id)}`,
         },
         test,
       );

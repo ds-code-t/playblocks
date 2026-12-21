@@ -16,6 +16,7 @@ import {
 } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { shot } from '../driver-browser/index.ts';
+import { runPointer } from '../records/index.ts';
 import { PbError } from '../registry/index.ts';
 import { log, type LogOptions } from './outcome.ts';
 import {
@@ -67,7 +68,7 @@ function resultsDir(cwd: string): string {
   return process.env.PLAYBLOCKS_RESULTS_DIR ?? join(cwd, 'playblocks-results');
 }
 
-/** A run's folder by its pointer (r + 4 characters of the test id, newest first) or record id. */
+/** A run's folder by its pointer (the newest of that test) or record id. */
 function findRun(cwd: string, ref: string): { dir: string; launch: string; record: Record<string, any> } {
   const res = resultsDir(cwd);
   const found: { dir: string; launch: string; record: Record<string, any>; at: number }[] = [];
@@ -78,7 +79,7 @@ function findRun(cwd: string, ref: string): { dir: string; launch: string; recor
       const f = join(ld, d, 'record.json');
       if (!existsSync(f)) continue;
       const r = JSON.parse(readFileSync(f, 'utf8'));
-      const ptr = `r${String(r.test?.id ?? '').slice(0, 4)}`;
+      const ptr = runPointer(String(r.test?.id ?? ''));
       if (r.id === ref || ptr === ref.split('.')[0])
         found.push({ dir: join(ld, d), launch: l, record: r, at: statSync(f).mtimeMs });
     }

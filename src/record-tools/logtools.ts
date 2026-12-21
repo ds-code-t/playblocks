@@ -17,7 +17,6 @@ import {
   compareGrids,
   gridOf,
   regionDiff,
-  sha12,
   type Hit,
   type HistoryRun,
   medianMad,
@@ -47,7 +46,7 @@ import {
 } from './trend.ts';
 import { matcherOf } from '../search-core/index.ts';
 import { categoryTokens, entryInCategory, stepIndexes } from './sentence.ts';
-import { findRecord, listLaunches, listRecords, resultsDir } from './store.ts';
+import { listLaunches, listRecords, ptrOf, RUN_REF, resultsDir, runOf } from './store.ts';
 
 const tags = { input: ['control'], view: ['full'], on: ['cli', 'mcp', 'gui'], effect: 'read' } as const;
 
@@ -66,21 +65,6 @@ export function reply(lines: string[], tok: number, next?: string): string[] {
   else if (next) out.push(`next: ${next}`);
   out.push(`~${Math.ceil(out.join('\n').length / 4)} tok`);
   return out;
-}
-
-/** The short pointer of a run: r + the first 4 characters of its test id (+ .retry). */
-export function ptrOf(r: RunRecord): string {
-  return `r${r.test.id.slice(0, 4)}${r.retry ? `.${r.retry}` : ''}`;
-}
-
-/** A run from a pointer (r1a2b, r1a2b.1), its record id, or a unique fragment; the newest wins for pointers. */
-export function runOf(dir: string, ref: string): RunRecord {
-  const m = /^r([0-9a-f]{4})(?:\.(\d+))?$/.exec(ref);
-  if (m) {
-    const hit = listRecords(dir).find((r) => r.test.id.startsWith(m[1]) && r.retry === Number(m[2] ?? 0));
-    if (hit) return hit;
-  }
-  return findRecord(dir, ref);
 }
 
 /** "r1a2b/e212" or "e212" with a run: the run and the entry id. */
@@ -145,7 +129,7 @@ const runsSummary = defineOp({
   example: 'npx playblocks runs.summary --run r42',
   tags,
   params: {
-    run: { type: 'string', desc: 'one test attempt (r1a2b, its id, or a fragment)' },
+    run: { type: 'string', desc: RUN_REF },
     launch: { type: 'string', desc: 'a launch (default: the newest)' },
     status: { type: 'string', desc: 'only tests with this status' },
     tok: { type: 'number', default: 400, desc: 'reply budget in tokens' },
@@ -255,10 +239,9 @@ export const logFind = defineOp({
         lines.push(entryLine(e, ptrOf(r)));
       }
       if ((!i.kind || i.kind === 'snap') && !i.src && !i.level && i.step === undefined && !tokens) {
-        // A composite snapshot is one entry: the structure and its picture, found together.
+        // A composite snapshot is one entry: the structure and its picture, by one pointer.
         const comp = await failureComposite(dirOf(results, r), ptrOf(r));
-        if (comp && (!m || m(comp.text) || m(comp.head) || (comp.img && m(comp.img))))
-          lines.push(`${ptrOf(r)} ${comp.snap}${comp.img ? ` ${comp.img}` : ''} ${comp.head.slice(0, 160)}`);
+        if (comp && (!m || m(comp.text))) lines.push(`${ptrOf(r)} ${comp.snap} ${comp.head.slice(0, 160)}`);
       }
     }
     if (!lines.length)
@@ -856,7 +839,7 @@ const shotsTimeline = defineOp({
   },
 });
 
-const shotsAt = defineOp({
+export const shotsAt = defineOp({
   name: 'shots.at',
   group: 'look',
   summary:
@@ -881,17 +864,22 @@ const shotsAt = defineOp({
         [`no picture ${i.step !== undefined ? `by step ${i.step}` : `by ${i.t} ms`} in ${ptrOf(r)}`],
         i.tok,
       );
-    const screen = jsonl<{ st?: number; text: string }>(join(dirOf(results, r), 'screen.jsonl'));
-    const text = [...screen].reverse().find((x) => (x.st ?? 0) <= (i.step ?? f.st ?? 0))?.text ?? '';
+    // The words are those of the newest page kept by then (the end of the step asked for, or the time):
+    // never a later page's.
+    const step = readLog(dirOf(results, r)).find((e) => e.k === 'step' && e.st === i.step);
+    const by = i.t ?? (step ? step.t + (step.ms ?? 0) : f.t);
+    const page = jsonl<{ t: number; text: string }>(join(dirOf(results, r), 'screen.jsonl'))
+      .filter((x) => x.t <= by)
+      .at(-1);
     return reply(
       [
         `img:${f.img} from step ${f.st ?? '?'} at ${f.t} ms for ${f.dur} ms; changed ${pct(f.chg)}${f.boxes ? ` at ${JSON.stringify(f.boxes)}` : ''}`,
-        ...(text
-          ? [`text on screen: ${text.slice(0, 600)}`]
-          : ['text on screen: not recorded for this step']),
+        page
+          ? `text on the page kept at ${page.t} ms: ${page.text.slice(0, 600)}`
+          : 'text on screen: no page kept by then',
       ],
       i.tok,
-      `shots.get img:${f.img} --as thumb`,
+      `shots.get img:${f.img} --as file`,
     );
   },
 });
@@ -925,15 +913,41 @@ const shotsFind = defineOp({
   },
 });
 
-function picOf(results: string, ref: string, cwd: string): { file: string; launchDir: string } {
+/** A picture's file: a step picture by its id, or the one the page kept at a failure holds. */
+function picOf(results: string, ref: string, cwd: string): string {
+  const failure = /^snap:(.+)\.failure$/.exec(ref);
+  if (failure) return failurePicture(results, runOf(results, failure[1]), cwd);
   const id = ref.replace(/^img:/, '').split('@')[0];
   for (const l of listLaunches(results)) {
     const f = shotFile(join(results, l.id), id);
-    if (f) return { file: f, launchDir: join(results, l.id) };
+    if (f) return f;
   }
   throw new PbError('E_NOT_FOUND', `no picture ${ref}`, {
     possibleCause: `the picture may belong to a launch that is no longer kept under ${cwd}`,
   });
+}
+
+/**
+ * The picture of the page at a run's failure: the composite kept there holds it, and it is written
+ * as a file to open under `.playblocks/screens` (a record is never changed).
+ */
+function failurePicture(results: string, r: RunRecord, cwd: string): string {
+  const kept = join(dirOf(results, r), 'diagnosis', 'snapshot.json');
+  const held = existsSync(kept)
+    ? /^data:image\/(png|jpeg);base64,(.+)$/s.exec(
+        (JSON.parse(readFileSync(kept, 'utf8')) as { screenshot?: string }).screenshot ?? '',
+      )
+    : null;
+  if (!held)
+    throw new PbError('E_NOT_FOUND', `no picture of the page at the failure of ${ptrOf(r)}`, {
+      possibleCause:
+        'the run may have passed, or its failure diagnosis may be off (timeline.failureDiagnosis)',
+    });
+  const dir = join(cwd, '.playblocks', 'screens');
+  mkdirSync(dir, { recursive: true });
+  const file = join(dir, `${r.id.replace(/[^\w-]+/g, '_')}.failure.${held[1] === 'png' ? 'png' : 'jpg'}`);
+  writeFileSync(file, Buffer.from(held[2], 'base64'));
+  return file;
 }
 
 const shotsDiff = defineOp({
@@ -950,8 +964,8 @@ const shotsDiff = defineOp({
   },
   async run(i: { a: string; b: string; box?: string; tok: number }, ctx) {
     const results = resultsDir(ctx.cwd);
-    const pa = decodePicture(readFileSync(picOf(results, i.a, ctx.cwd).file));
-    const pb = decodePicture(readFileSync(picOf(results, i.b, ctx.cwd).file));
+    const pa = decodePicture(readFileSync(picOf(results, i.a, ctx.cwd)));
+    const pb = decodePicture(readFileSync(picOf(results, i.b, ctx.cwd)));
     const box = i.box ? (i.box.split(',').map(Number) as [number, number, number, number]) : undefined;
     if (box && (box.length !== 4 || box.some((n) => Number.isNaN(n))))
       throw new PbError('E_INPUT', `"${i.box}" is not x,y,w,h`, {
@@ -1009,7 +1023,7 @@ const shotsText = defineOp({
       file = join(dir, `ocr-${Date.now()}.png`);
       writeFileSync(file, buf);
     } else if (existsSync(resolve(ctx.cwd, i.ref))) file = resolve(ctx.cwd, i.ref);
-    else file = picOf(resultsDir(ctx.cwd), i.ref, ctx.cwd).file;
+    else file = picOf(resultsDir(ctx.cwd), i.ref, ctx.cwd);
     const { WinHelperBackend } = await import('../driver-windows/index.ts');
     const backend = new WinHelperBackend();
     try {
@@ -1029,22 +1043,32 @@ const shotsText = defineOp({
   },
 });
 
-const shotsGet = defineOp({
+export const shotsGet = defineOp({
   name: 'shots.get',
   group: 'look',
-  summary: 'A picture: its metadata (default), or the file to open, only when its meaning matters',
+  summary:
+    'A picture (a step picture, or the page at a failure): its metadata (default), or the file to open, only when its meaning matters',
+  example: 'npx playblocks shots.get snap:r1a2b.failure --as file',
   tags,
   params: {
-    ref: { type: 'string', required: true, pos: 0 },
-    as: { type: 'string', default: 'meta', desc: 'meta or file' },
+    ref: {
+      type: 'string',
+      required: true,
+      pos: 0,
+      desc: 'img:<id>, or snap:<run>.failure for the page at the failure',
+    },
+    as: { type: 'string', enum: ['meta', 'file'], default: 'meta' },
   },
   async run(i: { ref: string; as: string }, ctx) {
     const results = resultsDir(ctx.cwd);
-    const p = picOf(results, i.ref, ctx.cwd);
-    const pic = decodePicture(readFileSync(p.file));
-    return i.as === 'file'
-      ? [p.file]
-      : [`${i.ref}: ${pic.width} by ${pic.height}, ${readFileSync(p.file).length} B; as=file gives its path`];
+    const file = picOf(results, i.ref, ctx.cwd);
+    if (i.as === 'file') return [file];
+    const bytes = readFileSync(file);
+    const size = file.endsWith('.png') ? decodePicture(bytes) : undefined;
+    return [
+      `${i.ref}: ${size ? `${size.width} by ${size.height}, ` : ''}${bytes.length} B`,
+      `next: shots.get ${i.ref} --as file`,
+    ];
   },
 });
 
@@ -1287,8 +1311,8 @@ const visualCompare = defineOp({
       const g = fb.find((x) => x.st === f.st);
       if (!g) continue;
       try {
-        const pa = decodePicture(readFileSync(picOf(results, f.img, ctx.cwd).file));
-        const pb = decodePicture(readFileSync(picOf(results, g.img, ctx.cwd).file));
+        const pa = decodePicture(readFileSync(picOf(results, f.img, ctx.cwd)));
+        const pb = decodePicture(readFileSync(picOf(results, g.img, ctx.cwd)));
         const c = compareGrids(gridOf(pb), gridOf(pa), pa, VISUAL_DEFAULTS);
         if (c.chg > 0)
           lines.push(
@@ -1458,7 +1482,7 @@ export const runsCause = defineOp({
     'Why a run failed, in one small reply: the first failing step, the earlier step where it diverged from the last pass, and the first signal',
   tags,
   params: {
-    run: { type: 'string', required: true, pos: 0, desc: 'a run pointer (r1a2b) or a record id' },
+    run: { type: 'string', required: true, pos: 0, desc: RUN_REF },
     tok: { type: 'number', default: 200 },
   },
   async run(i: { run: string; tok: number }, ctx) {
@@ -1558,24 +1582,27 @@ export const logOps = [
 ];
 
 /**
- * The failure's composite snapshot as one timeline entry: its pointer
- * (`snap:<run>.failure`), its picture (`img:<hash>`, when the PNG was kept) and the outline's
- * first line, so one hit couples the structure to the picture. Undefined when there is none or
- * it does not read.
+ * The failure's composite snapshot as one timeline entry: its pointer (`snap:<run>.failure`, by
+ * which `shots.get` gives its picture too), the first line of what a person saw there, and the whole
+ * outline to search. Undefined when there is none or it does not read.
  */
 export async function failureComposite(
   dir: string,
   ptr: string,
-): Promise<{ snap: string; img?: string; head: string; text: string } | undefined> {
+): Promise<{ snap: string; picture: boolean; head: string; text: string } | undefined> {
   const snapFile = join(dir, 'diagnosis', 'snapshot.json');
   if (!existsSync(snapFile)) return undefined;
   try {
     const { loadSnapshot, outline } = await import('../snapshot/index.ts');
-    const text = outline(loadSnapshot(snapFile), { mode: 'full' });
-    const head = text.split('\n').find((l) => l && !l.startsWith('#')) ?? 'snapshot';
-    const png = join(dir, 'diagnosis', 'snapshot.png');
-    const img = existsSync(png) ? `img:${sha12(readFileSync(png))}` : undefined;
-    return { snap: `snap:${ptr}.failure`, ...(img ? { img } : {}), head, text };
+    const kept = loadSnapshot(snapFile);
+    const seen = outline(kept, { mode: 'human' });
+    const head = seen.split('\n').find((l) => l && !l.startsWith('#')) ?? 'nothing a person sees';
+    return {
+      snap: `snap:${ptr}.failure`,
+      picture: !!kept.file.screenshot,
+      head,
+      text: outline(kept, { mode: 'full' }),
+    };
   } catch {
     // A snapshot that does not read is skipped. The log entries still stand.
     return undefined;

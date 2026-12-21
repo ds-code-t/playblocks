@@ -2,7 +2,7 @@
 // rebuilt from the record files.
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { type LaunchRecord, RESULTS_DIR, type RunRecord } from '../records/index.ts';
+import { type LaunchRecord, RESULTS_DIR, type RunRecord, runPointer } from '../records/index.ts';
 import { PbError } from '../registry/index.ts';
 
 export function resultsDir(cwd: string, env = process.env): string {
@@ -40,9 +40,26 @@ export function listRecords(dir: string, launch?: string): RunRecord[] {
   return out.sort((a, b) => b.startedAt.localeCompare(a.startedAt));
 }
 
-/** Find one record by id or a unique fragment of it. */
-export function findRecord(dir: string, ref: string): RunRecord {
+/** A run's short pointer (r1a2b, r1a2b.1 for a retry). */
+export const ptrOf = (r: RunRecord): string => runPointer(r.test.id, r.retry);
+
+/** What a run's reference may be, for the operations that take one. */
+export const RUN_REF = 'a run pointer (r1a2b), a record id or a unique part of one';
+
+/**
+ * A run from its pointer (the newest of that test; a pointer two tests share is refused, never
+ * guessed at), its record id, or a unique fragment of it.
+ */
+export function runOf(dir: string, ref: string): RunRecord {
   const all = listRecords(dir);
+  const named = all.filter((r) => ptrOf(r) === ref);
+  const newest = named.filter((r, i) => named.findIndex((x) => x.test.id === r.test.id) === i);
+  if (newest.length > 1)
+    throw new PbError('E_AMBIGUOUS', `"${ref}" is the pointer of ${newest.length} tests`, {
+      possibleCause: 'the pointers of two tests may start with the same characters: name the run by its id',
+      candidates: newest.slice(0, 8).map((r) => r.id),
+    });
+  if (newest[0]) return newest[0];
   const exact = all.find((r) => r.id === ref);
   if (exact) return exact;
   const hits = all.filter((r) => r.id.includes(ref));
@@ -58,6 +75,12 @@ export function findRecord(dir: string, ref: string): RunRecord {
     });
   }
   return hits[0];
+}
+
+/** The shortest name that leads to this very run: its pointer while it is the newest under it, else its id. */
+export function nameOf(dir: string, r: RunRecord): string {
+  const same = listRecords(dir).filter((x) => ptrOf(x) === ptrOf(r));
+  return same[0]?.id === r.id && same.every((x) => x.test.id === r.test.id) ? ptrOf(r) : r.id;
 }
 
 export function findLaunch(dir: string, ref: string): LaunchRecord {

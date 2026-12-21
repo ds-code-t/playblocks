@@ -6,7 +6,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { listLaunches, reply, resultsDir } from '../record-tools/index.ts';
-import { cropPic, decodePicture, hamming, paletteCloseness, shotFile } from '../records/index.ts';
+import { cropPic, decodePicture, hamming, paletteCloseness, runPointer, shotFile } from '../records/index.ts';
 import { defineOp, PbError } from '../registry/index.ts';
 import { matchesInImage } from '../search-core/index.ts';
 import { updateIndex } from './indexer.ts';
@@ -29,7 +29,7 @@ interface PicRow {
   status: string;
 }
 
-const ptr = (r: { test_id: string }) => `r${r.test_id.slice(0, 4)}`;
+const ptr = (r: { test_id: string }) => runPointer(r.test_id);
 
 /** The pictures like a given one: alike by hash, and by colours only. */
 function likePictures(all: PicRow[], target: PicRow): { alike: PicRow[]; colours: PicRow[] } {

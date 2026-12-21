@@ -24,7 +24,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { gunzipSync } from 'node:zlib';
 import { type Entry, readLog, type RunRecord } from '../records/index.ts';
-import { listLaunches, listRecords, resultsDir } from '../record-tools/index.ts';
+import { listLaunches, listRecords, ptrOf, resultsDir } from '../record-tools/index.ts';
 import { PbError } from '../registry/index.ts';
 import { decodePicture, sha12 } from '../records/index.ts';
 import { loadSnapshot, REF_FORM, type Snapshot, sessionSnapshots, type SNode } from '../snapshot/index.ts';
@@ -50,9 +50,6 @@ interface Line {
   id?: number;
   node?: string;
 }
-
-/** The short pointer of a run. */
-export const ptrOf = (r: RunRecord) => `r${r.test.id.slice(0, 4)}${r.retry ? `.${r.retry}` : ''}`;
 
 function jsonl<T>(file: string): T[] {
   if (!existsSync(file)) return [];

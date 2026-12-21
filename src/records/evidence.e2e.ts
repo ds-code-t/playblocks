@@ -9,6 +9,7 @@ import { freshProject } from '../../scripts/testkit.ts';
 import { main } from '../cli/index.ts';
 import { runTests } from '../config/index.ts';
 import type { Envelope } from '../registry/index.ts';
+import { runPointer } from './paths.ts';
 
 const SPEC = (broken: boolean) => `import { pb, profile, test } from 'playblocks';
 test('checkout pays by card', async ({ page }) => {
@@ -62,14 +63,17 @@ test('logs, pictures, signals, analysis and the search tools over a real run', a
     shots.slice(1).some((e) => e.d?.same || (e.d?.chg > 0 && e.d?.chg < 0.01 && e.d?.boxes?.length)),
     JSON.stringify({ files: record.files, shots, dir: readdirSync(join(last, 'shots')) }),
   );
-  // Each picture carries its perceptual hash.
-  assert.ok(shots.every((e) => typeof e.d?.ph === 'string'));
+  // Each picture carries its perceptual hash; one of the same bytes as the picture before points at it.
+  assert.ok(
+    shots.every((e) => e.d?.same || typeof e.d?.ph === 'string'),
+    JSON.stringify(shots),
+  );
   // The flipbook manifest and the summary with the first sign and the baseline.
   assert.ok(JSON.parse(readFileSync(join(runDir, 'flip.json'), 'utf8')).frames.length >= 1);
   assert.match(record.summary.line, /^FAIL at step \d+\/\d+ \(e\d+\)/);
   assert.equal(record.summary.first?.[0]?.sig, 'something-went-wrong', JSON.stringify(record.summary));
   assert.match(record.summary.baseline ?? '', /vs last pass/);
-  const ptr = `r${record.test.id.slice(0, 4)}`;
+  const ptr = runPointer(record.test.id);
   // The tools: start with runs.summary and follow the pointers.
   const summary = await cli('runs', 'summary', '--run', ptr);
   assert.match(summary[0], /^FAILED checkout pays by card/);

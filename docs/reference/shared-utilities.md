@@ -26,6 +26,14 @@ Public names: `forTarget`, `local`, `LOCAL_OS`, `osOf`, `pathKind`, `pathProblem
 
 Never by hand: `replaceAll('\\', '/')`, `replace(/\\/g, '/')`, `split(sep).join('/')`.
 
+## `records` (`src/records/index.ts`)
+
+A run record: how it is written and read, and its short name, `r` and four characters (`runPointer`). They come from the end of Playwright's test id: its start is the file's, the same for every test in it.
+
+Public names: `branchFrom`, `builtinIcon`, `classifyError`, `cleanUp`, `clearLooseFlags`, `compareGrids`, `cropPic`, `currentStepPath`, `decodePicture`, `DEFAULT_SIGNALS`, `DiffStep`, `diverge`, `effectiveSignals`, `entity`, `Entry`, `entryLine`, `Flag`, `flagsNow`, `flagStep`, `git`, `gridOf`, `hamming`, `harOf`, `HarRow`, `history`, `HistoryRun`, `Hit`, `launchDiff`, `LaunchRecord`, `Library`, `libraryFile`, `LiveTarget`, `liveTargetNow`, `localResults`, `medianMad`, `newLaunchId`, `onSecretValue`, `openHistory`, `openLibrary`, `otelOf`, `paletteCloseness`, `parseSize`, `pct`, `perfettoOf`, `PictureIn`, `PictureMode`, `PictureOut`, `PicturePolicy`, `pinLaunch`, `PlayBlocksReporter`, `pruneOnce`, `pruneRecords`, `readCleanUp`, `readLog`, `recordError`, `recordEvent`, `regionDiff`, `REPORTER_PATH`, `restore`, `RESULTS_DIR`, `runPointer`, `RunRecord`, `scanLog`, `scanText`, `scriptVersion`, `sha12`, `shortHash`, `shotFile`, `SIGNAL_SCAN_DEFAULTS`, `SignalDef`, `SignalScan`, `slug`, `spans`, `streamFiles`, `tagTest`, `textMatcher`, `unfilledDetail`, `unresolvedMode`, `UnresolvedMode`, `useLiveTarget`, `VISUAL_DEFAULTS`, `VisualSettings`, `zip`, `ZipEntry`.
+
+Never by hand: `test.id.slice(0,`, `test_id.slice(0,`, `testId.slice(0,`, `test?.id ?? '').slice(0,`.
+
 ## `registry` (`src/registry/index.ts`)
 
 Every operation (`defineOp`: its parameters, tags and reply envelope), every axis of the tags with what each value means (`TAG_AXES`), the level of a part and the one rule that refuses one that needs more than the level in force (`mayRun`), every error a person or agent sees (`PbError`: a code, a message, and a tentative possible cause), and how far one text is spelt from another, behind every "did you mean" (`editDistance`).
