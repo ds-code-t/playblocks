@@ -3,9 +3,10 @@
 status: active
 purpose: Step 1e of docs/plan.md: phase 7's design (the views over a frame and its changes, their text forms for agents, what each deletes, held calls 77 and 78, business entities in the Entries view); changes only docs/review
 started: 2026-12-21T18:41:31Z
-last seen: 2026-12-21T18:41:33Z
+last seen: 2026-12-21T18:50:19Z
 inbox mark: 2026-12-21T18:41:31Z
 
 ## Log
 - 2026-12-21T18:41:31Z started: Step 1e of docs/plan.md: phase 7's design (the views over a frame and its changes, their text forms for agents, what each deletes, held calls 77 and 78, business entities in the Entries view); changes only docs/review
 - 2026-12-21T18:41:33Z claimed 1e-phase-7-design
+- 2026-12-21T18:50:19Z read the views' code (picture.js, flip books, viewer, Page tab, lean, entities); writing docs/review page now
