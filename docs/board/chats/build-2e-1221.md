@@ -3,7 +3,7 @@
 status: active
 purpose: Take step 2e of docs/plan.md: what wave 1 found, to completion
 started: 2026-12-21T21:11:15Z
-last seen: 2026-12-21T21:51:58Z
+last seen: 2026-12-21T22:10:38Z
 inbox mark: 2026-12-21T21:55:43Z
 
 ## Log
@@ -11,3 +11,4 @@ inbox mark: 2026-12-21T21:55:43Z
 - 2026-12-21T21:11:17Z claimed step-2e
 - 2026-12-21T21:36:32Z refs off the page's window done locally (an element is handed to Playwright's isolated world through DevTools, src/driver-browser/held.ts; closed roots too); the other findings next
 - 2026-12-21T21:51:58Z locally done: refs, the two e2e, select on a kept frame, parse's facts, a type's parts, the settings table's defaults/sources; next: the tags' word lists, words named by spelling, guards, firstView, a refused line's text, the hint for a misspelt type
+- 2026-12-21T22:10:38Z rebased on 2a; input by ref through a locator (fixes act select and the page-world listeners pass-2c found), closed roots without a stand-in, runOnDriver heeds the mode word; next: guards, firstView, refused line's text, misspelt type hint, 2a's four bugs
