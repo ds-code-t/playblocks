@@ -47,7 +47,7 @@ const walk = async (page: import('@playwright/test').Page) => {
   await pb('ensure the "Saved" Text is visible');
 };
 
-test('light', async ({ page }) => {
+test('plain', async ({ page }) => {
   await walk(page);
 });
 
@@ -88,11 +88,12 @@ test('a record states its density; requests link to their element at every densi
   const run = await runTests(dir, {});
   const recs = records(dir);
   assert.equal(recs.size, 2, JSON.stringify(run).slice(0, 400));
-  const light = recs.get('light')!;
+  // A plain run is onFailure.
+  const plain = recs.get('plain')!;
   const dense = recs.get('dense')!;
-  assert.equal(light.record.timeline, 'light');
+  assert.equal(plain.record.timeline, 'onFailure');
   assert.equal(dense.record.timeline, 'dense');
-  for (const r of [light, dense]) {
+  for (const r of [plain, dense]) {
     assert.equal(r.record.status, 'passed', JSON.stringify(r.record.errors));
     const net = r.log.filter((e) => e.k === 'net');
     const pic = net.find((e) => /pic\.png/.test(String(e.msg)) && (e.d as { el?: string } | undefined)?.el);
@@ -100,7 +101,7 @@ test('a record states its density; requests link to their element at every densi
     assert.equal((pic.d as { attr: string }).attr, 'src');
   }
   // Who started a request: only at dense, from its async stack.
-  assert.ok(!light.log.some((e) => (e.d as { cause?: string } | undefined)?.cause));
+  assert.ok(!plain.log.some((e) => (e.d as { cause?: string } | undefined)?.cause));
   const caused = dense.log.filter((e) => (e.d as { cause?: string } | undefined)?.cause) as {
     msg: string;
     d: { cause: string; stack: string[] };

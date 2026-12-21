@@ -68,3 +68,30 @@ The screen at full size (JPEG quality 60, 1280 by 800) and the heavy bell's smal
 | the heavy bell, 160 by 120, PNG | 250 ms late | 11 | 13 KB |
 
 **Decided:** the failure recording's screen (kept only at `dense` or when a block asks) is acknowledged 600 ms late, about five pictures a second, the rate the ring keeps, so no other picture crosses the session.
+
+## 4. `onFailure` on passing tests
+
+Ten passing tests in one project, run with `runTests` as a plain run is (the reporter on), once at `light` and once at `onFailure`, three rounds in turn; the time of the run, the CPU of the whole process tree (the runner, its workers and the browsers) and what the run wrote. Five tests fill a form of three fields, save it and check two texts (one a toast); five click a button on a page with a CSS spinner and a table of 300 rows, wait 1.5 s for a text and click a row's button. Each test takes about 3.8 s.
+
+| | Workers | Time of the run | CPU | Written |
+|---|---|---|---|---|
+| `light` | 1 | 37.0 s | 32.8 s | 5.0 MB |
+| `onFailure`, the trace ended on the page's own session | 1 | 40.8 s (+10%) | 32.5 s | 5.1 MB |
+| `light` | 2 | 24.4 s | 32.8 s | 5.0 MB |
+| `onFailure`, the same | 2 | 27.9 s (+14%) | 34.2 s | 4.9 MB |
+
+Which part costs it, one worker, two rounds each: `onFailure` with the normal log 44.9 s, `onFailure` with the failure recording `light` 35.2 s, `light` with the recording `light` 35.1 s. The deep log costs nothing measurable; the failure recording at `full`, Chrome's trace ring, costs it. Ending a trace makes Chrome write the whole ring out before it answers, even when nobody reads it: 120 ms after 3 seconds of a spinner, 280 ms after 8 seconds. Left running, a trace ends with its page: closing the browser context, as Playwright does after each test, takes 13 ms with a trace running, and the next test starts its own at once.
+
+With a passing test's trace left to end with its page (the first rounds here let the trace's own DevTools session go instead, 3 to 4 ms; PlayBlocks never closes a session of a page, since closing one can take the page's virtual passkey devices with it, so the trace is left to its page):
+
+| | Workers | Time of the run | CPU | Written |
+|---|---|---|---|---|
+| `light` | 1 | 34.4 to 38.0 s | 29.4 to 33.6 s | 5.0 MB |
+| `light`, the failure recording `full` | 1 | 39.3 s | 35.0 s | 4.9 MB |
+| `onFailure` | 1 | 35.7 to 40.1 s (+4 to 8%) | 30.6 to 35.7 s | 4.9 MB |
+| `light` | 2 | 26.6 s | 36.1 s | 4.8 MB |
+| `onFailure` | 2 | 26.0 s | 35.2 s | 5.0 MB |
+
+The rounds of one configuration differ by up to 4 seconds on this machine, so the difference at one worker is about 0.2 s a test (the trace started, the deep log kept in memory), and at two workers it is lost in the noise. A passing test writes nothing more: the ring is written only for a test that fails.
+
+**Decided** (the lock: plain runs are `onFailure` once a measurement says it costs little): the cost is small, so `onFailure` is the default of plain runs.

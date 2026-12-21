@@ -17,13 +17,21 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { gzipSync } from 'node:zlib';
-import type { CDPSession, ElementHandle, Locator, Page, TestInfo } from '@playwright/test';
+import {
+  type CDPSession,
+  type ElementHandle,
+  type Locator,
+  type Page,
+  type TestInfo,
+  test,
+} from '@playwright/test';
 import { durationMs, maskText } from '../template/index.ts';
 import { feedOf } from '../watch/index.ts';
 import {
   currentSettings,
   type DiagnosisLevel,
   type DiagnosisSetting,
+  onBlockProfile,
   reachOf,
   timelineOf,
 } from '../settings/index.ts';
@@ -66,11 +74,15 @@ interface PageRec {
 }
 
 interface Rec {
+  /** The level the test's own blocks set, and the highest a step's block raised it to. */
+  own: { level: DiagnosisLevel; screen: boolean };
+  raised: { level: DiagnosisLevel; screen: boolean };
+  /** In force: the higher of the two. */
   level: DiagnosisLevel;
   screen: boolean;
   window: number;
   pages: Map<Page, PageRec>;
-  trace?: { cdp: CDPSession; paused?: boolean };
+  trace?: { cdp: CDPSession; page: Page; paused?: boolean };
   /** Parts that could not run, with why: shown in the diagnosis. */
   off: Map<string, string>;
   /** What was saved, for diagnosis.md. */
@@ -203,44 +215,109 @@ const CATEGORIES = [
 
 /**
  * A page the test uses: start what the setting in force asks for. Called when a page is watched and
- * at each step (so a block can raise the level for itself); safe to call again.
+ * at each step (so a block can raise the level for itself); safe to call again. The first call, as
+ * the test's page starts, gives the test's own level, which its own block may set again
+ * (`onBlockProfile`); a step's call may only raise it, for the rest of the test.
  */
 export async function recordPage(ti: TestInfo | undefined, page: Page | undefined): Promise<void> {
   if (!ti || !page || typeof page.evaluate !== 'function' || page.isClosed?.()) return;
   const want = diagnosisOf(timelineOf(currentSettings()).diagnosis);
-  const had = recs.get(ti);
-  if (!had && want.level === 'off') return;
-  const rec: Rec = had ?? {
-    level: 'off',
-    screen: false,
-    window: want.window,
-    pages: new Map(),
-    off: new Map(),
-  };
-  recs.set(ti, rec);
-  if (RANK[want.level] > RANK[rec.level]) rec.level = want.level;
-  rec.screen ||= want.screen;
-  rec.window = Math.max(rec.window, want.window);
-  if (rec.level === 'off') return;
-  let pr = rec.pages.get(page);
-  if (!pr) {
-    pr = { small: [], frames: [] };
-    rec.pages.set(page, pr);
+  let rec = recs.get(ti);
+  if (!rec) {
+    rec = {
+      own: want,
+      raised: { level: 'off', screen: false },
+      level: 'off',
+      screen: false,
+      window: want.window,
+      pages: new Map(),
+      off: new Map(),
+    };
+    recs.set(ti, rec);
+  } else {
+    if (RANK[want.level] > RANK[rec.raised.level]) rec.raised.level = want.level;
+    rec.raised.screen ||= want.screen;
+    rec.window = Math.max(rec.window, want.window);
   }
-  // The slow frames come from the change feed's observer, an isolated script, kept while the steps
-  // run: it needs the level isolated there (the screen and trace are read from outside, so they
-  // stay). Refused, it is noted, never failing the test.
-  if (!pr.observed) {
-    pr.observed = true;
-    try {
-      mayRun('the slow frames of the failure recording', sourceLevel('feed-observer'), reachOf('steps'));
-      await feedOf(page).keep('perf');
-    } catch (e) {
-      rec.off.set('slow frames', (e as Error).message.split('\n')[0]);
+  if (!rec.pages.has(page)) rec.pages.set(page, { small: [], frames: [] });
+  await follow(rec);
+}
+
+/** Start or stop the parts as the level in force now asks: the test's own, or a step's above it. */
+async function follow(rec: Rec): Promise<void> {
+  const { own, raised } = rec;
+  rec.level = RANK[raised.level] > RANK[own.level] ? raised.level : own.level;
+  rec.screen = own.screen || raised.screen;
+  if (rec.level === 'off' || !rec.screen)
+    for (const pr of rec.pages.values()) {
+      const stop = pr.screen;
+      pr.screen = undefined;
+      await stop?.();
     }
+  if (rec.level !== 'full' && rec.trace?.cdp && !rec.trace.paused) {
+    await dropTrace(rec.trace.cdp);
+    rec.trace = undefined;
   }
-  if (rec.screen && !pr.screen) await startScreen(rec, pr, page);
-  if (rec.level === 'full' && !rec.trace) await startTrace(rec, page);
+  if (rec.level === 'off') return;
+  for (const [page, pr] of rec.pages) {
+    if (page.isClosed?.()) continue;
+    // The slow frames come from the change feed's observer, an isolated script, kept while the
+    // steps run: it needs the level isolated there (the screen and trace are read from outside, so
+    // they stay). Refused, it is noted, never failing the test.
+    if (!pr.observed) {
+      pr.observed = true;
+      try {
+        mayRun('the slow frames of the failure recording', sourceLevel('feed-observer'), reachOf('steps'));
+        await feedOf(page).keep('perf');
+      } catch (e) {
+        rec.off.set('slow frames', (e as Error).message.split('\n')[0]);
+      }
+    }
+    if (rec.screen && !pr.screen) await startScreen(rec, pr, page);
+    if (rec.level === 'full' && !rec.trace) await startTrace(rec, page);
+  }
+}
+
+// The test's own block sets the timeline again (`profile` in its body): its level is the test's
+// own from then on, lower or higher; what a step raised stays.
+onBlockProfile((scope) => {
+  if (scope.kind !== 'test') return;
+  let ti: TestInfo | undefined;
+  try {
+    ti = test.info();
+  } catch {
+    return;
+  }
+  const rec = recs.get(ti);
+  if (!rec) return;
+  try {
+    const want = diagnosisOf(timelineOf(currentSettings()).diagnosis);
+    rec.own = want;
+    rec.window = want.window;
+  } catch {
+    return;
+  }
+  void follow(rec).catch(() => undefined);
+});
+
+/**
+ * What the page's secret fields hold (a password, a card number, a one-time code), read from outside:
+ * the read masks them in its markup and holds them in memory, where they are asked for here only to
+ * take them out of what is written.
+ */
+async function secretValues(page: Page): Promise<string[]> {
+  try {
+    const { BrowserDriver } = await import('../driver-browser/index.ts');
+    const { Snapshot } = await import('../snapshot/index.ts');
+    const snap = new Snapshot((await new BrowserDriver(page).read()).file());
+    return snap.nodes
+      .filter((n) => n.value !== undefined && /^\*+$/.test(n.value))
+      .map((n) => snap.heldValue(n) ?? '')
+      .filter((v) => v.length >= 3 && !/^\*+$/.test(v))
+      .sort((a, b) => b.length - a.length);
+  } catch {
+    return [];
+  }
 }
 
 /** Keep a picture in a ring, dropping what is older than the window. */
@@ -269,12 +346,22 @@ async function startScreen(rec: Rec, pr: PageRec, page: Page): Promise<void> {
   }
 }
 
+/**
+ * A passing test's trace, left running: its page closes with the test's browser context, which ends
+ * it in a few milliseconds, where ending it here makes Chrome write the whole ring out first (a
+ * tenth of a second or more) for nobody. Ended here only when its page is still open as the next
+ * trace starts.
+ */
+let loose: { cdp: CDPSession; page: Page } | undefined;
+
 async function startTrace(rec: Rec, page: Page): Promise<void> {
+  if (loose && !loose.page.isClosed()) await dropTrace(loose.cdp);
+  loose = undefined;
   try {
     // Tracing is browser-wide, but it must start from the page's own session so the trace names
-    // its frames (the DevTools trace engine needs them).
-    const cdp = await outside(page);
-    if (!cdp) throw new Error('no DevTools');
+    // its frames (the DevTools trace engine needs them): a session of its own, which the page
+    // keeps until it closes.
+    const cdp = await page.context().newCDPSession(page);
     await cdp.send('Tracing.start', {
       traceConfig: {
         recordMode: 'recordContinuously',
@@ -286,12 +373,11 @@ async function startTrace(rec: Rec, page: Page): Promise<void> {
       },
       transferMode: 'ReturnAsStream',
     } as never);
-    rec.trace = { cdp };
+    rec.trace = { cdp, page };
   } catch (e) {
-    rec.trace = undefined;
     rec.off.set('performance trace', `${(e as Error).message.split('\n')[0]} (Chromium with CDP only)`);
     // Don't try again for this test.
-    rec.trace = { cdp: undefined as unknown as CDPSession, paused: true };
+    rec.trace = { cdp: undefined as unknown as CDPSession, page, paused: true };
   }
 }
 
@@ -299,7 +385,7 @@ async function startTrace(rec: Rec, page: Page): Promise<void> {
 export async function pauseTrace(ti: TestInfo | undefined, why: string): Promise<void> {
   const rec = ti && recs.get(ti);
   if (!rec?.trace?.cdp || rec.trace.paused) return;
-  await endTrace(rec.trace.cdp, false).catch(() => undefined);
+  await dropTrace(rec.trace.cdp);
   rec.trace.paused = true;
   rec.off.set('performance trace (part)', `paused while ${why}`);
 }
@@ -312,8 +398,18 @@ export async function resumeTrace(ti: TestInfo | undefined, page: Page | undefin
   await startTrace(rec, page);
 }
 
-/** Stop Chrome's trace; with keep, give back its text (JSON). */
-async function endTrace(cdp: CDPSession, keep: boolean): Promise<string | undefined> {
+/** Stop Chrome's trace and let its text go. */
+async function dropTrace(cdp: CDPSession): Promise<void> {
+  const done = new Promise((r) => cdp.once('Tracing.tracingComplete' as never, r as never));
+  try {
+    await cdp.send('Tracing.end');
+    const { stream } = (await done) as { stream?: string };
+    if (stream) await cdp.send('IO.close', { handle: stream });
+  } catch {}
+}
+
+/** Stop Chrome's trace and give back its text (JSON). */
+async function endTrace(cdp: CDPSession): Promise<string | undefined> {
   const done = new Promise<{ stream?: string }>((r) =>
     cdp.once('Tracing.tracingComplete' as never, r as never),
   );
@@ -322,20 +418,19 @@ async function endTrace(cdp: CDPSession, keep: boolean): Promise<string | undefi
   if (!stream) return undefined;
   let text = '';
   try {
-    if (keep)
-      for (;;) {
-        const r = (await cdp.send('IO.read', { handle: stream, size: 1 << 20 })) as {
-          data: string;
-          base64Encoded?: boolean;
-          eof: boolean;
-        };
-        text += r.base64Encoded ? Buffer.from(r.data, 'base64').toString('utf8') : r.data;
-        if (r.eof) break;
-      }
+    for (;;) {
+      const r = (await cdp.send('IO.read', { handle: stream, size: 1 << 20 })) as {
+        data: string;
+        base64Encoded?: boolean;
+        eof: boolean;
+      };
+      text += r.base64Encoded ? Buffer.from(r.data, 'base64').toString('utf8') : r.data;
+      if (r.eof) break;
+    }
   } finally {
     await cdp.send('IO.close', { handle: stream }).catch(() => undefined);
   }
-  return keep ? text : undefined;
+  return text;
 }
 
 interface PerfEntry {
@@ -422,6 +517,10 @@ export async function finishRecording(ti: TestInfo): Promise<void> {
   await stopBells(ti);
   const rec = recs.get(ti);
   if (!rec) return;
+  if (rec.level === 'off') {
+    recs.delete(ti);
+    return;
+  }
   const failed = ti.status !== ti.expectedStatus;
   const dir = ti.outputPath('diagnosis');
   const lines: string[] = [];
@@ -435,9 +534,13 @@ export async function finishRecording(ti: TestInfo): Promise<void> {
     const tag = rec.pages.size > 1 ? `-${n}` : '';
     if (failed && !page.isClosed?.()) {
       mkdirSync(dir, { recursive: true });
-      // The accessibility view at the moment of failure.
+      // The accessibility view at the moment of failure, with no secret field's value: Playwright's
+      // view shows what a password field holds, so each such value is taken out by what the page
+      // read from outside holds for it.
       try {
-        const aria = maskText(await page.locator('body').ariaSnapshot({ timeout: 3000 }));
+        const secrets = await secretValues(page);
+        let aria = maskText(await page.locator('body').ariaSnapshot({ timeout: 3000 }));
+        for (const v of secrets) aria = aria.split(v).join('[redacted]');
         const f = join(dir, `aria${tag}.yaml`);
         writeFileSync(f, aria);
         await attach(`diagnosis: accessibility${tag}`, f, 'text/yaml');
@@ -492,11 +595,12 @@ export async function finishRecording(ti: TestInfo): Promise<void> {
     pr.small = [];
     pr.frames = [];
   }
-  // Chrome's performance trace: read only when the test failed, else just stopped.
-  if (rec.trace?.cdp && !rec.trace.paused) {
+  // Chrome's performance trace: read only when the test failed, else left to end with its page.
+  if (rec.trace?.cdp && !rec.trace.paused && !failed) loose = { cdp: rec.trace.cdp, page: rec.trace.page };
+  else if (rec.trace?.cdp && !rec.trace.paused) {
     try {
-      const text = await endTrace(rec.trace.cdp, failed);
-      if (failed && text) {
+      const text = await endTrace(rec.trace.cdp);
+      if (text) {
         mkdirSync(dir, { recursive: true });
         const f = join(dir, 'perf-trace.json.gz');
         writeFileSync(f, gzipSync(maskText(text)));

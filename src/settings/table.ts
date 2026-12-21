@@ -67,6 +67,11 @@ const DIAGNOSIS_LEVELS = ['off', 'light', 'full'] as const;
 /** How much a run keeps for after it: the words of the setting timeline. */
 const DENSITIES = ['light', 'onFailure', 'dense'] as const;
 export type Density = (typeof DENSITIES)[number];
+/**
+ * Plain runs keep a failure's full record from the run that broke: a passing test pays about a
+ * fifth of a second for the ring it drops (measured on short tests; nothing at two workers).
+ */
+const PLAIN_DENSITY: Density = 'onFailure';
 
 /** The diagnosis part of timeline: a level, or the level with what it covers. */
 const DIAGNOSIS = either(
@@ -261,7 +266,7 @@ export const SETTINGS = {
   },
   timeline: {
     about:
-      "How much a run keeps for after it: light (plain runs: the log, a picture after each step, the page kept before each phrase, and a failure explained), onFailure (light, plus a dense ring in memory written only when the test or the block fails: the failure recording's small pictures of the window and Chrome's trace, and the deep log), or dense (everything written as it comes: the deep log of passing tests too, the viewer after each page interaction, each request's async stack, and the failure recording's screen at full size; a Workbench run of one test, a switch in the Run menu, while a Workbench run of several tests is light). Or { density, and any of its parts }: a part set on a block wins over its density's. It never changes what a step sees, waits on or decides; every run record states it, and a difference between runs of different densities is flagged. PLAYBLOCKS_TIMELINE=dense for one run (each part has its variable too, PLAYBLOCKS_TIMELINE_DIAGNOSIS=full); pin: ['timeline'] on the launch block (PLAYBLOCKS_PIN=timeline) holds a whole run to it.",
+      "How much a run keeps for after it: light (the log, a picture after each step, the page kept before each phrase, and a failure explained), onFailure (plain runs: light, plus a dense ring in memory written only when the test or the block fails, so a flaky failure keeps its full record from the run that broke: the failure recording's small pictures of the window and Chrome's trace, and the deep log), or dense (everything written as it comes: the deep log of passing tests too, the viewer after each page interaction, each request's async stack, and the failure recording's screen at full size; a Workbench run of one test, a switch in the Run menu, while a Workbench run of several tests is light). Or { density, and any of its parts }: a part set on a block wins over its density's. It never changes what a step sees, waits on or decides; every run record states it, and a difference between runs of different densities is flagged. PLAYBLOCKS_TIMELINE=dense for one run (each part has its variable too, PLAYBLOCKS_TIMELINE_DIAGNOSIS=full); pin: ['timeline'] on the launch block (PLAYBLOCKS_PIN=timeline) holds a whole run to it.",
     example: "timeline: 'dense'",
     group: 'Logs and pictures',
     value: shaped<{ density: Density } & Partial<TimelineParts>, TimelinePatch>()(
@@ -276,7 +281,7 @@ export const SETTINGS = {
         {
           word: 'density',
           label: 'How much the run keeps (light, onFailure or dense)',
-          default: { density: 'light' },
+          default: { density: PLAIN_DENSITY },
           says: 'light, onFailure or dense (or { density, diagnosis, logDepth, keepDeep, viewer, pictureReach, keepPictures, bell, failureDiagnosis })',
         },
       ),
@@ -1173,7 +1178,7 @@ export function settingWords(): Record<string, string> {
 /** The setting timeline in force, every part filled: its density's, then what a block set itself. */
 export function timelineOf(s: Pick<Settings, 'timeline'>): Timeline {
   const own = (asMap(ROWS.timeline!.value, s.timeline) ?? {}) as Partial<Timeline>;
-  const density = own.density ?? 'light';
+  const density = own.density ?? PLAIN_DENSITY;
   const set = Object.fromEntries(Object.entries(own).filter(([, v]) => v !== undefined));
   return { ...DENSITY_PARTS[density], ...set, density } as Timeline;
 }

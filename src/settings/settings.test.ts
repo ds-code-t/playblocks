@@ -386,10 +386,11 @@ test('timeline: one setting, a word or its parts; each density fills the parts a
     const keep = { ...process.env };
     try {
       delete process.env.PLAYBLOCKS_RUN_KIND;
-      const light = timelineOf(settingsWithSources(new Scope('worker', 'w')).settings);
+      // Plain runs are onFailure: the failure recording and the deep log, kept when a test fails.
+      const plain = timelineOf(settingsWithSources(new Scope('worker', 'w')).settings);
       assert.deepEqual(
-        [light.density, light.diagnosis, light.logDepth, light.keepDeep, light.viewer, light.bell],
-        ['light', 'off', 'normal', 'onFailure', 'failures', 'light'],
+        [plain.density, plain.diagnosis, plain.logDepth, plain.keepDeep, plain.viewer, plain.bell],
+        ['onFailure', 'full', 'deep', 'onFailure', 'failures', 'light'],
       );
       withScope('test', 'parts', () => {
         profile({ timeline: { logDepth: 'trace' } });
@@ -404,7 +405,13 @@ test('timeline: one setting, a word or its parts; each density fills the parts a
           );
         });
         const tl = timelineOf(settingsWithSources().settings);
-        assert.deepEqual([tl.density, tl.logDepth, tl.keepDeep], ['light', 'trace', 'onFailure']);
+        assert.deepEqual([tl.density, tl.logDepth, tl.keepDeep], ['onFailure', 'trace', 'onFailure']);
+        // A block's light: no failure recording, the normal log.
+        withScope('step', 'light here', () => {
+          profile({ timeline: 'light' });
+          const lt = timelineOf(settingsWithSources().settings);
+          assert.deepEqual([lt.density, lt.diagnosis, lt.logDepth], ['light', 'off', 'trace']);
+        });
       });
       // A Workbench run of one test is dense, of several light; your own choice (the switch) wins.
       const density = () => timelineOf(settingsWithSources(new Scope('worker', 'w')).settings).density;

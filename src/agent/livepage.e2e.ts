@@ -229,7 +229,7 @@ test("a session's timeline: its own (session.profile) and one call's (--profile 
   // The first item of a reply, read as an object.
   const first = (e: Envelope): Record<string, unknown> => (e.items ?? [])[0] as Record<string, unknown>;
   const shown = first(await cli('session.profile'));
-  assert.deepEqual(shown, { session: shown.session, profile: {}, timeline: 'light' });
+  assert.deepEqual(shown, { session: shown.session, profile: {}, timeline: 'onFailure' });
   // The last request's finished row: who started it, at dense only.
   const lastSave = async (): Promise<Record<string, unknown>> => {
     await cli('eval', 'new Promise(r => setTimeout(r, 400))');
@@ -246,7 +246,7 @@ test("a session's timeline: its own (session.profile) and one call's (--profile 
     ((dense.stack ?? []) as string[]).some((l) => /^setTimeout /.test(l)),
     JSON.stringify(dense),
   );
-  assert.equal(first(await cli('session.profile')).timeline, 'light');
+  assert.equal(first(await cli('session.profile')).timeline, 'onFailure');
   // A batch gives its profile to each entry that takes one.
   const b = await cli(
     'batch',
@@ -260,5 +260,5 @@ test("a session's timeline: its own (session.profile) and one call's (--profile 
   assert.equal(first(await cli('session.profile', '--profile', '{"timeline":"dense"}')).timeline, 'dense');
   assert.ok((await cli('act', 'click', 'the "Save" Button')).ok);
   assert.equal((await lastSave()).cause, 'step');
-  assert.equal(first(await cli('session.profile', '--profile', '{}')).timeline, 'light');
+  assert.equal(first(await cli('session.profile', '--profile', '{}')).timeline, 'onFailure');
 });

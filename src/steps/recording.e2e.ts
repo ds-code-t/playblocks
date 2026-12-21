@@ -1,4 +1,4 @@
-// The failure recording. Off at light; light keeps slow work, the bell's small pictures and the
+// The failure recording. Off at the density light, full at onFailure (plain runs); light keeps slow work, the bell's small pictures and the
 // accessibility view; full adds Chrome's performance trace, and the screen at full size only when a
 // block asks (dense does). Saved only when a test fails, into its run record's diagnosis folder;
 // `records open --perf` reads the trace with the DevTools trace engine.
@@ -13,18 +13,22 @@ import type { Envelope } from '../registry/index.ts';
 
 const PAGE = `<!doctype html><title>Slow</title>
 <button onclick="const t = Date.now(); while (Date.now() - t < 180); document.body.insertAdjacentHTML('afterbegin', '<p>' + 'moved '.repeat(80) + '</p>')">Slow</button>
-<label>Name <input></label>`;
+<label>Name <input></label> <label>Pin <input type="password"></label>`;
 
-/** The spec, with the diagnosis a test's block sets (a value as code), or `block` for one step's. */
+/**
+ * The spec, with the diagnosis a test's block sets (a value as code), or `block`: the test light,
+ * one step full.
+ */
 const SPEC = (level: string) => `import { pb, profile, test } from 'playblocks';
 test.beforeEach(async ({ page }) => { await page.setContent(${JSON.stringify(PAGE)}); });
 test('passes', async () => {
-  ${level === 'block' ? '' : `profile({ timeline: { diagnosis: ${level} } });`}
+  ${level === 'block' ? "profile({ timeline: 'light' });" : `profile({ timeline: { diagnosis: ${level} } });`}
   await pb('click the "Slow" Button');
 });
-test('fails', async () => {
-  ${level === 'block' ? '' : `profile({ timeline: { diagnosis: ${level} } });`}
+test('fails', async ({ page }) => {
+  ${level === 'block' ? "profile({ timeline: 'light' });" : `profile({ timeline: { diagnosis: ${level} } });`}
   await pb('click the "Slow" Button, then click the "Slow" Button', ${level === 'block' ? "{ profile: { timeline: { diagnosis: 'full' } } }" : '{}'});
+  await page.locator('input[type=password]').fill('pin-4417-secret');
   await pb('ensure the "Missing" Button is visible', { timeout: 500 });
 });
 `;
@@ -76,8 +80,8 @@ async function run(t: test.TestContext, level: string) {
   return dir;
 }
 
-test('the failure recording: off by default, light, full, the screen, and raised by one step', async (t) => {
-  // Off: no recording; a failed test keeps only the page at the failure (a frame of the run record)
+test('the failure recording: off, light, full, the screen, and raised by one step', async (t) => {
+  // Off (the density light): no recording; a failed test keeps only the page at the failure (a frame of the run record)
   // and the composite (timeline.failureDiagnosis, on by default), and a passing test keeps nothing.
   {
     const dir = await run(t, "'off'");
@@ -128,7 +132,10 @@ test('the failure recording: off by default, light, full, the screen, and raised
     const png = readFileSync(join(failed.dir, 'diagnosis', 'pictures', small[0]));
     assert.ok(png.readUInt32BE(16) <= 160, `${png.readUInt32BE(16)} wide`);
     assertAxTree(join(failed.dir, 'diagnosis'));
-    assert.match(readFileSync(join(failed.dir, 'diagnosis', 'aria.yaml'), 'utf8'), /button "Slow"/);
+    const aria = readFileSync(join(failed.dir, 'diagnosis', 'aria.yaml'), 'utf8');
+    assert.match(aria, /button "Slow"/);
+    // A password field's value is never written (Playwright's view shows it).
+    assert.ok(!aria.includes('pin-4417') && aria.includes('[redacted]'), aria);
     const slow = JSON.parse(readFileSync(join(failed.dir, 'diagnosis', 'slow-work.json'), 'utf8'));
     assert.ok(
       slow.some((e: { kind: string }) => e.kind === 'frame'),
@@ -166,7 +173,7 @@ test('the failure recording: off by default, light, full, the screen, and raised
     const screen = readdirSync(join(failed.dir, 'diagnosis', 'screen'));
     assert.ok(screen.length >= 1 && screen.every((f) => f.endsWith('.jpg')), screen.join(','));
   }
-  // A single step raises it for itself: the test is off, the step is full.
+  // A single step raises it for itself: the test is light (no recording), the step is full.
   {
     const dir = await run(t, 'block');
     const failed = records(dir).find((r) => r.title === 'fails')!;
