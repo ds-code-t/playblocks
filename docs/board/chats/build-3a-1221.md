@@ -3,7 +3,7 @@
 status: active
 purpose: Take step 3a of docs/plan.md: colour roles for the word kinds, and masking a value, to completion
 started: 2026-12-21T22:57:35Z
-last seen: 2026-12-21T23:04:15Z
+last seen: 2026-12-21T23:04:17Z
 inbox mark: 2026-12-21T22:57:35Z
 
 ## Log
