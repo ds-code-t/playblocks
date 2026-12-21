@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Garden notes</title>
+<style>
+  body { font-family: sans-serif; margin: 0; }
+  main { box-sizing: border-box; height: 100vh; padding: 16px 16px 48px; display: flex; flex-direction: column; justify-content: flex-end; }
+  #cookies { position: fixed; left: 0; right: 0; bottom: 0; padding: 48px 16px; display: flex; gap: 12px; align-items: center; background: #263238; color: #fff; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Garden notes</h1>
+  <p>A short letter on what to plant, every Friday.</p>
+  <p><button type="button" id="subscribe">Subscribe</button></p>
+  <p id="done"></p>
+</main>
+<div id="cookies">
+  <span>This site keeps a few cookies to remember your choices.</span>
+  <button type="button" id="accept">Accept all</button>
+  <button type="button">Choose</button>
+</div>
+<script>
+  document.getElementById('accept').addEventListener('click', () => document.getElementById('cookies').remove());
+  document.getElementById('subscribe').addEventListener('click', () => {
+    document.getElementById('done').textContent = 'You are subscribed';
+  });
+</script>
+</body>
+</html>

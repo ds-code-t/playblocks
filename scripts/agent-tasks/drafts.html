@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Drafts</title>
+<style>
+  body { font-family: sans-serif; margin: 0; }
+  h1 { position: absolute; left: 16px; top: 0; }
+  .draft { position: absolute; left: 16px; width: 420px; height: 40px; box-sizing: border-box; border: 1px solid #ccc; padding: 10px 12px; }
+  .bin { position: absolute; right: 11px; top: 9px; width: 20px; height: 20px; cursor: pointer; }
+  #status { position: absolute; left: 16px; top: 200px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Drafts</h1>
+  <div class="draft" style="top: 80px">
+    <span>Quarterly report</span>
+    <div class="bin"><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M4 4h12v2H4zM5 7h10l-1 11H6z" fill="#555"/></svg></div>
+  </div>
+  <div class="draft" style="top: 132px">
+    <span>Team picnic</span>
+    <div class="bin"><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M4 4h12v2H4zM5 7h10l-1 11H6z" fill="#555"/></svg></div>
+  </div>
+  <p id="status"></p>
+</main>
+<script>
+  // Each draft's delete control is an icon with a click handler and nothing else: no role, no name.
+  for (const bin of document.querySelectorAll('.bin'))
+    bin.addEventListener('click', () => {
+      const draft = bin.closest('.draft');
+      document.getElementById('status').textContent = `${draft.querySelector('span').textContent} deleted`;
+      draft.remove();
+    });
+</script>
+</body>
+</html>

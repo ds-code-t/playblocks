@@ -256,6 +256,21 @@ Dan, 2026-12-21 08:38 and 08:52: the lead's recommendation on each question of `
   - **The light bell is the default:** it costs about 6% of a core for each page while something animates, which is taken as the lock's "a small share of a core"; the stamp is read four times a second (twice costs half, ten times over twice as much).
   - **The light bell's small picture** is the live picture started for one picture and stopped (PNG, at most 160 by 120, on a DevTools session of its own): 16 ms and about a kilobyte. A clip at a small scale would cost the same but can be seen by a page under an emulated pixel ratio, and a whole window decoded here costs ten times the CPU.
 
+### What an agent pays for a whole task
+
+Judgment calls in building `scripts/agent-tasks.ts`, for review:
+
+- **Three ways of seeing now:** screenshots, the full outline (`snap`) and a lean session (`session start --lean`, then `snap`); the glance joins as the fourth with step 5a.
+- **A picture's tokens are its pixels / 750**, after scaling to at most 1568 pixels on the long side and about 1.15 megapixels, as a vision model reads it, never its bytes / 4; the reply that names it costs its bytes / 4 like any reply. A 1280 by 720 screen is 1,229 tokens.
+- **A way's sequence is what an agent seeing that way would do:** the same steps for every way, with the way's own look before and after; where a look leaves nothing to act on, the sequence stops and the task is missed; where a reply says to query (the lean outline cut at 40 lines), the next call is that query (`find`).
+- **The answer is read from the replies by one rule per task**, checked by `scripts/agent-tasks.test.ts`: the words "Email is invalid"; Subscribe's line saying it is covered (`~dismiss`, or an error naming the cover) and "You are subscribed" at the end; 1042 and "On hold" in one row (one line, or a cell and the next few lines); "Quarterly report deleted" after acting on a control with no name inside that draft, never in the next one; "Card declined" for the record.
+- **The icon-only button is an element with a click handler and an icon**, no role and no name: the case the glance's `isClickable` rule is for. A `<button>` holding only an icon already shows as a nameless `button` line.
+- **The cookie banner covers the whole button**, and the outline ways accept the cookies first because the button's line says `~dismiss`; nothing tries the click first.
+- **The record task is a real failed run:** a test on the checkout page (the bank's answer comes 300 ms after the click) runs once before the measuring and is not counted. Every way starts at `runs.summary`; the outline ways read the outline of the page kept at the failure (`diagnosis/snapshot.json`, which `records open` names), lean with `--max 40`; the picture way opens the last step picture `runs.window --at failure` names.
+- **Calls run in one process through the command line's `main`**, as `scripts/agent-metrics.ts` runs them, one warm run after a first session; the time is the sum of the calls, a session's start included.
+- **The pages are plain HTML files in `scripts/agent-tasks/`**, served by the script on 127.0.0.1; no npm script runs it (`package.json` is outside the step's files): `npm run build`, then `node scripts/agent-tasks.ts`.
+- **Level 2 stays in the open item:** it is locked and not built, so it keeps its line, though the item is otherwise step 5a's.
+
 ### The Workbench's look and layout
 
 Dan checks these himself while using the Workbench (2026-12-18).
@@ -318,11 +333,10 @@ n52 clickable "Use another card" (guessed from its text)
 - **Names are checked against Chrome in PlayBlocks' own tests:** the corpus compares `src/snapshot/roles.ts` with Chrome's accessibility tree and the rules are fixed where they differ (`docs/review/2026-12-19-composite-off-the-shelf.md`). No run asks Chrome for its tree on each read (measured: 108 ms at 5,600 nodes, 3,380 ms at 55,100, `docs/review/2026-12-18-composite-one-capture-research.md`).
 - **On a Windows desktop**, the same glance from UI Automation: dialogs, new windows, tooltips and status bars, and UI Automation's `LiveSetting`, which the driver does not read yet. Colours come from the picture, for what changed only. Windows' own notifications sit outside the app's window and are left out.
 
-What an agent pays for a whole task (Dan, 2026-12-20 21:03 to 22:04). `scripts/agent-metrics.ts` measures single calls; this measures tasks, before the glance and after it.
+What an agent pays for a whole task with the glance (Dan, 2026-12-20 21:03 to 22:04; step 5a). `scripts/agent-tasks.ts` runs five tasks on pages of its own with three ways of seeing (screenshots, the full outline, lean); its numbers are `docs/review/2026-12-21-agent-task-cost.md`.
 
-- **Level 1, scripted, no model:** for each task, a fixed sequence of calls for each way of seeing (screenshots, the full outline, lean, the glance), summing tokens, calls and time. A way of seeing scores only when its replies held the task's answer; screenshots are costed, not judged.
-- **The tasks, on small pages the script serves**, each a real pattern in miniature: a form whose error is only red text (notice "Email is invalid"), a button under a cookie banner, order 1042 among 500 rows, an icon-only button with no name, and why a failed run failed, from its record.
-- **The numbers:** reported until the glance is built; then each task's tokens are a baseline in `docs/regression/`, and a check fails when a change makes a task noticeably dearer, as `scripts/composite-metrics.ts` does for finding.
+- **The glance as a fourth way of seeing**, with its own fixed sequence for each task, scored as the outline ways are.
+- **The numbers become a baseline:** each task's tokens in `docs/regression/`, and a check fails when a change makes a task noticeably dearer, as `scripts/composite-metrics.ts` does for finding.
 - **Level 2, a real agent, only when Dan asks:** two models (the one the agents run on and a smaller one), three runs of each task for each way of seeing; it counts calls, tokens, time and whether the answer was right. A real public site now and then shows how messy pages are; it is never the number tracked.
 
 ## Bugs
@@ -350,6 +364,8 @@ What an agent pays for a whole task (Dan, 2026-12-20 21:03 to 22:04). `scripts/a
 - Pages that are stale beyond the pieces phase 0 corrected: `src/steps/README.md`; "Pills and the log view" in `src/workbench/README.md` (it says pills are the value slots of log messages, repeat counts and flow arguments, which are plain text fields); `docs/reference/grammar-backbone-math.md` (written by hand, with hold dates); `src/backbone/README.md` (three sentences end where a link stood).
 - Comments that tell history without a label, left by the label pass: `src/driver/secret.test.ts` ("The old … rule is gone"), `src/workbench/snapops.ts` ("was 314 KB"), `src/record-tools/logtools.ts` ("in the first build"), `src/element-types/catalog.ts` (a note on an alias that is gone), `src/steps/bigpage.e2e.ts` ("Now a step finds it once…"); two open questions kept in comments (`src/data/named.ts`, `src/element-types/catalog.ts`); `src/element-types/packs.test.ts` names a setting `platformPacks` that is `builtInProfiles`.
 - `src/driver-browser/shot.e2e.ts`, `on a screen scaled to 150% …`, may fail with `no grammar is loaded to read a description` before it reaches what it tests: unlike `driver.e2e.ts`, `outside.e2e.ts` and `oopif.e2e.ts`, it does not load the steps module, which hands in the one reader (`thingReader`).
+- `shots.get --as file` cannot be called from the command line: `src/cli/main.ts` takes `--as` as the caller (person or agent) for every operation, where it leaves `--mode` to an operation that has its own. `runs.summary` and `shots.at` suggest `--as thumb`, which `shots.get` does not know. Through `run shots.get` the call is refused in human mode (`has no human mode`), though called by its own name it is not.
+- A failed run's pointers do not reach its page: `records open` refuses the run pointer `runs.summary` gives (`r64e7`), and `snapshot.outline` the snapshot pointer `runs.window` gives (`snap:<run>.failure`), so an agent reads `records list` and `records open` only to learn the path of `diagnosis/snapshot.json` (510 of the 715 tokens of the record task in `docs/review/2026-12-21-agent-task-cost.md`).
 
 ## Second pass (a chat that did not build it)
 

@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Checkout</title>
+<style>
+  body { font-family: sans-serif; margin: 24px; }
+  .bad { color: #c62828; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Checkout</h1>
+  <p>Order total: $82.00</p>
+  <label for="card">Card number</label><br>
+  <input id="card" autocomplete="off"><br>
+  <button type="button" id="pay">Pay</button>
+  <p id="outcome"></p>
+</main>
+<script>
+  // The bank answers after a moment; a declined card is red text, nothing more.
+  document.getElementById('pay').addEventListener('click', () => {
+    setTimeout(() => {
+      const outcome = document.getElementById('outcome');
+      outcome.textContent = 'Card declined';
+      outcome.className = 'bad';
+    }, 300);
+  });
+</script>
+</body>
+</html>

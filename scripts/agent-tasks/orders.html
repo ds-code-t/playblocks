@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Orders</title>
+<style>
+  body { font-family: sans-serif; margin: 16px; }
+  table { border-collapse: collapse; }
+  th, td { padding: 2px 12px; text-align: left; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Orders</h1>
+  <table>
+    <thead><tr><th>Order</th><th>Customer</th><th>Status</th><th>Total</th></tr></thead>
+    <tbody id="rows"></tbody>
+  </table>
+</main>
+<script>
+  // 500 orders, 1001 to 1500, written when the page loads; only order 1042 is on hold.
+  const statuses = ['Shipped', 'Packed', 'Delivered'];
+  const body = document.getElementById('rows');
+  for (let n = 1001; n <= 1500; n++) {
+    const row = document.createElement('tr');
+    const status = n === 1042 ? 'On hold' : statuses[n % 3];
+    for (const text of [String(n), `Customer ${n - 1000}`, status, `$${(n % 89) + 11}.00`]) {
+      const cell = document.createElement('td');
+      cell.textContent = text;
+      row.append(cell);
+    }
+    body.append(row);
+  }
+</script>
+</body>
+</html>
