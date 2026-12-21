@@ -3,7 +3,7 @@
 status: active
 purpose: Take step 2a of docs/plan.md: the build labels everywhere, to completion
 started: 2026-12-21T21:10:36Z
-last seen: 2026-12-21T21:24:45Z
+last seen: 2026-12-21T21:28:36Z
 inbox mark: 2026-12-21T21:10:36Z
 
 ## Log
@@ -11,3 +11,4 @@ inbox mark: 2026-12-21T21:10:36Z
 - 2026-12-21T21:10:50Z released build-labels-everywhere: stale since 2026-12-19; taken over as step 2a by build-2a-1221
 - 2026-12-21T21:10:52Z claimed step-2a
 - 2026-12-21T21:24:45Z The rule now reads every comment, test name, shown string and page; about 450 labels found, most reworded; module pages next
+- 2026-12-21T21:28:36Z Rule and its tests done; every label it finds is reworded; running the checks, then history comments and stale pages last look
