@@ -53,9 +53,7 @@ test('a big page: each step finds its element once, and says when the capture is
     .filter((f) => /\.(json|jsonl|md|txt)$/.test(f) && !f.includes('node_modules'))
     .map((f) => readFileSync(f, 'utf8'));
   assert.ok(
-    texts.some((x) =>
-      /the page's capture took \d+ ms, over the step\+? budget of 10 ms/.test(x),
-    ),
+    texts.some((x) => /the page's capture took \d+ ms, over the step\+? budget of 10 ms/.test(x)),
     'the budget line is in the run log',
   );
   const lines = texts.join('\n').match(/the page's capture took/g) ?? [];

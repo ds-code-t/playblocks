@@ -675,7 +675,7 @@ export function said(a: StepAction): string {
 }
 
 /** A description in words, read as a step's slot reads it, in the grammar in force: the one way in. */
-export function describeInForce(text: string): Description {
+function describeInForce(text: string): Description {
   return describeText(text, stepEngine());
 }
 useThingReader(describeInForce);

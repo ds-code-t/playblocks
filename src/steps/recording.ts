@@ -13,7 +13,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { gzipSync } from 'node:zlib';
-import type { CDPSession, Locator, Page, TestInfo } from '@playwright/test';
+import type { CDPSession, ElementHandle, Locator, Page, TestInfo } from '@playwright/test';
 import { durationMs, maskText } from '../template/index.ts';
 import { feedOf } from '../watch/index.ts';
 import { currentSettings, type DiagnosisLevel, type DiagnosisSetting, reachOf } from '../settings/index.ts';
@@ -99,10 +99,13 @@ export async function noteFailingElement(
   }
   const urls = new Map<string, string>();
   const parsed = (e: { scriptId: string; url: string }) => urls.set(e.scriptId, e.url);
+  let held: ElementHandle<Element> | undefined;
   try {
     cdp.on('Debugger.scriptParsed', parsed);
     await cdp.send('Debugger.enable');
-    await loc.first().evaluate((el) => el.setAttribute('data-pb-failing', ''), undefined, { timeout: 1000 });
+    // The element as a handle (found in Playwright's isolated world); the mark is made in the page's own.
+    held = (await loc.first().elementHandle({ timeout: 1000 })) as ElementHandle<Element>;
+    await held.evaluate((el) => el.setAttribute('data-pb-failing', ''));
     const name =
       'function(){return this===window?"window":this.nodeType===9?"document":this.tagName.toLowerCase()+(this.id?"#"+this.id:"")+(typeof this.className==="string"&&this.className?"."+this.className.trim().split(/\\s+/).slice(0,2).join("."):"")}';
     const out: Listening[] = [];
@@ -157,10 +160,8 @@ export async function noteFailingElement(
       result: { objectId?: string };
     };
     if (win.result.objectId) await read(win.result.objectId);
-    await loc
-      .first()
-      .evaluate((el) => el.removeAttribute('data-pb-failing'), undefined, { timeout: 1000 })
-      .catch(() => {});
+    await held.evaluate((el) => el.removeAttribute('data-pb-failing')).catch(() => {});
+    await held.dispose().catch(() => {});
     rec.listeners = out;
   } catch (e) {
     rec.off.set('event listeners', (e as Error).message.split('\n')[0]);

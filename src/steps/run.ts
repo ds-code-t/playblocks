@@ -185,7 +185,7 @@ import { pictureAtReach } from './reach.ts';
 import { tagWay } from './tags.ts';
 import { carriesTag, stepEngine, verbRead } from './core.ts';
 import { changesSince, entryMatches, lastBlockStart, noteBlockStart, recordChanges } from './tense.ts';
-import type { ChangeEntry } from '../watch/index.ts';
+import { type ChangeEntry, IsolatedWorld } from '../watch/index.ts';
 import {
   fireTriggersAt,
   notePhraseStart,
@@ -927,6 +927,18 @@ function looksAnywhere(t: Description): boolean {
 const finding = (t: Target): StepAction => ({ word: 'find', target: t }) as StepAction;
 
 /**
+ * The element a failed phrase meant to act on when it never got to act (covered until its time ran
+ * out): the first the frame has for its thing, shown or not, found once with no wait.
+ */
+async function meantElement(a: StepAction, ctx: RunCtx): Promise<Locator | undefined> {
+  const t = a.target;
+  if (!ctx.page || !t || 'it' in t || listOf(t) || !actsOnElement(a)) return undefined;
+  const { find, host, t: own } = await finderFor(ctx, t, 'full');
+  const [n] = await find.now(finding(own), own, 'full');
+  return n && hold(ctx.page, host.last!, host.driver as BrowserDriver, n);
+}
+
+/**
  * The Main Area as the place a step looks in: its first shown match, when a project or profile
  * defines it and nothing else says where to look. Undefined when nobody defines it, when it shows
  * nothing now (the whole page then), or for the Main Area itself and the types that look anywhere
@@ -986,6 +998,10 @@ async function finderFor<T extends Target>(
       timeout: ctx.timeout ?? currentSettings().waitTime ?? 5000,
       state: () => state,
       ...(reveal ? { reveal } : {}),
+      opened: (said) => {
+        openedNow.push(said);
+      },
+      fill: text,
     }),
     t,
   };
@@ -1047,6 +1063,14 @@ async function findOne(t: Target, ctx: RunCtx, mode: StepMode = ctx.mode): Promi
   }
   const { find, host, t: own } = await finderFor(ctx, t, mode);
   const n = await notFoundSaid(finding(t), ctx, () => find.target(find.desc(finding(own), own)));
+  return hold(ctx.page, host.last!, host.driver as BrowserDriver, n);
+}
+
+/** The element a context names as the place to look in, held for the steps after it. */
+async function findPlace(t: Target, ctx: RunCtx): Promise<Locator> {
+  if ('it' in t) return findOne(t, ctx);
+  const { find, host, t: own } = await finderFor(ctx, t);
+  const n = await notFoundSaid(finding(t), ctx, () => find.place(find.desc(finding(own), own)));
   return hold(ctx.page, host.last!, host.driver as BrowserDriver, n);
 }
 
@@ -1445,15 +1469,19 @@ async function restoreState(
   },
 ): Promise<void> {
   if (state.cookies?.length) await s.context.addCookies(state.cookies);
-  for (const o of state.origins ?? []) {
-    const put = (x: { origin: string; items: { name: string; value: string }[] }) => {
-      if (location.origin !== x.origin) return;
-      for (const i of x.items) localStorage.setItem(i.name, i.value);
-    };
-    const arg = { origin: o.origin, items: o.localStorage };
-    await s.context.addInitScript(put, arg);
-    for (const p of s.pages) await p.evaluate(put, arg).catch(() => {});
-  }
+  if (!state.origins?.length) return;
+  // Local storage is written by a script of PlayBlocks' own in its isolated world (the storage is
+  // the origin's, shared with the page), in every document of every tab, before the page's own scripts.
+  mayRun('restoring local storage', 'isolated', reachOf('steps'));
+  const source = state.origins
+    .map(
+      (o) =>
+        `if (location.origin === ${JSON.stringify(o.origin)}) for (const i of ${JSON.stringify(o.localStorage)}) localStorage.setItem(i.name, i.value);`,
+    )
+    .join('\n');
+  const into = (p: Page) => new IsolatedWorld(p, { name: 'playblocks-state' }).start(source).catch(() => {});
+  for (const p of s.pages) await into(p);
+  s.context.on('page', (p) => void into(p));
 }
 
 /**
@@ -1539,14 +1567,6 @@ function distance(a: string, b: string): number {
   return d[b.length];
 }
 
-/** Close names on the page for a description that matched nothing, added to the error. */
-/**
- * Hover-only content: content that only appears while the mouse is over it or
- * its row (row actions, tooltips drawn by CSS) counts as not displayed until hovered, since hovering
- * is something a person does. A step aiming at it without hovering fails as any hidden element
- * does, with the possible cause "appears on hover": an element with the step's words that is hidden
- * now and that a `:hover` rule of the page's styles would show. A step that hovers first reaches it.
- */
 /**
  * A Text not found on a page with a canvas while canvas text is off: the text may be drawn on the
  * canvas, which nothing reads then. A tentative cause, never a verdict.
@@ -1556,89 +1576,20 @@ async function canvasCause(e: Error, a: StepAction, ctx: RunCtx): Promise<void> 
   if (!t || 'it' in t || t.category !== 'Text' || !ctx.page || ctx.page.isClosed() || canvasTextOn()) return;
   if (!/not found|nothing matches|is called|to be visible|not visible|Timeout|exceeded/i.test(e.message))
     return;
-  if (!(await ctx.page.locator('canvas').count())) return;
+  const { snap } = await pageFrame(ctx.page);
+  if (!snap.nodes.some((n) => n.tag === 'canvas')) return;
   addToError(
     e,
     'Possible cause: the text may be drawn on a canvas, and canvas text is off here (canvasText: true on the block finds it; it needs the level page)',
   );
 }
 
-async function hoverCause(e: Error, a: StepAction, ctx: RunCtx): Promise<void> {
-  const t = a.target;
-  if (!t || 'it' in t || !ctx.page || ctx.page.isClosed()) return;
-  if (/appears on hover/.test(e.message)) return;
-  if (!/not found|nothing matches|to be visible|not visible|hidden|Timeout|exceeded/i.test(e.message)) return;
-  const words = (t.text ?? '').trim();
-  if (!words) return;
-  const where = (await ctx.page
-    .evaluate((want: string) => {
-      const rules: string[] = [];
-      const walk = (list: CSSRuleList) => {
-        for (const r of Array.from(list)) {
-          const cr = r as CSSStyleRule & { cssRules?: CSSRuleList };
-          if (cr.selectorText?.includes(':hover')) {
-            const st = cr.style;
-            if (st.display || st.visibility || st.opacity || st.maxHeight || st.clip || st.clipPath)
-              rules.push(cr.selectorText);
-          }
-          if (cr.cssRules) walk(cr.cssRules);
-        }
-      };
-      for (const sh of Array.from(document.styleSheets)) {
-        try {
-          walk(sh.cssRules);
-        } catch {
-          // a cross-origin sheet cannot be read
-        }
-      }
-      if (!rules.length) return '';
-      const low = want.toLowerCase();
-      const named = (el: Element) =>
-        [
-          el.getAttribute('aria-label'),
-          el.getAttribute('title'),
-          (el as HTMLElement).innerText ?? el.textContent,
-        ]
-          .filter(Boolean)
-          .some((x) => String(x).replace(/\s+/g, ' ').trim().toLowerCase() === low);
-      const hidden = (el: Element) => {
-        for (let x: Element | null = el; x; x = x.parentElement) {
-          const cs = getComputedStyle(x);
-          if (cs.display === 'none' || cs.visibility === 'hidden' || Number(cs.opacity) === 0) return true;
-        }
-        return false;
-      };
-      for (const el of Array.from(document.querySelectorAll('body *'))) {
-        if (!named(el) || !hidden(el)) continue;
-        for (const sel of rules) {
-          for (const part of sel.split(',')) {
-            if (!part.includes(':hover')) continue;
-            const host = part.slice(0, part.lastIndexOf(':hover')).trim();
-            const rest = part.replace(/:hover/g, '').trim();
-            try {
-              const shown = [el, ...Array.from(el.querySelectorAll('*'))].some((x) => x.matches(rest));
-              const up = el.closest(rest) ?? (host ? el.closest(host) : null);
-              if (shown || up) {
-                const h = host ? el.closest(host) : null;
-                const tag = h ? (h.getAttribute('role') ?? h.tagName.toLowerCase()) : 'its area';
-                return h && h !== el ? `its ${tag === 'tr' ? 'row' : tag}` : 'it';
-              }
-            } catch {
-              // a selector this browser cannot match
-            }
-          }
-        }
-      }
-      return '';
-    }, words)
-    .catch(() => '')) as string;
-  if (where)
-    addToError(
-      e,
-      `Possible cause: appears on hover: "${words}" may show only while the mouse is over ${where}, and a person would hover first`,
-    );
-}
+/** What carries a name a person would type in a step: controls, headings, labels and anything with a role. */
+const NAMED_ROLES =
+  /^(button|link|heading|tab|option|menuitem\w*|checkbox|radio|switch|textbox|searchbox|combobox|listbox|cell|columnheader|rowheader|treeitem|row|dialog|region|img)$/;
+const NAMED_TAGS = /^(button|a|label|h[1-4]|input|select|textarea|summary|legend|th|option)$/;
 
+/** Close names on the page for a description that matched nothing, added to the error. */
 async function suggestNames(e: Error, a: StepAction, ctx: RunCtx): Promise<void> {
   const t = a.target;
   if (!t || 'it' in t || !t.text || !ctx.page || ctx.page.isClosed()) return;
@@ -1646,24 +1597,21 @@ async function suggestNames(e: Error, a: StepAction, ctx: RunCtx): Promise<void>
     return;
   if (/did you mean/.test(e.message)) return;
   const want = t.text.toLowerCase();
-  const names = (await ctx.page.evaluate(() => {
-    const out = new Set<string>();
-    const add = (s: string | null | undefined) => {
-      const v = (s ?? '').replace(/\s+/g, ' ').trim();
-      if (v && v.length <= 80) out.add(v);
-    };
-    for (const el of Array.from(
-      document.querySelectorAll(
-        'button, a, label, h1, h2, h3, h4, [role], input, select, textarea, summary, legend, th, option',
-      ),
-    )) {
-      add(el.getAttribute('aria-label'));
-      add(el.getAttribute('placeholder'));
-      add(el.getAttribute('title'));
-      if (!['INPUT', 'SELECT', 'TEXTAREA'].includes(el.tagName)) add(el.textContent);
-    }
-    return [...out];
-  })) as string[];
+  // The names a person reads on the page now, from the frame.
+  const { snap } = await pageFrame(ctx.page);
+  const out = new Set<string>();
+  const add = (v0: string | null | undefined) => {
+    const v = (v0 ?? '').replace(/\s+/g, ' ').trim();
+    if (v && v.length <= 80) out.add(v);
+  };
+  for (const n of snap.nodes) {
+    if (!NAMED_ROLES.test(n.role) && !NAMED_TAGS.test(n.tag)) continue;
+    add(n.name);
+    add(n.el.getAttribute('placeholder'));
+    add(n.el.getAttribute('title'));
+    if (!['input', 'select', 'textarea'].includes(n.tag)) add(n.text);
+  }
+  const names = [...out];
   const close = names
     .map((n) => ({ n, d: distance(want, n.toLowerCase()) }))
     .filter(
@@ -2025,7 +1973,6 @@ async function runPhraseHeld(a: StepAction, ctx: RunCtx, run: () => Promise<unkn
       // A PlayBlocks error's possible cause is its second line, in the message itself, so the run
       // record, record.json, error-context.md and the runner's report carry it.
       // Hover-only content: said before the registry's lines, so it sits under them.
-      if (e instanceof Error) await hoverCause(e, a, ctx).catch(() => undefined);
       if (e instanceof Error) await canvasCause(e, a, ctx).catch(() => undefined);
       const cause = (e as { possibleCause?: unknown }).possibleCause;
       const own = typeof cause === 'string' && cause ? cause : undefined;
@@ -2062,8 +2009,10 @@ async function runPhraseHeld(a: StepAction, ctx: RunCtx, run: () => Promise<unkn
       setIt(undefined);
       // The element the phrase was acting on: what listens to it, when the recording is on.
       // Reading its listeners marks the element: diagnosis that may reach anything after a hard failure.
-      if (ctx.acted && reaches(reachOf('hardFailure').level, 'anything'))
-        await noteFailingElement(ctx.ti, ctx.page, ctx.acted);
+      if (reaches(reachOf('hardFailure').level, 'anything')) {
+        const acted = ctx.acted ?? (await meantElement(a, ctx).catch(() => undefined));
+        if (acted) await noteFailingElement(ctx.ti, ctx.page, acted);
+      }
       // Nothing matched the description: name what is there with a close name (a misspelt
       // "Archived" would otherwise fail only as "toBeDisabled() failed").
       await suggestNames(e as Error, a, ctx).catch(() => {});
@@ -2139,8 +2088,9 @@ async function applyContexts(list: NonNullable<StepAction['contexts']>, ctx: Run
     const targets = l ? l.items : [item.target!];
     if (l && list.items.length === 1) by = l.joined === 'or' || l.quantifier === 'any' ? 'or' : 'and';
     for (const x of targets) {
-      // The anchor is there (waited for as any step waits), or the context fails here.
-      const loc = await findOne(x, ctx);
+      // The anchor is there (waited for as any step waits), or the context fails here. A place is
+      // only where to look: what covers it does not matter.
+      const loc = await findPlace(x, ctx);
       const d: Description | undefined = 'it' in x ? undefined : (x as Description);
       if (item.relation) {
         if (!d) throw new PbError('E_INPUT', `"${item.relation} it" needs a description of what it is`);
@@ -2302,7 +2252,15 @@ const PAGE_SIDE: LoopSide<RunCtx> = {
     await forEachItem(
       targetLabel({ ...many, every: true, plural: false }),
       { need: 'any', context: true },
-      () => rest({ ...ctx, prev: undefined, root: eachRoot.getStore()?.loc ?? ctx.root }),
+      () => {
+        const r = eachRoot.getStore();
+        return rest({
+          ...ctx,
+          prev: undefined,
+          root: r?.loc ?? ctx.root,
+          at: { ...ctx.at, prev: undefined, ...(r?.scope ? { scope: r.scope } : {}) },
+        });
+      },
       ctx,
     );
   },
@@ -2324,12 +2282,16 @@ const PAGE_SIDE: LoopSide<RunCtx> = {
     );
   },
   pass: (k) => data.set('$loop', k),
-  inBody: (ctx) => ({
-    ...ctx,
-    nested: undefined,
-    prev: eachRoot.getStore()?.loc,
-    root: eachRoot.getStore()?.loc ?? ctx.root,
-  }),
+  inBody: (ctx) => {
+    const r = eachRoot.getStore();
+    return {
+      ...ctx,
+      nested: undefined,
+      prev: r?.loc,
+      root: r?.loc ?? ctx.root,
+      at: { ...ctx.at, ...(r?.scope ? { scope: r.scope, prev: r.scope } : {}) },
+    };
+  },
   nested: (ctx) => (ctx.nested ? () => Promise.resolve(ctx.nested!()) : undefined),
   async ahead(a, next, ctx) {
     // "click X, then wait for the download / the request to ...": start waiting before the click.
@@ -3042,14 +3004,32 @@ async function betweenPhrases(a: StepAction, next: StepAction | undefined, ctx: 
   if (!next || !ctx.page || !movesOnPage(a)) return;
   const st = currentSettings();
   const rule = next.chained ? st.focus.chained : st.focus.normal;
-  if (typeof ctx.page.evaluate !== 'function') return;
-  // Dropping focus is a script in the page: it needs the level page.
+  // Dropping focus is a script of PlayBlocks' own in its isolated world: it needs the level isolated.
   if (rule === 'any' || (rule === 'text' && typesText(a))) {
-    mayRun('dropping focus between phrases (the setting focus)', 'page', reachOf('steps'));
-    await ctx.page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur?.()).catch(() => {});
+    mayRun('dropping focus between phrases (the setting focus)', 'isolated', reachOf('steps'));
+    await dropFocus(ctx.page);
   }
   const pause = next.chained ? st.chainedPause : st.phrasePause;
   if (pause > 0) await ctx.page.waitForTimeout(pause);
+}
+
+/** Each page's world for PlayBlocks' own scripts that act (dropping focus). */
+const actWorlds = new WeakMap<Page, Promise<IsolatedWorld | undefined>>();
+
+/** The page's focused element lets go of the focus, from PlayBlocks' isolated world. */
+async function dropFocus(page: Page): Promise<void> {
+  let w = actWorlds.get(page);
+  if (!w) {
+    w = (async () => {
+      const world = new IsolatedWorld(page, { name: 'playblocks-act' });
+      await world.start('');
+      return world;
+    })().catch(() => undefined);
+    actWorlds.set(page, w);
+  }
+  const world = await w;
+  const top = world?.top();
+  if (world && top) await world.evaluate(top, 'document.activeElement?.blur?.()');
 }
 
 /** A viewer of the page as it is now (the picture and its boxes), attached to the report. */
@@ -3114,9 +3094,10 @@ let shotN = 0;
  * automatic ones and "screenshot: " for a captioned one, which the illustrated report lists.
  */
 /**
- * A picture of part of the screen: the element's box, grown by `around` pixels. Inside the window it
- * is cut from the window's picture, taken from outside; reaching beyond the window it is cut from
- * the whole page's (so nothing scrolls: principle 19). An extra attachment: never one of the step
+ * A picture of part of the screen: the element's box, grown by `around` pixels, cut from the
+ * window's picture, taken from outside. An element beyond the window is first scrolled into view, as
+ * a person would scroll to look at it (the setting `reveal`'s `scroll`), and the page stays where
+ * the picture left it, as after any step on the element. An extra attachment: never one of the step
  * pictures, never compared step to step, taken whether or not step pictures are on. Masked values
  * are painted over, as in every PlayBlocks picture.
  */
@@ -3128,43 +3109,54 @@ async function attachPartScreenshot(
 ): Promise<void> {
   const ti = info();
   if (!ti || !page) throw new PbError('E_STATE', 'a picture of part of the screen needs a page');
-  const box = await loc.first().boundingBox({ timeout: 3000 });
-  if (!box)
-    throw new PbError('E_STATE', `${name.replace(/^screenshot: /, '')} has no box on the page to picture`);
-  const win = await windowOf(page);
-  // The box is in the window's pixels; the part is kept in the page's, where it stays after a scroll.
-  const x = Math.max(0, box.x + win.scroll.x - around);
-  const y = Math.max(0, box.y + win.scroll.y - around);
-  const clip = {
-    x,
-    y,
-    width: Math.max(1, Math.min(box.width + 2 * around, win.pageWidth - x)),
-    height: Math.max(1, Math.min(box.height + 2 * around, win.pageHeight - y)),
+  const what = name.replace(/^screenshot: /, '');
+  const read = async () => {
+    const box = await loc.first().boundingBox({ timeout: 3000 });
+    if (!box) throw new PbError('E_STATE', `${what} has no box on the page to picture`);
+    const win = await windowOf(page);
+    // The part in the window's pixels, its room around it kept inside the window.
+    const x = Math.max(0, box.x - around);
+    const y = Math.max(0, box.y - around);
+    const clip = {
+      x,
+      y,
+      width: Math.max(1, Math.min(box.width + 2 * around, win.width - x)),
+      height: Math.max(1, Math.min(box.height + 2 * around, win.height - y)),
+    };
+    // Shown with its room, or as much room as the page has at its edges.
+    const fits = (at: number, size: number, scroll: number, view: number, page: number) =>
+      at >= 0 &&
+      at + size <= view &&
+      (at - around >= 0 || scroll <= 0) &&
+      (at + size + around <= view || scroll + view >= page);
+    const shown =
+      fits(box.x, box.width, win.scroll.x, win.width, win.pageWidth) &&
+      fits(box.y, box.height, win.scroll.y, win.height, win.pageHeight);
+    return { clip, shown, win, box };
   };
-  const inWindow =
-    x >= win.scroll.x &&
-    y >= win.scroll.y &&
-    x + clip.width <= win.scroll.x + win.width &&
-    y + clip.height <= win.scroll.y + win.height;
+  let at = await read();
+  if (!at.shown) {
+    if (currentSettings().reveal?.scroll === false)
+      throw new PbError('E_STATE', `${what} is beyond the window: a person would first scroll to it`, {
+        possibleCause:
+          'this may be because the setting reveal keeps steps from scrolling on their own (reveal: { scroll: true } would let steps do it on their own)',
+      });
+    // The wheel turned by what brings it to the middle of the window, then the page let settle.
+    const b = at.box;
+    await page.mouse.wheel(b.x + b.width / 2 - at.win.width / 2, b.y + b.height / 2 - at.win.height / 2);
+    for (let i = 0; i < 20; i++) {
+      await new Promise((r) => setTimeout(r, 50));
+      const now = await read();
+      const still = now.box.x === at.box.x && now.box.y === at.box.y;
+      at = now;
+      if (still && i) break;
+    }
+  }
   const masks = maskCover(page, currentSettings().maskScreenshots);
   const file = ti.outputPath(`pb-shots/${String(++shotN).padStart(4, '0')}-part.png`);
-  if (inWindow)
-    await shot(page, {
-      path: file,
-      timeout: 3000,
-      clip: { ...clip, x: x - win.scroll.x, y: y - win.scroll.y },
-      cover: masks.cover,
-    });
-  else
-    await shot(page, {
-      path: file,
-      timeout: 3000,
-      fullPage: true,
-      reach: reachOf('steps'),
-      clip,
-      cover: async () =>
-        (await masks.cover()).map((b) => ({ ...b, x: b.x + win.scroll.x, y: b.y + win.scroll.y })),
-    });
+  await shot(page, { path: file, timeout: 3000, clip: at.clip, cover: masks.cover });
+  // The part is kept in the page's pixels, where it stays after a scroll.
+  const clip = { ...at.clip, x: at.clip.x + at.win.scroll.x, y: at.clip.y + at.win.scroll.y };
   const hash = createHash('sha256').update(readFileSync(file)).digest('hex').slice(0, 12);
   recordEvent({ type: 'shot', name, img: hash, part: { ...clip } });
   await ti.attach(name, { path: file, contentType: 'image/png' });
@@ -3790,8 +3782,8 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
       }
       if (!a.not && !a.relation && !listOf(a.target)) {
         // The place the phrases after look in: found again each time by what it is (a frame means
-        // its inside, which the frame holds under it).
-        const loc = await findOne(a.target!, ctx);
+        // its inside, which the frame holds under it). What covers it does not matter.
+        const loc = await findPlace(a.target!, ctx);
         const { find, t: own } = await finderFor(ctx, a.target!);
         const scope =
           'it' in a.target! ? await nodeNow(loc).then((n) => n && `ref=${n.node.ref}`) : find.words(own);

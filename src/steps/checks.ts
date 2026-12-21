@@ -2,7 +2,7 @@
 // surface says a person sees of an element (`Seen`) and the values the kit resolves, waits by
 // looking again until the claim holds or the step's time runs out, and fails saying what it saw.
 // `verify` fails softly where its definition says so.
-import { type Description, categoryWord } from '../element-types/index.ts';
+import { type Description, categoryWord, seeksUnseen } from '../element-types/index.ts';
 import { compareStated, textMatches } from '../lexicon/index.ts';
 import { PbError } from '../registry/index.ts';
 import { forUse } from '../template/index.ts';
@@ -47,16 +47,10 @@ export async function lookUntil(k: DoKit, test: () => Promise<boolean>): Promise
 
 /**
  * Is a check about whether the thing is there or showing, where a missing thing is an answer: a
- * word of the grammar's presence group (a state, or `exists`), or a check of how many.
+ * word of the grammar's presence group (a state, or the claim verb `exists`).
  */
 function aboutPresence(expect: string | undefined): boolean {
-  return (
-    !!expect &&
-    (expect === 'none' ||
-      expect === 'count' ||
-      carriesTag('state', expect, 'presence') ||
-      carriesTag('claimverb', expect, 'presence'))
-  );
+  return !!expect && (carriesTag('state', expect, 'presence') || carriesTag('claimverb', expect, 'presence'));
 }
 
 /** A comparing word in the form a person reads after "expected it to" (`be`, `contain`, `start with`), the grammar's own. */
@@ -110,29 +104,6 @@ async function claim(a: StepAction, k: DoKit): Promise<void> {
         return compareStated(a.op === 'contains' ? 'contains' : 'is', have, v ?? '') !== not;
       });
       if (!ok) throw new PbError('E_ASSERT', `the last dialog said "${have}"`);
-      return;
-    }
-    case 'count': {
-      const s = k.surface;
-      let n = 0;
-      const ok = await lookUntil(k, async () => {
-        n = (await s.now(a, a.target!)).length;
-        return compareStated(a.op ?? 'is', n, Number(v), { numeric: true }) !== not;
-      });
-      if (!ok)
-        throw new PbError('E_ASSERT', `${targetLabel(a.target!)}: there are ${n}, not ${a.op ?? 'is'} ${v}`);
-      return;
-    }
-    case 'none': {
-      const s = k.surface;
-      let n = 0;
-      const ok = await lookUntil(k, async () => {
-        n = 0;
-        for (const hit of await s.now(a, a.target!, 'full'))
-          if (await (await s.seen(hit))?.state('visible').catch(() => false)) n++;
-        return n === 0;
-      });
-      if (!ok) throw new PbError('E_ASSERT', `${targetLabel(a.target!)}: ${n} still there`);
       return;
     }
   }
@@ -252,7 +223,7 @@ async function one(a: StepAction, t: Target, v: string | undefined, k: DoKit): P
   const s = k.surface;
   const not = !!a.not;
   // `invisible` and `hidden` look for what is present but not shown, so they look in full.
-  const mode = a.expect === 'invisible' || a.expect === 'hidden' ? 'full' : k.mode;
+  const mode = a.expect && !not && seeksUnseen(a.expect) ? 'full' : k.mode;
   const presence = aboutPresence(a.expect);
   const type = typeOf(t);
   const values = a.expect === 'options' ? (a.values ?? []).map((x) => k.text(x)) : undefined;
@@ -274,6 +245,11 @@ async function one(a: StepAction, t: Target, v: string | undefined, k: DoKit): P
   if (ok) return;
   if (!found && !presence) throw await missing(a, t, s, k);
   const showing = a.expect === 'visible' || a.expect === 'displayed';
+  // Not there for a person at all: why, from what is there when hidden things count too.
+  if (!found && showing && !not) {
+    const [hit] = await s.now(a, t, 'full').catch(() => []);
+    last = hit ? await s.seen(hit) : undefined;
+  }
   // What it has, said beside what was expected: a dropdown's options, why it is not shown.
   const extra =
     a.expect === 'options'

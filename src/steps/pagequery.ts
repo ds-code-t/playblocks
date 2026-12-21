@@ -9,7 +9,6 @@
 // written into the page.
 import { type Locator, type Page, selectors } from '@playwright/test';
 import { PbError } from '../registry/index.ts';
-import { reachOf } from '../settings/index.ts';
 import {
   CONTAINER_SEL,
   IDENTITY_KEYS,
@@ -200,13 +199,14 @@ export async function locatePicture(
   // The page's frame for this moment, shared with the other steps that read it.
   const { snap: kept, driver } = await pageFrame(page);
   const file = { ...kept.file, ...(kept.file.frame ? { frame: { ...kept.file.frame } } : {}) };
-  // One frame of reference for tree and picture: CSS-scale pixels, the scroll at the shot.
-  const pic = await driver.picture({ fullPage: true, reach: reachOf('steps') });
+  // One frame of reference for tree and picture: CSS-scale pixels, the scroll at the shot. The
+  // picture is the window's, what a person sees, as the finder scores a picture operand.
+  const pic = await driver.picture();
   const treeScroll = file.frame?.scroll ?? pic.scroll;
   if (file.frame) Object.assign(file.frame, { imageAt: pic.at, imageScale: 1 });
   const snap = new Snapshot(file);
   const shot = decodePng(pic.png);
-  const shotTransform = pictureTransform(treeScroll, { fullPage: true, imageScale: 1 });
+  const shotTransform = pictureTransform(treeScroll, { fullPage: false, scroll: pic.scroll, imageScale: 1 });
   const r = select(snapshotBackend(snap, { mode, screenshot: shot, cwd: process.cwd(), shotTransform }), q);
   if (!r.nodes.length)
     throw new PbError('E_NOT_FOUND', `nothing matches ${q}`, {

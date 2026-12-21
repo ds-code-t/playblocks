@@ -104,7 +104,7 @@ async function onDriver(
   let st: DriverState = opts.state ?? {};
   const done: string[] = [];
   const saved: Record<string, string> = {};
-  const find = finder(h, { mode, timeout, state: () => st });
+  const find = finder(h, { mode, timeout, state: () => st, fill: T });
   const { words, desc, matchAll, target, each } = find;
   const surface = driverSurface(h, find);
   /** What the phrase before gave (`it`). */

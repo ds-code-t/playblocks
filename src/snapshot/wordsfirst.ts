@@ -13,9 +13,7 @@
 // What is left goes through the human checks (shown, not behind an open modal dialog); the
 // composite then decides among the final candidates (boxes, levels, cover) where a step needs it.
 //
-// `wordsFirst` is plain JavaScript in a TypeScript file: it is sent to the page as text (the pb=
-// engine, an isolated world) and also runs on a snapshot, with the environment supplying boxes,
-// visibility and roles. No closures over module scope; everything it needs is inside it or in env.
+// `wordsFirst` runs on the frame, with the environment supplying boxes, visibility and roles.
 
 import {
   type Category,
@@ -27,6 +25,7 @@ import {
   SEVERITY_SHAPES,
 } from '../element-types/index.ts';
 import { ICON_REFS } from './iconrefs.ts';
+import { byIdFrom, naming } from './ids.ts';
 import { INPUT_ROLES, TAG_ROLES } from './roles.ts';
 
 interface WordsQuery {
@@ -275,12 +274,11 @@ export function wordsFirst(q: WordsQuery, env: WordsEnv): WordsResult {
 
   // ---- 2. routes from a hit to an element of the type ----
   const linked = (hit: Element): [Element | undefined, string] => {
-    const doc = hit.ownerDocument;
     const label = hit.closest('label');
     if (label) {
       const f = label.getAttribute('for');
       if (f) {
-        const c = (label.getRootNode() as Document).getElementById?.(f) ?? doc.getElementById(f);
+        const c = byIdFrom(label, f);
         if (c && isType(c)) return [c, 'label for'];
       }
       const c = [...label.querySelectorAll('*')].find(isType);
@@ -288,10 +286,8 @@ export function wordsFirst(q: WordsQuery, env: WordsEnv): WordsResult {
     }
     for (let e: Element | null = hit, up = 0; e && up < 2; e = e.parentElement, up++) {
       if (!e.id) continue;
-      const r = e.getRootNode() as Document | ShadowRoot;
-      for (const by of r.querySelectorAll('[aria-labelledby]'))
-        if ((by.getAttribute('aria-labelledby') ?? '').split(/\s+/).includes(e.id) && isType(by))
-          return [by, 'aria-labelledby'];
+      const by = naming(e, 'aria-labelledby').find(isType);
+      if (by) return [by, 'aria-labelledby'];
     }
     return [undefined, ''];
   };
@@ -525,15 +521,12 @@ export function wordsFirst(q: WordsQuery, env: WordsEnv): WordsResult {
   // ---- containers named from elsewhere ----
   const HEAD = 'h1, h2, h3, h4, h5, h6, [role=heading], legend, caption';
   const linkedName = (hit: Element): [Element | undefined, string] => {
-    const doc = hit.ownerDocument;
     const root = hit.getRootNode() as Document | ShadowRoot;
     const tab = hit.closest('[role=tab]');
     // A tab names its panel (aria-controls), else the panel at its place in the order.
     if (tab) {
       const ctl = (tab.getAttribute('aria-controls') ?? '').split(/\s+/).filter(Boolean);
-      let panel: Element | undefined =
-        ctl.map((id) => (root as Document).getElementById?.(id) ?? doc.getElementById(id)).find(Boolean) ??
-        undefined;
+      let panel: Element | undefined = ctl.map((id) => byIdFrom(tab, id)).find(Boolean) ?? undefined;
       let how = 'its tab (aria-controls)';
       if (!panel) {
         const list = tab.closest('[role=tablist]');
@@ -554,7 +547,7 @@ export function wordsFirst(q: WordsQuery, env: WordsEnv): WordsResult {
     const ctl = hit.closest('[aria-controls]');
     if (ctl && !tab) {
       for (const id of (ctl.getAttribute('aria-controls') ?? '').split(/\s+/).filter(Boolean)) {
-        const t = (root as Document).getElementById?.(id) ?? doc.getElementById(id);
+        const t = byIdFrom(ctl, id);
         if (t && isType(t)) return [t, 'aria-controls'];
       }
     }
@@ -812,10 +805,7 @@ export function wordsFirst(q: WordsQuery, env: WordsEnv): WordsResult {
     const label = h.closest('label');
     if (!label) return false;
     const f = label.getAttribute('for');
-    const doc = h.ownerDocument;
-    const c = f
-      ? ((label.getRootNode() as Document).getElementById?.(f) ?? doc.getElementById(f))
-      : label.querySelector(CONTROL_SEL);
+    const c = f ? byIdFrom(label, f) : label.querySelector(CONTROL_SEL);
     return !!c && !isType(c);
   };
   if (q.words !== undefined && !q.columnOnly) {
@@ -1347,9 +1337,7 @@ export function severityOf(el: Element): 'error' | 'warning' | 'info' | 'success
         e.getAttribute('data-pb-border'),
         e.getAttribute('data-pb-bg'),
         e.getAttribute('data-pb-fg'),
-      ].filter(
-        Boolean,
-      ) as string[];
+      ].filter(Boolean) as string[];
     };
     for (const e of [...icons, el])
       for (const c of colours(e)) {

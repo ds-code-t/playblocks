@@ -59,6 +59,7 @@ export { nodeFp } from './fp.ts';
 export { snapshotChanges } from './diff.ts';
 export { type Query, query, queryOne, stateOk, stateWay, thingQuery, useNameLists } from './query.ts';
 export { INTERACTIVE } from './roles.ts';
+export { byIdFrom, ID_SCOPED, SCOPE_ATTR } from './ids.ts';
 export { contrastRatio, parseBox, REF_FORM, Snapshot } from './snapshot.ts';
 export { deltaE, parseColor, snapshotBackend, xpathEngine } from './select.ts';
 export { xpath } from './xpath.ts';

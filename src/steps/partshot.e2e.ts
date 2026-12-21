@@ -1,5 +1,5 @@
-// Pictures of part of the screen: one element, cut from the whole
-// page so nothing scrolls, attached as an extra picture: never a step picture, never compared step to
+// Pictures of part of the screen: one element, cut from the window's
+// picture (scrolled into view first, as a person would look), attached as an extra picture: never a step picture, never compared step to
 // step, and taken even when step pictures are off. A single test's export carries its pictures.
 import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
@@ -22,8 +22,8 @@ test('part pictures', async ({ page }) => {
   await pb('take a screenshot of the "Total" Section as "The total"');
   await pb('take a screenshot of the "Total" Section reaching 10 pixels around it as "Total, wider"');
   await log('Save button', { screenshot: { of: 'the "Save" Button' } });
-  // Nothing scrolled to take them.
-  if ((await page.evaluate(() => window.scrollY)) !== 0) throw new Error('the page scrolled');
+  // The section is below the window: it was scrolled into view to be pictured.
+  if ((await page.evaluate(() => window.scrollY)) === 0) throw new Error('the page did not scroll');
 });
 `;
 

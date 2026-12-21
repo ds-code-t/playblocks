@@ -13,11 +13,15 @@ import {
   stateRow,
   stateByVariant,
   stateShows,
+  nearPixels,
+  seeksUnseen,
+  slotOf,
 } from '../element-types/index.ts';
 import { PbError } from '../registry/index.ts';
 import type { Box, Level, RevealAction, SNode } from './model.ts';
 import type { Snapshot } from './snapshot.ts';
 import { xpath } from './xpath.ts';
+import { byIdFrom } from './ids.ts';
 import { roleOf } from './roles.ts';
 import { NAME_NOISE, NAME_PREFIXES, type WordsEnv, wordsFirst, wordsQueryFor } from './wordsfirst.ts';
 import { rasterSvg } from './raster.ts';
@@ -228,17 +232,57 @@ const CONTAINERS = new Set([
   'section',
 ]);
 
+/** Whether a person must open, hover or select something to see an element (scrolling to it, a cover and the window's size aside). */
+const behind = (n: SNode) =>
+  n.level === 'reachable' &&
+  !!n.reveal?.some(
+    (r) => r.action === 'hover' || r.action === 'expand' || r.action === 'open' || r.action === 'select',
+  );
+
+/** Whether an element not shown yet is called what a description says by its own words (its text, its label, its name). */
+function reachableNamed(n: SNode, d: Description): boolean {
+  return [n.text, n.label?.text ?? '', n.name].some((f) => textMatches(f, d.text!, d.adverb, nameWord(d)));
+}
+
+/** The words a person can read in an element: its text, less what sits in parts no one can see. */
+function readable(snap: Snapshot, el: Element): string {
+  const out: string[] = [];
+  const walk = (e: Element, hidden: boolean) => {
+    const own = snap.byEl.get(e);
+    const h = own ? own.level === 'hidden' : hidden;
+    for (const c of e.childNodes) {
+      if (c.nodeType === 3) {
+        if (!h) out.push(c.textContent ?? '');
+      } else if (c.nodeType === 1) walk(c as Element, h);
+    }
+  };
+  walk(el, false);
+  return out.join(' ').replace(/\s+/g, ' ').trim();
+}
+
 /**
  * Human mode names only what a person sees: a control captured with
  * the words it shows (data-pb-shown) matches only those; a name the project wrote (an override) and
  * element types that allow hidden names keep the rest. Captures without the fact (desktop trees)
  * are unchanged.
  */
-function shownOk(n: SNode, d: Description, hiddenNames: boolean): boolean {
+function shownOk(snap: Snapshot, n: SNode, d: Description, hiddenNames: boolean): boolean {
   if (hiddenNames || d.text === undefined || CONTAINERS.has(n.role) || n.from?.name === 'override')
     return true;
+  // Not shown yet, but a person can bring it into view (a hover, a tab): named by the words it
+  // shows then, its own.
+  if (behind(n)) return reachableNamed(n, d);
   const shown = n.el.getAttribute('data-pb-shown');
-  if (shown === null) return true;
+  if (shown === null) {
+    // Named by its text alone: only the words a person can read in it count, never words held by
+    // a part of it no one can see (too small, transparent, clipped).
+    if ([n.name, n.label?.text ?? ''].some((f) => textMatches(f, d.text!, d.adverb, nameWord(d))))
+      return true;
+    return (
+      !textMatches(n.text, d.text, d.adverb, nameWord(d)) ||
+      textMatches(readable(snap, n.el), d.text, d.adverb, nameWord(d))
+    );
+  }
   return shown
     .split(' | ')
     .concat(shown)
@@ -251,6 +295,7 @@ export function matchDescription(
   pool: SNode[],
   ctxPool: SNode[] = pool,
   human = false,
+  rowBand?: Description,
 ): SNode[] {
   if (d.group !== undefined)
     throw new PbError('E_INPUT', 'a group is never found by itself: say what is in it', {
@@ -304,6 +349,36 @@ export function matchDescription(
       return n;
     });
   }
+  // A row given as context on a grid with no row markup ("in the "Di" Row" on a div grid): when no
+  // Row element holds the words at all, the row is its label's horizontal band (the words-first row
+  // band). A marked-up row is named by its label cell (on a clue) or its whole text, never guessed.
+  const rowCtx = rowBand
+    ? undefined
+    : d.context.find(
+        (x) =>
+          x.rel === 'in' &&
+          !!x.target.category &&
+          categoryWord(x.target.category)?.own === 'row' &&
+          x.target.text !== undefined,
+      );
+  if (rowCtx && d.category && getCategory(d.category)?.routes?.length) {
+    const rows = matchDescription(
+      snap,
+      { ...rowCtx.target, exact: false, match: undefined, every: true },
+      ctxPool,
+      ctxPool,
+      human,
+    );
+    if (!rows.length)
+      return matchDescription(
+        snap,
+        { ...d, context: d.context.filter((x) => x !== rowCtx) },
+        pool,
+        ctxPool,
+        human,
+        rowCtx.target,
+      );
+  }
   // A name no type has goes through Custom * (a custom tag), where the description says so.
   const cat = d.category
     ? (getCategory(d.category) ?? (d.custom ? customCategory(d.category) : undefined))
@@ -321,7 +396,7 @@ export function matchDescription(
     if (cat?.roles.length && !cat.roles.includes(n.role)) return false;
     if (d.text !== undefined && !nodeTextMatches(n, d.text, d, snap, readsHeld)) return false;
     // What a field holds is what a person sees in it.
-    if (human && !readsHeld && !shownOk(n, d, !!cat?.hiddenNames)) return false;
+    if (human && !readsHeld && !shownOk(snap, n, d, !!cat?.hiddenNames)) return false;
     return d.states.every((s) => stateOk(n, s, shows(s, n), snap));
   });
   if (!cat?.roles.length) list = innermost(snap, list);
@@ -333,6 +408,7 @@ export function matchDescription(
       human,
       clean: names.clean,
       pictures: names.pictures,
+      ...(rowBand ? { row: rowBand } : {}),
       ...(names.attrs.length ? { attrs: names.attrs } : {}),
     });
     if (wq) {
@@ -340,10 +416,24 @@ export function matchDescription(
       const got = wordsFirst(wq, snapshotWordsEnv(snap, fromQuery))
         .found.map((e) => snap.byEl.get(e))
         .filter(
-          (n): n is SNode => !!n && inPool.has(n) && d.states.every((s) => stateOk(n, s, shows(s, n), snap)),
+          (n): n is SNode =>
+            !!n &&
+            inPool.has(n) &&
+            // In human mode an element not shown yet is called only by its own words, never by
+            // words a route found elsewhere on the page.
+            (!human || !behind(n) || d.text === undefined || reachableNamed(n, d)) &&
+            d.states.every((s) => stateOk(n, s, shows(s, n), snap)),
         );
+      // A type whose own words count only where nothing else names it (a Cell under a column
+      // header is called by the header) is found by its routes alone.
+      const ownOnlyBare = !!cat.routes?.includes('on it without a header') && !cat.routes.includes('on it');
       const all =
-        (cat.look && d.text === undefined) || cat.columnOnly ? got : [...new Set([...list, ...got])];
+        (cat.look && d.text === undefined) ||
+        cat.columnOnly ||
+        rowBand ||
+        (ownOnlyBare && d.text !== undefined)
+          ? got
+          : [...new Set([...list, ...got])];
       list = all.sort((a, b) => a.order - b.order);
     }
   }
@@ -383,13 +473,29 @@ export function matchDescription(
     const targets = matchDescription(snap, c.target, ctxPool);
     if (!targets.length) return [];
     switch (c.rel) {
-      case 'in':
+      case 'in': {
+        // What the whole opens is in it too, where the whole's type says so (`relations: { in:
+        // 'opens' }`): a list drawn elsewhere that it names by aria-controls or aria-owns.
+        const opens =
+          slotOf(c.target.category, 'relations', 'in')?.value === 'opens'
+            ? targets.flatMap((t) =>
+                `${t.el.getAttribute('aria-controls') ?? ''} ${t.el.getAttribute('aria-owns') ?? ''}`
+                  .split(/\s+/)
+                  .filter(Boolean)
+                  .map((id) => byIdFrom(t.el, id))
+                  .filter((x): x is Element => !!x),
+              )
+            : [];
+        // A Column is its cells: what is in it is one of them or inside one.
+        const column = categoryWord(c.target.category ?? '')?.own === 'column';
         list = list.filter(
           (n) =>
-            targets.some((t) => t.el !== n.el && t.el.contains(n.el)) ||
+            targets.some((t) => (column || t.el !== n.el) && t.el.contains(n.el)) ||
+            opens.some((o) => o === n.el || o.contains(n.el)) ||
             targets.some((t) => n.section && lc(n.section) === lc(t.name)),
         );
         break;
+      }
       case 'after':
         list = list.filter((n) => n.order > targets[0].order && !n.el.contains(targets[0].el));
         break;
@@ -400,7 +506,8 @@ export function matchDescription(
         const near = list
           .filter((n) => !targets.includes(n) && !n.el.contains(targets[0].el))
           .map((n) => ({ n, d: Math.min(...targets.map((t) => distance(n, t))) }))
-          .filter((x) => x.d <= 300);
+          // How close counts is the placed thing's own (its type's `relations: { near }`).
+          .filter((x) => x.d <= nearPixels(d.category));
         sortByDistance = near.sort((a, b) => a.d - b.d).map((x) => x.n);
         // Without an ordinal, "near" means the nearest one.
         list = d.ordinal === undefined ? sortByDistance.slice(0, 1) : sortByDistance;
@@ -422,6 +529,9 @@ export function matchDescription(
       }
     }
   }
+  // Human mode: what a person must open, hover or select to see counts only when nothing a person
+  // sees (or scrolls to) answers (a closed list beside its open dropdown is not the dropdown).
+  if (human && list.some((n) => !behind(n)) && list.some(behind)) list = list.filter((n) => !behind(n));
   // Full mode ranks what a person sees first: visible, then
   // reachable, then hidden, page order within each group, for single picks and numbering alike.
   // Human mode never holds hidden nodes, so its order stays the page's.
@@ -538,8 +648,16 @@ export function query(snap: Snapshot, q: Query, opts: QueryOptions = {}): Match[
   const keep = (nodes: SNode[]) =>
     nodes.filter((n) => allowed.has(n) && (!opts.level || n.level === opts.level)).map(toMatch);
   if (typeof q !== 'string') {
-    if (q.op === 'operand' && q.thing !== undefined)
-      return keep(matchDescription(snap, q.thing as Description, [...allowed], undefined, mode === 'human'));
+    if (q.op === 'operand' && q.thing !== undefined) {
+      // A thing asked to be one a person cannot see (`the Links that are not displayed`) is looked
+      // for among what is not shown too.
+      const d = q.thing as Description;
+      if (d.states.some(seeksUnseen))
+        return matchDescription(snap, d, snap.nodes)
+          .filter((n) => !opts.level || n.level === opts.level)
+          .map(toMatch);
+      return keep(matchDescription(snap, d, [...allowed], undefined, mode === 'human'));
+    }
     return keep(select(snapshotBackend(snap, { mode, level: opts.level }), q).nodes);
   }
   const s = q.trim();
@@ -587,7 +705,7 @@ export function query(snap: Snapshot, q: Query, opts: QueryOptions = {}): Match[
     );
     return keep(innermost(snap, hits));
   }
-  return keep(matchDescription(snap, thingReader()(s), [...allowed], undefined, mode === 'human'));
+  return query(snap, thingQuery(thingReader()(s)), opts);
 }
 
 /** Exactly one match, or E_NOT_FOUND / E_AMBIGUOUS with candidates. */

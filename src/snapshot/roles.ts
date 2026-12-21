@@ -1,5 +1,6 @@
 // Implicit ARIA roles, accessible names, values, and states for canonical markup.
 import { rolesOfTypes } from '../element-types/index.ts';
+import { byIdFrom, naming } from './ids.ts';
 import { ATTR } from './model.ts';
 
 export const norm = (s: string | null | undefined): string => (s ?? '').replace(/\s+/g, ' ').trim();
@@ -141,7 +142,11 @@ export function roleOf(el: Element): string {
   if (explicit) return explicit;
   const tag = el.tagName.toLowerCase();
   if (tag === 'a' || tag === 'area') return el.hasAttribute('href') ? 'link' : 'generic';
-  if (tag === 'input') return INPUT_ROLES[(el.getAttribute('type') ?? 'text').toLowerCase()] ?? 'textbox';
+  if (tag === 'input') {
+    const role = INPUT_ROLES[(el.getAttribute('type') ?? 'text').toLowerCase()] ?? 'textbox';
+    // A text box with a list of suggestions is a combobox (HTML-AAM).
+    return (role === 'textbox' || role === 'searchbox') && el.hasAttribute('list') ? 'combobox' : role;
+  }
   if (tag === 'select')
     return el.hasAttribute('multiple') || Number(el.getAttribute('size') ?? 0) > 1 ? 'listbox' : 'combobox';
   if (tag === 'img') return el.getAttribute('alt') === '' ? 'presentation' : 'img';
@@ -184,10 +189,10 @@ function textOf(el: Element): string {
   return contentText(el);
 }
 
-function byIds(doc: Document, ids: string): string {
+function byIds(from: Element, ids: string): string {
   return ids
     .split(/\s+/)
-    .map((id) => doc.getElementById(id))
+    .map((id) => byIdFrom(from, id))
     .filter((e): e is HTMLElement => !!e)
     .map((e) => textOf(e))
     .join(' ');
@@ -195,12 +200,10 @@ function byIds(doc: Document, ids: string): string {
 
 /** Text of a <label> associated with a form control. */
 export function explicitLabel(el: Element): string {
-  const doc = el.ownerDocument;
   const id = el.getAttribute('id');
   if (id) {
-    for (const l of doc.querySelectorAll('label[for]')) {
-      if (l.getAttribute('for') === id) return textOf(l);
-    }
+    const l = naming(el, 'for').find((x) => x.tagName === 'LABEL');
+    if (l) return textOf(l);
   }
   const wrap = el.closest('label');
   if (wrap) {
@@ -216,10 +219,9 @@ export function explicitLabel(el: Element): string {
 }
 
 export function nameOf(el: Element, role: string): string {
-  const doc = el.ownerDocument;
   const lb = el.getAttribute('aria-labelledby');
   if (lb) {
-    const t = byIds(doc, lb);
+    const t = byIds(el, lb);
     if (t) return t;
   }
   const al = norm(el.getAttribute('aria-label'));

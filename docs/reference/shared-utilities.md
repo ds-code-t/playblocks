@@ -6,7 +6,7 @@ Generated from `src/modules.json` (`npm run backbone`); do not edit by hand. Eac
 
 Every picture of a browser page. A stored picture of the window (`shot`) is DevTools' capture from outside, with no clip, so the page cannot notice it; a part is cut from it, what must not show is painted over it (`boxesShowing` finds where a text shows, from outside) and it is resized on this computer, never in the page. The live picture (`livePicture`) is DevTools' screencast, sent when the screen changes. Only a picture beyond the window (`fullPage`) is taken by Playwright, the caret left as it is. Every read or input through DevTools goes through the page's kept session (`outside`, `kept`), which is never closed: closing a session on a page takes its virtual passkey devices with it. Every gesture given to a page, by ref or by locator, is given by `giveGesture`. The browser driver, a frame's drawing read from outside, and opening the Drawable copy and its views live here too.
 
-Public names: `boxesShowing`, `BrowserDriver`, `DrawnParts`, `exposeClosedRoots`, `frameDrawing`, `giveGesture`, `kept`, `livePicture`, `openCopy`, `otherSizes`, `outside`, `pageVariants`, `PictureBox`, `shot`, `sizesLine`, `tryVariants`, `watchPictures`, `windowOf`.
+Public names: `boxesShowing`, `BrowserDriver`, `DrawnParts`, `frameDrawing`, `giveGesture`, `kept`, `livePicture`, `openCopy`, `otherSizes`, `outside`, `pageVariants`, `PictureBox`, `shot`, `sizesLine`, `tryVariants`, `watchPictures`, `windowOf`.
 
 Never by hand: `page.screenshot(`, `Page.captureScreenshot`, `Page.startScreencast`.
 

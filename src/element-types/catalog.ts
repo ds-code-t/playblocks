@@ -574,6 +574,8 @@ export const CATALOG: Record<string, Category> = {
     css: 'iframe, frame',
     aliases: ['iframe'],
     routes: ['linked name', 'attributes'],
+    // A person sees no name on a frame: it is named by what its tab or its attributes say, in every mode.
+    hiddenNames: true,
   },
   // ---- 5. Messages and status ----
   // Error, Warning and Info: ordinary element types; the old fixed looks are their default.

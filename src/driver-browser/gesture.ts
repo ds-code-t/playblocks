@@ -145,7 +145,13 @@ export async function giveGesture(
     return type(g.text, g.signal);
   }
   if ('choose' in g) {
-    if (await at.evaluate((e) => e.tagName === 'SELECT').catch(() => false)) {
+    // Asked in Playwright's isolated world, where an element found in the frame is held.
+    if (
+      (await at
+        .locator('xpath=self::select')
+        .count()
+        .catch(() => 0)) > 0
+    ) {
       await at.selectOption(
         g.choose.map((label) => ({ label })),
         { timeout },

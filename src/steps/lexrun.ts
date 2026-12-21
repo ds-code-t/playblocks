@@ -5,7 +5,7 @@
 // (`seen.ts`), the same reader a check uses.
 import { customCategory, type Description, getCategory, nearPixels, slotOf } from '../element-types/index.ts';
 import type { Adapter, Value } from '../lexicon/index.ts';
-import { query, type Snapshot, type SNode, thingQuery } from '../snapshot/index.ts';
+import { byIdFrom, query, type Snapshot, type SNode, thingQuery } from '../snapshot/index.ts';
 import { hasReference, lazyValue, resolve } from '../template/index.ts';
 import { seenOf } from './seen.ts';
 
@@ -174,7 +174,7 @@ export function pageAdapter(deps: PageDeps): Adapter<PageNode> {
             .split(/\s+/)
             .filter(Boolean);
           return ids.some((id) => {
-            const t = x.ownerDocument.getElementById(id);
+            const t = byIdFrom(y, id);
             return !!t && (t === x || t.contains(x));
           });
         }

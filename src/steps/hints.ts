@@ -8,7 +8,7 @@ import { read, type ReadingNode, writeReading } from '../backbone/index.ts';
 import { closest } from '../lexicon/index.ts';
 import { checkItReach } from './itreach.ts';
 import { catalogEntry, pathHead } from '../data/index.ts';
-import { isCheck, parseSentence, type StepAction } from './grammar.ts';
+import { parseSentence, type StepAction } from './grammar.ts';
 import { allActions } from './bind.ts';
 import { stepEngine } from './core.ts';
 
@@ -56,9 +56,8 @@ interface Hint {
 function countsBefore(actions: StepAction[]): boolean {
   return allActions(actions).some(
     (a) =>
-      a.expect === 'count' ||
-      (a.lex?.check?.subject.kind === 'thing' &&
-        (a.lex.check.subject.vtype === 'count' || a.lex.check.subject.count !== undefined)),
+      a.lex?.check?.subject.kind === 'thing' &&
+      (a.lex.check.subject.vtype === 'count' || a.lex.check.subject.count !== undefined),
   );
 }
 
@@ -231,7 +230,6 @@ defineHint({
   check(steps, i) {
     for (const a of steps[i]!.actions) {
       // "the number of Rows" counts: the plural there is how people say it.
-      if (isCheck(a) && (a.expect === 'count' || a.expect === 'none')) continue;
       for (const t of [a.target, a.to]) {
         if (!t || 'it' in t) continue;
         if (t.plural && t.quantity === undefined && !t.every && t.category)

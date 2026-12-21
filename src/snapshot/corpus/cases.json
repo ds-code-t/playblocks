@@ -35,7 +35,7 @@
           }
         },
         {
-          "q": "the \"A-2\" Cell",
+          "q": "the Cell containing \"A-2\"",
           "expect": {
             "role": "cell",
             "name": "A-2"

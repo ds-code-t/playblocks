@@ -20,10 +20,17 @@ test('reveal: a step does not close a cover on its own unless the setting allows
     act: async () => {},
   } as unknown as Driver;
   await assert.rejects(
-    runOnDriver(driverHost(driver, process.cwd()), 'click the 2nd "Save" Button', { mode: 'full' }),
+    runOnDriver(driverHost(driver, process.cwd()), 'click the 2nd "Save" Button', {
+      mode: 'full',
+      timeout: 300,
+    }),
     (e: Error & { possibleCause?: string }) => {
-      assert.match(e.message, /not visible: a person would first close the "Promo" Dialog/);
-      assert.match(e.possibleCause ?? '', /reveal: \{ dismiss: true \} would allow it/);
+      // A cover often goes by itself: it is waited for until the step's time, then said.
+      assert.match(
+        e.message,
+        /is covered by promo \(div "Promo"\): a person would wait for it to go, or close it first/,
+      );
+      assert.match(e.possibleCause ?? '', /reveal: \{ dismiss: true \} would let steps do it on their own/);
       return true;
     },
   );

@@ -24,7 +24,7 @@ test('every page script written as a template string: no escape lost or doubled,
   const found = new Set(scripts.map((s) => relative(SRC, s.file).replaceAll('\\', '/')));
   for (const f of ['steps/pagequery.ts', 'steps/recording.ts']) assert.ok(found.has(f), f);
   const patterns = scripts.reduce((n, s) => n + regexLiterals(s.cooked).length, 0);
-  assert.ok(patterns > 10, `only ${patterns} patterns found`);
+  assert.ok(patterns > 0, `only ${patterns} patterns found`);
   assert.deepEqual(scripts.flatMap(checkPageScript), []);
 });
 

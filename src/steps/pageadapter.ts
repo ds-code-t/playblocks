@@ -91,12 +91,13 @@ export function pageSurface(page: Page, side: PageSide): Surface<Locator> {
     // A dialog's own show() or close() is a script in the page's own world.
     async own(l, how) {
       mayRun(`${how === 'show' ? 'showing' : 'closing'} a dialog its own way`, 'page', reachOf('steps'));
-      await l
-        .first()
-        .evaluate(
-          (d, h) => (h === 'show' ? (d as HTMLDialogElement).show() : (d as HTMLDialogElement).close()),
-          how,
-        );
+      // The element as a handle (found in Playwright's isolated world), the script in the page's own.
+      const el = await l.first().elementHandle({ timeout });
+      await el.evaluate(
+        (d, h) => (h === 'show' ? (d as HTMLDialogElement).show() : (d as HTMLDialogElement).close()),
+        how,
+      );
+      await el.dispose();
     },
     where: async () => ({ url: page.url(), title: await page.title() }),
     isA: (l, types) => side.isA(l, types),
@@ -120,7 +121,11 @@ export function pageSurface(page: Page, side: PageSide): Surface<Locator> {
         !g.button &&
         !g.hold
       )
-        if (!(await at.isVisible().catch(() => true))) return at.dispatchEvent('click');
+        if (!(await at.isVisible().catch(() => true))) {
+          const el = await at.first().elementHandle({ timeout });
+          await el.dispatchEvent('click');
+          return el.dispose();
+        }
       await giveGesture(page, at, g, timeout);
       // Where the mouse ends up, for a mouse path that starts here.
       if (at && 'pointer' in g) mouseAt.set(page, at);

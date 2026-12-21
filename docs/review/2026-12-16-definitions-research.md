@@ -94,7 +94,7 @@ One question per definition: whose definition is used, given what is on each sid
 
 | Word | Owner (looked up by) | Other side | Order of lookup |
 |---|---|---|---|
-| A state (`is checked`) | the type of the thing on the left | none (a state takes one parameter) | matched variant, type, default element, each by source (`slotOf`, `src/steps/predicate.ts`) |
+| A state (`is checked`) | the type of the thing on the left | none (a state takes one parameter) | matched variant, type, default element, each by source (`slotOf`, the steps module's predicate) |
 | A comparison word on an element (`contains "Ada"`) | the type on the left (`words` routing; `defineDefinition` with `type`/`variant`) | what it holds on the right: text, number, regex or element (`holds`) | variant, type, innermost profile, global; for the same level one that names what it holds wins (`definitionOf`, `src/lexicon/definitions.ts`) |
 | A comparison of values (`"{{total}}" is about 10`) | the value type both sides are read as (its read, diff, tolerance) | the same value type | the value type in force for the profile |
 | `of` (`the Label of the "Email" Textbox`) | the whole, on the right: the Textbox's `of` slot names how a Label belongs to it | the part's type, on the left | the whole's type; anything not named means "inside" |

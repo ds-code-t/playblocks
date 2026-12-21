@@ -17,7 +17,7 @@
 import type { CDPSession } from '@playwright/test';
 import { DROPPED_ATTRIBUTE, isSecretField, WHOLE_ATTRIBUTE } from '../driver/index.ts';
 import { decodePng, type Image } from '../select/index.ts';
-import type { HeldRead } from '../snapshot/index.ts';
+import { type HeldRead, ID_SCOPED, SCOPE_ATTR } from '../snapshot/index.ts';
 import { ADDRESS_ATTRIBUTE, type DrawnPart, UNDRAWABLE } from './frame.ts';
 import { framePrefix, refFor } from './refs.ts';
 
@@ -623,12 +623,31 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
           .filter((k) => !k.pseudo)
           .map(textOf)
           .join('');
-  // Ids per document, for labels and aria-labelledby.
+  /**
+   * The host of the shadow root a node sits in (DevTools lists a shadow root's nodes under their
+   * host, each marked with the root's kind), undefined in the document itself. A root nested in
+   * another root is taken as the outer one's: DevTools does not tell them apart.
+   */
+  const hosts = new Map<Nd, Nd | undefined>();
+  const hostOf = (n: Nd): Nd | undefined => {
+    if (hosts.has(n)) return hosts.get(n);
+    let h: Nd | undefined;
+    for (let x: Nd | undefined = n; x?.parent; x = x.parent)
+      if (x.shadow && x.shadow !== 'user-agent' && !x.parent.shadow) {
+        h = x.parent;
+        break;
+      }
+    hosts.set(n, h);
+    return h;
+  };
+  /** An id as it is looked up from a node: in the node's own shadow root. */
+  const idKey = (from: Nd, id: string) => `${hostOf(from)?.i ?? -1}:${id}`;
+  // Ids per document and shadow root, for labels and aria-labelledby.
   const byId = docs.map((list) => {
     const m = new Map<string, Nd>();
     for (const n of list) {
       const id = n.type === 1 ? attr(n, 'id') : null;
-      if (id && !m.has(id)) m.set(id, n);
+      if (id && !m.has(idKey(n, id))) m.set(idKey(n, id), n);
     }
     return m;
   });
@@ -638,9 +657,10 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
     for (const n of list) {
       const id = n.type === 1 && n.name === 'LABEL' ? attr(n, 'for') : null;
       if (!id) continue;
-      const a = m.get(id);
+      const k = idKey(n, id);
+      const a = m.get(k);
       if (a) a.push(n);
-      else m.set(id, [n]);
+      else m.set(k, [n]);
     }
     return m;
   });
@@ -650,7 +670,7 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
     let out = labelled.get(n);
     if (out) return out;
     const id = attr(n, 'id');
-    out = id ? [...(labelsFor[n.doc].get(id) ?? [])] : [];
+    out = id ? [...(labelsFor[n.doc].get(idKey(n, id)) ?? [])] : [];
     for (let p = n.parent; p; p = p.parent)
       if (p.type === 1 && p.name === 'LABEL' && !out.includes(p)) out.push(p);
     if (out.length > 1) out.sort((a, b) => a.i - b.i);
@@ -728,7 +748,7 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
     const parts = [inkText(n)];
     for (const l of labelsOf(n)) parts.push(inkText(l));
     for (const id of (attr(n, 'aria-labelledby') ?? '').split(/\s+/).filter(Boolean)) {
-      const t = byId[n.doc].get(id);
+      const t = byId[n.doc].get(idKey(n, id));
       if (t) parts.push(inkText(t));
     }
     const tag = n.name.toLowerCase();
@@ -746,7 +766,7 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
     labels: labelsOf(n).map((l) => ({ textContent: textOf(l) })),
     ownerDocument: {
       getElementById: (id: string) => {
-        const t = byId[n.doc].get(id);
+        const t = byId[n.doc].get(idKey(n, id));
         return t ? { textContent: textOf(t) } : null;
       },
     },
@@ -1055,6 +1075,10 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
         if (drawn) held.drawn.set(ref, drawn);
         const parts: string[] = [`<${tag} data-pb-id="${ref}"`];
         if (el.shadow === 'closed') parts.push(' data-pb-closed="1"');
+        // Ids resolve inside their own shadow root, as in the page.
+        const host = hostOf(el);
+        if (host && el.attrs.some(([k]) => ID_SCOPED.test(k)))
+          parts.push(` ${SCOPE_ATTR}="${refFor(prefix, host.backend)}"`);
         // Drawn pseudo content, on the owner: words, glyphs, required marks, units, counts.
         for (const [k, v] of Object.entries(pseudoOf(el)))
           parts.push(` data-pb-${k}="${escA(v.slice(0, 200))}"`);

@@ -296,7 +296,7 @@ test('intrusiveness and network: groups inherited one part at a time; the level 
     withScope('test', 't', () => {
       assert.deepEqual(reachOf('hardFailure'), { level: 'anything', part: 'hardFailure', from: 'default' });
       assert.deepEqual(reachOf('softFailure'), { level: 'isolated', part: 'softFailure', from: 'master' });
-      assert.equal(reachOf('steps').level, 'page');
+      assert.equal(reachOf('steps').level, 'isolated');
       // A block names a certificate entry: the master's proxy entry is still the one in force.
       profile({ network: { certificates: { corp: { file: 'corp.pem' } }, certificate: 'corp' } });
       const s = settingsWithSources().settings;

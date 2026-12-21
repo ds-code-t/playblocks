@@ -379,7 +379,11 @@ export function keyBook(start: BookConfig, markOf?: (root: Node) => unknown) {
     });
     return byText.get(key.slice(eq + 1)) ?? [];
   };
-  /** A box's heading: the text it is labelled by, its first heading, legend or caption, or its aria-label. */
+  /**
+   * A box's heading: the text it is labelled by, its first heading, legend or caption, or its
+   * aria-label; a box that is no container but has a key of its own (a line of a list with no row
+   * markup, its id made new at each redraw) is known by its words when nothing else names it.
+   */
   const headingOf = (box: Element) => {
     const root = rootOf(box) as Document;
     const by = (box.getAttribute('aria-labelledby') || '')
@@ -389,7 +393,12 @@ export function keyBook(start: BookConfig, markOf?: (root: Node) => unknown) {
       .map((x) => clip(x!.textContent))
       .join(' ');
     const h = box.querySelector('h1, h2, h3, h4, h5, h6, legend, caption, [role="heading"]');
-    return hash(by || (h ? clip(h.textContent) : '') || clip(box.getAttribute('aria-label')));
+    return hash(
+      by ||
+        (h ? clip(h.textContent) : '') ||
+        clip(box.getAttribute('aria-label')) ||
+        (keyed(box) && !(box.matches && box.matches(cfg.container)) ? clip(box.textContent) : ''),
+    );
   };
   /** The group's keys: those of its box (itself or the nearest container or keyed element above it). */
   const groupKeyOf = (g: Element): GroupKey | undefined => {

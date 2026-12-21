@@ -30,6 +30,12 @@ type StateSubject = 'element' | 'value' | 'step' | 'picture';
 interface StateRow {
   /** What the state may be asked of: an element when unsaid. The rules here tell it of an element. */
   of?: readonly StateSubject[];
+  /**
+   * Whether it holds only of what a person sees (true) or only of what a person cannot see
+   * (false): a thing asked to be in the second (`hidden`, `not visible`) is looked for among what
+   * is not shown too.
+   */
+  shown?: boolean;
   /** In the frame. */
   snapshot?: (n: StoredNode) => boolean;
 }
@@ -65,10 +71,10 @@ const drawn = (n: StoredNode): boolean =>
 /** How each of the grammar's states shows. */
 export const STATE_TABLE: Record<string, StateRow> = {
   // ----- whether it is there and whether it shows
-  visible: { snapshot: drawn },
-  displayed: { snapshot: drawn },
-  invisible: { snapshot: (n) => !drawn(n) },
-  hidden: { snapshot: (n) => !drawn(n) },
+  visible: { snapshot: drawn, shown: true },
+  displayed: { snapshot: drawn, shown: true },
+  invisible: { snapshot: (n) => !drawn(n), shown: false },
+  hidden: { snapshot: (n) => !drawn(n), shown: false },
   present: { snapshot: () => true },
   // ----- controls
   checked: {
@@ -177,6 +183,13 @@ export const STATE_TABLE: Record<string, StateRow> = {
 /** The shipped row of a state. */
 export function stateRow(name: string): StateRow | undefined {
   return Object.hasOwn(STATE_TABLE, name) ? STATE_TABLE[name] : undefined;
+}
+
+/** Whether a state (as a description holds it, `not` in front kept) holds only of what a person cannot see. */
+export function seeksUnseen(state: string): boolean {
+  const not = state.startsWith('not ');
+  const row = stateRow(not ? state.slice(4) : state);
+  return row?.shown === (not ? true : false);
 }
 
 /** What a state may be asked of: its row's say, else an element (a project's own state is one of an element). */

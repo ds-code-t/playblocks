@@ -67,12 +67,12 @@ for (const mode of ['human', 'full'] as const) {
     });
 
     test('queries: AND, OR, NOT, >>, colour, query categories', async ({ page }) => {
-      await expect(locateQuery('role=button[name="View"] AND NOT the "Orders" Table >> role=button')).toHaveCount(0);
-      await expect(locateQuery('the "Orders" Table >> role=button[name="View"]')).toHaveCount(2);
-      await expect(locateQuery('role=button[name="Save"] OR role=button[name="Locked"]')).toHaveCount(2);
-      await expect(locateQuery('role=button AND NOT css=[disabled] AND text=Locked')).toHaveCount(0);
-      await expect(locateQuery('css=p >> css=span AND fg~#c62828<5')).toHaveCount(1);
-      await expect(locateQuery('css=#total AND fg~blue<5')).toHaveCount(0);
+      await expect(await locateQuery('role=button[name="View"] AND NOT the "Orders" Table >> role=button')).toHaveCount(0);
+      await expect(await locateQuery('the "Orders" Table >> role=button[name="View"]')).toHaveCount(2);
+      await expect(await locateQuery('role=button[name="Save"] OR role=button[name="Locked"]')).toHaveCount(2);
+      await expect(await locateQuery('role=button AND NOT css=[disabled] AND text=Locked')).toHaveCount(0);
+      await expect(await locateQuery('css=p >> css=span AND fg~#c62828<5')).toHaveCount(1);
+      await expect(await locateQuery('css=#total AND fg~blue<5')).toHaveCount(0);
       await pb('click the 2nd "View" Row Action');
       await pb('ensure the "view B2" Text is visible');
       void page;
@@ -90,7 +90,7 @@ for (const mode of ['human', 'full'] as const) {
     test('collapsed content: a step does not open it on its own, unless the setting allows it', async () => {
       // Opening a section is the test's to say: the step names what opens it.
       await expect(pb('click the "Hidden gem" Button', { timeout: 2000 })).rejects.toThrow(
-        /closed section: a person would first click the "More" Text/,
+        /is not visible: a person would first click the "More"/,
       );
       await pb('click the "More" Text, then click the "Hidden gem" Button');
       await pb('ensure the "gem found" Text is visible');

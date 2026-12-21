@@ -568,7 +568,18 @@ export class Snapshot {
       return;
     }
     if (this.#opacity(el) < this.#cut.opacity) {
-      hide('transparent');
+      // Faded out until the mouse is over its area (`.help:hover .tip { opacity: 1 }`): a hover
+      // shows it.
+      const faded = [n, ...this.ancestors(n)].find(
+        (a) =>
+          a.el.getAttribute(ATTR.opacity) !== null && this.byRef.has(a.el.getAttribute(ATTR.hoverBy) ?? ''),
+      );
+      if (!faded || collapsed.actions.length) {
+        hide('transparent');
+        return;
+      }
+      n.level = 'reachable';
+      n.reveal = [{ action: 'hover', target: faded.el.getAttribute(ATTR.hoverBy)! }];
       return;
     }
     if (el.closest(`[${ATTR.clipped}]`)) {

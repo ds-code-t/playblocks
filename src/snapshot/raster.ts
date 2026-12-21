@@ -4,7 +4,11 @@
 // lines, polylines and polygons are flattened to lines, filled by the non-zero rule and stroked with
 // round ends, on a 24 by 24 grid; the ink is then moved and scaled to its own bounding box on 16 by
 // 16, so size and padding do not count.
-import { parseHTML } from 'linkedom';
+import type * as Linkedom from 'linkedom';
+import { lazyModule } from '../registry/index.ts';
+
+// Loaded on first use: importing PlayBlocks stays light.
+const linkedom = lazyModule<typeof Linkedom>('linkedom');
 
 type Pt = [number, number];
 
@@ -221,7 +225,7 @@ function toSegment(px: number, py: number, a: Pt, b: Pt): number {
 export function rasterSvg(svg: Element | string): Uint8Array | undefined {
   const el =
     typeof svg === 'string'
-      ? parseHTML(`<html><body>${svg}</body></html>`).document.querySelector('svg')
+      ? linkedom.parseHTML(`<html><body>${svg}</body></html>`).document.querySelector('svg')
       : svg;
   if (!el) return undefined;
   const vb = (el.getAttribute('viewBox') || '0 0 24 24').split(/[\s,]+/).map(Number);

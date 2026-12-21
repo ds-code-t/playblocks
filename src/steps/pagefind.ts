@@ -19,7 +19,7 @@ import {
 } from '../snapshot/index.ts';
 import { pageFrame } from './capture.ts';
 import { standInFor } from './closedfind.ts';
-import { type DriverHost, type DriverState, type Finder, finder, trusted } from './finder.ts';
+import { type DriverHost, type Finder, type FinderOptions, finder, trusted } from './finder.ts';
 import { trustedKeys } from './profiles.ts';
 
 /** A page as the finder's host: its frame is the page's one capture of the moment (`pageFrame`). */
@@ -42,10 +42,7 @@ function pageHost(page: Page): DriverHost {
 }
 
 /** The finder on a page, in the place `state` gives (what a context scoped, what `it` is). */
-export function pageFinder(
-  page: Page,
-  o: { mode: 'human' | 'full'; timeout: number; state(): DriverState },
-): { find: Finder; host: DriverHost } {
+export function pageFinder(page: Page, o: FinderOptions): { find: Finder; host: DriverHost } {
   const host = pageHost(page);
   return { find: finder(host, o), host };
 }

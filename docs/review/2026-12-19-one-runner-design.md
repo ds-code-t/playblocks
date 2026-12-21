@@ -101,7 +101,7 @@ Each step ends with main working, the checks passing and the targeted e2e files 
 1. The surface and the two adapters, in new files of the runner; the driver's gestures.
 2. The doers, one file per family (`input.ts` for the pointer and the keys, `fields.ts`, `outcome.ts`, `page.ts`, `checks.ts`, `values.ts` for save, get, log and return, `flow.ts` for run, call, end), each word moved from both runners at once, and its two copies deleted in the same commit.
 3. The core: the loop over a plan's actions (contexts, groups, conditions, loops, each-item, the failure slot, `or`), one for both adapters. `runOnDriver` becomes the core given the driver adapter; `runSentence` and `pb()` the core given the Playwright adapter.
-4. Reads from the frame: the 41 `evaluate` calls of the runner, the live-page state switch (`checkState`, `candidates`, `seeksHidden`, the presence codes `exists`, `none` and `count`) and the browser-only and desktop-only ways of finding an element again (`src/element-types/refind.ts`, `restsOnTrusted`) go. The steps' default level becomes `isolated` (4c's note "steps need scripts in the page" goes).
+4. Reads from the frame: the 41 `evaluate` calls of the runner, the live-page state switch (`checkState`, `candidates`, `seeksHidden`, the presence codes `exists`, `none` and `count`) and the browser-only and desktop-only ways of finding an element again (the element types' `refind`, `restsOnTrusted`) go. The steps' default level becomes `isolated` (4c's note "steps need scripts in the page" goes).
 5. A bare reference's need asked when it resolves (open item: `dismiss it`): the core asks the word's `needs` of the element found, once, for both adapters.
 
 **6c. One writer.**

@@ -69,7 +69,7 @@ The reasons behind the design that are not part of the program itself. Everythin
 - Regular tests write nothing into the page. Default capture is as rich as a per-step time budget allows and never touches the page; anything a page could notice is opt-in.
 - After a soft failure the test carries on; digging happens on the page kept at that moment, never on the live page.
 - The composite timeline is the one capture; every other picture is a view of it. Overlays are drawn by the viewer, never burned into a stored picture; the only change to a stored picture is masking secrets.
-- On live pages, queries compile to Playwright's own locators, so auto-waiting, strict mode and retries keep working.
+- On live pages, a step finds in the frame of the moment by the one engine, as on a desktop, waits by looking again, and gives its input through Playwright on the element it found, held by its identity: one way of finding, whatever the surface.
 - PlayBlocks' own injected UI is invisible to snapshots, the human view, recording and step locators, and no event on it reaches the page. The in-page overlay works on the strictest pages (CSP, Trusted Types): it builds DOM nodes, never HTML strings.
 
 ## Values, data and services

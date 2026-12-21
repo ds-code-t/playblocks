@@ -25,7 +25,7 @@ test('fail the test with a message', async () => {
 test('attach a new file made on the spot', async ({ page }) => {
   await page.setContent('<label>Upload <input type="file" id="f"></label>');
   await pb('save "line one" as "notes"');
-  await pb('attach a new "notes.txt" File containing "{{notes}}" to the "Upload" Input, then save it as "made"');
+  await pb('attach a new "notes.txt" File containing "{{notes}}" to the "Upload" File Upload, then save it as "made"');
   expect(readFileSync(resolve('{{made.file}}') as string, 'utf8')).toBe('line one');
   expect(await page.evaluate(() => (document.querySelector('#f') as HTMLInputElement).files?.[0]?.name)).toBe('notes.txt');
 });

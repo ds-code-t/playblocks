@@ -4,6 +4,7 @@
  * (its siblings and its field's container, up to two levels up), and is visible. An element type
  * named Error, Warning or Info sets how a marker looks; these are the defaults.
  */
+import { byIdFrom } from './ids.ts';
 import type { Snapshot } from './snapshot.ts';
 import type { SNode } from './model.ts';
 
@@ -46,7 +47,7 @@ export function markersIn(
   const errIds = kind === 'error' ? (el.getAttribute('aria-errormessage') ?? '').split(/\s+/) : [];
   const ids = [...errIds, ...(el.getAttribute('aria-describedby') ?? '').split(/\s+/)].filter(Boolean);
   for (const id of ids) {
-    const m = el.ownerDocument.getElementById(id);
+    const m = byIdFrom(el, id);
     if (m && shown(m) && words(m) && (errIds.includes(id) || looks(m))) found.add(m);
   }
   let box: Element | null = el.parentElement;

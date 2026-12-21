@@ -55,6 +55,6 @@ test('reveal kinds: off by default, logged each time when on, a failure says it 
   assert.match(text, /opened by itself \(reveal: expand on\): click the \\"More\\"/);
   assert.match(
     text,
-    /PlayBlocks opened it by itself first \(click the \\"More\\"\), and the step still failed/,
+    /PlayBlocks opened it by itself first \(click the \\"More\\" Button\), and the step still failed/,
   );
 });

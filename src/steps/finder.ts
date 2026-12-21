@@ -26,6 +26,7 @@ import {
   thingQuery,
 } from '../snapshot/index.ts';
 import { formatQuery, type Node, parseQuery } from '../select/index.ts';
+import { hasReference } from '../template/index.ts';
 import { currentSettings } from '../settings/index.ts';
 import { recordEvent } from '../records/index.ts';
 import { describeOperand } from './bind.ts';
@@ -142,6 +143,20 @@ function targetQuery(t: Exclude<Target, { it: true }>, readingOrder = false): { 
   const own = !t.selector && t.category ? getCategory(t.category)?.query : undefined;
   const fromType = own && hasPicture(own) ? own : undefined;
   const pic = t.selector ? `@${t.selector}` : fromType;
+  if (t.selector && !hasPicture(pic!)) {
+    // A named selector (`the @kitchen.viewButton`): its query, with what the description adds (a
+    // context, a state) as a description of any element.
+    const rest: Description = {
+      ...t,
+      selector: undefined,
+      category: undefined,
+      ordinal: undefined,
+      every: false,
+    };
+    const plain = !rest.context.length && !rest.states.length && rest.text === undefined;
+    const q: Query = plain ? pic! : { op: 'and', args: [parseQuery(pic!), thingQuery(rest)] };
+    return { q, ordinal: t.every ? undefined : t.ordinal };
+  }
   if (pic && hasPicture(pic)) {
     const rest =
       fromType && t.text !== undefined
@@ -204,9 +219,13 @@ export async function locateOn(
       candidates: all.slice(0, 8).map((n) => `${n.ref} ${n.role} "${n.name}"`),
     });
   }
-  if (!isRef && ordinal !== undefined && h.kind === 'desktop') {
-    // Every match, in reading order of the drawn boxes, then the ordinal's pick.
-    const all = snap.readingOrder(query(snap, target, { mode }).map((x) => snap.node(x.ref)));
+  if (!isRef && ordinal !== undefined) {
+    // Every match, in order (on a desktop the reading order of the drawn boxes), then the ordinal's pick.
+    const all = inReadingOrder(
+      h,
+      snap,
+      query(snap, target, { mode }).map((x) => snap.node(x.ref)),
+    );
     if (all.length) return { snap, node: pickOrdinal(all, ordinal, target) };
   }
   try {
@@ -267,6 +286,7 @@ export async function revealOn(
   node: SNode,
   allow?: Partial<Record<RevealAction['action'], boolean>>,
   query?: (snap: Snapshot) => Promise<SNode[]>,
+  opened?: (said: string) => void,
 ): Promise<{ snap: Snapshot; node: SNode; did: string }> {
   const did: string[] = [];
   let cur = { snap, node };
@@ -281,19 +301,26 @@ export async function revealOn(
     const off = allow ? steps.filter((s) => allow[s.action] === false) : [];
     if (off.length) {
       const say = off.map((s) => revealWords(cur.snap, s)).join(', then ');
+      const allowLine = `reveal: { ${[...new Set(off.map((s) => `${s.action}: true`))].join(', ')} } would let steps do it on their own`;
       throw new PbError('E_STATE', `${describeNode(cur.node)} is not visible: a person would first ${say}`, {
-        possibleCause: `the test may not ${say} first, and the setting reveal keeps steps from doing it on their own (reveal: { ${[...new Set(off.map((s) => `${s.action}: true`))].join(', ')} } would let steps do it on their own)`,
+        // Hover-only content is not displayed until hovered: "appears on hover".
+        possibleCause: off.some((s) => s.action === 'hover')
+          ? `appears on hover: it may show only while the mouse is over it, and the test may not ${say} first (${allowLine})`
+          : `the test may not ${say} first, and the setting reveal keeps steps from doing it on their own (${allowLine})`,
       });
     }
     // Each time a step opens something by itself, the run log says so; a
     // failure below says what it tried ("still not visible after: ...").
     const opens = steps.filter((x) => x.action !== 'scroll');
-    if (opens.length)
+    if (opens.length) {
+      const said = opens.map((x) => revealWords(cur.snap, x)).join(', then ');
       recordEvent({
         type: 'log',
         level: 'warn',
-        msg: `opened by itself (reveal: ${[...new Set(opens.map((x) => x.action))].join(', ')} on): ${opens.map((x) => revealWords(cur.snap, x)).join(', then ')}`,
+        msg: `opened by itself (reveal: ${[...new Set(opens.map((x) => x.action))].join(', ')} on): ${said}`,
       });
+      opened?.(said);
+    }
     await h.input(() => h.driver.reveal(steps));
     did.push(revealText(cur.node.reveal));
     const fresh = await h.snap();
@@ -376,7 +403,7 @@ function coveredBy(n: SNode, allow: Partial<Record<RevealAction['action'], boole
 }
 
 /** How a finder runs: the mode, the step's time and the place it finds in (what a context scoped, what `it` is). */
-interface FinderOptions {
+export interface FinderOptions {
   mode: 'human' | 'full';
   /** ms a description waits to match. */
   timeout: number;
@@ -384,6 +411,17 @@ interface FinderOptions {
   state(): DriverState;
   /** What a step may do on its own to bring an element into view: the setting `reveal`, unless the caller says. */
   reveal?(): Partial<Record<RevealAction['action'], boolean>>;
+  /** Told each time a step opens something by itself to reach its element, in a person's words. */
+  opened?(said: string): void;
+  /** A description's words with their references filled, when the step runs (lazily, as a value is). */
+  fill?(text: string): string;
+}
+
+/** A description with every reference in its words filled (its own and those of the things it is placed by). */
+function filledThing(d: Description, fill: (text: string) => string): Description {
+  const text = d.text !== undefined && hasReference(d.text) ? fill(d.text) : d.text;
+  const context = d.context.map((c) => ({ ...c, target: filledThing(c.target, fill) }));
+  return { ...d, ...(text !== undefined ? { text } : {}), context };
 }
 
 /** What a finder gives each adapter: the elements a step names, found in the frame. */
@@ -396,6 +434,8 @@ export interface Finder {
   matchAll(snap: Snapshot, q: Query, m?: 'human' | 'full'): Promise<SNode[]>;
   /** The one element a query names, waited for and revealed. */
   target(q: Query): Promise<SNode>;
+  /** The one element a place names (`in the "Payment" Frame, …`): waited for, never revealed or waited out from under a cover. */
+  place(q: Query): Promise<SNode>;
   /** The element a thing names, or each one of a set (each found again by its identity before its turn). */
   each(a: StepAction, thing: Target, visit: (n: SNode) => Promise<unknown>): Promise<void>;
   /** How many elements a thing names now. */
@@ -424,15 +464,16 @@ export function finder(h: DriverHost, o: FinderOptions): Finder {
       if (!st.prev) throw new PbError('E_INPUT', '"it" has nothing to refer to');
       return st.prev;
     }
-    // The description itself, placed where a context put it, in what a context scoped; the
-    // snapshot query reads it. What a context left out is no match.
-    const placed = st.with?.length ? { ...t, context: [...t.context, ...st.with] } : t;
+    // The description itself, its references filled, placed where a context put it, in what a
+    // context scoped; the snapshot query reads it. What a context left out is no match.
+    const t1 = o.fill ? filledThing(t as Description, o.fill) : t;
+    const placed = st.with?.length ? { ...t1, context: [...t1.context, ...st.with] } : t1;
     const { q: d, ordinal } = targetQuery(placed, h.kind === 'desktop');
     const inScope = st.scope ? within(st.scope, d) : d;
     const out = (st.apart ?? []).map(
       (c): Node => ({
         op: 'not',
-        arg: thingQuery({ ...t, ordinal: undefined, every: false, context: [...t.context, c] }),
+        arg: thingQuery({ ...t1, ordinal: undefined, every: false, context: [...t1.context, c] }),
       }),
     );
     const q: Query = out.length ? { op: 'and', args: [asNode(inScope), ...out] } : inScope;
@@ -504,7 +545,7 @@ export function finder(h: DriverHost, o: FinderOptions): Finder {
       // Covered by something a step may not close on its own: a cover often goes by itself, so it
       // is waited for until the step's time, then said.
       const cover = coveredBy(loc.node, allow);
-      if (!cover) return (await revealOn(h, loc.snap, loc.node, allow, asWritten)).node;
+      if (!cover) return (await revealOn(h, loc.snap, loc.node, allow, asWritten, o.opened)).node;
       if (Date.now() >= end) {
         const n = loc.node;
         const c = loc.snap.byRef.get(cover);
@@ -560,8 +601,23 @@ export function finder(h: DriverHost, o: FinderOptions): Finder {
           ref = noted(replay(now, id, { ...limits(), liveOf: h.driver.liveOf?.() })).ref;
           if (i && id.fallback) identityFallback(`every: element ${i + 1} of ${ids.length}`);
         } catch (e) {
-          // Gone before its turn: skipped with a note. Two alike: stop rather than guess.
-          if (/could be any of/.test((e as Error).message)) throw e;
+          // Gone before its turn: skipped. Others like it still there, none surely it (a list drawn
+          // again with nothing to tell its items apart): stop rather than guess.
+          const like = (await matchAll(now, q, 'full')).filter((m) => m.name === id.fingerprint.name);
+          if (/could be any of/.test((e as Error).message) || like.length)
+            throw new PbError(
+              'E_AMBIGUOUS',
+              `every: the page changed and the element ${i + 1} of ${ids.length} cannot be told apart: ${(e as Error).message}`,
+              {
+                possibleCause:
+                  'this may be because the page drew its elements again with nothing that tells them apart (no id, no row key, no text of their own); a step that names each one (by its text, its row or its place) finds it',
+              },
+            );
+          recordEvent({
+            type: 'log',
+            level: 'info',
+            msg: `every: element ${i + 1} of ${ids.length} is gone; skipped`,
+          });
           continue;
         }
         await seen(now.node(ref));
@@ -593,6 +649,7 @@ export function finder(h: DriverHost, o: FinderOptions): Finder {
     desc,
     matchAll,
     target,
+    place: async (q) => (await findWaiting(q)).node,
     each,
     count: async (a, thing) => query(await h.snap(), desc(a, thing), { mode }).length,
     async now(a, thing, m = mode) {

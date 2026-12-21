@@ -30,8 +30,7 @@ async function keepValue(a: StepAction, k: DoKit): Promise<unknown> {
         possibleCause:
           'this may be because the phrase before returned nothing to save (a value or an element can be saved: save "{{x}}" as "y", save the "Total" Text as "y")',
       });
-  } else if (a.target && a.expect === 'count') v = await k.surface.count(a, a.target);
-  else if (a.target) v = await readOf(a, k);
+  } else if (a.target) v = await readOf(a, k);
   else v = k.value(a.value ?? '');
   k.keep(a, v);
   return v;
