@@ -102,6 +102,12 @@ window.pbLook = (() => {
   }
 
   // ---- regions ----
+  /** A block's row of the table of structures (src/workbench/structures.ts, served as pbStructures). */
+  const structureOf = (b) => (window.pbStructures ?? []).find((s) => s.block === b.type);
+  /** The steps inside it run again each pass: a loop's region. */
+  const runsAgain = (b) => !!structureOf(b)?.runsAgain;
+  /** A block a file holds (a test, a group of tests, a flow): no region reaches past it. */
+  const heldByFile = (b) => structureOf(b)?.group === 'file';
   /** The region a step stands in, from what holds it: the colon of the step above, a loop, a code if. */
   function inherited(line, memo) {
     if (memo.has(line)) return memo.get(line);
@@ -109,7 +115,7 @@ window.pbLook = (() => {
     const holder = line.getSurroundParent?.();
     if (holder) {
       if (isLine(holder)) out = regionsOf(holder, memo).colon;
-      else if (['pb_repeat', 'pb_loop', 'pb_whenever'].includes(holder.type)) out = 'loop';
+      else if (runsAgain(holder)) out = 'loop';
       else if (holder.type === 'pb_if') {
         const inElse = (() => {
           for (let x = holder.getInputTargetBlock('ELSE'); x; x = x.getNextBlock())
@@ -126,8 +132,8 @@ window.pbLook = (() => {
   function inheritedThrough(b, memo) {
     for (let p = b; p; p = p.getSurroundParent?.()) {
       if (isLine(p)) return regionsOf(p, memo).colon;
-      if (['pb_repeat', 'pb_loop', 'pb_whenever'].includes(p.type)) return 'loop';
-      if (['pb_test', 'pb_describe', 'pb_flow'].includes(p.type)) return null;
+      if (runsAgain(p)) return 'loop';
+      if (heldByFile(p)) return null;
     }
     return null;
   }

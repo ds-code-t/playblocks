@@ -434,7 +434,7 @@ const BLOCK_LIST = 'blocks of the structures';
  * an open item: `look.js` (the loop regions and the blocks a file holds) and `picture.js` (the step
  * blocks). The list only shrinks.
  */
-const BLOCK_LISTS_TO_MOVE = ['src/workbench/site/look.js', 'src/workbench/site/picture.js'];
+const BLOCK_LISTS_TO_MOVE = ['src/workbench/site/picture.js'];
 
 /** Every colour value and every copy of a served table in the page scripts under root. */
 export function pageCopies(

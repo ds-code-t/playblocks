@@ -45,6 +45,15 @@ test('every kind of the spec model has a structure, and each names a group, a ro
   }
 });
 
+test('the structures whose steps run again each pass are the loops: the repeat, the loop in code and the whenever block', () => {
+  assert.deepEqual(
+    STRUCTURES.filter((s) => s.runsAgain)
+      .map((s) => s.block)
+      .sort(),
+    ['pb_loop', 'pb_repeat', 'pb_whenever'],
+  );
+});
+
 test("a value in a step is the sentence's value block: no page script defines a block of its own for a value, or folds steps into one", () => {
   for (const f of readdirSync(join(import.meta.dirname, 'site')).filter((x) => x.endsWith('.js'))) {
     const text = site(f);

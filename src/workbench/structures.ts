@@ -126,6 +126,8 @@ interface Structure {
   view?: true;
   /** The part of a step's reading it draws, when it draws one. */
   draws?: Draws;
+  /** The steps inside it run again each pass (a loop): the look draws them in a loop's region. */
+  runsAgain?: true;
 }
 
 // ---------- the parts several structures share ----------
@@ -292,6 +294,7 @@ export const STRUCTURES: readonly Structure[] = [
     example: `await repeat(3, async () => {\n  await pb('click the "Next" Button');\n});`,
     group: 'conditions',
     role: 'loop',
+    runsAgain: true,
     parts: [
       {
         key: 'slot',
@@ -344,6 +347,7 @@ export const STRUCTURES: readonly Structure[] = [
     example: `await pb('whenever the page loads, log "loaded"');`,
     group: 'conditions',
     role: 'whenever',
+    runsAgain: true,
     parts: [
       {
         key: 'rows',
@@ -645,6 +649,7 @@ export const STRUCTURES: readonly Structure[] = [
     example: `for (const user of users) {\n  await pb('enter "{{user.name}}" into the "Name" Field');\n}`,
     group: 'more',
     role: 'loop',
+    runsAgain: true,
     parts: [
       {
         key: 'keyword',
