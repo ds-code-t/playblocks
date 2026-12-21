@@ -43,6 +43,18 @@ Dan, 2026-12-21 08:38 and 08:52: the lead's recommendation on each question of `
 
 ### The logic and the grammar engine
 
+- Judgment calls in step 6a's design (`docs/review/2026-12-21-6a-design.md`, section 13), for review, the logic and the wording first:
+  - Two texts compare as texts (`ensure "02134" is "2134"` fails); a number on either side or `numerically` compares numbers. A conversion that fails stops the step and saves nothing. `number` is strict: `"$40" number` is refused, and `the first number in "12 items"` looks for one.
+  - `whose` is the filter for a member, `its` and `their` read one off `it` and `them`; a part of a thing is written only with its possessive, a conversion only without one; `the title` and `the url` stand alone as the Page's. Members are values, never things.
+  - Saving a thing keeps the thing, and `{{t}}` gives its value; `{{row}}'s label` reads the row now, `{{row.label}}` as it was when kept.
+  - Order words with no type named take the one ordered type both sides are wholly written as (the one place a writing decides, against held call 33's "no matching by shape"); `before` and `after` for dates and times of day, never `greater than`; `between` takes both.
+  - `month` and `year` are a `calendar-span`, not a duration (`plus 1 month` from January 31 gives the end of February); `week` joins the units of a duration. The result of `plus` is written its type's way.
+  - The names: `structure` for keys, values and lists; `tidily` for the default comparison; `dated` for the tag; `iso-date`, `epoch-milliseconds`, `epoch-seconds`; `name` for `identifier`, `description` for `query`; `with own settings`. `float` and `element` go; `mustMatch` goes.
+  - A ticked box's value is true or false; `boolean` reads true and false, yes and no, on and off, in any case. Text-like types compare by what matters in them (`compared`): a phone by its digits.
+  - `replace` changes a value, never the page; `Match` stays only for a text or a pattern.
+  - A kind has one notation for slots, flow inputs, custom steps and what a definition gives back; a slot for a word is checked to be one word; a slot filled with plain text that fits several of its kinds is refused; no mark fills a reference early inside quotes (held call 29); `'number: 5'` with no reference is refused.
+  - `$number` and `$boolean` are the value types' own, `$string`, `$length`, `$count` and `$round` stay JSONata's, `$as(x, "<type>")` reaches any type; in an expression a typed value takes part by its type; a typed value is stored with its plain form; `{ "$type": …, "$original": … }` is the one way a data file types a value.
+  - 6a is five steps, and the first runs before phase 7 is done.
 - Judgment calls in step 6c's design (`docs/review/2026-12-21-6c-design.md`, section 9), for review:
   - One call, `define(kind, name, parts)`, not a function per kind; a definition's file holds plain values and marked code parts, and a run imports a file only when it needs its code.
   - The project's own definitions live in `profiles/default/`, custom steps and functions included, and the root `blocks/` goes (held call 19 put custom steps in the blocks folder; calls 86 and 87 need them in a profile).
@@ -441,6 +453,8 @@ What an agent pays for a whole task with the glance (Dan, 2026-12-20 21:03 to 22
 - A double-quoted reference read through a value type is never filled: `ensure the "Total" Text money is "{{t}}"` fails as `"{{t}}" cannot be read as money`, `ensure the "Due" Text date is less than "{{e}}" date` likewise, and `save "{{d}}" date as "s1"` keeps the text `{{d}}`: `withData` (`src/lexicon/data.ts`) does not hand on the adapter's `holdsReference` (step 3g).
 
 - Seen by step 6c's design (section 11), each for the step named: `src/steps/profiles.ts` still watches for a `profile.yaml` and `src/steps/upgrade.ts` for a `catalog-map.yaml`, and `profile.map`'s summary says an old one is read and replaced, which the code does not do (6c-1); `src/records/reporter.ts` clears `playblocks-results/.auth`, which nothing writes, and `src/steps/README.md` says a user runs in a browser of its own with logins saved there, neither so (6c-2); `ACTOR_KEYWORD` in `src/steps/grammar.ts` and a form without quotes the grammar does not read (6c-2); the guide's loop example types the current user's name, not the row's (6c-2); a saved element put in a map and passed to a flow arrives as its text (6b).
+
+- Found by step 6a's design (section 14), each for the part named: `boolean`, `lowercase`, `uppercase`, `resolve`, `unmask`, `json`, `yaml` and `xml` do nothing, `zip-code`, `phone`, `email`, `url`, `uuid`, `address` and `path` convert and check nothing in a save, two texts compare as numbers, and the time functions read `12/10/2026` month first (6a.1); `get every email Match in …` looks in `data/patterns` only (6a.1); `save the … options`, `save the title`, `save the url`, a Checkbox's value, a Section saved without a conversion and an address's `zip-code` save the wrong thing (6a.2); a kept element in an expression writes itself in quote marks (6a.3); `save every zip-code in "{{a}}"` keeps the word `zip-code` (6a.4); a slot's kind is typed into the page and never checked (6a.5). Two more are step 3g's: `error`, `warning`, `info` and `identifier` read what a field holds; `ensure "{{done}}" is true` and the like are refused.
 
 ## Second pass (a chat that did not build it)
 
