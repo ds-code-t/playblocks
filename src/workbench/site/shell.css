@@ -1930,7 +1930,7 @@ main[data-doc] {
   max-height: 50vh;
   overflow: auto;
 }
-/* The sub-tabs of the open test: Text, Blocks, Picture, Code; exactly one shows. */
+/* The sub-tabs of the open test: Blocks, Reading, Picture, Code; exactly one shows. */
 .subtabs {
   display: inline-flex;
   border: 1px solid var(--line);

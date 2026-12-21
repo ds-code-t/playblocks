@@ -83,14 +83,14 @@
     });
   window.pbBlocks.enableNesting?.(ws);
   window.pbSentence.watch(ws);
-  // The look of the steps: Text (faint blocks, the step being edited in full) or Blocks.
+  // The look of the steps: Blocks, or Reading (faint blocks, the step being edited in full).
   window.pbLook.watch(ws);
-  // The sub-tabs of the open test: Text, Blocks, Picture, Code; exactly one shows.
+  // The sub-tabs of the open test: Blocks, Reading, Picture, Code; exactly one shows.
   let subTab = window.pbLook.view;
   const showSubTabs = () => {
     for (const [id, v] of [
-      ['#look-text', 'text'],
       ['#look-blocks', 'blocks'],
+      ['#look-reading', 'reading'],
       ['#mode-picture', 'picture'],
       ['#code', 'code'],
     ])
@@ -98,7 +98,7 @@
   };
   showSubTabs();
   window.pbLook.onView((v) => {
-    if (subTab === 'text' || subTab === 'blocks') subTab = v;
+    if (subTab === 'reading' || subTab === 'blocks') subTab = v;
     showSubTabs();
   });
   /** Show one sub-tab of the open test (the others give way). */
@@ -109,7 +109,7 @@
     }
     if (v !== 'picture') window.pbPicture?.setMode('steps');
     subTab = v;
-    if (v === 'text' || v === 'blocks') {
+    if (v === 'reading' || v === 'blocks') {
       window.pbLook.setView(v);
       Blockly.svgResize(ws);
     } else if (v === 'picture') await window.pbPicture?.open();
@@ -122,7 +122,7 @@
     showSubTabs();
     return { view: subTab };
   }
-  $('#look-text')?.addEventListener('click', () => setSubTab('text'));
+  $('#look-reading')?.addEventListener('click', () => setSubTab('reading'));
   $('#look-blocks')?.addEventListener('click', () => setSubTab('blocks'));
   $('#mode-picture')?.addEventListener('click', () =>
     setSubTab('picture').catch((e) => status(e.message, true)),

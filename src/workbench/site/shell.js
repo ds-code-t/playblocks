@@ -32,7 +32,7 @@
     density: 'comfortable',
     // Workbench preferences (Settings ▸ Workbench preferences): this browser's, never the project's.
     maxTabs: 10,
-    firstView: 'text',
+    firstView: 'blocks',
   };
   const clone = (o) => JSON.parse(JSON.stringify(o));
   function loadLayout() {
@@ -46,7 +46,7 @@
       if (raw.chat) out.chat = { ...out.chat, ...floatOf(raw.chat) };
       for (const k of ['explorerMode', 'theme', 'density']) if (typeof raw[k] === 'string') out[k] = raw[k];
       if (Number.isInteger(raw.maxTabs) && raw.maxTabs >= 1) out.maxTabs = Math.min(50, raw.maxTabs);
-      if (raw.firstView === 'blocks' || raw.firstView === 'text') out.firstView = raw.firstView;
+      if (raw.firstView === 'blocks' || raw.firstView === 'reading') out.firstView = raw.firstView;
       return out;
     } catch {
       return clone(DEFAULTS);
@@ -113,7 +113,7 @@
     for (const k of ['explorerMode', 'theme', 'density'])
       if (typeof patch[k] === 'string') layout[k] = patch[k];
     if (Number.isInteger(patch.maxTabs) && patch.maxTabs >= 1) layout.maxTabs = Math.min(50, patch.maxTabs);
-    if (patch.firstView === 'text' || patch.firstView === 'blocks') layout.firstView = patch.firstView;
+    if (patch.firstView === 'reading' || patch.firstView === 'blocks') layout.firstView = patch.firstView;
     save();
     apply();
     return state();
@@ -500,8 +500,8 @@
             }}></label>
           <p class="muted">Past it, the tab untouched longest closes; never one with unsaved edits.</p>
           <label>Open tests in <select @change=${(e) => set({ firstView: e.target.value })}>
-            <option value="text" ?selected=${layout.firstView === 'text'}>Text</option>
-            <option value="blocks" ?selected=${layout.firstView === 'blocks'}>Blocks</option></select></label>
+            <option value="blocks" ?selected=${layout.firstView === 'blocks'}>Blocks</option>
+            <option value="reading" ?selected=${layout.firstView === 'reading'}>Reading</option></select></label>
           <label>Theme <select @change=${(e) => setTheme(e.target.value)}>
             ${['system', 'light', 'dark'].map((t) => html`<option value=${t} ?selected=${layout.theme === t}>${t}</option>`)}</select></label>
           <label>Density <select @change=${(e) => set({ density: e.target.value })}>

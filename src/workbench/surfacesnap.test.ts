@@ -11,7 +11,7 @@ function page() {
   const { window, document } = parseHTML(`<html><body data-opened="tests/a.spec.ts">
     <div id="menubar"><div class="menu"><button class="menu-btn">File</button><div class="menu-list" hidden><button role="menuitem" data-command="file.save">Save</button></div></div></div>
     <div id="tabs"><button data-tab="tests/a.spec.ts" aria-selected="true"><span class="dirty">a</span></button></div>
-    <div id="views" role="tablist"><button role="tab" id="look-text" aria-selected="true">Text</button></div>
+    <div id="views" role="tablist"><button role="tab" id="look-blocks" aria-selected="true">Blocks</button></div>
     <div id="chat"><div class="msg agent" data-id="m1">Which account?</div></div>
     <div id="questions"><div data-q="q1"><div>Pick one</div><button data-qid="q1" data-answer="A">A</button></div></div>
     <input id="search" value="checkout">

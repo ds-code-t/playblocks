@@ -80,7 +80,7 @@ test('the Workbench tutorial starts with a single click step and names each canv
   assert.match(text, /Everything you open there is a tab above it/);
   // The views of an open test by the names the window shows (Grok r2, HCR 71).
   const views = labels('views');
-  assert.deepEqual(views, ['Text', 'Blocks', 'Picture', 'Code']);
+  assert.deepEqual(views, ['Blocks', 'Reading', 'Picture', 'Code']);
   for (const v of views) assert.ok(text.includes(v), `the tutorial names ${v}`);
   // The profile on the right is one card, pointing at its tree.
   const profile = wb.steps.find((s) => s.title === 'The profile')!;
@@ -101,8 +101,8 @@ test('the tabs, Explorer modes and the views of a test each carry a plain toolti
     /data-mode="data"[^>]*title="Data: /,
     /data-mode="files"[^>]*title="Files: /,
     /data-mode="flows"[^>]*title="Flows: /,
-    /id="look-text"[^>]*title="Text: /,
     /id="look-blocks"[^>]*title="Blocks: /,
+    /id="look-reading"[^>]*title="Reading: /,
     /id="mode-picture"[^>]*title="Picture: /,
     /id="code"[^>]*title="Code: /,
   ])

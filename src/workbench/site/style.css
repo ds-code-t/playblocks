@@ -2011,69 +2011,69 @@ g.sb-paint .sb-bracket {
 }
 /* Text: the steps read like text. The blocks are faint; a hovered step lifts; the step being
    edited (sb-full) shows in full. Words keep a hint of their role. */
-.pb-view-text g.sb-s:not(.sb-full) > .blocklyPath {
+.pb-view-reading g.sb-s:not(.sb-full) > .blocklyPath {
   fill: color-mix(in srgb, var(--c) 5%, transparent);
   stroke: color-mix(in srgb, var(--c) 20%, transparent);
   stroke-width: 1px;
 }
-.pb-view-text g.sb-s.sb-lit:not(.sb-full) > .blocklyPath {
+.pb-view-reading g.sb-s.sb-lit:not(.sb-full) > .blocklyPath {
   fill: color-mix(in srgb, var(--c) 14%, transparent);
   stroke: color-mix(in srgb, var(--c) 60%, transparent);
 }
 /* A selected step keeps the selection's strong outline in Text too (P15). */
-.pb-view-text g.sb-s.pb-selected > .blocklyPath {
+.pb-view-reading g.sb-s.pb-selected > .blocklyPath {
   stroke: #2f7de1;
   stroke-width: 3px;
 }
-.pb-view-text g.sb-s.pb-selected.pb-anchor > .blocklyPath {
+.pb-view-reading g.sb-s.pb-selected.pb-anchor > .blocklyPath {
   stroke-width: 4px;
 }
-.pb-view-text g.sb-s:not(.sb-full) > g > text {
+.pb-view-reading g.sb-s:not(.sb-full) > g > text {
   fill: var(--sb-ink) !important;
   font-weight: 500;
 }
-.pb-view-text g.sb-s:not(.sb-full) > g > rect {
+.pb-view-reading g.sb-s:not(.sb-full) > g > rect {
   fill-opacity: 0 !important;
   stroke-opacity: 0 !important;
 }
-.pb-view-text g.sb-s:not(.sb-full) > g.sb-verb > text,
-.pb-view-text g.sb-s:not(.sb-full) > g.sb-keyword > text,
-.pb-view-text g.sb-s:not(.sb-full) > g.sb-joint > text {
+.pb-view-reading g.sb-s:not(.sb-full) > g.sb-verb > text,
+.pb-view-reading g.sb-s:not(.sb-full) > g.sb-keyword > text,
+.pb-view-reading g.sb-s:not(.sb-full) > g.sb-joint > text {
   fill: color-mix(in srgb, var(--c) 75%, var(--sb-ink)) !important;
   font-weight: 700;
 }
-.pb-view-text g.sb-r-rest:not(.sb-full) > g.sb-verb > text {
+.pb-view-reading g.sb-r-rest:not(.sb-full) > g.sb-verb > text {
   font-weight: 500;
 }
-.pb-view-text g.sb-s:not(.sb-full) > g.sb-join > text,
-.pb-view-text g.sb-s:not(.sb-full) > g > text.sb-grip,
-.pb-view-text g.sb-s:not(.sb-full) > g > .sb-grip {
+.pb-view-reading g.sb-s:not(.sb-full) > g.sb-join > text,
+.pb-view-reading g.sb-s:not(.sb-full) > g > text.sb-grip,
+.pb-view-reading g.sb-s:not(.sb-full) > g > .sb-grip {
   fill: var(--sb-quiet-ink) !important;
 }
-.pb-view-text g.sb-s:not(.sb-full) > g.sb-words > text {
+.pb-view-reading g.sb-s:not(.sb-full) > g.sb-words > text {
   fill: var(--sb-words) !important;
 }
-.pb-view-text g.sb-s:not(.sb-full) > g.sb-chip > rect {
+.pb-view-reading g.sb-s:not(.sb-full) > g.sb-chip > rect {
   fill: #0d9488 !important;
   fill-opacity: 0.14 !important;
   stroke: #0d9488 !important;
   stroke-opacity: 0.55 !important;
 }
-.pb-view-text g.sb-s:not(.sb-full) > g.sb-chip > text {
+.pb-view-reading g.sb-s:not(.sb-full) > g.sb-chip > text {
   fill: var(--sb-chip-ink) !important;
   font-weight: 600;
 }
-.pb-view-text g.sb-line:not(.sb-full) > g.sb-paint .sb-wash {
+.pb-view-reading g.sb-line:not(.sb-full) > g.sb-paint .sb-wash {
   opacity: 0.12;
 }
-.pb-view-text g.sb-line.sb-lit:not(.sb-full) > g.sb-paint .sb-wash {
+.pb-view-reading g.sb-line.sb-lit:not(.sb-full) > g.sb-paint .sb-wash {
   opacity: 0.22;
 }
 /* The dropdown arrows show only on a step under the pointer or being edited. */
-.pb-view-text g.sb-s:not(.sb-full):not(.sb-lit) > g > text > tspan {
+.pb-view-reading g.sb-s:not(.sb-full):not(.sb-lit) > g > text > tspan {
   fill-opacity: 0 !important;
 }
-.pb-view-text g.sb-line:not(.sb-full):not(.sb-lit) > g.sb-paint .sb-band {
+.pb-view-reading g.sb-line:not(.sb-full):not(.sb-lit) > g.sb-paint .sb-band {
   opacity: 0.55;
 }
 /* A run over the phrases (look.js): the light over the phrase being run, the ones done, the warmth

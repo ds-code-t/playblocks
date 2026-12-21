@@ -10,9 +10,9 @@
      what a colon found) is a faint wash behind that stretch of the line and one band along its
      foot that changes colour where the region does. A colon's region runs down the nested steps
      as a bar beside them; the steps under it carry the same wash.
-   - Two views: Blocks shows every division at full strength; Text fades the outlines so a test
-     reads like text, a hovered step lifts, and the step being edited (the selected one) shows at
-     full strength.
+   - Two views: Blocks (the one a test opens in) shows every division at full strength; Reading
+     fades the outlines so a test reads like text, a hovered step lifts, and the step being edited
+     (the selected one) shows at full strength.
    - A run paints over the phrases: while it goes, a light sweeps over the phrase being run, the
      ones done fill in, and one that takes long warms to amber and then deep orange (red is kept for
      failures). In the log view a slow phrase stays warm with its time, a phrase run many times
@@ -31,11 +31,11 @@ window.pbLook = (() => {
     ctx: 'inside what the step found',
   };
 
-  // ---- the view: Blocks or Text; the Workbench preference says which a test opens in ----
-  let view = window.pbPrefs?.get('firstView') === 'blocks' ? 'blocks' : 'text';
+  // ---- the view: Blocks or Reading; the Workbench preference says which a test opens in ----
+  let view = window.pbPrefs?.get('firstView') === 'reading' ? 'reading' : 'blocks';
   const watched = new Set();
   function setView(v) {
-    view = v === 'blocks' ? 'blocks' : 'text';
+    view = v === 'reading' ? 'reading' : 'blocks';
     for (const ws of watched) applyView(ws);
     for (const fn of listeners) fn(view);
   }
@@ -43,7 +43,7 @@ window.pbLook = (() => {
   function applyView(ws) {
     const div = ws.getInjectionDiv?.();
     if (!div) return;
-    div.classList.toggle('pb-view-text', view === 'text');
+    div.classList.toggle('pb-view-reading', view === 'reading');
     div.classList.toggle('pb-view-blocks', view === 'blocks');
   }
 
@@ -63,7 +63,7 @@ window.pbLook = (() => {
     return null;
   }
 
-  // ---- lighting in the Text view: a hovered step lifts, the selected step shows in full ----
+  // ---- lighting in the Reading view: a hovered step lifts, the selected step shows in full ----
   function mark(line, cls, on) {
     if (!line || line.isDeadOrDying?.()) return;
     for (const b of ownBlocks(line)) b.getSvgRoot?.()?.classList.toggle(cls, on);

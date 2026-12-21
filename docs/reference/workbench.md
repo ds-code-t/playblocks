@@ -175,9 +175,9 @@ A command of the Workbench window: a menu item, a shortcut and a palette entry, 
 | `view.picture` | Picture (View): through wb.view. | `npx playblocks wb.command view.picture` |
 | `view.project` | Project map (View): through project.files. | `npx playblocks wb.command view.project` |
 | `view.query` | Query builder (View): through wb.query. | `npx playblocks wb.command view.query` |
+| `view.reading` | Reading (View): through wb.view. | `npx playblocks wb.command view.reading` |
 | `view.reset` | Reset layout (View): through wb.layout. | `npx playblocks wb.command view.reset` |
 | `view.runs` | Runs (View): through records.list. | `npx playblocks wb.command view.runs` |
-| `view.text` | Text (View): through wb.view. | `npx playblocks wb.command view.text` |
 | `view.theme.dark` | Theme: dark (View): through wb.layout. | `npx playblocks wb.command view.theme.dark` |
 | `view.theme.light` | Theme: light (View): through wb.layout. | `npx playblocks wb.command view.theme.light` |
 | `view.theme.system` | Theme: system (View): through wb.layout. | `npx playblocks wb.command view.theme.system` |

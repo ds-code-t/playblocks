@@ -1,4 +1,4 @@
-// The look of the step blocks: Text and Blocks views, the step being edited in full, colour by role,
+// The look of the step blocks: Blocks and Reading views, the step being edited in full, colour by role,
 // the region of an if washed behind the phrases it guards and barred beside the steps under its colon,
 // references as chips without braces or quotes (typed in, they split), names without their quotes, and
 // a run's marks over the phrases. Real mouse clicks and keys.
@@ -37,7 +37,7 @@ const on = (page: Page, js: string) =>
 const lines = (page: Page) =>
   on(page, `ws.getAllBlocks(true).filter((b) => b.type === 'pb_line').map((b) => b.sentence_())`);
 
-test('Text and Blocks, roles and regions, reference chips, run marks', async (t) => {
+test('Blocks and Reading, roles and regions, reference chips, run marks', async (t) => {
   const dir = freshProject(t, { 'package.json': '{ "type": "module" }\n', 'tests/a.spec.ts': SPEC });
   const wb = await startWorkbench({ cwd: dir, registry: await loadRegistry(), host: false });
   t.after(() => wb.stop());
@@ -49,19 +49,18 @@ test('Text and Blocks, roles and regions, reference chips, run marks', async (t)
   await page.waitForSelector('body[data-opened="tests/a.spec.ts"]');
   await page.waitForTimeout(500);
 
-  // Text is the view a test opens in; Blocks shows every division; the choice is the person's.
+  // Blocks is the view a test opens in; Reading fades the blocks; the choice is the person's.
   const view = () =>
     page.evaluate(() => {
       const div = (window as any).pbWorkspace.getInjectionDiv();
       return {
-        text: div.classList.contains('pb-view-text'),
-        pressed: document.querySelector('#look-text')!.getAttribute('aria-selected'),
+        reading: div.classList.contains('pb-view-reading'),
+        pressed: document.querySelector('#look-reading')!.getAttribute('aria-selected'),
       };
     });
-  assert.deepEqual(await view(), { text: true, pressed: 'true' });
-  await page.click('#look-blocks');
-  assert.deepEqual(await view(), { text: false, pressed: 'false' });
-  await page.click('#look-text');
+  assert.deepEqual(await view(), { reading: false, pressed: 'false' });
+  await page.click('#look-reading');
+  assert.deepEqual(await view(), { reading: true, pressed: 'true' });
 
   // The step being edited shows in full: a click on one of its phrases lights its own blocks only.
   const grip = await on(

@@ -177,7 +177,7 @@
       }),
     ],
     [
-      // The views of the open test: Text, Blocks, Picture, Code (view:look-text …).
+      // The views of the open test: Blocks, Reading, Picture, Code (view:look-blocks …).
       'view',
       '#views [role=tab]',
       (el) => ({

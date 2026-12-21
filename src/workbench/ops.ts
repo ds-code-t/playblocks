@@ -1973,8 +1973,8 @@ const wbLayout = defineOp({
     maxTabs: { type: 'number', desc: 'most tabs open at once (a Workbench preference, 10 by default)' },
     firstView: {
       type: 'string',
-      enum: ['text', 'blocks'],
-      desc: 'the view a test opens in (a Workbench preference)',
+      enum: ['blocks', 'reading'],
+      desc: 'the view a test opens in (a Workbench preference): blocks, or reading (faint blocks, the steps read like text)',
     },
     theme: { type: 'string', enum: ['light', 'dark', 'system'] },
     density: { type: 'string', enum: ['comfortable', 'compact'] },

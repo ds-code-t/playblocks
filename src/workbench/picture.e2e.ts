@@ -50,7 +50,7 @@ test('picture mode shows the page each step kept; the Run view shows a run', asy
     /run the test once/.test(document.querySelector('#status')!.textContent ?? ''),
   );
 
-  await page.click('#look-text');
+  await page.click('#look-blocks');
   await page.click('#run');
   await page.waitForFunction(
     () => /1 passed/.test(document.querySelector('#status')!.textContent ?? ''),
