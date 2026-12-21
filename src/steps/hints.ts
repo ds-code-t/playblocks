@@ -4,7 +4,7 @@
 // Workbench shows them on the block they concern (each can be dismissed, and turned off by kind);
 // the agents' tools return the same hints with parse and check. Plain test runs never see them.
 import { categoryNames, categoryWord, customTagOf } from '../element-types/index.ts';
-import { read, type ReadingNode, writeReading } from '../backbone/index.ts';
+import { type Engine, read, type ReadingNode, writeReading } from '../backbone/index.ts';
 import { closest } from '../lexicon/index.ts';
 import { checkItReach } from './itreach.ts';
 import { catalogEntry, pathHead } from '../data/index.ts';
@@ -20,11 +20,10 @@ const COUNT_CHECK = 'ensure the Rows count is at least 1';
  * count in the Table is at least 1`): the count check's reading with the loop's members as what it
  * counts, written by the grammar.
  */
-function countCheck(rep: StepAction): string | undefined {
+function countCheck(rep: StepAction, engine: Engine): string | undefined {
   const opener = rep.reading;
   const head = opener?.head as ReadingNode | undefined;
   const members = (head?.filters as ReadingNode[] | undefined)?.[0]?.obj as ReadingNode | undefined;
-  const engine = stepEngine();
   const model = read(engine, COUNT_CHECK);
   if (!members || typeof members !== 'object' || !model.ok) return undefined;
   const step = model.reading as ReadingNode;
@@ -81,6 +80,8 @@ interface HintRule {
 }
 
 interface StepInfo {
+  /** The grammar the steps are read with. */
+  engine: Engine;
   sentence: string;
   actions: StepAction[];
   /** Why the sentence does not read, when it does not. */
@@ -98,13 +99,13 @@ export function hintKinds(): { id: string; about: string }[] {
   return [...rules.values()].map((r) => ({ id: r.id, about: r.about }));
 }
 
-/** The hints for a list of steps in order (one test, flow or block body). */
-export function hintsFor(sentences: string[], off: string[] = []): Hint[] {
+/** The hints for a list of steps in order (one test, flow or block body), read with a project's grammar. */
+export function hintsFor(sentences: string[], off: string[] = [], engine: Engine = stepEngine()): Hint[] {
   const steps: StepInfo[] = sentences.map((sentence) => {
     try {
-      return { sentence, actions: parseSentence(sentence).actions };
+      return { engine, sentence, actions: parseSentence(sentence, engine).actions };
     } catch (e) {
-      return { sentence, actions: [], error: (e as Error).message };
+      return { engine, sentence, actions: [], error: (e as Error).message };
     }
   });
   const out: Hint[] = [];
@@ -143,7 +144,7 @@ defineHint({
     // The members' count, written by the grammar (`the Rows count in the "Orders" Table is at
     // least 1`); data as it is, with its count after it (`{{orders}} count`).
     const sentence =
-      (rep.lex?.query?.kind === 'thing' && countCheck(rep)) ||
+      (rep.lex?.query?.kind === 'thing' && countCheck(rep, steps[i]!.engine)) ||
       `ensure ${rep.each.what.trim()} count is at least 1`;
     return {
       message:

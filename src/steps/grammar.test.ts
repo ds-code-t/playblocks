@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict';
+import { writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { test } from 'node:test';
+import { tempDir } from '../../scripts/testkit.ts';
 import { main } from '../cli/index.ts';
 import { writeReading } from '../backbone/index.ts';
 import { stepEngine } from './core.ts';
@@ -13,6 +16,25 @@ test('playblocks parse', async () => {
     env: {},
   });
   assert.equal((env.items![0] as { actions: { word: string }[] }).actions[0].word, 'click');
+});
+
+test("parse and hints read with the grammar of the project they are asked in, not the process's folder", async (t) => {
+  const dir = tempDir(t, 'pb-parse-');
+  writeFileSync(join(dir, 'package.json'), '{ "type": "module" }\n');
+  writeFileSync(
+    join(dir, 'grammar.json'),
+    `${JSON.stringify({ words: [{ key: 'archived', kind: 'state', about: 'Moved to the archive.' }] })}\n`,
+  );
+  const line = 'ensure the "Case 7" Row is archived';
+  const ask = (...a: string[]) => main(a, { out: () => {}, cwd: dir, env: {} });
+  const parsed = await ask('parse', line);
+  assert.ok(parsed.ok, JSON.stringify(parsed.err));
+  assert.match(JSON.stringify(parsed.items), /"expect":"archived"/);
+  const hints = await ask('hints', line);
+  assert.deepEqual(hints.items, []);
+  // The process's own folder has no such word.
+  assert.notEqual(process.cwd(), dir);
+  assert.throws(() => parseSentence(line), /"archived" is not a known word/);
 });
 
 test("every sentence form's example comes back as itself, and from the templates alone as the same plan", () => {

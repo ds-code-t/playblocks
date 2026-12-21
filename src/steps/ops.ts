@@ -90,13 +90,15 @@ const parseOp = defineOp({
   async run(i: { sentence: string; phrases?: boolean }, ctx) {
     await loadActorFiles(ctx.cwd);
     await loadSelectorFiles(ctx.cwd);
-    const plan = parseSentence(i.sentence);
+    // The project's grammar, from its folder (what it defines is read as it runs).
+    const engine = stepEngine(ctx.cwd);
+    const plan = parseSentence(i.sentence, engine);
     // The line's phrases, cut by its reading.
-    const cut = readPieces(stepEngine(), i.sentence);
+    const cut = readPieces(engine, i.sentence);
     const phrases = cut.ok ? cut.pieces.phrases.map((p) => `${p.kind}: ${phraseText(p)}`) : [];
     if (i.phrases) return phrases;
     // The same hints the Workbench shows, for this sentence on its own.
-    const hints = hintsFor([i.sentence]).map(({ step: _s, ...h }) => h);
+    const hints = hintsFor([i.sentence], [], engine).map(({ step: _s, ...h }) => h);
     return ctx.verbose
       ? { ...plan, ...(hints.length ? { hints } : {}) }
       : {
@@ -190,7 +192,7 @@ const hintsOp = defineOp({
     if (i.kinds) return hintKinds();
     await loadActorFiles(ctx.cwd);
     await loadSelectorFiles(ctx.cwd);
-    return hintsFor(i.sentences ?? [], i.off ?? []);
+    return hintsFor(i.sentences ?? [], i.off ?? [], stepEngine(ctx.cwd));
   },
 });
 

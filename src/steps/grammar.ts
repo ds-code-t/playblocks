@@ -8,6 +8,7 @@ import { BROWSER_PROPS } from './browserprops.ts';
 import { type Description, customTagOf, thingLabel, useThingReader } from '../element-types/index.ts';
 import { PbError } from '../registry/index.ts';
 import {
+  type Engine,
   read,
   type Reading,
   type ReadingNode,
@@ -628,10 +629,11 @@ export function underTheHood(a: StepAction): string | undefined {
 /**
  * Read a step: the grammar backbone reads the line and the binder turns its one reading into the
  * plan. This is the one way from a sentence's text to something that runs; what may be written, and
- * what it means, comes from the grammar in force.
+ * what it means, comes from the grammar given (a project's), else the one in force in the working
+ * folder.
  */
-export function parseSentence(sentence: string): Plan {
-  return bindLine(sentence, stepEngine());
+export function parseSentence(sentence: string, engine?: Engine): Plan {
+  return bindLine(sentence, engine ?? stepEngine());
 }
 
 /**

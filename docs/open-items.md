@@ -341,7 +341,6 @@ What an agent pays for a whole task (Dan, 2026-12-20 21:03 to 22:04). `scripts/a
   - `src/steps/wordsfirst.e2e.ts`: its two Firefox tests need Firefox, which is tech debt.
   - `src/agent/pagetools.e2e.ts`, first test: it ends with `shots.text`, which needs the Windows OCR engine, so it fails on Linux; everything before that line passes.
 - The runner's branch for the new tense (`tense: 'new'`, `has appeared`, `has become "x"`) has no wording that reaches it: the grammar reads no such tense, so nothing binds it.
-- `parse` reads a line with the grammar of the folder the process runs in, not the project's: a word a project has just defined is unknown to `parse` and known to `sentence.read` (`parseSentence` calls `stepEngine()` with no folder).
 - `src/steps/bind.ts` takes the unknown word out of the reader's message with a pattern, though the reader states it (`unknown`).
 - `src/settings/settings.ts` keeps an edit distance of its own (`distance`, for an unknown `PLAYBLOCKS_` variable), which `COPIES_TO_MOVE` in `scripts/check-boundaries.ts` lets be while the settings are step 1c's files: it goes, switched to the registry's `editDistance`, in one commit with its entry there.
 - `scripts/composite-dump.ts` and `scripts/composite-metrics.ts` point to a "Composite rebuild" section of `docs/plan.md`, which has none.
