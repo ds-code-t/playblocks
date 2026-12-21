@@ -3,7 +3,7 @@
 status: active
 purpose: Build step 1a of docs/plan.md: the grammar's bugs and calls
 started: 2026-12-21T17:05:14Z
-last seen: 2026-12-21T17:05:21Z
+last seen: 2026-12-21T17:13:54Z
 inbox mark: 2026-12-21T17:05:14Z
 
 ## Log
