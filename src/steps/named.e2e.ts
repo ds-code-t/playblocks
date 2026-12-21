@@ -44,21 +44,25 @@ test('naming elements, default values, .live and .query with the namedFallback s
     assert.deepEqual(resolve('{{qty.key}}'), { own: 'id=qa', anchor: 'data-key=a', tag: 'input' });
     const byDescription = async (d: string): Promise<Locator | undefined> =>
       d === 'the 1st Textbox' ? page.locator('input').first() : undefined;
+    const byKey = async (css: string): Promise<Locator | undefined> => {
+      const l = page.locator(css);
+      return (await l.count()) === 1 ? l : undefined;
+    };
     // The rows swap places: .live follows the element, .query finds what is in its place now.
     await page.evaluate(() => {
       const ul = document.getElementById('list')!;
       ul.prepend(ul.children[1]);
     });
-    const live = await findNamedLocator('qty', page, byDescription);
+    const live = await findNamedLocator('qty', byKey, byDescription);
     assert.equal(live.via, 'live');
     assert.equal(await live.found.getAttribute('id'), 'qa');
-    const query = await findNamedLocator({ $named: 'qty', via: 'query' }, page, byDescription);
+    const query = await findNamedLocator({ $named: 'qty', via: 'query' }, byKey, byDescription);
     assert.equal(query.via, 'query');
     assert.equal(await query.found.getAttribute('id'), 'qb');
     // Gone by identity: falls back to the description, with a warning and a flag.
     clearLooseFlags();
     await page.evaluate(() => document.getElementById('qa')!.removeAttribute('id'));
-    const back = await findNamedLocator('qty', page, byDescription);
+    const back = await findNamedLocator('qty', byKey, byDescription);
     assert.equal(back.via, 'query');
     assert.match(String(back.warning), /qty\.live/);
     assert.ok(flagsNow().some((f) => /qty\.live/.test(String(f.detail))));
@@ -70,7 +74,11 @@ test('naming elements, default values, .live and .query with the namedFallback s
     await page.evaluate(() => document.getElementById('z')!.removeAttribute('id'));
     setSettings(currentScope(), { namedFallback: 'error' });
     await assert.rejects(
-      findNamedLocator('z', page, async () => page.locator('input')),
+      findNamedLocator(
+        'z',
+        async (css) => page.locator(css),
+        async () => page.locator('input'),
+      ),
       /fallback setting is error/,
     );
   });

@@ -14,13 +14,13 @@ import {
   registerCategory,
   STATE_TABLE,
   stateRow,
+  stateShows,
   unregisterCategory,
 } from '../element-types/index.ts';
 import { query, Snapshot, stateOk, stateWay } from '../snapshot/index.ts';
 import { stepDefinitions } from './core.ts';
 // The grammar the queries read descriptions with is put together by the steps module.
 import './index.ts';
-import { stateTree } from './predicate.ts';
 
 const archived = {
   words: [
@@ -83,10 +83,7 @@ test("a project's own state is read, offered, checked, shown and explained as a 
   types('b.selectors.yaml', 'archived: .gone, hidden: .folded, read-only: .locked');
   const loads = await run('parse', 'ensure the "Case 9" Case Card is archived');
   assert.ok(loads.ok, JSON.stringify(loads.err));
-  // Shown: the meaning tells it on a page (the in-page engine's tree) and in a snapshot, and a type's
-  // own way comes first.
-  assert.deepEqual(stateTree('archived', 'Row'), { op: 'operand', o: { k: 'css', v: '[data-archived]' } });
-  assert.deepEqual(stateTree('archived', 'Case Card'), { op: 'operand', o: { k: 'css', v: '.gone' } });
+  // Shown: the meaning tells it in the frame, and a type's own way comes first.
   const snap = desk(
     '<table><tr data-archived><td>Case 7</td></tr><tr><td>Case 8</td></tr></table><p class="case gone">Case 9</p><p class="case" data-archived>Case 10</p>',
   );
@@ -107,7 +104,7 @@ test("a project's own state is read, offered, checked, shown and explained as a 
 test('a state with no way to tell it is still a word: it reads, and says so when it runs', async (t) => {
   const { run } = project(t, { words: archived.words });
   assert.ok((await run('parse', 'ensure the "Case 7" Row is archived')).ok);
-  assert.equal(stateTree('archived', 'Row'), undefined);
+  assert.equal(stateShows('archived', 'Row'), undefined);
 });
 
 test('the state table has one row for each state of the grammar, and each shipped type says how a state shows only of those', () => {
@@ -119,8 +116,8 @@ test('the state table has one row for each state of the grammar, and each shippe
     const row = stateRow(s)!;
     // A state of an element is told in a page and in a snapshot; one of a value, a step or a kept
     // picture by what holds those.
-    if (!row.of || row.of.includes('element')) assert.ok(row.filter && row.snapshot, s);
-    else assert.ok(!row.filter && !row.snapshot, s);
+    if (!row.of || row.of.includes('element')) assert.ok(row.snapshot, s);
+    else assert.ok(!row.snapshot, s);
   }
   for (const name of categoryNames())
     for (const s of Object.keys(getCategory(name)?.states ?? {}))

@@ -57,10 +57,10 @@ export { independent, pickSources, sourceLevel } from './sources.ts';
 export { agentFacts, outline, revealText, windowLine } from './outline.ts';
 export { nodeFp } from './fp.ts';
 export { snapshotChanges } from './diff.ts';
-export { type Query, query, queryOne, stateOk, stateWay, thingQuery } from './query.ts';
-export { INPUT_ROLES, INTERACTIVE, NAME_FROM_CONTENT, nameOf, norm, roleOf, TAG_ROLES } from './roles.ts';
+export { type Query, query, queryOne, stateOk, stateWay, thingQuery, useNameLists } from './query.ts';
+export { INTERACTIVE } from './roles.ts';
 export { contrastRatio, parseBox, REF_FORM, Snapshot } from './snapshot.ts';
-export { COLOR_RE, deltaE, parseColor, snapshotBackend, xpathEngine } from './select.ts';
+export { deltaE, parseColor, snapshotBackend, xpathEngine } from './select.ts';
 export { xpath } from './xpath.ts';
 export { viewerHtml } from './viewer.ts';
 export { learnStructure, mergeFindings } from './structure.ts';
@@ -68,13 +68,5 @@ export { focusOf } from './focus.ts';
 export { parseMarkup } from './snapshot.ts';
 export { styleFingerprint } from './style.ts';
 export { ICON_REFS } from './iconrefs.ts';
-export {
-  cleanAttributeName,
-  drawnPseudo,
-  NAME_NOISE,
-  severityOf,
-  wordsFirst,
-  type WordsQuery,
-  wordsQueryFor,
-} from './wordsfirst.ts';
+export { cleanAttributeName, NAME_NOISE, severityOf } from './wordsfirst.ts';
 export { type CatalogMap, mapCatalog, mapChanges } from './catalogmap.ts';

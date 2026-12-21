@@ -333,13 +333,6 @@ for (const s of [
     cost: 'cheap',
     what: "Playwright's locators and PlayBlocks' selector engine, in Playwright's own isolated world",
   },
-  {
-    name: 'step-reads',
-    level: 'page',
-    surfaces: ['browser'],
-    cost: 'cheap',
-    what: "a step's own reads of the page (labels, names, sections, keys), in the page's own world",
-  },
 ] satisfies SourceInfo[])
   registerSource(s);
 

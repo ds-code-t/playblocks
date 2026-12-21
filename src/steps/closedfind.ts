@@ -1,91 +1,42 @@
-// Human mode on top of the DevTools snapshot. Playwright's locators cannot enter a closed shadow
-// root; the composite snapshot can (see driver-browser/closed.ts). When a step's element is not
-// found the ordinary way, and the page has closed roots, the description is looked up in the
-// snapshot, among the elements only DevTools showed, and the step acts on those through element
-// handles: real mouse and keys at the element, as a person would.
+// What only the frame reaches: an element inside a closed shadow root, and text drawn on a canvas.
+// Playwright's locators cannot enter a closed root, and canvas text is no element at all; the frame
+// holds both (see driver-browser/closed.ts and canvastext.ts). A step acts on them through a
+// stand-in: real mouse and keys at the element, as a person would.
 //
-// What comes back stands in for a Locator for what steps do with one (act, read, check, wait for
-// it to show); anything else says plainly that it is not available inside a closed root.
+// A stand-in stands in for a Locator for what steps do with one (act, read, check, wait for it to
+// show); anything else says plainly that it is not available inside a closed root.
 import type { ElementHandle, Locator, Page } from '@playwright/test';
-import type { Description } from '../element-types/index.ts';
+import type { BrowserDriver } from '../driver-browser/index.ts';
 import { PbError } from '../registry/index.ts';
-import { canvasTextOn } from './canvastext.ts';
-
-const hasClosed = new WeakMap<Page, { at: number; n: number }>();
+import type { SNode } from '../snapshot/index.ts';
 
 /**
- * Elements matching a description that only DevTools or the canvas notes show (inside closed
- * shadow roots, or text drawn on a canvas), as a stand-in locator.
+ * A stand-in for a node of the frame that only the frame reaches (inside a closed root, or text on
+ * a canvas); undefined for any other node.
  */
-export async function findInClosed(
-  page: Page,
-  t: Description,
-  mode: 'human' | 'full',
-): Promise<Locator | undefined> {
-  if (!page || typeof page.context !== 'function') return undefined;
-  const { exposeClosedRoots } = await import('../driver-browser/index.ts');
-  const seen = hasClosed.get(page);
-  // Looking costs a DevTools walk of the document: a page without closed roots is not asked again
-  // for two seconds.
-  let n = seen && Date.now() - seen.at < 2000 && seen.n === 0 ? 0 : -1;
-  if (n < 0) {
-    n = await exposeClosedRoots(page).catch(() => 0);
-    hasClosed.set(page, { at: Date.now(), n });
+export async function standInFor(page: Page, driver: BrowserDriver, n: SNode): Promise<Locator | undefined> {
+  const canvas = n.el.getAttribute('data-pb-canvas');
+  if (canvas) {
+    const box = (n.el.getAttribute('data-pb-box') ?? '').split(',').map(Number);
+    const cbox = (
+      n.el.ownerDocument.querySelector(`[data-pb-id="${canvas}"]`)?.getAttribute('data-pb-box') ?? ''
+    )
+      .split(',')
+      .map(Number);
+    if (box.length < 4 || cbox.length < 4) return undefined;
+    return canvasLocator(page, [
+      {
+        canvas: await driver.handle(canvas),
+        dx: box[0]! - cbox[0]!,
+        dy: box[1]! - cbox[1]!,
+        w: box[2]!,
+        h: box[3]!,
+        text: n.el.textContent ?? '',
+      },
+    ]);
   }
-  // The notes of canvas text are asked for only where canvas text is on.
-  const canvas = canvasTextOn()
-    ? await page
-        .evaluate(() => {
-          const notes = (window as any)[Symbol.for('playblocks.canvas')] as
-            | WeakMap<Element, unknown[]>
-            | undefined;
-          return !!notes && [...document.querySelectorAll('canvas')].some((c) => !!notes.get(c)?.length);
-        })
-        .catch(() => false)
-    : false;
-  if (!n && !canvas) return undefined;
-  const { pageCapture } = await import('./capture.ts');
-  const { Snapshot, query, thingQuery } = await import('../snapshot/index.ts');
-  // The page's composite capture for this moment, shared with picture queries and page data.
-  const { file, driver } = await pageCapture(page);
-  const snap = new Snapshot(file);
-  const closedRefs = new Set(
-    [...file.html.matchAll(/data-pb-id="([^"]+)" data-pb-closed="1"/g)].map((m) => m[1]!),
-  );
-  const painted = new Map(
-    [
-      ...file.html.matchAll(/data-pb-id="([^"]+)" data-pb-canvas="([^"]+)" data-pb-box="([^"]+)">([^<]*)</g),
-    ].map((m) => [m[1]!, { canvas: m[2]!, box: m[3]!.split(',').map(Number), text: m[4]! }] as const),
-  );
-  const refs = query(snap, thingQuery({ ...t, ordinal: undefined, every: false }), { mode }).map(
-    (m) => m.ref,
-  );
-  const onCanvas = refs.filter((r) => painted.has(r));
-  if (onCanvas.length) {
-    const spots: CanvasSpot[] = [];
-    for (const r of onCanvas) {
-      const p = painted.get(r)!;
-      const cbox = new RegExp(`data-pb-id="${p.canvas}"[^>]*data-pb-box="([^"]+)"`)
-        .exec(file.html)?.[1]
-        ?.split(',')
-        .map(Number);
-      if (!cbox) continue;
-      spots.push({
-        canvas: await driver.handle(p.canvas),
-        dx: p.box[0]! - cbox[0]!,
-        dy: p.box[1]! - cbox[1]!,
-        w: p.box[2]!,
-        h: p.box[3]!,
-        text: p.text.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&'),
-      });
-    }
-    if (spots.length) return canvasLocator(page, spots);
-  }
-  const inClosed = refs.filter((r) => closedRefs.has(r));
-  if (!inClosed.length) return undefined;
-  const handles: ElementHandle<Element>[] = [];
-  for (const r of inClosed) handles.push(await driver.handle(r));
-  return handleLocator(page, handles);
+  if (n.el.getAttribute('data-pb-closed') === '1') return handleLocator(page, [await driver.handle(n.ref)]);
+  return undefined;
 }
 
 interface CanvasSpot {

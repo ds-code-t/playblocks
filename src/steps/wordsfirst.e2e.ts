@@ -9,10 +9,9 @@ import { test } from 'node:test';
 import { type Browser, chromium, firefox, type Page } from '@playwright/test';
 import { detectBrowsers } from '../config/index.ts';
 import { registerCategory, unregisterCategory } from '../element-types/index.ts';
-import { describeInForce } from './grammar.ts';
 import { ensurePacks } from './packs.ts';
 import { registerEngine } from './pagequery.ts';
-import { locate, runSentence } from './run.ts';
+import { locateQuery, runSentence } from './run.ts';
 import { profile } from '../settings/index.ts';
 
 const CASES = readFileSync(
@@ -60,7 +59,7 @@ async function launch(which: 'chromium' | 'firefox'): Promise<Browser> {
 }
 
 async function idOf(page: Page, d: string, mode: 'human' | 'full' = 'human'): Promise<string> {
-  const loc = (await locate(page, describeInForce(d), mode)).first();
+  const loc = (await locateQuery(d, { page, mode })).first();
   return (await loc.getAttribute('id', { timeout: 3000 }).catch(() => null)) ?? '(none)';
 }
 
@@ -87,9 +86,7 @@ for (const which of ['chromium', 'firefox'] as const) {
         .evaluate((el, d) => el.textContent === d, '7.50'),
       true,
     );
-    const field = (
-      await locate(page, describeInForce('the "Amount" Field in the Row containing "Bob"'))
-    ).first();
+    const field = (await locateQuery('the "Amount" Field in the Row containing "Bob"', { page })).first();
     assert.equal(await field.textContent(), '7.50');
     // With no Main Area defined a step looks everywhere, frames included.
     await runSentence(page, 'click the "Coupon" Textbox', { timeout: 1500 });
@@ -154,17 +151,14 @@ for (const which of ['chromium', 'firefox'] as const) {
     await assert.rejects(runSentence(page, 'click the "Qty" Cell in the "Bo" Row', { timeout: 800 }));
     // Header cells are their own types: Cell is a value cell only.
     assert.equal(await idOf(page, 'the "Qty" Cell in the "1" Row'), 'q1');
-    assert.equal(
-      await (await locate(page, describeInForce('the "Qty" Column Header'))).first().textContent(),
-      'Qty',
-    );
+    assert.equal(await (await locateQuery('the "Qty" Column Header', { page })).first().textContent(), 'Qty');
     // The predicate words.
     await runSentence(page, 'ensure the "Gone" Text is not displayed', { timeout: 500 });
     await runSentence(page, 'ensure the "Hidden words" Text is not displayed', { timeout: 500 });
     await runSentence(page, 'ensure the "Hidden words" Text is invisible', { timeout: 500 });
     await assert.rejects(runSentence(page, 'ensure the "Gone" Text is invisible', { timeout: 500 }));
     await runSentence(page, 'ensure the "One" Link is displayed', { timeout: 500 });
-    assert.equal(await (await locate(page, describeInForce('the Links that are not displayed'))).count(), 1);
+    assert.equal(await (await locateQuery('the Links that are not displayed', { page })).count(), 1);
     // Platform packs by the page's markers, pinned off and back by the builtInProfiles setting.
     await page.setContent(
       '<div class="alert alert-danger" id="bs">Oops</div><button class="btn">x</button><nav class="navbar"></nav>',

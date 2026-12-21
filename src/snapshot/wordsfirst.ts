@@ -29,7 +29,7 @@ import {
 import { ICON_REFS } from './iconrefs.ts';
 import { INPUT_ROLES, TAG_ROLES } from './roles.ts';
 
-export interface WordsQuery {
+interface WordsQuery {
   /** The quoted words (absent for a type named by its look alone, or a column with no words). */
   words?: string;
   /** A pattern for the words (source and flags), as the step's quotes and comparison word make it. */
@@ -83,7 +83,7 @@ export interface WordsEnv {
   isType?: (el: Element) => boolean;
   /** The computed style values the label-column clue compares (optional). */
   style?: (el: Element) => string;
-  /** Rasterise SVG markup to a small mask (in the page only; optional). */
+  /** Rasterise SVG markup to a small mask (optional). */
   raster?: (svg: Element | string) => Uint8Array | undefined;
   /**
    * What an element's::before and::after draw, and the name of a drawn icon-font glyph (from
@@ -1057,7 +1057,7 @@ export function wordsFirst(q: WordsQuery, env: WordsEnv): WordsResult {
  * `.fa-xmark::before{content:"\f00d"}` and custom properties such as Font Awesome 6's `--fa`).
  * Plain JavaScript: also sent to the page.
  */
-export function drawnPseudo(el: Element): { before: string; after: string; name: string } {
+function drawnPseudo(el: Element): { before: string; after: string; name: string } {
   const out = { before: '', after: '', name: '' };
   const doc = el.ownerDocument as Document & { __pbGlyphs?: Map<string, string> };
   const view = doc?.defaultView;
@@ -1306,7 +1306,10 @@ export function severityOf(el: Element): 'error' | 'warning' | 'info' | 'success
     ((icons.length || drawnGlyph) && el.children.length <= 6 && (el.textContent ?? '').trim().length <= 300)
   ) {
     const hue = (c: string | null | undefined): 'error' | 'warning' | 'info' | 'success' | undefined => {
-      const m = /rgba?\(\s*([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)(?:[,\s/]+([\d.]+))?/.exec(c ?? '');
+      // rgb() as a browser gives it, or the frame's own r,g,b.
+      const m =
+        /rgba?\(\s*([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)(?:[,\s/]+([\d.]+))?/.exec(c ?? '') ??
+        /^\s*([\d.]+),([\d.]+),([\d.]+)(?:,([\d.]+))?\s*$/.exec(c ?? '');
       let r: number;
       let g: number;
       let b: number;
@@ -1339,7 +1342,12 @@ export function severityOf(el: Element): 'error' | 'warning' | 'info' | 'success
         const cs = e.ownerDocument.defaultView!.getComputedStyle(e);
         return [cs.fill, cs.borderLeftColor, cs.backgroundColor, cs.color];
       }
-      return [e.getAttribute('fill'), e.getAttribute('data-pb-bg'), e.getAttribute('data-pb-fg')].filter(
+      return [
+        e.getAttribute('fill'),
+        e.getAttribute('data-pb-border'),
+        e.getAttribute('data-pb-bg'),
+        e.getAttribute('data-pb-fg'),
+      ].filter(
         Boolean,
       ) as string[];
     };

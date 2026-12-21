@@ -40,6 +40,8 @@ const STYLES = [
   'content-visibility',
   'pointer-events',
   'position',
+  'border-left-width',
+  'border-left-color',
 ] as const;
 type StyleName = (typeof STYLES)[number];
 
@@ -1099,6 +1101,11 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
             const s = el.scrollR ?? [0, 0, b.w, b.h];
             const c = el.clientR ?? [0, 0, b.w, b.h];
             parts.push(` data-pb-scroll="${r1(s[0])},${r1(s[1])},${s[2]},${s[3]},${c[2]},${c[3]}"`);
+          }
+          // An accent bar down its left side (a status message's colour): kept beside its colours.
+          if (st && Number.parseFloat(st['border-left-width']) >= 2) {
+            const bc = rgb(st['border-left-color']);
+            if (bc) parts.push(` data-pb-border="${bc.r},${bc.g},${bc.b}"`);
           }
           const ownText = el.kids.some((k) => k.type === 3 && k.value.trim());
           if (ownText && st) {

@@ -18,7 +18,8 @@ import type { Snapshot } from './snapshot.ts';
 import { xpath } from './xpath.ts';
 import { roleOf } from './roles.ts';
 import { NAME_NOISE, NAME_PREFIXES, type WordsEnv, wordsFirst, wordsQueryFor } from './wordsfirst.ts';
-import { snapshotBackend, XPATH3_RE, xpathEngine } from './select.ts';
+import { rasterSvg } from './raster.ts';
+import { frameCss, snapshotBackend, XPATH3_RE, xpathEngine } from './select.ts';
 import { formatQuery, type Node, select, tokenize as tokenizeQuery } from '../select/index.ts';
 
 /** A query: its text, or a tree whose operands may hold a description the grammar read. */
@@ -103,7 +104,7 @@ export function stateOk(n: SNode, s: string, own?: string, snap?: Snapshot): boo
   if (own?.startsWith('builtin:')) return stateOk(n, own.slice('builtin:'.length), undefined, snap);
   if (own) {
     try {
-      return n.el.matches(own);
+      return n.el.matches(frameCss(own));
     } catch {
       return false;
     }
@@ -164,6 +165,25 @@ export function stateWay(
     }
     return stateShows(st, type)?.value;
   };
+}
+
+/** How names are read from attributes where a step finds: the prefixes and noise words dropped, the attributes that hold names, and whether icon pictures name. */
+interface NameLists {
+  clean: { prefixes: string[]; noise: string[]; pattern?: string };
+  attrs: string[];
+  pictures: boolean;
+}
+
+/** The name lists in force: the shipped ones, unless the runner says (its settings and profiles). */
+let namesNow = (): NameLists => ({
+  clean: { prefixes: NAME_PREFIXES, noise: NAME_NOISE },
+  attrs: [],
+  pictures: false,
+});
+
+/** The runner's name lists, read when a description is matched. */
+export function useNameLists(f: () => NameLists): void {
+  namesNow = f;
 }
 
 /** Keep only the innermost of nested matches (text found in a cell and its row). */
@@ -288,7 +308,7 @@ export function matchDescription(
   let list = pool.filter((n) => {
     if (fromQuery && !fromQuery.has(n)) return false;
     if (n.tag === 'html' || n.tag === 'body' || n.tag === 'head') return false;
-    if (cat?.css && !n.el.matches(cat.css)) return false;
+    if (cat?.css && !n.el.matches(frameCss(cat.css))) return false;
     if (cat?.roles.length && !cat.roles.includes(n.role)) return false;
     if (d.text !== undefined && !nodeTextMatches(n, d.text, d)) return false;
     if (human && !shownOk(n, d, !!cat?.hiddenNames)) return false;
@@ -297,10 +317,12 @@ export function matchDescription(
   if (!cat?.roles.length) list = innermost(snap, list);
   // Words first: the type's routes from the quoted words join the set, page order.
   if (cat) {
+    const names = namesNow();
     const wq = wordsQueryFor(d, cat, {
       human,
-      clean: { prefixes: NAME_PREFIXES, noise: NAME_NOISE },
-      pictures: false,
+      clean: names.clean,
+      pictures: names.pictures,
+      ...(names.attrs.length ? { attrs: names.attrs } : {}),
     });
     if (wq) {
       const inPool = new Set(pool);
@@ -313,6 +335,17 @@ export function matchDescription(
         (cat.look && d.text === undefined) || cat.columnOnly ? got : [...new Set([...list, ...got])];
       list = all.sort((a, b) => a.order - b.order);
     }
+  }
+  // The type's unrestricted query joins outside human mode (two queries per definition).
+  if (cat?.unrestricted && !human) {
+    const inPool = new Set(pool);
+    const extra = (select(snapshotBackend(snap, { mode: 'full' }), cat.unrestricted).nodes as SNode[]).filter(
+      (n) =>
+        inPool.has(n) &&
+        (d.text === undefined || nodeTextMatches(n, d.text, d)) &&
+        d.states.every((s) => stateOk(n, s, shows(s, n), snap)),
+    );
+    list = [...new Set([...list, ...extra])].sort((a, b) => a.order - b.order);
   }
   if (cat?.wordless) list = list.filter((n) => !n.text.trim());
   // A Section is found by its label too, unless the project defines it.
@@ -506,7 +539,7 @@ export function query(snap: Snapshot, q: Query, opts: QueryOptions = {}): Match[
   if (s.startsWith('ref=')) return keep([snap.node(s.slice(4))]);
   if (s.startsWith('css=') || s.startsWith('css:')) {
     try {
-      return keep(els([...snap.doc.querySelectorAll(s.slice(4))]));
+      return keep(els([...snap.doc.querySelectorAll(frameCss(s.slice(4)))]));
     } catch (e) {
       throw new PbError('E_INPUT', `bad CSS selector: ${(e as Error).message}`);
     }
@@ -664,6 +697,18 @@ function closeNames(snap: Snapshot, name: string | undefined): string[] {
 }
 
 /** The words-first locator's view of a snapshot: its boxes, levels and roles. */
+/** Icon masks, drawn once: a reference picture's by its markup, an icon of a frame by its element. */
+const MASKS = new Map<string, Uint8Array | undefined>();
+const ICON_MASKS = new WeakMap<Element, Uint8Array | undefined>();
+function rasterOf(svg: Element | string): Uint8Array | undefined {
+  if (typeof svg === 'string') {
+    if (!MASKS.has(svg)) MASKS.set(svg, rasterSvg(svg));
+    return MASKS.get(svg);
+  }
+  if (!ICON_MASKS.has(svg)) ICON_MASKS.set(svg, rasterSvg(svg));
+  return ICON_MASKS.get(svg);
+}
+
 export function snapshotWordsEnv(snap: Snapshot, typeSet?: Set<SNode>): WordsEnv {
   const box = (el: Element) => {
     const b = snap.byEl.get(el)?.box;
@@ -692,6 +737,7 @@ export function snapshotWordsEnv(snap: Snapshot, typeSet?: Set<SNode>): WordsEnv
     shown,
     inked,
     roleOf: (el) => snap.byEl.get(el)?.role ?? roleOf(el),
+    raster: rasterOf,
     ...(typeSet
       ? {
           isType: (el: Element) => {

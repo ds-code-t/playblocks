@@ -1,7 +1,6 @@
 // Element descriptions: how a person names an element, shared by the snapshot
 // engine (agents, desktop) and reusable steps.
 export {
-  activeVariants,
   builtinCategory,
   projectCategory,
   setProfileRemoved,
@@ -9,7 +8,6 @@ export {
   type Category,
   catalogVersion,
   categoryList,
-  type Holds,
   setPackTypes,
   setProfileTypes,
   variantName,
@@ -62,7 +60,6 @@ export { thingReader, useThingReader } from './reader.ts';
 // What the comparing adverbs do to text is the lexicon's; the snapshot and the drivers ask through here.
 export { textMatches } from '../lexicon/index.ts';
 export { STATE_TABLE, stateAskedOf, stateRow } from './states.ts';
-export { chooseAgain, type Signature } from './refind.ts';
 export {
   activeBranch,
   branchFor,

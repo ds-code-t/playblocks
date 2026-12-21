@@ -104,9 +104,8 @@ test('a drawn glyph tells severity; colour decides it only once something else s
     }, id);
   void sev;
   const idOf = async (d: string) => {
-    const { locate } = await import('./run.ts');
-    const { describeInForce } = await import('./grammar.ts');
-    const loc = (await locate(page, describeInForce(d), 'human')).first();
+    const { locateQuery } = await import('./run.ts');
+    const loc = (await locateQuery(d, { page })).first();
     return (await loc.getAttribute('id', { timeout: 2000 }).catch(() => null)) ?? '(none)';
   };
   assert.equal(await idOf('the Warning Banner'), 'm1');

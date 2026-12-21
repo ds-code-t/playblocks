@@ -1,6 +1,7 @@
-// The state table's two rules agree on a page: what the page rule (run by the isolated in-page
-// engine) says of each element, the snapshot rule says of the same element in the page's capture.
-// A page's reads come from the frame only when they do.
+// A page's step and a driver read each state the same: the state table tells a state in the frame,
+// and the frame a step reads on a page (the capture at the level in force for steps) tells every
+// state of each element as a driver's full capture of the same page does. A page adapter that read
+// a state its own way, or a capture that left out what a state needs, shows here.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { chromium } from '@playwright/test';
@@ -8,7 +9,7 @@ import { detectBrowsers } from '../config/index.ts';
 import { BrowserDriver } from '../driver-browser/index.ts';
 import { STATE_TABLE } from '../element-types/index.ts';
 import { Snapshot } from '../snapshot/index.ts';
-import { registerEngine } from './pagequery.ts';
+import { newMoment, pageFrame } from './capture.ts';
 
 const PAGE = `
 <label for="req">Name *</label><input id="req" required>
@@ -41,8 +42,7 @@ const PAGE = `
 <div id="empty"></div>
 `;
 
-test('every state of the table says the same of an element on a page and in its capture', async (t) => {
-  await registerEngine();
+test("every state of the table says the same of an element in a step's frame and in a driver's capture", async (t) => {
   const ch = detectBrowsers()[0];
   const browser = await chromium.launch({
     channel: ch && ch.channel !== 'chromium' ? ch.channel : undefined,
@@ -63,24 +63,22 @@ test('every state of the table says the same of an element on a page and in its 
   await page.locator('#filled').focus();
   const d = new BrowserDriver(page);
   const snap = new Snapshot(await d.snapshot());
-  const ids = await page.evaluate(() => [...document.querySelectorAll('[id]')].map((e) => e.id));
+  newMoment();
+  const { snap: step } = await pageFrame(page);
+  const ids = snap.nodes.map((n) => n.el.getAttribute('id')).filter((id): id is string => !!id);
   const differ: string[] = [];
   for (const [name, row] of Object.entries(STATE_TABLE)) {
-    if (!row?.filter || !row.snapshot) continue;
-    const onPage = new Set(
-      await page
-        .locator(`pb=${JSON.stringify({ op: 'operand', o: { k: 'state', s: name } })}`)
-        .evaluateAll((els) => els.map((e) => e.id).filter(Boolean)),
-    );
+    if (!row?.snapshot) continue;
     for (const id of ids) {
-      // An element with no size: the page rule (the browser's own visibility) counts it shown, the
-      // frame counts what a person sees, which is nothing. A check reads the frame.
-      if (id === 'empty' && ['visible', 'displayed', 'invisible', 'hidden'].includes(name)) continue;
-      const n = snap.nodes.find((x) => x.el.getAttribute('id') === id);
-      if (!n) continue;
-      const inFrame = row.snapshot(n);
-      if (inFrame !== onPage.has(id)) differ.push(`${name} ${id}: page ${onPage.has(id)}, frame ${inFrame}`);
+      const n = snap.nodes.find((x) => x.el.getAttribute('id') === id)!;
+      const m = step.nodes.find((x) => x.el.getAttribute('id') === id);
+      if (!m) {
+        differ.push(`${id}: not in the step's frame`);
+        continue;
+      }
+      if (row.snapshot(n) !== row.snapshot(m))
+        differ.push(`${name} ${id}: step ${row.snapshot(m)}, driver ${row.snapshot(n)}`);
     }
   }
-  assert.deepEqual(differ, []);
+  assert.deepEqual([...new Set(differ)], []);
 });

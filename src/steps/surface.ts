@@ -120,11 +120,3 @@ export function pageControls(s: Surface, word: string): PageControls {
     },
   );
 }
-
-/** A state that neither a type, a profile, the project nor the state table says how to tell. */
-export function noWayToTell(state: string): PbError {
-  return new PbError('E_INPUT', `nothing says how "${state}" shows`, {
-    possibleCause:
-      'this may be because the state is a word of the project with no meaning yet: give it one in the grammar file (meanings: { "state:<word>": { "shows": "<selector or query>" } }), or say how the type shows it in its states part',
-  });
-}

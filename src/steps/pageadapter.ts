@@ -1,15 +1,19 @@
-// The surface given by a Playwright page: its locators find, its real mouse and keyboard give the
-// input (`giveGesture`, the one way a browser takes a gesture), and its frame is the page's one
-// capture of the moment. A test's `pb()` uses it. Where the mouse is on each page is kept here,
-// for a mouse path that starts where the last gesture left it.
+// The surface given by a Playwright page: an element is found in the frame (the page's one capture
+// of the moment) by the one engine, as a driver finds (`pagefind.ts`), and held by a locator; its
+// real mouse and keyboard give the input (`giveGesture`, the one way a browser takes a gesture),
+// through Playwright, whose checks before input run in its own isolated world. What a person sees
+// of an element is read from the frame. A test's `pb()` uses it. Where the mouse is on each page is
+// kept here, for a mouse path that starts where the last gesture left it.
 import type { Locator, Page } from '@playwright/test';
 import type { MousePath } from '../driver/index.ts';
 import { giveGesture } from '../driver-browser/index.ts';
-import { PbError } from '../registry/index.ts';
-import { frameNodeOf, pageFrame } from './capture.ts';
+import { mayRun, PbError } from '../registry/index.ts';
+import { reachOf } from '../settings/index.ts';
+import { pageFrame } from './capture.ts';
 import { isStandIn } from './closedfind.ts';
 import type { StepAction, Target } from './grammar.ts';
-import { lookOf, seenOf } from './seen.ts';
+import { nodeNow } from './pagefind.ts';
+import { inWindow, lookOf, seenOf, takesTyping } from './seen.ts';
 import type { Look, Seen, Surface } from './surface.ts';
 
 /**
@@ -52,19 +56,19 @@ async function centreOf(l: Locator, timeout?: number): Promise<{ x: number; y: n
   }
 }
 
-/** What the page adapter is given by the runner: its finding, the context in force, the mode and the time. */
+/** What the page adapter is given by the runner: its finding in the frame, the context in force, the mode and the time. */
 interface PageSide {
   each(a: StepAction, thing: Target, visit: (l: Locator) => Promise<unknown>): Promise<void>;
   /** How many elements a thing names now. */
   count(thing: Target): Promise<number>;
   /** The elements a thing names now, in the mode given (the first is `it` after). */
   now(thing: Target, mode?: 'human' | 'full'): Promise<Locator[]>;
-  /** A query in words, inside an element. */
-  inside(l: Locator, q: string): Locator;
+  /** The first element inside one that a query names. */
+  inside(l: Locator, q: string): Promise<Locator | undefined>;
+  /** Whether an element is one of these types (the first that it is). */
+  isA(l: Locator, types: readonly string[]): Promise<string | undefined>;
   /** The last page dialog's message. */
   dialog(): string | undefined;
-  /** Every element of a type, found as a step finds it. */
-  ofType(type: string): Promise<Locator>;
   /** The context's element (`in the "Notes" Textbox, …`), if any. */
   root(): Locator | undefined;
   mode: 'human' | 'full';
@@ -75,19 +79,18 @@ interface PageSide {
 export function pageSurface(page: Page, side: PageSide): Surface<Locator> {
   const { mode, timeout } = side;
   return {
-    // Playwright's own checks before input run in the page's world.
-    level: 'page',
+    // Found in the frame, acted on through Playwright, whose checks run in its own isolated world.
+    level: 'isolated',
     tags: ['browser'],
     frame: async () => (await pageFrame(page)).snap,
     each: side.each,
     count: (_a, thing) => side.count(thing),
     now: (_a, thing, m) => side.now(thing, m),
     seen: (l) => seenOnPage(l),
-    async inside(l, q) {
-      const inner = q.startsWith('css=') ? l.first().locator(q.slice(4)) : side.inside(l.first(), q);
-      return (await inner.count().catch(() => 0)) ? inner.first() : undefined;
-    },
+    inside: (l, q) => side.inside(l, q),
+    // A dialog's own show() or close() is a script in the page's own world.
     async own(l, how) {
+      mayRun(`${how === 'show' ? 'showing' : 'closing'} a dialog its own way`, 'page', reachOf('steps'));
       await l
         .first()
         .evaluate(
@@ -96,18 +99,7 @@ export function pageSurface(page: Page, side: PageSide): Surface<Locator> {
         );
     },
     where: async () => ({ url: page.url(), title: await page.title() }),
-    async isA(l, types) {
-      for (const type of types)
-        if (
-          (await l
-            .first()
-            .and(await side.ofType(type))
-            .count()
-            .catch(() => 0)) > 0
-        )
-          return type;
-      return undefined;
-    },
+    isA: (l, types) => side.isA(l, types),
     async input(at, g) {
       // By an offset from where the mouse is.
       if ('pointer' in g && g.pointer === 'move' && g.by) {
@@ -164,27 +156,21 @@ export function pageSurface(page: Page, side: PageSide): Surface<Locator> {
     look: (l) => lookAt(l),
     async show(l) {
       if (mode === 'full') return l.scrollIntoViewIfNeeded({ timeout });
-      // A person turns the wheel until it is in view.
+      // A person turns the wheel until it is in view, the frame saying where it is.
       for (let k = 0; k < 30; k++) {
-        const where = await l.first().evaluate((e) => {
-          const r = e.getBoundingClientRect();
-          return r.top < 0 ? -1 : r.bottom > innerHeight ? 1 : 0;
-        });
-        if (!where) return;
-        await page.mouse.wheel(0, where * 300);
+        const at = await nodeNow(l);
+        const box = at?.node.box;
+        if (!at || !box || inWindow(at.snap, at.node)) return;
+        await page.mouse.wheel(0, (box.y < at.snap.viewport.y ? -1 : 1) * 300);
         await page.waitForTimeout(30);
       }
     },
     async here() {
+      // The context's element, when it takes text.
       const root = side.root();
-      if (!root || typeof root.count !== 'function') return undefined;
-      const takesText = await root
-        .first()
-        .evaluate((el) =>
-          el.matches('input, textarea, select, [contenteditable=""], [contenteditable=true], [role=textbox]'),
-        )
-        .catch(() => false);
-      return takesText ? root.first() : undefined;
+      if (!root) return undefined;
+      const at = await nodeNow(root);
+      return at && takesTyping(at.node) ? root : undefined;
     },
     page: {
       goto: (u) => page.goto(u),
@@ -196,16 +182,10 @@ export function pageSurface(page: Page, side: PageSide): Surface<Locator> {
   };
 }
 
-/**
- * How long one read of an element waits for it (ms): a read never waits for an element that went
- * away meanwhile, since the check that asked looks again.
- */
-const READ_MS = 1000;
-
 /** What a person sees of an element on the page now, read from the frame; undefined when it is not there. */
 async function seenOnPage(l: Locator): Promise<Seen | undefined> {
   if (isStandIn(l)) return standIn(l);
-  const at = await frameNodeOf(l, READ_MS);
+  const at = await nodeNow(l);
   return at && seenOf(at.snap, at.node);
 }
 
@@ -243,20 +223,6 @@ async function standIn(l: Locator): Promise<Seen | undefined> {
   };
 }
 
-/** Is any part of the element inside the viewport now? */
-export async function inViewport(l: Locator): Promise<boolean> {
-  return l
-    .evaluate(
-      (el) => {
-        const r = el.getBoundingClientRect();
-        return r.bottom > 0 && r.right > 0 && r.top < window.innerHeight && r.left < window.innerWidth;
-      },
-      undefined,
-      { timeout: READ_MS },
-    )
-    .catch(() => false);
-}
-
 /**
  * The mouse along a path that turns a corner, from where it is: false when the mouse's place is
  * not known (it goes straight). The way there may have closed it (a submenu left on the way): say
@@ -266,18 +232,9 @@ async function moveTurning(page: Page, l: Locator, path: MousePath, timeout?: nu
   const at = mouseAt.has(page) ? await centreOf(l, timeout) : undefined;
   if (!at || !(await mousePoint(page))) return false;
   await moveAlong(page, at, path);
-  const under = await l
-    .evaluate(
-      (el, p) => {
-        const e = document.elementFromPoint(p.x, p.y);
-        return !!e && (e === el || el.contains(e));
-      },
-      at,
-      { timeout: 500 },
-    )
-    // Not found any more (it closed on the way) counts as gone.
-    .catch(() => false);
-  if (!under)
+  // Still there and shown when the mouse arrives, as the frame has it now.
+  const now = await nodeNow(l);
+  if (!now || now.node.level !== 'visible')
     throw new PbError('E_STATE', `the mouse went ${path} and the element was gone when it arrived`, {
       possibleCause: `this may be because the path went over something that closed what was open (${path === 'horizontally' ? 'vertically' : 'horizontally'} or straight goes another way)`,
     });
@@ -287,6 +244,6 @@ async function moveTurning(page: Page, l: Locator, path: MousePath, timeout?: nu
 
 /** An element's role, states and value, read from the frame. */
 async function lookAt(l: Locator): Promise<Look> {
-  const at = await frameNodeOf(l, READ_MS);
+  const at = await nodeNow(l);
   return at ? lookOf(at.node, at.snap.heldValue(at.node)) : { role: '', states: [] };
 }

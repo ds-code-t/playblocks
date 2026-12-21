@@ -1,14 +1,6 @@
 // Running reusable steps on a Playwright page. pb() is an ordinary function call that
 // wraps the plan in test.step, so reports show the sentence.
-import {
-  expect,
-  type ElementHandle,
-  type FrameLocator,
-  type Locator,
-  type Page,
-  type TestInfo,
-  test as base,
-} from '@playwright/test';
+import { expect, type Locator, type Page, type TestInfo, test as base } from '@playwright/test';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { loadBlocks } from './blocks.ts';
 import {
@@ -49,30 +41,18 @@ import {
   runInScope,
 } from '../data/index.ts';
 import {
-  activeVariants,
-  type Category,
-  categoryList,
-  type Holds,
-  hasProjectCategory,
   type Description,
   getCategory,
   thingLabel,
-  nearPixels,
-  slotOf,
-  namedApart,
   type Variant,
   variantFind,
   variantName,
   categoryWord,
-  nameWord,
-  namePatternOf,
-  chooseAgain,
-  type Signature,
   activeBranch,
   setActiveBranch,
+  thingReader,
   treeList,
   treeValue,
-  thingReader,
 } from '../element-types/index.ts';
 import { networkRootCause } from '../config/index.ts';
 import {
@@ -91,17 +71,13 @@ import {
   snapshotData,
   viewerHtml,
   query,
-  INPUT_ROLES as SNAP_INPUT_ROLES,
-  NAME_NOISE,
-  roleOf as snapRoleOf,
-  TAG_ROLES as SNAP_TAG_ROLES,
-  type WordsQuery,
-  wordsFirst,
-  drawnPseudo,
-  IDENTITY_KEYS,
-  wordsQueryFor,
   sourceLevel,
   thingQuery,
+  type Query,
+  type RevealAction,
+  type SNode,
+  NAME_NOISE,
+  useNameLists,
 } from '../snapshot/index.ts';
 import { writeNode } from '../backbone/index.ts';
 import { highest, type Level, mayRun, PbError, reaches } from '../registry/index.ts';
@@ -132,18 +108,10 @@ import {
   referenceRoots,
 } from '../template/index.ts';
 import { causeLine, possibleCauses } from './causes.ts';
-import { compileQuery, hasPicture, locatePicture, pageTreeOf, registerEngine } from './pagequery.ts';
-import { categoryOf, keep, stateTree } from './predicate.ts';
-import { ensurePacks, packAttrs, packPrefixes, packsNow } from './packs.ts';
-import {
-  ensureProfile,
-  identityFallback,
-  loadProfileBlocks,
-  profileSections,
-  trustedKeys,
-  trustInForce,
-  warnIfDistrusted,
-} from './profiles.ts';
+import { registerEngine } from './pagequery.ts';
+import { hold, isHeld, nodeNow, pageFinder, retake } from './pagefind.ts';
+import { packAttrs, packPrefixes, packsNow } from './packs.ts';
+import { ensureProfile, loadProfileBlocks, profileSections, warnIfDistrusted } from './profiles.ts';
 import {
   currentSettings,
   runSettings,
@@ -170,8 +138,9 @@ import {
   storedFacts,
 } from './browserprops.ts';
 import { inScreen, screenElement } from './screen.ts';
-import { frameNodeOf, isBigPage, newMoment, noteFindsHeld, noteFindTime } from './capture.ts';
-import { inViewport, pageSurface } from './pageadapter.ts';
+import { newMoment, pageFrame } from './capture.ts';
+import { pageSurface } from './pageadapter.ts';
+import { inWindow, seenOf } from './seen.ts';
 import { type DoKit, doerOf, type TestSide } from './doers.ts';
 import './checks.ts';
 import './outcomeverbs.ts';
@@ -180,7 +149,7 @@ import './page.ts';
 import './fields.ts';
 import { runKeyed } from './flow.ts';
 import { getValues } from './values.ts';
-import { noWayToTell, type Surface } from './surface.ts';
+import type { Surface } from './surface.ts';
 import { checkPage, keepStepFrame } from './frames.ts';
 import { maybePause, noteStep, scopeVerdict, takeRequest } from './breakpoints.ts';
 import { type HookInfo, type HookKit, runHooks, runTriggerItem } from './hooks.ts';
@@ -190,11 +159,10 @@ import { noteFailingElement, recordPage } from './recording.ts';
 import { syncAudit } from './auditblock.ts';
 import { startPhraseCounters } from './phrasecounters.ts';
 import { healthBefore, healthLine } from './health.ts';
-import { namedSelectors } from '../select/index.ts';
+import { namedSelectors, parseQuery } from '../select/index.ts';
 import { appFlow, appsNamedIn, appValues, prepareApp } from './appfolders.ts';
 import { noteAppVersion } from './appversion.ts';
 import { canvasTextHere, canvasTextOn } from './canvastext.ts';
-import { findInClosed, isStandIn } from './closedfind.ts';
 import { loadFlows } from './flows.ts';
 import {
   type App,
@@ -208,8 +176,9 @@ import {
   switchApp,
   unfocusApps,
 } from './apps.ts';
-import { shot, windowOf } from '../driver-browser/index.ts';
-import { type DriverState, phraseOnDriver } from './ondriver.ts';
+import { type BrowserDriver, shot, windowOf } from '../driver-browser/index.ts';
+import type { DriverHost, DriverState } from './finder.ts';
+import { phraseOnDriver } from './ondriver.ts';
 import { holds, type LoopSide, runPlan } from './loop.ts';
 import { maskCover } from './maskshot.ts';
 import { pictureAtReach } from './reach.ts';
@@ -252,7 +221,6 @@ import {
   convert,
   coreOverrides,
   DataNode,
-  adverbDef,
   DEFAULT_MODIFIER,
   type Operand as LexOperand,
   type Thing as LexThing,
@@ -266,7 +234,7 @@ import {
   withData,
 } from '../lexicon/index.ts';
 import { local as localPath } from '../paths/index.ts';
-import { pageAdapter } from './lexrun.ts';
+import { type PageNode, pageAdapter } from './lexrun.ts';
 import { findNamedLocator, nameLocator } from './named.ts';
 import { isMany } from './tally.ts';
 
@@ -398,732 +366,6 @@ function currentPage(): Page | undefined {
 
 // ---------- locating ----------
 
-/** The pattern a description's name is found by, its references filled; its comparing word and adverb decide. */
-function nameMatcher(text: string, d: Pick<Description, 'match' | 'exact' | 'adverb'>): RegExp {
-  return namePatternOf(d, String(resolve(text)));
-}
-
-/** Where elements are looked for: a page, an element, or the inside of a frame. */
-type Root = Page | Locator | FrameLocator;
-
-/**
- * The same, as a filter chained on a locator (loc.locator(NOT_OVERLAY)): it tests each candidate
- * instead of matching the whole document and intersecting.
- */
-const NOT_OVERLAY = `pb=${JSON.stringify({ op: 'operand', o: { k: 'css', v: '*' }, self: true })}`;
-
-/** Roles that hold other things and are named by a heading or label near them, not by ink of their own. */
-const CONTAINER_ROLES = new Set([
-  'table',
-  'grid',
-  'treegrid',
-  'list',
-  'listbox',
-  'region',
-  'main',
-  'navigation',
-  'banner',
-  'contentinfo',
-  'complementary',
-  'form',
-  'search',
-  'dialog',
-  'alertdialog',
-  'group',
-  'tablist',
-  'menu',
-  'menubar',
-  'tree',
-  'toolbar',
-  'article',
-  'document',
-  'radiogroup',
-  'tabpanel',
-  'figure',
-  'section',
-]);
-
-const isFrame = (d: Description) => !!d.category && /^i?frames?$/i.test(d.category.trim());
-
-/** Conditional variants of the type being found, settled on the page for this find. */
-let holdsNow: Holds | undefined;
-/** A row with no row markup, given as context: the words-first locator keeps its band. */
-let rowBandNow: Description | undefined;
-/** The words-first routes on (always, in steps); off only to measure against the engine without them. */
-let wordsFirstOn = true;
-/** Measurement only (scripts/wordsfirst-measure.ts): find without the words-first routes. */
-export function setWordsFirst(on: boolean): void {
-  wordsFirstOn = on;
-}
-
-/** The comparison word a description uses (the slots a type can route): its word, or `pattern`. */
-function wordSlotOf(d: Description): string {
-  return d.match === 'regex' ? 'pattern' : nameWord(d);
-}
-
-/** The query a type stands for, apart from its words. */
-function categoryQueryOf(c: Category): string | undefined {
-  if (c.query) return c.query;
-  if (c.css) return `css=${c.css}`;
-  if (c.roles.length) return c.roles.map((r) => `role=${r}`).join(' OR ');
-  return undefined;
-}
-
-/**
- * Attribute-name cleaning lists and the picture match switch (setting names). The
- * prefix lists live in profiles: the built-in profile tree's branch in force (the
- * general list on global), the platform profiles in force, then the project's own (`names.prefixes`);
- * the consonant-pair pattern comes from the tree too, and any profile node can switch it off.
- */
-function nameLists(): { prefixes: string[]; noise: string[]; iconPictures: boolean; pattern?: string } {
-  const pattern = treeValue('prefixPattern');
-  const tree = { prefixes: treeList('prefixes'), ...(pattern ? { pattern } : {}) };
-  try {
-    const n = currentSettings().names;
-    return {
-      ...tree,
-      prefixes: [...new Set([...tree.prefixes, ...(n?.prefixes ?? []), ...packPrefixes()])],
-      noise: n?.noise ?? NAME_NOISE,
-      iconPictures: n?.iconPictures ?? true,
-    };
-  } catch {
-    return { ...tree, noise: NAME_NOISE, iconPictures: true };
-  }
-}
-
-/**
- * How the words-first locator reached an element (every answer logs its route), read in
- * the page with the same function the engine runs. Only for the deep log.
- */
-const routeFn = new Function(
-  'el',
-  'q',
-  `const INPUT_ROLES = ${JSON.stringify(SNAP_INPUT_ROLES)};
-const TAG_ROLES = ${JSON.stringify(SNAP_TAG_ROLES)};
-${snapRoleOf.toString()}
-const wordsFirst = ${wordsFirst.toString()};
-const drawnPseudo = ${drawnPseudo.toString()};
-const doc = el.ownerDocument;
-const roots = [doc];
-for (let i = 0; i < roots.length; i++) for (const e of roots[i].querySelectorAll('*')) if (e.shadowRoot) roots.push(e.shadowRoot);
-const env = {
-  roots,
-  box: (e) => { const r = e.getBoundingClientRect(); return r.width || r.height ? { left: r.left, top: r.top, right: r.right, bottom: r.bottom, width: r.width, height: r.height } : undefined; },
-  shown: (e) => { try { return e.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true }); } catch { return true; } },
-  roleOf,
-  style: (e) => { const cs = getComputedStyle(e); return [cs.fontWeight, cs.fontStyle, cs.backgroundColor, cs.color].join('|'); },
-  pseudo: drawnPseudo,
-};
-const r = wordsFirst(q, env);
-if (!r.found.includes(el)) return [];
-const t = (el.textContent || '').replace(/[\\s\\u00a0]+/g, ' ').trim().slice(0, 24);
-const id = el.tagName.toLowerCase() + (el.id ? '#' + el.id : '') + (t ? ' "' + t + '"' : '');
-return [r.route[0], ...r.route.filter((l) => l.startsWith(id + ':'))].filter(Boolean);`,
-) as (el: Element, q: WordsQuery) => string[];
-
-async function wordsRoute(loc: Locator, t: Description, mode: StepMode): Promise<string | undefined> {
-  if (t.text === undefined || !t.category) return undefined;
-  const cat = getCategory(t.category);
-  const q = cat
-    ? wordsQueryFor(t, cat, { human: mode === 'human', clean: nameLists(), pictures: false })
-    : undefined;
-  if (!q) return undefined;
-  const lines = await loc
-    .first()
-    .evaluate(routeFn, q)
-    .catch(() => [] as string[]);
-  return lines.length ? lines.join('; ') : undefined;
-}
-
-function candidates(root: Root, d: Description, mode: StepMode): Locator {
-  if (d.selector) {
-    const loc = compileQuery(root as Page, `@${d.selector}`, (r, dd) => candidates(r, dd, mode));
-    return loc;
-  }
-  if (isFrame(d)) {
-    const all = root.locator('iframe, frame');
-    if (d.text === undefined) return all;
-    const v = String(resolve(d.text)).replace(/"/g, '\\"');
-    const byAttr = root.locator(
-      `iframe[title="${v}" i], iframe[name="${v}" i], frame[title="${v}" i], frame[name="${v}" i]`,
-    );
-    // Also by its tab or a heading (linked names) and its id or name cleaned into words: a frame's
-    // names are hidden names by nature, so human mode allows them.
-    const cat = getCategory(d.category!);
-    const wq = cat
-      ? wordsQueryFor(d, { ...cat, hiddenNames: true }, { human: mode === 'human', clean: nameLists() })
-      : undefined;
-    return wq
-      ? byAttr.or(root.locator(`pb=${JSON.stringify({ op: 'operand', o: { k: 'words', q: wq } })}`))
-      : byAttr;
-  }
-  const cat = d.category ? categoryOf(d, holdsNow) : undefined;
-  if (d.category && !cat) throw new PbError('E_INPUT', `unknown element category "${d.category}"`);
-  // What a comparison word reads: what the element holds. Text that is not
-  // the exact name came with a comparison word (containing, starting with, ending with, matching,
-  // with). On a type whose elements hold a value of their own (a Textbox, a Dropdown) it is compared
-  // with what is typed or chosen, and only the name in front of the type and "labelled" read the
-  // label. On any other type what an element holds is its text, found as before.
-  if (d.text !== undefined && !d.exact && !d.byName && namedApart(cat)) {
-    const pattern = nameMatcher(d.text, d);
-    return candidates(
-      root,
-      { ...d, text: undefined, exact: true, match: undefined, adverb: undefined, caseSensitive: undefined },
-      mode,
-    ).locator(
-      `pb=${JSON.stringify({ op: 'operand', o: { k: 'held', re: pattern.source, flags: pattern.flags }, self: true })}`,
-    );
-  }
-  // A type's own meaning for the comparison word: a routing block, a query with
-  // $words standing for the quoted words; an empty slot keeps the built-in meaning.
-  const slot = d.text !== undefined && cat?.words ? cat.words[wordSlotOf(d)] : undefined;
-  if (slot) {
-    const words = String(resolve(d.text!)).replace(/\\/g, '\\\\').replace(/"/g, '\\"');
-    const own = categoryQueryOf(cat!);
-    const q = slot.replace(/\$words/g, words);
-    const l = compileQuery(root, own ? `(${own}) AND (${q})` : q, (r, dd) => candidates(r, dd, mode));
-    return l.locator(NOT_OVERLAY);
-  }
-  const hiddenToo = mode === 'full' || seeksHidden(d);
-  const name = d.text !== undefined ? nameMatcher(d.text, d) : undefined;
-  // States are no longer handed to getByRole: one predicate serves filters and checks.
-  const st: Record<string, boolean> = {};
-  let loc: Locator;
-  if (cat?.query) {
-    loc = compileQuery(root, cat.query, (r, dd) => candidates(r, dd, mode));
-    // The name a person sees: its label, its own text, a placeholder, alt text, or a title. A label
-    // wrapped round the control names it by the label's own words, never its options' text
-    // (Playwright's label text of `<label>Size <select>…</select></label>` is "Size SMLG"), so the
-    // engine's name (the wrapping label without the control) is asked too.
-    if (name)
-      loc = loc.and(
-        root
-          .getByLabel(name)
-          .or(
-            root.locator(
-              `pb=${JSON.stringify({ op: 'operand', o: { k: 'name', re: name.source, flags: name.flags } })}`,
-            ),
-          )
-          .or(root.getByText(name))
-          .or(root.getByPlaceholder(name))
-          .or(root.getByAltText(name))
-          .or(root.getByTitle(name)),
-      );
-  } else if (cat?.css) {
-    loc = root.locator(cat.css);
-    if (name) loc = loc.filter({ hasText: name });
-  } else if (cat?.roles.length) {
-    // On a very large page the name is compared in PlayBlocks' engine, chained on the role's
-    // matches: the browser-side name reads each element's labels, which Chromium finds by walking
-    // the whole document per element (20 s for 20,000 buttons).
-    const fast = largeDocument && name && d.match !== 'regex';
-    const opts = { ...(name && !fast ? { name } : {}), ...st, includeHidden: hiddenToo };
-    const all = cat.roles.map((r) => {
-      const l = root.getByRole(r as Parameters<Page['getByRole']>[0], opts);
-      return fast && name
-        ? l.locator(
-            `pb=${JSON.stringify({ op: 'operand', o: { k: 'name', re: name.source, flags: name.flags }, self: true })}`,
-          )
-        : l;
-    });
-    if (name && cat.roles.some((r) => ['textbox', 'searchbox', 'spinbutton'].includes(r))) {
-      all.push(root.getByLabel(name), root.getByPlaceholder(name));
-    }
-    loc = all.reduce((a, b) => a.or(b));
-  } else {
-    // A type found by its text with no text given (`the 1st Text`, `the Text containing "call"` in the
-    // locked grammar): any element showing some text.
-    loc = root.getByText(name ?? /\S/);
-  }
-  // Human mode names only what a person sees: the words a step
-  // gives must be drawn on or for the element, not only heard by a screen reader or pushed out of
-  // sight. An element type can allow hidden names (Category.hiddenNames, e.g. an icon button type).
-  // Containers (tables, lists, regions, dialogs) are named by a heading or label near them, so
-  // the rule is for the things a person acts on and reads. A control is also
-  // found by the words it shows when they differ from its hidden name ("Dark" for "Dark mode").
-  // Chained on the candidates (a "self" filter), so only they are tested.
-  const sees = adverbDef(d.adverb).sees ?? {};
-  const letters = sees.only === 'letters';
-  const cs = !!d.caseSensitive || (!sees.case && !sees.only && !sees.order);
-  const shown = (v: string, exact: boolean) =>
-    `pb=${JSON.stringify({ op: 'operand', o: { k: 'shown', v, exact, letters, cs }, self: true })}`;
-  if (
-    mode === 'human' &&
-    d.text !== undefined &&
-    d.match !== 'regex' &&
-    !cat?.hiddenNames &&
-    !seeksHidden(d) &&
-    !isFrame(d) &&
-    !(cat?.roles.length && cat.roles.every((r) => CONTAINER_ROLES.has(r)))
-  ) {
-    const v = String(resolve(d.text)).trim();
-    if (v) {
-      const byShown =
-        cat?.roles.length && !cat.query && !cat.css
-          ? cat.roles
-              .map((r) =>
-                root.getByRole(r as Parameters<Page['getByRole']>[0], { ...st, includeHidden: false }),
-              )
-              .reduce((a, b) => a.or(b))
-              .locator(shown(v, d.exact && !d.match))
-          : undefined;
-      loc = loc.locator(shown(v, false));
-      if (byShown) loc = loc.or(byShown);
-    }
-  }
-  // Words first: the quoted words, then the type's routes (linked, shared box, flat
-  // run, column band, row label, value beside, linked name, attributes, look). Every element any
-  // source names joins one set, in page order, no ranking. A type named by its look alone, and a
-  // Column, are found by the route only.
-  if (cat && !isFrame(d) && wordsFirstOn) {
-    // A type defined by a query (a reference with its own variants, Toggle) tells its elements in the
-    // page by that query; one the engine cannot run has no words route.
-    const typeTree = !cat.roles.length && !cat.css && cat.query ? pageTreeOf(cat.query) : undefined;
-    const wq =
-      !cat.roles.length && !cat.css && cat.query && !typeTree
-        ? undefined
-        : wordsQueryFor(d, cat, {
-            human: mode === 'human' && !seeksHidden(d),
-            clean: nameLists(),
-            pictures: nameLists().iconPictures,
-            ...(rowBandNow ? { row: rowBandNow } : {}),
-            ...(typeTree ? { typeTree } : {}),
-            attrs: [...new Set([...treeList('nameAttributes'), ...packAttrs()])],
-          });
-    if (wq) {
-      const wl = root.locator(`pb=${JSON.stringify({ op: 'operand', o: { k: 'words', q: wq } })}`);
-      // A type whose own words name it only when it has no header (a Cell)
-      // is found by its words through the route alone: the role's own name would bring back every
-      // cell that shows the words.
-      const headerNamed = d.text !== undefined && !!cat.routes?.includes('on it without a header');
-      loc =
-        (cat.look && d.text === undefined) || cat.columnOnly || rowBandNow || headerNamed ? wl : loc.or(wl);
-    }
-  }
-  // The type's unrestricted query joins outside human mode (two queries per definition).
-  if (cat?.unrestricted && mode !== 'human') {
-    let extra = compileQuery(root, cat.unrestricted, (r, dd) => candidates(r, dd, mode));
-    if (name) extra = extra.filter({ hasText: name }).or(extra.and(root.getByLabel(name)));
-    loc = loc.or(extra);
-  }
-  if (cat?.wordless)
-    loc = loc.locator(`pb=${JSON.stringify({ op: 'operand', o: { k: 'wordless' }, self: true })}`);
-  for (const s of d.states) {
-    // One predicate for filters and checks: the matched variant's slot, the type's,
-    // the default element's, else the built-in meaning.
-    const tree = stateTree(s, d.category, holdsNow);
-    if (tree) {
-      loc = keep(loc, tree);
-      continue;
-    }
-    // A state of presence that nothing nearer than its row tells is what a person could see:
-    // visible and displayed keep the shown ones, invisible and hidden those present but not shown
-    // (by default they agree; a type can tell them apart); present keeps them all.
-    const denied = s.startsWith('not ');
-    const word = denied ? s.slice(4) : s;
-    if (word === 'visible' || word === 'displayed' || word === 'invisible' || word === 'hidden')
-      loc = loc.filter({ visible: (word === 'visible' || word === 'displayed') !== denied });
-    else if (word !== 'present') throw noWayToTell(word);
-  }
-  return loc.locator(NOT_OVERLAY);
-}
-
-async function pick(loc: Locator, d: Description, page: Page, mode: StepMode): Promise<Locator> {
-  const rels = d.context.filter((c) => c.rel !== 'in' && c.rel !== 'contains');
-  if (!rels.length) {
-    // No position: every match here; find() takes the first in reading order once every filter
-    // (areas, exclusions) is applied.
-    if (mode === 'full') {
-      // Full mode ranks what a person sees first: shown ones, then
-      // hidden ones, page order within each, for a single pick and for numbering alike.
-      const shown = loc.filter({ visible: true });
-      const hidden = loc.filter({ visible: false });
-      const nShown = await shown.count();
-      if (d.ordinal === undefined) return nShown ? shown : loc;
-      if (d.ordinal === -1) return (await hidden.count()) ? hidden.last() : shown.last();
-      return d.ordinal <= nShown ? shown.nth(d.ordinal - 1) : hidden.nth(d.ordinal - 1 - nShown);
-    }
-    if (d.ordinal === undefined) return loc;
-    return d.ordinal === -1 ? loc.last() : loc.nth(d.ordinal - 1);
-  }
-  await loc.first().waitFor({ state: 'attached' });
-  const n = await loc.count();
-  let idx = [...Array(n).keys()];
-  let sorted: number[] | undefined;
-  for (const c of rels) {
-    const tgt = (await locate(page, c.target, mode)).first();
-    const tEl = await tgt.elementHandle();
-    const tBox = await tgt.boundingBox();
-    const keep: { i: number; d: number }[] = [];
-    for (const i of idx) {
-      const el = loc.nth(i);
-      if (c.rel === 'after' || c.rel === 'before') {
-        const pos = await el.evaluate((e, t) => (t as Node).compareDocumentPosition(e), tEl);
-        const following = (pos & 4) !== 0 && (pos & 16) === 0;
-        const preceding = (pos & 2) !== 0 && (pos & 8) === 0;
-        if (c.rel === 'after' ? following : preceding) keep.push({ i, d: 0 });
-        continue;
-      }
-      const b = await el.boundingBox();
-      if (!b || !tBox) continue;
-      const [cx, cy, tx, ty] = [
-        b.x + b.width / 2,
-        b.y + b.height / 2,
-        tBox.x + tBox.width / 2,
-        tBox.y + tBox.height / 2,
-      ];
-      const dist = Math.hypot(cx - tx, cy - ty);
-      const sameRow = Math.abs(cy - ty) < Math.max(b.height, tBox.height);
-      const sameCol = Math.abs(cx - tx) < Math.max(b.width, tBox.width);
-      const ok =
-        c.rel === 'near'
-          ? dist <= nearPixels(d.category) &&
-            (await el.evaluate((e, t) => !e.contains(t as Node) && !(t as Node).contains(e), tEl))
-          : c.rel === 'left of'
-            ? cx < tBox.x && sameRow
-            : c.rel === 'right of'
-              ? cx > tBox.x + tBox.width && sameRow
-              : c.rel === 'above'
-                ? cy < tBox.y && sameCol
-                : cy > tBox.y + tBox.height && sameCol;
-      if (ok) keep.push({ i, d: dist });
-    }
-    if (c.rel === 'near' || c.rel.endsWith(' of') || c.rel === 'above' || c.rel === 'below')
-      sorted = keep.sort((a, b) => a.d - b.d).map((k) => k.i);
-    idx = keep.map((k) => k.i);
-    if (sorted) idx = sorted;
-  }
-  if (!idx.length) throw new PbError('E_NOT_FOUND', 'no element matches the description and its context');
-  const at = d.ordinal === undefined ? 0 : d.ordinal === -1 ? idx.length - 1 : d.ordinal - 1;
-  if (idx[at] === undefined) throw new PbError('E_NOT_FOUND', `there is no element number ${d.ordinal}`);
-  // Several matches and no position: the first in reading order.
-  return loc.nth(idx[at]);
-}
-
-/** Set while a description on a very large page is turned into a locator (see candidates). */
-let largeDocument = false;
-const LARGE_DOCUMENT = 15_000;
-const docSize = new WeakMap<Page, { at: number; n: number }>();
-
-/** Whether the page's document is very large (counted at most every 2 s). */
-async function isLargeDocument(page: Page): Promise<boolean> {
-  if (typeof page?.evaluate !== 'function') return false;
-  if (isBigPage(page)) return true;
-  const k = docSize.get(page);
-  if (k && Date.now() - k.at < 2000) return k.n > LARGE_DOCUMENT;
-  const n = await page.evaluate(() => document.getElementsByTagName('*').length).catch(() => 0);
-  docSize.set(page, { at: Date.now(), n });
-  return n > LARGE_DOCUMENT;
-}
-
-/** Resolve an element description to a Playwright locator (under root, if given). */
-export async function locate(
-  page: Page,
-  d: Description,
-  mode: StepMode = 'human',
-  start: Root = page,
-): Promise<Locator> {
-  const root: Root = start;
-  if (d.group !== undefined)
-    throw new PbError('E_INPUT', 'a group is never found by itself: say what is in it', {
-      possibleCause:
-        'this may be because a group is only a context for what is in it (every Row in the 2nd Group)',
-    });
-  // A column given as context ("in the "Price" Column"): the elements in that column's band.
-  const colCtx = d.context.find(
-    (x) => x.rel === 'in' && !!x.target.category && categoryWord(x.target.category)?.own === 'column',
-  );
-  if (colCtx) {
-    const rest = { ...d, context: d.context.filter((x) => x !== colCtx) };
-    const inner = await locate(page, { ...rest, ordinal: undefined, every: true }, mode, start);
-    const col = await locate(page, { ...colCtx.target, every: true }, mode, start);
-    const inCol = inner.and(col.or(col.locator('*')));
-    if (d.every || d.plural || d.quantity !== undefined || d.ordinal === undefined) return inCol;
-    return d.ordinal === -1 ? inCol.last() : inCol.nth(d.ordinal - 1);
-  }
-  // A row given as context on a grid with no row markup ("in the "Di" Row" on a div grid): when no
-  // Row element answers, the row is its label's horizontal band (the words-first row band).
-  const rowCtx = d.context.find(
-    (x) =>
-      x.rel === 'in' &&
-      !!x.target.category &&
-      categoryWord(x.target.category)?.own === 'row' &&
-      x.target.text !== undefined,
-  );
-  if (rowCtx && d.category && getCategory(d.category)?.routes?.length && !rowBandNow) {
-    // Only where no row markup holds the words at all: a marked-up row is named by its label
-    // cell (on a clue) or its whole text, never guessed.
-    const rows = await locate(
-      page,
-      { ...rowCtx.target, exact: false, match: undefined, every: true },
-      mode,
-      start,
-    ).catch(() => undefined);
-    if (rows && (await rows.count().catch(() => 0)) === 0) {
-      rowBandNow = rowCtx.target;
-      try {
-        return await locate(page, { ...d, context: d.context.filter((x) => x !== rowCtx) }, mode, start);
-      } finally {
-        rowBandNow = undefined;
-      }
-    }
-  }
-  // Conditional variants: settle each "when" and "unless" query here, once per find.
-  const raw = d.category ? getCategory(d.category) : undefined;
-  const conds = [
-    ...new Set(
-      activeVariants(raw ?? { roles: [] }).flatMap((v) => [v.when, v.unless].filter((x): x is string => !!x)),
-    ),
-  ];
-  const prevHolds = holdsNow;
-  if (conds.length) {
-    const held = new Map<string, boolean>();
-    for (const q of conds)
-      held.set(
-        q,
-        (await compileQuery(start, q, (r, dd) => candidates(r, dd, mode))
-          .count()
-          .catch(() => 0)) > 0,
-      );
-    holdsNow = (q) => held.get(q) ?? false;
-    recordEvent({
-      type: 'deep',
-      kind: 'find',
-      msg: `${d.category}: ${[...held].map(([q, h]) => `${q} ${h ? 'holds' : 'does not hold'}`).join('; ')}`,
-    });
-  }
-  try {
-    return await locateIn(page, d, mode, start, root);
-  } finally {
-    holdsNow = prevHolds;
-  }
-}
-
-async function locateIn(
-  page: Page,
-  d: Description,
-  mode: StepMode,
-  start: Root,
-  root0: Root,
-): Promise<Locator> {
-  let root = root0;
-  for (const c of d.context.filter((x) => x.rel === 'in' && x.target.group === undefined)) {
-    // A named element as the place to look in (`click the "OK" Button in {{d}}`): that same
-    // element, found the way a named target is.
-    const ref = namedTarget(c.target);
-    if (ref) {
-      const got = await findNamedLocator(ref, root0 as Page | Locator, async (desc) => {
-        const t = readTarget(desc);
-        if ('it' in t) return undefined;
-        return locate(page, t as Description, mode, root0)
-          .then((l) => l.first())
-          .catch(() => undefined);
-      });
-      if (got.warning) recordEvent({ type: 'log', level: 'warn', msg: got.warning });
-      if (!got.found)
-        throw new PbError('E_NOT_FOUND', `${c.target.text}: the named element was not found`, {
-          possibleCause: 'this may be because the element it names is no longer on the page',
-        });
-      root = got.found;
-      continue;
-    }
-    const inner = (await locate(page, c.target, mode, root)).first();
-    if (isFrame(c.target)) {
-      root = inner.contentFrame();
-      continue;
-    }
-    root = inner;
-    // The whole owns `in`: a type whose relations part says `in: opens` also holds what it opens
-    // (aria-controls, aria-owns), a list drawn elsewhere on the page.
-    if (c.target.category && slotOf(c.target.category, 'relations', 'in')?.value === 'opens') {
-      const ids = await inner
-        .evaluate((e) =>
-          `${e.getAttribute('aria-controls') ?? ''} ${e.getAttribute('aria-owns') ?? ''}`
-            .split(/\s+/)
-            .filter(Boolean),
-        )
-        .catch(() => [] as string[]);
-      for (const id of ids) root = (root as Locator).or(page.locator(`[id="${id.replace(/"/g, '\\"')}"]`));
-    }
-  }
-  // "... in the 2nd group": the matches that share their closest
-  // container, numbered in page order; a parent or grandparent group is the same step repeated.
-  const inGroup = d.context.find((x) => x.rel === 'in' && x.target.group !== undefined);
-  largeDocument = await isLargeDocument(page);
-  let base: Locator;
-  try {
-    base = candidates(
-      root,
-      { ...d, context: d.context.filter((x) => x !== inGroup && x.rel !== 'contains'), item: undefined },
-      mode,
-    );
-  } finally {
-    largeDocument = false;
-  }
-  // A Section is found by its label too, unless the project defines it.
-  if (d.text !== undefined && d.category && isBuiltinSection(d.category)) {
-    const byLabel = await sectionsByLabel(root, d);
-    if (byLabel) base = base.or(byLabel);
-  }
-  // "containing the "Total" Text": the elements that hold a match. A position in
-  // the inner description counts inside each candidate first ("the Row containing the first Cell
-  // with the text "Ann"": rows whose first cell is Ann).
-  for (const c of d.context.filter((x) => x.rel === 'contains'))
-    base = await holding(page, base, c.target, mode, start);
-  const loc = inGroup ? await inGroupOf(base, inGroup.target) : base;
-  const picked = d.every || d.plural || d.quantity !== undefined ? loc : await pick(loc, d, page, mode);
-  if (d.parentLevel) return parentOf(picked, d.parentLevel);
-  return d.item ? itemOf(picked, base, d) : picked;
-}
-
-/** The candidates that hold a match of the inner description (the "contains" relation). */
-async function holding(
-  page: Page,
-  base: Locator,
-  inner: Description,
-  mode: StepMode,
-  start: Root,
-): Promise<Locator> {
-  const nothing = base.and(base.locator('xpath=self::*[false()]'));
-  if (inner.ordinal === undefined && !inner.context.length) {
-    const relative = isFrameLocator(start) ? start : page;
-    return base.filter({ has: candidates(relative, { ...inner, every: false }, mode) });
-  }
-  const n = Math.min(await base.count().catch(() => 0), 500);
-  const keep: Locator[] = [];
-  for (let i = 0; i < n; i++) {
-    const cand = base.nth(i);
-    const hit = await locate(page, inner, mode, cand).catch(() => undefined);
-    if (hit && (await hit.count().catch(() => 0)) > 0) keep.push(cand);
-  }
-  return keep.length ? keep.reduce((a, b) => a.or(b)) : nothing;
-}
-
-const isFrameLocator = (r: Root): boolean =>
-  typeof (r as FrameLocator).frameLocator === 'function' && typeof (r as Locator).count !== 'function';
-
-/**
- * The parent (or grandparent) of a Section: the nearest container that takes in another Section's
- * label, then the next one up (the same step as for groups).
- */
-async function parentOf(picked: Locator, level: 1 | 2): Promise<Locator> {
-  const one = picked.first();
-  const up: number = await one.evaluate((el, level) => {
-    const heads = (root: Element) =>
-      Array.from(root.querySelectorAll('h1, h2, h3, h4, h5, h6, [role="heading"], legend')).filter((h) =>
-        (h.textContent ?? '').trim(),
-      ).length;
-    let have = heads(el);
-    let n = 0;
-    let found = 0;
-    for (let a = el.parentElement; a && a !== document.documentElement; a = a.parentElement) {
-      n++;
-      const now = heads(a);
-      if (now > have) {
-        found++;
-        have = now;
-        if (found === level) return n;
-      }
-    }
-    return 0;
-  }, level);
-  if (!up)
-    throw new PbError(
-      'E_NOT_FOUND',
-      `there is no ${level === 2 ? 'grandparent' : 'parent'} Section around it`,
-    );
-  return one.locator(`xpath=ancestor::*[${up}]`);
-}
-
-/** The built-in Section type (a project's own Section definition replaces the label rule). */
-function isBuiltinSection(name: string): boolean {
-  const w = categoryWord(name);
-  return w?.own === 'section' && !hasProjectCategory('section');
-}
-
-/**
- * Sections found by their label: from the label text, climb the
- * ancestors and keep the biggest container where that text is still the first visible text, nothing
- * interactive comes before it, and real content follows it; stop before an ancestor that would also
- * take in a neighbouring section's label.
- */
-async function sectionsByLabel(root: Root, d: Description): Promise<Locator | undefined> {
-  const labels = root.getByText(d.text!, { exact: d.exact && d.match === undefined });
-  const n = await labels.count();
-  const found: Locator[] = [];
-  for (let k = 0; k < Math.min(n, 20); k++) {
-    const l = labels.nth(k);
-    const up = await l
-      .evaluate((label) => {
-        const ACT =
-          'a[href], button, input:not([type=hidden]), select, textarea, [tabindex]:not([tabindex="-1"]), [role=button], [role=link], [role=checkbox], [role=tab], [role=menuitem]';
-        const words = (e: Element) =>
-          ((e as HTMLElement).innerText ?? e.textContent ?? '').replace(/\s+/g, ' ').trim();
-        const want = words(label);
-        if (!want) return -1;
-        // A neighbouring section's label looks like this one: the same tag, or a heading of any level.
-        const like = (e: Element) =>
-          e !== label &&
-          !label.contains(e) &&
-          !e.contains(label) &&
-          (e.tagName === label.tagName ||
-            (/^H[1-6]$/.test(label.tagName) && /^H[1-6]$/.test(e.tagName)) ||
-            (label.getAttribute('role') === 'heading' && e.getAttribute('role') === 'heading')) &&
-          !!words(e);
-        let best = 0;
-        let depth = 0;
-        for (
-          let a = label.parentElement;
-          a && a !== document.body && a !== document.documentElement;
-          a = a.parentElement
-        ) {
-          depth++;
-          if (!words(a).startsWith(want)) break;
-          const before = Array.from(a.querySelectorAll(ACT)).some(
-            (x) => !label.contains(x) && x.compareDocumentPosition(label) & Node.DOCUMENT_POSITION_FOLLOWING,
-          );
-          if (before) break;
-          if (Array.from(a.querySelectorAll('*')).some(like)) break;
-          // Real content follows the label: more than the label's own words.
-          if (words(a).length > want.length) best = depth;
-        }
-        return best;
-      })
-      .catch(() => -1);
-    if (up > 0) found.push(l.locator(`xpath=ancestor::*[${up}]`));
-  }
-  return found.length ? found.reduce((a, b) => a.or(b)) : undefined;
-}
-
-/**
- * What the composite says it takes to show an element no section or control names in the markup's
- * own words (a tab, a popover, a hover menu): do it when the setting "reveal" allows each step,
- * else fail at once and say what a person would do first. Covers
- * are left to the wait (they often go away by themselves); their reason is added if it times out.
- */
-async function compositeReveal(first: Locator): Promise<void> {
-  const found = await frameNodeOf(first, 500);
-  if (!found || found.node.level !== 'reachable') return;
-  const steps = (found.node.reveal ?? []).filter((r) => r.action !== 'scroll' && r.action !== 'dismiss');
-  if (!steps.length) return;
-  const allow = currentSettings().reveal;
-  const { revealWords } = await import('./ondriver.ts');
-  const say = steps.map((r) => revealWords(found.snap, r)).join(', then ');
-  if (steps.every((r) => allow[r.action as keyof typeof allow])) {
-    autoOpened(say, [...new Set(steps.map((r) => r.action))]);
-    await found.driver.reveal(steps);
-    return;
-  }
-  const off = [...new Set(steps.map((r) => r.action).filter((x) => !allow[x as keyof typeof allow]))];
-  const allowLine = `reveal: { ${off.map((x) => `${x}: true`).join(', ')} } would let steps do it on their own`;
-  // Hover-only content is not displayed until hovered: "appears on hover".
-  throw new PbError('E_STATE', `the element is not shown yet: a person would first ${say}`, {
-    possibleCause: steps.some((r) => r.action === 'hover')
-      ? `appears on hover: it may show only while the mouse is over it, and the test may not ${say} first (${allowLine})`
-      : `the test may not ${say} first, and the setting reveal keeps steps from doing it on their own (${allowLine})`,
-  });
-}
-
 /**
  * A step that timed out on its element: add what the composite knows (hidden and why, covered by
  * what, transparent, the reveal it needs), so the failure says why and not only that time ran out.
@@ -1211,7 +453,7 @@ async function explainTimeout(e: Error, a: StepAction, ctx: RunCtx): Promise<voi
       return;
     }
     const n = snap.node(hit.ref);
-    const { revealWords } = await import('./ondriver.ts');
+    const { revealWords } = await import('./finder.ts');
     const cover = (n.reveal ?? []).find((r) => r.action === 'dismiss');
     const covered = n.el.getAttribute('data-pb-hit') === '0' || !!cover;
     const coverNode = cover ? snap.byRef.get(cover.target) : undefined;
@@ -1230,192 +472,8 @@ async function explainTimeout(e: Error, a: StepAction, ctx: RunCtx): Promise<voi
   }
 }
 
-/** The matches inside one group (numbered by the group's place in the page). */
-async function inGroupOf(loc: Locator, g: Description): Promise<Locator> {
-  const els = await loc.elementHandles();
-  const idx: number[] = await loc.page().evaluate(
-    ({ els, level }) => {
-      // Each match's group container: its nearest ancestor holding more than one match (none: on its
-      // own). A parent group is the same step over the containers, and a grandparent once more.
-      const holding = (from: Element, pool: Element[]): Element | null => {
-        for (let a = from.parentElement; a; a = a.parentElement) {
-          let n = 0;
-          for (const x of pool) if (x !== a && a.contains(x) && ++n > 1) return a;
-        }
-        return null;
-      };
-      const list = els as Element[];
-      let conts = list.map((e) => holding(e, list));
-      for (let l = 0; l < level; l++) {
-        const uniq = [...new Set(conts.filter((x): x is Element => !!x))];
-        const up = new Map(uniq.map((c) => [c, holding(c, uniq)]));
-        conts = conts.map((c) => (c ? (up.get(c) ?? c) : c));
-      }
-      const order: (Element | number)[] = [];
-      return conts.map((c, k) => {
-        const key = c ?? k;
-        if (!order.includes(key)) order.push(key);
-        return order.indexOf(key);
-      });
-    },
-    { els, level: g.group ?? 0 },
-  );
-  const groups = new Set(idx).size;
-  const want =
-    g.ordinal === undefined ? (groups === 1 ? 0 : undefined) : g.ordinal === -1 ? groups - 1 : g.ordinal - 1;
-  if (want === undefined)
-    throw new PbError(
-      'E_AMBIGUOUS',
-      `there are ${groups} ${['groups', 'parent groups', 'grandparent groups'][g.group ?? 0]}: say which`,
-      {
-        possibleCause:
-          'this may be because no position says which group (in the 1st group, in the last group)',
-      },
-    );
-  const keep = idx.map((v, k) => (v === want ? k : -1)).filter((k) => k >= 0);
-  if (!keep.length) return loc.locator('pb-no-match');
-  return keep.map((k) => loc.nth(k)).reduce((a, b) => a.or(b));
-}
-
-/** The item of a match: its highest wrapper that holds no other match (just below its group). */
-async function itemOf(picked: Locator, all: Locator, d: Description): Promise<Locator> {
-  if (d.every || d.plural || d.quantity !== undefined)
-    throw new PbError('E_UNSUPPORTED', '"the item of" works on one element', {
-      possibleCause:
-        'this may be because the element named matches several (the item of the 2nd Row names one)',
-    });
-  const one = picked.first();
-  const pool = await all.elementHandles();
-  const up: number = await one.evaluate((el, pool) => {
-    let n = 0;
-    for (let a = el.parentElement; a; a = a.parentElement) {
-      if ((pool as Element[]).some((x) => x !== el && a.contains(x))) break;
-      if (a === document.body || a === document.documentElement) break;
-      n++;
-    }
-    return n;
-  }, pool);
-  return up ? one.locator(`xpath=ancestor::*[${up}]`) : one;
-}
-
-/**
- * Expand collapsed ancestors the way a person would, so the element can be seen. Only when the
- * setting "reveal" allows expanding (off by default); otherwise a step whose
- * element sits in a closed section fails and names the control that opens it.
- */
-async function revealLocator(loc: Locator, allowExpand = true): Promise<void> {
-  const first = loc.first();
-  // One look at the element: there, drawn, and not pushed off the page's start. One call instead
-  // of three: on a big page each call costs a pass, and a trace snapshot.
-  // evaluateAll does not wait: nothing there is an answer too.
-  // Stand-ins (canvas text, closed roots) refuse evaluateAll, at once: the old way then.
-  const look = await Promise.resolve()
-    .then(() =>
-      first.evaluateAll((els) => {
-        const el = els[0];
-        if (!el) return 'none' as const;
-        const r = el.getBoundingClientRect();
-        const cs = getComputedStyle(el);
-        // As Playwright's isVisible: a box, and drawn (a closed <details> keeps a box but is not).
-        const drawn =
-          (el as Element & { checkVisibility?: (o?: object) => boolean }).checkVisibility?.({
-            visibilityProperty: true,
-          }) !== false;
-        return {
-          shown: r.width > 0 && r.height > 0 && cs.visibility === 'visible' && drawn,
-          off: r.right <= 0 || r.bottom <= 0,
-        };
-      }),
-    )
-    .catch(() => undefined);
-  if (look === 'none') return;
-  if (look?.shown && !look.off) return;
-  if (!look && !(await first.count())) return;
-  // A slide-out menu is drawn but pushed off the page's start, where no scrolling
-  // reaches: closed like a collapsed panel, so it follows the same rule.
-  if (!look && (await first.isVisible())) {
-    let off = false;
-    try {
-      off = await first.evaluate((el) => {
-        const r = el.getBoundingClientRect();
-        return r.right <= 0 || r.bottom <= 0;
-      });
-    } catch {
-      // A stand-in (canvas text, a closed shadow part) has no page element to measure.
-    }
-    if (!off) return;
-  }
-  const list = await first.evaluateHandle((el) => {
-    const out: Element[] = [];
-    for (let a = el.parentElement; a; a = a.parentElement) {
-      if (a.tagName === 'DETAILS' && !(a as HTMLDetailsElement).open) {
-        const s = Array.from(a.children).find((c) => c.tagName === 'SUMMARY');
-        if (s) out.unshift(s);
-      }
-      if (a.id) {
-        const c = document.querySelector(`[aria-controls~="${CSS.escape(a.id)}"][aria-expanded="false"]`);
-        if (c) out.unshift(c);
-      }
-    }
-    return out;
-  });
-  const controls = [...(await list.getProperties()).values()].map((h) => h.asElement()).filter((e) => !!e);
-  if (!controls.length) return compositeReveal(first);
-  if (!allowExpand) {
-    // The hint names the control by the project's own element type when one fits (a Toggle), else
-    // as a person finds it: a summary by its text, anything else as a Button.
-    const own = categoryList()
-      .filter((c) => c.source === 'project')
-      .map((c) => ({ name: c.name, css: getCategory(c.name)?.css }))
-      .filter((c): c is { name: string; css: string } => !!c.css);
-    const names = await Promise.all(
-      controls.map(async (c) => {
-        let kind: string | undefined;
-        for (const t of own)
-          if (await c.evaluate((el, q) => el.matches(q), t.css).catch(() => false)) {
-            kind = t.name.replace(/\b\w/g, (x) => x.toUpperCase());
-            break;
-          }
-        return c.evaluate((el, k) => {
-          const name = (el.getAttribute('aria-label') || el.textContent || '').replace(/\s+/g, ' ').trim();
-          // A summary has no button role in the browser's accessibility tree: it is found by its text.
-          const kind = k ?? (el.tagName === 'SUMMARY' ? 'Text' : 'Button');
-          return `click the "${name.slice(0, 60)}" ${kind}`;
-        }, kind);
-      }),
-    );
-    const say = names.join(', then ');
-    throw new PbError('E_STATE', `the element is in a closed section: a person would first ${say}`, {
-      possibleCause: `the test may not ${say} first, and the setting reveal keeps steps from expanding sections on their own (reveal: { expand: true } would allow it)`,
-    });
-  }
-  const opened = await Promise.all(
-    controls.map((c) =>
-      c.evaluate(
-        (el) =>
-          `click the "${(el.getAttribute('aria-label') || el.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 60)}"`,
-      ),
-    ),
-  );
-  autoOpened(opened.join(', then '), ['expand']);
-  for (const el of controls) await el.click();
-}
-
 /** What steps opened by themselves in the phrase running now. */
 let openedNow: string[] = [];
-
-/**
- * A step opened something by itself (a reveal kind the setting turned on): a run-log line each
- * time, and a failure in the same phrase says it tried.
- */
-function autoOpened(what: string, kinds: string[]): void {
-  openedNow.push(what);
-  recordEvent({
-    type: 'log',
-    level: 'warn',
-    msg: `opened by itself (reveal: ${kinds.join(', ')} on): ${what}`,
-  });
-}
 
 // ---------- passkeys ----------
 
@@ -1482,12 +540,13 @@ async function runPasskey(a: StepAction, ctx: RunCtx): Promise<unknown> {
 // ---------- repeat for every / any ----------
 
 /** The element the current item of a "repeat for ...:" with a colon scopes element queries to. */
-const eachRoot = new AsyncLocalStorage<{ page: Page; loc: Locator } | undefined>();
+const eachRoot = new AsyncLocalStorage<{ page: Page; loc: Locator; scope?: Query } | undefined>();
 
 function useEachRoot(ctx: RunCtx): void {
   const r = eachRoot.getStore();
   if (r && r.page === ctx.page) {
     ctx.root = r.loc;
+    ctx.at = { ...ctx.at, scope: r.scope };
     // "it" in steps nested under a colon with a subject is that subject.
     ctx.prev ??= r.loc;
   }
@@ -1553,8 +612,9 @@ function emptyEveryAllows(what: string): boolean {
 }
 
 /** Run fn with element queries scoped to loc (the current item of a repeat with context). */
-export function eachScoped<T>(page: Page, loc: Locator, fn: () => T): T {
-  return eachRoot.run({ page, loc }, fn);
+export async function eachScoped<T>(page: Page, loc: Locator, fn: () => T | Promise<T>): Promise<T> {
+  const now = await nodeNow(loc);
+  return eachRoot.run({ page, loc, ...(now ? { scope: `ref=${now.node.ref}` } : {}) }, async () => fn());
 }
 
 interface EachOptions {
@@ -1621,13 +681,16 @@ export async function itemsOf(
   if (g.from?.target && !g.items.length) {
     const t = g.from.target;
     if (!ctx.page) throw new PbError('E_STATE', 'repeating over elements needs a page');
-    const loc = await find('it' in t ? t : { ...t, every: true, ordinal: undefined }, ctx);
-    const items = await frozenCopies(loc);
     // Each element is held by its pin (nothing is written into the page): a pass finds it by the
     // identity check, the same element or, redrawn, by its ids and its row's text keys; gone, it
     // is skipped.
-    const pins = await Promise.all((await loc.elementHandles()).map(pinOf));
-    return { items, page: ctx.page, locs: items.map((_, n) => loc.nth(n)), locAt: heldAt(pins) };
+    const set = await foundSet('it' in t ? t : { ...t, every: true, ordinal: undefined }, ctx);
+    return {
+      items: frozenCopies(set.snap, set.nodes),
+      page: ctx.page,
+      locs: set.locs,
+      locAt: heldAt(set.locs),
+    };
   }
   return { items: await getValues({ ...a, saveAs: '\u0000each' }, kitOf(ctx), false) };
 }
@@ -1658,27 +721,54 @@ async function lexItems(
       page: ctx.page,
       locAt: async () => undefined,
     };
-  const nodes = found.flatMap((x) => ('node' in x && !(x.node instanceof DataNode) ? [x.node] : []));
-  const items = await Promise.all(nodes.map(async (n) => (await frozenCopies(n.loc))[0] ?? {}));
-  const locs = nodes.map((n) => n.loc);
-  const pins = await Promise.all(nodes.map((n) => pinOf(n.h)));
-  return { items, locs, page: ctx.page, locAt: heldAt(pins) };
+  const nodes = found.flatMap((x) =>
+    'node' in x && !(x.node instanceof DataNode) ? [x.node as PageNode] : [],
+  );
+  const items = nodes.map((n) => frozenCopies(n.snap, [n.node])[0] ?? {});
+  const locs = await Promise.all(nodes.map((n) => holdFound(ctx, n)));
+  return { items, locs, page: ctx.page, locAt: heldAt(locs) };
 }
 
-/** An element held by its pin in its own frame (the identity check gives it back), or undefined where it cannot be. */
-async function pinOf(h: ElementHandle): Promise<Locator | undefined> {
-  const id = `p${++pinSeq}`;
-  const set = await h.$$(pinSetter(id)).catch(() => []);
-  const frame = await h.ownerFrame().catch(() => null);
-  return set.length && frame ? frame.locator(`pb=${JSON.stringify({ pin: id })}`) : undefined;
+/** The elements a thing names now, in one frame, each held for input. */
+async function foundSet(
+  t: Target,
+  ctx: RunCtx,
+): Promise<{ snap: Snapshot; nodes: SNode[]; locs: Locator[] }> {
+  if ('it' in t) {
+    const now = ctx.prev ? await nodeNow(ctx.prev) : undefined;
+    return now
+      ? { snap: now.snap, nodes: [now.node], locs: [ctx.prev!] }
+      : { snap: (await pageFrame(ctx.page)).snap, nodes: [], locs: [] };
+  }
+  const { find, host } = await finderFor(ctx, t);
+  const nodes = await find.now(finding(t), t);
+  return { snap: host.last!, nodes, locs: await holdAll(ctx, host, nodes) };
 }
 
-/** A loop's item k now: its pin's element, or undefined when the identity check finds none. */
-function heldAt(pins: (Locator | undefined)[]): (k: number) => Promise<Locator | undefined> {
+/** A loop's item k now: its held element, or undefined when the identity check finds none. */
+function heldAt(locs: Locator[]): (k: number) => Promise<Locator | undefined> {
   return async (k) => {
-    const p = pins[k];
-    return p && (await p.count().catch(() => 0)) === 1 ? p : undefined;
+    const l = locs[k];
+    return l && (await nodeNow(l)) ? l : undefined;
   };
+}
+
+/** What elements show now, kept as plain copies: their tag, text, value, whether ticked, and attributes. */
+function frozenCopies(snap: Snapshot, nodes: SNode[]): Record<string, unknown>[] {
+  return nodes.map((n) => {
+    const attributes: Record<string, string> = {};
+    for (const at of [...n.el.attributes])
+      if (!at.name.startsWith('data-pb-')) attributes[at.name] = at.value;
+    const holds = n.el.matches('input, textarea, select, button, option, output, data');
+    const ticks = /^(checkbox|radio)$/.test(n.el.getAttribute('type') ?? '') && n.tag === 'input';
+    return {
+      tag: n.tag,
+      text: seenOf(snap, n).text,
+      ...(holds ? { value: snap.heldValue(n) ?? n.el.getAttribute('value') ?? '' } : {}),
+      ...(ticks ? { checked: n.states.includes('checked') } : {}),
+      attributes,
+    };
+  });
 }
 
 /**
@@ -1733,12 +823,10 @@ interface RunCtx {
   timeout?: number;
   caller: Scope;
   prev?: Locator;
-  /** The element or frame a leading context phrase scoped the following phrases to. */
-  root?: Root;
-  /** Areas left out by "not in" (tokens marked on the page). */
-  exclude?: string[];
-  /** Positions looked in (under, above, near): tokens marked on the page. */
-  within?: string[];
+  /** The element a leading context phrase scoped the following phrases to. */
+  root?: Locator;
+  /** Where the frame finder looks: what a context scoped, placed and left out, and the query `it` was found by. */
+  at: DriverState;
   /** The sentence being run (for the pages kept before its steps). */
   sentence?: string;
   /** With a page passed on purpose: the browser in focus when the sentence started (not followed). */
@@ -1821,151 +909,6 @@ const textOut = (v?: string, how = 'used') => {
   return out;
 };
 
-/**
- * What a found element is held by in the page: its pin (the identity check gives it back, src/snapshot/same.ts),
- * the root it was found under and, where the step named one thing and found exactly one, its query
- * as written. `it` asks the pin; the query as written runs again only where it is kept.
- */
-interface Held {
-  root: Page | Locator;
-  pin: string;
-  /** The query as written, kept only where it named one thing and found exactly one (no position). */
-  again?: Locator;
-}
-const HELD = new WeakMap<Locator, Held>();
-
-/**
- * After a step on a held element, its keys are taken again where it is now: found by its identity
- * anywhere, else, after a drag, where it was dropped (a drag to another list, a reorder, an edit).
- * Nothing found, the next step on it fails as removed.
- */
-async function retakeHeld(loc: Locator, a: StepAction, ctx: RunCtx): Promise<void> {
-  const held = HELD.get(loc);
-  if (!held) return;
-  const to = (a as { to?: Target }).to;
-  const drop =
-    a.word === 'drag' && to && !('it' in to) ? await find(to, ctx).catch(() => undefined) : undefined;
-  await (drop?.first() ?? held.root)
-    .locator(`pb=${JSON.stringify({ pinRetake: held.pin })}`)
-    .count()
-    .catch(() => 0);
-}
-
-/**
- * The element `it` means: the same element by the identity check. A pick by position (`the second
- * Row`, the first of several) is never found by its query again: the pin is waited on, and a step
- * on it fails as removed when the pin never gives it back. A query that named one thing and found
- * one runs again alongside the pin; the two finding different elements are several, and refused.
- */
-async function itOf(prev: Locator): Promise<Locator> {
-  const held = HELD.get(prev);
-  if (!held) return prev;
-  const pinned = held.root.locator(`pb=${JSON.stringify({ pin: held.pin })}`);
-  const out = held.again && (await pinned.count().catch(() => 0)) !== 1 ? pinned.or(held.again) : pinned;
-  HELD.set(out, held);
-  return out;
-}
-
-async function find(t: Target, ctx: RunCtx, mode = ctx.mode): Promise<Locator> {
-  if ('it' in t) {
-    if (!ctx.prev) throw new PbError('E_INPUT', '"it" has nothing to refer to');
-    return itOf(ctx.prev);
-  }
-  // A project type whose query is a picture (`paint~`, `image=`) is found on a snapshot.
-  // The page query compiler reads that operand as an element type, which it is not.
-  if (t.category && !t.selector) {
-    const pictured = getCategory(t.category);
-    if (pictured?.query && hasPicture(pictured.query)) {
-      const loc = await locatePicture(ctx.page, pictured.query, mode === 'full' ? 'full' : 'human');
-      const narrowed = t.text !== undefined ? loc.filter({ hasText: t.text }) : loc;
-      if (t.ordinal === undefined || t.every) return narrowed;
-      return t.ordinal === -1 ? narrowed.last() : narrowed.nth(t.ordinal - 1);
-    }
-  }
-  // Picture operands (image=, paint~) run on a snapshot and walk back to an ordinary locator.
-  const pic = t.selector ? `@${t.selector}` : undefined;
-  if (pic && hasPicture(pic)) {
-    const loc = await locatePicture(ctx.page, pic, mode);
-    if (t.ordinal === undefined || t.every) return loc;
-    return t.ordinal === -1 ? loc.last() : loc.nth(t.ordinal - 1);
-  }
-  // Built-in profiles: each frame's markers, once per address.
-  await ensurePacks(ctx.page).catch(() => undefined);
-  // The profile in force: its types above the project's own; an unsettled clash fails here.
-  ensureProfile(currentSettings().profile);
-  // The Main Area: when a project or profile defines it, every step without a
-  // context of its own starts there (a frame means its inside); undefined, a step looks everywhere.
-  const main = ctx.root ? undefined : await mainAreaRoot(t, ctx);
-  const root = ctx.root ?? main ?? ctx.page;
-  const here = withoutExcluded(await locate(ctx.page, t, mode, root), ctx);
-  const loc = await lookAnywhere(t, ctx, mode, here, root, !ctx.root && !main && !mainAreaDefined());
-  // One resolution counts the matches and, for a single element, holds it in the page's isolated
-  // world. Where finding it was slow (a big page), the rest of the step uses the held element
-  // instead of finding it again for each check and the action (found again each time, a click on
-  // 20,000 rows takes 22 s, the locator resolved seven times).
-  const one = !isMany(t);
-  const pinId = one && loc === here && typeof ctx.page?.context === 'function' ? `p${++pinSeq}` : undefined;
-  const t0 = performance.now();
-  // Chained on every match, the pin holds the first in reading order; the count is all of them.
-  const n = await (pinId ? loc.locator(pinSetter(pinId)) : loc).count().catch(() => -1);
-  // Its query as written may run again for `it` only where it named one thing and found exactly one.
-  const again = t.ordinal === undefined && n === 1 ? loc : undefined;
-  const findMs = Math.round(performance.now() - t0);
-  // Every answer says its route: on it, linked, shared box, flat run, column band...
-  const route = n > 0 && deepOn() ? await wordsRoute(loc, t, mode) : undefined;
-  deepEntry(
-    'find',
-    `${n} match${n === 1 ? '' : 'es'} for ${targetLabel(t)}${route ? ` (route: ${route})` : ''}`,
-    {
-      ms: findMs,
-    },
-  );
-  if (n > 0 && typeof ctx.page?.context === 'function') noteFindTime(ctx.page, findMs);
-  // `the` is the one meant: of two that fit, the one a person sees, else the step stops.
-  if (one && t.ordinal === undefined && n > 1) {
-    const shown = loc.filter({ visible: true });
-    const seen = await shown.count().catch(() => 0);
-    if (seen === 1) return shown;
-    throw new PbError('E_AMBIGUOUS', `${seen || n} elements match ${targetLabel(t)}`, {
-      possibleCause: `this may be because "the" means exactly one and several fit: "a ${t.category ?? 'Element'}" takes the first that fits, "the 2nd …" one by its place, and "every …" each one`,
-    });
-  }
-  if (pinId && n > 0 && (findMs > PIN_AFTER_MS || isBigPage(ctx.page))) {
-    noteFindsHeld(ctx.page, findMs);
-    const pinned = (root as Page).locator(`pb=${JSON.stringify({ pin: pinId })}`);
-    HELD.set(pinned, { root: root as Page, pin: pinId, ...(again ? { again } : {}) });
-    return pinned;
-  }
-  // Frames: every type looks everywhere unless a Main Area is defined.
-  // Nothing found the ordinary way: what sits in closed shadow roots, through DevTools (Chromium).
-  if (!t.selector && typeof ctx.page?.context === 'function' && n === 0) {
-    const closed = await findInClosed(ctx.page, t, mode).catch(() => undefined);
-    if (closed) {
-      if (t.ordinal !== undefined && !t.every)
-        return t.ordinal === -1 ? closed.last() : closed.nth(t.ordinal - 1);
-      return isMany(t) ? closed : closed.first();
-    }
-  }
-  // With no position given, the first match in reading order (as people speak: "the Last name
-  // Textbox" though another sits further down).
-  const out = isMany(t) || t.ordinal !== undefined ? loc : loc.first();
-  if (pinId && n > 0) HELD.set(out, { root: root as Page, pin: pinId, ...(again ? { again } : {}) });
-  return out;
-}
-
-/**
- * A deep log entry (setting logDepth: deep or trace): what finding, waiting, hooks and triggers
- * did. Nothing is written at normal depth; deep entries are kept only where keepDeep says.
- */
-/** Whether the deep log is on (logDepth deep or trace). */
-function deepOn(): boolean {
-  try {
-    return currentSettings().logDepth !== 'normal';
-  } catch {
-    return false;
-  }
-}
-
 function deepEntry(kind: string, msg: string, d?: unknown): void {
   try {
     if (currentSettings().logDepth === 'normal') return;
@@ -1975,122 +918,186 @@ function deepEntry(kind: string, msg: string, d?: unknown): void {
   recordEvent({ type: 'deep', kind, msg, ...(d !== undefined ? { d } : {}) });
 }
 
-let pinSeq = 0;
-/** Finding an element slower than this holds it for the rest of its step. */
-const PIN_AFTER_MS = 500;
-/**
- * Hold the element a locator finds by a pin: its keys taken under the trusted list in force (the
- * profile's order over `IDENTITY_KEYS`) and the identity setting's limits.
- */
-const pinSetter = (id: string) => {
-  const set = currentSettings().identity as Partial<{ rows: number; spots: number }> | undefined;
-  const lim = { rows: set?.rows ?? 3000, spots: set?.spots ?? 60 };
-  return `pb=${JSON.stringify({ pinSet: id, cfg: { order: trustedKeys(IDENTITY_KEYS), groupMax: lim.rows, spotMax: lim.spots } })}`;
-};
-const isPinned = (l: Locator) => /pb=\{"pin":"p\d+"\}/.test(String(l));
-
 /** A category that looks anywhere on the page: Loading, dialogs, pop-ups. */
 function looksAnywhere(t: Description): boolean {
   return !!t.category && getCategory(t.category)?.where === 'anywhere';
 }
 
-/** Whether a project or a profile defines the reserved type Main Area. */
-function mainAreaDefined(): boolean {
-  return !!getCategory('Main Area');
-}
+/** A phrase standing for a thing alone, to find it by. */
+const finding = (t: Target): StepAction => ({ word: 'find', target: t }) as StepAction;
 
 /**
- * The Main Area as a root: its first shown match; a frame means its inside. Undefined when
- * nobody defines it, when it shows nothing now (the whole page then), or for the Main Area itself
- * and the types that look anywhere (Loading, dialogs, pop-ups).
+ * The Main Area as the place a step looks in: its first shown match, when a project or profile
+ * defines it and nothing else says where to look. Undefined when nobody defines it, when it shows
+ * nothing now (the whole page then), or for the Main Area itself and the types that look anywhere
+ * (Loading, dialogs, pop-ups).
  */
-async function mainAreaRoot(t: Description, ctx: RunCtx): Promise<Root | undefined> {
-  if (!mainAreaDefined() || /^main area$/i.test(t.category ?? '') || looksAnywhere(t)) return undefined;
-  if (typeof ctx.page?.locator !== 'function') return undefined;
+async function mainAreaOf(ctx: RunCtx, t: Target): Promise<Query | undefined> {
+  if (ctx.at.scope || 'it' in t || !getCategory('Main Area')) return undefined;
+  if (/^main area$/i.test(t.category ?? '') || looksAnywhere(t)) return undefined;
+  const { snap } = await pageFrame(ctx.page);
   const d: Description = { category: 'Main Area', exact: true, states: [], context: [] };
-  const all = await locate(ctx.page, d, 'full', ctx.page).catch(() => undefined);
-  if (!all) return undefined;
-  const loc = all.filter({ visible: true }).first();
-  if (!(await loc.count().catch(() => 0))) return undefined;
-  const tag = await loc.evaluate((e) => e.tagName).catch(() => '');
-  deepEntry('find', `in the Main Area (${tag.toLowerCase()})`);
-  return tag === 'IFRAME' || tag === 'FRAME' ? loc.contentFrame() : loc;
-}
-
-/** Every place to look, in order: the current context, the top document, then every other frame. */
-function lookRoots(ctx: RunCtx): Root[] {
-  const roots: Root[] = [];
-  if (ctx.root && ctx.root !== ctx.page) roots.push(ctx.root);
-  roots.push(ctx.page);
-  for (const f of ctx.page.frames()) if (f !== ctx.page.mainFrame()) roots.push(f as unknown as Root);
-  return roots;
+  const hit = query(snap, thingQuery(d), { mode: 'human' })[0];
+  if (hit) deepEntry('find', `in the Main Area (${snap.node(hit.ref).tag})`);
+  return hit && `ref=${hit.ref}`;
 }
 
 /**
- * Where to look: a category set to "anywhere" is searched here first, then outwards to the top
- * document, then in every other frame (open shadow roots are searched everywhere). The step's own
- * context is untouched, so it is back where it was afterwards. Nothing found anywhere: the
- * locator for here, so a wait keeps waiting and an error names the usual place.
+ * The frame finder on this page for one thing, in the place the context gives: what a context
+ * scoped (else the Main Area where one is defined), what it placed and left out, and `it`. A type
+ * that looks anywhere (Loading, dialogs) is looked for on the whole page.
  */
-async function lookAnywhere(
-  t: Description,
-  ctx: RunCtx,
-  mode: StepMode,
-  here: Locator,
-  searched: Root = ctx.root ?? ctx.page,
-  everywhere = false,
-): Promise<Locator> {
-  // With no Main Area and no context of its own, every type looks everywhere: the page first, then
-  // every frame (open shadow roots are searched everywhere); the first that has matches gives them,
-  // so with no position the first is taken.
-  if ((!everywhere && !looksAnywhere(t)) || typeof ctx.page.frames !== 'function') return here;
-  if (await here.count().catch(() => 0)) return here;
-  for (const r of lookRoots(ctx)) {
-    if (r === searched) continue;
-    const l = await locate(ctx.page, t, mode, r);
-    if (await l.count().catch(() => 0)) return l;
-  }
-  return here;
+async function finderFor(ctx: RunCtx, t: Target, mode: StepMode = ctx.mode, reveal?: RevealAllow) {
+  const main = await mainAreaOf(ctx, t);
+  const anywhere = !('it' in t) && looksAnywhere(t);
+  const state: DriverState = {
+    get scope() {
+      return anywhere ? undefined : (ctx.at.scope ?? main);
+    },
+    get prev() {
+      return ctx.at.prev;
+    },
+    set prev(q) {
+      ctx.at.prev = q;
+    },
+    with: anywhere ? undefined : ctx.at.with,
+    apart: anywhere ? undefined : ctx.at.apart,
+  };
+  return pageFinder(ctx.page, {
+    mode,
+    timeout: ctx.timeout ?? currentSettings().waitTime ?? 5000,
+    state: () => state,
+    ...(reveal ? { reveal } : {}),
+  });
+}
+type RevealAllow = () => Partial<Record<RevealAction['action'], boolean>>;
+
+/** Each node of a frame, held for input. */
+function holdAll(ctx: RunCtx, host: DriverHost, nodes: SNode[]): Promise<Locator[]> {
+  return Promise.all(nodes.map((n) => hold(ctx.page, host.last!, host.driver as BrowserDriver, n)));
 }
 
-/** Wait until an anywhere-category element is visible (or gone) in any frame. */
-async function waitAnywhere(
-  t: Description,
+/** The elements a thing names now, each held for input (none is an answer); `it` is the element the step before acted on. */
+async function findNow(t: Target, ctx: RunCtx, mode: StepMode = ctx.mode): Promise<Locator[]> {
+  if ('it' in t) return ctx.prev ? [ctx.prev] : [];
+  const { find, host } = await finderFor(ctx, t, mode);
+  return holdAll(ctx, host, await find.now(finding(t), t, mode));
+}
+
+/**
+ * The one element a thing names, waited for and brought into view as a person would; `it` is the
+ * element the step before acted on.
+ */
+async function findOne(t: Target, ctx: RunCtx, mode: StepMode = ctx.mode): Promise<Locator> {
+  if ('it' in t) {
+    if (!ctx.prev) throw new PbError('E_INPUT', '"it" has nothing to refer to');
+    return ctx.prev;
+  }
+  const { find, host } = await finderFor(ctx, t, mode);
+  const n = await notFoundSaid(finding(t), ctx, () => find.target(find.desc(finding(t), t)));
+  return hold(ctx.page, host.last!, host.driver as BrowserDriver, n);
+}
+
+/**
+ * A thing not found says so in a person's words: nothing is called that, or nothing a person can
+ * see is (its name only under the hood).
+ */
+async function notFoundSaid<T>(a: StepAction, ctx: RunCtx, fn: () => Promise<T>): Promise<T> {
+  try {
+    return await fn();
+  } catch (e) {
+    const t = a.target;
+    if ((e as PbError).code !== 'E_NOT_FOUND' || !t || 'it' in t || listOf(t)) throw e;
+    const d = t as Description;
+    if (isMany(d) || d.ordinal !== undefined || d.context.length || !d.category) throw e;
+    // Found when what a person cannot see counts too: say why a person cannot.
+    const full = ctx.mode === 'human' ? await foundSet(d, { ...ctx, mode: 'full' }).catch(() => undefined) : undefined;
+    const n = full?.nodes[0];
+    if (n && n.why === 'transparent') {
+      let o = 1;
+      for (let e: Element | null = n.el; e; e = e.parentElement) {
+        const v = e.getAttribute('data-pb-opacity');
+        if (v !== null) o *= Number(v);
+      }
+      throw new PbError(
+        'E_STATE',
+        `${targetLabel(d)} is transparent (opacity ${Math.round(o * 1000) / 1000}): a person cannot see it to ${a.word} it`,
+        {
+          possibleCause:
+            'this may be because it is still fading in, or it is hidden on purpose (full mode acts on hidden elements)',
+        },
+      );
+    }
+    // There, but not drawn for a person (not displayed, out of the window's size): say which it is.
+    if (n && n.level !== 'visible')
+      throw new PbError(
+        'E_STATE',
+        `${said(a)}: ${n.ref} (${n.role}${n.name ? ` "${n.name}"` : ''}) is ${n.level === 'reachable' ? 'not shown yet' : 'hidden'}${n.why ? ` (${n.why})` : ''}: a person cannot see it to ${a.word} it`,
+        {
+          possibleCause:
+            'this may be because it shows only at another window size, after something else is done, or not at all (full mode acts on hidden elements)',
+        },
+      );
+    const hiddenName = !!n;
+    throw new PbError(
+      'E_NOT_FOUND',
+      `${said(a)}: no ${d.category}${d.text !== undefined ? ` is called "${d.text}"` : ' was found'}${
+        hiddenName ? ' that a person can see (the name is only under the hood)' : ''
+      }`,
+      {
+        possibleCause: hiddenName
+          ? 'this may be because the name is only an aria-label or another hidden name; in human mode only what a person can see names a thing (step out of human mode for this phrase, or name it by what shows)'
+          : ((e as PbError).possibleCause ?? 'this may be because nothing on the page matches the description yet'),
+      },
+    );
+  }
+}
+
+/**
+ * Wait in the frame until one of these things shows to a person, the first by its place in the
+ * list, held; gone, until one of them shows nowhere. Time running out fails, naming what it waited for.
+ */
+async function waitShown(
+  ts: Target[],
   ctx: RunCtx,
   gone: boolean,
-  timeout = 30_000,
-): Promise<Locator | undefined> {
+  timeout = currentSettings().waitTime ?? 5000,
+): Promise<{ i: number; loc?: Locator }> {
   const end = Date.now() + timeout;
   for (;;) {
-    let seen: Locator | undefined;
-    for (const r of lookRoots(ctx)) {
-      const l = (await locate(ctx.page, t, ctx.mode, r)).filter({ visible: true });
-      if (await l.count().catch(() => 0)) {
-        seen = l;
-        break;
+    for (const [i, t] of ts.entries()) {
+      if ('it' in t) {
+        const now = ctx.prev ? await nodeNow(ctx.prev) : undefined;
+        const shows = !!now && now.node.level === 'visible';
+        if (shows !== gone) return { i, ...(shows ? { loc: ctx.prev } : {}) };
+        continue;
       }
+      const { find, host } = await finderFor(ctx, t, 'human');
+      const snap = await host.snap();
+      const nodes = await find.matchAll(snap, find.words(t), 'human');
+      if (!gone && nodes.length)
+        return { i, loc: await hold(ctx.page, snap, host.driver as BrowserDriver, nodes[0]) };
+      if (gone && !nodes.length) return { i };
     }
-    if (gone ? !seen : seen) return seen;
-    if (Date.now() > end)
+    if (Date.now() >= end)
       throw new PbError(
         'E_TIMEOUT',
-        `${gone ? 'still there' : 'not found'} anywhere on the page after ${timeout} ms: ${targetLabel(t)}`,
+        `${ts.map((t) => targetLabel(t)).join(' or ')} ${gone ? 'is still there' : 'did not appear'}: timed out after ${timeout} ms`,
       );
-    await ctx.page.waitForTimeout(100);
+    await sleep(100);
   }
 }
 
-async function targetOf(t: Target, ctx: RunCtx): Promise<Locator> {
-  const loc = await find(t, ctx);
-  if (ctx.mode === 'human' && !('it' in t)) {
-    // Collapsed content is hidden from the accessibility tree until a person opens it:
-    // find it with hidden elements included, expand what a person would, then act.
-    const expand = currentSettings().reveal.expand;
-    // A held element (a big page) was found just now: no need to count it again.
-    if (!isPinned(loc) && (await loc.count()) === 0) await revealLocator(await find(t, ctx, 'full'), expand);
-    else await revealLocator(loc, expand);
-  }
-  return loc;
+/** An element the lexicon found, held for input in the frame now. */
+async function holdFound(ctx: RunCtx, n: PageNode): Promise<Locator> {
+  const { snap, driver } = await pageFrame(ctx.page);
+  return hold(ctx.page, snap, driver, snap.byRef.get(n.node.ref) ?? n.node);
+}
+
+/** `it` for the phrase after: the element held, and the query that found it (for `the Button after it`). */
+function setPrev(ctx: RunCtx, loc: Locator | undefined, q?: Query): void {
+  ctx.prev = loc;
+  ctx.at = { ...ctx.at, prev: q };
 }
 
 /** A waiter started before the phrase that triggers it (a download, a response). */
@@ -2225,150 +1232,6 @@ async function runClock(a: StepAction, ctx: RunCtx): Promise<void> {
   }
 }
 
-/**
- * "every" over a page that changes as it goes.
- * The set is picked once, in page order; each element is held and keeps a signature (the nearest
- * ID up to the set's container, its text, tag, role, name, label, link, test id and the text of
- * its row or card). Before each action the held element is used if it is still there. When the
- * page redrew it, it is found again by scoring (element-types/refind.ts):
- * every element matching now that was not acted on is scored, the only exact match wins outright,
- * otherwise one is taken only when it clearly beats the runner-up. Identical lookalikes are settled
- * by the count alone (as many left as still to do). With no clear winner the step stops and says
- * so. An element gone before its turn is skipped with a note.
- */
-async function actOnEach(
-  loc: Locator,
-  n: number,
-  act: (l: Locator) => Promise<unknown>,
-  _ctx: RunCtx,
-): Promise<void> {
-  // Nothing is written into the page: each element is held by a
-  // handle (DevTools keeps it; the page cannot see it) and by its signature for when it is redrawn.
-  // The profile's trust in attributes: distrusted ones are no clue, trusted ones are.
-  const trust = trustInForce();
-  const sign = (els: Element[], tr: { trust: string[]; distrust: string[] }): Signature[] => {
-    // The set's container: the nearest common ancestor; IDs count only inside it.
-    let box: Element | null = els[0]?.parentElement ?? null;
-    while (box && !els.every((e) => box!.contains(e))) box = box.parentElement;
-    const clip = (t: string | null | undefined, n = 200) => (t ?? '').replace(/\s+/g, ' ').trim().slice(0, n);
-    return els.map((el, index) => {
-      let id = '';
-      if (!tr.distrust.includes('id'))
-        for (let a: Element | null = el; a && a !== box; a = a.parentElement)
-          if (a.id) {
-            id = a.id;
-            break;
-          }
-      const text = clip(el.textContent);
-      const own = tr.trust
-        .filter((k) => k !== 'id' && !tr.distrust.includes(k) && el.getAttribute(k))
-        .map((k) => `${k}=${el.getAttribute(k)}`)
-        .join(' ');
-      // Its item: a row or card, else the highest wrapper that still holds no other match (the
-      // group and item rules), whose words say which of the lookalikes it is.
-      let item: Element | null = el.closest(
-        'tr, li, article, [role="row"], [role="listitem"], [role="option"], [role="treeitem"]',
-      );
-      if (!item || item === el) {
-        item = el;
-        for (let p = el.parentElement; p && p !== box; p = p.parentElement) {
-          const up = p;
-          if (els.some((o) => o !== el && up.contains(o))) break;
-          item = up;
-        }
-      }
-      const around = item && item !== el ? clip(item.textContent, 400) : '';
-      // Its row's stable key and its neighbours in order (the key and the line-up).
-      const keyOf = (e: Element | null) =>
-        e
-          ? (e.getAttribute('data-key') ??
-            e.getAttribute('data-row-key') ??
-            e.getAttribute('data-rowid') ??
-            e.getAttribute('row-id') ??
-            e.getAttribute('aria-rowindex') ??
-            e.getAttribute('data-rowindex') ??
-            e.getAttribute('data-id') ??
-            (e !== el ? e.id : '') ??
-            '')
-          : '';
-      const sibs = item?.parentElement ? [...item.parentElement.children].slice(0, 500) : [];
-      return {
-        id,
-        text,
-        tag: el.tagName,
-        name: el.getAttribute('name') ?? '',
-        label: el.getAttribute('aria-label') ?? '',
-        href: el.getAttribute('href') ?? '',
-        role: el.getAttribute('role') ?? '',
-        testid: tr.distrust.includes('data-testid')
-          ? ''
-          : (el.getAttribute('data-testid') ?? el.getAttribute('data-test') ?? ''),
-        trusted: own,
-        placeholder: el.getAttribute('placeholder') ?? '',
-        type: el.getAttribute('type') ?? '',
-        context: around ? clip(text ? around.replace(text, ' ') : around, 120) : '',
-        index,
-        key: keyOf(item && item !== el ? item : null) || '',
-        siblings: sibs.map((x) => clip(x.textContent, 80)),
-        itemPos: item ? sibs.indexOf(item) : -1,
-      };
-    });
-  };
-  const handles = await loc.elementHandles();
-  const sigs = (await loc.evaluateAll(sign, trust)) as Signature[];
-  const done = new Set<number>();
-  for (let i = 0; i < n; i++) {
-    const h = handles[i];
-    // Still on the page: act on it where it now sits among the matches.
-    const at = h
-      ? ((await loc
-          .evaluateAll((els, t) => (els as Element[]).indexOf(t as Element), h)
-          .catch(() => -1)) as number)
-      : -1;
-    if (at >= 0) {
-      done.add(i);
-      await act(loc.nth(at));
-      continue;
-    }
-    // Redrawn or gone: score what matches now (and was not acted on) against its signature.
-    const nowEls = await loc.elementHandles();
-    const isDone = await Promise.all(
-      nowEls.map(async (e) => {
-        for (const k of done)
-          if (await e.evaluate((a, b) => a === b, handles[k]).catch(() => false)) return true;
-        return false;
-      }),
-    );
-    const free = isDone.flatMap((d, k) => (d ? [] : [k]));
-    const now = ((await loc.evaluateAll(sign, trust)) as Signature[]).filter((_, k) => !isDone[k]);
-    const choice = chooseAgain(sigs[i], now, { todo: n - i });
-    if (choice.how === 'ambiguous')
-      throw new PbError(
-        'E_STATE',
-        `every: the page changed and the element ${i + 1} of ${n} cannot be told apart: ${choice.why}`,
-        {
-          possibleCause:
-            'this may be because the items are identical after the redraw, so nothing says which was which (repeat: <action> the first ..., until none is left needs no telling apart)',
-        },
-      );
-    if (choice.pick === undefined) {
-      recordEvent({ type: 'log', level: 'warn', msg: `every: element ${i + 1} of ${n} is gone; skipped` });
-      continue;
-    }
-    recordEvent({
-      type: 'log',
-      level: 'info',
-      msg: `every: element ${i + 1} of ${n} found again (${choice.how}: ${choice.why})`,
-    });
-    // An identity fallback: found again with no trusted attribute to rest on.
-    if (!restsOnTrusted(sigs[i], now[choice.pick])) identityFallback(`every: element ${i + 1} of ${n}`);
-    const k = free[choice.pick];
-    handles[i] = nowEls[k];
-    done.add(i);
-    await act(loc.nth(k));
-  }
-}
-
 let masterHealth: Settings['health'] | undefined;
 /** The checks a block below the master block attaches, run before the step (health.ts). */
 async function healthForStep(ti: object, ctx: RunCtx): Promise<void> {
@@ -2391,16 +1254,6 @@ async function healthForStep(ti: object, ctx: RunCtx): Promise<void> {
   });
   for (const r of results)
     recordEvent({ type: 'log', level: r.level === 'pass' ? 'info' : 'warn', msg: `health ${healthLine(r)}` });
-}
-
-/**
- * Does a description keep what is there but not shown (`invisible`, `hidden`, `not visible`): it
- * then looks among the hidden ones too.
- */
-function seeksHidden(d: Description): boolean {
-  return d.states.some(
-    (s) => s === 'invisible' || s === 'hidden' || s === 'not visible' || s === 'not displayed',
-  );
 }
 
 /** Save by the saving rules: to the run store, or to a scope; with the sentence's marks. */
@@ -3064,7 +1917,12 @@ async function runPhraseHeld(a: StepAction, ctx: RunCtx, run: () => Promise<unkn
     mayRun(`"${phraseText(a)}"`, level.needs, level.reach);
     r = await run();
     // After a step on an element, its keys are taken again where it is now.
-    if (ctx.acted) await retakeHeld(ctx.acted, a, ctx);
+    if (ctx.acted && isHeld(ctx.acted)) {
+      const to = (a as { to?: Target }).to;
+      const drop =
+        a.word === 'drag' && to && !('it' in to) ? await findOne(to, ctx).catch(() => undefined) : undefined;
+      await retake(ctx.acted, drop);
+    }
     // A check that failed softly: the test carries on, so the page is kept as it is now.
     if (isCheck(a) && ctx.ti && outcome().soft > softBefore) {
       const kept = await keepSoftCopy(ctx.ti, ctx.page);
@@ -3212,79 +2070,53 @@ async function runPhraseHeld(a: StepAction, ctx: RunCtx, run: () => Promise<unkn
 /** Run every action of a plan in order; dialog phrases are armed before the actions they follow. */
 
 /**
- * Context lists: areas to look in, joined by "and" (all of them
- * combined) or "or" (the first that exists), and areas to leave out ("not in"). Left-out areas are
- * marked on the page with a token only this step uses, and every search afterwards skips them.
+ * Context phrases in a list (in A, and not in B; under the "Total" Text): where the phrases after
+ * them look. An area is a scope of the frame finder (several joined by and: any of them; by or:
+ * the first that is there); a place (under, above, near) is a relation each description gets; an
+ * area or a place with not is a relation no match may have. Nothing is written into the page.
  */
 async function applyContexts(list: NonNullable<StepAction['contexts']>, ctx: RunCtx): Promise<void> {
-  const areas: Locator[] = [];
+  const areas: { q: Query; loc: Locator }[] = [];
+  const placed: Description['context'] = [];
+  const apart: Description['context'] = [];
   let by = list.by;
   for (const item of list.items) {
     const l = listOf(item.target);
     const targets = l ? l.items : [item.target!];
     if (l && list.items.length === 1) by = l.joined === 'or' || l.quantifier === 'any' ? 'or' : 'and';
     for (const x of targets) {
-      const loc = await targetOf(x, ctx);
+      // The anchor is there (waited for as any step waits), or the context fails here.
+      const loc = await findOne(x, ctx);
+      const d: Description | undefined = 'it' in x ? undefined : (x as Description);
       if (item.relation) {
-        // Under, above or near: worked out from the anchor's box in the page's isolated engine;
-        // nothing is written into the page. "not" leaves them out.
-        const b = await loc
-          .first()
-          .evaluate((a) => {
-            // Page coordinates: a scroll between here and the search does not move the box.
-            const r = a.getBoundingClientRect();
-            const [x, y] = [scrollX, scrollY];
-            return [r.left + x, r.top + y, r.right + x, r.bottom + y] as [number, number, number, number];
-          })
-          .catch(() => undefined);
-        if (!b) continue;
-        const op = { k: 'rel', rel: item.relation, box: b };
-        if (item.not)
-          ctx.exclude = [
-            ...(ctx.exclude ?? []),
-            JSON.stringify({ op: 'not', arg: { op: 'operand', o: op } }),
-          ];
-        else ctx.within = [...(ctx.within ?? []), JSON.stringify({ op: 'operand', o: op })];
+        if (!d) throw new PbError('E_INPUT', `"${item.relation} it" needs a description of what it is`);
+        const c = { rel: item.relation === 'under' ? ('below' as const) : item.relation, target: d };
+        (item.not ? apart : placed).push(c);
         continue;
       }
       if (item.not) {
-        // Areas left out: their boxes, so what lies inside them is skipped.
-        const boxes = await loc
-          .evaluateAll((els) =>
-            els.map((e) => {
-              const r = e.getBoundingClientRect();
-              return [r.left + scrollX, r.top + scrollY, r.right + scrollX, r.bottom + scrollY] as [
-                number,
-                number,
-                number,
-                number,
-              ];
-            }),
-          )
-          .catch(() => [] as [number, number, number, number][]);
-        ctx.exclude = [...(ctx.exclude ?? []), JSON.stringify({ op: 'operand', o: { k: 'outside', boxes } })];
-      } else areas.push(loc);
+        if (!d) throw new PbError('E_INPUT', '"not in it" needs a description of what it is');
+        apart.push({ rel: 'in', target: d });
+        continue;
+      }
+      const now = await nodeNow(loc);
+      const { find } = await finderFor(ctx, x);
+      areas.push({ q: d ? find.words(d) : `ref=${now?.node.ref}`, loc });
     }
   }
   ctx.prev = undefined;
+  ctx.at = {
+    ...ctx.at,
+    prev: undefined,
+    with: [...(ctx.at.with ?? []), ...placed],
+    apart: [...(ctx.at.apart ?? []), ...apart],
+  };
   if (!areas.length) return;
-  if (by === 'or') {
-    for (const a of areas)
-      if (await a.count().catch(() => 0)) {
-        ctx.root = a.first();
-        return;
-      }
-    ctx.root = areas[0].first();
-    return;
-  }
-  ctx.root = areas.reduce((u, a) => u.or(a));
-}
-
-/** Keep to the areas placed by relations and leave out the areas "not in" names (see applyContexts). */
-function withoutExcluded(loc: Locator, ctx: RunCtx): Locator {
-  if ((!ctx.exclude?.length && !ctx.within?.length) || typeof ctx.page?.locator !== 'function') return loc;
-  const args = [...(ctx.within ?? []), ...(ctx.exclude ?? [])].map((t) => JSON.parse(t));
-  return loc.and(ctx.page.locator(`pb=${JSON.stringify(args.length === 1 ? args[0] : { op: 'and', args })}`));
+  const one = by === 'or' ? areas[0] : areas.length === 1 ? areas[0] : undefined;
+  ctx.root = (one ?? areas[0]).loc;
+  ctx.at.scope = one
+    ? one.q
+    : { op: 'or', args: areas.map((x) => (typeof x.q === 'string' ? parseQuery(x.q) : x.q)) };
 }
 
 /** An inline if's condition: a value by its rule, or a check that passes or fails at once. */
@@ -3688,25 +2520,18 @@ function resolveTimes(t: string): unknown {
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /** The page adapter for the lexicon's evaluator, over this phrase's context. */
-function lexEvaluator(
-  ctx: RunCtx,
-): Evaluator<import('./lexrun.ts').PageNode | import('../lexicon/index.ts').DataNode> {
-  const root =
-    ctx.root &&
-    'count' in (ctx.root as object) &&
-    typeof (ctx.root as Locator).count === 'function' &&
-    ctx.root !== ctx.page
-      ? (ctx.root as Locator)
-      : undefined;
+function lexEvaluator(ctx: RunCtx): Evaluator<PageNode | import('../lexicon/index.ts').DataNode> {
   const adapter = pageAdapter({
-    page: ctx.page,
-    root,
-    locate: (d, within) => locate(ctx.page, d, ctx.mode, within ?? (ctx.root as Root) ?? ctx.page),
-    state: async (loc, st) => {
-      const plan = parseSentence(`ensure it is ${st}`);
-      return testPlan(plan.actions, { ...ctx, prev: loc, timeout: 50 }, 50);
+    async find(d, within) {
+      const { find, host } = await finderFor(ctx, d);
+      if (within) {
+        const q: Query = { op: 'within', scope: parseQuery(`ref=${within.node.ref}`), inner: thingQuery(d) };
+        return (await find.matchAll(within.snap, q)).map((node) => ({ snap: within.snap, node }));
+      }
+      const snap = await host.snap();
+      return (await find.matchAll(snap, find.words(d))).map((node) => ({ snap, node }));
     },
-    it: () => ctx.prev,
+    it: async () => (ctx.prev ? nodeNow(ctx.prev) : undefined),
   });
   // Data elements answer beside the page's: a query can mix them.
   return new Evaluator(withData(adapter), {
@@ -3804,7 +2629,7 @@ async function nameFound(a: StepAction, ctx: RunCtx): Promise<void> {
     }
     await namedStore(name, node, {
       what: namedWords(a),
-      loc: (node as { loc: Locator }).loc,
+      loc: await holdFound(ctx, node as PageNode),
     });
     return;
   }
@@ -3813,13 +2638,11 @@ async function nameFound(a: StepAction, ctx: RunCtx): Promise<void> {
     throw new PbError('E_INPUT', `as ${JSON.stringify(name)} names a thing, and "${said(a)}" has none`);
   const d = t as Description;
   // A context phrase made its thing the place the next phrases look in; anything else left it in prev.
-  const own = a.word === 'in' ? (ctx.root as Locator) : (ctx.prev ?? (await find(d, ctx)));
+  const own = a.word === 'in' ? ctx.root : (ctx.prev ?? (await findOne(d, ctx)));
+  if (!own) throw none(namedWords(a));
   const last = d.context[d.context.length - 1];
   if (whole || !last || a.word === 'in') {
-    await namedStore(name, own, {
-      what: namedWords(a),
-      loc: own.first(),
-    });
+    await namedStore(name, own, { what: namedWords(a), loc: own });
     return;
   }
   if (last.rel !== 'in' && last.rel !== 'contains')
@@ -3830,20 +2653,18 @@ async function nameFound(a: StepAction, ctx: RunCtx): Promise<void> {
         possibleCause: `this may be because the name goes to the nearest thing, the one after "${last.rel}"; parentheses round the first thing name that one (click (the Link ${last.rel} the Row) as "${name}"), and a line of its own names the other`,
       },
     );
-  const handle = await own.first().elementHandle();
-  const all = await find({ ...(last.target as Description), every: true } as Description, {
+  // The thing the description placed it by: the one that holds it (in), or that it holds (contains).
+  const at = await nodeNow(own);
+  const set = await foundSet({ ...(last.target as Description), every: true } as Description, {
     ...ctx,
     prev: undefined,
   });
-  const n = await all.count();
-  for (let k = 0; k < n; k++) {
-    const c = all.nth(k);
-    const joined = await c.evaluate(
-      (x, [y, rel]) => (rel === 'in' ? x.contains(y as Node) : (y as Node).contains(x)) && x !== y,
-      [handle, last.rel] as const,
-    );
+  const mine = at && set.snap.byRef.get(at.node.ref);
+  for (const [k, n] of set.nodes.entries()) {
+    const joined =
+      !!mine && n !== mine && (last.rel === 'in' ? n.el.contains(mine.el) : mine.el.contains(n.el));
     if (joined) {
-      await namedStore(name, c, { what: namedWords(a), loc: c });
+      await namedStore(name, set.locs[k], { what: namedWords(a), loc: set.locs[k] });
       return;
     }
   }
@@ -3967,7 +2788,10 @@ async function runLex(a: StepAction, ctx: RunCtx): Promise<unknown> {
   for (const it of t.items) {
     if (!('node' in it) || it.node instanceof DataNode)
       throw new PbError('E_INPUT', `${said(a)}: a value cannot be acted on`);
-    r = await runAction({ ...a, lex: undefined, target: { it: true } }, { ...ctx, prev: it.node.loc });
+    r = await runAction(
+      { ...a, lex: undefined, target: { it: true } },
+      { ...ctx, prev: await holdFound(ctx, it.node as PageNode) },
+    );
   }
   return r;
 }
@@ -4009,13 +2833,15 @@ async function runLexDrag(
   const each = lx.to!.kind === 'thing' && lx.to!.quant !== undefined;
   const dests = each ? to.items : to.items.slice(0, 1);
   const nodes = (xs: typeof from.items) =>
-    xs.map((x) => {
-      if (!('node' in x) || x.node instanceof DataNode)
-        throw new PbError('E_INPUT', `${said(a)}: a value cannot be dragged`);
-      return x.node.loc;
-    });
-  const srcs = nodes(from.items);
-  const tos = nodes(dests);
+    Promise.all(
+      xs.map((x) => {
+        if (!('node' in x) || x.node instanceof DataNode)
+          throw new PbError('E_INPUT', `${said(a)}: a value cannot be dragged`);
+        return holdFound(ctx, x.node as PageNode);
+      }),
+    );
+  const srcs = await nodes(from.items);
+  const tos = await nodes(dests);
   for (const s of srcs)
     for (const d of tos) {
       const here = { ...ctx, prev: s };
@@ -4435,38 +3261,9 @@ async function pageData(q: string, ctx: RunCtx): Promise<unknown> {
 // A saved snapshot in the data tree reads as its elements, like a live page.
 registerFileShape(isSnapshotFile, (v) => snapshotData(new Snapshot(v as SnapshotFile)));
 
-/** Frozen copies of elements: what they showed and their attributes at that moment. */
-async function frozenCopies(loc: Locator): Promise<Record<string, unknown>[]> {
-  return loc.evaluateAll((els) =>
-    els.map((e) => {
-      const el = e as HTMLElement & { value?: string; checked?: boolean };
-      const attributes: Record<string, string> = {};
-      for (const at of Array.from(el.attributes)) attributes[at.name] = at.value;
-      return {
-        tag: el.tagName.toLowerCase(),
-        text: (el.innerText ?? el.textContent ?? '').trim(),
-        ...(el.value !== undefined && typeof el.value === 'string' ? { value: el.value } : {}),
-        ...(typeof el.checked === 'boolean' && /^(checkbox|radio)$/.test(el.getAttribute('type') ?? '')
-          ? { checked: el.checked }
-          : {}),
-        attributes,
-      };
-    }),
-  );
-}
-
 async function runInline(sentence: string, ctx: RunCtx): Promise<unknown> {
   const plan = parseSentence(sentence);
   return step(sentence, () => runActions(plan.actions, ctx), { box: true });
-}
-
-/** Whether a re-found element rests on a trusted attribute (an id, a test id, the profile's own). */
-function restsOnTrusted(want: Signature, got: Signature): boolean {
-  return (
-    (!!want.id && want.id === got.id) ||
-    (!!want.testid && want.testid === got.testid) ||
-    (!!want.trusted && want.trusted === got.trusted)
-  );
 }
 
 /** Actions already handed to a variant's own way (so "usual" and nested steps do not loop). */
@@ -4502,31 +3299,23 @@ async function dependingOn(a: StepAction, ctx: RunCtx): Promise<{ done: boolean;
     !variants.some(({ v, i }) => tagged(variantName(v, i)))
   )
     return { done: false };
-  const loc = await find(t, ctx);
-  const root = ctx.root ?? ctx.page;
+  const loc = await findOne(t, ctx);
   let hit: { v: Variant; i: number } | undefined;
-  if (variants.some(({ v }) => v.verbs?.[a.word]))
+  if (variants.some(({ v }) => v.verbs?.[a.word])) {
+    // Which variant the element matched, in the frame now: its `when` and `unless` hold on the
+    // page, and its own query matches the element.
+    const at = await nodeNow(loc);
+    const matches = (q: string) => (at ? query(at.snap, q, { mode: ctx.mode }) : []);
     for (const x of variants) {
-      if (x.v.when || x.v.unless) {
-        const holds = (q: string) =>
-          compileQuery(root as Page, q, (r, dd) => candidates(r, dd, ctx.mode))
-            .count()
-            .then((n) => n > 0);
-        if (x.v.when && !(await holds(x.v.when))) continue;
-        if (x.v.unless && (await holds(x.v.unless))) continue;
-      }
+      if (x.v.when && !matches(x.v.when).length) continue;
+      if (x.v.unless && matches(x.v.unless).length) continue;
       const q = variantFind(x.v);
-      if (!q) continue;
-      const n = await loc
-        .first()
-        .and(compileQuery(root as Page, q, (r, dd) => candidates(r, dd, ctx.mode)))
-        .count()
-        .catch(() => 0);
-      if (n > 0) {
+      if (q && at && matches(q).some((m) => m.ref === at.node.ref)) {
         hit = x;
         break;
       }
     }
+  }
   const name = hit ? variantName(hit.v, hit.i) : '(none)';
   const usual = (w?: string) => !w || /^(usual|do the usual)$/i.test(w.trim());
   // A variant's "usual" hands back to the click in force: the type's, else the profile's, else the
@@ -4565,7 +3354,7 @@ async function dependingOn(a: StepAction, ctx: RunCtx): Promise<{ done: boolean;
     level: 'info',
     msg: `depending on: ${t.category ?? 'the element'}${hit ? ` matched ${name}` : ''}; ${a.word} runs "${way}" (from ${from})`,
   });
-  ctx.prev = loc.first();
+  ctx.prev = loc;
   ownWay.add(a);
   verbDepth++;
   try {
@@ -4586,7 +3375,7 @@ async function dependingOn(a: StepAction, ctx: RunCtx): Promise<{ done: boolean;
         let last: unknown;
         for (const sentence of sentences) {
           // `it` is the element on every line of the way.
-          ctx.prev = loc.first();
+          ctx.prev = loc;
           last = await runActions(parseSentence(sentence).actions, ctx);
         }
         return last;
@@ -4596,7 +3385,7 @@ async function dependingOn(a: StepAction, ctx: RunCtx): Promise<{ done: boolean;
     // A way gives back what the verb promises, whatever its last line gave: a verb acting on the
     // element gives the element (`it` after it is the element), as the built-in one does.
     if (verbRead(a.word)?.gives?.shape === 'the element') {
-      ctx.prev = loc.first();
+      ctx.prev = loc;
       return { done: true, value: undefined };
     }
     return { done: true, value };
@@ -4608,49 +3397,16 @@ async function dependingOn(a: StepAction, ctx: RunCtx): Promise<{ done: boolean;
 /** Does a word work the thing it acts on (the tag `operates`), which an inert one refuses? */
 const operates = (w: string): boolean => carriesTag('verb', w, 'operates');
 
-/** Wait for the checked element; when it never comes, fail saying nothing is called that. */
-async function presentOrSay(loc: Locator, a: StepAction, ctx: RunCtx, timeout?: number): Promise<void> {
+/** Wait for the element `it` holds; when it never comes back, fail saying it was removed. */
+async function itThere(loc: Locator, a: StepAction, timeout?: number): Promise<void> {
   const end = Date.now() + (timeout ?? currentSettings().waitTime ?? 5000);
-  while ((await loc.count().catch(() => 0)) === 0) {
-    if (Date.now() >= end) {
-      // "it" is the element the step before acted on: never found again by position or likeness.
-      if (a.target && 'it' in a.target)
-        throw new PbError('E_STALE_REF', `${said(a)}: it was removed`, {
-          possibleCause:
-            'this may be because the page removed or redrew it, and neither its ids nor the texts of its row point to an element now; a step that names it again finds it fresh',
-        });
-      const t = a.target && !('it' in a.target) ? (a.target as Description) : undefined;
-      let hiddenName = false;
-      if (t && ctx.mode === 'human') {
-        const full = await find(t, ctx, 'full');
-        if ((await full.count().catch(() => 0)) > 0) {
-          // Its name is words a person would see once it shows (hover-only content, a closed
-          // panel): the older diagnosis says how to reach it, so the step goes on to it.
-          const shownName =
-            t.text !== undefined &&
-            (await full
-              .first()
-              .evaluate(
-                (el, w) => ((el as HTMLElement).innerText || el.textContent || '').toLowerCase().includes(w),
-                t.text.toLowerCase(),
-              )
-              .catch(() => false));
-          if (shownName) return;
-          hiddenName = true;
-        }
-      }
-      throw new PbError(
-        'E_NOT_FOUND',
-        `${said(a)}: no ${t?.category ?? 'element'}${t?.text !== undefined ? ` is called "${t.text}"` : ' was found'}${
-          hiddenName ? ' that a person can see (the name is only under the hood)' : ''
-        }`,
-        {
-          possibleCause: hiddenName
-            ? 'this may be because the name is only an aria-label or another hidden name; in human mode only what a person can see names a thing (step out of human mode for this phrase, or name it by what shows)'
-            : 'this may be because nothing on the page matches the description yet',
-        },
-      );
-    }
+  while (!(await nodeNow(loc))) {
+    // "it" is the element the step before acted on: never found again by position or likeness.
+    if (Date.now() >= end)
+      throw new PbError('E_STALE_REF', `${said(a)}: it was removed`, {
+        possibleCause:
+          'this may be because the page removed or redrew it, and neither its ids nor the texts of its row point to an element now; a step that names it again finds it fresh',
+      });
     await sleep(100);
   }
 }
@@ -4729,8 +3485,20 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
   // {{order.query}} by its description again (the data side's findNamedLocator).
   const named = namedTarget(a.target);
   if (named) {
-    const got = await findNamedLocator(named, (ctx.root as Locator | undefined) ?? ctx.page, async (desc) =>
-      find(readTarget(desc), ctx).catch(() => undefined),
+    const got = await findNamedLocator(
+      named,
+      // By its trusted key: the one element the frame has for it, in the place the step looks.
+      async (css) => {
+        const { snap, driver } = await pageFrame(ctx.page);
+        const own = parseQuery(`css=${css}`);
+        const scope = ctx.at.scope;
+        const q: Query = scope
+          ? { op: 'within', scope: typeof scope === 'string' ? parseQuery(scope) : scope, inner: own }
+          : own;
+        const hits = query(snap, q, { mode: 'full' });
+        return hits.length === 1 ? hold(ctx.page, snap, driver, snap.node(hits[0].ref)) : undefined;
+      },
+      (desc) => findOne(readTarget(desc), ctx).catch(() => undefined),
     );
     if (got.warning) recordEvent({ type: 'log', level: 'warn', msg: got.warning });
     if (!got.found) throw new PbError('E_NOT_FOUND', `${said(a)}: the named element was not found`);
@@ -4794,20 +3562,11 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
       }
       return;
     }
-    const locs = await Promise.all(list.items.map((t) => find(t, ctx)));
     const waits = a.word === 'wait for';
-    const state = waits && a.gone ? 'hidden' : 'visible';
     const wait = waits ? (a.timeout ?? ctx.timeout) : ctx.timeout;
-    let first: number;
+    let first: { i: number; loc?: Locator };
     try {
-      first = await Promise.any(
-        locs.map((l, i) =>
-          l
-            .first()
-            .waitFor({ state, timeout: wait })
-            .then(() => i),
-        ),
-      );
+      first = await waitShown(list.items, ctx, waits && !!a.gone, wait);
     } catch (e) {
       if (waits && a.orTime) {
         setIt(false);
@@ -4816,10 +3575,11 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
       throw Object.assign(fail(), { cause: e });
     }
     if (waits) {
-      ctx.prev = locs[first];
+      if (first.loc) setPrev(ctx, first.loc);
       return a.orTime ? true : undefined;
     }
-    return runAction(one(list.items[first]), ctx);
+    const i = first.i;
+    return runAction(one(list.items[i]), ctx);
   }
   if (a.inBrowser) {
     // "... in Alice's Browser": that browser for this phrase, then back to the one in focus.
@@ -4987,9 +3747,17 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
         return;
       }
       if (!a.not && !a.relation && !listOf(a.target)) {
-        const loc = (await targetOf(a.target!, ctx)).first();
-        ctx.root = isFrame(t) ? loc.contentFrame() : loc;
+        // The place the phrases after look in: found again each time by what it is (a frame means
+        // its inside, which the frame holds under it).
+        const loc = await findOne(a.target!, ctx);
+        const { find } = await finderFor(ctx, a.target!);
+        const scope =
+          'it' in a.target!
+            ? await nodeNow(loc).then((n) => n && `ref=${n.node.ref}`)
+            : find.words(a.target!);
+        ctx.root = loc;
         ctx.prev = undefined;
+        ctx.at = { ...ctx.at, scope, prev: undefined };
         return;
       }
       await applyContexts({ by: 'and', items: [a] }, ctx);
@@ -5082,8 +3850,8 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
       if (a.loading) {
         // The Loading category (editable in the project), looked for wherever it is set to look.
         try {
-          await waitAnywhere(
-            { category: 'Loading', exact: false, every: true, states: [], context: [] } as Description,
+          await waitShown(
+            [{ category: 'Loading', exact: false, every: true, states: [], context: [] } as Description],
             ctx,
             true,
             a.timeout ?? timeout ?? 30_000,
@@ -5095,31 +3863,15 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
         // The wait's result is `it` for the phrase after it (`wait for the Loading, then save it`).
         return true;
       }
-      if (!('it' in a.target!) && looksAnywhere(a.target as Description) && !listOf(a.target)) {
-        try {
-          const l = await waitAnywhere(
-            a.target as Description,
-            ctx,
-            !!a.gone,
-            a.timeout ?? timeout ?? 30_000,
-          );
-          if (l) ctx.prev = l;
-        } catch (e) {
-          if (a.orTime) return false;
-          throw e;
-        }
-        return a.orTime ? true : undefined;
-      }
       {
-        const loc = await find(a.target!, ctx);
         try {
-          await loc.first().waitFor({ state: a.gone ? 'hidden' : 'visible', timeout: a.timeout ?? timeout });
+          const got = await waitShown([a.target!], ctx, !!a.gone, a.timeout ?? timeout ?? 30_000);
+          if (got.loc) setPrev(ctx, got.loc);
         } catch (e) {
           // "or 20 seconds": the time running out is an answer, not a failure.
           if (a.orTime) return false;
           throw e;
         }
-        ctx.prev = loc;
         if (a.orTime) return true;
       }
       return;
@@ -5130,7 +3882,7 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
         await attachPartScreenshot(
           page,
           `screenshot: ${caption}`,
-          await targetOf(a.target, ctx),
+          await findOne(a.target, ctx),
           a.around ?? 0,
         );
         return caption;
@@ -5147,23 +3899,37 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
 function surfaceOf(ctx: RunCtx): Surface<Locator> {
   return pageSurface(ctx.page, {
     each: (a, thing, visit) => eachOnPage(a, thing, visit, ctx),
-    count: async (thing) => (await find(thing, ctx)).count(),
-    async now(thing, m) {
-      const loc = await find(thing, ctx, m ?? ctx.mode);
-      ctx.prev = loc;
-      const n = await loc.count().catch(() => 0);
-      if (!n) return [];
-      return isMany(thing as Description) ? Array.from({ length: n }, (_, i) => loc.nth(i)) : [loc];
+    async count(thing) {
+      if ('it' in thing) return ctx.prev && (await nodeNow(ctx.prev)) ? 1 : 0;
+      const { find } = await finderFor(ctx, thing);
+      return find.count(finding(thing), thing);
     },
-    inside: (l, q) => compileQuery(l as unknown as Page, q, (r, d) => candidates(r, d, ctx.mode)),
+    async now(thing, m) {
+      const locs = await findNow(thing, ctx, m ?? ctx.mode);
+      if (locs[0]) ctx.prev = locs[0];
+      return locs;
+    },
+    async inside(l, q) {
+      const at = await nodeNow(l);
+      if (!at) return undefined;
+      const hit = query(
+        at.snap,
+        { op: 'within', scope: parseQuery(`ref=${at.node.ref}`), inner: parseQuery(q) },
+        { mode: 'full' },
+      )[0];
+      return hit && hold(ctx.page, at.snap, at.driver, at.snap.node(hit.ref));
+    },
+    async isA(l, types) {
+      const at = await nodeNow(l);
+      if (!at) return undefined;
+      for (const type of types) {
+        const all = thingQuery({ category: type, states: [], context: [], exact: false, every: true });
+        if (query(at.snap, all, { mode: 'full' }).some((m) => m.ref === at.node.ref)) return type;
+      }
+      return undefined;
+    },
     dialog: () => ctx.session?.lastDialog,
-    ofType: (type) =>
-      locate(
-        ctx.page,
-        { category: type, states: [], context: [], exact: false, every: true } as Description,
-        'full',
-      ),
-    root: () => (ctx.root && ctx.root !== (ctx.page as unknown) ? (ctx.root as Locator) : undefined),
+    root: () => ctx.root,
     mode: ctx.mode,
     timeout: ctx.timeout,
   });
@@ -5208,7 +3974,10 @@ function kitOf(ctx: RunCtx): DoKit {
     },
     forget: (name) => data.forget(name),
     say: (level, msg) => recordEvent({ type: 'log', level: level as 'info', msg }),
-    copies: async (thing) => frozenCopies(await find(thing, ctx)),
+    async copies(thing) {
+      const set = await foundSet(thing, ctx);
+      return frozenCopies(set.snap, set.nodes);
+    },
     test: {
       parent: () => parentMap(ctx.caller),
       named(name) {
@@ -5239,8 +4008,8 @@ function kitOf(ctx: RunCtx): DoKit {
 }
 
 /**
- * Visit the element a phrase's thing names, or each one of a set: found, revealed, and checked as
- * a person would before input (there, in view, not inert, not transparent).
+ * Visit the element a phrase's thing names, or each one of a set: found in the frame, revealed as a
+ * person would, and checked as a person would before input (shown, not inert), each held for input.
  */
 async function eachOnPage(
   a: StepAction,
@@ -5248,150 +4017,99 @@ async function eachOnPage(
   visit: (l: Locator) => Promise<unknown>,
   ctx: RunCtx,
 ): Promise<void> {
-  const timeout = ctx.timeout;
-  const loc = await targetOf(thing, ctx);
-  // Acting on what is not there fails saying so (the aria-label Checkbox bug: never another box).
-  if (
-    a.target &&
-    ('it' in a.target
-      ? isPinned(loc)
-      : !isMany(a.target as Description) && (a.target as Description).quantity === undefined) &&
-    !isStandIn(loc) &&
-    typeof loc.count === 'function'
-  )
-    await presentOrSay(loc, a, ctx, ctx.timeout);
-  // Auto-scroll off: working something out of view, or moving the mouse to it, fails.
-  if (
-    currentSettings().autoScroll === false &&
-    (operates(a.word) || carriesTag('verb', a.word, 'mouse')) &&
-    a.target &&
-    !('it' in a.target) &&
-    !isStandIn(loc) &&
-    !(await inViewport(loc.first()))
-  )
-    throw new PbError('E_STATE', `${said(a)}: it is out of view, and auto-scroll is off`, {
-      possibleCause:
-        'this may be because the page must be scrolled to it first (scroll to it), or auto-scroll is meant to be on',
-    });
-  ctx.prev = loc;
-  ctx.acted = loc;
-  // Full mode may act on what a person cannot see, never silently.
-  if (ctx.mode === 'full' && operates(a.word) && !('it' in a.target!)) {
-    let shown = true;
-    try {
-      shown = await loc.first().isVisible();
-    } catch {
-      shown = true;
-    }
-    if (!shown)
-      recordEvent({
-        type: 'log',
-        level: 'warn',
-        msg: `full mode: ${a.word} on ${targetLabel(a.target!)}, which a person cannot see`,
-      });
-  }
-  // Inert content is seen but takes no input: say so at once in human mode,
-  // instead of a click waiting out its time-out.
-  if (ctx.mode === 'human' && operates(a.word) && !('it' in a.target!)) {
-    // Stand-ins (closed roots, canvas text) refuse evaluate, even to look it up: treat as not inert.
-    let inert = false;
-    let faded = 1;
-    const readFade = () =>
-      loc
-        .first()
-        .evaluate(
-          (el) => {
-            // How faded it is, as a person sees it: opacity and filter opacity, multiplied down.
-            let o = 1;
-            for (let e: Element | null = el; e; e = e.parentElement) {
-              const cs = getComputedStyle(e);
-              o *= Number(cs.opacity);
-              for (const m of (cs.filter || '').matchAll(/opacity\(\s*([\d.]+)(%?)\s*\)/g))
-                o *= Number(m[1]) / (m[2] ? 100 : 1);
-            }
-            return [!!el.closest('[inert]'), o] as [boolean, number];
-          },
-          undefined,
-          { timeout: 1000 },
-        )
-        .catch(() => [false, 1] as [boolean, number]);
-    try {
-      [inert, faded] = await readFade();
-      // A fade-in is waited for, within the step's time.
-      const until = Date.now() + (timeout ?? 5000);
-      while (!inert && faded < currentSettings().visibility.opacity && Date.now() < until) {
-        await new Promise((r) => setTimeout(r, 100));
-        [inert, faded] = await readFade();
-      }
-    } catch {
-      inert = false;
-    }
-    // Transparent (an opacity 0.01 button was clicked): a person cannot see it.
-    if (faded < currentSettings().visibility.opacity)
+  const acts = operates(a.word);
+  const label = 'it' in thing ? 'it' : targetLabel(thing);
+  /** As a person would before input: a node a person cannot work is refused at once. */
+  const asAPerson = async (loc: Locator, n?: SNode) => {
+    if (n && acts && ctx.mode === 'human' && n.states.includes('inert'))
       throw new PbError(
         'E_STATE',
-        `${targetLabel(a.target!)} is transparent (opacity ${Math.round(faded * 1000) / 1000}): a person cannot see it to ${a.word} it`,
-        {
-          possibleCause:
-            'this may be because it is still fading in, or it is hidden on purpose (full mode acts on hidden elements)',
-        },
-      );
-    if (inert)
-      throw new PbError(
-        'E_STATE',
-        `${targetLabel(a.target!)} is visible but not interactive (inert): a person cannot ${a.word} it`,
+        `${label} is visible but not interactive (inert): a person cannot ${a.word} it`,
         {
           possibleCause:
             'this may be because the page has not made it active yet; an open dialog often makes the rest inert until it closes',
         },
       );
-  }
-  // Inside a screen block, the element is checked against (or recorded for) the screen's picture.
-  if (inScreen() && !('it' in a.target!)) await screenElement(targetLabel(a.target!), loc);
-  const t = thing;
-  if (!('it' in t) && isMany(t as Description)) {
-    const d = t as Description;
-    if (d.quantity === 'no')
-      throw new PbError('E_INPUT', `"no ${d.category ?? 'elements'}" goes with a check, not with ${a.word}`, {
-        possibleCause:
-          'this may be because "no" is for checks (ensure no Buttons are visible); an action needs something to act on',
+    // Full mode may act on what a person cannot see, never silently.
+    if (n && acts && ctx.mode === 'full' && n.level !== 'visible')
+      recordEvent({
+        type: 'log',
+        level: 'warn',
+        msg: `full mode: ${a.word} on ${label}, which a person cannot see`,
       });
-    // Elements that are still coming: wait a little for the first, never failing here.
-    if (d.quantity !== 'any')
-      await loc
-        .first()
-        .waitFor({ state: 'attached', timeout: ctx.timeout ?? 5000 })
-        .catch(() => {});
-    const n = await loc.count();
-    // any: each one there is, or the one at its place (`any 2nd`), and no failure when there is none.
-    if (d.quantity === 'any') {
-      if (d.ordinal !== undefined) {
-        const at = d.ordinal === -1 ? n - 1 : d.ordinal - 1;
-        if (at >= 0 && at < n) await visit(loc.nth(at));
-        return;
-      }
-      if (n) await actOnEach(loc, n, visit, ctx);
-      return;
+    // Inside a screen block, the element is checked against (or recorded for) the screen's picture.
+    if (inScreen() && !('it' in thing)) await screenElement(label, loc);
+    ctx.prev = loc;
+    ctx.acted = loc;
+    await visit(loc);
+  };
+  // `it`: the element the step before acted on, held by its identity (a description with `it` in
+  // it, `the Button after it`, is found by the finder from the query `it` was found by).
+  if ('it' in thing && !(a.lex?.query && JSON.stringify(a.lex.query).includes('"kind":"it"'))) {
+    const loc = ctx.prev;
+    if (!loc) throw new PbError('E_INPUT', '"it" has nothing to refer to');
+    if (isHeld(loc)) await itThere(loc, a, ctx.timeout);
+    const now = isHeld(loc) ? await nodeNow(loc) : undefined;
+    return asAPerson(loc, now?.node);
+  }
+  const d = thing as Description;
+  if (!('it' in thing) && d.quantity === 'no')
+    throw new PbError('E_INPUT', `"no ${d.category ?? 'elements'}" goes with a check, not with ${a.word}`, {
+      possibleCause:
+        'this may be because "no" is for checks (ensure no Buttons are visible); an action needs something to act on',
+    });
+  // Auto-scroll off: working something out of view, or moving the mouse to it, fails, and nothing
+  // scrolls on its own.
+  const still = currentSettings().autoScroll === false && (acts || carriesTag('verb', a.word, 'mouse'));
+  const { find, host } = await finderFor(
+    ctx,
+    thing,
+    ctx.mode,
+    still ? () => ({ ...currentSettings().reveal, scroll: false }) : undefined,
+  );
+  const held = (n: SNode) => hold(ctx.page, host.last!, host.driver as BrowserDriver, n);
+  if (still && !('it' in thing) && !isMany(d)) {
+    const first = (await find.now(a, thing))[0];
+    if (first && !inWindow(host.last!, first))
+      throw new PbError('E_STATE', `${said(a)}: it is out of view, and auto-scroll is off`, {
+        possibleCause:
+          'this may be because the page must be scrolled to it first (scroll to it), or auto-scroll is meant to be on',
+      });
+  }
+  if (
+    !('it' in thing) &&
+    isMany(d) &&
+    d.quantity !== 'any' &&
+    (typeof d.quantity === 'number' || (d.plural && !d.every))
+  ) {
+    // How many there are is part of what it says: wait a little for the first, then count.
+    const end = Date.now() + (ctx.timeout ?? currentSettings().waitTime ?? 5000);
+    let n = await find.count(a, thing);
+    while (!n && Date.now() < end) {
+      await sleep(200);
+      n = await find.count(a, thing);
     }
     if (typeof d.quantity === 'number' && n !== d.quantity)
-      throw new PbError('E_ASSERT', `exactly ${d.quantity} expected, ${n} found: ${targetLabel(d)}`);
-    // every / all with nothing to act on is an error, as with "repeat for every" (the same word
-    // means the same thing).
-    if (d.every && n === 0)
-      throw new PbError('E_NOT_FOUND', `${targetLabel(d)}: there is nothing to ${a.word}`, {
-        possibleCause: `this may be because a plural needs at least one (any ${categoryWord(d.category ?? '')?.singular ?? 'element'} acts on one if there is one, and on none without failing)`,
-      });
+      throw new PbError('E_ASSERT', `exactly ${d.quantity} expected, ${n} found: ${label}`);
     // A plural means more than one, as in plain English.
     if (d.plural && !d.every && n < 2)
-      throw new PbError('E_NOT_FOUND', `"${d.category}" means more than one; ${n} found: ${targetLabel(d)}`, {
+      throw new PbError('E_NOT_FOUND', `"${d.category}" means more than one; ${n} found: ${label}`, {
         possibleCause: n
           ? `this may be because a plural asks for more than one, and only one is here (the ${categoryWord(d.category!)?.singular ?? 'element'}, or any ${categoryWord(d.category!)?.singular ?? 'element'}, takes one)`
           : undefined,
       });
-    await actOnEach(loc, n, visit, ctx);
-    return;
   }
-  await visit(loc);
+  try {
+    await notFoundSaid(a, ctx, () => find.each(a, thing, async (n) => asAPerson(await held(n), n)));
+  } catch (e) {
+    // every / all with nothing to act on is an error, as with "repeat for every" (the same word
+    // means the same thing).
+    if ((e as PbError).code === 'E_NOT_FOUND' && !('it' in thing) && d.every)
+      throw new PbError('E_NOT_FOUND', `${label}: there is nothing to ${a.word}`, {
+        possibleCause: `this may be because a plural needs at least one (any ${categoryWord(d.category ?? '')?.singular ?? 'element'} acts on one if there is one, and on none without failing)`,
+      });
+    throw e;
+  }
 }
 
 async function switchTab(ctx: RunCtx, title: string, stay = false): Promise<void> {
@@ -5452,20 +4170,45 @@ async function testPlan(
 }
 
 /**
- * A locator for a query (AND, OR, NOT, >>, colours, named selectors, element descriptions),
- * for example locateQuery('the "Save" Button AND NOT css=.ghost'). Works with expect().
+ * A locator for what a query matches in the frame now (AND, OR, NOT, >>, colours, named selectors,
+ * element descriptions), each element held by its identity, for example
+ * `await locateQuery('the "Save" Button AND NOT css=.ghost')`. Works with expect() on what it held.
  */
-export function locateQuery(query: string, opts: { page?: Page; mode?: StepMode } = {}): Locator {
+export async function locateQuery(q: string, opts: { page?: Page; mode?: StepMode } = {}): Promise<Locator> {
   const page = opts.page ?? currentPage();
   if (!page)
     throw new PbError('E_STATE', 'locateQuery() has no page', {
       possibleCause: 'this may be because no page was given ({ page })',
     });
-  const mode = opts.mode ?? 'human';
-  return compileQuery(page, query, (r, d) => candidates(r, d, mode)).locator(NOT_OVERLAY);
+  const { snap, driver } = await pageFrame(page);
+  const nodes = query(snap, q, { mode: opts.mode ?? 'human' }).map((m) => snap.node(m.ref));
+  const held = await Promise.all(nodes.map((n) => hold(page, snap, driver, n)));
+  return held.length ? held.reduce((x, y) => x.or(y)) : page.locator(`pb=${JSON.stringify({ pin: 'none' })}`);
 }
 
 void registerEngine();
+
+// The frame finds names in attributes by the lists in force: the profile tree's, the setting
+// `names` and the built-in profiles' own.
+useNameLists(() => {
+  const pattern = treeValue('prefixPattern');
+  const shipped = { prefixes: treeList('prefixes'), attrs: treeList('nameAttributes') };
+  let n: Settings['names'] | undefined;
+  try {
+    n = currentSettings().names;
+  } catch {
+    n = undefined;
+  }
+  return {
+    clean: {
+      prefixes: [...new Set([...shipped.prefixes, ...(n?.prefixes ?? []), ...packPrefixes()])],
+      noise: n?.noise ?? NAME_NOISE,
+      ...(pattern ? { pattern } : {}),
+    },
+    attrs: [...new Set([...shipped.attrs, ...packAttrs()])],
+    pictures: n?.iconPictures ?? true,
+  };
+});
 
 async function newCtx(
   opts: { page?: Page; mode?: StepMode; timeout?: number },
@@ -5475,7 +4218,7 @@ async function newCtx(
   const page = opts.page ?? currentPage();
   const projectMode = (ti?.project.use as { playblocksMode?: StepMode } | undefined)?.playblocksMode;
   const mode = opts.mode ?? projectMode ?? 'human';
-  const ctx: RunCtx = { page: page as Page, mode, timeout: opts.timeout, caller: data.scope, ti };
+  const ctx: RunCtx = { page: page as Page, mode, timeout: opts.timeout, caller: data.scope, ti, at: {} };
   if (opts.page) {
     registerTestSession(ti, opts.page);
     // A page passed on purpose stays the page; only a switch made in this sentence moves it.
@@ -5509,7 +4252,7 @@ export async function runSentence(
   }
   const plan = readStep(sentence);
   registerTestSession(undefined, page);
-  const ctx: RunCtx = { page, mode: opts.mode ?? 'human', timeout: opts.timeout, caller: data.scope };
+  const ctx: RunCtx = { page, mode: opts.mode ?? 'human', timeout: opts.timeout, caller: data.scope, at: {} };
   // The browser in focus is this page's: a loop's member and context stay put between phrases.
   const s = focusedBrowser(undefined);
   if (s?.current === page) ctx.session = s;
@@ -5781,8 +4524,7 @@ export async function pb(
               if (r !== undefined) data.set('$RETURN', r);
               // A colon at the end: what the last phrase found is the nested steps'
               // element context, as the repeat's colon does for its rows.
-              if (plan.colon && ctx.root && ctx.root !== ctx.page)
-                await eachScoped(ctx.page, ctx.root as Locator, () => then(r));
+              if (plan.colon && ctx.root) await eachScoped(ctx.page, ctx.root, () => then(r));
               else await then(r);
             }
             return r;
