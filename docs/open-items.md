@@ -26,15 +26,15 @@ Dan, 2026-12-21 08:38 and 08:52: the lead's recommendation on each question of `
 - **What `onFailure` keeps of the screen:** the light bell's small pictures, taken when the page changes while a step acts or waits, and Chrome's trace ring; the full-size screen only at `dense` or when a block asks. Then `onFailure` is measured on passing tests and made the default of plain runs (step 1c). The principle on capture says what a plain run keeps.
 - **`the` takes exactly one**, as the grammar defines it: two that fit stop the step, `a` takes the first that fits. Held call 49's reading of `the`, and dropping `a`, do not hold.
 - **`hidden` and `invisible` hold when nothing is found**, as Playwright's `toBeHidden` does; present but hidden gets its own wording when a test needs it (step 1a).
-- **Phase 7 starts with a design page**, as phase 6 did (step 2b).
+- **Phase 7 starts with a design page**, as phase 6 did (step 1e).
 - **The held calls that are built are locked as built** (under "Held by Dan").
-- **Judgment calls that later builds overtook are deleted and repeats folded** (step 2e); Git keeps them.
+- **Judgment calls that later builds overtook are deleted and repeats folded** (step 2d); Git keeps them.
 - **A mode word says its failure behaviour on its definition**, so a project can add one beside `ensure`, `verify` and `try` (roadmap call 18; step 1a).
 - **The pill blocks go:** `pb_pill`, `pb_pos`, `pb_reach` and folding a step into a value, with their e2e test (step 1b).
 - **The hint kind `spelling` goes**; the reader's `tryThis` stays as a refusal's "did you mean" (step 1a).
-- **`AGENTS.md`:** the session's dense flag is its `--profile`; principle 19 says level, and a pointer to `ops` stands for its list of operations (step 2e).
+- **`AGENTS.md`:** the session's dense flag is its `--profile`; principle 19 says level, and a pointer to `ops` stands for its list of operations (step 2d).
 - **A test opens as blocks**; the style of blocks at rest is not called Text, which names the stored file (step 1b).
-- **The review folder** keeps a page only while a step of `docs/plan.md` reads it (step 2e).
+- **The review folder** keeps a page only while a step of `docs/plan.md` reads it (step 2d).
 - **The in-chain test:** the binder is right (a state in front filters); the guide gives "all its Checkboxes are checked" a wording the binder reads that way (step 1a).
 - **The unreproduced save error** is struck until it comes back with its steps.
 - **A custom step** is written as held call 87 says (step 6c).

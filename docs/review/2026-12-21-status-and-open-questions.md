@@ -4,10 +4,14 @@ Chat `lead-1221`, 2026-12-21. A review of everything planned and not done, check
 
 ## Where things stand
 
-- **Done:** roadmap phases 0 to 6 and 8 (6d is built only if a real site needs it); frame reads; the setting `timeline` with its pin and links.
-- **In progress:** nothing yet. Two chats are marked active and are stale: `review-pass-1219` (since 2026-12-19 06:32 UTC), which holds `build-labels-everywhere`, with nothing of it on main, and `playblocks-bot` (since 2026-12-15).
-- **Next:** wave 1 of `docs/plan.md` (1a the grammar, 1b flows and the Workbench, 1c the bell, 1d what an agent pays); its prompts are with Dan.
-- **Decided:** Dan took every recommendation below (2026-12-21 08:38) and asked that no chat stop for his input (08:52): calls are made and listed for his review. Both are in `docs/plan.md` and `docs/open-items.md`.
+As of 2026-12-21 10:20 Pacific, main checked by the lead (backbone, type check and `npm run check` pass).
+
+- **Done:** roadmap phases 0 to 6 and 8; frame reads; the setting `timeline`. Wave 1: step 1b (flows, the demo and the Workbench: S55, saves inside a flow, the failing e2e files, Workbench batches light, the pill blocks gone, a test opens as blocks, the "Reading" style) and step 1d (what an agent pays: `scripts/agent-tasks.ts`, numbers in `docs/review/2026-12-21-agent-task-cost.md`).
+- **In progress:** 1a by `build-grammar-1221` (pushed: `parse` and hints read the project's grammar, the binder reads `unknown`, the `new` tense and the hint kind `spelling` gone, a name on a step that finds nothing refused when read, one edit distance, the export check's loop; left: `them` after `ensure`, `hidden` when nothing is found, mode words on their definitions, the in-chain wording). 1c by `build-bell-1221` (built: the light bell, the heavy bell as the part `bell`, toasts in shadow roots and frames logged and kept; left: the failure recording's pictures, `onFailure` measured and made the default, the remote budget, the refs left on a page's window).
+- **Free now:** 1e, phase 7's design (a research step beside wave 1).
+- **Next:** wave 2 once 1a and 1c are released: 2a the labels, 2b and 2c the passes; 2d is the lead's.
+- **Stale on the board:** `review-pass-1219` (since 2026-12-19, holding `build-labels-everywhere`, which step 2a takes over) and `playblocks-bot` (since 2026-12-15).
+- **Decided:** Dan took every recommendation below (2026-12-21 08:38), and no chat stops for his input (08:52): calls are listed for his review in `docs/open-items.md`. Worth his look first: "Mask this value" went with the pill blocks (step 3a brings it back on the value block).
 - **Waiting on Dan:** nothing that blocks a step. Deleting the branches named under "The board" waits for his word.
 
 ## How it was checked
