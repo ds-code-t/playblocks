@@ -545,6 +545,13 @@ describe('quantifiers inside a chain', () => {
   test('Row with no Cells checked: zero checked, empty rows too', async () => {
     assert.deepEqual(await find(page, rowWith('no', true)), ['e f', 'empty']);
   });
+  test('a state in front filters: a Row whose Cells are all checked is the Row with no unchecked Cell', async () => {
+    // `every checked Cell`: the checked ones, every one of them (one at least), so a Row with any.
+    assert.deepEqual(await find(page, 'every Row with every checked Cell'), ['a b', 'c d']);
+    // All its Cells checked: none unchecked (a Row with no Cell too), or at least one and none unchecked.
+    assert.deepEqual(await find(page, 'every Row with no unchecked Cell'), ['a b', 'empty']);
+    assert.deepEqual(await find(page, 'every Row with at least 1 Cell and with no unchecked Cell'), ['a b']);
+  });
   test('counts are taken after the filters', async () => {
     assert.deepEqual(await find(page, 'every Row with exactly 1 checked Cell'), ['c d']);
     assert.deepEqual(await find(page, 'every Row with exactly 2 Cells and with no unchecked Cell'), ['a b']);
