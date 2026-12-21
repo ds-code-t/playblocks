@@ -5,10 +5,10 @@ Chat `lead-1221`, 2026-12-21. A review of everything planned and not done, check
 ## Where things stand
 
 - **Done:** roadmap phases 0 to 6 and 8 (6d is built only if a real site needs it); frame reads; the setting `timeline` with its pin and links.
-- **In progress:** nothing. Two chats are marked active and are stale: `review-pass-1219` (since 2026-12-19 06:32 UTC), which holds `build-labels-everywhere`, with nothing of it on main, and `playblocks-bot` (since 2026-12-15).
-- **Next:** wave 1 of the roadmap below (R2, R3, R4, R8), which waits on no answer; its prompts are given to Dan.
-- **Held (Dan, 2026-12-21 08:38), not locked:** the answer recommended for each of Q1 to Q15 below, each a default a project can override.
-- **Waiting on Dan:** whether to lock those answers into `docs/plan.md` and `docs/open-items.md`.
+- **In progress:** nothing yet. Two chats are marked active and are stale: `review-pass-1219` (since 2026-12-19 06:32 UTC), which holds `build-labels-everywhere`, with nothing of it on main, and `playblocks-bot` (since 2026-12-15).
+- **Next:** wave 1 of `docs/plan.md` (1a the grammar, 1b flows and the Workbench, 1c the bell, 1d what an agent pays); its prompts are with Dan.
+- **Decided:** Dan took every recommendation below (2026-12-21 08:38) and asked that no chat stop for his input (08:52): calls are made and listed for his review. Both are in `docs/plan.md` and `docs/open-items.md`.
+- **Waiting on Dan:** nothing that blocks a step. Deleting the branches named under "The board" waits for his word.
 
 ## How it was checked
 
@@ -98,7 +98,7 @@ Each with the two places that disagree.
 
 ## 6. Questions only Dan can answer
 
-Most blocking first. Each with the answer I would give.
+Most blocking first. Each with the answer I would give; Dan took all of them (2026-12-21 08:38).
 
 1. **Q1. What does `onFailure` keep of the screen?** It blocks the light bell and the default (plan step 1). *Mine: the ring keeps the light bell's small pictures, taken when the page changes while a step acts or waits, plus Chrome's trace ring; the full-size screen only at `dense` or when a block asks for it. Then measure `onFailure` on passing tests and make it the default.*
 2. **Q2. `the` takes exactly one, as built, or the first that fits, as held call 49 says?** It blocks the quantifier calls (49 to 51), picture mode's naming (77) and the coverage tests. *Mine: keep it as built. "Never guess" and Playwright's strict locators both say one; `a` says "the first".*
@@ -115,43 +115,8 @@ Most blocking first. Each with the answer I would give.
 13. **Q13. The in-chain test, `the Row with every checked Checkbox`:** *Mine: the binder is right (a state in front filters); the guide words "all its Checkboxes are checked" another way.*
 14. **Q14. The unreproduced save error:** *Mine: strike it until it comes back with its steps.*
 15. **Q15. A custom step: held call 20 or 87?** Not blocking until values and flows. *Mine: 87, the later and fuller one.*
-16. **Later, each a talk of its own before its phase:** placeholders beyond values (call 26); value types and conversions (held calls 26 to 48 and 88 to 90); saving and flows (13 to 18 and 84, get-and-save chaining); the ledger from steps (75) and remote waits; users and profiles as definitions (85, 86); settings by phrase and by reference (64, 65); what a definition gives back; the place words; business entities (call 25, an Entries view in phase 7); the gallery's look; `HISTORY_WORDS` (mine: keep it, a check on docs).
+16. **Later, each opened by a design page written from the held calls (steps 6a to 6d of `docs/plan.md`):** placeholders beyond values (call 26); value types and conversions (held calls 26 to 48 and 88 to 90); saving and flows (13 to 18 and 84, get-and-save chaining); the ledger from steps (75) and remote waits; users and profiles as definitions (85, 86); settings by phrase and by reference (64, 65); what a definition gives back; the place words; business entities (call 25, an Entries view in phase 7); the gallery's look; `HISTORY_WORDS` (mine: keep it, a check on docs).
 
 ## 7. The roadmap to the end
 
-Sizes as in the roadmap: S under a day of a build chat, M one session, L several, XL a phase of its own with a design step first. A "pass" is a second pass by a chat that did not build it (held call 57): it writes only its report in `docs/review`.
-
-| Step | What | Size | Waits on | Files it touches |
-| --- | --- | --- | --- | --- |
-| R1 | The build labels everywhere: take over the stale claim; erase every label (comments of every file kind, test names, strings the program shows or writes, module pages, the guide); widen `scripts/leftover-labels.ts` to every file kind and to strings; the history comments, the stale pages and the "Composite rebuild" pointers under "Bugs" | M | Nothing (Dan, 2026-12-18) | One line here and there across `src`, `scripts`, `examples`, `guide`; `scripts/leftover-labels.ts`, `scripts/check-leftovers.ts`; module READMEs; `docs/reference/grammar-backbone-math.md` |
-| R2 | Grammar bugs: `parse` with the project's grammar; the binder reads `unknown` from the reader; the unreachable `new` tense deleted; `them` after `ensure`; `run … as …` refused when read; one shared edit distance; the export check's walk as a loop | M | Nothing | `src/steps/grammar.ts`, `bind.ts`, `run.ts`, `tense.ts`, `doers.ts`; `src/backbone/language.ts`; `src/lexicon/forms.ts`; `src/registry/registry.ts`; `scripts/check-exports.ts`; `src/modules.json` |
-| R3 | Flows, the demo and the Workbench's failing e2e files: S55 (`loadApp`), `save … to the test` inside a flow, `records.e2e.ts`, `flowsets.e2e.ts`, `machines.e2e.ts`, `shot.e2e.ts`; skip the Firefox and OCR tests where the tool is absent; a Workbench run of several tests `light` | M | Nothing | `src/steps/appfolders.ts`, `src/steps/flow.ts`, `src/data`, `src/records`, the Workbench's run code and Run menu in `src/workbench/site/app.js`, those e2e files |
-| R4 | Measure: the light bell on the four spinner pages and one picture taken on demand; `onFailure` on passing tests as it is today; the budget per step on a remote run | S | Nothing | `docs/review` only; scripts outside the repository |
-| R5 | The light bell, the heavy bell as a part of `timeline`, the toast in a shadow root or frame, the failure recording's screen as Q1 says | L | R4 (the light bell is small) and Q1 | `src/steps/capture.ts`, `watching.ts`, `recording.ts`; `src/watch`; `src/driver-browser/live.ts`; `src/settings/table.ts` |
-| R6 | Plain runs `onFailure` by default, after measuring it with R5's ring | S | R5 | `src/settings/table.ts` (its pages are generated) |
-| R7 | Grammar decisions: the mode words on their definitions (Q7), `spelling` (Q9), the pill blocks (Q8), the in-chain wording (Q13), `the` (Q2) and `hidden` (Q3) where they change; colour roles for the word kinds; the loop fact on a structures row; the `equal` or `contain` list | M | Q2, Q3, Q7, Q8, Q9, Q13 | `src/steps/modes.ts`, `src/steps/hints.ts`, `src/backbone/definitions.ts`, `src/element-types/states.ts`, `src/workbench/structures.ts`, `src/workbench/site/sentence.js`, `look.js`, `blocks.js`, `scripts/check-page-words.ts` |
-| R8 | What an agent pays for a whole task, level 1: the five tasks on small pages, four ways of seeing | M | Nothing | A new script beside `scripts/agent-metrics.ts` and its pages; numbers in `docs/review` |
-| R9 | Phase 7's design: Picture, Outline, Marks, Drawable copy, Changes, Entries, Playhead and Pick over a frame and its changes; their text forms (the glance); what each deletes (`flip.json`, the viewer's copy, picture mode's own naming, `session.lean`); held calls 77 and 78 fitted | M | Q4; Q2 for Pick | `docs/review` only |
-| R10 | 7a: Outline and Changes as components, and the agent's glance (plan step 3) with `session.lean` folded in | L | R9 read by Dan; R8's numbers | `src/snapshot/outline.ts`, `src/snapshot/diff.ts`, `src/agent`, `src/mcp/server.ts`, the guide |
-| R11 | 7b: Picture, Marks, Drawable copy, Playhead and Pick; the flip book, the viewer, the Page tab, picture mode and the Run view built from them; the flip book reads frames | L to XL | R9; R10's components | `src/workbench/site/picture.js`, `src/dashboard/site/flip.js`, `src/records/evidence.ts`, `src/workbench/ops.ts` |
-| R12 | 7c: the Entries view, business entities in it | M | R9, call 25 | `src/dashboard`, the Workbench's views |
-| R13 | Level 1 again with the glance; its numbers a baseline in `docs/regression`, with a check | S | R8, R10 | R8's script, `docs/regression` |
-| R14 | Coverage: the templates and words no test uses | L | Q2, Q3 | `examples/consumer`, e2e files of `src/steps` |
-| P1 | Pass: phases 1, 3a to 3e, 6a, 6c | L | Nothing | `docs/review` only |
-| P2 | Pass: phases 2a to 2d, 8 | M | Nothing | `docs/review` only |
-| P3 | Pass: phases 4a to 4d, 5a to 5c, frame reads, timeline step 1 (skipping the obsolete steps of C8) | L | Nothing | `docs/review` only |
-| P4 | Pass: phase 6b, steps 1 to 5 | L | Nothing | `docs/review` only |
-| P5 | Pass: phase 0 again | S | R1, R2 | `docs/review` only |
-| R15 | Values and value types, then saving and flows, then custom steps, users and profiles, then settings by phrase: each a talk, a lock, a design page and a phase | XL each | Q16's talks | Most of `src/lexicon`, `src/data`, `src/template`, `src/steps`, `src/settings` |
-| W | The attended Windows runs ("Waits on a Windows run") | | Dan's machine | |
-
-**What runs together.** Steps in one wave touch no file in common.
-
-- **Wave 1, now:** R2, R3, R4, R8. Two passes may run beside them (P2, P4), since passes write only `docs/review`.
-- **Wave 2:** R1 alone among the builds (it touches lines everywhere), with P1, P3 and R9 beside it.
-- **Wave 3:** R5 and R7 together (R5 the capture's files, R7 the grammar's and the Workbench's blocks); P5.
-- **Wave 4:** R6, R10, R14.
-- **Wave 5:** R11, R12, R13.
-- **Then** R15's phases, one at a time, each after its talk.
-
-The tech debt (other browsers, Mac and Linux desktops) stays out of the roadmap, as `AGENTS.md` says.
+The roadmap is `docs/plan.md`, in waves: one list, kept there.
