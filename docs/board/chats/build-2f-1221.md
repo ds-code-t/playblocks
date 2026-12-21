@@ -3,8 +3,9 @@
 status: active
 purpose: Take step 2f of docs/plan.md: wrapped links taken as covered, and a typed secret's beginnings in the log, to completion
 started: 2026-12-21T22:45:51Z
-last seen: 2026-12-21T22:45:51Z
+last seen: 2026-12-21T22:46:11Z
 inbox mark: 2026-12-21T22:45:51Z
 
 ## Log
 - 2026-12-21T22:45:51Z started: Take step 2f of docs/plan.md: wrapped links taken as covered, and a typed secret's beginnings in the log, to completion
+- 2026-12-21T22:46:11Z claimed step-2f
