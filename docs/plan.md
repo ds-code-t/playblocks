@@ -16,6 +16,16 @@ Every definition is an entry of one registry, with its explanation and an exampl
 - **A long chat** stops at the end of a step, with everything pushed and this page current, and hands Dan a prompt for the chat that continues.
 - **The lead chat** gives Dan the prompt for each step, checks each build against main, and keeps this page and the status page current.
 
+## Taking the next step
+
+A new chat is given one prompt, the same every time: follow the project instructions, then take the next step of this page. It then:
+
+1. Runs `node scripts/board.mjs status` and takes the first step, in the order below, that is not done, that no chat on the board holds, and whose wave has started: a wave starts when every step of the wave before it is pushed and released. Steps the plan gives to the lead are skipped. When nothing is free, it says so in one line and stops.
+2. Names itself after the step and the day in Pacific time (`build-1c-1221`, `pass-2c-1221`, `research-2b-1221`), starts on the board and claims the step before changing anything. A step another chat claimed first is left to it, and the next free one is taken.
+3. Builds it as "How every step is built" says, keeping to the files the step names and to the other chats' claims; a pass or a design step changes only `docs/review`. It runs the tests the step touches (each e2e file alone, after `npm run build`), and before each push `npm run backbone`, `npx tsc --noEmit -p .`, `npm run check`, and its inbox: the lead may post it corrections there, which it follows.
+4. Keeps the step's text on this page current in the same commits: what is built leaves it, what is left stays. A chat whose context grows long stops at the end of a part with everything pushed and releases the step, so the next chat continues it.
+5. Releases, ends on the board, and finishes with a short reply: what is on main, the checks, and the judgment calls it listed.
+
 ## The steps
 
 The steps of one wave touch no file in common and run at the same time; a wave starts when the one before it is pushed. A "pass" is a second pass by a chat that did not build the work: it changes only `docs/review`.
@@ -33,7 +43,7 @@ The steps of one wave touch no file in common and run at the same time; a wave s
 - **2b. Phase 7's design (M, a research chat).** The views of `docs/review/2026-12-18-build-roadmap.md` (phase 7) over a frame and its changes, their text forms for agents (the glance), what each deletes (`flip.json`, the viewer's own copy, picture mode's own naming, `session.lean`), held calls 77 and 78 fitted, business entities in the Entries view.
 - **2c. Passes:** phases 1, 3a to 3e, 6a and 6c; and phases 2a to 2d and 8.
 - **2d. Passes:** phases 4a to 4d, 5a to 5c, frame reads and timeline step 1; and phase 6b, steps 1 to 5.
-- **2e. The lead's documents.** The judgment calls that later builds overtook are deleted and repeats folded; `AGENTS.md`'s principle 19 says level, and a pointer to `ops` stands for its list of operations; review pages no step reads are deleted.
+- **2e. The lead's documents (the lead's own step).** The judgment calls that later builds overtook are deleted and repeats folded; `AGENTS.md`'s principle 19 says level, and a pointer to `ops` stands for its list of operations; review pages no step reads are deleted.
 
 ### Wave 3
 
