@@ -23,16 +23,18 @@
   };
   // Versioned, per project (the window serves one project): an old or bad value falls back to defaults.
   const KEY = `pb.layout.v1:${location.host}`;
+  // What the arrangement is chosen from, served by the program (tables.js): the Explorer mode, the theme,
+  // the density and the view a test opens in, each with its values and its default.
+  const CHOICES = window.pbWindowChoices;
+  /** A value one of them takes. */
+  const takes = (k, v) => CHOICES[k].values.some(([x]) => x === v);
   const DEFAULTS = {
     explorer: { size: 260, collapsed: false },
     inspector: { size: 340, collapsed: false },
     chat: { size: 240, collapsed: false },
-    explorerMode: 'tests',
-    theme: 'system',
-    density: 'comfortable',
     // Workbench preferences (Settings ▸ Workbench preferences): this browser's, never the project's.
     maxTabs: 10,
-    firstView: 'blocks',
+    ...Object.fromEntries(Object.entries(CHOICES).map(([k, c]) => [k, c.default])),
   };
   const clone = (o) => JSON.parse(JSON.stringify(o));
   function loadLayout() {
@@ -44,9 +46,8 @@
         if (raw[p] && typeof raw[p].size === 'number')
           out[p] = { size: raw[p].size, collapsed: !!raw[p].collapsed };
       if (raw.chat) out.chat = { ...out.chat, ...floatOf(raw.chat) };
-      for (const k of ['explorerMode', 'theme', 'density']) if (typeof raw[k] === 'string') out[k] = raw[k];
+      for (const k of Object.keys(CHOICES)) if (takes(k, raw[k])) out[k] = raw[k];
       if (Number.isInteger(raw.maxTabs) && raw.maxTabs >= 1) out.maxTabs = Math.min(50, raw.maxTabs);
-      if (raw.firstView === 'blocks' || raw.firstView === 'reading') out.firstView = raw.firstView;
       return out;
     } catch {
       return clone(DEFAULTS);
@@ -110,10 +111,8 @@
       if (f.anchor) layout.chat.floating = true;
       if (f.anchor === null) delete layout.chat.anchor;
     }
-    for (const k of ['explorerMode', 'theme', 'density'])
-      if (typeof patch[k] === 'string') layout[k] = patch[k];
+    for (const k of Object.keys(CHOICES)) if (takes(k, patch[k])) layout[k] = patch[k];
     if (Number.isInteger(patch.maxTabs) && patch.maxTabs >= 1) layout.maxTabs = Math.min(50, patch.maxTabs);
-    if (patch.firstView === 'reading' || patch.firstView === 'blocks') layout.firstView = patch.firstView;
     save();
     apply();
     return state();
@@ -131,7 +130,7 @@
   // ---- theme ----
   const dark = () => window.matchMedia?.('(prefers-color-scheme: dark)').matches ?? true;
   function setTheme(t, remember = true) {
-    const theme = ['light', 'dark', 'system'].includes(t) ? t : 'system';
+    const theme = takes('theme', t) ? t : DEFAULTS.theme;
     const resolved = theme === 'system' ? (dark() ? 'dark' : 'light') : theme;
     document.documentElement.dataset.theme = resolved;
     document.documentElement.style.colorScheme = resolved;
@@ -146,8 +145,7 @@
 
   // ---- explorer modes and inspector tabs ----
   function setExplorerMode(mode, remember = true) {
-    const modes = ['tests', 'flows', 'data', 'files'];
-    const m = modes.includes(mode) ? mode : 'tests';
+    const m = takes('explorerMode', mode) ? mode : DEFAULTS.explorerMode;
     for (const b of $$('#explorer-modes [role=tab]'))
       b.setAttribute('aria-selected', String(b.dataset.mode === m));
     for (const el of $$('#explorer [data-mode]:not([role=tab])')) el.hidden = el.dataset.mode !== m;
@@ -489,6 +487,10 @@
   let prefsView;
   function drawPrefs() {
     const { html, render } = window.pbLit;
+    const options = (k) =>
+      CHOICES[k].values.map(
+        ([v, words]) => html`<option value=${v} ?selected=${layout[k] === v}>${words}</option>`,
+      );
     render(
       html`<div class="doc-bar" role="toolbar" aria-label="Workbench preferences"><strong>Workbench preferences</strong>
           <span class="muted">This browser's, never written into the project.</span></div>
@@ -499,13 +501,9 @@
               set({ maxTabs: n });
             }}></label>
           <p class="muted">Past it, the tab untouched longest closes; never one with unsaved edits.</p>
-          <label>Open tests in <select @change=${(e) => set({ firstView: e.target.value })}>
-            <option value="blocks" ?selected=${layout.firstView === 'blocks'}>Blocks</option>
-            <option value="reading" ?selected=${layout.firstView === 'reading'}>Reading</option></select></label>
-          <label>Theme <select @change=${(e) => setTheme(e.target.value)}>
-            ${['system', 'light', 'dark'].map((t) => html`<option value=${t} ?selected=${layout.theme === t}>${t}</option>`)}</select></label>
-          <label>Density <select @change=${(e) => set({ density: e.target.value })}>
-            ${['comfortable', 'compact'].map((d) => html`<option value=${d} ?selected=${layout.density === d}>${d}</option>`)}</select></label>
+          <label>Open tests in <select @change=${(e) => set({ firstView: e.target.value })}>${options('firstView')}</select></label>
+          <label>Theme <select @change=${(e) => setTheme(e.target.value)}>${options('theme')}</select></label>
+          <label>Density <select @change=${(e) => set({ density: e.target.value })}>${options('density')}</select></label>
           <p><button type="button" @click=${() => {
             reset();
             drawPrefs();

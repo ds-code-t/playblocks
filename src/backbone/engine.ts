@@ -662,19 +662,81 @@ function repairs(
 function respell(engine: Engine, text: string, at: number): string[] {
   const word = /^[\w-]+/.exec(text.slice(at))?.[0];
   if (!word) return [];
-  const near = [...new Set(engine.compiled.forms.map((f) => f.text))]
-    .filter((f) => !f.includes(' ') && editDistance(f.toLowerCase(), word.toLowerCase(), 2) <= 2)
-    .sort(
-      (a, b) =>
-        editDistance(a.toLowerCase(), word.toLowerCase()) - editDistance(b.toLowerCase(), word.toLowerCase()),
-    );
-  const out: string[] = [];
+  const known = [...new Set(engine.compiled.forms.map((f) => f.text))].filter((f) => !f.includes(' '));
+  const off = (f: string) => editDistance(f.toLowerCase(), word.toLowerCase(), 2);
+  return respelt(engine, text, at, word, known, off).map((r) => r.line);
+}
+
+/** A known word in a line's place of another, how far off it is spelt, and the line with it. */
+interface Respelt {
+  word: string;
+  off: number;
+  line: string;
+}
+
+/** The known words at most two letters off that make the line read in place of a word, the nearest first. */
+function respelt(
+  engine: Engine,
+  text: string,
+  at: number,
+  word: string,
+  known: string[],
+  off: (known: string) => number,
+): Respelt[] {
+  const near = known
+    .map((w) => ({ word: w, off: off(w) }))
+    .filter((x) => x.off <= 2)
+    .sort((a, b) => a.off - b.off);
+  const out: Respelt[] = [];
   for (const n of near.slice(0, 12)) {
     if (out.length === 3) break;
-    const t = `${text.slice(0, at)}${n}${text.slice(at + word.length)}`;
-    if (read(engine, t, { hints: false }).ok) out.push(t);
+    const line = `${text.slice(0, at)}${n.word}${text.slice(at + word.length)}`;
+    if (read(engine, line, { hints: false }).ok) out.push({ ...n, line });
   }
   return out;
+}
+
+const letters = (w: string): string => [...w].sort().join('');
+
+/**
+ * How far off a name is spelt from a type's, word by word, so that `Red Button` is no slip for `Add
+ * Button`: letters that only changed places are the smallest slip, and two letters off is another word
+ * where the word is short. A space more or less is a slip too.
+ */
+function slip(type: string, name: string): number {
+  const [is, said] = [type, name].map((x) => x.toLowerCase().split(' '));
+  if (is.length !== said.length) return is.join('') === said.join('') ? 1 : Infinity;
+  return is.reduce((sum, word, i) => {
+    if (letters(word) === letters(said[i])) return sum;
+    const off = editDistance(word, said[i], 2);
+    return sum + (off <= (said[i].length > 6 ? 2 : 1) ? off : Infinity);
+  }, 0);
+}
+
+/**
+ * The names in a line that no definition has, which read as types of their own (`openNames`), each with
+ * the types' names spelt nearly like it and the line with each in its place. A project's type may be
+ * known only when its tests run, so such a name is never refused; a near one is worth asking about.
+ */
+export function unknownNames(engine: Engine, text: string): { name: string; near: Respelt[] }[] {
+  const lexed = lex(engine, text);
+  if (!lexed.ok) return [];
+  const forms = engine.compiled.forms.filter((f) => f.kind === 'type' && /^[A-Z]/.test(f.text));
+  const types = [...new Set(forms.map((f) => f.text))];
+  const typeOf = (word: string) => engine.compiled.capitals.get(word)?.info?.key ?? word;
+  return lexed.tokens
+    .filter((t) => t.info?.open)
+    .map(({ text: name, at }) => {
+      const near = respelt(engine, text, at, name, types, (type) => slip(type, name));
+      // The nearest only, each type once (its singular or its plural).
+      const seen = new Set<unknown>();
+      return {
+        name,
+        near: near.filter(
+          (n) => n.off === near[0].off && !seen.has(typeOf(n.word)) && seen.add(typeOf(n.word)),
+        ),
+      };
+    });
 }
 
 /** Every template node of a reading, in the order written. */

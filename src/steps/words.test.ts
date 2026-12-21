@@ -34,11 +34,14 @@ function caseLabels(src: string): string[] {
   return out;
 }
 
-const FILES = ['src/steps', 'src/workbench', 'src/agent', 'src/dashboard'].flatMap((dir) =>
-  readdirSync(dir)
-    .filter((f) => /\.(ts|js)$/.test(f) && !/\.(test|e2e)\.ts$/.test(f))
-    .map((f) => join(dir, f)),
-);
+/** Every source file of a folder at any depth, the page scripts included (never a vendored one). */
+const sources = (dir: string): string[] =>
+  readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
+    if (e.isDirectory())
+      return e.name === 'vendor' || e.name === 'fixtures' ? [] : sources(join(dir, e.name));
+    return /\.(ts|js)$/.test(e.name) && !/\.(test|e2e)\.ts$/.test(e.name) ? [join(dir, e.name)] : [];
+  });
+const FILES = ['src/steps', 'src/workbench', 'src/agent', 'src/dashboard'].flatMap(sources);
 
 test("every word a plan's action is compared with is a word of the grammar", () => {
   const bad: string[] = [];
@@ -52,6 +55,15 @@ test("every word a plan's action is compared with is a word of the grammar", () 
     for (const w of said) if (!KNOWN.has(w)) bad.push(`${file}: "${w}"`);
   }
   assert.deepEqual(bad, []);
+});
+
+test("the check reads the page scripts, where a runner's own name would be compared with a word too", () => {
+  assert.ok(FILES.some((f) => /src.workbench.site.app\.js$/.test(f)));
+  assert.ok(FILES.some((f) => /src.dashboard.site.app\.js$/.test(f)));
+  assert.deepEqual(
+    caseLabels("switch (a.word) { case 'overwrite': break; }").filter((w) => !KNOWN.has(w)),
+    ['overwrite'],
+  );
 });
 
 test('a name the grammar lacks cannot be made a word', () => {

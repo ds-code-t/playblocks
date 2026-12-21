@@ -541,11 +541,62 @@ export function tutorials(): Tutorial[] {
   ];
 }
 
+// ---------- the window's arrangement ----------
+
+/** One choice of the window's arrangement: each value with the words the preferences show, and its default. */
+interface WindowChoice {
+  values: readonly (readonly [value: string, words: string])[];
+  default: string;
+}
+
+/**
+ * What the window's arrangement is chosen from: the operation `wb.layout` takes these values, and the
+ * window checks a stored one, falls back to its default and offers them, all from here.
+ */
+export const WINDOW_CHOICES = {
+  explorerMode: {
+    values: [
+      ['tests', 'Tests'],
+      ['flows', 'Flows'],
+      ['data', 'Data'],
+      ['files', 'Files'],
+    ],
+    default: 'tests',
+  },
+  theme: {
+    values: [
+      ['system', 'system'],
+      ['light', 'light'],
+      ['dark', 'dark'],
+    ],
+    default: 'system',
+  },
+  density: {
+    values: [
+      ['comfortable', 'comfortable'],
+      ['compact', 'compact'],
+    ],
+    default: 'comfortable',
+  },
+  firstView: {
+    values: [
+      ['blocks', 'Blocks'],
+      ['reading', 'Reading'],
+    ],
+    default: 'blocks',
+  },
+} as const satisfies Record<string, WindowChoice>;
+
+/** The values one of them takes. */
+export const windowValues = (of: keyof typeof WINDOW_CHOICES): string[] =>
+  WINDOW_CHOICES[of].values.map(([v]) => v);
+
 // ---------- what the page is served ----------
 
 /**
  * The tables as the page is served them (`tables.js`, before every other page script): the block
- * catalog, the table of structures, the style dictionary, the commands and the tutorials.
+ * catalog, the table of structures, the style dictionary, the commands, the tutorials and what the
+ * window's arrangement is chosen from.
  */
 export function pageTables(): string {
   const set = (name: string, value: unknown) => `window.${name} = ${JSON.stringify(value)};`;
@@ -556,6 +607,7 @@ export function pageTables(): string {
     set('pbStyleDictionary', styleDictionary()),
     set('pbCommands', COMMANDS),
     set('pbTutorialList', tutorials()),
+    set('pbWindowChoices', WINDOW_CHOICES),
     '',
   ].join('\n');
 }

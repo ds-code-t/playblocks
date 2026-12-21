@@ -68,6 +68,34 @@ test('boundary check: a copy of a shared utility is refused, unless its file wai
   }
 });
 
+test('boundary check: a second reader is known by what it gives, under whatever name', (t) => {
+  const root = tempDir(t, 'pb-readers-');
+  const write = (file: string, text: string) => {
+    mkdirSync(join(root, file, '..'), { recursive: true });
+    writeFileSync(join(root, file), text);
+  };
+  write('modules.json', JSON.stringify({ m: { side: 'library', deps: [] } }));
+  write(
+    'm/things.ts',
+    'export interface Description { type: string }\nexport type Found = Description | undefined;\n',
+  );
+  const second = (text: string) => {
+    write('m/index.ts', text);
+    return checkBoundaries(root, {}).map((p) => p.replace(/ .*/, ''));
+  };
+  const gives = (type: string) =>
+    `export function readIt(line: string): ${type} { return { type: line }; }\n`;
+  const from = (names: string) => `import type { ${names} } from './things.ts';\n`;
+  assert.deepEqual(second(from('Description') + gives('Description')), ['m/index.ts:']);
+  assert.deepEqual(second(from('Description as D0') + gives('D0')), ['m/index.ts:']);
+  assert.deepEqual(second(from('Found') + gives('Found')), ['m/index.ts:']);
+  assert.deepEqual(second(`${from('Found as F')}type G = F;\n${gives('G')}`), ['m/index.ts:']);
+  assert.deepEqual(second(`${from('Description')}interface E extends Description {}\n${gives('E')}`), [
+    'm/index.ts:',
+  ]);
+  assert.deepEqual(second(gives('{ type: string }')), []);
+});
+
 test('boundary CLI exits non-zero on a violation', () => {
   const r = spawnSync(process.execPath, [
     join(import.meta.dirname, 'check-boundaries.ts'),

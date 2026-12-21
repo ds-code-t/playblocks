@@ -194,6 +194,9 @@ const hintsOp = defineOp({
   },
   async run(i: { sentences?: string[]; off?: string[]; kinds?: boolean }, ctx) {
     if (i.kinds) return hintKinds();
+    const kinds = hintKinds().map((k) => k.id);
+    const odd = (i.off ?? []).find((k) => !kinds.includes(k));
+    if (odd) throw new PbError('E_INPUT', `there is no kind of hint "${odd}"`, { candidates: kinds });
     await loadActorFiles(ctx.cwd);
     await loadSelectorFiles(ctx.cwd);
     return hintsFor(i.sentences ?? [], i.off ?? [], stepEngine(ctx.cwd));

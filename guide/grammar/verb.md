@@ -19,7 +19,6 @@ Steers the run: logging, calling, running flows, ending a test, the network, the
 - `add`: Adds something to a thing, such as a Passkey to the Browser. `add a Passkey to the Browser`
 - `advance`: Moves the Clock on by an amount of time. `advance the Clock by 2 minutes`
 - `answer`: Answers the page's calls to an address with a value or a status, or answers a prompt. `answer "/api/orders" with "{{orders}}"`
-- `audit the page`: Runs a Lighthouse audit of the page as it is. `audit the page`
 - `block requests to`: Makes the page's calls to an address fail. `block requests to "/api/ads"`
 - `call`: Calls a service or a stored function, with an input or the current context. `call the "Create order" Service passing "{{order}}"`
 - `debug`: Writes a line to the run log at the debug level. `debug "basket: {{basket}}"`

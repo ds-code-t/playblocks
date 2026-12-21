@@ -142,10 +142,48 @@ export function checkBoundaries(srcDir: string, copiesToMove = COPIES_TO_MOVE): 
 /** The module that reads: the grammar. Its reader's names, as the module exports them. */
 const GRAMMAR = 'backbone';
 const GRAMMAR_READERS = ['read', 'readAs', 'readThing'];
-/** What a reading is called, read or bound: a function from text to one of these is a reader. */
-const READING = /\b(Reading|ReadingNode|Description|Operand|Thing|Check|Plan|Target)\b/;
+/**
+ * What a reading is called, read or bound: a function from text to one of these is a reader, and so is
+ * one that gives it under another name (`readingNames`).
+ */
+const READING = ['Reading', 'ReadingNode', 'Description', 'Operand', 'Thing', 'Check', 'Plan', 'Target'];
 /** The slot through which the grammar's reader reaches a module below the grammar's binder. */
 const HANDED = ['thingReader'];
+
+const naming = (names: Iterable<string>) => new RegExp(`\\b(${[...names].join('|')})\\b`);
+
+/**
+ * The names each file calls a reading by: the types' own, a type made of one (`type Found = Thing |
+ * undefined`, `interface Found extends Thing`), here or in a file it is imported from, and any of
+ * them imported under another name (`import type { Description as D }`).
+ */
+function readingNames(texts: Map<string, string>): (file: string) => RegExp {
+  const everywhere = new Set(READING);
+  const here = new Map([...texts.keys()].map((f) => [f, new Set<string>()]));
+  let more = true;
+  while (more) {
+    more = false;
+    for (const [file, text] of texts) {
+      const own = here.get(file)!;
+      const known = () => naming([...everywhere, ...own]);
+      const add = (to: Set<string>, name: string) => {
+        if (everywhere.has(name) || to.has(name)) return;
+        to.add(name);
+        more = true;
+      };
+      for (const m of text.matchAll(/\bimport\s+(?:type\s+)?\{([^}]*)\}/g))
+        for (const [, from, to] of m[1].matchAll(/(\w+)\s+as\s+(\w+)/g)) if (known().test(from)) add(own, to);
+      // What a type holds in a field of its own is not what it is.
+      for (const m of text.matchAll(/^[ \t]*(export\s+)?type\s+(\w+)(?:<[^=]*>)?\s*=\s*([^;]+);/gm))
+        if (known().test(m[3].replace(/\{[^{}]*\}/g, ''))) add(m[1] ? everywhere : own, m[2]);
+      for (const m of text.matchAll(
+        /^[ \t]*(export\s+)?interface\s+(\w+)(?:<[^{]*>)?\s+extends\s+([^{]+)\{/gm,
+      ))
+        if (known().test(m[3])) add(m[1] ? everywhere : own, m[2]);
+    }
+  }
+  return (file) => naming([...everywhere, ...here.get(file)!]);
+}
 
 /**
  * Rule 6: every function from text to a reading, outside the grammar module, with what it calls.
@@ -157,15 +195,19 @@ function secondReaders(srcDir: string): string[] {
   const handedIn: { file: string; name: string }[] = [];
   const decl =
     /^[ \t]*(?:export\s+)?(?:async\s+)?function\s+(\w+)\s*(?:<[^>]*>)?\(([^)]*)\)\s*:\s*([^{]+)\{|^[ \t]*(?:export\s+)?const\s+(\w+)\s*=\s*(?:async\s*)?\(([^)]*)\)\s*:\s*([^=]+)=>/gm;
-  for (const file of walk(srcDir)) {
-    if (!file.endsWith('.ts') || /\.(test|e2e)\.ts$/.test(file)) continue;
-    if (owner(srcDir, file) === GRAMMAR) continue;
-    const text = readFileSync(file, 'utf8');
+  const texts = new Map(
+    walk(srcDir)
+      .filter((f) => f.endsWith('.ts') && !/\.(test|e2e)\.ts$/.test(f) && owner(srcDir, f) !== GRAMMAR)
+      .map((f) => [f, readFileSync(f, 'utf8')]),
+  );
+  const namesIn = readingNames(texts);
+  for (const [file, text] of texts) {
+    const reading = namesIn(file);
     for (const m of text.matchAll(decl)) {
       const name = m[1] ?? m[4];
       const params = m[2] ?? m[5];
       const returns = m[3] ?? m[6];
-      if (!/^\s*\w+\??\s*:\s*string\b/.test(params) || !READING.test(returns)) continue;
+      if (!/^\s*\w+\??\s*:\s*string\b/.test(params) || !reading.test(returns)) continue;
       // The body: up to the next declaration that starts a line.
       const start = (m.index ?? 0) + m[0].length;
       const next = /\n(?:export |function |const |async function |\/\*\*|\/\/ -)/.exec(text.slice(start));

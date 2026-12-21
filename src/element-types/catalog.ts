@@ -1001,37 +1001,8 @@ export const CATALOG: Record<string, Category> = {
 };
 
 /**
- * Types renamed or reshaped by the catalog (for the upgrade check, principle 20): what changed for a
- * project's references since the definitions it may have been made against.
+ * What changed in a shipped type since the version a project's reference may have been made against
+ * (principle 20): the upgrade check says it beside the type. Nothing is published yet, so there is
+ * nothing a reference could have been made before.
  */
-export const CATALOG_CHANGES: { version: string; type: string; change: string }[] = [
-  {
-    version: '0.0.0',
-    type: 'close button',
-    change: 'a whole x class token on a real button counts; Dismiss Button is not another name of it',
-  },
-  { version: '0.0.0', type: 'dismiss button', change: 'new: its own type' },
-  {
-    version: '0.0.0',
-    type: 'dropdown',
-    change: 'variants searchable, multiselect and editable, each with sub-definitions per way of building it',
-  },
-  { version: '0.0.0', type: 'option', change: 'displayed when a person could pick it' },
-  { version: '0.0.0', type: 'selection', change: 'new: whatever is chosen inside its context' },
-  { version: '0.0.0', type: 'dropdown selection', change: "new: a dropdown's chosen value" },
-  {
-    version: '0.0.0',
-    type: 'cell',
-    change: 'value cells only: header cells are Column header and Row header',
-  },
-  {
-    version: '0.0.0',
-    type: 'field',
-    change: 'also a read-only value beside its label, or a table cell under its column header',
-  },
-  {
-    version: '0.0.0',
-    type: 'toggle',
-    change: 'built on the Checkbox reference',
-  },
-];
+export const CATALOG_CHANGES: { version: string; type: string; change: string }[] = [];

@@ -265,6 +265,25 @@ test('two names side by side are refused: a run of capitals must be one name', (
   assert.ok(e.problems.some((p) => p.kind === 'names' || p.kind === 'conflict'));
 });
 
+test("a tag's explanation says what it means and lists no words: the words that carry it say so themselves", () => {
+  // An example in brackets is an example; two or more of its own words outside brackets is a list,
+  // and a list beside the words' own tags goes out of date.
+  const listed = (d: Definitions) =>
+    Object.entries(d.tags ?? {}).flatMap(([tag, { about }]) => {
+      const plain = ` ${about
+        .replace(/\([^)]*\)/g, '')
+        .replace(/[^\w-]+/g, ' ')
+        .toLowerCase()} `;
+      const own = d.words.filter((w) => w.needs === tag || w.tags?.includes(tag)).map((w) => w.key);
+      const named = own.filter((w) => plain.includes(` ${w.toLowerCase()} `));
+      return named.length > 1 ? [`${tag}: ${named.join(', ')}`] : [];
+    });
+  assert.deepEqual(listed(DEFINITIONS), []);
+  const d = structuredClone(DEFINITIONS);
+  d.tags!.order.about = 'Compares by order: before, after.';
+  assert.deepEqual(listed(d), ['order: before, after']);
+});
+
 test('definitions that are not complete are refused, each with the word it is about', () => {
   const problems = (change: (d: Definitions) => void): string[] =>
     build(withDefs(change)).problems.map((p) => p.message);

@@ -245,7 +245,11 @@
   },
   "backbone": {
     "side": "library",
-    "deps": ["registry", "template", "element-types", "lexicon"]
+    "deps": ["registry", "template", "element-types", "lexicon"],
+    "shared": {
+      "about": "The grammar: the one reader of a step sentence and of a thing (`read`, `readAs`, `readThing`), the one writer of a reading (`writeReading`), and the definitions they read by. A refusal says what the reader did not know in its `unknown`, so nothing reads its message for it, by any pattern.",
+      "copies": ["is not a known"]
+    }
   },
   "spec-steps": {
     "side": "library",

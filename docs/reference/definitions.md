@@ -114,7 +114,7 @@ A word tag: what the words carrying it have in common, and whether the step menu
 | `order` | Compares two values by which comes first or which is the bigger. | `npx playblocks grammar.tags` |
 | `orderable` | Its values come in an order (a number, money, a date, a time, an amount in units). | `npx playblocks grammar.tags` |
 | `outcome` | Brings a thing to a state, however its type gets there. | `npx playblocks grammar.tags` |
-| `outside` | A thing a step names outside the page: an app, a browser, a file, a step. | `npx playblocks grammar.tags` |
+| `outside` | A line can name it, and it is no part of what the screen shows (an app, a browser, a file, a step). | `npx playblocks grammar.tags` |
 | `path` | Says the path the mouse takes. | `npx playblocks grammar.tags` |
 | `picture` | A state of a kept picture: how it compares with the page now. | `npx playblocks grammar.tags` |
 | `pictured` | It is kept as a picture or a copy of the page, to compare the page with later. | `npx playblocks grammar.tags` |
@@ -238,7 +238,7 @@ Where a template reads a value from by a prefix: {{env: HOME}}.
 | `secret:` | A secret by name, from a secret provider or the environment; masked in logs and records. | `{{secret: apiToken}}` |
 | `suite:` | In an ordered suite, the suite map: each test with its status, and the counts. | `{{suite: tests.Login.status}}` |
 
-## Kinds of hint (7)
+## Kinds of hint (8)
 
 A kind of hint the editor gives on steps in order; a hint never stops a step.
 
@@ -250,6 +250,7 @@ A kind of hint the editor gives on steps in order; a hint never stops a step.
 | `plural-means-two` | a plain plural, which needs at least two | `npx playblocks hints "<step>" "<step>" --off plural-means-two` |
 | `repeat-without-count` | a repeat for every item with no count check before it | `npx playblocks hints "<step>" "<step>" --off repeat-without-count` |
 | `unknown-key` | a {{key}} that nothing saves, and nothing checks | `npx playblocks hints "<step>" "<step>" --off unknown-key` |
+| `unknown-type` | a type's name nothing defines, spelt nearly like one there is | `npx playblocks hints "<step>" "<step>" --off unknown-type` |
 | `unused-name` | a name given with "as" that nothing uses | `npx playblocks hints "<step>" "<step>" --off unused-name` |
 
 ## Kinds of query operand (14)

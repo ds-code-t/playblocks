@@ -36,6 +36,7 @@ test('hints: a repeat with no count check before it (with its fix), a plain plur
     hintKinds().map((k) => k.id),
     [
       'does-not-read',
+      'unknown-type',
       'repeat-without-count',
       'unused-name',
       'dead-code',
@@ -57,6 +58,32 @@ test('hints: a repeat with no count check before it (with its fix), a plain plur
     env: {},
   });
   assert.match(JSON.stringify(e2.items), /repeat-without-count/);
+});
+
+test("unknown-type: a type's name nothing defines and nearly one there is asks which; a name of its own does not", async () => {
+  const of = (line: string) => hintsFor([line]).filter((h) => h.id === 'unknown-type');
+  const [h] = of('click the "Go" Chekbox');
+  assert.match(h.message, /no type is called "Chekbox" \(is it "Checkbox"\?\)/);
+  assert.deepEqual(h.fix, {
+    label: 'Write Checkbox',
+    replace: true,
+    sentence: 'click the "Go" Checkbox',
+  });
+  // The plural, a name of two words, a loop's members and a place are names too.
+  assert.match(of('click the Chekboxes')[0].message, /"Chekboxes" \(is it "Checkboxes"\?\)/);
+  assert.match(of('for every Rwo: click the "x" Button')[0].message, /"Rwo" \(is it "Row"/);
+  assert.match(of('click the "Go" Button in the "Orders" Tabel')[0].message, /"Tabel" \(is it "Table"/);
+  assert.match(of('click the "Name" Colum Header')[0].message, /"Colum Header" \(is it "Column Header"/);
+  assert.match(of('click the "Agree" Check Box')[0].message, /"Check Box" \(is it "Checkbox"/);
+  // A project's own name, near nothing, is left alone; so is a type there is.
+  for (const own of ['Octopus', 'Promo Card', 'Chart', 'Chip', 'Order Row', 'Red Button'])
+    assert.deepEqual(of(`click the "x" ${own}`), [], own);
+  assert.deepEqual(of('click the "Go" Checkbox'), []);
+  // It can be turned off by its kind; a kind there is none of is named.
+  const ask = (...a: string[]) => main(['hints', ...a], { out: () => {}, cwd: process.cwd(), env: {} });
+  assert.deepEqual((await ask('click the "Go" Chekbox', '--off', 'unknown-type')).items, []);
+  const odd = await ask('click the "Go" Chekbox', '--off', 'spelling');
+  assert.match(String(odd.err?.msg), /no kind of hint "spelling"/);
 });
 
 test('unknown-key: a key nothing saves or checks gets a hint; saved, checked or data keys do not', () => {

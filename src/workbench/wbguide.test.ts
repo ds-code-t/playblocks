@@ -6,6 +6,7 @@ import { test } from 'node:test';
 import { runInNewContext } from 'node:vm';
 import { parseHTML } from 'linkedom';
 import { loadRegistry } from '../cli/index.ts';
+import { pageTables } from './tables.ts';
 import { checkWbTarget, isWbTarget, resetHeld, splitPlacements } from './wbguide.ts';
 
 // The marks on the Workbench's own components: wb.mark, wb.unmark, guide.place with wb: targets, ask
@@ -408,6 +409,7 @@ test('the layout keeps the Chat floating, its box and its anchor, in browser sto
     setTimeout: () => 0,
     console,
   };
+  runInNewContext(pageTables(), ctx);
   runInNewContext(site('shell.js'), ctx);
   const sh = (
     window as unknown as {

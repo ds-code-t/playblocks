@@ -2344,11 +2344,6 @@ export const WORDS: WordDef[] = [
     },
     (k) => verb(k, [does('-')], 'flow'),
   ),
-  verb('audit the page', [does('-')], 'flow', {
-    about: 'Runs a Lighthouse audit of the page as it is.',
-    example: 'audit the page',
-    tags: ['quiet'],
-  }),
   verb('block requests to', [does('Text')], 'flow', {
     about: "Makes the page's calls to an address fail.",
     example: 'block requests to "/api/ads"',
@@ -3224,7 +3219,7 @@ const TAGS: Definitions['tags'] = {
       'Named by where it sits among other elements (the Parent of a thing): what it is, is known only when it is found.',
     open: true,
   },
-  outside: { about: 'A thing a step names outside the page: an app, a browser, a file, a step.' },
+  outside: { about: 'A line can name it, and it is no part of what the screen shows (an app, a browser, a file, a step).' },
   stored: { about: 'Found in a value or in stored data, never on a screen.' },
   context: { about: 'A context a step may name to say where it looks.' },
   examples: { about: "A project's own element type, used by the example sentences." },

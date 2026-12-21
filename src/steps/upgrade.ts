@@ -69,8 +69,12 @@ interface DefinitionChange {
   notes: string[];
 }
 
-/** What changed between two sets of fingerprints. */
-export function definitionChanges(before: DefinitionPrints, now: DefinitionPrints): DefinitionChange[] {
+/** What changed between two sets of fingerprints, each with what the log of changes says of it. */
+export function definitionChanges(
+  before: DefinitionPrints,
+  now: DefinitionPrints,
+  log = CATALOG_CHANGES,
+): DefinitionChange[] {
   const out: DefinitionChange[] = [];
   const keys = new Set([...Object.keys(before), ...Object.keys(now)]);
   for (const k of [...keys].sort()) {
@@ -85,9 +89,7 @@ export function definitionChanges(before: DefinitionPrints, now: DefinitionPrint
       change: a === undefined ? 'added' : b === undefined ? 'removed' : 'changed',
       type,
       ...(builtIn ? { builtIn } : {}),
-      notes: CATALOG_CHANGES.filter((c) => type && c.type === type.toLowerCase()).map(
-        (c) => `${c.version}: ${c.change}`,
-      ),
+      notes: log.filter((c) => type && c.type === type.toLowerCase()).map((c) => `${c.version}: ${c.change}`),
     });
   }
   return out;

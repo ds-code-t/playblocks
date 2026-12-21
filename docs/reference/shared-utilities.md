@@ -2,11 +2,19 @@
 
 Generated from `src/modules.json` (`npm run backbone`); do not edit by hand. Each is the one place its job is done: use it, and never write a copy of it in another module (`npm run check:boundaries` finds the known copies). A new shared utility is a module with `shared` in `src/modules.json`.
 
+## `backbone` (`src/backbone/index.ts`)
+
+The grammar: the one reader of a step sentence and of a thing (`read`, `readAs`, `readThing`), the one writer of a reading (`writeReading`), and the definitions they read by. A refusal says what the reader did not know in its `unknown`, so nothing reads its message for it, by any pattern.
+
+Public names: `build`, `buildTables`, `checkExamples`, `Compiled`, `Definitions`, `DEFINITIONS`, `endAt`, `Engine`, `engineFor`, `EXAMPLES`, `hashOf`, `KIND_LABELS`, `KINDS`, `lacks`, `lex`, `loadProject`, `lookup`, `misfits`, `ops`, `parse`, `phraseText`, `PROJECT_PARTS`, `ProjectDefinitions`, `proofFileOf`, `prove`, `proveProject`, `QUOTES`, `read`, `Reading`, `readingEnd`, `ReadingNode`, `readPieces`, `readProject`, `readStored`, `readThing`, `REFUSED`, `saidOf`, `SaidOf`, `scopes`, `show`, `Source`, `TagDef`, `tagLibrary`, `TemplateDef`, `TEMPLATES`, `typeWord`, `unknownNames`, `withProject`, `WordDef`, `WORDS`, `wordsOffMenus`, `wordsTagged`, `writeNode`, `writeReading`.
+
+Never by hand: `is not a known`.
+
 ## `driver-browser` (`src/driver-browser/index.ts`)
 
 Every picture of a browser page. A stored picture of the window (`shot`) is DevTools' capture from outside, with no clip, so the page cannot notice it; a part is cut from it, what must not show is painted over it (`boxesShowing` finds where a text shows, from outside) and it is resized on this computer, never in the page. The live picture (`livePicture`) is DevTools' screencast, sent when the screen changes. Only a picture beyond the window (`fullPage`) is taken by Playwright, the caret left as it is. Every read or input through DevTools goes through the page's kept session (`outside`, `kept`), which is never closed: closing a session on a page takes its virtual passkey devices with it. Every gesture given to a page, by ref or by locator, is given by `giveGesture`. The browser driver, a frame's drawing read from outside, and opening the Drawable copy and its views live here too.
 
-Public names: `boxesShowing`, `BrowserDriver`, `DrawnParts`, `frameDrawing`, `giveGesture`, `kept`, `livePicture`, `openCopy`, `otherSizes`, `outside`, `pageVariants`, `PictureBell`, `PictureBox`, `screenPictures`, `shot`, `sizesLine`, `smallPicture`, `SmallPicture`, `smallPictures`, `tryVariants`, `windowOf`.
+Public names: `boxesShowing`, `BrowserDriver`, `DrawnParts`, `engineIn`, `frameDrawing`, `giveGesture`, `kept`, `livePicture`, `openCopy`, `otherSizes`, `outside`, `pageVariants`, `PictureBell`, `PictureBox`, `screenPictures`, `shot`, `sizesLine`, `smallPicture`, `SmallPicture`, `smallPictures`, `tryVariants`, `windowOf`, `worldEngine`, `WorldEngine`.
 
 Never by hand: `page.screenshot(`, `Page.captureScreenshot`, `Page.startScreencast`.
 

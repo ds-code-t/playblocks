@@ -33,7 +33,7 @@ import { readingEnd, type ReadingNode, readThing } from '../backbone/index.ts';
 import { stepCalls } from '../spec-steps/index.ts';
 import { CATALOG, type Collab, describeAction, type Placement, type PlacementKind } from './collab.ts';
 import { blockLabel, emitSpec, importedFlows, parseSpec, quote, type SpecModel, stepLists } from './spec.ts';
-import { blockCatalog, styleDictionary } from './tables.ts';
+import { blockCatalog, styleDictionary, windowValues } from './tables.ts';
 import {
   blocksDir,
   flowFiles,
@@ -1953,15 +1953,15 @@ const wbLayout = defineOp({
       type: 'json',
       desc: '{"size": 240, "collapsed": false}; {"floating": true, "x": 40, "y": 60, "w": 360, "h": 320} moves it, {"anchor": "wb:block:#3"} keeps it beside a block, row or control, {"anchor": null} unpins, {"floating": false} docks',
     },
-    mode: { type: 'string', enum: ['tests', 'flows', 'data', 'files'], desc: 'the Explorer mode' },
+    mode: { type: 'string', enum: windowValues('explorerMode'), desc: 'the Explorer mode' },
     maxTabs: { type: 'number', desc: 'most tabs open at once (a Workbench preference, 10 by default)' },
     firstView: {
       type: 'string',
-      enum: ['blocks', 'reading'],
+      enum: windowValues('firstView'),
       desc: 'the view a test opens in (a Workbench preference): blocks, or reading (faint blocks, the steps read like text)',
     },
-    theme: { type: 'string', enum: ['light', 'dark', 'system'] },
-    density: { type: 'string', enum: ['comfortable', 'compact'] },
+    theme: { type: 'string', enum: windowValues('theme') },
+    density: { type: 'string', enum: windowValues('density') },
     reset: { type: 'boolean', desc: 'restore the default layout first' },
     follow: { type: 'boolean', desc: '"Follow the agent": open a collapsed panel the agent works in' },
   },

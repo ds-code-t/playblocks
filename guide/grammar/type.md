@@ -150,7 +150,7 @@ A project's own element type, used by the example sentences.
 
 ## outside
 
-A thing a step names outside the page: an app, a browser, a file, a step.
+A line can name it, and it is no part of what the screen shows (an app, a browser, a file, a step).
 
 - `App`: A desktop app or a named app of the project. `open the "Notepad" App`
 - `Browser`: A browser, with its tabs, settings, cookies and storage. `open a new Browser`

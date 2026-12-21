@@ -43,10 +43,19 @@ test('the first check records the baseline; a later one lists what changed and t
     r.changes.map((c) => `${c.type} ${c.change}`),
     ['button changed', 'dropdown changed', 'gone removed'],
   );
-  assert.ok(r.changes.find((c) => c.type === 'dropdown')?.notes.length);
   assert.deepEqual(r.tests.map((x) => x.file).sort(), ['tests/pay.spec.ts', 'tests/pick.spec.ts']);
   assert.deepEqual(ran, [r.tests.map((x) => x.file)]);
   assert.equal(readBaseline(cwd)?.version, r.to);
+});
+
+test('a change says what the log of changes says of its type', () => {
+  const log = [{ version: '1.2.0', type: 'dropdown', change: 'its searchable variant' }];
+  const [button, dropdown] = definitionChanges(
+    { 'type:button': 'a', 'type:dropdown': 'a' },
+    { 'type:button': 'b', 'type:dropdown': 'b' },
+    log,
+  );
+  assert.deepEqual([button.notes, dropdown.notes], [[], ['1.2.0: its searchable variant']]);
 });
 
 test('a failed rerun keeps the baseline, so the next check lists the same changes', async (t) => {

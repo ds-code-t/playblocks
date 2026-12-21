@@ -15,6 +15,7 @@ export {
   read,
   readThing,
   show,
+  unknownNames,
 } from './engine.ts';
 export { lacks, misfits, type SaidOf, saidOf } from './fits.ts';
 export { EXAMPLES, REFUSED } from './examples.ts';

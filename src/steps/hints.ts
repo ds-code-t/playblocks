@@ -4,7 +4,7 @@
 // Workbench shows them on the block they concern (each can be dismissed, and turned off by kind);
 // the agents' tools return the same hints with parse and check. Plain test runs never see them.
 import { categoryWord } from '../element-types/index.ts';
-import { type Engine, read, type ReadingNode, writeReading } from '../backbone/index.ts';
+import { type Engine, read, type ReadingNode, unknownNames, writeReading } from '../backbone/index.ts';
 import { checkItReach } from './itreach.ts';
 import { catalogEntry, pathHead } from '../data/index.ts';
 import { parseSentence, type StepAction } from './grammar.ts';
@@ -127,6 +127,25 @@ defineHint({
   check(steps, i) {
     const e = steps[i]!.error;
     return e ? { message: `This step does not read, so nothing else can be checked: ${e}` } : undefined;
+  },
+});
+
+// A type's name nothing defines reads as a type of its own, since a project's type may be known only
+// when its tests run. Spelt nearly like one there is, it is more likely a slip: the hint asks.
+defineHint({
+  id: 'unknown-type',
+  about: "a type's name nothing defines, spelt nearly like one there is",
+  check(steps, i) {
+    const s = steps[i]!;
+    if (s.error) return undefined;
+    const slips = unknownNames(s.engine, s.sentence).filter((n) => n.near.length);
+    if (!slips.length) return undefined;
+    const [first] = slips;
+    const says = slips.map((n) => `"${n.name}" (is it ${n.near.map((x) => `"${x.word}"`).join(' or ')}?)`);
+    return {
+      message: `no type is called ${says.join(' or ')}: it is looked for on the page as a type of its own`,
+      fix: { label: `Write ${first.near[0].word}`, replace: true, sentence: first.near[0].line },
+    };
   },
 });
 
