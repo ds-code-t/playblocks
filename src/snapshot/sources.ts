@@ -31,6 +31,8 @@ export type Fact =
   | 'closed-shadow'
   /** Whether the page is as it was at an earlier moment. */
   | 'changed'
+  /** Every change of each document counted, an attribute nothing draws too. */
+  | 'counted'
   /** What was on show between two moments: what appeared, changed or went away. */
   | 'past'
   /** The person's own input, as it happens. */
@@ -195,12 +197,12 @@ for (const s of [
   },
   {
     name: 'feed-observer',
-    facts: ['changed', 'past', 'input'],
+    facts: ['changed', 'counted', 'past', 'input'],
     level: 'isolated',
     only: ['chromium'],
     surfaces: ['browser'],
     cost: 'cheap',
-    what: "the change feed's one observer, an isolated script: what was on show between two moments, the person's trusted input, and every change of the document counted",
+    what: "the change feed's one observer, an isolated script: what was on show between two moments, the person's trusted input, and every change of the document and its open shadow roots counted",
   },
   {
     name: 'feed-observer-in-page',

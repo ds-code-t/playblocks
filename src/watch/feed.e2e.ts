@@ -158,13 +158,37 @@ test('the stamp tells every change from outside, and exactly with the observer',
   t.after(() => browser.close());
   const html = `<style>#menu ul { display: none } #menu:hover ul { display: block }</style>
     <input id="a"><input id="c" type="checkbox"><p id="p" aria-selected="false">text</p>
-    <div id="menu">Menu<ul><li>Open</li></ul></div><div style="height:3000px"></div>`;
+    <div id="menu">Menu<ul><li>Open</li></ul></div><select id="s"><option>One</option><option>Two</option></select>
+    <div id="open"></div><div id="closed"></div><div style="height:3000px"></div>
+    <script>
+      document.getElementById('open').attachShadow({ mode: 'open' }).innerHTML = '<p>inside</p>';
+      window.__closed = document.getElementById('closed').attachShadow({ mode: 'closed' });
+      window.__closed.innerHTML = '<p>inside</p>';
+    </script>`;
   const changes: [string, (page: import('@playwright/test').Page) => Promise<unknown>, boolean][] = [
     ['a text change', (p) => p.evaluate(() => (document.getElementById('p')!.textContent = 'new')), true],
     ['a new node', (p) => p.evaluate(() => document.body.append(document.createElement('p'))), true],
     ['typing', (p) => p.locator('#a').pressSequentially('ab'), true],
     ['a tick', (p) => p.locator('#c').click(), true],
     ['a menu opened by hover', (p) => p.locator('#menu').hover(), true],
+    ['an option chosen', (p) => p.locator('#s').selectOption('Two'), true],
+    [
+      'a change inside an open shadow root',
+      (p) =>
+        p.evaluate(
+          () => (document.getElementById('open')!.shadowRoot!.firstElementChild!.textContent = 'new'),
+        ),
+      true,
+    ],
+    [
+      'a change inside a closed shadow root',
+      (p) =>
+        p.evaluate(
+          () =>
+            ((window as unknown as { __closed: ShadowRoot }).__closed.firstElementChild!.textContent = 'new'),
+        ),
+      true,
+    ],
     [
       'a value set by a script',
       (p) => p.evaluate(() => ((document.getElementById('a') as HTMLInputElement).value = 'z')),
@@ -177,6 +201,16 @@ test('the stamp tells every change from outside, and exactly with the observer',
     [
       'an attribute nothing draws',
       (p) => p.evaluate(() => document.getElementById('p')!.setAttribute('aria-selected', 'true')),
+      false,
+    ],
+    [
+      'an attribute nothing draws inside an open shadow root',
+      (p) =>
+        p.evaluate(() =>
+          document
+            .getElementById('open')!
+            .shadowRoot!.firstElementChild!.setAttribute('aria-selected', 'true'),
+        ),
       false,
     ],
   ];

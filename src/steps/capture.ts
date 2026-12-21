@@ -1,18 +1,24 @@
 // One capture per page per moment: the frame.
 // A step's finding, its checks, picture queries and {{page: ...}} read the same composite snapshot
-// instead of each capturing the page again. A capture is reused while the page's change
-// feed says nothing changed (the same address, scroll and window size, and no change counted), and
-// for at most a short time, since an animation the compositor draws alone moves nothing the feed
-// counts.
+// instead of each capturing the page again. A read is kept while the page's change feed says
+// nothing changed (the same address, scroll and window size, and no change counted), so a check
+// waiting on a still page reads it once. Where the level in force lets the feed's observer run, the
+// read keeps it counting, and the stamp is exact: every change a check can depend on moves it
+// (`src/steps/capture.e2e.ts` shows each), and a read is kept for at most a few seconds, a safety
+// net. From outside alone an attribute nothing draws moves no counter, so a read is kept for at most
+// a moment there.
 import type { Page } from '@playwright/test';
 import type { BrowserDriver, DrawnParts } from '../driver-browser/index.ts';
-import { Snapshot, type SnapshotFile, THRESHOLDS } from '../snapshot/index.ts';
+import type { Level } from '../registry/index.ts';
+import { pickSources, Snapshot, type SnapshotFile, THRESHOLDS } from '../snapshot/index.ts';
 import { currentSettings, reachOf } from '../settings/index.ts';
 import { recordEvent } from '../records/index.ts';
 import { type FeedStamp, feedOf } from '../watch/index.ts';
 
-/** How long an unchanged capture is reused (ms). */
-const CAPTURE_REUSE_MS = 750;
+/** How long a read is kept while an exact stamp holds (ms): a safety net, not a timer. */
+const CAPTURE_REUSE_MS = 3000;
+/** How long a read is kept while a stamp read from outside alone holds (ms). */
+const OUTSIDE_REUSE_MS = 750;
 
 /** The page read in a step: what a frame's drawing needs now, and its snapshot when wanted. */
 interface StepRead {
@@ -28,6 +34,8 @@ interface StepRead {
 
 interface Kept {
   key: string;
+  /** Whether the stamp it is kept under was exact. */
+  exact: boolean;
   at: number;
   read: StepRead;
   driver: BrowserDriver;
@@ -47,9 +55,24 @@ export function pageStamp(page: Page): Promise<FeedStamp | undefined> {
 }
 
 /** The key a capture is kept under: the phrase it was taken in and the page's stamp then. */
-async function captureKey(page: Page): Promise<string | undefined> {
+async function captureKey(page: Page): Promise<{ key: string; exact: boolean } | undefined> {
   const stamp = await pageStamp(page);
-  return stamp && `${moment}|${stamp.any}`;
+  return stamp && { key: `${moment}|${stamp.any}`, exact: stamp.exact };
+}
+
+/** Pages whose feed already counts for their reads, or cannot at the level in force. */
+const counting = new WeakMap<Page, Level>();
+
+/**
+ * Keep the feed's observer counting on the page, where the level in force lets it run, so the
+ * stamp a read is kept under is exact.
+ */
+async function countChanges(page: Page, level: Level): Promise<void> {
+  if (counting.get(page) === level) return;
+  counting.set(page, level);
+  const engine = page.context().browser()?.browserType().name();
+  if (pickSources(['counted'], { surface: 'browser', engine, level }).use.length)
+    await feedOf(page).keep('count');
 }
 
 /** Pages whose capture went over the recipe's budget (said once per page; no step-down). */
@@ -71,9 +94,17 @@ export async function pageCapture(
 export async function pageRead(
   page: Page,
 ): Promise<{ read: StepRead; driver: BrowserDriver; reused: boolean }> {
-  const key = await captureKey(page);
+  // The capture reads the page within the level in force for steps; nothing that changes it is picked.
+  const reach = reachOf('steps');
+  await countChanges(page, reach.level);
+  const now = await captureKey(page);
   const k = kept.get(page);
-  if (k && key && k.key === key && Date.now() - k.at <= CAPTURE_REUSE_MS) {
+  if (
+    k &&
+    now &&
+    k.key === now.key &&
+    Date.now() - k.at <= (k.exact && now.exact ? CAPTURE_REUSE_MS : OUTSIDE_REUSE_MS)
+  ) {
     return { read: k.read, driver: k.driver, reused: true };
   }
   const { BrowserDriver } = await import('../driver-browser/index.ts');
@@ -84,8 +115,6 @@ export async function pageRead(
   const recipe = recipeOf(currentSettings().composite);
   // Steps choose their sources together with the recipe.
   const engine = page.context().browser()?.browserType().name();
-  // The capture reads the page within the level in force for steps; nothing that changes it is picked.
-  const reach = reachOf('steps');
   const plan = sourcesFor(recipe, { surface: 'browser', engine, level: reach.level });
   const t0 = performance.now();
   const raw = await driver.read(
@@ -127,7 +156,7 @@ export async function pageRead(
   }
   // The capture itself may change the page (closed roots are handed over): key it after.
   const after = await captureKey(page);
-  if (after) kept.set(page, { key: after, at: Date.now(), read, driver });
+  if (after) kept.set(page, { ...after, at: Date.now(), read, driver });
   else kept.delete(page);
   return { read, driver, reused: false };
 }

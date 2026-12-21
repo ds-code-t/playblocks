@@ -9,7 +9,8 @@
 //
 // One observer, as an isolated script, where something needs what cannot be read from outside: what
 // was on show between two moments, the person's trusted input, and every change of the document
-// counted exactly (an attribute nothing draws moves no counter of Chrome's). A page carries it only
+// and its open shadow roots counted exactly (an attribute nothing draws moves no counter of
+// Chrome's): a stamp with it is exact. A page carries it only
 // once a part of it is kept. Which form of it a browser gets is the source registry's answer
 // (src/snapshot/sources.ts): an isolated script in Chrome, the same script in the page elsewhere.
 //
@@ -34,6 +35,11 @@ export interface FeedStamp {
   any: string;
   /** The page's content only: a focus or a pointer that moved leaves it as it was. */
   content: string;
+  /**
+   * The observer counted every document's changes, so an attribute nothing draws moves the stamp
+   * too; from outside alone only what Chrome's counters see does.
+   */
+  exact: boolean;
 }
 
 /** A row the observer sends up at once: the person's input, or a summary of page changes. */
@@ -54,7 +60,7 @@ interface FeedPerfEntry {
 interface ChangeFeed {
   /** The page's stamp now; nothing when it cannot be told (the page is gone, the browser has no way). */
   stamp(): Promise<FeedStamp | undefined>;
-  /** Keep a part of the observer on this page from now on: the log, the input rows, the slow frames. */
+  /** Keep a part of the observer on this page from now on: the log, the input rows, the slow frames, the count. */
   keep(part: keyof FeedParts): Promise<void>;
   /** What appeared, changed or went away since a moment (needs the log kept). */
   changes(since: number): Promise<ChangeEntry[]>;
@@ -212,13 +218,17 @@ class PageFeed implements ChangeFeed {
       // window size unseen.
       if (seen && typeof seen[0] === 'string') {
         const docs = seen.filter((x) => typeof x === 'string').join(',');
-        return { any: `${where}|${drawn}|${frames}|${docs}`, content: `${where}|${docs}` };
+        return {
+          any: `${where}|${drawn}|${frames}|${docs}`,
+          content: `${where}|${docs}`,
+          exact: seen.every((x) => typeof x === 'string'),
+        };
       }
       // From outside alone: Chrome's node count stands in for the changes nothing draws.
       const l = layout ?? (await cdp.send('Page.getLayoutMetrics'));
       const view = `${l.cssVisualViewport.pageX},${l.cssVisualViewport.pageY}|${l.cssLayoutViewport.clientWidth}x${l.cssLayoutViewport.clientHeight}`;
       const any = `${where}|${drawn}.${count(metrics.metrics, 'Nodes')}|${frames}|${view}`;
-      return { any, content: any };
+      return { any, content: any, exact: false };
     } catch {
       return undefined;
     }

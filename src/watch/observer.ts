@@ -6,15 +6,17 @@
 //          read when asked);
 //   input  the person's trusted clicks, keys, typing, changes and pointer path, and summarised
 //          page changes, sent up at once;
-//   perf   a small ring of slow frames, layout shifts and slow interactions (read when asked).
-// Whatever the parts, it counts every change of the document, so the feed's stamp and the selector
-// engine can ask whether the page is as it was.
+//   perf   a small ring of slow frames, layout shifts and slow interactions (read when asked);
+//   count  nothing more: the count alone, for a read kept while the stamp holds.
+// Whatever the parts, it counts every change of the document and of each open shadow root in it,
+// so the feed's stamp and the selector engine can ask whether the page is as it was.
 
 /** The parts of the observer a page may carry; a part costs nothing until something keeps it. */
 export interface FeedParts {
   log?: boolean;
   input?: boolean;
   perf?: boolean;
+  count?: boolean;
 }
 
 /** One entry of the change log. */
@@ -108,10 +110,48 @@ export function feedObserver(cfg: ObserverConfig, isSecret: (el: Element) => boo
     if (parts.log && ready) logChanges(list);
     if (parts.input && ready) summarise(list);
   };
-  const mo = new MutationObserver(changed);
-  mo.observe(document, { subtree: true, childList: true, characterData: true, attributes: true });
+  const every = { subtree: true, childList: true, characterData: true, attributes: true };
+  // Each open shadow root is counted too, found as it comes in: a change there, an attribute
+  // nothing draws included, moves the count as one in the document does. A closed root is out of
+  // this world's reach; what is drawn there moves Chrome's counters, which the stamp reads too.
+  const rooted = new WeakSet<ShadowRoot>();
+  const inRoots = new MutationObserver((list) => {
+    if (!list.length) return;
+    any++;
+    rootsIn(list);
+  });
+  const rootOf = (el: Element) => {
+    const r = el.shadowRoot;
+    if (!r || rooted.has(r)) return;
+    rooted.add(r);
+    inRoots.observe(r, every);
+    for (const e of Array.from(r.querySelectorAll('*'))) rootOf(e);
+  };
+  const rootsUnder = (n: Node) => {
+    if (n.nodeType !== 1) return;
+    rootOf(n as Element);
+    for (const e of Array.from((n as Element).querySelectorAll('*'))) rootOf(e);
+  };
+  function rootsIn(list: MutationRecord[]) {
+    for (const m of list) if (m.type === 'childList') for (const n of Array.from(m.addedNodes)) rootsUnder(n);
+  }
+  const mo = new MutationObserver((list) => {
+    rootsIn(list);
+    changed(list);
+  });
+  mo.observe(document, every);
+  if (document.documentElement) rootsUnder(document.documentElement);
   /** Changes made in this very task are counted before anything is answered. */
-  const upToDate = () => changed(mo.takeRecords());
+  const upToDate = () => {
+    const inside = inRoots.takeRecords();
+    if (inside.length) {
+      any++;
+      rootsIn(inside);
+    }
+    const list = mo.takeRecords();
+    rootsIn(list);
+    changed(list);
+  };
   // Another world (the selector engine's) asks with one event and is answered with another: both
   // on the document, under names of this process's, which the page cannot know.
   hear(document, cfg.ask, () => {
