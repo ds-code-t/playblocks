@@ -332,38 +332,19 @@
     weight: 1,
   });
 
-  // ---- pills: edit a value, its kind, its layers, defaults, position, and how it comes back ----
+  // ---- the value picker: edit a value, its kind, its layers, defaults, position, and how it comes back ----
   // The model lives in pills.js (shared with the blocks and unit tested); this is the editor.
   const P = window.pbPills;
-  /** What a masked value pill (`{{$mask(x)}}`) masks, or undefined when it is no masked value. */
-  const maskedOf = (t) => /^\$mask\(([\s\S]*)\)$/.exec(window.pbRef?.onlyReference(t) ?? '')?.[1];
   /** How many references a text holds, those inside a reference counted too (the order they resolve in). */
   const countRefs = (t) => (window.pbRef?.references(t) ?? []).reduce((n, r) => n + 1 + countRefs(r.raw), 0);
   // What each kind of reference and each option is: the template module's own (pbRef.KINDS, .OPTIONS).
   const kindHelp = (k) => window.pbRef?.KINDS.find((x) => x.kind === k)?.about ?? '';
   const optionHelp = (o) => window.pbRef?.OPTIONS[o] ?? '';
-  const checkTimers = new WeakMap();
-  /** Red on bad syntax: the hub checks the template (debounced per pill). */
-  window.pbCheckPill = (block) => {
-    clearTimeout(checkTimers.get(block));
-    checkTimers.set(
-      block,
-      setTimeout(async () => {
-        try {
-          const [r] = await call('template.check', { text: block.text_ });
-          block.setProblem_?.(r.problems[0] || '');
-        } catch {
-          // offline: no verdict
-        }
-      }, 250),
-    );
-  };
   /**
    * The value picker, grown from a value on the canvas. `io`: where the value is read and written
-   * (a pill's whole text by default; one reference chip of a value block), and whether that write
-   * makes its own undo event.
+   * (one reference chip of a value block), and whether that write makes its own undo event.
    */
-  function editPill(block, io = { get: () => block.text_, set: (t) => block.setPill_(t) }) {
+  function editReference(block, io) {
     const st = P.parse(io.get());
     if (st.kind === 'ref' && !st.wraps) st.wraps = [];
     // The pill editor is a magnifier, not a dialog (Dan, voice, about 3:40 PM: "a dialog demands a
@@ -1216,17 +1197,16 @@
   ws.addChangeListener((e) => {
     if (e.type === Blockly.Events.CLICK && e.blockId) {
       const b = ws.getBlockById(e.blockId);
-      if ((b?.type === 'pb_pill' || b?.type === 'sb_value') && b.resolved_) {
+      if (b?.type === 'sb_value' && b.resolved_) {
         const set = b.setter_;
         status(
           `${b.text_} = ${JSON.stringify(b.resolved_.value)} (from ${b.resolved_.layers?.join(', ')})${set ? `; set in "${set.step}"` : ''}`,
         );
         if (set) logView.jumpTo(set.step);
         openTrace(b);
-      } else if (b?.type === 'pb_pill') editPill(b);
+      }
     }
   });
-  window.pbEditPill = editPill;
   window.pbOpenData = openData;
 
   /** The info icons: the help text from the schema, shown in the status line. */
@@ -2556,28 +2536,6 @@
     };
   }
   menu('pb_flow_sets', 'Sets of defaults…', ['pb_flow'], (b) => editSets(b), 2);
-  // The mark on a value typed into a step (masking): the pill's value goes in the mask
-  // map, so it shows as ****** in logs and is blanked in screenshots; the step uses it as usual.
-  Blockly.ContextMenuRegistry.registry.register({
-    id: 'pb_pill_mask',
-    scopeType: Blockly.ContextMenuRegistry.ScopeType.BLOCK,
-    displayText: (s) =>
-      maskedOf(s.block?.text_ ?? '') !== undefined ? 'Stop masking this value' : 'Mask this value',
-    preconditionFn: (s) => (s.block?.type === 'pb_pill' ? 'enabled' : 'hidden'),
-    callback: (s) => {
-      const b = s.block;
-      const t = b.text_ ?? '';
-      const inner = maskedOf(t);
-      if (inner !== undefined) {
-        // A literal comes back as typed; a reference back as {{path}}.
-        b.setPill_(/^"(.*)"$/s.test(inner) ? JSON.parse(inner) : `{{${inner}}}`);
-      } else {
-        const ref = window.pbRef?.onlyReference(t);
-        b.setPill_(`{{$mask(${ref ?? JSON.stringify(t)})}}`);
-      }
-      changed(b.getParent() ?? b);
-    },
-  });
   Blockly.ContextMenuRegistry.registry.register({
     id: 'pb_flow_as_test',
     scopeType: Blockly.ContextMenuRegistry.ScopeType.BLOCK,
@@ -3649,7 +3607,6 @@
           if (a.saveHow?.constant) known.constants.add(a.saveAs);
           if (a.saveHow?.secret) known.secrets.add(a.saveAs);
         }
-    for (const b of ws.getAllBlocks(false)) if (b.type === 'pb_pill' && !b.hint_) b.setPill_(b.text_);
     // Browser properties fixed when a browser opens: their names and values on the opening step are
     // drawn fixed, and a step that sets one later is flagged.
     const props = window.pbSchema?.browserProps ?? [];
@@ -3685,7 +3642,7 @@
     for (const v of ws.getAllBlocks(false)) if (v.type === 'sb_value') v.restyle_?.();
   }
   window.pbRefreshValueStyles = refreshValueStyles;
-  window.pbEditReference = editPill;
+  window.pbEditReference = editReference;
   // Help ▸ Value styles: the key to what the colours and marks mean, a tab of its own.
   $('#help-styles')?.addEventListener('click', () => $('#styles-dialog').showModal());
   draw(
@@ -4579,7 +4536,7 @@
           .map((inp) => inp.connection?.targetBlock())
           .filter((c) => c?.outputConnection)
           .flatMap((c) => c.getDescendants(false))
-          .filter((x) => x.type === 'pb_pill' || x.type === 'sb_value');
+          .filter((x) => x.type === 'sb_value');
         for (const pill of own) {
           const refs = countRefs(pill.text_);
           const at = k + refs - 1;

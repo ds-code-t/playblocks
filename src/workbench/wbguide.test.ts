@@ -42,15 +42,15 @@ function page() {
   });
   const step = mk('S1', 'pb_line', '#b1', 'open the page');
   const step2 = mk('S2', 'pb_line', '#b2', 'click "Pay"');
-  const pill = { ...mk('P1', 'pb_pill', '#p1', '"people"'), outputConnection: {} };
+  const value = { ...mk('P1', 'sb_value', '#p1', '"people"'), outputConnection: {} };
   const def = mk('D1', 'pb_line', '#d1', 'a word');
   const centred: string[] = [];
   const ws = {
     isFlyout: false,
     options: {},
-    getAllBlocks: () => [step, step2, pill],
+    getAllBlocks: () => [step, step2, value],
     getTopBlocks: () => [step],
-    getBlockById: (id: string) => [step, step2, pill].find((b) => b.id === id) ?? null,
+    getBlockById: (id: string) => [step, step2, value].find((b) => b.id === id) ?? null,
     addChangeListener: () => {},
     centerOnBlock: (id: string) => centred.push(id),
   };
@@ -245,8 +245,8 @@ test('a mark styles the real component with a class and a word, every block reac
     'Check: Check this step',
     'the note is in the block',
   );
-  // Pills, the definition editor, block:#n and the selection's names reach each block.
-  await g.drive({ mark: { target: 'pill:P1', style: 'point' } });
+  // A value block, the definition editor, block:#n and the selection's names reach each block.
+  await g.drive({ mark: { target: 'block:P1', style: 'point' } });
   assert.equal(document.querySelector('#p1')!.getAttribute('data-pb-word'), 'Here');
   await g.drive({ mark: { target: 'defs-block:D1', style: 'done' } });
   assert.equal(document.querySelector('#d1')!.getAttribute('data-pb-mark'), 'done');
@@ -266,7 +266,7 @@ test('a mark styles the real component with a class and a word, every block reac
   await assert.rejects(g.drive({ mark: { target: 'block:NOPE' } }), /no block says/);
   await assert.rejects(g.drive({ mark: { target: 'block:S1', style: 'glow' } }), /no mark style glow/);
   assert.ok(
-    g.names().includes('block:S1') && g.names().includes('pill:P1'),
+    g.names().includes('block:S1') && g.names().includes('block:P1'),
     'markable names come from the wb.snap tags',
   );
   assert.equal(g.list().length, 7);

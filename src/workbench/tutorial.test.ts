@@ -234,18 +234,18 @@ test("Grok r2 (HCR 71): the tutorial card stacks above Blockly's toolbox and fly
   assert.ok(card < topbar, `card ${card} below the top bar's menus (${topbar})`);
 });
 
-test('Grok r2 (HCR 72): "Show me how" is in every block\'s right-click menu (a pill opens its step\'s), and in the canvas menu for the one selected block', async () => {
+test('Grok r2 (HCR 72): "Show me how" is in every block\'s right-click menu (a part inside a step opens its step\'s), and in the canvas menu for the one selected block', async () => {
   const { parseHTML } = await import('linkedom');
   const { window, document } = parseHTML('<html><body></body></html>');
   const items = new Map<string, Record<string, (...a: unknown[]) => unknown> & { scopeType: string }>();
   const started: string[] = [];
   const mk = (type: string, parent: unknown = null) => ({ type, getParent: () => parent });
   const step = mk('pb_step');
-  const pill = mk('pb_pill_unknown_kind', step);
+  const part = mk('sb_part_unknown_kind', step);
   const master = mk('pb_master');
   const loose = mk('nothing_here');
   let selected: string[] = [];
-  const ws = { getBlockById: (id: string) => ({ S: step, P: pill, M: master })[id] ?? null };
+  const ws = { getBlockById: (id: string) => ({ S: step, P: part, M: master })[id] ?? null };
   Object.assign(window, {
     Blockly: {
       ContextMenuRegistry: {
@@ -275,7 +275,7 @@ test('Grok r2 (HCR 72): "Show me how" is in every block\'s right-click menu (a p
   assert.equal(onBlock.displayText, 'Show me how');
   assert.equal(onBlock.preconditionFn({ block: step }), 'enabled');
   assert.equal(onBlock.preconditionFn({ block: master }), 'enabled', 'the master block has its own');
-  assert.equal(tut.tutorialFor(pill), 'block:pb_step', "a part inside a step opens the step's tutorial");
+  assert.equal(tut.tutorialFor(part), 'block:pb_step', "a part inside a step opens the step's tutorial");
   assert.equal(onBlock.preconditionFn({ block: loose }), 'hidden');
   // The canvas menu offers it for the one selected block, and hides it otherwise.
   const onCanvas = items.get('pb-tutorial-selected')!;

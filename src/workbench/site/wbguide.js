@@ -168,14 +168,14 @@
   }
 
   /**
-   * Every block can be marked: block:<id> (any block, the master block,
-   * pills and query parts too; block:#3 or block:<text> as wb.select names one), with @<editor> or
-   * defs-block:<id> for the definition editor, pill:<id> and position:<id> as wb.snap names them,
-   * and palette:<type>, a built-in block in the toolbox (its category opens). Undefined: not a block.
+   * Every block can be marked: block:<id> (any block, the master block, value blocks and query parts
+   * too; block:#3 or block:<text> as wb.select names one), with @<editor> or defs-block:<id> for the
+   * definition editor, and palette:<type>, a built-in block in the toolbox (its category opens).
+   * Undefined: not a block.
    */
   function blockNamed(kind, id) {
     if (kind === 'palette') return paletteBlock(id);
-    if (!['block', 'pill', 'position', 'defs-block'].includes(kind)) return undefined;
+    if (kind !== 'block' && kind !== 'defs-block') return undefined;
     const eds = window.pbSelection?.editors;
     // `@<editor>` names an editor only when one has that name: a Blockly id may hold an @ itself.
     const at = id.lastIndexOf('@');

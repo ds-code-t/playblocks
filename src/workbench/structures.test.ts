@@ -1,7 +1,7 @@
 // The table of structures: each row is read as what it says, its choices that are words of the
 // grammar are named by their set, and the page is served the same words the reader takes.
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { loadRegistry } from '../cli/index.ts';
@@ -42,6 +42,14 @@ test('every kind of the spec model has a structure, and each names a group, a ro
     );
     // Every field a part names is a field the block draws.
     for (const p of s.parts) if (p.field) assert.ok(js.includes(`'${p.field}'`), `${s.block}: ${p.field}`);
+  }
+});
+
+test("a value in a step is the sentence's value block: no page script defines a block of its own for a value, or folds steps into one", () => {
+  for (const f of readdirSync(join(import.meta.dirname, 'site')).filter((x) => x.endsWith('.js'))) {
+    const text = site(f);
+    assert.doesNotMatch(text, /setOutput\(true, 'Pill'\)/, `${f} defines a value block of its own`);
+    assert.doesNotMatch(text, /pb-folded|\{\{step: \$\{/, `${f} folds steps into a value`);
   }
 });
 

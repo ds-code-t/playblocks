@@ -36,9 +36,9 @@ function page() {
     getText: () => 'people',
     getSvgRoot: () => document.querySelector('#f1'),
   };
-  const pill = {
+  const value = {
     id: 'P1',
-    type: 'pb_pill',
+    type: 'sb_value',
     inputList: [{ fieldRow: [field] }],
     getSvgRoot: () => document.querySelector('#b2'),
     toString: () => '"people"',
@@ -52,13 +52,13 @@ function page() {
     getSvgRoot: () => document.querySelector('#b1'),
     toString: () => 'save "{{users}}" as "people"',
     isCollapsed: () => false,
-    getChildren: () => [pill],
+    getChildren: () => [value],
   };
   const listeners: ((e: unknown) => void)[] = [];
   const ws = {
     isFlyout: false,
     options: {},
-    getAllBlocks: () => [step, pill],
+    getAllBlocks: () => [step, value],
     getTopBlocks: () => [step],
     addChangeListener: (f: (e: unknown) => void) => listeners.push(f),
   };
@@ -80,22 +80,11 @@ function page() {
   };
 }
 
-test('every part an agent needs is tagged: blocks, pills, tabs, menus, chat, questions, search', () => {
+test('every part an agent needs is tagged: blocks, tabs, menus, chat, questions, search', () => {
   const { window, document } = page();
   const s = window.pbSurfaceSnap.snap({});
   const kinds = new Set((s.parts as { kind: string }[]).map((p) => p.kind));
-  for (const k of [
-    'block',
-    'pill',
-    'menu',
-    'menuitem',
-    'tab',
-    'view',
-    'message',
-    'question',
-    'answer',
-    'search',
-  ])
+  for (const k of ['block', 'menu', 'menuitem', 'tab', 'view', 'message', 'question', 'answer', 'search'])
     assert.ok(kinds.has(k), `${k} is tagged`);
   const b1 = document.querySelector('#b1')!;
   assert.equal(b1.getAttribute('data-pb'), 'block');

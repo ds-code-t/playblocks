@@ -60,7 +60,7 @@
     } catch {}
     return out;
   };
-  /** The fields of a block: name, kind and value (pills say their kind). */
+  /** The fields of a block: name, kind and value. */
   function fieldsOf(b) {
     const out = [];
     for (const input of b.inputList ?? [])
@@ -74,7 +74,6 @@
       }
     return out;
   }
-  const kindOf = (b) => (b.type === 'pb_pill' ? 'pill' : b.type === 'pb_pos' ? 'position' : 'block');
   function stampBlocks() {
     const sel = selectedIds();
     for (const { name, ws } of workspaces()) {
@@ -97,7 +96,7 @@
           root.setAttribute('aria-label', label);
         }
         setAttrs(root, {
-          pb: kindOf(b),
+          pb: 'block',
           id: b.id,
           type: b.type,
           ws: name,
@@ -108,7 +107,7 @@
         for (const f of fieldsOf(b)) {
           const el = f.field.getSvgRoot?.();
           setAttrs(el, {
-            pb: b.type === 'pb_pill' ? 'pill' : 'field',
+            pb: 'field',
             field: f.name,
             value: f.value,
             block: b.id,

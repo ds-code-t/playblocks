@@ -880,7 +880,7 @@ export const fieldsSuggest = defineOp({
   name: 'fields.suggest',
   group: 'data',
   summary:
-    'The fields of a named step, to reach into its pill: the base fields every step has, what its action returns (the schema), and fields seen in past runs with a sample value (records are only read)',
+    'The fields of a named step, to reach into its value: the base fields every step has, what its action returns (the schema), and fields seen in past runs with a sample value (records are only read)',
   tags: SPEC_READ,
   params: {
     name: { type: 'string', required: true, pos: 0, desc: "the step's name" },

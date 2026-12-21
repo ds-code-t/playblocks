@@ -368,33 +368,6 @@ window.pbBlocks = (() => {
     `<circle cx="8" cy="8" r="7" fill="${role('mark-ink')}" opacity=".85"/><path d="M8 4v8M4 8h8" stroke="${role('add')}" stroke-width="2"/>`,
   );
 
-  /** The template text a slot's block holds: a pill, or a position / reach-into block around one. */
-  function pillTextOf(b) {
-    if (!b) return '';
-    if (b.type === 'pb_pill') return b.text_;
-    if (b.type === 'pb_pos' || b.type === 'pb_reach') {
-      const inner = pillTextOf(b.getInputTargetBlock('PILL'));
-      const parts = window.pbPills.parse(inner);
-      const ref =
-        parts.kind === 'ref'
-          ? parts
-          : parts.kind === 'plain'
-            ? { kind: 'ref', layers: null, base: parts.value, wraps: [] }
-            : null;
-      if (!ref) return inner;
-      const w =
-        b.type === 'pb_pos'
-          ? { pos: b.getFieldValue('POS') || '1' }
-          : { reach: b.getFieldValue('PATH') || 'name' };
-      // (pill ).path after a position block joins the same wrap: (q)[0].path
-      const last = ref.wraps.at(-1);
-      if (w.reach && last?.pos && !last.reach) last.reach = w.reach;
-      else ref.wraps.push(w);
-      return window.pbPills.write(ref);
-    }
-    return b.text_ ?? '';
-  }
-
   // ---- "if it fails" (hidden while it is "stop the test") and "true when" on the if block ----
   /** What a failure does, in words: the library's IF_IT_FAILS (src/steps/modes.ts), from the schema. */
   const FAILS_MARK = { soft: '⚠', ignore: '↷' };
@@ -550,7 +523,7 @@ window.pbBlocks = (() => {
 
   // ---- calls to the project's own functions (new call 2) ----
   // A plain block titled with the function name; its parameters, read from the definition's
-  // source, are argument pills. A function the Workbench can't find keeps one arguments field.
+  // source, are argument fields. A function the Workbench can't find keeps one arguments field.
   // ---- the screen block: steps written against a picture of the page ----
   // Its face is the page's picture (screens/<name>/screen.png); the steps inside are ordinary
   // steps. "look" picks what the picture checks: the elements, also their places, or also the looks.
@@ -814,7 +787,7 @@ window.pbBlocks = (() => {
       this.map_ = !!st.map;
       this.updateShape_(this.getFieldValue('NAME'), this.args_(), this.getFieldValue('SAVEAS'));
     },
-    /** The arguments as written: the pills joined, or the one field. A flow's are one map. */
+    /** The arguments as written: the argument fields joined, or the one field. A flow's are one map. */
     args_() {
       if (!this.getInput('CALL')) return '';
       if (this.getField('ARGS')) return this.getFieldValue('ARGS');
@@ -845,7 +818,7 @@ window.pbBlocks = (() => {
         .appendField('run')
         .appendField(new B.FieldTextInput(name), 'NAME');
       let given = window.pbPills.splitArgs(args || '');
-      // A flow's call is one map ({ name: 'Ada' }): a pill per key, the flow's keys first.
+      // A flow's call is one map ({ name: 'Ada' }): a field per key, the flow's keys first.
       const map = this.map_ ? flowMap(args) : null;
       if (map) {
         const own = this.params_ ?? [];
@@ -875,10 +848,6 @@ window.pbBlocks = (() => {
     },
   };
 
-  // ---- position and reach-into blocks ----
-  // A position block holds one pill and shows the position in front (#2, #1,3-7, counted from
-  // one); it writes the pill's whole query in parentheses with the zero-based index after it.
-  // A reach-into block draws real parentheses around the pill, then a dot and a path.
   // The master block: E-shaped. Its top slot holds
   // Playwright's config as a fixed block of its own colour that cannot be dragged out; its header
   // holds PlayBlocks' settings; its lower slot holds every test and flow, which inherit from it.
@@ -1260,7 +1229,7 @@ window.pbBlocks = (() => {
   /** The first root of the work area (the main one; a split file adds its own). */
   const rootOf = (ws) => rootsOf(ws)[0] ?? null;
   const FRAMES = new Set(['pb_master', 'pb_pwconfig', 'pb_defaults']);
-  /** A top block left loose beside the root: parked, never run. A value pill is never loose. */
+  /** A top block left loose beside the root: parked, never run. A value block is never loose. */
   function isLoose(ws, top) {
     if (!top || top.getParent() || top.outputConnection || FRAMES.has(top.type)) return false;
     const roots = rootsOf(ws);
@@ -1288,7 +1257,7 @@ window.pbBlocks = (() => {
     }
   }
   /**
-   * Watch a work area that has a root: loose stacks are greyed as they come and go, and a value pill
+   * Watch a work area that has a root: loose stacks are greyed as they come and go, and a value block
    * dropped loose goes back to the slot it came from (one from the toolbox is taken off again), so
    * nothing loose is ever lost on save. A work area that keeps everything as it lies (the scratch
    * area, kept whole in browser storage) says so with keepsLoose.
@@ -1606,41 +1575,6 @@ window.pbBlocks = (() => {
           );
       }
       if (this.rendered) this.render();
-    },
-  };
-
-  B.Blocks.pb_pos = {
-    init() {
-      this.appendValueInput('PILL')
-        .setCheck('Pill')
-        .appendField('#')
-        .appendField(
-          new B.FieldTextInput('1', (v) => {
-            try {
-              window.pbPills.positionIndex(v);
-              return v;
-            } catch {
-              return null;
-            }
-          }),
-          'POS',
-        );
-      this.setInputsInline(true);
-      this.setOutput(true, 'Pill');
-      this.setColour(role('value-function'));
-      this.setTooltip(
-        'Pick a position from every match: 2, a list (1,3), a range (3-7) or a mix, counted from 1',
-      );
-    },
-  };
-  B.Blocks.pb_reach = {
-    init() {
-      this.appendValueInput('PILL').setCheck('Pill').appendField('(');
-      this.appendDummyInput().appendField(').').appendField(new B.FieldTextInput('name'), 'PATH');
-      this.setInputsInline(true);
-      this.setOutput(true, 'Pill');
-      this.setColour(role('value-function'));
-      this.setTooltip('Reach into the result: a path after it, like (users[role="admin"])[0].addr.city');
     },
   };
 
@@ -1964,70 +1898,9 @@ window.pbBlocks = (() => {
     const first = b.getInputTargetBlock?.('THEN');
     return first ? { body: listFrom(first) } : {};
   }
-  /** A step block's sentence (phrase blocks keep it in their data). */
-  function stepSentence(b) {
-    if (b.type === 'pb_step') return b.getFieldValue('SENTENCE');
-    if (b.type === 'pb_run') return getData(b).sentence ?? b.sentence_();
-    if (b.type === 'pb_line') return b.sentence_();
-    return getData(b).sentence;
-  }
-
-  /**
-   * Folding: a step block (or a run of steps) dropped on a pill becomes
-   * that pill, {{step: ...}}, giving the slot what it returns (a return phrase inside, else its
-   * last phrase). A step pill dragged out onto the board becomes a block again.
-   */
-  function foldOrUnfold(ws, dragged) {
-    if (!dragged) return;
-    if (NESTABLE.has(dragged.type)) {
-      const box = dragged.getBoundingRectangle?.();
-      if (!box) return;
-      const pill = ws.getAllBlocks(false).find((p) => {
-        if (p.type !== 'pb_pill' || dragged.getDescendants(false).includes(p)) return false;
-        const r = p.getBoundingRectangle();
-        return box.left >= r.left - 8 && box.left <= r.right && box.top >= r.top - 8 && box.top <= r.bottom;
-      });
-      if (!pill) return;
-      const steps = [];
-      for (let x = dragged; x; x = x.getNextBlock()) {
-        if (!NESTABLE.has(x.type) || x.getInputTargetBlock?.('THEN')) return;
-        const s = stepSentence(x);
-        if (!s) return;
-        steps.push(s);
-      }
-      pill.setPill_(`{{step: ${steps.join(', then ')}}}`);
-      B.Events.setGroup(true);
-      dragged.dispose(false);
-      B.Events.setGroup(false);
-      pill.getParent()?.render?.();
-      window.dispatchEvent(new CustomEvent('pb-folded', { detail: { pill: pill.id, steps } }));
-      return;
-    }
-    if (dragged.type === 'pb_pill' && !dragged.getParent()) {
-      const head = window.pbRef?.readHead(window.pbRef.onlyReference(dragged.text_ || '') ?? '');
-      if (head?.source !== 'step') return;
-      const xy = dragged.getRelativeToSurfaceXY();
-      let prev = null;
-      let first = null;
-      for (const s of head.rest.split(/,\s*then\s+/i)) {
-        const b = ws.newBlock('pb_step');
-        b.setFieldValue(s.trim(), 'SENTENCE');
-        b.initSvg();
-        b.render();
-        if (prev) prev.nextConnection.connect(b.previousConnection);
-        else first = b;
-        prev = b;
-      }
-      first?.moveTo?.(xy) ?? first?.moveBy(xy.x, xy.y);
-      dragged.dispose(false);
-      window.dispatchEvent(new CustomEvent('pb-unfolded', { detail: { block: first?.id } }));
-    }
-  }
-
   function enableNesting(ws) {
     ws.addChangeListener((e) => {
       if (e.type !== B.Events.BLOCK_DRAG) return;
-      if (!e.isStart) setTimeout(() => foldOrUnfold(ws, ws.getBlockById(e.blockId)), 0);
       const dragged = ws.getBlockById(e.blockId);
       const moving = new Set(dragged ? dragged.getDescendants(false).map((x) => x.id) : []);
       for (const b of ws.getAllBlocks(false)) {
@@ -2370,7 +2243,7 @@ window.pbBlocks = (() => {
   /** The model of one file: `file` picks a split file's blocks, null the main file's (untagged). */
   function save(ws, trailer) {
     // Top-level blocks keep file order (creation order); new ones go to the end.
-    // A loose pill (dragged out of its slot) is not a statement of the spec.
+    // A loose value block (dragged out of its slot) is not a statement of the spec.
     const tops = ws.getTopBlocks(false).filter((t) => !t.outputConnection);
     const header = ws.pbHeader ?? [];
     return {
@@ -2378,135 +2251,6 @@ window.pbBlocks = (() => {
       trailer,
     };
   }
-
-  // ---- data pills ----
-  // Compact by default and read like the text; colour says the type. Clicking opens the pill
-  // editor (type, layers, how it comes back, and the data it points to).
-  /** A pill's colour: the role of its family (the template module's `look`). */
-  const pillColour = (family) => role(`value-${family}`);
-  /** The pill's family (kept for older callers): text, number, reference, ... */
-  function pillKind(t) {
-    const fam = window.pbPills.look(t).family;
-    return fam === 'grey' ? 'text' : fam;
-  }
-  B.Blocks.pb_pill = {
-    init() {
-      this.text_ = '';
-      this.appendDummyInput().appendField(new B.FieldLabelSerializable('""'), 'LABEL');
-      this.setOutput(true, 'Pill');
-      this.setColour(pillColour('grey'));
-    },
-    saveExtraState() {
-      return { text: this.text_, ...(this.hint_ ? { hint: this.hint_ } : {}) };
-    },
-    loadExtraState(st) {
-      this.hint_ = st.hint;
-      this.setPill_(st.text);
-    },
-    /** The outline of the pill's style: dashed for external references, dotted when fixed, ... */
-    applyStyle_() {
-      if (this.slot_) {
-        this.pathObject?.svgPath?.setAttribute('stroke-dasharray', '4 3');
-        return;
-      }
-      const st = window.pbPills.STYLES[this.style_ ?? 'normal'] ?? window.pbPills.STYLES.normal;
-      const path = this.pathObject?.svgPath;
-      if (!path) return;
-      if (st.dash) path.setAttribute('stroke-dasharray', st.dash);
-      else path.removeAttribute('stroke-dasharray');
-      path.setAttribute('stroke-width', String(st.width));
-      if (this.style_ && this.style_ !== 'normal') path.setAttribute('stroke', role('value-styled-edge'));
-      path.setAttribute('data-pb-style', this.style_ ?? 'normal');
-    },
-    render(...args) {
-      const r = B.BlockSvg.prototype.render.apply(this, args);
-      this.applyStyle_?.();
-      return r;
-    },
-    /**
-     * A slot or declared slot: a pill of its category, a placeholder (dashed) because a
-     * slot filled with nothing stays visible. A value last seen in a run is shown labelled as such;
-     * nothing is resolved for it.
-     */
-    drawSlot_() {
-      const sl = this.slot_;
-      this.kind_ = 'slot';
-      this.style_ = 'normal';
-      this.setColour(pillColour('slot'));
-      const name = `${sl.category ? `${sl.category}: ` : ''}${sl.raw}`;
-      const seen = this.lastSeen_;
-      const label = seen !== undefined ? `${name} · last seen ${JSON.stringify(seen)}` : `‹${name}›`;
-      this.setFieldValue(label.length > 40 ? `${label.slice(0, 38)}…` : label, 'LABEL');
-      this.tip_ = `${sl.category ? `A declared slot of the category ${sl.category}` : 'A slot'} ({{${sl.raw}}}): filled when the step runs, never here. Filled with nothing, it stays this placeholder.${
-        seen !== undefined ? `\nLast seen in a run: ${JSON.stringify(seen)} (shown, not resolved)` : ''
-      }`;
-      this.setTooltip(this.tip_);
-      const path = this.pathObject?.svgPath;
-      path?.setAttribute('stroke-dasharray', '4 3');
-      path?.setAttribute('stroke', role('value-styled-edge'));
-      this.getSvgRoot?.()?.classList.add('pb-slot');
-    },
-    /** Log view: show the value this pill resolved to in the last run (or undefined to show the template). */
-    showResolved_(info) {
-      if (this.slot_) {
-        if (info) this.lastSeen_ = info.value;
-        this.drawSlot_();
-        return;
-      }
-      this.resolved_ = info;
-      const look = window.pbPills.look(this.text_);
-      const shown = info
-        ? typeof info.value === 'string'
-          ? `"${info.value}"`
-          : JSON.stringify(info.value)
-        : look.label;
-      this.setFieldValue(shown.length > 34 ? `${shown.slice(0, 32)}…` : shown, 'LABEL');
-      this.setTooltip(
-        info
-          ? `${this.text_} = ${JSON.stringify(info.value)} (from ${info.layers?.join(', ') || 'text'})`
-          : this.tip_ || this.text_,
-      );
-    },
-    /** A bad template turns the pill red with the reason (checked by the hub as you edit). */
-    setProblem_(problem) {
-      this.problem_ = problem || '';
-      if (problem) {
-        this.setColour(pillColour('bad'));
-        this.setWarningText?.(problem);
-      } else {
-        this.setColour(pillColour(window.pbPills.look(this.text_).family));
-        this.setWarningText?.(null);
-      }
-    },
-    setPill_(t) {
-      this.text_ = t;
-      // A slot stays a slot while its text is the slot's (edited into something else, it is not).
-      if (this.slot_ && this.slot_.text !== t) this.slot_ = undefined;
-      if (this.slot_) {
-        this.drawSlot_();
-        return;
-      }
-      const look = window.pbPills.look(t);
-      this.kind_ = look.family === 'grey' ? 'text' : look.family;
-      this.setColour(pillColour(look.family));
-      // Where the value comes from and whether it can change (the value-style dictionary).
-      this.style_ = this.hint_ ?? window.pbPills.styleOf(t);
-      const st = window.pbPills.STYLES[this.style_] ?? window.pbPills.STYLES.normal;
-      this.setFieldValue(st.glyph ? `${st.glyph} ${look.label}` : look.label, 'LABEL');
-      this.applyStyle_();
-      const changes = window.pbPills.changes(look.parts);
-      this.tip_ =
-        look.family === 'grey'
-          ? `Plain text: ${t} (click to edit, or make it a variable)`
-          : `${t}${changes.length ? `\nChanged from the standard lookup: ${changes.join('; ')}` : ''} (click to edit)`;
-      if (this.style_ !== 'normal') this.tip_ = `${st.label}: ${st.help}\n${this.tip_}`;
-      this.setTooltip(this.tip_);
-      if (window.pbRef?.hasReference(t)) window.pbCheckPill?.(this);
-      else if (this.problem_) this.setProblem_('');
-    },
-  };
-  /** The template text of a slot block (a pill or a wrapper around one). */
-  const textOf = (b) => pillTextOf(b);
 
   // ---- query blocks ----
   // A query is built from blocks: operands, AND/OR groups (a nested block is a group, so no
@@ -2791,7 +2535,6 @@ window.pbBlocks = (() => {
     placeLoose,
     watchRoot,
     fromModel: toBlockly,
-    foldOrUnfold,
     save,
     toModel,
     getData,
@@ -2805,8 +2548,6 @@ window.pbBlocks = (() => {
     queryToBlocks,
     blocksToQuery,
     formatQuery,
-    pillKind,
-    pillTextOf: textOf,
     setFails,
     setTrueWhen,
     TRUE_WHEN,
