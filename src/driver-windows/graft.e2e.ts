@@ -7,6 +7,8 @@ import { test } from 'node:test';
 import { chromium } from '@playwright/test';
 import { detectBrowsers } from '../config/index.ts';
 import { query, Snapshot } from '../snapshot/index.ts';
+// The grammar, which reads the description the page is asked for by.
+import '../steps/index.ts';
 import { RecordedUiaBackend } from './backend.ts';
 import { WindowsDriver } from './driver.ts';
 import type { UiaNode } from './uia.ts';

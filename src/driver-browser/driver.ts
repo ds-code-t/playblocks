@@ -14,6 +14,7 @@ import {
 import { mayRun, PbError, type Reach } from '../registry/index.ts';
 import { exposeClosedRoots } from './closed.ts';
 import { backendOf, documentOf, framePrefix, iframeOf, processOf, publishRefs, refOf } from './refs.ts';
+import { engineIn, withEngines, type WorldEngine } from './engines.ts';
 import { handOver } from './held.ts';
 import { type Image, decodePng } from '../select/index.ts';
 import { type DrawnParts, drawnPartsOf } from './frame.ts';
@@ -648,24 +649,25 @@ export class BrowserDriver implements Driver {
   }
 
   /**
-   * Run a selector chained on the live element of a ref: how many elements it gives, and the frame
-   * the element is in. In one question to the page after a DOMSnapshot capture.
+   * Ask one of PlayBlocks' engines about the live element of a ref: how many elements it gives, and
+   * the frame the element is in. In one question to the page after a DOMSnapshot capture.
    */
-  async chain(ref: string, selector: string): Promise<{ frame: Frame; count: number }> {
+  async ask(ref: string, engine: WorldEngine, body: string): Promise<{ frame: Frame; count: number }> {
     if (this.#refs) {
-      const { frame, selector: held } = await this.#handed(ref);
-      const count = await frame
-        .locator(`${held} >> ${selector}`)
-        .count()
-        .catch((e: Error) => {
-          throw gone(ref, e.message.split('\n')[0]);
-        });
+      const { frame, selector } = await this.#handed(ref);
+      const count = await withEngines(frame, [engine], () =>
+        frame.locator(`${selector} >> ${engineIn(engine, frame)}=${body}`).count(),
+      ).catch((e: Error) => {
+        throw gone(ref, e.message.split('\n')[0]);
+      });
       return { frame, count };
     }
     const h = await this.handle(ref);
     try {
       const frame = await h.ownerFrame();
-      return { frame: frame ?? this.page.mainFrame(), count: frame ? (await h.$$(selector)).length : 0 };
+      if (!frame) return { frame: this.page.mainFrame(), count: 0 };
+      const found = await withEngines(frame, [engine], () => h.$$(`${engineIn(engine, frame)}=${body}`));
+      return { frame, count: found.length };
     } finally {
       await h.dispose().catch(() => {});
     }

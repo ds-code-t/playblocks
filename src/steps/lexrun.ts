@@ -4,9 +4,23 @@
 // read from the frame, so nothing runs in the page. A state is what a person sees of the element
 // (`seen.ts`), the same reader a check uses.
 import { customCategory, type Description, getCategory, nearPixels, slotOf } from '../element-types/index.ts';
-import type { Adapter, Value } from '../lexicon/index.ts';
-import { byIdFrom, query, type Snapshot, type SNode, thingQuery } from '../snapshot/index.ts';
+import {
+  type Adapter,
+  DataNode,
+  DEFAULT_MODIFIER,
+  Evaluator,
+  type Value,
+  withData,
+} from '../lexicon/index.ts';
+import { recordEvent } from '../records/index.ts';
+import { PbError } from '../registry/index.ts';
+import { parseQuery } from '../select/index.ts';
+import { currentSettings } from '../settings/index.ts';
+import { byIdFrom, type Query, query, type Snapshot, type SNode, thingQuery } from '../snapshot/index.ts';
 import { hasReference, lazyValue, resolve } from '../template/index.ts';
+import { profilesInForce } from './core.ts';
+import type { DriverHost, Finder } from './finder.ts';
+import { said, type StepAction } from './grammar.ts';
 import { seenOf } from './seen.ts';
 
 /** An element of the page, as the frame it was found in has it. */
@@ -89,7 +103,7 @@ function headerAbove(h: SNode, c: SNode): boolean {
 const CONTROL =
   'input:not([type=hidden]), textarea, select, [role=checkbox], [role=switch], [role=radio], [role=combobox], [role=textbox], [contenteditable=""], [contenteditable=true]';
 
-export function pageAdapter(deps: PageDeps): Adapter<PageNode> {
+function pageAdapter(deps: PageDeps): Adapter<PageNode> {
   const shown = (n: PageNode) => seenOf(n.snap, n.node).text;
   const typed = (n: PageNode) => {
     const seen = seenOf(n.snap, n.node);
@@ -276,5 +290,85 @@ export function pageAdapter(deps: PageDeps): Adapter<PageNode> {
       const n = await deps.it?.();
       return n ? [n] : undefined;
     },
+  };
+}
+
+/** When each evaluator warning was last logged. */
+const warnedAt = new Map<string, number>();
+
+/**
+ * The lexicon's evaluator over what a finder finds, on a page and a desktop alike: `on` gives the
+ * finder for a description (the page it is on), `it` what the phrase before found.
+ */
+export function stepEvaluator(
+  on: (d: Description) => Promise<{ find: Finder; host: DriverHost }>,
+  it: () => Promise<PageNode | undefined>,
+): Evaluator<PageNode | DataNode> {
+  const adapter = pageAdapter({
+    async find(d, within) {
+      const { find, host } = await on(d);
+      if (within) {
+        const q: Query = { op: 'within', scope: parseQuery(`ref=${within.node.ref}`), inner: thingQuery(d) };
+        return (await find.matchAll(within.snap, q)).map((node) => ({ snap: within.snap, node }));
+      }
+      const snap = await host.snap();
+      return (await find.matchAll(snap, find.words(d))).map((node) => ({ snap, node }));
+    },
+    it,
+  });
+  const set = currentSettings();
+  // Data elements answer beside the page's: a query can mix them.
+  return new Evaluator(withData(adapter), {
+    emptyEvery: set.emptyEvery ?? 'fail',
+    modifier: set.comparison ?? DEFAULT_MODIFIER,
+    profiles: profilesInForce(),
+    warn: (msg) => {
+      // A step retried while it waits asks the same again: each warning is logged once a while.
+      const now = Date.now();
+      if ((warnedAt.get(msg) ?? 0) > now - 10_000) return;
+      warnedAt.set(msg, now);
+      if (warnedAt.size > 500) warnedAt.clear();
+      recordEvent({ type: 'log', level: 'warn', msg });
+    },
+  });
+}
+
+/**
+ * A check in the grammar's words, asked again until it holds or the time is up: the elements it found
+ * holding, or its failure.
+ */
+export async function lexCheck(
+  a: StepAction,
+  ev: Evaluator<PageNode | DataNode>,
+  end: number,
+): Promise<{ found: PageNode[]; failed?: PbError }> {
+  const { subject, claim } = a.lex!.check!;
+  let r = await ev.check(subject, claim);
+  while (!r.pass && Date.now() < end) {
+    await new Promise((ok) => setTimeout(ok, 200));
+    r = await ev.check(subject, claim);
+  }
+  recordEvent({ type: 'condition', text: said(a), holds: r.pass });
+  if (r.pass)
+    return {
+      found: r.held.flatMap((x) =>
+        'node' in x && !(x.node instanceof DataNode) ? [x.node as PageNode] : [],
+      ),
+    };
+  const none = r.empty === 'fail';
+  return {
+    found: [],
+    failed: new PbError(
+      'E_ASSERT',
+      none
+        ? `${said(a)}: nothing was found, and every needs at least one`
+        : `${said(a)}: it holds for ${r.passed} of ${r.members}`,
+      none
+        ? {
+            possibleCause:
+              'this may be because the set is empty; the emptyEvery setting can lower this, or "any" allows none',
+          }
+        : undefined,
+    ),
   };
 }

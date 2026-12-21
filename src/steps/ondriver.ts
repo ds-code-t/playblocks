@@ -11,13 +11,13 @@ import { applyOverrides, query, Snapshot, thingQuery } from '../snapshot/index.t
 import { recordEvent } from '../records/index.ts';
 import { data } from '../data/index.ts';
 import { references } from '../template/index.ts';
-import { currentSettings } from '../settings/index.ts';
 import { describeOperand } from './bind.ts';
 import { withThresholds } from './capture.ts';
 import { driverSurface } from './driveradapter.ts';
 import { type DoKit, doerOf } from './doers.ts';
 import { type DriverHost, type DriverState, finder, saidOf, tabNamed, within } from './finder.ts';
-import { isCheck, parseSentence, said, type StepAction, underTheHood, word } from './grammar.ts';
+import { lexCheck, stepEvaluator } from './lexrun.ts';
+import { isCheck, parseSentence, type StepAction, underTheHood, word } from './grammar.ts';
 import { holds, type Kept, type LoopSide, runPlan } from './loop.ts';
 import type { IfItFails } from './modes.ts';
 import { warnIfDistrusted } from './profiles.ts';
@@ -137,6 +137,17 @@ async function onDriver(
   const key = (k: string) => {
     return surface.input(undefined, { keys: k });
   };
+  /** The lexicon's evaluator over what this session's finder finds. */
+  const evaluator = () =>
+    stepEvaluator(
+      async () => ({ find, host: h }),
+      async () => {
+        if (!st.prev) return undefined;
+        const snap = await h.snap();
+        const [node] = await matchAll(snap, st.prev);
+        return node && { snap, node };
+      },
+    );
   /** A phrase of the driver's own: a doer, or one the driver does its own way. */
   const phrase = async (a: StepAction): Promise<unknown> => {
     // Named under the hood: allowed in human mode, and noted in the run log.
@@ -149,8 +160,14 @@ async function onDriver(
     // browser runner's.
     if (a.net || a.clock || a.passkey || a.browserOp || a.download || a.kept)
       throw new PbError('E_UNSUPPORTED', `"${a.word}" steps run only in a browser`);
-    // A count check in the grammar's words, on the snapshot.
-    if (a.lex?.check && isCheck(a) && (await lexCount(a))) {
+    // A check in the grammar's words (a value, a count, one thing against another), on the frame.
+    if (a.lex?.check && isCheck(a)) {
+      const r = await lexCheck(a, evaluator(), Date.now() + timeout);
+      if (r.failed) {
+        if (kit.failSoftly(a, r.failed)) return false;
+        throw r.failed;
+      }
+      if (r.found.length) find.them(r.found.map((n) => n.node));
       done.push(a.word);
       return undefined;
     }
@@ -184,6 +201,7 @@ async function onDriver(
     },
     async check(cond, c) {
       st = c;
+      if (cond.lex?.check) return !(await lexCheck(cond, evaluator(), 0)).failed;
       try {
         await doerOf({ ...cond, word: word('ensure') })!(
           { ...cond, word: word('ensure') },
@@ -392,28 +410,6 @@ async function onDriver(
         throw new PbError('E_UNSUPPORTED', `"${a.word}" steps run only in tests (pb())`);
       default:
         throw new PbError('E_UNSUPPORTED', `"${a.word}" steps run only in a browser`);
-    }
-  }
-
-  /**
-   * A count check in the locked grammar on a driver (the Rows count is checked here): true when it
-   * was one and held, false when it is not a count check.
-   */
-  async function lexCount(a: StepAction): Promise<boolean> {
-    const c = a.lex!.check!;
-    if (c.subject.kind !== 'thing' || c.subject.vtype !== 'count' || c.claim.kind !== 'couple') return false;
-    const { compareValues } = await import('../lexicon/index.ts');
-    const d = describeOperand({ ...c.subject, vtype: undefined, countAfter: undefined });
-    if (!d) throw new PbError('E_UNSUPPORTED', `"${said(a)}" runs in a test`);
-    const described = thingQuery(d);
-    const want = c.claim.object.kind === 'value' ? Number(c.claim.object.text) : Number.NaN;
-    const end = Date.now() + (opts.timeout ?? currentSettings().waitTime ?? 5000);
-    for (;;) {
-      const n = query(await h.snap(), described, { mode }).length;
-      const holds = compareValues(c.claim.is ? 'is' : c.claim.word, n, want) !== !!c.claim.not;
-      if (holds) return true;
-      if (Date.now() > end) throw new PbError('E_ASSERT', `${said(a)}: there are ${n}`);
-      await sleep(200);
     }
   }
 

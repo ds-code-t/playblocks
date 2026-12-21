@@ -42,3 +42,28 @@ test('steps act on and check what is inside a closed shadow root, a frame in it 
     [0, 0],
   );
 });
+
+test('steps run on a page of a browser reached over DevTools, which Playwright gives no engine to', async (t) => {
+  const port = 9300 + Math.floor(Math.random() * 500);
+  const ch = detectBrowsers()[0];
+  const app = await chromium.launch({
+    channel: ch && ch.channel !== 'chromium' ? ch.channel : undefined,
+    args: [`--remote-debugging-port=${port}`, '--remote-debugging-address=127.0.0.1'],
+  });
+  t.after(() => app.close());
+  const own = await app.newPage();
+  await own.setContent(
+    '<label>Name <input></label><button onclick="o.textContent = `Hello ${document.querySelector(\'input\').value}`">Greet</button><p id="o"></p>',
+  );
+  const over = await chromium.connectOverCDP(`http://127.0.0.1:${port}`);
+  t.after(() => over.close());
+  const page = over.contexts()[0].pages()[0];
+  await runSentence(page, 'enter "Ada" into the "Name" Textbox', { timeout: 3000 });
+  await runSentence(page, 'click the "Greet" Button, then ensure the "Hello Ada" Text is visible', {
+    timeout: 3000,
+  });
+  // A browser Playwright starts keeps the engines it was given.
+  const other = await app.newPage();
+  await other.setContent('<button onclick="this.remove()">Go</button>');
+  await runSentence(other, 'click the "Go" Button, then ensure the "Go" Button is hidden', { timeout: 3000 });
+});

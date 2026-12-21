@@ -4,7 +4,7 @@
 // there, else the trusted list in its order. Nothing is written into the page. Text drawn on a canvas,
 // which only the frame holds, is a stand-in that acts where it is drawn (`canvasfind.ts`).
 import type { Frame, Locator, Page } from '@playwright/test';
-import type { BrowserDriver } from '../driver-browser/index.ts';
+import { type BrowserDriver, engineIn } from '../driver-browser/index.ts';
 import { PbError } from '../registry/index.ts';
 import { currentSettings } from '../settings/index.ts';
 import {
@@ -17,6 +17,7 @@ import {
   type SNode,
 } from '../snapshot/index.ts';
 import { pageFrame } from './capture.ts';
+import { pinEngine } from './pagequery.ts';
 import { standInFor } from './canvasfind.ts';
 import { type DriverHost, type Finder, type FinderOptions, finder, trusted } from './finder.ts';
 import { trustedKeys } from './profiles.ts';
@@ -66,10 +67,13 @@ let pinSeq = 0;
 function pinSetter(id: string): string {
   const set = currentSettings().identity as Partial<{ rows: number; spots: number }> | undefined;
   const lim = { rows: set?.rows ?? 3000, spots: set?.spots ?? 60 };
-  return `pb=${JSON.stringify({ pinSet: id, cfg: { order: trustedKeys(IDENTITY_KEYS), groupMax: lim.rows, spotMax: lim.spots } })}`;
+  return JSON.stringify({
+    pinSet: id,
+    cfg: { order: trustedKeys(IDENTITY_KEYS), groupMax: lim.rows, spotMax: lim.spots },
+  });
 }
 
-const PIN_RE = /pb=\{"pin":"(p\d+)"\}/;
+const PIN_RE = /\{"pin":"(p\d+)"\}/;
 
 /** The held node behind a locator made here, or undefined for any other. */
 function heldOf(l: Locator): Held | undefined {
@@ -89,7 +93,7 @@ export async function hold(page: Page, snap: Snapshot, driver: BrowserDriver, n:
   if (standIn) return standIn;
   // The pin is set on the element itself, in its own frame; the identity check gives it back.
   const id = `p${++pinSeq}`;
-  const { frame, count } = await driver.chain(n.ref, pinSetter(id));
+  const { frame, count } = await driver.ask(n.ref, pinEngine(), pinSetter(id));
   if (!count)
     throw new PbError('E_STALE_REF', `${n.ref} is gone`, {
       possibleCause: 'the page may have changed since it was found (it is found again on the next step)',
@@ -102,7 +106,7 @@ export async function hold(page: Page, snap: Snapshot, driver: BrowserDriver, n:
   });
   // Held pins are kept for a run's worth of steps, not for ever.
   if (HELD.size > 5000) HELD.delete(HELD.keys().next().value!);
-  return frame.locator(`pb=${JSON.stringify({ pin: id })}`);
+  return frame.locator(`${engineIn(pinEngine(), frame)}=${JSON.stringify({ pin: id })}`);
 }
 
 /**
@@ -136,7 +140,7 @@ export async function retake(l: Locator, drop?: Locator): Promise<void> {
   const h = m ? HELD.get(m[1]) : undefined;
   if (!h) return;
   const found = await (drop ?? h.frame)
-    .locator(`pb=${JSON.stringify({ pinRetake: m![1] })}`)
+    .locator(`${engineIn(pinEngine(), h.frame)}=${JSON.stringify({ pinRetake: m![1] })}`)
     .count()
     .catch(() => 0);
   if (!found) return;

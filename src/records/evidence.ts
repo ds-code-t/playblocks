@@ -480,7 +480,11 @@ export function writeEvidence(inp: EvidenceInput, tpl: Templates, history?: Hist
   }
   const vline = visualLine(shots);
   const line = failed
-    ? `FAIL at step ${failStep?.st ?? '?'}/${nSteps}${failEntry ? ` (e${failEntry.id})` : ''}: ${(failStep?.msg ?? '').slice(0, 80)}${failEntry ? `: ${failEntry.msg.slice(0, 100)}` : ''}`
+    ? [
+        `FAIL ${failStep ? `at step ${failStep.st ?? '?'}/${nSteps}` : `outside its ${nSteps} steps`}${failEntry ? ` (e${failEntry.id})` : ''}`,
+        ...(failStep ? [String(failStep.msg ?? '').slice(0, 80)] : []),
+        ...(failEntry ? [failEntry.msg.slice(0, 100)] : []),
+      ].join(': ')
     : `${inp.status.toUpperCase()} ${nSteps} steps`;
   const more = [
     ...(failEntry ? [`log.get ${inp.ptr}/e${failEntry.id} around=3`] : []),

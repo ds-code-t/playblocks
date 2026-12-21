@@ -57,7 +57,7 @@ test('a sample suite produces records; a record reruns at the same commit', asyn
     'playwright.config.ts':
       "import { defineConfig } from 'playblocks';\nexport default defineConfig({ workers: 1 });\n",
     'shop.spec.ts': `import { readFileSync } from 'node:fs';
-import { test, expect, step, entity, log, resolve } from 'playblocks';
+import { test, expect, pb, step, entity, log, resolve } from 'playblocks';
 
 test('checkout', async ({ page }) => {
   await step('open cart', async () => {
@@ -81,6 +81,11 @@ test('uses a secret', async () => {
   log('typing ' + pw);
   expect(pw).toBe('${SECRET}');
 });
+
+test('a line that is refused', async ({ page }) => {
+  await page.setContent('<button>Pay</button>');
+  await pb('clik the "Pay" Button', { page });
+});
 `,
     'package.json': '{ "type": "module" }\n',
   });
@@ -90,10 +95,10 @@ test('uses a secret', async () => {
   writeFileSync(join(dir, 'value.txt'), 'changed\n'); // uncommitted, untracked
 
   const env = { ...process.env, PLAYBLOCKS_SECRET_PASSWORD: SECRET };
-  await assert.rejects(runTests(dir, {}, env), /1 failed, 2 passed/);
+  await assert.rejects(runTests(dir, {}, env), /2 failed, 2 passed/);
 
   const list = await cli(dir, 'records', 'list');
-  assert.equal(list.items?.length, 3);
+  assert.equal(list.items?.length, 4);
   const checkout = (list.items as { id: string; title: string; ok: boolean }[]).find(
     (r) => r.title === 'checkout',
   )!;
@@ -106,6 +111,13 @@ test('uses a secret', async () => {
     o.steps.find((s) => s.startsWith('ok pay')),
   ]);
   assert.deepEqual(o.entities, ['account=ACC-1001 @ open cart']);
+
+  // A refused line is a failed step with its own words and why it was refused.
+  const refusedLine = (list.items as { id: string; title: string }[]).find(
+    (r) => r.title === 'a line that is refused',
+  )!;
+  const refusedAt = (await cli(dir, 'records', 'open', refusedLine.id)).items![0] as { steps: string[] };
+  assert.match(refusedAt.steps.join('\n'), /clik the "Pay" Button/);
 
   const ents = await cli(dir, 'records', 'entities', 'case');
   assert.deepEqual(
@@ -139,7 +151,7 @@ test('uses a secret', async () => {
   assert.match(crec.steps[0].id, /^shop\.spec\.ts:5:[0-9a-f]{12}$/);
   const launch = JSON.parse(readFileSync(join(results, checkout.id.split('/')[0], 'launch.json'), 'utf8'));
   assert.equal(launch.git.dirty, true);
-  assert.equal(launch.counts.failed, 1);
+  assert.equal(launch.counts.failed, 2);
 
   const exp = await cli(dir, 'records', 'export', checkout.id);
   assert.ok(exp.ok, JSON.stringify(exp.err));

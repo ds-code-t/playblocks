@@ -8,6 +8,12 @@ On Chromium, `snapshot()` reads DevTools' DOMSnapshot from outside the page (`do
 
 `fixtures/reader.html` is the reader's kept page: `fixtures/reader.reply.json` is DevTools' reply for it and `fixtures/reader.markup.html` the markup written from that reply; `domsnap.test.ts` checks they still agree, byte for byte (`node scripts/reader-fixture.ts` makes them again).
 
+## From a ref to its live element
+
+A ref names its element by DevTools' backend id; Playwright takes a locator or a handle. `held.ts` hands the one to the other from outside the page: DevTools finds the world Playwright runs selector engines in (isolated: the page's scripts see neither it nor what it holds), resolves the backend id there and puts the element in a small store under a key, and the engine `pb-held` gives it back by that key. The page's own world is never entered. An element in a closed shadow root, in a sandboxed frame or in a frame of another process is reached the same way. Input by ref (`act`, `drag`, `reveal`) goes through a locator made so, and `ask(ref, engine, body)` puts a question to another engine about that element (a step's pin, `src/steps/pagefind.ts`). A ref that cannot be reached says why, in the browser's words (`gone`).
+
+`engines.ts` is where every selector engine of PlayBlocks is made (`worldEngine`). An engine's source runs in every world Playwright uses, the page's own too, so it does nothing until it is asked. Playwright gives engines only to the contexts it makes itself: a browser reached over DevTools (a desktop app's pages, a Chrome that was already open) gets them registered once more under names of its own when a question finds them unknown (`withEngines`), so a selector is written with `engineIn(engine, frame)`, never with a fixed name.
+
 ## Pictures
 
 The module is the one pixel source for a browser page, a shared utility (`docs/reference/shared-utilities.md`).

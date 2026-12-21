@@ -4,7 +4,8 @@
 // selector. The page's own world is never entered, so nothing of it is left on its window, and an
 // element inside a closed shadow root or a sandboxed frame is reached the same way.
 import { randomBytes } from 'node:crypto';
-import { type CDPSession, type Frame, type Page, selectors } from '@playwright/test';
+import type { CDPSession, Frame, Page } from '@playwright/test';
+import { engineIn, withEngines, worldEngine } from './engines.ts';
 import { outside } from './session.ts';
 
 /** The engine's store on its world's global object: a name of this process's own. */
@@ -16,20 +17,17 @@ const KEEP = 200;
  * The engine. Playwright evaluates its source in every world it runs in, the page's own included, so
  * it does nothing until it is asked: `ready` makes the store, and only the isolated world is asked.
  */
-const ENGINE = `(() => {
+const HELD = worldEngine(
+  'pb-held',
+  `(() => {
   const all = (body) => {
     if (body === 'ready') { globalThis[${JSON.stringify(STORE)}] ??= new Map(); return []; }
     const el = globalThis[${JSON.stringify(STORE)}]?.get(body);
     return el?.isConnected ? [el] : [];
   };
   return { queryAll: (root, body) => all(body), query: (root, body) => all(body)[0] || null };
-})()`;
-
-// Once for the process, before any browser context is made.
-const registered = selectors.register('pb-held', ENGINE, { contentScript: true }).catch((e: Error) => {
-  if (!/already registered/i.test(e.message)) throw e;
-});
-registered.catch(() => {});
+})()`,
+);
 
 /** The script worlds of a page's process (or a frame's own), as DevTools tells them. */
 interface Worlds {
@@ -101,6 +99,10 @@ async function storeOf(w: Worlds, frameId: string): Promise<number | undefined> 
   return at;
 }
 
+/** What the engine gives in a frame. */
+const count = (f: Frame, body: string): Promise<number> =>
+  withEngines(f, [HELD], () => f.locator(`${engineIn(HELD, f)}=${body}`).count());
+
 let seq = 0;
 
 /**
@@ -115,7 +117,6 @@ export async function handOver(
   backend: number,
   iframe?: number,
 ): Promise<{ frame: Frame; selector: string } | undefined> {
-  await registered;
   const w = (own === page.mainFrame() ? undefined : await worldsOf(own)) ?? (await worldsOf(page));
   if (!w) return undefined;
   const { cdp } = w;
@@ -135,14 +136,9 @@ export async function handOver(
   let at = id === undefined ? undefined : await storeOf(w, id);
   if (at === undefined) {
     // The first element of this document: the engine is asked once, so its world is there.
-    await Promise.all(
-      frames.map((f) =>
-        f
-          .locator('pb-held=ready')
-          .count()
-          .catch(() => 0),
-      ),
-    );
+    const asked = await Promise.allSettled(frames.map((f) => count(f, 'ready')));
+    const why = asked.find((x) => x.status === 'rejected');
+    if (why && asked.every((x) => x.status === 'rejected')) throw why.reason;
     if (iframe === undefined) w.top = await topOf(cdp);
     id = await frameId();
     at = id === undefined ? undefined : await storeOf(w, id);
@@ -164,16 +160,8 @@ export async function handOver(
   });
   void cdp.send('Runtime.releaseObject', { objectId: object.objectId }).catch(() => {});
   if (put.result.value !== true) return undefined;
-  const selector = `pb-held=${key}`;
-  if (frames.length === 1) return { frame: frames[0], selector };
-  const counts = await Promise.all(
-    frames.map((f) =>
-      f
-        .locator(selector)
-        .count()
-        .catch(() => 0),
-    ),
-  );
-  const i = counts.findIndex((n) => n > 0);
-  return i < 0 ? undefined : { frame: frames[i], selector };
+  const counts =
+    frames.length === 1 ? [1] : await Promise.all(frames.map((f) => count(f, key).catch(() => 0)));
+  const frame = frames[counts.findIndex((n) => n > 0)];
+  return frame && { frame, selector: `${engineIn(HELD, frame)}=${key}` };
 }

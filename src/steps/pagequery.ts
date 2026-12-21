@@ -7,7 +7,8 @@
 // on the wrong element. After a step on it, "pinRetake" takes its keys again where it is now
 // (chained on where it was dropped, it looks there too). Held in each frame's isolated world, never
 // written into the page.
-import { type Locator, type Page, selectors } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
+import { type WorldEngine, worldEngine } from '../driver-browser/index.ts';
 import { PbError } from '../registry/index.ts';
 import {
   CONTAINER_SEL,
@@ -148,15 +149,15 @@ function engineSource(): string {
 })()`;
 }
 
-let registered: Promise<void> | undefined;
+/** The pb= engine, made the first time it is asked for: once per process, before a browser context is. */
+export const pinEngine = (): WorldEngine => {
+  pins ??= worldEngine('pb', engineSource());
+  return pins;
+};
+let pins: WorldEngine | undefined;
 
-/** Register the pb= engine once per process (it applies to browser contexts created afterwards). */
-export function registerEngine(): Promise<void> {
-  registered ??= selectors.register('pb', engineSource(), { contentScript: true }).catch((e: Error) => {
-    if (!/already registered/i.test(e.message)) throw e;
-  });
-  return registered;
-}
+/** Make the pb= engine now, for the browser contexts made after it. */
+export const registerEngine = (): Promise<void> => pinEngine().made;
 
 // ---------- picture operands on a live page ----------
 

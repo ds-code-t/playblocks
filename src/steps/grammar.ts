@@ -27,7 +27,7 @@ declare const grammarWord: unique symbol;
 
 /**
  * What an action of the plan is, by the grammar's own name: the key of the word that made it (a
- * verb such as `double-click`, `ensure` or `verify` for a check, `if`, `in` for a context), or,
+ * verb such as `double-click`, `ensure` for a check whatever its mode word, `if`, `in` for a context), or,
  * where no word opens it, the template that did (`else`, `repeat`, `opener.hood`,
  * `step.whenever`, `step.define`), or `group`, the one name the plan adds: actions run as one (what
  * parentheses, a mode word with a colon or an opener cover). The runner has no names of its own.

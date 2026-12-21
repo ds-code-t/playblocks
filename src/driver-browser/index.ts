@@ -1,5 +1,6 @@
 // Playwright browser driver behind the driver interface.
 export { BrowserDriver } from './driver.ts';
+export { engineIn, type WorldEngine, worldEngine } from './engines.ts';
 export { giveGesture } from './gesture.ts';
 export { openCopy } from './copy.ts';
 export {

@@ -107,7 +107,7 @@ import {
   referenceRoots,
 } from '../template/index.ts';
 import { causeLine, possibleCauses } from './causes.ts';
-import { registerEngine } from './pagequery.ts';
+import { pinEngine, registerEngine } from './pagequery.ts';
 import { hold, isHeld, nodeNow, pageFinder, retake } from './pagefind.ts';
 import { packAttrs, packPrefixes } from './packs.ts';
 import { ensureProfile, loadProfileBlocks, profileSections, warnIfDistrusted } from './profiles.ts';
@@ -176,7 +176,7 @@ import {
   switchApp,
   unfocusApps,
 } from './apps.ts';
-import { type BrowserDriver, shot, windowOf } from '../driver-browser/index.ts';
+import { type BrowserDriver, engineIn, shot, windowOf } from '../driver-browser/index.ts';
 import type { DriverHost, DriverState } from './finder.ts';
 import { phraseOnDriver } from './ondriver.ts';
 import { holds, type LoopSide, runPlan } from './loop.ts';
@@ -204,6 +204,7 @@ import {
   isGesture,
   listOf,
   movesOnPage,
+  type Plan,
   parseSentence,
   readClaim,
   typesText,
@@ -221,19 +222,16 @@ import {
   convert,
   coreOverrides,
   DataNode,
-  DEFAULT_MODIFIER,
   type Operand as LexOperand,
   type Thing as LexThing,
-  Evaluator,
   compareStated,
   BLANKS,
   useBlanks,
   useLocale,
   useProfilesInForce,
-  withData,
 } from '../lexicon/index.ts';
 import { local as localPath } from '../paths/index.ts';
-import { type PageNode, pageAdapter } from './lexrun.ts';
+import { lexCheck, type PageNode, stepEvaluator } from './lexrun.ts';
 import { findNamedLocator, nameLocator } from './named.ts';
 import { isMany } from './tally.ts';
 
@@ -2123,8 +2121,7 @@ async function applyContexts(list: NonNullable<StepAction['contexts']>, ctx: Run
     : { op: 'or', args: areas.map((x) => (typeof x.q === 'string' ? parseQuery(x.q) : x.q)) };
 }
 
-/** An inline if's condition: a value by its rule, or a check that passes or fails at once. */
-/** A check run by its doer on this page (`checks.ts`), as `ensure` or `verify` runs it. */
+/** A check run by its doer on this page (`checks.ts`), as a step that is a check runs it. */
 function checked(a: StepAction, ctx: RunCtx): Promise<unknown> {
   return doerOf(a)!(a, kitOf(ctx));
 }
@@ -2535,37 +2532,12 @@ function resolveTimes(t: string): unknown {
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-/** The page adapter for the lexicon's evaluator, over this phrase's context. */
-function lexEvaluator(ctx: RunCtx): Evaluator<PageNode | import('../lexicon/index.ts').DataNode> {
-  const adapter = pageAdapter({
-    async find(d, within) {
-      const { find, host } = await finderFor(ctx, d);
-      if (within) {
-        const q: Query = { op: 'within', scope: parseQuery(`ref=${within.node.ref}`), inner: thingQuery(d) };
-        return (await find.matchAll(within.snap, q)).map((node) => ({ snap: within.snap, node }));
-      }
-      const snap = await host.snap();
-      return (await find.matchAll(snap, find.words(d))).map((node) => ({ snap, node }));
-    },
-    it: async () => (ctx.prev ? nodeNow(ctx.prev) : undefined),
-  });
-  // Data elements answer beside the page's: a query can mix them.
-  return new Evaluator(withData(adapter), {
-    emptyEvery: currentSettings().emptyEvery ?? 'fail',
-    modifier: currentSettings().comparison ?? DEFAULT_MODIFIER,
-    profiles: profilesInForce(),
-    warn: (msg) => {
-      // A step retried while it waits asks the same again: each warning is logged once a while.
-      const now = Date.now();
-      if ((warnedAt.get(msg) ?? 0) > now - 10_000) return;
-      warnedAt.set(msg, now);
-      if (warnedAt.size > 500) warnedAt.clear();
-      recordEvent({ type: 'log', level: 'warn', msg });
-    },
-  });
-}
-/** When each evaluator warning was last logged. */
-const warnedAt = new Map<string, number>();
+/** The lexicon's evaluator over this phrase's context. */
+const lexEvaluator = (ctx: RunCtx) =>
+  stepEvaluator(
+    (d) => finderFor(ctx, d),
+    async () => (ctx.prev ? nodeNow(ctx.prev) : undefined),
+  );
 
 // A profile's own value types apply where it is in force.
 useProfilesInForce(() => {
@@ -2745,37 +2717,15 @@ async function runLex(a: StepAction, ctx: RunCtx): Promise<unknown> {
   const ev = lexEvaluator(ctx);
   const end = Date.now() + (ctx.timeout ?? currentSettings().waitTime ?? 5000);
   if (isCheck(a) && lx.check) {
-    let r = await ev.check(lx.check.subject, lx.check.claim);
-    while (!r.pass && Date.now() < end) {
-      await sleep(200);
-      r = await ev.check(lx.check.subject, lx.check.claim);
-    }
-    recordEvent({ type: 'condition', text: said(a), holds: r.pass });
-    if (r.pass) {
-      // What it found holding is `it` and `them` for the phrase after.
-      const found = r.held.flatMap((x) =>
-        'node' in x && !(x.node instanceof DataNode) ? [x.node as PageNode] : [],
-      );
-      if (found.length) setThem(ctx, await Promise.all(found.map((n) => holdFound(ctx, n))));
-      return true;
-    }
-    const err = new PbError(
-      'E_ASSERT',
-      r.empty === 'fail'
-        ? `${said(a)}: nothing was found, and every needs at least one`
-        : `${said(a)}: it holds for ${r.passed} of ${r.members}`,
-      r.empty === 'fail'
-        ? {
-            possibleCause:
-              'this may be because the set is empty; the emptyEvery setting can lower this, or "any" allows none',
-          }
-        : undefined,
-    );
-    if (a.ifItFails === 'soft') {
-      softFail(err);
+    const r = await lexCheck(a, ev, end);
+    if (r.failed) {
+      if (a.ifItFails !== 'soft') throw r.failed;
+      softFail(r.failed);
       return false;
     }
-    throw err;
+    // What it found holding is `it` and `them` for the phrase after.
+    if (r.found.length) setThem(ctx, await Promise.all(r.found.map((n) => holdFound(ctx, n))));
+    return true;
   }
   if (a.word === 'drag' && lx.to) return runLexDrag(a, ctx, ev, end);
   const q = lx.query!;
@@ -4217,7 +4167,9 @@ export async function locateQuery(q: string, opts: { page?: Page; mode?: StepMod
   const { snap, driver } = await pageFrame(page);
   const nodes = query(snap, q, { mode: opts.mode ?? 'human' }).map((m) => snap.node(m.ref));
   const held = await Promise.all(nodes.map((n) => hold(page, snap, driver, n)));
-  return held.length ? held.reduce((x, y) => x.or(y)) : page.locator(`pb=${JSON.stringify({ pin: 'none' })}`);
+  return held.length
+    ? held.reduce((x, y) => x.or(y))
+    : page.locator(`${engineIn(pinEngine(), page.mainFrame())}=${JSON.stringify({ pin: 'none' })}`);
 }
 
 void registerEngine();
@@ -4377,7 +4329,15 @@ export async function pb(
   // may supply verbs or whole phrases. Every other step is read first, and its
   // templates only ever fill values.
   if (/\$[A-Z]/.test(sentence)) await refreshReserved(sentence, currentSettings().liveCache);
-  const plan = readStep(opts.dynamic ? String(resolve(sentence)) : sentence);
+  let plan: Plan;
+  try {
+    plan = readStep(opts.dynamic ? String(resolve(sentence)) : sentence);
+  } catch (e) {
+    // A line that is refused is a step that failed, in the report and the record as any other.
+    return step(sentence, () => {
+      throw e;
+    });
+  }
   // A given line runs nothing; the next ordinary step takes the waiting ones.
   if (plan.actions.length === 1 && plan.actions[0].define) return addFused(plan.actions[0], sentence);
   // A whenever line runs nothing by itself either: it puts its trigger where it is watched.
