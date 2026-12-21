@@ -84,6 +84,11 @@ export class Scope {
    */
   settingsParent?: Scope;
   /**
+   * The test a sealed flow runs in: the flow's values hang from the master block, not from the
+   * test, yet a save `to the test` made inside it reaches the test (`find('test')`).
+   */
+  runsIn?: Scope;
+  /**
    * Every value saved to each top-level name, oldest first: a call or a loop that saves several
    * times loses nothing. A plain read gives the latest.
    */
@@ -250,9 +255,12 @@ export class Scope {
     return new Scope(kind, name, this);
   }
 
-  /** The nearest scope of a kind in the chain. */
+  /** The nearest scope of a kind around this one; inside a sealed flow, the test is the one it runs in. */
   find(kind: ScopeKind): Scope | undefined {
-    for (let s: Scope | undefined = this; s; s = s.parent) if (s.kind === kind) return s;
+    for (let s: Scope | undefined = this; s; s = s.parent) {
+      if (s.kind === kind) return s;
+      if (kind === 'test' && s.runsIn) return s.runsIn;
+    }
     return undefined;
   }
 }

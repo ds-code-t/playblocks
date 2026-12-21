@@ -11,6 +11,7 @@ export {
   flow,
   flowNamed,
   flowNames,
+  flowsIn,
   allFlows,
   parentMap,
   flowPage,

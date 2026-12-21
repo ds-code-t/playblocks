@@ -50,6 +50,11 @@ export const greet = flow(
   },
 );
 
+/** A save made "to the test" inside a flow reaches the test that ran it; the flow's own values stay sealed. */
+export const noteOrder = flow('Note the order', async () => {
+  await pb('save "{{order}}" to the test as "noted"');
+});
+
 /**
  * The run block's toggles: a flow brings its caller's settings by
  * default ("without my settings" leaves them out); "as if nested" passes saved values too.

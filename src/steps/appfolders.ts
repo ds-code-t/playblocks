@@ -8,7 +8,7 @@
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { type Flow, flowNamed, flowNames } from '../data/index.ts';
+import { type Flow, flowsIn } from '../data/index.ts';
 import { PbError, lazyModule } from '../registry/index.ts';
 import { references, registerName } from '../template/index.ts';
 import type * as YAMLTypes from 'yaml';
@@ -67,7 +67,7 @@ function readData(files: string[]): Record<string, unknown> {
   return out;
 }
 
-/** Load an app folder: its typed values and its flows (each flow file imported once). */
+/** Load an app folder: its typed values and the flows its files define (each file imported once). */
 async function loadApp(name: string, cwd = process.cwd()): Promise<LoadedApp | undefined> {
   const had = apps.get(key(name));
   if (had) return had;
@@ -75,9 +75,8 @@ async function loadApp(name: string, cwd = process.cwd()): Promise<LoadedApp | u
   if (!folder) return undefined;
   const flows: Record<string, Flow<unknown>> = {};
   for (const f of folder.flowFiles) {
-    const before = new Set(flowNames());
     await import(pathToFileURL(f).href);
-    for (const n of flowNames()) if (!before.has(n)) flows[key(n)] = flowNamed(n)!;
+    for (const fl of flowsIn(f)) flows[key(fl.flowName)] = fl;
   }
   const app: LoadedApp = { folder, data: readData(folder.dataFiles), flows };
   apps.set(key(name), app);

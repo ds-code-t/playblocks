@@ -8,7 +8,7 @@ import { existsSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync 
 import { isAbsolute, join, resolve as resolvePath } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { runTests } from '../config/index.ts';
-import { allFlows, type Flow, flowNamed, flowNames } from '../data/index.ts';
+import { allFlows, type Flow, flowsIn } from '../data/index.ts';
 import { PbError } from '../registry/index.ts';
 import { testTitlesIn } from './appfolders.ts';
 import { test } from './fixture.ts';
@@ -130,21 +130,21 @@ export async function pathTarget(ref: string, cwd = process.cwd()): Promise<Path
     if (!name) throw new PbError('E_INPUT', `say which test in ${file}: run "${file} > the test's title"`);
     return { kind: 'test', file: relativePosix(cwd, abs), title: name };
   }
-  const before = new Set(flowNames());
   await import(pathToFileURL(abs).href);
+  const mine = flowsIn(abs);
+  const names = mine.map((f) => f.flowName);
   if (name) {
-    const f = flowNamed(name);
+    const f = mine.find((x) => x.flowName === name);
     if (!f)
-      throw new PbError('E_NOT_FOUND', `no flow "${name}" in ${file}`, {
-        candidates: flowNames().slice(0, 20),
-      });
+      throw new PbError('E_NOT_FOUND', `no flow "${name}" in ${file}`, { candidates: names.slice(0, 20) });
     return { kind: 'flow', flow: f };
   }
-  const fresh = flowNames().filter((n) => !before.has(n));
-  if (fresh.length === 1) return { kind: 'flow', flow: flowNamed(fresh[0])! };
-  throw new PbError('E_INPUT', `say which flow in ${file}: run "${file} > Name"`, {
-    candidates: fresh.length ? fresh : flowNames().slice(0, 20),
-  });
+  if (mine.length === 1) return { kind: 'flow', flow: mine[0] };
+  throw new PbError(
+    'E_INPUT',
+    mine.length ? `say which flow in ${file}: run "${file} > Name"` : `${file} defines no flow`,
+    { candidates: names.slice(0, 20) },
+  );
 }
 
 /**

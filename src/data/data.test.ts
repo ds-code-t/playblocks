@@ -73,6 +73,24 @@ test('flows are sealed: defaults, an explicit map, and the caller only through p
   });
 });
 
+test('inside a sealed flow, the test is the one it runs in: a save to the test reaches it', async () => {
+  const note = flow('note', async () => {
+    // The caller's values stay sealed; the test is reached on purpose.
+    assert.equal(data.has('base'), false);
+    currentScope().find('test')!.set('noted', 'yes');
+  });
+  await withScope('test', 't', async () => {
+    data.set('base', 5);
+    await note();
+    assert.equal(data.get('noted'), 'yes');
+  });
+  // Run as if nested, the flow's scope hangs from its caller, so the test is found the plain way.
+  const nested = flow('nested', async () => currentScope().find('test')?.name);
+  await withScope('test', 'u', async () => {
+    assert.equal(await nested({}, undefined, { asIfNested: true }), 'u');
+  });
+});
+
 test('require gives candidates', () => {
   withScope('test', 't', () => {
     data.set('known', 1);

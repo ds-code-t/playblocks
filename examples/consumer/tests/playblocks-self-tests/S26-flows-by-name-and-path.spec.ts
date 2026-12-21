@@ -22,6 +22,11 @@ test('a named set of defaults, and the call map over it', async () => {
   await expect(pb('run "Greet" using the "nobody" Profile')).rejects.toThrow(/no set of defaults named "nobody"/);
 });
 
+test('a save to the test inside a flow reaches the test', async () => {
+  await pb('run "Note the order" passing {{({"order": "1042"})}}');
+  expect(resolve('{{noted}}')).toBe('1042');
+});
+
 test('a path reaches a flow in any file', async () => {
   await pb('run "flows/checkout.ts > Greet" using the "guest" Profile', { name: 'p' });
   expect(resolve('{{p}}')).toBe('Hello Guest!');

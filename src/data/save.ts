@@ -193,8 +193,7 @@ export function saveValue(scope: Scope, path: string, value: unknown, opts: Save
   });
   if (!kept.length) return [];
   if (ms.some((m) => m.secret)) {
-    let owner: Scope | undefined;
-    for (let x: Scope | undefined = scope; x; x = x.parent) if (x.kind === 'test') owner = x;
+    const owner = scope.find('test');
     for (const fn of secretListeners) for (const v of kept) fn(v, owner);
   }
   const secret = ms.some((m) => m.secret);

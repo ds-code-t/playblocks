@@ -1,7 +1,8 @@
 // Scope chain for the current run, worker, test, and step.
 import { defines } from './definitions.ts';
 import { AsyncLocalStorage } from 'node:async_hooks';
-import { dirname, isAbsolute, sep } from 'node:path';
+import { realpathSync } from 'node:fs';
+import { dirname, isAbsolute, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { test as base, type TestInfo } from '@playwright/test';
 import { PbError } from '../registry/index.ts';
@@ -477,6 +478,20 @@ export type Flow<R> = ((input?: FlowInput, set?: string, call?: FlowCallOptions)
 };
 
 const flows = new Map<string, Flow<unknown>>();
+/**
+ * The flows each file defines, keyed by the file: an app folder and a path find a flow by the file
+ * that defines it, whatever was imported before (two apps may each have a flow named "values").
+ */
+const flowsByFile = new Map<string, Flow<unknown>[]>();
+
+/** One key for one file on this computer, however its path was written. */
+function fileKey(file: string): string {
+  let f = resolve(file);
+  try {
+    f = realpathSync(f);
+  } catch {}
+  return process.platform === 'win32' ? f.toLowerCase() : f;
+}
 const flowInputs = new AsyncLocalStorage<{ page?: unknown; parent: Scope }>();
 const flowHooks: ((input: FlowInput, scope: Scope, opts: FlowOptions) => void)[] = [];
 const flowFailHooks: ((name: string, opts: FlowOptions, error: unknown) => void)[] = [];
@@ -555,6 +570,7 @@ export function flow<R>(
       call.asIfNested ? caller : (getTestScope()?.parent ?? getWorkerScope()),
     );
     flowScopes.add(sealed);
+    if (!call.asIfNested) sealed.runsIn = caller.find('test');
     if (call.bringSettings !== false && !call.asIfNested) sealed.settingsParent = caller;
     const values: Record<string, unknown> = { ...defaults, ...(chosen ? sets[chosen] : {}) };
     for (const [k, v] of Object.entries(input)) if (k !== 'page' && v !== undefined) values[k] = v;
@@ -605,7 +621,18 @@ export function flow<R>(
     asTest: !!opts.test,
   });
   flows.set(name, f as Flow<unknown>);
+  const file = callerLocation()?.file;
+  if (file) {
+    const k = fileKey(file);
+    const mine = (flowsByFile.get(k) ?? []).filter((x) => x.flowName !== name);
+    flowsByFile.set(k, [...mine, f as Flow<unknown>]);
+  }
   return f;
+}
+
+/** The flows a file defines, in the order it defines them (after it is imported). */
+export function flowsIn(file: string): Flow<unknown>[] {
+  return flowsByFile.get(fileKey(file)) ?? [];
 }
 
 /** A flow by name (for the run step). */
