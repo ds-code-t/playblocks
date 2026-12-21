@@ -96,7 +96,7 @@ test('records, dashboard, suites, the guide and the query tools by name', async 
   assert.match(JSON.stringify(chapter), /in the \\"Calculator\\" App/);
   const catalog = (await ok('guide', 'catalog')) as unknown[];
   assert.ok(catalog.length > 0);
-  const cats = (await ok('describe', 'categories')) as unknown[];
+  const cats = (await ok('categories', 'list')) as unknown[];
   assert.ok(cats.length > 10);
   const tree = (await ok('select', 'parse', 'role=button AND NOT text=Nope'))[0];
   const back = (

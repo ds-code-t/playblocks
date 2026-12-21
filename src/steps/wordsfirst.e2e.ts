@@ -164,7 +164,9 @@ for (const which of ['chromium', 'firefox'] as const) {
     await runSentence(page, 'ensure the "Gone" Text is not displayed', { timeout: 500 });
     await runSentence(page, 'ensure the "Hidden words" Text is not displayed', { timeout: 500 });
     await runSentence(page, 'ensure the "Hidden words" Text is invisible', { timeout: 500 });
-    await assert.rejects(runSentence(page, 'ensure the "Gone" Text is invisible', { timeout: 500 }));
+    // Nothing found is not shown, so it is invisible too; what is on show is not.
+    await runSentence(page, 'ensure the "Gone" Text is invisible', { timeout: 500 });
+    await assert.rejects(runSentence(page, 'ensure the "One" Link is invisible', { timeout: 500 }));
     await runSentence(page, 'ensure the "One" Link is displayed', { timeout: 500 });
     assert.equal(await (await locateQuery('the Links that are not displayed', { page })).count(), 1);
     // Platform packs by the page's markers, pinned off and back by the builtInProfiles setting.

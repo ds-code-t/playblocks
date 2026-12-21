@@ -5,6 +5,8 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { gzipSync } from 'node:zlib';
 import { tempDir } from '../../scripts/testkit.ts';
+import { main } from '../cli/index.ts';
+import { encodePng } from '../select/index.ts';
 import {
   assetIn,
   assetName,
@@ -64,6 +66,24 @@ test('a frame is the tree and its drawing: the same page twice is one frame, sto
   assert.deepEqual(readdirSync(join(store, 'frames')), [`${id}.json.gz`]);
   const back = readFrame(frameFile(store, id));
   assert.equal(new Snapshot(back).nodes.find((n) => n.name === 'Orders')?.role, 'heading');
+});
+
+test('a query runs on a kept frame as on any snapshot; a picture operand says the frame has none', async (t) => {
+  const store = tempDir(t, 'pb-frames-');
+  const file = frameFile(store, storeFrame(store, packFrame(frameOf(capture, drawing)).bytes));
+  const ask = (q: string) => main(['select', file, q], { out: () => {}, cwd: store, env: {} });
+  const found = await ask('role=heading AND text=Orders');
+  assert.ok(found.ok, JSON.stringify(found.err));
+  assert.deepEqual(
+    (found.items![0] as { matches: { ref: string }[] }).matches.map((m) => m.ref),
+    ['n4'],
+  );
+  writeFileSync(
+    join(store, 'logo.png'),
+    encodePng({ width: 4, height: 4, data: new Uint8Array(64).fill(200) }),
+  );
+  const pictured = await ask('image=logo.png');
+  assert.match(String(pictured.err?.cause), /saved without its screenshot/);
 });
 
 test('the store has no place for a second form of a page', (t) => {

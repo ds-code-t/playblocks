@@ -38,6 +38,9 @@ export function loadSnapshot(file: string, cwd = process.cwd()): Snapshot {
   return new Snapshot(JSON.parse(text) as SnapshotFile);
 }
 
+/** The picture saved beside a snapshot: its file's name, as a PNG (a kept frame has none). */
+const pictureBeside = (path: string) => `${path.replace(/\.(json(\.gz)?|html?)$/i, '')}.png`;
+
 const READ = {
   input: ['human', 'control'],
   view: ['human', 'full'],
@@ -80,7 +83,7 @@ const selectOp = defineOp({
     const png = [
       i.screenshot,
       snap.file.screenshot && join(dirname(resolve(ctx.cwd, i.file)), snap.file.screenshot),
-      resolve(ctx.cwd, i.file).replace(/\.(json|html?)$/i, '.png'),
+      pictureBeside(resolve(ctx.cwd, i.file)),
     ].find((f) => f && existsSync(resolve(ctx.cwd, f)));
     const screenshot = png ? decodePng(readFileSync(resolve(ctx.cwd, png))) : undefined;
     const r = select(snapshotBackend(snap, { mode: ctx.mode, screenshot, cwd: ctx.cwd }), i.q);
