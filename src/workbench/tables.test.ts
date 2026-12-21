@@ -51,14 +51,21 @@ test('every role is drawn by something: a block, a page script or a style sheet'
   const files = readdirSync(SITE).filter((n) => /\.(js|css)$/.test(n) && n !== 'roles.css');
   const text = files.map((n) => readFileSync(join(SITE, n), 'utf8')).join('\n');
   const drawn = new Set(BLOCKS.map((b) => b.role));
-  for (const [, id] of text.matchAll(/'([a-z-]+)'|var\(--role-/g)) if (id) drawn.add(id);
   for (const [, id] of text.matchAll(/var\(--role-([a-z-]+)\)/g)) drawn.add(id);
-  // A region is drawn by the name it goes by in the look (`region-` and the name).
-  assert.match(text, /pbRole\(`region-\$\{r\}`\)/);
-  const unused = ROLES.map((r) => r.id).filter(
-    (id) => !drawn.has(id) && !drawn.has(id.replace(/^region-/, '')),
+  // A script asks for a role by its id, in the call; an id of two words is no other text's, so it
+  // counts wherever it is quoted (a role handed on: `group('AND', 'query-all')`).
+  for (const [call] of text.matchAll(/\b(?:role|pbRole)\([^\n]*/g))
+    for (const [, id] of call.matchAll(/'([a-z-]+)'/g)) drawn.add(id);
+  for (const [, id] of text.matchAll(/'([a-z]+-[a-z-]+)'/g)) drawn.add(id);
+  // A region is drawn by its name in the look: a key of the region names, or the one outside them all.
+  const look = readFileSync(join(SITE, 'look.js'), 'utf8');
+  assert.match(look, /pbRole\(`region-\$\{r\}`\)/);
+  for (const [, key, outside] of look.matchAll(/^ {4}(\w+): '|s\.region \|\| '(\w+)'/gm))
+    drawn.add(`region-${key ?? outside}`);
+  assert.deepEqual(
+    ROLES.map((r) => r.id).filter((id) => !drawn.has(id)),
+    [],
   );
-  assert.deepEqual(unused, []);
 });
 
 test("each word kind's colour role is one a block of a step is drawn in", () => {
