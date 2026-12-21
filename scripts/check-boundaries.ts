@@ -51,7 +51,7 @@ function owner(srcDir: string, file: string): string {
  * utility's module. The check lets that copy be until the file is switched, and fails once the file
  * holds none, so its entry goes in the commit that switches it (the open item under "Bugs" says which).
  */
-const COPIES_TO_MOVE: Record<string, string> = { 'settings/settings.ts': 'registry' };
+const COPIES_TO_MOVE: Record<string, string> = {};
 
 export function checkBoundaries(srcDir: string, copiesToMove = COPIES_TO_MOVE): string[] {
   const problems: string[] = [];

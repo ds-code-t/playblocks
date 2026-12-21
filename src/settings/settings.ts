@@ -5,7 +5,7 @@ import { setCallNetwork } from '../calls/index.ts';
 import { callProxy, chooseCertificate, playwrightProxy } from '../config/index.ts';
 import { currentScope, onHeapRelief, readBlockFile, type Scope, useHeapValve } from '../data/index.ts';
 import { PACKS, readInclude } from '../element-types/index.ts';
-import { PbError, type Reach } from '../registry/index.ts';
+import { editDistance, PbError, type Reach } from '../registry/index.ts';
 import { type LiveTarget, recordEvent, useLiveTarget } from '../records/index.ts';
 import { useMaskShort } from '../template/index.ts';
 import {
@@ -95,19 +95,6 @@ const OTHER_ENV = new Set(
 );
 const warnedEnv = new Set<string>();
 
-const distance = (a: string, b: string): number => {
-  const d = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array(b.length).fill(0)]);
-  for (let j = 1; j <= b.length; j++) d[0]![j] = j;
-  for (let i = 1; i <= a.length; i++)
-    for (let j = 1; j <= b.length; j++)
-      d[i]![j] = Math.min(
-        d[i - 1]![j]! + 1,
-        d[i]![j - 1]! + 1,
-        d[i - 1]![j - 1]! + (a[i - 1] === b[j - 1] ? 0 : 1),
-      );
-  return d[a.length]![b.length]!;
-};
-
 /**
  * PLAYBLOCKS_ variables PlayBlocks does not know: a typo would otherwise be ignored without
  * a word. Each comes back with the closest known name, when one is close.
@@ -118,7 +105,7 @@ export function unknownEnv(env: NodeJS.ProcessEnv = process.env): { name: string
   for (const name of Object.keys(env)) {
     if (!name.startsWith('PLAYBLOCKS_') || known.includes(name)) continue;
     if (/^PLAYBLOCKS_(SECRET|TEST)_/.test(name)) continue;
-    const best = known.map((k) => ({ k, d: distance(name, k) })).sort((a, b) => a.d - b.d)[0];
+    const best = known.map((k) => ({ k, d: editDistance(name, k) })).sort((a, b) => a.d - b.d)[0];
     out.push({ name, ...(best && best.d <= 3 ? { didYouMean: best.k } : {}) });
   }
   return out;
