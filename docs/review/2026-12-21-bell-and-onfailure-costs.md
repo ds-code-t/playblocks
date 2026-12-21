@@ -95,3 +95,24 @@ With a passing test's trace left to end with its page (the first rounds here let
 The rounds of one configuration differ by up to 4 seconds on this machine, so the difference at one worker is about 0.2 s a test (the trace started, the deep log kept in memory), and at two workers it is lost in the noise. A passing test writes nothing more: the ring is written only for a test that fails.
 
 **Decided** (the lock: plain runs are `onFailure` once a measurement says it costs little): the cost is small, so `onFailure` is the default of plain runs.
+
+## 5. The budget per step on a remote run
+
+The same ten passing tests (the toast shown for 5 s here), the browser served by Playwright's server (`launchServer`, as remote mode tunnels it, `src/remote`) and reached through a relay that adds 30 ms each way and caps the link at 20 Mbit/s, counting the bytes both ways; beside it, the same relay with no delay and no cap. One worker. A step is one `pb` call; the run's time is divided by the 50 steps; a phrase's own time is from the run record.
+
+| The link | Density | A step's share of the run | A phrase's own time | Down a step | Up a step |
+|---|---|---|---|---|---|
+| no delay, no cap | `light` | 1.45 s | 1.18 s | 179 KB | 41 KB |
+| no delay, no cap | `onFailure` | 1.58 s | 1.25 s | 185 KB | 46 KB |
+| 30 ms each way, 20 Mbit/s | `light` | 3.07 s | 2.48 s | 185 KB | 42 KB |
+| 30 ms each way, 20 Mbit/s | `onFailure` | 3.34 s | 2.59 s | 188 KB | 47 KB |
+
+What it shows:
+
+- **The budget per step is set by round trips, not bytes.** A step moves about 185 KB down and 45 KB up whatever the link: 90 ms of a 20 Mbit/s link. The delay adds about 1.3 s to each phrase, about 22 round trips of 60 ms: the step's reads (four round trips each, section 10 of the research), the bell's stamp while the step acts or waits (one a read, four a second), Playwright's own input (scrolling the element into view, checking what it hits, the mouse), the picture after each page interaction and the page kept before each phrase.
+- **`onFailure` adds about 3 to 9% to a remote step** (2.59 s against 2.48 s a phrase) and about 5 KB up: the deep log's counters and the trace started for each test. A test that fails also sends its ring once (the trace is read through the link: a few megabytes).
+- **The bell's bytes are small beside the reads:** about 10 KB a second for the stamp while a step acts or waits, and a kilobyte for each small picture.
+- **A check on something that shows briefly reads it later on a remote browser:** with each look taking about a second, a toast shown for 1.5 seconds after a click was gone before `ensure the "Done" Text is visible` looked, on every form test; `was visible` reads the change log and holds.
+- **Found while measuring:** two outside reads of one page at once (the bell's, when something appeared, and a step's), or a read and a ref resolved for a click, undo each other's DOM agent on the page's kept session; over the slow link the step then lost its element (`is gone`) or its read failed and was refused the walker. Each page's reads and ref lookups now wait for each other (`alone` in `src/driver-browser/driver.ts`), and the bell's read is taken within the level for steps. With it, every test passed; once, at `onFailure`, two of ten tests still failed with `is gone` on the 300-row page (`docs/open-items.md`, Bugs).
+
+**Decided** (Dan's rule: decided once from the measurement, the same for every run): the budget per step on a remote browser is about 2.5 s and 230 KB at this link, and the defaults stand: the bytes are not the cost, so neither the bell nor the reads move beside the browser, and nothing about the density changes with the machine.

@@ -68,6 +68,35 @@ interface BaseChoice {
 }
 
 const REFS = 'playblocks.refs';
+/** The DevTools work on each page's kept session under way (a read, a ref resolved): the next waits. */
+const busy = new WeakMap<Page, Promise<void>>();
+/** A read that never ends (a page holding a dialog open answers nothing) holds the next this long at most. */
+const WAIT_MS = 10_000;
+
+/**
+ * Run DevTools work on a page's kept session alone: a read switches the DOM agent on and off, so a
+ * second read or a ref resolved at the same time (the bell's read while a step acts) would lose its
+ * nodes.
+ */
+async function alone<T>(page: Page, fn: () => Promise<T>): Promise<T> {
+  const before = busy.get(page) ?? Promise.resolve();
+  let done = () => {};
+  const mine = new Promise<void>((r) => {
+    done = r;
+  });
+  busy.set(
+    page,
+    before.then(() => mine),
+  );
+  let wait: NodeJS.Timeout | undefined;
+  await Promise.race([before, new Promise((r) => (wait = setTimeout(r, WAIT_MS)))]);
+  clearTimeout(wait);
+  try {
+    return await fn();
+  } finally {
+    done();
+  }
+}
 /** The attributes the markup keeps, handed to the reader in the page by their source. */
 const ATTRIBUTES = { dropped: DROPPED_ATTRIBUTE, whole: WHOLE_ATTRIBUTE };
 
@@ -146,8 +175,10 @@ export class BrowserDriver implements Driver {
       if (cdp) {
         const choice: BaseChoice = { base: 'domsnapshot', why: 'read from outside, through DevTools' };
         this.lastBase = choice;
+        // One read of a page at a time: two on its kept session at once (a step's and the bell's)
+        // undo each other's DOM agent, and the one that loses would fall back to the walker.
         try {
-          return await this.#fromDomSnapshot(recipe, choice, cdp, !!opts.canvasText);
+          return await alone(this.page, () => this.#fromDomSnapshot(recipe, choice, cdp, !!opts.canvasText));
         } catch (e) {
           // DOMSnapshot is experimental in the protocol: a failed call falls back to the walker, and says so.
           why = `DOMSnapshot failed (${(e as Error).message.split('\n')[0]})`;
@@ -593,7 +624,9 @@ export class BrowserDriver implements Driver {
 
   /** The live element for a ref from the latest snapshot. */
   async handle(ref: string): Promise<ElementHandle<Element>> {
-    if (this.#refs) return this.#handleByBackend(ref, await this.#liveRefs());
+    if (this.#refs) {
+      return alone(this.page, async () => this.#handleByBackend(ref, await this.#liveRefs()));
+    }
     const m = /^(f\d+)?n\d+$/.exec(ref);
     const frame = this.#frames.get(m?.[1] ?? '');
     if (!m || !frame)

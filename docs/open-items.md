@@ -296,6 +296,8 @@ Dan, 2026-12-21 08:38 and 08:52: the lead's recommendation on each question of `
   - **An agent's session follows the same default**, so `session.profile` shows `onFailure`; a session keeps no failure recording, so nothing it does changes.
   - **The test's own block sets the recording's level**, as it sets the density its record states: the recording starts as the test's page starts, at the level in force then, and the test's own `profile` (in its body) sets it again, lower or higher; a step's block may only raise it, and what a step raised stays for the rest of the test. So a test that says `timeline: 'light'` or `diagnosis: 'off'` writes no recording when it fails.
   - **The recording's accessibility view never holds a secret field's value.** Playwright's view (`aria.yaml`) shows what a password field holds; with the recording on in plain runs every failure would have written it. Each value a secret field holds is taken out (`[redacted]`), found by the page read from outside, which masks those fields and holds their values in memory only.
+  - **A page's DevTools reads and ref lookups run one at a time** (`alone` in `src/driver-browser/driver.ts`): a read switches the DOM agent of the page's kept session on and off, so the bell's read beside a step's read or click made the step lose its element (`is gone`) or fall back to the walker; one waits at most 10 seconds for the one before (a page holding a dialog open answers nothing). The bell's read is taken within the level in force for steps, so a failed read is never taken in the page instead.
+  - **The budget per step on a remote browser** is about 2.5 s and 230 KB a step at 30 ms each way and 20 Mbit/s, against 1.2 s on the same machine; the time is round trips, not bytes, so the defaults stand and nothing moves beside the browser (`docs/review/2026-12-21-bell-and-onfailure-costs.md`, section 5).
 
 ### What an agent pays for a whole task
 
@@ -340,7 +342,6 @@ The run timeline (Dan, 2026-12-19 23:59 and 2026-12-20 08:44; the research, the 
 - **Nothing sets the density by itself:** not the machine (a VDI, a remote machine), not a budget, not anything during the run. A run on a VDI sets it like any run.
 - **A step that needs more capture to work gets it from its own need, at every density:** a check on something that shows for a moment (a toast), a query over the past. The density stays as set, so what runs keep stays comparable. What a step read to decide is kept with its entry at every density.
 - **Capture is not free for the page:** dense reads use Chrome's time, and async stacks slow scripts a little.
-- **`light` is very light, above all with the browser on another machine** (a VDI, a remote machine through its tunnel), where every picture and every page read crosses the network. Before the defaults are set: a budget per step, in time and in bytes over the network, measured on a remote run. Measured on one machine (Chrome 158, 1280 by 800): the live picture at full size, quality 60, sends 3.8 MB a second while a spinner turns; at 160 by 120, quality 30, a change costs 1 KB, a spinner 57 KB a second, and 11 KB a second when each picture is acknowledged 250 ms late; nothing while the screen is still. `everyNthFrame` drops a lone toast, so it never throttles the bell.
 - **The density is what is kept, never what an agent is sent:** a dense run keeps more to drill into (screenshot hashes, async stacks, the deep log); an agent's replies stay the same size, and their flags say where to look.
 - **The flip book** is the view, and picture mode folds into it once it reads frames. Steps written from it are ordinary steps; there is no kind of step of its own.
 
@@ -380,6 +381,7 @@ What an agent pays for a whole task with the glance (Dan, 2026-12-20 21:03 to 22
 
 ## Bugs
 
+- On a remote browser (30 ms each way, 20 Mbit/s), at `onFailure`, two of ten passing tests failed once with `n359 is gone` and `n16 is gone` when clicking a button on a page of 300 rows with a spinner turning: `hold` in `src/steps/pagefind.ts` got no pin for the element it had found (the engine's `pinSet` gave nothing back). The next run passed all ten, and `light` never showed it; the bench is in `docs/review/2026-12-21-bell-and-onfailure-costs.md`, section 5.
 - `src/watch/feed.e2e.ts`, its first test, fails on main: after a default test's steps the page finds `Symbol(playblocks.refs)` on its window. Something a step runs writes the in-page capture's ref map (`src/driver/capture.ts`) into the page's own world.
 - 43 of the grammar's 149 templates and 228 of its 436 words appear in no test (`playblocks coverage --write` lists them; `npm run regression:coverage` fails on them).
 - `src/workbench/site/blocks.js` says the failure words come from the library's `IF_IT_FAILS`: they come from the schema's `ifItFails`, each way of failing with the mode word in force that says it (step 1b's file).

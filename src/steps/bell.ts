@@ -187,7 +187,9 @@ async function captureAppeared(b: PageBell, boxes: PictureBox[]): Promise<void> 
   const { BrowserDriver, frameDrawing } = await import('../driver-browser/index.ts');
   const { frameOf, Snapshot, styleFingerprint } = await import('../snapshot/index.ts');
   const { lastFrame } = await import('./capture.ts');
-  const read = await new BrowserDriver(page).read();
+  // Read from outside, within the level in force for steps: never taken in the page quietly.
+  const { reachOf } = await import('../settings/index.ts');
+  const read = await new BrowserDriver(page).read(undefined, { reach: reachOf('steps') });
   const file = read.file();
   const snap = new Snapshot(file);
   const before = b.seen ?? lastFrame(page);

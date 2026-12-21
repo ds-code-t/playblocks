@@ -303,20 +303,21 @@ onBlockProfile((scope) => {
 /**
  * What the page's secret fields hold (a password, a card number, a one-time code), read from outside:
  * the read masks them in its markup and holds them in memory, where they are asked for here only to
- * take them out of what is written.
+ * take them out of what is written. Undefined when the page could not be read so.
  */
-async function secretValues(page: Page): Promise<string[]> {
+async function secretValues(page: Page): Promise<string[] | undefined> {
   try {
     const { BrowserDriver } = await import('../driver-browser/index.ts');
     const { Snapshot } = await import('../snapshot/index.ts');
-    const snap = new Snapshot((await new BrowserDriver(page).read()).file());
+    const read = await new BrowserDriver(page).read(undefined, { reach: reachOf('hardFailure') });
+    const snap = new Snapshot(read.file());
     return snap.nodes
       .filter((n) => n.value !== undefined && /^\*+$/.test(n.value))
       .map((n) => snap.heldValue(n) ?? '')
       .filter((v) => v.length >= 3 && !/^\*+$/.test(v))
       .sort((a, b) => b.length - a.length);
   } catch {
-    return [];
+    return undefined;
   }
 }
 
@@ -539,6 +540,7 @@ export async function finishRecording(ti: TestInfo): Promise<void> {
       // read from outside holds for it.
       try {
         const secrets = await secretValues(page);
+        if (!secrets) throw new Error("the page's secret fields could not be read, so it is not written");
         let aria = maskText(await page.locator('body').ariaSnapshot({ timeout: 3000 }));
         for (const v of secrets) aria = aria.split(v).join('[redacted]');
         const f = join(dir, `aria${tag}.yaml`);
