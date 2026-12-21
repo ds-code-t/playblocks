@@ -43,6 +43,16 @@ Dan, 2026-12-21 08:38 and 08:52: the lead's recommendation on each question of `
 
 ### The logic and the grammar engine
 
+- Judgment calls in step 6c's design (`docs/review/2026-12-21-6c-design.md`, section 9), for review:
+  - One call, `define(kind, name, parts)`, not a function per kind; a definition's file holds plain values and marked code parts, and a run imports a file only when it needs its code.
+  - The project's own definitions live in `profiles/default/`, custom steps and functions included, and the root `blocks/` goes (held call 19 put custom steps in the blocks folder; calls 86 and 87 need them in a profile).
+  - A folder is a profile when it has a `profile.ts`; a file's folder and name mean nothing. A definition stands alone unless it says `above: true`.
+  - Signals and whenever rows stay on the profile's block; named selectors and corrections of bad trees become kinds of the registry; `data/patterns.yaml` stops making value types.
+  - The current user is `{{$USER}}`, another `{{$USERS.Bob}}`, and `{{user}}` is the project's own name; who is acting is the setting `user`; `actingAs` and the flow inputs `user` and `page` go (`usePage(page)` in code); a user has no special fields (`mode`, `browser`, `apps`, `pages` go); a user's name is exact and may be any text.
+  - A custom step: `'(` opens one only when its parenthesis ends at the closing quote; plain lower-case words in a slot are a value as written; it is an action, never a value in a check, its result `it`; no optional slots; its fixed words match exactly, letter case included, a near miss named in the refusal; it does not run on a live session.
+  - A project's own verb must say its `way` (steps, not code), or its profile does not load; verb ways stay a kind of their own.
+  - A bare reference that holds an element is that element when a check asks something of it.
+  - 6c is three steps, profiles first.
 - Judgment calls in phase 7's design (step 1e, `docs/review/2026-12-21-phase-7-design.md`, section 9), for review:
   - The cores stay in the modules that own their data; only the drawn components and the server of browser modules form a new module, `views` (Workbench side), with one Lit for both sites.
   - A hosted dashboard draws no frames in phase 7: it shows pictures, marks of pixels and input, entries and the playhead; frames need the hub.
@@ -429,6 +439,8 @@ What an agent pays for a whole task with the glance (Dan, 2026-12-20 21:03 to 22
   - Step 5b's: a box the page ticks partly by script (`indeterminate`) reads as unchecked; `options are "Red" and "Blue"` reads and never holds (read as one list compared as a whole); `actsInApp` in `src/steps/run.ts` is a list of 33 words that has drifted from the doers; a full-size screen is sometimes missing from a failure when `dense` is set in the test's body before `page.goto`; `shift-click` on canvas text drops the key; `src/driver-windows/refs.test.ts` passes with the refs taken out; a live session's receipt after a navigation, its soft failure, the state operation's DevTools session.
 
 - A double-quoted reference read through a value type is never filled: `ensure the "Total" Text money is "{{t}}"` fails as `"{{t}}" cannot be read as money`, `ensure the "Due" Text date is less than "{{e}}" date` likewise, and `save "{{d}}" date as "s1"` keeps the text `{{d}}`: `withData` (`src/lexicon/data.ts`) does not hand on the adapter's `holdsReference` (step 3g).
+
+- Seen by step 6c's design (section 11), each for the step named: `src/steps/profiles.ts` still watches for a `profile.yaml` and `src/steps/upgrade.ts` for a `catalog-map.yaml`, and `profile.map`'s summary says an old one is read and replaced, which the code does not do (6c-1); `src/records/reporter.ts` clears `playblocks-results/.auth`, which nothing writes, and `src/steps/README.md` says a user runs in a browser of its own with logins saved there, neither so (6c-2); `ACTOR_KEYWORD` in `src/steps/grammar.ts` and a form without quotes the grammar does not read (6c-2); the guide's loop example types the current user's name, not the row's (6c-2); a saved element put in a map and passed to a flow arrives as its text (6b).
 
 ## Second pass (a chat that did not build it)
 
