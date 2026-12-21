@@ -204,10 +204,14 @@ test('bodies, fingerprints, marks and a picture diff stay small', { timeout: 180
   const named = await cli('screenshot.diff', 'before-change.png', 'now');
   assert.deepEqual(changed.items, named.items);
 
+  // Reading words from a picture needs the Windows OCR engine; where it is absent the op says so.
   const words = await cli('shots.text', file);
   assert.equal(words.op, 'shots.text');
-  assert.ok(words.ok, JSON.stringify(words.err));
-  assert.match(JSON.stringify(words.items), /Hello/i);
+  const absent = words.err?.code === 'E_UNSUPPORTED' && words.err.msg;
+  await t.test('the words on the picture are read', { skip: absent || false }, () => {
+    assert.ok(words.ok, JSON.stringify(words.err));
+    assert.match(JSON.stringify(words.items), /Hello/i);
+  });
 });
 
 test('emulation, styles, listeners, a trace and the accessibility query', { timeout: 180_000 }, async (t) => {

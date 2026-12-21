@@ -10,6 +10,8 @@ import { detectBrowsers } from '../config/index.ts';
 import { decodePng } from '../select/index.ts';
 import { RECIPES, Snapshot, queryOne } from '../snapshot/index.ts';
 import { BrowserDriver, boxesShowing, livePicture, shot } from './index.ts';
+// The grammar the queries read descriptions with is put together by the steps module.
+import '../steps/index.ts';
 
 const launch = (args: string[] = []): Promise<Browser> => {
   const ch = detectBrowsers()[0];

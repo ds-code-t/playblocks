@@ -1,4 +1,4 @@
-// The Machines page: its own simple page from the toolbar. Add a machine (plus), see its state and
+// The Machines page: its own simple page from the toolbar, in a tab of the middle. Add a machine (plus), see its state and
 // stats, pause, bench and put it back, remove it (minus). The machine here is not running, so it shows
 // as not reachable; pausing and benching are still noted.
 import assert from 'node:assert/strict';
@@ -25,17 +25,19 @@ test('the Machines page: add, state, pause and resume, bench and put back, remov
   const dir = freshProject(t, { 'package.json': '{ "type": "module" }\n' });
   const wb = await startWorkbench({ cwd: dir, registry: await loadRegistry(), host: false });
   t.after(() => wb.stop());
-  const page = await browser.newPage();
+  const page = await browser.newPage({ viewport: { width: 1400, height: 900 } });
   t.after(() => page.close());
   await page.goto(wb.url);
-  const [tab] = await Promise.all([page.context().waitForEvent('page'), clickMoved(page, '#machines')]);
-  await tab.waitForLoadState();
+  await page.waitForSelector('body[data-ready]');
+  // The Machines page opens in a tab of the middle.
+  await clickMoved(page, '#machines');
+  const tab = page.frameLocator('iframe[title="Machines"]');
   await tab.getByText('No machines yet').waitFor();
-  await tab.fill('input[name=name]', 'vdi-07');
-  await tab.fill('input[name=address]', '127.0.0.1');
-  await tab.fill('input[name=port]', '1');
-  await tab.fill('input[name=tags]', 'edge,finance');
-  await tab.click('#add-btn');
+  await tab.locator('input[name=name]').fill('vdi-07');
+  await tab.locator('input[name=address]').fill('127.0.0.1');
+  await tab.locator('input[name=port]').fill('1');
+  await tab.locator('input[name=tags]').fill('edge,finance');
+  await tab.locator('#add-btn').click();
   const row = tab.locator('tr[data-name="vdi-07"]');
   await row.getByText(/not reachable/).waitFor();
   assert.match(

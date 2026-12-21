@@ -3,7 +3,7 @@
 // right answer, found through the ordinary step machinery; then the catalog's new types, linked
 // names, names in attributes, look-named buttons, rows by a label column and the predicate words.
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { type Browser, chromium, firefox, type Page } from '@playwright/test';
@@ -52,6 +52,10 @@ const RIGHT: [string, string, ('human' | 'full')?][] = [
   ['the "Checkout" Button', 'b-covered'],
 ];
 
+/** Firefox is tech debt (testing is Chrome only): its tests run where it is installed and skip elsewhere. */
+const noFirefox = (which: 'chromium' | 'firefox') =>
+  which === 'firefox' && !existsSync(firefox.executablePath()) && 'Firefox is not installed here (tech debt)';
+
 async function launch(which: 'chromium' | 'firefox'): Promise<Browser> {
   if (which === 'firefox') return firefox.launch();
   const ch = detectBrowsers()[0];
@@ -64,7 +68,9 @@ async function idOf(page: Page, d: string, mode: 'human' | 'full' = 'human'): Pr
 }
 
 for (const which of ['chromium', 'firefox'] as const) {
-  test(`words first, ${which}: the research cases find their one right answer`, async (t) => {
+  test(`words first, ${which}: the research cases find their one right answer`, {
+    skip: noFirefox(which),
+  }, async (t) => {
     await registerEngine();
     const browser = await launch(which);
     t.after(() => browser.close());
@@ -118,7 +124,9 @@ const CATALOG = `
 `;
 
 for (const which of ['chromium', 'firefox'] as const) {
-  test(`the catalog, ${which}: look-named buttons, linked names, attribute names, rows, severity, predicates`, async (t) => {
+  test(`the catalog, ${which}: look-named buttons, linked names, attribute names, rows, severity, predicates`, {
+    skip: noFirefox(which),
+  }, async (t) => {
     await registerEngine();
     const browser = await launch(which);
     t.after(() => browser.close());

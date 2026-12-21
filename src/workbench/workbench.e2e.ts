@@ -84,14 +84,14 @@ test('a spec opens as blocks, an edit saves back, and the saved spec runs withou
       saved.includes('  const values = [1, 2, 3]\n    .map((x) => x * 2);'),
       'custom code kept exactly',
     );
-    // Step blocks split into phrase rows through the same grammar.
+    // A line's phrases are cut by its reading, as its blocks cut it.
     const phrases = await page.evaluate(() =>
-      (window as any).pbApi.call('parse', { sentence: 'enter "Ava" into the "Name" Textbox', phrases: true }),
+      (window as any).pbApi.call('parse', {
+        sentence: 'enter "Ava" into the "Name" Textbox, then click the "Save" Button',
+        phrases: true,
+      }),
     );
-    assert.deepEqual(
-      phrases.map((p: { kind: string }) => p.kind),
-      ['action', 'value', 'joiner', 'target'],
-    );
+    assert.deepEqual(phrases, ['do: enter "Ava" into the "Name" Textbox', 'do: click the "Save" Button']);
     // The code view shows the same text.
     await page.click('#code');
     await page.waitForFunction(

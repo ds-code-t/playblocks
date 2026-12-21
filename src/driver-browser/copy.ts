@@ -22,5 +22,13 @@ export async function openCopy(
   const ctx = await browser.newContext({ viewport });
   const page = await ctx.newPage();
   await page.setContent(html, { waitUntil: 'load' });
-  return { page, close: async () => (own ? own.close() : ctx.close()) };
+  // The page closes before its context: after a test has failed, Playwright takes a picture of each
+  // page of a context that closes, and the copy is PlayBlocks' own, never the test's.
+  return {
+    page,
+    close: async () => {
+      await page.close();
+      await (own ? own.close() : ctx.close());
+    },
+  };
 }

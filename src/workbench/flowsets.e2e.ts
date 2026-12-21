@@ -46,6 +46,8 @@ test("a flow's sets of defaults and its run-as-a-test mark", async (t) => {
   t.after(() => page.close());
   await page.goto(wb.url);
   await page.waitForSelector('body[data-ready]');
+  // Flows have an Explorer tab of their own.
+  await page.click('#explorer-modes [data-mode="flows"]');
   await page.click('[data-file="flows/greet.ts"]');
   await page.waitForSelector('body[data-opened="flows/greet.ts"]');
   await page.waitForFunction(() =>
