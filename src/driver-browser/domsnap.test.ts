@@ -135,7 +135,7 @@ test('a DOMSnapshot reply becomes canonical markup: boxes, hidden, values, cover
 });
 
 // The kept page (fixtures/reader.html: labels three ways, typed text areas, shadow roots, a frame, a
-// cover, a hover rule, the top layer, a focused field) as DevTools' reply, and the markup written
+// cover, links and labels over two lines, a hover rule, the top layer, a focused field) as DevTools' reply, and the markup written
 // from it. `node scripts/reader-fixture.ts` makes the reply again; `--markup` the markup too.
 test('the kept page: its reply gives the kept markup, byte for byte', () => {
   const dir = join(import.meta.dirname, 'fixtures');
@@ -170,6 +170,11 @@ test('the kept page: its reply gives the kept markup, byte for byte', () => {
   assert.match(r.html, /<textarea [^>]*data-pb-closed="1"[^>]*data-pb-value="typed in closed">closed start</);
   assert.match(r.html, /<input [^>]*id="in-open"[^>]*data-pb-focused="1"/);
   assert.match(r.html, /<input data-pb-id="f\d+n\d+" id="card" data-pb-shown="Card name"/);
+  // What stands beside a link or a label that runs over two lines is not under it; under a cover it is.
+  for (const seen of ['a [^>]*href="#terms"', 'a [^>]*href="#privacy"', 'input [^>]*type="checkbox"'])
+    for (const [tag] of r.html.matchAll(new RegExp(`<${seen}[^>]*>`, 'g')))
+      assert.match(tag, /data-pb-hit="5"/, tag);
+  assert.match(r.html, /<button [^>]*class="under"[^>]*data-pb-hit="0" data-pb-cover="n\d+">Under</);
 });
 
 test("where a text shows: a hit for each box, by document, in the reply's own pixels", () => {

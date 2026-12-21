@@ -16,6 +16,7 @@
   .box { height: 40px; overflow: auto; }
   .cover { position: fixed; left: 0; top: 560px; width: 300px; height: 40px; background: #fff; z-index: 5; }
   .under { position: fixed; left: 10px; top: 565px; }
+  .narrow { position: fixed; left: 480px; top: 60px; width: 260px; }
   .faint { opacity: 0.4; }
   .gone { display: none; }
   .unseen { visibility: hidden; }
@@ -58,6 +59,8 @@
 <iframe title="Billing" srcdoc="&lt;label for='card'&gt;Card name&lt;/label&gt; &lt;input id='card'&gt; &lt;label&gt;Memo &lt;textarea rows='1'&gt;memo start&lt;/textarea&gt;&lt;/label&gt;"></iframe>
 <button class="under">Under</button>
 <div class="cover">cover</div>
+<div class="narrow"><p>Read the <a href="#terms">terms</a>, the <a href="#privacy">privacy notice and the cookie policy</a> first.</p>
+  <p><label><input type="checkbox"> News</label> <label><input type="checkbox"> Offers from our partners and friends</label></p></div>
 <div id="tip" popover="manual">Tip</div>
 <script>
   const open = document.getElementById('open-host').attachShadow({ mode: 'open' });

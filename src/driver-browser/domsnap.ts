@@ -223,6 +223,9 @@ interface Box {
   h: number;
 }
 
+const within = (b: Box, x: number, y: number): boolean =>
+  x >= b.x && y >= b.y && x < b.x + b.w && y < b.y + b.h;
+
 /** One run of drawn text: a piece of a text node on one line. */
 interface Run extends Box {
   t: string;
@@ -245,14 +248,15 @@ interface Nd {
   pseudoKind?: string;
   /** The text its layout objects draw (pseudo-elements: their content, counters and attr() filled in). */
   ltext?: string;
-  /** A text node's drawn runs, with the page's case, each with its box (CSS pixels). */
+  /** Its drawn runs, a text node's or a pseudo-element's, with the page's case, each with its box (CSS pixels). */
   runs?: Run[];
   style?: Record<StyleName, string>;
   /** Box in this document's viewport, CSS pixels. */
   box?: Box;
-  /** Its box with its pseudo-elements' boxes taken in, where they reach outside it. */
-  hitBox?: Box;
+  /** Where a pointer lands on it: its box, or its box on each line it runs over (hit tests). */
+  area?: Box[];
   paint?: number;
+  offsetW?: number;
   offsetH?: number;
   scrollR?: number[];
   clientR?: number[];
@@ -583,18 +587,18 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
       if (st?.length) n.style = Object.fromEntries(STYLES.map((s, k) => [s, str(st[k])])) as Nd['style'];
       n.paint = L.paintOrders?.[li];
       const off = L.offsetRects?.[li];
-      if (off?.length) n.offsetH = off[3];
+      if (off?.length) [n.offsetW, n.offsetH] = [off[2], off[3]];
       if (L.scrollRects?.[li]?.length) n.scrollR = L.scrollRects[li];
       if (L.clientRects?.[li]?.length) n.clientR = L.clientRects[li];
       const t = L.text?.[li];
       if (t !== undefined && t >= 0 && S[t]) n.ltext = (n.ltext ?? '') + S[t];
     });
-    // Each text node's runs as drawn: the layout text (the page's case) cut where each line's run is.
+    // Each text's runs as drawn: the layout text (the page's case) cut where each line's run is.
     const T = d.textBoxes;
     T?.layoutIndex.forEach((li, k) => {
       const n = list[L.nodeIndex[li]];
       const t = L.text?.[li];
-      if (!n || n.type !== 3 || t === undefined || t < 0) return;
+      if (!n || t === undefined || t < 0) return;
       const b = T.bounds[k];
       const run = S[t]?.substr(T.start[k], T.length[k]) ?? '';
       if (run)
@@ -894,6 +898,68 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
     return undefined;
   };
 
+  /**
+   * The boxes an element is drawn in, where its one box is not the whole of the truth: DevTools gives
+   * an inline element that runs over several lines, and a block broken over two columns, the
+   * rectangle round all its parts, which holds what stands beside them. A box for each piece of each
+   * line; none where the parts cannot be told (columns); undefined where the one box is right.
+   */
+  const partsMemo = new Map<Nd, Box[] | undefined>();
+  const partsOf = (n: Nd): Box[] | undefined => {
+    if (!partsMemo.has(n)) partsMemo.set(n, n.box && readParts(n, n.box));
+    return partsMemo.get(n);
+  };
+  const readParts = (n: Nd, own: Box): Box[] | undefined => {
+    // An inline box has no client size of its own; an image, a field, an inline block has.
+    const [, , width = 0, height = 0] = n.clientR ?? [];
+    // Wider over all its columns than one of them, by more than any border and scrollbar.
+    if (width || height) return (n.offsetW ?? 0) - width > 60 ? [] : undefined;
+    if (n.style?.display !== 'inline') return undefined;
+    const lines: Box[] = [...(n.runs ?? [])];
+    const others: Box[] = [];
+    const gather = (kids: Nd[]) => {
+      for (const k of kids)
+        if (k.type === 3) lines.push(...(k.runs ?? []));
+        // display: contents has no box; what it holds is laid out here.
+        else if (!k.box) gather(k.kids);
+        // Out of the lines: it is hit as itself.
+        else if (k.style?.position !== 'absolute' && k.style?.position !== 'fixed')
+          others.push(...(partsOf(k) ?? [k.box]));
+    };
+    gather(n.kids);
+    // Lines that make a box wider than the block they are in stand in two columns.
+    let block = n.parent;
+    while (block && !block.clientR?.[2]) block = block.parent;
+    const apart =
+      block?.box && block.offsetW && own.w > (block.clientR![2] * block.box.w) / block.offsetW + 1;
+    // In a later column DevTools gives a text the lines of the first: the box is the better answer.
+    if (!lines.every((l) => within(own, l.x + l.w / 2, l.y + l.h / 2))) return apart ? [] : undefined;
+    const drawn = [...lines, ...others].map((p) => intersect(own, p)!).filter((p) => p.w > 0 && p.h > 0);
+    let top = Infinity;
+    let end = -Infinity;
+    let lowest = -Infinity;
+    let middle = Infinity;
+    for (const p of drawn) {
+      top = Math.min(top, p.y);
+      end = Math.max(end, p.y + p.h);
+      lowest = Math.max(lowest, p.y);
+      middle = Math.min(middle, p.y + p.h / 2);
+    }
+    // On one line, every piece starts above the middle of every other.
+    if (!drawn.length || lowest < middle) return undefined;
+    if (apart) return [];
+    // Its padding and border above and below, which each line of it has.
+    const above = top - own.y;
+    const below = own.y + own.h - end;
+    return drawn.map((p) => ({ ...p, y: p.y - above, h: p.h + above + below }));
+  };
+
+  /** The size of the window a document shows in, the only place its hit tests look. */
+  const windowOf = (di: number): { w: number; h: number } => {
+    const b = di ? docs[di][0]?.box : undefined;
+    return { w: b?.w ?? opts.viewport.width, h: b?.h ?? opts.viewport.height };
+  };
+
   // Overflow clips and hit-test grids: made when the markup is written, for its hit tests.
   const hitTests = () => {
     // Overflow clips from ancestors, per document, for the hit tests (top-down).
@@ -910,43 +976,39 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
     };
     for (const list of docs) if (list[0]) clipFor(list[0], undefined);
 
-    // Hit-test grids: the nodes a pointer can land on, per document, bucketed by 64 px cells.
+    // Hit-test grids: the nodes a pointer can land on in the window, per document, bucketed by 64 px cells.
     const CELL = 64;
-    const grids = docs.map((list) => {
+    const grids = docs.map((list, di) => {
       const g = new Map<string, Nd[]>();
+      const win = { x: 0, y: 0, ...windowOf(di) };
+      const inWindow = (b: Box) => b.x < win.w && b.y < win.h && b.x + b.w > 0 && b.y + b.h > 0;
       for (const n of list) {
         if (n.type !== 1 || !n.box || n.pseudo || n.paint === undefined) continue;
         const st = n.style;
         if (!st || st['pointer-events'] === 'none' || st.visibility !== 'visible') continue;
         if (n.box.w <= 0 || n.box.h <= 0) continue;
         // A pseudo box reaching outside its owner (an absolutely placed × or badge) is where a click
-        // lands on the owner too: the owner's hit box takes it in.
-        let own = n.box;
-        for (const k of n.kids)
-          if (k.pseudo && k.box && k.box.w > 0 && k.box.h > 0) {
-            const x = Math.min(own.x, k.box.x);
-            const y = Math.min(own.y, k.box.y);
-            own = {
-              x,
-              y,
-              w: Math.max(own.x + own.w, k.box.x + k.box.w) - x,
-              h: Math.max(own.y + own.h, k.box.y + k.box.h) - y,
-            };
+        // lands on the owner too.
+        const drawn = n.kids.filter((k) => k.pseudo && k.box);
+        const area: Box[] = [];
+        const cells = new Set<string>();
+        for (const m of [n, ...drawn]) {
+          if (!inWindow(m.box!)) continue;
+          for (const own of partsOf(m) ?? [m.box!]) {
+            const b = intersect(win, n.clipTo ? intersect(n.clipTo, own)! : own)!;
+            if (b.w <= 0 || b.h <= 0) continue;
+            area.push(b);
+            for (let x = Math.floor(b.x / CELL); x <= Math.floor((b.x + b.w) / CELL); x++)
+              for (let y = Math.floor(b.y / CELL); y <= Math.floor((b.y + b.h) / CELL); y++)
+                cells.add(`${x},${y}`);
           }
-        if (own !== n.box) n.hitBox = own;
-        const b = n.clipTo ? intersect(n.clipTo, own) : own;
-        if (!b || b.w <= 0 || b.h <= 0) continue;
-        const x0 = Math.floor(Math.max(0, b.x) / CELL);
-        const y0 = Math.floor(Math.max(0, b.y) / CELL);
-        const x1 = Math.floor(Math.min(opts.viewport.width * 4, b.x + b.w) / CELL);
-        const y1 = Math.floor(Math.min(opts.viewport.height * 4, b.y + b.h) / CELL);
-        for (let x = x0; x <= x1; x++)
-          for (let y = y0; y <= y1; y++) {
-            const k = `${x},${y}`;
-            let a = g.get(k);
-            if (!a) g.set(k, (a = []));
-            a.push(n);
-          }
+        }
+        n.area = area;
+        for (const k of cells) {
+          const a = g.get(k);
+          if (a) a.push(n);
+          else g.set(k, [n]);
+        }
       }
       return g;
     });
@@ -957,8 +1019,7 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
       const cand = grids[doc].get(`${Math.floor(x / CELL)},${Math.floor(y / CELL)}`) ?? [];
       let best: Nd | undefined;
       for (const n of cand) {
-        const b = n.clipTo ? intersect(n.clipTo, n.hitBox ?? n.box!) : (n.hitBox ?? n.box!);
-        if (!b || x < b.x || y < b.y || x >= b.x + b.w || y >= b.y + b.h) continue;
+        if (!n.area!.some((b) => within(b, x, y))) continue;
         if (!best || n.paint! > best.paint! || (n.paint === best.paint && order.get(n)! > order.get(best)!))
           best = n;
       }
@@ -997,17 +1058,23 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
     if (!htmlNode) return '';
     const out: string[] = [];
     const d = reply.documents[di];
-    const dvw = di === 0 ? vw : (list[0]?.box?.w ?? vw);
-    const dvh = di === 0 ? vh : (list[0]?.box?.h ?? vh);
+    const { w: dvw, h: dvh } = windowOf(di);
 
     const hitTest = (el: Nd, b: Box) => {
-      const pts: [number, number][] = [
+      const five = (b: Box): [number, number][] => [
         [b.x + b.w / 2, b.y + b.h / 2],
         [b.x + Math.min(3, b.w / 4), b.y + Math.min(3, b.h / 4)],
         [b.x + b.w - Math.min(3, b.w / 4), b.y + Math.min(3, b.h / 4)],
         [b.x + Math.min(3, b.w / 4), b.y + b.h - Math.min(3, b.h / 4)],
         [b.x + b.w - Math.min(3, b.w / 4), b.y + b.h - Math.min(3, b.h / 4)],
       ];
+      // An element over several lines: the middle of its first pieces, then round the first of them.
+      const parts = partsOf(el);
+      const pts = parts?.length
+        ? [...parts.slice(0, 5).flatMap((p) => five(p).slice(0, 1)), ...five(parts[0]).slice(1)].slice(0, 5)
+        : five(b);
+      // Where its parts cannot be told, what is found behind it is taken as itself.
+      const behind = parts?.length === 0;
       let count = 0;
       let tested = 0;
       let cover: Nd | undefined;
@@ -1018,7 +1085,7 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
         // PlayBlocks' own overlay is not part of the page: look through it.
         if (top && overlayed(top)) top = undefined;
         if (!top) continue;
-        if (top === el || isAncestor(el, top)) count++;
+        if (top === el || isAncestor(el, top) || (behind && isAncestor(top, el))) count++;
         else if (!cover) cover = top;
       }
       return { count, tested, cover };
@@ -1263,6 +1330,7 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
     });
     if (opts.hoverRules?.length) html = markHoverBy(html, opts.hoverRules);
     runsMemo.clear();
+    partsMemo.clear();
     return { html, skippedHits: skipped, held };
   };
   const d0 = reply.documents[0];
