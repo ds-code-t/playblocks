@@ -405,13 +405,21 @@ test('timeline: one setting, a word or its parts; each density fills the parts a
         const tl = timelineOf(settingsWithSources().settings);
         assert.deepEqual([tl.density, tl.logDepth, tl.keepDeep], ['light', 'trace', 'onFailure']);
       });
-      // Workbench runs are dense; your own choice in the Workbench (the switch) wins.
+      // A Workbench run of one test is dense, of several light; your own choice (the switch) wins.
+      const density = () => timelineOf(settingsWithSources(new Scope('worker', 'w')).settings).density;
       process.env.PLAYBLOCKS_RUN_KIND = 'workbench';
-      assert.equal(timelineOf(settingsWithSources(new Scope('worker', 'w')).settings).density, 'dense');
+      process.env.PLAYBLOCKS_RUN_TESTS = '1';
+      assert.equal(density(), 'dense');
+      process.env.PLAYBLOCKS_RUN_TESTS = '12';
+      assert.equal(density(), 'light');
+      process.env[LAUNCH_ENV] = JSON.stringify({ timeline: 'dense' });
+      assert.equal(density(), 'dense');
+      process.env.PLAYBLOCKS_RUN_TESTS = '1';
       process.env[LAUNCH_ENV] = JSON.stringify({ timeline: 'light' });
-      assert.equal(timelineOf(settingsWithSources(new Scope('worker', 'w')).settings).density, 'light');
+      assert.equal(density(), 'light');
       delete process.env[LAUNCH_ENV];
       delete process.env.PLAYBLOCKS_RUN_KIND;
+      delete process.env.PLAYBLOCKS_RUN_TESTS;
       // A density and one of its parts from the environment join.
       process.env.PLAYBLOCKS_TIMELINE = 'onFailure';
       process.env.PLAYBLOCKS_TIMELINE_VIEWER = 'off';

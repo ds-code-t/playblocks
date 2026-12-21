@@ -167,8 +167,10 @@ export default class PlayBlocksReporter implements Reporter {
     // PlayBlocks' own run setup (global setup) gave the run its id before anything else ran.
     const prepared = process.env.PLAYBLOCKS_RUN_PREPARED;
     const id = prepared && prepared === process.env.PLAYBLOCKS_LAUNCH_ID ? prepared : newLaunchId();
-    // The workers start after this: they can find this run's own launch folder.
+    // The workers start after this: they can find this run's own launch folder, and know how many
+    // tests the run holds (a Workbench run of one test is dense, of several light).
     process.env.PLAYBLOCKS_LAUNCH_ID = id;
+    process.env.PLAYBLOCKS_RUN_TESTS = String(suite.allTests().length);
     // Logins shared within a run (actors with reuse: run) never carry over to the next run.
     // Every test starts clean: nothing a run kept for reuse carries to the next run.
     rmSync(join(resolve(this.#root, out), '.auth'), { recursive: true, force: true });

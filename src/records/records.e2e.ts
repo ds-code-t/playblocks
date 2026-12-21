@@ -279,3 +279,27 @@ test('only in the run', async ({ page }) => {
   await runTests(dir, { grep: 'only in the run' }, { ...process.env });
   assert.ok(!existsSync(join(dir, 'pub-run')));
 });
+
+test('a Workbench run of one test keeps a dense timeline, a run of several a light one', async (t) => {
+  const dir = freshProject(t, {
+    'playwright.config.ts':
+      "import { defineConfig } from 'playblocks';\nexport default defineConfig({ workers: 1 });\n",
+    'two.spec.ts': `import { test } from 'playblocks';
+test('first', async () => {});
+test('second', async () => {});
+`,
+    'package.json': '{ "type": "module" }\n',
+  });
+  const densities = async (grep?: string) => {
+    rmSync(join(dir, 'playblocks-results'), { recursive: true, force: true });
+    await runTests(dir, grep ? { grep } : {}, { ...process.env, PLAYBLOCKS_RUN_KIND: 'workbench' });
+    const results = join(dir, 'playblocks-results');
+    const launch = join(results, readdirSync(results).filter((x) => !x.startsWith('.'))[0]);
+    return readdirSync(launch)
+      .filter((d) => existsSync(join(launch, d, 'record.json')))
+      .map((d) => JSON.parse(readFileSync(join(launch, d, 'record.json'), 'utf8')).timeline as string)
+      .sort();
+  };
+  assert.deepEqual(await densities('first'), ['dense']);
+  assert.deepEqual(await densities(), ['light', 'light']);
+});

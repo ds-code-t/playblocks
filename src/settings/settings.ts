@@ -84,7 +84,7 @@ const OTHER_ENV = new Set(
   (
     'BASE_URL LAUNCH_ID BLOCKS_DIR BREAKPOINTS CALLS_DIR CDP_BASE CHANNEL DATA_ROOT DEMO_PORT DESKTOP_DIR DESKTOP_WAIT_MS ' +
     'FROZEN FROZEN_DIR HEADED IN_HOST LAUNCH LIBRARY LOCK_DIR MCP_TOOLS NESTED_RUN NO_DESKTOP OBSCURED OVERLAY UIA_CACHE ' +
-    'OVERRIDE PUBLISH_TO PUBLISH_TOKEN PERSON_IDLE_MS PROJECT PYTHON RERUN_OF RESULTS_DIR ROWS RUN_DATA RUN_KIND RUN_STARTED SANDBOX ' +
+    'OVERRIDE PUBLISH_TO PUBLISH_TOKEN PERSON_IDLE_MS PROJECT PYTHON RERUN_OF RESULTS_DIR ROWS RUN_DATA RUN_KIND RUN_STARTED RUN_TESTS SANDBOX ' +
     'SCREENS SUITE SUITE_MAP SUITE_STEP SURFACE SYSTEM TAGS TRIGGER UIA_FIXTURE WATCH SHORT_SECRET ' +
     'RUN_PREPARED INITIATOR MACHINE QUIET_SUMMARY FLOWS_DIR HEALTH_VERBOSE ENV ' +
     // Remote machines.
@@ -126,8 +126,13 @@ function warnUnknownEnv(env: NodeJS.ProcessEnv = process.env): void {
 /** The Workbench's layer: the person's own choices for a Workbench run (PLAYBLOCKS_LAUNCH, JSON). */
 function workbenchLayer(env: NodeJS.ProcessEnv = process.env): SettingsPatch {
   const raw = env[LAUNCH_ENV];
-  // Workbench runs keep everything as it comes (the switch in the Run menu sets your own choice).
-  const base: SettingsPatch = env.PLAYBLOCKS_RUN_KIND === 'workbench' ? { timeline: 'dense' } : {};
+  // A Workbench run of one test keeps everything as it comes; a run of several tests is light, as a
+  // regression is (the reporter counts the run's tests before the workers start). Both are defaults:
+  // your own choice (the timeline switch in the Run menu) wins.
+  const base: SettingsPatch =
+    env.PLAYBLOCKS_RUN_KIND === 'workbench'
+      ? { timeline: Number(env.PLAYBLOCKS_RUN_TESTS) > 1 ? 'light' : 'dense' }
+      : {};
   if (!raw) return base;
   try {
     return { ...base, ...checkSettings(JSON.parse(raw), 'the Workbench (your own choices)') };

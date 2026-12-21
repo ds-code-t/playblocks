@@ -3780,28 +3780,29 @@
   }
   $('#profiles').addEventListener('click', openProfiles);
 
-  // ---- the timeline switch in the Run menu: dense (Workbench runs' own, on by default) or light ----
+  // ---- the timeline switch in the Run menu: by default a run of one test is dense and a run of
+  // several light; your own choice holds every Workbench run to one density ----
   // It is your own choice for Workbench runs (the launch block's Workbench layer), never a file's.
-  async function denseSwitch(set) {
+  async function timelineSwitch(set) {
     const [launch] = await call('launch.show');
     const settings = { ...(launch.own?.settings ?? {}) };
     if (set === undefined) {
-      $('#run-dense').checked = (settings.timeline ?? 'dense') === 'dense';
+      $('#run-timeline').value = typeof settings.timeline === 'string' ? settings.timeline : '';
       return;
     }
-    if (set) delete settings.timeline;
-    else settings.timeline = 'light';
+    if (set) settings.timeline = set;
+    else delete settings.timeline;
     await call('launch.set', { settings });
     status(
       set
-        ? 'Workbench runs keep a dense timeline.'
-        : 'Workbench runs keep a light timeline, as plain runs do.',
+        ? `Workbench runs keep a ${set} timeline.`
+        : 'Workbench runs keep a dense timeline for one test and a light one for several.',
     );
   }
-  $('#run-dense').addEventListener('change', (e) =>
-    denseSwitch(e.target.checked).catch((x) => status(x.message, true)),
+  $('#run-timeline').addEventListener('change', (e) =>
+    timelineSwitch(e.target.value).catch((x) => status(x.message, true)),
   );
-  denseSwitch().catch(() => {});
+  timelineSwitch().catch(() => {});
 
   // ---- the upgrade check: the same operation as the CLI and MCP tool ----
   async function runUpgradeCheck() {

@@ -187,7 +187,7 @@ test("run-wide settings are the project's only: a block's settings do not offer 
   assert.equal(await page.locator('[data-setting="publish"]').count(), 1);
 });
 
-test('the Run menu holds the timeline switch: dense for Workbench runs by default, light when switched off', async (t) => {
+test('the Run menu holds the timeline switch: by default one test dense and several light; your own choice holds every run', async (t) => {
   const dir = freshProject(t, { 'package.json': '{ "type": "module" }\n', 'p.spec.ts': SPEC });
   const wb = await startWorkbench({ cwd: dir, registry: await loadRegistry(), host: false });
   t.after(() => wb.stop());
@@ -196,8 +196,8 @@ test('the Run menu holds the timeline switch: dense for Workbench runs by defaul
   await page.goto(wb.url);
   await page.waitForSelector('body[data-ready]');
   await clickMoved(page, '#menu-run');
-  await page.waitForSelector('#run-dense');
-  assert.equal(await page.isChecked('#run-dense'), true);
+  await page.waitForSelector('#run-timeline');
+  assert.equal(await page.inputValue('#run-timeline'), '');
   const own = async () =>
     (
       (await page.evaluate(() =>
@@ -206,14 +206,18 @@ test('the Run menu holds the timeline switch: dense for Workbench runs by defaul
         ),
       )) as { own: { settings?: { timeline?: string } } }[]
     )[0]!;
-  await page.uncheck('#run-dense');
-  await page.waitForFunction(() =>
-    /light timeline/.test(document.querySelector('#status')!.textContent ?? ''),
-  );
+  const said = (re: RegExp) =>
+    page.waitForFunction(
+      (src) => new RegExp(src).test(document.querySelector('#status')!.textContent ?? ''),
+      re.source,
+    );
+  await page.selectOption('#run-timeline', 'light');
+  await said(/keep a light timeline\./);
   assert.equal((await own()).own.settings?.timeline, 'light');
-  await page.check('#run-dense');
-  await page.waitForFunction(() =>
-    /dense timeline/.test(document.querySelector('#status')!.textContent ?? ''),
-  );
+  await page.selectOption('#run-timeline', 'dense');
+  await said(/keep a dense timeline\./);
+  assert.equal((await own()).own.settings?.timeline, 'dense');
+  await page.selectOption('#run-timeline', '');
+  await said(/light one for several/);
   assert.equal((await own()).own.settings?.timeline, undefined);
 });
