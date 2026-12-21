@@ -2,12 +2,11 @@
 // typing, pasting, clearing, choosing and scrolling. Each word's meaning is written once here and
 // done the same way on a page and on a driver; the surface gives the gestures.
 import type { Gesture, MousePath } from '../driver/index.ts';
-import type { Description } from '../element-types/index.ts';
+import { customCategory, type Description, getCategory } from '../element-types/index.ts';
 import { PbError } from '../registry/index.ts';
 import { defineDoer, type DoKit, testSide } from './doers.ts';
 import { listOf, type StepAction, type Target } from './grammar.ts';
 import { parseKeys } from './keys.ts';
-import { categoryOf } from './predicate.ts';
 import { resolveKeys } from '../driver/index.ts';
 
 /** The thing a phrase acts on, or its clear refusal. */
@@ -27,7 +26,11 @@ const atEach = (a: StepAction, k: DoKit, g: Gesture) =>
 export function pathOf(a: StepAction, t: Target | undefined = a.target): MousePath {
   if (a.path) return a.path;
   const d = t && !('it' in t) && !listOf(t) ? (t as Description) : undefined;
-  return (d?.category ? categoryOf(d)?.mousePath : undefined) ?? 'straight';
+  return (
+    (d?.category
+      ? (getCategory(d.category) ?? (d.custom ? customCategory(d.category) : undefined))?.mousePath
+      : undefined) ?? 'straight'
+  );
 }
 
 // The clicks: one press, with the button and the keys the word holds (`shift-click`); `accept` on

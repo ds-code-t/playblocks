@@ -35,7 +35,7 @@ test('off', async ({ page }) => {
 });
 
 test('on', async ({ page }) => {
-  profile({ canvasText: true });
+  profile({ canvasText: true, intrusiveness: { steps: 'page' } });
   await page.route('https://chart.test/', (r) => r.fulfill({ contentType: 'text/html', body: CHART }));
   await pb('log "canvas text from here"');
   await page.goto('https://chart.test/');

@@ -62,7 +62,8 @@ export {
   valueTypeFromFile,
 } from './session.ts';
 export { auditPage } from './audit.ts';
-export { type DriverHost, locateOn, revealOn, runOnDriver } from './ondriver.ts';
+export { type DriverHost, runOnDriver } from './ondriver.ts';
+export { locateOn, revealOn } from './finder.ts';
 export { makeDriver as desktopDriver, notePersonInput } from './apps.ts';
 export { defineShortcut, type KeysBySystem, shortcutList } from '../driver/index.ts';
 export { type ValueEntry, valueMap } from './valuemap.ts';

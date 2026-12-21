@@ -1,19 +1,12 @@
-// One capture per page per moment.
-// Picture queries, the closed-root and canvas stand-ins and {{page: ...}} read the same composite
-// snapshot instead of each capturing the page again. A capture is reused while the page's change
+// One capture per page per moment: the frame.
+// A step's finding, its checks, picture queries and {{page: ...}} read the same composite snapshot
+// instead of each capturing the page again. A capture is reused while the page's change
 // feed says nothing changed (the same address, scroll and window size, and no change counted), and
 // for at most a short time, since an animation the compositor draws alone moves nothing the feed
 // counts.
-import type { Locator, Page } from '@playwright/test';
+import type { Page } from '@playwright/test';
 import type { BrowserDriver, DrawnParts } from '../driver-browser/index.ts';
-import {
-  type Recipe,
-  recipeOf,
-  Snapshot,
-  type SnapshotFile,
-  type SNode,
-  THRESHOLDS,
-} from '../snapshot/index.ts';
+import { Snapshot, type SnapshotFile, THRESHOLDS } from '../snapshot/index.ts';
 import { currentSettings, reachOf } from '../settings/index.ts';
 import { recordEvent } from '../records/index.ts';
 import { type FeedStamp, feedOf } from '../watch/index.ts';
@@ -148,72 +141,6 @@ export async function pageFrame(page: Page): Promise<{ snap: Snapshot; driver: B
   let snap = snapshots.get(read);
   if (!snap) snapshots.set(read, (snap = new Snapshot(read.file())));
   return { snap, driver };
-}
-
-/**
- * The frame's node for the element a locator holds (its first), in the page read now: its ref
- * found from the live element, never guessed; undefined when it is not there or not in the read.
- */
-export async function frameNodeOf(
-  l: Locator,
-  timeout = 1000,
-): Promise<{ snap: Snapshot; node: SNode; driver: BrowserDriver } | undefined> {
-  const handle = await l
-    .first()
-    .elementHandle({ timeout })
-    .catch(() => null);
-  if (!handle) return undefined;
-  try {
-    const { snap, driver } = await pageFrame(l.page());
-    const ref = await driver.refOf(handle);
-    return ref && snap.byRef.has(ref) ? { snap, node: snap.node(ref), driver } : undefined;
-  } finally {
-    await handle.dispose().catch(() => {});
-  }
-}
-
-/**
- * A step's own finding counts toward the step budget too: most
- * steps find their element without a capture, so a big page showed no sign of being over budget.
- * The first time finding one element on a page takes longer than the step recipe's budget, the
- * page steps down (as an over-budget capture does) and the run log says so, once per page.
- */
-export function noteFindTime(page: Page, ms: number): void {
-  const recipe = recipeNow(page);
-  if (!recipe.budgetMs || ms <= recipe.budgetMs || foundSlow.has(page)) return;
-  foundSlow.add(page);
-  recordEvent({
-    type: 'log',
-    level: 'info',
-    msg: `finding the element took ${ms} ms on this page, over the ${recipe.name} budget of ${recipe.budgetMs} ms: each element found is held for the rest of its step`,
-  });
-}
-
-/** Whether finding elements on this page went over the step budget (steps hold what they find). */
-export function isBigPage(page: Page): boolean {
-  return foundSlow.has(page);
-}
-
-const foundSlow = new WeakSet<Page>();
-const heldSaid = new WeakSet<object>();
-
-/**
- * Say once per page that its finds are held (a find under the step budget
- * but over the hold threshold holds its element, and the log has to say so). Separate from the
- * over-budget line, which only says the page went over the budget.
- */
-export function noteFindsHeld(page: object, ms: number, log: (msg: string) => void = logInfo): boolean {
-  if (heldSaid.has(page)) return false;
-  heldSaid.add(page);
-  log(`finding an element on this page took ${ms} ms: each element found is held for the rest of its step`);
-  return true;
-}
-
-function logInfo(msg: string): void {
-  recordEvent({ type: 'log', level: 'info', msg });
-}
-function recipeNow(_page: Page): Recipe {
-  return recipeOf(currentSettings().composite);
 }
 
 /** The visibility cut-offs in force (setting "visibility"), written into the file when not the defaults. */

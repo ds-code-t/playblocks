@@ -86,7 +86,7 @@ export async function screenElement(key: string, loc: Locator): Promise<void> {
   if (!st || st.look === 'none') return;
   const now = await nodeNow(loc).catch(() => undefined);
   if (!now) return;
-  const { trusted } = await import('./ondriver.ts');
+  const { trusted } = await import('./finder.ts');
   const opts = trusted();
   const was = st.elements[key];
   if (st.recording || !was) {

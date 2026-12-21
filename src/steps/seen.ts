@@ -10,7 +10,7 @@ import type { Look, Seen } from './surface.ts';
 const TAKES_TEXT = new Set(['textbox', 'searchbox', 'combobox', 'spinbutton']);
 
 /** Whether any part of a node's box is inside the window. */
-function inWindow(snap: Snapshot, n: SNode): boolean {
+export function inWindow(snap: Snapshot, n: SNode): boolean {
   const b = n.box;
   const w = snap.viewport;
   if (!b || !w.w || !w.h) return true;

@@ -66,10 +66,7 @@ const SAME_BY_HAND = /\b([\w$]+)\.tag\s*[!=]==?\s*([\w$]+)\.tag\b/g;
  * Files that still find an element again by a comparison of their own, each with what takes it away.
  * The test fails once a file here no longer holds one, so the list only shrinks.
  */
-const SAME_LEFT: Record<string, string> = {
-  'src/element-types/refind.ts':
-    'finding an element again in the browser runner, which goes when a step reads the frame (phase 6b)',
-};
+const SAME_LEFT: Record<string, string> = {};
 
 /** Each line of a library file that compares pages or elements by hand. */
 function byHand(file: string, module: string, text: string): string[] {

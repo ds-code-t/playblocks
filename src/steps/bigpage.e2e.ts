@@ -1,7 +1,6 @@
-// A page of 3,000 rows, the cap for torture and stress pages : `click the 100th "Go" Button`
-// took 22 s per click because the step found its element seven times, each a pass over every row.
-// Now a step finds it once and, where that was slow, holds it for the rest of the step; the first
-// slow find says so in the run log, against the step budget.
+// A page of 3,000 rows, the cap for torture and stress pages: `click the 100th "Go" Button` finds its
+// element once, in the frame, and holds it for the rest of the step; a capture over the step budget
+// says so in the run log.
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -40,7 +39,7 @@ function walk(dir: string, out: string[] = []): string[] {
   return out;
 }
 
-test('a big page: each step finds its element once, and says when finding is over budget', async (t) => {
+test('a big page: each step finds its element once, and says when the capture is over budget', async (t) => {
   const dir = freshProject(t, {
     'playwright.config.ts':
       "import { defineConfig } from 'playblocks';\nexport default defineConfig({ workers: 1 });\n",
@@ -49,17 +48,16 @@ test('a big page: each step finds its element once, and says when finding is ove
   const t0 = Date.now();
   await runTests(dir, {});
   const ms = Date.now() - t0;
-  // At 20,000 rows: 22 s per click on Windows before, about 1.5 s each after; at 3,000 rows less.
   assert.ok(ms < 60_000, `ten clicks took ${ms} ms`);
   const texts = walk(dir)
     .filter((f) => /\.(json|jsonl|md|txt)$/.test(f) && !f.includes('node_modules'))
     .map((f) => readFileSync(f, 'utf8'));
   assert.ok(
     texts.some((x) =>
-      /finding the element took \d+ ms on this page, over the step\+? budget of 10 ms/.test(x),
+      /the page's capture took \d+ ms, over the step\+? budget of 10 ms/.test(x),
     ),
     'the budget line is in the run log',
   );
-  const lines = texts.join('\n').match(/finding the element took/g) ?? [];
+  const lines = texts.join('\n').match(/the page's capture took/g) ?? [];
   assert.ok(lines.length >= 1);
 });

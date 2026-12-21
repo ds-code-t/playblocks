@@ -225,9 +225,9 @@ export const SETTINGS = {
     value: parts({
       steps: choice(LEVELS, {
         label: 'The steps of a test may reach',
-        default: 'page',
+        default: 'isolated',
         about:
-          "The steps of a test. A browser step's own reads (labels, names, sections, keys) run in the page's own world, so browser steps need page, and below it each one fails, saying so; a step of a desktop app needs outside.",
+          "The steps of a test. A browser step finds and reads in the frame, which is read from outside, and acts through Playwright, whose checks before input run in its isolated world, so browser steps need isolated, and below it each one fails, saying so; a step that runs a script in the page's own world (a dialog's own show or close, canvas text) needs page; a step of a desktop app needs outside.",
         example: "intrusiveness: { steps: 'page' }",
       }),
       hardFailure: choice(LEVELS, {

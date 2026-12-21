@@ -2,7 +2,7 @@
 // (`for every Row as "order":`) or a step saves an element, and when a step's target is
 // `{{order.live}}` or `{{order.query}}`. The data module keeps the named element (description,
 // trusted key, snapshot) and its default value; this file reads them off a page and finds them again.
-import type { Locator, Page } from '@playwright/test';
+import type { Locator } from '@playwright/test';
 import {
   currentScope,
   type ElementSnapshot,
@@ -126,20 +126,21 @@ const cssAttr = (kv: string) => {
   return `[${kv.slice(0, at)}=${JSON.stringify(kv.slice(at + 1))}]`;
 };
 
-/** A locator for an element by its trusted key alone, or undefined when it has none. */
-function keyLocator(root: Page | Locator, key: TrustedKey): Locator | undefined {
+/** The CSS for an element by its trusted key alone, or undefined when it has none. */
+function keyCss(key: TrustedKey): string | undefined {
   if (!key.own) return undefined;
   const own = `${key.tag}${cssAttr(key.own)}`;
-  return root.locator(key.anchor ? `${cssAttr(key.anchor)} ${own}` : own);
+  return key.anchor ? `${cssAttr(key.anchor)} ${own}` : own;
 }
 
 /**
  * Find a named element again for a step: `via` live (identity) or query (its description, run by
- * the grammar's own finder). Falls back to the other as the `namedFallback` setting says.
+ * the grammar's own finder). Falls back to the other as the `namedFallback` setting says. `byKey`
+ * finds the one element a CSS selector names, or nothing when it names none or several.
  */
 export async function findNamedLocator(
   nameOrRef: string | { $named: string; via: 'live' | 'query' },
-  root: Page | Locator,
+  byKey: (css: string) => Promise<Locator | undefined>,
   byDescription: (description: string, el: NamedElement) => Promise<Locator | undefined>,
 ): Promise<NamedFound<Locator>> {
   const ref = typeof nameOrRef === 'string' ? { $named: nameOrRef, via: 'live' as const } : nameOrRef;
@@ -151,14 +152,9 @@ export async function findNamedLocator(
     });
   return findNamed(el, ref.via, {
     byKey: async (e) => {
-      const loc = keyLocator(root, e.key as TrustedKey);
-      if (!loc) return undefined;
-      return (await loc.count()) === 1 ? loc : undefined;
+      const css = keyCss(e.key as TrustedKey);
+      return css ? byKey(css) : undefined;
     },
-    byDescription: async (e) => {
-      const loc = await byDescription(e.description, e);
-      if (!loc) return undefined;
-      return (await loc.count()) > 0 ? loc.first() : undefined;
-    },
+    byDescription: (e) => byDescription(e.description, e),
   });
 }

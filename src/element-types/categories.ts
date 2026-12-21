@@ -535,7 +535,7 @@ function builtinOf(name: string, at?: string): Category | undefined {
 }
 
 /** Whether a conditional variant applies: a callback that runs a query here (page or snapshot). */
-export type Holds = (query: string) => boolean;
+type Holds = (query: string) => boolean;
 
 /** The variants that apply (conditionals checked with holds; without it, every variant counts). */
 export function activeVariants(c: Category, holds?: Holds): Variant[] {

@@ -91,7 +91,7 @@ test('a step that needs more than the level in force fails and says so; each phr
       "import { defineConfig } from 'playblocks';\nexport default defineConfig({ workers: 1 });\n",
     'l.spec.ts': `import { pb, profile, test } from 'playblocks';
 test('locked', async ({ page }) => {
-  profile({ intrusiveness: { steps: 'isolated' } });
+  profile({ intrusiveness: { steps: 'outside' } });
   await page.setContent('<button>Go</button>');
   await pb('log "nothing in the page"');
   await pb('click the "Go" Button');
@@ -115,18 +115,18 @@ test('free', async ({ page }) => {
   assert.deepEqual(
     locked.map((e) => [e.phrase, e.status, e.level, e.needs]),
     [
-      ['log "nothing in the page"', 'passed', 'isolated', 'outside'],
-      ['click the "Go" Button', 'failed', 'isolated', 'page'],
+      ['log "nothing in the page"', 'passed', 'outside', 'outside'],
+      ['click the "Go" Button', 'failed', 'outside', 'isolated'],
     ],
   );
   const record = readFileSync(join(recs.get('locked')!, 'record.json'), 'utf8');
   assert.match(
     record,
-    /needs the level page, and the level in force here is isolated \(intrusiveness\.steps, from test \\"locked\\"\)/,
+    /needs the level isolated, and the level in force here is outside \(intrusiveness\.steps, from test \\"locked\\"\)/,
   );
   assert.deepEqual(
     phrases('free').map((e) => [e.status, e.level, e.needs]),
-    [['passed', 'page', 'page']],
+    [['passed', 'isolated', 'isolated']],
   );
 });
 

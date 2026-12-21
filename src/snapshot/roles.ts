@@ -114,7 +114,7 @@ export const INTERACTIVE = new Set([
   'treeitem',
 ]);
 
-export const NAME_FROM_CONTENT = new Set([
+const NAME_FROM_CONTENT = new Set([
   'button',
   'link',
   'heading',

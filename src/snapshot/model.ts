@@ -191,6 +191,8 @@ export const ATTR = {
   pageScroll: 'data-pb-page-scroll',
   fg: 'data-pb-fg',
   bg: 'data-pb-bg',
+  /** The colour of an accent bar down its left side (two pixels or wider). */
+  border: 'data-pb-border',
   path: 'data-pb-path',
   hash: 'data-pb-hash',
   value: 'data-pb-value',

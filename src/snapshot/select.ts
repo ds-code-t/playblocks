@@ -40,6 +40,16 @@ const IMAGE_RE = /^image=(.+?)(?:@(0?\.\d+|1(?:\.0+)?))?$/i;
 const PAINT_RE = /^paint~(#?[0-9a-z]+)(?:<(\d+(?:\.\d+)?))?(?:>(\d+(?:\.\d+)?)%)?$/i;
 
 /** XPath 3 syntax the homemade XPath 1 subset does not read: functions, operators, expressions. */
+/**
+ * CSS as the frame answers it: what the browser knew only live is a mark of the capture (the
+ * element with the keyboard focus is `data-pb-focused`).
+ */
+export function frameCss(css: string): string {
+  return css
+    .replace(/:focus-within\b/g, ':has([data-pb-focused="1"])')
+    .replace(/:focus(-visible)?\b/g, '[data-pb-focused="1"]');
+}
+
 export const XPATH3_RE =
   /\b(matches|replace|tokenize|string-join|upper-case|lower-case|ends-with|format-number|exists|empty|head|tail|reverse|distinct-values|sort|abs|round-half-to-even|serialize|parse-json|path)\s*\(|\b(let|for|some|every)\s+\$|\b(instance\s+of|treat\s+as|cast\s+as|castable\s+as)\b|\|\||=>|\bmap\s*\{|\barray\s*\{|\bif\s*\(.*\)\s*then\b/;
 
@@ -188,7 +198,7 @@ export function deltaE(a: [number, number, number], b: [number, number, number])
 }
 
 /** fg~#d32f2f<12 or bg~red (default tolerance 10). */
-export const COLOR_RE = /^(fg|bg)~(#?[0-9a-z]+)(?:<(\d+(?:\.\d+)?))?$/i;
+const COLOR_RE = /^(fg|bg)~(#?[0-9a-z]+)(?:<(\d+(?:\.\d+)?))?$/i;
 
 // ---------- backend ----------
 
@@ -226,7 +236,10 @@ export function snapshotBackend(snap: Snapshot, opts: BackendOptions = {}): Back
       if (kind === 'ref') return { nodes: inScope(scope, [snap.node(s.slice(4))]), engine: 'ref' };
       if (kind === 'css') {
         try {
-          return { nodes: inScope(scope, els([...snap.doc.querySelectorAll(s.slice(4))])), engine: 'css' };
+          return {
+            nodes: inScope(scope, els([...snap.doc.querySelectorAll(frameCss(s.slice(4)))])),
+            engine: 'css',
+          };
         } catch (e) {
           throw new PbError('E_INPUT', `bad CSS selector: ${(e as Error).message}`);
         }

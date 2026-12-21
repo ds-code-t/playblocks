@@ -860,11 +860,6 @@ export function profileTrust(cwd: string, name: string): ProfileTrust {
 
 let trustNow: ProfileTrust = { trust: [], distrust: [] };
 
-/** The trust lists of the profile in force (empty when none). */
-export function trustInForce(): ProfileTrust {
-  return trustNow;
-}
-
 /** The attributes an identity may rest on: the usual ones and the profile's trusted, less its distrusted. */
 export function trustedKeys(base: string[]): string[] {
   const out = [...new Set([...trustNow.trust, ...base])];
