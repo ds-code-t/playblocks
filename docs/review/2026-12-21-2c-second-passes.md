@@ -107,7 +107,7 @@ With `profile({ timeline: 'dense' })` in the test's body and `page.goto` right a
 
 ### 11. A click with a key held loses the key on canvas text
 
-`shift-click the "Q3" Text` on a chart, with `canvasText` on, clicks without Shift: the stand-in's `click` in `src/steps/closedfind.ts` takes the button and drops the modifiers. It passes, silently.
+`shift-click the "Q3" Text` on a chart, with `canvasText` on, clicks without Shift: the stand-in's `click` in `src/steps/canvasfind.ts` takes the button and drops the modifiers. It passes, silently.
 
 ### 12. Small points
 
