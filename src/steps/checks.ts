@@ -365,26 +365,27 @@ async function tally(a: StepAction, d: Description, v: string | undefined, k: Do
   const s = k.surface;
   const not = !!a.not;
   let n = 0;
-  let ok = 0;
+  let ok: unknown[] = [];
   const held = await lookUntil(k, async () => {
     const hits = await s.now(a, d);
     n = hits.length;
-    ok = 0;
+    ok = [];
     for (const hit of hits) {
       const seen = await s.seen(hit);
-      if (seen && (await holdsOn(seen, a, v, d.category)) !== not) ok++;
+      if (seen && (await holdsOn(seen, a, v, d.category)) !== not) ok.push(hit);
     }
     // every needs something to check: a page that has not drawn its checkboxes yet must not pass
     // "every Checkbox is checked".
-    return quantityHolds(d, n, ok);
+    return quantityHolds(d, n, ok.length);
   });
-  if (held) return;
+  // What it found holding is `it` and `them` for the phrase after.
+  if (held) return s.them(ok);
   const kind = categoryWord(d.category ?? '')?.singular ?? 'element';
   throw new PbError(
     'E_ASSERT',
     d.every && n === 0
       ? `${stepSaid(a)}: no ${kind} was found, and every needs at least one`
-      : `${stepSaid(a)}: it holds for ${ok} of ${n} ${d.category ?? 'elements'}`,
+      : `${stepSaid(a)}: it holds for ${ok.length} of ${n} ${d.category ?? 'elements'}`,
     d.every && n === 0
       ? {
           possibleCause: `this may be because the check needs at least one; when none is fine, the check is what must not be there (ensure no ${kind} is not ...)`,

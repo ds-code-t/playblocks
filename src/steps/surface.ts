@@ -81,6 +81,11 @@ export interface Surface<H = unknown> {
    * too in `full`. The first is `it` for the phrase after.
    */
   now(a: StepAction, thing: Target, mode?: 'human' | 'full'): Promise<H[]>;
+  /**
+   * What a check found: `it` and `them` for the phrase after are these elements, one or a group
+   * (none leaves nothing to refer to).
+   */
+  them(hits: H[]): void;
   /** What a person sees of an element now; undefined when it is gone. */
   seen(hit: H): Promise<Seen | undefined>;
   /** The first element inside one that a query names (a disclosure's summary, a Close Button). */

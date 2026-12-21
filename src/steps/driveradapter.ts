@@ -33,6 +33,8 @@ interface Finding {
   root(): Promise<SNode | undefined>;
   /** The elements a thing names in a fresh snapshot, in the mode given. */
   now(a: StepAction, thing: Target, mode?: 'human' | 'full'): Promise<SNode[]>;
+  /** What a check found, as `it` and `them` for the phrase after. */
+  them(nodes: SNode[]): void;
   /** The same element in a fresh snapshot, and that snapshot; undefined when it is gone. */
   again(n: SNode): Promise<{ snap: Snapshot; node: SNode } | undefined>;
   /** The first element inside one that a query names. */
@@ -57,6 +59,7 @@ export function driverSurface(h: DriverSide, finding: Finding): Surface<SNode> {
     each: finding.each,
     count: finding.count,
     now: finding.now,
+    them: finding.them,
     async seen(n) {
       const got = await finding.again(n);
       return got && seenOf(got.snap, got.node);

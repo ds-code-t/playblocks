@@ -999,7 +999,7 @@ export class Evaluator<N> {
    * default), any when at least one does (false on empty), no when none does (true on empty). With
    * no quantifier, `the X` passes when one member passes; a plural or a count when all do.
    */
-  async check(subject: Operand, given: Claim, scope?: N): Promise<CheckResult> {
+  async check(subject: Operand, given: Claim, scope?: N): Promise<CheckResult<N>> {
     // A subject read as a value type compares as that type: a value written on the other side with
     // no type of its own is read the same way (`the "Total" Text money is about 10`).
     const sv = subject.kind === 'thing' || subject.kind === 'value' ? subject.vtype : undefined;
@@ -1024,14 +1024,16 @@ export class Evaluator<N> {
       : await this.set(inner, scope);
     if (claim.kind === 'exists' && !how) {
       const pass = members.length > 0 !== !!claim.not;
-      return { pass, members: members.length, passed: claim.not ? 0 : members.length };
+      const held = claim.not ? [] : members;
+      return { pass, members: members.length, passed: held.length, held };
     }
-    let passed = 0;
+    const held: Item<N>[] = [];
     const type = subject.kind === 'thing' ? subject.type : undefined;
-    for (const m of members) if (await this.claim(m, claim, scope, type)) passed++;
+    for (const m of members) if (await this.claim(m, claim, scope, type)) held.push(m);
+    const passed = held.length;
     const n = members.length;
     let pass: boolean;
-    let empty: CheckResult['empty'];
+    let empty: CheckResult<N>['empty'];
     // A quantifier a project or profile defines its own way: its tally decides.
     const own = quant ? this.quantifier(quant, type) : undefined;
     if (own?.check) pass = own.check(passed, n);
@@ -1049,7 +1051,7 @@ export class Evaluator<N> {
     } else if (how) pass = how.row.holds(passed, n, this.countNumber(how.n));
     else if (isPlural(subject)) pass = n > 0 && passed === n;
     else pass = passed > 0;
-    return { pass, members: n, passed, ...(empty ? { empty } : {}) };
+    return { pass, members: n, passed, held, ...(empty ? { empty } : {}) };
   }
 
   /**
@@ -1101,10 +1103,12 @@ export class Evaluator<N> {
   }
 }
 
-interface CheckResult {
+interface CheckResult<N> {
   pass: boolean;
   members: number;
   passed: number;
+  /** The members the claim held for: what `it` and `them` are after the check. */
+  held: Item<N>[];
   /** An `every` on an empty set, and how the setting took it. */
   empty?: 'fail' | 'warn' | 'silent';
 }

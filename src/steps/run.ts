@@ -1048,7 +1048,7 @@ function holdAll(ctx: RunCtx, host: DriverHost, nodes: SNode[]): Promise<Locator
 
 /** The elements a thing names now, each held for input (none is an answer); `it` is the element the step before acted on. */
 async function findNow(t: Target, ctx: RunCtx, mode: StepMode = ctx.mode): Promise<Locator[]> {
-  if ('it' in t) return ctx.prev ? [ctx.prev] : [];
+  if ('it' in t) return itNow(ctx);
   const { find, host, t: own } = await finderFor(ctx, t, mode);
   return holdAll(ctx, host, await find.now(finding(own), own, mode));
 }
@@ -1171,6 +1171,23 @@ async function waitShown(
 async function holdFound(ctx: RunCtx, n: PageNode): Promise<Locator> {
   const { snap, driver } = await pageFrame(ctx.page);
   return hold(ctx.page, snap, driver, snap.byRef.get(n.node.ref) ?? n.node);
+}
+
+/**
+ * The groups checks found (`ensure every Checkbox is checked, then click them`), by the element `it`
+ * holds first: a phrase on `it` or `them` visits each.
+ */
+const groups = new WeakMap<Locator, Locator[]>();
+
+/** What a check found, as `it` and `them` for the phrase after: one element, a group, or none. */
+function setThem(ctx: RunCtx, locs: Locator[]): void {
+  ctx.prev = locs[0];
+  if (locs.length > 1) groups.set(locs[0], locs);
+}
+
+/** What `it` holds: the group a check found, or the one element. */
+function itNow(ctx: RunCtx): Locator[] {
+  return ctx.prev ? (groups.get(ctx.prev) ?? [ctx.prev]) : [];
 }
 
 /** `it` for the phrase after: the element held, and the query that found it (for `the Button after it`). */
@@ -2162,10 +2179,10 @@ const PAGE_SIDE: LoopSide<RunCtx> = {
     // check (an unknown state) is still an error.
     if (cond.lex?.check) {
       try {
-        await runAction(
-          { ...cond, word: word('ensure') },
-          { ...ctx, timeout: currentSettings().conditionLook },
-        );
+        const look: RunCtx = { ...ctx, timeout: currentSettings().conditionLook };
+        await runAction({ ...cond, word: word('ensure') }, look);
+        // `them` after `then` is what the condition found.
+        if (look.prev) ctx.prev = look.prev;
         return true;
       } catch (e) {
         if (e instanceof PbError && e.code === 'E_ASSERT') return false;
@@ -2751,7 +2768,14 @@ async function runLex(a: StepAction, ctx: RunCtx): Promise<unknown> {
       r = await ev.check(lx.check.subject, lx.check.claim);
     }
     recordEvent({ type: 'condition', text: said(a), holds: r.pass });
-    if (r.pass) return true;
+    if (r.pass) {
+      // What it found holding is `it` and `them` for the phrase after.
+      const found = r.held.flatMap((x) =>
+        'node' in x && !(x.node instanceof DataNode) ? [x.node as PageNode] : [],
+      );
+      if (found.length) setThem(ctx, await Promise.all(found.map((n) => holdFound(ctx, n))));
+      return true;
+    }
     const err = new PbError(
       'E_ASSERT',
       r.empty === 'fail'
@@ -3913,15 +3937,20 @@ function surfaceOf(ctx: RunCtx): Surface<Locator> {
   return pageSurface(ctx.page, {
     each: (a, thing, visit) => eachOnPage(a, thing, visit, ctx),
     async count(thing) {
-      if ('it' in thing) return ctx.prev && (await nodeNow(ctx.prev)) ? 1 : 0;
+      if ('it' in thing) {
+        let n = 0;
+        for (const l of itNow(ctx)) if (await nodeNow(l)) n++;
+        return n;
+      }
       const { find, t: own } = await finderFor(ctx, thing);
       return find.count(finding(own), own);
     },
     async now(thing, m) {
       const locs = await findNow(thing, ctx, m ?? ctx.mode);
-      if (locs[0]) ctx.prev = locs[0];
+      if (locs[0] && !('it' in thing)) ctx.prev = locs[0];
       return locs;
     },
+    them: (locs) => setThem(ctx, locs),
     async inside(l, q) {
       const at = await nodeNow(l);
       if (!at) return undefined;
@@ -4059,11 +4088,16 @@ async function eachOnPage(
   // `it`: the element the step before acted on, held by its identity (a description with `it` in
   // it, `the Button after it`, is found by the finder from the query `it` was found by).
   if ('it' in thing && !(a.lex?.query && JSON.stringify(a.lex.query).includes('"kind":"it"'))) {
-    const loc = ctx.prev;
-    if (!loc) throw new PbError('E_INPUT', '"it" has nothing to refer to');
-    if (isHeld(loc)) await itThere(loc, a, ctx.timeout);
-    const now = isHeld(loc) ? await nodeNow(loc) : undefined;
-    return asAPerson(loc, now?.node);
+    const all = itNow(ctx);
+    if (!all.length) throw new PbError('E_INPUT', '"it" has nothing to refer to');
+    // One element, or each of the group a check found; after it, `it` is the same again.
+    for (const loc of all) {
+      if (isHeld(loc)) await itThere(loc, a, ctx.timeout);
+      const now = isHeld(loc) ? await nodeNow(loc) : undefined;
+      await asAPerson(loc, now?.node);
+    }
+    setThem(ctx, all);
+    return;
   }
   const d = thing as Description;
   if (!('it' in thing) && d.quantity === 'no')

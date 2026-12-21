@@ -64,6 +64,8 @@ interface PageSide {
   count(thing: Target): Promise<number>;
   /** The elements a thing names now, in the mode given (the first is `it` after). */
   now(thing: Target, mode?: 'human' | 'full'): Promise<Locator[]>;
+  /** What a check found, as `it` and `them` for the phrase after. */
+  them(locs: Locator[]): void;
   /** The first element inside one that a query names. */
   inside(l: Locator, q: string): Promise<Locator | undefined>;
   /** Whether an element is one of these types (the first that it is). */
@@ -135,6 +137,7 @@ export function pageSurface(page: Page, side: PageSide): Surface<Locator> {
     each: side.each,
     count: (_a, thing) => side.count(thing),
     now: (_a, thing, m) => side.now(thing, m),
+    them: (locs) => side.them(locs),
     seen: (l) => seenOnPage(l),
     inside: (l, q) => side.inside(l, q),
     // A dialog's own show() or close() is a script in the page's own world.

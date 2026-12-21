@@ -438,6 +438,8 @@ export interface Finder {
   place(q: Query): Promise<SNode>;
   /** The element a thing names, or each one of a set (each found again by its identity before its turn). */
   each(a: StepAction, thing: Target, visit: (n: SNode) => Promise<unknown>): Promise<void>;
+  /** What a check found, as `it` and `them` for the phrase after: one element, a group, or none. */
+  them(nodes: SNode[]): void;
   /** How many elements a thing names now. */
   count(a: StepAction, thing: Target): Promise<number>;
   /** The elements a thing names now, without waiting or revealing. */
@@ -562,15 +564,30 @@ export function finder(h: DriverHost, o: FinderOptions): Finder {
   };
   /** What each element was found by (its description and place among the matches), to find it again. */
   const foundBy = new WeakMap<SNode, { q: Query; i: number }>();
+  /** The groups checks found, by the query `it` holds for them: a phrase on `them` visits each. */
+  const groups = new WeakSet<object>();
+  const them = (nodes: SNode[]) => {
+    const st = o.state();
+    const one = (n: SNode) => parseQuery(`ref=${n.ref}`);
+    if (nodes.length < 2) {
+      st.prev = nodes[0] && one(nodes[0]);
+      return;
+    }
+    const q: Node = { op: 'or', args: nodes.map(one) };
+    groups.add(q);
+    st.prev = q;
+  };
   const each = async (a: StepAction, thing: Target, visit: (n: SNode) => Promise<unknown>) => {
     const q = desc(a, thing);
     const st = o.state();
+    // `them`, a group a check found: each one still there, as `every` visits a set.
+    const group = 'it' in thing && typeof q === 'object' && groups.has(q);
     const seen = (n: SNode) => {
       if (!foundBy.has(n) && st.prev) foundBy.set(n, { q: st.prev, i: 0 });
       return visit(n);
     };
     const any = !('it' in thing) && thing.quantity === 'any';
-    if (!('it' in thing) && (thing.every || any)) {
+    if (group || (!('it' in thing) && (thing.every || any))) {
       // The set is picked once; each element is found again by its identity before its turn, so a
       // page that redraws as it goes acts on each original element once. `any` acts on each one
       // there is, or the one at its place, and on none without failing.
@@ -651,6 +668,7 @@ export function finder(h: DriverHost, o: FinderOptions): Finder {
     target,
     place: async (q) => (await findWaiting(q)).node,
     each,
+    them,
     count: async (a, thing) => query(await h.snap(), desc(a, thing), { mode }).length,
     async now(a, thing, m = mode) {
       const q = desc(a, thing);
