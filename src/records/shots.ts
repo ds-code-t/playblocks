@@ -31,13 +31,16 @@ export interface VisualSettings {
   cellColour: number;
   /** Changed groups of at most this many touching cells are dropped as noise (0, the default: none). */
   noiseCells: number;
-  /**
-   * The two switches, both on by default: keep the step pictures (the setting timeline.keepPictures),
-   * and score them (visual.score: change share, changed boxes, the picture's hash). Pictures off with
-   * scoring on is "score only": each picture is scored on the machine that took it, then dropped.
-   */
-  keepPictures: boolean;
+  /** Score each step picture: its change share, the changed boxes, its hash. */
   score: boolean;
+}
+
+/**
+ * The visual settings with the timeline's word on the pictures themselves (its part keepPictures):
+ * pictures off with scoring on is "score only", each scored on the machine that took it, then dropped.
+ */
+export interface ShotSettings extends VisualSettings {
+  keepPictures?: boolean;
 }
 
 export const VISUAL_DEFAULTS: VisualSettings = {
@@ -45,7 +48,6 @@ export const VISUAL_DEFAULTS: VisualSettings = {
   cellBrightness: 24,
   cellColour: 36,
   noiseCells: 0,
-  keepPictures: true,
   score: true,
 };
 
@@ -403,7 +405,7 @@ function pixelChange(a: Pic, b: Pic): { share: number; box?: [number, number, nu
 export function processShots(
   launchDir: string,
   pics: { file: string; st?: number; at?: number; keep?: boolean }[],
-  v: VisualSettings = VISUAL_DEFAULTS,
+  v: ShotSettings = VISUAL_DEFAULTS,
 ): { rows: ShotRow[]; volatile: Set<number>; notes: string[] } {
   const rows: ShotRow[] = [];
   const notes: string[] = [];
@@ -438,7 +440,9 @@ export function processShots(
   // Kept by its bytes' hash (an exact repeat once), or not kept at all
   // (score only).
   const put = (i: number, ext: string): string =>
-    pics[i].keep === false || !v.keepPictures ? '' : storePicture(launchDir, readFileSync(pics[i].file), ext);
+    pics[i].keep === false || v.keepPictures === false
+      ? ''
+      : storePicture(launchDir, readFileSync(pics[i].file), ext);
   let shownId = '';
   for (let i = 0; i < decoded.length; i++) {
     const d = decoded[i];

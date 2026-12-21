@@ -47,6 +47,14 @@ test('settings cascade: defaults, the master block, then each scope; the nearest
         assert.equal(s.phrasePause, 120);
         assert.equal(sources.phrasePause, 'master');
       });
+      // Whatever a row joins part by part says where each part came from.
+      withScope('step', 'lease', () => {
+        profile({ desktopLease: { mode: 'force' } });
+        const { sources } = settingsWithSources();
+        assert.equal(sources['desktopLease.mode'], 'step "lease"');
+        assert.equal(sources['desktopLease.expires'], 'default');
+        assert.equal(sources.desktopLease, 'step "lease"', 'the whole: the last that set any of it');
+      });
       assert.deepEqual(settingsWithSources().settings.whenever, { screenshot: 'off' });
     });
   });

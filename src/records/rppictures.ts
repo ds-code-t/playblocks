@@ -41,9 +41,9 @@ export class PicturePolicy {
   /** Per test: how many step pictures so far, and the last one (held back while passing). */
   #tests = new Map<string, { n: number; last?: Held; prev?: Held }>();
 
-  constructor(mode: PictureMode = 'failure', visual: Partial<VisualSettings> = {}) {
+  constructor(mode: PictureMode = 'failure', visual: VisualSettings = VISUAL_DEFAULTS) {
     this.mode = mode;
-    this.visual = { ...VISUAL_DEFAULTS, ...visual };
+    this.visual = visual;
   }
 
   isPicture(contentType: string): boolean {

@@ -157,22 +157,29 @@ test('a Selenium Grid session counts as the desktop taken', async () => {
 
 test('benching: three machine problems in a row; plain timeouts only across tests; a test without one resets it', (t) => {
   const file = join(tempDir(t, 'pb-bench-'), 'machines.json');
-  assert.equal(noteProblem('vdi-1', 'connect', 'refused', { file }), undefined);
-  assert.equal(noteProblem('vdi-1', 'browser', 'no chrome', { file }), undefined);
+  const bench = { after: 3, timeoutsAcross: 2 };
+  assert.equal(noteProblem('vdi-1', 'connect', 'refused', { bench, file }), undefined);
+  assert.equal(noteProblem('vdi-1', 'browser', 'no chrome', { bench, file }), undefined);
   noteTestDone('vdi-1', { file });
   assert.equal(readMachinesState(file).machines['vdi-1'].streak.length, 0, 'a good test resets the streak');
   // Timeouts of one test do not count; of two different tests, they do.
-  assert.equal(noteProblem('vdi-1', 'timeout', 't', { test: 'a', file }), undefined);
-  assert.equal(noteProblem('vdi-1', 'timeout', 't', { test: 'a', file }), undefined);
+  assert.equal(noteProblem('vdi-1', 'timeout', 't', { test: 'a', bench, file }), undefined);
+  assert.equal(noteProblem('vdi-1', 'timeout', 't', { test: 'a', bench, file }), undefined);
   assert.equal(readMachinesState(file).machines['vdi-1'].streak.length, 0);
-  noteProblem('vdi-1', 'timeout', 't', { test: 'b', file });
-  noteProblem('vdi-1', 'hung', 'tree took 120 s', { file });
-  const why = noteProblem('vdi-1', 'connect', 'refused', { file });
+  noteProblem('vdi-1', 'timeout', 't', { test: 'b', bench, file });
+  noteProblem('vdi-1', 'hung', 'tree took 120 s', { bench, file });
+  const why = noteProblem('vdi-1', 'connect', 'refused', { bench, file });
   assert.match(why!, /3 machine problems in a row: timeout, hung, connect/);
   assert.ok(readMachinesState(file).machines['vdi-1'].benched);
   unbench('vdi-1', file);
   assert.equal(readMachinesState(file).machines['vdi-1'].benched, undefined);
   assert.equal(noteProblem('vdi-2', 'connect', 'x', { file, bench: 'off' }), undefined);
+  for (const test of ['a', 'b', 'c']) noteProblem('vdi-2', 'timeout', 't', { test, file, bench: 'off' });
+  assert.equal(
+    readMachinesState(file).machines['vdi-2'].streak.length,
+    1,
+    'off: a plain timeout never counts',
+  );
 });
 
 test('requirements and load balancing: "Windows 11 with Edge", minimum shares, the least busy', () => {

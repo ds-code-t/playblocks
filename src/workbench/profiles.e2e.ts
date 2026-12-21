@@ -66,7 +66,7 @@ test('the profiles panel lists the projects; Workbench runs use the ones picked'
   // The launch block's Workbench layer: kept while the Workbench runs, never in a file.
   const [launch] = await page.evaluate(() => (window as any).pbApi.call('launch.show'));
   // Workbench runs update the local dashboard by default.
-  assert.deepEqual(launch.own, { projects: ['phone'], settings: { localDashboard: true, stepPause: 10 } });
+  assert.deepEqual(launch.own, { projects: ['phone'], settings: { stepPause: 10 } });
   const local = launch.rows.find((r: { key: string }) => r.key === 'localDashboard');
   assert.equal(local.from, 'Workbench');
   assert.equal(local.value, true);

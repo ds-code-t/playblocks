@@ -293,7 +293,8 @@ export function joinValue(k: Kind, above: unknown, own: unknown): unknown {
   if (k.kind === 'either') {
     const form = k.forms!.find((f) => f.kind === 'parts');
     const [a, o] = [asMap(k, above), asMap(k, own)];
-    return form && isMap(a) && isMap(o) ? joinValue(form, a, o) : o;
+    // A map set below a word ('off') starts from its parts' defaults: every part is filled again.
+    return form && isMap(o) ? joinValue(form, isMap(a) ? a : defaultOf(form), o) : o;
   }
   if (!isMap(above) || !isMap(own)) return own;
   const out: Record<string, unknown> = { ...above };
@@ -302,6 +303,22 @@ export function joinValue(k: Kind, above: unknown, own: unknown): unknown {
     out[j] = inner && !(k.off && (x === 'off' || above[j] === 'off')) ? joinValue(inner, above[j], x) : x;
   }
   return out;
+}
+
+/**
+ * The pieces of a value that are set one at a time, each under its path (`focus.normal`): where the
+ * kind joins part by part or by name, each entry's own pieces; a value that replaces the whole is
+ * one piece. What a block sets of a setting, and so where each piece came from, is told by these.
+ */
+export function piecesOf(k: Kind, path: string, value: unknown): [string, unknown][] {
+  const v = asMap(k, value);
+  const form = k.kind === 'either' ? k.forms!.find((f) => f.kind === 'parts') : k;
+  if (!form || (k.join !== 'parts' && k.join !== 'named') || !isMap(v) || !Object.keys(v).length)
+    return [[path, value]];
+  return Object.entries(v).flatMap(([j, x]) => {
+    const inner = form.kind === 'parts' ? form.parts![j] : form.of;
+    return inner ? piecesOf(inner, `${path}.${j}`, x) : [[`${path}.${j}`, x] as [string, unknown]];
+  });
 }
 
 /** A value read from an environment variable, by its kind: text stays text, a map is JSON. */

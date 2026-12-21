@@ -56,6 +56,7 @@ export {
   scanLog,
   scanText,
   type SignalDef,
+  SIGNAL_SCAN_DEFAULTS,
   type SignalScan,
   textMatcher,
 } from './signals.ts';

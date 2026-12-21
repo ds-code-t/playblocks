@@ -7,11 +7,13 @@ import {
   checkSettings,
   joinSettings,
   panelRows,
+  piecesOf,
   runWide,
   SETTINGS,
   SETTINGS_DEFAULTS,
   settingEntries,
   settingVariables,
+  workbenchDefaults,
 } from './table.ts';
 
 test('every row explains itself and says how it is written; a part that explains itself gives an example too', () => {
@@ -90,10 +92,37 @@ test('each kind joins its own way: parts by part, named by name with off, layers
   assert.deepEqual(joinValue(wordOrMap, { after: 3, across: 2 }, { after: 5 }), { after: 5, across: 2 });
   assert.equal(joinValue(wordOrMap, { after: 3 }, 'off'), 'off');
   assert.deepEqual(joinValue(wordOrMap, 'off', { after: 5 }), { after: 5 });
+  // Below the word, a map starts from its parts' defaults: no part is left unset.
+  const off = joinSettings(SETTINGS_DEFAULTS, { bench: 'off' });
+  assert.equal(off.bench, 'off');
+  assert.deepEqual(joinSettings(off, { bench: { after: 5 } }).bench, { after: 5, timeoutsAcross: 2 });
   // In the table: a block changes one part of the lease and one machine, and keeps the rest.
   const s = joinSettings(SETTINGS_DEFAULTS, { desktopLease: { mode: 'force' }, identity: { rows: 10 } });
   assert.equal(s.desktopLease.expires, SETTINGS_DEFAULTS.desktopLease.expires);
   assert.equal(s.identity.spots, SETTINGS_DEFAULTS.identity.spots);
+});
+
+test('a setting is told piece by piece as its row joins: parts, entries by name, rows by moment and name; one replaced whole is itself', () => {
+  assert.deepEqual(piecesOf('desktopLease', { mode: 'force' }), [['desktopLease.mode', 'force']]);
+  assert.deepEqual(piecesOf('timeline', 'dense'), [['timeline.density', 'dense']]);
+  assert.deepEqual(piecesOf('health', { network: 'off', mine: { url: 'http://x', status: 200 } }), [
+    ['health.network', 'off'],
+    ['health.mine.url', 'http://x'],
+    ['health.mine.status', 200],
+  ]);
+  assert.deepEqual(piecesOf('bench', 'off'), [['bench', 'off']]);
+  assert.deepEqual(piecesOf('phrasePause', 5), [['phrasePause', 5]]);
+  assert.deepEqual(piecesOf('hooks', { afterPhrase: { inherit: false, shot: 'off' } }), [
+    ['hooks.afterPhrase.shot', 'off'],
+  ]);
+});
+
+test('what a Workbench run sets by itself is its rows', () => {
+  assert.deepEqual(workbenchDefaults({ tests: 1, sandbox: false }), {
+    timeline: 'dense',
+    localDashboard: true,
+  });
+  assert.deepEqual(workbenchDefaults({ tests: 12, sandbox: true }), { timeline: 'light' });
 });
 
 test("a variable's text is read by its row's kind, and no setting's variable is another PlayBlocks variable", () => {

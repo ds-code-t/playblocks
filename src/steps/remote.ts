@@ -139,7 +139,7 @@ function problemHandler(name: string) {
     const s = currentSettings();
     const benched = noteProblem(name, kind, detail, {
       ...(currentTest ? { test: currentTest.titlePath.join(' > ') } : {}),
-      bench: s.bench as never,
+      bench: s.bench,
     });
     recordEvent({ type: 'machine', level: 'warn', machine: name, problem: kind, detail });
     if (benched) {

@@ -7,7 +7,13 @@ import { PROJECT_PARTS } from '../backbone/index.ts';
 import { NETWORK_DEFAULTS, type NetworkSettings } from '../config/index.ts';
 import { HEAP_VALVE_DEFAULT } from '../data/index.ts';
 import { BLANKS } from '../lexicon/index.ts';
-import type { SignalDef, SignalScan, VisualSettings } from '../records/index.ts';
+import {
+  SIGNAL_SCAN_DEFAULTS,
+  type SignalDef,
+  type SignalScan,
+  VISUAL_DEFAULTS,
+  type VisualSettings,
+} from '../records/index.ts';
 import { LEVELS, PbError, TAG_AXES } from '../registry/index.ts';
 import { type RecipeSetting, THRESHOLDS, type Thresholds } from '../snapshot/index.ts';
 import {
@@ -30,6 +36,7 @@ import {
   num,
   type PatchOf,
   parts,
+  piecesOf as piecesOfKind,
   shaped,
   text,
   unset,
@@ -45,6 +52,14 @@ import {
   type Triggers,
 } from './whenever.ts';
 
+/** What a Workbench run is, for the settings that have a value of their own there. */
+interface WorkbenchRun {
+  /** How many tests it runs. */
+  tests: number;
+  /** It runs in a sandbox: a throw-away copy of the project. */
+  sandbox: boolean;
+}
+
 /** One row of the table. */
 interface Row {
   /** What the setting does. */
@@ -55,8 +70,13 @@ interface Row {
   group?: string;
   /** The whole run has one value: set only on the root profile and the launch block. */
   runWide?: true;
-  /** Filled by whenever lines, never written as a setting. */
-  rows?: true;
+  /**
+   * Filled by whenever lines, never written as a setting: how deep its rows are named (1: by their
+   * name; 2: by their moment, then their name).
+   */
+  rows?: 1 | 2;
+  /** Its value for a run the Workbench starts, under the person's own choices; none: as any run. */
+  workbench?: (run: WorkbenchRun) => unknown;
   /** The kind of value it takes; its default, its label and how it joins are the kind's. */
   value: Kind;
   /** How a block's value joins the one above, where the kind cannot say it. */
@@ -178,6 +198,15 @@ type TimelineParts = {
 };
 type Timeline = TimelineParts & { density: Density };
 type TimelinePatch = Density | ({ density?: Density } & Partial<TimelineParts>);
+/** When a remote machine is benched. */
+const BENCH = parts({
+  after: num({ label: 'Bench a machine after this many problems in a row', default: 3, min: 0 }),
+  timeoutsAcross: num({
+    label: 'Plain timeouts count when this many tests time out there',
+    default: 2,
+    min: 0,
+  }),
+});
 const FOCUS_RULES = ['never', 'text', 'any'] as const;
 /** What an audit covers. */
 export const AUDIT_CATEGORIES = ['performance', 'accessibility', 'best-practices', 'seo'] as const;
@@ -269,6 +298,8 @@ export const SETTINGS = {
       "How much a run keeps for after it: light (the log, a picture after each step, the page kept before each phrase, and a failure explained), onFailure (plain runs: light, plus a dense ring in memory written only when the test or the block fails, so a flaky failure keeps its full record from the run that broke: the failure recording's small pictures of the window and Chrome's trace, and the deep log), or dense (everything written as it comes: the deep log of passing tests too, the viewer after each page interaction, each request's async stack, and the failure recording's screen at full size; a Workbench run of one test, a switch in the Run menu, while a Workbench run of several tests is light). Or { density, and any of its parts }: a part set on a block wins over its density's. It never changes what a step sees, waits on or decides; every run record states it, and a difference between runs of different densities is flagged. PLAYBLOCKS_TIMELINE=dense for one run (each part has its variable too, PLAYBLOCKS_TIMELINE_DIAGNOSIS=full); pin: ['timeline'] on the launch block (PLAYBLOCKS_PIN=timeline) holds a whole run to it.",
     example: "timeline: 'dense'",
     group: 'Logs and pictures',
+    // One test keeps everything as it comes; several are light, as a regression is.
+    workbench: (run) => (run.tests > 1 ? 'light' : 'dense'),
     value: shaped<{ density: Density } & Partial<TimelineParts>, TimelinePatch>()(
       either(
         [
@@ -282,7 +313,7 @@ export const SETTINGS = {
           word: 'density',
           label: 'How much the run keeps (light, onFailure or dense)',
           default: { density: PLAIN_DENSITY },
-          says: 'light, onFailure or dense (or { density, diagnosis, logDepth, keepDeep, viewer, pictureReach, keepPictures, bell, failureDiagnosis })',
+          says: `light, onFailure or dense (or { density, ${Object.keys(TIMELINE_PARTS).join(', ')} })`,
         },
       ),
     ),
@@ -617,25 +648,14 @@ export const SETTINGS = {
     }),
   },
   bench: {
-    about:
-      'Benching: { after: 3 (machine problems in a row: failed connections, browsers that do not start, hung desktop steps; not ordinary test failures), timeoutsAcross: 2 (plain timeouts count only when that many different tests time out in a row there) } or off. A benched machine takes no new tests until put back on the Machines page.',
+    about: `Benching: { after: ${BENCH.default.after} (machine problems in a row: failed connections, browsers that do not start, hung desktop steps; not ordinary test failures), timeoutsAcross: ${BENCH.default.timeoutsAcross} (plain timeouts count only when that many different tests time out in a row there) } or off. A benched machine takes no new tests until put back on the Machines page.`,
     example: 'bench: { after: 5 }',
     group: 'Remote machines',
     runWide: true,
-    value: either(
-      [
-        choice(['off']),
-        parts({
-          after: num({ label: 'Bench a machine after this many problems in a row', default: 3, min: 0 }),
-          timeoutsAcross: num({
-            label: 'Plain timeouts count when this many tests time out there',
-            default: 2,
-            min: 0,
-          }),
-        }),
-      ],
-      { default: { after: 3, timeoutsAcross: 2 }, says: 'off or { after, timeoutsAcross }' },
-    ),
+    value: either([choice(['off']), BENCH], {
+      default: BENCH.default,
+      says: 'off or { after, timeoutsAcross }',
+    }),
   },
   liveReport: {
     about:
@@ -691,13 +711,18 @@ export const SETTINGS = {
     }),
   },
   signalScan: {
-    about:
-      '{ passed: later (default; passed tests are scanned by `playblocks signals scan`) | end, budgetMs: 2000 (per failed test; past it, what was not checked is said) }.',
+    about: `{ passed: later (passed tests are scanned by \`playblocks signals scan\`) | end (${SIGNAL_SCAN_DEFAULTS.passed} by default), budgetMs: ${SIGNAL_SCAN_DEFAULTS.budgetMs} (per failed test; past it, what was not checked is said) }.`,
     example: "signalScan: { passed: 'end', budgetMs: 5000 }",
     group: 'Logs and pictures',
     value: parts({
-      passed: choice(['later', 'end'], { label: 'Scan passed tests for signals' }),
-      budgetMs: ms({ label: 'Time for the signal scan of a failed test, ms' }),
+      passed: choice(['later', 'end'], {
+        label: 'Scan passed tests for signals',
+        default: SIGNAL_SCAN_DEFAULTS.passed,
+      }),
+      budgetMs: ms({
+        label: 'Time for the signal scan of a failed test, ms',
+        default: SIGNAL_SCAN_DEFAULTS.budgetMs,
+      }),
     }),
   },
   profile: {
@@ -722,20 +747,33 @@ export const SETTINGS = {
     }),
   },
   visual: {
-    about:
-      'Screenshots compared step by step: each step shows the share of the screen that changed against the step before. { bigChange: unset (a share at or above this is also labelled big; off by default), noiseCells: 0 (changed groups of at most this many touching cells dropped as noise; off by default), cellBrightness: 24 and cellColour: 36 (how different a cell must be to count as changed), score: true (score each step picture; with timeline.keepPictures off, each picture is scored where it was taken, then dropped), ignore: [[x, y, w, h]] (areas never compared) }. Areas that change by themselves are learned and reported.',
+    about: `Screenshots compared step by step: each step shows the share of the screen that changed against the step before. { bigChange: unset (a share at or above this is also labelled big; off by default), noiseCells: ${VISUAL_DEFAULTS.noiseCells} (changed groups of at most this many touching cells dropped as noise; 0: none), cellBrightness: ${VISUAL_DEFAULTS.cellBrightness} and cellColour: ${VISUAL_DEFAULTS.cellColour} (how different a cell must be to count as changed), score: ${VISUAL_DEFAULTS.score} (score each step picture; with timeline.keepPictures off, each picture is scored where it was taken, then dropped), ignore: [[x, y, w, h]] (areas never compared) }. Areas that change by themselves are learned and reported.`,
     example: 'visual: { bigChange: 0.3, ignore: [[0, 0, 200, 40]] }',
     group: 'Logs and pictures',
     value: parts({
-      score: flag({ label: 'Score each step picture (how much changed, where, its hash)' }),
-      noiseCells: num({ label: 'Ignore changes of at most this many cells (0: none)' }),
+      score: flag({
+        label: 'Score each step picture (how much changed, where, its hash)',
+        default: VISUAL_DEFAULTS.score,
+      }),
+      noiseCells: num({
+        label: 'Ignore changes of at most this many cells (0: none)',
+        default: VISUAL_DEFAULTS.noiseCells,
+      }),
       bigChange: num({
         label: 'Also label a change this big (share, 0 to 1; unset: no label)',
         decimal: true,
       }),
-      cellBrightness: num({ label: 'A cell changes at this brightness difference (of 255)' }),
-      cellColour: num({ label: 'A cell changes at this colour difference (of 255)' }),
-      ignore: any<VisualSettings['ignore']>('a list of boxes [x, y, w, h]')(),
+      cellBrightness: num({
+        label: 'A cell changes at this brightness difference (of 255)',
+        default: VISUAL_DEFAULTS.cellBrightness,
+      }),
+      cellColour: num({
+        label: 'A cell changes at this colour difference (of 255)',
+        default: VISUAL_DEFAULTS.cellColour,
+      }),
+      ignore: any<VisualSettings['ignore']>('a list of boxes [x, y, w, h]')({
+        default: VISUAL_DEFAULTS.ignore,
+      }),
     }),
   },
   maskScreenshots: {
@@ -786,10 +824,11 @@ export const SETTINGS = {
   },
   localDashboard: {
     about:
-      'Run-wide (the root profile or the launch block only). Rebuild the local dashboard from the run records when the run ends. On for runs started from the Workbench; a plain run turns it on with PLAYBLOCKS_LOCAL_DASHBOARD=true. The records themselves are always kept.',
+      'Run-wide (the root profile or the launch block only). Rebuild the local dashboard from the run records when the run ends. On for runs started from the Workbench (not in a sandbox); a plain run turns it on with PLAYBLOCKS_LOCAL_DASHBOARD=true. The records themselves are always kept.',
     example: 'localDashboard: true',
     group: 'Results',
     runWide: true,
+    workbench: (run) => (run.sandbox ? undefined : true),
     value: flag({ label: 'Rebuild the local dashboard when the run ends', default: false }),
   },
   composite: {
@@ -1003,7 +1042,7 @@ export const SETTINGS = {
     about:
       'What runs before and after each phrase and each step, by name per moment. Never written as a setting: whenever lines fill it, and the whenever setting switches a named row.',
     example: 'whenever a phrase ends, take a screenshot',
-    rows: true,
+    rows: 2,
     joinWith: mergeHooks,
     value: any<Hooks, HooksPatch>('whenever rows')({ default: DEFAULT_HOOKS }),
   },
@@ -1011,7 +1050,7 @@ export const SETTINGS = {
     about:
       'The whenever rows on events, timers and watchdogs, by name. Never written as a setting: whenever lines fill it, and the whenever setting switches a named row.',
     example: 'whenever the page loads, log "loaded"',
-    rows: true,
+    rows: 1,
     joinWith: mergeTriggers,
     value: any<Triggers>('whenever rows')({ default: DEFAULT_TRIGGERS }),
   },
@@ -1050,7 +1089,18 @@ export const SETTINGS_DEFAULTS = Object.fromEntries(
 
 // A row that describes a shape another module owns holds exactly that shape.
 SETTINGS_DEFAULTS.visibility satisfies Thresholds;
-SETTINGS_DEFAULTS.signalScan satisfies Partial<SignalScan>;
+SETTINGS_DEFAULTS.signalScan satisfies SignalScan;
+SETTINGS_DEFAULTS.visual satisfies VisualSettings;
+
+/** What a Workbench run sets by itself, under the person's own choices: each row's own. */
+export function workbenchDefaults(run: WorkbenchRun): SettingsPatch {
+  return Object.fromEntries(
+    Object.entries(ROWS).flatMap(([k, row]) => {
+      const v = row.workbench?.(run);
+      return v === undefined ? [] : [[k, v]];
+    }),
+  );
+}
 
 /** The run-wide settings' keys. */
 export const runWide = (): string[] => Object.keys(ROWS).filter((k) => ROWS[k]!.runWide);
@@ -1099,6 +1149,25 @@ export function joinSettings<S extends SettingsPatch>(
     out[k] = join ? join(out[k], v) : joinValue(row.value, out[k], v);
   }
   return out as S;
+}
+
+/**
+ * The pieces of a setting's value that are set one at a time, each under its path (`focus.normal`,
+ * `hooks.<moment>.<name>`), as its row joins; a setting replaced whole is one piece, itself.
+ */
+export function piecesOf(key: string, value: unknown): [string, unknown][] {
+  const row = ROWS[key];
+  if (!row) return [];
+  if (!row.rows) return row.joinWith ? [[key, value]] : piecesOfKind(row.value, key, value);
+  let out: [string, unknown][] = [[key, value]];
+  for (let depth = 0; depth < row.rows; depth++)
+    out = out.flatMap(([path, v]) =>
+      Object.entries((v ?? {}) as object)
+        // Whether a moment keeps the rows above it is no row.
+        .filter(([name]) => name !== 'inherit')
+        .map(([name, x]) => [`${path}.${name}`, x] as [string, unknown]),
+    );
+  return out;
 }
 
 /** The parts of a setting that is a map of parts, or a word or such a map; none for any other. */

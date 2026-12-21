@@ -15,7 +15,7 @@ import {
   processShots,
   type ShotRow,
   VISUAL_DEFAULTS,
-  type VisualSettings,
+  type ShotSettings,
   visualLine,
 } from './shots.ts';
 import {
@@ -187,8 +187,8 @@ function writeLog(file: string, entries: Entry[]): { entries: number; offsets: [
 export function writeEvidence(inp: EvidenceInput, tpl: Templates, history?: History): EvidenceOutput {
   const settings = (inp.events.find((e) => e.type === 'signals-settings') ?? {}) as {
     signals?: SignalMap;
-    signalScan?: Partial<SignalScan>;
-    visual?: Partial<VisualSettings>;
+    signalScan?: SignalScan;
+    visual?: ShotSettings;
     timeline?: { density?: string; keepDeep?: string };
   };
   const failed = inp.status !== 'passed' && inp.status !== 'skipped';
@@ -222,7 +222,7 @@ export function writeEvidence(inp: EvidenceInput, tpl: Templates, history?: Hist
       ...writeDeep(join(inp.runDir, 'deep.jsonl.gz'), deep),
     };
   // 2. Pictures: each step's shot, stored once, scored against the step before.
-  const visual = { ...VISUAL_DEFAULTS, ...(settings.visual ?? {}) };
+  const visual = settings.visual ?? VISUAL_DEFAULTS;
   // Only the step pictures (after: ...) make the timeline; a captioned picture or a picture of part
   // of the screen is an extra and is never compared.
   const stepShots = entries
@@ -342,7 +342,7 @@ export function writeEvidence(inp: EvidenceInput, tpl: Templates, history?: Hist
     } catch {}
   }
   // 4. Signals, for failed tests (always) and passed ones when signalScan.passed is end.
-  const scan = { ...SIGNAL_SCAN_DEFAULTS, ...(settings.signalScan ?? {}) };
+  const scan = settings.signalScan ?? SIGNAL_SCAN_DEFAULTS;
   const signals = effectiveSignals(settings.signals);
   let hits: Hit[] = [];
   const notChecked: string[] = [];

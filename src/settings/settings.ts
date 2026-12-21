@@ -21,11 +21,13 @@ import {
 import {
   checkSettings,
   joinSettings,
+  piecesOf,
   runWide,
   type Settings,
   SETTINGS_DEFAULTS,
   type SettingsPatch,
   settingVariables,
+  workbenchDefaults,
 } from './table.ts';
 import { HOOK_MOMENTS, type HookItem, type Hooks, type HooksPatch, type Triggers } from './whenever.ts';
 
@@ -126,12 +128,14 @@ function warnUnknownEnv(env: NodeJS.ProcessEnv = process.env): void {
 /** The Workbench's layer: the person's own choices for a Workbench run (PLAYBLOCKS_LAUNCH, JSON). */
 function workbenchLayer(env: NodeJS.ProcessEnv = process.env): SettingsPatch {
   const raw = env[LAUNCH_ENV];
-  // A Workbench run of one test keeps everything as it comes; a run of several tests is light, as a
-  // regression is (the reporter counts the run's tests before the workers start). Both are defaults:
-  // your own choice (the timeline switch in the Run menu) wins.
+  // What the table's rows say of a Workbench run (the reporter counts its tests before the workers
+  // start). They are defaults: your own choice (the timeline switch in the Run menu) wins.
   const base: SettingsPatch =
     env.PLAYBLOCKS_RUN_KIND === 'workbench'
-      ? { timeline: Number(env.PLAYBLOCKS_RUN_TESTS) > 1 ? 'light' : 'dense' }
+      ? workbenchDefaults({
+          tests: Number(env.PLAYBLOCKS_RUN_TESTS) || 1,
+          sandbox: !!env.PLAYBLOCKS_SANDBOX,
+        })
       : {};
   if (!raw) return base;
   try {
@@ -401,31 +405,20 @@ export function settingsWithSources(
   const chain: Scope[] = [];
   for (let s: Scope | undefined = scope; s; s = s.settingsParent ?? s.parent) chain.unshift(s);
   const sources: Record<string, string> = {};
+  // A setting says the last layer that set any of it, and each piece set by itself (a part, an
+  // entry, a row: as the table's row joins) says its own.
   const note = (p: SettingsPatch | undefined, from: string) => {
-    if (!p) return;
-    for (const [k, v] of Object.entries(p)) {
-      // The parts of these two are set one at a time, so each part says where it came from.
-      if (k === 'focus' || k === 'intrusiveness')
-        for (const j of Object.keys(v as object)) sources[`${k}.${j}`] = from;
-      else if (k === 'hooks') {
-        for (const [m, items] of Object.entries(v as object))
-          for (const n of Object.keys(items as object))
-            if (n !== 'inherit') sources[`hooks.${m}.${n}`] = from;
-      } else if (k === 'triggers') {
-        for (const n of Object.keys(v as object)) sources[`triggers.${n}`] = from;
-      } else sources[k] = from;
+    for (const [k, v] of Object.entries(p ?? {})) {
+      if (v === undefined) continue;
+      for (const [path] of piecesOf(k, v)) {
+        // A piece set whole again ('off' over a map) leaves nothing of the ones inside it.
+        for (const old of Object.keys(sources)) if (old.startsWith(`${path}.`)) delete sources[old];
+        sources[path] = from;
+      }
+      sources[k] = from;
     }
   };
-  for (const k of Object.keys(SETTINGS_DEFAULTS)) {
-    if (k === 'focus' || k === 'intrusiveness')
-      for (const j of Object.keys(SETTINGS_DEFAULTS[k])) sources[`${k}.${j}`] = 'default';
-    else if (k === 'hooks') {
-      for (const [m, items] of Object.entries(SETTINGS_DEFAULTS.hooks))
-        for (const n of Object.keys(items ?? {})) sources[`hooks.${m}.${n}`] = 'default';
-    } else if (k === 'triggers') {
-      for (const n of Object.keys(SETTINGS_DEFAULTS.triggers)) sources[`triggers.${n}`] = 'default';
-    } else sources[k] = 'default';
-  }
+  note(SETTINGS_DEFAULTS as SettingsPatch, 'default');
   let s = joinSettings(structuredClone(SETTINGS_DEFAULTS), undefined);
   // One layer joined: a setting pinned above keeps its value and where it came from.
   const take = (p: SettingsPatch | undefined, from: string) => {
@@ -469,8 +462,14 @@ export function settingsWithSources(
   withNamed(env.patch);
   const held = s.pin;
   s = joinSettings(s, env.patch);
-  for (const [k, name] of Object.entries(env.from))
-    if (!held.includes(k.split('.')[0]!)) sources[k] = `environment (${name})`;
+  // A setting's own variable, then those of its parts.
+  for (const [k, name] of Object.entries(env.from)) {
+    const [top, part] = k.split('.') as [keyof SettingsPatch, string?];
+    if (held.includes(top)) continue;
+    const from = `environment (${name})`;
+    if (part) sources[k] = sources[top] = from;
+    else note({ [top]: env.patch[top] }, from);
+  }
   const wb = workbenchLayer();
   take(wb, 'Workbench');
   for (const sc of after) {
@@ -483,8 +482,9 @@ export function settingsWithSources(
 
 /**
  * The launch block as rows (the Workbench shows it between the master block and the tests): each
- * setting's final value before any test changes it, the layer it came from, and every layer's own
- * value in order (the overridden ones are those before the last).
+ * setting's final value before any test changes it (each piece of one that is set piece by piece),
+ * the layer it came from, and every layer's own value in order (the overridden ones are those before
+ * the last).
  */
 export function launchRows(root = process.cwd()): {
   key: string;
@@ -492,13 +492,8 @@ export function launchRows(root = process.cwd()): {
   from: string;
   layers: { layer: string; value: unknown }[];
 }[] {
-  const flat = (p: SettingsPatch): Record<string, unknown> => {
-    const out: Record<string, unknown> = {};
-    for (const [k, v] of Object.entries(p))
-      if (k === 'focus') for (const [j, r] of Object.entries(v as object)) out[`focus.${j}`] = r;
-      else out[k] = v;
-    return out;
-  };
+  const flat = (p: SettingsPatch): Record<string, unknown> =>
+    Object.fromEntries(Object.entries(p).flatMap(([k, v]) => piecesOf(k, v)));
   const layers: [string, Record<string, unknown>][] = [
     ['default', flat(SETTINGS_DEFAULTS as SettingsPatch)],
     ['master', flat(masterSettings(root))],

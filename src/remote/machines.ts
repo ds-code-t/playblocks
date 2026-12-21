@@ -24,13 +24,11 @@ import { PbError } from '../registry/index.ts';
 import type { MachineEntry, MachineProblem } from './client.ts';
 
 interface BenchSetting {
-  /** Machine problems in a row that bench a machine (default 3; 0 never benches). */
+  /** Machine problems in a row that bench a machine (0 never benches). */
   after: number;
-  /** Plain timeouts count only when this many different tests timed out in a row there (default 2). */
+  /** Plain timeouts count only when this many different tests timed out in a row there. */
   timeoutsAcross: number;
 }
-
-const BENCH_DEFAULTS: BenchSetting = { after: 3, timeoutsAcross: 2 };
 
 interface MachineRecord {
   /** Problems in a row (a test that ran there without one resets it). */
@@ -112,16 +110,16 @@ export function updateMachinesState<T>(fn: (s: MachinesState) => T, file = machi
 
 /**
  * A machine problem happened. Returns the reason when this one benches the machine. Plain
- * timeouts count only when the last plain timeout there was another test's.
+ * timeouts count only when as many different tests timed out there as `bench` says; with benching
+ * off they never do.
  */
 export function noteProblem(
   machine: string,
   kind: MachineProblem,
   detail: string,
-  o: { test?: string; bench?: BenchSetting | 'off'; file?: string; now?: number } = {},
+  o: { bench: BenchSetting | 'off'; test?: string; file?: string; now?: number },
 ): string | undefined {
-  const bench =
-    o.bench === 'off' ? { ...BENCH_DEFAULTS, after: 0 } : { ...BENCH_DEFAULTS, ...(o.bench ?? {}) };
+  const bench = o.bench === 'off' ? { after: 0, timeoutsAcross: Number.POSITIVE_INFINITY } : o.bench;
   const now = o.now ?? Date.now();
   return updateMachinesState((s) => {
     const m = (s.machines[machine] ??= blank());
