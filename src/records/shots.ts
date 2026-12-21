@@ -32,9 +32,9 @@ export interface VisualSettings {
   /** Changed groups of at most this many touching cells are dropped as noise (0, the default: none). */
   noiseCells: number;
   /**
-   * The two switches, both on by default: keep the step pictures, and
-   * score them (change share, changed boxes, the picture's hash). Pictures off with scoring on is
-   * "score only": each picture is scored on the machine that took it, then dropped.
+   * The two switches, both on by default: keep the step pictures (the setting timeline.keepPictures),
+   * and score them (visual.score: change share, changed boxes, the picture's hash). Pictures off with
+   * scoring on is "score only": each picture is scored on the machine that took it, then dropped.
    */
   keepPictures: boolean;
   score: boolean;

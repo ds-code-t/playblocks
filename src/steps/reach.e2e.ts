@@ -9,7 +9,7 @@ import { runTests } from '../config/index.ts';
 
 const SPEC = `import { pb, profile, test } from 'playblocks';
 test('reach', async ({ page }) => {
-  profile({ pictureReach: 'screen' });
+  profile({ timeline: { pictureReach: 'screen' } });
   await page.setContent('<button>Go</button>');
   await pb('click the "Go" Button');
   await pb('click the "Go" Button');
@@ -31,6 +31,6 @@ test('a wider reach with no desktop falls back to the page, said once', async (t
     readdirSync(join(res, launch)).find((d) => existsSync(join(res, launch, d, 'record.json')))!,
   );
   const log = readFileSync(join(rd, 'log.jsonl'), 'utf8');
-  assert.equal(log.match(/pictureReach screen: no desktop here/g)?.length, 1);
+  assert.equal(log.match(/timeline.pictureReach screen: no desktop here/g)?.length, 1);
   assert.ok(log.includes('"k":"shot"'));
 });

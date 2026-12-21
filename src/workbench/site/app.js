@@ -1880,15 +1880,24 @@
   const AUDIT_CATS_ = () => window.pbSchema?.auditCategories ?? [];
   // Hooks: before and after each phrase and each step, items by name. Each item says
   // where it can run (everywhere, or Workbench only) and whether it affects the test.
-  const getPath = (o, k) => k.split('.').reduce((x, p) => (x == null ? undefined : x[p]), o);
+  // A setting whose word alone stands for one part of its map (timeline: 'dense' is its density):
+  // the program's, from the schema. Its row shows and sets that part; its other parts join it.
+  const SETTING_WORDS = () => window.pbSchema?.settingWords ?? {};
+  const getPath = (o, k) => {
+    const v = k.split('.').reduce((x, p) => (x == null ? undefined : x[p]), o);
+    const w = SETTING_WORDS()[k];
+    return w && v && typeof v === 'object' ? v[w] : v;
+  };
   function setPath(o, k, v) {
     const [a, b] = k.split('.');
+    const w = SETTING_WORDS()[a];
+    if (!b && w && o[a] && typeof o[a] === 'object') return setPath(o, `${a}.${w}`, v);
     if (!b) {
       if (v === undefined) delete o[a];
       else o[a] = v;
       return;
     }
-    o[a] = { ...(o[a] ?? {}) };
+    o[a] = { ...(w && typeof o[a] === 'string' ? { [w]: o[a] } : (o[a] ?? {})) };
     if (v === undefined) delete o[a][b];
     else o[a][b] = v;
     if (!Object.keys(o[a]).length) delete o[a];
@@ -1979,7 +1988,7 @@
       const raw = getPath(own, k);
       const mine =
         raw && typeof raw === 'object'
-          ? k === 'audit' || k === 'failureDiagnosis'
+          ? k === 'audit'
             ? 'on'
             : k === 'publish'
               ? raw.to
@@ -3770,6 +3779,29 @@
     };
   }
   $('#profiles').addEventListener('click', openProfiles);
+
+  // ---- the timeline switch in the Run menu: dense (Workbench runs' own, on by default) or light ----
+  // It is your own choice for Workbench runs (the launch block's Workbench layer), never a file's.
+  async function denseSwitch(set) {
+    const [launch] = await call('launch.show');
+    const settings = { ...(launch.own?.settings ?? {}) };
+    if (set === undefined) {
+      $('#run-dense').checked = (settings.timeline ?? 'dense') === 'dense';
+      return;
+    }
+    if (set) delete settings.timeline;
+    else settings.timeline = 'light';
+    await call('launch.set', { settings });
+    status(
+      set
+        ? 'Workbench runs keep a dense timeline.'
+        : 'Workbench runs keep a light timeline, as plain runs do.',
+    );
+  }
+  $('#run-dense').addEventListener('change', (e) =>
+    denseSwitch(e.target.checked).catch((x) => status(x.message, true)),
+  );
+  denseSwitch().catch(() => {});
 
   // ---- the upgrade check: the same operation as the CLI and MCP tool ----
   async function runUpgradeCheck() {

@@ -34,7 +34,7 @@ const marks = new WeakMap<Scope, SettingsPatch>();
 /**
  * The launch block: it always sits between the
  * master block and every test and is never saved to any file. Each run fills it from outside:
- * PLAYBLOCKS_ variables (`PLAYBLOCKS_DIAGNOSIS=full`, `PLAYBLOCKS_DIALOG_WAIT=5000`; maps such as
+ * PLAYBLOCKS_ variables (`PLAYBLOCKS_TIMELINE=dense`, `PLAYBLOCKS_DIALOG_WAIT=5000`; maps such as
  * hooks or focus as JSON), then, in the Workbench, the person's own choices (passed to the run as
  * PLAYBLOCKS_LAUNCH, the Workbench layer). Each layer overrides the one before: the master block,
  * then the environment, then the Workbench. A value set or pinned on a test or step beats them all.
@@ -55,7 +55,16 @@ export function envLayer(env: NodeJS.ProcessEnv = process.env): {
     const raw = env[v.name];
     if (raw === undefined || raw === '') continue;
     const [top, part] = v.key.split('.') as [string, string?];
-    patch[top] = part ? { ...((patch[top] as object) ?? {}), [part]: v.read(raw) } : v.read(raw);
+    // A part joins the setting's own variable (PLAYBLOCKS_TIMELINE=dense with PLAYBLOCKS_TIMELINE_DIAGNOSIS=light).
+    patch[top] = part
+      ? (
+          joinSettings(
+            { [top]: patch[top] } as SettingsPatch,
+            { [top]: { [part]: v.read(raw) } } as SettingsPatch,
+            false,
+          ) as Record<string, unknown>
+        )[top]
+      : v.read(raw);
     from[v.key] = v.name;
   }
   for (const [key, name] of Object.entries(from))
@@ -130,8 +139,8 @@ function warnUnknownEnv(env: NodeJS.ProcessEnv = process.env): void {
 /** The Workbench's layer: the person's own choices for a Workbench run (PLAYBLOCKS_LAUNCH, JSON). */
 function workbenchLayer(env: NodeJS.ProcessEnv = process.env): SettingsPatch {
   const raw = env[LAUNCH_ENV];
-  // Workbench runs log deep, kept only on failure (the suggestion taken).
-  const base: SettingsPatch = env.PLAYBLOCKS_RUN_KIND === 'workbench' ? { logDepth: 'deep' } : {};
+  // Workbench runs keep everything as it comes (the switch in the Run menu sets your own choice).
+  const base: SettingsPatch = env.PLAYBLOCKS_RUN_KIND === 'workbench' ? { timeline: 'dense' } : {};
   if (!raw) return base;
   try {
     return { ...base, ...checkSettings(JSON.parse(raw), 'the Workbench (your own choices)') };
@@ -256,7 +265,7 @@ export function takeRows(scope: Scope, names: string[]): void {
 function putOnScope(scope: Scope, patch: SettingsPatch): void {
   const had = marks.get(scope);
   const { hooks, ...rest } = patch;
-  const merged = joinSettings({ ...(had as Settings) } as Settings, rest) as SettingsPatch;
+  const merged = joinSettings({ ...(had as Settings) } as Settings, rest, false) as SettingsPatch;
   // Two patches on one scope: hooks patches combine by name, keeping "inherit: false".
   const hp: HooksPatch = { ...(had?.hooks ?? {}) };
   for (const m of HOOK_MOMENTS) {
@@ -313,9 +322,17 @@ function blockProfile(p: string | Record<string, unknown>, where = 'a step'): Se
   return checkSettings(p, where);
 }
 
+const profileListeners: ((scope: Scope) => void)[] = [];
+
+/** Told each time a block's own profile is put on a scope (the watch follows the timeline in force). */
+export function onBlockProfile(fn: (scope: Scope) => void): void {
+  profileListeners.push(fn);
+}
+
 /** Put a block's own profile on a scope: everything inside it inherits it. */
 export function useProfile(scope: Scope, p: string | Record<string, unknown>, where = 'a step'): void {
   setSettings(scope, blockProfile(p, where));
+  for (const fn of profileListeners) fn(scope);
   // A named profile's body (its standalone whenever lines) runs in this block before its next step.
   if (typeof p === 'string') wantProfileBody(scope, p.trim());
 }
@@ -418,6 +435,13 @@ export function settingsWithSources(
     } else sources[k] = 'default';
   }
   let s = joinSettings(structuredClone(SETTINGS_DEFAULTS), undefined);
+  // One layer joined: a setting pinned above keeps its value and where it came from.
+  const take = (p: SettingsPatch | undefined, from: string) => {
+    const held = s.pin;
+    s = joinSettings(s, p);
+    if (p)
+      note(Object.fromEntries(Object.entries(p).filter(([k]) => !held.includes(k))) as SettingsPatch, from);
+  };
   // A named profile switched on brings its own settings in at that point, each level once, under
   // what the block that switched it on sets itself.
   const root = process.cwd();
@@ -428,21 +452,17 @@ export function settingsWithSources(
       if (applied.has(n)) continue;
       applied.add(n);
       const loc = namedProfileLocale(root, n);
-      s = joinSettings(s, loc);
-      note(loc, `the locale of profile ${n}`);
+      take(loc, `the locale of profile ${n}`);
       const own = namedProfileSettings(root, n);
-      s = joinSettings(s, own);
-      note(own, `profile ${n}`);
+      take(own, `profile ${n}`);
     }
   };
   const header = masterSettings();
   withNamed(header);
   // The locale profile the master block includes comes in under its own settings.
   const masterLocale = localeOf(readMaster(root).header);
-  s = joinSettings(s, masterLocale);
-  note(masterLocale, "the master block's locale");
-  s = joinSettings(s, header);
-  note(header, 'master');
+  take(masterLocale, "the master block's locale");
+  take(header, 'master');
   // The run, the worker and the master block's body come before the launch block; the test and
   // its steps after it.
   const before = chain.filter((sc) => sc.kind === 'run' || sc.kind === 'worker' || sc.name === MASTER_NAME);
@@ -451,21 +471,20 @@ export function settingsWithSources(
   for (const sc of before) {
     const p = marks.get(sc);
     withNamed(p);
-    s = joinSettings(s, p);
-    note(p, fromScope(sc));
+    take(p, fromScope(sc));
   }
   const env = envLayer();
   withNamed(env.patch);
+  const held = s.pin;
   s = joinSettings(s, env.patch);
-  for (const [k, name] of Object.entries(env.from)) sources[k] = `environment (${name})`;
+  for (const [k, name] of Object.entries(env.from))
+    if (!held.includes(k.split('.')[0]!)) sources[k] = `environment (${name})`;
   const wb = workbenchLayer();
-  s = joinSettings(s, wb);
-  note(wb, 'Workbench');
+  take(wb, 'Workbench');
   for (const sc of after) {
     const p = marks.get(sc);
     withNamed(p);
-    s = joinSettings(s, p);
-    note(p, fromScope(sc));
+    take(p, fromScope(sc));
   }
   return { settings: s, sources };
 }

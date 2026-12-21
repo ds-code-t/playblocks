@@ -64,6 +64,7 @@ import {
   runWide,
   settingEntries,
   panelRows,
+  settingWords,
   type SettingsPatch,
   checkSettings,
   PROFILE_PARTS,
@@ -252,6 +253,8 @@ const schemaOp = defineOp({
         .map(([name, d]) => ({ name, about: d.about })),
       // The settings panel's rows: each setting's label, kind or choices, and group.
       settingRows: panelRows(),
+      // The settings whose word alone stands for one part of their map (timeline: 'dense').
+      settingWords: settingWords(),
       // Every kind of definition in force, as it describes itself: its name for people, the tab
       // and group it is listed in, what one is made of (the form of a new one draws exactly these
       // parts), and whether one can be added or switched off. The profile editor reads only this.

@@ -2,6 +2,7 @@
 // and, where depth was raised and kept, deep.jsonl.gz), the pictures stored once with change
 // scores, the signal scan with the failure back-scan, the analysis against earlier passes, the
 // summary and the index rows. Passive: it reads what the test left behind and never changes a test.
+import { requestLinker } from './links.ts';
 import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { gzipSync } from 'node:zlib';
@@ -188,8 +189,7 @@ export function writeEvidence(inp: EvidenceInput, tpl: Templates, history?: Hist
     signals?: SignalMap;
     signalScan?: Partial<SignalScan>;
     visual?: Partial<VisualSettings>;
-    logDepth?: string;
-    keepDeep?: string;
+    timeline?: { density?: string; keepDeep?: string };
   };
   const failed = inp.status !== 'passed' && inp.status !== 'skipped';
   // 1. Entries.
@@ -203,6 +203,7 @@ export function writeEvidence(inp: EvidenceInput, tpl: Templates, history?: Hist
       events: inp.events,
       errors: inp.errors,
       watch: readWatch(inp.watchFile),
+      linkOf: requestLinker(inp.launchDir, inp.events),
     },
     tpl,
   );
@@ -213,8 +214,8 @@ export function writeEvidence(inp: EvidenceInput, tpl: Templates, history?: Hist
     | undefined;
   if (style?.fp) files.style = { fp: style.fp, parts: style.parts ?? {} };
   files.log = writeLog(join(inp.runDir, 'log.jsonl'), entries);
-  // Deep entries are kept only where they may matter: a failed test, or keepDeep: always.
-  if (deep.length && (failed || settings.keepDeep === 'always'))
+  // Deep entries are kept only where they may matter: a failed test, or timeline.keepDeep: always.
+  if (deep.length && (failed || settings.timeline?.keepDeep === 'always'))
     files.deep = {
       file: 'deep.jsonl.gz',
       count: deep.length,

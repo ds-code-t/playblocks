@@ -139,7 +139,7 @@ const openOp = defineOp({
       if (!existsSync(f))
         throw new PbError('E_NOT_FOUND', 'this run has no performance trace', {
           possibleCause:
-            "the recording may have been lighter than full for that run (diagnosis: 'full', or PLAYBLOCKS_DIAGNOSIS=full, keeps the trace)",
+            "the recording may have been lighter than full for that run (timeline: 'onFailure' or 'dense', or PLAYBLOCKS_TIMELINE=onFailure, keeps the trace)",
         });
       diagnosis!.perf = (await perfFindings(f)).join('\n');
     }

@@ -15,7 +15,7 @@ import {
   settingsWithSources,
   writeMasterSettings,
 } from './settings.ts';
-import { SETTINGS_DEFAULTS, settingEnvName } from './table.ts';
+import { checkSettings, SETTINGS_DEFAULTS, settingEnvName, timelineOf } from './table.ts';
 import { tempDir } from '../../scripts/testkit.ts';
 
 /** Run fn in a temporary project folder (the master block is read from the folder). */
@@ -154,20 +154,20 @@ test("a named profile's settings come in where it is switched on, each level onc
 
 test('the launch block: master, then PLAYBLOCKS_ variables, then the Workbench; a step beats them all', (t) => {
   inProject(t, () => {
-    writeMasterSettings({ dialogWait: 4000, stepPause: 5, diagnosis: 'light' });
+    writeMasterSettings({ dialogWait: 4000, stepPause: 5, timeline: { diagnosis: 'light' } });
     assert.equal(settingEnvName('dialogWait'), 'PLAYBLOCKS_DIALOG_WAIT');
     assert.equal(settingEnvName('focus.normal'), 'PLAYBLOCKS_FOCUS_NORMAL');
     const keep = { ...process.env };
     try {
       process.env.PLAYBLOCKS_DIALOG_WAIT = '6000';
-      process.env.PLAYBLOCKS_DIAGNOSIS = 'full';
+      process.env.PLAYBLOCKS_TIMELINE_DIAGNOSIS = 'full';
       process.env.PLAYBLOCKS_FOCUS_NORMAL = 'never';
       process.env[LAUNCH_ENV] = JSON.stringify({ dialogWait: 7000 });
       const { settings: s, sources } = settingsWithSources(new Scope('worker', 'w'));
       assert.equal(s.dialogWait, 7000);
       assert.equal(sources.dialogWait, 'Workbench');
-      assert.equal(s.diagnosis, 'full');
-      assert.equal(sources.diagnosis, 'environment (PLAYBLOCKS_DIAGNOSIS)');
+      assert.equal(timelineOf(s).diagnosis, 'full');
+      assert.equal(sources['timeline.diagnosis'], 'environment (PLAYBLOCKS_TIMELINE_DIAGNOSIS)');
       assert.equal(s.focus.normal, 'never');
       assert.equal(s.stepPause, 5);
       assert.equal(sources.stepPause, 'master');
@@ -378,5 +378,83 @@ test('the blanks setting: the writings that mean no value is there, extended by 
       assert.deepEqual(settingsWithSources().settings.blanks, ['', 'N/A', 'n.v.']);
       assert.throws(() => profile({ blanks: 'N/A' as never }), /"blanks" .* is a list of texts/);
     });
+  });
+});
+
+test('timeline: one setting, a word or its parts; each density fills the parts a block leaves unset', (t) => {
+  inProject(t, () => {
+    const keep = { ...process.env };
+    try {
+      delete process.env.PLAYBLOCKS_RUN_KIND;
+      const light = timelineOf(settingsWithSources(new Scope('worker', 'w')).settings);
+      assert.deepEqual(
+        [light.density, light.diagnosis, light.logDepth, light.keepDeep, light.viewer],
+        ['light', 'off', 'normal', 'onFailure', 'failures'],
+      );
+      withScope('test', 'parts', () => {
+        profile({ timeline: { logDepth: 'trace' } });
+        withScope('step', 'dense here', () => {
+          // A word sets the density alone: the part the test set stays.
+          profile({ timeline: 'dense' });
+          const tl = timelineOf(settingsWithSources().settings);
+          assert.deepEqual(
+            [tl.density, tl.logDepth, tl.keepDeep, tl.viewer, tl.diagnosis],
+            ['dense', 'trace', 'always', 'steps', 'full'],
+          );
+        });
+        const tl = timelineOf(settingsWithSources().settings);
+        assert.deepEqual([tl.density, tl.logDepth, tl.keepDeep], ['light', 'trace', 'onFailure']);
+      });
+      // Workbench runs are dense; your own choice in the Workbench (the switch) wins.
+      process.env.PLAYBLOCKS_RUN_KIND = 'workbench';
+      assert.equal(timelineOf(settingsWithSources(new Scope('worker', 'w')).settings).density, 'dense');
+      process.env[LAUNCH_ENV] = JSON.stringify({ timeline: 'light' });
+      assert.equal(timelineOf(settingsWithSources(new Scope('worker', 'w')).settings).density, 'light');
+      delete process.env[LAUNCH_ENV];
+      delete process.env.PLAYBLOCKS_RUN_KIND;
+      // A density and one of its parts from the environment join.
+      process.env.PLAYBLOCKS_TIMELINE = 'onFailure';
+      process.env.PLAYBLOCKS_TIMELINE_VIEWER = 'off';
+      const env = timelineOf(settingsWithSources(new Scope('worker', 'w')).settings);
+      assert.deepEqual([env.density, env.viewer, env.diagnosis], ['onFailure', 'off', 'full']);
+      assert.throws(() => checkSettings({ timeline: 'heavy' }, 'a test'), /light, onFailure or dense/);
+    } finally {
+      for (const k of Object.keys(process.env)) if (!(k in keep)) delete process.env[k];
+      Object.assign(process.env, keep);
+    }
+  });
+});
+
+test('pin: a setting pinned on the launch block holds a whole run, whatever a block below says', (t) => {
+  inProject(t, () => {
+    const keep = { ...process.env };
+    try {
+      writeMasterSettings({ stepPause: 5 });
+      process.env.PLAYBLOCKS_TIMELINE = 'light';
+      process.env.PLAYBLOCKS_PIN = 'timeline';
+      withScope('test', 'pinned run', () => {
+        profile({ timeline: 'dense', stepPause: 9 });
+        const { settings: s, sources } = settingsWithSources();
+        assert.equal(timelineOf(s).density, 'light');
+        assert.equal(sources.timeline, 'environment (PLAYBLOCKS_TIMELINE)');
+        // A setting nobody pinned is set below as ever.
+        assert.equal(s.stepPause, 9);
+        assert.deepEqual(s.pin, ['timeline']);
+      });
+      // A block pins for what is inside it; a pin is never taken off below.
+      delete process.env.PLAYBLOCKS_PIN;
+      withScope('test', 'block pin', () => {
+        profile({ stepPause: 20, pin: ['stepPause'] });
+        withScope('step', 'inner', () => {
+          profile({ stepPause: 1 });
+          assert.equal(settingsWithSources().settings.stepPause, 20);
+        });
+      });
+      assert.throws(() => checkSettings({ pin: ['launchName'] }, 'a test'), /no setting a block can pin/);
+      assert.throws(() => checkSettings({ pin: 'nothing' }, 'a test'), /no setting a block can pin/);
+    } finally {
+      for (const k of Object.keys(process.env)) if (!(k in keep)) delete process.env[k];
+      Object.assign(process.env, keep);
+    }
   });
 });

@@ -31,7 +31,7 @@ test('soft failures keep the page at that moment; diagnosis at outside keeps wha
     'i.spec.ts': `import { pb, profile, test } from 'playblocks';
 test.beforeEach(async ({ page }) => { await page.setContent(${JSON.stringify(PAGE)}); });
 test('soft copy', async ({ page }) => {
-  profile({ viewer: 'steps' });
+  profile({ timeline: { viewer: 'steps' } });
   await page.evaluate(() => document.querySelector('div')?.remove());
   await pb('click the "Go" Button');
   await pb('verify the "3 orders" Text is "4 orders"');
@@ -60,7 +60,7 @@ test('outside', async ({ page }) => {
   };
   const kept = softFrame(recs.get('soft copy')!);
   assert.ok(kept && existsSync(kept), 'the page at the soft failure');
-  // The viewer after each page interaction (setting viewer: steps).
+  // The viewer after each page interaction (timeline.viewer: steps).
   const atts = readdirSync(join(recs.get('soft copy')!, 'attachments'));
   assert.ok(
     atts.some((f) => /viewer-click/.test(f)),

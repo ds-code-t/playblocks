@@ -8,7 +8,15 @@ import { detectBrowsers } from '../config/index.ts';
 import type { Driver } from '../driver/index.ts';
 import { BrowserDriver } from '../driver-browser/index.ts';
 import { PbError } from '../registry/index.ts';
-import { runReachOf, runSettings } from '../settings/index.ts';
+import {
+  checkSettings,
+  type Density,
+  joinSettings,
+  runReachOf,
+  runSettings,
+  type SettingsPatch,
+  timelineOf,
+} from '../settings/index.ts';
 import {
   type FrameBase,
   frameFile,
@@ -19,7 +27,7 @@ import {
   sessionStore,
   storeFrame,
 } from '../snapshot/index.ts';
-import { BODY_CAP_DENSE, Watch } from '../watch/index.ts';
+import { Watch } from '../watch/index.ts';
 import { armDenseExceptions } from './livepage.ts';
 
 interface LogEntry {
@@ -79,7 +87,15 @@ export interface Session {
   lastTrace?: string;
   /** A trace is being recorded on the session's DevTools connection. */
   tracing?: boolean;
-  /** Keep larger bodies, and read locals at an uncaught exception before resuming. */
+  /**
+   * The session's own block (`session.start --profile`, `session.profile`): settings for this
+   * session under the run's (the master block, the environment, the Workbench), such as its timeline.
+   */
+  profile?: SettingsPatch;
+  /**
+   * The density dense is in force now (the session's timeline, or one call's): each request's
+   * async stack and larger bodies are kept, and locals are read at an uncaught exception before resuming.
+   */
   dense?: boolean;
   /**
    * Lean replies: snap leaves fingerprints off and keeps 40
@@ -112,8 +128,8 @@ interface StartOptions {
   debugPort?: boolean;
   /** Characters kept from each WebSocket or EventSource frame. */
   frameBytes?: number;
-  /** Keep larger response bodies (4 MB instead of 256 KB). */
-  dense?: boolean;
+  /** The session's own block: settings for this session, such as { timeline: 'dense' }. */
+  profile?: SettingsPatch;
 }
 
 /** A free loopback port. */
@@ -182,11 +198,11 @@ export class SessionManager {
     const run = async (): Promise<T> => {
       if (signal?.aborted) throw new PbError('E_STATE', 'the call was cancelled (the client went away)');
       // Input rows the page reports while this runs are the agent's, not the person's (I-1).
-      s.watch?.agentInputStart();
+      s.watch?.ownInputStart();
       try {
         return await (this.wrapInput ? this.wrapInput(s, fn) : fn());
       } finally {
-        s.watch?.agentInputEnd();
+        s.watch?.ownInputEnd();
       }
     };
     const prev = this.#chains.get(s.id) ?? Promise.resolve();
@@ -264,16 +280,16 @@ export class SessionManager {
     await this.#canvasText(page);
     const s = this.adopt(new BrowserDriver(page), { page, context, browser });
     if (debugPort) s.debugPort = debugPort;
-    if (o.dense) s.dense = true;
+    if (o.profile) s.profile = checkSettings(o.profile, 'the session');
     s.watch = new Watch({
       file: join(this.cwd, '.playblocks', 'watch', `${s.id}-${Date.now()}.ndjson`),
       bodyDir: join(this.cwd, '.playblocks', 'bodies'),
-      ...(o.dense ? { bodyCap: BODY_CAP_DENSE } : {}),
       ...(o.frameBytes ? { frameBytes: o.frameBytes } : {}),
       backForwardCache: true,
     });
     await s.watch.attach(page);
     this.#wire(s, page);
+    await keepTimeline(s, this.cwd);
     if (o.url) await page.goto(o.url);
     return s;
   }
@@ -318,6 +334,7 @@ export class SessionManager {
       s.exceptionLocals = undefined;
       pushCapped(s.logs, { at: Date.now(), type: 'pageerror', text: `${e.message}${extra}`.slice(0, 1000) });
     });
+    // A page opened again (another device) keeps the density in force.
     if (s.dense) void armDenseExceptions(s).catch(() => {});
     page.on('requestfinished', async (r) => {
       const res = await r.response().catch(() => null);
@@ -474,4 +491,51 @@ export function blockedBy(s: Session): void {
     possibleCause:
       'the page may be waiting for an answer to its dialog: dialog accept or dialog dismiss (OK or Cancel)',
   });
+}
+
+/**
+ * A session's timeline: the run's settings (the master block, the environment, the Workbench), the
+ * session's own block, then one call's profile. A pin above holds as everywhere.
+ */
+function sessionDensity(s: Session, cwd: string, call?: SettingsPatch): Density {
+  return timelineOf(joinSettings(joinSettings(runSettings(cwd), s.profile), call)).density;
+}
+
+/**
+ * Keep what the density in force asks for on a browser session: dense keeps each request's async
+ * stack, bodies up to 4 MB, and locals at an uncaught exception. It never changes what a step sees,
+ * waits on or decides.
+ */
+export async function keepTimeline(s: Session, cwd: string, call?: SettingsPatch): Promise<Density> {
+  const d = sessionDensity(s, cwd, call);
+  s.dense = d === 'dense';
+  await s.watch?.keep(s.dense);
+  if (s.dense) await armDenseExceptions(s).catch(() => undefined);
+  return d;
+}
+
+/** The option a call takes for its own profile (step, act, batch). */
+export const PROFILE_PARAM = {
+  type: 'json',
+  desc: 'settings for this call alone, under the session\'s, e.g. {"timeline":"dense"} to keep the async stack of the requests it starts',
+} as const;
+
+/**
+ * Run one call with its own profile (`step`, `act`, `batch` take `profile`): its timeline for that
+ * call alone, then the session's again.
+ */
+export async function withCallProfile<T>(
+  s: Session,
+  cwd: string,
+  profile: SettingsPatch | undefined,
+  fn: () => Promise<T>,
+): Promise<T> {
+  if (!profile) return fn();
+  checkSettings(profile, 'the call');
+  await keepTimeline(s, cwd, profile);
+  try {
+    return await fn();
+  } finally {
+    await keepTimeline(s, cwd).catch(() => undefined);
+  }
 }

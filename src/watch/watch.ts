@@ -70,14 +70,16 @@ interface WatchOptions {
   backForwardCache?: boolean;
   /** Where a response body is written, named by its content hash. The row never carries the body. */
   bodyDir?: string;
-  /** Bytes kept from one response body (default 256 KB). Dense mode raises it. */
+  /** Bytes kept from one response body (default 256 KB). The density dense raises it (`keep`). */
   bodyCap?: number;
+  /** Whose input PlayBlocks' own is: an agent's (a live session) or a test's steps. */
+  own?: 'agent' | 'step';
 }
 
 /** Bytes of a response body kept unless the session asks for the dense cap. */
 const BODY_CAP = 256 * 1024;
-/** Bytes of a response body kept when the session is started dense. */
-export const BODY_CAP_DENSE = 4 * 1024 * 1024;
+/** Bytes of a response body kept at the density dense. */
+const BODY_CAP_DENSE = 4 * 1024 * 1024;
 
 /** A response body kept on the computer. The text is redacted and capped. The reply never includes it. */
 interface NetBody {
@@ -248,23 +250,74 @@ export class Watch {
   readonly rows: WatchRow[] = [];
   /** The page's open dialog, while it waits for an answer. */
   openDialog?: OpenDialog;
-  /** Agent input running now, and when the last one ended: its rows are not the person's. */
-  #agentInputs = 0;
-  #agentInputEnded = 0;
+  /** PlayBlocks' own input running now (an agent's, or a step's), and when the last one ended and began. */
+  #ownInputs = 0;
+  #ownInputEnded = 0;
+  #ownInputAt = 0;
+  #own: 'agent' | 'step';
+  /** When the step now running began. */
+  #stepAt = 0;
 
-  /** The agent starts an input (a click, typing): input rows from now on are its own. */
-  agentInputStart(): void {
-    this.#agentInputs++;
+  /** PlayBlocks' own input starts (a click, typing): input rows from now on are not the person's. */
+  ownInputStart(): void {
+    this.#ownInputs++;
+    this.#ownInputAt = Date.now();
   }
 
-  /** The agent's input ended. Rows that arrive within 300 ms after it are still its own. */
-  agentInputEnd(): void {
-    this.#agentInputs = Math.max(0, this.#agentInputs - 1);
-    this.#agentInputEnded = Date.now();
+  /** PlayBlocks' own input ended. Rows that arrive within 300 ms after it are still its own. */
+  ownInputEnd(): void {
+    this.#ownInputs = Math.max(0, this.#ownInputs - 1);
+    this.#ownInputEnded = Date.now();
   }
 
-  #byAgent(now: number): boolean {
-    return this.#agentInputs > 0 || now - this.#agentInputEnded < 300;
+  #byOwn(now: number): boolean {
+    return this.#ownInputs > 0 || now - this.#ownInputEnded < 300;
+  }
+
+  /**
+   * Who started a request, from its async stack: the step's own input, or the background. The
+   * step's when it is sent in the step that gave input, within 5 s of that input, and its stack has
+   * at most 4 async hops and none that repeats (a timer set with setInterval, an animation frame);
+   * anything else is the background (a poll, the page's own start, a timer from an earlier step).
+   */
+  #causeOf(now: number, hops: string[]): 'step' | 'background' {
+    const fresh = this.#ownInputAt >= this.#stepAt && now - this.#ownInputAt <= 5000 && this.#ownInputAt > 0;
+    const repeats = hops.some((h) => /^(setInterval|requestAnimationFrame)\b/.test(h));
+    return fresh && hops.length <= 4 && !repeats ? 'step' : 'background';
+  }
+
+  #cdps = new Set<CrSession>();
+  #stacks = false;
+
+  #stacksOff?: ReturnType<typeof setTimeout>;
+
+  /**
+   * The density dense: each request's async stack (who started it) is kept, and a response body
+   * up to 4 MB; off, neither (async stacks slow a page's scripts a little). Never changes what a
+   * step sees, waits on or decides. Stacks stay on for 5 s after dense ends, so a request a dense
+   * step started a moment later (a timer, a promise) still says so.
+   */
+  async keep(dense: boolean): Promise<void> {
+    this.#bodyCap = dense ? BODY_CAP_DENSE : this.#bodyCapLight;
+    clearTimeout(this.#stacksOff);
+    this.#stacksOff = undefined;
+    if (dense === this.#stacks) return;
+    if (!dense) {
+      this.#stacksOff = setTimeout(() => void this.#setStacks(false).catch(() => undefined), 5000);
+      this.#stacksOff.unref?.();
+      return;
+    }
+    await this.#setStacks(true);
+  }
+
+  async #setStacks(on: boolean): Promise<void> {
+    this.#stacks = on;
+    for (const c of this.#cdps) await asyncStacks(c, on);
+  }
+
+  /** Whether requests' async stacks are kept now (the density dense). */
+  get dense(): boolean {
+    return this.#stacks;
   }
   #seq = 0;
   #ring: number;
@@ -281,6 +334,7 @@ export class Watch {
   #bodies = new Map<string, NetBody & { pending?: Promise<void> }>();
   #bodyDir?: string;
   #bodyCap: number;
+  #bodyCapLight: number;
 
   constructor(o: WatchOptions = {}) {
     this.#ring = o.ring ?? 5000;
@@ -291,6 +345,8 @@ export class Watch {
     this.#backForwardCache = o.backForwardCache === true;
     this.#bodyDir = o.bodyDir;
     this.#bodyCap = o.bodyCap && o.bodyCap > 0 ? o.bodyCap : BODY_CAP;
+    this.#bodyCapLight = this.#bodyCap;
+    this.#own = o.own ?? 'agent';
     if (this.#file) mkdirSync(dirname(this.#file), { recursive: true });
     if (this.#bodyDir) mkdirSync(this.#bodyDir, { recursive: true });
   }
@@ -372,6 +428,7 @@ export class Watch {
   /** The step now running: every row carries it until the next one. */
   step(title: string | undefined): void {
     this.#step = title;
+    this.#stepAt = Date.now();
     if (title) this.push({ kind: 'step', sub: 'start', title });
   }
 
@@ -516,7 +573,14 @@ export class Watch {
     });
     const netMeta = new Map<
       string,
-      { protocol?: string; via?: string; renderBlocking?: string; initiator?: string }
+      {
+        protocol?: string;
+        via?: string;
+        renderBlocking?: string;
+        initiator?: string;
+        stack?: string[];
+        cause?: 'step' | 'background';
+      }
     >();
     const chainOf = (r: Request): string[] => {
       const chain: string[] = [];
@@ -544,6 +608,7 @@ export class Watch {
         ...(meta?.via ? { via: meta.via } : {}),
         ...(meta?.renderBlocking ? { renderBlocking: meta.renderBlocking } : {}),
         ...(meta?.initiator ? { initiator: meta.initiator } : {}),
+        ...(meta?.stack ? { stack: meta.stack, cause: meta.cause } : {}),
         ...(redirects.length ? { redirects } : {}),
       });
       if (m)
@@ -618,13 +683,13 @@ export class Watch {
         const pts = r.pts as [number, number, number][] | undefined;
         // The agent's own input is marked as the agent's, and its pointer path is not kept:
         // only the person's input is `person: true`, with its path.
-        const agent = r.kind === 'input' && this.#byAgent(now);
-        if (agent && r.sub === 'path') return;
+        const own = r.kind === 'input' && this.#byOwn(now);
+        if (own && r.sub === 'path') return;
         this.push({
           ...r,
           ...(Array.isArray(pts) ? { pts: pts.map(([ago, x, y]) => [now - ago, x, y]) } : {}),
           ...(/^(down|up|wheel|appeared)$/.test(String(r.sub)) ? { t: now } : {}),
-          ...(r.kind === 'input' ? (agent ? { by: 'agent' } : { person: true }) : {}),
+          ...(r.kind === 'input' ? (own ? { by: this.#own } : { person: true }) : {}),
         });
       });
       await feed.keep('input').catch(() => {});
@@ -685,16 +750,18 @@ export class Watch {
       cdp.on('Audits.issueAdded', onIssue);
       // EventSource frames. The text is capped by the frame-size setting.
       await cdp.send('Network.enable').catch(() => {});
+      this.#cdps.add(cdp);
+      if (this.#stacks) await asyncStacks(cdp, true);
       cdp.on('Network.requestWillBeSent', (e) => {
-        const ev = e as {
-          request: { url: string };
-          initiator?: { type?: string; stack?: { callFrames?: { url: string; lineNumber: number }[] } };
-        };
+        const ev = e as { request: { url: string }; initiator?: { type?: string; stack?: CallStack } };
         const frame = ev.initiator?.stack?.callFrames?.[0];
         const prev = netMeta.get(ev.request.url) ?? {};
+        // At the density dense the async stack says who started it: the step's input, or the background.
+        const stack = this.#stacks && ev.initiator?.stack ? stackLines(ev.initiator.stack) : undefined;
         netMeta.set(ev.request.url, {
           ...prev,
           initiator: frame ? `${frame.url}:${frame.lineNumber + 1}` : ev.initiator?.type,
+          ...(stack ? { stack, cause: this.#causeOf(Date.now(), stack.slice(1)) } : {}),
         });
       });
       cdp.on('Network.responseReceived', (e) => {
@@ -939,4 +1006,36 @@ export function diagnose(
   if (lines.length <= (failure ? 2 : 0))
     lines.push('nothing unusual in the page: no errors, failed requests or console errors');
   return `${lines.join('\n')}\n`;
+}
+
+/** A request's stack as DevTools gives it: frames, and the async step before it. */
+interface CallStack {
+  description?: string;
+  callFrames?: { functionName?: string; url: string; lineNumber: number }[];
+  parent?: CallStack;
+}
+
+/**
+ * A stack as lines, the request's own first: each line is how that part was reached (none for the
+ * first; setTimeout, Promise.then, ...) and its first function with where it is.
+ */
+function stackLines(s: CallStack): string[] {
+  const out: string[] = [];
+  for (let x: CallStack | undefined = s; x && out.length < 12; x = x.parent) {
+    const f = x.callFrames?.[0];
+    const at = f ? `${f.functionName || '(anonymous)'} ${f.url}:${f.lineNumber + 1}` : '';
+    out.push([out.length ? (x.description ?? 'async') : '', at].filter(Boolean).join(' '));
+  }
+  return out;
+}
+
+/** Async stacks on (Chrome keeps them only while its debugger is on, on this session) or off. */
+async function asyncStacks(c: CrSession, on: boolean): Promise<void> {
+  if (on) {
+    await c.send('Debugger.enable').catch(() => undefined);
+    await c.send('Debugger.setAsyncCallStackDepth', { maxDepth: 32 }).catch(() => undefined);
+  } else {
+    await c.send('Debugger.setAsyncCallStackDepth', { maxDepth: 0 }).catch(() => undefined);
+    await c.send('Debugger.disable').catch(() => undefined);
+  }
 }

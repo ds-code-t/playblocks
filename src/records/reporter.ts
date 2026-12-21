@@ -508,6 +508,7 @@ export default class PlayBlocksReporter implements Reporter {
         .filter((e) => e.type === 'flag' || e.type === 'tag')
         .map((e) => ({ condition: String(e.condition), detail: String(e.detail), step: e.step })),
       launchName: this.#launch.name,
+      ...densityOf(events),
       machine: {
         name: process.env.PLAYBLOCKS_MACHINE ?? hostname(),
         remote: !!process.env.PLAYBLOCKS_MACHINE,
@@ -739,4 +740,12 @@ function runCli(args: string[], cwd: string, results: string): Promise<{ ok: boo
       }
     });
   });
+}
+
+/** The density the test ran at, from its settings event (the setting timeline, as the test had it). */
+function densityOf(events: Record<string, unknown>[]): { timeline?: string } {
+  const e = events.findLast((x) => x.type === 'signals-settings') as
+    | { timeline?: { density?: string } }
+    | undefined;
+  return e?.timeline?.density ? { timeline: e.timeline.density } : {};
 }

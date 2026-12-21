@@ -115,6 +115,11 @@ export interface RunRecord {
   flags?: { condition: string; detail: string; step?: string }[];
   /** The run's name, on every record (as in ReportPortal). */
   launchName?: string;
+  /**
+   * How much the run kept for after it (the setting timeline, as the test had it): light, onFailure
+   * or dense. A difference between runs of different densities may be the capture's.
+   */
+  timeline?: string;
   /** Where the test ran: the machine's name, and whether it was this computer or a remote one. */
   machine?: { name: string; remote: boolean };
   /** The test summary: the failing step, first signs, visual notes, pointers. */

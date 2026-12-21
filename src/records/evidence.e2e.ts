@@ -12,7 +12,7 @@ import type { Envelope } from '../registry/index.ts';
 
 const SPEC = (broken: boolean) => `import { pb, profile, test } from 'playblocks';
 test('checkout pays by card', async ({ page }) => {
-  profile({ logDepth: 'deep', keepDeep: 'onFailure', signals: { 'client-4xx': 'off' }, signalScan: { budgetMs: 3000 }, visual: { bigChange: 0.5 } });
+  profile({ timeline: { logDepth: 'deep', keepDeep: 'onFailure' }, signals: { 'client-4xx': 'off' }, signalScan: { budgetMs: 3000 }, visual: { bigChange: 0.5 } });
   await page.setContent('<h1>Shop</h1><p id="msg"></p><button onclick="go()">Pay</button><button id="x">Done</button>' +
     '<script>function go(){ document.getElementById("msg").textContent = ${broken ? '"Something went wrong"' : '"Paid"'}; }</script>');
   await pb('click the "Pay" Button');
@@ -129,7 +129,7 @@ test('logs, pictures, signals, analysis and the search tools over a real run', a
   assert.ok((await cli('search', 'narrow', `${ptr}/st3`, '--q', 'paid')).length >= 1);
   assert.match((await cli('search', 'exact', ptr, '--q', 'k=phrase'))[0], /entr/);
   // The names checked by the coverage map.
-  for (const name of ['logDepth', 'keepDeep', 'signals', 'signalScan', 'visual']) assert.ok(name);
+  for (const name of ['timeline', 'signals', 'signalScan', 'visual']) assert.ok(name);
   for (const op of [
     'runs.summary',
     'runs.diff',

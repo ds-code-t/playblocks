@@ -62,6 +62,8 @@ export interface Kind<T = unknown, P = T> extends Facts<T> {
   shipped?: Record<string, string>;
   /** either: the forms it takes. */
   forms?: Kind[];
+  /** either, a word or a map of parts: the part a word alone stands for (`'dense'` is `{ density: 'dense' }`). */
+  word?: string;
   readonly valueType?: T;
   readonly patchType?: P;
 }
@@ -177,7 +179,10 @@ export function layers<K extends Kind>(of: K, o?: Opts<never>) {
 }
 
 /** One of several forms (a word, or a map with parts). */
-export function either<const F extends readonly Kind[], O extends Opts<unknown>>(forms: F, o?: O) {
+export function either<const F extends readonly Kind[], O extends Opts<unknown, Pick<Kind, 'word'>>>(
+  forms: F,
+  o?: O,
+) {
   const join = forms.find((f) => f.kind === 'parts')?.join ?? 'replace';
   return make<ValueOf<F[number]>, PatchOf<F[number]>, O>(
     { kind: 'either', forms: [...forms], says: forms.map((f) => f.says).join(', or ') },
@@ -209,6 +214,11 @@ export function defaultOf(k: Kind): unknown {
 
 const isMap = (v: unknown): v is Record<string, unknown> =>
   v !== null && typeof v === 'object' && !Array.isArray(v);
+
+/** A value as its map: a word alone is the part it stands for (the kind's `word`); any other as it is. */
+export function asMap(k: Kind, v: unknown): unknown {
+  return k.word && typeof v === 'string' ? { [k.word]: v } : v;
+}
 
 /** Whether a value has the kind's own shape (not yet its parts' or its entries'). */
 function fits(k: Kind, v: unknown): boolean {
@@ -279,10 +289,11 @@ export function checkValue(k: Kind, v: unknown, name: string, where: string): vo
 export function joinValue(k: Kind, above: unknown, own: unknown): unknown {
   if (own === undefined) return above;
   if (k.join === 'layers') return [...((above as unknown[]) ?? []), ...(Array.isArray(own) ? own : [own])];
-  if (above === undefined || k.join === 'replace') return own;
+  if (above === undefined || k.join === 'replace') return asMap(k, own);
   if (k.kind === 'either') {
     const form = k.forms!.find((f) => f.kind === 'parts');
-    return form && isMap(above) && isMap(own) ? joinValue(form, above, own) : own;
+    const [a, o] = [asMap(k, above), asMap(k, own)];
+    return form && isMap(a) && isMap(o) ? joinValue(form, a, o) : o;
   }
   if (!isMap(above) || !isMap(own)) return own;
   const out: Record<string, unknown> = { ...above };

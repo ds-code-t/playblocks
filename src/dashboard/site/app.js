@@ -294,6 +294,27 @@
     return html`<p class="versions">${tools.map(([w, x]) => v(w, x))}${appv.map((a) => v(a.app, a.version))}</p>`;
   }
 
+  /**
+   * How much the run kept (its timeline: light, onFailure or dense), and a flag when the run of
+   * this test before it kept another density and ended another way: the capture may be the
+   * difference (dense reads use Chrome's time, and async stacks slow a page's scripts a little).
+   */
+  function densityLine(r) {
+    if (!r.timeline) return nothing;
+    const before = q(
+      'SELECT id, status, timeline FROM runs WHERE test_id = ? AND start_ms < ? AND timeline IS NOT NULL ORDER BY start_ms DESC LIMIT 1',
+      [r.test_id, r.start_ms],
+    )[0];
+    const differs = before && before.timeline !== r.timeline;
+    return html`<p class="timeline-density">Timeline: <b>${r.timeline}</b>${
+      differs && before.status !== r.status
+        ? html` <span class="flag" title="Runs of different densities: the capture itself may explain the difference">⚑ the run before, ${runLink(before.id)}, kept ${before.timeline} and ${before.status}: the difference may be the capture's</span>`
+        : differs
+          ? html` <span class="muted">(the run before kept ${before.timeline})</span>`
+          : nothing
+    }</p>`;
+  }
+
   function renderDetail() {
     const box = $('#detail');
     const r =
@@ -419,6 +440,7 @@ ${String(e.msg)
             : html`<span class="muted">no commit recorded</span>`
         }</p>
         ${versionLine(launch, appv)}
+        ${densityLine(r)}
         <p class="muted links">Launch <a href="#" data-launch=${r.launch}>${r.launch}</a><br>Record ${r.id}${
           r.parent ? html`<br>Branched from ${runLink(r.parent)}` : nothing
         }${r.rerun_of ? html`<br>Rerun of ${runLink(r.rerun_of)}` : nothing}${
@@ -492,7 +514,8 @@ ${String(e.msg)
 
   /**
    * Where a version changes, by run (oldest first): PlayBlocks' own (the launch's) or an app's (read
-   * where the app's definition says). A run whose version differs from the run before it is marked.
+   * where the app's definition says), or the density a test was kept at (its timeline). A run whose
+   * version differs from the run before it is marked.
    */
   function versionMarks(runs) {
     const pb = new Map(q('SELECT id, playblocks_v FROM launches').map((l) => [l.id, l.playblocks_v]));
@@ -505,8 +528,13 @@ ${String(e.msg)
     const out = new Map();
     let lastPb;
     const lastApp = new Map();
+    const lastDensity = new Map();
     for (const r of [...runs].sort((a, b) => a.start_ms - b.start_ms)) {
       const said = [];
+      // A test kept at another density than its run before: a difference may be the capture's.
+      const d = lastDensity.get(r.test_id);
+      if (r.timeline && d && d !== r.timeline) said.push(`timeline ${d} → ${r.timeline}`);
+      if (r.timeline) lastDensity.set(r.test_id, r.timeline);
       const v = pb.get(r.launch);
       if (v) {
         if (lastPb && v !== lastPb) said.push(`PlayBlocks ${lastPb} → ${v}`);

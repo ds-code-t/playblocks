@@ -138,6 +138,10 @@ export const batch = defineOp({
     },
     max: { type: 'number', default: BATCH_MAX, desc: 'cap on the number of entries' },
     budget: { type: 'number', desc: 'stop once the combined reply reaches this many bytes' },
+    profile: {
+      type: 'json',
+      desc: 'settings for each entry that takes a profile (step, act) and gives none of its own, e.g. {"timeline":"dense"}',
+    },
   },
   async run(
     i: {
@@ -145,6 +149,7 @@ export const batch = defineOp({
       onError: 'stop' | 'continue';
       max: number;
       budget?: number;
+      profile?: Record<string, unknown>;
     },
     ctx,
   ) {
@@ -181,7 +186,12 @@ export const batch = defineOp({
     for (const [n, e] of list.entries()) {
       ctx.progress?.({ progress: n + 1, total: list.length, message: e.op });
       if (ctx.signal?.aborted) throw new PbError('E_STATE', 'the call was cancelled (the client went away)');
-      const env = await invoke(reg, e.op!, e.input ?? {}, {
+      // The batch's own profile is each entry's that takes one and gives none of its own.
+      const input =
+        i.profile && reg.has(e.op!) && reg.get(e.op!).params?.profile && e.input?.profile === undefined
+          ? { ...(e.input ?? {}), profile: i.profile }
+          : (e.input ?? {});
+      const env = await invoke(reg, e.op!, input, {
         surface,
         mode: ctx.mode,
         verbose: ctx.verbose,

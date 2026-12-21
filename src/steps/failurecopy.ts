@@ -1,7 +1,7 @@
 // Explaining a failure from the page at that moment: when a test fails, while its page is still
 // open, PlayBlocks keeps the page as a frame of the run record (its tree and what a drawing of it
 // needs, the one way a page is stored) and the composite snapshot read for it, with every node's
-// level and the reason, in the test's diagnosis. On by default (setting `failureDiagnosis`). Both
+// level and the reason, in the test's diagnosis. On by default (`timeline.failureDiagnosis`). Both
 // come from one read from outside (principle 19) wherever DevTools can read the page; values in
 // secret fields and masked values never leave. The Drawable copy of the frame (a view) is checked
 // against the window's picture, and opened at other window sizes for an element that is not seen.
@@ -40,7 +40,7 @@ import { mayRun, type Reach } from '../registry/index.ts';
 import { recordEvent } from '../records/index.ts';
 import { maskText } from '../template/index.ts';
 import { getTestScope } from '../data/index.ts';
-import { currentSettings, reachOf } from '../settings/index.ts';
+import { currentSettings, reachOf, timelineOf } from '../settings/index.ts';
 import { fullAxTree } from './axtree.ts';
 import { checkCopy } from './copycheck.ts';
 import { keepFrame } from './frames.ts';
@@ -59,7 +59,7 @@ export function failureEvidence(ti: TestInfo): { evidence: Evidence[]; files: st
   return found.get(ti) ?? { evidence: [], files: [] };
 }
 
-/** Whether a failure is explained (setting failureDiagnosis). */
+/** Whether a failure is explained (timeline.failureDiagnosis). */
 function diagnosisOn(v: unknown): boolean {
   return v !== 'off';
 }
@@ -96,7 +96,7 @@ async function keepFailureFrame(
 /** At the end of a failed test, while the page is open: its frame and its composite. Never throws. */
 export async function keepFailureCopy(ti: TestInfo, page: Page | undefined): Promise<void> {
   if (ti.status === ti.expectedStatus || !page || page.isClosed?.()) return;
-  if (!diagnosisOn(currentSettings(getTestScope(ti)).failureDiagnosis)) return;
+  if (!diagnosisOn(timelineOf(currentSettings(getTestScope(ti))).failureDiagnosis)) return;
   const out: string[] = [];
   const kept = { evidence: [] as Evidence[], files: [] as string[] };
   found.set(ti, kept);
@@ -148,7 +148,7 @@ export async function keepFailureCopy(ti: TestInfo, page: Page | undefined): Pro
       '- The composite at the failure, every element with its level and why: `diagnosis/snapshot.json` (`playblocks snapshot evidence diagnosis/snapshot.json <ref>` for one element)',
     );
     // The viewer: the picture with the captured tree drawn over it, a still page.
-    if (currentSettings(getTestScope(ti)).viewer !== 'off') {
+    if (timelineOf(currentSettings(getTestScope(ti))).viewer !== 'off') {
       const v = join(dir, 'viewer.html');
       writeFileSync(v, maskText(viewerHtml(file, { title: `${ti.title}: the page at the failure` })));
       kept.files.push('diagnosis/viewer.html');
@@ -235,7 +235,7 @@ export async function keepSoftCopy(
   page: Page | undefined,
 ): Promise<string | undefined> {
   if (!ti || !page || page.isClosed?.() || typeof page.evaluate !== 'function') return undefined;
-  if (!diagnosisOn(currentSettings().failureDiagnosis)) return undefined;
+  if (!diagnosisOn(timelineOf(currentSettings()).failureDiagnosis)) return undefined;
   const n = (softCount.get(ti) ?? 0) + 1;
   softCount.set(ti, n);
   if (n > 5) return undefined;

@@ -17,7 +17,14 @@ import { sourceLevel } from '../snapshot/index.ts';
 import { type Impact, type Level, mayRun, PbError, type Where } from '../registry/index.ts';
 import { defineBuiltIn } from '../template/index.ts';
 import { auditSnapshot } from './auditblock.ts';
-import { currentSettings, type HookItem, type HookMoment, reachOf, rowsInForce } from '../settings/index.ts';
+import {
+  currentSettings,
+  type HookItem,
+  type HookMoment,
+  reachOf,
+  rowsInForce,
+  timelineOf,
+} from '../settings/index.ts';
 
 /** "workbench" for every run the Workbench starts (sandbox or not); "plain" for everything else. */
 export function runKind(): 'workbench' | 'plain' {
@@ -263,10 +270,10 @@ async function runItem(name: string, item: HookItem, info: HookInfo, kit: HookKi
   }
 }
 
-/** A deep log entry for each hook that runs (logDepth: deep). */
+/** A deep log entry for each hook that runs (timeline.logDepth: deep). */
 function deepHook(moment: string, name: string): void {
   try {
-    if (currentSettings().logDepth === 'normal') return;
+    if (timelineOf(currentSettings()).logDepth === 'normal') return;
     recordEvent({ type: 'deep', kind: 'hook', msg: `${moment}: ${name}` });
   } catch {}
 }

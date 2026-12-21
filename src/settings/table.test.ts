@@ -55,8 +55,8 @@ test('the check names the setting, the part inside it, where it was written and 
     /"reveal.teleport" in a test is unknown/,
   );
   assert.throws(
-    () => checkSettings({ diagnosis: { screen: true } }, 'a test'),
-    /"diagnosis" in a test needs level/,
+    () => checkSettings({ timeline: { diagnosis: { screen: true } } }, 'a test'),
+    /"timeline.diagnosis" in a test needs level/,
   );
   assert.throws(
     () => checkSettings({ health: { mine: { check: 'network', url: 'http://x' } } }, 'a test'),
@@ -103,7 +103,9 @@ test("a variable's text is read by its row's kind, and no setting's variable is 
       .read(raw);
   assert.equal(read('dialogWait', '5000'), 5000);
   assert.equal(read('launchName', '2026'), '2026');
-  assert.equal(read('diagnosis', 'full'), 'full');
+  assert.equal(read('timeline', 'dense'), 'dense');
+  assert.equal(read('timeline.diagnosis', 'full'), 'full');
+  assert.deepEqual(read('pin', '["timeline"]'), ['timeline']);
   assert.equal(read('intrusiveness.steps', 'isolated'), 'isolated');
   assert.equal(read('reportPortal.project', 'true'), 'true');
   assert.deepEqual(read('focus', '{"normal":"any"}'), { normal: 'any' });

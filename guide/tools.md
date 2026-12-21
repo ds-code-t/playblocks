@@ -84,6 +84,7 @@ Most of these are the `devtools` group. Ask for the summary. Do not ask for a ra
 ## Cheaper calls
 
 - `session_lean`: Turn lean replies on or off for this session: lean for simple tasks, off (full replies) when you are lost or debugging.
+- `session_profile`: The session's own settings (its block, under the run's): show them and the timeline in force, or set them with --profile, e.g. {"timeline":"dense"} to keep each request's async stack; {} clears them. One call takes the same --profile for itself alone (step, act, batch).
 - `--help`, `-h` or `help <op>` is `ops <op>`: the operation's parameters. An unknown flag's error lists the parameters; an unknown operation names the nearest one; a sentence with an unknown word names the grammar's nearest words.
 - `act click page --x 320 --y 180` clicks (or `dblclick`, `rightclick`, `hover`) at a point on the page, as a person's pointer does: what is drawn rather than listed (a canvas) is reached this way. On the Workbench's own page, each block is a `treeitem` named by its words on the outline, so human mode finds it there and clicks it at its place.
 - `snap --fp none` leaves the `fp:` fingerprints off the lines (about a third smaller). `act` and `find` still take `fp:` from an earlier snap.

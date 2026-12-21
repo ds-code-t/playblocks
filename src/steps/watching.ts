@@ -2,8 +2,9 @@
 // watch.ndjson, and a failed test also gets diagnosis.md, a short summary for an agent.
 // PLAYBLOCKS_WATCH=0 turns it off.
 import { writeFileSync } from 'node:fs';
-import type { Page, TestInfo } from '@playwright/test';
+import { type Page, type TestInfo, test } from '@playwright/test';
 import { maskText } from '../template/index.ts';
+import { currentSettings, onBlockProfile, timelineOf } from '../settings/index.ts';
 import { diagnose, setWatchMasker, Watch } from '../watch/index.ts';
 import { failureCopyLines, failureEvidence } from './failurecopy.ts';
 import { investigationOf } from './investigate.ts';
@@ -19,7 +20,7 @@ function testWatch(ti: TestInfo | undefined): Watch | undefined {
   if (!ti || off()) return undefined;
   let w = watches.get(ti);
   if (!w) {
-    w = new Watch({ file: ti.outputPath('watch.ndjson') });
+    w = new Watch({ file: ti.outputPath('watch.ndjson'), own: 'step' });
     watches.set(ti, w);
   }
   return w;
@@ -30,6 +31,8 @@ export async function watchPage(ti: TestInfo | undefined, page: Page | undefined
   if (!page || typeof page.on !== 'function') return;
   const w = testWatch(ti);
   await w?.attach(page);
+  // The timeline in force for the test from its page's start (the master block, the launch block).
+  await watchDensity(ti);
   // Something notable appeared: its picture and composite at once, while it shows.
   if (w && ti && !onAppear.has(page)) {
     onAppear.add(page);
@@ -53,12 +56,11 @@ const lastComposite = new WeakMap<Page, number>();
 async function captureAppeared(ti: TestInfo, page: Page, what: string): Promise<void> {
   if (page.isClosed()) return;
   const { attachScreenshot } = await import('./run.ts');
-  const { currentSettings } = await import('../settings/index.ts');
   let s: ReturnType<typeof currentSettings> | undefined;
   try {
     s = currentSettings();
   } catch {}
-  if (s?.visual?.keepPictures === false && s?.visual?.score === false) return;
+  if (s && !timelineOf(s).keepPictures && s.visual.score === false) return;
   await attachScreenshot(page, `appeared: ${what}`.slice(0, 160));
   const t = Date.now();
   if (t - (lastComposite.get(page) ?? 0) < 2000) return;
@@ -81,6 +83,44 @@ async function captureAppeared(ti: TestInfo, page: Page, what: string): Promise<
 /** Mark the step that is running, so every row carries it. */
 export function watchStep(ti: TestInfo | undefined, title: string): void {
   if (ti && watches.has(ti)) watches.get(ti)!.step(title);
+}
+
+/**
+ * The step's density on its watch: at dense each request's async stack is kept, so its row says
+ * who started it (the step's input, or the background). Read once the step's own profile is on.
+ */
+export async function watchDensity(ti: TestInfo | undefined = testNow()): Promise<void> {
+  const w = ti && watches.get(ti);
+  if (!w) return;
+  let dense = false;
+  try {
+    dense = timelineOf(currentSettings()).density === 'dense';
+  } catch {}
+  await w.keep(dense).catch(() => undefined);
+}
+
+/** The test running now, if any. */
+function testNow(): TestInfo | undefined {
+  try {
+    return test.info();
+  } catch {
+    return undefined;
+  }
+}
+
+// A block's own profile may change the timeline: the test's watch follows it from then on.
+onBlockProfile(() => void watchDensity().catch(() => undefined));
+
+/** A step's input on its page: the rows and requests it causes are the step's, not the person's. */
+export async function stepInput<T>(fn: () => Promise<T>): Promise<T> {
+  const ti = testNow();
+  const w = ti && watches.get(ti);
+  w?.ownInputStart();
+  try {
+    return await fn();
+  } finally {
+    w?.ownInputEnd();
+  }
 }
 
 /**

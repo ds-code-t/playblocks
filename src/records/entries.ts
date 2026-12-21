@@ -1,6 +1,7 @@
 // Layered logs. One timeline per test attempt: every source writes entries into the same stream,
 // with short keys, a parent (the block, step or phrase it happened in), the step's index, a
 // template id for its message and folded repeats. Pure functions: the reporter writes the files.
+import type { RequestLink } from './links.ts';
 import { createHash } from 'node:crypto';
 
 /** One log entry (one line of log.jsonl). Defaults are left out. */
@@ -164,7 +165,10 @@ function fold(entries: Entry[]): Entry[] {
       // Each of these says something of its own: never folded into a count.
       e.k !== 'pw' &&
       e.k !== 'input' &&
-      e.k !== 'delta'
+      e.k !== 'delta' &&
+      // A request linked to its element or its cause is its own.
+      !(e.d as { el?: string; cause?: string } | undefined)?.el &&
+      !(e.d as { cause?: string } | undefined)?.cause
     ) {
       prev.n = (prev.n ?? 1) + 1;
       prev.last = e.id;
@@ -185,6 +189,8 @@ interface BuildInput {
   errors: { msg: string; scope?: string; step?: string; stack?: string }[];
   /** The browser's watch stream rows, when kept (failed tests). */
   watch?: Record<string, unknown>[];
+  /** A request's element by its address, in the frame of that moment (`requestLinker`). */
+  linkOf?: (url: string, at: number) => RequestLink | undefined;
 }
 
 /**
@@ -483,6 +489,10 @@ export function buildEntries(b: BuildInput, tpl: Templates): { entries: Entry[];
             ? 'ws'
             : 'dom';
     const parent = stepOf(w.step as string | undefined) ?? test;
+    // A request's links: the element that named its address, at every density; who started it
+    // (its async stack: the step's input, or the background), at the density dense.
+    const link = src === 'net' && w.sub === 'request' && w.url ? b.linkOf?.(String(w.url), at) : undefined;
+    const why = src === 'net' && Array.isArray(w.stack) ? { cause: w.cause, stack: w.stack } : undefined;
     const msg = [
       w.sub === 'appeared' ? 'appeared:' : undefined,
       w.role,
@@ -507,6 +517,7 @@ export function buildEntries(b: BuildInput, tpl: Templates): { entries: Entry[];
       ...(typeof w.status === 'number' && w.status >= 400 ? { lvl: w.status >= 500 ? 'error' : 'warn' } : {}),
       ...(src === 'pageerror' || w.level === 'error' ? { lvl: 'error' } : {}),
       ...(typeof w.seq === 'number' ? { ref: [`w${w.seq}`] } : {}),
+      ...(link || why ? { d: { ...(link ?? {}), ...(why ?? {}) } } : {}),
     });
   }
   rows.sort((a, b) => a.t - b.t);

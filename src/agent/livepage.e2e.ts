@@ -139,7 +139,7 @@ test('a Playwright page.route beside net.mock still answers, and net.clear leave
   assert.equal(await s.page.evaluate(() => fetch('/owned').then((r) => r.status)), 201);
 });
 
-test('dense mode records locals at a throw and the next click still runs', {
+test('a dense session (its timeline) records locals at a throw and the next click still runs', {
   timeout: 180_000,
 }, async (t) => {
   const server = createServer(serve);
@@ -152,7 +152,7 @@ test('dense mode records locals at a throw and the next click still runs', {
     await cli('host', 'stop').catch(() => {});
     server.close();
   });
-  assert.ok((await cli('session', 'start', url, '--dense')).ok);
+  assert.ok((await cli('session', 'start', url, '--profile', '{"timeline":"dense"}')).ok);
   const thrown = await cli('step', 'click the "Bad" Button', '--timeout', '8000');
   assert.ok(thrown.ok, JSON.stringify(thrown.err));
   await cli('eval', 'new Promise(r => setTimeout(r, 400))');
@@ -189,7 +189,7 @@ test('dense items: net.resend, audit.forms and emulate --sensor on a live page',
     await cli('host', 'stop').catch(() => {});
     server.close();
   });
-  assert.ok((await cli('session', 'start', url, '--dense')).ok);
+  assert.ok((await cli('session', 'start', url, '--profile', '{"timeline":"dense"}')).ok);
   const net = await cli('watch', '--kinds', 'net', '--wait', '3000');
   const rows = (net.items?.[0] as { rows?: Record<string, unknown>[] } | undefined)?.rows ?? [];
   const api = rows.find((r) => String(r.url).endsWith('/api') && r.id !== undefined);
@@ -204,4 +204,61 @@ test('dense items: net.resend, audit.forms and emulate --sensor on a live page',
   assert.ok(sensed.ok, JSON.stringify(sensed.err));
   assert.equal((await cli('emulate', '--sensor', 'compass:1')).err?.code, 'E_INPUT');
   assert.ok((await cli('emulate', '--reset')).ok);
+});
+
+test("a session's timeline: its own (session.profile) and one call's (--profile on step, act, batch)", {
+  timeout: 180_000,
+}, async (t) => {
+  const page = `<!doctype html><title>T</title>
+<button onclick="setTimeout(function () { fetch('/api?from=save'); }, 100)">Save</button>`;
+  const server = createServer((req, res) =>
+    req.url === '/'
+      ? res.writeHead(200, { 'content-type': 'text/html' }).end(page)
+      : res.writeHead(200, { 'content-type': 'text/plain' }).end('ok'),
+  );
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const url = `http://127.0.0.1:${(server.address() as { port: number }).port}/`;
+  const cwd = tempDir(t, 'pb-livepage-timeline-');
+  const cli = (...argv: string[]): Promise<Envelope> => main(argv, { out: () => {}, cwd, env: {} });
+  t.after(async () => {
+    await cli('session', 'stop', '--all').catch(() => {});
+    await cli('host', 'stop').catch(() => {});
+    server.close();
+  });
+  assert.ok((await cli('session', 'start', url)).ok);
+  // The first item of a reply, read as an object.
+  const first = (e: Envelope): Record<string, unknown> => (e.items ?? [])[0] as Record<string, unknown>;
+  const shown = first(await cli('session.profile'));
+  assert.deepEqual(shown, { session: shown.session, profile: {}, timeline: 'light' });
+  // The last request's finished row: who started it, at dense only.
+  const lastSave = async (): Promise<Record<string, unknown>> => {
+    await cli('eval', 'new Promise(r => setTimeout(r, 400))');
+    const rows = (first(await cli('watch', '--kinds', 'net')).rows ?? []) as Record<string, unknown>[];
+    return rows.filter((r) => r.sub === 'finished').at(-1) ?? {};
+  };
+  assert.ok((await cli('step', 'click the "Save" Button')).ok);
+  assert.equal((await lastSave()).cause, undefined);
+  // One call's own profile: dense for that step alone.
+  assert.ok((await cli('step', 'click the "Save" Button', '--profile', '{"timeline":"dense"}')).ok);
+  const dense = await lastSave();
+  assert.equal(dense.cause, 'step', JSON.stringify(dense));
+  assert.ok(
+    ((dense.stack ?? []) as string[]).some((l) => /^setTimeout /.test(l)),
+    JSON.stringify(dense),
+  );
+  assert.equal(first(await cli('session.profile')).timeline, 'light');
+  // A batch gives its profile to each entry that takes one.
+  const b = await cli(
+    'batch',
+    JSON.stringify([['step', 'click the "Save" Button']]),
+    '--profile',
+    '{"timeline":"dense"}',
+  );
+  assert.ok(b.ok, JSON.stringify(b.err));
+  assert.equal((await lastSave()).cause, 'step');
+  // The session's own: dense from now on, until it is cleared.
+  assert.equal(first(await cli('session.profile', '--profile', '{"timeline":"dense"}')).timeline, 'dense');
+  assert.ok((await cli('act', 'click', 'the "Save" Button')).ok);
+  assert.equal((await lastSave()).cause, 'step');
+  assert.equal(first(await cli('session.profile', '--profile', '{}')).timeline, 'light');
 });

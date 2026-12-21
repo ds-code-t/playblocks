@@ -1,7 +1,7 @@
 // How much a picture covers: `page` (the default: what the
 // page shows; works headless), `window` (the whole browser window, with its own bars and anything
 // native over it, such as a file picker), or `screen` (every monitor: notifications, other windows,
-// the taskbar). An inherited setting, pictureReach. Window and screen are taken with the platform's
+// the taskbar). An inherited setting, timeline.pictureReach. Window and screen are taken with the platform's
 // own helper (the one desktop apps use); a headless run has no desktop, so it falls back to the page
 // and says so once.
 import type { Page } from '@playwright/test';
@@ -74,7 +74,7 @@ export async function pictureAtReach(page: Page, reach: Reach): Promise<Buffer |
       recordEvent({
         type: 'log',
         level: 'info',
-        msg: `pictureReach ${reach}: no desktop here (headless, or no screen helper), so pictures show the page`,
+        msg: `timeline.pictureReach ${reach}: no desktop here (headless, or no screen helper), so pictures show the page`,
       });
     }
     return undefined;

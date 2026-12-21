@@ -18,12 +18,12 @@ const PAGE = `<!doctype html><title>Slow</title>
 const SPEC = (level: string) => `import { pb, profile, test } from 'playblocks';
 test.beforeEach(async ({ page }) => { await page.setContent(${JSON.stringify(PAGE)}); });
 test('passes', async () => {
-  ${level === 'block' ? '' : `profile({ diagnosis: '${level}' });`}
+  ${level === 'block' ? '' : `profile({ timeline: { diagnosis: '${level}' } });`}
   await pb('click the "Slow" Button');
 });
 test('fails', async () => {
-  ${level === 'block' ? '' : `profile({ diagnosis: '${level}' });`}
-  await pb('click the "Slow" Button, then click the "Slow" Button', ${level === 'block' ? "{ profile: { diagnosis: 'full' } }" : '{}'});
+  ${level === 'block' ? '' : `profile({ timeline: { diagnosis: '${level}' } });`}
+  await pb('click the "Slow" Button, then click the "Slow" Button', ${level === 'block' ? "{ profile: { timeline: { diagnosis: 'full' } } }" : '{}'});
   await pb('ensure the "Missing" Button is visible', { timeout: 500 });
 });
 `;
@@ -77,7 +77,7 @@ async function run(t: test.TestContext, level: string) {
 
 test('the failure recording: off by default, light, full, and raised by one step', async (t) => {
   // Off: no recording; a failed test keeps only the page at the failure (a frame of the run record)
-  // and the composite (setting failureDiagnosis, on by default), and a passing test keeps nothing.
+  // and the composite (timeline.failureDiagnosis, on by default), and a passing test keeps nothing.
   {
     const dir = await run(t, 'off');
     const recs = records(dir);
@@ -161,7 +161,7 @@ document.addEventListener('pointerdown', function track() {}, true);</script>`;
       "import { defineConfig } from 'playblocks';\nexport default defineConfig({ workers: 1 });\n",
     'r.spec.ts': `import { pb, profile, test } from 'playblocks';
 test('covered', async ({ page }) => {
-  profile({ diagnosis: 'light' });
+  profile({ timeline: { diagnosis: 'light' } });
   await page.setContent(${JSON.stringify(page)});
   await pb('click the "Go" Button', { timeout: 800 });
 });

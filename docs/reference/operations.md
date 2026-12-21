@@ -2,7 +2,7 @@
 
 Generated from the registry of definitions (`npm run backbone`); do not edit by hand. Every operation: the same on the CLI (`npx playblocks <name>`), over MCP and in the Workbench. `npx playblocks ops <name>` gives its parameters. `npx playblocks grammar.words --kind <kind>` lists the same entries with those of the project and its profiles.
 
-## Operations (389)
+## Operations (390)
 
 A command: the same operation on the CLI, MCP, the Workbench and in code.
 
@@ -139,7 +139,7 @@ A command: the same operation on the CLI, MCP, the Workbench and in code.
 | `library.restore` | Write the project files as a launch (or a branch) ran them into a folder | `npx playblocks library.restore [launch] --out <out>` |
 | `listeners` | The event listeners on one element: the event, the script and the line. The page is not paused | `npx playblocks listeners <ref>` |
 | `log.cut` | Cut a test's log down first: keep a window round each anchor (errors, failure, signals, calls, or any search: text, /regex/, an account number, a pointer), drop what went as in the last pass and the noise; says what it cut | `npx playblocks log.cut r42 --around failure --drop same-as-pass,noise` |
-| `log.deep` | Deep entries (logDepth: deep) of a test, or under one entry: finding, waiting, hooks, triggers | `npx playblocks log.deep <ref>` |
+| `log.deep` | Deep entries (timeline.logDepth: deep; onFailure and dense) of a test, or under one entry: finding, waiting, hooks, triggers | `npx playblocks log.deep <ref>` |
 | `log.files` | A test's files and their sizes, for reading them directly when really needed | `npx playblocks log.files <run>` |
 | `log.find` | Entry heads in one test's log (or a launch's), filtered by kind, source, step, level, text or time; repeats folded | `npx playblocks log.find --run r42 --level error --text "timeout"` |
 | `log.get` | Full entries by pointer (r1a2b/e212), with entries around them; stacks folded to the project's own frames | `npx playblocks log.get r42:118 --around 3` |
@@ -296,6 +296,7 @@ A command: the same operation on the CLI, MCP, the Workbench and in code.
 | `services.list` | The services the tests depend on (data/services.yaml), with their health history, the tests that use each, and servers seen in runs but not listed | `npx playblocks services.list` |
 | `session.lean` | Turn lean replies on or off for this session: lean for simple tasks, off (full replies) when you are lost or debugging | `npx playblocks session.lean [on]` |
 | `session.list` | List sessions | `npx playblocks session.list` |
+| `session.profile` | The session's own settings (its block, under the run's): show them and the timeline in force, or set them with --profile, e.g. {"timeline":"dense"} to keep each request's async stack; {} clears them. One call takes the same --profile for itself alone (step, act, batch) | `npx playblocks session.profile --profile '{"timeline":"dense"}'` |
 | `session.start` | Start a browser session (optionally open a URL), or a desktop session with --app or --window | `npx playblocks session.start https://shop.example.com --headed` |
 | `session.stop` | Stop a session (or all with --all) | `npx playblocks session.stop` |
 | `settings.network` | The network doctor: which proxy and certificates are used and where they came from, certificates expiring soon, machine-wide variables that quietly override the project, and (with --reach) whether the proxy and each target answer | `npx playblocks settings.network [targets]` |

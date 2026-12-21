@@ -27,6 +27,7 @@ export {
   runSettings,
   setRows,
   setSettings,
+  onBlockProfile,
   settingsWithSources,
   splitProfile,
   takeRows,
@@ -38,9 +39,11 @@ export {
   AUDIT_CATEGORIES,
   type AuditSetting,
   checkSettings,
+  type Density,
   type DiagnosisLevel,
   type DiagnosisSetting,
   type HealthItem,
+  joinSettings,
   type MachineSetting,
   onCheckServices,
   type PublishSetting,
@@ -51,6 +54,8 @@ export {
   type Settings,
   type SettingsPatch,
   settingEntries,
+  settingWords,
+  timelineOf,
 } from './table.ts';
 export {
   DEFAULT_ROWS,

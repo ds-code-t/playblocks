@@ -122,6 +122,7 @@ import {
   type SettingsPatch,
   setRows,
   takeRows,
+  timelineOf,
   useProfile,
   triggersInForce,
 } from '../settings/index.ts';
@@ -154,7 +155,7 @@ import { checkPage, keepStepFrame } from './frames.ts';
 import { maybePause, noteStep, scopeVerdict, takeRequest } from './breakpoints.ts';
 import { type HookInfo, type HookKit, runHooks, runTriggerItem } from './hooks.ts';
 import './convert.ts';
-import { watchPage, watchStep } from './watching.ts';
+import { watchDensity, watchPage, watchStep } from './watching.ts';
 import { noteFailingElement, recordPage } from './recording.ts';
 import { syncAudit } from './auditblock.ts';
 import { startPhraseCounters } from './phrasecounters.ts';
@@ -911,7 +912,7 @@ const textOut = (v?: string, how = 'used') => {
 
 function deepEntry(kind: string, msg: string, d?: unknown): void {
   try {
-    if (currentSettings().logDepth === 'normal') return;
+    if (timelineOf(currentSettings()).logDepth === 'normal') return;
   } catch {
     return;
   }
@@ -1713,7 +1714,7 @@ async function runInApp(a: StepAction, app: App, ctx: RunCtx, state: DriverState
       const png = await app.driver.screenshot().catch(() => undefined);
       if (png) await ti.attach(`app: ${app.name}`, { body: png, contentType: 'image/png' }).catch(() => {});
       // The viewer: the window's picture with its accessibility tree drawn over it.
-      if (snap && currentSettings().viewer !== 'off') {
+      if (snap && timelineOf(currentSettings()).viewer !== 'off') {
         const file = ti.outputPath('diagnosis', `viewer-${app.name.replace(/[^\w-]+/g, '_')}.html`);
         mkdirSync(dirname(file), { recursive: true });
         const picture = png ? `data:image/png;base64,${Buffer.from(png).toString('base64')}` : undefined;
@@ -2035,8 +2036,8 @@ async function runPhraseHeld(a: StepAction, ctx: RunCtx, run: () => Promise<unkn
     }
   }
   if (isCheck(a) && status === 'passed') r = true;
-  // The viewer after each page interaction, when the block asks for it (setting "viewer": steps).
-  if (currentSettings().viewer === 'steps' && ctx.ti && ctx.page && movesOnPage(a))
+  // The viewer after each page interaction, when the block asks for it (timeline.viewer: steps).
+  if (timelineOf(currentSettings()).viewer === 'steps' && ctx.ti && ctx.page && movesOnPage(a))
     await attachStepViewer(ctx.ti, ctx.page, phraseText(a));
   // Hooks after the phrase: by default, a screenshot after each page interaction.
   await runHooks(
@@ -3204,7 +3205,7 @@ export async function attachScreenshot(page: Page | undefined, name: string): Pr
     } catch {}
     let reach: 'page' | 'window' | 'screen' = 'page';
     try {
-      reach = currentSettings().pictureReach ?? 'page';
+      reach = timelineOf(currentSettings()).pictureReach;
     } catch {}
     const masks = maskCover(page, mask);
     // A wider picture: the window or every screen, from outside. Where the page sits in it is not
@@ -3232,16 +3233,19 @@ export async function attachScreenshot(page: Page | undefined, name: string): Pr
     }
     // Score only: a step picture is scored by the reporter on this
     // machine, then dropped; it is never attached, so no report keeps it.
-    let v: ReturnType<typeof currentSettings>['visual'] | undefined;
+    let keep = true;
+    let score = true;
     try {
-      v = currentSettings().visual;
+      const st = currentSettings();
+      keep = timelineOf(st).keepPictures;
+      score = st.visual.score !== false;
     } catch {}
     const step = /^(after|appeared): /.test(name);
-    if (step && v?.keepPictures === false && v?.score !== false) {
+    if (step && !keep && score) {
       recordEvent({ type: 'shot', name, img: hash, file });
       return true;
     }
-    if (step && v?.keepPictures === false) {
+    if (step && !keep) {
       rmSync(file, { force: true });
       return true;
     }
@@ -4461,6 +4465,7 @@ export async function pb(
               if (dogs.length) watchTriggers(data.scope, dogs, ti);
             }
             if (opts.profile) useProfile(data.scope, opts.profile);
+            await watchDensity(ti);
             // A block or step may raise the failure recording for itself, and the audit
             // follows the block the step is in.
             await recordPage(ti, ctx.page).catch(() => undefined);

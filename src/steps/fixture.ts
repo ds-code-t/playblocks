@@ -40,7 +40,7 @@ import { finishRecording } from './recording.ts';
 import { finishAudits } from './auditblock.ts';
 import { runMasterBody } from '../settings/index.ts';
 import { releaseTestLocks } from './lock.ts';
-import { currentSettings, triggersInForce } from '../settings/index.ts';
+import { currentSettings, timelineOf, triggersInForce } from '../settings/index.ts';
 import { closeMachineClients, remoteConnectOptions, remoteTestEnd, remoteTestStart } from './remote.ts';
 import {
   triggerTestEnd,
@@ -198,6 +198,19 @@ export const test: TestType<
           throw e;
         });
         recordForSuite(info);
+        // What the reporter needs to keep and scan this test: its timeline (the density the record
+        // states, and what it keeps), the signals and the visual settings, as the test has them.
+        try {
+          const st = currentSettings(testScope);
+          const tl = timelineOf(st);
+          recordEvent({
+            type: 'signals-settings',
+            signals: st.signals,
+            signalScan: st.signalScan,
+            visual: { ...st.visual, keepPictures: tl.keepPictures },
+            timeline: tl,
+          });
+        } catch {}
         // The publish block: the test's own, the run's, and the local dashboard,
         // noted in the record; the reporter publishes once the record is written.
         try {
@@ -253,17 +266,8 @@ export const test: TestType<
     await stateAtEnd(page.context()).catch(() => undefined);
     // The last changes on the page since its last picture.
     await recordDeltas(page).catch(() => undefined);
-    // What the reporter needs to scan this test (signals, the visual settings, how deep the log is).
     try {
       const st = currentSettings();
-      recordEvent({
-        type: 'signals-settings',
-        signals: st.signals,
-        signalScan: st.signalScan,
-        visual: st.visual,
-        logDepth: st.logDepth,
-        keepDeep: st.keepDeep,
-      });
       // The ReportPortal block's pictures choice as this test has it (a test or its blocks may
       // override the run's): its reporter reads it from this annotation.
       if (st.reportPortal !== 'off' && st.reportPortal.pictures)

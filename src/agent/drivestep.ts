@@ -2,12 +2,20 @@
 // engine: each phrase finds its element in a fresh snapshot and acts by ref. This is how
 // pb() sentences run on desktop targets, where there are no Playwright locators.
 import type { Driver, Gesture } from '../driver/index.ts';
-import { defineOp, PbError, raceSignal } from '../registry/index.ts';
+import { defineOp, type OpContext, PbError, raceSignal } from '../registry/index.ts';
 import { outline, type SNode, type Snapshot, snapshotChanges } from '../snapshot/index.ts';
 import { type DriverHost, parseSentence, runOnDriver as runOnHost } from '../steps/index.ts';
 import { captureStepCounters } from './counters.ts';
 import { sessionsOf } from './ops.ts';
-import { blockedBy, dialogLine, type Session, type SessionManager } from './sessions.ts';
+import {
+  blockedBy,
+  dialogLine,
+  PROFILE_PARAM,
+  type Session,
+  type SessionManager,
+  withCallProfile,
+} from './sessions.ts';
+import type { SettingsPatch } from '../settings/index.ts';
 
 interface StepReceipt {
   ref?: string;
@@ -278,6 +286,7 @@ export const stepOp = defineOp({
       desc: 'also return the outline lines the step changed (what snap.diff would give), in the same call',
     },
     max: { type: 'number', default: 20, desc: 'with --diff: at most this many lines' },
+    profile: PROFILE_PARAM,
   },
   async run(
     i: {
@@ -288,75 +297,92 @@ export const stepOp = defineOp({
       counters?: string | boolean;
       diff?: boolean;
       max?: number;
+      profile?: SettingsPatch;
     },
     ctx,
   ) {
     const m = sessionsOf(ctx);
     const s = m.get(i.session);
     m.gate?.(s, 'agent');
-    // A sentence that starts by answering the dialog open now (`accept the Dialog`, `answer "Ava" to the
-    // Dialog`) answers it before anything else; then the page is free for the rest: a dialog step answers
-    // the dialog that is open.
-    if (s.watch?.openDialog && !s.armed) {
-      const first = firstDialogPhrase(i.sentence);
-      if (first) {
-        s.armed = first;
-        s.answeredEarly = true;
-      }
-    }
-    // A dialog already open, with an answer armed by an earlier step, is answered first.
-    const early = await answerArmed(s).catch(() => undefined);
-    if (!early) s.answeredEarly = false;
-    blockedBy(s);
-    // A lean session leaves counters off unless the call asks for them.
-    const c = String(i.counters ?? (s.lean ? 'false' : 'short'));
-    // `true` asks for the counters, so it is the full object; the default is the short token.
-    const countMode = c === 'false' ? 'off' : c === 'full' || c === 'true' ? 'full' : 'short';
-    ctx.progress?.({ progress: 1, message: 'step' });
-    const cap =
-      countMode !== 'off' && s.page ? await captureStepCounters(s).catch(() => undefined) : undefined;
-    try {
-      const result = await raceSignal(
-        runWithReceipt(m, s, i.sentence, {
-          mode: ctx.mode ?? 'human',
-          timeout: i.timeout,
-          receipt: i.receipt !== false,
-          ...(i.diff ? { diff: i.max ?? 20 } : {}),
-        }),
-        ctx.signal,
-      );
-      // A dialog the step opened is the step's result state: the page waits, and is not read.
-      const blocked = dialogLine(s);
-      const counters = blocked ? undefined : await cap?.finish().catch(() => undefined);
-      const short = counters ? shortCounters(counters as Record<string, unknown>) : undefined;
-      const dialogs = [...(early ? [early] : []), ...(result.dialogs ?? [])];
-      const body = {
-        done: result.done,
-        saved: result.saved,
-        // Short counters ride on the receipt line; with no receipt, or --counters full, they are here.
-        ...(counters && (countMode === 'full' || !result.receipt)
-          ? { counters: countMode === 'full' ? counters : short }
-          : {}),
-        ...(blocked ? { blocked } : {}),
-        ...(dialogs.length ? { dialogs } : {}),
-      };
-      const diffLines = result.diff ?? [];
-      if (!result.receipt) return diffLines.length ? [body, ...diffLines] : body;
-      const r = result.receipt;
-      // Loaded here so this file and the route table do not import each other at startup.
-      const routes = s.page && !blocked ? (await import('./livepage.ts')).ruleNote(s.page) : '';
-      const parts = [
-        `receipt ref=${r.ref ?? '-'} box=${r.box ?? '-'} changed=${r.changed}`,
-        ...(routes ? [`routes=${routes}`] : []),
-        ...(countMode === 'short' && short ? [`counters=${short}`] : []),
-      ];
-      return [body, parts.join(' '), ...diffLines];
-    } catch (e) {
-      await cap?.finish().catch(() => {});
-      throw e;
-    }
+    return withCallProfile(s, ctx.cwd, i.profile, () => stepOn(m, s, i, ctx));
   },
 });
+
+/** One step call on a session, under its own profile where it gives one. */
+async function stepOn(
+  m: SessionManager,
+  s: Session,
+  i: {
+    sentence: string;
+    timeout: number;
+    receipt?: boolean;
+    counters?: string | boolean;
+    diff?: boolean;
+    max?: number;
+  },
+  ctx: OpContext,
+) {
+  // A sentence that starts by answering the dialog open now (`accept the Dialog`, `answer "Ava" to the
+  // Dialog`) answers it before anything else; then the page is free for the rest: a dialog step answers
+  // the dialog that is open.
+  if (s.watch?.openDialog && !s.armed) {
+    const first = firstDialogPhrase(i.sentence);
+    if (first) {
+      s.armed = first;
+      s.answeredEarly = true;
+    }
+  }
+  // A dialog already open, with an answer armed by an earlier step, is answered first.
+  const early = await answerArmed(s).catch(() => undefined);
+  if (!early) s.answeredEarly = false;
+  blockedBy(s);
+  // A lean session leaves counters off unless the call asks for them.
+  const c = String(i.counters ?? (s.lean ? 'false' : 'short'));
+  // `true` asks for the counters, so it is the full object; the default is the short token.
+  const countMode = c === 'false' ? 'off' : c === 'full' || c === 'true' ? 'full' : 'short';
+  ctx.progress?.({ progress: 1, message: 'step' });
+  const cap = countMode !== 'off' && s.page ? await captureStepCounters(s).catch(() => undefined) : undefined;
+  try {
+    const result = await raceSignal(
+      runWithReceipt(m, s, i.sentence, {
+        mode: ctx.mode ?? 'human',
+        timeout: i.timeout,
+        receipt: i.receipt !== false,
+        ...(i.diff ? { diff: i.max ?? 20 } : {}),
+      }),
+      ctx.signal,
+    );
+    // A dialog the step opened is the step's result state: the page waits, and is not read.
+    const blocked = dialogLine(s);
+    const counters = blocked ? undefined : await cap?.finish().catch(() => undefined);
+    const short = counters ? shortCounters(counters as Record<string, unknown>) : undefined;
+    const dialogs = [...(early ? [early] : []), ...(result.dialogs ?? [])];
+    const body = {
+      done: result.done,
+      saved: result.saved,
+      // Short counters ride on the receipt line; with no receipt, or --counters full, they are here.
+      ...(counters && (countMode === 'full' || !result.receipt)
+        ? { counters: countMode === 'full' ? counters : short }
+        : {}),
+      ...(blocked ? { blocked } : {}),
+      ...(dialogs.length ? { dialogs } : {}),
+    };
+    const diffLines = result.diff ?? [];
+    if (!result.receipt) return diffLines.length ? [body, ...diffLines] : body;
+    const r = result.receipt;
+    // Loaded here so this file and the route table do not import each other at startup.
+    const routes = s.page && !blocked ? (await import('./livepage.ts')).ruleNote(s.page) : '';
+    const parts = [
+      `receipt ref=${r.ref ?? '-'} box=${r.box ?? '-'} changed=${r.changed}`,
+      ...(routes ? [`routes=${routes}`] : []),
+      ...(countMode === 'short' && short ? [`counters=${short}`] : []),
+    ];
+    return [body, parts.join(' '), ...diffLines];
+  } catch (e) {
+    await cap?.finish().catch(() => {});
+    throw e;
+  }
+}
 
 /** The counter change as one token: `nodes+12,listeners+1,heap+40k flag=nodes+listeners`. */
 function shortCounters(c: Record<string, unknown>): string {

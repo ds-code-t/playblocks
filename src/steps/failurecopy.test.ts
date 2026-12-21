@@ -2,10 +2,11 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { Page } from '@playwright/test';
 import { compositeAt } from './failurecopy.ts';
-import { SETTINGS_DEFAULTS } from '../settings/index.ts';
+import { SETTINGS_DEFAULTS, timelineOf } from '../settings/index.ts';
 
-test('failureDiagnosis: on by default', () => {
-  assert.equal(SETTINGS_DEFAULTS.failureDiagnosis, 'on');
+test('timeline.failureDiagnosis: on at every density', () => {
+  for (const density of ['light', 'onFailure', 'dense'] as const)
+    assert.equal(timelineOf({ timeline: { density } }).failureDiagnosis, 'on');
 });
 
 test('composite: the step recipe by default, an ordinary setting', () => {
@@ -21,11 +22,16 @@ test('visibility and reveal: settings with defaults, set one part at a time', as
   assert.throws(() => checkSettings({ reveal: { teleport: true } }, 'a test'), /reveal.teleport/);
 });
 
-test('failureDiagnosis is checked; an unknown setting name is refused', async () => {
+test('timeline.failureDiagnosis is checked; an unknown setting name is refused', async () => {
   const { checkSettings, settingsWithSources } = await import('../settings/index.ts');
-  assert.deepEqual(checkSettings({ failureDiagnosis: 'off' }, 'a test'), { failureDiagnosis: 'off' });
-  assert.throws(() => checkSettings({ failureCopy: 'off' }, 'a test'), /unknown setting/);
-  assert.throws(() => checkSettings({ failureDiagnosis: { budgetMs: 800 } }, 'a test'), /failureDiagnosis/);
+  assert.deepEqual(checkSettings({ timeline: { failureDiagnosis: 'off' } }, 'a test'), {
+    timeline: { failureDiagnosis: 'off' },
+  });
+  assert.throws(() => checkSettings({ failureDiagnosis: 'off' }, 'a test'), /unknown setting/);
+  assert.throws(
+    () => checkSettings({ timeline: { failureDiagnosis: { budgetMs: 800 } } }, 'a test'),
+    /timeline.failureDiagnosis/,
+  );
   assert.equal(typeof settingsWithSources, 'function');
 });
 

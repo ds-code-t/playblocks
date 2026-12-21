@@ -44,8 +44,15 @@ import {
   Snapshot,
   type SNode,
 } from '../snapshot/index.ts';
-import { dialogLine, type Session, type SessionManager } from './sessions.ts';
-import { runReachOf } from '../settings/index.ts';
+import {
+  dialogLine,
+  keepTimeline,
+  PROFILE_PARAM,
+  type Session,
+  type SessionManager,
+  withCallProfile,
+} from './sessions.ts';
+import { checkSettings, runReachOf, type SettingsPatch } from '../settings/index.ts';
 
 // Every call of an agent or the Workbench runs at the level in force for agents (intrusiveness.agents).
 gateLevels((ctx) => (ctx.surface === 'library' ? undefined : runReachOf('agents', ctx.cwd)));
@@ -178,9 +185,9 @@ const sessionStart = defineOp({
       type: 'number',
       desc: 'characters kept from each WebSocket or EventSource frame (default 200)',
     },
-    dense: {
-      type: 'boolean',
-      desc: 'keep response bodies up to 4 MB, and on an uncaught error read local values then resume',
+    profile: {
+      type: 'json',
+      desc: 'the session\'s own settings, under the run\'s, e.g. {"timeline":"dense"}: each request\'s async stack (who started it), response bodies up to 4 MB, and local values read at an uncaught error (session.profile changes it later)',
     },
     lean: {
       type: 'boolean',
@@ -199,7 +206,7 @@ const sessionStart = defineOp({
       window?: string;
       debugPort?: boolean;
       frameBytes?: number;
-      dense?: boolean;
+      profile?: SettingsPatch;
     },
     ctx,
   ) {
@@ -213,6 +220,7 @@ const sessionStart = defineOp({
     return {
       session: s.id,
       url: s.page?.url(),
+      ...(s.dense ? { timeline: 'dense' } : {}),
       ...(s.debugPort ? { debugPort: s.debugPort } : {}),
       ...(s.lean ? { lean: true } : {}),
     };
@@ -235,6 +243,27 @@ export const sessionLean = defineOp({
     const s = sessionsOf(ctx).get(i.session);
     s.lean = i.on !== false;
     return { session: s.id, lean: s.lean };
+  },
+});
+
+const sessionProfile = defineOp({
+  name: 'session.profile',
+  group: 'sessions',
+  guide: { layer: 'cheaper', rank: 2 },
+  summary:
+    'The session\'s own settings (its block, under the run\'s): show them and the timeline in force, or set them with --profile, e.g. {"timeline":"dense"} to keep each request\'s async stack; {} clears them. One call takes the same --profile for itself alone (step, act, batch)',
+  example: 'npx playblocks session.profile --profile \'{"timeline":"dense"}\'',
+  tags: HUMAN_WRITE,
+  host: 'session',
+  params: {
+    profile: { type: 'json', desc: "the session's own settings, replacing what it had; {} clears them" },
+    ...sessionParam,
+  },
+  async run(i: { profile?: SettingsPatch; session?: string }, ctx) {
+    const s = sessionsOf(ctx).get(i.session);
+    if (i.profile !== undefined) s.profile = checkSettings(i.profile, 'the session');
+    const timeline = await keepTimeline(s, ctx.cwd);
+    return { session: s.id, profile: s.profile ?? {}, timeline };
   },
 });
 
@@ -699,59 +728,76 @@ const act = defineOp({
     x: { type: 'number', desc: 'with target page: click, double-click or hover at this point (CSS pixels)' },
     y: { type: 'number', desc: "with target page: the point's height" },
     files: { type: 'strings' },
+    profile: PROFILE_PARAM,
     ...sessionParam,
   },
   async run(
-    i: { action: ActName; target: string; session?: string; x?: number; y?: number } & Omit<
-      ActFields,
-      'at' | 'signal'
-    >,
+    i: {
+      action: ActName;
+      target: string;
+      session?: string;
+      x?: number;
+      y?: number;
+      profile?: SettingsPatch;
+    } & Omit<ActFields, 'at' | 'signal'>,
     ctx,
   ) {
-    const fields: ActFields = {
-      ...i,
-      key: i.key === undefined ? undefined : keyName(i.key),
-      ...(i.x !== undefined && i.y !== undefined ? { at: [i.x, i.y] as [number, number] } : {}),
-      signal: ctx.signal,
-    };
-    const probe = gestureOf(i.action, fields);
-    if (ctx.mode === 'human' && probe && !humanGesture(probe)) {
-      throw new PbError('E_TIER', `"${i.action}" is not a human action`, {
-        possibleCause:
-          i.action === 'fill' ? 'fill may have been meant as type, which is the human action' : undefined,
-      });
-    }
-    const m = sessionsOf(ctx);
-    const s = m.get(i.session);
-    if (i.target === 'page') {
-      if (fields.at && !(probe && 'pointer' in probe))
-        throw new PbError(
-          'E_INPUT',
-          `a point on the page takes click, dblclick, rightclick or hover, not ${i.action}`,
-        );
-      if (!probe) throw new PbError('E_INPUT', `${i.action} needs an element`);
-      m.gate?.(s, 'agent');
-      await m.input(s, () => s.driver.act('page', probe), ctx.signal);
-      return { target: 'page', action: i.action, ...(fields.at ? { at: fields.at } : {}) };
-    }
-    m.gate?.(s, 'agent');
-    const loc = await locate(m, s, i.target, ctx.mode);
-    const r = await revealNode(m, s, loc.snap, loc.node);
-    const gesture = gestureOf(i.action, fields, r.node.states);
-    if (gesture)
-      try {
-        await m.input(s, () => s.driver.act(r.node.ref, gesture), ctx.signal);
-      } catch (e) {
-        if ((e as PbError).code !== 'E_STALE_REF') throw e;
-        // The page changed since the snapshot: find the element again once.
-        const id = identityOf(r.snap, r.node.ref, { live: s.driver.liveOf?.()?.(r.node.ref) });
-        const fresh = await m.snap(s);
-        const again = replay(fresh, id, { liveOf: s.driver.liveOf?.() });
-        await m.input(s, () => s.driver.act(again.ref, gesture), ctx.signal);
-      }
-    return { ref: r.node.ref, action: i.action, ...(r.did ? { revealed: r.did } : {}), url: s.page?.url() };
+    const s0 = sessionsOf(ctx).get(i.session);
+    return withCallProfile(s0, ctx.cwd, i.profile, () => actOn(i, ctx));
   },
 });
+
+/** One act call, under its own profile where it gives one. */
+async function actOn(
+  i: { action: ActName; target: string; session?: string; x?: number; y?: number } & Omit<
+    ActFields,
+    'at' | 'signal'
+  >,
+  ctx: OpContext,
+) {
+  const fields: ActFields = {
+    ...i,
+    key: i.key === undefined ? undefined : keyName(i.key),
+    ...(i.x !== undefined && i.y !== undefined ? { at: [i.x, i.y] as [number, number] } : {}),
+    signal: ctx.signal,
+  };
+  const probe = gestureOf(i.action, fields);
+  if (ctx.mode === 'human' && probe && !humanGesture(probe)) {
+    throw new PbError('E_TIER', `"${i.action}" is not a human action`, {
+      possibleCause:
+        i.action === 'fill' ? 'fill may have been meant as type, which is the human action' : undefined,
+    });
+  }
+  const m = sessionsOf(ctx);
+  const s = m.get(i.session);
+  if (i.target === 'page') {
+    if (fields.at && !(probe && 'pointer' in probe))
+      throw new PbError(
+        'E_INPUT',
+        `a point on the page takes click, dblclick, rightclick or hover, not ${i.action}`,
+      );
+    if (!probe) throw new PbError('E_INPUT', `${i.action} needs an element`);
+    m.gate?.(s, 'agent');
+    await m.input(s, () => s.driver.act('page', probe), ctx.signal);
+    return { target: 'page', action: i.action, ...(fields.at ? { at: fields.at } : {}) };
+  }
+  m.gate?.(s, 'agent');
+  const loc = await locate(m, s, i.target, ctx.mode);
+  const r = await revealNode(m, s, loc.snap, loc.node);
+  const gesture = gestureOf(i.action, fields, r.node.states);
+  if (gesture)
+    try {
+      await m.input(s, () => s.driver.act(r.node.ref, gesture), ctx.signal);
+    } catch (e) {
+      if ((e as PbError).code !== 'E_STALE_REF') throw e;
+      // The page changed since the snapshot: find the element again once.
+      const id = identityOf(r.snap, r.node.ref, { live: s.driver.liveOf?.()?.(r.node.ref) });
+      const fresh = await m.snap(s);
+      const again = replay(fresh, id, { liveOf: s.driver.liveOf?.() });
+      await m.input(s, () => s.driver.act(again.ref, gesture), ctx.signal);
+    }
+  return { ref: r.node.ref, action: i.action, ...(r.did ? { revealed: r.did } : {}), url: s.page?.url() };
+}
 
 const wait = defineOp({
   name: 'wait',
@@ -1420,6 +1466,7 @@ export const ops: OpDef[] = [
   sessionStart,
   sessionStop,
   sessionLean,
+  sessionProfile,
   sessionList,
   open,
   snap,

@@ -351,7 +351,8 @@ const logTree = defineOp({
 const logDeep = defineOp({
   name: 'log.deep',
   group: 'look',
-  summary: 'Deep entries (logDepth: deep) of a test, or under one entry: finding, waiting, hooks, triggers',
+  summary:
+    'Deep entries (timeline.logDepth: deep; onFailure and dense) of a test, or under one entry: finding, waiting, hooks, triggers',
   tags,
   params: {
     ref: { type: 'string', required: true, pos: 0 },
@@ -365,7 +366,9 @@ const logDeep = defineOp({
     const f = join(dirOf(results, r), 'deep.jsonl.gz');
     if (!existsSync(f))
       return reply(
-        [`no deep log for ${ptrOf(r)} (logDepth was normal, or the test passed with keepDeep: onFailure)`],
+        [
+          `no deep log for ${ptrOf(r)} (the log was normal, at the density light, or the test passed with timeline.keepDeep onFailure)`,
+        ],
         i.tok,
       );
     const deep = gunzipSync(readFileSync(f))
@@ -723,6 +726,7 @@ export const runsDiff = defineOp({
           : undefined;
     const lines = [
       `${ra.id} vs ${other.rec?.id ?? other.ptr}`,
+      ...densityLines(ra, other.rec),
       ...(right ? definitionLines(left, right) : []),
     ];
     for (const [x, y] of sp.agree) lines.push(`  steps ${x}${y !== x ? ` to ${y}` : ''} agree`);
@@ -741,6 +745,17 @@ export const runsDiff = defineOp({
     );
   },
 });
+
+/**
+ * Two runs kept at different densities (their timelines): what is in one and not the other may be
+ * the capture's, and so may a difference in time (dense reads use Chrome's time).
+ */
+function densityLines(a: RunRecord, b: RunRecord | undefined): string[] {
+  if (!b || !a.timeline || !b.timeline || a.timeline === b.timeline) return [];
+  return [
+    `  timeline: ${a.timeline} here, ${b.timeline} there: a difference between them may be the capture's`,
+  ];
+}
 
 function templateText(_es: Entry[], e: Entry): string {
   return e.msg.replace(/\b\d+\b/g, '<n>').replace(/"[^"]*"/g, '"*"');

@@ -15,6 +15,7 @@ import type { StepAction, Target } from './grammar.ts';
 import { nodeNow } from './pagefind.ts';
 import { inWindow, lookOf, seenOf, takesTyping } from './seen.ts';
 import type { Look, Seen, Surface } from './surface.ts';
+import { stepInput } from './watching.ts';
 
 /**
  * Where the mouse is, per page: a point, or the element it last clicked or hovered (its centre is
@@ -78,6 +79,54 @@ interface PageSide {
 /** The page's surface. */
 export function pageSurface(page: Page, side: PageSide): Surface<Locator> {
   const { mode, timeout } = side;
+  const giveInput: Surface<Locator>['input'] = async (at, g) => {
+    if ('pointer' in g && g.pointer === 'move' && g.by) {
+      const from = (await mousePoint(page)) ?? { x: 0, y: 0 };
+      return moveAlong(page, { x: from.x + g.by.x, y: from.y + g.by.y }, 'straight');
+    }
+    if (at && 'pointer' in g && g.pointer === 'move' && !g.at && turns(g.path ?? 'straight')) {
+      if (await moveTurning(page, at, g.path ?? 'straight', timeout)) return;
+    }
+    // Full access presses what a person cannot see with an event of its own, never silently a
+    // press that lands elsewhere.
+    if (at && mode === 'full' && 'pointer' in g && g.pointer === 'press' && !g.count && !g.button && !g.hold)
+      if (!(await at.isVisible().catch(() => true))) {
+        const el = await at.first().elementHandle({ timeout });
+        await el.dispatchEvent('click');
+        return el.dispose();
+      }
+    await giveGesture(page, at, g, timeout);
+    // Where the mouse ends up, for a mouse path that starts here.
+    if (at && 'pointer' in g) mouseAt.set(page, at);
+  };
+  const giveDrag: NonNullable<Surface<Locator>['drag']> = async (from, to, path) => {
+    if ('by' in to) {
+      // By an offset: press at the centre, move in steps, let go.
+      const box = await from.boundingBox({ timeout });
+      if (!box) throw new PbError('E_STATE', 'the element has no box to drag');
+      const x = box.x + box.width / 2;
+      const y = box.y + box.height / 2;
+      await page.mouse.move(x, y);
+      await page.mouse.down();
+      await page.mouse.move(x + to.by.x, y + to.by.y, { steps: 8 });
+      await page.mouse.up();
+      mouseAt.set(page, { x: x + to.by.x, y: y + to.by.y });
+      return;
+    }
+    if (turns(path)) {
+      // Along the path: press at the centre, move round the corner, let go.
+      const a = await centreOf(from, timeout);
+      const b = await centreOf(to.first(), timeout);
+      if (a && b) {
+        await moveAlong(page, a, 'straight');
+        await page.mouse.down();
+        await moveAlong(page, b, path);
+        await page.mouse.up();
+        return;
+      }
+    }
+    await from.dragTo(to, { timeout });
+  };
   return {
     // Found in the frame, acted on through Playwright, whose checks run in its own isolated world.
     level: 'isolated',
@@ -101,63 +150,9 @@ export function pageSurface(page: Page, side: PageSide): Surface<Locator> {
     },
     where: async () => ({ url: page.url(), title: await page.title() }),
     isA: (l, types) => side.isA(l, types),
-    async input(at, g) {
-      // By an offset from where the mouse is.
-      if ('pointer' in g && g.pointer === 'move' && g.by) {
-        const from = (await mousePoint(page)) ?? { x: 0, y: 0 };
-        return moveAlong(page, { x: from.x + g.by.x, y: from.y + g.by.y }, 'straight');
-      }
-      if (at && 'pointer' in g && g.pointer === 'move' && !g.at && turns(g.path ?? 'straight')) {
-        if (await moveTurning(page, at, g.path ?? 'straight', timeout)) return;
-      }
-      // Full access presses what a person cannot see with an event of its own, never silently a
-      // press that lands elsewhere.
-      if (
-        at &&
-        mode === 'full' &&
-        'pointer' in g &&
-        g.pointer === 'press' &&
-        !g.count &&
-        !g.button &&
-        !g.hold
-      )
-        if (!(await at.isVisible().catch(() => true))) {
-          const el = await at.first().elementHandle({ timeout });
-          await el.dispatchEvent('click');
-          return el.dispose();
-        }
-      await giveGesture(page, at, g, timeout);
-      // Where the mouse ends up, for a mouse path that starts here.
-      if (at && 'pointer' in g) mouseAt.set(page, at);
-    },
-    async drag(from, to, path) {
-      if ('by' in to) {
-        // By an offset: press at the centre, move in steps, let go.
-        const box = await from.boundingBox({ timeout });
-        if (!box) throw new PbError('E_STATE', 'the element has no box to drag');
-        const x = box.x + box.width / 2;
-        const y = box.y + box.height / 2;
-        await page.mouse.move(x, y);
-        await page.mouse.down();
-        await page.mouse.move(x + to.by.x, y + to.by.y, { steps: 8 });
-        await page.mouse.up();
-        mouseAt.set(page, { x: x + to.by.x, y: y + to.by.y });
-        return;
-      }
-      if (turns(path)) {
-        // Along the path: press at the centre, move round the corner, let go.
-        const a = await centreOf(from, timeout);
-        const b = await centreOf(to.first(), timeout);
-        if (a && b) {
-          await moveAlong(page, a, 'straight');
-          await page.mouse.down();
-          await moveAlong(page, b, path);
-          await page.mouse.up();
-          return;
-        }
-      }
-      await from.dragTo(to, { timeout });
-    },
+    // The step's input: the rows and requests it causes are the step's on the test's watch.
+    input: (at, g) => stepInput(() => giveInput(at, g)),
+    drag: (from, to, path) => stepInput(() => giveDrag(from, to, path)),
     look: (l) => lookAt(l),
     async show(l) {
       if (mode === 'full') return l.scrollIntoViewIfNeeded({ timeout });

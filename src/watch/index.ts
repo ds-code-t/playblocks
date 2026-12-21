@@ -1,7 +1,6 @@
 // Watching the browser: one event stream per page for agents and run records, the one change feed
 // of a page, and the isolated world a script of PlayBlocks' own runs in.
 export {
-  BODY_CAP_DENSE,
   codeOf,
   diagnose,
   redactText,

@@ -805,7 +805,7 @@ const runsFlip = defineOp({
     if (!isInside(results, p) || !existsSync(p))
       throw new PbError('E_NOT_FOUND', 'no pictures were kept for this run', {
         possibleCause:
-          'this may be because step pictures are on by default; a run with visual.keepPictures off keeps none',
+          'this may be because step pictures are on by default; a run with timeline.keepPictures off keeps none',
       });
     return JSON.parse(readFileSync(p, 'utf8'));
   },

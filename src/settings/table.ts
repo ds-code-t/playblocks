@@ -12,6 +12,7 @@ import { LEVELS, PbError, TAG_AXES } from '../registry/index.ts';
 import { type RecipeSetting, THRESHOLDS, type Thresholds } from '../snapshot/index.ts';
 import {
   any,
+  asMap,
   checkValue,
   choice,
   defaultOf,
@@ -63,6 +64,101 @@ interface Row {
 }
 
 const DIAGNOSIS_LEVELS = ['off', 'light', 'full'] as const;
+/** How much a run keeps for after it: the words of the setting timeline. */
+const DENSITIES = ['light', 'onFailure', 'dense'] as const;
+export type Density = (typeof DENSITIES)[number];
+
+/** The diagnosis part of timeline: a level, or the level with what it covers. */
+const DIAGNOSIS = either(
+  [
+    choice(DIAGNOSIS_LEVELS),
+    parts(
+      {
+        level: choice(DIAGNOSIS_LEVELS, { required: true }),
+        screen: flag(),
+        window: either([text(), ms()]),
+      },
+      { whole: true },
+    ),
+  ],
+  {
+    label: 'Failure recording (saved when a test fails)',
+    says: 'off, light or full (or { level, screen, window })',
+    about:
+      "The failure recording, saved into the diagnosis when a test fails: off, light (slow frames, layout shifts, the accessibility view), or full (also the last seconds of the screen and Chrome's performance trace). Or { level, screen, window }.",
+    example: "timeline: { diagnosis: 'light' }",
+  },
+);
+
+/**
+ * The parts of timeline: what is kept for after the run, each set by the density unless a block
+ * sets it itself. None changes what a step sees, waits on or decides.
+ */
+const TIMELINE_PARTS = {
+  diagnosis: DIAGNOSIS,
+  logDepth: choice(['normal', 'deep', 'trace'], {
+    label: 'How much the log keeps',
+    about:
+      'How much the log keeps: normal, deep (also what finding, waiting, hooks and triggers did, and full values) or trace. Deep entries are kept per keepDeep.',
+    example: "timeline: { logDepth: 'trace' }",
+  }),
+  keepDeep: choice(['onFailure', 'always'], {
+    label: 'Keep the deep log entries',
+    about: 'Deep log entries are kept onFailure (only for a test, or a block, that failed) or always.',
+    example: "timeline: { keepDeep: 'always' }",
+  }),
+  viewer: choice(['failures', 'steps', 'off'], {
+    label: 'The viewer in reports (the picture with the tree over it)',
+    about:
+      'The viewer in reports: the screenshot with the captured tree drawn over it as removable boxes (click one for its name, role, states, level and why). failures: kept in the diagnosis of every failure, browser pages and desktop apps; steps: also after each page interaction; off.',
+    example: "timeline: { viewer: 'off' }",
+  }),
+  pictureReach: choice(['page', 'window', 'screen'], {
+    label: 'How much a step picture covers',
+    about:
+      "How much each step picture covers: page (what the page shows, works headless), window (the whole browser window, with anything native over it such as a file picker), or screen (every monitor: notifications, other windows, the taskbar). Window and screen are taken from outside with the platform's own helper; a headless run has no desktop and falls back to the page, saying so once.",
+    example: "timeline: { pictureReach: 'window' }",
+  }),
+  keepPictures: flag({
+    label: 'Keep the step pictures (off with scoring on: score only)',
+    about:
+      'Keep the step pictures. Off with visual.score on: each picture is scored where it was taken, then dropped; both off: no step picture is taken.',
+    example: 'timeline: { keepPictures: false }',
+  }),
+  failureDiagnosis: choice(['on', 'off'], {
+    label: 'Failure diagnosis: explain a failure from the page at that moment',
+    about:
+      "Failure diagnosis: when a test fails, explain it from the page at that moment, while it is still open: the page kept as a frame of the run record (its tree, style sheets and pictures, read from outside, so the page cannot see it; its Drawable copy is checked against the window's picture and opened at other window sizes for an element that is not seen), the composite with each element's level and why, and the full accessibility tree, in its diagnosis; a soft failure keeps its frame too.",
+    example: "timeline: { failureDiagnosis: 'off' }",
+  }),
+};
+
+/** What each density keeps, part by part; a part a block sets itself wins over its density's. */
+const LIGHT = {
+  diagnosis: 'off',
+  logDepth: 'normal',
+  keepDeep: 'onFailure',
+  viewer: 'failures',
+  pictureReach: 'page',
+  keepPictures: true,
+  failureDiagnosis: 'on',
+} as const;
+const DENSITY_PARTS = {
+  light: LIGHT,
+  // Light, plus a dense ring in memory written only when the test or the block fails: the failure
+  // recording's screen and trace, and the deep log.
+  onFailure: { ...LIGHT, diagnosis: 'full', logDepth: 'deep' },
+  // Everything written as it comes: the deep log of a passing test too, the viewer after each page
+  // interaction, and (read where requests are watched) each request's async stack.
+  dense: { ...LIGHT, diagnosis: 'full', logDepth: 'deep', keepDeep: 'always', viewer: 'steps' },
+} as const satisfies Record<Density, unknown>;
+
+/** The timeline in force with every part filled: the density's, then what a block set itself. */
+type TimelineParts = {
+  -readonly [K in keyof typeof TIMELINE_PARTS]: ValueOf<(typeof TIMELINE_PARTS)[K]>;
+};
+type Timeline = TimelineParts & { density: Density };
+type TimelinePatch = Density | ({ density?: Density } & Partial<TimelineParts>);
 const FOCUS_RULES = ['never', 'text', 'any'] as const;
 /** What an audit covers. */
 export const AUDIT_CATEGORIES = ['performance', 'accessibility', 'best-practices', 'seo'] as const;
@@ -149,27 +245,56 @@ export const SETTINGS = {
       default: 'strict',
     }),
   },
-  diagnosis: {
+  timeline: {
     about:
-      "The failure recording, saved into the diagnosis when a test fails: off (default), light (slow frames, layout shifts, the accessibility view), or full (also the last seconds of the screen and Chrome's performance trace). Or { level, screen, window }. PLAYBLOCKS_DIAGNOSIS sets it for a whole run (CI included).",
-    example: "diagnosis: 'light'",
-    value: either(
-      [
-        choice(DIAGNOSIS_LEVELS),
-        parts(
-          {
-            level: choice(DIAGNOSIS_LEVELS, { required: true }),
-            screen: flag(),
-            window: either([text(), ms()]),
-          },
-          { whole: true },
-        ),
-      ],
-      {
-        label: 'Failure recording (saved when a test fails)',
-        default: 'off',
-        says: 'off, light or full (or { level, screen, window })',
-      },
+      "How much a run keeps for after it: light (plain runs: the log, a picture after each step, the page kept before each phrase, and a failure explained), onFailure (light, plus a dense ring in memory written only when the test or the block fails: the failure recording's screen and trace, and the deep log), or dense (everything written as it comes: the deep log of passing tests too, the viewer after each page interaction, each request's async stack; Workbench runs, a switch in the Run menu). Or { density, and any of its parts }: a part set on a block wins over its density's. It never changes what a step sees, waits on or decides; every run record states it, and a difference between runs of different densities is flagged. PLAYBLOCKS_TIMELINE=dense for one run (each part has its variable too, PLAYBLOCKS_TIMELINE_DIAGNOSIS=full); pin: ['timeline'] on the launch block (PLAYBLOCKS_PIN=timeline) holds a whole run to it.",
+    example: "timeline: 'dense'",
+    group: 'Logs and pictures',
+    value: shaped<{ density: Density } & Partial<TimelineParts>, TimelinePatch>()(
+      either(
+        [
+          choice(DENSITIES),
+          parts(
+            { density: choice(DENSITIES, { label: 'How much the run keeps' }), ...TIMELINE_PARTS },
+            { env: true },
+          ),
+        ],
+        {
+          word: 'density',
+          label: 'How much the run keeps (light, onFailure or dense)',
+          default: { density: 'light' },
+          says: 'light, onFailure or dense (or { density, diagnosis, logDepth, keepDeep, viewer, pictureReach, keepPictures, failureDiagnosis })',
+        },
+      ),
+    ),
+  },
+  pin: {
+    about:
+      'Settings held from this block down: a setting named here keeps the value it has here, whatever a block, a step or a layer below sets. Pins add up and are never taken off below. On the launch block (PLAYBLOCKS_PIN=timeline, or a JSON list) it holds a whole run, CI included. Run-wide settings and whenever rows are never pinned.',
+    example: "pin: ['timeline']",
+    joinWith: (above: string[] | undefined, own: string | string[]) => [
+      ...new Set([...(above ?? []), ...(Array.isArray(own) ? own : [own])]),
+    ],
+    value: shaped<string[], string | string[]>()(
+      either([text({ filled: true }), list(text({ filled: true }))], {
+        default: [] as string[],
+        says: "a setting's name, or a list of them",
+        check: (v: string | string[], name: string, where: string) => {
+          for (const k of Array.isArray(v) ? v : [v]) {
+            const row = ROWS[k];
+            if (!row || row.rows || row.runWide || k === 'pin')
+              throw new PbError(
+                'E_INPUT',
+                `setting "${name}" in ${where} names "${k}", which is no setting a block can pin`,
+                {
+                  candidates: Object.keys(ROWS).filter(
+                    (x) => !ROWS[x]!.rows && !ROWS[x]!.runWide && x !== 'pin',
+                  ),
+                },
+              );
+          }
+        },
+      }),
     ),
   },
   chainedPause: {
@@ -271,16 +396,6 @@ export const SETTINGS = {
     value: flag({
       label: 'Hide secret-looking fields (passwords, card numbers, codes) in failure files',
       default: false,
-    }),
-  },
-  failureDiagnosis: {
-    about:
-      "Failure diagnosis: when a test fails, explain it from the page at that moment, while it is still open: the page kept as a frame of the run record (its tree, style sheets and pictures, read from outside, so the page cannot see it; its Drawable copy is checked against the window's picture and opened at other window sizes for an element that is not seen), the composite with each element's level and why, and the full accessibility tree, in its diagnosis; a soft failure keeps its frame too. On (default) or off.",
-    example: "failureDiagnosis: 'off'",
-    group: 'Intrusiveness and diagnosis',
-    value: choice(['on', 'off'], {
-      label: 'Failure diagnosis: explain a failure from the page at that moment',
-      default: 'on',
     }),
   },
   audit: {
@@ -503,23 +618,6 @@ export const SETTINGS = {
       { default: { after: 3, timeoutsAcross: 2 }, says: 'off or { after, timeoutsAcross }' },
     ),
   },
-  logDepth: {
-    about:
-      'How much the log keeps: normal (default), deep (also what finding, waiting, hooks and triggers did, and full values) or trace. Set on any block; Workbench runs use deep. Deep entries are kept per keepDeep.',
-    example: "logDepth: 'deep'",
-    group: 'Logs and pictures',
-    value: choice(['normal', 'deep', 'trace'], { label: 'How much the log keeps', default: 'normal' }),
-  },
-  viewer: {
-    about:
-      'The viewer in reports: the screenshot with the captured tree drawn over it as removable boxes (click one for its name, role, states, level and why). failures (default): kept in the diagnosis of every failure, browser pages and desktop apps; steps: also after each page interaction; off.',
-    example: "viewer: 'steps'",
-    group: 'Logs and pictures',
-    value: choice(['failures', 'steps', 'off'], {
-      label: 'The viewer in reports (the picture with the tree over it)',
-      default: 'failures',
-    }),
-  },
   liveReport: {
     about:
       "Live reporting from this block down: off (the default), or an always-on dashboard server's address (dashboard.serve --live there) that every event of the tests under the block goes to as it happens, masked as in the run record; { url, tokenEnv } names the environment variable with the server's token (PLAYBLOCKS_LIVE_TOKEN unless named). A server that cannot be reached is said once; the run goes on.",
@@ -573,13 +671,6 @@ export const SETTINGS = {
       default: 'chat window',
     }),
   },
-  keepDeep: {
-    about:
-      'Deep log entries are kept onFailure (default: only for a test, or a block, that failed) or always.',
-    example: "keepDeep: 'always'",
-    group: 'Logs and pictures',
-    value: choice(['onFailure', 'always'], { label: 'Keep the deep log entries', default: 'onFailure' }),
-  },
   signalScan: {
     about:
       '{ passed: later (default; passed tests are scanned by `playblocks signals scan`) | end, budgetMs: 2000 (per failed test; past it, what was not checked is said) }.',
@@ -589,13 +680,6 @@ export const SETTINGS = {
       passed: choice(['later', 'end'], { label: 'Scan passed tests for signals' }),
       budgetMs: ms({ label: 'Time for the signal scan of a failed test, ms' }),
     }),
-  },
-  pictureReach: {
-    about:
-      "How much each step picture covers: page (default; what the page shows, works headless), window (the whole browser window, with anything native over it such as a file picker), or screen (every monitor: notifications, other windows, the taskbar). Window and screen are taken from outside with the platform's own helper; a headless run has no desktop and falls back to the page, saying so once.",
-    example: "pictureReach: 'window'",
-    group: 'Logs and pictures',
-    value: choice(['page', 'window', 'screen'], { label: 'How much a step picture covers', default: 'page' }),
   },
   profile: {
     about:
@@ -620,11 +704,10 @@ export const SETTINGS = {
   },
   visual: {
     about:
-      'Screenshots compared step by step: each step shows the share of the screen that changed against the step before. { bigChange: unset (a share at or above this is also labelled big; off by default), noiseCells: 0 (changed groups of at most this many touching cells dropped as noise; off by default), cellBrightness: 24 and cellColour: 36 (how different a cell must be to count as changed), keepPictures: true and score: true (the two switches: keep the step pictures; score them. Pictures off, scoring on: each picture is scored where it was taken, then dropped), ignore: [[x, y, w, h]] (areas never compared) }. Areas that change by themselves are learned and reported.',
+      'Screenshots compared step by step: each step shows the share of the screen that changed against the step before. { bigChange: unset (a share at or above this is also labelled big; off by default), noiseCells: 0 (changed groups of at most this many touching cells dropped as noise; off by default), cellBrightness: 24 and cellColour: 36 (how different a cell must be to count as changed), score: true (score each step picture; with timeline.keepPictures off, each picture is scored where it was taken, then dropped), ignore: [[x, y, w, h]] (areas never compared) }. Areas that change by themselves are learned and reported.',
     example: 'visual: { bigChange: 0.3, ignore: [[0, 0, 200, 40]] }',
     group: 'Logs and pictures',
     value: parts({
-      keepPictures: flag({ label: 'Keep the step pictures (off with scoring on: score only)' }),
       score: flag({ label: 'Score each step picture (how much changed, where, its hash)' }),
       noiseCells: num({ label: 'Ignore changes of at most this many cells (0: none)' }),
       bigChange: num({
@@ -933,7 +1016,7 @@ export type HealthItem = Exclude<Settings['health'][string], 'off'>;
 export type MachineSetting = Exclude<Settings['machines'][string], 'off'>;
 export type PublishSetting = Settings['publish'];
 export type DiagnosisLevel = (typeof DIAGNOSIS_LEVELS)[number];
-export type DiagnosisSetting = Exclude<Settings['diagnosis'], string>;
+export type DiagnosisSetting = Exclude<TimelineParts['diagnosis'], string>;
 export type AuditSetting = Exclude<Settings['audit'], string>;
 export type ReportPortalSetting = Exclude<Settings['reportPortal'], 'off'>;
 
@@ -977,13 +1060,22 @@ export function checkSettings(p: unknown, where: string): SettingsPatch {
   return p as SettingsPatch;
 }
 
-/** Join a block's own settings onto the ones above it, each by its row. */
-export function joinSettings<S extends SettingsPatch>(above: S, own: SettingsPatch | undefined): S {
+/**
+ * Join a block's own settings onto the ones above it, each by its row. A setting pinned above
+ * (`pin`) keeps its value: the block's own is passed over, unless `pins` is false (two patches of
+ * one block joined together).
+ */
+export function joinSettings<S extends SettingsPatch>(
+  above: S,
+  own: SettingsPatch | undefined,
+  pins = true,
+): S {
   if (!own) return above;
   const out: Record<string, unknown> = { ...above };
+  const held = pins ? ((above as { pin?: string[] }).pin ?? []) : [];
   for (const [k, v] of Object.entries(own)) {
     const row = ROWS[k];
-    if (v === undefined || !row) continue;
+    if (v === undefined || !row || held.includes(k)) continue;
     const join = row.joinWith as ((above: unknown, own: unknown) => unknown) | undefined;
     out[k] = join ? join(out[k], v) : joinValue(row.value, out[k], v);
   }
@@ -1051,8 +1143,23 @@ export function settingEntries(): { key: string; about: string; example: string 
   for (const [k, row] of Object.entries(ROWS)) {
     if (row.rows) continue;
     out.push({ key: k, about: row.about, example: row.example });
-    for (const [j, part] of Object.entries(row.value.kind === 'parts' ? row.value.parts! : {}))
+    for (const [j, part] of Object.entries(partsOf(row.value)))
       if (part.about) out.push({ key: `${k}.${j}`, about: part.about, example: part.example! });
   }
   return out;
+}
+
+/** The settings whose word alone stands for one part of their map (timeline: 'dense' is its density). */
+export function settingWords(): Record<string, string> {
+  return Object.fromEntries(
+    Object.entries(ROWS).flatMap(([k, row]) => (row.value.word ? [[k, row.value.word]] : [])),
+  );
+}
+
+/** The setting timeline in force, every part filled: its density's, then what a block set itself. */
+export function timelineOf(s: Pick<Settings, 'timeline'>): Timeline {
+  const own = (asMap(ROWS.timeline!.value, s.timeline) ?? {}) as Partial<Timeline>;
+  const density = own.density ?? 'light';
+  const set = Object.fromEntries(Object.entries(own).filter(([, v]) => v !== undefined));
+  return { ...DENSITY_PARTS[density], ...set, density } as Timeline;
 }

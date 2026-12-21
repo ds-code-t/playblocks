@@ -4,7 +4,7 @@
 // DevTools session for this. Chromium only; another browser records none.
 import type { CDPSession, Page } from '@playwright/test';
 import { counterDelta, readSample, type StepCounters } from '../watch/index.ts';
-import { currentSettings } from '../settings/index.ts';
+import { currentSettings, timelineOf } from '../settings/index.ts';
 
 const sessions = new WeakMap<Page, { client: CDPSession; ready: { on: boolean } }>();
 
@@ -25,7 +25,7 @@ async function clientOf(page: Page): Promise<{ client: CDPSession; ready: { on: 
 export async function startPhraseCounters(
   page: Page | undefined,
 ): Promise<{ finish: () => Promise<StepCounters | undefined> } | undefined> {
-  if (!page || page.isClosed() || currentSettings().logDepth === 'normal') return undefined;
+  if (!page || page.isClosed() || timelineOf(currentSettings()).logDepth === 'normal') return undefined;
   const c = await clientOf(page);
   if (!c) return undefined;
   const before = await readSample(c.client, c.ready).catch(() => undefined);

@@ -1,6 +1,6 @@
 // The failure recording. While a test runs, a rolling recording keeps only its most recent stretch;
-// when the test fails, that stretch is saved into its diagnosis. Off everywhere by default (setting
-// `diagnosis`, or PLAYBLOCKS_DIAGNOSIS for a whole run).
+// when the test fails, that stretch is saved into its diagnosis. Its level is `timeline.diagnosis`:
+// off at the density light, full at onFailure and dense (PLAYBLOCKS_TIMELINE for a whole run).
 //
 //   light: slow frames, layout shifts and slow interactions (the change feed's observer, Long
 //          Animation Frames, Chrome 123+), and the accessibility view at the moment of failure.
@@ -16,7 +16,13 @@ import { gzipSync } from 'node:zlib';
 import type { CDPSession, ElementHandle, Locator, Page, TestInfo } from '@playwright/test';
 import { durationMs, maskText } from '../template/index.ts';
 import { feedOf } from '../watch/index.ts';
-import { currentSettings, type DiagnosisLevel, type DiagnosisSetting, reachOf } from '../settings/index.ts';
+import {
+  currentSettings,
+  type DiagnosisLevel,
+  type DiagnosisSetting,
+  reachOf,
+  timelineOf,
+} from '../settings/index.ts';
 import { mayRun } from '../registry/index.ts';
 import { sourceLevel } from '../snapshot/index.ts';
 import { outside } from '../driver-browser/index.ts';
@@ -193,7 +199,7 @@ const CATEGORIES = [
  */
 export async function recordPage(ti: TestInfo | undefined, page: Page | undefined): Promise<void> {
   if (!ti || !page || typeof page.evaluate !== 'function' || page.isClosed?.()) return;
-  const want = diagnosisOf(currentSettings().diagnosis);
+  const want = diagnosisOf(timelineOf(currentSettings()).diagnosis);
   const had = recs.get(ti);
   if (!had && want.level === 'off') return;
   const rec: Rec = had ?? {

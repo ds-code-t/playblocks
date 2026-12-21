@@ -545,3 +545,8 @@ main.timeline-on aside#detail {
   margin: 0.4rem 0;
   width: min(24rem, 100%);
 }
+
+/* A run kept at another density than the run of its test before it. */
+.timeline-density .flag {
+  color: var(--warn);
+}

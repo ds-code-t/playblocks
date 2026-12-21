@@ -137,11 +137,11 @@ test('the settings panel: project and block settings, inherited values and their
   // Each setting shows its plain label, its name in code and its description.
   const logRow =
     (await page.textContent(
-      'details[data-group="Logs and pictures"] tr:has([data-setting="logDepth"]) th',
+      'details[data-group="Logs and pictures"] tr:has([data-setting="timeline.logDepth"]) th',
     )) ?? '';
   assert.match(logRow, /How much the log keeps/);
-  assert.match(logRow, /logDepth/);
-  assert.match(logRow, /normal \(default\), deep/);
+  assert.match(logRow, /timeline\.logDepth/);
+  assert.match(logRow, /normal, deep/);
   await page.$eval(
     'details[data-group="Intrusiveness and diagnosis"]',
     (d) => ((d as HTMLDetailsElement).open = true),
@@ -150,7 +150,10 @@ test('the settings panel: project and block settings, inherited values and their
   await page.waitForSelector('[data-audit-menu]');
   await page.click('[data-audit-cat="seo"]');
   await page.click('[data-audit-snapshot]');
-  await page.selectOption('[data-setting="diagnosis"]', 'full');
+  await page.$eval('details[data-group="Logs and pictures"]', (d) => ((d as HTMLDetailsElement).open = true));
+  // The timeline's word sets its density; a part of it joins the word.
+  await page.selectOption('[data-setting="timeline"]', 'onFailure');
+  await page.selectOption('[data-setting="timeline.diagnosis"]', 'full');
   await page.click('#settings-ok');
   await page.waitForFunction(() => !document.querySelector('#settings-dialog')!.hasAttribute('open'));
   await page.click('#save');
@@ -160,7 +163,7 @@ test('the settings panel: project and block settings, inherited values and their
   const out2 = readFileSync(join(dir, 'p.spec.ts'), 'utf8');
   assert.match(
     out2,
-    /profile: \{ stepPause: 20, audit: \{ categories: \['performance', 'accessibility', 'best-practices'\], snapshot: false \}, diagnosis: 'full' \}/,
+    /profile: \{ stepPause: 20, audit: \{ categories: \['performance', 'accessibility', 'best-practices'\], snapshot: false \}, timeline: \{ density: 'onFailure', diagnosis: 'full' \} \}/,
   );
 });
 
@@ -182,4 +185,35 @@ test("run-wide settings are the project's only: a block's settings do not offer 
   await clickMoved(page, '#settings');
   await page.waitForSelector('#settings-dialog[open]');
   assert.equal(await page.locator('[data-setting="publish"]').count(), 1);
+});
+
+test('the Run menu holds the timeline switch: dense for Workbench runs by default, light when switched off', async (t) => {
+  const dir = freshProject(t, { 'package.json': '{ "type": "module" }\n', 'p.spec.ts': SPEC });
+  const wb = await startWorkbench({ cwd: dir, registry: await loadRegistry(), host: false });
+  t.after(() => wb.stop());
+  const page = await browser.newPage({ viewport: { width: 1400, height: 900 } });
+  t.after(() => page.close());
+  await page.goto(wb.url);
+  await page.waitForSelector('body[data-ready]');
+  await clickMoved(page, '#menu-run');
+  await page.waitForSelector('#run-dense');
+  assert.equal(await page.isChecked('#run-dense'), true);
+  const own = async () =>
+    (
+      (await page.evaluate(() =>
+        (window as unknown as { pbApi: { call: (op: string) => Promise<unknown[]> } }).pbApi.call(
+          'launch.show',
+        ),
+      )) as { own: { settings?: { timeline?: string } } }[]
+    )[0]!;
+  await page.uncheck('#run-dense');
+  await page.waitForFunction(() =>
+    /light timeline/.test(document.querySelector('#status')!.textContent ?? ''),
+  );
+  assert.equal((await own()).own.settings?.timeline, 'light');
+  await page.check('#run-dense');
+  await page.waitForFunction(() =>
+    /dense timeline/.test(document.querySelector('#status')!.textContent ?? ''),
+  );
+  assert.equal((await own()).own.settings?.timeline, undefined);
 });
