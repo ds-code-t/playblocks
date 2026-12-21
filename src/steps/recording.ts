@@ -3,9 +3,13 @@
 // off at the density light, full at onFailure and dense (PLAYBLOCKS_TIMELINE for a whole run).
 //
 //   light: slow frames, layout shifts and slow interactions (the change feed's observer, Long
-//          Animation Frames, Chrome 123+), and the accessibility view at the moment of failure.
-//   full:  also the last seconds of the screen (the page's live picture, a few a second) and Chrome's own
-//          performance trace, kept by Chrome in a ring buffer (CDP Tracing, recordContinuously).
+//          Animation Frames, Chrome 123+), the bell's small pictures of the window (taken when the
+//          page changed while a step acted or waited), and the accessibility view at the moment of
+//          failure.
+//   full:  also Chrome's own performance trace, kept by Chrome in a ring buffer (CDP Tracing,
+//          recordContinuously).
+//   screen: the last seconds of the screen at full size, at most five pictures a second: at dense,
+//          or when a block asks (`diagnosis: { level: 'full', screen: true }`).
 //
 // Every part is passive: it starts lazily, switches itself off quietly when something is missing
 // (another browser, a remote browser without CDP), and never fails a test. A
@@ -26,7 +30,7 @@ import {
 import { mayRun } from '../registry/index.ts';
 import { sourceLevel } from '../snapshot/index.ts';
 import { outside } from '../driver-browser/index.ts';
-import { stopBells } from './bell.ts';
+import { onSmallPicture, stopBells } from './bell.ts';
 
 const RANK: Record<DiagnosisLevel, number> = { off: 0, light: 1, full: 2 };
 
@@ -41,7 +45,7 @@ function diagnosisOf(v: DiagnosisLevel | DiagnosisSetting | undefined): {
   const w = d.window ?? '30 seconds';
   return {
     level,
-    screen: d.screen ?? level === 'full',
+    screen: d.screen ?? false,
     window: typeof w === 'number' ? w : durationMs(w),
   };
 }
@@ -53,9 +57,12 @@ interface Frame {
 
 interface PageRec {
   observed?: boolean;
+  /** The bell's small pictures (PNG) in the window. */
+  small: Frame[];
+  /** The screen's pictures at full size (JPEG) in the window, when asked for. */
   frames: Frame[];
   /** Stops the screen's pictures; set once they were asked for, working or not. */
-  screen?: () => void;
+  screen?: () => Promise<void>;
 }
 
 interface Rec {
@@ -217,7 +224,7 @@ export async function recordPage(ti: TestInfo | undefined, page: Page | undefine
   if (rec.level === 'off') return;
   let pr = rec.pages.get(page);
   if (!pr) {
-    pr = { frames: [] };
+    pr = { small: [], frames: [] };
     rec.pages.set(page, pr);
   }
   // The slow frames come from the change feed's observer, an isolated script, kept while the steps
@@ -236,23 +243,27 @@ export async function recordPage(ti: TestInfo | undefined, page: Page | undefine
   if (rec.level === 'full' && !rec.trace) await startTrace(rec, page);
 }
 
-/** At most this many of the screen's pictures are kept for each second. */
-const SCREEN_FPS = 5;
+/** Keep a picture in a ring, dropping what is older than the window. */
+function keepIn(ring: Frame[], frame: Frame, window: number): void {
+  ring.push(frame);
+  while (ring.length && ring[0].at < frame.at - window) ring.shift();
+}
+
+// The bell's small pictures go into the ring of the test's page.
+onSmallPicture((ti, page, p) => {
+  const rec = recs.get(ti);
+  const pr = rec && rec.level !== 'off' ? rec.pages.get(page) : undefined;
+  if (pr && rec) keepIn(pr.small, { at: p.at, data: p.png }, rec.window);
+});
 
 async function startScreen(rec: Rec, pr: PageRec, page: Page): Promise<void> {
-  pr.screen = () => {};
+  pr.screen = async () => {};
   try {
-    const { watchPictures } = await import('../driver-browser/index.ts');
-    pr.screen = await watchPictures(page, ({ data }) => {
-      const now = Date.now();
-      const frame = { at: now, data: Buffer.from(data, 'base64') };
-      // Pictures come as the screen changes; a burst keeps its newest in the slot of its moment.
-      const last = pr.frames.at(-1);
-      const before = pr.frames.at(-2);
-      if (last && before && now - before.at < 1000 / SCREEN_FPS) pr.frames[pr.frames.length - 1] = frame;
-      else pr.frames.push(frame);
-      while (pr.frames.length && pr.frames[0].at < now - rec.window) pr.frames.shift();
-    });
+    const { screenPictures } = await import('../driver-browser/index.ts');
+    // Chrome sends at most five a second (each acknowledged late), the newest each time.
+    pr.screen = await screenPictures(page, ({ jpeg, at }) =>
+      keepIn(pr.frames, { at, data: jpeg }, rec.window),
+    );
   } catch (e) {
     rec.off.set('screen recording', (e as Error).message.split('\n')[0]);
   }
@@ -370,11 +381,11 @@ function slowWork(entries: PerfEntry[], since: number): string[] {
   return out;
 }
 
-/** The flip-book of the last seconds: a page that plays the saved frames. */
-function flipBook(names: string[]): string {
+/** The flip-book of the last seconds: a page that plays the saved pictures. */
+function flipBook(names: string[], what: string): string {
   return `<!doctype html><meta charset="utf-8"><title>The last seconds before the failure</title>
-<style>body{font:14px system-ui;margin:16px;background:#1d1f23;color:#eee}img{max-width:100%;border:1px solid #555}</style>
-<p>The last ${names.length} frames before the failure. <button id="play">Play</button> <input id="at" type="range" min="0" max="${names.length - 1}" value="${names.length - 1}"> <span id="n"></span></p>
+<style>body{font:14px system-ui;margin:16px;background:#1d1f23;color:#eee}img{max-width:100%;min-width:640px;border:1px solid #555;image-rendering:auto}</style>
+<p>The last ${names.length} ${what} before the failure. <button id="play">Play</button> <input id="at" type="range" min="0" max="${names.length - 1}" value="${names.length - 1}"> <span id="n"></span></p>
 <img id="frame" alt="">
 <script>
 const names = ${JSON.stringify(names)};
@@ -384,6 +395,22 @@ at.oninput = () => show(+at.value);
 document.getElementById('play').onclick = () => { let i = 0; const t = setInterval(() => { show(i++); if (i >= names.length) clearInterval(t); }, 200); };
 show(names.length - 1);
 </script>`;
+}
+
+/** Write a ring of pictures into the diagnosis folder with a flip-book; its file, or nothing. */
+function writeRing(dir: string, name: string, ring: Frame[], ext: string, what: string): string | undefined {
+  if (!ring.length) return undefined;
+  const sdir = join(dir, name);
+  mkdirSync(sdir, { recursive: true });
+  const names: string[] = [];
+  for (const [i, fr] of ring.entries()) {
+    const file = `${String(i + 1).padStart(4, '0')}.${ext}`;
+    writeFileSync(join(sdir, file), fr.data);
+    names.push(`${name}/${file}`);
+  }
+  const f = join(dir, `${name}.html`);
+  writeFileSync(f, flipBook(names, what));
+  return f;
 }
 
 /**
@@ -440,22 +467,29 @@ export async function finishRecording(ti: TestInfo): Promise<void> {
           );
       } catch {}
     }
-    // The screen: frames kept in memory, saved only on failure.
-    pr.screen?.();
-    if (failed && pr.frames.length) {
-      const sdir = join(dir, `screen${tag}`);
-      mkdirSync(sdir, { recursive: true });
-      const names: string[] = [];
-      for (const [i, fr] of pr.frames.entries()) {
-        const name = `${String(i + 1).padStart(4, '0')}.jpg`;
-        writeFileSync(join(sdir, name), fr.data);
-        names.push(`screen${tag}/${name}`);
+    // The pictures: kept in memory, saved only on failure.
+    await pr.screen?.();
+    if (failed) {
+      const small = writeRing(
+        dir,
+        `pictures${tag}`,
+        pr.small,
+        'png',
+        'small pictures of the window, taken as it changed',
+      );
+      if (small) {
+        await attach(`diagnosis: small pictures${tag}`, small, 'text/html');
+        lines.push(
+          `- The last ${pr.small.length} small pictures of the window, taken as it changed while the steps acted or waited: \`diagnosis/pictures${tag}.html\``,
+        );
       }
-      const f = join(dir, `screen${tag}.html`);
-      writeFileSync(f, flipBook(names));
-      await attach(`diagnosis: screen${tag}`, f, 'text/html');
-      lines.push(`- The last ${pr.frames.length} frames of the screen: \`diagnosis/screen${tag}.html\``);
+      const screen = writeRing(dir, `screen${tag}`, pr.frames, 'jpg', 'pictures of the screen');
+      if (screen) {
+        await attach(`diagnosis: screen${tag}`, screen, 'text/html');
+        lines.push(`- The last ${pr.frames.length} pictures of the screen: \`diagnosis/screen${tag}.html\``);
+      }
     }
+    pr.small = [];
     pr.frames = [];
   }
   // Chrome's performance trace: read only when the test failed, else just stopped.

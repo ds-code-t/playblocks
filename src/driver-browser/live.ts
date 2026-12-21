@@ -6,7 +6,8 @@
 // a DevTools session of their own, so they never stop the Page tab's live picture. The light bell
 // asks for one when the page's stamp moved: the screencast is started for that one picture and
 // stopped (measured: 16 ms and about a kilobyte). The heavy bell keeps it running, each picture
-// acknowledged late, so Chrome sends at most a few a second.
+// acknowledged late, so Chrome sends at most a few a second; the failure recording's screen, at
+// full size, is paced the same way.
 import type { CDPSession, Page } from '@playwright/test';
 import { PbError } from '../registry/index.ts';
 import { decodePng, type Image } from '../select/index.ts';
@@ -39,7 +40,6 @@ class LiveView {
   #cdp?: Promise<CDPSession>;
   #frame?: LiveFrame;
   #waiting: (() => void)[] = [];
-  #watchers = new Set<(frame: LiveFrame) => void>();
   #idle?: NodeJS.Timeout;
   #onFrame?: (f: ScreencastFrame) => void;
 
@@ -65,7 +65,6 @@ class LiveView {
         };
         this.#frame = frame;
         for (const w of this.#waiting.splice(0)) w();
-        for (const w of this.#watchers) w(frame);
       };
       cdp.on('Page.screencastFrame', this.#onFrame);
       await cdp.send('Page.startScreencast', { format: 'jpeg', quality: 60 });
@@ -77,10 +76,9 @@ class LiveView {
     return this.#cdp;
   }
 
-  /** With nobody watching, the screencast stops a few seconds after the last picture was asked for. */
+  /** The screencast stops a few seconds after the last picture was asked for. */
   #rest(): void {
     clearTimeout(this.#idle);
-    if (this.#watchers.size) return;
     this.#idle = setTimeout(() => void this.stop(), IDLE_MS);
     this.#idle.unref();
   }
@@ -101,16 +99,6 @@ class LiveView {
     } finally {
       this.#rest();
     }
-  }
-
-  /** Every picture as it comes, until the function handed back is called. */
-  async watch(each: (frame: LiveFrame) => void): Promise<() => void> {
-    await this.#start();
-    this.#watchers.add(each);
-    return () => {
-      this.#watchers.delete(each);
-      this.#rest();
-    };
   }
 
   async stop(): Promise<void> {
@@ -146,19 +134,6 @@ export function livePicture(page: Page, after = 0, within = 5000): Promise<LiveF
   return viewOf(page).next(after, within);
 }
 
-/**
- * Every picture of the page's window as the screen changes, handed to `each` until the function
- * this resolves to is called. Fails where the browser has no DevTools.
- */
-export function watchPictures(page: Page, each: (frame: LiveFrame) => void): Promise<() => void> {
-  return viewOf(page).watch(each);
-}
-
-/** How big Chrome makes a small picture, at most. */
-const SIZE = { maxWidth: 160, maxHeight: 120 };
-/** How late the heavy bell acknowledges each picture (ms): Chrome sends the next only then. */
-const LATE_MS = 250;
-
 /** One small picture of the window. */
 export interface SmallPicture {
   image: Image;
@@ -170,40 +145,79 @@ export interface SmallPicture {
   scale: number;
 }
 
+/** One picture of the window at full size, for the failure recording. */
+interface ScreenPicture {
+  /** A JPEG. */
+  jpeg: Buffer;
+  at: number;
+}
+
 type CastFrame = { data: string; sessionId: number; metadata: { deviceWidth: number } };
 
-const pictureOf = (f: CastFrame): SmallPicture => {
-  const png = Buffer.from(f.data, 'base64');
-  const image = decodePng(png);
-  return { image, png, at: Date.now(), scale: f.metadata.deviceWidth / image.width };
+/**
+ * A stream of pictures Chrome sends at a pace: each acknowledged late, so Chrome sends the next only
+ * then and at most a few a second cross the session, the newest each time.
+ */
+interface Pace<P> {
+  /** Its own DevTools session, so it never stops another stream. */
+  lane: 'bell' | 'screen';
+  /** What the screencast is started with. */
+  start: Record<string, unknown>;
+  /** How late each picture is acknowledged (ms). */
+  lateMs: number;
+  picture(f: CastFrame): P;
+}
+
+/** The bell's small pictures: at most 160 by 120, PNG, made small by Chrome itself. */
+const BELL: Pace<SmallPicture> = {
+  lane: 'bell',
+  start: { format: 'png', maxWidth: 160, maxHeight: 120 },
+  lateMs: 250,
+  picture: (f) => {
+    const png = Buffer.from(f.data, 'base64');
+    const image = decodePng(png);
+    return { image, png, at: Date.now(), scale: f.metadata.deviceWidth / image.width };
+  },
 };
 
-/** The heavy bell's stream of one page. */
-interface Stream {
+/**
+ * The screen at full size, JPEG quality 60, about five a second: Chrome keeps about three pictures
+ * unacknowledged in flight, so each is acknowledged 600 ms late.
+ */
+const SCREEN: Pace<ScreenPicture> = {
+  lane: 'screen',
+  start: { format: 'jpeg', quality: 60 },
+  lateMs: 600,
+  picture: (f) => ({ jpeg: Buffer.from(f.data, 'base64'), at: Date.now() }),
+};
+
+/** A paced stream of one page, while it runs. */
+interface Stream<P> {
   cdp: CDPSession;
-  newest?: SmallPicture;
-  each: Set<(p: SmallPicture) => void>;
+  newest?: P;
+  each: Set<(p: P) => void>;
   off?: () => void;
 }
 
-class SmallView {
+class PacedView<P> {
   readonly #page: Page;
-  /** The heavy bell's stream, while it runs. */
-  #stream?: Stream;
+  readonly #pace: Pace<P>;
+  #stream?: Stream<P>;
   /** One picture being taken. */
-  #once?: Promise<SmallPicture | undefined>;
+  #once?: Promise<P | undefined>;
 
-  constructor(page: Page) {
+  constructor(page: Page, pace: Pace<P>) {
     this.#page = page;
+    this.#pace = pace;
   }
 
   async #session(): Promise<CDPSession | undefined> {
     if (this.#page.isClosed()) return undefined;
-    return outside(this.#page, 'bell');
+    return outside(this.#page, this.#pace.lane);
   }
 
-  /** One picture now: the stream's newest while it runs, else the live picture started for one. */
-  once(timeout: number): Promise<SmallPicture | undefined> {
+  /** One picture now: the stream's newest while it runs, else the screencast started for one. */
+  once(timeout: number): Promise<P | undefined> {
     if (this.#stream) return Promise.resolve(this.#stream.newest);
     this.#once ??= this.#take(timeout).finally(() => {
       this.#once = undefined;
@@ -211,7 +225,7 @@ class SmallView {
     return this.#once;
   }
 
-  async #take(timeout: number): Promise<SmallPicture | undefined> {
+  async #take(timeout: number): Promise<P | undefined> {
     const cdp = await this.#session();
     if (!cdp) return undefined;
     let onFrame: ((f: CastFrame) => void) | undefined;
@@ -222,10 +236,10 @@ class SmallView {
         timer = setTimeout(() => done(undefined), timeout);
         cdp.on('Page.screencastFrame', onFrame as never);
       });
-      await cdp.send('Page.startScreencast', { format: 'png', ...SIZE });
+      await cdp.send('Page.startScreencast', this.#pace.start);
       const f = await got;
       if (f) await cdp.send('Page.screencastFrameAck', { sessionId: f.sessionId }).catch(() => {});
-      return f && pictureOf(f);
+      return f && this.#pace.picture(f);
     } catch {
       return undefined;
     } finally {
@@ -235,29 +249,28 @@ class SmallView {
     }
   }
 
-  /** Every small picture as the screen changes, each acknowledged late; returns the way to stop. */
-  async stream(each: (p: SmallPicture) => void): Promise<() => Promise<void>> {
+  /** Every picture as the screen changes, each acknowledged late; returns the way to stop. */
+  async stream(each: (p: P) => void): Promise<() => Promise<void>> {
     if (!this.#stream) {
       await this.#once;
       const cdp = await this.#session();
-      if (!cdp) return async () => {};
-      const s: Stream = { cdp, each: new Set() };
+      if (!cdp) throw new PbError('E_UNSUPPORTED', 'pictures of a page as it changes need DevTools');
+      const s: Stream<P> = { cdp, each: new Set() };
       this.#stream = s;
       const onFrame = (f: CastFrame) => {
-        const p = pictureOf(f);
+        const p = this.#pace.picture(f);
         s.newest = p;
         for (const fn of s.each) fn(p);
         setTimeout(() => {
           if (this.#stream === s)
             cdp.send('Page.screencastFrameAck', { sessionId: f.sessionId }).catch(() => {});
-        }, LATE_MS).unref();
+        }, this.#pace.lateMs).unref();
       };
       cdp.on('Page.screencastFrame', onFrame as never);
       s.off = () => cdp.off('Page.screencastFrame', onFrame as never);
-      await cdp.send('Page.startScreencast', { format: 'png', ...SIZE }).catch(() => undefined);
+      await cdp.send('Page.startScreencast', this.#pace.start).catch(() => undefined);
     }
     const s = this.#stream;
-    if (!s) return async () => {};
     s.each.add(each);
     return async () => {
       s.each.delete(each);
@@ -269,11 +282,13 @@ class SmallView {
   }
 }
 
-const smallViews = new WeakMap<Page, SmallView>();
-const smallViewOf = (page: Page): SmallView => {
-  let v = smallViews.get(page);
-  if (!v) smallViews.set(page, (v = new SmallView(page)));
-  return v;
+const paced = new WeakMap<Page, Map<Pace<unknown>, PacedView<unknown>>>();
+const pacedOf = <P>(page: Page, pace: Pace<P>): PacedView<P> => {
+  let all = paced.get(page);
+  if (!all) paced.set(page, (all = new Map()));
+  let v = all.get(pace as Pace<unknown>);
+  if (!v) all.set(pace as Pace<unknown>, (v = new PacedView(page, pace as Pace<unknown>)));
+  return v as PacedView<P>;
 };
 
 /**
@@ -281,13 +296,23 @@ const smallViewOf = (page: Page): SmallView => {
  * page is gone or no picture came within `timeout` ms (a page holding a dialog open sends none).
  */
 export function smallPicture(page: Page, timeout = 1000): Promise<SmallPicture | undefined> {
-  return smallViewOf(page).once(timeout);
+  return pacedOf(page, BELL).once(timeout);
 }
 
 /**
  * Every small picture of the page's window as the screen changes, each acknowledged late (the
- * heavy bell), handed to `each` until the function this resolves to is called.
+ * heavy bell), handed to `each` until the function this resolves to is called. Fails where the
+ * browser has no DevTools.
  */
 export function smallPictures(page: Page, each: (p: SmallPicture) => void): Promise<() => Promise<void>> {
-  return smallViewOf(page).stream(each);
+  return pacedOf(page, BELL).stream(each);
+}
+
+/**
+ * Every picture of the page's window at full size as the screen changes, at most five a second
+ * (the failure recording's screen), until the function this resolves to is called. Fails where the
+ * browser has no DevTools.
+ */
+export function screenPictures(page: Page, each: (p: ScreenPicture) => void): Promise<() => Promise<void>> {
+  return pacedOf(page, SCREEN).stream(each);
 }

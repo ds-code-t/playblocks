@@ -113,8 +113,17 @@ async function listen(b: PageBell, gen: number): Promise<void> {
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, Math.max(0, ms)));
 
+/** What else takes the bell's small pictures (the failure recording's ring). */
+const takers = new Set<(ti: TestInfo, page: Page, p: SmallPicture) => void>();
+
+/** Hand every small picture the bells take to `fn` from now on. */
+export function onSmallPicture(fn: (ti: TestInfo, page: Page, p: SmallPicture) => void): void {
+  takers.add(fn);
+}
+
 /** A small picture came: what newly changed in it rings, unless the page went somewhere else. */
 function heard(b: PageBell, p: SmallPicture): void {
+  for (const fn of takers) fn(b.ti, b.page, p);
   const url = b.page.url();
   if (url !== b.url) {
     b.url = url;

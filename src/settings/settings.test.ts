@@ -388,8 +388,8 @@ test('timeline: one setting, a word or its parts; each density fills the parts a
       delete process.env.PLAYBLOCKS_RUN_KIND;
       const light = timelineOf(settingsWithSources(new Scope('worker', 'w')).settings);
       assert.deepEqual(
-        [light.density, light.diagnosis, light.logDepth, light.keepDeep, light.viewer],
-        ['light', 'off', 'normal', 'onFailure', 'failures'],
+        [light.density, light.diagnosis, light.logDepth, light.keepDeep, light.viewer, light.bell],
+        ['light', 'off', 'normal', 'onFailure', 'failures', 'light'],
       );
       withScope('test', 'parts', () => {
         profile({ timeline: { logDepth: 'trace' } });
@@ -399,7 +399,8 @@ test('timeline: one setting, a word or its parts; each density fills the parts a
           const tl = timelineOf(settingsWithSources().settings);
           assert.deepEqual(
             [tl.density, tl.logDepth, tl.keepDeep, tl.viewer, tl.diagnosis],
-            ['dense', 'trace', 'always', 'steps', 'full'],
+            // Dense keeps the screen at full size in the failure recording too.
+            ['dense', 'trace', 'always', 'steps', { level: 'full', screen: true }],
           );
         });
         const tl = timelineOf(settingsWithSources().settings);

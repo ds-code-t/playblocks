@@ -55,3 +55,16 @@ What it shows:
 - **A clip at a small scale** costs about the same CPU but twice the time, and it is not used: a clip on PlayBlocks' session puts the page back to the screen's own pixel ratio, which a page under an emulated one can see (`src/driver-browser/shot.ts`).
 - **A whole-window picture decoded here** costs ten times the CPU on each side: the bell never takes one.
 - **Decided:** the light bell's small picture is the live picture started for one picture, PNG (decoded with PlayBlocks' own PNG reader; there is no JPEG reader), at most 160 by 120, on a DevTools session of its own, so it never stops the Page tab's live picture or the heavy bell's.
+
+## 3. The failure recording's screen, paced
+
+The screen at full size (JPEG quality 60, 1280 by 800) and the heavy bell's small pictures, each picture acknowledged late, on a page with a CSS spinner, for 4 seconds. Chrome keeps about three pictures unacknowledged in flight, so the rate is about three for each acknowledgement time.
+
+| The stream | Acknowledged | Pictures a second | Bytes a second |
+|---|---|---|---|
+| the screen at full size | at once (Chrome's rate; research, section 3) | 59 | 3.8 MB |
+| the screen at full size | 200 ms late | 14 | 125 KB |
+| the screen at full size | 600 ms late | 5.3 | 46 KB |
+| the heavy bell, 160 by 120, PNG | 250 ms late | 11 | 13 KB |
+
+**Decided:** the failure recording's screen (kept only at `dense` or when a block asks) is acknowledged 600 ms late, about five pictures a second, the rate the ring keeps, so no other picture crosses the session.

@@ -12,11 +12,11 @@ const sessions = new WeakMap<Page | Frame, Map<string, Promise<CDPSession | unde
  * The DevTools session of a page, or of a frame in a process of its own; undefined in a browser that
  * has none (Firefox, WebKit) and for a frame in its page's process (the page's session reads it).
  * `lane` keeps another session for a stream that must not share one with the reads (the live
- * picture's screencast, the bell's small pictures); it is kept and never closed either.
+ * picture's screencast, the bell's small pictures, the failure recording's screen); it is kept and never closed either.
  */
 export function outside(
   target: Page | Frame,
-  lane: 'reads' | 'screencast' | 'bell' = 'reads',
+  lane: 'reads' | 'screencast' | 'bell' | 'screen' = 'reads',
 ): Promise<CDPSession | undefined> {
   let lanes = sessions.get(target);
   if (!lanes) sessions.set(target, (lanes = new Map()));

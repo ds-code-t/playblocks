@@ -1,7 +1,7 @@
-// The failure recording. Off by default; light keeps slow work and the accessibility view; full
-// adds the last seconds of the screen and Chrome's performance trace. Saved only when a test fails,
-// into its run record's diagnosis folder; `records open --perf` reads the trace with the DevTools
-// trace engine.
+// The failure recording. Off at light; light keeps slow work, the bell's small pictures and the
+// accessibility view; full adds Chrome's performance trace, and the screen at full size only when a
+// block asks (dense does). Saved only when a test fails, into its run record's diagnosis folder;
+// `records open --perf` reads the trace with the DevTools trace engine.
 import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -15,14 +15,15 @@ const PAGE = `<!doctype html><title>Slow</title>
 <button onclick="const t = Date.now(); while (Date.now() - t < 180); document.body.insertAdjacentHTML('afterbegin', '<p>' + 'moved '.repeat(80) + '</p>')">Slow</button>
 <label>Name <input></label>`;
 
+/** The spec, with the diagnosis a test's block sets (a value as code), or `block` for one step's. */
 const SPEC = (level: string) => `import { pb, profile, test } from 'playblocks';
 test.beforeEach(async ({ page }) => { await page.setContent(${JSON.stringify(PAGE)}); });
 test('passes', async () => {
-  ${level === 'block' ? '' : `profile({ timeline: { diagnosis: '${level}' } });`}
+  ${level === 'block' ? '' : `profile({ timeline: { diagnosis: ${level} } });`}
   await pb('click the "Slow" Button');
 });
 test('fails', async () => {
-  ${level === 'block' ? '' : `profile({ timeline: { diagnosis: '${level}' } });`}
+  ${level === 'block' ? '' : `profile({ timeline: { diagnosis: ${level} } });`}
   await pb('click the "Slow" Button, then click the "Slow" Button', ${level === 'block' ? "{ profile: { timeline: { diagnosis: 'full' } } }" : '{}'});
   await pb('ensure the "Missing" Button is visible', { timeout: 500 });
 });
@@ -75,11 +76,11 @@ async function run(t: test.TestContext, level: string) {
   return dir;
 }
 
-test('the failure recording: off by default, light, full, and raised by one step', async (t) => {
+test('the failure recording: off by default, light, full, the screen, and raised by one step', async (t) => {
   // Off: no recording; a failed test keeps only the page at the failure (a frame of the run record)
   // and the composite (timeline.failureDiagnosis, on by default), and a passing test keeps nothing.
   {
-    const dir = await run(t, 'off');
+    const dir = await run(t, "'off'");
     const recs = records(dir);
     assert.ok(!existsSync(join(recs.find((r) => r.title === 'passes')!.dir, 'diagnosis')));
     const failed = recs.find((r) => r.title === 'fails')!;
@@ -104,14 +105,28 @@ test('the failure recording: off by default, light, full, and raised by one step
     );
     assertAxTree(join(failed.dir, 'diagnosis'));
   }
-  // Light: slow work and the accessibility view, no screen, no trace; nothing kept for the passing test.
+  // Light: slow work, the bell's small pictures and the accessibility view, no screen, no trace;
+  // nothing kept for the passing test.
   {
-    const dir = await run(t, 'light');
+    const dir = await run(t, "'light'");
     const recs = records(dir);
     assert.ok(!existsSync(join(recs.find((r) => r.title === 'passes')!.dir, 'diagnosis')));
     const failed = recs.find((r) => r.title === 'fails')!;
     const files = readdirSync(join(failed.dir, 'diagnosis')).sort();
-    assert.deepEqual(files, ['aria.yaml', 'ax.json', 'slow-work.json', 'snapshot.json', 'viewer.html']);
+    assert.deepEqual(files, [
+      'aria.yaml',
+      'ax.json',
+      'pictures',
+      'pictures.html',
+      'slow-work.json',
+      'snapshot.json',
+      'viewer.html',
+    ]);
+    // The small pictures: PNGs at most 160 wide, taken as the page changed while the steps acted.
+    const small = readdirSync(join(failed.dir, 'diagnosis', 'pictures'));
+    assert.ok(small.length >= 1 && small.every((f) => f.endsWith('.png')), small.join(','));
+    const png = readFileSync(join(failed.dir, 'diagnosis', 'pictures', small[0]));
+    assert.ok(png.readUInt32BE(16) <= 160, `${png.readUInt32BE(16)} wide`);
     assertAxTree(join(failed.dir, 'diagnosis'));
     assert.match(readFileSync(join(failed.dir, 'diagnosis', 'aria.yaml'), 'utf8'), /button "Slow"/);
     const slow = JSON.parse(readFileSync(join(failed.dir, 'diagnosis', 'slow-work.json'), 'utf8'));
@@ -126,22 +141,30 @@ test('the failure recording: off by default, light, full, and raised by one step
     assert.match(text, /## Failure recording \(light\)/);
     assert.match(text, /slow frame \d+ ms/);
   }
-  // Full: also the screen's last seconds (a flip-book) and Chrome's trace; --perf reads it.
+  // Full: also Chrome's trace, and the small pictures, not the screen at full size; --perf reads it.
   {
-    const dir = await run(t, 'full');
+    const dir = await run(t, "'full'");
     const failed = records(dir).find((r) => r.title === 'fails')!;
     const files = readdirSync(join(failed.dir, 'diagnosis')).sort();
     assert.ok(files.includes('perf-trace.json.gz'), files.join(','));
-    assert.ok(files.includes('screen.html') && files.includes('screen'), files.join(','));
+    assert.ok(files.includes('pictures.html') && !files.includes('screen.html'), files.join(','));
     assert.ok(files.includes('ax.json'), files.join(','));
     assertAxTree(join(failed.dir, 'diagnosis'));
-    assert.ok(readdirSync(join(failed.dir, 'diagnosis', 'screen')).length >= 1);
     const env = await cli(dir, 'records', 'open', failed.record.id as string, '--perf');
     assert.ok(env.ok, JSON.stringify(env.err));
     // One command: the record with its diagnosis.
     const item = (env.items![0] as { diagnosis: { perf: string; text: string } }).diagnosis;
     assert.match(item.text, /Failure recording \(full\)/);
     assert.match(item.perf, /^- /);
+  }
+  // The screen at full size when a block asks for it: a flip-book of at most five a second.
+  {
+    const dir = await run(t, "{ level: 'full', screen: true }");
+    const failed = records(dir).find((r) => r.title === 'fails')!;
+    const files = readdirSync(join(failed.dir, 'diagnosis')).sort();
+    assert.ok(files.includes('screen.html') && files.includes('screen'), files.join(','));
+    const screen = readdirSync(join(failed.dir, 'diagnosis', 'screen'));
+    assert.ok(screen.length >= 1 && screen.every((f) => f.endsWith('.jpg')), screen.join(','));
   }
   // A single step raises it for itself: the test is off, the step is full.
   {
