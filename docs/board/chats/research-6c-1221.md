@@ -3,7 +3,7 @@
 status: active
 purpose: Step 6c design page (custom steps, users and profiles): a research chat, changes only docs/review
 started: 2026-12-21T22:58:34Z
-last seen: 2026-12-21T23:04:27Z
+last seen: 2026-12-21T23:10:57Z
 inbox mark: 2026-12-21T23:10:29Z
 
 ## Log
@@ -11,3 +11,4 @@ inbox mark: 2026-12-21T23:10:29Z
 - 2026-12-21T22:58:36Z claimed step-6c-design
 - 2026-12-21T22:59:48Z reading the held calls and the code (users, custom steps, profiles)
 - 2026-12-21T23:04:27Z a prototype outside the repo reads '( … )' with one template and the proof passes (153 templates, no conflict); now running users and profiles
+- 2026-12-21T23:10:57Z probes done; writing the page
