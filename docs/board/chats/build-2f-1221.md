@@ -3,7 +3,7 @@
 status: active
 purpose: Take step 2f of docs/plan.md: wrapped links taken as covered, and a typed secret's beginnings in the log, to completion
 started: 2026-12-21T22:45:51Z
-last seen: 2026-12-21T23:54:17Z
+last seen: 2026-12-21T23:54:20Z
 inbox mark: 2026-12-21T23:43:24Z
 
 ## Log
@@ -11,3 +11,4 @@ inbox mark: 2026-12-21T23:43:24Z
 - 2026-12-21T22:46:11Z claimed step-2f
 - 2026-12-21T22:54:13Z Both bugs reproduced on main; building the fixes. Beyond the step's files I add one line at the typing call in src/steps/pageadapter.ts (which secret is typed)
 - 2026-12-21T23:18:03Z claimed step-2f-steps
+- 2026-12-21T23:54:20Z released step-2f-steps: the typing call, a kept page's address and title masked, the trace's addresses; two e2e tests
