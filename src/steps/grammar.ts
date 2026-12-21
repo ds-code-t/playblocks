@@ -205,9 +205,9 @@ export interface StepAction {
   attr?: string;
   /** Negated check (is not, does not contain, does not exist). */
   not?: boolean;
-  /** The check's tense: past (was, had) or new (has appeared, has become). */
+  /** The check's tense, when it is past (was, had): the runner looks back over what the page did. */
   tense?: Tense;
-  /** A past or new check's time window in ms ("in the last 5 seconds"); default: since the last block. */
+  /** A past check's time window in ms ("in the last 5 seconds"); default: since the last block. */
   within?: number;
   /**
    * The comparing word of a text, title, URL, value or count check, by its key in the grammar

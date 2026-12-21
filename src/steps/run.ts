@@ -2908,16 +2908,15 @@ function couldNotSee(e: Error): boolean {
 }
 
 /**
- * A past or new check: was visible, was "x" (at some moment since the
- * last block, now included), has appeared, has become "x" (not so when the window began, so at some
- * moment after), each negatable, over the default window (since the last block) or its own.
+ * A past check: was visible, was "x" (at some moment since the last block, now included), negatable,
+ * over the default window (since the last block) or its own.
  */
 async function runTensedCheck(a: StepAction, ctx: RunCtx): Promise<void> {
   const page = ctx.page;
   if (!page) throw new PbError('E_STATE', 'there is no browser to look back in');
   const t = a.target;
   if (!t || 'it' in t)
-    throw new PbError('E_INPUT', 'a past or new check names its element', {
+    throw new PbError('E_INPUT', 'a past check names its element', {
       possibleCause:
         'this may be because the check names no element (the "Saved" Text was visible names one)',
     });
@@ -2934,7 +2933,7 @@ async function runTensedCheck(a: StepAction, ctx: RunCtx): Promise<void> {
         return compareStated(a.op ?? 'is', e.text, v ?? '', { adverb: a.compare });
       case 'contains':
         return e.text.includes(v ?? '');
-      // was "x", has become "x": what it showed, a field's value else its text.
+      // was "x": what it showed, a field's value else its text.
       case 'shows':
         return compareStated('is', e.value ?? e.text, v ?? '', { adverb: a.compare });
       default:
@@ -2942,21 +2941,14 @@ async function runTensedCheck(a: StepAction, ctx: RunCtx): Promise<void> {
     }
   };
   const entries = (await changesSince(page, since)).filter((e) => entryMatches(e, d, roles));
-  let holds: boolean;
-  if (a.tense === 'new')
-    holds = entries.some((e) =>
-      a.expect === 'visible' || a.expect === 'exists' ? e.kind === 'appear' : fits(e),
-    );
-  else {
-    holds = entries.some(fits);
-    // What holds now held a moment ago too.
-    if (!holds)
-      holds = await testPlan(
-        [{ ...a, tense: undefined, within: undefined, not: false, word: word('ensure') }],
-        ctx,
-        200,
-      );
-  }
+  // What holds now held a moment ago too.
+  let holds =
+    entries.some(fits) ||
+    (await testPlan(
+      [{ ...a, tense: undefined, within: undefined, not: false, word: word('ensure') }],
+      ctx,
+      200,
+    ));
   if (a.not) holds = !holds;
   if (!holds)
     throw new PbError(
@@ -4438,7 +4430,7 @@ export async function pb(
         () =>
           collecting.run(saved, async () => {
             watchStep(ti, sentence);
-            // "Since the last block" starts at the step before this one (past and new checks).
+            // "Since the last block" starts at the step before this one (past checks).
             noteBlockStart(ti);
             await recordChanges(ctx.page);
             await canvasTextHere(ctx.page);

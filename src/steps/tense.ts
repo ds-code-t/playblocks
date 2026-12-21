@@ -1,13 +1,10 @@
 // Tense on checks, as one option beside negation:
-//   present  is visible, is "x"                     (now, as before)
+//   present  is visible, is "x"                     (now)
 //   past     was visible, was "x"                   (at some moment since the last block; it may
 //                                                    still be so now)
-//   new      has appeared, has become "x"           (not so when the last block started, so at some
-//                                                    moment after: a second "Saved" toast, not the
-//                                                    old one still fading)
-// Negation combines with every tense: was not visible (at no moment since the last block), has not
-// appeared. The time window is a third option: "since the last block" by default; "in the last 5
-// seconds" reaches as far back as the change log keeps.
+// Negation combines with both: was not visible (at no moment since the last block). The time window
+// is a third option: "since the last block" by default; "in the last 5 seconds" reaches as far back
+// as the change log keeps.
 //
 // The change log: what appeared, changed or went away on a page, kept by the change feed's one
 // observer (src/watch/index.ts), so a check can ask about the past, even about a toast that showed
@@ -19,7 +16,7 @@ import { reaches } from '../registry/index.ts';
 import { sourceLevel } from '../snapshot/index.ts';
 import { reachOf } from '../settings/index.ts';
 
-export type Tense = 'past' | 'new';
+export type Tense = 'past';
 
 /** Keep the change log on a page (on the document it shows now, and on each one after it). */
 export async function recordChanges(page: Page | undefined): Promise<void> {

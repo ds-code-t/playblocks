@@ -1,4 +1,4 @@
-// Tense on checks: two tenses, is and was. `has appeared` and `has become` are gone.
+// Tense on checks: two tenses, is and was.
 // A flash is `was visible`. What is on the page now is `is visible`. Each is negatable, over the
 // last phrase or a window of its own (`in the last 10 seconds`).
 import { expect } from '@playwright/test';
