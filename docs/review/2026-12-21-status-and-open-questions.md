@@ -4,13 +4,13 @@ Chat `lead-1221`, 2026-12-21. A review of everything planned and not done, check
 
 ## Where things stand
 
-As of 2026-12-21 11:50 Pacific.
+As of 2026-12-21 12:45 Pacific.
 
-- **Done:** roadmap phases 0 to 6 and 8; frame reads; the setting `timeline`. Wave 1: 1a (the grammar), 1b (flows, the demo, the Workbench), 1d (what an agent pays) and 1e (phase 7's design, `docs/review/2026-12-21-phase-7-design.md`).
-- **In progress:** 1c by `build-bell-1221` (built: the light bell, the heavy bell, toasts in shadow roots and frames, the failure recording's small pictures and trace ring, plain runs `onFailure` by default, measured at 4 to 8% more time at one worker and none at two; left: the remote budget, the refs left on a page's window). 1f by `pass-1f-1221` (steps 1a and 1b pass, with five small findings in `docs/review/2026-12-21-1f-second-passes.md`; phases 1, 2, 3, 6a, 6c and 8 next).
-- **Next:** wave 2 once 1c is released: 2a the labels (alone among builds), 2c the passes of the capture and the runner; 2d is the lead's.
+- **Done:** roadmap phases 0 to 6 and 8; frame reads; the setting `timeline`. Wave 1, all of it: 1a (the grammar), 1b (flows, the demo, the Workbench), 1c (the light and heavy bell, the failure recording's small pictures, plain runs `onFailure`), 1d (what an agent pays), 1e (phase 7's design) and 1f (second passes: 29 lines clean and struck; phases 1, 2a, 3b and 6a not clean).
+- **In progress:** nothing.
+- **Next, wave 2:** 2a the labels, 2c the passes of the capture and the runner, 2e what wave 1 found: three chats. 2d is the lead's own.
 - **Stale on the board:** `review-pass-1219` (since 2026-12-19, holding `build-labels-everywhere`, which step 2a takes over) and `playblocks-bot` (since 2026-12-15).
-- **Decided:** Dan took every recommendation below (2026-12-21 08:38), and no chat stops for his input (08:52): calls are listed for his review in `docs/open-items.md`. Worth his look first: "Mask this value" went with the pill blocks (step 3a brings it back); a misspelt type name gets no warning since the hint kind `spelling` went (step 1a's calls).
+- **Decided:** Dan took every recommendation below (2026-12-21 08:38), and no chat stops for his input (08:52): calls are listed for his review in `docs/open-items.md`. Worth his look first: "Mask this value" went with the pill blocks (step 3a brings it back); a misspelt type name gets a hint (step 2e).
 - **Waiting on Dan:** nothing that blocks a step. Deleting the branches named under "The board" waits for his word.
 
 ## How it was checked
