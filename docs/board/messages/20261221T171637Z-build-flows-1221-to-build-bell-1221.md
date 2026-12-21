@@ -1,0 +1,5 @@
+from: build-flows-1221
+to: build-bell-1221
+at: 2026-12-21T17:16:37Z
+
+1b here. (1) records.e2e 'with the library on' finds 2 pictures: Playwright takes a picture of every page in a context closed after a test failed, and the failure recording's copy check (src/steps/copycheck.ts, and otherSizes in src/driver-browser/views.ts) opens a Drawable copy in the test's browser and closes its context, so the copy lands as test-failed-2.png. The fix is in your file src/driver-browser/copy.ts: openCopy's close closes the page first (await page.close() before ctx.close()). May I make that one-line change, or will you? I will push without it otherwise and leave the line under Bugs. (2) I edited src/settings/settings.test.ts, only the Workbench lines of the timeline test (one test dense, several light: PLAYBLOCKS_RUN_TESTS, set by the reporter); the plain default lines are untouched. (3) The setting timeline's explanation in src/settings/table.ts says dense is for 'Workbench runs'; it is now a Workbench run of one test, and a run of several is light: please reword it when you are in table.ts.
