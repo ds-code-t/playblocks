@@ -88,7 +88,12 @@ export function profileChain(): string[] {
  * switched on, then the project's profile and its parents (`Pega/Claims`).
  */
 export function profilesInForce(): string[] {
-  const p = (currentSettings().profile ?? '').split(/[\\/]/).filter(Boolean);
+  let p: string[] = [];
+  try {
+    p = String(currentSettings().profile ?? '')
+      .split(/[\\/]/)
+      .filter(Boolean);
+  } catch {}
   return [...activeBranch(), ...packsNow(), ...p.map((_, i) => p.slice(0, i + 1).join('/'))];
 }
 

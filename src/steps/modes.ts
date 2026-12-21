@@ -4,6 +4,7 @@
 // meaning of the mode word in front of it (`src/lexicon/definitions.ts`), so a project may add one.
 import type { Engine } from '../backbone/index.ts';
 import { definitionOf, FAILURE_WAYS, type IfItFails } from '../lexicon/index.ts';
+import { PbError } from '../registry/index.ts';
 import { profilesInForce } from './core.ts';
 
 export type { IfItFails };
@@ -13,20 +14,30 @@ export function failureOf(word: string): IfItFails | undefined {
   return definitionOf('mode', word, { profiles: profilesInForce() })?.def.ifItFails;
 }
 
-/** The mode word that says a way of failing: the first of the grammar's mode words whose meaning it is. */
-export function modeWordFor(how: IfItFails, engine: Engine): string {
-  const w = engine.defs.words.find((x) => x.kind === 'mode' && failureOf(x.key) === how);
-  if (!w) throw new Error(`no mode word in force says "${FAILURE_WAYS[how]}"`);
-  return w.key;
+/** The first of the grammar's mode words whose meaning is a way of failing, when one is. */
+function wordFor(how: IfItFails, engine: Engine): string | undefined {
+  return engine.defs.words.find((x) => x.kind === 'mode' && failureOf(x.key) === how)?.key;
 }
 
-/** Each way a step's failure can count, with the mode word that says it and the editor's words for it. */
+/** The mode word that says a way of failing: the first of the grammar's mode words whose meaning it is. */
+export function modeWordFor(how: IfItFails, engine: Engine): string {
+  const w = wordFor(how, engine);
+  if (!w)
+    throw new PbError('E_CONFIG', `no mode word in force says "${FAILURE_WAYS[how]}"`, {
+      possibleCause: `this may be because a profile gave every mode word that said it another meaning ("mode:<word>": { "ifItFails": "${how}" } gives one back)`,
+    });
+  return w;
+}
+
+/**
+ * Each way a step's failure can count that a mode word in force says, with that word and the
+ * editor's words for it.
+ */
 export function failureWays(engine: Engine): { mode: IfItFails; word: string; words: string }[] {
-  return (Object.keys(FAILURE_WAYS) as IfItFails[]).map((mode) => ({
-    mode,
-    word: modeWordFor(mode, engine),
-    words: FAILURE_WAYS[mode],
-  }));
+  return (Object.keys(FAILURE_WAYS) as IfItFails[]).flatMap((mode) => {
+    const word = wordFor(mode, engine);
+    return word ? [{ mode, word, words: FAILURE_WAYS[mode] }] : [];
+  });
 }
 
 /**
