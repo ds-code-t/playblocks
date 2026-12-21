@@ -1,3 +1,3 @@
 chat: build-3a-1221
-since: 2026-12-21T22:58:45Z
-touches: HELD BY THE CHAT WHOSE start WENT THROUGH AT 22:57:35Z (a second chat under this name takes the next free step under a name of its own). src/backbone/definitions.ts (the word kinds' colour role only), src/workbench/site/sentence.js and sentence blocks' part of style.css and roles.css, src/workbench/tables.ts, scripts/check-page-words.ts, their tests; docs/plan.md and docs/open-items.md (3a's lines)
+since: 2026-12-21T23:04:15Z
+touches: src/backbone/definitions.ts (KIND_LABELS only: each word kind's colour role in place of its block), src/registry/definitions.ts (that part of KindDef), src/steps/kinds.ts (the same for types, value types, states, icons), src/workbench/tables.ts, src/workbench/structures.ts (a role on the step row), src/workbench/site (sentence.js, roles.js, roles.css, pills.js, the step blocks' part of style.css, look.js's head comment, profiles.js's leaf), scripts/check-page-words.ts (COLOURS_TO_MOVE), their tests; docs/plan.md and docs/open-items.md (3a's lines)
