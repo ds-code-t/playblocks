@@ -41,6 +41,7 @@ export {
   durationOf,
   Evaluator,
   everyNth,
+  foundNothing,
   ORDER_WORDS,
   orderHolds,
   pickPosition,

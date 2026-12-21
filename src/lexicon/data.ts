@@ -106,12 +106,15 @@ const inside = (n: DataNode, o: DataNode): boolean => {
   return false;
 };
 
+/** Every hook of an adapter named, given or not: one that wraps another cannot leave one out unseen. */
+type EveryHook<A> = { [K in keyof Required<A>]: A[K] };
+
 /**
  * An adapter that also answers data elements: a DataNode is read, compared and related here; every
  * other node goes to the inner adapter. `find` for a data type needs a root (`within`), which the
  * evaluator takes from an `in` or `of` value.
  */
-export function withData<N>(inner: Adapter<N>): Adapter<N | DataNode> {
+export function withData<N>(inner: Adapter<N>): EveryHook<Adapter<N | DataNode>> {
   const isData = (n: unknown): n is DataNode => n instanceof DataNode;
   return {
     async find(type, opts) {
@@ -176,7 +179,8 @@ export function withData<N>(inner: Adapter<N>): Adapter<N | DataNode> {
       if (isData(n)) return !(n.value === undefined || n.value === null || n.value === '');
       return inner.hasValue ? inner.hasValue(n) : (await inner.text(n)) !== '';
     },
-    ...(inner.value ? { value: inner.value.bind(inner) } : {}),
-    ...(inner.it ? { it: inner.it.bind(inner) as Adapter<N | DataNode>['it'] } : {}),
+    value: inner.value?.bind(inner),
+    holdsReference: inner.holdsReference?.bind(inner),
+    it: inner.it?.bind(inner),
   };
 }

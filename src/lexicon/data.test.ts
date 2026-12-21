@@ -59,3 +59,42 @@ test('data turns into its value where text is expected', () => {
   assert.equal(dataText([1, [2, 3]]), '1\n2\n3');
   assert.equal(dataText(null), '');
 });
+
+test('a double-quoted reference beside data elements is filled: every hook of the adapter is handed on', async () => {
+  const saved: Record<string, unknown> = {
+    '{{total}}': '$12.50',
+    '{{day}}': '2026-12-31',
+    '{{gone}}': undefined,
+  };
+  const inner: Adapter<never> = {
+    ...none,
+    value: (v) => saved[v.quote === 'template' ? `{{${v.text}}}` : v.text],
+    holdsReference: (t) => t.includes('{{'),
+  };
+  const on = new Evaluator(withData(inner));
+  const holds = async (s: string) => {
+    const c = parseCheck(s, P);
+    return (await on.check(c.subject, c.claim)).pass;
+  };
+  assert.equal(await holds('"$12.50" money is "{{total}}"'), true);
+  assert.equal(await holds('"$12.51" money is "{{total}}"'), false);
+  assert.equal(await holds('"{{day}}" date is greater than "2026-12-30" date'), true);
+  assert.equal(
+    await holds('"a {{day}}" contains none of ("{{day}}" and "b")'),
+    true,
+    'its own text, no value',
+  );
+  assert.deepEqual(await on.set(parseQuery('"{{total}}" number', P).query), [{ value: 12.5 }]);
+  // A comparing word held against a reference that finds nothing is refused, naming the reference:
+  // every text contains an empty one.
+  for (const said of ['"{{gone}}"', '{{gone}}', '("{{gone}}" and "b")', '"{{gone}}" text'])
+    await assert.rejects(
+      holds(`"$12.50" contains ${said}`),
+      (e: { code?: string; message: string }) =>
+        e.code === 'E_TEMPLATE' &&
+        /"contains" needs a value, and .*\{\{gone\}\}"? found nothing/.test(e.message),
+      said,
+    );
+  // As the thing asked about, nothing found is empty.
+  assert.equal(await holds('"{{gone}}" is empty'), true);
+});

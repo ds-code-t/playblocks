@@ -9,6 +9,7 @@ import {
   DataNode,
   DEFAULT_MODIFIER,
   Evaluator,
+  foundNothing,
   type Value,
   withData,
 } from '../lexicon/index.ts';
@@ -17,7 +18,7 @@ import { PbError } from '../registry/index.ts';
 import { parseQuery } from '../select/index.ts';
 import { currentSettings } from '../settings/index.ts';
 import { byIdFrom, type Query, query, type Snapshot, type SNode, thingQuery } from '../snapshot/index.ts';
-import { hasReference, lazyValue, resolve } from '../template/index.ts';
+import { hasReference, isReference, lazyValue, resolve } from '../template/index.ts';
 import { profilesInForce } from './core.ts';
 import type { DriverHost, Finder } from './finder.ts';
 import { said, type StepAction } from './grammar.ts';
@@ -42,14 +43,12 @@ interface PageDeps {
  * nothing, gives no value; text with several references is filled.
  */
 function lexValue(v: Value): unknown {
-  // A string holding a reference ("{{orders}}"): the string form, resolved when reached.
+  // A string that is one reference ("{{orders}}") is its value, resolved when reached; one among other
+  // words ("Order {{id}}"), or several, is the text with each filled where it stands.
   if (v.quote === 'double' && hasReference(v.text)) {
-    try {
-      const f = lazyValue(`"${v.text}"`).get();
-      return f.missing ? undefined : f.value;
-    } catch {
-      return resolve(v.text);
-    }
+    if (!isReference(v.text)) return resolve(v.text);
+    const f = lazyValue(`"${v.text.trim()}"`).get();
+    return f.missing ? undefined : f.value;
   }
   if (v.quote !== 'template' && v.quote !== 'slot') return v.text;
   const written =
@@ -133,11 +132,15 @@ function pageAdapter(deps: PageDeps): Adapter<PageNode> {
               : how === 'ends with'
                 ? `[\\s\\S]*(?:${re})`
                 : `[\\s\\S]*(?:${re})[\\s\\S]*`;
+      const words = name && anchored === undefined ? lexValue(name) : undefined;
+      // Every name holds an empty one: a reference that finds nothing names no element.
+      if (name && anchored === undefined && words === undefined)
+        throw foundNothing(name, `the name of the ${typed ?? 'element'}`);
       const d: Description = {
         ...(typed ? { category: typed } : {}),
         // A name no type has goes through Custom *.
         ...(typed && !getCategory(typed) && customCategory(typed) ? { custom: true } : {}),
-        ...(anchored !== undefined ? { text: anchored } : name ? { text: String(lexValue(name) ?? '') } : {}),
+        ...(anchored !== undefined ? { text: anchored } : name ? { text: String(words ?? '') } : {}),
         ...(loose ? { byName: true } : {}),
         ...(match ? { match } : {}),
         // Its comparing adverb (`that loosely equals "save"`) is the finder's own name match in that way.

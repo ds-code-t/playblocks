@@ -64,7 +64,7 @@ export interface Adapter<N> {
    * one. Without this, an element has a value when its text is not empty.
    */
   hasValue?(n: N): Promise<boolean>;
-  /** A value as the run sees it ({{x}} resolved lazily, when reached): the data side's hook. */
+  /** A value as the run sees it ({{x}} resolved lazily, when reached; undefined when it finds nothing). */
   value?(v: Value): unknown;
   /** True when a double-quoted text holds a reference, which `value` fills (the lexicon reads none). */
   holdsReference?(text: string): boolean;
@@ -114,7 +114,20 @@ interface Fixed<N> {
 
 const norm = (s: string) => s.replace(/[\s ]+/g, ' ').trim();
 
-function plainValue<N>(v: Value, a: Adapter<N>): unknown {
+/** The refusal where `what` needs a value and the written one finds nothing, naming it as written. */
+export function foundNothing(v: Value, what: string): PbError {
+  const written =
+    v.quote === 'template' ? `{{${v.text}}}` : v.quote === 'slot' ? `'${v.text}'` : `"${v.text}"`;
+  return new PbError('E_TEMPLATE', `${what} needs a value, and ${written} found nothing`, {
+    possibleCause: 'this may be because nothing saved that value before this step, and it has no default',
+  });
+}
+
+/**
+ * What a written value is, read as its types. `against` is the comparing word it is held against: a
+ * reference that finds nothing is refused there, since every text contains an empty one.
+ */
+function plainValue<N>(v: Value, a: Adapter<N>, against?: string): unknown {
   // A pattern is a RegExp, compared by is (whole), contains, starts with, ends with.
   if (v.quote === 'regex') return new RegExp(v.text);
   let x: unknown =
@@ -126,6 +139,7 @@ function plainValue<N>(v: Value, a: Adapter<N>): unknown {
         ? a.value?.(v)
         : v.text;
   if (v.quote === 'template' && a.value === undefined) x = undefined;
+  if (x === undefined && against !== undefined) throw foundNothing(v, `"${against}"`);
   for (const t of v.via ?? []) x = convert(x, t);
   return v.vtype ? convert(x, v.vtype) : x;
 }
@@ -753,8 +767,19 @@ export class Evaluator<N> {
     return items.map((x) =>
       x.kind === 'value' && x.quote === 'kind'
         ? holdsKind(word, have, x.text)
-        : x.kind === 'value' && compareValues(word, have, plainValue(x, this.a), how),
+        : x.kind === 'value' && compareValues(word, have, plainValue(x, this.a, word), how),
     );
+  }
+
+  /** What a comparing word is held against: the values its object gives, a written one never nothing. */
+  async wants(word: string, object: Operand | Fixed<N>, scope?: N): Promise<unknown[]> {
+    if (object.kind === 'value') return [plainValue(object, this.a, word)];
+    if (object.kind === 'list') {
+      const out: unknown[] = [];
+      for (const x of object.items) out.push(...(await this.wants(word, x, scope)));
+      return out;
+    }
+    return (await this.set(object, scope)).map((x) => ('value' in x ? x.value : undefined));
   }
 
   /** The number a count names: written, or a template filled in now. */
@@ -808,8 +833,8 @@ export class Evaluator<N> {
     }
     const have = await this.read({ node: n }, f.attr !== undefined ? `attribute:${f.attr}` : f.part, type);
     const how = this.compareOpts(f.object, type);
-    for (const w of await this.set(f.object, scope))
-      res.push(compareValues(f.word ?? 'equals', have, 'value' in w ? w.value : undefined, how));
+    const word = f.word ?? 'equals';
+    for (const w of await this.wants(word, f.object, scope)) res.push(compareValues(word, have, w, how));
     return this.listHolds(f.object, res);
   }
 
@@ -880,12 +905,11 @@ export class Evaluator<N> {
       );
     }
     if (object.kind === 'value' || object.kind === 'list' || object.kind === 'of') {
-      const wants = (await this.set(object as Operand, scope)).map((x) =>
-        'value' in x ? x.value : undefined,
-      );
+      const by = word === 'with' ? 'contains' : word;
+      const wants = await this.wants(by, object, scope);
       const have = await this.a.text(n);
       const how = this.compareOpts(object, type);
-      const res = wants.map((w) => compareValues(word === 'with' ? 'contains' : word, have, w, how));
+      const res = wants.map((w) => compareValues(by, have, w, how));
       return this.listHolds(object, res);
     }
     if (word === 'with' || word === 'contains') {
@@ -984,10 +1008,13 @@ export class Evaluator<N> {
             this.kindResults(c.is ? 'is' : c.word, it.value, c.object, this.compareOpts(c.object, type)),
           );
         } else {
-          const wants = (await this.set(c.object, scope)).map((x) => ('value' in x ? x.value : undefined));
+          const by = c.is ? 'is' : c.word;
           const how = this.compareOpts(c.object, type);
-          const res = wants.map((w) => compareValues(c.is ? 'is' : c.word, it.value, w, how));
-          r = this.listHolds(c.object, res);
+          const wants = await this.wants(by, c.object, scope);
+          r = this.listHolds(
+            c.object,
+            wants.map((w) => compareValues(by, it.value, w, how)),
+          );
         }
         break;
     }

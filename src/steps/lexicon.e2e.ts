@@ -456,3 +456,51 @@ test('values compared by their kind on a page: about, units, a margin, colours, 
   await ok('save the 4th Cell hex as "h"');
   assert.equal(data.get('h'), '#fe0100');
 });
+
+test('a double-quoted reference on a page: filled in a check, a filter and a save, read as its type', async (t) => {
+  const { browser, page } = await open();
+  t.after(() => browser.close());
+  await page.setContent(`<table>
+  <tr><td>$12.50</td><td>2026-03-01</td><td><button onclick="log('one')">Open</button></td></tr>
+  <tr><td>$7.00</td><td>2026-05-01</td><td><button onclick="log('two')">Open</button></td></tr>
+</table>
+<label>Name <input value="Ada"></label>
+<div id="log"></div>
+<script>function log(x) { document.getElementById('log').textContent += x + ';'; }</script>`);
+  const ok = (s: string) => runSentence(page, s, { timeout: 300 });
+  const fails = (s: string, why: RegExp) => assert.rejects(runSentence(page, s, { timeout: 300 }), why, s);
+  data.set('total', '$12.50');
+  data.set('sign', '$');
+  data.set('limit', '2026-04-01');
+  data.set('who', 'Ada');
+  // Read as the type the other side names, or its own.
+  await ok('ensure the 1st Cell money is "{{total}}"');
+  await fails('ensure the 4th Cell money is "{{total}}"', /holds for 0 of 1/);
+  await ok('ensure the 2nd Cell date is less than "{{limit}}" date');
+  await fails('ensure the 5th Cell date is less than "{{limit}}" date', /holds for 0 of 1/);
+  await ok('ensure "{{total}}" money is greater than "$10"');
+  // With no type: in a claim, a filter and a list.
+  await ok('ensure exactly 1 Cell equaling "{{total}}" is visible');
+  await fails('ensure the "Name" Textbox contains none of ("{{who}}" and "Bo")', /holds for 0 of 1/);
+  // The words round a reference are kept.
+  await ok('ensure some Cells contain "{{sign}}7.00"');
+  await fails('ensure some Cells contain "{{sign}}99"', /holds for 0 of 6/);
+  // A save keeps what the reference gives, in its type.
+  await ok('save "{{limit}}" date as "s1"');
+  assert.equal(data.get('s1'), '2026-04-01');
+  await ok('save "{{total}}" number as "s2"');
+  assert.equal(data.get('s2'), 12.5);
+  // One that finds nothing is refused by name, never taken as an empty text that everything contains.
+  for (const gone of ['"{{gone}}"', '{{gone}}']) {
+    await fails(`ensure some Cells contain ${gone}`, /needs a value, and .*gone.* found nothing/);
+    await fails(`click the Button in the Row with a Cell containing ${gone}`, /gone.* found nothing/);
+    await fails(`click the Button with an identifier containing ${gone}`, /gone.* found nothing/);
+    await fails(
+      `ensure every Button with an identifier containing ${gone} is visible`,
+      /the name of the Button needs a value, and .*gone.* found nothing/,
+    );
+  }
+  assert.equal(await logOf(page), '');
+  await ok('click the Button in the Row with a Cell containing "{{sign}}7.00"');
+  assert.equal(await logOf(page), 'two;');
+});
