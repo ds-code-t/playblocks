@@ -3,7 +3,7 @@
 status: active
 purpose: Take the 6b design step of docs/plan.md: the design page for saving and flows
 started: 2026-12-21T22:58:20Z
-last seen: 2026-12-21T23:10:29Z
+last seen: 2026-12-21T23:13:12Z
 inbox mark: 2026-12-21T23:02:32Z
 
 ## Log
@@ -11,3 +11,4 @@ inbox mark: 2026-12-21T23:02:32Z
 - 2026-12-21T22:58:40Z claimed step-6b-design
 - 2026-12-21T23:02:15Z reading done: scopes, flows, saves, run store, ledger; probing today's behaviour in real runs next
 - 2026-12-21T23:09:57Z candidate wordings proved in a scratch copy (to the ledger, in isolation, passing inputs by name, was saved in the last 1 hour); next the runner's side of each, then the page
+- 2026-12-21T23:13:12Z probes and grammar proofs done; writing docs/review/2026-12-21-6b-design.md
