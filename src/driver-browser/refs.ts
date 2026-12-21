@@ -102,6 +102,17 @@ export const refFor = (prefix: string, backend: number): string => `${prefix}n${
  */
 export const framePrefix = (process: string, owner: number): string => `${process}f${owner}`;
 
+/**
+ * The backend id of the <iframe> whose document a ref's element is in, in the process that numbers
+ * them; undefined for an element of the process's own document.
+ */
+export function iframeOf(ref: string, outOfProcess: Map<string, Frame>): number | undefined {
+  const owners = [...ref.matchAll(/f(\d+)/g)];
+  if (owners.length && outOfProcess.has(owners[0][0])) owners.shift();
+  const last = owners.at(-1);
+  return last ? Number(last[1]) : undefined;
+}
+
 /** The backend node id a DOMSnapshot capture's ref is made from. */
 export function backendOf(ref: string): number | undefined {
   const m = /^(?:f\d+)*n(\d+)$/.exec(ref);

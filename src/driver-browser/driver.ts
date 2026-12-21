@@ -13,10 +13,11 @@ import {
 } from '../driver/index.ts';
 import { mayRun, PbError, type Reach } from '../registry/index.ts';
 import { exposeClosedRoots } from './closed.ts';
-import { backendOf, documentOf, framePrefix, processOf, publishRefs, refOf } from './refs.ts';
+import { backendOf, documentOf, framePrefix, iframeOf, processOf, publishRefs, refOf } from './refs.ts';
+import { handOver } from './held.ts';
 import { type Image, decodePng } from '../select/index.ts';
 import { type DrawnParts, drawnPartsOf } from './frame.ts';
-import { kept, outside, screenScale } from './session.ts';
+import { outside, screenScale } from './session.ts';
 import { shot } from './shot.ts';
 import { giveGesture } from './gesture.ts';
 import {
@@ -68,15 +69,14 @@ interface BaseChoice {
 }
 
 const REFS = 'playblocks.refs';
-/** The DevTools work on each page's kept session under way (a read, a ref resolved): the next waits. */
+/** The read of each page on its kept session under way: the next waits. */
 const busy = new WeakMap<Page, Promise<void>>();
 /** A read that never ends (a page holding a dialog open answers nothing) holds the next this long at most. */
 const WAIT_MS = 10_000;
 
 /**
- * Run DevTools work on a page's kept session alone: a read switches the DOM agent on and off, so a
- * second read or a ref resolved at the same time (the bell's read while a step acts) would lose its
- * nodes.
+ * Read a page on its kept session alone: a read switches the DOM agent on and off, so a second read
+ * at the same time (the bell's while a step reads) would lose its nodes.
  */
 async function alone<T>(page: Page, fn: () => Promise<T>): Promise<T> {
   const before = busy.get(page) ?? Promise.resolve();
@@ -625,14 +625,14 @@ export class BrowserDriver implements Driver {
   /** The live element for a ref from the latest snapshot. */
   async handle(ref: string): Promise<ElementHandle<Element>> {
     if (this.#refs) {
-      return alone(this.page, async () => this.#handleByBackend(ref, await this.#liveRefs()));
+      const { frame, selector } = await this.#handed(ref);
+      const el = await frame.$(selector);
+      if (!el) throw gone(ref);
+      return el as ElementHandle<Element>;
     }
     const m = /^(f\d+)?n\d+$/.exec(ref);
     const frame = this.#frames.get(m?.[1] ?? '');
-    if (!m || !frame)
-      throw new PbError('E_STALE_REF', `unknown ref "${ref}"`, {
-        possibleCause: 'the ref may be from an earlier snapshot (a new snapshot gives current refs)',
-      });
+    if (!m || !frame) throw unknownRef(ref);
     const h = await frame
       .evaluateHandle(
         ([r, key]) => {
@@ -643,70 +643,56 @@ export class BrowserDriver implements Driver {
       )
       .catch(() => null);
     const el = h?.asElement();
-    if (!el)
-      throw new PbError('E_STALE_REF', `element ${ref} is gone`, {
-        possibleCause: 'the page may have changed since the snapshot (a new snapshot gives current refs)',
-      });
+    if (!el) throw gone(ref);
     return el as ElementHandle<Element>;
   }
 
   /**
-   * The live element for a ref of a DOMSnapshot capture: DevTools resolves the backend id the ref is
-   * made from, in the session of its process; the element is held in its own window's ref map (as
-   * the walker holds them), and read back from whichever frame of that process has it. Only when an
+   * Run a selector chained on the live element of a ref: how many elements it gives, and the frame
+   * the element is in. In one question to the page after a DOMSnapshot capture.
+   */
+  async chain(ref: string, selector: string): Promise<{ frame: Frame; count: number }> {
+    if (this.#refs) {
+      const { frame, selector: held } = await this.#handed(ref);
+      const count = await frame
+        .locator(`${held} >> ${selector}`)
+        .count()
+        .catch((e: Error) => {
+          throw gone(ref, e.message.split('\n')[0]);
+        });
+      return { frame, count };
+    }
+    const h = await this.handle(ref);
+    try {
+      const frame = await h.ownerFrame();
+      return { frame: frame ?? this.page.mainFrame(), count: frame ? (await h.$$(selector)).length : 0 };
+    } finally {
+      await h.dispose().catch(() => {});
+    }
+  }
+
+  /**
+   * The live element of a ref of a DOMSnapshot capture, handed to Playwright from outside the page
+   * (`held.ts`) by the backend id the ref is made from, in the session of its process. Only when an
    * action needs it.
    */
-  async #handleByBackend(ref: string, refs: Set<string>): Promise<ElementHandle<Element>> {
+  async #handed(ref: string): Promise<{ frame: Frame; selector: string }> {
+    const refs = await this.#liveRefs();
     const id = backendOf(ref);
     if (!refs.size && this.#refs?.has(ref))
       throw new PbError('E_STALE_REF', `ref "${ref}" is from another document than the one the page shows`, {
         possibleCause:
           'the page may have gone to another page since the snapshot (a new snapshot gives current refs)',
       });
-    if (id === undefined || !refs.has(ref))
-      throw new PbError('E_STALE_REF', `unknown ref "${ref}"`, {
-        possibleCause: 'the ref may be from an earlier snapshot (a new snapshot gives current refs)',
-      });
-    const main = this.page.mainFrame();
-    const own = processOf(ref, this.#frames, main);
-    const cdp = await kept(own === main ? this.page : own, 'acting by ref');
-    try {
-      const { object } = await cdp.send('DOM.resolveNode', { backendNodeId: id });
-      if (!object.objectId) throw new Error('gone');
-      await cdp.send('Runtime.callFunctionOn', {
-        objectId: object.objectId,
-        functionDeclaration: `function (ref, key) {
-          const w = this.ownerDocument.defaultView;
-          const k = Symbol.for(key);
-          if (!w[k]) Object.defineProperty(w, k, { value: { byRef: new Map(), byEl: new WeakMap() }, configurable: true });
-          w[k].byRef.set(ref, this);
-          w[k].byEl.set(this, ref);
-        }`,
-        arguments: [{ value: ref }, { value: REFS }],
-      });
-    } catch {
-      throw new PbError('E_STALE_REF', `element ${ref} is gone`, {
-        possibleCause: 'the page may have changed since the snapshot (a new snapshot gives current refs)',
-      });
-    }
-    // The frames of its process: its own frame and the frames inside it.
-    const inside = (f: Frame | null): boolean => !!f && (f === own || inside(f.parentFrame()));
-    for (const frame of this.page.frames().filter(inside)) {
-      const h = await frame
-        .evaluateHandle(
-          ([r, key]) => {
-            const el = (window as any)[Symbol.for(key)]?.byRef.get(r) as Element | undefined;
-            return el?.isConnected ? el : null;
-          },
-          [ref, REFS] as const,
-        )
-        .catch(() => null);
-      const el = h?.asElement();
-      if (el) return el as ElementHandle<Element>;
-    }
-    throw new PbError('E_STALE_REF', `element ${ref} is gone`, {
-      possibleCause: 'the page may have changed since the snapshot (a new snapshot gives current refs)',
+    if (id === undefined || !refs.has(ref)) throw unknownRef(ref);
+    const own = processOf(ref, this.#frames, this.page.mainFrame());
+    let why: string | undefined;
+    const at = await handOver(this.page, own, id, iframeOf(ref, this.#frames)).catch((e: Error) => {
+      why = e.message.split('\n')[0];
+      return undefined;
     });
+    if (!at) throw gone(ref, why);
+    return at;
   }
 
   /**
@@ -823,6 +809,17 @@ export class BrowserDriver implements Driver {
     await this.page.close();
   }
 }
+
+const unknownRef = (ref: string) =>
+  new PbError('E_STALE_REF', `unknown ref "${ref}"`, {
+    possibleCause: 'the ref may be from an earlier snapshot (a new snapshot gives current refs)',
+  });
+
+/** A ref whose element is not in the page any more, with the reason given where there is one. */
+const gone = (ref: string, why?: string) =>
+  new PbError('E_STALE_REF', `element ${ref} is gone`, {
+    possibleCause: `the page may have changed since the snapshot (a new snapshot gives current refs)${why ? `; the browser said: ${why}` : ''}`,
+  });
 
 const escAttr = (v: string) => v.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
 

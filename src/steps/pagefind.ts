@@ -4,7 +4,7 @@
 // there, else the trusted list in its order. Nothing is written into the page. An element only the
 // frame reaches (inside a closed shadow root, or text drawn on a canvas) is a stand-in that acts at
 // the element (`closedfind.ts`).
-import type { ElementHandle, Frame, Locator, Page } from '@playwright/test';
+import type { Frame, Locator, Page } from '@playwright/test';
 import type { BrowserDriver } from '../driver-browser/index.ts';
 import { PbError } from '../registry/index.ts';
 import { currentSettings } from '../settings/index.ts';
@@ -70,14 +70,6 @@ function pinSetter(id: string): string {
   return `pb=${JSON.stringify({ pinSet: id, cfg: { order: trustedKeys(IDENTITY_KEYS), groupMax: lim.rows, spotMax: lim.spots } })}`;
 }
 
-/** An element held by a pin in its own frame (the identity check gives it back), or undefined where it cannot be. */
-async function pinOf(h: ElementHandle): Promise<Locator | undefined> {
-  const id = `p${++pinSeq}`;
-  const set = await h.$$(pinSetter(id)).catch(() => []);
-  const frame = await h.ownerFrame().catch(() => null);
-  return set.length && frame ? frame.locator(`pb=${JSON.stringify({ pin: id })}`) : undefined;
-}
-
 const PIN_RE = /pb=\{"pin":"(p\d+)"\}/;
 
 /** The held node behind a locator made here, or undefined for any other. */
@@ -96,26 +88,22 @@ export const isHeld = (l: Locator): boolean => !!heldOf(l);
 export async function hold(page: Page, snap: Snapshot, driver: BrowserDriver, n: SNode): Promise<Locator> {
   const standIn = await standInFor(page, driver, n);
   if (standIn) return standIn;
-  const handle = await driver.handle(n.ref);
-  try {
-    const loc = await pinOf(handle);
-    if (!loc)
-      throw new PbError('E_STALE_REF', `${n.ref} is gone`, {
-        possibleCause: 'the page may have changed since it was found (it is found again on the next step)',
-      });
-    const id = PIN_RE.exec(String(loc))![1];
-    HELD.set(id, {
-      page,
-      frame: (await handle.ownerFrame()) ?? page.mainFrame(),
-      ref: n.ref,
-      id: identityOf(snap, n.ref, { ...trusted(), live: driver.liveOf?.()?.(n.ref) }),
+  // The pin is set on the element itself, in its own frame; the identity check gives it back.
+  const id = `p${++pinSeq}`;
+  const { frame, count } = await driver.chain(n.ref, pinSetter(id));
+  if (!count)
+    throw new PbError('E_STALE_REF', `${n.ref} is gone`, {
+      possibleCause: 'the page may have changed since it was found (it is found again on the next step)',
     });
-    // Held pins are kept for a run's worth of steps, not for ever.
-    if (HELD.size > 5000) HELD.delete(HELD.keys().next().value!);
-    return loc;
-  } finally {
-    await handle.dispose().catch(() => {});
-  }
+  HELD.set(id, {
+    page,
+    frame,
+    ref: n.ref,
+    id: identityOf(snap, n.ref, { ...trusted(), live: driver.liveOf?.()?.(n.ref) }),
+  });
+  // Held pins are kept for a run's worth of steps, not for ever.
+  if (HELD.size > 5000) HELD.delete(HELD.keys().next().value!);
+  return frame.locator(`pb=${JSON.stringify({ pin: id })}`);
 }
 
 /**
