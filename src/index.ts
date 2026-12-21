@@ -34,7 +34,7 @@ export {
   generate,
 } from './data/index.ts';
 export { type Category, registerCategory } from './element-types/index.ts';
-// What the grammar's words mean: comparison modifiers, comparison words, quantifiers and acting
+// What the grammar's words mean: comparison modifiers, comparison words, quantifiers and mode
 // words, overridable by type, variant and profile. A project's own words go in its grammar.json.
 export { defineDefinition, resetDefinition } from './lexicon/index.ts';
 // Keys by system: a project's own shortcuts, made like the built-in ones.

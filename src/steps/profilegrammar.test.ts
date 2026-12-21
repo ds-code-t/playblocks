@@ -83,9 +83,9 @@ test('a meaning set in a profile applies where it is in force; a bad one is refu
         '--action',
         'meaning',
         '--key',
-        'acting:verify',
+        'mode:verify',
         '--value',
-        '{"soft":false}',
+        '{"ifItFails":"stop"}',
       )
     ).ok,
   );
@@ -103,32 +103,36 @@ test('a meaning set in a profile applies where it is in force; a bad one is refu
       )
     ).ok,
   );
-  assert.deepEqual(definitionOf('acting', 'verify', { profiles: ['Pega', 'Pega/Claims'] })?.def, {
-    soft: false,
+  assert.deepEqual(definitionOf('mode', 'verify', { profiles: ['Pega', 'Pega/Claims'] })?.def, {
+    ifItFails: 'stop',
   });
-  assert.deepEqual(definitionOf('acting', 'verify', { profiles: ['Pega'] })?.def, { soft: true });
+  assert.deepEqual(definitionOf('mode', 'verify', { profiles: ['Pega'] })?.def, { ifItFails: 'soft' });
   const any = definitionOf('quantifier', 'any', { profiles: ['Pega/Claims'] })!.def;
   assert.equal(any.check!(1, 3), false);
   assert.equal(any.check!(2, 3), true);
-  for (const bad of ['{"soft":"no"}', '{"like":"nothing-like-it"}', '{"soft":true,"like":"verify"}']) {
+  for (const bad of [
+    '{"ifItFails":"no"}',
+    '{"like":"nothing-like-it"}',
+    '{"ifItFails":"soft","like":"verify"}',
+  ]) {
     const e = await run(
       'profile.grammar',
       'Pega/Claims',
       '--action',
       'meaning',
       '--key',
-      'acting:ensure',
+      'mode:ensure',
       '--value',
       bad,
     );
     assert.equal(e.ok, false, bad);
   }
-  assert.equal(definitionOf('acting', 'ensure', { profiles: ['Pega/Claims'] })?.from, 'PlayBlocks');
+  assert.equal(definitionOf('mode', 'ensure', { profiles: ['Pega/Claims'] })?.from, 'PlayBlocks');
   // Dropped, the inherited meaning comes back.
-  assert.ok((await run('profile.grammar', 'Pega/Claims', '--action', 'drop', '--key', 'acting:verify')).ok);
+  assert.ok((await run('profile.grammar', 'Pega/Claims', '--action', 'drop', '--key', 'mode:verify')).ok);
   stepEngine(dir, ['default', 'Pega', 'Pega/Claims']);
-  assert.deepEqual(definitionOf('acting', 'verify', { profiles: ['Pega', 'Pega/Claims'] })?.def, {
-    soft: true,
+  assert.deepEqual(definitionOf('mode', 'verify', { profiles: ['Pega', 'Pega/Claims'] })?.def, {
+    ifItFails: 'soft',
   });
 });
 

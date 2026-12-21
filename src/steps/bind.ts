@@ -19,6 +19,21 @@ import {
   wordsTagged,
 } from '../backbone/index.ts';
 import { failureOf } from './modes.ts';
+
+/**
+ * What the failure of a step does, by the meaning of the mode word in front of it (`verify`: keep
+ * going, marked failed): nothing when it stops the test, as with no mode word. A mode word with no
+ * meaning is refused when the line is read, as a verb with none is.
+ */
+function failureBy(mode: string | undefined, c: BindCtx): 'soft' | 'ignore' | undefined {
+  if (mode === undefined) return undefined;
+  const how = failureOf(mode);
+  if (!how)
+    throw new PbError('E_INPUT', `cannot read "${c.line}": \`${mode}\` has no meaning in this profile`, {
+      possibleCause: `this may be because a mode word says what a step's failure does in its meaning ("mode:${mode}": { "ifItFails": "soft" }, or stop or ignore)`,
+    });
+  return how === 'stop' ? undefined : how;
+}
 import { modifierOf } from './adverbs.ts';
 import type { Description } from '../element-types/index.ts';
 import { getCategory, categoryWord, stateAskedOf } from '../element-types/index.ts';
@@ -977,7 +992,13 @@ function assertOf(check: N | Reading, mode: string | undefined, c: BindCtx, acto
 
 function assertOf0(check: N | Reading, mode: string | undefined, c: BindCtx): StepAction {
   const r = check as N;
-  const base: StepAction = { word: word(mode === 'verify' ? 'verify' : 'ensure') };
+  // The check's own word is the grammar's (`verify`, else `ensure`); how its failure counts is its
+  // mode word's meaning.
+  const soft = failureBy(mode, c) === 'soft';
+  const base: StepAction = {
+    word: word(mode === 'verify' ? 'verify' : 'ensure'),
+    ...(soft ? { ifItFails: 'soft' as const } : {}),
+  };
   if (idOf(r) === 'check.bare') {
     const subject = operand(r.subject as Reading, c);
     // A value on its own is judged by its truth (the false-values rule).
@@ -2005,7 +2026,7 @@ function bindStep(n: N, c: BindCtx): Built {
         acts[k] = { word: word('get'), get: { items: [{ match: q.extra.text }], from } };
     }
     for (const a of acts) a.reading ??= n;
-    const how = failureOf(str(n.mode));
+    const how = failureBy(str(n.mode), c);
     return { actions: acts, ...(how ? { ifItFails: how } : {}) };
   }
   if (id === 'step.check') {
@@ -2021,8 +2042,9 @@ function bindStep(n: N, c: BindCtx): Built {
     const out = idOf(checks) === 'checks' && checks.join === 'or' ? [orElse(asserts)] : asserts;
     // `ensure the "Save" Button is visible as "seen"`: what the check found is named.
     if (isNode(n.naming)) keepName(out[out.length - 1], textOf(n.naming.name as string), n, c);
-    // `verify` in front of a check is the check's own word; `try` is how its failure counts.
-    const how = failureOf(mode);
+    // `verify` in front of a check is the check's own word; how its failure counts is the mode
+    // word's meaning: a soft one is the check's own, one that ignores it is the line's.
+    const how = failureBy(mode, c);
     return { actions: out, ...(how === 'ignore' ? { ifItFails: how } : {}) };
   }
   if (id === 'step.define') {
@@ -2190,11 +2212,12 @@ function condAction0(n: N, c: BindCtx): StepAction {
     const asserts = list.map((x) => assertOf(x, undefined, c));
     // A value judged by its truth: the runner's own condition (`if {{trial}}`, `if {{x}} is false`).
     const truth = asserts.length === 1 ? truthOf(asserts[0]) : undefined;
+    const verified = failureBy(mode, c) === 'soft';
     if (truth)
       return {
         word: word('if'),
         ...truth,
-        ...(mode === 'verified' || mode === 'verify' ? { verified: true } : {}),
+        ...(verified ? { verified: true } : {}),
       };
     const cond =
       asserts.length === 1
@@ -2210,7 +2233,7 @@ function condAction0(n: N, c: BindCtx): StepAction {
     return {
       word: word('if'),
       cond,
-      ...(mode === 'verified' || mode === 'verify' ? { verified: true } : {}),
+      ...(verified ? { verified: true } : {}),
     };
   }
   const acts = bindAction(n.action as N, c);
@@ -2228,7 +2251,7 @@ function condAction0(n: N, c: BindCtx): StepAction {
   return {
     word: word('if'),
     works: acts[0],
-    ...(mode === 'able to' || mode === 'try' ? { able: true } : {}),
+    ...(failureBy(mode, c) === 'ignore' ? { able: true } : {}),
   };
 }
 
@@ -2404,7 +2427,7 @@ function bindChain(n: Reading, c: BindCtx, marks: string[]): ChainOut {
     case 'chain.mode': {
       const mode = str(n.mode);
       const name = isNode(n.naming) ? textOf(n.naming.name as string) : undefined;
-      const how = failureOf(mode);
+      const how = failureBy(mode, c);
       const head: StepAction = {
         word: word('group'),
         group: [],

@@ -41,7 +41,7 @@ export interface ProjectDefinitions {
   refused?: string[];
   /**
    * What words mean here (the lexicon reads these; the proof does not, as a meaning never changes
-   * how a line reads): "<kind>:<word>" to its definition as data, e.g. "acting:verify": { soft: false }.
+   * how a line reads): "<kind>:<word>" to its definition as data, e.g. "mode:verify": { "ifItFails": "stop" }.
    */
   meanings?: Record<string, Record<string, unknown>>;
   /**

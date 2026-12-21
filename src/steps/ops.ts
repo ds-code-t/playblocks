@@ -25,7 +25,7 @@ import {
   type Variant,
 } from '../element-types/index.ts';
 import { DEFAULT_MODIFIER, pluralOf, VALUE_CODE_PARTS, VALUE_PARTS } from '../lexicon/index.ts';
-import { IF_FORMS, IF_IT_FAILS, LOG_TYPES, REPEAT_SLOTS, TRUE_WHEN } from './modes.ts';
+import { failureWays, IF_FORMS, LOG_TYPES, REPEAT_SLOTS, TRUE_WHEN } from './modes.ts';
 import { WHENEVER_ON } from './whenon.ts';
 import { parseSentence, schema } from './grammar.ts';
 import { compareWords, pathWords } from './adverbs.ts';
@@ -300,8 +300,9 @@ const schemaOp = defineOp({
       sources: [...(await import('../template/index.ts')).SOURCES],
       // The types a project function's parameter may have.
       paramTypes: PARAM_TYPES,
-      // What a failure does, and when a code condition is true (the library's modes), in words.
-      ifItFails: IF_IT_FAILS,
+      // What a failure does, each way with the mode word in force that says it, and when a code
+      // condition is true (the library's modes), in words.
+      ifItFails: failureWays(stepEngine(ctx.cwd)),
       trueWhen: TRUE_WHEN,
       // The forms of the condition block, what a log block is, and what a repeat block's slot may be.
       ifForms: IF_FORMS,

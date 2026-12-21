@@ -10,10 +10,11 @@
 // - coupling words over values (`containing`, `equaling`, `starting with`, ...), definable per what
 //   they hold (text, a number, a regex), per type, variant and profile;
 // - quantifiers (`every`, `any`, `no`): how the members tally in a check, and what an action acts on;
-// - acting words (`ensure`, `verify`): hard or soft;
+// - mode words (`ensure`, `verify`, `try`): what a step's failure does to its test (stop it, keep
+//   going marked failed, or ignore it); a project's own mode word says which;
 // - states (`archived`, `checked`): how a state shows, where a profile or a project says it its own
 //   way; the shipped default of each is its row in the state table (src/element-types/states.ts).
-// An override of a core word (every, any, no, ensure, verify) is reported by `coreOverrides`, so
+// An override of a core word (every, any, no, ensure, verify, try) is reported by `coreOverrides`, so
 // the run log and the Workbench note it: it changes every test that uses it.
 //
 // The core: plain functions and data, no pages (principle 21). The evaluator and the runner ask here.
@@ -68,9 +69,21 @@ interface QuantifierDef {
   act?<T>(items: T[]): T[];
 }
 
-/** An acting word: `ensure` stops the test when it fails, `verify` notes the failure and goes on. */
-interface ActingDef {
-  soft: boolean;
+/**
+ * What a step's failure does to its test, each way in the words the editor shows: stop the test,
+ * keep going marked failed, or ignore it (a step tried gives true or false). The runner has these
+ * three ways; a mode word picks one.
+ */
+export const FAILURE_WAYS = {
+  stop: 'stop the test',
+  soft: 'keep going, marked failed',
+  ignore: 'ignore it (true or false)',
+} as const;
+export type IfItFails = keyof typeof FAILURE_WAYS;
+
+/** A mode word: what the failure of the step it stands in front of does (`verify`: keep going, marked failed). */
+interface ModeDef {
+  ifItFails: IfItFails;
 }
 
 /**
@@ -85,7 +98,7 @@ interface Kinds {
   modifier: Modifier;
   coupling: Coupling;
   quantifier: QuantifierDef;
-  acting: ActingDef;
+  mode: ModeDef;
   state: StateShows;
 }
 type Kind = keyof Kinds;
@@ -103,7 +116,7 @@ const table = new Map<string, Entry<Kind>[]>();
 const keyOf = (kind: Kind, word: string) => `${kind}:${norm(word)}`;
 
 /** The core words: an override of one is always noted. */
-const CORE_WORDS = ['every', 'any', 'no', 'ensure', 'verify'];
+const CORE_WORDS = ['every', 'any', 'no', 'ensure', 'verify', 'try'];
 
 /**
  * Define (or override) a word's meaning. With no scope it replaces the global default; with a type,
@@ -216,7 +229,7 @@ export function definitionOf<K extends Kind>(
 export function coreOverrides(at: UseContext = {}): string[] {
   const out: string[] = [];
   for (const w of CORE_WORDS)
-    for (const kind of ['quantifier', 'acting'] as Kind[]) {
+    for (const kind of ['quantifier', 'mode'] as Kind[]) {
       const d = definitionOf(kind, w, at);
       if (d && !d.shipped)
         out.push(`the core word "${w}" is overridden by ${d.from}; it changes every test that uses it`);
@@ -274,18 +287,19 @@ ship('quantifier', 'every', { check: (p, n) => n > 0 && p === n });
 ship('quantifier', 'some', { check: (p) => p > 0 });
 ship('quantifier', 'any', { check: (p) => p > 0 });
 ship('quantifier', 'no', { check: (p) => p === 0, act: () => [] });
-ship('acting', 'ensure', { soft: false });
-ship('acting', 'verify', { soft: true });
+ship('mode', 'ensure', { ifItFails: 'stop' });
+ship('mode', 'verify', { ifItFails: 'soft' });
+ship('mode', 'try', { ifItFails: 'ignore' });
 
 /** The kinds of meaning a definitions file may give (principle 22). */
-const MEANING_KINDS: Kind[] = ['modifier', 'coupling', 'quantifier', 'acting', 'state'];
+const MEANING_KINDS: Kind[] = ['modifier', 'coupling', 'quantifier', 'mode', 'state'];
 
 /**
  * A word's meaning given as data, as a profile's or the project's grammar.json writes it under
  * `meanings` (one profile and inheritance system for every word):
  *
  * - `{ like: "<word>" }`: mean what that word of the same kind means (any kind);
- * - `{ soft: true | false }`: an acting word that notes and goes on, or stops the test;
+ * - `{ ifItFails: "stop" | "soft" | "ignore" }`: a mode word, what a step's failure does to its test;
  * - `{ atLeast: n, atMost: n }`: a quantifier that passes when that many members pass;
  * - `{ shows: "<selector or query>" }`: a state, told by what an element matches (a state may also
  *   be `like` another state: it then shows as that one does).
@@ -306,17 +320,17 @@ export function defineMeaning(
     fail(`is not "<kind>:<word>" with a kind of ${MEANING_KINDS.join(', ')}`);
   const kind = m![1] as Kind;
   const word = m![2];
-  const known = ['like', 'soft', 'atLeast', 'atMost', 'shows', 'type', 'variant', 'holds'];
+  const known = ['like', 'ifItFails', 'atLeast', 'atMost', 'shows', 'type', 'variant', 'holds'];
   const extra = Object.keys(data).filter((k) => !known.includes(k));
   if (extra.length) fail(`has ${extra.join(', ')}, which a meaning does not take (${known.join(', ')})`);
   const scope = { type: data.type as string | undefined, variant: data.variant as string | undefined };
   const holds = data.holds as Holds | undefined;
   if (holds !== undefined && !['text', 'number', 'regex', 'element'].includes(holds))
     fail('holds text, number, regex or element only');
-  const ways = ['like', 'soft', 'atLeast', 'shows'].filter(
+  const ways = ['like', 'ifItFails', 'atLeast', 'shows'].filter(
     (k) => k in data || (k === 'atLeast' && 'atMost' in data),
   );
-  if (ways.length !== 1) fail('gives exactly one of like, soft, shows, or atLeast and atMost');
+  if (ways.length !== 1) fail('gives exactly one of like, ifItFails, shows, or atLeast and atMost');
   let def: Kinds[Kind];
   if (kind === 'state') {
     // A state like another shows as that one does: its shipped way, by name.
@@ -336,10 +350,10 @@ export function defineMeaning(
     });
     if (!src) fail(`is like "${data.like}", which is no ${kind} word`);
     def = src!.def;
-  } else if ('soft' in data) {
-    if (kind !== 'acting' || typeof data.soft !== 'boolean')
-      fail('gives soft (true or false) to an acting word only');
-    def = { soft: data.soft as boolean };
+  } else if ('ifItFails' in data) {
+    if (kind !== 'mode' || !Object.hasOwn(FAILURE_WAYS, String(data.ifItFails)))
+      fail(`gives ifItFails (${Object.keys(FAILURE_WAYS).join(', ')}) to a mode word only`);
+    def = { ifItFails: data.ifItFails as IfItFails };
   } else {
     if (kind !== 'quantifier') fail('gives atLeast and atMost to a quantifier only');
     const lo = data.atLeast ?? 0;

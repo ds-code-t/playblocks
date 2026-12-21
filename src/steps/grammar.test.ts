@@ -80,6 +80,38 @@ test('`as "name"` on a step that finds no thing is refused when the line is read
   assert.equal(parseSentence('save "x" as "y"').actions[0].saveAs, 'y');
 });
 
+test("a mode word says what its step's failure does by its meaning, so a project can add one", (t) => {
+  const dir = tempDir(t, 'pb-mode-');
+  writeFileSync(join(dir, 'package.json'), '{ "type": "module" }\n');
+  const grammar = (meanings: object) =>
+    writeFileSync(
+      join(dir, 'grammar.json'),
+      `${JSON.stringify({ words: [{ key: 'check', kind: 'mode', about: 'Notes a failure and goes on.' }], meanings })}\n`,
+    );
+  grammar({ 'mode:check': { ifItFails: 'soft' } });
+  // The project's meanings are unloaded again, as a changed file is.
+  t.after(() => {
+    grammar({});
+    stepEngine(dir);
+  });
+  const engine = stepEngine(dir);
+  // In front of an action, the line's failure; in front of a check, the check's own.
+  assert.equal(parseSentence('check click the "Save" Button', engine).ifItFails, 'soft');
+  const [c] = parseSentence('check the "Save" Button is visible', engine).actions;
+  assert.equal(c.word, 'ensure');
+  assert.equal(c.ifItFails, 'soft');
+  // The shipped words, by theirs.
+  assert.equal(parseSentence('verify the "Save" Button is visible').actions[0].ifItFails, 'soft');
+  assert.equal(parseSentence('try click the "Save" Button').ifItFails, 'ignore');
+  assert.equal(parseSentence('ensure the "Save" Button is visible').actions[0].ifItFails, undefined);
+  // A mode word with no meaning is refused when the line is read.
+  grammar({});
+  assert.throws(
+    () => parseSentence('check click the "Save" Button', stepEngine(dir)),
+    /`check` has no meaning in this profile/,
+  );
+});
+
 test("every sentence form's example comes back as itself, and from the templates alone as the same plan", () => {
   const does = (as: unknown) => JSON.stringify(as, (k, v) => (k === 'reading' ? undefined : v));
   for (const p of phraseForms(process.cwd())) {

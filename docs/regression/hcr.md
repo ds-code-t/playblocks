@@ -461,7 +461,7 @@ Setup for 41 to 52: the HCR page (or `examples/consumer/site/kitchen.html`, serv
 - Pass: the search box shows the query and the hits P sees match the reply; the first hit opens; `project.search checkout` returns the same order.
 
 **PB-HCR-64 First edit of an inherited definition (P, A)** — new (W6, Dan 2026-12-14 1:47 PM)
-- Steps: in Definitions ▸ The project ▸ a profile ▸ type (Show inherited), P selects an inherited type, Copy to the profile and edit; A runs `defs.usage project/<above>/type/<type>`; on the profile's row P sets a meaning `acting:verify` to `{"soft":false}`, and under relation takes out `near`.
+- Steps: in Definitions ▸ The project ▸ a profile ▸ type (Show inherited), P selects an inherited type, Copy to the profile and edit; A runs `defs.usage project/<above>/type/<type>`; on the profile's row P sets a meaning `mode:verify` to `{"ifItFails":"stop"}`, and under relation takes out `near`.
 - Pass: the copy shows ✎ own in the profile and the original is unchanged; the usage lists the profiles reached; `profiles/<name>/grammar.json` holds the meaning and the removal; a step with `near` does not read under that profile and still reads elsewhere; a change that would clash is refused with nothing written.
 
 

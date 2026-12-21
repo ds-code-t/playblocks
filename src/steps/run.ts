@@ -48,7 +48,6 @@ import {
   variantFind,
   variantName,
   categoryWord,
-  activeBranch,
   setActiveBranch,
   thingReader,
   treeList,
@@ -110,7 +109,7 @@ import {
 import { causeLine, possibleCauses } from './causes.ts';
 import { registerEngine } from './pagequery.ts';
 import { hold, isHeld, nodeNow, pageFinder, retake } from './pagefind.ts';
-import { packAttrs, packPrefixes, packsNow } from './packs.ts';
+import { packAttrs, packPrefixes } from './packs.ts';
 import { ensureProfile, loadProfileBlocks, profileSections, warnIfDistrusted } from './profiles.ts';
 import {
   currentSettings,
@@ -184,7 +183,7 @@ import { holds, type LoopSide, runPlan } from './loop.ts';
 import { maskCover } from './maskshot.ts';
 import { pictureAtReach } from './reach.ts';
 import { tagWay } from './tags.ts';
-import { carriesTag, stepEngine, verbRead } from './core.ts';
+import { carriesTag, profilesInForce, stepEngine, verbRead } from './core.ts';
 import { changesSince, entryMatches, lastBlockStart, noteBlockStart, recordChanges } from './tense.ts';
 import { type ChangeEntry, IsolatedWorld } from '../watch/index.ts';
 import {
@@ -225,7 +224,6 @@ import {
   DEFAULT_MODIFIER,
   type Operand as LexOperand,
   type Thing as LexThing,
-  definitionOf,
   Evaluator,
   compareStated,
   BLANKS,
@@ -2556,7 +2554,7 @@ function lexEvaluator(ctx: RunCtx): Evaluator<PageNode | import('../lexicon/inde
   return new Evaluator(withData(adapter), {
     emptyEvery: currentSettings().emptyEvery ?? 'fail',
     modifier: currentSettings().comparison ?? DEFAULT_MODIFIER,
-    profiles: profilesNow(),
+    profiles: profilesInForce(),
     warn: (msg) => {
       // A step retried while it waits asks the same again: each warning is logged once a while.
       const now = Date.now();
@@ -2570,14 +2568,10 @@ function lexEvaluator(ctx: RunCtx): Evaluator<PageNode | import('../lexicon/inde
 /** When each evaluator warning was last logged. */
 const warnedAt = new Map<string, number>();
 
-/**
- * The profiles in force for definitions: the built-in profile tree's branch, the
- * platform profiles switched on, then the project's profile and its parents (`Pega/Claims`).
- */
 // A profile's own value types apply where it is in force.
 useProfilesInForce(() => {
   try {
-    return profilesNow();
+    return profilesInForce();
   } catch {
     return [];
   }
@@ -2599,10 +2593,6 @@ useBlanks(() => {
     return BLANKS;
   }
 });
-function profilesNow(): string[] {
-  const p = (currentSettings().profile ?? '').split(/[\\/]/).filter(Boolean);
-  return [...activeBranch(), ...packsNow(), ...p.map((_, i) => p.slice(0, i + 1).join('/'))];
-}
 
 /** Whether a check word is soft (verify) or hard (ensure): its definition, which a profile can override. */
 /**
@@ -2720,16 +2710,10 @@ function actedOnWords(a: StepAction): string {
   }
 }
 
-function softCheck(word?: string): boolean {
-  const w = word ?? 'ensure';
-  const d = definitionOf('acting', w, { profiles: profilesNow() });
-  return d ? d.def.soft : w === 'verify';
-}
-
 const notedOverrides = new Set<string>();
 /** An override of a core word (every, any, no, ensure, verify) is noted in the run log once. */
 function noteCoreOverrides(): void {
-  for (const m of coreOverrides({ profiles: profilesNow() }))
+  for (const m of coreOverrides({ profiles: profilesInForce() }))
     if (!notedOverrides.has(m)) {
       notedOverrides.add(m);
       recordEvent({ type: 'log', level: 'warn', msg: m });
@@ -2788,7 +2772,7 @@ async function runLex(a: StepAction, ctx: RunCtx): Promise<unknown> {
           }
         : undefined,
     );
-    if (softCheck(a.word)) {
+    if (a.ifItFails === 'soft') {
       softFail(err);
       return false;
     }
@@ -3584,7 +3568,7 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
           passed.push(targetLabel(t));
       if (passed.length) {
         const err = new PbError('E_ASSERT', `${said(a)}: it holds for ${passed.join(', ')}`);
-        if (softCheck(a.word)) softFail(err);
+        if (a.ifItFails === 'soft') softFail(err);
         else throw err;
       }
       return;
@@ -3993,7 +3977,7 @@ function kitOf(ctx: RunCtx): DoKit {
     mode: ctx.mode,
     timeout: ctx.timeout ?? currentSettings().waitTime ?? 5000,
     failSoftly(a, err) {
-      if (!softCheck(a.word)) return false;
+      if (a.ifItFails !== 'soft') return false;
       softFail(err);
       return true;
     },

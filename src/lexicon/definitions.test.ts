@@ -106,8 +106,8 @@ test('rows 7 and 8: a coupling word overridden per what it holds, per type; a qu
       { type: 'Cell', text: 'b' },
     ];
     assert.equal((await check(two, 'every Cell contains "a"')).pass, true);
-    defineDefinition('acting', 'verify', { soft: false });
-    assert.equal(definitionOf('acting', 'verify')?.def.soft, false);
+    defineDefinition('mode', 'verify', { ifItFails: 'stop' });
+    assert.equal(definitionOf('mode', 'verify')?.def.ifItFails, 'stop');
     assert.deepEqual(coreOverrides().length, 2);
     assert.match(coreOverrides()[0], /core word "every" is overridden by profile Loose/);
   } finally {
@@ -125,7 +125,7 @@ test('rows 7 and 8: a coupling word overridden per what it holds, per type; a qu
     ).pass,
     false,
   );
-  assert.equal(definitionOf('acting', 'verify')?.def.soft, true);
+  assert.equal(definitionOf('mode', 'verify')?.def.ifItFails, 'soft');
 });
 
 test('row 7: the most specific definition wins: variant, type, profile, global', () => {

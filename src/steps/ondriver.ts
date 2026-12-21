@@ -8,7 +8,6 @@ import { type Driver, resolveKeys } from '../driver/index.ts';
 import { PbError } from '../registry/index.ts';
 import type { Description } from '../element-types/index.ts';
 import { applyOverrides, query, Snapshot, thingQuery } from '../snapshot/index.ts';
-import { definitionOf } from '../lexicon/index.ts';
 import { recordEvent } from '../records/index.ts';
 import { data } from '../data/index.ts';
 import { references } from '../template/index.ts';
@@ -47,12 +46,6 @@ interface DriverRunOptions {
   /** Where a "log ..." phrase's message goes (the step's reply lists them). */
   log?: (message: string) => void;
   state?: DriverState;
-}
-
-/** Whether a check word fails softly (its definition's say; `verify` when nothing says). */
-function softly(w: string): boolean {
-  const d = definitionOf('acting', w);
-  return d ? d.def.soft : w === 'verify';
 }
 
 /** A host over a bare driver (tests, scripts): snapshots kept in memory, input given straight away. */
@@ -114,7 +107,7 @@ async function onDriver(
     mode,
     timeout,
     failSoftly(a, err) {
-      if (!softly(a.word)) return false;
+      if (a.ifItFails !== 'soft') return false;
       recordEvent({ type: 'soft-failure', message: err.message });
       opts.log?.(`soft failure: ${err.message}`);
       return true;

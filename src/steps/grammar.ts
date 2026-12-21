@@ -107,7 +107,7 @@ interface GetSpec {
   from?: { value?: string; target?: Target };
 }
 
-import { IF_IT_FAILS } from './modes.ts';
+import { modeWordFor } from './modes.ts';
 import type { WheneverOn } from './whenon.ts';
 
 /** One whenever line, as the grammar reads it. */
@@ -499,7 +499,7 @@ export function readClaim(sentence: string): Plan {
   } catch {
     // A bare claim reads only with its mode word.
   }
-  return parseSentence(`${IF_IT_FAILS[0].word} ${sentence}`);
+  return parseSentence(`${modeWordFor('stop', stepEngine())} ${sentence}`);
 }
 
 /**
@@ -507,7 +507,7 @@ export function readClaim(sentence: string): Plan {
  * check's own word gives way to `try`, as the grammar reads `try the Toast is hidden`.
  */
 export function withFailure(how: 'soft' | 'ignore', written: string): string {
-  const mode = IF_IT_FAILS.find((x) => x.mode === how)!.word;
+  const mode = modeWordFor(how, stepEngine());
   if (how === 'soft') return `${mode} ${written}`;
   let first: StepAction | undefined;
   try {

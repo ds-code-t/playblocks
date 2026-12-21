@@ -1,23 +1,33 @@
 // How a block's failure counts, how a code condition is read as true, and the forms the condition,
 // log and repeat blocks take (principle 25: the one table of each). The spec reader and writer read
-// and write them, and the editor draws them with these words.
+// and write them, and the editor draws them with these words. What a step's failure does is the
+// meaning of the mode word in front of it (`src/lexicon/definitions.ts`), so a project may add one.
+import type { Engine } from '../backbone/index.ts';
+import { definitionOf, FAILURE_WAYS, type IfItFails } from '../lexicon/index.ts';
+import { profilesInForce } from './core.ts';
 
-/**
- * What a block's failure does to its test: stop it (the default), keep going marked failed, or
- * ignore it; `word` is the grammar's mode word that says it in front of a step.
- */
-export const IF_IT_FAILS = [
-  { mode: 'stop', word: 'ensure', words: 'stop the test' },
-  { mode: 'soft', word: 'verify', words: 'keep going, marked failed' },
-  { mode: 'ignore', word: 'try', words: 'ignore it (true or false)' },
-] as const;
+export type { IfItFails };
 
-/** How a step's failure counts, by the mode word in front of it; nothing for `ensure`, the default. */
-export function failureOf(word: string | undefined): 'soft' | 'ignore' | undefined {
-  const m = IF_IT_FAILS.find((x) => x.word === word)?.mode;
-  return m === 'soft' || m === 'ignore' ? m : undefined;
+/** What a step's failure does by the mode word in front of it, by its meaning in force; nothing when it has none. */
+export function failureOf(word: string): IfItFails | undefined {
+  return definitionOf('mode', word, { profiles: profilesInForce() })?.def.ifItFails;
 }
-export type IfItFails = (typeof IF_IT_FAILS)[number]['mode'];
+
+/** The mode word that says a way of failing: the first of the grammar's mode words whose meaning it is. */
+export function modeWordFor(how: IfItFails, engine: Engine): string {
+  const w = engine.defs.words.find((x) => x.kind === 'mode' && failureOf(x.key) === how);
+  if (!w) throw new Error(`no mode word in force says "${FAILURE_WAYS[how]}"`);
+  return w.key;
+}
+
+/** Each way a step's failure can count, with the mode word that says it and the editor's words for it. */
+export function failureWays(engine: Engine): { mode: IfItFails; word: string; words: string }[] {
+  return (Object.keys(FAILURE_WAYS) as IfItFails[]).map((mode) => ({
+    mode,
+    word: modeWordFor(mode, engine),
+    words: FAILURE_WAYS[mode],
+  }));
+}
 
 /**
  * The helpers that say when a code condition is true, each with its words: a call around the value

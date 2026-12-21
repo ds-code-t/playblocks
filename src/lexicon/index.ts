@@ -1,5 +1,5 @@
 // What the step grammar's words mean: the evaluator's tree and its writer, the evaluator over any
-// source, value types, the meanings of comparison words, quantifiers and acting words, and word
+// source, value types, the meanings of comparison words, quantifiers and mode words, and word
 // forms for the editor. Nothing here reads text: the grammar (src/backbone) reads every line and the
 // binder (src/steps/bind.ts) makes the tree. The evaluator takes a small adapter (principle 21), so it
 // is tested with plain trees.
@@ -24,6 +24,8 @@ export {
   definitionOf,
   modifierNames,
   DEFAULT_MODIFIER,
+  FAILURE_WAYS,
+  type IfItFails,
   resetDefinition,
   resetDefinitions,
   shippedMeanings,

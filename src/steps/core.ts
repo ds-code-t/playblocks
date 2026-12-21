@@ -24,7 +24,7 @@ import {
   wordsTagged,
 } from '../backbone/index.ts';
 import { dataFile } from '../data/index.ts';
-import { getCategory, TYPE_PARTS, typeNames, typeTags } from '../element-types/index.ts';
+import { activeBranch, getCategory, TYPE_PARTS, typeNames, typeTags } from '../element-types/index.ts';
 import {
   DURATION_UNITS,
   defineMeaning,
@@ -37,6 +37,7 @@ import {
 import { PbError } from '../registry/index.ts';
 import { carriedType } from '../template/index.ts';
 import { passOverIt } from './outcome.ts';
+import { packsNow } from './packs.ts';
 import { currentSettings } from '../settings/index.ts';
 
 /** The project's own definitions, read from `grammar.json` at the project's root. */
@@ -80,6 +81,15 @@ export function profileChain(): string[] {
       .filter(Boolean);
   } catch {}
   return [...new Set(['default', ...p.map((_, i) => p.slice(0, i + 1).join('/'))])];
+}
+
+/**
+ * The profiles in force for definitions: the built-in profile tree's branch, the platform profiles
+ * switched on, then the project's profile and its parents (`Pega/Claims`).
+ */
+export function profilesInForce(): string[] {
+  const p = (currentSettings().profile ?? '').split(/[\\/]/).filter(Boolean);
+  return [...activeBranch(), ...packsNow(), ...p.map((_, i) => p.slice(0, i + 1).join('/'))];
 }
 
 /** The grammar file of one profile. */
