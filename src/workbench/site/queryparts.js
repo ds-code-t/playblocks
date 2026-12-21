@@ -1,7 +1,7 @@
 /* Parts inside a query stay in it: each part (an element test, an
    all-of, any-of, NOT or inside) can be selected on its own, but a part that sits in another part
    cannot be dragged out of it. It is removed with Delete or the block's menu; a part on its own
-   (the top of the query, or one just taken from the toolbox) moves as before. */
+   (the top of the query, or one just taken from the toolbox) moves as any block does. */
 (() => {
   /** A query block's onchange: movable only while it has no parent part. */
   function keepInQuery() {

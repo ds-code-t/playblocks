@@ -1,4 +1,4 @@
-// The Workbench keeps buttons in menus and tabs (GUI plan W1), keeping their ids. A test that
+// The Workbench keeps buttons in menus and tabs, keeping their ids. A test that
 // clicks one first asks the page to show what holds it, as a person opens the menu.
 import type { Page } from '@playwright/test';
 

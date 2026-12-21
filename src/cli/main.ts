@@ -27,8 +27,8 @@ export interface ManifestOp {
 let manifest: Map<string, ManifestOp> | null | undefined;
 /**
  * The op manifest written at build time (scripts/copy-assets.ts). With it, a call that the session
- * host runs is parsed and forwarded without loading the op modules (and Playwright), which took
- * most of each CLI call's time. Missing (running from source) means: load the modules as before.
+ * host runs is parsed and forwarded without loading the op modules (and Playwright), which take
+ * most of a CLI call's time. Missing (running from source) means: load the modules.
  */
 function readManifest(): Map<string, ManifestOp> | null {
   if (manifest !== undefined) return manifest;

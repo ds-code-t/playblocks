@@ -931,7 +931,7 @@ export const SETTINGS = {
   },
   dateOrder: {
     about:
-      'How a date written with the day and month either way round reads (03/04/2026): month-first or day-first. Unset, such a date is not read (a date whose day is over 12, 25/12/2026, and 2026-03-04 always read). A locale profile sets it.',
+      'How a date written with the day and month either way round reads (03/04/2026): month-first or day-first. Unset, such a date is not read (a date whose day is over 12, 25/12/2026, and "2026-03-04" always read). A locale profile sets it.',
     example: "dateOrder: 'day-first'",
     group: 'Masking and values',
     value: choice(['month-first', 'day-first'], { label: 'How 03/04/2026 reads' }),

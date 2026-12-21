@@ -347,8 +347,8 @@
   function editReference(block, io) {
     const st = P.parse(io.get());
     if (st.kind === 'ref' && !st.wraps) st.wraps = [];
-    // The pill editor is a magnifier, not a dialog (Dan, voice, about 3:40 PM: "a dialog demands a
-    // commit action; a magnifier just shows more"): the pill grows in place on the canvas to show its
+    // The pill editor is a magnifier, not a dialog (a dialog demands a commit
+    // action; a magnifier shows more): the pill grows in place on the canvas to show its
     // kind and value; every change applies to the block at once, one undo step for the whole visit
     // (Ctrl+Z), and clicking elsewhere or Esc shrinks it back.
     const mag = $('#pill-magnifier');
@@ -3225,7 +3225,7 @@
     await window.pbTabs?.opened(file);
     window.pbSelection.restoreFor(viewKey());
     // Blockly draws blocks in a queue: open is done only once they are drawn, so an agent's next
-    // call (wb.select, wb.snap) finds the blocks where the person sees them (Grok r3, wbsnap:47).
+    // call (wb.select, wb.snap) finds the blocks where the person sees them.
     await Blockly.renderManagement?.finishQueuedRenders?.();
     window.dispatchEvent(new CustomEvent('pb-opened', { detail: { file } }));
     if (kept && !quiet) status(`Opened ${file}; the edits in the other tab are kept there`);
@@ -3460,7 +3460,7 @@
       return;
     }
     // Beside the block's first line, to its right, so it never covers the step above or below it
-    // (Grok r4: placed above the block, it took the click meant for the step before).
+    // (placed above the block, it would take the click meant for the step before).
     // Always inside the canvas: a block wider than the canvas has it at the canvas's right edge.
     const r = top.getSvgRoot().getBoundingClientRect();
     const box = $('#blockly').getBoundingClientRect();
@@ -3911,8 +3911,8 @@
   // top (fixed), PlayBlocks' settings in the header, every test and flow inside ----
   /**
    * The master block with the Playwright slot and the settings rows, into a workspace: the same
-   * block for the dialog and for the frame above the canvas (W5, Dan 2:16 PM: a real Blockly block
-   * that collapses). Edits are written as they are made, through pwconfig.set and settings.set.
+   * block for the dialog and for the frame above the canvas (a real Blockly block that
+   * collapses). Edits are written as they are made, through pwconfig.set and settings.set.
    */
   /** What the master block shows, fetched before any block is built (events stay on meanwhile). */
   async function masterData() {
@@ -5002,7 +5002,7 @@
 
   // ---- template references as pills ----
   function pills(model) {
-    // Read from the model's strings, unescaped and de-duplicated (P7: no JSON.stringify).
+    // Read from the model's strings, unescaped and de-duplicated (no JSON.stringify).
     const names = new Set(window.pbRefs.referencesOf(model));
     draw(
       names.size
@@ -5378,7 +5378,7 @@
         layout: window.pbShell?.state() ?? null,
         tabs: window.pbTabs?.state() ?? null,
         explorer: window.pbExplorer?.state() ?? null,
-        // W12: the agent's marks in this window (a word and a kind each), as guide.list gives them.
+        // The agent's marks in this window (a word and a kind each), as guide.list gives them.
         marks: window.pbGuide?.list() ?? [],
         markable: window.pbGuide?.names() ?? [],
         search: window.pbSearch?.state() ?? null,
@@ -5398,11 +5398,11 @@
   window.pbShell?.onChange(() => reportGui());
   window.pbReportGui = reportGui;
   // Blockly's menus (a block's right-click menu, dropdowns) open inside the canvas, under the top
-  // bar's stacking: a tall menu placed at the top of the window had its first items ("Show me how")
-  // hidden under the top bar (Grok r3, HCR 72). After any menu opens, it is moved below the top
-  // bar and, if it is still too tall, it scrolls.
+  // bar's stacking: a tall menu placed at the top of the window would hide its first items
+  // ("Show me how") under it. After any menu opens, it is moved below the top bar and, if it is still
+  // too tall, it scrolls.
   // The menu lives inside the canvas and is clipped to it (and drawn under the tab strip above
-  // it: Grok r4), so it is kept inside the canvas's own box: never above its top, and scrolling
+  // it), so it is kept inside the canvas's own box: never above its top, and scrolling
   // when it is taller than the canvas.
   const fitMenus = () => {
     for (const div of document.querySelectorAll('.blocklyWidgetDiv, .blocklyDropDownDiv')) {
@@ -5440,7 +5440,7 @@
     ws.undo(e.shiftKey);
   });
   // A dialog that opens or closes, however it was opened, is reported at once, so wb.state lists
-  // what is open now (Grok r2: the shortcuts dialog opened by script was missing from dialogs).
+  // what is open now, the shortcuts dialog opened by script included.
   new MutationObserver(() => reportGui()).observe(document.body, {
     subtree: true,
     attributes: true,
@@ -5523,7 +5523,7 @@
     svg.classList.add('pb-flash');
   }
   /**
-   * wb.select: one block (as before: select, scroll, flash), or the shared selection set, added to,
+   * wb.select: one block (select, scroll, flash), or the shared selection set, added to,
    * toggled, a range from the anchor, or cleared, in the canvas or the definition editor.
    */
   function selectBlock(e) {
@@ -5626,7 +5626,7 @@
     try {
       let result = {};
       if (e.action === 'open') {
-        // An agent never discards the person's edits: the tab they leave keeps them (W2, 9.3).
+        // An agent never discards the person's edits: the tab they leave keeps them.
         result = String(e.file).startsWith('defs:')
           ? await openDefinitionByPointer(e.file)
           : String(e.file) === state.file && e.test
@@ -5639,10 +5639,10 @@
       } else if (e.action === 'select') result = selectBlock(e);
       else if (e.action === 'highlight') result = highlightBlocks(e);
       else if (e.action === 'menu') {
-        // G1: open a menu and keep it open to show it (until the person clicks elsewhere), or close it.
+        // Open a menu and keep it open to show it (until the person clicks elsewhere), or close it.
         result = e.close ? window.pbShell.closeMenu() : window.pbShell.openMenu(e.open);
       } else if (e.action === 'dialog') {
-        // G4: close an open dialog by its id (or every one).
+        // Close an open dialog by its id (or every one).
         const open = [...document.querySelectorAll('dialog[open]')];
         const hit = e.close === 'all' ? open : open.filter((d) => d.id === e.close);
         if (!hit.length)
@@ -5652,7 +5652,7 @@
         for (const d of hit) d.close();
         result = { closed: hit.map((d) => d.id || 'unnamed') };
       } else if (e.action === 'blocks') {
-        // G6: add a whole block by its kind, after the selected step (as the block menu does).
+        // Add a whole block by its kind, after the selected step (as the block menu does).
         window.pbBlockMenu.add(e.add);
         result = { added: e.add };
       } else if (e.action === 'dashboard') {
@@ -5665,7 +5665,7 @@
       } else if (e.action === 'layout') {
         // wb.layout: read or arrange the window. Reset first, then the patch.
         if (e.reset) window.pbShell.reset();
-        // G5: "Follow the agent" (browser storage) is part of the layout an agent reads and sets.
+        // "Follow the agent" (browser storage) is part of the layout an agent reads and sets.
         if (e.follow !== undefined) window.pbCues?.setFollow(!!e.follow);
         result = {
           ...(e.patch ? window.pbShell.set(e.patch) : window.pbShell.state()),
@@ -5681,7 +5681,7 @@
       } else if (e.action === 'tab') {
         result = await window.pbTabs.drive(e);
       } else if (e.action === 'guide') {
-        // W12: placements, marks, a question card or pointing in this window (site/wbguide.js).
+        // Placements, marks, a question card or pointing in this window (site/wbguide.js).
         result = await window.pbGuide.drive(e);
       } else if (window.pbGuiHandlers?.[e.action]) {
         // Window parts that register their own handler (tutorial.js, scratch.js).
@@ -5756,7 +5756,7 @@
       }
     }
     if (e.type === 'wb' && e.id && !window.pbPane) onGui(e);
-    // W12: a question card in this window goes when its question is answered (here or in Chat).
+    // A question card in this window goes when its question is answered (here or in Chat).
     if (e.type === 'answered' && e.qid) window.pbGuide?.answered(e.qid);
     if (e.type === 'palette') {
       palette = e.palette || [];
@@ -5769,7 +5769,7 @@
     if (e.type === 'pointed' && e.ref) status(`Person pointed at ${e.role} "${e.name}" (${e.ref})`);
   });
   chat.renderQuestions();
-  // A question never hides with the Chat (W1, HCR 11 to 14): a chip in the top bar while Chat is
+  // A question never hides with the Chat: a chip in the top bar while Chat is
   // collapsed, and an unread count on the Chat's rail icon.
   {
     let unread = 0;

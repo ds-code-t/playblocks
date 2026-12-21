@@ -56,7 +56,7 @@ test('a reference that comes back to itself, or names nothing, is refused and th
   assert.equal(items(await run('categories.show', 'quick picker')).query, 'css=.search-pick');
 });
 
-test('an own find rule stays beside explicit variants, and the definition shows it (W7 editor)', async () => {
+test('an own find rule stays beside explicit variants, and the definition shows it', async () => {
   assert.ok(
     (
       await run(

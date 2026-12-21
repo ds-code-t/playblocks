@@ -1,6 +1,6 @@
 # Desktop apps on Linux
 
-PlayBlocks drives Linux apps the same way as Windows apps (Phase 64): the same sentences, the same
+PlayBlocks drives Linux apps the same way as Windows apps: the same sentences, the same
 desktop driver, with AT-SPI (the Linux accessibility API) underneath.
 
 **Status:** built and tested on real apps (gedit) on a virtual display, in CI's `linux-desktop` job

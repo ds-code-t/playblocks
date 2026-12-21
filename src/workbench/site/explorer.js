@@ -503,7 +503,7 @@
       onOpen[m](li, false);
     });
   }
-  // The filter narrows what the shown mode lists, by any part of the name (Q7: nothing hides unless typed).
+  // The filter narrows what the shown mode lists, by any part of the name (nothing hides unless typed).
   function filter() {
     const q = ($('#explorer-filter')?.value || '').toLowerCase().trim();
     const scope = mode() === 'tests' ? $('#files') : $(`#explorer [data-mode="${mode()}"]:not([role=tab])`);

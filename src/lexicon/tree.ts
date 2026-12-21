@@ -164,9 +164,8 @@ export type Claim =
   | { kind: 'state'; state: string; not?: boolean }
   | { kind: 'type'; type: string; not?: boolean }
   /**
-   * `has a value`, `has no value` (held 2026-12-11 15:08; Dan, 23:33: "Empty text box does not have
-   * a value"): what the thing holds is not empty. 0, false and spaces are values; unset, null and
-   * empty text are not.
+   * `has a value`, `has no value`: what the thing holds is not empty. 0, false and spaces are values;
+   * unset, null and empty text are not.
    */
   | { kind: 'valued'; not?: boolean }
   /** A part compared, kept only when a where-filter is pushed back as a claim (no form of its own). */

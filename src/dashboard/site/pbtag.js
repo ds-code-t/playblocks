@@ -1,4 +1,4 @@
-/* Stable data attributes on the dashboard and the ledger (GUI plan 8.9): the same
+/* Stable data attributes on the dashboard and the ledger: the same
    tags as the Workbench window (data-pb, data-pb-id, data-pb-label, data-pb-value), so an agent that
    snapshots one of these pages (session start <url>, then snap) reads it by its parts. Stamped on load
    and when the page changes, at most once per animation frame; nothing the person sees changes. */

@@ -31,7 +31,7 @@ function coerce(name: string, spec: ParamSpec, v: unknown): unknown {
   switch (spec.type) {
     case 'string':
       // A flag given with no value ("--text" at the end) arrives as true: that is a missing value,
-      // not the text "true" (it used to be typed as "true").
+      // not the text "true".
       if (v === true)
         throw new PbError('E_INPUT', `${name}: needs a value`, {
           possibleCause: `the flag may be given with no value (--${name} "...")`,
@@ -68,8 +68,7 @@ function coerce(name: string, spec: ParamSpec, v: unknown): unknown {
           } catch {}
           throw new PbError('E_INPUT', `${name}: a list of sentences must be a JSON list of strings`);
         }
-        // A trailing comma (the old way to keep a one-item list whole on Windows) is not part of
-        // the sentence: no step ends in a comma.
+        // A trailing comma is not part of the sentence: no step ends in a comma.
         const one = t.replace(/\s*,\s*$/, '');
         return one ? [one] : [];
       }

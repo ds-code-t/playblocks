@@ -11,7 +11,7 @@ const SHOP = JSON.parse(
   readFileSync(join(import.meta.dirname, '..', 'snapshot', 'fixtures', 'shop.json'), 'utf8'),
 );
 
-test('reveal: a step does not close a cover on its own unless the setting allows it (Dan, 22:14)', async () => {
+test('reveal: a step does not close a cover on its own unless the setting allows it', async () => {
   const done: string[] = [];
   const driver = {
     kind: 'browser',
@@ -61,7 +61,7 @@ test('a cover that does not go away: the fix is not the reveal that just failed'
   assert.ok(done.length >= 1);
 });
 
-test('a reduced desktop tree: the step looks at the pixels before failing (C6)', async () => {
+test('a reduced desktop tree: the step looks at the pixels before failing', async () => {
   const { encodePng } = await import('../select/index.ts');
   const reduced = JSON.parse(
     readFileSync(join(import.meta.dirname, '..', 'snapshot', 'corpus', 'desktop-notepad.uia.json'), 'utf8'),
@@ -92,7 +92,7 @@ test('a reduced desktop tree: the step looks at the pixels before failing (C6)',
   }
 });
 
-test('overrides in a selectors file fix a bad desktop tree for steps (C12)', async (t) => {
+test('overrides in a selectors file fix a bad desktop tree for steps', async (t) => {
   const { tempDir } = await import('../../scripts/testkit.ts');
   const { writeFileSync } = await import('node:fs');
   const dir = tempDir(t, 'pb-ovr-');
@@ -118,7 +118,7 @@ test('overrides in a selectors file fix a bad desktop tree for steps (C12)', asy
   assert.equal(h.last?.node(acted[0]).from?.name, 'override');
 });
 
-test('a reduced desktop tree tries OCR first: the word becomes a node, acted on by position (C10)', async () => {
+test('a reduced desktop tree tries OCR first: the word becomes a node, acted on by position', async () => {
   const reduced = JSON.parse(
     readFileSync(join(import.meta.dirname, '..', 'snapshot', 'corpus', 'desktop-notepad.uia.json'), 'utf8'),
   );
@@ -147,7 +147,7 @@ test('a reduced desktop tree tries OCR first: the word becomes a node, acted on 
 
 registerCategory('Red Button', { query: 'role=button AND paint~#d32f2f>40%' });
 
-test('a picture operand on the desktop is scored: one red Danger button, not 7 (Casita retest 3)', async () => {
+test('a picture operand on the desktop is scored: one red Danger button, not 7', async () => {
   const dir = join(import.meta.dirname, 'fixtures');
   const file = JSON.parse(readFileSync(join(dir, 'desktop-testapp.json'), 'utf8'));
   const png = readFileSync(join(dir, 'desktop-testapp.png'));
@@ -209,7 +209,7 @@ test('a desktop dialog already open is answered by "the Dialog"; with none open 
   );
 });
 
-test('a window still drawing: the step looks again until its timeout (Grok, Casita retest)', async () => {
+test('a window still drawing: the step looks again until its timeout', async () => {
   // The first two snapshots have no menu bar yet (a fresh Notepad shows its tab strip first).
   const empty = {
     ...SHOP,
@@ -239,7 +239,7 @@ test('a window still drawing: the step looks again until its timeout (Grok, Casi
   assert.ok(Date.now() - t0 >= 600, 'waited for its timeout');
 });
 
-test('a name that differs only in letter case: the possible cause says so (Grok, Casita retest; CS 60)', async () => {
+test('a name that differs only in letter case: the possible cause says so', async () => {
   const driver = { kind: 'desktop', snapshot: async () => SHOP, act: async () => {} } as unknown as Driver;
   await assert.rejects(
     runOnDriver(driverHost(driver, process.cwd()), 'click the 1st "SAVE" Button', { timeout: 300 }),

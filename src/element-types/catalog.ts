@@ -372,7 +372,7 @@ export const CATALOG: Record<string, Category> = {
   // or by its column header's words (the column band), in a row given as context.
   // A Cell's identifier is its column header: `the "Price" Cell` is
   // the cell under Price, and the cell showing $5 is `the Cell containing "$5"`. With no header
-  // above it, it answers to its own words (a call for this build; Dan's open question).
+  // above it, it answers to its own words.
   cell: {
     tags: ['selectable', 'checkable'],
     about: 'One cell of a table, named by its column and its text.',
@@ -578,7 +578,7 @@ export const CATALOG: Record<string, Category> = {
     hiddenNames: true,
   },
   // ---- 5. Messages and status ----
-  // Error, Warning and Info: ordinary element types; the old fixed looks are their default.
+  // Error, Warning and Info: ordinary element types; PlayBlocks' looks are their default.
   error: {
     about: 'An error message, such as one under a field that is wrong.',
     example: 'ensure the Error near the "Email" Textbox contains "required"',
@@ -865,7 +865,7 @@ export const CATALOG: Record<string, Category> = {
     example: 'click the Close Button in the Dialog',
     lookTokens: ['x'],
   }),
-  // Dismiss is its own type, said explicitly (no longer an alias of Close Button).
+  // Dismiss is its own type, not another name of Close Button.
   'dismiss button': lookButton('dismiss', ['dismiss icon'], {
     about: 'The button that dismisses a message.',
     example: 'click the Dismiss Button in the Toast',
@@ -1004,32 +1004,30 @@ export const CATALOG_CHANGES: { version: string; type: string; change: string }[
   {
     version: '0.0.0',
     type: 'close button',
-    change:
-      'a whole x class token on a real button counts; Dismiss Button is no longer its alias (lexicon row 11)',
+    change: 'a whole x class token on a real button counts; Dismiss Button is not another name of it',
   },
-  { version: '0.0.0', type: 'dismiss button', change: 'new: its own type (lexicon row 11)' },
+  { version: '0.0.0', type: 'dismiss button', change: 'new: its own type' },
   {
     version: '0.0.0',
     type: 'dropdown',
-    change:
-      'variants searchable, multiselect and editable, each with sub-definitions per way of building it (batch 11)',
+    change: 'variants searchable, multiselect and editable, each with sub-definitions per way of building it',
   },
-  { version: '0.0.0', type: 'option', change: 'displayed when a person could pick it (batch 10)' },
-  { version: '0.0.0', type: 'selection', change: 'new: whatever is chosen inside its context (batch 10)' },
-  { version: '0.0.0', type: 'dropdown selection', change: "new: a dropdown's chosen value (batch 10)" },
+  { version: '0.0.0', type: 'option', change: 'displayed when a person could pick it' },
+  { version: '0.0.0', type: 'selection', change: 'new: whatever is chosen inside its context' },
+  { version: '0.0.0', type: 'dropdown selection', change: "new: a dropdown's chosen value" },
   {
     version: '0.0.0',
     type: 'cell',
-    change: 'value cells only: header cells are Column header and Row header (batch 5)',
+    change: 'value cells only: header cells are Column header and Row header',
   },
   {
     version: '0.0.0',
     type: 'field',
-    change: 'also a read-only value beside its label, or a table cell under its column header (batch 5)',
+    change: 'also a read-only value beside its label, or a table cell under its column header',
   },
   {
     version: '0.0.0',
     type: 'toggle',
-    change: 'built on the Checkbox reference instead of extends/also (CS 36)',
+    change: 'built on the Checkbox reference',
   },
 ];

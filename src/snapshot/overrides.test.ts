@@ -6,7 +6,7 @@ import { applyOverrides, outline, queryOne, Snapshot, type SnapshotFile } from '
 // A description in words is read by the project's grammar, which the steps module hands in.
 import '../steps/index.ts';
 
-test('overrides correct a bad tree and add what it lacks, marked as overrides (C12)', () => {
+test('overrides correct a bad tree and add what it lacks, marked as overrides', () => {
   const file: SnapshotFile = {
     v: 1,
     kind: 'desktop',
@@ -36,7 +36,7 @@ test('overrides correct a bad tree and add what it lacks, marked as overrides (C
   assert.equal(applyOverrides(file, []), file, 'nothing to apply: the same file');
 });
 
-test('an override names the real Character Map combo box by its label (C12 on a real dump)', async () => {
+test('an override names the real Character Map combo box by its label (a real dump)', async () => {
   const { uiaToMarkup } = await import('../driver-windows/index.ts');
   const raw = JSON.parse(
     readFileSync(join(import.meta.dirname, 'corpus', 'desktop-charmap.uia.json'), 'utf8'),

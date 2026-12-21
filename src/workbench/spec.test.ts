@@ -38,8 +38,8 @@ test('a spec opens as blocks and saves back byte for byte', () => {
 });
 
 test("a block made again with its keys in another order is still the file's own text", () => {
-  // The Workbench's blocks give a block back with its keys in their own order (Dan saw a test marked
-  // unsaved, and a save rewrote a repeat's table and dropped its comment).
+  // The Workbench's blocks give a block back with its keys in their own order: that marks no test
+  // unsaved, and a save keeps a repeat's table and its comment.
   const m = parseSpec(fixture);
   const shuffle = (v: unknown): unknown =>
     Array.isArray(v)

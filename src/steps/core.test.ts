@@ -25,7 +25,7 @@ const same = (a: unknown, b: unknown) => {
       : x && typeof x === 'object'
         ? Object.fromEntries(
             Object.entries(x)
-              // The older reader kept `it` beside a lexicon query; the query is what runs.
+              // `it` stands beside a lexicon query; the query is what runs.
               .filter(
                 ([k, v]) =>
                   v !== undefined &&
@@ -162,7 +162,7 @@ test('phrases.schema serves what the block menus offer: save places, units of ti
   );
 });
 
-test('the grammar keeps the older meanings: margins, value lists, option modes, browsers, colons', () => {
+test('what the grammar means: margins, value lists, option modes, browsers, colons', () => {
   const e = stepEngine();
   const one = (l: string) => bindLine(l, e).actions;
   assert.equal(one(`ensure "{{n}}" equals "12.5" within '0.01'`)[0].margin, 0.01);

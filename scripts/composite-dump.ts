@@ -1,5 +1,5 @@
-// Composite corpus, step C1 (docs/plan.md, "Composite rebuild"): saves real captures into
-// src/snapshot/corpus/ so the metrics (scripts/composite-metrics.ts) run on real dumps offline.
+// The snapshot corpus: saves real captures into src/snapshot/corpus/ so the metrics
+// (scripts/composite-metrics.ts) run on real dumps offline.
 //   node scripts/composite-dump.ts                      the demo site's pages (Chrome)
 //   node scripts/composite-dump.ts --desktop notepad.exe [--name notepad] [--out dir]
 //                                                       one desktop app's raw tree (Windows UIA or

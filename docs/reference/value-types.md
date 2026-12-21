@@ -67,7 +67,7 @@ A value type: a kind of value, written as a literal, read and compared.
 | `cookie` | A cookie of the Browser, by name. | `clear the Browser "token" cookie` | src/backbone/definitions.ts |
 | `count` | How many there are: a whole number from 0. | `0` | src/lexicon/valuetypes.ts |
 | `data` | The root of the value types: a value exactly as it is written or stored, and what a query reads from stored data. Every other value type is a kind of it, so a place that takes data takes any value. Its own tags are what a written value carries when no type is named (it has a length); a type under it reads the writing as something else and takes only its own tags. | `save the "users" data as "users"` | src/backbone/definitions.ts |
-| `date` | A real calendar date: ISO (2026-12-12), or day and month either way round | `2026-12-12` | src/lexicon/valuetypes.ts |
+| `date` | A real calendar date: ISO ("2026-12-12"), or day and month either way round | `2026-12-12` | src/lexicon/valuetypes.ts |
 | `dollar-sign` | Money written with $, which stands for itself unless the locale says which currency it is (the us locale: $ is USD), or a project or profile does (its own dollar-sign with a currency). | `$12.50` | src/lexicon/valuetypes.ts |
 | `duration` | An amount of time, in any of its units. | `ensure the Step duration is less than 30 seconds` | src/backbone/definitions.ts |
 | `element` | The element itself, not its text. | `save the "Total" Cell element as "cell"` | src/backbone/definitions.ts |

@@ -369,7 +369,10 @@ window.pbBlocks = (() => {
   );
 
   // ---- "if it fails" (hidden while it is "stop the test") and "true when" on the if block ----
-  /** What a failure does, in words: the library's IF_IT_FAILS (src/steps/modes.ts), from the schema. */
+  /**
+   * What a failure does, in words: the schema's `ifItFails`, each way of failing with the mode word
+   * in force that says it.
+   */
   const FAILS_MARK = { soft: '⚠', ignore: '↷' };
   const FAILS = new Proxy(
     {},
@@ -1506,7 +1509,7 @@ window.pbBlocks = (() => {
       this.setTooltip(
         "The master block, the root profile (profiles/default/profile.ts): Playwright's config on top (constants, read once before any test), PlayBlocks' settings in the header, and every test and flow inside, inheriting from it.",
       );
-      // In the main canvas it frames the open test (Dan, t223u: no dialog, no separate workspace): a
+      // In the main canvas it frames the open test (no dialog, no separate workspace): a
       // slim header line by default; the caret opens the Playwright slot and the settings in place.
       const caret = (open) =>
         `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12"><path d="${open ? 'M1 3h10L6 9z' : 'M3 1v10l6-5z'}" fill="${role('mark-ink')}"/></svg>`)}`;

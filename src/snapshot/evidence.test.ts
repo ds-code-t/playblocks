@@ -19,7 +19,7 @@ const page = {
   </body></html>`,
 };
 
-test('claims: every source keeps its word beside the resolved value (K1)', () => {
+test('claims: every source keeps its word beside the resolved value', () => {
   const merged = mergeRecords(page, [{ source: 'ocr', key: 'k', nativeId: 'n1', name: 'Submit' }]).file;
   const snap = new Snapshot(merged);
   const n = snap.node('n1');

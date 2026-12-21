@@ -558,7 +558,7 @@ describe('quantifiers inside a chain', () => {
     assert.deepEqual(await find(page, 'every Row with at least 1 checked Cell'), ['a b', 'c d']);
     assert.deepEqual(await find(page, 'every Row with fewer than 1 Cells'), ['empty']);
   });
-  test('verify the Row with every Cell checked keeps the in-chain test (judgment call 4)', async () => {
+  test('verify the Row with every Cell checked keeps the in-chain test', async () => {
     const the = { ...rowWith('every'), quant: undefined, article: 'the' };
     assert.equal((await check(page, { subject: the, claim: { kind: 'exists' } })).pass, true);
     const none = tree({ type: 'Page', kids: [row('x')] });

@@ -531,7 +531,7 @@ export const keysRename = defineOp({
 
 /** The pre-push hook `data.names --install` writes (a POSIX shell script; Git for Windows runs it too). */
 const PRE_PUSH_HOOK = `#!/bin/sh
-# PlayBlocks: names in one folder of the data tree must not clash (2026-12-06).
+# PlayBlocks: names in one folder of the data tree must not clash.
 npx --no-install playblocks data.names || {
   echo "PlayBlocks: rename the clashing names above before pushing (or push with --no-verify)." >&2
   exit 1

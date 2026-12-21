@@ -260,7 +260,7 @@ Each test lists its pickleball source (`from HCR-nn`) for the mapping table. "A�
 - Pass: two `check` events with the placement id, `i: 1`, and `done: true` then `false`.
 
 **PB-HCR-17 Placements follow the page; lost and found (A, P)** — from HCR-29
-- Steps: A places a label on `the "Target" Text` and a highlight on Go. P scrolls the page (wheel), resizes the browser window by hand (Dan) or skips that part, then clicks Rerender. A: `guide list`. A-full: `eval "document.getElementById('card').remove()"`. A: `events wait --after <cursor>`, `guide list`.
+- Steps: A places a label on `the "Target" Text` and a highlight on Go. P scrolls the page (wheel), resizes the browser window by hand or skips that part, then clicks Rerender. A: `guide list`. A-full: `eval "document.getElementById('card').remove()"`. A: `events wait --after <cursor>`, `guide list`.
 - Pass: P's screenshots show both placements staying on their elements after the scroll, the resize, and the re-render (a `found` event may appear for the label); after the removal, a `lost` event names the label, and `guide list` shows it with `lost: true`.
 
 **PB-HCR-18 The person follows a walkthrough with every action kind (A→P→A)** — from HCR-20
@@ -275,7 +275,7 @@ Each test lists its pickleball source (`from HCR-nn`) for the mapping table. "A�
 
 **PB-HCR-21 The panel and placements after reload and navigation (A, P check)** — from HCR-22, 33, 43
 - Steps: A sends a chat message and places a label on Go and a comment on Email. A: `open http://127.0.0.1:8765/hcr.html` (reload), then `open http://127.0.0.1:8765/next.html`, then `open http://127.0.0.1:8765/hcr.html`. After each, A runs `guide list` and P takes a screenshot.
-- Pass: after each load the panel is back and the chat history is kept (P). The rule (round 8, R8-9; round 9, R9-4): a placement stays while the page keeps its document, also when script changes the address (`history.pushState`, a new query); a page is its origin and path (round 10, R10-2: the query and hash are left out), so after a reload, also right after pushState, or coming back with another query, it is found again by its identity (`lost: true` when it is not there); on a new document with another path it is kept but not drawn, and `guide list` marks it `away: true`. Check once with A-full: `eval "history.pushState({}, '', '?tab=2')"`, then `eval "location.reload()"`: the label is drawn (P).
+- Pass: after each load the panel is back and the chat history is kept (P). The rule: a placement stays while the page keeps its document, also when script changes the address (`history.pushState`, a new query); a page is its origin and path (the query and hash are left out), so after a reload, also right after pushState, or coming back with another query, it is found again by its identity (`lost: true` when it is not there); on a new document with another path it is kept but not drawn, and `guide list` marks it `away: true`. Check once with A-full: `eval "history.pushState({}, '', '?tab=2')"`, then `eval "location.reload()"`: the label is drawn (P).
 
 ### Pointing, demonstration, live steps, recording
 
@@ -293,15 +293,15 @@ Each test lists its pickleball source (`from HCR-nn`) for the mapping table. "A�
 
 **PB-HCR-25 Recording the person (A→P→A)** — from HCR-36, 39
 - Steps: A: `record start`. P: click Go, type `rec@example.com` into Email and press Tab, select Large, tick Agree, click Inner inside the iframe, then type `noise` in the chat composer and send it. A: `record list`, then `record stop`. A then reloads the page and replays each returned sentence with `npx playblocks step '<sentence>'`.
-- Pass: the steps are sentences such as `click the "Go" Button` and `enter "rec@example.com" into the "Email" Textbox` (Playwright code only where no sentence fits); nothing from the panel is recorded; the iframe click is recorded as `click the "Inner" Button` (round 8, R8-12); the replay reproduces the page state (P screenshot). P can also start and stop recording with `#pb-rec`; check once that it does.
+- Pass: the steps are sentences such as `click the "Go" Button` and `enter "rec@example.com" into the "Email" Textbox` (Playwright code only where no sentence fits); nothing from the panel is recorded; the iframe click is recorded as `click the "Inner" Button`; the replay reproduces the page state (P screenshot). P can also start and stop recording with `#pb-rec`; check once that it does.
 
 **PB-HCR-26 Secret fields are never recorded or shown (A, P)** — from pickleball's masking checks
 - Steps: A: `record start`. P types `hunter2` into Password and `123456` into One-time code, then `94107` into a numeric Zip code field if the page has one. A: `record stop`, `snap`, `find 'the "Password" Textbox'`.
-- Pass: the recorded steps use `{{secret:...}}` instead of the password and the code; snapshots show `******`; neither value appears in any reply or in `.playblocks/`. A field is secret by whole words in everything that names it: its name, id, `aria-label`, placeholder and `title`, its `<label>` text and what `aria-labelledby` points at (`otp_code`, `pinCode`, `api_key`, `<label>Verification code</label>`; round 9, R9-1, round 10, R10-1): the zip code keeps its value, and so do `secretary`, `tokens`, `boarding_pass`, `pass`, `secret_santa`, `password_hint` and a card's type or holder name. An Indian postal "PIN code" field is masked (it reads like a PIN). Masking covers text (recordings, snapshots, records, logs, the dashboard's index); a screenshot or trace of the page still shows what was on screen.
+- Pass: the recorded steps use `{{secret:...}}` instead of the password and the code; snapshots show `******`; neither value appears in any reply or in `.playblocks/`. A field is secret by whole words in everything that names it: its name, id, `aria-label`, placeholder and `title`, its `<label>` text and what `aria-labelledby` points at (`otp_code`, `pinCode`, `api_key`, `<label>Verification code</label>`): the zip code keeps its value, and so do `secretary`, `tokens`, `boarding_pass`, `pass`, `secret_santa`, `password_hint` and a card's type or holder name. An Indian postal "PIN code" field is masked (it reads like a PIN). Masking covers text (recordings, snapshots, records, logs, the dashboard's index); a screenshot or trace of the page still shows what was on screen.
 
 **PB-HCR-27 The agent's own input is not taken for the person's (A)** — from HCR-40's agent-acting rule
 - Steps: A: `record start`, then `act click 'the "Go" Button'`; `record stop`. Then a one-step walkthrough on Go, and A clicks Go itself with `act`.
-- Pass: the recording is empty and the walkthrough does not advance (fixed 2026-12-02, G2). Also (round 9, R9-3, R9-8): A types into Search with `act`, P then clicks elsewhere on the page, and the recording still has no step for A's text; P then adds to that text and presses Tab, and that is recorded with the whole value, the agent's part included (by design: the step must give the field the value the person left). A's clicks inside the iframe are not recorded either, also in a frame from another origin.
+- Pass: the recording is empty and the walkthrough does not advance (fixed 2026-12-02). Also: A types into Search with `act`, P then clicks elsewhere on the page, and the recording still has no step for A's text; P then adds to that text and presses Tab, and that is recorded with the whole value, the agent's part included (by design: the step must give the field the value the person left). A's clicks inside the iframe are not recorded either, also in a frame from another origin.
 
 ### Shared control
 
@@ -311,7 +311,7 @@ Each test lists its pickleball source (`from HCR-nn`) for the mapping table. "A�
 
 **PB-HCR-29 The agent drives; the person is held back (A, P)** — new (PlayBlocks shared control)
 - Steps: A: `control take`. P clicks Send and types in Search. A: `act click 'the "Go" Button'`. A: `control release`. P clicks Send again.
-- Pass: while A drives, P's click and typing have no effect (`Sent: no`, Search empty) and the page shows the shield; A's act works; after release, P's click works. The same holds inside the iframe (round 9, R9-2: P clicks Inner and types there, nothing happens), and for text from an input method (a Japanese or Chinese IME, or dictation): it may show while composing, and is taken out when it ends.
+- Pass: while A drives, P's click and typing have no effect (`Sent: no`, Search empty) and the page shows the shield; A's act works; after release, P's click works. The same holds inside the iframe (P clicks Inner and types there, nothing happens), and for text from an input method (a Japanese or Chinese IME, or dictation): it may show while composing, and is taken out when it ends.
 
 **PB-HCR-30 Human mode and shared control are separate (A)** — from HCR-74
 - Steps: with `--surface agent-human`, A runs `control take`, `control status`, `control release`; A-full runs the same.
@@ -362,134 +362,134 @@ Each test lists its pickleball source (`from HCR-nn`) for the mapping table. "A�
 - Steps: P closes the session's browser window by hand. A: `snap`, `chat send "still there?"`, `session list`.
 - Pass: record the replies. Expected at least: a clear error on `snap` (not a hang), and `session list` tells the closed session apart. No written rule covers this yet.
 
-### The chat panel, pointing tools, and the agent driving the Workbench (Phases 36 to 38)
+### The chat panel, pointing tools, and the agent driving the Workbench
 
 Setup for 41 to 52: the HCR page (or `examples/consumer/site/kitchen.html`, served by the consumer project's `serve.mjs`) open in a session with the overlay, and the Workbench open in a second Chrome window for 49 to 52. P works only with the mouse and keyboard; A uses the human surface.
 
-**PB-HCR-41 Moving and sizing the panel (P)** — new (Phase 36)
+**PB-HCR-41 Moving and sizing the panel (P)** — new
 - Steps: P opens the panel, drags it by its title bar to the top left, then past the screen's edge; resizes it from its bottom-right corner to about twice its size; types a message; reloads the page and opens the panel again.
 - Pass: the panel follows the drag and stays on screen at the edge; a press that does not move opens or closes it, a drag never does; the size holds and the chat log grows with it; after the reload it is in the same place at the same size (P screenshots before and after). Typing still works after the resize.
 
-**PB-HCR-42 Popping the panel out and back (P, A)** — new (Phase 36)
+**PB-HCR-42 Popping the panel out and back (P, A)** — new
 - Steps: P types a half-written message, then clicks ⧉. A: `chat send "while popped out"`. P reads it in the pop-out window and replies from there. P clicks ⤓ (or closes the window). Then P pops it out again and A runs `chat dock`.
 - Pass: the panel leaves the page and appears in an always-on-top window with the half-written message kept; the page shows no panel (or, without Picture-in-Picture, a chip saying the chat is in its own window and the Workbench's chat window opens); A's message arrives there and P's reply reaches A (`events wait`); ⤓, closing the window, or `chat dock` brings the same panel back into the page. Record which way the browser popped it out.
 
-**PB-HCR-43 PlayBlocks' UI never reaches the page (P)** — new (Phase 36); Dan's report of clicks on the panel and overlays breaking the page in older builds
+**PB-HCR-43 PlayBlocks' UI never reaches the page (P)** — new; Dan's report of clicks on the panel and overlays breaking the page in older builds
 - Steps: on a page with a menu that closes on any outside click, a drag library, and a focus trap (the kitchen sink's modal works for the trap): P opens the menu, then clicks the panel, types in it, scrolls its log with the wheel, right-clicks it, drags it, uses the magnifier, and clicks a comment card's button. A-full: `logs`.
 - Pass: the menu stays open, nothing on the page moves or reacts, the modal keeps focus only when P clicks the page; `logs` shows no page errors. Then P clicks the page itself: the page reacts as usual.
 
-**PB-HCR-44 The panel keeps up (P, A)** — new (Phase 36)
+**PB-HCR-44 The panel keeps up (P, A)** — new
 - Steps: A sends 20 messages in a row (`chat send` in a loop). P scrolls the page fast with a highlight and a label placed, then types and sends five messages quickly.
 - Pass: every message shows, in order, without the page stuttering; the highlight stays on its element while scrolling (P screenshots mid-scroll); A receives P's five messages in order within a second or two each (`events wait` timestamps). Note any lag P can see.
 
-**PB-HCR-45 The magnifier (P)** — new (Phase 37)
+**PB-HCR-45 The magnifier (P)** — new
 - Steps: P turns on Magnifier, drags its red square over small text, a coloured box and an image, then near each edge of the window.
 - Pass: the lens beside the square shows the spot under it, enlarged and readable, updating while P drags (P screenshot); the lens never covers the square and flips to the other side near an edge; turning it off removes both.
 
-**PB-HCR-46 Picking elements into the palette (P→A)** — new (Phase 37)
+**PB-HCR-46 Picking elements into the palette (P→A)** — new
 - Steps: P turns on Pick elements and clicks a button, a text box with text in it, a password field, and a table cell; then turns it off. P hovers a palette entry, clicks Copy, and pastes into the chat composer; removes one entry with ×. A: `palette list`, then `palette add 'the "Submit" Button'`.
 - Pass: each pick adds an entry and does not press the button or change the page; entries read as steps say them (`the "Buy" Button`); hovering shows the attributes (text, value, id, class…), and the password's value shows as `(hidden)`; Copy puts the phrase on the clipboard; `palette list` matches what P sees; A's added entry appears in P's palette. In the Workbench, P selects a step and clicks a palette entry: the step's first row now uses that element.
 
-**PB-HCR-47 The pretend cursor (A→P)** — new (Phase 37)
+**PB-HCR-47 The pretend cursor (A→P)** — new
 - Steps: A: `guide place --items '[{"kind":"cursor","target":"the \"Buy\" Button","text":"Click Buy to finish"}]'`. P watches for ten seconds, then scrolls. A: `guide clear`.
 - Pass: a cursor glides to the button's middle, a ripple shows the click, and it repeats, with the caption next to the button (above it when there is room, below when not); it follows the button when P scrolls; it never clicks anything (the page does not react); `guide clear` removes it.
 
-**PB-HCR-48 "Do it for me" (A→P→A)** — new (Phase 37)
+**PB-HCR-48 "Do it for me" (A→P→A)** — new
 - Steps: A starts a walkthrough of three steps: type an email (with a `value`), pick a size (`select`, with a `value`), press Submit. P does the first step by hand, clicks "Do it for me" on the second and third.
 - Pass: the first step advances when P types; on the others the Workbench does the step (the field and the page change as if a person did it) and the walkthrough moves on; `events wait` shows `guide.do` for steps 2 and 3 and `guide.done` with 3 steps. A step whose element is gone answers in the chat instead of hanging.
 
-**PB-HCR-49 The agent shows the person a spec (A→P)** — new (Phase 38)
+**PB-HCR-49 The agent shows the person a spec (A→P)** — new
 - Steps: A (human surface): `wb open <spec>`, `wb select '#3'`, `chat send "this is the step I mean"`; then `wb view code`, `wb view blocks`.
 - Pass: P sees the spec open, the third step selected and flashing, and the message; then the code, then the blocks again. `wb state` says what P sees at each point.
 
-**PB-HCR-50 The agent shows the person a run (A→P)** — new (Phase 38)
+**PB-HCR-50 The agent shows the person a run (A→P)** — new
 - Steps: A-full runs the spec (`test <spec>`). A: `wb view log`, then `wb dashboard --text "<test title>"`, then `wb dashboard --view timeline`, then `wb dashboard --close`.
 - Pass: P sees the log view with resolved values on the steps; then the dashboard beside the blocks, filtered to that test; then the timeline; then it closes. P can open the dashboard in its own tab from the panel's ↗.
 
-**PB-HCR-51 The agent shows the person a query (A→P)** — new (Phase 38)
+**PB-HCR-51 The agent shows the person a query (A→P)** — new
 - Steps: A: `wb query 'Button AND text~Save'`. P reads the counts on the query blocks, changes the query, and clicks OK.
 - Pass: the query builder opens with the query as blocks and counts from the session; P's change is P's own (A's next `wb state` is unaffected by it).
 
-**PB-HCR-52 The agent and the person talk while the agent drives the Workbench (A↔P)** — new (Phase 38); a full conversation
+**PB-HCR-52 The agent and the person talk while the agent drives the Workbench (A↔P)** — new; a full conversation
 - Steps: P asks in the page's chat panel: "why did the last run fail?" A answers in the chat while it runs `wb view log`, `wb select` on the failing step, `wb dashboard --status failed`, and `guide place` a highlight on the element on the page; P asks a follow-up; A pops the answer's evidence into the chat (`chat send --file` a screenshot).
 - Pass: every change shows in the Workbench and on the page as A says it; the chat stays responsive throughout; nothing A does in the Workbench changes the page under test. Record the time from each of P's questions to A's first visible change.
 
-### The consumer project (Phase 39)
+### The consumer project
 
-**PB-HCR-53 The regression through the consumer project (A)** — new (Phase 39)
+**PB-HCR-53 The regression through the consumer project (A)** — new
 - Steps: A-full runs `npm test` in `examples/consumer` twice in a row, then once with `--workers 8`.
 - Pass: every test passes each time (the soft-failure test is expected to fail); one test server is started per run (one `serve.mjs` process while it runs); no run reads another's orders or saved values.
 
-**PB-HCR-54 The settings panel (P)** — new (Phase 44)
+**PB-HCR-54 The settings panel (P)** — new
 - Steps: P opens a spec in the Workbench, clicks Settings (Settings menu, or the "▸ Master block" frame line above the canvas), sets "Pause between phrases" to 300 and OK; then right-clicks a step inside a container, Settings…, and sets Screenshots to never.
 - Pass: `profiles/default/profile.ts` holds the pause; the step's dialog shows 300 faintly with "project"; the step's code gains `profile: { screenshots: 'never' }`; running the test is visibly slower between phrases.
 
-**PB-HCR-55 The repeat and screen blocks (P)** — new (Phases 43 and 53)
+**PB-HCR-55 The repeat and screen blocks (P)** — new
 - Steps: P opens the block menu (Blocks… beside the canvas, or a block group of the profile editor's blocks), drags in a repeat block, flips "checked at the bottom", sets "until" with a check; drags in a screen block named after a page and runs the test twice.
 - Pass: the slot row moves below the steps; the saved code reads `await repeat({ until: ..., check: 'bottom' }, ...)`; after the first run the screen block shows the page's picture; changing the page so a step's description finds another element fails the second run naming both elements.
 
-**PB-HCR-56 Categories and data as blocks (P)** — new (Phases 46 and 48)
+**PB-HCR-56 Categories and data as blocks (P)** — new
 - Steps: P clicks Loading under Categories (Tests mode of the Explorer), removes the `.loading` marker block, keeps "anywhere", OK; opens a data file under Data, unlocks it, edits one table cell, saves; then in the Explorer's Data mode opens the same file's tree and changes one value in place (Enter).
 - Pass: `categories.selectors.yaml` holds the edited Loading with `{ where: anywhere }`, and Reset brings the defaults back; the data file changes only in that cell (comments and spacing unchanged), and the tree edit changes only that value the same way.
 
-**PB-HCR-57 Watching what the person does (A + P)** — new (Phase 51)
+**PB-HCR-57 Watching what the person does (A + P)** — new
 - Steps: A starts a session on a page, runs `playblocks watch --lines` once and notes the last row's `seq`, then runs `playblocks watch --human --since <seq> --wait 60000 --lines` (without `--since` the wait returns the whole backlog at once); P clicks a button and types in a field on that page; A runs `playblocks diagnose --lines` after the page logs an error.
 - Pass: A's wait returns within a second of P's click, as one line (`kind=input sub=click target=...`); typing shows as one `type` row with the character count, never the text; `diagnose` lists the page error with its first stack frame.
 
-**PB-HCR-58 Sandboxes (A)** — new (Phase 51)
+**PB-HCR-58 Sandboxes (A)** — new
 - Steps: A runs `sandbox.create try-fix`, `sandbox.write try-fix tests/x.spec.ts --from fixed.ts`, `sandbox.run try-fix tests/x.spec.ts`, `sandbox.diff try-fix`, then `sandbox.promote try-fix` and `sandbox.drop try-fix`.
 - Pass: the project's file is unchanged until promote; the run's launch in the dashboard names the sandbox; promote refuses when the project's file changed meanwhile (until `--force`); `.playblocks/sandboxes/try-fix` is gone after drop.
 
-**PB-HCR-59 The agent arranges the window (A + P)** — new (GUI plan W1)
+**PB-HCR-59 The agent arranges the window (A + P)** — new
 - Steps: A runs `wb.layout --chat '{"collapsed":true}' --explorer '{"size":320}'`, then `wb.command view.picture`; P reloads the page.
 - Pass: Chat collapses and the Explorer widens at once, with an outline cue and "Agent: layout" in the status line; after the reload the same layout is back; `wb.state` reports it; Settings ▸ Reset layout brings the defaults.
 
-**PB-HCR-60 The control chip (A + P)** — new (W1)
+**PB-HCR-60 The control chip (A + P)** — new
 - Steps: A runs `control.take`, then `control.release`, with the Inspector collapsed.
 - Pass: the chip in the top bar says who drives within a second each time; P's Take works from the chip.
 
-**PB-HCR-61 The agent opens a file over the person's unsaved edits (A + P)** — new (W2, W6)
+**PB-HCR-61 The agent opens a file over the person's unsaved edits (A + P)** — new
 - Steps: P edits a step in an open test and does not save; A runs `wb.open` on another test, then `wb.tab --close` on the first; then `profile.new Pega` and `wb.explorer --reveal defs:project/Pega/type` (a fresh project has no `profiles/default` folder).
 - Pass: the first tab keeps a dirty dot and its edit comes back when P selects it; the close is refused ("the person decides"); P closing it asks Save, Discard or Cancel; the profile editor shows the kind.
 
-**PB-HCR-62 A question while Chat is collapsed (A + P)** — new (W1, W9)
+**PB-HCR-62 A question while Chat is collapsed (A + P)** — new
 - Steps: P collapses Chat; A runs `ask "Which account?" --choices A,B`.
 - Pass: the question chip shows in the top bar; clicking it opens Chat on the question; the answer reaches A (`events.wait`).
 
-**PB-HCR-63 The agent's search, seen by the person (A + P)** — new (W3)
+**PB-HCR-63 The agent's search, seen by the person (A + P)** — new
 - Steps: A runs `wb.search checkout --scopes tests,data`, then `wb.search --open 1`.
 - Pass: the search box shows the query and the hits P sees match the reply; the first hit opens; `project.search checkout` returns the same order.
 
-**PB-HCR-64 First edit of an inherited definition (P, A)** — new (W6, Dan 2026-12-14 1:47 PM)
+**PB-HCR-64 First edit of an inherited definition (P, A)** — new
 - Steps: in Definitions ▸ The project ▸ a profile ▸ type (Show inherited), P selects an inherited type, Copy to the profile and edit; A runs `defs.usage project/<above>/type/<type>`; on the profile's row P sets a meaning `mode:verify` to `{"ifItFails":"stop"}`, and under relation takes out `near`.
 - Pass: the copy shows ✎ own in the profile and the original is unchanged; the usage lists the profiles reached; `profiles/<name>/grammar.json` holds the meaning and the removal; a step with `near` does not read under that profile and still reads elsewhere; a change that would clash is refused with nothing written.
 
 
-**PB-HCR-65 Block selection persists (P, A)** — new (W10)
+**PB-HCR-65 Block selection persists (P, A)** — new
 - Steps: P selects a block, clicks into the Explorer, then the chat, then outside the browser window, and returns; P switches to another tab and back.
 - Pass: the block stays drawn as selected each time, labelled "selected by you"; `wb.state` still reports it under `selection.canvas`.
 
-**PB-HCR-66 Multi-select, shared and set by the agent (P, A)** — new (W10; Dan t222u)
+**PB-HCR-66 Multi-select, shared and set by the agent (P, A)** — new
 - Steps: P clicks one block, Shift+clicks another, Ctrl+clicks a third. A runs `wb.state`, then `wb.select "#4" --add` and `wb.highlight --blocks "#2"`. P clicks a block. A runs `events.wait --types selection`.
 - Pass: Shift+click selects the range from the anchor in file order (nested blocks inside included) and Ctrl+click toggles; every selected block has the same strong outline and the anchor is labelled; A's read matches what P sees (`picked` lists the same blocks); P sees "selected by agent" on A's block and a dashed "highlighted by agent" outline that does not change the selection; the status line counts the selection; A gets P's change as a `selection` event.
 
-**PB-HCR-68 The agent marks and guides inside the Workbench window (A, P)** — new (W12; Dan, 5:29 to 5:33 PM; A74 to A76)
+**PB-HCR-68 The agent marks and guides inside the Workbench window (A, P)** — new
 - Steps: A reads `wb.state` (`markable`), then `wb.mark block:<id> --style warn --note "Check this step"`, `wb.mark palette:pb_if --style point --note "Drag this in"`, `wb.mark button:file.save --style done`, `wb.mark row:users/admin --reveal`; P scrolls and zooms the canvas and collapses the block. A collapses the Inspector and marks `itab:info` without and then with `--reveal`. A runs `guide.place` with `wb:block:#1` (highlight) and `wb:control:file.save` (arrow), `guide.list`, `guide.clear`, `ask "Save now?" --choices Yes,No --near wb:control:file.save`, and `point --in workbench`; P answers on the Save button and clicks a step. A runs `wb.snap` and `wb.unmark --all`.
 - Pass: each mark is on the real element (the block's own outline, the row, the button) with its word and note inside it, never colour alone; the block's note moves, zooms and hides with it; the palette block is marked in the open toolbox category; `itab:info` without `--reveal` fails saying it is not showing and how to show it, with `--reveal` the Inspector opens; only the arrow is drawn over the window; `guide.list` marks the window's items `{ in: workbench }`; the card's Yes answers the question and the card goes; `point` returns `wb:block:#2`; `wb.snap` lists the marks (`mark`, `word`); after `wb.unmark --all` nothing of a mark is left; the test file is unchanged.
 
-**PB-HCR-69 The Chat panel floats, anchors and docks (P, A)** — new (W13)
+**PB-HCR-69 The Chat panel floats, anchors and docks (P, A)** — new
 - Steps: P drags the Chat by its title bar onto the canvas, resizes it from an edge and a corner, types a message and sends it; A asks a question (the chip and unread count show). A runs `wb.layout --chat '{"anchor": "wb:block:#1"}'`; P scrolls and zooms the canvas. P reloads the Workbench. P unpins with 📌, drags it again, then runs View ▸ Dock the Chat (A: `wb.command view.chat-dock`).
 - Pass: the Chat moves and resizes anywhere in the window and its title bar stays reachable; `#chat`, `#questions`, `#chat-text`, `#chat-send`, the unread count and the question chip work while it floats; anchored, it sits beside block 1 without covering it and follows it on scroll and zoom; `wb.layout` reports `floating`, `x`, `y`, `w`, `h` and `anchor`; after the reload it is where it was; dragging it by hand unpins it; one command docks it back at its docked size; nothing is written into the project.
 
-**PB-HCR-71 The built-in tutorial without an agent (P)** — new (W14, Dan t220u)
+**PB-HCR-71 The built-in tutorial without an agent (P)** — new
 - Steps: with no agent connected, P opens Help ▸ Tutorial: build your first test and follows it: the top bar, the Explorer modes, opening the scratch area, the canvas tabs and views, placing a typed step, writing `click the "Save" Button`, trying it on an open page, the Inspector tabs. P checks `git status` in the project.
 - Pass: each step is a card beside its outlined target (no popup); a step that asks P to do something waits and goes on once P has done it; the cards name and explain Tests, Data, Files, Definitions, the canvas tabs, Steps and Picture, and the five Inspector tabs; the project's tests are unchanged and `git status` is clean.
 
-**PB-HCR-72 An agent triggers a predefined tutorial (A, P)** — new (W14)
+**PB-HCR-72 An agent triggers a predefined tutorial (A, P)** — new
 - Steps: A runs `tutorial.list`, then `tutorial.start workbench`; P follows two steps; A runs `tutorial.state`, `tutorial.next` on a step that waits for P, then `tutorial.start block:pb_loop` (a block's mini tutorial); P also opens one with right-click ▸ Show me how. A looks for an op to change a tutorial's content.
 - Pass: the tutorials run as shipped; `tutorial.state` shows the step P is on and that it waits for P; `tutorial.next` is refused while the step waits; every block kind has a mini tutorial; no op writes a tutorial (`tutorial.*` are list, start, state, next, back, stop).
 
-**PB-HCR-73 The scratch work area (P, A)** — new (W14; Q23 as A-call)
+**PB-HCR-73 The scratch work area (P, A)** — new
 - Steps: P opens Help ▸ Scratch area, places a typed step, writes a click, presses Try on the page with a session open, then reloads the Workbench and opens the scratch area again; A runs `scratch.state`; P presses Clear.
 - Pass: the area is marked "not saved", sits below the canvas tabs and is separate from the project's tests; the step runs on the page; after the reload the blocks are still there; A's read lists the same blocks and sentences P sees; after Clear it is empty; nothing was ever written under the project (`git status` clean).
 
@@ -497,7 +497,7 @@ Setup for 41 to 52: the HCR page (or `examples/consumer/site/kitchen.html`, serv
 
 Cases 74 to 76 run on their own with `node scripts/hcr-run.ts` (below, "Run by the agent alone"); 77 to 84 are covered by the e2e files named, and P's eyes on them are a headed check.
 
-**PB-HCR-74 Direct control in human mode: batch and --diff on the form (A)** — new (Phases 65 to 70)
+**PB-HCR-74 Direct control in human mode: batch and --diff on the form (A)** — new
 - Steps: A: `open <hcr.html>`, `batch '[["step","enter \"ada@x.io\" into the \"Email\" Textbox"],["step","click the \"Go\" Button","--diff"]]'`, `state.digest`. P reads `#went`.
 - Pass: the batch is `ok` with both steps' receipts and the click's diff; P sees `Went: ada@x.io`; `state.digest` in human mode holds only `page` (url, title, text) and `fields` (the Email textbox), never the typed value, and no storage.
 
@@ -509,11 +509,11 @@ Cases 74 to 76 run on their own with `node scripts/hcr-run.ts` (below, "Run by t
 - Steps: A-full runs 10 `snap --max 5` while A sends 20 `chat send`.
 - Pass: every `chat send` answers within 1.5 s.
 
-**PB-HCR-77 One test per work area (P, A)** — new (Dan, 2026-12-14 8:18 PM) — `src/workbench/testbar.e2e.ts`
+**PB-HCR-77 One test per work area (P, A)** — new — `src/workbench/testbar.e2e.ts`
 - Steps: open a file with a hook, a test and a group of two tests. P reads the test bar, switches to the group's second test and edits it; A: `wb.open <file> --test one`, then `--test setup`, `wb.state`; P saves.
 - Pass: the canvas holds only the current test; the bar lists "one", "group › two", "group › three", "File setup"; the setup view shows each test as one locked line; the saved file has the edit and the rest byte for byte; an unknown test name is refused with the list.
 
-**PB-HCR-78 Play from a block, play a selection, Pause, Stop and the trail (P, A)** — new (Q19) — `src/workbench/playhead.e2e.ts`
+**PB-HCR-78 Play from a block, play a selection, Pause, Stop and the trail (P, A)** — new — `src/workbench/playhead.e2e.ts`
 - Steps: P selects one step (only "Play from here" shows), plays from it; selects two of three steps and plays the selection; during a slow run presses Pause, Continue, Stop. A: `trail.state`, `test --only`, `pause.request`.
 - Pass: the steps before the playhead and after the selection do not run; the run reports passed; the current step is drawn strongest and the two before it dimmer; A's reads agree.
 
@@ -521,21 +521,21 @@ Cases 74 to 76 run on their own with `node scripts/hcr-run.ts` (below, "Run by t
 - Steps: P opens a test, then View ▸ Project overview.
 - Pass: the test opens on its own, with no master block around it; the overview is a tab of its own with PlayBlocks' defaults above the master block, Playwright's options in its top slot and one line per test inside it; the Profile tab shows Playwright's options; the test file is never written with any of it.
 
-**PB-HCR-80 Steps as lines of phrase blocks; the examples gallery (P)** — new (Dan, 2026-12-15) — `src/workbench/sentence.e2e.ts`
+**PB-HCR-80 Steps as lines of phrase blocks; the examples gallery (P)** — new — `src/workbench/sentence.e2e.ts`
 - Steps: P opens a test with an `if … then:` line, a query with a part clipped on and a check; clicks the folded query; clicks "+ else" at the foot of the if's C; picks another claim on the check; saves; opens Build a step from the profile editor's blocks and drags an `if` onto the canvas; opens the Gallery and runs "An if over nested steps (the colon)".
 - Pass: each sentence is one line of phrase blocks; the folded query opens in place; the else line appears under the if; only the edited lines change in the file; the dropped if becomes a step line; the gallery's log says the if did not hold and the else ran, and nothing is written into the project.
 
 **PB-HCR-81 Given lines (P, A)** — `src/workbench/fused.e2e.ts`
 - Pass: `given` lines show on top of the next step; saving writes them byte for byte; a thing is found only when first used.
 
-**PB-HCR-82 A definition shipped with PlayBlocks is copy-only (P)** — new (Dan, 5:36 PM) — by hand
+**PB-HCR-82 A definition shipped with PlayBlocks is copy-only (P)** — new — by hand
 - Steps: P opens Definitions, shows inherited entries, picks a shipped element type and presses Edit.
 - Pass: the only choices are "Copy to <profile> and edit" and Cancel; the shipped file is never written (`git status` clean).
 
-**PB-HCR-83 What the person sees, read by the agent (A)** — new (W11, G220) — `src/workbench/wbsnap.e2e.ts`
+**PB-HCR-83 What the person sees, read by the agent (A)** — new — `src/workbench/wbsnap.e2e.ts`
 - Pass: `wb.snap` lists the window's tagged parts with the selected step marked; `--since` answers "same" while nothing changes; a `--deep` reply without `--max` is at most about 50 KB and its `cut` says how to read the rest (`--save` and `snapshot.query 'css=…'`).
 
-**PB-HCR-84 The agent marks and points inside the Workbench (A, P)** — new (W12) — `src/workbench/wbmark.e2e.ts` (and PB-HCR-68)
+**PB-HCR-84 The agent marks and points inside the Workbench (A, P)** — new — `src/workbench/wbmark.e2e.ts` (and PB-HCR-68)
 - Pass: `wb.mark` puts a word and a style on a block, a toolbox block, a row and a button; `wb.state --markable` lists the names; `point --in workbench` returns the step the person clicked.
 
 ### Run by the agent alone
@@ -621,7 +621,7 @@ New in PlayBlocks (no pickleball source): PB-HCR-23, 29, 31, 32, 34, 38, 40, W05
 - **G2 (fixed 2026-12-02)** The agent's own clicks counted as the person's in recording, pointing, and walkthroughs (PB-HCR-27). The overlay now ignores input marked as the agent's; covered by `channel.e2e.ts`.
 - **G3** No way to steer or cancel a running walkthrough (PB-HCR-20).
 - **G4** A page alert is dismissed before the person sees it, and the agent cannot answer one on a session (PB-HCR-35).
-- **G5** Placements across navigation have a rule now (PB-HCR-21; rounds 8 and 9). Still none for a browser the person closed (PB-HCR-40).
+- **G5** Placements across navigation have a rule now (PB-HCR-21). Still none for a browser the person closed (PB-HCR-40).
 - **G6** Desktop: no placements, pointing, walkthroughs, highlight boxes, or input shield (W07, W08).
 - Smaller, from the mapping table: sensitive text cards, toast and progress cards, placement time-to-live, a blocking overlay, a panel-state read, snapshot deltas, DOM mutation and console follow streams, an element watch, and the file-input offer.
 
@@ -666,5 +666,5 @@ Checks from pickleball's scoreboards (`3.0.0-regression-scoreboard.md`, `3.0.0-w
 | The consumer project as the regression (every control, service calls, nesting, parallel workers) | covered by `src/config/consumer.e2e.ts` (runs the whole project); HCR-53 |
 | CLI reply time while other clients run | covered by `scripts/hcr-run.ts` (PB-HCR-76): 20 forwarded `chat send` calls while 10 `snap` calls run, each under 1.5 s (median 27 to 48 ms on the 2-core Linux workspace) |
 
-Added on 2026-12-02: the overlay after a reload, agent input not taken for the person's, and panel text kept out of the page (all in `channel.e2e.ts`). Still suggested: the overlay after reload and navigation; agent input not taken for the person's (G2); a JavaScript dialog during a session; a closed browser under a session; no process left after `host stop` on Windows; own UI not recorded; the agent `wait` op ignoring panel text.
-| One test per work area; play, selection and the trail; the master block; the pill magnifier; given lines; what the person sees; marks in the Workbench | covered by `src/workbench/testbar.e2e.ts`, `playhead.e2e.ts`, `masterframe.e2e.ts`, `pills.e2e.ts`, `stepblocks.e2e.ts`, `fused.e2e.ts`, `wbsnap.e2e.ts`, `wbmark.e2e.ts` (HCR 77 to 84) |
+Added on 2026-12-02: the overlay after a reload, agent input not taken for the person's, and panel text kept out of the page (all in `channel.e2e.ts`). Still suggested: the overlay after reload and navigation; agent input not taken for the person's; a JavaScript dialog during a session; a closed browser under a session; no process left after `host stop` on Windows; own UI not recorded; the agent `wait` op ignoring panel text.
+| One test per work area; play, selection and the trail; the master block; the pill magnifier; given lines; what the person sees; marks in the Workbench | covered by `src/workbench/testbar.e2e.ts`, `playhead.e2e.ts`, `masterframe.e2e.ts`, `pills.e2e.ts`, `stepblocks.e2e.ts`, `fused.e2e.ts`, `wbsnap.e2e.ts`, `wbmark.e2e.ts` |

@@ -113,7 +113,7 @@ const parseOp = defineOp({
  * The parse reply an agent reads: a quoted
  * part is a `value` with its matching rule and its role (an
  * element's text, one of its attributes, or a value of its own); never the internal `exact`,
- * which only says whole text or part of it. `--raw` keeps the shape the blocks use.
+ * which only says whole text or part of it.
  */
 function readableActions(actions: unknown): unknown {
   const walk = (x: unknown): unknown => {
@@ -821,7 +821,7 @@ const profileGrammarOp = defineOp({
     kind: { type: 'string', desc: 'the kind of a word being added (comparison, relation, state …)' },
     value: {
       type: 'json',
-      desc: "word: its definition (forms, aliases …); template: { pattern, makes, about, example }; kind: { layer, about, example }; meaning: { like } | { soft } | { atLeast, atMost }; tag: { about, menus, verbs } (menus false: its words are not offered in the step menus; verbs: a verb done the tag's way on a thing carrying it, verb to its steps)",
+      desc: "word: its definition (forms, aliases …); template: { pattern, makes, about, example }; kind: { layer, about, example }; meaning: { like: '<word>' }, or its own parts (a part it does not have is refused, naming those it has); tag: { about, menus, verbs } (menus false: its words are not offered in the step menus; verbs: a verb done the tag's way on a thing carrying it, verb to its steps)",
     },
   },
   async run(i: { name: string; action: string; key?: string; kind?: string; value?: unknown }, ctx) {
@@ -884,7 +884,7 @@ const profileGrammarOp = defineOp({
       if (!i.value || typeof i.value !== 'object' || Array.isArray(i.value))
         throw new PbError(
           'E_INPUT',
-          'a meaning\'s --value is a map: { "like": "<word>" }, { "soft": true } or { "atLeast": 1 }',
+          'a meaning\'s --value is a map: { "like": "<word>" }, { "ifItFails": "soft" } or { "atLeast": 1 }',
         );
       g.meanings = { ...(g.meanings ?? {}), [key]: i.value };
     } else if (i.action === 'drop') {

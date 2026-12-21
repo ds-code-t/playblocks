@@ -38,7 +38,7 @@ const workbenchOp = defineOp({
     process.off('SIGTERM', onSignal);
     await wb.stop();
     // Close the chat and Workbench windows now, and make sure the process ends even if a library
-    // left a handle open (the chat window used to stay, and the process with it).
+    // left a handle open.
     closeAppWindows();
     setTimeout(() => process.exit(process.exitCode ?? 0), 2000).unref();
     return { url: wb.url, stopped: true };

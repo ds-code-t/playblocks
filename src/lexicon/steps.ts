@@ -31,6 +31,6 @@ export function checkQuantifiedSlots(slots: (Operand | undefined)[], verb: strin
   if (q.length > 1 && !verbAllows)
     throw new PbError('E_INPUT', `"${verb}" has a quantifier in two slots`, {
       possibleCause:
-        'this may be because each to each or paired in order is not said; one quantified slot per step (batch 28), or a verb whose definition says what two mean',
+        'this may be because each to each or paired in order is not said; one quantified slot per step, or a verb whose definition says what two mean',
     });
 }

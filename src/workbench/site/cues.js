@@ -1,4 +1,4 @@
-/* Agent-activity cues (GUI plan W9, 9.3): when the agent drives the window, the part it touched is
+/* Agent-activity cues: when the agent drives the window, the part it touched is
    outlined for a moment and the status line says what it did. "Follow the agent" (off by default,
    kept per browser) also opens a collapsed panel the agent works in, so the person sees it; off,
    nothing moves under the person's hands. Cues never take focus. */
@@ -55,7 +55,7 @@
   });
   $('#statusbar')?.append(box);
   window.pbAgentCue = cue;
-  // G5: an agent reads and sets "Follow the agent" (wb.layout --follow), as the checkbox does.
+  // An agent reads and sets "Follow the agent" (wb.layout --follow), as the checkbox does.
   window.pbCues = {
     follow: () => follow,
     setFollow(on) {

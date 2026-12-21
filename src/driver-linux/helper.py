@@ -1,4 +1,4 @@
-# PlayBlocks' Linux desktop helper (Phase 64): AT-SPI for the tree, real input through the X server
+# PlayBlocks' Linux desktop helper: AT-SPI for the tree, real input through the X server
 # (AT-SPI's own event synthesis, which uses XTest; xdotool for key chords when it is there).
 # One JSON request per line on stdin, one JSON answer per line on stdout. Same commands as the
 # Windows helper; element ids are paths of child indexes from the attached window ("0.3.1").
@@ -89,7 +89,7 @@ def node(acc, id, budget):
         count = acc.get_child_count()
     except Exception:
         count = 0
-    # Over a budget, say so on the node instead of stopping silently (composite rebuild C3).
+    # Over a budget, say so on the node instead of stopping silently.
     if count > 500:
         n['cut'] = 'children'
     for i in range(min(count, 500)):
@@ -123,7 +123,7 @@ def attach(a):
         for w in windows(app):
             before.add((app.get_process_id(), w.get_name()))
     if a.get('app'):
-        # The embedded web graft (C11): the app's own arguments and environment (a DevTools port).
+        # The embedded web graft: the app's own arguments and environment (a DevTools port).
         env = dict(os.environ, **(a.get('env') or {}))
         PROC = subprocess.Popen([a['app']] + list(a.get('args') or []), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True, env=env)
         base = os.path.basename(a['app'])
@@ -197,7 +197,7 @@ def keys(chord):
 def type_text(text):
     # Characters on the keyboard map (plain ASCII) go in runs. Every other character makes AT-SPI
     # remap one spare keycode, and a later remap overwrites it before the app has read the earlier
-    # press (round 8, R8-1: "Grüße" came out "Gréée"). So those go one at a time, with a pause for
+    # press ("Grüße" comes out "Gréée"). So those go one at a time, with a pause for
     # the X round trip between them.
     run = ''
     for ch in text:

@@ -1,4 +1,4 @@
-/* The composite snapshot of the Workbench window (GUI plan 8.9).
+/* The composite snapshot of the Workbench window.
    Its main purpose is knowing exactly what the person sees when that matters (above all when there is
    confusion); also debugging PlayBlocks itself, and when the person asks. It is not for routine reads:
    wb.state and the other ops give the state.
@@ -300,7 +300,7 @@
     stampRegions();
     const stamped = performance.now() - t0;
     // What shows, plus every marked part even when it does not show (a palette block whose toolbox
-    // category has closed, a row scrolled away): the agent always sees its own marks (HCR 68).
+    // category has closed, a row scrolled away): the agent always sees its own marks.
     const parts = [...document.querySelectorAll('[data-pb]')].filter(
       (el) => deep || visible(el) || el.hasAttribute('data-pb-mark'),
     );

@@ -70,7 +70,7 @@ test('levels and reveal on desktop markup: collapsed items, scrolled lists, disa
   assert.match(outline(s), /option "Device 15" ~scroll n\d+ dy=300/);
 });
 
-test('a label named "Status" shows its own caption as its text (Casita retest)', () => {
+test('a label named "Status" shows its own caption as its text', () => {
   const root: UiaNode = {
     type: 'Window',
     name: 'Test App',
@@ -92,7 +92,7 @@ test('a label named "Status" shows its own caption as its text (Casita retest)',
   assert.match(SOURCE, /psi\.FileName = "explorer\.exe"; psi\.Arguments = app;/);
 });
 
-test('a message box (#32770) in the app is a dialog; the app window itself never is (Casita retest 2)', () => {
+test('a message box (#32770) in the app is a dialog; the app window itself never is', () => {
   const root: UiaNode = {
     type: 'Window',
     name: 'Test App',
@@ -715,7 +715,7 @@ test('WinForms controls reported as UIA Panes are typed from their window class'
   assert.equal(queryOne(snap, 'the "I agree" Checkbox').name, 'I agree');
   assert.ok(outline(snap).includes('Save'));
   // One label names one control: "Full name" names the field beside it, not the slider below
-  // the check box and the radio (C3, label pairing).
+  // the check box and the radio.
   assert.equal(snap.nodes.find((n) => n.role === 'slider')?.name ?? '', '');
   assert.equal(snap.nodes.find((n) => n.role === 'textbox')?.name, 'Full name');
 });
@@ -740,7 +740,7 @@ test('real dumps (composite corpus): classic combo box value, label colons, nowh
   assert.throws(() => queryOne(notepad, 'the "File" Menu Item'), /looks reduced/);
 });
 
-test('helper cuts reach the snapshot as cut marks (C3)', () => {
+test('helper cuts reach the snapshot as cut marks', () => {
   const c = uiaToMarkup({
     type: 'Window',
     name: 'Big',
@@ -822,7 +822,7 @@ test('the helper: one front method (j2), a safe main window, a Store app already
   assert.match(SOURCE, /Same\(w\.Current\.ClassName, "ApplicationFrameWindow"\)/);
 });
 
-test('a Windows Forms grid: Custom rows and cells read as rows and cells named by their value (Casita retest 2)', () => {
+test('a Windows Forms grid: Custom rows and cells read as rows and cells named by their value', () => {
   const cell = (col: string, row: number, value: string, x: number): UiaNode => ({
     type: 'Custom',
     name: `${col} Row ${row}`,

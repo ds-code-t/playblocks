@@ -2,7 +2,6 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { capDeep, DEEP_BUDGET } from './snapops.ts';
 
-// Agent metrics F2: a deep wb.snap of a 240-step file was 314 KB in one reply.
 test('a deep wb.snap is cut to the budget and says how to read all of it', () => {
   const big = () => ({
     counter: 3,

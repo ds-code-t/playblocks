@@ -252,7 +252,7 @@ export function uiaToMarkup(root: UiaNode, ids: RuntimeRefs = new RuntimeRefs())
   const out: string[] = [];
   const walk = (n: UiaNode, path: string, siblings: UiaNode[]) => {
     // A message box or other classic dialog box (#32770) inside the app's window is a dialog, so
-    // "accept/dismiss the Dialog" finds it (Casita retest 2: the Confirm box was a Window).
+    // "accept/dismiss the Dialog" finds it.
     // The app's own top window is never one: answering it would close the app.
     const eff = n !== root && n.type === 'Window' && n.className === '#32770' ? 'Dialog' : effectiveType(n);
     const spec = MAP[eff] ?? { tag: 'pb-pane' };
@@ -264,7 +264,7 @@ export function uiaToMarkup(root: UiaNode, ids: RuntimeRefs = new RuntimeRefs())
     // A window inside the app's tree is a window of its own the app owns (a message box): Windows
     // places it on the screen, often outside the app's window.
     if (n !== root && n.type === 'Window') a.push('data-pb-own-window="1"');
-    // Classifiers (C3, found by the corpus's real dumps):
+    // Classifiers (found by the corpus's real dumps):
     // - a classic Win32 combo box (a Pane typed by its class) has its selected text as its UIA name:
     //   that is its value, and the label beside it names it;
     // - a name ends with the colon of the label it was taken from ("Font :"): a person leaves it out.

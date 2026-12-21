@@ -1,5 +1,5 @@
-// Q19: play from a block (the playhead), play only the
-// selected steps, and the play bar at the top selected block. Run on Windows Chrome by Grok.
+// Play from a block (the playhead), play only the selected steps, and the play bar at the top
+// selected block.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -21,7 +21,7 @@ after(async () => {
 
 // Each step saves or checks a value (no page needed), so the trail shows which steps ran; the last
 // checks what the first saved, so it passes only when the first ran. Every line reads in the
-// grammar (Grok r2: the first version's lines did not, so no step ever ran).
+// grammar.
 const SPEC = `import { pb, test } from 'playblocks';
 
 test('three', async () => {
@@ -67,7 +67,7 @@ test('the play bar plays from the top selected block, and Play selection runs on
   assert.match(log, /ensure \\"\{\{a\}\}\\" is \\"1\\"/, 'the trail holds the last step');
   assert.doesNotMatch(log, /save \\"1\\" as \\"a\\"/, 'the step before the playhead is off the trail');
 
-  // Play selection: the first two steps of three play, and the third does not (Grok r3: it sent the
+  // Play selection: the first two steps of three play, and the third does not (it sent the
   // steps after the selection too).
   const edge = (n: number) =>
     page.evaluate((k) => {

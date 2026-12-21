@@ -18,7 +18,7 @@ const ALLOWED = new Set([
 ]);
 
 /**
- * Named exceptions, each approved by Dan: the package, the licence it may have, and why.
+ * Named exceptions, each approved by the project's owner: the package, the licence it may have, and why.
  * axe-core is Lighthouse's accessibility checker (Lighthouse is bundled with the Workbench); it is used
  * unchanged, and MPL-2.0 only asks that changes to its own files are shared.
  */

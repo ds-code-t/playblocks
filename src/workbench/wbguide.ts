@@ -1,5 +1,5 @@
 /**
- * The page's collaboration tools inside the Workbench window (GUI plan W12, 9.5). guide.place,
+ * The page's collaboration tools inside the Workbench window. guide.place,
  * guide.clear, guide.list, ask and point keep their names and behaviour; a target that starts with
  * `wb:` names something in the Workbench window instead of on a page:
  *   wb:block:<text or #n>  a block, as wb.select names it      wb:selection  the selected block

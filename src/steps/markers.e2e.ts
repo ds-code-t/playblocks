@@ -131,7 +131,7 @@ test('hints name the project type (call 20); slide-out menus follow the expandab
   }
 });
 
-test('a closed tab: fails at once with the tab to select, or selects it when reveal allows (Grok, part 3)', async () => {
+test('a closed tab: fails at once with the tab to select, or selects it when reveal allows', async () => {
   const ch = detectBrowsers()[0];
   const browser = await chromium.launch({
     channel: ch && ch.channel !== 'chromium' ? ch.channel : undefined,

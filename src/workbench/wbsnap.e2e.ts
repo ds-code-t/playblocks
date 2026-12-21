@@ -1,6 +1,6 @@
-// The Workbench window's composite snapshot (GUI plan 8.9): what the person sees,
+// The Workbench window's composite snapshot: what the person sees,
 // in tagged parts, lean by default, with a change counter read first. Also measures its size and
-// time against the wb.state baseline (Q32: budgets are set from this run).
+// time against the wb.state baseline.
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import { type Browser, chromium } from '@playwright/test';
@@ -43,7 +43,7 @@ test('wb.snap shows the window in tagged parts; --since answers "same" until the
   const ms = Date.now() - t0;
   const parts = s.parts as { kind: string; type?: string; label?: string; selected?: boolean }[];
   // The step itself: the test block that holds it has the step's words in its label too, and comes
-  // first in the page (Grok r4 read the test block's part).
+  // first in the page.
   const step = parts.find(
     (p) => p.kind === 'block' && p.type === 'pb_line' && /click the "Save" Button/.test(p.label ?? ''),
   );

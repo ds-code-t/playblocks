@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import { runInNewContext } from 'node:vm';
 import { parseHTML } from 'linkedom';
 
-// The Workbench window's composite snapshot (GUI plan 8.9): tagged parts, a change
+// The Workbench window's composite snapshot: tagged parts, a change
 // counter read first, lean by default. Run here on a small page with a stand-in Blockly workspace.
 function page() {
   const { window, document } = parseHTML(`<html><body data-opened="tests/a.spec.ts">

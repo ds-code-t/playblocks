@@ -233,8 +233,7 @@ export function defineValueType(def: ValueTypeDef, opts: { profile?: string } = 
       'E_INPUT',
       `value type "${def.name}": a value type is lowercase, words joined by dashes`,
       {
-        possibleCause:
-          'this may be because element types start with a capital and value types do not (batch 18)',
+        possibleCause: 'this may be because element types start with a capital and value types do not',
       },
     );
   const must = def.mustMatch ? new RegExp(`^(?:${def.mustMatch})$`, def.flags) : undefined;
@@ -905,7 +904,7 @@ const BUILT_IN: ValueTypeDef[] = [
     tags: ['orderable'],
     pattern: String.raw`\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?)?|\d{1,2}[/.-]\d{1,2}[/.-]\d{4}`,
     check: isDateText,
-    about: 'A real calendar date: ISO (2026-12-12), or day and month either way round',
+    about: 'A real calendar date: ISO ("2026-12-12"), or day and month either way round',
     examples: ['2026-12-12', '12/10/2026'],
     generate: () =>
       new Date(

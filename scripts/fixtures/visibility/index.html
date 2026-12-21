@@ -5,11 +5,11 @@
 <title>Visibility and human mode torture test</title>
 <!-- Each target is a button "Vnn ..." with data-expect: what a sighted person at 1280x720
      can do with it. visible | hidden | absent | steps joined by "+": scroll, expand, hover, tab, open.
-     Research fixture for scripts/visibility-torture.mjs (Dan, 2026-12-05 20:58).
-     V38 and V39 are hidden: nothing in the page says which control shows them (no aria), so
-     plain human mode cannot know; probes on the copy can find it (judgment call 1).
-     V71 is visible: the button's box is seen, only its text is pushed away (judgment call 15).
-     V19 and V76 are "dismiss" for now: a covered element stays findable with its cover named (judgment call 4). -->
+     Research fixture for scripts/visibility-torture.mjs.
+     "V38" and "V39" are hidden: nothing in the page says which control shows them (no aria), so
+     plain human mode cannot know; probes on the copy can find it.
+     "V71" is visible: the button's box is seen, only its text is pushed away.
+     "V19" and "V76" are "dismiss": a covered element is found, with its cover named. -->
 <style>
   body { font: 14px sans-serif; margin: 8px; }
   .row { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0; }
@@ -113,7 +113,7 @@ const sr=document.getElementById('sh-host').attachShadow({mode:'closed'});
 sr.innerHTML='<button aria-expanded="false" aria-controls="sp" onclick="this.setAttribute(\'aria-expanded\',\'true\');this.nextElementSibling.hidden=false">Shadow toggle</button><div id="sp" hidden><button data-expect="expand">V74 in a closed shadow panel</button></div>';
 </script>
 
-<h2>Live state (call 19): what a person sees now, not the HTML attributes</h2>
+<h2>Live state: what a person sees now, not the HTML attributes</h2>
 <div class="row">
   <div class="cell"><label>L01 typed <input id="l01" value="Start" data-live="value=Typed;attr=Start"></label></div>
   <div class="cell"><label>L02 unticked <input id="l02" type="checkbox" checked data-live="state=unchecked;attr=checked"></label></div>
@@ -232,7 +232,7 @@ Component({ selector: 'pb-ng', standalone: true, template: `
 bootstrapApplication(Ng, { providers: [provideExperimentalZonelessChangeDetection()] })
   .then(() => document.body.dataset.ng = 'ok').catch((e) => { document.body.dataset.ng = 'fail ' + e.message; });
 </script>
-<h2>Effects a person cannot see through (Grok's composite check, 2026-12-05, W cases)</h2>
+<h2>Effects a person cannot see through</h2>
 <div class="row">
   <div class="cell" style="background:#fff"><button data-expect="hidden" style="mix-blend-mode:screen;background:#fff;color:#000;border:1px solid #000">V80 mix-blend screen vanishes</button></div>
   <div class="cell"><button data-expect="hidden" style="filter:opacity(0)">V81 filter opacity 0</button></div>

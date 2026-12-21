@@ -227,7 +227,7 @@ export const focusOp = defineOp({
   name: 'snapshot.focus',
   group: 'snapshots',
   summary:
-    "The focus mode (G131): a mini composite of one element (a ref) or region (x,y,w,h) of a saved snapshot, linked to it: its box within the parent, the parent's refs, order and boxes kept, so what is found in it maps straight back. Saved beside the parent as <file>.focus-<ref>.json; replies with its outline",
+    "The focus mode: a mini composite of one element (a ref) or region (x,y,w,h) of a saved snapshot, linked to it: its box within the parent, the parent's refs, order and boxes kept, so what is found in it maps straight back. Saved beside the parent as <file>.focus-<ref>.json; replies with its outline",
   tags: { ...READ, effect: 'write' },
   params: {
     file: { type: 'string', required: true, pos: 0 },

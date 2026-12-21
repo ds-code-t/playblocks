@@ -775,8 +775,7 @@ function describeThing(o: Operand, it?: Description): Description | undefined {
     return o.filters.length || o.quant || o.count || o.pick !== undefined ? undefined : d;
   }
   if (o.query) d.selector = o.query.replace(/^@/, '');
-  // `the "Save" Element` is anything called that: the runner's description with no type (the
-  // older `click "Save"`).
+  // `the "Save" Element` is anything called that: the runner's description with no type.
   if (o.type && o.type !== 'Element') {
     d.category = o.type;
     if (!getCategory(o.type)) d.custom = true;
@@ -814,7 +813,7 @@ function describeThing(o: Operand, it?: Description): Description | undefined {
     }
     if (f.kind !== 'couple' || f.not || (f.and && f.word !== 'between')) return undefined;
     if (['in', 'near', 'before', 'after', 'above', 'below', 'left of', 'right of'].includes(f.word)) {
-      // In a stored thing (`the Link in {{r}}`): what the reference holds, as the older reader read it.
+      // In a stored thing (`the Link in {{r}}`): what the reference holds.
       if (f.object.kind === 'value' && f.object.quote === 'template' && !f.object.vtype) {
         d.context.push({
           rel: f.word as never,
@@ -900,13 +899,12 @@ function element(o: Operand): Pick<StepAction, 'target' | 'lex' | 'inApp' | 'noA
   if (o.kind === 'it') return { target: { it: true } };
   const listed = descriptionList(o);
   if (listed) return { target: listed };
-  // A stored thing acted on (`click {{b}}`): what the reference holds, as the older reader read it.
+  // A stored thing acted on (`click {{b}}`): what the reference holds.
   if (o.kind === 'value' && o.quote === 'template' && !o.vtype)
     return { target: { exact: true, states: [], context: [], text: `{{${o.text}}}` } };
   // A count in an action takes the first that many found: the lexicon's count, not
   // the runner's exact quantity.
-  // (The lexicon's query stands beside the runner's `it`, as the older reader wrote it: the blocks
-  // read it so.)
+  // (The lexicon's query stands beside the runner's `it`; the query is what runs.)
   if (o.kind === 'thing' && o.count) return { target: { it: true }, lex: { query: o } };
   const d = describeThing(o);
   if (!d)
@@ -1150,7 +1148,7 @@ function assertOf0(check: N | Reading, mode: string | undefined, c: BindCtx): St
     subject = { kind: 'thing', states: [], filters: [], article: 'the', name: subject, type: 'Element' };
   if (b.past) return pastOf2(base, subject, b, r, c);
   // A value compared with a list of values (`"b" is "a" or "b" or "c"`): the runner's own list
-  // comparison, as the older reader planned it (each, or any, by the joining word).
+  // comparison (each, or any, by the joining word).
   {
     const cl = b.claim;
     const obj = cl.kind === 'couple' || cl.kind === 'same' ? cl.object : undefined;
@@ -1565,7 +1563,7 @@ defineBinder('set', (v) => {
   if (t === 'Clock') return { clock: 'set', value: slotText(v.b) };
   if (typeof v.a === 'string' && !isNode(v.a))
     // A saved name, written clean: its history goes. A query into stored
-    // data (`set "users[role='admin'].status" to "active"`) sets every match, as the older reader did.
+    // data (`set "users[role='admin'].status" to "active"`) sets every match.
     return {
       value: slotText(v.b),
       saveAs: textOf(v.a),
@@ -2003,7 +2001,7 @@ function bindStep(n: N, c: BindCtx): Built {
       if (isNode(n.repeat)) s.repeatTimes = String(n.repeat.count);
     }
     // `save every /R-(\d+)/ Match in "{{email}}" as "ref"`: the runner's own get, which keeps a
-    // pattern's group and saves the list under the name (the older `get "ref" matching …`).
+    // pattern's group and saves the list under the name.
     for (const [k, s] of acts.entries()) {
       const q = s.word === 'save' && s.saveAs !== undefined && !s.saveHow ? s.lex?.query : undefined;
       if (q?.kind === 'thing' && q.type === 'Data') {
@@ -2469,8 +2467,7 @@ function openerAction0(o: N, chain: N, c: BindCtx): StepAction {
   // `for every Row`: once for each one, which is `it` there.
   if (filters.length === 1 && isNode(filters[0]) && filters[0].word === 'for') {
     const obj = filters[0].obj as N;
-    // `for all of {{orders}}`: once for each item of a stored list, saved as {{$current}} (the
-    // older `for every {{orders}}`).
+    // `for all of {{orders}}`: once for each item of a stored list, saved as {{$current}}.
     if (idOf(obj) === 'noun.of' && typeof obj.of === 'string' && isReference(obj.of) && isNode(obj.det)) {
       const w = str((obj.det as N).word);
       const need = w === 'any' ? 'any' : w === 'none' || w === 'no' ? 'no' : 'every';
@@ -2743,7 +2740,7 @@ export function bindLine(line: string, engine: Engine): Plan {
   });
   browserOpeners(actions);
   // A colon opens a block for the step before it: only a phrase that finds something, a context,
-  // a loop or a wrapper can hold one (the older reader's rule, kept).
+  // a loop or a wrapper can hold one.
   const last = allActions(actions).at(-1);
   let colonGuard = false;
   if (colon && last?.endsColon && !last.nameAs) {

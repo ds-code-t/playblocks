@@ -21,7 +21,7 @@ import { driverHost, runOnDriver } from './ondriver.ts';
 import { tempDir } from '../../scripts/testkit.ts';
 
 const FIXTURE = join(import.meta.dirname, '..', 'driver-windows', 'fixtures', 'notepad.uia.json');
-// Removed after the file's tests (it was left in the temp folder).
+// Removed after the file's tests.
 process.env.PLAYBLOCKS_DESKTOP_DIR = tempDir({ after }, 'pb-desktop-');
 
 async function notepad() {

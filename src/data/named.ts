@@ -7,7 +7,6 @@
 // its text); value types convert outside the braces (`{{order}} number`). `{{order.live}}` is the
 // same element by identity, wherever it moved; `{{order.query}}` re-runs the original description.
 // If one cannot be found it falls back to the other with a warning (configurable), never silently.
-// The names `.live` and `.query` go in as they are; Dan revisits them after this build.
 import { PbError } from '../registry/index.ts';
 import { currentScope } from './context.ts';
 import type { Scope } from './scope.ts';

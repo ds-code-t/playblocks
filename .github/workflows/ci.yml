@@ -42,7 +42,7 @@ jobs:
       - run: node dist/cli/bin.js doctor
       - run: npm run test:e2e
 
-  # The Linux desktop backend on real apps (Phase 64): gedit through AT-SPI on a virtual display
+  # The Linux desktop backend on real apps: gedit through AT-SPI on a virtual display
   # with its own accessibility bus.
   linux-desktop:
     runs-on: ubuntu-latest

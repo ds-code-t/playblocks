@@ -1,4 +1,4 @@
-// The built-in tutorials and the scratch area (GUI plan W14, Dan t220u).
+// The built-in tutorials and the scratch area.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -16,7 +16,7 @@ test('every block kind in the block catalog has its own mini tutorial; ids are u
   const all = tutorials();
   const ids = all.map((t) => t.id);
   assert.equal(new Set(ids).size, ids.length, 'tutorial ids are unique');
-  // The blocks the window makes itself (never in the toolbox) have their own too (Grok r2, HCR 72).
+  // The blocks the window makes itself (never in the toolbox) have their own too.
   for (const type of ['pb_master', 'pb_pwconfig', 'pb_typedef', 'pb_variant']) {
     const t = all.find((x) => x.id === `block:${type}`);
     assert.ok(t, `a tutorial for ${type}`);
@@ -57,7 +57,7 @@ test('every block kind in the block catalog has its own mini tutorial; ids are u
   assert.deepEqual([...page], ids);
 });
 
-test('the Workbench tutorial starts with a single click step and names each canvas part, Explorer mode and Inspector tab (P17)', () => {
+test('the Workbench tutorial starts with a single click step and names each canvas part, Explorer mode and Inspector tab', () => {
   const wb = tutorials()[0];
   assert.equal(wb.id, 'workbench');
   const text = wb.steps.map((s) => s.text).join('\n');
@@ -78,7 +78,7 @@ test('the Workbench tutorial starts with a single click step and names each canv
   assert.deepEqual(modes, ['Tests', 'Flows', 'Data', 'Files']);
   for (const l of modes) assert.ok(text.includes(`"${l}"`), `the tutorial names "${l}"`);
   assert.match(text, /Everything you open there is a tab above it/);
-  // The views of an open test by the names the window shows (Grok r2, HCR 71).
+  // The views of an open test by the names the window shows.
   const views = labels('views');
   assert.deepEqual(views, ['Blocks', 'Reading', 'Picture', 'Code']);
   for (const v of views) assert.ok(text.includes(v), `the tutorial names ${v}`);
@@ -94,7 +94,7 @@ test('the Workbench tutorial starts with a single click step and names each canv
   }
 });
 
-test('the tabs, Explorer modes and the views of a test each carry a plain tooltip (P17, Q30)', () => {
+test('the tabs, Explorer modes and the views of a test each carry a plain tooltip', () => {
   for (const sel of [
     /id="tabs"[^>]*title="Tabs: /,
     /data-mode="tests"[^>]*title="Tests: /,
@@ -165,7 +165,7 @@ test('an agent can list, start, move and stop a tutorial and use the scratch are
     const run = (name: string, input: Record<string, unknown> = {}) =>
       reg.get(name)!.run(input as never, ctx as never);
     const listed = (await run('tutorial.list', { kind: 'block' })) as { id: string; count: number }[];
-    // One per block kind in the toolbox, and one per block the window makes itself (Grok r2, HCR 72).
+    // One per block kind in the toolbox, and one per block the window makes itself.
     assert.equal(listed.length, blockCatalog().blocks.length + 4);
     for (const type of ['pb_master', 'pb_pwconfig', 'pb_typedef', 'pb_variant'])
       assert.ok(
@@ -222,7 +222,7 @@ test('the page keeps tutorial progress and the scratch area in browser storage o
   assert.doesNotMatch(`${tut}\n${scratch}`, /fetch\(|showModal|<dialog/);
 });
 
-test("Grok r2 (HCR 71): the tutorial card stacks above Blockly's toolbox and flyout and the play bar, below the top bar's menus", () => {
+test("the tutorial card stacks above Blockly's toolbox and flyout and the play bar, below the top bar's menus", () => {
   const z = (css: string, sel: RegExp) => Number(css.match(sel)?.[1]);
   const card = z(site('tutorial.css'), /\.tutorial-card \{[^}]*?z-index: (\d+)/);
   const shell = site('shell.css');
@@ -234,7 +234,7 @@ test("Grok r2 (HCR 71): the tutorial card stacks above Blockly's toolbox and fly
   assert.ok(card < topbar, `card ${card} below the top bar's menus (${topbar})`);
 });
 
-test('Grok r2 (HCR 72): "Show me how" is in every block\'s right-click menu (a part inside a step opens its step\'s), and in the canvas menu for the one selected block', async () => {
+test('"Show me how" is in every block\'s right-click menu (a part inside a step opens its step\'s), and in the canvas menu for the one selected block', async () => {
   const { parseHTML } = await import('linkedom');
   const { window, document } = parseHTML('<html><body></body></html>');
   const items = new Map<string, Record<string, (...a: unknown[]) => unknown> & { scopeType: string }>();
@@ -288,7 +288,7 @@ test('Grok r2 (HCR 72): "Show me how" is in every block\'s right-click menu (a p
   assert.equal(onCanvas.preconditionFn({}), 'hidden', 'only for one selected block');
 });
 
-// Grok r4: a card that talks about the tab strip shows it, even with no file open, and the style
+// A card that talks about the tab strip shows it, even with no file open, and the style
 // that shows it is there (an empty strip is otherwise hidden).
 test('every card that talks about the tabs shows the tab strip while it is up', () => {
   for (const t of tutorials())

@@ -1,6 +1,6 @@
-/* The launch line above the canvas (GUI plan W5): what this run sets, from launch.show, opening the
+/* The launch line above the canvas: what this run sets, from launch.show, opening the
    run configurations. The master block itself is the outermost block in the main canvas (app.js
-   frameMaster; Dan, t223u); this run's choices are never saved to a file. */
+   frameMaster); this run's choices are never saved to a file. */
 (() => {
   const $ = (s) => document.querySelector(s);
   const bar = $('#frame');

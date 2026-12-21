@@ -13,9 +13,9 @@ export interface WindowTarget {
   pid?: number;
   /** The desktop itself: the taskbar (and Start, once opened from it). */
   desktop?: boolean;
-  /** Arguments for the launched app (the embedded web graft's DevTools port, C11). */
+  /** Arguments for the launched app (the embedded web graft's DevTools port). */
   args?: string[];
-  /** Environment for the launched app only (WebView2's browser arguments, C11). */
+  /** Environment for the launched app only (WebView2's browser arguments). */
   env?: Record<string, string>;
 }
 

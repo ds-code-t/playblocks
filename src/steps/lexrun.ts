@@ -25,7 +25,7 @@ interface PageDeps {
 /**
  * A value as the run sees it: a template held as the data side's lazy value and resolved only when
  * the evaluator reaches it. A slot left unfilled, or a reference that finds
- * nothing, gives no value; text with several references is filled as before.
+ * nothing, gives no value; text with several references is filled.
  */
 function lexValue(v: Value): unknown {
   // A string holding a reference ("{{orders}}"): the string form, resolved when reached.

@@ -324,7 +324,7 @@ export const snap = defineOp({
     max: { type: 'number', desc: 'maximum outline lines' },
     focus: {
       type: 'string',
-      desc: 'zoom in (G131): a ref or a region x,y,w,h; the reply is the focused mini composite, saved beside the snapshot',
+      desc: 'zoom in: a ref or a region x,y,w,h; the reply is the focused mini composite, saved beside the snapshot',
     },
     margin: { type: 'number', desc: 'with focus: widen the region by this many pixels' },
     view: { type: 'string', desc: 'a standing view (view.set): only the element that sentence names' },
@@ -388,7 +388,7 @@ export const snap = defineOp({
       title: sn.file.meta?.title,
       ...(facts.window ? { window: facts.window } : {}),
       targets: facts.targets,
-      // The snapshot's id, as snap.diff --since takes it (agent metrics F4: it was only in the file name).
+      // The snapshot's id, as snap.diff --since takes it.
       id: focusFile ? basename(focusFile).replace(/\.json$/, '') : s.lastId,
       ...(focusFile || s.lastFile ? { file: relative(ctx.cwd, (focusFile ?? s.lastFile) as string) } : {}),
       ...(focusFile ? { focus: sn.file.focus } : {}),
@@ -852,7 +852,7 @@ const screenshot = defineOp({
   params: {
     path: { type: 'string', pos: 0 },
     full: { type: 'boolean' },
-    of: { type: 'string', desc: 'ref, description or query: a picture of that element only (batch 3, G86)' },
+    of: { type: 'string', desc: 'ref, description or query: a picture of that element only' },
     around: { type: 'number', desc: 'pixels around the element (with --of)' },
     marks: {
       type: 'boolean',
@@ -1046,8 +1046,8 @@ const cdp = defineOp({
   async run(i: { method: string; params: Record<string, unknown>; session?: string }, ctx) {
     const s = sessionsOf(ctx).get(i.session);
     if (!s.page || !s.context) throw new PbError('E_UNSUPPORTED', 'cdp works on browser sessions');
-    // Chrome answers a non-object params with an error Playwright does not expect, which used to
-    // end the whole host (B1 in the Windows HCR run).
+    // Chrome answers a non-object params with an error Playwright does not expect, which
+    // ends the whole host.
     if (i.params === null || typeof i.params !== 'object' || Array.isArray(i.params))
       throw new PbError('E_INPUT', 'params must be a JSON object', {
         possibleCause: `the shell may have dropped the inner quotes (PowerShell 5.1 needs them escaped: --params '{"text":"hi"}')`,

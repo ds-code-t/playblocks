@@ -1,6 +1,6 @@
 /* The references a spec uses ({{...}} and data blocks), read from the model's own strings.
    No JSON.stringify of the model: a string that is itself serialized JSON would gain one more
-   level of escaping per pass and show as a new name (P7). Each reference is unescaped, then
+   level of escaping per pass and show as a new name. Each reference is unescaped, then
    de-duplicated on its plain text. */
 (() => {
   // Where references are is the template module's reading (/lib/template/reference.js).

@@ -259,7 +259,7 @@ const analyzeRunOp = defineOp({
     const results = resultsDir(ctx.cwd);
     const r = runOf(results, i.run);
     const f = join(results, r.id, 'analysis.json');
-    if (!existsSync(f)) return reply([`no analysis for ${ptrOf(r)} (recorded before 2026-12-06)`], i.tok);
+    if (!existsSync(f)) return reply([`no analysis for ${ptrOf(r)} (its record holds none)`], i.tok);
     const a = JSON.parse(readFileSync(f, 'utf8'));
     const lines = [
       `${ptrOf(r)} against ${a.baselineRuns?.length ?? 0} earlier pass${a.baselineRuns?.length === 1 ? '' : 'es'}`,

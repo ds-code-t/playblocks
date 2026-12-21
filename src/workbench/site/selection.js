@@ -1,4 +1,4 @@
-/* The shared block selection (GUI plan W10; Dan, t219u, t222u and m35): one set of selected
+/* The shared block selection: one set of selected
    blocks per Blockly editor that the person and the agent both see and both change. It is the
    Workbench's own state, apart from Blockly's focus, so it stays drawn when focus moves to another
    panel or out of the window, and after a re-render or a tab switch. Click selects one, Shift+click
@@ -125,8 +125,7 @@
     const sel = createSelection(() => orderOfWorkspace(ws));
     // The person's clicks are read from the pointer itself, not from Blockly's click events: those
     // are global, can be switched off while blocks load, and the first gesture after a load can be
-    // taken by Blockly's focus handling (Grok r2, HCR 66: the first click after a spec opened did
-    // not select). A press and release on the same block without a drag is a click.
+    // taken by Blockly's focus handling. A press and release on the same block without a drag is a click.
     const svg = ws.getParentSvg?.();
     let down;
     // The selection stays until something else is selected: the first click that comes back to the

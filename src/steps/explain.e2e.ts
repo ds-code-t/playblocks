@@ -21,7 +21,7 @@ function walk(dir: string, out: string[] = []): string[] {
   return out;
 }
 
-test('failures explain themselves with the composite (Grok, part 3)', async (t) => {
+test('failures explain themselves with the composite', async (t) => {
   const dir = freshProject(t, {
     'playwright.config.ts':
       "import { defineConfig } from 'playblocks';\nexport default defineConfig({ workers: 1 });\n",

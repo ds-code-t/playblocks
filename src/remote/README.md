@@ -1,6 +1,6 @@
 # remote
 
-Remote machines (design part 7, 2026-12-06). The machine runs only the lowest layer; the script and everything above the desktop backend stay on the initiator.
+Remote machines. The machine runs only the lowest layer; the script and everything above the desktop backend stay on the initiator.
 
 - `server.ts`: `startMachineServer` (`playblocks machine.serve`): one server per machine on its own port (4460), TLS (`cert.ts` makes a self-signed certificate initiators pin), an IP allowlist checked before TLS (`allow.ts`), the GitHub organisation or team check once per connection (`github.ts`, cached), the version check (`version.ts`), driver commands only (`MACHINE_COMMANDS`, `DESKTOP_CALLS`), a large result (64 KiB or more: a window picture) sent by its SHA-256 first and its bytes only on `blob.get` (`wireResult`), a log of who sent what, tunnels to Playwright's own server and to an app's DevTools port, the run map held for an initiator, and whole runs when the machine allows them (`--whole-run`).
 - `client.ts`: `MachineClient` (connect, commands, the queue, tunnels) and `RemoteUiaBackend`, the machine's desktop backend under the initiator's desktop driver; it keeps the newest large results by fingerprint and fetches only those it lacks (`blobOf`).

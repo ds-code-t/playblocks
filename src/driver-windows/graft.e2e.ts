@@ -11,7 +11,7 @@ import { RecordedUiaBackend } from './backend.ts';
 import { WindowsDriver } from './driver.ts';
 import type { UiaNode } from './uia.ts';
 
-test('a desktop app with a DevTools port: its page is grafted in and acted on through it (C11)', async (t) => {
+test('a desktop app with a DevTools port: its page is grafted in and acted on through it', async (t) => {
   const port = 9300 + Math.floor(Math.random() * 500);
   const ch = detectBrowsers()[0];
   const app = await chromium.launch({

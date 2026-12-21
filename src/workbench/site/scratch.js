@@ -1,7 +1,7 @@
-/* The scratch area (GUI plan W14, Dan t220u): a canvas to try blocks and learn them, separate from
+/* The scratch area: a canvas to try blocks and learn them, separate from
    the project's tests and never saved into the project. It is a panel over the canvas with its own
    Blockly workspace and the same block menu, marked "not saved". What is on it is kept in this
-   browser (localStorage) across reloads until the person clears it (A-call, Q23); nothing is ever
+   browser (localStorage) across reloads until the person clears it; nothing is ever
    written under the project. "Try on the page" runs its sentence steps on the open session through
    the ordinary `step` op, as the Try box does. The examples gallery opens here too: its examples are
    the grammar's own sentence forms (`gallery.list`, made by the program from the grammar in force),

@@ -130,7 +130,7 @@ test('a time window is a noun, and one filter may follow a claim that takes no o
     reading('ensure the Row exists in the Table'),
     /alone\.claim\.where\/now\(word=exists where=relation\.filter\(word=in/,
   );
-  // After a claim with an object, a filter describes that object, as before.
+  // After a claim with an object, a filter describes that object.
   assert.match(
     reading('ensure the Row contains a Cell in the Table'),
     /claimverb\.claim\/now\(word=contains obj=noun\.thing\(det=a type=Cell filters=\[relation\.filter\(word=in/,
@@ -234,7 +234,7 @@ test('one joiner in a list, and a group to mix them: items, states and claims al
     reading('ensure the Row contains "A" and (is enabled or is checked)'),
     /claims\(join=and items=\[claimverb\.claim\/now\(word=contains obj="A"\) claim\.group\(/,
   );
-  // Items, as before; and groups nest.
+  // Items; and groups nest.
   assert.match(
     reading('click the Row and (the Cell or the Link)'),
     /things\(join=and items=\[noun\.thing\(det=the type=Row\) noun\.group\(/,

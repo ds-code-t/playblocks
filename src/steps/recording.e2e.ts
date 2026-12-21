@@ -181,7 +181,7 @@ test('the failure recording: off, light, full, the screen, and raised by one ste
   }
 });
 
-test('a failed phrase records what listens to the element it acted on (G18)', async (t) => {
+test('a failed phrase records what listens to the element it acted on', async (t) => {
   const page = `<!doctype html><title>Covered</title>
 <button id="go">Go</button><div style="position:fixed;inset:0;background:transparent"></div>
 <script>document.getElementById('go').addEventListener('click', function onGo() {});

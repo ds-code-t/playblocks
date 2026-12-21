@@ -174,7 +174,7 @@ test('content of a closed details has no box, so it does not sit on the next ele
   }
 });
 
-test('C8: an unnamed control is named by the accessibility tree; the top layer paints first', async () => {
+test('an unnamed control is named by the accessibility tree; the top layer paints first', async () => {
   const ch = detectBrowsers()[0];
   const browser = await chromium.launch({
     channel: ch && ch.channel !== 'chromium' ? ch.channel : undefined,

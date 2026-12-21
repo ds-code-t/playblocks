@@ -500,7 +500,7 @@ test('the focus mode: a mini composite of an element or region, linked to its pa
   assert.ok(out.focus.nodes < out.focus.of);
 });
 
-test('a missing control always has a possible cause: what the page has of that type, or none (A35)', () => {
+test('a missing control always has a possible cause: what the page has of that type, or none', () => {
   const page = (html: string) =>
     new Snapshot({ v: 1, kind: 'browser', viewport: { width: 800, height: 600 }, html });
   const two = page(

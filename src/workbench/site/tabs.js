@@ -166,7 +166,7 @@
     });
   }
   /**
-   * The unsaved-edit choice, in place under the tab bar (Q27: never a modal); Cancel has the focus.
+   * The unsaved-edit choice, in place under the tab bar (never a modal); Cancel has the focus.
    * It belongs to the tab it asks about: that tab is shown while it asks, and going to another tab
    * (or closing another) answers Cancel, so the question never stays up naming a tab not shown.
    */

@@ -1,9 +1,7 @@
-// Reusable step sentences: the phrase schema, the parser, and the writer. A sentence becomes a
-// plan: actions (what runs), phrases (rows for the editor), and the raw text of each phrase and
-// joiner (so an unedited sentence is written back exactly as it was typed).
-//
-// The grammar (the backbone) reads every line; the binder makes the plan; this file holds the
-// plan's shape and writes a plan back in the grammar's wording.
+// Reusable step sentences. The grammar (the backbone) reads every line and the binder makes the plan;
+// this file holds the plan's shape (its actions, and the reading each came from, so an unedited
+// sentence is written back exactly as it was typed) and writes a reading back in the grammar's
+// wording.
 import { BROWSER_PROPS } from './browserprops.ts';
 import { type Description, customTagOf, thingLabel, useThingReader } from '../element-types/index.ts';
 import { PbError } from '../registry/index.ts';
@@ -306,9 +304,8 @@ export interface StepAction {
   /** "... 3 times" after an action: only that phrase repeats. */
   repeatTimes?: string;
   /**
-   * A phrase in the locked grammar that the older description cannot hold
-   * (in-chain quantifiers, counts, #n picks, ranges, every Nth, value types, of): run by the lexicon's
-   * evaluator. query: an action's object; check: a check's subject and claim.
+   * What the runner's description cannot hold (in-chain quantifiers, counts, #n picks, ranges,
+   * every Nth, value types, of): run by the lexicon's evaluator. query: an action's object; check: a check's subject and claim.
    */
   lex?: { query?: Operand; check?: LexCheck; to?: Operand };
   /** The sentence ends with a colon after this phrase (a header of nested steps): written back with it. */
@@ -376,7 +373,7 @@ export interface StepAction {
   /**
    * run test "…" / run flow "…": the kind of thing the step runs, said.
    * They are the run step, so they take what every step takes (the failure-mode slot, saving,
-   * nested steps, use as a condition). Without the word, run "…" looks the name up as before.
+   * nested steps, use as a condition). Without the word, run "…" looks the name up.
    */
   runs?: 'test' | 'flow';
   /** run... in the background: start it and move straight on. */

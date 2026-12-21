@@ -796,8 +796,8 @@ const runsFlip = defineOp({
 });
 
 // ---------- the launch block ----------
-// It replaces the personal preferences file (.playblocks/prefs.json): the person's own choices are
-// the launch block's Workbench layer, kept while the Workbench runs and never saved to a file.
+// The person's own choices are the launch block's Workbench layer, kept while the Workbench runs and
+// never saved to a file.
 
 const launchShow = defineOp({
   name: 'launch.show',
@@ -1787,7 +1787,7 @@ const wbSelect = defineOp({
   name: 'wb.select',
   group: 'window',
   summary:
-    'The shared block selection (W10): select a block (by its text, or the nth step: #3), scroll to it and make it flash; or several (--blocks), add to the selection, toggle, a range from the anchor, or clear it. The person sees it labelled "selected by agent"',
+    'The shared block selection: select a block (by its text, or the nth step: #3), scroll to it and make it flash; or several (--blocks), add to the selection, toggle, a range from the anchor, or clear it. The person sees it labelled "selected by agent"',
   tags: COLLAB,
   host: 'session',
   params: {
@@ -1834,7 +1834,7 @@ const wbHighlight = defineOp({
   name: 'wb.highlight',
   group: 'window',
   summary:
-    'Point at blocks without changing the selection: a dashed outline labelled "highlighted by agent" (W10); --clear takes it away',
+    'Point at blocks without changing the selection: a dashed outline labelled "highlighted by agent"; --clear takes it away',
   tags: COLLAB,
   host: 'session',
   params: {
@@ -1855,7 +1855,7 @@ const wbMenu = defineOp({
   name: 'wb.menu',
   group: 'window',
   summary:
-    'Open a top-bar menu (file, view, run, settings, help) and keep it open to show it to the person, or close it (G1); wb.state reports the open menu',
+    'Open a top-bar menu (file, view, run, settings, help) and keep it open to show it to the person, or close it; wb.state reports the open menu',
   tags: COLLAB,
   host: 'session',
   params: {
@@ -1872,7 +1872,7 @@ const wbDialog = defineOp({
   name: 'wb.dialog',
   group: 'window',
   summary:
-    'Close a dialog open in the Workbench window by its id, or every one (G4); wb.state lists the open dialogs',
+    'Close a dialog open in the Workbench window by its id, or every one; wb.state lists the open dialogs',
   tags: COLLAB,
   host: 'session',
   params: { close: { type: 'string', required: true, pos: 0, desc: 'the dialog id, or all' } },
@@ -1936,7 +1936,7 @@ const wbQuery = defineOp({
   run: (i: { q: string }, ctx) => collabOf(ctx).gui({ action: 'query', q: i.q }),
 });
 
-// ---- the window's own arrangement (GUI plan W1 to W3): view-only, no side effect beyond the window ----
+// ---- the window's own arrangement: view-only, no side effect beyond the window ----
 
 const wbLayout = defineOp({
   name: 'wb.layout',
@@ -1951,7 +1951,7 @@ const wbLayout = defineOp({
     inspector: { type: 'json', desc: 'the Profile panel on the right: {"size": 340, "collapsed": true}' },
     chat: {
       type: 'json',
-      desc: '{"size": 240, "collapsed": false}; W13: {"floating": true, "x": 40, "y": 60, "w": 360, "h": 320} moves it, {"anchor": "wb:block:#3"} keeps it beside a block, row or control, {"anchor": null} unpins, {"floating": false} docks',
+      desc: '{"size": 240, "collapsed": false}; {"floating": true, "x": 40, "y": 60, "w": 360, "h": 320} moves it, {"anchor": "wb:block:#3"} keeps it beside a block, row or control, {"anchor": null} unpins, {"floating": false} docks',
     },
     mode: { type: 'string', enum: ['tests', 'flows', 'data', 'files'], desc: 'the Explorer mode' },
     maxTabs: { type: 'number', desc: 'most tabs open at once (a Workbench preference, 10 by default)' },
@@ -1963,7 +1963,7 @@ const wbLayout = defineOp({
     theme: { type: 'string', enum: ['light', 'dark', 'system'] },
     density: { type: 'string', enum: ['comfortable', 'compact'] },
     reset: { type: 'boolean', desc: 'restore the default layout first' },
-    follow: { type: 'boolean', desc: '"Follow the agent": open a collapsed panel the agent works in (G5)' },
+    follow: { type: 'boolean', desc: '"Follow the agent": open a collapsed panel the agent works in' },
   },
   run(
     i: {
@@ -2093,7 +2093,7 @@ const wbState = defineOp({
     },
   },
   run: (i: { markable?: boolean }, ctx) => {
-    // The markable names only when asked (agent metrics F5: 2.2 KB of every wb.state on a large file).
+    // The markable names only when asked: on a large file they are 2.2 KB of the reply.
     const st = collabOf(ctx).guiState as Record<string, unknown> | undefined;
     if (!st || i.markable || !('markable' in st)) return st;
     const { markable: _names, ...rest } = st;
@@ -2128,7 +2128,7 @@ const wbBlocks = defineOp({
         blocks: c.blocks.filter((b) => b.group === g.id && hit(b)).map((b) => ({ ...b })),
       }))
       .filter((g) => g.blocks.length);
-    // G8: a word of a step (`click`, `visible`, `near`) is written in a sentence step: say which block
+    // A word of a step (`click`, `visible`, `near`) is written in a sentence step: say which block
     // holds it, from the grammar's own words (grammar.suggest), never a second word list.
     const reg = ctx.services.registry as
       | { has(n: string): boolean; get(n: string): { run(i: never, c: unknown): unknown } }
@@ -2312,7 +2312,7 @@ const ask = defineOp({
       input: i.input ?? (i.choices ? undefined : 'text'),
       timeout: i.timeout,
     });
-    // W12: a card next to what the question is about, in the Workbench window (still in Chat too).
+    // A card next to what the question is about, in the Workbench window (still in Chat too).
     const card = i.near ? await cardInWindow(c, q.id, i.near, i.text, i.choices) : undefined;
     if (i.wait) return card ? { answer: await q.answer, card } : { answer: await q.answer };
     return card ? { id: q.id, card } : { id: q.id };
@@ -2447,7 +2447,7 @@ const guidePlace = defineOp({
   },
   async run(i: { items: PlaceInput[] | PlaceInput; replace?: boolean; session?: string }, ctx) {
     const all = Array.isArray(i.items) ? i.items : [i.items];
-    // W12: targets in the Workbench window are drawn there; the rest go to the page as before.
+    // Targets in the Workbench window are drawn there; the rest go to the page.
     const { wb, page: list } = splitPlacements(all);
     const inWb = wb.length ? await placeInWindow(collabOf(ctx), wb, !!i.replace) : undefined;
     if (!list.length) return inWb ?? { placed: [] };
@@ -2566,7 +2566,7 @@ const guideList = defineOp({
   host: 'session',
   params: { ...sessionParam },
   async run(i: { session?: string }, ctx) {
-    // W12: the Workbench window's placements come after the page's, marked in: 'workbench'.
+    // The Workbench window's placements come after the page's, marked in: 'workbench'.
     const inWb = await listWindow(collabOf(ctx));
     let onPage: Record<string, unknown>[] = [];
     try {

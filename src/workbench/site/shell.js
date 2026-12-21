@@ -1,4 +1,4 @@
-/* The Workbench shell (GUI plan W1): four panels (Explorer, Canvas, Profile, Chat) with
+/* The Workbench shell: four panels (Explorer, Canvas, Profile, Chat) with
    splitters, collapse to a rail, a remembered layout, the menu bar and command palette over the
    one command registry (the program's commands, `pbCommands`), light, dark and system themes, density, the keyboard map,
    and `reveal()`, which opens whatever menu, tab, mode or panel holds an element. The layout lives
@@ -52,7 +52,7 @@
       return clone(DEFAULTS);
     }
   }
-  // W13: the Chat floats (moved, sized) or docks, and may be anchored near a block, row or control.
+  // The Chat floats (moved, sized) or docks, and may be anchored near a block, row or control.
   // Kept with the layout in browser storage, never in the project.
   function floatOf(c) {
     const out = {};
@@ -551,7 +551,7 @@
     showProfile,
     commands: () =>
       commands().map((c) => ({ id: c.id, title: c.title, menu: c.menu, op: c.op, shortcut: shortcutOf(c) })),
-    // G1: an agent opens a menu to show it, and it stays open until closed or the person clicks away.
+    // An agent opens a menu to show it, and it stays open until closed or the person clicks away.
     openMenu: (name) => {
       const m = document.querySelector(`#menubar .menu[data-menu="${name}"]`);
       if (!m) throw new Error(`no menu ${name} (file, view, run, settings)`);

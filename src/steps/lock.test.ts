@@ -71,7 +71,7 @@ test('a gap between entries, longer under heavy use; a stale holder frees its sl
   assert.ok(pool.startsWith(lockDir()));
 });
 
-test('R12: the gap between entries, told to the block; an unreadable last entry waits; the last one out removes the pool', async (t) => {
+test('the gap between entries, told to the block; an unreadable last entry waits; the last one out removes the pool', async (t) => {
   process.env.PLAYBLOCKS_LOCK_DIR = tempDir(t, 'pb-locks-');
   t.after(() => delete process.env.PLAYBLOCKS_LOCK_DIR);
   const at: number[] = [];

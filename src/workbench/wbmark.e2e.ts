@@ -1,5 +1,5 @@
 // Marks and the collaboration tools in the Workbench window, and the Chat panel that floats, docks and
-// anchors. For Grok on Windows Chrome: the agent names components, never positions; a mark is a class
+// anchors. The agent names components, never positions; a mark is a class
 // and a word on the real element.
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
@@ -104,7 +104,7 @@ test('wb.mark marks blocks, a palette block, a control and a row; guide.place, a
   });
   await page.waitForTimeout(300);
   // The Save step itself, at its left edge (its centre can be a pill, and the test block that holds
-  // it also contains "Save": Grok r3 clicked the test block's empty centre).
+  // it also contains "Save").
   const save = await page.evaluate(() => {
     const ws = (window as any).pbWorkspace;
     const b = ws.getAllBlocks(true).find((x: any) => x.type === 'pb_line' && /Save/.test(x.toString()));
@@ -115,7 +115,7 @@ test('wb.mark marks blocks, a palette block, a control and a row; guide.place, a
   const p = (await pointed).items?.[0] as { target: string };
   assert.match(p.target, /^wb:block:/);
 
-  // W13: the Chat floats, anchors beside a block without covering it, docks, and comes back on reload.
+  // The Chat floats, anchors beside a block without covering it, docks, and comes back on reload.
   await agent('wb.layout', '--chat', '{"floating": true, "x": 200, "y": 150, "w": 360, "h": 300}');
   const chat = page.locator('#chat-panel');
   assert.deepEqual(await chat.boundingBox().then((b) => [b?.x, b?.y]), [200, 150]);
@@ -123,7 +123,7 @@ test('wb.mark marks blocks, a palette block, a control and a row; guide.place, a
   await page.waitForTimeout(200);
   const a = (await chat.boundingBox())!;
   // The block the Chat is anchored to (wb:block:#1, the first step), not whichever draggable comes
-  // first in the page (Grok r4: that one was a hidden block with no box).
+  // first in the page (that one was a hidden block with no box).
   const blk = await page.evaluate(() => {
     const r = (window as any).pbFindBlock('#1').getSvgRoot().getBoundingClientRect();
     return { x: r.x, y: r.y, width: r.width, height: r.height };

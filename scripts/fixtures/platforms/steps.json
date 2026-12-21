@@ -1,5 +1,5 @@
 {
-  "about": "The shared element and state list every platform test page carries (batch 11, G149): one set of steps, run on every page; scripts/platform-coverage.ts writes the coverage table. An action step is right when it reached the element marked data-expect=<key>; a check is right when it passes.",
+  "about": "The shared element and state list every platform test page carries: one set of steps, run on every page; scripts/platform-coverage.ts writes the coverage table. An action step is right when it reached the element marked data-expect=<key>; a check is right when it passes.",
   "steps": [
     { "key": "name", "step": "enter \"Ada\" into the \"Name\" Textbox" },
     { "key": "email", "step": "ensure the \"Email\" Textbox is required", "check": true },

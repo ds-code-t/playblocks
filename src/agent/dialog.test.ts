@@ -179,8 +179,8 @@ test('"click …, then dismiss the Dialog" answers the confirm the click opens a
   assert.deepEqual(reply[0].dialogs, ['dismissed confirm "Delete it?"']);
 });
 
-// HCR-40 and HCR-35, run by the agent: a closed page is named as such (it was
-// the driver's own "Target page, context or browser has been closed"), and `session list` shows a
+// HCR-40 and HCR-35, run by the agent: a closed page is named as such, not
+// in the driver's own words ("Target page, context or browser has been closed"), and `session list` shows a
 // closed page and a waiting dialog the way a person would see them.
 test('a closed page is named at once; session list marks closed and blocked sessions', async () => {
   const { SessionManager } = await import('./sessions.ts');

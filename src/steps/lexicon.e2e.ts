@@ -329,7 +329,7 @@ test('what a comparison word reads on a page: what the element holds', async (t)
   await no('ensure the Textbox containing "Email" is visible');
   await ok('ensure the Dropdown containing "Large" is visible');
   await no('ensure the Dropdown containing "Small" is visible');
-  // An action finds its field the same way (this one is read by the older reader).
+  // An action finds its field the same way.
   await ok('set the Textbox containing "ada@" to "grace@example.com"');
   await ok('ensure the "Email" Textbox equals "grace@example.com"');
   await no('set the Textbox containing "Email" to "nope"');
@@ -367,7 +367,7 @@ test('what a comparison word reads on a page: what the element holds', async (t)
   // A sideways table: a Cell is called by its row header.
   await ok('ensure the "Weight" Cell is "3 kg"');
   await ok('ensure the "Colour" Cell in the "Facts" Table contains "Red"');
-  // On a plain element what it holds is its text, as before.
+  // On a plain element what it holds is its text.
   await ok('ensure the Button containing "order" is visible');
   await ok('ensure the "Save order" Button equals "Save order"');
   // A Cell is compared by its own text, never by its column header.
@@ -382,7 +382,7 @@ test('what a comparison word reads on a page: what the element holds', async (t)
   await ok(
     'ensure the Cell with an identifier equaling "Amount" and in the Row containing "Apple" equals "5"',
   );
-  // With no header above it, a Cell answers to its own words (a call for this build).
+  // With no header above it, a Cell answers to its own words.
   await ok('ensure the "Pear" Cell is visible');
   await ok('ensure the Cell containing "Plum" is visible');
 });

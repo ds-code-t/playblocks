@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { RECIPES, recipeOf } from './recipes.ts';
 
-test('composite recipes: a name, or a name with parts changed (K5)', () => {
+test('composite recipes: a name, or a name with parts changed', () => {
   assert.equal(recipeOf(undefined).name, 'step');
   assert.equal(recipeOf('light').axNames, false);
   assert.deepEqual(recipeOf({ recipe: 'light', picture: true }), {

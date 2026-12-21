@@ -1,4 +1,4 @@
-# An ordered suite (Dan, 2026-12-03, locked): the suite decides the order; each run step is a
+# An ordered suite: the suite decides the order; each run step is a
 # complete, independent test. Later tests read the suite map: {{suite: tests.<step>.status}},
 # what earlier tests saved, and the tallies.
 run:

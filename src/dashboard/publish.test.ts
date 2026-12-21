@@ -53,7 +53,7 @@ test('publish targets: a folder, or GitHub Pages with a token read by name; neve
   );
 });
 
-test('each publish adds: two machines into one folder, the old trimmed, traces kept local (Dan, 10:27)', async (t) => {
+test('each publish adds: two machines into one folder, the old trimmed, traces kept local', async (t) => {
   const dir = tempDir(t, 'pb-pub-');
   const a = results(join(dir, 'a'), { A1: 0, A0: 10 });
   const b = results(join(dir, 'b'), { B1: 0 });

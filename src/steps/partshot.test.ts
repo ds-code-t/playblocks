@@ -7,7 +7,7 @@ import { parseSentence } from './grammar.ts';
 
 const written = (p: ReturnType<typeof parseSentence>) => writeReading(stepEngine(), p.reading);
 
-test('the whole-screen screenshot reads as before', () => {
+test('the whole-screen screenshot names no target', () => {
   const p = parseSentence('take a screenshot as "Cart"');
   assert.equal(p.actions[0]!.target, undefined);
   assert.equal(written(p), 'take a screenshot as "Cart"');

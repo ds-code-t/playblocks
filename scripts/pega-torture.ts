@@ -110,7 +110,7 @@ export async function runPega(browser: Browser, url: string): Promise<CaseRow[]>
       await page.close();
     }
   }
-  // P04: a list refreshed in full after each removal: each rider removed once, in order.
+  // A list refreshed in full after each removal: each rider removed once, in order.
   {
     const page = await fresh();
     try {
@@ -129,7 +129,7 @@ export async function runPega(browser: Browser, url: string): Promise<CaseRow[]>
       await page.close();
     }
   }
-  // P06: a grid that sorts itself after every tick: every box ticked once.
+  // A grid that sorts itself after every tick: every box ticked once.
   {
     const page = await fresh();
     try {
@@ -151,7 +151,7 @@ export async function runPega(browser: Browser, url: string): Promise<CaseRow[]>
       await page.close();
     }
   }
-  // P10: identical Retry buttons re-rendered after each click: nothing tells them apart, so the
+  // Identical Retry buttons re-rendered after each click: nothing tells them apart, so the
   // step stops and says so (a first-fit rule clicks the first one twice).
   {
     const page = await fresh();
@@ -177,7 +177,7 @@ export async function runPega(browser: Browser, url: string): Promise<CaseRow[]>
       await page.close();
     }
   }
-  // P05: a busy cover over a refreshing section: Next is covered by the mask, then visible.
+  // A busy cover over a refreshing section: Next is covered by the mask, then visible.
   {
     const page = await fresh();
     try {

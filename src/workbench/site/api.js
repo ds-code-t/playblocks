@@ -85,8 +85,8 @@ window.pbApi = (() => {
         $('#questions'),
       );
     };
-    // An answer that does not reach the agent says so, in the status line and the console (Grok GUI
-    // finding 7): a failed call was dropped without a word.
+    // An answer that does not reach the agent says so, in the status line and the console: a
+    // failed call is never dropped without a word.
     const failed = (err) => {
       console.error('chat.answer failed:', err?.message ?? err);
       window.pbApp?.status(`Your answer did not reach the agent: ${err?.message ?? err}`, true);
@@ -114,7 +114,7 @@ window.pbApi = (() => {
       call('chat.person', { text: t });
     };
     $('#chat-send').addEventListener('click', send);
-    // Enter sends; Shift+Enter adds a line (the input is a text area in the Workbench, W1).
+    // Enter sends; Shift+Enter adds a line (the input is a text area in the Workbench).
     $('#chat-text').addEventListener('keydown', (e) => {
       if (e.key === 'Enter' && !e.shiftKey) {
         e.preventDefault();

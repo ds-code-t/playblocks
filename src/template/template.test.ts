@@ -122,7 +122,7 @@ test('data scopes are the default lookup', () => {
   });
 });
 
-test('a short secret warns once (code review C15)', async () => {
+test('a short secret warns once', async () => {
   const { addSecret } = await import('./resolve.ts');
   const seen: string[] = [];
   const on = (w: Error & { code?: string }) => {

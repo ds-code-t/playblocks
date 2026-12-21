@@ -123,7 +123,7 @@ function page() {
   };
 }
 
-test('wb: targets are checked and split from page targets (guide.place in the Workbench window, W12)', () => {
+test('wb: targets are checked and split from page targets (guide.place in the Workbench window)', () => {
   assert.ok(isWbTarget('wb:block:#2'));
   assert.ok(!isWbTarget('e3'));
   for (const t of [
@@ -348,7 +348,7 @@ test('guide.place in the window marks elements, draws only arrows, spotlights an
   });
 });
 
-test('the Chat floats, docks and anchors beside its target without covering it (W13)', () => {
+test('the Chat floats, docks and anchors beside its target without covering it', () => {
   const { window, document, layout } = page();
   const { placeNear } = window.pbChatFloat;
   const r = { left: 100, top: 100, right: 180, bottom: 120, width: 80, height: 20 };
@@ -385,7 +385,7 @@ test('the Chat floats, docks and anchors beside its target without covering it (
   assert.equal((layout.chat as { size: number }).size, 240, 'docking keeps the docked size');
 });
 
-test('the layout keeps the Chat floating, its box and its anchor, in browser storage only (wb.layout --chat, W13)', () => {
+test('the layout keeps the Chat floating, its box and its anchor, in browser storage only (wb.layout --chat)', () => {
   const store = new Map<string, string>();
   const { document } = parseHTML('<html><body><div id="layout"></div></body></html>');
   const window: Record<string, unknown> = {
@@ -435,7 +435,7 @@ test('the layout keeps the Chat floating, its box and its anchor, in browser sto
   assert.equal(d.chat.floating, false);
 });
 
-test('Grok r2 (HCR 68): a row whose parents are closed is marked with --reveal; snap keeps every mark, showing or not', async () => {
+test('a row whose parents are closed is marked with --reveal; snap keeps every mark, showing or not', async () => {
   const { window, document, hidden } = page();
   const g = window.pbGuide;
   // The Data tree with users closed: its admin row is not drawn until the Explorer opens it.

@@ -961,7 +961,7 @@ export function writeCatalogMap(cwd: string, name: string, map: Record<string, u
     f,
     'catalogMap',
     map,
-    `// The catalog mapped onto ${name} (profile.map; rerun with --again after an upgrade). A block (G155).\n`,
+    `// The catalog mapped onto ${name} (profile.map; rerun with --again after an upgrade). A block.\n`,
     toPosix(relative(cwd, f)),
   );
   return f;

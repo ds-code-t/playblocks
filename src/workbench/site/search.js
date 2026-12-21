@@ -1,4 +1,4 @@
-/* The one search box in the top bar (GUI plan W3, 4.2): tests, flows, data keys and values, and
+/* The one search box in the top bar: tests, flows, data keys and values, and
    file names, from project.search; ">" first lists commands instead (shell.js). Arrow keys move in
    the results, Enter opens one, Esc closes them. */
 (() => {
@@ -113,7 +113,7 @@
     if (e.clear) e.q = '';
     if (e.q !== undefined) {
       box.value = e.q;
-      // G2: as typing does: ">" lists commands (the palette listens to input), "" clears the box.
+      // As typing does: ">" lists commands (the palette listens to input), "" clears the box.
       if (e.q.startsWith('>')) {
         box.dispatchEvent(new Event('input', { bubbles: true }));
         return {

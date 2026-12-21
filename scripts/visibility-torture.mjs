@@ -85,10 +85,10 @@ try {
   for (const id of ['V41', 'V43', 'V46', 'V51'])
     expected.push({ id, name: `${id} (not rendered)`, expect: 'absent' });
   // Inside a closed shadow root: the page's own query cannot see it.
-  // Closed roots are read through DevTools: Chromium only for now (Firefox's BiDi can, M51; not built).
+  // Closed roots are read through DevTools, so in Chromium only.
   expected.push({
     id: 'V74',
-    name: 'V74 in a closed shadow panel',
+    name: '"V74" in a closed shadow panel',
     expect: engine === 'chromium' ? 'expand' : 'absent',
   });
   const t = performance.now();

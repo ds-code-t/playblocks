@@ -134,7 +134,7 @@ test('the doctor: valid certificates, machine-wide overrides, NODE_TLS_REJECT_UN
   assert.ok(lines.some((l) => l.level === 'error' && /NODE_TLS_REJECT_UNAUTHORIZED=0/.test(l.text)));
 });
 
-test('"system" and "environment": two entries, each chosen by name, no hidden precedence (G75)', async () => {
+test('"system" and "environment": two entries, each chosen by name, no hidden precedence', async () => {
   const { readSystemProxy, runPac, serverList, systemProxyFor } = await import('./sysproxy.ts');
   // What the Windows helper reads from Internet Options and WinHTTP.
   const io = { enabled: true, server: 'http=corp:8080;https=corp:8443', override: '<local>;*.intra.example' };

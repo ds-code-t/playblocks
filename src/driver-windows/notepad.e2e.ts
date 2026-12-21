@@ -169,7 +169,8 @@ test('Notepad: typed text arrives exactly, mixed text included, and act waits fo
       // (with UI Automation's client-side providers loaded): there, no value means none.
       const seen = (v: string | undefined) => (strict ? v !== undefined : !!v);
       if (seen(afterEmoji.value)) assert.equal((afterEmoji.value ?? '').replace(/\r/g, ''), emoji);
-      // Emoji every few characters, with flags, skin tones, a family and a heart with VS16.
+      // Emoji every few characters, with flags, skin tones, a family and a heart that carries the
+      // emoji-style mark (`VS16`).
       const dense = 'wx yz 12 中文 go ❤️ gh ij café ok 34 👨‍👩‍👧 qr st uv 🇺🇸 中 '.repeat(4);
       await ok('act', 'clear', e.ref);
       await ok('act', 'type', e.ref, '--text', dense);

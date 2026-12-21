@@ -1,5 +1,4 @@
-// Composite metrics, step C1 (docs/plan.md, "Composite rebuild"): runs the corpus in
-// src/snapshot/corpus/ offline and reports, per case:
+// The snapshot metrics: runs the corpus in src/snapshot/corpus/ offline and reports, per case:
 //   - convert ms (raw dump to canonical tree) and query ms;
 //   - queries: found right, found wrong, not found (descriptions a person would write);
 //   - finding again (re-identification): each expected element is found again in changed copies

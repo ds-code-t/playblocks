@@ -1,8 +1,8 @@
 /* The tutorial runner: plays a shipped tutorial (the program serves them, `pbTutorialList`) in the
    Workbench window with no agent driving it. Each step is a card placed beside its target, with the
-   target outlined (the in-window highlight and label style; never a modal, Q27), and waits for the
+   target outlined (the in-window highlight and label style; never a modal), and waits for the
    person: a step with `until` goes on by itself once that is true; Next, Back and Stop are on the
-   card. One step at a time, never ahead of the person (Dan, the agent-driven tour). Progress is kept
+   card. One step at a time, never ahead of the person. Progress is kept
    in this browser (localStorage), never in the project. An agent can start, move and stop a
    tutorial through tutorial.* ops; it cannot write one. */
 (() => {
@@ -73,7 +73,7 @@
     const s = t.steps[run.step];
     if (s.scratch) window.pbScratch?.open();
     // Parts the card talks about besides its target are shown while it is up (the tab strip even
-    // with no file open: Grok r4).
+    // with no file open).
     for (const sel of s.show ?? []) $(sel)?.classList.add('pb-tut-show');
     const target = s.target ? $(s.target) : null;
     if (target) {
@@ -96,7 +96,7 @@
     };
     // A step that waits for the person goes on by itself once they have done it. If it is already
     // done when it shows (a typed step starts out as a click, so "write a click step" holds at
-    // once: Grok r5), it goes on after a moment to read it, never stays waiting for Next.
+    // once), it goes on after a moment to read it, never stays waiting for Next.
     if (!ok())
       timer = setInterval(() => {
         if (ok()) {
@@ -155,7 +155,7 @@
     window.pbReportGui?.();
     return state();
   }
-  /** Every tutorial in the same in-place card, to pick one (no modal, Q27). */
+  /** Every tutorial in the same in-place card, to pick one (no modal). */
   function list() {
     stop();
     const prog = read();
@@ -226,7 +226,7 @@
     const ids = ed?.sel?.state?.().ids ?? [];
     return ids.length === 1 ? ed.ws.getBlockById(ids[0]) : null;
   };
-  // "Show me how" on any block (Grok r2, HCR 72): its own mini tutorial. Also in the canvas's own
+  // "Show me how" on any block: its own mini tutorial. Also in the canvas's own
   // menu while one block is selected, so a right-click just beside a block still offers it.
   const CM = window.Blockly?.ContextMenuRegistry;
   const reg = CM?.registry;

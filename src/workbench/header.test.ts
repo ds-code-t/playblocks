@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import { runInNewContext } from 'node:vm';
 import { emitSpec, parseSpec } from './spec.ts';
 
-// Dan, m30: the canvas shows only test steps; imports, boilerplate and file headers are
+// The canvas shows only test steps; imports, boilerplate and file headers are
 // not blocks. site/header.js keeps the leading header aside on open and puts it back on save.
 type Split = { header: { kind: string }[]; body: { kind: string }[] };
 const ctx = { window: {} as { pbHeader?: { split(b: unknown[]): Split; isFileHeader(c: string): boolean } } };

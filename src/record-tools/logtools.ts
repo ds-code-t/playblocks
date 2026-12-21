@@ -3,7 +3,7 @@
 // the tool order: runs.summary, then log.tree or log.find or search.text, then log.get, then log.deep
 // and shots.get.
 //
-// Searching is a scan of the plain files (no full-text index in the first build): quote styles as
+// Searching is a scan of the plain files (no full-text index): quote styles as
 // in steps ("exact case", 'any case', /regex/), plain words in any case.
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -157,7 +157,7 @@ const runsSummary = defineOp({
       const s = (r as RunRecord & { summary?: Record<string, unknown> }).summary;
       if (!s)
         return reply(
-          [`${r.status.toUpperCase()} ${r.test.title} ${ptrOf(r)} (no summary: recorded before 2026-12-06)`],
+          [`${r.status.toUpperCase()} ${r.test.title} ${ptrOf(r)} (its record holds no summary)`],
           i.tok,
           `log.find ${ptrOf(r)}`,
         );
@@ -551,7 +551,7 @@ const findAcross = defineOp({
   tags,
   params: {
     sig: { type: 'string', desc: 'a failure signature (sig:9c2e1f04 or 9c2e1f04)' },
-    tpl: { type: 'string', desc: 'a template id of the launch (T17)' },
+    tpl: { type: 'string', desc: 'a template id of the launch ("T17")' },
     q: { type: 'string', desc: 'text' },
     launch: { type: 'string' },
     tok: { type: 'number', default: 800 },

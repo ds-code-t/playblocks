@@ -241,7 +241,7 @@ test('recording keeps one step per action: no click for a checkbox, a field or p
   assert.equal((steps.match(/Zed/g) ?? []).length, 1, steps);
 });
 
-test('text typed into a search field is recorded even when Enter submits the page (N8)', async (t) => {
+test('text typed into a search field is recorded even when Enter submits the page', async (t) => {
   const { agent, all, page } = await setup(t);
   await agent('record', 'start');
   await page.click('#search');
@@ -272,7 +272,7 @@ test("record stop collects what arrives late: the last click and the focused fie
   assert.equal((await all('record', 'list')).length, steps.length);
 });
 
-test('a new question card is scrolled into view below a long chat (B14)', async (t) => {
+test('a new question card is scrolled into view below a long chat', async (t) => {
   const { agent, page } = await setup(t);
   for (let i = 0; i < 12; i++) await agent('chat', 'send', `message number ${i} with some words in it`);
   await agent('ask', 'Which one?', '--choices', 'A,B');

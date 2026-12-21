@@ -29,7 +29,7 @@ test("clean-up by the root profile's cleanUp setting: rules, triggers, pinned ru
   assert.deepEqual(readCleanUp(root).cleanUp, { days: 5, size: '2GB', on: ['workbench'] });
   // Not one of its triggers: nothing happens.
   assert.equal(cleanUp(root, results, 'dashboard'), undefined);
-  // The Workbench opening: L2 is old and goes; L1 is pinned and L3 is new.
+  // The Workbench opening: `L2` is old and goes; `L1` is pinned and `L3` is new.
   assert.deepEqual(cleanUp(root, results, 'workbench')?.removed, ['L2']);
   // The command runs whatever the triggers say.
   assert.deepEqual(cleanUp(root, results, 'command')?.removed, []);

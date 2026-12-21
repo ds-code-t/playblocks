@@ -1,6 +1,6 @@
 # search
 
-Unified search for agents (Dan, 2026-12-06 14:44). One core, three tiers, over every kind of data
+Unified search for agents. One core, three tiers, over every kind of data
 PlayBlocks keeps: composite snapshots, logs and deep logs, what was on screen at each step, and
 pictures by their text (OCR where an engine is registered; never pixels in tier 1).
 

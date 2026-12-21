@@ -267,7 +267,7 @@ for (const s of [
     surfaces: ['desktop'],
     cost: 'medium',
     derivedFrom: ['dom'],
-    what: "an Electron or WebView2 app's own page, captured through its DevTools port and grafted in (C11)",
+    what: "an Electron or WebView2 app's own page, captured through its DevTools port and grafted in",
   },
   {
     name: 'atspi',

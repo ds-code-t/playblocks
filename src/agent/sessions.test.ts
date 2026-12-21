@@ -77,7 +77,7 @@ test('a session keeps its snapshots as frames, each as its changes against the o
   assert.equal(existsSync(store), false);
 });
 
-test('a session keeps its newest 500 console lines and network entries (C12)', async () => {
+test('a session keeps its newest 500 console lines and network entries', async () => {
   const { MAX_LOG, pushCapped } = await import('./sessions.ts');
   assert.equal(MAX_LOG, 500);
   const logs: number[] = [];
@@ -87,7 +87,7 @@ test('a session keeps its newest 500 console lines and network entries (C12)', a
   assert.equal(logs.at(-1), 599);
 });
 
-test('screenshot is tagged as writing (it saves a file) (C11)', async () => {
+test('screenshot is tagged as writing (it saves a file)', async () => {
   const { loadRegistry } = await import('../cli/index.ts');
   const reg = await loadRegistry();
   assert.equal(reg.get('screenshot').tags.effect, 'write');

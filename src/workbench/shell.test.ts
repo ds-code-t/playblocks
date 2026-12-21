@@ -23,7 +23,7 @@ test('the block menu and the toolbox read one catalog, every block in a group', 
   assert.equal(new Set(cat.blocks.map((b) => b.type)).size, cat.blocks.length);
 });
 
-test('project.search finds tests, data keys and values, and files; keys.write reaches nested data files (W3, W4)', async () => {
+test('project.search finds tests, data keys and values, and files; keys.write reaches nested data files', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'pb-search-'));
   try {
     mkdirSync(join(dir, 'tests'));
@@ -225,7 +225,7 @@ test('defs.tree is the registry as profile > kind > entry, each entry with its f
   }
 });
 
-test("the top bar and its menus are drawn above Blockly's toolbox (Grok GUI finding 9)", () => {
+test("the top bar and its menus are drawn above Blockly's toolbox", () => {
   const css = readFileSync(join(import.meta.dirname, 'site', 'shell.css'), 'utf8');
   const top = /header#topbar\s*\{[^}]*z-index:\s*(\d+)/.exec(css);
   assert.ok(top, 'the top bar sets its own stacking level');
@@ -233,7 +233,7 @@ test("the top bar and its menus are drawn above Blockly's toolbox (Grok GUI find
   assert.ok(Number(top[1]) > 70, `top bar z-index ${top[1]} must be above 70`);
 });
 
-test('no empty sandboxed frame is made at load; picture.js makes each frame when first used (Grok GUI finding 4)', () => {
+test('no empty sandboxed frame is made at load; picture.js makes each frame when first used', () => {
   const html = readFileSync(join(import.meta.dirname, 'site', 'index.html'), 'utf8');
   assert.deepEqual(html.match(/<iframe[^>]*sandbox/g) ?? [], []);
   for (const id of ['pic-frame', 'run-saved', 'run-live'])
@@ -274,7 +274,7 @@ test("an element type saved without a profile is the project's own, with its fil
   }
 });
 
-test('the value picker is a magnifier: no dialog, no OK or Cancel, no Kind or Value label (Dan, voice, 3:40 PM)', () => {
+test('the value picker is a magnifier: no dialog, no OK or Cancel, no Kind or Value label', () => {
   const html = readFileSync(join(import.meta.dirname, 'site', 'index.html'), 'utf8');
   assert.doesNotMatch(html, /id="pill-dialog"/);
   assert.match(html, /id="pill-magnifier"[^>]*hidden/);

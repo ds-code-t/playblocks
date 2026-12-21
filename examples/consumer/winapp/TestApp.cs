@@ -23,7 +23,7 @@ public class TestApp : Form {
     var tabs = new TabControl { Dock = DockStyle.Fill, Name = "Tabs" };
     var form = new TabPage("Form") { Name = "FormTab" };
     var lists = new TabPage("Lists") { Name = "ListsTab" };
-    // G153: several red buttons in different places, added in a scrambled order so the app's tree
+    // Several red buttons in different places, added in a scrambled order so the app's tree
     // order differs from reading order; ordinals count the drawn boxes (the 1st is Top left).
     var reds = new TabPage("Red buttons") { Name = "RedsTab" };
     tabs.TabPages.Add(form);

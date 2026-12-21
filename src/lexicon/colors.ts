@@ -174,7 +174,7 @@ export function colorName(c: Rgba): string {
   return best;
 }
 
-/** CIE Lab (D65) of an sRGB colour. */
+/** CIE Lab (white `D65`) of an sRGB colour. */
 function lab(c: Rgba): [number, number, number] {
   const lin = (v: number) => {
     const x = v / 255;

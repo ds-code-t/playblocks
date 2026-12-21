@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { graftPage } from './graft.ts';
 import { mapBox, spaceOfRef, spacesOf } from './spaces.ts';
 
-test('spaces: screen, window and a grafted page form one tree; boxes map both ways (K2)', () => {
+test('spaces: screen, window and a grafted page form one tree; boxes map both ways', () => {
   const desktop = {
     v: 1 as const,
     kind: 'desktop' as const,

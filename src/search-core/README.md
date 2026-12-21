@@ -1,6 +1,6 @@
 # search-core
 
-The search core, decoupled (Dan, 2026-12-06 14:46). It knows nothing about snapshots, logs or
+The search core, decoupled. It knows nothing about snapshots, logs or
 screens. Four generic inputs, each item with its own pointer:
 
 - text: lines (`searchText`);

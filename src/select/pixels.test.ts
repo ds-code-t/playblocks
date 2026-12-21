@@ -81,7 +81,7 @@ test('image and paint operands on a snapshot with its screenshot', (ctx) => {
   assert.throws(() => select(snapshotBackend(snap), 'image=save.png'), /need a screenshot/);
 });
 
-test('a device-scale picture with scroll lines up through the picture transform (C2)', () => {
+test('a device-scale picture with scroll lines up through the picture transform', () => {
   // The page is scrolled 50 px down; boxes are relative to the viewport; the full-page picture is
   // in device pixels at ratio 2. Without the transform the crop lands on the wrong pixels.
   const shot = blank(600, 400);

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { applyBox, applyPoint, compose, IDENTITY, invert, pictureTransform } from './index.ts';
 
-test('transforms compose, invert and map boxes (C2)', () => {
+test('transforms compose, invert and map boxes', () => {
   const frame = { s: 1, dx: 40, dy: 100 }; // an iframe at (40, 100)
   const picture = { s: 2, dx: 0, dy: 60 }; // device pixels, scrolled 30 px
   const both = compose(picture, frame);

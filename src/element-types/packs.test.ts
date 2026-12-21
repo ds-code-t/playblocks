@@ -1,5 +1,5 @@
 // Platform packs: markers counted once per page, any two switch a pack on, the
-// setting platformPacks pins one on or off, and a pack's types sit above the project's default
+// setting builtInProfiles pins one on or off, and a pack's types sit above the project's default
 // profile and the built-ins.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';

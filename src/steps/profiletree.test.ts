@@ -28,7 +28,7 @@ test('drag reads locked-grammar queries on both sides and writes them back', asy
   assert.equal(p.actions[0].word, 'drag');
   assert.ok(p.actions[0].lex?.to);
   assert.equal(writeReading(stepEngine(), p.reading), 'drag the 2nd Item to the Region #2');
-  // The older form still reads as before.
+  // One thing to one thing is the runner's own.
   assert.equal(parseSentence('drag the "A" Card to the "Done" Column').actions[0].lex, undefined);
   assert.throws(() => parseSentence('drag every Item to every Region'), /quantifier in two slots/);
 });

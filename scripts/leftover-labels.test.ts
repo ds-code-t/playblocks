@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import { test } from 'node:test';
-import { labelledNames, labelsInComments, labelsInTestNames } from './leftover-labels.ts';
+import { labelledNames, labelledWords, labelsIn } from './leftover-labels.ts';
+import { tempDir } from './testkit.ts';
 
 test('a file name with a number is a build label; e2e is the kind of test', () => {
   assert.deepEqual(
@@ -22,29 +25,148 @@ test('a file name with a number is a build label; e2e is the kind of test', () =
   );
 });
 
-test('a comment with a date, a build number or a decision id is reported; code and strings are not', () => {
+test('a comment with a date, a build number, an id or a credit is reported, wherever it stands', () => {
   const text = [
     '// A cache per run (decided 2030-01-02).',
     "const when = '2030-01-02'; // the day the sample starts",
     '/** Kept whole (batch 4, Z123; see Y7-2). */',
     'const phase = 2; // the second phase of the handshake',
-    "const note = 'round 3 of Z123';",
-    '// The check W13 runs on a scaled screen; F5 reloads; HTTP 404 is a result.',
+    '// Q9: a card in place, never a popup.',
+    'type Kind =',
+    '  /** Shown first (Dan, 14:24). */',
+    "  | 'one'",
+    "  | 'two';",
+    'const page = `',
+    '  // the menu stays open (GUI plan)',
+    '  open(${/* round 3 */ when});',
+    '`;',
   ].join('\n');
-  assert.deepEqual(labelsInComments('a.ts', text), [
+  assert.deepEqual(labelsIn('a.test.ts', text), [
     '1: a date: // A cache per run (decided 2030-01-02).',
     "3: a build's number: /** Kept whole (batch 4, Z123; see Y7-2). */",
+    "5: a decision's id: // Q9: a card in place, never a popup.",
+    '7: who asked for it or found it: /** Shown first (Dan, 14:24). */',
+    "12: a build's number: /* round 3 */",
   ]);
 });
 
-test("a test's name with a build label is reported", () => {
+test('a comment or a test name that says what was there before is reported; a string is not', () => {
+  const text = [
+    '// Read as the older reader read it.',
+    "test('a list, formerly a map', () => {});",
+    "const about = 'what another program calls deprecated';",
+    '// Changes that no longer fit are dropped.',
+  ].join('\n');
+  assert.deepEqual(labelsIn('src/a.ts', text).slice(0, 1), [
+    '1: what came before: // Read as the older reader read it.',
+  ]);
+  assert.deepEqual(labelsIn('a.test.ts', text), [
+    '1: what came before: // Read as the older reader read it.',
+    '2: what came before: a list, formerly a map',
+  ]);
+});
+
+test('the names of things there are, and dates given as examples, are no labels', () => {
+  const text = [
+    '// The check `W13` runs on a scaled screen; F5 reloads; an H2 is a heading; HTTP 404 is a result.',
+    '// The cell "A1", the key \'P04\', the day "2030-01-02" and `phase 2` of the sample.',
+    '// Row #2 and step 3 of 4, with 16 steps in 2 groups.',
+    "const path = 'M2 4h8l-4 5z M10.5,1A12,12';",
+    "const id = 'G12';",
+    'const about = \'A real date: ISO ("2030-01-02"), or a day and a month\';',
+  ].join('\n');
+  assert.deepEqual(labelsIn('src/a.ts', text), []);
+});
+
+test("a test's name with a build label is reported, one built from a template too", () => {
   const text = [
     "test('a save keeps its value (batch 4)', () => {});",
     "test.skip('Z123: a list is split', () => {});",
     "test('a list of 3 items is split', () => {});",
+    "await t.test('found again (Grok)', () => {});",
+    'for (const b of browsers) test(`G12, ${b}: read as drawn`, () => {});',
+    "assert.equal(say('batch 4'), 'batch 4 of the sample');",
   ].join('\n');
-  assert.deepEqual(labelsInTestNames('a.test.ts', text), [
+  assert.deepEqual(labelsIn('a.test.ts', text), [
     "1: a build's number: a save keeps its value (batch 4)",
-    '2: a decision id: Z123: a list is split',
+    "2: a decision's id: Z123: a list is split",
+    '4: who asked for it or found it: found again (Grok)',
+    "5: a decision's id: G12, ${b}: read as drawn",
   ]);
+});
+
+test('words the program shows or writes are read, with the scripts it holds as text', () => {
+  const text = [
+    "const desc = 'zoom in (G12): a ref or a region';",
+    "const none = '(no summary: recorded before 2030-01-02)';",
+    'const page = `',
+    '  // the menu stays open (GUI plan)',
+    '  open();',
+    '`;',
+  ].join('\n');
+  assert.deepEqual(labelsIn('src/a.ts', text), [
+    "1: a decision's id: zoom in (G12): a ref or a region",
+    '2: a date: (no summary: recorded before 2030-01-02)',
+    "4: a build's number: // the menu stays open (GUI plan)",
+  ]);
+});
+
+test('every kind of file has its comments read', () => {
+  const label = "a build's number";
+  const cases: [string, string, string[]][] = [
+    ['a.css', 'a { color: red; }\n/* The table (Phase 3). */', [`2: ${label}: /* The table (Phase 3). */`]],
+    [
+      'a.html',
+      '<!-- Brief (batch 2). -->\n<p>Phase 2 of the order</p>\n<script>\nconst u = "http://a/b"; // round 3\n</script>\n<style>\n/* batch 4 */\n</style>',
+      [`1: ${label}: <!-- Brief (batch 2). -->`, `7: ${label}: /* batch 4 */`, `4: ${label}: // round 3`],
+    ],
+    ['a.cs', 'string s = "http://a/phase-1";\nInt(2); // batch 2', [`2: ${label}: // batch 2`]],
+    [
+      'a.py',
+      'x = 1  # round 8\n"""\nThe helper (Phase 6).\n"""',
+      [`1: ${label}: # round 8`, `3: ${label}: The helper (Phase 6).`],
+    ],
+    ['a.yaml', 'phase: phase 2\n# An app (batch 9)', [`2: ${label}: # An app (batch 9)`]],
+    ['b.cs', 'Say("Drawn again (batch 1)", "batch-3");', [`1: ${label}: Drawn again (batch 1)`]],
+    [
+      'b.py',
+      "notes = ['The shapes (batch 5) come from', 'G109']",
+      [`1: ${label}: The shapes (batch 5) come from`],
+    ],
+    [
+      'src/workbench/site/a.html',
+      '<b title="The table (Phase 3)">Rows</b>\n<p>The trials (Phase 4)</p>',
+      [`2: ${label}: The trials (Phase 4)`, `1: ${label}: The table (Phase 3)`],
+    ],
+    ['.gitignore', '# batch 9\ndist/', [`1: ${label}: # batch 9`]],
+    ['a.cmd', '@echo off\nrem batch 9\necho batch 9', [`2: ${label}: rem batch 9`]],
+    ['a.jxa', '// The helper (Phase 6).\nreturn 1;', [`1: ${label}: // The helper (Phase 6).`]],
+    [
+      'a.json',
+      '{\n  "about": "The steps (batch 11).",\n  "name": "batch 11 of goods"\n}',
+      [`2: ${label}: The steps (batch 11).`],
+    ],
+  ];
+  for (const [file, text, expected] of cases) assert.deepEqual(labelsIn(file, text), expected, file);
+});
+
+test('a page is read but for its code; the pages that record work and runs are not', (t) => {
+  const root = tempDir(t, 'pb-labels-');
+  const page = 'The window (Phase 3).\n\n```\nphase 3\n```\n\nWrite `"2030-01-02"`, or `phase 2`.\n';
+  const files = ['src/steps/README.md', 'guide/writing.md', 'docs/plan.md', 'docs/review/a.md', 'AGENTS.md'];
+  for (const f of files) {
+    mkdirSync(join(root, dirname(f)), { recursive: true });
+    writeFileSync(join(root, f), page);
+  }
+  assert.deepEqual(labelledWords(root, files), [
+    "src/steps/README.md:1: a build's number: The window (Phase 3).",
+    "guide/writing.md:1: a build's number: The window (Phase 3).",
+  ]);
+});
+
+test('a file that cannot be read as code is named, not passed over', (t) => {
+  const root = tempDir(t, 'pb-labels-');
+  mkdirSync(join(root, 'src'));
+  writeFileSync(join(root, 'src', 'a.ts'), "test('it's', 1);");
+  assert.match(labelledWords(root, ['src/a.ts'])[0], /^src\/a\.ts: its words cannot be read: /);
 });

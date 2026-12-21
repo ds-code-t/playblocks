@@ -255,7 +255,7 @@ export function flowTestsFile(cwd = process.cwd(), specDir = 'tests'): string {
     return r.startsWith('.') ? r : `./${r}`;
   };
   return [
-    '// Flows marked `test: true` also run as regular top-level tests (Dan, 2026-12-03, locked): once per',
+    '// Flows marked `test: true` also run as regular top-level tests: once per',
     '// named set of defaults ("Checkout as admin"). Written by PlayBlocks; the imports load the flows.',
     ...files.map((f) => `import '${rel(f)}';`),
     "import { flowTests } from 'playblocks';",

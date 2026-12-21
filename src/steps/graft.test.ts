@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import { tempDir } from '../../scripts/testkit.ts';
 import { chromiumApp, graftPlan } from './graft.ts';
 
-test('which launched apps get a DevTools port for the web graft (C11)', async (t) => {
+test('which launched apps get a DevTools port for the web graft', async (t) => {
   const dir = tempDir(t, 'pb-graft-');
   const electron = join(dir, 'Shop', 'Shop.exe');
   mkdirSync(join(dir, 'Shop', 'resources'), { recursive: true });

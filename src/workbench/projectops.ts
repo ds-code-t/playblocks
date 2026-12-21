@@ -735,7 +735,7 @@ function dataHits(v: unknown, path: string[], file: string, has: (s: string) => 
   }
 }
 
-/** The one search across the project (GUI plan W3): file names, test and flow titles, data keys and values. */
+/** The one search across the project: file names, test and flow titles, data keys and values. */
 function searchProject(root: string, query: string, kinds?: string[], limit = 50): SearchHit[] {
   const q = query.toLowerCase().trim();
   if (!q) return [];

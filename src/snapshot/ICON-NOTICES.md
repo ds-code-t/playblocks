@@ -1,6 +1,6 @@
 # Icon notices
 
-The reference shapes in `iconrefs.ts` (batch 5, G109; batch 10, G132) come from these eight libraries, used under their licences.
+The reference shapes in `iconrefs.ts` come from these eight libraries, used under their licences.
 
 ## Material Design Icons (Google), Apache-2.0
 

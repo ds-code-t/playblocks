@@ -1,10 +1,10 @@
 # backbone
 
-The grammar backbone (asked by Dan, 2026-12-13): a template language, a proof that every line has at most one reading, and a lookup of every word, form and template.
+The grammar backbone: a template language, a proof that every line has at most one reading, and a lookup of every word, form and template.
 
-**At the core (2026-12-13, Dan, 17:18).** Every step is read by it: `src/steps/bind.ts` binds a reading into the runner's plan, which keeps the reading; `write.ts` here writes a reading back, the one writer; and `src/steps/core.ts` builds a project's grammar (the shipped definitions, the project's element types and pattern names, and `grammar.json` at its root, all through the proof). The backbone reads PlayBlocks' own element types and value types from their definitions (`typeNames('shipped')` in the element types' module, `shippedValueTypeTags` in the lexicon) and nothing of the running project: the steps module adds the project's types, made into words by the same `typeWord`. Report:.
+**At the core.** Every step is read by it: `src/steps/bind.ts` binds a reading into the runner's plan, which keeps the reading; `write.ts` here writes a reading back, the one writer; and `src/steps/core.ts` builds a project's grammar (the shipped definitions, the project's element types and pattern names, and `grammar.json` at its root, all through the proof). The backbone reads PlayBlocks' own element types and value types from their definitions (`typeNames('shipped')` in the element types' module, `shippedValueTypeTags` in the lexicon) and nothing of the running project: the steps module adds the project's types, made into words by the same `typeWord`.
 
-How it works and why it is a proof:. Every kind, template, word and example reading: (generated).
+How it works and why it is a proof: `docs/reference/grammar-backbone-math.md`. Every kind, template, word and example reading: `docs/reference/grammar-backbone.md` (generated).
 
 ## Commands
 
@@ -28,7 +28,7 @@ npm run backbone                        # after changing a shipped definition: p
 
 | File             | What it is                                                                                                                                                                                                                               |
 | ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `language.ts`    | The template language: what a kind, a template and a word are, the pattern syntax, the forms made from a key. The one locked layer, with `lr.ts`.                                                                                        |
+| `language.ts`    | The template language: what a kind, a template and a word are, the pattern syntax, the forms made from a key. The one fixed layer, with `lr.ts`.                                                                                         |
 | `lr.ts`          | The parser generator: LALR(1) tables (default) or canonical LR(1), every conflict reported with the words that lead to it. No dependencies.                                                                                              |
 | `compile.ts`     | Definitions into one grammar over written words; the checks on the definitions themselves (complete, narrowed, one spelling one word).                                                                                                   |
 | `engine.ts`      | `build` (tables, joiner classes, names, conflicts in words) and `read` (words, parse, attach), with the nearest lines that read for a refused line.                                                                                      |

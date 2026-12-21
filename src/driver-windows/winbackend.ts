@@ -96,8 +96,8 @@ export function sendKeysChord(chord: string): string {
     .join('');
   const named =
     KEY_NAMES[key.toLowerCase()] ?? (/^f\d{1,2}$/i.test(key) ? `{${key.toUpperCase()}}` : undefined);
-  // A one-character key types that character; an unknown key name is an error (CapsLock used to be
-  // typed as the letters "capslock").
+  // A one-character key types that character; an unknown key name is an error,
+  // never typed letter by letter.
   if (!named && [...key].length !== 1)
     throw new PbError('E_INPUT', `unknown key "${key}"`, {
       candidates: [...Object.keys(KEY_NAMES), ...Object.keys(LOCK_KEYS), 'F1-F24', 'a single character'],

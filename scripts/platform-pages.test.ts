@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { EVERYDAY_DIR, PLATFORMS_DIR, pagesIn, stepsFor } from './platform-coverage.ts';
 
-// Generic names (Dan's rule: nothing company-specific in names or coverage reports); each page
+// Generic names (nothing company-specific in names or coverage reports); each page
 // imitates one platform's structure and markers.
 const PLATFORMS = [
   'automation-ids',

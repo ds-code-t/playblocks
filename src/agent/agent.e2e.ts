@@ -228,7 +228,7 @@ test('MCP: same flow; human-mode server lists and runs only human tools', async 
     for (const n of ['eval', 'cdp', 'network', 'logs', 'records_rerun', 'call'])
       assert.ok(!names.includes(n), n);
     for (const n of ['open', 'snap', 'find', 'act', 'reveal']) assert.ok(names.includes(n), n);
-    // A known tool outside the human tier says so (it used to say "unknown tool").
+    // A known tool outside the human tier says so, never "unknown tool".
     assert.equal((await h.tool('eval', { js: '1' })).err?.code, 'E_TIER');
     assert.equal((await h.tool('no_such_tool', {})).err?.code, 'E_UNKNOWN_OP');
     assert.ok((await h.tool('open', { url })).ok);

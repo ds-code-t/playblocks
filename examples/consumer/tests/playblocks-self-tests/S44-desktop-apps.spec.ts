@@ -15,7 +15,7 @@ test.afterEach(() => {
 test('open an app, act in it, read $APPS, and go back to the browser', async ({ page }) => {
   await pb('navigate to the "Kitchen" Page');
   await pb('open the "Notepad" App');
-  // Phrases now act in the app, through its accessibility tree.
+  // From here phrases act in the app, through its accessibility tree.
   await pb('enter "hello" into the "Text Editor" Textbox, then ensure the "Text Editor" Textbox is "hello"');
   await pb('ensure "{{$APP.name}}" is "Notepad", then ensure "{{$APP.title}}" ends with "Untitled - Notepad"');
   await pb('ensure "{{$count($APPS)}}" is "1", then ensure "{{$APP.owner}}" is "me"');

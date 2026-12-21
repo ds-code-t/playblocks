@@ -59,7 +59,7 @@ export function parseArgs(argv: string[], params: Params = {}): RawArgs {
         });
       if (isBool || nextArg === undefined || nextArg.startsWith('--')) flags.set(key, true);
       else {
-        // A repeated list flag adds to the list (Grok r3: two --only flags kept only the last).
+        // A repeated list flag adds to the list: two --only flags give both.
         const prev = flags.get(key);
         const spec = params[key];
         if (spec?.type === 'strings' && typeof prev === 'string') {

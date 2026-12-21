@@ -327,7 +327,7 @@ export class Collab extends EventEmitter {
 
   /**
    * End everything still waiting on the person (open questions, chat waits, pointing, walkthrough
-   * steps) so their timers do not keep a stopping hub alive (N1: `host stop` hung with an open ask).
+   * steps) so their timers do not keep a stopping hub alive.
    */
   close(): void {
     const gone = () => new PbError('E_STATE', 'the Workbench stopped');
@@ -462,7 +462,7 @@ export class Collab extends EventEmitter {
       });
     }
     // A page held by a dialog, or closed, answers nothing: reading it would hang the caller
-    // (HCR-35: chat send waited 20 s). Its overlay is brought up to date once the dialog closes.
+    // for as long as it stays. Its overlay is brought up to date once the dialog closes.
     if (page.isClosed() || s.watch?.openDialog) {
       this.behind.add(s.id);
       return;
@@ -606,7 +606,7 @@ export class Collab extends EventEmitter {
     for (const t of targets) {
       if (!t.page || !this.attached.has(t.page)) continue;
       // A page with a dialog open answers nothing until it is answered: pushing to it would hang
-      // the call (chat send waited 20 s in HCR-35). The page gets the state once the dialog closes.
+      // the call. The page gets the state once the dialog closes.
       if (t.page.isClosed() || t.watch?.openDialog) {
         this.behind.add(t.id);
         continue;

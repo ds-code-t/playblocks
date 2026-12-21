@@ -9,7 +9,7 @@
 //   and listed as skipped), and only the matching groups run; the failure is reported at the end.
 //   Outside walk(), a hard failure stops the test where it happens, as in plain Playwright.
 // - Every step has an "if it fails" setting (stop, soft, ignore); log(message, fn, opts) is the
-//   C-shaped log container, which replaces the try block, and works(fn) is "true when it works".
+//   C-shaped log container, and works(fn) is "true when it works".
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { expect, test as base, type TestInfo } from '@playwright/test';
 import {
@@ -263,8 +263,7 @@ async function captioned(message: string, shot: LogOptions['screenshot'] = true)
 }
 
 /**
- * The log container (it replaces the separate try block): steps nest
- * inside it, with a message when it starts, an optional one when it finishes and one if it fails.
+ * The log container: steps nest inside it, with a message when it starts, an optional one when it finishes and one if it fails.
  * It gives back true or false. Without steps it is a plain one-line log.
  */
 export async function log(

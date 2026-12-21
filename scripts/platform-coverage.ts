@@ -123,7 +123,7 @@ async function main() {
   const lines: string[] = [
     '# Platform and everyday test pages: coverage',
     '',
-    `Written by \`node scripts/platform-coverage.ts --write\` on ${new Date().toISOString().slice(0, 10)} (batch 11, G149 and G150). yes: the step reached the marked element (or the check passed); WRONG: it reached another one; no: it failed. Each page is written from scratch (no logos, branding or copied markup).`,
+    `Written by \`node scripts/platform-coverage.ts --write\` on ${new Date().toISOString().slice(0, 10)}. yes: the step reached the marked element (or the check passed); WRONG: it reached another one; no: it failed. Each page is written from scratch (no logos, branding or copied markup).`,
     '',
   ];
   try {

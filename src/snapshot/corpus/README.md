@@ -1,6 +1,6 @@
-# Composite corpus
+# Snapshot corpus
 
-Step C1 of the composite rebuild (`docs/plan.md`, "Composite rebuild"). Real and synthetic captures with the elements a person would describe in them, so every later change to the composite is measured offline.
+Real and synthetic captures with the elements a person would describe in them, so every change to the snapshot engine is measured offline.
 
 - `cases.json`: each case names a file, its format (`snapshot`, `uia`, `ax`, `atspi`) and queries with the role and name they should find.
 - `site-*.json`: the demo site's pages, captured with `node scripts/composite-dump.ts`.

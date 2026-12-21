@@ -246,7 +246,7 @@ export function playwrightProxy(
 /**
  * The proxy a service call to this address goes through. Node's own requests read no system
  * settings, so the "system" entry is worked out here (the Windows panel, its automatic proxy
- * script per address, WinHTTP); "environment" is left to the variables, as before.
+ * script per address, WinHTTP); "environment" is left to the variables.
  */
 export function callProxy(
   st: NetworkSettings,

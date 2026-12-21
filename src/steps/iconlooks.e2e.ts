@@ -68,7 +68,7 @@ const PSEUDO = `<style>
 <button id="dl" onclick="this.dataset.hit=1">delete</button>`;
 
 for (const which of ['chromium', 'firefox'] as const)
-  test(`G141, ${which}: pseudo-elements read as drawn content (words in order, glyphs, required marks; hidden ones not)`, async (t) => {
+  test(`${which}: pseudo-elements read as drawn content (words in order, glyphs, required marks; hidden ones not)`, async (t) => {
     const browser = await launch(which).catch(() => undefined);
     if (!browser) return t.skip(`${which} is not installed here`);
     t.after(() => browser.close());

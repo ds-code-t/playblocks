@@ -2657,7 +2657,7 @@ async function nameFound(a: StepAction, ctx: RunCtx): Promise<void> {
   if (last.rel !== 'in' && last.rel !== 'contains')
     throw new PbError(
       'E_UNSUPPORTED',
-      `as ${JSON.stringify(name)} after "${last.rel} ..." is not built yet`,
+      `as ${JSON.stringify(name)} after "${last.rel} ..." cannot name what it finds`,
       {
         possibleCause: `this may be because the name goes to the nearest thing, the one after "${last.rel}"; parentheses round the first thing name that one (click (the Link ${last.rel} the Row) as "${name}"), and a line of its own names the other`,
       },

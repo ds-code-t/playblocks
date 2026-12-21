@@ -64,7 +64,7 @@ test('the demo consumer project passes, through the public package only', async 
     'failure',
   ]);
   assert.ok(s.passed >= 7, `passed ${s.passed}`);
-  // S30: each element action kept the page it acted on in the run record, the page before the
+  // Each element action kept the page it acted on in the run record, the page before the
   // click with what was typed, its own tree without scripts and with what a drawing needs.
   const kept = keptPages(join(dir, 'playblocks-results'), 'each element action keeps the page it acts on');
   const typed = kept.find((f) => f.includes('data-pb-value=\\"Ada\\"'));

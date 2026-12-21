@@ -1,6 +1,6 @@
 # Desktop apps on a Mac
 
-PlayBlocks drives Mac apps the same way as Windows apps (Phase 64): the same sentences
+PlayBlocks drives Mac apps the same way as Windows apps: the same sentences
 (`open the "Calculator" App`, `in the "TextEdit" App, click ...`), the same desktop driver, with the
 macOS accessibility API underneath instead of UI Automation.
 

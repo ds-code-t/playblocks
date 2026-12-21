@@ -1,6 +1,6 @@
 # select
 
-The query language (query-language decisions 1 to 8): a query in, a node set plus an explanation out. It knows nothing about pages, snapshots or desktops; a backend supplies nodes and runs operands (the snapshot backend is in `snapshot`, the live-page compiler in `steps`).
+The query language: a query in, a node set plus an explanation out. It knows nothing about pages, snapshots or desktops; a backend supplies nodes and runs operands (the snapshot backend is in `snapshot`, the live-page compiler in `steps`).
 
 - Operators: `AND`, `OR`, `NOT` (capital words), `>>` (search inside), parentheses. Binding, tightest first: NOT, AND, OR, `>>`.
 - AND runs cheaper operands first (index, dom, style, box, pixels, ocr) and each later operand only narrows.

@@ -1,4 +1,4 @@
-/* The Chat panel moves (GUI plan W13, 4.7): dragged by its title bar, resized from its edges, put
+/* The Chat panel moves: dragged by its title bar, resized from its edges, put
    anywhere in the Workbench, docked back by one command (view.chat-dock), and anchored near the block,
    Explorer row or control a message is about (a `wb:` target, as guide.place takes): it follows that
    target as the canvas scrolls and zooms, never covers it, and is unpinned with 📌. Where it sits is

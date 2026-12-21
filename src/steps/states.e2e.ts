@@ -111,7 +111,7 @@ test('every state of an element is told by its row of the state table, as a chec
   }
 });
 
-test('full mode ranks what a person sees first; numbering follows the ranking (Dan, 22:30)', async () => {
+test('full mode ranks what a person sees first; numbering follows the ranking', async () => {
   const ch = detectBrowsers()[0];
   const browser = await chromium.launch({
     channel: ch && ch.channel !== 'chromium' ? ch.channel : undefined,

@@ -1,4 +1,4 @@
-// Built-in profiles (formerly platform packs) switched on by
+// Built-in profiles switched on by
 // what each frame shows: once per page address, every profile's markers are counted in every
 // frame (a few class, id and tag lookups, read only, inside shadow roots too), the setting
 // builtInProfiles pins them on or off, and the profiles switched on put their types in force and

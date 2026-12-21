@@ -123,7 +123,7 @@ test('host stop against a Workbench that is the session host is graceful and nev
   assert.ok(!existsSync(hostFile(cwd)));
 });
 
-test('a chat attachment over 5 MB is refused (C13)', async (t) => {
+test('a chat attachment over 5 MB is refused', async (t) => {
   const { writeFileSync } = await import('node:fs');
   const { join } = await import('node:path');
   const { tempDir } = await import('../../scripts/testkit.ts');

@@ -103,7 +103,7 @@ test('iou', () => {
   assert.equal(iou({ x: 0, y: 0, w: 10, h: 10 }, { x: 5, y: 0, w: 10, h: 10 }), 50 / 150);
 });
 
-test('reading order, boxes in the outline, and subtree hashes (C12)', () => {
+test('reading order, boxes in the outline, and subtree hashes', () => {
   const snap = new Snapshot(
     desktop(`<pb-window aria-label="App" data-pb-id="n0" data-pb-box="0,0,400,300">
       <button aria-label="Right" data-pb-id="n1" data-pb-box="200,10,80,30">Right</button>
@@ -167,7 +167,7 @@ test('what is at a point: a cover hides the containers under it (deep test)', ()
   assert.ok(snap.at(200, 50, { all: true }).some((n) => n.name === 'Under'));
 });
 
-test('what is at a point: top-most first, visible only unless all (C8)', async (t) => {
+test('what is at a point: top-most first, visible only unless all', async (t) => {
   const snap = new Snapshot(
     desktop(`<pb-window aria-label="App" data-pb-id="n0" data-pb-box="0,0,400,300">
       <pb-pane aria-label="Panel" data-pb-id="n1" data-pb-box="0,0,200,200">

@@ -72,7 +72,7 @@ const TABLE: [Record<string, string>, string, boolean][] = [
   [{ name: 'compass' }, '', false],
   [{ name: 'shipping' }, '', false],
   [{ name: 'opinion' }, '', false],
-  // The old numeric-and-"code" rule is gone: a bare "code" is not enough.
+  // A bare "code" is not enough, in a numeric field either.
   [{ inputmode: 'numeric', placeholder: 'Enter the code we sent' }, '', false],
 ];
 
@@ -134,7 +134,7 @@ test('the capture and the overlay carry the same rule, word for word', () => {
     assert.equal(body(readFileSync(f, 'utf8')), body(canon), f);
 });
 
-test('R11: words of one source never run into the next; aria-labelledby inside a shadow root', () => {
+test('words of one source never run into the next; aria-labelledby inside a shadow root', () => {
   const f = (
     a: Record<string, string>,
     root?: { getElementById(id: string): { textContent: string } | null },

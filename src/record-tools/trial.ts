@@ -85,7 +85,7 @@ interface TrialReport {
 
 /**
  * The repeatable agent trial: the same tasks each time on the
- * same demo project, so agents (Claude, Grok) and choices (plain or structured replies, with or
+ * same demo project, so agents (Claude) and choices (plain or structured replies, with or
  * without log cut) can be compared by what they cost: calls, tokens (characters / 4), time, and
  * whether the answer was right. Answers are given with `trial answer <task> "<answer>"`.
  */

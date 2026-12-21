@@ -1,4 +1,4 @@
-# Mac probe (Dan, 2026-12-05): what GitHub's macOS runner allows for PlayBlocks' Mac tests
+# Mac probe: what GitHub's macOS runner allows for PlayBlocks' Mac tests
 # (accessibility tree, input, screenshots, browsers). Started by hand: gh workflow run mac-probe.yml
 name: Mac probe
 on:

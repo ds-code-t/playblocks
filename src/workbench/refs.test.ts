@@ -18,7 +18,7 @@ function load(): { referencesOf(m: unknown): string[]; shortName(f: string): str
   return ctx.window.pbRefs!;
 }
 
-test('references are read from strings, unescaped and listed once (P7)', () => {
+test('references are read from strings, unescaped and listed once', () => {
   const { referencesOf } = load();
   const inner = '{{page: elements[role="checkbox"]}}';
   const model = {

@@ -272,7 +272,7 @@ export function hubMounts(cwd: string, hub: Hub): Mount[] {
 
 /**
  * Keep a hub alive through an error nothing caught (a library's assert in a socket handler, as
- * Playwright's CDP session did in the Windows HCR run): log it to .playblocks/host-errors.log and
+ * Playwright's CDP session can throw): log it to .playblocks/host-errors.log and
  * carry on, instead of dying and leaving host.json behind with sessions nobody can reach.
  */
 export function keepHubAlive(cwd: string): void {

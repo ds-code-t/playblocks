@@ -2,7 +2,7 @@
 // person (the desktopGuide setting); an agent may choose the overlay per session (guide.mode), which
 // draws placements and question cards over the app through the desktop driver. The overlay window
 // itself (see-through, always on top, click-through, never taking the focus) is drawn by the Windows
-// helper and checked on Windows (attended, Casita).
+// helper and checked on Windows (attended).
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { tempDir } from '../../scripts/testkit.ts';

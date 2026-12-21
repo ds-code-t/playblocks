@@ -38,8 +38,9 @@
 //    - A hole. `...` or `…` stands for one piece that is not written. A piece with holes reads when
 //      it reads with each hole filled by the grammar's own shortest example of one of its kinds
 //      (`Row` for a thing, `"Save"` for a value, `scroll` for a step, `exists` for a claim, …).
-// 5. A source file's name, a comment and a test's name carry no build's label (a number in the
-//    name; a date, a build's number or a decision id in the words): `scripts/leftover-labels.ts`.
+// 5. A source file's name, a comment of any kind of file, a test's name, the words the program shows
+//    or writes and the pages carry no build's label (a number in the name; a date, a build's number,
+//    a decision's id or who asked for it in the words): `scripts/leftover-labels.ts`.
 //
 // Usage: node scripts/check-leftovers.ts [root]. Exits non-zero and lists each problem.
 import { execFileSync } from 'node:child_process';
@@ -61,7 +62,7 @@ import {
 } from '../src/steps/index.ts';
 import { registerCategory } from '../src/element-types/index.ts';
 import { type StepCall, stepCalls } from '../src/spec-steps/index.ts';
-import { labelledComments, labelledNames } from './leftover-labels.ts';
+import { labelledNames, labelledWords } from './leftover-labels.ts';
 
 const posix = (p: string): string => p.split(sep).join('/');
 
@@ -145,10 +146,13 @@ function handWrittenDocs(files: string[]): string[] {
 const HISTORY_WORDS =
   /\b(legacy|older (?:reader|wording|forms?)|retired|deprecated|formerly|no longer|used to be|migrated|migrates)\b/i;
 
+/** The proof's write-up: written by hand, among the generated reference pages. */
+const PROOF_PAGE = 'docs/reference/grammar-backbone-math.md';
+
 /** Lines of the hand-written docs that hold a history word. */
 export function historyWords(root: string, files: string[] = repoFiles(root)): string[] {
   const out: string[] = [];
-  for (const f of handWrittenDocs(files)) {
+  for (const f of [...handWrittenDocs(files), ...files.filter((x) => x === PROOF_PAGE)]) {
     readFileSync(join(root, f), 'utf8')
       .split('\n')
       .forEach((l, i) => {
@@ -758,7 +762,13 @@ export async function checkLeftovers(
       { rule: 'a file points to a file that does not exist', problems: missingFiles(root, files) },
       { rule: 'a hand-written doc holds a history word', problems: historyWords(root, files) },
       { rule: "a source file's name carries a build's label", problems: labelledNames(files) },
-      { rule: "a comment or a test's name carries a build's label", problems: labelledComments(root, files) },
+      {
+        rule: "a comment, a test's name, words the program shows or a page carries a build's label (a name of something there is stands in quotes or as code)",
+        problems: labelledWords(
+          root,
+          files.filter((f) => !NOT_OURS(f)),
+        ),
+      },
       {
         rule: 'a step sentence in examples/, guide/ or a hand-written doc is not read by the grammar in force for it',
         problems: read.sentences,

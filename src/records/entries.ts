@@ -60,10 +60,10 @@ export function templateOf(msg: string): string {
 }
 
 /**
- * Templates within a launch (measured): the regex mask above, then a
- * message joins a template of the same length whose words match at least half of its own (the
- * differing words become <*>); otherwise it starts a new one. A linear scan at similarity 0.5 tied
- * a Drain-shaped tree; 0.6 minted false new templates. Ids: T1, T2, ... in the order first seen.
+ * Templates within a launch: the regex mask above, then a message joins a template of the same
+ * length whose words match at least half of its own (the differing words become <*>); otherwise it
+ * starts a new one. Measured, a linear scan at similarity 0.5 does as well as a Drain-shaped tree,
+ * and 0.6 makes false new templates. Ids: `T1`, `T2`, ... in the order first seen.
  */
 export class Templates {
   readonly list: { id: string; tokens: string[] }[] = [];

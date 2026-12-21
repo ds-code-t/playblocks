@@ -78,7 +78,7 @@ test('the canvas holds only steps, saves the header unchanged, and shows Block i
   assert.ok(await page.locator('#pf-details.on #block-info').isVisible());
 });
 
-test('closing a tab with unsaved edits asks in place under the tabs, never in a modal (Q27)', async (t) => {
+test('closing a tab with unsaved edits asks in place under the tabs, never in a modal', async (t) => {
   const dir = freshProject(t, { 'package.json': '{ "type": "module" }\n', 'clean.spec.ts': SPEC });
   const wb = await startWorkbench({ cwd: dir, registry: await loadRegistry(), host: false });
   t.after(() => wb.stop());

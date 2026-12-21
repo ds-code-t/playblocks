@@ -1,6 +1,5 @@
 // A raw desktop dump (scripts/composite-dump.ts --desktop) is the sources' own reading; the same
-// tree becomes a snapshot through uiaToMarkup, and evidence works on it (Grok's composite check,
-// part 5: new Snapshot on the raw dump failed with "snapshot needs html").
+// tree becomes a snapshot through uiaToMarkup, and evidence works on it.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';

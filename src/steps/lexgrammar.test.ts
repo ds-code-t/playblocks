@@ -34,7 +34,7 @@ test('save "x" mask as "k": the type word right after the value', () => {
   assert.equal(parseSentence('save "x" raw as "k"').actions[0].saveType, 'raw');
   round('save "secret" mask as "token"');
   round('save "{{tok}}" key as "k"');
-  // as only names: the older forms are dropped.
+  // `as` only names: a type word never stands after it.
   assert.throws(() => parseSentence('save "secret" as mask' + ' "token"'));
   assert.throws(() => parseSentence('save "x" as "k" as' + ' raw'));
 });

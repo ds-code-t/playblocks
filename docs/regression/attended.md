@@ -1,6 +1,6 @@
 # Attended regression
 
-Checks that need a real desktop and a person at it, which CI cannot run and human mode cannot stand in for (Dan, voice, 2026-12-04 17:46, locked). It is separate from CI and from `npm run check`, and runs only when Dan asks for it ("Run the attended regression", or one section of it). Results go in `docs/regression/runs/<yyyy-mm-dd>-attended.md`, with the same scoreboard as the HCR (`hcr.md`, section 1).
+Checks that need a real desktop and a person at it, which CI cannot run and human mode cannot stand in for. It is separate from CI and from `npm run check`, and runs only when Dan asks for it ("Run the attended regression", or one section of it). Results go in `docs/regression/runs/<yyyy-mm-dd>-attended.md`, with the same scoreboard as the HCR (`hcr.md`, section 1).
 
 Why these cannot run in CI: GitHub's Windows runner gives UI Automation an app's window without its controls (no screen session), so typing, dialogs, drag and picture operands on a desktop need a real one; GitHub's Mac runners cannot be granted the Accessibility permission that desktop control needs (it is given by hand in System Settings).
 
@@ -21,7 +21,7 @@ Why these cannot run in CI: GitHub's Windows runner gives UI Automation an app's
 | A-M02 | Keys by system: "Select all", "Copy", "Paste" press Command on the Mac; `Control` is the real Control key | `docs/plan.md`, "Keys by system" |
 | A-M03 | The desktop regression of A-W02 and A-W03 on a Mac test app | `docs/plan.md`, tech debt |
 
-Who runs the first Mac check is held for the next build (Dan, 17:46).
+Who runs the first Mac check is held for the next build.
 
 ## Linux
 

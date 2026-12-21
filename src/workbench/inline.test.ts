@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { runInNewContext } from 'node:vm';
 
-// Q27: confirmations are not popups; the choice shows in
+// Confirmations are not popups; the choice shows in
 // place, inside the definition, the Inspector or the tab.
 const site = (f: string) => readFileSync(join(import.meta.dirname, 'site', f), 'utf8');
 

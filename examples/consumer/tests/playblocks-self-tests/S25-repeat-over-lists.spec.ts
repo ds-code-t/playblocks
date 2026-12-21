@@ -65,6 +65,6 @@ test('every needs at least one item; any allows none', async () => {
 });
 
 test('a loop needs a phrase after it', async () => {
-  // The grammar says where the line stops; two loops on one line now nest (grammar core, C49).
+  // The grammar says where the line stops; two loops on one line nest.
   await expect(pb('for any of {{none}}')).rejects.toThrow(/stops too early/);
 });

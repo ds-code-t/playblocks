@@ -68,8 +68,8 @@ const wbSnap = defineOp({
 export const DEEP_BUDGET = 50_000;
 
 /**
- * A deep snapshot of a large file was 314 KB (about 78,000 tokens) in one reply. Without --max, its
- * lists are cut to fit the budget, and the reply says how much was left out and how to read all of
+ * A deep snapshot of a large file whole is about 314 KB (78,000 tokens). Without --max, its lists
+ * are cut to fit the budget, and the reply says how much was left out and how to read all of
  * it (--save and snapshot.query, or --max).
  */
 export function capDeep(r: Record<string, unknown>, i: { deep?: boolean; max?: number; save?: string }) {

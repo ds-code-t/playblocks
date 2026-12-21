@@ -18,7 +18,7 @@ import { stepCalls } from '../spec-steps/index.ts';
 const UPGRADE_FILE = join('pb_settings', 'upgrade.ts');
 const FN = 'upgradeCheck';
 const INTRO =
-  "// The upgrade check's baseline (G133): what the project last checked the built-in definitions\n// against, one fingerprint each. Written by `playblocks upgrade check`; plain values only.\n";
+  "// The upgrade check's baseline: what the project last checked the built-in definitions\n// against, one fingerprint each. Written by `playblocks upgrade check`; plain values only.\n";
 
 /** A definition's key: `type:<name>` for the catalog, `builtin:<profile>:<type>` for a built-in profile's. */
 type DefinitionPrints = Record<string, string>;

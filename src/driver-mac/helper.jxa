@@ -1,4 +1,4 @@
-// PlayBlocks' Mac desktop helper (Phase 64): JavaScript for Automation (osascript -l JavaScript).
+// PlayBlocks' Mac desktop helper: JavaScript for Automation (osascript -l JavaScript).
 // The tree comes from System Events (the macOS accessibility API); input is real: Core Graphics
 // mouse events and System Events key strokes. One JSON request per line on stdin, one JSON answer
 // per line on stdout, the same commands as the Windows helper. Element ids are paths of child
@@ -56,8 +56,8 @@ function node(el, id, budget) {
   } catch (e) {}
   const n = { id: id, role: p.role || 'AXUnknown' };
   if (p.subrole) n.subrole = p.subrole;
-  // System Events' properties leave some attributes out (the real Mac probe, 2026-12-05: macOS
-  // Calculator's digit buttons came back with no name); read the AX attributes themselves then.
+  // System Events' properties leave some attributes out (macOS
+  // Calculator's digit buttons come back with no name); read the AX attributes themselves then.
   const title = p.title || attr(el, 'AXTitle');
   if (title) n.title = String(title);
   const desc = p.description || attr(el, 'AXDescription');
@@ -182,8 +182,8 @@ const CODES = {
   pageup: 116, pagedown: 121, arrowleft: 123, arrowright: 124, arrowdown: 125, arrowup: 126, space: 49,
   f1: 122, f2: 120, f3: 99, f4: 118, f5: 96, f6: 97, f7: 98, f8: 100, f9: 101, f10: 109, f11: 103, f12: 111,
 };
-// "Control" is the real Control key; Meta (Command) is the Command key (Dan, 2026-12-04 17:15: keys
-// by system; "Select all" and the other shortcuts press Command on a Mac).
+// "Control" is the real Control key; Meta (Command) is the Command key ("Select all"
+// and the other shortcuts press Command on a Mac).
 const MODS = { control: 'control down', meta: 'command down', command: 'command down', cmd: 'command down', shift: 'shift down', alt: 'option down', option: 'option down' };
 
 function keys(chord) {

@@ -1,4 +1,4 @@
-/* Graphite and amber, the Workbench's look (Dan, 2026-12-04 14:24: one finished application). */
+/* Graphite and amber, the Workbench's look. */
 :root {
   color-scheme: dark;
   --ink: #e8ebf1;
@@ -381,7 +381,7 @@ li.bad {
   overflow: auto;
 }
 
-/* The Services page (Phase 59). */
+/* The Services page. */
 #services-view {
   padding: 12px 16px;
 }
@@ -419,7 +419,7 @@ p.bad {
   color: var(--bad);
 }
 
-/* The Trials page (Phase 63). */
+/* The Trials page. */
 table.trials {
   border-collapse: collapse;
   width: 100%;
@@ -530,7 +530,7 @@ main.timeline-on aside#detail {
   white-space: pre-wrap;
 }
 
-/* The project's possible causes (G135) and the conditions a test ran under (G160). */
+/* The project's possible causes and the conditions a test ran under. */
 .cause-project {
   color: #8a4b00;
   font-weight: 600;

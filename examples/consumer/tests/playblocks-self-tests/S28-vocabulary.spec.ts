@@ -94,7 +94,7 @@ for (const mode of ['human', 'full'] as const) {
       );
       await pb('click the "More" Text, then click the "Hidden gem" Button');
       await pb('ensure the "gem found" Text is visible');
-      // Allowed for a block: steps open what is needed on their own, as before.
+      // Allowed for a block: steps open what is needed on their own.
       profile({ reveal: { expand: true } });
       await pb('click the "Panel action" Button');
       await pb('ensure the "panel done" Text is visible');

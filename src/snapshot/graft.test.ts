@@ -25,7 +25,7 @@ const page = {
     <button data-pb-id="n3" data-pb-box="10,90,200,60">Buy</button></body></html>`,
 };
 
-test('the embedded web graft: the page replaces the tree view of it, moved and scaled into the window (C11)', () => {
+test('the embedded web graft: the page replaces the tree view of it, moved and scaled into the window', () => {
   const host = graftHost(
     [
       { ref: 'n0', type: 'Window', rect: [0, 0, 800, 600] },

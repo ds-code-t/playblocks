@@ -6,19 +6,19 @@ How the grammar is proved: every line that can be written has at most one readin
 
 **Every line that can be written has at most one reading.** This is checked by a program, not argued: `npx playblocks grammar.prove`.
 
-The check passes today for 18 kinds, 115 templates and 321 words (755 written forms). The parser built from them has 1,020 rules, 1,756 states and no conflict. The larger, exact tables (76,311 states) have none either. 256 example sentences read, and 37 sentences that must be refused are refused.
+It prints what it counted: the kinds, the templates, the words and their written forms; the rules and states of the parser built from them, which has no conflict (the larger, exact tables have none either: `--tables lr1`); and how many example sentences read and how many that must be refused are refused.
 
 What the proof does not say:
 
 - It does not say a person will find every sentence easy. It says the machine never finds two meanings.
-- It does not check agreement. `the Rows is checked` reads like `the Rows are checked`: agreement is English, not meaning (held 2026-12-12 15:38). The reading keeps the number as written, because with no how-many word it is the meaning (section 5.5).
-- It says nothing about what a word does when it runs. The grammar is the pattern only (plan, section 3).
+- It does not check agreement. `the Rows is checked` reads like `the Rows are checked`: agreement is English, not meaning. The reading keeps the number as written, because with no how-many word it is the meaning (section 5.5).
+- It says nothing about what a word does when it runs. The grammar is the pattern only.
 
 ## 2. The layers
 
 1. **The template language and the proof** (`language.ts`, `lr.ts`, `compile.ts`, `engine.ts`). The only fixed layer.
 2. **Templates.** PlayBlocks' own are in `definitions.ts`, written exactly as a project would write one. The same proof checks any template a project adds.
-3. **Words.** One line each in `definitions.ts`; the element types are the catalog's names (`types.ts`).
+3. **Words.** One line each in `definitions.ts`; the element types and the value types are read from their own definitions (the catalog, the lexicon).
 4. **A project's own kinds, templates and words** (`project.ts`), read from a file on top of the shipped ones and put through the same proof (section 6.1).
 
 Adding a word never touches a template. Changing a template is one edit in one place. Either one changes the hash of the definitions and reruns the proof (section 6).
@@ -31,9 +31,9 @@ A kind is a category of words. It says three things:
 
 - **the forms each of its words has** (its roles). A claim verb has four: `contains` (about one thing), `contain` (about several, and after `does not`), `containing` (the filter), `contained` (the past).
 - **how a form is made from the key.** The engine makes plurals, `-s`, `-ing` and past forms by rule; a word gives a form by hand only when the rule would be wrong (`has`, `had`).
-- **what each word must be able to make** to be complete. A relation and a claim verb must each make a claim and a filter. This is Dan's rule that a query word is not complete until both forms exist: a word that fills only one is refused.
+- **what each word must be able to make** to be complete. A relation and a claim verb must each make a claim and a filter. A query word is not complete until both forms exist: a word that fills only one is refused.
 
-There are 18 kinds: 3 of structure (`be`, `do`, `reference`), 11 of grammar words (`mode`, `actor`, `condition`, `article`, `quantifier`, `order`, `position`, `relation`, `claimverb`, `adverb`, `unit`) and 4 of vocabulary (`verb`, `state`, `valuetype`, `type`).
+A kind belongs to one of three layers: structure (`be`, `do`, `reference`), grammar words (`mode`, `condition`, `article`, `quantifier`, `relation`, `claimverb`, `adverb` and the like) and vocabulary (`verb`, `state`, `valuetype`, `type`). The generated page lists them all.
 
 ### 3.2 Templates
 
@@ -108,7 +108,7 @@ Narrowing follows a small tree: `Thing` and `Value` are inside `Any`; `Text` is 
 | what an action acts on (`click …`, `for …:`) | `the`, `a`, `every`, `any`, `no`, a plain number (`3 Buttons`), `the only`, nothing | a count word (`at least 3`), `some` |
 | what a check or a filter asks about | `the`, `a`, `every`, `any`, `some`, `no`, a count word (`exactly 3`, `at least 3`), `the only`, nothing | a plain number |
 
-This is the record's rule (held 2026-12-12 23:36, 23:41, 23:45): a count does not say which ones to act on, and a bare number does not say whether it means exactly or at least. A filter inside an action asks: `click every Row with at least 2 Cells`.
+A count does not say which ones to act on, and a bare number does not say whether it means exactly or at least. A filter inside an action asks: `click every Row with at least 2 Cells`.
 
 ### 3.6 Variants
 
@@ -143,7 +143,7 @@ An LR parser looks one word ahead. In four places the decision needs two, so the
 |---|---|
 | `and` / `or` with the **class** of the word after it | Like joins like. `and the` joins things, `and contains` joins claims, `and containing` joins filters, `and that`, `and enabled`, `and click`. |
 | a comma with the `and` / `or` right after it | `, and` starts a new check or step; any other comma ends a piece. |
-| a number with `of` | `3 of the Rows` always counts. |
+| a number with `of` | `click 3 of the Rows` counts. |
 | `#2` with `from last` or `to #3` | `Row #2 from last`. |
 
 For the first row the proof checks that **no word can begin two classes**. This check is what refuses a state spelt like a verb, what showed that an ordering word cannot be a bare filter (section 7, rule 6), and what refuses a verb `end` beside the claim `ends with`. An adverb is passed over: the joiner looks at the word the adverb belongs to. So is an opening parenthesis: a group joins like its first word (`and (checked or enabled)` joins states).
@@ -158,12 +158,12 @@ Cutting is by fixed rules (quotes close at the next matching quote; a capital ru
 
 ### 5.2 Step 2: the parse
 
-The templates and words are turned into rules, and an LR parser is built from them (`lr.ts`, written for this, no dependency). In every state and for every next word, an LR parser has at most one thing it can do. **If the tables can be built with no conflict, every sentence has at most one parse.** This is a known result about LR grammars; it is why the plan chose this method. Proving a grammar unambiguous is impossible in general, and guaranteed inside this class.
+The templates and words are turned into rules, and an LR parser is built from them (`lr.ts`, written for this, no dependency). In every state and for every next word, an LR parser has at most one thing it can do. **If the tables can be built with no conflict, every sentence has at most one parse.** This is a known result about LR grammars; it is why the proof is made this way. Proving a grammar unambiguous is impossible in general, and guaranteed inside this class.
 
 Two sizes of table are built:
 
-- the merged tables (LALR(1), 1,756 states): the default, built in a fifth of a second;
-- the exact tables (canonical LR(1), 76,311 states): built in the tests, in three seconds. If the merged tables have no conflict, the exact ones have none either; the test shows it directly.
+- the merged tables (LALR(1)): the default, built in a fraction of a second;
+- the exact tables (canonical LR(1)), many times larger: built in the tests, in seconds. If the merged tables have no conflict, the exact ones have none either; the test shows it directly.
 
 A conflict is reported in words: `after "return", the next word "3" can be read two ways: it goes on with det.number, or action.do ends before it`.
 
@@ -186,7 +186,7 @@ All that describes one noun is one list, so it has one joiner, and the noun keep
 
 A phrase is one item of a slot: one object of an action, one subject of a check, one object of a claim. An opener is a phrase whose first noun is `anything`, unwritten.
 
-Why a rule and not the parser: nesting in the grammar needs every filter and claim template twice (one that ends in a noun, one that does not). The rule gives the same readings with half the templates, and it is Dan's rule of 2026-12-11 09:22 word for word.
+Why a rule and not the parser: nesting in the grammar needs every filter and claim template twice (one that ends in a noun, one that does not). The rule gives the same readings with half the templates.
 
 ### 5.4 Partners
 
@@ -197,13 +197,13 @@ Why a rule and not the parser: nesting in the grammar needs every filter and cla
 A reading is a tree. Each node names its template; where a word fills it, the node names the word by its key, whatever form was written. Beyond that a node holds only what was written and carries meaning:
 
 - the fixed words a verb brings to its template, by the name of the part: `link=into`, `flag=passing the current context`. Two phrases of one verb are two readings.
-- the number of a type as written: `the Rows` reads `number=many`. With no how-many word the number is the meaning (a plural is every one, a singular the first found; held 2026-12-12 23:38). Where a how-many word owns the form (`every Row`), it is agreement only, and both forms read.
+- the number of a type as written: `the Rows` reads `number=many`. With no how-many word the number is the meaning (a plural is every one, a singular the first found). Where a how-many word owns the form (`every Row`), it is agreement only, and both forms read.
 
 Words that only hold a sentence together (`is`, `than`, `the` before `only`) are not in the reading: the template's name says they were there.
 
 ### 5.6 What each step stands under
 
-`scopes(reading)` gives, for each step of a line, the openers and the conditions it stands under. It is a function of the one reading, by the rule of the record (held 2026-12-12 20:57):
+`scopes(reading)` gives, for each step of a line, the openers and the conditions it stands under. It is a function of the one reading:
 
 | Mark | Reaches |
 |---|---|
@@ -213,9 +213,9 @@ Words that only hold a sentence together (`is`, `than`, `the` before `only`) are
 | `else` | turns the nearest `if` that has none; the conditions inside that `if` have ended |
 | a colon at the end of the line | hands what is in force down to the lines under it |
 
-A condition lasts to the end of its sentence, whichever mark follows it (`then`, a comma, a colon: batch 31). An `else` at the start of a line answers the `if` of the line before, which the line cannot see; the result says so.
+A condition lasts to the end of its sentence, whichever mark follows it (`then`, a comma, a colon). An `else` at the start of a line answers the `if` of the line before, which the line cannot see; the result says so.
 
-An opener or a condition may stand after a step, for the rest of the sentence (batch 31: no word is a starter only): in `click the Row, in the Table, click the Cell` only the Cell is looked for in the Table. Openers are listed in the order they were opened, each with the openers it was itself opened under: in `in the Table, verify the "Total" Text exists, in the Row:` the lines under it get the Row, found in the Table.
+An opener or a condition may stand after a step, for the rest of the sentence (no word is a starter only): in `click the Row, in the Table, click the Cell` only the Cell is looked for in the Table. Openers are listed in the order they were opened, each with the openers it was itself opened under: in `in the Table, verify the "Total" Text exists, in the Row:` the lines under it get the Row, found in the Table.
 
 A mode word with a colon right after it (`verify:`, `try as "login":`) holds like a colon opener: for the rest of its line and the lines under it. A mode word in front of one step is that step's own.
 
@@ -238,16 +238,16 @@ What a project may do, and what it may not:
 
 - add a kind, a template or a word;
 - take a shipped word out (`remove`), and replace one by taking it out and giving it again. Nothing is replaced unless it is named under `remove`, so a project never loses a shipped word by accident;
-- not take out or replace a word marked fixed (`is`, `does`, `it`, `anything`, `return`, `fail the test`, and the types `Element`, `Active Element`, `Match`, `Data`, `Loading`, `Root Context`, `Default Context`), nor a word of a structure kind;
+- not take out or replace a word marked fixed (`is`, `does`, `it`, `anything`, `return`, the words that end a test or a flow, and types the runner itself asks for, such as `Element`, `Data` and `Loading`), nor a word of a structure kind;
 - not give a kind or a template under a name that is taken.
 
 The shipped example lines are read with the project's set too. A line whose outcome changed (a shipped line that stops reading because the project took a word out; a refused line that now reads because the project added a name) is listed for the project to see, and is not a failure.
 
-## 7. The rules that fell out
+## 7. The rules that fall out
 
-These are the rules the proof forced or confirmed. Each is one rule with no exception. The ones that change a locked sentence are questions in the report.
+These are the rules the proof forces or confirms. Each is one rule with no exception.
 
-1. **A joiner goes on with the list it is in; a comma closes it.** In an action `and` joins the objects: `click the Row and the Cell`. In a check, before the claim it joins subjects (`the Row and the Cell are visible`); after a claim word it joins that claim's objects (`contains a number or a date`); before a claim word it joins claims (`is checked and is enabled`). A check with its own subject comes after a comma: `ensure the Row is checked, and the Cell is visible`. This is the rule of 2026-12-12 19:01 and 20:00.
+1. **A joiner goes on with the list it is in; a comma closes it.** In an action `and` joins the objects: `click the Row and the Cell`. In a check, before the claim it joins subjects (`the Row and the Cell are visible`); after a claim word it joins that claim's objects (`contains a number or a date`); before a claim word it joins claims (`is checked and is enabled`). A check with its own subject comes after a comma: `ensure the Row is checked, and the Cell is visible`.
 2. **A comma always ends a piece.** It never joins by itself. `"Red", "Blue"` is `"Red" and "Blue"`.
 3. **Every two items of a list have a joiner between them.** Items side by side cannot be told from a count after them: in `enter 5 3 times`, 3 would be an item or the count.
 4. **One joiner per list; a group mixes them.** `checked and enabled or selected` is refused; `checked and (enabled or selected)` reads. `not` over a list takes the group: `is not (checked and enabled)`. Items, states and claims have groups.
@@ -259,7 +259,7 @@ These are the rules the proof forced or confirmed. Each is one rule with no exce
 10. **An adverb stands before a verb or after `is`**, not in a bare filter: `the Row that loosely contains "A"`.
 11. **A name stands in front of what it names**: `the "Save" Button`, `the Link "href" attribute`, and by the same rule `User "Alice"`.
 12. **Verbs are a list only when they fill their template alike, and only when something follows them.** `hover over and click the Button` is a list. `press and click …` is not (a key, a thing). `go back and reload the page` is two steps: there is nothing to share.
-13. **A number right before `of` counts.** `the Row containing 3 of the Cells`.
+13. **A number right before `of` counts, by the rule of what it stands in**: an action takes a plain number (`click 3 of the Rows`), a check or a filter a count word (`the Row containing exactly 3 of the Cells`).
 14. **A margin stands right after the value it belongs to**: `equals 5 within 1`.
 15. **`return` always names what it returns**, a value or a thing. `return 3 times` would read two ways if it could stand alone.
 16. **A verb whose fixed word is also a filter word takes written values in its first slot**: `select "Large" from the "Size" Dropdown`.
@@ -274,28 +274,28 @@ These are the rules the proof forced or confirmed. Each is one rule with no exce
 
 ## 8. The smallest set of templates
 
-20 templates are pairings that words fill. They are the grammar a project extends:
+These templates are pairings that words fill. They are the grammar a project extends:
 
 | Family | Templates | Filled by | Covers |
 |---|---|---|---|
-| actions | `action.do`, `action.put`, `action.put.optional`, `action.flag` | 52 verbs | `click T`, `go back`, `save O`, `set T to V`, `enter V` / `enter V into T`, `run "x" passing the current context` |
+| actions | `action.do`, `action.put`, `action.put.optional`, `action.options`, `action.options.after` | the verbs | `click T`, `go back`, `set T to V`, `enter V` / `enter V into T`, `save O to the run`, `run "x" passing the current context` |
 | actors | `actor.self`, `actor.named` | `I`, `User` | `I click`, `User "Alice" clicks` |
 | conditions | `cond.branch`, `cond.loop` | `if`, `until` | tried once (takes `else`), tried again |
-| `relation` | claim, filter | 11 relations | `in`, `of`, `from`, `for`, `near`, `above`, `below`, `left of`, `right of`, `before`, `after` |
+| `relation` | claim, filter | the relations | `in`, `of`, `from`, `for`, `near`, `above`, `below`, `left of`, `right of`, `before`, `after` |
 | `span` | claim, filter | `between` | two ends |
-| `claimverb` | claim (4 forms), filter | 6 claim verbs | `contains`, `equals`, `starts with`, `ends with`, `overlaps`, `with` / `has` |
+| `claimverb` | claim (4 forms), filter | the claim verbs | `contains`, `equals`, `starts with`, `ends with`, `overlaps`, `with` / `has` |
 | `alone` | claim, claim with one filter after it, filter | `exists` | no object |
-| `order` | claim, count, count of a set | 5 ordering words | `is greater than 5`, `more than 3 Rows`, `at least 2 of the Rows` |
+| `order` | claim, count, count of a set | the ordering words | `is greater than 5`, `more than 3 Rows`, `at least 2 of the Rows` |
 
-The other 95 are structure that no word fills: the line, its marks and its steps; openers; checks, claims, groups and the linking words; runs; slots; nouns; values. Each is listed with its pattern on the generated page.
+The others are structure that no word fills: the line, its marks and its steps; openers; checks, claims, groups and the linking words; runs; slots; nouns; values. Each is listed with its pattern on the generated page.
 
-Checked against the plan's principles:
+Checked against the grammar's principles:
 
 | Principle | How it holds |
 |---|---|
 | 1. Template first | A word carries no grammar of its own: only a kind, forms, and which templates it fills. |
 | 2. Templates belong to pairings of kinds | No pattern names a vocabulary word. Fixed words in patterns are structure only (`then`, `that`, `not`, `as`, `of`, `times` …). |
-| 3. One template, many words | 52 verbs share 4 templates, and none belongs to one verb; 12 relations share 2 families; 144 types, 34 states and 34 value types fill no template of their own. |
+| 3. One template, many words | The verbs share the five templates of actions, and none belongs to one verb; the relations share two families; types, states and value types fill no template of their own. |
 | 4. A variant may only be stricter | Checked on the definitions (section 3.6) and again by the proof. |
 | 5. No ambiguity, marks included | Commas, colons, periods, `then`, `that`, `than`, `to`, `of` are symbols of the same grammar and go through the same proof. |
 
@@ -309,7 +309,5 @@ Every step is read by the backbone; the binder (`src/steps/bind.ts`) turns the o
 - **`lookup`** and the reference page come from the same definitions, so the editor's menus are made from them: a template's slots and what each accepts are a block's inputs.
 - **Errors** say where a line stops, what could stand there, and the nearest lines that read (section 5.7).
 
-One record is kept in step by a test:
-
-- **The catalog of element types** (`src/element-types/catalog.ts`). The backbone holds a copy of its names; `catalog.test.ts` fails when the two differ.
+The element types are the catalog's (`src/element-types/catalog.ts`): the backbone reads their names from their definitions and holds no list of them. The kept proof covers them, so `catalog.test.ts` fails until `npm run backbone` has run after a type changes.
 

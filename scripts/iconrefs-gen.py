@@ -1,6 +1,6 @@
 # Generates src/snapshot/iconrefs.ts and ICON-NOTICES.md from the npm packs of @material-design-icons/svg,
-# lucide-static and @tabler/icons (batch 5, G109), and @fluentui/svg-icons, @carbon/icons,
-# bootstrap-icons, heroicons and @phosphor-icons/core (batch 10, G132): all eight permissive libraries
+# lucide-static, @tabler/icons, @fluentui/svg-icons, @carbon/icons, bootstrap-icons, heroicons and
+# @phosphor-icons/core: all eight permissive libraries
 # (npm pack each; extract each into <base>/<name>-<version>/).
 # Usage: python3 scripts/iconrefs-gen.py <base>
 import re, json, os, sys
@@ -44,7 +44,7 @@ M={
  'maximize':('fullscreen','maximize','maximize'),
  'minimize':('fullscreen_exit','minimize','minimize'),
 }
-# Batch 10, G132: meaning -> (Fluent 24 regular, Carbon 32, Bootstrap Icons, Heroicons 24 outline, Phosphor regular).
+# Meaning -> (Fluent 24 regular, Carbon 32, Bootstrap Icons, Heroicons 24 outline, Phosphor regular).
 X={
  'menu':('navigation','menu','list','bars-3','list'),
  'more':('more_vertical','overflow-menu--vertical','three-dots-vertical','ellipsis-vertical','dots-three-vertical'),
@@ -158,7 +158,7 @@ for name,p in [('Carbon Icons (IBM), Apache-2.0','carbon-icons-11.93.0/package/L
   lic[name]=open(f'{base}/{p}').read()
 # @fluentui/svg-icons ships no LICENSE file; its package.json says MIT (Microsoft's Fluent UI System Icons).
 lic['Fluent UI System Icons (Microsoft), MIT']=MIT_FLUENT
-ts=['// Reference icon shapes for the picture match (batch 5, G109; batch 10, G132). Generated from the npm',
+ts=['// Reference icon shapes for the picture match. Generated from the npm',
 '// packages @material-design-icons/svg 0.14.15 (Google Material Icons, Apache-2.0), lucide-static 1.88.0',
 '// (ISC; icons derived from Feather are MIT), @tabler/icons 3.55.0 (MIT), @fluentui/svg-icons 1.1.347',
 '// (MIT), @carbon/icons 11.93.0 (Apache-2.0), bootstrap-icons 1.13.2 (MIT), heroicons 2.2.0 (MIT) and',
@@ -172,6 +172,6 @@ ts=['// Reference icon shapes for the picture match (batch 5, G109; batch 10, G1
 '/** The licence notices of the libraries the reference shapes come from. */',
 'export const ICON_LICENSES: Record<string, string> = ' + json.dumps(lic, indent=1) + ';','']
 open(os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','src','snapshot','iconrefs.ts'),'w').write('\n'.join(ts))
-notes=['# Icon notices','','The reference shapes in `iconrefs.ts` (batch 5, G109; batch 10, G132) come from these eight libraries, used under their licences.','']
+notes=['# Icon notices','','The reference shapes in `iconrefs.ts` come from these eight libraries, used under their licences.','']
 for k,v in lic.items(): notes += ['## '+k,'','```',v.strip(),'```','']
 open(os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','src','snapshot','ICON-NOTICES.md'),'w').write('\n'.join(notes))

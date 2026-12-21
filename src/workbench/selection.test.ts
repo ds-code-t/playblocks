@@ -33,7 +33,7 @@ const plain = (s: State) => JSON.parse(JSON.stringify(s)) as State;
 // File order: a test (t) holding steps s1..s4, s2 holding nested n1, n2 (nested blocks follow their parent).
 const ORDER = ['t', 's1', 's2', 'n1', 'n2', 's3', 's4'];
 
-test('click selects one; Shift+click a range in file order, nested blocks included; Ctrl+click toggles (Dan t222u)', () => {
+test('click selects one; Shift+click a range in file order, nested blocks included; Ctrl+click toggles', () => {
   const sel = model(ORDER);
   assert.deepEqual(plain(sel.click('s1')).ids, ['s1']);
   const range = plain(sel.click('s3', { shift: true }));
@@ -141,7 +141,7 @@ test("defs.tree lists PlayBlocks' own definitions with the file of each, and --f
   }
 });
 
-// Grok r2 (HCR 66): the first click after a spec opens must select, so the person's clicks are read
+// The first click after a spec opens must select, so the person's clicks are read
 // from the pointer, never from Blockly's click events (global, switched off while blocks load).
 test('clicks select from the pointer: plain, Shift range, Ctrl toggle, a drag does not, blank clears', () => {
   const listeners: Record<string, (e: unknown) => void> = {};
