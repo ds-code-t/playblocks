@@ -1,7 +1,7 @@
 // The operations behind the step blocks: a line cut into its blocks by the grammar, with the reason
 // when it does not read, and a new test file to start from.
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { tempDir } from '../../scripts/testkit.ts';
@@ -45,6 +45,19 @@ test('sentence.read cuts each line into its phrases, and says why a line does no
   // What a line means is checked too: a colon after a plain action has nothing to hold.
   assert.equal(plainColon.ok, false);
   assert.match(String(plainColon.message), /a colon goes after a phrase that finds something/);
+});
+
+test('sentence.read reads with the grammar of the project it is asked in', async (t) => {
+  const dir = tempDir(t, 'pb-sent-');
+  writeFileSync(
+    join(dir, 'grammar.json'),
+    `${JSON.stringify({ words: [{ key: 'archived', kind: 'state', about: 'Moved to the archive.' }] })}\n`,
+  );
+  const [read] = (await sentenceRead.run(
+    { lines: ['ensure the "Case 7" Row is archived'] },
+    ctxOf(dir),
+  )) as Read[];
+  assert.equal(read.ok, true, read.message);
 });
 
 test('spec.new makes a test file named after its title, and never writes over one', (t) => {

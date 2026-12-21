@@ -52,7 +52,6 @@ import {
   type StepAction,
   wheneverLine,
   itReachProblems,
-  handsDownSubject,
   unsureFormProblems,
   readPieces,
   stepEngine,
@@ -74,25 +73,6 @@ const eachStep = (bs: Blocks, fn: (b: Extract<Blocks[number], { kind: 'step' }>)
 };
 
 /**
- * Each step with whether `it` may reach its parent: a step nested under a step that ends with a
- * colon and has a subject (`for every Row as "r":`, `in the Dialog:`).
- */
-const eachStepReach = (
-  bs: Blocks,
-  fn: (b: Extract<Blocks[number], { kind: 'step' }>, reach: boolean) => void,
-  reach = false,
-) => {
-  for (const b of bs) {
-    if (b.kind === 'step') fn(b, reach);
-    const header = b.kind === 'step' && /:\s*$/.test(b.sentence) && handsDownSubject(b.sentence);
-    for (const list of stepLists(b))
-      eachStepReach(list, fn, list === (b as { body?: Blocks }).body && !!header);
-  }
-};
-/** Read a step's sentence. */
-const readStep = (sentence: string, _reach?: boolean) => parseSentence(sentence);
-
-/**
  * A one-action group's member lines, each in the grammar's wording of the piece of the line it was
  * read from, and the text the line has between each pair. Display only: an untouched save keeps the
  * typed sentence.
@@ -111,14 +91,18 @@ export function groupShown(plan: Plan): { lines: string[]; joins: string[] } {
   return { lines, joins };
 }
 
-/** Mark each step with its reading (its actions and pieces), or with the reader's reason when the grammar does not read it. */
-function annotateSteps(model: SpecModel): void {
-  eachStepReach(model.blocks, (b, reach) => {
+/**
+ * Mark each step with its reading (its actions and pieces), or with the reader's reason when the
+ * grammar does not read it: the grammar of the project the file is in.
+ */
+function annotateSteps(model: SpecModel, cwd: string): void {
+  const engine = stepEngine(cwd);
+  eachStep(model.blocks, (b) => {
     try {
-      const p = readStep(b.sentence, reach);
+      const p = parseSentence(b.sentence, engine);
       b.phrase = { actions: p.actions };
       // The line cut into the pieces its blocks show (the grammar's reading; the pieces give the line back).
-      const cut = readPieces(stepEngine(), b.sentence);
+      const cut = readPieces(engine, b.sentence);
       if (cut.ok) b.pieces = cut.pieces;
       // What the step reaches under the hood in human mode (an attribute, a named selector): the
       // line is outlined and says so (CS 27).
@@ -169,7 +153,7 @@ function stepSlots(
  * grammar. Nothing else edits a plan: a step edited in the blocks is the text of its pieces.
  */
 function writeEditedSteps(model: SpecModel): void {
-  eachStepReach(model.blocks, (b) => {
+  eachStep(model.blocks, (b) => {
     const row = b.phrase?.row as Parameters<typeof wheneverLine>[0] | undefined;
     if (row) b.sentence = wheneverLine(row, b.sentence || undefined);
     delete b.phrase;
@@ -311,7 +295,7 @@ export const sentenceRead = defineOp({
         return { ok: false, at: r.at, message: r.message, ...(r.unknown ? { unknown: r.unknown } : {}) };
       // What the line means is checked too (a colon only where nested steps can stand).
       try {
-        readStep(line);
+        parseSentence(line, engine);
       } catch (e) {
         return { ok: false, at: 0, message: (e as Error).message, pieces: r.pieces };
       }
@@ -363,7 +347,7 @@ const specOpen = defineOp({
     await loadActorFiles(ctx.cwd);
     await loadSelectorFiles(ctx.cwd);
     if (!i.outline) {
-      annotateSteps(model);
+      annotateSteps(model, ctx.cwd);
       annotateCalls(model, ctx.cwd);
       return model;
     }
@@ -2509,7 +2493,7 @@ const queryView = defineOp({
   async run(i: { query: string; claim?: string; session?: string }, ctx) {
     const { s, c, m } = await sessionWithOverlay(ctx, i.session);
     // The query as the grammar reads it: each thing it is looked in or beside, as the query writes it.
-    const read = readThing(stepEngine(), i.query);
+    const read = readThing(stepEngine(ctx.cwd), i.query);
     if (!read.ok) throw new PbError('E_INPUT', `cannot read "${i.query}": ${read.message}`);
     const items: PlaceInput[] = [];
     const scopes = (x: unknown) => {
