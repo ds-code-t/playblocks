@@ -186,3 +186,36 @@ What it shows:
 - **Locally the time is the reader's own work:** turning the reply into the tree and the snapshot (about 100 ms) and building the snapshot to query (about 230 ms on 6,000 elements), not the browser.
 
 **Decided** (Dan's rule: decided once from the measurement, the same for every run): the read and its changes stay on the initiator. Working them out beside the browser would save at most the 80 ms of transfer a read and would need a program of ours running beside every remote browser; the round trips it would also save are now four. A run Dan attends on a real VDI confirms the remote numbers (`docs/open-items.md`, "Waits on a Windows run (attended)").
+
+## 11. What the bell costs (measured 2026-12-20, chat build-frame-1224)
+
+The two measurements the lock asks for before the live picture is the bell on every run (`docs/open-items.md`, Locked, to build: the run timeline). The bell is DevTools' screencast at 160 by 120, JPEG quality 30, each picture acknowledged 250 ms late. Measured on the build machine (Linux, two cores, Chrome, 1280 by 800). The scripts live outside the repository.
+
+**CPU on a parallel run.** Four browsers at once, as four workers, one page each; the CPU of the browsers' processes over 10 seconds, in percent of one core.
+
+| The four pages | No bell | The bell |
+|---|---|---|
+| still | 1% | 1% |
+| two still, two with a CSS spinner turning (headless) | 7 to 8% | 53 to 58% |
+| each with a CSS spinner (headless) | 14% | 113% |
+| the same, each picture acknowledged 1 s late | | 107% |
+| each with a CSS spinner (headed, on a virtual display) | 16% | 115% |
+
+The test process itself: 0% without the bell, 3 to 5% with four spinners.
+
+**Bytes on a remote run.** One page of Chrome served by Playwright's server (`launchServer`, as remote mode tunnels it, `src/remote`), reached through a relay that counts the bytes both ways, for 10 seconds; beside the bell, the feed's stamp read four times a second.
+
+| The page | The bell | The stamp, 4 a second | Nothing |
+|---|---|---|---|
+| still | 0 KB/s (one picture, at the start) | 10 KB/s | 0 |
+| one toast, shown for 3 s | 0.3 KB/s (3 pictures) | 10 KB/s | 0.1 KB/s |
+| a spinner turning | 13.4 KB/s (124 pictures) | 10 KB/s | 0 |
+
+What it shows:
+
+- **The bytes are small.** A spinner costs 13 KB a second through Playwright's connection, under 1% of a 20 Mbit/s link; a still page nothing; a toast about 3 KB. **Decided** (decided once from the measurement, the same for every run): the bell runs on the initiator, like the read. Running it beside the browser would save at most 13 KB a second and would need a program of ours beside every remote browser.
+- **On a still page the bell costs nothing**, and while nothing moves Chrome sends no picture.
+- **While something animates the bell costs about a quarter of a core per page.** Without it, Chrome draws a compositor animation without copying it out; with it, Chrome copies out and encodes every frame it draws. A late acknowledgement caps the pictures sent, not the drawing: acknowledged a second late it costs about the same. Four workers each waiting on a spinner take more than one of this machine's two cores, where they took a seventh of one.
+- **The stamp as a bell** sees what the picture sees in a shadow root, open or closed, and in a cross-site frame (`src/steps/capture.e2e.ts`), and more (a change off screen, an attribute nothing draws, with the observer); read four times a second it costs about 1 ms a read here and 10 KB a second on a remote run, also while the page is still. It moves all the time while anything animates, as the picture does.
+
+So the bell passes the measurement for bytes and fails it for CPU wherever a page animates: whether it is on by default waits on Dan (`docs/open-items.md`, "Waits on Dan: decisions").
