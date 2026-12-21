@@ -76,7 +76,7 @@ test('naming elements, default values, .live and .query with the namedFallback s
     await assert.rejects(
       findNamedLocator(
         'z',
-        async (css) => page.locator(css),
+        async (css) => ((await page.locator(css).count()) === 1 ? page.locator(css) : undefined),
         async () => page.locator('input'),
       ),
       /fallback setting is error/,

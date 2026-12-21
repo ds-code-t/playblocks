@@ -3,7 +3,9 @@ import {
   categoryWord,
   type Description,
   thingLabel,
+  customCategory,
   getCategory,
+  namedApart,
   hasProjectCategory,
   nameWord,
   textMatches,
@@ -88,8 +90,11 @@ function distance(a: SNode, b: SNode): number {
 }
 
 /** A node's name, label, text or value against the text, by the description's comparing word and adverb. */
-function nodeTextMatches(n: SNode, text: string, d: Description): boolean {
-  const fields = [n.name, n.label?.text ?? '', n.text, n.value ?? ''];
+function nodeTextMatches(n: SNode, text: string, d: Description, snap?: Snapshot, held = false): boolean {
+  const value = snap?.heldValue(n) ?? n.value ?? '';
+  // On a type whose elements hold a value of their own, a comparison word with no part named reads
+  // what the element holds; only the words in front of the type read what it is called.
+  const fields = held ? [value || n.text] : [n.name, n.label?.text ?? '', n.text, value];
   return fields.some((f) => textMatches(f, text, d.adverb, nameWord(d)));
 }
 
@@ -299,8 +304,12 @@ export function matchDescription(
       return n;
     });
   }
-  const cat = d.category ? getCategory(d.category) : undefined;
+  // A name no type has goes through Custom * (a custom tag), where the description says so.
+  const cat = d.category
+    ? (getCategory(d.category) ?? (d.custom ? customCategory(d.category) : undefined))
+    : undefined;
   if (d.category && !cat) throw new PbError('E_INPUT', `unknown category "${d.category}"`);
+  const readsHeld = d.text !== undefined && !d.exact && !d.byName && namedApart(cat);
   const fromQuery = cat?.query
     ? new Set(select(snapshotBackend(snap, { mode: 'full' }), cat.query).nodes)
     : undefined;
@@ -310,13 +319,15 @@ export function matchDescription(
     if (n.tag === 'html' || n.tag === 'body' || n.tag === 'head') return false;
     if (cat?.css && !n.el.matches(frameCss(cat.css))) return false;
     if (cat?.roles.length && !cat.roles.includes(n.role)) return false;
-    if (d.text !== undefined && !nodeTextMatches(n, d.text, d)) return false;
-    if (human && !shownOk(n, d, !!cat?.hiddenNames)) return false;
+    if (d.text !== undefined && !nodeTextMatches(n, d.text, d, snap, readsHeld)) return false;
+    // What a field holds is what a person sees in it.
+    if (human && !readsHeld && !shownOk(n, d, !!cat?.hiddenNames)) return false;
     return d.states.every((s) => stateOk(n, s, shows(s, n), snap));
   });
   if (!cat?.roles.length) list = innermost(snap, list);
-  // Words first: the type's routes from the quoted words join the set, page order.
-  if (cat) {
+  // Words first: the type's routes from the quoted words join the set, page order (not where the
+  // words are compared with what the element holds).
+  if (cat && !readsHeld) {
     const names = namesNow();
     const wq = wordsQueryFor(d, cat, {
       human,
@@ -342,7 +353,7 @@ export function matchDescription(
     const extra = (select(snapshotBackend(snap, { mode: 'full' }), cat.unrestricted).nodes as SNode[]).filter(
       (n) =>
         inPool.has(n) &&
-        (d.text === undefined || nodeTextMatches(n, d.text, d)) &&
+        (d.text === undefined || nodeTextMatches(n, d.text, d, snap, readsHeld)) &&
         d.states.every((s) => stateOk(n, s, shows(s, n), snap)),
     );
     list = [...new Set([...list, ...extra])].sort((a, b) => a.order - b.order);

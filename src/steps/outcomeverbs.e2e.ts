@@ -5,6 +5,8 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { type Browser, chromium, type Page } from '@playwright/test';
 import { detectBrowsers } from '../config/index.ts';
+import { currentScope, withScope } from '../data/index.ts';
+import { setSettings } from '../settings/index.ts';
 import { runSentence } from './run.ts';
 
 const PAGE = `
@@ -49,10 +51,14 @@ test('outcome verbs: a disclosure, a dialog, a window, and a clear failure', asy
   // A dialog: in human mode a closed dialog is not there (opened by what a person clicks); outside
   // it, open shows it (visible) and close hides it.
   await assert.rejects(run('open the "Help" Dialog'), /not shown, so in human mode it is not there/);
-  await runSentence(page, 'open the "Help" Dialog', { timeout: 1500, mode: 'full' });
-  assert.equal(await page.locator('dialog').evaluate((d) => (d as HTMLDialogElement).open), true);
-  await run('close the "Help" Dialog');
-  assert.equal(await page.locator('dialog').evaluate((d) => (d as HTMLDialogElement).open), false);
+  // A dialog's own show() and close() are scripts in the page's own world: the level page.
+  await withScope('test', 'dialog-own-way', async () => {
+    setSettings(currentScope(), { intrusiveness: { steps: 'page' } });
+    await runSentence(page, 'open the "Help" Dialog', { timeout: 1500, mode: 'full' });
+    assert.equal(await page.locator('dialog').evaluate((d) => (d as HTMLDialogElement).open), true);
+    await run('close the "Help" Dialog');
+    assert.equal(await page.locator('dialog').evaluate((d) => (d as HTMLDialogElement).open), false);
+  });
   // A window: its Minimize and Maximize buttons, then the state.
   await run('minimize the "Chat" Pane');
   assert.equal(await page.locator('section').getAttribute('data-state'), 'minimized');

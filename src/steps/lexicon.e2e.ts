@@ -288,7 +288,7 @@ const HOLDS = `<label>Name <input value="Ada Lovelace"></label>
 <table><tr><td>Pear</td><td>7</td></tr><tr><td>Plum</td><td>9</td></tr></table>
 <label>Agree <input type="checkbox"></label>
 <section aria-label="Box with a field"><input aria-label="Inner"></section>
-<section aria-label="Empty box"><div></div></section>
+<section aria-label="Empty box" style="height:20px"><div></div></section>
 <table aria-label="Facts"><tr><th>Weight</th><td>3 kg</td></tr><tr><th>Colour</th><td>Red</td></tr></table>`;
 
 test('what a comparison word reads on a page: what the element holds', async (t) => {
