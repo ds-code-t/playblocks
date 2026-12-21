@@ -1227,21 +1227,22 @@ g.pb-full-source > .blocklyPath {
 }
 /* The shared selection: every selected block the same strong outline, the anchor a dot,
    the agent's selection a double line, the agent's highlight dashed purple; each also has a label
-   (data-pb-sel), so colour is never the only cue. */
-g.pb-selected > .blocklyPath {
+   (data-pb-sel), so colour is never the only cue. The canvas's id sets them above every style of
+   the blocks themselves (Blocks and Reading). */
+#blockly g.pb-selected > .blocklyPath {
   stroke: #2f7de1;
   stroke-width: 3px;
 }
-g.pb-selected.pb-sel-agent > .blocklyPath {
+#blockly g.pb-selected.pb-sel-agent > .blocklyPath {
   stroke-width: 5px;
   paint-order: stroke;
   stroke-dasharray: none;
   filter: drop-shadow(0 0 0 #fff) drop-shadow(0 0 1.5px #2f7de1);
 }
-g.pb-anchor > .blocklyPath {
+#blockly g.pb-anchor > .blocklyPath {
   stroke-width: 4px;
 }
-g.pb-highlight > .blocklyPath {
+#blockly g.pb-highlight > .blocklyPath {
   stroke: #a35bd6;
   stroke-width: 3px;
   stroke-dasharray: 7 4;
@@ -1873,16 +1874,16 @@ g.sb-s > .blocklyPathLight,
 g.sb-s > .blocklyPathDark {
   display: none;
 }
-/* Blocks: every division at full strength. */
+/* Blocks: every division at full strength, its walls thin at rest. */
 g.sb-phrase > .blocklyPath {
   fill: var(--c);
   stroke: color-mix(in srgb, var(--c) 62%, #000);
-  stroke-width: 1.5px;
+  stroke-width: 1px;
 }
 g.sb-line > .blocklyPath {
   fill: color-mix(in srgb, var(--c) 30%, var(--sb-canvas));
   stroke: color-mix(in srgb, var(--c) 70%, var(--sb-canvas));
-  stroke-width: 1.5px;
+  stroke-width: 1px;
 }
 /* The query object is one entity: a light body with a strong border; the parts clipped on it are
    lighter shades of the same colour. */
@@ -1913,7 +1914,7 @@ g.sb-query.blocklyCollapsed > .blocklyPath {
 g.sb-value > .blocklyPath {
   fill: #f8fafc;
   stroke: #94a3b8;
-  stroke-width: 1.5px;
+  stroke-width: 1px;
 }
 g.sb-value.sb-v-ref > .blocklyPath {
   fill: color-mix(in srgb, #0d9488 14%, #fff);
@@ -2019,14 +2020,6 @@ g.sb-paint .sb-bracket {
 .pb-view-reading g.sb-s.sb-lit:not(.sb-full) > .blocklyPath {
   fill: color-mix(in srgb, var(--c) 14%, transparent);
   stroke: color-mix(in srgb, var(--c) 60%, transparent);
-}
-/* A selected step keeps the selection's strong outline in Text too. */
-.pb-view-reading g.sb-s.pb-selected > .blocklyPath {
-  stroke: #2f7de1;
-  stroke-width: 3px;
-}
-.pb-view-reading g.sb-s.pb-selected.pb-anchor > .blocklyPath {
-  stroke-width: 4px;
 }
 .pb-view-reading g.sb-s:not(.sb-full) > g > text {
   fill: var(--sb-ink) !important;
@@ -2399,12 +2392,7 @@ g.sb-value[data-pb-style="fixed"] > path {
   font-style: italic;
 }
 
-/* Thin walls at rest; a click thickens the piece and the pieces holding it. */
-g.sb-line > .blocklyPath,
-g.sb-phrase > .blocklyPath,
-g.sb-value > .blocklyPath {
-  stroke-width: 1px;
-}
+/* A click thickens the piece and the pieces holding it. */
 g.sb-s.sb-held > .blocklyPath {
   stroke-width: 3px;
 }
