@@ -254,6 +254,12 @@ The run timeline (Dan, 2026-12-19 23:59 and 2026-12-20 08:44; the research, the 
 - **The flip book** is the view, and picture mode folds into it once it reads frames. Steps written from it are ordinary steps; there is no kind of step of its own.
 - **Agents control it as people do, at the level in force:** in a script with the same profile options on a block or one step; in a live session with the same setting for the session, and the same `profile` option on one call (`step`, `act`, `batch`) for one step or action. A launch block's pin holds a whole run (CI) to a density whatever the blocks below say. Judgment call for review: the shape of the session setting and of the per-call option.
 
+A waiting check reads a still page again only when the page changed (Dan, 2026-12-20 17:32; built after step 2 of `docs/plan.md`'s frame reads, before the run timeline). Today a read is reused for 750 ms (`CAPTURE_REUSE_MS`, `src/steps/capture.ts`), so a check waiting on a still page reads it about once a second: through a slow link about 200 KB and half a second each (`docs/review/2026-12-19-run-timeline-research.md`, section 10).
+
+- **Kept while the stamp holds:** a read is reused for as long as the change feed's stamp says nothing changed, with a cap of a few seconds as a safety net.
+- **The cap goes up only with a test** that shows the stamp moving for each change a check can depend on: typing, ticking, choosing, scrolling, a change inside a shadow root (open and closed) and inside a cross-site frame, and an attribute nothing draws.
+- **To find out, not to build yet:** while a spinner turns, the stamp never holds, so every look reads again. Whether the stamp can leave out what only an animation moves (DevTools' Animation domain names a running CSS animation; a spinner driven by a script names nothing) without missing a real change.
+
 ## Bugs
 
 - A toast inside a shadow root (open or closed) or a frame is neither logged nor captured: the observer listens on the document only, and it is the bell for "something notable appeared" (`src/watch/observer.ts`, `src/steps/watching.ts`; measured in `docs/review/2026-12-19-run-timeline-research.md`, section 3). No script reaches a closed root, so the fix is the live picture as the bell (Locked, to build: the run timeline), not a wider observer.
