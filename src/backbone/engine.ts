@@ -11,9 +11,10 @@
 //   2. parse     the LR tables give the one parse (the proof is that they have no conflict)
 //   3. attach    in a run (a noun and what follows it), each link joins the noun its template names;
 //                a template that needs a partner (`else`) takes the nearest free one before it
+import { editDistance } from '../registry/index.ts';
 import { opensReference, referenceEnd } from '../template/index.ts';
 import { type Compiled, compile, hashDefinitions, type Problem } from './compile.ts';
-import { ADVERB_SITES, type AdverbSite, type Definitions, distance, type TemplateDef } from './language.ts';
+import { ADVERB_SITES, type AdverbSite, type Definitions, type TemplateDef } from './language.ts';
 import { type Misfit, misfits } from './fits.ts';
 import { buildTables, type Node, parse, type Tables, type Token } from './lr.ts';
 
@@ -662,9 +663,10 @@ function respell(engine: Engine, text: string, at: number): string[] {
   const word = /^[\w-]+/.exec(text.slice(at))?.[0];
   if (!word) return [];
   const near = [...new Set(engine.compiled.forms.map((f) => f.text))]
-    .filter((f) => !f.includes(' ') && distance(f.toLowerCase(), word.toLowerCase()) <= 2)
+    .filter((f) => !f.includes(' ') && editDistance(f.toLowerCase(), word.toLowerCase(), 2) <= 2)
     .sort(
-      (a, b) => distance(a.toLowerCase(), word.toLowerCase()) - distance(b.toLowerCase(), word.toLowerCase()),
+      (a, b) =>
+        editDistance(a.toLowerCase(), word.toLowerCase()) - editDistance(b.toLowerCase(), word.toLowerCase()),
     );
   const out: string[] = [];
   for (const n of near.slice(0, 12)) {

@@ -20,9 +20,11 @@ Never by hand: `replaceAll('\\', '/')`, `replace(/\\/g, '/')`, `split(sep).join(
 
 ## `registry` (`src/registry/index.ts`)
 
-Every operation (`defineOp`: its parameters, tags and reply envelope), every axis of the tags with what each value means (`TAG_AXES`), the level of a part and the one rule that refuses one that needs more than the level in force (`mayRun`), and every error a person or agent sees (`PbError`: a code, a message, and a tentative possible cause).
+Every operation (`defineOp`: its parameters, tags and reply envelope), every axis of the tags with what each value means (`TAG_AXES`), the level of a part and the one rule that refuses one that needs more than the level in force (`mayRun`), every error a person or agent sees (`PbError`: a code, a message, and a tentative possible cause), and how far one text is spelt from another, behind every "did you mean" (`editDistance`).
 
-Public names: `asLines`, `checkDefinition`, `DefEntry`, `DefinedAt`, `defineKind`, `defineOp`, `Envelope`, `ERROR_CODES`, `gateLevels`, `GUIDE_LAYERS`, `GuideLayer`, `highest`, `Impact`, `invoke`, `invokeActor`, `InvokeOptions`, `invokeSurface`, `isHumanOp`, `KindDef`, `KindEntry`, `kindId`, `KindPart`, `kinds`, `KindWrite`, `lazyModule`, `Level`, `LEVELS`, `mayRun`, `missingPlaywright`, `noteTrialCall`, `OP_GROUPS`, `OpContext`, `OpDef`, `opEntry`, `OpTags`, `Params`, `ParamSpec`, `PbError`, `ProgressNote`, `raceSignal`, `Reach`, `reaches`, `Registry`, `servedKind`, `surface`, `Surface`, `SURFACES`, `TAG_AXES`, `tagString`, `toErrorInfo`, `TrialCall`, `unexplained`, `validate`, `Where`, `Written`.
+Public names: `asLines`, `checkDefinition`, `DefEntry`, `DefinedAt`, `defineKind`, `defineOp`, `editDistance`, `Envelope`, `ERROR_CODES`, `gateLevels`, `GUIDE_LAYERS`, `GuideLayer`, `highest`, `Impact`, `invoke`, `invokeActor`, `InvokeOptions`, `invokeSurface`, `isHumanOp`, `KindDef`, `KindEntry`, `kindId`, `KindPart`, `kinds`, `KindWrite`, `lazyModule`, `Level`, `LEVELS`, `mayRun`, `missingPlaywright`, `noteTrialCall`, `OP_GROUPS`, `OpContext`, `OpDef`, `opEntry`, `OpTags`, `Params`, `ParamSpec`, `PbError`, `ProgressNote`, `raceSignal`, `Reach`, `reaches`, `Registry`, `servedKind`, `surface`, `Surface`, `SURFACES`, `TAG_AXES`, `tagString`, `toErrorInfo`, `TrialCall`, `unexplained`, `validate`, `Where`, `Written`.
+
+Never by hand: `[i - 1] === b[j - 1]`.
 
 ## `spec-steps` (`src/spec-steps/index.ts`)
 

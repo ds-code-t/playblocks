@@ -1,5 +1,6 @@
 // Operation registry: every operation is defined once with its schema and tags.
 // Surfaces (CLI, MCP, GUI, Library) are filters over the registry.
+export { editDistance } from './distance.ts';
 export { ERROR_CODES, missingPlaywright, PbError, toErrorInfo } from './errors.ts';
 export {
   defineOp,

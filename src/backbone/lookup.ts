@@ -1,11 +1,12 @@
 // The lookup engine: what any word, form, alias, fixed word, mark, template, family, kind or slot
 // is, straight from the definitions. It reads no tables, so it answers at once; it is the record
 // to ask during a talk instead of anyone's memory.
+import { editDistance } from '../registry/index.ts';
 import { isReference } from '../template/index.ts';
 import { type Compiled, compile, type Filling, type FormRow } from './compile.ts';
 import { DEFINITIONS } from './definitions.ts';
 import { givesText, needsText } from './fits.ts';
-import { type Definitions, distance, parsePattern, type TemplateDef } from './language.ts';
+import { type Definitions, parsePattern, type TemplateDef } from './language.ts';
 
 interface TemplateInfo {
   id: string;
@@ -344,7 +345,7 @@ export function lookup(query: string, index: Index = indexOf()): Answer {
         const d =
           Math.min(cl.length, lower.length) >= 3 && (cl.includes(lower) || lower.includes(cl))
             ? 1
-            : distance(lower, cl);
+            : editDistance(lower, cl, 2);
         return { c, d };
       })
       .filter((x) => x.d <= 2)

@@ -33,6 +33,41 @@ test('boundary check reports internals, undeclared and library->workbench import
   assert.ok(p.some((x) => x.includes('readWidget reads a text into a reading without the grammar')));
 });
 
+test('boundary check: a copy of a shared utility is refused, unless its file waits to be switched, and then only while it holds one', () => {
+  const root = mkdtempSync(join(tmpdir(), 'pb-copies-'));
+  try {
+    const write = (file: string, text: string) => {
+      mkdirSync(join(root, file, '..'), { recursive: true });
+      writeFileSync(join(root, file), text);
+    };
+    write(
+      'modules.json',
+      JSON.stringify({
+        u: { side: 'library', deps: [], shared: { about: 'Spelling.', copies: ['a[i - 1] === b[j - 1]'] } },
+        m: { side: 'library', deps: ['u'] },
+      }),
+    );
+    write(
+      'u/index.ts',
+      'export const near = (a: string, b: string, i = 1, j = 1) => a[i - 1] === b[j - 1];\n',
+    );
+    write(
+      'm/index.ts',
+      'export const mine = (a: string, b: string, i = 1, j = 1) => a[i - 1] === b[j - 1];\n',
+    );
+    assert.deepEqual(checkBoundaries(root, {}), [
+      'm/index.ts: does by hand what the shared utility "u" does (a[i - 1] === b[j - 1]); use u/index.ts',
+    ]);
+    assert.deepEqual(checkBoundaries(root, { 'm/index.ts': 'u' }), []);
+    write('m/index.ts', "export { near as mine } from '../u/index.ts';\n");
+    assert.deepEqual(checkBoundaries(root, { 'm/index.ts': 'u' }), [
+      'm/index.ts: no copy of what the shared utility "u" does any more: take it off COPIES_TO_MOVE and its open item',
+    ]);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test('boundary CLI exits non-zero on a violation', () => {
   const r = spawnSync(process.execPath, [
     join(import.meta.dirname, 'check-boundaries.ts'),
@@ -61,7 +96,10 @@ test('export check: a file nested far deeper than a recursive walk could go is r
     join(root, 'src', 'deep', 'chain.ts'),
     `export const chain = ${Array(20000).fill("'a'").join(' + ')};\n`,
   );
-  writeFileSync(join(root, 'src', 'deep', 'user.ts'), "import { chain } from './chain.ts';\nconsole.log(chain);\n");
+  writeFileSync(
+    join(root, 'src', 'deep', 'user.ts'),
+    "import { chain } from './chain.ts';\nconsole.log(chain);\n",
+  );
   assert.deepEqual(unusedExports(root), []);
 });
 

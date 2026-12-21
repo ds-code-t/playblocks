@@ -46,7 +46,14 @@ function owner(srcDir: string, file: string): string {
   return rel.length === 1 ? '$root' : rel[0];
 }
 
-export function checkBoundaries(srcDir: string): string[] {
+/**
+ * Files that still hold a copy of a shared utility because another build owns them, each with the
+ * utility's module. The check lets that copy be until the file is switched, and fails once the file
+ * holds none, so its entry goes in the commit that switches it (the open item under "Bugs" says which).
+ */
+const COPIES_TO_MOVE: Record<string, string> = { 'settings/settings.ts': 'registry' };
+
+export function checkBoundaries(srcDir: string, copiesToMove = COPIES_TO_MOVE): string[] {
   const problems: string[] = [];
   const manifestPath = join(srcDir, 'modules.json');
   if (!existsSync(manifestPath)) return [`missing ${manifestPath}`];
@@ -85,13 +92,23 @@ export function checkBoundaries(srcDir: string): string[] {
     }
     const text = readFileSync(file, 'utf8');
     // Browser code (.js served to a page) cannot import a module: the rule is for TypeScript.
-    if (file.endsWith('.ts') && !/\.(test|e2e)\.ts$/.test(file))
-      for (const [name, info] of Object.entries(modules))
-        for (const copy of info.shared?.copies ?? [])
-          if (from !== name && text.includes(copy))
+    if (file.endsWith('.ts') && !/\.(test|e2e)\.ts$/.test(file)) {
+      const rel = relative(srcDir, file).split(sep).join('/');
+      for (const [name, info] of Object.entries(modules)) {
+        const copies = (info.shared?.copies ?? []).filter((c) => from !== name && text.includes(c));
+        if (copiesToMove[rel] === name) {
+          if (!copies.length)
             problems.push(
-              `${relative(srcDir, file)}: does by hand what the shared utility "${name}" does (${copy}); use ${name}/index.ts`,
+              `${rel}: no copy of what the shared utility "${name}" does any more: take it off COPIES_TO_MOVE and its open item`,
             );
+          continue;
+        }
+        for (const copy of copies)
+          problems.push(
+            `${rel}: does by hand what the shared utility "${name}" does (${copy}); use ${name}/index.ts`,
+          );
+      }
+    }
     for (const m of text.matchAll(IMPORT_RE)) {
       const spec = m[1] ?? m[2] ?? m[3];
       if (!spec?.startsWith('.')) continue;

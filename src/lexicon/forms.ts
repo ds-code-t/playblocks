@@ -4,6 +4,8 @@
 // only the editor's guess for a type a project has not confirmed (`pluralOf`): a guess the rules
 // made is marked unsure until the definition confirms it, and runs never read the dictionary.
 
+import { editDistance } from '../registry/index.ts';
+
 /** Irregular plurals (singular -> plural), lowercase. */
 const PLURALS: Record<string, string> = {
   child: 'children',
@@ -85,28 +87,12 @@ export function pluralOf(name: string): { word: string; unsure?: boolean } {
   return { word: [...parts, keepCase(last, word)].join(' '), ...(known ? {} : { unsure: true }) };
 }
 
-/** Levenshtein distance, for "did you mean" (spell check from the same word list). */
-function distance(a: string, b: string): number {
-  const m = a.length;
-  const n = b.length;
-  if (!m) return n;
-  if (!n) return m;
-  let prev = Array.from({ length: n + 1 }, (_, j) => j);
-  for (let i = 1; i <= m; i++) {
-    const cur = [i];
-    for (let j = 1; j <= n; j++)
-      cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
-    prev = cur;
-  }
-  return prev[n];
-}
-
 /** The closest of the known words to a typed one, when it is close enough to be a slip. */
 export function closest(typed: string, known: Iterable<string>): string | undefined {
   let best: string | undefined;
   let bestD = Number.POSITIVE_INFINITY;
   for (const k of known) {
-    const d = distance(typed.toLowerCase(), k.toLowerCase());
+    const d = editDistance(typed.toLowerCase(), k.toLowerCase());
     if (d < bestD) {
       bestD = d;
       best = k;

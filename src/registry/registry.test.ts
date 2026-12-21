@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import { tempDir } from '../../scripts/testkit.ts';
 import {
   defineOp,
+  editDistance,
   ERROR_CODES,
   gateLevels,
   highest,
@@ -218,4 +219,16 @@ test('one rule for every level: a part that needs more than the level in force i
     gateLevels(() => undefined);
   }
   assert.equal((await invoke(r, 'live.poke', {}, { surface: surface('cli', 'full') })).ok, true);
+});
+
+test('editDistance counts the letters added, removed or changed, and a cap stops early', () => {
+  assert.equal(editDistance('snapp', 'snap'), 1);
+  assert.equal(editDistance('kitten', 'sitting'), 3);
+  assert.equal(editDistance('', 'abc'), 3);
+  assert.equal(editDistance('same', 'same'), 0);
+  assert.equal(editDistance('flaw', 'lawn'), 2);
+  // Lengths further apart than the cap: more than the cap, without counting.
+  assert.equal(editDistance('a', 'abcdef', 2), 3);
+  // Within the cap's reach the distance is exact, even past the cap.
+  assert.equal(editDistance('abc', 'xyz', 2), 3);
 });

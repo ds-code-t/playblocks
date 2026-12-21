@@ -80,7 +80,7 @@ import {
   useNameLists,
 } from '../snapshot/index.ts';
 import { writeNode } from '../backbone/index.ts';
-import { highest, type Level, mayRun, PbError, reaches } from '../registry/index.ts';
+import { editDistance, highest, type Level, mayRun, PbError, reaches } from '../registry/index.ts';
 import { APP_NEEDS, browserNeeds } from './levels.ts';
 import {
   hasValue,
@@ -1553,21 +1553,6 @@ function appOpts(ctx: RunCtx): { by: string; step?: string; cwd: string } {
   return { by: currentActor(ctx.ti, ctx.caller), step: data.scope.name, cwd: process.cwd() };
 }
 
-/** Edit distance, for "did you mean". */
-function distance(a: string, b: string): number {
-  const d = Array.from({ length: b.length + 1 }, (_, j) => j);
-  for (let i = 1; i <= a.length; i++) {
-    let prev = d[0];
-    d[0] = i;
-    for (let j = 1; j <= b.length; j++) {
-      const cur = d[j];
-      d[j] = Math.min(d[j] + 1, d[j - 1] + 1, prev + (a[i - 1] === b[j - 1] ? 0 : 1));
-      prev = cur;
-    }
-  }
-  return d[b.length];
-}
-
 /**
  * A Text not found on a page with a canvas while canvas text is off: the text may be drawn on the
  * canvas, which nothing reads then. A tentative cause, never a verdict.
@@ -1614,7 +1599,7 @@ async function suggestNames(e: Error, a: StepAction, ctx: RunCtx): Promise<void>
   }
   const names = [...out];
   const close = names
-    .map((n) => ({ n, d: distance(want, n.toLowerCase()) }))
+    .map((n) => ({ n, d: editDistance(want, n.toLowerCase()) }))
     .filter(
       ({ n, d }) =>
         n.toLowerCase() !== want &&
