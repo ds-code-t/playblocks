@@ -1930,13 +1930,24 @@ function orElse(xs: StepAction[]): StepAction {
   return xs.reduceRight((rest, x) => ({ ...x, orElse: rest }));
 }
 
-/** `as "name"`: a save key for get, save and a stored browser value; a found thing's name otherwise. */
-function keepName(s: StepAction, name: string, whole?: boolean): void {
+/**
+ * `as "name"`: a save key for get, save and a stored browser value; a found thing's name otherwise,
+ * refused when the step names no thing (`run "Checkout" as "checkout"`), before anything runs.
+ */
+function keepName(s: StepAction, name: string, step: N, c: BindCtx, whole?: boolean): void {
   if (s.word === 'save' || s.word === 'get') s.saveAs = name;
-  // A Browser opened `as "Tokyo"` is known by that name (the older reader's reading).
+  // A Browser opened `as "Tokyo"` is known by that name.
   else if (s.word === 'open' && s.kind === 'browser') s.value = name;
-  // A screenshot `as "Total"` is kept under that name (the older reader's reading).
+  // A screenshot `as "Total"` is kept under that name.
   else if (s.word === 'take a screenshot') s.value = name;
+  else if (!nearestThing(step, !!whole, c.engine))
+    throw new PbError(
+      'E_INPUT',
+      `cannot read "${c.line}": as ${JSON.stringify(name)} names the thing a step finds, and this step finds none`,
+      {
+        possibleCause: `this may be because what is named is a thing on the page or in data (click the "Save" Button as "${name}"); a flow's or a named step's values are reached by its name ({{Checkout.total}})`,
+      },
+    );
   else s.nameAs = { name, ...(whole ? { whole: true } : {}) };
 }
 
@@ -1967,7 +1978,7 @@ function bindStep(n: N, c: BindCtx): Built {
       const act = n.action as N;
       const obj = isNode(act) ? ((act.obj ?? act.a) as Reading) : undefined;
       const whole = isNode(obj) && idOf(obj) === 'noun.group';
-      if (name) keepName(s, name, whole);
+      if (name) keepName(s, name, n, c, whole);
       if (isNode(n.repeat)) s.repeatTimes = String(n.repeat.count);
     }
     // `save every /R-(\d+)/ Match in "{{email}}" as "ref"`: the runner's own get, which keeps a
@@ -2009,7 +2020,7 @@ function bindStep(n: N, c: BindCtx): Built {
     });
     const out = idOf(checks) === 'checks' && checks.join === 'or' ? [orElse(asserts)] : asserts;
     // `ensure the "Save" Button is visible as "seen"`: what the check found is named.
-    if (isNode(n.naming)) out[out.length - 1].nameAs = { name: textOf(n.naming.name as string) };
+    if (isNode(n.naming)) keepName(out[out.length - 1], textOf(n.naming.name as string), n, c);
     // `verify` in front of a check is the check's own word; `try` is how its failure counts.
     const how = failureOf(mode);
     return { actions: out, ...(how === 'ignore' ? { ifItFails: how } : {}) };
@@ -2083,14 +2094,17 @@ function wheneverRow(n: N, c: BindCtx): WheneverRow {
  * how-many word in front of it says how many the step took, not which it names: it is `the` there.
  */
 export function namedThing(a: StepAction, engine: Engine): N | undefined {
-  const step = a.reading;
-  if (!step) return undefined;
+  return a.reading ? nearestThing(a.reading as N, !!a.nameAs?.whole, engine) : undefined;
+}
+
+/** The thing a step's `as "name"` names: the nearest noun before the name, or the whole in parentheses. */
+function nearestThing(step: N, whole: boolean, engine: Engine): N | undefined {
   const act = isNode(step.action) ? (step.action as N) : undefined;
   const checks = isNode(step.checks) ? (step.checks as N) : undefined;
   // What the step acts on or checks; for an opener, the opener itself (`in the Table as "t"`).
   const obj = (act?.obj ?? act?.a ?? checks?.subject ?? step) as Reading;
   if (!isNode(obj)) return undefined;
-  if (a.nameAs?.whole && idOf(obj) === 'noun.group' && isNode(obj.group)) return obj.group as N;
+  if (whole && idOf(obj) === 'noun.group' && isNode(obj.group)) return obj.group as N;
   const nouns: N[] = [];
   const walk = (x: unknown): void => {
     if (Array.isArray(x)) for (const y of x) walk(y);
@@ -2202,7 +2216,7 @@ function condAction0(n: N, c: BindCtx): StepAction {
   const acts = bindAction(n.action as N, c);
   const actor = actorOf(n.actor as Reading);
   if (actor) acts[0].actor = actor;
-  if (isNode(n.naming)) keepName(acts[0], textOf(n.naming.name as string));
+  if (isNode(n.naming)) keepName(acts[0], textOf(n.naming.name as string), n, c);
   // The step tried is the step it is: its actor, its action and its name.
   acts[0].reading = {
     is: 'step.act',
