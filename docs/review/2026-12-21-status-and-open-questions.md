@@ -8,7 +8,7 @@ As of 2026-12-21 12:45 Pacific.
 
 - **Done:** roadmap phases 0 to 6 and 8; frame reads; the setting `timeline`. Wave 1, all of it: 1a (the grammar), 1b (flows, the demo, the Workbench), 1c (the light and heavy bell, the failure recording's small pictures, plain runs `onFailure`), 1d (what an agent pays), 1e (phase 7's design) and 1f (second passes: 29 lines clean and struck; phases 1, 2a, 3b and 6a not clean).
 - **In progress:** nothing.
-- **Next, wave 2:** 2a the labels, 2c the passes of the capture and the runner, 2e what wave 1 found: three chats. 2d is the lead's own.
+- **Next, wave 2:** 2a the labels, 2c the passes of the capture and the runner, 2e what wave 1 found: three chats. 2d, the lead's documents, is done: the judgment calls later builds overtook are deleted, `AGENTS.md` says level in principle 19 and points to `ops` for the operations, and five review pages no step reads are deleted.
 - **Stale on the board:** `review-pass-1219` (since 2026-12-19, holding `build-labels-everywhere`, which step 2a takes over) and `playblocks-bot` (since 2026-12-15).
 - **Decided:** Dan took every recommendation below (2026-12-21 08:38), and no chat stops for his input (08:52): calls are listed for his review in `docs/open-items.md`. Worth his look first: "Mask this value" went with the pill blocks (step 3a brings it back); a misspelt type name gets a hint (step 2e).
 - **Waiting on Dan:** nothing that blocks a step. Deleting the branches named under "The board" waits for his word.
@@ -23,7 +23,7 @@ The roadmap is `docs/review/2026-12-18-build-roadmap.md`.
 
 | Phase | Status | Seen on main | What is left |
 | --- | --- | --- | --- |
-| 0 Clear the ground | Built; its second pass is not clean | `docs/review/2026-12-19-phase-0-second-pass.md` | The build labels outside `.ts` and `.js` comments (Dan by voice, 2026-12-18 23:30: erase them all and widen the rule): still there, for example "Phase 29" in `src/workbench/site/style.css`, "(G131)" in `src/agent/ops.ts`, "(batch 10)" in `src/element-types/catalog.ts`, "held by Dan on 2026-12-12" in `guide/workbench.md`, "Phase 64" in `src/driver-linux/helper.py`; the claim for it is stale. Then the second pass again |
+| 0 Clear the ground | Built; its second pass is not clean | its second pass (2026-12-19, in Git) | The build labels outside `.ts` and `.js` comments (Dan by voice, 2026-12-18 23:30: erase them all and widen the rule): still there, for example "Phase 29" in `src/workbench/site/style.css`, "(G131)" in `src/agent/ops.ts`, "(batch 10)" in `src/element-types/catalog.ts`, "held by Dan on 2026-12-12" in `guide/workbench.md`, "Phase 64" in `src/driver-linux/helper.py`; the claim for it is stale. Then the second pass again |
 | 1 Every word says its facts once | Built | tags and `needs` in `src/backbone/definitions.ts`, `src/element-types/states.ts` | Second pass |
 | 2a Settings table | Built | `src/settings/table.ts` | Second pass |
 | 2b Kinds | Built | `defineKind` | Second pass |
