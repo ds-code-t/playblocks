@@ -65,9 +65,11 @@ export class PictureBell {
 
   /**
    * The boxes, in the picture's pixels, of what newly changed since the picture before, the biggest
-   * first; none when nothing did.
+   * first; none when nothing did. `input` says a step gave input since then: a cell that was still
+   * until now changed by it (the field typed into, the button pressed), which is no animation, so
+   * what shows there or beside it next still rings.
    */
-  look(image: Image, at = Date.now()): PictureBox[] {
+  look(image: Image, at = Date.now(), input = false): PictureBox[] {
     const last = this.#last;
     this.#last = image;
     // Across a gap (the bell was not listening) nothing can be told to change again and again.
@@ -100,7 +102,8 @@ export class PictureBell {
       if (next) this.#moved.set(c, next);
       else this.#moved.delete(c);
     }
-    for (const c of changed) this.#moved.set(c, (this.#moved.get(c) ?? 0) | 1);
+    for (const c of changed)
+      if (!input || this.#moved.has(c)) this.#moved.set(c, (this.#moved.get(c) ?? 0) | 1);
     // The new cells in groups, each the box of cells at most one cell apart: a toast is one box,
     // and a button the step pressed elsewhere is another.
     const left = new Set(fresh);

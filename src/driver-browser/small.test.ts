@@ -72,6 +72,22 @@ test('a spinner turning rings at its first two turns, then is let be, and a toas
   assert.ok(boxes.length === 1 && boxes[0].x >= 96, JSON.stringify(boxes));
 });
 
+test('what shows beside a field typed into and a button pressed still rings: the input is no animation', () => {
+  const bell = new PictureBell();
+  bell.look(blank(), 0);
+  const typed = paint(blank(), 2, 17, 20, 3);
+  bell.look(typed, 250, true);
+  const pressed = paint(typed, 2, 21, 6, 2, 90);
+  bell.look(pressed, 500, true);
+  assert.equal(bell.look(paint(pressed, 2, 25, 14, 3), 750).length, 1);
+  // A spinner that was turning before the input stays an animation through it.
+  const spinning = new PictureBell();
+  spinning.look(blank(), 0);
+  for (let i = 0; i < 3; i++) spinning.look(spin(blank(), i), 250 + i * 250);
+  assert.deepEqual(spinning.look(spin(blank(), 3), 1000, true), []);
+  assert.deepEqual(spinning.look(spin(blank(), 4), 1250, true), []);
+});
+
 test('the page changing as a whole rings nothing, and starts the memory afresh', () => {
   const bell = new PictureBell();
   bell.look(blank());

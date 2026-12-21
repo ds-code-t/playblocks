@@ -19,9 +19,10 @@ import { type Page, type TestInfo, test } from '@playwright/test';
 import type { PictureBox, SmallPicture } from '../driver-browser/index.ts';
 import { PictureBell } from '../driver-browser/index.ts';
 import { currentSettings, timelineOf } from '../settings/index.ts';
-import type { Snapshot } from '../snapshot/index.ts';
+import type { SNode, Snapshot } from '../snapshot/index.ts';
 import { secretTyped } from '../template/index.ts';
 import { feedOf, type Watch } from '../watch/index.ts';
+import { lastFrame } from './capture.ts';
 
 /** How often the light bell reads the page's stamp while it listens (ms). */
 const BELL_MS = 250;
@@ -52,7 +53,14 @@ interface PageBell {
   /** Whether a capture is under way, and the boxes (CSS pixels) heard meanwhile. */
   capturing?: boolean;
   pending: PictureBox[];
-  /** The page as its last ring read it: what was there before the next. */
+  /** When the last picture came (ms), and whether a step gave input since. */
+  pictured: number;
+  input?: boolean;
+  /** The page as the steps read it, as of the last picture (`remember`). */
+  known?: Snapshot;
+  /** The same, as of the picture before the ones waiting in `pending`. */
+  compare?: Snapshot;
+  /** The page as its last ring read it. */
   seen?: Snapshot;
 }
 
@@ -69,6 +77,8 @@ export function bellListens(page?: Page, phrase = false): void {
   const bells = page ? [bellOf.get(page)] : ti ? [...(bellsOf.get(ti) ?? [])] : [];
   for (const b of bells) {
     if (!b || b.page.isClosed()) continue;
+    remember(b);
+    if (!page && !phrase) b.input = true;
     b.until = Date.now() + BELL_TAIL_MS;
     if (phrase || !b.running) {
       const gen = ++b.gen;
@@ -122,6 +132,24 @@ export function onSmallPicture(fn: (ti: TestInfo, page: Page, p: SmallPicture) =
   takers.add(fn);
 }
 
+/** When a frame's tree was read (ms). */
+const readAt = (s: Snapshot): number => s.file.frame?.treeAt ?? 0;
+
+/** The newer of two reads of a page. */
+const newer = (a?: Snapshot, b?: Snapshot): Snapshot | undefined =>
+  a && b ? (readAt(b) > readAt(a) ? b : a) : (a ?? b);
+
+/**
+ * Keep the page as the steps read it: their newest read that is no newer than the last picture, or
+ * the first one since. A later read (a check looking again) may already hold what the next picture
+ * shows, and then nothing would be new in it.
+ */
+function remember(b: PageBell): void {
+  const f = lastFrame(b.page);
+  if (!f || f.file.meta?.url !== b.page.url()) return;
+  if (!b.known || readAt(f) <= b.pictured) b.known = newer(b.known, f);
+}
+
 /** A small picture came: what newly changed in it rings, unless the page went somewhere else. */
 function heard(b: PageBell, p: SmallPicture): void {
   if (secretTyped()) return;
@@ -130,9 +158,16 @@ function heard(b: PageBell, p: SmallPicture): void {
   if (url !== b.url) {
     b.url = url;
     b.pictures.forget();
+    b.known = b.seen = undefined;
   }
-  const boxes = b.pictures.look(p.image, p.at);
+  remember(b);
+  const was = b.known;
+  b.pictured = p.at;
+  remember(b);
+  const boxes = b.pictures.look(p.image, p.at, b.input);
+  b.input = false;
   if (!boxes.length) return;
+  if (!b.pending.length) b.compare = was;
   b.pending.push(
     ...boxes.map((box) => ({
       x: box.x * p.scale,
@@ -161,7 +196,7 @@ function ring(b: PageBell): void {
   }
   const boxes = b.pending.splice(0);
   b.capturing = true;
-  b.capture = captureAppeared(b, boxes)
+  b.capture = captureAppeared(b, boxes, b.compare)
     .catch(() => undefined)
     .finally(() => {
       b.capturing = false;
@@ -169,16 +204,24 @@ function ring(b: PageBell): void {
     });
 }
 
-const lastComposite = new WeakMap<Page, number>();
+/** When each page was last kept as a frame by a ring, and whether for a plain text (`PLAIN_ROLES`). */
+const lastFrameKept = new WeakMap<Page, { t: number; plain: boolean }>();
 
 /**
  * Something appeared in boxes of the window (CSS pixels, the biggest first): the page is read from
  * outside, what each box holds is named and logged, and the picture is kept at once, while it
- * shows, named by the first; the page is kept as a frame of the run record at most once every 2 s.
+ * shows, named by the first; the page is kept as a frame of the run record at most once every 2 s,
+ * where what says what it is (a toast, a dialog) does not wait behind a plain text.
+ * What is new is told against `compare`, the page as it was before the boxes changed, or the last
+ * ring's read where that is newer.
  * What the keyboard's focus is on changing (typing, a button pressed) is the step's own input, not
  * something that appeared.
  */
-async function captureAppeared(b: PageBell, boxes: PictureBox[]): Promise<void> {
+async function captureAppeared(
+  b: PageBell,
+  boxes: PictureBox[],
+  compare: Snapshot | undefined,
+): Promise<void> {
   const { page, ti } = b;
   if (page.isClosed()) return;
   let s: ReturnType<typeof currentSettings> | undefined;
@@ -188,15 +231,16 @@ async function captureAppeared(b: PageBell, boxes: PictureBox[]): Promise<void> 
   const t = Date.now();
   const { BrowserDriver, frameDrawing } = await import('../driver-browser/index.ts');
   const { frameOf, Snapshot, styleFingerprint } = await import('../snapshot/index.ts');
-  const { lastFrame } = await import('./capture.ts');
   // Read from outside, within the level in force for steps: never taken in the page quietly.
   const { reachOf } = await import('../settings/index.ts');
   const read = await new BrowserDriver(page).read(undefined, { reach: reachOf('steps') });
   if (secretTyped()) return;
   const file = read.file();
   const snap = new Snapshot(file);
-  const before = b.seen ?? lastFrame(page);
+  const before = newer(compare ?? b.known, b.seen);
   b.seen = snap;
+  // With no earlier read of the page to compare with, nothing can be told to be new.
+  if (!before) return;
   const shown = boxes.flatMap((box) => {
     const what = appearedIn(snap, box, before);
     return what ? [{ ...what, box }] : [];
@@ -209,8 +253,10 @@ async function captureAppeared(b: PageBell, boxes: PictureBox[]): Promise<void> 
   const { attachScreenshot } = await import('./run.ts');
   const label = `${shown[0].role}${shown[0].name ? ` ${shown[0].name}` : ''}`;
   await attachScreenshot(page, `appeared: ${label}`.slice(0, 160));
-  if (t - (lastComposite.get(page) ?? 0) < 2000) return;
-  lastComposite.set(page, t);
+  const plain = PLAIN_ROLES.has(shown[0].role);
+  const last = lastFrameKept.get(page);
+  if (last && t - last.t < 2000 && (plain || !last.plain)) return;
+  lastFrameKept.set(page, { t, plain });
   const { recordEvent } = await import('../records/index.ts');
   const { keepFrame, maskedFile } = await import('./frames.ts');
   recordEvent({ type: 'style', ...styleFingerprint(snap.nodes) });
@@ -230,19 +276,40 @@ const PLAIN_ROLES = new Set(['generic', 'none', 'presentation', 'text', 'paragra
 /**
  * What appeared in a box of the window, read from the frame: of the elements a person sees at its
  * middle, those that were not there, or not shown, before (by their ref: the live element's), named
- * by the nearest that says what it is (a status, a dialog, a menu), else the innermost. Nothing when
- * every one was there before (a toast going away, a spinner turning) or where the keyboard's focus
- * is (the step typing or pressing).
+ * by the nearest that says what it is (a status, a dialog, a menu), else the innermost. A box is made
+ * of the small picture's cells, far coarser than a line of text, so where nothing at its middle is
+ * new, the new element that fills most of it is what appeared. Nothing when every one was there
+ * before (a toast going away, a spinner turning) or where the keyboard's focus is (the step typing or
+ * pressing).
  */
-function appearedIn(
+export function appearedIn(
   snap: Snapshot,
   box: PictureBox,
-  before: Snapshot | undefined,
+  before: Snapshot,
 ): { role: string; name: string } | undefined {
-  const hits = snap.at(box.x + box.width / 2, box.y + box.height / 2);
-  if (hits.some((n) => n.el.closest?.('[data-pb-focused="1"]'))) return undefined;
-  const shownBefore = new Set(before?.nodes.filter((n) => n.level === 'visible').map((n) => n.ref));
-  const fresh = before ? hits.filter((n) => !shownBefore.has(n.ref)) : hits;
+  const inFocus = (n: SNode) => !!n.el.closest?.('[data-pb-focused="1"]');
+  const shownBefore = new Set(before.nodes.filter((n) => n.level === 'visible').map((n) => n.ref));
+  const isNew = (n: SNode) => !shownBefore.has(n.ref);
+  const newAt = (x: number, y: number) => {
+    const hits = snap.at(x, y);
+    return hits.some(inFocus) ? [] : hits.filter(isNew);
+  };
+  let fresh = newAt(box.x + box.width / 2, box.y + box.height / 2);
+  if (!fresh.length) {
+    let most = 0;
+    for (const n of snap.nodes) {
+      if (!n.box || n.level !== 'visible' || !isNew(n) || inFocus(n)) continue;
+      const x0 = Math.max(box.x, n.box.x);
+      const y0 = Math.max(box.y, n.box.y);
+      const w = Math.min(box.x + box.width, n.box.x + n.box.w) - x0;
+      const h = Math.min(box.y + box.height, n.box.y + n.box.h) - y0;
+      if (w <= 0 || h <= 0 || w * h <= most) continue;
+      const there = newAt(x0 + w / 2, y0 + h / 2);
+      if (!there.length) continue;
+      most = w * h;
+      fresh = there;
+    }
+  }
   const named = fresh.find((n) => !PLAIN_ROLES.has(n.role)) ?? fresh[0];
   if (!named) return undefined;
   const words = (named.name || named.text || '').replace(/\s+/g, ' ').trim().slice(0, 60);
@@ -261,6 +328,7 @@ export function startBell(ti: TestInfo, watch: Watch, page: Page): void {
     gen: 0,
     rung: 0,
     pending: [],
+    pictured: 0,
   };
   bellOf.set(page, bell);
   let mine = bellsOf.get(ti);

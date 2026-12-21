@@ -31,16 +31,16 @@ test('efficiency trial: demo runs, answers found with the tools, scored on stop'
   // Two tests fail (checkout, search), two pass.
   assert.match(text, /checkout/);
   assert.match(text, /search/);
-  // Each answer is in the records: the covering banner in checkout's summary, the brief message
-  // (shown for one second) caught as a notable appearance in save's log.
+  // Each answer is in the records: what the covering banner says in checkout's log, the brief message (shown
+  // for one second) in save's log, as something that appeared.
   const all = (d: string): string[] =>
     readdirSync(d).flatMap((f) => {
       const p = join(d, f);
-      return statSync(p).isDirectory() ? all(p) : /\.(json|ndjson)$/.test(f) ? [readFileSync(p, 'utf8')] : [];
+      return statSync(p).isDirectory() ? all(p) : /\.jsonl?$/.test(f) ? [readFileSync(p, 'utf8')] : [];
     });
-  const records = all(join(demo, '.playblocks')).join('\n');
-  assert.match(records, /Saved for later/, 'the brief message is in the records');
-  assert.match(records, /We use cookies|intercepts pointer events/, 'the covering banner is in the records');
+  const records = all(join(demo, 'playblocks-results')).join('\n');
+  assert.match(records, /appeared: status \\"Saved for later/, 'the brief message is in the records');
+  assert.match(records, /We use cookies/, 'the covering banner is in the records');
   await ok(dir, 'trial', 'answer', 'why-failed', 'a cookie banner covers the Pay button');
   await ok(dir, 'trial', 'answer', 'find-value', '4417');
   await ok(dir, 'trial', 'answer', 'brief-message', 'nothing');
