@@ -41,6 +41,8 @@ export interface ProgressNote {
 
 export interface OpContext {
   mode: Mode;
+  /** The mode the caller asked for, when it asked: an operation that calls another hands on this one. */
+  asked?: Mode;
   surface: string;
   verbose: boolean;
   cwd: string;
@@ -368,6 +370,7 @@ export async function invoke(
     const ctx: OpContext = {
       actor: opts.actor ?? 'agent',
       mode,
+      asked: opts.mode,
       surface: s.name,
       verbose: !!opts.verbose,
       cwd: opts.cwd ?? process.cwd(),

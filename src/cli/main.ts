@@ -11,7 +11,7 @@ import {
 } from '../registry/index.ts';
 
 export { asLines };
-import { matchOp, parseArgs, toInput } from './args.ts';
+import { isGlobalFlag, matchOp, parseArgs, toInput } from './args.ts';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { loadRegistry } from './catalog.ts';
@@ -118,19 +118,20 @@ export async function main(argv: string[], io: Io = defaultIo, registry?: Regist
     const op: ManifestOp = fast ? man!.get(fast.name)! : reg!.get(m!.name);
     opName = m!.name;
     const { flags } = parseArgs(argv, op.params);
-    const surfaceName = (flags.get('surface') as string | undefined) ?? io.env.PLAYBLOCKS_SURFACE;
+    // A flag the operation has as a parameter is the operation's, not the command line's.
+    const str = (k: string) => {
+      const v = isGlobalFlag(k, op.params) ? flags.get(k) : undefined;
+      return typeof v === 'string' ? v : undefined;
+    };
+    const num = (k: string) => (str(k) === undefined ? undefined : Number(str(k)));
+    const surfaceName = str('surface') ?? io.env.PLAYBLOCKS_SURFACE;
     // Acting as the person (an agent playing the person in a trial) means the human-mode tools.
-    const s = flags.get('as') === 'person' && !surfaceName ? SURFACES.agentHuman : pickSurface(surfaceName);
-    const num = (k: string) => (flags.has(k) ? Number(flags.get(k)) : undefined);
-    const str = (k: string) => (typeof flags.get(k) === 'string' ? (flags.get(k) as string) : undefined);
-    // --mode is the human/full view, unless this operation has its own mode (audit's
-    // navigation, snapshot or timespan; a device name). That flag belongs to the operation.
-    const opOwnsMode = !!op.params?.mode;
-    const mode = opOwnsMode ? undefined : str('mode');
+    const as = str('as');
+    const s = as === 'person' && !surfaceName ? SURFACES.agentHuman : pickSurface(surfaceName);
+    const mode = str('mode');
     if (mode && mode !== 'human' && mode !== 'full')
       throw new PbError('E_INPUT', 'mode must be human or full');
     const input = toInput(op.params ?? {}, m!.rest, flags);
-    const as = str('as');
     if (as && as !== 'person' && as !== 'agent') throw new PbError('E_INPUT', '--as must be person or agent');
     const readOpts = {
       ...(as ? { actor: as as 'person' | 'agent' } : {}),

@@ -7,6 +7,7 @@ interface RawArgs {
   flags: Map<string, string | true>;
 }
 
+/** The flags of the command line itself; which of them an operation may take over: `isGlobalFlag`. */
 const GLOBAL_FLAGS = [
   'mode',
   'surface',
@@ -25,7 +26,17 @@ const GLOBAL_FLAGS = [
   // Print progress notes to stderr while a long operation runs.
   'progress',
 ];
+/** Its switches: how the reply is printed. */
 const GLOBAL_BOOL = new Set(['verbose', 'pretty', 'lines', 'progress']);
+
+/**
+ * Whether a flag is the command line's for an operation with these parameters. The switches always
+ * are; one that takes a value is the operation's own wherever it has a parameter of that name
+ * (`shots.get --as file`, `audit --mode snapshot`, `watch --limit 5`), as `ops <operation>` shows it.
+ */
+export function isGlobalFlag(key: string, params: Params = {}): boolean {
+  return GLOBAL_FLAGS.includes(key) && (GLOBAL_BOOL.has(key) || !(key in params));
+}
 
 /** Split argv into leading words and flags. `params` tells which flags are boolean. */
 export function parseArgs(argv: string[], params: Params = {}): RawArgs {
@@ -97,9 +108,8 @@ export function toInput(
   platform: string = process.platform,
 ): Record<string, unknown> {
   const input: Record<string, unknown> = {};
-  const raw = flags.get('input');
-  const opTakesInput = 'input' in params;
-  if (typeof raw === 'string' && !opTakesInput) Object.assign(input, JSON.parse(raw));
+  const raw = isGlobalFlag('input', params) ? flags.get('input') : undefined;
+  if (typeof raw === 'string') Object.assign(input, JSON.parse(raw));
   const positional = Object.entries(params)
     .filter(([, p]) => p.pos !== undefined)
     .sort((a, b) => a[1].pos! - b[1].pos!);
@@ -121,12 +131,7 @@ export function toInput(
             .filter(Boolean)
         : [];
     if (words.length || listed.length) input[tail[0]] = [...listed, ...words];
-    for (const [k, v] of flags)
-      if (
-        k !== tail[0] &&
-        (!GLOBAL_FLAGS.includes(k) || (k === 'input' && opTakesInput) || (k === 'mode' && 'mode' in params))
-      )
-        input[k] = v;
+    for (const [k, v] of flags) if (k !== tail[0] && !isGlobalFlag(k, params)) input[k] = v;
     return input;
   }
   for (let i = 0; i < rest.length; i++) {
@@ -146,9 +151,7 @@ export function toInput(
     }
     input[p[0]] = rest[i];
   }
-  for (const [k, v] of flags)
-    if (!GLOBAL_FLAGS.includes(k) || (k === 'input' && opTakesInput) || (k === 'mode' && 'mode' in params))
-      input[k] = v;
+  for (const [k, v] of flags) if (!isGlobalFlag(k, params)) input[k] = v;
   // Windows PowerShell reads an unquoted `--choices Yes,No` as an array and passes it on as one
   // argument "Yes No". On Windows a list flag with spaces and no comma is read as that list; end
   // a single item with a comma to keep its spaces (--choices "Not sure,").

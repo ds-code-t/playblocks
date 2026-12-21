@@ -93,7 +93,7 @@ const runOp = defineOp({
     const reg = ctx.services.registry as Registry;
     const env = await invoke(reg, i.op, i.input ?? {}, {
       surface: (ctx.services.surface as Surface) ?? SURFACES.agent,
-      mode: ctx.mode,
+      mode: ctx.asked,
       verbose: ctx.verbose,
       cwd: ctx.cwd,
       services: ctx.services,
@@ -193,7 +193,7 @@ export const batch = defineOp({
           : (e.input ?? {});
       const env = await invoke(reg, e.op!, input, {
         surface,
-        mode: ctx.mode,
+        mode: ctx.asked,
         verbose: ctx.verbose,
         cwd: ctx.cwd,
         services: ctx.services,

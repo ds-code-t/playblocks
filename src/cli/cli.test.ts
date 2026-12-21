@@ -5,7 +5,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { type Envelope, OP_GROUPS } from '../registry/index.ts';
-import { matchOp, parseArgs, toInput } from './args.ts';
+import { isGlobalFlag, matchOp, parseArgs, toInput } from './args.ts';
+import { loadRegistry } from './catalog.ts';
 import { main } from './main.ts';
 import { playwrightInRange } from './ops.ts';
 
@@ -36,6 +37,45 @@ test('args: op matching, positionals, flags', () => {
   assert.equal(a.flags.get('limit'), '2');
   const input = toInput({ q: { type: 'string', pos: 0 } }, ['the', '"Save"'], a.flags);
   assert.deepEqual(input, { q: 'the "Save"', exact: true });
+});
+
+test('a flag with a value is the operation’s where it has a parameter of that name; a switch never is', async () => {
+  const shot = { ref: { type: 'string', pos: 0 }, as: { type: 'string' } } as const;
+  const { words, flags } = parseArgs(['img:0a', '--as', 'file', '--limit', '2'], shot);
+  assert.deepEqual(toInput(shot, words, flags), { ref: 'img:0a', as: 'file' });
+  assert.equal(isGlobalFlag('as', shot), false);
+  assert.equal(isGlobalFlag('as'), true);
+  assert.equal(isGlobalFlag('lines', { lines: { type: 'strings' } }), true);
+  assert.equal(isGlobalFlag('ref', shot), false);
+  // Elsewhere --as names the caller, and only the two there are.
+  assert.match((await run(['doctor', '--as', 'file'])).err?.msg ?? '', /--as must be person or agent/);
+  // The operation reads its own: no such picture, never a refused caller.
+  assert.match((await run(['shots.get', 'img:000000000000', '--as', 'file'])).err?.msg ?? '', /no picture/);
+  assert.deepEqual((await run(['shots.get', 'img:000000000000', '--as', 'thumb'])).err?.candidates, [
+    'meta',
+    'file',
+  ]);
+});
+
+test('no flag of the command line hides a parameter of any operation', async () => {
+  const reg = await loadRegistry();
+  for (const op of reg.list())
+    for (const [name, p] of Object.entries(op.params ?? {}))
+      assert.ok(
+        !isGlobalFlag(name, op.params) || p.pos !== undefined,
+        `${op.name} --${name} is a switch of the command line: give the parameter another name or a place`,
+      );
+  const { params } = reg.get('categories.set');
+  const { words, flags } = parseArgs(['Picker', 'css=.picker', '--where', 'anywhere'], params);
+  assert.equal(toInput(params!, words, flags).where, 'anywhere');
+});
+
+test('run and batch call an operation as its own name does, in the mode the caller asked for', async () => {
+  const input = '{"ref":"img:000000000000"}';
+  assert.match((await run(['run', 'shots.get', '--input', input])).err?.msg ?? '', /no picture/);
+  const human = await run(['run', 'shots.get', '--input', input, '--mode', 'human']);
+  assert.match(human.err?.msg ?? '', /has no human mode/);
+  assert.match((await run(['shots.get', 'img:0', '--mode', 'human'])).err?.msg ?? '', /has no human mode/);
 });
 
 test('every CLI reply matches the envelope', async () => {
