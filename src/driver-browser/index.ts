@@ -2,7 +2,8 @@
 export { BrowserDriver } from './driver.ts';
 export { giveGesture } from './gesture.ts';
 export { openCopy } from './copy.ts';
-export { livePicture, watchPictures } from './live.ts';
+export { livePicture, type SmallPicture, smallPicture, smallPictures, watchPictures } from './live.ts';
+export { PictureBell } from './small.ts';
 export { boxesShowing } from './showing.ts';
 export { kept, outside, windowOf } from './session.ts';
 export { type PictureBox, shot } from './shot.ts';

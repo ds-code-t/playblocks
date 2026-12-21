@@ -6,6 +6,7 @@ import { type Page, type TestInfo, test } from '@playwright/test';
 import { maskText } from '../template/index.ts';
 import { currentSettings, onBlockProfile, timelineOf } from '../settings/index.ts';
 import { diagnose, setWatchMasker, Watch } from '../watch/index.ts';
+import { bellListens, startBell } from './bell.ts';
 import { failureCopyLines, failureEvidence } from './failurecopy.ts';
 import { investigationOf } from './investigate.ts';
 import { recordingLines, recordPage } from './recording.ts';
@@ -33,51 +34,10 @@ export async function watchPage(ti: TestInfo | undefined, page: Page | undefined
   await w?.attach(page);
   // The timeline in force for the test from its page's start (the master block, the launch block).
   await watchDensity(ti);
-  // Something notable appeared: its picture and composite at once, while it shows.
-  if (w && ti && !onAppear.has(page)) {
-    onAppear.add(page);
-    w.onRow((row) => {
-      if (row.kind === 'dom' && row.sub === 'appeared')
-        void captureAppeared(ti, page, `${row.role ?? ''} ${row.target ?? ''}`.trim()).catch(() => undefined);
-    });
-  }
+  // The bell for something that appears while a step acts or waits.
+  if (w && ti) startBell(ti, w, page);
   // The failure recording, when the setting asks for it.
   await recordPage(ti, page).catch(() => undefined);
-}
-
-const onAppear = new WeakSet<Page>();
-const lastComposite = new WeakMap<Page, number>();
-
-/**
- * The picture (always, capped by the page side at one per 300 ms) and the page (at most once
- * every 2 s) when something just appeared. The picture joins the step pictures on the timeline; the
- * page is kept as a frame of the run record and gives the page's style fingerprint.
- */
-async function captureAppeared(ti: TestInfo, page: Page, what: string): Promise<void> {
-  if (page.isClosed()) return;
-  const { attachScreenshot } = await import('./run.ts');
-  let s: ReturnType<typeof currentSettings> | undefined;
-  try {
-    s = currentSettings();
-  } catch {}
-  if (s && !timelineOf(s).keepPictures && s.visual.score === false) return;
-  await attachScreenshot(page, `appeared: ${what}`.slice(0, 160));
-  const t = Date.now();
-  if (t - (lastComposite.get(page) ?? 0) < 2000) return;
-  lastComposite.set(page, t);
-  const { BrowserDriver, frameDrawing } = await import('../driver-browser/index.ts');
-  const { frameOf, Snapshot, styleFingerprint } = await import('../snapshot/index.ts');
-  const { recordEvent } = await import('../records/index.ts');
-  const { maskText } = await import('../template/index.ts');
-  const { keepFrame } = await import('./frames.ts');
-  const driver = new BrowserDriver(page);
-  const read = await driver.read();
-  const file = read.file();
-  recordEvent({ type: 'style', ...styleFingerprint(new Snapshot(file).nodes) });
-  // The page while it shows, kept as a frame of the run record like every kept page.
-  const { drawing, assets } = await frameDrawing(page, read.drawn, read.sheets);
-  const frame = frameOf({ ...file, html: maskText(file.html) }, drawing);
-  await keepFrame(ti, { frame, assets, ms: Date.now() - t }, { name: `when ${what} appeared`.slice(0, 160) });
 }
 
 /** Mark the step that is running, so every row carries it. */
@@ -111,15 +71,20 @@ function testNow(): TestInfo | undefined {
 // A block's own profile may change the timeline: the test's watch follows it from then on.
 onBlockProfile(() => void watchDensity().catch(() => undefined));
 
-/** A step's input on its page: the rows and requests it causes are the step's, not the person's. */
+/**
+ * A step's input on its page: the rows and requests it causes are the step's, not the person's, and
+ * the bell listens for what the input brings up.
+ */
 export async function stepInput<T>(fn: () => Promise<T>): Promise<T> {
   const ti = testNow();
   const w = ti && watches.get(ti);
   w?.ownInputStart();
+  bellListens();
   try {
     return await fn();
   } finally {
     w?.ownInputEnd();
+    bellListens();
   }
 }
 

@@ -14,6 +14,7 @@ import { pickSources, Snapshot, type SnapshotFile, THRESHOLDS } from '../snapsho
 import { currentSettings, reachOf } from '../settings/index.ts';
 import { recordEvent } from '../records/index.ts';
 import { type FeedStamp, feedOf } from '../watch/index.ts';
+import { bellListens } from './bell.ts';
 
 /** How long a read is kept while an exact stamp holds (ms): a safety net, not a timer. */
 const CAPTURE_REUSE_MS = 3000;
@@ -44,9 +45,13 @@ interface Kept {
 const kept = new WeakMap<Page, Kept>();
 let moment = 0;
 
-/** A new phrase starts: captures from before it are never reused (it may act on the page). */
+/**
+ * A new phrase starts: captures from before it are never reused (it may act on the page), and the
+ * bell listens while it acts or waits.
+ */
 export function newMoment(): void {
   moment++;
+  bellListens(undefined, true);
 }
 
 /** The page's stamp from its change feed: equal stamps, nothing changed between them. */
@@ -94,6 +99,8 @@ export async function pageCapture(
 export async function pageRead(
   page: Page,
 ): Promise<{ read: StepRead; driver: BrowserDriver; reused: boolean }> {
+  // A look at the page: the step waits, and the bell listens.
+  bellListens(page);
   // The capture reads the page within the level in force for steps; nothing that changes it is picked.
   const reach = reachOf('steps');
   await countChanges(page, reach.level);
@@ -170,6 +177,12 @@ export async function pageFrame(page: Page): Promise<{ snap: Snapshot; driver: B
   let snap = snapshots.get(read);
   if (!snap) snapshots.set(read, (snap = new Snapshot(read.file())));
   return { snap, driver };
+}
+
+/** The page as the last step's read saw it, where its snapshot was built: what was there before. */
+export function lastFrame(page: Page): Snapshot | undefined {
+  const k = kept.get(page);
+  return k && snapshots.get(k.read);
 }
 
 /** The visibility cut-offs in force (setting "visibility"), written into the file when not the defaults. */

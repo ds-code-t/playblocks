@@ -328,37 +328,6 @@ export function feedObserver(cfg: ObserverConfig, isSecret: (el: Element) => boo
     const role = el.getAttribute('role') || el.tagName.toLowerCase();
     return role + (label ? ` "${String(label).trim().slice(0, 60)}"` : '') + (el.id ? ` #${el.id}` : '');
   };
-  // Something notable appeared: a dialog, an alert, a toast, a menu, a tooltip, anything floating
-  // on top. Its picture and composite are taken at once, from outside.
-  const NOTABLE = new Set(['dialog', 'alertdialog', 'alert', 'status', 'tooltip', 'menu', 'listbox']);
-  const notable = (el: Element | null): el is Element => {
-    if (!el || el.nodeType !== 1 || ours(el)) return false;
-    const role = el.getAttribute('role') || (el.tagName === 'DIALOG' ? 'dialog' : '');
-    if (NOTABLE.has(role) || el.getAttribute('aria-modal') === 'true' || el.hasAttribute('popover'))
-      return true;
-    const cs = getComputedStyle(el);
-    if (cs.position !== 'fixed' && cs.position !== 'absolute') return false;
-    const r = el.getBoundingClientRect();
-    return (
-      Number(cs.zIndex) >= 100 &&
-      r.width >= 40 &&
-      r.height >= 16 &&
-      cs.visibility !== 'hidden' &&
-      cs.display !== 'none'
-    );
-  };
-  let lastNotable = 0;
-  const appeared = (el: Element) => {
-    const t = Date.now();
-    if (t - lastNotable < 300) return;
-    lastNotable = t;
-    send({
-      kind: 'dom',
-      sub: 'appeared',
-      role: el.getAttribute('role') || el.tagName.toLowerCase(),
-      target: nameOf(el),
-    });
-  };
   let added = 0;
   let removed = 0;
   let attrs = 0;
@@ -374,7 +343,6 @@ export function feedObserver(cfg: ObserverConfig, isSecret: (el: Element) => boo
   // The attributes a summary counts: the ones that change what a person can see or do.
   const SUMMED = new Set(['class', 'hidden', 'aria-expanded', 'aria-busy', 'disabled', 'open']);
   const summarise = (list: MutationRecord[]) => {
-    let checked = 0;
     let counted = false;
     for (const m of list) {
       if (m.type === 'characterData') continue;
@@ -386,16 +354,6 @@ export function feedObserver(cfg: ObserverConfig, isSecret: (el: Element) => boo
       added += m.addedNodes.length;
       removed += m.removedNodes.length;
       if (attr) attrs++;
-      // At most 20 added elements looked at per batch: a page that redraws a huge grid stays cheap.
-      for (const n of m.addedNodes) {
-        if (n.nodeType !== 1 || checked++ > 20) continue;
-        if (notable(n as Element)) {
-          appeared(n as Element);
-          break;
-        }
-      }
-      if ((attr === 'open' || attr === 'hidden' || attr === 'class') && checked++ <= 20 && notable(el))
-        appeared(el);
       if (el && where.size < 5) where.add(nameOf(el).slice(0, 80));
     }
     if (counted && !summaryTimer) summaryTimer = setTimeout(sendSummary, 250);

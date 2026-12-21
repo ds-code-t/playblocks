@@ -26,6 +26,7 @@ import {
 import { mayRun } from '../registry/index.ts';
 import { sourceLevel } from '../snapshot/index.ts';
 import { outside } from '../driver-browser/index.ts';
+import { stopBells } from './bell.ts';
 
 const RANK: Record<DiagnosisLevel, number> = { off: 0, light: 1, full: 2 };
 
@@ -390,6 +391,8 @@ show(names.length - 1);
  * test's diagnosis folder; either way stop recording. Never throws.
  */
 export async function finishRecording(ti: TestInfo): Promise<void> {
+  // The bells stop first: nothing reads the pages any more while the recording is saved.
+  await stopBells(ti);
   const rec = recs.get(ti);
   if (!rec) return;
   const failed = ti.status !== ti.expectedStatus;

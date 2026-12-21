@@ -125,6 +125,12 @@ const TIMELINE_PARTS = {
       'Keep the step pictures. Off with visual.score on: each picture is scored where it was taken, then dropped; both off: no step picture is taken.',
     example: 'timeline: { keepPictures: false }',
   }),
+  bell: choice(['light', 'heavy'], {
+    label: 'The bell for something that appears while a step acts or waits',
+    about:
+      "The bell that rings when something appears while a step acts or waits (a toast, a dialog, a menu), so its picture and the page are kept while it shows: light (the page's stamp read from outside four times a second and, when it moved, one small picture compared with the one before: about 6% of a core for each page while something animates, nothing while the page is still) or heavy (the live picture as the bell: it also catches what shows for less than a quarter of a second, at about 30% of a core for each page while something animates). The same at every density.",
+    example: "timeline: { bell: 'heavy' }",
+  }),
   failureDiagnosis: choice(['on', 'off'], {
     label: 'Failure diagnosis: explain a failure from the page at that moment',
     about:
@@ -141,6 +147,7 @@ const LIGHT = {
   viewer: 'failures',
   pictureReach: 'page',
   keepPictures: true,
+  bell: 'light',
   failureDiagnosis: 'on',
 } as const;
 const DENSITY_PARTS = {
@@ -247,7 +254,7 @@ export const SETTINGS = {
   },
   timeline: {
     about:
-      "How much a run keeps for after it: light (plain runs: the log, a picture after each step, the page kept before each phrase, and a failure explained), onFailure (light, plus a dense ring in memory written only when the test or the block fails: the failure recording's screen and trace, and the deep log), or dense (everything written as it comes: the deep log of passing tests too, the viewer after each page interaction, each request's async stack; Workbench runs, a switch in the Run menu). Or { density, and any of its parts }: a part set on a block wins over its density's. It never changes what a step sees, waits on or decides; every run record states it, and a difference between runs of different densities is flagged. PLAYBLOCKS_TIMELINE=dense for one run (each part has its variable too, PLAYBLOCKS_TIMELINE_DIAGNOSIS=full); pin: ['timeline'] on the launch block (PLAYBLOCKS_PIN=timeline) holds a whole run to it.",
+      "How much a run keeps for after it: light (plain runs: the log, a picture after each step, the page kept before each phrase, and a failure explained), onFailure (light, plus a dense ring in memory written only when the test or the block fails: the failure recording's screen and trace, and the deep log), or dense (everything written as it comes: the deep log of passing tests too, the viewer after each page interaction, each request's async stack; a Workbench run of one test, a switch in the Run menu, while a Workbench run of several tests is light). Or { density, and any of its parts }: a part set on a block wins over its density's. It never changes what a step sees, waits on or decides; every run record states it, and a difference between runs of different densities is flagged. PLAYBLOCKS_TIMELINE=dense for one run (each part has its variable too, PLAYBLOCKS_TIMELINE_DIAGNOSIS=full); pin: ['timeline'] on the launch block (PLAYBLOCKS_PIN=timeline) holds a whole run to it.",
     example: "timeline: 'dense'",
     group: 'Logs and pictures',
     value: shaped<{ density: Density } & Partial<TimelineParts>, TimelinePatch>()(
@@ -263,7 +270,7 @@ export const SETTINGS = {
           word: 'density',
           label: 'How much the run keeps (light, onFailure or dense)',
           default: { density: 'light' },
-          says: 'light, onFailure or dense (or { density, diagnosis, logDepth, keepDeep, viewer, pictureReach, keepPictures, failureDiagnosis })',
+          says: 'light, onFailure or dense (or { density, diagnosis, logDepth, keepDeep, viewer, pictureReach, keepPictures, bell, failureDiagnosis })',
         },
       ),
     ),

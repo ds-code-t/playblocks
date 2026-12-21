@@ -688,7 +688,7 @@ export class Watch {
         this.push({
           ...r,
           ...(Array.isArray(pts) ? { pts: pts.map(([ago, x, y]) => [now - ago, x, y]) } : {}),
-          ...(/^(down|up|wheel|appeared)$/.test(String(r.sub)) ? { t: now } : {}),
+          ...(/^(down|up|wheel)$/.test(String(r.sub)) ? { t: now } : {}),
           ...(r.kind === 'input' ? (own ? { by: this.#own } : { person: true }) : {}),
         });
       });
