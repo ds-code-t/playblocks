@@ -121,7 +121,7 @@ test('full mode ranks what a person sees first; numbering follows the ranking (D
       <button style="display:none" onclick="out.textContent='hidden one'">Go</button>
       <button onclick="out.textContent='shown one'">Go</button>
       <button onclick="out.textContent='shown two'">Go</button>`);
-    await runSentence(page, 'click the "Go" Button', { mode: 'full' });
+    await runSentence(page, 'click a "Go" Button', { mode: 'full' });
     assert.equal(await page.textContent('#out'), 'shown one');
     await runSentence(page, 'click the 2nd "Go" Button', { mode: 'full' });
     assert.equal(await page.textContent('#out'), 'shown two');

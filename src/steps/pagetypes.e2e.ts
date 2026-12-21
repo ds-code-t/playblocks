@@ -115,7 +115,7 @@ test('a variant is matched by itself; a type of its own names one kind in a step
       <label><input type="checkbox" checked> Sound</label>`);
     await ok('ensure the "Wifi" Toggle Box is checked');
     await ok('ensure the "Sound" Toggle Box is checked');
-    await ok('ensure the checked Toggle Box is "Wifi"');
+    await ok('ensure the 1st checked Toggle Box is "Wifi"');
   } finally {
     for (const t of ['Pick List', 'Filter Box', 'Toggle box']) unregisterCategory(t);
     await browser.close();

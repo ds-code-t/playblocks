@@ -39,6 +39,8 @@ interface StoredNode {
   value?: string;
   /** How far a person is from seeing it. */
   level?: string;
+  /** What it takes to show it, when it is reachable. */
+  reveal?: readonly { action: string }[];
 }
 
 /** What a state may be asked of. */
@@ -74,13 +76,22 @@ const FIELD_ROLES = /^(textbox|searchbox|combobox|spinbutton|listbox|checkbox|ra
 /** The roles of what takes typing. */
 const TYPED_ROLES = /^(textbox|searchbox|combobox|spinbutton)$/;
 
+/**
+ * Drawn for a person to see, as the frame has it: in the window, or out of it with only scrolling
+ * between (the page's rule, shown, does not ask where the window is; with auto-scroll off a check
+ * asks that too).
+ */
+const drawn = (n: StoredNode): boolean =>
+  n.level === 'visible' ||
+  (n.level === 'reachable' && !!n.reveal?.length && n.reveal.every((r) => r.action === 'scroll'));
+
 /** How each of the grammar's states shows. */
 export const STATE_TABLE: Record<string, StateRow> = {
   // ----- whether it is there and whether it shows
-  visible: { filter: (el, p) => p.shown(el), snapshot: (n) => n.level === 'visible' },
-  displayed: { filter: (el, p) => p.shown(el), snapshot: (n) => n.level === 'visible' },
-  invisible: { filter: (el, p) => !p.shown(el), snapshot: (n) => n.level === 'hidden' },
-  hidden: { filter: (el, p) => !p.shown(el), snapshot: (n) => n.level === 'hidden' },
+  visible: { filter: (el, p) => p.shown(el), snapshot: drawn },
+  displayed: { filter: (el, p) => p.shown(el), snapshot: drawn },
+  invisible: { filter: (el, p) => !p.shown(el), snapshot: (n) => !drawn(n) },
+  hidden: { filter: (el, p) => !p.shown(el), snapshot: (n) => !drawn(n) },
   present: { filter: (el) => el.isConnected, snapshot: () => true },
   // ----- controls
   checked: {

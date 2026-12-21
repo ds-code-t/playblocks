@@ -74,7 +74,7 @@ for (const which of ['chromium', 'firefox'] as const)
     t.after(() => browser.close());
     const page = await browser.newPage();
     await page.setContent(PSEUDO);
-    assert.equal(await hit(page, 'click the Close Button'), 'c1');
+    assert.equal(await hit(page, 'click the 1st Close Button'), 'c1');
     assert.equal(await hit(page, 'click the "Amount: 120" Button'), 'w1');
     await runSentence(page, 'ensure the "Email" Textbox is required', { timeout: 1500 });
     await runSentence(page, 'ensure the "Name" Textbox is not required', { timeout: 1500 });

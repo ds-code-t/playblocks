@@ -1921,6 +1921,15 @@ async function find(t: Target, ctx: RunCtx, mode = ctx.mode): Promise<Locator> {
     },
   );
   if (n > 0 && typeof ctx.page?.context === 'function') noteFindTime(ctx.page, findMs);
+  // `the` is the one meant: of two that fit, the one a person sees, else the step stops.
+  if (one && t.ordinal === undefined && n > 1) {
+    const shown = loc.filter({ visible: true });
+    const seen = await shown.count().catch(() => 0);
+    if (seen === 1) return shown;
+    throw new PbError('E_AMBIGUOUS', `${seen || n} elements match ${targetLabel(t)}`, {
+      possibleCause: `this may be because "the" means exactly one and several fit: "a ${t.category ?? 'Element'}" takes the first that fits, "the 2nd …" one by its place, and "every …" each one`,
+    });
+  }
   if (pinId && n > 0 && (findMs > PIN_AFTER_MS || isBigPage(ctx.page))) {
     noteFindsHeld(ctx.page, findMs);
     const pinned = (root as Page).locator(`pb=${JSON.stringify({ pin: pinId })}`);
@@ -5354,9 +5363,14 @@ async function eachOnPage(
         .waitFor({ state: 'attached', timeout: ctx.timeout ?? 5000 })
         .catch(() => {});
     const n = await loc.count();
-    // any: one if there is one, and no failure when there is none.
+    // any: each one there is, or the one at its place (`any 2nd`), and no failure when there is none.
     if (d.quantity === 'any') {
-      if (n) await visit(loc.first());
+      if (d.ordinal !== undefined) {
+        const at = d.ordinal === -1 ? n - 1 : d.ordinal - 1;
+        if (at >= 0 && at < n) await visit(loc.nth(at));
+        return;
+      }
+      if (n) await actOnEach(loc, n, visit, ctx);
       return;
     }
     if (typeof d.quantity === 'number' && n !== d.quantity)

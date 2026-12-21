@@ -19,7 +19,8 @@ function inWindow(snap: Snapshot, n: SNode): boolean {
 
 /** What a person sees of an element, as the frame has it. */
 export function seenOf(snap: Snapshot, n: SNode): Seen {
-  const field = takesTyping(n);
+  // A field holds a value of its own; editable text on a page holds only its text.
+  const field = takesTyping(n) && n.el.getAttribute('contenteditable') === null;
   // The step's read holds every value in full, a secret field's too; the kept frame masks and cuts.
   const value = snap.heldValue(n);
   // A dropdown holds the options chosen, by their words.
@@ -65,9 +66,21 @@ function optionsOf(snap: Snapshot, n: SNode): SNode[] {
   return box ? snap.nodes.filter((o) => o.role === 'option' && snap.ancestors(o).includes(box)) : [];
 }
 
-/** Whether a person types in it: a text field, a combo box that is a text box (a page's own list is chosen from). */
+/** The kinds of input a person does not type in. */
+const NOT_TYPED = /^(checkbox|radio|button|submit|reset|image|file|hidden|range|color)$/;
+
+/**
+ * Whether a person types in it: a page's text field, text area or editable text, or a desktop's
+ * control that takes text (its made-up tag, `pb-…`, with the role of one). A page's own list
+ * (`role="combobox"` on a div) is chosen from.
+ */
 export function takesTyping(n: SNode): boolean {
-  return n.states.includes('editable') || (TAKES_TEXT.has(n.role) && n.tag !== 'select');
+  const el = n.el;
+  if (n.tag === 'input') return !NOT_TYPED.test((el.getAttribute('type') ?? 'text').toLowerCase());
+  if (n.tag === 'textarea') return true;
+  const ce = el.getAttribute('contenteditable');
+  if (ce !== null && ce !== 'false') return true;
+  return n.tag.startsWith('pb-') && TAKES_TEXT.has(n.role);
 }
 
 /** An element's role, states and value (the read's, in full), as the frame has them. */

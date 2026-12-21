@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
+import { gunzipSync } from 'node:zlib';
 import {
   appOpenTimes,
   failureReport,
@@ -63,4 +64,34 @@ test('the demo consumer project passes, through the public package only', async 
     'failure',
   ]);
   assert.ok(s.passed >= 7, `passed ${s.passed}`);
+  // S30: each element action kept the page it acted on in the run record, the page before the
+  // click with what was typed, its own tree without scripts and with what a drawing needs.
+  const kept = keptPages(join(dir, 'playblocks-results'), 'each element action keeps the page it acts on');
+  const typed = kept.find((f) => f.includes('data-pb-value=\\"Ada\\"'));
+  assert.ok(typed, `no kept page holds the typed Ada among ${kept.length}`);
+  assert.doesNotMatch(typed, /<script|onclick=/i);
+  assert.match(typed, /"drawing":/);
 });
+
+/** The kept pages of one test of a run, each as its stored text. */
+function keptPages(res: string, title: string): string[] {
+  for (const l of readdirSync(res).filter((x) => !x.startsWith('.')))
+    for (const d of readdirSync(join(res, l))) {
+      let r: { test?: { title?: string } };
+      try {
+        r = JSON.parse(readFileSync(join(res, l, d, 'record.json'), 'utf8'));
+      } catch {
+        continue;
+      }
+      if (!r.test?.title?.startsWith(title)) continue;
+      return readFileSync(join(res, l, d, 'log.jsonl'), 'utf8')
+        .trim()
+        .split('\n')
+        .map((x) => JSON.parse(x) as { k: string; ref?: string[] })
+        .filter((e) => e.k === 'frame' && e.ref?.[0])
+        .map((e) =>
+          gunzipSync(readFileSync(join(res, l, 'frames', `${e.ref![0].slice(6)}.json.gz`))).toString('utf8'),
+        );
+    }
+  return [];
+}

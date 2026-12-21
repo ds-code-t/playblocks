@@ -35,5 +35,5 @@ test('live state versus the HTML attribute', async ({ page }) => {
   await pb('ensure the "Terms" Checkbox has a "checked" attribute');
   await pb('enter "Paris" into the "City" Textbox');
   await pb('ensure the 1st filled Textbox is "New"');
-  await pb('ensure the empty Textbox is ""');
+  await pb('ensure an empty Textbox is ""');
 });

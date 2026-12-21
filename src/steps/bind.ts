@@ -786,6 +786,9 @@ function describeThing(o: Operand, it?: Description): Description | undefined {
   if (o.position) {
     if (o.position.to) return undefined;
     d.ordinal = o.position.fromEnd ? -o.position.n : o.position.n;
+  } else if (o.article === 'a' && !d.every && d.quantity === undefined && !d.plural) {
+    // `a`: any one, the first that fits; `the` is the one meant, so two that fit are an error.
+    d.ordinal = 1;
   }
   if (o.pick !== undefined) return undefined;
   for (const f of o.filters) {

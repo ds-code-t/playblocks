@@ -529,16 +529,25 @@ async function onDriver(
   /** The element a thing names, or each one it names every one of (each found again before its turn). */
   const each = async (a: StepAction, thing: Target, visit: (n: SNode) => Promise<unknown>) => {
     const q = desc(a, thing);
-    if (!('it' in thing) && thing.every) {
+    const any = !('it' in thing) && thing.quantity === 'any';
+    if (!('it' in thing) && (thing.every || any)) {
       // The set is picked once; each element is found again by its identity before its turn, so a
-      // window that redraws as it goes acts on each original element once.
+      // window that redraws as it goes acts on each original element once. `any` acts on each one
+      // there is, or the one at its place, and on none without failing.
       let first = await h.snap();
-      let nodes = await matchAll(first, q);
-      for (const end = Date.now() + timeout; !nodes.length && Date.now() < end; ) {
+      const pickOf = (all: SNode[]) => {
+        const o = ordinals.get(keyOf(q));
+        if (o === undefined) return all;
+        const n = o === -1 ? all.at(-1) : all[o - 1];
+        return n ? [n] : [];
+      };
+      let nodes = pickOf(await matchAll(first, q));
+      for (const end = Date.now() + timeout; !nodes.length && !any && Date.now() < end; ) {
         await sleep(Math.min(250, end - Date.now()));
         first = await h.snap();
-        nodes = await matchAll(first, q);
+        nodes = pickOf(await matchAll(first, q));
       }
+      if (!nodes.length && any) return;
       if (!nodes.length)
         throw new PbError('E_NOT_FOUND', `nothing matches ${saidOf(q)}`, {
           possibleCause: `none may have appeared within ${timeout} ms (snap shows what is there)`,
