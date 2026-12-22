@@ -121,7 +121,8 @@ export function driverSurface(h: DriverSide, finding: Finding, timeout: number):
         drag(ref, 'by' in to ? { dx: to.by.x, dy: to.by.y, path } : { ref: over, path }),
       );
     },
-    look: async (n) => lookOf(n),
+    // As it is now: an element held says what it was when it was found.
+    look: async (n) => lookOf((await finding.again(n))?.node ?? n),
     // Finding an element revealed it already: scrolled into view, what covered it put away.
     show: async () => {},
     async here() {

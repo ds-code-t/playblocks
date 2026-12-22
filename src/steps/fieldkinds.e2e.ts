@@ -1,9 +1,11 @@
 // Fields that hold a value and no text, worked by the steps: a date and a time by their parts, a
-// slider by its keys, however far a key moves it and whichever way.
+// slider by its keys, however far a key moves it and whichever way. On a page and on a live session alike.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { chromium } from '@playwright/test';
 import { detectBrowsers } from '../config/index.ts';
+import { BrowserDriver } from '../driver-browser/index.ts';
+import { driverHost, runOnDriver } from './ondriver.ts';
 import { runSentence } from './run.ts';
 
 const PAGE = `<label>Due <input id="due" type="date"></label><label>At <input id="at" type="time"></label>
@@ -27,56 +29,63 @@ const PAGE = `<label>Due <input id="due" type="date"></label><label>At <input id
     };
   </script>`;
 
-test('a date, a time and a slider hold what a step gives them', async (t) => {
-  const ch = detectBrowsers()[0];
-  const browser = await chromium.launch({
-    channel: ch && ch.channel !== 'chromium' ? ch.channel : undefined,
+for (const how of ['page', 'session'] as const)
+  test(`a date, a time and a slider hold what a step gives them (${how})`, async (t) => {
+    const ch = detectBrowsers()[0];
+    const browser = await chromium.launch({
+      channel: ch && ch.channel !== 'chromium' ? ch.channel : undefined,
+    });
+    t.after(() => browser.close());
+    const page = await browser.newPage();
+    await page.setContent(PAGE);
+    const host = driverHost(new BrowserDriver(page), process.cwd(), page);
+    const run = (line: string, mode: 'human' | 'full' = 'human') =>
+      how === 'page'
+        ? runSentence(page, line, { timeout: 1500, mode })
+        : runOnDriver(host, line, { timeout: 1500, mode });
+    const value = (id: string) => page.locator(`#${id}`).inputValue();
+    for (const [line, id, held] of [
+      ['enter "2026-12-24" into the "Due" Date Box', 'due', '2026-12-24'],
+      ['enter "13/01/2027" into the "Due" Date Box', 'due', '2027-01-13'],
+      ['paste "2027-01-14" into the "Due" Date Box', 'due', '2027-01-14'],
+      ['set the "Due" Date Box to "2027-01-15"', 'due', '2027-01-15'],
+      ['in the "Due" Date Box, enter "2027-01-16"', 'due', '2027-01-16'],
+      ['clear the "Due" Date Box', 'due', ''],
+      ['enter "9:30 PM" into the "At" Textbox', 'at', '21:30'],
+      ['set the "Volume" Slider to "80"', 'volume', '80'],
+      ['set the "Volume" Slider to "79"', 'volume', '79'],
+      ['set the "Volume" Slider to "0"', 'volume', '0'],
+      ['set the "Fine" Slider to "0.15"', 'fine', '0.15'],
+      ['set the "Far" Slider to "777"', 'far', '777'],
+      ['set the "Fours" Slider to "44"', 'fours', '44'],
+    ]) {
+      await run(line);
+      assert.equal(await value(id), held, line);
+    }
+    // Full access gives the date straight, in the field's own writing too.
+    await run('enter "24/12/2026" into the "Due" Date Box', 'full');
+    assert.equal(await value('due'), '2026-12-24');
+    // A slider whose Up key lowers it.
+    await run('set the "Turned" Slider to "7"');
+    assert.equal(await page.locator('#turned').getAttribute('aria-valuenow'), '7');
+    // A page that writes the field back while it is typed: what it undid is typed again, or the step says so.
+    for (const day of ['2027-03-14', '2026-11-30', '2027-10-02']) {
+      await run(`enter "${day}" into the "Slow" Date Box`);
+      assert.equal(await value('slow'), day);
+    }
+    await assert.rejects(
+      run('enter "2027-03-14" into the "Fixed" Date Box'),
+      /did not take "2027-03-14": its year is 2000/,
+    );
+    // What cannot be is said, and never passes.
+    await assert.rejects(run('enter "soon" into the "Due" Date Box'), /"soon" cannot be read as date/);
+    await assert.rejects(run('set the "Volume" Slider to "loud"'), /"loud" cannot be read as number/);
+    await assert.rejects(
+      run('set the "Fours" Slider to "42"'),
+      /never stands at 42: from 4\d it goes to 4\d/,
+    );
+    await run('set the "Volume" Slider to "100"');
+    await assert.rejects(run('set the "Volume" Slider to "120"'), /stays at 100/);
+    await assert.rejects(run('set the "Stuck" Slider to "5"'), /stays at 3: its keys do not move it/);
+    await assert.rejects(run('set the "Off" Slider to "60"'), /it is disabled now/);
   });
-  t.after(() => browser.close());
-  const page = await browser.newPage();
-  await page.setContent(PAGE);
-  const run = (line: string, mode: 'human' | 'full' = 'human') =>
-    runSentence(page, line, { timeout: 1500, mode });
-  const value = (id: string) => page.locator(`#${id}`).inputValue();
-  for (const [line, id, held] of [
-    ['enter "2026-12-24" into the "Due" Date Box', 'due', '2026-12-24'],
-    ['enter "13/01/2027" into the "Due" Date Box', 'due', '2027-01-13'],
-    ['paste "2027-01-14" into the "Due" Date Box', 'due', '2027-01-14'],
-    ['set the "Due" Date Box to "2027-01-15"', 'due', '2027-01-15'],
-    ['in the "Due" Date Box, enter "2027-01-16"', 'due', '2027-01-16'],
-    ['clear the "Due" Date Box', 'due', ''],
-    ['enter "9:30 PM" into the "At" Textbox', 'at', '21:30'],
-    ['set the "Volume" Slider to "80"', 'volume', '80'],
-    ['set the "Volume" Slider to "79"', 'volume', '79'],
-    ['set the "Volume" Slider to "0"', 'volume', '0'],
-    ['set the "Fine" Slider to "0.15"', 'fine', '0.15'],
-    ['set the "Far" Slider to "777"', 'far', '777'],
-    ['set the "Fours" Slider to "44"', 'fours', '44'],
-  ]) {
-    await run(line);
-    assert.equal(await value(id), held, line);
-  }
-  // Full access gives the date straight, in the field's own writing too.
-  await run('enter "24/12/2026" into the "Due" Date Box', 'full');
-  assert.equal(await value('due'), '2026-12-24');
-  // A slider whose Up key lowers it.
-  await run('set the "Turned" Slider to "7"');
-  assert.equal(await page.locator('#turned').getAttribute('aria-valuenow'), '7');
-  // A page that writes the field back while it is typed: what it undid is typed again, or the step says so.
-  for (const day of ['2027-03-14', '2026-11-30', '2027-10-02']) {
-    await run(`enter "${day}" into the "Slow" Date Box`);
-    assert.equal(await value('slow'), day);
-  }
-  await assert.rejects(
-    run('enter "2027-03-14" into the "Fixed" Date Box'),
-    /did not take "2027-03-14": its year is 2000/,
-  );
-  // What cannot be is said, and never passes.
-  await assert.rejects(run('enter "soon" into the "Due" Date Box'), /"soon" cannot be read as date/);
-  await assert.rejects(run('set the "Volume" Slider to "loud"'), /"loud" cannot be read as number/);
-  await assert.rejects(run('set the "Fours" Slider to "42"'), /never stands at 42: from 4\d it goes to 4\d/);
-  await run('set the "Volume" Slider to "100"');
-  await assert.rejects(run('set the "Volume" Slider to "120"'), /stays at 100/);
-  await assert.rejects(run('set the "Stuck" Slider to "5"'), /stays at 3: its keys do not move it/);
-  await assert.rejects(run('set the "Off" Slider to "60"'), /it is disabled now/);
-});

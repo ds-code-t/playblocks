@@ -79,7 +79,7 @@ async function slideTo(hit: unknown, want: number, k: DoKit): Promise<void> {
     const [from, more] = [now, want > now];
     for (let i = 0; i < times; i++) await k.surface.input(undefined, { keys: more ? up : down });
     now = await read();
-    // A page of a script's own may move it a moment after the key.
+    // A page of a script's own, or an app, may move it a moment after the key.
     for (const end = Date.now() + ANSWERS; now === from && Date.now() < end; now = await read())
       await sleep(25);
     return more ? now - from : from - now;
