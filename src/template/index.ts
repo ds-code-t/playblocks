@@ -71,6 +71,8 @@ export {
   begins,
   fieldsHold,
   halfTyped,
+  maskName,
+  maskSaid,
   maskTyping,
   repeated,
   secretTyped,

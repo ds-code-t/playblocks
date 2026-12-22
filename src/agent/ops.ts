@@ -65,7 +65,7 @@ import {
   withCallProfile,
 } from './sessions.ts';
 import { checkSettings, FROM_OUTSIDE, runReachOf, type SettingsPatch } from '../settings/index.ts';
-import { told, toldValue } from './told.ts';
+import { told, toldAnswer, toldValue } from './told.ts';
 
 // Every call of an agent or the Workbench runs at the level in force for agents (level.agents).
 gateLevels((ctx) => (ctx.surface === 'library' ? undefined : runReachOf('agents', ctx.cwd)));
@@ -1076,7 +1076,7 @@ const cdp = defineOp({
       };
     });
     try {
-      return await Promise.race([sendCdp(s, i.method, i.params), ended]);
+      return toldAnswer(await Promise.race([sendCdp(s, i.method, i.params), ended]));
     } finally {
       off();
     }

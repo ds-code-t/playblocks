@@ -173,7 +173,26 @@ export function holdsValue(said: string, m: Masked): boolean {
   return pattern(inTurn(letters, false), anyCase ? 'gi' : 'g').test(text);
 }
 
-/** A text with a value's letters masked from its first on, wherever at least so many of them stand. */
+/**
+ * Whether letters that begin like a secret are in a word PlayBlocks writes itself: outside quotes, where
+ * a page's words stand in what it says, and in a longer word that goes on another way (`action`, where a
+ * secret begins `act`). Such a word tells nothing of the secret.
+ */
+function inOwnWord(text: string): (at: number, end: number) => boolean {
+  let quoted: { at: number; end: number }[] | undefined;
+  const isLetter = (c: string | undefined) => c !== undefined && /\p{L}/u.test(c);
+  return (at, end) => {
+    if (!/^\p{L}+$/u.test(text.slice(at, end)) || !(isLetter(text[at - 1]) || isLetter(text[end])))
+      return false;
+    quoted ??= [...text.matchAll(/"(?:[^"\\]|\\.)*"/g)].map((m) => ({
+      at: m.index,
+      end: m.index + m[0].length,
+    }));
+    return !quoted.some((q) => at > q.at && at < q.end);
+  };
+}
+
+/** A text with a value's letters masked from its first on, wherever at least so many of them stand and are not left (`leaves`). */
 function maskFrom(
   text: string,
   letters: string[],
@@ -181,6 +200,7 @@ function maskFrom(
   anyCase: boolean,
   as: string,
   shown: string | null,
+  leaves?: (at: number, end: number) => boolean,
 ): string {
   const head = letters.slice(0, Math.min(least, IN_ONE));
   const flags = anyCase ? 'gi' : 'g';
@@ -190,7 +210,7 @@ function maskFrom(
   let from = 0;
   for (let m = start.exec(text); m; m = start.exec(text)) {
     const got = run(text, letters, m.index, anyCase ? 'yi' : 'y');
-    if (got.many < least) {
+    if (got.many < least || leaves?.(m.index, got.end)) {
       start.lastIndex = m.index + 1;
       continue;
     }
@@ -233,19 +253,29 @@ export interface Begun extends Masked {
   least: number;
 }
 
-/** A text with each beginning of a secret masked, as many of its letters as stand there. */
-export function maskBegun(text: string, { value, anyCase, least }: Begun, shown = bare(text)): string {
+/** A text with each beginning of a secret masked, as many of its letters as stand there; `own`: PlayBlocks wrote it, and its own words stay. */
+export function maskBegun(
+  text: string,
+  { value, anyCase, least }: Begun,
+  shown = bare(text),
+  own = false,
+): string {
   const letters = lettersOf(value);
   if (letters.length <= least) return text;
-  return maskFrom(text, letters, least, anyCase, MASK, shown);
+  return maskFrom(text, letters, least, anyCase, MASK, shown, own ? inOwnWord(text) : undefined);
 }
 
 /** A text with every value masked in it, the longest first, and every beginning of those that a page repeats. */
-export function maskAll(text: string, whole: readonly Masked[], begun: readonly Begun[]): string {
+export function maskAll(
+  text: string,
+  whole: readonly Masked[],
+  begun: readonly Begun[],
+  own = false,
+): string {
   if (!whole.length && !begun.length) return text;
   const shown = bare(text);
   let out = text;
   for (const m of whole) out = maskWhole(out, m, MASK, shown);
-  for (const m of begun) out = maskBegun(out, m, shown);
+  for (const m of begun) out = maskBegun(out, m, shown, own);
   return out;
 }

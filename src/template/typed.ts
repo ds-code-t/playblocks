@@ -15,8 +15,8 @@
 // of four (a licence key, a voucher, an IBAN), cut short. What that field holds is the secret all the
 // same, so the text it was made into is masked by value too, there and wherever else it stands.
 import { getTestScope } from '../data/index.ts';
-import { holdsValue, type Masked, maskAll } from './masking.ts';
-import { maskAs, maskBeginnings, maskedValues } from './resolve.ts';
+import { type Begun, holdsValue, type Masked, maskAll } from './masking.ts';
+import { maskAs, maskBeginnings, maskedBeginnings, maskedValues } from './resolve.ts';
 
 /** A page still answers the last key this long after it, when it asked nothing (ms). */
 const TAIL_MS = 300;
@@ -176,14 +176,27 @@ export function secretTyped(): boolean {
  * still tell of it (`secretTyped`): for what is told at once and has to be read, where a row that may
  * tell can be left out (`withoutTyped`).
  */
-export function maskTyping(text: string): string {
-  if (!secretTyped()) return text;
-  const begun = [...typing].map((t) => {
-    const value = t.text.slice(t.from);
-    return { value, anyCase: false, least: Math.max(3, (followed.get(value)?.own ?? 0) + 1) };
-  });
-  return maskAll(text, [], begun);
-}
+export const maskTyping = (text: string): string => maskAll(text, [], typedNow());
+
+/** How each secret begins that a page may still tell of, from so many of its letters on. */
+const typedNow = (): Begun[] =>
+  !secretTyped()
+    ? []
+    : [...typing].map((t) => {
+        const value = t.text.slice(t.from);
+        return { value, anyCase: false, least: Math.max(3, (followed.get(value)?.own ?? 0) + 1) };
+      });
+
+/**
+ * A text that PlayBlocks writes round a page's words, as it may be told: every known secret masked, and
+ * how one begins that a page repeats or may still tell of; PlayBlocks' own words that only begin like it
+ * (`action`, where `act…` is typed) stay to be read.
+ */
+export const maskSaid = (text: string): string =>
+  maskAll(text, maskedValues(), [...maskedBeginnings(), ...typedNow()], true);
+
+/** A name PlayBlocks gives in a reply: no secret whole, and nothing of how one begins, which is chance there. */
+export const maskName = (text: string): string => maskAll(text, maskedValues(), []);
 
 /**
  * What tells how a secret begins whose letters go in now: a picture taken meanwhile shows the field

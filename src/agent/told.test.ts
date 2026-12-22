@@ -8,10 +8,10 @@ import type { Driver } from '../driver/index.ts';
 import { decodePng, encodePng } from '../select/index.ts';
 import { loadSnapshot, outlineLines, type SnapshotFile } from '../snapshot/index.ts';
 import { toldPage } from '../steps/index.ts';
-import { addSecret } from '../template/index.ts';
+import { addSecret, typed } from '../template/index.ts';
 import { heapWords } from './livepage.ts';
 import { SessionManager } from './sessions.ts';
-import { told } from './told.ts';
+import { told, toldAnswer, toldValue } from './told.ts';
 
 test('a reply holds no known secret, in a text, a list, a map or the name of an entry; its pointers stay', () => {
   addSecret('4821');
@@ -34,6 +34,42 @@ test('a reply holds no known secret, in a text, a list, a map or the name of an 
       at,
     },
   );
+});
+
+test("while a page may still tell how a secret begins, PlayBlocks' own words that begin like it are left to be read, and a page's are not", async () => {
+  const act = 'actZq9kk2S';
+  addSecret(act);
+  const reply = {
+    action: 'type',
+    lines: [
+      'page: Contact act, acted on n2 [46,80,185,21]',
+      '+ new n14 text "You typed actZ, an action" since last step',
+      'http://x.test/actions?q=actZq&then=Actual',
+      '<b>act</b>Zq is redacted',
+    ],
+    url: 'actZq9kk2S',
+  };
+  await typed(act, async () => {
+    assert.deepEqual(told(reply), {
+      action: 'type',
+      lines: [
+        // A word that says no more than how it begins may be the page's telling.
+        'page: Contact ******, acted on n2 [46,80,185,21]',
+        '+ new n14 text "You typed ******, an ******ion" since last step',
+        'http://x.test/actions?q=******&then=Actual',
+        '<b>******</b> is redacted',
+      ],
+      url: '******',
+    });
+    // In what a script or DevTools read, every name and text may be the page's.
+    assert.deepEqual(toldValue({ action: 'an action' }), { '******ion': 'an ******ion' });
+    assert.deepEqual(toldAnswer({ action: 'an action', act: 1 }), { action: 'an ******ion', '******': 1 });
+  });
+  addSecret('ageZq9kk2S');
+  await typed('ageZq9kk2S', async () => {
+    assert.equal(told('page: Ages, acted on n2'), 'page: Ages, acted on n2');
+    assert.equal(told('page: for ageZ'), 'page: for ******');
+  });
 });
 
 test('a heap snapshot loses a secret in its texts, wherever its pieces are cut, and keeps its numbers', () => {
