@@ -255,3 +255,47 @@ test('the read holds the text as drawn and every value in full; the kept frame m
   const again = new Snapshot(JSON.parse(JSON.stringify(file)));
   assert.equal(again.heldValue(again.node(pw.ref)), '******');
 });
+
+test('text that wraps reads as it is written: no space inside a word, a date or a code', async (t) => {
+  const browser = await launch();
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  // Each is narrower than its words. What the page's own `innerText` gives is what a person reads.
+  const cases: Record<string, string> = {
+    words: 'one two three four',
+    date: '2026-12-10',
+    code: 'R-1042-77-ABCD-9',
+    link: 'see <a href="#">https://a.example/path/to-it?x=1</a> now',
+    anywhere: '<span style="overflow-wrap:anywhere">Supercalifragilistic</span>',
+    marked: 'super<wbr>cali<wbr>fragil',
+    parts: '<span>2026-</span><span>12-10</span>',
+    bold: 'Hello <b>big</b> <i>wide</i> world',
+    hidden: '2026-<span style="display:none">zzz</span>12-10',
+    breaks: '<b>one</b><br><b>two</b>',
+    blocks: 'one<div></div>two<div>three</div>',
+    button: '<button style="width:58px">Save-and-close</button>',
+    // A letter drawn as two, a first letter drawn apart, and text that is drawn from the right.
+    capitals: '<span style="text-transform:uppercase">stra&szlig;e-stra&szlig;e &szlig; x</span>',
+    letter: '<style>#letter::first-letter { font-size: 30px }</style>Hello there',
+    right: '<div dir="rtl">אבג abc דהו 123 זחט</div>',
+  };
+  await page.setContent(
+    `<style>.narrow { width: 60px; font: 16px monospace; margin: 4px }</style>${Object.entries(cases)
+      .map(([id, html]) => `<div class="narrow" id="${id}">${html}</div>`)
+      .join('')}
+    <div class="narrow" id="picture">longer<svg width="20" height="10"></svg>text</div>`,
+  );
+  const file = await new BrowserDriver(page).snapshot();
+  const snap = new Snapshot(file);
+  const textOf = (id: string) => {
+    const ref = new RegExp(`<div data-pb-id="([^"]+)"[^>]*\\bid="${id}"`).exec(file.html)?.[1];
+    assert.ok(ref, id);
+    return snap.node(ref).text;
+  };
+  for (const id of Object.keys(cases)) {
+    const drawn = await page.locator(`#${id}`).evaluate((e) => (e as HTMLElement).innerText.trim());
+    assert.equal(textOf(id), drawn, id);
+  }
+  // A picture between two words parts them.
+  assert.equal(textOf('picture'), 'longer\ntext');
+});

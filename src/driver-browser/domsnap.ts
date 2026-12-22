@@ -230,9 +230,14 @@ interface Box {
 const within = (b: Box, x: number, y: number): boolean =>
   x >= b.x && y >= b.y && x < b.x + b.w && y < b.y + b.h;
 
+/** How many blanks a text ends with, of those a line drops at its end. */
+const blanksAfter = (s: string): number => s.length - s.replace(/[ \t\n\r\f]+$/, '').length;
+
 /** One run of drawn text: a piece of a text node on one line. */
 interface Run extends Box {
   t: string;
+  /** Where the piece starts in the node's layout text. */
+  at: number;
 }
 
 /** One node of the reply, with what the serializer needs, linked across documents. */
@@ -600,22 +605,42 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
       if (t !== undefined && t >= 0 && S[t]) n.ltext = (n.ltext ?? '') + S[t];
     });
     // Each text's runs as drawn: the layout text (the page's case) cut where each line's run is.
+    // Chrome lists them as they stand on the line, which is not how right-to-left text reads.
     const T = d.textBoxes;
+    const boxes = new Map<number, number[]>();
     T?.layoutIndex.forEach((li, k) => {
-      const n = list[L.nodeIndex[li]];
-      const t = L.text?.[li];
-      if (!n || t === undefined || t < 0) return;
-      const b = T.bounds[k];
-      const run = S[t]?.substr(T.start[k], T.length[k]) ?? '';
-      if (run)
-        (n.runs ??= []).push({
-          t: run,
-          x: b[0] / scale - sx,
-          y: b[1] / scale - sy,
-          w: b[2] / scale,
-          h: b[3] / scale,
-        });
+      const at = boxes.get(li);
+      if (at) at.push(k);
+      else boxes.set(li, [k]);
     });
+    for (const [li, ks] of boxes) {
+      const n = list[L.nodeIndex[li]];
+      const text = S[L.text?.[li] ?? -1];
+      if (!T || !n || !text) continue;
+      ks.sort((x, y) => T.start[x] - T.start[y]);
+      // A run starts at its place in the page's text and is as long as what it draws, and the two
+      // differ where a letter is drawn as two (`ß` in capitals). So each is cut where the one before
+      // ends, past the blanks that fell away between them. A first letter drawn apart is not in it.
+      const own = n.value ? n.value.slice(Math.max(0, n.value.length - text.length)) : text;
+      let at = T.start[ks[0]];
+      ks.forEach((k, i) => {
+        const next = ks[i + 1];
+        const run = text.substr(at, T.length[k]);
+        const b = T.bounds[k];
+        if (run)
+          (n.runs ??= []).push({
+            t: run,
+            at,
+            x: b[0] / scale - sx,
+            y: b[1] / scale - sy,
+            w: b[2] / scale,
+            h: b[3] / scale,
+          });
+        if (next !== undefined)
+          at +=
+            run.length + Math.max(0, blanksAfter(own.slice(T.start[k], T.start[next])) - blanksAfter(run));
+      });
+    }
     docs.push(list);
   });
 
@@ -790,15 +815,18 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
     const v = n.parent?.style?.visibility;
     return v === 'hidden' || v === 'collapse' ? [] : (n.runs ?? []);
   };
-  const runsMemo = new Map<Nd, { run: Run; node: Nd }[]>();
-  /** Every drawn run inside an element, in the order of its tree: its own document only, no pseudo content. */
-  const runsIn = (n: Nd): { run: Run; node: Nd }[] => {
+  /** `join`: what stands between a run and the one before it, the same in every element that holds both. */
+  type Drawn = { run: Run; node: Nd; join?: string };
+  const runsMemo = new Map<Nd, Drawn[]>();
+  /** Every drawn run inside an element, in the order of its tree: its own document only, no content the page's style adds. */
+  const runsIn = (n: Nd): Drawn[] => {
     let got = runsMemo.get(n);
     if (got) return got;
     got = [];
     for (const k of n.kids) {
-      if (k.pseudo) continue;
-      if (k.type === 3) for (const run of runsOf(k)) got.push({ run, node: k });
+      const letter = k.pseudoKind === 'first-letter';
+      if (k.pseudo && !letter) continue;
+      if (k.type === 3 || letter) for (const run of runsOf(k)) got.push({ run, node: k });
       else if (k.type === 1 || k.type === 11) {
         if (k.type === 1 && SKIP.has(k.name)) continue;
         for (const r of runsIn(k)) got.push(r);
@@ -808,23 +836,50 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
     return got;
   };
   /**
-   * The text a person reads in an element, as drawn: the runs in order, a line that starts lower
-   * begins a new line, runs on one line with a gap between them are spaced, and runs that touch are
-   * joined. A run that wraps within one text node keeps the space it wrapped at.
+   * What the page's text holds between two runs when both are in one flow of text, so a lower one is
+   * the same line wrapped: a space where one fell away at the break, nothing where a word or a code
+   * wraps inside itself. Undefined when a line break, a box of its own or a picture parts them.
    */
+  const wrapped = (a: Drawn, b: Drawn): string | undefined => {
+    const end = a.run.at + a.run.t.length;
+    if (a.node === b.node) return b.run.at > end ? ' ' : '';
+    const above = new Set<Nd>();
+    for (let p = b.node.parent; p; p = p.parent) above.add(p);
+    let p = a.node.parent;
+    for (; p && !above.has(p); p = p.parent) if (p.style && p.style.display !== 'inline') return undefined;
+    if (!p || /flex|grid/.test(p.style?.display ?? '')) return undefined;
+    let fell = b.run.at > 0 || end < (a.node.ltext?.length ?? 0);
+    for (let i = a.node.i + 1; i < b.node.i; i++) {
+      const m = docs[a.node.doc][i];
+      if (m.type === 3) fell ||= !!m.ltext;
+      else if (
+        m.box &&
+        (m.name === 'BR' || m.pseudo || m.style?.display !== 'inline' || (m.box.w > 0 && !runsIn(m).length))
+      )
+        return undefined;
+    }
+    return fell ? ' ' : '';
+  };
+  /**
+   * The text a person reads in an element, as drawn: the runs in order. Text that wraps reads as it
+   * is written (`wrapped`), any other run that starts lower begins a new line, runs on one line with a
+   * gap between them are spaced, and runs that touch are joined.
+   */
+  const joinOf = (a: Drawn, b: Drawn): string => {
+    const spaced = /\s$/.test(a.run.t) || /^\s/.test(b.run.t);
+    const below = b.run.y >= a.run.y + a.run.h * 0.5;
+    const text = a.node === b.node || below ? wrapped(a, b) : undefined;
+    if (text !== undefined) return spaced ? '' : text;
+    if (below) return '\n';
+    return !spaced && b.run.x - (a.run.x + a.run.w) > 1 ? ' ' : '';
+  };
   const drawnText = (n: Nd): string => {
     const runs = runsIn(n);
     if (!runs.length) return '';
     let out = runs[0].run.t;
     for (let i = 1; i < runs.length; i++) {
-      const a = runs[i - 1];
-      const b = runs[i];
-      const spaced = /\s$/.test(a.run.t) || /^\s/.test(b.run.t);
-      const below = b.run.y >= a.run.y + a.run.h * 0.5;
-      if (a.node === b.node) out += spaced ? '' : ' ';
-      else if (below) out += '\n';
-      else if (!spaced && b.run.x - (a.run.x + a.run.w) > 1) out += ' ';
-      out += b.run.t;
+      runs[i].join ??= joinOf(runs[i - 1], runs[i]);
+      out += runs[i].join + runs[i].run.t;
     }
     return out
       .split('\n')
