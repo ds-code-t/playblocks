@@ -7,6 +7,7 @@
 import type { Page } from '@playwright/test';
 import { kept } from '../driver-browser/index.ts';
 import { recordEvent } from '../records/index.ts';
+import { later } from '../registry/index.ts';
 
 type Reach = 'page' | 'window' | 'screen';
 
@@ -18,13 +19,13 @@ async function platformGrabber(): Promise<Grabber | null> {
   if (grabber !== undefined) return grabber;
   try {
     if (process.platform === 'win32') {
-      const { defaultBackend } = await import('../driver-windows/index.ts');
+      const { defaultBackend } = await later(() => import('../driver-windows/index.ts'));
       grabber = defaultBackend() as unknown as Grabber;
     } else if (process.platform === 'darwin') {
-      const { jxaBackend } = await import('../driver-mac/index.ts');
+      const { jxaBackend } = await later(() => import('../driver-mac/index.ts'));
       grabber = jxaBackend() as unknown as Grabber;
     } else if (process.platform === 'linux' && process.env.DISPLAY) {
-      const { atspiBackend } = await import('../driver-linux/index.ts');
+      const { atspiBackend } = await later(() => import('../driver-linux/index.ts'));
       grabber = atspiBackend() as unknown as Grabber;
     } else grabber = null;
   } catch {
@@ -50,7 +51,7 @@ async function reachRect(page: Page, reach: Reach): Promise<[number, number, num
       return undefined;
     }
   }
-  const { hostFacts } = await import('../remote/index.ts');
+  const { hostFacts } = await later(() => import('../remote/index.ts'));
   const screens = (await hostFacts()).screens;
   if (!screens.length) return undefined;
   const x0 = Math.min(...screens.map((s) => s.x));

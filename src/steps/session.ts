@@ -38,7 +38,7 @@ import {
   withTab,
 } from './focus.ts';
 import { chainTo, profileFiles, profileFolders } from './profilefiles.ts';
-import { PbError } from '../registry/index.ts';
+import { later, PbError } from '../registry/index.ts';
 import { KIND_FOLDERS, treeValue } from '../data/index.ts';
 import { actorKey, registerActorName, unknownUser } from './grammar.ts';
 import type { RefusedType } from './tags.ts';
@@ -119,10 +119,9 @@ export async function loadActorFiles(root: string): Promise<void> {
   const sig = `${found[0]}:${statSync(found[0]).mtimeMs}`;
   if (loadedFrom === root && sig === loadedSig) return;
   const text = readFileSync(found[0], 'utf8');
-  const all = (found[0].endsWith('.json') ? JSON.parse(text) : (await import('yaml')).parse(text)) as Record<
-    string,
-    ActorDef
-  >;
+  const all = (
+    found[0].endsWith('.json') ? JSON.parse(text) : (await later(() => import('yaml'))).parse(text)
+  ) as Record<string, ActorDef>;
   for (const [key, def] of Object.entries(all ?? {})) defineActor(key, def ?? {});
   loadedFrom = root;
   loadedSig = sig;
@@ -777,10 +776,10 @@ async function defineValueTypesFrom(
   profile?: string,
 ): Promise<void> {
   if (valueTypes === undefined) return;
-  const { defineValueType, withProfiles, wrongExamples } = await import('../lexicon/index.ts');
+  const { defineValueType, withProfiles, wrongExamples } = await later(() => import('../lexicon/index.ts'));
   // One name, one meaning: a value type spelt like a word of another kind (a verb, a state …) in
   // the grammar in force is refused, and nothing runs until it is renamed.
-  const { stepDefinitions, stepEngine } = await import('./core.ts');
+  const { stepDefinitions, stepEngine } = await later(() => import('./core.ts'));
   const chain = profile && profile !== 'default' ? chainTo(root, profile) : undefined;
   const engine = chain ? stepEngine(root, chain) : stepEngine(root);
   const define = (name: string, d: unknown) => {
@@ -847,7 +846,7 @@ export async function loadSelectorFiles(root: string): Promise<void> {
  * type that loads is there, and those refused are given back, each with its reason.
  */
 export async function loadTypes(root: string): Promise<RefusedType[]> {
-  const { catalog, entryValue } = await import('../data/index.ts');
+  const { catalog, entryValue } = await later(() => import('../data/index.ts'));
   // The catalog rescans on its own schedule; reload only when the selector files changed.
   const files = [...catalog(root).values()].filter((e) => e.kind === 'selectors');
   // A profile's own value types (profiles/<name>/valuetypes.selectors.yaml): the catalog leaves
@@ -859,16 +858,16 @@ export async function loadTypes(root: string): Promise<RefusedType[]> {
     .join('|');
   if (selectorsFrom === root && sig === selectorsSig) return [];
   const refused: RefusedType[] = [];
-  const { registerSelector } = await import('../select/index.ts');
-  const { registerCategory, unregisterCategory } = await import('../element-types/index.ts');
+  const { registerSelector } = await later(() => import('../select/index.ts'));
+  const { registerCategory, unregisterCategory } = await later(() => import('../element-types/index.ts'));
   // A category removed from a file (reset to its defaults) must not linger.
   for (const n of fileCategories) unregisterCategory(n);
   fileCategories.clear();
   // Overrides for bad trees: `overrides:` in any selectors file, laid on every snapshot.
-  const { setOverrides } = await import('../snapshot/index.ts');
+  const { setOverrides } = await later(() => import('../snapshot/index.ts'));
   const overrides: import('../snapshot/index.ts').Override[] = [];
   for (const { file, profile } of profileTypes) {
-    const v = ((await import('yaml')).default.parse(readFileSync(file, 'utf8')) ?? {}) as Record<
+    const v = ((await later(() => import('yaml'))).default.parse(readFileSync(file, 'utf8')) ?? {}) as Record<
       string,
       unknown
     >;
@@ -905,7 +904,9 @@ export async function loadTypes(root: string): Promise<RefusedType[]> {
     // reference that replaces them.
     const take = async (name: string, q: unknown) => {
       // What a type name may hold, for names a project writes.
-      const { builtinCategory, checkTypeName, lacksRule } = await import('../element-types/index.ts');
+      const { builtinCategory, checkTypeName, lacksRule } = await later(() =>
+        later(() => import('../element-types/index.ts')),
+      );
       try {
         if (!builtinCategory(name)) checkTypeName(name);
       } catch (err) {
@@ -927,10 +928,10 @@ export async function loadTypes(root: string): Promise<RefusedType[]> {
           },
         );
       // Its parts are parts of a type, and its tags, states and mouse path (and its variants') words in force.
-      const { checkType } = await import('./tags.ts');
+      const { checkType } = await later(() => import('./tags.ts'));
       checkType(name, def, e.file, root);
       // Every part with choices takes one of them (the type parts in force: where, mousePath, waitFor …).
-      const { typePartsHere } = await import('./core.ts');
+      const { typePartsHere } = await later(() => import('./core.ts'));
       for (const p of typePartsHere(root))
         if (p.kind === 'choice' && p.on !== 'variant' && p.values) {
           const v = (def as Record<string, unknown>)[p.key];
@@ -950,6 +951,6 @@ export async function loadTypes(root: string): Promise<RefusedType[]> {
   selectorsFrom = root;
   // One refused is asked again: what it was refused for may stand in another file (a tag, a state).
   selectorsSig = refused.length ? '' : sig;
-  (await import('./core.ts')).typesReadOf(root);
+  (await later(() => import('./core.ts'))).typesReadOf(root);
   return refused;
 }

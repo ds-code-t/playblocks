@@ -2,18 +2,18 @@
 // MongoDB. Each driver is an optional package the project installs itself; it is loaded only
 // when a call uses that database. SQL keeps PlayBlocks' bound parameters ({{...}} becomes ?),
 // rewritten into each driver's placeholder style.
-import { PbError } from '../registry/index.ts';
+import { later, PbError } from '../registry/index.ts';
 import { registerAdapter } from './adapters.ts';
 import type { Adapter, CallRequest } from './types.ts';
 
 const READ_SQL = /^\s*(select|with|show|explain|values|describe|desc)\b/i;
 
 type Loader = (name: string) => Promise<unknown>;
-let load: Loader = (name) => import(name);
+let load: Loader = (name) => later(() => import(name));
 
 /** Replace how drivers are loaded (tests use fake drivers). */
 export function setDriverLoader(fn: Loader | undefined): void {
-  load = fn ?? ((name) => import(name));
+  load = fn ?? ((name) => later(() => import(name)));
 }
 
 async function driver<T>(name: string, db: string): Promise<T> {

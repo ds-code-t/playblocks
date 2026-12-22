@@ -18,6 +18,7 @@ import { keptReport } from './maskshot.ts';
 import { pauseTrace, resumeTrace } from './recording.ts';
 import { AUDIT_CATEGORIES, type AuditSetting, ownSettings } from '../settings/index.ts';
 import { kept } from '../driver-browser/index.ts';
+import { later } from '../registry/index.ts';
 
 type Cat = (typeof AUDIT_CATEGORIES)[number];
 // Lighthouse's timespans measure only these; accessibility and SEO need the snapshot at the end.
@@ -119,8 +120,8 @@ async function connect(ti: TestInfo, t: TestAudits, page: Page): Promise<LhFlow>
   const port = cdpPort();
   if (!port) throw new Error("no debugging port for this worker's browser (Workbench runs give one)");
   const [{ default: puppeteer }, { startFlow }] = await Promise.all([
-    import('puppeteer-core'),
-    import('lighthouse'),
+    later(() => import('puppeteer-core')),
+    later(() => import('lighthouse')),
   ]);
   // The test's own tab: Playwright and Puppeteer each ask Chrome for its target id.
   const pw = await kept(page, 'an audit');

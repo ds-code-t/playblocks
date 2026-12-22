@@ -21,7 +21,7 @@ import type { TestInfo } from '@playwright/test';
 import { currentTestInfo as currentInfo } from '../data/index.ts';
 import type { Driver } from '../driver/index.ts';
 import { recordEvent } from '../records/index.ts';
-import { PbError } from '../registry/index.ts';
+import { later, PbError } from '../registry/index.ts';
 import { applyOverrides, type SNode, Snapshot } from '../snapshot/index.ts';
 import { maskText } from '../template/index.ts';
 import type { AppRef } from './grammar.ts';
@@ -122,7 +122,7 @@ async function makeDriverOn(t0: DesktopTarget): Promise<Driver & { pid?: number 
     } catch {}
     return remoteDesktopDriver(rc, t0, env, currentInfo());
   }
-  const { WindowsDriver, defaultBackend } = await import('../driver-windows/index.ts');
+  const { WindowsDriver, defaultBackend } = await later(() => import('../driver-windows/index.ts'));
   if (process.env.PLAYBLOCKS_UIA_FIXTURE) return new WindowsDriver(defaultBackend(), t0).attach();
   // The embedded web graft: a launched Electron, WebView2 or Chromium app opens a DevTools
   // port for its own pages, noted in the record. Not on a Mac yet (its helper launches with open).
@@ -149,11 +149,11 @@ async function makeDriverOn(t0: DesktopTarget): Promise<Driver & { pid?: number 
   // One desktop driver; the backend is the platform's accessibility API.
   if (process.platform === 'win32') return graft(await new WindowsDriver(defaultBackend(), t).attach());
   if (process.platform === 'darwin') {
-    const { jxaBackend } = await import('../driver-mac/index.ts');
+    const { jxaBackend } = await later(() => import('../driver-mac/index.ts'));
     return new WindowsDriver(jxaBackend(), t).attach();
   }
   if (process.platform === 'linux') {
-    const { atspiBackend } = await import('../driver-linux/index.ts');
+    const { atspiBackend } = await later(() => import('../driver-linux/index.ts'));
     return graft(await new WindowsDriver(atspiBackend(), t).attach());
   }
   throw new PbError('E_UNSUPPORTED', `desktop apps do not run on ${process.platform}`);
@@ -279,7 +279,7 @@ async function noteDesktopChanges(
   recordEvent({ type: 'delta', tab, changes: changes.slice(0, 200) });
   const shown = changes.find((c) => c.kind === 'appear' && NOTABLE_DESKTOP.has(c.role));
   if (shown) {
-    const { attachPicture } = await import('./run.ts');
+    const { attachPicture } = await later(() => import('./run.ts'));
     const was = ofWindow(now);
     const png = keptWindow(await driver.screenshot(), now);
     await attachPicture(() => `appeared: ${shown.role} ${maskText(shown.name)}`.slice(0, 160), png, was);

@@ -1,4 +1,4 @@
-import { PbError } from '../registry/index.ts';
+import { later, PbError } from '../registry/index.ts';
 import type { Adapter, AdapterOptions, CallRequest } from './types.ts';
 import { parseXml } from './xml.ts';
 
@@ -54,8 +54,8 @@ async function networkForCall(): Promise<CallNetwork | undefined> {
   if (net?.caFile && !trusted.has(net.caFile)) {
     trusted.add(net.caFile);
     try {
-      const tls = await import('node:tls');
-      const { readFileSync } = await import('node:fs');
+      const tls = await later(() => import('node:tls'));
+      const { readFileSync } = await later(() => import('node:fs'));
       const pems =
         readFileSync(net.caFile, 'utf8').match(
           /-----BEGIN CERTIFICATE-----[\s\S]+?-----END CERTIFICATE-----/g,
@@ -76,7 +76,7 @@ async function httpSend(
   opts: AdapterOptions,
   parse: (text: string, type: string) => unknown,
 ) {
-  const { request } = await import('@playwright/test');
+  const { request } = await later(() => import('@playwright/test'));
   const net = opts.request ? undefined : await networkForCall();
   const proxy = net?.proxyFor && req.endpoint ? net.proxyFor(req.endpoint) : net?.proxy;
   const ctx = opts.request ?? (await request.newContext(proxy ? { proxy } : undefined));
@@ -177,7 +177,7 @@ const sqliteAdapter: Adapter = {
       const file = req.endpoint ?? ':memory:';
       let db = dbs.get(file);
       if (!db) {
-        const { DatabaseSync } = await import('node:sqlite');
+        const { DatabaseSync } = await later(() => import('node:sqlite'));
         db = new DatabaseSync(file) as unknown as Db;
         dbs.set(file, db);
       }

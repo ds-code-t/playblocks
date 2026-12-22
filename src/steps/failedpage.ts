@@ -10,6 +10,7 @@ import { saidBy } from '../records/index.ts';
 import type { FailureRead } from './failurecopy.ts';
 import { answered, outcome } from './outcome.ts';
 import { tabLeft } from './session.ts';
+import { later } from '../registry/index.ts';
 
 interface Failed {
   /** What was thrown, asked for its message at the end: causes are added and secrets masked on its way out. */
@@ -54,7 +55,7 @@ export async function holdFailedPage(ti: TestInfo | undefined, error: unknown): 
   spent.set(ti, cost);
   if (cost.reads >= ALWAYS && cost.ms > SHARE * (Date.now() - cost.since)) return;
   const t0 = Date.now();
-  const { readFailure } = await import('./failurecopy.ts');
+  const { readFailure } = await later(() => import('./failurecopy.ts'));
   const read = await own('keep', () => readFailure(ti, at.page, 'hardFailure')).catch(() => undefined);
   cost.reads++;
   cost.ms += Date.now() - t0;

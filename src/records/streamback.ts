@@ -7,6 +7,7 @@
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { relativePosix } from '../paths/index.ts';
+import { later } from '../registry/index.ts';
 
 const sent = new Set<string>();
 
@@ -49,7 +50,7 @@ export function streamFiles(results: string, runDir: string): { path: string; da
 export async function streamBack(results: string, runDir: string): Promise<string | undefined> {
   const url = process.env.PLAYBLOCKS_RUN_MAP;
   if (!url) return undefined;
-  const { syncPost } = await import('../data/index.ts');
+  const { syncPost } = await later(() => import('../data/index.ts'));
   const files = streamFiles(results, runDir);
   // In pieces of about 8 MB, so a test with many pictures never makes one huge request.
   let batch: typeof files = [];

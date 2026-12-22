@@ -6,7 +6,7 @@
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
-import { PbError } from '../registry/index.ts';
+import { later, PbError } from '../registry/index.ts';
 import { git as runGit } from './git.ts';
 import { toPosix } from '../paths/index.ts';
 
@@ -54,7 +54,9 @@ export async function openLibrary(cwd: string, prefer: 'doltlite' | 'plain' = 'd
   let versioned = false;
   if (prefer === 'doltlite') {
     try {
-      const m = (await import('@dolthub/doltlite' as string)) as { DatabaseSync: new (f: string) => Db };
+      const m = (await later(() => import('@dolthub/doltlite' as string))) as {
+        DatabaseSync: new (f: string) => Db;
+      };
       db = new m.DatabaseSync(file);
       versioned = true;
     } catch {
@@ -62,7 +64,7 @@ export async function openLibrary(cwd: string, prefer: 'doltlite' | 'plain' = 'd
     }
   }
   if (!db) {
-    const { DatabaseSync } = await import('node:sqlite');
+    const { DatabaseSync } = await later(() => import('node:sqlite'));
     db = new DatabaseSync(file) as unknown as Db;
     if (isDoltFile(db)) {
       db.close();

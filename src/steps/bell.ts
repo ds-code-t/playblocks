@@ -31,6 +31,7 @@ import { MASK, maskStamp, maskText, secretTyped } from '../template/index.ts';
 import { feedOf, type Watch } from '../watch/index.ts';
 import { frameForBell, lastFrame } from './capture.ts';
 import { tabKey } from './session.ts';
+import { later } from '../registry/index.ts';
 
 /** How often the light bell reads the page's stamp while it listens (ms). */
 const BELL_MS = 250;
@@ -117,7 +118,7 @@ async function listen(b: PageBell, gen: number): Promise<void> {
   try {
     heavy = timelineOf(currentSettings()).bell === 'heavy';
   } catch {}
-  const { smallPicture, smallPictures } = await import('../driver-browser/index.ts');
+  const { smallPicture, smallPictures } = await later(() => import('../driver-browser/index.ts'));
   const live = () => b.gen === gen && Date.now() < b.until && !b.page.isClosed();
   if (heavy) {
     // Its pictures come on the browser's connection: what they ring is the phrase's all the same.
@@ -256,12 +257,12 @@ async function captureAppeared(
   } catch {}
   const t = Date.now();
   const before = newer(compare ?? b.known, b.seen);
-  const { frameDrawing } = await import('../driver-browser/index.ts');
-  const { pageWords, styleFingerprint } = await import('../snapshot/index.ts');
+  const { frameDrawing } = await later(() => import('../driver-browser/index.ts'));
+  const { pageWords, styleFingerprint } = await later(() => import('../snapshot/index.ts'));
   // Read from outside, within the level in force for steps: never taken in the page quietly.
   const { snap, read } = await frameForBell(page);
   if (secretTyped()) return;
-  const { keepFrame, toldPage } = await import('./frames.ts');
+  const { keepFrame, toldPage } = await later(() => import('./frames.ts'));
   b.seen = snap;
   // With no earlier read of the page to compare with, nothing can be told to be new.
   if (!before) return;
@@ -276,7 +277,7 @@ async function captureAppeared(
   for (const w of shown)
     b.watch.push({ kind: 'dom', sub: 'appeared', role: w.role, target: named(w.words), t, box: w.box }, step);
   if (s && !timelineOf(s).keepPictures && s.visual.score === false) return;
-  const { attachScreenshot } = await import('./run.ts');
+  const { attachScreenshot } = await later(() => import('./run.ts'));
   // What it says may turn out to be a secret: it is called by its words as the test knows them at its end.
   const [{ role, words }] = shown;
   const label = () => `${role} ${named(maskText(words))}`.trimEnd();
@@ -285,7 +286,7 @@ async function captureAppeared(
   const last = lastFrameKept.get(page);
   if (last && t - last.t < 2000 && (plain || !last.plain)) return;
   lastFrameKept.set(page, { t, plain });
-  const { recordEvent } = await import('../records/index.ts');
+  const { recordEvent } = await later(() => import('../records/index.ts'));
   recordEvent({ type: 'style', ...styleFingerprint(snap.nodes) });
   // The page while it shows, kept as a frame of the run record like every kept page.
   const masked = maskStamp();

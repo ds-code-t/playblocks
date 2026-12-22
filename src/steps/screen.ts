@@ -15,7 +15,7 @@ import { join } from 'node:path';
 import type { Page } from '@playwright/test';
 import { currentTestInfo } from '../data/index.ts';
 import { shot } from '../driver-browser/index.ts';
-import { PbError, type Reach } from '../registry/index.ts';
+import { later, PbError, type Reach } from '../registry/index.ts';
 import { reachOf } from '../settings/index.ts';
 import {
   howAlike,
@@ -72,7 +72,7 @@ const said = (tag: string, id: string | null | undefined, name: string) =>
 export async function screenElement(key: string, now: { snap: Snapshot; node: SNode }): Promise<void> {
   const st = active.getStore();
   if (!st || st.look === 'none') return;
-  const { trusted } = await import('./held.ts');
+  const { trusted } = await later(() => import('./held.ts'));
   const opts = trusted();
   const was = st.elements[key];
   if (st.recording || !was) {
@@ -122,8 +122,8 @@ export async function captureScreen(
 ): Promise<string> {
   const dir = screenDir(name, cwd);
   mkdirSync(dir, { recursive: true });
-  const { savePage } = await import('./frames.ts');
-  const { besidePage, holdPicture, inFile } = await import('./pictured.ts');
+  const { savePage } = await later(() => import('./frames.ts'));
+  const { besidePage, holdPicture, inFile } = await later(() => import('./pictured.ts'));
   const ti = currentTestInfo();
   await savePage(ti, page, dir);
   const file = join(dir, 'screen.png');
@@ -160,7 +160,7 @@ export async function screen(
   return log(
     `screen: ${name}`,
     async () => {
-      const { pageInFocus } = await import('./run.ts');
+      const { pageInFocus } = await later(() => import('./run.ts'));
       const page = pageInFocus();
       if (page && look !== 'none') {
         const pic = join(dir, 'screen.png');
@@ -168,7 +168,7 @@ export async function screen(
         const saved = savedFrame(dir);
         if (recording || !existsSync(pic) || !saved) await captureScreen(page, name, undefined, reach);
         else if (look === 'looks') {
-          const { takeFrame } = await import('./frames.ts');
+          const { takeFrame } = await later(() => import('./frames.ts'));
           const l = howAlike(
             { frame: saved, picture: readFileSync(pic) },
             {

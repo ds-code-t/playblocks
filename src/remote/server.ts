@@ -31,7 +31,7 @@ import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { createSecureContext, TLSSocket } from 'node:tls';
 import type { UiaBackend, WindowTarget } from '../driver-windows/index.ts';
-import { PbError } from '../registry/index.ts';
+import { later, PbError } from '../registry/index.ts';
 import { checkAllowEntry, ipAllowed, isLoopback } from './allow.ts';
 import { fingerprintOf, selfSignedCert } from './cert.ts';
 import { checkGithubToken, type GithubRule } from './github.ts';
@@ -284,10 +284,12 @@ function appAllowed(app: string | undefined, list: string[] | undefined): boolea
 async function platformBackend(): Promise<UiaBackend> {
   // A recorded tree (tests and demos on any machine), as the local desktop driver honours it.
   if (process.env.PLAYBLOCKS_UIA_FIXTURE)
-    return (await import('../driver-windows/index.ts')).defaultBackend();
-  if (process.platform === 'darwin') return (await import('../driver-mac/index.ts')).jxaBackend();
-  if (process.platform === 'linux') return (await import('../driver-linux/index.ts')).atspiBackend();
-  return (await import('../driver-windows/index.ts')).defaultBackend();
+    return (await later(() => import('../driver-windows/index.ts'))).defaultBackend();
+  if (process.platform === 'darwin')
+    return (await later(() => import('../driver-mac/index.ts'))).jxaBackend();
+  if (process.platform === 'linux')
+    return (await later(() => import('../driver-linux/index.ts'))).atspiBackend();
+  return (await later(() => import('../driver-windows/index.ts'))).defaultBackend();
 }
 
 /** Start a machine server. */
@@ -359,7 +361,7 @@ export async function startMachineServer(o: MachineServerOptions): Promise<Runni
   const playwrightPort = (): Promise<number> => {
     if (pw) return Promise.resolve(pw.port);
     pwStarting ??= (async () => {
-      const { freePort } = await import('../driver-windows/index.ts');
+      const { freePort } = await later(() => import('../driver-windows/index.ts'));
       const port = await freePort();
       const cli = join(
         dirname(createRequire(import.meta.url).resolve('playwright-core/package.json')),
@@ -529,7 +531,7 @@ export async function startMachineServer(o: MachineServerOptions): Promise<Runni
       case 'facts':
         return { ...(await hostFacts({ name })), tags: o.tags ?? [], slots: o.slots ?? 1 };
       case 'browsers': {
-        const { detectBrowsers } = await import('../config/index.ts');
+        const { detectBrowsers } = await later(() => import('../config/index.ts'));
         return { playwright: here.playwright, found: detectBrowsers() };
       }
       case 'desktop.attach': {
@@ -541,7 +543,7 @@ export async function startMachineServer(o: MachineServerOptions): Promise<Runni
         const env: Record<string, string> = {};
         for (const [k, v] of Object.entries((a.env ?? {}) as Record<string, string>))
           if (ENV_ALLOWED.test(k) && typeof v === 'string') env[k] = v;
-        const { graftPlan } = await import('../driver-windows/index.ts');
+        const { graftPlan } = await later(() => import('../driver-windows/index.ts'));
         const plan =
           a.graft && t.app && process.platform !== 'darwin'
             ? await graftPlan(t.app).catch(() => undefined)
@@ -731,7 +733,7 @@ export async function startMachineServer(o: MachineServerOptions): Promise<Runni
           });
         }
         sh.frames++;
-        const { hostFacts } = await import('./facts.ts');
+        const { hostFacts } = await later(() => import('./facts.ts'));
         const screens = (await hostFacts({ name })).screens;
         const x0 = Math.min(...screens.map((x) => x.x), 0);
         const y0 = Math.min(...screens.map((x) => x.y), 0);

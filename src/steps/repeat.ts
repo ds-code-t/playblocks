@@ -9,7 +9,7 @@ import { fires, mayFire, stopIfTold } from './triggers.ts';
 import { recordEvent } from '../records/index.ts';
 import { currentTestInfo, data, step } from '../data/index.ts';
 import { durationMs } from '../lexicon/index.ts';
-import { PbError } from '../registry/index.ts';
+import { later, PbError } from '../registry/index.ts';
 import { hasReference, isReference, resolve, truthy } from '../template/index.ts';
 import { startPass, switchedOn } from './loop.ts';
 import { inPlace, itemsOf, pb } from './run.ts';
@@ -71,7 +71,7 @@ async function holds(c: RepeatCondition): Promise<boolean> {
 /** Whether the grammar reads a description as saying its own how-many (`every '**.id' Data`, `2 Rows`). */
 async function saysHowMany(text: string): Promise<boolean> {
   try {
-    const { stepEngine } = await import('./core.ts');
+    const { stepEngine } = await later(() => import('./core.ts'));
     const q = readQuery(text, stepEngine());
     return q.kind === 'thing' && (!!q.quant || !!q.count);
   } catch {

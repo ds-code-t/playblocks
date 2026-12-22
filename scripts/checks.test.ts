@@ -125,6 +125,23 @@ test('boundary check: a second reader is known by what it gives, under whatever 
   assert.deepEqual(second(gives('{ type: string }')), []);
 });
 
+test('boundary check: a library module that loads another by itself is refused, a type and a text are not', (t) => {
+  const root = tempDir(t, 'pb-bare-');
+  mkdirSync(join(root, 'm'));
+  writeFileSync(join(root, 'modules.json'), JSON.stringify({ m: { side: 'library', deps: [] } }));
+  const holds = (text: string) => {
+    writeFileSync(join(root, 'm/index.ts'), text);
+    return checkBoundaries(root, {}).length;
+  };
+  assert.equal(holds("export const a = async () => (await import('yaml')).parse;"), 1);
+  assert.equal(holds('export const a = (f: string) => import(`${f}?v=1`);'), 1);
+  assert.equal(holds("export const a = () => import('yaml').then((m) => m.parse);"), 1);
+  assert.equal(holds("export const a = () => later(() => import('yaml'));"), 0);
+  assert.equal(holds("export const a = () =>\n  later(\n    () => import('yaml'),\n  );"), 0);
+  assert.equal(holds("export type A = import('yaml').Document;\nexport type B = typeof import('yaml');"), 0);
+  assert.equal(holds("// await import('yaml')\nexport const a = 1;"), 0);
+});
+
 test('boundary CLI exits non-zero on a violation', () => {
   const r = spawnSync(process.execPath, [
     join(import.meta.dirname, 'check-boundaries.ts'),

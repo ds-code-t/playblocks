@@ -3,6 +3,7 @@
 // window size it was taken at, or another one asked for. Its views (other sizes, one component) and
 // the self-check open it here.
 import type { Browser, Page } from '@playwright/test';
+import { later } from '../registry/index.ts';
 
 export async function openCopy(
   html: string,
@@ -17,7 +18,9 @@ export async function openCopy(
   const viewport = opts.viewport ?? { width: 1280, height: 720 };
   const own = opts.browser
     ? undefined
-    : await (opts.launch ?? (async () => (await import('@playwright/test')).chromium.launch()))();
+    : await (
+        opts.launch ?? (async () => (await later(() => import('@playwright/test'))).chromium.launch())
+      )();
   const browser = opts.browser ?? own!;
   const ctx = await browser.newContext({ viewport });
   const page = await ctx.newPage();

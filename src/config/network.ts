@@ -12,7 +12,7 @@
 import { X509Certificate } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { PbError } from '../registry/index.ts';
+import { later, PbError } from '../registry/index.ts';
 import { readSystemProxy, type SystemProxy, systemProxyFor } from './sysproxy.ts';
 
 /** One proxy: a URL (http://host:port) and the hosts that skip it. */
@@ -459,7 +459,7 @@ export async function networkDoctor(
 }
 
 async function reachable(url: string, what: string): Promise<DoctorLine> {
-  const { connect } = await import('node:net');
+  const { connect } = await later(() => import('node:net'));
   let u: URL;
   try {
     u = new URL(url);

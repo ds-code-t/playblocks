@@ -9,7 +9,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { type Flow, flowsIn } from '../data/index.ts';
-import { PbError, lazyModule } from '../registry/index.ts';
+import { later, lazyModule, PbError } from '../registry/index.ts';
 import { references, registerName } from '../template/index.ts';
 import type * as YAMLTypes from 'yaml';
 
@@ -75,7 +75,7 @@ async function loadApp(name: string, cwd = process.cwd()): Promise<LoadedApp | u
   if (!folder) return undefined;
   const flows: Record<string, Flow<unknown>> = {};
   for (const f of folder.flowFiles) {
-    await import(pathToFileURL(f).href);
+    await later(() => import(pathToFileURL(f).href));
     for (const fl of flowsIn(f)) flows[key(fl.flowName)] = fl;
   }
   const app: LoadedApp = { folder, data: readData(folder.dataFiles), flows };

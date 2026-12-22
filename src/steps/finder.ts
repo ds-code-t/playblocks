@@ -5,7 +5,7 @@
 // and a Playwright page (`pagefind.ts`), which acts on the node found through Playwright.
 import type { Page } from '@playwright/test';
 import type { Driver, Gesture } from '../driver/index.ts';
-import { PbError } from '../registry/index.ts';
+import { later, PbError } from '../registry/index.ts';
 import { type Description, getCategory } from '../element-types/index.ts';
 import {
   evidence,
@@ -192,8 +192,8 @@ async function pictureMatches(
   q: Query,
   mode: 'human' | 'full',
 ): Promise<SNode[]> {
-  const { decodePng, select } = await import('../select/index.ts');
-  const { snapshotBackend } = await import('../snapshot/index.ts');
+  const { decodePng, select } = await later(() => import('../select/index.ts'));
+  const { snapshotBackend } = await later(() => import('../snapshot/index.ts'));
   const shot = decodePng(await h.driver.screenshot({ measured: true }));
   return select(snapshotBackend(snap, { mode, screenshot: shot, cwd: h.cwd }), q).nodes;
 }
@@ -383,7 +383,7 @@ async function ocrFallback(
 
 /** What a desktop window's picture shows, in a few words, when its tree is reduced. */
 async function windowPixels(h: DriverHost): Promise<string> {
-  const { decodePng, spread } = await import('../select/index.ts');
+  const { decodePng, spread } = await later(() => import('../select/index.ts'));
   const s = spread(decodePng(await h.driver.screenshot({ measured: true })));
   return s < 2
     ? "the window's picture is one flat colour too: nothing is drawn (a locked or minimized desktop?)"

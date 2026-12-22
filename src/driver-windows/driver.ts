@@ -9,7 +9,7 @@ import {
   resolveKeys,
   type WaitCondition,
 } from '../driver/index.ts';
-import { PbError } from '../registry/index.ts';
+import { later, PbError } from '../registry/index.ts';
 import { graftHost, graftPage, type RevealAction, type SnapshotFile } from '../snapshot/index.ts';
 import type { OverlayShape, UiaBackend, WindowInfo, WindowTarget } from './backend.ts';
 import { type ConvertResult, RuntimeRefs, type UiaNode, uiaToMarkup } from './uia.ts';
@@ -116,7 +116,7 @@ export class WindowsDriver implements Driver {
         if (Date.now() - this.#graftSince > 20_000) this.graft = undefined;
         return [];
       }
-      const { chromium } = await import('@playwright/test');
+      const { chromium } = await later(() => import('@playwright/test'));
       const browser = await chromium.connectOverCDP(`http://127.0.0.1:${this.graft.port}`, { timeout: 3000 });
       this.#cdp = { browser };
     }
@@ -172,7 +172,7 @@ export class WindowsDriver implements Driver {
       };
     }
     if (!pages.length) return file;
-    const { BrowserDriver } = await import('../driver-browser/index.ts');
+    const { BrowserDriver } = await later(() => import('../driver-browser/index.ts'));
     const [ox, oy] = tree.rect ?? [0, 0];
     const byRid = new Map<string, UiaNode>();
     const walk = (n: UiaNode) => {

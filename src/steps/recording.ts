@@ -38,7 +38,7 @@ import {
   timelineOf,
 } from '../settings/index.ts';
 import { openSession } from '../own/index.ts';
-import { mayRun } from '../registry/index.ts';
+import { later, mayRun } from '../registry/index.ts';
 import { sourceLevel } from '../snapshot/index.ts';
 import { outside } from '../driver-browser/index.ts';
 import { onSmallPicture, stopBells } from './bell.ts';
@@ -339,7 +339,7 @@ function painted(pr: PageRec, frame: Frame, take: () => Promise<Buffer>): Promis
 async function startScreen(ti: TestInfo, rec: Rec, pr: PageRec, page: Page): Promise<void> {
   pr.screen = async () => {};
   try {
-    const { screenPictures, shot } = await import('../driver-browser/index.ts');
+    const { screenPictures, shot } = await later(() => import('../driver-browser/index.ts'));
     // Once a masked value may show, the window is pictured anew at each of Chrome's, painted over:
     // where the value stood in a picture sent a moment ago is not known, and a JPEG is not painted
     // here. One at a time, and once more when the screen changed meanwhile.
@@ -378,6 +378,13 @@ async function startScreen(ti: TestInfo, rec: Rec, pr: PageRec, page: Page): Pro
  * trace starts.
  */
 let loose: { cdp: CDPSession; page: Page } | undefined;
+
+function letLoose(cdp: CDPSession, page: Page): void {
+  loose = { cdp, page };
+  page.once('close', () => {
+    if (loose?.page === page) loose = undefined;
+  });
+}
 
 async function startTrace(rec: Rec, page: Page): Promise<void> {
   if (loose && !loose.page.isClosed()) await dropTrace(loose.cdp);
@@ -644,7 +651,7 @@ export async function finishRecording(ti: TestInfo): Promise<void> {
     pr.frames = [];
   }
   // Chrome's performance trace: read only when the test failed, else left to end with its page.
-  if (rec.trace?.cdp && !rec.trace.paused && !failed) loose = { cdp: rec.trace.cdp, page: rec.trace.page };
+  if (rec.trace?.cdp && !rec.trace.paused && !failed) letLoose(rec.trace.cdp, rec.trace.page);
   else if (rec.trace?.cdp && !rec.trace.paused) {
     try {
       const text = await endTrace(rec.trace.cdp);

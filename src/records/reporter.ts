@@ -46,6 +46,7 @@ import { storePicture } from './shots.ts';
 import { storeAsset, storeFrame } from '../snapshot/index.ts';
 import { RESULTS_DIR } from './model.ts';
 import { runPointer, testKey, titlePathFileIndex, toPosix } from './paths.ts';
+import { later } from '../registry/index.ts';
 
 export interface ReporterOptions {
   /** Folder for records. Default: <rootDir>/playblocks-results, or PLAYBLOCKS_RESULTS_DIR. */
@@ -886,7 +887,7 @@ export default class PlayBlocksReporter implements Reporter {
     renameSync(join(dir, 'record.json.tmp'), join(dir, 'record.json'));
     // Whole-run mode: the finished test's records go back to the initiator now.
     if (process.env.PLAYBLOCKS_RUN_MAP)
-      void import('./streamback.ts')
+      void later(() => import('./streamback.ts'))
         .then((m) => m.streamBack(this.#dir, dir))
         .catch((e) =>
           console.log(`PlayBlocks: records not streamed back (kept here): ${(e as Error).message}`),

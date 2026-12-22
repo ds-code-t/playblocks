@@ -6,7 +6,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { type AddressInfo, createServer } from 'node:net';
 import { join } from 'node:path';
 import { detectBrowsers } from '../config/index.ts';
-import { PbError } from '../registry/index.ts';
+import { later, PbError } from '../registry/index.ts';
 import { AUDIT_CATEGORIES } from '../settings/index.ts';
 import { toPosix } from '../paths/index.ts';
 import { keptReport } from './maskshot.ts';
@@ -130,7 +130,7 @@ function cancelled(): PbError {
 }
 
 async function supportedCategories(): Promise<Set<string>> {
-  const mod = (await import('lighthouse')) as {
+  const mod = (await later(() => import('lighthouse'))) as {
     defaultConfig?: { categories?: Record<string, unknown> };
   };
   const names = mod.defaultConfig?.categories ? Object.keys(mod.defaultConfig.categories) : [];
@@ -203,7 +203,7 @@ interface PuppeteerBrowser {
 }
 
 async function connectPuppeteer(port: number, signal?: AbortSignal): Promise<PuppeteerBrowser> {
-  const puppeteer = (await import('puppeteer-core')).default;
+  const puppeteer = (await later(() => import('puppeteer-core'))).default;
   let last: unknown;
   for (let i = 0; i < 25; i++) {
     if (signal?.aborted) throw cancelled();
@@ -285,7 +285,7 @@ export async function auditPage(
     disableStorageReset: true,
     ...(cookie ? { extraHeaders: { Cookie: cookie } } : {}),
   };
-  const lh = await import('lighthouse');
+  const lh = await later(() => import('lighthouse'));
 
   // A live audit attaches to the session's browser and never closes it.
   if (opts.livePort) {
@@ -310,7 +310,7 @@ export async function auditPage(
   }
 
   const port = await freePort();
-  const { chromium } = await import('@playwright/test');
+  const { chromium } = await later(() => import('@playwright/test'));
   const found = detectBrowsers()[0];
   const browser = await chromium.launch({
     ...(opts.chromePath ? { executablePath: opts.chromePath } : found ? { executablePath: found.path } : {}),

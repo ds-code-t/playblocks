@@ -45,7 +45,7 @@ import {
   withProfiles,
   writtenAs,
 } from '../lexicon/index.ts';
-import { kinds, PbError, withArticle } from '../registry/index.ts';
+import { kinds, later, PbError, withArticle } from '../registry/index.ts';
 import { carriedType } from '../template/index.ts';
 import { readDefinitionFile } from '../data/index.ts';
 import { importCode, isCodeUnread, withCode } from './definitioncode.ts';
@@ -253,7 +253,7 @@ const namedBy = (layers: DefinitionLayer[], subjects: readonly string[]): HeldDe
 /** What a command reads a project's grammar with: the chain of the profile named or in force, and one definition to try on top. */
 async function asked(cwd: string, whose: { profile?: string; try?: string }) {
   if (whose.profile) needProfile(cwd, whose.profile);
-  const { loadSelectorFiles } = await import('./session.ts');
+  const { loadSelectorFiles } = await later(() => import('./session.ts'));
   await loadSelectorFiles(cwd);
   const path = whose.try && (isAbsolute(whose.try) ? whose.try : join(cwd, whose.try));
   return {

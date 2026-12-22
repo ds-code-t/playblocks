@@ -9,7 +9,7 @@ import { isAbsolute, join, resolve as resolvePath } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { runTests } from '../config/index.ts';
 import { allFlows, type Flow, flowsIn, fromJson, toJson } from '../data/index.ts';
-import { PbError } from '../registry/index.ts';
+import { later, PbError } from '../registry/index.ts';
 import { testTitlesIn } from './appfolders.ts';
 import { test } from './fixture.ts';
 import { testFiles } from './upgrade.ts';
@@ -85,7 +85,7 @@ export async function loadFlows(cwd = process.cwd()): Promise<void> {
   const root = resolvePath(cwd);
   if (loaded.has(root)) return;
   loaded.add(root);
-  for (const f of flowFiles(root)) await import(pathToFileURL(f).href);
+  for (const f of flowFiles(root)) await later(() => import(pathToFileURL(f).href));
 }
 
 /** True when a run step names a file ("flows/checkout.ts > Checkout", "tests/a.spec.ts > Pay"). */
@@ -116,10 +116,9 @@ export async function pathTarget(ref: string, cwd = process.cwd()): Promise<Path
   // A call definition kept as data: the one run block runs it like a flow.
   if (/\.(ya?ml|json)$/.test(abs)) {
     const text = readFileSync(abs, 'utf8');
-    const def = (abs.endsWith('.json') ? JSON.parse(text) : (await import('yaml')).parse(text)) as Record<
-      string,
-      unknown
-    >;
+    const def = (
+      abs.endsWith('.json') ? JSON.parse(text) : (await later(() => import('yaml'))).parse(text)
+    ) as Record<string, unknown>;
     if (!def || typeof def !== 'object' || !('protocol' in def || 'endpoint' in def || 'url' in def))
       throw new PbError('E_INPUT', `${file} is data, not a call: nothing to run`, {
         possibleCause: 'this may be because the file has no protocol, endpoint or url, so it is data',
@@ -130,7 +129,7 @@ export async function pathTarget(ref: string, cwd = process.cwd()): Promise<Path
     if (!name) throw new PbError('E_INPUT', `say which test in ${file}: run "${file} > the test's title"`);
     return { kind: 'test', file: relativePosix(cwd, abs), title: name };
   }
-  await import(pathToFileURL(abs).href);
+  await later(() => import(pathToFileURL(abs).href));
   const mine = flowsIn(abs);
   const names = mine.map((f) => f.flowName);
   if (name) {

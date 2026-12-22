@@ -3,7 +3,7 @@ import { existsSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { REPORTER_PATH } from '../records/index.ts';
-import { PbError } from '../registry/index.ts';
+import { later, PbError } from '../registry/index.ts';
 import { freezeSystem } from '../template/index.ts';
 import { defaultConfig, envConfig, RP_REPORTER, RUN_SETUP, RUN_TEARDOWN } from './defaults.ts';
 import { type Layer, mergeLayers, type Plain, type SourcedValue } from './merge.ts';
@@ -159,7 +159,7 @@ export function buildConfig(project: unknown, opts: BuildOptions): Plain {
 export async function loadProject(file: string | undefined): Promise<Plain> {
   if (!file) return {};
   try {
-    const m = await import(pathToFileURL(file).href);
+    const m = await later(() => import(pathToFileURL(file).href));
     let cfg = m.default ?? m;
     if (cfg?.__esModule && 'default' in cfg) cfg = cfg.default;
     return cfg as Plain;

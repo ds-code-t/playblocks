@@ -7,7 +7,7 @@ import { resetCatalog } from '../data/index.ts';
 import { screenDir } from './screen.ts';
 import type { Identity } from '../snapshot/index.ts';
 import { settingsBlocks } from './settingsblocks.ts';
-import { defineOp, kindId, type OpDef, PbError, lazyModule, servedKind } from '../registry/index.ts';
+import { defineOp, kindId, later, lazyModule, type OpDef, PbError, servedKind } from '../registry/index.ts';
 
 // Loaded on first use: importing PlayBlocks stays light.
 const YAML = lazyModule<typeof YAMLTypes>('yaml');
@@ -330,7 +330,7 @@ const schemaOp = defineOp({
         ]),
       ].sort((a, b) => (a === ', then ' ? -1 : b === ', then ' ? 1 : 0)),
       // The prefixes a reference may name its source by (every source registered with the resolver).
-      sources: [...(await import('../template/index.ts')).SOURCES],
+      sources: [...(await later(() => import('../template/index.ts'))).SOURCES],
       // Every kind there is a name for, as a slot, a function's parameter and what it gives write it.
       slotKinds: kindNames(stepDefinitions(ctx.cwd)),
       // What a failure does, each way with the mode word in force that says it, and when a code
@@ -468,8 +468,8 @@ const profileLearnOp = defineOp({
     },
   },
   async run(i: { files: string[]; app: string; env: string }, ctx) {
-    const { learnStructure, loadSnapshot, mergeFindings } = await import('../snapshot/index.ts');
-    const { profileSettings, writeLearned } = await import('./profiles.ts');
+    const { learnStructure, loadSnapshot, mergeFindings } = await later(() => import('../snapshot/index.ts'));
+    const { profileSettings, writeLearned } = await later(() => import('./profiles.ts'));
     const shots = i.files.map((f) => ({ snap: loadSnapshot(f, ctx.cwd), env: i.env }));
     const old = profileSettings(ctx.cwd, i.app).learned as Parameters<typeof mergeFindings>[0] | undefined;
     const merged = mergeFindings(old, learnStructure(shots));
@@ -496,8 +496,8 @@ export const profileListOp = defineOp({
   tags: { input: ['human'], view: ['human', 'full'], on: ['cli', 'mcp', 'gui'], effect: 'read' },
   params: {},
   async run(_i: Record<string, never>, ctx) {
-    const { readProfileFolder, showProfile } = await import('./profiles.ts');
-    const { includeName } = await import('../element-types/index.ts');
+    const { readProfileFolder, showProfile } = await later(() => import('./profiles.ts'));
+    const { includeName } = await later(() => import('../element-types/index.ts'));
     return profileFolders(ctx.cwd).map((n) => {
       const f = readProfileFolder(ctx.cwd, n)!;
       let clashes: unknown[] = [];
@@ -529,7 +529,7 @@ export const profileShowOp = defineOp({
   tags: { input: ['human'], view: ['human', 'full'], on: ['cli', 'mcp', 'gui'], effect: 'read' },
   params: { name: { type: 'string', required: true, pos: 0, desc: 'the profile folder' } },
   async run(i: { name: string }, ctx) {
-    const { showProfile } = await import('./profiles.ts');
+    const { showProfile } = await later(() => import('./profiles.ts'));
     const r = showProfile(ctx.cwd, i.name);
     return {
       name: r.name,
@@ -556,7 +556,7 @@ export const profileSettleOp = defineOp({
   async run(i: { name: string; type?: string; winner?: string; ordered?: boolean }, ctx) {
     if (!i.type && i.ordered === undefined)
       throw new PbError('E_INPUT', 'say how to settle it: --type <Type> --winner <include>, or --ordered');
-    const { settleProfile, showProfile } = await import('./profiles.ts');
+    const { settleProfile, showProfile } = await later(() => import('./profiles.ts'));
     const w = settleProfile(ctx.cwd, i.name, i);
     return { ...w, clashes: showProfile(ctx.cwd, i.name).clashes };
   },
@@ -576,7 +576,7 @@ export const profileIncludeOp = defineOp({
     version: { type: 'string', desc: 'pin a built-in profile reference to this PlayBlocks version' },
   },
   async run(i: { name: string; from: string; copy?: boolean; version?: string }, ctx) {
-    const { includeInProfile } = await import('./profiles.ts');
+    const { includeInProfile } = await later(() => import('./profiles.ts'));
     return includeInProfile(ctx.cwd, i.name, i.from, i);
   },
 });
@@ -601,7 +601,7 @@ export const profileLocaleOp = defineOp({
     },
   },
   async run(i: { name?: string; locale?: string }, ctx) {
-    const { profileLocale } = await import('./profiles.ts');
+    const { profileLocale } = await later(() => import('./profiles.ts'));
     return profileLocale(ctx.cwd, i.name || 'default', i.locale);
   },
 });
@@ -623,7 +623,7 @@ const profileEffectiveOp = defineOp({
     inherited: { type: 'boolean', desc: 'only inherited entries (false: only its own)' },
   },
   async run(i: { name: string; kind?: string; inherited?: boolean }, ctx) {
-    const { effectiveProfile } = await import('./effective.ts');
+    const { effectiveProfile } = await later(() => import('./effective.ts'));
     await loadSelectorFiles(ctx.cwd);
     const v = effectiveProfile(ctx.cwd, i.name);
     return {
@@ -662,9 +662,9 @@ const profileExportOp = defineOp({
     i: { name: string; to: string; settings?: Record<string, unknown>; origin?: Record<string, string> },
     ctx,
   ) {
-    const { effectiveProfile } = await import('./effective.ts');
-    const { copiedFrom, writeDefinition } = await import('./definitionstore.ts');
-    const { stepEngine: engineOf } = await import('./core.ts');
+    const { effectiveProfile } = await later(() => import('./effective.ts'));
+    const { copiedFrom, writeDefinition } = await later(() => import('./definitionstore.ts'));
+    const { stepEngine: engineOf } = await later(() => import('./core.ts'));
     if (!/^[A-Za-z0-9][\w .-]*$/.test(i.to) || i.to.endsWith('.'))
       throw new PbError(
         'E_INPUT',
@@ -691,7 +691,7 @@ const profileExportOp = defineOp({
     // A block's resolved settings (its own and what it inherits), each with where it came from.
     const parts: string[] = [];
     if (i.settings && Object.keys(i.settings).length) {
-      const { checkSettings } = await import('../settings/index.ts');
+      const { checkSettings } = await later(() => import('../settings/index.ts'));
       checkSettings(i.settings, `the settings exported to ${i.to}`);
       for (const [k, val] of Object.entries(i.settings))
         parts.push(
@@ -766,7 +766,7 @@ const profileNewOp = defineOp({
     name: { type: 'string', required: true, pos: 0, desc: 'the profile name (nested: Pega/Claims)' },
   },
   async run(i: { name: string }, ctx) {
-    const { makeProfile } = await import('./profiles.ts');
+    const { makeProfile } = await later(() => import('./profiles.ts'));
     const segs = i.name.split('/');
     if (segs.some((s) => !/^[A-Za-z0-9][\w .-]*$/.test(s) || s.endsWith('.')))
       throw new PbError('E_INPUT', `not a profile name: ${i.name}`, {
@@ -831,8 +831,8 @@ export const profileTreeOp = defineOp({
     },
   },
   async run(i: { at?: string }) {
-    const { activeBranch, chainOf, describeTree, PACKS, profileTree, treeList, treeValue } = await import(
-      '../element-types/index.ts'
+    const { activeBranch, chainOf, describeTree, PACKS, profileTree, treeList, treeValue } = await later(() =>
+      later(() => import('../element-types/index.ts')),
     );
     const branch = i.at ? chainOf(i.at) : activeBranch();
     return {
@@ -861,8 +861,8 @@ export const profileMapOp = defineOp({
     again: { type: 'boolean', desc: 'rerun on the snapshots of the last map and list what changed' },
   },
   async run(i: { app: string; files?: string[]; again?: boolean }, ctx) {
-    const { loadSnapshot, mapCatalog, mapChanges } = await import('../snapshot/index.ts');
-    const { ensureProfile, readCatalogMap, writeCatalogMap } = await import('./profiles.ts');
+    const { loadSnapshot, mapCatalog, mapChanges } = await later(() => import('../snapshot/index.ts'));
+    const { ensureProfile, readCatalogMap, writeCatalogMap } = await later(() => import('./profiles.ts'));
     const dirName = profileFolders(ctx.cwd).find((n) => n.toLowerCase() === i.app.toLowerCase()) ?? i.app;
     const before = readCatalogMap(ctx.cwd, dirName);
     const files = i.again ? ((before?.snapshots as string[] | undefined) ?? []) : (i.files ?? []);
@@ -932,12 +932,12 @@ export const upgradeCheckOp = defineOp({
     keep: { type: 'boolean', desc: 'keep the baseline where it is (check again later against the same one)' },
   },
   async run(i: { run?: boolean; keep?: boolean }, ctx) {
-    const { upgradeCheck } = await import('./upgrade.ts');
+    const { upgradeCheck } = await later(() => import('./upgrade.ts'));
     return upgradeCheck(ctx.cwd, {
       run: i.run,
       keep: i.keep,
       runTests: async (files) => {
-        const { runTests } = await import('../config/index.ts');
+        const { runTests } = await later(() => import('../config/index.ts'));
         const s = await runTests(ctx.cwd, { files });
         return { passed: s.passed, failed: s.failed, skipped: s.skipped, failures: s.failures };
       },
@@ -967,7 +967,7 @@ export const reportCoverageOp = defineOp({
     browsers: { type: 'strings', desc: 'the browsers the app was mapped in (default chromium)' },
   },
   async run(i: { profiles?: string[]; deny?: string[]; out?: string; browsers?: string[] }, ctx) {
-    const { makeCoverageReport } = await import('./coveragereport.ts');
+    const { makeCoverageReport } = await later(() => import('./coveragereport.ts'));
     const r = makeCoverageReport(ctx.cwd, i);
     if (r.refused?.length)
       throw new PbError(
@@ -1022,7 +1022,7 @@ const profileRowsOp = defineOp({
     name: { type: 'string', pos: 0, default: 'default', desc: 'the profile (default: the root profile)' },
   },
   async run(i: { name?: string }, ctx) {
-    const { profileRows } = await import('../settings/index.ts');
+    const { profileRows } = await later(() => import('../settings/index.ts'));
     return {
       profile: i.name ?? 'default',
       rows: profileRows(ctx.cwd, i.name ?? 'default', (line) => {
@@ -1075,7 +1075,7 @@ const settingsSetOp = defineOp({
     if (!i.settings && !i.key)
       throw new PbError('E_INPUT', 'settings.set needs the settings map, or --key and --value');
     const inProfile = !!i.profile && i.profile !== 'default';
-    const { profileSettings, writeProfileSettings } = await import('./profiles.ts');
+    const { profileSettings, writeProfileSettings } = await later(() => import('./profiles.ts'));
     // A part of the root profile that says what it defines (verbs, shortcuts, causes …) is written on
     // its header beside the settings, the rest of the header kept.
     if (!inProfile && i.key && PROFILE_PARTS.includes(i.key.split('.')[0])) {
@@ -1228,7 +1228,7 @@ export const categoriesSetOp = defineOp({
       throw new PbError('E_INPUT', 'where is "here" or "anywhere"');
     // What a type name may hold.
     // A built-in type's own key (the Workbench edits `loading`) is not a new name.
-    const { checkTypeName } = await import('../element-types/index.ts');
+    const { checkTypeName } = await later(() => import('../element-types/index.ts'));
     if (!builtinCategory(i.name)) checkTypeName(i.name);
     if (!i.query && !i.usual && !i.variants?.length)
       throw new PbError(
@@ -1319,7 +1319,7 @@ async function writeWholeType(
       'E_INPUT',
       "definition is the type's definition as a map ({ query, variants, states … })",
     );
-  const { checkTypeName, lacksRule } = await import('../element-types/index.ts');
+  const { checkTypeName, lacksRule } = await later(() => import('../element-types/index.ts'));
   // A name already written in the file is the type's own (it keeps its key there); a new one is checked.
   if (!builtinCategory(name) && !storedType(typesFile(cwd, profile), name)) checkTypeName(name);
   const def: Record<string, unknown> = structuredClone(given);
@@ -1377,8 +1377,8 @@ async function keepType(
     },
     file,
   );
-  const { checkCategories } = await import('../element-types/index.ts');
-  const { underProfile } = await import('./profiles.ts');
+  const { checkCategories } = await later(() => import('../element-types/index.ts'));
+  const { underProfile } = await later(() => import('./profiles.ts'));
   // Another type that is refused stands as it did: it says so itself, and does not stop this one.
   const loads = (refused: RefusedType[]) => {
     const mine = refused.find((r) => r.kind === 'type' && sameType(r.name, name));
@@ -1426,7 +1426,7 @@ export const categoriesShowOp = defineOp({
   },
   async run(i: { name: string; profile?: string }, ctx) {
     const loaded = await loadTypes(ctx.cwd);
-    const { underProfile } = await import('./profiles.ts');
+    const { underProfile } = await later(() => import('./profiles.ts'));
     const profile = i.profile === SHIPPED ? undefined : i.profile;
     return underProfile(ctx.cwd, profile, (refused) => {
       const no =
@@ -1545,8 +1545,8 @@ const clipMakeOp = defineOp({
     closeness: { type: 'number', desc: 'how alike the check needs, 0 to 1 (default 0.8)' },
   },
   async run(i: { run: string; name: string; from?: number; to?: number; closeness?: number }, ctx) {
-    const { makeClip } = await import('./clips.ts');
-    const { playblocksVersion } = await import('../remote/index.ts');
+    const { makeClip } = await later(() => import('./clips.ts'));
+    const { playblocksVersion } = await later(() => import('../remote/index.ts'));
     const r = makeClip(ctx.cwd, i.run, { ...i, version: playblocksVersion() });
     return { ...r, dir: relative(ctx.cwd, r.dir), step: `check the clip "${i.name}"` };
   },
@@ -1558,7 +1558,7 @@ const clipListOp = defineOp({
   summary: "The project's clips (clips/<name>/clip.json)",
   tags: { input: ['human', 'control'], view: ['human', 'full'], on: ['cli', 'mcp', 'gui'], effect: 'read' },
   async run(_i, ctx) {
-    const { listClips } = await import('./clips.ts');
+    const { listClips } = await later(() => import('./clips.ts'));
     return { clips: listClips(ctx.cwd) };
   },
 });

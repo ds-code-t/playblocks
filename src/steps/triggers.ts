@@ -37,6 +37,7 @@ import type { HookItem, TriggerItem, Triggers } from '../settings/index.ts';
 import { pageFrame } from './capture.ts';
 import { tabOpenedAt } from './session.ts';
 import { watchRows } from './watching.ts';
+import { later } from '../registry/index.ts';
 
 interface State {
   /** every: the timer that marks it due, and whether it is due now. */
@@ -282,7 +283,7 @@ export async function fireTriggersAt(
         break;
       case 'signal': {
         if (point !== 'step' || !item.signal) break;
-        const { currentSettings } = await import('../settings/index.ts');
+        const { currentSettings } = await later(() => import('../settings/index.ts'));
         const signals = currentSettings().signals;
         const def = effectiveSignals(signals)[item.signal];
         if (!def) {

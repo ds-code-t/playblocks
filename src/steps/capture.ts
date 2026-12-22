@@ -16,6 +16,7 @@ import { currentSettings, reachOf } from '../settings/index.ts';
 import { type FeedStamp, feedOf } from '../watch/index.ts';
 import { bellListens, phraseBegins } from './bell.ts';
 import { sayProfiles } from './packs.ts';
+import { later } from '../registry/index.ts';
 
 /** How long a read is kept while an exact stamp holds (ms): a safety net, not a timer. */
 const CAPTURE_REUSE_MS = 3000;
@@ -200,9 +201,9 @@ async function readOnce(page: Page, asked?: FeedStamp): Promise<PageReadNow> {
       return { read: k.look.read, driver: k.driver, reused: true, after: before };
   }
   before ??= await pageStamp(page);
-  const { BrowserDriver } = await import('../driver-browser/index.ts');
+  const { BrowserDriver } = await later(() => import('../driver-browser/index.ts'));
   const driver = new BrowserDriver(page);
-  const { applyOverrides, recipeOf, sourcesFor } = await import('../snapshot/index.ts');
+  const { applyOverrides, recipeOf, sourcesFor } = await later(() => import('../snapshot/index.ts'));
   // The recipe in force. A page over budget is not captured lighter (there is no light
   // version); on a giant page steps find words first on the page.
   const recipe = recipeOf(currentSettings().composite);

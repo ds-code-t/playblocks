@@ -9,7 +9,7 @@ import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFi
 import { basename, join, resolve } from 'node:path';
 import { shot } from '../driver-browser/index.ts';
 import { momentsOf, readLog, recordDir, resultsDir, runOf } from '../records/index.ts';
-import { PbError } from '../registry/index.ts';
+import { later, PbError } from '../registry/index.ts';
 import { log, type LogOptions } from './outcome.ts';
 import {
   assetIn,
@@ -128,7 +128,7 @@ export async function checkClip(
   return log(
     `check the clip "${name}" (at least ${Math.round(closeness * 100)}% alike)`,
     async () => {
-      const { pageInFocus } = await import('./run.ts');
+      const { pageInFocus } = await later(() => import('./run.ts'));
       const page = pageInFocus();
       if (!page) throw new PbError('E_STATE', 'checking a clip needs a page');
       const dir = clipDir(name, cwd);
@@ -147,7 +147,7 @@ export async function checkClip(
         throw new PbError('E_ASSERT', `${line}, needs ${Math.round(closeness * 100)}%${likenessChanges(l)}`, {
           possibleCause: 'this may be because the page changed since the clip was made (intended or not)',
         });
-      const { recordEvent } = await import('../records/index.ts');
+      const { recordEvent } = await later(() => import('../records/index.ts'));
       recordEvent({ type: 'log', level: 'info', msg: line });
     },
     { ...logOpts, type: 'container' },

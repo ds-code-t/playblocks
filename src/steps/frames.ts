@@ -19,7 +19,7 @@ import { currentTestInfo } from '../data/index.ts';
 import { EVERYWHERE, frameDrawing, paintedOver } from '../driver-browser/index.ts';
 import { recordEvent, type When, whenNow } from '../records/index.ts';
 import { own } from '../own/index.ts';
-import { PbError } from '../registry/index.ts';
+import { later, PbError } from '../registry/index.ts';
 import { decodePng } from '../select/index.ts';
 import { currentSettings } from '../settings/index.ts';
 import {
@@ -500,7 +500,7 @@ export async function checkPage(
   return log(
     `check the frozen page "${name}" (at least ${Math.round(closeness * 100)}% alike)`,
     async () => {
-      const { pageInFocus } = await import('./run.ts');
+      const { pageInFocus } = await later(() => import('./run.ts'));
       const page = pageInFocus();
       if (!page) throw new PbError('E_STATE', 'checking the frozen page needs a page');
       const store = frozenStore(name);

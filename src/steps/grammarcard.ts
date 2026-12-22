@@ -4,7 +4,7 @@
 // word's name, forms and explanation; grammar.words is the registry itself. They are lookup aids:
 // they never read or run a step, which only the grammar engine does.
 import { createHash } from 'node:crypto';
-import { defineOp, kindId, type OpContext, type Registry, SURFACES } from '../registry/index.ts';
+import { defineOp, kindId, later, type OpContext, type Registry, SURFACES } from '../registry/index.ts';
 import { profileChain, stepDefinitions, stepEngine } from './core.ts';
 import {
   definitionsAnywhere,
@@ -228,7 +228,7 @@ const grammarWords = defineOp({
     const reg = c.services.registry as Registry | undefined;
     const ops = reg ? reg.list(SURFACES.agent) : [];
     try {
-      await (await import('./session.ts')).loadSelectorFiles(c.cwd);
+      await (await later(() => import('./session.ts'))).loadSelectorFiles(c.cwd);
     } catch {}
     const here = i.profile || profileChain().slice(-1)[0];
     const all =

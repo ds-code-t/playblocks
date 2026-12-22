@@ -5,7 +5,7 @@
 import { resolve } from 'node:path';
 import type { Page } from '@playwright/test';
 import { type Driver, resolveKeys } from '../driver/index.ts';
-import { PbError } from '../registry/index.ts';
+import { later, PbError } from '../registry/index.ts';
 import type { Description } from '../element-types/index.ts';
 import { type Operand, textOf } from '../lexicon/index.ts';
 import { currentSettings } from '../settings/index.ts';
@@ -148,7 +148,7 @@ export function driverHost(driver: Driver, cwd = process.cwd(), page?: Page): Dr
 
 /** The part of an app's picture an element is in, with room around it, kept inside the picture. */
 async function partOf(png: Buffer, b: NonNullable<SNode['box']>, around: number): Promise<Buffer> {
-  const { crop, decodePng, encodePng } = await import('../select/index.ts');
+  const { crop, decodePng, encodePng } = await later(() => import('../select/index.ts'));
   const img = decodePng(png);
   const x = Math.min(Math.max(0, Math.round(b.x - around)), img.width - 1);
   const y = Math.min(Math.max(0, Math.round(b.y - around)), img.height - 1);

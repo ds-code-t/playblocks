@@ -18,7 +18,7 @@ import { hostname, userInfo } from 'node:os';
 import { join, resolve as resolvePath } from 'node:path';
 import type { TestInfo } from '@playwright/test';
 import type { Driver } from '../driver/index.ts';
-import { PbError } from '../registry/index.ts';
+import { later, PbError } from '../registry/index.ts';
 import { recordEvent } from '../records/index.ts';
 import {
   type Candidate,
@@ -518,7 +518,7 @@ export async function remoteDesktopDriver(
   info: TestInfo | undefined,
 ): Promise<Driver & { pid?: number; machine?: string }> {
   await desktopGate(info, c.entry.name);
-  const { WindowsDriver } = await import('../driver-windows/index.ts');
+  const { WindowsDriver } = await later(() => import('../driver-windows/index.ts'));
   const backend = c.backend({ env, graft: !!t.app && machinePlatform(c) !== 'darwin' });
   const d = (await new WindowsDriver(backend, t).attach()) as Driver & {
     pid?: number;

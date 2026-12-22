@@ -9,6 +9,7 @@ import { healthLine, type HealthResult, runHealth, runSummary, signalCounts } fr
 import { closeRunLedger } from './ledger.ts';
 import { resultsOf, rootOf } from './runsetup.ts';
 import { runSettings } from '../settings/index.ts';
+import { later } from '../registry/index.ts';
 
 /** The run's counts so far, from the records the reporter wrote. */
 function countsIn(dir: string): { failed: number; passed: number; timedOut: number } {
@@ -71,7 +72,7 @@ async function structureAfterRun(dir: string): Promise<void> {
   const frames = join(dir, 'frames');
   if (existsSync(frames)) for (const f of readdirSync(frames)) files.push(join(frames, f));
   if (files.length < 2) return;
-  const { learnStructure, loadSnapshot } = await import('../snapshot/index.ts');
+  const { learnStructure, loadSnapshot } = await later(() => import('../snapshot/index.ts'));
   const t0 = Date.now();
   const shots = [];
   for (const f of files.slice(0, 30)) {

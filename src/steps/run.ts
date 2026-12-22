@@ -75,7 +75,7 @@ import {
   useNameLists,
 } from '../snapshot/index.ts';
 import { type Account, counted, openSession, own } from '../own/index.ts';
-import { editDistance, highest, type Level, mayRun, PbError, reaches } from '../registry/index.ts';
+import { editDistance, highest, later, type Level, mayRun, PbError, reaches } from '../registry/index.ts';
 import { APP_NEEDS, browserNeeds } from './levels.ts';
 import {
   addSecret,
@@ -538,7 +538,7 @@ async function explainTimeout(e: Error, a: StepAction, ctx: RunCtx): Promise<voi
       return;
     }
     const n = snap.node(hit.ref);
-    const { coverSaid, revealWords, takerSaid } = await import('./finder.ts');
+    const { coverSaid, revealWords, takerSaid } = await later(() => import('./finder.ts'));
     const cover = (n.reveal ?? []).find((r) => r.action === 'dismiss');
     const why = cover
       ? `covered by ${coverSaid(snap, cover.target, n)}: a person would wait for it to go${cover.target === n.ref ? '' : ', or close it first'}`
@@ -734,7 +734,7 @@ export async function itemsOf(
   // element. Values read out of data are the runner's get, as the grammar binds `get`.
   let q: LexOperand | undefined;
   try {
-    const { stepEngine } = await import('./core.ts');
+    const { stepEngine } = await later(() => import('./core.ts'));
     q = readQuery(src, stepEngine());
   } catch {}
   const read = q && !readsDataValues(q) ? await lexItems(q, ctxIn) : undefined;
@@ -3416,7 +3416,7 @@ async function checkKept(a: StepAction): Promise<unknown> {
       writtenText(a, a.value ?? ''),
       a.closeness !== undefined ? { closeness: a.closeness } : {},
     );
-  const { checkClip } = await import('./clips.ts');
+  const { checkClip } = await later(() => import('./clips.ts'));
   return checkClip(
     writtenText(a, a.value ?? ''),
     a.closeness !== undefined ? { closeness: a.closeness } : {},

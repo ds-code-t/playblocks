@@ -27,7 +27,7 @@ import {
 } from '../data/index.ts';
 import { type SettingsPatch, startProfile } from '../settings/index.ts';
 import { recordEvent } from '../records/index.ts';
-import { PbError } from '../registry/index.ts';
+import { later, PbError } from '../registry/index.ts';
 import { maskValue } from '../template/index.ts';
 
 interface Outcome {
@@ -267,7 +267,7 @@ const levelOf = (o: LogOptions): Level =>
   (o.type && o.type !== 'container' && o.type !== 'log' ? o.type : (o.level ?? 'info')) as Level;
 
 async function captioned(message: string, shot: LogOptions['screenshot'] = true): Promise<void> {
-  const { attachScreenshot, pageInFocus, pb } = await import('./run.ts');
+  const { attachScreenshot, pageInFocus, pb } = await later(() => import('./run.ts'));
   if (typeof shot === 'object') {
     // The same phrase a sentence would use, so it is found and written the same way.
     const around = shot.around ? ` with ${shot.around} px around it` : '';

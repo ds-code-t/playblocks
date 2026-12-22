@@ -18,6 +18,9 @@
 //     kind. Only `steps/profilefiles.ts` looks through the folder of profiles; every other reader asks
 //     it (`profileFolders`, `definitionsOf`, `layersOf`). No kind has a file of its own beside them
 //     (`grammar.json`, `attention.json`).
+//  8. A library module loads what it needs later through `later` (`src/registry/lazy.ts`): Node keeps what
+//     ran as a module was first asked for as long as the module lives, so a bare `import(…)` in a test keeps
+//     that test and its page in the worker's memory.
 // Test files (*.test.ts, *.e2e.ts) follow rule 1 only.
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve, sep } from 'node:path';
@@ -206,9 +209,22 @@ export function checkBoundaries(
         problems.push(`${where}: library module imports workbench module "${to}"`);
     }
   }
-  problems.push(...secondReaders(srcDir), ...secondStores(srcDir));
+  problems.push(...secondReaders(srcDir), ...secondStores(srcDir), ...bareLoads(srcDir, modules));
   return problems;
 }
+
+/** A module loaded by itself: not the import of a type, nor one a text writes out. */
+const LOADS = /(?<!later\(\s*\(\) => )(?<!typeof )(?<![\w.])import\((?!\$)[^)]*\)(?!\s*(?:\.[A-Z]|\[))/;
+
+/** Rule 8: a library module that loads another by itself, in whatever test asks first. */
+const bareLoads = (srcDir: string, modules: Record<string, ModuleInfo>): string[] =>
+  walk(srcDir)
+    .filter((f) => modules[owner(srcDir, f)]?.side === 'library' && /(?<!\.(?:test|e2e))\.ts$/.test(f))
+    .filter((f) => LOADS.test(readFileSync(f, 'utf8').replace(/^\s*(?:\/\/|\*|\/\*).*$/gm, '')))
+    .map((f) => {
+      const file = relative(srcDir, f).split(sep).join('/');
+      return `${file}: loads a module by itself; later(() => import('…')) of registry/index.ts keeps no test in memory`;
+    });
 
 /** The one file that looks through the folder of profiles. */
 const PROFILE_READER = 'steps/profilefiles.ts';

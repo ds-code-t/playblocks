@@ -7,7 +7,7 @@ import { existsSync, readdirSync, statSync } from 'node:fs';
 import { join, resolve as resolvePath } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { standsFor } from '../lexicon/index.ts';
-import { PbError } from '../registry/index.ts';
+import { later, PbError } from '../registry/index.ts';
 import { registerFunction } from '../template/index.ts';
 
 /** A parameter of a project function: the Workbench builds its field from this. */
@@ -109,5 +109,5 @@ export async function loadBlocksIn(dir: string): Promise<void> {
     }
   };
   walk(dir, 0);
-  for (const f of files) await import(pathToFileURL(f).href);
+  for (const f of files) await later(() => import(pathToFileURL(f).href));
 }

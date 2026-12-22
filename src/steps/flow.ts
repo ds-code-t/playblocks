@@ -4,7 +4,7 @@
 // naming that, from `testSide`.
 import { catalogEntry, EndSignal, enclosingBlocks, flowNamed, flowNames, runOf } from '../data/index.ts';
 import { standsFor } from '../lexicon/index.ts';
-import { PbError, withArticle } from '../registry/index.ts';
+import { later, PbError, withArticle } from '../registry/index.ts';
 import { currentSettings } from '../settings/index.ts';
 import { resolve } from '../template/index.ts';
 import { inBackground } from './background.ts';
@@ -35,7 +35,7 @@ function callEntry(key: string): (() => Promise<unknown>) | undefined {
   const def = resolve(`{{data:calls.${key}}}`) ?? (catalogEntry(key, 'call') ? `call:${key}` : null);
   if (def === null || def === undefined) return undefined;
   return async () => {
-    const { call } = await import('../calls/index.ts');
+    const { call } = await later(() => import('../calls/index.ts'));
     return call(key, {}, { unresolved: currentSettings().unresolved });
   };
 }
@@ -145,7 +145,7 @@ async function run(a: StepAction, k: DoKit): Promise<unknown> {
     // run flow "…": the kind is said, so a test at that path is refused.
     if (a.runs === 'flow' && t.kind === 'test') throw notA('flow', key, t.kind);
     if (t.kind === 'call') {
-      const { call } = await import('../calls/index.ts');
+      const { call } = await later(() => import('../calls/index.ts'));
       return now(a, key, () =>
         call(t.def as Parameters<typeof call>[0], map ?? {}, { unresolved: currentSettings().unresolved }),
       );
@@ -173,7 +173,7 @@ for (const w of ['run', 'run test', 'run flow']) defineDoer(w, run);
 
 // A service call by name (calls/ in the data tree), or a call definition given inline.
 defineDoer('call', async (a, k) => {
-  const { call } = await import('../calls/index.ts');
+  const { call } = await later(() => import('../calls/index.ts'));
   const v = k.value(a.value ?? '');
   let params = a.input !== undefined ? (k.value(a.input) as Record<string, unknown>) : {};
   if (a.passParent)

@@ -49,6 +49,7 @@ import { cutShown, heldSecrets, told } from './heldsecrets.ts';
 import { keepFrame, keptFrame, maskedFile } from './frames.ts';
 import { holdPicture, putFile, type Shown } from './pictured.ts';
 import { tabKey } from './session.ts';
+import { later } from '../registry/index.ts';
 
 const lines = new WeakMap<TestInfo, string[]>();
 const failedTarget = new WeakMap<TestInfo, string>();
@@ -246,7 +247,7 @@ export async function keepFailureCopy(
     );
     // Its picture, one of the run's pictures.
     if (png) {
-      const { attachPicture } = await import('./run.ts');
+      const { attachPicture } = await later(() => import('./run.ts'));
       await attachPicture(FAILED_PICTURE, png, at, { ti, when: at.when }).catch(() => undefined);
     }
     out.push(

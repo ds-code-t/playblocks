@@ -2,7 +2,7 @@
 // everywhere (the Workbench, an agent, `check`). A run imports the file for it, once, when a step needs
 // the part; until then, and in every tool, the code is there and cannot be called.
 import { pathToFileURL } from 'node:url';
-import { type Definition, holdsCode, isCode, PbError } from '../registry/index.ts';
+import { type Definition, holdsCode, isCode, later, PbError } from '../registry/index.ts';
 import type { HeldDefinition } from './profilefiles.ts';
 
 /** The definitions whose files this process has imported, by file. */
@@ -22,7 +22,7 @@ export function isCodeUnread(h: HeldDefinition, part: string): boolean {
 export async function importCode(held: HeldDefinition[], part: string): Promise<void> {
   for (const { own } of held.map((h) => writes(h, part))) {
     if (imported.has(own.path)) continue;
-    const mod = (await import(pathToFileURL(own.path).href)) as { default?: Definition };
+    const mod = (await later(() => import(pathToFileURL(own.path).href))) as { default?: Definition };
     // A project compiled to CommonJS gives its default export one level further in.
     const def = (mod.default as { default?: Definition } | undefined)?.default ?? mod.default;
     if (!def?.parts) throw new PbError('E_CONFIG', `${own.file} exports no definition`);

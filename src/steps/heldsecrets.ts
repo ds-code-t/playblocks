@@ -2,6 +2,7 @@
 // a one-time code is never recorded, whether or not anything marked it as a secret.
 import type { Page } from '@playwright/test';
 import { reachOf } from '../settings/index.ts';
+import { later } from '../registry/index.ts';
 
 /** A secret field of a page: its ref, and what it holds. */
 export interface HeldSecret {
@@ -16,8 +17,8 @@ export interface HeldSecret {
  */
 export async function heldSecrets(page: Page): Promise<HeldSecret[] | undefined> {
   try {
-    const { BrowserDriver } = await import('../driver-browser/index.ts');
-    const { Snapshot } = await import('../snapshot/index.ts');
+    const { BrowserDriver } = await later(() => import('../driver-browser/index.ts'));
+    const { Snapshot } = await later(() => import('../snapshot/index.ts'));
     const read = await new BrowserDriver(page).read(undefined, { reach: reachOf('hardFailure') });
     const snap = new Snapshot(read.file());
     return snap.nodes

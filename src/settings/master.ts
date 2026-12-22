@@ -24,6 +24,7 @@ import {
   useMasterScope,
   writeBlockFile,
 } from '../data/index.ts';
+import { later } from '../registry/index.ts';
 
 /** The root profile's settings block: the project's default profile. */
 export const MASTER_FILE = 'profiles/default/profile.ts';
@@ -107,7 +108,9 @@ export async function runMasterBody(info: object, root = process.cwd()): Promise
   if (m.body && m.file) {
     const mtime = statSync(m.file).mtimeMs;
     if (bodyCache?.file !== m.file || bodyCache.mtime !== mtime) {
-      const mod = (await import(`${pathToFileURL(m.file).href}?v=${mtime}`)) as { default?: ProfileBlock };
+      const mod = (await later(() => import(`${pathToFileURL(m.file!).href}?v=${mtime}`))) as {
+        default?: ProfileBlock;
+      };
       bodyCache = { file: m.file, mtime, block: mod.default };
     }
     const body = bodyCache.block?.body;
@@ -140,7 +143,9 @@ async function runNamedBody(scope: Scope, name: string, root: string): Promise<v
   const b = readBlockFile(file, 'profile', rel);
   if (!b || b.args < 2) return;
   const mtime = statSync(file).mtimeMs;
-  const mod = (await import(`${pathToFileURL(file).href}?v=${mtime}`)) as { default?: ProfileBlock };
+  const mod = (await later(() => import(`${pathToFileURL(file).href}?v=${mtime}`))) as {
+    default?: ProfileBlock;
+  };
   const body = mod.default?.body;
   if (body) await runInScope(scope, () => body({ system: { os: osName() } }));
 }
