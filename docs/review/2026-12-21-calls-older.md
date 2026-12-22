@@ -29,7 +29,6 @@ Chat `research-calls-older-1221`, 2026-12-21. The calls of `docs/open-items.md` 
 - **2d: the colour roles of the word kinds,** by step 3a.
 - **The identity build of 2026-12-17:** its list of members and its "one check" stand in `src/snapshot/same.ts`; which keys are trusted, and in what order, is the 2026-12-18 build's, and what a later run does with a kept element is phase 5b's. Fold it into the 2026-12-18 call.
 - **Definitions as blocks: a file and an editor for each kind,** when 6c-1b lands (one `define(kind, name, parts)` and one editor). The same for 2b's `defs.add` through each file's own operation, and `defineDefinition('coupling', 'where', …)` in the `where` build.
-- **Library round: "A value already written as the type stays as written when converted",** by 6a.3 (a saved value keeps its type and its original).
 
 ## Holds
 
