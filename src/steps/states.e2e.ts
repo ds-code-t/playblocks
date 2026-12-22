@@ -71,7 +71,7 @@ test('every state of an element is told by its row of the state table, as a chec
       <label>Off <input disabled></label>
       <select aria-label="Size"><option>S</option><option selected>M</option></select>
       <button aria-expanded="true">More</button><button aria-expanded="false">Less</button>
-      <details><summary>Notes</summary>n</details>
+      <details open><summary>Notes</summary>n</details>
       <div aria-busy="true"><button>Loading</button></div>
       <table><tr><td>Ann</td><td></td></tr></table>
       <label>All <input type="checkbox" id="all" checked></label><div role="checkbox" aria-checked="mixed">Some</div>
@@ -102,6 +102,7 @@ test('every state of an element is told by its row of the state table, as a chec
       ['ensure exactly 2 selected Radios are visible', 'ensure no selected Radio is visible'],
       ['ensure the "More" Button is expanded', 'ensure the "Less" Button is expanded'],
       ['ensure the "Less" Button is collapsed', 'ensure the "More" Button is collapsed'],
+      ['ensure the "Notes" Expander is expanded', 'ensure the "Notes" Expander is collapsed'],
       ['ensure the "Loading" Button is busy', 'ensure the "More" Button is busy'],
       ['ensure the 1st Cell is filled', 'ensure the 2nd Cell is filled'],
     ]) {

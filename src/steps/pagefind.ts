@@ -229,7 +229,7 @@ export async function nodeNow(l: Locator): Promise<NodeNow | undefined> {
   return h && nodeOf(l, h);
 }
 
-export type NodeNow = { snap: Snapshot; node: SNode; driver: BrowserDriver };
+type NodeNow = { snap: Snapshot; node: SNode; driver: BrowserDriver };
 
 /** An element of the page's frame, held by its identity. */
 export const heldAt = ({ snap, node, driver }: NodeNow): HeldNode =>

@@ -45,7 +45,7 @@ export interface Member {
 }
 
 /** Where a named element was looked for, for its description to be looked for there again. */
-export interface LookedIn {
+interface LookedIn {
   state: DriverState;
   member?: Member;
 }
