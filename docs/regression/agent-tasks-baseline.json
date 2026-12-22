@@ -56,7 +56,7 @@
    },
    "glance": {
     "answer": "held",
-    "tokens": 259,
+    "tokens": 260,
     "calls": [
      [
       "session start form.html",
@@ -72,7 +72,7 @@
      ],
      [
       "step 'click the \"Sign up\" Button'",
-      88
+      89
      ]
     ]
    }
@@ -132,7 +132,7 @@
    },
    "glance": {
     "answer": "held",
-    "tokens": 234,
+    "tokens": 261,
     "calls": [
      [
       "session start banner.html",
@@ -140,7 +140,7 @@
      ],
      [
       "glance",
-      36
+      63
      ],
      [
       "step 'click the \"Accept all\" Button'",
@@ -256,7 +256,7 @@
    },
    "glance": {
     "answer": "held",
-    "tokens": 205,
+    "tokens": 204,
     "calls": [
      [
       "session start drafts.html",
@@ -268,7 +268,7 @@
      ],
      [
       "act click n28",
-      112
+      111
      ]
     ]
    }
