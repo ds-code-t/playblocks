@@ -96,6 +96,25 @@ const GROUP: Case[] = [
   [['click the "Pick" Button in the 2nd Row containing "Open"'], 'Pick Cy'],
   [['in (the 2nd Row) containing "Bo", click the "Pick" Button'], 'Pick Bo'],
   [['in (the 2nd Row) containing "Ada", click the "Pick" Button'], /nothing was found/, ''],
+  // The place gets the name, of a group and of whatever only the evaluator finds.
+  [
+    ['in (the 2nd Row) containing "Bo" as "r", click the "Pick" Button', 'click the "More" Button in {{r}}'],
+    'Pick Bo, More Bo',
+  ],
+  [
+    [
+      'in the Row whose name contains "Cy" as "r", click the "Pick" Button',
+      'click the "More" Button in {{r}}',
+    ],
+    'Pick Cy, More Cy',
+  ],
+  [
+    [
+      'ensure every Row is visible, then in them containing "Di" as "r": click the "Pick" Button',
+      'click the "More" Button in {{r}}',
+    ],
+    'Pick Di, More Di',
+  ],
   [['click (the 1st "Pick" Button) in the 1st Row'], 'Pick Ada'],
   [['click (the 1st "Pick" Button) in the 2nd Row'], /nothing was found/, ''],
   [['click (the 1st "Pick" Button and the 2nd "Pick" Button) in the 2nd Row'], 'Pick Bo'],

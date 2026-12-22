@@ -49,6 +49,13 @@ export async function toName<H>(a: StepAction, p: NamePlace<H>): Promise<ToName<
       'E_NOT_FOUND',
       `as ${JSON.stringify(name)}: ${what} was not found, so there is nothing to name`,
     );
+  if (a.lex && a.word === 'in') {
+    // The place itself: what the evaluator reads now is looked for inside it.
+    const own = await p.own(a);
+    const at = await own?.now();
+    if (!own || !at) throw none(said(a));
+    return { held: own.held, what: wordsOf(a, a.lex.query!, at) };
+  }
   if (a.lex) {
     const top = a.lex.check ? a.lex.check.subject : a.lex.query;
     if (top?.kind !== 'thing')
@@ -74,8 +81,7 @@ export async function toName<H>(a: StepAction, p: NamePlace<H>): Promise<ToName<
     }
     if (node instanceof DataNode) return { value: node.value };
     const at = node as PageNode;
-    const own = toldByIt(top) ? nameElement(at.snap, at.node).thing : undefined;
-    return { held: await p.hold(at), what: own ?? namedWords(a) };
+    return { held: await p.hold(at), what: wordsOf(a, top, at) };
   }
   const t = a.target;
   if (!t || 'it' in t || listOf(t))
@@ -107,6 +113,10 @@ export async function toName<H>(a: StepAction, p: NamePlace<H>): Promise<ToName<
 
 /** Whether a thing is told by what `it` is as the line runs: said later, the same words name another. */
 export const toldByIt = (q: Operand): boolean => /"kind":"it"/.test(JSON.stringify(q));
+
+/** The words a named element is found again by: those of the line, or its own name where they say `it`. */
+const wordsOf = (a: StepAction, q: Operand, at: PageNode): string =>
+  (toldByIt(q) ? nameElement(at.snap, at.node).thing : undefined) ?? namedWords(a);
 
 /** Whether a phrase's name goes to another thing than the one it acts on, which its action may take away with it. */
 export function namesPlace(a: StepAction): boolean {

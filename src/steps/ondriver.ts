@@ -11,7 +11,7 @@ import { type Operand, textOf } from '../lexicon/index.ts';
 import { currentSettings } from '../settings/index.ts';
 import { applyOverrides, type Query, query, type SNode, Snapshot } from '../snapshot/index.ts';
 import { recordEvent, unfilledDetail } from '../records/index.ts';
-import { currentScope, data, EndSignal, maskError, runInScope, type Scope } from '../data/index.ts';
+import { currentScope, data, defines, EndSignal, maskError, runInScope, type Scope } from '../data/index.ts';
 import { maskText, maskValue, resolveDeep } from '../template/index.ts';
 import { withThresholds } from './capture.ts';
 import { chooseIn } from './choose.ts';
@@ -31,6 +31,7 @@ import {
   underTheHood,
   word,
 } from './grammar.ts';
+import { givenDefinition, namesRead, workOutGiven } from './givenline.ts';
 import { pathOf } from './input.ts';
 import { type ListPlace, overList, waitedFor, waitShown } from './lists.ts';
 import {
@@ -408,6 +409,11 @@ function onDriver(
   };
   /** A phrase, wherever its thing is named: a list, a named element, what the evaluator reads, or plain words. */
   async function does(a: StepAction): Promise<unknown> {
+    if (a.define) {
+      // It runs nothing: nothing is looked for yet. Given anew, a name is worked out anew.
+      data.scope.values.delete(a.define.name);
+      return defines({ [a.define.name]: givenDefinition(a) }, data.scope);
+    }
     if (a.noAction) return recordEvent({ type: 'noAction', text: said(a), why: a.noAction });
     if (a.word === word('opener.hood')) {
       // In full access there is nothing to step out of; out of human mode is for the caller to go.
@@ -459,6 +465,16 @@ function onDriver(
       recordEvent({ type: 'log', level: 'info', msg: `under the hood: names ${hood}` });
       warnIfDistrusted(hood);
     }
+    // In a test the page's loop has worked them out.
+    const names = opts.kit ? [] : namesRead(a);
+    if (names.length)
+      await workOutGiven(names, async (x) => {
+        // Looked for where the line starts, whatever place the phrase that names it is in.
+        const from: DriverState = { ...started };
+        const there = onDriver(h, { ...opts, state: from });
+        await there.side.phrase(x, from);
+        await there.name(x, from);
+      });
     line.it = await does(a);
     // A line of the log says what it says, a value the evaluator read too.
     const { it } = line;
@@ -466,7 +482,7 @@ function onDriver(
     if (a.level !== undefined) done.push(`log: ${maskText(a.lex ? read() : T(a.value))}`);
     // What the line gives back is told with it.
     else if (a.word === 'return') done.push(`return: ${maskText(read())}`);
-    else done.push(a.word);
+    else done.push(a.define ? 'given' : a.word);
     return line.it;
   };
   /** The same place for a quick look, not a wait: a condition's. */

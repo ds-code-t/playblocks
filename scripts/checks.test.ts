@@ -539,11 +539,25 @@ test('boundary check: a value read by hand is refused however it is spelt', (t) 
     String.raw`return /^(\d+)\s*(s|m|h|d)$/.exec(v);`,
     String.raw`return /^(\d+)([smhd])$/.exec(v);`,
     'return { s: 1000, m: 60000, h: 3600000 };',
+    'return { m: 60 * 1000 };',
+    'return Number.parseFloat(v);',
+    'return parseFloat(v) + 1;',
+    'return +v;',
+    'const n = +(v.trim());',
+    'use(1, +v);',
+    "return Number(v.replace(/,/g, ''));",
     "return { 'minute': 6e4 };",
     'return { kb: 1024, mb: 1024 ** 2 };',
   ])
     assert.ok(refused(line).length, line);
-  for (const line of ['return new Date();', 'return Number(v) + 1;', 'return new Date(Date.now() - 60_000);'])
+  for (const line of [
+    'return new Date();',
+    'return Number(v) + 1;',
+    'return new Date(Date.now() - 60_000);',
+    'return v.length + v.trim().length;',
+    'let n = 1; n += v.length; return ++n;',
+    'return `(+${v})`;',
+  ])
     assert.deepEqual(refused(line), [], line);
   // One that reads what a program wrote is listed by its piece, which leaves the list with the line.
   assert.deepEqual(refused('return Date.parse(v);', { 'm/index.ts': ['Date.parse(v)'] }), []);

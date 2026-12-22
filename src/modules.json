@@ -304,7 +304,7 @@
         },
         {
           "is": "a table of the units of time",
-          "pattern": "\\b(?:m|mins?|minutes?|h|hrs?|hours?)['\"]?\\s*:\\s*(?:6e4|60_?000|60e3|3\\.6e6|3_?600_?000|3600e3)\\b"
+          "pattern": "\\b(?:m|mins?|minutes?|h|hrs?|hours?)['\"]?\\s*:\\s*(?:6e4|60_?000|60e3|60 ?\\* ?(?:1e3|1_?000)|3\\.6e6|3_?600_?000|3600e3)\\b"
         },
         {
           "is": "a table of the units of data",
@@ -318,6 +318,10 @@
         {
           "is": "a number told by whether JavaScript reads one",
           "pattern": "\\bNumber\\.is(?:NaN|Finite)\\(\\s*(?:\\+|(?:Number\\.)?(?:Number|parseFloat)\\()"
+        },
+        {
+          "is": "a number JavaScript makes of a text",
+          "pattern": "\\bparseFloat\\(|\\bNumber\\([^()]*\\.replace\\(|(?:^|[=(,:?&|<>!{;\\[]|\\breturn|=>)\\s*\\+(?![+=\\s])\\(?[A-Za-z_]"
         },
         {
           "is": "a number told by a pattern of digits",

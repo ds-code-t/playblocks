@@ -35,7 +35,6 @@ import {
   step,
   EndSignal,
   holdDefinitions,
-  scopeDefinition,
   runInScope,
   useStepRunner,
   fromJson,
@@ -85,9 +84,7 @@ import {
   staleReserved,
   maskText,
   maskValue,
-  hasReference,
   reference,
-  referenceRoots,
   isReference,
 } from '../template/index.ts';
 import { causeLine, possibleCauses } from './causes.ts';
@@ -183,7 +180,7 @@ import {
 } from './loop.ts';
 import { keptWindow, maskCover } from './maskshot.ts';
 import { pictureAtReach } from './reach.ts';
-import { maskLine, maskUnread, valueReadAs } from './readas.ts';
+import { maskLine, maskUnread } from './readas.ts';
 import { tagWay } from './tags.ts';
 import { carriesTag, meaningsReady, profilesInForce, verbRead } from './core.ts';
 import {
@@ -227,6 +224,7 @@ import {
   underTheHood,
   type WheneverRow,
 } from './grammar.ts';
+import { givenDefinition, namesRead, workOutGiven } from './givenline.ts';
 import { WHENEVER_ON } from './whenon.ts';
 import {
   allActions,
@@ -1799,17 +1797,6 @@ function lightValue(v: unknown): unknown {
  * what it collected. The full value is kept until the next phrase ({{it}}, a bare "save as"); the
  * phrase's light record (status, time, a small value) goes to the run log.
  */
-/** Every text a phrase holds (its values, inputs, nested descriptions), for the names its templates read. */
-function phraseStrings(x: unknown, out: string[] = [], depth = 0): string[] {
-  if (depth > 8) return out;
-  if (typeof x === 'string') {
-    if (hasReference(x)) out.push(x);
-  } else if (Array.isArray(x)) for (const v of x) phraseStrings(v, out, depth + 1);
-  else if (x && typeof x === 'object')
-    for (const v of Object.values(x as Record<string, unknown>)) phraseStrings(v, out, depth + 1);
-  return out;
-}
-
 /**
  * A phrase runs with the async definitions it names worked out first and held for it (a `where`
  * entry that is an async function, a subflow, works in steps): the runner's resolves are
@@ -1817,8 +1804,14 @@ function phraseStrings(x: unknown, out: string[] = [], depth = 0): string[] {
  * before the phrase and gives that one value for the whole phrase.
  */
 async function runPhrase(a: StepAction, ctx: RunCtx, run: () => Promise<unknown>): Promise<unknown> {
-  const names = phraseStrings(a).flatMap(referenceRoots);
-  if (names.length) await workOutFused(names, ctx);
+  const names = namesRead(a);
+  if (names.length)
+    await workOutGiven(names, (x) => {
+      // Looked for where the line starts, whatever place the phrase that names it is in.
+      const from: RunCtx = { ...ctx, root: undefined, prev: undefined, appAt: undefined, at: {} };
+      useInside(from);
+      return runActions([x], from);
+    });
   const release = names.length ? await holdDefinitions(names) : undefined;
   try {
     return await runPhraseHeld(a, ctx, run);
@@ -2369,37 +2362,11 @@ const PAGE_SIDE: LoopSide<RunCtx> = {
  * when something uses it; several given lines stack onto that one step.
  */
 const pendingFused = new WeakMap<Scope, Record<string, unknown>>();
-/** A given thing: the find it does when a step first uses its name. */
-const fusedFinds = new WeakMap<object, { name: string; action: StepAction }>();
-/** Given things being worked out now (a find that names itself does not loop). */
-const fusedWorking = new Set<string>();
-
-/** The definition a given line makes: a value given back when used, or a thing found when used. */
-function fusedDefinition(a: StepAction): unknown {
-  const d = a.define!;
-  if (d.value !== undefined) {
-    const value = d.value;
-    return () => {
-      recordEvent({ type: 'definition', name: d.name, worked: true });
-      return a.readAs ? valueReadAs(a, value, resolve(value)) : value;
-    };
-  }
-  const fn = () => {
-    throw new PbError('E_INPUT', `"${d.name}" names a thing, found when a step uses {{${d.name}}}`, {
-      possibleCause:
-        'this may be because the name was read outside a step (a thing is found by the step that uses it)',
-    });
-  };
-  // Found as a place is found: nothing is done to it.
-  fusedFinds.set(fn, { name: d.name, action: { ...a, word: word('in'), define: undefined } });
-  return fn;
-}
-
 /** A given line: it runs nothing, it adds a definition for the next step. */
 function addFused(a: StepAction, sentence: string): undefined {
   const d = a.define!;
   recordEvent({ type: 'definition', sentence, name: d.name });
-  const def = { [d.name]: fusedDefinition(a) };
+  const def = { [d.name]: givenDefinition(a) };
   pendingFused.set(data.scope, { ...(pendingFused.get(data.scope) ?? {}), ...def });
   return undefined;
 }
@@ -2505,34 +2472,6 @@ function takeFused(): Record<string, unknown> | undefined {
   const p = pendingFused.get(data.scope);
   if (p) pendingFused.delete(data.scope);
   return p;
-}
-
-/**
- * Work out the given things a phrase names, before it runs: each is found then, through
- * the normal find path, and named in the scope that holds the definition, so the step and its
- * nested steps read it as any named element from then on.
- */
-async function workOutFused(names: string[], ctx: RunCtx): Promise<void> {
-  for (const n of new Set(names)) {
-    for (let s: Scope | undefined = data.scope; s; s = s.parent) {
-      if (s.values.has(n)) break;
-      const def = scopeDefinition(s, n);
-      if (!def) continue;
-      const f = fusedFinds.get(def.fn);
-      if (!f || fusedWorking.has(n)) break;
-      fusedWorking.add(n);
-      try {
-        // Looked for where the line starts, whatever place the phrase that names it is in.
-        const from: RunCtx = { ...ctx, root: undefined, prev: undefined, appAt: undefined, at: {} };
-        useInside(from);
-        await runInScope(s, () => runActions([{ ...f.action, nameAs: { name: n } }], from));
-        recordEvent({ type: 'definition', name: n, worked: true });
-      } finally {
-        fusedWorking.delete(n);
-      }
-      break;
-    }
-  }
 }
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -3507,7 +3446,7 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
     return;
   }
   // A given line with its step on the same line: the name is the step's from here on.
-  if (a.define) return defines({ [a.define.name]: fusedDefinition(a) }, data.scope);
+  if (a.define) return defines({ [a.define.name]: givenDefinition(a) }, data.scope);
   // `under the hood, …`: one phrase steps out of human mode and may use
   // the unrestricted query (an aria-label, a test id); it runs, and the log notes it.
   if (a.word === 'opener.hood') {

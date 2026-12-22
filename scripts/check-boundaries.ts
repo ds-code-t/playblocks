@@ -86,6 +86,21 @@ const NO_COPIES: Record<string, string[]> = {
   'steps/runrecover.ts': ['new Date(last)'],
   'steps/tense.ts': ['new Date(t)'],
   'template/times.ts': ['return onCalendar(new Date(v))'],
+  // A length as the browser worked it out (`12px`), and one a drawing says.
+  'driver-browser/domsnap.ts': [
+    '.map((x) => Number.parseFloat(x))',
+    "Number.parseFloat(st['font-size'])",
+    "Number.parseFloat(st['border-left-width'])",
+  ],
+  'driver-browser/inpage.ts': [
+    'Number.parseFloat(css.getPropertyValue(name))',
+    'Number.parseFloat(own.getPropertyValue(`padding-${side}`))',
+  ],
+  'snapshot/raster.ts': ["Number.parseFloat(inherited(p, 'stroke-width') ?? '')"],
+  'workbench/overlay.ts': ['Number.parseFloat(css.paddingLeft)', 'Number.parseFloat(css.paddingTop)'],
+  // The size of a screen, as the system's own tool prints it, and where a slider of a page stands.
+  'remote/facts.ts': ['width: +m[2], height: +m[3]', 'width: +m[1]', 'height: +m[2],'],
+  'steps/recording.ts': ['show(+at.value)'],
   // A number as code writes it: on a command line, in an environment variable, in an expression.
   'cli/args.ts': ['.test(nextArg)'],
   'settings/kinds.ts': ["f.kind === 'number'"],
