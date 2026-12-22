@@ -4,7 +4,7 @@ status: active
 purpose: Take step 5au of docs/plan.md: a check box drawn over, words a style draws, an emptied date's log line, a time after a value in quotes, and the board's guard, to completion
 started: 2026-12-22T19:34:15Z
 last seen: 2026-12-22T23:37:21Z
-inbox mark: 2026-12-22T23:32:47Z
+inbox mark: 2026-12-22T23:41:39Z
 
 ## Log
 - 2026-12-22T19:34:15Z started: Take step 5au of docs/plan.md: a check box drawn over, words a style draws, an emptied date's log line, a time after a value in quotes, and the board's guard, to completion
