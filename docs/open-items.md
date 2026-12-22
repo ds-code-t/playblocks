@@ -698,6 +698,7 @@ What an agent pays for a whole task (Dan, 2026-12-20 21:03 to 22:04), what is le
   - In no step: a check that holds for hundreds of things holds each of them for `it` and `them`, though nothing after it may ask: `ensure every Cell in the "Age" Column is at least 0` reads 1,000 cells in under a second and then takes 11 s and 200 MB to set a pin on each. They could be held when a phrase asks.
   - `log the 1st Data Row in {{orders}}` does not read, where `save the 1st Data Row in {{orders}} as "row"` does.
 
+- Found by pass 5c, step 5e's, urgent: a secret typed on a live session stands in clear in the reply's glance and `snap`, and in the session's frames (`src/agent/sessions.ts`); what the watch keeps of a response body is 3w's.
 - Found by step 5b:
   - Step 5d's: a built-in profile that switches itself on by what the page shows (`builtInProfiles: auto`: AG Grid, Bootstrap, Pega …) never does, in a test or a session: nothing but tests calls `ensurePacks` (`src/steps/packs.ts`). It also looks in the page's own world, which a step at the level `isolated` may not; the frame holds what it asks.
   - Step 5d's: a name given to an element on a page (`click the "Go" Button as "go"`) reads the element in the page's own world (`readElement` in `src/steps/named.ts`), where the frame a step read a moment before says the same.
