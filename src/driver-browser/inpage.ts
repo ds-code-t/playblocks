@@ -35,6 +35,8 @@ export interface InPageReply {
   partly: number[];
   /** The letters a placeholder has of its own, by its field. */
   letters: [number, string][];
+  /** Those the first line of a block has of its own. */
+  lines: [number, string][];
   focused?: number;
   /** The style sheets a script may read: one of another site it may not. */
   sheets: SheetText[];
@@ -426,6 +428,14 @@ export function readInPage(opts: InPageOptions): string {
         }
       }
   }
+  // Asked of every element only where a sheet has such a rule.
+  const lines: [number, string][] = [];
+  if (sheets.some((s) => s.text.includes('first-line') && s.text.includes('text-transform')))
+    for (const [n, i] of numbers) {
+      if (n.nodeType !== 1) continue;
+      const own = getComputedStyle(n as Element, '::first-line').textTransform;
+      if (own && own !== getComputedStyle(n as Element).textTransform) lines.push([i, own]);
+    }
   const page = document.scrollingElement ?? document.documentElement;
   const read: InPageReply = {
     reply: {
@@ -451,6 +461,7 @@ export function readInPage(opts: InPageOptions): string {
     invalid,
     partly,
     letters,
+    lines,
     ...(focused !== undefined ? { focused } : {}),
     sheets,
     canvases,

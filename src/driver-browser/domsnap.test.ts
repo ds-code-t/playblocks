@@ -9,7 +9,7 @@ import {
   averageColour,
   textShowing,
   hoverRulesIn,
-  placeholderRulesIn,
+  letterRulesIn,
   imageColourOf,
   readDomTree,
   useParser,
@@ -20,12 +20,20 @@ test('the rules that give a placeholder letters of its own, by the field they ar
     .a::placeholder, .b input::-webkit-input-placeholder, .c { color: red; text-transform: uppercase }
     @media (min-width: 10px) { ::placeholder { text-transform: none } }
     .d::placeholder { color: red } .e { text-transform: lowercase }`;
-  assert.deepEqual(placeholderRulesIn(css), [
+  assert.deepEqual(letterRulesIn(css, 'placeholder'), [
     { on: '.a', letters: 'uppercase' },
     { on: '.b input', letters: 'uppercase' },
     { on: '*', letters: 'none' },
   ]);
-  assert.deepEqual(placeholderRulesIn('.a { text-transform: uppercase }'), []);
+  assert.deepEqual(letterRulesIn('.a { text-transform: uppercase }', 'placeholder'), []);
+  // The first line of a block, in both ways to write it.
+  assert.deepEqual(
+    letterRulesIn(
+      '.a::first-line, p:first-line { text-transform: uppercase } .b::first-line { color: red }',
+      'first-line',
+    ).map((r) => r.on),
+    ['.a', 'p'],
+  );
 });
 
 test('hover rules that show content are read from a style sheet', () => {
@@ -52,7 +60,9 @@ test('a sheet with a long picture written into it is read in no time', () => {
   const picture = `.y { src: url("data:image/svg+xml,<style>.a{fill:red}</style>${'A'.repeat(400_000)}") }`;
   const t = performance.now();
   assert.deepEqual(
-    placeholderRulesIn(`${picture} .x::placeholder { text-transform: none } ${picture}`).map((r) => r.on),
+    letterRulesIn(`${picture} .x::placeholder { text-transform: none } ${picture}`, 'placeholder').map(
+      (r) => r.on,
+    ),
     ['.x'],
   );
   assert.deepEqual(

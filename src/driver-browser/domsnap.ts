@@ -131,6 +131,8 @@ interface FieldsTold {
   words: Map<number, string>;
   /** The letters (`text-transform`) a placeholder has of its own, where a style gives it some. */
   letters?: Map<number, string>;
+  /** Those the first line of a block has of its own (`::first-line`). */
+  lines?: Map<number, string>;
 }
 
 /** What a page drew on a canvas (src/steps/canvastext.ts keeps the notes), and the canvas's own size. */
@@ -757,18 +759,25 @@ export async function styleSheetsOf(cdp: CDPSession): Promise<SheetText[]> {
   return out;
 }
 
+/** What of an element a style may draw in letters of its own, and how a sheet's selector says it. */
+const PSEUDO = {
+  placeholder: /::?(?:-webkit-input-|-moz-|-ms-input-)?placeholder\b/i,
+  'first-line': /::?first-line\b/i,
+};
+
 /**
  * The letters a sheet gives the placeholders alone (`.find::placeholder { text-transform: uppercase }`),
- * by backend id: the reply tells a field's style, not its placeholder's. The browser matches the
- * selectors, in the top document, and only where a sheet has such a rule.
+ * or the first lines alone, by the backend id of the element: the reply tells an element's style, not
+ * these. The browser matches the selectors, in the top document, and only where a sheet has such a rule.
  */
-export async function placeholderLetters(
+export async function lettersApart(
   cdp: CDPSession,
   root: Promise<number | undefined>,
   sheets: SheetText[],
+  of: keyof typeof PSEUDO,
 ): Promise<Map<number, string> | undefined> {
-  const rules = sheets.flatMap((s) => placeholderRulesIn(s.text));
-  const nodeId = rules.length ? await root : undefined;
+  const rules = sheets.flatMap((s) => letterRulesIn(s.text, of));
+  const nodeId = rules.length ? await root.catch(() => undefined) : undefined;
   if (nodeId === undefined) return undefined;
   const out = new Map<number, string>();
   // In the sheets' order: a later rule has the last word.
@@ -787,10 +796,10 @@ export async function placeholderLetters(
  */
 const RULE = /(?<=^|[{}])([^{}]+)\{([^{}]*)\}/g;
 
-/** The rules of a style sheet that give a placeholder letters of its own. */
-export function placeholderRulesIn(css: string): { on: string; letters: string }[] {
-  if (!/placeholder/.test(css) || !/text-transform/.test(css)) return [];
-  const pseudo = /::?(?:-webkit-input-|-moz-|-ms-input-)?placeholder\b/i;
+/** The rules of a style sheet that give a placeholder, or a first line, letters of its own. */
+export function letterRulesIn(css: string, of: keyof typeof PSEUDO): { on: string; letters: string }[] {
+  if (!css.includes(of) || !/text-transform/.test(css)) return [];
+  const pseudo = PSEUDO[of];
   return [...css.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(RULE)].flatMap(([, sel, body]) => {
     const letters = /(?:^|;)\s*text-transform\s*:\s*([\w-]+)/i.exec(body!)?.[1];
     if (!letters) return [];
@@ -1043,6 +1052,47 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
     while (e && !e.style) e = ofEl(e.parent);
     return e ? styledLetters(text, e.style!['text-transform']) : text;
   };
+  /**
+   * The first line of a block whose style draws it in letters of its own (`::first-line`): its texts and
+   * their runs are written as drawn there. A box of its own in the line (an inline block, a float) is no
+   * part of it, and a text with other letters than the block's keeps them.
+   */
+  const firstLine = (block: Nd, letters: string): void => {
+    const plain = block.style?.['text-transform'];
+    let line: Run | undefined;
+    /** Whether the line may go on after an element's content. */
+    const through = (e: Nd): boolean =>
+      e.kids.every((k) => {
+        if (k.type === 1 && !k.pseudo)
+          return /^(inline|block|list-item|flow-root|contents)$/.test(k.style?.display ?? '') &&
+            (k.style?.float ?? 'none') === 'none' &&
+            !/absolute|fixed/.test(k.style?.position ?? '')
+            ? through(k)
+            : true;
+        if (k.type !== 3 || !k.runs?.length || k.ltext === undefined) return true;
+        const on = k.runs.filter((r) => r.y + r.h / 2 < (line ??= k.runs![0]!).y + line.h);
+        if (on.length && (e.style ?? block.style)?.['text-transform'] === plain) {
+          let [text, from] = ['', 0];
+          for (const r of k.runs) {
+            const drawn = on.includes(r) ? styledLetters(r.t, letters) : r.t;
+            text += k.ltext.slice(from, r.at);
+            from = r.at + r.t.length;
+            r.at = text.length;
+            r.t = drawn;
+            text += drawn;
+          }
+          k.ltext = text + k.ltext.slice(from);
+        }
+        return on.length === k.runs.length;
+      });
+    through(block);
+  };
+  if (opts.fields?.lines?.size)
+    for (const list of docs)
+      for (const n of list) {
+        const letters = n.type === 1 && n.style ? opts.fields.lines.get(n.backend) : undefined;
+        if (letters) firstLine(n, letters);
+      }
   /** The first letters the page draws apart (`::first-letter`), by the element whose text begins with it. */
   const apart = new Map<Nd, Nd>();
   for (const list of docs)

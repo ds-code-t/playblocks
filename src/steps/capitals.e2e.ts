@@ -8,6 +8,7 @@ import { runTests } from '../config/index.ts';
 const PAGE = `<style>
   .up { text-transform: uppercase } .cap { text-transform: capitalize }
   .first::first-letter { text-transform: uppercase; font-size: 30px }
+  .lead { width: 200px; font: 16px monospace } .lead::first-line { text-transform: uppercase }
   .town::placeholder { text-transform: uppercase } .low { text-transform: lowercase }
 </style>
 <button class="up" onclick="said.textContent = 'paid'">pay now</button>
@@ -20,6 +21,7 @@ const PAGE = `<style>
 <textarea class="low" placeholder="ANY NOTES"></textarea>
 <p class="up">shipping address</p>
 <p class="first">hello there</p>
+<p class="lead">once upon a time there was a queen</p>
 <label>Colour <select class="up"><option>red</option><option>navy blue</option></select></label>
 <table><tr><th class="up">state</th><th>Amount</th></tr>
 <tr><td class="up">new orders</td><td>12</td></tr><tr><td class="up">old orders</td><td>7</td></tr></table>
@@ -40,6 +42,7 @@ const HOLD = [
   'enter "Oslo" into the "FIND A SHOP" Textbox, then ensure the "FIND A SHOP" Textbox is "Oslo"',
   'ensure the "SHIPPING ADDRESS" Text is visible',
   'ensure the "Hello there" Text is visible',
+  'ensure the "ONCE UPON A TIME there was a queen" Text is visible',
   'click the Cell containing "NEW ORDERS"',
   'ensure the 1st "STATE" Cell is "NEW ORDERS"',
   'save the 1st Cell as "c", then ensure "{{c}}" is "NEW ORDERS", then ensure the 1st Cell is "{{c}}"',
@@ -53,6 +56,7 @@ const REFUSED = [
   'click the "pay now" Button',
   'click the "place order" Button',
   'ensure the "shipping address" Text is visible',
+  'ensure the "once upon a time there was a queen" Text is visible',
   'click the Cell containing "new orders"',
   'enter "Oslo" into the "find a town" Textbox',
   'select "navy blue" from the "Colour" Dropdown',

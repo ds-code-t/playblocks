@@ -290,7 +290,8 @@ test('both readers give the same markup, the same text as drawn and the same lev
       .kg::after { content: " " attr(data-unit) } .icon::before { content: "\\2605" / "Star" }
       .up, .up input { text-transform: uppercase } .title { text-transform: capitalize }
       .town::placeholder, #none::placeholder { text-transform: uppercase } .up .town::placeholder { text-transform: capitalize }
-      .drop::first-letter { font-size: 2em; text-transform: uppercase } .narrow { width: 90px } .two { columns: 2; width: 300px }
+      .drop::first-letter { font-size: 2em; text-transform: uppercase } .narrow { width: 90px }
+      .lead { width: 220px; font: 16px monospace } .lead::first-line { text-transform: uppercase } .two { columns: 2; width: 300px }
       .dark { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='8'%3E%3Crect width='8' height='8' fill='%23224466'/%3E%3C/svg%3E"); color: #fff }
       .blend { mix-blend-mode: multiply; background: #ff0; color: #808 }
     </style>
@@ -302,6 +303,9 @@ test('both readers give the same markup, the same text as drawn and the same lev
     <p class="title">one two-three don't</p><p class="drop">read as drawn</p>
     <p class="up">pay now stra&szlig;e</p><p class="narrow">hello wide  world
       of <a href="#a">things that wrap</a></p>
+    <p class="lead">it was <b>a cold</b> night, and <a href="#d">the stra&szlig;e went on for</a> miles</p>
+    <div class="lead"><p>one in the other goes the same way</p><p>and only the first</p></div>
+    <p class="lead"><span style="display:inline-block">apart</span> is not</p>
     <div class="two">Lorem ipsum <a href="#b">dolor sit amet consectetur adipiscing elit sed</a> eiusmod tempor incididunt ut labore</div>
     <p><span class="icon">Fav</span> <span class="kg" data-unit="kg">12</span></p>
     <p class="dark">On a picture</p><p class="blend">Blend</p><p style="border-left:4px solid #c81e1e">Could not save</p>
@@ -327,6 +331,10 @@ test('both readers give the same markup, the same text as drawn and the same lev
     'data-pb-words="Near The Sea"',
     'NOT YET',
     "One Two-Three Don't",
+    // The first line of a block, over what stands in it and no further.
+    'A COLD',
+    'and only the first',
+    ' IS NOT',
   ])
     assert.ok(
       markup.some((l) => l.includes(words)),
