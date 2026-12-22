@@ -3,7 +3,7 @@
 status: active
 purpose: Take step 5b of docs/plan.md: the rest of what 2c found (live sessions, a partly ticked box, options lists, the dense screen, shift-click on canvas text, the desktop refs' guard, passkeys on a Row, triggers' world, soft failures), to completion
 started: 2026-12-22T04:02:55Z
-last seen: 2026-12-22T06:17:19Z
+last seen: 2026-12-22T06:17:21Z
 inbox mark: 2026-12-22T06:00:37Z
 
 ## Log
@@ -14,3 +14,4 @@ inbox mark: 2026-12-22T06:00:37Z
 - 2026-12-22T05:00:33Z step 5b: live sessions done, running the touched tests, then docs and push
 - 2026-12-22T05:33:09Z 5b done and checked; waiting for 4a's push, then mine
 - 2026-12-22T06:05:06Z 5b checked; waits for 4a
+- 2026-12-22T06:17:21Z released step-5b: Step 5b is on main (d8d58b27): live sessions, a partly ticked box, options lists, the full-size screen at dense, a key held on canvas text, the desktop refs' guard, use of a passkey only, triggers read as steps read
