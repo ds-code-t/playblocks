@@ -900,7 +900,8 @@ What an agent pays for a whole task (Dan, 2026-12-20 21:03 to 22:04), what is le
   - Step 6a.2's: `the "Color" Dropdown options count is 2` fails, and a dropdown's options cannot be compared with another dropdown's (refused: they compare with texts or with a list a step kept); `is none of ("a" and "b")` and `is any of (…)` of an element do not read, where `is one of (…)` and `contains none of (…)` do.
 
 - Found by pass 5c of 3t-2, 3x and 4b (`docs/review/2026-12-22-5c-second-passes.md`): finding 4, step 5l's, urgent (what is left of a secret in `ax.json` and the log).
-- Found by step 5m, in no step:
+- Found by passes 5j2 and 5q (`docs/review/2026-12-22-5j2-second-passes.md`, `2026-12-22-5q-second-pass.md`): a thing further down in a list that scrolls, step 5p's; a field answering to another's label, step 5v's, urgent; a check of the past that never looks in a frame, step 5w's, urgent; secrets in `.run-store` after a session, step 5l's; the rest, step 5x's.
+- Found by step 5m, step 5x's:
   - A date field a page draws itself in parts (Material UI's and React Aria's: a group of editable parts, `role="spinbutton"`, one each for the month, the day and the year) is no Date Box: `enter "2027-03-14" into the "Start" Date Box` finds nothing. Its parts say their numbers (`aria-valuemin`, `aria-valuemax`, `aria-valuenow`), so it could be typed as the browser's own is (`src/driver-browser/dateparts.ts`).
   - A style's `::first-line` in capitals reads as the markup has it, in both readers: a rule of a sheet would have to be matched, as a placeholder's is (`placeholderRulesIn` in `src/driver-browser/domsnap.ts`), and the first line told by the boxes of its text.
   - `click the "Save" Button in the 2nd Browser` reads, passes `check` and finds nothing: a phrase's own thing tells its browser by its name alone (`inBrowser` in `src/steps/bind.ts`), where a line's place and `switch to` take a place in the order too.
