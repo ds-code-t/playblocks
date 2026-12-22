@@ -1,6 +1,6 @@
 # The board: several chats working on PlayBlocks at once
 
-Dan, 2026-12-06: several Claude chats in this Project may work at the same time (one building, one planning, one following up open items). They coordinate through this board on `main`, so none overwrites, duplicates or contradicts another's work. Use `scripts/board.mjs` for every board action: it fetches main, writes the board in a private copy of main of its own (`.git/pb-board`), and pushes at once. It never rebases, merges, stashes or commits anything in your checkout; when main moved meanwhile it pushes nothing and says to run the command again. It never overwrites another chat's claim.
+Dan, 2026-12-06: several Claude chats in this Project may work at the same time (one building, one planning, one following up open items). They coordinate through this board on `main`, so none overwrites, duplicates or contradicts another's work. Use `scripts/board.mjs` for every board action: it fetches main, writes the board in a private copy of main of its own (`.git/pb-board`), and pushes at once. It never rebases, merges, stashes or commits anything in your checkout; when main moved meanwhile it pushes nothing and says to run the command again. It never overwrites a claim.
 
 ## Words
 
@@ -19,7 +19,8 @@ Dan, 2026-12-06: several Claude chats in this Project may work at the same time 
 
 - **Claim before you change anything** (code or docs beyond the board):
   `node scripts/board.mjs claim <chat> <item> "<files or areas it touches>"`
-  Items are named after the open item or area: `oi-25-layer-cut`, `build-remote-machines`, `design-session-g23`. If the command says another chat holds it, do not work on it: post a message to that chat or pick something else.
+  Items are named after the open item or area: `oi-25-layer-cut`, `build-remote-machines`, `design-session-g23`. If the command says another chat holds it, do not work on it: post a message to that chat or pick something else. If it says your own name holds it and you did not make that claim, another chat goes by your name: start under another name and take another item.
+- **When a claim's files change,** say so on the claim you hold: `node scripts/board.mjs touches <chat> <item> "<files or areas it touches now>"`.
 - **Decisions with Dan** go where they always go (`docs/plan.md`, `docs/open-items.md`, with the reasons behind the design in `docs/principles.md`), in small commits of their own, rebased on the latest `main` before pushing. On a conflict keep both sides' intent; never drop or revert another chat's lines or commits.
 - **Planning chats change documents only.** Code belongs to the chat that claimed it.
 - **Heartbeat:** every command updates your chat's "last seen". During long work, at least every 30 minutes: `node scripts/board.mjs note <chat> "<one line of progress>"`.

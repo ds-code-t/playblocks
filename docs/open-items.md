@@ -409,6 +409,14 @@ Judgment calls in building `scripts/agent-tasks.ts`, for review:
 - **The pages are plain HTML files in `scripts/agent-tasks/`**, served by the script on 127.0.0.1; no npm script runs it (`package.json` is outside the step's files): `npm run build`, then `node scripts/agent-tasks.ts`.
 - **Level 2 stays in the open item:** it is locked and not built, so it keeps its line, though the item is otherwise step 5a's.
 
+### How the chats work together
+
+Judgment calls in the board's claim, for review:
+
+- **A chat is refused an item its own name already holds,** since two chats may name themselves alike (`build-3e-1221` twice) and the board cannot tell them apart. The refusal says to start under another name.
+- **`touches <chat> <item> "<files>"` is how a chat changes the files its claim names;** the claim keeps the time it was made.
+- **A `start` or a `claim` that loses the push looks again before it says to run it again,** so a name or an item taken in that moment is refused by its own reason.
+
 ### The Workbench's look and layout
 
 Dan checks these himself while using the Workbench (2026-12-18).
@@ -496,7 +504,7 @@ What an agent pays for a whole task with the glance (Dan, 2026-12-20 21:03 to 22
 - Found by step 6a's design (section 14), each for the part named: `boolean`, `lowercase`, `uppercase`, `resolve`, `unmask`, `json`, `yaml` and `xml` do nothing, `zip-code`, `phone`, `email`, `url`, `uuid`, `address` and `path` convert and check nothing in a save, two texts compare as numbers, and the time functions read `12/10/2026` month first (6a.1); `get every email Match in …` looks in `data/patterns` only (6a.1); `save the … options`, `save the title`, `save the url`, a Checkbox's value, a Section saved without a conversion and an address's `zip-code` save the wrong thing (6a.2); a kept element in an expression writes itself in quote marks (6a.3); `save every zip-code in "{{a}}"` keeps the word `zip-code` (6a.4); a slot's kind is typed into the page and never checked (6a.5).
 
 - Step 3h's: a kept secret is written in clear text to the ledger's run files by a flow's ledger option and by `recordInLedger` (`src/steps/ledger.ts`), and publishing copies them to the shared dashboard; a named selector that is no picture is never found (`targetQuery` in `src/steps/finder.ts`; `src/data/datamodel.e2e.ts` fails on main); `{{run: x}}` throws when nothing saved `x`; `"{{x}}" is resolved` passes when nothing saved it; a ledger entry over 2,000 characters is cut without a word; a check on a named step looks on the page.
-- Step 3j's, found by step 3c's passes (`docs/review/2026-12-21-3c-second-passes.md`): 27 build labels in forms the rule does not read; module pages and the grammar's write-up that say what the program does not do; the pipe's words after `env:`, `secret:` and `file:`; `src/workbench/defsops.e2e.ts` fails on main; the reader in the page leaves out `data-pb-border`; a data file's field `key:` taken as its key; `scripts/board.mjs` lets a chat claim an item another chat or the chat itself already holds (step 3p).
+- Step 3j's, found by step 3c's passes (`docs/review/2026-12-21-3c-second-passes.md`): 27 build labels in forms the rule does not read; module pages and the grammar's write-up that say what the program does not do; the pipe's words after `env:`, `secret:` and `file:`; `src/workbench/defsops.e2e.ts` fails on main; the reader in the page leaves out `data-pb-border`; a data file's field `key:` taken as its key.
 - Found by step 6d's design, for 6d-1: a nested block's `signals: { x: 'off' }` does nothing; `ensure the "waitTime" setting equals "waitTime"` passes; a pin does not hold on its own block. For 5b: `use the "Ada" Row` asks for a passkey; the signal and page-load triggers read in the page's own world at the level `isolated`.
 
 - Found by step 4c, urgent: `click the "Two" Button, then click the next Button` clicks every Button after Two, not the next one (`next` gets no position in `src/steps/bind.ts`; step 3h); text that wraps inside a word is read with a space at the break (`2026-12- 10`, `R-1042- 77- ABCD`), so a date or a code fails to read or is saved wrong (the joining of Chrome's text runs; step 3m); `A is before B` and `A is after B` are wrong for things that share no parent (linkedom's `compareDocumentPosition` goes by depth: `relate` in `src/steps/lexrun.ts`, `src/snapshot/markers.ts`, `src/snapshot/wordsfirst.ts`; step 3m).

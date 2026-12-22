@@ -4,12 +4,15 @@
 // kept in .git/pb-board), never in your checkout: it never rebases, merges, stashes, resets or
 // commits anything of yours. It fetches main, writes there, and pushes the board files at once.
 // When main moved in the meantime, nothing is pushed and the command says to run it again (the
-// next run starts from the new main); a claim another chat made first is never overwritten.
+// next run starts from the new main). A claim is never overwritten: an item a chat holds is refused,
+// to the chat of that name too (two chats may have named themselves alike), and a claim that landed
+// first wins. `touches` changes the files of a claim the chat holds.
 // No dependencies: Node and git only.
 //
 //   node scripts/board.mjs start <chat> "<what this chat is for>"
 //   node scripts/board.mjs status [<chat>]          who is active, what is claimed, new messages
 //   node scripts/board.mjs claim <chat> <item> "<files or areas it touches>"
+//   node scripts/board.mjs touches <chat> <item> "<files or areas it touches now>"
 //   node scripts/board.mjs release <chat> <item> ["<what was done>"]
 //   node scripts/board.mjs post <chat> <to|all> "<message>"
 //   node scripts/board.mjs inbox <chat> [--mark]     messages for <chat> or all, since its mark
@@ -65,8 +68,11 @@ function pull() {
   for (const d of [CHATS, CLAIMS, MESSAGES]) mkdirSync(d, { recursive: true });
 }
 
-/** Commit only the given board paths and push once; when main moved, push nothing and say so. */
-function push(paths, message) {
+/**
+ * Commit only the given board paths and push once. When main moved, push nothing and say so; `check`
+ * is asked first, on the new main, so what landed meanwhile is refused by its own reason.
+ */
+function push(paths, message, check) {
   git('add', '--', ...paths);
   const staged = git('diff', '--cached', '--name-only', '--', ...paths).trim();
   if (!staged) return;
@@ -74,6 +80,10 @@ function push(paths, message) {
   try {
     git('push', '--quiet', 'origin', 'HEAD:main');
   } catch {
+    if (check) {
+      pull();
+      check();
+    }
     fail('main moved while this was written, so nothing was pushed; run the command again');
   }
 }
@@ -106,18 +116,20 @@ const [cmd, ...args] = process.argv.slice(2);
 switch (cmd) {
   case 'start': {
     const chat = slug(args[0]);
-    pull();
     const p = chatFile(chat);
-    if (existsSync(p) && field(read(p), 'status') === 'active') {
-      if (hoursSince(field(read(p), 'last seen')) < STALE_HOURS)
+    const free = () => {
+      const t = read(p);
+      if (field(t, 'status') === 'active' && hoursSince(field(t, 'last seen')) < STALE_HOURS)
         fail(`chat "${chat}" is active on the board; pick another name`);
-    }
+    };
+    pull();
+    free();
     const old = read(p).replace(/^[\s\S]*?\n## Log\n/, '');
     writeFileSync(
       p,
       `# Chat "${chat}"\n\nstatus: active\npurpose: ${args[1] ?? ''}\nstarted: ${now()}\nlast seen: ${now()}\ninbox mark: ${now()}\n\n## Log\n${old.trim() ? `${old.trim()}\n` : ''}- ${now()} started: ${args[1] ?? ''}\n`,
     );
-    push([p], `Board: chat ${chat} starts`);
+    push([p], `Board: chat ${chat} starts`, free);
     report(chat);
     break;
   }
@@ -129,22 +141,38 @@ switch (cmd) {
   case 'claim': {
     const chat = slug(args[0]);
     const item = slug(args[1]);
+    const p = join(CLAIMS, `${item}.md`);
+    const free = () => {
+      const t = read(p);
+      const by = field(t, 'chat');
+      if (by === chat)
+        fail(
+          `"${item}" is already claimed by "${chat}", since ${field(t, 'since')}. If this chat did not make that claim, another chat goes by the same name: start under another name and take another item. To change the files your own claim names: touches ${chat} ${item} "<files>"`,
+        );
+      if (by) fail(heldBy(item, t));
+    };
+    pull();
+    free();
+    writeFileSync(p, claimText(chat, now(), args[2] ?? ''));
+    const c = touch(chat, `claimed ${item}`);
+    push([p, c], `Board: ${chat} claims ${item}`, free);
+    console.log(`claimed ${item}`);
+    break;
+  }
+  case 'touches': {
+    const chat = slug(args[0]);
+    const item = slug(args[1]);
+    if (!args[2]) fail('the files or areas are missing');
     pull();
     const p = join(CLAIMS, `${item}.md`);
-    const mine = () => {
-      const by = field(read(p), 'chat');
-      if (by && by !== chat) {
-        const age = claimAge(read(p));
-        fail(
-          `"${item}" is claimed by chat "${by}"${age > STALE_HOURS ? ` (stale: ${Math.round(age * 10) / 10} h; say so in your chat file, then release it for them)` : ''}`,
-        );
-      }
-    };
-    mine();
-    writeFileSync(p, `chat: ${chat}\nsince: ${now()}\ntouches: ${args[2] ?? ''}\n`);
-    const c = touch(chat, `claimed ${item}`);
-    push([p, c], `Board: ${chat} claims ${item}`);
-    console.log(`claimed ${item}`);
+    const t = read(p);
+    const by = field(t, 'chat');
+    if (!by) fail(`"${item}" is not claimed`);
+    if (by !== chat) fail(heldBy(item, t));
+    writeFileSync(p, claimText(chat, field(t, 'since'), args[2]));
+    const c = touch(chat, `changed what ${item} touches`);
+    push([p, c], `Board: ${chat} changes what ${item} touches`);
+    console.log(`changed what ${item} touches`);
     break;
   }
   case 'release': {
@@ -207,11 +235,11 @@ switch (cmd) {
     break;
   }
   default:
+    // The comment this file opens with says every command.
     console.log(
       readFileSync(new URL(import.meta.url), 'utf8')
-        .split('\n')
-        .slice(1, 14)
-        .join('\n')
+        .split('\nimport ')[0]
+        .replace(/^#!.*\n/, '')
         .replace(/^\/\/ ?/gm, ''),
     );
 }
@@ -229,6 +257,16 @@ function messagesFor(chat, after) {
     })
     .filter((m) => (m.to === chat || m.to === 'all') && m.from !== chat && m.at > after)
     .sort((a, b) => a.at.localeCompare(b.at));
+}
+
+function claimText(chat, since, touches) {
+  return `chat: ${chat}\nsince: ${since}\ntouches: ${touches}\n`;
+}
+
+/** Why an item another chat holds is refused, from its claim's text. */
+function heldBy(item, t) {
+  const age = claimAge(t);
+  return `"${item}" is claimed by chat "${field(t, 'chat')}"${age > STALE_HOURS ? ` (stale: ${Math.round(age * 10) / 10} h; say so in your chat file, then release it for them)` : ''}`;
 }
 
 // A claim is as fresh as the chat that holds it: its age is the time since that chat was last seen.
