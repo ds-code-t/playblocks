@@ -1,3 +1,3 @@
 chat: build-6a3-1222
 since: 2026-12-22T14:22:32Z
-touches: docs/plan.md and docs/open-items.md (6a.3's lines); the files follow once the design page is read
+touches: src/lexicon: a new typedvalue.ts, reading.ts (convert, textOf, typeOf), compare.ts (sharedType), types/structure.ts, measures.ts (duration and size writing); src/data: named.ts, runstore.ts, large.ts, save.ts, scope.ts (a save's type and original); src/template: resolve.ts (resolveData, toText, the kept value), query.ts (operators), valuetypes.ts, times.ts; src/steps: named.ts, seen.ts (shownBy), values.ts (readOf), readas.ts, slots.ts, convert.ts; src/records: events.ts, entries.ts (a save); docs/plan.md, docs/open-items.md (6a.3's lines)
