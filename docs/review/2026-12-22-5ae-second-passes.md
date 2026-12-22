@@ -2,7 +2,7 @@
 
 Chat `pass-5ae-1222`, 2026-12-22. This chat built none of what it checks. It proves the lines of steps 5r (the rest of what the pass of 5d found), 5v (a field answers to its own label) and 5w (a check of the past looks in frames) under "Second pass" in `docs/open-items.md`, by running the program as each line says (held call 57), and changes nothing but this page and its own step's line in `docs/plan.md`.
 
-The tree under test is main at `83d7e516`, on Linux with the installed Chrome (159), Node 22.24, two cores. The main case of findings 1 to 12 was run again at `b2e6631e` (steps 5s, 5x, 5z and 5aa in it) and stands. "Before" is `eb2bddbf`, which holds none of the three steps, built and run beside it. Each put-back was made alone in a scratch copy. The pages are this chat's own, served from this machine on three sites, and pages bundled from the real libraries: Ant Design 5.29 and 6.7, react-select 5.10, Element Plus 2.14, Vuetify 3.13 and 4.4, Material UI 9.6 with its Data Grid 9.20, Angular Material 22.3, AG Grid 37, Kendo's React grid 18.1, Bootstrap 5.3. PrimeReact is step 5af's. "In a test" is the runner on a page, or `pb()` in a project made as `freshProject` makes one; "on a session" is the driver's side of the runner, and `npx playblocks step` where the words of a refusal are asked. Nothing ran on Windows.
+The tree under test is main at `83d7e516`, on Linux with the installed Chrome (159), Node 22.24, two cores. The main case of findings 1 to 12 was run again at `b2e6631e` (steps 5s, 5x, 5z and 5aa in it) and stands, those of 1 and 4 once more at `81a18b69` (step 5y in it). "Before" is `eb2bddbf`, which holds none of the three steps, built and run beside it. Each put-back was made alone in a scratch copy. The pages are this chat's own, served from this machine on three sites, and pages bundled from the real libraries: Ant Design 5.29 and 6.7, react-select 5.10, Element Plus 2.14, Vuetify 3.13 and 4.4, Material UI 9.6 with its Data Grid 9.20, Angular Material 22.3, AG Grid 37, Kendo's React grid 18.1, Bootstrap 5.3. PrimeReact is step 5af's. "In a test" is the runner on a page, or `pb()` in a project made as `freshProject` makes one; "on a session" is the driver's side of the runner, and `npx playblocks step` where the words of a refusal are asked. Nothing ran on Windows.
 
 ## The answer in short
 
@@ -16,7 +16,7 @@ The tree under test is main at `83d7e516`, on Linux with the installed Chrome (1
 | (2) drop-downs of six libraries | Ant Design 5 and 6 right in every line. Vuetify's are not read, the four others each wrong in one or more points (finding 6). A search box with words drawn in it is said to hold them (finding 5) |
 | (3) data grids | right with the profile on and off. Included or copied, a grid with a table in a row loses its rows, or itself (finding 10) |
 | (4) a project's own types by other names | every kind of line reads the same by either name, in a named profile too. `check` and `grammar.lookup` do not know a named profile's types (finding 11) |
-| (5) three pages at once, one closed on the way | holds where a call opens a tab or closes its page. Where one opens a browser, the others go there, and none can switch to its tab (finding 1) |
+| (5) three pages at once, one closed on the way | holds where a call opens a tab or closes its page. Where one opens a browser, the others go there (finding 1) |
 | **5v** (1) the guards and the three put-backs | hold: each fails one |
 | (2) forms made as real sites are | 53 forms and pages. Of 218 names a person may use, 12 find nothing or another field, where before 49 do; other words that name a field: 56, most of them a line's words or the value shown, where before 333. Findings 7 to 9 are what is left |
 | (3) a kept test that names a field by a heading or a hint | holds: it says what is called so, and which fields there are |
@@ -39,9 +39,7 @@ await Promise.all([
 
 Both lines hold, and Bob's page is saved. It is so each time the browser opens before the line is done; most often the line stops, since what it names is not on Bob's page.
 
-The cause: `focusCtx` in `src/steps/run.ts` keeps a line where it is only when the browser in focus is the one the line began in, or one that was passed. A browser another call opens is neither. `src/steps/twopages.e2e.ts` gives three pages to three calls, and none of them opens a browser. My recommendation: a line keeps the browser it began in and moves by its own words alone. Pass 5ac finds the same cause from the other side (steps in the background). Told to step 5y, which holds the file.
-
-A line that is given a page cannot go to a tab it opens: `pb('click the "Tab" Button, then switch to the new Tab', { page })` stops with `switching tabs needs PlayBlocks' test (or usePage)`, in PlayBlocks' test, for its own page too.
+The cause: `focusCtx` in `src/steps/run.ts` keeps a line where it is only when the browser in focus is the one the line began in, or one that was passed. A browser another call opens is neither. `src/steps/twopages.e2e.ts` gives three pages to three calls, and none of them opens a browser. My recommendation: a line keeps the browser it began in and moves by its own words alone. Pass 5ac finds the same cause from the other side (steps in the background). It stands with step 5y on main, and is in no step.
 
 ### 2. A check of the past counts words nobody saw
 
