@@ -1051,7 +1051,7 @@ export const SETTINGS = {
   },
   builtInProfiles: {
     about:
-      'Built-in profiles (Pega, Salesforce, Angular Material, MUI, Ant Design, SAP, ServiceNow, Oracle JET, Dynamics, Workday, AG Grid, Kendo, DevExpress, Bootstrap, Fluent and more): ordinary profiles PlayBlocks ships, switched on per frame by the markers that frame shows, counted inside shadow roots too (auto, the default), or pinned by name: { pega: on, bootstrap: off }. A marker that other sites use too needs a second clue. A profile that ships a Main Area has it on once the profile is on; a project replaces it by defining Main Area itself. The run log names the profiles switched on in each frame.',
+      "Built-in profiles (Pega, Salesforce, Angular Material, MUI, Ant Design, SAP, ServiceNow, Oracle JET, Dynamics, Workday, AG Grid, Kendo, DevExpress, Bootstrap, Fluent and more): what PlayBlocks knows of one platform's markup, such as what is a Row or a Dropdown there, the prefixes of its names and, for some, the Main Area. A page switches one on by the markers one of its frames shows, counted inside shadow roots too and read off the frame, with nothing asked of the page (auto, the default); or it is pinned by name: { pega: on, bootstrap: off }. A marker that other sites use too needs a second clue. What it adds is found on that page alone, beside what a type finds by its own rule, the project's or the shipped one; no type changes its words or its tags. A profile that ships a Main Area has it on once the profile is on; a project replaces it by defining Main Area itself. The run log names the profiles switched on in each frame.",
     example: "builtInProfiles: { pega: 'on', bootstrap: 'off' }",
     value: named(choice(['auto', 'on', 'off'])),
   },

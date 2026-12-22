@@ -10,7 +10,6 @@ export {
   type Category,
   catalogVersion,
   categoryList,
-  setPackTypes,
   setProfileTypes,
   variantName,
   ROUTES,
@@ -64,7 +63,7 @@ export {
   readInclude,
   resolveProfile,
 } from './profiles.ts';
-export { countMarkers, PACKS, packsOn, SEVERITY_SHAPES } from './packs.ts';
+export { countMarkers, type MarkerCounts, PACKS, packsOn, SEVERITY_SHAPES } from './packs.ts';
 export { FLUENT_SEVERITY_SHAPES } from './fluentshapes.ts';
 export { type Description, nameWord, namePatternOf, thingLabel } from './description.ts';
 export { thingReader, useThingReader } from './reader.ts';

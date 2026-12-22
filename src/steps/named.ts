@@ -6,7 +6,6 @@
 import type { Locator, Page } from '@playwright/test';
 import {
   currentScope,
-  type ElementSnapshot,
   findNamed,
   type NamedElement,
   namedElement,
@@ -24,8 +23,8 @@ import { onlyReference } from '../template/index.ts';
 import { type DriverHost, type DriverState, HeldNode } from './finder.ts';
 import { type StepAction, type Target, word } from './grammar.ts';
 import { lexMembers, type PageNode } from './lexrun.ts';
-import { KeptOnPage, nodeNow } from './pagefind.ts';
-import { copyOf } from './seen.ts';
+import { KeptOnPage, nodeNow, whenFound } from './pagefind.ts';
+import { shownBy } from './seen.ts';
 
 // Each type's definition sets its default value (`defaultValue` in its definition).
 useTypeDefaultValue((type) => getCategory(type)?.defaultValue);
@@ -37,43 +36,6 @@ onNamedFallback((why) => {
   recordEvent({ type: 'note', kind: 'named-fallback', message: why });
   flagStep('named-fallback', why);
 });
-
-/** Read a snapshot of one element's values (only that element). */
-async function readElement(loc: Locator): Promise<ElementSnapshot> {
-  return loc.evaluate((el: Element) => {
-    const h = el as HTMLInputElement;
-    const sel = el as HTMLSelectElement;
-    const tag = el.tagName.toLowerCase();
-    const role = el.getAttribute('role') ?? undefined;
-    const aria = el.getAttribute('aria-checked') ?? el.getAttribute('aria-pressed');
-    const checked =
-      tag === 'input' && (h.type === 'checkbox' || h.type === 'radio')
-        ? h.checked
-        : aria === 'true'
-          ? true
-          : aria === 'false'
-            ? false
-            : undefined;
-    const value =
-      tag === 'select'
-        ? [...sel.selectedOptions].map((o) => o.text.trim()).join(', ')
-        : tag === 'input' || tag === 'textarea'
-          ? h.value
-          : (el as HTMLElement).isContentEditable
-            ? (el as HTMLElement).textContent
-            : undefined;
-    return {
-      text: ((el as HTMLElement).textContent ?? el.textContent ?? '').trim(),
-      tag,
-      ...(role ? { role } : {}),
-      ...(value !== undefined ? { value } : {}),
-      ...(checked !== undefined ? { checked } : {}),
-      ...(el.getAttribute('aria-label') ? { name: el.getAttribute('aria-label') } : {}),
-      disabled:
-        (h as { disabled?: boolean }).disabled === true || el.getAttribute('aria-disabled') === 'true',
-    };
-  });
-}
 
 /** A loop's member: the set the loop went through, and its place in it, from 0. */
 export interface Member {
@@ -164,24 +126,24 @@ export function nameNode(
   description: string,
   from: LookedIn<HeldNode>,
 ): NamedElement {
-  const { attributes: _attributes, ...shown } = copyOf(n.snap, n.node);
-  const value = n.snap.heldValue(n.node);
-  const snapshot = { ...shown, ...(value !== undefined ? { value } : {}), role: n.node.role };
+  const snapshot = shownBy(n.snap, n.node);
   const key = new NamedBy(new HeldNode(h, n.snap, n.node), from);
   return nameElement(name, { type: typeNamed(description), description, key, snapshot }, currentScope());
 }
 
-/** Name an element found on a page (`as "order"`, or a save of an element), as `nameNode` does one of an app. */
+/**
+ * Name an element found on a page (`as "order"`, or a save of an element), as `nameNode` does one of an
+ * app: what it shows in the frame now, after what the step did to it, or what it showed when the step
+ * found it where that took it away (its page left, its row deleted).
+ */
 export async function nameLocator(
   name: string,
   loc: Locator,
   o: { type: string; description: string; from: LookedIn<KeptOnPage> },
 ): Promise<NamedElement> {
-  const snapshot = await readElement(loc);
+  const now = await nodeNow(loc).catch(() => undefined);
+  const snapshot = (now ? shownBy(now.snap, now.node) : whenFound(loc)) ?? {};
   const key = new NamedBy(new KeptOnPage(loc), o.from);
-  // Its text as a check reads it (a style's capitals, no part that is not shown), where the frame holds it.
-  const text = (await nodeNow(loc))?.node.text.trim();
-  if (text) snapshot.text = text;
   return nameElement(name, { type: o.type, description: o.description, key, snapshot }, currentScope());
 }
 

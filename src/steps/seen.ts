@@ -1,6 +1,7 @@
 // What a person sees of an element, read from the frame: the one reader both adapters give a
 // check (`Seen`) and a doer that asks what an element is (`Look`). The page adapter and the driver
 // adapter differ only in how they find the element's node in the frame.
+import type { ElementSnapshot } from '../data/index.ts';
 import { getCategory, typesTelling } from '../element-types/index.ts';
 import { PbError } from '../registry/index.ts';
 import {
@@ -148,5 +149,25 @@ export function copyOf(snap: Snapshot, n: SNode): Record<string, unknown> {
     ...(holds ? { value: snap.heldValue(n) ?? n.el.getAttribute('value') ?? '' } : {}),
     ...(ticks ? { checked: n.states.includes('checked') } : {}),
     attributes,
+  };
+}
+
+/**
+ * What an element shows, kept with the name a step gives it: the words on it, what it holds, whether it
+ * is ticked (a switch turned on, a button pressed in), and what it is. One partly ticked is neither.
+ */
+export function shownBy(snap: Snapshot, n: SNode): ElementSnapshot {
+  const seen = seenOf(snap, n);
+  const value = seen.held ?? seen.value ?? (takesTyping(n) ? seen.text : undefined);
+  const is = (...states: string[]) => states.some((s) => n.states.includes(s));
+  const checked = is('checked', 'pressed') ? true : is('unchecked', 'unpressed') ? false : undefined;
+  return {
+    text: seen.text,
+    tag: n.tag,
+    role: n.role,
+    ...(n.name ? { name: n.name } : {}),
+    ...(value !== undefined ? { value } : {}),
+    ...(checked !== undefined ? { checked } : {}),
+    disabled: n.states.includes('disabled'),
   };
 }

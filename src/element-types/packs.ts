@@ -1,12 +1,13 @@
-// Built-in profiles, called packs in this file's names. A pack is an ordinary set of type
-// definitions, name prefixes, name attributes and icon names for one platform, built on the catalog
-// by reference. It is switched on by markers the page shows (any two of its markers, counted once
-// per page), logged, and pinnable on or off on the master block (setting builtInProfiles). A pack
-// is a shipped profile: a project's own definitions win over it, and it wins over the built-ins.
+// Built-in profiles, called packs in this file's names: for one platform, the markup that is a type of
+// element there, name prefixes, name attributes and a Main Area. One is switched on by markers the
+// page shows (any two of them in one frame), and pinned on or off by the setting builtInProfiles. It
+// adds to a type and takes nothing away: a Row on an AG Grid page is what is a Row anywhere, and a
+// `.ag-row` too, whoever defined Row. So the words a step is read by never hang on the page it runs on.
 // The markers are from public documentation and pickleball (Pega) and are still to be confirmed on
 // real pages (attended).
+import { CATALOG } from './catalog.ts';
+import { type Category, categoryQuery, holdsValue } from './categories.ts';
 import { FLUENT_SEVERITY_SHAPES } from './fluentshapes.ts';
-import type { Category } from './categories.ts';
 
 /** One marker: a CSS selector to count, or a class, id or tag prefix to count. */
 interface PackMarker {
@@ -32,7 +33,12 @@ interface PlatformPack {
   prefixes?: string[];
   /** Attributes that hold names on this platform. */
   nameAttributes?: string[];
-  /** Type definitions, each built on the catalog by reference. */
+  /** The markup that is a type of element here: a CSS selector by the type's name. */
+  marks?: Record<string, string>;
+  /**
+   * The same as definitions, for a profile that includes this one and for a project's copy of it: each
+   * the shipped type with all its parts, finding the platform's markup too (made from `marks`).
+   */
   types?: Record<string, Partial<Category>>;
   /**
    * Status icon shapes the platform ships: path data (whitespace removed) to the
@@ -56,12 +62,6 @@ interface PlatformPack {
   };
 }
 
-/** A pack type: the built-in reference plus the platform's own variant. */
-const plus = (usual: string, css: string, extra: Partial<Category> = {}): Partial<Category> => ({
-  variants: [{ usual }, { query: `css=${css}` }],
-  ...extra,
-});
-
 export const PACKS: Record<string, PlatformPack> = {
   pega: {
     label: 'Pega (UI-Kit, Cosmos)',
@@ -76,9 +76,9 @@ export const PACKS: Record<string, PlatformPack> = {
       { name: 'dataLabelForRead', css: '.dataLabelForRead, .dataValueRead' },
     ],
     prefixes: ['px', 'py', 'pz'],
-    types: {
-      field: plus('field', '.dataValueRead, .field-item.dataValueRead > span:last-child'),
-      section: plus('section', '.layout[aria-label], [data-node-id] > .layout-body[aria-label]'),
+    marks: {
+      field: '.dataValueRead, .field-item.dataValueRead > span:last-child',
+      section: '.layout[aria-label], [data-node-id] > .layout-body[aria-label]',
     },
   },
   constellation: {
@@ -96,9 +96,9 @@ export const PACKS: Record<string, PlatformPack> = {
       { name: 'force- tags', tagPrefix: 'force-' },
     ],
     prefixes: ['slds'],
-    types: {
-      field: plus('field', 'lightning-output-field, .slds-form-element__static'),
-      'error banner': plus('error banner', '.slds-notify_alert.slds-theme_error, .slds-alert_error'),
+    marks: {
+      field: 'lightning-output-field, .slds-form-element__static',
+      'error banner': '.slds-notify_alert.slds-theme_error, .slds-alert_error',
     },
   },
   'angular-material': {
@@ -109,11 +109,11 @@ export const PACKS: Record<string, PlatformPack> = {
       { name: 'mdc- classes', classPrefix: 'mdc-' },
     ],
     prefixes: ['mat', 'mdc'],
-    types: {
-      cell: plus('cell', 'mat-cell, .mat-mdc-cell'),
-      row: plus('row', 'mat-row, .mat-mdc-row'),
-      'column header': plus('column header', 'mat-header-cell, .mat-mdc-header-cell'),
-      dropdown: plus('dropdown', 'mat-select'),
+    marks: {
+      cell: 'mat-cell, .mat-mdc-cell',
+      row: 'mat-row, .mat-mdc-row',
+      'column header': 'mat-header-cell, .mat-mdc-header-cell',
+      dropdown: 'mat-select',
     },
   },
   mui: {
@@ -123,11 +123,11 @@ export const PACKS: Record<string, PlatformPack> = {
       { name: 'MuiDataGrid', css: '.MuiDataGrid-root' },
     ],
     need: 1,
-    types: {
-      table: plus('table', '.MuiDataGrid-root'),
-      row: plus('row', '.MuiDataGrid-row'),
-      cell: plus('cell', '.MuiDataGrid-cell'),
-      'column header': plus('column header', '.MuiDataGrid-columnHeader'),
+    marks: {
+      table: '.MuiDataGrid-root',
+      row: '.MuiDataGrid-row',
+      cell: '.MuiDataGrid-cell',
+      'column header': '.MuiDataGrid-columnHeader',
     },
   },
   ant: {
@@ -137,7 +137,7 @@ export const PACKS: Record<string, PlatformPack> = {
       { name: 'ant-table', css: '.ant-table, .ant-select, .ant-btn' },
     ],
     prefixes: ['ant'],
-    types: { dropdown: plus('dropdown', '.ant-select') },
+    marks: { dropdown: '.ant-select' },
   },
   sap: {
     label: 'SAP UI5 / Fiori',
@@ -147,7 +147,7 @@ export const PACKS: Record<string, PlatformPack> = {
       { name: 'sapUi classes', classPrefix: 'sapUi' },
     ],
     prefixes: ['sap', 'sapm', 'sapui'],
-    types: { table: plus('table', '.sapMList, .sapUiTable') },
+    marks: { table: '.sapMList, .sapUiTable' },
   },
   servicenow: {
     label: 'ServiceNow (Next Experience)',
@@ -166,9 +166,9 @@ export const PACKS: Record<string, PlatformPack> = {
       { name: 'oj- classes', classPrefix: 'oj-' },
     ],
     prefixes: ['oj'],
-    types: {
-      table: plus('table', 'oj-table'),
-      dropdown: plus('dropdown', 'oj-select-single, oj-combobox-one'),
+    marks: {
+      table: 'oj-table',
+      dropdown: 'oj-select-single, oj-combobox-one',
     },
   },
   dynamics: {
@@ -197,12 +197,12 @@ export const PACKS: Record<string, PlatformPack> = {
       { name: 'ag-root', css: '.ag-root, .ag-root-wrapper' },
     ],
     prefixes: ['ag'],
-    types: {
-      row: plus('row', '.ag-row'),
-      cell: plus('cell', '.ag-cell'),
-      'column header': plus('column header', '.ag-header-cell'),
-      'header filter': plus('header filter', '.ag-floating-filter input, .ag-header-cell-menu-button'),
-      pagination: plus('pagination', '.ag-paging-panel'),
+    marks: {
+      row: '.ag-row',
+      cell: '.ag-cell',
+      'column header': '.ag-header-cell',
+      'header filter': '.ag-floating-filter input, .ag-header-cell-menu-button',
+      pagination: '.ag-paging-panel',
     },
   },
   kendo: {
@@ -212,7 +212,7 @@ export const PACKS: Record<string, PlatformPack> = {
       { name: 'k-grid', css: '.k-grid, .k-widget' },
     ],
     prefixes: ['k'],
-    types: { table: plus('table', '.k-grid'), 'column header': plus('column header', '.k-header') },
+    marks: { table: '.k-grid', 'column header': '.k-header' },
   },
   devextreme: {
     label: 'DevExpress',
@@ -221,16 +221,16 @@ export const PACKS: Record<string, PlatformPack> = {
       { name: 'dx-datagrid', css: '.dx-datagrid, .dx-widget' },
     ],
     prefixes: ['dx'],
-    types: {
-      row: plus('row', '.dx-data-row'),
-      'column header': plus('column header', '.dx-header-row > td'),
+    marks: {
+      row: '.dx-data-row',
+      'column header': '.dx-header-row > td',
     },
   },
   wordpress: {
     label: 'WordPress (wp-admin and the block editor)',
     mainArea: 'css=iframe[name="editor-canvas"]',
     markers: [
-      { name: 'wp-admin', css: 'body.wp-admin, #wpadminbar, #adminmenu' },
+      { name: 'wp-admin', css: '.wp-admin, #wpadminbar, #adminmenu' },
       { name: 'wp- classes', classPrefix: 'wp-', weak: true },
       { name: 'components- classes', classPrefix: 'components-' },
       { name: 'data-wp-component', css: '[data-wp-component], [data-wp-c16t], iframe[name="editor-canvas"]' },
@@ -284,11 +284,11 @@ export const PACKS: Record<string, PlatformPack> = {
       { name: 'form-control', css: '.form-control, .form-select' },
       { name: 'alert-*', css: '.alert-danger, .alert-warning, .alert-info, .alert-success' },
     ],
-    types: {
-      'error banner': plus('error banner', '.alert-danger'),
-      'warning banner': plus('warning banner', '.alert-warning'),
-      'info banner': plus('info banner', '.alert-info'),
-      'success banner': plus('success banner', '.alert-success'),
+    marks: {
+      'error banner': '.alert-danger',
+      'warning banner': '.alert-warning',
+      'info banner': '.alert-info',
+      'success banner': '.alert-success',
     },
   },
   // ---- Locale profiles: settings only, included by a profile, never switched on by a page ----
@@ -320,63 +320,102 @@ export const PACKS: Record<string, PlatformPack> = {
   },
 };
 
+/** The shipped type with a platform's markup joined to what it finds. */
+function withMarkup(type: string, css: string): Partial<Category> {
+  const { roles: _roles, css: _css, ...parts } = CATALOG[type];
+  return {
+    ...parts,
+    query: `(${categoryQuery(CATALOG[type])}) OR (css=${css})`,
+    // What its roles say of it, which a query does not.
+    ...(holdsValue(CATALOG[type]) ? { content: parts.content ?? 'value' } : {}),
+  };
+}
+for (const p of Object.values(PACKS))
+  if (p.marks)
+    p.types = Object.fromEntries(Object.entries(p.marks).map(([t, css]) => [t, withMarkup(t, css)]));
+
+/** How often each marker of each built-in profile stands somewhere, by the profile and the marker. */
+export type MarkerCounts = Record<string, Record<string, number>>;
+
+/** What one frame's markup is made of: how often each tag, each class and each id stands in it. */
+interface MadeOf {
+  /** The element that holds the frame; undefined for the page itself. */
+  frame?: Element;
+  tags: Map<string, number>;
+  classes: Map<string, number>;
+  ids: Map<string, number>;
+}
+
+const more = (m: Map<string, number>, k: string, n = 1) => m.set(k, (m.get(k) ?? 0) + n);
+
+/** The classes, ids and attributes each choice of a selector names: without them all it matches nothing. */
+const namesIn = (css: string): string[][] =>
+  css.split(',').map((one) => [...one.matchAll(/[.#[]([\w-]+)/g)].map((m) => m[1]));
+
 /**
- * The in-page marker count (sent to the page as text): for each pack, each marker's count. Class,
- * id and tag prefixes are counted over the elements once.
+ * The markers of every built-in profile in a page's frame, counted in each of its frames apart, the page
+ * itself first. The markup holds what stands in a shadow root and in a frame of another site like the rest.
  */
-export function countMarkers(
-  doc: Document,
-  packs: Record<string, { markers: PackMarker[] }>,
-): Record<string, Record<string, number>> {
-  // Every element, open shadow roots included (Lightning, ServiceNow's Next Experience and
-  // Shopify's web components keep their markers inside them).
-  const all: Element[] = [];
-  const roots: (Document | ShadowRoot)[] = [doc];
-  for (let r = 0; r < roots.length && all.length < 50000; r++)
-    for (const e of roots[r].querySelectorAll('*')) {
-      all.push(e);
-      if ((e as Element & { shadowRoot?: ShadowRoot | null }).shadowRoot)
-        roots.push((e as Element & { shadowRoot: ShadowRoot }).shadowRoot);
-    }
-  const out: Record<string, Record<string, number>> = {};
-  for (const [name, p] of Object.entries(packs)) {
-    const seen: Record<string, number> = {};
-    for (const m of p.markers) {
-      let n = 0;
-      if (m.css) {
-        try {
-          for (const r of roots) n += r.querySelectorAll(m.css).length;
-        } catch {
-          n = 0;
-        }
-      } else if (m.tagPrefix) {
-        const t = m.tagPrefix.toUpperCase();
-        n = all.filter((e) => e.tagName.startsWith(t)).length;
-      } else if (m.classPrefix) {
-        const c = m.classPrefix;
-        n = all.filter((e) => {
-          const cl = e.getAttribute('class');
-          return !!cl && cl.split(/\s+/).some((x) => x.startsWith(c) && x.length > c.length);
-        }).length;
-      } else if (m.idPrefix) {
-        const c = m.idPrefix;
-        n = all.filter((e) => {
-          const id = e.getAttribute('id');
-          return !!id && id.startsWith(c) && /[A-Z]/.test(id.charAt(c.length));
-        }).length;
+export function countMarkers(doc: Document): { frame?: Element; counts: MarkerCounts }[] {
+  const frames: MadeOf[] = [];
+  const holding = new Map<Element | undefined, MadeOf>();
+  const made = (frame?: Element): MadeOf => {
+    const m: MadeOf = { frame, tags: new Map(), classes: new Map(), ids: new Map() };
+    frames.push(m);
+    holding.set(frame, m);
+    return m;
+  };
+  /** Every class, id and attribute there is. */
+  const names = new Set<string>();
+  const walk = (el: Element, at: MadeOf): void => {
+    const tag = el.localName.toLowerCase();
+    more(at.tags, tag);
+    for (const a of el.attributes) names.add(a.name);
+    const id = el.getAttribute('id');
+    if (id) more(at.ids, id);
+    for (const c of el.getAttribute('class')?.split(/\s+/) ?? []) if (c) more(at.classes, c);
+    const inside = (tag === 'iframe' || tag === 'frame') && el.firstElementChild ? made(el) : at;
+    for (let c = el.firstElementChild; c; c = c.nextElementSibling) walk(c, inside);
+  };
+  walk(doc.documentElement, made());
+  for (const m of frames) for (const k of [...m.classes.keys(), ...m.ids.keys()]) names.add(k);
+  const starting = (m: Map<string, number>, is: (k: string) => boolean): number => {
+    let n = 0;
+    for (const [k, times] of m) if (is(k)) n += times;
+    return n;
+  };
+  const out = frames.map((m) => ({ ...(m.frame ? { frame: m.frame } : {}), counts: {} as MarkerCounts }));
+  const seen = (m: MadeOf, pack: string, marker: string, n: number) => {
+    if (!n) return;
+    const { counts } = out[frames.indexOf(m)];
+    counts[pack] ??= {};
+    counts[pack][marker] = (counts[pack][marker] ?? 0) + n;
+  };
+  for (const [pack, p] of Object.entries(PACKS))
+    for (const { name, css, tagPrefix, classPrefix, idPrefix } of p.markers) {
+      if (css) {
+        if (!namesIn(css).some((all) => all.every((x) => names.has(x)))) continue;
+        for (const el of doc.querySelectorAll(css))
+          seen(holding.get(el.parentElement?.closest('iframe, frame') ?? undefined)!, pack, name, 1);
+        continue;
       }
-      if (n) seen[m.name] = n;
+      for (const m of frames)
+        seen(
+          m,
+          pack,
+          name,
+          tagPrefix
+            ? starting(m.tags, (t) => t.startsWith(tagPrefix))
+            : classPrefix
+              ? starting(m.classes, (c) => c.startsWith(classPrefix) && c.length > classPrefix.length)
+              : starting(m.ids, (i) => i.startsWith(idPrefix!) && /[A-Z]/.test(i.charAt(idPrefix!.length))),
+        );
     }
-    out[name] = seen;
-  }
   return out;
 }
 
 /** The packs a marker count switches on, with the pins from the setting (on, off, auto). */
-export function packsOn(
-  counts: Record<string, Record<string, number>>,
-  pins: Record<string, 'auto' | 'on' | 'off'> = {},
-): string[] {
+export function packsOn(counts: MarkerCounts, pins: Record<string, 'auto' | 'on' | 'off'> = {}): string[] {
   return Object.keys(PACKS).filter((k) => {
     const pin = pins[k] ?? 'auto';
     // A locale profile is included by a profile, never switched on by a page.

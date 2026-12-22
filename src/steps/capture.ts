@@ -15,6 +15,7 @@ import { pickSources, Snapshot, type SnapshotFile, THRESHOLDS } from '../snapsho
 import { currentSettings, reachOf } from '../settings/index.ts';
 import { type FeedStamp, feedOf } from '../watch/index.ts';
 import { bellListens } from './bell.ts';
+import { sayProfiles } from './packs.ts';
 
 /** How long a read is kept while an exact stamp holds (ms): a safety net, not a timer. */
 const CAPTURE_REUSE_MS = 3000;
@@ -250,7 +251,9 @@ function snapshotOf(read: StepRead): Snapshot {
 /** The frame now as a snapshot: the page read, reused while nothing changed, built once. */
 export async function pageFrame(page: Page): Promise<{ snap: Snapshot; driver: BrowserDriver }> {
   const { read, driver } = await pageRead(page);
-  return { snap: snapshotOf(read), driver };
+  const snap = snapshotOf(read);
+  sayProfiles(page, snap);
+  return { snap, driver };
 }
 
 /** The same for the bell, which listens already: the steps' read while nothing changed since, else one they reuse. */

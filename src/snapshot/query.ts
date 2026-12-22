@@ -24,6 +24,7 @@ import type { Snapshot } from './snapshot.ts';
 import { xpath } from './xpath.ts';
 import { opensOf } from './belongs.ts';
 import { nearestFirst, placedBy } from './places.ts';
+import { markedBy, type Pins, platformsOf } from './platforms.ts';
 import { roleOf } from './roles.ts';
 import {
   hasWords,
@@ -203,11 +204,12 @@ function isOfType(snap: Snapshot, n: SNode, type: string): boolean {
   return query(snap, all, { mode: 'full' }).some((m) => m.ref === n.ref);
 }
 
-/** How names are read from attributes where a step finds: the prefixes and noise words dropped, the attributes that hold names, and whether icon pictures name. */
+/** How names are read from attributes where a step finds: the prefixes and noise words dropped, the attributes that hold names, whether icon pictures name, and the built-in profiles pinned on or off. */
 interface NameLists {
   clean: { prefixes: string[]; noise: string[]; pattern?: string };
   attrs: string[];
   pictures: boolean;
+  pins?: Pins;
 }
 
 /** The name lists in force: the shipped ones, unless the runner says (its settings and profiles). */
@@ -397,9 +399,14 @@ export function matchDescription(
         rowCtx.target,
       );
   }
+  const names = namesNow();
+  // What the built-in profiles this page switches on add: a Main Area, the markup that is a type there.
+  const here = d.category ? platformsOf(snap, names.pins) : undefined;
+  const main = here?.mainArea && /^main area$/i.test(d.category!) ? here.mainArea.query : undefined;
   // A name no type has goes through Custom * (a custom tag), where the description says so.
   const cat = d.category
-    ? (getCategory(d.category) ?? (d.custom ? customCategory(d.category) : undefined))
+    ? (getCategory(d.category) ??
+      (main ? { roles: [], query: main } : d.custom ? customCategory(d.category) : undefined))
     : undefined;
   if (d.category && !cat) throw new PbError('E_INPUT', `unknown category "${d.category}"`);
   // A type told by where it sits (a Parent, a Child) is any element: what it is `of` says which.
@@ -441,11 +448,16 @@ export function matchDescription(
   const shows = stateWay(snap, d.category);
   /** A state nothing tells of an element describes it neither way. */
   const has = (n: SNode) => (s: string) => stateOk(n, s, shows(s, n), snap) === true;
+  /** Whether an element is of the type by the type's own rule. */
+  const byItself = (n: SNode) =>
+    (!fromQuery || fromQuery.has(n)) &&
+    (!cat?.css || n.el.matches(frameCss(cat.css))) &&
+    (!cat?.roles.length || cat.roles.includes(n.role));
+  const platformCss = here?.marks[categoryWord(d.category!)?.own ?? ''];
+  const marked = platformCss ? markedBy(snap, platformCss) : undefined;
   let list = pool.filter((n) => {
-    if (fromQuery && !fromQuery.has(n)) return false;
     if (n.tag === 'html' || n.tag === 'head' || (n.tag === 'body' && !page)) return false;
-    if (cat?.css && !n.el.matches(frameCss(cat.css))) return false;
-    if (cat?.roles.length && !cat.roles.includes(n.role)) return false;
+    if (!marked?.has(n) && !byItself(n)) return false;
     if (d.text !== undefined && !nodeTextMatches(n, d.text, d, snap, readsHeld)) return false;
     // What a field holds is what a person sees in it.
     if (human && !readsHeld && !shownOk(snap, n, d, cat)) return false;
@@ -455,17 +467,22 @@ export function matchDescription(
   // Words first: the type's routes from the quoted words join the set, page order (not where the
   // words are compared with what the element holds).
   if (cat && !readsHeld) {
-    const names = namesNow();
-    const wq = wordsQueryFor(d, cat, {
+    const { clean } = names;
+    const attrs = [...new Set([...names.attrs, ...(here?.nameAttributes ?? [])])];
+    // By words a type with a query of its own is told by the set of its elements, any other by its
+    // roles or its CSS.
+    const css = platformCss && !fromQuery ? [cat.css, platformCss].filter(Boolean).join(', ') : cat.css;
+    const wq = wordsQueryFor(d, css ? { ...cat, css } : cat, {
       human,
-      clean: names.clean,
+      clean: { ...clean, prefixes: [...new Set([...clean.prefixes, ...(here?.prefixes ?? [])])] },
       pictures: names.pictures,
       ...(rowBand ? { row: rowBand } : {}),
-      ...(names.attrs.length ? { attrs: names.attrs } : {}),
+      ...(attrs.length ? { attrs } : {}),
     });
     if (wq) {
       const inPool = new Set(pool);
-      const first = wordsFirst(wq, snapshotWordsEnv(snap, fromQuery));
+      const typed = fromQuery && marked ? new Set([...fromQuery, ...marked]) : fromQuery;
+      const first = wordsFirst(wq, snapshotWordsEnv(snap, typed));
       const unsure = first.either?.map((x) => ({ n: snap.byEl.get(x.el), means: x.means }));
       for (const { n, means } of unsure ?? []) if (n && inPool.has(n)) throw couldBeEither(n, means);
       const got = first.found
@@ -492,6 +509,12 @@ export function matchDescription(
       list = all.sort((a, b) => a.order - b.order);
     }
   }
+  // A platform's own markup round what the type finds there by itself (a drawn list round its text box)
+  // is that same thing: the inner one is it.
+  if (marked?.size)
+    list = list.filter(
+      (n) => !marked.has(n) || byItself(n) || !list.some((o) => o !== n && n.el.contains(o.el)),
+    );
   if (holders)
     list = list.filter((n) =>
       holders.some((h) => h.el.contains(n.el) || opensOf(h).some((o) => o.contains(n.el))),

@@ -324,7 +324,7 @@ export function definitionsAnywhere(cwd: string, q: DefQuery = {}): DefEntry[] {
   for (const e of [...shipped.templates, ...shipped.kinds])
     book.add(e, { from: SHIPPED, file: FILES.grammar });
   for (const e of tagEntries(DEFINITIONS)) book.add(e, { from: SHIPPED, file: FILES.grammar });
-  // The element types the built-in profiles redefine: the same type, the platform's way.
+  // The element types a built-in profile adds its platform's markup to: the same type, found there too.
   for (const [pack, p] of Object.entries(PACKS))
     for (const t of Object.keys(p.types ?? {})) {
       const key = title(t);

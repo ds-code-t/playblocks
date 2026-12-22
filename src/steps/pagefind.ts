@@ -11,6 +11,7 @@ import {
   engineIn,
   inMiddleOf,
 } from '../driver-browser/index.ts';
+import type { ElementSnapshot } from '../data/index.ts';
 import { own } from '../own/index.ts';
 import { PbError } from '../registry/index.ts';
 import { currentSettings } from '../settings/index.ts';
@@ -29,6 +30,7 @@ import { pinEngine } from './pagequery.ts';
 import { standInFor } from './canvasfind.ts';
 import { type DriverHost, type Finder, type FinderOptions, finder, trusted } from './finder.ts';
 import { trustedKeys } from './profiles.ts';
+import { shownBy } from './seen.ts';
 
 /** A page as the finder's host: its frame is the page's one capture of the moment (`pageFrame`). */
 function pageHost(page: Page): DriverHost {
@@ -107,12 +109,20 @@ function heldOf(l: Locator): Held | undefined {
 /** Whether a locator holds a node found in the frame. */
 export const isHeld = (l: Locator): boolean => !!heldOf(l);
 
+/** What each held element showed in the frame it was found in, worked out when it is asked for. */
+const found = new WeakMap<Locator, () => ElementSnapshot>();
+
+/** What a held element showed when it was found: all there is to say of it once it is gone. */
+export const whenFound = (l: Locator): ElementSnapshot | undefined => found.get(l)?.();
+
 /**
  * The element a node of the frame is, as a locator for input: held by a pin (inside a closed shadow
  * root too), or a stand-in for text on a canvas.
  */
-export function hold(page: Page, snap: Snapshot, driver: BrowserDriver, n: SNode): Promise<Locator> {
-  return own('hold', () => holdNode(page, snap, driver, n));
+export async function hold(page: Page, snap: Snapshot, driver: BrowserDriver, n: SNode): Promise<Locator> {
+  const l = await own('hold', () => holdNode(page, snap, driver, n));
+  found.set(l, () => shownBy(snap, n));
+  return l;
 }
 
 async function holdNode(page: Page, snap: Snapshot, driver: BrowserDriver, n: SNode): Promise<Locator> {
@@ -229,6 +239,13 @@ export class KeptOnPage {
   constructor(loc: Locator) {
     this.#loc = loc;
     this.#held = heldOf(loc);
+    this.#settle();
+  }
+
+  /** What it showed is worked out now, so a name kept for long keeps no frame. */
+  #settle(): void {
+    const was = whenFound(this.#loc);
+    if (was) found.set(this.#loc, () => was);
   }
 
   /** The same element on this page now; undefined when it is gone, or was named on another page. */
@@ -240,6 +257,7 @@ export class KeptOnPage {
     if (!at) return undefined;
     this.#loc = await hold(page, at.snap, at.driver, at.node);
     this.#held = heldOf(this.#loc);
+    this.#settle();
     return this.#loc;
   }
 }

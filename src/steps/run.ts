@@ -87,7 +87,6 @@ import { causeLine, possibleCauses } from './causes.ts';
 import { newFile } from './newfile.ts';
 import { registerEngine } from './pagequery.ts';
 import { hold, isHeld, KeptOnPage, nodeNow, pageFinder, retake } from './pagefind.ts';
-import { packAttrs, packPrefixes } from './packs.ts';
 import { ensureProfile, loadProfileBlocks, profileSections, warnIfDistrusted } from './profiles.ts';
 import {
   currentSettings,
@@ -156,7 +155,7 @@ import {
   unfocusApps,
 } from './apps.ts';
 import { type BrowserDriver, shot, windowOf } from '../driver-browser/index.ts';
-import { type DriverHost, type DriverState, HeldNode, looksAnywhere } from './finder.ts';
+import { type DriverHost, type DriverState, HeldNode } from './finder.ts';
 import { doneInApp, lookOnDriver, phraseOnDriver, type TestKit } from './ondriver.ts';
 import {
   doesNotHold,
@@ -808,15 +807,6 @@ interface RunCtx {
   nested?: (value: unknown) => unknown;
 }
 
-function deepEntry(kind: string, msg: string, d?: unknown): void {
-  try {
-    if (timelineOf(currentSettings()).logDepth === 'normal') return;
-  } catch {
-    return;
-  }
-  recordEvent({ type: 'deep', kind, msg, ...(d !== undefined ? { d } : {}) });
-}
-
 /** A phrase standing for a thing alone, to find it by. */
 const finding = (t: Target): StepAction => ({ word: 'find', target: t }) as StepAction;
 
@@ -833,24 +823,8 @@ async function meantElement(a: StepAction, ctx: RunCtx): Promise<Locator | undef
 }
 
 /**
- * The Main Area as the place a step looks in: its first shown match, when a project or profile
- * defines it and nothing else says where to look. Undefined when nobody defines it, when it shows
- * nothing now (the whole page then), or for the Main Area itself and the types that look anywhere
- * (Loading, dialogs, pop-ups).
- */
-async function mainAreaOf(ctx: RunCtx, t: Target): Promise<Query | undefined> {
-  if (ctx.at.scope || 'it' in t || !getCategory('Main Area')) return undefined;
-  if (/^main area$/i.test(t.category ?? '') || looksAnywhere(t)) return undefined;
-  const { snap } = await pageFrame(ctx.page);
-  const d: Description = { category: 'Main Area', exact: true, states: [], context: [] };
-  const hit = query(snap, thingQuery(d), { mode: 'human' })[0];
-  if (hit) deepEntry('find', `in the Main Area (${snap.node(hit.ref).tag})`);
-  return hit && `ref=${hit.ref}`;
-}
-
-/**
  * The frame finder on this page for one thing, in the place the context gives: what a context
- * scoped (else the Main Area where one is defined), what it placed and left out, and `it`.
+ * scoped, what it placed and left out, and `it`.
  */
 async function finderFor<T extends Target>(
   ctx: RunCtx,
@@ -862,10 +836,9 @@ async function finderFor<T extends Target>(
   // A named element as the place to look in (`click the "OK" Button in {{d}}`): that same element,
   // found the way a named target is, is the scope.
   const { t, named } = await namedPlace(ctx, t0);
-  const main = named ? undefined : await mainAreaOf(ctx, t);
   const state: DriverState = {
     get scope(): Query | undefined {
-      return named ?? ctx.at.scope ?? main;
+      return named ?? ctx.at.scope;
     },
     get prev() {
       return ctx.at.prev;
@@ -3606,25 +3579,27 @@ async function testPlan(
 
 void registerEngine();
 
-// The frame finds names in attributes by the lists in force: the profile tree's, the setting
-// `names` and the built-in profiles' own.
+// The frame finds names in attributes by the lists in force, the profile tree's and the setting
+// `names`, and with those of the built-in profiles its page switches on, or a pin does.
 useNameLists(() => {
   const pattern = treeValue('prefixPattern');
   const shipped = { prefixes: treeList('prefixes'), attrs: treeList('nameAttributes') };
   let n: Settings['names'] | undefined;
+  let pins: Settings['builtInProfiles'] | undefined;
   try {
-    n = currentSettings().names;
+    ({ names: n, builtInProfiles: pins } = currentSettings());
   } catch {
-    n = undefined;
+    // Outside a run: the shipped lists alone.
   }
   return {
     clean: {
-      prefixes: [...new Set([...shipped.prefixes, ...(n?.prefixes ?? []), ...packPrefixes()])],
+      prefixes: [...new Set([...shipped.prefixes, ...(n?.prefixes ?? [])])],
       noise: n?.noise ?? NAME_NOISE,
       ...(pattern ? { pattern } : {}),
     },
-    attrs: [...new Set([...shipped.attrs, ...packAttrs()])],
+    attrs: shipped.attrs,
     pictures: n?.iconPictures ?? true,
+    pins,
   };
 });
 

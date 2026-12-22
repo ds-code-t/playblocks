@@ -491,6 +491,13 @@ function onDriver(
     return nameFound<PageNode>(a, {
       ev,
       async own(x) {
+        // The element the phrase acted on, wherever it is now: another may stand where it was. Gone, it
+        // is what it was when it was found.
+        const was = x.word === 'in' ? undefined : find.acted(x);
+        if (was) {
+          const there = await new HeldNode(h, was.snap, was.node).now(h);
+          return { held: there ?? was, now: async () => there };
+        }
         // A context made its thing the place the next phrases look in; anything else left it as `it`.
         const held =
           x.word === 'in'

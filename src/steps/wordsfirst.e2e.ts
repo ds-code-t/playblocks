@@ -9,7 +9,6 @@ import { test } from 'node:test';
 import { type Browser, chromium, firefox, type Page } from '@playwright/test';
 import { detectBrowsers } from '../config/index.ts';
 import { registerCategory, unregisterCategory } from '../element-types/index.ts';
-import { ensurePacks } from './packs.ts';
 import { pageFrame } from './capture.ts';
 import { registerEngine } from './pagequery.ts';
 import { runSentence } from './run.ts';
@@ -179,11 +178,13 @@ for (const which of ['chromium', 'firefox'] as const) {
     await page.setContent(
       '<div class="alert alert-danger" id="bs">Oops</div><button class="btn">x</button><nav class="navbar"></nav>',
     );
-    assert.ok((await ensurePacks(page)).includes('bootstrap'));
     assert.equal(await idOf(page, 'the Error Banner'), 'bs');
-    profile({ builtInProfiles: { bootstrap: 'off' } });
-    assert.ok(!(await ensurePacks(page)).includes('bootstrap'));
-    profile({ builtInProfiles: { bootstrap: 'auto' } });
+    // Ant Design's own markup alone says it is a dropdown: no role, no list.
+    await page.setContent('<div class="ant-select" id="size">Large</div><button class="ant-btn">x</button>');
+    profile({ builtInProfiles: { ant: 'off' } });
+    assert.equal((await found(page, 'the Dropdowns')).length, 0);
+    profile({ builtInProfiles: { ant: 'auto' } });
+    assert.equal(await idOf(page, 'the Dropdown'), 'size');
     await page.setContent(CATALOG);
     // An empty set names the filter that emptied it.
     const e = await runSentence(page, 'click the "One" Link that is invisible', { timeout: 500 }).catch(

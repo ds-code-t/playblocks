@@ -17,6 +17,7 @@ import { type Category, categoryList, type Description, getCategory } from '../e
 import { PbError } from '../registry/index.ts';
 import {
   INTERACTIVE,
+  markedBy,
   matchDescription,
   type Query,
   query,
@@ -28,6 +29,7 @@ import { hasReference } from '../template/index.ts';
 import { stepDefinitions } from './core.ts';
 import { trusted, within } from './finder.ts';
 import { parseSentence } from './grammar.ts';
+import { profilesOn } from './packs.ts';
 
 type Box = NonNullable<SNode['box']>;
 
@@ -114,9 +116,13 @@ function typesInOrder(): TypeInForce[] {
     );
 }
 
-/** Whether an element can be of a type at all, by what is cheap to ask: its role. */
-function mayBe(t: TypeInForce, n: SNode): boolean {
-  if (t.def.roles?.length && !t.def.css && !t.def.query && !t.def.roles.includes(n.role)) return false;
+/** Whether an element can be of a type at all, by what is cheap to ask: its role, or the page's own markup for it. */
+function mayBe(t: TypeInForce, n: SNode, snap: Snapshot): boolean {
+  const byRole = t.def.roles?.length && !t.def.css && !t.def.query;
+  if (byRole && !t.def.roles.includes(n.role)) {
+    const css = profilesOn(snap).marks[t.name];
+    if (!css || !markedBy(snap, css).has(n)) return false;
+  }
   // A list to choose from is typed into only where it is a box of text.
   return !(n.tag === 'select' && t.def.tags?.includes('typeable'));
 }
@@ -183,7 +189,7 @@ class Naming {
     let kinds = this.#kinds.get(n.ref);
     if (!kinds) {
       kinds = this.types.filter((t) => {
-        if (!mayBe(t, n)) return false;
+        if (!mayBe(t, n, this.snap)) return false;
         const d = aThing({ category: t.name, every: true });
         return matchDescription(this.snap, d, [n], undefined, this.mode === 'human').length > 0;
       });

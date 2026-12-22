@@ -6,7 +6,7 @@
 import type { Page } from '@playwright/test';
 import type { Driver, Gesture } from '../driver/index.ts';
 import { PbError } from '../registry/index.ts';
-import { categoryList, type Description, getCategory } from '../element-types/index.ts';
+import { categoryList, type Description, getCategory, typeTags } from '../element-types/index.ts';
 import {
   evidence,
   evidenceLine,
@@ -28,9 +28,10 @@ import {
 import { formatQuery, type Node, parseQuery } from '../select/index.ts';
 import { hasReference } from '../template/index.ts';
 import { own } from '../own/index.ts';
-import { currentSettings } from '../settings/index.ts';
+import { currentSettings, timelineOf } from '../settings/index.ts';
 import { recordEvent } from '../records/index.ts';
 import type { StepAction, Target } from './grammar.ts';
+import { profilesOn } from './packs.ts';
 import { hasPicture } from './pagequery.ts';
 import { identityFallback, trustedKeys } from './profiles.ts';
 import { loadSelectorFiles } from './session.ts';
@@ -126,8 +127,58 @@ export const picked = (q: Query, all: SNode[]): SNode[] => {
   return n ? [n] : [];
 };
 
+/** The queries of things nothing says where to look for: a frame is asked each in its Main Area, when one shows. */
+const unplaced = new WeakSet<object>();
+/** The queries whose Main Area the deep log told. */
+const told = new WeakSet<object>();
+
+/** The Main Area of a frame, where the project, a profile or a built-in profile its page switches on defines one and it shows. */
+function mainAreaOf(snap: Snapshot): SNode | undefined {
+  if (!getCategory('Main Area') && !profilesOn(snap).mainArea) return undefined;
+  const area = thingQuery({ category: 'Main Area', exact: true, states: [], context: [] });
+  const hit = query(snap, area, { mode: 'human' })[0];
+  return hit && snap.node(hit.ref);
+}
+
+/** A query as a frame is asked it: in the Main Area there, where nothing says where to look. */
+function asked(snap: Snapshot, q: Query): Query {
+  const main = typeof q === 'object' && unplaced.has(q) ? mainAreaOf(snap) : undefined;
+  if (!main) return q;
+  if (!told.has(q as object) && timelineOf(currentSettings()).logDepth !== 'normal')
+    recordEvent({ type: 'deep', kind: 'find', msg: `in the Main Area (${main.tag})` });
+  told.add(q as object);
+  return within(`ref=${main.ref}`, q);
+}
+
+/** Nothing found in the Main Area: the failure says that is where the step looked, and what stands outside it. */
+function notInMain(snap: Snapshot, q: Query, mode: 'human' | 'full', e: unknown): unknown {
+  const main = mainAreaOf(snap);
+  if (!main || !(e instanceof PbError) || e.code !== 'E_NOT_FOUND') return e;
+  const from = getCategory('Main Area') ? undefined : profilesOn(snap).mainArea?.from;
+  const gives = from
+    ? ` (the built-in profile ${from} gives this page one; builtInProfiles: { ${from}: 'off' } takes it away)`
+    : '';
+  const outside = query(snap, q, { mode }).length > 0;
+  return new PbError(
+    'E_NOT_FOUND',
+    `nothing matches ${saidOf(q)} in the Main Area (${main.ref}, ${main.tag})`,
+    {
+      possibleCause: outside
+        ? `this may be because it stands outside the Main Area, where a step looks when nothing says where to look${gives}; \`… in the Default Context\` looks on the whole page`
+        : e.possibleCause,
+      candidates: e.candidates,
+    },
+  );
+}
+
+/** Whether a thing says itself where it is looked for: a type that looks anywhere, the Main Area, a place that is the whole page. */
+const saysWhere = (t: Description): boolean =>
+  looksAnywhere(t) ||
+  /^main area$/i.test(t.category ?? '') ||
+  t.context.some((c) => c.rel === 'in' && typeTags(c.target.category).includes('context'));
+
 /** A type that looks anywhere (Loading, dialogs, pop-ups): no context narrows it. */
-export const looksAnywhere = (t: Description): boolean =>
+const looksAnywhere = (t: Description): boolean =>
   !!t.category && getCategory(t.category)?.where === 'anywhere';
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -222,13 +273,14 @@ export async function locateOn(
   const isRef = typeof target === 'string' && /^(w\d+)?(f\d+)*n\d+$/.test(target);
   await loadSelectorFiles(h.cwd);
   const snap = isRef && h.last ? h.last : await h.snap();
+  const placed = asked(snap, target);
   if (isRef && !snap.byRef.has(target as string))
     throw new PbError('E_STALE_REF', `no element ${target} in the latest snapshot`, {
       possibleCause: 'the ref may be from an earlier snapshot (snap gives current refs)',
     });
   if (!isRef && pictured(target)) {
     // Picture operands score crops of the screenshot (the viewport, or the app's window).
-    const all = inReadingOrder(h, snap, await pictureMatches(h, snap, target, mode));
+    const all = inReadingOrder(h, snap, await pictureMatches(h, snap, placed, mode));
     if (ordinal !== undefined) return { snap, node: pickOrdinal(all, ordinal, target) };
     if (all.length === 1) return { snap, node: all[0] };
     if (!all.length)
@@ -245,14 +297,15 @@ export async function locateOn(
     const all = inReadingOrder(
       h,
       snap,
-      query(snap, target, { mode }).map((x) => snap.node(x.ref)),
+      query(snap, placed, { mode }).map((x) => snap.node(x.ref)),
     );
     if (all.length) return { snap, node: pickOrdinal(all, ordinal, target) };
   }
   try {
-    const match = queryOne(snap, target, { mode });
+    const match = queryOne(snap, placed, { mode });
     return { snap, node: snap.node(match.ref) };
   } catch (e) {
+    if (placed !== target) throw notInMain(snap, target, mode, e);
     // A reduced tree: look at the window's pixels before failing, and say what they show.
     if ((e as PbError).code !== 'E_NOT_FOUND' || !snap.reduced) throw e;
     // A reduced tree tries OCR first: words read from the window become
@@ -485,6 +538,8 @@ export interface Finder {
   it(): Promise<{ snap: Snapshot; node: SNode } | undefined>;
   /** The element a thing names, or each one of a set (each found again by its identity before its turn). */
   each(a: StepAction, thing: Target, visit: (n: SNode) => Promise<unknown>): Promise<void>;
+  /** The element a phrase acted on, the last of a set, in the frame it was found in. */
+  acted(a: StepAction): { snap: Snapshot; node: SNode } | undefined;
   /** What a check found, as `it` and `them` for the phrase after: one element, a group, or none. */
   them(nodes: SNode[]): void;
   /** How many elements a thing names now. */
@@ -526,19 +581,23 @@ export function finder(h: DriverHost, o: FinderOptions): Finder {
       }),
     );
     const q: Query = out.length ? { op: 'and', args: [asNode(inScope), ...out] } : inScope;
-    if (ordinal !== undefined && typeof q === 'object') picks.set(q, ordinal);
+    if (typeof q === 'object') {
+      if (ordinal !== undefined) picks.set(q, ordinal);
+      if (!st.scope && !saysWhere(t as Description)) unplaced.add(q);
+    }
     return q;
   };
   const matchAll = (snap: Snapshot, q: Query, m: 'human' | 'full' = mode): Promise<SNode[]> =>
-    own('find', async () =>
-      inReadingOrder(
+    own('find', async () => {
+      const placed = asked(snap, q);
+      return inReadingOrder(
         h,
         snap,
         pictured(q)
-          ? await pictureMatches(h, snap, q, m)
-          : query(snap, q, { mode: m }).map((x) => snap.node(x.ref)),
-      ),
-    );
+          ? await pictureMatches(h, snap, placed, m)
+          : query(snap, placed, { mode: m }).map((x) => snap.node(x.ref)),
+      );
+    });
   const desc = (a: StepAction, t = a.target): Query => {
     const st = o.state();
     if (!t) throw new PbError('E_INPUT', `"${a.word}" needs an element`);
@@ -592,6 +651,8 @@ export function finder(h: DriverHost, o: FinderOptions): Finder {
   };
   /** What each element was found by (its description and place among the matches), to find it again. */
   const foundBy = new WeakMap<SNode, { q: Query; i: number }>();
+  /** What each phrase acted on last. */
+  const acted = new WeakMap<StepAction, { snap: Snapshot; node: SNode }>();
   const them = (nodes: SNode[]) => {
     const st = o.state();
     const one = (n: SNode) => parseQuery(`ref=${n.ref}`);
@@ -610,6 +671,7 @@ export function finder(h: DriverHost, o: FinderOptions): Finder {
     const group = 'it' in thing && typeof q === 'object' && groups.has(q);
     const seen = (n: SNode) => {
       if (!foundBy.has(n) && st.prev) foundBy.set(n, { q: st.prev, i: 0 });
+      acted.set(a, { snap: h.last!, node: n });
       return visit(n);
     };
     const any = !('it' in thing) && thing.quantity === 'any';
@@ -699,8 +761,13 @@ export function finder(h: DriverHost, o: FinderOptions): Finder {
       return node && { snap, node };
     },
     each,
+    acted: (a) => acted.get(a),
     them,
-    count: async (a, thing) => query(await h.snap(), desc(a, thing), { mode }).length,
+    async count(a, thing) {
+      const q = desc(a, thing);
+      const snap = await h.snap();
+      return query(snap, asked(snap, q), { mode }).length;
+    },
     async now(a, thing, m = mode) {
       const q = desc(a, thing);
       const all = await matchAll(await h.snap(), q, m);
@@ -730,7 +797,7 @@ export function finder(h: DriverHost, o: FinderOptions): Finder {
     async inside(n, q) {
       const f = foundBy.get(n);
       const snap = await h.snap();
-      const hit = query(snap, within(f ? f.q : `ref=${n.ref}`, q), { mode: 'full' })[0];
+      const hit = query(snap, within(f ? asked(snap, f.q) : `ref=${n.ref}`, q), { mode: 'full' })[0];
       return hit && snap.node(hit.ref);
     },
     ready: (n, g) => (usesEnabled(g) ? enabled(n, o.state().prev ?? n.ref) : Promise.resolve(n)),

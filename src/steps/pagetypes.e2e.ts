@@ -174,12 +174,23 @@ test('each state gives the same answer as a filter and as a check', async () => 
 
 test('Main Area, look everywhere, built-in profiles per frame', async () => {
   const browser = await launch();
-  const { ensurePacks, packsNow, profilesPerFrame } = await import('./packs.ts');
+  const { profilesOn } = await import('./packs.ts');
+  const { pageFrame } = await import('./capture.ts');
+  const { driverHost, runOnDriver } = await import('./ondriver.ts');
+  const { BrowserDriver } = await import('../driver-browser/index.ts');
   const { profile } = await import('../settings/index.ts');
   try {
     const page = await browser.newPage();
     const ok = (s: string) => runSentence(page, s, { timeout: 1500 });
-    const bad = async (s: string) => assert.rejects(() => runSentence(page, s, { timeout: 500 }));
+    const bad = async (s: string, why: RegExp = /./) =>
+      assert.rejects(
+        () => runSentence(page, s, { timeout: 500 }),
+        (e: Error & { possibleCause?: string }) => why.test(`${e.message} | ${e.possibleCause}`),
+      );
+    const profiles = async () => profilesOn((await pageFrame(page)).snap);
+    /** The same line as a live session runs it. */
+    const session = (s: string) =>
+      runOnDriver(driverHost(new BrowserDriver(page), process.cwd(), page), s, { timeout: 500 });
     // No Main Area: a step looks everywhere, frames included.
     await page.setContent(`<button>Top</button>
       <iframe id="pay" srcdoc="<button onclick='this.textContent=&quot;Paid&quot;'>Pay</button>"></iframe>`);
@@ -194,7 +205,23 @@ test('Main Area, look everywhere, built-in profiles per frame', async () => {
       await page.frameLocator('#work').locator('button').waitFor();
       await ok('click the "Save" Button');
       assert.equal(await page.frameLocator('#work').locator('button').textContent(), 'Saved');
-      await bad('click the "Only outside" Button');
+      await bad(
+        'click the "Only outside" Button',
+        /outside the Main Area.*looks when nothing says where to look; `… in the Default Context` looks on the whole page/,
+      );
+      await ok('click the "Only outside" Button in the Default Context');
+      await session('ensure the "Saved" Button is visible');
+      await assert.rejects(session('click the "Only outside" Button'), /in the Main Area \(n\d+, iframe\)/);
+      // The Main Area drawn while the step waits is where it looks from then on.
+      await page.setContent('<button>Save</button><p id="at"></p>');
+      await page.evaluate(() => {
+        setTimeout(() => {
+          document.getElementById('at')!.innerHTML =
+            '<iframe id="work" srcdoc="<button>Late</button>"></iframe>';
+        }, 300);
+      });
+      await runSentence(page, 'click the "Late" Button', { timeout: 3000 });
+      await bad('click the "Save" Button');
     } finally {
       unregisterCategory('Main Area');
     }
@@ -204,17 +231,24 @@ test('Main Area, look everywhere, built-in profiles per frame', async () => {
       <iframe id="PegaGadget0Ifr" srcdoc="${pega}<button onclick='this.textContent=&quot;Done&quot;'>Submit</button>"></iframe>
       <button>Submit</button>`);
     await page.frameLocator('#PegaGadget0Ifr').locator('button').waitFor();
-    await ensurePacks(page);
-    assert.ok(packsNow().includes('pega'), JSON.stringify(profilesPerFrame()));
-    assert.ok(packsNow().includes('salesforce'), JSON.stringify(profilesPerFrame()));
-    assert.ok(profilesPerFrame().some((f) => f.frame.includes('PegaGadget0Ifr') && f.on.includes('pega')));
+    assert.deepEqual(
+      (await profiles()).frames.map((f) => [f.frame, f.on]),
+      [
+        ['the page', ['salesforce']],
+        ['frame "PegaGadget0Ifr"', ['pega']],
+      ],
+    );
     await ok('click the "Submit" Button');
     assert.equal(await page.frameLocator('#PegaGadget0Ifr').locator('button').textContent(), 'Done');
+    await session('click the "Done" Button');
+    await bad(
+      'click the "Submit" Button',
+      /the built-in profile pega gives this page one; builtInProfiles: \{ pega: 'off' \}/,
+    );
     // Pinned off by the setting.
     profile({ builtInProfiles: { pega: 'off' } });
-    await page.setContent(`${pega}<b>x</b>`);
-    await ensurePacks(page);
-    assert.ok(!packsNow().includes('pega'));
+    assert.deepEqual((await profiles()).on, ['salesforce']);
+    await ok('click the "Submit" Button');
     profile({ builtInProfiles: {} });
     // Markers inside shadow roots count; a weak marker alone switches nothing on.
     await page.setContent(
@@ -224,9 +258,11 @@ test('Main Area, look everywhere, built-in profiles per frame', async () => {
       const r = document.getElementById('h')!.attachShadow({ mode: 'open' });
       r.innerHTML = '<now-button></now-button><sn-polaris-layout></sn-polaris-layout>';
     });
-    await ensurePacks(page);
-    assert.ok(packsNow().includes('servicenow'), 'counted in the shadow root');
-    assert.ok(!packsNow().includes('dynamics'), 'data-id and ms- are not enough');
+    assert.deepEqual(
+      (await profiles()).on,
+      ['servicenow'],
+      'in the shadow root; data-id and ms- are not enough',
+    );
   } finally {
     await browser.close();
   }

@@ -9,16 +9,9 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type * as YAMLTypes from 'yaml';
-import {
-  catalogVersion,
-  categoryNames,
-  countMarkers,
-  PACKS,
-  packsOn,
-  ROUTES,
-} from '../element-types/index.ts';
+import { catalogVersion, categoryNames, PACKS, ROUTES } from '../element-types/index.ts';
 import { lazyModule, PbError } from '../registry/index.ts';
-import { loadSnapshot, type CatalogMap } from '../snapshot/index.ts';
+import { type CatalogMap, loadSnapshot, platformsOf } from '../snapshot/index.ts';
 import { catalogMapFile, profileNames, readCatalogMap, readProfileFolder } from './profiles.ts';
 import { relativePosix } from '../paths/index.ts';
 
@@ -199,7 +192,7 @@ export function makeCoverageReport(
   const newTypes: Record<string, unknown>[] = [];
   const icons: Record<string, unknown>[] = [];
   const problems: { id: number; summary: string; note: number }[] = [];
-  const platformCounts: Record<string, Record<string, number>> = {};
+  const platforms = new Set<string>();
   const env = {
     frames: new Set<string>(),
     shadow: new Set<string>(),
@@ -243,15 +236,7 @@ export function makeCoverageReport(
         }
       })();
       if (/shadowrootmode/.test(raw)) env.shadow.add(/data-pb-was=\\?"closed/.test(raw) ? 'closed' : 'open');
-      const counts = countMarkers(
-        doc,
-        Object.fromEntries(Object.entries(PACKS).map(([k, p]) => [k, { markers: p.markers }])) as never,
-      ) as Record<string, Record<string, number>>;
-      for (const [pack, c] of Object.entries(counts))
-        for (const [m, k] of Object.entries(c)) {
-          platformCounts[pack] ??= {};
-          platformCounts[pack][m] = (platformCounts[pack][m] ?? 0) + k;
-        }
+      for (const k of platformsOf(snap).on) platforms.add(k);
     }
     for (const t of map.types) {
       const had = coverage.get(t.type);
@@ -294,12 +279,13 @@ export function makeCoverageReport(
       for (const fp of (t.def.fingerprints as string[] | undefined) ?? [])
         icons.push({ fingerprint: fp, meaning: type });
   }
-  const on = packsOn(platformCounts, {});
   const largest = Math.max(0, ...env.sizes);
   const report = {
     playblocks: catalogVersion(),
     date: new Date().toISOString().slice(0, 10),
-    platforms: on.length ? on.map((k) => PACKS[k].label.replace(/\s*\(.*\)$/, '')) : ['none detected'],
+    platforms: platforms.size
+      ? [...platforms].sort().map((k) => PACKS[k].label.replace(/\s*\(.*\)$/, ''))
+      : ['none detected'],
     browsers: opts.browsers ?? ['chromium'],
     environment: {
       frames: env.frames.size ? 'present' : 'none',

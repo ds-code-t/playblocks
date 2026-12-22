@@ -89,17 +89,18 @@ const ROWS = `<title>Rows</title><table>
 </table><p id="told"></p>
 <script>function told(x) { document.getElementById('told').textContent += x + ' '; }</script>`;
 
-/** Run a line on a page, or as a live session does, and give what its clicks told the page. */
+/** Run a line on a page, or as a live session does. */
+async function runs(page: Page, how: 'page' | 'session', s: string): Promise<void> {
+  if (how === 'page') await runSentence(page, s, { timeout: 600 });
+  else await runOnDriver(driverHost(new BrowserDriver(page), process.cwd(), page), s, { timeout: 600 });
+}
+
+/** Run lines so, and give what their clicks told the page. */
 async function told(page: Page, how: 'page' | 'session', ...lines: string[]): Promise<string> {
   await page.setContent(ROWS);
   clearLooseFlags();
   await withScope('test', 'kept', async () => {
-    for (const s of lines)
-      if (how === 'page') await runSentence(page, s, { timeout: 600 });
-      else {
-        const host = driverHost(new BrowserDriver(page), process.cwd(), page);
-        await runOnDriver(host, s, { timeout: 600 });
-      }
+    for (const s of lines) await runs(page, how, s);
   });
   assert.deepEqual(fallbacks(), [], lines.join(' / '));
   return (await page.locator('#told').textContent())!.trim();
@@ -130,6 +131,50 @@ for (const how of ['page', 'session'] as const)
     if (how === 'session') return;
     // The place goes with the name: a later line, which looks in the whole page, finds the same one.
     await is('cy cy cy', 'in the 2nd Row, click the "Ada" Button as "b"', 'click {{b.query}}', 'click {{b}}');
+  });
+
+const KINDS = `<button onclick="this.remove()">Go</button>
+<ul><li><button onclick="this.parentNode.remove()">Delete</button> Ada</li>
+  <li><button onclick="this.parentNode.remove()">Delete</button> Bo</li></ul>
+<div role="switch" aria-checked="true">Night</div><div role="button" aria-pressed="false">Bold</div>
+<label>Colour <select><option>Red</option><option selected>Blue</option></select></label>
+<div role="slider" aria-valuenow="40" aria-label="Volume">.</div>
+<div contenteditable role="textbox" aria-label="Body">edit <b>me</b></div>
+<label><input type="checkbox" onclick="this.closest('label').append(' ticked')">Agree</label>
+<button disabled>Off</button>`;
+
+for (const how of ['page', 'session'] as const)
+  test(`a name keeps what the element shows, also when the step took it away (${how})`, async (t) => {
+    const browser = await launch();
+    t.after(() => browser.close());
+    const page = await browser.newPage();
+    /** What a line keeps under `x`: the value it gives and one part of what was read. */
+    const keeps = async (line: string): Promise<Record<string, unknown>> => {
+      await page.setContent(KINDS);
+      return withScope('test', 'shown', async () => {
+        await runs(page, how, line);
+        const { value, snapshot } = data.get('x') as { value: unknown; snapshot: Record<string, unknown> };
+        return { gives: value, ...snapshot };
+      });
+    };
+    const is = async (line: string, want: Record<string, unknown>) => {
+      const got = await keeps(line);
+      assert.deepEqual(Object.fromEntries(Object.keys(want).map((k) => [k, got[k]])), want, line);
+    };
+    await is('ensure the "Night" Switch is visible as "x"', { gives: 'on', checked: true, role: 'switch' });
+    await is('ensure the "Bold" Button is visible as "x"', { gives: 'Bold', checked: false });
+    await is('ensure the "Colour" Dropdown is visible as "x"', { gives: 'Blue', tag: 'select' });
+    await is('ensure the "Volume" Slider is visible as "x"', { gives: '40' });
+    await is('ensure the "Body" Textbox is visible as "x"', { gives: 'edit me' });
+    await is('ensure the "Off" Button is visible as "x"', { gives: 'Off', disabled: true });
+    // After the step: what it is now.
+    await is('click the "Agree" Checkbox as "x"', { gives: 'on', checked: true });
+    // Taken away by the step: what it was, never the one that stands where it was.
+    await is('click the "Go" Button as "x"', { gives: 'Go', tag: 'button' });
+    await assert.rejects(
+      keeps('click the "Delete" Button in the 1st List Item as "x"'),
+      /the 1st List Item was not found, so there is nothing to name/,
+    );
   });
 
 test('a kept element after the page is redrawn or loaded again, and on another page', async (t) => {

@@ -307,11 +307,6 @@ const shipped = new Map<string, Record<string, Category>>();
 
 const custom = new Map<string, Category>();
 /**
- * Types from the built-in profiles switched on for the page in focus: above the project's
- * own top-level definitions and the built-ins (a loaded profile beats the project's default profile).
- */
-const packTypes = new Map<string, Category>();
-/**
  * Types from the profile in force: the most specific layer, above the project's own
  * top-level definitions (lookup goes app, profile, project, built-ins; docs/plan.md, "Profiles").
  */
@@ -382,7 +377,7 @@ const titled = (own: string): string =>
 function names(): Map<string, { own: string; plural: boolean }> {
   if (index) return index;
   const m = new Map<string, { own: string; plural: boolean }>();
-  const sources = [Object.entries(builtins), branchTypes, packTypes, custom, profileTypes];
+  const sources = [Object.entries(builtins), branchTypes, custom, profileTypes];
   const live = (own: string) => !profileRemoved.has(own);
   // Each type in force by its own name, its definition the highest source's.
   const inForce = new Map<string, Category>();
@@ -635,16 +630,11 @@ function resolved(c: Category, holds?: Holds, seen = new Set<Category>()): Categ
 
 /**
  * The definition in force for a type, by source, lowest to highest: PlayBlocks' default profile
- * (the built-ins), the project's default profile (its own top-level types), a loaded profile (a
- * built-in profile switched on for the page), the project's edits of it (the profile in force). A
- * loaded profile's type beats the project's base one; to change it, the project edits that profile.
+ * (the built-ins), the project's default profile (its own top-level types), the profile in force. What
+ * the built-in profiles a page switches on add to it stands apart, by the page (`countMarkers`).
  */
 function rawOf(own: string): Category | undefined {
-  // The Main Area a built-in profile ships is replaced by the project's own.
-  if (own === 'main area') return profileTypes.get(own) ?? custom.get(own) ?? packTypes.get(own);
-  return (
-    profileTypes.get(own) ?? packTypes.get(own) ?? custom.get(own) ?? branchTypes.get(own) ?? builtins[own]
-  );
+  return profileTypes.get(own) ?? custom.get(own) ?? branchTypes.get(own) ?? builtins[own];
 }
 
 /** Every source's definition of a type, most specific source first, with the source's name. */
@@ -652,8 +642,6 @@ function sourcesOf(own: string): { c: Category; from: string }[] {
   const out: { c: Category; from: string }[] = [];
   const p = profileTypes.get(own);
   if (p) out.push({ c: p, from: p.pack ?? 'the profile in force' });
-  const k = packTypes.get(own);
-  if (k) out.push({ c: k, from: `built-in profile ${k.pack}` });
   const c = custom.get(own);
   if (c) out.push({ c, from: "the project's default profile" });
   const t = branchTypes.get(own);
@@ -1147,27 +1135,6 @@ export function unregisterCategory(name: string): void {
 }
 
 /**
- * The built-in profiles' types in force: each one's definitions, built on the catalog by
- * reference; a later one wins over an earlier one for the same type. Replaces the set before.
- */
-export function setPackTypes(packs: { pack: string; types: Record<string, Partial<Category>> }[]): void {
-  const had = [...packTypes];
-  packTypes.clear();
-  for (const { pack, types } of packs)
-    for (const [name, def] of Object.entries(types))
-      packTypes.set(key(name), {
-        roles: [],
-        ...def,
-        ...(def.variants ? { variants: variantList(def.variants as Variants) } : {}),
-        pack,
-      });
-  refusingClashes(() => {
-    packTypes.clear();
-    for (const [k, c] of had) packTypes.set(k, c);
-  });
-}
-
-/**
  * The types of the profile in force, replacing the set before. Each carries `pack:
  * profile:<name>` so the run log says where a definition came from.
  */
@@ -1195,11 +1162,6 @@ export function setProfileTypes(types: { name: string; def: Partial<Category>; f
 /** The name of a variant ("depending on" picks verbs by it): its own, its reference, or its place. */
 export function variantName(v: Variant, i: number): string {
   return v.name ?? v.usual ?? `variant ${i + 1}`;
-}
-
-/** The packs whose types are in force now. */
-export function packsInForce(): string[] {
-  return [...new Set([...packTypes.values()].map((c) => c.pack!))].sort();
 }
 
 /** Every category with where it comes from: built-in, or the project's (overriding a built-in or new). */
@@ -1240,14 +1202,11 @@ export function categoryNames(): string[] {
     .sort();
 }
 
-/** Where the definition in force for a type comes from: the profile, the project, a built-in profile, or built in. */
-export function categorySource(
-  name: string,
-): 'profile' | 'project' | 'built-in profile' | 'built-in' | undefined {
+/** Where the definition in force for a type comes from: the profile, the project, or built in. */
+export function categorySource(name: string): 'profile' | 'project' | 'built-in' | undefined {
   const own = names().get(key(name))?.own;
   if (!own) return undefined;
   if (profileTypes.has(own)) return 'profile';
-  if (packTypes.has(own)) return 'built-in profile';
   if (custom.has(own)) return 'project';
   return builtins[own] ? 'built-in' : undefined;
 }
