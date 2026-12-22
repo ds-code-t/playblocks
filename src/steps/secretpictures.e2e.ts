@@ -6,7 +6,7 @@
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
-import { test } from 'node:test';
+import { type TestContext, test } from 'node:test';
 import { chromium } from '@playwright/test';
 import { freshProject } from '../../scripts/testkit.ts';
 import { detectBrowsers, runTests } from '../config/index.ts';
@@ -48,16 +48,13 @@ function filesOf(dir: string): string[] {
   });
 }
 
-test('no picture of a failed run shows a masked value, whoever took it', async (t) => {
-  const dir = freshProject(t, {
-    'playwright.config.ts':
-      "import { defineConfig } from 'playblocks';\nexport default defineConfig({ workers: 1 });\n",
-    't.spec.ts': SPEC,
-  });
-  await assert.rejects(runTests(dir, {}, { ...process.env, PLAYBLOCKS_SECRET_CARD: SECRET }), /Gone/);
-  const files = filesOf(dir);
+/** Each picture a run left, and how much red, blue and cover it shows. */
+async function picturesOf(
+  t: TestContext,
+  dir: string,
+): Promise<{ name: string; red: number; blue: number; cover: number }[]> {
   // Each picture, as a file or inside one, as an address a page can draw.
-  const pictures = files.flatMap((p): [string, string][] => {
+  const pictures = filesOf(dir).flatMap((p): [string, string][] => {
     const name = relative(dir, p).replaceAll('\\', '/');
     if (/\.(png|jpe?g)$/.test(p))
       return [[name, `data:image/${p.endsWith('png') ? 'png' : 'jpeg'};base64,${readFileSync(p, 'base64')}`]];
@@ -98,6 +95,18 @@ test('no picture of a failed run shows a masked value, whoever took it', async (
         return { red, blue, cover };
       }, url)),
     });
+  return seen;
+}
+
+test('no picture of a failed run shows a masked value, whoever took it', async (t) => {
+  const dir = freshProject(t, {
+    'playwright.config.ts':
+      "import { defineConfig } from 'playblocks';\nexport default defineConfig({ workers: 1 });\n",
+    't.spec.ts': SPEC,
+  });
+  await assert.rejects(runTests(dir, {}, { ...process.env, PLAYBLOCKS_SECRET_CARD: SECRET }), /Gone/);
+  const files = filesOf(dir);
+  const seen = await picturesOf(t, dir);
   assert.deepEqual(
     seen.filter((s) => s.red),
     [],
@@ -128,6 +137,54 @@ test('no picture of a failed run shows a masked value, whoever took it', async (
   );
   assert.deepEqual(
     text.filter((p) => p.includes('playblocks-results') && !/spec\.ts$/.test(p) && pin(p)),
+    [],
+  );
+});
+
+const MOVING = `<!doctype html><title>Shop</title><body style="margin:0;height:500px">
+<style>
+  p { position: absolute; margin: 0; color: #f00; font: bold 60px sans-serif }
+  @keyframes go { to { transform: translate(500px, 200px) } }
+  #slides { animation: go 0.9s linear infinite alternate }
+</style>
+<div style="width:300px;height:60px;background:#00f"></div>
+<p id="slides"></p><p id="runs"></p><div id="blinks"></div><div style="color:#f00;font:bold 40px sans-serif;margin-top:300px" id="cut"></div>
+<button id="b">Go</button>
+<script>
+document.getElementById('b').onclick = () => {
+  const v = ['Sekret', 'W9x'].join('-');
+  const [slides, runs, blinks, cut] = ['slides', 'runs', 'blinks', 'cut'].map((id) => document.getElementById(id));
+  slides.textContent = runs.textContent = v;
+  cut.innerHTML = 'Sek<b>ret</b>-W9x';
+  let k = 0;
+  setInterval(() => { k++; runs.style.left = (k * 37) % 600 + 'px'; }, 40);
+  setInterval(() => {
+    blinks.innerHTML = k % 3 ? '' : '<p style="left:' + (k * 53) % 500 + 'px;top:' + (k * 31) % 400 + 'px">' + v + '</p>';
+  }, 110);
+};
+</script></body>`;
+
+test('no picture of a failed run shows a masked value that moves, or comes and goes', async (t) => {
+  const dir = freshProject(t, {
+    'playwright.config.ts':
+      "import { defineConfig } from 'playblocks';\nexport default defineConfig({ workers: 1 });\n",
+    't.spec.ts': `import { pb, profile, test } from 'playblocks';
+test('moving', async ({ page }) => {
+  profile({ timeline: 'dense' });
+  await page.setContent(${JSON.stringify(MOVING)});
+  await pb('log {{secret:CARD}}');
+  await pb('click the "Go" Button');
+  await page.waitForTimeout(1500);
+  await pb('ensure the "Go" Button is visible');
+  await pb('click the "Gone" Button', { timeout: 800 });
+});
+`,
+  });
+  await assert.rejects(runTests(dir, {}, { ...process.env, PLAYBLOCKS_SECRET_CARD: SECRET }), /Gone/);
+  const seen = await picturesOf(t, dir);
+  assert.ok(seen.filter((s) => s.cover).length > 5, JSON.stringify(seen));
+  assert.deepEqual(
+    seen.filter((s) => s.red),
     [],
   );
 });

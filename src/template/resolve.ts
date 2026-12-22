@@ -333,16 +333,19 @@ export function maskedValues(): { value: string; anyCase: boolean }[] {
     .sort((a, b) => b.value.length - a.value.length);
 }
 
+/** The values whose beginnings are masked too, each from so many of its letters on. */
+export function maskedBeginnings(): { value: string; anyCase: boolean; least: number }[] {
+  return [...masks.values()].flatMap(({ value, anyCase, begun }) =>
+    begun ? [{ value, anyCase, least: begun.least }] : [],
+  );
+}
+
 /** Replace every masked value in text with ******. */
 export function maskText(text: string): string {
   if (text === MASK) return text;
   // A tagged span shows as its tag says: raw as written, mask only its key or dots.
   return maskAll(displayTagged(text), maskedValues(), maskedBeginnings());
 }
-
-/** Every value of which each beginning is masked too, from how many letters on. */
-const maskedBeginnings = () =>
-  [...masks.values()].flatMap((m) => (m.begun ? [{ ...m, least: m.begun.least }] : []));
 
 /** The same for what a browser tells of its texts as drawn: a style may draw a value in other letters (capitals). */
 export function maskDrawn(text: string): string {

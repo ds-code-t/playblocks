@@ -7,8 +7,10 @@ import { type Browser, chromium } from '@playwright/test';
 import { detectBrowsers } from '../config/index.ts';
 import { shot } from '../driver-browser/index.ts';
 import { decodePng } from '../select/index.ts';
+import { feedOf } from '../watch/index.ts';
 import { addSecret, dropMasks, maskMap, maskText, typed } from '../template/index.ts';
 import { maskCover } from './maskshot.ts';
+import './watching.ts';
 
 let browser: Browser;
 before(async () => {
@@ -73,21 +75,21 @@ test('a masked value is painted over everywhere the page shows it, and the page 
   assert.equal(await page.textContent('#t'), 'your code is hunter2-secret, keep it');
   assert.equal(await page.inputValue('#f'), 'hunter2-secret');
 
-  // While the page stays as it is, the boxes are read once; a change makes the next ask read again.
+  // While the page stays as it is, each ask says the same; a change makes the next one say so.
   const still = await masks.cover();
-  assert.equal(await masks.cover(), still, 'nothing moved: the same answer, with no read');
+  assert.deepEqual(await masks.cover(), still);
   await page.evaluate(() => {
     document.getElementById('plain')!.textContent = 'now hunter2-secret shows here too';
   });
-  assert.equal((await masks.cover()).length, 8);
+  assert.equal((await masks.cover()).boxes.length, 8);
   // The setting off, or nothing masked: no box, so nothing is painted and nothing is read.
-  assert.deepEqual(await maskCover(page, false).cover(), []);
+  assert.deepEqual(await maskCover(page, false).cover(), { boxes: [], passed: false });
   // The mask map: fixed ids, no values; the test's own values leave with it.
   assert.ok(maskMap().some((m) => m.length === 'hunter2-secret'.length && !m.run));
   assert.equal(maskText('HUNTER2-SECRET and ZEBRA-CODE'), 'HUNTER2-SECRET and ******');
   dropMasks(owner);
   assert.equal(maskText('hunter2-secret'), 'hunter2-secret');
-  assert.deepEqual(await masks.cover(), []);
+  assert.deepEqual(await masks.cover(), { boxes: [], passed: false });
   await page.close();
 });
 
@@ -131,3 +133,79 @@ test('a picture that is kept is painted over whoever takes it, and one that is m
   assert.ok(!covered(await shot(page), 18));
   await page.close();
 });
+
+/** The red pixels of a picture: the pages below draw their secret in red, and nothing else. */
+const red = (png: Buffer) => {
+  const { data } = decodePng(png);
+  let n = 0;
+  for (let i = 0; i < data.length; i += 4) if (data[i] > 180 && data[i + 1] < 110 && data[i + 2] < 110) n++;
+  return n;
+};
+const dark = (png: Buffer) => {
+  const { data } = decodePng(png);
+  let n = 0;
+  for (let i = 0; i < data.length; i += 4)
+    if (data[i] === 38 && data[i + 1] === 38 && data[i + 2] === 38) n++;
+  return n / (data.length / 4);
+};
+
+const MOVING: Record<string, { body: string; most: number }> = {
+  'a style that slides it': {
+    body: '<style>@keyframes go { to { transform: translateX(500px) } } p { animation: go .7s linear infinite alternate }</style><p>Moving-W9x</p>',
+    most: 0.3,
+  },
+  'a style that takes it round': {
+    body: '<style>@keyframes go { 25% { transform: translate(400px, 0) } 50% { transform: translate(400px, 300px) } 75% { transform: translate(0, 300px) } } p { animation: go 1s linear infinite }</style><p>Moving-W9x</p>',
+    most: 1,
+  },
+  'a script at every frame': {
+    body: `<p style="position:absolute">Moving-W9x</p><script>
+      const p = document.querySelector('p'); let t = 0;
+      const go = () => { t += 9; p.style.left = Math.abs((t % 900) - 450) + 'px'; requestAnimationFrame(go); }; go();
+    </script>`,
+    most: 0.3,
+  },
+  'one that comes and goes, each time elsewhere': {
+    body: `<div id="at"></div><script>
+      const at = document.getElementById('at'); let k = 0;
+      setInterval(() => {
+        at.innerHTML = k++ % 2 ? '' : '<p style="position:absolute;left:' + ((k * 137) % 400) + 'px;top:' + ((k * 89) % 300) + 'px">Moving-W9x</p>';
+      }, 60);
+    </script>`,
+    most: 1,
+  },
+  'cut by a tag, in a placeholder, with a shadow far from it': {
+    body: `<p>Mov<b>ing</b>-W9x</p><p><i>Moving</i><span><u>-W9</u></span>x</p>
+      <input placeholder="Moving-W9x"><p style="font-size:20px;text-shadow:200px 150px 0 #f00">Moving-W9x</p>`,
+    most: 0.7,
+  },
+};
+
+for (const [how, { body, most }] of Object.entries(MOVING))
+  test(`no picture shows a masked value that moves or stands in pieces: ${how}`, async (t) => {
+    const page = await browser.newPage({ viewport: { width: 800, height: 500 } });
+    t.after(() => page.close());
+    const owner = {};
+    addSecret('Moving-W9x', { owner });
+    t.after(() => dropMasks(owner));
+    await feedOf(page).keep('log');
+    await page.setContent(
+      `<body style="margin:0"><style>p, input { color: #f00; font: bold 40px sans-serif; margin: 0 } ::placeholder { color: #f00 }</style>${body}</body>`,
+    );
+    const shown: number[] = [];
+    const covered: number[] = [];
+    for (let i = 0; i < 25; i++) {
+      const png = await shot(page, i % 2 ? {} : { scale: 'css' });
+      shown.push(red(png));
+      covered.push(dark(png));
+    }
+    assert.deepEqual(
+      shown.filter((n) => n > 0),
+      [],
+    );
+    assert.ok(Math.min(...covered) <= most, `${how}: ${covered.map((c) => c.toFixed(2)).join(' ')}`);
+    assert.ok(
+      red(await shot(page, { measured: true })) > 0 || how.startsWith('one that'),
+      'the page does show it',
+    );
+  });

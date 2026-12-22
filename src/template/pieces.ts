@@ -1,0 +1,96 @@
+// A masked value that a page shows in pieces: `Sek<b>ret</b>-W9x` is one word to a person and three
+// texts to whoever reads the page, and no mask finds the value in any of them. So the texts are looked
+// at in a row, as they stand on the page, and each loses its part.
+import { MASK } from './masking.ts';
+import { maskedBeginnings, maskedValues } from './resolve.ts';
+
+/**
+ * The words of a text a secret is looked for by, three characters or more, where only their hashes are
+ * known (the reporter, in another process).
+ */
+export const WORD = /[^\s"'`<>()[\]{},;=]{3,}/g;
+
+/** A stretch of a text: from, and up to. */
+type Stretch = [from: number, to: number];
+
+const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&');
+/** Letters as a page shows them: white space is any white space. */
+const shownAs = (value: string) => value.split(/\s+/).map(escapeRe).join('\\s+');
+
+/**
+ * Where a page's text shows a masked value, whole or (where a page repeats one) how it begins; `drawn`:
+ * the text is as it is drawn, where a style may show other letters (capitals).
+ */
+export function maskedStretches(text: string, drawn = false): Stretch[] {
+  const found: Stretch[] = [];
+  const either = <T extends { anyCase: boolean }>(m: T) => ({ ...m, anyCase: drawn || m.anyCase });
+  for (const { value, anyCase } of maskedValues().map(either))
+    if (!anyCase && !/\s/.test(value))
+      for (let at = text.indexOf(value); at >= 0; at = text.indexOf(value, at + value.length))
+        found.push([at, at + value.length]);
+    else
+      for (const m of text.matchAll(new RegExp(shownAs(value), anyCase ? 'gi' : 'g')))
+        found.push([m.index, m.index + m[0].length]);
+  for (const { value, anyCase, least } of maskedBeginnings().map(either)) {
+    const same = (a: string, b: string) => (anyCase ? a.toLowerCase() === b.toLowerCase() : a === b);
+    for (const m of text.matchAll(new RegExp(shownAs(value.slice(0, least)), anyCase ? 'gi' : 'g'))) {
+      let end = m.index + m[0].length;
+      for (let i = least; i < value.length && end < text.length && same(text[end], value[i]); i++) end++;
+      found.push([m.index, end]);
+    }
+  }
+  return found;
+}
+
+/** Each text's own stretches of the masked values that texts in a row show together, one cut between them. */
+function cut(texts: string[], drawn: boolean): Stretch[][] {
+  const starts: number[] = [];
+  let whole = '';
+  for (const t of texts) {
+    starts.push(whole.length);
+    whole += t;
+  }
+  const all = maskedStretches(whole, drawn);
+  return texts.map((t, i) =>
+    all.flatMap(([from, to]): Stretch[] => {
+      const at: Stretch = [Math.max(0, from - starts[i]), Math.min(t.length, to - starts[i])];
+      return at[0] < at[1] ? [at] : [];
+    }),
+  );
+}
+
+/** Texts that stand in a row on a page, each without its part of a masked value they show together. */
+export function maskPieces(texts: string[], drawn = false): string[] {
+  const parts = cut(texts, drawn);
+  return texts.map((t, i) => {
+    let out = '';
+    let at = 0;
+    for (const [from, to] of parts[i].sort((a, b) => a[0] - b[0])) {
+      if (to <= at) continue;
+      out += t.slice(at, Math.max(at, from)) + (from >= at ? MASK : '');
+      at = to;
+    }
+    return out + t.slice(at);
+  });
+}
+
+/**
+ * The words of texts in a row that are a part of a masked value cut between them, three letters or
+ * more: what takes them out of a page someone else wrote, where they stand each on a line of its own.
+ */
+export function cutWords(texts: string[], drawn = false): string[] {
+  const parts = cut(texts, drawn);
+  const words = new Set<string>();
+  texts.forEach((t, i) => {
+    for (const m of t.matchAll(WORD))
+      if (parts[i].some(([from, to]) => from < m.index + m[0].length && to > m.index)) words.add(m[0]);
+  });
+  return [...words].filter((w) => !maskedValues().some(({ value }) => w.includes(value)));
+}
+
+/** A text someone else wrote of a page, without the words a value was cut into there (`cutWords`). */
+export function withoutWords(text: string, words: string[]): string {
+  if (!words.length) return text;
+  const gone = new Set(words);
+  return text.replace(WORD, (w) => (gone.has(w) ? MASK : w));
+}

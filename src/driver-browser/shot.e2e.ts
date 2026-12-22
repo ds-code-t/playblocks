@@ -9,7 +9,7 @@ import { type Browser, chromium, type Page } from '@playwright/test';
 import { detectBrowsers } from '../config/index.ts';
 import { decodePng } from '../select/index.ts';
 import { RECIPES, Snapshot, queryOne } from '../snapshot/index.ts';
-import { BrowserDriver, boxesShowing, livePicture, shot } from './index.ts';
+import { BrowserDriver, boxesShowing, livePicture, type PictureBox, shot } from './index.ts';
 // The grammar the queries read descriptions with is put together by the steps module.
 import '../steps/index.ts';
 
@@ -67,7 +67,9 @@ for (const deviceScaleFactor of [1, 2])
     const jpeg = await shot(page, { type: 'jpeg', quality: 70, scale: 'css' });
     assert.deepEqual([jpeg[0], jpeg[1]], [0xff, 0xd8], 'a whole picture asked as JPEG is one');
     const covered = decodePng(
-      await shot(page, { cover: () => boxesShowing(page, (text) => text === 'Ada') }),
+      await shot(page, {
+        cover: async () => still(await boxesShowing(page, { holds: (text) => text === 'Ada' })),
+      }),
     );
     assert.deepEqual([...covered.data.subarray((30 * 400 + 60) * 4, (30 * 400 + 60) * 4 + 3)], [38, 38, 38]);
     const file = await new BrowserDriver(page).snapshot(RECIPES.agent);
@@ -86,6 +88,9 @@ for (const deviceScaleFactor of [1, 2])
     assert.equal(await page.evaluate(() => devicePixelRatio), deviceScaleFactor);
   });
 
+/** A cover that stands where it is. */
+const still = (boxes: PictureBox[]) => ({ boxes, passed: false });
+
 test('a part outside the window is refused; the whole page is the one picture a page can notice', async (t) => {
   const browser = await launch();
   t.after(() => browser.close());
@@ -97,7 +102,7 @@ test('a part outside the window is refused; the whole page is the one picture a 
     await shot(page, {
       fullPage: true,
       scale: 'css',
-      cover: async () => [{ x: 0, y: 2000, width: 400, height: 10 }],
+      cover: async () => still([{ x: 0, y: 2000, width: 400, height: 10 }]),
     }),
   );
   assert.deepEqual([full.width, full.height], [400, 2400]);
@@ -139,7 +144,7 @@ test('on a screen scaled to 150%, pictures, parts, covers and boxes keep their p
   const part = decodePng(await shot(page, { clip: { x: 100, y: 100, width: 200, height: 18 } }));
   assert.deepEqual([part.width, part.height], [300, 27]);
   // The cover lands on the text, in the window's CSS pixels, in the page and in its frame.
-  const boxes = await boxesShowing(page, (text) => text === 'hello' || text === 'inner');
+  const boxes = await boxesShowing(page, { holds: (text) => text === 'hello' || text === 'inner' });
   assert.equal(boxes.length, 2);
   const [hello, inner] = boxes.sort((a, b) => a.y - b.y);
   assert.deepEqual([Math.round(hello.x), Math.round(hello.y)], [100, 100]);
@@ -149,7 +154,7 @@ test('on a screen scaled to 150%, pictures, parts, covers and boxes keep their p
     'inside the frame, past its border',
   );
   assert.ok(inner.y >= button.y && inner.y + inner.height <= button.y + button.height);
-  const covered = decodePng(await shot(page, { scale: 'css', cover: async () => boxes }));
+  const covered = decodePng(await shot(page, { scale: 'css', cover: async () => still(boxes) }));
   const at = (x: number, y: number) => [...covered.data.subarray((y * 400 + x) * 4, (y * 400 + x) * 4 + 3)];
   assert.deepEqual(at(Math.round(hello.x + 5), Math.round(hello.y + 5)), [38, 38, 38]);
   assert.deepEqual(at(Math.round(inner.x + 5), Math.round(inner.y + 5)), [38, 38, 38]);
@@ -233,7 +238,7 @@ test('where a text shows is found in a frame inside a frame and in a frame of an
     return n;
   };
   for (const text of ['deep word', 'far word']) {
-    const [box] = await boxesShowing(page, (s) => s === text);
+    const [box] = await boxesShowing(page, { holds: (s) => s === text });
     assert.ok(box, `${text} is found`);
     const within = ink(box.x, box.y, box.x + box.width, box.y + box.height);
     const around = ink(box.x - 25, box.y - 12, box.x + box.width + 25, box.y + box.height + 12);

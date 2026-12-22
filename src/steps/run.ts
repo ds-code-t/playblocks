@@ -2693,11 +2693,15 @@ async function takeScreenshot(page: Page | undefined, name: string): Promise<boo
     // A wider picture: the window or every screen, from outside. Where the page sits in it is not
     // known, so nothing can be painted over there: while a masked value shows, the picture is the
     // page's own.
+    const shows = async () => {
+      const { boxes, passed } = await masks.cover();
+      return passed || boxes.length > 0;
+    };
     const wide =
-      reach !== 'page' && !(await masks.cover()).length
+      reach !== 'page' && !(await shows())
         ? await pictureAtReach(page, reach).catch(() => undefined)
         : undefined;
-    if (wide && !(await masks.cover()).length) {
+    if (wide && !(await shows())) {
       mkdirSync(dirname(file), { recursive: true });
       writeFileSync(file, wide);
     } else await shot(page, { path: file, timeout: 3000, cover: masks.cover });

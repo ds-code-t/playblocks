@@ -14,12 +14,21 @@ export {
   smallPictures,
 } from './live.ts';
 export { PictureBell } from './small.ts';
+export type { Sought } from './domsnap.ts';
 export { boxesShowing } from './showing.ts';
 export { inMiddleOf } from './middle.ts';
 export { backendOf, documentOf } from './refs.ts';
 export { backendOfFound } from './held.ts';
 export { kept, outside, windowOf } from './session.ts';
-export { paintedOver, type PictureBox, setPictureCover, shot } from './shot.ts';
+export {
+  coverOver,
+  paintedOver,
+  type PictureBox,
+  samePlaces,
+  setPictureCover,
+  shot,
+  type Unshown,
+} from './shot.ts';
 export { otherSizes, sizesLine } from './views.ts';
 export { pageVariants, tryVariants } from './variants.ts';
 export { type DrawnParts, frameDrawing } from './frame.ts';

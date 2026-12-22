@@ -29,6 +29,16 @@ export interface ChangeEntry {
   value?: string;
 }
 
+/** An entry as the observer keeps it. */
+export interface KeptEntry extends ChangeEntry {
+  /** Its element, by number. */
+  el: number;
+  /** The text that touches its own on either side, where one word goes on past it (`Sek<b>ret</b>`). */
+  beside?: [before: string, after: string];
+  /** The text as the page wrote it, where a style draws other letters: a mask looks for what was written. */
+  written?: string;
+}
+
 export interface ObserverConfig {
   /** The name the observer answers under in its own world. */
   name: string;
@@ -54,9 +64,10 @@ export interface ObserverApi {
   /**
    * A text is typed from now on: its number, and each secret in it (the text up to its end, and where
    * in it it starts). Nothing is noted until it is whole (`typed`), and no text that tells how a
-   * secret begins until the page has answered what it asked meanwhile (`answered`).
+   * secret begins until the page has answered what it asked meanwhile (`answered`). It answers how many
+   * letters of each stand in the page's own words and markup, as JSON.
    */
-  typing(typing: number, secrets: { text: string; from: number }[]): void;
+  typing(typing: number, secrets: { text: string; from: number }[]): string;
   typed(): void;
   answered(): void;
   /** The ring of slow frames, layout shifts and slow interactions, as JSON. */
@@ -72,6 +83,7 @@ export function feedObserver(
   cfg: ObserverConfig,
   isSecret: (el: Element) => boolean,
   begins: (text: string, typed: string, from: number, own?: number) => boolean,
+  repeated: (text: string, secret: string, seen: Map<string, number>) => boolean,
 ): void {
   const g = globalThis as unknown as Record<string, unknown>;
   const had = g[cfg.name] as ObserverApi | undefined;
@@ -91,18 +103,18 @@ export function feedObserver(
   // Between two letters the page shows a beginning of the secret wherever it repeats what is typed, and
   // its server's answer to an early letter may show one long after the last. Nothing is noted while it
   // is typed: what changed is looked at once the text is whole. From then until the page has answered,
-  // an element that shows how the secret begins waits for its next change.
+  // an element that shows how the secret begins waits for its next change. Whether the page repeats it
+  // is looked for as long as the document lives: nothing tells when a timer of its own is over.
   interface Secret {
     typing: number;
     text: string;
     from: number;
-    /** So many of its letters stand in the page's own words, and in its markup, before it is typed. */
+    /** So many of its letters stand in the page's own words before it is typed. */
     own: number;
-    markup: number;
-    /** Each text that showed letters of it, those left out, and how many it showed. */
-    seen: Map<string, number>;
   }
   let secrets: Secret[] = [];
+  /** Those the page was not seen to repeat, each with the words that held letters of it (`repeated`). */
+  let followed: { typing: number; secret: string; seen: Map<string, number> }[] = [];
   let holding = false;
   const late = new Set<Element>();
   /** The texts under a node, each by itself: two that stand side by side are not one word. */
@@ -131,34 +143,12 @@ export function feedObserver(
    * told at once, and from then on how the secret begins is masked wherever the secret is.
    */
   const watchFor = (texts: string[]) => {
-    for (const s of secrets) {
-      const secret = s.text.slice(s.from);
-      for (const text of texts) {
-        let most = 0;
-        let words = '';
-        for (let i = 0; i < text.length && i < 2000; ) {
-          let n = 0;
-          while (n < secret.length && text[i + n] === secret[n]) n++;
-          most = Math.max(most, n);
-          words += n ? '\0' : text[i];
-          i += n || 1;
-        }
-        if (!most) continue;
-        // A count beside it changes with it (3 found for ...).
-        words = words.replace(/\d+/g, '0');
-        const had = s.seen.get(words);
-        s.seen.set(words, most);
-        if (had === undefined || had === most || Math.max(had, most) < 3) continue;
-        const { typing } = s;
-        send({
-          kind: 'repeats',
-          typing,
-          own: secrets.filter((x) => x.typing === typing).map((x) => x.markup),
-        });
-        // Told once.
-        s.seen = new Map();
-        return;
-      }
+    for (const f of followed) {
+      if (!texts.some((text) => repeated(text, f.secret, f.seen))) continue;
+      const { typing } = f;
+      send({ kind: 'repeats', typing });
+      // Told once, for each secret of that text.
+      followed = followed.filter((x) => x.typing !== typing);
     }
   };
   /** The texts a batch of changes wrote. */
@@ -212,7 +202,7 @@ export function feedObserver(
   const changed = (list: MutationRecord[]) => {
     if (!list.length) return;
     any++;
-    if (secrets.length) watchFor(written(list));
+    if (followed.length) watchFor(written(list));
     let kids = false;
     let rewritten = false;
     for (const m of list)
@@ -271,7 +261,7 @@ export function feedObserver(
   const inRoots = new MutationObserver((list) => {
     if (!list.length) return;
     any++;
-    if (secrets.length) watchFor(written(list));
+    if (followed.length) watchFor(written(list));
     rootsIn(list);
   });
   const rootOf = (el: Element) => {
@@ -332,10 +322,21 @@ export function feedObserver(
       if ((l as HTMLLabelElement).control === e) out.push(l as HTMLLabelElement);
     return out;
   };
-  /** `written`: the text as the page wrote it, where a style draws other letters (a mask looks for what was written). */
-  type Kept = ChangeEntry & { el: number; written?: string };
-  const log: Kept[] = [];
-  const elOf = new WeakMap<Kept, Element>();
+  /** What touches an element's text on one side, up to where white space parts them. */
+  const touching = (el: Element, side: 'previousSibling' | 'nextSibling'): string => {
+    let at: Node | null = el;
+    for (let up = 0; at && !at[side] && up < 4; up++) at = at.parentElement;
+    let out = '';
+    for (at = at?.[side] ?? null; at && out.length < 64; at = at[side]) {
+      const text: string = at.nodeType === 8 ? '' : (at.textContent ?? '');
+      if (!text) continue;
+      out = side === 'nextSibling' ? out + text : text + out;
+      if (/^\s/.test(side === 'nextSibling' ? out : out.slice(-1))) break;
+    }
+    return side === 'nextSibling' ? out.slice(0, 64) : out.slice(-64);
+  };
+  const log: KeptEntry[] = [];
+  const elOf = new WeakMap<KeptEntry, Element>();
   const secretEls = new WeakSet<Element>();
   const shown = new WeakMap<Element, string>();
   let lastEl: Element | undefined;
@@ -423,16 +424,19 @@ export function feedObserver(
       if (drawn !== undefined) lastDrawn.set(el, (drawn = said(drawn)));
       else lastDrawn.delete(el);
     }
+    const beside: [string, string] | undefined =
+      text && text.length < 100 ? [touching(el, 'previousSibling'), touching(el, 'nextSibling')] : undefined;
     const entry = {
       t: Date.now(),
       el: numberOf(el),
+      ...(beside && (/\S$/.test(beside[0]) || /^\S/.test(beside[1])) ? { beside } : {}),
       text: drawn ?? text,
       ...(drawn !== undefined ? { written: text } : {}),
       name,
       role: el.getAttribute('role') ?? ROLE[el.tagName] ?? 'generic',
       ...(value !== undefined ? { value } : {}),
     };
-    const add = (x: Kept) => {
+    const add = (x: KeptEntry) => {
       elOf.set(x, el);
       log[log.length] = x;
     };
@@ -452,7 +456,7 @@ export function feedObserver(
         entry.value.startsWith(last.value) &&
         entry.text === last.text;
       if (typingOn) {
-        const x: Kept = { ...entry, kind: 'change' };
+        const x: KeptEntry = { ...entry, kind: 'change' };
         elOf.set(x, el);
         log[log.length - 1] = x;
       } else add({ ...entry, kind: 'change' });
@@ -766,17 +770,16 @@ export function feedObserver(
       ).join(' ');
       const text = `${document.body?.textContent ?? ''} ${said}`;
       const markup = `${document.documentElement?.outerHTML ?? ''} ${text}`;
+      const own: number[] = [];
       for (const s of list) {
         const secret = s.text.slice(s.from);
-        secrets.push({
-          ...s,
-          typing,
-          own: lettersIn(text, secret),
-          markup: lettersIn(markup, secret),
-          seen: new Map(),
-        });
+        secrets.push({ ...s, typing, own: lettersIn(text, secret) });
+        followed = followed.filter((f) => f.secret !== secret);
+        followed.push({ typing, secret, seen: new Map() });
+        own.push(lettersIn(markup, secret));
       }
       holding = true;
+      return JSON.stringify(own);
     },
     typed() {
       upToDate();

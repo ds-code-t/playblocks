@@ -27,6 +27,14 @@ export interface PictureBox {
   height: number;
 }
 
+/** What must not show in a picture, as asked at one moment. */
+export interface Unshown {
+  /** Where it stands. */
+  boxes: PictureBox[];
+  /** It came, went, changed or moved just now: it may have stood elsewhere since it was asked before. */
+  passed: boolean;
+}
+
 interface ShotOptions {
   /** PNG unless JPEG is asked for. A picture that was cut, painted over or resized is always a PNG. */
   type?: 'png' | 'jpeg';
@@ -43,11 +51,11 @@ interface ShotOptions {
   /** In CSS pixels, whatever the screen's pixel ratio: boxes and pixels then share units. */
   scale?: 'css';
   /**
-   * What must not show: asked just before and just after the picture is taken, and every box of
-   * either answer is painted over, so a value that moved in between is covered in both places.
+   * What must not show: asked just before and just after the picture is taken. A picture is kept when
+   * both say the same; one of a value that moves is painted over along its whole way (`covering`).
    * In the picture's own coordinates before any clip (the window's, or the page's with `fullPage`).
    */
-  cover?: () => Promise<PictureBox[]>;
+  cover?: () => Promise<Unshown>;
   /**
    * Only measured here and thrown away: its pixels are the screen's, nothing is painted over. Every
    * other picture is taken to be kept, and what must not show is painted over in it whoever asks
@@ -80,7 +88,11 @@ function covered(page: Page, o: ShotOptions): ShotOptions {
     cover: async () => {
       const cdp = await outside(page);
       const at = cdp && (await cdp.send('Page.getLayoutMetrics')).cssVisualViewport;
-      return (await cover()).map((b) => ({ ...b, x: b.x + (at?.pageX ?? 0), y: b.y + (at?.pageY ?? 0) }));
+      const { boxes, passed } = await cover();
+      return {
+        boxes: boxes.map((b) => ({ ...b, x: b.x + (at?.pageX ?? 0), y: b.y + (at?.pageY ?? 0) })),
+        passed,
+      };
     },
   };
 }
@@ -88,13 +100,16 @@ function covered(page: Page, o: ShotOptions): ShotOptions {
 /** The colour painted over what must not show. */
 const COVER = [38, 38, 38, 255];
 
+/** How far a letter's ink may stand out of its box (a slanted one, a smoothed edge), in CSS pixels. */
+const INK = 2;
+
 /** Paint the boxes over the image; `px` is its pixels for one CSS pixel, `origin` its top left. */
 function paint(img: Image, boxes: PictureBox[], px: number, origin: { x: number; y: number }): void {
   for (const b of boxes) {
-    const x0 = Math.max(0, Math.floor((b.x - origin.x) * px));
-    const y0 = Math.max(0, Math.floor((b.y - origin.y) * px));
-    const x1 = Math.min(img.width, Math.ceil((b.x - origin.x + b.width) * px));
-    const y1 = Math.min(img.height, Math.ceil((b.y - origin.y + b.height) * px));
+    const x0 = Math.max(0, Math.floor((b.x - origin.x - INK) * px));
+    const y0 = Math.max(0, Math.floor((b.y - origin.y - INK) * px));
+    const x1 = Math.min(img.width, Math.ceil((b.x - origin.x + b.width + INK) * px));
+    const y1 = Math.min(img.height, Math.ceil((b.y - origin.y + b.height + INK) * px));
     for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) img.data.set(COVER, (y * img.width + x) * 4);
   }
 }
@@ -128,11 +143,63 @@ function finish(png: Buffer, o: ShotOptions, covers: PictureBox[], px: number): 
   return encodePng(img);
 }
 
+/** How often a picture is taken again while what must not show in it comes, goes or moves. */
+const TRIES = 3;
+
+/** Whether two boxes are one place: a value that stands still is read at the same one, to the last digit. */
+const samePlace = (a: PictureBox, b: PictureBox) =>
+  a.x === b.x && a.y === b.y && a.width === b.width && a.height === b.height;
+
+/** Whether what stood somewhere stands there still. */
+export const samePlaces = (a: PictureBox[], b: PictureBox[]) =>
+  a.length === b.length && a.every((box, i) => samePlace(box, b[i]));
+
+/**
+ * What to paint over by where a value stood each time it was asked. A place it stood at twice is that
+ * place. One seen once is somewhere on its way: a value that moves along a line is covered from edge to
+ * edge of that line, and one that moves both ways, or comes and goes unseen, wherever it may be: the
+ * whole picture.
+ */
+export function coverOver(asked: Unshown[]): PictureBox[] {
+  const all = asked.flatMap((a, i) => a.boxes.map((box) => ({ box, i })));
+  const places: PictureBox[] = [];
+  const once: PictureBox[] = [];
+  for (const { box, i } of all) {
+    const again = all.some((o) => o.i !== i && samePlace(o.box, box));
+    if (!again) once.push(box);
+    else if (!places.some((p) => samePlace(p, box))) places.push(box);
+  }
+  const far = 1e6;
+  const everywhere = { x: -far, y: -far, width: 2 * far, height: 2 * far };
+  if (!once.length) return !places.length && asked.some((a) => a.passed) ? [everywhere] : places;
+  const span = (from: 'x' | 'y', size: 'width' | 'height') => {
+    const low = Math.min(...once.map((b) => b[from]));
+    return [low, Math.max(...once.map((b) => b[from] + b[size])) - low];
+  };
+  const [x, width] = span('x', 'width');
+  const [y, height] = span('y', 'height');
+  const [w, h] = [Math.max(...once.map((b) => b.width)), Math.max(...once.map((b) => b.height))];
+  if (height <= h + 1) return [...places, { x: -far, y, width: 2 * far, height }];
+  if (width <= w + 1) return [...places, { x, y: -far, width, height: 2 * far }];
+  return [everywhere];
+}
+
+/**
+ * A picture with what to paint over in it. What must not show is asked before and after it is taken;
+ * where the two differ, or it came and went between them, the picture is taken again, and where it
+ * never stands still, its whole way is covered.
+ */
 async function covering(o: ShotOptions, take: () => Promise<Buffer>): Promise<[Buffer, PictureBox[]]> {
   if (!o.cover) return [await take(), []];
-  const before = await o.cover();
-  const pic = await take();
-  return [pic, [...before, ...(await o.cover())]];
+  const asked = [await o.cover()];
+  for (let tries = 1; ; tries++) {
+    const pic = await take();
+    const before = asked[asked.length - 1];
+    const after = await o.cover();
+    asked.push(after);
+    if (samePlaces(before.boxes, after.boxes) && !after.passed) return [pic, after.boxes];
+    if (tries === TRIES) return [pic, coverOver(asked)];
+  }
 }
 
 /** The window from outside: DevTools' capture with no clip, then cut and painted here. */
@@ -155,9 +222,13 @@ async function windowShot(cdp: CDPSession, o: ShotOptions): Promise<Buffer> {
   };
   // JPEG only when the picture goes out as Chrome made it; pixels are worked on as PNG. What must not
   // show may come up as it is taken: then it is taken again.
-  if (o.type === 'jpeg' && (await asMade()) && !(await o.cover?.())?.length) {
+  const shows = async () => {
+    const now = await o.cover?.();
+    return !!now && (now.passed || now.boxes.length > 0);
+  };
+  if (o.type === 'jpeg' && (await asMade()) && !(await shows())) {
     const pic = await capture(true);
-    if (!(await o.cover?.())?.length) return pic;
+    if (!(await shows())) return pic;
   }
   const [pic, covers] = await covering(o, () => capture(false));
   if (!covers.length && (await asMade())) return pic;

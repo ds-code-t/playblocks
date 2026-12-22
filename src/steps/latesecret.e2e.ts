@@ -12,13 +12,18 @@ import { runTests } from '../config/index.ts';
 
 const CONFIG = "import { defineConfig } from 'playblocks';\nexport default defineConfig({ workers: 1 });\n";
 
-/** A server that serves `html`, and answers `/find/…` and each message on a socket after `after` ms. */
+/** A script of the page's own, which the watch asks for again to name the place an error came from. */
+const APP = "function fail(v) { throw new Error('no plan for ' + v); }";
+
+/** A server that serves `html` (and `APP`, slowly the second time), and answers `/find/…` and each message on a socket after `after` ms. */
 async function serve(
   t: TestContext,
   html: string,
   after: (letters: number, way: string) => number,
 ): Promise<string> {
+  let asked = 0;
   const server = createServer((req, res) => {
+    if (req.url === '/app.js') return void setTimeout(() => res.end(APP), asked++ ? 700 : 0);
     const [, find, way, text] = req.url!.split('?')[0].split('/');
     if (find === 'find')
       return void setTimeout(() => res.end('ok'), after(decodeURIComponent(text).length, way));
@@ -56,6 +61,7 @@ const SECRET = 'ZQ7x-Vault9';
 const ASKING = `<!doctype html><title>Shop</title><body>
 <label>Card secret <input id="c"></label><button id="b">Pay</button>
 <p id="found">nothing</p><ul id="list"></ul><div><b>as</b><i id="beside"></i></div>
+<script src="/app.js"></script>
 <script>
 const $ = (id) => document.getElementById(id);
 const way = location.hash.slice(1);
@@ -65,11 +71,17 @@ const show = (v) => {
   $('list').innerHTML = [1, 2].map((n) => '<li title="about ' + v + '">hit ' + v + ' ' + n + '</li>').join('');
   console.log('got ' + v);
 };
+// Nothing asks a server there: an error at each letter, thrown or a promise's, and a timer of its own
+// that shows it, or says it in the console and in an error.
+const late = Number((way.match(/^(?:shows|says)-(\\d+)/) || [])[1] || 0);
 const socket = way === 'socket' ? new WebSocket('ws://' + location.host) : undefined;
 if (socket) socket.onmessage = (e) => show(e.data);
 $('c').addEventListener('input', () => {
   const v = $('c').value;
-  if (socket) socket.send(v);
+  if (way === 'throws') { Promise.reject(new Error('no promise for ' + v)); fail(v); }
+  if (way.startsWith('shows')) setTimeout(() => { $('found').textContent = 'found for ' + v; }, late);
+  else if (way.startsWith('says')) setTimeout(() => { console.log('got ' + v); fail(v); }, late);
+  else if (socket) socket.send(v);
   else fetch('/find/' + way + '/' + encodeURIComponent(v)).then((r) => r.text()).then(() => show(v));
 });
 $('b').onclick = () => { $('b').textContent = 'Paid'; };
@@ -80,12 +92,13 @@ test('a page that answers late leaves no beginning of a secret in any file of th
   const url = await serve(t, ASKING, (letters, way) =>
     way === 'fifth' ? (letters === 5 ? 1300 : 60) : way === 'socket' ? 400 : Number(way),
   );
+  const late = /shows|says/;
   const spec = (way: string, last: string) => `
 test('${way}', async ({ page }) => {
   await page.goto('${url}/#${way}');
   await pb('enter "{{secret:CARD}}" into the "Card secret" Textbox');
   await pb('click the "Pay" Button');
-  await page.waitForTimeout(${way === '600' ? 1500 : 1900});
+  await page.waitForTimeout(${way === '600' ? 1500 : late.test(way) ? 3600 : 1900});
   await pb('${last}', { timeout: 800 });
 });`;
   const GONE = 'click the "Gone" Button';
@@ -97,6 +110,10 @@ ${spec('40', GONE)}
 ${spec('600', 'ensure the "Paid" Button is visible')}
 ${spec('socket', 'ensure the "Paid" Button is visible')}
 ${spec('fifth', GONE)}
+${spec('throws', 'ensure the "Paid" Button is visible')}
+${spec('shows-1600', 'ensure the "Paid" Button is visible')}
+${spec('says-1600', 'ensure the "Paid" Button is visible')}
+${spec('says-2500', GONE)}
 `,
   });
   await assert.rejects(runTests(dir, {}, { ...process.env, PLAYBLOCKS_SECRET_CARD: SECRET }), /Gone/);
@@ -105,9 +122,11 @@ ${spec('fifth', GONE)}
   // page kept as it shows them keeps them; what the run notes of the page holds none of those either.
   const noted = /(?:log\.jsonl|record\.json|\.ndjson|perf-trace\.json\.gz)$/;
   const told = files.flatMap(([p, text]) => {
-    const letters = noted.test(p)
-      ? /(?:(?:for |got |hit |as|about |\/)ZQ?(?![\w])|ZQ7).{0,20}/g
-      : /ZQ7.{0,20}/g;
+    // A timer long after the last letter may leave one or two letters in what is noted.
+    const letters =
+      noted.test(p) && !late.test(p)
+        ? /(?:(?:for |got |hit |as|about |\/)ZQ?(?![\w])|ZQ7).{0,20}/g
+        : /ZQ7.{0,20}/g;
     return [...`${p}\n${text}`.matchAll(letters)].map((m) => `${p}: ${m[0]}`);
   });
   assert.deepEqual([...new Set(told)].slice(0, 20), []);
@@ -241,4 +260,32 @@ for (const name of ['LINE', 'INSIDE'])
     [...text.matchAll(/Kv4.{0,12}/g)].map((m) => `${p}: ${m[0]}`),
   );
   assert.deepEqual([...new Set(told)].slice(0, 20), []);
+});
+
+test('a secret the page cuts in pieces with a tag is in no file, whole or in pieces', async (t) => {
+  const page = `<!doctype html><title>Shop</title><body><p>for Kv4<b class="hit">Cut</b>-9xYz!</p>
+<ul><li><mark>Kv4Cut-</mark>9xYz</li></ul><button>Buy <i>Kv4</i><i>Cut-9xYz</i></button>
+<div><span>K</span><span>v4Cut-9xY</span><span>z</span></div><input placeholder="Kv4Cut-9xYz"></body>`;
+  const url = await serve(t, page, () => 0);
+  const dir = freshProject(t, {
+    'playwright.config.ts': CONFIG,
+    't.spec.ts': `import { pb, profile, screen, test } from 'playblocks';
+for (const ends of ['well', 'badly']) test(ends, async ({ page }) => {
+  profile({ timeline: 'dense' });
+  await page.goto('${url}/');
+  await pb('log {{secret:CARD}}');
+  await screen('Shop', async () => { await pb('ensure the "Kv4Cut-9xYz" Text is visible', { timeout: 300, ifItFails: 'ignore' }); });
+  if (ends === 'badly') await pb('click the "Gone" Button', { timeout: 800 });
+});
+`,
+  });
+  await assert.rejects(runTests(dir, {}, { ...process.env, PLAYBLOCKS_SECRET_CARD: 'Kv4Cut-9xYz' }), /Gone/);
+  const files = filesLeft(dir);
+  const told = files.flatMap(([p, text]) =>
+    [...text.matchAll(/.{0,20}(?:Kv4|v4Cut|Cut-9|9xY).{0,12}/g)].map((m) => `${p}: ${m[0]}`),
+  );
+  assert.deepEqual([...new Set(told)].slice(0, 20), []);
+  // The tags it was cut by stay, and so do the words beside it.
+  const kept = files.filter(([p]) => /snapshot\.json$/.test(p)).map(([, text]) => text);
+  assert.ok(kept.length && kept.every((text) => /for \*{6}<b [^>]*><\/b>!/.test(text)));
 });

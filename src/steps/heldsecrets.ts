@@ -23,3 +23,6 @@ export async function heldSecrets(page: Page): Promise<string[] | undefined> {
     return undefined;
   }
 }
+
+/** The words each page cut a masked value into as its test failed (`maskAxPieces`), for what else tells of it. */
+export const cutShown = new WeakMap<Page, string[]>();

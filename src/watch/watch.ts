@@ -6,7 +6,15 @@
 // cdp (a subscribed DevTools event), step.
 // Rows live in a ring and can spill to an NDJSON file; secrets are redacted before anything is kept.
 import { createHash } from 'node:crypto';
-import { appendFileSync, existsSync, mkdirSync, renameSync, statSync, writeFileSync } from 'node:fs';
+import {
+  appendFileSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  renameSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
 import { dirname, join } from 'node:path';
 import type { Page, Request } from '@playwright/test';
 import { openSession } from '../own/index.ts';
@@ -397,12 +405,13 @@ export class Watch {
     const slot: NetBody & { pending?: Promise<void> } = {
       id,
       size: extra.bytes ?? 0,
-      url: redactUrl(r.url(), hit),
+      // A body and its address hold a page's words as a row does, and are masked as one is.
+      url: String(words(redactUrl(r.url(), hit))),
       headers: {},
       ...(extra.protocol ? { protocol: extra.protocol } : {}),
       ...(extra.via ? { via: extra.via } : {}),
       ...(extra.initiator ? { initiator: extra.initiator } : {}),
-      ...(extra.redirects?.length ? { redirects: extra.redirects } : {}),
+      ...(extra.redirects?.length ? { redirects: words(extra.redirects) as string[] } : {}),
       ...(extra.timing ? { timing: extra.timing } : {}),
     };
     this.#bodies.set(id, slot);
@@ -412,7 +421,7 @@ export class Watch {
       slot.status = res.status();
       slot.mime = res.headers()['content-type']?.split(';')[0];
       const rawHeaders = await res.allHeaders().catch(() => res.headers());
-      slot.headers = headers(rawHeaders, hit);
+      slot.headers = words(headers(rawHeaders, hit)) as typeof slot.headers;
       const known = extra.bytes ?? 0;
       if (known > this.#bodyCap) {
         slot.size = known;
@@ -425,7 +434,7 @@ export class Watch {
       const mime = slot.mime ?? '';
       const textual = /json|text|xml|javascript|svg|html/.test(mime) || mime === '';
       if (!textual || buf.length > this.#bodyCap) return;
-      const text = redactText(buf.toString('utf8'), hit);
+      const text = String(words(redactText(buf.toString('utf8'), hit)));
       slot.stored = buf.length;
       slot.text = text.slice(0, this.#bodyCap);
       if (this.#bodyDir && slot.hash) writeFileSync(join(this.#bodyDir, slot.hash), slot.text);
@@ -462,6 +471,24 @@ export class Watch {
     }
     for (const w of this.#waiters) w(row);
     return row;
+  }
+
+  /**
+   * Mask its rows again, those kept and those written: a page may say how a secret begins once before
+   * it is seen to repeat it, and what is known by now is known of those too.
+   */
+  maskAgain(): void {
+    const again = (row: WatchRow) => {
+      for (const k of WORDS) if (row[k] !== undefined) row[k] = words(row[k]);
+      return row;
+    };
+    this.rows.forEach(again);
+    for (const file of this.#file ? [`${this.#file}.1`, this.#file] : [])
+      if (existsSync(file))
+        writeFileSync(
+          file,
+          readFileSync(file, 'utf8').replace(/^.+$/gm, (line) => JSON.stringify(again(JSON.parse(line)))),
+        );
   }
 
   /** Call fn with every row from now on; returns the way to stop. */
@@ -533,12 +560,14 @@ export class Watch {
         .map((l) => l.trim().replace(/^at\s+/, ''))
         .filter(Boolean)
         .slice(0, 20);
-      const text = cap(redactText(e.message.split('\n')[0], hit));
+      // As they may be kept now, not once the frame is mapped: a secret may be typed at this moment.
+      const text = words(cap(redactText(e.message.split('\n')[0], hit)));
+      const said = words(frames) as string[];
       const first = frames[0];
       // Map before the row is published, so a reader never sees the generated frame first.
       void (async () => {
         const mapped = first ? await mappedFrame(first).catch(() => undefined) : undefined;
-        const stack = mapped ? [mapped, ...frames.slice(1)] : frames;
+        const stack = mapped ? [mapped, ...said.slice(1)] : said;
         this.push({
           kind: 'error',
           sub: 'exception',

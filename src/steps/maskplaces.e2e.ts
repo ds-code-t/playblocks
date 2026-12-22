@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { filesLeft, freshProject } from '../../scripts/testkit.ts';
 import { runTests } from '../config/index.ts';
+import { holdsValue } from '../template/index.ts';
 
 const CONFIG = `import { defineConfig } from 'playblocks';
 export default defineConfig({
@@ -37,11 +38,21 @@ const FIELDS = `<title>Shop</title><label>Pin <input id="p"></label><label>Note 
 <label>Day <input type="date"></label><label>Size <select><option>Small</option><option>Large</option></select></label>
 <ul><li>Ada <button>Buy</button></li></ul>`;
 
+/** Secrets whose words are all shorter than three letters, or stand beside such; put together where they are used. */
+const ODD = [
+  ['pa"', 'ss'],
+  ['xK(9q;Z', '=2,m"w'],
+  ['12 34 5', '6 78'],
+  ['a1,b2;c', '3=d4'],
+  ['ab"cd', 'e12'],
+];
+
 test("a secret a step gives to a page is in no title of Playwright's own steps", async (t) => {
   const dir = freshProject(t, {
     'playwright.config.ts': CONFIG,
     'data/users/ada.yaml': 'name: Ada\npassword: "{{secret:USER}}"\n',
     't.spec.ts': `${HEAD(FIELDS)}
+const ODD = ${JSON.stringify(ODD)};
 test('typed', async ({ page }) => {
   await pb('enter "{{secret:CARD}}" into the "Pin" Textbox');
   await pb('enter "' + s('typed') + '" mask into the "Pin" Textbox');
@@ -51,6 +62,13 @@ test('typed', async ({ page }) => {
   await pb('enter "{{users.ada.password}}" into the "Note" Textbox');
   await pb('ensure the "Note" Textbox is "' + s('set') + s('kept') + '{{users.ada.password}}"');
   await pb('select "' + s('large') + '" mask from the "Size" Dropdown', { timeout: 300, ifItFails: 'ignore' });
+  // One long enough to be typed in stretches, and some whose words are all shorter than three letters.
+  await pb('enter "' + s('long') + 'x'.repeat(400) + '" mask into the "Pin" Textbox');
+  for (const odd of ODD.map((parts) => parts.join(''))) {
+    await pb('enter ' + JSON.stringify(odd) + ' mask into the "Pin" Textbox');
+    await pb('save ' + JSON.stringify(odd) + ' kept secret as "odd", then set the "Pin" Textbox to "{{odd}}"');
+    await pb('navigate to "https://shop.test/?word=' + odd.replaceAll('"', '\\\\"') + '" mask');
+  }
   await pb('navigate to "https://shop.test/?token=' + s('address') + '&x=1" mask');
 });
 test('typed in full access', async ({ page }) => {
@@ -64,8 +82,16 @@ test('typed in full access', async ({ page }) => {
     {},
     { ...process.env, PLAYBLOCKS_SECRET_CARD: 'hunter2-card', PLAYBLOCKS_SECRET_USER: 'hunter2-user' },
   );
+  assert.deepEqual(left(dir), []);
+  const odd = ODD.map((parts) => ({ value: parts.join(''), anyCase: false }));
   assert.deepEqual(
-    left(dir).filter((x) => !x.includes('ada.yaml')),
+    filesLeft(dir).flatMap(([p, text]) =>
+      odd
+        .filter((m) => holdsValue(text, m))
+        .map(
+          (m) => `${m.value} in ${p}: ${/.{0,90}(?:9q;Z|1,b2|34 56|a\\*"ss|b\\*"cd).{0,40}/.exec(text)?.[0]}`,
+        ),
+    ),
     [],
   );
 });

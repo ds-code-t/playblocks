@@ -28,7 +28,7 @@ import type {
   TestResult,
   TestStep,
 } from '@playwright/test/reporter';
-import { maskBeginnings, maskDeep, maskedValues, maskText } from '../template/index.ts';
+import { maskBeginnings, maskDeep, maskedValues, maskText, WORD } from '../template/index.ts';
 import {
   type ErrorScope,
   eventsFile,
@@ -37,7 +37,6 @@ import {
   type StampedEvent,
   shortHash,
   stepId,
-  WORD,
 } from './events.ts';
 import { gitInfo } from './git.ts';
 import type { EntityRecord, ErrorRecord, LaunchRecord, RunRecord, StepRecord } from './model.ts';
@@ -148,6 +147,8 @@ export default class PlayBlocksReporter implements Reporter {
   readonly #specText = new Map<string, string>();
   readonly #attempts = new Map<TestResult, AttemptState>();
   readonly #secretHashes = new Set<string>();
+  /** The lengths of those that are more than their words, some dozens at most. */
+  readonly #lengths = new Set<number>();
   /** The words the secret fields held as the test read last failed, by hash. */
   readonly #held = new Set<string>();
   readonly #counts: Record<string, number> = {
@@ -170,6 +171,7 @@ export default class PlayBlocksReporter implements Reporter {
   #learn(e: StampedEvent): void {
     for (const h of (e.hashes as string[]) ?? []) this.#secretHashes.add(h);
     for (const h of (e.held as string[]) ?? []) this.#held.add(h);
+    if (typeof e.parts === 'number' && this.#lengths.size < 40) this.#lengths.add(e.parts);
     const begun = e.begun as { of: string; least: number } | undefined;
     if (begun)
       for (const { value } of maskedValues())
@@ -206,15 +208,39 @@ export default class PlayBlocksReporter implements Reporter {
   }
 
   /**
+   * A text of the runner's own, its secrets looked for letter by letter too, where one is more than its
+   * words; an address is read as it was before it was written into one.
+   */
+  #maskParts(text: string): string {
+    const known = (n: number, at: number, from: string) =>
+      this.#secretHashes.has(hashSecret(from.slice(at, at + n)));
+    let out = this.#lengths.size ? decoded(text) : text;
+    let found = false;
+    for (const n of [...this.#lengths].sort((a, b) => b - a))
+      for (let at = 0; at + n <= out.length; at++)
+        if (known(n, at, out)) {
+          out = `${out.slice(0, at)}******${out.slice(at + n)}`;
+          found = true;
+        }
+    return this.#mask(found ? out : text);
+  }
+
+  /**
    * A step as every report shows it, without its secrets: Playwright titles its own calls with what
    * they were given (an address, an option's name), and its errors quote it.
    */
   #maskStep(step: TestStep): void {
     // The reports read these from the one step object; Playwright's types name only some of them.
-    const told = step as { title: string; subtitle?: string; params?: unknown };
-    told.title = this.#mask(told.title);
-    if (told.subtitle) told.subtitle = this.#mask(told.subtitle);
-    if (told.params) told.params = this.#mask(told.params);
+    const told = step as { title: string; subtitle?: string; params?: Record<string, unknown> };
+    told.title = this.#maskParts(told.title);
+    if (told.subtitle) told.subtitle = this.#maskParts(told.subtitle);
+    if (told.params)
+      told.params = Object.fromEntries(
+        Object.entries(told.params).map(([k, v]) => [
+          k,
+          typeof v === 'string' ? this.#maskParts(v) : this.#mask(v),
+        ]),
+      );
     if (step.error) step.error = this.#mask(step.error);
   }
 
@@ -244,6 +270,11 @@ export default class PlayBlocksReporter implements Reporter {
   onStepBegin(test: TestCase, result: TestResult, step: TestStep): void {
     this.#learnSoFar(test, result);
     this.#maskStep(step);
+  }
+
+  /** An attached text without its secrets; the runner's own page of a failure was masked by nobody yet. */
+  #maskFile(name: string, text: string): string {
+    return name === 'error-context' ? this.#maskParts(text) : this.#mask(text);
   }
 
   /** The runner's view of a page without what its secret fields held: a field's line loses its whole value. */
@@ -556,7 +587,7 @@ export default class PlayBlocksReporter implements Reporter {
         const target = join(dir, 'attachments', name);
         if (/^text\/|json|markdown|xml/.test(a.contentType)) {
           const raw = readFileSync(a.path, 'utf8');
-          const text = /\.(ndjson|jsonl)$/.test(a.path) ? this.#maskRows(raw) : this.#mask(raw);
+          const text = /\.(ndjson|jsonl)$/.test(a.path) ? this.#maskRows(raw) : this.#maskFile(a.name, raw);
           // Playwright's page of the failure shows what a password field holds; the record's copy does not.
           writeFileSync(target, a.name === 'error-context' ? this.#withoutHeld(text) : text);
           // The test's own output folder keeps no clear-text secrets either (error-context.md).

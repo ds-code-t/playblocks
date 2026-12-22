@@ -59,8 +59,17 @@ export {
   setResolveDepthLimit,
   t,
 } from './resolve.ts';
-export { MASK, withoutValue } from './masking.ts';
-export { begins, halfTyped, secretTyped, typed, withoutBeginnings, withoutTyped } from './typed.ts';
+export { holdsValue, MASK, withoutValue } from './masking.ts';
+export { cutWords, maskedStretches, maskPieces, withoutWords, WORD } from './pieces.ts';
+export {
+  begins,
+  halfTyped,
+  repeated,
+  secretTyped,
+  typed,
+  withoutBeginnings,
+  withoutTyped,
+} from './typed.ts';
 export { compileQuery, queryFunctionNames, rootNames, runQuery } from './query.ts';
 export {
   builtInReserved,

@@ -10,13 +10,16 @@ export interface Typing {
   /** The page asked something meanwhile, so its answer may tell; and it has answered. */
   asked(): void;
   answered(): void;
-  /** The page repeats what is typed; so many letters of each secret are words of its own. */
-  repeats(own: number[]): void;
+  /** So many letters of each secret are words of the page's own; and it repeats what is typed. */
+  own(letters: number[]): void;
+  repeats(): void;
 }
 
 interface Masker {
   /** The text with every known secret masked. */
   mask(text: string): string;
+  /** Texts that stand in a row on a page, each without its part of a known secret they show together. */
+  pieces(texts: string[]): string[];
   /** Type a text into a page, told of the known secrets in it, if any. */
   typed<T>(text: string, type: (typing?: Typing) => Promise<T>): Promise<T>;
   /** A page's words as they may be kept: while a secret is typed, not how it begins. */
@@ -26,13 +29,20 @@ interface Masker {
    * the page's own words. It runs in the tab too: it uses nothing outside its body.
    */
   begins(text: string, typed: string, from: number, own?: number): boolean;
+  /**
+   * Whether a text says a secret again, with more or fewer of its first letters than the same words
+   * held before (`seen`). It runs in the tab too.
+   */
+  repeated(text: string, secret: string, seen: Map<string, number>): boolean;
 }
 
 export let masker: Masker = {
   mask: (text) => text,
+  pieces: (texts) => texts,
   typed: (_text, type) => type(),
   withoutTyped: (value) => value,
   begins: () => false,
+  repeated: () => false,
 };
 
 /** Mask known secrets in what the watch and the change feed keep. */

@@ -4,6 +4,7 @@ import { dirname, join } from 'node:path';
 export {
   currentStepPath,
   entity,
+  onCutSecrets,
   onHeldSecrets,
   onSecretValue,
   recordError,

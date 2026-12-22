@@ -3,7 +3,15 @@
 // PLAYBLOCKS_WATCH=0 turns it off.
 import { writeFileSync } from 'node:fs';
 import { type Page, type TestInfo, test } from '@playwright/test';
-import { begins, maskText, typed, withoutTyped } from '../template/index.ts';
+import {
+  begins,
+  maskPieces,
+  maskText,
+  onBeginnings,
+  repeated,
+  typed,
+  withoutTyped,
+} from '../template/index.ts';
 import { currentSettings, onBlockProfile, timelineOf } from '../settings/index.ts';
 import { diagnose, setWatchMasker, Watch } from '../watch/index.ts';
 import { bellListens, startBell } from './bell.ts';
@@ -11,9 +19,21 @@ import { failureCopyLines, failureEvidence } from './failurecopy.ts';
 import { investigationOf } from './investigate.ts';
 import { recordingLines, recordPage } from './recording.ts';
 
-setWatchMasker({ mask: maskText, typed, withoutTyped, begins });
+setWatchMasker({
+  mask: maskText,
+  pieces: (texts) => maskPieces(texts),
+  typed,
+  withoutTyped,
+  begins,
+  repeated,
+});
 
 const watches = new WeakMap<TestInfo, Watch>();
+/** A page was seen to repeat a secret after a row of the running test may have said how it begins. */
+let begun = false;
+onBeginnings(() => {
+  begun = true;
+});
 const off = () => process.env.PLAYBLOCKS_WATCH === '0';
 
 /** The test's watch (made on first use). */
@@ -136,6 +156,8 @@ export async function finishWatch(ti: TestInfo): Promise<void> {
     return;
   }
   watches.delete(ti);
+  if (begun) w.maskAgain();
+  begun = false;
   await ti.attach('watch.ndjson', {
     path: ti.outputPath('watch.ndjson'),
     contentType: 'application/x-ndjson',

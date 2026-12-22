@@ -7,6 +7,7 @@ import {
   halfTyped,
   maskText,
   onBeginnings,
+  repeated,
   screenMasks,
   secretTyped,
   typed,
@@ -79,7 +80,8 @@ test('how a secret begins is masked by value once a page repeats it', async () =
   const page = 'Password: found for Password1, <b>Password12</b>, Passw';
   assert.equal(maskText(page), page, 'a page seen to repeat nothing keeps its words');
   // `Password` stood on the page before: what it says already tells nothing.
-  typing.repeats([8]);
+  typing.own([8]);
+  typing.repeats();
   assert.equal(maskText(page), 'Password: found for ******, <b>******</b>, Passw');
   assert.ok(
     screenMasks().some((m) => m.value === 'Password1'),
@@ -112,4 +114,32 @@ test('while the letters go in, what tells so far is known for a picture', async 
   });
   assert.ok(during('Sek'), 'what was read while they went in, looked at after');
   assert.ok(!halfTyped()('Sek'), 'the text is whole');
+});
+
+test('the same words with another number of its letters say a secret again', () => {
+  const says = (...texts: string[]) => {
+    const seen = new Map<string, number>();
+    return texts.map((t) => repeated(t, 'ZQ7x-Vault9', seen));
+  };
+  assert.deepEqual(says('for Z', 'for ZQ', 'for ZQ7', 'for ZQ7'), [false, false, true, false]);
+  assert.deepEqual(says('3 found for ZQ7', '12 found for ZQ7x'), [false, true], 'a count beside it');
+  assert.deepEqual(says('for ZQ7', 'about ZQ7x', 'for ZQ7'), [false, false, false], 'other words');
+  assert.deepEqual(says('a Zebra', 'a Zoo', 'nothing'), [false, false, false]);
+});
+
+test('what a page says long after a secret was typed is followed while the test runs', async () => {
+  addSecret('Jx9-later-on');
+  await typed('Jx9-later-on', async (t) => t!.own([0]));
+  await new Promise((r) => setTimeout(r, 350));
+  assert.equal(secretTyped(), false);
+  // The first says nothing sure: it stays until the same words come again, a letter longer.
+  assert.equal(maskText(withoutTyped('later Jx9')), 'later Jx9');
+  assert.deepEqual(maskText(JSON.stringify(withoutTyped({ text: 'later Jx9-' }))), '{"text":"later ******"}');
+  assert.equal(maskText('later Jx9'), 'later ******');
+  // A word of the page's own that begins as the secret does stays.
+  addSecret('Welcome1');
+  await typed('Welcome1', async (t) => t!.own([7]));
+  await new Promise((r) => setTimeout(r, 350));
+  for (const said of ['Welcome back', 'Welcome Ada', 'Welc'])
+    assert.equal(maskText(withoutTyped(said)), said);
 });

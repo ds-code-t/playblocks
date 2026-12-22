@@ -27,6 +27,7 @@ import {
   type ChangeEntry,
   type FeedParts,
   feedObserver,
+  type KeptEntry,
   type ObserverApi,
   type ObserverConfig,
 } from './observer.ts';
@@ -97,7 +98,7 @@ const ANSWER = `pb-${randomBytes(8).toString('hex')}`;
 
 const sourceOf = (parts: FeedParts): string => {
   const cfg: ObserverConfig = { name: NAME, send: SEND, ask: ASK, answer: ANSWER, parts };
-  return `(${feedObserver.toString()})(${JSON.stringify(cfg)}, ${isSecretField.toString()}, ${masker.begins.toString()})`;
+  return `(${feedObserver.toString()})(${JSON.stringify(cfg)}, ${isSecretField.toString()}, ${masker.begins.toString()}, ${masker.repeated.toString()})`;
 };
 const ask = (call: keyof ObserverApi, arg = ''): string => `globalThis.${NAME}?.${call}(${arg})`;
 
@@ -334,7 +335,8 @@ class PageFeed implements ChangeFeed {
       if (!typing) return type(false);
       const asks = followAsks(this.#page, typing.tells, typing.asked);
       const number = this.#typings.push(typing) - 1;
-      await this.#tell('typing', `${number}, ${JSON.stringify(typing.secrets)}`);
+      const own = await this.#tell('typing', `${number}, ${JSON.stringify(typing.secrets)}`);
+      typing.own(ownLetters(own, typing.secrets.length));
       try {
         return await type(true);
       } finally {
@@ -353,13 +355,13 @@ class PageFeed implements ChangeFeed {
   }
 
   #row(payload: string): void {
-    let row: FeedRow | { kind: 'repeats'; typing: number; own: number[] };
+    let row: FeedRow | { kind: 'repeats'; typing: number };
     try {
       row = JSON.parse(payload) as typeof row;
     } catch {
       return;
     }
-    if (row.kind === 'repeats') this.#typings[row.typing]?.repeats(row.own);
+    if (row.kind === 'repeats') this.#typings[row.typing]?.repeats();
     if (row.kind !== 'input' && row.kind !== 'dom') return;
     for (const fn of this.#rows) fn(row);
   }
@@ -376,7 +378,7 @@ class PageFeed implements ChangeFeed {
   async #changes(since: number): Promise<ChangeEntry[]> {
     // Every entry is looked at once for a known secret, whatever moment this read asks from.
     const from = Math.min(Number(since), this.#scanned);
-    let kept: (ChangeEntry & { el: number; written?: string })[] = [];
+    let kept: KeptEntry[] = [];
     try {
       kept = JSON.parse(String((await this.#ask('log', String(from))) ?? '[]'));
     } catch {}
@@ -390,13 +392,17 @@ class PageFeed implements ChangeFeed {
     // A known secret is masked wherever else it shows (an element's text, say).
     return kept
       .filter((e) => e.t >= since)
-      .map(({ el, written = '', ...e }) => ({
-        ...e,
+      .map(({ el, beside, written, ...e }) => {
         // Where a style draws other letters, the mask looks for what the page wrote.
-        text: masked(written) !== written ? masked(written) : masked(e.text),
-        name: masked(e.name),
-        ...(e.value !== undefined ? { value: secret.has(el) ? '[redacted]' : masked(e.value) } : {}),
-      }));
+        const wrote = written ?? e.text;
+        const left = masked(beside ? masker.pieces([beside[0], wrote, beside[1]])[1] : wrote);
+        return {
+          ...e,
+          text: left !== wrote ? left : masked(e.text),
+          name: masked(e.name),
+          ...(e.value !== undefined ? { value: secret.has(el) ? '[redacted]' : masked(e.value) } : {}),
+        };
+      });
   }
 
   async perf(): Promise<FeedPerfEntry[]> {
@@ -412,6 +418,12 @@ class PageFeed implements ChangeFeed {
 const treeOf = (at: string): string => {
   const [changes, , , start] = at.split('|');
   return `${changes}|${start}`;
+};
+
+/** The most letters of each secret's beginning that any frame's own words and markup hold (`ObserverApi.typing`). */
+const ownLetters = (frames: unknown[], secrets: number): number[] => {
+  const each = frames.flatMap((f): number[][] => (typeof f === 'string' ? [JSON.parse(f) as number[]] : []));
+  return Array.from({ length: secrets }, (_, i) => Math.max(0, ...each.map((own) => own[i] ?? 0)));
 };
 
 type Metric = { name: string; value: number };

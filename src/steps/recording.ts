@@ -26,7 +26,7 @@ import {
   test,
 } from '@playwright/test';
 import { durationMs } from '../lexicon/index.ts';
-import { maskText, secretTyped, withoutBeginnings, withoutValue } from '../template/index.ts';
+import { maskText, secretTyped, withoutBeginnings, withoutValue, withoutWords } from '../template/index.ts';
 import { feedOf } from '../watch/index.ts';
 import {
   currentSettings,
@@ -41,7 +41,7 @@ import { mayRun } from '../registry/index.ts';
 import { sourceLevel } from '../snapshot/index.ts';
 import { outside } from '../driver-browser/index.ts';
 import { onSmallPicture, stopBells } from './bell.ts';
-import { heldSecrets } from './heldsecrets.ts';
+import { cutShown, heldSecrets } from './heldsecrets.ts';
 import { keptSmall, mayShowMasked } from './maskshot.ts';
 
 const RANK: Record<DiagnosisLevel, number> = { off: 0, light: 1, full: 2 };
@@ -566,6 +566,7 @@ export async function finishRecording(ti: TestInfo): Promise<void> {
         const secrets = await heldSecrets(page);
         if (!secrets) throw new Error("the page's secret fields could not be read, so it is not written");
         let aria = maskText(await page.locator('body').ariaSnapshot({ timeout: 3000 }));
+        aria = withoutWords(aria, cutShown.get(page) ?? []);
         for (const v of secrets) aria = withoutValue(aria, v);
         const f = join(dir, `aria${tag}.yaml`);
         writeFileSync(f, aria);
@@ -626,12 +627,13 @@ export async function finishRecording(ti: TestInfo): Promise<void> {
   else if (rec.trace?.cdp && !rec.trace.paused) {
     try {
       let text = await endTrace(rec.trace.cdp);
-      // Chrome writes every address the page asked for, at each key of a secret too: one that tells
-      // how the secret begins keeps the place it goes to.
+      // Chrome writes every address the page asked for, at each key of a secret too, and each header of
+      // the answer: one that tells how the secret begins keeps the place it goes to, and no more.
       const feed = feedOf(rec.trace.page);
-      text = text?.replace(/\b[a-z][\w+.-]*:\/\/(?:[^"\\\s]|\\.)+/gi, (address) =>
-        withoutBeginnings(address, (t) => feed.tells(t)),
-      );
+      const kept = (said: string) => withoutBeginnings(said, (t) => feed.tells(t));
+      text = text
+        ?.replace(/\b[a-z][\w+.-]*:\/\/(?:[^"\\\s]|\\.)+/gi, kept)
+        .replace(/("value":")((?:[^"\\]|\\.)*)(?=")/g, (_all, key: string, said: string) => key + kept(said));
       if (text) {
         mkdirSync(dir, { recursive: true });
         const f = join(dir, 'perf-trace.json.gz');

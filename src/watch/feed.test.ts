@@ -173,7 +173,12 @@ test('the observer is told when a secret is typed, when it is whole and when the
   const feed = feedOf(page);
   await feed.keep('log');
   const told: unknown[] = [];
-  const none = { withoutTyped: <T>(v: T) => v, begins: () => false };
+  const none = {
+    pieces: (t: string[]) => t,
+    withoutTyped: <T>(v: T) => v,
+    begins: () => false,
+    repeated: () => false,
+  };
   setWatchMasker({
     ...none,
     mask: (s) => s.replaceAll('hunter2', '******'),
@@ -185,7 +190,8 @@ test('the observer is told when a secret is typed, when it is whole and when the
               tells: (words) => /hun(?!ter2)/.test(words),
               asked: () => told.push('asked'),
               answered: () => told.push('answered'),
-              repeats: (own) => told.push(own),
+              own: (letters) => told.push(letters),
+              repeats: () => told.push('repeats'),
             }
           : undefined,
       ),
@@ -203,9 +209,9 @@ test('the observer is told when a secret is typed, when it is whole and when the
     ['typing(0, [{', 'typed', 'typed()'],
     'the step goes on once the text is whole',
   );
-  // The page repeats it: the steps are told, with what each secret's beginning was before.
-  tell({ kind: 'repeats', typing: 0, own: [4] });
-  assert.deepEqual(told, [[4]]);
+  // No frame of this page said how it begins already. The page repeats it: the steps are told.
+  tell({ kind: 'repeats', typing: 0 });
+  assert.deepEqual(told.splice(0), [[0], 'repeats']);
   assert.equal(feed.tells('/find/hun'), true, 'whatever is written later of what went on then');
   // Typed again before the page has answered: it has once it answered both.
   await new Promise((r) => setTimeout(r, 300));

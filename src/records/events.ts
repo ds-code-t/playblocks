@@ -18,6 +18,7 @@ import {
   onSecret,
   onTemplateNote,
   withoutTyped,
+  WORD,
 } from '../template/index.ts';
 import { liveTargetNow, sendLive } from './live.ts';
 
@@ -175,18 +176,19 @@ onSkip((e) => {
 // Secrets resolved in this worker are reported as hashes so the reporter can mask them.
 onSecret((value) => onSecretValue(value));
 
-/** The words of a text a secret is looked for by, 3 characters or more: the reporter knows only hashes. */
-export const WORD = /[^\s"'`<>()[\]{},;=]{3,}/g;
-
 /** A value and each of its words of 3 or more characters, as it is and as JSON and YAML write it. */
 const wordsOf = (value: string): string[] => [
   value,
   ...[value, JSON.stringify(value).slice(1, -1)].flatMap((v) => v.match(WORD) ?? []),
 ];
 
-/** Report a value as a secret (by hash): the whole value and each of its words. */
+/**
+ * Report a value as a secret (by hash): the whole value and each of its words. One that is more than
+ * its words (`xK(9q;Z=2`) is found by no word of a text, so its length is told too (`#maskParts`).
+ */
 export function onSecretValue(value: string): void {
-  reportSecrets(wordsOf(value));
+  const parts = value.length <= 100 && /\S/.test(value.replace(WORD, '')) ? value.length : undefined;
+  reportSecrets(wordsOf(value), parts ? { parts } : {});
 }
 
 /**
@@ -198,18 +200,28 @@ export function onHeldSecrets(values: string[]): void {
     recordEvent({ type: 'secrets', hashes: [], held: [...new Set(values.flatMap(wordsOf))].map(hashSecret) });
 }
 
+/** Report the words a page cuts a masked value into (by hash): the runner's page of the failure lists each. */
+export function onCutSecrets(words: string[]): void {
+  if (words.length) reportSecrets(words);
+}
+
 /** Tell the reporter of values by their hashes; with no reporter of ours in the run, nobody asks. */
-function reportSecrets(values: string[], begun?: { of: string; least: number }): void {
+function reportSecrets(
+  values: string[],
+  more: { begun?: { of: string; least: number }; parts?: number } = {},
+): void {
   if (process.env[RUN_KEY])
     recordEvent({
       type: 'secrets',
       hashes: [...new Set(values)].map(hashSecret),
-      ...(begun ? { begun } : {}),
+      ...more,
     });
 }
 
 // A page repeats a secret: how it begins may stand in the runner's own files (its error page) too.
-onBeginnings((value, least, beginnings) => reportSecrets(beginnings, { of: hashSecret(value), least }));
+onBeginnings((value, least, beginnings) =>
+  reportSecrets(beginnings, { begun: { of: hashSecret(value), least } }),
+);
 
 /** Record a business entity (account number, case id, test user) used by this test. */
 export function entity(

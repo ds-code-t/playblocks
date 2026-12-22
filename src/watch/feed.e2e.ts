@@ -5,12 +5,17 @@
 // its world while the feed's observer notes its changes and the person's input.
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { chromium } from '@playwright/test';
-import { freshProject } from '../../scripts/testkit.ts';
+import { freshProject, tempDir } from '../../scripts/testkit.ts';
 import { detectBrowsers, runTests } from '../config/index.ts';
-import { feedOf } from './index.ts';
+import { feedOf, Watch } from './index.ts';
+// Hands the feed the masking it is made for.
+import '../steps/index.ts';
+import { addSecret, dropMasks, maskText } from '../template/index.ts';
 
 /**
  * The order desk. Its first script wraps the calls a script in its world would make to read it,
@@ -375,4 +380,84 @@ test('a change inside a cross-site frame moves the stamp, from outside and with 
     assert.deepEqual(await feed.stamp(), still, `a page left alone keeps its stamp, ${how}`);
     await page.close();
   }
+});
+
+test('a page that shows a typed secret long after its last letter is seen to repeat it', async (t) => {
+  const ch = detectBrowsers()[0];
+  const browser = await chromium.launch({
+    channel: ch && ch.channel !== 'chromium' ? ch.channel : undefined,
+  });
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  await page.setContent(`<label>Code <input></label><p>nothing</p><script>
+    const show = (v) => { document.querySelector('p').textContent = 'later ' + v; };
+    document.querySelector('input').oninput = (e) => { const v = e.target.value; setTimeout(() => show(v), 2200); };
+  </script>`);
+  const feed = feedOf(page);
+  await feed.keep('log');
+  const owner = {};
+  addSecret('ZQ7x-Vault9', { owner });
+  t.after(() => dropMasks(owner));
+  const from = Date.now();
+  await page.locator('input').focus();
+  await feed.whileTyping('ZQ7x-Vault9', async (secret) => {
+    assert.ok(secret);
+    for (const c of 'ZQ7x-Vault9') {
+      await page.keyboard.press(c);
+      await page.waitForTimeout(30);
+    }
+  });
+  await page.waitForTimeout(1500);
+  assert.equal(maskText('later ZQ7x'), 'later ZQ7x', 'nothing says yet that it is repeated');
+  await page.waitForTimeout(1500);
+  assert.equal(maskText('later ZQ7x'), 'later ******');
+  const texts = (await feed.changes(from)).map((e) => e.text);
+  assert.ok(texts.includes('later ******'), JSON.stringify(texts));
+  assert.deepEqual(
+    texts.filter((text) => /ZQ7/.test(text)),
+    [],
+  );
+});
+
+test('a kept answer of a server that repeats a typed secret holds none of it, whole or begun', async (t) => {
+  const server = createServer((req, res) => {
+    if (req.url === '/') {
+      res.setHeader('content-type', 'text/html');
+      return res.end(`<input><script>
+        const f = document.querySelector('input');
+        f.oninput = () => fetch('/find?q=' + encodeURIComponent(f.value));
+      </script>`);
+    }
+    const q = new URL(req.url!, 'http://x').searchParams.get('q');
+    res.setHeader('content-type', 'application/json');
+    res.setHeader('x-for', String(q));
+    res.end(JSON.stringify({ found: `rows for ${q}`, n: 3 }));
+  });
+  await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
+  t.after(() => server.close());
+  const ch = detectBrowsers()[0];
+  const browser = await chromium.launch({
+    channel: ch && ch.channel !== 'chromium' ? ch.channel : undefined,
+  });
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  const bodyDir = tempDir(t, 'pb-bodies-');
+  const watch = new Watch({ bodyDir });
+  await watch.attach(page);
+  await page.goto(`http://127.0.0.1:${(server.address() as AddressInfo).port}/`);
+  const owner = {};
+  addSecret('ZQ7x-Vault9', { owner });
+  t.after(() => dropMasks(owner));
+  await page.locator('input').focus();
+  await feedOf(page).whileTyping('ZQ7x-Vault9', () => page.keyboard.type('ZQ7x-Vault9'));
+  await page.waitForTimeout(800);
+  const kept = readdirSync(bodyDir).map((f) => readFileSync(join(bodyDir, f), 'utf8'));
+  assert.ok(
+    kept.some((text) => text.includes('rows for ******')),
+    JSON.stringify(kept),
+  );
+  assert.deepEqual(
+    kept.filter((text) => /ZQ/.test(text)),
+    [],
+  );
 });

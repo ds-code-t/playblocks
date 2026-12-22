@@ -6,8 +6,10 @@
 // - For as long as a secret is typed, and until the page has answered what it asked meanwhile, nothing
 //   a page says that tells how it begins is kept: the change log notes no such text (the change feed),
 //   no picture is looked at (the bell), and an event or a row of the watch says `[redacted]`.
-// - A page seen to repeat a secret (the change feed's observer) may do so again: from then on, while
-//   the test runs, how the secret begins is masked by value too, wherever the secret is.
+// - A page seen to repeat a secret, in what it shows (the change feed's observer) or in what it says (its
+//   console, its errors, its addresses), may do so again, and nothing tells how much later (a timer).
+//   So it is followed for as long as the test runs, and from the moment it is seen, how the secret
+//   begins is masked by value too, wherever the secret is.
 import { getTestScope } from '../data/index.ts';
 import { maskBeginnings, maskedValues } from './resolve.ts';
 
@@ -28,15 +30,38 @@ interface Typing {
   /** The page asked something meanwhile: its answer may tell, until `answered`. */
   asked(): void;
   answered(): void;
+  /** So many letters of each secret's beginning are words of the page's own, before the first is typed. */
+  own(letters: number[]): void;
   /**
-   * The page repeats what is typed, `own` letters of each secret's beginning being words of its own
-   * before the first letter was typed (`Password` in front of `Password123`): those stay.
+   * The page repeats what is typed: how each secret begins is masked from now on, past the words of its
+   * own (`Password` in front of `Password123`).
    */
-  repeats(own: number[]): void;
+  repeats(): void;
 }
 
 /** The secrets a page may still tell of, and until when; `half` while the letters go in. */
 const typing = new Set<TypedSecret & { until: number; half: boolean }>();
+
+/** A secret typed into a page of the test running, followed in what its page says until it is seen repeated. */
+interface Followed {
+  value: string;
+  owner?: object;
+  own: number;
+  /** The words that held letters of it, and how many (`repeated`). */
+  seen: Map<string, number>;
+}
+const followed = new Map<string, Followed>();
+
+/** The page repeats a secret: how it begins is masked by value from now on. */
+function repeats(f: Followed): void {
+  followed.delete(f.value);
+  maskBeginnings(f.value, Math.max(3, f.own + 1), f.owner);
+}
+
+/** A page's words (a console line, an error, an address): whether one says a typed secret again, a letter longer. */
+function follow(text: string): void {
+  for (const f of followed.values()) if (repeated(text, f.value, f.seen)) repeats(f);
+}
 
 /** Give a text to a page by typing it: `type` is told of the masked values in it, if any. */
 export async function typed<T>(text: string, type: (typing?: Typing) => Promise<T>): Promise<T> {
@@ -48,6 +73,10 @@ export async function typed<T>(text: string, type: (typing?: Typing) => Promise<
   });
   if (!now.length) return type();
   const owner = getTestScope();
+  // What another test typed ended with it.
+  for (const f of followed.values()) if (f.owner !== owner) followed.delete(f.value);
+  const mine = now.map(({ value }): Followed => ({ value, owner, own: 0, seen: new Map() }));
+  for (const f of mine) followed.set(f.value, f);
   const until = (at: number) => {
     for (const t of now) {
       t.until = at;
@@ -67,9 +96,10 @@ export async function typed<T>(text: string, type: (typing?: Typing) => Promise<
       answered: () => {
         if (asked) until(Date.now());
       },
-      repeats: (own) => {
-        for (const [i, t] of now.entries()) maskBeginnings(t.value, Math.max(3, (own[i] ?? 0) + 1), owner);
+      own: (letters) => {
+        for (const [i, f] of mine.entries()) f.own = letters[i] ?? 0;
       },
+      repeats: () => mine.forEach(repeats),
     });
   } finally {
     for (const t of now) t.half = false;
@@ -118,6 +148,30 @@ export function begins(text: string, typed: string, from: number, own = 0): bool
 }
 
 /**
+ * Whether a text says a secret again, a letter more or less of it: the same words were seen with
+ * another number of its first letters, three at least in one of them (`for hun`, then `for hunt`).
+ * `seen` holds the words that held any. It runs in the tab too (serialized).
+ */
+export function repeated(text: string, secret: string, seen: Map<string, number>): boolean {
+  if (!text.includes(secret[0])) return false;
+  let most = 0;
+  let words = '';
+  for (let i = 0; i < text.length && i < 2000; ) {
+    let n = 0;
+    while (n < secret.length && text[i + n] === secret[n]) n++;
+    most = Math.max(most, n);
+    words += n ? '\0' : text[i];
+    i += n || 1;
+  }
+  // A count beside it changes with it (3 found for ...).
+  words = words.replace(/\d+/g, '0');
+  const had = seen.get(words);
+  if (seen.size > 1000) seen.clear();
+  seen.set(words, most);
+  return had !== undefined && had !== most && Math.max(had, most) >= 3;
+}
+
+/**
  * A text that may tell how a secret begins, as it may be kept: `[redacted]` where it does. An address
  * keeps the place it goes to, up to the part that tells.
  */
@@ -132,8 +186,10 @@ export function withoutBeginnings(text: string, tells: (text: string) => boolean
 
 /** A page's words (a text, a list, a map) as they may be kept: while a secret is typed, not how it begins. */
 export function withoutTyped<T>(value: T): T {
-  if (!secretTyped()) return value;
+  if (!followed.size && !secretTyped()) return value;
   if (typeof value === 'string') {
+    follow(value);
+    if (!secretTyped()) return value;
     return withoutBeginnings(value, (t) => [...typing].some((x) => begins(t, x.text, x.from))) as T;
   }
   if (Array.isArray(value)) return value.map(withoutTyped) as T;

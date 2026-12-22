@@ -1,0 +1,24 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { addSecret, cutWords, maskPieces, typed } from './index.ts';
+
+test('a masked value shown in pieces loses each of them, and nothing else goes', async () => {
+  addSecret('Sekret-W9x');
+  addSecret('two  words');
+  assert.deepEqual(maskPieces(['for Sek', 'ret', '-W9x!']), ['for ******', '******', '******!']);
+  assert.deepEqual(maskPieces(['a ret', 'Sek and Sekret-W9x', 'Sek']), ['a ret', 'Sek and ******', 'Sek']);
+  assert.deepEqual(maskPieces(['two ', 'words']), ['******', '******'], 'as a page shows two spaces');
+  assert.deepEqual(maskPieces(['S', 'ekret-W', '9x Sek', 'ret-W9x']), [
+    '******',
+    '******',
+    '****** ******',
+    '******',
+  ]);
+  assert.deepEqual(maskPieces([]), []);
+  assert.deepEqual(cutWords(['for Sek', 'ret', '-W9x!', 'ret Sekret-W9x']), ['Sek', 'ret', '-W9x!']);
+  assert.deepEqual(cutWords(['a ret', 'is Sekret-W9x']), [], 'a value that stands whole is masked as one');
+  // How a value begins, where a page repeats it, with what matched marked in it.
+  addSecret('ZQ7x-Vault9');
+  await typed('ZQ7x-Vault9', async (t) => t!.repeats());
+  assert.deepEqual(maskPieces(['about ZQ', '7x-V', ' is']), ['about ******', '******', ' is']);
+});

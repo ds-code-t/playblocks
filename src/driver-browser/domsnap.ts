@@ -944,13 +944,13 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
     // Not laid out yet (inside a closed details, content-visibility): the words it will show.
     if (!box) return textOf(n).replace(/\s+/g, ' ').trim();
     if (!box.w || !box.h) return '';
-    const out: string[] = [];
+    const out: { words: string; node?: Nd }[] = [];
     const walk = (m: Nd) => {
       // Content the style draws is part of its owner's words.
       if (m.pseudo) {
         if (m.pseudoKind === 'before' || m.pseudoKind === 'after') {
           const t = pseudoDrawn(m).trim();
-          if (t) out.push(t);
+          if (t) out.push({ words: t });
         }
         return;
       }
@@ -966,7 +966,7 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
           q.y + q.h > box.y + 1 &&
           q.y < box.y + box.h - 1
         )
-          out.push(words(m));
+          out.push({ words: words(m), node: m });
         return;
       }
       // DevTools lists what is drawn after an element before what stands in it.
@@ -975,7 +975,12 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
       for (const k of m.kids) if (last(k)) walk(k);
     };
     walk(n);
-    return out.join(' ');
+    return out.map((o, i) => (i ? between(out[i - 1].node, o.node) : '') + o.words).join('');
+  };
+  /** What stands between two texts drawn one after the other: nothing where they touch (`Sek<b>ret</b>`). */
+  const between = (a: Nd | undefined, b: Nd | undefined): string => {
+    const [last, first] = [a?.runs?.at(-1), b?.runs?.[0]];
+    return a && b && last && first ? joinOf({ run: last, node: a }, { run: first, node: b }) : ' ';
   };
   const shownWords = (n: Nd): string => {
     const parts = [inkText(n)];
@@ -1670,14 +1675,35 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
   };
 }
 
-/** A reply read only for where things are: the tree, its texts and typed values, and the boxes. */
+/** A reply read only for where things are: the tree, its texts and typed values, the boxes and the texts' shadows. */
 export async function captureBoxes(cdp: CDPSession): Promise<DsReply> {
-  return (await cdp.send('DOMSnapshot.captureSnapshot', { computedStyles: [] })) as unknown as DsReply;
+  return (await cdp.send('DOMSnapshot.captureSnapshot', {
+    computedStyles: ['text-shadow'],
+  })) as unknown as DsReply;
 }
 
+/** What is looked for in a page's texts. */
+export interface Sought {
+  /** Whether a text holds it. */
+  holds(text: string): boolean;
+  /** Where in a page's texts, read in a row, it stands: a tag may cut it in two (`Sek<b>ret</b>`). */
+  across?(texts: string): [from: number, to: number][];
+}
+
+/** Where a text that shows it stands, with the shadows its style casts. */
+interface Hit {
+  doc: number;
+  box: Box;
+  shadow: string;
+}
+
+/** The attributes a browser draws as text: in an empty field, and in place of a picture. */
+const DRAWN_ATTRIBUTES = new Set(['placeholder', 'alt']);
+
 /**
- * Where the reply's page draws a text or holds a typed value that `holds` says yes to: a text node
- * (the text as written, and as drawn), a text box, a text area, a dropdown's chosen option. Every
+ * Where the reply's page draws a text or holds a typed value that shows what is sought: a text node
+ * (the text as written, and as drawn, and texts in a row that show it together), a text box, a text
+ * area, an empty field's placeholder, a picture's words, a dropdown's chosen option. Every
  * document of the reply is searched, shadow roots and same-process frames included. A hit is a box
  * in its own document's window, in the reply's pixels (the screen's). `frames` names, for each
  * further document, the frame element that holds it; `hosts` are the frame elements whose document
@@ -1685,11 +1711,11 @@ export async function captureBoxes(cdp: CDPSession): Promise<DsReply> {
  */
 export function textShowing(
   reply: DsReply,
-  holds: (text: string) => boolean,
-): { hits: { doc: number; box: Box }[]; frames: Map<number, number>; hosts: number[] } {
+  sought: Sought,
+): { hits: Hit[]; frames: Map<number, number>; hosts: number[] } {
   const S = reply.strings;
   const str = (i: number | undefined) => (i === undefined || i < 0 ? '' : (S[i] ?? ''));
-  const hits: { doc: number; box: Box }[] = [];
+  const hits: Hit[] = [];
   const frames = new Map<number, number>();
   const hosts: number[] = [];
   reply.documents.forEach((d, doc) => {
@@ -1707,7 +1733,12 @@ export function textShowing(
       if (li === undefined || seen.has(li)) return li !== undefined;
       seen.add(li);
       const b = L.bounds[li];
-      if (b[2] > 0 && b[3] > 0) hits.push({ doc, box: { x: b[0] - sx, y: b[1] - sy, w: b[2], h: b[3] } });
+      if (b[2] > 0 && b[3] > 0)
+        hits.push({
+          doc,
+          box: { x: b[0] - sx, y: b[1] - sy, w: b[2], h: b[3] },
+          shadow: str(L.styles?.[li]?.[0]),
+        });
       return true;
     };
     const framed = new Set<number>();
@@ -1720,21 +1751,35 @@ export function textShowing(
       if ((name === 'IFRAME' || name === 'FRAME') && !framed.has(ni) && layoutOf.has(ni))
         hosts.push(N.backendNodeId[ni]);
     });
+    // The document's texts in a row, and where each starts in it.
+    let row = '';
+    const texts: { ni: number; at: number }[] = [];
     N.nodeType.forEach((t, ni) => {
-      if (t !== 3 || !holds(str(N.nodeValue[ni]))) return;
-      if (add(ni)) return;
+      if (t !== 3) return;
+      const text = str(N.nodeValue[ni]);
+      texts.push({ ni, at: row.length });
+      row += text;
+      if (!sought.holds(text) || add(ni)) return;
       // A dropdown draws its chosen option's text itself: the option has no box, the dropdown has.
       let p = N.parentIndex[ni];
       while (p >= 0 && /^(OPTION|OPTGROUP)$/.test(str(N.nodeName[p]))) p = N.parentIndex[p];
       if (p >= 0 && str(N.nodeName[p]) === 'SELECT') add(p);
     });
+    for (const [from, to] of sought.across?.(row) ?? []) {
+      let k = texts.findLastIndex((t) => t.at <= from);
+      for (; k >= 0 && k < texts.length && texts[k].at < to; k++) add(texts[k].ni);
+    }
     L.text?.forEach((t, li) => {
-      if (t >= 0 && holds(str(t))) add(L.nodeIndex[li]);
+      if (t >= 0 && sought.holds(str(t))) add(L.nodeIndex[li]);
     });
     for (const rare of [N.inputValue, N.textValue])
       rare?.index.forEach((ni, k) => {
-        if (holds(str(rare.value[k]))) add(ni);
+        if (sought.holds(str(rare.value[k]))) add(ni);
       });
+    N.attributes?.forEach((pairs, ni) => {
+      for (let k = 0; k + 1 < pairs.length; k += 2)
+        if (DRAWN_ATTRIBUTES.has(str(pairs[k]).toLowerCase()) && sought.holds(str(pairs[k + 1]))) add(ni);
+    });
   });
   return { hits, frames, hosts };
 }

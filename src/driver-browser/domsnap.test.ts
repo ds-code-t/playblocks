@@ -266,14 +266,17 @@ test("where a text shows: a hit for each box, by document, in the reply's own pi
       ),
     ],
   };
-  const found = textShowing(reply as never, (text) => text.includes('secret'));
-  assert.deepEqual(found.hits, [
-    { doc: 0, box: { x: 20, y: 60, w: 160, h: 34 } }, // the text, scrolled
-    { doc: 0, box: { x: 20, y: 220, w: 300, h: 40 } }, // the dropdown that draws its chosen option
-    { doc: 0, box: { x: 20, y: 160, w: 300, h: 40 } }, // the field's typed value
-    { doc: 1, box: { x: 30, y: 16, w: 160, h: 34 } }, // in the frame, in the frame's own window
-  ]);
+  const found = textShowing(reply as never, { holds: (text) => text.includes('secret') });
+  assert.deepEqual(
+    found.hits.map(({ doc, box }) => ({ doc, box })),
+    [
+      { doc: 0, box: { x: 20, y: 60, w: 160, h: 34 } }, // the text, scrolled
+      { doc: 0, box: { x: 20, y: 220, w: 300, h: 40 } }, // the dropdown that draws its chosen option
+      { doc: 0, box: { x: 20, y: 160, w: 300, h: 40 } }, // the field's typed value
+      { doc: 1, box: { x: 30, y: 16, w: 160, h: 34 } }, // in the frame, in the frame's own window
+    ],
+  );
   assert.deepEqual([...found.frames], [[1, 4]], 'the second document sits in the frame element 4');
   assert.deepEqual(found.hosts, [9], 'a frame with no document here belongs to another process');
-  assert.deepEqual(textShowing(reply as never, () => false).hits, []);
+  assert.deepEqual(textShowing(reply as never, { holds: () => false }).hits, []);
 });

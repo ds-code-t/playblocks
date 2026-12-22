@@ -2,6 +2,7 @@
 // roles and names only, capped, a text once and not line by line. Chromium only; another browser writes none.
 import type { Page } from '@playwright/test';
 import { outside } from '../driver-browser/index.ts';
+import { cutWords, maskPieces } from '../template/index.ts';
 
 const CAP = 20_000;
 
@@ -11,6 +12,7 @@ interface AxNode {
   role?: { value?: unknown };
   name?: { value?: unknown };
   parentId?: string;
+  childIds?: string[];
   backendDOMNodeId?: number;
 }
 
@@ -21,6 +23,22 @@ interface AxTreeFile {
   cut?: number;
 }
 
+/** The tree's nodes as they stand on the page, each before what it holds: DevTools lists them level by level. */
+function inOrder(nodes: AxNode[]): AxNode[] {
+  const byId = new Map(nodes.map((n) => [n.nodeId, n]));
+  const out = new Set<AxNode>();
+  const left = nodes.filter((n) => !n.parentId || !byId.has(n.parentId)).reverse();
+  for (let n = left.pop(); n; n = left.pop()) {
+    if (out.has(n)) continue;
+    out.add(n);
+    for (const id of [...(n.childIds ?? [])].reverse()) {
+      const child = byId.get(id);
+      if (child) left.push(child);
+    }
+  }
+  return [...out, ...nodes.filter((n) => !out.has(n))];
+}
+
 export async function fullAxTree(page: Page): Promise<AxTreeFile | undefined> {
   const client = await outside(page);
   if (!client) return undefined;
@@ -29,7 +47,7 @@ export async function fullAxTree(page: Page): Promise<AxTreeFile | undefined> {
     let ignored = 0;
     let lines = 0;
     const nodes: AxTreeFile['nodes'] = [];
-    for (const n of r.nodes) {
+    for (const n of inOrder(r.nodes)) {
       if (n.ignored) {
         ignored++;
         continue;
@@ -56,4 +74,22 @@ export async function fullAxTree(page: Page): Promise<AxTreeFile | undefined> {
     // The page's kept session is left as a capture leaves it.
     await client.send('Accessibility.disable').catch(() => undefined);
   }
+}
+
+/**
+ * Take a masked value that the page cuts in pieces (`Sek<b>ret</b>`) out of the tree, where each piece is
+ * a text of its own, and the name of what holds it alone. The words it was cut into are given back.
+ */
+export function maskAxPieces(ax: AxTreeFile): string[] {
+  const texts = ax.nodes.filter((n) => n.role === 'StaticText' && n.name);
+  const said = texts.map((n) => n.name as string);
+  const words = cutWords(said, true);
+  if (!words.length) return [];
+  const byId = new Map(ax.nodes.map((n) => [n.id, n]));
+  maskPieces(said, true).forEach((masked, i) => {
+    texts[i].name = masked;
+    for (let p = byId.get(texts[i].parent ?? ''); p?.name === said[i]; p = byId.get(p.parent ?? ''))
+      p.name = masked;
+  });
+  return words;
 }

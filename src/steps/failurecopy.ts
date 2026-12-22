@@ -36,13 +36,13 @@ import {
   styleFingerprint,
 } from '../snapshot/index.ts';
 import { mayRun, type Reach } from '../registry/index.ts';
-import { recordEvent } from '../records/index.ts';
+import { onCutSecrets, recordEvent } from '../records/index.ts';
 import { maskDrawn, maskText } from '../template/index.ts';
 import { getTestScope } from '../data/index.ts';
 import { currentSettings, reachOf, timelineOf } from '../settings/index.ts';
-import { fullAxTree } from './axtree.ts';
+import { fullAxTree, maskAxPieces } from './axtree.ts';
 import { checkCopy } from './copycheck.ts';
-import { heldSecrets } from './heldsecrets.ts';
+import { cutShown, heldSecrets } from './heldsecrets.ts';
 import { keepFrame, maskedFile } from './frames.ts';
 
 const lines = new WeakMap<TestInfo, string[]>();
@@ -109,6 +109,9 @@ export async function keepFailureCopy(ti: TestInfo, page: Page | undefined): Pro
   try {
     const ax = await fullAxTree(page);
     if (ax) {
+      const words = maskAxPieces(ax);
+      cutShown.set(page, words);
+      onCutSecrets(words);
       const f = join(dir, 'ax.json');
       writeFileSync(f, maskDrawn(JSON.stringify(ax)));
       kept.files.push('diagnosis/ax.json');
@@ -124,7 +127,8 @@ export async function keepFailureCopy(ti: TestInfo, page: Page | undefined): Pro
       reachOf('hardFailure', getTestScope(ti)),
       currentSettings(getTestScope(ti)).canvasText,
     );
-    const file = at.file;
+    // Masked before anything is taken from it: a name made of a part of a masked value says that part.
+    const file = maskedFile(at.file);
     // The page as a frame of the run record, and its Drawable copy checked against the window.
     let drawn: string | undefined;
     try {
