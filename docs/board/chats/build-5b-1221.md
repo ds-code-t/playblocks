@@ -3,7 +3,7 @@
 status: active
 purpose: Take step 5b of docs/plan.md: the rest of what 2c found (live sessions, a partly ticked box, options lists, the dense screen, shift-click on canvas text, the desktop refs' guard, passkeys on a Row, triggers' world, soft failures), to completion
 started: 2026-12-22T04:02:55Z
-last seen: 2026-12-22T04:39:29Z
+last seen: 2026-12-22T05:00:33Z
 inbox mark: 2026-12-22T04:04:42Z
 
 ## Log
@@ -11,3 +11,4 @@ inbox mark: 2026-12-22T04:04:42Z
 - 2026-12-22T04:02:58Z claimed step-5b
 - 2026-12-22T04:05:22Z changed what step-5b touches
 - 2026-12-22T04:39:29Z a partly ticked box, options and lists of values, the dense screen, canvas presses, the refs guard, passkeys, the triggers' world are built; checking, then live sessions
+- 2026-12-22T05:00:33Z step 5b: live sessions done, running the touched tests, then docs and push
