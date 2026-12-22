@@ -5,6 +5,7 @@ import {
   changeValue,
   data,
   rootOf,
+  runWithNoKey,
   savePlain,
   type Scope,
   saveToRun,
@@ -58,14 +59,29 @@ function filledText(src: string): string | undefined {
   return textOf(r);
 }
 
+/** Why a reference finds nothing, where it reads by its name a run that nobody gave a key. */
+export function ranWithNoKey(ref: string): string | undefined {
+  const { name, rest } = /^`?(?<name>[^`.[\]]+)`?(?:\.(?<rest>.+))?$/.exec(ref.trim())?.groups ?? {};
+  if (!name || !runWithNoKey(name)) return undefined;
+  const key = name
+    .replace(/\W+(\w?)/g, (_, c: string) => c.toUpperCase())
+    .replace(/^\w/, (c) => c.toLowerCase());
+  const saves =
+    rest && !rest.startsWith('$') ? `, so what it saves is read as any other value ({{${rest}}})` : '';
+  return `this may be because "${name}" ran with no key${saves}: run "${name}" as "${key}" keeps what it saves and how it went under one ({{${key}${rest ? `.${rest}` : ''}}})`;
+}
+
 /** The refusal of a slot whose one template found nothing. */
-const foundNothing = (src: string): PbError =>
-  new PbError('E_TEMPLATE', `the step needs a value, and ${src.trim()} found nothing`, {
+function foundNothing(src: string): PbError {
+  const ref = onlyReference(src.trim()) ?? '';
+  return new PbError('E_TEMPLATE', `the step needs a value, and ${src.trim()} found nothing`, {
     possibleCause:
-      reference.readHead(onlyReference(src.trim()) ?? '').layers?.join() === 'run'
+      ranWithNoKey(ref) ??
+      (reference.readHead(ref).layers?.join() === 'run'
         ? "this may be because the test that saves it ran in another worker, and workers run in no fixed order (a step with reuse: 'run' is shared)"
-        : 'this may be because nothing saved that value before this step, and it has no default ({{$default(x, "...")}})',
+        : 'this may be because nothing saved that value before this step, and it has no default ({{$default(x, "...")}})'),
   });
+}
 
 /**
  * A slot's value when the step runs: templates resolve. A value
@@ -86,7 +102,9 @@ export const writtenText = (a: StepAction, v = a.value ?? ''): string =>
 
 /** Templates sent as written are a flag on the step, so a later failure names it. */
 const flagUnfilled = (how: string, unfilled: string[]): void => {
-  flagStep('unfilled', unfilledDetail(how, unfilled, currentStepPath() || undefined));
+  const [why] = unfilled.flatMap((x) => ranWithNoKey(onlyReference(x) ?? '') ?? []);
+  const detail = unfilledDetail(how, unfilled, currentStepPath() || undefined);
+  flagStep('unfilled', why ? `${detail}; ${why}` : detail);
 };
 
 /**
@@ -112,6 +130,7 @@ const textOut = (v?: string, how = 'used', tell = flagUnfilled): string => {
       `${unfilled.join(', ')} ${unfilled.length > 1 ? 'are' : 'is'} not filled`,
       {
         possibleCause:
+          unfilled.map((x) => ranWithNoKey(onlyReference(x) ?? '')).find((x) => x) ??
           'nothing may have saved these values before this step, and they have no default ({{$default(x, "...")}}); a block that means to send them as written sets unresolved: off',
       },
     );

@@ -74,7 +74,7 @@ test('data.get and a reference give the same for every kind of name', async (t) 
       },
       { name: 'checkout' },
     );
-    await flow('Give', async () => ({ gave: 'this' }))();
+    await flow('Give', async () => ({ gave: 'this' }))({}, { as: 'given' });
     await step(
       'inside',
       async () => {
@@ -94,8 +94,8 @@ test('data.get and a reference give the same for every kind of name', async (t) 
           ['checkout.pay.card', 'visa'],
           ['checkout.$status', 'passed'],
           ['checkout.pay.$runs', 1],
-          ['Give', { gave: 'this' }],
-          ['Give.$RETURN.gave', 'this'],
+          ['given', { gave: 'this' }],
+          ['given.$RETURN.gave', 'this'],
           ['ofWorker[1]', 'w2'],
           ['token', 'T-2'],
           ['token[0]', 'T-1'],

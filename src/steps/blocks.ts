@@ -6,16 +6,14 @@
 import { existsSync, readdirSync, statSync } from 'node:fs';
 import { join, resolve as resolvePath } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import type { Inputs } from '../data/index.ts';
 import { standsFor } from '../lexicon/index.ts';
 import { later, PbError } from '../registry/index.ts';
 import { registerFunction } from '../template/index.ts';
 
-/** A parameter of a project function: the Workbench builds its field from this. */
-interface ParamDef {
+/** A parameter of a project function, said as a flow says an input: the Workbench builds its field from this. */
+interface ParamDef extends Pick<Inputs[string], 'kind' | 'help'> {
   name: string;
-  /** What it takes, written as a slot of a line writes it: `number`, `Row`, `red/blue`, `date/~none`. */
-  kind: string;
-  help?: string;
 }
 
 interface FunctionDef {

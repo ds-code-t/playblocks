@@ -694,7 +694,7 @@ window.pbBlocks = (() => {
   // One block runs a flow, a test or a service call that lives elsewhere: it starts it and waits
   // (or runs it in the background). Nothing of the called thing is nested in it; steps dragged
   // under it are ordinary nesting and run after it, with its result. A flow takes a named set of
-  // defaults (a profile) and a map; "passing the current context" lets it read what the step it sits
+  // values (a profile) and a map; "passing the current context" lets it read what the step it sits
   // in can read.
   B.Blocks.pb_run = {
     init() {
@@ -766,7 +766,7 @@ window.pbBlocks = (() => {
       this.setFieldValue(a.value ?? '', 'NAME');
       this.setFieldValue(a.set ?? '', 'SET');
       this.setFieldValue(a.input ?? '', 'MAP');
-      this.setFieldValue(a.passParent || a.callSettings === 'nested' ? 'TRUE' : 'FALSE', 'PARENT');
+      this.setFieldValue(a.passContext ? 'TRUE' : 'FALSE', 'PARENT');
       this.setFieldValue(a.background ? 'TRUE' : 'FALSE', 'BG');
       this.updateShape_(kind);
       this.loaded_ = this.sentence_();
@@ -833,7 +833,7 @@ window.pbBlocks = (() => {
           row.appendField(new B.FieldTextInput(map[key] ?? ''), `A${k}`);
         });
         given = null;
-      } else if (this.params_?.length) {
+      } else if (this.params_?.length && !this.map_) {
         row.appendField('(');
         const n = Math.max(this.params_.length, given.length);
         for (let k = 0; k < n; k++) {
@@ -1643,7 +1643,7 @@ window.pbBlocks = (() => {
    * a local copy.
    */
   /**
-   * A flow's named sets of defaults and its "runs as a test" mark, shown
+   * A flow's named sets of values and its "runs as a test" mark, shown
    * as one line under its head: "▤ sets: admin, guest · runs as a test".
    */
   function showFlowExtras(b) {
@@ -1653,7 +1653,7 @@ window.pbBlocks = (() => {
     if (b.getInput('EXTRAS')) b.removeInput('EXTRAS');
     const names = Object.keys(d.sets ?? {});
     const parts = [
-      names.length ? `sets of defaults: ${names.join(', ')}` : '',
+      names.length ? `sets of values: ${names.join(', ')}` : '',
       d.asTest ? 'runs as a test' : '',
     ].filter(Boolean);
     if (parts.length) {
@@ -1724,8 +1724,10 @@ window.pbBlocks = (() => {
     const phrase = m.kind === 'step' && m.phrase;
     // A sentence that is one run or call phrase opens as the run block.
     const one = phrase && phrase.actions?.length === 1 ? phrase.actions[0] : undefined;
+    // One that says what the block has no field for (its key, inputs by name …) opens as its line.
+    const more = one && (one.atEnd || one.as || one.passing || one.isolated || one.ownSettings);
     const runner =
-      one && ((one.word.split(' ')[0] === 'run' && !one.atEnd) || one.word === 'call') ? one : undefined;
+      one && !more && (one.word.split(' ')[0] === 'run' || one.word === 'call') ? one : undefined;
     // A sentence the grammar reads is a line of phrase blocks, cut by the grammar's own reading.
     const type = runner
       ? 'pb_run'

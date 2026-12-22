@@ -5,7 +5,6 @@
 import { currentScope } from './context.ts';
 import { fileValue } from './catalog.ts';
 import { globalDefinition, scopeDefinition, useDefinition } from './definitions.ts';
-import { keyedNear } from './keyed.ts';
 import { overrideValue } from './layers.ts';
 import { returned, ValueMap } from './map.ts';
 import { isMissing, MISSING, parsePath, type PathPart, walk } from './path.ts';
@@ -53,12 +52,6 @@ const layerOf = (kind: ScopeKind): Layer => (kind === 'step' || kind === 'test' 
 /** A name in the maps around a scope, the nearest first; of one layer alone, where it is given. */
 function around(name: string, from: Scope, only?: string): NameFound | undefined {
   for (let s: Scope | undefined = from; s; s = s.parent) {
-    // Past the seal of a flow, a name that is a key is seen in the maps the flow runs in; a value is not.
-    if (s.kind === 'worker' && only !== 'run') {
-      const value = keyedNear(name, from);
-      const layer = value && layerOf(value.kind);
-      if (layer && (!only || only === layer)) return { value, layer };
-    }
     const layer = layerOf(s.kind);
     if (only && layer !== only) continue;
     const found = saved(s.map, name, layer);

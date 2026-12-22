@@ -2366,6 +2366,32 @@ defineBinder('log in', (v) =>
         ...(typeOf(v.b) === 'App' ? { place: 'app' } : typeOf(v.b) === 'Page' ? { place: 'page' } : {}),
       },
 );
+/** What a run or a call is passed: a whole map of named values, or inputs by their names. */
+function passed(o: N, v: VerbInput, out: Unworded): void {
+  if (o.input !== undefined) {
+    if (out.input !== undefined)
+      throw cannot(
+        o,
+        v.ctx.line,
+        'a run is passed one whole map of named values',
+        'this may be because two are written: what one of them holds is passed by its name (passing "size" set to "{{order.size}}")',
+      );
+    out.input = valueSlot(o.input as Reading, v);
+  }
+  const inputs = o.inputs as N | undefined;
+  for (const x of inputs === undefined ? [] : idOf(inputs) === 'inputs' ? (inputs.items as N[]) : [inputs]) {
+    const name = textOf(x.name as string);
+    out.passing ??= [];
+    if (out.passing.some((p) => p.name === name))
+      throw cannot(x, v.ctx.line, `the input ${JSON.stringify(name)} is set twice`);
+    const value = x.value as Reading;
+    const typed: VerbInput['typed'] = [];
+    const slot = readSlot(value, { ...v, typed });
+    const as = [...(readAs(value, v.ctx).readAs ?? []), ...typed];
+    const from = { word: word('save'), ...slot, ...(as.length ? { readAs: as } : {}), reading: x };
+    out.passing.push({ name, from });
+  }
+}
 for (const k of ['run', 'run test', 'run flow'] as const)
   defineBinder(k, (v) => {
     const out: Unworded = {
@@ -2383,15 +2409,12 @@ for (const k of ['run', 'run test', 'run flow'] as const)
           : [list as Reading];
     if (isNode(opts) && opts.profile !== undefined) out.set = nameOf(opts.profile as Reading);
     for (const o of items) {
-      if (isNode(o) && idOf(o) === 'runopt.input') {
-        out.input = valueSlot(o.input as Reading, v);
-        continue;
-      }
+      if (isNode(o)) passed(o, v, out);
       const w = str(o);
-      if (w === 'passing the current context')
-        Object.assign(out, { callSettings: 'nested', passParent: true });
+      if (w === 'passing the current context') out.passContext = true;
       else if (w === 'in the background') out.background = true;
-      else if (w === 'with own settings') out.callSettings = 'without';
+      else if (w === 'in isolation') out.isolated = true;
+      else if (w === 'with own settings') out.ownSettings = true;
       else if (w === 'when the test ends') out.atEnd = true;
     }
     return out;
@@ -2520,7 +2543,7 @@ defineBinder('call', (v) => {
     );
   const out: Unworded =
     typeOf(a) === 'Service' ? { value: nameOf(a), place: 'app' } : { value: valueSlot(a, v) };
-  // What it is given: an input, the current context.
+  // What it is given: values, the current context.
   const opts = v.node.options;
   const items =
     opts === undefined
@@ -2528,9 +2551,9 @@ defineBinder('call', (v) => {
       : isNode(opts) && idOf(opts) === 'callopts'
         ? (opts.items as Reading[])
         : [opts as Reading];
-  for (const o of items) {
-    if (isNode(o) && tagOf(o) === 'input') out.input = valueSlot(o.input as Reading, v);
-    else if (isNode(o) && tagOf(o) === 'context') out.passParent = true;
+  for (const o of items.filter(isNode)) {
+    passed(o, v, out);
+    if (tagOf(o) === 'context') out.passContext = true;
   }
   return out;
 });
@@ -2649,13 +2672,14 @@ function orElse(xs: StepAction[]): StepAction {
 }
 
 /**
- * `as "name"`: a save key for save and a stored browser value; for a get, the name of what it read; a
- * found thing's name otherwise, refused when the step names no thing (`run "Checkout" as "checkout"`),
- * before anything runs.
+ * `as "name"`: a save key for save and a stored browser value; for a get, the name of what it read; the key
+ * of what a step runs; a found thing's name otherwise, refused when the step names no thing, before
+ * anything runs.
  */
 function keepName(s: StepAction, name: string, step: N, c: BindCtx, whole?: boolean): void {
   if (s.word === 'save' || s.word === 'replace') s.saveAs = name;
   else if (s.word === 'get') s.nameAs = { name, whole: true };
+  else if (wordsTagged(c.engine.defs, 'keyed').includes(s.word)) s.as = name;
   // A Browser opened `as "Tokyo"` is known by that name.
   else if (s.word === 'open' && s.kind === 'browser') s.value = name;
   // A screenshot `as "Total"` is kept under that name.
@@ -2672,7 +2696,7 @@ function keepName(s: StepAction, name: string, step: N, c: BindCtx, whole?: bool
       'E_INPUT',
       `cannot read "${c.line}": as ${JSON.stringify(name)} names the thing a step finds, and this step finds none`,
       {
-        possibleCause: `this may be because what is named is a thing on the page or in data (click the "Save" Button as "${name}"); a flow's or a named step's values are reached by its name ({{Checkout.total}})`,
+        possibleCause: `this may be because what is named is a thing on the page or in data (click the "Save" Button as "${name}"), or what a step runs (run "Checkout" as "${name}")`,
       },
     );
   else s.nameAs = { name, ...(whole ? { whole: true } : {}) };
@@ -3564,7 +3588,7 @@ export function bindLine(line: string, engine: Engine): Plan {
     if (engine.defs.words.some((w) => w.kind === 'verb' && w.key === last.word && w.tags?.includes('runs')))
       throw new PbError('E_INPUT', `"${line.trim()}" a step that runs a flow takes no colon`, {
         possibleCause:
-          'this may be because a flow is sealed and gets only its map, so it cannot be a context; steps nested under it are ordinary follow-ups',
+          'this may be because the steps of a flow are its own, and are no context for others; steps nested under it are ordinary follow-ups',
       });
     // On a line with an inline if, any phrase may hold them: the condition reaches over the nested steps.
     if (!leads(last) && !allActions(actions).some((a) => a.word === 'if'))

@@ -663,9 +663,26 @@ export const TEMPLATES: TemplateDef[] = [
   {
     id: 'runopt.input',
     makes: 'RunOpt',
-    pattern: "'passing' Text1:input",
-    about: 'A value a run is given as its input.',
-    example: 'passing "{{order}}"',
+    pattern: "[map] 'passing' Text1:input | [named] 'passing' Inputs:inputs",
+    about:
+      'What a run is given: each input by its name, or a whole map of named values, which fills the inputs its names match.',
+    example: 'passing "size" set to "Large"',
+  },
+  {
+    id: 'inputs',
+    makes: 'Inputs',
+    list: { join: 'Item', comma: 'never' },
+    pattern: 'Input',
+    about: 'Inputs joined by `and`.',
+    example: 'run "Checkout" passing "size" set to "Large" and "buyer" set to the "Ada" Row',
+  },
+  {
+    id: 'input',
+    makes: 'Input',
+    pattern: "[value] TEXT:name 'set' 'to' Value1:value | [thing] TEXT:name 'set' 'to' NounT:value",
+    about:
+      'One input by its name, and the value or the thing it is set to. A thing is handed over as itself; one described further goes in parentheses (`(the 1st Row in the "Orders" Table)`).',
+    example: '"buyer" set to the "Ada" Row',
   },
   {
     id: 'runopts',
@@ -686,10 +703,11 @@ export const TEMPLATES: TemplateDef[] = [
   {
     id: 'callopt',
     makes: 'CallOpt',
-    pattern: "[context] 'passing' 'the' 'current' 'context' | [input] 'passing' Text1:input",
+    pattern:
+      "[context] 'passing' 'the' 'current' 'context' | [input] 'passing' Text1:input | [named] 'passing' Inputs:inputs",
     about:
-      'A call given the current context, or a value as its input (only these: what follows a thing could describe it).',
-    example: 'passing "{{order}}"',
+      'A call given the current context, values by their names, or a whole map of them (only these: what follows a thing could describe it).',
+    example: 'passing "item" set to "pen"',
   },
   {
     id: 'openopts',
@@ -2341,12 +2359,16 @@ export const WORDS: WordDef[] = [
   ...explained(
     {
       'passing the current context': [
-        'The flow may read what the calling step can read.',
+        'The flow reads all that the calling step can read, what the groups around the call hold included.',
         'run "Checkout" passing the current context',
       ],
       'in the background': [
         'The flow runs alongside the steps after it.',
         'run "Watch prices" in the background',
+      ],
+      'in isolation': [
+        'The flow reads only what it is passed, never what the test saved, and what it saves stays in it.',
+        'run "Checkout" passing "size" set to "Large" in isolation',
       ],
       'with own settings': [
         "The flow runs with the settings its own blocks say, not the caller's.",
@@ -2675,9 +2697,10 @@ export const WORDS: WordDef[] = [
     gives: ADDRESS,
   }),
   verb('run', [does('Text'), { template: 'action.options', accepts: { A: 'Text', O: 'RunOpts' } }], 'flow', {
-    tags: ['runs'],
-    about: 'Runs a flow or a test by its name, with an input, a profile or the current context.',
-    example: 'run "Checkout" passing "{{order}}"',
+    tags: ['runs', 'keyed'],
+    about:
+      'Runs a flow or a test by its name: what it is passed, the profile it takes, and with `as` the key that what it saves is read by.',
+    example: 'run "Checkout" passing "size" set to "Large" as "checkout"',
     gives: { shape: "the flow's or test's return value" },
   }),
   ...explained(
@@ -2688,7 +2711,7 @@ export const WORDS: WordDef[] = [
     (k) =>
       word('verb', k, {
         variantOf: 'run',
-        tags: ['flow', 'runs'],
+        tags: ['flow', 'runs', 'keyed'],
         gives: { shape: "the flow's or test's return value" },
       }),
   ),
@@ -2913,8 +2936,10 @@ export const WORDS: WordDef[] = [
     [does('Any'), { template: 'action.options', accepts: { A: 'ActAny', O: 'CallOpts' } }],
     'flow',
     {
-      about: 'Calls a service or a stored function, with an input or the current context.',
-      example: 'call the "Create order" Service passing "{{order}}"',
+      tags: ['keyed'],
+      about:
+        'Calls a service or a stored function: what it is passed, and with `as` the key that its response is read by.',
+      example: 'call the "Create order" Service passing "item" set to "pen" as "order"',
       gives: { shape: 'the response', fields: ['status', 'body', 'headers'] },
     },
   ),
@@ -3384,6 +3409,10 @@ const TAGS: Definitions['tags'] = {
   data: { about: 'Works with values: reads, keeps, tracks or drops them.' },
   flow: { about: 'Steers the run: logging, calling, running flows, ending a test, the network, the clock.' },
   runs: { about: 'Runs a flow or a test by its name and comes back with what it returns.' },
+  keyed: {
+    about:
+      'What it runs is given a key with `as`: what is saved in it is read by the key ({{checkout.total}}), with how it went ({{checkout.$status}}).',
+  },
   // ----- the groups of the other words
   order: { about: 'Compares two values by which comes first or which is the bigger.' },
   inclusion: { about: 'Says that one thing holds another, or belongs to it.' },

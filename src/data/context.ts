@@ -2,13 +2,12 @@
 import { defines } from './definitions.ts';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { createHash } from 'node:crypto';
-import { realpathSync } from 'node:fs';
-import { basename, dirname, isAbsolute, resolve, sep } from 'node:path';
+import { basename, dirname, isAbsolute, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { test as base, type TestInfo } from '@playwright/test';
 import { PbError } from '../registry/index.ts';
-import { keyedMap, link, rootOf, runNamed, runsAround, tell } from './keyed.ts';
-import { recordOf, ValueMap } from './map.ts';
+import { keyedMap, link, noKeyRun, runNamed, runsAround, tell, toldOf } from './keyed.ts';
+import { recordOf, type ValueMap } from './map.ts';
 import { saveToRun } from './runstore.ts';
 import { useWriter } from './save.ts';
 import { maskError, masked, onSave, type Saved, Scope, type ScopeKind, useSavingFrom } from './scope.ts';
@@ -169,8 +168,8 @@ export function registerKeyedTable(key: string, rows: unknown, fileKeyExists: (k
   fileTables.set(file, m);
 }
 
-/** Flows' own scopes: who writes an ordered linked map's entry from inside one. */
-const flowScopes = new WeakSet<Scope>();
+/** The scopes flows run in: who writes an ordered linked map's entry from inside one. */
+export const flowScopes = new WeakSet<Scope>();
 
 // Who writes now (an ordered linked map's default key): the innermost flow, else the test.
 useWriter(() => {
@@ -212,26 +211,33 @@ export function gather<T>(saved: Saved[], fn: () => T, block = false): T {
 }
 
 /** The map a step's name has here, made when there is none. */
-export const mapNamed = (name: string, title = name): ValueMap => keyedMap(name, currentScope(), { title })!;
+export const mapNamed = (name: string, title = name): ValueMap => keyedMap(name, currentScope(), title);
 
 /** Tell of a run by its name here: how it stands, what it gave back, why it failed. `over`: it runs no more. */
-export function tellRun(
-  name: string,
-  facts: Record<string, unknown>,
-  o: { over?: boolean; implicit?: boolean } = {},
-): void {
-  const map = keyedMap(name, currentScope(), { implicit: o.implicit });
-  if (map) tell(map, facts, o.over ?? facts.$status !== 'running');
+export function tellRun(name: string, facts: Record<string, unknown>, o: { over?: boolean } = {}): void {
+  tell(mapNamed(name), facts, o.over ?? facts.$status !== 'running');
 }
 
-/** What the map of a run by that name says and holds, as it stands; undefined when nothing of that name has run. */
+/** The same of a run nobody gave a key, by the name of what runs: told apart from what is saved. */
+export function tellNoKey(name: string, facts: Record<string, unknown>): void {
+  const here = currentScope();
+  tell(noKeyRun(name, here) ?? toldOf(name, here), facts);
+}
+
+/** What is told of a run by that name, and what its map holds, as it stands; undefined when nothing of that name has run. */
 export function runOf(name: string): Record<string, unknown> | undefined {
   const map = runNamed(name, currentScope());
   return map && recordOf(map);
 }
 
+/** Whether a name is that of a run nobody gave a key, and of nothing a reference reads. */
+export const runWithNoKey = (name: string): boolean => {
+  const map = runNamed(name, currentScope());
+  return !!map && !map.under;
+};
+
 /** The names of the test's runs so far. */
-export const runNames = (): string[] => [...new Set(runsAround(currentScope()).map((m) => m.under!.key))];
+export const runNames = (): string[] => [...new Set(runsAround(currentScope()).map((r) => r.name))];
 
 export interface StepOptions {
   /** Report failures at the step call instead of inside it (Playwright's `box`). */
@@ -247,14 +253,11 @@ export interface StepOptions {
   kind?: string;
   /** Free labels for filtering; they do not select what runs. */
   tags?: string[];
-  /**
-   * The scope this step's own scope hangs from (a flow's sealed scope); by default the current
-   * scope, so a step sees everything its callers saved.
-   */
-  scope?: Scope;
+  /** The scope a flow's steps run in, and where its run is told of (internal); any other step has one of its own here. */
+  runs?: () => { scope: Scope; told: ValueMap };
   /** Disabled: kept in the code and skipped, with everything inside it. */
   skip?: boolean;
-  /** The name an end step can end this block by, when it has no record name (internal). */
+  /** A name an end step can end this block by beside its own: a flow's (internal). */
   endName?: string;
   /** This block is a flow: "end this flow" ends it (internal). */
   isFlow?: boolean;
@@ -384,7 +387,7 @@ interface Place {
 export const isOwnCode = (file: string): boolean => file.startsWith(OWN + sep);
 
 /** Where the test code called into PlayBlocks: the first stack frame outside PlayBlocks. */
-function callerLocation(): Place | undefined {
+export function callerLocation(): Place | undefined {
   for (const l of (new Error().stack ?? '').split('\n').slice(1)) {
     const m = /\(?((?:file:\/\/)?[^\s()]+?):(\d+):(\d+)\)?$/.exec(l.trim());
     if (!m || m[1].startsWith('node:')) continue;
@@ -478,19 +481,22 @@ export async function step<T>(title: string, fn: () => T | Promise<T>, opts: Ste
     return undefined as T;
   }
   const here = currentScope();
-  let named: ValueMap | undefined;
+  let child: Scope;
+  // What is told of a named step is live: running while it runs, then passed or failed, with how many
+  // times it ran. A reader of its name hears of it once it is over.
+  let told: ValueMap | undefined;
   try {
-    if (opts.name && !opts.scope) named = mapNamed(opts.name, masked(title));
+    if (opts.runs) ({ scope: child, told } = opts.runs());
+    else {
+      told = opts.name ? mapNamed(opts.name, masked(title)) : undefined;
+      child = here.child('step', title, told);
+    }
   } catch (e) {
     // A name something else has: the step failed, in the report as any other.
     return reported(title, () => Promise.reject(e), { box: opts.box });
   }
-  const child = opts.scope ?? here.child('step', title, named);
   if (opts.defines) defines(opts.defines, child);
   const meta = opts.name || opts.id || opts.kind || opts.tags?.length;
-  // What is told of a named step is live: running while it runs, then passed or failed, with how many
-  // times it ran. A reader of its name hears of it once it is over.
-  const told = opts.name ? child.map : undefined;
   if (told)
     tell(told, {
       $status: 'running',
@@ -499,10 +505,10 @@ export async function step<T>(title: string, fn: () => T | Promise<T>, opts: Ste
       $endedAt: null,
     });
   const saved: Saved[] = [];
-  const myName = opts.name ?? opts.endName;
+  const mine = [...new Set([opts.name, opts.endName])].filter((n) => n !== undefined);
   const outer = blockChain.getStore() ?? { names: [], flows: 0 };
   const chain: typeof outer = {
-    names: myName ? [...outer.names, myName] : outer.names,
+    names: [...outer.names, ...mine],
     flows: outer.flows + (opts.isFlow ? 1 : 0),
     step: outer.step,
   };
@@ -527,14 +533,14 @@ export async function step<T>(title: string, fn: () => T | Promise<T>, opts: Ste
               out = await (opts.id ? gather(saved, fn, true) : fn());
             } catch (e) {
               // An end step aimed at this block (by name, or "this flow" at the innermost flow).
-              const mine =
-                e instanceof EndSignal &&
-                ((myName && e.target === myName) || (e.target === 'flow' && opts.isFlow));
-              if (!mine) throw e;
+              const isMine =
+                e instanceof EndSignal && (mine.includes(e.target) || (e.target === 'flow' && opts.isFlow));
+              if (!isMine) throw e;
               const end = e as EndSignal;
+              const called = `"${mine.at(-1) ?? title}"`;
               if (end.outcome === 'fail')
-                throw new PbError('E_ASSERT', end.why || `"${myName ?? title}" ended as failed`);
-              if (end.outcome === 'soft') softEnd(end.why || `"${myName ?? title}" ended as soft failed`);
+                throw new PbError('E_ASSERT', end.why || `${called} ended as failed`);
+              if (end.outcome === 'soft') softEnd(end.why || `${called} ended as soft failed`);
               forced = end.force;
               out = end.value as T;
             }
@@ -572,9 +578,9 @@ export async function step<T>(title: string, fn: () => T | Promise<T>, opts: Ste
                 $passed: !soft,
                 ...(soft ? { $error: softError(softs) } : {}),
               },
-              !told.under?.implicit,
+              true,
             );
-          if (opts.id) link(keyedMap(`#${opts.id}`, here)!, saved);
+          if (opts.id) link(keyedMap(`#${opts.id}`, here), saved);
           return out;
         }),
       ),
@@ -588,248 +594,6 @@ export async function step<T>(title: string, fn: () => T | Promise<T>, opts: Ste
       },
     }),
   );
-}
-
-/** What a flow is called with: named values (a map), plus the reserved keys below. */
-export type FlowInput = Record<string, unknown> & {
-  /** A page for the flow's steps, passed on purpose (otherwise the test's browser in focus). */
-  page?: unknown;
-  /** A user for the flow's steps, passed on purpose (otherwise the test's user). */
-  user?: string;
-};
-
-export interface FlowOptions extends StepOptions {
-  /** The flow's own default values; the caller's map overrides or adds to them. */
-  defaults?: Record<string, unknown>;
-  /** The flow's own profile, for every step in it (the step library reads it): a map ({ phrasePause: 200 }) or a named profile ('Pega'). */
-  profile?: string | Record<string, unknown>;
-  /**
-   * Named sets of defaults, like pickleball's tagged example rows:
-   * { admin: { user: 'alice' }, guest: { user: 'guest' } }. A call picks one by name
-   * (checkout({ name }, 'admin'), or run "Checkout" with "admin"); with none, the first set is
-   * used. The set goes over `defaults`, and the caller's map over both.
-   */
-  sets?: Record<string, Record<string, unknown>>;
-  /**
-   * Also run the flow as a regular top-level test (off by default): once
-   * per named set ("Checkout as admin"), or once with its defaults. flowTests() registers them.
-   */
-  test?: boolean;
-  /**
-   * "If this flow fails, record it": a ledger entry under this key
-   * when the flow fails, recorded once where the failure happens (the step library writes it).
-   */
-  ledger?: string | { key: string; text?: string };
-}
-
-/** Inside a flow: the caller's values, reachable only on purpose. */
-export interface FlowParent {
-  /** A value the caller can see (its nearest saved value for the key or path). */
-  get(path: string): unknown;
-  /** The caller's name (the test's title, or the flow or step that ran this one). */
-  readonly name: string;
-}
-
-/**
- * The run block's two toggles. bringSettings (on by
- * default): the caller's settings, hooks and triggers reach the flow; its values stay sealed.
- * asIfNested (off by default, tucked away): everything passes, saved values included, exactly as if
- * the flow were a block nested in the caller.
- */
-interface FlowCallOptions {
-  bringSettings?: boolean;
-  asIfNested?: boolean;
-}
-
-/**
- * What Playwright hands the body of a plain step: its own object for that step. A flow that is the body
- * (`test.step('Pay', pay)`) runs with its defaults, since nobody gave it a value.
- */
-interface PlainStep {
-  attach(name: string, options?: object): Promise<void>;
-  skip(...because: never[]): void;
-}
-const isPlainStep = (x: unknown): x is PlainStep =>
-  !!x &&
-  typeof x === 'object' &&
-  Object.getPrototypeOf(x) !== Object.prototype &&
-  typeof (x as PlainStep).attach === 'function' &&
-  typeof (x as PlainStep).skip === 'function';
-
-export type Flow<R> = ((
-  input?: FlowInput | PlainStep,
-  set?: string,
-  call?: FlowCallOptions,
-) => Promise<R>) & {
-  flowName: string;
-  kind?: string;
-  tags?: string[];
-  defaults: Record<string, unknown>;
-  /** The named sets of defaults, in order. */
-  sets: Record<string, Record<string, unknown>>;
-  /** Runs as a top-level test too (flowTests()). */
-  asTest: boolean;
-};
-
-const flows = new Map<string, Flow<unknown>>();
-/**
- * The flows each file defines, keyed by the file: an app folder and a path find a flow by the file
- * that defines it, whatever was imported before (two apps may each have a flow named "values").
- */
-const flowsByFile = new Map<string, Flow<unknown>[]>();
-
-/** One key for one file on this computer, however its path was written. */
-function fileKey(file: string): string {
-  let f = resolve(file);
-  try {
-    f = realpathSync(f);
-  } catch {}
-  return process.platform === 'win32' ? f.toLowerCase() : f;
-}
-const flowCallers = new AsyncLocalStorage<Scope>();
-type FlowHook = (input: FlowInput, scope: Scope, opts: FlowOptions) => void | Promise<void>;
-const flowHooks: FlowHook[] = [];
-const flowFailHooks: ((name: string, opts: FlowOptions, error: unknown) => void)[] = [];
-
-/** Called when a flow fails, before the error goes on to its caller (the ledger's "record it"). */
-export function onFlowFail(fn: (name: string, opts: FlowOptions, error: unknown) => void): void {
-  flowFailHooks.push(fn);
-}
-
-/** For the step library: be told when a flow starts, with its input and its sealed scope. */
-export function onFlowStart(fn: FlowHook): void {
-  flowHooks.push(fn);
-}
-
-/** The current flow's caller, reachable on purpose ({{parent: key}} or input.parent). */
-export function flowParent(): FlowParent | undefined {
-  const caller = flowCallers.getStore();
-  return caller && { name: caller.name, get: (path) => caller.get(path) };
-}
-
-/**
- * A flow: a named, sealed container step. It declares its own
- * defaults; the caller passes an explicit map that overrides or adds to them, and every step
- * inside sees those values. Nothing else from the caller leaks in: the flow's scope hangs from
- * the worker and run scopes, not from the caller's test or steps. The caller is reachable only
- * on purpose, through `parent` ({{parent: key}}). A page or user is passed in the map when the
- * flow should use one other than the test's own. Its name is its address: the run step finds it
- * (run "Sign in"), and once it finishes its saved values are reachable by name.
- */
-export function flow<R>(
-  name: string,
-  fnOrOpts: ((input: FlowInput & { parent: FlowParent }) => R | Promise<R>) | FlowOptions,
-  maybeFn?: ((input: FlowInput & { parent: FlowParent }) => R | Promise<R>) | FlowOptions,
-): Flow<R> {
-  const fn = (typeof fnOrOpts === 'function' ? fnOrOpts : maybeFn) as (
-    input: FlowInput & { parent: FlowParent },
-  ) => R | Promise<R>;
-  if (typeof fn !== 'function')
-    throw new PbError('E_INPUT', `flow "${name}" needs a function`, {
-      possibleCause:
-        "this may be because the flow was registered without its function (flow('Checkout', async ({ name }) => { ... }))",
-    });
-  const opts = ((typeof fnOrOpts === 'function' ? maybeFn : fnOrOpts) ?? {}) as FlowOptions;
-  const defaults = { ...(opts.defaults ?? {}) };
-  const sets = { ...(opts.sets ?? {}) };
-  const run = async (given: FlowInput | PlainStep = {}, set?: string, call: FlowCallOptions = {}) => {
-    const input: FlowInput = isPlainStep(given) ? {} : given;
-    if (input === null || typeof input !== 'object' || Array.isArray(input))
-      throw new PbError('E_INPUT', `flow "${name}" takes a map of named values`, {
-        possibleCause: `this may be because what the flow was given is not a map of named values (${name}({ name: 'Ada' }); in a sentence: run "${name}" with {{({"name": "Ada"})}})`,
-      });
-    const setNames = Object.keys(sets);
-    if (set !== undefined && !(set in sets))
-      throw new PbError(
-        'E_NOT_FOUND',
-        `flow "${name}" has no set of defaults named "${set}"${setNames.length ? '' : ' (it has none; values go in a map of named values)'}`,
-        {
-          candidates: setNames,
-          possibleCause: setNames.length
-            ? `the set may be misnamed (one of: ${setNames.join(', ')})`
-            : `the flow may have been given no values (run "${name}" with {{({"name": "Ada"})}}, or give it sets: flow('${name}', fn, { sets: { ${set}: { ... } } }))`,
-        },
-      );
-    const chosen = set ?? setNames[0];
-    const caller = currentScope();
-    // What it saves is kept under its name. Sealed: the flow hangs from the master block (every test
-    // and flow runs inside it), not from the caller, unless it runs as if nested.
-    const key = opts.name ?? name;
-    const own = keyedMap(key, caller, { title: name, ...(opts.name ? {} : { implicit: true, fresh: true }) });
-    const sealed = new Scope(
-      'step',
-      name,
-      call.asIfNested ? caller : (getTestScope()?.parent ?? getWorkerScope()),
-      own ?? new ValueMap(rootOf(caller).map.kind),
-      true,
-    );
-    flowScopes.add(sealed);
-    if (!call.asIfNested) sealed.runsIn = rootOf(caller);
-    if (call.bringSettings !== false && !call.asIfNested) sealed.settingsParent = caller;
-    const values: Record<string, unknown> = { ...defaults, ...(chosen ? sets[chosen] : {}) };
-    for (const [k, v] of Object.entries(input)) if (k !== 'page' && v !== undefined) values[k] = v;
-    for (const [k, v] of Object.entries(values)) sealed.set(k, v);
-    const parent: FlowParent = { name: caller.name, get: (p) => caller.get(p) };
-    const stepOpts: StepOptions = {
-      box: opts.box,
-      kind: opts.kind,
-      tags: opts.tags,
-      id: opts.id,
-      name: key,
-      scope: sealed,
-      isFlow: true,
-    };
-    return await flowCallers.run(caller, () =>
-      step(
-        name,
-        async () => {
-          for (const h of flowHooks) await h(input, sealed, opts);
-          try {
-            return await fn({ ...values, ...(input.page ? { page: input.page } : {}), parent });
-          } catch (e) {
-            for (const h of flowFailHooks) h(name, opts, e);
-            throw e;
-          }
-        },
-        stepOpts,
-      ),
-    );
-  };
-  const f = Object.assign(run, {
-    flowName: name,
-    kind: opts.kind,
-    tags: opts.tags,
-    defaults,
-    sets,
-    asTest: !!opts.test,
-  });
-  flows.set(name, f as Flow<unknown>);
-  const file = callerLocation()?.file;
-  if (file) {
-    const k = fileKey(file);
-    const mine = (flowsByFile.get(k) ?? []).filter((x) => x.flowName !== name);
-    flowsByFile.set(k, [...mine, f as Flow<unknown>]);
-  }
-  return f;
-}
-
-/** The flows a file defines, in the order it defines them (after it is imported). */
-export function flowsIn(file: string): Flow<unknown>[] {
-  return flowsByFile.get(fileKey(file)) ?? [];
-}
-
-/** A flow by name (for the run step). */
-export function flowNamed(name: string): Flow<unknown> | undefined {
-  return flows.get(name);
-}
-
-export function flowNames(): string[] {
-  return [...flows.keys()];
-}
-
-/** Every flow defined so far (for flowTests and the Workbench). */
-export function allFlows(): Flow<unknown>[] {
-  return [...flows.values()];
 }
 
 /**

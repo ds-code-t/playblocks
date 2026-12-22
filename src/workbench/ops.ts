@@ -69,6 +69,7 @@ import {
   ERROR_KINDS,
   parseSentence,
   readClaim,
+  runProblems,
   typeSlips,
   tagFits,
   withBlockGrammar,
@@ -170,7 +171,13 @@ function writeEditedSteps(model: SpecModel): void {
     delete b.invalid;
   });
 }
-import { type BuiltDefinition, definitionSource, projectDefinitions, saveDefinition } from './source.ts';
+import {
+  type BuiltDefinition,
+  definitionSource,
+  flowsDeclared,
+  projectDefinitions,
+  saveDefinition,
+} from './source.ts';
 import { openWindow } from './window.ts';
 import {
   cardInWindow,
@@ -555,7 +562,12 @@ function definitionsRefused(): string | undefined {
  * Every step sentence and {{ }} template in a spec, checked; problems with their line. `told`: what is
  * said once for the project, whatever its steps are, so no step says it again.
  */
-function checkSpecText(text: string, cwd?: string, told?: string): SpecProblem[] {
+function checkSpecText(
+  text: string,
+  cwd: string,
+  flows: ReturnType<typeof flowsDeclared>,
+  told?: string,
+): SpecProblem[] {
   const out: SpecProblem[] = [];
   const known = projectFunctions(cwd);
   const calls = stepCalls(text, {
@@ -570,6 +582,8 @@ function checkSpecText(text: string, cwd?: string, told?: string): SpecProblem[]
       const slip = withBlockGrammar(c.grammar as never, () => {
         // A claim is asked about as the line it reads as.
         const plan = c.how === 'test' ? readClaim(sentence) : parseSentence(sentence);
+        for (const problem of runProblems(plan, (name) => flows.get(name)))
+          out.push({ line: c.line, problem, sentence });
         return typeSlips(plan.sentence);
       });
       if (slip) out.push({ line: c.line, problem: slip.message, sentence, hint: slip.id });
@@ -638,7 +652,7 @@ const checkOp = defineOp({
   name: 'check',
   group: 'sentences',
   summary:
-    "Check every spec and every definition: pb() sentences the grammar does not read, {{ }} templates with bad syntax or unknown functions, a definition that cannot be one, lies in no profile, is not exported, or whose steps or example do not read, and, with `hint` (nothing is wrong, and the check asks), a type's name spelt nearly like one there is and what stands beside a definition in its file",
+    "Check every spec and every definition: pb() sentences the grammar does not read, a line that runs a flow with inputs it does not declare, {{ }} templates with bad syntax or unknown functions, a definition that cannot be one, lies in no profile, is not exported, or whose steps or example do not read, and, with `hint` (nothing is wrong, and the check asks), a type's name spelt nearly like one there is and what stands beside a definition in its file",
   tags: SPEC_READ,
   params: { file: { type: 'string', pos: 0, desc: 'one spec (default: all)' } },
   async run(i: { file?: string }, ctx) {
@@ -646,11 +660,12 @@ const checkOp = defineOp({
     await loadSelectorFiles(ctx.cwd);
     const files = i.file ? [i.file] : specFiles(ctx.cwd);
     const told = definitionsRefused();
+    const flows = flowsDeclared(ctx.cwd);
     return [
       // One file is asked for: what keeps its steps from reading is said once, for its file or this one.
       ...(i.file && told ? [{ line: 0, ...byFile(told, i.file) }] : []),
       ...files.flatMap((f) =>
-        checkSpecText(readFileSync(safePath(ctx.cwd, f), 'utf8'), ctx.cwd, told).map((p) => ({
+        checkSpecText(readFileSync(safePath(ctx.cwd, f), 'utf8'), ctx.cwd, flows, told).map((p) => ({
           file: f,
           ...p,
         })),

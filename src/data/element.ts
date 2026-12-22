@@ -19,6 +19,8 @@ export interface ElementHeld {
   by?: string;
   /** Its parts by name (its text, and each member of its type), each read when it is asked for. */
   parts: Record<string, () => unknown>;
+  /** Whether it was of a type then, a type it is a kind of among them; none in another process. */
+  is?: (type: string) => boolean;
 }
 
 /** An element as it is kept. */

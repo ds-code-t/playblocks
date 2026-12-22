@@ -13,6 +13,6 @@ test('an app folder: values by key, worked out per environment, and its own log 
 });
 
 test('the run block runs a call kept as data, by its path', async () => {
-  await pb('run "data/calls/getPrice.yaml" passing {{({"item": "pen"})}}', { name: 'price' });
+  await pb('run "data/calls/getPrice.yaml" passing "item" set to "pen" as "price"');
   expect(resolve('{{price}}')).toBeTruthy();
 });

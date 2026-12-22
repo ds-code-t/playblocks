@@ -10,9 +10,9 @@ const KINDS = `import { expect } from '@playwright/test';
 import { pb, resolve, test } from 'playblocks';
 
 test('run flow: a flow by name or by path, and nothing else', async () => {
-  await pb('run flow "Greet" passing {{({"who": "Ada"})}}', { name: 'a' });
+  await pb('run flow "Greet" passing "who" set to "Ada" as "a"');
   expect(resolve('{{a}}')).toBe('Hello Ada!');
-  await pb('run flow "flows/greet.ts > Greet" passing {{({"who": "Bo"})}}', { name: 'b' });
+  await pb('run flow "flows/greet.ts > Greet" passing {{({"who": "Bo"})}} as "b"');
   expect(resolve('{{b}}')).toBe('Hello Bo!');
   // A named step is not a flow: run "Saver" runs it, run flow "Saver" does not.
   await pb('save "1" as "x"', { name: 'Saver' });
@@ -25,17 +25,17 @@ test('run flow: a flow by name or by path, and nothing else', async () => {
 
 test('run test: the one test with that title, or a path; only a test', async () => {
   test.setTimeout(150_000);
-  await pb('run test "saves what it was given" passing {{({"given": "by name"})}}', { name: 'n' });
+  await pb('run test "saves what it was given" passing "given" set to "by name" as "n"');
   expect(resolve('{{n}}')).toEqual({ echo: 'by name' });
-  await pb('run test "tests/target.spec.ts > saves what it was given" passing {{({"given": "by path"})}}', {
-    name: 'p',
-  });
+  // What it saved is under the key.
+  expect(resolve('{{n.echo}}')).toBe('by name');
+  await pb('run test "tests/target.spec.ts > saves what it was given" passing {{({"given": "by path"})}} as "p"');
   expect(resolve('{{p}}')).toEqual({ echo: 'by path' });
   await expect(pb('run test "Greet"')).rejects.toThrow(/no test called "Greet"/);
   await expect(pb('run test "flows/greet.ts > Greet"')).rejects.toThrow(/is a flow, not a test/);
   await expect(pb('run test "twice"')).rejects.toThrow(/2 tests are called "twice"/);
   await expect(pb('run test "saves what it was given" using the "admin" Profile')).rejects.toThrow(
-    /a set of defaults belongs to a flow/,
+    /a named set of values belongs to a flow/,
   );
 });
 
@@ -53,7 +53,7 @@ test('they are ordinary steps: the failure-mode slot, and use as a condition', a
 // when the step does not read. Its templates may supply the verb, and a failure-mode word.
 test('a raw phrase is read once its templates are filled, a failure-mode word included', async () => {
   await pb('save "run flow" as "how"');
-  await pb('{{how}} "Greet"', { dynamic: true, name: 'd' });
+  await pb('{{how}} "Greet" as "d"', { dynamic: true });
   expect(resolve('{{d}}')).toBe('Hello World!');
   await pb('save "try run flow" as "how"');
   expect(await pb('{{how}} "Nowhere"', { dynamic: true })).toBe(false);
@@ -85,7 +85,7 @@ test('run test and run flow in a project: only the kind said is run; a raw phras
     'playwright.config.ts':
       "import { defineConfig } from 'playblocks';\nexport default defineConfig({ testDir: 'tests', workers: 1 });\n",
     'flows/greet.ts':
-      "import { flow } from 'playblocks';\nexport const greet = flow('Greet', async ({ who }) => 'Hello ' + who + '!', { defaults: { who: 'World' } });\n",
+      "import { flow } from 'playblocks';\nexport const greet = flow('Greet', { inputs: { who: { kind: 'text', default: 'World' } } }, async ({ who }) => 'Hello ' + who + '!');\n",
     'tests/target.spec.ts':
       "import { pb, test } from 'playblocks';\ntest('saves what it was given', async () => {\n  await pb(`save \"{{$default(given, 'nothing')}}\" as \"echo\"`);\n});\n",
     'tests/dup-a.spec.ts': twice,

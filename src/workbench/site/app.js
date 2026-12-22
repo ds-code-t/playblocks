@@ -2507,7 +2507,7 @@
   }
   window.pbEditTable = editTable;
 
-  // A flow's named sets of defaults, edited as a table: one row per set, its name first
+  // A flow's named sets of values, edited as a table: one row per set, its name first
   //  (pickleball's tagged example rows).
   function editSets(b) {
     const P = window.pbBlocks;
@@ -2548,7 +2548,7 @@
       changed(b);
     };
   }
-  menu('pb_flow_sets', 'Sets of defaults…', ['pb_flow'], (b) => editSets(b), 2);
+  menu('pb_flow_sets', 'Sets of values…', ['pb_flow'], (b) => editSets(b), 2);
   Blockly.ContextMenuRegistry.registry.register({
     id: 'pb_flow_as_test',
     scopeType: Blockly.ContextMenuRegistry.ScopeType.BLOCK,

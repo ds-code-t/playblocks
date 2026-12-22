@@ -12,6 +12,7 @@ import {
   refuseLeftOver,
   runInScope,
   runOf,
+  tellNoKey,
   tellRun,
 } from '../data/index.ts';
 import { PbError } from '../registry/index.ts';
@@ -43,26 +44,28 @@ function table(): Runs {
 
 /**
  * Start fn in the background under a name and move on: inBackground('Upload', () => upload({ file })).
- * Its record ({{Upload.$status}}, {{Upload.$RETURN}}) is live; waitFor('Upload') waits for it.
+ * Its record ({{Upload.$status}}, {{Upload.$RETURN}}) is live; waitFor('Upload') waits for it. A line
+ * that runs something with no key (`noKey`) is told of by the name of what it runs, and no reference reads it.
  */
 export function inBackground(
   name: string,
   fn: () => Promise<unknown>,
-  opts: { ifItFails?: IfItFails } = {},
+  opts: { ifItFails?: IfItFails; noKey?: boolean } = {},
 ): void {
   refuseLeftOver(`the background run "${name}"`);
   const t = table();
+  const tellOf = opts.noKey ? tellNoKey : tellRun;
   const earlier = t.get(name);
   if (earlier && runOf(name)?.$status === 'running')
     throw new PbError('E_STATE', `"${name}" is already running in the background`, {
       possibleCause:
-        'this may be because a run of that name has not finished (a second run needs its own name)',
+        'this may be because a run of that name has not finished (a second one has a key of its own: run "Upload" in the background as "second")',
     });
   if (earlier?.error && !earlier.reported) t.set(Symbol(name), earlier);
   // Running now. The count goes up once per run: by the named step or flow it runs, or here when
   // it runs plain code.
   const runsBefore = Number(runOf(name)?.$runs ?? 0);
-  tellRun(name, { $status: 'running' }, { implicit: true });
+  tellOf(name, { $status: 'running' });
   // Started inside a `verify`, its failure counts softly, as any step's there.
   const how = opts.ifItFails ?? (isSoft() ? 'soft' : 'stop');
   const entry: Pending = { how, promise: Promise.resolve() };
@@ -73,16 +76,12 @@ export function inBackground(
     const r = await (how === 'stop' ? guarded('ignore', () => unanswered(own)) : guarded(how, own));
     const failed = !r.ok;
     const runs = Number(runOf(name)?.$runs ?? 0);
-    tellRun(
-      name,
-      {
-        $runs: runs > runsBefore ? runs : runsBefore + 1,
-        $status: failed ? (how === 'soft' ? 'soft-failed' : 'failed') : 'passed',
-        ...(r.value !== undefined ? { $RETURN: r.value } : {}),
-        ...(r.error ? { $error: r.error } : {}),
-      },
-      { implicit: true },
-    );
+    tellOf(name, {
+      $runs: runs > runsBefore ? runs : runsBefore + 1,
+      $status: failed ? (how === 'soft' ? 'soft-failed' : 'failed') : 'passed',
+      ...(r.value !== undefined ? { $RETURN: r.value } : {}),
+      ...(r.error ? { $error: r.error } : {}),
+    });
     if (failed && how === 'stop') {
       entry.error = new PbError('E_ASSERT', `"${name}" failed in the background: ${r.error?.message}`);
       maskError(entry.error);

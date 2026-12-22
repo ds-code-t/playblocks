@@ -51,10 +51,11 @@ test('how long a save lasts: to the step, to the parent, and with no place named
   expect(data.get('always')).toBe('longest');
 });
 
-const noteTea = flow('Ada notes', async ({ drink }) => {
+const inputs = { drink: { kind: 'text' } };
+const noteTea = flow('Ada notes', { inputs }, async () => {
   await pb('save "{{drink}}" kept per writer to the test as "drinks"');
 });
-const noteCoffee = flow('Bo notes', async ({ drink }) => {
+const noteCoffee = flow('Bo notes', { inputs }, async () => {
   await pb('save "{{drink}}" kept per writer to the test as "drinks"');
 });
 

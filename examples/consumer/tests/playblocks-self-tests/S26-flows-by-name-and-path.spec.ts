@@ -1,34 +1,56 @@
 // Finding what a run step runs: a plain name looks in the flows folder
 // (no import needed), a path reaches any flow or test, a named set of defaults is picked by name,
-// and "passing the current context" hands the enclosing step's values (a repeat's row) to the call.
+// "passing the current context" hands the enclosing step's values (a repeat's row) to the call, and a
+// run's key keeps what it saves apart.
 import { expect } from '@playwright/test';
 import { data, log, pb, profile, repeat, resolve, step, table, test } from 'playblocks';
 
 test('a plain name finds the flow in the flows folder, without importing it', async () => {
   await pb('navigate to the "Kitchen" Page');
-  await pb('run "Fill the name" passing {{({"name": "Folder"})}}', { name: 'filled' });
-  expect(resolve('{{filled}}')).toBe(6);
+  await pb('run "Fill the name" passing "name" set to "Folder" as "typed"');
+  expect(resolve('{{typed}}')).toBe(6);
   await pb('ensure the "Full name" Textbox is "Folder"');
 });
 
-test('a named set of defaults, and the call map over it', async () => {
-  await pb('run "Greet" using the "admin" Profile', { name: 'a' });
+test('a named set of values, and what the call passes over it', async () => {
+  await pb('run "Greet" using the "admin" Profile as "a"');
   expect(resolve('{{a}}')).toBe('Hello Alice!');
-  await pb('run "Greet" passing {{({"punctuation": "?"})}} using the "guest" Profile', { name: 'g' });
+  await pb('run "Greet" passing "punctuation" set to "?" using the "guest" Profile as "g"');
   expect(resolve('{{g}}')).toBe('Hello Guest?');
   // No set named: the first set.
-  await pb('run "Greet"', { name: 'first' });
+  await pb('run "Greet" as "first"');
   expect(resolve('{{first}}')).toBe('Hello Alice!');
-  await expect(pb('run "Greet" using the "nobody" Profile')).rejects.toThrow(/no set of defaults named "nobody"/);
+  await expect(pb('run "Greet" using the "nobody" Profile')).rejects.toThrow(/no set of values named "nobody"/);
 });
 
-test('a save to the test inside a flow reaches the test', async () => {
-  await pb('run "Note the order" passing {{({"order": "1042"})}}');
+test('a save to the test inside a flow reaches the test, past the key of its run', async () => {
+  await pb('run "Note the order" passing "order" set to "1042" as "note"');
   expect(resolve('{{noted}}')).toBe('1042');
+  expect(resolve('{{note.own}}')).toBe('1042');
+  expect(resolve('{{own}}')).toBeNull();
+});
+
+test('the same key twice is the same map; a whole map fills the inputs its names match', async () => {
+  await pb('navigate to the "Kitchen" Page');
+  await pb('save {{({"name": "Ada", "age": 36})}} as "buyer"');
+  await pb('run "Fill the name" passing "{{buyer}}" as "fill"');
+  await pb('run "Fill the name" passing "{{buyer}}" passing "name" set to "Bo" as "fill"');
+  expect(resolve('{{fill.filled}}')).toBe('Bo');
+  expect(resolve('{{fill.filled[0]}}')).toBe('Ada');
+  expect(resolve('{{fill.$runs}}')).toBe(2);
+});
+
+test('a thing passed to a flow is the element: the flow finds the row again', async () => {
+  await pb('navigate to the "Kitchen" Page');
+  await pb('run "View the row" passing "row" set to the "A-2 open View" Row');
+  await pb('ensure the "viewing A-2" Text is visible');
+  await expect(pb('run "View the row" passing "row" set to the "Submit" Button')).rejects.toThrow(
+    /the row of "View the row" is a Row, and this is the "Submit" Button/,
+  );
 });
 
 test('a path reaches a flow in any file', async () => {
-  await pb('run "flows/checkout.ts > Greet" using the "guest" Profile', { name: 'p' });
+  await pb('run "flows/checkout.ts > Greet" using the "guest" Profile as "p"');
   expect(resolve('{{p}}')).toBe('Hello Guest!');
   await expect(pb('run "flows/nowhere.ts > Greet"')).rejects.toThrow(/no file/);
 });
@@ -43,11 +65,12 @@ test("passing the current context: each row of a repeat goes into the call", asy
 
 test('a test called by path runs as its own run and gives back what it saved', async () => {
   test.setTimeout(90_000);
-  await pb('run "tests/12-target.spec.ts > saves what it was given" passing {{({"given": "from the caller"})}}', {
-    name: 'nested',
-  });
-  // What the called test saved comes back as the step's result.
+  await pb(
+    'run "tests/12-target.spec.ts > saves what it was given" passing "given" set to "from the caller" as "nested"',
+  );
+  // What the called test saved comes back as the step's result, and is read by the key as a flow's is.
   expect(resolve('{{nested}}')).toEqual({ echo: 'from the caller' });
+  expect(resolve('{{nested.echo}}')).toBe('from the caller');
 });
 
 test('steps nested under a step run after it, inside it, with its result', async () => {
@@ -86,7 +109,7 @@ test("a named step's record: status, runs, result, worked and error", async () =
   expect(resolve('{{Saver.$status}}')).toBe('passed');
   expect(resolve('{{Saver.$runs}}')).toBe(2);
   expect(resolve('{{Saver.$passed}}')).toBe(true);
-  await pb('run "Greet" using the "admin" Profile', { name: 'Greeting' });
+  await pb('run "Greet" using the "admin" Profile as "Greeting"');
   expect(resolve('{{Greeting.$RETURN}}')).toBe('Hello Alice!');
   expect(resolve('{{Greeting.$passed}}')).toBe(true);
   await pb('ensure the "Nowhere" Text is visible', { name: 'Missing', ifItFails: 'ignore', timeout: 300 });
@@ -106,13 +129,17 @@ test("a named step's record: status, runs, result, worked and error", async () =
   expect(resolve('{{Breaks.$runs}}')).toBe(1);
 });
 
-test('a flow brings the caller\'s settings; "without my settings" and "as if nested" change that', async () => {
+test("a flow takes the caller's settings and reads what the test saved; the run line changes both", async () => {
   profile({ stepPause: 7 });
-  data.set('onlyTheCaller', 'mine');
-  await pb('run "Read my pause"', { name: 'brought' });
-  expect(resolve('{{brought}}')).toEqual({ pause: 7, callerValue: null });
-  await pb(`run "Read my pause" with own settings`, { name: 'without' });
-  expect(resolve('{{without}}')).toEqual({ pause: 0, callerValue: null });
-  await pb('run "Read my pause" passing the current context', { name: 'nested' });
-  expect(resolve('{{nested}}')).toEqual({ pause: 7, callerValue: 'mine' });
+  data.set('ofTheTest', 'saved');
+  await step('a group', async () => {
+    data.step.set('onlyTheGroup', 'near');
+    const usual = { pause: 7, groupValue: null, testValue: 'saved' };
+    expect(await pb('run "Read my pause"')).toEqual(usual);
+    expect(await pb('run "Read my pause" with own settings')).toEqual({ ...usual, pause: 0 });
+    expect(await pb('run "Read my pause" passing the current context')).toEqual({ ...usual, groupValue: 'near' });
+    expect(await pb('run "Read my pause" in isolation')).toEqual({ ...usual, testValue: null });
+    profile({ isolated: true });
+    expect(await pb('run "Read my pause"')).toEqual({ ...usual, testValue: null });
+  });
 });

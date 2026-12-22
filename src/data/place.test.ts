@@ -8,7 +8,6 @@ import {
   changeValue,
   currentScope,
   data,
-  flow,
   getWorkerScope,
   onSave,
   resetScopes,
@@ -68,26 +67,6 @@ test('a map with a key is in the root it runs in, so two runs of one step never 
     // A question about a run is asked by its name, wherever in the test it ran.
     assert.equal(runOf('pay')!.$status, 'passed');
     assert.deepEqual(runNames(), ['first', 'second', 'pay']);
-  });
-});
-
-test('a flow keeps what it saves under its name, each run anew, and hands its inputs on to no other run', async () => {
-  const add = flow('Add', async ({ item }) => {
-    const had = data.get('note');
-    data.set('note', item);
-    return had;
-  });
-  await inTest(async () => {
-    assert.equal(await add({ item: 'pen', gift: true }), undefined);
-    assert.equal(data.get('Add.note'), 'pen');
-    assert.equal(await add({ item: 'ink' }), undefined, 'a run does not see what the run before it saved');
-    assert.equal(data.get('Add.note'), 'ink');
-    assert.equal(data.has('Add.gift'), false);
-    assert.equal(data.get('Add.$runs'), 2);
-    // Nobody wrote the flow's name as a key, so a value saved under it goes first.
-    data.set('Add', 'mine');
-    await add({ item: 'cap' });
-    assert.equal(data.get('Add'), 'mine');
   });
 });
 

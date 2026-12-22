@@ -6,9 +6,9 @@ import { call, data, pb, resolve, test } from 'playblocks';
 test('REST: a call stored as data, with its input from the step', async ({}, testInfo) => {
   // Each test sends its own ref, so tests in other workers never see each other's orders.
   const ref = `t${testInfo.workerIndex}-${Date.now()}`;
-  await pb(`call the "createOrder" Service passing "{{({ 'item': 'Pens', 'qty': 4, 'ref': '${ref}' })}}"`, {
-    name: 'order',
-  });
+  await pb(
+    `call the "createOrder" Service passing "item" set to "Pens" and "qty" set to 4 and "ref" set to "${ref}" as "order"`,
+  );
   expect(resolve('{{order.$RETURN.status}}')).toBe(201);
   expect(resolve('{{order.$RETURN.body.id}}')).toBe(`O-${ref}`);
   expect(resolve('{{order.$RETURN.body.total}}')).toBe(10);
@@ -24,13 +24,13 @@ test('REST from code, and a GET', async () => {
 
 test('SOAP: a call stored as data; the answer is the body, read like any data', async () => {
   data.set('item', 'Pens');
-  await pb('call the "getPrice" Service', { name: 'price' });
+  await pb('call the "getPrice" Service as "price"');
   expect(String(resolve('{{price.$RETURN.body.GetPriceResponse.price}}'))).toBe('6');
 });
 
 test('SQLite: a query whose values become bound parameters', async () => {
   data.set('qty', 5);
-  await pb('call the "stock" Service', { name: 'stockQuery' });
+  await pb('call the "stock" Service as "stockQuery"');
   expect(resolve('{{stockQuery.$RETURN.rows[0].doubled}}')).toBe(10);
 });
 

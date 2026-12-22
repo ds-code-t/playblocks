@@ -2,16 +2,7 @@ import assert from 'node:assert/strict';
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import {
-  currentScope,
-  data,
-  defineValue,
-  flow,
-  getTestScope,
-  Scope,
-  undefineValue,
-  withScope,
-} from '../data/index.ts';
+import { currentScope, data, defineValue, flow, Scope, undefineValue, withScope } from '../data/index.ts';
 import { registerSource, resolve, takeHoles } from '../template/index.ts';
 import { MASTER_FILE, masterPath, readMaster } from './master.ts';
 import {
@@ -256,24 +247,26 @@ test('dialogWait is an ordinary setting: 3 s by default, set on a scope, a numbe
   });
 });
 
-test('a flow with "bring my settings" takes its caller\'s settings; its values stay sealed', async () => {
-  let seen: { pause?: number; caller?: unknown } = {};
-  const f = flow('Peek settings', async () => {
-    seen = { pause: settingsWithSources().settings.stepPause, caller: data.get('callerOnly') };
-  });
+test("a flow takes its caller's settings, the groups it is called in included, or its own blocks' alone", async () => {
+  const seen = () => settingsWithSources().settings.stepPause;
+  const f = flow('Peek settings', async () => [seen(), data.has('near')]);
   await withScope('test', 'caller', async () => {
     profile({ stepPause: 77 });
-    data.set('callerOnly', 'x');
-    await f({});
-    assert.equal(seen.pause, 77);
-    assert.equal(seen.caller, undefined);
-    await f({}, undefined, { bringSettings: false });
-    assert.equal(seen.pause, SETTINGS_DEFAULTS.stepPause);
-    await f({}, undefined, { asIfNested: true });
-    assert.equal(seen.pause, 77);
-    assert.equal(seen.caller, 'x');
+    await withScope('step', 'a group', async () => {
+      profile({ stepPause: 78 });
+      data.step.set('near', 'x');
+      // Its settings reach the flow; what it holds does not, unless the context is passed.
+      assert.deepEqual(await f({}), [78, false]);
+      assert.deepEqual(await f({}, { as: 'peek' }), [78, false]);
+      assert.deepEqual(await f({}, { isolated: true }), [78, false]);
+      assert.deepEqual(await f({}, { context: true }), [78, true]);
+      assert.deepEqual(await f({}, { ownSettings: true }), [SETTINGS_DEFAULTS.stepPause, false]);
+      assert.deepEqual(await f({}, { ownSettings: true, context: true }), [
+        SETTINGS_DEFAULTS.stepPause,
+        true,
+      ]);
+    });
   });
-  void getTestScope;
 });
 
 test('masking settings: maskScreenshots on by default; maskShortValues masks short values where it is set', async () => {

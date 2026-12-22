@@ -229,7 +229,7 @@ export async function runTestByPath(
 
 /**
  * Register every flow that has `test: true` as a regular top-level test: once per named set of
- * defaults ("Checkout as admin"), or once with its defaults. Playwright collects tests
+ * values ("Checkout as admin"), or once with its defaults. Playwright collects tests
  * synchronously, so the spec file imports each flows file first, then calls flowTests().
  * (The Workbench writes that file, tests/flows.spec.ts, when a flow's "run as a test" is ticked.)
  */
@@ -240,7 +240,7 @@ export function flowTests(): void {
     for (const set of sets.length ? sets : [undefined]) {
       test(set ? `${f.flowName} as ${set}` : f.flowName, async ({ page }) => {
         void page;
-        await f({}, set);
+        await f({}, { set });
       });
     }
   }
@@ -256,7 +256,7 @@ export function flowTestsFile(cwd = process.cwd(), specDir = 'tests'): string {
   };
   return [
     '// Flows marked `test: true` also run as regular top-level tests: once per',
-    '// named set of defaults ("Checkout as admin"). Written by PlayBlocks; the imports load the flows.',
+    '// named set of values ("Checkout as admin"). Written by PlayBlocks; the imports load the flows.',
     ...files.map((f) => `import '${rel(f)}';`),
     "import { flowTests } from 'playblocks';",
     '',

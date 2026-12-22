@@ -64,6 +64,7 @@ import { actedOnWords, membersRead, memberWords, toldByIt, wordsRead } from './n
 import type { Member } from './named.ts';
 import { nameElement } from './naming.ts';
 import { readOn, seenOf } from './seen.ts';
+import { ranWithNoKey } from './slots.ts';
 
 /** An element of the page, as the frame it was found in has it. */
 export interface PageNode {
@@ -154,7 +155,7 @@ function pageAdapter(deps: PageDeps): Adapter<PageNode> {
       const words = name && anchored === undefined ? lexValue(name) : undefined;
       // Every name holds an empty one: a reference that finds nothing names no element.
       if (name && anchored === undefined && words === undefined)
-        throw foundNothing(name, `the name of the ${typed ?? 'element'}`);
+        throw foundNothing(name, `the name of the ${typed ?? 'element'}`, ranWithNoKey(name.text));
       const d: Description = {
         ...(typed ? { category: typed } : {}),
         // A name no type has goes through Custom *.
@@ -248,6 +249,7 @@ function pageAdapter(deps: PageDeps): Adapter<PageNode> {
     },
     value: lexValue,
     holdsReference: hasReference,
+    nothing: ranWithNoKey,
     truth: truthy,
     async whole(th) {
       const d = th.type === 'Item' ? describeThing({ ...th, vtype: undefined }) : undefined;
@@ -746,6 +748,31 @@ export async function lexPhrase(a: StepAction, p: LexPlace): Promise<unknown> {
   for (const n of elementsOf(a, from.items))
     r = await p.on({ ...a, lex: undefined, target: { it: true } }, n);
   return r;
+}
+
+/**
+ * What a phrase reads (`DoKit.handed`): a value, or the element its thing names, kept hold of. `it` in
+ * it is what was given before the line's own phrase; `ready` gets it ready where it runs.
+ */
+export function handedOver(
+  from: StepAction,
+  gave: Gave | undefined,
+  place: (a: StepAction) => LexPlace,
+  ready: (a: StepAction) => Promise<StepAction> = async (a) => a,
+): Promise<unknown> {
+  const read = async (): Promise<unknown> => {
+    const a = await ready(from);
+    const p = place(a);
+    const kit: DoKit = Object.create(p.kit, { keep: { value: () => undefined } });
+    return a.lex ? lexPhrase(a, { ...p, kit }) : doerOf(a)!(a, kit);
+  };
+  return asksValues(from)
+    ? withValues(
+        from,
+        askingOn(from, gave, () => place(from)),
+        read,
+      )
+    : read();
 }
 
 /**

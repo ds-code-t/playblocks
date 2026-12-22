@@ -12,9 +12,10 @@ export { defineConfig } from './config/index.ts';
 export {
   type DataHandle,
   type Flow,
+  type FlowCall,
   type FlowInput,
   type FlowOptions,
-  type FlowParent,
+  type Inputs,
   flow,
   parentMap,
   data,

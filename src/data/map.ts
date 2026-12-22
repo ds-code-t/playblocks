@@ -49,7 +49,7 @@ export class ValueMap {
   /** What it is a map of: the run, a worker, a test, or a step (a group, a line). */
   readonly kind: ScopeKind;
   /** The key it has, the map it sits in under it, and the title of the step that gave it. */
-  readonly under?: { map: ValueMap; key: string; title: string; implicit?: boolean };
+  readonly under?: { map: ValueMap; key: string; title: string };
   /** What names (and paths under them) were marked as when they were saved. */
   readonly marks = new Map<string, MarkSet>();
   readonly #names = new Map<string, { id: string; entries: Entry[] }>();

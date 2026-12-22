@@ -3,7 +3,7 @@
 // A plain save goes to the nearest root around it: the flow or group with a name of its own that it is
 // in, else the test. Groups, loops and `if` blocks with no name hold nothing back. `set`, `insert` and
 // `forget` work where a read finds the value, whichever map that is.
-import { keyedNear, rootOf } from './keyed.ts';
+import { rootOf } from './keyed.ts';
 import { ValueMap } from './map.ts';
 import { parsePath } from './path.ts';
 import { runMap, saveToRun, updateRunMap } from './runstore.ts';
@@ -25,7 +25,7 @@ export function changeValue(from: Scope, path: string, value: unknown, opts: Sav
   const name = String(parsePath(path.trim())[0]);
   const there = holding(name, from);
   if (there) return saveValue(there, path, value, opts);
-  if (!keyedNear(name, from) && runMap().has(name)) return saveToRun(path, value, opts);
+  if (runMap().has(name)) return saveToRun(path, value, opts);
   return savePlain(from, path, value, opts);
 }
 
@@ -33,7 +33,7 @@ export function changeValue(from: Scope, path: string, value: unknown, opts: Sav
 function inStepsMap(from: Scope, path: string): boolean {
   if (!/^[^[\]()`*]+$/.test(path)) return false;
   const [head, ...rest] = parsePath(path).map(String);
-  let at: unknown = holding(head, from)?.map.latest(head)?.value ?? keyedNear(head, from);
+  let at: unknown = holding(head, from)?.map.latest(head)?.value;
   for (const name of rest.slice(0, -1)) at = at instanceof ValueMap ? at.latest(name)?.value : undefined;
   return rest.length > 0 && at instanceof ValueMap;
 }
@@ -59,7 +59,7 @@ export function setValue(
   const dot = lastDot(path);
   const selector = path.slice(0, dot);
   const names = dot < 0 ? [] : read.roots(selector);
-  const here = names.some((n) => holding(n, from) || keyedNear(n, from));
+  const here = names.some((n) => holding(n, from));
   const shared = !here && names.some((n) => runMap().has(n));
   if (dot < 0 || inStepsMap(from, path) || !(here || shared)) {
     changeValue(from, path, value, { ...opts, how: 'overwrite' });
@@ -96,7 +96,7 @@ function lastDot(path: string): number {
 export function forgetValue(from: Scope, path: string): boolean {
   const [head, ...rest] = parsePath(path.trim()).map(String);
   const there = holding(head, from);
-  let map = there?.map ?? keyedNear(head, from)?.under?.map;
+  let map = there?.map;
   if (there) refuseReadonly(there, there.map);
   if (!map) {
     if (rest.length || !runMap().has(head)) return false;

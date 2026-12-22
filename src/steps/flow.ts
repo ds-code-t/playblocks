@@ -2,8 +2,21 @@
 // key), `call` (a service), and the words that end the test, this flow or a named block. Running
 // and ending belong to a test: where a phrase runs in none (a live session), they are refused,
 // naming that, from `testSide`.
-import { catalogEntry, EndSignal, enclosingBlocks, flowNamed, flowNames, runOf } from '../data/index.ts';
+import {
+  catalogEntry,
+  data,
+  EndSignal,
+  enclosingBlocks,
+  type Flow,
+  flowNamed,
+  flowNames,
+  matching,
+  onFlowCall,
+  runOf,
+  step,
+} from '../data/index.ts';
 import { standsFor } from '../lexicon/index.ts';
+import { recordEvent } from '../records/index.ts';
 import { later, PbError, withArticle } from '../registry/index.ts';
 import { currentSettings } from '../settings/index.ts';
 import { resolve } from '../template/index.ts';
@@ -31,13 +44,18 @@ function noFlow(key: string): PbError {
 }
 
 /** A service call by key (calls/ in the data tree, or a .call file), run when used. */
-function callEntry(key: string): (() => Promise<unknown>) | undefined {
+function callEntry(key: string, given: Record<string, unknown> = {}): (() => Promise<unknown>) | undefined {
   const def = resolve(`{{data:calls.${key}}}`) ?? (catalogEntry(key, 'call') ? `call:${key}` : null);
   if (def === null || def === undefined) return undefined;
-  return async () => {
-    const { call } = await later(() => import('../calls/index.ts'));
-    return call(key, {}, { unresolved: currentSettings().unresolved });
-  };
+  return () => calling(key, given);
+}
+
+/** Call a service, by its name or as it is defined, with what it is given. */
+async function calling(what: unknown, given: Record<string, unknown>): Promise<unknown> {
+  const { call } = await later(() => import('../calls/index.ts'));
+  // What an element holds is sent, never the element.
+  const params = Object.fromEntries(Object.entries(given).map(([n, v]) => [n, standsFor(v)]));
+  return call(what as Parameters<typeof call>[0], params, { unresolved: currentSettings().unresolved });
 }
 
 /**
@@ -45,7 +63,11 @@ function callEntry(key: string): (() => Promise<unknown>) | undefined {
  * call, or any value with that key; a part after a dot is read from what it gives
  * (`{{run:checkout.total}}`). A name nothing has stops the step here, before anything starts.
  */
-async function keyed(ref: string, side: TestSide): Promise<() => Promise<unknown>> {
+async function keyed(
+  ref: string,
+  side: TestSide,
+  given: Record<string, unknown> = {},
+): Promise<() => Promise<unknown>> {
   const [head, ...rest] = ref.split('.');
   const pick = (v: unknown) =>
     rest.length ? resolve(`{{__k.${rest.join('.')}}}`, { values: { __k: v } }) : v;
@@ -54,7 +76,7 @@ async function keyed(ref: string, side: TestSide): Promise<() => Promise<unknown
   if (c) return async () => pick(await c());
   const fin = runOf(head);
   if (fin) return async () => pick('$RETURN' in fin && !rest.length ? fin.$RETURN : fin);
-  const call = callEntry(head);
+  const call = callEntry(head, given);
   if (call) return async () => pick(await call());
   const v = resolve(`{{key:${ref}}}`);
   if (v === null)
@@ -71,58 +93,92 @@ export async function runKeyed(ref: string, side: TestSide): Promise<unknown> {
   return (await keyed(ref, side))();
 }
 
-/** Start a run in the background, or run it now and give back what it gives. */
-function now(a: StepAction, key: string, go: () => Promise<unknown>): Promise<unknown> | undefined {
-  if (!a.background) return go();
-  // Started and left; its record is live ({{Name.$status}}).
-  inBackground(key, go);
-  return undefined;
+/** What a step passes to what it runs: a whole map of named values, and inputs set by their names. */
+interface Passed {
+  map: Record<string, unknown>;
+  named: Record<string, unknown>;
+}
+
+async function passedBy(a: StepAction, k: DoKit, key: string): Promise<Passed> {
+  // A kept date or element is one value, and no map.
+  const map = a.input !== undefined ? standsFor(k.value(a.input)) : {};
+  if (map === null || typeof map !== 'object' || Array.isArray(map))
+    throw new PbError('E_INPUT', `${a.word} "${key}" passing … needs a map of named values`, {
+      possibleCause: `this may be because what follows \`passing\` is not a map of named values: an input is set by its name (${a.word} "${key}" passing "name" set to "Ada"), or a saved map is passed whole (passing "{{buyer}}")`,
+    });
+  const named: Passed['named'] = {};
+  for (const { name, from } of a.passing ?? []) named[k.text(name)] = await k.handed(from);
+  return { map: map as Record<string, unknown>, named };
+}
+
+/** All that is passed as one map: what a step sets by name goes over the map, and both over the context. */
+const together = ({ map, named }: Passed, around: Record<string, unknown> = {}): Record<string, unknown> => ({
+  ...around,
+  ...map,
+  ...named,
+});
+
+/** What a flow takes of what it is passed: a whole map fills the inputs its names match, and the log says what it left. */
+function givenTo(f: Flow<unknown>, { map, named }: Passed): Record<string, unknown> {
+  const { given, left } = matching(f.inputs, map);
+  const misspelt = left.filter((x) => x.meant !== undefined);
+  for (const { name, meant } of misspelt)
+    recordEvent({
+      type: 'log',
+      level: 'warn',
+      msg: `"${f.flowName}" takes no input "${name}" of the map it is passed (did you mean "${meant}", which is not filled?)`,
+    });
+  const rest = left.filter((x) => x.meant === undefined).map((x) => `"${x.name}"`);
+  if (rest.length)
+    recordEvent({
+      type: 'log',
+      level: 'debug',
+      msg: `"${f.flowName}" takes no input ${rest.join(', ')} of the map it is passed`,
+    });
+  return { ...given, ...named };
+}
+
+/** Refuse values passed to what takes none. */
+function takesNone(a: StepAction, key: string, passed: Passed): void {
+  if (!Object.keys(together(passed)).length) return;
+  throw new PbError('E_INPUT', `${a.word} "${key}": it takes no inputs`, {
+    possibleCause: `this may be because "${key}" is a step or a value of this test, and only a flow, a test and a service call are passed values`,
+  });
 }
 
 /**
- * Run and come back: a flow by name, a test, a named step, anything a path reaches, or what a key
- * names. A flow gets an explicit map of named values; nothing else.
+ * What a run step runs, found: a flow by name, a test, a named step, anything a path reaches, or what a
+ * key names. `tells` marks a run that keeps its own record under the key the step gives it.
  */
-async function run(a: StepAction, k: DoKit): Promise<unknown> {
+async function found(
+  a: StepAction,
+  k: DoKit,
+  key: string,
+  passed: Passed,
+): Promise<{ go: () => Promise<unknown>; tells?: boolean }> {
   const side = testSide(k, a.word, 'a flow or a test');
-  const key = k.text(a.value);
-  if (a.atEnd) {
-    // Resolved now (the values as they are), run when the test ends.
-    const input = a.input !== undefined ? k.value(a.input) : undefined;
-    afterTest(key, async () => {
-      if (a.runs === 'test') {
-        const t = isPathRef(key) ? await pathTarget(key) : testNamed(key);
-        if (t.kind !== 'test') throw notA('test', key, t.kind);
-        return (await runTestByPath(t.file, t.title, (input as Record<string, unknown>) ?? {})).saved;
-      }
-      if (!flowNamed(key)) await loadFlows();
-      const f = flowNamed(key);
-      if (f) return f(input as Record<string, unknown> | undefined);
-      if (a.runs === 'flow') throw noFlow(key);
-      const named = side.named(key);
-      if (named) return named();
-      throw new PbError('E_NOT_FOUND', `nothing to run called "${key}"`);
-    });
-    return;
-  }
-  // A kept date or element is one value, and no map.
-  let input = a.input !== undefined ? standsFor(k.value(a.input)) : undefined;
-  if (input !== undefined && (input === null || typeof input !== 'object' || Array.isArray(input)))
-    throw new PbError('E_INPUT', `run "${key}" passing … needs a map of named values`, {
-      possibleCause: `this may be because what follows \`passing\` is not a map of named values (run "${key}" passing {{({"name": "Ada"})}}, or a saved map: run "${key}" passing {{buyer}})`,
-    });
-  // "passing the current context": the values of the step this sentence is nested in, under the
-  // call's own map.
-  if (a.passParent) input = { ...side.parent(), ...((input as Record<string, unknown>) ?? {}) };
-  const map = input as Record<string, unknown> | undefined;
   const set = a.set !== undefined ? k.text(a.set) : undefined;
-  // The run block's toggles: bring my settings (on by default), run as if nested.
-  const how = {
-    ...(a.callSettings === 'without'
-      ? { bringSettings: false }
-      : a.callSettings === 'nested'
-        ? { asIfNested: true }
-        : {}),
+  const aFlow = (f: Flow<unknown>) => ({
+    go: () =>
+      f(givenTo(f, passed), {
+        as: a.as,
+        set,
+        isolated: a.isolated,
+        ownSettings: a.ownSettings,
+        context: a.passContext,
+      }),
+    tells: true,
+  });
+  const aTest = (t: { file: string; title: string }) => {
+    const values = together(passed, a.passContext ? side.parent() : {});
+    return {
+      go: async () => {
+        const { saved } = await runTestByPath(t.file, t.title, values);
+        // Under a key, what the test saved is read by the key as a flow's saves are.
+        if (a.as !== undefined) for (const [n, v] of Object.entries(saved)) data.step.set(n, v);
+        return saved;
+      },
+    };
   };
   // run test "…": the kind is said, so only a test will do. A path says which file; a written name
   // is the one test of the project with that title.
@@ -130,57 +186,89 @@ async function run(a: StepAction, k: DoKit): Promise<unknown> {
     if (set !== undefined)
       throw new PbError(
         'E_INPUT',
-        `run test "${key}" using the "${set}" Profile: a set of defaults belongs to a flow`,
+        `run test "${key}" using the "${set}" Profile: a named set of values belongs to a flow`,
         {
-          possibleCause: `this may be because \`using the … Profile\` names a flow's set of defaults; a test takes a map of named values (run test "${key}" passing {{buyer}})`,
+          possibleCause: `this may be because \`using the … Profile\` names a flow's set of values; a test is passed its values (run test "${key}" passing "name" set to "Ada")`,
         },
       );
     const t = isPathRef(key) ? await pathTarget(key) : testNamed(key);
     if (t.kind !== 'test') throw notA('test', key, t.kind);
-    return now(a, key, async () => (await runTestByPath(t.file, t.title, map ?? {})).saved);
+    return aTest(t);
   }
   // A path reaches any flow, test or call.
   if (isPathRef(key)) {
     const t = await pathTarget(key);
     // run flow "…": the kind is said, so a test at that path is refused.
     if (a.runs === 'flow' && t.kind === 'test') throw notA('flow', key, t.kind);
-    if (t.kind === 'call') {
-      const { call } = await later(() => import('../calls/index.ts'));
-      return now(a, key, () =>
-        call(t.def as Parameters<typeof call>[0], map ?? {}, { unresolved: currentSettings().unresolved }),
-      );
-    }
-    if (t.kind === 'test')
-      return now(a, key, async () => (await runTestByPath(t.file, t.title, map ?? {})).saved);
-    const f = t.flow;
-    return now(a, key, () => f(map, set, how));
+    if (t.kind === 'call')
+      return { go: () => calling(t.def, together(passed, a.passContext ? side.parent() : {})) };
+    return t.kind === 'test' ? aTest(t) : aFlow(t.flow);
   }
   // A plain name is a flow's name, wherever it is defined.
   if (!flowNamed(key)) await loadFlows();
-  const c = flowNamed(key);
-  if (c) return now(a, key, () => c(map, set, how));
+  const f = flowNamed(key);
+  if (f) return aFlow(f);
   if (a.runs === 'flow') throw noFlow(key);
   if (set !== undefined)
-    throw new PbError('E_NOT_FOUND', `no flow called "${key}" (a set of defaults belongs to a flow)`, {
+    throw new PbError('E_NOT_FOUND', `no flow called "${key}" (a named set of values belongs to a flow)`, {
       candidates: flowNames().slice(0, 20),
     });
   const named = side.named(key);
-  if (named) return now(a, key, named);
+  if (named || !callEntry(key.split('.')[0])) takesNone(a, key, passed);
   // Anything else a key names: a finished step, a service call, a value.
-  return now(a, key, await keyed(key, side));
+  return { go: named ?? (await keyed(key, side, together(passed, a.passContext ? side.parent() : {}))) };
+}
+
+/** Run something under the key its step gives it: what is saved in it is read by the key, with how it went. */
+const underKey = (a: StepAction, key: string, go: () => Promise<unknown>): Promise<unknown> =>
+  a.as === undefined ? go() : step(key, go, { name: a.as });
+
+/**
+ * Run and come back. In the background it is started and left, and its record is live: by its key
+ * ({{upload.$status}}), and to a question about the step by its key, else by the name of what runs.
+ */
+async function run(a: StepAction, k: DoKit): Promise<unknown> {
+  testSide(k, a.word, 'a flow or a test');
+  const key = k.text(a.value);
+  // Read now, the values as they are, whenever it runs.
+  const passed = await passedBy(a, k, key);
+  const go = async (): Promise<() => Promise<unknown>> => {
+    const { go, tells } = await found(a, k, key, passed);
+    return tells ? go : () => underKey(a, key, go);
+  };
+  if (a.atEnd) {
+    afterTest(key, async () => (await go())());
+    return undefined;
+  }
+  const runs = await go();
+  if (!a.background) return runs();
+  inBackground(a.as ?? key, runs, { noKey: a.as === undefined });
+  return undefined;
 }
 for (const w of ['run', 'run test', 'run flow']) defineDoer(w, run);
 
 // A service call by name (calls/ in the data tree), or a call definition given inline.
 defineDoer('call', async (a, k) => {
-  const { call } = await later(() => import('../calls/index.ts'));
   const v = k.value(a.value ?? '');
-  let params = a.input !== undefined ? (k.value(a.input) as Record<string, unknown>) : {};
-  if (a.passParent)
-    params = { ...testSide(k, a.word, 'passing the current context').parent(), ...(params ?? {}) };
-  return call((v && typeof v === 'object' ? v : String(v)) as Parameters<typeof call>[0], params ?? {}, {
-    unresolved: currentSettings().unresolved,
+  const what = v && typeof v === 'object' ? v : String(v);
+  const key = typeof what === 'string' ? what : 'call';
+  const around = a.passContext ? testSide(k, a.word, 'passing the current context').parent() : {};
+  const given = together(await passedBy(a, k, key), around);
+  return underKey(a, key, () => calling(what, given));
+});
+
+// Whether a flow is run in isolation: as its call says, else by the setting where it is called; one that is
+// pinned there holds over the call.
+onFlowCall(({ name, isolated }) => {
+  const s = currentSettings();
+  if (isolated === undefined || isolated === s.isolated) return s.isolated;
+  if (!s.pin.includes('isolated')) return isolated;
+  recordEvent({
+    type: 'log',
+    level: 'warn',
+    msg: `"${name}" runs ${s.isolated ? 'in isolation' : 'without isolation'}: the setting "isolated" is pinned around it`,
   });
+  return s.isolated;
 });
 
 /** An end: the test, this flow or a named block ends, passed, failed or soft-failed. */

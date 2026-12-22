@@ -20,7 +20,7 @@ after(async () => {
 
 const FLOWS = `import { flow, pb } from 'playblocks';
 
-export const signIn = flow('Sign in', async ({ user }) => {
+export const signIn = flow('Sign in', { inputs: { user: { kind: 'text' } } }, async () => {
   await pb('enter "{{user}}" into the "Name" Textbox');
 });
 `;
@@ -55,7 +55,7 @@ test('flow calls open as blocks and save back; a sentence opens as a line of phr
     const b = (window as any).pbWorkspace.getAllBlocks(true).find((x: any) => x.type === 'pb_call');
     return b && [b.getFieldValue('NAME'), b.args_(), b.getFieldValue('L0'), b.getFieldValue('A0')];
   });
-  // A flow takes one map: its keys are read from the flow's source, one pill each.
+  // A flow takes one map: its keys are the inputs the flow's source declares, one pill each.
   assert.deepEqual(call, ['signIn', "{ user: 'ava' }", 'user:', "'ava'"]);
   // Edit the call's arguments like a person, then save.
   await page.evaluate(() => {

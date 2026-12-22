@@ -32,7 +32,7 @@ test('a mode word with a colon holds for the rest of the line', async ({ page })
   await pb('ensure the "saved" Text is visible');
 });
 
-const reserve = flow('Reserve a seat', async ({ left }) => {
+const reserve = flow('Reserve a seat', { inputs: { left: { kind: 'text' } } }, async () => {
   await pb('if "{{left}}" is "0" then fail this flow with "no seat left"');
   return 'reserved';
 });

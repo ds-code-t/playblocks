@@ -3,26 +3,35 @@
 import { expect } from '@playwright/test';
 import { data, flow, inBackground, pb, repeat, resolve, test, waitFor } from 'playblocks';
 
-const slow = flow('Slow job', async ({ ms }) => {
+const slow = flow('Slow job', { inputs: { ms: { kind: 'number', default: 400 } } }, async ({ ms }) => {
   await new Promise((r) => setTimeout(r, Number(ms)));
   data.set('result', 'done');
   return 42;
-}, { defaults: { ms: 400 } });
+});
 
 test('a run in the background: the test moves on; its record is live', async () => {
   void slow;
-  await pb('run "Slow job" in the background');
-  expect(resolve('{{Slow job.$status}}')).toBe('running');
+  await pb('run "Slow job" in the background as "job"');
+  expect(resolve('{{job.$status}}')).toBe('running');
   let polls = 0;
-  await repeat({ while: '{{$string(`Slow job`.$status) = "running"}}', max: 200 }, async () => {
+  await repeat({ while: '{{$string(job.$status) = "running"}}', max: 200 }, async () => {
     polls++;
     await new Promise((r) => setTimeout(r, 20));
   });
   expect(polls).toBeGreaterThan(1);
+  await pb('wait for the "job" Step that is finished');
+  expect(resolve('{{job.$status}}')).toBe('passed');
+  expect(resolve('{{job.$RETURN}}')).toBe(42);
+  expect(resolve('{{job.$runs}}')).toBe(1);
+  expect(resolve('{{job.result}}')).toBe('done');
+});
+
+test('a run in the background with no key is asked about by the name of what runs', async () => {
+  await pb('run "Slow job" passing "ms" set to "50" number in the background');
+  await pb('ensure the "Slow job" Step is running');
   await pb('wait for the "Slow job" Step that is finished');
-  expect(resolve('{{Slow job.$status}}')).toBe('passed');
-  expect(resolve('{{Slow job.$RETURN}}')).toBe(42);
-  expect(resolve('{{Slow job.$runs}}')).toBe(1);
+  await pb('ensure the "Slow job" Step is passed');
+  expect(resolve('{{result}}')).toBe('done');
 });
 
 test('a background failure shows when something waits on it', async () => {

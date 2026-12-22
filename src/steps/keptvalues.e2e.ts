@@ -95,7 +95,7 @@ export default defineConfig({ workers: 1 });
 `;
 const SPEC = `import { flow, pb, profile, test } from 'playblocks';
 const HTML = '<table><tr><td>Ada</td><td>12/10/2026</td></tr><tr><td>Bo</td><td>01/02/2027</td></tr></table>';
-flow('Look', async () => {
+flow('Look', { inputs: { of: { kind: 'data' } } }, async () => {
   await pb('ensure "{{of.row.type}}" is "Row"');
 });
 const open = async (page) => {

@@ -1,4 +1,4 @@
-// A flow's named sets of defaults and its "runs as a test" mark in the Workbench: shown under its head,
+// A flow's named sets of values and its "runs as a test" mark in the Workbench: shown under its head,
 // edited as a table, saved back into the flow's options; the op writes tests/flows.spec.ts.
 import assert from 'node:assert/strict';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -23,17 +23,17 @@ const FLOWS = `import { flow, pb } from 'playblocks';
 
 export const greet = flow(
   'Greet',
-  async ({ who }) => {
+  { inputs: { who: { kind: 'text' } }, sets: { admin: { who: 'Alice' } } },
+  async () => {
     await pb('enter "{{who}}" into the "Name" Textbox');
   },
-  { defaults: { punctuation: '!' }, sets: { admin: { who: 'Alice' } } },
 );
 `;
 
 const run = (page: Page, fn: string) => page.evaluate(`(() => { const ws = window.pbWorkspace; ${fn} })()`);
 const flowBlock = `ws.getAllBlocks(false).find((x) => x.type === 'pb_flow')`;
 
-test("a flow's sets of defaults and its run-as-a-test mark", async (t) => {
+test("a flow's sets of values and its run-as-a-test mark", async (t) => {
   const dir = freshProject(t, { 'package.json': '{ "type": "module" }\n', 'flows/greet.ts': FLOWS });
   mkdirSync(join(dir, 'tests'), { recursive: true });
   writeFileSync(
@@ -61,7 +61,7 @@ test("a flow's sets of defaults and its run-as-a-test mark", async (t) => {
   );
   assert.equal(
     await run(page, `return ${flowBlock}.getFieldValue('EXTRASLABEL');`),
-    '▤ sets of defaults: admin',
+    '▤ sets of values: admin',
   );
 
   // Add a set and mark it to run as a test, then save.
@@ -72,14 +72,14 @@ test("a flow's sets of defaults and its run-as-a-test mark", async (t) => {
   );
   assert.equal(
     await run(page, `return ${flowBlock}.getFieldValue('EXTRASLABEL');`),
-    '▤ sets of defaults: admin, guest · runs as a test',
+    '▤ sets of values: admin, guest · runs as a test',
   );
   await page.click('#save');
   await page.waitForFunction(() => /^Saved/.test(document.querySelector('#status')!.textContent ?? ''));
   const out = readFileSync(join(dir, 'flows/greet.ts'), 'utf8');
   assert.match(
     out,
-    /\{ test: true, defaults: \{ punctuation: '!' \}, sets: \{ admin: \{ who: 'Alice' \}, guest: \{ who: 'Guest' \} \} \}\);/,
+    /flow\('Greet', \{ test: true, inputs: \{ who: \{ kind: 'text' \} \}, sets: \{ admin: \{ who: 'Alice' \}, guest: \{ who: 'Guest' \} \} \}, async \(\) => \{/,
   );
 
   // The op writes the spec file that registers the flows as tests.

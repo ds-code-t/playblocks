@@ -21,7 +21,7 @@ Steers the run: logging, calling, running flows, ending a test, the network, the
 - `advance`: Moves the Clock on by an amount of time. `advance the Clock by 2 minutes`
 - `answer`: Answers the page's calls to an address with a value or a status, or answers a prompt. `answer "/api/orders" with "{{orders}}"`
 - `block requests to`: Makes the page's calls to an address fail. `block requests to "/api/ads"`
-- `call`: Calls a service or a stored function, with an input or the current context. `call the "Create order" Service passing "{{order}}"`
+- `call`: Calls a service or a stored function: what it is passed, and with `as` the key that its response is read by. `call the "Create order" Service passing "item" set to "pen" as "order"`
 - `debug`: Writes a line to the run log at the debug level. `debug "basket: {{basket}}"`
 - `fail`: Ends a named block the step is inside, failed. `fail the "Checkout" Step because "no stock"`
 - `fail the step`: Fails the step with a reason. `fail the step with "no stock"`
@@ -37,7 +37,7 @@ Steers the run: logging, calling, running flows, ending a test, the network, the
 - `pause`: Stops the Clock, optionally at a time. `pause the Clock at '10:00'`
 - `resume`: Lets the Clock run again. `resume the Clock`
 - `return`: Ends a called step and hands back what it names. `return "{{order}}"`
-- `run`: Runs a flow or a test by its name, with an input, a profile or the current context. `run "Checkout" passing "{{order}}"`
+- `run`: Runs a flow or a test by its name: what it is passed, the profile it takes, and with `as` the key that what it saves is read by. `run "Checkout" passing "size" set to "Large" as "checkout"`
 - `run flow`: Runs a flow by its name. `run flow "Checkout"`
 - `run test`: Runs a test by its name. `run test "Checkout"`
 - `soft-fail`: Ends a named block the step is inside, failed softly. `soft-fail the "Checkout" Step because "no stock"`

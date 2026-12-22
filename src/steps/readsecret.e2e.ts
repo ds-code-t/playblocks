@@ -63,7 +63,7 @@ test('numbers', async ({ page }) => {
   await pb('save "' + put('5772', '156.5') + '" kept secret as "due"');
   await pb('save "{{due}} USD" money as "bill"');
   await pb('log "{{bill}}"');
-  const give = flow('Give', { due: '' }, async () => { await pb('return "{{due}}" number'); });
+  const give = flow('Give', { inputs: { due: { kind: 'data' } } }, async () => { await pb('return "{{due}}" number'); });
   await give({ due: data.get('due') });
   await pb('return "{{due}}" number', { name: 'Due' });
   await pb('ensure {{Due}} is 5', soft);

@@ -78,14 +78,10 @@ export function entryNow(map: ValueMap, name: string, value: unknown, writer?: s
   };
 }
 
-/**
- * The entries a value saved under a name joins. One name is one thing: a name that a step's own map has as
- * its key takes no value, but where nobody gave the step that name.
- */
+/** The entries a value saved under a name joins. One name is one thing: a name that is a step's takes no value. */
 export function entriesFor(map: ValueMap, name: string): Entry[] {
   const has = map.latest(name)?.value;
   if (!(has instanceof ValueMap)) return [...(map.entries(name) ?? [])];
-  if (has.under?.implicit) return [];
   throw new PbError(
     'E_INPUT',
     `"${map.address(name)}" is the name of a step (${maskWords(has.under?.title ?? name)}), so no value is saved under it`,
@@ -113,14 +109,13 @@ export class Scope {
   /** What is saved here. */
   readonly map: ValueMap;
   /**
-   * Where settings, hooks and triggers come from when that is not the parent:
-   * a flow run with "bring my settings" (on by default) takes its caller's, while its values stay
-   * sealed (its parent is the master block, not the caller).
+   * Where settings, hooks and triggers come from when that is not the parent: a flow takes its caller's,
+   * the groups it is called in included, whose values it does not see.
    */
   settingsParent?: Scope;
   /**
-   * Where a sealed flow runs: its values hang from the master block, not from its caller, yet a save
-   * `to the test` made inside it reaches the test (`find('test')`), and its own map is an entry of its caller's.
+   * The root a flow in isolation runs in: it reads nothing of it, yet a save `to the test` made inside it
+   * reaches the test (`find('test')`), and its key is one of that root's.
    */
   runsIn?: Scope;
   /** Whether a plain save made inside it stays here: the run, a worker, a test, and a flow or a group with a key. */
@@ -189,7 +184,7 @@ export class Scope {
     return new Scope(kind, name, this, map);
   }
 
-  /** The nearest scope of a kind around this one; inside a sealed flow, the test is the one it runs in. */
+  /** The nearest scope of a kind around this one; inside a flow in isolation, the test is the one it runs in. */
   find(kind: ScopeKind): Scope | undefined {
     for (let s: Scope | undefined = this; s; s = s.runsIn ?? s.parent) if (s.kind === kind) return s;
     return undefined;

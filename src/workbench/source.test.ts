@@ -12,7 +12,7 @@ export async function signIn(page, user, password = 'x') {
   await pb('enter "{{user}}" into the "Name" Textbox');
 }
 
-export const checkout = flow('Check out', async ({ cart, coupon, parent }) => {});
+export const checkout = flow('Check out', { inputs: { cart: { kind: 'data', help: 'What is bought.' }, coupon: { kind: 'text', default: '' } } }, async () => {});
 
 defineFunction('shout', { help: 'Capitals and !', params: [{ name: 'text', kind: 'text' }] }, (text) => text.toUpperCase());
 `;
@@ -27,10 +27,10 @@ test('the source reader finds functions, flows and plain functions without runni
   assert.equal(by.signIn.title, 'Sign in as someone.');
   assert.equal(by.checkout.kind, 'flow');
   assert.equal(by.checkout.title, 'Check out');
-  assert.deepEqual(
-    by.checkout.params.map((p) => p.name),
-    ['cart', 'coupon'],
-  );
+  assert.deepEqual(by.checkout.params, [
+    { name: 'cart', kind: 'data', help: 'What is bought.' },
+    { name: 'coupon', kind: 'text' },
+  ]);
   assert.equal(by.shout.kind, 'function');
   assert.deepEqual(by.shout.params, [{ name: 'text', kind: 'text' }]);
 });

@@ -126,11 +126,10 @@ export function makeFlow(
     throw new PbError('E_INPUT', `${relative(cwd, file)} already exists`, {
       possibleCause: 'a file of that name may already be there from before',
     });
-  const names = inputs.map((i) => i.name);
   const body = withInputs(sentences, inputs)
     .map((s) => `    await pb(${quoteLine(s)});`)
     .join('\n');
-  const defaults = inputs.map((i) => `${i.name}: ${quote(i.value)}`).join(', ');
+  const takes = inputs.map((i) => `      ${i.name}: { kind: 'text', default: ${quote(i.value)} },`);
   const text = [
     `// Made from steps in the Workbench (${new Date().toISOString().slice(0, 10)}). Each value typed is an input,`,
     '// with the value used as its default.',
@@ -138,11 +137,10 @@ export function makeFlow(
     '',
     `export const ${nameFrom(name, 'madeFlow')} = flow(`,
     `  ${quote(name)},`,
-    `  async (${names.length ? `{ ${names.join(', ')} }` : ''}) => {`,
-    ...(names.length ? [`    void [${names.join(', ')}];`] : []),
+    ...(takes.length ? ['  {', '    inputs: {', ...takes, '    },', '  },'] : []),
+    '  async () => {',
     body,
     '  },',
-    ...(defaults ? [`  { defaults: { ${defaults} } },`] : []),
     ');',
     '',
   ].join('\n');

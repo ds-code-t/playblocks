@@ -42,6 +42,8 @@ export interface DoKit {
   came?(v: string): Pick<ReadAs, 'type' | 'original'> | undefined;
   /** Keep a value by the phrase's saving rules: its name, its place, its marks and how it goes in; `read` is what it came as. */
   keep(a: StepAction, v: unknown, read?: Pick<ReadAs, 'type' | 'original'>): void;
+  /** What a phrase that reads a value or a thing gives, as `save` reads what it keeps, with nothing kept. */
+  handed(from: StepAction): Promise<unknown>;
   /** Let a saved value go, by its name. */
   forget(name: string): void;
   /** A line in the run log, at a level. */

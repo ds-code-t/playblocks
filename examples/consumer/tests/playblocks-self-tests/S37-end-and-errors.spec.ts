@@ -2,7 +2,7 @@
 import { expect } from '@playwright/test';
 import { attempt, ensure, flow, log, pb, resolve, test, verify } from 'playblocks';
 
-const pick = flow('Pick a plan', async ({ plan }) => {
+const pick = flow('Pick a plan', { inputs: { plan: { kind: 'free/gold' } } }, async () => {
   await pb('if "{{plan}}" is "free" then leave this flow returning "nothing to pay"');
   await pb('save "card" as "method"');
   return 'pay by card';

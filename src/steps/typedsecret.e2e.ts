@@ -111,7 +111,7 @@ const MARKED = `import { data, flow, inBackground, pb, step, test } from 'playbl
 // Put together here, so the test's own source, which a report quotes, holds none of them.
 const secret = (n) => ['hun', 'ter2-', n].join('');
 const HTML = '<label>Note <input></label><button onclick="prompt(1)">Ask</button>';
-const refuse = flow('Refuse', {}, async () => { throw new Error('card ' + secret('flow') + ' refused'); });
+const refuse = flow('Refuse', async () => { throw new Error('card ' + secret('flow') + ' refused'); });
 test('marked', async ({ page }) => {
   await page.route('https://shop.test/**', (r) => r.fulfill({ contentType: 'text/html', body: HTML }));
   await page.goto('https://shop.test/');

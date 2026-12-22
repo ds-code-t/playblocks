@@ -810,6 +810,13 @@ export const SETTINGS = {
       default: 'warn',
     }),
   },
+  isolated: {
+    about:
+      "Whether a flow runs in isolation: its steps read only what it is passed, never what the test saved, and what they save ends with it unless the run has a key. `in isolation` on the line, and { isolated } in a call from code, say it for one run. The run's values, the project's definitions and its data files are read either way.",
+    example: 'isolated: true',
+    group: 'Masking and values',
+    value: flag({ label: 'Flows read only what they are passed, never what the test saved', default: false }),
+  },
   desktopGuide: {
     about:
       'How the Workbench guides a person on a desktop app: chat window (default: the separate chat window) or overlay (highlights, arrows, labels and question cards drawn over the app in a see-through, always-on-top window that lets clicks through and never takes the focus; best on a still window, since a moving app can leave it lagging, and an app running as administrator may sit above it). An agent may choose per session (guide.mode).',

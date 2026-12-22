@@ -221,9 +221,19 @@ test('a flow has none of its caller\\'s, and hands back its own', async () => {
   });
   await pb('get "outside", then run "Alone", then save it as "back"');
   expect(resolve('{{back}}')).toBe('from the flow');
-  flow('Greet', async ({ name }) => 'Hello ' + name);
+  flow('Greet', { inputs: { name: { kind: 'text' } } }, async ({ name }) => 'Hello ' + name);
   data.set('buyer', { name: 'Ada' });
   await pb('get "{{buyer}}", then run "Greet" passing it, then save it as "said"');
+  expect(resolve('{{said}}')).toBe('Hello Ada');
+  await pb('get "Eve", then run "Greet" passing "name" set to it, then save it as "said"');
+  expect(resolve('{{said}}')).toBe('Hello Eve');
+});
+
+test('an input set to it is the thing the phrase before was on', async ({ page }) => {
+  flow('Press', { inputs: { button: { kind: 'Button' } } }, async () => pb('click {{button}}, then get its label'));
+  await pb('hover over the "Save" Button, then run "Press" passing "button" set to it, then save it as "pressed"');
+  expect(resolve('{{pressed}}')).toBe('Saved');
+  await pb('get the "Name" Textbox, then run "Greet" passing "name" set to it, then save it as "said"');
   expect(resolve('{{said}}')).toBe('Hello Ada');
 });
 
@@ -257,5 +267,5 @@ test('what a value slot names is read in the browser it says, and used where the
 `,
   });
   const s = await runTests(dir, {});
-  assert.deepEqual([s.passed, s.failed], [5, 0], JSON.stringify(s).slice(0, 3000));
+  assert.deepEqual([s.passed, s.failed], [6, 0], JSON.stringify(s).slice(0, 3000));
 });

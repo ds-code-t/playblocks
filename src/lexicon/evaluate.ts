@@ -101,6 +101,8 @@ export interface Adapter<N> {
   value?(v: Value): unknown;
   /** True when a double-quoted text holds a reference, which `value` fills (the lexicon reads none). */
   holdsReference?(text: string): boolean;
+  /** Why a reference finds nothing, where that can be told. */
+  nothing?(ref: string): string | undefined;
   /** What counts as true (`is true`, `is falsy`): the data side's one rule, a condition's too. */
   truth?(v: unknown): boolean;
   /**
@@ -160,10 +162,11 @@ export function thingIsNoValue(type: string): PbError {
 }
 
 /** The refusal where `what` needs a value and the written one finds nothing, naming it as written. */
-export function foundNothing(v: Value, what: string): PbError {
+export function foundNothing(v: Value, what: string, why?: string): PbError {
   const written = v.slot?.written ?? (v.quote === 'template' ? `{{${v.text}}}` : `"${v.text}"`);
   return new PbError('E_TEMPLATE', `${what} needs a value, and ${written} found nothing`, {
-    possibleCause: 'this may be because nothing saved that value before this step, and it has no default',
+    possibleCause:
+      why ?? 'this may be because nothing saved that value before this step, and it has no default',
   });
 }
 
@@ -206,7 +209,7 @@ function plainValue<N>(v: Value, a: Adapter<N>, against?: string): unknown {
       : v.quote === 'template' || (v.quote === 'double' && a.value && a.holdsReference?.(v.text))
         ? a.value?.(v)
         : v.text;
-  if (x === undefined && against !== undefined) throw foundNothing(v, `"${against}"`);
+  if (x === undefined && against !== undefined) throw foundNothing(v, `"${against}"`, a.nothing?.(v.text));
   // A bare number held against money is an amount of whichever currency that is in.
   if (v.held && v.vtype && isBareNumber(x) && partOf(v.vtype, 'unit') && partOf(v.vtype, 'write')) {
     plainOf(x, v.vtype);

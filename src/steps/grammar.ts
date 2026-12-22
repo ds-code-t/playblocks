@@ -450,18 +450,23 @@ export interface StepAction {
    * before it opens (that phrase arms the answer), or one that opens within the step's wait.
    */
   now?: boolean;
-  /** run "key" with "{{order}}": the input passed to the flow. */
+  /** run and call, `as "checkout"`: the key of what is run, which what is saved in it is read by. */
+  as?: string;
+  /** run "Checkout" passing "{{order}}": a whole map of named values. */
   input?: string;
-  /** run "Checkout" with "admin": the flow's named set of defaults. */
-  set?: string;
-  /** call ... passing the current context: the values of the step it is nested in go in too. */
-  passParent?: boolean;
   /**
-   * The run block's toggles: "without my settings" (the
-   * caller's settings, hooks and triggers stay out; they come in by default), "passing the current
-   * context" (everything the calling step can read passes, saved values included).
+   * run "Checkout" passing "size" set to "Large": each input by its name, with the phrase that reads what
+   * it is set to, as `save` reads what it keeps (a value, or the element a thing names).
    */
-  callSettings?: 'without' | 'nested';
+  passing?: { name: string; from: StepAction }[];
+  /** run "Checkout" using the "admin" Profile: the flow's named set of values. */
+  set?: string;
+  /** run and call, `passing the current context`: what the step it is nested in can read goes in too. */
+  passContext?: boolean;
+  /** run "Checkout" in isolation: the flow reads only what it is passed. */
+  isolated?: boolean;
+  /** run "Checkout" with own settings: the caller's settings, hooks and triggers stay out. */
+  ownSettings?: boolean;
   /** The actions of a group (verb `group`), run in order with their own conditions and contexts. */
   group?: StepAction[];
   /** A mode word with a colon (`verify:`, `try as "login":`): how the group's failures go, and its name. */

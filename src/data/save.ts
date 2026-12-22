@@ -14,7 +14,6 @@
 // - secret: the value works as usual and is masked wherever it could leak.
 import { isOf, Kept, type ReadAs, standsFor, typeOf } from '../lexicon/index.ts';
 import { PbError, withArticle } from '../registry/index.ts';
-import { keyedNear } from './keyed.ts';
 import { type Entry, type MarkSet, ValueMap } from './map.ts';
 import { parsePath, type PathPart } from './path.ts';
 import { entriesFor, entryNow, notifySave, refuseReadonly, type Scope, sealed } from './scope.ts';
@@ -130,7 +129,7 @@ function spotOf(scope: Scope, path: string, from: Scope): Spot {
   if (!part.length) return { map: scope.map, name, part, marked: mapsOf(scope) };
   const around = mapsOf(from);
   const has = around.find((m) => m.has(name));
-  let key = has ? has.latest(name)?.value : keyedNear(name, from);
+  let key = has?.latest(name)?.value;
   if (!(key instanceof ValueMap)) {
     const map = has ?? scope.map;
     return { map, name, part, marked: around.slice(Math.max(0, around.indexOf(map))) };

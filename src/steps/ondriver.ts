@@ -32,6 +32,7 @@ import {
 } from './itvalue.ts';
 import {
   askingOn,
+  handedOver,
   lexFound,
   lexMembers,
   lexPhrase,
@@ -127,7 +128,7 @@ interface DriverRunOptions {
 }
 
 /** How a test's phrases read, keep and say values, and what only a test reaches: the same on its page and in an app. */
-export type TestKit = Omit<DoKit, 'surface' | 'mode' | 'timeout' | 'copies' | 'lines'>;
+export type TestKit = Omit<DoKit, 'surface' | 'mode' | 'timeout' | 'copies' | 'lines' | 'handed'>;
 
 /** A host over a bare driver (tests, scripts): snapshots kept in memory, input given straight away. */
 export function driverHost(driver: Driver, cwd = process.cwd(), page?: Page): DriverHost {
@@ -347,6 +348,7 @@ function onDriver(
     // In a test's app the line keeps what its phrases give, but on the lines of a verb's own way.
     gave: () => (opts.kit && !st.gave ? opts.kit.gave() : gaveHere()),
     surface,
+    handed: (from) => handedOver(from, kit.gave(), lexed),
     async lines(lines, it) {
       let last: unknown;
       for (const l of lines) {

@@ -6,16 +6,16 @@ import { pb, resolve, test } from 'playblocks';
 
 test('a contact form filled from flows, then an order viewed', async () => {
   await pb('run "Open the kitchen"');
-  await pb('run "Fill the contact" passing {{({"name": "Ada", "email": "ada@example.com"})}}', { name: 'who' });
+  await pb('run "Fill the contact" passing "name" set to "Ada" and "email" set to "ada@example.com" as "who"');
   expect(resolve('{{who}}')).toBe('Ada');
-  await pb('run "Choose the order" passing {{({"size": "Large"})}}', { name: 'order' });
-  expect(resolve('{{order}}')).toEqual({ size: 'Large', quantity: '1' });
-  await pb('run "Submit the contact" passing {{({"name": "Ada"})}}');
-  await pb('run "View an order" passing {{({"order": "A-2"})}}');
+  await pb('run "Choose the order" passing "size" set to "Large" as "order"');
+  expect(resolve('{{order}}')).toEqual({ size: 'Large', quantity: 1 });
+  await pb('run "Submit the contact" passing "name" set to "Ada"');
+  await pb('run "View an order" passing "order" set to "A-2"');
   await pb('run "Open the details"');
 });
 
 test('one flow made of flows: the whole form at once', async () => {
-  await pb('run "Contact us" passing {{({"name": "Grace", "size": "Small"})}}', { name: 'done' });
-  expect(resolve('{{done}}')).toEqual({ name: 'Grace', size: 'Small', quantity: '1' });
+  await pb('run "Contact us" passing "name" set to "Grace" and "size" set to "Small" as "done"');
+  expect(resolve('{{done}}')).toEqual({ name: 'Grace', size: 'Small', quantity: 1 });
 });

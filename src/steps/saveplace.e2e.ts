@@ -60,11 +60,14 @@ test('a group and a flow with a name keep what is saved in them under it', async
   is('found', true);
   is('id', 'F-1');
   flow('Ship', async () => pb('save "S-1" as "id"'));
-  await pb('run "Ship"');
-  is('Ship.id', 'S-1');
+  await pb('run "Ship" as "sent"');
+  is('sent.id', 'S-1');
   is('id', 'F-1');
-  await pb('run "Ship"', { name: 'Ship' });
-  is('Ship.$runs', 2);
+  await pb('run "Ship"');
+  is('id', 'S-1');
+  is('Ship.id', null);
+  await pb('run "Ship" as "sent"');
+  is('sent.$runs', 2);
   await pb('save "L-1" as "line"', { name: 'saver' }, async () => pb('save "under it" as "below"'));
   is('line', 'L-1');
   is('saver.line', 'L-1');
@@ -192,7 +195,7 @@ test('where a save goes, and what the record says of it', async (t) => {
   for (const line of [
     'order.id to test: O-1',
     'pay.id to test: P-1',
-    'Ship.id to test: S-1',
+    'sent.id to test: S-1',
     'line to test: L-1',
   ])
     assert.ok(named.includes(line), `${line} in ${named.join(', ')}`);

@@ -10,7 +10,7 @@ import { runTests } from '../config/index.ts';
 const SPEC = `import { expect } from '@playwright/test';
 import { test, pb, data, flow, resolve, step } from 'playblocks';
 
-const signIn = flow('Sign in', { kind: 'service', tags: ['auth'] }, async ({ name }) => {
+const signIn = flow('Sign in', { inputs: { name: { kind: 'text' } }, kind: 'service', tags: ['auth'] }, async ({ name }) => {
   await pb('enter "{{name}}" into the "Name" Textbox');
   data.set('signedIn', name);
 });
@@ -31,10 +31,10 @@ test('catalog, layers, history, named steps, run step', async ({ page }) => {
     data.set('local', 1);
   }, { name: 'maker' });
   expect(resolve('{{maker.local}}')).toBe(1);
-  // The run step runs a flow by name with a map of values, then comes back.
-  await pb('run "Sign in" passing "{{users.admin}}"');
+  // The run step runs a flow by name with a map of values, then comes back; its key reads what it saved.
+  await pb('run "Sign in" passing "{{users.admin}}" as "session"');
   await pb('ensure the "Name" Textbox is "Ada"');
-  expect(resolve('{{Sign in.signedIn}}')).toBe('Ada');
+  expect(resolve('{{session.signedIn}}')).toBe('Ada');
   // Named selectors and categories from a selectors file.
   await pb('ensure the @ui.nameBox is visible');
   await pb('click the @ui.nameBox');

@@ -147,10 +147,14 @@ function namedWords(a: StepAction): string {
   return writeNode(stepEngine(), node);
 }
 
-/** What a step acts on, or a check is about, as the grammar read it; `save` with its options holds it beside them. */
+/**
+ * What a step acts on, or a check is about, as the grammar read it; `save` with its options holds it
+ * beside them, and what a run is passed is what its input is set to.
+ */
 function objectRead(a: StepAction): ReadingNode | undefined {
-  const { action, checks } = (a.reading ?? {}) as { action?: Reading; checks?: { subject?: Reading } };
-  const obj = isNode(action) ? actsOn(stepEngine(), action) : checks?.subject;
+  type Read = { action?: Reading; checks?: { subject?: Reading }; value?: Reading };
+  const { action, checks, value } = (a.reading ?? {}) as Read;
+  const obj = isNode(action) ? actsOn(stepEngine(), action) : (checks?.subject ?? value);
   return isNode(obj) ? obj : undefined;
 }
 const isNode = (r: unknown): r is ReadingNode & Record<string, unknown> =>

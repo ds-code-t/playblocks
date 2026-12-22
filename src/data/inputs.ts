@@ -1,0 +1,126 @@
+// What a flow says it takes: each input by its name, the kind of value it is (written as a slot of a line
+// writes one), what it is, and a default where it has one. A call fills them by name; one it does not
+// know, one it leaves out and one of another kind each stop it before its first step.
+import { editDistance, PbError } from '../registry/index.ts';
+
+/** One input. */
+interface InputDef {
+  /** What it takes, written as a slot of a line writes it: `text`, `number`, `Row`, `red/blue`; `data` takes any value. */
+  kind: string;
+  /** What it is. */
+  help?: string;
+  /** What it is where a call does not fill it; without one, a call has to. */
+  default?: unknown;
+}
+
+/** Inputs by their names, in order. */
+export type Inputs = Readonly<Record<string, InputDef>>;
+
+/** Named sets of values for the inputs, one of which a call picks by its name. */
+export type InputSets = Readonly<Record<string, Readonly<Record<string, unknown>>>>;
+
+/** What every flow may be given beside its inputs, for its steps: a page to run in, and a user to act as (where it has no input of that name). */
+export const BESIDE = ['page', 'user'];
+
+/** What reads the value of an input as the kind it says: the steps module's, which knows the kinds. `what` names what is run. */
+type ReadInput = (v: unknown, input: { name: string; kind: string; what: string }) => unknown;
+let readInput: ReadInput = (v) => v;
+export function onInput(read: ReadInput): void {
+  readInput = read;
+}
+
+const written = (names: readonly string[]): string => names.map((n) => JSON.stringify(n)).join(', ');
+
+/** Refuse a declaration that says no kind for an input, or a set that fills what is no input. `what` names it (`flow "Checkout"`). */
+export function checkInputs(what: string, inputs: Inputs, sets: InputSets): void {
+  for (const [name, def] of Object.entries(inputs)) {
+    if (!name.trim() || /[.[\]"{}]/.test(name) || name === 'page')
+      throw new PbError('E_INPUT', `${what}: ${JSON.stringify(name)} is no name of an input`, {
+        possibleCause:
+          name === 'page'
+            ? 'this may be because every flow may be given a page for its steps, which is no input of its own'
+            : 'this may be because an input has a plain name, read as {{name}} in the steps',
+      });
+    if (typeof def?.kind !== 'string' || !def.kind.trim())
+      throw new PbError('E_INPUT', `${what}: its input ${JSON.stringify(name)} says no kind`, {
+        possibleCause: `this may be because each input says what it takes ({ ${name}: { kind: 'text' } }); data takes any value`,
+      });
+  }
+  for (const [set, values] of Object.entries(sets)) {
+    const extra = Object.keys(values).filter((n) => !(n in inputs) && !BESIDE.includes(n));
+    if (extra.length)
+      throw new PbError(
+        'E_INPUT',
+        `${what}: the set "${set}" fills ${written(extra)}, which it does not take`,
+        {
+          candidates: Object.keys(inputs),
+          possibleCause:
+            'this may be because a set fills inputs alone, and this one is not declared among them',
+        },
+      );
+  }
+}
+
+/** The declared input a name was probably meant as: the nearest one that is not filled. */
+const meant = (name: string, inputs: Inputs, filled: Readonly<Record<string, unknown>>): string | undefined =>
+  Object.keys(inputs)
+    .filter((n) => filled[n] === undefined)
+    .map((n) => ({ n, d: editDistance(n.toLowerCase(), name.toLowerCase(), 2) }))
+    .filter((x) => x.d <= 2 && x.d < x.n.length)
+    .sort((a, b) => a.d - b.d)[0]?.n;
+
+/**
+ * What a whole map of named values fills: the inputs its names match. `left` are the names that are no
+ * input, each with the input it was probably meant as.
+ */
+export function matching(
+  inputs: Inputs,
+  map: Readonly<Record<string, unknown>>,
+): { given: Record<string, unknown>; left: { name: string; meant?: string }[] } {
+  const names = Object.keys(map).filter((n) => !n.startsWith('$'));
+  const takes = (n: string): boolean => n in inputs || BESIDE.includes(n);
+  const given = Object.fromEntries(names.filter(takes).map((n) => [n, map[n]]));
+  const left = names.filter((n) => !takes(n)).map((name) => ({ name, meant: meant(name, inputs, given) }));
+  return { given, left };
+}
+
+/**
+ * What is wrong with the names a call gives: one that is no input, or an input it leaves out that has no
+ * default. `what` names what is run (`"Checkout"`). Undefined when they are right.
+ */
+export function wrongNames(
+  what: string,
+  inputs: Inputs,
+  given: Readonly<Record<string, unknown>>,
+): PbError | undefined {
+  const names = Object.keys(inputs);
+  const extra = Object.keys(given).filter((n) => given[n] !== undefined && !(n in inputs));
+  if (extra.length) {
+    const near = meant(extra[0], inputs, given);
+    return new PbError('E_INPUT', `${what} takes no input ${written(extra)}`, {
+      candidates: names,
+      possibleCause: near
+        ? `the name may be misspelt: ${what} takes ${JSON.stringify(near)}, which is not filled`
+        : `this may be because ${names.length ? `it takes ${written(names)} alone` : 'it declares no inputs'} (its flow declares each: inputs: { ${extra[0]}: { kind: 'text' } })`,
+    });
+  }
+  const left = names.find((n) => given[n] === undefined && inputs[n].default === undefined);
+  if (left === undefined) return undefined;
+  return new PbError('E_INPUT', `${what} needs its input ${JSON.stringify(left)} (${inputs[left].kind})`, {
+    possibleCause: `this may be because the call does not fill it, and it has no default (run ${what} passing ${JSON.stringify(left)} set to …)`,
+  });
+}
+
+/** The value of each input: what the call gives it, else its default, read as its kind. */
+export async function filledInputs(
+  what: string,
+  inputs: Inputs,
+  given: Readonly<Record<string, unknown>>,
+): Promise<Record<string, unknown>> {
+  const wrong = wrongNames(what, inputs, given);
+  if (wrong) throw wrong;
+  const out: Record<string, unknown> = {};
+  for (const [name, { kind, default: usual }] of Object.entries(inputs))
+    out[name] = await readInput(given[name] === undefined ? usual : given[name], { name, kind, what });
+  return out;
+}

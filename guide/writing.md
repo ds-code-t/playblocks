@@ -58,7 +58,7 @@ Every word of the shipped grammar, one page for each kind (`agents guide grammar
 - **Comparisons** (`grammar/claimverb`, 7 words): Claims something about what is on its left, as a verb of its own. `ensure the "Basket" Section contains "Red Shoes"`
 - **Adverbs** (`grammar/adverb`, 11 words): Says how something is done or compared. `ensure the "Name" Text loosely equals "ada lovelace"`
 - **Save options** (`grammar/saveoption`, 17 words): Says where a saved value goes and how it is kept. `save the "Token" Text to the run as "token"`
-- **Run options** (`grammar/runoption`, 4 words): Says how a flow or a test is run. `run "Checkout" in the background`
+- **Run options** (`grammar/runoption`, 5 words): Says how a flow or a test is run. `run "Checkout" in the background`
 - **End options** (`grammar/endoption`, 2 words): Says how a step that ends the test or a flow ends it. `pass the test anyway`
 - **Tracking options** (`grammar/trackoption`, 4 words): Says what happened to a tracked value. `track "{{orderId}}" under "order" that was created`
 - **Units** (`grammar/unit`, 6 words): The unit of an amount of time. `wait for 2 seconds`

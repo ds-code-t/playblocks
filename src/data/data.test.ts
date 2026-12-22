@@ -54,23 +54,28 @@ test('a step sees what is saved around it; its own values end with it, and a pla
   });
 });
 
-test('flows are sealed: defaults, an explicit map, and the caller only through parent', async () => {
+test('a flow is given its inputs by name, reads what the test saved, and saves where its caller does', async () => {
   const add = flow(
     'add',
-    async ({ x, step: by, parent }) => {
+    { inputs: { x: { kind: 'number' }, by: { kind: 'number', default: 1 } } },
+    async ({ x, by }) => {
       data.set('tmp', x);
-      // The caller's "base" does not leak in; it is reachable on purpose.
-      assert.equal(data.has('base'), false);
+      // A group of its caller's is not in reach; what the test saved is.
+      assert.equal(data.has('near'), false);
       assert.equal(data.get('x'), x);
-      return (x as number) + (by as number) + (parent.get('base') as number);
+      return (x as number) + (by as number) + data.require<number>('base');
     },
-    { defaults: { step: 1 } },
   );
   await withScope('test', 't', async () => {
     data.set('base', 5);
-    assert.equal(await add({ x: 2 }), 8);
-    assert.equal(await add({ x: 2, step: 10 }), 17);
-    assert.equal(data.has('tmp'), false);
+    await step('a group', async () => {
+      data.step.set('near', 'here');
+      assert.equal(await add({ x: 2 }), 8);
+      assert.equal(await add({ x: 2, by: 10 }), 17);
+      assert.equal(await add({ x: 2, by: undefined }), 8, 'an input given nothing takes its default');
+    });
+    assert.deepEqual(currentScope().map.all('tmp'), [2, 2, 2], 'each run adds to the name in the test');
+    assert.equal(data.has('x'), false, 'an input ends with its run');
     assert.equal(add.flowName, 'add');
     await assert.rejects(() => add(3 as never), /map of named values/);
   });
@@ -83,30 +88,24 @@ test("a flow as the body of a plain step takes Playwright's own object for that 
     skip = () => undefined;
     async attach() {}
   }
-  const greet = flow('greet', async ({ who, parent, ...rest }) => [who, Object.keys(rest)], {
-    defaults: { who: 'Ada' },
-  });
-  assert.deepEqual(await greet(new PlainStep()), ['Ada', []]);
+  const inputs = {
+    who: { kind: 'text', default: 'Ada' },
+    attach: { kind: 'text', default: '' },
+    skip: { kind: 'data', default: false },
+  };
+  const greet = flow('greet', async ({ who, attach, skip }) => [who, attach, skip], { inputs });
+  assert.deepEqual(await greet(new PlainStep()), ['Ada', '', false]);
   // A map with such names in it is a map.
-  assert.deepEqual(await greet({ who: 'Bob', attach: 'a.pdf', skip: true }), ['Bob', ['attach', 'skip']]);
+  assert.deepEqual(await greet({ who: 'Bob', attach: 'a.pdf', skip: true }), ['Bob', 'a.pdf', true]);
 });
 
-test('inside a sealed flow, the test is the one it runs in: a save to the test reaches it', async () => {
-  const note = flow('note', async () => {
-    // The caller's values stay sealed; the test is reached on purpose.
-    assert.equal(data.has('base'), false);
-    currentScope().find('test')!.set('noted', 'yes');
-  });
-  await withScope('test', 't', async () => {
-    data.set('base', 5);
-    await note();
-    assert.equal(data.get('noted'), 'yes');
-  });
-  // Run as if nested, the flow's scope hangs from its caller, so the test is found the plain way.
-  const nested = flow('nested', async () => currentScope().find('test')?.name);
-  await withScope('test', 'u', async () => {
-    assert.equal(await nested({}, undefined, { asIfNested: true }), 'u');
-  });
+test('inside a flow, the test is the one it runs in: a save to the test reaches it, past a key and isolation', async () => {
+  const note = flow('note', async () => currentScope().find('test')!.set('noted', 'yes'));
+  for (const call of [{}, { as: 'kept' }, { isolated: true }, { context: true }])
+    await withScope('test', 't', async () => {
+      await note({}, call);
+      assert.equal(data.get('noted'), 'yes', JSON.stringify(call));
+    });
 });
 
 test('require gives candidates', () => {
@@ -210,13 +209,14 @@ test("a named step's values belong to the test that ran it and end with it", asy
 test('a flow input that still holds unfilled templates fills them when read in the flow', async () => {
   const { resolve } = await import('../template/index.ts');
   await withScope('test', 'holes', async () => {
-    const greet = flow('Greet', async () => {
-      data.set('who', 'Ada'); // filled in the flow
+    const inputs = { line: { kind: 'text' } };
+    const greet = flow('Greet', { inputs }, async () => {
+      data.step.set('who', 'Ada'); // filled in the flow
       return resolve('{{line}}');
     });
     const out = await greet({ line: 'Hi {{who}}' });
     assert.equal(out, 'Hi Ada');
-    const plain = flow('Plain', async () => resolve('{{line}}'));
+    const plain = flow('Plain', { inputs }, async () => resolve('{{line}}'));
     // What nothing fills stays as it is written.
     assert.equal(await plain({ line: 'Hi {{who}}' }), 'Hi {{who}}');
   });

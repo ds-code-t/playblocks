@@ -10,7 +10,7 @@ import { checkItReach } from './itreach.ts';
 import { catalogEntry, pathHead } from '../data/index.ts';
 import { parseSentence, type StepAction } from './grammar.ts';
 import { allActions } from './bind.ts';
-import { stepEngine } from './core.ts';
+import { carriesTag, stepEngine } from './core.ts';
 
 /** The check of a count, as the grammar reads it: its subject is the members it counts. */
 const COUNT_CHECK = `ensure the Rows' count is at least 1`;
@@ -339,9 +339,13 @@ defineHint({
     if (s.error) return undefined;
     const saved = new Set<string>();
     const checked = new Set<string>();
+    const noKey = new Set<string>();
     for (const [k, st] of steps.entries()) {
       for (const a of st.actions) {
         if (k < i && a.saveAs) saved.add(pathHead(a.saveAs));
+        if (k < i && a.as) saved.add(a.as);
+        // What a flow saves without a key is read as any other value: only its own name is known to be none.
+        if (k < i && !a.as && carriesTag('verb', a.word, 'keyed') && a.value) noKey.add(a.value);
       }
       for (const text of valueChecked(st.actions))
         for (const r of references(text)) checked.add(pathHead(r.raw));
@@ -357,13 +361,20 @@ defineHint({
       const head = /^[A-Za-z_][\w -]*(?=[.[]|$)/.exec(r.raw)?.[0].trim();
       if (!head || unread.has(r.raw)) continue;
       if (saved.has(head) || checked.has(head) || unknown.includes(head)) continue;
-      if (['it', 'true', 'false', 'null', 'parent'].includes(head)) continue;
-      if (catalogEntry(head) || catalogEntry(head, 'call') || catalogEntry(head, 'flow')) continue;
+      if (['it', 'true', 'false', 'null'].includes(head)) continue;
+      if (catalogEntry(head) || catalogEntry(head, 'call')) continue;
+      if (noKey.size && !noKey.has(head)) continue;
       unknown.push(head);
     }
     // Only names this list could have saved: a list that saves nothing may read values saved by
     // its caller or an earlier test, so it gets no hint.
-    if (!unknown.length || !steps.some((st) => st.actions.some((a) => a.saveAs))) return undefined;
+    if (!unknown.length) return undefined;
+    const ran = unknown.find((u) => noKey.has(u));
+    if (ran)
+      return {
+        message: `{{${ran}}} is the name of what ran, and it ran with no key: as "…" on its run gives it one, which what it saves is read by`,
+      };
+    if (!steps.some((st) => st.actions.some((a) => a.saveAs))) return undefined;
     return {
       message: `${unknown.map((u) => `{{${u}}}`).join(', ')} ${unknown.length > 1 ? 'are' : 'is'} not saved before this step and not checked: a typo reads as nothing`,
     };

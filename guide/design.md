@@ -2,7 +2,7 @@
 
 - One idea per test, named for what it proves ("a guest can pay by card"), not for the steps.
 - Sentences describe what a person sees and does. Prefer `the "Pay" Button` to CSS; if an element has no good name, give the app a label or add a category (`categories_set`) rather than a brittle selector.
-- Reuse through flows, not copy-paste: a flow per business step ("Log in", "Checkout"), with defaults and named sets (`admin`, `guest`). Keep flows small enough that a failure names the part that broke.
+- Reuse through flows, not copy-paste: a flow per business step ("Log in", "Checkout"), with declared inputs, defaults and named sets (`admin`, `guest`). Keep flows small enough that a failure names the part that broke.
 - Data lives in `data/` files (users, orders, expected values), referenced by key, not inline in sentences. Tables drive repeated cases (`eachRow`, `for every Data Row in {{orders}}:`).
 - Every test starts clean: no saved login or state from another test unless it asks by name (`reuse: 'run'`).
 - Save values on purpose and name them for what they are (`orderId`, not `x`); read them with `{{...}}`.

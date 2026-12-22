@@ -25,6 +25,7 @@ export { type RepeatOptions, repeat } from './repeat.ts';
 export { keyOf } from './keys.ts';
 export { parked } from './parked.ts';
 export { fileDefines, flowFiles, flowTests, flowTestsFile } from './flows.ts';
+export { type FlowDeclared, runProblems } from './runcheck.ts';
 export { checkPage, frozenStore, keptFrame, maskedFile, toldPage } from './frames.ts';
 export { giveText, wentTo, windowHolds } from './given.ts';
 export { readAxTree, writtenAxTree } from './axtree.ts';

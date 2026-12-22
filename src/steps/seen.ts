@@ -442,8 +442,8 @@ const OF_THE_LINE = new Set(['description', 'count']);
 
 /**
  * What an element holds, as it is kept under a name: its value as it is now, and its text and each member
- * of its type by name, read off this frame when they are asked for. One that nothing tells (the value of
- * a picture with no words, the label of what has none) is nothing.
+ * of its type by name, read off this frame when they are asked for, as is whether it is of a type. One that
+ * nothing tells (the value of a picture with no words, the label of what has none) is nothing.
  */
 export function elementHeld(snap: Snapshot, n: SNode, type?: string): ElementHeld {
   const { ref } = n;
@@ -463,7 +463,8 @@ export function elementHeld(snap: Snapshot, n: SNode, type?: string): ElementHel
         return def.kind && v !== undefined && !Array.isArray(v) ? convert(v, def.kind) : v;
       });
   }
-  return { ...(orNothing(() => valueHeld(snap, n, type)) ?? { value: undefined }), parts };
+  const is = (of: string) => !!read((s, x) => allOf(s, of).some((m) => m.ref === x.ref));
+  return { ...(orNothing(() => valueHeld(snap, n, type)) ?? { value: undefined }), parts, is };
 }
 
 /** The attributes of an element's markup by name; those PlayBlocks writes in a frame are none of its own. */

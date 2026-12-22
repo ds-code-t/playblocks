@@ -31,12 +31,15 @@ test('a flow: inputs with defaults; a test: the values as a table; a call: query
   assert.equal(f.file, 'flows/order-a-shirt.ts');
   assert.equal(f.run, 'run "Order a shirt"');
   const flow = readFileSync(join(dir, f.file), 'utf8');
-  assert.match(flow, /flow\(\n {2}'Order a shirt',\n {2}async \(\{ fullName, size \}\) => \{/);
+  assert.match(flow, /\n {2}async \(\) => \{/);
   assert.match(
     flow,
     /await pb\('enter "\{\{fullName\}\}" into the "Full name" Textbox, then select "\{\{size\}\}" from the "Size" Dropdown'\);/,
   );
-  assert.match(flow, /\{ defaults: \{ fullName: 'Ada', size: 'Medium' \} \}/);
+  assert.match(
+    flow,
+    /flow\(\n {2}'Order a shirt',\n {2}\{\n {4}inputs: \{\n {6}fullName: \{ kind: 'text', default: 'Ada' \},\n {6}size: \{ kind: 'text', default: 'Medium' \},\n {4}\},\n {2}\},/,
+  );
   const t = makeTest(dir, 'Order a shirt', STEPS, v.slice(0, 1));
   const spec = readFileSync(join(dir, t.file), 'utf8');
   assert.match(

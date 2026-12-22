@@ -17,7 +17,6 @@ import {
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import {
-  flowParent,
   useTable,
   currentTestInfo as info,
   parentMap,
@@ -28,6 +27,7 @@ import {
   gather,
   link,
   mapNamed,
+  matching,
   tell,
   tellRun,
   type Saved,
@@ -79,7 +79,6 @@ import { editDistance, highest, later, type Level, mayRun, PbError, reaches } fr
 import { APP_NEEDS, browserNeeds } from './levels.ts';
 import {
   addSecret,
-  registerSource,
   resolve,
   resolveDeep,
   runQuery,
@@ -280,6 +279,7 @@ import { local as localPath } from '../paths/index.ts';
 import { contextsOf } from './contexts.ts';
 import {
   askingOn,
+  handedOver,
   lexFound,
   lexMembers,
   lexPhrase,
@@ -417,30 +417,13 @@ export function usePage(page: Page, testInfo: TestInfo | undefined = info()): vo
 
 let defaultPage: Page | undefined;
 
-// Inside a flow, the caller is reachable only on purpose: {{parent: key}}.
-registerSource(
-  'parent',
-  {
-    about: 'Inside a flow: a value of the test or flow that called it, read only on purpose.',
-    example: '{{parent: orderId}}',
-  },
-  (key) => {
-    const p = flowParent();
-    if (!p)
-      throw new PbError('E_STATE', `{{parent: ${key}}} is only for steps inside a flow`, {
-        possibleCause:
-          'this may be because the step runs outside any flow, so there is no parent to read (inside flow("Name", ...) there is one)',
-      });
-    return p.get(key);
-  },
-);
 // What a step does with the steps in it goes on where they are, and moves nobody beside it.
 useStepRunner((fn) => ownStrand(info(), fn));
 // A flow given a user on purpose acts as that user (otherwise the test's user), and one given a page is in it.
-onFlowStart(async (input, scope, opts) => {
-  refuseClosed(input.page as Page | undefined);
-  if (input.page) beginAt(info(), pagePlace(info(), input.page as Page));
-  if (typeof input.user === 'string' && input.user) setActor(info(), keyOf(input.user), scope);
+onFlowStart(async ({ page, user }, scope, opts) => {
+  refuseClosed(page as Page | undefined);
+  if (page) beginAt(info(), pagePlace(info(), page as Page));
+  if (typeof user === 'string' && user) setActor(info(), keyOf(user), scope);
   if (opts.profile) await startProfile(scope, opts.profile as string | SettingsPatch);
 });
 
@@ -3746,12 +3729,12 @@ async function onPage(a: StepAction, ctx: RunCtx): Promise<unknown> {
       // Logging in is ordinary steps: the app's login sentences, run with the
       // current user's information ({{user.credentials.user}}) and the app's ({{app.url}}).
       const name = writtenText(a, a.value);
-      // An app folder's own "log in" flow: its steps, with the app's values.
+      // An app folder's own "log in" flow: its steps, with those of the app's values it takes.
       const own = a.place ? appFlow(name, 'log in') : undefined;
       if (own) {
         const v = appValues(name);
         if (typeof v.url === 'string' && page) await page.goto(String(resolve(v.url)));
-        await own({ ...v });
+        await own(matching(own.inputs, v).given);
         await noteAppVersion(name, v, page, ctx.ti);
         return;
       }
@@ -3959,6 +3942,13 @@ function kitOf(ctx: RunCtx): DoKit {
     mode: ctx.mode,
     timeout: ctx.timeout ?? currentSettings().waitTime ?? 5000,
     lines: (lines, it) => linesOn(lines, it, ctx),
+    handed: (from) =>
+      handedOver(
+        from,
+        gaveHere(ctx),
+        (a) => lexOn(a, ctx),
+        (a) => preResolve({ ...a }, ctx),
+      ),
   };
 }
 
@@ -4422,6 +4412,15 @@ async function lineStep(
   // Known before the line runs: Playwright's own reports, and the watch, show it without its secrets.
   maskLine(sentence, plan);
   const told = maskText(sentence);
+  const runs = allActions(plan.actions).filter((a) => carriesTag('verb', a.word, 'keyed'));
+  if (opts.name && runs.length) {
+    const { name } = opts;
+    return step(told, () => {
+      throw new PbError('E_INPUT', `a line that runs something takes its key in its words, not as { name }`, {
+        possibleCause: `this may be because what it runs keeps what it saves under the key the line gives: … as "${name}"`,
+      });
+    });
+  }
   // A given line runs nothing; the next ordinary step takes the waiting ones.
   if (plan.actions.length === 1 && plan.actions[0].define) return addFused(plan.actions[0], sentence);
   // A whenever line runs nothing by itself either: it puts its trigger where it is watched.
@@ -4468,12 +4467,13 @@ async function lineStep(
     await maybePause(sentence, ti, ctx.page, asked === 'pause');
   }
   if (opts.reuse === 'run') {
-    if (!opts.name)
+    const name = opts.name ?? runs[0]?.as;
+    if (!name)
       throw new PbError('E_INPUT', 'reuse needs a named step', {
         possibleCause:
-          "this may be because the step has no name, and only a named step can be reused (pb(sentence, { name: 'logIn', reuse: 'run' }))",
+          'this may be because the step has no name, and only a named step can be reused (pb(sentence, { name: \'logIn\', reuse: \'run\' }), or run "Log in" as "logIn")',
       });
-    return reuseStep(sentence, opts, ctx);
+    return reuseStep(sentence, name, opts, ctx);
   }
   const saved: Saved[] = [];
   // What is told of a named step is live: running now, and how many times it has run.
@@ -4483,14 +4483,13 @@ async function lineStep(
       throw e;
     }),
   );
-  const runs = own.map((map) => Number(map.read('$runs') ?? 0) + 1);
-  for (const [i, map] of own.entries()) tell(map, { $status: 'running', $runs: runs[i] });
+  const counts = own.map((map) => Number(map.read('$runs') ?? 0) + 1);
+  for (const [i, map] of own.entries()) tell(map, { $status: 'running', $runs: counts[i] });
   /** Tell of the step in the maps it has, where what it saved is read by its name and its ID ({{createOrder.id}}). */
   const record = (facts: Record<string, unknown>): void => {
     for (const [i, map] of own.entries()) {
       link(map, saved);
-      // A flow of the same name tells of itself there too: the two are one run.
-      tell(map, { ...facts, $runs: runs[i] }, true);
+      tell(map, { ...facts, $runs: counts[i] }, true);
     }
   };
   // The steps nested under it are a group of their own, each time they run: with a name, its map is theirs.
@@ -4762,8 +4761,7 @@ interface KeptStep {
  * optional check passes. Workers take turns through a lock; the reporter deletes kept results when
  * a run starts, so nothing carries to the next run.
  */
-async function reuseStep(sentence: string, opts: PbOptions, ctx: RunCtx): Promise<unknown> {
-  const name = opts.name!;
+async function reuseStep(sentence: string, name: string, opts: PbOptions, ctx: RunCtx): Promise<unknown> {
   const file = reuseFile(name);
   return withLock(file, async () => {
     if (existsSync(file)) {
@@ -4791,8 +4789,11 @@ async function reuseStep(sentence: string, opts: PbOptions, ctx: RunCtx): Promis
       tags: opts.tags,
     });
     const own = mapNamed(name, sentence);
-    link(own, saved);
-    tell(own, { $status: 'passed', $passed: true, $runs: Number(own.read('$runs') ?? 0) + 1 }, true);
+    // What a flow's run under the key told of itself stands.
+    if (opts.name) {
+      link(own, saved);
+      tell(own, { $status: 'passed', $passed: true, $runs: Number(own.read('$runs') ?? 0) + 1 }, true);
+    }
     const s = focusedBrowser(ctx.ti);
     const state = s ? await s.context.storageState() : undefined;
     mkdirSync(join(file, '..'), { recursive: true });

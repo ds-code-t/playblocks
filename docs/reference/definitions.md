@@ -85,7 +85,7 @@ A desktop program by name, with where it is on each system.
 | `textedit` | darwin TextEdit | `open the "textedit" App` |
 | `wordpad` | win32 write.exe | `open the "wordpad" App` |
 
-## Word tags (51)
+## Word tags (52)
 
 A word tag: what the words carrying it have in common, and whether the step menus offer them.
 
@@ -110,6 +110,7 @@ A word tag: what the words carrying it have in common, and whether the step menu
 | `identity` | Says that two values are the same. | `npx playblocks grammar.tags` |
 | `inclusion` | Says that one thing holds another, or belongs to it. | `npx playblocks grammar.tags` |
 | `input` | Gives the page input as a person does: the mouse, the keyboard, the address bar. | `npx playblocks grammar.tags` |
+| `keyed` | What it runs is given a key with `as`: what is saved in it is read by the key ({{checkout.total}}), with how it went ({{checkout.$status}}). | `npx playblocks grammar.tags` |
 | `momentary` | Told by how the page stands at the moment (what has the focus, what is chosen now), not by what the element is: an element picked or recorded is never named by it. | `npx playblocks grammar.tags` |
 | `mouse` | Moves the mouse to what it acts on, along a path a step may name. | `npx playblocks grammar.tags` |
 | `operates` | Works the thing it acts on as a person does: presses it, types into it, chooses or sets what it holds. A thing a person cannot work (an inert one) refuses it. | `npx playblocks grammar.tags` |
@@ -260,7 +261,7 @@ A function a template may call, as $name(...), beside JSONata's own.
 | `$xmlToData` | XML text as data ("@name" attributes, "#text" text, repeated elements as lists). | `$xmlToData(text)` |
 | `$yamlToData` | YAML text as data. | `$yamlToData(text)` |
 
-## Sources (8)
+## Sources (7)
 
 Where a template reads a value from by a prefix: {{env: HOME}}.
 
@@ -270,7 +271,6 @@ Where a template reads a value from by a prefix: {{env: HOME}}.
 | `env:` | An environment variable of the run. | `{{env: HOME}}` |
 | `file:` | A file by its path from the data root, read strictly; a path after # reaches into it. | `{{file: apps/crm.yaml#prod.url}}` |
 | `key:` | A key a file declares for itself with $key, found anywhere in the project. | `{{key: createOrder}}` |
-| `parent:` | Inside a flow: a value of the test or flow that called it, read only on purpose. | `{{parent: orderId}}` |
 | `secret:` | A secret by name, from a secret provider or the environment; masked in logs and records. | `{{secret: apiToken}}` |
 | `settings:` | A setting in force where the line stands, nearest block first; a part by its path (visibility.opacity). A setting nothing sets has no value: $default gives one. | `{{settings: waitTime}}` |
 | `suite:` | In an ordered suite, the suite map: each test with its status, and the counts. | `{{suite: tests.Login.status}}` |

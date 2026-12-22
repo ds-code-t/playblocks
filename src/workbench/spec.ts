@@ -107,9 +107,9 @@ export type Block =
       params: string;
       box?: boolean;
       exported?: boolean;
-      /** The options object after the function ({ defaults, sets, test }), kept as written. */
+      /** Its options ({ inputs, sets, test }), kept as written. */
       opts?: string;
-      /** Named sets of defaults: { admin: { who: 'Alice' } }. */
+      /** Named sets of values for its inputs: { admin: { who: 'Alice' } }. */
       sets?: Record<string, Record<string, unknown>>;
       /** Also runs as a top-level test (flowTests()). */
       asTest?: boolean;
@@ -482,9 +482,7 @@ const RE = {
   describe: new RegExp(
     String.raw`^test\.describe((?:\.(?:${choicesOf('describe', 'mod').join('|')}))?)\(\s*${STR}\s*,\s*(?:async\s*)?\(\s*\)\s*=>\s*\{`,
   ),
-  flow: new RegExp(
-    String.raw`^(export\s+)?const\s+(\w+)\s*=\s*flow\(\s*${STR}\s*,\s*async\s*\(([^)]*)\)\s*=>\s*\{`,
-  ),
+  flow: new RegExp(String.raw`^(export\s+)?const\s+(\w+)\s*=\s*flow\(\s*${STR}\s*,\s*`),
   closeCall: /^\}\s*(?:,\s*\{\s*(box\s*:\s*true)?\s*,?\s*(skip\s*:\s*true)?\s*\}\s*)?\)\s*;?\s*$/,
   log: new RegExp(
     String.raw`^(?:(?:const|let)\s+(\w+)\s*=\s*)?await\s+(${['log', ...LOG_HELPERS].join('|')})\(\s*${STR}\s*,\s*async\s*\(\s*\)\s*=>\s*\{`,
@@ -665,6 +663,25 @@ function toLiteral(v: unknown): string {
 }
 
 /** The properties of an object literal written in code: key -> [value start, value end, property start, end]. */
+/** The head of a flow's definition, up to the brace its steps open with; undefined where a statement is none. */
+function flowHead(
+  code: string,
+): { 0: string; exported: boolean; name: string; title: string; opts?: string; params: string } | undefined {
+  const m = RE.flow.exec(code);
+  if (!m) return undefined;
+  let at = m[0].length;
+  let opts: string | undefined;
+  if (code[at] === '{') {
+    const end = matchBracket(code, at) + 1;
+    opts = code.slice(at, end);
+    at = end + (/^\s*,\s*/.exec(code.slice(end))?.[0].length ?? 0);
+  }
+  const fn = /^async\s*\(([^)]*)\)\s*=>\s*\{/.exec(code.slice(at));
+  if (!fn) return undefined;
+  const head = code.slice(0, at + fn[0].length);
+  return { 0: head, exported: !!m[1], name: m[2], title: m[3], ...(opts ? { opts } : {}), params: fn[1] };
+}
+
 function objectProps(
   text: string,
 ): Map<string, { value: Lit; vs: number; ve: number; ps: number; pe: number }> | undefined {
@@ -976,7 +993,7 @@ function splitTopLevel(src: string): string[] {
 function parseStatement(stmt: string): Block {
   const { code } = lead(stmt);
   let m: RegExpExecArray | null;
-  const tryBody = (head: RegExpExecArray, closeRe: RegExp) => {
+  const tryBody = (head: { 0: string }, closeRe: RegExp) => {
     const open = head[0].length - 1;
     const { head: h, inner, afterBrace } = bodyParts(code, open);
     const cm = closeRe.exec(afterBrace);
@@ -1148,14 +1165,16 @@ function parseStatement(stmt: string): Block {
         );
       }
     }
-    if ((m = RE.flow.exec(code))) {
-      // }, { box, defaults, sets, test }) after the function: kept as written, read for the block.
-      const p = tryBody(m, /^\}\s*(?:,\s*(\{[\s\S]*\}))?\s*,?\s*\)\s*;?\s*$/);
-      const props = p?.cm[1] ? objectProps(p.cm[1]) : undefined;
+    const flow = flowHead(code);
+    if (flow) {
+      // Its options, before its steps or after them: kept as written, read for the block.
+      const p = tryBody(flow, /^\}\s*(?:,\s*(\{[\s\S]*\}))?\s*,?\s*\)\s*;?\s*$/);
+      const opts = flow.opts ?? p?.cm[1];
+      const props = opts ? objectProps(opts) : undefined;
       let sets: Record<string, Record<string, unknown>> | undefined;
       let asTest = false;
       let box = false;
-      let ok = !!p && (!p.cm[1] || !!props);
+      let ok = !!p && (!opts || !!props) && !(flow.opts && p.cm[1]);
       try {
         if (props?.get('sets')) sets = fromLiteral(props.get('sets')!.value) as typeof sets;
         if (props?.get('test')) asTest = fromLiteral(props.get('test')!.value) === true;
@@ -1167,12 +1186,12 @@ function parseStatement(stmt: string): Block {
         return container(
           {
             kind: 'flow',
-            name: m[2],
-            title: unquote(m[3]),
-            params: m[4].trim(),
-            ...(m[1] ? { exported: true } : {}),
+            name: flow.name,
+            title: unquote(flow.title),
+            params: flow.params.trim(),
+            ...(flow.exported ? { exported: true } : {}),
             ...(box ? { box: true } : {}),
-            ...(p.cm[1] ? { opts: p.cm[1] } : {}),
+            ...(opts ? { opts } : {}),
             ...(sets ? { sets } : {}),
             ...(asTest ? { asTest: true } : {}),
             body: p.body,
@@ -1627,9 +1646,6 @@ function emitBlock(b: Block, depth: number): string {
       return `${head}${inner}${tail}${keepFrame ? c.close : '});'}`;
     }
     case 'flow': {
-      const head = keepFrame
-        ? c.head
-        : `${nl}${b.exported ? 'export ' : ''}const ${b.name} = flow(${quote(b.title)}, async (${b.params}) => {`;
       // Options as written, with the parts the block edits (box, sets, test) brought up to date.
       let opts = b.opts;
       const was = (key: string) => {
@@ -1644,7 +1660,11 @@ function emitBlock(b: Block, depth: number): string {
       if (JSON.stringify(was('sets') ?? null) !== JSON.stringify(b.sets ?? null))
         opts = withProp(opts, 'sets', b.sets && Object.keys(b.sets).length ? toLiteral(b.sets) : undefined);
       if (!!was('test') !== !!b.asTest) opts = withProp(opts, 'test', b.asTest ? 'true' : undefined);
-      return `${head}${inner}${tail}${keepFrame ? c.close : `}${opts ? `, ${opts}` : ''});`}`;
+      // What it takes stands before its steps.
+      const head = keepFrame
+        ? c.head
+        : `${nl}${b.exported ? 'export ' : ''}const ${b.name} = flow(${quote(b.title)}, ${opts ? `${opts}, ` : ''}async (${b.params}) => {`;
+      return `${head}${inner}${tail}${keepFrame ? c.close : '});'}`;
     }
     case 'loop': {
       const head = keepFrame ? c.head : `${nl}${b.keyword} (${b.head_}) {`;

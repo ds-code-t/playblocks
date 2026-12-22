@@ -8,7 +8,7 @@
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { type Flow, flowsIn } from '../data/index.ts';
+import { type Flow, flowsIn, matching } from '../data/index.ts';
 import { later, lazyModule, PbError } from '../registry/index.ts';
 import { references, registerName } from '../template/index.ts';
 import type * as YAMLTypes from 'yaml';
@@ -102,7 +102,7 @@ export async function prepareApp(
   if (!a) return false;
   const values = a.flows.values;
   if (values && (!a.worked || a.worked.test !== test)) {
-    const r = await values({ ...a.data });
+    const r = await values(matching(values.inputs, a.data).given);
     if (r !== undefined && (r === null || typeof r !== 'object' || Array.isArray(r)))
       throw new PbError('E_INPUT', `the "${a.folder.name}" App's values flow gives back a map of values`);
     a.worked = { test, values: (r as Record<string, unknown>) ?? {} };

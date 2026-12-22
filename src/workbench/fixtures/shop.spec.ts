@@ -1,10 +1,10 @@
 import { test, expect, pb, step, flow, data } from 'playblocks';
 
 // Reusable login flow.
-const login = flow('Log in', async ({ user }) => {
+const login = flow('Log in', { inputs: { user: { kind: 'text' } }, box: true }, async () => {
   await pb('enter "{{user}}" into the "Email" Textbox');
   await pb('click the "Sign in" Button');
-}, { box: true });
+});
 
 const customer = {
   "name": "Ava",

@@ -4,7 +4,7 @@ import { expect } from '@playwright/test';
 import { afterTest, data, flow, pb, test, throttle } from 'playblocks';
 
 const cleaned: string[] = [];
-flow('Delete the order', async ({ id }) => {
+flow('Delete the order', { inputs: { id: { kind: 'text' } } }, async ({ id }) => {
   cleaned.push(String(id));
 });
 flow('Empty the basket', () => pb('click the "Empty the basket" Button'));
@@ -21,7 +21,7 @@ test('tabs: the Nth tab, and a tab found by its address', async ({ page, context
 test.describe.serial('cleanup when the test ends', () => {
   test('registered from a step and from code', async () => {
     await pb('save "A-9" as "order"');
-    await pb('run "Delete the order" when the test ends passing {{({"id": order})}}');
+    await pb('run "Delete the order" when the test ends passing "id" set to "{{order}}"');
     afterTest('note it', () => {
       data.set('x', 1);
       cleaned.push('code');

@@ -8,6 +8,7 @@ import { join, relative } from 'node:path';
 import { parse as parseBabel } from '@babel/parser';
 import { plainValue } from '../data/index.ts';
 import { PbError } from '../registry/index.ts';
+import type { FlowDeclared } from '../steps/index.ts';
 import { toPosix } from '../paths/index.ts';
 
 const SKIP = new Set(['node_modules', 'dist', 'results', 'test-results', 'playwright-report', 'coverage']);
@@ -22,9 +23,9 @@ interface Definition {
   /** The function's or the flow's name. */
   name: string;
   help?: string;
-  /** A function's say their kind, as a slot writes one. */
+  /** Each with its kind, as a slot writes one, where it says one. */
   params: { name: string; kind?: string; help?: string }[];
-  /** A flow takes one map of named values: its params are the map's keys. */
+  /** A flow takes one map of named values: its params are the inputs it declares. */
   map?: boolean;
   /** The kind of value it gives back. */
   gives?: string;
@@ -66,17 +67,59 @@ function paramsOf(fn: N | undefined): { name: string }[] {
   });
 }
 
-/** A flow's input keys, read from its destructured map ({ name, size }); parent and page are left out. */
-function flowKeys(fn: N | undefined): { name: string }[] {
-  const p = Array.isArray(fn?.params) ? (fn!.params as N[])[0] : undefined;
-  const pat = p?.type === 'AssignmentPattern' ? (p.left as N) : p;
-  if (pat?.type !== 'ObjectPattern') return [];
-  return (pat.properties as N[])
-    .map((x) =>
-      x.type === 'ObjectProperty' && (x.key as N).type === 'Identifier' ? ((x.key as N).name as string) : '',
-    )
-    .filter((n) => n && n !== 'parent' && n !== 'page')
-    .map((name) => ({ name }));
+/** Every `flow(…)` call in a tree, with what it declares. */
+function flowCalls(ast: N): { title: string; declares: Partial<FlowDeclared> }[] {
+  const out: { title: string; declares: Partial<FlowDeclared> }[] = [];
+  const visit = (n: unknown): void => {
+    if (!n || typeof n !== 'object') return;
+    if (Array.isArray(n)) {
+      for (const x of n) visit(x);
+      return;
+    }
+    const node = n as N;
+    if (node.type === 'CallExpression' && (node.callee as N).name === 'flow') {
+      const title = literal((node.arguments as N[])[0]);
+      if (typeof title === 'string') out.push({ title, declares: declared(node.arguments as N[]) });
+    }
+    for (const [k, v] of Object.entries(node)) if (k !== 'loc' && !/Comments$/.test(k)) visit(v);
+  };
+  visit(ast.program);
+  return out;
+}
+
+/** What a flow declares, from the arguments of its call: its inputs and its sets, each where it is written out. */
+function declared(args: N[]): Partial<FlowDeclared> {
+  const opts = args.slice(1).find((x) => x.type === 'ObjectExpression');
+  if (!opts && args.slice(1).some((x) => !/Function/.test(x.type))) return {};
+  const part = (name: string): Record<string, never> | undefined => {
+    const props = (opts?.properties ?? []) as N[];
+    if (props.some((p) => p.type !== 'ObjectProperty' && p.type !== 'ObjectMethod')) return undefined;
+    const p = props.find((x) => ((x.key as N).name ?? (x.key as N).value) === name);
+    // What only running the file tells stands as null: it is there, and no more is known of it.
+    const v = p ? plainValue((p.value ?? p) as never, () => null) : {};
+    return v && typeof v === 'object' ? (v as Record<string, never>) : undefined;
+  };
+  const [inputs, sets] = [part('inputs'), part('sets')];
+  return { ...(inputs ? { inputs } : {}), ...(sets ? { sets } : {}) };
+}
+
+/**
+ * The flows of a project's files, each by the name a line runs it by, as its file declares it; none for a
+ * name that two files give, nor for one whose inputs or sets are worked out when the file runs.
+ */
+export function flowsDeclared(cwd: string): Map<string, FlowDeclared> {
+  const found = new Map<string, Partial<FlowDeclared>[]>();
+  for (const f of sourceFiles(cwd)) {
+    const src = readFileSync(f, 'utf8');
+    const ast = src.includes('flow(') ? parse(src) : undefined;
+    for (const { title, declares } of ast ? flowCalls(ast) : [])
+      found.set(title, [...(found.get(title) ?? []), declares]);
+  }
+  return new Map(
+    [...found].flatMap(([title, [{ inputs, sets }, ...more]]) =>
+      more.length || !inputs || !sets ? [] : [[title, { inputs, sets }]],
+    ),
+  );
 }
 
 function commentAbove(n: N): string | undefined {
@@ -132,7 +175,11 @@ export function definitionsIn(src: string, file: string): Definition[] {
           out.push({
             kind: 'flow',
             name: id.name as string,
-            params: flowKeys(args.at(-1)),
+            params: Object.entries(declared(args).inputs ?? {}).map(([name, { kind, help }]) => ({
+              name,
+              kind,
+              ...(help ? { help } : {}),
+            })),
             map: true,
             title: typeof title === 'string' ? title : (id.name as string),
             ...at(outer),

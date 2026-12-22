@@ -28,7 +28,7 @@ const pay = flow('Pay', async () => {
   entity('order', 'A1');
   await pb('ensure the "Shop" Heading is visible');
 });
-const greet = flow('Greet', async ({ who }) => {
+const greet = flow('Greet', { inputs: { who: { kind: 'text' } } }, async ({ who }) => {
   entity('came', String(who));
   await wait(who === 'ann' ? 40 : 10);
   entity('left', String(who));
@@ -96,7 +96,7 @@ test('what the page says', async ({ page }) => {
   await add();
   await page.evaluate(() => console.log('in no step'));
   await step('Mine', async () => page.evaluate(() => console.log('in Mine')));
-  await pb('run "Fill"', { name: 'filled', reuse: 'run' });
+  await pb('run "Fill" as "filled"', { reuse: 'run' });
   await pb('ensure the "own" Heading is visible');
   await page.evaluate(() => console.log('after the last'));
 });

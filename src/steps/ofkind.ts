@@ -1,11 +1,14 @@
-// The kinds a definition says its values are (`gives: 'money'`, a parameter's `kind: 'red/blue'`), written
-// as a slot of a line writes them and read by the one reader there is (the grammar's).
+// The kinds a definition says its values are (`gives: 'money'`, a parameter's `kind: 'red/blue'`, a flow's
+// input), written as a slot of a line writes them and read by the one reader there is (the grammar's).
 import { type Definitions, kindsWritten, slotWritten, takes, wordsFor } from '../backbone/index.ts';
-import { globalDefinition, onGives } from '../data/index.ts';
-import { asKind, type OfKind } from '../lexicon/index.ts';
-import { PbError } from '../registry/index.ts';
+import { getTestScope, globalDefinition, NamedElement, onGives, onInput, thingKept } from '../data/index.ts';
+import { asKind, type OfKind, standsFor } from '../lexicon/index.ts';
+import { PbError, withArticle } from '../registry/index.ts';
+import { addSecret, hasReference } from '../template/index.ts';
 import { FUNCTION_DEFS, onCall } from './blocks.ts';
 import { onGivenKinds, stepEngine } from './core.ts';
+import { secretName } from './secretname.ts';
+import { loadSelectorFiles } from './session.ts';
 
 const read = new WeakMap<Definitions, Map<string, OfKind>>();
 
@@ -23,7 +26,7 @@ function kindsOf(written: string): OfKind {
 }
 
 /** A value as the kind a definition writes; `says` starts the refusal, and names the definition. */
-function ofKind(v: unknown, written: string, says: string): unknown {
+export function ofKind(v: unknown, written: string, says: string): unknown {
   let kinds: OfKind;
   try {
     kinds = kindsOf(written);
@@ -33,10 +36,30 @@ function ofKind(v: unknown, written: string, says: string): unknown {
       ...(e.possibleCause ? { possibleCause: e.possibleCause } : {}),
     });
   }
-  return asKind(v, kinds, says);
+  if (!(v instanceof NamedElement)) return asKind(v, kinds, says);
+  // An element is itself where its type is asked for, or anything is; else it is the value it holds.
+  const { type, is, description } = thingKept(v);
+  const { things = [], values = [] } = kinds;
+  if (values.includes('data') || things.some((t) => t === type || is?.(t))) return v;
+  if (values.length || kinds.listed?.length) return asKind(standsFor(v), { ...kinds, things: [] }, says);
+  throw new PbError(
+    'E_INPUT',
+    `${says} ${things.map(withArticle).join(' or ')}, and this is ${description}`,
+    {
+      possibleCause: `this may be because it is of another type (${type})`,
+    },
+  );
 }
 
 onGives((v, gives, name) => ofKind(v, gives, `${name} gives`));
+onInput(async (v, { name, kind, what }) => {
+  // One called "password" is given a secret, as a field of that name is.
+  const owner = getTestScope();
+  if (typeof v === 'string' && !hasReference(v) && secretName(name)) addSecret(v, owner ? { owner } : {});
+  // A type of the project's is a kind too, whether or not a line has read its types yet.
+  await loadSelectorFiles(process.cwd());
+  return ofKind(v, kind, `the ${name} of ${what} is`);
+});
 onCall({
   takes: (v, p, name) => ofKind(v, p.kind, `the ${p.name} of $${name} is`),
   gives: (v, gives, name) => ofKind(v, gives, `$${name} gives`),

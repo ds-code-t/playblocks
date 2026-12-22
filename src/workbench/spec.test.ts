@@ -227,6 +227,26 @@ test('buy', async ({ page }) => {
   );
 });
 
+test("a flow's options stand before its steps or after them, and are written before them once edited", () => {
+  const head = "import { flow, pb } from 'playblocks';\n\n";
+  const first = `${head}const pay = flow('Pay', { inputs: { id: { kind: 'text' } }, sets: { a: { id: '1' } } }, async () => {
+  await pb('click the "Pay" Button');
+});
+`;
+  const last = `${head}const pay = flow('Pay', async () => {
+  await pb('click the "Pay" Button');
+}, { inputs: { id: { kind: 'text' } }, sets: { a: { id: '1' } } });
+`;
+  for (const src of [first, last]) {
+    const model = parseSpec(src);
+    const flow = model.blocks.find((b) => b.kind === 'flow') as Extract<Block, { kind: 'flow' }>;
+    assert.deepEqual([flow.kind, flow.name, flow.params, flow.sets], ['flow', 'pay', '', { a: { id: '1' } }]);
+    assert.equal(emitSpec(model), src, 'unchanged it is kept byte for byte');
+    flow.asTest = true;
+    assert.ok(emitSpec(model).endsWith(first.slice(head.length).replace('{ inputs', '{ test: true, inputs')));
+  }
+});
+
 test('flows imported from the project are found by name and alias', () => {
   const files: Record<string, string> = {
     './flows.ts': "export const login = flow('Log in', async (page) => {});\nexport const helper = 1;\n",

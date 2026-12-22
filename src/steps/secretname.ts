@@ -66,6 +66,8 @@ export function textsForSecrets(actions: StepAction[]): string[] {
     if (!a) return;
     a.group?.forEach(look);
     a.contexts?.items.forEach(look);
+    // An input called "password" is given a secret, as a field of that name is.
+    for (const { name, from } of a.passing ?? []) if (from.value && secretName(name)) found.push(from.value);
     for (const c of [a, ...(a.chain?.items ?? [])]) {
       look(c.cond);
       look(c.works);

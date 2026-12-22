@@ -390,7 +390,7 @@ export const STRUCTURES: readonly Structure[] = [
     kind: 'step',
     call: 'pb',
     about:
-      "Run a flow (by its name, wherever it is defined), a test (its file and title, as its own run) or a service call from calls/, by name. It waits until it is done unless it runs in the background; using a profile picks a named set of the flow's defaults, with gives it a map of values, and passing the current context lets it read what this step can read. Steps dragged under it run after it.",
+      "Run a flow (by its name, wherever it is defined), a test (its file and title, as its own run) or a service call from calls/, by name. It waits until it is done unless it runs in the background; using a profile picks one of the flow's named sets of values, with gives it a map of values, and passing the current context lets it read what this step can read. Steps dragged under it run after it.",
     example: `await pb('run "Checkout"');`,
     group: 'conditions',
     role: 'call',
@@ -757,8 +757,8 @@ export const STRUCTURES: readonly Structure[] = [
     kind: 'flow',
     call: 'flow',
     about:
-      'A flow: a named, reusable set of steps with parameters, its named sets of defaults, and whether it also runs as a test.',
-    example: `export const checkout = flow('Checkout', async ({ user }) => {\n  await pb('enter "{{user}}" into the "Name" Field');\n});`,
+      'A flow: a named, reusable set of steps with the inputs it declares, its named sets of values for them, and whether it also runs as a test.',
+    example: `export const checkout = flow('Checkout', { inputs: { name: { kind: 'text' } } }, async () => {\n  await pb('enter "{{name}}" into the "Name" Field');\n});`,
     group: 'file',
     role: 'flow',
     parts: [
@@ -783,7 +783,7 @@ export const STRUCTURES: readonly Structure[] = [
       {
         key: 'sets',
         label: 'sets',
-        about: 'Named sets of its defaults (`{ admin: { who: "Alice" } }`).',
+        about: 'Named sets of values for its inputs (`{ admin: { who: "Alice" } }`).',
         kind: 'map',
         option: 'sets',
       },

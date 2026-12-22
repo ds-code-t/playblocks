@@ -133,10 +133,10 @@ test('a setting given by a reference: a level from a data file, the root profile
       "export default profile({ stepPause: '{{pauses.short}}', phrasePause: '{{settings: (phrasePause / 2)}}' });\n",
     'data/pauses.yaml': 'short: "{{env: PB_SHORT}}"\n',
     'g.spec.ts': `import { flow, log, pb, profile, settingsWithSources, test, expect } from 'playblocks';
-const inFlow = flow('Count', async () => {
+const inFlow = flow('Count', { inputs: { gap: { kind: 'number', default: 33 } }, profile: { checkGap: '{{gap}}' } }, async () => {
   expect(settingsWithSources().settings.checkGap).toBe(33);
   expect(settingsWithSources().sources.checkGap).toBe('step "Count" ({{gap}})');
-}, { defaults: { gap: 33 }, profile: { checkGap: '{{gap}}' } });
+});
 test('locked by a file', async ({ page }) => {
   profile({ level: '{{shop.level}}' });
   await page.setContent('<button>Go</button>');

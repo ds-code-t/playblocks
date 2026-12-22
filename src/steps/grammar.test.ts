@@ -74,14 +74,13 @@ test('a refusal names the words nearest to the one the reader says it does not k
 });
 
 test('`as "name"` on a step that finds no thing is refused when the line is read, before anything runs', () => {
-  for (const line of ['run "Checkout" as "checkout"', 'ensure "a" is "b" as "z"'])
-    assert.throws(
-      () => parseSentence(line),
-      (e: PbError) =>
-        e.message.startsWith(`cannot read "${line}": as `) &&
-        /names the thing a step finds, and this step finds none/.test(e.message) &&
-        /\{\{Checkout\.total\}\}/.test(String(e.possibleCause)),
-    );
+  assert.throws(
+    () => parseSentence('ensure "a" is "b" as "z"'),
+    (e: PbError) =>
+      e.message.startsWith('cannot read "ensure "a" is "b" as "z"": as ') &&
+      /names the thing a step finds, and this step finds none/.test(e.message) &&
+      /run "Checkout" as "z"/.test(String(e.possibleCause)),
+  );
   // What finds a thing names it; a save, a get, a Browser and a screenshot keep a name of their own.
   assert.deepEqual(parseSentence('click the "Save" Button as "s"').actions[0].nameAs, { name: 's' });
   assert.deepEqual(parseSentence('ensure the "Save" Button is visible as "seen"').actions[0].nameAs, {

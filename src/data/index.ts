@@ -8,19 +8,7 @@ export {
   currentScope,
   currentTestInfo,
   refuseLeftOver,
-  type Flow,
-  type FlowInput,
-  type FlowOptions,
-  type FlowParent,
-  flow,
-  flowNamed,
-  flowNames,
-  flowsIn,
-  allFlows,
   parentMap,
-  flowParent,
-  onFlowFail,
-  onFlowStart,
   getTestScope,
   getWorkerScope,
   runInScope,
@@ -42,8 +30,25 @@ export {
   mapNamed,
   runNames,
   runOf,
+  runWithNoKey,
+  tellNoKey,
   tellRun,
 } from './context.ts';
+export {
+  allFlows,
+  type Flow,
+  type FlowCall,
+  type FlowInput,
+  type FlowOptions,
+  flow,
+  flowNamed,
+  flowNames,
+  flowsIn,
+  onFlowCall,
+  onFlowFail,
+  onFlowStart,
+} from './flow.ts';
+export { BESIDE, type Inputs, type InputSets, matching, onInput, wrongNames } from './inputs.ts';
 export { link, onStepRecord, putBack, rootOf, tell } from './keyed.ts';
 export { lookUp, useFill } from './lookup.ts';
 export { keyedOf, recordOf, returned, ValueMap, type WrittenMap } from './map.ts';

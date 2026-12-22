@@ -82,7 +82,7 @@ The reasons behind the design that are not part of the program itself. Everythin
 - Masking works by value, not by where it was typed, and a masked value stays masked everywhere. Values in password, card and one-time-code fields are never recorded.
 - Service call errors (HTTP 4xx and 5xx, database errors) are results, not failures; tests check them, or a definition declares the expected status.
 - Templates in SQL always become bound parameters, never text pasted into the SQL.
-- A flow is sealed: it gets only what it is handed plus its caller's settings, and reaches the caller only on purpose. Nested steps see their ancestors' values, nearest first.
+- A flow reads what it is passed and what the test saved, never its caller's groups in between; its caller can run it in isolation, and then it reads only what it is passed. What it saves goes to the test, or under the key its caller gives it. Nested steps see their ancestors' values, nearest first.
 - Signals are passive: they never slow a test or change what it does unless a trigger is attached.
 - Run metadata (the dashboard, audit scores, an app's version) and run analysis are for people and agents; tests never read them and they never change a result.
 - Shipped data follows the same licence rule as dependencies.

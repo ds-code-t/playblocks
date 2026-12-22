@@ -8,7 +8,7 @@ import { runTests } from '../config/index.ts';
 const SPEC = `import { expect } from '@playwright/test';
 import { data, flow, inBackground, pb, test } from 'playblocks';
 
-const greet = flow('Greet', {}, async () => { await pb('log "hello"'); });
+const greet = flow('Greet', async () => { await pb('log "hello"'); });
 
 test('with no page open', async () => {
   await pb('log "kept"', { name: 'saver' });

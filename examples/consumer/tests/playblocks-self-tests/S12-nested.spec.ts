@@ -4,16 +4,11 @@ import { expect } from '@playwright/test';
 import { data, flow, pb, resolve, step, test } from 'playblocks';
 import { checkout, chooseAndFill } from '../../flows/checkout.ts';
 
-// A flow that reports what it can see, to prove the seal.
+// A flow that reports what it can see: its input, what the test saved, what the group around its call holds.
 const peek = flow(
   'Peek',
-  async ({ parent }) => ({
-    note: data.get('note') ?? 'unset',
-    secret: data.has('secret'),
-    fromParent: parent.get('secret'),
-    viaTemplate: resolve('{{parent: secret}}'),
-  }),
-  { defaults: { note: 'default note' } },
+  { inputs: { note: { kind: 'text', default: 'default note' } } },
+  async ({ note }) => ({ note, ofTheTest: data.has('ofTheTest'), ofTheGroup: data.has('ofTheGroup') }),
 );
 
 test.describe('checkout', () => {
@@ -23,24 +18,37 @@ test.describe('checkout', () => {
       const r = await checkout({ name: 'Ada' });
       expect(r).toEqual({ size: 'Medium', letters: 3, submitted: true });
       await pb('ensure the "submitted Ada" Text is visible');
-      // What a flow saved is read by its name, from the flow it ran in.
-      expect(resolve('{{Checkout.Choose and fill.Fill the name.filled}}')).toBe('Ada');
+      // No call gave a key, so what the innermost flow saved is the test's.
+      expect(resolve('{{filled}}')).toBe('Ada');
+      // A key keeps a run's values apart, with those of every flow inside it.
+      await checkout({ name: 'Bo' }, { as: 'second' });
+      expect(resolve('{{second.filled}}')).toBe('Bo');
+      expect(resolve('{{filled}}')).toBe('Ada');
     });
 
     test('a sentence runs a flow by name and uses what it gave back', async () => {
       await pb('navigate to the "Kitchen" Page');
       await pb('save "Grace" as "who"');
-      await pb('run "Fill the name" passing {{({"name": who})}}', { name: 'ran' });
+      await pb('run "Fill the name" passing "name" set to "{{who}}" as "ran"');
       expect(resolve('{{ran}}')).toBe(5);
+      expect(resolve('{{ran.filled}}')).toBe('Grace');
       await pb('ensure the "Full name" Textbox is "Grace"');
     });
   });
 
-  test('a flow is sealed: defaults, an explicit map, and the caller only through parent', async () => {
-    data.set('secret', 's3');
-    expect(await peek()).toEqual({ note: 'default note', secret: false, fromParent: 's3', viaTemplate: 's3' });
-    expect((await peek({ note: 'given' })).note).toBe('given');
+  test('what a flow sees: its inputs and what the test saved, never the groups around its call', async () => {
+    data.set('ofTheTest', 1);
+    await step('a group', async () => {
+      data.step.set('ofTheGroup', 2);
+      expect(await peek()).toEqual({ note: 'default note', ofTheTest: true, ofTheGroup: false });
+      expect(await peek({ note: 'given' }, { isolated: true })).toEqual({
+        note: 'given',
+        ofTheTest: false,
+        ofTheGroup: false,
+      });
+    });
     await expect(pb('run "Peek" passing "just text"')).rejects.toThrow(/map of named values/);
+    await expect(pb('run "Peek" passing "nota" set to "x"')).rejects.toThrow(/takes no input "nota"/);
   });
 
   test('a flow takes a page passed on purpose', async ({ browser }) => {

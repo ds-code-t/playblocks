@@ -33,6 +33,6 @@ test('dynamic steps: a template supplies the verb', async () => {
 test('a service call stored as data', async () => {
   // data/calls/stock.yaml: a SQLite query; {{qty}} becomes a bound parameter, never SQL text.
   data.set('qty', 21);
-  await pb('call the "stock" Service', { name: 'stockCall' });
+  await pb('call the "stock" Service as "stockCall"');
   expect(JSON.stringify(resolve('{{stockCall}}'))).toMatch(/42/);
 });

@@ -482,7 +482,7 @@ function namedProfileSettings(root: string, name: string): SettingsPatch {
 /**
  * Where each value came from: default, the master block (its header, or its body), the
  * environment (the PLAYBLOCKS_ variable), the Workbench (your own choices), or the scope (test,
- * flow, block or step) that set it. A flow run with "bring my settings" takes its caller's chain.
+ * flow, block or step) that set it. A flow takes its caller's chain, unless it runs with its own settings.
  */
 export function settingsWithSources(
   scope: Scope = currentScope(),
@@ -576,7 +576,7 @@ function stands(j: Joined, scope: Scope): boolean {
   return envNow().every((v, k) => v === j.env[k]);
 }
 
-/** The blocks a scope is in, outermost first: a flow run with "bring my settings" is in its caller's. */
+/** The blocks a scope is in, outermost first: a flow is in its caller's, unless it runs with its own settings. */
 function chainOf(scope: Scope | undefined): Scope[] {
   const chain: Scope[] = [];
   for (let s = scope; s; s = s.settingsParent ?? s.parent) chain.unshift(s);
