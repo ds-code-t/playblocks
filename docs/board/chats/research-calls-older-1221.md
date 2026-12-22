@@ -1,0 +1,10 @@
+# Chat "research-calls-older-1221"
+
+status: active
+purpose: Research: reviews the older judgment calls in docs/open-items.md (before the roadmap's phases); changes only docs/review/2026-12-21-calls-older.md
+started: 2026-12-22T01:15:54Z
+last seen: 2026-12-22T01:15:54Z
+inbox mark: 2026-12-22T01:15:54Z
+
+## Log
+- 2026-12-22T01:15:54Z started: Research: reviews the older judgment calls in docs/open-items.md (before the roadmap's phases); changes only docs/review/2026-12-21-calls-older.md
