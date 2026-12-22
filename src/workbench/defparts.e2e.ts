@@ -47,7 +47,7 @@ const TYPES = [
   '    note: made by hand',
   '    variants:',
   '      - name: wide',
-  '        find: css=.promo.wide',
+  '        query: css=.promo.wide',
   '        when: css=.grid',
   '',
 ].join('\n');
@@ -91,7 +91,6 @@ test('an element type opens with a block per part; saved untouched, its file is 
     'near',
     'verb',
     'lookToken',
-    'kept',
   ]);
   // A query part is query blocks: all of css .promo and NOT css .hidden.
   const find = await page.evaluate(
