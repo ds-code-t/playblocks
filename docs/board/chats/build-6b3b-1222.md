@@ -3,7 +3,7 @@
 status: active
 purpose: Take step 6b-3b of docs/plan.md: a wait for a shared value (part 5 of the 6b design; part 6, the ledger, waits on Dan), to completion
 started: 2026-12-22T20:57:49Z
-last seen: 2026-12-22T23:41:31Z
+last seen: 2026-12-22T23:50:00Z
 inbox mark: 2026-12-22T23:37:21Z
 
 ## Log
@@ -12,3 +12,4 @@ inbox mark: 2026-12-22T23:37:21Z
 - 2026-12-22T21:24:09Z the wait for a value is built: unit files and its browser files pass; rebasing on 6b-3a
 - 2026-12-22T21:58:50Z docs written; the whole check runs
 - 2026-12-22T23:41:29Z part 5 is built, checked whole on 5aw, and rebased on 5ao's part 3; it stands in the row for its turn to push
+- 2026-12-22T23:50:00Z part 5 is built and rebased; it stands in the row for its turn to push
