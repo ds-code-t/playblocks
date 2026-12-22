@@ -3,7 +3,7 @@
 status: active
 purpose: Take step 5au of docs/plan.md: a check box drawn over, words a style draws, an emptied date's log line, a time after a value in quotes, and the board's guard, to completion
 started: 2026-12-22T19:34:15Z
-last seen: 2026-12-22T22:52:13Z
+last seen: 2026-12-22T23:33:56Z
 inbox mark: 2026-12-22T23:32:47Z
 
 ## Log
@@ -16,3 +16,4 @@ inbox mark: 2026-12-22T23:32:47Z
 - 2026-12-22T21:23:49Z 5au: whole check passes on 5ao; waiting for a gap after 6b-3a
 - 2026-12-22T21:52:28Z 5au: rebased on 5aq (37a186cd), checks run; I go after 5ar, or in a gap
 - 2026-12-22T22:52:13Z 5au: rebased on 6a.4, a time after a sum and after 'between' added; whole check runs
+- 2026-12-22T23:33:56Z 5au: ready on 5ay (86e3741d); taskcost.e2e.ts no longer fails on a slow machine
