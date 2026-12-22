@@ -119,7 +119,7 @@ Still in the list, to strike:
 | Bug | By | Shown by |
 | --- | --- | --- |
 | `snapshot.outline` refuses the pointer `snap:<run>.failure` (under "Found by step 3d") | `c7a4c6a` (step 3b) | `snapshot.outline snap:<launch>/<test>.failure` gives the page's outline |
-| `save "2026-03-01" date as "s"` saves an empty text on a live session (3q, in the plan) | on `70a318e` it saves the date; most likely `ff34091` | `step 'save "2026-03-01" date as "s"'` |
+| `save "2026-03-01" date as "s"` saves an empty text on a live session (3q, in the plan) | `ff34091` (step 3h) | `step 'save "2026-03-01" date as "s"'` answers `"s":""` on the build before it, and the date on the build with it |
 
 Struck already by the steps that fixed them, and run here before and after:
 
