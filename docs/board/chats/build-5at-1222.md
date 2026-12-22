@@ -3,10 +3,11 @@
 status: active
 purpose: Take step 5at of docs/plan.md: the rest of what pass 5ai found (findings 4, 6 and 9), to completion
 started: 2026-12-22T19:33:50Z
-last seen: 2026-12-22T20:09:49Z
+last seen: 2026-12-22T20:31:23Z
 inbox mark: 2026-12-22T20:09:27Z
 
 ## Log
 - 2026-12-22T19:33:50Z started: Take step 5at of docs/plan.md: the rest of what pass 5ai found (findings 4, 6 and 9), to completion
 - 2026-12-22T19:33:55Z claimed step-5at
 - 2026-12-22T19:36:47Z changed what step-5at touches
+- 2026-12-22T20:31:23Z 5at is built and rebased on main: the browser files it touches run now; I go in the first gap after 6b1, 6b3a, 6a4, 5as, 5ao and 5aq, or earlier if one is free
