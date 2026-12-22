@@ -44,6 +44,7 @@ export const STYLES = [
   'border-left-width',
   'border-left-color',
   'text-transform',
+  'white-space-collapse',
 ] as const;
 type StyleName = (typeof STYLES)[number];
 
@@ -1045,7 +1046,12 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
    */
   const wrapped = (a: Drawn, b: Drawn): string | undefined => {
     const end = a.run.at + a.run.t.length;
-    if (a.node === b.node) return b.run.at > end ? ' ' : '';
+    /** A line break that the page keeps as one, in a `pre` say, in what is not drawn of a text. */
+    const kept = (n: Nd, from?: number, to?: number) =>
+      /[\n\r]/.test(n.ltext?.slice(from, to) ?? '') &&
+      /^(preserve|break)/.test(n.parent?.style?.['white-space-collapse'] ?? '');
+    if (a.node === b.node) return kept(a.node, end, b.run.at) ? undefined : b.run.at > end ? ' ' : '';
+    if (kept(a.node, end) || kept(b.node, 0, b.run.at)) return undefined;
     const above = new Set<Nd>();
     for (let p = b.node.parent; p; p = p.parent) above.add(p);
     let p = a.node.parent;
@@ -1054,8 +1060,10 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
     let fell = b.run.at > 0 || end < (a.node.ltext?.length ?? 0);
     for (let i = a.node.i + 1; i < b.node.i; i++) {
       const m = docs[a.node.doc][i];
-      if (m.type === 3) fell ||= !!m.ltext;
-      else if (
+      if (m.type === 3) {
+        if (kept(m)) return undefined;
+        fell ||= !!m.ltext;
+      } else if (
         m.box &&
         (m.name === 'BR' || m.pseudo || m.style?.display !== 'inline' || (m.box.w > 0 && !runsIn(m).length))
       )

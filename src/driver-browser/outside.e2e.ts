@@ -495,6 +495,11 @@ test('text that wraps reads as it is written: no space inside a word, a date or 
     button: '<button style="width:58px">Save-and-close</button>',
     // A line break of the page's source is a blank, on one line and at the end of a column.
     source: '<div style="width:500px">One\n   two   three\n   <b>four</b>\n   <i>five</i></div>',
+    // One that the page keeps is one.
+    kept: '<pre style="width:500px">Line one\nLine two</pre>',
+    keptapart: '<pre style="width:500px"><b>one</b>\n<i>two</i>\nthree</pre>',
+    keptwrap: '<p style="white-space:pre-wrap">one two three\nfour</p>',
+    line: '<p style="white-space:pre-line;width:500px">one   two\n   three</p>',
     columns: '<div style="columns:2;column-gap:10px;width:200px;height:20px"><b>alphabet</b> betas</div>',
   };
   await page.setContent(
