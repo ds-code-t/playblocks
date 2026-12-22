@@ -907,7 +907,8 @@ What an agent pays for a whole task (Dan, 2026-12-20 21:03 to 22:04), what is le
 
 - Found by the pass of 5d (`docs/review/2026-12-22-5d-second-pass.md`): findings 4 to 8, step 5r's.
 - Found by pass 5i (`docs/review/2026-12-22-5i-second-passes.md`): findings 5 to 7, step 5s's.
-- Found by step 5l, in no step:
+- Found by pass 5u (`docs/review/2026-12-22-5u-second-passes.md`): findings 1, 2, 4 and 8 to 10, step 5y's, urgent; 3, step 5s's, urgent; 5 to 7 and 11, step 5z's, urgent.
+- Found by step 5l, the date step 5aa's, the app's window step 5s's:
   - A date typed into a field whose page writes its old value back a moment after each key may end as that old value, and the step passes. Most likely, not proved: the parts are right as they are looked at, and the page's last timer comes after (`stillWrong` in `src/driver-browser/dateparts.ts`). `src/steps/fieldkinds.e2e.ts` fails so now and then, on a session, 2 times of 31 here; not once in 24 on main without step 5l, which changes nothing there.
   - What an app's window makes of a secret typed into it (Windows; in capitals, in groups) is not looked for: nothing tells the steps what its field holds, as the change feed does on a page.
 - Found by step 5b:
