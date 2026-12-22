@@ -1,0 +1,3 @@
+chat: build-3j-1221
+since: 2026-12-22T01:51:13Z
+touches: scripts/leftover-labels.ts, check-leftovers.ts, check-page-words.ts and their tests; src/steps/README.md, src/backbone/README.md, docs/reference/grammar-backbone-math.md; src/template (the message for a pipe after env:, secret:, file:, and reference.ts's look; not typed.ts, begun.ts, maskText, valuetypes.ts, times.ts), src/workbench (the canvas mark, site/sentence.js segmentsOf and the mask menu, defsops.e2e.ts), src/driver/capture.ts (data-pb-border), src/data (a data file's own field key:); build labels in comments, strings and test pages, one line at a time; docs/plan.md and docs/open-items.md (3j's lines)
