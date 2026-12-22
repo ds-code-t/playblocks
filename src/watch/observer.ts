@@ -229,8 +229,8 @@ export function feedObserver(
   let found = false;
   // What no mutation tells, though it changes what a read of the page holds: a list, a table or a
   // panel that scrolled (the window's own scroll is read with the stamp), and what no attribute says
-  // of a field (a box the page ticks partly, one it calls invalid), which at most repaints it: that
-  // is looked for with the stamp.
+  // of a field (what is typed or set in it, a box ticked, or ticked partly, one the page calls
+  // invalid), which at most repaints it: that is looked for with the stamp.
   let scrolls = 0;
   const scrolled = (e: Event) => {
     if (e.target !== document) scrolls++;
@@ -238,6 +238,7 @@ export function feedObserver(
   hear(document, 'scroll', scrolled, { passive: true });
   const UNSAID = ['input[type="checkbox" i]:indeterminate', ':is(input, select, textarea):user-invalid'];
   let fields = '';
+  const held = new WeakMap<Element, string>();
   const lookAtFields = () => {
     let now = '';
     const roots: ParentNode[] = [document];
@@ -245,6 +246,14 @@ export function feedObserver(
       const root = r.deref();
       if (root) roots.push(root);
     }
+    for (const r of roots)
+      for (const e of Array.from(r.querySelectorAll('input, textarea, select'))) {
+        const { value, checked } = e as HTMLInputElement;
+        const holds = checked ? `${value}\0` : value;
+        if (held.get(e) === holds) continue;
+        held.set(e, holds);
+        any++;
+      }
     for (const selector of UNSAID) {
       now += ';';
       try {

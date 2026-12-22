@@ -240,3 +240,45 @@ test('a change that comes while the page is being read is in the next read', asy
   }
   assert.deepEqual(missed, []);
 });
+
+test('a value that comes while the page is being read, typed or set by a script, is in the next read', async (t) => {
+  const ch = detectBrowsers()[0];
+  const browser = await chromium.launch({
+    channel: ch && ch.channel !== 'chromium' ? ch.channel : undefined,
+  });
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  await page.setContent(
+    `<input id="f"><input id="b" type="checkbox">${Array.from({ length: 300 }, (_, i) => `<div><button>B${i}</button></div>`).join('')}`,
+  );
+  newMoment();
+  const { read } = await pageRead(page);
+  const ways: Record<string, (k: number) => Promise<unknown>> = {
+    typed: () => page.keyboard.press('a'),
+    set: (k) => page.evaluate((v) => ((document.getElementById('f') as HTMLInputElement).value = v), `v${k}`),
+    ticked: (k) =>
+      page.evaluate((on) => ((document.getElementById('b') as HTMLInputElement).checked = on), k % 2 === 1),
+  };
+  for (const [how, change] of Object.entries(ways)) {
+    const missed: number[] = [];
+    await page.locator('#f').focus();
+    for (let i = 1; i <= 30; i++) {
+      newMoment();
+      await page.evaluate(() => document.body.setAttribute('data-turn', String(Math.random())));
+      const under = pageRead(page);
+      await new Promise((r) => setTimeout(r, (i * read.ms) / 30));
+      await change(i);
+      await under;
+      const held = await page.evaluate(() => {
+        const [f, b] = ['f', 'b'].map((id) => document.getElementById(id) as HTMLInputElement);
+        return { value: f.value, checked: b.checked };
+      });
+      const { html } = (await pageRead(page)).read.file();
+      const f = /<input[^>]*id="f"[^>]*>/.exec(html)![0];
+      const b = /<input[^>]*id="b"[^>]*>/.exec(html)![0];
+      if (!f.includes(`value="${held.value}"`) || / data-pb-checked="true"/.test(b) !== held.checked)
+        missed.push(i);
+    }
+    assert.deepEqual(missed, [], how);
+  }
+});
