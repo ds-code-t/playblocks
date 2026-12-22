@@ -863,7 +863,7 @@ export class Evaluator<N> {
       pass = onNone !== 'fail';
       if (onNone === 'warn') this.warn(`every ${(subject as Thing).type ?? 'element'}: none was found`);
     } else if (how) pass = howManyHolds(how, passed, n, this.countNumber(how.n));
-      else if (absent) pass = passed === n;
+    else if (absent) pass = passed === n;
     else if (isPlural(subject)) pass = n > 0 && passed === n;
     else pass = passed > 0;
     return { pass, members: n, passed, held, ...(empty ? { empty } : {}) };

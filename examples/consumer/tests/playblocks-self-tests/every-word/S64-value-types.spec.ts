@@ -233,8 +233,8 @@ test('the data kept under a name', async () => {
   await pb('ensure the "users" data contains "alice"');
 });
 
-// Fails today (docs/open-items.md, "Bugs"); the name in front is the step of docs/plan.md that settles it.
-test.fail('step 6a.2: the words that describe a thing', async () => {
+// Fails today (docs/open-items.md, "Bugs", says which step of docs/plan.md settles it).
+test.fail('the words that describe a thing', async () => {
   await pb('save the "Notes" Textarea query as "described"');
   expect(data.get('described')).toContain('Textarea');
 });
