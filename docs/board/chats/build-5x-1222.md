@@ -3,7 +3,7 @@
 status: active
 purpose: Take step 5x of docs/plan.md: the rest of what passes 5j2 and 5q, and step 5m, found, to completion
 started: 2026-12-22T13:24:14Z
-last seen: 2026-12-22T16:36:02Z
+last seen: 2026-12-22T16:42:10Z
 inbox mark: 2026-12-22T16:32:21Z
 
 ## Log
@@ -15,3 +15,4 @@ inbox mark: 2026-12-22T16:32:21Z
 - 2026-12-22T14:47:22Z Rebased on 5r, all checks pass but the unit tests, which run after the browser tests; writing the docs.
 - 2026-12-22T15:44:39Z Rebased on 5s with everything of 5x but ::first-line (a date a page draws in parts is in it); the whole check and the shared browser files run now, on main when they are green.
 - 2026-12-22T16:07:42Z The last commit's browser tests pass; its whole check runs, then it goes on main and step 5x ends.
+- 2026-12-22T16:42:10Z Step 5x is on main (da467522); its browser files pass on the merged main, the whole check runs once more, then the step ends.
