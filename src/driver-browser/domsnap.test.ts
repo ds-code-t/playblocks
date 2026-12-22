@@ -9,10 +9,24 @@ import {
   averageColour,
   textShowing,
   hoverRulesIn,
+  placeholderRulesIn,
   imageColourOf,
   readDomTree,
   useParser,
 } from './domsnap.ts';
+
+test('the rules that give a placeholder letters of its own, by the field they are for', () => {
+  const css = `/* .no::placeholder { text-transform: uppercase } */
+    .a::placeholder, .b input::-webkit-input-placeholder, .c { color: red; text-transform: uppercase }
+    @media (min-width: 10px) { ::placeholder { text-transform: none } }
+    .d::placeholder { color: red } .e { text-transform: lowercase }`;
+  assert.deepEqual(placeholderRulesIn(css), [
+    { on: '.a', letters: 'uppercase' },
+    { on: '.b input', letters: 'uppercase' },
+    { on: '*', letters: 'none' },
+  ]);
+  assert.deepEqual(placeholderRulesIn('.a { text-transform: uppercase }'), []);
+});
 
 test('hover rules that show content are read from a style sheet', () => {
   const rules = hoverRulesIn(

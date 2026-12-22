@@ -1,7 +1,7 @@
 // A name only a screen reader hears: an `aria-label` that says something else than what a person reads
 // on the control (`Close` on one that shows `×`), or a label or words of its own that are out of sight.
 // In human mode no step finds the control by it, so what names it for an agent says so.
-import { textMatches } from '../lexicon/index.ts';
+import { textMatches } from '../element-types/index.ts';
 import type { SNode } from './model.ts';
 import { INTERACTIVE, norm } from './roles.ts';
 
