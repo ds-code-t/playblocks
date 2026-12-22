@@ -3,7 +3,7 @@
 status: active
 purpose: Take step 4c of docs/plan.md: coverage, the templates and words no test uses, to completion
 started: 2026-12-22T00:09:37Z
-last seen: 2026-12-22T02:20:20Z
+last seen: 2026-12-22T02:20:33Z
 inbox mark: 2026-12-22T02:05:28Z
 
 ## Log
