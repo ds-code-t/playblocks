@@ -38,6 +38,7 @@ export async function goInHistory(page: Page, to: 'back' | 'forward'): Promise<v
   cdp.on('Page.frameNavigated', onNavigated);
   cdp.on('Page.navigatedWithinDocument', onWithin);
   try {
+    // It stays on: a frame's drawing reads the page's files over this session too (`frame.ts`).
     await cdp.send('Page.enable');
     await go();
     const loaded = page.waitForLoadState('load');
@@ -46,6 +47,5 @@ export async function goInHistory(page: Page, to: 'back' | 'forward'): Promise<v
   } finally {
     cdp.off('Page.frameNavigated', onNavigated);
     cdp.off('Page.navigatedWithinDocument', onWithin);
-    await cdp.send('Page.disable').catch(() => {});
   }
 }

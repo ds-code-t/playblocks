@@ -28,6 +28,10 @@ The module is the one pixel source for a browser page, a shared utility (`docs/r
 
 The driver's `picture` and `screenshot`, the step pictures and their masking, screen blocks, clips, the copy's self-check, the bell, the failure recording's last seconds and the Workbench's Page tab and magnifier all use it. `shot.test.ts` fails on a `.screenshot(` call, a DevTools capture or a screencast that goes past it, and the module boundary check refuses one in another module.
 
+## Going back and forward
+
+`goInHistory(page, 'back' | 'forward')` is the browser's own button for both adapters of the steps. Playwright waits for a load; a page Chrome kept whole (its back-forward cache, on in an agent's session as in a person's Chrome) and an address within one page load nothing, so DevTools' events say when those have come. With no page to go to, it is refused (`E_STATE`).
+
 ## A frame's drawing
 
 A page is stored in one way: as a frame, the canonical tree with what a drawing of it needs (`src/snapshot/frames.ts`). The tree keeps every attribute a drawing needs (inline styles, sizes, an SVG's shapes: `src/driver/attributes.ts`, for both readers), and the capture reads the style sheets' text through DevTools once, for the hover rules and for the drawing (`lastSheets`, in the order the document applies them; a sheet in a shadow root or made by a script is left out). `frameDrawing(page, file, sheets)` adds the rest from outside: the pictures and fonts the page shows, read from the browser's own cache (`Page.getResourceContent`, which answers from what the page has loaded; what is not there is left out and draws as nothing), and a picture of each canvas, video and frame in the window, cut from one picture of the window. Nothing scrolls, and nothing runs in the page or asks its server for an image or a font. DevTools' style agent reads a linked style sheet that the server does not let the browser keep again from the server, once per document, the first time any capture reads the sheets.

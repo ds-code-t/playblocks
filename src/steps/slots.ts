@@ -74,7 +74,7 @@ const flagUnfilled = (how: string, unfilled: string[]): void => {
  * `unresolved` setting makes them an error (`error`) or sends them as written with no flag (`off`).
  * Only templates from the step's own parse count, never braces that came inside a value.
  */
-export const textOut = (v?: string, how = 'used', tell = flagUnfilled): string => {
+const textOut = (v?: string, how = 'used', tell = flagUnfilled): string => {
   const mode = unresolvedMode(currentSettings().unresolved);
   let out: string;
   const holes: string[] = [];
@@ -230,7 +230,7 @@ export function timesOf(t: string): number {
 }
 
 /** How the phrases of a line read their slots and keep their values, for the scope that runs the line. */
-export type SlotKit = Pick<DoKit, 'text' | 'value' | 'unfilled' | 'keep' | 'forget'>;
+type SlotKit = Pick<DoKit, 'text' | 'value' | 'unfilled' | 'keep' | 'forget'>;
 
 /** The slots of a line's phrases; `tell` hears of the templates that leave as written. */
 export function slotKit(
