@@ -14,6 +14,7 @@ import { cdpPort } from '../config/index.ts';
 import { currentScope, onScopeEnd, type Scope } from '../data/index.ts';
 import { recordEvent } from '../records/index.ts';
 import { runKind } from './hooks.ts';
+import { keptReport } from './maskshot.ts';
 import { pauseTrace, resumeTrace } from './recording.ts';
 import { AUDIT_CATEGORIES, type AuditSetting, ownSettings } from '../settings/index.ts';
 import { kept } from '../driver-browser/index.ts';
@@ -243,7 +244,7 @@ export async function finishAudits(ti: TestInfo): Promise<void> {
         .catch(() => undefined);
     }
     const file = ti.outputPath('audit-flow.html');
-    writeFileSync(file, await t.flow.generateReport());
+    writeFileSync(file, keptReport(await t.flow.generateReport()));
     await ti.attach('audit report', { path: file, contentType: 'text/html' }).catch(() => undefined);
   } catch (e) {
     recordEvent({ type: 'audit', status: 'failed', reason: (e as Error).message.split('\n')[0] });

@@ -3,8 +3,10 @@
 import { createWriteStream, existsSync, mkdirSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { relative, join, resolve } from 'node:path';
 import { defineOp, type OpContext, type OpDef, PbError } from '../registry/index.ts';
+import { maskJson } from '../template/index.ts';
 import { sessionCdp } from './cdpsession.ts';
 import type { Session, SessionManager } from './sessions.ts';
+import { told } from './told.ts';
 
 const READ = { input: ['control'], view: ['full'], on: ['cli', 'mcp', 'gui'], effect: 'read' } as const;
 const WRITE = { ...READ, effect: 'write' } as const;
@@ -241,9 +243,9 @@ export function logpointCondition(expr: string): string {
 }
 
 function preview(v: PropValue): string {
-  if (typeof v.value === 'string') return JSON.stringify(v.value).slice(0, 60);
+  if (typeof v.value === 'string') return JSON.stringify(told(v.value)).slice(0, 60);
   if (typeof v.value === 'number' || typeof v.value === 'boolean') return String(v.value);
-  return String(v.description ?? v.type ?? '').slice(0, 60);
+  return told(String(v.description ?? v.type ?? '')).slice(0, 60);
 }
 
 /**
@@ -585,6 +587,34 @@ function loadClasses(cwd: string, v: string): ClassRow[] {
   return classesFromText(readFileSync(file, 'utf8'));
 }
 
+/**
+ * A heap snapshot as it arrives, piece by piece, its texts with every known secret masked: they are its
+ * last part, one to a line, after the numbers of its nodes. Called with nothing, it gives what is left.
+ */
+export function heapWords(): (chunk?: string) => string {
+  const TEXTS = '"strings":[';
+  let left = '';
+  let texts = false;
+  return (chunk) => {
+    left += chunk ?? '';
+    let out = '';
+    if (!texts) {
+      const at = left.indexOf(TEXTS);
+      // The mark itself may come in two pieces.
+      const to = at >= 0 ? at + TEXTS.length : chunk === undefined ? left.length : left.length - TEXTS.length;
+      if (to <= 0) return '';
+      out = left.slice(0, to);
+      left = left.slice(to);
+      texts = at >= 0;
+      if (!texts) return out;
+    }
+    const to = chunk === undefined ? left.length : left.lastIndexOf('\n') + 1;
+    out += maskJson(left.slice(0, to));
+    left = left.slice(to);
+    return out;
+  };
+}
+
 function captureHeap(
   client: CdpClient,
   file: string,
@@ -604,10 +634,13 @@ function captureHeap(
         reject(err);
         return;
       }
-      out.end(() => resolveHeap({ bytes, over, text: over ? undefined : kept.join('') }));
+      const rest = words();
+      if (!over) kept.push(rest);
+      out.end(rest, () => resolveHeap({ bytes, over, text: over ? undefined : kept.join('') }));
     };
+    const words = heapWords();
     const onChunk = (params: unknown) => {
-      const chunk = String((params as { chunk?: unknown }).chunk ?? '');
+      const chunk = words(String((params as { chunk?: unknown }).chunk ?? ''));
       if (!chunk) return;
       bytes += Buffer.byteLength(chunk);
       if (!over) {

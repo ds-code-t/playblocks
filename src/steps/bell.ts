@@ -238,7 +238,7 @@ async function captureAppeared(
   const t = Date.now();
   const before = newer(compare ?? b.known, b.seen);
   const { frameDrawing } = await import('../driver-browser/index.ts');
-  const { frameOf, styleFingerprint } = await import('../snapshot/index.ts');
+  const { styleFingerprint } = await import('../snapshot/index.ts');
   // Read from outside, within the level in force for steps: never taken in the page quietly.
   const { snap, read } = await frameForBell(page);
   if (secretTyped()) return;
@@ -263,11 +263,11 @@ async function captureAppeared(
   if (last && t - last.t < 2000 && (plain || !last.plain)) return;
   lastFrameKept.set(page, { t, plain });
   const { recordEvent } = await import('../records/index.ts');
-  const { keepFrame, maskedFile } = await import('./frames.ts');
+  const { keepFrame, keptFrame } = await import('./frames.ts');
   recordEvent({ type: 'style', ...styleFingerprint(snap.nodes) });
   // The page while it shows, kept as a frame of the run record like every kept page.
   const { drawing, assets } = await frameDrawing(page, read.drawn, read.sheets);
-  const frame = frameOf(maskedFile(file), drawing);
+  const frame = keptFrame(file, drawing);
   await keepFrame(
     ti,
     { frame, assets, ms: Date.now() - t },

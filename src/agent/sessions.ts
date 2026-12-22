@@ -4,8 +4,8 @@ import { rmSync } from 'node:fs';
 import { type AddressInfo, createServer } from 'node:net';
 import { join } from 'node:path';
 import type { Browser, BrowserContext, CDPSession, Page } from '@playwright/test';
-import type { Scope } from '../data/index.ts';
 import { detectBrowsers } from '../config/index.ts';
+import type { Scope } from '../data/index.ts';
 import type { Driver } from '../driver/index.ts';
 import { BrowserDriver } from '../driver-browser/index.ts';
 import { PbError } from '../registry/index.ts';
@@ -22,7 +22,7 @@ import {
 import {
   type FrameBase,
   frameFile,
-  frameOf,
+  keepSessionAgain,
   keepSessionIndex,
   type SessionSnapshot,
   packFrame,
@@ -30,8 +30,11 @@ import {
   sessionStore,
   storeFrame,
 } from '../snapshot/index.ts';
+import { keptFrame, keptWindow, maskedFile, toldPage } from '../steps/index.ts';
+import { halfTyped, maskStamp, onBeginnings } from '../template/index.ts';
 import { Watch } from '../watch/index.ts';
 import { armDenseExceptions } from './livepage.ts';
+import { told, toldRow } from './told.ts';
 
 interface LogEntry {
   at: number;
@@ -64,6 +67,8 @@ export interface Session {
   /** The frame each snapshot of the session is, in order; the next is kept as changes against the last. */
   frames: SessionSnapshot[];
   base?: FrameBase;
+  /** Which masks what it kept was written with (`maskAgain`). */
+  maskedAt?: number;
   logs: LogEntry[];
   network: NetEntry[];
   /** The page's event stream: console, errors, network, input, DOM,... */
@@ -159,6 +164,14 @@ export function pushCapped<T>(list: T[], item: T, max = MAX_LOG): void {
   while (list.length > max) list.shift();
 }
 
+/** The managers with a session open: a page may be seen to repeat a secret after the call is over. */
+const managers = new Set<SessionManager>();
+onBeginnings(() =>
+  setImmediate(() => {
+    for (const m of managers) m.maskAgain();
+  }),
+);
+
 export class SessionManager {
   readonly sessions = new Map<string, Session>();
   current?: string;
@@ -240,9 +253,11 @@ export class SessionManager {
       shownFlags: new Set(),
       emulation: {},
       startedAt: new Date().toISOString(),
+      maskedAt: maskStamp(),
       ...extra,
     };
     this.sessions.set(id, s);
+    managers.add(this);
     this.current = id;
     return s;
   }
@@ -330,12 +345,13 @@ export class SessionManager {
 
   #wire(s: Session, page: Page): void {
     page.on('console', (m) => {
-      pushCapped(s.logs, { at: Date.now(), type: m.type(), text: m.text().slice(0, 1000) });
+      pushCapped(s.logs, { at: Date.now(), type: m.type(), text: toldRow(m.text()).slice(0, 1000) });
     });
     page.on('pageerror', (e) => {
       const extra = s.exceptionLocals ? ` locals ${s.exceptionLocals}` : '';
       s.exceptionLocals = undefined;
-      pushCapped(s.logs, { at: Date.now(), type: 'pageerror', text: `${e.message}${extra}`.slice(0, 1000) });
+      const text = toldRow(`${e.message}${extra}`).slice(0, 1000);
+      pushCapped(s.logs, { at: Date.now(), type: 'pageerror', text });
     });
     // A page opened again (another device) keeps the density in force.
     if (s.dense) void armDenseExceptions(s).catch(() => {});
@@ -344,7 +360,7 @@ export class SessionManager {
       pushCapped(s.network, {
         at: Date.now(),
         method: r.method(),
-        url: r.url(),
+        url: toldRow(r.url()),
         status: res?.status(),
         type: r.resourceType(),
       });
@@ -353,7 +369,7 @@ export class SessionManager {
       pushCapped(s.network, {
         at: Date.now(),
         method: r.method(),
-        url: r.url(),
+        url: toldRow(r.url()),
         type: r.resourceType(),
         failed: r.failure()?.errorText,
       });
@@ -379,18 +395,58 @@ export class SessionManager {
     await recordCanvasText(page, runReachOf('agents', this.cwd));
   }
 
-  /** Capture a snapshot, keep it as the session's latest, and save it to disk. */
+  /**
+   * What a session kept before, with what is masked by now: a value may be found to be a secret (a line
+   * that types it, a page that repeats how it begins) after a page or a row that holds it was kept.
+   */
+  maskAgain(): void {
+    const stamp = maskStamp();
+    for (const s of this.sessions.values()) {
+      if (s.maskedAt === stamp) continue;
+      s.maskedAt = stamp;
+      s.watch?.maskAgain();
+      for (const row of s.logs) row.text = told(row.text);
+      for (const row of s.network) row.url = told(row.url);
+      const store = sessionStore(this.cwd, s.id);
+      const again = keepSessionAgain(store, s.frames, maskedFile);
+      if (!again) continue;
+      s.frames = again.snapshots;
+      s.base = again.base;
+      const last = s.frames.at(-1)?.frame;
+      s.lastFile = last ? frameFile(store, last) : undefined;
+    }
+  }
+
+  /**
+   * A picture of what is on the session's screen, to keep: no known secret shows in it. A page's is
+   * covered as it is taken; an app's window by what its tree says stands there.
+   */
+  async picture(s: Session, o: { fullPage?: boolean } = {}): Promise<Buffer> {
+    const png = await s.driver.screenshot(o);
+    return s.kind === 'desktop' ? keptWindow(png, await this.snap(s)) : png;
+  }
+
+  /** The page now, as it may be told: every line and every file said of it is made from this one. */
+  async look(s: Session): Promise<Snapshot> {
+    return toldPage(await this.snap(s));
+  }
+
+  /**
+   * Read the page, for a step to find and check in: what it holds is told by `look` alone. It is the
+   * session's latest, and its frame is kept on disk with every known secret masked.
+   */
   async snap(s: Session): Promise<Snapshot> {
     blockedBy(s);
+    this.maskAgain();
     // A page is read in the page only where the agents' level reaches page.
-    const read =
+    const read = () =>
       s.driver instanceof BrowserDriver
         ? s.driver.snapshot(undefined, {
             reach: runReachOf('agents', this.cwd),
             canvasText: runSettings(this.cwd).canvasText,
           })
         : s.driver.snapshot();
-    const file = await read.catch((e: Error) => {
+    const gone = (e: Error): never => {
       // The page went away while it was read (closed a moment ago): named as blockedBy names it.
       if (/has been closed|Target closed/i.test(e.message) && s.kind === 'browser')
         throw new PbError('E_STATE', `the page of session ${s.id} was closed`, {
@@ -398,7 +454,13 @@ export class SessionManager {
             'the person may have closed the window, or the browser went away: session stop then session start opens it again',
         });
       throw e;
-    });
+    };
+    let file = await read().catch(gone);
+    // Another call types a secret into the page now: it is read again once the letters are in.
+    while (halfTyped()(file.html)) {
+      await new Promise((r) => setTimeout(r, 50));
+      file = await read().catch(gone);
+    }
     const snap = new Snapshot(file);
     s.last = snap;
     s.snaps++;
@@ -409,7 +471,7 @@ export class SessionManager {
     const store = sessionStore(this.cwd, s.id);
     s.lastId = `${s.id}-${s.snaps}`;
     try {
-      const frame = frameOf(file);
+      const frame = keptFrame(file);
       const packed = packFrame(frame, s.base);
       storeFrame(store, packed.bytes);
       s.base = { id: packed.id, frame, depth: packed.depth };
@@ -426,7 +488,9 @@ export class SessionManager {
 
   async stop(id?: string): Promise<string> {
     const s = this.get(id);
+    this.maskAgain();
     this.sessions.delete(s.id);
+    if (!this.sessions.size) managers.delete(this);
     if (this.current === s.id) this.current = [...this.sessions.keys()].at(-1);
     // Its DevTools session ends with the page.
     s.cdp = undefined;

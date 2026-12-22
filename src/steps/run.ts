@@ -54,7 +54,6 @@ import {
   Snapshot,
   type SnapshotFile,
   snapshotData,
-  frameOf,
   query,
   sourceLevel,
   thingQuery,
@@ -126,7 +125,7 @@ import './fields.ts';
 import { runKeyed } from './flow.ts';
 import { getValues } from './values.ts';
 import type { Surface } from './surface.ts';
-import { checkPage, keepFrame, keepStepFrame, maskedFile } from './frames.ts';
+import { checkPage, keepFrame, keepStepFrame, keptFrame } from './frames.ts';
 import { maybePause, noteStep, scopeVerdict, takeRequest } from './breakpoints.ts';
 import { type HookInfo, type HookKit, runHooks, runTriggerItem } from './hooks.ts';
 import './convert.ts';
@@ -1502,11 +1501,9 @@ async function runInApp(a: StepAction, app: App, ctx: RunCtx, state: DriverState
           () => undefined,
         ));
       if (snap)
-        await keepFrame(
-          ti,
-          { frame: frameOf(maskedFile(snap.file)), assets: new Map(), ms: 0 },
-          { name: what },
-        ).catch(() => undefined);
+        await keepFrame(ti, { frame: keptFrame(snap.file), assets: new Map(), ms: 0 }, { name: what }).catch(
+          () => undefined,
+        );
       if (png) await attachPicture(`failed: ${what}`, png, ti).catch(() => {});
     }
     throw e;

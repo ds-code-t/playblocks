@@ -22,6 +22,7 @@ export {
   type Surface,
   surface,
   tagString,
+  tellAs,
 } from './registry.ts';
 export {
   checkDefinition,

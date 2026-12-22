@@ -23,6 +23,7 @@ import {
 import { Hub, PAGE_FORBIDDEN_TOPICS } from './hub.ts';
 import { attachAttention } from './attention.ts';
 import { SessionManager } from './sessions.ts';
+import { told } from './told.ts';
 
 async function body(req: IncomingMessage): Promise<string> {
   let s = '';
@@ -283,7 +284,7 @@ export function keepHubAlive(cwd: string): void {
       mkdirSync(join(cwd, '.playblocks'), { recursive: true });
       appendFileSync(
         join(cwd, '.playblocks', 'host-errors.log'),
-        `${new Date().toISOString()} ${kind}: ${(e as Error)?.stack ?? String(e)}\n`,
+        `${new Date().toISOString()} ${kind}: ${told((e as Error)?.stack ?? String(e))}\n`,
       );
     } catch {}
     process.stderr.write(`PlayBlocks hub: ${kind} (kept running): ${(e as Error)?.message ?? e}\n`);

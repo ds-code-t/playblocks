@@ -15,7 +15,7 @@
 // The Drawable copy (`drawFrame`) is a view: a page without scripts, written from a frame when
 // something asks to see or open it, and never stored.
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { gunzipSync, gzipSync } from 'node:zlib';
 import { PbError } from '../registry/index.ts';
@@ -231,6 +231,49 @@ export interface SessionSnapshot {
 export function keepSessionIndex(store: string, snapshots: SessionSnapshot[]): void {
   mkdirSync(store, { recursive: true });
   writeFileSync(join(store, 'snapshots.json'), JSON.stringify(snapshots));
+}
+
+/**
+ * Write what a session kept again, each frame and each focus view as `as` gives it: a value found since
+ * to be a secret may stand in a page kept before. The list and the last frame as they are now; undefined
+ * when nothing changed, and nothing is written then.
+ */
+export function keepSessionAgain(
+  store: string,
+  snapshots: SessionSnapshot[],
+  as: (file: SnapshotFile) => SnapshotFile,
+): { snapshots: SessionSnapshot[]; base?: FrameBase } | undefined {
+  if (!existsSync(store)) return undefined;
+  const said = (f: SnapshotFile) => JSON.stringify([f.html, f.meta]);
+  const kept = [...new Set(snapshots.map((s) => s.frame).filter(Boolean))];
+  const views = readdirSync(store).filter((f) => f.includes('.focus-'));
+  const view = (name: string) => JSON.parse(readFileSync(join(store, name), 'utf8')) as SnapshotFile;
+  const differs = (f: SnapshotFile) => said(as(f)) !== said(f);
+  if (!kept.some((id) => differs(readFrame(frameFile(store, id)))) && !views.some((v) => differs(view(v))))
+    return undefined;
+  // Beside the old ones first: each is kept as changes against the one before, whose id is another now.
+  const beside = join(store, 'again');
+  const now = new Map<string, string>();
+  let base: FrameBase | undefined;
+  for (const id of kept) {
+    const frame = as(readFrame(frameFile(store, id)));
+    const packed = packFrame(frame, base);
+    storeFrame(beside, packed.bytes);
+    base = { id: packed.id, frame, depth: packed.depth };
+    now.set(id, packed.id);
+  }
+  rmSync(join(store, 'frames'), { recursive: true, force: true });
+  if (existsSync(join(beside, 'frames'))) renameSync(join(beside, 'frames'), join(store, 'frames'));
+  rmSync(beside, { recursive: true, force: true });
+  for (const name of views) {
+    const f = as(view(name));
+    const parent = f.focus?.parent?.replace(/[0-9a-f]{12}(?=\.json\.gz$)/, (id) => now.get(id) ?? id);
+    if (f.focus && parent) f.focus = { ...f.focus, parent };
+    writeFileSync(join(store, name), JSON.stringify(f));
+  }
+  const list = snapshots.map((s) => ({ ...s, frame: now.get(s.frame) ?? s.frame }));
+  keepSessionIndex(store, list);
+  return { snapshots: list, ...(base ? { base } : {}) };
 }
 
 /**

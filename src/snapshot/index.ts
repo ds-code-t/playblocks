@@ -11,6 +11,7 @@ export {
   frameFile,
   frameOf,
   type FrameBase,
+  keepSessionAgain,
   keepSessionIndex,
   packFrame,
   readFrame,
@@ -51,6 +52,7 @@ export {
   type SnapshotFile,
   THRESHOLDS,
   type Thresholds,
+  withWords,
 } from './model.ts';
 export { type Evidence, evidence, evidenceLine } from './evidence.ts';
 export { MARKER_TYPE, markersIn } from './markers.ts';

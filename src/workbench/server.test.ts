@@ -3,6 +3,7 @@ import { existsSync } from 'node:fs';
 import { type TestContext, test } from 'node:test';
 import { tempDir } from '../../scripts/testkit.ts';
 import { hostFile, readHost, type Session, stopHost } from '../agent/index.ts';
+import type { Driver } from '../driver/index.ts';
 import { defineOp, Registry } from '../registry/index.ts';
 import { startWorkbench, type Workbench } from './server.ts';
 
@@ -29,8 +30,7 @@ async function workbench(
       closes++;
     },
   };
-  wb.sessions.sessions.set('s1', { id: 's1', kind: 'browser', browser } as unknown as Session);
-  wb.sessions.current = 's1';
+  wb.sessions.adopt({ kind: 'browser' } as unknown as Driver, { browser } as unknown as Partial<Session>);
   const port = (wb.server.address() as { port: number }).port;
   return { wb, cwd, port, closed: () => closes };
 }

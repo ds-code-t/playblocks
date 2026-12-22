@@ -177,7 +177,7 @@ export const stateDigest = defineOp({
     const m = sessionsOf(ctx);
     const s = m.get(i.session);
     // The snapshot fails at once on a page held by a dialog, before anything reads the page.
-    const shown = shownDigest(await m.snap(s));
+    const shown = shownDigest(await m.look(s));
     if (ctx.mode === 'human') return shown;
     if (!s.page || !s.context) return shown;
     const cookies = await s.context.cookies(s.page.url()).catch(() => []);

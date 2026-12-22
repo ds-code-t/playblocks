@@ -8,6 +8,7 @@ import { relative, resolve } from 'node:path';
 import { defineOp, type OpTags, PbError } from '../registry/index.ts';
 import { collabOf } from './ops.ts';
 import { toPosix } from '../paths/index.ts';
+import { maskKnown } from '../template/index.ts';
 
 const TAGS: OpTags = {
   input: ['human', 'control'],
@@ -56,7 +57,7 @@ const wbSnap = defineOp({
       const file = resolve(ctx.cwd, i.save);
       const rel = relative(ctx.cwd, file);
       if (rel.startsWith('..')) throw new PbError('E_INPUT', 'save inside the project');
-      writeFileSync(file, r.html);
+      writeFileSync(file, maskKnown(r.html));
       delete r.html;
       r.saved = toPosix(rel);
     }

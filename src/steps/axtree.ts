@@ -2,7 +2,7 @@
 // roles and names only, capped, a text once and not line by line. Chromium only; another browser writes none.
 import type { Page } from '@playwright/test';
 import { outside } from '../driver-browser/index.ts';
-import { cutWords, maskPieces } from '../template/index.ts';
+import { cutWords, maskDrawn, maskPieces } from '../template/index.ts';
 
 const CAP = 20_000;
 
@@ -39,7 +39,7 @@ function inOrder(nodes: AxNode[]): AxNode[] {
   return [...out, ...nodes.filter((n) => !out.has(n))];
 }
 
-export async function fullAxTree(page: Page): Promise<AxTreeFile | undefined> {
+async function fullAxTree(page: Page): Promise<AxTreeFile | undefined> {
   const client = await outside(page);
   if (!client) return undefined;
   try {
@@ -80,7 +80,7 @@ export async function fullAxTree(page: Page): Promise<AxTreeFile | undefined> {
  * Take a masked value that the page cuts in pieces (`Sek<b>ret</b>`) out of the tree, where each piece is
  * a text of its own, and the name of what holds it alone. The words it was cut into are given back.
  */
-export function maskAxPieces(ax: AxTreeFile): string[] {
+function maskAxPieces(ax: AxTreeFile): string[] {
   const texts = ax.nodes.filter((n) => n.role === 'StaticText' && n.name);
   const said = texts.map((n) => n.name as string);
   const words = cutWords(said, true);
@@ -92,4 +92,23 @@ export function maskAxPieces(ax: AxTreeFile): string[] {
       p.name = masked;
   });
   return words;
+}
+
+/**
+ * The page's full accessibility tree as it is written to a file, its text with each known secret masked,
+ * and the words the page cut a masked value into. Undefined where the browser has no DevTools.
+ */
+export async function keptAxTree(
+  page: Page,
+): Promise<{ text: string; nodes: number; cut?: number; words: string[] } | undefined> {
+  const ax = await fullAxTree(page);
+  if (!ax) return undefined;
+  const words = maskAxPieces(ax);
+  for (const n of ax.nodes) if (n.name) n.name = maskDrawn(n.name);
+  return {
+    text: JSON.stringify(ax),
+    nodes: ax.nodes.length,
+    ...(ax.cut ? { cut: ax.cut } : {}),
+    words,
+  };
 }

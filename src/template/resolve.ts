@@ -144,6 +144,11 @@ interface MaskEntry {
 
 const masks = new Map<string, MaskEntry>();
 let maskSeq = 0;
+let maskTimes = 0;
+
+/** Another number each time what is masked changes: what was masked before it is masked again. */
+export const maskStamp = (): number => maskTimes;
+
 let warnedShort = false;
 let maskShort: () => boolean = () => false;
 
@@ -195,12 +200,16 @@ function addText(value: string, o: MaskOptions): void {
   if (had) {
     // Once masked for the run, it stays masked for the run.
     if (!o.owner) had.owner = undefined;
-    if (o.anyCase) had.anyCase = true;
+    if (o.anyCase && !had.anyCase) {
+      had.anyCase = true;
+      maskTimes++;
+    }
     if (o.screens !== false) had.screens = true;
     return;
   }
   if (!o.fromTag) tagMasked.delete(value);
   else tagMasked.add(value);
+  maskTimes++;
   masks.set(value, {
     id: `m${++maskSeq}`,
     value,
@@ -252,7 +261,7 @@ useMaskAdd((v) => addSecret(v, { fromTag: true }));
 // A masked text belongs to the test running when it was masked.
 useMaskOwner(() => getTestScope());
 useMaskDrop((v) => {
-  if (tagMasked.delete(v.trim())) masks.delete(v.trim());
+  if (tagMasked.delete(v.trim()) && masks.delete(v.trim())) maskTimes++;
 });
 
 type BeginListener = (value: string, least: number, beginnings: string[]) => void;
@@ -276,6 +285,7 @@ export function maskBeginnings(value: string, least: number, owner?: object): vo
   const had = m.begun?.least ?? Infinity;
   if (least >= had || least >= value.length) return;
   m.begun = { least, ...(owner ? { owner } : {}) };
+  maskTimes++;
   const told = Array.from({ length: Math.min(value.length, TOLD_LETTERS) - least }, (_, i) =>
     value.slice(0, least + i),
   );
@@ -312,6 +322,7 @@ export function screenMasks(): { value: string; anyCase: boolean }[] {
 
 /** A test ended: its own masked values leave the map (a run's stay). */
 export function dropMasks(owner: object): void {
+  maskTimes++;
   for (const [v, m] of masks)
     if (m.owner === owner) masks.delete(v);
     else if (m.begun?.owner === owner) m.begun = undefined;
@@ -352,11 +363,29 @@ export function maskedBeginnings(): { value: string; anyCase: boolean; least: nu
   );
 }
 
-/** Replace every masked value in text with ******. */
+/** Replace every masked value in text with ******, and nothing else: a tag in it stays as it is written. */
+export const maskKnown = (text: string): string => maskAll(text, maskedValues(), maskedBeginnings());
+
+/** The same for a text of PlayBlocks' own: a tagged span shows as its tag says, raw as written, mask only its key or dots. */
 export function maskText(text: string): string {
-  if (text === MASK) return text;
-  // A tagged span shows as its tag says: raw as written, mask only its key or dots.
-  return maskAll(displayTagged(text), maskedValues(), maskedBeginnings());
+  return text === MASK ? text : maskKnown(displayTagged(text));
+}
+
+/**
+ * A JSON text with each text in it masked on its own, and its numbers as they are: over the whole of it,
+ * a secret of a few digits is in many a time and a size, and one with a quote in it takes along the
+ * quote that ends a text.
+ */
+export function maskJson(json: string): string {
+  if (maskKnown(json) === json) return json;
+  return json.replace(/"(?:[^"\\]|\\.)*"/g, (text) => {
+    if (maskKnown(text) === text) return text;
+    try {
+      return JSON.stringify(maskKnown(JSON.parse(text) as string));
+    } catch {
+      return `"${MASK}"`;
+    }
+  });
 }
 
 /** The same for what a browser tells of its texts as drawn: a style may draw a value in other letters (capitals). */

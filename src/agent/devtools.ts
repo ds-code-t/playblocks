@@ -8,6 +8,7 @@ import { BrowserDriver } from '../driver-browser/index.ts';
 import { defineOp, type OpContext, type OpDef, PbError } from '../registry/index.ts';
 import { searchText } from '../search-core/index.ts';
 import { nodeFp, resolve as resolveField, type Snapshot } from '../snapshot/index.ts';
+import { keptAxTree, keptTrace } from '../steps/index.ts';
 import type { Session, SessionManager } from './sessions.ts';
 import { sessionCdp } from './cdpsession.ts';
 import { insightLines } from './trace.ts';
@@ -201,7 +202,7 @@ const perfTrace = defineOp({
   },
   async run(i: { action: string; session?: string }, ctx) {
     const s = sessionsOf(ctx).get(i.session);
-    browser(s);
+    const { page } = browser(s);
     const cdp = await sessionCdp(s);
     if (i.action === 'start') {
       if (s.tracing)
@@ -231,7 +232,7 @@ const perfTrace = defineOp({
     const dir = join(ctx.cwd, '.playblocks', 'traces');
     mkdirSync(dir, { recursive: true });
     const file = join(dir, `${s.id}-${Date.now()}.json.gz`);
-    writeFileSync(file, gzipSync(text));
+    writeFileSync(file, gzipSync(keptTrace(page, text)));
     s.lastTrace = file;
     return { file: relative(ctx.cwd, file), bytes: text.length };
   },
@@ -594,17 +595,16 @@ const axQuery = defineOp({
   async run(i: { session?: string; ref?: string; role?: string; name?: string; full?: boolean }, ctx) {
     const m = sessionsOf(ctx);
     const s = m.get(i.session);
-    browser(s);
+    const { page } = browser(s);
     const cdp = await sessionCdp(s);
     await send(cdp, 'Accessibility.enable').catch(() => undefined);
     if (i.full) {
-      const tree = (await send(cdp, 'Accessibility.getFullAXTree')) as { nodes?: AxNode[] };
-      const nodes = tree.nodes ?? [];
+      const tree = await keptAxTree(page);
       const dir = join(ctx.cwd, '.playblocks', 'ax');
       mkdirSync(dir, { recursive: true });
       const file = join(dir, `${s.id}.json`);
-      writeFileSync(file, JSON.stringify(nodes));
-      return { source: 'ax-cdp', file: relative(ctx.cwd, file), nodes: nodes.length };
+      writeFileSync(file, tree?.text ?? '');
+      return { source: 'ax-cdp', file: relative(ctx.cwd, file), nodes: tree?.nodes ?? 0 };
     }
     await send(cdp, 'DOM.enable');
     const doc = (await send(cdp, 'DOM.getDocument', { depth: 0 })) as { root: { nodeId: number } };
@@ -618,7 +618,7 @@ const axQuery = defineOp({
       .slice(0, 30)
       .map((n) => ({ role: n.role?.value, name: n.name?.value }));
     if (!i.ref) return { source: 'ax-cdp', nodes };
-    const sn: Snapshot = await m.snap(s);
+    const sn: Snapshot = await m.look(s);
     const node = sn.node(i.ref);
     const ax = nodes[0];
     const role = resolveField('role', [

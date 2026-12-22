@@ -26,7 +26,14 @@ import {
   test,
 } from '@playwright/test';
 import { durationMs } from '../lexicon/index.ts';
-import { maskText, secretTyped, withoutBeginnings, withoutValue, withoutWords } from '../template/index.ts';
+import {
+  maskJson,
+  maskText,
+  secretTyped,
+  withoutBeginnings,
+  withoutValue,
+  withoutWords,
+} from '../template/index.ts';
 import { feedOf } from '../watch/index.ts';
 import {
   currentSettings,
@@ -432,6 +439,21 @@ async function dropTrace(cdp: CDPSession): Promise<void> {
   } catch {}
 }
 
+/**
+ * A performance trace of a page, as it is written to a file: known secrets masked. Chrome writes every
+ * address the page asked for, at each key of a secret too, and each header of the answer: one that tells
+ * how the secret begins keeps the place it goes to, and no more.
+ */
+export function keptTrace(page: Page, trace: string): string {
+  const feed = feedOf(page);
+  const kept = (said: string) => withoutBeginnings(said, (t) => feed.tells(t));
+  return maskJson(
+    trace
+      .replace(/\b[a-z][\w+.-]*:\/\/(?:[^"\\\s]|\\.)+/gi, kept)
+      .replace(/("value":")((?:[^"\\]|\\.)*)(?=")/g, (_all, key: string, said: string) => key + kept(said)),
+  );
+}
+
 /** Stop Chrome's trace and give back its text (JSON). */
 async function endTrace(cdp: CDPSession): Promise<string | undefined> {
   const done = new Promise<{ stream?: string }>((r) =>
@@ -626,18 +648,11 @@ export async function finishRecording(ti: TestInfo): Promise<void> {
   if (rec.trace?.cdp && !rec.trace.paused && !failed) loose = { cdp: rec.trace.cdp, page: rec.trace.page };
   else if (rec.trace?.cdp && !rec.trace.paused) {
     try {
-      let text = await endTrace(rec.trace.cdp);
-      // Chrome writes every address the page asked for, at each key of a secret too, and each header of
-      // the answer: one that tells how the secret begins keeps the place it goes to, and no more.
-      const feed = feedOf(rec.trace.page);
-      const kept = (said: string) => withoutBeginnings(said, (t) => feed.tells(t));
-      text = text
-        ?.replace(/\b[a-z][\w+.-]*:\/\/(?:[^"\\\s]|\\.)+/gi, kept)
-        .replace(/("value":")((?:[^"\\]|\\.)*)(?=")/g, (_all, key: string, said: string) => key + kept(said));
+      const text = await endTrace(rec.trace.cdp);
       if (text) {
         mkdirSync(dir, { recursive: true });
         const f = join(dir, 'perf-trace.json.gz');
-        writeFileSync(f, gzipSync(maskText(text)));
+        writeFileSync(f, gzipSync(keptTrace(rec.trace.page, text)));
         await attach('diagnosis: performance trace', f, 'application/gzip');
         lines.push(
           "- Chrome's performance trace of the last stretch: `diagnosis/perf-trace.json.gz` (open it in DevTools' Performance panel, or run `playblocks records open <record> --perf` for its findings)",

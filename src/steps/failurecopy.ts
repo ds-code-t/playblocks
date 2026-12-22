@@ -23,7 +23,6 @@ import {
   evidence,
   evidenceLine,
   focusOf,
-  frameOf,
   query,
   RECIPES,
   Snapshot,
@@ -32,13 +31,12 @@ import {
 } from '../snapshot/index.ts';
 import { mayRun, type Reach } from '../registry/index.ts';
 import { onCutSecrets, recordEvent } from '../records/index.ts';
-import { maskDrawn, maskText } from '../template/index.ts';
 import { getTestScope } from '../data/index.ts';
 import { currentSettings, reachOf, timelineOf } from '../settings/index.ts';
-import { fullAxTree, maskAxPieces } from './axtree.ts';
+import { keptAxTree } from './axtree.ts';
 import { checkCopy } from './copycheck.ts';
 import { cutShown, heldSecrets } from './heldsecrets.ts';
-import { keepFrame, maskedFile } from './frames.ts';
+import { keepFrame, keptFrame, maskedFile } from './frames.ts';
 
 const lines = new WeakMap<TestInfo, string[]>();
 const failedTarget = new WeakMap<TestInfo, string>();
@@ -86,7 +84,7 @@ async function keepFailureFrame(
 ): Promise<{ id: string; frame: SnapshotFile; assets: Map<string, Buffer> }> {
   const t0 = performance.now();
   const { drawing, assets } = await frameDrawing(page, at.drawn, at.sheets);
-  const frame = frameOf(maskedFile(at.file), drawing);
+  const frame = keptFrame(at.file, drawing);
   const id = await keepFrame(ti, { frame, assets, ms: Math.round(performance.now() - t0) }, { name });
   return { id, frame, assets };
 }
@@ -102,16 +100,15 @@ export async function keepFailureCopy(ti: TestInfo, page: Page | undefined): Pro
   mkdirSync(dir, { recursive: true });
   // The full accessibility tree, read by DevTools from outside.
   try {
-    const ax = await fullAxTree(page);
+    const ax = await keptAxTree(page);
     if (ax) {
-      const words = maskAxPieces(ax);
-      cutShown.set(page, words);
-      onCutSecrets(words);
+      cutShown.set(page, ax.words);
+      onCutSecrets(ax.words);
       const f = join(dir, 'ax.json');
-      writeFileSync(f, maskDrawn(JSON.stringify(ax)));
+      writeFileSync(f, ax.text);
       kept.files.push('diagnosis/ax.json');
       out.push(
-        `- The full accessibility tree (${ax.nodes.length} nodes, roles and names, from DevTools${ax.cut ? `; ${ax.cut} more cut` : ''}): \`diagnosis/ax.json\``,
+        `- The full accessibility tree (${ax.nodes} nodes, roles and names, from DevTools${ax.cut ? `; ${ax.cut} more cut` : ''}): \`diagnosis/ax.json\``,
       );
     }
   } catch {}
@@ -141,7 +138,7 @@ export async function keepFailureCopy(ti: TestInfo, page: Page | undefined): Pro
       out.push(`- No frame of the page: ${(e as Error).message.split('\n')[0]}`);
     }
     const f = join(dir, 'snapshot.json');
-    writeFileSync(f, maskText(JSON.stringify(file)));
+    writeFileSync(f, JSON.stringify(file));
     kept.files.push('diagnosis/snapshot.json');
     await ti
       .attach('diagnosis: composite', { path: f, contentType: 'application/json' })
@@ -178,7 +175,7 @@ export async function keepFailureCopy(ti: TestInfo, page: Page | undefined): Pro
     if (refs[0])
       try {
         const fo = focusOf(snap, { ref: refs[0], margin: 80, parentFile: 'diagnosis/snapshot.json' });
-        writeFileSync(join(dir, 'focus.json'), maskText(JSON.stringify(fo)));
+        writeFileSync(join(dir, 'focus.json'), JSON.stringify(fo));
         kept.files.push('diagnosis/focus.json');
         out.push(
           `- The area around ${refs[0]} as its own composite (${fo.focus.nodes} of ${fo.focus.of} nodes, linked to the full one): \`diagnosis/focus.json\``,

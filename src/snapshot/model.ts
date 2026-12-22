@@ -1,3 +1,4 @@
+import { SCOPE_ATTR } from './ids.ts';
 import type { Override } from './overrides.ts';
 import type { SourceReport } from './sources.ts';
 
@@ -229,6 +230,38 @@ export const ATTR = {
    */
   ownWindow: 'data-pb-own-window',
 } as const;
+
+/** The facts that are PlayBlocks' own refs and numbers, and never a word of the page. */
+const NUMBERS = [
+  ATTR.id,
+  ATTR.box,
+  ATTR.cover,
+  ATTR.hoverBy,
+  ATTR.fg,
+  ATTR.bg,
+  ATTR.border,
+  ATTR.scroll,
+  ATTR.pageScroll,
+  ATTR.opacity,
+  ATTR.font,
+  ATTR.valueLength,
+  ATTR.residual,
+  SCOPE_ATTR,
+];
+const FACT = new RegExp(` (?:${NUMBERS.join('|')})="[^"]*"`, 'g');
+/** What stands in a fact's place while the words around it change: a letter no page is written in. */
+const HELD = '\uE0F5';
+
+/**
+ * Markup with its page's words changed (a secret masked) and PlayBlocks' own facts as they were: a
+ * secret of a few digits is in many a ref and a box, and an element whose ref changed is another one.
+ */
+export function withWords(html: string, change: (html: string) => string): string {
+  if (change(html) === html) return html;
+  const facts = html.match(FACT) ?? [];
+  let i = 0;
+  return change(html.replace(FACT, HELD)).replaceAll(HELD, () => facts[i++] ?? '');
+}
 
 /** One source's statement about one field of a node. */
 export interface Claim {

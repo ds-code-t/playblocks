@@ -20,6 +20,7 @@ import { PbError } from '../registry/index.ts';
 import { currentSettings } from '../settings/index.ts';
 import {
   assetsOf,
+  type Drawing,
   type FrameBase,
   frameOf,
   howAlike,
@@ -29,9 +30,11 @@ import {
   recipeOf,
   saveFrame,
   savedFrame,
+  Snapshot,
   type SnapshotFile,
+  withWords,
 } from '../snapshot/index.ts';
-import { maskDeep, maskText } from '../template/index.ts';
+import { maskDeep, maskStamp, maskText } from '../template/index.ts';
 import type { FeedStamp } from '../watch/index.ts';
 import { handOn, pageRead, pageStamp, readBefore, type StepRead } from './capture.ts';
 import { log, type LogOptions } from './outcome.ts';
@@ -57,9 +60,45 @@ interface Held {
 /** A page as it is kept: known secrets masked in its markup, its address and its title. */
 export const maskedFile = (file: SnapshotFile): SnapshotFile => ({
   ...file,
-  html: maskText(file.html),
+  html: withWords(file.html, maskText),
   ...(file.meta ? { meta: maskDeep(file.meta) } : {}),
 });
+
+/** The frame a page is kept as, with what a drawing of it needs: known secrets masked, in an address of a picture too. */
+export const keptFrame = (file: SnapshotFile, drawing?: Drawing): SnapshotFile =>
+  frameOf(
+    maskedFile(file),
+    drawing && {
+      ...drawing,
+      assets: Object.fromEntries(Object.entries(drawing.assets).map(([at, name]) => [maskText(at), name])),
+    },
+  );
+
+/** What each page read is told as, and by which masks. */
+const told = new WeakMap<Snapshot, { stamp: number; page: Snapshot }>();
+
+/**
+ * A page read, as it may be told: with each known secret masked as the kept page masks it, before any
+ * line is cut from it. The read itself where it holds none, so the text stands as it is drawn; what a
+ * step finds and checks is asked of the read. A value may be found to be a secret after the page was
+ * read, so it is asked for when something is told, never before.
+ */
+export function toldPage(read: Snapshot): Snapshot {
+  const stamp = maskStamp();
+  const had = told.get(read);
+  if (had?.stamp === stamp) return had.page;
+  const file = maskedFile(read.file);
+  const same = file.html === read.file.html && JSON.stringify(file.meta) === JSON.stringify(read.file.meta);
+  const page = same ? read : new Snapshot(file);
+  // What holds no secret keeps its text in full and as it is drawn, which the markup does not hold.
+  if (!same)
+    for (const n of page.nodes) {
+      const was = read.byRef.get(n.ref);
+      if (was && was.text !== n.text && was.el.textContent === n.el.textContent) n.text = was.text;
+    }
+  told.set(read, { stamp, page });
+  return page;
+}
 
 /** The page now: the step's read (the one given, else reused while nothing changed) and its drawing; the frame when wanted. */
 async function readFrame(page: Page, given?: StepRead): Promise<Held> {
@@ -69,7 +108,7 @@ async function readFrame(page: Page, given?: StepRead): Promise<Held> {
   let frame: SnapshotFile | undefined;
   return {
     // Values saved under secret keys (and secret sources) never reach a kept page.
-    frame: () => (frame ??= frameOf(maskedFile(read.file()), drawing)),
+    frame: () => (frame ??= keptFrame(read.file(), drawing)),
     assets,
     ms: read.ms + Math.round(performance.now() - t0),
     elements: read.elements,

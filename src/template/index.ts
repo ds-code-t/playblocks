@@ -31,7 +31,10 @@ export {
   dropMasks,
   maskBeginnings,
   maskedValues,
+  maskJson,
+  maskKnown,
   maskMap,
+  maskStamp,
   maskValue,
   maskWritten,
   screenMasks,
@@ -66,6 +69,7 @@ export { cutWords, maskedStretches, maskPieces, withoutWords, WORD } from './pie
 export {
   begins,
   halfTyped,
+  maskTyping,
   repeated,
   secretTyped,
   typed,

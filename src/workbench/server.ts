@@ -91,7 +91,7 @@ export async function startWorkbench(o: WorkbenchOptions): Promise<Workbench> {
       await sessions.input(s, () => runSentence(s.page!, sentence, { mode: 'human', timeout: 5000 }));
       return `done: ${sentence}`;
     }
-    const snap = await sessions.snap(s);
+    const snap = await sessions.look(s);
     const target = sentence.replace(/^(find|highlight|show)\s+/i, '');
     const m = queryOne(snap, target, { mode: 'human' });
     await collab.place(s, [{ id: collab.id('p'), kind: 'highlight', ref: m.ref }], true);

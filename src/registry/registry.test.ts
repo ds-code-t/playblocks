@@ -19,6 +19,7 @@ import {
   SURFACES,
   surface,
   tagString,
+  tellAs,
 } from './index.ts';
 
 const human = defineOp({
@@ -243,4 +244,32 @@ test('editDistance counts the letters added, removed or changed, and a cap stops
   assert.equal(editDistance('a', 'abcdef', 2), 3);
   // Within the cap's reach the distance is exact, even past the cap.
   assert.equal(editDistance('abc', 'xyz', 2), 3);
+});
+
+test('what an operation on a live session says goes through one place, before it is cut or written; no other does', async (t) => {
+  const cwd = tempDir(t, 'pb-told-');
+  const said = { name: 'a pin', words: 'x'.repeat(500) };
+  const op = (name: string, host?: 'session') =>
+    defineOp({
+      name,
+      group: 'page',
+      summary: 'a test',
+      tags: { input: ['human'], view: ['human'], on: ['cli'], effect: 'read' },
+      ...(host ? { host } : {}),
+      params: { fail: { type: 'boolean' } },
+      run: (i: { fail?: boolean }) => {
+        if (i.fail) throw new PbError('E_STATE', 'no pin', { possibleCause: 'the pin' });
+        return [said];
+      },
+    });
+  const reg = new Registry().add(op('live', 'session'), op('files'));
+  const change = (v: unknown): unknown => JSON.parse(JSON.stringify(v).replaceAll('pin', '***'));
+  tellAs((v) => change(v));
+  t.after(() => tellAs((v) => v));
+  const live = await invoke(reg, 'live', {}, { cwd, budget: 200 });
+  assert.match(readFileSync(live.trunc!.file!, 'utf8'), /"a \*\*\*"/);
+  assert.equal((await invoke(reg, 'live', {}, { cwd, where: 'name~pin' })).items!.length, 0);
+  const failed = await invoke(reg, 'live', { fail: true }, { cwd });
+  assert.deepEqual([failed.err?.code, failed.err?.msg, failed.err?.cause], ['E_STATE', 'no ***', 'the ***']);
+  assert.deepEqual((await invoke(reg, 'files', {}, { cwd })).items, [said]);
 });

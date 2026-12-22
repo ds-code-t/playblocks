@@ -121,6 +121,16 @@ setPictureCover((page) => (masking() ? maskCover(page, true).cover : undefined))
 useMaskedWords((text) => maskText(text) !== text);
 useKeptWords(maskText);
 
+/** A picture of one grey dot, in the place of one that may show a masked value and was not taken here. */
+const DOT = 'data:image/gif;base64,R0lGODlhAQABAIAAAICAgAAAACH5BAAAAAAALAAAAAABAAEAAAICRAEAOw==';
+
+/**
+ * A report another program wrote of a page (Lighthouse), as it may be kept: known secrets masked in its
+ * text, and its pictures of the page left out while one may show in them, since none was covered.
+ */
+export const keptReport = (html: string): string =>
+  maskText(mayShowMasked() ? html.replace(/data:image\/(?:png|jpeg|webp);base64,[\w+/=]+/g, DOT) : html);
+
 const smallCovers = new WeakMap<Page, { cover: () => Promise<Unshown>; before: Unshown }>();
 
 /**

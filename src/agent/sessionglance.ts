@@ -7,6 +7,7 @@ import { joinSettings, runSettings, type SettingsPatch } from '../settings/index
 import { loadSnapshot, type Snapshot } from '../snapshot/index.ts';
 import { type AttentionFlag, collectFlags, type FlagRule, rulesHere } from './attention.ts';
 import { flagLine, type GlanceFacts, glance, headOf, look } from './glance.ts';
+import { toldPage } from '../steps/index.ts';
 import { feedOf } from '../watch/index.ts';
 import { type BaselineSide, samePage } from './pagebaseline.ts';
 import { dialogLine, type Session, type SessionManager } from './sessions.ts';
@@ -174,12 +175,13 @@ export async function sessionGlance(
   const before = s.shown ?? d.pages[0];
   const moved =
     d.input || !!s.watch?.rows.some((r) => r.seq > d.from && r.kind === 'nav' && r.sub === 'committed');
+  // Asked when it is told: a page read before a value was known to be a secret may hold it.
   const facts = (now: Snapshot): GlanceFacts => ({
-    now,
-    between: d.pages,
+    now: toldPage(now),
+    between: d.pages.map(toldPage),
     rules,
     lines: d.lines,
-    ...(before ? { before } : {}),
+    ...(before ? { before: toldPage(before) } : {}),
     ...place,
   });
 
@@ -206,7 +208,7 @@ export async function sessionGlance(
   // A dialog of the page holds it: it is not read until it is answered, and the reply names it.
   if (dialog)
     return [
-      `${headOf({ now, ...place })}: ${how === 'asked' ? dialog : 'a dialog waits for its answer'}`,
+      `${headOf({ now: toldPage(now), ...place })}: ${how === 'asked' ? dialog : 'a dialog waits for its answer'}`,
       ...flags.filter((f) => f.row.kind !== 'dialog').map((f) => flagLine(f, rows).line),
     ];
   seen ??= look(facts(now));
@@ -214,7 +216,7 @@ export async function sessionGlance(
     s.glanced = false;
     return [];
   }
-  const baseline = baselineFor(s, d, now, ctx.cwd);
+  const baseline = baselineFor(s, d, toldPage(now), ctx.cwd);
   s.shown = now;
   return glance(
     {

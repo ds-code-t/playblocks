@@ -1,0 +1,256 @@
+// A secret on a live session, on Chrome: a page that says it again in every way a page can (as it is
+// typed, late, in its address, its console, its errors, in a name too long for a line, cut in pieces)
+// shows it in no reply of any operation and in no file the session leaves, whichever way the line says
+// that it is one, and also where the page showed it before anything did.
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { join } from 'node:path';
+import { test } from 'node:test';
+import { decodePng } from '../select/index.ts';
+import { filesLeft, tempDir } from '../../scripts/testkit.ts';
+import { type Envelope, invoke, Registry } from '../registry/index.ts';
+import { ops, SessionManager } from './index.ts';
+
+const LONG = 'The note you left with us this morning, as it stands now: ';
+const PAGE = `<!doctype html><title>Notes</title><style>.loud { text-transform: uppercase } .green { color: #0c0; font-weight: 900 }</style>
+<label>Note <input id="note"></label> <label>Copy <input id="copy"></label>
+<button id="long">Long</button> <button onclick="throw new Error('cannot send ' + note.value)">Send</button>
+<p id="echo"></p><p id="found"></p><p id="cut"></p><p id="loud" class="loud"></p><p id="green" class="green"></p>
+<p id="token"></p><h2 class="loud">Plain words</h2>
+<script>
+fetch('/token').then((r) => r.text()).then((t) => { token.textContent = t; });
+note.oninput = () => {
+  const v = note.value;
+  echo.textContent = 'typed ' + v;
+  copy.value = v;
+  long.textContent = ${JSON.stringify(LONG)} + v + ' and more';
+  cut.innerHTML = 'cut ' + v.slice(0, 4) + '<b>' + v.slice(4) + '</b>';
+  loud.textContent = 'loud ' + v;
+  green.textContent = v;
+  document.title = 'Note ' + v;
+  history.replaceState(null, '', '/?note=' + encodeURIComponent(v));
+  localStorage.setItem('last ' + v, v);
+  console.log('note', v, { v });
+  fetch('/ask?q=' + encodeURIComponent(v)).then((r) => r.text()).then((t) => { found.textContent = t; });
+};
+</script>`;
+
+/** The page's server: an answer to an early key comes after the answers to those typed next, the whole one last. */
+async function site(t: { after(fn: () => void): void }): Promise<string> {
+  const server = createServer((req, res) => {
+    const url = new URL(req.url ?? '/', 'http://x');
+    const say = (body: string, type = 'text/plain') => res.writeHead(200, { 'content-type': type }).end(body);
+    if (url.pathname === '/token') return void say(`token ${process.env.PAGE_TOKEN}`);
+    if (url.pathname !== '/ask') return void say(PAGE, 'text/html');
+    const q = url.searchParams.get('q') ?? '';
+    setTimeout(() => say(`nothing found for ${q}`), q.length > 12 ? 600 : 400 - q.length * 25);
+  });
+  await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
+  t.after(() => server.close());
+  return `http://127.0.0.1:${(server.address() as AddressInfo).port}/`;
+}
+
+/** The secret of each way to say that a value is one, and the line that types it. */
+const WAYS = {
+  'a secret by its name': {
+    value: 'ZQ7x-Vault9 "kite" & co',
+    line: 'enter "{{secret:NOTE}}" into the "Note" Textbox',
+  },
+  'kept secret': {
+    value: 'WJ4k-Marble2 fern',
+    line: 'save "WJ4k-Marble2 fern" kept secret as "n", then enter "{{n}}" into the "Note" Textbox',
+  },
+  $mask: {
+    value: 'HV8p-Cobalt6 moss',
+    line: `enter "{{$mask('HV8p-Cobalt6 moss')}}" into the "Note" Textbox`,
+  },
+};
+
+for (const [i, [way, { value, line }]] of Object.entries(WAYS).entries())
+  test(`${way}: typed on a live session, it is in no reply and in no file`, async (t) => {
+    process.env.NOTE = WAYS['a secret by its name'].value;
+    // Another one each time: what is masked once is masked for as long as the process lives.
+    const TOKEN = `TKN-${i}e-Juniper`;
+    process.env.PAGE_TOKEN = TOKEN;
+    const base = await site(t);
+    const cwd = tempDir(t, 'pb-livesecret-');
+    const sessions = new SessionManager(cwd);
+    t.after(() => sessions.stopAll());
+    const registry = new Registry().add(...ops);
+    const replies: Envelope[] = [];
+    const call = async (op: string, input: Record<string, unknown> = {}, o = {}): Promise<Envelope> => {
+      const env = await invoke(registry, op, input, { cwd, services: { sessions, registry }, ...o });
+      replies.push(env);
+      return env;
+    };
+    const full = { mode: 'full' as const };
+
+    assert.ok((await call('session.start', { url: base, profile: { timeline: 'dense' } })).ok);
+    await call('snap');
+    await call('perf.trace', { action: 'start' });
+    let typing = true;
+    const step = call('step', { sentence: line }).finally(() => (typing = false));
+    // What another call reads while the letters go in tells no beginning of it either.
+    while (typing) for (const op of ['snap', 'logs', 'network']) await call(op, {}, full);
+    const typed = await step;
+    assert.ok(typed.ok, JSON.stringify(typed.err));
+    const page = sessions.get().page!;
+    assert.equal(await page.locator('#note').inputValue(), value, 'the page got the value itself');
+    // What another call saw meanwhile is no change to tell; where the page is, always is.
+    assert.match(JSON.stringify(typed.items), /page: Note \*{6}/);
+    await page.waitForFunction((v) => document.querySelector('#found')?.textContent?.endsWith(v), value);
+    await call('perf.trace', { action: 'stop' });
+
+    // Checks and references are asked of the page as it is.
+    const known = way === 'a secret by its name' ? '{{secret:NOTE}}' : value;
+    const checks = [
+      `ensure the "Copy" Textbox value is "${known}"`,
+      `ensure the Text containing "typed ${known}" is visible`,
+      'save the "Copy" Textbox value as "copy"',
+      'ensure "{{copy}}" has a value',
+    ];
+    for (const sentence of checks) {
+      const env = await call('step', { sentence });
+      assert.ok(env.ok, `${sentence}: ${JSON.stringify(env.err)}`);
+    }
+    await call('step', { sentence: 'ensure the "Copy" Textbox value is "other"', timeout: 300 });
+    await call('step', { sentence: 'click the "nothing found" Button', timeout: 300 });
+    await call('step', { sentence: 'click the "Send" Button' });
+
+    const outline = await call('snap');
+    const lines = (outline.items ?? []).slice(1).map(String);
+    assert.ok(
+      lines.some((l) => /cut \*{6}/.test(l)),
+      lines.join('\n'),
+    );
+    // A ref an outline names is the element's own, and what holds no secret is told as it is drawn.
+    const long = lines.find((l) => l.includes('button "The note you left'))!.split(' ')[0]!;
+    assert.ok((await call('act', { action: 'hover', target: long })).ok);
+    await call('snap', {}, full);
+    await call('snap', { focus: long }, full);
+    await call('snap', { since: 's1-1' }, full);
+    await call('snap.diff', { from: 's1-1', to: 'latest' });
+    await call('glance');
+    await call('find', { q: 'the Button containing "The note"' });
+    await call('find', { q: `text=${value}` });
+    await call('find.explain', { q: 'the Textbox' });
+    await call('evidence', { target: long }, full);
+    for (const op of ['session.list', 'state.digest', 'diagnose', 'network', 'logs'])
+      await call(op, {}, full);
+    await call('watch', { limit: 500, wait: 1 }, full);
+    const rows = (await call('watch', { kinds: ['net'], match: '/ask' }, full)).items![0] as {
+      rows: { id: string }[];
+    };
+    await call('net.get', { id: rows.rows.at(-1)!.id }, full);
+    await call('net.search', { q: 'nothing found' }, full);
+    await call('eval', { js: 'document.body.innerHTML' }, full);
+    await call('eval', { js: '({ [note.value]: [note.value, document.title] })' }, full);
+    await call('eval', { js: 'note.value + copy.value', pure: true }, full);
+    await call('cdp', { method: 'DOM.getDocument', params: { depth: -1 } }, full);
+    await call('ax.query', { role: 'button' }, full);
+    await call('ax.query', { full: true }, full);
+    await call('styles', { ref: long }, full);
+    await call('listeners', { ref: long }, full);
+    await call('screenshot', { path: 'plain.png' });
+    await call('screenshot', { marks: true });
+    await call('screenshot', { full: true, path: 'whole.png' });
+    await call('mem.snapshot', {}, full);
+    // A reply cut to a budget leaves the whole of it in a file.
+    await call('eval', { js: 'document.body.innerHTML' }, { ...full, budget: 200 });
+    const failed = replies.filter((r) => !r.ok).map((r) => `${r.op}: ${r.err?.msg}`);
+    assert.equal(failed.length, 2, failed.join('\n'));
+
+    const begun = value.slice(0, 4);
+    for (const r of replies)
+      assert.ok(!JSON.stringify(r).includes(begun), `${r.op}: ${around(JSON.stringify(r), begun)}`);
+    const left = () => filesLeft(cwd);
+    const kinds = ['frames/', '.focus-', 'watch/', 'bodies/', 'traces/', 'ax/', 'heaps/', 'out/', 'screens/'];
+    for (const kind of kinds)
+      assert.ok(
+        left().some(([f]) => f.includes(kind)),
+        `a file of ${kind}`,
+      );
+    const clean = (secret: string) => {
+      for (const [file, text] of left())
+        assert.ok(!text.includes(secret), `${file}: ${around(text, secret)}`);
+    };
+    clean(begun);
+    // Its green words are painted over in every picture.
+    for (const [file] of left().filter(([f]) => f.endsWith('.png'))) {
+      const { data } = decodePng(readFileSync(join(cwd, file)));
+      let green = 0;
+      for (let i = 0; i < data.length; i += 4)
+        if (data[i] < 60 && data[i + 1] > 150 && data[i + 2] < 60) green++;
+      assert.equal(green, 0, `${file} shows ${green} green pixels`);
+    }
+
+    // A value the page showed from the start, found to be a secret by a line of now: what was kept of it
+    // before is masked too, and the pages kept still open by their ids.
+    assert.ok(left().some(([, text]) => text.includes(TOKEN)));
+    replies.length = 0;
+    assert.ok((await call('step', { sentence: 'enter "{{secret:PAGE_TOKEN}}" into the "Copy" Textbox' })).ok);
+    await call('snap.diff', { from: 's1-1', to: 's1-3' });
+    await call('snap', { since: 's1-2' });
+    await call('watch', { limit: 500 }, full);
+    for (const r of replies) assert.ok(r.ok && !JSON.stringify(r).includes(TOKEN), JSON.stringify(r));
+    const before = left().filter(([f]) => !/traces|heaps|out\/|ax\//.test(f));
+    for (const [file, text] of before) assert.ok(!text.includes(TOKEN), `${file}: ${around(text, TOKEN)}`);
+    await sessions.stopAll();
+    clean(begun);
+  });
+
+test('a card number typed into a page that never answers leaves the replies to be read, and its digits in the refs', async (t) => {
+  const server = createServer((req, res) => {
+    // An early key is answered and the last one never is: the page may still tell of it, for good. It says
+    // how the number begins once, so nothing sees it repeated.
+    if (req.url!.startsWith('/ask?early')) return void setTimeout(() => res.end('no card like 41118'), 150);
+    if (req.url!.startsWith('/ask')) return;
+    res.writeHead(200, { 'content-type': 'text/html' }).end(`<!doctype html><title>Pay 4</title>
+<label>Card <input id="card"></label><p>Step 4 of 41</p><p id="found"></p>
+${Array.from({ length: 60 }, (_, i) => `<button>Card ${i}</button>`).join('')}
+<script>card.oninput = () => {
+  if (card.value.length === 5) fetch('/ask?early').then((r) => r.text()).then((x) => { found.textContent = x; });
+  if (card.value.length < 16) return;
+  fetch('/ask?last=' + card.value);
+  // Longer than a kept page writes a text: cut there, it would end in six digits of the number.
+  found.title = 'w '.repeat(247) + card.value;
+};</script>`);
+  });
+  await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
+  t.after(() => {
+    server.closeAllConnections();
+    server.close();
+  });
+  process.env.PLAYBLOCKS_SECRET_CARD = '4111854296307415';
+  t.after(() => delete process.env.PLAYBLOCKS_SECRET_CARD);
+  const cwd = tempDir(t, 'pb-livecard-');
+  const sessions = new SessionManager(cwd);
+  t.after(() => sessions.stopAll());
+  const registry = new Registry().add(...ops);
+  const call = (op: string, input: Record<string, unknown> = {}) =>
+    invoke(registry, op, input, { cwd, services: { sessions, registry } });
+  await call('session.start', { url: `http://127.0.0.1:${(server.address() as AddressInfo).port}/` });
+  const typed = await call('step', { sentence: 'enter "{{secret:CARD}}" into the "Card" Textbox' });
+  await sessions.get().page!.waitForFunction(() => document.querySelector('#found')!.textContent);
+  const lines = (await call('snap')).items!.slice(1).map(String);
+  assert.ok(
+    lines.some((l) => /text "Step 4 of 41"/.test(l)),
+    lines.join('\n'),
+  );
+  assert.ok(
+    lines.some((l) => /text "no card like \*{6}"/.test(l)),
+    lines.join('\n'),
+  );
+  assert.equal(lines.filter((l) => /^n\d+ button "Card \d+"/.test(l)).length, 60);
+  for (const said of [typed.items, lines]) assert.doesNotMatch(JSON.stringify(said), /redacted|4111/);
+  const pages = filesLeft(cwd).filter(([f]) => f.includes('/frames/'));
+  assert.ok(pages.some(([, text]) => text.includes('w w ******')));
+  for (const [file, text] of pages) assert.ok(!text.includes('w 4111'), file);
+});
+
+const around = (text: string, what: string): string => {
+  const at = text.indexOf(what);
+  return text.slice(Math.max(0, at - 160), at + 60);
+};

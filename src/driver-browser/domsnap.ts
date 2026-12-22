@@ -159,6 +159,10 @@ export function useMaskedWords(holds: (text: string) => boolean): void {
   holdsMasked = holds;
 }
 
+/** A long text as it is written, cut; whole where it holds a masked value, which a cut would leave half of, in clear. */
+const cutAt = (text: string, most: number): string =>
+  text.length > most && !holdsMasked(text) ? text.slice(0, most) : text;
+
 /** A reply taken apart and walked: what the step reads live, and the markup when it is wanted. */
 export interface DomTree {
   count: number;
@@ -1347,7 +1351,7 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
     let v = v0;
     if (k === 'value' && v && secret(el)) v = '******';
     if (k === 'src' && v.startsWith('data:')) v = 'data:…';
-    return WHOLE_ATTRIBUTE.test(k) ? v : v.slice(0, 500);
+    return WHOLE_ATTRIBUTE.test(k) ? v : cutAt(v, 500);
   };
 
   // One walk for both: reading (`write` false) gathers the lists, writing gives the markup.
@@ -1447,7 +1451,7 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
           parts.push(` ${SCOPE_ATTR}="${refFor(prefix, host.backend)}"`);
         // Drawn pseudo content, on the owner: words, glyphs, required marks, units, counts.
         for (const [k, v] of Object.entries(pseudoOf(el)))
-          parts.push(` data-pb-${k}="${escA(v.slice(0, 200))}"`);
+          parts.push(` data-pb-${k}="${escA(cutAt(v, 200))}"`);
         for (const [k, v0] of el.attrs) {
           // An option says whether it is chosen now, not whether the markup chose it.
           if (tag === 'option' && k.toLowerCase() === 'selected') continue;
@@ -1456,7 +1460,7 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
         }
         const own = attributeWords(el);
         if (own && own !== attr(el, 'value') && own !== attr(el, 'placeholder'))
-          parts.push(` data-pb-words="${escA(own.slice(0, 500))}"`);
+          parts.push(` data-pb-words="${escA(cutAt(own, 500))}"`);
         if (tag === 'option' && el.selected) parts.push(' selected=""');
         if (el.clickable && !CLICKED.test(tag)) parts.push(' data-pb-click="1"');
         if (displayNone && !hiddenAncestor) parts.push(' data-pb-display="none"');
@@ -1477,7 +1481,7 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
         }
         if ((CONTROL.test(tag) || CONTROL_ROLE.test(attr(el, 'role') ?? '')) && !hiddenAncestor) {
           const seen = shownWords(el);
-          parts.push(` data-pb-shown="${escA(seen.slice(0, 300))}"`);
+          parts.push(` data-pb-shown="${escA(cutAt(seen, 300))}"`);
         }
         if (boxed && b) {
           parts.push(` data-pb-box="${r1(b.x + off.x)},${r1(b.y + off.y)},${r1(b.w)},${r1(b.h)}"`);
@@ -1547,7 +1551,7 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
             const chosen = opts2.filter((o) => o.selected);
             if (!chosen.length && attr(el, 'multiple') === null && opts2[0]) chosen.push(opts2[0]);
             const picked = chosen.map((o) => textOf(o).replace(/\s+/g, ' ').trim()).join(', ');
-            parts.push(` data-pb-value="${escA(picked.slice(0, 500))}"`);
+            parts.push(` data-pb-value="${escA(cutAt(picked, 500))}"`);
             if (picked.length > 500) {
               parts.push(` data-pb-value-length="${picked.length}"`);
               held.values.set(ref, picked);
@@ -1560,7 +1564,7 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
               parts.push(' data-pb-value="******"');
               held.values.set(ref, v);
             } else {
-              parts.push(` data-pb-value="${escA(v.slice(0, 500))}"`);
+              parts.push(` data-pb-value="${escA(cutAt(v, 500))}"`);
               if (v.length > 500) {
                 parts.push(` data-pb-value-length="${v.length}"`);
                 held.values.set(ref, v);

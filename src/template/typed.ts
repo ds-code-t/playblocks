@@ -11,6 +11,7 @@
 //   So it is followed for as long as the test runs, and from the moment it is seen, how the secret
 //   begins is masked by value too, wherever the secret is.
 import { getTestScope } from '../data/index.ts';
+import { maskAll } from './masking.ts';
 import { maskBeginnings, maskedValues } from './resolve.ts';
 
 /** A page still answers the last key this long after it, when it asked nothing (ms). */
@@ -111,6 +112,20 @@ export async function typed<T>(text: string, type: (typing?: Typing) => Promise<
 export function secretTyped(): boolean {
   for (const t of typing) if (t.until < Date.now()) typing.delete(t);
   return typing.size > 0;
+}
+
+/**
+ * A page's words with how each secret begins masked in place, from three letters on, while the page may
+ * still tell of it (`secretTyped`): for what is told at once and has to be read, where a row that may
+ * tell can be left out (`withoutTyped`).
+ */
+export function maskTyping(text: string): string {
+  if (!secretTyped()) return text;
+  const begun = [...typing].map((t) => {
+    const value = t.text.slice(t.from);
+    return { value, anyCase: false, least: Math.max(3, (followed.get(value)?.own ?? 0) + 1) };
+  });
+  return maskAll(text, [], begun);
 }
 
 /**

@@ -230,6 +230,17 @@ export function gateLevels(fn: (ctx: OpContext) => Reach | undefined): void {
   levelGate = fn;
 }
 
+let telling: (said: unknown, ctx: OpContext) => unknown = (said) => said;
+
+/**
+ * How what a live page or app says may be told: what an operation where the live sessions are gives
+ * back, or fails with, goes through it before anything is cut from it or written. Set once by the module
+ * that knows what is a secret.
+ */
+export function tellAs(fn: typeof telling): void {
+  telling = fn;
+}
+
 // ---------- envelope ----------
 
 export interface Envelope {
@@ -364,6 +375,7 @@ export async function invoke(
   const t0 = performance.now();
   const s = opts.surface ?? SURFACES.agent;
   const env: Envelope = { ok: false, op: name, ms: 0 };
+  let told = <T>(said: T): T => said;
   try {
     const op = reg.get(name);
     if (!allows(s, op)) {
@@ -397,8 +409,9 @@ export async function invoke(
     const reach = op.tags.level === 'outside' ? undefined : levelGate?.(ctx);
     if (reach) mayRun(`"${name}"`, op.tags.level, reach);
     const args = validate(op.params ?? {}, input);
+    if (op.host === 'session') told = (said) => telling(said, ctx) as typeof said;
     let items = toItems(
-      await surfaceStore.run(s.name, () => actorStore.run(ctx.actor!, () => op.run(args, ctx))),
+      told(await surfaceStore.run(s.name, () => actorStore.run(ctx.actor!, () => op.run(args, ctx)))),
     );
     if (opts.where) items = applyWhere(items, opts.where);
     const offset = opts.next ? Number.parseInt(opts.next, 10) || 0 : 0;
@@ -413,7 +426,7 @@ export async function invoke(
     if (opts.budget) applyBudget(env, opts.budget, ctx.cwd);
   } catch (e) {
     env.ok = false;
-    env.err = toErrorInfo(e);
+    env.err = told(toErrorInfo(e));
     delete env.items;
   }
   env.ms = Math.round(performance.now() - t0);

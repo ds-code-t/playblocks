@@ -474,8 +474,8 @@ export class Watch {
   }
 
   /**
-   * Mask its rows again, those kept and those written: a page may say how a secret begins once before
-   * it is seen to repeat it, and what is known by now is known of those too.
+   * Mask its rows and its answers again, those kept and those written: a page may say how a secret begins
+   * once before it is seen to repeat it, and what is known by now is known of those too.
    */
   maskAgain(): void {
     const again = (row: WatchRow) => {
@@ -483,6 +483,15 @@ export class Watch {
       return row;
     };
     this.rows.forEach(again);
+    for (const b of this.#bodies.values()) {
+      b.url = String(words(b.url));
+      b.headers = words(b.headers) as typeof b.headers;
+      if (b.redirects) b.redirects = words(b.redirects) as string[];
+      const text = b.text && String(words(b.text));
+      if (text === b.text) continue;
+      b.text = text;
+      if (this.#bodyDir && b.hash) writeFileSync(join(this.#bodyDir, b.hash), text ?? '');
+    }
     for (const file of this.#file ? [`${this.#file}.1`, this.#file] : [])
       if (existsSync(file))
         writeFileSync(

@@ -1,5 +1,5 @@
 // Agent operations over live sessions. Each is defined once and tagged; surfaces filter.
-import { hasPicture, locateOn, revealOn } from '../steps/index.ts';
+import { hasPicture, locateOn, revealOn, toldPage } from '../steps/index.ts';
 import { sessionHost } from './drivestep.ts';
 import {
   type Doings,
@@ -32,6 +32,7 @@ import {
   type OpTags,
   PbError,
   raceSignal,
+  tellAs,
 } from '../registry/index.ts';
 import {
   agentFacts,
@@ -64,9 +65,16 @@ import {
   withCallProfile,
 } from './sessions.ts';
 import { checkSettings, FROM_OUTSIDE, runReachOf, type SettingsPatch } from '../settings/index.ts';
+import { told, toldValue } from './told.ts';
 
 // Every call of an agent or the Workbench runs at the level in force for agents (level.agents).
 gateLevels((ctx) => (ctx.surface === 'library' ? undefined : runReachOf('agents', ctx.cwd)));
+
+// What an operation on a live session says holds no known secret, and by then no file of the session does.
+tellAs((said, ctx) => {
+  (ctx.services.sessions as SessionManager | undefined)?.maskAgain();
+  return told(said);
+});
 
 const HUMAN_READ: OpTags = {
   input: ['human', 'control'],
@@ -332,7 +340,8 @@ export const snap = defineOp({
     // A page dialog blocks the page: the snapshot is that state, and the page is not read (it would hang).
     const blocking = dialogLine(s);
     if (blocking) return [{ url: s.page?.url(), blocked: 'dialog', targets: 1 }, blocking];
-    const full = await m.snap(s);
+    const read = await m.snap(s);
+    const full = toldPage(read);
     let sn = full;
     let focusFile: string | undefined;
     if (i.focus) {
@@ -371,7 +380,7 @@ export const snap = defineOp({
       ...(i.view ? { view: descriptionOf(viewSentence(s, i.view)) } : {}),
     };
     // The page seen whole: what the next glance tells changes from.
-    if (sn === full && !slice.under && !slice.roles?.length && !slice.view) s.shown = full;
+    if (sn === full && !slice.under && !slice.roles?.length && !slice.view) s.shown = read;
     if (!i.since) return [head, ...outlineLines(sn, slice)];
     const diff = snapshotChanges(loadSnapshot(i.since, ctx.cwd), sn, slice, i.max);
     return [
@@ -427,7 +436,7 @@ export const snapDiff = defineOp({
     const load = async (id: string): Promise<Snapshot> => {
       if (id === 'latest') {
         const m = sessionsOf(ctx);
-        return m.snap(m.get(i.session));
+        return m.look(m.get(i.session));
       }
       return loadSnapshot(id, ctx.cwd);
     };
@@ -458,9 +467,10 @@ const find = defineOp({
   async run(i: { q: string; session?: string }, ctx) {
     const m = sessionsOf(ctx);
     const sn = await m.snap(m.get(i.session));
+    const page = toldPage(sn);
     const fp = fpOf(i.q);
-    if (fp) return nodesByFp(sn, fp).map((n) => brief(n));
-    return query(sn, i.q, { mode: ctx.mode }).map((x) => brief(sn.node(x.ref)));
+    if (fp) return nodesByFp(page, fp).map((n) => brief(n));
+    return query(sn, i.q, { mode: ctx.mode }).map((x) => brief(page.node(x.ref)));
   },
 });
 
@@ -480,8 +490,9 @@ const findExplain = defineOp({
     const { snapshotBackend } = await import('../snapshot/index.ts');
     const screenshot = hasPicture(i.q) ? decodePng(await s.driver.screenshot({ measured: true })) : undefined;
     const r = select(snapshotBackend(sn, { mode: ctx.mode, screenshot, cwd: m.cwd }), i.q);
+    const page = toldPage(sn);
     return {
-      matches: r.nodes.map((n) => brief(n)),
+      matches: r.nodes.map((n) => brief(page.node(n.ref))),
       parsed: r.parsed,
       stages: r.stages,
       warnings: r.warnings,
@@ -519,7 +530,7 @@ const evidenceAgent = defineOp({
     const m = sessionsOf(ctx);
     const { snap: sn, node } = await locate(m, m.get(i.session), i.target, 'full');
     const { evidence } = await import('../snapshot/index.ts');
-    return evidence(sn, node.ref);
+    return evidence(toldPage(sn), node.ref);
   },
 });
 
@@ -849,7 +860,7 @@ const screenshot = defineOp({
       throw new PbError('E_INPUT', '--marks cannot be combined with --of', {
         possibleCause: 'the picture may be of the whole screen with marks, or of one element without marks',
       });
-    let buf = await s.driver.screenshot({ fullPage: i.full && !i.of });
+    let buf = await m.picture(s, { fullPage: i.full && !i.of });
     // The screen as it was, before any marks or cut: what screenshot.diff compares with by default.
     const plain = !i.full && !i.of ? buf : undefined;
     let marks: { n: number; ref: string; from?: string; suspect?: string[]; box: number[] }[] | undefined;
@@ -1000,14 +1011,14 @@ const evalOp = defineOp({
     if (!s.page) throw new PbError('E_UNSUPPORTED', 'eval works on browser sessions');
     if (i.pure) {
       const { pureEval } = await import('./livepage.ts');
-      return { value: await pureEval(s, i.js) };
+      return { value: toldValue(await pureEval(s, i.js)) };
     }
     // An expression, or a function to call: "document.title", "() => 5", "(() => 5)()" (an IIFE is
     // an expression whose value is not a function, so it is not called again).
     const value = await s.page.evaluate(
       `(async () => { const v = (${i.js}\n); return typeof v === 'function' ? await v() : await v; })()`,
     );
-    return { value };
+    return { value: toldValue(value) };
   },
 });
 

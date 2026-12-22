@@ -9,6 +9,7 @@ import { detectBrowsers } from '../config/index.ts';
 import { PbError } from '../registry/index.ts';
 import { AUDIT_CATEGORIES } from '../settings/index.ts';
 import { toPosix } from '../paths/index.ts';
+import { keptReport } from './maskshot.ts';
 
 /** A free local port. */
 function freePort(): Promise<number> {
@@ -176,7 +177,7 @@ function summarise(
   mkdirSync(dir, { recursive: true });
   const file = join(dir, `audit-${new Date().toISOString().replace(/[:.]/g, '-')}.html`);
   const report = Array.isArray(r.report) ? r.report[0] : r.report;
-  writeFileSync(file, report ?? '');
+  writeFileSync(file, keptReport(report ?? ''));
   return {
     url: lhr.finalDisplayedUrl ?? url,
     mode,
