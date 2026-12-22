@@ -1,3 +1,3 @@
 chat: build-5ap-1222
 since: 2026-12-22T18:43:52Z
-touches: to be narrowed once the findings are read: src/snapshot/drawnlist.ts, roles.ts, frames.ts, profiles of element types; src/driver-browser (frames in frames); a new e2e; guide; docs/plan.md, docs/open-items.md (5ap's lines)
+touches: src/driver-browser: driver.ts (#fromDomSnapshot's frames), refs.ts, oopif.e2e.ts; src/snapshot: drawnlist.ts, roles.ts (norm, roleOf), belongs.ts (isListOf, beside 5ao), query.ts (innermost, one drop-down for its list), snapshot.ts (#faces, two lines, beside 5au), index.ts; src/element-types/states.ts (empty); src/steps: choose.ts, seen.ts (a drop-down's options), surface.ts (ShownList), a new otherlists.e2e.ts; src/driver/secret.ts (a combobox asks for no new password); src/watch/observer.ts (the count: an animation's end); next: src/steps/core.ts and check (a named profile's types); guide; docs/plan.md, docs/open-items.md (5ap's lines)
