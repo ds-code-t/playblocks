@@ -4,9 +4,9 @@
 // The rules are definitions (principle 22): shipped defaults that a profile of the project changes,
 // switches off or adds to (`define('attention rule', 'sold-out', { page: { words: [...] }, reason })`),
 // checked so that a row never meets two rules of the same reach.
-import { defineKind, defineOp, type Envelope, kinds } from '../registry/index.ts';
+import { defineOp, type Envelope, moreOfKind } from '../registry/index.ts';
 import { currentSettings } from '../settings/index.ts';
-import { chainTo, heldOf } from '../steps/index.ts';
+import { toolDefinitions } from '../steps/index.ts';
 import type { Session, SessionManager } from './sessions.ts';
 import type { WatchRow } from '../watch/index.ts';
 
@@ -326,14 +326,11 @@ export function withProjectRules(
   return problems.length ? { rules: base.map(copyOf), problems } : { rules, problems };
 }
 
-/** The rules in force for a project: PlayBlocks' own, and those of the profiles in force. */
+/** The rules in force for a project: PlayBlocks' own, and those of the profiles in force; one that is wrong is left out, and said. */
 export function rulesHere(cwd: string): MergedRules {
-  try {
-    const own = heldOf(cwd, chainTo(cwd, currentSettings().profile), 'attention rule');
-    return withProjectRules(ATTENTION_RULES, own);
-  } catch (e) {
-    return { ...withProjectRules(ATTENTION_RULES), problems: [(e as Error).message] };
-  }
+  const { held, problems } = toolDefinitions(cwd, currentSettings().profile, 'attention rule');
+  const merged = withProjectRules(ATTENTION_RULES, held);
+  return { ...merged, problems: [...problems, ...merged.problems] };
 }
 
 function meets(when: FlagCondition, row: WatchRow): boolean {
@@ -430,8 +427,7 @@ const partsOfRule = ({ id: _id, on, when, page, rank, reason, gone }: FlagRule) 
 
 // The kind is made with the others (`src/steps/kinds.ts`), so a run knows it too; what PlayBlocks
 // ships of it is here.
-defineKind({
-  ...kinds().find((k) => k.id === 'attention rule')!,
+moreOfKind('attention rule', {
   entries: () =>
     ATTENTION_RULES.map((r) => ({
       key: r.id,

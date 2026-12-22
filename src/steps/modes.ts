@@ -3,9 +3,8 @@
 // and write them, and the editor draws them with these words. What a step's failure does is the
 // meaning of the mode word in front of it (`src/lexicon/definitions.ts`), so a project may add one.
 import type { Engine } from '../backbone/index.ts';
-import { definitionOf, FAILURE_WAYS, type IfItFails } from '../lexicon/index.ts';
+import { definitionOf, FAILURE_WAYS, type IfItFails, profilesInForce } from '../lexicon/index.ts';
 import { PbError } from '../registry/index.ts';
-import { profilesInForce } from './core.ts';
 
 export type { IfItFails };
 

@@ -139,7 +139,7 @@ test('a project set that conflicts is refused, and the shipped rules stay', () =
   );
 });
 
-test("a project's rules are definitions of its profiles; one that cannot be keeps the shipped rules", async (t) => {
+test("a project's rules are definitions of its profiles; one that cannot be is left out alone, and said", async (t) => {
   const dir = tempDir(t, 'pb-attn-');
   defineIn(dir, 'attention rule', 'navigation', 'off');
   defineIn(dir, 'attention rule', 'cookie', { above: true, reason: 'no cookies here' });
@@ -162,7 +162,10 @@ test("a project's rules are definitions of its profiles; one that cannot be keep
   await undefined;
   const broken = rulesHere(dir);
   assert.match(broken.problems.join(), /sold-out\.ts: sold-out: a rule needs when\.kind/);
-  assert.equal(broken.rules.length, ATTENTION_RULES.length);
+  assert.deepEqual(
+    [broken.rules.length, broken.rules.find((r) => r.id === 'cookie')?.reason],
+    [ATTENTION_RULES.length - 1, 'no cookies here'],
+  );
 });
 
 test('--fields and a tight budget drop attention', () => {

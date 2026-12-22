@@ -1,8 +1,8 @@
 // The one writer of a project's definitions: whatever its kind, a definition is a file of its own in
 // its profile's folder (`define(kind, name, parts)`). It is written where it is, or in a folder named
 // after its kind when it is new, and what is not changed keeps its text. Every change is tried with
-// the profile's whole chain before it stands: one that would make a line read two ways, or that its
-// kind refuses, is put back.
+// the profile's whole chain before it stands: one that would make a line read two ways, that its kind
+// refuses, or whose steps or example do not read, is put back.
 import { existsSync, readdirSync, readFileSync, rmdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 import { importsOf, writeDefinitionFile } from '../data/index.ts';
@@ -10,11 +10,13 @@ import { catalogVersion } from '../element-types/index.ts';
 import { toPosix } from '../paths/index.ts';
 import { holdsCode, type KindDef, PbError } from '../registry/index.ts';
 import { stepEngine } from './core.ts';
+import { needNoQuietProblem } from './definitioncheck.ts';
 import {
   chainTo,
   definitionProblem,
   definitionsOf,
   heldOf,
+  layersOf,
   needProfile,
   type OwnDefinition,
   profileDir,
@@ -53,8 +55,11 @@ function tryWith(p: DefinitionPlace, file: string, change: () => void): string {
     change();
     profilesChanged();
     const chain = chainTo(p.cwd, p.profile);
-    heldOf(p.cwd, chain, p.kind.id);
+    // One only the tools read stops no step where it is wrong; it is not written either.
+    for (const { refused } of layersOf(p.cwd, chain))
+      for (const { own, error } of refused) if (own.path === file) throw error;
     if (inGrammar(p.kind)) stepEngine(p.cwd, chain);
+    if (existsSync(file)) needNoQuietProblem(p.cwd, chain, file);
   } catch (e) {
     if (was === undefined) rmSync(file, { force: true });
     else writeFileSync(file, was);

@@ -180,8 +180,9 @@ export function wordKind(k: WordKind): KindDef {
               key: 'meaning',
               label: 'It means',
               kind: 'code' as const,
+              beside: true as const,
               ...MEANS[meaning],
-              about: `${MEANS[meaning].about} \`type\` or \`variant\` keeps it to what the word is said of; a list gives several.`,
+              about: `${MEANS[meaning].about} \`type\` or \`variant\` keeps it to what the word is said of; a list gives several. Given alone, it leaves the word as it is.`,
             },
           ]
         : []),

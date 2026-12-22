@@ -33,6 +33,7 @@ export {
   type DefinedAt,
   define,
   defineKind,
+  moreOfKind,
   holdsCode,
   isCode,
   type KindDef,

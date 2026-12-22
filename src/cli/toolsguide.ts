@@ -34,7 +34,7 @@ const FRAME: Partial<Record<GuideLayer, { intro?: string; notes?: string[] }>> =
       'Most of these are the `devtools` group. Ask for the summary. Do not ask for a raw body or the text of a heap snapshot.',
     notes: [
       'A saved test records the names `state_digest` gives, never values, at its start and end (`k: state` entries on the log).',
-      '`session_start --dense` also records async frames behind an uncaught error (on the page error row, after `async:`), media player errors (`log`/`media` rows) and Reporting API reports (`log`/`report` rows). A Chrome without one of these leaves one `log`/`dense` note.',
+      '`session_start --profile \'{"timeline":"dense"}\'` also records async frames behind an uncaught error (on the page error row, after `async:`), media player errors (`log`/`media` rows) and Reporting API reports (`log`/`report` rows). A Chrome without one of these leaves one `log`/`dense` note.',
       'A `console` row on `watch` keeps up to three non-text arguments as JSON previews in `args`, 80 characters each. Read `args` before you reach for `eval`.',
     ],
   },

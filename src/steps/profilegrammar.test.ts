@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, test } from 'node:test';
 import { defineIn } from '../../scripts/testkit.ts';
 import { read } from '../backbone/index.ts';
 import { main } from '../cli/index.ts';
-import { definitionOf } from '../lexicon/index.ts';
+import { compare, definitionOf } from '../lexicon/index.ts';
 import { stepEngine } from './core.ts';
 
 // One profile and inheritance system for every word. A profile defines words of its own or switches
@@ -184,6 +184,227 @@ test('a kind of word, a template and a tag of the project; a word that carries t
   );
   for (const x of ['gesture/wiggle', 'word-kind/gesture', 'tag/money'])
     assert.ok((await change(`project/${x}`, 'inherit')).ok, x);
+});
+
+test('a name is one word: a definition takes the place of one of its own kind, never of another kind', async () => {
+  const taken = async (kind: string, key: string, value: object, by: string) => {
+    const e = await add('project', kind, key, value);
+    assert.match(String(e.err?.msg), new RegExp(`\\.ts: "${key}" is already ${by}, so it cannot be`), key);
+  };
+  const shows = { about: 'x', meaning: { shows: '.x' } };
+  await taken('state', 'near', shows, 'a place word');
+  await taken('state', 'drag', shows, 'a verb');
+  await taken('unit', 'Button', { about: 'x' }, 'an element type');
+  await taken('state', 'open', shows, 'a verb');
+  assert.ok(reads(['default']));
+  // Two of the project's own, each in a file; the later one is named, with the file of the other.
+  defineIn(dir, 'state', 'glowing', shows);
+  defineIn(dir, 'unit', 'glowing', { about: 'x' });
+  await undefined;
+  assert.throws(
+    () => stepEngine(dir, ['default']),
+    /units\/glowing\.ts: "glowing" is already a state \(profiles\/default\/states\/glowing\.ts\)/,
+  );
+  rmSync(join(dir, 'profiles/default/units'), { recursive: true });
+  // Out of the way first, and the name is free: a step says it, and what the verb alone took is gone.
+  assert.ok((await change('project/Pega/verb/open', 'off')).ok);
+  const open = await add('project/Pega', 'state', 'open', {
+    ...shows,
+    example: 'ensure the "Note" Dialog is open',
+  });
+  assert.ok(open.ok, JSON.stringify(open.err));
+  assert.ok(reads(['default', 'Pega'], 'ensure the "Note" Dialog is open'));
+  assert.ok(reads(['default'], 'open the "Note" Dialog'));
+  // A word of the project's own is switched off too, and keeps its parts beside it.
+  assert.ok(reads(['default'], 'ensure the Button is glowing'));
+  const off = await change('project/state/glowing', 'off');
+  assert.ok(off.ok, JSON.stringify(off.err));
+  assert.equal(reads(['default'], 'ensure the Button is glowing'), false);
+  assert.match(readFileSync(join(dir, 'profiles/default/states/glowing.ts'), 'utf8'), /parked\(\{/);
+  // The verb comes back once the state has given its name up.
+  assert.match(
+    String((await change('project/Pega/verb/open', 'inherit')).err?.msg),
+    /"open" is already a verb/,
+  );
+  for (const at of ['project/Pega/state/open', 'project/Pega/verb/open', 'project/state/glowing'])
+    assert.ok((await change(at, 'inherit')).ok, at);
+});
+
+test('a layer by its name gives back what is in force there: the word, what rests on it, and what it means', async () => {
+  const verify = (profiles: string[]) => definitionOf('mode', 'verify', { profiles })?.def.ifItFails;
+  const busy = 'ensure the Button is busy';
+  assert.ok(
+    (await add('project', 'mode word', 'verify', { above: true, meaning: { ifItFails: 'ignore' } })).ok,
+  );
+  assert.ok((await change('project/Pega/state/busy', 'off')).ok);
+  assert.ok((await change('project/Pega/verb/click', 'off')).ok);
+  for (const line of [busy, LINE, 'middle-click the Button'])
+    assert.equal(reads(['default', 'Pega'], line), false);
+  for (const [kind, key] of [
+    ['state', 'busy'],
+    ['verb', 'click'],
+    ['mode word', 'verify'],
+  ])
+    assert.ok((await add('project/Pega/Claims', kind, key, { above: 'PlayBlocks' })).ok, key);
+  // The verb is there with its variants, as where nothing was switched off.
+  for (const line of [busy, LINE, 'middle-click the Button']) assert.ok(reads(CLAIMS, line), line);
+  for (const line of [busy, LINE]) assert.equal(reads(['default', 'Pega'], line), false);
+  assert.equal(verify(CLAIMS.slice(1)), 'soft');
+  assert.equal(verify(['Pega']), 'ignore');
+  assert.equal(verify([]), 'ignore');
+  // The project's by its name, past what stands between.
+  assert.ok(
+    (await add('project/Pega', 'mode word', 'verify', { above: true, meaning: { ifItFails: 'stop' } })).ok,
+  );
+  assert.ok((await add('project/Pega/Claims', 'mode word', 'verify', { above: 'default' })).ok);
+  stepEngine(dir, CLAIMS);
+  assert.deepEqual([verify(CLAIMS.slice(1)), verify(['Pega'])], ['ignore', 'stop']);
+  // A meaning for one type further out does not reach past a definition that takes its place.
+  const only = { above: true, meaning: { type: 'Cell', like: 'any' } };
+  assert.ok((await add('project', 'how-many word', 'every', only)).ok);
+  assert.ok((await add('project/Pega', 'how-many word', 'every', { above: 'PlayBlocks' })).ok);
+  stepEngine(dir, ['default', 'Pega']);
+  const every = (profiles: string[]) => definitionOf('quantifier', 'every', { profiles, type: 'Cell' })?.from;
+  assert.deepEqual([every([]), every(['Pega'])], ['the project', 'PlayBlocks']);
+  // One that gives a meaning alone leaves the word as it is.
+  assert.ok((await add('project', 'adverb', 'loosely', { meaning: { like: 'precisely' } })).ok);
+  const loosely = (chain: string[]) => stepEngine(dir, chain).defs.words.find((w) => w.key === 'loosely');
+  assert.deepEqual(loosely(['default']), loosely([]));
+  for (const at of [
+    'project/adverb/loosely',
+    'project/mode/verify',
+    'project/quantifier/every',
+    'project/Pega/quantifier/every',
+    'project/Pega/mode/verify',
+    'project/Pega/state/busy',
+    'project/Pega/verb/click',
+    'project/Pega/Claims/state/busy',
+    'project/Pega/Claims/verb/click',
+    'project/Pega/Claims/mode/verify',
+  ])
+    assert.ok((await change(at, 'inherit')).ok, at);
+});
+
+test('a mistake that only a step would show is told where the definition is written', async () => {
+  const uses = [{ template: 'action.do', accepts: { Obj: 'ActThing' } }];
+  const compares = [{ template: 'claimverb', accepts: { Obj: 'Value' } }];
+  const roles = [{ id: 'word', what: 'x', make: 'key' }];
+  const refused: [string, string, object, RegExp][] = [
+    [
+      'verb',
+      'tidy',
+      { uses, way: 'clikc it' },
+      /the way to tidy has a line the grammar does not read: "clikc it"/,
+    ],
+    ['verb', 'tidy', { uses, way: 'click it, then tidy it' }, /the way to tidy never ends: tidy does tidy/],
+    ['verb way', 'click', { way: 'hovre over it' }, /the way to click has a line .* "hovre over it"/],
+    ['tag', 'odd', { about: 'x', verbs: { click: 'prss it' } }, /the way to click has a line .* "prss it"/],
+    [
+      'state',
+      'glowing',
+      { about: 'x', example: 'glowing is it' },
+      /its example does not read: "glowing is it"/,
+    ],
+    ['shortcut', 'Glow', { otherwise: 'Control+G', while: '{{((}}' }, /its `while` cannot be read/],
+    ['word kind', 'gesture', { layer: 'vocabulary', about: 'x' }, /"roles" is needed/],
+    ['template', 'my.act', { makes: 'Action', pattern: 'Thing:obj', about: 'x' }, /is filled by a verb/],
+    [
+      'comparing word',
+      'resembles',
+      { uses: compares, meaning: { like: 'near' } },
+      /resembles\.ts: .*compares no two values/,
+    ],
+  ];
+  for (const [kind, key, value, why] of refused)
+    assert.match(String((await add('project', kind, key, value)).err?.msg), why, `${kind} ${key}`);
+  assert.equal(existsSync(join(dir, 'profiles/default/verbs')), false);
+  // One that does itself only where something holds ends, and one that does it through another does not.
+  const some = { uses, way: 'if the Button in it is visible, tidy it' };
+  assert.ok((await add('project', 'verb', 'tidy', some)).ok);
+  assert.ok((await add('project', 'verb', 'sweep', { uses, way: 'tidy it' })).ok);
+  const round = await add('project', 'verb', 'tidy', { uses, way: 'sweep it' });
+  assert.match(String(round.err?.msg), /the way to tidy never ends: tidy does sweep does tidy/);
+  for (const v of ['tidy', 'sweep']) assert.ok((await change(`project/verb/${v}`, 'inherit')).ok, v);
+  // A kind of word with its roles is one.
+  assert.ok((await add('project', 'word kind', 'gesture', { layer: 'vocabulary', about: 'x', roles })).ok);
+  assert.ok((await change('project/word-kind/gesture', 'inherit')).ok);
+});
+
+test('code is given beside the value, a comparing word is like one of PlayBlocks, kinds go by the names people say', async () => {
+  const uses = [{ template: 'claimverb', accepts: { Obj: 'Value' } }];
+  const code = '(have, want) => String(have).length > String(want).length';
+  const given = await add(
+    'project',
+    'comparing word',
+    'outweighs',
+    { uses },
+    '--code',
+    JSON.stringify({ 'meaning.compare': code }),
+  );
+  assert.ok(given.ok, JSON.stringify(given.err));
+  const file = readFileSync(join(dir, 'profiles/default/comparing-words/outweighs.ts'), 'utf8');
+  assert.ok(file.includes(`compare: ${code},`), file);
+  const bad = await add(
+    'project',
+    'comparing word',
+    'outweighs',
+    { uses },
+    '--code',
+    '{"meaning.compare":"(a, b => 1"}',
+  );
+  assert.match(String(bad.err?.msg), /this is no piece of code/);
+  // Like a shipped word: as that word compares, with what the step says beside it.
+  assert.ok((await add('project', 'comparing word', 'resembles', { uses, meaning: { like: 'equals' } })).ok);
+  assert.ok((await add('project', 'order word', 'beyond', { meaning: { like: 'greater than' } })).ok);
+  stepEngine(dir, ['default']);
+  assert.deepEqual(
+    [
+      compare('resembles', '5', 5),
+      compare('resembles', 'Ada', 'ada'),
+      compare('resembles', 'Ada', 'ada', { adverb: 'loosely' }),
+    ],
+    [true, false, true],
+  );
+  assert.deepEqual([compare('beyond', '$10', '$9'), compare('beyond', 9, 10)], [true, false]);
+  const own = await run('grammar.words', '--here', '--kind', 'comparing word', '--find', 'resembles');
+  assert.equal((own.items![0] as { count: number }).count, 1);
+  for (const at of ['comparing-word/outweighs', 'claimverb/resembles', 'order word/beyond'])
+    assert.ok((await change(`project/${at}`, 'inherit')).ok, at);
+});
+
+test('a word says of itself what its innermost definition says; a whenever line is added once and taken back', async () => {
+  assert.ok((await add('project', 'verb', 'click', { above: true, about: 'Press it.' })).ok);
+  const about = async (...a: string[]) => {
+    const e = await run('grammar.words', '--kind', 'verb', '--find', 'click', ...a);
+    const { entries } = e.items![0] as { entries: { key: string; about: string }[] };
+    return entries.find((x) => x.key === 'click')?.about;
+  };
+  assert.equal(await about('--here'), 'Press it.');
+  assert.notEqual(await about(), 'Press it.');
+  assert.ok((await change('project/verb/click', 'inherit')).ok);
+  const line = 'whenever a step ends, log "x"';
+  const block = join(dir, 'profiles/Pega/profile.ts');
+  const was = readFileSync(block, 'utf8');
+  for (let n = 0; n < 2; n++) assert.ok((await add('project/Pega', 'trigger', line, {})).ok);
+  assert.equal(readFileSync(block, 'utf8').split('whenever a step ends').length, 2);
+  const listed = await run('grammar.words', '--kind', 'trigger', '--from', 'Pega');
+  assert.deepEqual(
+    (listed.items![0] as { entries: { key: string }[] }).entries.map((x) => x.key),
+    [line],
+  );
+  assert.match(
+    String((await change(`project/Pega/trigger/${line}`, 'off')).err?.msg),
+    /has no name to switch it off by/,
+  );
+  const back = await change(`project/Pega/trigger/${line}`, 'inherit');
+  assert.ok(back.ok, JSON.stringify(back.err));
+  const now = readFileSync(block, 'utf8');
+  assert.equal(now.includes('whenever'), false, now);
+  assert.match(
+    String((await change(`project/Pega/trigger/${line}`, 'inherit')).err?.msg),
+    /gives no such whenever line/,
+  );
+  writeFileSync(block, was);
 });
 
 test('a value type given in a profile is in force there and in the profiles inside it, over the project and PlayBlocks', async () => {

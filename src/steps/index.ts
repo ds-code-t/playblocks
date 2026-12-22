@@ -92,10 +92,11 @@ export { ensureProfile, profileSettings, underProfile } from './profiles.ts';
 export {
   chainTo,
   definitionsOf,
-  heldOf,
+  layersOf,
   needProfile,
   profileFolders,
   strayDefinitions,
+  toolDefinitions,
 } from './profilefiles.ts';
 export {
   copiedFrom,
@@ -106,6 +107,7 @@ export {
 } from './definitionstore.ts';
 // A spec file's real nesting and the `it` reach rule over it (the save check).
 export { itReachProblems, unsureFormProblems } from './specnest.ts';
+export { quietProblems, unexported } from './definitioncheck.ts';
 export { handsDownSubject } from './itreach.ts';
 // A line cut into the pieces the Workbench's blocks show, from the grammar's reading.
 export { readPieces } from '../backbone/index.ts';

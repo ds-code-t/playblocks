@@ -11,6 +11,9 @@ export interface DefinedAt {
   from: string;
   /** The file, relative to the project (or to PlayBlocks' own source for what it ships). */
   file?: string;
+  /** What it says of itself there, where that is not what the entry says. */
+  about?: string;
+  example?: string;
 }
 
 export interface DefEntry {
@@ -107,6 +110,8 @@ export interface KindPart {
   first?: true;
   /** Given over the definition above (`above`), its entries are added to the ones there. */
   adds?: true;
+  /** Given alone, it changes nothing else: the other parts are those of the definition above. */
+  beside?: true;
 }
 
 /** The parts every definition with a file of its own may have, whatever its kind. */
@@ -178,6 +183,8 @@ export interface KindKeeping {
   section?: string;
   /** What that part gives: its entries, and the names it switches off. */
   read?: (written: unknown) => { entries: KindEntry[]; off: string[] };
+  /** What a profile gives in the body of its block, a line each. */
+  lines?: (cwd: string, profile: string) => KindEntry[];
   /** One's definition as it is in force, as `add` takes it: what a copy writes. */
   definition?: (w: Omit<KindWrite, 'value'>) => Promise<Record<string, unknown>>;
   /** Write one in the project or a profile. */
@@ -241,6 +248,12 @@ export interface KindDef {
   names?: string[];
   /** Part of the program: a project defines none of its own, and none is switched off. */
   program?: true;
+  /**
+   * Read by the tools alone (the Workbench, an agent's replies), never by a step: what PlayBlocks
+   * ships of it is told where those tools are, which a run does not load. One that is wrong stops no
+   * step; `check` and `defs.add` say so.
+   */
+  tools?: true;
   /** For a kind whose definitions are not files of their own: how they are kept. */
   keeps?: KindKeeping;
 }
@@ -265,6 +278,16 @@ export function defineKind(def: KindDef): KindDef {
   }
   KINDS.set(def.id, def);
   return def;
+}
+
+/**
+ * Say more of a kind made below this module: what PlayBlocks ships of it, and what that says of a
+ * definition over it, where the module that holds them stands above the one that makes the kind.
+ */
+export function moreOfKind(id: string, more: Partial<Omit<KindDef, 'id'>>): KindDef {
+  const kind = KINDS.get(id);
+  if (!kind) throw new Error(`there is no kind ${id} to say more of`);
+  return defineKind({ ...kind, ...more });
 }
 
 /** Every kind defined, in the order they were made. */

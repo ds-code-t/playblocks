@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
-import { tempDir } from '../../scripts/testkit.ts';
+import { REPO, tempDir } from '../../scripts/testkit.ts';
 import { main } from '../cli/index.ts';
 
 interface CheckProblem {
@@ -266,4 +267,52 @@ test("another name of a project's own Row or Dropdown reads as the type, tags an
     (await problems()).join('\n'),
     /"Shop": the element type "row" is defined by "builtin:ag-grid"/,
   );
+});
+
+test('check tells each mistake of a definition once, whatever steps the project has, and those no step waits on', async (t) => {
+  const cwd = tempDir(t, 'pb-defs-');
+  const put = (file: string, text: string) => {
+    mkdirSync(dirname(join(cwd, file)), { recursive: true });
+    writeFileSync(join(cwd, file), text);
+  };
+  const define = "import { define } from 'playblocks';\n\n";
+  put('package.json', '{ "type": "module" }\n');
+  const steps = ['click the "Save" Button', 'ensure the "Name" Textbox is visible', 'dance with the Button'];
+  put(
+    'tests/a.spec.ts',
+    `import { pb, test } from 'playblocks';\n\ntest('a', async () => {\n${steps.map((s) => `  await pb('${s}');\n`).join('')}});\n`,
+  );
+  const verb = (way: string) =>
+    `{ uses: [{ template: 'action.do', accepts: { Obj: 'ActThing' } }], way: '${way}' }`;
+  put('profiles/default/a.ts', `${define}define('state', 'archived', { about: 'x' });\n`);
+  put('profiles/default/b.ts', `${define}export const kept = define('state', 'archived', { about: 'x' });\n`);
+  put('profiles/default/c.ts', `${define}export default define('verb', 'tidy', ${verb('clikc it')});\n`);
+  put('profiles/default/d.ts', `${define}export default define('style', 'anchor', 'off');\n`);
+  put('profiles/default/e.ts', `${define}export default define('state', 'dim', { example: 'dim it' });\n`);
+  // In a process of its own: a step is read with the project of the folder it runs in.
+  const check = (...a: string[]) => {
+    const bin = join(REPO, 'src', 'cli', 'bin.ts');
+    const { items } = JSON.parse(
+      execFileSync(process.execPath, [bin, 'check', ...a], { cwd, encoding: 'utf8' }),
+    );
+    return (items as CheckProblem[]).map((p) => `${p.file}:${p.line} ${p.problem}`);
+  };
+  const quiet = check();
+  const told = (list: string[], what: RegExp) => list.filter((s) => what.test(s)).length;
+  for (const what of [
+    /^tests\/a\.spec\.ts:6 cannot read "dance/,
+    /^profiles\/default\/a\.ts:3 this definition is not exported/,
+    /^profiles\/default\/b\.ts:3 this definition is not exported/,
+    /^profiles\/default\/c\.ts:0 the way to tidy has a line the grammar does not read: "clikc it"/,
+    /^profiles\/default\/d\.ts:0 the style "anchor" is never switched off/,
+    /^profiles\/default\/e\.ts:0 its example does not read: "dim it"/,
+  ])
+    assert.equal(told(quiet, what), 1, `${what}\n${quiet.join('\n')}`);
+  assert.equal(quiet.length, 6, quiet.join('\n'));
+  // One that keeps every step from reading: once for itself, never for a step, in one file or in all.
+  put('profiles/default/f.ts', `${define}export default define('shortcut', 'Glow', { keys: 'x' });\n`);
+  for (const all of [check(), check('tests/a.spec.ts')]) {
+    assert.equal(told(all, /"keys" is no part of a shortcut/), 1, all.join('\n'));
+    assert.equal(told(all, /^tests\//), 0, all.join('\n'));
+  }
 });

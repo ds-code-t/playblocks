@@ -48,7 +48,7 @@ A command: the same operation on the CLI, MCP, the Workbench and in code.
 | `chat.send` | Send the person a chat message (in the page, or the Workbench chat window) | `npx playblocks chat.send <text>` |
 | `chat.share` | The person shares a picture of a window or the screen with the agent (chat window) | `npx playblocks chat.share --data <data>` |
 | `chat.wait` | Wait for the person's next reply (other operations keep working meanwhile) | `npx playblocks chat.wait` |
-| `check` | Check every spec and every definition: pb() sentences the grammar does not read, {{ }} templates with bad syntax or unknown functions, a definition that cannot be one or lies in no profile, and, with `hint` (nothing is wrong, and the check asks), a type's name spelt nearly like one there is and what stands beside a definition in its file | `npx playblocks check [file]` |
+| `check` | Check every spec and every definition: pb() sentences the grammar does not read, {{ }} templates with bad syntax or unknown functions, a definition that cannot be one, lies in no profile, is not exported, or whose steps or example do not read, and, with `hint` (nothing is wrong, and the check asks), a type's name spelt nearly like one there is and what stands beside a definition in its file | `npx playblocks check [file]` |
 | `clip.list` | The project's clips (clips/<name>/clip.json) | `npx playblocks clip.list` |
 | `clip.make` | Keep a stretch of a run (its pictures, the page it ended on, what was entered and changed) as a clip in clips/<name>/, for the step: check the clip "<name>" | `npx playblocks clip.make <run> --name <name>` |
 | `code.definition` | A project function's or flow's real TypeScript, by name, to open in the code editor | `npx playblocks code.definition <name>` |

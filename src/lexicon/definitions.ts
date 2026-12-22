@@ -19,6 +19,7 @@
 //
 // The core: plain functions and data, no pages (principle 21). The evaluator and the runner ask here.
 import { PbError } from '../registry/index.ts';
+import { compare, comparesValues } from './compare.ts';
 
 /** Where a definition applies: a type, one of its variants, a profile; none is the global default. */
 interface DefScope {
@@ -62,8 +63,8 @@ export type Modifier = ((
 /** The comparison where a comparison names none and no setting chooses another. */
 export const DEFAULT_MODIFIER = 'tidily';
 
-/** A coupling word's own meaning over values. */
-type Coupling = (have: unknown, want: unknown) => boolean;
+/** A coupling word's own meaning over values; `like` the word of PlayBlocks' it means the same as. */
+type Coupling = ((have: unknown, want: unknown) => boolean) & { like?: string };
 
 /** A quantifier's meaning: how a check tallies (`passed` of `members`), and which items an action takes. */
 interface QuantifierDef {
@@ -115,6 +116,8 @@ interface Entry<K extends Kind> {
 
 const norm = (s: string) => s.trim().toLowerCase().replace(/\s+/g, ' ');
 const table = new Map<string, Entry<Kind>[]>();
+/** The words a profile says anew, by what said so: nothing further out than that profile counts there. */
+const anew = new Map<string, { profile: string; from: string }[]>();
 const keyOf = (kind: Kind, word: string) => `${kind}:${norm(word)}`;
 
 /** The core words: an override of one is always noted. */
@@ -153,8 +156,24 @@ function give<K extends Kind>(
 const same = (a: DefScope, b: DefScope) =>
   a.type === b.type && a.variant === b.variant && a.profile === b.profile;
 
+/**
+ * A profile's definition of a word stands in the place of the ones outside it, whole: where the profile
+ * is in force, what the project and the profiles further out say the word means does not count, whatever
+ * type they say it for. What is left is what the profile itself says (`defineMeaning`), then PlayBlocks'.
+ */
+export function meansAnew(key: string, at: { profile: string; from: string }): void {
+  const [kind, word] = [key.slice(0, key.indexOf(':')), key.slice(key.indexOf(':') + 1)];
+  const k = keyOf(kind as Kind, word);
+  anew.set(k, [...(anew.get(k) ?? []), { profile: norm(at.profile), from: at.from }]);
+}
+
 /** Remove the definitions one source gave (a definitions file read again drops what it no longer says). */
 export function resetDefinitionsFrom(from: string): void {
+  for (const [k, list] of anew)
+    anew.set(
+      k,
+      list.filter((a) => a.from !== from),
+    );
   for (const [k, list] of table)
     table.set(
       k,
@@ -164,6 +183,7 @@ export function resetDefinitionsFrom(from: string): void {
 
 /** Remove every project definition (tests, a new run). */
 export function resetDefinitions(): void {
+  anew.clear();
   for (const [k, list] of table)
     table.set(
       k,
@@ -182,7 +202,8 @@ export interface UseContext {
 /**
  * The definition in force for a word here: the matched variant's, then the type's, then the innermost
  * profile's, then the global one (a project's global override before the shipped default). Within a
- * level, one for what the word holds wins over one for anything.
+ * level, one for what the word holds wins over one for anything. Where a profile in force says the word
+ * anew (`meansAnew`), only what that profile and those inside it say counts, and PlayBlocks' own.
  */
 export function definitionOf<K extends Kind>(
   kind: K,
@@ -194,7 +215,9 @@ export function definitionOf<K extends Kind>(
   const type = at.type ? norm(at.type) : undefined;
   const variant = at.variant ? norm(at.variant) : undefined;
   const profiles = (at.profiles ?? []).map(norm);
+  const from = Math.max(-1, ...(anew.get(keyOf(kind, word)) ?? []).map((a) => profiles.indexOf(a.profile)));
   const rank = (e: Entry<K>): number => {
+    if (!e.shipped && from >= 0 && (!e.scope.profile || profiles.indexOf(e.scope.profile) < from)) return -1;
     if (e.holds && e.holds !== at.holds) return -1;
     const h = e.holds ? 0.5 : 0;
     const s = e.scope;
@@ -351,8 +374,19 @@ export function defineMeaning(
       ...(opts.profile ? { profiles: [opts.profile] } : {}),
       ...(holds ? { holds } : {}),
     });
-    if (!src) fail(`is like "${data.like}", which is no ${kind} word`);
-    def = src!.def;
+    if (src) def = src.def;
+    else if (kind === 'coupling' && comparesValues(data.like as string)) {
+      const like = data.like as string;
+      if (like === word) fail('is like itself');
+      def = Object.assign((have: unknown, want: unknown) => compare(like, have, want), { like });
+    } else {
+      fail(
+        kind === 'coupling'
+          ? `is like "${data.like}", which compares no two values (another spelling of a word is an alias of its own definition)`
+          : `is like "${data.like}", which is no ${kind} word`,
+      );
+      return;
+    }
   } else if ('compare' in data) {
     if (kind !== 'modifier' && kind !== 'coupling')
       fail('gives compare to an adverb or a comparing word only');

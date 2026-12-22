@@ -56,29 +56,9 @@ A member (`label`, `count`, `month`) is a word of its own kind, kept apart from 
 
 ## A project's own definitions
 
-A JSON file with any of `kinds`, `templates`, `words` (the same shape as in `definitions.ts`), `remove` (keys of shipped words to take out), `within`, `examples` (lines that must read) and `refused` (lines that must not):
+`withProject` puts a project's definitions (`ProjectDefinitions`) on top of a set: any of `kinds`, `templates` and `words` (the shape they have in `definitions.ts`), `remove` (what is taken out, by its name, or by what it is where a name is a word's and a template's), `within`, `tags` and `tagged`. The steps module makes them from the definitions of the profiles in force (`grammarOf` in `src/steps/core.ts`: the innermost of each name, all over the shipped set at once), and a block's own unnamed profile gives them as they are.
 
-```json
-{
-  "words": [
-    { "key": "Basket", "kind": "type" },
-    {
-      "key": "nudge",
-      "kind": "verb",
-      "uses": [{ "template": "action.do", "accepts": { "Obj": "ActThing" } }]
-    },
-    {
-      "key": "outweighs",
-      "kind": "claimverb",
-      "uses": [{ "template": "claimverb", "accepts": { "Obj": "Thing" } }]
-    }
-  ],
-  "examples": ["nudge the Basket", "click the Basket outweighing the Row"],
-  "refused": ["nudge"]
-}
-```
-
-The whole set goes through the same proof, and a set that does not pass never loads. A project may add anything; it replaces a shipped word by naming it under `remove` and giving it again; it may not take out or replace a word marked `fixed` or a word of a structure kind, nor reuse the name of a shipped kind or template.
+The whole set goes through the same proof, and a set that does not pass never loads. A project may add anything; it replaces a shipped word by naming it under `remove` and giving it again; it may not take out or replace a word marked `fixed` or a word of a structure kind, nor give a name that is taken. What rests on what is taken out goes with it, unless it is given again: a word's variants, a kind's words and the templates bound to it, and the templates only that word's lines could hold (`unwritten`: the options of `open`, once nothing opens a thing), so each word that is not fixed can be taken out alone.
 
 ## Changing a shipped definition
 

@@ -41,6 +41,7 @@ import {
   typePartsHere,
   wordFormsOf,
 } from './core.ts';
+import { unreadLine } from './definitioncheck.ts';
 import { definitionsHere, kindsHere } from './defs.ts';
 import './kinds.ts';
 import {
@@ -1289,20 +1290,12 @@ function checkVerbLines(name: string, d: Record<string, unknown>): void {
     for (const [verb, way] of Object.entries((x.verbs ?? {}) as Record<string, unknown>)) {
       if (typeof way !== 'string')
         throw new PbError('E_INPUT', `${where}: the way to ${verb} is text (one line or several)`);
-      for (const line of way
-        .split(/\r?\n/)
-        .map((l) => l.trim())
-        .filter(Boolean)) {
-        if (/^(usual|do the usual|off)$/i.test(line) || /^run\s+\S+$/i.test(line)) continue;
-        try {
-          parseSentence(line);
-        } catch (e) {
-          throw new PbError(
-            'E_INPUT',
-            `${where}: the way to ${verb} has a line the grammar does not read: "${line}" (${(e as Error).message})`,
-          );
-        }
-      }
+      const bad = unreadLine(way);
+      if (bad)
+        throw new PbError(
+          'E_INPUT',
+          `${where}: the way to ${verb} has a line the grammar does not read: "${bad.line}" (${bad.why})`,
+        );
     }
     const vs = x.variants;
     const list = Array.isArray(vs) ? vs : vs && typeof vs === 'object' ? Object.values(vs) : [];

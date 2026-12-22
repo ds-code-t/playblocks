@@ -129,7 +129,9 @@ export async function startWorkbench(o: WorkbenchOptions): Promise<Workbench> {
     }
     // The Workbench's own tables (blocks, styles, commands, tutorials), from the program.
     if (url.pathname === '/tables.js') {
-      res.writeHead(200, { 'content-type': TYPES['.js'], 'cache-control': 'no-cache' }).end(pageTables());
+      res
+        .writeHead(200, { 'content-type': TYPES['.js'], 'cache-control': 'no-cache' })
+        .end(pageTables(o.cwd));
       return true;
     }
     // The program's own files a page loads: the drawn views, and the reader of a reference.

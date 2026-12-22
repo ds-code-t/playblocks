@@ -28,7 +28,7 @@
    * names none), so a new kind shows with no change here.
    */
   const catalogNow = () => window.pbBlockCatalog ?? { groups: [], blocks: [] };
-  const blocksIn = (id) => catalogNow().blocks.filter((b) => b.group === id);
+  const blocksIn = (id) => catalogNow().blocks.filter((b) => b.group === id && !b.off);
   /**
    * Every kind of definition as the program describes it (the schema's kinds): its name for people,
    * the tab and group it is listed in, what one is made of, and whether one can be added or
@@ -1770,7 +1770,7 @@
   }
   /** A block of the catalog in the tree: its branches opened, the leaf returned. */
   function revealBlock(type) {
-    const b = window.pbBlockCatalog?.blocks.find((x) => x.type === type);
+    const b = window.pbBlockCatalog?.blocks.find((x) => x.type === type && !x.off);
     if (!b) return null;
     S.tab = 'blocks';
     const g = blockGroups().find((x) => x.blocks.includes(b));

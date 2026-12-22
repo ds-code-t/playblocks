@@ -7,7 +7,8 @@
 //   - add a kind, a template or a word;
 //   - take a shipped word, template or kind out (`remove`), and so replace it: take it out and give
 //     it again. What rests on what is taken out goes with it, unless it is given again: a word's
-//     variants (they only narrow it), a kind's words and the templates bound to it.
+//     variants (they only narrow it), a kind's words and the templates bound to it, and what only that
+//     word's lines could hold (what a thing is opened with, once nothing opens one).
 // What it may not do:
 //   - take out a word that is marked fixed, or a word of a structure kind;
 //   - give a word, a template or a kind under a name that is already taken. Nothing is replaced
@@ -20,12 +21,21 @@ import { type Counts, checkExamples, countsOf, type ExampleProblem, engineFor, h
 /** What a word means, as its parts; several when it means something else of some things than of others. */
 type Meaning = Record<string, unknown>;
 
+/** One thing taken out, by what it is. */
+export interface TakenOut {
+  is: 'word' | 'template' | 'word kind';
+  name: string;
+}
+
 export interface ProjectDefinitions {
   kinds?: KindDef[];
   templates?: TemplateDef[];
   words?: WordDef[];
-  /** Keys of shipped words, ids of shipped templates and kinds, the project takes out. */
-  remove?: string[];
+  /**
+   * Keys of shipped words, ids of shipped templates and kinds, the project takes out: a name alone is
+   * a word's before a template's or a kind's (`any` is a word and a template), one with what it is is that.
+   */
+  remove?: (string | TakenOut)[];
   /** More of the narrowing tree, for slots the project adds. */
   within?: Record<string, string | string[]>;
   /**
@@ -198,12 +208,13 @@ export function withProject(base: Definitions, project: ProjectDefinitions): Mer
   const removedTemplates = new Set<string>();
   const removedKinds = new Set<string>();
   const shippedTemplates = new Set(base.templates.map((t) => t.id));
-  for (const key of project.remove ?? []) {
-    const why = locked(key);
+  for (const out of project.remove ?? []) {
+    const { is, name: key } = typeof out === 'string' ? { is: undefined, name: out } : out;
+    const why = is && is !== 'word' ? undefined : locked(key);
     if (why) refuse(key, 'take out', why);
-    else if (shipped.has(key)) removed.add(key);
-    else if (shippedTemplates.has(key)) removedTemplates.add(key);
-    else if (layerOf.has(key)) {
+    else if ((is ?? 'word') === 'word' && shipped.has(key)) removed.add(key);
+    else if ((is ?? 'template') === 'template' && shippedTemplates.has(key)) removedTemplates.add(key);
+    else if ((is ?? 'word kind') === 'word kind' && layerOf.has(key)) {
       if (layerOf.get(key) === 'structure')
         refuse(key, 'take out', 'it is part of the structure of the grammar');
       else removedKinds.add(key);
@@ -262,6 +273,7 @@ export function withProject(base: Definitions, project: ProjectDefinitions): Mer
         more = true;
       }
   }
+  for (const id of unwritten(base, removed, removedTemplates, added)) removedTemplates.add(id);
   // A state taken out is no word another word may point at: a state's opposite and the state a verb
   // ends in go from the words that named it.
   const gone = (k: string | undefined) => !!k && removed.has(k) && !givenAgain.has(k);
@@ -293,6 +305,48 @@ export function withProject(base: Definitions, project: ProjectDefinitions): Mer
   };
   const tagged = withTags(defs, base, project, problems);
   return { defs: tagged, problems };
+}
+
+/** The names a template's pattern is made of: other templates' results, kinds and lexemes. */
+const partsNamed = (pattern: string): string[] => pattern.replace(/'[^']*'/g, ' ').match(/[A-Z]\w*/g) ?? [];
+
+/**
+ * The templates no line could be written with once words are taken out: each made what only those
+ * words' lines took (`open … having …`), and what only such a template took in its turn.
+ */
+function unwritten(
+  base: Definitions,
+  removed: ReadonlySet<string>,
+  gone: ReadonlySet<string>,
+  added: readonly WordDef[],
+): string[] {
+  if (!removed.size) return [];
+  const out = new Set<string>();
+  const left = () => base.templates.filter((t) => !gone.has(t.id) && !out.has(t.id));
+  // What a word's templates take where it fills them: what it narrows a slot to, else the widest.
+  const picks = (ws: readonly WordDef[]) =>
+    ws.flatMap((w) =>
+      (w.uses ?? []).flatMap((u) =>
+        base.templates
+          .filter((t) => t.id === u.template || t.family === u.template)
+          .flatMap((t) =>
+            Object.entries(t.choices ?? {}).map(([slot, list]) => u.accepts?.[slot] ?? list[0]),
+          ),
+      ),
+    );
+  const words = [...base.words.filter((w) => !removed.has(w.key)), ...added];
+  let lost = picks(base.words.filter((w) => removed.has(w.key)));
+  while (lost.length) {
+    const taken = new Set([
+      ...picks(words),
+      ...Object.values(base.joinClasses).flat(),
+      ...left().flatMap((t) => partsNamed(t.pattern)),
+    ]);
+    const now = left().filter((t) => lost.includes(t.makes) && !taken.has(t.makes));
+    for (const t of now) out.add(t.id);
+    lost = now.flatMap((t) => partsNamed(t.pattern));
+  }
+  return [...out];
 }
 
 /**

@@ -22,6 +22,7 @@ import {
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { defaultConfig } from '../config/index.ts';
+import { codeGiven } from '../data/index.ts';
 import { DEFINITIONS, WORDS } from '../backbone/index.ts';
 import {
   chainTo,
@@ -83,6 +84,7 @@ const LOCKED =
 
 interface Kind {
   key: string;
+  /** The name people say for one of it, where that is not its id (`element type` for `type`). */
   name?: string;
   about: string;
   layer?: string;
@@ -128,13 +130,16 @@ interface At {
 }
 function resolve(ctx: OpContext, segs: string[], kinds: Kind[]): At | undefined {
   if (!segs.length) return undefined;
-  const kindOf = (s: string) => kinds.find((k) => slug(k.key) === s || k.key === s)?.key;
+  // A kind by its id or by the name people say, with spaces or dashes: element-type is type.
+  const plain = (s: string) => s.trim().toLowerCase().replaceAll('-', ' ');
+  const kindOf = (s: string) =>
+    kinds.find((k) => [k.key, k.name ?? k.key].some((n) => plain(n) === plain(s)))?.key;
   const tail = (rest: string[], profile: string): At => {
     if (!rest.length) return { profile };
     const kind = kindOf(rest[0]);
     if (!kind)
       throw new PbError('E_NOT_FOUND', `no kind ${rest[0]} in ${profile}`, {
-        candidates: kinds.map((k) => slug(k.key)),
+        candidates: kinds.map((k) => slug(k.name ?? k.key)),
         ...(existsSync(join(ctx.cwd, 'profiles', ...segs.slice(1, 2)))
           ? {
               possibleCause: `this may be because profiles/${segs[1]} is only a folder: one is a profile when it holds a profile.ts (profile.new makes it)`,
@@ -515,6 +520,21 @@ const writeTo = (ctx: OpContext, profile: string, key: string): Omit<KindWrite, 
   call: async (op, input) => (await read<Record<string, unknown>>(ctx, op, input)) ?? {},
 });
 
+/** Put code given as text into a definition's parts, each piece at its path (`meaning.compare`). */
+function putCode(value: Record<string, unknown>, code: Record<string, string>, kept?: string): void {
+  if (kept) throw new PbError('E_INPUT', `a ${kept} is kept as plain values: it takes no code`);
+  for (const [path, text] of Object.entries(code)) {
+    if (typeof text !== 'string') throw new PbError('E_INPUT', `the code of ${path} is given as text`);
+    const steps = path.split('.');
+    const last = steps.pop()!;
+    let at = value;
+    for (const s of steps) at = (at[s] ??= {}) as Record<string, unknown>;
+    if (!at || typeof at !== 'object')
+      throw new PbError('E_INPUT', `${path} stands in a part that holds no parts`);
+    at[last] = codeGiven(text);
+  }
+}
+
 const defsAdd = defineOp({
   name: 'defs.add',
   group: 'definitions',
@@ -548,9 +568,20 @@ const defsAdd = defineOp({
       type: 'boolean',
       desc: 'change only the parts given: the others stay as the profile has them, or as the definition above has them',
     },
+    code: {
+      type: 'json',
+      desc: 'the parts that are code, which a value cannot hold: each by its path, with the code as text ({"meaning.compare":"(have, want) => have.length > want.length"})',
+    },
   },
   async run(
-    i: { at: string; kind: string; key: string; value?: Record<string, unknown>; keep?: boolean },
+    i: {
+      at: string;
+      kind: string;
+      key: string;
+      value?: Record<string, unknown>;
+      keep?: boolean;
+      code?: Record<string, string>;
+    },
     ctx,
   ) {
     const all = await read<Words>(ctx, 'grammar.words');
@@ -572,6 +603,7 @@ const defsAdd = defineOp({
     if (typeof value !== 'object' || Array.isArray(value))
       throw new PbError('E_INPUT', 'the --value of a definition is a map');
     const { keeps } = kind;
+    if (i.code) putCode(value, i.code, keeps && !keeps.section ? said : undefined);
     if (!keeps) {
       const place = { cwd: ctx.cwd, profile: at.profile, kind, key: i.key };
       const file = writeDefinition(place, value, { keep: i.keep });

@@ -36,6 +36,7 @@ export {
   type ProjectDefinitions,
   projectProblem,
   proveProject,
+  type TakenOut,
   withProject,
 } from './project.ts';
 export { lookup } from './lookup.ts';

@@ -41,6 +41,9 @@
 // 5. A source file's name, a comment of any kind of file, a test's name, the words the program shows
 //    or writes and the pages carry no build's label (a number in the name; a date, a build's number,
 //    a decision's id or who asked for it in the words): `scripts/leftover-labels.ts`.
+// 6. An operation a teaching page shows a call of (`grammar.prove --force`, `keys.show users`) is one
+//    there is, and takes the options the page gives it. A name alone may be another thing's (an event, a
+//    template, a file), and is left alone.
 //
 // Usage: node scripts/check-leftovers.ts [root]. Exits non-zero and lists each problem.
 import { execFileSync } from 'node:child_process';
@@ -60,6 +63,7 @@ import {
   stepEngine,
   withBlockGrammar,
 } from '../src/steps/index.ts';
+import { isGlobalFlag } from '../src/cli/args.ts';
 import { registerCategory } from '../src/element-types/index.ts';
 import { type StepCall, stepCalls } from '../src/spec-steps/index.ts';
 import { labelledNames, labelledWords } from './leftover-labels.ts';
@@ -163,6 +167,39 @@ export function historyWords(root: string, files: string[] = repoFiles(root)): s
   return out;
 }
 
+// ---------- 6. operations ----------
+
+/** Code of a page that calls an operation, by its name on the CLI (`defs.add`) or over MCP (`defs_add`), and what follows it. */
+const CALLS_OPERATION = /`(npx playblocks )?([a-z]+)[._]([a-z][A-Za-z]*)((?:\s[^`]*)?)`/g;
+
+/** The operations the teaching pages name that there are none of, and the options they do not take. */
+export async function missingOperations(root: string, files: string[] = repoFiles(root)): Promise<string[]> {
+  const { loadRegistry } = await import('../src/cli/index.ts');
+  const { SURFACES } = await import('../src/registry/index.ts');
+  const registry = await loadRegistry();
+  const ops = new Map(
+    [...registry.list(SURFACES.agent), ...registry.list(SURFACES.gui)].map((o) => [o.name, o.params ?? {}]),
+  );
+  const groups = new Set([...ops.keys()].filter((n) => n.includes('.')).map((n) => n.split('.')[0]));
+  const out: string[] = [];
+  for (const f of [...teachingPages(files), ...files.filter((x) => x === PROOF_PAGE)]) {
+    readFileSync(join(root, f), 'utf8')
+      .split('\n')
+      .forEach((l, i) => {
+        for (const [code, cli, group, name, rest] of l.matchAll(CALLS_OPERATION)) {
+          if (!groups.has(group) || !(cli || rest)) continue;
+          const params = ops.get(`${group}.${name}`);
+          const at = `${f}:${i + 1}: ${code}`;
+          if (!params) out.push(`${at}: there is no operation ${group}.${name}`);
+          else
+            for (const [, option] of rest.matchAll(/(?:^|\s)--([A-Za-z][\w-]*)/g))
+              if (!(option in params) && !isGlobalFlag(option, params))
+                out.push(`${at}: ${group}.${name} takes no --${option}`);
+        }
+      });
+  }
+  return [...new Set(out)];
+}
 // ---------- 3. step sentences ----------
 
 /** A step sentence as a file writes it. */
@@ -779,6 +816,10 @@ export async function checkLeftovers(
       {
         rule: 'a piece of the step language in a page that teaches it is not read by the grammar in force for it, as a line or as the piece it is',
         problems: read.pieces,
+      },
+      {
+        rule: 'a page names an operation there is none of, or an option it does not take',
+        problems: await missingOperations(root, files),
       },
     ],
     read: read.count,

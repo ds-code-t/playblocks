@@ -83,7 +83,7 @@ Most of these are the `devtools` group. Ask for the summary. Do not ask for a ra
 - `net_chain`: Fetch the certificate chain a site serves (leaf first) and say whether this machine trusts it, and why not; read-only, through the proxy in the environment. Next: `ask` the person to trust it: trusting a certificate is their own act in the Workbench (Settings ▸ Certificates: check the site, then Trust; `net_trust`, recorded in `.playblocks/certs/`).
 - `audit_forms`: Chrome's form check on the live page (a field without a label, a bad autocomplete, duplicate ids): one short line each.
 - A saved test records the names `state_digest` gives, never values, at its start and end (`k: state` entries on the log).
-- `session_start --dense` also records async frames behind an uncaught error (on the page error row, after `async:`), media player errors (`log`/`media` rows) and Reporting API reports (`log`/`report` rows). A Chrome without one of these leaves one `log`/`dense` note.
+- `session_start --profile '{"timeline":"dense"}'` also records async frames behind an uncaught error (on the page error row, after `async:`), media player errors (`log`/`media` rows) and Reporting API reports (`log`/`report` rows). A Chrome without one of these leaves one `log`/`dense` note.
 - A `console` row on `watch` keeps up to three non-text arguments as JSON previews in `args`, 80 characters each. Read `args` before you reach for `eval`.
 
 ## Cheaper calls

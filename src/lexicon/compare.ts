@@ -28,6 +28,8 @@ export interface CompareOptions {
   about?: boolean;
   /** Told why two are not the same where one is none of the type they are compared as, for a failure to say. */
   because?: (why: () => string) => void;
+  /** Only what PlayBlocks says the word means, whatever a project says of it. */
+  shipped?: true;
 }
 
 /** What each order word asks of how far the first value is above the second, by its key in the grammar. */
@@ -218,7 +220,9 @@ const holdsOf = (want: unknown): Holds =>
 /** Does a comparing word hold between two values? */
 export function compare(word: string, have: unknown, want: unknown, o: CompareOptions = {}): boolean {
   // A word defined by a type, a variant or a profile, or for what it holds, comes first.
-  const own = definitionOf('coupling', word, { ...o.at, holds: holdsOf(want) });
+  const own = o.shipped ? undefined : definitionOf('coupling', word, { ...o.at, holds: holdsOf(want) });
+  // One like a word PlayBlocks compares by means what that word does, with what the step says beside it.
+  if (own?.def.like) return compare(own.def.like, have, want, { ...o, shipped: true });
   if (own) return own.def(have, want);
   // `is` with a value is a word a project can define apart from `equals`; it means the same.
   const w = word === 'is' ? 'equals' : word;

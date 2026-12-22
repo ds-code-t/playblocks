@@ -71,7 +71,13 @@ class Book {
     const id = `${e.kind}\u0000${e.key}`;
     const had = this.entries.get(id);
     if (had) {
-      if (!had.where.some((w) => w.from === at.from && w.file === at.file)) had.where.push(at);
+      // What one says of itself there, where another place says it otherwise.
+      const says = {
+        ...(e.about && had.about && e.about !== had.about ? { about: e.about } : {}),
+        ...(e.example && had.example && e.example !== had.example ? { example: e.example } : {}),
+      };
+      if (!had.where.some((w) => w.from === at.from && w.file === at.file))
+        had.where.push({ ...at, ...says });
       if (!had.about && e.about) had.about = e.about;
       if (!had.example && e.example) had.example = e.example;
       return;
@@ -200,17 +206,18 @@ function selectorFileOf(cwd: string, key: string): string | undefined {
 // ---------- the other kinds ----------
 
 /** Each profile's settings block as written: the root profile (the project's) and every named one. */
-function projectSettings(cwd: string): { label: string; file: string; s: Record<string, unknown> }[] {
-  const out: { label: string; file: string; s: Record<string, unknown> }[] = [];
+function projectSettings(
+  cwd: string,
+): { name: string; label: string; file: string; s: Record<string, unknown> }[] {
+  const out: { name: string; label: string; file: string; s: Record<string, unknown> }[] = [];
   try {
-    out.push({ label: 'project', file: MASTER_FILE, s: readMaster(cwd).header });
+    out.push({ name: 'default', label: 'project', file: MASTER_FILE, s: readMaster(cwd).header });
   } catch {}
   // The project's default profile is the root profile, read above as the project's.
   for (const n of profileFolders(cwd).filter((x) => x !== 'default'))
     try {
       const s = profileSettings(cwd, n);
-      if (Object.keys(s).length)
-        out.push({ label: `profile ${n}`, file: toPosix(join(PROFILES_DIR, n, 'profile.ts')), s });
+      out.push({ name: n, label: `profile ${n}`, file: toPosix(join(PROFILES_DIR, n, 'profile.ts')), s });
     } catch {}
   return out;
 }
@@ -237,7 +244,9 @@ function shippedKinds(cwd: string, book: Book, ops: OpDef[]): void {
 function blockKinds(cwd: string, book: Book): void {
   for (const p of projectSettings(cwd))
     for (const k of kinds()) {
-      const { section, read } = k.keeps ?? {};
+      const { section, read, lines } = k.keeps ?? {};
+      for (const e of lines?.(cwd, p.name) ?? [])
+        book.add(kindEntry(k.id, e), { from: p.label, file: p.file });
       if (!section || !read) continue;
       const given = read(p.s[section]);
       for (const key of given.off) book.removed(k.id, key, p.label);
@@ -432,6 +441,10 @@ function inForceOf(cwd: string, profile: string | undefined, anywhere: DefEntry[
     // Innermost first: the first is the definition in force.
     const layers = [...where].sort((a, b) => order.indexOf(b.from) - order.indexOf(a.from));
     const { removedIn: _gone, ...rest } = e;
+    // It says of itself what its innermost definition says.
+    const { about, example, ...inner } = layers[0];
+    if (about !== undefined) rest.about = about;
+    if (example !== undefined) rest.example = example;
     // A tag as this profile has it: whether the menus offer its words is the chain's to say.
     if (e.kind === 'tag') {
       const t = d.tags?.[e.key];
@@ -439,7 +452,7 @@ function inForceOf(cwd: string, profile: string | undefined, anywhere: DefEntry[
       rest.about = t.about;
       rest.group = t.menus === false ? 'not in menus' : 'in menus';
     }
-    out.push({ entry: rest as DefEntry, inner: layers[0], layers });
+    out.push({ entry: rest as DefEntry, inner, layers });
   }
   return out;
 }

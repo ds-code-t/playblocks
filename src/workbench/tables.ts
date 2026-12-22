@@ -1,16 +1,50 @@
 // The Workbench's own tables: the blocks the canvas offers, the styles a block or a value shows
-// (the colour roles among them) and the commands of the window. Each is a kind of the registry,
-// made here with `defineKind` so that `grammar.words --kind block|style|command` and the reference
-// pages list them, and the Workbench depends on the library, never the reverse. The page is served
-// the same tables (`pageTables`, as `tables.js`); no page script holds a copy.
+// (the colour roles among them) and the commands of the window. Each is a kind of the registry:
+// made with the others (`src/steps/kinds.ts`), so a run knows it too, and what PlayBlocks ships of it is
+// here, so that `grammar.words --kind block|style|command` and the reference pages list them and the
+// Workbench depends on the library, never the reverse. The page is served the same tables
+// (`pageTables`, as `tables.js`), with what the project's profile in force says over them: another
+// name, group, look or shortcut, one switched off, a command more. No page script holds a copy.
 //
 // Meaning, not paint: a block and a value name the colour role they are drawn in, and the program
 // says what each role is for. The colour of each role is one variable of the role sheet
 // (`site/roles.css`, `--role-<id>`), judged by eye; no page script holds a colour value.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { defineKind, type KindEntry } from '../registry/index.ts';
+import { type KindEntry, moreOfKind } from '../registry/index.ts';
+import { currentSettings } from '../settings/index.ts';
+import { toolDefinitions } from '../steps/index.ts';
 import { type Draws, GROUPS, type GroupId, STRUCTURES } from './structures.ts';
+
+/**
+ * PlayBlocks' own of a kind with what the project says over them: each entry with the parts a
+ * definition of its name gives, one a definition switches off marked so, and the ones only the project
+ * has. Without a project, PlayBlocks' own.
+ */
+function here<T extends { off?: true }>(
+  cwd: string | undefined,
+  kind: string,
+  own: readonly T[],
+  key: (x: T) => string,
+  said: { over?: (x: T) => T; make?: (key: string, parts: object) => T } = {},
+): T[] {
+  if (cwd === undefined) return own.map((x) => ({ ...x }));
+  const held = new Map(
+    toolDefinitions(cwd, currentSettings().profile, kind).held.map((h) => [h.key.toLowerCase(), h]),
+  );
+  // What a definition says of itself is the registry's, not the window's.
+  const partsOf = ({ about: _a, example: _e, ...parts }: Record<string, unknown>) => parts;
+  const out = own.map((x) => {
+    const h = held.get(key(x).toLowerCase());
+    held.delete(key(x).toLowerCase());
+    if (!h) return { ...x };
+    if (!h.parts) return { ...x, off: true as const };
+    const now = { ...x, ...partsOf(h.parts) };
+    return said.over ? said.over(now) : now;
+  });
+  for (const h of held.values()) if (h.parts && said.make) out.push(said.make(h.key, partsOf(h.parts)));
+  return out;
+}
 
 // ---------- colour roles ----------
 
@@ -139,6 +173,8 @@ interface Block {
   role: string;
   /** The part of a step's reading it draws (the examples gallery shows the forms that draw it). */
   draws?: Draws;
+  /** The project switches it off: one in a file is drawn as ever, and none is offered. */
+  off?: true;
 }
 
 /**
@@ -221,12 +257,12 @@ export const BLOCKS: Block[] = GROUPS.flatMap((g) => [
   })),
 ]);
 
-/** The block catalog: its groups and its blocks. */
-export function blockCatalog(): {
+/** The block catalog: its groups and its blocks, as the project has them; one it switches off is marked. */
+export function blockCatalog(cwd?: string): {
   groups: { id: string; name: string; where: string }[];
   blocks: Block[];
 } {
-  return { groups: GROUPS.map((g) => ({ ...g })), blocks: BLOCKS.map((b) => ({ ...b })) };
+  return { groups: GROUPS.map((g) => ({ ...g })), blocks: here(cwd, 'block', BLOCKS, (b) => b.type) };
 }
 
 // ---------- styles ----------
@@ -355,20 +391,38 @@ const BLOCK_STYLES: Record<string, BlockStyle> = {
   },
 };
 
+/** How a colour role is named among the styles: as the variable of the role sheet that holds its colour. */
+const roleKey = (id: string): string => `--role-${id}`;
+
 /**
  * The style dictionary: every visual style in the blocks with its meaning, the same for the block
  * info and for agents (`wb.styles`): the styles of a value, the styles of a block, and the colour
- * roles.
+ * roles, as the project has them.
  */
-export function styleDictionary(): {
+export function styleDictionary(cwd?: string): {
   pills: Record<string, ValueStyle>;
   blocks: Record<string, BlockStyle>;
-  roles: Record<string, { label: string; about: string }>;
+  roles: Record<string, { label: string; help: string }>;
 } {
+  // One switched off is not among them: a value it was for shows as any other.
+  const styles = <T extends object>(own: Record<string, T>): Record<string, T> =>
+    Object.fromEntries(
+      here<{ key: string; off?: true }>(
+        cwd,
+        'style',
+        Object.entries(own).map(([key, s]) => ({ key, ...s })),
+        (s) => s.key,
+      )
+        .filter((s) => !s.off)
+        .map(({ key, ...s }) => [key, s as T]),
+    );
+  const roles = styles(
+    Object.fromEntries(ROLES.map((r) => [roleKey(r.id), { label: r.label, help: r.about }])),
+  );
   return {
-    pills: structuredClone(VALUE_STYLES),
-    blocks: structuredClone(BLOCK_STYLES),
-    roles: Object.fromEntries(ROLES.map((r) => [r.id, { label: r.label, about: r.about }])),
+    pills: styles(VALUE_STYLES),
+    blocks: styles(BLOCK_STYLES),
+    roles: Object.fromEntries(ROLES.map((r) => [r.id, roles[roleKey(r.id)]])),
   };
 }
 
@@ -387,6 +441,10 @@ interface Command {
   do?: string;
   /** Its key; a person may change any of them (`localStorage['pb.shortcuts']`). */
   shortcut?: string;
+  /** The project says it: the menu it is in shows its words and its key as they are here. */
+  own?: true;
+  /** The project switches it off: it is in no menu and no list, and its key does nothing. */
+  off?: true;
 }
 const C = (
   id: string,
@@ -467,6 +525,13 @@ export const COMMANDS: Command[] = [
   C('search.focus', 'Search', 'Search', 'project.search', { do: 'search' }, 'Ctrl+K'),
 ];
 
+/** The commands of the window as the project has them; one it switches off is marked. */
+const commandsHere = (cwd?: string): Command[] =>
+  here(cwd, 'command', COMMANDS, (c) => c.id, {
+    over: (c) => ({ ...c, own: true }),
+    make: (id, parts) => ({ id, ...(parts as Omit<Command, 'id'>), own: true }),
+  });
+
 // ---------- tutorials ----------
 
 interface TutorialStep {
@@ -499,10 +564,10 @@ interface Written {
 }
 
 /**
- * The shipped tutorials: the Workbench tutorial, one for each block of the catalog (its name, where
- * to find it and the thing to try), and one for each block the window makes itself.
+ * The shipped tutorials: the Workbench tutorial, one for each block of the catalog the project offers
+ * (its name, where to find it and the thing to try), and one for each block the window makes itself.
  */
-export function tutorials(): Tutorial[] {
+export function tutorials(cwd?: string): Tutorial[] {
   const w = JSON.parse(readFileSync(join(import.meta.dirname, 'tutorials.json'), 'utf8')) as Written;
   // Where a person finds a block: at the top of the profile's Blocks tab, in a group of it, or, for
   // the blocks a file holds, on the canvas of an open file.
@@ -544,7 +609,9 @@ export function tutorials(): Tutorial[] {
   };
   return [
     w.workbench,
-    ...BLOCKS.map(ofBlock),
+    ...blockCatalog(cwd)
+      .blocks.filter((b) => !b.off)
+      .map(ofBlock),
     ...w.made.map((m) => ({
       id: `block:${m.block}`,
       kind: 'block',
@@ -612,15 +679,15 @@ export const windowValues = (of: keyof typeof WINDOW_CHOICES): string[] =>
  * catalog, the table of structures, the style dictionary, the commands, the tutorials and what the
  * window's arrangement is chosen from.
  */
-export function pageTables(): string {
+export function pageTables(cwd?: string): string {
   const set = (name: string, value: unknown) => `window.${name} = ${JSON.stringify(value)};`;
   return [
     "// The Workbench's own tables, served by the program (src/workbench/tables.ts).",
-    set('pbBlockCatalog', blockCatalog()),
+    set('pbBlockCatalog', blockCatalog(cwd)),
     set('pbStructures', STRUCTURES),
-    set('pbStyleDictionary', styleDictionary()),
-    set('pbCommands', COMMANDS),
-    set('pbTutorialList', tutorials()),
+    set('pbStyleDictionary', styleDictionary(cwd)),
+    set('pbCommands', commandsHere(cwd)),
+    set('pbTutorialList', tutorials(cwd)),
     set('pbWindowChoices', WINDOW_CHOICES),
     '',
   ].join('\n');
@@ -629,62 +696,50 @@ export function pageTables(): string {
 // ---------- the kinds ----------
 
 const FILE = 'src/workbench/tables.ts';
-const PAGE = 'workbench.md';
+const groupOf = (id: string) => GROUPS.find((g) => g.id === id);
 
-defineKind({
-  id: 'block',
-  label: 'Blocks',
-  about:
-    'A whole block the Workbench canvas offers, in its group of the block catalog, drawn in its colour role.',
+moreOfKind('block', {
   file: FILE,
-  page: PAGE,
-  parts: [
-    { key: 'type', label: 'Type', about: 'The Blockly block it makes.', kind: 'text', required: true },
-    { key: 'name', label: 'Name', about: 'Its plain name.', kind: 'text', required: true },
-    {
-      key: 'group',
-      label: 'Group',
-      about: 'The group of the block catalog it is listed in.',
-      kind: 'choice',
-      values: GROUPS.map((g) => g.id),
-      required: true,
-    },
-    { key: 'help', label: 'Help', about: 'What it is.', kind: 'text', required: true },
-    {
-      key: 'role',
-      label: 'Colour role',
-      about: 'The colour role it is drawn in.',
-      kind: 'text',
-      required: true,
-    },
-  ],
   entries: (): KindEntry[] =>
     BLOCKS.map((b) => ({
       key: b.type,
       about: `The "${b.name}" block. ${b.help}`,
       example: `npx playblocks wb.add ${b.type}`,
-      group: GROUPS.find((g) => g.id === b.group)!.name,
+      group: groupOf(b.group)!.name,
     })),
+  shipped: (key) => {
+    const b = BLOCKS.find((x) => x.type === key);
+    return b && { name: b.name, help: b.help, group: b.group, role: b.role };
+  },
+  check: (key, parts) => {
+    const own = BLOCKS.find((b) => b.type === key);
+    if (!own)
+      return `the Workbench draws no block "${key}": a project names, groups and colours the ones there are, or switches one off`;
+    if (parts === 'off') return undefined;
+    const { group, role } = parts as Partial<Block>;
+    if (group !== undefined && !groupOf(group))
+      return `there is no group "${group}" (${GROUPS.map((g) => g.id).join(', ')})`;
+    if (
+      group !== undefined &&
+      (groupOf(group)!.where === 'canvas') !== (groupOf(own.group)!.where === 'canvas')
+    )
+      return `the group "${group}" is not for "${key}": what a file holds is in its group, and nothing else is`;
+    return role === undefined || ROLES.some((r) => r.id === role)
+      ? undefined
+      : `there is no colour role "${role}" (grammar.words --kind style --find role lists them)`;
+  },
 });
 
-defineKind({
-  id: 'style',
-  label: 'Styles',
-  about:
-    'A visual style of the Workbench with its meaning: how a value shows where it comes from, how a block shows a fact about itself, and each colour role (its colour is a variable of the role sheet, site/roles.css).',
+/** Every style with its parts as a definition gives them, and what shows it. */
+const styleParts = (key: string): { on: 'value' | 'block' | 'colour'; parts: object } | undefined => {
+  if (Object.hasOwn(VALUE_STYLES, key)) return { on: 'value', parts: { ...VALUE_STYLES[key] } };
+  if (Object.hasOwn(BLOCK_STYLES, key)) return { on: 'block', parts: { ...BLOCK_STYLES[key] } };
+  const r = ROLES.find((x) => roleKey(x.id) === key);
+  return r && { on: 'colour', parts: { label: r.label, help: r.about } };
+};
+
+moreOfKind('style', {
   file: FILE,
-  page: PAGE,
-  parts: [
-    { key: 'label', label: 'Label', about: 'Its name for people.', kind: 'text', required: true },
-    {
-      key: 'help',
-      label: 'Meaning',
-      about: 'What it says about the block or the value.',
-      kind: 'text',
-      required: true,
-    },
-    { key: 'on', label: 'On', about: 'What shows it.', kind: 'choice', values: ['value', 'block', 'colour'] },
-  ],
   entries: (): KindEntry[] => [
     ...Object.entries(VALUE_STYLES).map(([key, s]) => ({
       key,
@@ -699,46 +754,32 @@ defineKind({
       group: 'block',
     })),
     ...ROLES.map((r) => ({
-      key: `--role-${r.id}`,
+      key: roleKey(r.id),
       about: `The colour role "${r.label}": ${r.about}`,
-      example: `fill: var(--role-${r.id})`,
+      example: `fill: var(${roleKey(r.id)})`,
       group: 'colour',
     })),
   ],
+  shipped: (key) => styleParts(key)?.parts as Record<string, unknown> | undefined,
+  check: (key, parts) => {
+    const own = styleParts(key);
+    if (!own)
+      return `nothing shows a style "${key}": a project gives the ones there are other words, and a value's another look`;
+    if (parts === 'off')
+      return own.on === 'value' && key !== 'normal'
+        ? undefined
+        : `the style "${key}" is never switched off: ${own.on === 'colour' ? 'what is drawn in it would have no colour' : own.on === 'block' ? 'it says a fact about its block' : 'it is how a value shows that has no other'}`;
+    const extra = Object.keys(parts).filter(
+      (k) => ['look', 'glyph', 'dash', 'width'].includes(k) && !(k in own.parts),
+    );
+    return extra.length
+      ? `the style "${key}" of a ${own.on} has no ${extra.join(', ')} (it has ${Object.keys(own.parts).join(', ')})`
+      : undefined;
+  },
 });
 
-defineKind({
-  id: 'command',
-  label: 'Commands',
-  about:
-    'A command of the Workbench window: a menu item, a shortcut and a palette entry, with the operation behind it.',
+moreOfKind('command', {
   file: FILE,
-  page: PAGE,
-  parts: [
-    {
-      key: 'title',
-      label: 'Title',
-      about: 'Its name in the menu and the palette.',
-      kind: 'text',
-      required: true,
-    },
-    { key: 'menu', label: 'Menu', about: 'The menu it is listed in.', kind: 'text', required: true },
-    {
-      key: 'op',
-      label: 'Operation',
-      about: 'The registry operation behind it.',
-      kind: 'text',
-      required: true,
-    },
-    {
-      key: 'click',
-      label: 'Clicks',
-      about: 'The control of the window it clicks, by selector.',
-      kind: 'text',
-    },
-    { key: 'do', label: 'Does', about: "The named action of the window's shell it does.", kind: 'text' },
-    { key: 'shortcut', label: 'Shortcut', about: 'Its key; a person may change it.', kind: 'text' },
-  ],
   entries: (): KindEntry[] =>
     COMMANDS.map((c) => ({
       key: c.id,
@@ -746,4 +787,14 @@ defineKind({
       example: `npx playblocks wb.command ${c.id}`,
       group: c.menu,
     })),
+  shipped: (key) => {
+    const c = COMMANDS.find((x) => x.id === key);
+    if (!c) return undefined;
+    const { id: _id, ...parts } = c;
+    return parts;
+  },
+  check: (_key, parts) =>
+    parts === 'off' || parts.above !== undefined || (parts.click === undefined) !== (parts.do === undefined)
+      ? undefined
+      : 'a command does one thing: it clicks a control of the window (`click`) or does a named action of it (`do`)',
 });

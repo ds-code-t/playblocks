@@ -19,7 +19,7 @@
 //     export default define('shortcut', 'Save all', { otherwise: 'Control+Shift+S' });
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
-import { parse as parseBabel } from '@babel/parser';
+import { parse as parseBabel, parseExpression } from '@babel/parser';
 import { type CodeText, codeText, isCode, kindId, PbError } from '../registry/index.ts';
 import { toPosix } from '../paths/index.ts';
 
@@ -249,6 +249,39 @@ const codeOf =
   (text: string) =>
   (n: Node): CodeText =>
     codeText(text.slice(n.start as number, n.end as number), n.type === 'ObjectMethod');
+
+/** Code given as text, for a part that takes code: refused where it is no expression of its own. */
+export function codeGiven(text: string): CodeText {
+  try {
+    parseExpression(text, { sourceType: 'module', plugins: ['typescript'] });
+  } catch (e) {
+    throw new PbError('E_INPUT', `this is no piece of code: ${text} (${(e as Error).message})`, {
+      possibleCause:
+        'this may be because it is more than one expression, such as (have, want) => have.startsWith(want)',
+    });
+  }
+  return codeText(text.trim());
+}
+
+/**
+ * The line of a definition that a file makes and does not export: `define(…)` standing alone or kept
+ * under a name, where nothing is exported by default. No reader finds it.
+ */
+export function unexportedDefinition(file: string): number | undefined {
+  const text = readFileSync(file, 'utf8');
+  if (!DEFINES.test(text) || !/['"]playblocks['"]/.test(text)) return undefined;
+  const { body, call } = parsed(text, file);
+  if (calls(call, 'define')) return undefined;
+  const made = body.find((st) => {
+    const d = st.type === 'ExportNamedDeclaration' ? (st.declaration as Node | null) : st;
+    const given =
+      d?.type === 'VariableDeclaration'
+        ? (d.declarations as Node[]).map((x) => x.init as Node | null)
+        : [d?.type === 'ExpressionStatement' ? (d.expression as Node) : null];
+    return given.some((x) => x?.type === 'CallExpression' && calls(x, 'define'));
+  });
+  return made && lineAt(text, made.start as number);
+}
 
 function definitionIn(text: string, shown: string): DefinitionText | undefined {
   if (!DEFINES.test(text)) return undefined;

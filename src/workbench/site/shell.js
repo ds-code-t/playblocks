@@ -197,7 +197,7 @@
         e.stopPropagation();
         if (list.hidden) {
           openMenu(m);
-          $('[role=menuitem]:not([disabled])', list)?.focus({ preventScroll: true });
+          $('[role=menuitem]:not([disabled], [hidden])', list)?.focus({ preventScroll: true });
         } else closeMenus();
       });
       list.addEventListener('click', (e) => {
@@ -206,7 +206,7 @@
         if (e.target.closest('[role=menuitem]')) closeMenus();
       });
       list.addEventListener('keydown', (e) => {
-        const items = $$('[role=menuitem]:not([disabled])', list);
+        const items = $$('[role=menuitem]:not([disabled], [hidden])', list);
         const i = items.indexOf(document.activeElement);
         if (e.key === 'ArrowDown') items[(i + 1) % items.length]?.focus();
         else if (e.key === 'ArrowUp') items[(i - 1 + items.length) % items.length]?.focus();
@@ -230,8 +230,34 @@
   }
 
   // ---- commands ----
-  const commands = () => window.pbCommands || [];
+  const commands = () => (window.pbCommands || []).filter((c) => !c.off);
   const byId = (id) => commands().find((c) => c.id === id);
+  /**
+   * The menus as the project has the commands: an item it switches off is not there, one it says
+   * something of shows its words and its key, and one of its own stands at the end of its menu.
+   */
+  function menusFollow() {
+    for (const c of (window.pbCommands || []).filter((x) => x.off || x.own)) {
+      const list = $(`#menubar .menu[data-menu="${CSS.escape(c.menu.toLowerCase())}"] .menu-list`);
+      let item = $$('#menubar .menu-list [role=menuitem]').find(
+        (el) => el.dataset.command === c.id || (c.click && el.matches(c.click)),
+      );
+      if (c.off && item) item.hidden = true;
+      if (c.off || (!item && !list)) continue;
+      if (!item) {
+        item = document.createElement('button');
+        item.type = 'button';
+        item.setAttribute('role', 'menuitem');
+        item.dataset.command = c.id;
+        list.append(item);
+      }
+      item.textContent = c.title;
+      if (!shortcutOf(c)) continue;
+      const k = document.createElement('kbd');
+      k.textContent = shortcutOf(c);
+      item.append(' ', k);
+    }
+  }
   const PANELS = ['#explorer', 'main', '#side', '#chat-panel'];
   function focusPanel(which) {
     const order = ['explorer', 'canvas', 'inspector', 'chat'];
@@ -465,6 +491,7 @@
   }
 
   function init() {
+    menusFollow();
     wireMenus();
     wireKeys();
     wireSplitters();

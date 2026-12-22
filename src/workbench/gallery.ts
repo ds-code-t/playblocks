@@ -39,7 +39,7 @@ function draws(d: Draws, cut: Cut): boolean {
 /** The gallery of the grammar in force at `cwd`: each block's handful, in the grammar's order of forms. */
 export function gallery(cwd: string): Example[] {
   const engine = stepEngine(cwd);
-  const drawers = blockCatalog().blocks.filter((b) => b.draws);
+  const drawers = blockCatalog(cwd).blocks.filter((b) => b.draws && !b.off);
   const forms = phraseForms(cwd).flatMap((f) => {
     const r = readPieces(engine, f.example);
     if (!r.ok) return [];

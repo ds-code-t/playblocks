@@ -200,7 +200,7 @@
   }
   /** A built-in block in the profile's tree, its branch opened so the person can drag it in. */
   function paletteBlock(type) {
-    const known = (window.pbBlockCatalog?.blocks ?? []).map((b) => b.type);
+    const known = (window.pbBlockCatalog?.blocks ?? []).filter((b) => !b.off).map((b) => b.type);
     if (!known.includes(type))
       throw new Error(
         `no built-in block ${type}${known.length ? ` (${known.slice(0, 40).join(', ')})` : ''}`,

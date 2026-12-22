@@ -20,6 +20,7 @@ export { isCount, isPlural } from './tree.ts';
 export {
   coreOverrides,
   defineMeaning,
+  meansAnew,
   resetDefinitionsFrom,
   definitionOf,
   modifierNames,

@@ -83,6 +83,9 @@ import {
   verbRead,
   underTheHood,
   ensureProfile,
+  layersOf,
+  quietProblems,
+  unexported,
 } from '../steps/index.ts';
 import { setWorkbenchLaunch, type WorkbenchLaunch, workbenchLaunch } from '../config/index.ts';
 import { builtInReserved, checkTemplate, hasReference, maskKnown, templateForms } from '../template/index.ts';
@@ -519,8 +522,27 @@ interface SpecProblem {
   hint?: string;
 }
 
-/** Every step sentence and {{ }} template in a spec, checked; problems with their line. */
-function checkSpecText(text: string, cwd?: string): SpecProblem[] {
+/** A problem with the definition's file it names, or the one given where it names none. */
+function byFile(message: string, otherwise: string): { file: string; problem: string } {
+  const [, file, why] = /^(profiles\/[^:]+\.ts): ([\s\S]*)$/.exec(message) ?? [];
+  return { file: file ?? otherwise, problem: why ?? message };
+}
+
+/** Why the project's definitions do not load, as every step would say it; undefined when they do. */
+function definitionsRefused(): string | undefined {
+  try {
+    stepDefinitions();
+    return undefined;
+  } catch (e) {
+    return (e as Error).message;
+  }
+}
+
+/**
+ * Every step sentence and {{ }} template in a spec, checked; problems with their line. `told`: what is
+ * said once for the project, whatever its steps are, so no step says it again.
+ */
+function checkSpecText(text: string, cwd?: string, told?: string): SpecProblem[] {
   const out: SpecProblem[] = [];
   const known = projectFunctions(cwd);
   const calls = stepCalls(text, {
@@ -539,7 +561,8 @@ function checkSpecText(text: string, cwd?: string): SpecProblem[] {
       });
       if (slip) out.push({ line: c.line, problem: slip.message, sentence, hint: slip.id });
     } catch (e) {
-      out.push({ line: c.line, problem: (e as Error).message, sentence });
+      const problem = (e as Error).message;
+      if (problem !== told) out.push({ line: c.line, problem, sentence });
     }
     for (const p of checkTemplate(sentence, known)) out.push({ line: c.line, problem: p, sentence });
   }
@@ -550,8 +573,9 @@ function checkSpecText(text: string, cwd?: string): SpecProblem[] {
 
 /**
  * What is wrong with what the project defines: a definition that cannot be one, a profile whose grammar
- * does not load, a definition that lies in no profile, and (as a question) what stands in a
- * definition's file beside it, which nothing reads.
+ * does not load, a definition that lies in no profile or that its file does not export, one whose steps
+ * or example the grammar does not read, and (as a question) what stands in a definition's file beside
+ * it, which nothing reads.
  */
 function definitionProblems(cwd: string): (SpecProblem & { file: string })[] {
   const out: (SpecProblem & { file: string })[] = strayDefinitions(cwd).map((file) => ({
@@ -564,12 +588,22 @@ function definitionProblems(cwd: string): (SpecProblem & { file: string })[] {
   for (const name of profileFolders(cwd)) {
     const wrong = (e: unknown, from = `profiles/${name}`) => {
       const { message } = e as Error;
-      const [, file, why] = /^(profiles\/[^:]+\.ts): ([\s\S]*)$/.exec(message) ?? [];
-      if (!said.has(message)) out.push({ file: file ?? from, line: 0, problem: why ?? message });
+      if (!said.has(message)) out.push({ line: 0, ...byFile(message, from) });
       said.add(message);
     };
+    for (const { file, line } of unexported(cwd, name))
+      out.push({
+        file,
+        line,
+        problem:
+          'this definition is not exported, so it is never in force: a file gives the one it exports by default',
+      });
     try {
-      stepDefinitions(cwd, chainTo(cwd, name));
+      const chain = chainTo(cwd, name);
+      stepDefinitions(cwd, chain);
+      // One only the tools read stops no step where it is wrong.
+      for (const l of layersOf(cwd, chain)) for (const r of l.refused) wrong(r.error);
+      for (const p of quietProblems(cwd, chain)) out.push({ file: p.own.file, line: 0, problem: p.problem });
       // Its types are read as a run under it reads them, and refused with it.
       for (const r of underProfile(cwd, name, (refused) => refused)) wrong(r.error, r.file);
       for (const d of definitionsOf(cwd, name))
@@ -591,16 +625,22 @@ const checkOp = defineOp({
   name: 'check',
   group: 'sentences',
   summary:
-    "Check every spec and every definition: pb() sentences the grammar does not read, {{ }} templates with bad syntax or unknown functions, a definition that cannot be one or lies in no profile, and, with `hint` (nothing is wrong, and the check asks), a type's name spelt nearly like one there is and what stands beside a definition in its file",
+    "Check every spec and every definition: pb() sentences the grammar does not read, {{ }} templates with bad syntax or unknown functions, a definition that cannot be one, lies in no profile, is not exported, or whose steps or example do not read, and, with `hint` (nothing is wrong, and the check asks), a type's name spelt nearly like one there is and what stands beside a definition in its file",
   tags: SPEC_READ,
   params: { file: { type: 'string', pos: 0, desc: 'one spec (default: all)' } },
   async run(i: { file?: string }, ctx) {
     await loadActorFiles(ctx.cwd);
     await loadSelectorFiles(ctx.cwd);
     const files = i.file ? [i.file] : specFiles(ctx.cwd);
+    const told = definitionsRefused();
     return [
+      // One file is asked for: what keeps its steps from reading is said once, for its file or this one.
+      ...(i.file && told ? [{ line: 0, ...byFile(told, i.file) }] : []),
       ...files.flatMap((f) =>
-        checkSpecText(readFileSync(safePath(ctx.cwd, f), 'utf8'), ctx.cwd).map((p) => ({ file: f, ...p })),
+        checkSpecText(readFileSync(safePath(ctx.cwd, f), 'utf8'), ctx.cwd, told).map((p) => ({
+          file: f,
+          ...p,
+        })),
       ),
       ...(i.file ? [] : definitionProblems(ctx.cwd)),
       // Word forms still guessed in the project's definitions: unsure until confirmed.
@@ -2023,7 +2063,10 @@ const wbAdd = defineOp({
     type: { type: 'string', required: true, pos: 0, desc: 'a block kind such as pb_line or sb_if' },
   },
   run(i: { type: string }, ctx) {
-    const known = blockCatalog().blocks.map((b) => b.type);
+    const { blocks } = blockCatalog(ctx.cwd);
+    const known = blocks.filter((b) => !b.off).map((b) => b.type);
+    if (blocks.some((b) => b.off && b.type === i.type))
+      throw new PbError('E_INPUT', `the project switches the block ${i.type} off`, { candidates: known });
     if (!known.includes(i.type))
       throw new PbError('E_INPUT', `no block kind ${i.type}`, { candidates: known });
     return collabOf(ctx).gui({ action: 'blocks', add: i.type });
@@ -2248,7 +2291,8 @@ const wbBlocks = defineOp({
     },
   },
   async run(i: { q?: string }, ctx) {
-    const c = blockCatalog();
+    const { groups: all, blocks } = blockCatalog(ctx.cwd);
+    const c = { groups: all, blocks: blocks.filter((b) => !b.off) };
     const q = (i.q ?? '').toLowerCase().trim();
     const hit = (b: { type: string; name: string; help: string }) =>
       !q || `${b.name} ${b.type} ${b.help}`.toLowerCase().includes(q);
@@ -2302,8 +2346,8 @@ const wbStyles = defineOp({
     'The style dictionary: what each visual style in the Workbench blocks means (full-mode outline, picked, whenever rows switched, inherited, the value styles of pills, the colour roles); the block info shows the same entries',
   tags: COLLAB_READ,
   params: { style: { type: 'string', pos: 0, desc: 'one style by its id' } },
-  run(i: { style?: string }) {
-    const d = styleDictionary();
+  run(i: { style?: string }, ctx) {
+    const d = styleDictionary(ctx.cwd);
     const all = {
       ...Object.fromEntries(Object.entries(d.blocks).map(([k, v]) => [k, { ...v, on: 'block' }])),
       ...Object.fromEntries(
@@ -2312,7 +2356,7 @@ const wbStyles = defineOp({
       ...Object.fromEntries(
         Object.entries(d.roles).map(([k, v]) => [
           `--role-${k}`,
-          { label: v.label, help: v.about, on: 'colour' },
+          { label: v.label, help: v.help, on: 'colour' },
         ]),
       ),
     };

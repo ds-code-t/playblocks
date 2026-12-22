@@ -3,6 +3,7 @@
 // same doer runs on a page and on a driver; one file holds each family of words (`input.ts`,
 // `page.ts` …).
 // A project may replace a shipped doer with `defineDoer` (principle 22).
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { categoryList, typeTags } from '../element-types/index.ts';
 import { PbError } from '../registry/index.ts';
 import { mapReferences } from '../template/index.ts';
@@ -97,8 +98,26 @@ export const wayLines = (way: string, value: string): string[] =>
     .filter(Boolean)
     .map((l) => mapReferences(l, (raw) => (raw === 'value' ? value : undefined)));
 
+/** The verbs of the project's own being done, outermost first: a way may do another verb, or its own on what is inside. */
+const doing = new AsyncLocalStorage<string[]>();
+/** How deep a verb may do itself: no page is nested so, and one that never ends is stopped here. */
+const DEEPEST = 50;
+
 /** A verb of the project's own: the steps its definition says, for each element the phrase names. */
 const ownWay: Doer = async (a, k) => {
+  const under = [...(doing.getStore() ?? []), a.word];
+  if (under.filter((w) => w === a.word).length > DEEPEST)
+    throw new PbError(
+      'E_CONFIG',
+      `the way to ${a.word} never ends: it does ${a.word} again, ${DEEPEST} deep`,
+      {
+        possibleCause: `this may be because a line of its way says ${a.word}, or a verb whose way does`,
+      },
+    );
+  return doing.run(under, () => ownSteps(a, k));
+};
+
+const ownSteps: Doer = async (a, k) => {
   const lines = wayLines(a.way!, a.value === undefined ? '' : k.text(a.value));
   k.say('info', `${a.word} runs "${lines.join('; ')}" (its own definition)`);
   if (!a.target) return k.lines(lines);

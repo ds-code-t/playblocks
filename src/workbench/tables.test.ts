@@ -1,14 +1,16 @@
 // The Workbench's own tables: each a kind of the registry, served to the page, and the colour roles
 // each with exactly one colour in the role sheet.
 import assert from 'node:assert/strict';
-import { readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { runInNewContext } from 'node:vm';
+import { defineIn, tempDir } from '../../scripts/testkit.ts';
 import { main } from '../cli/index.ts';
 import { kinds } from '../registry/index.ts';
 import { STRUCTURES } from './structures.ts';
 import {
+  blockCatalog,
   BLOCKS,
   COMMANDS,
   pageTables,
@@ -116,6 +118,87 @@ test('blocks, styles and commands are kinds of the registry: grammar.words lists
     assert.ok(e.about && e.example, e.key);
     assert.equal(e.where[0].file, 'src/workbench/tables.ts');
   }
+});
+
+test("the window has them as the project's profile says: other words, one switched off, a command more", (t) => {
+  const dir = tempDir(t, 'pb-tables-');
+  defineIn(dir, 'block', 'pb_log', { above: true, name: 'message', group: 'more', role: 'check' });
+  defineIn(dir, 'block', 'pb_table', 'off');
+  defineIn(dir, 'style', 'external', { above: true, label: 'From a file', glyph: '→' });
+  defineIn(dir, 'style', 'live', 'off');
+  defineIn(dir, 'style', '--role-action', { label: 'Doing', help: 'What a step does.' });
+  defineIn(dir, 'command', 'view.map', 'off');
+  defineIn(dir, 'command', 'focus.chat', { above: true, title: 'Ask', shortcut: 'Ctrl+J' });
+  const mine = { title: 'Theme at night', menu: 'View', op: 'wb.layout', do: 'theme:dark' };
+  defineIn(dir, 'command', 'mine.night', { ...mine, about: 'For the evening.' });
+  const box: { window: Record<string, unknown> } = { window: {} };
+  runInNewContext(pageTables(dir), box);
+  const w = JSON.parse(JSON.stringify(box.window)) as {
+    pbBlockCatalog: { blocks: (typeof BLOCKS)[number][] };
+    pbStyleDictionary: ReturnType<typeof styleDictionary>;
+    pbCommands: (typeof COMMANDS)[number][];
+    pbTutorialList: { id: string; title: string }[];
+  };
+  const { blocks } = w.pbBlockCatalog;
+  const log = blocks.find((b) => b.type === 'pb_log')!;
+  assert.deepEqual([log.name, log.group, log.role], ['message', 'more', 'check']);
+  assert.equal(log.help, BLOCKS.find((b) => b.type === 'pb_log')!.help);
+  // One switched off is still drawn where a file holds one, so the page has it, marked.
+  assert.equal(blocks.length, BLOCKS.length);
+  assert.deepEqual(
+    blocks.filter((b) => b.off).map((b) => b.type),
+    ['pb_table'],
+  );
+  assert.equal(
+    w.pbTutorialList.some((x) => x.id === 'block:pb_table'),
+    false,
+  );
+  assert.ok(w.pbTutorialList.some((x) => x.title === 'How the "message" block works'));
+  const { pills, roles } = w.pbStyleDictionary;
+  assert.deepEqual(
+    [pills.external.label, pills.external.glyph, pills.external.dash],
+    ['From a file', '→', '6 3'],
+  );
+  assert.equal('live' in pills, false);
+  assert.equal(roles.action.label, 'Doing');
+  const command = (id: string) => w.pbCommands.find((c) => c.id === id);
+  assert.equal(command('view.map')?.off, true);
+  assert.deepEqual([command('focus.chat')?.title, command('focus.chat')?.shortcut], ['Ask', 'Ctrl+J']);
+  assert.deepEqual(command('mine.night'), { id: 'mine.night', ...mine, own: true });
+  // Without a project they are PlayBlocks' own.
+  assert.equal(blockCatalog().blocks.find((b) => b.type === 'pb_log')!.name, 'log block');
+});
+
+test('what the window cannot have is refused, saying why, and never written', async (t) => {
+  const dir = tempDir(t, 'pb-tables-');
+  const run = async (...a: string[]) =>
+    (await main(a, { out: () => {}, cwd: dir, env: {} })).err?.msg ?? 'ok';
+  const add = (kind: string, key: string, value: object) =>
+    run('defs.add', 'project', '--kind', kind, '--key', key, '--value', JSON.stringify(value));
+  const off = (at: string) => run('defs.change', `project/${at}`, '--action', 'off');
+  assert.match(
+    await add('block', 'pb_mine', { name: 'x', help: 'x', group: 'more', role: 'log' }),
+    /draws no block "pb_mine"/,
+  );
+  assert.match(await add('block', 'pb_log', { above: true, group: 'file' }), /is not for "pb_log"/);
+  assert.match(
+    await add('block', 'pb_log', { above: true, group: 'mine' }),
+    /there is no group "mine" \(step, /,
+  );
+  assert.match(await add('block', 'pb_log', { above: true, role: 'mine' }), /there is no colour role "mine"/);
+  assert.match(await add('style', 'mine', { label: 'x', help: 'x' }), /nothing shows a style "mine"/);
+  assert.match(await add('style', 'anchor', { above: true, glyph: 'x' }), /of a block has no glyph/);
+  assert.match(await off('style/--role-action'), /never switched off: .*no colour/);
+  assert.match(await off('style/full-mode'), /never switched off: it says a fact about its block/);
+  assert.match(await add('command', 'mine', { title: 'x', menu: 'View', op: 'ops' }), /does one thing/);
+  assert.equal(existsSync(join(dir, 'profiles/default/blocks')), false);
+  assert.equal(await off('style/live'), 'ok');
+  assert.equal(await off('command/view.map'), 'ok');
+  const styles = await main(['wb.styles'], { out: () => {}, cwd: dir, env: {} });
+  assert.equal(
+    (styles.items as { id: string }[]).some((s) => s.id === 'live'),
+    false,
+  );
 });
 
 test("the window's script lists none of the choices its arrangement is made from: it asks for each", () => {

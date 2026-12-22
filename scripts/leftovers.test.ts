@@ -9,6 +9,7 @@ import {
   checkLeftovers,
   missingFiles,
   historyWords,
+  missingOperations,
   sentencesInCode,
   unreadPieces,
   unreadSentences,
@@ -194,4 +195,19 @@ test('the check exits non-zero and names the rule', (t) => {
   });
   assert.equal(r.status, 1);
   assert.match(r.stderr, /a hand-written doc holds a history word:\n {2}docs\/plan\.md:1: "legacy"/);
+});
+
+test('rule 6: a page that calls an operation there is none of, or with an option it does not take', async (t) => {
+  const dir = repo(t, {
+    ...CLEAN,
+    'guide/writing.md':
+      'Run `keys.show users`, `defs_add project --kind state` and `grammar.prove --nothing`.\nThen `keys.burn users`.\nThe event `keys.gone` and `npx playblocks keys.list --limit 3`.\n',
+    'docs/reference/grammar-backbone-math.md': 'Keep it with `grammar.shelve file.json`.\n',
+    'docs/plan.md': 'To build: `keys.later users`.\n',
+  });
+  assert.deepEqual((await missingOperations(dir)).sort(), [
+    'docs/reference/grammar-backbone-math.md:1: `grammar.shelve file.json`: there is no operation grammar.shelve',
+    'guide/writing.md:1: `grammar.prove --nothing`: grammar.prove takes no --nothing',
+    'guide/writing.md:2: `keys.burn users`: there is no operation keys.burn',
+  ]);
 });

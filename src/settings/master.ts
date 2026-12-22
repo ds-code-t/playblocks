@@ -169,13 +169,14 @@ export async function runProfileBodies(scope: Scope, root = process.cwd()): Prom
 /**
  * Add a whenever line to a profile's body (the root profile, default, unless named): a standalone
  * whenever line there reaches wherever the profile is in force. A file with no body gains one; the
- * rest of the file is kept as it is.
+ * rest of the file is kept as it is, and a line it has already is not added again.
  */
 export function addWheneverLine(root: string, profile: string, line: string): string {
   const rel = `profiles/${profile}/profile.ts`;
   const file = join(root, 'profiles', ...profile.split('/'), 'profile.ts');
   if (!readBlockFile(file, 'profile', rel)) writeBlockFile(file, 'profile', {}, '', rel);
   const text = readFileSync(file, 'utf8');
+  if (bodyLines(text, rel).some((l) => l.sentence === line)) return rel;
   const { args } = blockCall(text, rel, 'profile');
   const call = `await pb(${JSON.stringify(line)});`;
   const body = args[1] as { body?: { end?: number | null } } | undefined;
@@ -203,20 +204,47 @@ export function addWheneverLine(root: string, profile: string, line: string): st
   return rel;
 }
 
+/** The steps of a profile's body, each with where its call stands in the file. */
+function bodyLines(text: string, shown: string): { sentence: string; start: number; end: number }[] {
+  const body = blockCall(text, shown, 'profile').args[1] as
+    | { start?: number | null; end?: number | null }
+    | undefined;
+  if (body?.start == null || body.end == null) return [];
+  const { start } = body;
+  return stepCalls(text.slice(start, body.end)).flatMap((c) =>
+    c.how === 'step' && c.sentence !== undefined
+      ? [{ sentence: c.sentence, start: start + c.start, end: start + c.end }]
+      : [],
+  );
+}
+
+/** Take a whenever line out of a profile's body, with the line of the file it stands on; undefined when it holds none. */
+export function removeWheneverLine(root: string, profile: string, line: string): string | undefined {
+  const rel = `profiles/${profile}/profile.ts`;
+  const file = join(root, 'profiles', ...profile.split('/'), 'profile.ts');
+  if (!readBlockFile(file, 'profile', rel)) return undefined;
+  const text = readFileSync(file, 'utf8');
+  const at = bodyLines(text, rel).find((l) => l.sentence === line);
+  if (!at) return undefined;
+  const from = text.lastIndexOf('\n', at.start) + 1;
+  const past = at.end + (/^\s*;?[ \t]*/.exec(text.slice(at.end))?.[0].length ?? 0);
+  // The whole line where the step is all there is on it.
+  const alone =
+    /^\s*(?:await\s+)?$/.test(text.slice(from, at.start)) && /^\r?(?:\n|$)/.test(text.slice(past));
+  const next = alone
+    ? text.slice(0, from) + text.slice(past).replace(/^\r?\n/, '')
+    : text.slice(0, at.start).replace(/await\s+$/, '') + text.slice(past);
+  writeFileSync(file, next);
+  return rel;
+}
+
 /** The whenever lines a profile's body holds (its standalone rows), each as the grammar reads it. */
-export function profileRows(root: string, profile: string, read: (line: string) => unknown): unknown[] {
+export function profileRows<T>(root: string, profile: string, read: (line: string) => T | undefined): T[] {
   const rel = `profiles/${profile}/profile.ts`;
   const file = join(root, 'profiles', ...profile.split('/'), 'profile.ts');
   if (!readBlockFile(file, 'profile', rel)) return [];
-  const text = readFileSync(file, 'utf8');
-  const body = blockCall(text, rel, 'profile').args[1] as
-    | { start?: number | null; end?: number | null }
-    | undefined;
-  const out: unknown[] = [];
-  if (body?.start == null || body.end == null) return out;
-  for (const c of stepCalls(text.slice(body.start, body.end))) {
-    const row = c.how === 'step' && c.sentence !== undefined ? read(c.sentence) : undefined;
-    if (row) out.push(row);
-  }
-  return out;
+  return bodyLines(readFileSync(file, 'utf8'), rel).flatMap(({ sentence }) => {
+    const row = read(sentence);
+    return row ? [row] : [];
+  });
 }

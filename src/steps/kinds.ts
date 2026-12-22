@@ -4,8 +4,9 @@
 // `defs.add` writes one), so a kind says nothing of where they are. The named exceptions say how they
 // are kept: settings, signals and whenever rows, which any block may set, are on the profile's block,
 // and element types and value types in the selector files. The profile editor's form, `defs.add`,
-// `defs.change`, `grammar.words` and the reference pages read these and nothing else. A kind whose
-// definitions live in a module above this one is made there, the same way.
+// `defs.change`, `grammar.words` and the reference pages read these and nothing else. A run knows
+// every kind there is, so the few whose shipped definitions live in a module above this one, which only
+// the tools load (`tools`), are made here too, and that module says the rest (`moreOfKind`).
 import { DEFINITIONS, type Definitions, KINDS, type TagDef, type TemplateDef } from '../backbone/index.ts';
 import {
   builtOn,
@@ -31,7 +32,13 @@ import {
   type Written,
 } from '../registry/index.ts';
 import { OPERANDS } from '../select/index.ts';
-import { addWheneverLine, DEFAULT_ROWS, settingEntries } from '../settings/index.ts';
+import {
+  addWheneverLine,
+  DEFAULT_ROWS,
+  profileRows,
+  removeWheneverLine,
+  settingEntries,
+} from '../settings/index.ts';
 import { builtInReserved, functionEntries, sourceEntries } from '../template/index.ts';
 import { BUILTIN_CAUSES } from './causes.ts';
 import { typePartsHere } from './core.ts';
@@ -289,6 +296,7 @@ defineKind({
       key: 'roles',
       label: 'Its roles',
       kind: 'list',
+      required: true,
       about: 'The forms its words have, each with how it is made from the key.',
     },
     {
@@ -444,6 +452,11 @@ defineKind({
     },
   ),
   shipped: named(DEFINITIONS.templates, 'id'),
+  // What is done is always a verb's to say, so nothing would do what such a template reads.
+  check: (_key, parts) =>
+    parts !== 'off' && parts.makes === 'Action' && parts.boundTo !== 'verb'
+      ? "a template that makes an Action is filled by a verb (boundTo: 'verb'): words of its own do nothing, and a verb of the project's says the steps it runs (its `way`)"
+      : undefined,
 });
 
 defineKind({
@@ -567,6 +580,16 @@ defineKind({
   keeps: onBlock('signals', (key, v) => signalEntry(key, v as SignalDef)),
 });
 
+/** Whether a text is a whenever line, as the grammar reads it. */
+function isWheneverLine(line: string): boolean {
+  try {
+    return !!parseSentence(line).actions[0]?.whenever;
+  } catch {
+    return false;
+  }
+}
+const rowsOnBlock = onBlock('whenever');
+
 defineKind({
   id: 'trigger',
   label: 'Whenever rows',
@@ -579,14 +602,32 @@ defineKind({
   entries: () =>
     Object.entries(DEFAULT_ROWS).map(([key, r]) => ({ key, about: r.about, example: r.example })),
   keeps: {
-    ...onBlock('whenever'),
+    ...rowsOnBlock,
     // A trigger is a whenever line: standalone in the profile's body, it reaches wherever the profile is in force.
+    lines: (cwd, profile) =>
+      profileRows(cwd, profile, (line) =>
+        isWheneverLine(line)
+          ? { key: line, about: "A whenever line of the profile's body.", example: line }
+          : undefined,
+      ),
+    // PlayBlocks' rows have names, which a block switches; a line has none, and is taken out where it stands.
+    off: (c) => {
+      if (isWheneverLine(c.key))
+        throw new PbError('E_INPUT', `a whenever line has no name to switch it off by: ${c.key}`, {
+          possibleCause:
+            'this may be a line to take back in the profile that gives it (--action inherit), or to leave out there',
+        });
+      return rowsOnBlock.off(c);
+    },
+    inherit: (c) => {
+      const file = removeWheneverLine(c.cwd, c.profile, c.key);
+      if (file) return { via: 'profile body', file };
+      if (isWheneverLine(c.key))
+        throw new PbError('E_NOT_FOUND', `${c.profile} gives no such whenever line: ${c.key}`);
+      return rowsOnBlock.inherit(c);
+    },
     add: ({ cwd, profile, key }) => {
-      let row: unknown;
-      try {
-        row = parseSentence(key).actions[0]?.whenever;
-      } catch {}
-      if (!row)
+      if (!isWheneverLine(key))
         throw new PbError('E_INPUT', `a trigger is a whenever line: ${key}`, {
           possibleCause:
             'the key may not read as one: whenever <condition>, <step> (whenever the page loads, log "loaded")',
@@ -875,6 +916,7 @@ defineKind({
 
 defineKind({
   id: 'attention rule',
+  tools: true,
   label: 'Attention rules',
   tab: 'definitions',
   about:
@@ -924,6 +966,123 @@ defineKind({
     },
   ],
   says: ({ reason }) => String(reason),
+});
+
+// ---------- the Workbench's own ----------
+
+const HELP = { key: 'help', label: 'What it is', kind: 'text', required: true, first: true } as const;
+
+defineKind({
+  id: 'block',
+  tools: true,
+  label: 'Blocks',
+  about:
+    'A whole block the Workbench canvas offers, in its group of the block catalog, drawn in its colour role.',
+  page: 'workbench.md',
+  parts: [
+    {
+      key: 'name',
+      label: 'Name',
+      kind: 'text',
+      required: true,
+      first: true,
+      about: 'Its plain name.',
+      example: 'message',
+    },
+    { ...HELP, about: 'What it is: the words it shows on hover and in the tutorials.' },
+    {
+      key: 'group',
+      label: 'Group',
+      kind: 'text',
+      required: true,
+      about: 'The group of the block catalog it is listed in.',
+      example: 'actions',
+    },
+    {
+      key: 'role',
+      label: 'Colour role',
+      kind: 'text',
+      required: true,
+      about: 'The colour role it is drawn in, by its name without `--role-`.',
+      example: 'log',
+    },
+  ],
+  says: ({ help }) => String(help),
+});
+
+defineKind({
+  id: 'style',
+  tools: true,
+  label: 'Styles',
+  about:
+    'A visual style of the Workbench with its meaning: how a value shows where it comes from, how a block shows a fact about itself, and each colour role (its colour is a variable of the role sheet, site/roles.css).',
+  page: 'workbench.md',
+  parts: [
+    {
+      key: 'label',
+      label: 'Label',
+      kind: 'text',
+      required: true,
+      first: true,
+      about: 'Its name for people.',
+      example: 'From a file',
+    },
+    { ...HELP, label: 'Meaning', about: 'What it says about the block or the value.' },
+    { key: 'look', label: 'How it looks', kind: 'text', about: 'A style of a block: its look, in words.' },
+    { key: 'glyph', label: 'Mark', kind: 'text', about: 'A style of a value: the mark beside it.' },
+    {
+      key: 'dash',
+      label: 'Dash',
+      kind: 'text',
+      about: 'A style of a value: the dash of its edge, as SVG writes it.',
+      example: '6 3',
+    },
+    { key: 'width', label: 'Width', kind: 'number', about: 'A style of a value: the width of its edge.' },
+  ],
+  says: ({ label, help }) => `${String(label)}: ${String(help)}`,
+});
+
+defineKind({
+  id: 'command',
+  tools: true,
+  label: 'Commands',
+  about:
+    'A command of the Workbench window: a menu item, a shortcut and a palette entry, with the operation behind it.',
+  page: 'workbench.md',
+  parts: [
+    {
+      key: 'title',
+      label: 'Title',
+      kind: 'text',
+      required: true,
+      first: true,
+      about: 'Its name in the menu and the palette.',
+    },
+    { key: 'menu', label: 'Menu', kind: 'text', required: true, about: 'The menu it is listed in.' },
+    { key: 'op', label: 'Operation', kind: 'text', required: true, about: 'The operation behind it.' },
+    {
+      key: 'click',
+      label: 'Clicks',
+      kind: 'text',
+      about: 'The control of the window it clicks, by selector. A command has this or `do`.',
+      example: '#save',
+    },
+    {
+      key: 'do',
+      label: 'Does',
+      kind: 'text',
+      about: "The named action of the window's shell it does.",
+      example: 'focus:chat',
+    },
+    {
+      key: 'shortcut',
+      label: 'Shortcut',
+      kind: 'text',
+      about: 'Its key; a person may change it for themselves.',
+      example: 'Ctrl+Shift+L',
+    },
+  ],
+  says: ({ title, menu, op }) => `${String(title)} (${String(menu)}): through ${String(op)}.`,
 });
 
 // ---------- what a template and a query are written with ----------

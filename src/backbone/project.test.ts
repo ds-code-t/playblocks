@@ -225,6 +225,37 @@ test('a project may replace or take out a shipped word, except a fixed one or on
   assert.match(unknown.problems[0].message, /"wibble" is not a shipped word/);
 });
 
+test('every word that is not fixed can be taken out alone: what only its lines could hold goes with it', () => {
+  // The verbs with options of their own: the options, and what only they are made of.
+  for (const [verb, gone, line] of [
+    ['open', ['openopts', 'settings'], 'open the "Note" Dialog'],
+    ['run', ['runopts'], 'run "Checkout"'],
+    ['track', ['trackopts'], 'track "A-1" under "Order"'],
+    ['take a screenshot', ['shotopts'], 'take a screenshot of the Table'],
+  ] as const) {
+    const r = loadProject(DEFINITIONS, { remove: [verb] });
+    assert.ok(r.ok, r.ok ? '' : `${verb}: ${r.problems[0]?.message}`);
+    const left = new Set(r.engine.defs.templates.map((t) => t.id));
+    for (const id of gone) assert.equal(left.has(id), false, `${id} without ${verb}`);
+    assert.equal(read(r.engine, line).ok, false, line);
+    assert.ok(
+      read(r.engine, 'save the "Total" Text to the test as "t"').ok,
+      'the options of another verb stay',
+    );
+  }
+  // A name that is a word and a template is the word's, unless it says which.
+  const template = withProject(DEFINITIONS, { remove: [{ is: 'template', name: 'any' }] });
+  assert.ok(template.defs.words.some((w) => w.key === 'any'));
+  assert.equal(
+    template.defs.templates.some((t) => t.id === 'any'),
+    false,
+  );
+  assert.equal(
+    withProject(DEFINITIONS, { remove: ['any'] }).defs.words.some((w) => w.key === 'any'),
+    false,
+  );
+});
+
 test('a state taken out takes what rests on it: no word keeps it as its opposite or the state it ends in', () => {
   // enabled says its opposite is disabled; close ends in not visible.
   const r = loadProject(DEFINITIONS, { remove: ['disabled', 'visible'] });

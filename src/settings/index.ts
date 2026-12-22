@@ -6,6 +6,7 @@ export {
   type ProfileBodyInput,
   profileRows,
   readMaster,
+  removeWheneverLine,
   runMasterBody,
   runProfileBodies,
   sourceOf,

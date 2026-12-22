@@ -248,7 +248,8 @@
   // on the canvas adds one at the end of the open file, through its setup (where each test is one
   // line), then opens a new test to fill in. Which blocks, their menu's words, their first title and
   // the files that hold them are the program's (the table of structures).
-  const FILE_BLOCKS = (window.pbStructures ?? []).filter((x) => x.add);
+  const offered = (type) => !window.pbBlockCatalog?.blocks.find((b) => b.type === type)?.off;
+  const FILE_BLOCKS = (window.pbStructures ?? []).filter((x) => x.add && offered(x.block));
   const inFlows = (f) => /(^|\/)flows\//.test(f);
   async function addToFile(type) {
     const { add, parts } = FILE_BLOCKS.find((x) => x.block === type);

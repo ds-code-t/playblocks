@@ -19,7 +19,7 @@ What the proof does not say:
 1. **The template language and the proof** (`language.ts`, `lr.ts`, `compile.ts`, `engine.ts`). The only fixed layer.
 2. **Templates.** PlayBlocks' own are in `definitions.ts`, written exactly as a project would write one. The same proof checks any template a project adds.
 3. **Words.** One line each in `definitions.ts`; the element types and the value types are read from their own definitions (the catalog, the lexicon).
-4. **A project's own kinds, templates and words** (`project.ts`), read from a file on top of the shipped ones and put through the same proof (section 6.1).
+4. **A project's own kinds, templates and words** (`project.ts`), the definitions of its profiles on top of the shipped ones, put through the same proof (section 6.1).
 
 Adding a word never touches a template. Changing a template is one edit in one place. Either one changes the hash of the definitions and reruns the proof (section 6).
 
@@ -232,14 +232,14 @@ A refused line comes with where it stops, what could stand there, and up to thre
 
 ### 6.1 A project's own definitions
 
-A project writes its kinds, templates and words in a JSON file, in the same shape as the shipped ones, with lines of its own that must read (`examples`) and lines that must stay refused (`refused`). `grammar.prove --definitions file.json` merges the file with the shipped definitions and runs the same proof over the whole set; `grammar.keep file.json` keeps the passing proof beside the file. A set that does not pass never loads: every command that reads with it stops with the first problem.
+A project writes each kind, template and word as a definition of a profile, one to a file (`define(<kind>, <name>, { … })` in `profiles/default/` or another profile's folder), with the parts the shipped ones have. The innermost definition of each name in the chain of profiles in force stands over the shipped set, and the same proof runs over the whole: `grammar.prove --profile <name>` shows it (`default` is the project's own), and `--try <file>` puts one definition on top before it is in a profile. A word's own `example` is a line that must read. A set that does not pass never loads: every step, and every command that reads with it, stops with the first problem and names the file it is in.
 
 What a project may do, and what it may not:
 
 - add a kind, a template or a word;
-- take a shipped word out (`remove`), and replace one by taking it out and giving it again. Nothing is replaced unless it is named under `remove`, so a project never loses a shipped word by accident;
-- not take out or replace a word marked fixed (`is`, `does`, `it`, `anything`, `return`, the words that end a test or a flow, and types the runner itself asks for, such as `Element`, `Data` and `Loading`), nor a word of a structure kind;
-- not give a kind or a template under a name that is taken.
+- switch a shipped one off, or give it again: a definition takes the place of one of its own kind and name. What rests on what is switched off goes with it, unless it is given again: a word's variants, a kind's words, the templates bound to it, and what only that word's lines could hold (`having … set to …`, once nothing opens a thing);
+- not give a name that a word of another kind has: a name is one word, so nothing shipped is lost by accident;
+- not take out or replace a word marked fixed (`is`, `does`, `it`, `anything`, `return`, the words that end a test or a flow, and types the runner itself asks for, such as `Element`, `Data` and `Loading`), nor a word of a structure kind.
 
 The shipped example lines are read with the project's set too. A line whose outcome changed (a shipped line that stops reading because the project took a word out; a refused line that now reads because the project added a name) is listed for the project to see, and is not a failure.
 
@@ -303,7 +303,7 @@ Checked against the grammar's principles:
 
 Every step is read by the backbone; the binder (`src/steps/bind.ts`) turns the one reading into the plan the runner runs. What the rest of the project uses:
 
-- **Definitions are data** (`Definitions`: kinds, templates, words). A project's are more entries of the same shape, in a file; `loadProject` gives an engine only when the whole set passes (section 6.1).
+- **Definitions are data** (`Definitions`: kinds, templates, words). A project's are more entries of the same shape, a file each; `loadProject` gives an engine only when the whole set passes (section 6.1).
 - **`read(engine, line)`** returns the reading as a tree. Each node names its template and, where one fills it, the word's key. A behaviour is looked up by those two, so grammar and behaviour stay apart.
 - **`scopes(reading)`** says what each step stands under (section 5.6): what a runner needs to know before it runs a step.
 - **`lookup`** and the reference page come from the same definitions, so the editor's menus are made from them: a template's slots and what each accepts are a block's inputs.
