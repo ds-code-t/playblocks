@@ -95,7 +95,7 @@ const LINE = /^(n\d+) ([a-z]+)(?: "((?:[^"\\]|\\.)*)")?/;
 /** Roles a person acts on: a line of one with no name is a control with no name. */
 const CONTROLS = new Set(['button', 'link', 'menuitem', 'tab', 'checkbox', 'radio', 'switch', 'clickable']);
 
-const guessed = (l: string): boolean => / \(guessed from /.test(l);
+const guessed = (l: string): boolean => / \((?:no name; )?guessed from /.test(l);
 
 /**
  * The ref of the control with no name that belongs to a text: the one whose guessed name is that text

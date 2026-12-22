@@ -157,14 +157,14 @@ test('the icon with no name: a control with no name in its draft, never one in t
   ];
   assert.equal(namelessControlOf(lines, 'Quarterly report'), 'n27');
   const guessed = lines.map((l) =>
-    l === 'n27 clickable' ? 'n27 clickable "Quarterly report" (guessed from the text beside it)' : l,
+    l === 'n27 clickable' ? 'n27 clickable "Quarterly report" (no name; guessed from the text beside it)' : l,
   );
   assert.equal(namelessControlOf(guessed, 'Quarterly report'), 'n27');
   // A glance lists the controls alone: the guessed name says whose it is.
   const glanced = [
     'page: Drafts',
-    'n38 clickable "Team picnic" (guessed from the text beside it)',
-    'n27 clickable "Quarterly report" (guessed from the text beside it)',
+    'n38 clickable "Team picnic" (no name; guessed from the text beside it)',
+    'n27 clickable "Quarterly report" (no name; guessed from the text beside it)',
   ];
   assert.equal(namelessControlOf(glanced, 'Quarterly report'), 'n27');
   assert.equal(namelessControlOf(glanced.slice(0, 2), 'Quarterly report'), undefined);
