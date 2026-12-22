@@ -9,6 +9,8 @@ import { adverbDef, namePattern } from '../lexicon/index.ts';
 
 type Relation =
   | 'in'
+  /** Belonging, as the type on its right defines it (its `of` part). */
+  | 'of'
   | 'near'
   | 'after'
   | 'before'
@@ -73,8 +75,6 @@ export interface Description {
   group?: 0 | 1 | 2;
   /** "the Item of ...": the highest wrapper of the match that still holds only that match. */
   item?: boolean;
-  /** "the Parent of the Section" (1), or of its Parent (2): the container that takes in another. */
-  parentLevel?: 1 | 2;
 }
 
 /**
@@ -84,8 +84,6 @@ export interface Description {
  */
 export function thingLabel(d: Description): string {
   if (d.item) return `item of ${thingLabel({ ...d, item: undefined })}`;
-  if (d.parentLevel)
-    return `parent of ${thingLabel({ ...d, parentLevel: d.parentLevel === 2 ? 1 : undefined })}`;
   if (d.group) return `parent of ${thingLabel({ ...d, group: (d.group - 1) as 0 | 1 })}`;
   const type = d.selector ? `@${d.selector}` : d.group === 0 ? 'Group' : (d.category ?? 'Element');
   let out = `${d.every ? 'every ' : ''}${type}`;

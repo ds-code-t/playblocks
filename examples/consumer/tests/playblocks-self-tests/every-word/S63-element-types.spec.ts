@@ -75,6 +75,33 @@ test('tables: what filters and sorts them', async ({ page }) => {
   await pb('click the Sort Control, then ensure the "sorted by price" Text is visible');
 });
 
+test('bars with no words on them: a Progressbar and a Slider hold their number', async () => {
+  await pb('ensure the "Upload" Progressbar is "60", then ensure the "Upload" Progressbar is greater than 50');
+  await expect(pb('ensure the "Upload" Progressbar is "61"', { timeout: 500 })).rejects.toThrow(/is "60", not "61"/);
+  await pb('ensure the "Volume" Slider is "20"');
+});
+
+test('tables: the title of a row written as a header cell is a Row Header', async () => {
+  await pb('ensure the "Q1" Row Header exists, then ensure the "Quarter" Column Header exists');
+  await expect(pb('ensure the "Q1" Column Header exists', { timeout: 500 })).rejects.toThrow(/nothing matches it/);
+  await expect(pb('ensure the "Quarter" Row Header exists', { timeout: 500 })).rejects.toThrow(/nothing matches it/);
+});
+
+test('tables: a Column by its title, a button or not, and every Cell of one', async () => {
+  await pb('ensure the 1st "Price" Column is "10", then ensure the 2nd "Price" Column is "20"');
+  await pb('ensure every Cell of the "Days" Column is greater than 27');
+  await expect(pb('ensure every Cell of the "Days" Column is greater than 30', { timeout: 500 })).rejects.toThrow(
+    /1 of 2/,
+  );
+});
+
+test("tables: what sorts and filters a column is called by the column's title", async ({ page }) => {
+  await pb('click the "Price" Sort Control, then ensure the "sorted by price" Text is visible');
+  await expect(pb('click the "Quarter" Sort Control', { timeout: 500 })).rejects.toThrow(/no Sort Control is called/);
+  await pb('enter "Q2" into the "Quarter" Header Filter');
+  expect(await page.locator('#filter').inputValue()).toBe('Q2');
+});
+
 test('boxes: a Card, a List Item, an Image, a Progressbar that says its number', async () => {
   await pb('in the Card containing "Blue Hat", click the "Buy" Button');
   await pb('ensure the "added hat" Text is visible');
@@ -127,8 +154,7 @@ test("a project's own types: a Header, a Footer, a Record, an Address, a Price, 
   await pb('click the "Order" Record, then ensure the "order opened" Text is visible');
 });
 
-// Each of these fails today: the line does not do what it says, or finds something else
-// (docs/open-items.md, "Bugs").
+// Each of these fails today: the line does not do what it says (docs/open-items.md, "Bugs").
 test.fail('a date entered into a Date Box is the date it holds', async ({ page }) => {
   await pb('enter "2026-12-24" into the "Delivery" Date Box');
   expect(await page.locator('#when').inputValue()).toBe('2026-12-24');
@@ -137,28 +163,4 @@ test.fail('a date entered into a Date Box is the date it holds', async ({ page }
 test.fail('a Slider is set to a number', async ({ page }) => {
   await pb('set the "Volume" Slider to "80"');
   expect(await page.locator('#volume').inputValue()).toBe('80');
-});
-
-test.fail('a Progressbar with no words on it says how far it has got', async () => {
-  await pb('ensure the "Upload" Progressbar is "60"', { timeout: 1000 });
-});
-
-test.fail('the title of a row written as a header cell is a Row Header', async () => {
-  await pb('ensure the "Q1" Row Header exists', { timeout: 1000 });
-});
-
-test.fail('a Column is found by a header that is a button', async () => {
-  await pb('ensure the 1st "Price" Column contains "10"', { timeout: 1000 });
-});
-
-test.fail('every Cell of a Column', async () => {
-  await pb('ensure every Cell of the "Days" Column is greater than 27', { timeout: 1000 });
-});
-
-test.fail("a Sort Control is found by its column's title", async () => {
-  await pb('click the "Price" Sort Control', { timeout: 1000 });
-});
-
-test.fail("a Header Filter is found by its column's title", async () => {
-  await pb('enter "Q2" into the "Quarter" Header Filter', { timeout: 1000 });
 });

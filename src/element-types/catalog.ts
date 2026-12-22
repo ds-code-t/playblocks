@@ -155,7 +155,6 @@ export const CATALOG: Record<string, Category> = {
     example: 'ensure the Active Element is the "Email" Textbox',
     roles: [],
     css: ':focus',
-    wordless: true,
   },
   'password box': {
     tags: ['typeable', 'settable'],
@@ -281,15 +280,15 @@ export const CATALOG: Record<string, Category> = {
     routes: OWN,
     states: { displayed: 'builtin:pickable' },
   },
-  // A dropdown's chosen value, without naming the dropdown: the picked option of a native
-  // or ARIA list, or the field of a combobox that shows its value itself.
+  // A dropdown's chosen value, called by the dropdown: the picked option of a native or ARIA list, or
+  // the field of a combobox that shows its value itself.
   'dropdown selection': {
     about: 'The option chosen now in a dropdown.',
     example: 'ensure the "Colour" Dropdown Selection is "Blue"',
     roles: [],
     query:
       'css=select option:checked, [role="listbox"] [role="option"][aria-selected="true"], input[role="combobox"], input[list]',
-    routes: OWN,
+    namedBy: 'dropdown',
     states: { displayed: 'builtin:pickable' },
   },
   checkbox: {
@@ -355,7 +354,8 @@ export const CATALOG: Record<string, Category> = {
     about: 'The row of column titles at the top of a table.',
     example: 'ensure the Header Row contains "Total"',
     roles: [],
-    css: 'thead tr, tr:has(> th:not([scope="row"])), [role="row"]:has(> [role="columnheader"])',
+    // A row of the table's head, or one that directly holds a column's title.
+    query: 'css=thead tr OR the Parent of the Column Header',
     routes: OWN,
   },
   'column header': {
@@ -401,14 +401,14 @@ export const CATALOG: Record<string, Category> = {
     roles: [],
     css: 'th input, th select, [role="columnheader"] input, [role="columnheader"] [role="combobox"], thead input, thead select, .ag-floating-filter input, [class*="column-filter" i], [class*="header-filter" i]',
     aliases: ['column filter'],
-    routes: ['column band'],
+    routes: ['in the header', 'column band'],
   },
   'sort control': {
     about: 'What sorts a table by a column.',
     example: 'click the "Price" Sort Control',
     roles: [],
     css: '[aria-sort], th button[aria-label*="sort" i], [role="columnheader"] button[aria-label*="sort" i], [role="columnheader"] [class*="sort" i], th [class*="sort" i]',
-    routes: ['column band'],
+    routes: ['in the header', 'column band'],
   },
   pagination: {
     about: 'The page numbers and next and previous controls of a long list.',
@@ -798,7 +798,8 @@ export const CATALOG: Record<string, Category> = {
     roles: [],
     textOnly: true,
   },
-  // `of` for belonging: a Label of any element is the label tied to it.
+  // `of` for belonging: a Label of any element is the label tied to it, and a Parent, a Child, an
+  // Ancestor and a Descendant sit where their names say.
   element: {
     tags: ['placed'],
     about:
@@ -806,7 +807,52 @@ export const CATALOG: Record<string, Category> = {
     example: 'ensure the Element containing "Total" is displayed',
     roles: [],
     base: 'thing',
-    of: { label: 'builtin:label' },
+    of: {
+      label: 'builtin:label',
+      parent: 'builtin:parent',
+      child: 'builtin:child',
+      ancestor: 'builtin:ancestor',
+      descendant: 'builtin:descendant',
+    },
+  },
+  // Any element, told by where it sits: what it is `of` says which (the `of` of Element).
+  parent: {
+    tags: ['relative'],
+    about: 'The element that directly holds the one on its left.',
+    example: 'click the Parent of the "Ada" Text',
+    roles: [],
+    css: '*',
+  },
+  child: {
+    tags: ['relative'],
+    about: 'An element directly inside the one on its left.',
+    example: 'click the 1st Child of the "Menu" List',
+    roles: [],
+    plural: 'children',
+    css: '*',
+  },
+  ancestor: {
+    tags: ['relative'],
+    about: 'Any element that holds the one on its left, however far up.',
+    example: 'ensure an Ancestor of the "Ada" Text is a Row',
+    roles: [],
+    css: '*',
+  },
+  descendant: {
+    tags: ['relative'],
+    about: 'Any element inside the one on its left, however deep.',
+    example: 'ensure no Descendant of the "Menu" List is focused',
+    roles: [],
+    css: '*',
+  },
+  // Where a line starts: the page (or the app's window), or what a colon above the line scoped. In
+  // front of a line it takes the look back there; as a place it holds everything on the page.
+  'default context': {
+    tags: ['context'],
+    about: 'The context a line starts in.',
+    example: 'in the Default Context, click the "Save" Button',
+    roles: [],
+    css: 'body',
   },
   // The root: what does not live on a screen says `base: 'thing'` and so is not `placed`.
   thing: {

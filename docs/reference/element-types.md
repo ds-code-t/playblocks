@@ -12,7 +12,7 @@ An element type: a kind of thing on the screen, found in a context.
 | `Add Button` | The button, often a plus, that adds something. | `click the Add Button in the "Tags" Section` | src/element-types/catalog.ts |
 | `Address` | A project's own element type, used by the example sentences. | `ensure the Address contains "Main Street"` | src/backbone/definitions.ts |
 | `Alert` | A message the page announces at once, often urgent. | `ensure the Alert contains "Session ends in 1 minute"` | src/element-types/catalog.ts |
-| `Ancestor` | Any element that holds the one on its left, however far up. | `ensure an Ancestor of the "Ada" Text is a Row` | src/backbone/definitions.ts |
+| `Ancestor` | Any element that holds the one on its left, however far up. | `ensure an Ancestor of the "Ada" Text is a Row` | src/element-types/catalog.ts |
 | `App` | A desktop app or a named app of the project. | `open the "Notepad" App` | src/backbone/definitions.ts |
 | `Avatar` | A person's picture or initials. | `click the Avatar` | src/element-types/catalog.ts |
 | `Back Button` | The button that goes back, often an arrow to the left. | `click the Back Button` | src/element-types/catalog.ts |
@@ -23,7 +23,7 @@ An element type: a kind of thing on the screen, found in a context.
 | `Card` | A box that groups one item's details, as in a list of products. | `in the Card containing "Red Shoes", click the "Add" Button` | src/element-types/catalog.ts |
 | `Cell` | One cell of a table, named by its column and its text. | `ensure the "Total" Cell in the last Row is "$40"` | src/element-types/catalog.ts, profile angular-material (built in), profile mui (built in), profile ag-grid (built in) |
 | `Checkbox` | A box that is ticked or not. | `click the "I agree" Checkbox` | src/element-types/catalog.ts |
-| `Child` | An element directly inside the one on its left. | `click the 1st Child of the "Menu" List` | src/backbone/definitions.ts |
+| `Child` | An element directly inside the one on its left. | `click the 1st Child of the "Menu" List` | src/element-types/catalog.ts |
 | `Clip` | A picture of part of the page, kept to compare with later. | `ensure the "Checkout" Clip is alike` | src/backbone/definitions.ts |
 | `Clock` | The page's clock, which a test may stop, set and move on. | `advance the Clock by 2 minutes` | src/backbone/definitions.ts |
 | `Close Button` | The button, often an X, that closes something. | `click the Close Button in the Dialog` | src/element-types/catalog.ts |
@@ -36,9 +36,9 @@ An element type: a kind of thing on the screen, found in a context.
 | `Data Row` | One row of data handed to the step. | `for every Data Row in {{orders}}:` | src/element-types/catalog.ts |
 | `Data Table` | A table of data handed to the step, read like a table on the page. | `for every Data Row in the Data Table:` | src/element-types/catalog.ts |
 | `Date Box` | A box that takes a date, usually with a calendar. | `enter "2026-12-24" into the "Delivery" Date Box` | src/element-types/catalog.ts |
-| `Default Context` | The context a line starts in. | `in the Default Context, click the "Save" Button` | src/backbone/definitions.ts |
+| `Default Context` | The context a line starts in. | `in the Default Context, click the "Save" Button` | src/element-types/catalog.ts |
 | `Delete Button` | The button, often a bin, that deletes something. | `click the Delete Button in the Row containing "Old"` | src/element-types/catalog.ts |
-| `Descendant` | Any element inside the one on its left, however deep. | `ensure no Descendant of the "Menu" List is focused` | src/backbone/definitions.ts |
+| `Descendant` | Any element inside the one on its left, however deep. | `ensure no Descendant of the "Menu" List is focused` | src/element-types/catalog.ts |
 | `Dialog` | A window over the page that asks or tells something; found wherever it opens. | `in the "Confirm" Dialog, click the "OK" Button` | src/element-types/catalog.ts |
 | `Dismiss Button` | The button that dismisses a message. | `click the Dismiss Button in the Toast` | src/element-types/catalog.ts |
 | `Download` | A file the browser downloaded. | `wait for a Download` | src/backbone/definitions.ts |
@@ -101,7 +101,7 @@ An element type: a kind of thing on the screen, found in a context.
 | `Page` | A page of the browser, or a named page of the project. | `navigate to the "Kitchen" Page` | src/backbone/definitions.ts |
 | `Pagination` | The page numbers and next and previous controls of a long list. | `click the "Next" Link in the Pagination` | src/element-types/catalog.ts, profile ag-grid (built in) |
 | `Pane` | A part of a window or a page with its own content, often beside another. | `in the "Preview" Pane, click the "Print" Button` | src/element-types/catalog.ts |
-| `Parent` | The element that directly holds the one on its left. | `click the Parent of the "Ada" Text` | src/backbone/definitions.ts |
+| `Parent` | The element that directly holds the one on its left. | `click the Parent of the "Ada" Text` | src/element-types/catalog.ts |
 | `Passkey` | A passkey of the browser. | `add a Passkey to the Browser` | src/backbone/definitions.ts |
 | `Password Box` | A box whose typed characters are hidden. | `enter "{{secret:password}}" into the Password Box` | src/element-types/catalog.ts |
 | `Pause Button` | The button that pauses. | `click the Pause Button` | src/element-types/catalog.ts |

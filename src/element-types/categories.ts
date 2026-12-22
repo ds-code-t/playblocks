@@ -31,6 +31,8 @@ export const ROUTES = [
   'shared box',
   'flat run',
   'column band',
+  // What stands in the title's own cell of a column header: what sorts or filters by the column.
+  'in the header',
   // The value cells beside a row header, in a sideways table (a Cell is called by its column
   // header or its row header).
   'row band',
@@ -200,13 +202,19 @@ export interface Category {
   content?: string;
   /** How quoted words reach it, in order (words first). Unset: the built-in's, else "on it". */
   routes?: Route[];
+  /**
+   * The type whose name it goes by, when it is called by what it is in: the words in front of a
+   * Dropdown Selection name its Dropdown. Its own words then say only what it holds.
+   */
+  namedBy?: string;
   /** A routing block per comparison word: a query in which $words stands for the quoted words. */
   words?: Partial<Record<WordSlot, string>>;
   /**
    * What `of` means with this type as the whole (`of` is for belonging, defined by the whole): per
    * part type, how a part belongs to it: `builtin:label` (the label tied to it), `builtin:header`
-   * (the column header above it), `in` (inside it). A part type the whole does not name falls back
-   * to `in`.
+   * (the column header above it), `builtin:parent`, `builtin:child`, `builtin:ancestor` and
+   * `builtin:descendant` (what holds it, or is inside it, directly or however far), `in` (inside
+   * it). A part type the whole does not name falls back to `in`.
    */
   of?: Record<string, string>;
   /**
@@ -490,6 +498,7 @@ function checkSlots(
     relations?: Record<string, string>;
     tags?: unknown;
     base?: unknown;
+    namedBy?: unknown;
   },
 ): void {
   for (const [r, v] of Object.entries(d.relations ?? {})) {
@@ -512,6 +521,16 @@ function checkSlots(
       possibleCause:
         'this may be because the base is the type it is a kind of (element when unset; thing for what does not live on a screen)',
     });
+  // Called by another type's name, which has a name of its own in the end.
+  for (let by = d.namedBy, up = 0; by !== undefined; up++) {
+    const own = typeof by === 'string' ? names().get(key(by))?.own : undefined;
+    if (!own || own === key(name) || up > 8)
+      throw new PbError(
+        'E_INPUT',
+        `category "${name}": namedBy is the type whose name it goes by, and "${String(by)}" is ${own ? 'called by this one' : 'no element type'}`,
+      );
+    by = rawOf(own)?.namedBy;
+  }
   for (const w of Object.keys(d.words ?? {}))
     if (!WORD_SLOTS.includes(w))
       throw new PbError('E_INPUT', `category "${name}": unknown comparison word "${w}"`, {
@@ -584,6 +603,7 @@ function resolved(c: Category, holds?: Holds, seen = new Set<Category>()): Categ
       : {}),
     ...((c.mousePath ?? from.mousePath) ? { mousePath: c.mousePath ?? from.mousePath } : {}),
     ...((c.routes ?? from.routes) ? { routes: c.routes ?? from.routes } : {}),
+    ...((c.namedBy ?? from.namedBy) ? { namedBy: c.namedBy ?? from.namedBy } : {}),
     ...(from.words || c.words ? { words: { ...from.words, ...c.words } } : {}),
     ...((c.look ?? from.look) ? { look: c.look ?? from.look } : {}),
     ...((c.severity ?? from.severity) ? { severity: c.severity ?? from.severity } : {}),

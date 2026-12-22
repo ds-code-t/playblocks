@@ -65,7 +65,9 @@ test('Selection, Dropdown selection, and an Option is displayed when a person co
     await ok('ensure the Selection in the "Country" Dropdown is "France"');
     await ok('ensure the "Country" Dropdown containing the "France" Selection is displayed');
     await ok('ensure the Dropdown Selection is "France"');
-    await ok('ensure the "France" Dropdown Selection is displayed');
+    // It is called by its dropdown, never by what is chosen.
+    await ok('ensure the "Country" Dropdown Selection is "France"');
+    await bad('ensure the "France" Dropdown Selection is displayed');
     await ok('ensure the "Pro" Selection is displayed');
     await ok('ensure the "Two" Selection is displayed');
     await bad('ensure the "One" Selection is displayed');

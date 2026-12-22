@@ -21,8 +21,11 @@ import {
   GLOBAL_PREFIXES,
   ICON_MEANINGS,
   iconNamesOf,
+  meaningsOfName,
   namePatternOf,
+  SEVERITIES,
   SEVERITY_SHAPES,
+  withoutLibrary,
 } from '../element-types/index.ts';
 import { ICON_REFS } from './iconrefs.ts';
 import { byIdFrom, naming } from './ids.ts';
@@ -46,8 +49,6 @@ interface WordsQuery {
   wordless?: boolean;
   /** Named only through a column header (Column). */
   columnOnly?: boolean;
-  /** A column header's words: keep the elements under it (the context "in the "Price" Column"). */
-  column?: [string, string];
   /** A row label's words, where rows have no row markup: keep what lies in its horizontal band. */
   row?: [string, string];
   /** Human mode: words must be drawn, unless the type allows hidden names. */
@@ -59,8 +60,6 @@ interface WordsQuery {
   clean?: { prefixes: string[]; noise: string[]; pattern?: string };
   /** Several answers wanted (every, plurals): no single-answer checks. */
   every?: boolean;
-  /** The type's query as the page engine's tree, when a query defines the type (opaque here). */
-  typeTree?: unknown;
   /** More attributes that hold names (a built-in profile's, such as data-automation-id). */
   attrs?: string[];
 }
@@ -85,12 +84,6 @@ export interface WordsEnv {
   style?: (el: Element) => string;
   /** Rasterise SVG markup to a small mask (optional). */
   raster?: (svg: Element | string) => Uint8Array | undefined;
-  /**
-   * What an element's::before and::after draw, and the name of a drawn icon-font glyph (from
-   * the page's own stylesheet, or the alt-text form). Unset: read from the snapshot's data-pb-before
-   * and data-pb-after attributes.
-   */
-  pseudo?: (el: Element) => { before: string; after: string; name: string };
 }
 
 interface WordsResult {
@@ -100,6 +93,26 @@ interface WordsResult {
   /** Why nothing was found, when nothing was. */
   why?: string;
 }
+
+/** An icon font's word (a Material ligature) is an icon's name, not a word on the screen. */
+const LIGATURE = '[class*="material-icons"],[class*="material-symbols"]';
+const ligature = (p: Element) => !!p.closest(LIGATURE);
+
+/** Whether an element has words of its own on it: any text but an icon font's. */
+export function hasWords(el: Element): boolean {
+  if (!(el.textContent ?? '').trim()) return false;
+  const w = el.ownerDocument.createTreeWalker(el, 4);
+  for (let n = w.nextNode(); n; n = w.nextNode())
+    if ((n as Text).data.trim() && !ligature((n as Text).parentElement!)) return true;
+  return false;
+}
+
+/** What an element's ::before and ::after draw, before and after its own text, and the name of a glyph drawn there. */
+const drawn = (el: Element): { before: string; after: string; name: string } => ({
+  before: el.getAttribute('data-pb-before') ?? '',
+  after: el.getAttribute('data-pb-after') ?? '',
+  name: el.getAttribute('data-pb-glyph-name') ?? '',
+});
 
 /** Find elements of a type by the quoted words, words first. */
 export function wordsFirst(q: WordsQuery, env: WordsEnv): WordsResult {
@@ -135,19 +148,8 @@ export function wordsFirst(q: WordsQuery, env: WordsEnv): WordsResult {
     }
   };
   const ownWords = (el: Element) => norm(el.textContent);
-  // Drawn pseudo content: before, own text, after, as a person reads them.
-  const drawn = (el: Element): { before: string; after: string; name: string } =>
-    env.pseudo
-      ? env.pseudo(el)
-      : {
-          before: el.getAttribute('data-pb-before') ?? '',
-          after: el.getAttribute('data-pb-after') ?? '',
-          name: el.getAttribute('data-pb-glyph-name') ?? '',
-        };
   // A drawn "*" marks a required control and is left out of the words used for matching.
   const noStar = (t: string) => (/^\s*\*\s*$/.test(t) ? '' : t);
-  // Material ligature words are icon names, not words on the screen.
-  const ligature = (p: Element) => !!p.closest('[class*="material-icons"],[class*="material-symbols"]');
   const typed = (el: Element): Element | undefined => {
     for (let e: Element | null = el, up = 0; e && up < 8; e = parentOf(e), up++) if (isType(e)) return e;
     return undefined;
@@ -236,7 +238,7 @@ export function wordsFirst(q: WordsQuery, env: WordsEnv): WordsResult {
     // icon's alt text; read with the element's own text in drawn order.
     if (!out.length)
       for (const r of roots)
-        for (const el of r.querySelectorAll(env.pseudo ? '*' : '[data-pb-before],[data-pb-after]')) {
+        for (const el of r.querySelectorAll('[data-pb-before],[data-pb-after]')) {
           if (el.children.length > 3) continue;
           const d = drawn(el);
           if (!d.before && !d.after && !d.name) continue;
@@ -356,17 +358,9 @@ export function wordsFirst(q: WordsQuery, env: WordsEnv): WordsResult {
     return a;
   };
   const isHeaderish = (h: Element) => {
+    // A title in a header cell is its column's or its row's, as the cell's role says.
     const cell = h.closest('th, [role=columnheader], [role=rowheader]');
-    if (cell) {
-      // A row header (scope=row, or a th beside value cells in its row) names its row, not a column.
-      if (cell.matches('[scope=row], [role=rowheader]')) return false;
-      if (cell.matches('[scope=col], [role=columnheader]') || cell.closest('thead')) return true;
-      const tr = cell.parentElement;
-      return (
-        !tr ||
-        ![...tr.children].some((c) => c.matches('td, [role=cell], [role=gridcell]') && norm(c.textContent))
-      );
-    }
+    if (cell) return env.roleOf(cell) === 'columnheader';
     // A header row of plain words: the words share their line only with other plain words, and
     // values line up under them (column headers are never a read-only Field's label).
     const c = h.closest('td, [role=cell], [role=gridcell]') ?? h;
@@ -406,7 +400,7 @@ export function wordsFirst(q: WordsQuery, env: WordsEnv): WordsResult {
     const cellsWanted =
       q.columnOnly ||
       q.routes.includes('value beside') ||
-      q.roles.every((r) => r === 'cell' || r === 'gridcell');
+      (q.roles.length > 0 && q.roles.every((r) => r === 'cell' || r === 'gridcell'));
     if (!cellsWanted) return [];
     const cells = [...t.querySelectorAll('td, [role=cell], [role=gridcell], mat-cell')].filter(
       (e) => inBand(e) && !contains(h, e) && B(e)!.top >= hb.bottom - 2,
@@ -424,6 +418,7 @@ export function wordsFirst(q: WordsQuery, env: WordsEnv): WordsResult {
       const hb = B(h);
       return (
         !!hb &&
+        env.roleOf(h) === 'columnheader' &&
         h !== c &&
         !contains(h, c) &&
         cx(cb) >= hb.left - 2 &&
@@ -864,6 +859,17 @@ export function wordsFirst(q: WordsQuery, env: WordsEnv): WordsResult {
           }
         }
       }
+      // What stands in the title's own cell (what sorts or filters by the column) is the column's.
+      if (has('in the header') && isHeaderish(h)) {
+        const cell = h.closest('th, [role=columnheader]');
+        const inside = cell ? allOfType(cell) : [];
+        const innermost = inside.filter((e) => !inside.some((x) => x !== e && e.contains(x)));
+        const own = innermost.length ? innermost : cell && isType(cell) ? [cell] : [];
+        if (own.length) {
+          for (const e of own) push(e, `in the header "${q.words}"`);
+          continue;
+        }
+      }
       if (has('column band') && (q.columnOnly || !!q.row || isHeaderish(h))) {
         const cells = underHeader(
           h.closest('th, [role=columnheader], td, [role=cell], [role=gridcell]') ?? h,
@@ -875,15 +881,9 @@ export function wordsFirst(q: WordsQuery, env: WordsEnv): WordsResult {
       }
       // A row header in a sideways table names the value cells beside it.
       if (has('row band')) {
-        const rh = h.closest('th[scope=row], [role=rowheader], th');
+        const rh = h.closest('th, [role=rowheader]');
         const row = rh?.closest('tr, [role=row]');
-        const isRowHeader =
-          !!rh &&
-          !!row &&
-          (rh.matches('[scope=row], [role=rowheader]') ||
-            (rh.tagName === 'TH' &&
-              !!row.querySelector('td, [role=cell], [role=gridcell]') &&
-              !row.querySelector('th ~ th')));
+        const isRowHeader = !!rh && env.roleOf(rh) === 'rowheader';
         if (isRowHeader && row) {
           const cells = [...row.querySelectorAll('td, [role=cell], [role=gridcell]')].filter(
             (c) => c !== rh && !contains(rh!, c),
@@ -911,6 +911,16 @@ export function wordsFirst(q: WordsQuery, env: WordsEnv): WordsResult {
         if (c) push(c, how);
       }
     }
+    // Called by its icon's own name, as an icon library writes it (`bi-truck`, `fa-truck`, `truck`).
+    if (has('icon name') && (!q.human || q.hiddenNames)) {
+      const want = clean(q.words, 'words');
+      for (const r of want ? roots : [])
+        for (const el of allOfType(r)) {
+          if (foundSet.has(el)) continue;
+          const named = iconNames(el).find(({ v, kind }) => withoutLibrary(clean(v, kind)) === want);
+          if (named) push(el, `icon name "${named.v}" (${named.kind})`);
+        }
+    }
     if (has('attributes') && (!q.human || q.hiddenNames)) {
       for (const r of roots)
         for (const el of allOfType(r)) {
@@ -935,31 +945,28 @@ export function wordsFirst(q: WordsQuery, env: WordsEnv): WordsResult {
         }
     }
   }
-  if (q.columnOnly || q.column) {
-    const words = q.columnOnly ? q.words : undefined;
-    const colRe = q.column ? new RegExp(q.column[0], q.column[1]) : re;
-    if (colRe) {
-      const heads: Element[] = [];
-      for (const r of roots)
-        for (const e of r.querySelectorAll(
-          'th, [role=columnheader], td, [role=cell], [role=gridcell], div, span, mat-header-cell',
-        ))
-          if (
-            colRe.test(norm(e.textContent)) &&
-            ![...e.children].some((c) => colRe.test(norm(c.textContent))) &&
-            (e.matches('th, [role=columnheader]') || isHeaderish(e))
-          )
-            heads.push(e);
-      const under = heads.flatMap((h) => underHeader(h));
-      if (q.columnOnly) {
-        route.push(`column "${words}": ${heads.length} header${heads.length === 1 ? '' : 's'}`);
-        for (const c of under) push(c, `column band of "${words}"`);
-      } else {
-        const keep = new Set(under);
-        found = found.filter((e) => keep.has(e));
-        route.push(`in the column: ${found.length} left`);
+  if (q.columnOnly && re) {
+    const heads: Element[] = [];
+    const insideNamed = (e: Element) => [...e.children].some((c) => re.test(norm(c.textContent)));
+    const titled = (cell: Element): boolean => {
+      if (re.test(norm(cell.textContent)) || insideNamed(cell)) return true;
+      const w = cell.ownerDocument.createTreeWalker(cell, 4);
+      for (let n = w.nextNode(); n; n = w.nextNode()) if (re.test(norm((n as Text).data))) return true;
+      return false;
+    };
+    for (const r of roots)
+      for (const e of r.querySelectorAll(
+        'th, [role=columnheader], td, [role=cell], [role=gridcell], div, span, mat-header-cell',
+      )) {
+        // A header cell is a header by its whole text or by a text in it, whatever draws it (a
+        // button, a link) and whatever stands beside it there (an arrow, a filter).
+        const cell = e.closest('th, [role=columnheader]');
+        if (cell && cell !== e) continue;
+        const named = cell ? titled(e) : re.test(norm(e.textContent)) && !insideNamed(e);
+        if (named && isHeaderish(e)) heads.push(e);
       }
-    }
+    route.push(`column "${q.words}": ${heads.length} header${heads.length === 1 ? '' : 's'}`);
+    for (const c of heads.flatMap(underHeader)) push(c, `column band of "${q.words}"`);
   }
   if (q.look && q.words === undefined) {
     const all = roots.flatMap((r) => allOfType(r));
@@ -999,7 +1006,7 @@ export function wordsFirst(q: WordsQuery, env: WordsEnv): WordsResult {
     route.push(rb ? `row band of "${norm(label!.textContent)}": ${found.length} left` : 'no row label');
   }
   if (routeMore) route.push(`and ${routeMore} more by the same routes`);
-  if (q.wordless) found = found.filter((e) => !norm(e.textContent));
+  if (q.wordless) found = found.filter((e) => !hasWords(e));
   // ---- human checks on what is left ----
   if (q.human) {
     const hidden = found.filter((e) => !env.shown(e));
@@ -1034,122 +1041,26 @@ export function wordsFirst(q: WordsQuery, env: WordsEnv): WordsResult {
   return { found, route };
 }
 
-/**
- * What an element's ::before and ::after draw in a live page: the computed content of each, when
- * drawn (not display none, visible, opacity above 0, a font size), with strings and attr() read;
- * the alt-text form (`"\f00d" / "Close"`) gives the name; a private-use glyph (an icon font) is
- * named through the page's own stylesheet rule that sets it (same-origin sheets;
- * `.fa-xmark::before{content:"\f00d"}` and custom properties such as Font Awesome 6's `--fa`).
- * Plain JavaScript: also sent to the page.
- */
-function drawnPseudo(el: Element): { before: string; after: string; name: string } {
-  const out = { before: '', after: '', name: '' };
-  const doc = el.ownerDocument as Document & { __pbGlyphs?: Map<string, string> };
-  const view = doc?.defaultView;
-  if (!view || typeof view.getComputedStyle !== 'function') return out;
-  const PUA = /[\uE000-\uF8FF]/;
-  const glyphs = (): Map<string, string> => {
-    if (doc.__pbGlyphs) return doc.__pbGlyphs;
-    const m = new Map<string, string>();
-    const classOf = (sel: string) => {
-      const cs = sel.match(/\.([A-Za-z_][\w-]*)/g) ?? [];
-      return cs.length ? cs[cs.length - 1].slice(1) : '';
-    };
-    const walk = (rules: CSSRuleList) => {
-      for (const r of Array.from(rules)) {
-        const sr = r as CSSStyleRule & { cssRules?: CSSRuleList };
-        if (sr.style && sr.selectorText) {
-          const vals: string[] = [sr.style.getPropertyValue('content')];
-          for (let i = 0; i < sr.style.length; i++) {
-            const p = sr.style[i];
-            if (p.startsWith('--')) vals.push(sr.style.getPropertyValue(p));
-          }
-          for (const v of vals)
-            for (const ch of (v ?? '').match(/[\uE000-\uF8FF]/g) ?? []) {
-              const c = classOf(sr.selectorText.split(',')[0]);
-              if (c && !m.has(ch)) m.set(ch, c);
-            }
-        }
-        if (sr.cssRules) walk(sr.cssRules);
-      }
-    };
-    for (const sh of Array.from(doc.styleSheets ?? [])) {
-      try {
-        walk(sh.cssRules);
-      } catch {
-        // a cross-origin sheet cannot be read here
-      }
-    }
-    try {
-      Object.defineProperty(doc, '__pbGlyphs', { value: m, configurable: true });
-    } catch {
-      // a frozen document: no cache
-    }
-    return m;
-  };
-  const parse = (c: string) => {
-    const texts: string[] = [];
-    const alts: string[] = [];
-    let alt = false;
-    let i = 0;
-    while (i < c.length) {
-      const ch = c[i];
-      if (ch === '"' || ch === "'") {
-        let j = i + 1;
-        let t = '';
-        while (j < c.length && c[j] !== ch) {
-          if (c[j] === '\\' && j + 1 < c.length) {
-            const hex = /^[0-9a-fA-F]{1,6}/.exec(c.slice(j + 1));
-            if (hex) {
-              t += String.fromCodePoint(Number.parseInt(hex[0], 16));
-              j += 1 + hex[0].length;
-              if (c[j] === ' ') j++;
-              continue;
-            }
-            t += c[j + 1];
-            j += 2;
-            continue;
-          }
-          t += c[j++];
-        }
-        (alt ? alts : texts).push(t);
-        i = j + 1;
-        continue;
-      }
-      if (ch === '/') {
-        alt = true;
-        i++;
-        continue;
-      }
-      const a = /^attr\(\s*([\w-]+)[^)]*\)/.exec(c.slice(i));
-      if (a) {
-        (alt ? alts : texts).push(el.getAttribute(a[1]) ?? '');
-        i += a[0].length;
-        continue;
-      }
-      const other = /^[\w-]+(\([^)]*\))?/.exec(c.slice(i));
-      i += other ? other[0].length : 1;
-    }
-    return { text: texts.join(''), alt: alts.join('') };
-  };
-  for (const k of ['before', 'after'] as const) {
-    let cs: CSSStyleDeclaration;
-    try {
-      cs = view.getComputedStyle(el, `::${k}`);
-    } catch {
-      continue;
-    }
-    const c = cs?.content;
-    if (!c || c === 'none' || c === 'normal') continue;
-    if (cs.display === 'none' || cs.visibility !== 'visible' || Number(cs.opacity) === 0) continue;
-    if (Number.parseFloat(cs.fontSize) === 0) continue;
-    const { text, alt } = parse(c);
-    if (!text && !alt) continue;
-    out[k] = text;
-    if (alt) out.name = alt;
-    else if (PUA.test(text)) out.name = glyphs().get(text.match(PUA)![0]) ?? '';
+type Severity = (typeof SEVERITIES)[number];
+
+/** What is drawn as an icon: a picture, an icon font's element, a class that says so. */
+const ICONS = 'svg, i, img, [class*="icon" i], [class*="material" i]';
+
+/** The severity an icon stands for by the name its library gives it, as the look of that meaning lists it. */
+function severityNamed(icon: Element): Severity | undefined {
+  const names = [
+    icon.getAttribute('data-icon'),
+    ...(icon.getAttribute('class') ?? '').split(/\s+/),
+    // An icon font's word (`<span class="material-icons">warning</span>`).
+    icon.children.length ? '' : icon.textContent,
+  ];
+  for (const n of names) {
+    const cleaned = cleanAttributeName(n ?? '', 'class', { prefixes: [], noise: [] });
+    const means = meaningsOfName(cleaned);
+    const shows = SEVERITIES.find((x) => means.includes(x));
+    if (shows) return shows;
   }
-  return out;
+  return undefined;
 }
 
 /**
@@ -1157,25 +1068,21 @@ function drawnPseudo(el: Element): { before: string; after: string; name: string
  * classes, ids and data attributes, the icon inside by name or by a built-in profile's shape, a glyph
  * drawn by::before or::after, a leading word). Colour never makes something a status message
  * or icon on its own: once one of those clues, or its role, or a status-like
- * class, has identified it as one, its colour decides which severity it is, everywhere. Plain
- * JavaScript: also sent to the page, where it reads computed styles; on a snapshot it reads the
- * captured colours and pseudo content.
+ * class, has identified it as one, its colour decides which severity it is, everywhere.
  */
-export function severityOf(el: Element): 'error' | 'warning' | 'info' | 'success' | undefined {
-  const WORDS: [RegExp, 'error' | 'warning' | 'info' | 'success'][] = [
+export function severityOf(el: Element): Severity | undefined {
+  const WORDS: [RegExp, Severity][] = [
     [/(^|[^a-z])(error|danger|invalid|critical|fail(ed|ure)?|negative)([^a-z]|$)/, 'error'],
     [/(^|[^a-z])(warning|warn|caution|attention)([^a-z]|$)/, 'warning'],
     [/(^|[^a-z])(success|ok|done|positive|confirm(ed|ation)?)([^a-z]|$)/, 'success'],
     [/(^|[^a-z])(info|information|notice|neutral|help)([^a-z]|$)/, 'info'],
   ];
-  const GLYPHS: [RegExp, 'error' | 'warning' | 'info' | 'success'][] = [
+  const GLYPHS: [RegExp, Severity][] = [
     [/^[⚠\u26A0]\uFE0F?$/, 'warning'],
     [/^[✕✖❌⛔⊗ⓧ⨂]\uFE0F?$/, 'error'],
     [/^[✓✔✅☑]\uFE0F?$/, 'success'],
     [/^[ℹⓘ]\uFE0F?$/, 'info'],
   ];
-  const live =
-    !el.hasAttribute('data-pb-id') && typeof el.ownerDocument?.defaultView?.getComputedStyle === 'function';
   const words = (v: string | null) =>
     (v ?? '')
       .replace(/([a-z])([A-Z])/g, '$1 $2')
@@ -1190,14 +1097,6 @@ export function severityOf(el: Element): 'error' | 'warning' | 'info' | 'success
     for (const [re, sev] of GLYPHS) if (re.test(g)) return sev;
     return undefined;
   };
-  const drawnOf = (e: Element) =>
-    live
-      ? drawnPseudo(e)
-      : {
-          before: e.getAttribute('data-pb-before') ?? '',
-          after: e.getAttribute('data-pb-after') ?? '',
-          name: e.getAttribute('data-pb-glyph-name') ?? '',
-        };
   if (el.getAttribute('aria-invalid') === 'true') return 'error';
   const attrs = [
     el.getAttribute('class'),
@@ -1210,7 +1109,9 @@ export function severityOf(el: Element): 'error' | 'warning' | 'info' | 'success
     .join(' ');
   const fromAttrs = by(attrs);
   if (fromAttrs) return fromAttrs;
-  const icons = [...el.querySelectorAll('svg, i, img, [class*="icon" i], [class*="material" i]')];
+  const own = el.matches(ICONS) ? severityNamed(el) : undefined;
+  if (own) return own;
+  const icons = [...el.querySelectorAll(ICONS)];
   for (const i of icons) {
     const n = words(
       [
@@ -1231,11 +1132,10 @@ export function severityOf(el: Element): 'error' | 'warning' | 'info' | 'success
     );
     if (s) return s;
     // A built-in profile's status icon shape (Fluent v9's ErrorCircle, Warning, Info).
-    if (typeof SEVERITY_SHAPES !== 'undefined')
-      for (const p of i.matches('path') ? [i] : [...i.querySelectorAll('path')]) {
-        const hit = SEVERITY_SHAPES[(p.getAttribute('d') ?? '').replace(/\s+/g, '')];
-        if (hit) return hit;
-      }
+    for (const p of i.matches('path') ? [i] : [...i.querySelectorAll('path')]) {
+      const hit = SEVERITY_SHAPES[(p.getAttribute('d') ?? '').replace(/\s+/g, '')];
+      if (hit) return hit;
+    }
   }
   // A glyph drawn by::before or::after, on it or on an icon or small part inside it.
   let drawnGlyph = false;
@@ -1244,7 +1144,7 @@ export function severityOf(el: Element): 'error' | 'warning' | 'info' | 'success
     ...icons,
     ...[...el.querySelectorAll('span, b, strong')].filter((x) => !x.children.length),
   ].slice(0, 12)) {
-    const d = drawnOf(e);
+    const d = drawn(e);
     for (const t of [d.before, d.after]) {
       const s = glyph(t);
       if (s) return s;
@@ -1290,7 +1190,7 @@ export function severityOf(el: Element): 'error' | 'warning' | 'info' | 'success
     statusLike ||
     ((icons.length || drawnGlyph) && el.children.length <= 6 && (el.textContent ?? '').trim().length <= 300)
   ) {
-    const hue = (c: string | null | undefined): 'error' | 'warning' | 'info' | 'success' | undefined => {
+    const hue = (c: string | null | undefined): Severity | undefined => {
       // rgb() as a browser gives it, or the frame's own r,g,b.
       const m =
         /rgba?\(\s*([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)(?:[,\s/]+([\d.]+))?/.exec(c ?? '') ??
@@ -1323,10 +1223,6 @@ export function severityOf(el: Element): 'error' | 'warning' | 'info' | 'success
       return undefined;
     };
     const colours = (e: Element): string[] => {
-      if (live) {
-        const cs = e.ownerDocument.defaultView!.getComputedStyle(e);
-        return [cs.fill, cs.borderLeftColor, cs.backgroundColor, cs.color];
-      }
       return [
         e.getAttribute('fill'),
         e.getAttribute('data-pb-border'),
@@ -1411,14 +1307,10 @@ interface WordsOptions {
   human: boolean;
   /** Attribute-name cleaning lists (settings names.prefixes and names.noise). */
   clean?: { prefixes: string[]; noise: string[]; pattern?: string };
-  /** The column a context names ("in the "Price" Column"). */
-  column?: Description;
   /** A row named where rows have no markup ("in the "Di" Row" on a div grid): its band. */
   row?: Description;
   /** Reference pictures for the picture match (on by default). */
   pictures?: boolean;
-  /** The type's query as the page engine's tree (query-defined types). */
-  typeTree?: unknown;
   /** More attributes holding names. */
   attrs?: string[];
 }
@@ -1430,11 +1322,10 @@ interface WordsOptions {
 export function wordsQueryFor(d: Description, cat: Category, o: WordsOptions): WordsQuery | undefined {
   const routes = cat.routes;
   if (!routes?.length) return undefined;
-  if (d.text === undefined && !cat.look && !o.column) return undefined;
+  if (d.text === undefined && !cat.look) return undefined;
   const re = d.text === undefined ? undefined : namePatternOf(d, d.text);
   const look = cat.look ? ICON_MEANINGS[cat.look] : undefined;
   const rowRe = o.row?.text !== undefined ? namePatternOf(o.row, o.row.text) : undefined;
-  const colRe = o.column?.text !== undefined ? namePatternOf(o.column, o.column.text) : undefined;
   return {
     ...(d.text !== undefined ? { words: d.text } : {}),
     ...(re ? { re: [re.source, re.flags] as [string, string] } : {}),
@@ -1444,7 +1335,6 @@ export function wordsQueryFor(d: Description, cat: Category, o: WordsOptions): W
     ...(cat.css ? { css: cat.css } : {}),
     ...(cat.wordless ? { wordless: true } : {}),
     ...(cat.columnOnly ? { columnOnly: true } : {}),
-    ...(colRe ? { column: [colRe.source, colRe.flags] as [string, string] } : {}),
     ...(rowRe ? { row: [rowRe.source, rowRe.flags] as [string, string] } : {}),
     human: o.human,
     ...(cat.hiddenNames ? { hiddenNames: true } : {}),
@@ -1460,7 +1350,6 @@ export function wordsQueryFor(d: Description, cat: Category, o: WordsOptions): W
         }
       : {}),
     clean: o.clean ?? { prefixes: NAME_PREFIXES, noise: NAME_NOISE },
-    ...(o.typeTree ? { typeTree: o.typeTree } : {}),
     ...(o.attrs?.length ? { attrs: o.attrs } : {}),
     ...(d.every || d.plural ? { every: true } : {}),
   };

@@ -448,6 +448,10 @@ function operand(r: Reading, c: BindCtx): Operand {
   }
 }
 
+/** `the Step`, with nothing said of it: the one the line is in. */
+const isPlainStep = (o: Operand): boolean =>
+  o.kind === 'thing' && o.type === 'Step' && !o.vtype && !o.name && !o.states.length && !o.filters.length;
+
 /** Parts read off a thing or a value, left to right (`the Row address zip-code`). */
 function partsOn(of: Operand, parts: Reading, at: N, c: BindCtx): Operand {
   let cur = of;
@@ -467,6 +471,11 @@ function partsOn(of: Operand, parts: Reading, at: N, c: BindCtx): Operand {
       continue;
     }
     if (!vtype) throw cannot(at, c.line, 'this part cannot be read');
+    // The round of the Step the line is in: which pass of its loop this is, as `{{$loop}}` gives it.
+    if (vtype === 'round' && isPlainStep(cur)) {
+      cur = { kind: 'value', quote: 'template', text: '$loop' };
+      continue;
+    }
     if (cur.kind === 'thing' && !cur.vtype) cur = { ...cur, vtype };
     else if (cur.kind === 'value' && !cur.vtype) cur = { ...cur, vtype };
     else cur = { kind: 'of', vtype, inside: cur };
@@ -774,7 +783,13 @@ function describeThing(o: Operand): Description | undefined {
   if (JSON.stringify(o).includes('"modifier"')) return undefined;
   // Data elements (row 16) are found in stored data by the lexicon, never on the page.
   if (/^Data( Row| Cell| Table)?$/.test(o.type ?? '')) return undefined;
-  // `the Item of …` and `the Parent of …` (the plan, 4.3): the runner's own item and parent levels.
+  // So is a Thing in a stored value: each item the value holds.
+  if (
+    o.type === 'Thing' &&
+    o.filters.some((f) => f.kind === 'couple' && f.word === 'in' && f.object.kind === 'value')
+  )
+    return undefined;
+  // `the Item of …` and `the Parent of the 1st Group`: the runner's own item and group levels.
   if ((o.type === 'Item' || o.type === 'Parent') && o.filters.length === 1 && !o.name && !o.states.length) {
     const f = o.filters[0];
     if (f.kind === 'couple' && f.word === 'of' && !f.not && !f.and) {
@@ -783,8 +798,6 @@ function describeThing(o: Operand): Description | undefined {
       if (o.type === 'Item') return inner.item ? undefined : { ...inner, item: true };
       if (inner.group !== undefined)
         return inner.group < 2 ? { ...inner, group: (inner.group + 1) as 1 | 2 } : undefined;
-      const up = (inner.parentLevel ?? 0) + 1;
-      return up <= 2 ? { ...inner, parentLevel: up as 1 | 2 } : undefined;
     }
   }
   const d: Description = { exact: true, states: [], context: [] };
@@ -833,9 +846,9 @@ function describeThing(o: Operand): Description | undefined {
       continue;
     }
     if (f.kind !== 'couple' || f.not || (f.and && f.word !== 'between')) return undefined;
-    if (['in', 'near', 'before', 'after', 'above', 'below', 'left of', 'right of'].includes(f.word)) {
+    if (['in', 'of', 'near', 'before', 'after', 'above', 'below', 'left of', 'right of'].includes(f.word)) {
       // In a stored thing (`the Link in {{r}}`): what the reference holds.
-      if (f.object.kind === 'value' && f.object.quote === 'template' && !f.object.vtype) {
+      if (f.word !== 'of' && f.object.kind === 'value' && f.object.quote === 'template' && !f.object.vtype) {
         d.context.push({
           rel: f.word as never,
           target: { exact: true, states: [], context: [], text: `{{${f.object.text}}}` },
@@ -1697,6 +1710,7 @@ function readSlot(r: Reading, v: VerbInput): Partial<StepAction> {
   if (typeof r === 'string') return { value: textOf(r) };
   if (isNode(r) && (idOf(r) === 'lit.typed' || idOf(r) === 'ref.typed')) return { value: slotText(r) };
   const o = operand(r, v.ctx);
+  if (o.kind === 'value' && o.quote === 'template' && !o.vtype) return { value: valueText(o) };
   const d = describeThing(o);
   if (d) return { target: d };
   return { lex: { query: o } };
@@ -2556,6 +2570,8 @@ function openerAction0(o: N, chain: N, c: BindCtx): StepAction {
   // A context: what follows is looked for in what it names.
   const items = filters.map((f) => ({ ...contextAction(f as N, c), reading: f as N }));
   const joined = head.join === 'or' ? 'or' : 'and';
+  if (items.length > 1 && items.some((x) => x.asStarted))
+    throw cannot(head, c.line, 'the Default Context holds every other place: it stands on its own');
   const out: StepAction =
     items.length === 1 ? items[0] : { word: word('in'), contexts: { by: joined, items } };
   if (name) out.nameAs = { name };
@@ -2572,6 +2588,9 @@ function contextAction(f: N, c: BindCtx): StepAction {
     return { word: word('in'), app: { desktop: true } };
   if (isNode(f.obj) && typeOf(f.obj as Reading) === 'App')
     return { word: word('in'), app: { name: nameOf(f.obj as Reading) } };
+  // The context the line started in, whatever a phrase before it scoped.
+  if (by === 'in' && !f.not && isNode(f.obj) && typeOf(f.obj as Reading) === 'Default Context')
+    return { word: word('in'), asStarted: true };
   const d = describeThing(obj);
   const listed = descriptionList(obj);
   const rel = by === 'below' ? 'under' : by === 'above' || by === 'near' ? by : undefined;

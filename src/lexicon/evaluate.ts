@@ -18,7 +18,7 @@ import type { Claim, Filter, Operand, Position, Thing, Value, ValueList } from '
 import { quantityIn, quantityOf } from './quantity.ts';
 import { isPlural } from './tree.ts';
 import { definitionOf } from './definitions.ts';
-import { asksTruth, countsAs, DataNode, isDataType } from './data.ts';
+import { asksTruth, countsAs, DataNode, isAnyThing, isDataType } from './data.ts';
 
 export interface Adapter<N> {
   /** Every element of a type (any element when undefined), in page order, inside `within` when given. */
@@ -37,6 +37,16 @@ export interface Adapter<N> {
    * above, below, left of, right of, overlap. `of` falls back to `in` where a type defines nothing.
    */
   relate(n: N, word: string, other: N, types?: { self?: string; other?: string }): Promise<boolean>;
+  /**
+   * The members of a set that stand so to one of the others at least, asked at once: a table of a
+   * thousand rows has too many cells and columns to ask each pair. Undefined: each is asked (`relate`).
+   */
+  standing?(
+    set: N[],
+    word: string,
+    others: N[],
+    types?: { self?: string; other?: string },
+  ): Promise<N[] | undefined>;
   /** The text a value comparison reads (an element's content). */
   text(n: N): Promise<string>;
   /** A part or a reading of an element (value, content, label, name, number...); default: its default value. */
@@ -80,6 +90,8 @@ type Item<N> = { node: N } | { value: unknown };
 interface Fixed<N> {
   kind: 'fixed';
   nodes: N[];
+  /** The thing they were found by: its type and its how-many word still say how a relation reads. */
+  by?: Thing;
 }
 
 // ---------- values ----------
@@ -308,9 +320,16 @@ export class Evaluator<N> {
     let filters = th.filters;
     // Data elements are found inside the value an `in` or `of` names (`the Data Row in
     // {{orders}}`), or inside the data elements it names (`the Data Cell of the 2nd Data Row in …`).
-    const dataRoot = isDataType(th.type)
-      ? filters.findIndex((f) => f.kind === 'couple' && (f.word === 'in' || f.word === 'of') && !f.not)
-      : -1;
+    // Any Thing in a stored value is one of the items it holds.
+    const stored = (o: Operand | Fixed<N>) =>
+      o.kind === 'value' || (o.kind === 'thing' && isDataType(o.type));
+    const dataRoot = filters.findIndex(
+      (f) =>
+        f.kind === 'couple' &&
+        (f.word === 'in' || f.word === 'of') &&
+        !f.not &&
+        (isDataType(th.type) || (isAnyThing(th.type) && stored(f.object))),
+    );
     if (dataRoot >= 0) {
       const f = filters[dataRoot] as Extract<Filter, { kind: 'couple' }>;
       filters = filters.filter((_, j) => j !== dataRoot);
@@ -354,15 +373,49 @@ export class Evaluator<N> {
     // than 2 hours, the Textbox label matching /Name|Email/): a filter that compares a value is asked
     // of the thing read as that type, or of the part named.
     const typed = th.vtype && th.vtype !== 'count' ? th.vtype : undefined;
-    for (const f of filters)
-      set = await this.keep(set, async (n) =>
-        typed && f.kind === 'couple' && (f.object.kind === 'value' || f.object.kind === 'list')
-          ? this.claim({ value: await this.read({ node: n }, typed, th.type) }, f, scope, th.type)
-          : this.filter(n, f, scope, th.type),
-      );
+    for (const written of filters) {
+      const f = set.length > 1 ? await this.foundOnce(written, scope) : written;
+      set =
+        (await this.standing(set, f, th.type)) ??
+        (await this.keep(set, async (n) =>
+          typed && f.kind === 'couple' && (f.object.kind === 'value' || f.object.kind === 'list')
+            ? this.claim({ value: await this.read({ node: n }, typed, th.type) }, f, scope, th.type)
+            : this.filter(n, f, scope, th.type),
+        ));
+    }
     if (th.nth) set = everyNth(set, th.nth);
     else if (th.position) set = pickPosition(set, th.position, (m) => this.warn(m));
     return set;
+  }
+
+  /**
+   * A relation with what it is to already found: a set asked how each member stands to other things
+   * (`in`, `of`, `near`) finds those things once, not once for each member.
+   */
+  async foundOnce<R extends Filter | Claim>(f: R, scope?: N): Promise<R> {
+    if (f.kind !== 'couple' || f.word === 'with' || f.word === 'contains') return f;
+    const found = async (o: Operand): Promise<Operand> => {
+      if (o.kind !== 'thing' || o.vtype) return o;
+      const plain = f.word === 'between' ? o : { ...o, quant: undefined, test: undefined };
+      const at: Fixed<N> = { kind: 'fixed', nodes: await this.nodes(plain, scope), by: o };
+      return at as unknown as Operand;
+    };
+    return { ...f, object: await found(f.object), ...(f.and ? { and: await found(f.and) } : {}) };
+  }
+
+  /**
+   * The members that stand to one of the things a relation is to, asked of the whole set at once
+   * where the adapter can; undefined when each has to be asked (a how-many word, another relation).
+   */
+  async standing(set: N[], f: Filter | Claim, type?: string): Promise<N[] | undefined> {
+    if (f.kind !== 'couple' || !this.a.standing) return undefined;
+    const to = f.object as Operand | Fixed<N>;
+    if (to.kind !== 'fixed' || !to.by || quantityIn(to.by)) return undefined;
+    const types = { ...(type ? { self: type } : {}), ...(to.by.type ? { other: to.by.type } : {}) };
+    const hit = await this.a.standing(set, f.word, to.nodes, types);
+    if (!hit || !f.not) return hit;
+    const standing = new Set(hit);
+    return set.filter((n) => !standing.has(n));
   }
 
   /** Whether a member holds: yes, no, or why it could not be compared (blank, or unreadable). */
@@ -628,9 +681,10 @@ export class Evaluator<N> {
           ? await this.nodes({ ...object, quant: undefined, test: undefined }, scope)
           : (await this.set(object, scope)).flatMap((x) => ('node' in x ? [x.node] : []));
     // The types on both sides, so the whole can define what `of` means.
+    const said = object.kind === 'fixed' ? object.by : object.kind === 'thing' ? object : undefined;
     const types = {
       ...(type ? { self: type } : {}),
-      ...(object.kind === 'thing' && object.type ? { other: object.type } : {}),
+      ...(said?.type ? { other: said.type } : {}),
     };
     const rel = async (o: N) =>
       word === 'between'
@@ -638,13 +692,14 @@ export class Evaluator<N> {
         : (word === 'in' && (await this.a.same(n, o))) || (await this.a.relate(n, word, o, types));
     if (word === 'between') {
       const ends = object.kind === 'thing' ? await this.nodes(object, scope) : others;
-      const after = and ? (and.kind === 'thing' ? await this.nodes(and, scope) : []) : [];
+      const to = and as Operand | Fixed<N> | undefined;
+      const after = to?.kind === 'fixed' ? to.nodes : to?.kind === 'thing' ? await this.nodes(to, scope) : [];
       for (const x of ends)
         if (await this.a.relate(n, 'after', x))
           for (const y of after) if (await this.a.relate(n, 'before', y)) return true;
       return false;
     }
-    const how = object.kind === 'thing' ? quantityIn(object) : undefined;
+    const how = said ? quantityIn(said) : undefined;
     if (!how) {
       for (const o of others) if (await rel(o)) return true;
       return false;
@@ -757,7 +812,11 @@ export class Evaluator<N> {
     }
     const held: Item<N>[] = [];
     const type = subject.kind === 'thing' ? subject.type : undefined;
-    for (const m of members) if (await this.claim(m, claim, scope, type)) held.push(m);
+    const asked = members.length > 1 ? await this.foundOnce(claim, scope) : claim;
+    const nodes = members.flatMap((m) => ('node' in m ? [m.node] : []));
+    const stand = nodes.length === members.length ? await this.standing(nodes, asked, type) : undefined;
+    if (stand) held.push(...stand.map((node) => ({ node })));
+    else for (const m of members) if (await this.claim(m, asked, scope, type)) held.push(m);
     const passed = held.length;
     const n = members.length;
     let pass: boolean;

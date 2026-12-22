@@ -26,6 +26,8 @@ test('choices: unselected, the Selection, the Dropdown Selection', async () => {
   await expect(pb('ensure the "Standard" Option is unselected', { timeout: 500 })).rejects.toThrow(/is not unselected/);
   await pb('ensure the Selection in the "Speed" Dropdown is "Standard"');
   await pb('select "Express" from the "Speed" Dropdown, then ensure the Dropdown Selection is "Express"');
+  await pb('ensure the "Speed" Dropdown Selection is "Express"');
+  await expect(pb('ensure the "Express" Dropdown Selection is displayed', { timeout: 500 })).rejects.toThrow(/Express/);
 });
 
 test('parts of the page: busy, inert, interactive', async () => {
@@ -91,11 +93,6 @@ test('scrolling sideways, and back', async ({ page }) => {
   expect(await x()).toBe(900);
   await pb('scroll left by 300');
   expect(await x()).toBe(600);
-});
-
-// Fails today: the words in front are taken for what is chosen, not for the dropdown (docs/open-items.md, "Bugs").
-test.fail('a Dropdown Selection is named by its dropdown', async () => {
-  await pb('ensure the "Speed" Dropdown Selection is "Standard"', { timeout: 1000 });
 });
 
 test('immediately looks once and does not wait', async ({ page }) => {

@@ -15,16 +15,23 @@ import {
   stateShows,
   nearPixels,
   seeksUnseen,
-  slotOf,
   typesTelling,
+  typeTags,
 } from '../element-types/index.ts';
 import { editDistance, PbError } from '../registry/index.ts';
 import type { Box, Level, RevealAction, SNode } from './model.ts';
 import type { Snapshot } from './snapshot.ts';
 import { xpath } from './xpath.ts';
-import { byIdFrom } from './ids.ts';
+import { belongsTo, isItsCells, opensOf, standsIn } from './belongs.ts';
 import { roleOf } from './roles.ts';
-import { NAME_NOISE, NAME_PREFIXES, type WordsEnv, wordsFirst, wordsQueryFor } from './wordsfirst.ts';
+import {
+  hasWords,
+  NAME_NOISE,
+  NAME_PREFIXES,
+  type WordsEnv,
+  wordsFirst,
+  wordsQueryFor,
+} from './wordsfirst.ts';
 import { rasterSvg } from './raster.ts';
 import { frameCss, snapshotBackend, XPATH3_RE, xpathEngine } from './select.ts';
 import { formatQuery, type Node, select, tokenize as tokenizeQuery } from '../select/index.ts';
@@ -226,6 +233,9 @@ export function useNameLists(f: () => NameLists): void {
   namesNow = f;
 }
 
+/** How far two boxes may lie over each other, in pixels, and still only touch: a shared border. */
+const TOUCH = 2;
+
 /** Keep only the innermost of nested matches (text found in a cell and its row). */
 function innermost(_snap: Snapshot, list: SNode[]): SNode[] {
   const set = new Set(list);
@@ -333,32 +343,6 @@ export function matchDescription(
       possibleCause:
         'this may be because a group is only a context for what is in it (every Row in the 2nd Group)',
     });
-  if (d.parentLevel) {
-    // The parent (or grandparent) Section: the nearest container taking in another label.
-    const picked = matchDescription(snap, { ...d, parentLevel: undefined }, pool, ctxPool, human);
-    const heads = (root: Element) =>
-      Array.from(root.querySelectorAll('h1, h2, h3, h4, h5, h6, [role="heading"], legend')).filter((h) =>
-        (h.textContent ?? '').trim(),
-      ).length;
-    return picked.flatMap((n) => {
-      let have = heads(n.el);
-      let found = 0;
-      for (let a = n.el.parentElement; a && a.tagName !== 'HTML'; a = a.parentElement) {
-        const now = heads(a);
-        if (now > have) {
-          found++;
-          have = now;
-          if (found === d.parentLevel) {
-            for (let e: Element | null = a; e; e = e.parentElement) {
-              const hit = snap.byEl.get(e);
-              if (hit) return [hit];
-            }
-          }
-        }
-      }
-      return [];
-    });
-  }
   if (d.item) {
     // The item of a match: its highest wrapper holding no other match.
     const all = matchDescription(snap, { ...d, item: undefined, ordinal: undefined }, pool, ctxPool, human);
@@ -415,6 +399,38 @@ export function matchDescription(
     ? (getCategory(d.category) ?? (d.custom ? customCategory(d.category) : undefined))
     : undefined;
   if (d.category && !cat) throw new PbError('E_INPUT', `unknown category "${d.category}"`);
+  // A type told by where it sits (a Parent, a Child) is any element: what it is `of` says which.
+  const tags = typeTags(d.category);
+  const relative = tags.includes('relative');
+  // The page itself holds what stands on it, and is what a context starts in; it is no other type.
+  const page = relative || tags.includes('context');
+  // Called by the name of what it is in (a Dropdown Selection by its Dropdown): the words in front
+  // name that one, and only what a comparison word reads is its own.
+  const holder = d.text !== undefined && (d.exact || d.byName) ? cat?.namedBy : undefined;
+  const holders =
+    holder === undefined
+      ? undefined
+      : matchDescription(
+          snap,
+          {
+            category: holder,
+            text: d.text,
+            exact: d.exact,
+            states: [],
+            context: [],
+            every: true,
+            ...(d.byName ? { byName: true } : {}),
+            ...(d.match ? { match: d.match } : {}),
+            ...(d.adverb ? { adverb: d.adverb } : {}),
+          },
+          ctxPool,
+          ctxPool,
+          human,
+        );
+  if (holders) {
+    const { text: _t, match: _m, adverb: _a, byName: _b, ...rest } = d;
+    d = { ...rest, exact: true };
+  }
   const readsHeld = d.text !== undefined && !d.exact && !d.byName && namedApart(cat);
   const fromQuery = cat?.query
     ? new Set(select(snapshotBackend(snap, { mode: 'full' }), cat.query).nodes)
@@ -424,7 +440,7 @@ export function matchDescription(
   const has = (n: SNode) => (s: string) => stateOk(n, s, shows(s, n), snap) === true;
   let list = pool.filter((n) => {
     if (fromQuery && !fromQuery.has(n)) return false;
-    if (n.tag === 'html' || n.tag === 'body' || n.tag === 'head') return false;
+    if (n.tag === 'html' || n.tag === 'head' || (n.tag === 'body' && !page)) return false;
     if (cat?.css && !n.el.matches(frameCss(cat.css))) return false;
     if (cat?.roles.length && !cat.roles.includes(n.role)) return false;
     if (d.text !== undefined && !nodeTextMatches(n, d.text, d, snap, readsHeld)) return false;
@@ -432,7 +448,7 @@ export function matchDescription(
     if (human && !readsHeld && !shownOk(snap, n, d, !!cat?.hiddenNames)) return false;
     return d.states.every(has(n));
   });
-  if (!cat?.roles.length) list = innermost(snap, list);
+  if (!cat?.roles.length && !relative) list = innermost(snap, list);
   // Words first: the type's routes from the quoted words join the set, page order (not where the
   // words are compared with what the element holds).
   if (cat && !readsHeld) {
@@ -470,6 +486,10 @@ export function matchDescription(
       list = all.sort((a, b) => a.order - b.order);
     }
   }
+  if (holders)
+    list = list.filter((n) =>
+      holders.some((h) => h.el.contains(n.el) || opensOf(h).some((o) => o.contains(n.el))),
+    );
   // The type's unrestricted query joins outside human mode (two queries per definition).
   if (cat?.unrestricted && !human) {
     const inPool = new Set(pool);
@@ -481,7 +501,7 @@ export function matchDescription(
     );
     list = [...new Set([...list, ...extra])].sort((a, b) => a.order - b.order);
   }
-  if (cat?.wordless) list = list.filter((n) => !n.text.trim());
+  if (cat?.wordless) list = list.filter((n) => !hasWords(n.el));
   // A Section is found by its label too, unless the project defines it.
   if (
     d.text !== undefined &&
@@ -507,28 +527,15 @@ export function matchDescription(
     if (!targets.length) return [];
     switch (c.rel) {
       case 'in': {
-        // What the whole opens is in it too, where the whole's type says so (`relations: { in:
-        // 'opens' }`): a list drawn elsewhere that it names by aria-controls or aria-owns.
-        const opens =
-          slotOf(c.target.category, 'relations', 'in')?.value === 'opens'
-            ? targets.flatMap((t) =>
-                `${t.el.getAttribute('aria-controls') ?? ''} ${t.el.getAttribute('aria-owns') ?? ''}`
-                  .split(/\s+/)
-                  .filter(Boolean)
-                  .map((id) => byIdFrom(t.el, id))
-                  .filter((x): x is Element => !!x),
-              )
-            : [];
         // A Column is its cells: what is in it is one of them or inside one.
-        const column = categoryWord(c.target.category ?? '')?.own === 'column';
-        list = list.filter(
-          (n) =>
-            targets.some((t) => (column || t.el !== n.el) && t.el.contains(n.el)) ||
-            opens.some((o) => o === n.el || o.contains(n.el)) ||
-            targets.some((t) => n.section && lc(n.section) === lc(t.name)),
-        );
+        const within = standsIn(targets, c.target.category, isItsCells(c.target.category));
+        const sections = new Set(targets.map((t) => lc(t.name)));
+        list = list.filter((n) => within(n) || (!!n.section && sections.has(lc(n.section))));
         break;
       }
+      case 'of':
+        list = list.filter(belongsTo(targets, { self: d.category, other: c.target.category }));
+        break;
       case 'after':
         list = list.filter((n) => n.order > targets[0].order && !n.el.contains(targets[0].el));
         break;
@@ -552,11 +559,14 @@ export function matchDescription(
             if (!n.box || !t.box) return false;
             const [nx, ny] = center(n.box);
             const [tx, ty] = center(t.box);
-            if (c.rel === 'above') return ny < t.box.y && Math.abs(nx - tx) < Math.max(n.box.w, t.box.w);
-            if (c.rel === 'below')
-              return ny > t.box.y + t.box.h && Math.abs(nx - tx) < Math.max(n.box.w, t.box.w);
-            if (c.rel === 'left of') return nx < t.box.x && Math.abs(ny - ty) < Math.max(n.box.h, t.box.h);
-            return nx > t.box.x + t.box.w && Math.abs(ny - ty) < Math.max(n.box.h, t.box.h);
+            // Beside it, over or under it: some part of one faces the other. Where they only touch,
+            // as the cells of a table share a border, they face nothing.
+            const row = Math.abs(ny - ty) < (n.box.h + t.box.h) / 2 - TOUCH;
+            const column = Math.abs(nx - tx) < (n.box.w + t.box.w) / 2 - TOUCH;
+            if (c.rel === 'above') return ny < t.box.y && column;
+            if (c.rel === 'below') return ny > t.box.y + t.box.h && column;
+            if (c.rel === 'left of') return nx < t.box.x && row;
+            return nx > t.box.x + t.box.w && row;
           }),
         );
       }

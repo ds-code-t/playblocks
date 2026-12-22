@@ -135,6 +135,41 @@ async function find(all: N[], src: string | Operand) {
   return items.map((x) => ('node' in x ? textOf(x.node) : x.value));
 }
 
+test('what a relation is to is found once for the whole set, not once for each member', async () => {
+  const table = (): N => ({ type: 'Table', kids: [row('a', 'b')] });
+  const all = tree({ type: 'Page', kids: [table(), table(), table()] });
+  const finds = new Map<string | undefined, number>();
+  const a = adapter(all);
+  const ev = new Evaluator({
+    ...a,
+    async find(type, opts) {
+      finds.set(type, (finds.get(type) ?? 0) + 1);
+      return a.find(type, opts);
+    },
+  });
+  const cells = parseQuery('Cells in the Table', P).query;
+  assert.equal((await ev.set(cells)).length, 6);
+  assert.deepEqual(
+    [...finds],
+    [
+      ['Cell', 1],
+      ['Table', 1],
+    ],
+  );
+  // A how-many word on the other side still says how many it must stand to.
+  assert.equal((await ev.set(parseQuery('Cells in every Table', P).query)).length, 0);
+  finds.clear();
+  const c = parseCheck('every Cell is in a Table', P);
+  assert.equal((await ev.check(c.subject, c.claim)).pass, true);
+  assert.deepEqual(
+    [...finds],
+    [
+      ['Cell', 1],
+      ['Table', 1],
+    ],
+  );
+});
+
 // ---------- word forms ----------
 
 describe('word forms', () => {

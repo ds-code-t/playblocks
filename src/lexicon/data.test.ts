@@ -21,7 +21,7 @@ const none: Adapter<never> = {
   relate: async () => false,
   text: async () => '',
   same: () => false,
-  value: (v) => ({ orders: ORDERS, one: { a: 1 } })[v.text as 'orders'],
+  value: (v) => ({ orders: ORDERS, one: { a: 1 }, names: ['Ada', 'Bo'] })[v.text as 'orders'],
 };
 const P = {};
 const ev = () => new Evaluator(withData(none));
@@ -42,6 +42,15 @@ test('a Data Table is a list of maps; a Data Row one map; a Data Cell one value 
   assert.equal((await check('no Data Row in {{orders}} contains "Cy"')).pass, true);
   // One map is a table of one row.
   assert.deepEqual(await values('Data Rows in {{one}}'), ['1']);
+});
+
+test('any Thing in stored data is one of the items it holds', async () => {
+  assert.deepEqual(await values('Things in {{orders}}'), ['O-1 Ada 5', 'O-2 Bo 12', 'O-3 Ada ']);
+  assert.deepEqual(await values('Things in {{names}}'), ['Ada', 'Bo']);
+  assert.equal((await check('every Thing in {{orders}} contains "O-"')).pass, true);
+  assert.equal((await check('no Thing in {{names}} is "Bo"')).pass, false);
+  // Not in stored data, a Thing is what the page's own adapter finds.
+  assert.deepEqual(await values('Things'), []);
 });
 
 test('the whole defines its split: a project can split a row its own way', async () => {

@@ -181,6 +181,8 @@ function onDriver(
   const { done, saved } = line;
   const T = (v: string | undefined): string =>
     opts.kit?.text ? opts.kit.text(v) : v === undefined ? '' : opts.text ? opts.text(v) : v;
+  /** The place the line starts in: the Default Context. */
+  const started: DriverState = { scope: st.scope, with: st.with, apart: st.apart };
   const find = finder(h, { mode, timeout, state: () => st, fill: T });
   const { words, matchAll, target, each } = find;
   const surface = driverSurface(h, find);
@@ -483,6 +485,10 @@ function onDriver(
     const doing = a.dialog ? 'answer' : a.word;
     switch (doing) {
       case 'in': {
+        if (a.asStarted) {
+          Object.assign(st, { ...started, prev: undefined });
+          break;
+        }
         // The anchor is there (waited for as any step waits), or the context fails here.
         const { state } = await contextsOf(a.contexts ?? { by: 'and', items: [a] }, st, {
           at: async (t) => ({ q: await find.scope(words(t)), held: undefined }),

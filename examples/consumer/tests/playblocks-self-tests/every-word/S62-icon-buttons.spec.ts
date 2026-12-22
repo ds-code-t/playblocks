@@ -80,12 +80,15 @@ test('icons that show a state, and a picture of a person', async () => {
   await pb('ensure the "Ada" Avatar is displayed');
 });
 
-// Each of these fails today: an icon that shows a state, or stands alone on a button, is not told by
-// the name its library gives it, as the icon of a Settings Button is (docs/open-items.md, "Bugs").
-test.fail('an icon that shows a state is told by its name in an icon library', async () => {
-  await pb('ensure the Warning Icon in the "Library" List is displayed', { timeout: 1000 });
+test('an icon that shows a state is told by its name in an icon library', async () => {
+  await pb('ensure the Warning Icon in the "Library" List is displayed');
+  await expect(pb('ensure the Error Icon in the "Library" List is displayed', { timeout: 500 })).rejects.toThrow(
+    /Error Icon/,
+  );
 });
 
-test.fail('a button with no words and no label is named by its icon', async () => {
-  await pb('click the "truck" Icon Button', { timeout: 1000 });
+test('a button with no words and no label is named by its icon', async () => {
+  await pb('click the "truck" Icon Button, then ensure the "pressed truck" Text is visible');
+  await pb('click the "content copy" Icon Button, then ensure the "pressed copy" Text is visible');
+  await expect(pb('click the "lorry" Icon Button', { timeout: 500 })).rejects.toThrow(/no Icon Button is called "lorry"/);
 });

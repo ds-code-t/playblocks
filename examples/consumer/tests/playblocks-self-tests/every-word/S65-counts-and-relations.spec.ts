@@ -110,31 +110,45 @@ test('before means earlier on the page, wherever the two stand', async () => {
   await pb('ensure the "Ada" Text is before the "Bo" Text', { timeout: 1000 });
 });
 
-// Each of these fails today: it does or finds something else than it says (docs/open-items.md, "Bugs").
-test.fail('left of a text is on its own row, not on the one below too', async () => {
-  await pb('click the Checkbox left of the "Bo" Text', { timeout: 1000 });
+test('left of a text is on its own row, not on the one below too', async ({ page }) => {
+  await pb('click the Checkbox left of the "Bo" Text');
+  expect(await page.getByRole('checkbox').evaluateAll((l) => l.map((x) => (x as HTMLInputElement).checked))).toEqual([
+    true,
+    true,
+    true,
+  ]);
+  await pb('ensure the Cell above the "Bo" Text is "Ada", then ensure the Cell below the "Bo" Text is "Cy"');
 });
 
+test('what a thing sits in: its Parent, its Ancestors', async () => {
+  await pb('ensure the Parent of the 1st "View" Button is a Cell');
+  await pb('ensure the Parent of the Parent of the 1st "View" Button is the 1st Row');
+  await expect(pb('ensure the Parent of the 1st "View" Button is a Row', { timeout: 500 })).rejects.toThrow(/0 of 1/);
+  await pb('ensure an Ancestor of the 1st "View" Button is a Table');
+  await expect(pb('ensure an Ancestor of the 1st "View" Button is a List', { timeout: 500 })).rejects.toThrow(/0 of/);
+});
+
+test('what sits in a thing: its Children, its Descendants', async () => {
+  await pb('ensure the 1st Child of the "Letters" List contains "A and B"');
+  await pb('ensure exactly 3 Children of the "Letters" List are visible');
+  await expect(pb('ensure exactly 4 Children of the "Letters" List are visible', { timeout: 500 })).rejects.toThrow();
+  await pb('ensure exactly 4 Descendants of the "Letters" List are visible');
+  await expect(pb('ensure no Descendant of the "Letters" List is visible', { timeout: 500 })).rejects.toThrow(/4 of 4/);
+  await pb('ensure no Descendant of the 1st Child of the "Letters" List is visible');
+});
+
+test('the Default Context is where the line started: the whole page again', async () => {
+  await pb('in the Default Context, click the "Pay" Button');
+  await pb('in the "Order" Form, ensure the "Phone" Textbox is visible, then in the Default Context, click the "Add" Button');
+  await pb('ensure the "added 1" Text is visible');
+  await pb('in the "Order" Form:', async () => {
+    await expect(pb('in the Default Context, click the "Add" Button', { timeout: 500 })).rejects.toThrow(
+      /no Button is called "Add"/,
+    );
+  });
+});
+
+// Fails today: the margin is read and then not heeded (docs/open-items.md, "Bugs").
 test.fail('a margin on a count: three rows are four within one', async () => {
   await pb('ensure exactly 4 Rows within 1 are visible', { timeout: 1000 });
-});
-
-test.fail('the Parent of a thing is the element that holds it', async () => {
-  await pb('ensure the Parent of the 1st "View" Button is a Cell', { timeout: 1000 });
-});
-
-test.fail('a Child of a thing', async () => {
-  await pb('ensure the 1st Child of the "Letters" List contains "A and B"', { timeout: 1000 });
-});
-
-test.fail('an Ancestor of a thing', async () => {
-  await pb('ensure an Ancestor of the 1st "View" Button is a Table', { timeout: 1000 });
-});
-
-test.fail('no Descendant passes only when there is none', async () => {
-  await expect(pb('ensure no Descendant of the "Letters" List is visible', { timeout: 500 })).rejects.toThrow();
-});
-
-test.fail('the Default Context is the whole page again', async () => {
-  await pb('in the Default Context, click the "Pay" Button', { timeout: 1000 });
 });

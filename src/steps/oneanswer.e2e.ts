@@ -85,6 +85,13 @@ const GOOD = [
   'in every Row containing "Milk", ensure the "5" Cell is visible',
   'for every Row with an identifier containing "Row", click the "Open" Button',
   'for every Row as "r", click the "Open" Button in {{r}}',
+  // Told by where they sit, and back to where the line started.
+  'ensure the Parent of the "Edit" Button is a Group',
+  'ensure an Ancestor of the 1st "Open" Button is a Table',
+  'ensure the 1st Child of the "Row 2" Row contains "Milk"',
+  'click the last Descendant of the "Lines" Group',
+  'in the "Lines" Group, click the "Edit" Button, then in the Default Context, click the "Save" Button',
+  'in the "Lines" Group and below the "Save" Button, ensure the "Edit" Button is visible, then in the Default Context, ensure the "Name" Textbox is "Ada"',
   // Names.
   'click the "Save" Button as "s", then click the "Cancel" Button, then click {{s}}',
   'click the "Open" Button in the Row containing "Milk" as "m", then ensure "{{m}}" contains "Milk"',
@@ -105,6 +112,9 @@ const BAD = [
   'not in the "Lines" Group, click the "Edit" Button',
   'in the "Nope" Group, ensure no Button is visible',
   'in every "Nope" Row, click the "Open" Button',
+  'ensure the Parent of the "Edit" Button is a Row',
+  'ensure no Descendant of the "Lines" Group is visible',
+  'in the "Lines" Group, click the "Edit" Button, then click the "Save" Button',
 ];
 
 const SPEC = `import { writeFileSync } from 'node:fs';

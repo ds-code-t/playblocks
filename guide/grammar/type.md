@@ -9,6 +9,7 @@ An element type PlayBlocks ships.
 - `Active Element`: The one thing that has the keyboard focus now. `ensure the Active Element is the "Email" Textbox`
 - `Add Button`: The button, often a plus, that adds something. `click the Add Button in the "Tags" Section`
 - `Alert`: A message the page announces at once, often urgent. `ensure the Alert contains "Session ends in 1 minute"`
+- `Ancestor`: Any element that holds the one on its left, however far up. `ensure an Ancestor of the "Ada" Text is a Row`
 - `Avatar`: A person's picture or initials. `click the Avatar`
 - `Back Button`: The button that goes back, often an arrow to the left. `click the Back Button`
 - `Badge`: A small label or count on something, such as a chip or a number on an icon. `ensure the Badge in the "Cart" Button is "3"`
@@ -17,6 +18,7 @@ An element type PlayBlocks ships.
 - `Card`: A box that groups one item's details, as in a list of products. `in the Card containing "Red Shoes", click the "Add" Button`
 - `Cell`: One cell of a table, named by its column and its text. `ensure the "Total" Cell in the last Row is "$40"`
 - `Checkbox`: A box that is ticked or not. `click the "I agree" Checkbox`
+- `Child`: An element directly inside the one on its left. `click the 1st Child of the "Menu" List`
 - `Close Button`: The button, often an X, that closes something. `click the Close Button in the Dialog`
 - `Column`: The cells of one column, named by its header. `ensure every Cell of the "Status" Column is "Done"`
 - `Column Header`: The title of one column. `click the "Price" Column Header`
@@ -26,7 +28,9 @@ An element type PlayBlocks ships.
 - `Data Row`: One row of data handed to the step. `for every Data Row in {{orders}}:`
 - `Data Table`: A table of data handed to the step, read like a table on the page. `for every Data Row in the Data Table:`
 - `Date Box`: A box that takes a date, usually with a calendar. `enter "2026-12-24" into the "Delivery" Date Box`
+- `Default Context`: The context a line starts in. `in the Default Context, click the "Save" Button`
 - `Delete Button`: The button, often a bin, that deletes something. `click the Delete Button in the Row containing "Old"`
+- `Descendant`: Any element inside the one on its left, however deep. `ensure no Descendant of the "Menu" List is focused`
 - `Dialog`: A window over the page that asks or tells something; found wherever it opens. `in the "Confirm" Dialog, click the "OK" Button`
 - `Dismiss Button`: The button that dismisses a message. `click the Dismiss Button in the Toast`
 - `Download Button`: The button that downloads a file. `click the Download Button in the Row containing "Invoice"`
@@ -82,6 +86,7 @@ An element type PlayBlocks ships.
 - `Option`: One choice in a dropdown or a list. `click the "Express" Option`
 - `Pagination`: The page numbers and next and previous controls of a long list. `click the "Next" Link in the Pagination`
 - `Pane`: A part of a window or a page with its own content, often beside another. `in the "Preview" Pane, click the "Print" Button`
+- `Parent`: The element that directly holds the one on its left. `click the Parent of the "Ada" Text`
 - `Password Box`: A box whose typed characters are hidden. `enter "{{secret:password}}" into the Password Box`
 - `Pause Button`: The button that pauses. `click the Pause Button`
 - `Play Button`: The button that plays. `click the Play Button`
@@ -134,7 +139,6 @@ An element type PlayBlocks ships.
 
 A context a step may name to say where it looks.
 
-- `Default Context`: The context a line starts in. `in the Default Context, click the "Save" Button`
 - `Root Context`: The context every step can name to get out of the current one: the whole screen. `in the Root Context, click the "Start" Button`
 
 ## examples
@@ -165,15 +169,6 @@ A line can name it, and it is no part of what the screen shows (an app, a browse
 - `Request`: A call the page made to a server. `wait for a Request containing "/api/orders"`
 - `Service`: A service call the project defines. `call the "Create order" Service`
 - `Step`: A named step of the test. `leave the "Checkout" Step`
-
-## relative
-
-Named by where it sits among other elements (the Parent of a thing): what it is, is known only when it is found.
-
-- `Ancestor`: Any element that holds the one on its left, however far up. `ensure an Ancestor of the "Ada" Text is a Row`
-- `Child`: An element directly inside the one on its left. `click the 1st Child of the "Menu" List`
-- `Descendant`: Any element inside the one on its left, however deep. `ensure no Descendant of the "Menu" List is focused`
-- `Parent`: The element that directly holds the one on its left. `click the Parent of the "Ada" Text`
 
 ## stored
 

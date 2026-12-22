@@ -1589,6 +1589,7 @@ const FIXED_TYPES: Record<string, string> = {
   Element: 'the type of anything on a screen',
   'Active Element': 'the one thing that has the focus',
   Loading: 'what the page shows while it is busy',
+  'Default Context': 'the context a line starts in',
 };
 
 /**
@@ -2939,28 +2940,7 @@ export const WORDS: WordDef[] = [
     fixed: 'the context every step can name to get out of the current one',
     tags: ['context', 'placed'],
   }),
-  word('type', 'Default Context', {
-    about: 'The context a line starts in.',
-    example: 'in the Default Context, click the "Save" Button',
-    fixed: 'the context a line starts in',
-    tags: ['context', 'placed'],
-  }),
   ...typeNames('shipped').map((t) => typeWord(t, 'catalog')),
-  ...explained(
-    {
-      Parent: ['The element that directly holds the one on its left.', 'click the Parent of the "Ada" Text'],
-      Child: ['An element directly inside the one on its left.', 'click the 1st Child of the "Menu" List'],
-      Ancestor: [
-        'Any element that holds the one on its left, however far up.',
-        'ensure an Ancestor of the "Ada" Text is a Row',
-      ],
-      Descendant: [
-        'Any element inside the one on its left, however deep.',
-        'ensure no Descendant of the "Menu" List is focused',
-      ],
-    },
-    (k) => word('type', k, { tags: ['relative'] }),
-  ),
   ...explained(
     {
       App: [

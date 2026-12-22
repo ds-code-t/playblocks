@@ -19,6 +19,12 @@ export function isDataType(type: string | undefined): boolean {
   return !!type && DATA_TYPES.some((t) => key(t) === key(type));
 }
 
+/**
+ * Is this the type of anything at all (`Thing`)? In a stored value it is each item the value holds:
+ * `every Thing in {{orders}}`.
+ */
+export const isAnyThing = (type: string | undefined): boolean => !!type && key(type) === 'thing';
+
 /** One data element: its value, its header (a cell's name), the element it was split from. */
 export class DataNode {
   readonly type: string;
@@ -104,6 +110,7 @@ function dataFind(type: string, root: unknown, within?: DataNode): DataNode[] {
         )
       : [];
   if (t === 'data table') return within ? (key(within.type) === 'data table' ? [within] : []) : [top];
+  if (t === 'thing') return key(top.type) === 'data table' ? rowsOf(top) : cellsOf(top);
   if (t === 'data row') return key(top.type) === 'data table' ? rowsOf(top) : [];
   if (t === 'data cell')
     return key(top.type) === 'data row' ? cellsOf(top) : rowsOf(top).flatMap((r) => cellsOf(r));
@@ -128,7 +135,7 @@ export function withData<N>(inner: Adapter<N>): EveryHook<Adapter<N | DataNode>>
   const isData = (n: unknown): n is DataNode => n instanceof DataNode;
   return {
     async find(type, opts) {
-      if (isDataType(type)) {
+      if (isDataType(type) || (isAnyThing(type) && isData(opts.within))) {
         const root = opts.within;
         if (!isData(root)) return [];
         let got = dataFind(type!, undefined, root);
@@ -161,6 +168,10 @@ export function withData<N>(inner: Adapter<N>): EveryHook<Adapter<N | DataNode>>
       }
       return inner.relate(n, word, o, types);
     },
+    async standing(set, word, others, types) {
+      if (!inner.standing || set.some(isData) || others.some(isData)) return undefined;
+      return inner.standing(set as N[], word, others as N[], types);
+    },
     async text(n) {
       return isData(n) ? dataText(n) : inner.text(n);
     },
@@ -181,7 +192,7 @@ export function withData<N>(inner: Adapter<N>): EveryHook<Adapter<N | DataNode>>
       return inner.same(a, b);
     },
     async isType(n, type) {
-      if (isData(n)) return key(n.type) === key(type);
+      if (isData(n)) return isAnyThing(type) || key(n.type) === key(type);
       return inner.isType ? inner.isType(n, type) : false;
     },
     // has a value: the page's own rule; a data element's

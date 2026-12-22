@@ -34,7 +34,7 @@ export interface RepeatOptions {
   /**
    * Repeat over any list: a list, a {{reference}}, a saved key, elements
    * ('the "Order" Rows') or what a get reads. forEvery needs at least one item; forAny allows none.
-   * Each pass saves {{$current}} and {{$loop}} (from 1).
+   * Each pass saves {{$current}}.
    */
   forEvery?: unknown[] | string;
   forAny?: unknown[] | string;
@@ -42,7 +42,7 @@ export interface RepeatOptions {
   context?: boolean;
   /** Where the slot is checked: top (before each pass, the default) or bottom (after each pass). */
   check?: 'top' | 'bottom';
-  /** The name the pass number is saved under, for the steps inside (default "pass"). */
+  /** The name the pass number (from 1, `{{$loop}}` in every loop) is saved under, for the steps inside (default "pass"). */
   counter?: string;
   /** Safety limit: the most passes (default 1000). */
   max?: number;
@@ -225,15 +225,14 @@ export async function repeat(
       // Passes share the repeat's own scope, so a value saved in one pass is seen by the next pass
       // and by the condition; nothing leaks out to the caller once the repeat ends.
       data.set(counter, pass);
+      data.set('$loop', pass);
       if (rows) {
         data.set('$current', rows[pass - 1]);
-        data.set('$loop', pass);
         useRow(rows[pass - 1] ?? {}, currentScope());
       }
       if (list) {
         const item = list.items[pass - 1];
         data.set('$current', item);
-        data.set('$loop', pass);
         if (o.context && !list.at && item && typeof item === 'object' && !Array.isArray(item))
           useRow(item as Record<string, unknown>, currentScope());
         if (o.context && list.at) {

@@ -125,6 +125,10 @@ export const TYPE_PARTS: TypePart[] = [
     values: [
       ['its label', 'builtin:label'],
       ['the column header above it', 'builtin:header'],
+      ['what directly holds it', 'builtin:parent'],
+      ['being directly inside it', 'builtin:child'],
+      ['what holds it, however far up', 'builtin:ancestor'],
+      ['being inside it, however deep', 'builtin:descendant'],
       ['being inside it', 'in'],
     ],
     on: 'both',
@@ -158,6 +162,15 @@ export const TYPE_PARTS: TypePart[] = [
   { id: 'content', label: 'its content is its', kind: 'text', key: 'content', on: 'type' },
   { id: 'default', label: 'saved, it gives its', kind: 'text', key: 'defaultValue', on: 'type' },
   { id: 'routes', label: 'quoted words reach it by', kind: 'csv', key: 'routes', on: 'both' },
+  {
+    id: 'namedBy',
+    menu: 'called by the name of the type it is in (a Dropdown Selection by its Dropdown)',
+    label: 'called by the name of the',
+    kind: 'text',
+    key: 'namedBy',
+    after: 'it is in',
+    on: 'type',
+  },
   {
     id: 'base',
     menu: 'its base: the type it is a kind of (element, or thing for what is not on a screen)',

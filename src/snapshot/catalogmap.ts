@@ -11,6 +11,7 @@ import {
   categoryQuery,
   categorySource,
   getCategory,
+  typeTags,
 } from '../element-types/index.ts';
 import type { SNode } from './model.ts';
 import { query } from './query.ts';
@@ -95,7 +96,8 @@ export function mapCatalog(snaps: Snapshot[], opts: { names?: string[] } = {}): 
   const covered = new Set<SNode>();
   for (const type of opts.names ?? categoryNames()) {
     const cat = getCategory(type);
-    if (!cat) continue;
+    // A type told by where it sits (a Parent) or where a line starts is no kind of element of its own.
+    if (!cat || typeTags(type).some((t) => t === 'relative' || t === 'context')) continue;
     const source = categorySource(type) ?? 'built-in';
     const built = builtinCategory(type);
     const bq = built ? categoryQuery(built) : undefined;

@@ -10,6 +10,9 @@ import type { Look, Seen } from './surface.ts';
 /** The roles of an element a person types in. */
 const TAKES_TEXT = new Set(['textbox', 'searchbox', 'combobox', 'spinbutton']);
 
+/** The roles of an element that shows a number by how far along it is. */
+const BARS = new Set(['progressbar', 'meter', 'slider', 'scrollbar']);
+
 /** Whether any part of a node's box is inside the window. */
 export function inWindow(snap: Snapshot, n: SNode): boolean {
   const b = n.box;
@@ -49,8 +52,9 @@ export function seenOf(snap: Snapshot, n: SNode): Seen {
   };
   return {
     tag: n.tag,
-    // A text field's text is what is typed in it.
-    text: (n.text || (field ? (value ?? '') : '')).trim(),
+    // What has no words on it reads as what it holds: a text field what is typed in it, a bar (a
+    // Progressbar, a Slider) its number.
+    text: (n.text || (field || BARS.has(n.role) ? (value ?? '') : '')).trim(),
     ...(chosen !== undefined ? { held: chosen } : field ? { held: value ?? '' } : {}),
     ...(value !== undefined ? { value } : {}),
     ...(n.states.includes('expanded')
@@ -105,9 +109,16 @@ export function lookOf(n: SNode, value = n.value): Look {
     role: n.role,
     states: field && !n.states.includes('editable') ? [...n.states, 'editable'] : n.states,
     ...(value !== undefined ? { value } : {}),
-    // What a person reads: a field's value, a label's caption (a WinForms label named "Status"
-    // shows "Ready"), else the element's name, else its text.
-    text: (field ? (value ?? '') : n.role === 'text' ? n.text || n.name : n.name || n.text).trim(),
+    // What a person reads: a field's value, a bar's words or its number, a label's caption (a
+    // WinForms label named "Status" shows "Ready"), else the element's name, else its text.
+    text: (field
+      ? (value ?? '')
+      : BARS.has(n.role)
+        ? n.text || (value ?? '')
+        : n.role === 'text'
+          ? n.text || n.name
+          : n.name || n.text
+    ).trim(),
   };
 }
 

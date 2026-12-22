@@ -3280,6 +3280,12 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
     if (a.word === 'in') ctx.app = app;
     return runInApp(rest, app, ctx, a.word === 'in' || a.nameAs ? placeIn(app, ctx) : {});
   }
+  if (a.word === 'in' && a.asStarted) {
+    // What the line started in: the page or the app in focus, or what a colon above it scoped.
+    Object.assign(ctx, { root: undefined, prev: undefined, app: undefined, appAt: undefined, at: {} });
+    useInside(ctx);
+    return;
+  }
   if (a.word === 'in' && a.app) {
     ctx.app = await findApp(ctx.ti, a.app, appOpts(ctx));
     ctx.appAt = undefined;

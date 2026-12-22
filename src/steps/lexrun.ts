@@ -3,7 +3,7 @@
 // of the moment, found by the one engine as a step finds them; every relation, text and reading is
 // read from the frame, so nothing runs in the page. A state is what a person sees of the element
 // (`seen.ts`), the same reader a check uses.
-import { customCategory, type Description, getCategory, nearPixels, slotOf } from '../element-types/index.ts';
+import { customCategory, type Description, getCategory, nearPixels } from '../element-types/index.ts';
 import {
   type Adapter,
   DataNode,
@@ -19,7 +19,16 @@ import { recordEvent } from '../records/index.ts';
 import { PbError } from '../registry/index.ts';
 import { parseQuery } from '../select/index.ts';
 import { currentSettings } from '../settings/index.ts';
-import { byIdFrom, type Query, query, type Snapshot, type SNode, thingQuery } from '../snapshot/index.ts';
+import {
+  belongsTo,
+  labelTied,
+  type Query,
+  query,
+  type Snapshot,
+  type SNode,
+  standsIn,
+  thingQuery,
+} from '../snapshot/index.ts';
 import { hasReference, isReference, lazyValue, resolve, truthy } from '../template/index.ts';
 import { profilesInForce } from './core.ts';
 import { type DoKit, doerOf } from './doers.ts';
@@ -69,36 +78,6 @@ function lexValue(v: Value): unknown {
 /** The other node in the same frame as `n` (the same element keeps its ref while it lives). */
 function inFrameOf(n: PageNode, o: PageNode): SNode | undefined {
   return n.snap === o.snap ? o.node : n.snap.byRef.get(o.node.ref);
-}
-
-/** Is the label (x) tied to the element (y): `for`, aria-labelledby, or wrapping it? */
-function labelTied(l: Element, el: Element): boolean {
-  if (l === el) return false;
-  const ids = (el.getAttribute('aria-labelledby') ?? '').split(/\s+/).filter(Boolean);
-  if (l.id && ids.includes(l.id)) return true;
-  if (l.tagName === 'LABEL' && el.id && l.getAttribute('for') === el.id) return true;
-  return l.tagName === 'LABEL' && l.contains(el);
-}
-
-/** Is the header (h) the column header above the cell (c), in the same table and column? */
-function headerAbove(h: SNode, c: SNode): boolean {
-  const cell = c.el.closest('td, th, [role="cell"], [role="gridcell"], [role="columnheader"]');
-  const table = cell?.closest('table, [role="table"], [role="grid"], [role="treegrid"]');
-  if (!cell || !table?.contains(h.el) || h.el === cell) return false;
-  const colOf = (e: Element): number => {
-    const aria = e.getAttribute('aria-colindex');
-    if (aria) return Number(aria) - 1;
-    const row = e.parentElement;
-    if (!row) return -1;
-    let k = 0;
-    for (const x of [...row.children]) {
-      if (x === e) return k;
-      k += Number(x.getAttribute('colspan') ?? 1) || 1;
-    }
-    return -1;
-  };
-  const hc = colOf(h.el);
-  return hc >= 0 && hc === colOf(cell) && (h.box?.y ?? 0) <= (c.box?.y ?? 0);
 }
 
 /** The controls whose value a person sets. */
@@ -173,31 +152,10 @@ function pageAdapter(deps: PageDeps): Adapter<PageNode> {
       if (!o) return false;
       const [x, y] = [n.node.el, o.el];
       switch (word) {
-        case 'of': {
-          // Belonging is defined by the whole: its type's `of` slot for the part's type;
-          // nothing defined is `in`.
-          const how =
-            types?.other && types.self
-              ? slotOf(types.other, 'of', types.self.toLowerCase())?.value
-              : undefined;
-          if (how === 'builtin:label') return labelTied(x, y);
-          if (how === 'builtin:header') return headerAbove(n.node, o);
-          return y !== x && y.contains(x);
-        }
-        case 'in': {
-          // Inside it; the whole (the thing on the right) may also hold what it opens (its type's
-          // relations part: `in: opens`), a list drawn elsewhere on the page by aria-controls or aria-owns.
-          if (x === y) return false;
-          if (y.contains(x)) return true;
-          if (!types?.other || slotOf(types.other, 'relations', 'in')?.value !== 'opens') return false;
-          const ids = `${y.getAttribute('aria-controls') ?? ''} ${y.getAttribute('aria-owns') ?? ''}`
-            .split(/\s+/)
-            .filter(Boolean);
-          return ids.some((id) => {
-            const t = byIdFrom(y, id);
-            return !!t && (t === x || t.contains(x));
-          });
-        }
+        case 'of':
+          return belongsTo([o], types)(n.node);
+        case 'in':
+          return standsIn([o], types?.other, false)(n.node);
         case 'before':
         case 'after':
           // By their order in the frame; what holds the other is neither before nor after it.
@@ -228,6 +186,13 @@ function pageAdapter(deps: PageDeps): Adapter<PageNode> {
           }
         }
       }
+    },
+    async standing(set, word, others, types) {
+      if ((word !== 'in' && word !== 'of') || !set.length) return undefined;
+      const { snap } = set[0];
+      const of = others.map((o) => inFrameOf(set[0], o)).filter((x): x is SNode => !!x);
+      const stands = word === 'of' ? belongsTo(of, types) : standsIn(of, types?.other, true);
+      return set.every((n) => n.snap === snap) ? set.filter((n) => stands(n.node)) : undefined;
     },
     // What the element holds, which every comparison word reads: a field holds what is typed in
     // it, a dropdown the options chosen (their words, not their codes), and anything else its text.

@@ -114,33 +114,36 @@ test('the levels of those lines are in the record', async () => {
   expect(lines().some((l) => l.includes('the smallest detail') && l.includes('"trace"'))).toBe(true);
 });
 
-test('for every Data Row: the steps run once for each', async ({ page }) => {
-  void page;
+test('for every Data Row, and every Thing, in stored data: the steps run once for each', async () => {
   data.set('orders', [{ id: 'O-1' }, { id: 'O-2' }]);
-  let passes = 0;
+  const seen: unknown[] = [];
   await pb('for every Data Row in {{orders}}:', async () => {
-    passes++;
+    seen.push(resolve('{{id}}'));
   });
-  expect(passes).toBe(2);
+  await pb('for every Thing in {{orders}}:', async () => {
+    seen.push(resolve('{{$current.id}}'));
+  });
+  expect(seen).toEqual(['O-1', 'O-2', 'O-1', 'O-2']);
 });
 
-// Each of these fails today: it does nothing and passes, or finds nothing (docs/open-items.md, "Bugs").
+test('every Thing in a list handed to the step', async () => {
+  data.set('orders', [{ id: 'O-1' }, { id: 'O-2' }]);
+  await pb('ensure every Thing in {{orders}} contains "O-"');
+  await expect(pb('ensure every Thing in {{orders}} contains "O-1"', { timeout: 300 })).rejects.toThrow(/1 of 2/);
+});
+
+test('how many times a loop has gone round', async () => {
+  await repeat(2, async () => {
+    await pb('ensure the Step round is less than 3, then save the Step round to the test as "round"');
+    await pb('log the Step round');
+  });
+  expect(resolve('{{round}}')).toBe(2);
+  await expect(pb('log the Step round')).rejects.toThrow(/loop/);
+});
+
+// Fails today: the line is refused as soon as there are two Cells (docs/open-items.md, "Bugs").
 test.fail('a save of several things named in the plural keeps each of them', async ({ page }) => {
   await page.setContent('<table><tr><td>Ada</td><td>Bo</td></tr></table>');
   await pb('save the Cells keeping text only as "names"', { timeout: 1000 });
   expect(resolve('{{$all(names)}}')).toEqual(['Ada', 'Bo']);
-});
-
-test.fail('every Thing in a list handed to the step', async ({ page }) => {
-  void page;
-  data.set('orders', [{ id: 'O-1' }, { id: 'O-2' }]);
-  await pb('ensure every Thing in {{orders}} contains "O-"', { timeout: 300 });
-});
-
-test.fail('how many times a loop has gone round', async ({ page }) => {
-  void page;
-  await repeat(2, async () => {
-    await pb('save the Step round as "round"');
-  });
-  expect(resolve('{{round}}')).toBe(2);
 });

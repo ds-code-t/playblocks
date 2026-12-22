@@ -137,6 +137,18 @@ const NAME_FROM_CONTENT = new Set([
   'status',
 ]);
 
+/**
+ * Whether a `<th>` titles its row or its column: as its scope says; in the table's head its column;
+ * else its row where a value stands beside it (a cell with something in it), as a browser tells it.
+ */
+function headerRole(th: Element): string {
+  const scope = th.getAttribute('scope')?.trim().toLowerCase();
+  if (scope) return scope.startsWith('row') ? 'rowheader' : 'columnheader';
+  if (th.closest('thead')) return 'columnheader';
+  const beside = [...(th.parentElement?.children ?? [])];
+  return beside.some((c) => c.tagName === 'TD' && norm(c.textContent)) ? 'rowheader' : 'columnheader';
+}
+
 export function roleOf(el: Element): string {
   const explicit = el.getAttribute('role')?.trim().split(/\s+/)[0];
   if (explicit) return explicit;
@@ -157,6 +169,7 @@ export function roleOf(el: Element): string {
     if (inSection) return 'generic';
     return tag === 'header' ? 'banner' : 'contentinfo';
   }
+  if (tag === 'th') return headerRole(el);
   return TAG_ROLES[tag] ?? 'generic';
 }
 
@@ -268,6 +281,8 @@ export function controlValue(el: Element): string | undefined {
     if (!chosen.length && first) chosen.push(first);
     return chosen.map((o) => norm(o.textContent)).join(', ');
   }
+  // A bar's number: a native one's, or what the page says it is at.
+  if (tag === 'progress' || tag === 'meter') return el.getAttribute('value') ?? undefined;
   return el.getAttribute('aria-valuenow') ?? undefined;
 }
 
