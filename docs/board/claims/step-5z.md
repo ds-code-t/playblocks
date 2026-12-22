@@ -1,3 +1,0 @@
-chat: build-5z-1222
-since: 2026-12-22T13:24:32Z
-touches: src/steps: core.ts (grammarOf, meaningsOf, loadMeanings, stepEngine, onProjectGrammar: beside 6a.2 and 5r), profilefiles.ts, definitionstore.ts, definitioncode.ts, kinds.ts (the kinds block, style and command; checks of a definition), wordkinds.ts (verbProblem), defs.ts; src/backbone/project.ts (what goes with a word taken out) and ops.ts if it must; src/lexicon: where a word's meanings are kept (a profile that gives PlayBlocks' own again); src/workbench: tables.ts, defsops.ts, server.ts and ops.ts (definitionProblems, wb.blocks, wb.styles, wb.command), the page's readers of its tables; docs/reference/grammar-backbone-math.md 6.1; guide; tests; docs/plan.md, docs/open-items.md (5z's lines)
