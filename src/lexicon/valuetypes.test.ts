@@ -202,6 +202,9 @@ test('extraction keeps only what passes the check; the loose variant keeps what 
   assert.deepEqual(valuesIn(text, 'phone'), ['(602) 555-0143']);
   assert.deepEqual(valuesIn('on 2026-02-30 and 2026-02-28', 'date'), ['2026-02-28']);
   assert.deepEqual(valuesIn('ada@example.com, bo@x.org', 'email'), ['ada@example.com', 'bo@x.org']);
+  // Amounts of time written together are one; a unit with more of a word or a digit after it is none.
+  assert.deepEqual(valuesIn('took 1h30m, then 2h 5m30s.', 'duration'), ['1h30m', '2h 5m30s']);
+  assert.deepEqual(valuesIn('1h30 in room 5m2, 90mx', 'duration'), []);
 });
 
 test('a value type stands where a pattern stands: matches (every) and match (the first)', async () => {

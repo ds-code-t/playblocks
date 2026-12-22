@@ -92,6 +92,7 @@ import {
   refreshReserved,
   staleReserved,
   maskText,
+  maskValue,
   takeHoles,
   forUse,
   fillWildcards,
@@ -2049,7 +2050,7 @@ async function runPhraseCounted(
     level: level.reach.level,
     needs: level.needs,
     ms: Date.now() - t0,
-    ...(value === undefined ? {} : { value }),
+    ...(value === undefined ? {} : { value: maskValue(value) }),
     ...(await counters),
     own: account.told(),
   });

@@ -14,6 +14,7 @@ import { PbError } from '../registry/index.ts';
 import {
   forUse,
   maskText,
+  maskValue,
   type ResolveOptions,
   resolve,
   resolveDeep,
@@ -192,8 +193,9 @@ function trimBody(body: unknown): { body: unknown; full?: string } {
 }
 
 async function capture(name: string, req: CallRequest, res: CallResponse, effect: string): Promise<void> {
-  const reqBody = trimBody(req.body);
-  const resBody = trimBody(res.body);
+  // What was sent and what came back are values: a number in them may be a secret.
+  const reqBody = trimBody(maskValue(req.body));
+  const resBody = trimBody(maskValue(res.body));
   recordEvent({
     type: 'call',
     name,
@@ -203,9 +205,16 @@ async function capture(name: string, req: CallRequest, res: CallResponse, effect
       ...req,
       headers: maskHeaders(req.headers),
       cookies: req.cookies ? '******' : undefined,
+      query: maskValue(req.query),
+      params: maskValue(req.params),
       body: reqBody.body,
     },
-    response: { ...res, headers: maskHeaders(res.headers), body: resBody.body, rows: res.rows?.slice(0, 50) },
+    response: {
+      ...res,
+      headers: maskHeaders(res.headers),
+      body: resBody.body,
+      rows: maskValue(res.rows?.slice(0, 50)),
+    },
     ms: res.ms,
   });
   for (const [part, b] of [

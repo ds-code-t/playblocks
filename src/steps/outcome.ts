@@ -25,7 +25,7 @@ import {
 import { type SettingsPatch, useProfile } from '../settings/index.ts';
 import { recordEvent } from '../records/index.ts';
 import { PbError } from '../registry/index.ts';
-import { isKey, registerName } from '../template/index.ts';
+import { isKey, maskValue, registerName } from '../template/index.ts';
 
 interface Outcome {
   soft: number;
@@ -83,7 +83,8 @@ onStepRecord((name, record) => {
   const small = JSON.stringify(record, (_k, v) =>
     typeof v === 'string' && v.length > 300 ? `${v.slice(0, 300)}…` : v,
   );
-  if (small && small.length <= 20_000) recordEvent({ type: 'step-record', name, record: JSON.parse(small) });
+  if (small && small.length <= 20_000)
+    recordEvent({ type: 'step-record', name, record: maskValue(JSON.parse(small)) });
 });
 
 // Blocks (data's step) count soft failures inside them for their records, and the end step adds one.

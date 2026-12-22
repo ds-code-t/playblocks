@@ -225,4 +225,7 @@ test('what a line masks where it writes it is a secret before the line runs', ()
     pins: [MASK, 4815],
     id: MASK,
   });
+  // A number is the same one however its text writes it.
+  maskWritten('{{$mask("5920.50")}}');
+  assert.deepEqual(maskValue([5920.5, 5920]), [MASK, 5920]);
 });

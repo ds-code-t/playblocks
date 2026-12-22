@@ -43,13 +43,16 @@ function measured(def: Measure): ValueTypeDef[] {
   const words = new Map<string, string>();
   for (const u of Object.keys(def.units)) for (const w of [u, many(u)]) words.set(w.toLowerCase(), u);
   for (const [w, u] of Object.entries(def.short)) words.set(w.toLowerCase(), u);
-  const unit = `(?:${[...words.keys()]
+  const word = `(?:${[...words.keys()]
     .sort((a, b) => b.length - a.length)
     .map(literal)
-    .join('|')})(?![\\w%])`;
+    .join('|')})`;
+  // A unit ends where its word does; the next amount may follow it at once (`1h30m`).
+  const unit = def.several ? `${word}(?=(?:${DIGITS}\\s*${word})*(?![\\w%]))` : `${word}(?![\\w%])`;
   const one = `${DIGITS}\\s*${unit}`;
   const next = def.several ? `(?:(?:\\s*,\\s*|\\s+and\\s+|\\s*)${one})*` : '';
-  const part = new RegExp(`(${DIGITS})\\s*(${unit})`, 'gi');
+  // A comma right after a unit parts two amounts (`1h,30m`), and begins no decimal.
+  const part = new RegExp(`(?!(?<=[a-z]),)(${DIGITS})\\s*(${unit})`, 'gi');
   const root: ValueTypeDef = {
     name: def.name,
     about: def.about,
@@ -130,8 +133,14 @@ export const MEASURES: ValueTypeDef[] = [
     },
     unit: 'millisecond',
     several: true,
-    reads: { '90 minutes': '5400000', '1.5 h': '5400000', '2 hours 30 minutes': '9000000', '250 ms': '250' },
-    refuses: { soon: 'duration', '2 months': 'duration' },
+    reads: {
+      '90 minutes': '5400000',
+      '1.5 h': '5400000',
+      '2 hours 30 minutes': '9000000',
+      '1h30m': '5400000',
+      '250 ms': '250',
+    },
+    refuses: { soon: 'duration', '2 months': 'duration', '1h30': 'duration' },
     generate: () => `${Math.floor(Math.random() * 120) + 1} minutes`,
   }),
   ...measured({

@@ -9,10 +9,13 @@ import { PbError, lazyModule } from '../registry/index.ts';
 // Loaded on first use: importing PlayBlocks stays light.
 const YAML = lazyModule<typeof YAMLTypes>('yaml');
 import { useHandingOn, useStructures } from '../lexicon/index.ts';
+import { getTestScope } from '../data/index.ts';
 import {
+  addSecret,
   convertDataType,
   forUse,
   FUNCTION_HELP,
+  MASK,
   maskText,
   registerFunction,
   resolveRaw,
@@ -61,15 +64,55 @@ function deepMerge(a: unknown, b: unknown): unknown {
   return b === undefined ? a : b;
 }
 
+/**
+ * The parts of what was read from a secret are secrets too, for as long as the test runs: each number,
+ * and each text where the `whole` of it was one (else the mask finds the secret in a text by itself).
+ * True, false and the names of keys are not: masked, they would star those words all over a log.
+ */
+function maskParts(x: unknown, whole: boolean): void {
+  if (x instanceof RegExp) maskParts(x.source, whole);
+  else if (typeof x === 'string' ? whole : typeof x === 'number' && (whole || holdsSecret(String(x)))) {
+    const owner = getTestScope();
+    addSecret(x, owner ? { owner } : {});
+  } else if (x && typeof x === 'object') for (const y of Object.values(x)) maskParts(y, whole);
+}
+const holdsSecret = (text: string): boolean => maskText(text) !== text;
+
+/** A value read: what a secret reads as is a secret too, whatever it becomes. */
+function readThrough(v: unknown, read: (v: unknown) => unknown): unknown {
+  const used = forUse(v);
+  const out = read(used);
+  // The number a secret was read as may be read on (`"{{n}}" money`).
+  const text = typeof used === 'number' ? String(used) : used;
+  if (typeof text !== 'string') return out;
+  const tagged = typeof v === 'string' && taggedSpans(v).some((s) => s.tag === 'mask');
+  if (!tagged && (out === used || !holdsSecret(text))) return out;
+  const whole = maskText(text).trim() === MASK;
+  if (typeof out !== 'string') {
+    maskParts(out, whole || typeof out === 'number');
+    return out;
+  }
+  if (tagged) return convertDataType(out, 'mask');
+  // A secret filled in before it is read has no tag any more; the mask map knows it. One among other
+  // words that stands in what they read as is masked there as it is.
+  if (whole || !holdsSecret(out)) convertDataType(out, 'mask');
+  return out;
+}
+/** A function that reads its first argument as the value type of its kind does. */
+const reads =
+  (read: (text: string) => unknown) =>
+  (t: unknown): unknown =>
+    readThrough(t, (x) => read(String(x)));
+
 const FNS: Record<string, [(...a: unknown[]) => unknown, string]> = {
   xmlToData: [
-    (t) => parseXml(String(t)),
+    reads((t) => parseXml(t)),
     '$xmlToData(text): XML text as data ("@name" attributes, "#text" text, repeated elements as lists).',
   ],
   dataToXml: [dataToXml, '$dataToXml(data, root?): data as XML text (the reverse of $xmlToData).'],
-  yamlToData: [(t) => YAML.parse(String(t)), '$yamlToData(text): YAML text as data.'],
+  yamlToData: [reads((t) => YAML.parse(t)), '$yamlToData(text): YAML text as data.'],
   dataToYaml: [(v) => YAML.stringify(v), '$dataToYaml(data): data as YAML text.'],
-  jsonToData: [(t) => JSON.parse(String(t)), '$jsonToData(text): JSON text as data.'],
+  jsonToData: [reads((t) => JSON.parse(t)), '$jsonToData(text): JSON text as data.'],
   escapeXml: [(t) => escapeXml(String(t)), '$escapeXml(text): text safe inside XML.'],
   uuid: [
     () => randomUUID(),
@@ -95,16 +138,7 @@ useHandingOn({
     return way in HANDED ? HANDED[way](v) : convertDataType(v, way as 'raw' | 'mask' | 'key');
   },
   off: forUse,
-  through(v, read) {
-    const used = forUse(v);
-    const out = read(used);
-    if (typeof used !== 'string' || typeof out !== 'string') return out;
-    const tagged = typeof v === 'string' && taggedSpans(v).some((s) => s.tag === 'mask');
-    // A secret filled in before it is read has no tag any more; the mask map knows it.
-    if (!tagged && (out === used || maskText(used).trim() !== '******')) return out;
-    const sealed = convertDataType(out, 'mask');
-    return tagged ? sealed : out;
-  },
+  through: readThrough,
 });
 
 for (const [name, [fn, help]] of Object.entries(FNS)) {

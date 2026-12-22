@@ -224,7 +224,7 @@ export function entity(
       'E_INPUT',
       'entity use must be read, write, mention, created, reused, modified or closed',
     );
-  recordEvent({ type: 'entity', kind, id: String(id), attrs, use });
+  recordEvent({ type: 'entity', kind, id: String(id), attrs: maskValue(attrs), use });
 }
 
 /** Short stable hash used in record keys (step ids, sentence and definition hashes). */

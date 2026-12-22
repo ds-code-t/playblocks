@@ -1,5 +1,5 @@
 import { defineOp, type OpDef } from '../registry/index.ts';
-import { maskDeep } from '../template/index.ts';
+import { maskDeep, maskValue } from '../template/index.ts';
 import { call, definitionEffect, listDefinitions, protocolOf } from './call.ts';
 
 const listOp = defineOp({
@@ -29,7 +29,12 @@ const callOp = defineOp({
   },
   async run(i: { name: string; params: Record<string, unknown>; readOnly?: boolean }, ctx) {
     const res = await call(i.name, i.params ?? {}, { cwd: ctx.cwd, readOnly: i.readOnly });
-    return maskDeep({ ...res, headers: ctx.verbose ? res.headers : undefined });
+    return maskDeep({
+      ...res,
+      headers: ctx.verbose ? res.headers : undefined,
+      body: maskValue(res.body),
+      rows: maskValue(res.rows),
+    });
   },
 });
 

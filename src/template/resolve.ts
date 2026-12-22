@@ -216,10 +216,19 @@ export function maskWritten(line: string): void {
 
 useSaveSeal((v, inTest) => {
   const sealed = sealMasks(v);
-  // Saved for the worker or the run: the masked texts inside it stay for the run.
-  if (!inTest) keepMasksOf(sealed);
+  // Saved for the worker or the run: the masked texts inside it stay for the run, and so do the
+  // secrets that are a text or a number of it.
+  if (!inTest) {
+    keepMasksOf(sealed);
+    keepSecretsIn(sealed);
+  }
   return sealed;
 });
+function keepSecretsIn(v: unknown): void {
+  if (v && typeof v === 'object') for (const x of Object.values(v)) keepSecretsIn(x);
+  const m = typeof v === 'string' || typeof v === 'number' ? masks.get(String(v).trim()) : undefined;
+  if (m) m.owner = undefined;
+}
 
 /** Values in the map only because a mask tag hid them. */
 const tagMasked = new Set<string>();
@@ -326,6 +335,7 @@ export function maskedValues(): { value: string; anyCase: boolean }[] {
 
 /** Replace every masked value in text with ******. */
 export function maskText(text: string): string {
+  if (text === MASK) return text;
   // A tagged span shows as its tag says: raw as written, mask only its key or dots.
   return maskAll(
     displayTagged(text),
@@ -344,17 +354,23 @@ export function maskDeep<T>(value: T): T {
   return value;
 }
 
+/** The numbers a masked text is, however it is written (`7305918.50` is 7305918.5). */
+const secretNumbers = (): Set<unknown> =>
+  new Set(maskedValues().flatMap((m) => (isNum(m.value) ? [plainOf(m.value, 'number')] : [])));
+
 /** The same for a value a test holds, whose numbers may be secrets too (`{{$mask(48151623)}}`): each a whole one. */
 export function maskValue<T>(value: T): T {
-  const numbers = new Set(maskedValues().flatMap((m) => (isNum(m.value) ? [m.value] : [])));
+  // A reply read from a secret holds hundreds: a text that is one as a whole is told by asking once.
+  const whole = new Set(maskedValues().map((m) => m.value));
+  const numbers = secretNumbers();
   const walk = (v: unknown): unknown => {
-    if (typeof v === 'number') return numbers.has(String(v)) ? MASK : v;
+    if (typeof v === 'number') return numbers.has(v) ? MASK : v;
     if (Array.isArray(v)) return v.map(walk);
     if (v && typeof v === 'object')
       return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, walk(x)]));
-    return typeof v === 'string' ? maskText(v) : v;
+    return typeof v === 'string' ? (whole.has(v) ? MASK : maskText(v)) : v;
   };
-  return (numbers.size ? walk(value) : maskDeep(value)) as T;
+  return (whole.size ? walk(value) : maskDeep(value)) as T;
 }
 
 function testConfig(): Record<string, unknown> {
@@ -955,6 +971,11 @@ function evaluateQuery(src: string, o: ResolveOptions, layers?: string[], source
     },
   });
   let v = materialize(runQuery(text, input));
+  // The number a secret is, read out of it (`$number(pin)`), is one in a text too.
+  if (typeof v === 'number' && masks.size && secretNumbers().has(v)) {
+    const owner = getTestScope();
+    addSecret(v, owner ? { owner } : {});
+  }
   // A named step on its own gives what it returned ($RETURN); a path reaches its record.
   const alone = /^`?([^`]+)`?$/.exec(text.trim())?.[1];
   if (

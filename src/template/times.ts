@@ -3,7 +3,7 @@
 // A date and an amount of time are read by the value types of those names, so an expression and a
 // step read them alike; a time may also be epoch milliseconds or "now", "today", "tomorrow",
 // "yesterday". They come out as ISO text (UTC) unless formatted.
-import { dateOf, durationMs, durationWords, partOf, plainOf, valuesIn } from '../lexicon/index.ts';
+import { convert, dateOf, durationMs, durationWords, partOf, plainOf, valuesIn } from '../lexicon/index.ts';
 
 /** A time: ISO text or a date as the value type `date` reads it, epoch milliseconds, or a word. */
 function timeOf(v: unknown): Date {
@@ -160,7 +160,7 @@ export const TIME_FUNCTIONS: Record<string, [(...a: unknown[]) => unknown, strin
     (t, p, z) => formatTime(t, p as string, z as string),
     '$formatTime(t, "yyyy-MM-dd HH:mm", "America/Phoenix"): a time formatted (yyyy MM dd HH mm ss SSS EEE MMM h a XXX, \'text\'), in a zone; "iso" or "epoch".',
   ],
-  duration: [durationMs, '$duration("2 hours 30 minutes"): a duration in milliseconds.'],
+  duration: [(t) => convert(t, 'duration'), '$duration("2 hours 30 minutes"): a duration in milliseconds.'],
   humanDuration: [
     (ms) => durationWords(durationMs(ms)),
     '$humanDuration(ms): milliseconds as words ("2 hours 30 minutes").',

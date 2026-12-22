@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { resolve } from '../template/index.ts';
+import { convert } from '../lexicon/index.ts';
+import { addSecret, forUse, MASK, maskText, maskValue, resolve } from '../template/index.ts';
 import './convert.ts';
 
 const r = (t: string, values: Record<string, unknown> = {}) => resolve(t, { values });
@@ -19,4 +20,43 @@ test('XML and YAML to data and back, and a deep merge', () => {
   assert.deepEqual(r('{{$deepMerge(a, b)}}', { a: { x: { y: 1, l: [1] } }, b: { x: { z: 2, l: [2] } } }), {
     x: { y: 1, l: [1, 2], z: 2 },
   });
+});
+
+test('what a secret is read as is a secret: a number, a time, the texts and numbers of a structure', () => {
+  // Masked in the text a step holds, and filled in before it is read.
+  addSecret('8,416,029.5');
+  assert.equal(convert('8,416,029.5', 'number'), 8416029.5);
+  assert.equal(maskText('it is 8416029.5'), `it is ${MASK}`);
+  assert.deepEqual(maskValue({ n: 8416029.5, other: 12 }), { n: MASK, other: 12 });
+  assert.equal(convert(resolve('{{$mask("4 hours 17 minutes")}}'), 'duration'), 15_420_000);
+  assert.equal(maskText('15420000'), MASK);
+  // The number is read on as what it is: a secret.
+  assert.equal(convert(15_420_000, 'money'), '$15420000.00');
+  assert.equal(maskText('$15420000.00 due'), `${MASK} due`);
+  // One among other words: what does not show it as it is written is one as a whole.
+  addSecret('6,111,222.5');
+  assert.equal(convert('6,111,222.5 USD', 'code-amount'), 'USD 6111222.50');
+  assert.equal(maskText('owes USD 6111222.50'), `owes ${MASK}`);
+  // A structure's texts and numbers, not its keys and what is true or false.
+  const reply = '{"token": "tkn-Quokka", "live": true, "of": [{"pin": 6273014}]}';
+  assert.deepEqual(convert(resolve(`{{$mask(x)}}`, { values: { x: reply } }), 'json'), JSON.parse(reply));
+  assert.equal(maskText('token tkn-Quokka, live true, 6273014'), `token ${MASK}, live true, ${MASK}`);
+  // Only a part of the text is a secret: the rest of the structure stays.
+  addSecret('pw-Quokka');
+  convert('{"who": "Ada-Lee", "pw": "pw-Quokka"}', 'json');
+  assert.equal(maskText('Ada-Lee has pw-Quokka'), `Ada-Lee has ${MASK}`);
+  // The functions of an expression read as the types do.
+  addSecret('5 hours 23 minutes');
+  assert.equal(r('{{$duration(x)}}', { x: '5 hours 23 minutes' }), 19_380_000);
+  addSecret('9527031.50');
+  assert.equal(r('{{$number(x)}}', { x: '9527031.50' }), 9527031.5);
+  addSecret('pin: ykn-Quokka');
+  assert.deepEqual(r('{{$yamlToData(x)}}', { x: 'pin: ykn-Quokka' }), { pin: 'ykn-Quokka' });
+  assert.equal(maskText('19380000, 9527031.5, ykn-Quokka'), `${MASK}, ${MASK}, ${MASK}`);
+  // A tagged text gives a tagged text, and a number that is masked all the same.
+  const sealed = convert('Wombat-7', 'mask');
+  assert.match(String(convert(sealed, 'lowercase')), /^\[~mask: pbm-/);
+  assert.equal(forUse(convert(sealed, 'lowercase')), 'wombat-7');
+  assert.equal(convert(convert('7305918.5', 'mask'), 'number'), 7305918.5);
+  assert.deepEqual(maskValue([7305918.5]), [MASK]);
 });
