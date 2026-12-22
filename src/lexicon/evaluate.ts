@@ -31,7 +31,7 @@ import { quantityIn, quantityOf } from './quantity.ts';
 import { isPlural } from './tree.ts';
 import { definitionOf, type Holds, type UseContext } from './definitions.ts';
 import { adverbDef, hasLineBreak, seeText, TEXT_WORDS } from './text.ts';
-import { DataNode, isDataType } from './data.ts';
+import { asksTruth, countsAs, DataNode, isDataType } from './data.ts';
 
 export interface Adapter<N> {
   /** Every element of a type (any element when undefined), in page order, inside `within` when given. */
@@ -68,6 +68,8 @@ export interface Adapter<N> {
   value?(v: Value): unknown;
   /** True when a double-quoted text holds a reference, which `value` fills (the lexicon reads none). */
   holdsReference?(text: string): boolean;
+  /** What counts as true (`is true`, `is falsy`): the data side's one rule, a condition's too. */
+  truth?(v: unknown): boolean;
   /** What `it` and `them` stand for here. */
   it?(word: 'it' | 'them'): N[] | unknown | Promise<N[] | unknown>;
 }
@@ -983,7 +985,7 @@ export class Evaluator<N> {
         break;
       case 'state':
         if ('node' in it) r = await this.a.state(it.node, c.state);
-        else r = valueState(it.value, c.state);
+        else r = valueState(it.value, c.state, this.a.truth);
         break;
       case 'type':
         r = await this.ofType(it, c.type);
@@ -1044,8 +1046,7 @@ export class Evaluator<N> {
       inner.kind === 'thing' &&
       !!inner.vtype &&
       inner.vtype !== 'count' &&
-      ((claim.kind === 'state' && claim.state !== 'empty' && claim.state !== 'blank') ||
-        claim.kind === 'same');
+      ((claim.kind === 'state' && !ofValues(claim.state)) || claim.kind === 'same');
     const members: Item<N>[] = ofElements
       ? (await this.nodes(inner as Thing, scope)).map((node) => ({ node }))
       : await this.set(inner, scope);
@@ -1140,8 +1141,12 @@ interface CheckResult<N> {
   empty?: 'fail' | 'warn' | 'silent';
 }
 
-/** States of a value: empty (nothing at all) and blank (nothing but white space). */
-function valueState(v: unknown, state: string): boolean {
+/** A state a value has too, asked of what is read where a type word reads the thing. */
+const ofValues = (state: string): boolean => state === 'empty' || state === 'blank' || asksTruth(state);
+
+/** States of a value: empty (nothing at all), blank (nothing but white space), and what it counts as. */
+function valueState(v: unknown, state: string, truth?: (v: unknown) => boolean): boolean {
+  if (truth && asksTruth(state)) return countsAs(v, state, truth);
   const s = v === undefined || v === null ? '' : typeof v === 'string' ? v : JSON.stringify(v);
   switch (state) {
     case 'empty':
@@ -1150,7 +1155,8 @@ function valueState(v: unknown, state: string): boolean {
       return s.trim() === '';
     default:
       throw new PbError('E_INPUT', `"${state}" is a state of elements, not of values`, {
-        possibleCause: 'this may be because values take the states empty and blank',
+        possibleCause:
+          'this may be because values take the states empty, blank, true, false, truthy and falsy',
       });
   }
 }

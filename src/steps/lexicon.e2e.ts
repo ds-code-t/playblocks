@@ -504,3 +504,42 @@ test('a double-quoted reference on a page: filled in a check, a filter and a sav
   await ok('click the Button in the Row with a Cell containing "{{sign}}7.00"');
   assert.equal(await logOf(page), 'two;');
 });
+
+test("a value's truth, and the words attached to a field, on a page", async (t) => {
+  const { browser, page } = await open();
+  t.after(() => browser.close());
+  await page.setContent(`<form>
+  <div><label for="e">Email</label><input id="e" value="ada@example.com" aria-errormessage="em"> <span id="em">Address is taken</span></div>
+  <div><label for="n">Name</label><input id="n" value="Al"><div class="warning-text">Looks short</div></div>
+  <div><label for="p">Password</label><input id="p" aria-describedby="ph"><small id="ph" class="hint">At least 8 letters</small></div>
+  <div><label for="c">City</label><input name="town" value="Rome" id=""></div>
+</form>`);
+  const ok = (s: string) => runSentence(page, s, { timeout: 300 });
+  const fails = (s: string) => assert.rejects(runSentence(page, s, { timeout: 300 }), /holds for 0 of/, s);
+  // A check of a value's truth goes by the rule a condition goes by: "no" and 0 count as false.
+  data.set('done', true);
+  data.set('trial', 'no');
+  data.set('left', 0);
+  await ok('ensure "{{done}}" is true');
+  await ok('ensure {{done}} is not false');
+  await fails('ensure "{{done}}" is falsy');
+  await ok('ensure "{{trial}}" is false');
+  await ok('ensure "{{left}}" is falsy');
+  await fails('ensure "{{trial}}" is truthy');
+  await ok('ensure the "Name" Textbox value is truthy');
+  await fails('ensure the "Password" Textbox value is truthy');
+  // The error, the warning and the info of a field are its markers' words, never what it holds.
+  await ok('ensure the "Email" Textbox error is "Address is taken"');
+  await fails('ensure the "Email" Textbox error contains "ada"');
+  await ok('ensure the "City" Textbox error is empty');
+  await fails('ensure the "City" Textbox error contains "Rome"');
+  await ok('ensure the "Name" Textbox warning contains "short"');
+  await ok('ensure the "Password" Textbox info contains "8 letters"');
+  await ok('ensure exactly 1 Textbox with an error containing "taken" is visible');
+  await fails('ensure the Textbox with an error containing "ada" is visible');
+  await ok('save the "Email" Textbox error as "why"');
+  assert.equal(data.get('why'), 'Address is taken');
+  // The identifier is the name the page's markup gives it: its id, else its name.
+  await ok('ensure the "Email" Textbox identifier is "e"');
+  await ok('ensure the "City" Textbox identifier is "town"');
+});

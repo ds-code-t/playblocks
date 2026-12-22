@@ -76,6 +76,16 @@ export function dataText(v: unknown): string {
   return String(v);
 }
 
+/** The states that ask what a value counts as, each with the truth it asks for. */
+const TRUTHS: Readonly<Record<string, boolean>> = { true: true, truthy: true, false: false, falsy: false };
+
+/** Does this state ask what a value counts as (`is true`, `is falsy`)? */
+export const asksTruth = (state: string): boolean => Object.hasOwn(TRUTHS, state);
+
+/** Whether a value counts as the state says, by the data side's rule of what is true. */
+export const countsAs = (v: unknown, state: string, truth: (v: unknown) => boolean): boolean =>
+  truth(v) === TRUTHS[state];
+
 /** Every data element of a type inside a value (the value itself as a Data Table when asked). */
 function dataFind(type: string, root: unknown, within?: DataNode): DataNode[] {
   const t = key(type);
@@ -135,6 +145,7 @@ export function withData<N>(inner: Adapter<N>): EveryHook<Adapter<N | DataNode>>
     },
     async state(n, s) {
       if (!isData(n)) return inner.state(n, s);
+      if (inner.truth && asksTruth(s)) return countsAs(n.value, s, inner.truth);
       const t = dataText(n);
       if (s === 'empty') return t === '';
       if (s === 'blank') return t.trim() === '';
@@ -181,6 +192,7 @@ export function withData<N>(inner: Adapter<N>): EveryHook<Adapter<N | DataNode>>
     },
     value: inner.value?.bind(inner),
     holdsReference: inner.holdsReference?.bind(inner),
+    truth: inner.truth?.bind(inner),
     it: inner.it?.bind(inner),
   };
 }

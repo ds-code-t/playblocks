@@ -98,3 +98,29 @@ test('a double-quoted reference beside data elements is filled: every hook of th
   // As the thing asked about, nothing found is empty.
   assert.equal(await holds('"{{gone}}" is empty'), true);
 });
+
+test("what a value counts as goes by the data side's one rule, a Data Cell's too", async () => {
+  const saved: Record<string, unknown> = { yes: true, off: 'no', rows: [{ paid: true, sent: 'no' }] };
+  const inner: Adapter<never> = {
+    ...none,
+    value: (v) => saved[v.text],
+    truth: (v) => v !== undefined && v !== 'no',
+  };
+  const on = new Evaluator(withData(inner));
+  const holds = async (s: string) => {
+    const c = parseCheck(s, P);
+    return (await on.check(c.subject, c.claim)).pass;
+  };
+  for (const s of ['{{yes}} is true', '{{yes}} is truthy', '{{off}} is false', '{{off}} is not truthy'])
+    assert.equal(await holds(s), true, s);
+  for (const s of ['{{yes}} is false', '{{yes}} is not true', '{{off}} is true', '{{gone}} is truthy'])
+    assert.equal(await holds(s), false, s);
+  assert.equal(await holds('the "paid" Data Cell of the 1st Data Row in {{rows}} is true'), true);
+  assert.equal(await holds('the "sent" Data Cell of the 1st Data Row in {{rows}} is falsy'), true);
+  assert.equal(await holds('the "sent" Data Cell of the 1st Data Row in {{rows}} is true'), false);
+  // With no rule of what is true, a value is not asked it.
+  await assert.rejects(async () => {
+    const c = parseCheck('{{yes}} is true', P);
+    await ev().check(c.subject, c.claim);
+  }, /"true" is a state of elements, not of values/);
+});

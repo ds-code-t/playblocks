@@ -18,7 +18,7 @@ import { PbError } from '../registry/index.ts';
 import { parseQuery } from '../select/index.ts';
 import { currentSettings } from '../settings/index.ts';
 import { byIdFrom, type Query, query, type Snapshot, type SNode, thingQuery } from '../snapshot/index.ts';
-import { hasReference, isReference, lazyValue, resolve } from '../template/index.ts';
+import { hasReference, isReference, lazyValue, resolve, truthy } from '../template/index.ts';
 import { profilesInForce } from './core.ts';
 import type { DriverHost, Finder } from './finder.ts';
 import { said, type StepAction } from './grammar.ts';
@@ -254,6 +254,11 @@ function pageAdapter(deps: PageDeps): Adapter<PageNode> {
         for (const k of c.querySelectorAll('input, select, textarea, button')) k.remove();
         return (c.textContent ?? '').replace(/\s+/g, ' ').trim() || shown(n);
       }
+      // The words of the markers attached to it, each on its own line; none is no text.
+      if (vtype === 'error' || vtype === 'warning' || vtype === 'info')
+        return (await seenOf(n.snap, n.node).markers(vtype)).words.join('\n');
+      // The name the page's markup gives it.
+      if (vtype === 'identifier') return el.getAttribute('id') || el.getAttribute('name') || '';
       if (vtype === 'name') return el.getAttribute('aria-label') ?? el.getAttribute('name') ?? shown(n);
       if (vtype === 'content') return shown(n) || typed(n) || '';
       // value, and the default value (a field's typed value, else its text). A Button has a value
@@ -289,6 +294,7 @@ function pageAdapter(deps: PageDeps): Adapter<PageNode> {
     },
     value: lexValue,
     holdsReference: hasReference,
+    truth: truthy,
     async it() {
       const n = await deps.it?.();
       return n ? [n] : undefined;
