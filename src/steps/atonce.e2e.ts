@@ -107,6 +107,76 @@ test('lines side by side in code, one of which goes elsewhere: the next says whe
   await pb(\`switch to the 1st Tab, then \${SAVE}\`);
   expect([await count(page), await count(tabby), await count(alice)]).toEqual([5, 0, 1]);
 });
+
+const MS = 'wait for 300 milliseconds';
+let lines: () => Promise<unknown>;
+flow('Lines', async () => void (await lines()));
+const TABS = /could be in the (1st|2nd) Tab or the (1st|2nd) Tab/;
+const BROWSERS = /could be in the ("Alice"|1st) Browser or the ("Alice"|1st) Browser/;
+/** What stands round lines side by side. */
+const ROUND: [string, () => Promise<unknown>][] = [
+  ['a step', () => step('s', () => lines())],
+  ['a step in a step', () => step('s', () => step('t', () => lines()))],
+  ['a flow', () => pb('run "Lines"')],
+  ['a colon', () => pb('in the 1st Browser:', () => lines())],
+  ['a loop', () => pb('2 times:', () => lines())],
+];
+for (const [round, run] of ROUND)
+  test(\`such lines in \${round} leave it open for the line after it, whichever ends first\`, async ({ page }) => {
+    for (const [goes, stays, places] of [
+      ['switch to the 2nd Tab', MS, TABS],
+      [\`\${MS}, then switch to the 2nd Tab\`, 'log "here"', TABS],
+      ...(round === 'a colon' ? [] : [
+        ['switch to the "Alice" Browser', MS, BROWSERS],
+        [\`\${MS}, then switch to the "Alice" Browser\`, 'log "here"', BROWSERS],
+      ] as const),
+    ] as const) {
+      lines = () => Promise.all([pb(goes), pb(stays)]);
+      await run();
+      await expect(pb(SAVE)).rejects.toThrow(places);
+      await pb('switch to the 1st Browser, then switch to the 1st Tab');
+    }
+    await pb(SAVE);
+    expect([await count(page), await count(tabby), await count(alice)]).toEqual([1, 0, 0]);
+  });
+
+test('a place that has closed is none the next line could be in', async ({ page }) => {
+  for (const [open, close] of [
+    ['open a new Tab', 'close the Tab'],
+    ['open a new Browser as "Bob"', 'close the "Bob" Browser'],
+    ['switch to the "Orders" App', 'close the "Orders" App'],
+  ]) {
+    await Promise.all([
+      step('look', async () => { await pb(open); await pb(close); }),
+      step('pay', () => pb(SAVE)),
+    ]);
+    await pb(SAVE);
+    // Nor is the test in the browser that a colon led to, once what was opened there is closed.
+    if (!open.startsWith('switch'))
+      await pb('in the "Alice" Browser:', async () => { await pb(open); await pb(close); });
+    await pb(SAVE);
+  }
+  // Closed after both lines have ended, by a line that says which.
+  await Promise.all([pb('switch to the "Alice" Browser'), pb(MS)]);
+  await pb(\`close the "Alice" Browser, then \${SAVE}\`);
+  await Promise.all([pb('switch to the 2nd Tab'), pb(MS)]);
+  await pb(\`close the 2nd Tab, then \${SAVE}\`);
+  expect(await count(page)).toBe(11);
+});
+
+test('where nothing says which browser it is, an address opens no other one', async ({ page }) => {
+  await Promise.all([pb('switch to the "Alice" Browser'), pb(MS)]);
+  await expect(pb(\`navigate to "\${url('Other')}"\`)).rejects.toThrow(BROWSERS);
+  expect(page.context().browser()!.contexts()).toHaveLength(2);
+});
+
+test('one that is given a page and goes on elsewhere is asked about, whichever ends first', async ({ page }) => {
+  for (const [ms, other] of [['500 milliseconds', 'log "here"'], ['1 millisecond', 'wait for 1 second']]) {
+    await Promise.all([pb(\`wait for \${ms}, then switch to the "Alice" Browser\`, { page }), pb(other)]);
+    await expect(pb(SAVE)).rejects.toThrow(/this line could be in/);
+    await pb('switch to the 1st Browser');
+  }
+});
 `;
 
 test('steps that run at once keep the browser, the tab and the app they are in', async (t) => {
@@ -118,7 +188,7 @@ test('steps that run at once keep the browser, the tab and the app they are in',
   // The app is a recorded window (a tree of UI Automation), so this runs on every machine.
   const window = join(REPO, 'src', 'driver-windows', 'fixtures', 'orders.uia.json');
   const s = await runTests(dir, {}, { ...process.env, PLAYBLOCKS_UIA_FIXTURE: window });
-  assert.deepEqual([s.passed, s.failed, s.flaky], [16, 0, 0], JSON.stringify(s.failures, null, 1));
+  assert.deepEqual([s.passed, s.failed, s.flaky], [24, 0, 0], JSON.stringify(s.failures, null, 1));
 });
 
 const LEFT = `import { pb, test } from 'playblocks';

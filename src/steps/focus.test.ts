@@ -13,6 +13,7 @@ import {
   focusHere,
   focusLeft,
   goTo,
+  inPage,
   ownStrand,
   tabIn,
   unsureSaid,
@@ -22,7 +23,10 @@ import {
 } from './focus.ts';
 import type { Session } from './session.ts';
 
-const tab = () => ({ isClosed: () => false }) as unknown as Page;
+const tab = () => {
+  let open = true;
+  return { isClosed: () => !open, close: () => void (open = false) } as unknown as Page & { close(): void };
+};
 const browser = (name: string): Session => {
   const [one, two] = [tab(), tab()];
   return { key: name, name, pages: [one, two], first: one } as unknown as Session;
@@ -141,7 +145,7 @@ test('a page given that closes leaves the steps nowhere, until their own words l
   const close = async () => void (open = false);
   const page = { isClosed: () => !open } as unknown as Page;
   alice.pages.push(page);
-  const place = { ...withTab(withBrowser(focusHere(ti), alice), alice, page), given: page };
+  const place = inPage(focusHere(ti), alice, page);
   await ownStrand(
     ti,
     async () => {
@@ -232,6 +236,210 @@ test('where one of the lines that run at once goes elsewhere, the others are ask
   await Promise.all([ownStrand(ti, () => goTo(ti, inBob())), line(undefined, 2)]);
   assert.equal(at(ti), '?');
   assert.equal(await line(bob), 'Bob 2');
+});
+
+test('what lines side by side in a step leave open is open for the steps around it, whichever ends first', async () => {
+  const deep: [string, (ti: TestInfo, fn: () => Promise<unknown>) => Promise<unknown>][] = [
+    ['nothing', (_, fn) => fn()],
+    ['a step', (ti, fn) => ownStrand(ti, fn)],
+    ['a step in a step', (ti, fn) => ownStrand(ti, () => ownStrand(ti, fn))],
+  ];
+  for (const [round, inside] of deep)
+    for (const [goes, stays] of [
+      [1, 4],
+      [4, 1],
+    ]) {
+      const said = `${round}, ${goes < stays ? 'the one that goes' : 'the other'} first`;
+      const { ti, own, alice, orders, line } = begin();
+      const second = async () => {
+        await wait(goes);
+        goTo(ti, withTab(focusHere(ti), own, own.pages[1]));
+      };
+      for (const to of [alice, orders]) {
+        await inside(ti, () => Promise.all([line(to, goes), line(undefined, stays)]));
+        assert.equal(at(ti), '?', said);
+        const why = unsureSaid(focusHere(ti), [own, alice])!.message;
+        assert.match(why, new RegExp(`"${to.name}" (Browser|App)`), said);
+        assert.match(why, /the "Own" Browser/, said);
+        await line(own);
+      }
+      await inside(ti, () => Promise.all([ownStrand(ti, second), line(undefined, stays)]));
+      assert.equal(at(ti), 'Own ?', said);
+      // A step that says where settles it, and one in it does.
+      await inside(ti, () => ownStrand(ti, () => goTo(ti, withTab(focusHere(ti), own, own.pages[0]))));
+      assert.equal(at(ti), 'Own', said);
+    }
+});
+
+test('what is left open in another place is open there, and nowhere else', async () => {
+  const { ti, alice, line } = begin();
+  await ownStrand(ti, async () => {
+    beginAt(ti, withBrowser(focusHere(ti), alice)); // led there, as by `in the "Alice" Browser:`
+    await Promise.all([
+      ownStrand(ti, () => goTo(ti, withTab(focusHere(ti), alice, alice.pages[1]))),
+      line(undefined, 2),
+    ]);
+    assert.equal(at(ti), 'Alice ?');
+  });
+  assert.equal(at(ti), 'Own');
+  assert.equal(await line(alice), 'Alice ?');
+});
+
+test('a place that closes is none the next line could be in, whenever it closes', async () => {
+  const { ti, own, alice, orders, line } = begin();
+  const bob = browser('Bob');
+  const shut = (s: Session | App) => ownStrand(ti, () => void (s.closed = true));
+  const third = tab();
+  const shutTab = () => {
+    third.close();
+    own.pages.splice(2);
+  };
+  // Opened and closed by one of two steps at once.
+  await Promise.all([
+    ownStrand(ti, async () => {
+      own.pages.push(third);
+      await ownStrand(ti, () => goTo(ti, withTab(focusHere(ti), own, third)));
+      shutTab();
+      await line(bob);
+      await shut(bob);
+    }),
+    ownStrand(ti, () => line(undefined, 5)),
+  ]);
+  assert.equal(at(ti), 'Own');
+  // Closed after both have ended.
+  await Promise.all([line(alice), line(undefined, 2)]);
+  assert.equal(at(ti), '?');
+  await shut(alice);
+  assert.equal(at(ti), 'Own');
+  await Promise.all([line(orders), line(undefined, 2)]);
+  await shut(orders);
+  assert.equal(at(ti), 'Own');
+});
+
+test('what one of two went to before it shows once the place both went to closes', async () => {
+  const { ti, own, alice, orders, line } = begin();
+  const bob = browser('Bob');
+  await Promise.all([line(alice), line(undefined, 2)]);
+  assert.equal(await line(bob), 'Bob');
+  bob.closed = true;
+  assert.equal(at(ti), '?');
+  await line(own);
+  const carol = browser('Carol');
+  await Promise.all([ownStrand(ti, () => line(carol).then(() => line(orders))), line(orders, 2)]);
+  // Both are in the app: only which browser is behind it cannot be told.
+  assert.equal(appOfFocus(focusHere(ti)), orders);
+  assert.match(
+    unsureSaid(focusHere(ti), [own, alice, carol])!.message,
+    /in the "Own" Browser or the "Carol" Browser|in the "Carol" Browser or the "Own" Browser/,
+  );
+});
+
+test('steps led elsewhere that open a browser there and close it leave the others where they were', async () => {
+  const { ti, alice, line } = begin();
+  const bob = browser('Bob');
+  await ownStrand(ti, async () => {
+    beginAt(ti, withBrowser(focusHere(ti), alice));
+    await line(bob);
+    bob.closed = true;
+    assert.equal(at(ti), 'Alice');
+  });
+  assert.equal(at(ti), 'Own');
+});
+
+test('a browser nobody went to is in its first tab, once that closes in its last', () => {
+  const { ti, alice } = begin();
+  const [one, two] = alice.pages;
+  assert.equal(tabIn(focusHere(ti), alice), one);
+  (one as ReturnType<typeof tab>).close();
+  alice.pages = [two];
+  assert.equal(tabIn(focusHere(ti), alice), two);
+});
+
+test('one given its place that goes elsewhere is asked about, whichever ends first; one that comes back is not', async () => {
+  for (const [goes, stays] of [
+    [1, 6],
+    [6, 1],
+  ]) {
+    const { ti, own, alice, line } = begin();
+    const bob = browser('Bob');
+    const given = (fn: () => Promise<unknown>) =>
+      ownStrand(ti, fn, { at: inPage(focusHere(ti), own, own.pages[1]) });
+    await Promise.all([given(() => line(alice, goes)), line(undefined, stays)]);
+    assert.equal(at(ti), '?');
+    await line(own);
+    // Two that are given theirs, and both go on elsewhere.
+    await Promise.all([given(() => line(alice, goes)), given(() => line(bob, stays))]);
+    assert.equal(at(ti), '?');
+    await line(own);
+    const back = async () => {
+      await line(bob, goes);
+      bob.closed = true;
+    };
+    await Promise.all([given(back), line(alice, stays)]);
+    assert.equal(at(ti), 'Alice');
+  }
+});
+
+test('where the page one of two was given closes, the next line could be nowhere, and is asked', async () => {
+  const { ti, own, alice, line } = begin();
+  const page = tab();
+  alice.pages.push(page);
+  await ownStrand(
+    ti,
+    async () => {
+      await Promise.all([line(own), line(undefined, 2)]);
+      page.close();
+      assert.equal(at(ti), '?');
+      assert.match(
+        unsureSaid(focusHere(ti), [own, alice])!.message,
+        /the "Own" Browser or the page it was given, which is closed/,
+      );
+    },
+    { at: inPage(focusHere(ti), alice, page) },
+  );
+  // Those around it were in the browser that the other went to.
+  assert.equal(at(ti), 'Own');
+});
+
+test('a page given is theirs until a step led to another tab of its browser goes on from there', async () => {
+  const { ti, alice } = begin();
+  const page = tab();
+  alice.pages.push(page);
+  /** Steps led to her first tab that go to one of hers, or stay. */
+  const led = (to?: Page) =>
+    ownStrand(ti, () => {
+      beginAt(ti, withTab(withBrowser(focusHere(ti), alice), alice, alice.pages[0]));
+      if (to) goTo(ti, withTab(focusHere(ti), alice, to));
+    });
+  for (const [to, then] of [
+    [undefined, '?'],
+    [alice.pages[0], '?'],
+    [alice.pages[1], 'Alice 2'],
+  ] as const)
+    await ownStrand(
+      ti,
+      async () => {
+        await led(to);
+        assert.equal(at(ti), to === alice.pages[1] ? 'Alice 2' : 'Alice 3');
+        page.isClosed = () => true;
+        assert.equal(at(ti), then);
+        page.isClosed = () => false;
+      },
+      { at: inPage(focusHere(ti), alice, page) },
+    );
+});
+
+test('a page given that a step in the steps closes leaves them where they were before', async () => {
+  const { ti, alice } = begin();
+  const page = tab();
+  alice.pages.push(page);
+  await ownStrand(ti, async () => {
+    beginAt(ti, inPage(focusHere(ti), alice, page));
+    await ownStrand(ti, () => closing(ti, async () => page.close()));
+    alice.pages.pop();
+    assert.equal(at(ti), 'Alice');
+  });
+  assert.equal(at(ti), 'Own');
 });
 
 test('functions at once: once one goes elsewhere no line of them guesses', async () => {

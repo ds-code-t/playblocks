@@ -1376,7 +1376,7 @@ function focusCtx(ctx: RunCtx): void {
   const { browser, tab, unsure } = placeNow(ctx.ti);
   if (at === ctx.focus && browser === ctx.session) return;
   ctx.focus = at;
-  if ((!browser && !at.either && !unsure) || (browser === ctx.session && tab === ctx.page)) return;
+  if ((!browser && !unsure) || (browser === ctx.session && tab === ctx.page)) return;
   ctx.session = browser;
   moveTo(ctx, tab!);
 }
@@ -3665,6 +3665,14 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
   return RUN_WORDS.has(a.word) && !a.atEnd ? runInPlace(ctx, here) : here();
 }
 
+/** Which browser or tab it is, in its own words: its name, its place, whose it is. */
+const saysWhich = (a: StepAction): boolean =>
+  a.value !== undefined || !!a.tab || a.index !== undefined || !!a.owner;
+
+/** Closing a browser, or a tab of the one in focus, that it names: wherever the steps are. */
+const closesNamed = (a: StepAction, ctx: RunCtx): boolean =>
+  saysWhich(a) && (a.kind === 'browser' || ((a.kind === 'tab' || a.kind === 'window') && !!ctx.session));
+
 /** Run one phrase on the page, or by the test itself (opening, switching, values). */
 async function onPage(a: StepAction, ctx: RunCtx): Promise<unknown> {
   // `it` where a value stands, and what its value slots name, are read before anything is done.
@@ -3689,6 +3697,8 @@ async function onPage(a: StepAction, ctx: RunCtx): Promise<unknown> {
   // A step that says where to go opens a browser when none is open:
   // it knows the destination. Any other step with no browser fails with a clear error.
   if (!ctx.page && (a.word === 'navigate to' || a.word === 'log in')) {
+    // One is open where nothing says which it is in, or the page it was given is closed.
+    if (placeNow(ctx.ti).unsure) throw noBrowser(ctx);
     const app = focusedApp(ctx.ti);
     await openBrowser(ctx.ti, { step: data.scope.name, by: currentActor(ctx.ti, ctx.caller) });
     if (app) switchApp(ctx.ti, app);
@@ -3718,13 +3728,13 @@ async function onPage(a: StepAction, ctx: RunCtx): Promise<unknown> {
   if (
     !ctx.page &&
     // Opening, switching, going to a browser or to a tab of the one in focus, a plain wait, a wait on a
-    // step's status, a value check and closing an app need no page.
+    // step's status, a value check and closing an app, or a browser or a tab it names, need no page.
     !['open', 'switch to'].includes(a.word) &&
     !(a.word === 'in' && (a.kind === 'browser' || (inTab(a) && ctx.session))) &&
     !(a.word === 'wait for' && a.ms !== undefined && !a.target) &&
     !(a.word === 'wait for' && a.stepState) &&
     !(isCheck(a) && a.expect === 'compare') &&
-    !(a.word === 'close' && a.kind === 'app')
+    !(a.word === 'close' && (a.kind === 'app' || closesNamed(a, ctx)))
   )
     throw noBrowser(ctx);
   const { mode } = ctx;
@@ -3828,8 +3838,7 @@ async function onPage(a: StepAction, ctx: RunCtx): Promise<unknown> {
     case 'close':
     case 'dismiss': {
       if (a.kind === 'browser') {
-        const named = a.value !== undefined || a.tab || a.index !== undefined || a.owner;
-        const s = named ? await findBrowser(ctx.ti, browserPick(a, ctx)) : undefined;
+        const s = saysWhich(a) ? await findBrowser(ctx.ti, browserPick(a, ctx)) : undefined;
         await closing(ctx.ti, () => closeBrowser(ctx.ti, s));
         ctx.session = undefined;
         focusCtx(ctx);
@@ -3845,13 +3854,12 @@ async function onPage(a: StepAction, ctx: RunCtx): Promise<unknown> {
         leaveApp(ctx);
         return;
       }
-      const named = a.value !== undefined || a.tab || a.index !== undefined;
-      const shut = named ? await tabOf(a, ctx) : ctx.page;
+      const shut = saysWhich(a) ? await tabOf(a, ctx) : ctx.page;
       await closing(ctx.ti, () => shut.close());
       if (s) {
-        const tab = currentTab(ctx.ti, s);
-        if (ctx.page !== tab) moveTo(ctx, tab);
-        await tab.bringToFront().catch(() => {});
+        const tab = tabIn(focusHere(ctx.ti), s);
+        if (ctx.page !== tab) moveTo(ctx, tab!);
+        await tab?.bringToFront().catch(() => {});
       }
       return;
     }

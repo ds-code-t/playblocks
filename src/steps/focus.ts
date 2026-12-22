@@ -5,8 +5,10 @@
 //
 // Once it ends, the steps around it are where its words led it; where they led nowhere, they are where they
 // were. A run in the background never moves them. Where lines written side by side in code run at once and
-// one goes elsewhere (`switch to`), nothing says which of them the next line follows: it is asked to say
-// where it is, and never guesses. A step of their own (`step`, a flow) keeps the lines that go together.
+// one goes elsewhere (`switch to`), nothing says which of them the next line follows: each place it may be is
+// kept, by the steps around those too, and it is asked to say where it is, and never guesses. Which places
+// those are is told when a line asks: what has closed by then leads to what was before it, and where all of
+// them lead to one, that is where it is. A step of their own (`step`, a flow) keeps the lines that go together.
 import { AsyncLocalStorage } from 'node:async_hooks';
 import type { Page, TestInfo } from '@playwright/test';
 import { PbError } from '../registry/index.ts';
@@ -14,26 +16,30 @@ import type { App } from './apps.ts';
 import { nth } from './naming.ts';
 import type { Session } from './session.ts';
 
-/** Where steps are, as a value: a step that goes elsewhere makes a new one, so the same value is the same place. */
-export interface Focus {
-  /** The browsers gone to, the latest last; one that closes leaves the one before it in focus. */
+/** One place the steps may be: what they went to. What closes leaves the one gone to before it. */
+interface Place {
+  /** The browsers gone to, the latest last. */
   readonly browsers: readonly Session[];
-  /** The tabs gone to in each browser, the latest last. */
-  readonly tabs: ReadonlyMap<Session, readonly Page[]>;
   /** The apps gone to, the latest last. */
   readonly apps: readonly App[];
   /** The latest app is in focus, over the browser. */
   readonly inApp: boolean;
-  /** What cannot be told, beside or after lines that ran at once: the places it may be. */
-  readonly either?: {
-    readonly front?: readonly Focus[];
-    readonly tabs: ReadonlyMap<Session, readonly Page[]>;
-  };
   /** The page a call was given. Closed, it leaves the steps nowhere, until their own words lead elsewhere. */
-  readonly given?: Page;
+  readonly given?: { readonly page: Page; readonly of: Session };
 }
 
-const NOWHERE: Focus = { browsers: [], tabs: new Map(), apps: [], inApp: false };
+/** The tabs gone to in a browser, the latest last. */
+type Gone = readonly Page[];
+
+/** Where steps are, as a value: a step that goes elsewhere makes a new one, so the same value is the same place. */
+export interface Focus {
+  /** One; several only beside or after lines that ran at once, where nothing says which. */
+  readonly places: readonly Place[];
+  /** The tabs gone to in each browser, in the same way: several where nothing says which of its tabs it is. */
+  readonly tabs: ReadonlyMap<Session, readonly Gone[]>;
+}
+
+const NOWHERE: Focus = { places: [{ browsers: [], apps: [], inApp: false }], tabs: new Map() };
 
 /** Steps that run one after the other. */
 interface Strand {
@@ -47,6 +53,8 @@ interface Strand {
   within: Set<Strand>;
   /** Of these, those that were not given their place: they lead the steps around them. */
   running: Set<Strand>;
+  /** Another of the strand around it leads those steps, or led them, while it runs. */
+  beside?: boolean;
   /** Where the strands in it that ran at once ended. */
   ends?: Focus[];
 }
@@ -73,56 +81,96 @@ function here(info: TestInfo | undefined): Strand {
   return s;
 }
 
-const inFront = (f: Focus): Session | App | undefined => (f.inApp ? f.apps.at(-1) : f.browsers.at(-1));
-/** The tab of a browser gone to last; none of one that was not gone to. */
-const tabOf = (f: Focus, s: Session): Page | undefined =>
-  f.tabs.get(s)?.at(-1) ?? (f.browsers.includes(s) ? s.first : undefined);
+const openTab = (p: Page): boolean => !p.isClosed();
+const open = (x: { closed?: true }): boolean => !x.closed;
+
+/** What is in front in one place: the page it was given, where that is closed; nothing where it went to none. */
+type Front = App | Session | Page;
+const isPage = (x: Front): x is Page => 'isClosed' in x;
+const isBrowser = (x: Front): x is Session => 'pages' in x;
+const browserAt = (p: Place): Session | undefined => p.browsers.findLast(open);
+const appAt = (p: Place): App | undefined => (p.inApp ? p.apps.findLast(open) : undefined);
+const closedPage = ({ given }: Place): Page | undefined => (given?.page.isClosed() ? given.page : undefined);
+const frontAt = (p: Place): Front | undefined => closedPage(p) ?? appAt(p) ?? browserAt(p);
+
+/** What the places lead to: one, where it can be told. */
+const each = <T>(f: Focus, at: (p: Place) => T | undefined): T[] => [
+  ...new Set(f.places.flatMap((p) => at(p) ?? [])),
+];
+
+/** The tabs gone to in a browser; none in one that was not gone to. */
+const goneIn = (f: Focus, s: Session): readonly Gone[] =>
+  f.tabs.get(s) ?? (f.places.some((p) => p.browsers.includes(s)) ? [[s.first]] : []);
+/** The tab they lead to: the latest that is open, else the browser's last. */
+const tabAt = (gone: Gone, s: Session): Page =>
+  gone.findLast(openTab) ?? s.pages.at(-1) ?? gone.at(-1) ?? s.first;
+/** The tabs of a browser it may be in: one, where it can be told. */
+const tabsIn = (f: Focus, s: Session): Page[] => {
+  const gone = goneIn(f, s);
+  return [...new Set((gone.length ? gone : [[s.first]]).map((g) => tabAt(g, s)))];
+};
+
+const sameList = <T>(a: readonly T[], b: readonly T[]): boolean =>
+  a.length === b.length && a.every((x, i) => x === b[i]);
+/** The same now, and whatever closes. */
+const samePlace = (a: Place, b: Place): boolean =>
+  a.inApp === b.inApp &&
+  a.given?.page === b.given?.page &&
+  sameList(a.browsers, b.browsers) &&
+  sameList(a.apps, b.apps);
+const once = <T>(all: readonly T[], same: (a: T, b: T) => boolean): T[] =>
+  all.filter((x, i) => all.findIndex((y) => same(x, y)) === i);
 
 /** What a strand's own words changed, laid on where the steps around it are. */
 function after(base: Focus, from: Focus, now: Focus): Focus {
   if (now === from) return base;
+  if (base === from) return now;
+  // Its steps began elsewhere than the steps around it are: what is still as it was there is no move of theirs.
   const tabs = new Map(base.tabs);
-  const unsure = new Map(base.either?.tabs);
-  for (const [s, gone] of now.tabs)
-    if (gone.at(-1) !== tabOf(from, s) || from.either?.tabs.has(s) !== now.either?.tabs.has(s)) {
-      tabs.set(s, gone);
-      if (!now.either?.tabs.has(s)) unsure.delete(s);
-    }
-  // Gone to another browser, no app is over it unless one was gone to there; gone to an app alone, it is
-  // over the browser the steps around are in.
-  const settled = !!from.either?.front && !now.either?.front;
-  const browser = settled || now.browsers.at(-1) !== from.browsers.at(-1);
-  const front = browser || now.inApp !== from.inApp || now.apps.at(-1) !== from.apps.at(-1) ? now : base;
-  const { browsers } = browser ? now : base;
-  const either = { front: front.either?.front, tabs: unsure };
+  const left = new Set<Session>();
+  for (const [s, gone] of now.tabs) {
+    if (gone === from.tabs.get(s)) continue;
+    const was = tabsIn(from, s);
+    const moved = was.length > 1 ? gone : gone.filter((g) => tabAt(g, s) !== was[0]);
+    if (!moved.length) continue;
+    const stay = goneIn(base, s);
+    const all = moved.length === gone.length;
+    tabs.set(s, all ? moved : once([...(stay.length ? stay : gone), ...moved], sameList));
+    if (all) left.add(s);
+  }
   // What the steps around were given they still have, where nothing here left it.
-  const { given } = base;
-  const kept = !!given && !front.inApp && tabs.get(browsers.at(-1)!)?.at(-1) === given;
-  return {
-    browsers,
-    apps: front.apps,
-    inApp: front.inApp,
-    tabs,
-    ...(either.front || unsure.size ? { either } : {}),
-    ...(kept ? { given } : {}),
-  };
+  const around = base.places.map((p) => (p.given && left.has(p.given.of) ? { ...p, given: undefined } : p));
+  const [browser, ...others] = each(from, browserAt);
+  const [app] = each(from, appAt);
+  const places = now.places.flatMap((p) => {
+    const elsewhere = appAt(p) !== app;
+    // Gone to another browser, no app is over it unless one was gone to there; gone to an app alone, it is
+    // over the browser the steps around are in.
+    if (browserAt(p) && (others.length ? elsewhere : browserAt(p) !== browser)) return p;
+    if (!elsewhere) return around;
+    const { apps, inApp } = p;
+    return around.map((b) => ({ ...b, apps, inApp, given: inApp ? undefined : b.given }));
+  });
+  const end = once(places, samePlace);
+  return sameList(end, base.places) && sameList([...tabs.values()], [...base.tabs.values()])
+    ? base
+    : { places: end, tabs };
 }
 
-/** One place of several it may be: what all of them say, and no guess for the rest. */
+/** Every place it may be, each once; what has closed is left out, for nothing leads back there. */
 function joined(ends: readonly Focus[]): Focus {
   const [one, ...more] = ends;
   if (more.every((f) => f === one)) return one;
-  const tabs = new Map<Session, readonly Page[]>();
-  const unsure = new Map<Session, readonly Page[]>();
+  const places = ends.flatMap((f) =>
+    f.places.map((p) => ({ ...p, browsers: p.browsers.filter(open), apps: p.apps.filter(open) })),
+  );
+  const tabs = new Map<Session, readonly Gone[]>();
   for (const s of new Set(ends.flatMap((f) => [...f.tabs.keys()]))) {
-    const all = [...new Set(ends.flatMap((f) => tabOf(f, s) ?? []))];
-    const split = all.length > 1 || ends.some((f) => f.either?.tabs.has(s));
-    if (split) unsure.set(s, all);
-    tabs.set(s, ends.findLast((f) => f.tabs.has(s))!.tabs.get(s)!);
+    if (s.closed) continue;
+    const gone = ends.flatMap((f) => goneIn(f, s).map((g) => g.filter(openTab)));
+    tabs.set(s, once(gone, sameList));
   }
-  const split = ends.some((f) => f.either?.front || inFront(f) !== inFront(one));
-  const either = { ...(split ? { front: ends.flatMap((f) => f.either?.front ?? f) } : {}), tabs: unsure };
-  return { ...one, tabs, either: split || unsure.size ? either : undefined };
+  return { places: once(places, samePlace), tabs };
 }
 
 /** Where the steps of a strand are now. */
@@ -132,6 +180,20 @@ function nowIn(s: Strand): Focus {
   s.now = joined(s.ends);
   s.ends = undefined;
   return s.now;
+}
+
+/** Other steps lead, or led, the ones around these while they run. */
+const besides = (around: Strand): void => {
+  for (const s of around.within) s.beside = true;
+};
+
+/** A strand led the steps around it somewhere: there or, where others led them beside it, to one more place they may be. */
+function lead(around: Strand, me: Strand, end: Focus): void {
+  besides(around);
+  if (around.running.size) around.ends ??= [];
+  else if (me.beside) around.ends = [nowIn(around)];
+  if (around.ends) around.ends = [joined([...around.ends, end])];
+  else around.now = end;
 }
 
 /**
@@ -146,25 +208,20 @@ export async function ownStrand<T>(
   const around = here(info);
   const since = nowIn(around);
   const me = begun(around.of, at ?? since, around);
-  const beside = !at && !background;
-  if (!background) around.within.add(me);
-  if (beside) {
-    if (around.running.size) around.ends ??= [];
+  me.beside = around.running.size > 0;
+  if (!at && !background) {
+    besides(around);
     around.running.add(me);
   }
+  if (!background) around.within.add(me);
   try {
     return await strand.run(me, fn);
   } finally {
     around.within.delete(me);
     around.running.delete(me);
-    const now = nowIn(me);
+    const end = after(since, me.from, nowIn(me));
     // One given its place has no part in where the steps around it are, unless it went on from there.
-    if (beside || (at && now !== me.from)) {
-      if (around.running.size) around.ends ??= [];
-      const end = after(since, me.from, now);
-      if (!around.ends) around.now = end;
-      else if (!around.ends.includes(end)) around.ends.push(end);
-    }
+    if (!background && !(at && end === since)) lead(around, me, end);
   }
 }
 
@@ -189,56 +246,79 @@ export function goTo(info: TestInfo | undefined, at: Focus): void {
 }
 
 /** No browser is in focus and none stands in for it: that cannot be told, or the page given is closed. */
-export const isNowhere = (f: Focus): boolean => !!f.either?.front || !!f.given?.isClosed();
+export const isNowhere = (f: Focus): boolean =>
+  f.places.some(closedPage) || each(f, frontAt).length > 1 || each(f, browserAt).length > 1;
 
 /** The browser in focus, open or the one before it; none where the steps are nowhere. */
 export const browserOf = (f: Focus): Session | undefined =>
-  isNowhere(f) ? undefined : f.browsers.findLast((s) => !s.closed);
+  isNowhere(f) ? undefined : each(f, browserAt)[0];
 
 /** The app in focus; one that closes leaves the app before it in focus, else the browser. */
 export const appOfFocus = (f: Focus): App | undefined =>
-  f.inApp && !f.either?.front ? f.apps.findLast((a) => !a.closed) : undefined;
+  each(f, frontAt).length > 1 ? undefined : each(f, appAt)[0];
 
 /** The tab of a browser the steps are in: the latest gone to that is open, else its last; none where that cannot be told. */
 export function tabIn(f: Focus, s: Session): Page | undefined {
-  if (f.either?.tabs.has(s)) return undefined;
-  const gone = f.tabs.get(s) ?? [s.first];
-  return gone.findLast((p) => !p.isClosed()) ?? s.pages.at(-1) ?? gone.at(-1);
+  const [tab, ...others] = tabsIn(f, s);
+  return others.length ? undefined : tab;
 }
 
-/** The same with a browser in focus, and no app over it. */
-export const withBrowser = (f: Focus, s: Session): Focus => ({
+/** The same with a browser in focus, and no app over it, unless it comes in `under` the one there is. */
+export const withBrowser = (f: Focus, s: Session, { under = false } = {}): Focus => ({
   ...f,
-  browsers: [...f.browsers.filter((b) => b !== s && !b.closed), s],
-  inApp: false,
-  either: f.either?.tabs.size ? { tabs: f.either.tabs } : undefined,
-  given: undefined,
+  places: once(
+    f.places.map(({ browsers, apps, inApp }) => ({
+      browsers: [...browsers.filter((b) => b !== s && open(b)), s],
+      apps,
+      inApp: under && inApp,
+    })),
+    samePlace,
+  ),
 });
 
 /** The same with an app in focus. */
 export const withApp = (f: Focus, app: App): Focus => ({
   ...f,
-  apps: [...f.apps.filter((a) => a !== app && !a.closed), app],
-  inApp: true,
-  either: f.either?.tabs.size ? { tabs: f.either.tabs } : undefined,
-  given: undefined,
+  places: once(
+    f.places.map(({ browsers, apps }) => ({
+      browsers,
+      apps: [...apps.filter((a) => a !== app && open(a)), app],
+      inApp: true,
+    })),
+    samePlace,
+  ),
+});
+
+const letGo = (f: Focus, page = (_: Page) => true): Focus => ({
+  ...f,
+  places: once(
+    f.places.map((p) => (p.given && page(p.given.page) ? { ...p, given: undefined } : p)),
+    samePlace,
+  ),
 });
 
 /** The same with a tab in front of its browser. */
 export function withTab(f: Focus, s: Session, tab: Page): Focus {
-  const unsure = new Map(f.either?.tabs);
-  unsure.delete(s);
-  const either = f.either?.front || unsure.size ? { ...f.either, tabs: unsure } : undefined;
-  const gone = (f.tabs.get(s) ?? [s.first]).filter((p) => p !== tab && !p.isClosed());
-  return { ...f, tabs: new Map(f.tabs).set(s, [...gone, tab]), either, given: undefined };
+  const before = f.tabs.get(s) ?? [[s.first]];
+  const gone = before.map((g) => [...g.filter((p) => p !== tab && openTab(p)), tab]);
+  return { ...letGo(f), tabs: new Map(f.tabs).set(s, once(gone, sameList)) };
+}
+
+/** A page that is given: its browser and its tab alone, and no app over them. */
+export function inPage(f: Focus, s: Session, page: Page): Focus {
+  const at = withTab(withBrowser(f, s), s, page);
+  return { ...at, places: at.places.map((p) => ({ ...p, given: { page, of: s } })) };
 }
 
 /** Steps close a page by their own words: where it is the one they were given, they go on where they were before. */
 export async function closing<T>(info: TestInfo | undefined, close: () => Promise<T>): Promise<T> {
-  const { given } = focusHere(info);
-  const open = given && !given.isClosed();
+  const given = focusHere(info).places.flatMap((p) => (closedPage(p) ? [] : (p.given?.page ?? [])));
   const r = await close();
-  if (open && given.isClosed()) goTo(info, { ...focusHere(info), given: undefined });
+  if (given.some((p) => p.isClosed()))
+    goTo(
+      info,
+      letGo(focusHere(info), (p) => p.isClosed() && given.includes(p)),
+    );
   return r;
 }
 
@@ -250,26 +330,25 @@ export const givenClosed = (): PbError =>
   });
 
 /**
- * Why steps have no browser, or no tab of one, to act in: the page they were given is closed, or of lines
- * that run at once, one went elsewhere. Undefined where they have. `all` is the browsers that are open, in
- * the order they opened.
+ * Why steps have no browser, or no tab of the one that is said, to act in: the page they were given is closed,
+ * or of lines that run at once, one went elsewhere. Undefined where they have. `all` is the browsers that are
+ * open, in the order they opened.
  */
 export function unsureSaid(f: Focus, all: readonly Session[], s = browserOf(f)): PbError | undefined {
-  if (f.given?.isClosed()) return givenClosed();
-  const tabs = s && f.either?.tabs.get(s);
-  const places = f.either?.front
-    ? f.either.front.flatMap((x) => {
-        const app = appOfFocus(x);
-        const b = browserOf(x);
-        if (app) return app.desktop ? 'the Root Context' : `the "${app.name}" App`;
-        return b ? (b.name ? `the "${b.name}" Browser` : `the ${nth(all.indexOf(b) + 1)} Browser`) : [];
-      })
-    : tabs?.map((p) => `the ${nth(s!.pages.indexOf(p) + 1)} Tab`);
-  if (!places) return undefined;
-  const each = [...new Set(places)];
+  const fronts = each(f, frontAt);
+  if (!s && fronts.length && fronts.every(isPage)) return givenClosed();
+  const said = (x: Front): string => {
+    if (isPage(x)) return 'the page it was given, which is closed';
+    if (isBrowser(x)) return x.name ? `the "${x.name}" Browser` : `the ${nth(all.indexOf(x) + 1)} Browser`;
+    return x.desktop ? 'the Root Context' : `the "${x.name}" App`;
+  };
+  const places = s
+    ? tabsIn(f, s).map((p) => `the ${nth(s.pages.indexOf(p) + 1)} Tab`)
+    : (fronts.length > 1 ? fronts : each(f, browserAt)).map(said);
+  if (places.length < 2) return undefined;
   return new PbError(
     'E_AMBIGUOUS',
-    `of lines that run at once, one went elsewhere: this line could be in ${each.join(' or ')}`,
+    `of lines that run at once, one went elsewhere: this line could be in ${[...new Set(places)].join(' or ')}`,
     {
       possibleCause:
         "this may be because lines written side by side in the code are not in a step of their own (step('…', async () => { … }) keeps those that go together); or this line can say where it is (in the 1st Browser, …)",

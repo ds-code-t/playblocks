@@ -31,6 +31,7 @@ import {
   focusHere,
   focusLeft,
   goTo,
+  inPage,
   isNowhere,
   tabIn,
   unsureSaid,
@@ -328,7 +329,7 @@ export function tabsHere(info: TestInfo | undefined): (Page | undefined)[] {
 /** A page as the place where steps begin that are given it: its browser and its tab alone, and no app over them. */
 export function pagePlace(info: TestInfo | undefined, page: Page): Focus {
   const s = sessionWith(info, page);
-  return { ...withTab(withBrowser(focusHere(info), s), s, page), given: page };
+  return inPage(focusHere(info), s, page);
 }
 
 /** The steps here go to a tab of a browser: it is in front of the others. */
@@ -349,7 +350,7 @@ export function registerTestSession(info: TestInfo | undefined, page: Page, brow
   st.opened ||= 1;
   st.browsers = [s, ...st.browsers.filter((b) => b.key !== 'main')];
   if (old) old.closed = true;
-  if (!was || was === old) goTo(info, { ...withBrowser(at, s), inApp: at.inApp });
+  if (!was || was === old) goTo(info, withBrowser(at, s, { under: true }));
 }
 
 /**
