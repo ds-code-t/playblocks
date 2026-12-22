@@ -157,6 +157,48 @@ const PAGES: Record<string, Page> = {
     hold: ['ensure the "Card" Heading is visible', 'click the "Read" Link'],
     refused: ['ensure the "Loading" Heading is visible', 'click the "Buy" Button'],
   },
+  'controls their own style draws': {
+    html: `<style>.own{position:relative;z-index:0}.own::before,.own::after{content:"";position:absolute;inset:0}.own::after{background:#06c}
+        .bar{position:relative;width:200px;height:12px;margin:20px 0}.bar>div{position:absolute;left:40%;width:12px;height:12px}
+        .under::after{z-index:-1}.tint::after{background:none}.tint:hover::after{background:rgba(0,0,0,.3)}.busy::after{background:#fff}</style>
+      <label for="dot">Dot</label> <button class="own" id="dot" style="width:20px;height:20px" ${said('dot')}></button>
+      <label for="wifi">Wifi</label> <button class="own" id="wifi" role="switch" aria-checked="false" style="width:40px;height:20px" onclick="this.setAttribute('aria-checked', 'true')"></button>
+      <label><input type="checkbox" class="own" style="appearance:none;width:18px;height:18px"> Agree</label>
+      <span id="vol">Volume</span><div class="bar"><div class="own" role="slider" tabindex="0" aria-labelledby="vol" aria-valuemin="0" aria-valuemax="100" aria-valuenow="40"
+        onkeydown="const v = Number(this.ariaValueNow) + (/Up|Right/.test(event.key) ? 1 : /Down|Left/.test(event.key) ? -1 : 0); this.ariaValueNow = v; this.style.left = v + '%'"></div></div>
+      <div class="own" draggable="true" role="img" aria-label="Card" style="width:40px;height:40px"></div>
+      <section aria-label="Bin" style="width:200px;height:60px;border:1px solid" ondragover="event.preventDefault()" ondrop="said.textContent = 'dropped'"></section>
+      <button class="own under" ${said('saved')}>Save</button>
+      <button class="own tint" onclick="count.textContent++"><span>Add</span></button> <output id="count">0</output>
+      <button class="own busy">Pay</button>`,
+    hold: [
+      'ensure the "Dot" Button is visible',
+      'click the "Dot" Button, then ensure the "dot" Text is visible',
+      'hover over the "Dot" Button',
+      'click the "Wifi" Switch, then ensure the "Wifi" Switch is checked',
+      'click the "Agree" Checkbox, then ensure the "Agree" Checkbox is checked',
+      'set the "Volume" Slider to "43", then ensure the "Volume" Slider is "43"',
+      'drag the "Card" Image to the "Bin" Section, then ensure the "dropped" Text is visible',
+      'click the "Save" Button, then ensure the "saved" Text is visible',
+      // The mouse is over it at the second click.
+      'click the "Add" Button, then click the "Add" Button, then ensure the "2" Text is visible',
+    ],
+    // A sheet over its words, while it loads say.
+    refused: ['ensure the "Pay" Button is visible', 'click the "Pay" Button'],
+  },
+  'light words on a photo, on a gradient and on a colour their button draws': {
+    html: `<style>.cta{position:relative;z-index:0;color:#fff;background:none;border:0;padding:8px}.cta::before{content:"";position:absolute;inset:0;background:#06c;z-index:-1}</style>
+      <div style="position:relative;height:80px"><img alt="" width="300" height="80" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='80'%3E%3Crect width='300' height='80' fill='navy'/%3E%3C/svg%3E"><h2 style="position:absolute;left:10px;top:10px;margin:0;color:#fff">Sail with us</h2></div>
+      <button style="color:#fff;background:linear-gradient(#06c,#039)" ${said('booked')}>Book</button> <button class="cta" ${said('called')}>Call</button>
+      <p style="color:#fff">Trap</p>`,
+    hold: [
+      'ensure the "Sail with us" Heading is visible',
+      'click the "Book" Button, then ensure the "booked" Text is visible',
+      'click the "Call" Button, then ensure the "called" Text is visible',
+      'ensure the "Trap" Text is not visible',
+    ],
+    refused: ['ensure no "Sail with us" Heading is visible', 'ensure the "Trap" Text is visible'],
+  },
   'a panel over the words of headings wider than it, and a picture under a tint': {
     html: `<h1>Title</h1><h2><a href="#t">Linked</a></h2><h2>Free</h2><div style="position:absolute;left:0;top:0;width:300px;height:125px;background:#cfc">Panel</div>
       <div style="position:relative;width:200px;height:60px"><img alt="Hero" width="200" height="60" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'/%3E"><div style="position:absolute;inset:0;background:rgba(0,0,0,.4)"></div></div>`,
@@ -287,6 +329,15 @@ test('a click on what is seen under something clear says where it would land', a
   await show(page, '<div style="position:relative;width:300px"><h3>Card</h3><a href="#a" style="position:absolute;inset:0"></a></div><button style="pointer-events:none">Next</button>');
   await expect(pb('click the "Card" Heading', quick)).rejects.toThrow(/seen, but a click on it lands on n\\d+ \\(a\\), which lies clear over it/);
   await expect(pb('click the "Next" Button', quick)).rejects.toThrow(/seen, but a click on it goes to .* which holds it: its style lets a click through/);
+});
+test('a click on a button whose own style draws over its words says so, and waits for it to go', async ({ page }) => {
+  await show(page, '<style>.busy{position:relative}.busy::after{content:"";position:absolute;inset:0;background:#fff}</style><button class="busy" onclick="said.textContent = 1">Pay</button>');
+  for (const dismiss of [false, true]) {
+    profile({ reveal: { dismiss } });
+    await expect(pb('click the "Pay" Button', quick)).rejects.toThrow(/"Pay"\\) is covered by what its own style draws over its words: a person would wait for it to go(?!,)/);
+  }
+  await page.evaluate(() => setTimeout(() => document.querySelector('.busy').className = '', 500));
+  await pb('click the "Pay" Button, then ensure the "1" Text is visible');
 });
 test('with scrolling left to the test, what a frame has scrolled away is not visible yet', async ({ page }) => {
   await show(page, ${JSON.stringify(frame())});

@@ -420,8 +420,9 @@ function describeNode(snap: Snapshot, n: SNode): string {
 
 const quoted = (words: string): string => (words ? ` "${words}"` : '');
 
-/** What covers an element, as a message says it: n4 (div "We use cookies"). */
-export function coverSaid(snap: Snapshot, ref: string): string {
+/** What covers an element, as a message says it: n4 (div "We use cookies"), or its own drawing. */
+export function coverSaid(snap: Snapshot, ref: string, of?: SNode): string {
+  if (ref === of?.ref) return 'what its own style draws over its words';
   const c = snap.byRef.get(ref);
   return c ? `${ref} (${c.tag}${quoted(wordsOn(c))})` : ref;
 }
@@ -456,13 +457,15 @@ export function revealWords(snap: Snapshot, s: RevealAction): string {
 export const usesEnabled = (g: Gesture): boolean =>
   !('focus' in g || 'scroll' in g || ('pointer' in g && g.pointer === 'move'));
 
-/** What covers a node, when all that stands between a person and it is a cover a step may not close. */
+/**
+ * What covers a node, when all that stands between a person and it is a cover a step may not close, or
+ * one nobody can: what its own style draws over its words.
+ */
 function coveredBy(n: SNode, allow: Partial<Record<RevealAction['action'], boolean>>): string | undefined {
   const steps = n.level === 'visible' ? [] : (n.reveal ?? []);
-  if (!steps.length || allow.dismiss !== false) return undefined;
-  return steps.every((x) => x.action === 'dismiss' || x.action === 'scroll')
-    ? steps.find((x) => x.action === 'dismiss')?.target
-    : undefined;
+  const cover = steps.find((x) => x.action === 'dismiss')?.target;
+  if (!cover || (allow.dismiss !== false && cover !== n.ref)) return undefined;
+  return steps.every((x) => x.action === 'dismiss' || x.action === 'scroll') ? cover : undefined;
 }
 
 /** Why a query of an element held finds nothing: it, or the place it is looked for in, is on the page no more. */
@@ -639,9 +642,12 @@ export function finder(h: DriverHost, o: FinderOptions): Finder {
         const n = loc.node;
         throw new PbError(
           'E_TIMEOUT',
-          `timed out after ${timeout} ms: ${saidOf(q)}. The composite: ${n.ref} (${n.role}${n.name ? ` "${n.name}"` : ''}) is covered by ${coverSaid(loc.snap, cover)}: a person would wait for it to go, or close it first`,
+          `timed out after ${timeout} ms: ${saidOf(q)}. The composite: ${n.ref} (${n.role}${n.name ? ` "${n.name}"` : ''}) is covered by ${coverSaid(loc.snap, cover, n)}: a person would wait for it to go${cover === n.ref ? '' : ', or close it first'}`,
           {
-            possibleCause: `what covers it may not go away by itself; the setting reveal keeps steps from closing it on their own (reveal: { dismiss: true } would let steps do it on their own)`,
+            possibleCause:
+              cover === n.ref
+                ? 'the page may still be at work on it, or its style always hides its words'
+                : 'what covers it may not go away by itself; the setting reveal keeps steps from closing it on their own (reveal: { dismiss: true } would let steps do it on their own)',
           },
         );
       }

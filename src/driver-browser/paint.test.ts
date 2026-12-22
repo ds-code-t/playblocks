@@ -132,6 +132,15 @@ test('a layer by its number, and one placed behind under all but the ground of t
   assert.equal(top('title', 'before'), 'title');
   assert.equal(top('title', 'badge'), 'badge');
   assert.equal(top('badge', 'whole page'), 'whole page');
+  // The card's own words are over what is behind them, where its ground is under it.
+  const worded = page({
+    id: 'button',
+    paint: 1,
+    style: { position: 'relative', 'z-index': '0' },
+    text: true,
+    kids: [{ id: 'colour', pseudo: 'before', paint: 2, style: behind }],
+  });
+  assert.equal(worded('button', 'colour'), 'button');
   // A number below zero says nothing of an element that is not placed.
   const plain = page({ id: 'words' }, { id: 'faded', paint: 1, style: { opacity: '0.9', 'z-index': '-1' } });
   assert.equal(plain('words', 'faded'), 'faded');

@@ -481,7 +481,7 @@ async function explainTimeout(e: Error, a: StepAction, ctx: RunCtx): Promise<voi
     const { coverSaid, revealWords, takerSaid } = await import('./finder.ts');
     const cover = (n.reveal ?? []).find((r) => r.action === 'dismiss');
     const why = cover
-      ? `covered by ${coverSaid(snap, cover.target)}: a person would wait for it to go, or close it first`
+      ? `covered by ${coverSaid(snap, cover.target, n)}: a person would wait for it to go${cover.target === n.ref ? '' : ', or close it first'}`
       : n.level === 'hidden'
         ? `hidden (${n.why ?? 'not drawn'})`
         : n.level === 'reachable'

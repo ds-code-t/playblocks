@@ -24,7 +24,14 @@ import {
   WHOLE_ATTRIBUTE,
 } from '../driver/index.ts';
 import { decodePng, type Image } from '../select/index.ts';
-import { type HeldRead, ID_SCOPED, SCOPE_ATTR, THRESHOLDS, UNNAMED_BUTTON } from '../snapshot/index.ts';
+import {
+  contrastRatio,
+  type HeldRead,
+  ID_SCOPED,
+  SCOPE_ATTR,
+  THRESHOLDS,
+  UNNAMED_BUTTON,
+} from '../snapshot/index.ts';
 import { ADDRESS_ATTRIBUTE, type DrawnPart, UNDRAWABLE } from './frame.ts';
 import { backsOf } from './facing.ts';
 import { holdsFixed, PaintOrder, TABLE_PART } from './paint.ts';
@@ -284,6 +291,11 @@ const BLEND: Record<string, (a: number, b: number) => number> = {
   difference: (a, b) => Math.abs(a - b),
   exclusion: (a, b) => a + b - (2 * a * b) / 255,
 };
+/** Whether words of a colour hardly show on another. */
+const faint = (fg: string, bg: string): boolean => {
+  const of = (c: string) => c.split(',').map(Number) as [number, number, number];
+  return contrastRatio(of(fg), of(bg)) < 2;
+};
 const mix = (c: string, backdrop: string, f: (a: number, b: number) => number) => {
   const a = c.split(',').map(Number);
   const b = backdrop.split(',').map(Number);
@@ -405,6 +417,12 @@ interface Nd {
   clipTo?: Box;
   /** Its opacity, multiplied down from the elements round it, once it was asked for. */
   fade?: number;
+}
+
+/** What words stand on: a colour, a picture's own (`image`) where it is known; neither: a picture that tells none. */
+interface Ground {
+  bg?: string;
+  image?: boolean;
 }
 
 /** What stands at a place in the window: an element, or what its style draws before or after it, and the boxes it is at. */
@@ -1441,10 +1459,12 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
       .filter(Boolean)
       .join('\n');
   };
+  const isControl = (n: Nd): boolean =>
+    CONTROL.test(n.name.toLowerCase()) || CONTROL_ROLE.test(attr(n, 'role') ?? '');
   const unnamedControl = (n: Nd): boolean => {
     const tag = n.name.toLowerCase();
     const role = attr(n, 'role') ?? '';
-    if (!CONTROL.test(tag) && !CONTROL_ROLE.test(role)) return false;
+    if (!isControl(n)) return false;
     if (tag === 'a' && attr(n, 'href') === null && !role) return false;
     if (tag === 'input' && (attr(n, 'type') ?? '').toLowerCase() === 'hidden') return false;
     if (attr(n, 'aria-label') || attr(n, 'aria-labelledby') || attr(n, 'title')) return false;
@@ -1482,27 +1502,81 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
     if (laidOutBelow(el)) return 'contents';
     return 'none';
   };
-  let bgFromImage = false;
-  const effectiveBg = (n: Nd | undefined): string => {
-    bgFromImage = false;
+  /** Whether what an element draws is a picture. A shape with no filling is only its line. */
+  const isPicture = (n: Nd): boolean =>
+    PICTURE.test(n.name) && !/^(none|transparent)$/.test(attr(n, 'fill') ?? '');
+  /** The colour a box gives what stands on it, its picture's own where that is known; none where it is see-through. */
+  const colourOf = (n: Nd): Ground | undefined => {
+    const bi = n.style?.['background-image'];
+    const avg = bi && bi !== 'none' ? opts.imageBg?.get(n.backend) : undefined;
+    if (avg) return { bg: avg, image: true };
+    const c = rgb(n.style?.['background-color']);
+    return c && c.a > 0.5 ? { bg: `${c.r},${c.g},${c.b}` } : undefined;
+  };
+  /** The colour behind an element: the nearest box round it that has one. */
+  const effectiveBg = (n: Nd | undefined): Ground & { bg: string } => {
     for (let e = ofEl(n); e; e = ofEl(e.parent)) {
-      const bi = e.style?.['background-image'];
-      if (bi && bi !== 'none') {
-        const avg = opts.imageBg?.get(e.backend);
-        if (avg) {
-          bgFromImage = true;
-          return avg;
-        }
-      }
-      const c = rgb(e.style?.['background-color']);
-      if (c && c.a > 0.5) return `${c.r},${c.g},${c.b}`;
+      const { bg, image } = colourOf(e) ?? {};
+      if (bg) return { bg, image };
     }
-    return '255,255,255';
+    return { bg: '255,255,255' };
+  };
+  /** What a box, a picture or a piece a style draws gives the words over it to stand on; none where it is see-through. */
+  const groundOf = (n: Nd): Ground | undefined => {
+    const colour = colourOf(n);
+    const picture = isPicture(n) || pictureTint(n.style?.['background-image']) > 0.5;
+    return colour?.image || !picture ? colour : {};
+  };
+  /** What gives a ground, by the rows of the page it crosses; what crosses many is in every row. */
+  const grounds: Map<number | 'all', Nd[]>[] = [];
+  const groundsAt = (di: number, y: number): Nd[] => {
+    const row = (at: number) => Math.floor(at / 256);
+    if (!grounds[di]) {
+      const rows = (grounds[di] = new Map());
+      const put = (k: number | 'all', n: Nd) => (rows.get(k) ?? rows.set(k, []).get(k)!).push(n);
+      for (const n of docs[di]) {
+        if (n.type !== 1 || !n.box || n.style?.visibility !== 'visible' || !groundOf(n)) continue;
+        const [from, to] = [row(n.box.y), row(n.box.y + n.box.h)];
+        if (to - from > 64) put('all', n);
+        else for (let k = from; k <= to; k++) put(k, n);
+      }
+    }
+    return [...(grounds[di].get('all') ?? []), ...(grounds[di].get(row(y)) ?? [])];
+  };
+  /**
+   * What an element's words stand on: what is drawn last under them, which may be no box round them (a
+   * button's own ::before, a box beside them, a photo). Of several places, the one that shows them best.
+   */
+  const groundUnder = (el: Nd, fg: string): Ground => {
+    const order = orderOf(el.doc);
+    /** The window's own is under everything, wherever it ends. */
+    const window = (n: Nd) => n.name === 'HTML' || n.name === 'BODY';
+    let last: Ground | undefined;
+    for (let e: Nd | undefined = el; e; e = ofEl(e.parent)) if (window(e)) last ??= groundOf(e);
+    const at = (x: number, y: number): Ground => {
+      const under = groundsAt(el.doc, y).filter((n) => {
+        const parts = partsOf(n);
+        if (window(n) || !(parts?.length ? parts : [n.box!]).some((b) => within(b, x, y))) return false;
+        // What fades with the element is as strong as its words are.
+        if (fadeOf(n) <= 0.5 && !order.holds(n.pseudo ? n.parent! : n, el)) return false;
+        // The reader in the page knows no layers: what is placed behind says so.
+        const behind = n.paint === undefined && Number(n.style?.['z-index']) < 0;
+        return behind || order.compare(n, el, x, y) <= 0;
+      });
+      if (!under.length) return last ?? { bg: '255,255,255' };
+      return groundOf(under.reduce((top, n) => (order.compare(n, top) > 0 ? n : top)))!;
+    };
+    const places = runsIn(el)
+      .filter(({ node }) => node.parent === el)
+      .slice(0, 5)
+      .map(({ run }) => at(run.x + run.w / 2, run.y + run.h / 2));
+    const told = places.find((g) => !g.bg || !faint(fg, g.bg));
+    return told ?? places[0] ?? { bg: effectiveBg(el).bg };
   };
   const blendOf = (n: Nd): { f: (a: number, b: number) => number; backdrop: string } | undefined => {
     for (let e: Nd | undefined = n; e; e = ofEl(e.parent)) {
       const m = e.style?.['mix-blend-mode'];
-      if (m && m !== 'normal' && BLEND[m]) return { f: BLEND[m], backdrop: effectiveBg(e.parent) };
+      if (m && m !== 'normal' && BLEND[m]) return { f: BLEND[m], backdrop: effectiveBg(e.parent).bg };
       if (m && m !== 'normal') return undefined;
     }
     return undefined;
@@ -1670,6 +1744,10 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
     return { w: b?.w ?? opts.viewport.width, h: b?.h ?? opts.viewport.height };
   };
 
+  /** What is drawn over what in a document, worked out when first asked for. */
+  const orders: PaintOrder[] = [];
+  const orderOf = (di: number): PaintOrder => (orders[di] ??= new PaintOrder(docs[di]));
+
   // Overflow clips and hit-test grids: made when the markup is written, for its hit tests.
   const hitTests = (): Place => {
     // Overflow clips from ancestors, per document, for the hit tests (top-down). A box cuts off what
@@ -1734,7 +1812,6 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
       }
       return g;
     });
-    const orders = docs.map((list) => new PaintOrder(list));
     const near = (doc: number, x: number, y: number): Target[] =>
       grids[doc].get(`${Math.floor(x / CELL)},${Math.floor(y / CELL)}`) ?? [];
     const there = (t: Target, x: number, y: number) => t.area.some((b) => within(b, x, y));
@@ -1742,20 +1819,22 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
       top(doc, x, y) {
         let best: Target | undefined;
         for (const t of near(doc, x, y))
-          if (t.takes && there(t, x, y) && (!best || orders[doc].compare(t.drawn, best.drawn, x, y) >= 0))
+          if (t.takes && there(t, x, y) && (!best || orderOf(doc).compare(t.drawn, best.drawn, x, y) >= 0))
             best = t;
         return best?.el;
       },
       over(el, x, y, { words, loose }) {
-        const order = orders[el.doc];
+        const order = orderOf(el.doc);
         let own: Target | undefined;
         const others: Target[] = [];
         for (const t of near(el.doc, x, y)) {
-          // Its own sheet over its own words is no part of what it shows.
-          const mine = words ? t.drawn === el : order.holds(el, t.el) && !(t.drawn.pseudo && t.tint);
-          if ((!mine && !t.tint && !t.words.length) || !there(t, x, y)) continue;
-          if (!mine) others.push(t);
-          else if (!own || order.compare(t.drawn, own.drawn, x, y) > 0) own = t;
+          // What its own style draws is part of it, and hides its words alone.
+          const mine = words ? t.drawn === el : order.holds(el, t.el);
+          if (!there(t, x, y)) continue;
+          if (!mine) {
+            const seen = t.drawn.pseudo ? { ...t, ...ownLook(t, el) } : t;
+            if (seen.tint || seen.words.length) others.push(seen);
+          } else if (!own || order.compare(t.drawn, own.drawn, x, y) > 0) own = t;
         }
         if (!own && !loose) return undefined;
         const over = others.filter((t) => order.compare(t.drawn, own?.drawn ?? el, x, y) > 0);
@@ -1778,9 +1857,7 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
     const fade = fadeOf(n);
     const colour = (rgb(n.style?.['background-color'])?.a ?? 0) * fade;
     if (!takesPointer(n)) return colour >= 1 - THRESHOLDS.opacity ? colour : 0;
-    // A shape with no filling is only its line.
-    const drawn = PICTURE.test(n.name) && !/^(none|transparent)$/.test(attr(n, 'fill') ?? '');
-    return Math.max(colour, (drawn ? 1 : pictureTint(n.style?.['background-image'])) * fade);
+    return Math.max(colour, (isPicture(n) ? 1 : pictureTint(n.style?.['background-image'])) * fade);
   };
   const targetOf = (el: Nd, drawn: Nd, area: Box[]): Target => {
     const takes = takesPointer(drawn);
@@ -1788,6 +1865,18 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
     const words: Run[] = takes && tint < 1 ? [...(drawn.runs ?? [])] : [];
     if (takes && tint < 1) for (const k of drawn.kids) if (k.runs) words.push(...k.runs);
     return { el, drawn, area, takes, tint, words };
+  };
+  /**
+   * What a piece a style draws hides of an element under it. Words an element's style draws are its own
+   * words too. And what a control's style draws over the words in it (a colour while the mouse is over
+   * it) is how the control looks: it hides them only where next to nothing shows through.
+   */
+  const ownLook = ({ el, tint, words }: Omit<Target, 'drawn' | 'area' | 'takes'>, of: Nd) => {
+    const looks = isControl(el) && (el === of || isAncestor(el, of));
+    return {
+      tint: looks && tint < 1 - THRESHOLDS.opacity ? 0 : tint,
+      words: looks || el === of ? [] : words,
+    };
   };
   /**
    * What these, the first on top, hide of what is under them at a point: by their colour, their
@@ -1844,7 +1933,8 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
     const inWindow = (x: number, y: number) => x >= 0 && y >= 0 && x < dvw && y < dvh;
     /** Looks where an element's own words stand, at five places of them at most, until one is told enough by. */
     const atWords = (el: Nd, look: (x: number, y: number, of: Nd) => boolean): void => {
-      const runs = runsIn(el);
+      // Words in no colour (an icon button's, under the icon) are seen nowhere.
+      const runs = runsIn(el).filter(({ node }) => (rgb(styleOf(node)?.color)?.a ?? 1) >= THRESHOLDS.opacity);
       if (!runs.length) return;
       let long = 0;
       for (const { run } of runs) long += run.w;
@@ -1996,7 +2086,7 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
           if (tag === 'dialog' && attr(el, 'popover') === null) parts.push(' data-pb-modal="1"');
           parts.push(' data-pb-top="1"');
         }
-        if ((CONTROL.test(tag) || CONTROL_ROLE.test(attr(el, 'role') ?? '')) && !hiddenAncestor) {
+        if (isControl(el) && !hiddenAncestor) {
           const seen = shownWords(el);
           parts.push(` data-pb-shown="${escA(cutAt(seen, 300))}"`);
         }
@@ -2025,14 +2115,14 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
             const fg = rgb(st.color);
             if (fg) {
               let f = `${fg.r},${fg.g},${fg.b}`;
-              let bg = effectiveBg(el);
-              const fromImage = bgFromImage;
+              let { bg, image }: Ground = effectiveBg(el);
               const blend = blendOf(el);
               if (blend) {
                 f = mix(f, blend.backdrop, blend.f);
-                bg = mix(bg, blend.backdrop, blend.f);
-              }
-              parts.push(` data-pb-fg="${f}" data-pb-bg="${bg}"${fromImage ? ' data-pb-bgimg="1"' : ''}`);
+                bg = mix(bg!, blend.backdrop, blend.f);
+              } else if (faint(f, bg!)) ({ bg, image } = groundUnder(el, f));
+              parts.push(` data-pb-fg="${f}"`);
+              if (bg) parts.push(` data-pb-bg="${bg}"${image ? ' data-pb-bgimg="1"' : ''}`);
             }
             if (el.offsetH && el.offsetH > 0 && b.h > 0) {
               const px = Number.parseFloat(st['font-size']) * (b.h / el.offsetH);
@@ -2206,8 +2296,8 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
             const sheets = n.kids.filter((k) => k.pseudo && k.box && within(k.box, x, y));
             // An element round it is over it with its sheet, not with its own box.
             const box = !(sheets.length && isAncestor(n, el)) && landing(n).some((b) => within(b, x, y));
-            const tints = [...(box ? [n] : []), ...sheets].map(tintOf);
-            return { ...targetOf(n, n, []), tint: Math.max(0, ...tints) };
+            const tints = sheets.map((k) => ownLook({ el: n, tint: tintOf(k), words: [] }, el).tint);
+            return { ...targetOf(n, n, []), tint: Math.max(box ? tintOf(n) : 0, ...tints) };
           }),
           x,
           y,

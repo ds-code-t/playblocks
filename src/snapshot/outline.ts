@@ -55,6 +55,7 @@ export function revealText(r: RevealAction[]): string {
  * clear sheet over it takes the click, or its style lets a click through).
  */
 export function firstText(snap: Snapshot, n: SNode): string {
+  if (n.level === 'reachable' && n.cover === n.ref) return ' ~its words are drawn over';
   if (n.level === 'reachable' && n.reveal) return ` ~${revealText(n.reveal)}`;
   if (n.level !== 'visible' || !n.taker || !isControl(snap, n)) return '';
   return snap.byRef.get(n.taker)?.el.contains(n.el) ? ' ~takes no click' : ` ~a click lands on ${n.taker}`;

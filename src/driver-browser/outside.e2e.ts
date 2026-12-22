@@ -391,6 +391,9 @@ const LAYOUTS: Record<string, string> = {
     <header style="position:fixed;top:0;left:0;right:0;height:40px;background:#333" role="banner"><a href="#">Home</a></header>`,
   'a clear link over a card, one its style stretches, and a dimmed card': `<style>.c{position:relative;width:300px}.over{position:absolute;inset:0}.far::after,.dim::after{content:"";position:absolute;inset:0}.dim::after{background:rgba(255,255,255,.7)}</style>
     <div class="c"><h3>Card</h3><p>Words</p><a class="over" href="#a"></a></div><div class="c"><h3>Next</h3><a class="far" href="#b">Read</a></div><div class="c dim"><h3>Loading</h3><button>Buy</button></div>`,
+  'controls their own style draws: a dot, a switch, a box, one with its colour behind its words, one that tints itself': `<style>.own{position:relative;z-index:0}.own::after{content:"";position:absolute;inset:0;background:#06c}.under::after{z-index:-1}.tint::after{background:rgba(0,0,0,.3)}.s{display:inline-block;width:40px;height:20px}</style>
+    <button class="own" aria-label="Dot" style="width:20px;height:20px"></button> <button class="own s" role="switch" aria-label="Wifi"></button> <input type="checkbox" class="own" style="appearance:none;width:18px;height:18px" aria-label="Agree">
+    <button class="own under">Save</button> <button class="own under"><b>Send</b></button> <button class="own tint"><b>More</b></button> <button aria-label="Star"><i class="own s"></i></button> <section class="own s" role="region" aria-label="Map"></section>`,
   'a panel over the words of what is wider than it, and a picture under a scrim': `<h1>Title</h1><h2><a href="#t">Linked</a></h2><p>Free</p><div style="${sheet};width:200px;height:110px;background:#cfc" role="note">Panel</div>
     <div style="position:relative"><img alt="Hero" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='80'%3E%3Crect width='300' height='80' fill='teal'/%3E%3C/svg%3E"><div style="${sheet};background:rgba(0,0,0,.4)"></div></div>`,
   'a page that does not scroll sideways, with a drawer beside it and a sheet under it': `<style>body{overflow-x:hidden}</style><p>Here</p><div style="position:absolute;left:900px;top:10px">Beside</div><div style="height:900px"></div><p>Low</p>
@@ -447,6 +450,94 @@ test('words a style draws over a button hide it, behind it or let through they d
   );
   assert.equal(await button(`${sheet} rgba(255, 255, 255, 0.7); pointer-events: none`), 'visible');
   assert.equal(await button(`${sheet} #fff; pointer-events: none`), 'reachable');
+});
+
+test('what an element is drawn with by its own style never covers it, but for a sheet over its own words', async (t) => {
+  const browser = await launch();
+  t.after(() => browser.close());
+  const page = await browser.newPage({ viewport: { width: 700, height: 500 } });
+  const told = async (drawn: string, words = '', more = '', tag = 'button', which = 'after') => {
+    await page.setContent(`<style>#e { position: relative; min-width: 20px; min-height: 20px; ${more} }
+      #e::${which} { content: ""; position: absolute; inset: 0; ${drawn} }</style><${tag} id="e" aria-label="It">${words}</${tag}>`);
+    const snap = new Snapshot(await new BrowserDriver(page).snapshot());
+    const n = snap.nodes.find((x) => x.el.id === 'e')!;
+    return n.cover === n.ref ? 'covered by itself' : n.level;
+  };
+  const blue = 'background: #06c';
+  // With no words, its drawing is all there is of it: before it or after it, a colour or a picture.
+  for (const which of ['before', 'after']) {
+    assert.equal(await told(blue, '', '', 'button', which), 'visible', which);
+    assert.equal(await told(`${blue}; pointer-events: none`, '', '', 'button', which), 'visible', which);
+  }
+  assert.equal(await told('background: linear-gradient(#06c, #039)', '', '', 'div role="slider"'), 'visible');
+  assert.equal(await told('position: static; display: block; height: 20px; background: #06c'), 'visible');
+  // Words over their own ground, in the button or in what it holds.
+  const ground = 'z-index: 0; background: none';
+  for (const words of ['Save', '<span>Save</span>'])
+    assert.equal(await told(`${blue}; z-index: -1`, words, ground), 'visible', words);
+  // A control's colour while the mouse is over it, and the words of an icon button, in no colour.
+  for (const words of ['Save', '<span>Save</span>'])
+    assert.equal(await told('background: rgba(0, 0, 0, 0.3)', words), 'visible', words);
+  assert.equal(await told(blue, 'Close', 'color: transparent'), 'visible');
+  // Words its style draws over its words are its own too.
+  assert.equal(await told('content: "Save"', 'Save'), 'visible');
+  // Nothing of its words shows; and a text dimmed while it loads is no control.
+  for (const words of ['Save', '<span>Save</span>'])
+    assert.equal(await told(blue, words), 'covered by itself', words);
+  const said = outlineLines(new Snapshot(await new BrowserDriver(page).snapshot()), { mode: 'human' }).join(
+    '\n',
+  );
+  assert.match(said, /button "Save".* ~its words are drawn over/, said);
+  assert.equal(await told('background: rgba(255, 255, 255, 0.7)', 'Total', '', 'p'), 'covered by itself');
+});
+
+test('light words are seen on what is drawn under them, whatever it is, and not on their own colour', async (t) => {
+  const browser = await launch();
+  t.after(() => browser.close());
+  const page = await browser.newPage({ viewport: { width: 700, height: 500 } });
+  const driver = new BrowserDriver(page);
+  const over = 'color:#fff;position:absolute;left:10px;top:10px;margin:0';
+  const card = (under: string, more = '') =>
+    `${more}<div style="position:relative;height:80px">${under}<h2 id="x" style="${over}">Sail</h2></div>`;
+  const box = (colour: string) => `<div style="position:absolute;inset:0;background:${colour}"></div>`;
+  const photo = `<img alt="" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='80'%3E%3Crect width='300' height='80' fill='navy'/%3E%3C/svg%3E">`;
+  const drawn = (colour: string) =>
+    `<style>#x{color:#fff;position:relative;z-index:0;background:none;border:0}#x::before{content:"";position:absolute;inset:0;background:${colour};z-index:-1}</style><button id="x">Save</button>`;
+  const far = '<div style="height:2000px"></div>';
+  const seen = {
+    "the button's own ::before": drawn('#06c'),
+    'its own ::before over its own white box': drawn('#06c').replace('background:none', 'background:#fff'),
+    'a gradient of its own':
+      '<button id="x" style="color:#fff;background:linear-gradient(#06c,#039)">Save</button>',
+    'a gradient behind the page':
+      '<style>body{background:linear-gradient(#024,#036)}</style><p id="x" style="color:#fff">Sail</p>',
+    'a photo': card(photo),
+    'a photo under a tint': card(photo + box('rgba(0,0,0,.3)')),
+    'an SVG': card('<svg width="300" height="80"><rect width="300" height="80" fill="navy"/></svg>'),
+    'a canvas': card('<canvas width="300" height="80"></canvas>'),
+    'a box beside them': card(box('navy')),
+    'a box beside them, below the window': card(box('navy'), far),
+    'its own ::before, below the window': far + drawn('#06c'),
+  };
+  const trap = '<p id="x" style="color:#fff">Trap</p>';
+  const unseen = {
+    'the page': trap,
+    'a dark page, on a white box': `<style>html{background:navy}body{background:#fff}</style>${trap}`,
+    'a white box beside them': card(box('navy') + box('#fff')),
+    'a white ::before of its own': drawn('#fff'),
+    'the page, with a dark box over them': `${trap}<div style="position:absolute;left:0;top:300px;width:300px;height:50px;background:navy"></div>`,
+    'their own white box on a dark one': `<div style="background:navy;padding:20px">${trap.replace('#fff', '#fff;background:#fff')}</div>`,
+  };
+  for (const recipe of [RECIPES.step, { ...RECIPES.step, base: 'walker' as const }]) {
+    const told = async (html: string) => {
+      await page.setContent(`<!doctype html><body>${html}</body>`);
+      const n = new Snapshot(await driver.snapshot(recipe)).nodes.find((x) => x.el.id === 'x')!;
+      return n.why ?? n.level;
+    };
+    for (const [on, html] of Object.entries(seen))
+      assert.equal(await told(html), on.includes('below') ? 'reachable' : 'visible', `on ${on}`);
+    for (const [on, html] of Object.entries(unseen)) assert.equal(await told(html), 'no ink', `on ${on}`);
+  }
 });
 
 test('a submit or reset button the page gives no value reads as what the browser draws on it, in its own language', async (t) => {

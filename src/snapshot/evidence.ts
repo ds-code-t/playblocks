@@ -77,7 +77,9 @@ export function evidence(snap: Snapshot, ref: string): Evidence {
       );
     }
     if (n.text && n.contrast === undefined && !el.children.length)
-      unknown.push('whether its text has ink: no colours from this source');
+      unknown.push(
+        `whether its text has ink: ${n.fg ? 'it stands on a picture or a gradient' : 'no colours from this source'}`,
+      );
   }
   return {
     ref,

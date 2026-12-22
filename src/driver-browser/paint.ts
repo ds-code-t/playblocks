@@ -123,9 +123,12 @@ export class PaintOrder {
         of.content = Math.max(of.content, owners[k].paint! + 0.5);
   }
 
-  /** Which of two is drawn over the other at a point both are at: above 0 the first, below 0 the second. */
-  compare(a: PaintedNode, b: PaintedNode, x: number, y: number): number {
-    const byLayer = this.#place(a) - this.#place(b);
+  /**
+   * Which of two is drawn over the other at a point both are at: above 0 the first, below 0 the second.
+   * With no point, their boxes are asked about, not their words.
+   */
+  compare(a: PaintedNode, b: PaintedNode, x = Number.NaN, y = Number.NaN): number {
+    const byLayer = this.#place(a, x, y) - this.#place(b, x, y);
     if (byLayer || a === b) return byLayer;
     // What an element holds is over it.
     if (this.holds(a, b)) return -1;
@@ -146,9 +149,12 @@ export class PaintOrder {
     return n.i <= inside.i && inside.i <= this.#end[n.i];
   }
 
-  #place(n: PaintedNode): number {
+  /** Its layer: over what is placed behind it, but for its own ground, where none of its words stand. */
+  #place(n: PaintedNode, x: number, y: number): number {
     const layer = this.#layer[n.i];
-    return layer ? (this.#own[n.i] ? layer.num : layer.content) : -1;
+    if (!layer) return -1;
+    const ground = this.#own[n.i] && layer.content !== layer.num && !textAt(n, x, y);
+    return ground ? layer.num : layer.content;
   }
 
   /** The nearest laid-out node round a node (`display: contents` has no box). */
@@ -191,15 +197,17 @@ export class PaintOrder {
   /** When what a node shows at a point is drawn: its own text there comes with the lines. */
   #at(n: PaintedNode, x: number, y: number): Slot {
     const { slot, inside } = this.#slot(n);
-    const text = n.kids.find((k) =>
-      k.runs?.some((r) => x >= r.x && y >= r.y && x < r.x + r.w && y < r.y + r.h),
-    );
+    const text = textAt(n, x, y);
     return text ? { whole: inside, step: LINE, order: text.i } : slot;
   }
 }
 
 /** A box drawn whole, as a node of the box it stands in. */
 const out = ({ whole }: Slot): Slot => ({ whole: whole.up!, step: whole.step, order: whole.order });
+
+/** An element's own text drawn at a point. */
+const textAt = (n: PaintedNode, x: number, y: number): PaintedNode | undefined =>
+  n.kids.find((k) => k.runs?.some((r) => x >= r.x && y >= r.y && x < r.x + r.w && y < r.y + r.h));
 
 const placed = (n: PaintedNode): boolean => says(n.style?.position, 'static');
 
