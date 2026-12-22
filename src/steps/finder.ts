@@ -572,7 +572,8 @@ export function finder(h: DriverHost, o: FinderOptions): Finder {
     // context scoped; the snapshot query reads it. What a context left out is no match.
     const t1 = o.fill ? filledThing(t as Description, o.fill) : t;
     const placed = st.with?.length ? { ...t1, context: [...t1.context, ...st.with] } : t1;
-    const { q: d, ordinal } = targetQuery(placed, h.kind === 'desktop');
+    // Counted among what is left once a context has left something out (`not in the 1st Row, …`).
+    const { q: d, ordinal } = targetQuery(placed, h.kind === 'desktop' || !!st.apart?.length);
     const inScope = st.scope ? within(st.scope, d) : d;
     const out = (st.apart ?? []).map(
       (c): Node => ({

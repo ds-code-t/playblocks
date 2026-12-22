@@ -107,6 +107,12 @@ export interface LoopSide<C> {
    * of the line there and then comes back. Undefined for any other phrase, and where a run has none.
    */
   elsewhere?(a: StepAction, c: C): ((rest: (there: C) => Promise<unknown>) => Promise<unknown>) | undefined;
+  /**
+   * A context or a loop that names an element kept in another browser, tab or app (`in {{order}}, …`): what
+   * runs the line from this phrase on there, and then comes back. Undefined where the element is here, and
+   * for one that names none.
+   */
+  whereKept?(a: StepAction, c: C): ((line: (there: C) => Promise<unknown>) => Promise<unknown>) | undefined;
   /** The rest of the line once in each element a context names (`in every Row, …`), described or as the evaluator reads it. */
   eachContext(many: Description | Operand, c: C, rest: (c: C) => Promise<unknown>): Promise<void>;
   /** A `repeat` over each item a thing or a value names; the body is the rest of the line, and the steps nested under it. */
@@ -238,6 +244,13 @@ export async function runPlan<C>(
         result = await runPlan([a.orElse], side, c);
       }
       continue;
+    }
+    // `in {{order}}, …`, `for every Cell in {{order}}, …`: the line goes on where the order was kept.
+    const kept = a.word === 'in' || a.word === 'repeat' ? side.whereKept?.(a, c) : undefined;
+    if (kept) {
+      result = await kept((there) => runPlan(actions.slice(i), side, there, nested));
+      over();
+      return result;
     }
     // What these three cover is the rest of the line, and the steps nested under its colon.
     const rest = (inner: C) => runPlan(actions.slice(i + 1), side, inner, nested);

@@ -290,6 +290,22 @@ test('what the grammar means: margins, value lists, option modes, browsers, colo
     'switch to the Tabs',
   ])
     assert.throws(() => one(l), /a step takes one (Browser|Tab), not several/, l);
+  // Only a new Tab, a new Browser and an App by its name are opened; what is there already is gone to.
+  for (const l of ['open a new Tab', 'open a Tab', 'open the new Tab'])
+    assert.deepEqual([one(l)[0].kind, one(l)[0].tab], ['tab', 'new'], l);
+  for (const l of [
+    'open the "Orders" Tab',
+    'open the 2nd Tab',
+    'open the other Tab',
+    'open a new Window',
+    'open the "Orders" Window',
+    'open the 2nd Browser',
+    'open the other Browser',
+  ])
+    assert.throws(() => one(l), /only a new Tab, a new Browser or an App is opened/, l);
+  assert.throws(() => one('open the App'), /an App is opened by its name/);
+  for (const l of ['open a new Tab as "t"', 'switch to the 2nd Tab as "t"', 'open the "Orders" App as "o"'])
+    assert.throws(() => one(l), /a name is given to what is found/, l);
   // The same words at the end of a thing are the same contexts, for the phrase alone.
   const there = (l: string) =>
     (one(l)[0].there ?? []).map((x) => x.value ?? x.index ?? x.tab ?? (x.asStarted ? 'start' : ''));

@@ -2393,10 +2393,10 @@ export const WORDS: WordDef[] = [
     [does('Thing'), { template: 'action.options', accepts: { A: 'ActThing', O: 'OpenOpts' } }],
     'outcome',
     {
-      about: 'Opens it: an app, a browser, a page, a menu. A Browser may be opened with settings.',
+      about: 'Opens it: an app, a browser, a new tab, a menu. A Browser may be opened with settings.',
       example: 'open a new Browser having "Device" set to "iPhone 13" as "Phone"',
       ends: 'visible',
-      gives: { shape: 'the browser or app it opened' },
+      gives: { shape: 'the browser, tab or app it opened' },
     },
   ),
   verb('clear', [does('Any')], 'outcome', {

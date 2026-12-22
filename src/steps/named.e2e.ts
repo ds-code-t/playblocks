@@ -218,9 +218,12 @@ test('a kept element after the page is redrawn or loaded again, and on another p
     await run('click the "Eve" Button', second);
     assert.equal(await seen(), 'cy eve di di eve eve ');
     assert.equal(await second.locator('#told').textContent(), 'eve ');
-    // A line that looks where the focus is does not take one of another page for a place.
-    for (const line of ['in {{di}}, click the 1st Button', 'for every Button in {{di}}, click it'])
-      await assert.rejects(run(line, second), /\{\{di\}\} names an element of another page/, line);
+    // One of another page for a place leads the line there, and the page in focus is left as it is.
+    await run('ensure the Row containing "Eve" is visible as "row"');
+    for (const line of ['in {{row}}, click the 1st Button', 'for every Button in {{row}}, click it'])
+      await run(line, second);
+    assert.equal(await seen(), 'cy eve di di eve eve di di eve ');
+    assert.equal(await second.locator('#told').textContent(), 'eve ');
     await run('ensure the "Eve" Button is visible as "here"', second);
     await assert.rejects(run('ensure {{here}} and {{eve}} are visible', second), /kept in two browsers/);
     assert.deepEqual(fallbacks(), []);

@@ -349,6 +349,8 @@ export class Watch {
   #waiters = new Set<Waiter>();
   #step?: string;
   #stepRef?: number;
+  /** What each step is called, by what a record finds it by: a row may come after its step. */
+  #stepNames = new Map<number, string>();
   #pages = new WeakSet<Page>();
   #bodies = new Map<string, NetBody & { pending?: Promise<void> }>();
   #bodyDir?: string;
@@ -449,17 +451,21 @@ export class Watch {
   step(title: string | undefined, ref?: number): void {
     this.#step = title;
     this.#stepRef = ref;
+    if (title && ref !== undefined) this.#stepNames.set(ref, title);
     this.#stepAt = Date.now();
     if (title) this.push({ kind: 'step', sub: 'start', title });
   }
 
+  /** Add a row, of the step running now unless it says which it is of (`stepRef`). */
   push(r: WatchInput): WatchRow | undefined {
     if (this.#kinds && !this.#kinds.has(r.kind)) return undefined;
+    const ref = r.stepRef as number | undefined;
+    const step = ref === undefined ? this.#step : this.#stepNames.get(ref);
     const row: WatchRow = {
       seq: ++this.#seq,
       at: new Date().toISOString(),
       ...r,
-      ...(this.#step && r.kind !== 'step' ? { step: this.#step, stepRef: this.#stepRef } : {}),
+      ...(step && r.kind !== 'step' ? { step, stepRef: ref ?? this.#stepRef } : {}),
     } as WatchRow;
     for (const [k, v] of Object.entries(row)) if (v === undefined || v === '') delete row[k];
     for (const k of WORDS) if (row[k] !== undefined) row[k] = words(row[k]);

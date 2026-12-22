@@ -14,7 +14,7 @@ import type { Level } from '../registry/index.ts';
 import { pickSources, Snapshot, type SnapshotFile, THRESHOLDS } from '../snapshot/index.ts';
 import { currentSettings, reachOf } from '../settings/index.ts';
 import { type FeedStamp, feedOf } from '../watch/index.ts';
-import { bellListens } from './bell.ts';
+import { bellListens, phraseBegins } from './bell.ts';
 import { sayProfiles } from './packs.ts';
 
 /** How long a read is kept while an exact stamp holds (ms): a safety net, not a timer. */
@@ -64,12 +64,12 @@ let moment = 0;
 const HANDED_MS = 50;
 
 /**
- * A new phrase starts: a capture from before it is reused only where the stamp it is kept under is
- * exact, and the bell listens while it acts or waits.
+ * A new phrase starts, on this page if on any: a capture from before it is reused only where the stamp it
+ * is kept under is exact, and the page's bell listens while it acts or waits.
  */
-export function newMoment(): void {
+export function newMoment(page?: Page): void {
   moment++;
-  bellListens(undefined, true);
+  phraseBegins(page);
 }
 
 /** The page's stamp from its change feed: equal stamps, nothing changed between them. */

@@ -188,8 +188,8 @@ export function pageSurface(page: Page, side: PageSide): Surface<Locator> {
     where: async () => ({ url: page.url(), title: await page.title() }),
     isA: (l, types) => side.isA(l, types),
     // The step's input: the rows and requests it causes are the step's on the test's watch.
-    input: (at, g) => stepInput(() => giveInput(at, g)),
-    drag: (from, to, path) => stepInput(() => giveDrag(from, to, path)),
+    input: (at, g) => stepInput(page, () => giveInput(at, g)),
+    drag: (from, to, path) => stepInput(page, () => giveDrag(from, to, path)),
     async look(l) {
       const at = await nodeNow(l);
       wentTo(page, at?.node);

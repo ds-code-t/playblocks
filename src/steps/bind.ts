@@ -1720,6 +1720,17 @@ for (const k of ['switch to', 'close'])
   defineBinder(k, (v) => oneOf(v.a, v.node, v.ctx.line) ?? { kind: 'element', ...el(v.a, v.ctx) });
 defineBinder('open', (v) => {
   const p = place(v.a, v.ctx.line);
+  const placed = p?.index !== undefined || (p?.tab !== undefined && p.tab !== 'new');
+  if (p?.kind === 'tab' && p.value === undefined && !placed) p.tab = 'new';
+  else if (p?.kind === 'tab' || p?.kind === 'window' || (p?.kind === 'browser' && placed))
+    throw cannot(
+      v.node,
+      v.ctx.line,
+      'only a new Tab, a new Browser or an App is opened',
+      'this may be because it is there already: switch to it (switch to the "Orders" Tab), or press one the page draws (click the "Orders" Tab)',
+    );
+  else if (p?.kind === 'app' && p.value === undefined)
+    throw cannot(v.node, v.ctx.line, 'an App is opened by its name (open the "Notepad" App)');
   if (p?.kind === 'browser') {
     // Opening a Browser always opens a new one; `new` says so and is not a tab.
     delete p.tab;
@@ -2234,6 +2245,13 @@ function keepName(s: StepAction, name: string, step: N, c: BindCtx, whole?: bool
   else if (s.word === 'open' && s.kind === 'browser') s.value = name;
   // A screenshot `as "Total"` is kept under that name.
   else if (s.word === 'take a screenshot') s.value = name;
+  else if (s.kind === 'browser' || s.kind === 'tab' || s.kind === 'window' || s.kind === 'app')
+    throw cannot(
+      step,
+      c.line,
+      'a name is given to what is found on a page, not to a Tab, a Browser or an App',
+      'this may be because a Browser is named as it is opened (open a new Browser as "Admin"), a Tab is told by its title or its place, and an App by its name',
+    );
   else if (!nearestThing(step, !!whole, c.engine))
     throw new PbError(
       'E_INPUT',
@@ -3228,6 +3246,29 @@ function sidesOf(f: Filter | Claim, apart: (value: Operand) => void): Placed[] {
   });
 }
 
+/** The same of what a phrase is on, and what its contexts are to. */
+function onItself(a: StepAction, apart: (value: Operand) => void): Placed[] {
+  const { check, query, to } = a.lex ?? {};
+  const beheld = (a.contexts?.items ?? []).flatMap((x) => [x.target, x.lex?.query]);
+  return [a.target, a.to, query, to, check?.subject, ...beheld].flatMap((x) =>
+    x && !('it' in x) ? onOnePage(x as Description | Operand, apart) : [],
+  );
+}
+
+/** The values a phrase only holds its things against, each read off another thing (`equals the 1st Cell text in {{order}}`). */
+export function comparedValues(a: StepAction): Operand[] {
+  const out: Operand[] = [];
+  const apart = (o: Operand): void => {
+    for (const x of o.kind === 'list' ? o.items : [o]) {
+      out.push(x);
+      onOnePage(x, apart);
+    }
+  };
+  onItself(a, apart);
+  if (a.lex?.check) sidesOf(a.lex.check.claim, apart);
+  return out;
+}
+
 /** Where they lead, told apart by what is written, not by where. */
 const wayTo = (at: readonly object[]): string =>
   JSON.stringify(at, (k, v) => (k === 'reading' || k === 'target' ? undefined : v));
@@ -3263,11 +3304,8 @@ function settlePlaces(a: StepAction, c: BindCtx): StepAction[] {
         : undefined;
     values.push(...each.map(({ of, at }) => ({ of, at: at ?? one })));
   };
-  const { check, query, to } = a.lex ?? {};
-  const beheld = (a.contexts?.items ?? []).flatMap((x) => [x.target, x.lex?.query]);
-  const about = [a.target, a.to, query, to, check?.subject, ...beheld].flatMap((x) =>
-    x && !('it' in x) ? onOnePage(x as Description | Operand, apart) : [],
-  );
+  const { check } = a.lex ?? {};
+  const about = onItself(a, apart);
   // What a description compares inside itself is read where that says, or with the thing itself.
   const inside = values.splice(0);
   const own = onlyOne([...about, ...(a.there ? [{ elsewhere: a.there }] : [])]);
@@ -3300,7 +3338,7 @@ function settlePlaces(a: StepAction, c: BindCtx): StepAction[] {
 }
 
 /** Whether a claim asks if a thing is another one (`is the "Kim" Cell`). */
-const asksWhichOne = (c: Claim): boolean =>
+export const asksWhichOne = (c: Claim): boolean =>
   c.kind === 'same' || ((c.kind === 'all' || c.kind === 'any') && c.items.some(asksWhichOne));
 
 /** Have a value read where the thing it is read off says it is. */
@@ -3309,8 +3347,15 @@ function readThere(o: Operand, at: StepAction[]): void {
   else if (o.kind === 'thing') o.elsewhere = at;
 }
 
+/** The same value, read where a step knows its thing to be. */
+export function readAt(o: Operand, at: readonly object[]): Operand {
+  if (o.kind === 'of') return { ...o, inside: readAt(o.inside, at) };
+  return o.kind === 'thing' ? { ...o, elsewhere: at } : o;
+}
+
 /** Whether a value is read off something on a page, and none that a step kept. */
-const readsPage = (o: Operand): boolean => (o.kind === 'of' ? readsPage(o.inside) : o.kind === 'thing');
+export const readsPage = (o: Operand): boolean =>
+  o.kind === 'of' ? readsPage(o.inside) : o.kind === 'thing';
 
 /** Every action of a plan, groups opened, in order (for tools that look at what a line does). */
 export function allActions(actions: StepAction[]): StepAction[] {

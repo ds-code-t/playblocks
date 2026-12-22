@@ -88,18 +88,18 @@ onBlockProfile(() => void watchDensity().catch(() => undefined));
 
 /**
  * A step's input on its page: the rows and requests it causes are the step's, not the person's, and
- * the bell listens for what the input brings up.
+ * the page's bell listens for what the input brings up.
  */
-export async function stepInput<T>(fn: () => Promise<T>): Promise<T> {
+export async function stepInput<T>(page: Page, fn: () => Promise<T>): Promise<T> {
   const ti = testNow();
   const w = ti && watches.get(ti);
   w?.ownInputStart();
-  bellListens();
+  bellListens(page, true);
   try {
     return await fn();
   } finally {
     w?.ownInputEnd();
-    bellListens();
+    bellListens(page, true);
   }
 }
 

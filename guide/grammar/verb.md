@@ -91,7 +91,7 @@ Brings a thing to a state, however its type gets there.
 - `expand`: Opens it so what it holds shows. `expand the "Details" Expandable Section`
 - `maximize`: Makes a window as big as the screen. `maximize the "Notepad" Window`
 - `minimize`: Hides a window to the taskbar. `minimize the "Notepad" Window`
-- `open`: Opens it: an app, a browser, a page, a menu. A Browser may be opened with settings. `open a new Browser having "Device" set to "iPhone 13" as "Phone"`
+- `open`: Opens it: an app, a browser, a new tab, a menu. A Browser may be opened with settings. `open a new Browser having "Device" set to "iPhone 13" as "Phone"`
 - `select`: Chooses a written value from a list or a dropdown. `select "Blue" from the "Colour" Dropdown`
 - `set`: Brings it to a value, however its type is set. `set the "Volume" Slider to "80"`
 - `switch to`: Makes it the current one: a tab, a browser, a window, a frame. `switch to the new Tab`

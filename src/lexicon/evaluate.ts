@@ -1001,7 +1001,9 @@ export class Evaluator<N> {
     }
     if (word === 'between' && object.kind === 'value' && and?.kind === 'value')
       return this.within(await this.a.text(n), object, and, type);
-    if (object.kind === 'value' || object.kind === 'list' || object.kind === 'of') {
+    // A value read off a thing of another page is a text to hold against: that thing is inside nothing here.
+    const apart = object.kind === 'thing' && !!object.elsewhere && !!object.vtype;
+    if (object.kind === 'value' || object.kind === 'list' || object.kind === 'of' || apart) {
       const by = word === 'with' ? 'contains' : word;
       const wants = await this.wants(by, object, scope);
       const have = await this.a.text(n);

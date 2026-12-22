@@ -1,7 +1,7 @@
 // The bell: something appears while a step acts or waits (a toast, a dialog, a menu), and its
 // picture and the page are kept while it shows. It runs on this computer, from outside the page,
-// on every machine alike, local or remote, and only while a step acts or waits: a phrase starts,
-// an input is given, a look is taken, and the page's answer a moment after.
+// on every machine alike, local or remote, and only while a step acts or waits on that page: a phrase
+// starts, an input is given, a look is taken, and the page's answer a moment after.
 //
 // The light bell (the default) reads the page's stamp from the change feed a few times a second;
 // when it moved, one small picture of the window is compared with the one before (`PictureBell`).
@@ -18,7 +18,9 @@
 // spinner that was already turning, a clock that ticks, a toast going away and the step's own typing
 // ring nothing. While a secret is typed
 // no picture is looked at: the page shows how it begins, and only the whole of it can be masked.
-import { type Page, type TestInfo, test } from '@playwright/test';
+import { AsyncResource } from 'node:async_hooks';
+import type { Page, TestInfo } from '@playwright/test';
+import { runningStep } from '../data/index.ts';
 import type { PictureBox, SmallPicture } from '../driver-browser/index.ts';
 import { PictureBell } from '../driver-browser/index.ts';
 import { drawn } from '../element-types/index.ts';
@@ -47,8 +49,10 @@ interface PageBell {
   /** It listens until then (ms). */
   until: number;
   pictures: PictureBell;
-  /** Which listening this is: a new phrase starts a new one, in the phrase's own context. */
+  /** Which listening this is: a new phrase on the page starts a new one, in the phrase's own context. */
   gen: number;
+  /** The phrase that woke it last (`phraseNow`). */
+  phrase: number;
   /** The listening running now. */
   running?: Promise<void>;
   /** The stamp and the address the last picture was taken at. */
@@ -73,33 +77,38 @@ interface PageBell {
 const bellOf = new WeakMap<Page, PageBell>();
 const bellsOf = new WeakMap<TestInfo, Set<PageBell>>();
 
+/** Which phrase runs: the first time each wakes a page's bell, that bell starts a listening of the phrase's own. */
+let phraseNow = 0;
+
+/** A phrase begins: on this page, or on none (in an app, or on its way to another browser). */
+export function phraseBegins(page?: Page): void {
+  phraseNow++;
+  if (page) bellListens(page);
+}
+
 /**
- * A step acts or waits: the bells listen. With a page, that page's (a look at it); with none, every
- * page of the test running now (a phrase starts, an input is given). A new phrase starts a new
- * listening, so what it rings is the phrase's.
+ * A step acts or waits on a page: that page's bell listens. The bells of the other pages of the test go on
+ * for the phrase that woke them, so what rings in another browser is never told as this step's.
  */
-export function bellListens(page?: Page, phrase = false): void {
-  const ti = page ? undefined : testNow();
-  const bells = page ? [bellOf.get(page)] : ti ? [...(bellsOf.get(ti) ?? [])] : [];
-  for (const b of bells) {
-    if (!b || b.page.isClosed()) continue;
-    remember(b);
-    if (!page && !phrase) b.input = true;
-    b.until = Date.now() + BELL_TAIL_MS;
-    if (phrase || !b.running) {
-      const gen = ++b.gen;
-      const before = b.running;
-      const run: Promise<void> = (async () => {
-        await before;
-        await listen(b, gen);
-      })()
-        .catch(() => undefined)
-        .finally(() => {
-          if (b.running === run) b.running = undefined;
-        });
-      b.running = run;
-    }
-  }
+export function bellListens(page: Page, input = false): void {
+  const b = bellOf.get(page);
+  if (!b || page.isClosed()) return;
+  remember(b);
+  if (input) b.input = true;
+  b.until = Date.now() + BELL_TAIL_MS;
+  if (b.running && b.phrase === phraseNow) return;
+  b.phrase = phraseNow;
+  const gen = ++b.gen;
+  const before = b.running;
+  const run: Promise<void> = (async () => {
+    await before;
+    await listen(b, gen);
+  })()
+    .catch(() => undefined)
+    .finally(() => {
+      if (b.running === run) b.running = undefined;
+    });
+  b.running = run;
 }
 
 /** Listen while a step acts or waits: the light bell reads the stamp, the heavy one the live picture. */
@@ -111,7 +120,11 @@ async function listen(b: PageBell, gen: number): Promise<void> {
   const { smallPicture, smallPictures } = await import('../driver-browser/index.ts');
   const live = () => b.gen === gen && Date.now() < b.until && !b.page.isClosed();
   if (heavy) {
-    const stop = await smallPictures(b.page, (p) => heard(b, p));
+    // Its pictures come on the browser's connection: what they ring is the phrase's all the same.
+    const stop = await smallPictures(
+      b.page,
+      AsyncResource.bind((p: SmallPicture) => heard(b, p)),
+    );
     while (live()) await sleep(BELL_MS);
     await stop();
     return;
@@ -123,9 +136,11 @@ async function listen(b: PageBell, gen: number): Promise<void> {
       async () => {
         const stamp = secretTyped() ? undefined : (await feedOf(b.page).stamp())?.any;
         if (!stamp || stamp === b.stamp) return;
-        b.stamp = stamp;
         const p = await smallPicture(b.page);
-        if (p && b.gen === gen) heard(b, p);
+        // Another phrase's listening began meanwhile: it takes its own picture of the change.
+        if (p && b.gen !== gen) return;
+        b.stamp = stamp;
+        if (p) heard(b, p);
       },
       true,
     );
@@ -257,8 +272,10 @@ async function captureAppeared(
   });
   if (!shown.length) return;
   b.rung = t;
+  // Of the phrase that woke this bell, whatever step runs by now.
+  const stepRef = runningStep()?.ref;
   for (const w of shown)
-    b.watch.push({ kind: 'dom', sub: 'appeared', role: w.role, target: w.name, t, box: w.box });
+    b.watch.push({ kind: 'dom', sub: 'appeared', role: w.role, target: w.name, t, box: w.box, stepRef });
   if (s && !timelineOf(s).keepPictures && s.visual.score === false) return;
   const { attachScreenshot } = await import('./run.ts');
   const label = `${shown[0].role}${shown[0].name ? ` ${shown[0].name}` : ''}`;
@@ -404,6 +421,7 @@ export function startBell(ti: TestInfo, watch: Watch, page: Page): void {
       until: 0,
       pictures: new PictureBell(),
       gen: 0,
+      phrase: 0,
       rung: 0,
       pending: [],
       pictured: 0,
@@ -428,14 +446,5 @@ export async function stopBells(ti: TestInfo): Promise<void> {
     b.pending = [];
     await b.running;
     await b.capture;
-  }
-}
-
-/** The test running now, if any. */
-function testNow(): TestInfo | undefined {
-  try {
-    return test.info();
-  } catch {
-    return undefined;
   }
 }

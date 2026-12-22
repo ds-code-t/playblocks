@@ -15,7 +15,7 @@ import {
   useNamedFallback,
 } from '../data/index.ts';
 import { categoryWord, type Description, thingReader, titled } from '../element-types/index.ts';
-import { type Operand, referencesToThings } from '../lexicon/index.ts';
+import { type Operand, referencesToThings, type Value } from '../lexicon/index.ts';
 import { PbError } from '../registry/index.ts';
 import { flagStep, recordEvent } from '../records/index.ts';
 import { currentSettings } from '../settings/index.ts';
@@ -186,11 +186,18 @@ function keyOfNamed(ref: NamedTarget): NamedBy<unknown> | undefined {
   return key instanceof NamedBy ? key : undefined;
 }
 
+/** The kept elements that values read off a thing are read by (`the 1st Cell text in {{order}}`). */
+export const keptBy = (values: Operand[]): NamedTarget[] =>
+  namesOf(values.flatMap((query) => referencesToThings({ query, read: true })));
+
+const namesOf = (refs: Value[]): NamedTarget[] => refs.flatMap((v) => namedIn(v.text) ?? []);
+
 /**
  * The elements a phrase is on by their names: its thing, what that is placed by, and what the evaluator
- * reads as a thing. Not those it only reads a value of.
+ * reads as a thing. Not those it only reads a value of, nor those the values it is held against (`apart`)
+ * are read by.
  */
-export function keptIn(a: StepAction): NamedTarget[] {
+export function keptIn(a: StepAction, apart: Operand[] = []): NamedTarget[] {
   const out: NamedTarget[] = [];
   const thing = (t: Target | undefined): void => {
     if (!t || 'it' in t) return;
@@ -204,12 +211,11 @@ export function keptIn(a: StepAction): NamedTarget[] {
     for (const c of (t as Description).context) if (c.rel !== 'contains') thing(c.target);
   };
   thing(a.target);
-  for (const c of a.contexts?.items ?? []) out.push(...keptIn(c));
-  if (a.lex)
-    for (const v of referencesToThings({ ...a.lex, read: readsValue(a) })) {
-      const ref = namedIn(v.text);
-      if (ref) out.push(ref);
-    }
+  for (const c of a.contexts?.items ?? []) out.push(...keptIn(c, apart));
+  if (a.lex) {
+    const not = new Set(apart.flatMap((query) => referencesToThings({ query, read: true })));
+    out.push(...namesOf(referencesToThings({ ...a.lex, read: readsValue(a) }).filter((v) => !not.has(v))));
+  }
   return out;
 }
 
@@ -219,12 +225,17 @@ export function namedInApp(ref: NamedTarget): HeldNode | undefined {
   return held instanceof HeldNode ? held : undefined;
 }
 
-/** A line that looks where the focus is names an element kept somewhere else. */
-const elsewhere = (ref: NamedTarget): PbError =>
-  new PbError('E_STATE', `{{${ref.$named}}} names an element of another page or app`, {
-    possibleCause:
-      'this may be because it was named before the step moved here; the step runs where the element is ("switch to the 1st Browser" moves to a browser)',
-  });
+/** What is looked for here was kept somewhere else, and where. */
+function elsewhere(ref: NamedTarget): PbError {
+  const at = pageOfNamed(ref);
+  return new PbError(
+    'E_STATE',
+    `{{${ref.$named}}} was kept in another ${at ? `browser or tab, on ${at.url().slice(0, 120)}` : 'app'}, and this is looked for here`,
+    {
+      possibleCause: `this may be because a phrase looks in one place: a context in front leads there (in {{${ref.$named}}}, …)`,
+    },
+  );
+}
 
 /** What finding a named element again takes of where it is: an app's frame, or a page. */
 interface NamedPlace<H, T> {

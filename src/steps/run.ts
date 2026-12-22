@@ -228,7 +228,15 @@ import {
   type WheneverRow,
 } from './grammar.ts';
 import { WHENEVER_ON } from './whenon.ts';
-import { allActions, readQuery, readsDataValues } from './bind.ts';
+import {
+  allActions,
+  asksWhichOne,
+  comparedValues,
+  readAt,
+  readQuery,
+  readsDataValues,
+  readsPage,
+} from './bind.ts';
 import {
   coreOverrides,
   dateOf,
@@ -249,6 +257,7 @@ import {
   type FindingNamed,
   findNamedLocator,
   keepPlace,
+  keptBy,
   keptIn,
   lookedFrom,
   type Member,
@@ -572,10 +581,17 @@ async function runPasskey(a: StepAction, ctx: RunCtx): Promise<unknown> {
 // ---------- repeat for every / any ----------
 
 /**
- * The place a loop's member, or what a line ending with a colon found, gives the steps nested in it:
- * an element of a page, or an app and where in it the phrases look.
+ * The place a loop's member, or what a line ending with a colon or running a flow has led to, gives the
+ * steps in it: where on a page the phrases look (an element, or what it is near), or an app and where in it.
  */
-type Place = { page: Page; loc: Locator; scope?: Query } | InApp;
+type Place = OnPage | InApp;
+
+interface OnPage {
+  page: Page;
+  /** The element the phrases look in; none where they are placed by what they are near alone. */
+  loc?: Locator;
+  state: DriverState;
+}
 
 interface InApp {
   app: App;
@@ -596,7 +612,7 @@ function useInside(ctx: RunCtx): void {
     ctx.appAt = { app: r.app, state: { ...r.state } };
   } else if (r.page === ctx.page) {
     ctx.root = r.loc;
-    ctx.at = { ...ctx.at, scope: r.scope };
+    ctx.at = { ...ctx.at, ...r.state };
     // "it" in steps nested under a colon with a subject is that subject.
     ctx.prev ??= r.loc;
   }
@@ -615,9 +631,10 @@ async function nameMember(
   ctx: RunCtx,
 ): Promise<void> {
   if (!at) data.set(name, item);
-  else if ('loc' in at) nameKept(name, await keptLocator(at.loc, what, keepPlace(ctx.at, member)));
-  else if (at.node)
-    nameKept(name, keptNode(at.app.host, at.node, what, keepPlace(placeIn(at.app, ctx), member)));
+  else if ('app' in at) {
+    const kept = at.node && keptNode(at.app.host, at.node, what, keepPlace(placeIn(at.app, ctx), member));
+    if (kept) nameKept(name, kept);
+  } else if (at.loc) nameKept(name, await keptLocator(at.loc, what, keepPlace(ctx.at, member)));
 }
 
 /** The short "no action" label: the step ran on nothing, so nothing was done. */
@@ -632,9 +649,9 @@ export function inPlace<T>(place: Place, fn: () => T | Promise<T>): Promise<T> {
 }
 
 /** An element of the page as a place: found in the frame now. */
-async function placeOnPage(page: Page, loc: Locator): Promise<Place> {
+async function placeOnPage(page: Page, loc: Locator): Promise<OnPage> {
   const now = await nodeNow(loc);
-  return { page, loc, ...(now ? { scope: heldQuery(heldAt(now)) } : {}) };
+  return { page, loc, state: now ? { scope: heldQuery(heldAt(now)) } : {} };
 }
 
 interface EachOptions {
@@ -1508,15 +1525,25 @@ function appInFocus(ctx: RunCtx): App | undefined {
   return ctx.app ?? focusedApp(ctx.ti);
 }
 
+/** The app or the page a kept element is in. */
+type Home = { app: App } | { page: Page };
+
 /**
  * Where a phrase that names a kept element ({{order}}) runs: the app or the page the element is in,
- * whatever is in focus; undefined where it names none, or its page is closed. A context and a loop
- * look where the focus is.
+ * whatever is in focus; undefined where it names none, or its page is closed.
  */
-function homeOf(a: StepAction, ctx: RunCtx): { app: App } | { page: Page } | undefined {
-  let home: { app: App } | { page: Page } | undefined;
+function homeOf(a: StepAction, ctx: RunCtx): Home | undefined {
+  const home = homeOfAll(keptIn(a, comparedValues(a)), a, ctx);
+  // `it`: where the phrase before found it.
+  const page = !home && a.target && 'it' in a.target && ctx.prev ? pageOfHeld(ctx.prev) : undefined;
+  return home ?? (page && !page.isClosed() && page !== ctx.page && !ctx.app ? { page } : undefined);
+}
+
+/** The one place these are kept in; undefined with none. */
+function homeOfAll(refs: NamedTarget[], a: StepAction, ctx: RunCtx): Home | undefined {
+  let home: Home | undefined;
   let first = '';
-  for (const ref of a.word === 'in' || a.word === 'repeat' ? [] : keptIn(a)) {
+  for (const ref of refs) {
     const held = namedInApp(ref);
     const app = held && allApps(ctx.ti).apps.find((x) => held.isIn(x.host));
     if (held && !app)
@@ -1533,9 +1560,83 @@ function homeOf(a: StepAction, ctx: RunCtx): { app: App } | { page: Page } | und
     first ||= ref.$named;
     home ??= at;
   }
-  // `it`: where the phrase before found it.
-  const page = !home && a.target && 'it' in a.target && ctx.prev ? pageOfHeld(ctx.prev) : undefined;
-  return home ?? (page && !page.isClosed() && page !== ctx.page && !ctx.app ? { page } : undefined);
+  return home;
+}
+
+/** Where an element was kept, for a value that is read there while the phrase stays where it is. */
+class KeptAt {
+  readonly home: Home;
+  constructor(home: Home) {
+    this.home = home;
+  }
+}
+
+/**
+ * A phrase that holds its thing against a value read off an element kept in another browser, tab or app
+ * (`ensure the 1st Cell text equals the 1st Cell text in {{order}}`): that value is read where the element
+ * is, and the phrase's own thing where the phrase is.
+ */
+function comparedWhereKept(a: StepAction, ctx: RunCtx): StepAction {
+  const { check } = a.lex ?? {};
+  const values = comparedValues(a);
+  if (!check && !values.length) return a;
+  const own = homeOf(a, ctx);
+  const led = own && !atHome(own, ctx);
+  // One page holds both, and nothing says that the thing a check is on is in the other's.
+  if (
+    led &&
+    check &&
+    check.subject.kind !== 'value' &&
+    asksWhichOne(check.claim) &&
+    !keptBy([check.subject]).length
+  )
+    throw new PbError('E_INPUT', `${said(a)}: nothing says that both are in one place`, {
+      possibleCause:
+        'this may be because one of them was kept in another browser, tab or app: a context in front looks for both there (in {{order}}, ensure …)',
+    });
+  const app = appInFocus(ctx);
+  const at: Home = own ?? (app ? { app } : { page: ctx.page });
+  const moved = new Map<object, object>();
+  for (const v of values) {
+    const home = homeOfAll(keptBy([v]), a, ctx);
+    if (!home && led && check && readsPage(v))
+      throw new PbError(
+        'E_INPUT',
+        `${said(a)}: one side was kept in another browser or app, and the other is of the page the line is on`,
+        {
+          possibleCause:
+            'this may be because both are there (a context in front looks for both: in {{order}}, ensure …), or one is a value to save first',
+        },
+      );
+    const same =
+      home && ('app' in home ? 'app' in at && at.app === home.app : 'page' in at && at.page === home.page);
+    if (home && !same) moved.set(v, readAt(v, [new KeptAt(home)]));
+  }
+  if (!moved.size) return a;
+  const swap = (x: unknown): unknown => {
+    if (!x || typeof x !== 'object') return x;
+    const there = moved.get(x);
+    if (there) return there;
+    if (Array.isArray(x)) return x.map(swap);
+    return Object.fromEntries(Object.entries(x).map(([k, v]) => [k, swap(v)]));
+  };
+  const { lex, contexts } = a;
+  return { ...a, ...(swap({ lex, contexts }) as Pick<StepAction, 'lex' | 'contexts'>) };
+}
+
+/** Whether the phrases of a line are where a kept element is: in its app, or on its page with no app over it. */
+const atHome = (home: Home, ctx: RunCtx): boolean =>
+  'app' in home ? appInFocus(ctx) === home.app : ctx.page === home.page && !appInFocus(ctx);
+
+/** Lead the phrases of a line to where a kept element is, as naming its browser, its tab or its app would. */
+async function goHome(home: Home, there: RunCtx): Promise<void> {
+  if ('app' in home) {
+    Object.assign(there, { app: home.app, appAt: undefined });
+    return;
+  }
+  const { key } = browserOf(pagePlace(there.ti, home.page))!;
+  if (there.session?.key !== key || appInFocus(there)) await goToBrowser(there, { key });
+  if (there.page !== home.page) await goToTab(there, home.page);
 }
 
 /** A phrase on the page: where the elements it names are kept, or in focus. The page in focus stays so. */
@@ -1756,6 +1857,21 @@ function phraseLevel(a: StepAction, ctx: RunCtx): { reach: ReturnType<typeof rea
   };
 }
 
+/** What a line goes to, opens and closes: a place, not a thing of the page. */
+const PLACES = new Set<StepAction['kind']>(['browser', 'tab', 'window', 'app']);
+
+/** The page a phrase is on as it begins; none in an app, and none for one that leads to another place. */
+function pageOfPhrase(a: StepAction, ctx: RunCtx): Page | undefined {
+  if (a.inApp || a.app || PLACES.has(a.kind)) return undefined;
+  try {
+    const home = homeOf(a, ctx) ?? (appFor(a, ctx) ? undefined : { page: ctx.page });
+    return home && 'page' in home ? home.page : undefined;
+  } catch {
+    // What it names is gone: the phrase says so.
+    return undefined;
+  }
+}
+
 /** A phrase, with what PlayBlocks' own work in it comes to on an account of its own. */
 const runPhraseHeld = (a: StepAction, ctx: RunCtx, run: () => Promise<unknown>): Promise<unknown> =>
   counted((account) => runPhraseCounted(a, ctx, run, account));
@@ -1779,7 +1895,7 @@ async function runPhraseCounted(
   noteCoreOverrides();
   openedNow = [];
   watchLoads(ctx.page);
-  newMoment();
+  newMoment(pageOfPhrase(a, ctx));
   if (!inTrigger.getStore()) {
     const { triggers } = triggersInForce();
     const items = Object.values(triggers).filter((t) => t !== 'off');
@@ -2022,11 +2138,8 @@ async function runActions(actions: StepAction[], ctx: RunCtx, nested = false): P
 /** What a place gives the phrases of a line that look in it: where they look, and `it`, its element. */
 function inside(ctx: RunCtx, r: Place): Partial<RunCtx> {
   if ('app' in r) return { app: r.app, appAt: { app: r.app, state: { ...r.state } } };
-  return {
-    root: r.loc,
-    prev: r.loc,
-    at: { ...ctx.at, ...(r.scope ? { scope: r.scope, prev: r.scope } : {}) },
-  };
+  const { scope } = r.state;
+  return { root: r.loc, prev: r.loc, at: { ...ctx.at, ...r.state, ...(scope ? { prev: scope } : {}) } };
 }
 
 /** How long a phrase that looks once waits: no time at all, where 0 would be no limit to Playwright. */
@@ -2143,9 +2256,18 @@ const PAGE_SIDE: LoopSide<RunCtx> = {
         rest,
       );
   },
+  whereKept(a, ctx) {
+    const home = homeOf(a, ctx);
+    if (!home || atHome(home, ctx)) return undefined;
+    return (line) => away(ctx, (there) => goHome(home, there), line);
+  },
   went: keepWent,
   guard: guarded,
-  async eachContext(many, ctx, rest) {
+  async eachContext(named, ctx, rest) {
+    const many =
+      'kind' in named
+        ? comparedWhereKept({ word: word('in'), lex: { query: named } }, ctx).lex!.query!
+        : named;
     await forEachItem(
       many,
       {
@@ -2170,7 +2292,8 @@ const PAGE_SIDE: LoopSide<RunCtx> = {
       noActionLabel(a, 'no');
       return;
     }
-    const set = a.lex?.query?.kind === 'thing' ? a.lex.query : undefined;
+    const { query } = comparedWhereKept(a, ctx).lex ?? {};
+    const set = query?.kind === 'thing' ? query : undefined;
     await forEachItem(
       set ?? e.what,
       { need: e.need, context: e.context || !!e.as, shown: e.what },
@@ -2422,7 +2545,11 @@ const lexEvaluator = (ctx: RunCtx) => {
 
 /** The evaluator where contexts lead: what a check holds its thing against is read there. */
 async function evaluatorIn(at: StepAction[], ctx: RunCtx): Promise<ReturnType<typeof stepEvaluator>> {
-  const there = await lookingIn(at, ctx);
+  const kept = at[0] as unknown;
+  const there =
+    kept instanceof KeptAt
+      ? { ...ctx, prev: undefined, root: undefined, app: undefined, appAt: undefined, at: {}, ...kept.home }
+      : await lookingIn(at, ctx);
   return there.app ? lookInApp(there.app, there).ev : pageEvaluator(there);
 }
 
@@ -3393,10 +3520,15 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
     ctx.mode = 'full';
     return;
   }
+  a = comparedWhereKept(a, ctx);
   const app = appFor(a, ctx);
-  if (!app) return onItsPage(a, ctx);
-  await preResolve(a, ctx);
-  return runInApp(a, app, ctx, placeIn(app, ctx));
+  const here = async () => {
+    if (!app) return onItsPage(a, ctx);
+    await preResolve(a, ctx);
+    return runInApp(a, app, ctx, placeIn(app, ctx));
+  };
+  // What is left for the test's end runs where the test is by then.
+  return RUN_WORDS.has(a.word) && !a.atEnd ? runInPlace(ctx, here) : here();
 }
 
 /** Run one phrase on the page, or by the test itself (opening, switching, values). */
@@ -3504,6 +3636,15 @@ async function onPage(a: StepAction, ctx: RunCtx): Promise<unknown> {
         });
         focusCtx(ctx);
         return;
+      }
+      if (a.kind === 'tab') {
+        const { session } = ctx;
+        if (!session) throw noBrowser(ctx);
+        const tab = await session.context.newPage();
+        leaveApp(ctx);
+        // An app in focus is over it no more.
+        if (appInFocus(ctx)) await goToBrowser(ctx, { key: session.key });
+        return goToTab(ctx, tab);
       }
       {
         const name = writtenText(a, a.value);
@@ -3707,7 +3848,8 @@ function testKit(ctx: RunCtx): TestKit {
       parent: () => parentMap(ctx.caller),
       named(name) {
         const sentence = namedSentences.get(name);
-        return sentence === undefined ? undefined : () => pb(sentence, { page: ctx.page });
+        if (sentence === undefined) return undefined;
+        return () => pb(sentence, appInFocus(ctx) ? {} : { page: ctx.page });
       },
       namedKeys: () => [...namedSentences.keys()],
       title: () => info()?.title,
@@ -4375,6 +4517,9 @@ async function lineStep(
   return result;
 }
 
+/** Whether contexts say where the phrases look: in an element, or by what they are near or not in. */
+const placed = (s: DriverState): boolean => !!(s.scope || s.with?.length || s.apart?.length);
+
 /**
  * Where the steps nested under a line's colon look: where a phrase at the line's end would, in the app
  * it has led to or on the page. Nothing where they look there already (a loop's item).
@@ -4382,9 +4527,38 @@ async function lineStep(
 async function colonPlace(ctx: RunCtx): Promise<Place | undefined> {
   const app = appInFocus(ctx);
   if (app) return { app, state: { ...placeIn(app, ctx) } };
+  if (!ctx.root && !placed(ctx.at)) return undefined;
+  const { with: near, apart } = ctx.at;
   const now = insideOf.getStore();
-  if (!ctx.root || (now && 'loc' in now && now.loc === ctx.root)) return undefined;
-  return placeOnPage(ctx.page, ctx.root);
+  if (now && !('app' in now) && now.loc === ctx.root && now.state.with === near && now.state.apart === apart)
+    return undefined;
+  const { page, loc, state } = ctx.root
+    ? await placeOnPage(ctx.page, ctx.root)
+    : { page: ctx.page, state: ctx.at };
+  return { page, loc, state: { scope: state.scope, with: near, apart } };
+}
+
+/** The words that run steps written elsewhere: a flow, a test, a named step. */
+const RUN_WORDS: ReadonlySet<string> = new Set([word('run'), word('run flow'), word('run test')]);
+
+/**
+ * Run what a phrase runs where the line has led to (`in the "Orders" App, run "Check"`, `in the 2nd Row,
+ * run "Pick it"`): its steps look there, as steps under the line's colon would. What the line acted on
+ * before is no `it` of theirs.
+ */
+async function runInPlace<T>(ctx: RunCtx, fn: () => Promise<T>): Promise<T> {
+  const app = appInFocus(ctx);
+  // An app that is in focus, with nothing the line says of where, is the one its steps find themselves in.
+  if (app && !ctx.app && !placed(placeIn(app, ctx))) return fn();
+  const place = await colonPlace(ctx);
+  if (!place) return fn();
+  place.state.prev = place.state.scope;
+  try {
+    return await inPlace(place, fn);
+  } finally {
+    // Its steps went on to another app or browser: so has the line.
+    if ('app' in place && place.left) ctx.app = undefined;
+  }
 }
 
 /**
