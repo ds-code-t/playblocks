@@ -3,7 +3,7 @@
 status: active
 purpose: Take step 5ao of docs/plan.md: the rest of what pass 5ac found (findings 4 to 7 and 9), to completion
 started: 2026-12-22T18:43:31Z
-last seen: 2026-12-22T18:43:58Z
+last seen: 2026-12-22T18:44:43Z
 inbox mark: 2026-12-22T18:43:31Z
 
 ## Log
@@ -14,3 +14,4 @@ inbox mark: 2026-12-22T18:43:31Z
 - 2026-12-22T17:45:28Z ended: took the earlier free step 5am instead, as build-5am2-1222; 5ao is free
 - 2026-12-22T18:43:31Z started: Take step 5ao of docs/plan.md: the rest of what pass 5ac found (findings 4 to 7 and 9), to completion
 - 2026-12-22T18:43:58Z claimed step-5ao
+- 2026-12-22T18:44:43Z changed what step-5ao touches
