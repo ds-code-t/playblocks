@@ -189,7 +189,7 @@ interface FrameNote {
 /** The frame each test kept last: the next one is kept as its changes against it. */
 const lastKept = new WeakMap<TestInfo, FrameBase>();
 
-/** A step's page, read and not yet written, with its note and the moment it was read. */
+/** A page read in a step and not yet written, with its note and the moment it was read. */
 interface Waiting {
   held: Held;
   note: FrameNote;
@@ -197,6 +197,11 @@ interface Waiting {
 }
 /** Each test's pages waiting to be written, in the order they were read. */
 const waiting = new WeakMap<TestInfo, Waiting[]>();
+function waitingOf(ti: TestInfo): Waiting[] {
+  let list = waiting.get(ti);
+  if (!list) waiting.set(ti, (list = []));
+  return list;
+}
 /**
  * How many elements a test's unwritten pages hold at most: each holds DevTools' reply and the tree
  * taken from it, about 2.6 KB an element (measured: 15 MB for 5,616). Past it the oldest are written
@@ -212,9 +217,10 @@ export async function writeHeldFrames(ti: TestInfo, hold?: number): Promise<void
   const list = waiting.get(ti);
   // A read held twice (the page unchanged) counts once.
   const held = () => [...new Set(list?.map((w) => w.held))].reduce((n, h) => n + h.elements, 0);
-  // The newest waits even on a page past that size: the phrase it was kept before is still to say
-  // which element it acted on.
-  while (list?.length && (hold === undefined || (list.length > 1 && held() > hold))) {
+  // The newest a phrase was kept before waits even on a page past that size, and what came after it
+  // with it: that phrase is still to say which element it acted on.
+  const open = list?.findLast((w) => w.note.sentence !== undefined);
+  while (list?.length && (hold === undefined || (list[0] !== open && held() > hold))) {
     const w = list.shift()!;
     let frame: SnapshotFile;
     try {
@@ -225,6 +231,19 @@ export async function writeHeldFrames(ti: TestInfo, hold?: number): Promise<void
     const { words, assets, ms } = w.held;
     await keepOne(ti, { frame, words, assets, ms }, w.note, w.when).catch(() => undefined);
   }
+}
+
+/**
+ * Keep a page read while a step runs (something appeared) in its turn among the steps' own: it is
+ * written with them, so it hurries none of them.
+ */
+export async function keepInTurn(
+  ti: TestInfo,
+  { frame, ...taken }: Taken & { elements: number },
+  note: FrameNote,
+): Promise<void> {
+  waitingOf(ti).push({ held: { ...taken, frame: () => frame }, note, when: whenNow() });
+  await writeHeldFrames(ti, HOLD_ELEMENTS);
 }
 
 /** Keep a frame in the run record: the one way a page enters it. Gives the frame's id. */
@@ -314,10 +333,8 @@ export async function keepStepFrame(
     if (stamp && after && stamp.content === after.content) lastTaken.set(page, { stamp: after, held });
     else lastTaken.delete(page);
   }
-  let list = waiting.get(ti);
-  if (!list) waiting.set(ti, (list = []));
   const note: FrameNote = { name: phrase, sentence, ...(target ? { target } : {}) };
-  list.push({ held, note, when });
+  waitingOf(ti).push({ held, note, when });
   await writeHeldFrames(ti, HOLD_ELEMENTS);
   return note;
 }

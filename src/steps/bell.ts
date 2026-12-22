@@ -245,7 +245,7 @@ async function captureAppeared(
   // Read from outside, within the level in force for steps: never taken in the page quietly.
   const { snap, read } = await frameForBell(page);
   if (secretTyped()) return;
-  const { keepFrame, keptFrame, toldPage } = await import('./frames.ts');
+  const { keepInTurn, keptFrame, toldPage } = await import('./frames.ts');
   const file = read.file();
   b.seen = snap;
   // With no earlier read of the page to compare with, nothing can be told to be new.
@@ -272,9 +272,9 @@ async function captureAppeared(
   const drawn = await frameDrawing(page, read.drawn, read.sheets);
   const { assets } = drawn;
   const frame = keptFrame(file, drawn);
-  await keepFrame(
+  await keepInTurn(
     ti,
-    { frame, words: () => pageWords(snap), assets, ms: Date.now() - t },
+    { frame, words: () => pageWords(snap), assets, ms: Date.now() - t, elements: read.elements },
     { name: `when ${label} appeared`.slice(0, 160) },
   );
 }

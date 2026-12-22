@@ -68,3 +68,38 @@ test('pages read in the steps are written at the end, in order, at the moment ea
     assert.ok(gunzipSync(readFileSync(file)).length > 0);
   }
 });
+
+const LATE = `import { pb, test } from 'playblocks';
+test('a late message', async ({ page }) => {
+  await page.setContent(\`<!doctype html><h1>Order</h1><button onclick="setTimeout(() => { out.textContent = 'Card declined' }, 250); setTimeout(() => { next.hidden = false }, 1500)">Pay</button>
+    <button id="next" hidden>Next</button><p id="out" role="alert"></p>\`);
+  await pb('click the "Pay" Button');
+  await pb('click the "Next" Button');
+});
+`;
+
+test('a message that comes while a step waits is kept beside its page, which still says what the step acted on', async (t) => {
+  const dir = freshProject(t, {
+    'playwright.config.ts':
+      "import { defineConfig } from 'playblocks';\nexport default defineConfig({ workers: 1 });\n",
+    't.spec.ts': LATE,
+  });
+  await runTests(dir, {});
+  const res = join(dir, 'playblocks-results');
+  const launch = readdirSync(res).find((x) => existsSync(join(res, x, 'launch.json')))!;
+  const run = readdirSync(join(res, launch)).find((d) => existsSync(join(res, launch, d, 'record.json')))!;
+  const frames = readFileSync(join(res, launch, run, 'log.jsonl'), 'utf8')
+    .trim()
+    .split('\n')
+    .map((l) => JSON.parse(l))
+    .filter((e) => e.k === 'frame');
+  assert.deepEqual(
+    frames.map((f) => f.msg),
+    ['click the "Pay" Button', 'click the "Next" Button', 'when alert "Card declined" appeared'],
+  );
+  assert.ok(
+    frames.slice(0, 2).every((f) => /^n\d+$/.test(f.d.acted)),
+    JSON.stringify(frames),
+  );
+  assert.ok(frames[1].t <= frames[2].t && frames[2].st === 2);
+});
