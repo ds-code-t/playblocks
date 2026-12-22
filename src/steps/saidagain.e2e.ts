@@ -1,0 +1,110 @@
+// A secret the test typed that a page says again its own way, in groups, in capitals or in its console,
+// is in no file of the run; and a field that was cleared holds none, though its mask leaves it never
+// empty. Every file a run leaves is read.
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { filesLeft, freshProject, standsIn } from '../../scripts/testkit.ts';
+import { runTests } from '../config/index.ts';
+
+const CONFIG = "import { defineConfig } from 'playblocks';\nexport default defineConfig({ workers: 1 });\n";
+/** A spec whose tests each open a page of their own and run some lines, the last of which fails. */
+const spec = (tests: Record<string, { page: string; lines: string[] }>): string =>
+  `import { pb, test } from 'playblocks';
+const tests = ${JSON.stringify(tests)};
+for (const [name, { page: body, lines }] of Object.entries(tests))
+  test(name, async ({ page }) => {
+    await page.setContent('<!doctype html><title>Shop</title>' + body);
+    for (const line of lines) await pb(line, { timeout: 700 });
+  });
+`;
+/** What the run itself wrote: not the copy of the spec in the record, which says what these pages hold. */
+const written = ([p]: [string, string]) => !p.endsWith('spec.ts');
+
+test('a long secret with a digit in it is that secret however a page says it again, a short one or a word is not', async (t) => {
+  const says = (js: string) =>
+    `<label>Key <input id="key"></label><p id="echo">nothing</p><button onclick="const v = key.value; ${js}">Pay</button>`;
+  const lines = [
+    'enter "{{secret:KEY}}" into the "Key" Textbox',
+    'click the "Pay" Button',
+    'wait for the "nothing" Text to disappear',
+    'ensure the "Key" Textbox is "wrong"',
+  ];
+  const GROUPS = 'v.toUpperCase().match(/.{1,4}/g)';
+  const dir = freshProject(t, {
+    'playwright.config.ts': CONFIG,
+    't.spec.ts': spec({
+      'in capitals': { page: says(`echo.textContent = 'You typed ' + v.toUpperCase()`), lines },
+      'in groups, marked': {
+        page: says(`echo.innerHTML = '<b>' + ${GROUPS}.join('</b>&nbsp;<b>') + '</b>'`),
+        lines,
+      },
+      'in the console alone': {
+        page: says(`echo.textContent = 'sent'; console.log('paid with ' + ${GROUPS}.join('-'))`),
+        lines,
+      },
+      'a word': {
+        page: says(`echo.textContent = 'Kestrelmoon is a bird'`),
+        lines: ['enter "{{secret:WORD}}" into the "Key" Textbox', ...lines.slice(1)],
+      },
+    }),
+  });
+  await assert.rejects(
+    runTests(
+      dir,
+      {},
+      {
+        ...process.env,
+        PLAYBLOCKS_SECRET_KEY: 'qx7rp2mk9vtz4hwd',
+        PLAYBLOCKS_SECRET_WORD: 'kestrelmoon',
+      },
+    ),
+    /4 failed/,
+  );
+  const files = filesLeft(dir).filter(written);
+  assert.deepEqual(standsIn(files, /qx7r|p2mk|9vtz|4hwd/gi), []);
+  assert.ok(files.some(([p, text]) => p.endsWith('log.jsonl') && text.includes('paid with ******')));
+  assert.ok(files.some(([p, text]) => p.includes('/frames/') && text.includes('Kestrelmoon is a bird')));
+});
+
+test('a field whose mask never leaves it empty holds no secret once it is cleared', async (t) => {
+  /** A field whose script takes each key itself, as input masks do, and writes what `shown` makes of the digits. */
+  const masked = (shown: string) =>
+    `<label>Key <input id="key"></label><p id="echo">nothing</p><button onclick="echo.textContent = 'for ' + key.value">Pay</button>
+    <script>
+      let digits = '';
+      const draw = () => { key.value = (${shown})(digits); key.dispatchEvent(new Event('input', { bubbles: true })); };
+      key.value = (${shown})('');
+      key.addEventListener('keydown', (e) => {
+        if (e.ctrlKey || e.metaKey || e.key === 'Tab') return;
+        e.preventDefault();
+        if (/^\\d$/.test(e.key)) digits += e.key;
+        else if (e.key === 'Backspace' || e.key === 'Delete') digits = '';
+        draw();
+      });
+    </script>`;
+  const lines = [
+    'enter "{{secret:DAY}}" into the "Key" Textbox',
+    'press "Delete"',
+    'enter "24121999" into the "Key" Textbox',
+    'click the "Pay" Button',
+    'ensure the "Key" Textbox is "wrong"',
+  ];
+  const dir = freshProject(t, {
+    'playwright.config.ts': CONFIG,
+    't.spec.ts': spec({
+      'a date': {
+        page: masked("(d) => d.padEnd(8, '_').replace(/^(..)(..)(....).*/, '$1.$2.$3')"),
+        lines,
+      },
+      'an amount': { page: masked("(d) => '$' + (d || '0.00')"), lines },
+    }),
+  });
+  await assert.rejects(runTests(dir, {}, { ...process.env, PLAYBLOCKS_SECRET_DAY: '17031984' }), /2 failed/);
+  const files = filesLeft(dir).filter(written);
+  assert.deepEqual(standsIn(files, /17\.?03\.?1984/g), []);
+  for (const said of ['for 24.12.1999', 'for $24121999'])
+    assert.ok(
+      files.some(([p, text]) => p.includes('/frames/') && text.includes(said)),
+      said,
+    );
+});

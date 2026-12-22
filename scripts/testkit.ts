@@ -310,6 +310,17 @@ export function filesLeft(dir: string, root = dir): [string, string][] {
   });
 }
 
+/** Where a text stands in the files a run left, each with what is round it: none, where a secret is masked. */
+export const standsIn = (files: [string, string][], sought: RegExp): string[] => [
+  ...new Set(
+    files.flatMap(([p, text]) =>
+      [...`${p}\n${text}`.matchAll(sought)].map(
+        (m) => `${p}: ${`${p}\n${text}`.slice(Math.max(0, m.index - 60), m.index + 40)}`,
+      ),
+    ),
+  ),
+];
+
 /** Every picture (PNG) a run left in a folder, by its path as `filesLeft` gives it: those in a report's zip too. */
 export function picturesLeft(dir: string, root = dir): [string, Buffer][] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((e): [string, Buffer][] => {
