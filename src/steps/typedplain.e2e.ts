@@ -49,7 +49,7 @@ test('a password typed from a plain value is in no file of the run, and the test
     Object.entries(WAYS).map(([way, { page, lines }]) => [
       way,
       {
-        page: (page ?? FORM).replace('BADGE', 'badgeqq77'),
+        page: page ?? FORM,
         lines: lines.map((l) => l.replaceAll('$', `{{${way}.it}}`).replace('VALUE', typedIn(way))),
       },
     ]),
@@ -65,7 +65,7 @@ test('a password typed from a plain value is in no file of the run, and the test
 const tests = ${JSON.stringify(tests)};
 for (const [name, { page: body, lines }] of Object.entries(tests))
   test(name, async ({ page }) => {
-    await page.route('https://shop.test/**', (r) => r.fulfill({ contentType: 'text/html', body: '<!doctype html><title>Shop</title>' + body }));
+    await page.route('https://shop.test/**', (r) => r.fulfill({ contentType: 'text/html', body: '<!doctype html><title>Shop</title>' + body.replace('BADGE', ['badge', 'qq77'].join('')) }));
     await page.goto('https://shop.test/');
     for (const line of lines) await pb(line, { timeout: 700 });
     await pb('click the "Go" Button');

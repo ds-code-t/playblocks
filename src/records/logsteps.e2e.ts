@@ -67,6 +67,18 @@ test('stops in a flow', async () => {
   await pb('click the "Accept" Button', { timeout: 300 }).catch(() => undefined);
   await pb('run "Stops"');
 });
+test('tried before', async () => {
+  const thanks = 'ensure the "Thanks" Heading is visible';
+  await pb(thanks, { timeout: 300 }).catch(() => undefined);
+  await add();
+  await pb('run "Stops"').catch(() => undefined);
+  for (let i = 1; ; i++)
+    try {
+      await pb(thanks, { timeout: 300 });
+    } catch (e) {
+      if (i === 2) throw e;
+    }
+});
 test('fails softly', async () => {
   await pb('verify the "Nope" Heading is visible', { timeout: 300 });
   await add();
@@ -172,6 +184,31 @@ test('what a run logs stands under the step that did it, and the run failed at t
     `5 in 4 ${ADD}`,
     '6 in 4 ensure the "Thanks" Heading is visible: phrase, error',
   ]);
+  // The same words tried before, by the test's own code and in a flow: the run failed at the one that ended it.
+  const tried = run('tried before');
+  assert.deepEqual(told(tried), [
+    '-',
+    `1 ${ADD}`,
+    '2 ensure the "Thanks" Heading is visible: phrase',
+    `3 ${ADD}`,
+    '4 run "Stops": phrase',
+    '5 in 4 Stops',
+    `6 in 5 ${ADD}`,
+    '7 in 5 ensure the "Thanks" Heading is visible: phrase',
+    '8 ensure the "Thanks" Heading is visible: phrase',
+    '9 ensure the "Thanks" Heading is visible: phrase, error',
+  ]);
+  // Each error of a step's says where the test calls it, in Playwright's own reports too.
+  const calls = (words: string) =>
+    SPEC.split('\n').flatMap((l, i) => (l.includes(words) ? [`steps.spec.ts:${i + 1}`] : []));
+  assert.deepEqual(
+    tried.record.errors.map((e) => e.loc),
+    calls('  await pb(thanks, { timeout: 300 });'),
+  );
+  assert.deepEqual(
+    run('stops in a flow').record.errors.map((e) => e.loc),
+    calls('  await pb(\'run "Stops"\');'),
+  );
   assert.deepEqual(told(run('fails softly')), [
     '-',
     `1 ${ADD}`,
@@ -196,6 +233,7 @@ test('what a run logs stands under the step that did it, and the run failed at t
     return (said as string[]).find((l) => l.startsWith('failing: '));
   };
   assert.equal(await failing('stops in a flow'), 'failing: step 6 ensure the "Thanks" Heading is visible');
+  assert.equal(await failing('tried before'), 'failing: step 9 ensure the "Thanks" Heading is visible');
   assert.equal(await failing('fails softly'), 'failing: step 2 verify the "Nope" Heading is visible');
   assert.equal(await failing('cut off'), 'failing: step 2 Outer');
   const line = (title: string) => String(run(title).record.summary?.line);

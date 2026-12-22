@@ -506,6 +506,15 @@ test('behind a bar that stays in place an element is scrolled clear of it; behin
       (n) => n.tag === 'b',
     )!.reveal;
   assert.deepEqual(list(''), [{ action: 'scroll', target: 'list', dx: 0, dy: -50 }]);
+  // One wider than what a column that stays leaves free begins right behind it, from the right where the
+  // words do; what a border shows beside the column is no place.
+  const wide = (dir: string, x: number, bar: number) =>
+    pageOf(`<div data-pb-id="list" dir="${dir}" data-pb-box="0,0,242,100" data-pb-ov="auto" data-pb-scroll="200,0,742,100,242,100">
+      <i data-pb-id="bar" data-pb-box="${bar},40,120,20" data-pb-stays="sticky" data-pb-hit="5">Ada</i><b data-pb-box="${x},40,300,20" data-pb-hit="1" data-pb-veil="1" data-pb-cover="bar">500</b></div>`).nodes.find(
+      (n) => n.tag === 'b',
+    )!.reveal;
+  assert.deepEqual(wide('ltr', -20, 1), [{ action: 'scroll', target: 'list', dx: -142, dy: 0 }]);
+  assert.deepEqual(wide('rtl', -80, 121), [{ action: 'scroll', target: 'list', dx: 100, dy: 0 }]);
 });
 
 test('what lies over an element hides it by how much of it shows through, and a click is told apart from that', () => {

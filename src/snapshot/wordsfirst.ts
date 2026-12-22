@@ -28,7 +28,8 @@ import {
   SEVERITY_SHAPES,
   withoutLibrary,
 } from '../element-types/index.ts';
-import { besides, calledBy, ligature, parentOf, ROW, TABLE, tableOf } from './besides.ts';
+import { besides, calledBy, ligature } from './besides.ts';
+import { columns, parentOf, ROW, TABLE, tableOf } from './columns.ts';
 import type { Drawn } from './drawing.ts';
 import { byIdFrom, naming } from './ids.ts';
 import { ATTR } from './model.ts';
@@ -346,15 +347,12 @@ export function wordsFirst(q: WordsQuery, env: WordsEnv): WordsResult {
     }
     return false;
   };
+  const under = columns(env.box);
   const underHeader = (h: Element): Element[] => {
-    const hb = B(h);
-    if (!hb) return [];
+    if (!B(h)) return [];
     const t = tableOf(h);
-    const inBand = (e: Element) => {
-      const b = B(e);
-      return !!b && cx(b) >= hb.left - 2 && cx(b) <= hb.right + 2 && b.top >= hb.top - 2 && !contains(e, h);
-    };
-    const typedIn = allOfType(t).filter((e) => inBand(e) && !contains(h, e) && e !== h);
+    const inColumn = (e: Element) => under(h, e);
+    const typedIn = allOfType(t).filter(inColumn);
     if (typedIn.length) return typedIn;
     // A Field or a Column is a value cell under its header, whatever the type's own elements are.
     const cellsWanted =
@@ -362,31 +360,16 @@ export function wordsFirst(q: WordsQuery, env: WordsEnv): WordsResult {
       q.routes.includes('value beside') ||
       (q.roles.length > 0 && q.roles.every((r) => r === 'cell' || r === 'gridcell'));
     if (!cellsWanted) return [];
-    const cells = [...t.querySelectorAll('td, [role=cell], [role=gridcell], mat-cell')].filter(
-      (e) => inBand(e) && !contains(h, e) && B(e)!.top >= hb.bottom - 2,
-    );
+    const cells = [...t.querySelectorAll('td, [role=cell], [role=gridcell], mat-cell')].filter(inColumn);
     if (cells.length) return cells;
     // Cells with no roles (div grids, custom tags): the leaf texts under the header.
-    return leafCells(t).filter((e) => inBand(e) && !contains(h, e) && B(e)!.top >= hb.bottom - 2);
+    return leafCells(t).filter(inColumn);
   };
   /** Whether a cell sits under a column header of its table: it is then called by the header. */
-  const headed = (c: Element): boolean => {
-    const cb = B(c);
-    if (!cb) return false;
-    const t = tableOf(c);
-    return [...t.querySelectorAll('th, [role=columnheader]')].some((h) => {
-      const hb = B(h);
-      return (
-        !!hb &&
-        env.roleOf(h) === 'columnheader' &&
-        h !== c &&
-        !contains(h, c) &&
-        cx(cb) >= hb.left - 2 &&
-        cx(cb) <= hb.right + 2 &&
-        cb.top >= hb.bottom - 2
-      );
-    });
-  };
+  const headed = (c: Element): boolean =>
+    [...tableOf(c).querySelectorAll('th, [role=columnheader]')].some(
+      (h) => env.roleOf(h) === 'columnheader' && under(h, c),
+    );
   const valueBeside = (label: Element): [Element | undefined, string] => {
     const lb = B(label);
     if (!lb) return [undefined, ''];

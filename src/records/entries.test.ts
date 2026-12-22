@@ -222,16 +222,21 @@ test('what a step did is under that step, by its number: two written alike, one 
   );
 });
 
+/** A step's error as Playwright tells it, called on a line of the test's own file. */
+const stackAt = (line: number) =>
+  `Error: x\n    at pb (/p/node_modules/playblocks/dist/steps/run.js:3646:18)\n    at /p/shop.spec.ts:${line}:3`;
+
 test("each of the test's errors is of the innermost step that says it, and the run failed at the first", () => {
-  const step = (title: string, err?: string, around?: number) => ({
+  const step = (title: string, err?: string, around?: number, line?: number) => ({
     title,
     start: 1010,
     ms: 100,
     ok: !err,
     ...(err ? { err } : {}),
     ...(around ? { in: around } : {}),
+    ...(line ? { stack: stackAt(line) } : {}),
   });
-  const failedAt = (steps: ReturnType<typeof step>[], errors: string[]) => {
+  const failedAt = (steps: ReturnType<typeof step>[], errors: string[], lines: number[] = []) => {
     const { entries } = buildEntries(
       {
         title: 'pays',
@@ -239,7 +244,7 @@ test("each of the test's errors is of the innermost step that says it, and the r
         startedAt: 1000,
         ms: 900,
         steps,
-        errors: errors.map((msg) => ({ msg })),
+        errors: errors.map((msg, i) => ({ msg, ...(lines[i] ? { stack: stackAt(lines[i]) } : {}) })),
         events: [],
       },
       new Templates(),
@@ -257,6 +262,19 @@ test("each of the test's errors is of the innermost step that says it, and the r
     failedAt([step('a', gone), step('b', gone), step('c'), step('d', 'late')], [gone, gone, 'late']),
     [1, [1, 2, 4]],
   );
+  // What the test tried before in the same words, and let fail, is not it: the one at the error's place in
+  // the code is, and of those there (a loop that tries again) the last.
+  const tries = [
+    step('a', gone, 0, 9),
+    step('b', gone, 0, 11),
+    step('b', gone, 0, 11),
+    step('c', gone, 0, 14),
+  ];
+  assert.deepEqual(failedAt(tries, [gone]), [4, [4]]);
+  assert.deepEqual(failedAt(tries, [gone], [11]), [3, [3]]);
+  assert.deepEqual(failedAt(tries, [gone], [9]), [1, [1]]);
+  assert.deepEqual(failedAt(tries, [gone, gone], [11, 14]), [3, [3, 4]]);
+  assert.deepEqual(failedAt(tries, [gone, gone, gone], [9, 11, 11]), [1, [1, 2, 3]]);
   // What the test left to run says which it was in front of the step's own words.
   const nope = 'no Button is called "Nope"';
   assert.deepEqual(

@@ -115,32 +115,31 @@ export class Templates {
 /** Frames that belong to tools, not the project: Playwright, Node, PlayBlocks itself, dependencies. */
 const FRAMEWORK = /node_modules|node:internal|\(node:|[\\/]playblocks[\\/](dist|src)[\\/]|<anonymous>/;
 
+/** Whose a frame of a tool's is. */
+const toolOf = (frame: string): string =>
+  /playwright/.test(frame)
+    ? 'playwright'
+    : /node:|\(node:/.test(frame)
+      ? 'node'
+      : /playblocks/.test(frame)
+        ? 'playblocks'
+        : 'deps';
+
 /**
  * Fold a stack: the first frame in the project's own code, then how many tool frames follow, then
- * the throw site when it differs. Sentry's in-app rule, applied to tests.
+ * the throw site when it differs (a step fails where the test calls it, so PlayBlocks' own frames in front
+ * of that are only counted). Sentry's in-app rule, applied to tests.
  */
 function foldStack(stack: string): { head: string; folded: string; inApp?: string } {
   const lines = stack.split('\n');
   const head = clip(lines[0] ?? '', 200);
   const frames = lines.filter((l) => /^\s+at /.test(l)).map((l) => l.trim());
   const inApp = frames.find((f) => !FRAMEWORK.test(f));
-  const tools = frames.filter((f) => FRAMEWORK.test(f));
-  const kinds = [
-    ...new Set(
-      tools.map((f) =>
-        /playwright/.test(f)
-          ? 'playwright'
-          : /node:|\(node:/.test(f)
-            ? 'node'
-            : /playblocks/.test(f)
-              ? 'playblocks'
-              : 'deps',
-      ),
-    ),
-  ];
+  const tools = frames.filter((f) => FRAMEWORK.test(f)).map(toolOf);
   const parts = [head, ...(inApp ? [`  ${inApp}`] : [])];
-  if (tools.length) parts.push(`  … ${tools.length} frames (${kinds.join(', ')})`);
-  if (frames[0] && frames[0] !== inApp) parts.push(`  thrown at ${frames[0].replace(/^at /, '')}`);
+  if (tools.length) parts.push(`  … ${tools.length} frames (${[...new Set(tools)].join(', ')})`);
+  if (frames[0] && frames[0] !== inApp && tools[0] !== 'playblocks')
+    parts.push(`  thrown at ${frames[0].replace(/^at /, '')}`);
   return { head, folded: parts.join('\n'), ...(inApp ? { inApp } : {}) };
 }
 
@@ -194,6 +193,8 @@ export interface LoggedStep {
   ms: number;
   ok: boolean;
   err?: string;
+  /** Its error's stack, which says where in the test's code it was made. */
+  stack?: string;
   id?: string;
   /** The number of the step around it. */
   in?: number;
@@ -592,10 +593,24 @@ export function buildEntries(b: BuildInput, tpl: Templates): { entries: Entry[];
     const words = said(e)?.replace(/^\w*Error: /, '');
     return !!words && msg.endsWith(`: ${words}`);
   };
+  // Where several say it, it is of those at its place in the test's code, and of those the last: what the
+  // test let fail before it tried the same again is none of its errors.
+  const placeOf = (stack: string | undefined) => (stack ? foldStack(stack).inApp : undefined);
+  const placed = new Map(steps.map((e, i) => [e, placeOf(b.steps[i].stack)]));
+  const sayer = (err: BuildInput['errors'][number]): Entry | undefined => {
+    const exact = own.filter((e) => said(e) === err.msg);
+    const all = exact.length ? exact : own.filter((e) => ends(err.msg, e));
+    const place = placeOf(err.stack);
+    return (place && all.findLast((e) => placed.get(e) === place)) || all.at(-1);
+  };
+  const saidBy = new Map<object, Entry | undefined>();
+  for (const err of b.errors.toReversed()) {
+    const e = sayer(err);
+    saidBy.set(err, e);
+    if (e) own.splice(own.indexOf(e), 1);
+  }
   for (const err of b.errors) {
-    const exact = own.findIndex((e) => said(e) === err.msg);
-    const i = exact < 0 ? own.findIndex((e) => ends(err.msg, e)) : exact;
-    const at = (i < 0 ? stoppedBy(b.ms) : own.splice(i, 1)[0]) ?? test;
+    const at = saidBy.get(err) ?? stoppedBy(b.ms) ?? test;
     if (err === b.errors[0] && at.st) test.d = { ...(test.d as object), failed: at.st };
     const { folded } = foldStack(err.stack ?? err.msg);
     const phrase = [...entries].reverse().find((e) => e.k === 'phrase' && e.ok === false)?.msg ?? '';

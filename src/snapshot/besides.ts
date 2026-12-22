@@ -7,6 +7,7 @@
 // with its own, words under a field that has words or a hint of its own, words that belong to the
 // field before. A line of a table or a list is one thing: any words of it name the one field in it.
 import { isOf } from '../lexicon/index.ts';
+import { columns, parentOf, ROW, tableOf } from './columns.ts';
 import { IdBook } from './ids.ts';
 import { ATTR } from './model.ts';
 import { CONTROLS, INTERACTIVE } from './roles.ts';
@@ -38,16 +39,10 @@ type Beside = [Element[], string];
 export const TICKED = /^(checkbox|radio|switch)$/;
 /** A line of a table or a list. */
 const LINE = 'tr, li, [role=row], [role=listitem]';
-export const ROW = 'tr, [role=row]';
 const TITLE = 'th, [role=columnheader]';
-export const TABLE = 'table, [role=table], [role=grid], [role=treegrid]';
 const HEADING = 'h1, h2, h3, h4, h5, h6, [role=heading], legend, caption';
 /** What stands apart from the rest of the page: with words of its own, those name what is in it. */
 const APART = `${LINE}, th, table, ul, ol, [role=table], [role=grid], [role=treegrid], [role=list], form, fieldset, section, article, aside, dialog, [role=columnheader], [role=form], [role=region], [role=dialog]`;
-
-/** The element round one, out of a shadow root too. */
-export const parentOf = (el: Element): Element | null =>
-  el.parentElement ?? ((el.parentNode as ShadowRoot | null)?.host as Element | undefined) ?? null;
 
 /** Whether an element's word is an icon's name (an icon font's, a Material ligature) and none on the screen. */
 export const ligature = (el: Element): boolean => {
@@ -58,19 +53,6 @@ export const ligature = (el: Element): boolean => {
 
 /** What a label calls its field: its words without the colon or the star (a field that is needed) that ends them. */
 export const calledBy = (label: string): string => label.replace(/[\s:：*]+$/, '');
-
-/** The table a title stands in; with no table markup (div grids, custom tags) the box a few levels up. */
-export function tableOf(h: Element): Element {
-  const t = h.closest(TABLE);
-  if (t) return t;
-  let a = h;
-  for (let up = 0; up < 3; up++) {
-    const p = parentOf(a);
-    if (!p || p.tagName === 'BODY' || p.tagName === 'HTML') break;
-    a = p;
-  }
-  return a;
-}
 
 /** Finds the field that words name by where they stand, the one beside them or those under a column's title. */
 export function besides(env: WordsEnv, types: Types) {
@@ -440,7 +422,7 @@ export function besides(env: WordsEnv, types: Types) {
   };
 
   // ---- the title of a column ----
-  const middleOf = (b: Drawn) => b.left + b.width / 2;
+  const under = columns(env.box);
   /**
    * The title cell of a table's column that words stand in: it names what stands under it, and nothing
    * beside the table or in another column. Not one with a field of the type on its own line, as a form
@@ -455,18 +437,14 @@ export function besides(env: WordsEnv, types: Types) {
   };
   /** The fields under a column's title, as far as the next title there; none that has a label of its own. */
   const fieldsUnder = (title: Element): Element[] => {
-    const tb = env.box(title)!;
-    const inBand = (b: Drawn) => middleOf(b) >= tb.left - 2 && middleOf(b) <= tb.right + 2;
     const table = tableOf(title);
-    const next = [...table.querySelectorAll(TITLE)].flatMap((e) => {
-      const b = env.box(e);
-      return b && b.top >= tb.bottom - 2 && inBand(b) && (e.textContent ?? '').trim() ? [b.top] : [];
-    });
-    const end = Math.min(...next);
-    const there = allOfType(table).filter((c) => {
-      const b = env.box(c);
-      return !!b && inBand(b) && b.top >= tb.top - 2 && b.top < end;
-    });
+    const titles = [...table.querySelectorAll(TITLE)];
+    const first = titles.find((e) => (e.textContent ?? '').trim() && under(title, e));
+    // The titles of the next line of them: one over two columns has two under it.
+    const next = titles.filter(
+      (e) => first && e.closest(ROW) === first.closest(ROW) && (e === first || under(title, e)),
+    );
+    const there = allOfType(table).filter((c) => under(title, c) && !next.some((t) => under(t, c)));
     const free = new Set([...there.filter(bare), ...labelledBy(title)]);
     return there.filter((c) => free.has(c));
   };

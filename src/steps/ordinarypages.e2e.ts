@@ -13,6 +13,26 @@ const FRAME = `<body style="margin:0"><p>Top words</p><div style="height:400px">
 const frame = (more = '') =>
   `<iframe ${more} width="300" height="100" srcdoc='${FRAME.replaceAll("'", '&#39;')}'></iframe>`;
 
+/** A table whose head and first column stay as the rest scrolls, with a cell wider than what they leave free. */
+const people = (left: number, top: number) => `<style>#box{width:320px;height:180px;overflow:auto}
+  #box table{border-spacing:0;table-layout:fixed;width:940px}#box td,#box th{padding:4px;background:#fff;text-align:left}
+  #box thead th{position:sticky;top:0;z-index:2}#box tr>:first-child{position:sticky;left:0;z-index:1}#box thead tr>:first-child{z-index:3}</style>
+  <div id="box"><table><colgroup><col width="200"><col width="120"><col width="120"><col width="300"><col width="200"></colgroup>
+  <thead><tr><th>Name</th><th>Town</th><th>Age</th><th>Pay</th><th>Note</th></tr></thead><tbody>${Array.from(
+    { length: 12 },
+    (_, i) =>
+      `<tr><td>Person ${i + 1}</td><td ${said(`went to ${i + 1}`)}>Town ${i + 1}</td><td>${20 + i}</td><td><button ${said(`pay ${i + 1}`)}>Go</button> ${i + 1}00</td><td>-</td></tr>`,
+  ).join('')}</tbody></table></div><script>box.scrollTo(${left}, ${top})</script>`;
+const PEOPLE = [
+  'save the 5th "Town" Cell as "t", then ensure "{{t}}" is "Town 5"',
+  'click the 5th "Town" Cell, then ensure the "went to 5" Text is visible',
+  'save the 5th "Name" Cell as "n", then ensure "{{n}}" is "Person 5"',
+  'in the 3rd Row, save the "Name" Cell as "n", then ensure "{{n}}" is "Person 2"',
+  'ensure exactly 12 "Town" Cells exist',
+  'save the 5th "Pay" Cell as "p", then ensure "{{p}}" is "Go 500"',
+  'click the "Go" Button in the 5th "Pay" Cell, then ensure the "pay 5" Text is visible',
+];
+
 interface Page {
   html: string;
   /** Lines that hold on it, each run alone. */
@@ -77,6 +97,9 @@ const PAGES: Record<string, Page> = {
     html: `<button style="float:right" ${said('edit')}>Edit</button><a href="#t"><h3>Title</h3></a>`,
     hold: ['click the "Edit" Button, then ensure the "edit" Text is visible', 'click the "Title" Heading'],
   },
+  'a table whose head and first column stay, scrolled to the right': { html: people(300, 0), hold: PEOPLE },
+  'such a table scrolled down': { html: people(0, 100), hold: PEOPLE },
+  'such a table scrolled both ways, to its end': { html: people(9999, 9999), hold: PEOPLE },
   'two items of a grid in one place, the first drawn last': {
     html: `<div style="display:grid"><button style="grid-area:1/1;order:1" ${said('one')}>One</button><button style="grid-area:1/1">Two</button></div>`,
     hold: ['click the "One" Button, then ensure the "one" Text is visible'],

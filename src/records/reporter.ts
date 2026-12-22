@@ -505,7 +505,10 @@ export default class PlayBlocksReporter implements Reporter {
   ): {
     steps: StepRecord[];
     numberOf: (step: TestStep | undefined) => number | undefined;
+    /** The stack of each one's error, in their order. */
+    stacks: (string | undefined)[];
   } {
+    const stacks: (string | undefined)[] = [];
     const number = new Map<TestStep, number>();
     const numberOf = (step: TestStep | undefined): number | undefined => {
       for (let s = step; s; s = s.parent) if (number.has(s)) return number.get(s);
@@ -520,6 +523,7 @@ export default class PlayBlocksReporter implements Reporter {
       .map((step, i): StepRecord => {
         const around = numberOf(step.parent);
         number.set(step, i + 1);
+        stacks.push(step.error?.stack?.replace(ANSI, ''));
         const { title, location } = step;
         const start = step.startTime.getTime();
         const running = step.duration < 0;
@@ -537,7 +541,7 @@ export default class PlayBlocksReporter implements Reporter {
           err: step.error ? lineOf(step.error) : running && cutOff ? cut : undefined,
         };
       });
-    return { steps, numberOf };
+    return { steps, numberOf, stacks };
   }
 
   #readEvents(test: TestCase, result: TestResult): StampedEvent[] {
@@ -593,9 +597,11 @@ export default class PlayBlocksReporter implements Reporter {
       this.#maskAttached(result.attachments);
       for (const a of [...test.annotations, ...result.annotations])
         if (a.description) a.description = this.#maskWords(a.description);
+      // Playwright's own reports tell the first of them on its own too, with the code around it.
+      result.error = result.errors[0];
     }
     // What a step did names it as the record's own list has it.
-    const { steps, numberOf } = this.#stepsOf(st, result);
+    const { steps, numberOf, stacks } = this.#stepsOf(st, result);
     for (const e of events) {
       const n = numberOf(st.byRef.get(e.stepRef));
       delete e.stepRef;
@@ -828,13 +834,14 @@ export default class PlayBlocksReporter implements Reporter {
           status: result.status,
           startedAt: result.startTime.getTime(),
           ms: result.duration,
-          steps: steps.map((x) => ({
+          steps: steps.map((x, i) => ({
             title: this.#mask(x.title),
             ...(x.in ? { in: x.in } : {}),
             start: x.start,
             ms: x.ms,
             ok: x.ok,
             ...(x.err ? { err: this.#mask(x.err) } : {}),
+            ...(stacks[i] ? { stack: this.#mask(stacks[i]) } : {}),
             ...(x.id ? { id: x.id } : {}),
           })),
           numberOf: (ref) => numberOf(st.byRef.get(ref)),

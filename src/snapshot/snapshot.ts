@@ -1035,7 +1035,8 @@ export class Snapshot {
   /**
    * What a person does with an element behind something that stays in place (a cookie banner, a
    * table's own header): scroll until it stands clear of all such. Undefined where the cover moves
-   * with the element, or no scrolling clears it (a panel over the whole window).
+   * with the element, or no scrolling clears it (a panel over the whole window). One longer than what
+   * they leave free is brought there by its beginning, where its words start.
    */
   #clearOf(n: SNode, at: Within, cover: SNode): RevealAction | undefined {
     const bar = this.#barOf(cover);
@@ -1061,8 +1062,39 @@ export class Snapshot {
           return { action: 'scroll', target: s.target, dx: axis === 'x' ? by : 0, dy: axis === 'y' ? by : 0 };
         }
       }
+      for (const axis of ['y', 'x'] as const) {
+        const by = this.#beginningClear(n, b, show, s, bars, axis);
+        if (by)
+          return { action: 'scroll', target: s.target, dx: axis === 'x' ? by : 0, dy: axis === 'y' ? by : 0 };
+      }
     }
     return undefined;
+  }
+
+  /** How far to scroll so that a thing begins right behind the bars at the edge it is read from; none where it cannot. */
+  #beginningClear(n: SNode, b: Box, show: Box, s: Scroller, bars: SNode[], axis: 'x' | 'y'): number {
+    const size = axis === 'y' ? 'h' : 'w';
+    // Told from the edge it is read from: from the right, where its words are.
+    const turned = axis === 'x' && n.el.closest('[dir]')?.getAttribute('dir') === 'rtl';
+    const span = (x: Box): [number, number] =>
+      turned ? [-x[axis] - x[size], -x[axis]] : [x[axis], x[axis] + x[size]];
+    let [from, to] = span(show);
+    const beside = { ...b, [axis]: show[axis], [size]: show[size] };
+    const over = bars.flatMap((o) => intersect(o.box!, beside) ?? []).map(span);
+    const least = this.#cut.sliver;
+    for (const [start, end] of over.sort((x, y) => x[0] - y[0])) {
+      // A border, or a line of the page beside a bar, is no place to stand.
+      if (start - from < least) from = Math.max(from, end + 1);
+      else {
+        to = start;
+        break;
+      }
+    }
+    const first = span(b)[0];
+    const by = (turned ? -1 : 1) * (first - from);
+    const scroll = Math.round(Math.min(s.max[axis], Math.max(s.min[axis], by)));
+    const there = first - (turned ? -scroll : scroll);
+    return there >= from - 1 && there <= to - least ? scroll : 0;
   }
 
   /** A control the page draws itself is seen, and pressed, where its drawing is. */

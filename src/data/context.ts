@@ -438,7 +438,7 @@ async function reported<T>(
   const at = { file, line, column };
   let refs = refsOf.get(info);
   if (!refs) refsOf.set(info, (refs = stepRefs()));
-  return base.step(
+  return await base.step(
     title,
     (me?: { titlePath?: string[] }) => {
       const titles = me?.titlePath?.slice(info.titlePath.length).join(' > ') ?? title;
@@ -565,7 +565,8 @@ export async function step<T>(title: string, fn: () => T | Promise<T>, opts: Ste
         }),
       ),
     ) as Promise<T>;
-  return runSteps(() =>
+  // Awaited, here and in `reported`: Playwright tells where in the test's code a step failed by who waits for it.
+  return await runSteps(() =>
     reported(title, body, {
       box: opts.box,
       begun: (me) => {
@@ -764,7 +765,7 @@ export function flow<R>(
       scope: sealed,
       isFlow: true,
     };
-    return flowCallers.run(caller, () =>
+    return await flowCallers.run(caller, () =>
       step(
         name,
         async () => {

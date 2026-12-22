@@ -91,6 +91,52 @@ test('a Column by its title, whatever draws it; every Cell of one; what sorts an
   assert.deepEqual(ids(s, 'every "Price" Header Filter'), []);
 });
 
+test('a table says itself which column a cell is of, where a column and the titles stay as the rest scrolls', () => {
+  // The table of the test above scrolled 80 to the right and 24 down: the titles and the first column stay.
+  const box = (x: number, y: number) => `data-pb-box="${x},${y},81,25"`;
+  const rows = [1, 2, 3].map((r) => {
+    const y = r * 24 - 24;
+    return `<tr ${box(-80, y)}><td id="n${r}" ${box(0, y)}>Ada ${r}</td><td id="t${r}" ${box(0, y)}>Rome ${r}</td><td id="a${r}" ${box(80, y)}>${r}</td></tr>`;
+  });
+  const head = `<th ${box(0, 0)}>Name</th><th id="town" ${box(0, 0)}>Town</th><th ${box(80, 0)}>Age</th>`;
+  const s = page(
+    `<table><thead><tr ${box(-80, 0)}>${head}</tr></thead><tbody>${rows.join('')}</tbody></table>`,
+  );
+  assert.deepEqual(ids(s, 'every "Name" Cell'), ['n1', 'n2', 'n3']);
+  assert.deepEqual(ids(s, 'every "Town" Cell'), ['t1', 't2', 't3']);
+  assert.deepEqual(ids(s, 'the 2nd "Town" Cell'), ['t2']);
+  assert.deepEqual(ids(s, 'the "Town" Cell in the 3rd Row'), ['t2']);
+  assert.deepEqual(ids(s, 'every "Age" Column'), ['a1', 'a2', 'a3']);
+  assert.deepEqual(ids(s, 'the Column Header of the 2nd "Town" Cell'), ['town']);
+});
+
+test('cells over several columns and rows, and a grid that numbers its columns, are counted as the table has them', () => {
+  // Nothing is drawn where its title is, so only the table's own count can tell.
+  const at = (id: string, more = '', tag = 'td') =>
+    `<${tag} id="${id}" ${more} data-pb-box="0,0,40,20">${id}</${tag}>`;
+  const spans =
+    page(`<table><tr>${at('Name', 'rowspan="2"', 'th')}${at('Place', 'colspan="2"', 'th')}${at('Age', 'rowspan="2"', 'th')}</tr>
+    <tr>${at('Town', '', 'th')}${at('Street', '', 'th')}</tr>
+    <tr>${at('n1', 'rowspan="2"')}${at('t1')}${at('s1')}${at('a1')}</tr><tr>${at('t2')}${at('s2')}${at('a2')}</tr>
+    <tr>${at('n3')}${at('both', 'colspan="2"')}${at('a3')}</tr></table>`);
+  const under = (s: Snapshot, title: string) => ids(s, `every "${title}" Cell`);
+  assert.deepEqual(under(spans, 'Name'), ['n1', 'n3']);
+  assert.deepEqual(under(spans, 'Town'), ['t1', 't2', 'both']);
+  assert.deepEqual(under(spans, 'Street'), ['s1', 's2', 'both']);
+  assert.deepEqual(under(spans, 'Place'), ['t1', 's1', 't2', 's2', 'both']);
+  assert.deepEqual(under(spans, 'Age'), ['a1', 'a2', 'a3']);
+  // The columns that stay stand in a part of their own, and those out of sight are left out.
+  const cell = (id: string, k: number, role = 'gridcell') =>
+    at(id, `role="${role}" aria-colindex="${k}"`, 'div');
+  const row = (cells: string) => `<div role="row">${cells}</div>`;
+  const grid =
+    page(`<div role="grid"><div>${row(cell('Name', 1, 'columnheader'))}</div><div>${row(cell('Town', 4, 'columnheader') + cell('Age', 5, 'columnheader'))}</div>
+    <div>${row(cell('n1', 1))}${row(cell('n2', 1))}</div><div>${row(cell('t1', 4) + cell('a1', 5))}${row(cell('t2', 4) + cell('a2', 5))}</div></div>`);
+  assert.deepEqual(under(grid, 'Name'), ['n1', 'n2']);
+  assert.deepEqual(under(grid, 'Town'), ['t1', 't2']);
+  assert.deepEqual(under(grid, 'Age'), ['a1', 'a2']);
+});
+
 test('a Header Row is one that holds a title of a column, not one whose title is its own', () => {
   const rows = (html: string) => ids(page(`<table>${html}</table>`), 'every Header Row');
   const body = '<tr id="b"><th>North</th><td>1</td><td>2</td></tr>';
