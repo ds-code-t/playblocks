@@ -4,7 +4,7 @@ status: active
 purpose: Take step 6c-1a of docs/plan.md: profiles, the shape and the grammar (docs/review/2026-12-21-6c-design.md, sections 2, 6 and 7, parts 1 and 2 of 6c-1), to completion
 started: 2026-12-22T05:44:08Z
 last seen: 2026-12-22T09:20:28Z
-inbox mark: 2026-12-22T06:00:37Z
+inbox mark: 2026-12-22T09:09:07Z
 
 ## Log
 - 2026-12-22T05:44:08Z started: Take step 6c-1a of docs/plan.md: profiles, the shape and the grammar (docs/review/2026-12-21-6c-design.md, sections 2, 6 and 7, parts 1 and 2 of 6c-1), to completion
