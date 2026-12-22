@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { getTestScope, Scope, withScope } from '../data/index.ts';
@@ -292,6 +292,31 @@ test('a mistyped PLAYBLOCKS_ variable is named, with the closest known one', asy
       { name: 'PLAYBLOCKS_PHRASE_PAUS', didYouMean: 'PLAYBLOCKS_PHRASE_PAUSE' },
       { name: 'PLAYBLOCKS_WHATEVER_ELSE' },
     ],
+  );
+});
+
+test('every PLAYBLOCKS_ variable the program names is known, and every one listed is named somewhere', async () => {
+  const { otherVariables, unknownEnv } = await import('./settings.ts');
+  const src = join(import.meta.dirname, '..');
+  const read = new Set<string>();
+  const anywhere = new Set<string>();
+  for (const file of readdirSync(src, { recursive: true, encoding: 'utf8' })) {
+    if (!/\.(ts|js|cs)$/.test(file) || /vendor|settings(\.test)?\.ts$/.test(file)) continue;
+    // The code of a warning is no variable (`code: 'PLAYBLOCKS_PUBLIC'`), nor is a family of them (`…_*`).
+    const names = readFileSync(join(src, file), 'utf8').matchAll(
+      /(code: ')?\b(PLAYBLOCKS_[A-Z0-9_]*[A-Z0-9])\b(?!_)/g,
+    );
+    for (const m of names) {
+      if (m[1]) continue;
+      anywhere.add(m[2]!);
+      if (!/\.(test|e2e)\.ts$/.test(file)) read.add(m[2]!);
+    }
+  }
+  assert.ok(read.size > 60, String(read.size));
+  assert.deepEqual(unknownEnv(Object.fromEntries([...read].map((n) => [n, '1']))), []);
+  assert.deepEqual(
+    otherVariables().filter((n) => !anywhere.has(n)),
+    [],
   );
 });
 

@@ -1480,13 +1480,12 @@ async function writeWholeType(
       'E_INPUT',
       "definition is the type's definition as a map ({ query, variants, states … })",
     );
-  const { checkTypeName } = await import('../element-types/index.ts');
+  const { checkTypeName, lacksRule } = await import('../element-types/index.ts');
   // A name already written in the file is the type's own (it keeps its key there); a new one is checked.
   if (!builtinCategory(name) && !storedType(typesFile(cwd, profile), name)) checkTypeName(name);
   const def: Record<string, unknown> = structuredClone(given);
   delete def.name;
-  const roles = def.roles as unknown[] | undefined;
-  if (!def.query && !roles?.length && !def.css && !def.variants && !def.textOnly)
+  if (lacksRule(name, def))
     throw new PbError('E_INPUT', 'a type needs a find rule: a query, roles or CSS, or variants');
   await loadTypes(cwd);
   checkVerbLines(name, def);

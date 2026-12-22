@@ -106,6 +106,15 @@ test('override, copy under a new name, and reset: an element type in a profile',
   assert.equal((await entries(agent, 'project/type')).find((n) => n.name === 'Loading')?.mark, 'overrides');
   await agent('defs.change', 'project/type/Loading', '--action', 'inherit');
   assert.equal((await entries(agent, 'project/type')).find((n) => n.name === 'Loading')?.mark, 'locked');
+  // The two that are anything at all have no find rule, and are copied as they are.
+  for (const name of ['Thing', 'Element']) {
+    await agent('defs.copy', `PlayBlocks/type/${name}`, '--to', 'project');
+    assert.equal((await entries(agent, 'project/type')).find((n) => n.name === name)?.mark, 'overrides');
+  }
+  await assert.rejects(
+    agent('defs.add', 'project', '--kind', 'type', '--key', 'Mystery', '--value', '{"about":"x"}'),
+    /find rule/,
+  );
 });
 
 test("settings carry their value and the layer that gives it; run-wide ones say so; inherit takes a profile's back", async (t) => {

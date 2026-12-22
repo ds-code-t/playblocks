@@ -84,6 +84,7 @@ import {
   referenceRoots,
 } from '../template/index.ts';
 import { causeLine, possibleCauses } from './causes.ts';
+import { newFile } from './newfile.ts';
 import { registerEngine } from './pagequery.ts';
 import { hold, isHeld, KeptOnPage, nodeNow, pageFinder, retake } from './pagefind.ts';
 import { packAttrs, packPrefixes } from './packs.ts';
@@ -3409,14 +3410,7 @@ function testKit(ctx: RunCtx): TestKit {
           },
         };
       },
-      newFile(name, body) {
-        // In the test's output folder, or .playblocks/files outside a test.
-        const file = info()?.outputPath('files', name) ?? join(process.cwd(), '.playblocks', 'files', name);
-        mkdirSync(join(file, '..'), { recursive: true });
-        const v = resolve(body ?? '');
-        writeFileSync(file, typeof v === 'string' || Buffer.isBuffer(v) ? v : JSON.stringify(v, null, 2));
-        return file;
-      },
+      newFile: (name, body) => newFile(name, resolve(body ?? ''), info()),
     },
   };
 }

@@ -41,6 +41,7 @@ import { finishRecording } from './recording.ts';
 import { finishAudits } from './auditblock.ts';
 import { runMasterBody } from '../settings/index.ts';
 import { releaseTestLocks } from './lock.ts';
+import { dropNewFiles } from './newfile.ts';
 import { currentSettings, timelineOf, triggersInForce } from '../settings/index.ts';
 import { closeMachineClients, remoteConnectOptions, remoteTestEnd, remoteTestStart } from './remote.ts';
 import {
@@ -239,6 +240,7 @@ export const test: TestType<
         // the phrase's entry was written.
         recordEvent({ type: 'own', test: testCost(), late: lateCosts(), heap: lowestHeap() });
         await closeTestSessions(info);
+        dropNewFiles(info);
         // Apps the test launched are closed; windows it only found stay open.
         await closeTestApps(info);
         // The locks the test held for itself (the machine's desktop) go with it.

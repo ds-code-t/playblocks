@@ -770,7 +770,7 @@ export async function loadTypes(root: string): Promise<RefusedType[]> {
     // reference that replaces them.
     const take = async (name: string, q: unknown) => {
       // What a type name may hold, for names a project writes.
-      const { builtinCategory, checkTypeName } = await import('../element-types/index.ts');
+      const { builtinCategory, checkTypeName, lacksRule } = await import('../element-types/index.ts');
       try {
         if (!builtinCategory(name)) checkTypeName(name);
       } catch (err) {
@@ -783,13 +783,7 @@ export async function loadTypes(root: string): Promise<RefusedType[]> {
         where?: string;
         variants?: unknown[];
       };
-      if (
-        typeof def?.query !== 'string' &&
-        !Array.isArray(def?.variants) &&
-        typeof def?.css !== 'string' &&
-        !(Array.isArray(def?.roles) && def.roles.length) &&
-        !def?.textOnly
-      )
+      if (lacksRule(name, def))
         throw new PbError(
           'E_INPUT',
           `${e.file}: category "${name}" needs a query, roles, a css selector or variants`,

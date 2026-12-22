@@ -1,6 +1,6 @@
 // Persistent MCP: concurrent calls, progress, cancel, and an opt-in event stream.
 import assert from 'node:assert/strict';
-import { PassThrough } from 'node:stream';
+import { PassThrough, Writable } from 'node:stream';
 import { test } from 'node:test';
 import { Hub } from '../agent/index.ts';
 import { defineOp, Registry, SURFACES } from '../registry/index.ts';
@@ -194,4 +194,36 @@ test('the negotiated protocol versions still negotiate, and an unknown one falls
   for (const [i, v] of PROTOCOL_VERSIONS.entries()) assert.equal(msg(lines, i + 1).result.protocolVersion, v);
   assert.equal(msg(lines, 9).result.protocolVersion, PROTOCOL_VERSIONS[0]);
   assert.equal(SURFACES.mcp.name, 'mcp');
+});
+
+test('a client that goes away before a reply ends the session, with no error of its own', async () => {
+  const input = new PassThrough();
+  // As a closed pipe answers: every write fails.
+  const output = new Writable({
+    write: (_chunk, _encoding, done) => done(Object.assign(new Error('write EPIPE'), { code: 'EPIPE' })),
+  });
+  let stopped = false;
+  const reg = new Registry().add(
+    defineOp({
+      name: 'a.wait',
+      group: 'tools',
+      summary: 'waits until it is stopped',
+      tags,
+      run: (_i, ctx) =>
+        new Promise((r) => {
+          ctx.signal!.addEventListener('abort', () => {
+            stopped = true;
+            r({ stopped });
+          });
+        }),
+    }),
+  );
+  const done = serveMcp({ registry: reg, input, output, tools: 'all' });
+  input.write(
+    `${JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'a_wait', arguments: {} } })}\n`,
+  );
+  input.write(`${JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'ping' })}\n`);
+  // The input stays open, and the session ends all the same.
+  await done;
+  assert.equal(stopped, true);
 });

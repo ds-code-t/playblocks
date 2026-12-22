@@ -441,6 +441,27 @@ export function checkTypeName(name: string): void {
     });
 }
 
+/** What finds a type's elements: a query, roles, CSS or variants; a type found by its text alone has none of them. */
+const ruled = (d: Record<string, unknown>): boolean =>
+  typeof d.query === 'string' ||
+  Array.isArray(d.variants) ||
+  (!!d.variants && typeof d.variants === 'object') ||
+  typeof d.css === 'string' ||
+  (Array.isArray(d.roles) && d.roles.length > 0) ||
+  !!d.textOnly;
+
+/**
+ * Whether a definition given for a type says nothing of what it finds, and has to: only the two types
+ * that are anything at all (Thing, Element) have no rule to give.
+ */
+export function lacksRule(name: string, def: unknown): boolean {
+  const shipped = builtinCategory(name);
+  return (
+    !ruled((def ?? {}) as Record<string, unknown>) &&
+    !(shipped && !ruled(shipped as unknown as Record<string, unknown>))
+  );
+}
+
 export function registerCategory(
   name: string,
   input: Omit<Category, 'roles' | 'variants'> & { roles?: string[]; variants?: Variants },

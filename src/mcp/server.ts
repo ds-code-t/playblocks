@@ -180,7 +180,10 @@ export async function serveMcp(o: McpOptions): Promise<void> {
   // --person: an agent playing the person in a trial (human-mode tools, its input the person's).
   const surface = o.human || o.person ? SURFACES.mcpHuman : SURFACES.mcp;
   const out = o.output ?? process.stdout;
-  const send = (msg: unknown) => out.write(JSON.stringify(msg) + '\n');
+  let gone = false;
+  const send = (msg: unknown) => {
+    if (!gone) out.write(JSON.stringify(msg) + '\n');
+  };
   const byTool = new Map(o.registry.list(surface).map((op) => [toolName(op.name), op.name]));
   // Every operation by tool name, to tell "not in this tier" from "no such tool".
   const anyTool = new Map(o.registry.list().map((op) => [toolName(op.name), op.name]));
@@ -188,6 +191,13 @@ export async function serveMcp(o: McpOptions): Promise<void> {
   const rl = createInterface({ input: o.input ?? process.stdin });
   const pending: Promise<void>[] = [];
   const inflight = new Map<number | string, { ac: AbortController; done: boolean; last: number }>();
+  // The client went away before a reply reached it: nobody is left to answer, so what still runs is
+  // stopped, and the session ends as it does when the client closes its input.
+  out.on('error', () => {
+    gone = true;
+    for (const f of inflight.values()) f.ac.abort();
+    rl.close();
+  });
   let filter: ListenFilter | null = null;
   let protocol = '';
   let specListen: number | string | undefined;

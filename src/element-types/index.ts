@@ -29,6 +29,7 @@ export {
   holdsValue,
   namedApart,
   checkTypeName,
+  lacksRule,
   checkCategories,
   registerCategory,
   rolesOfTypes,
