@@ -676,6 +676,23 @@ test('contexts: several at once, left out, by its place in the order, and one th
   await run(
     'in the 2nd Row, ensure the 1st Button text equals the 2nd "Open" Button text in the Default Context',
   );
+  // Of two sides of which one says that place, the other is where the line is, whichever comes first.
+  for (const [row, holds] of [
+    ['1st', true],
+    ['2nd', false],
+  ] as const)
+    for (const claim of [
+      'the 1st Cell text in the Default Context equals the 1st Cell text',
+      'the 1st Cell text equals the 1st Cell text in the Default Context',
+      'the 1st Cell in the Default Context is the 1st Cell',
+      'the 1st Cell is the 1st Cell in the Default Context',
+    ]) {
+      const done = run(`in the ${row} Row, ensure ${claim}`);
+      await (holds ? done : assert.rejects(done, /it holds for 0 of 1/, claim));
+    }
+  await run('in the 3rd Row, ensure the 1st Cell in the Default Context is above the 1st Cell');
+  await run('ensure the 1st Row contains the 1st Cell in the Default Context');
+  await assert.rejects(run('ensure the 2nd Row contains the 1st Cell in the Default Context'), /0 of 1/);
 });
 
 test('a mode word on the only phrase after an opener says what its failure does', async () => {

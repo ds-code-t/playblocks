@@ -259,6 +259,7 @@ import { WHENEVER_ON } from './whenon.ts';
 import {
   allActions,
   asksWhichOne,
+  isAway,
   comparedValues,
   readAt,
   readQuery,
@@ -858,6 +859,13 @@ async function forEachItem(
 
 // ---------- running ----------
 
+/** Where a line is: what its phrases look in, and where its steps are. */
+interface LineAt {
+  ctx: RunCtx;
+  focus: Focus;
+  inside?: Place;
+}
+
 interface RunCtx {
   page: Page;
   mode: StepMode;
@@ -883,6 +891,8 @@ interface RunCtx {
   app?: App;
   /** Where the line started, wherever its contexts and loops have led it: its Default Context. */
   started?: { focus: Focus; inside?: Place };
+  /** Where the line is, while a phrase is where its own thing says: a place its other things name is told from there. */
+  from?: LineAt;
   /** Where the phrases run in an app are: what a context there scoped ("in the X Table," inside it), what "it" is. */
   appAt?: { app: App; state: DriverState };
   /** The element the phrase in progress found and is acting on (for the failure recording). */
@@ -2549,15 +2559,33 @@ const lexEvaluator = (ctx: RunCtx) => {
   return app ? lookInApp(app, ctx).ev : pageEvaluator(ctx);
 };
 
-/** The evaluator where contexts lead: what a check holds its thing against is read there. */
+/**
+ * The evaluator where contexts lead, told from where the line is, whichever side of a check has led the
+ * phrase away: what a check holds its thing against is read there. With none, it is where the line is.
+ */
 async function evaluatorIn(at: StepAction[], ctx: RunCtx): Promise<ReturnType<typeof stepEvaluator>> {
-  const kept = at[0] as unknown;
-  const there =
-    kept instanceof KeptAt
-      ? { ...ctx, prev: undefined, root: undefined, app: undefined, appAt: undefined, at: {}, ...kept.home }
-      : await lookingIn(at, ctx);
+  const from = ctx.from ?? lineOf(ctx);
+  const there: RunCtx = { ...(await fromLine(from, () => lookedAt(at, from.ctx))), from };
   return there.app ? lookInApp(there.app, there).ev : pageEvaluator(there);
 }
+
+async function lookedAt(at: StepAction[], ctx: RunCtx): Promise<RunCtx> {
+  if (!at.length) return { ...ctx, app: appInFocus(ctx) };
+  const kept = at[0] as unknown;
+  return kept instanceof KeptAt
+    ? { ...ctx, prev: undefined, root: undefined, app: undefined, appAt: undefined, at: {}, ...kept.home }
+    : lookingIn(at, ctx);
+}
+
+const lineOf = (ctx: RunCtx): LineAt => ({
+  ctx,
+  focus: focusHere(ctx.ti),
+  inside: insideOf.getStore(),
+});
+
+/** Look from where the line is, whatever its phrase was led to; its steps stay where they are. */
+const fromLine = <T>({ ctx, focus, inside }: LineAt, look: () => Promise<T>): Promise<T> =>
+  ownStrand(ctx.ti, () => insideOf.run(inside, look), { at: focus, background: true });
 
 const pageEvaluator = (ctx: RunCtx) =>
   stepEvaluator(
@@ -2750,6 +2778,28 @@ async function pastThing(a: StepAction, ctx: RunCtx): Promise<Target | undefined
 }
 
 /**
+ * What another place says in a check of the past. One page is looked back at, whole or the part of it the
+ * phrase looks in: the Default Context and the place of the line are told where both are that page, whole.
+ */
+function thenElsewhere(a: StepAction, ctx: RunCtx): (at: readonly object[]) => undefined {
+  const line = (ctx.from ?? lineOf(ctx)).ctx;
+  const inPart = (c: RunCtx) => !!c.root || placed(c.at);
+  const whole =
+    !inPart(ctx) &&
+    !inPart(line) &&
+    !ctx.started?.inside &&
+    line.page === ctx.page &&
+    startOf(ctx).page === ctx.page;
+  return (at) => {
+    if (whole && !isAway(at as StepAction[])) return undefined;
+    throw new PbError('E_UNSUPPORTED', `${said(a)}: a check of the past looks back at one place`, {
+      possibleCause:
+        'this may be because what it compares with is in another browser, tab or part of the page than its own thing: save that value first (save the 1st Cell text in the "Alice" Browser as "was")',
+    });
+  };
+}
+
+/**
  * A past check: was visible, was "x" (at some moment since the last block, now included), negatable,
  * over the default window (since the last block) or its own.
  */
@@ -2779,7 +2829,7 @@ async function runTensedCheck(a: StepAction, ctx: RunCtx): Promise<void> {
       place: ctx.at,
       it: it.map((n) => heldAt(n!)),
       places,
-      run: { kit: testKit(ctx), mode: ctx.mode, scope: ctx.caller },
+      run: { kit: testKit(ctx), mode: ctx.mode, scope: ctx.caller, elsewhere: thenElsewhere(a, ctx) },
       text,
       none,
       async nameOf(held) {
@@ -3376,7 +3426,7 @@ async function checkKept(a: StepAction): Promise<unknown> {
 /** The browser the phrases are in, and its tab. */
 function browserAt(ctx: RunCtx): InTab | undefined {
   const s = ctx.session ?? focusedBrowser(ctx.ti);
-  return s && { s, tab: currentTab(ctx.ti, s) };
+  return s && { s, tab: s.pages.includes(ctx.page) ? ctx.page : currentTab(ctx.ti, s) };
 }
 
 /** The browser's properties and storage: set, saved, cleared. */
@@ -3470,6 +3520,8 @@ async function returnTo(ctx: RunCtx, place: Focus): Promise<void> {
   if (focusHere(ctx.ti) === place) return;
   const left = ctx.page;
   goTo(ctx.ti, place);
+  // A tab the phrases were led to since is left, though they last looked from this very place.
+  ctx.focus = undefined;
   await backAt(ctx, left);
 }
 
@@ -3483,17 +3535,33 @@ async function toStart(there: RunCtx, look: () => Promise<unknown>): Promise<voi
   await insideOf.run(inside, look);
 }
 
+/** Where the line started: the app in focus then, the browser under it and its tab. */
+function startOf(ctx: RunCtx): { app?: App; session?: Session; page?: Page } {
+  const { focus } = ctx.started!;
+  const session = browserOf(focus);
+  return { app: appOfFocus(focus), session, page: session && tabIn(focus, session) };
+}
+
+/** Two things, one of them in the Default Context, are held against each other where the line is on its page still. */
+function onStartsPage(a: StepAction, { ctx, focus }: LineAt): void {
+  const { app, page } = startOf(ctx);
+  const now = ctx.app ?? appOfFocus(focus);
+  if (app || now ? app === now : page === ctx.page) return;
+  throw new PbError('E_INPUT', `${said(a)}: nothing says that both are in one place`, {
+    possibleCause:
+      'this may be because the line has gone to another browser, tab or app than it started in, which the Default Context is: `text equals the … text in the Default Context` compares what they show',
+  });
+}
+
 /** Where contexts lead, to look there while the steps stay where they are. */
 async function lookingIn(leads: StepAction[], ctx: RunCtx): Promise<RunCtx> {
   const focused = appInFocus(ctx);
   const at: RunCtx = { ...ctx, prev: undefined, root: undefined, app: undefined, appAt: undefined, at: {} };
   for (const a of leads) {
     if (a.asStarted) {
-      const { focus, inside } = ctx.started!;
-      const session = browserOf(focus);
-      const page = (session && tabIn(focus, session)) ?? at.page;
-      Object.assign(at, { session, page, app: appOfFocus(focus) });
-      insideOf.run(inside, () => useInside(at));
+      const start = startOf(ctx);
+      Object.assign(at, { ...start, page: start.page ?? at.page });
+      insideOf.run(ctx.started!.inside, () => useInside(at));
     } else if (a.app) at.app = await findApp(ctx.ti, a.app, appOpts(ctx));
     else if (a.kind === 'browser') {
       const s = await findBrowser(ctx.ti, browserPick(a, ctx));
@@ -3515,6 +3583,7 @@ async function inItsPlace<T>(
   const own: StepAction = { ...a, there: undefined };
   const pos = phrasePos.get(a);
   if (pos) phrasePos.set(own, pos);
+  const from = ctx.from ?? lineOf(ctx);
   let over: RunCtx | undefined;
   try {
     return await away(
@@ -3527,6 +3596,7 @@ async function inItsPlace<T>(
       },
       (there) => {
         over = there;
+        there.from = from;
         return run(own, there);
       },
       a.there!.some((x) => x.asStarted) ? ctx.started?.inside : undefined,
@@ -3552,6 +3622,7 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
   }
   await pageForActor(a, ctx);
   if (a.there) return inItsPlace(a, ctx, runAction);
+  if (a.onePage) onStartsPage(a, ctx.from ?? lineOf(ctx));
   // Desktop apps are contexts like browsers.
   if (a.inApp) {
     const app = await findApp(ctx.ti, a.inApp, appOpts(ctx));

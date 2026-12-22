@@ -124,6 +124,12 @@ test('what a check compares with is read where it says it is', async ({ page, co
     'ensure the "Kim" Cell that is in the "Alice" Browser is visible',
     'ensure the "Bread" Text is in the "Orders" App',
     'ensure the title in the "Alice" Browser is "Alice"',
+    'in the 1st Row, ensure the 1st Cell in the Default Context is the 1st Cell',
+    'in the 1st Row, ensure the 1st Cell is the 1st Cell in the Default Context',
+    'in the 3rd Row, ensure the 1st Cell in the Default Context is above the 1st Cell',
+    'in the 3rd Row, ensure the 1st Cell is below the 1st Cell in the Default Context',
+    'ensure the 1st Row contains the 1st Cell in the Default Context',
+    'in the "Alice" Browser, ensure the 1st Row in the Default Context contains the "Ada" Cell',
   ];
   const FAIL = [
     'ensure the 1st Cell in the "Alice" Browser is not the 1st Cell in the "Alice" Browser',
@@ -135,6 +141,13 @@ test('what a check compares with is read where it says it is', async ({ page, co
     'ensure the "Bread" Text is not in the "Orders" App',
     'ensure the title in the "Alice" Browser is "Main"',
     'ensure the title equals the title in the 2nd Tab',
+    // Beside a side in the Default Context, one that says no place is where the line is.
+    'in the "Alice" Browser, ensure the title in the Default Context equals the title',
+    'for every Row, ensure the 1st Cell text in the Default Context equals the 1st Cell text',
+    'in the "Orders" App, ensure the 1st Cell text in the Default Context equals the 1st Cell text',
+    'for every Row, ensure the 1st Cell in the Default Context is the 1st Cell',
+    'for every Row, ensure the 1st Cell is the 1st Cell in the Default Context',
+    'ensure the 2nd Row contains the 1st Cell in the Default Context',
   ];
   const wrong: string[] = [];
   for (const line of HOLD) {
@@ -164,6 +177,7 @@ test('a check that no page can answer is refused as it is read', async ({ page }
     'ensure the 1st Cell is the 1st Cell in the "Alice" Browser',
     'ensure the 1st Cell is not the 1st Cell in the "Orders" App',
     'if the 1st Cell is the 1st Cell in the 2nd Tab, log "x"',
+    'ensure the 1st Cell in the "Alice" Browser is the 1st Cell',
   ])
     expect(await fails(line)).toMatch(/both are in one place/);
   expect(await fails('ensure the 1st Cell text in the "Alice" Browser equals the 1st Cell text')).toMatch(/one side says where it is/);
@@ -171,6 +185,71 @@ test('a check that no page can answer is refused as it is read', async ({ page }
   expect(await fails('click the "Go" Button not in the "Alice" Browser')).toMatch(/only \`in\` goes with it/);
   expect(await fails('close the 2nd Tab in the "Alice" Browser')).toMatch(/by its name or its place alone/);
   expect(await fails('in every Tab, click the "Go" Button')).toMatch(/one Tab, not several/);
+});
+
+test('each side of a check is told from where the line is, whichever says its place first', async ({ page, context }) => {
+  await open(page, context);
+  // A second tab of the other browser, which leaves the first in front there.
+  const alice = context.browser()!.contexts().find((c) => c !== context)!;
+  await (await alice.newPage()).goto(url('Own'));
+  const PLACES = [
+    '',
+    ' in the Default Context',
+    ' in the "Alice" Browser',
+    ' in the 2nd Tab',
+    ' in the "Own" Tab in the "Alice" Browser',
+  ];
+  const away = (place: string) => !!place && !place.includes('Default');
+  const wrong: string[] = [];
+  let same = 0;
+  for (const opener of ['', 'in the "Alice" Browser, ', 'in the "Tabby" Tab, ']) {
+    const shown: string[] = [];
+    for (const place of PLACES) shown.push(String(await gives(\`\${opener}save the 1st Cell text\${place} as "v"\`)));
+    for (const [i, a] of PLACES.entries())
+      for (const [j, b] of PLACES.entries()) {
+        // Refused as it is read: nothing says which of the two places the other side is in.
+        if (away(a) && !b) continue;
+        const got = await gives(
+          \`\${opener}if the 1st Cell text\${a} equals the 1st Cell text\${b}, save "yes" as "v", else save "no" as "v"\`,
+        );
+        const want = shown[i] === shown[j] ? 'yes' : 'no';
+        if (want === 'yes') same++;
+        if (got !== want) wrong.push(\`\${opener}\${a} | \${b}: \${got}, \${shown[i]} and \${shown[j]}\`);
+      }
+  }
+  expect(wrong).toEqual([]);
+  expect(same).toBeGreaterThan(14);
+  // What comes late there is waited for.
+  const [front] = alice.pages();
+  await front!.evaluate(() => setTimeout(() => (document.querySelector('td')!.textContent = 'Pat'), 700));
+  await pb('ensure the 1st Cell text in the "Own" Tab in the "Alice" Browser equals the 1st Cell text in the "Alice" Browser', { timeout: 4000 });
+  // Two things are held against each other on one page: the line is on another one here than it started in.
+  for (const line of [
+    'in the "Alice" Browser, ensure the 1st Cell is the 1st Cell in the Default Context',
+    'in the "Alice" Browser, ensure the 1st Cell in the Default Context is the 1st Cell',
+    'in the "Orders" App, ensure the 1st Cell in the Default Context is above the 3rd Cell',
+    'switch to the "Tabby" Tab, then ensure the 1st Cell is the 1st Cell in the Default Context',
+  ])
+    expect(await fails(line), line).toMatch(/both are in one place/);
+  await pb('switch to the 1st Tab');
+  // The page is looked back at in one place.
+  await pb('in the last 5 seconds, ensure the 1st Cell text was the 1st Cell text in the Default Context');
+  for (const line of [
+    'in the 2nd Row, in the last 5 seconds, ensure the 1st Cell text in the Default Context was the 1st Cell text',
+    'in the "Alice" Browser, in the last 5 seconds, ensure the 1st Cell text in the Default Context was the 1st Cell text',
+    'in the last 5 seconds, ensure the 1st Cell text was the 1st Cell text in the "Alice" Browser',
+  ])
+    expect(await fails(line), line).toMatch(/looks back at one place/);
+  expect(await first()).toBe('Ada');
+});
+
+test('what else is said of a thing goes before the browser it is in', async ({ page, context }) => {
+  await open(page, context);
+  expect(await gives('save the 1st Cell in the 2nd Row in the "Alice" Browser as "v"')).toBe('Lee');
+  expect(await gives('save the 1st Cell in the "Alice" Browser and in the 2nd Row as "v"')).toBe('Lee');
+  expect(await fails('save the 1st Cell in the "Alice" Browser in the 2nd Row as "v"')).toMatch(/goes before the Browser/);
+  expect(await fails('click the Row in the "Orders" App containing "Milk"')).toMatch(/goes before the App/);
+  expect(await gives('in the "Tabby" Tab, save the 1st Cell in the Default Context as "v"')).toBe('Ada');
 });
 
 test('a browser by its place, and a tab, wherever they stand', async ({ page, context }) => {
@@ -305,7 +384,7 @@ test('a line reaches another browser, tab or app from wherever it says so, and o
   // The app is a recorded window (a tree of UI Automation), so this runs on every machine.
   const window = join(REPO, 'src', 'driver-windows', 'fixtures', 'orders.uia.json');
   const s = await runTests(dir, {}, { ...process.env, PLAYBLOCKS_UIA_FIXTURE: window });
-  assert.deepEqual([s.passed, s.failed, s.flaky], [15, 0, 0], JSON.stringify(s.failures, null, 1));
+  assert.deepEqual([s.passed, s.failed, s.flaky], [17, 0, 0], JSON.stringify(s.failures, null, 1));
   // Each step after a `verify` that failed softly ran.
   assert.equal(readFileSync(join(dir, 'went-on.txt'), 'utf8').trim().split('\n').length, 6);
   const logs = readdirSync(join(dir, 'playblocks-results'), { recursive: true, encoding: 'utf8' })

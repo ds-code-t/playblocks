@@ -437,6 +437,8 @@ export interface StepAction {
   inApp?: AppRef;
   /** in the Default Context: what the line started in is where the phrases after it look again. */
   asStarted?: boolean;
+  /** A check of two things of which one alone is in the Default Context: the line has to be on its page still. */
+  onePage?: boolean;
   /** navigate / login: a named place (kind App or Page, read from apps/ or pages/) rather than a URL. */
   place?: 'app' | 'page';
   /** log: the level (trace, debug, info, warn, error; error fails the step). */

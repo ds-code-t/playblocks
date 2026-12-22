@@ -3301,7 +3301,21 @@ function leadsOf(f: N, c: BindCtx): StepAction[] {
   const { filters, ...obj } = take(f).obj as N;
   const word = REL[str(f.word) ?? ''] ?? f.word;
   const to = { ...contextAction({ ...f, word, obj } as N, c), reading: f };
-  return [...many(filters).flatMap((x) => leadsOf(x as N, c)), to];
+  const said = many(filters) as N[];
+  const type = typeOf(obj as N) ?? '';
+  // A Tab says the Browser it is in. What is said of the others is meant of the thing, and never lost.
+  if (said.length && !TABS.includes(type)) {
+    const [x] = said;
+    if (OUTSIDE.includes(typeOf(placeIn(x)?.obj as Reading) ?? ''))
+      throw cannot(x, c.line, 'a thing is in one Browser, Tab or App');
+    throw cannot(
+      x,
+      c.line,
+      `this goes before the ${type}${idOf(x) === 'that' ? '' : ', or after `and`'}`,
+      `this may be because a ${type} is told by its name or its place alone, and what stands after it is said of it, not of the thing (in the 2nd Row in the "Alice" Browser)`,
+    );
+  }
+  return [...said.flatMap((x) => leadsOf(x, c)), to];
 }
 
 function contextAction(f: N, c: BindCtx): StepAction {
@@ -3645,15 +3659,28 @@ function onOnePage(o: Operand | Description, apart: (value: Operand) => void): P
   ];
 }
 
+/** The word of a claim that asks whether two things are one (`is the "Kim" Cell`). */
+const IS_THE = 'is the';
+/** Words that look for a thing inside the one they are said of. */
+const looksInside = (word: string): boolean => word === 'contains' || word === 'with';
+
+/** What a claim or a filter holds its thing against, each by itself, and the word it does it with. */
+function heldAgainst(f: Filter | Claim): { of: Operand; by: string }[] {
+  if (f.kind === 'all' || f.kind === 'any') return (f.items as (Filter | Claim)[]).flatMap(heldAgainst);
+  if (f.kind !== 'couple' && f.kind !== 'same') return [];
+  const by = f.kind === 'same' ? IS_THE : f.word;
+  return [f.object, ...('and' in f && f.and ? [f.and] : [])].map((of) => ({ of, by }));
+}
+
+/** Whether that is a value, read apart from the thing, or things of which one is. */
+const heldAsValue = (o: Operand): boolean =>
+  readOffThing(o) || (o.kind === 'list' && o.items.some(readOffThing));
+
 /** The same of what is said of a thing: `is the …` and the place words hold it against things of its page. */
 function sidesOf(f: Filter | Claim, apart: (value: Operand) => void): Placed[] {
-  if (f.kind === 'all' || f.kind === 'any')
-    return (f.items as (Filter | Claim)[]).flatMap((x) => sidesOf(x, apart));
-  if (f.kind !== 'couple' && f.kind !== 'same') return [];
-  return [f.object, ...('and' in f && f.and ? [f.and] : [])].flatMap((o) => {
-    const values = o.kind === 'list' ? o.items.filter(readOffThing) : [];
-    if (!readOffThing(o) && !values.length) return onOnePage(o, apart);
-    apart(o);
+  return heldAgainst(f).flatMap(({ of }) => {
+    if (!heldAsValue(of)) return onOnePage(of, apart);
+    apart(of);
     return [];
   });
 }
@@ -3684,6 +3711,10 @@ export function comparedValues(a: StepAction): Operand[] {
   for (const x of a.reads ?? []) apart(x.query);
   return out;
 }
+
+/** Whether a place is another one than the line started in: a Browser, a Tab or an App. */
+export const isAway = (at: readonly StepAction[] | undefined): boolean =>
+  !!at && !at.every((x) => x.asStarted);
 
 /** Where they lead, told apart by what is written, not by where. */
 const wayTo = (at: readonly object[]): string =>
@@ -3727,25 +3758,44 @@ function settlePlaces(a: StepAction, c: BindCtx): StepAction[] {
   // What its value slots name is read apart, as a value that a check holds against its things is.
   for (const x of a.reads ?? []) apart(x.query);
   const own = onlyOne([...about, ...(a.there ? [{ elsewhere: a.there }] : [])]);
-  // The Default Context is on the page the line is on, unless the phrase is led away from it.
-  const beside = (check ? sidesOf(check.claim, apart) : []).filter((x) => {
-    const stays = !own && (x.elsewhere as StepAction[]).every((l) => l.asStarted);
-    if (stays) delete x.elsewhere;
-    return !stays;
+  // What a check holds its thing against on one page, each by itself.
+  const beside = (check ? heldAgainst(check.claim) : []).flatMap(({ of, by }) => {
+    if (!heldAsValue(of)) return [{ of, by, at: onlyOne(onOnePage(of, apart)) }];
+    apart(of);
+    return [];
   });
-  if (!own && beside.length && check!.subject.kind !== 'value' && asksWhichOne(check!.claim))
+  const places = [own, ...beside.map((x) => x.at)];
+  const leaves = places.some(isAway);
+  if (
+    leaves &&
+    check?.subject.kind !== 'value' &&
+    beside.some((x) => x.by === IS_THE && (!own || (!x.at && readsPage(x.of))))
+  )
     throw says(
       'nothing says that both are in one place',
       'this may be because `is the …` asks whether two things are one, which two of different pages never are: `text equals the … text in …` compares what they show, and `in the "Alice" Browser, ensure …` looks for both there',
     );
-  const at = onlyOne([...(own ? [{ elsewhere: own }] : []), ...beside]);
+  const at = leaves ? onlyOne(places.flatMap((x) => (x ? [{ elsewhere: x }] : []))) : own;
+  // Of two things of which one alone is in the Default Context, the other is where the line is. What
+  // something contains is looked for inside it, unless it says where.
+  if (!leaves)
+    for (const x of beside) {
+      const its = own ? (x.at || looksInside(x.by) || !readsPage(x.of) ? undefined : []) : x.at;
+      if (!its) continue;
+      readThere(x.of, its);
+      a.onePage = true;
+    }
   for (const v of [...inside, ...values]) {
     if (v.at && !(at && wayTo(v.at) === wayTo(at))) readThere(v.of, v.at);
-    else if (!v.at && at?.some((x) => !x.asStarted) && values.includes(v) && readsPage(v.of))
-      throw says(
-        'one side says where it is and the other does not',
-        'this may be because both are there (say it of both), or the other is where the line is (say `in the Default Context` of it)',
-      );
+    else if (!v.at && at && values.includes(v) && readsPage(v.of)) {
+      if (isAway(at))
+        throw says(
+          'one side says where it is and the other does not',
+          'this may be because both are there (say it of both), or the other is where the line is (say `in the Default Context` of it)',
+        );
+      // Beside a thing in the Default Context it can only be where the line is.
+      readThere(v.of, []);
+    }
   }
   delete a.there;
   if (at?.length === 1 && at[0].app) a.inApp = at[0].app;
@@ -3759,7 +3809,7 @@ function settlePlaces(a: StepAction, c: BindCtx): StepAction[] {
 export const asksWhichOne = (c: Claim): boolean =>
   c.kind === 'same' || ((c.kind === 'all' || c.kind === 'any') && c.items.some(asksWhichOne));
 
-/** Have a value read where the thing it is read off says it is. */
+/** Have a value read, or a thing found, where it is said to be; an empty place is where the line is. */
 function readThere(o: Operand, at: StepAction[]): void {
   if (o.kind === 'thing') o.elsewhere = at;
   else for (const x of partsOfValue(o)) readThere(x, at);
@@ -3773,7 +3823,7 @@ export function readAt(o: Operand, at: readonly object[]): Operand {
   return { ...o, of: readAt(o.of, at), adds: o.adds.map((x) => ({ ...x, by: readAt(x.by, at) })) };
 }
 
-/** Whether a value is read off something on a page, none that a step kept, with no word of which page. */
+/** Whether a value is read off something on a page, none that a step kept, with no word of which page; a thing too. */
 export const readsPage = (o: Operand): boolean =>
   o.kind === 'thing' ? !o.elsewhere : partsOfValue(o).some(readsPage);
 

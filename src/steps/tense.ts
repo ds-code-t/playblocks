@@ -124,7 +124,7 @@ interface AskedOf {
   it: readonly HeldNode[];
   /** The elements that say where, each with its words where they say which it is (`placesAsked`). */
   places: ReturnType<typeof placesAsked>;
-  run: Pick<NonNullable<Parameters<typeof phraseOnDriver>[2]>, 'kit' | 'mode' | 'scope'>;
+  run: Pick<NonNullable<Parameters<typeof phraseOnDriver>[2]>, 'kit' | 'mode' | 'scope' | 'elsewhere'>;
   /** A text with its references filled. */
   text(t: string): string;
   /** Whether it must hold at no moment. */

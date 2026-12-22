@@ -100,7 +100,7 @@ export interface Thing {
   filters: Filter[];
   /**
    * Another surface it says it is on (`in the "Alice" Browser`), as the adapter takes it: it is found
-   * there, and read there, whatever it is held against.
+   * there, and read there, whatever it is held against. An empty one is where the line itself is.
    */
   elsewhere?: readonly object[];
   /** The article as typed (kept for writing back). */

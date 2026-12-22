@@ -107,6 +107,8 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 /** A phrase standing for a thing alone, to find it by. */
 const finding = (t: Target): StepAction => ({ word: 'find', target: t }) as StepAction;
 
+type LookElsewhere = NonNullable<Parameters<typeof stepEvaluator>[4]>;
+
 interface DriverRunOptions {
   mode?: 'human' | 'full';
   /** ms for waits and checks. */
@@ -120,8 +122,8 @@ interface DriverRunOptions {
   state?: DriverState;
   /** What a test gives its phrases in an app, as on its page. */
   kit?: TestKit;
-  /** The evaluator of another browser or app of the test, which a session has none of. */
-  elsewhere?: Parameters<typeof stepEvaluator>[4];
+  /** The evaluator of another browser or app of the test, which a session has none of; undefined where the line is there. */
+  elsewhere?: (at: readonly object[]) => ReturnType<LookElsewhere> | undefined;
 }
 
 /** How a test's phrases read, keep and say values, and what only a test reaches: the same on its page and in an app. */
@@ -289,6 +291,8 @@ function onDriver(
   const timeout = opts.timeout ?? 5000;
   /** The place the phrase in progress runs in: what a context scoped, what `it` is. */
   let st: DriverState = opts.state ?? {};
+  /** Where the line is, while a phrase is where its own thing says. */
+  let ofLine: DriverState | undefined;
   const { done, saved } = line;
   /** The place the line starts in: the Default Context. */
   const started: DriverState = { scope: st.scope, with: st.with, apart: st.apart };
@@ -372,6 +376,15 @@ function onDriver(
   };
   /** An element found, as a query: what `it`, or a scope, is after the evaluator or a name found it. */
   const itself = ({ snap, node }: PageNode): Query => heldQuery(new HeldNode(h, snap, node));
+  const elsewhere: LookElsewhere = async (at) => {
+    const there = await opts.elsewhere?.(at);
+    if (there) return there;
+    // A session has one place, and in it the one where the line started and the one where it is.
+    const leads = at as readonly StepAction[];
+    if (!leads.every((x) => x.asStarted)) throw oneBrowser(`what "${leads.map(said).join(', ')}" names`);
+    const state = { ...(leads.length ? started : (ofLine ?? st)) };
+    return onDriver(h, { ...opts, elsewhere, state }).ev;
+  };
   /** The lexicon's evaluator over what this session's finder finds. */
   const ev = stepEvaluator(
     async () => ({ find, host: h }),
@@ -381,13 +394,7 @@ function onDriver(
       return ref && namedNow(ref, () => named(ref, { wait: 0, alone }));
     },
     outsideOf({ where: () => surface.where() }),
-    opts.elsewhere ??
-      // A session has one place, and in it the one where the line started.
-      (async (at) => {
-        if ((at as readonly StepAction[]).every((x) => x.asStarted))
-          return onDriver(h, { ...opts, state: { ...started } }).ev;
-        throw oneBrowser(`what "${(at as readonly StepAction[]).map(said).join(', ')}" names`);
-      }),
+    elsewhere,
   );
   /** How the evaluator's lines run here. */
   const lexed = (a: StepAction): LexPlace => ({
@@ -473,6 +480,7 @@ function onDriver(
     // The Default Context, and an app's own Tab, at the end of a thing lead there as in front of a line.
     if (a.there?.every((x) => x.asStarted || (h.kind === 'desktop' && doneHere(x)))) {
       const here = st;
+      ofLine = here;
       st = { ...here };
       try {
         for (const x of a.there) await own(x);
@@ -480,6 +488,7 @@ function onDriver(
       } finally {
         here.prev = st.prev;
         st = here;
+        ofLine = undefined;
       }
     }
     if (a.there || a.inApp || !doneHere(a)) throw oneBrowser(`"${said(a)}"`);

@@ -1226,7 +1226,9 @@ export class Evaluator<N> {
         return false;
       }
       if (object.kind !== 'thing') return false;
-      const inner = await this.nodes({ ...object, quant: undefined, test: undefined, count: undefined }, n);
+      let inner = await this.nodes({ ...object, quant: undefined, test: undefined, count: undefined }, n);
+      // One that says where it is was looked for all over that place.
+      if (object.elsewhere) inner = await this.keep(inner, async (m) => this.a.relate(m, 'in', n));
       const test = object.test && (await this.placedAt(object.test, false));
       const passes = async (m: N) => (test ? this.claim({ node: m }, test) : true);
       // The how-many word says how many must pass (quantity.ts); with none, one is enough. A member

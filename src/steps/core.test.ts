@@ -344,6 +344,49 @@ test('what the grammar means: margins, value lists, option modes, browsers, colo
     () => one('ensure the 1st Cell in the "A" Browser is above the 1st Cell in the "B" Browser'),
     /names two places/,
   );
+  for (const l of [
+    'ensure the 1st Cell in the "Alice" Browser is the 1st Cell',
+    'ensure the 1st Cell in the 2nd Tab is not the 1st Cell',
+    'ensure the 1st Cell in the "Orders" App is any of the Cells',
+  ])
+    assert.throws(() => one(l), /both are in one place/, l);
+  // Beside a side in the Default Context, one that says no place is where the line is.
+  const sides = (l: string) => {
+    const [a] = one(l);
+    const { object } = a.lex!.check!.claim as { object: { elsewhere?: StepAction[] } };
+    return [there(l), object.elsewhere?.map((x) => !!x.asStarted), !!a.onePage];
+  };
+  const text = 'ensure the 1st Cell text';
+  assert.deepEqual(sides(`${text} in the Default Context equals the 1st Cell text`), [['start'], [], false]);
+  assert.deepEqual(sides(`${text} equals the 1st Cell text in the Default Context`), [[], [true], false]);
+  const cell = 'ensure the 1st Cell';
+  assert.deepEqual(sides(`${cell} in the Default Context is the 1st Cell`), [['start'], [], true]);
+  assert.deepEqual(sides(`${cell} is above the 1st Cell in the Default Context`), [[], [true], true]);
+  assert.deepEqual(sides(`${cell} in the Default Context is above the 2nd Row in the Default Context`), [
+    ['start'],
+    undefined,
+    false,
+  ]);
+  // What stands after a Browser, an App or the Default Context is said of it, and is no part of it.
+  for (const l of [
+    'click the 1st "Open" Button in the "Alice" Browser in the 2nd Row',
+    'click the 1st "Open" Button in the "Two" Tab in the "Alice" Browser in the 2nd Row',
+    'click the 1st "Open" Button in the "Alice" Browser near the "Kim" Cell',
+    'click the Row in the "Orders" App containing "Milk"',
+    'click the "Open" Button in the "Alice" Browser that is in the 2nd Row',
+    'click the "Go" Button in the Default Context in the 2nd Row',
+    'ensure the title in the "Alice" Browser in the 2nd Row is "x"',
+    'ensure the 1st Cell text equals the 1st Cell text in the "Alice" Browser in the 2nd Row',
+    'ensure the 1st Cell is in the "Alice" Browser in the 2nd Row',
+    'for every Row in the "Alice" Browser in the 2nd Row, click it',
+  ])
+    assert.throws(() => one(l), /this goes before the (Browser|App|Default Context)/, l);
+  assert.throws(
+    () => one('click the "Go" Button in the "Alice" Browser in the "Orders" App'),
+    /a thing is in one Browser, Tab or App/,
+  );
+  assert.deepEqual(there('click the "Open" Button in the "Alice" Browser and in the 2nd Row'), ['Alice']);
+  assert.deepEqual(there('click the Row containing "Milk" in the 2nd Browser'), [2]);
   // A mode word on the only phrase after an opener is that phrase's.
   for (const l of [
     'in the 2nd Row, try click it',
