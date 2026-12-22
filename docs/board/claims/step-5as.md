@@ -1,3 +1,0 @@
-chat: build-5as-1222
-since: 2026-12-22T18:44:22Z
-touches: src/data/context.ts (currentTestInfo alone: which test runs for the code that asks, shared; a new refusal beside it; one line at step's start), index.ts; src/steps: fixture.ts (endOfTest), background.ts (inBackground, settleBackground, its copy of info), pacing.ts (runAfterTest, its copy of info), outcome.ts and run.ts (their copies of info; one line at pb's start and one in runPhrase), failedpage.ts (one field: when it failed), watching.ts (finishWatch: the rows up to the failure); src/records/events.ts and flags.ts (their copies of info); testsend.e2e.ts, a new latesteps.e2e.ts, unit tests; guide; docs/plan.md, docs/open-items.md (5as's lines)
