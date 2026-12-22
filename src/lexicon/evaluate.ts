@@ -454,17 +454,6 @@ export class Evaluator<N> {
   }
 
   /**
-   * How many of a list's items must hold (quantity.ts): the joiner `and` is every one, `or` is at
-   * least one, and a how-many word in front (none of, 2 of, at least 2 of) says it outright.
-   */
-  listHolds(list: Operand | Fixed<N>, results: boolean[]): boolean {
-    const l = list.kind === 'list' ? list : undefined;
-    const row = quantityOf(l?.how?.word ?? (l?.by === 'and' ? 'every' : 'some'));
-    const passed = results.filter(Boolean).length;
-    return row ? row.holds(passed, results.length, l?.how?.n ?? 0) : passed > 0;
-  }
-
-  /**
    * Is the owner itself of a type? An element is of an element
    * type (nothing is searched for); a value is of a value type.
    */
@@ -559,13 +548,13 @@ export class Evaluator<N> {
         for (const m of found) if (await this.a.same(m, n)) hit = true;
         res.push(hit);
       }
-      return this.listHolds(f.object, res);
+      return listHolds(f.object, res);
     }
     const have = await this.read({ node: n }, f.attr !== undefined ? `attribute:${f.attr}` : f.part, type);
     const how = this.compareOpts(f.object, type);
     const word = f.word ?? 'equals';
     for (const w of await this.wants(word, f.object, scope)) res.push(compare(word, have, w, how));
-    return this.listHolds(f.object, res);
+    return listHolds(f.object, res);
   }
 
   /** has a value: unset, null and empty text are no value; 0, false and spaces are values. */
@@ -633,11 +622,11 @@ export class Evaluator<N> {
       const parts = await Promise.all(
         object.items.map((x) => this.couple(n, word, x, undefined, scope, type)),
       );
-      return this.listHolds(object, parts);
+      return listHolds(object, parts);
     }
     if ((object.kind === 'value' || object.kind === 'list') && hasKind(object)) {
       const how = this.compareOpts(object, type);
-      return this.listHolds(
+      return listHolds(
         object,
         await this.kindResults(word === 'with' ? 'contains' : word, await this.a.text(n), object, how),
       );
@@ -650,7 +639,7 @@ export class Evaluator<N> {
       const have = await this.a.text(n);
       const how = this.compareOpts(object, type);
       const res = wants.map((w) => compare(by, have, w, how));
-      return this.listHolds(object, res);
+      return listHolds(object, res);
     }
     if (word === 'with' || word === 'contains') {
       // Looking inside the candidate: the quantifier or a count says how many must pass.
@@ -755,7 +744,7 @@ export class Evaluator<N> {
         else if (c.word === 'between' && c.object.kind === 'value' && c.and?.kind === 'value')
           r = this.within(it.value, c.object, c.and, type);
         else if ((c.object.kind === 'value' || c.object.kind === 'list') && hasKind(c.object)) {
-          r = this.listHolds(
+          r = listHolds(
             c.object,
             await this.kindResults(
               c.is ? 'is' : c.word,
@@ -768,7 +757,7 @@ export class Evaluator<N> {
           const by = c.is ? 'is' : c.word;
           const how = this.compareOpts(c.object, type);
           const wants = await this.wants(by, c.object, scope);
-          r = this.listHolds(
+          r = listHolds(
             c.object,
             wants.map((w) => compare(by, it.value, w, how)),
           );
@@ -898,6 +887,17 @@ interface CheckResult<N> {
   held: Item<N>[];
   /** An `every` on an empty set, and how the setting took it. */
   empty?: 'fail' | 'warn' | 'silent';
+}
+
+/**
+ * How many of a list's items must hold (quantity.ts): the joiner `and` is every one, `or` is at
+ * least one, and a how-many word in front (none of, 2 of, at least 2 of) says it outright.
+ */
+export function listHolds(list: object, results: boolean[]): boolean {
+  const { by, how } = list as Partial<Pick<ValueList, 'by' | 'how'>>;
+  const row = quantityOf(how?.word ?? (by === 'and' ? 'every' : 'some'));
+  const passed = results.filter(Boolean).length;
+  return row ? row.holds(passed, results.length, how?.n ?? 0) : passed > 0;
 }
 
 /** A state a value has too, asked of what is read where a type word reads the thing. */

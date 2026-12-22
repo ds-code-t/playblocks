@@ -34,6 +34,7 @@ const GOOD = [
   // Checks the evaluator reads, and checks it does not.
   'ensure the "Name" Textbox value is "Ada"',
   'ensure the "Name" Textbox is "Ada"',
+  'ensure the "Name" Textbox is "Zed" or "Ada"',
   'ensure the "Due" Textbox date is "2026-03-01"',
   'ensure the "Name" Textbox contains any of ("Ada" or "Zed")',
   'ensure the Rows count is 3',
@@ -101,6 +102,7 @@ const GOOD = [
 const BAD = [
   'ensure the "Name" Textbox value is "Bo"',
   'ensure the "Name" Textbox is "Bo"',
+  'ensure the "Name" Textbox is not "Zed" or "Ada"',
   'ensure the "Sent" Checkbox is checked',
   'ensure any of (the "Nope" Button or the "Elsewhere" Button) is visible',
   'click the Button with an identifier containing "Else"',

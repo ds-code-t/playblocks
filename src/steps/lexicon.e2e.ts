@@ -5,6 +5,7 @@ import { test } from 'node:test';
 import { type Browser, chromium, type Page } from '@playwright/test';
 import { detectBrowsers } from '../config/index.ts';
 import { data, namedElement } from '../data/index.ts';
+import { parseSentence } from './grammar.ts';
 import { outcome } from './outcome.ts';
 import { runSentence } from './run.ts';
 import { setSettings } from '../settings/index.ts';
@@ -146,6 +147,57 @@ test('the locked grammar on a page: actions, loops, waits and no-action', async 
   assert.equal(await logOf(page), 'Save;Save;Save;Save;');
   await run('for no Button, click it');
   assert.equal(await logOf(page), 'Save;Save;Save;Save;');
+});
+
+test('several values on the right of a claim are compared each, and a dropdown offers one list of options', async (t) => {
+  const { browser, page } = await open();
+  t.after(() => browser.close());
+  await page.setContent(`<label>Name <input value="Ada"></label>
+    <label>Color <select><option>Red</option><option>Blue</option></select></label>`);
+  data.set('kept', ['Red', 'Blue']);
+  data.set('one', 'Red');
+  // Each line holds, and its other way round (is and is not, contains and does not contain) fails.
+  const holds = async (line: string, turned: string) => {
+    await runSentence(page, line, { timeout: 300 });
+    await assert.rejects(runSentence(page, turned, { timeout: 300 }), { code: 'E_ASSERT' }, turned);
+  };
+  const the = 'ensure the "Color" Dropdown options';
+  for (const [line, turned] of [
+    ['ensure the "Name" Textbox is "Bo" or "Ada"', 'ensure the "Name" Textbox is not "Bo" or "Ada"'],
+    ['ensure the "Name" Textbox is not "Bo" or "Al"', 'ensure the "Name" Textbox is "Bo" or "Al"'],
+    [
+      'ensure the "Name" Textbox value is loosely "bo" or "ada"',
+      'ensure the "Name" Textbox value is not loosely "bo" or "ada"',
+    ],
+    ['ensure "b" is loosely "A" or "B"', 'ensure "b" is "A" or "B"'],
+    // The how-many word in front of a list counts for a value too.
+    ['ensure "abc" contains none of ("x" and "y")', 'ensure "abc" contains none of ("a" and "y")'],
+    ['ensure "abc" contains all of ("a" and "b")', 'ensure "abc" contains all of ("a" and "y")'],
+    ['ensure "abc" contains exactly 1 of ("a" and "y")', 'ensure "abc" contains exactly 1 of ("a" and "b")'],
+    [
+      'ensure {{kept}} contains none of ("Pink" and "Green")',
+      'ensure {{kept}} contains none of ("Pink" and "Red")',
+    ],
+    // The options: all of them in their order, or some of them in any.
+    [`${the} are "Red" and "Blue"`, `${the} are not "Red" and "Blue"`],
+    [`${the} equal "Red" and "Blue"`, `${the} are "Blue" and "Red"`],
+    [`${the} are not "Red"`, `${the} are "Red"`],
+    [`${the} are loosely "red" and "blue"`, `${the} are "red" and "blue"`],
+    [`${the} are "{{one}}" and "Blue"`, `${the} are "Blue" and "{{one}}"`],
+    [`${the} are {{kept}}`, `${the} are not {{kept}}`],
+    [`${the} are ("Red" and "Green") or ("Red" and "Blue")`, `${the} are "Red" or "Blue"`],
+    [`${the} contain "Blue" and "Red"`, `${the} contain "Blue" and "Green"`],
+    [`${the} contain "Green" or "Red"`, `${the} contain "Green" or "Pink"`],
+    [`${the} contain none of ("Pink" and "Green")`, `${the} contain none of ("Red" and "Blue")`],
+    [`${the} do not contain "Green"`, `${the} do not contain "Green" or "Red"`],
+    [`${the} contain /Bl.*/`, `${the} contain /Bl/`],
+  ])
+    await holds(line, turned);
+  await assert.rejects(
+    runSentence(page, `${the} contain none of ("Red" and "Green")`, { timeout: 300 }),
+    /does not have the options none of \("Red", "Green"\); it has \["Red","Blue"\]/,
+  );
+  assert.throws(() => parseSentence(`${the} are the "Name" Textbox`), /compared with texts or with a list/);
 });
 
 test('the how-many words on a page: some, counts, the only, a counted loop', async (t) => {

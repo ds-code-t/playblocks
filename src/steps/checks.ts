@@ -4,12 +4,20 @@
 // It fails softly where the mode word's meaning says so.
 import { finishedSteps } from '../data/index.ts';
 import { type Description, categoryWord, seeksUnseen } from '../element-types/index.ts';
-import { compare as compareValues, isNotComparable, textMatches } from '../lexicon/index.ts';
+import { compare as compareValues, isNotComparable, listHolds, textMatches } from '../lexicon/index.ts';
 import { PbError } from '../registry/index.ts';
 import { forUse } from '../template/index.ts';
 import { statusIs, stepStatus } from './background.ts';
 import { type DoKit, defineDoer } from './doers.ts';
-import { listOf, said as stepSaid, type StepAction, type Target, targetLabel } from './grammar.ts';
+import {
+  type Joined,
+  listOf,
+  said as stepSaid,
+  type StepAction,
+  type Target,
+  targetLabel,
+  type TextsAsked,
+} from './grammar.ts';
 import { carriesTag, stepEngine, wordFormsOf } from './core.ts';
 import type { Seen, Surface } from './surface.ts';
 import { isMany, quantityHolds } from './tally.ts';
@@ -195,6 +203,14 @@ async function chain(a: StepAction, k: DoKit): Promise<void> {
 const written = (a: StepAction, side: 'subject' | 'value', v: unknown): unknown =>
   a.numbers?.includes(side) && typeof v === 'string' ? Number(v) : v;
 
+/** Several values as a failure says them: `("a", or "b")`, `none of ("a", "b")`. */
+function joinedSaid({ by, how }: Joined, items: string[]): string {
+  if (!how) return `(${items.join(by === 'or' ? ', or ' : ', and ')})`;
+  // Rows of the how-many table, by the words a step writes in front of a list.
+  const word = { no: 'none', every: 'all' }[how.word] ?? how.word;
+  return `${word}${how.n === undefined ? '' : ` ${how.n}`} of (${items.join(', ')})`;
+}
+
 /** Two values compared (`"{{total}}" is greater than 5`), or one with a list of them. */
 function compare(a: StepAction, k: DoKit): void {
   const left = forUse(k.value(a.subject ?? ''));
@@ -207,10 +223,13 @@ function compare(a: StepAction, k: DoKit): void {
       margin: a.margin,
     }),
   );
-  const ok = a.valueList?.by === 'or' ? each.some(Boolean) : each.every(Boolean);
+  const ok = a.valueList ? listHolds(a.valueList, each) : each[0];
   if (ok !== !!a.not) return;
   const shown = a.valueList
-    ? `(${rights.map((r) => JSON.stringify(r)).join(a.valueList.by === 'or' ? ', or ' : ', and ')})`
+    ? joinedSaid(
+        a.valueList,
+        rights.map((r) => JSON.stringify(r)),
+      )
     : JSON.stringify(right);
   throw new PbError('E_ASSERT', `${JSON.stringify(left)} ${a.not ? 'not ' : ''}${a.op ?? 'is'} ${shown}`);
 }
@@ -219,6 +238,63 @@ function compare(a: StepAction, k: DoKit): void {
 function typeOf(t: Target): string | undefined {
   return 'it' in t || listOf(t) ? undefined : (t as Description).category;
 }
+
+/** Is a text what is asked: written so, seen by the adverb, or of the pattern. */
+const isAsked = (have: string, want: string | { pattern: string }, adverb?: string): boolean =>
+  typeof want === 'string'
+    ? textMatches(have, want, adverb)
+    : compareValues('is', have, new RegExp(want.pattern), { adverb });
+
+/**
+ * Do a dropdown's options meet what is asked: to be these texts, all of them in this order, or to
+ * hold them, in any? Several joined by `and` are one list; any other joining asks each on its own.
+ */
+function offers(
+  have: string[],
+  { are, asked }: NonNullable<StepAction['options']>,
+  adverb?: string,
+): boolean {
+  if (typeof asked === 'string' || 'pattern' in asked)
+    return are
+      ? have.length === 1 && isAsked(have[0], asked, adverb)
+      : have.some((h) => isAsked(h, asked, adverb));
+  const { items } = asked;
+  if (are && asked.by === 'and' && !asked.how) {
+    const all = inOrder(asked);
+    return all.length === have.length && all.every((w, i) => isAsked(have[i], w, adverb));
+  }
+  return listHolds(
+    asked,
+    items.map((x) => offers(have, { are, asked: x }, adverb)),
+  );
+}
+
+/** Texts joined by `and`, one after the other. */
+function inOrder(asked: TextsAsked): (string | { pattern: string })[] {
+  if (typeof asked === 'string' || 'pattern' in asked) return [asked];
+  if (asked.by === 'or' || asked.how)
+    throw new PbError('E_INPUT', 'one list of options is given in order, with no choice inside it', {
+      possibleCause: 'this may be because the choice goes outside: ("Red" and "Blue") or ("Red" and "Green")',
+    });
+  return asked.items.flatMap(inOrder);
+}
+
+/** What is asked with its references filled: one that holds a list is its texts, joined by `and`. */
+function filled(asked: TextsAsked, k: DoKit): TextsAsked {
+  if (typeof asked === 'string') {
+    const v = k.value(asked);
+    return Array.isArray(v) ? { by: 'and', items: v.map((x) => String(forUse(x))) } : k.text(asked);
+  }
+  return 'pattern' in asked ? asked : { ...asked, items: asked.items.map((x) => filled(x, k)) };
+}
+
+/** What is asked of the options, in a failure's words. */
+const askedSaid = (asked: TextsAsked): string =>
+  typeof asked === 'string'
+    ? JSON.stringify(asked)
+    : 'pattern' in asked
+      ? `/${asked.pattern}/`
+      : joinedSaid(asked, asked.items.map(askedSaid));
 
 /** Does what a person sees of an element hold the claim (before `not`)? */
 async function holdsOn(seen: Seen, a: StepAction, v: string | undefined, type?: string): Promise<boolean> {
@@ -263,12 +339,7 @@ async function holdsOn(seen: Seen, a: StepAction, v: string | undefined, type?: 
         : m.words.length > 0 || m.invalid;
     }
     case 'options': {
-      // A dropdown's options: at least these, in any order, or exactly these, in this order.
-      const want = a.values ?? [];
-      const have = await seen.options();
-      return a.exactOptions
-        ? have.length === want.length && want.every((w, i) => textMatches(have[i], w, adverb))
-        : want.every((w) => have.some((h) => textMatches(h, w, adverb)));
+      return offers(await seen.options(), a.options!, adverb);
     }
     default:
       return seen.state(a.expect!, type);
@@ -288,8 +359,7 @@ async function one(a: StepAction, t: Target, v: string | undefined, k: DoKit): P
   const mode = a.expect && !not && seeksUnseen(a.expect) ? 'full' : k.mode;
   const presence = aboutPresence(a.expect);
   const type = typeOf(t);
-  const values = a.expect === 'options' ? (a.values ?? []).map((x) => k.text(x)) : undefined;
-  const asked = values ? { ...a, values } : a;
+  const asked = a.options ? { ...a, options: { ...a.options, asked: filled(a.options.asked, k) } } : a;
   let last: Seen | undefined;
   let found = false;
   const ok = await lookUntil(k, async () => {
@@ -377,9 +447,9 @@ function failure(
     case 'options':
       return new PbError(
         'E_ASSERT',
-        `${what} ${not ? 'has' : 'does not have'} ${a.exactOptions ? 'exactly ' : ''}the options ${JSON.stringify(a.values)}${why ? `; ${why}` : ''}`,
+        `${what} ${not ? 'has' : 'does not have'} ${a.options?.are ? 'exactly ' : ''}the options ${askedSaid(a.options!.asked)}${why ? `; ${why}` : ''}`,
         {
-          possibleCause: a.exactOptions
+          possibleCause: a.options?.are
             ? 'this may be because "exactly" also requires no other options and the same order'
             : undefined,
         },

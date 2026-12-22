@@ -21,7 +21,7 @@ import type { StepState } from './background.ts';
 import type { Tense } from './tense.ts';
 import { afterFailureSlot, bindLine, describeText, wheneverReading } from './bind.ts';
 import { stepEngine, verbRead } from './core.ts';
-import type { Check as LexCheck, LoopHead, Operand } from '../lexicon/index.ts';
+import type { Check as LexCheck, LoopHead, Operand, ValueList } from '../lexicon/index.ts';
 
 /** The mark of a word key the grammar has: only `word` and the binder give one. */
 declare const grammarWord: unique symbol;
@@ -137,6 +137,12 @@ export interface WheneverRow {
   delay?: number;
 }
 
+/** Several values a claim is asked of each: how many must hold, by the joining word or the how-many word in front. */
+export type Joined = Pick<ValueList, 'by' | 'how'>;
+
+/** What a list of texts is asked: a text as written, a pattern, or several of them. */
+export type TextsAsked = string | { pattern: string } | (Joined & { items: TextsAsked[] });
+
 export interface StepAction {
   /**
    * The word that made this action, by its key in the grammar (`dismiss`, `set`, `ensure`, `if`):
@@ -189,14 +195,14 @@ export interface StepAction {
   store?: 'cookie' | 'local' | 'session';
   site?: string;
   props?: [string, string][];
-  /** has exactly the options (...): the same options, in the same order (default: at least these, any order). */
-  exactOptions?: boolean;
+  /** What a Dropdown's options are asked: `are` for all of them, in this order; else to hold these, in any. */
+  options?: { are?: true; asked: TextsAsked };
   /** A picture kept before that the check compares the screen with (`the "Checkout" Clip is alike`). */
   kept?: 'Clip' | 'Frozen Page';
   /** check the frozen page "Receipt" [at least 70% alike]: closeness from 0 to 1. */
   closeness?: number;
   /** A value compared with each of a list: 5 is greater than (6, 5, or 4). */
-  valueList?: { by: 'and' | 'or'; values: string[] };
+  valueList?: Joined & { values: string[] };
   /** How a value condition is read: is true (the false-values rule, default), is false, has a value, has no value. */
   truth?: 'true' | 'false' | 'value' | 'novalue' | 'resolved';
   /** Several options (select "a", "b" from ...). */

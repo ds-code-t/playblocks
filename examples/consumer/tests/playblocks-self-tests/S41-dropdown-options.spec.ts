@@ -9,6 +9,9 @@ test('a dropdown has the options', async ({ page }) => {
   );
   await pb('ensure the "Color" Dropdown options contain "Blue" and "Red"');
   await pb('ensure the "Color" Dropdown options equal "Red" and "Blue" and "Light Green"');
+  await pb('ensure the "Color" Dropdown options are "Red" and "Blue" and "Light Green"');
+  await pb('ensure the "Color" Dropdown options contain "Purple" or "Red"');
+  await pb('ensure the "Color" Dropdown options contain none of ("Purple" and "Pink")');
   await pb('ensure the "Color" Dropdown options loosely contain "red" and "light green"');
   await pb('ensure the "Color" Dropdown options do not contain "Purple"');
   await expect(

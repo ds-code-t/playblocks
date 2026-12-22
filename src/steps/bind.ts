@@ -52,6 +52,7 @@ import {
   type Plan,
   type PlanParts,
   type StepAction,
+  type TextsAsked,
   type WheneverRow,
   isCheck,
   word,
@@ -379,7 +380,7 @@ function operand(r: Reading, c: BindCtx): Operand {
             ? {
                 word:
                   (
-                    { every: 'all', all: 'all', any: 'any', no: 'no', none: 'no', some: 'any' } as Record<
+                    { every: 'every', all: 'every', any: 'any', no: 'no', none: 'no', some: 'any' } as Record<
                       string,
                       string
                     >
@@ -628,6 +629,10 @@ function stateClaim(r: Reading, c: BindCtx): Claim {
   throw cannot(r, c.line, 'this state cannot be read');
 }
 
+/** A written value, or several joined by a word. */
+const onlyValues = (o: Operand): o is Value | ValueList =>
+  o.kind === 'value' || (o.kind === 'list' && o.items.every(onlyValues));
+
 const pastOf = (tense: Reading | undefined): boolean => isNode(tense) && tagOf(tense) === 'past';
 
 /** `equals "12.5" within '0.01'`: the margin the compared value carries (never dropped). */
@@ -704,7 +709,17 @@ function claimOf(r: Reading, c: BindCtx): Bound {
           claim: not({ kind: 'couple', word: 'equals', is: true, object: mod(operand(what, c)) }, r.not),
           past,
         };
-      return { claim: not({ kind: 'same', object: operand(what, c) }, r.not), past };
+      const object = operand(what, c);
+      // Values joined by a word (`is "a" or "b"`) are compared each; a thing is the one named or not.
+      return {
+        claim: not(
+          onlyValues(object)
+            ? { kind: 'couple', word: 'equals', is: true, object: mod(object) }
+            : { kind: 'same', object },
+          r.not,
+        ),
+        past,
+      };
     }
     case 'relation.claim':
       return {
@@ -1013,6 +1028,17 @@ function typedCompare(subject: Operand, b: Bound): boolean {
   );
 }
 
+/** Written values as a check asks them of a list of texts. */
+function textsOf(o: Value | ValueList): TextsAsked {
+  if (o.kind === 'value') return o.quote === 'regex' ? { pattern: o.text } : valueText(o);
+  const { by, how } = o;
+  return { by, ...(how ? { how } : {}), items: (o.items as (Value | ValueList)[]).map(textsOf) };
+}
+
+/** The comparing adverb of a claim's values (`options loosely contain "red"`): each carries it. */
+const adverbIn = (o: Value | ValueList): string | undefined =>
+  o.kind === 'value' ? o.modifier : (o.items as (Value | ValueList)[]).map(adverbIn).find(Boolean);
+
 /** A check as the runner's assert. */
 /**
  * With no claim written, the last filter is the claim (the locked grammar): `ensure the Row
@@ -1101,32 +1127,24 @@ function assertOf0(check: N | Reading, mode: string | undefined, c: BindCtx): St
       closeness: n / 100,
     };
   }
-  // The options a Dropdown offers: `… options equal "Red" and "Blue"` (all of them), `… options contain "Red"`.
-  if (isNode(subjR) && idOf(subjR) === 'noun.part' && b.claim.kind === 'couple' && !b.claim.not) {
-    const p = many(subjR.parts);
-    const last = p[p.length - 1];
-    if (
-      p.length === 1 &&
-      isNode(last) &&
-      str(last.type) === 'option' &&
-      (b.claim.word === 'equals' || b.claim.word === 'contains')
-    ) {
-      const o = b.claim.object;
-      const items = o.kind === 'list' ? o.items : [o];
-      const d = describeThing(operand(subjR.of as Reading, c));
-      if (d && items.every((x) => x.kind === 'value'))
-        return {
-          ...base,
-          expect: 'options',
-          target: d,
-          values: items.map((x) => valueText(x)),
-          ...(b.claim.word === 'equals' ? { exactOptions: true } : {}),
-          // `options loosely contain "red"`: the options compared by that adverb.
-          ...((m) => (m ? { compare: m } : {}))(
-            items.find((x): x is Extract<Operand, { kind: 'value' }> => x.kind === 'value' && !!x.modifier)
-              ?.modifier,
-          ),
-        };
+  // The options a Dropdown offers, one list: `… options are "Red" and "Blue"` (all of them, in this
+  // order), `… options contain "Red" or "Green"`.
+  if (optionsOf && (b.claim.kind === 'couple' || b.claim.kind === 'same')) {
+    const { object: o, not: turned } = b.claim;
+    const word = b.claim.kind === 'couple' ? b.claim.word : 'equals';
+    const d = describeThing(operand((subjR as N).of as Reading, c));
+    if (d && (word === 'equals' || word === 'contains')) {
+      if (!onlyValues(o))
+        throw cannot(r, c.line, "a Dropdown's options are compared with texts or with a list a step kept");
+      const adverb = adverbIn(o);
+      return {
+        ...base,
+        expect: 'options',
+        target: d,
+        options: { ...(word === 'equals' ? { are: true as const } : {}), asked: textsOf(o) },
+        ...(adverb ? { compare: adverb } : {}),
+        ...(turned ? { not: true } : {}),
+      };
     }
   }
   // The page's own values: `the url contains "/cart"`, `the title is "Shop"`.
@@ -1213,25 +1231,25 @@ function assertOf0(check: N | Reading, mode: string | undefined, c: BindCtx): St
   // comparison (each, or any, by the joining word).
   {
     const cl = b.claim;
-    const obj = cl.kind === 'couple' || cl.kind === 'same' ? cl.object : undefined;
-    const word = cl.kind === 'couple' ? cl.word : 'equals';
+    const obj = cl.kind === 'couple' ? cl.object : undefined;
     if (
+      cl.kind === 'couple' &&
       subject.kind === 'value' &&
       !subject.modifier &&
       b.within === undefined &&
       obj?.kind === 'list' &&
       (obj.by === 'and' || obj.by === 'or') &&
       obj.items.every((x) => x.kind === 'value' && !x.modifier) &&
-      comparesValues(word)
+      comparesValues(cl.word)
     ) {
       const values = obj.items.map((x) => valueText(x));
       return {
         ...base,
         expect: 'compare',
         subject: valueText(subject),
-        op: cl.kind === 'same' ? 'is' : opOf(cl as Extract<Claim, { kind: 'couple' }>),
+        op: opOf(cl),
         value: values[0],
-        valueList: { by: obj.by, values },
+        valueList: { by: obj.by, ...(obj.how ? { how: obj.how } : {}), values },
         ...numbersIn(subject, obj),
         ...(cl.not ? { not: true } : {}),
       };
