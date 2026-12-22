@@ -147,7 +147,10 @@ test('a reference on a live session reads what an earlier line saved, and a loop
 test('what only a test has is refused on a live session by its own words', async (t) => {
   const page = await newPage(t);
   await page.setContent('<button>Go</button>');
-  await assert.rejects(runOnDriver(hostOf(page), 'given "x" is "5"'), /given "x" is "5"" runs in a test/);
+  await assert.rejects(
+    runOnDriver(hostOf(page), 'whenever the page loads, log "x"'),
+    /whenever the page loads, log "x"" runs in a test/,
+  );
 });
 
 test('a secret typed on a live session leaves none of its beginnings in the log of the page', async (t) => {

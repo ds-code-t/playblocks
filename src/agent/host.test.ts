@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { type TestContext, test } from 'node:test';
 import { tempDir } from '../../scripts/testkit.ts';
 import { defineOp, type PbError, Registry } from '../registry/index.ts';
+import { hostOps } from './client.ts';
 import {
   connectionRefused,
   createHost,
@@ -441,4 +442,30 @@ test('cancelling a forwarded call settles once, and the next call still runs', a
   assert.equal(item?.quick, true);
   await new Promise((r) => setTimeout(r, 30));
   assert.deepEqual(unhandled, []);
+});
+
+test("asking a recorded port for its operations always ends: no answer, half of one, one that never ends, another program's", async (t) => {
+  const ask = async (handler: RequestListener) =>
+    hostOps({ port: await serve(t, handler), pid: 1, token: 't', cwd: '.' } as HostInfo, 300);
+  const list = [{ name: 'ops' }];
+  assert.deepEqual(await ask((_q, r) => void r.end(JSON.stringify(list))), list);
+  assert.equal(await ask(() => {}), null);
+  assert.equal(
+    await ask((_q, r) => {
+      r.writeHead(200, { 'content-length': 100 });
+      r.write('[{"name"', () => r.destroy());
+    }),
+    null,
+  );
+  // It goes on sending, so no single wait is long.
+  assert.equal(
+    await ask((q, r) => {
+      const more = setInterval(() => r.write(' '), 50);
+      q.on('close', () => clearInterval(more));
+    }),
+    null,
+  );
+  assert.equal(await ask((_q, r) => void r.end('hello')), null);
+  assert.equal(await ask((_q, r) => void r.writeHead(403).end('[]')), null);
+  assert.equal(await hostOps({ port: await freePort(), pid: 1, token: 't', cwd: '.' } as HostInfo), null);
 });

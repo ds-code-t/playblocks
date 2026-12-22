@@ -294,39 +294,20 @@ export async function stopHost(h: HostInfo, o: StopOptions = {}): Promise<StopRe
   return { stopped: h.pid, graceful };
 }
 
-/** The host's operation list (name, host, params), or null when no host answers. */
-export function hostOps(
+/** The host's operation list (name, host, params), or null when no host gives it in time, whole. */
+export async function hostOps(
   h: HostInfo,
+  timeoutMs = 1500,
 ): Promise<{ name: string; host?: string; params?: Record<string, unknown> }[] | null> {
-  return new Promise((res) => {
-    const r = request(
-      {
-        host: '127.0.0.1',
-        port: h.port,
-        path: '/ops',
-        method: 'GET',
-        headers: { 'x-pb-token': h.token },
-      },
-      async (resp) => {
-        let text = '';
-        for await (const c of resp) text += c;
-        if (resp.statusCode !== 200) res(null);
-        else {
-          try {
-            res(JSON.parse(text));
-          } catch {
-            res(null);
-          }
-        }
-      },
-    );
-    r.setTimeout(1500, () => {
-      r.destroy();
-      res(null);
+  try {
+    const r = await fetch(`http://127.0.0.1:${h.port}/ops`, {
+      headers: { 'x-pb-token': h.token },
+      signal: AbortSignal.timeout(timeoutMs),
     });
-    r.on('error', () => res(null));
-    r.end();
-  });
+    return r.status === 200 ? await r.json() : null;
+  } catch {
+    return null;
+  }
 }
 
 /** Forward an op to the host. Uses node:http so long waits (chat.wait, ask) never time out. */
