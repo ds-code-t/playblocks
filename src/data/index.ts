@@ -3,6 +3,8 @@ export {
   EndSignal,
   enclosingBlocks,
   setSoftHooks,
+  type Failure,
+  softError,
   currentScope,
   type Flow,
   type FlowInput,

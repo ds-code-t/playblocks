@@ -15,9 +15,11 @@ import { expect, test as base, type TestInfo } from '@playwright/test';
 import {
   currentScope,
   EndSignal,
+  type Failure,
   finishStep,
   onStepRecord,
   setSoftHooks,
+  softError,
   step,
   useTable,
   maskError,
@@ -28,7 +30,8 @@ import { PbError } from '../registry/index.ts';
 import { isKey, maskValue, registerName } from '../template/index.ts';
 
 interface Outcome {
-  soft: number;
+  /** The soft failures so far, first to last. */
+  softs: Failure[];
   hard?: Error;
   walking: boolean;
   /** "end the test here": every later PlayBlocks step is skipped and the test passes. */
@@ -52,7 +55,7 @@ export function outcome(): Outcome {
   const k = info() ?? NO_TEST;
   let o = outcomes.get(k);
   if (!o) {
-    o = { soft: 0, walking: false };
+    o = { softs: [], walking: false };
     outcomes.set(k, o);
   }
   return o;
@@ -87,9 +90,9 @@ onStepRecord((name, record) => {
     recordEvent({ type: 'step-record', name, record: maskValue(JSON.parse(small)) });
 });
 
-// Blocks (data's step) count soft failures inside them for their records, and the end step adds one.
+// Blocks (data's step) keep the soft failures inside them on their records, and the end step adds one.
 setSoftHooks(
-  () => outcome().soft,
+  () => outcome().softs,
   (why) => softFail(new Error(why)),
 );
 
@@ -98,10 +101,18 @@ export function isSoft(): boolean {
   return softZone.getStore() === true;
 }
 
+/**
+ * Run what a word nearer than the `verify` around it answers for (`try`, `or`, `if able to`): a
+ * failed check in it is thrown, so that word hears of it, and nothing is recorded as a soft failure.
+ */
+export function throwing<T>(fn: () => Promise<T>): Promise<T> {
+  return softZone.run(false, fn);
+}
+
 /** Record a failed check without stopping the test. */
 export function softFail(err: Error): void {
   maskError(err);
-  outcome().soft++;
+  outcome().softs.push({ message: err.message, ...(err instanceof PbError ? { code: err.code } : {}) });
   recordEvent({ type: 'soft-failure', message: err.message });
   // Playwright marks the test failed and lists the message, and the test carries on.
   expect.soft(false, err.message).toBeTruthy();
@@ -154,16 +165,16 @@ function group<T>(title: string, when: () => boolean, fn: () => Promise<T>): Pro
 export const always = <T>(fn: () => Promise<T>) => group('always', () => true, fn);
 /** Runs when anything failed so far (soft or hard). */
 export const onFailure = <T>(fn: () => Promise<T>) =>
-  group('on failure', () => outcome().soft > 0 || !!outcome().hard, fn);
+  group('on failure', () => outcome().softs.length > 0 || !!outcome().hard, fn);
 /** Runs when only soft failures happened so far. */
 export const onSoftFailure = <T>(fn: () => Promise<T>) =>
-  group('on soft failure', () => outcome().soft > 0 && !outcome().hard, fn);
+  group('on soft failure', () => outcome().softs.length > 0 && !outcome().hard, fn);
 /** Runs after a hard failure (inside walk()). */
 export const onHardFailure = <T>(fn: () => Promise<T>) =>
   group('on hard failure', () => !!outcome().hard, fn);
 /** Runs when nothing has failed so far. */
 export const onPass = <T>(fn: () => Promise<T>) =>
-  group('on pass', () => outcome().soft === 0 && !outcome().hard, fn);
+  group('on pass', () => outcome().softs.length === 0 && !outcome().hard, fn);
 
 /**
  * "If it fails", on every step, call, flow and log container:
@@ -178,7 +189,7 @@ export type { IfItFails };
 interface Guarded<T> {
   ok: boolean;
   value?: T;
-  error?: { message: string; code?: string };
+  error?: Failure & { soft?: boolean };
   /** passed, soft-failed or failed. */
   status: 'passed' | 'soft-failed' | 'failed';
 }
@@ -186,29 +197,33 @@ interface Guarded<T> {
 /**
  * Run fn with an "if it fails" setting. Soft and ignore run it guarded: inside walk() a failure
  * there never skips the steps after it. Stop rethrows; soft records a soft failure; ignore keeps
- * the error only on the record.
+ * the error only on the record, also where a `verify` stands around it.
  */
 export async function guarded<T>(how: IfItFails, fn: () => Promise<T>): Promise<Guarded<T>> {
   const o = outcome();
-  const softBefore = o.soft;
+  const softBefore = o.softs.length;
   const hardBefore = o.hard;
   try {
     const value =
       how === 'stop'
         ? await fn()
-        : await groupZone.run(true, () => (how === 'soft' ? softZone.run(true, fn) : fn()));
+        : await groupZone.run(true, () => (how === 'soft' ? softZone.run(true, fn) : throwing(fn)));
     if (o.hard !== hardBefore)
       return { ok: false, value, status: 'failed', error: { message: o.hard!.message } };
-    if (o.soft > softBefore) return { ok: false, value, status: 'soft-failed' };
+    const softs = o.softs.slice(softBefore);
+    if (softs.length) return { ok: false, value, status: 'soft-failed', error: softError(softs) };
     return { ok: true, value, status: 'passed' };
   } catch (e) {
     // An end step passes through: it is not a failure, and the block it names handles it.
     if (e instanceof EndSignal) throw e;
-    const error = { message: (e as Error).message, ...(e instanceof PbError ? { code: e.code } : {}) };
+    const error: Guarded<T>['error'] = {
+      message: (e as Error).message,
+      ...(e instanceof PbError ? { code: e.code } : {}),
+    };
     if (how === 'stop') throw e;
     if (how === 'soft') {
       softFail(e as Error);
-      return { ok: false, error, status: 'soft-failed' };
+      return { ok: false, error: softError(o.softs.slice(softBefore)), status: 'soft-failed' };
     }
     recordEvent({ type: 'attempt-failed', message: error.message });
     return { ok: false, error, status: 'failed' };
@@ -374,7 +389,7 @@ export function endTest(why = '', anyway = false): void {
     msg: `passed anyway, after ${n} soft failure${n > 1 ? 's' : ''}`,
     level: 'info',
   });
-  o.soft = 0;
+  o.softs = [];
   ti.errors.length = 0;
   ti.status = 'passed';
 }

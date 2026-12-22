@@ -306,9 +306,9 @@ test('the failure-mode slot on a page: verify and try before a step, if verified
   // then carries on; here there is no Playwright test, so its soft expect throws, and only the
   // record is counted.
   const soft = async (s: string) => {
-    const before = outcome().soft;
+    const before = outcome().softs.length;
     await run(s).catch(() => undefined);
-    return outcome().soft - before;
+    return outcome().softs.length - before;
   };
   assert.equal(await soft('verify click the "Nope" Button'), 1);
   assert.equal(await soft('verify click the "Save" Button'), 0, 'a step that works records nothing');

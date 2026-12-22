@@ -220,11 +220,29 @@ export function enclosingBlocks(): { names: string[]; inFlow: boolean } {
   return { names: c?.names ?? [], inFlow: (c?.flows ?? 0) > 0 };
 }
 
-let softCount: () => number = () => 0;
+/** Why something failed, as a record keeps it. */
+export interface Failure {
+  message: string;
+  code?: string;
+}
+
+/** What a record says of the soft failures inside it: the first, and how many more there were. */
+export function softError(softs: Failure[]): Failure & { soft: true } {
+  const more = softs.length - 1;
+  return {
+    ...softs[0],
+    ...(more > 0
+      ? { message: `${softs[0].message} (and ${more} more soft failure${more > 1 ? 's' : ''})` }
+      : {}),
+    soft: true,
+  };
+}
+
+let softFailures: () => Failure[] = () => [];
 let softEnd: (why: string) => void = () => {};
-/** The step library tells a block how many soft failures there were so far, and how to add one. */
-export function setSoftHooks(count: () => number, add: (why: string) => void): void {
-  softCount = count;
+/** The step library tells a block the soft failures so far, and how to add one. */
+export function setSoftHooks(soFar: () => Failure[], add: (why: string) => void): void {
+  softFailures = soFar;
   softEnd = add;
 }
 
@@ -315,7 +333,7 @@ export async function step<T>(title: string, fn: () => T | Promise<T>, opts: Ste
     names: myName ? [...outer.names, myName] : outer.names,
     flows: outer.flows + (opts.isFlow ? 1 : 0),
   };
-  const softBefore = softCount();
+  const softBefore = softFailures().length;
   let forced = false;
   const body = () =>
     blockChain.run(chain, () =>
@@ -377,8 +395,8 @@ export async function step<T>(title: string, fn: () => T | Promise<T>, opts: Ste
           // A named step's saved values become its own layer, reachable by name. Passed means no error
           // and no soft failure inside (unless an end step forced a pass).
           const values = Object.fromEntries(child.values);
-          const softs = softCount() - softBefore;
-          const soft = softs > 0 && !forced;
+          const softs = softFailures().slice(softBefore);
+          const soft = softs.length > 0 && !forced;
           if (opts.name)
             finishStep(
               opts.name,
@@ -389,14 +407,7 @@ export async function step<T>(title: string, fn: () => T | Promise<T>, opts: Ste
                 $runs: runs,
                 $endedAt: Date.now(),
                 $passed: !soft,
-                ...(soft
-                  ? {
-                      $error: {
-                        message: `${softs} soft failure${softs === 1 ? '' : 's'} inside`,
-                        soft: true,
-                      },
-                    }
-                  : {}),
+                ...(soft ? { $error: softError(softs) } : {}),
               },
               { quiet: implicitNames.has(opts) },
             );

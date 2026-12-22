@@ -7,7 +7,7 @@
 import { test as base, type TestInfo } from '@playwright/test';
 import { finishedStep, finishStep, maskError } from '../data/index.ts';
 import { PbError } from '../registry/index.ts';
-import { guarded, type IfItFails } from './outcome.ts';
+import { guarded, type IfItFails, isSoft } from './outcome.ts';
 
 interface Pending {
   promise: Promise<unknown>;
@@ -63,7 +63,8 @@ export function inBackground(
   // it runs plain code.
   const runsBefore = Number(finishedStep(name)?.$runs ?? 0);
   finishStep(name, { ...(finishedStep(name) ?? {}), $status: 'running' }, { quiet: true });
-  const how = opts.ifItFails ?? 'stop';
+  // Started inside a `verify`, its failure counts softly, as any step's there.
+  const how = opts.ifItFails ?? (isSoft() ? 'soft' : 'stop');
   const entry: Pending = { how, promise: Promise.resolve() };
   entry.promise = (async () => {
     const r = await guarded(how === 'stop' ? 'ignore' : how, fn);

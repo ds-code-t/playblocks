@@ -83,7 +83,9 @@ export function finishStep(
     throw new PbError('E_INPUT', `the step name "${name}" is also a data key (${clash.file}); rename one`);
   }
   const list = stepLists(true)[0];
-  const rec = { ...(list.get(name) ?? {}), ...values };
+  const rec: Record<string, unknown> = { ...(list.get(name) ?? {}), ...values };
+  // Why it failed is said of this run of it alone, not of one before it.
+  if (values.$status && values.$status !== 'running' && !values.$error) delete rec.$error;
   // Block timings: when it started and ended are fixed once set;
   // how long it took and how long since it ended are worked out when read.
   for (const k of ['$took', '$since']) delete (rec as Record<string, unknown>)[k];

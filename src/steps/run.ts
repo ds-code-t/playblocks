@@ -13,6 +13,7 @@ import {
   setIt,
   skipping,
   softFail,
+  throwing,
 } from './outcome.ts';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -26,6 +27,7 @@ import {
   data,
   finishedStep,
   finishStep,
+  softError,
   onSave,
   registerFileShape,
   type Scope,
@@ -1705,7 +1707,7 @@ async function runPhraseCounted(
   const level = phraseLevel(a, ctx);
   await runHooks('beforePhrase', hookInfo({}), kit);
   ctx.acted = undefined;
-  const softBefore = outcome().soft;
+  const softBefore = outcome().softs.length;
   let keys: Promise<void> | undefined;
   try {
     mayRun(`"${phraseText(a)}"`, level.needs, level.reach);
@@ -1718,7 +1720,7 @@ async function runPhraseCounted(
       keys = retake(ctx.acted, drop);
     }
     // A check that failed softly: the test carries on, so the page is kept as it is now.
-    if (isCheck(a) && ctx.ti && outcome().soft > softBefore) {
+    if (isCheck(a) && ctx.ti && outcome().softs.length > softBefore) {
       const kept = await keepSoftCopy(ctx.ti, ctx.page);
       if (kept)
         recordEvent({
@@ -1978,6 +1980,7 @@ const PAGE_SIDE: LoopSide<RunCtx> = {
     a.inBrowser
       ? inItsBrowser(a, ctx, (own, there) => PAGE_SIDE.attempt(own, there, quick))
       : waiting(a, ctx, () => runPhrase(a, ctx, () => runAction(a, quick ? quickLook(a, ctx) : ctx))),
+  throwing,
   soft: (err) => softFail(err),
   decided(a, holds, ms, ctx) {
     recordEvent({ type: 'condition', text: said(a), holds });
@@ -3924,7 +3927,7 @@ export async function pb(
   const runs = opts.name ? Number(finishedStep(opts.name)?.$runs ?? 1) : undefined;
   const parent = namedStack.getStore();
   const me = { name: opts.name ?? opts.id, children: [] as string[] };
-  const softBefore = outcome().soft;
+  const softBefore = outcome().softs.length;
   let result: unknown;
   let myScope: Scope | undefined;
   try {
@@ -4080,7 +4083,8 @@ export async function pb(
   // A named step: what it saved is reachable by its name ({{createOrder.id}}) or its ID, and
   // the run step can run it again by name. What it returned is its $RETURN: {{createOrder}} on
   // its own gives it. Its record holds its status, its parent and its children.
-  const status = outcome().soft > softBefore ? 'soft-failed' : 'passed';
+  const softs = outcome().softs.slice(softBefore);
+  const status = softs.length ? 'soft-failed' : 'passed';
   // The pause between steps (a setting; none by default).
   const gap = lead ? 0 : currentSettings().stepPause;
   if (gap > 0) await new Promise((r) => setTimeout(r, gap));
@@ -4091,6 +4095,7 @@ export async function pb(
     $status: status,
     // Passed: with no soft failure inside.
     $passed: status === 'passed',
+    ...(softs.length ? { $error: softError(softs) } : {}),
     ...(parent?.name ? { $parent: parent.name } : {}),
     ...(me.children.length ? { $children: me.children } : {}),
   };

@@ -55,7 +55,7 @@ export function noneForEvery(what: string): void {
 export interface Kept {
   ok: boolean;
   value?: unknown;
-  error?: { message: string; code?: string };
+  error?: { message: string; code?: string; soft?: boolean };
   status?: 'passed' | 'soft-failed' | 'failed';
 }
 
@@ -69,6 +69,8 @@ export interface LoopSide<C> {
   attempt(a: StepAction, c: C, quick: boolean): Promise<unknown>;
   /** A failure kept softly (`if verified`): recorded, and the steps go on. */
   soft(err: Error): void;
+  /** Run what the line itself answers for when it fails (`or`, `if able to`): a failure in it is thrown, whatever stands around the line. */
+  throwing?<T>(fn: () => Promise<T>): Promise<T>;
   /** Before a condition is read (the level it needs). */
   reading?(a: StepAction, c: C): void;
   /** A condition was decided: the run log says so. */
@@ -111,6 +113,10 @@ export interface LoopSide<C> {
   /** Stop before the next phrase when a trigger said so (never mid-phrase). */
   stop?(): void;
 }
+
+/** Run a phrase whose failure the line answers for, the side's way. */
+const heard = <C, T>(side: LoopSide<C>, fn: () => Promise<T>): Promise<T> =>
+  side.throwing ? side.throwing(fn) : fn();
 
 /** Whether a failure is one `or` passes over: a line that cannot be read or run here is not. */
 function passable(e: unknown): boolean {
@@ -208,7 +214,7 @@ export async function runPlan<C>(
     // Joined by `or`: the first that works.
     if (a.orElse) {
       try {
-        result = await runPlan([{ ...a, orElse: undefined }], side, c);
+        result = await heard(side, () => runPlan([{ ...a, orElse: undefined }], side, c));
       } catch (e) {
         if (!passable(e)) throw e;
         recordEvent({
@@ -358,7 +364,8 @@ export async function holds<C>(a: StepAction, side: LoopSide<C>, c: C): Promise<
   if (a.works) {
     // `if able to <step>`: true when it works, its failure kept, never thrown.
     try {
-      await side.attempt(a.works, c, true);
+      const step = a.works;
+      await heard(side, () => side.attempt(step, c, true));
       return true;
     } catch (e) {
       recordEvent({

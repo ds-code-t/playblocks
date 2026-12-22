@@ -9,7 +9,9 @@ import { freshProject, REPO } from '../../scripts/testkit.ts';
 import { runTests } from '../config/index.ts';
 
 const SPEC = `import { expect } from '@playwright/test';
-import { pb, resolve, test, verify } from 'playblocks';
+import { flow, pb, resolve, test, verify, works } from 'playblocks';
+
+flow('Broken', () => pb('ensure "a" is "b"'));
 
 test('where nested steps run', async ({ page }) => {
   await page.setContent(\`<table><tr><td>Ada</td><td>x</td></tr><tr><td>Bo</td><td>y</td></tr></table>\`);
@@ -141,6 +143,49 @@ test('a browser closed by its name or its place is that one', async ({ page }) =
   await expect(pb('switch to the other Browser')).rejects.toThrow(/there is no other Browser/);
 });
 
+test('inside a verify, a nearer word hears of a failed check, and its name says why', async ({ page }) => {
+  await page.setContent('<button onclick="document.title += 1">Go</button>');
+  let after = 0;
+  // Nothing here is a soft failure: each nearer word answers for the check that failed.
+  await pb('verify as "clean":', async () => {
+    await pb('try:', async () => {
+      await pb('ensure "a" is "b"');
+      after++;
+    });
+    expect(await pb('try "a" is "b"')).toBe(false);
+    await pb('try as "tried": 3 times:', async () => {
+      after++;
+      await pb('ensure "a" is "b"');
+    });
+    await pb('ensure "a" is "b" or click the "Go" Button');
+    await pb('if able to run "Broken" then ensure "able" is "to"');
+    expect(await works(() => pb('ensure "a" is "b"'))).toBe(false);
+  });
+  expect(after).toBe(1);
+  expect(await page.title()).toBe('1');
+  expect(resolve('{{clean}}')).toBe(true);
+  expect(resolve('{{tried.$error.message}}')).toContain('expected "a" to be "b"');
+  await pb('verify: try: ensure "a" is "b"');
+  expect(test.info().errors).toHaveLength(0);
+  // What is only verified goes on, and its name says why, the first of several.
+  await pb('verify as "check":', async () => {
+    await pb('ensure "a" is "b"');
+    await pb('ensure "c" is "d"');
+    after++;
+  });
+  expect(after).toBe(2);
+  expect(resolve('{{check}}')).toBe(false);
+  expect(resolve('{{check.$error.message}}')).toMatch(/^expected "a" to be "b"[^]* \\(and 1 more soft failure\\)$/);
+  expect(resolve('{{check.$error.soft}}')).toBe(true);
+  await pb('verify "a" is "b"', { name: 'named' });
+  expect(resolve('{{named.$error.message}}')).toContain('expected "a" to be "b"');
+  // Passed the next time, it says nothing of the time before.
+  await pb('ensure "a" is "a"', { name: 'named' });
+  expect(resolve('{{named.$error}}')).toBeFalsy();
+  expect(test.info().errors).toHaveLength(3);
+  await pb('pass the test anyway');
+});
+
 test('passed anyway, its soft failure before it kept', async () => {
   await verify('Nice to have', () => pb('ensure "a" is "b"'));
   await pb('pass the test anyway');
@@ -156,5 +201,5 @@ test('a line leads its nested steps to where it ends', async (t) => {
   // The app is a recorded window (a tree of UI Automation), so this runs on every machine.
   const window = join(REPO, 'src', 'driver-windows', 'fixtures', 'orders.uia.json');
   const s = await runTests(dir, {}, { ...process.env, PLAYBLOCKS_UIA_FIXTURE: window });
-  assert.deepEqual([s.passed, s.failed, s.flaky], [7, 0, 0], JSON.stringify(s.failures, null, 1));
+  assert.deepEqual([s.passed, s.failed, s.flaky], [8, 0, 0], JSON.stringify(s.failures, null, 1));
 });
