@@ -3,8 +3,9 @@
 status: active
 purpose: Take step 5as of docs/plan.md, urgent: a background run a cleanup starts goes on into the next test (pass 5ai, findings 1, 5 and 8), to completion
 started: 2026-12-22T18:44:20Z
-last seen: 2026-12-22T18:44:20Z
+last seen: 2026-12-22T18:44:22Z
 inbox mark: 2026-12-22T18:44:20Z
 
 ## Log
 - 2026-12-22T18:44:20Z started: Take step 5as of docs/plan.md, urgent: a background run a cleanup starts goes on into the next test (pass 5ai, findings 1, 5 and 8), to completion
+- 2026-12-22T18:44:22Z claimed step-5as
