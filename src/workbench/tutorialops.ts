@@ -59,8 +59,8 @@ const tutorialList = defineOp({
     kind: { type: 'string', enum: ['workbench', 'block'], desc: 'only this kind' },
     steps: { type: 'boolean', desc: 'include each step (title, text, what it points at, what it waits for)' },
   },
-  run(i: { kind?: string; steps?: boolean }) {
-    return tutorials()
+  run(i: { kind?: string; steps?: boolean }, ctx) {
+    return tutorials(ctx.cwd)
       .filter((t) => !i.kind || t.kind === i.kind)
       .map((t) => ({
         id: t.id,
@@ -89,7 +89,7 @@ const tutorialStart = defineOp({
     step: { type: 'number', desc: 'start at this step, counted from 1' },
   },
   run(i: { id: string; step?: number }, ctx) {
-    if (!tutorials().some((t) => t.id === i.id))
+    if (!tutorials(ctx.cwd).some((t) => t.id === i.id))
       throw new PbError('E_INPUT', `no tutorial "${i.id}" (tutorial.list lists them)`);
     return collabOf(ctx).gui({ action: 'tutorial', start: i.id, ...(i.step ? { step: i.step } : {}) });
   },

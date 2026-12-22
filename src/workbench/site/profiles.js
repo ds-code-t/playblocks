@@ -1218,6 +1218,8 @@
   const OTHER_PARTS = 'otherParts';
   /** A part's value as typed: text as it is, a number, yes or no, a list or a map as JSON (a list also as a, b, c). */
   function partValue(p, typed) {
+    // One that may be a map or a list instead is that where it is written as one.
+    if (p.or && /^[[{]/.test(typed.trim())) return JSON.parse(typed);
     if (p.kind === 'text' || p.kind === 'choice') return typed;
     if (p.kind === 'flag') return typed === 'true';
     try {

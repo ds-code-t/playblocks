@@ -50,7 +50,7 @@ import { readValue } from '../lexicon/index.ts';
 import { stepCalls } from '../spec-steps/index.ts';
 import { CATALOG, type Collab, type Placement, type PlacementKind } from './collab.ts';
 import { blockLabel, emitSpec, importedFlows, parseSpec, quote, type SpecModel, stepLists } from './spec.ts';
-import { blockCatalog, styleDictionary, windowValues } from './tables.ts';
+import { blockCatalog, MENUS, styleDictionary, windowValues } from './tables.ts';
 import {
   blocksDir,
   flowFiles,
@@ -2043,12 +2043,11 @@ const wbHighlight = defineOp({
 const wbMenu = defineOp({
   name: 'wb.menu',
   group: 'window',
-  summary:
-    'Open a top-bar menu (file, view, run, settings, help) and keep it open to show it to the person, or close it; wb.state reports the open menu',
+  summary: `Open a menu of the top bar (${MENUS.join(', ')}, or one of the project's own) and keep it open to show it to the person, or close it; wb.state reports the open menu`,
   tags: COLLAB,
   host: 'session',
   params: {
-    open: { type: 'string', pos: 0, enum: ['file', 'view', 'run', 'settings', 'help'] },
+    open: { type: 'string', pos: 0, desc: 'its name, in any case' },
     close: { type: 'boolean' },
   },
   run: (i: { open?: string; close?: boolean }, ctx) => {

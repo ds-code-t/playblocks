@@ -18,6 +18,7 @@ import {
   partsOfKind,
   PbError,
   type Registry,
+  withArticle,
 } from '../registry/index.ts';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -522,7 +523,7 @@ const writeTo = (ctx: OpContext, profile: string, key: string): Omit<KindWrite, 
 
 /** Put code given as text into a definition's parts, each piece at its path (`meaning.compare`). */
 function putCode(value: Record<string, unknown>, code: Record<string, string>, kept?: string): void {
-  if (kept) throw new PbError('E_INPUT', `a ${kept} is kept as plain values: it takes no code`);
+  if (kept) throw new PbError('E_INPUT', `${withArticle(kept)} is kept as plain values: it takes no code`);
   for (const [path, text] of Object.entries(code)) {
     if (typeof text !== 'string') throw new PbError('E_INPUT', `the code of ${path} is given as text`);
     const steps = path.split('.');
@@ -598,7 +599,7 @@ const defsAdd = defineOp({
       throw new PbError('E_INPUT', `no kind ${i.kind}`, { candidates: kinds.map((k) => k.name ?? k.key) });
     const said = kind.said ?? kind.id;
     if (kind.program)
-      throw new PbError('E_INPUT', `a ${said} is part of the program: none is added to a project`);
+      throw new PbError('E_INPUT', `${withArticle(said)} is part of the program: none is added to a project`);
     const value = (i.value ?? {}) as Record<string, unknown>;
     if (typeof value !== 'object' || Array.isArray(value))
       throw new PbError('E_INPUT', 'the --value of a definition is a map');
@@ -611,8 +612,8 @@ const defsAdd = defineOp({
     }
     const problems = checkDefinition(kind, value);
     if (problems.length)
-      throw new PbError('E_INPUT', `not a ${said}: ${problems.join('; ')}`, {
-        possibleCause: `the value may name a part another kind has: a ${said} is made of ${
+      throw new PbError('E_INPUT', `not ${withArticle(said)}: ${problems.join('; ')}`, {
+        possibleCause: `the value may name a part another kind has: ${withArticle(said)} is made of ${
           partsOfKind(kind)
             .map((p) => p.key)
             .join(', ') || 'its key alone'
@@ -735,7 +736,7 @@ const defsChange = defineOp({
     if (kind.program)
       throw new PbError(
         'E_INPUT',
-        `a ${kind.said ?? kind.id} is part of the program, not of a profile: it is never switched off`,
+        `${withArticle(kind.said ?? kind.id)} is part of the program, not of a profile: it is never switched off`,
       );
     const place = { cwd: ctx.cwd, profile, kind, key };
     const { keeps } = kind;

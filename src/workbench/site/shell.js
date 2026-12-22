@@ -232,25 +232,62 @@
   // ---- commands ----
   const commands = () => (window.pbCommands || []).filter((c) => !c.off);
   const byId = (id) => commands().find((c) => c.id === id);
+  /** The menu of the bar of that name; one of the project's own is made after the others. */
+  function menuNamed(name) {
+    const key = name.toLowerCase();
+    const there = $$('#menubar .menu').find((m) => m.dataset.menu === key);
+    if (there) return there;
+    const m = document.createElement('div');
+    m.className = 'menu';
+    m.dataset.menu = key;
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'menu-btn';
+    btn.textContent = name;
+    btn.setAttribute('role', 'menuitem');
+    btn.setAttribute('aria-haspopup', 'menu');
+    btn.setAttribute('aria-expanded', 'false');
+    const list = document.createElement('div');
+    list.className = 'menu-list';
+    list.setAttribute('role', 'menu');
+    list.setAttribute('aria-label', name);
+    list.hidden = true;
+    m.append(btn, list);
+    $('#menubar').append(m);
+    return m;
+  }
   /**
-   * The menus as the project has the commands: an item it switches off is not there, one it says
-   * something of shows its words and its key, and one of its own stands at the end of its menu.
+   * The menus as the project has the commands: the item of one it switches off, or lists in the palette
+   * alone, is not there; one it says something of shows its words and its key, in the menu it is in; and
+   * one of its own stands at the end of its menu.
    */
   function menusFollow() {
     for (const c of (window.pbCommands || []).filter((x) => x.off || x.own)) {
-      const list = $(`#menubar .menu[data-menu="${CSS.escape(c.menu.toLowerCase())}"] .menu-list`);
-      let item = $$('#menubar .menu-list [role=menuitem]').find(
-        (el) => el.dataset.command === c.id || (c.click && el.matches(c.click)),
-      );
-      if (c.off && item) item.hidden = true;
-      if (c.off || (!item && !list)) continue;
-      if (!item) {
-        item = document.createElement('button');
-        item.type = 'button';
-        item.setAttribute('role', 'menuitem');
-        item.dataset.command = c.id;
-        list.append(item);
+      const control = c.item ?? c.click;
+      let item =
+        c.own === 'new'
+          ? undefined
+          : $$('#menubar .menu-list [role=menuitem]').find(
+              (el) => el.dataset.command === c.id || (control && el.matches(control)),
+            );
+      if (c.off || c.palette) {
+        if (item) item.hidden = true;
+        continue;
       }
+      const list = $('.menu-list', menuNamed(c.menu));
+      // The item of one that clicks is that control: one that does something else now has an item of its own.
+      if (!item || (c.item && c.click !== c.item)) {
+        const made = document.createElement('button');
+        made.type = 'button';
+        made.setAttribute('role', 'menuitem');
+        made.dataset.command = c.id;
+        if (item) {
+          item.after(made);
+          item.hidden = true;
+        } else list.append(made);
+        item = made;
+      }
+      if (item.parentElement !== list) list.append(item);
       item.textContent = c.title;
       if (!shortcutOf(c)) continue;
       const k = document.createElement('kbd');
@@ -310,6 +347,7 @@
     else if (what === 'search') $('#search')?.focus();
     else if (what === 'shortcuts') showShortcuts();
     else if (what === 'dashboard') $('#dashboard')?.click();
+    else throw new Error(`the window does no "${c.do}" (${id})`);
     closeMenus();
     return { command: id, layout: state() };
   }
@@ -320,13 +358,16 @@
     } catch {}
     return c.shortcut;
   }
+  /** A key pressed, as the program names one (`windowKey` in tables.ts): the Shift that types a sign is no part of it. */
   function keyName(e) {
+    const digit = /^Digit\d$/.test(e.code || '');
     const parts = [];
     if (e.ctrlKey || e.metaKey) parts.push('Ctrl');
     if (e.altKey) parts.push('Alt');
-    if (e.shiftKey && (e.key.length > 1 || /\d/.test(e.code?.slice(-1) || ''))) parts.push('Shift');
+    if (e.shiftKey && (digit || e.key.length > 1 || /[\p{L} ]/u.test(e.key))) parts.push('Shift');
     let k = e.key;
-    if (/^Digit\d$/.test(e.code || '')) k = e.code.slice(5);
+    if (digit) k = e.code.slice(5);
+    else if (k === ' ') k = 'Space';
     else if (k.length === 1) k = k.toUpperCase();
     parts.push(k);
     return parts.join('+');
@@ -343,7 +384,7 @@
       const c = commands().find((x) => shortcutOf(x) === name);
       if (!c) return;
       // A plain "?" typed into a field is a character, not the shortcuts list.
-      if (typing && !/^(Ctrl|Alt|F\d)/.test(name)) return;
+      if (typing && !/^(Ctrl|Alt|(Shift\+)?F\d)/.test(name)) return;
       e.preventDefault();
       try {
         run(c.id);
@@ -578,10 +619,11 @@
       commands().map((c) => ({ id: c.id, title: c.title, menu: c.menu, op: c.op, shortcut: shortcutOf(c) })),
     // An agent opens a menu to show it, and it stays open until closed or the person clicks away.
     openMenu: (name) => {
-      const m = document.querySelector(`#menubar .menu[data-menu="${name}"]`);
-      if (!m) throw new Error(`no menu ${name} (file, view, run, settings)`);
+      const all = $$('#menubar .menu');
+      const m = all.find((x) => x.dataset.menu === String(name).toLowerCase());
+      if (!m) throw new Error(`no menu ${name} (${all.map((x) => x.dataset.menu).join(', ')})`);
       openMenu(m);
-      return { menu: name };
+      return { menu: m.dataset.menu };
     },
     closeMenu: () => {
       closeMenus();

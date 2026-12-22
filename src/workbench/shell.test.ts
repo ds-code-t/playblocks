@@ -3,8 +3,9 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
+import { parseHTML } from 'linkedom';
 import { loadRegistry, main } from '../cli/index.ts';
-import { blockCatalog, COMMANDS } from './tables.ts';
+import { blockCatalog, COMMANDS, MENUS } from './tables.ts';
 
 test('every Workbench command names an op that exists (one command registry)', async () => {
   const commands = COMMANDS;
@@ -14,6 +15,25 @@ test('every Workbench command names an op that exists (one command registry)', a
   const missing = commands.filter((c) => c.op && !names.has(c.op)).map((c) => `${c.id} → ${c.op}`);
   assert.deepEqual(missing, []);
   assert.equal(new Set(commands.map((c) => c.id)).size, commands.length, 'command ids are unique');
+});
+
+test('the bar has the menus the program names, each with the commands the program lists in it', () => {
+  const page = readFileSync(join(import.meta.dirname, 'site', 'index.html'), 'utf8');
+  const { document } = parseHTML(page);
+  const menus = [...document.querySelectorAll('#menubar .menu')];
+  assert.deepEqual(
+    menus.map((m) => m.querySelector('.menu-btn')?.textContent),
+    MENUS,
+  );
+  for (const m of menus)
+    for (const item of m.querySelectorAll('.menu-list [role=menuitem]')) {
+      const c = COMMANDS.find(
+        (x) => x.id === item.getAttribute('data-command') || (x.click && item.matches(x.click)),
+      );
+      if (c) assert.equal(c.menu, m.querySelector('.menu-btn')?.textContent, c.id);
+    }
+  // Each control a command clicks is on the page.
+  for (const c of COMMANDS) if (c.click) assert.ok(document.querySelector(c.click), `${c.id}: ${c.click}`);
 });
 
 test('the block menu and the toolbox read one catalog, every block in a group', () => {

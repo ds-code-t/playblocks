@@ -11,9 +11,10 @@
 // (`site/roles.css`, `--role-<id>`), judged by eye; no page script holds a colour value.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { parseHTML } from 'linkedom';
 import { type KindEntry, moreOfKind } from '../registry/index.ts';
 import { currentSettings } from '../settings/index.ts';
-import { toolDefinitions } from '../steps/index.ts';
+import { keyOf, toolDefinitions } from '../steps/index.ts';
 import { type Draws, GROUPS, type GroupId, STRUCTURES } from './structures.ts';
 
 /**
@@ -26,7 +27,7 @@ function here<T extends { off?: true }>(
   kind: string,
   own: readonly T[],
   key: (x: T) => string,
-  said: { over?: (x: T) => T; make?: (key: string, parts: object) => T } = {},
+  said: { over?: (own: T, parts: object) => T; make?: (key: string, parts: object) => T } = {},
 ): T[] {
   if (cwd === undefined) return own.map((x) => ({ ...x }));
   const held = new Map(
@@ -39,8 +40,8 @@ function here<T extends { off?: true }>(
     held.delete(key(x).toLowerCase());
     if (!h) return { ...x };
     if (!h.parts) return { ...x, off: true as const };
-    const now = { ...x, ...partsOf(h.parts) };
-    return said.over ? said.over(now) : now;
+    const parts = partsOf(h.parts);
+    return said.over ? said.over(x, parts) : { ...x, ...parts };
   });
   for (const h of held.values()) if (h.parts && said.make) out.push(said.make(h.key, partsOf(h.parts)));
   return out;
@@ -428,21 +429,31 @@ export function styleDictionary(cwd?: string): {
 
 // ---------- commands ----------
 
+/** The menus of the window's bar, in order. */
+export const MENUS = ['File', 'View', 'Run', 'Settings', 'Help'];
+
 interface Command {
   id: string;
   title: string;
-  /** The menu it is listed in. */
+  /** The menu it is listed in: one of the bar's, one of the project's own, or a heading of the palette. */
   menu: string;
-  /** The registry operation behind it. */
-  op: string;
+  /** Its menu is a heading of the palette alone, where no menu of the bar has it. */
+  palette?: true;
+  /** The registry operation behind it: the one of what it clicks or does. */
+  op?: string;
   /** The control of the window it clicks, by selector. */
   click?: string;
   /** Or the named action of the window's shell it does. */
   do?: string;
   /** Its key; a person may change any of them (`localStorage['pb.shortcuts']`). */
   shortcut?: string;
-  /** The project says it: the menu it is in shows its words and its key as they are here. */
-  own?: true;
+  /**
+   * The project says it: `over` one of PlayBlocks', whose item in the menus shows its words, its key and
+   * what it does as they are here, or a `new` one, with an item of its own.
+   */
+  own?: 'over' | 'new';
+  /** Said over one of PlayBlocks' that clicks: the control that one clicks, which is its item in the menu. */
+  item?: string;
   /** The project switches it off: it is in no menu and no list, and its key does nothing. */
   off?: true;
 }
@@ -453,7 +464,15 @@ const C = (
   op: string,
   how: { click: string } | { do: string },
   shortcut?: string,
-): Command => ({ id, title, menu, op, ...how, ...(shortcut ? { shortcut } : {}) });
+): Command => ({
+  id,
+  title,
+  menu,
+  ...(MENUS.includes(menu) ? {} : { palette: true as const }),
+  op,
+  ...how,
+  ...(shortcut ? { shortcut } : {}),
+});
 
 /**
  * The Workbench's one command registry: every menu item, shortcut, context-menu entry and palette
@@ -525,11 +544,63 @@ export const COMMANDS: Command[] = [
   C('search.focus', 'Search', 'Search', 'project.search', { do: 'search' }, 'Ctrl+K'),
 ];
 
+/** The keys the browser keeps for itself, whatever a page asks for, and the one that closes a menu of the window. */
+const NEVER = /^(?:Ctrl\+(?:Shift\+)?(?:[NTW]|Tab|PageUp|PageDown)|Escape)$/;
+
+/**
+ * A key as the window is asked for it, however a definition writes it: its modifiers in one order, a
+ * letter in capitals (`shift+ctrl+y` is `Ctrl+Shift+Y`). An error where no such key ever comes.
+ */
+export function windowKey(written: string): string {
+  const parts = written.split(/\+(?!$)/).map((k) => keyOf(k.trim()));
+  const key = parts.pop()!;
+  const held = new Set(parts.map((k) => (/^(?:Meta|ControlOrMeta)$/.test(k) ? 'Control' : k)));
+  const no = (why: string): never => {
+    throw new Error(`the key "${written}" never comes: ${why}`);
+  };
+  const stray = [...held].find((k) => !/^(?:Control|Alt|Shift)$/.test(k));
+  if (stray) no(`${stray} is held by none (Ctrl, Alt and Shift are)`);
+  if (/^(?:Control|Alt|Shift|Meta|ControlOrMeta)$/.test(key)) no('it names what is held and no key with it');
+  if (/^(?:Digit|Key|Numpad)\w/.test(key)) no('a letter, a digit or a sign is written as itself');
+  const sign = key.length === 1 && !/[\p{L}\d ]/u.test(key);
+  if (sign && held.has('Shift')) no(`a sign is written as what is typed, with no Shift (?, not Shift+/)`);
+  const name = [
+    ...(held.has('Control') ? ['Ctrl'] : []),
+    ...(held.has('Alt') ? ['Alt'] : []),
+    ...(held.has('Shift') ? ['Shift'] : []),
+    key === ' ' ? 'Space' : key.length === 1 ? key.toUpperCase() : key,
+  ].join('+');
+  if (NEVER.test(name)) no(key === 'Escape' ? 'it closes a menu of the window' : 'the browser keeps it');
+  return name;
+}
+
+/** What each command of PlayBlocks clicks or does, with the operation behind it. */
+const BEHIND = new Map(COMMANDS.flatMap((c) => [c.click, c.do].flatMap((x) => (x ? [[x, c.op]] : []))));
+
+/** A command of the project's as the window has it: its menu and its key as the window names them. */
+function ownCommand(id: string, parts: object, own: 'over' | 'new'): Command {
+  const { shortcut, menu, ...rest } = parts as Omit<Command, 'id'>;
+  const like = COMMANDS.find((x) => x.menu.toLowerCase() === menu.trim().toLowerCase());
+  const op = BEHIND.get(rest.click ?? rest.do ?? '');
+  return {
+    id,
+    ...rest,
+    menu: like?.menu ?? menu.trim(),
+    ...(like?.palette ? { palette: true as const } : {}),
+    ...(op ? { op } : {}),
+    ...(shortcut ? { shortcut: windowKey(shortcut) } : {}),
+    own,
+  };
+}
+
 /** The commands of the window as the project has them; one it switches off is marked. */
 const commandsHere = (cwd?: string): Command[] =>
   here(cwd, 'command', COMMANDS, (c) => c.id, {
-    over: (c) => ({ ...c, own: true }),
-    make: (id, parts) => ({ id, ...(parts as Omit<Command, 'id'>), own: true }),
+    over: (own, parts) => ({
+      ...ownCommand(own.id, parts, 'over'),
+      ...(own.click ? { item: own.click } : {}),
+    }),
+    make: (id, parts) => ownCommand(id, parts, 'new'),
   });
 
 // ---------- tutorials ----------
@@ -790,11 +861,37 @@ moreOfKind('command', {
   shipped: (key) => {
     const c = COMMANDS.find((x) => x.id === key);
     if (!c) return undefined;
-    const { id: _id, ...parts } = c;
+    const { id: _id, op: _op, palette: _p, ...parts } = c;
     return parts;
   },
-  check: (_key, parts) =>
-    parts === 'off' || parts.above !== undefined || (parts.click === undefined) !== (parts.do === undefined)
-      ? undefined
-      : 'a command does one thing: it clicks a control of the window (`click`) or does a named action of it (`do`)',
+  check: (_key, parts) => {
+    if (parts === 'off') return undefined;
+    const { above, click, menu, shortcut } = parts as { above?: unknown } & Partial<Command>;
+    if (above === undefined ? (click === undefined) === (parts.do === undefined) : click && parts.do)
+      return 'a command does one thing: it clicks a control of the window (`click`) or does a named action of it (`do`)';
+    if (menu !== undefined && !menu.trim())
+      return `its menu has no name (${MENUS.join(', ')}, or a new one of the project's)`;
+    if (parts.do !== undefined && !BEHIND.has(String(parts.do)))
+      return `the window does no "${String(parts.do)}" (it does ${COMMANDS.flatMap((c) => c.do ?? []).join(', ')})`;
+    try {
+      if (click !== undefined) parseHTML('<html></html>').document.querySelector(click || '#');
+    } catch (e) {
+      return `no control of the window is found by "${click}": ${(e as Error).message}`;
+    }
+    try {
+      if (shortcut !== undefined) windowKey(shortcut);
+    } catch (e) {
+      return (e as Error).message;
+    }
+    return undefined;
+  },
+  // One key does one thing.
+  among: (_key, { shortcut }, others) => {
+    if (!shortcut) return undefined;
+    const mine = windowKey(String(shortcut));
+    for (const [id, c] of others())
+      if (c.shortcut && windowKey(String(c.shortcut)) === mine)
+        return `the key ${mine} is that of "${String(c.title)}" (${id}): give that one another key, or switch it off`;
+    return undefined;
+  },
 });

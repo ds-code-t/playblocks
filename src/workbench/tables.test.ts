@@ -17,6 +17,7 @@ import {
   ROLES,
   styleDictionary,
   tutorials,
+  windowKey,
   WINDOW_CHOICES,
   windowValues,
 } from './tables.ts';
@@ -129,8 +130,9 @@ test("the window has them as the project's profile says: other words, one switch
   defineIn(dir, 'style', '--role-action', { label: 'Doing', help: 'What a step does.' });
   defineIn(dir, 'command', 'view.map', 'off');
   defineIn(dir, 'command', 'focus.chat', { above: true, title: 'Ask', shortcut: 'Ctrl+J' });
-  const mine = { title: 'Theme at night', menu: 'View', op: 'wb.layout', do: 'theme:dark' };
-  defineIn(dir, 'command', 'mine.night', { ...mine, about: 'For the evening.' });
+  const mine = { title: 'Theme at night', do: 'theme:dark' };
+  defineIn(dir, 'command', 'mine.night', { ...mine, menu: 'view', shortcut: 'shift+ctrl+y', about: 'Dark.' });
+  defineIn(dir, 'command', 'mine.chat', { title: 'To the Chat', menu: 'focus', click: '#certs' });
   const box: { window: Record<string, unknown> } = { window: {} };
   runInNewContext(pageTables(dir), box);
   const w = JSON.parse(JSON.stringify(box.window)) as {
@@ -164,7 +166,10 @@ test("the window has them as the project's profile says: other words, one switch
   const command = (id: string) => w.pbCommands.find((c) => c.id === id);
   assert.equal(command('view.map')?.off, true);
   assert.deepEqual([command('focus.chat')?.title, command('focus.chat')?.shortcut], ['Ask', 'Ctrl+J']);
-  assert.deepEqual(command('mine.night'), { id: 'mine.night', ...mine, own: true });
+  // Its menu and its key are written as the window's own, and the operation is the one of what it does.
+  const said = { menu: 'View', shortcut: 'Ctrl+Shift+Y', op: 'wb.layout', own: 'new' };
+  assert.deepEqual(command('mine.night'), { id: 'mine.night', ...mine, ...said });
+  assert.deepEqual([command('mine.chat')?.menu, command('mine.chat')?.palette], ['Focus', true]);
   // Without a project they are PlayBlocks' own.
   assert.equal(blockCatalog().blocks.find((b) => b.type === 'pb_log')!.name, 'log block');
 });
@@ -190,13 +195,71 @@ test('what the window cannot have is refused, saying why, and never written', as
   assert.match(await add('style', 'anchor', { above: true, glyph: 'x' }), /of a block has no glyph/);
   assert.match(await off('style/--role-action'), /never switched off: .*no colour/);
   assert.match(await off('style/full-mode'), /never switched off: it says a fact about its block/);
-  assert.match(await add('command', 'mine', { title: 'x', menu: 'View', op: 'ops' }), /does one thing/);
+  const command = (more: object, key = 'mine') =>
+    add('command', key, { title: 'Mine', menu: 'View', do: 'reset', ...more });
+  assert.match(await add('command', 'mine', { title: 'x', menu: 'View' }), /does one thing/);
+  assert.match(await command({ click: '#save' }), /does one thing/);
+  assert.match(await add('command', 'file.save', { above: true, do: 'reset' }), /does one thing/);
+  assert.match(
+    await command({ do: 'nothing:here' }),
+    /the window does no "nothing:here" \(it does dashboard, /,
+  );
+  assert.match(
+    await command({ do: undefined, click: '##bad' }),
+    /no control of the window is found by "##bad"/,
+  );
+  assert.match(await command({ menu: ' ' }), /its menu has no name \(File, View, /);
+  assert.match(await command({ op: 'wb.layout' }), /"op" is no part of a command/);
+  assert.match(await command({ shortcut: 'Ctrl+Foo' }), /unknown key "Foo"/);
+  assert.match(await command({ shortcut: 'Ctrl+W' }), /the key "Ctrl\+W" never comes: the browser keeps it/);
+  assert.match(await command({ shortcut: 'ctrl+s' }), /the key Ctrl\+S is that of "Save" \(file\.save\)/);
+  assert.equal(existsSync(join(dir, 'profiles/default/commands')), false);
+  // Once Save has another key, its own is free; a second command of the project's with it is refused.
+  assert.equal(await add('command', 'file.save', { above: true, shortcut: 'Ctrl+Shift+S' }), 'ok');
+  assert.equal(await command({ shortcut: 'Ctrl+S' }), 'ok');
+  assert.match(await command({ shortcut: 'Ctrl+S' }, 'more'), /Ctrl\+S is that of "Mine" \(mine\)/);
   assert.equal(existsSync(join(dir, 'profiles/default/blocks')), false);
   assert.equal(await off('style/live'), 'ok');
   assert.equal(await off('command/view.map'), 'ok');
   const styles = await main(['wb.styles'], { out: () => {}, cwd: dir, env: {} });
   assert.equal(
     (styles.items as { id: string }[]).some((s) => s.id === 'live'),
+    false,
+  );
+});
+
+test('a key is one key however it is written, and one that never comes is told', () => {
+  for (const c of COMMANDS) if (c.shortcut) assert.equal(windowKey(c.shortcut), c.shortcut, c.id);
+  const as = (...keys: string[]) => keys.map(windowKey);
+  assert.deepEqual(as('Shift+Ctrl+Y', 'alt+y', 'cmd+j', 'Control+Shift+Alt+f5', 'ctrl+up', 'Alt+space'), [
+    'Ctrl+Shift+Y',
+    'Alt+Y',
+    'Ctrl+J',
+    'Ctrl+Alt+Shift+F5',
+    'Ctrl+ArrowUp',
+    'Alt+Space',
+  ]);
+  for (const [key, why] of [
+    ['Ctrl', /names what is held/],
+    ['Shift+?', /with no Shift/],
+    ['Escape', /closes a menu/],
+    ['Ctrl+Shift+T', /the browser keeps it/],
+    ['Ctrl+KeyA', /written as itself/],
+    ['Enter+A', /Enter is held by none/],
+    ['', /unknown key/],
+  ] as const)
+    assert.throws(() => windowKey(key), why, key);
+});
+
+test('every tutorial an agent is told of can be started, under the name the project gives its block', async (t) => {
+  const dir = tempDir(t, 'pb-tables-');
+  defineIn(dir, 'block', 'pb_log', { above: true, name: 'message' });
+  defineIn(dir, 'block', 'pb_table', 'off');
+  const e = await main(['tutorial.list', '--limit', '500'], { out: () => {}, cwd: dir, env: {} });
+  const told = e.items as { id: string; title: string }[];
+  assert.equal(told.find((x) => x.id === 'block:pb_log')?.title, 'How the "message" block works');
+  assert.equal(
+    told.some((x) => x.id === 'block:pb_table'),
     false,
   );
 });

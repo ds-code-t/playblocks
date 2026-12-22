@@ -26,7 +26,6 @@ test("the menus, the keys and the Blocks tab follow the project's commands and b
   defineIn(dir, 'command', 'mine.night', {
     title: 'Theme at night',
     menu: 'View',
-    op: 'wb.layout',
     do: 'theme:dark',
     shortcut: 'Alt+N',
   });
@@ -88,5 +87,85 @@ test("the menus, the keys and the Blocks tab follow the project's commands and b
   }[];
   const types = blocks.flatMap((g) => g.blocks.map((b) => b.type));
   assert.deepEqual([types.includes('pb_log'), types.includes('pb_table')], [true, false]);
+  assert.deepEqual(errors, []);
+});
+
+test('a command stands in the menu its definition says, a new one too, and does what it says by the key it gives', async (t) => {
+  const dir = freshProject(t, { 'package.json': '{ "type": "module" }\n' });
+  defineIn(dir, 'command', 'help.styles', { above: true, menu: 'view', title: 'What the styles say' });
+  defineIn(dir, 'command', 'view.reset', { above: true, menu: 'Focus' });
+  defineIn(dir, 'command', 'file.new-function', {
+    title: 'Dark',
+    menu: 'File',
+    do: 'theme:dark',
+    shortcut: 'Shift+Ctrl+Y',
+  });
+  defineIn(dir, 'command', 'mine.light', {
+    title: 'Light',
+    menu: 'Our own',
+    do: 'theme:light',
+    shortcut: 'alt+y',
+  });
+  defineIn(dir, 'command', 'mine.styles', { title: 'The styles', menu: 'our own', click: '#help-styles' });
+  const wb = await startWorkbench({ cwd: dir, registry: await loadRegistry(), host: false });
+  t.after(() => wb.stop());
+  const page = await browser.newPage({ viewport: { width: 1400, height: 900 } });
+  t.after(() => page.close());
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto(wb.url);
+  await page.waitForSelector('body[data-ready]');
+  const theme = () => page.getAttribute('html', 'data-theme');
+  const itemsOf = async (menu: string) => {
+    await page.locator('#menubar .menu-btn', { hasText: new RegExp(`^${menu}$`) }).click();
+    const said = await page
+      .locator('#menubar .menu-list:not([hidden]) [role=menuitem]:visible')
+      .allInnerTexts();
+    await page.keyboard.press('Escape');
+    return said.map((x) => x.replace(/\s+/g, ' ').trim());
+  };
+  const [view, help, file, own] = [
+    await itemsOf('View'),
+    await itemsOf('Help'),
+    await itemsOf('File'),
+    await itemsOf('Our own'),
+  ];
+  assert.equal(view.at(-1), 'What the styles say', view.join(' | '));
+  assert.equal(view.includes('Reset layout'), false, 'under Focus it is in the palette alone');
+  assert.equal(
+    help.some((x) => /styles/i.test(x)),
+    false,
+    help.join(' | '),
+  );
+  // One that does something else now stands where it was, and is no longer the control it clicked.
+  assert.ok(file.includes('Dark Ctrl+Shift+Y') && !file.includes('New function'), file.join(' | '));
+  assert.deepEqual(own, ['Light Alt+Y', 'The styles']);
+  await page.keyboard.press('Control+Shift+Y');
+  assert.equal(await theme(), 'dark');
+  await page.keyboard.press('Alt+y');
+  assert.equal(await theme(), 'light');
+  // With no Shift it is another key, which nothing has.
+  await page.keyboard.press('Control+y');
+  assert.equal(await theme(), 'light');
+  await page.click('#menu-file');
+  await page.getByRole('menuitem', { name: 'Dark' }).click();
+  assert.equal(await theme(), 'dark');
+  // An agent opens it by its name, and is told the menus there are.
+  assert.deepEqual(await page.evaluate(() => (window as any).pbShell.openMenu('Our own')), {
+    menu: 'our own',
+  });
+  assert.equal(await page.locator('.menu-list[aria-label="Our own"]').isVisible(), true);
+  await page.getByRole('menuitem', { name: 'The styles' }).click();
+  await page.locator('#styles-dialog, .doc-view.on, dialog[open]').first().waitFor();
+  assert.match(
+    await page.evaluate(() => {
+      try {
+        return (window as any).pbShell.openMenu('Nope') && 'it opened';
+      } catch (e) {
+        return (e as Error).message;
+      }
+    }),
+    /no menu Nope \(file, view, run, settings, help, our own\)/,
+  );
   assert.deepEqual(errors, []);
 });
