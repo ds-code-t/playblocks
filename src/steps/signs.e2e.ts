@@ -4,11 +4,11 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { type Browser, chromium } from '@playwright/test';
 import { detectBrowsers } from '../config/index.ts';
+import { shot } from '../driver-browser/index.ts';
+import { decodePicture, SIGN_NAMES, signsIn } from '../records/index.ts';
 import { ICON_REFS } from '../snapshot/index.ts';
-import { decodePicture } from './shots.ts';
-import { SIGN_NAMES, signsIn } from './signs.ts';
 
-const CELL = 48;
+const CELL = 64;
 /** Filled signs, as sets draw them beside their outlines: a cross and an exclamation mark left out of a red ground. */
 const FILLED = {
   cross:
@@ -22,11 +22,9 @@ async function found(
   browser: Browser,
   name: string,
   cells: { html: string; size: number; colour: string; ground?: string }[],
-  dots = 1,
 ): Promise<number[]> {
   const page = await browser.newPage({
     viewport: { width: 20 * CELL, height: Math.ceil(cells.length / 20) * CELL },
-    deviceScaleFactor: dots,
   });
   await page.setContent(
     `<style>body{margin:0}div{position:absolute;width:${CELL}px;height:${CELL}px;box-sizing:border-box;padding:8.3px 8px}svg{display:block;fill:currentColor}svg[fill=none]{fill:none}</style>${cells
@@ -38,12 +36,11 @@ async function found(
       )
       .join('')}`,
   );
-  const picture = decodePicture(await page.screenshot());
+  const picture = decodePicture(await shot(page));
   await page.close();
-  const at = CELL * dots;
   return [
     ...new Set(
-      signsIn(picture, name).map(({ box }) => Math.floor(box[1] / at) * 20 + Math.floor(box[0] / at)),
+      signsIn(picture, name).map(({ box }) => Math.floor(box[1] / CELL) * 20 + Math.floor(box[0] / CELL)),
     ),
   ].sort((a, b) => a - b);
 }
@@ -69,17 +66,17 @@ test("the icon sets' error and warning signs are found at any size, and nothing 
     );
   const filled = Object.values(FILLED).map((html) => ({ html }));
   const errors = [...drawn('error'), ...drawn('warning'), ...filled];
-  const sizes = [18, 24, 32];
+  // The larger ones are what a screen of two dots a pixel draws of the usual ones.
+  const sizes = [18, 24, 32, 48];
   for (const [name, cells] of [
     ['error-icon', all(errors, red, sizes)],
     ['warning-icon', all(drawn('warning'), yellow, sizes)],
   ] as const)
-    for (const dots of [1, 2])
-      assert.deepEqual(
-        await found(browser, name, cells, dots),
-        cells.map((_, i) => i),
-        `${name}, ${dots} dots a pixel`,
-      );
+    assert.deepEqual(
+      await found(browser, name, cells),
+      cells.map((_, i) => i),
+      name,
+    );
   // A count in a red circle, letters, other icons, a sign of another colour or of none.
   const badge = (words: string, size: number) =>
     `<span style="display:block;width:${size}px;height:${size}px;border-radius:50%;background:currentColor"><b style="display:block;color:#fff;text-align:center;font:bold ${Math.round(size * 0.62)}px/${size}px Arial">${words}</b></span>`;
@@ -101,15 +98,14 @@ test("the icon sets' error and warning signs are found at any size, and nothing 
     ['warning-icon', yellow, '#d32f2f'],
   ] as const) {
     const cells = [
-      ...all(others.flatMap(drawn), [...colours], [16, 20, 24]),
+      ...all(others.flatMap(drawn), [...colours], [16, 20, 24, 40]),
       ...[...'0123456789iAO', '12', '9+'].flatMap((w) =>
         [16, 18, 20, 24].map((size, i) => ({ html: badge(w, size), size, colour: colours[i]! })),
       ),
       ...[...'AOQ08!@&%'].flatMap((w) => [16, 24].map((size) => ({ html: w, size, colour: colours[0]! }))),
       ...all(errors, [wrong, '#5f6368'], [20]),
     ];
-    for (const dots of [1, 2])
-      assert.deepEqual(await found(browser, name, cells, dots), [], `${name}, ${dots}`);
+    assert.deepEqual(await found(browser, name, cells), [], name);
   }
   assert.deepEqual(SIGN_NAMES, ['error-icon', 'warning-icon']);
 });

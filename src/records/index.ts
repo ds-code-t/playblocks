@@ -103,7 +103,6 @@ export {
   type SignalDef,
   SIGNAL_SCAN_DEFAULTS,
   type SignalScan,
-  textMatcher,
   whereProblem,
 } from './signals.ts';
 export { SIGN_NAMES, signsIn } from './signs.ts';
