@@ -3,7 +3,7 @@
 status: active
 purpose: Take step 5m of docs/plan.md: the rest of what pass 5c of 3t-2, 3x and 4b found (findings 3 and 5 to 9 of docs/review/2026-12-22-5c-second-passes.md), to completion
 started: 2026-12-22T09:30:13Z
-last seen: 2026-12-22T11:24:44Z
+last seen: 2026-12-22T11:24:46Z
 inbox mark: 2026-12-22T10:56:13Z
 
 ## Log
