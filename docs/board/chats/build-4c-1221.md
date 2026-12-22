@@ -3,7 +3,7 @@
 status: active
 purpose: Take step 4c of docs/plan.md: coverage, the templates and words no test uses, to completion
 started: 2026-12-22T00:09:37Z
-last seen: 2026-12-22T00:34:47Z
+last seen: 2026-12-22T00:43:04Z
 inbox mark: 2026-12-22T00:33:08Z
 
 ## Log
@@ -11,3 +11,4 @@ inbox mark: 2026-12-22T00:33:08Z
 - 2026-12-22T00:09:39Z claimed step-4c
 - 2026-12-22T00:14:05Z Probing the 43 templates and 228 words on scratch pages; first faults: a Date Box, a Slider and a Progressbar, Header Filter and Sort Control by column, a th scope=row
 - 2026-12-22T00:34:47Z claimed step-4c
+- 2026-12-22T00:43:04Z 7 demo test files written (S62 to S68), the coverage map counts templates of several shapes; 3g's fixes taken in; next the full demo run, the always-run check, the docs
