@@ -89,3 +89,25 @@ test('a value a tag cuts in two is masked, and the tag stays', () => {
   assert.equal(maskAll(page, values, []), page);
   assert.ok(performance.now() - t0 < 1000, `${performance.now() - t0} ms`);
 });
+
+test('a whole reply is masked however long it is, and hundreds of values cost a line little', () => {
+  const reply = JSON.stringify(Array.from({ length: 900 }, (_, i) => ({ id: i, name: `Ada "${i}" & Bo` })));
+  const m = { value: reply, anyCase: false };
+  assert.ok(reply.length > 30_000);
+  const said = JSON.stringify({ got: reply, ok: true });
+  assert.equal(maskWhole(said, m), '{"got":"******","ok":true}');
+  assert.equal(maskWhole(`<p>${html(reply)}</p>`, m), '<p>******</p>');
+  assert.equal(maskWhole(`<p>${html(reply).replace('Bo', '<b>B</b>o')}</p>`, m), '<p>******<b></b></p>');
+  assert.ok(holdsValue(said, m) && !holdsValue(said.replace('Bo', 'Bob'), m));
+  // Another reply that only begins as it does stays.
+  const other = `${reply.slice(0, 20_000)}!`;
+  assert.equal(maskWhole(other, m), other);
+  const many = Array.from({ length: 600 }, (_, i) => ({ value: `Person ${i} & co`, anyCase: false }));
+  const t0 = performance.now();
+  for (let i = 0; i < 100; i++)
+    assert.equal(
+      maskAll('click the "Pay" Button for Person 7 & co', many, []),
+      'click the "Pay" Button for ******',
+    );
+  assert.ok(performance.now() - t0 < 1000);
+});

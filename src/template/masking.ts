@@ -81,6 +81,26 @@ interface Masked {
 /** Tags between two letters, in markup. */
 const TAG = '<[^<>]*>';
 
+/**
+ * The longest stretch of a value that every way of writing leaves as it is: a text without it does not
+ * hold the value, so of hundreds of values a text is searched for the few it may hold.
+ */
+function sureOf(value: string): string {
+  let sure = sures.get(value);
+  if (sure === undefined) {
+    if (sures.size > 5000) sures.clear();
+    sure = (value.match(/[\w-]+/g) ?? []).reduce((a, b) => (b.length > a.length ? b : a), '');
+    sures.set(value, sure);
+  }
+  return sure;
+}
+const sures = new Map<string, string>();
+const mayHold = (text: string, { value, anyCase }: Masked): boolean =>
+  anyCase || text.includes(sureOf(value));
+
+/** The most letters in one pattern: that of a whole reply is more than the engine can run. */
+const IN_ONE = 500;
+
 /** Letters one after the other as one pattern, tags between them where the text is markup. */
 const inTurn = (letters: string[], tags: boolean) => letters.filter(Boolean).join(tags ? `(?:${TAG})*` : '');
 
@@ -119,19 +139,50 @@ const bare = (text: string): string | undefined =>
   text.includes('<') && text.includes('>') ? text.replace(pattern(TAG, 'g'), '') : undefined;
 
 /** Whether a text holds a masked value, in any way a file writes it. */
-export function holdsValue(text: string, { value, anyCase }: Masked): boolean {
-  if (!value) return false;
+export function holdsValue(text: string, m: Masked): boolean {
+  const { value, anyCase } = m;
+  if (!value || !mayHold(text, m)) return false;
   if (!anyCase && /^[\w-]*$/.test(value)) return text.includes(value);
-  return pattern(inTurn(lettersOf(value), false), anyCase ? 'gi' : 'g').test(text);
+  const letters = lettersOf(value);
+  if (letters.length > IN_ONE) return maskFrom(text, letters, letters.length, anyCase, '') !== text;
+  return pattern(inTurn(letters, false), anyCase ? 'gi' : 'g').test(text);
+}
+
+/** A text with a value's letters masked from its first on, wherever at least so many of them stand. */
+function maskFrom(
+  text: string,
+  letters: string[],
+  least: number,
+  anyCase: boolean,
+  as: string,
+  shown?: string,
+): string {
+  const head = letters.slice(0, Math.min(least, IN_ONE));
+  const flags = anyCase ? 'gi' : 'g';
+  const tags = shown !== undefined && pattern(inTurn(head, false), flags).test(shown);
+  const start = pattern(inTurn(head, tags), flags);
+  let out = '';
+  let from = 0;
+  for (let m = start.exec(text); m; m = start.exec(text)) {
+    const got = run(text, letters, m.index, anyCase ? 'yi' : 'y');
+    if (got.many < least) {
+      start.lastIndex = m.index + 1;
+      continue;
+    }
+    out += text.slice(from, m.index) + as + got.tags;
+    from = start.lastIndex = got.end;
+  }
+  return from ? out + text.slice(from) : text;
 }
 
 /** A text with a value masked in it (`as` stands in its place), in each way a file writes the value. */
 export function maskWhole(text: string, m: Masked, as = MASK, shown = bare(text)): string {
   const { value, anyCase } = m;
-  if (!value) return text;
+  if (!value || !(mayHold(text, m) || (shown !== undefined && mayHold(shown, m)))) return text;
   // Letters every file writes as they are: a plain search.
   const plain = !anyCase && /^[\w-]*$/.test(value);
   const letters = lettersOf(value);
+  if (letters.length > IN_ONE) return maskFrom(text, letters, letters.length, anyCase, as, shown);
   const flags = anyCase ? 'gi' : 'g';
   const out = plain
     ? text.includes(value)
@@ -158,17 +209,7 @@ interface Begun extends Masked {
 export function maskBegun(text: string, { value, anyCase, least }: Begun, shown = bare(text)): string {
   const letters = lettersOf(value);
   if (letters.length <= least) return text;
-  const head = letters.slice(0, least);
-  const tags = shown !== undefined && pattern(inTurn(head, false), anyCase ? 'gi' : 'g').test(shown);
-  const start = pattern(inTurn(head, tags), anyCase ? 'gi' : 'g');
-  let out = '';
-  let from = 0;
-  for (let m = start.exec(text); m; m = start.exec(text)) {
-    const got = run(text, letters, m.index, anyCase ? 'yi' : 'y');
-    out += text.slice(from, m.index) + MASK + got.tags;
-    from = start.lastIndex = got.end;
-  }
-  return from ? out + text.slice(from) : text;
+  return maskFrom(text, letters, least, anyCase, MASK, shown);
 }
 
 /** A text with every value masked in it, the longest first, and every beginning of those that a page repeats. */
