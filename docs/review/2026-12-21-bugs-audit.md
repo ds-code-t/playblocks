@@ -2,25 +2,25 @@
 
 Chat `research-bugs-audit-1221`, 2026-12-21. This chat fixes nothing and changes nothing but this page. It runs each line on the latest main and says whether it is still there, with the shortest way to show it, or fixed, and by which commit.
 
-The tree under test is main at `6824b5d` (17:04), built, on Linux with the installed Chrome, Node 22.24, two cores, beside other work. Tests ran in scratch projects made as `freshProject` makes one; put-backs and a Workbench run in a scratch copy. Nothing ran on Windows. Step 3h's commit `ff340911` landed while this page was written: its lines are being run again on it, and the lines marked 3h below are as they stood before it.
+The first tree under test was main at `6824b5d` (17:04). Step 3h landed while the page was written (`ff34091`), so the lines of steps, values, secrets, definitions and live sessions were run again on `70a318e`, which holds it; the page says what stands there. The others (the e2e files' times, the guards, the texts) are from the first tree. Each on the built package, on Linux with the installed Chrome, Node 22.24, two cores, beside other work. Tests ran in scratch projects made as `freshProject` makes one; put-backs and a Workbench run in a scratch copy. Nothing ran on Windows. The builders of 3b, 3e, 3m, 3o, 4c and 6a.1 are at work now, so their lines may go soon.
 
 ## In short
 
-- **Fixed, to strike: 2.** The board's claim, and the pointer `snap:<run>.failure`.
-- **Still there: every other line under "Bugs".** One of them only sometimes (the screen missing at `dense`).
-- **In no step: 5**, three of them found here. The first two matter most: a secret that wraps on the page stands in clear in the record, and a loop's kept element can never be found inside its own loop.
+- **Fixed, to strike: 2 pieces still written as open** (under "Fixed"): the pointer `snap:<run>.failure`, and one of the live-session lines of step 3q. Steps 3h and 3p struck their own lines themselves, and what they say holds.
+- **Still there: every other line under "Bugs"**, three of them only sometimes.
+- **In no step: 6**, three of them found here. The first two matter most: a secret that wraps on the page stands in clear in the record, and a loop's kept element can never be found inside its own loop.
 - **"Waits on a design":** all six lines are still open as written, and each has its step.
-- **Listed twice under "Bugs": 6**, to fold (last table).
 
 ## In no step
 
 | Bug | The shortest way to show it | Where it could go |
 | --- | --- | --- |
-| **New. A secret the page wraps stands in clear in the log and the record.** The space read at a line's break makes it another text, so the mask, which looks for the value, misses it | A field whose text is repeated in a `<p style="width:70px;overflow-wrap:anywhere">`: `ZQ7x- Vault9` stands 3 times in `log.jsonl`, 3 in `record.json`, once in `flip.json` and in the kept `watch.ndjson` | It goes with 3m's joining of text runs. 3o should plant one wrapped secret in its test, since no test has one |
-| **New. A loop's kept element is never found inside its own loop** | `for every "Ada" Button as "btn", click {{btn.live}}` fails with "found neither by its identity nor by its description"; so does `.query`, for a Row, a Cell, a Button, with an id or without. The loop's body looks inside the member, so the member is looked for inside itself (`namedByKey` and `findOne` with `ctx.at.scope`, `src/steps/run.ts`); the reason is swallowed by `.catch(() => undefined)`. `src/steps/lexicon.e2e.ts` passes because it uses the name after the loop, with no test around it | 3h or 6a.3 |
-| Playwright's own report, `.playblocks/last-run.json`, holds what the record masks (listed, with no step) | `enter {{$mask("Hp5")}} into …`: 3 times; a failing one 8 times; a flow's error naming a `{{secret:…}}` too | 3o |
+| **New. A secret the page wraps stands in clear in the log and the record.** The space read at a line's break makes it another text, so the mask, which looks for the value, misses it | A field whose text is repeated in a `<p style="width:70px;overflow-wrap:anywhere">`: `ZQ7x- Vault9` stands 3 times in `log.jsonl`, 3 in `record.json`, once in `flip.json` and in the kept `watch.ndjson` | It goes when 3m joins text runs right; 3o should plant a wrapped secret in its test, since no test has one |
+| **New. A loop's kept element is never found inside its own loop** | `for every "Ada" Button as "btn", click {{btn.live}}` fails with "found neither by its identity nor by its description"; so does `.query`, for a Row, a Cell, a Button, with an id or without. The loop's body looks inside the member, so the member is looked for inside itself (`namedByKey` and `findOne` with `ctx.at.scope`, `src/steps/run.ts`); the reason is swallowed by `.catch(() => undefined)`. `src/steps/lexicon.e2e.ts` passes because it uses the name after the loop, with no test around it | 6a.3 has kept elements; small enough to take sooner |
+| `S15-settings.spec.ts` fails at line 48 in the demo project (listed by 3h, "not looked into") | `playblocks test S15` in a copy of `examples/consumer`: 3 of 3 fail, and 3 of 3 on the build from before 3h. `src/config/consumer.e2e.ts` passed whole on that earlier build, so beside other tests it goes either way. The cause: the bell's picture (`appeared: generic "Extra details"`) and the step's (`after: …`) share `lastShot` in `attachScreenshot` (`src/steps/run.ts`), and a step's picture with the same bytes as the last one is not attached; step 3d's bell hears that line of text, so the step's own picture is dropped. With only the step's pictures counted there, in a scratch copy, all 5 tests pass | 3o, which has the pictures' part of `bell.ts` |
+| `src/steps/keptframes.e2e.ts` fails sometimes (listed by 3h) | 2 of 6 runs: the frame of `when generic "Saved abc" appeared` is kept beside the click's | the same |
 | **New. A malformed word in `grammar.json` breaks every step without naming the file** | `{"words":[{"word":"blindly","kind":"adverb"}]}` (`word` where `key` is meant): every step of every test fails with `Cannot read properties of undefined (reading 'toLowerCase')` | 3l |
-| Lists the page-words check does not count: the whenever codes `['every', 'step time', 'test time']`, twice in `src/workbench/site/blocks.js` (1478, 1489); listed as "phases 2c and 7", which name no step for it | read | 4a or 3j |
+| Lists the page-words check does not count, in `src/workbench/site/blocks.js`; listed for "phases 2c and 7", which name no step for it | read: the whenever codes `['every', 'step time', 'test time']` twice (1478, 1489), and the repeat block's example values (from 613) | 3j, which has that check |
 
 ## Still there, most serious first
 
@@ -28,26 +28,16 @@ The tree under test is main at `6824b5d` (17:04), built, on Linux with the insta
 
 | Bug | The shortest way to show it | Step |
 | --- | --- | --- |
-| A kept secret goes to the ledger in clear, and publishing copies the file | `recordInLedger('svc', resolve('{{secret:CARD}}'))`, or a flow with `{ ledger: 'svc' }` whose error names it: the value stands in `.playblocks/ledger/runs/<launch>.jsonl`. (A value saved with `mask` goes as its marker, not in clear) | 3h |
-| A value read as a type is typed as written, so `mask` hides nothing | `enter "Hw9-word" mask into the "Note" Textbox`: 22 times in `record.json`, 84 in the project library, and in a picture's file name. `lowercase` and `uppercase` type the text unchanged | 3h |
 | A page that answers late leaves a typed secret's beginnings | An `input` listener that shows `found for …` after 150 ms: 9 in `log.jsonl`, 9 in `record.json`, 18 in the library, in a passing test | 3o |
-| A masked value whose phrase is never reached stands in clear | `if the "Nope" Button is visible, enter {{$mask("Hs3")}} into …`, a passing test: 8 times in `record.json`, 42 in the library, once in `history.db`. A phrase that fails before it: 14 and 32 | 3o |
-| A masked number stays in the resolve event | `enter {{$mask(48151623)}} into …`: once in `record.json`, 3 times in the library | 3o |
-| The test's own folder holds the sentence, and pictures are named for it | `enter {{$mask("Hp5")}} into …`: 8 times in `watch.ndjson`, and `after-enter-mask-Hp5-….png`. A heading that shows a `{{secret:…}}` gives `appeared-heading-Hello-<the whole secret>-….png` | 3o |
-| `diagnosis.md` of a failing test holds it | `enter {{$mask("Hf6")}} into the "Missing" Textbox`: twice | 3o |
 | The performance trace and `ax.json` | A page that asks for `/api/<what is typed>`, a failing test: 28 beginnings in `perf-trace.json.gz`; `ax.json` has `ZQ7x-` and `Vault9` as two lines | 3o |
-| `src/steps/typedsecret.e2e.ts` imports `group`, which the library does not export | The file passes, its second test on any failure (line 123) | 3o |
 
 ### Steps that do the wrong thing, or pass when they should not
 
 | Bug | The shortest way to show it | Step |
 | --- | --- | --- |
-| `next` presses every one after | Four buttons, `click the "Two" Button, then click the next Button`: Three and Four are both clicked | 3h |
 | Text that wraps inside a word gets a space | A button 70 px wide showing `R-1042-77-ABCD`: `save the Button text as "c"` saves `R- 1042- 77- ABCD`, and `ensure the "2026-12-10" Text is visible` fails on a wrapped date | 3m |
-| `before` and `after` go by depth | A button inside three `div`s, then one beside them: `ensure the "Deep" Button is after the "Shallow" Button` passes, and `is before` fails | 3m |
 | An adverb with no meaning is dropped | `{"key":"blindly","kind":"adverb","appliesTo":{"comparison":true}}` in `grammar.json`: `ensure "a" blindly equals "a"` passes | 3l |
 | `is not <a state nothing tells>` passes | `{"key":"archived","kind":"state"}` in `grammar.json`: `ensure the "One" Button is not archived` passes | 3l |
-| `"{{x}}" is resolved` passes when nothing saved `x` | `ensure "{{neverSaved}}" is resolved`; with a word in front of the reference it fails, as it should | 3h |
 | Two texts compare as numbers | `ensure "02134" is "2134"` passes | 6a.1 |
 | A conversion that fails keeps the text and says nothing | `save "nope" email as "z"`; the same for `zip-code`, `phone`, `url`, `uuid`, `address`, `path`, `number` (`"abc"`) and `date` (`"2026-02-30"`) | 6a.1 |
 | Types that do nothing | `save "ABC" lowercase as "z"` saves `ABC`; the same for `uppercase`, `boolean` (`"yes"`), `unmask`, `json`, `yaml`, `xml`, and `resolve`, which gives what the save gives without it | 6a.1 |
@@ -59,6 +49,7 @@ The tree under test is main at `6824b5d` (17:04), built, on Linux with the insta
 | A box the page ticks partly by script reads as unchecked | `indeterminate = true`, then `ensure the "Mixed" Checkbox is unchecked` passes | 5b |
 | `options are "Red" and "Blue"` never holds | on a dropdown with exactly those two: `it holds for 0 of 1`; `options equal …` holds | 5b |
 | `shift-click` on canvas text drops the key | `canvasText` on, `shift-click the "Q3" Text`: the page's click has `shiftKey: false` | 5b |
+| A live session saves and logs an empty text, and answers ok | `step 'save the "Email" Textbox value as "e"'` answers `"saved":{"e":""}` on a box that holds `a@b.c`; `log the "Email" Textbox value` logs nothing | 3q |
 | A live session types a reference as written | `step 'save the "Orders" Heading as "h", then enter "{{h}}" into the "Name" Textbox'` answers ok; the box does not hold `Orders` | 5b |
 | A live session waits 30 s after `go back` | `click the "Two" Link`, then `go back`: 30,020 ms, `page.goBack: Timeout 30000ms exceeded`, on the right page | 5b |
 | A live session does not tell a soft failure, and its receipt says `changed=false` after a navigation | `step 'verify click the "Missing" Button'` and `step 'verify the "Missing" Text is visible'` answer ok with `done: []`; `navigate to …` answers `changed=false` | 5b (3b takes the receipt away) |
@@ -76,17 +67,15 @@ The tree under test is main at `6824b5d` (17:04), built, on Linux with the insta
 | A click on 3,000 rows takes about 7 s | `node --test src/steps/bigpage.e2e.ts` fails: ten clicks took 69.6 s (60 allowed) | 3e |
 | `frameElement()` puts Playwright's script into the page's world | A page that counts its own `addEventListener` and holds a frame of another site: `ensure the "Go" Button is visible` adds 13 listeners; without the frame, 0 | 3e |
 | `src/config/consumer.e2e.ts` is near the limit of 300 s | It passes in 254 s | 3e |
-| A named selector that is no picture is never found | `ensure the @ui.nameBox is visible`: `"@ui.nameBox" cannot stand here`; `src/data/datamodel.e2e.ts` fails on it | 3h |
-| `{{run: x}}` throws when nothing saved `x` | `if "{{run: neverSaved}}" is resolved, click the "One" Button` ends in an error | 3h |
-| A check on a named step looks on the page | `ensure the "saver" Step is passed`, after `step('saver', …)`: `no Step is called "saver"` | 3h |
-| A ledger entry over 2,000 characters is cut without a word | `recordInLedger('long', 'x'.repeat(3000))`, then `ledger({ key: 'long' })[0].text.length` is 2000 | 3h |
+| A live session cannot take an identifier | `step 'click the Textbox with an identifier containing "email"'`: `"it" has nothing to refer to` | 3q |
+| With a desktop app in focus, the evaluator's lines look at the web page | cannot tell here: it needs a desktop. By reading, `runAction` in `src/steps/run.ts` still asks the evaluator first | 3q |
 | `get every email Match in "{{a}}"` looks in `data/patterns` only | `no pattern named "email" in the pattern library` | 6a.1 |
 | A covered element's error names its cover by its tag | A `div` saying "We use cookies" over a button: `covered by n4 (div)` | 3m |
 | One save to a path with a filter stops every hint of its test, and `check` asks nothing of a misspelt type | `hints 'set "people[role=\"admin\"].status" to "active"' 'click the "Go" Chekbox'`: `bad path`. `check` on a test with `Chekbox` gives no line; `hints` alone does | 3m |
 | `use the "Ada" Row` asks the browser for a passkey | as written, and `use the "Pega" Profile`: `the browser would not take a passkey` | 5b |
 | Triggers read in the page's own world at the level `isolated` | A page that counts reads of `performance.timeOrigin`: 6 after `whenever the page loads, log "x"` and two steps; of `innerText`: 2 after `whenever the "page-not-found" signal shows, …` and two clicks | 5b |
 | The screen is sometimes missing when `dense` is set in the test's body | 12 failing tests, `profile({ timeline: 'dense' })` then `page.goto`: 2 keep no `diagnosis/screen.html` | 5b |
-| `actsInApp` is a list of words that has drifted from the doers | Read: no `expand`, `collapse`, `minimize`, `maximize`, `dismiss` or `attach` in it | 5b |
+| `actsInApp` is a list of words that has drifted from the doers | Read: no `expand`, `collapse`, `minimize`, `maximize`, `dismiss` or `attach` in it | 3q |
 | `src/driver-windows/refs.test.ts` passes with the refs taken out | `uiaToMarkup(tree)` for `uiaToMarkup(tree, this.#ids)`: 3 of 3 pass | 5b |
 | The state operation opens a DevTools session on the live page | Read: `newCDPSession` in `src/agent/state.ts`, 225 | 5b |
 | A pipe after `env:`, `secret:` or `file:` is told to use a pipe | `{{env:HOME \| upper}}`: `expected the end, or "\|" and a function`. The advice `(name \| upper)` is refused too, and `hints` reads the name before the pipe | 3j |
@@ -108,7 +97,7 @@ The tree under test is main at `6824b5d` (17:04), built, on Linux with the insta
 | Files that are no more are still looked for: `profile.yaml` in `src/steps/profiles.ts` (352), `catalog-map.yaml` in `src/steps/upgrade.ts` (223) and in `profile.map`'s summary | read | 6c-1 |
 | `.auth` cleared by `src/records/reporter.ts` (190); `ACTOR_KEYWORD` in `src/steps/grammar.ts` (566) | read | 6c-2 |
 | The guide's loop example types the current user's name | `guide/blocks.md` 372, `for (const user of users)`: with `user` saved as `{ name: 'Zoe' }`, `enter "{{user.name}}" into …` types `I` | 6c-2 |
-| A saved element in a map arrives in a flow as its text | `save the "Ada" Button as "sv"`, then `run "Show" passing {{({"cell": sv})}}`: the flow gets a string. A loop's member passed the same way is an element there: `{{cell.live}}` knows it | 6b-2 |
+| A saved element in a map arrives in a flow as its text | `save the "Ada" Button as "sv"`, then `run "Show" passing {{({"cell": sv})}}`: the flow gets a string. A loop's member passed the same way is an element to a reference there (`{{cell.live}}`) and a text to the flow's code | 6b-2 |
 
 ## "Waits on a design"
 
@@ -120,16 +109,32 @@ Nothing here is a fault; each says what is not built, and each is as written.
 | What a definition gives back, declared | Not there: a word's explanation is the only place that says it. `above`, `below`, `left of` and `right of` have no way of a type's own, as decided | 6a.5 |
 | Get-and-save chaining | `get every number in "a 1 b 2", then save it as "n"` works. `get the "Total" Textbox, then save it as "t"` reads, and is refused when it runs: "say where to save the elements" | 6b-3 |
 | The ledger from a test's steps | No sentence: `save "down" to the ledger as "svc"` and `ensure the "svc" Ledger …` are refused. The library's calls and the flow's option work | 6b-3 |
-| Waiting for a shared value | No sentence. `wait for {{run: sharedX}} to be saved` reads and stops at once, since `{{run: x}}` throws when nothing saved it (3h's) | 6b-3 |
+| Waiting for a shared value | No sentence: `wait for {{run: sharedX}} to be saved` is refused, "be" is not a known word | 6b-3 |
 | A project's own one-off step, and a verb with no meaning | A verb added in `grammar.json` is refused by `parse`: "`nudge` has no meaning in this profile" | 6c-3 |
 
 ## Fixed
 
+Still in the list, to strike:
+
 | Bug | By | Shown by |
 | --- | --- | --- |
-| `scripts/board.mjs` lets a chat claim an item already held (under "Step 3j's") | `f1f60c57` (step 3p) | its test, `scripts/board.test.ts` |
-| `snapshot.outline` refuses the pointer `snap:<run>.failure` (under "Found by step 3d") | `c7a4c6ae` (step 3b) | `snapshot.outline snap:<launch>/<test>.failure` gives the page's outline |
+| `snapshot.outline` refuses the pointer `snap:<run>.failure` (under "Found by step 3d") | `c7a4c6a` (step 3b) | `snapshot.outline snap:<launch>/<test>.failure` gives the page's outline |
+| `save "2026-03-01" date as "s"` saves an empty text on a live session (3q, in the plan) | on `70a318e` it saves the date; most likely `ff34091` | `step 'save "2026-03-01" date as "s"'` |
+
+Struck already by the steps that fixed them, and run here before and after:
+
+| Bug | By | Before, and now |
+| --- | --- | --- |
+| A kept secret in the ledger, by the call and by a flow's option | `ff34091` (3h) | in clear; now `refused token ******` |
+| `enter "…" mask into …` hides nothing | `ff34091` | 22 times in `record.json`; now in no file and no file's name |
+| `{{$mask("…")}}` whose phrase is never reached, or fails first; a masked number; the sentence in `watch.ndjson`, `diagnosis.md`, the pictures' names and `.playblocks/last-run.json` | `ff34091` | up to 84 times in one file; now nowhere, eight secrets tried |
+| `next` presses every one after | `ff34091` | Three and Four; now Three |
+| `before` and `after` by depth | `ff34091` | turned round; now by the page's order |
+| `"{{x}}" is resolved`, `{{run: x}}`, a named selector (`src/data/datamodel.e2e.ts` passes), a ledger entry over 2,000 characters | `ff34091` | each as 3h's calls say |
+| A check on a named step looks on the page | `ff34091` | a step named with `{ name: … }` and a flow are found. `step('saver', …)`, by its title alone, still is not: "nothing named "saver" has run", and the message says how a step is named |
+| `src/steps/typedsecret.e2e.ts` imports `group` | `ff34091` | the file passes, with `step` |
+| The board lets a chat claim an item already held | `f1f60c5` (3p) | `scripts/board.test.ts`, 7 of 7 |
 
 ## Listed twice under "Bugs"
 
-One line can go in each case: a value read as a type typed as written (its own line and 3h's; its own says "with step 6a", the plan says 3h); a covered element's name (its own line, 3d's); `datamodel.e2e.ts` and the named selector (its own line, 3h's); the signal and page-load triggers and the passkey (6d's line names them for 5b, the plan has them in 5b); the README on users (3j's, 6c's); `resolve` and the other types that do nothing (6a's line holds what the first line says of `lowercase`).
+One line can go in each case: a covered element's name (a line of its own, and 3d's); the passkey and the triggers (6d's line and 5b's text in the plan); `src/steps/README.md` on users (3j's, and 6c's); `lowercase` and the other types that do nothing (6a's line, and 3h's calls say it again).
