@@ -899,7 +899,7 @@ What an agent pays for a whole task (Dan, 2026-12-20 21:03 to 22:04), what is le
 
 - Found by the research chats of 2026-12-21 17:13 (Dan: run extra investigations until 18:00): the page-words lists left in `blocks.js` (step 3j); `greater than` and `about` with no type named compare the first numbers (`900 KB` is greater than `1 MB`; step 6a.1).
 - Questionable judgment calls, for Dan's review: the four review pages list them, most doubtful first, each with the change recommended and run on main: `docs/review/2026-12-21-calls-grammar.md`, `2026-12-21-calls-runner.md`, `2026-12-21-calls-capture.md`, `2026-12-21-calls-older.md`. The calls they found overtaken are deleted; those that wait on a step go when it lands.
-- Found by step 5k, in no step yet:
+- Found by step 5k, step 5t's:
   - A failed test keeps the page of the test's own first tab, whichever browser or tab the failing step was in (`keepFailureCopy(info, page)` in `src/steps/fixture.ts`): a step that fails in the "Alice" Browser leaves `diagnosis/` of the other page.
   - `login` steps and `check` of an app, and a reused step's `check`, run a plan's top actions one by one (`runAction` and `testPlan` in `src/steps/run.ts`), so a line of theirs with an opener or a condition in front (`in the "Sign in" Form, click …`) is refused: `"group" has no way to run here`.
 
