@@ -178,14 +178,10 @@ async function runWithReceipt(
     const after = outline(afterSnap, { mode });
     changed = after !== before;
     // --diff: the outline lines the step's last action changed, as snap.diff gives them (one call).
-    const lines = (sn: Snapshot) =>
-      outline(sn, { mode })
-        .split('\n')
-        .filter((l) => l.length > 0);
     if (opts.diff)
       diff =
         changed && beforeSnap
-          ? snapshotChanges(beforeSnap, afterSnap, lines, opts.diff).lines
+          ? snapshotChanges(beforeSnap, afterSnap, { mode }, opts.diff).lines
           : ['no changes'];
   } else if (opts.diff) diff = ['no element was acted on'];
   if (!opts.receipt) return { ...ran, ...(diff ? { diff } : {}) };
@@ -336,8 +332,7 @@ async function stepOn(
   const early = await answerArmed(s).catch(() => undefined);
   if (!early) s.answeredEarly = false;
   blockedBy(s);
-  // A lean session leaves counters off unless the call asks for them.
-  const c = String(i.counters ?? (s.lean ? 'false' : 'short'));
+  const c = String(i.counters ?? 'short');
   // `true` asks for the counters, so it is the full object; the default is the short token.
   const countMode = c === 'false' ? 'off' : c === 'full' || c === 'true' ? 'full' : 'short';
   ctx.progress?.({ progress: 1, message: 'step' });

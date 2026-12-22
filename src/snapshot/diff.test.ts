@@ -4,7 +4,6 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { snapshotChanges } from './diff.ts';
 import type { SnapshotFile } from './model.ts';
-import { outline } from './outline.ts';
 import { Snapshot } from './snapshot.ts';
 
 const page = (o: { scroll?: number; ticked?: boolean; toast?: boolean; gone?: boolean } = {}): Snapshot => {
@@ -25,30 +24,51 @@ const page = (o: { scroll?: number; ticked?: boolean; toast?: boolean; gone?: bo
   };
   return new Snapshot(file);
 };
-const lines = (sn: Snapshot) => outline(sn, { mode: 'human' }).split('\n').filter(Boolean);
 
 test('a tick changes one line, a toast adds one, a removed row takes its lines', () => {
   const a = page();
-  const tick = snapshotChanges(a, page({ ticked: true }), lines);
+  const tick = snapshotChanges(a, page({ ticked: true }));
   assert.deepEqual(tick.changed, ['n202']);
   assert.equal(tick.lines.length, 1);
   assert.match(tick.lines[0], /^~ n202 .*\(was: n202 /);
-  const toast = snapshotChanges(a, page({ toast: true }), lines);
+  const toast = snapshotChanges(a, page({ toast: true }));
   assert.deepEqual(toast.added, ['n900']);
   assert.match(toast.lines[0], /^\+ n900 /);
-  const gone = snapshotChanges(a, page({ gone: true }), lines);
+  const gone = snapshotChanges(a, page({ gone: true }));
   assert.ok(gone.removed.includes('n211'));
   assert.ok(gone.lines.every((l) => l.startsWith('- ')));
 });
 
 test('a scroll that keeps the same elements in view lists none of the lines that only moved with the page', () => {
-  const r = snapshotChanges(page(), page({ scroll: 5 }), lines);
+  const r = snapshotChanges(page(), page({ scroll: 5 }));
   assert.deepEqual([...r.added, ...r.changed, ...r.moved, ...r.removed], []);
   assert.deepEqual(r.lines, []);
 });
 
 test('max caps the lines and says how many more there were', () => {
-  const r = snapshotChanges(page(), page({ ticked: true, toast: true }), lines, 1);
+  const r = snapshotChanges(page(), page({ ticked: true, toast: true }), {}, 1);
   assert.equal(r.lines.length, 1);
   assert.equal(r.truncated, 1);
+});
+
+test('a control whose words are in a part of it is listed when they change', () => {
+  const at = (words: string) =>
+    new Snapshot({
+      v: 1,
+      kind: 'browser',
+      viewport: { width: 800, height: 600 },
+      html: `<html data-pb-id="n1" data-pb-box="0,0,800,600"><body data-pb-id="n2" data-pb-box="0,0,800,600"><button data-pb-id="n4" data-pb-box="0,40,80,20"><span data-pb-id="n5" data-pb-box="0,40,80,20">${words}</span></button></body></html>`,
+    });
+  const r = snapshotChanges(at('Save'), at('Saving…'));
+  assert.deepEqual(r.changed, ['n4']);
+  assert.match(r.lines[0], /^~ n4 button "Saving…" .*\(was: n4 button "Save"\)$/);
+});
+
+test('the changes of one part of the page: both snapshots are cut by the same slice', () => {
+  const now = page({ ticked: true, toast: true });
+  assert.deepEqual(snapshotChanges(page(), now, { under: 'n5' }).changed, ['n202']);
+  assert.deepEqual(snapshotChanges(page(), now, { under: 'n5' }).added, []);
+  assert.deepEqual(snapshotChanges(page(), now, { roles: ['status'] }).added, ['n900']);
+  // A part that came with the change: everything in it is new.
+  assert.deepEqual(snapshotChanges(page(), now, { under: 'n900' }).added, ['n900']);
 });

@@ -11,7 +11,6 @@ import {
   loadSnapshot,
   outline,
   query,
-  windowLine,
   queryOne,
   replay,
   Snapshot,
@@ -38,16 +37,17 @@ test('agent facts name a parked window and count the controls that can be acted 
   );
   assert.equal(agentFacts(open).window, 'normal');
   assert.equal(agentFacts(open).targets, 1);
-  assert.equal(windowLine(open), undefined);
+  const first = (sn: Snapshot) => outline(sn).split('\n')[0]!;
+  assert.doesNotMatch(first(open), / window /);
   const parked = desk(
     '<pb-window aria-label="PlayBlocks Test App" data-minimized data-pb-display="none"><button data-pb-box="10,10,80,30">Go</button></pb-window>',
   );
   assert.equal(agentFacts(parked).window, 'minimized');
   assert.equal(agentFacts(parked).targets, 0);
-  assert.match(windowLine(parked) ?? '', /^n\d+ window "PlayBlocks Test App" \[minimized\] fp:[0-9a-f]{12}$/);
+  assert.match(first(parked), /^n\d+ window "PlayBlocks Test App" \[minimized\] fp:[0-9a-f]{12}$/);
   const wide = desk('<pb-window aria-label="Chat" data-maximized data-pb-box="0,0,800,600"></pb-window>');
   assert.equal(agentFacts(wide).window, 'maximized');
-  assert.match(windowLine(wide) ?? '', /\[maximized\] fp:[0-9a-f]{12}$/);
+  assert.match(first(wide), /\[maximized\] fp:[0-9a-f]{12}$/);
   const page = new Snapshot({
     v: 1,
     kind: 'browser',
@@ -357,7 +357,7 @@ test('CLI ops on saved snapshots', async (t) => {
   const full = await main(['snapshot', 'query', 's.json', 'text=Internal note', '--mode', 'full'], io);
   assert.equal(full.items?.length, 1);
   const o = await main(['snapshot', 'outline', 's.json'], io);
-  assert.match(String(o.items![0]), /Checkout/);
+  assert.match((o.items as string[]).join('\n'), /Checkout/);
   const ref = (q.items as { ref: string }[])[0].ref;
   const node = await main(['snapshot', 'node', 's.json', ref], io);
   assert.equal((node.items![0] as { role: string }).role, 'link');

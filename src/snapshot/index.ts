@@ -49,14 +49,30 @@ export { type Evidence, evidence, evidenceLine } from './evidence.ts';
 export { MARKER_TYPE, markersIn } from './markers.ts';
 export { type Recipe, RECIPES, type RecipeSetting, recipeOf, sourcesFor } from './recipes.ts';
 export { iou, mergeRecords, type SourceRecord } from './merge.ts';
-export { loadSnapshot, ops } from './ops.ts';
+export {
+  loadSnapshot,
+  ops,
+  SLICE_PARAMS,
+  type SliceInput,
+  sliceOf,
+  useRunSnapshots,
+} from './ops.ts';
 export { applyOverrides, type Override, setOverrides } from './overrides.ts';
 export { type HeldRead, holdRead } from './held.ts';
 export { resolve } from './policy.ts';
 export { independent, pickSources, sourceLevel } from './sources.ts';
-export { agentFacts, outline, revealText, windowLine } from './outline.ts';
+export {
+  agentFacts,
+  lineOf,
+  listed,
+  outline,
+  outlineLines,
+  revealText,
+  saidOfNode,
+  type Slice,
+} from './outline.ts';
 export { nodeFp } from './fp.ts';
-export { snapshotChanges } from './diff.ts';
+export { type Change, changesBetween, snapshotChanges } from './diff.ts';
 export { type Query, query, queryOne, stateOk, stateWay, thingQuery, useNameLists } from './query.ts';
 export { INTERACTIVE } from './roles.ts';
 export { byIdFrom, ID_SCOPED, SCOPE_ATTR } from './ids.ts';

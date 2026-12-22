@@ -109,12 +109,6 @@ async function pageSession(cwd: string, url: string) {
   await measure(A, 'screenshot --marks', 1, () => cli('screenshot', '--marks'));
   await measure(A, 'attention.rules', 1, () => cli('attention.rules'));
   await measure(A, 'session stop', 1, () => cli('session', 'stop'));
-  // Lean session.
-  await measure(A, 'session start <url> --lean', 1, () => cli('session', 'start', url, '--lean'));
-  await measure(A, 'snap (lean)', 5, () => cli('snap'));
-  await measure(A, 'step click (lean)', 5, () => cli('step', 'click the "Help" Link'));
-  await measure(A, 'watch --since 0 (lean)', 3, () => cli('watch', '--since', '0'));
-  await measure(A, 'session stop', 1, () => cli('session', 'stop'));
 }
 
 /** The realistic task of the Windows runs: fill the form, save, see the change, delete with the confirm, check state. */
@@ -167,20 +161,6 @@ async function task(cwd: string, url: string) {
   ]);
   await run('batch and --diff', [
     ['session', 'start', url],
-    ['snap', '--max', '15'],
-    [
-      'batch',
-      JSON.stringify([
-        ['step', 'enter "Ada" into the "Name" Textbox'],
-        ['step', 'enter "ada@x.io" into the "Email" Textbox'],
-        ['step', 'click the "Save" Button', '--diff'],
-      ]),
-    ],
-    ['step', 'click the last "Delete" Button, then dismiss the Dialog', '--diff'],
-    ['state.digest'],
-  ]);
-  await run('batch and --diff, lean', [
-    ['session', 'start', url, '--lean'],
     ['snap', '--max', '15'],
     [
       'batch',

@@ -131,7 +131,7 @@ const MCP_INSTRUCTIONS = [
   'PlayBlocks: Playwright tests written as plain sentences (pb("click the \\"Save\\" Button")), with a Workbench for people.',
   '@core',
   'Everything else is one lookup away, in groups (below): call ops <group> to list that group\'s operations, ops <operation> for its parameters, then op {"name": "...", "input": {...}} to run it. Look up before guessing a name. New here? op agents.guide gives the first page.',
-  'Lean replies: session_start --lean makes snap, step and watch replies smaller by default (no fingerprints, fewer lines, short counters); use it for simple tasks, and session.lean false (or full flags) when you are lost or debugging. snap --under <ref or fp:...> or --roles button,link returns only that part of the page.',
+  'Smaller replies: snap --under <ref, fp:... or a thing like the "Orders" Table> or --roles button,link returns only that part of the page, --fp none leaves the fingerprints off.',
   'Replies are JSON envelopes {ok, items, err: {code, msg, cause}}; read err.cause first. tools/call may pass encoding "lines" for the key=value form. A long call can include _meta.progressToken; notifications/cancelled stops it and leaves the session open; subscriptions/listen opts this connection in to hub events; if one is missed, watch --since (the page) or events_wait (the person, with the Workbench) reads it.',
 ];
 

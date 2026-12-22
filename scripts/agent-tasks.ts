@@ -11,8 +11,8 @@ import { createServer } from 'node:http';
 import { join, resolve } from 'node:path';
 
 /** How an agent looks at the page. Each task gives every way its own sequence of calls. */
-type Way = 'screenshots' | 'outline' | 'lean';
-const WAYS: readonly Way[] = ['screenshots', 'outline', 'lean'];
+type Way = 'screenshots' | 'outline';
+const WAYS: readonly Way[] = ['screenshots', 'outline'];
 
 /** One call's reply, as the agent reads it. */
 export interface Reply {
@@ -142,7 +142,7 @@ const label = (argv: string[]): string =>
     .replace(/http:\/\/127\.0\.0\.1:\d+\//g, '')
     .replace(/\d{8}-\d{6}-[0-9a-f]+\/[\w-]+/g, '<record>')
     .replace(/img:[0-9a-f]+/g, 'img:<last>')
-    .replace(/(?<=^|\s)r[0-9a-f]{4,}(?=\s|$)/g, '<run>');
+    .replace(/(?<=^|\s|snap:)r[0-9a-f]{4,}(?=\s|$|\.failure)/g, '<run>');
 
 /** What one way's sequence on one task cost, and whether it scored. */
 export function tally(task: Task, way: Way, replies: Reply[], stopped?: string): Tally {
@@ -169,13 +169,11 @@ const picture = (argv: Argv): Call => ({ argv, picture: true });
 const look: Record<Way, Call> = {
   screenshots: picture(['screenshot']),
   outline: call(['snap']),
-  lean: call(['snap']),
 };
-const start = (way: Way, url: string): Call =>
-  call(['session', 'start', url, ...(way === 'lean' ? ['--lean'] : [])]);
+const start = (url: string): Call => call(['session', 'start', url]);
 /** The same steps for every way, with the way's look before and after. */
 const around = (url: string, steps: Call[]) =>
-  Object.fromEntries(WAYS.map((w) => [w, [start(w, url), look[w], ...steps, look[w]]])) as Record<
+  Object.fromEntries(WAYS.map((w) => [w, [start(url), look[w], ...steps, look[w]]])) as Record<
     Way,
     Call[]
   >;
@@ -201,22 +199,6 @@ export function tasks(page: (file: string) => string): Task[] {
   });
   const record = (rest: Call[]): Call[] => [call(['runs.summary']), ...rest];
   const run = (rs: Reply[]) => pick(rs, /FAIL (r[0-9a-f]+) /);
-  const recordId = (rs: Reply[]) => pick(rs, /"id":"([^"]+\/[^"]+)"/);
-  const failurePage = (max?: string) =>
-    call((rs) => {
-      const id = recordId(rs);
-      return id
-        ? [
-            'snapshot.outline',
-            `playblocks-results/${id}/diagnosis/snapshot.json`,
-            ...(max ? ['--max', max] : []),
-          ]
-        : undefined;
-    });
-  const openRecord = call((rs) => {
-    const r = run(rs);
-    return r ? ['records', 'open', r] : undefined;
-  });
   return [
     {
       name: 'an error that is only red text',
@@ -251,14 +233,12 @@ export function tasks(page: (file: string) => string): Task[] {
       ways: {
         // The row is below the fold: a picture agent scrolls a screen down and looks again.
         screenshots: [
-          start('screenshots', page('orders.html')),
+          start(page('orders.html')),
           look.screenshots,
           call(['act', 'scroll', 'page', '--dy', '640']),
           look.screenshots,
         ],
-        outline: [start('outline', page('orders.html')), look.outline],
-        // A lean outline stops at 40 lines and says to query instead.
-        lean: [start('lean', page('orders.html')), look.lean, call(['find', 'the Row containing "1042"'])],
+        outline: [start(page('orders.html')), look.outline],
       },
     },
     {
@@ -270,13 +250,12 @@ export function tasks(page: (file: string) => string): Task[] {
       ways: {
         // A picture agent clicks where it sees the icon (the page puts it at 414, 100).
         screenshots: [
-          start('screenshots', drafts),
+          start(drafts),
           look.screenshots,
           call(['act', 'click', 'page', '--x', '414', '--y', '100']),
           look.screenshots,
         ],
-        outline: [start('outline', drafts), look.outline, actOnBin, look.outline],
-        lean: [start('lean', drafts), look.lean, actOnBin, look.lean],
+        outline: [start(drafts), look.outline, actOnBin, look.outline],
       },
     },
     {
@@ -296,8 +275,13 @@ export function tasks(page: (file: string) => string): Task[] {
             return img ? ['shots', 'get', img, '--as', 'file'] : undefined;
           }),
         ]),
-        outline: record([openRecord, failurePage()]),
-        lean: record([openRecord, failurePage('40')]),
+        // The pointer of the run names the page it keeps at the failure.
+        outline: record([
+          call((rs) => {
+            const r = run(rs);
+            return r ? ['snapshot.outline', `snap:${r}.failure`] : undefined;
+          }),
+        ]),
       },
     },
   ];

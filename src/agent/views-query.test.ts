@@ -2,9 +2,9 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { OpContext } from '../registry/index.ts';
 import { nodeFp, Snapshot } from '../snapshot/index.ts';
-import { sessionLean, snap } from './ops.ts';
+import { snap } from './ops.ts';
 
-test('snap views by query and lean defaults', async () => {
+test('snap cuts the outline: some roles, one part, fingerprints off', async () => {
   const page = new Snapshot({
     v: 1,
     kind: 'browser',
@@ -42,9 +42,11 @@ test('snap views by query and lean defaults', async () => {
   );
 
   assert.ok((await lines({})).every((l) => / fp:[0-9a-f]{12}$/.test(l)));
-  // session.lean turns lean replies on for this session.
-  assert.equal(sessionLean.name, 'session.lean');
-  assert.deepEqual(await sessionLean.run({ on: true }, ctx), { session: 's1', lean: true });
-  assert.ok((await lines({})).every((l) => !/ fp:/.test(l)));
-  assert.ok((await lines({ fp: 'all' })).every((l) => / fp:[0-9a-f]{12}$/.test(l)));
+  assert.ok((await lines({ fp: 'none' })).every((l) => !/ fp:/.test(l)));
+  // A part is named by its fingerprint, its ref, or as a step names it.
+  assert.deepEqual(await lines({ under: form.ref }), under);
+  assert.deepEqual(
+    (await lines({ under: 'the "Save" Button', fp: 'none' })).map((l) => l.replace(/^n\d+ /, '')),
+    ['button "Save"'],
+  );
 });

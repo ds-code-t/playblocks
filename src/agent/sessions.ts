@@ -97,12 +97,6 @@ export interface Session {
    * async stack and larger bodies are kept, and locals are read at an uncaught exception before resuming.
    */
   dense?: boolean;
-  /**
-   * Lean replies: snap leaves fingerprints off and keeps 40
-   * lines, step leaves counters off, watch keeps the newest 20 rows. The agent picks it; any flag
-   * it gives wins.
-   */
-  lean?: boolean;
   /** The last plain screenshot this session took: screenshot.diff's default other side. */
   lastScreen?: string;
   /** The step's dialog phrase answered the dialog that was open before the sentence ran. */

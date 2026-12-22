@@ -27,7 +27,6 @@ import {
 } from '../registry/index.ts';
 import {
   agentFacts,
-  sessionSnapshotFile,
   sessionStore,
   snapshotChanges,
   focusOf,
@@ -35,12 +34,15 @@ import {
   INTERACTIVE,
   loadSnapshot,
   nodeFp,
-  outline,
+  outlineLines,
   parseBox,
-  windowLine,
   query,
   replay,
   revealText,
+  SLICE_PARAMS,
+  type Slice,
+  type SliceInput,
+  sliceOf,
   Snapshot,
   type SNode,
 } from '../snapshot/index.ts';
@@ -189,14 +191,9 @@ const sessionStart = defineOp({
       type: 'json',
       desc: 'the session\'s own settings, under the run\'s, e.g. {"timeline":"dense"}: each request\'s async stack (who started it), response bodies up to 4 MB, and local values read at an uncaught error (session.profile changes it later)',
     },
-    lean: {
-      type: 'boolean',
-      desc: 'smaller replies by default: snap without fingerprints and at most 40 lines, step without counters, watch the newest 20 rows (session.lean changes it later)',
-    },
   },
   async run(
     i: {
-      lean?: boolean;
       url?: string;
       headed?: boolean;
       channel?: string;
@@ -212,44 +209,22 @@ const sessionStart = defineOp({
   ) {
     if (i.app || i.window) {
       const s = await sessionsOf(ctx).startDesktop({ app: i.app, window: i.window });
-      if (i.lean) s.lean = true;
-      return { session: s.id, kind: 'desktop', ...(s.lean ? { lean: true } : {}) };
+      return { session: s.id, kind: 'desktop' };
     }
     const s = await sessionsOf(ctx).startBrowser(i);
-    if (i.lean) s.lean = true;
     return {
       session: s.id,
       url: s.page?.url(),
       ...(s.dense ? { timeline: 'dense' } : {}),
       ...(s.debugPort ? { debugPort: s.debugPort } : {}),
-      ...(s.lean ? { lean: true } : {}),
     };
-  },
-});
-
-export const sessionLean = defineOp({
-  name: 'session.lean',
-  group: 'sessions',
-  guide: { layer: 'cheaper', rank: 1 },
-  summary:
-    'Turn lean replies on or off for this session: lean for simple tasks, off (full replies) when you are lost or debugging',
-  tags: HUMAN_WRITE,
-  host: 'session',
-  params: {
-    on: { type: 'boolean', pos: 0, default: true, desc: 'true for lean, false for full' },
-    ...sessionParam,
-  },
-  run(i: { on?: boolean; session?: string }, ctx) {
-    const s = sessionsOf(ctx).get(i.session);
-    s.lean = i.on !== false;
-    return { session: s.id, lean: s.lean };
   },
 });
 
 const sessionProfile = defineOp({
   name: 'session.profile',
   group: 'sessions',
-  guide: { layer: 'cheaper', rank: 2 },
+  guide: { layer: 'cheaper', rank: 1 },
   summary:
     'The session\'s own settings (its block, under the run\'s): show them and the timeline in force, or set them with --profile, e.g. {"timeline":"dense"} to keep each request\'s async stack; {} clears them. One call takes the same --profile for itself alone (step, act, batch)',
   example: 'npx playblocks session.profile --profile \'{"timeline":"dense"}\'',
@@ -321,7 +296,7 @@ export const snap = defineOp({
   host: 'session',
   params: {
     ...sessionParam,
-    max: { type: 'number', desc: 'maximum outline lines' },
+    ...SLICE_PARAMS,
     focus: {
       type: 'string',
       desc: 'zoom in: a ref or a region x,y,w,h; the reply is the focused mini composite, saved beside the snapshot',
@@ -332,28 +307,14 @@ export const snap = defineOp({
       type: 'string',
       desc: 'change-only against this snapshot (s1-1 or snap:s1-1). Omit it for the full outline',
     },
-    under: {
-      type: 'string',
-      desc: 'only the part of the page under this ref or fp:<fingerprint> (that element and what it holds)',
-    },
-    roles: { type: 'strings', desc: 'only lines of these roles, e.g. button,link,textbox' },
-    fp: {
-      type: 'string',
-      enum: ['all', 'none'],
-      desc: 'all (default; none on a lean session) or none, which leaves the fp: fingerprints off the lines (about a third smaller); act and find still take fp:',
-    },
   },
   async run(
-    i: {
+    i: SliceInput & {
       session?: string;
-      max?: number;
       focus?: string;
       margin?: number;
       view?: string;
       since?: string;
-      fp?: 'all' | 'none';
-      under?: string;
-      roles?: string[];
     },
     ctx,
   ) {
@@ -396,74 +357,19 @@ export const snap = defineOp({
       reachable: c.reachable,
       ...(ctx.mode === 'full' ? { hidden: c.hidden } : {}),
     };
-    // Lean sessions: fewer lines and no fingerprints, unless the call says otherwise.
-    const max = i.max ?? (s.lean ? 40 : undefined);
-    const fpMode = i.fp ?? (s.lean ? 'none' : 'all');
-    let lines = outline(sn, { mode: ctx.mode, max: i.under || i.roles?.length ? undefined : max })
-      .split('\n')
-      .filter((l) => l.length > 0);
-    if (i.view) {
-      const refs = new Set(
-        query(sn, descriptionOf(viewSentence(s, i.view)), { mode: ctx.mode }).map((h) => h.ref),
-      );
-      lines = lines.filter((l) => [...refs].some((ref) => l.startsWith(`${ref} `)));
-    }
-    // A parked or maximized window is not in the ordinary outline. One line names it.
-    const mark = windowLine(sn);
-    if (mark && !lines.some((l) => l.startsWith(`${mark.split(' ')[0]} `))) lines.unshift(mark);
-    if (i.since) {
-      const earlier = loadSnapshot(snapshotPath(ctx.cwd, i.since), ctx.cwd);
-      const shown = lines;
-      const diff = snapshotChanges(
-        earlier,
-        sn,
-        (x) => (x === sn ? shown : outlineLines(x, ctx.mode)),
-        i.max ?? 50,
-      );
-      lines = diff.lines.length ? diff.lines : ['no changes'];
-    }
-    // A view by query: the part under one element, or only some roles.
-    if (i.under) {
-      const root = i.under.startsWith('fp:')
-        ? sn.nodes.find((n) => `fp:${nodeFp(sn, n)}` === i.under)
-        : sn.byRef.get(i.under);
-      if (!root)
-        throw new PbError('E_NOT_FOUND', `no element ${i.under} in this snapshot`, {
-          possibleCause:
-            'the ref may be from an earlier snapshot; an fp: fingerprint stays the same across snapshots',
-        });
-      const inside = new Set([
-        root.ref,
-        ...sn.nodes.filter((n) => sn.ancestors(n).includes(root)).map((n) => n.ref),
-      ]);
-      lines = lines.filter((l) => inside.has(l.split(' ')[0]));
-    }
-    if (i.roles?.length) {
-      const want = new Set(i.roles.map((r) => r.toLowerCase()));
-      const keep = new Set(sn.nodes.filter((n) => want.has(n.role.toLowerCase())).map((n) => n.ref));
-      lines = lines.filter((l) => keep.has(l.split(' ')[0]));
-    }
-    if ((i.under || i.roles?.length) && max !== undefined && lines.length > max) lines = lines.slice(0, max);
-    // --fp none: the fingerprints come off last, so a --since diff still compares like with like.
-    if (fpMode === 'none') lines = lines.map((l) => l.replace(/ fp:[0-9a-f]{12}$/, ''));
-    return [head, ...lines];
+    const slice: Slice = {
+      ...sliceOf(i, ctx.mode),
+      ...(i.view ? { view: descriptionOf(viewSentence(s, i.view)) } : {}),
+    };
+    if (!i.since) return [head, ...outlineLines(sn, slice)];
+    const diff = snapshotChanges(loadSnapshot(i.since, ctx.cwd), sn, slice, i.max);
+    return [
+      head,
+      ...(diff.lines.length ? diff.lines : ['no changes']),
+      ...(diff.truncated ? [`… ${diff.truncated} more changes (raise --max)`] : []),
+    ];
   },
 });
-
-/**
- * A session snapshot id (`s1-3`, or a focus view of one, `s1-3.focus-n12`), a pointer (snap:s1-3 or
- * snap:s1-3/n12), or a file path: the frame it is in the session's store.
- */
-function snapshotPath(cwd: string, id: string): string {
-  if (existsSync(resolve(cwd, id))) return resolve(cwd, id);
-  const key = (id.replace(/^snap:/, '').split('/')[0] ?? id).replace(/\.json$/, '');
-  const file = sessionSnapshotFile(cwd, key);
-  if (file) return file;
-  throw new PbError('E_NOT_FOUND', `no snapshot "${id}"`, {
-    possibleCause:
-      'the id may be a session snapshot such as s1-3, a pointer snap:s1-3, or the latest (snap.diff --since <id>)',
-  });
-}
 
 /** The background most text sits on, as r,g,b. Hidden nodes are left out. */
 function commonColour(sn: Snapshot): string | undefined {
@@ -481,15 +387,6 @@ function commonColour(sn: Snapshot): string | undefined {
       n = c;
     }
   return best;
-}
-
-function outlineLines(sn: Snapshot, mode: 'human' | 'full'): string[] {
-  const lines = outline(sn, { mode })
-    .split('\n')
-    .filter((l) => l.length > 0);
-  const mark = windowLine(sn);
-  if (mark && !lines.some((l) => l.startsWith(`${mark.split(' ')[0]} `))) lines.unshift(mark);
-  return lines;
 }
 
 export const snapDiff = defineOp({
@@ -521,12 +418,12 @@ export const snapDiff = defineOp({
         const m = sessionsOf(ctx);
         return m.snap(m.get(i.session));
       }
-      return loadSnapshot(snapshotPath(ctx.cwd, id), ctx.cwd);
+      return loadSnapshot(id, ctx.cwd);
     };
     const later = toId ?? 'latest';
     const earlier = await load(fromId);
     const laterSn = await load(later);
-    const diff = snapshotChanges(earlier, laterSn, (x) => outlineLines(x, ctx.mode), i.max);
+    const diff = snapshotChanges(earlier, laterSn, { mode: ctx.mode }, i.max);
     let lines = diff.lines;
     if (i.node) lines = lines.filter((l) => l.includes(i.node!));
     if (!lines.length) lines = ['no changes'];
@@ -1404,14 +1301,12 @@ const watch = defineOp({
     ctx,
   ) {
     const w = watchOf(ctx, i.session);
-    // A lean session reads the newest 20 rows unless the call gives a limit.
-    const lean = sessionsOf(ctx).get(i.session).lean;
     const q = {
       since: i.since,
       kinds: i.kinds,
       match: i.match,
       level: i.level,
-      limit: i.limit ?? (lean ? 20 : undefined),
+      limit: i.limit,
       fields: i.fields,
       human: i.human,
       agent: i.agent,
@@ -1465,7 +1360,6 @@ export const ops: OpDef[] = [
   screenCapture,
   sessionStart,
   sessionStop,
-  sessionLean,
   sessionProfile,
   sessionList,
   open,

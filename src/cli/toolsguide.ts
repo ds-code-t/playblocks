@@ -43,7 +43,6 @@ const FRAME: Partial<Record<GuideLayer, { intro?: string; notes?: string[] }>> =
       "`act click page --x 320 --y 180` clicks (or `dblclick`, `rightclick`, `hover`) at a point on the page, as a person's pointer does: what is drawn rather than listed (a canvas) is reached this way. On the Workbench's own page, each block is a `treeitem` named by its words on the outline, so human mode finds it there and clicks it at its place.",
       '`snap --fp none` leaves the `fp:` fingerprints off the lines (about a third smaller). `act` and `find` still take `fp:` from an earlier snap.',
       '`snap --under <ref or fp:...>` is only that element and what it holds; `snap --roles button,link` is only those kinds of element. Both read the same snapshot; nothing else is captured.',
-      '`session_start --lean` starts a session lean: `snap` with no fingerprints and at most 40 lines, `step` with no counters, `watch` the newest 20 rows. A flag in the call wins.',
       '`--lines` (CLI) and `encoding: "lines"` (MCP) print a one-line text item, such as an outline line, as itself, with no quotes or escapes.',
       'With a session host running, `ops` is answered by the host, without loading every module.',
     ],

@@ -3,22 +3,32 @@
 //   n12 button "Save"
 //   n14 textbox "Email" ="ava@x.test" [required]
 //   n20 link "Next" ~scroll page dy=900
+// Every surface that shows an outline (`snap`, `snapshot.outline`, the Workbench's Page tab, the
+// changes between two snapshots, the glance) cuts it here, by one slice.
 import { rolesOfTypes } from '../element-types/index.ts';
+import { PbError } from '../registry/index.ts';
 import { nodeFp } from './fp.ts';
 import type { RevealAction, SNode } from './model.ts';
+import { query, queryOne } from './query.ts';
 import { INTERACTIVE } from './roles.ts';
-import type { Snapshot } from './snapshot.ts';
+import { REF_FORM, type Snapshot } from './snapshot.ts';
 
-interface OutlineOptions {
+/** What of a page its outline lists, and how each line is written. */
+export interface Slice {
   mode?: 'human' | 'full';
-  /** Each line ends with `fp:<12 hex>` (default true). `false` leaves them off (opt-in). */
-  fp?: boolean;
+  /**
+   * Only the part of the page under one element (that element and what it holds): a ref, a
+   * fingerprint (`fp:<12 hex>`), or a thing as a step names it (`the "Orders" Table`), which is one.
+   */
+  under?: string;
+  /** Only lines of these roles. */
+  roles?: string[];
+  /** Only the elements a query finds (a standing view). */
+  view?: string;
   /** Maximum lines (default 300). */
   max?: number;
-  /** Include plain text lines (default true). */
-  text?: boolean;
-  /** Show provenance: added by a source (@pixels), suspect fields (?name), cuts (default: full view). */
-  provenance?: boolean;
+  /** Each line ends with `fp:<12 hex>` (default true). `false` leaves them off. */
+  fp?: boolean;
   /** Each line ends with its box, `[x,y,w,h]`, to pair with a screenshot (agents). */
   boxes?: boolean;
   /** Lines in reading order (rows top to bottom, left to right) instead of document order. */
@@ -35,6 +45,8 @@ export function revealText(r: RevealAction[]): string {
     })
     .join(', ');
 }
+
+const REF = new RegExp(`^${REF_FORM.source}$`);
 
 const KEEP_ROLES = new Set([
   ...INTERACTIVE,
@@ -74,22 +86,10 @@ export function agentFacts(snap: Snapshot): {
   return { ...(window ? { window } : {}), targets };
 }
 
-/**
- * One outline line for a window that is not in its normal state. The window role is not part of
- * the ordinary outline, and a minimized window is often hidden, so without this line the agent
- * cannot see that the controls it is reading are parked.
- */
-export function windowLine(snap: Snapshot): string | undefined {
+/** The desktop window when it is not in its normal state: minimized or maximized. */
+function parkedWindow(snap: Snapshot): SNode | undefined {
   const root = rootWindow(snap);
-  if (!root) return undefined;
-  const state = root.states.includes('minimized')
-    ? 'minimized'
-    : root.states.includes('maximized')
-      ? 'maximized'
-      : undefined;
-  if (!state) return undefined;
-  const name = root.name ? ` ${JSON.stringify(root.name.slice(0, 80))}` : '';
-  return `${root.ref} window${name} [${state}] fp:${nodeFp(snap, root)}`;
+  return root?.states.some((s) => s === 'minimized' || s === 'maximized') ? root : undefined;
 }
 
 function ownText(n: SNode): string {
@@ -101,52 +101,114 @@ function ownText(n: SNode): string {
     .trim();
 }
 
-export function outline(snap: Snapshot, opts: OutlineOptions = {}): string {
-  const mode = opts.mode ?? 'human';
-  const max = opts.max ?? 300;
+/**
+ * The elements that have a line in a slice, in the order their lines come. A window that is not in
+ * its normal state comes first: the window role is not part of the ordinary outline, and a minimized
+ * window is often hidden, so without its line the agent cannot see that the controls it is reading
+ * are parked.
+ */
+export function listed(snap: Snapshot, slice: Slice = {}): SNode[] {
+  const mode = slice.mode ?? 'human';
+  const insideInteractive = (n: SNode) => snap.ancestors(n).some((a) => INTERACTIVE.has(a.role));
+  const seen = snap.inView(mode);
+  let nodes = (slice.reading ? snap.readingOrder(seen) : seen).filter(
+    (n) =>
+      n.tag !== 'html' &&
+      n.tag !== 'body' &&
+      (KEEP_ROLES.has(n.role) || (!!ownText(n) && !insideInteractive(n))) &&
+      !(n.role === 'cell' && !ownText(n)),
+  );
+  const parked = parkedWindow(snap);
+  if (parked && !nodes.includes(parked)) nodes.unshift(parked);
+  if (slice.under) {
+    const root = partOf(snap, slice.under, mode);
+    nodes = nodes.filter((n) => root.el.contains(n.el));
+  }
+  if (slice.roles?.length) {
+    const want = new Set(slice.roles.map((r) => r.toLowerCase()));
+    nodes = nodes.filter((n) => want.has(n.role.toLowerCase()));
+  }
+  if (slice.view) {
+    const refs = new Set(query(snap, slice.view, { mode }).map((h) => h.ref));
+    nodes = nodes.filter((n) => refs.has(n.ref));
+  }
+  return nodes;
+}
+
+/** The one element a slice's part is under. */
+function partOf(snap: Snapshot, under: string, mode: 'human' | 'full'): SNode {
+  const fp = /^fp:([0-9a-f]{12})$/i.exec(under)?.[1]?.toLowerCase();
+  const root = fp
+    ? snap.nodes.find((n) => nodeFp(snap, n) === fp)
+    : REF.test(under)
+      ? snap.byRef.get(under)
+      : snap.node(queryOne(snap, under, { mode }).ref);
+  if (!root)
+    throw new PbError('E_NOT_FOUND', `no element ${under} in this snapshot`, {
+      possibleCause:
+        'the ref may be from an earlier snapshot; an fp: fingerprint stays the same across snapshots',
+    });
+  return root;
+}
+
+/** What an element's line says of it: its role, its name, its value and its states. */
+export function saidOfNode(n: SNode): string {
+  let line = n.role === 'generic' ? 'text' : n.role;
+  const name = n.role === 'generic' ? ownText(n) : n.name;
+  if (name) line += ` ${JSON.stringify(name.slice(0, 80))}`;
+  if (n.value !== undefined && n.value !== '' && n.value !== name)
+    line += ` =${JSON.stringify(n.value.slice(0, 60))}`;
+  // Closed is said only of what opens in place: the roles of the types that carry `expandable`.
+  const st = n.states.filter((s) => s !== 'collapsed' || rolesOfTypes('expandable').has(n.role));
+  if (st.length) line += ` [${st.join(',')}]`;
+  return line;
+}
+
+/** One element's line. */
+export function lineOf(snap: Snapshot, n: SNode, slice: Slice = {}): string {
+  let line = `${n.ref} ${saidOfNode(n)}`;
+  if (n.label && n.label.score < 1) line += ` (label ${n.label.ref} ${n.label.score})`;
+  if (n.level === 'reachable' && n.reveal) line += ` ~${revealText(n.reveal)}`;
+  if (n.level === 'hidden' && slice.mode === 'full') line += ' !hidden';
+  if (slice.boxes && n.box) line += ` [${[n.box.x, n.box.y, n.box.w, n.box.h].map(Math.round).join(',')}]`;
+  // The full view says where a node came from: added by a source (@pixels), suspect fields (?name), cuts.
+  if (slice.mode === 'full') {
+    if (n.src) line += ` @${n.src}`;
+    // A field another source corrected (an override, OCR, pixels): which source gave it.
+    else if (n.from && Object.keys(n.from).length)
+      line += ` @${Object.entries(n.from)
+        .map(([k, v]) => `${k}=${v}`)
+        .join(',')}`;
+    if (n.suspect?.length) line += ` ?${n.suspect.join(',')}`;
+    if (n.cut) line += ` cut:${n.cut}`;
+  }
+  // The stable name, after everything else so the role stays the second word.
+  if (slice.fp !== false) line += ` fp:${nodeFp(snap, n)}`;
+  return line;
+}
+
+/**
+ * The outline's lines. The whole page is grouped by its sections, each named by a line of its own; a
+ * part of it (`under`, `roles`, `view`) is its elements' lines alone. Past `max`, the last line says
+ * how many more there are.
+ */
+export function outlineLines(snap: Snapshot, slice: Slice = {}): string[] {
+  const nodes = listed(snap, slice);
+  const max = slice.max ?? 300;
+  const whole = !slice.under && !slice.roles?.length && !slice.view;
   const lines: string[] = [];
   let section: string | undefined;
-  let shown = 0;
-  const insideInteractive = (n: SNode) => snap.ancestors(n).some((a) => INTERACTIVE.has(a.role));
-  const nodes = opts.reading ? snap.readingOrder(snap.inView(mode)) : snap.inView(mode);
-  for (const n of nodes) {
-    const keep = KEEP_ROLES.has(n.role) || (opts.text !== false && !!ownText(n) && !insideInteractive(n));
-    if (!keep || n.tag === 'html' || n.tag === 'body') continue;
-    if (n.role === 'cell' && !ownText(n)) continue;
-    if (shown >= max) {
-      lines.push(`… ${snap.inView(mode).length - n.order} more nodes (raise --max or query instead)`);
-      break;
-    }
-    if (n.section !== section) {
+  for (const n of nodes.slice(0, max)) {
+    if (whole && n.role !== 'window' && n.section !== section) {
       section = n.section;
       if (section) lines.push(`# ${section}`);
     }
-    let line = `${n.ref} ${n.role === 'generic' ? 'text' : n.role}`;
-    const name = n.role === 'generic' ? ownText(n) : n.name;
-    if (name) line += ` ${JSON.stringify(name.slice(0, 80))}`;
-    if (n.value !== undefined && n.value !== '' && n.value !== name)
-      line += ` =${JSON.stringify(n.value.slice(0, 60))}`;
-    // Closed is said only of what opens in place: the roles of the types that carry `expandable`.
-    const st = n.states.filter((s) => s !== 'collapsed' || rolesOfTypes('expandable').has(n.role));
-    if (st.length) line += ` [${st.join(',')}]`;
-    if (n.label && n.label.score < 1) line += ` (label ${n.label.ref} ${n.label.score})`;
-    if (n.level === 'reachable' && n.reveal) line += ` ~${revealText(n.reveal)}`;
-    if (n.level === 'hidden') line += ' !hidden';
-    if (opts.boxes && n.box) line += ` [${[n.box.x, n.box.y, n.box.w, n.box.h].map(Math.round).join(',')}]`;
-    if (opts.provenance ?? mode === 'full') {
-      if (n.src) line += ` @${n.src}`;
-      // A field another source corrected (an override, OCR, pixels): which source gave it.
-      else if (n.from && Object.keys(n.from).length)
-        line += ` @${Object.entries(n.from)
-          .map(([k, v]) => `${k}=${v}`)
-          .join(',')}`;
-      if (n.suspect?.length) line += ` ?${n.suspect.join(',')}`;
-      if (n.cut) line += ` cut:${n.cut}`;
-    }
-    // The stable name, after everything else so the role stays the second word.
-    if (opts.fp !== false) line += ` fp:${nodeFp(snap, n)}`;
-    lines.push(line);
-    shown++;
+    lines.push(lineOf(snap, n, slice));
   }
-  return lines.join('\n');
+  if (nodes.length > max)
+    lines.push(`… ${nodes.length - max} more lines (raise --max or query instead)`);
+  return lines;
 }
+
+/** The outline as text. */
+export const outline = (snap: Snapshot, slice: Slice = {}): string => outlineLines(snap, slice).join('\n');

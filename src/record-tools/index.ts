@@ -4,4 +4,13 @@ export { ops } from './ops.ts';
 export { listLaunches, listRecords, ptrOf, resultsDir, runOf } from './store.ts';
 export { trialReports } from './trial.ts';
 export { reply } from './logtools.ts';
-export { categoryTokens, descriptionOf, elementOf, entryInCategory, stepIndexes } from './sentence.ts';
+export { type KeptPage, pageAfter, pageBefore, pagesOf, type RunPages } from './pages.ts';
+export { pickBaseline } from './trend.ts';
+export {
+  categoryTokens,
+  descriptionOf,
+  elementOf,
+  entryInCategory,
+  sentenceHashes,
+  stepIndexes,
+} from './sentence.ts';

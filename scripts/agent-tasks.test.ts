@@ -71,10 +71,7 @@ test('the call words in the report leave out the server, the record id and the p
   const sum = tally(named('why'), 'outline', [
     reply(['session', 'start', 'http://127.0.0.1:4455/form.html'], []),
     reply(['records', 'open', 'r64e7'], []),
-    reply(
-      ['snapshot.outline', 'playblocks-results/20261231-235959-ab12/pay-64e7b26f-r0/diagnosis/snapshot.json'],
-      [],
-    ),
+    reply(['snapshot.outline', 'snap:r64e7.failure'], []),
     reply(['shots', 'get', 'img:0123abcd', '--as', 'file'], []),
   ]);
   assert.deepEqual(
@@ -82,7 +79,7 @@ test('the call words in the report leave out the server, the record id and the p
     [
       'session start form.html',
       'records open <run>',
-      'snapshot.outline playblocks-results/<record>/diagnosis/snapshot.json',
+      'snapshot.outline snap:<run>.failure',
       'shots get img:<last> --as file',
     ],
   );
@@ -104,7 +101,6 @@ test('the red-text error is held only when a reply says it', () => {
   const withIt = [...without, reply(['snap'], ['n32 text "Email is invalid"'])];
   assert.equal(tally(t, 'outline', without).score, 'missed');
   assert.equal(tally(t, 'outline', withIt).score, 'held');
-  assert.equal(tally(t, 'lean', withIt).score, 'held');
 });
 
 test('the cookie banner is held when a reply says the button is covered and the end says subscribed', () => {
@@ -126,14 +122,14 @@ test('the cookie banner is held when a reply says the button is covered and the 
 test('order 1042 is held when its row and its status are tied together', () => {
   const t = named('order 1042');
   const oneLine = reply(['find', 'x'], ['n393 row "1042 Customer 42 On hold $82.00" ~scroll page dy=306']);
-  assert.equal(tally(t, 'lean', [oneLine]).score, 'held');
+  assert.equal(tally(t, 'outline', [oneLine]).score, 'held');
   const cells = reply(['snap'], ['n394 cell "1042"', 'n396 cell "Customer 42"', 'n398 cell "On hold"']);
   assert.equal(tally(t, 'outline', [cells]).score, 'held');
   // A status far from the order, or another order's number, is not its row.
   assert.ok(!sameRow(['n1 cell "1042"', 'a', 'b', 'c', 'd', 'n9 cell "On hold"'], '1042', 'On hold'));
   assert.ok(!sameRow(['n1 cell "10421"', 'n2 cell "On hold"'], '1042', 'On hold'));
-  const cut = reply(['snap'], ['n34 cell "1002"', '… 2454 more nodes (raise --max or query instead)']);
-  assert.equal(tally(t, 'lean', [cut]).score, 'missed');
+  const cut = reply(['snap'], ['n34 cell "1002"', '… 2454 more lines (raise --max or query instead)']);
+  assert.equal(tally(t, 'outline', [cut]).score, 'missed');
 });
 
 test('the icon with no name: a control with no name in its draft, never one in the next draft', () => {
@@ -176,22 +172,11 @@ test('the failed run is held when a reply says what the page said', () => {
   );
   assert.equal(tally(t, 'outline', [summary]).score, 'missed');
   const page = reply(['snapshot.outline', 'f'], ['# Checkout\nn24 button "Pay"\nn26 text "Card declined"']);
-  assert.equal(tally(t, 'lean', [summary, page]).score, 'held');
-  // The record opens by the pointer the summary gives, and the outline is of the page it keeps at the failure.
-  const open = t.ways.lean[1].argv as (rs: Reply[]) => string[] | undefined;
-  assert.deepEqual(open([summary]), ['records', 'open', 'r64e7']);
-  const record = reply(
-    ['records', 'open', 'r64e7'],
-    [{ id: '20261231-235959-ab12/pay-for-the-order-64e7b26f-r0' }],
-  );
-  const outline = t.ways.lean[2].argv as (rs: Reply[]) => string[] | undefined;
-  assert.deepEqual(outline([summary, record]), [
-    'snapshot.outline',
-    'playblocks-results/20261231-235959-ab12/pay-for-the-order-64e7b26f-r0/diagnosis/snapshot.json',
-    '--max',
-    '40',
-  ]);
-  assert.equal(outline([summary]), undefined);
+  assert.equal(tally(t, 'outline', [summary, page]).score, 'held');
+  // The page kept at the failure is read by the pointer the summary gives.
+  const outline = t.ways.outline[1].argv as (rs: Reply[]) => string[] | undefined;
+  assert.deepEqual(outline([summary]), ['snapshot.outline', 'snap:r64e7.failure']);
+  assert.equal(outline([]), undefined);
 });
 
 test('every task gives every way a sequence, and every page task starts a session', () => {
@@ -200,6 +185,5 @@ test('every task gives every way a sequence, and every page task starts a sessio
       assert.ok(calls.length > 0, `${t.name}, ${way}`);
       const first = calls[0].argv;
       if (t.on === 'page') assert.deepEqual(Array.isArray(first) && first.slice(0, 2), ['session', 'start']);
-      if (way === 'lean' && t.on === 'page') assert.ok(Array.isArray(first) && first.includes('--lean'));
     }
 });

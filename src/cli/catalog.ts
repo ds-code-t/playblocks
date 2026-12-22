@@ -16,13 +16,21 @@ const withGrammar =
     return load();
   };
 
+/** A saved snapshot may be named by a pointer into a run's record, which the record tools read. */
+const withRecords =
+  (load: Loader): Loader =>
+  async () => {
+    await import('../record-tools/index.ts');
+    return load();
+  };
+
 export const MODULE_LOADERS: Record<string, Loader> = {
   cli: async () => (await import('./ops.ts')).ops,
   config: async () => (await import('../config/index.ts')).ops,
   template: async () => (await import('../template/index.ts')).ops,
   'record-tools': async () => (await import('../record-tools/index.ts')).ops,
   calls: async () => (await import('../calls/index.ts')).ops,
-  snapshot: withGrammar(async () => (await import('../snapshot/index.ts')).ops),
+  snapshot: withGrammar(withRecords(async () => (await import('../snapshot/index.ts')).ops)),
   agent: async () => (await import('../agent/index.ts')).ops,
   mcp: async () => (await import('../mcp/index.ts')).ops,
   dashboard: withGrammar(async () => (await import('../dashboard/index.ts')).ops),

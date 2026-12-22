@@ -1,12 +1,12 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
-import { readFrame } from './frames.ts';
+import { readFrame, sessionSnapshotFile } from './frames.ts';
 import { dirname, join, resolve } from 'node:path';
 import { defineOp, type OpDef, PbError } from '../registry/index.ts';
 import { evidence } from './evidence.ts';
 import { focusOf } from './focus.ts';
 import { identityOf, replay } from './identity.ts';
 import type { SnapshotFile } from './model.ts';
-import { outline } from './outline.ts';
+import { outlineLines, type Slice } from './outline.ts';
 import { query, toMatch } from './query.ts';
 import { snapshotBackend } from './select.ts';
 import {
@@ -18,11 +18,37 @@ import {
   parseQuery,
   select,
 } from '../select/index.ts';
-import { parseBox, Snapshot } from './snapshot.ts';
+import { parseBox, REF_FORM, Snapshot } from './snapshot.ts';
 import { viewerHtml } from './viewer.ts';
 
+/** The file of a snapshot a run's record keeps, by its pointer's key (`r1a2b.failure`): the record tools give it. */
+let runSnapshot: ((key: string, cwd: string) => string | undefined) | undefined;
+export function useRunSnapshots(f: (key: string, cwd: string) => string | undefined): void {
+  runSnapshot = f;
+}
+
+/** An element's ref after a snapshot's pointer (`snap:s1-3/n12`). */
+const REF_AFTER = new RegExp(`/${REF_FORM.source}$`);
+
+/**
+ * The file a snapshot is in: a path as it is, a session's snapshot (`s1-3`, or a focus view of one,
+ * `s1-3.focus-n12`), or a pointer to one: a session's (`snap:s1-3`, `snap:s1-3/n12`) or a run's
+ * (`snap:r1a2b.failure`, as `runs.window` gives it). Undefined: nothing is there.
+ */
+export function snapshotFile(ref: string, cwd: string): string | undefined {
+  const path = resolve(cwd, ref);
+  if (existsSync(path)) return path;
+  const key = ref.replace(/^snap:/, '').replace(REF_AFTER, '').replace(/\.json$/, '');
+  return sessionSnapshotFile(cwd, key) ?? runSnapshot?.(key, cwd);
+}
+
 export function loadSnapshot(file: string, cwd = process.cwd()): Snapshot {
-  const path = resolve(cwd, file);
+  const path = snapshotFile(file, cwd);
+  if (!path)
+    throw new PbError('E_NOT_FOUND', `no snapshot "${file}"`, {
+      possibleCause:
+        "it may be written in another form: a file, a session's snapshot (s1-3, snap:s1-3), or a run's (snap:r1a2b.failure, snap:r1a2b.st4)",
+    });
   let text: string;
   try {
     const bytes = readFileSync(path);
@@ -31,7 +57,7 @@ export function loadSnapshot(file: string, cwd = process.cwd()): Snapshot {
     text = bytes.toString('utf8');
   } catch (e) {
     if (e instanceof PbError) throw e;
-    throw new PbError('E_NOT_FOUND', `no snapshot file ${file}`);
+    throw new PbError('E_NOT_FOUND', `no snapshot file ${file}: ${(e as Error).message}`);
   }
   if (/^\s*</.test(text))
     return new Snapshot({ v: 1, kind: 'browser', viewport: { width: 1280, height: 720 }, html: text });
@@ -48,13 +74,21 @@ const READ = {
   effect: 'read',
 } as const;
 
+/** A snapshot an operation reads: a file or a pointer. */
+const FILE = {
+  type: 'string',
+  required: true,
+  pos: 0,
+  desc: "a snapshot's file or its pointer: a session's (s1-3) or a run's (snap:r1a2b.failure, the page at the failure; snap:r1a2b.st4, after step 4)",
+} as const;
+
 const queryOp = defineOp({
   name: 'snapshot.query',
   group: 'snapshots',
   summary: 'Query a saved snapshot (CSS, XPath, role=, text=, ref, or an element description)',
   tags: READ,
   params: {
-    file: { type: 'string', required: true, pos: 0 },
+    file: FILE,
     q: { type: 'string', required: true, pos: 1 },
     level: { type: 'string', enum: ['visible', 'reachable', 'hidden'] },
   },
@@ -70,7 +104,7 @@ const selectOp = defineOp({
     'Run a query (AND, OR, NOT, >>, colours, named selectors) on a saved snapshot, with an explanation',
   tags: READ,
   params: {
-    file: { type: 'string', required: true, pos: 0 },
+    file: FILE,
     q: { type: 'string', required: true, pos: 1 },
     explain: { type: 'boolean' },
     screenshot: {
@@ -80,10 +114,11 @@ const selectOp = defineOp({
   },
   run(i: { file: string; q: string; explain?: boolean; screenshot?: string }, ctx) {
     const snap = loadSnapshot(i.file, ctx.cwd);
+    const path = snapshotFile(i.file, ctx.cwd)!;
     const png = [
       i.screenshot,
-      snap.file.screenshot && join(dirname(resolve(ctx.cwd, i.file)), snap.file.screenshot),
-      pictureBeside(resolve(ctx.cwd, i.file)),
+      snap.file.screenshot && join(dirname(path), snap.file.screenshot),
+      pictureBeside(path),
     ].find((f) => f && existsSync(resolve(ctx.cwd, f)));
     const screenshot = png ? decodePng(readFileSync(resolve(ctx.cwd, png))) : undefined;
     const r = select(snapshotBackend(snap, { mode: ctx.mode, screenshot, cwd: ctx.cwd }), i.q);
@@ -114,24 +149,54 @@ const selectFormat = defineOp({
   },
 });
 
+/** What an operation that prints an outline takes to cut it: the slice, in the words of its parameters. */
+export const SLICE_PARAMS = {
+  max: { type: 'number', desc: 'maximum outline lines' },
+  under: {
+    type: 'string',
+    desc: 'only the part of the page under this ref, fp:<fingerprint> or thing, such as the "Orders" Table (that element and what it holds)',
+  },
+  roles: { type: 'strings', desc: 'only lines of these roles, e.g. button,link,textbox' },
+  fp: {
+    type: 'string',
+    enum: ['all', 'none'],
+    desc: 'all (default) or none, which leaves the fp: fingerprints off the lines (about a third smaller); act and find still take fp:',
+  },
+} as const;
+export interface SliceInput {
+  max?: number;
+  under?: string;
+  roles?: string[];
+  fp?: 'all' | 'none';
+}
+/** The slice an operation's parameters ask for. */
+export const sliceOf = (i: SliceInput, mode: 'human' | 'full'): Slice => ({
+  mode,
+  ...(i.max !== undefined ? { max: i.max } : {}),
+  ...(i.under ? { under: i.under } : {}),
+  ...(i.roles?.length ? { roles: i.roles } : {}),
+  ...(i.fp === 'none' ? { fp: false } : {}),
+});
+
 const outlineOp = defineOp({
   name: 'snapshot.outline',
   group: 'snapshots',
-  summary: 'Compact outline of a saved snapshot',
+  summary:
+    "Compact outline of a saved snapshot: a file, or a pointer (a session's s1-3, the page a run kept at its failure, snap:r1a2b.failure)",
+  example: 'npx playblocks snapshot.outline snap:r1a2b.failure --roles button,textbox',
   tags: READ,
   params: {
-    file: { type: 'string', required: true, pos: 0 },
-    max: { type: 'number' },
+    file: FILE,
+    ...SLICE_PARAMS,
     boxes: { type: 'boolean', desc: 'end each line with its box [x,y,w,h], to pair with a screenshot' },
     reading: {
       type: 'boolean',
       desc: 'lines in reading order (rows, left to right) instead of document order',
     },
   },
-  run(i: { file: string; max?: number; boxes?: boolean; reading?: boolean }, ctx) {
-    return outline(loadSnapshot(i.file, ctx.cwd), {
-      mode: ctx.mode,
-      max: i.max,
+  run(i: SliceInput & { file: string; boxes?: boolean; reading?: boolean }, ctx) {
+    return outlineLines(loadSnapshot(i.file, ctx.cwd), {
+      ...sliceOf(i, ctx.mode),
       boxes: i.boxes,
       reading: i.reading,
     });
@@ -144,7 +209,7 @@ const atOp = defineOp({
   summary: 'What is at a point of a saved snapshot: the nodes there, top-most first',
   tags: READ,
   params: {
-    file: { type: 'string', required: true, pos: 0 },
+    file: FILE,
     x: { type: 'number', required: true, pos: 1 },
     y: { type: 'number', required: true, pos: 2 },
     count: { type: 'number', desc: 'at most this many (default all)' },
@@ -164,7 +229,7 @@ const nodeOp = defineOp({
   summary: 'Details of one node: role, name, level, reveal, label, identity',
   tags: READ,
   params: {
-    file: { type: 'string', required: true, pos: 0 },
+    file: FILE,
     ref: { type: 'string', required: true, pos: 1 },
   },
   run(i: { file: string; ref: string }, ctx) {
@@ -200,7 +265,7 @@ const evidenceOp = defineOp({
     "One node's evidence: every source's claim, the facts behind its level, and what could not be checked",
   tags: { ...READ, view: ['full'] },
   params: {
-    file: { type: 'string', required: true, pos: 0 },
+    file: FILE,
     ref: { type: 'string', required: true, pos: 1 },
   },
   run(i: { file: string; ref: string }, ctx) {
@@ -215,12 +280,12 @@ const viewerOp = defineOp({
     'Write the viewer for a stored snapshot: its picture with every element drawn over it as a box to click (a still page; it never touches the app or page)',
   tags: { ...READ, effect: 'write' },
   params: {
-    file: { type: 'string', required: true, pos: 0 },
+    file: FILE,
     out: { type: 'string', desc: 'where to write it (default: next to the snapshot, viewer.html)' },
   },
   run(i: { file: string; out?: string }, ctx) {
     const snap = loadSnapshot(i.file, ctx.cwd);
-    const out = resolve(ctx.cwd, i.out ?? join(dirname(i.file), 'viewer.html'));
+    const out = resolve(ctx.cwd, i.out ?? join(dirname(snapshotFile(i.file, ctx.cwd)!), 'viewer.html'));
     writeFileSync(out, viewerHtml(snap.file));
     return { file: out, picture: !!snap.file.screenshot };
   },
@@ -233,7 +298,7 @@ export const focusOp = defineOp({
     "The focus mode: a mini composite of one element (a ref) or region (x,y,w,h) of a saved snapshot, linked to it: its box within the parent, the parent's refs, order and boxes kept, so what is found in it maps straight back. Saved beside the parent as <file>.focus-<ref>.json; replies with its outline",
   tags: { ...READ, effect: 'write' },
   params: {
-    file: { type: 'string', required: true, pos: 0 },
+    file: FILE,
     ref: { type: 'string', pos: 1, desc: 'the element to focus on' },
     box: { type: 'string', desc: 'a region instead: x,y,w,h in the parent snapshot' },
     margin: { type: 'number', desc: 'widen the region by this many pixels on every side' },
@@ -248,14 +313,18 @@ export const focusOp = defineOp({
         possibleCause: 'the region may be written in another form (x,y,w,h, as numbers)',
       });
     const f = focusOf(parent, { ref: i.ref, box, margin: i.margin, parentFile: i.file });
+    // A pointer (`snap:s1-3`) names no folder to write beside: its key, here.
+    const beside = existsSync(resolve(ctx.cwd, i.file))
+      ? i.file
+      : i.file.replace(/^snap:/, '').replace(/[^\w.-]+/g, '_');
     const out =
       i.out ??
-      `${i.file.replace(/\.(snapshot\.)?json$/i, '')}.focus-${(i.ref ?? i.box ?? 'region').replace(/[^\w.-]+/g, '_')}.json`;
+      `${beside.replace(/\.(snapshot\.)?json$/i, '')}.focus-${(i.ref ?? i.box ?? 'region').replace(/[^\w.-]+/g, '_')}.json`;
     writeFileSync(resolve(ctx.cwd, out), JSON.stringify(f));
     return {
       file: out,
       focus: f.focus,
-      outline: outline(new Snapshot(f), { mode: ctx.mode, max: i.max }).split('\n'),
+      outline: outlineLines(new Snapshot(f), { mode: ctx.mode, max: i.max }),
     };
   },
 });

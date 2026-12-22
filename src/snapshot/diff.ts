@@ -1,12 +1,20 @@
-// What changed between two snapshots, as outline lines. The changes are the frames' own (`changes.ts`):
-// an element added, changed, moved under another element or gone, by its ref, which a capture from
-// outside makes from the live element. An element is listed only when its own record changed or its
-// line came into the outline or left it, so a scroll or a row added above lists the few elements that
-// moved, not every line whose box moved with them.
+// What changed between two snapshots of one page, as outline lines. The changes are the frames' own
+// (`changes.ts`): an element added, changed, moved under another element or gone, by its ref, which
+// a capture from outside makes from the live element. An element is listed when its own record
+// changed, when its line says something else now (a button whose words are in a part of it), or when
+// its line came into the outline or left it; so a scroll or a row added above lists the few elements
+// that moved, not every line whose box moved with them.
+import { PbError } from '../registry/index.ts';
 import { changedRefs } from './changes.ts';
-import { REF_FORM, type Snapshot } from './snapshot.ts';
+import type { SNode } from './model.ts';
+import { lineOf, listed, saidOfNode, type Slice } from './outline.ts';
+import type { Snapshot } from './snapshot.ts';
 
-const REF = new RegExp(`^${REF_FORM.source}$`);
+/** One element that differs: `was` is the element as it was, in the earlier snapshot. */
+export type Change =
+  | { kind: 'added'; n: SNode }
+  | { kind: 'changed' | 'moved'; n: SNode; was: SNode }
+  | { kind: 'gone'; was: SNode };
 
 interface OutlineChanges {
   added: string[];
@@ -19,66 +27,65 @@ interface OutlineChanges {
   truncated: number;
 }
 
-/** An outline's lines by the ref they start with. */
-function byRef(lines: string[]): Map<string, string> {
-  const out = new Map<string, string>();
-  for (const l of lines) {
-    const ref = l.split(' ')[0] ?? '';
-    if (REF.test(ref)) out.set(ref, l);
+/** The elements a slice lists, by ref; a part the earlier page did not have holds none. */
+function byRef(snap: Snapshot, slice: Slice, earlier: boolean): Map<string, SNode> {
+  let nodes: SNode[] = [];
+  try {
+    nodes = listed(snap, slice);
+  } catch (e) {
+    if (!earlier || !(e instanceof PbError) || e.code !== 'E_NOT_FOUND') throw e;
   }
+  return new Map(nodes.map((n) => [n.ref, n]));
+}
+
+/** The elements of a slice that differ from `earlier` to `later`, in the later one's order, then those gone. */
+export function changesBetween(earlier: Snapshot, later: Snapshot, slice: Slice = {}): Change[] {
+  const a = byRef(earlier, slice, true);
+  const b = byRef(later, slice, false);
+  const bare = { ...slice, fp: false };
+  const differs = (was: SNode, n: SNode) => lineOf(earlier, was, bare) !== lineOf(later, n, bare);
+  const c = changedRefs(earlier.file, later.file);
+  const moved = new Set(c?.moved);
+  const changed = c && new Set(c.changed);
+  const out: Change[] = [];
+  for (const [ref, n] of b) {
+    const was = a.get(ref);
+    if (!was) out.push({ kind: 'added', n });
+    else if (moved.has(ref)) out.push({ kind: 'moved', n, was });
+    // Markup that cannot be taken apart is compared line by line.
+    else if (changed && !changed.has(ref) ? saidOfNode(was) !== saidOfNode(n) : differs(was, n))
+      out.push({ kind: 'changed', n, was });
+  }
+  for (const [ref, was] of a) if (!b.has(ref)) out.push({ kind: 'gone', was });
   return out;
 }
 
 /**
- * What changed from `earlier` to `later`, as lines of their outlines (`lines` writes a snapshot's
- * outline lines). `max` caps the lines listed (default 50; a negative one lists them all).
+ * What changed from `earlier` to `later`, as the lines a slice of their outlines gives those
+ * elements. `max` caps the lines listed (default 50; a negative one lists them all).
  */
 export function snapshotChanges(
   earlier: Snapshot,
   later: Snapshot,
-  lines: (sn: Snapshot) => string[],
+  slice: Slice = {},
   max = 50,
 ): OutlineChanges {
-  const a = byRef(lines(earlier));
-  const bLines = lines(later);
-  const b = byRef(bLines);
-  // Markup that cannot be taken apart is compared line by line, by ref.
-  const c = changedRefs(earlier.file, later.file) ?? {
-    added: [...b.keys()].filter((r) => !a.has(r)),
-    changed: [...b.keys()].filter((r) => a.has(r) && a.get(r) !== b.get(r)),
-    gone: [...a.keys()].filter((r) => !b.has(r)),
-    moved: [],
+  const all = changesBetween(earlier, later, slice);
+  const cap = max < 0 ? all.length : max;
+  const refs = (kind: Change['kind']) =>
+    all.filter((c) => c.kind === kind).map((c) => (c.kind === 'gone' ? c.was : c.n).ref);
+  const was = (n: SNode) => lineOf(earlier, n, { ...slice, fp: false });
+  return {
+    added: refs('added'),
+    changed: refs('changed'),
+    removed: refs('gone'),
+    moved: refs('moved'),
+    lines: all.slice(0, cap).map((c) => {
+      if (c.kind === 'gone') return `- ${lineOf(earlier, c.was, slice)}`;
+      const line = lineOf(later, c.n, slice);
+      if (c.kind === 'added') return `+ ${line}`;
+      return c.kind === 'moved' ? `> ${line} (moved; was: ${was(c.was)})` : `~ ${line} (was: ${was(c.was)})`;
+    }),
+    truncated: Math.max(0, all.length - cap),
   };
-  const added = new Set(c.added);
-  const changed = new Set(c.changed);
-  const moved = new Set(c.moved);
-  const out = {
-    added: [] as string[],
-    changed: [] as string[],
-    removed: [] as string[],
-    moved: [] as string[],
-  };
-  const listed: string[] = [];
-  for (const line of bLines) {
-    const ref = line.split(' ')[0] ?? '';
-    if (!b.has(ref)) continue;
-    const was = a.get(ref);
-    if (added.has(ref) || was === undefined) {
-      out.added.push(ref);
-      listed.push(`+ ${line}`);
-    } else if (moved.has(ref)) {
-      out.moved.push(ref);
-      listed.push(`> ${line} (moved; was: ${was})`);
-    } else if (changed.has(ref) && was !== line) {
-      out.changed.push(ref);
-      listed.push(`~ ${line} (was: ${was})`);
-    }
-  }
-  for (const [ref, line] of a)
-    if (!b.has(ref)) {
-      out.removed.push(ref);
-      listed.push(`- ${line}`);
-    }
-  const cap = max < 0 ? listed.length : max;
-  return { ...out, lines: listed.slice(0, cap), truncated: Math.max(0, listed.length - cap) };
 }
