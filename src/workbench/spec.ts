@@ -390,6 +390,13 @@ function unquote(lit: string): string {
   return lit.slice(1, -1).replace(/\\(.)/g, (_m, c: string) => ({ n: '\n', t: '\t', r: '\r' })[c] ?? c);
 }
 
+/**
+ * A line as a literal: in backticks when a quote mark stands in it (`the "Email" Textbox's label`) and
+ * nothing in it needs an escape there, else in single quotes.
+ */
+export const quoteLine = (s: string): string =>
+  s.includes("'") && !/[`\\\n]|\$\{/.test(s) ? `\`${s}\`` : quote(s);
+
 export function quote(s: string): string {
   return `'${s.replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/\n/g, '\\n')}'`;
 }
@@ -1499,7 +1506,7 @@ function emitBlock(b: Block, depth: number): string {
         if (JSON.stringify(b.table ?? null) !== JSON.stringify(tableIn(b.opts) ?? null))
           opts = withProp(opts, 'table', b.table?.rows.length ? tableCode(b.table) : undefined);
         if (!!b.skip !== skipIn(b.opts)) opts = withProp(opts, 'skip', b.skip ? 'true' : undefined);
-        const head = `${nl}${b.saveAs ? `const ${b.saveAs} = ` : ''}await pb(${quote(line)}${opts ? `, ${opts}` : ''}`;
+        const head = `${nl}${b.saveAs ? `const ${b.saveAs} = ` : ''}await pb(${quoteLine(line)}${opts ? `, ${opts}` : ''}`;
         // Steps nested under it run after the sentence, inside its step.
         if (b.body?.length)
           return `${head}, async (${b.params ?? ''}) => {${emitBody(b.body, depth + 1)}${own && b.tail !== undefined ? b.tail : `\n${ind}`}});`;

@@ -43,6 +43,13 @@ const TYPES = [
   '      click: |-',
   '        hover over it',
   '        click it',
+  '    members:',
+  '      status: css=.status',
+  '      owner:',
+  '        read: attribute:data-owner',
+  '        kind: email',
+  '        cause: nobody took it yet',
+  '    value: attribute:data-value',
   '    lookTokens:',
   '      - deal',
   '    note: made by hand',
@@ -91,6 +98,9 @@ test('an element type opens with a block per part; saved untouched, its file is 
     'in',
     'near',
     'verb',
+    'member',
+    'member',
+    'value',
     'lookToken',
   ]);
   // A query part is query blocks: all of css .promo and NOT css .hidden.
@@ -106,6 +116,27 @@ test('an element type opens with a block per part; saved untouched, its file is 
     await defWs(page),
   );
   assert.deepEqual(find, ['q_and', 'css', 'q_not']);
+  // A member says its name, how it is read as query blocks, and the kind of value it is.
+  const members = await page.evaluate(
+    (id) =>
+      (window as any).Blockly.Workspace.getById(id)
+        .getAllBlocks(true)
+        .filter((b: any) => b.type === 'pd_member')
+        .map((b: any) => {
+          const q = b.getInputTargetBlock('Q');
+          return [
+            b.getFieldValue('K'),
+            q.getFieldValue('KIND'),
+            q.getFieldValue('TEXT'),
+            b.getFieldValue('M_kind'),
+          ];
+        }),
+    await defWs(page),
+  );
+  assert.deepEqual(members, [
+    ['status', 'css', '.status', ''],
+    ['owner', 'desc', 'attribute:data-owner', 'email'],
+  ]);
   await page.click('#def-save');
   await saved(page);
   assert.equal(readFileSync(file, 'utf8'), TYPES);
@@ -261,9 +292,21 @@ test('a value type opens as blocks: a built-in one read only with its code parts
     const [first, ...rest] = ws.getAllBlocks(false).filter((b: any) => b.type === 'pv_writing');
     first.setFieldValue('\\d{4}-\\d{2}-\\d{2}', 'V');
     for (const b of rest) b.dispose(true);
+    // A named group of its writing is a member of its own.
+    first.setFieldValue('(?<yr>\\d{4})-\\d{2}-\\d{2}', 'V');
+    (window as any).pbDefEditor.addPart(root);
+  });
+  await page.click('.dv-menu [role=menuitem]:text-is("a member: a part of the value, by name")');
+  await page.evaluate(() => {
+    const ws = (window as any).pbSelection.editors.get('definition').ws;
+    const m = ws.getAllBlocks(false).find((b: any) => b.type === 'pv_member');
+    m.setFieldValue('yr', 'K');
+    m.setFieldValue('integer', 'M_kind');
   });
   await page.click('#def-save');
   await saved(page);
   const yaml = readFileSync(join(dir, 'valuetypes.selectors.yaml'), 'utf8');
-  assert.match(yaml, /due-date:\n\s+writings:\n\s+- \\d\{4\}-\\d\{2\}-\\d\{2\}\n\s+of: date/);
+  assert.match(yaml, /due-date:\n\s+writings:\n\s+- \(\?<yr>\\d\{4\}\)-\\d\{2\}-\\d\{2\}\n/);
+  assert.match(yaml, /\n\s+of: date\n/);
+  assert.match(yaml, /\n\s+members:\n\s+yr: integer\n/);
 });

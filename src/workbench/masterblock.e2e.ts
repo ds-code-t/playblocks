@@ -76,7 +76,7 @@ test('master block, hints, quantities, past checks and the run list', async (t) 
   await page.waitForFunction(() => /Saved/.test(document.querySelector('#status')!.textContent ?? ''));
   assert.match(
     readFileSync(join(dir, 'p.spec.ts'), 'utf8'),
-    /ensure the Rows count in the "Orders" Table is at least 1'\);\n\s+await pb\('for every Row/,
+    /ensure the Rows' count in the "Orders" Table is at least 1`\);\n\s+await pb\('for every Row/,
   );
 
   // The plural and the past check open as lines of phrase blocks: the type as written in the query.

@@ -113,6 +113,7 @@ test('new blocks are written in the predictable shape', () => {
             else: [{ kind: 'code', code: 'b();' }],
           },
           { kind: 'step', sentence: 'save the "Total" Text as "total"', saveAs: 'total' },
+          { kind: 'step', sentence: `ensure the "Name" Textbox's label is "Name"` },
         ],
       },
     ],
@@ -134,6 +135,7 @@ test('it\\'s new', async ({ page }) => {
     b();
   }
   const total = await pb('save the "Total" Text as "total"');
+  await pb(\`ensure the "Name" Textbox's label is "Name"\`);
 });
 `,
   );

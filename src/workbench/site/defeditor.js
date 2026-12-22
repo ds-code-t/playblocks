@@ -76,6 +76,9 @@
       if (typeof v === 'string' && v.trim()) out.add(v);
       if (p.kind === 'map-query')
         for (const q of Object.values(getPath(def, p.key) ?? {})) if (typeof q === 'string') out.add(q);
+      if (p.kind === 'map-member')
+        for (const m of Object.values(getPath(def, p.key) ?? {}))
+          if (memberOf(p, m).read) out.add(memberOf(p, m).read);
     }
     for (const v of variantList(def.variants)) queriesIn(v, out);
     for (const v of variantList(def.parked)) queriesIn(v, out);
@@ -131,7 +134,10 @@
     }
   }
   /** The kinds of part that take several entries, each under a key of its own. */
-  const KEYED = new Set(['map-query', 'map-choice', 'map-number', 'map-text', 'verb']);
+  const KEYED = new Set(['map-query', 'map-choice', 'map-number', 'map-text', 'map-member', 'verb']);
+  /** A member as its parts: one written as a text alone says its first (how it is read, or the kind of value it is). */
+  const memberOf = (p, m) =>
+    typeof m === 'string' ? { [window.pbBlocks.memberPartsOf(p)[0].key]: m } : (m ?? {});
   /** One part block, filled from its stored value (or empty, to fill in, when added). */
   function newPart(p, { value, k, fresh } = {}) {
     const b = ws.newBlock(p.block);
@@ -150,6 +156,17 @@
     if (p.kind === 'query' || p.kind === 'map-query') {
       if (typeof value === 'string' && value.trim()) putQuery(b, value, p.key === 'states');
       else if (fresh) starterQuery(b);
+    }
+    if (p.kind === 'map-member') {
+      const m = memberOf(p, value);
+      const drawn = window.pbBlocks.memberPartsOf(p).map((x) => x.key);
+      const kept = Object.fromEntries(Object.entries(m).filter(([key]) => !drawn.includes(key)));
+      for (const { key } of window.pbBlocks.memberPartsOf(p))
+        if (key !== 'read') b.setFieldValue(String(m[key] ?? ''), `M_${key}`);
+        else if (m.read) putQuery(b, m.read);
+        else if (fresh) starterQuery(b);
+      // What a file says of it that has no field stays as it is.
+      if (Object.keys(kept).length) b.data = JSON.stringify({ ...JSON.parse(b.data ?? '{}'), kept });
     }
     if (p.kind === 'verb') wayLines(b, fresh ? 'click it' : value);
     return b;
@@ -258,6 +275,22 @@
         case 'map-text': {
           const k = String(b.getFieldValue('K') ?? '').trim();
           if (k) setIn(out, key, k, b.getFieldValue('V'));
+          break;
+        }
+        case 'map-member': {
+          const k = String(b.getFieldValue('K') ?? '').trim();
+          const m = {};
+          for (const part of window.pbBlocks.memberPartsOf(p)) {
+            const said =
+              part.key === 'read' ? readQuery(b) : String(b.getFieldValue(`M_${part.key}`) ?? '').trim();
+            if (said) m[part.key] = said;
+          }
+          Object.assign(m, b.data ? JSON.parse(b.data).kept : undefined);
+          const said = Object.keys(m);
+          const first = window.pbBlocks.memberPartsOf(p)[0].key;
+          const asMap = typeof (getPath(base ?? {}, key)?.[k] ?? '') === 'object';
+          // Its first part alone is written as a text, as a file may say it.
+          if (k && said.length) setIn(out, key, k, !asMap && said.join() === first ? m[first] : m);
           break;
         }
         case 'verb': {

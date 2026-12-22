@@ -30,7 +30,7 @@ test('t', async () => {
     await pb('click the last "View" Button in the "Orders" Table');
   });
   await pb('ensure the "Name" Textbox is visible');
-  await pb('ensure the "Name" Textbox "value" attribute is "Ada"');
+  await pb(\`ensure the "Name" Textbox's "value" attribute is "Ada"\`);
 });
 `;
 
@@ -68,7 +68,7 @@ test('lines of phrase blocks: fold and open in place, the joint, the C and its e
     'if the "Extra" Text is visible then:',
     'click the last "View" Button in the "Orders" Table',
     'ensure the "Name" Textbox is visible',
-    'ensure the "Name" Textbox "value" attribute is "Ada"',
+    `ensure the "Name" Textbox's "value" attribute is "Ada"`,
   ]);
   // The if line is a C with the step nested in it and a "+ else" at its foot.
   const ifLine = `ws.getAllBlocks(true).find((b) => b.type === 'pb_line' && /^if/.test(b.sentence_()))`;
@@ -127,8 +127,12 @@ test('lines of phrase blocks: fold and open in place, the joint, the C and its e
   ] as string[];
   assert.deepEqual([...partWords.field].sort(), [...filters].sort());
   // What the grammar reads at this place comes first, the rest under "not here".
-  assert.deepEqual([...partWords.menu].sort(), filters.map((w) => `${w} …`).sort());
+  // A thing is found by its members too (`whose label is …`): each a type has, served by the program.
+  const whose = (schema.whose as string[]).map((m) => `whose ${m} is …`);
+  assert.deepEqual([...partWords.menu].sort(), [...filters.map((w) => `${w} …`), ...whose].sort());
   assert.deepEqual(partWords.menu.slice(0, 3), ['containing …', 'overlapping …', 'with …']);
+  for (const m of ['label', 'name', 'error', 'options']) assert.ok(schema.whose.includes(m), m);
+  assert.ok(!schema.whose.includes('attribute'), 'a member with a name in front is no offer');
   for (const w of ['with', 'containing', 'in', 'near']) assert.ok(filters.includes(w), w);
   assert.ok(!filters.includes('without'));
 
@@ -172,7 +176,7 @@ test('lines of phrase blocks: fold and open in place, the joint, the C and its e
   assert.match(text, /await pb\('ensure the "Name" Textbox is hidden'\);/);
   assert.match(text, /await pb\('else:'/);
   assert.match(text, /await pb\('click the last "View" Button in the "Orders" Table'\);/);
-  assert.match(text, /await pb\('ensure the "Name" Textbox "value" attribute is "Ada"'\);/);
+  assert.match(text, /await pb\(`ensure the "Name" Textbox's "value" attribute is "Ada"`\);/);
   assert.deepEqual(errors, []);
 });
 

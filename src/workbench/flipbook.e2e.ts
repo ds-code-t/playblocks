@@ -102,7 +102,7 @@ test('the pages a run met, an element of one as a step, and a run beside another
   await said(page, /Added: ensure the "Pay for your order" Heading is visible/);
   await copy.locator('h1').click({ button: 'right' });
   await page.click('#flip-checkpage');
-  await said(page, /Added: ensure the ".*" Frozen Page likeness is at least 70/);
+  await said(page, /Added: ensure the ".*" Frozen Page's likeness is at least 70/);
   // One of several: narrowed by its row, or by where it stands.
   await copy.locator('tr:nth-child(3) button').click();
   await said(page, /Added: click the "Edit" Button in the "1042" Row/);
@@ -117,10 +117,10 @@ test('the pages a run met, an element of one as a step, and a run beside another
   await page.waitForFunction(
     () =>
       document.querySelector('#flip-options-preview')!.textContent ===
-      'ensure the "Color" Dropdown options equal "Red" and "Blue"',
+      `ensure the "Color" Dropdown's options equal "Red" and "Blue"`,
   );
   await page.click('#flip-options-ok');
-  await said(page, /Added: ensure the "Color" Dropdown options equal/);
+  await said(page, /Added: ensure the "Color" Dropdown's options equal/);
 
   // Inside a context the rest of the page is dimmed, a pick outside it is refused, and one inside is
   // said relative to it.
@@ -170,7 +170,7 @@ test('a failed Frozen Page check shows the saved page beside the one the run saw
 
 test('receipt', async ({ page }) => {
   await page.setContent('${text}');
-  await pb('ensure the "Receipt" Frozen Page likeness is at least 90');
+  await pb('ensure the "Receipt" Frozen Page\\'s likeness is at least 90');
 });
 `;
   const dir = freshProject(t, {

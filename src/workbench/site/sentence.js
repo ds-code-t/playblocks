@@ -1514,6 +1514,7 @@ window.pbSentence = (() => {
       if (h.type === undefined) out.push(['a type (Button)', rebuild({ ...h, type: 'Button' })]);
     }
     for (const w of filterWords()) out.push([`${w.trim()} …`, `${now}${w}the "…" Text`]);
+    for (const m of schema().whose ?? []) out.push([`whose ${m} is …`, `${now} whose ${m} is "…"`]);
     return out;
   }
   const headLen = (q) => {

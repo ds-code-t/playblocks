@@ -869,6 +869,10 @@ window.pbBlocks = (() => {
    */
   let TYPE_PARTS = [];
   let VALUE_PARTS = [];
+  /** What a member is made of (MEMBER_PARTS in src/lexicon/members.ts), and those a type's or a value type's has. */
+  let MEMBER_PARTS = [];
+  const memberPartsOf = (p) =>
+    MEMBER_PARTS.filter((m) => !m.kept && (!m.of || (m.of === 'thing') !== (p.on === 'value')));
   /** Keys a definition keeps that no part draws: bookkeeping, shown in the editor's header (TYPE_META). */
   let DEF_META = [];
   /**
@@ -986,6 +990,18 @@ window.pbBlocks = (() => {
           row.appendField(new B.FieldTextInput('click'), 'K').appendField('it:');
           break;
       }
+      // A member: its name, then a field for each thing said of it (how it is read, as query blocks).
+      if (p.kind === 'map-member') {
+        row.appendField(new B.FieldTextInput('status'), 'K');
+        for (const m of memberPartsOf(p)) {
+          const at =
+            m.key === 'read'
+              ? this.appendValueInput('Q').setCheck('Q')
+              : this.appendDummyInput(`ROW_${m.key}`);
+          at.appendField(new B.FieldLabel(m.label));
+          if (m.key !== 'read') at.appendField(new B.FieldTextInput(''), `M_${m.key}`);
+        }
+      }
       if (p.kind === 'query' || p.kind === 'map-query')
         this.appendValueInput('Q')
           .setCheck('Q')
@@ -1014,11 +1030,13 @@ window.pbBlocks = (() => {
   function registerParts(sc) {
     TYPE_PARTS = (sc.typeParts ?? []).map((p) => ({ ...p, block: `pd_${p.id}` }));
     VALUE_PARTS = (sc.valueParts ?? []).map((p) => ({ ...p, block: `pv_${p.id}` }));
+    MEMBER_PARTS = sc.memberParts ?? [];
     DEF_META = sc.typeMeta ?? [];
     for (const p of [...TYPE_PARTS, ...VALUE_PARTS]) B.Blocks[p.block] = partBlock(p);
     Object.assign(window.pbBlocks, {
       TYPE_PARTS,
       VALUE_PARTS,
+      memberPartsOf,
       DEF_META,
       VALUE_CODE_PARTS: sc.valueCodeParts ?? {},
     });

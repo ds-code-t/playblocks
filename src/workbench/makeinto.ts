@@ -13,6 +13,7 @@ import type { Reading } from '../backbone/index.ts';
 import { parseSentence, rewrite } from '../steps/index.ts';
 import { relativePosix } from '../paths/index.ts';
 import { hasReference } from '../template/index.ts';
+import { quote, quoteLine } from './spec.ts';
 
 /** A fixed value a step types, picks or checks: the input it could become. */
 export interface StepValue {
@@ -103,7 +104,6 @@ function withInputs(sentences: string[], inputs: StepValue[]): string[] {
   });
 }
 
-const q = (s: string) => `'${s.replace(/\\/g, '\\\\').replace(/'/g, "\\'")}'`;
 const slug = (s: string) =>
   s
     .toLowerCase()
@@ -128,16 +128,16 @@ export function makeFlow(
     });
   const names = inputs.map((i) => i.name);
   const body = withInputs(sentences, inputs)
-    .map((s) => `    await pb(${q(s)});`)
+    .map((s) => `    await pb(${quoteLine(s)});`)
     .join('\n');
-  const defaults = inputs.map((i) => `${i.name}: ${q(i.value)}`).join(', ');
+  const defaults = inputs.map((i) => `${i.name}: ${quote(i.value)}`).join(', ');
   const text = [
     `// Made from steps in the Workbench (${new Date().toISOString().slice(0, 10)}). Each value typed is an input,`,
     '// with the value used as its default.',
     "import { flow, pb } from 'playblocks';",
     '',
     `export const ${nameFrom(name, 'madeFlow')} = flow(`,
-    `  ${q(name)},`,
+    `  ${quote(name)},`,
     `  async (${names.length ? `{ ${names.join(', ')} }` : ''}) => {`,
     ...(names.length ? [`    void [${names.join(', ')}];`] : []),
     body,
@@ -173,10 +173,10 @@ export function makeTest(
       '// The values typed are a table: add rows to run it once per row.',
       "import { eachRow, pb, table } from 'playblocks';",
       '',
-      `eachRow(table([${head}, ${row}]), ${q(`${name} ({{${inputs[0].name}}})`)}, async () => {`,
+      `eachRow(table([${head}, ${row}]), ${quote(`${name} ({{${inputs[0].name}}})`)}, async () => {`,
     );
-  } else lines.push("import { pb, test } from 'playblocks';", '', `test(${q(name)}, async () => {`);
-  lines.push(...steps.map((s) => `  await pb(${q(s)});`), '});', '');
+  } else lines.push("import { pb, test } from 'playblocks';", '', `test(${quote(name)}, async () => {`);
+  lines.push(...steps.map((s) => `  await pb(${quoteLine(s)});`), '});', '');
   writeFileSync(file, lines.join('\n'));
   return { file: relativePosix(cwd, file) };
 }
