@@ -3,7 +3,7 @@
 status: active
 purpose: Take step 5al of docs/plan.md, urgent: secrets the page showed before a step marked them, to completion
 started: 2026-12-22T17:44:37Z
-last seen: 2026-12-22T18:11:04Z
+last seen: 2026-12-22T18:26:13Z
 inbox mark: 2026-12-22T17:49:38Z
 
 ## Log
@@ -11,3 +11,4 @@ inbox mark: 2026-12-22T17:49:38Z
 - 2026-12-22T17:44:40Z claimed step-5al
 - 2026-12-22T17:53:58Z changed what step-5al touches
 - 2026-12-22T18:11:04Z a picture or page kept before a line marked its secret is masked at the test's end: works for the main case; now frames, fields, failures, dense, then passwords written in a line
+- 2026-12-22T18:26:13Z late secrets: pages, pictures, reports, failures and dense are clean; running the checks, then passwords written in a line
