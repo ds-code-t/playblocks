@@ -1,9 +1,9 @@
 # Chat "build-3o-1221"
 
-status: active
+status: ended
 purpose: Take step 3o of docs/plan.md: secrets still in clear, each with a test that plants one and finds it in no file of the run, to completion
 started: 2026-12-22T01:11:14Z
-last seen: 2026-12-22T03:14:59Z
+last seen: 2026-12-22T03:15:03Z
 inbox mark: 2026-12-22T03:11:11Z
 
 ## Log
@@ -18,3 +18,4 @@ inbox mark: 2026-12-22T03:11:11Z
 - 2026-12-22T02:34:16Z claimed step-3o-timing
 - 2026-12-22T02:45:08Z latesecret.e2e.ts asked for one and two letters where the rule starts at three: the test follows the rule now, 16 of 16; its check runs next
 - 2026-12-22T03:14:56Z released step-3o-timing: On main (ef2fe96a): a picture taken while a secret is typed is covered; the late-answer test asks for what the rule promises
+- 2026-12-22T03:15:03Z ended: Step 3o on main: 99efc7f6, 330cf48d, ef2fe96a. No secret, whole or begun, in the text or the pictures a run keeps
