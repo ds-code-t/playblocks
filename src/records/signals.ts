@@ -21,13 +21,13 @@ export interface SignalDef {
   /** For sorting and colour only; a signal never fails a test. */
   level?: 'info' | 'warn' | 'error';
   on: {
-    /** On-screen text: "double quotes keep case", 'single quotes ignore case', plain words ignore case, /regex/. */
+    /** On-screen text, by a signal's own marks: "with its capitals", 'in any case', plain words in any case, /regex/. */
     text?: string[];
     /** A picture: a built-in name (red-cross, warning-triangle, broken-image) or a file, with a likeness. */
     image?: { builtin?: string; file?: string; likeness?: number };
     /** A blank screen: one colour over this share of the picture (not the first step). A page with a heading and a button is over 0.99 white. */
     blank?: number;
-    /** Log matches: source, level, status (">=500"), text (quote styles or /regex/). */
+    /** Log matches: source, level, status (">=500"), text (the same marks). */
     log?: { source?: string; level?: string; status?: string; text?: string; kind?: string };
     /**
      * PlayBlocks' own cost: its work in one phrase past so many ms, or past the step's budget
@@ -193,8 +193,8 @@ export function effectiveSignals(...maps: (SignalMap | undefined)[]): Record<str
 }
 
 /**
- * Text matching with the step quoting rules: "double quotes keep case", 'single quotes ignore
- * case', /regex/flags, and plain words (any case, word match).
+ * A signal's own marks for a text, which are not a step's: "with its capitals", 'in any case',
+ * /regex/flags, and plain words in any case; each anywhere in the text.
  */
 export function textMatcher(pattern: string): (s: string) => string | undefined {
   const p = pattern.trim();

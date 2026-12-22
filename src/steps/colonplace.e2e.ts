@@ -150,6 +150,35 @@ test('a step that goes on from there stays where it went', async ({ page, contex
   expect(await first()).toBe('Kim');
 });
 
+test('each pass of a loop looks in its own row, wherever the pass before went', async ({ page, context }) => {
+  await open(page, context);
+  for (const [to, there] of [['"Tabby" Tab', 'Tia'], ['"Alice" Browser', 'Kim'], ['"Orders" App', 'Bread']]) {
+    for (const every of ['for every Row', 'in every Row']) {
+      const seen: string[] = [];
+      await pb(\`\${every}:\`, async () => {
+        seen.push(await first());
+        await pb(\`switch to the \${to}\`);
+        seen.push(await first());
+      });
+      // The last pass's steps went on from there, so the test is there.
+      seen.push(await first());
+      expect(seen).toEqual(['Ada', there, 'Bo', there, 'Cy', there, there]);
+      await pb('switch to the 1st Browser, then switch to the 1st Tab');
+    }
+    expect(await gives(\`for every Row, save the 1st Cell as "v", then switch to the \${to}\`)).toBe('Cy');
+    await pb('switch to the 1st Browser, then switch to the 1st Tab');
+  }
+  // A loop in an app goes back into it.
+  await pb('switch to the "Orders" App');
+  const seen: string[] = [];
+  await pb('for every Row:', async () => {
+    seen.push(await first());
+    await pb('switch to the "Alice" Browser');
+  });
+  expect(seen).toEqual(['Bread', 'Milk', 'Eggs']);
+  expect(await first()).toBe('Kim');
+});
+
 test('an else answers its if, whatever stood in between', async ({ page }) => {
   await page.goto(url('Main'));
   expect(await gives('if "1" is "2", in the 3rd Row, save the 1st Cell as "v", else save the 1st Cell as "v"')).toBe('Ada');
@@ -176,5 +205,5 @@ test('a line runs where it leads, and the test is back after it', async (t) => {
   // The app is a recorded window (a tree of UI Automation), so this runs on every machine.
   const window = join(REPO, 'src', 'driver-windows', 'fixtures', 'orders.uia.json');
   const s = await runTests(dir, {}, { ...process.env, PLAYBLOCKS_UIA_FIXTURE: window });
-  assert.deepEqual([s.passed, s.failed, s.flaky], [6, 0, 0], JSON.stringify(s.failures, null, 1));
+  assert.deepEqual([s.passed, s.failed, s.flaky], [7, 0, 0], JSON.stringify(s.failures, null, 1));
 });

@@ -764,8 +764,11 @@ async function forEachItem(
   const shown =
     o.shown ?? (typeof what === 'string' ? what : Array.isArray(what) ? 'the list' : 'what it names');
   if (o.need === 'every' && !items.length) noneForEvery(shown);
+  const from = ctx && at && focusNow(ctx);
   for (let k = 0; k < items.length; k++) {
     const item = items[k];
+    // A pass looks in its own element, wherever a step of the pass before went and stayed.
+    if (from && k) await returnTo(ctx, from);
     startPass(item, k + 1, !!o.context && !at);
     if (o.context && at) {
       const here = await at(k);
@@ -3090,6 +3093,13 @@ async function comeBack(ctx: RunCtx, at: Focus, was: Focus): Promise<void> {
   if (back.browser === browser && back.tab === tab) {
     if (app && !back.app && allApps(ctx.ti).apps.includes(app)) switchApp(ctx.ti, app);
   } else if (back.browser && back.browser === ctx.session) moveTo(ctx, back.tab!);
+}
+
+/** Back to where the steps were, wherever they are now. */
+async function returnTo(ctx: RunCtx, was: Focus): Promise<void> {
+  const now = focusNow(ctx);
+  if (now.app !== was.app) unfocusApps(ctx.ti);
+  await comeBack(ctx, now, was);
 }
 
 /** `in the "Orders" Tab, …`: a tab of the browser, as the place the rest of the line runs in. */
