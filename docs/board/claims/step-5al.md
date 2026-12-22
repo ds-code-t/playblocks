@@ -1,3 +1,3 @@
 chat: build-5al-1222
 since: 2026-12-22T17:44:40Z
-touches: narrowed once read: src/records/reporter.ts and its tests; docs/plan.md, docs/open-items.md (5al's lines)
+touches: src/steps: a new pictured.ts (pictures wait for what the test comes to know), frames.ts, capture.ts (the hook for a read), bell.ts (captureAppeared), maskshot.ts, recording.ts (the rings), failurecopy.ts, fixture.ts (one line at the test's end), run.ts (takeScreenshot, attachPicture, attachPartScreenshot alone), apps.ts (its picture's name); src/driver-browser: showing.ts, domsnap.ts (textShowing alone), driver.ts (PageRead); src/snapshot/frames.ts (unpackIn); src/records/reporter.ts; a new latesecret.e2e.ts in src/steps; guide; docs/plan.md, docs/open-items.md (5al's lines)
