@@ -3,7 +3,7 @@
 status: active
 purpose: Take step 5d of docs/plan.md: what 5b found (built-in profiles that switch on by what the page shows read the frame and are asked in every run; a name given to an element reads the frame), to completion
 started: 2026-12-22T06:47:47Z
-last seen: 2026-12-22T07:18:22Z
+last seen: 2026-12-22T07:41:20Z
 inbox mark: 2026-12-22T07:36:15Z
 
 ## Log
@@ -11,3 +11,4 @@ inbox mark: 2026-12-22T07:36:15Z
 - 2026-12-22T06:48:02Z claimed step-5d
 - 2026-12-22T06:56:15Z changed what step-5d touches
 - 2026-12-22T07:02:21Z Built-in profiles are read off the frame (src/snapshot/platforms.ts) and add to a type, never replace it; the Main Area is looked up by the finder on both sides; names read the frame; tests next
+- 2026-12-22T07:41:20Z 5d is rebased on 3t-2, its browser tests and check pass; it waits for its place (after 3w: the gap after 6d-1a and 6d-2)
