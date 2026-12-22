@@ -3,7 +3,7 @@
 status: active
 purpose: Take step 3q of docs/plan.md: lines the evaluator reads with a desktop app in focus look at the app, to completion
 started: 2026-12-22T01:37:05Z
-last seen: 2026-12-22T04:04:43Z
+last seen: 2026-12-22T04:04:45Z
 inbox mark: 2026-12-22T04:03:25Z
 
 ## Log
@@ -14,3 +14,4 @@ inbox mark: 2026-12-22T04:03:25Z
 - 2026-12-22T02:29:15Z 3q: steps' browser tests pass (bigpage is 3e's); writing the last tests and docs
 - 2026-12-22T02:51:12Z 3q: built and tested; the last targeted tests run, then the push
 - 2026-12-22T03:18:38Z 3q: ready on this chat's clone, waits for 6a.1 to land (it asked for no pushes to src/steps)
+- 2026-12-22T04:04:45Z released step-3q: one line gives one answer on a page, in a desktop app and on a live session (2181cbd0)
