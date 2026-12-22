@@ -33,7 +33,7 @@ import { withThresholds } from './capture.ts';
 import { aboutPresence } from './checks.ts';
 import { type DriverHost, type DriverState, finder } from './finder.ts';
 import { listOf, said, type StepAction, type Target } from './grammar.ts';
-import { HeldNode } from './held.ts';
+import { HeldNode, heldThing, heldTogether } from './held.ts';
 import { passable } from './loop.ts';
 import { phraseOnDriver } from './ondriver.ts';
 
@@ -123,6 +123,8 @@ function hangsOnWords(a: StepAction, { category }: Description): boolean {
 interface AskedOf {
   page: Page;
   place: DriverState;
+  /** What `it` is, for a claim that says so of what it asks. */
+  it: readonly HeldNode[];
   run: Pick<NonNullable<Parameters<typeof phraseOnDriver>[2]>, 'kit' | 'mode' | 'scope'>;
   /** A text with its references filled. */
   text(t: string): string;
@@ -156,6 +158,7 @@ export async function heldSince(a: StepAction, since: number, p: AskedOf): Promi
   const target = a.target && !('it' in a.target) && !listOf(a.target) ? (a.target as Description) : undefined;
   const things = [
     ...(target ? placedIn(target) : []),
+    ...p.it.map((x) => heldThing(x)),
     ...[...(p.place.with ?? []), ...(p.place.apart ?? [])].flatMap((c) => placedIn(c.target)),
     ...thingsOf(p.place.scope).flatMap((d) => (d ? placedIn(d) : [])),
   ];
@@ -244,7 +247,7 @@ async function holdsOn(
     snap: async () => snap,
     input: () => Promise.reject(new PbError('E_STATE', 'nothing is done on a page as it stood')),
   };
-  const state: DriverState = { ...p.place, prev: undefined };
+  const state: DriverState = { ...p.place, prev: p.it.length ? heldTogether(p.it) : undefined };
   try {
     await phraseOnDriver(host, a, { ...p.run, timeout: 0, state });
     return true;

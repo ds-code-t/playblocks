@@ -145,6 +145,24 @@ const OF: Case[] = [
   [['ensure exactly 2 of the Rows containing "Shut" are visible'], ''],
 ];
 
+/** The page as it stood is asked the same; only a test's page keeps how it was. */
+const PAST: Case[] = [
+  [['ensure the 2nd Row is visible, then ensure it containing "Bo" was visible'], ''],
+  [['ensure the 2nd Row is visible, then ensure it containing "Ada" was visible'], /Ada/],
+  [['ensure the 2nd Row is visible, then ensure it containing "Ada" was not visible'], ''],
+  [
+    [
+      'ensure (the 2nd Row) containing "Bo" was visible, then ensure (the 2nd Row) containing "Ada" was not visible',
+    ],
+    '',
+  ],
+  [['ensure (the 2nd Row) containing "Ada" was visible'], /Ada/],
+  [['ensure all of the Rows containing "Open" were visible'], ''],
+  [[`${PICKS}, then ensure them in the 2nd Row were visible`], ''],
+  [[`${PICKS}, then ensure none of them in the 2nd Row were visible`], /2nd Row/],
+];
+const NO_PAST = /looks back in a browser's timeline/;
+
 for (const how of ['page', 'session'] as const)
   test(`what is said after it, a group and of narrows them (${how})`, async (t) => {
     const ch = detectBrowsers()[0];
@@ -173,7 +191,8 @@ for (const how of ['page', 'session'] as const)
         return { got: then?.() };
       });
     };
-    for (const [lines, want, before = ''] of [...IT, ...GROUP, ...OF]) {
+    const past = how === 'page' ? PAST : PAST.map(([lines]): Case => [lines, NO_PAST, '']);
+    for (const [lines, want, before = ''] of [...IT, ...GROUP, ...OF, ...past]) {
       const { failed } = await on(lines);
       const pressed = ((await page.evaluate('log')) as string[]).join(', ');
       const said = lines.at(-1);

@@ -200,6 +200,9 @@ export const heldQuery = (held: HeldNode): Node => heldNode(held, false);
 export const heldGroup = (h: DriverHost, snap: Snapshot, nodes: SNode[]): Node =>
   heldNode(new HeldGroup(nodes.map((n) => new HeldNode(h, snap, n))), true);
 
+/** Several elements held already, as one query for them together. */
+export const heldTogether = (all: readonly HeldNode[]): Node => heldNode(new HeldGroup(all), true);
+
 /** The element a query holds, when it is of one held and nothing more. */
 export function heldBy(q: Query | undefined): HeldNode | undefined {
   const held =

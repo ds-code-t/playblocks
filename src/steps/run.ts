@@ -249,7 +249,7 @@ import { local as localPath } from '../paths/index.ts';
 import { contextsOf } from './contexts.ts';
 import { lexFound, lexMembers, lexPhrase, type LexPlace, type PageNode, stepEvaluator } from './lexrun.ts';
 import { type ListPlace, overList, waitedFor, waitShown } from './lists.ts';
-import { actedOnWords, keepNamed, nameFound, namesPlace, toName } from './nameas.ts';
+import { actedOnWords, keepNamed, nameFound, namesPlace, toldByIt, toName } from './nameas.ts';
 import {
   atKept,
   type FindingNamed,
@@ -2689,6 +2689,9 @@ async function runTensedCheck(a: StepAction, ctx: RunCtx): Promise<void> {
   const page = ctx.page;
   if (!page) throw new PbError('E_STATE', 'there is no browser to look back in');
   const t = await pastThing(a, ctx);
+  const it = a.lex?.check && toldByIt(a.lex.check) ? await Promise.all((await itNow(ctx)).map(nodeNow)) : [];
+  if (it.some((n) => !n))
+    throw new PbError('E_STATE', `${said(a)}: a past check looks back at what is there, and \`it\` is gone`);
   const since = a.within !== undefined ? Date.now() - a.within : lastBlockStart(ctx.ti);
   const { some, none } = atSomeMoment({ ...a, target: t });
   const asked: StepAction = {
@@ -2705,11 +2708,12 @@ async function runTensedCheck(a: StepAction, ctx: RunCtx): Promise<void> {
     (await heldSince(asked, since, {
       page,
       place: ctx.at,
+      it: it.map((n) => heldAt(n!)),
       run: { kit: testKit(ctx), mode: ctx.mode, scope: ctx.caller },
       text,
       none,
       async nameOf(held) {
-        const { host } = await finderFor(ctx, t!);
+        const { host } = await finderFor(ctx, t ?? heldThing(held));
         const now = await held.now(host);
         // A frame of another process has numbers of its own.
         const id = now && /^n\d+$/.test(now.node.ref) ? backendOf(now.node.ref) : undefined;

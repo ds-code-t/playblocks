@@ -6,7 +6,7 @@
 import { type Reading, type ReadingNode, writeNode } from '../backbone/index.ts';
 import { data } from '../data/index.ts';
 import type { Description } from '../element-types/index.ts';
-import { DataNode, type Evaluator, type Operand, type Thing } from '../lexicon/index.ts';
+import { type Check, DataNode, type Evaluator, type Operand, type Thing } from '../lexicon/index.ts';
 import { PbError } from '../registry/index.ts';
 import type { SNode, Snapshot } from '../snapshot/index.ts';
 import { namedThing, setOf } from './bind.ts';
@@ -112,7 +112,7 @@ export async function toName<H>(a: StepAction, p: NamePlace<H>): Promise<ToName<
 }
 
 /** Whether a thing is told by what `it` is as the line runs: said later, the same words name another. */
-export const toldByIt = (q: Operand): boolean => /"kind":"it"/.test(JSON.stringify(q));
+export const toldByIt = (q: Operand | Check): boolean => /"kind":"it"/.test(JSON.stringify(q));
 
 /** The words a named element is found again by: those of the line, or its own name where they say `it`. */
 const wordsOf = (a: StepAction, q: Operand, at: PageNode): string =>

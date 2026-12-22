@@ -83,13 +83,16 @@ function heldWord(word: string): string {
   return verb ? (wordFormsOf(compiled).get(word)?.many ?? word) : `be ${word}`;
 }
 
+/** The refusal of a check of the past where nothing keeps how it was: a page of a test is asked as it stood (`tense.ts`). */
+export const noPast = (a: StepAction): PbError =>
+  new PbError('E_UNSUPPORTED', `"${stepSaid(a)}" looks back in a browser's timeline`);
+
 async function claim(a: StepAction, k: DoKit): Promise<void> {
   const not = !!a.not;
   const v = a.value !== undefined ? k.text(a.value) : undefined;
   if (a.chain) return chain(a, k);
   if (asksStep(a.target)) return ofStep(a, a.target, k);
-  // On a page it is asked of how the page stood (`tense.ts`); nothing keeps how an app's window did.
-  if (a.tense) throw new PbError('E_UNSUPPORTED', `"${stepSaid(a)}" looks back in a browser's timeline`);
+  if (a.tense) throw noPast(a);
   switch (a.expect) {
     case 'compare':
       return compare(a, k);

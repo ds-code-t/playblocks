@@ -47,7 +47,7 @@ import {
 import { forUse, hasReference, isReference, lazyValue, resolve, truthy } from '../template/index.ts';
 import { profilesInForce } from './core.ts';
 import { describeThing } from './bind.ts';
-import { missing } from './checks.ts';
+import { missing, noPast } from './checks.ts';
 import { type DoKit, doerOf } from './doers.ts';
 import type { DriverHost, Finder } from './finder.ts';
 import { said, type StepAction } from './grammar.ts';
@@ -523,6 +523,7 @@ export async function lexFound(
  * a get or a return reads its value; an action finds its members and runs on each, as `it`.
  */
 export async function lexPhrase(a: StepAction, p: LexPlace): Promise<unknown> {
+  if (a.tense) throw noPast(a);
   const lx = a.lex!;
   const end = Date.now() + p.kit.timeout;
   if (lx.check) {
