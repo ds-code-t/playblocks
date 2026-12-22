@@ -212,9 +212,7 @@ const exactOp = defineOp({
             });
           region = parts as Box;
         }
-        const hits = t
-          ? matchesInImage(p, t, [region], i.min)
-          : signsIn(p, tm[1], [region], i.min);
+        const hits = t ? matchesInImage(p, t, [region], i.min) : signsIn(p, tm[1], [region], i.min);
         return reply(
           hits.length
             ? hits.map((h) => `found at img:${s.img}@${h.box.join(',')} (${Math.round(h.score * 100)}%)`)

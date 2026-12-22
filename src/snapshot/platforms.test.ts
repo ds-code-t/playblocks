@@ -45,7 +45,8 @@ test("a platform's markup is a type of element on a page that shows its markers,
   assert.deepEqual(ids(mui, 'Row'), ['r1', 'r2']);
   assert.deepEqual(ids(mui, 'Cell'), ['c1', 'c2']);
   assert.deepEqual(ids(mui, 'Table'), ['t']);
-  const own = frame(`<label><span class="MuiSwitch-root"><input class="MuiSwitch-input" type="checkbox" id="dark"></span> Dark</label>
+  const own =
+    frame(`<label><span class="MuiSwitch-root"><input class="MuiSwitch-input" type="checkbox" id="dark"></span> Dark</label>
     <label><span class="MuiCheckbox-root"><input type="checkbox" id="agree"></span> Agree</label>`);
   assert.deepEqual(ids(own, 'Switch'), ['dark'], 'a person sees a switch');
   assert.deepEqual(ids(own, 'Checkbox'), ['dark', 'agree']);

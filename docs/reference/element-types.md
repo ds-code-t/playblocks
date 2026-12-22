@@ -138,7 +138,7 @@ An element type: a kind of thing on the screen, found in a context.
 | `Submit Button` | The button that sends a form. | `click the Submit Button` | src/element-types/catalog.ts |
 | `Success Banner` | A message across the page that says something worked. | `ensure the Success Banner contains "Saved"` | src/element-types/catalog.ts |
 | `Success Icon` | An icon that shows success, such as a green tick. | `ensure the Success Icon is displayed` | src/element-types/catalog.ts |
-| `Switch` | An on-off switch, checked when on. | `click the "Notifications" Switch` | src/element-types/catalog.ts |
+| `Switch` | An on-off switch, checked when on. | `click the "Notifications" Switch` | src/element-types/catalog.ts, profile mui (built in) |
 | `Tab` | One of a row of tabs; choosing it shows its panel. | `click the "Billing" Tab` | src/element-types/catalog.ts |
 | `Table` | Rows and columns of cells. | `ensure the "Orders" Table contains "Shipped"` | src/element-types/catalog.ts, profile mui (built in), profile sap (built in), profile oracle-jet (built in), profile kendo (built in) |
 | `Tabpanel` | The panel a tab shows. | `ensure the "Billing" Tabpanel contains "Invoices"` | src/element-types/catalog.ts |

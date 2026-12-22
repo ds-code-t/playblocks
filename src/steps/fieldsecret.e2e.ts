@@ -149,6 +149,12 @@ const REWRITTEN: Record<string, { secret: string; page: string; left: RegExp; wa
     page: field('onchange', FOURS),
     left: /FR76 ?FINC|H006 0030/gi,
   },
+  // No letter of it but the last four: the field alone says that this is the secret.
+  'cut short': {
+    secret: 'heron-weir-4417',
+    page: field('onblur', "this.value = 'xx-' + this.value.slice(-4)"),
+    left: /xx-4417/g,
+  },
   'a while later': {
     secret: 'osprey-lane-77',
     page: `<label>Key <input oninput="clearTimeout(window.later); later = setTimeout(() => { this.value = this.value.toUpperCase(); ${ECHO}this.value; console.log('key ' + this.value); document.title = this.value }, 900)"></label><p id="echo">nothing</p><button>Pay</button>`,
@@ -217,7 +223,7 @@ test('a secret a page writes another way in its field is that secret, there and 
   const secrets = Object.fromEntries(
     keyed.map(([, { secret }, key]) => [`PLAYBLOCKS_SECRET_${key}`, secret]),
   );
-  await assert.rejects(runTests(dir, {}, { ...process.env, ...secrets }), /4 failed, 5 passed/);
+  await assert.rejects(runTests(dir, {}, { ...process.env, ...secrets }), /4 failed, 6 passed/);
   const files = filesLeft(dir).filter(written);
   for (const [name, { left }] of Object.entries(REWRITTEN)) assert.deepEqual(standsIn(files, left), [], name);
   // What the page showed is there, masked.
@@ -424,10 +430,11 @@ test("a secret inside a sentence stands in no page of a failure, no step's title
     'playwright.config.ts': REPORTS,
     't.spec.ts': `import { pb, step, test } from 'playblocks';
 const says = ${JSON.stringify(says)};
-test('said', async ({ page }) => {
+// One the reporter's own process knows too, and one that only the test knows.
+for (const own of [false, true]) test('said ' + own, async ({ page }) => {
   await page.setContent('<label>Code <input oninput="for (const p of document.querySelectorAll(\\'p\\')) p.textContent = p.id.replace(/X/g, value)"></label>' + says.map((s) => '<p id="Your code is ' + s + '">-</p>').join(''));
-  await pb('enter "{{secret:CODE}}" into the "Code" Textbox');
-  const code = process.env.PLAYBLOCKS_SECRET_CODE;
+  const code = own ? ['Qz4', 'xyz', 'mW'].join('-') : process.env.PLAYBLOCKS_SECRET_CODE;
+  await pb('enter "{{' + (own ? "$mask('" + code + "')" : 'secret:CODE') + '}}" into the "Code" Textbox');
   await step('sent ' + code + '.', async () => {});
   await test.step('sent ' + code + '!', async () => {});
   await pb('click the "Gone" Button', { timeout: 300 });
@@ -436,12 +443,14 @@ test('said', async ({ page }) => {
   });
   await assert.rejects(
     runTests(dir, {}, { ...process.env, PLAYBLOCKS_SECRET_CODE: 'Kv7-abc-qZ' }),
-    /1 failed/,
+    /2 failed/,
   );
   const files = filesLeft(dir).filter(written);
-  assert.deepEqual(standsIn(files, /Kv7-abc/g), []);
-  const page = files.find(([p]) => /^test-results.*error-context\.md$/.test(p))![1];
-  for (const s of says) assert.ok(page.includes(`Your code is ${s.replaceAll('X', '******')}`), s);
+  assert.deepEqual(standsIn(files, /Kv7-abc|Qz4-xyz/g), []);
+  const pages = files.filter(([p]) => /^test-results.*error-context\.md$/.test(p));
+  assert.equal(pages.length, 2);
+  for (const [, page] of pages)
+    for (const s of says) assert.ok(page.includes(`Your code is ${s.replaceAll('X', '******')}`), s);
 });
 
 test('a secret of a few digits takes nothing from what PlayBlocks names things by', async (t) => {

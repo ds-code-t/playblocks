@@ -80,7 +80,9 @@ test('pay for the order', async ({ page }) => {
   assert.ok((await cli('open', `${base}/drafts.html`)).ok);
   const drafts = (await cli('glance')).items?.map(String) ?? [];
   assert.match(drafts[0]!, /^page: Drafts \(new page, from "Checkout"\)$/);
-  const bin = drafts.find((l) => /clickable "Quarterly report" \(no name; guessed from the text beside it\)$/.test(l));
+  const bin = drafts.find((l) =>
+    /clickable "Quarterly report" \(no name; guessed from the text beside it\)$/.test(l),
+  );
   assert.ok(bin, drafts.join('\n'));
   const gone = lines(await cli('act', 'click', bin.split(' ')[0]!));
   assert.ok(

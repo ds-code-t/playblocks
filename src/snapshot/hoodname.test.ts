@@ -75,7 +75,8 @@ test('a label that says whose it is names no field beside that one', () => {
 });
 
 test('a name too long for its line ends with …, and a refusal by it gives the whole one', () => {
-  const long = 'Trains in the north stand still for a third day as the snow keeps falling, and roads are closed';
+  const long =
+    'Trains in the north stand still for a third day as the snow keeps falling, and roads are closed';
   const s = page(`<a data-pb-id="n1" href="#" data-pb-shown="${long}" data-pb-box="0,0,600,20">${long}</a>
     <a data-pb-id="n2" href="#" data-pb-shown="Trains…" data-pb-box="0,30,80,20">Trains…</a>`);
   const [line, short] = lines(s);
