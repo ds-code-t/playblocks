@@ -135,9 +135,13 @@ async function run(a: StepAction, k: DoKit): Promise<unknown> {
   // is the one test of the project with that title.
   if (a.runs === 'test') {
     if (set !== undefined)
-      throw new PbError('E_INPUT', `run test "${key}" using the "${set}" Profile: a set of defaults belongs to a flow`, {
-        possibleCause: `this may be because \`using the … Profile\` names a flow's set of defaults; a test takes a map of named values (run test "${key}" passing {{buyer}})`,
-      });
+      throw new PbError(
+        'E_INPUT',
+        `run test "${key}" using the "${set}" Profile: a set of defaults belongs to a flow`,
+        {
+          possibleCause: `this may be because \`using the … Profile\` names a flow's set of defaults; a test takes a map of named values (run test "${key}" passing {{buyer}})`,
+        },
+      );
     const t = isPathRef(key) ? await pathTarget(key) : testNamed(key);
     if (t.kind !== 'test') throw notA('test', key, t.kind);
     return now(a, key, async () => (await runTestByPath(t.file, t.title, map ?? {})).saved);

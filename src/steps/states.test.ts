@@ -13,7 +13,6 @@ import {
   registerCategory,
   STATE_TABLE,
   stateRow,
-  stateShows,
   unregisterCategory,
 } from '../element-types/index.ts';
 import { query, Snapshot, stateOk, stateWay } from '../snapshot/index.ts';
