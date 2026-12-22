@@ -376,6 +376,43 @@ test('a plain value typed into a password field by a step or by an agent itself 
   }
 });
 
+test('passwords typed one after the other into one field leave no part of one cut in two by the next', async (t) => {
+  const page = `<!doctype html><title>Sign in</title><label>Password <input type="password" oninput="said.textContent = 'You typed ' + this.value + ' now'"></label><p id="said">-</p>`;
+  const server = createServer((_, res) => res.writeHead(200, { 'content-type': 'text/html' }).end(page));
+  await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
+  t.after(() => server.close());
+  const cwd = tempDir(t, 'pb-three-');
+  writeFileSync(join(cwd, 'package.json'), '{}');
+  const sessions = new SessionManager(cwd);
+  t.after(() => sessions.stopAll());
+  const registry = new Registry().add(...ops);
+  const ask = async (op: string, input: Record<string, unknown>) => {
+    const env = await invoke(registry, op, input, { cwd, services: { sessions, registry } });
+    assert.ok(env.ok, `${op}: ${JSON.stringify(env.err)}`);
+    return JSON.stringify(env);
+  };
+  await ask('session.start', { url: `http://127.0.0.1:${(server.address() as AddressInfo).port}/` });
+  const typed = ['kestrelmoonA', 'ploverreedB', 'ospreylaneS', 'heronweirQ'];
+  for (const text of typed) {
+    // A press on the field puts the caret in the middle of what stands there.
+    await ask('act', { action: 'type', target: 'the "Password" Textbox', text });
+    assert.match(await ask('snap', {}), /You typed (\*{6})+ now/, text);
+  }
+  const field = await sessions.get().page!.locator('input').inputValue();
+  assert.ok(
+    typed.some((text) => !field.includes(text)),
+    'one was typed into another',
+  );
+  // The page's own source goes on with a quote.
+  assert.deepEqual(
+    filesLeft(cwd)
+      .filter(([, text]) => /You typed \**[a-z]/i.test(text))
+      .map(([file]) => file),
+    [],
+  );
+  await sessions.stopAll();
+});
+
 const around = (text: string, what: string): string => {
   const at = text.indexOf(what);
   return text.slice(Math.max(0, at - 160), at + 60);

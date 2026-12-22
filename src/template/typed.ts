@@ -103,11 +103,23 @@ function saidAs(text: string, value: string, cut: boolean): string | undefined {
  * and a part cannot be told. Fewer than three letters tell nothing.
  */
 function held(text: string, all: boolean, secrets: Masked[], owner?: object): void {
+  if (cutByAnother(text)) maskAs(secrets[0].value, text, owner);
   const parts = secrets.map((m) => (holdsValue(text, m) ? m.value : saidAs(text, m.value, all)));
   secrets.forEach(({ value }, i) => {
     const as = all && parts.includes(undefined) ? text.trim() : parts[i];
     if (as && as.length >= 3) maskAs(value, as, owner);
   });
+}
+
+/**
+ * Whether one typed secret stands in a text cut in two by others that were typed into its middle (a press
+ * on a field puts the caret there): with those that stand there whole taken out, it is whole too.
+ */
+function cutByAnother(text: string): boolean {
+  const known = [...typedSecrets.keys()];
+  const whole = known.filter((value) => text.includes(value));
+  const rest = whole.reduce((left, value) => left.split(value).join(''), text);
+  return known.some((value) => !whole.includes(value) && rest.includes(value));
 }
 
 /** The secrets the running test typed into a page so far (outside a test: this process), each once. */
