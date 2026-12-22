@@ -100,6 +100,7 @@ export {
 } from './query.ts';
 export { INTERACTIVE, tickedPartly, UNNAMED_BUTTON } from './roles.ts';
 export { labelTied, opensOf } from './belongs.ts';
+export { type NumberPart, partKinds } from './drawndate.ts';
 export { goesOn } from './drawnlist.ts';
 export { byIdFrom } from './ids.ts';
 export { nearestFirst, placedBy } from './places.ts';

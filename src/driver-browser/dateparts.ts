@@ -1,9 +1,11 @@
-// A date, a month, a week or a time typed into a field the browser draws in parts (`<input
-// type="date">` and its kin): each part holds a number of its own, and a click lands on one of them.
-// Which parts there are and in what order is the browser's language, not the page's, so they are
-// read from outside, as Chrome draws them; each is then typed in turn, as a person types it.
+// A date, a month, a week or a time typed into a field drawn in parts, by the browser (`<input
+// type="date">` and its kin) or by the page (a group of parts, as Material UI and React Aria draw it):
+// each part holds a number of its own, and a click lands on one of them. Which parts there are and in
+// what order is a language's, so they are read from outside, as they are drawn; each is then typed in
+// turn, as a person types it.
 import type { CDPSession, ElementHandle, Locator, Page } from '@playwright/test';
 import { PbError } from '../registry/index.ts';
+import { type NumberPart, partKinds } from '../snapshot/index.ts';
 
 /** An element as DevTools knows it: the session of its process, and its id there. */
 export interface OutsideNode {
@@ -27,14 +29,12 @@ export const inParts = (type: string | null): type is string => !!type && Object
 const VALUE =
   /^(?:(?<year>\d{4,6})-(?:W(?<week>\d\d)|(?<month>\d\d)(?:-(?<day>\d\d))?))?(?:(?:^|T)(?<hour>\d\d):(?<minute>\d\d)(?::(?<second>\d\d)(?:\.(?<millisecond>\d{1,3}))?)?)?$/;
 
-interface Part {
+interface Part extends NumberPart {
   /** What it holds: `year`, `month`, `ampm` … */
   kind: string;
   id: number;
-  min: number;
-  max: number;
-  /** Its number now; none while it is empty. */
-  now?: number;
+  /** One the page draws, which takes no key now. */
+  off?: true;
 }
 
 interface CdpNode {
@@ -44,8 +44,8 @@ interface CdpNode {
   shadowRoots?: CdpNode[];
 }
 
-/** The parts a field shows now, in their order. */
-async function partsOf({ cdp, backendNodeId }: OutsideNode): Promise<Part[]> {
+/** The parts a field shows now, in their order; for one the page draws (`drawn`), none where they make no one date. */
+async function partsOf({ cdp, backendNodeId }: OutsideNode, drawn: boolean): Promise<Part[]> {
   const { node } = (await cdp.send('DOM.describeNode', { backendNodeId, depth: -1, pierce: true })) as {
     node: CdpNode;
   };
@@ -55,8 +55,12 @@ async function partsOf({ cdp, backendNodeId }: OutsideNode): Promise<Part[]> {
       const i = (n.attributes ?? []).findIndex((x, k) => k % 2 === 0 && x === name);
       return i < 0 ? undefined : n.attributes![i + 1];
     };
-    const kind = /^-webkit-datetime-edit-(\w+)-field$/.exec(at('pseudo') ?? '')?.[1];
+    const kind = drawn
+      ? at('role') === 'spinbutton' && 'part'
+      : /^-webkit-datetime-edit-(\w+)-field$/.exec(at('pseudo') ?? '')?.[1];
     const now = at('aria-valuenow');
+    const off =
+      [at('aria-disabled'), at('aria-readonly')].includes('true') || at('contenteditable') === 'false';
     if (kind)
       parts.push({
         kind,
@@ -64,21 +68,25 @@ async function partsOf({ cdp, backendNodeId }: OutsideNode): Promise<Part[]> {
         min: Number(at('aria-valuemin')),
         max: Number(at('aria-valuemax')),
         ...(now ? { now: Number(now) } : {}),
+        ...(drawn && off ? { off } : {}),
       });
     for (const c of [...(n.shadowRoots ?? []), ...(n.children ?? [])]) walk(c);
   };
   walk(node);
-  return parts;
+  if (!drawn) return parts;
+  const kinds = partKinds(parts);
+  if (!kinds || new Set(kinds).size < kinds.length) return [];
+  return parts.map((p, i) => ({ ...p, kind: kinds[i]! }));
 }
-
-/** The half of the day an hour is in, as its part counts them: 1 before noon, 2 after. */
-const halfOf = (held: Record<string, string | undefined>): number => (Number(held.hour) >= 12 ? 2 : 1);
 
 /** The number a part holds once the value is typed. */
 function numberFor(part: Part, held: Record<string, string | undefined>, half: boolean): number {
-  if (part.kind === 'ampm') return halfOf(held);
+  // The half of the day is counted from its least: before noon, then after.
+  if (part.kind === 'ampm') return Number(held.hour) >= 12 ? part.max : part.min;
   if (part.kind === 'millisecond') return Number((held.millisecond ?? '').padEnd(3, '0'));
   const n = Number(held[part.kind] ?? 0);
+  // One that shows two digits of the year.
+  if (part.kind === 'year' && part.max === 99) return n % 100;
   if (part.kind !== 'hour') return n;
   if (half) return part.max > 11 ? n % 12 || 12 : n % 12;
   return part.max > 23 ? n || 24 : n;
@@ -91,18 +99,26 @@ const LOOKS = 25;
 /** How long a field that never holds still is looked at (ms). */
 const RESTLESS = 5 * SETTLES;
 
+/** Press a part of a field the page draws, as a person does to type in it. */
+async function pressPart(at: Locator | ElementHandle, i: number, timeout?: number): Promise<void> {
+  const parts = '[role="spinbutton"]';
+  if ('locator' in at) return at.locator(parts).nth(i).click({ timeout });
+  await (await (at as ElementHandle).$$(parts))[i]?.click({ timeout });
+}
+
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /**
  * Type a value into a field made of parts, or empty it (`''`): the field is clicked, then each part
- * is typed where the keys are, moved to with Tab. `value` is written as the field holds it. What the
+ * is typed where the keys are, moved to with Tab; of one the page draws (no `type`), each part is
+ * clicked. `value` is written as the field holds it. What the
  * field holds counts once it has held still, since a page may write it back a moment after each key;
  * where that undid the value it is typed again, each key given the time the page takes.
  */
 export async function typeInParts(
   page: Page,
   at: Locator | ElementHandle,
-  type: string,
+  type: string | undefined,
   value: string,
   node: OutsideNode,
   typeDigits: (digits: string) => Promise<void>,
@@ -110,11 +126,19 @@ export async function typeInParts(
 ): Promise<void> {
   const held = VALUE.exec(value)?.groups;
   if (value && (!held || !Object.values(held).some(Boolean)))
-    throw new PbError('E_INPUT', `"${value}" is not written as a ${type} field holds it (${HOLDS[type]})`);
-  await (at as Locator).click({ timeout });
-  if (!(await at.isEditable()))
+    throw new PbError(
+      'E_INPUT',
+      `"${value}" is not written as a ${type ?? 'date'} field holds it (${HOLDS[type ?? 'date']})`,
+    );
+  if (type) await (at as Locator).click({ timeout });
+  const parts = await partsOf(node, !type);
+  if (!parts.length)
+    throw new PbError('E_STATE', 'the field holds no one date', {
+      possibleCause:
+        'this may be because it holds two (from, to): each part is a Textbox of its own there (enter "14" into the "day, Start Date" Textbox)',
+    });
+  if (type ? !(await at.isEditable()) : parts.some((p) => p.off))
     throw new PbError('E_STATE', 'the field is read-only: nothing can be typed into it');
-  const parts = await partsOf(node);
   const lost = Object.entries(held ?? {}).find(
     ([kind, v]) => Number(v) && !parts.some((p) => p.kind === kind),
   );
@@ -124,6 +148,7 @@ export async function typeInParts(
     });
   /** Move the keys to a part, from the one that has them now. */
   const goTo = async (i: number) => {
+    if (!type) return pressPart(at, i, timeout);
     const { nodes } = (await node.cdp.send('Accessibility.queryAXTree', {
       backendNodeId: node.backendNodeId,
       role: 'spinbutton',
@@ -146,7 +171,7 @@ export async function typeInParts(
   const inOrder = [...parts.keys()].sort(
     (a, b) => Number(parts[a]!.kind === 'ampm') - Number(parts[b]!.kind === 'ampm'),
   );
-  const look = () => partsOf(node).catch(() => undefined);
+  const look = () => partsOf(node, !type).catch(() => undefined);
   /** What the field holds once it has held still; none where the page took the field away. */
   const settled = async (): Promise<Part[] | undefined> => {
     const start = Date.now();
@@ -176,13 +201,18 @@ export async function typeInParts(
     const last = i === inOrder.at(-1);
     await goTo(i);
     if (!value) {
-      await page.keyboard.press('Backspace');
-      return sleep(pause);
+      // The browser's own part is emptied at once, a page's may lose a digit at a time.
+      for (let k = 0; k < 5; k++) {
+        await page.keyboard.press('Backspace');
+        await sleep(pause);
+        if (type || (await partsOf(node, true))[i]?.now === undefined) return;
+      }
+      return;
     }
     if (parts[i]!.kind === 'ampm') {
       await beforeLast(i, '', '');
       // Its words are the language's: a key goes through them until it is the half meant.
-      for (let k = 0; k < 3 && (await partsOf(node))[i]?.now !== want[i]; k++) {
+      for (let k = 0; k < 3 && (await partsOf(node, !type))[i]?.now !== want[i]; k++) {
         await page.keyboard.press('ArrowUp');
         await sleep(pause);
       }

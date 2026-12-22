@@ -2,6 +2,7 @@
 // sections, labels, colors). Same input, same output.
 import type * as Linkedom from 'linkedom';
 import { lazyModule, PbError } from '../registry/index.ts';
+import { drawnDate } from './drawndate.ts';
 import { drawnList } from './drawnlist.ts';
 import { faceOf } from './faces.ts';
 import { heldRead } from './held.ts';
@@ -505,7 +506,7 @@ export class Snapshot {
    * or shown (a node's `value` is the kept frame's).
    */
   heldValue(n: SNode): string | undefined {
-    if (n.list || buttonWords(n.el) !== undefined) return n.value;
+    if (n.list || n.date || buttonWords(n.el) !== undefined) return n.value;
     return heldRead(this.file)?.values.get(n.ref) ?? n.value;
   }
 
@@ -558,7 +559,8 @@ export class Snapshot {
         while (taken(ref)) ref = `n${++i}`;
         el.setAttribute(ATTR.id, ref);
       }
-      const role = roleOf(el);
+      const date = drawnDate(el);
+      const role = date?.value === undefined ? roleOf(el) : 'textbox';
       const at = this.#withinOf(el, around);
       const n: SNode = {
         ref,
@@ -582,6 +584,12 @@ export class Snapshot {
         depth,
         order: i++,
       };
+      if (date) {
+        n.date = date.kind;
+        n.value = date.value;
+        n.text = '';
+        if (date.off && !n.states.includes(date.off)) n.states.push(date.off);
+      }
       if (n.fg && n.bg) n.contrast = contrastRatio(n.fg, n.bg);
       const spot = numbers(el.getAttribute(ATTR.spot));
       if (spot.length === 2) n.spot = { x: spot[0], y: spot[1] };

@@ -73,7 +73,7 @@ function attributeOf(snap: Snapshot, n: SNode, name: string): string | undefined
 /** What a person sees of an element, as the frame has it; what it holds is read when it is asked for. */
 export function seenOf(snap: Snapshot, n: SNode): Seen {
   // A field holds a value of its own; editable text on a page holds only its text.
-  const field = takesTyping(n) && n.el.getAttribute('contenteditable') === null;
+  const field = !!n.date || (takesTyping(n) && n.el.getAttribute('contenteditable') === null);
   // A dropdown holds the options chosen, by their words.
   const chosen =
     n.tag === 'select'
@@ -190,6 +190,7 @@ const NOT_TYPED = /^(checkbox|radio|button|submit|reset|image|file|hidden|range|
  */
 export function takesTyping(n: SNode): boolean {
   const el = n.el;
+  if (n.date) return true;
   if (n.tag === 'input') return !NOT_TYPED.test((el.getAttribute('type') ?? 'text').toLowerCase());
   if (n.tag === 'textarea') return true;
   const ce = el.getAttribute('contenteditable');
@@ -206,7 +207,7 @@ export function lookOf(n: SNode, snap?: Snapshot): Look {
   const typed = field && !(n.role === 'combobox' && (n.list || states.includes('read-only')));
   if (typed && !states.includes('editable')) states.push('editable');
   if (tickedPartly(n.el)) states.push(PARTLY);
-  const type = n.tag === 'input' ? n.el.getAttribute('type') : null;
+  const type = n.date ?? (n.tag === 'input' ? n.el.getAttribute('type') : null);
   return {
     role: n.role,
     states,

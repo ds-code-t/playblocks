@@ -208,12 +208,13 @@ function wordsIn(el: Element, known?: Known): string {
  */
 export const contentText = (el: Element, known?: Known): string => norm(wordsIn(el, known));
 
+/** The words of the elements a name is made of. One that names itself among them says its own label there. */
 function byIds(from: Element, ids: string, known: Known): string {
   return ids
     .split(/\s+/)
     .map((id) => known.byId(from, id))
     .filter((e): e is Element => !!e)
-    .map((e) => contentText(e, known))
+    .map((e) => (e === from && norm(e.getAttribute('aria-label'))) || contentText(e, known))
     .join(' ');
 }
 

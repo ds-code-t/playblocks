@@ -574,6 +574,9 @@ export function matchDescription(
   // the inner one is it.
   if (boxes?.size)
     list = list.filter((n) => !boxes.has(n) || !list.some((o) => o !== n && n.el.contains(o.el)));
+  // A field drawn in parts is the whole of it: its label names no part of it.
+  const dates = list.filter((n) => n.date);
+  if (dates.length) list = list.filter((n) => !dates.some((o) => o !== n && o.el.contains(n.el)));
   if (holders)
     list = list.filter((n) =>
       holders.some((h) => h.el.contains(n.el) || opensOf(h).some((o) => o.contains(n.el))),

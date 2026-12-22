@@ -179,7 +179,8 @@ export const CATALOG: Record<string, Category> = {
     about: 'A box that takes a date, usually with a calendar.',
     example: 'enter "2026-12-24" into the "Delivery" Date Box',
     roles: [],
-    css: 'input[type="date"], input[type="datetime-local"], input[type="month"], input[type="week"], input[placeholder*="date" i], input[name*="date" i], input[id*="date" i], input[aria-label*="date" i]',
+    // The last is one a page draws in parts: a group of a month and a year (`drawndate.ts` of the snapshot).
+    css: 'input[type="date"], input[type="datetime-local"], input[type="month"], input[type="week"], input[placeholder*="date" i], input[name*="date" i], input[id*="date" i], input[aria-label*="date" i], [role="group"]:not(:has([role="group"])):has([role="spinbutton"][aria-valuemin="1"][aria-valuemax="12"]):has([role="spinbutton"][aria-valuemax="9999"], [role="spinbutton"][aria-valuemax="99"])',
     aliases: ['date picker', 'date textbox', 'date field'],
     routes: CONTROL,
   },

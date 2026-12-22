@@ -183,6 +183,11 @@ export async function giveGesture(
     return press(g.keys);
   }
   if ('text' in g) {
+    // A date the page draws in parts takes its keys part by part, however it is given.
+    if ((await at.getAttribute('role', { timeout })) === 'group') {
+      const outer = await node?.();
+      if (outer) return typeInParts(page, at, undefined, g.text, outer, (d) => type(d, g.signal), timeout);
+    }
     if (g.how === 'set') {
       // What Playwright does for a field that takes text, in steps: the text goes in untold. A field
       // of another kind (a date, a colour) takes its value in one call, whose title is masked later.
