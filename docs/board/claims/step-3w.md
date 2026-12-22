@@ -1,3 +1,3 @@
 chat: build-3w-1221
 since: 2026-12-22T04:43:08Z
-touches: to be listed after reading findings 1 to 5 of docs/review/2026-12-21-3s-second-passes.md
+touches: src/driver-browser/gesture.ts (typing a masked text, own function), showing.ts, shot.ts, domsnap.ts (textShowing, the markup writer's masked texts), src/driver/types.ts (one field); src/steps/pageadapter.ts (input), readas.ts, maskshot.ts, recording.ts (its pictures), blocked.ts, bind.ts (one new function), run.ts (maskLine's three calls, the two maskCover calls), failurecopy.ts/axtree.ts (masking only); src/template/masking.ts, typed.ts, resolve.ts (the mask map); src/watch/feed.ts, observer.ts, watch.ts (page errors), masker.ts, asks.ts; src/records/reporter.ts, events.ts (secrets); src/config/project.ts (the reporters' order); src/data/runstore.ts, large.ts; their tests; guide (what a trace holds); docs/plan.md, docs/open-items.md (3w's lines)
