@@ -267,26 +267,58 @@ class FlipBook extends LitElement {
     this.dispatchEvent(new CustomEvent('fb-pick', { detail, bubbles: true }));
   }
 
-  /** The copy is loaded: it stands where the page was scrolled to, and its clicks are the view's. */
+  /** For each copy drawn, what puts its marks where their elements stand now. */
+  #places = new WeakMap();
+
+  /**
+   * The copy is loaded: it and the boxes in it stand where they were scrolled to, its marks go with
+   * what a person scrolls, and its clicks are the view's.
+   */
   #loaded(e, page, seen) {
     const doc = e.target.contentDocument;
     const win = e.target.contentWindow;
     if (!doc?.body) return;
     win.scrollTo(seen.scroll.x, seen.scroll.y);
+    const at = (ref) => doc.querySelector(`[data-pb-id="${ref}"]`);
+    const kept = new Map(
+      seen.boxes.flatMap((b) => (at(b.ref) ? [[at(b.ref), scrolledTo(at(b.ref), b)]] : [])),
+    );
+    /** How far what stands in the boxes round an element has moved since the page was kept. */
+    const moved = (el) => {
+      const by = { x: 0, y: 0 };
+      for (let p = el?.parentElement; p && p !== doc.body; p = p.parentElement) {
+        by.x += p.scrollLeft - (kept.get(p)?.x ?? 0);
+        by.y += p.scrollTop - (kept.get(p)?.y ?? 0);
+      }
+      return by;
+    };
     const layer = e.target.parentElement.querySelector('.fb-layer');
     const place = () => {
       const [x, y] = [win.scrollX - seen.scroll.x, win.scrollY - seen.scroll.y];
       layer.style.translate = `${-x}px ${-y}px`;
+      for (const mark of layer.children) {
+        const by = kept.size && mark.dataset.ref ? moved(at(mark.dataset.ref)) : { x: 0, y: 0 };
+        mark.style.translate = by.x || by.y ? `${-by.x}px ${-by.y}px` : '';
+      }
       return { x, y };
     };
     place();
-    win.addEventListener('scroll', place);
+    this.#places.set(e.target, place);
+    // A box in it tells its scrolls on the way down alone.
+    doc.addEventListener('scroll', place, true);
     const onClick = (ev) => {
       const by = place();
+      const within = moved(ev.target);
       const el = ev.target.closest?.('[data-pb-id]');
       // A frame, a canvas or a video stands there as its picture: what is under the point is asked instead.
       const ref = el?.hasAttribute('data-pb-was') ? undefined : el?.getAttribute('data-pb-id');
-      this.#clicked(ev, page, seen, { x: ev.clientX + by.x, y: ev.clientY + by.y }, ref);
+      this.#clicked(
+        ev,
+        page,
+        seen,
+        { x: ev.clientX + by.x + within.x, y: ev.clientY + by.y + within.y },
+        ref,
+      );
     };
     doc.addEventListener('click', onClick, true);
     doc.addEventListener('contextmenu', onClick, true);
@@ -304,6 +336,8 @@ class FlipBook extends LitElement {
     for (const box of this.querySelectorAll('.fb-copy')) {
       this.#sizes.observe(box);
       this.#fit(box);
+      // Its marks may be others than they were.
+      this.#places.get(box.querySelector('iframe'))?.();
     }
     this.querySelector('.fb-steps .on')?.scrollIntoView({ block: 'nearest' });
   }
@@ -327,7 +361,7 @@ class FlipBook extends LitElement {
               data-ref=${m.ref ?? nothing} title=${m.label} style=${styleMap(around(m.box))}>${m.n === undefined ? nothing : html`<b>${m.n}</b>`}</div>`
           : html`<div class=${`fb-point fb-${m.kind}`} title=${m.label} style=${styleMap({ left: pc(m.at[0], w), top: pc(m.at[1], h) })}></div>`,
       )}
-      ${own && this.told ? html`<div class="fb-mark fb-picked" style=${styleMap(around(this.told.box))}></div>` : nothing}
+      ${own && this.told ? html`<div class="fb-mark fb-picked" data-ref=${this.told.ref} style=${styleMap(around(this.told.box))}></div>` : nothing}
       ${own && this.picked?.box ? html`<div class="fb-mark fb-picked" style=${styleMap(around(this.picked.box))}></div>` : nothing}
     </div>`;
   }
@@ -522,6 +556,21 @@ class FlipBook extends LitElement {
       ${about ? html`<pre class="fb-about">${[about].flat().join('\n')}</pre>` : nothing}
       ${this.#head(m)}`;
   }
+}
+
+/** Scroll a box as it was in the page, and say what its own scroll was then: one that begins at its other end counts down from 0. */
+function scrolledTo(el, { x, y, across, down }) {
+  const to = (side, v, more, goes) => {
+    if (!goes) return v;
+    el[side] = 1;
+    const own = el[side] > 0 ? v : v - more;
+    el[side] = own;
+    return own;
+  };
+  return {
+    x: to('scrollLeft', x, across, el.scrollWidth > el.clientWidth),
+    y: to('scrollTop', y, down, el.scrollHeight > el.clientHeight),
+  };
 }
 
 /** What each other run is, as the views call it. */

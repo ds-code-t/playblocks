@@ -3,7 +3,8 @@
 // tells what one is; the run page links it, and each entity the run worked with opens it where it was
 // used. Built for a site with no hub, the pictures and the log are there and a page says where it can
 // be drawn. The step that failed shows the page it left, an element below the window is numbered where
-// it stands, and what was pressed after a scroll is on no picture from before it.
+// it stands, also in a box that was scrolled, and what was pressed after a scroll is on no picture from
+// before it.
 import assert from 'node:assert/strict';
 import { existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
@@ -232,4 +233,78 @@ test('the page a failed step left, and an element below the window', async (t) =
   const [picture, words] = (await cli('shots', 'at', id, '--step', '3')) as unknown as string[];
   assert.match(picture!, /^img:\w+ from step 3 /);
   assert.match(words!, /^text on the page kept at \d+ ms: Remove all orders\? Keep$/);
+});
+
+const row = (name: string, i: number) => `<p style="margin:0;height:30px"><button>${name} ${i}</button></p>`;
+const rows = (name: string) => Array.from({ length: 30 }, (_, i) => row(name, i)).join('');
+const LISTS = `import { pb, test } from 'playblocks';
+test('lists', async ({ page }) => {
+  await page.setContent(${JSON.stringify(
+    `<!doctype html><h1>Orders</h1><div style="height:120px;width:300px;overflow:auto">${rows('Open')}</div>
+     <div style="height:120px;width:300px;overflow:auto;display:flex;flex-direction:column-reverse">${rows('Line').replaceAll('<p ', '<p class="l" ').replaceAll('height:30px', 'height:30px;flex:none')}</div>`,
+  )});
+  await pb('click the "Open 20" Button');
+  await pb('click the "Open 22" Button');
+  await pb('click the "Line 14" Button');
+  await pb('click the "Line 15" Button');
+  await pb('ensure the "Orders" Heading is visible');
+});
+`;
+
+test('a number stands on its row in a list that was scrolled, and goes with it', async (t) => {
+  const dir = freshProject(t, {
+    'package.json': '{ "type": "module" }\n',
+    'playwright.config.ts':
+      "import { defineConfig } from 'playblocks';\nexport default defineConfig({ workers: 1 });\n",
+    'lists.spec.ts': LISTS,
+  });
+  await runTests(dir, {});
+  const listed = await main(['records', 'list'], { out: () => {}, cwd: dir, env: {} });
+  const [{ id }] = (listed.items ?? []) as { id: string }[];
+  const hub = await startWorkbench({ cwd: dir, registry: await loadRegistry(), host: false });
+  t.after(() => hub.stop());
+  const ch = detectBrowsers()[0];
+  const browser = await chromium.launch({
+    channel: ch && ch.channel !== 'chromium' ? ch.channel : undefined,
+  });
+  t.after(() => browser.close());
+  const page = await browser.newPage({ viewport: { width: 1500, height: 900 } });
+  await page.goto(
+    `${new URL(hub.url).origin}/dashboard/flip.html?t=${hub.token}&run=${encodeURIComponent(id)}`,
+  );
+  await page.waitForSelector('body[data-ready]');
+  await page.click('[data-view="page"]');
+  const copy = page.frameLocator('.fb-copy iframe');
+  /** Waits until a step's number stands on its button, inside the list as it is scrolled now. */
+  const stands = async (title: string, name: string) => {
+    const number = page.locator(`.fb-mark[title='${title}']`);
+    const button = copy.getByRole('button', { name, exact: true });
+    const off = async () => {
+      const [mark, drawn] = [await number.boundingBox(), await button.boundingBox()];
+      return mark && drawn ? Math.max(Math.abs(mark.x - drawn.x), Math.abs(mark.y - drawn.y)) : Infinity;
+    };
+    for (let i = 0; i < 40 && (await off()) >= 4; i++) await page.waitForTimeout(50);
+    assert.ok((await off()) < 4, `${title}: its number stands ${await off()} pixels off`);
+  };
+  for (const [name, before] of [
+    ['Open 22', 'Open 20'],
+    ['Line 15', 'Line 14'],
+  ]) {
+    const title = `click the "${name}" Button`;
+    await page.locator('.fb-steps button', { hasText: title }).click();
+    await stands(title, name!);
+    // The list is drawn as it was scrolled, so the row the step before pressed shows in it.
+    const [list, was] = [
+      copy.locator('div', { has: copy.getByRole('button', { name: name!, exact: true }) }).last(),
+      copy.getByRole('button', { name: before!, exact: true }),
+    ];
+    const [b, r] = [(await list.boundingBox())!, (await was.boundingBox())!];
+    assert.ok(r.y >= b.y - 1 && r.y + r.height <= b.y + b.height + 1, `${before} shows in its list`);
+    // Scrolled by a person, the numbers go with their rows.
+    await list.evaluate((el) => {
+      el.scrollTop -= 45;
+    });
+    await stands(title, name!);
+    await stands(`click the "${before}" Button`, before!);
+  }
 });

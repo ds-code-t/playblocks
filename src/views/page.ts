@@ -5,6 +5,7 @@
 import { existsSync } from 'node:fs';
 import {
   assetIn,
+  ATTR,
   type Change,
   changesBetween,
   drawFrame,
@@ -47,6 +48,8 @@ export interface PageSeen {
   w: number;
   h: number;
   scroll: { x: number; y: number };
+  /** The boxes in it that scroll: how far each was from its start, and how far it goes. */
+  boxes: { ref: string; x: number; y: number; across: number; down: number }[];
   /** The Drawable copy; none for a desktop app's window. */
   html?: string;
   elements: ElementSeen[];
@@ -92,6 +95,15 @@ function elementsOf(snap: Snapshot): ElementSeen[] {
   return out;
 }
 
+/** The boxes in a page that a person scrolls, or that were scrolled. */
+const boxesOf = (snap: Snapshot): PageSeen['boxes'] =>
+  snap.nodes.flatMap(({ ref, el }) => {
+    const [x, y, w, h, cw, ch] = (el.getAttribute(ATTR.scroll) ?? '').split(',').map(Number);
+    const [across, down] = [Math.max(0, w - cw) || 0, Math.max(0, h - ch) || 0];
+    const scrolls = x || y || /auto|scroll/.test(el.getAttribute(ATTR.overflow) ?? '');
+    return scrolls && (across || down) ? [{ ref, x, y, across, down }] : [];
+  });
+
 /** A page kept in a store of frames, as the views need it; `against` an earlier page of the same store. */
 export function pageSeen(store: string, frame: string, against?: string): PageSeen {
   const file = (id: string) => {
@@ -114,6 +126,7 @@ export function seen(f: SnapshotFile, store: string, id: string, before?: Snapsh
     w: f.viewport.width,
     h: f.viewport.height,
     scroll: { x: scroll?.x ?? 0, y: scroll?.y ?? 0 },
+    boxes: boxesOf(snap),
     ...(f.kind === 'browser' ? { html: drawFrame(f, (n) => assetIn(store, n)) } : {}),
     elements: elementsOf(snap),
     ...(before

@@ -53,8 +53,13 @@ test('a card shows one side, and the other when it is turned round', () => {
 });
 
 test('a card drawn flat turns as one: its own sides stay as they are', () => {
-  for (const flatter of [{ 'overflow-x': 'hidden' }, { opacity: '0.9' }, { 'transform-style': 'flat' }])
-    assert.equal(told(card({ transform: ROUND, ...flatter })).gone, 'back back words');
+  const flatter: Record<string, string>[] = [
+    { 'overflow-x': 'hidden' },
+    { opacity: '0.9' },
+    { 'transform-style': 'flat' },
+  ];
+  for (const style of flatter)
+    assert.equal(told(card({ transform: ROUND, ...style })).gone, 'back back words');
   // Turned away as a whole, with all that is on it.
   assert.equal(
     told(card({ transform: ROUND, 'transform-style': 'flat', ...side })).gone,

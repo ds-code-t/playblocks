@@ -45,6 +45,7 @@ export {
 } from './same.ts';
 export { applyBox, applyPoint, compose, IDENTITY, invert, pictureTransform } from './frame.ts';
 export {
+  ATTR,
   type Drawing,
   type NestedFrame,
   type RevealAction,
