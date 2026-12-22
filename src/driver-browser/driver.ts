@@ -9,7 +9,8 @@ import { handOver } from './held.ts';
 import { type Image, decodePng } from '../select/index.ts';
 import type { DrawnParts } from './frame.ts';
 import { kept, outside, screenScale } from './session.ts';
-import { shot } from './shot.ts';
+import { type PictureBox, shot } from './shot.ts';
+import { boxesRead, type ReadReply } from './showing.ts';
 import { giveGesture } from './gesture.ts';
 import type { OutsideNode } from './dateparts.ts';
 import {
@@ -30,6 +31,7 @@ import {
   type Met,
   lettersApart,
   readDomTree,
+  type Sought,
   STYLES,
   topLayerOf,
   useParser,
@@ -61,6 +63,8 @@ interface PageRead {
   shadow: DomTree['shadow'];
   /** The snapshot; its markup is written the first time it is asked for. */
   file(): SnapshotFile;
+  /** Where the page showed what is sought as it was read, in its window (`boxesRead`). */
+  shows(sought: Sought): PictureBox[];
 }
 
 /** The snapshot's base: which reader built the tree, and why. */
@@ -70,7 +74,7 @@ interface BaseChoice {
 }
 
 /** A document of a page, read: its tree, the <iframe> it is laid in, and what the page said its hit tests meet. */
-interface Laid {
+interface Laid extends ReadReply {
   tree: DomTree;
   owner?: string;
   met?: Met[];
@@ -97,6 +101,13 @@ interface Gathered {
   /** When the read began. */
   since: number;
 }
+
+const windowBox = ({ x, y, w, h }: { x: number; y: number; w: number; h: number }): PictureBox => ({
+  x,
+  y,
+  width: w,
+  height: h,
+});
 
 const REFS = 'playblocks.refs';
 /** The read of each page on its kept session under way: the next waits. */
@@ -374,7 +385,7 @@ export class BrowserDriver implements Driver {
         });
         for (const ref of sub.refs) refs.add(ref);
         this.#frames.set(prefix, frame);
-        others.push({ tree: sub, owner: owner.ref });
+        others.push({ tree: sub, owner: owner.ref, reply, px: scale, within: windowBox(owner.box) });
         frames.push(
           { prefix, ref: owner.ref, offset: { x: owner.inner.x, y: owner.inner.y }, scale: 1 },
           ...sub.frames,
@@ -387,7 +398,7 @@ export class BrowserDriver implements Driver {
     this.#through = undefined;
     this.#document = shown;
     return this.#gathered(recipe, {
-      top: { tree: top },
+      top: { tree: top, reply, px: scale },
       others,
       frames,
       sheets,
@@ -480,9 +491,9 @@ export class BrowserDriver implements Driver {
         if (!owner) continue;
         const prefix = framePrefix(owner.ref.replace(/n\d+$/, ''), backendOf(owner.ref)!);
         const offset = { x: owner.inner.x, y: owner.inner.y };
-        const { got: _got, ...sub } = await read(frame, prefix, 500, offset);
+        const { got, ...sub } = await read(frame, prefix, 500, offset);
         this.#frames.set(prefix, frame);
-        others.push({ ...sub, owner: owner.ref });
+        others.push({ ...sub, owner: owner.ref, reply: got.reply, px: 1, within: windowBox(owner.box) });
         frames.push({ prefix, ref: owner.ref, offset, scale: 1 });
         for (const o of sub.tree.outOfProcess) places.set(o.ref, o);
       } catch {
@@ -490,7 +501,7 @@ export class BrowserDriver implements Driver {
       }
     }
     return this.#gathered(recipe, {
-      top,
+      top: { ...top, reply: got.reply, px: 1 },
       others,
       frames,
       sheets: this.lastSheets,
@@ -621,6 +632,7 @@ export class BrowserDriver implements Driver {
       elements: nodes,
       shadow: { open: trees.some((t) => t.shadow.open), closed: trees.some((t) => t.shadow.closed) },
       file: () => (file ??= write()),
+      shows: (sought) => boxesRead([g.top, ...g.others], sought),
     };
   }
 

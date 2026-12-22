@@ -14,6 +14,7 @@ export {
   keepSessionAgain,
   keepSessionIndex,
   packFrame,
+  unpackFrame,
   readFrame,
   savedFrame,
   saveFrame,

@@ -38,6 +38,8 @@ The module is the one pixel source for a browser page, a shared utility (`docs/r
 - **The bell's small pictures** are `smallPicture(page)` (one picture now, at most 160 by 120, made small by Chrome: the screencast started for one picture and stopped) and `smallPictures(page, each)` (the heavy bell: the same as the screen changes). `screenPictures(page, each)` is the failure recording's screen at full size. Each runs on a DevTools session of its own and is paced: every picture is acknowledged late, so Chrome sends at most a few a second, the newest each time. `PictureBell` compares one small picture with the one before and gives the boxes of what newly changed, letting be what changes again and again in one place (an animation). `inMiddleOf(page, id)` asks Chrome from outside which element shows in the middle of one that stands whole in the window, without a read of the page.
 - `windowOf(page)` says where the window is in the page and how large both are, from outside.
 
+A page's read tells later where it showed a text (`shows`, by `boxesRead`), as `boxesShowing` tells it of the page that stands there now.
+
 The driver's `picture` and `screenshot`, the step pictures and their masking, screen blocks, clips, the copy's self-check, the bell, the failure recording's last seconds and the Workbench's Page tab and magnifier all use it. `shot.test.ts` fails on a `.screenshot(` call, a DevTools capture or a screencast that goes past it, and the module boundary check refuses one in another module.
 
 ## Going back and forward

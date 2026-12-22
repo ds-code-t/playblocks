@@ -251,14 +251,20 @@ export function feedObserver(
     }
     return out;
   };
-  /** A text cut between two words, never inside one: a mask cannot find a part of a secret. */
-  const cut = (text: string, n: number) =>
-    text.length > n
-      ? text
-          .slice(0, n + 1)
-          .replace(/\s+\S*$/, '')
-          .slice(0, n)
-      : text;
+  /**
+   * A text cut between two words, never inside one: a mask cannot find a part of a secret. A first word
+   * that is longer itself (a token, a long address) stays whole up to `most` letters, and is told as `…`
+   * past it; some languages write no spaces.
+   */
+  const cut = (text: string, n: number, most = n) => {
+    if (text.length <= n) return text;
+    const start = text.slice(0, n + 1);
+    const words = start.replace(/\s+\S*$/, '');
+    if (words !== start) return words;
+    const word = /^\S*/.exec(text.slice(0, most + 1))![0];
+    if (!/^[!-~]+$/.test(start)) return text.slice(0, n);
+    return word.length > most ? '…' : word;
+  };
 
   /** An element's number, its own for as long as it lives. */
   const numbers = new WeakMap<Element, number>();
@@ -500,7 +506,7 @@ export function feedObserver(
         ? (el as HTMLInputElement).value
         : undefined;
     // textContent, not innerText: no layout is forced for the log.
-    const said = (t: string) => cut(t.replace(/\s+/g, ' ').trim(), 200);
+    const said = (t: string) => cut(t.replace(/\s+/g, ' ').trim(), 200, 2000);
     const text = said(el.textContent ?? '');
     const name =
       el.getAttribute('aria-label') ||

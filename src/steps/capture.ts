@@ -8,7 +8,7 @@
 // few seconds, a safety net. From outside alone, and in a closed shadow root, an attribute nothing draws
 // moves no counter, so a read is kept for at most a moment there, and never into the next phrase.
 import type { Page } from '@playwright/test';
-import type { BrowserDriver, DrawnParts } from '../driver-browser/index.ts';
+import type { BrowserDriver, DrawnParts, PictureBox, Sought } from '../driver-browser/index.ts';
 import { own } from '../own/index.ts';
 import type { Level } from '../registry/index.ts';
 import { pickSources, Snapshot, type SnapshotFile, THRESHOLDS } from '../snapshot/index.ts';
@@ -32,9 +32,24 @@ export interface StepRead {
   elements: number;
   /** The snapshot, its markup written the first time it is asked for. */
   file(): SnapshotFile;
+  /** Where the page showed what is sought, in its window. */
+  shows(sought: Sought): PictureBox[];
+}
+
+/** A read of a page, and the stamps it stood under: what a picture taken beside it shows is asked of it. */
+export interface Look {
+  read: StepRead;
+  /** When it was read. */
+  at: number;
+  /** Whether every change of the page was counted then, and so is in its change log. */
+  exact: boolean;
+  /** The page's stamp just before it was read, and just after; none where it changed meanwhile. */
+  from?: string;
+  to?: string;
 }
 
 interface Kept {
+  look: Look;
   /** It found a closed shadow root. */
   closed: boolean;
   /** The page's stamp after it was read (`FeedStamp.any`). */
@@ -50,7 +65,6 @@ interface Kept {
   /** Whether the stamp it is kept under was exact. */
   exact: boolean;
   at: number;
-  read: StepRead;
   driver: BrowserDriver;
 }
 
@@ -75,6 +89,15 @@ export function newMoment(page?: Page): void {
 /** The page's stamp from its change feed: equal stamps, nothing changed between them. */
 export function pageStamp(page: Page): Promise<FeedStamp | undefined> {
   return feedOf(page).stamp();
+}
+
+/** Who waits for a page to be read again. */
+const awaited = new WeakMap<Page, ((look: Look) => void)[]>();
+
+/** The page's last look, and the next one, once there is one. */
+export function looksAt(page: Page, next: (look: Look) => void): Look | undefined {
+  awaited.set(page, [...(awaited.get(page) ?? []), next]);
+  return kept.get(page)?.look;
 }
 
 /** What decides how a page is read, by the settings in force: a read under others is another one. */
@@ -170,11 +193,11 @@ async function readOnce(page: Page, asked?: FeedStamp): Promise<PageReadNow> {
     const { handed } = k;
     k.handed = undefined;
     if (handed !== undefined && k.moment === moment && Date.now() - handed <= HANDED_MS)
-      return { read: k.read, driver: k.driver, reused: true };
+      return { read: k.look.read, driver: k.driver, reused: true };
     before ??= await pageStamp(page);
     const exact = k.exact && before?.exact;
     if (before?.any === k.stamp && (exact || (k.moment === moment && age <= OUTSIDE_REUSE_MS)))
-      return { read: k.read, driver: k.driver, reused: true, after: before };
+      return { read: k.look.read, driver: k.driver, reused: true, after: before };
   }
   before ??= await pageStamp(page);
   const { BrowserDriver } = await import('../driver-browser/index.ts');
@@ -213,6 +236,7 @@ async function readOnce(page: Page, asked?: FeedStamp): Promise<PageReadNow> {
     ms,
     elements: raw.elements,
     file: () => (file ??= own('tree', write)),
+    shows: raw.shows,
   };
   // The reading lays the page out, which moves Chrome's counters, so it is kept under the stamp after it;
   // where the page's content moved meanwhile, or a shadow root was not counted, under the one before it,
@@ -223,10 +247,18 @@ async function readOnce(page: Page, asked?: FeedStamp): Promise<PageReadNow> {
   ]);
   const still = !late && before?.content === after?.content;
   const stands = still ? after : before;
+  const look: Look = {
+    read,
+    at: Date.now(),
+    exact: !!after?.exact,
+    ...(still && after ? { from: before?.any, to: after.any } : {}),
+  };
+  for (const next of awaited.get(page)?.splice(0) ?? []) next(look);
   // Nothing counts what changes in a closed shadow root: no stamp is exact there.
   const exact = still && !!after?.exact && raw.shadow?.closed === false;
   if (after && stands)
     kept.set(page, {
+      look,
       closed: !!raw.shadow?.closed,
       stamp: stands.any,
       exact,
@@ -234,7 +266,6 @@ async function readOnce(page: Page, asked?: FeedStamp): Promise<PageReadNow> {
       moment,
       under,
       at: Date.now(),
-      read,
       driver,
     });
   else kept.delete(page);
@@ -268,14 +299,14 @@ export async function frameForBell(page: Page): Promise<{ snap: Snapshot; read: 
 /** Whether the page's documents are as the snapshot of its last read holds them, wherever the window has scrolled since. */
 export async function onlyScrolled(page: Page, snap: Snapshot): Promise<boolean> {
   const k = kept.get(page);
-  if (k?.tree === undefined || snapshots.get(k.read) !== snap) return false;
+  if (k?.tree === undefined || snapshots.get(k.look.read) !== snap) return false;
   return (await pageStamp(page))?.tree === k.tree;
 }
 
 /** The page as the last step's read saw it, where its snapshot was built: what was there before. */
 export function lastFrame(page: Page): Snapshot | undefined {
   const k = kept.get(page);
-  return k && snapshots.get(k.read);
+  return k && snapshots.get(k.look.read);
 }
 
 /** Whether the page's last read found a closed shadow root, whose insides no observer sees. */

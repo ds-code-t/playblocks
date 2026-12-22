@@ -8,6 +8,7 @@ import { categoryList, typeTags } from '../element-types/index.ts';
 import type { ReadAs } from '../lexicon/index.ts';
 import { PbError } from '../registry/index.ts';
 import { mapReferences } from '../template/index.ts';
+import type { Painted } from './pictured.ts';
 import { verbRead } from './core.ts';
 import { type StepAction, type Target, word } from './grammar.ts';
 import { lastTypeOf, textReadAs, valueReadAs } from './readas.ts';
@@ -64,8 +65,8 @@ export interface TestSide {
   namedKeys(): string[];
   /** The running test's title. */
   title(): string | undefined;
-  /** Keep a picture with the run, under its caption. */
-  picture(name: string, png: Buffer): Promise<void>;
+  /** Keep a picture with the run, under its caption, as it was painted over. */
+  picture(name: string, png: Buffer, was: Painted): Promise<void>;
 }
 
 /** The test side of a kit, or the word's clear refusal where the phrase runs in none. */

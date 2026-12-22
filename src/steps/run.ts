@@ -16,7 +16,6 @@ import {
   softFail,
   throwing,
 } from './outcome.ts';
-import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import {
@@ -39,6 +38,7 @@ import {
   useStepRunner,
   fromJson,
   toJson,
+  getTestScope,
 } from '../data/index.ts';
 import {
   type Description,
@@ -74,6 +74,7 @@ import { type Account, counted, openSession, own } from '../own/index.ts';
 import { editDistance, highest, type Level, mayRun, PbError, reaches } from '../registry/index.ts';
 import { APP_NEEDS, browserNeeds } from './levels.ts';
 import {
+  addSecret,
   registerSource,
   resolve,
   resolveDeep,
@@ -145,7 +146,17 @@ import './fields.ts';
 import { runKeyed } from './flow.ts';
 import { getValues } from './values.ts';
 import type { Surface } from './surface.ts';
-import { checkPage, keepFrame, keepStepFrame, keptFrame } from './frames.ts';
+import { checkPage, keepFrame, keepStepFrame } from './frames.ts';
+import {
+  besidePage,
+  holdPicture,
+  inFile,
+  noteChanges,
+  ofWindow,
+  type Painted,
+  pictureId,
+  somewhereIn,
+} from './pictured.ts';
 import { maybePause, noteStep, scopeVerdict, takeRequest } from './breakpoints.ts';
 import { type HookInfo, type HookKit, runHooks, runTriggerItem } from './hooks.ts';
 import './convert.ts';
@@ -181,6 +192,7 @@ import {
 import { keptWindow, maskCover } from './maskshot.ts';
 import { pictureAtReach } from './reach.ts';
 import { maskLine, maskUnread } from './readas.ts';
+import { wasForSecret } from './secretname.ts';
 import { tagWay } from './tags.ts';
 import { carriesTag, meaningsReady, profilesInForce, verbRead } from './core.ts';
 import {
@@ -1465,6 +1477,14 @@ const NAMED_ROLES =
   /^(button|link|heading|tab|option|menuitem\w*|checkbox|radio|switch|textbox|searchbox|combobox|listbox|cell|columnheader|rowheader|treeitem|row|dialog|region|img)$/;
 const NAMED_TAGS = /^(button|a|label|h[1-4]|input|select|textarea|summary|legend|th|option)$/;
 
+/** The text of a phrase that failed is a secret of the test where it was for a field that holds one (`wasForSecret`). */
+async function maskLost(a: StepAction, ctx: RunCtx): Promise<void> {
+  const app = appFor(a, ctx);
+  const page = !app && ctx.page && !ctx.page.isClosed() ? ctx.page : undefined;
+  const snap = app ? app.host.last : page && (await pageFrame(page)).snap;
+  if (wasForSecret(a.target, snap)) addSecret(resolve(a.value!), { owner: getTestScope() });
+}
+
 /** Close names, on the page or in the app the phrase ran in, for a description that matched nothing, added to the error. */
 async function suggestNames(e: Error, a: StepAction, ctx: RunCtx): Promise<void> {
   const t = a.target;
@@ -1722,19 +1742,13 @@ async function runInApp(a: StepAction, app: App, ctx: RunCtx, state: DriverState
         .catch(() => false);
       const what = `${app.name}: the window at the failure`;
       const snap = await app.host.snap().catch(() => undefined);
-      const png =
-        snap &&
-        (await app.driver.screenshot().then(
-          (p) => keptWindow(p, snap),
-          () => undefined,
-        ));
-      if (snap)
-        await keepFrame(
-          ti,
-          { frame: keptFrame(snap.file), words: () => pageWords(snap), assets: new Map(), ms: 0 },
-          { name: what, tab: app.key },
-        ).catch(() => undefined);
-      if (png) await attachPicture(`failed: ${what}`, png, ti).catch(() => {});
+      const png = snap && (await app.driver.screenshot().catch(() => undefined));
+      if (snap) {
+        const was = ofWindow(snap);
+        const page = { ...was, file: () => snap.file, words: () => pageWords(snap) };
+        keepFrame(ti, page, { name: what, tab: app.key });
+        if (png) await attachPicture(`failed: ${what}`, keptWindow(png, snap), was, { ti }).catch(() => {});
+      }
     }
     throw e;
   }
@@ -1953,6 +1967,8 @@ async function runPhraseCounted(
     await canvasTextHere(ctx.page);
   } catch (e) {
     noteFailedPage(ctx.ti, e, ctx.page);
+    // Its text went into no field, which would have told whether it is a secret, and every report quotes it.
+    if (typesText(a) && a.value !== undefined) await maskLost(a, ctx).catch(() => undefined);
     // A failed check inside softly() (or a "softly" sentence) is recorded; the steps go on.
     if (isCheck(a) && isSoft()) {
       softFail(e as Error);
@@ -2889,23 +2905,61 @@ async function attachPartScreenshot(
   }
   const masks = maskCover(page, currentSettings().maskScreenshots);
   const file = ti.outputPath(`pb-shots/${String(++shotN).padStart(4, '0')}-part.png`);
+  const beside = await besidePage(ti, page);
   await shot(page, { path: file, timeout: 3000, clip: at.clip, cover: masks.cover });
+  await beside.taken(false);
+  const { x, y, width } = at.clip;
+  holdPicture(ti, {
+    masked: beside.masked,
+    shown: {
+      boxes: (text) => beside.shown.boxes(text).map((b) => ({ ...b, x: b.x - x, y: b.y - y })),
+      width: () => width,
+    },
+    ...inFile(ti, file),
+  });
   // The part is kept in the page's pixels, where it stays after a scroll.
   const clip = { ...at.clip, x: at.clip.x + at.win.scroll.x, y: at.clip.y + at.win.scroll.y };
-  const hash = createHash('sha256').update(readFileSync(file)).digest('hex').slice(0, 12);
-  recordEvent({ type: 'shot', name, tab: tabKey(ti, page), img: hash, part: { ...clip } });
+  const img = pictureId(readFileSync(file));
+  recordEvent({ type: 'shot', name, tab: tabKey(ti, page), img, part: { ...clip } });
   await ti.attach(name, { path: file, contentType: 'image/png' });
 }
 
-/** A picture already taken (a desktop window's, the one a failure's composite holds): stored and logged like a step's. */
-export async function attachPicture(name: string, png: Buffer, ti = info(), when?: When): Promise<void> {
+/**
+ * A picture already taken (a desktop window's, the one a failure's composite holds): stored and logged like
+ * a step's. `was` says which masks it was painted over for, and where it shows a text; one called by what
+ * the page or the window says is attached at the test's end (`called`).
+ */
+export async function attachPicture(
+  name: string | (() => string),
+  png: Buffer,
+  { masked, shown }: Painted,
+  { ti = info(), when }: { ti?: TestInfo; when?: When } = {},
+): Promise<void> {
   if (!ti) return;
   const file = ti.outputPath(`pb-shots/${String(++shotN).padStart(4, '0')}.png`);
   mkdirSync(dirname(file), { recursive: true });
   writeFileSync(file, png);
-  const hash = createHash('sha256').update(png).digest('hex').slice(0, 12);
-  recordEvent({ type: 'shot', name, img: hash }, when);
-  await ti.attach(name, { path: file, contentType: 'image/png' });
+  recordEvent({ type: 'shot', name: called(name), img: pictureId(png) }, when);
+  await keepPicture(ti, file, name, { masked, shown });
+}
+
+/** What a picture is called now. */
+const called = (name: string | (() => string)): string => maskText(typeof name === 'string' ? name : name());
+
+/**
+ * A picture in a file of the test is attached, and held to what the test knows at its end. One that is
+ * called by the page's own words is attached only then: they may say what is a secret.
+ */
+async function keepPicture(
+  ti: TestInfo,
+  file: string,
+  name: string | (() => string),
+  was: Painted,
+): Promise<void> {
+  const attach = () => ti.attach(called(name), { path: file, contentType: 'image/png' });
+  const late = typeof name === 'function';
+  if (!late) await attach();
+  holdPicture(ti, { ...was, ...inFile(ti, file), ...(late ? { attach } : {}) });
 }
 
 const lastDrain = new WeakMap<Page, number>();
@@ -2917,17 +2971,18 @@ export async function recordDeltas(page: Page | undefined): Promise<void> {
   const now = Date.now();
   const changes = await changesSince(page, since).catch(() => []);
   lastDrain.set(page, now);
+  noteChanges(page, since, now, changes);
   if (changes.length) recordEvent({ type: 'delta', tab: tabKey(info(), page), changes });
 }
 
-export function attachScreenshot(page: Page | undefined, name: string): Promise<boolean> {
+export function attachScreenshot(page: Page | undefined, name: string | (() => string)): Promise<boolean> {
   return own('picture', () => takeScreenshot(page, name));
 }
 
-async function takeScreenshot(page: Page | undefined, name: string): Promise<boolean> {
+async function takeScreenshot(page: Page | undefined, as: string | (() => string)): Promise<boolean> {
   const ti = info();
   if (!ti || !page || typeof page.screenshot !== 'function' || page.isClosed?.()) return false;
-  name = maskText(name);
+  const name = called(as);
   const tab = tabKey(ti, page);
   try {
     // PNG: a reshoot is byte-identical, PlayBlocks decodes PNG
@@ -2935,6 +2990,7 @@ async function takeScreenshot(page: Page | undefined, name: string): Promise<boo
     const file = ti.outputPath(`pb-shots/${String(++shotN).padStart(4, '0')}.png`);
     // What changed on the page since the last capture, from its change log: the
     // deltas between pictures, so the page can be rebuilt at any moment.
+    const beside = await besidePage(ti, page);
     const deltas = /^(after|appeared): /.test(name) ? recordDeltas(page) : undefined;
     // Masked values are painted over on the stored picture; a picture taken outside a step
     // (something appeared) masks too.
@@ -2958,14 +3014,18 @@ async function takeScreenshot(page: Page | undefined, name: string): Promise<boo
       reach !== 'page' && !(await shows())
         ? await pictureAtReach(page, reach).catch(() => undefined)
         : undefined;
-    if (wide && !(await shows())) {
+    const wider = !!wide && !(await shows());
+    if (wider) {
       mkdirSync(dirname(file), { recursive: true });
       writeFileSync(file, wide);
     } else await shot(page, { path: file, timeout: 3000, cover: masks.cover });
     const masked = masks.shown();
     await deltas;
+    await beside.taken(!!deltas);
+    // Where the page sits in a wider picture is not known.
+    const was = { masked: beside.masked, shown: wider ? somewhereIn(beside.shown) : beside.shown };
     const png = readFileSync(file);
-    const hash = createHash('sha256').update(png).digest('hex').slice(0, 12);
+    const hash = pictureId(png);
     // A step's picture with the same bytes as the last step's is not attached again: the log's shot
     // entry points at that one. A captioned one asked for is always attached, and the bell's never
     // stands in for the step's own.
@@ -2989,6 +3049,7 @@ async function takeScreenshot(page: Page | undefined, name: string): Promise<boo
     const step = /^(after|appeared): /.test(name);
     if (step && !keep && score) {
       recordEvent({ type: 'shot', name, tab, img: hash, bytes: png.length, file });
+      holdPicture(ti, { ...was, ...inFile(ti, file) });
       return true;
     }
     if (step && !keep) {
@@ -3003,7 +3064,7 @@ async function takeScreenshot(page: Page | undefined, name: string): Promise<boo
       bytes: png.length,
       ...(masked ? { masked: true } : {}),
     });
-    await ti.attach(name, { path: file, contentType: 'image/png' });
+    await keepPicture(ti, file, as, was);
     return true;
   } catch {
     return false;

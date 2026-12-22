@@ -32,6 +32,7 @@ import { PbError } from '../registry/index.ts';
 import { beginTest, endTest } from '../own/index.ts';
 import { dropMasks, dropMaskStore, maskDeep, resolve } from '../template/index.ts';
 import { writeHeldFrames } from './frames.ts';
+import { finishPictures } from './pictured.ts';
 import { keepProfile } from './phrasecost.ts';
 import { recordDeltas, type StepMode, usePage } from './run.ts';
 import { allBrowsers, closeTestSessions, registerBrowser, registerTestSession } from './session.ts';
@@ -258,8 +259,9 @@ export const test: TestType<
       } finally {
         // A test that asked for no page of its own still has the browsers its steps opened.
         await endOfTest(info);
-        // The pages its steps read and held are written now, into its run record.
+        // The pages and pictures its steps kept go into its run record now, without any secret it knows.
         await writeHeldFrames(info).catch(() => {});
+        await finishPictures(info).catch(() => {});
         recordForSuite(info);
         // What the reporter needs to keep and scan this test: its timeline (the density the record
         // states, and what it keeps), the signals and the visual settings, as the test has them.

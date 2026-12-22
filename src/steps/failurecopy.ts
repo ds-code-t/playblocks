@@ -42,10 +42,12 @@ import {
 } from '../records/index.ts';
 import { getTestScope } from '../data/index.ts';
 import { currentSettings, reachOf, timelineOf } from '../settings/index.ts';
+import { maskStamp } from '../template/index.ts';
 import { type AxTreeFile, readAxTree, writtenAxTree } from './axtree.ts';
 import { checkCopy } from './copycheck.ts';
 import { cutShown, heldSecrets, told } from './heldsecrets.ts';
 import { keepFrame, keptFrame, maskedFile } from './frames.ts';
+import { holdPicture, putFile, type Shown } from './pictured.ts';
 import { tabKey } from './session.ts';
 
 const lines = new WeakMap<TestInfo, string[]>();
@@ -80,9 +82,15 @@ export async function compositeAt(
   page: Page,
   reach: Reach,
   canvasText = false,
-): Promise<{ file: SnapshotFile; sheets: string[]; drawn: DrawnParts }> {
+): Promise<{ file: SnapshotFile; sheets: string[]; drawn: DrawnParts; shown: Shown }> {
   const read = await new BrowserDriver(page).read(RECIPES.failure, { reach, canvasText });
-  return { file: read.file(), sheets: read.sheets, drawn: read.drawn };
+  const { sheets, drawn } = read;
+  return {
+    file: read.file(),
+    sheets,
+    drawn,
+    shown: { boxes: read.shows, width: () => drawn.viewport.width },
+  };
 }
 
 /** A page as it stood at a failure, read then and held until it is known whether the test failed there. */
@@ -92,6 +100,9 @@ export interface FailureRead {
   file: SnapshotFile;
   /** What a drawing of it needs, or why there is none. */
   drawing: Awaited<ReturnType<typeof frameDrawing>> | Error;
+  /** Which masks its pictures were painted over for (`maskStamp`), and where they show a text. */
+  masked: number;
+  shown: Shown;
   /** Its full accessibility tree, where the browser gives one. */
   ax?: AxTreeFile;
   /** The test carried on after it. */
@@ -118,7 +129,8 @@ export async function readFailure(
   const t0 = performance.now();
   const when = whenNow();
   await maskFieldSecrets(page, ti).catch(() => 0);
-  const { file, drawn, sheets } = await compositeAt(page, reachOf(kind, scope), set.canvasText);
+  const masked = maskStamp();
+  const { file, drawn, sheets, shown } = await compositeAt(page, reachOf(kind, scope), set.canvasText);
   const drawing = await frameDrawing(page, drawn, sheets).catch((e: Error) => e);
   // Read by DevTools from outside, for as long as the rest together.
   const ax = withAx ? await readAxTree(page).catch(() => undefined) : undefined;
@@ -127,25 +139,25 @@ export async function readFailure(
     when,
     file,
     drawing,
+    masked,
+    shown,
     ...(ax ? { ax } : {}),
     ...(kind === 'softFailure' ? { soft: true } : {}),
     ms: Math.round(performance.now() - t0),
   };
 }
 
-/** The page at a failure as a frame of the run record: kept, and given back to be drawn. */
-async function keepFailureFrame(
+/** The page at a failure as a frame of the run record: kept, its id `told` once it is written. */
+function keepFailureFrame(
   ti: TestInfo,
-  { page, file, drawing, when, ms }: FailureRead,
+  { page, file, drawing, masked, when }: FailureRead,
   name: string,
-  snap?: Snapshot,
-): Promise<{ id: string; frame: SnapshotFile; assets: Map<string, Buffer> }> {
+  { snap, told }: { snap?: Snapshot; told?: (id: string) => void } = {},
+): void {
   if (drawing instanceof Error) throw drawing;
-  const { assets } = drawing;
-  const frame = keptFrame(file, drawing);
   const words = () => pageWords(snap ?? new Snapshot(file));
-  const id = await keepFrame(ti, { frame, words, assets, ms }, { name, tab: tabKey(ti, page) }, when);
-  return { id, frame, assets };
+  const note = { name, tab: tabKey(ti, page) };
+  keepFrame(ti, { file: () => file, drawn: drawing, words, masked }, note, { when, told });
 }
 
 /**
@@ -187,11 +199,17 @@ export async function keepFailureCopy(
     const picture = /^data:image\/png;base64,(.+)$/s.exec(file.screenshot ?? '');
     const png = picture && Buffer.from(picture[1], 'base64');
     try {
-      const fr = await keepFailureFrame(ti, at, 'the page at the failure', snap);
-      drawn = drawFrame(fr.frame, (n) => fr.assets.get(n));
-      out.push(
-        `- The page at the failure, kept as frame ${fr.id} of the run record (its tree, style sheets and pictures; no scripts): \`playblocks frames.page --launch <launch> --frame ${fr.id}\` draws it`,
-      );
+      if (at.drawing instanceof Error) throw at.drawing;
+      const { assets } = at.drawing;
+      drawn = drawFrame(keptFrame(at.file, at.drawing, at.masked), (n) => assets.get(n));
+      const line = out.push('- No frame of the page: it could not be written') - 1;
+      keepFailureFrame(ti, at, 'the page at the failure', {
+        snap,
+        told: (id) => {
+          out[line] =
+            `- The page at the failure, kept as frame ${id} of the run record (its tree, style sheets and pictures; no scripts): \`playblocks frames.page --launch <launch> --frame ${id}\` draws it`;
+        },
+      });
       const check = png
         ? await checkCopy(at.page.context().browser(), drawn, {
             png,
@@ -208,6 +226,17 @@ export async function keepFailureCopy(
     }
     const f = join(dir, 'snapshot.json');
     writeFileSync(f, JSON.stringify(file));
+    if (png)
+      holdPicture(ti, {
+        ...at,
+        picture: () => png,
+        put: (now) =>
+          putFile(
+            ti,
+            f,
+            JSON.stringify({ ...file, screenshot: `data:image/png;base64,${now.toString('base64')}` }),
+          ),
+      });
     kept.files.push('diagnosis/snapshot.json');
     await ti
       .attach('diagnosis: composite', { path: f, contentType: 'application/json' })
@@ -218,7 +247,7 @@ export async function keepFailureCopy(
     // Its picture, one of the run's pictures.
     if (png) {
       const { attachPicture } = await import('./run.ts');
-      await attachPicture(FAILED_PICTURE, png, ti, at.when).catch(() => undefined);
+      await attachPicture(FAILED_PICTURE, png, at, { ti, when: at.when }).catch(() => undefined);
     }
     out.push(
       '- Its picture with every element to click, at the failure: the flip book of this run (`playblocks dashboard`, the run, "at the failure"; or Runs in the Workbench)',
@@ -283,7 +312,7 @@ export async function keepFailureCopy(
 
 /** The page a test was stopped on, where a check had failed softly before: a frame of the run record too. */
 export async function keepStoppedAt(ti: TestInfo, read: FailureRead): Promise<void> {
-  await keepFailureFrame(ti, read, 'the page the test was stopped on');
+  keepFailureFrame(ti, read, 'the page the test was stopped on');
 }
 
 /** The lines the page at the failure adds to diagnosis.md. */
@@ -308,11 +337,17 @@ export async function keepSoftCopy(ti: TestInfo, page: Page | undefined): Promis
     // The first is the one a test with no harder failure failed by: its files hold the tree too.
     const at = await readFailure(ti, page, 'softFailure', undefined, n === 1);
     if (!at) return undefined;
-    const { id } = await keepFailureFrame(ti, at, `the page at soft failure ${n}`);
-    recordEvent({
-      type: 'log',
-      level: 'info',
-      msg: `soft failure: the page at that moment is kept as frame ${id} of the run record`,
+    const when = whenNow();
+    keepFailureFrame(ti, at, `the page at soft failure ${n}`, {
+      told: (id) =>
+        recordEvent(
+          {
+            type: 'log',
+            level: 'info',
+            msg: `soft failure: the page at that moment is kept as frame ${id} of the run record`,
+          },
+          when,
+        ),
     });
     return at;
   } catch (e) {

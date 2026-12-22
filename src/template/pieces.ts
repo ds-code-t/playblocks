@@ -1,7 +1,7 @@
 // A masked value that a page shows in pieces: `Sek<b>ret</b>-W9x` is one word to a person and three
 // texts to whoever reads the page, and no mask finds the value in any of them. So the texts are looked
 // at in a row, as they stand on the page, and each loses its part.
-import { MASK, seenLetters } from './masking.ts';
+import { MASK, type Masked, seenLetters } from './masking.ts';
 import { maskedBeginnings, maskedValues } from './resolve.ts';
 
 /**
@@ -19,22 +19,23 @@ const shownAs = (value: string) => value.split(/\s+/).map(escapeRe).join('\\s+')
 
 /**
  * Where a page's text shows a masked value, whole or (where a page repeats one) how it begins; `drawn`:
- * the text is as it is drawn, where a style may show other letters (capitals).
+ * the text is as it is drawn, where a style may show other letters (capitals). With `only`, one of these.
  */
-export function maskedStretches(said: string, drawn = false): Stretch[] {
+export function maskedStretches(said: string, drawn = false, only?: readonly Masked[]): Stretch[] {
   // Between its letters may stand what nobody sees: found without it, told by where they stood.
   const { text, at } = seenLetters(said);
-  if (at) return maskedStretches(text, drawn).map(([from, to, value]) => [at[from], at[to - 1] + 1, value]);
+  if (at)
+    return maskedStretches(text, drawn, only).map(([from, to, value]) => [at[from], at[to - 1] + 1, value]);
   const found: Stretch[] = [];
   const either = <T extends { anyCase: boolean }>(m: T) => ({ ...m, anyCase: drawn || m.anyCase });
-  for (const { value, anyCase } of maskedValues().map(either))
+  for (const { value, anyCase } of (only ?? maskedValues()).map(either))
     if (!anyCase && !/\s/.test(value))
       for (let at = text.indexOf(value); at >= 0; at = text.indexOf(value, at + value.length))
         found.push([at, at + value.length, value]);
     else
       for (const m of text.matchAll(new RegExp(shownAs(value), anyCase ? 'gi' : 'g')))
         found.push([m.index, m.index + m[0].length, value]);
-  for (const { value, anyCase, least } of maskedBeginnings().map(either)) {
+  for (const { value, anyCase, least } of only ? [] : maskedBeginnings().map(either)) {
     const same = (a: string, b: string) => (anyCase ? a.toLowerCase() === b.toLowerCase() : a === b);
     for (const m of text.matchAll(new RegExp(shownAs(value.slice(0, least)), anyCase ? 'gi' : 'g'))) {
       let end = m.index + m[0].length;

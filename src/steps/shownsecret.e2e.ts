@@ -1,0 +1,362 @@
+// A secret nobody knew for one when it showed: a page makes a key and shows it, and only a later line
+// says that it is a secret. What was kept of the page until then (its pictures, the page itself, what
+// they are called) is written once the test knows all its secrets, so no file of the run holds it, in
+// Playwright's own reports either. Nor does any hold a password written in the line that types it, whose
+// title a report gets before the field is found.
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { type TestContext, test } from 'node:test';
+import { filesLeft, freshProject, picturesLeft } from '../../scripts/testkit.ts';
+import { runTests } from '../config/index.ts';
+import { decodePng } from '../select/index.ts';
+
+/** Every report Playwright has that writes files, the one a run on several machines is merged from among them. */
+const CONFIG = `import { defineConfig } from 'playblocks';
+export default defineConfig({ workers: 1, reporter: [['playblocks/reporter'],
+  ['json', { outputFile: 'own.json' }], ['junit', { outputFile: 'junit.xml' }],
+  ['html', { open: 'never', outputFolder: 'html' }], ['blob', { outputDir: 'blob' }]] });
+`;
+
+/** What every spec here begins with: a page of the shop, and its key, which stands whole in no file of the project. */
+const HEAD = `import { afterTest, checkPage, expect, pb, profile, screen, test } from 'playblocks';
+const keyOf = (name) => ['Kv7', name, 'qZ9x'].join('-');
+const open = async (page, body, at = 'https://shop.test/') => {
+  await page.route(at + '**', (r) => r.fulfill({ contentType: 'text/html',
+    body: '<!doctype html><title>Shop</title><body style="font:20px sans-serif">' + body }));
+  await page.goto(at);
+};
+/** A page whose button makes a key after a while and shows it: by itself, and beside signs and words. */
+const make = (name, wait = 0, then = '') => '<button id="make">Make</button><label>Note <input></label><script>' +
+  'make.onclick = () => setTimeout(() => { const key = ' + JSON.stringify(name.split('')) + '.join("");' +
+  'const k = ["Kv7", key, "qZ9x"].join("-");' +
+  'document.body.insertAdjacentHTML("beforeend", "<p role=status>Your key <b style=color:#f00>" + k + "</b>.</p>' +
+  '<table><tr><th>Key</th><td style=color:#f00>" + k + "</td></tr></table>' +
+  '<p style=color:#f00>Code" + k + "! (key=" + k + "&page=2)</p>");' +
+  'console.log("made Code" + k + "."); ' + then + ' }, ' + wait + ');</script>';
+/** A part of a page that shows a key from the start. */
+const cell = (name) => '<table><tr><th>Key</th><td style=color:#f00 class=k></td></tr></table>' +
+  '<script>document.querySelector(".k").textContent = ' + shown(name) + '</script>';
+const shown = (name) => '["Kv7","' + name + '","qZ9x"].join("-")';
+const inFrame = (name) => '<h1>Shop</h1><button>Go</button><iframe id=f style="width:500px;height:120px"></iframe>' +
+  '<script>f.srcdoc = \`<body style="font:20px sans-serif"><table><tr><th>Key</th><td style=color:#f00>\${' +
+  shown(name) + '}</td></tr></table>\`</script>';
+const KEEP = 'save the "Key" Cell kept secret as "key"';
+`;
+
+const keyOf = (name: string) => ['Kv7', name, 'qZ9x'].join('-');
+
+/** A project's files after its run but its spec and the record's copy of it, where a line may say a value. */
+function ran(dir: string): [name: string, text: string][] {
+  return filesLeft(dir).filter(([p]) => !/(^|[/!])spec\.ts$/.test(p) && !p.startsWith('data/'));
+}
+
+/** The files that hold a text, by their names or in them, and where. */
+const holding = (files: [string, string][], value: string): string[] =>
+  files.flatMap(([p, text]) => {
+    const at = text.indexOf(value);
+    return p.includes(value) ? [p] : at < 0 ? [] : [`${p}: …${text.slice(Math.max(0, at - 60), at + 40)}…`];
+  });
+
+/** How many of a picture's pixels are the red that the pages here draw nothing but a key in. */
+function redIn(png: Buffer): number {
+  const { data } = decodePng(png);
+  let red = 0;
+  for (let i = 0; i < data.length; i += 4) if (data[i] > 200 && data[i + 1] < 90 && data[i + 2] < 90) red++;
+  return red;
+}
+
+/** Run a spec, and check that none of its keys is in a file or a picture of the run. */
+async function leavesNone(t: TestContext, spec: string, keys: string[], end: RegExp): Promise<string> {
+  const dir = freshProject(t, { 'playwright.config.ts': CONFIG, 't.spec.ts': HEAD + spec });
+  const said = await runTests(dir, {}).then(
+    () => 'passed',
+    (e: Error) => e.message,
+  );
+  assert.match(said, end);
+  const files = ran(dir);
+  for (const name of keys) assert.deepEqual(holding(files, keyOf(name)), [], name);
+  const pictures = picturesLeft(dir);
+  assert.ok(pictures.length > keys.length, 'the run keeps pictures');
+  assert.deepEqual(
+    pictures.filter(([, png]) => redIn(png)).map(([p]) => p),
+    [],
+  );
+  return dir;
+}
+
+/** How much of a picture is painted over. */
+function darkIn(png: Buffer): number {
+  const { data } = decodePng(png);
+  let dark = 0;
+  for (let i = 0; i < data.length; i += 4)
+    if (data[i] === 38 && data[i + 1] === 38 && data[i + 2] === 38) dark++;
+  return (dark * 4) / data.length;
+}
+
+test('a key the page showed before a line kept it secret is in no file of the run', async (t) => {
+  const dir = await leavesNone(
+    t,
+    `
+test('made', async ({ page }) => {
+  await open(page, make('made'));
+  await pb('click the "Make" Button');
+  await page.waitForTimeout(700);
+  await pb('enter "x" into the "Note" Textbox');
+  await pb(KEEP);
+  await pb('ensure the "Key" Cell is "{{key}}"');
+});
+test('slow', async ({ page }) => {
+  await open(page, make('slow', 300));
+  await pb('click the "Make" Button');
+  await page.waitForTimeout(1000);
+  await pb(KEEP);
+  await pb('click the "Make" Button');
+});
+test('field', async ({ page }) => {
+  await open(page, '<button>Go</button><label>Key <input readonly id=k style="color:#f00;width:300px"></label>' +
+    '<script>k.value = ' + shown('field') + '</script>');
+  await pb('click the "Go" Button');
+  await pb('save the "Key" Textbox value kept secret as "key"');
+});
+test('captioned', async ({ page }) => {
+  await open(page, '<button>Go</button>' + cell('captioned'));
+  await pb('take a screenshot as "all"');
+  await pb('take a screenshot of the "Key" Cell as "part"');
+  await pb(KEEP);
+});
+// What a test saves in the project goes into its Git.
+test('saved', async ({ page }) => {
+  await open(page, '<button>Go</button>' + cell('saved'));
+  await checkPage('Shop');
+  await screen('Shop', async () => { await pb('click the "Go" Button'); });
+  await pb(KEEP);
+});
+// A token longer than any text a log keeps.
+test('long', async ({ page }) => {
+  await open(page, '<button id=b>Go</button><table><tr><th>Key</th><td class=k></td></tr></table><script>' +
+    'const key = ' + shown('long') + ' + "x".repeat(400); b.onclick = () => {' +
+    'document.body.insertAdjacentHTML("beforeend", "<p role=status style=color:#f00;word-break:break-all>" + key + "</p>");' +
+    'console.log(key); setTimeout(() => { document.querySelector(".k").textContent = key;' +
+    'document.querySelector(".k").style.color = "#f00"; }, 600); }</script>');
+  await pb('click the "Go" Button');
+  await page.waitForTimeout(1000);
+  await pb(KEEP);
+});
+`,
+    ['made', 'slow', 'field', 'captioned', 'saved', 'long'],
+    /^passed$/,
+  );
+  // What tells of the page stays: each picture is covered where the key stood, and one from before it not at all.
+  const dark = Object.fromEntries(
+    picturesLeft(dir)
+      .map(([p, png]) => [/^test-results\/t-(\w+)\/pb-shots\/(.+)$/.exec(p), png] as const)
+      .flatMap(([m, png]) => (m ? [[`${m[1]} ${m[2]}`, darkIn(png)]] : [])),
+  );
+  const of = (name: string) =>
+    Object.entries(dark).flatMap(([p, n]) => (p.startsWith(`${name} `) ? [n] : []));
+  for (const name of ['made', 'field'])
+    for (const part of of(name)) assert.ok(part > 0.001 && part < 0.1, JSON.stringify(dark));
+  assert.ok(of('slow')[0]! < 0.0001, JSON.stringify(dark));
+  // The log calls each picture and page by its bytes as they are now.
+  const files = filesLeft(dir).map(([p]) => p);
+  const ids = new Set(
+    picturesLeft(dir).map(([, png]) => createHash('sha256').update(png).digest('hex').slice(0, 12)),
+  );
+  const logs = filesLeft(dir).filter(([p]) => p.endsWith('/log.jsonl'));
+  assert.equal(logs.length, 6);
+  for (const [p, text] of logs)
+    for (const [, kind, id] of text.matchAll(/"(img|frame):([0-9a-f]{12})"/g))
+      assert.ok(
+        kind === 'img' ? ids.has(id!) : files.some((f) => f.includes(`/frames/${id}.`)),
+        `${p} ${kind}:${id}`,
+      );
+  assert.ok(
+    files.includes('screens/Shop/screen.png') && files.some((p) => p.startsWith('frozen/Shop/frames/')),
+  );
+  // It is called by what else it says.
+  assert.ok(files.some((p) => /t-made\/attachments\/appeared-status-Your-key-/.test(p)));
+});
+
+test('nor where it stands in a frame, moves, goes away, or is on a page that is gone', async (t) => {
+  await leavesNone(
+    t,
+    `
+test('framed', async ({ page }) => {
+  await open(page, inFrame('framed'));
+  await pb('click the "Go" Button');
+  await pb('click the "Go" Button');
+  await pb(KEEP);
+});
+test('elsewhere', async ({ page }) => {
+  await page.route('https://bank.test/**', (r) => r.fulfill({ contentType: 'text/html',
+    body: '<!doctype html><body style="font:20px sans-serif">' + cell('elsewhere') }));
+  await open(page, '<h1>Shop</h1><button>Go</button><iframe src="https://bank.test/" style="width:500px;height:120px"></iframe>');
+  await pb('click the "Go" Button');
+  await pb('click the "Go" Button');
+  await pb(KEEP);
+});
+test('moved', async ({ page }) => {
+  await open(page, '<button onclick="for (let i = 0; i < 3; i++) setTimeout(() => ' +
+    'document.body.insertAdjacentHTML(\\'afterbegin\\', \\'<p>News</p>\\'), i * 40)">Go</button>' + cell('moved'));
+  await pb('click the "Go" Button');
+  await page.waitForTimeout(400);
+  await pb('click the "Go" Button');
+  await pb(KEEP);
+});
+test('turning', async ({ page }) => {
+  await open(page, '<style>@keyframes t { to { transform: translateY(200px) } }</style><button>Go</button>' +
+    '<div style="animation: t 1s infinite alternate">' + cell('turning') + '</div>');
+  await pb('click the "Go" Button');
+  await pb('click the "Go" Button');
+  await pb(KEEP);
+});
+test('gone', async ({ page }) => {
+  await open(page, '<button id=b>Go</button><script>b.onclick = () => { const p = document.createElement("p");' +
+    'p.setAttribute("role", "status"); p.style.color = "#f00"; p.textContent = ' + shown('gone') +
+    '; document.body.append(p); setTimeout(() => p.remove(), 900); }</script>');
+  await pb('click the "Go" Button');
+  await page.waitForTimeout(1500);
+  await pb('click the "Go" Button');
+  await page.waitForTimeout(1500);
+  await pb('save "' + keyOf('gone') + '" kept secret as "key"');
+});
+test('popup', async ({ page, context }) => {
+  await context.route('https://pop.test/**', (r) => r.fulfill({ contentType: 'text/html',
+    body: '<!doctype html><title>Pop</title><body style="font:20px sans-serif"><button>Ok</button>' + cell('popup') }));
+  await open(page, '<button onclick="window.open(\\'https://pop.test/\\')">Go</button>');
+  await pb('click the "Go" Button');
+  await page.waitForTimeout(500);
+  await pb('switch to the "Pop" Tab');
+  await pb('click the "Ok" Button');
+  await context.pages()[1].close();
+  await pb('save "' + keyOf('popup') + '" kept secret as "key"');
+});
+test('rooted', async ({ page }) => {
+  await open(page, '<div id=host></div><button>Go</button><script>host.attachShadow({ mode: "open" }).innerHTML =' +
+    '"<table><tr><th>Key</th><td style=color:#f00>" + ' + shown('rooted') + ' + "</td></tr></table>"</script>');
+  await pb('click the "Go" Button');
+  await pb(KEEP);
+});
+// More of a page than a test holds unwritten: its first ones are written before the key is a secret.
+test('big', async ({ page }) => {
+  await open(page, '<button onclick="n.textContent++">Go</button><b id=n>0</b>' + cell('big') +
+    '<script>for (let i = 0; i < 4500; i++) document.body.insertAdjacentHTML("beforeend", "<div><i>row " + i + "</i></div>")</script>');
+  for (let i = 0; i < 6; i++) await pb('click the "Go" Button');
+  await pb(KEEP);
+  await pb('click the "Go" Button');
+});
+`,
+    ['framed', 'elsewhere', 'moved', 'turning', 'gone', 'popup', 'rooted', 'big'],
+    /^passed$/,
+  );
+});
+
+test('nor where the test fails, before or after that line, or a cleanup says it', async (t) => {
+  const dir = await leavesNone(
+    t,
+    `
+const nope = (word) => pb(word + ' the "Nope" Button' + (word === 'verify' ? ' is visible' : ''), { timeout: 300 });
+const made = async (page, name) => {
+  await open(page, make(name));
+  await pb('click the "Make" Button');
+  await page.waitForTimeout(700);
+};
+test('fails', async ({ page }) => {
+  await made(page, 'fails');
+  await pb('enter "x" into the "Note" Textbox');
+  await pb(KEEP);
+  await nope('click');
+});
+test('soft', async ({ page }) => {
+  await made(page, 'soft');
+  await nope('verify');
+  await pb('enter "x" into the "Note" Textbox');
+  await pb(KEEP);
+});
+test('softframe', async ({ page }) => {
+  await open(page, inFrame('softframe'));
+  await pb('click the "Go" Button');
+  await nope('verify');
+  await pb(KEEP);
+});
+test('cleanup', async ({ page }) => {
+  afterTest('keeps the key', async () => { await pb(KEEP); });
+  await made(page, 'cleanup');
+  await nope('click');
+});
+test('dense', async ({ page }) => {
+  profile({ timeline: 'dense' });
+  await made(page, 'dense');
+  await pb('enter "x" into the "Note" Textbox');
+  await pb(KEEP);
+  await nope('click');
+});
+// A secret the test alone knows, beside signs, in all that Playwright's own reports quote.
+test('plain', async ({ page }) => {
+  const key = keyOf('plain');
+  await pb("log {{$mask('" + key + "')}}");
+  await open(page, '<p style=color:#f00></p>');
+  await test.step('sent ' + key + '.', async () => {});
+  await test.info().attach('for ' + key + '!', { body: 'ID-' + key + '%', contentType: 'text/plain' });
+  test.info().annotations.push({ type: 'key', description: '(' + key + ')' });
+  await page.locator('p').evaluate((p, k) => { p.innerHTML = 'Your code is ' + k + '.'; }, key);
+  await expect.soft(page.locator('p')).toHaveText('Hello', { timeout: 300 });
+  await expect(page.locator('p')).toHaveText('Welcome', { timeout: 300 });
+});
+`,
+    ['fails', 'soft', 'softframe', 'cleanup', 'dense', 'plain'],
+    /^6 failed, 0 passed/,
+  );
+  // Chrome's own pictures of the screen from before the key was one, which nothing here can draw in.
+  const screen = join(dir, 'test-results/t-dense/diagnosis/screen');
+  for (const f of readdirSync(screen))
+    if (f.endsWith('.jpg')) assert.equal(readFileSync(join(screen, f))[0], 0x89, f);
+  // The page at the failure is told by the name it is kept under.
+  const of = (end: RegExp) => filesLeft(dir).find(([p]) => end.test(p))?.[1] ?? '';
+  const [, id] = /kept as frame ([0-9a-f]{12})/.exec(of(/^test-results\/t-cleanup\/diagnosis\.md$/)) ?? [];
+  assert.ok(of(new RegExp(`/frames/${id}\\.json\\.gz$`)), `frame ${id}`);
+  const [, soft] = /kept as frame ([0-9a-f]{12})/.exec(of(/\/soft-\w+-r0\/log\.jsonl$/)) ?? [];
+  assert.ok(of(new RegExp(`/frames/${soft}\\.json\\.gz$`)), `frame ${soft}`);
+});
+
+test('a password written in the line that types it is in no report, whether its field is found or not', async (t) => {
+  const LINES = {
+    entered: 'enter "V" into the "Password" Textbox',
+    pasted: 'paste "V" into the "Password" Textbox',
+    put: 'set the "Password" Textbox to "V"',
+    inside: 'in the "Password" Textbox, enter "V"',
+    tried: 'try enter "V" into the "PIN" Textbox',
+    misspelt: 'enter "V" into the "Passwort" Textbox',
+    absent: 'enter "V" into the "PIN" Textbox',
+    asked: 'ensure the "Password" Textbox is "V"',
+    unlike: 'enter "V" into the "Pw" Textbox',
+    referred: 'enter "{{referred.it}}" into the "PIN" Textbox',
+  };
+  const typed = (name: string) => `${name}qq${name.length}z`;
+  const dir = freshProject(t, {
+    'playwright.config.ts': CONFIG,
+    'data/referred.json': JSON.stringify({ it: typed('referred') }),
+    't.spec.ts': `${HEAD}
+for (const [name, line] of Object.entries(${JSON.stringify(LINES)}))
+  test(name, async ({ page }) => {
+    await open(page, '<label>Password <input type="password"></label><label>Name <input></label>');
+    await pb(line.replace('V', name + 'qq' + name.length + 'z'), { timeout: 400 });
+  });
+test('another field', async ({ page }) => {
+  await open(page, '<label>Password <input type="password"></label><label>Name <input></label>');
+  await pb('enter "plainly" into the "Nmae" Textbox', { timeout: 400 });
+});
+`,
+  });
+  await assert.rejects(runTests(dir, {}), /6 failed, 5 passed/);
+  const files = ran(dir);
+  for (const name of Object.keys(LINES)) {
+    // Only the page tells what a field called "Pw" is, and the blob report was told the line by then.
+    const told = files.filter(([p]) => name !== 'unlike' || !p.endsWith('report.zip!report.jsonl'));
+    assert.deepEqual(holding(told, typed(name)), [], name);
+  }
+  // A text for a field that holds none is told as it is, where its name is misspelt too.
+  assert.ok(holding(files, 'plainly').some((p) => p.startsWith('.playblocks/own.json')));
+});

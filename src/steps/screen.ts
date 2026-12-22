@@ -24,7 +24,6 @@ import {
   likenessLine,
   replay,
   type SNode,
-  saveFrame,
   savedFrame,
   type Snapshot,
 } from '../snapshot/index.ts';
@@ -122,11 +121,16 @@ export async function captureScreen(
 ): Promise<string> {
   const dir = screenDir(name, cwd);
   mkdirSync(dir, { recursive: true });
-  const { takeFrame } = await import('./frames.ts');
-  const now = await takeFrame(page);
-  saveFrame(dir, now.frame, (n) => now.assets.get(n));
+  const { savePage } = await import('./frames.ts');
+  const { besidePage, holdPicture, inFile } = await import('./pictured.ts');
+  const { currentTestInfo } = await import('./run.ts');
+  const ti = currentTestInfo();
+  await savePage(ti, page, dir);
   const file = join(dir, 'screen.png');
+  const beside = ti && (await besidePage(ti, page));
   await shot(page, { path: file, type: 'png', scale: 'css', reach });
+  await beside?.taken(false);
+  if (beside) holdPicture(ti, { ...beside, ...inFile(ti, file) });
   return file;
 }
 
@@ -168,7 +172,7 @@ export async function screen(
           const l = howAlike(
             { frame: saved, picture: readFileSync(pic) },
             {
-              frame: (await takeFrame(page)).frame,
+              frame: await takeFrame(page),
               picture: await shot(page, { type: 'png', scale: 'css', reach }),
             },
           );

@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Snapshot } from '../snapshot/index.ts';
-import { appearedIn } from './bell.ts';
+import { appearedIn, named } from './bell.ts';
 
 const frame = (outcome: string, more = '') =>
   new Snapshot({
@@ -20,7 +20,7 @@ test('a line of text away from the middle of the changed box is what appeared', 
   const box = { x: 64, y: 192, width: 64, height: 64 };
   assert.deepEqual(appearedIn(frame('Card declined'), box, frame('')), {
     role: 'generic',
-    name: '"Card declined"',
+    words: 'Card declined',
   });
   // It was there before: nothing newly shows.
   assert.equal(appearedIn(frame('Card declined'), box, frame('Card declined')), undefined);
@@ -31,7 +31,7 @@ test('a change where the keyboard has its focus is the step’s own input', () =
   assert.equal(appearedIn(frame(''), box, frame('')), undefined);
   // The text it brings up in the same box is not.
   const both = { x: 0, y: 128, width: 192, height: 128 };
-  assert.equal(appearedIn(frame('Card declined'), both, frame(''))?.name, '"Card declined"');
+  assert.equal(appearedIn(frame('Card declined'), both, frame(''))?.words, 'Card declined');
 });
 
 test('of several new elements in the box the one that fills most of it is named', () => {
@@ -40,7 +40,7 @@ test('of several new elements in the box the one that fills most of it is named'
   const box = { x: 0, y: 192, width: 448, height: 128 };
   assert.deepEqual(appearedIn(frame('Card declined', more), box, frame('')), {
     role: 'status',
-    name: '"Try another card"',
+    words: 'Try another card',
   });
 });
 
@@ -74,19 +74,19 @@ const says = (words: string, role = '') =>
 
 test('new words in a line that was there are what appeared, and a number that goes on is not', () => {
   const box = { x: 0, y: 128, width: 192, height: 64 };
-  const named = (now: string, was: string, role = '') => appearedIn(says(now, role), box, says(was, role));
+  const shown = (now: string, was: string, role = '') => appearedIn(says(now, role), box, says(was, role));
   // A line kept free, blank or with a space that holds it open; and one text in place of another.
   for (const was of ['', '&nbsp;', 'Checking your card'])
-    assert.deepEqual(named('Card declined', was), { role: 'generic', name: '"Card declined"' }, was);
-  assert.equal(named('Card declined', 'Card declined'), undefined);
-  assert.equal(named('Checking, 11 s', 'Checking, 9 s'), undefined);
+    assert.deepEqual(shown('Card declined', was), { role: 'generic', words: 'Card declined' }, was);
+  assert.equal(shown('Card declined', 'Card declined'), undefined);
+  assert.equal(shown('Checking, 11 s', 'Checking, 9 s'), undefined);
   // The message as a whole says it, whatever in it holds the words.
   const alert = ' role="alert"';
   const span = (words: string) =>
     `<span data-pb-id="n8" data-pb-box="24,186,90,18" data-pb-hit="5">${words}</span>`;
-  assert.deepEqual(named(span('Card declined'), span(''), alert), { role: 'alert', name: '"Card declined"' });
+  assert.deepEqual(shown(span('Card declined'), span(''), alert), { role: 'alert', words: 'Card declined' });
   // Words that went away are nothing that appeared.
-  assert.equal(named('', 'Card declined'), undefined);
+  assert.equal(shown('', 'Card declined'), undefined);
 });
 
 test('a text too small for the picture is found by what it pushed away', () => {
@@ -95,9 +95,19 @@ test('a text too small for the picture is found by what it pushed away', () => {
   const box = { x: 0, y: 192, width: 192, height: 64 };
   assert.deepEqual(appearedIn(form(note('Card declined'), 210), box, form(note(''), 196)), {
     role: 'generic',
-    name: '"Card declined"',
+    words: 'Card declined',
     box: { x: 24, y: 176, width: 1232, height: 14 },
   });
   // Nothing moved there: what is new elsewhere is told by the box it changed.
   assert.equal(appearedIn(form(note('Card declined')), box, form(note(''))), undefined);
+});
+
+test('what appeared is called by whole words, and never by a part of a long one', () => {
+  assert.equal(named(''), '');
+  assert.equal(named('Card "Visa" declined'), JSON.stringify('Card "Visa" declined'));
+  const long = `Your key is ${'k'.repeat(100)} and stays`;
+  assert.equal(named(long), '"Your key is"');
+  assert.equal(named('k'.repeat(61)), '"…"');
+  assert.equal(named('k'.repeat(60)), JSON.stringify('k'.repeat(60)));
+  assert.equal(named('カ'.repeat(80)), JSON.stringify('カ'.repeat(60)));
 });

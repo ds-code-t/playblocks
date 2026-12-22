@@ -193,28 +193,32 @@ const remember = (file: string, f: SnapshotFile) => {
   if (recent.size > 64) recent.delete(recent.keys().next().value as string);
 };
 
-/** A frame from its stored bytes; one kept as changes is read against its base, in the same store. */
-function unpackIn(store: string | undefined, bytes: Buffer): SnapshotFile {
+/** A frame from its stored bytes; one kept as changes is read against its base, which `baseOf` gives by its id. */
+export function unpackFrame(bytes: Buffer, baseOf: (id: string) => SnapshotFile): SnapshotFile {
   const x = JSON.parse(gunzipSync(bytes).toString('utf8')) as Record<string, unknown>;
   if (x.kind !== 'changes') {
     assertFrame(x);
     return x;
   }
   assertChanges(x);
-  if (store === undefined) throw new PbError('E_INPUT', "a frame's changes are read in their store");
-  const at = frameFile(store, x.base);
-  if (!existsSync(at))
-    throw new PbError(
-      'E_INPUT',
-      `not a frame's changes here: the frame ${x.base} they are kept against is not in this store`,
-    );
-  const base = readFrame(at);
-  const f = withChanges(base, x.changes);
+  const f = withChanges(baseOf(x.base), x.changes);
   if (!f)
     throw new PbError('E_INPUT', `a frame's changes do not fit the frame ${x.base} they are kept against`);
   assertFrame(f);
   return f;
 }
+
+/** A frame from its stored bytes, its base in the same store. */
+const unpackIn = (store: string, bytes: Buffer): SnapshotFile =>
+  unpackFrame(bytes, (id) => {
+    const at = frameFile(store, id);
+    if (!existsSync(at))
+      throw new PbError(
+        'E_INPUT',
+        `not a frame's changes here: the frame ${id} they are kept against is not in this store`,
+      );
+    return readFrame(at);
+  });
 
 /** Where an agent session keeps its snapshots: a store of frames, each kept as changes against the one before. */
 export function sessionStore(cwd: string, session: string): string {

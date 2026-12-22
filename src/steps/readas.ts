@@ -16,6 +16,7 @@ import {
 } from '../template/index.ts';
 import { secretsSaid } from './bind.ts';
 import type { Plan, StepAction } from './grammar.ts';
+import { textsForSecrets } from './secretname.ts';
 
 /** How a value is written, by its text in the plan: the types and members it is read through, and its slot. */
 const howWritten = (a: StepAction, written: string | undefined) =>
@@ -65,13 +66,14 @@ export function textReadAs(
 
 /**
  * The values a line itself says are secret (`"hunter2" mask`, `save "hunter2" kept secret as "pin"`,
- * `{{$mask("hunter2")}}`) are secrets before it runs, for as long as the test does. They are asked of
- * the line's reading, where each is one kind of piece wherever it stands.
+ * `{{$mask("hunter2")}}`, and what it gives to a field called "Password") are secrets before it runs, for
+ * as long as the test does. They are asked of the line's reading, where each is one kind of piece
+ * wherever it stands.
  */
 export function maskLine(line: string, plan: Plan): void {
   maskWritten(line);
   const owner = getTestScope();
-  for (const written of secretsSaid(plan.reading))
+  for (const written of [...secretsSaid(plan.reading), ...textsForSecrets(plan.actions)])
     if (!hasReference(written)) addSecret(written, owner ? { owner } : {});
 }
 

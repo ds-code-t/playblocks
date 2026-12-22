@@ -2,10 +2,10 @@
 // made of. One DevTools read for each process of the page (a frame of another site has its own),
 // and a frame's own place asked only when something shows inside it. No script runs in the tab.
 import type { CDPSession, Page } from '@playwright/test';
-import { captureBoxes, type FrameElement, type Sought, textShowing } from './domsnap.ts';
+import { captureBoxes, type DsReply, type FrameElement, type Sought, textShowing } from './domsnap.ts';
 import { ownerOf } from './refs.ts';
 import { outside, screenScale } from './session.ts';
-import type { PictureBox } from './shot.ts';
+import { EVERYWHERE, type PictureBox } from './shot.ts';
 
 /**
  * Where a document stands in the window: the place of its corner, and how far one CSS pixel of its own
@@ -158,6 +158,49 @@ export async function boxesShowing(page: Page, sought: Sought): Promise<PictureB
       if (host) await read(fcdp, await inside(host.cdp, host.element, host.in, roots.get(host.cdp)!));
     } catch {
       // A frame that navigated or closed meanwhile shows nothing to cover.
+    }
+  }
+  return boxes;
+}
+
+/** One reply of a page's read, kept to be asked later. */
+export interface ReadReply {
+  reply: DsReply;
+  /** The screen's pixels for one CSS pixel of its boxes. */
+  px: number;
+  /** Of a frame in another process: the box of its element in the window. */
+  within?: PictureBox;
+}
+
+/**
+ * Where a page showed what is sought as it was read, in the window it had then: what `boxesShowing` asks a
+ * page that stands there still. Of a frame it says the box of the whole frame, and of a text whose
+ * shadow a style casts away from it everywhere, since neither can be asked any more.
+ */
+export function boxesRead(replies: ReadReply[], sought: Sought): PictureBox[] {
+  const boxes: PictureBox[] = [];
+  for (const { reply, px, within } of replies) {
+    const { hits, frames } = textShowing(reply, sought);
+    if (!hits.length) continue;
+    if (reply.strings.some((s) => s.includes('text-shadow'))) return [EVERYWHERE];
+    if (within) {
+      boxes.push(within);
+      continue;
+    }
+    for (const hit of hits) {
+      let { x, y, w, h } = hit.box;
+      // Out through the frames that hold its document, to the one that stands in the page itself.
+      let element = frames.get(hit.doc);
+      for (let up = element; up; up = frames.get(up.doc)) element = up;
+      if (element) {
+        const { nodes, layout, scrollOffsetX = 0, scrollOffsetY = 0 } = reply.documents[element.doc];
+        const at = layout.nodeIndex.indexOf(nodes.backendNodeId.indexOf(element.backend));
+        if (at < 0) return [EVERYWHERE];
+        [x, y, w, h] = layout.bounds[at];
+        x -= scrollOffsetX;
+        y -= scrollOffsetY;
+      }
+      boxes.push({ x: x / px, y: y / px, width: w / px, height: h / px });
     }
   }
   return boxes;

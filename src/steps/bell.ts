@@ -27,7 +27,7 @@ import { drawn } from '../element-types/index.ts';
 import { own } from '../own/index.ts';
 import { currentSettings, timelineOf } from '../settings/index.ts';
 import type { SNode, Snapshot } from '../snapshot/index.ts';
-import { MASK, secretTyped } from '../template/index.ts';
+import { MASK, maskStamp, maskText, secretTyped } from '../template/index.ts';
 import { feedOf, type Watch } from '../watch/index.ts';
 import { frameForBell, lastFrame } from './capture.ts';
 import { tabKey } from './session.ts';
@@ -261,8 +261,7 @@ async function captureAppeared(
   // Read from outside, within the level in force for steps: never taken in the page quietly.
   const { snap, read } = await frameForBell(page);
   if (secretTyped()) return;
-  const { keepInTurn, keptFrame, toldPage } = await import('./frames.ts');
-  const file = read.file();
+  const { keepFrame, toldPage } = await import('./frames.ts');
   b.seen = snap;
   // With no earlier read of the page to compare with, nothing can be told to be new.
   if (!before) return;
@@ -275,11 +274,21 @@ async function captureAppeared(
   // Of the phrase that woke this bell, whatever step runs by now.
   const stepRef = runningStep()?.ref;
   for (const w of shown)
-    b.watch.push({ kind: 'dom', sub: 'appeared', role: w.role, target: w.name, t, box: w.box, stepRef });
+    b.watch.push({
+      kind: 'dom',
+      sub: 'appeared',
+      role: w.role,
+      target: named(w.words),
+      t,
+      box: w.box,
+      stepRef,
+    });
   if (s && !timelineOf(s).keepPictures && s.visual.score === false) return;
   const { attachScreenshot } = await import('./run.ts');
-  const label = `${shown[0].role}${shown[0].name ? ` ${shown[0].name}` : ''}`;
-  await attachScreenshot(page, `appeared: ${label}`.slice(0, 160));
+  // What it says may turn out to be a secret: it is called by its words as the test knows them at its end.
+  const [{ role, words }] = shown;
+  const label = () => `${role} ${named(maskText(words))}`.trimEnd();
+  await attachScreenshot(page, () => `appeared: ${label()}`);
   const plain = PLAIN_ROLES.has(shown[0].role);
   const last = lastFrameKept.get(page);
   if (last && t - last.t < 2000 && (plain || !last.plain)) return;
@@ -287,14 +296,29 @@ async function captureAppeared(
   const { recordEvent } = await import('../records/index.ts');
   recordEvent({ type: 'style', ...styleFingerprint(snap.nodes) });
   // The page while it shows, kept as a frame of the run record like every kept page.
+  const masked = maskStamp();
   const drawn = await frameDrawing(page, read.drawn, read.sheets);
-  const { assets } = drawn;
-  const frame = keptFrame(file, drawn);
-  await keepInTurn(
+  const { elements } = read;
+  keepFrame(
     ti,
-    { frame, words: () => pageWords(snap), assets, ms: Date.now() - t, elements: read.elements },
-    { name: `when ${label} appeared`.slice(0, 160), tab: tabKey(ti, page) },
+    { file: () => read.file(), drawn, words: () => pageWords(snap), masked, elements, read },
+    { name: () => `when ${label()} appeared`, tab: tabKey(ti, page) },
   );
+}
+
+/** The most letters of its words an element that appeared is called by. */
+const CALLED = 60;
+/**
+ * What an element that appeared is called: its first words, cut between two of them; nothing where it says
+ * none. Of a long word nothing stands (a key, whose first letters no mask would find), but that one is there.
+ */
+export function named(words: string): string {
+  if (words.length <= CALLED) return words && JSON.stringify(words);
+  const start = words.slice(0, CALLED + 1);
+  const space = start.lastIndexOf(' ');
+  // Some languages write no spaces.
+  const cut = /^[!-~]+$/.test(start) ? '…' : words.slice(0, CALLED);
+  return JSON.stringify(space > 0 ? words.slice(0, space) : cut);
 }
 
 /** Roles that say nothing of what an element is: the bell names the nearest element with another. */
@@ -331,7 +355,7 @@ export function appearedIn(
   box: PictureBox,
   before: Snapshot,
   told = snap,
-): { role: string; name: string; box?: PictureBox } | undefined {
+): { role: string; words: string; box?: PictureBox } | undefined {
   const inFocus = (n: SNode) => !!n.el.closest?.('[data-pb-focused="1"]');
   const known = new Map<SNode, boolean>();
   const isNew = (n: SNode): boolean => {
@@ -379,15 +403,15 @@ export function appearedIn(
       }
     }
   }
-  const named = fresh.find((n) => !PLAIN_ROLES.has(n.role)) ?? fresh[0];
-  if (!named) return undefined;
-  const says = told.byRef.get(named.ref) ?? named;
+  const el = fresh.find((n) => !PLAIN_ROLES.has(n.role)) ?? fresh[0];
+  if (!el) return undefined;
+  const says = told.byRef.get(el.ref) ?? el;
   // A part of a masked value, whose mask stands in the element it begins in.
-  const gone = named.name || named.text ? MASK : '';
-  const words = (says.name || says.text || gone).replace(/\s+/g, ' ').trim().slice(0, 60);
+  const gone = el.name || el.text ? MASK : '';
+  const words = (says.name || says.text || gone).replace(/\s+/g, ' ').trim();
   return {
-    role: named.role || named.tag,
-    name: words ? JSON.stringify(words) : '',
+    role: el.role || el.tag,
+    words,
     ...(own ? { box: own } : {}),
   };
 }

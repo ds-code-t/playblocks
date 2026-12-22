@@ -28,6 +28,7 @@ import type { DriverHost } from './finder.ts';
 import { appOfFocus, focusHere, goTo, withApp } from './focus.ts';
 import { graftPlan } from './graft.ts';
 import { windowHolds } from './given.ts';
+import { ofWindow } from './pictured.ts';
 import { appOf } from './held.ts';
 import { keptWindow } from './maskshot.ts';
 import { acquire, holdForTest, machineName, useMachineNow } from './lock.ts';
@@ -286,8 +287,9 @@ async function noteDesktopChanges(
   const shown = changes.find((c) => c.kind === 'appear' && NOTABLE_DESKTOP.has(c.role));
   if (shown) {
     const { attachPicture } = await import('./run.ts');
+    const was = ofWindow(now);
     const png = keptWindow(await driver.screenshot(), now);
-    await attachPicture(`appeared: ${shown.role} ${shown.name}`.slice(0, 160), png);
+    await attachPicture(() => `appeared: ${shown.role} ${maskText(shown.name)}`.slice(0, 160), png, was);
   }
 }
 

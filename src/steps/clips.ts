@@ -138,7 +138,7 @@ export async function checkClip(
       const l = howAlike(
         { frame: saved, picture: pic },
         {
-          frame: saved ? (await takeFrame(page)).frame : undefined,
+          frame: saved ? await takeFrame(page) : undefined,
           picture: pic ? await shot(page, { type: 'png', timeout: 3000 }) : undefined,
         },
       );

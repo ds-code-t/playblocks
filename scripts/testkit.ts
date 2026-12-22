@@ -310,6 +310,19 @@ export function filesLeft(dir: string, root = dir): [string, string][] {
   });
 }
 
+/** Every picture (PNG) a run left in a folder, by its path as `filesLeft` gives it: those in a report's zip too. */
+export function picturesLeft(dir: string, root = dir): [string, Buffer][] {
+  return readdirSync(dir, { withFileTypes: true }).flatMap((e): [string, Buffer][] => {
+    if (e.name === 'node_modules') return [];
+    const p = join(dir, e.name);
+    const name = relative(root, p).replaceAll('\\', '/');
+    if (e.isDirectory()) return picturesLeft(p, root);
+    if (e.name.endsWith('.png')) return [[name, readFileSync(p)]];
+    if (!e.name.endsWith('.zip')) return [];
+    return [...unzipEntries(readFileSync(p), (n) => n.endsWith('.png'))].map(([n, b]) => [`${name}!${n}`, b]);
+  });
+}
+
 /** A folder's text files by relative path (with /), leaving out dependencies, results and dot files. */
 export function readTree(dir: string): Record<string, string> {
   const out: Record<string, string> = {};

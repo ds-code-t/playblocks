@@ -22,6 +22,7 @@ export { backendOfFound } from './held.ts';
 export { kept, outside, windowOf } from './session.ts';
 export {
   coverOver,
+  EVERYWHERE,
   paintedOver,
   type PictureBox,
   samePlaces,

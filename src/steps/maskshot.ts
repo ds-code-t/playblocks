@@ -14,6 +14,7 @@ import type { Page, TestInfo } from '@playwright/test';
 import {
   boxesShowing,
   coverOver,
+  EVERYWHERE,
   outside,
   paintedOver,
   type PictureBox,
@@ -33,13 +34,22 @@ import { halfTyped, holdsValue, MASK, maskedStretches, maskText, screenMasks } f
 import { feedOf } from '../watch/index.ts';
 import { pageStamp } from './capture.ts';
 
-/** Where a text shows a masked value: from, and up to. */
-const maskedParts = (text: string) => maskedStretches(text).map(([from, to]): [number, number] => [from, to]);
+/** Where a text shows a masked value, one of `only` where they are given: from, and up to. */
+const maskedParts = (text: string, only?: Hidden[]) =>
+  maskedStretches(text, false, only).map(([from, to]): [number, number] => [from, to]);
+
+type Hidden = ReturnType<typeof screenMasks>[number];
+
+/** What a page's texts are looked through for: any of these values. */
+export const sought = (values: Hidden[]): Sought => ({
+  holds: (text) => values.some((m) => holdsValue(text, m)),
+  across: (texts) => maskedParts(texts, values),
+});
 
 /** What a page's texts are looked through for: a masked value, or the letters of one typed at this moment. */
 function hiding(): Sought | undefined {
   const holds = holdsMasked();
-  return holds && { holds, across: maskedParts };
+  return holds && { holds, across: (texts) => maskedParts(texts) };
 }
 
 /** Whether a text shows a masked value; nothing to ask when no value is masked. */
@@ -52,17 +62,21 @@ function holdsMasked(): ((text: string | undefined) => boolean) | undefined {
 }
 
 /**
- * A picture of an app's window as it may be kept: painted over where the app's tree, read beside it,
- * shows a masked value (the innermost elements that do; the boxes are the picture's own pixels).
+ * Where a picture of an app's window shows what is sought: the innermost elements of its tree, read
+ * beside it, that do (the boxes are the picture's own pixels).
  */
-export function keptWindow(png: Buffer, snap: Snapshot): Buffer {
-  const holds = masking() && holdsMasked();
-  if (!holds) return png;
+export function windowBoxes(snap: Snapshot, holds: (text: string | undefined) => boolean): PictureBox[] {
   const all = snap.nodes.filter((n) => holds(n.name) || holds(n.text) || holds(snap.heldValue(n)));
   const outer = new Set(all.flatMap((n) => snap.ancestors(n)));
-  const boxes = all.flatMap((n) =>
+  return all.flatMap((n) =>
     n.box && !outer.has(n) ? [{ x: n.box.x, y: n.box.y, width: n.box.w, height: n.box.h }] : [],
   );
+}
+
+/** A picture of an app's window as it may be kept: painted over where a masked value shows. */
+export function keptWindow(png: Buffer, snap: Snapshot): Buffer {
+  const holds = masking() && holdsMasked();
+  const boxes = holds ? windowBoxes(snap, holds) : [];
   return boxes.length ? paintedOver(decodePng(png), boxes, 1) : png;
 }
 
@@ -112,7 +126,7 @@ export function maskCover(page: Page, on: boolean): { cover: () => Promise<Unsho
 }
 
 /** Whether pictures hide masked values (the setting); one taken outside a step hides them. */
-function masking(): boolean {
+export function masking(): boolean {
   try {
     return currentSettings().maskScreenshots;
   } catch {
@@ -128,7 +142,10 @@ setPictureCover((page) => (masking() ? maskCover(page, true).cover : undefined))
 
 // A kept page is masked by value: a masked text is written in it as the page holds it, not in the
 // letters a style draws.
-useMaskedWords((text) => maskText(text) !== text, maskedParts);
+useMaskedWords(
+  (text) => maskText(text) !== text,
+  (text) => maskedParts(text),
+);
 useKeptWords(maskText);
 
 /** A picture of one grey dot, in the place of one that may show a masked value and was not taken here. */
@@ -160,9 +177,6 @@ export async function keptSmall(page: Page, p: SmallPicture): Promise<Buffer> {
 
 /** How long before its file the runner's picture may have been taken (ms). */
 const PICTURED = 500;
-
-/** What is painted over in a page's picture where nothing tells what showed in it. */
-const ALL: PictureBox = { x: -1e6, y: -1e6, width: 2e6, height: 2e6 };
 
 /** Whether a page's document is younger than a moment: what it showed then is not known. */
 async function openedSince(page: Page, since: number): Promise<boolean> {
@@ -216,7 +230,7 @@ export async function coverRunnersPictures(info: TestInfo, pages: Page[]): Promi
       const painted = await paintedAs(png, page, since).catch(() => undefined);
       if (painted) [png, known] = [painted, true];
     }
-    if (!known) png = paintedOver(decodePng(was), [ALL], 1);
+    if (!known) png = paintedOver(decodePng(was), [EVERYWHERE], 1);
     if (png !== was) writeFileSync(path, png);
   }
   if (hides || taken.length)

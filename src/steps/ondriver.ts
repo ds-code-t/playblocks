@@ -49,6 +49,7 @@ import {
 import { fromHere, keyOf, loadActorFiles, userInfo } from './session.ts';
 import type { IfItFails } from './modes.ts';
 import { windowHolds } from './given.ts';
+import { ofWindow, somewhereIn } from './pictured.ts';
 import { keptWindow } from './maskshot.ts';
 import { keepNamed, type NamePlace, namesPlace, type ToName, toName } from './nameas.ts';
 import {
@@ -819,8 +820,14 @@ function onDriver(
             box = hit.box;
           });
         const snap = h.last && a.target ? h.last : await h.snap();
+        const was = ofWindow(snap);
         const png = keptWindow(await h.driver.screenshot(), snap);
-        await picture(`screenshot: ${caption}`, box ? await partOf(png, box, a.around ?? 0) : png);
+        if (box)
+          await picture(`screenshot: ${caption}`, await partOf(png, box, a.around ?? 0), {
+            ...was,
+            shown: somewhereIn(was.shown),
+          });
+        else await picture(`screenshot: ${caption}`, png, was);
         return caption;
       }
       default:

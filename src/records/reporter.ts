@@ -128,6 +128,8 @@ interface AttemptState {
   pw?: { at: number; title: string; ms: number; loc?: string; err?: string; in?: TestStep }[];
   /** How much of its worker's events was read for secrets while it runs. */
   read?: number;
+  /** How many of its attachments were looked through for secrets. */
+  attached?: number;
 }
 
 /** The first line of an error, as a record says it. */
@@ -139,6 +141,9 @@ const newAttempt = (): AttemptState => ({
   byRef: new Map(),
   refOf: stepRefs(),
 });
+
+/** The kinds of file a text is in. */
+const TEXT_FILE = /^text\/|json|markdown|xml/;
 
 /** Playwright's kinds of step that a record's steps are of. */
 const STEP = /^(test\.step|expect)$/;
@@ -246,6 +251,21 @@ export default class PlayBlocksReporter implements Reporter {
         ]),
       );
     if (step.error) step.error = this.#mask(step.error);
+  }
+
+  /**
+   * What a test attached itself, as every report shows it: its name, and a text it holds. A picture and
+   * a page of PlayBlocks' own come without secrets.
+   */
+  #maskAttached(attachments: TestResult['attachments']): void {
+    for (const a of attachments) {
+      if (/^(?:frame|asset): /.test(a.name)) continue;
+      a.name = this.#mask(a.name);
+      if (!a.body || !TEXT_FILE.test(a.contentType)) continue;
+      const text = a.body.toString('utf8');
+      const masked = this.#maskFile(text, { json: /json/.test(a.contentType) });
+      if (masked !== text) a.body = Buffer.from(masked, 'utf8');
+    }
   }
 
   /** What the test's worker has told of secrets since it was last asked: a value is told before it is used. */
@@ -440,10 +460,12 @@ export default class PlayBlocksReporter implements Reporter {
   onStepEnd(test: TestCase, result: TestResult, step: TestStep): void {
     const st = this.#attempts.get(result);
     if (!st) return;
-    if (step.error) {
-      this.#learnSoFar(test, result);
-      this.#maskStep(step);
-    }
+    const attached = result.attachments.slice(st.attached);
+    st.attached = result.attachments.length;
+    if (step.error || attached.length) this.#learnSoFar(test, result);
+    if (step.error) this.#maskStep(step);
+    // The report that is merged from several machines is told of them now.
+    if (this.#secrets.size) this.#maskAttached(attached);
     if (step.category === 'pw:api') {
       // Every Playwright call through the reporter's public steps: its title, source line,
       // time and error; the call's waiting log is added from a trace when the project keeps one.
@@ -537,7 +559,11 @@ export default class PlayBlocksReporter implements Reporter {
     // An event may be written before what it holds is known to be a secret (a step's own sentence):
     // the test's output folder keeps none in clear text.
     if (this.#secrets.size) writeFileSync(file, this.#maskRows(text));
-    return events;
+    // A picture painted over at the test's end is another file now.
+    const now = new Map(events.flatMap((e) => (e.type === 'repainted' ? [[e.img, e.hash]] : [])));
+    return events
+      .filter((e) => e.type !== 'repainted')
+      .map((e) => (now.has(e.img) ? { ...e, img: now.get(e.img) } : e));
   }
 
   onTestEnd(test: TestCase, result: TestResult): void {
@@ -564,6 +590,9 @@ export default class PlayBlocksReporter implements Reporter {
       result.errors.forEach((e, i) => {
         result.errors[i] = this.#mask(e);
       });
+      this.#maskAttached(result.attachments);
+      for (const a of [...test.annotations, ...result.annotations])
+        if (a.description) a.description = this.#maskWords(a.description);
     }
     // What a step did names it as the record's own list has it.
     const { steps, numberOf } = this.#stepsOf(st, result);
@@ -674,7 +703,7 @@ export default class PlayBlocksReporter implements Reporter {
         const name = `${attachments.length}-${this.#nameOf(basename(a.path))}`;
         mkdirSync(join(dir, 'attachments'), { recursive: true });
         const target = join(dir, 'attachments', name);
-        if (/^text\/|json|markdown|xml/.test(a.contentType)) {
+        if (TEXT_FILE.test(a.contentType)) {
           const raw = readFileSync(a.path, 'utf8');
           const text = /\.(ndjson|jsonl)$/.test(a.path)
             ? this.#maskRows(raw)
@@ -697,9 +726,7 @@ export default class PlayBlocksReporter implements Reporter {
         const name = `${attachments.length}-${slug(this.#nameOf(a.name)).slice(0, 40) || 'attachment'}.${ext}`;
         mkdirSync(join(dir, 'attachments'), { recursive: true });
         const target = join(dir, 'attachments', name);
-        if (/^text\/|json|markdown|xml/.test(a.contentType))
-          writeFileSync(target, this.#maskFile(a.body.toString('utf8'), { json: ext === 'json' }));
-        else writeFileSync(target, a.body);
+        writeFileSync(target, a.body);
         attachments.push({ name: a.name, file: `attachments/${name}`, type: a.contentType });
       }
     }
@@ -713,13 +740,14 @@ export default class PlayBlocksReporter implements Reporter {
       if (basename(out) === 'attachments' || basename(out) === 'diagnosis') out = dirname(out);
       const from = join(out, 'diagnosis');
       if (existsSync(from)) {
-        const to = join(dir, 'diagnosis');
-        cpSync(from, to, { recursive: true });
-        for (const f of readdirSync(to))
+        for (const f of readdirSync(from))
           if (/\.(ya?ml|json|md|txt)$/.test(f)) {
-            const p = join(to, f);
-            writeFileSync(p, this.#maskFile(readFileSync(p, 'utf8'), { json: f.endsWith('.json') }));
+            const p = join(from, f);
+            const text = readFileSync(p, 'utf8');
+            const masked = this.#maskFile(text, { json: f.endsWith('.json') });
+            if (masked !== text) writeFileSync(p, masked);
           }
+        cpSync(from, join(dir, 'diagnosis'), { recursive: true });
       }
     }
 

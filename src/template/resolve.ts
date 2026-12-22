@@ -158,6 +158,8 @@ interface MaskEntry {
   begun?: { least: number; owner?: object };
   /** The same value as a page writes it (`maskAs`), each masked by itself. */
   written?: Set<string>;
+  /** Which masks there were (`maskStamp`) once pictures were searched for it. */
+  hiddenAt?: number;
 }
 
 const masks = new Map<string, MaskEntry>();
@@ -222,7 +224,10 @@ function addText(value: string, o: MaskOptions): boolean {
       had.anyCase = true;
       maskTimes++;
     }
-    if (o.screens !== false) had.screens = true;
+    if (o.screens !== false && !had.screens) {
+      had.screens = true;
+      had.hiddenAt = ++maskTimes;
+    }
     return false;
   }
   if (!o.fromTag) tagMasked.delete(value);
@@ -232,6 +237,7 @@ function addText(value: string, o: MaskOptions): boolean {
     id: `m${++maskSeq}`,
     value,
     screens: o.screens !== false,
+    ...(o.screens !== false ? { hiddenAt: maskTimes } : {}),
     anyCase: !!o.anyCase,
     ...(o.owner ? { owner: o.owner } : {}),
   });
@@ -342,12 +348,15 @@ export function maskMap(): {
   }));
 }
 
-/** The values to blank on the page for a screenshot (only inside this process; never logged). */
-export function screenMasks(): { value: string; anyCase: boolean }[] {
+/**
+ * The values to blank on the page for a screenshot (only inside this process; never logged); of those
+ * known only `since` a stamp, what a picture taken then may show in clear.
+ */
+export function screenMasks(since = -1): { value: string; anyCase: boolean }[] {
   const short = maskShort();
   return (
     [...masks.values()]
-      .filter((m) => m.screens && (short || m.value.length >= 3))
+      .filter((m) => m.screens && (short || m.value.length >= 3) && (m.hiddenAt ?? 0) > since)
       // A text with a longer beginning, or the whole, holds the shortest one masked.
       .map((m) => ({ value: m.begun ? m.value.slice(0, m.begun.least) : m.value, anyCase: m.anyCase }))
   );

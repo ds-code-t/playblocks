@@ -50,6 +50,7 @@ import { outside } from '../driver-browser/index.ts';
 import { onSmallPicture, stopBells } from './bell.ts';
 import { cutShown, heldSecrets, told } from './heldsecrets.ts';
 import { keptSmall, mayShowMasked } from './maskshot.ts';
+import { besideMoment, holdPicture, inFile, type Painted } from './pictured.ts';
 
 const RANK: Record<DiagnosisLevel, number> = { off: 0, light: 1, full: 2 };
 
@@ -73,6 +74,8 @@ interface Frame {
   at: number;
   /** A PNG or a JPEG; empty while it is painted, and when it could not be. */
   data: Buffer;
+  /** What tells, at the test's end, whether it shows what is a secret then. */
+  beside: Painted;
 }
 
 interface PageRec {
@@ -256,11 +259,11 @@ export async function recordPage(ti: TestInfo | undefined, page: Page | undefine
     rec.window = Math.max(rec.window, want.window);
   }
   if (!rec.pages.has(page)) rec.pages.set(page, { small: [], frames: [], painting: new Set() });
-  await follow(rec);
+  await follow(ti, rec);
 }
 
 /** Start or stop the parts as the level in force now asks: the test's own, or a step's above it. */
-async function follow(rec: Rec): Promise<void> {
+async function follow(ti: TestInfo, rec: Rec): Promise<void> {
   const { own, raised } = rec;
   rec.level = RANK[raised.level] > RANK[own.level] ? raised.level : own.level;
   rec.screen = own.screen || raised.screen;
@@ -289,7 +292,7 @@ async function follow(rec: Rec): Promise<void> {
         rec.off.set('slow frames', (e as Error).message.split('\n')[0]);
       }
     }
-    if (rec.screen && !pr.screen) await startScreen(rec, pr, page);
+    if (rec.screen && !pr.screen) await startScreen(ti, rec, pr, page);
     if (rec.level === 'full' && !rec.trace) await startTrace(rec, page);
   }
 }
@@ -313,7 +316,7 @@ onBlockProfile((scope) => {
   } catch {
     return;
   }
-  void follow(rec).catch(() => undefined);
+  void follow(ti, rec).catch(() => undefined);
 });
 
 /** Keep a picture in a ring, dropping what is older than the window. */
@@ -327,7 +330,7 @@ onSmallPicture((ti, page, p) => {
   const rec = recs.get(ti);
   const pr = rec && rec.level !== 'off' ? rec.pages.get(page) : undefined;
   if (!pr || !rec) return;
-  const frame: Frame = { at: p.at, data: Buffer.alloc(0) };
+  const frame: Frame = { at: p.at, data: Buffer.alloc(0), beside: besideMoment(ti, page) };
   keepIn(pr.small, frame, rec.window);
   painted(pr, frame, () => keptSmall(page, p));
 });
@@ -344,7 +347,7 @@ function painted(pr: PageRec, frame: Frame, take: () => Promise<Buffer>): Promis
   return work;
 }
 
-async function startScreen(rec: Rec, pr: PageRec, page: Page): Promise<void> {
+async function startScreen(ti: TestInfo, rec: Rec, pr: PageRec, page: Page): Promise<void> {
   pr.screen = async () => {};
   try {
     const { screenPictures, shot } = await import('../driver-browser/index.ts');
@@ -363,7 +366,7 @@ async function startScreen(rec: Rec, pr: PageRec, page: Page): Promise<void> {
         changed = false;
         // While a secret is typed the screen shows how it begins.
         if (secretTyped()) continue;
-        const frame: Frame = { at: Date.now(), data: Buffer.alloc(0) };
+        const frame: Frame = { at: Date.now(), data: Buffer.alloc(0), beside: besideMoment(ti, page) };
         keepIn(pr.frames, frame, rec.window);
         await painted(pr, frame, () => shot(page, { scale: 'css', timeout: 3000 }));
       } while (changed && !page.isClosed());
@@ -372,7 +375,7 @@ async function startScreen(rec: Rec, pr: PageRec, page: Page): Promise<void> {
     // Chrome sends at most five a second (each acknowledged late), the newest each time.
     pr.screen = await screenPictures(page, ({ jpeg, at }) => {
       if (mayShowMasked()) void take();
-      else keepIn(pr.frames, { at, data: jpeg }, rec.window);
+      else keepIn(pr.frames, { at, data: jpeg, beside: besideMoment(ti, page) }, rec.window);
     });
   } catch (e) {
     rec.off.set('screen recording', (e as Error).message.split('\n')[0]);
@@ -541,7 +544,7 @@ show(names.length - 1);
 }
 
 /** Write a ring of pictures into the diagnosis folder with a flip-book; its file, or nothing. */
-function writeRing(dir: string, name: string, kept: Frame[], what: string): string | undefined {
+function writeRing(ti: TestInfo, dir: string, name: string, kept: Frame[], what: string): string | undefined {
   const ring = kept.filter((f) => f.data.length);
   if (!ring.length) return undefined;
   const sdir = join(dir, name);
@@ -551,6 +554,7 @@ function writeRing(dir: string, name: string, kept: Frame[], what: string): stri
     const file = `${String(i + 1).padStart(4, '0')}.${fr.data[0] === 0x89 ? 'png' : 'jpg'}`;
     writeFileSync(join(sdir, file), fr.data);
     names.push(`${name}/${file}`);
+    holdPicture(ti, { ...fr.beside, ...inFile(ti, join(sdir, file)) });
   }
   const f = join(dir, `${name}.html`);
   writeFileSync(f, flipBook(names, what));
@@ -629,6 +633,7 @@ export async function finishRecording(ti: TestInfo): Promise<void> {
     if (failed) {
       await Promise.all(pr.painting);
       const small = writeRing(
+        ti,
         dir,
         `pictures${tag}`,
         pr.small,
@@ -640,7 +645,7 @@ export async function finishRecording(ti: TestInfo): Promise<void> {
           `- The last ${pr.small.length} small pictures of the window, taken as it changed while the steps acted or waited: \`diagnosis/pictures${tag}.html\``,
         );
       }
-      const screen = writeRing(dir, `screen${tag}`, pr.frames, 'pictures of the screen');
+      const screen = writeRing(ti, dir, `screen${tag}`, pr.frames, 'pictures of the screen');
       if (screen) {
         await attach(`diagnosis: screen${tag}`, screen, 'text/html');
         lines.push(`- The last ${pr.frames.length} pictures of the screen: \`diagnosis/screen${tag}.html\``);

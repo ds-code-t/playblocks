@@ -146,6 +146,10 @@ function finish(png: Buffer, o: ShotOptions, covers: PictureBox[], px: number): 
 /** How often a picture is taken again while what must not show in it comes, goes or moves. */
 const TRIES = 3;
 
+const FAR = 1e6;
+/** The whole of a picture, whatever its size. */
+export const EVERYWHERE: PictureBox = { x: -FAR, y: -FAR, width: 2 * FAR, height: 2 * FAR };
+
 /** Whether two boxes are one place: a value that stands still is read at the same one, to the last digit. */
 const samePlace = (a: PictureBox, b: PictureBox) =>
   a.x === b.x && a.y === b.y && a.width === b.width && a.height === b.height;
@@ -169,9 +173,7 @@ export function coverOver(asked: Unshown[]): PictureBox[] {
     if (!again) once.push(box);
     else if (!places.some((p) => samePlace(p, box))) places.push(box);
   }
-  const far = 1e6;
-  const everywhere = { x: -far, y: -far, width: 2 * far, height: 2 * far };
-  if (!once.length) return !places.length && asked.some((a) => a.passed) ? [everywhere] : places;
+  if (!once.length) return !places.length && asked.some((a) => a.passed) ? [EVERYWHERE] : places;
   const span = (from: 'x' | 'y', size: 'width' | 'height') => {
     const low = Math.min(...once.map((b) => b[from]));
     return [low, Math.max(...once.map((b) => b[from] + b[size])) - low];
@@ -179,9 +181,9 @@ export function coverOver(asked: Unshown[]): PictureBox[] {
   const [x, width] = span('x', 'width');
   const [y, height] = span('y', 'height');
   const [w, h] = [Math.max(...once.map((b) => b.width)), Math.max(...once.map((b) => b.height))];
-  if (height <= h + 1) return [...places, { x: -far, y, width: 2 * far, height }];
-  if (width <= w + 1) return [...places, { x, y: -far, width, height: 2 * far }];
-  return [everywhere];
+  if (height <= h + 1) return [...places, { x: -FAR, y, width: 2 * FAR, height }];
+  if (width <= w + 1) return [...places, { x, y: -FAR, width, height: 2 * FAR }];
+  return [EVERYWHERE];
 }
 
 /**
