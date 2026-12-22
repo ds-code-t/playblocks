@@ -3,10 +3,11 @@
 status: active
 purpose: Take step 5m of docs/plan.md: the rest of what pass 5c of 3t-2, 3x and 4b found (findings 3 and 5 to 9 of docs/review/2026-12-22-5c-second-passes.md), to completion
 started: 2026-12-22T09:30:13Z
-last seen: 2026-12-22T09:41:06Z
+last seen: 2026-12-22T09:46:18Z
 inbox mark: 2026-12-22T09:40:53Z
 
 ## Log
 - 2026-12-22T09:30:13Z started: Take step 5m of docs/plan.md: the rest of what pass 5c of 3t-2, 3x and 4b found (findings 3 and 5 to 9 of docs/review/2026-12-22-5c-second-passes.md), to completion
 - 2026-12-22T09:30:15Z claimed step-5m
 - 2026-12-22T09:41:06Z Findings 3 (a try inside a verify) and 5 (the first click after open) are built and tested here; finding 6 (Material UI) next
+- 2026-12-22T09:46:18Z changed what step-5m touches
