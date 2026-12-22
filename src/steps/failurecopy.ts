@@ -109,6 +109,7 @@ export async function readFailure(
   page: Page | undefined,
   kind: 'hardFailure' | 'softFailure',
   scope?: ReturnType<typeof getTestScope>,
+  withAx = true,
 ): Promise<FailureRead | undefined> {
   if (!page || page.isClosed?.() || typeof page.evaluate !== 'function') return undefined;
   const set = currentSettings(scope);
@@ -118,8 +119,8 @@ export async function readFailure(
   await maskFieldSecrets(page, ti).catch(() => 0);
   const { file, drawn, sheets } = await compositeAt(page, reachOf(kind, scope), set.canvasText);
   const drawing = await frameDrawing(page, drawn, sheets).catch((e: Error) => e);
-  // Read by DevTools from outside.
-  const ax = await readAxTree(page).catch(() => undefined);
+  // Read by DevTools from outside, for as long as the rest together.
+  const ax = withAx ? await readAxTree(page).catch(() => undefined) : undefined;
   return {
     page,
     when,
@@ -303,7 +304,8 @@ export async function keepSoftCopy(ti: TestInfo, page: Page | undefined): Promis
   softCount.set(ti, n);
   if (n > 5) return undefined;
   try {
-    const at = await readFailure(ti, page, 'softFailure');
+    // The first is the one a test with no harder failure failed by: its files hold the tree too.
+    const at = await readFailure(ti, page, 'softFailure', undefined, n === 1);
     if (!at) return undefined;
     const { id } = await keepFailureFrame(ti, at, `the page at soft failure ${n}`);
     recordEvent({
