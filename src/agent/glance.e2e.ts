@@ -107,7 +107,7 @@ test('pay for the order', async ({ page }) => {
 
 const ANSWERS = `<!doctype html><title>Till</title>
 <button id="pay">Pay</button> <button id="say">Order</button> <button id="tell">Check</button>
-<p id="answer"></p><p id="balance">Balance 12 dollars</p>
+<p id="answer"></p><p id="balance">Balance 12 dollars</p><p role="alert">Not saved: quota</p>
 <script>
 const $ = (id) => document.getElementById(id);
 $('pay').onclick = () => {
@@ -133,15 +133,18 @@ test('the answer after a button that is off or says it is busy comes with the cl
     await cli('host', 'stop').catch(() => {});
     server.close();
   });
-  assert.ok(
-    (await cli('session', 'start', `http://127.0.0.1:${(server.address() as { port: number }).port}/`)).ok,
-  );
+  const at = `http://127.0.0.1:${(server.address() as { port: number }).port}/`;
+  assert.ok((await cli('session', 'start', at)).ok);
   const says = async (sentence: string) =>
     ((await cli('step', sentence)).items ?? []).map(String).filter((l) => l.startsWith('!'));
-  assert.match(
-    (await says('click the "Pay" Button')).join('\n'),
-    /^! new n\d+ text "Card declined" \(error\) since last step$/,
-  );
+  // What stood on the page as it opened is told once, with the first reply that tells of the page.
+  const DECLINED = /^! new n\d+ text "Card declined" \(error\) since last step$/;
+  const QUOTA = /^! there n\d+ alert "Not saved: quota" \(error\)$/;
+  const first = await says('click the "Pay" Button');
+  assert.equal(first.length, 2, first.join('\n'));
+  assert.match(first[0]!, DECLINED);
+  assert.match(first[1]!, QUOTA);
+  assert.deepEqual(await says('ensure the "Pay" Button is visible'), []);
   assert.match(
     (await says('click the "Order" Button')).join('\n'),
     /^! changed n\d+ text "Order placed" \(success\) since last step$/,
@@ -150,6 +153,22 @@ test('the answer after a button that is off or says it is busy comes with the cl
     (await says('click the "Check" Button')).join('\n'),
     /^! changed n\d+ text "Balance 12 dollars" turned red \(warning\) since last step$/,
   );
+  // The same on a page that is opened and clicked at once, whatever was shown of the one before.
+  for (const between of [undefined, 'ensure the "Pay" Button is visible']) {
+    assert.ok((await cli('open', at)).ok);
+    if (between) assert.deepEqual(await says(between), []);
+    const reply = ((await cli('step', 'click the "Pay" Button')).items ?? []).slice(1).map(String);
+    assert.match(reply[0]!, /^page: Till \(loaded again\), step \d, acted on n\d+/);
+    assert.match(reply[1]!, DECLINED);
+    assert.match(reply[2]!, QUOTA);
+    assert.ok(
+      reply.some((l) => /^n\d+ button "Order"$/.test(l)),
+      `its controls are told too: ${reply.join('\n')}`,
+    );
+  }
+  assert.ok((await cli('open', at)).ok);
+  const opened = ((await cli('glance')).items ?? []).map(String).filter((l) => l.startsWith('!'));
+  assert.match(opened.join('\n'), /^! new n\d+ alert "Not saved: quota" \(error\) since last step$/);
 });
 
 test("a run that fails at its last step says what the passes had there, and no row's own controls", async (t) => {

@@ -115,6 +115,25 @@ test('what changed says to wait while the control is off, something loads or a t
   assert.equal(waits(button('Pay', 'disabled') + MSG('12 rows'), button('Pay', 'disabled')), false);
 });
 
+test('a page nothing was told of yet: what stands on it is there, what came since is new, and it says where it is from', () => {
+  const alert = '<p #n5 role="alert" @10,10,200,20>Not saved</p>';
+  const before = page(PAY + alert + MSG(''));
+  const from = page('', { title: 'Cart', url: 'http://shop.test/cart', doc: 'n500' });
+  const now = page(PAY + alert + MSG('Card declined'));
+  assert.deepEqual(told({ before, now, untold: true, from }), [
+    'page: Checkout (new page, from "Cart")',
+    '! new n8 text "Card declined" (error) since last step',
+    '! there n5 alert "Not saved" (error)',
+    'n7 button "Pay"',
+  ]);
+  const f = { rules: ATTENTION_RULES, lines: 40, before, untold: true, from };
+  // What was there all along is no answer: the page is still waited for.
+  assert.equal(look({ ...f, now: before }).changed, false);
+  assert.equal(look({ ...f, now }).changed, true);
+  // With no page before it at all.
+  assert.ok(told({ now }).includes('! there n5 alert "Not saved" (error)'));
+});
+
 test('nothing changed is one line, and a check that is told whole lists the controls', () => {
   const now = page(PAY);
   assert.deepEqual(told({ before: page(PAY), now }), ['page: Checkout: nothing changed']);

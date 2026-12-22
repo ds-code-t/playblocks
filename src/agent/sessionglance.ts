@@ -4,7 +4,7 @@
 import { baselineOfSentences, type StepBaseline } from '../record-tools/index.ts';
 import type { OpContext } from '../registry/index.ts';
 import { joinSettings, runSettings, type SettingsPatch } from '../settings/index.ts';
-import { loadSnapshot, type Snapshot } from '../snapshot/index.ts';
+import { loadSnapshot, sameDocument, type Snapshot } from '../snapshot/index.ts';
 import { type AttentionFlag, collectFlags, type FlagRule, rulesHere } from './attention.ts';
 import { flagLine, type GlanceFacts, glance, headOf, look } from './glance.ts';
 import { toldPage } from '../steps/index.ts';
@@ -21,6 +21,8 @@ export interface Doings {
   acted?: { ref: string; box?: string };
   /** It gave input. */
   input: boolean;
+  /** The page as it was last read before it. */
+  last?: Snapshot;
   /** The pages it read, the oldest first. */
   pages: Snapshot[];
   /** The last row of the event stream before it. */
@@ -49,6 +51,7 @@ export function noteDoings(
     lines: setting.lines,
     ...(o.sentence ? { sentence: o.sentence } : {}),
     input: false,
+    ...(s.last ? { last: s.last } : {}),
     pages: [],
     from: s.watch?.rows.at(-1)?.seq ?? 0,
   };
@@ -173,7 +176,12 @@ export async function sessionGlance(
   const { rules } = rulesHere(ctx.cwd);
   const step = d.sentence && (s.said?.length ?? 0) + 1;
   const place = { ...(step ? { step } : {}), ...(d.acted ? { acted: d.acted } : {}) };
-  const before = s.shown ?? d.pages[0];
+  // Told against the page last shown, or, where the call began on another one, against that one as
+  // the call met it: its answer is told and waited for as on a page that is known.
+  const met = d.pages[0] ?? d.last;
+  const from = s.shown;
+  const known = from && (!met || sameDocument(from, met));
+  const before = known ? from : met;
   const moved =
     d.input || !!s.watch?.rows.some((r) => r.seq > d.from && r.kind === 'nav' && r.sub === 'committed');
   // Asked when it is told: a page read before a value was known to be a secret may hold it.
@@ -183,6 +191,7 @@ export async function sessionGlance(
     rules,
     lines: d.lines,
     ...(before ? { before: toldPage(before) } : {}),
+    ...(known ? {} : { untold: true, ...(from ? { from: toldPage(from) } : {}) }),
     ...place,
   });
 
@@ -196,7 +205,8 @@ export async function sessionGlance(
       if (!page) break;
       now = page;
       seen = look(facts(now));
-      if (how === 'asked' || ((seen.changed || seen.shouts.length) && !seen.waits)) break;
+      if (how === 'asked' || ((seen.changed || seen.shouts.some((x) => x.how !== 'there')) && !seen.waits))
+        break;
       notePage(d, now);
       if (Date.now() >= until || !(await changes(s, stamp, until))) break;
     }
@@ -213,7 +223,12 @@ export async function sessionGlance(
       ...flags.filter((f) => f.row.kind !== 'dialog').map((f) => flagLine(f, rows).line),
     ];
   seen ??= look(facts(now));
-  if (how === 'done' && !moved && !flags.length && !seen.shouts.some((x) => x.how !== 'gone')) {
+  if (
+    how === 'done' &&
+    !moved &&
+    !flags.length &&
+    !seen.shouts.some((x) => x.how !== 'gone' && x.how !== 'there')
+  ) {
     s.glanced = false;
     return [];
   }

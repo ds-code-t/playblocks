@@ -24,13 +24,17 @@ import {
 } from '../snapshot/index.ts';
 import type { WatchRow } from '../watch/index.ts';
 import { type AttentionFlag, type FlagRule, type Rank, RANKS } from './attention.ts';
-import { overlaysOf, saysToWait, saysWait, type Shout, shoutsBetween } from './pageattention.ts';
+import { overlaysOf, saysToWait, saysWait, type Shout, shoutsBetween, shoutsOn } from './pageattention.ts';
 import { againstBaseline, type BaselineSide } from './pagebaseline.ts';
 
 export interface GlanceFacts {
   now: Snapshot;
-  /** The page as it was last seen; without one, nothing is told as new or gone. */
+  /** The page as it was last seen; without one, nothing is told as new or gone, only as there. */
   before?: Snapshot;
+  /** Nothing was told of the page yet, though it was read before (`before`): what shouts on it all along is told as there. */
+  untold?: boolean;
+  /** The page last told of, where it is another one than the page before. */
+  from?: Snapshot;
   /** The pages read while the step ran (a check that waits looks again and again), the oldest first. */
   between?: Snapshot[];
   rules: FlagRule[];
@@ -65,13 +69,15 @@ function titleOf(snap: Snapshot): string {
 }
 
 /** The first line: where it is, which step, and what the step acted on. */
-export function headOf(f: Pick<GlanceFacts, 'now' | 'before' | 'step' | 'sentence' | 'acted'>): string {
-  const from =
-    f.before && !sameDocument(f.before, f.now)
-      ? titleOf(f.before) === titleOf(f.now)
-        ? ' (loaded again)'
-        : ` (new page, from ${JSON.stringify(titleOf(f.before))})`
-      : '';
+export function headOf(
+  f: Pick<GlanceFacts, 'now' | 'before' | 'from' | 'step' | 'sentence' | 'acted'>,
+): string {
+  const other = f.before && !sameDocument(f.before, f.now) ? f.before : f.from;
+  const from = !other
+    ? ''
+    : titleOf(other) === titleOf(f.now)
+      ? ' (loaded again)'
+      : ` (new page, from ${JSON.stringify(titleOf(other))})`;
   return [
     `page: ${titleOf(f.now)}${from}`,
     ...(f.step ? [`step ${f.step}${f.sentence ? ` ${f.sentence}` : ''}`] : []),
@@ -242,7 +248,7 @@ function controlLines(f: GlanceFacts, shown: Set<SNode | undefined>, max: number
   const { now } = f;
   const all = listed(now, { mode: 'human' }).filter((n) => isControl(now, n));
   // Told once: when it is asked for, and on a page not seen before.
-  const first = f.controls === 'always' || !f.before || !sameDocument(f.before, now);
+  const first = f.controls === 'always' || !!f.from || !f.before || !sameDocument(f.before, now);
   const only = all.length || !first ? [] : heldLines(f);
   const overlays = overlaysOf(now);
   const on = (n: SNode) => overlays.some((o) => o === n || o.el.contains(n.el));
@@ -287,22 +293,26 @@ export function look(f: GlanceFacts): Seen {
   const { before, now, rules } = f;
   const fresh = !before || !sameDocument(before, now);
   const all = fresh || before === now ? [] : changesBetween(before, now, bare);
-  const shouts = [
+  const came = [
     ...(before && before !== now ? shoutsBetween(rules, before, now, fresh ? undefined : all) : []),
     ...passing(f),
   ];
-  const changes = changeLines(f, all, new Set(shouts.flatMap((s) => (s.n ? [s.n] : []))));
+  const told = new Set(came.flatMap((s) => (s.n ? [s.n] : [])));
+  const there =
+    !before || (f.untold && !fresh) ? shoutsOn(rules, now).filter((s) => !s.n || !told.has(s.n)) : [];
+  const changes = changeLines(f, all, told);
   return {
-    shouts,
+    shouts: [...came, ...there],
     changes,
-    changed: fresh || shouts.some((s) => !s.passed) || changes.length > 0,
-    waits: !fresh && saysToWait(rules, before, now, all, shouts, f.acted?.ref),
+    changed: fresh || came.some((s) => !s.passed) || changes.length > 0,
+    waits: !fresh && saysToWait(rules, before, now, all, came, f.acted?.ref),
   };
 }
 
 /** The glance's lines. */
 export function glance(f: GlanceFacts, seen = look(f)): string[] {
-  const { shouts, changes, changed } = seen;
+  const { shouts, changes } = seen;
+  const changed = seen.changed || !!f.from;
   const since = f.since ?? SINCE;
   const base = f.baseline && againstBaseline(f.rules, f.now, f.baseline);
   const at = f.baseline && `at this step in ${f.baseline.said}`;
@@ -314,7 +324,7 @@ export function glance(f: GlanceFacts, seen = look(f)): string[] {
       .map((s) => ({
         rank: s.rank,
         by: 0,
-        line: `! ${s.passed ? 'came and went' : s.how} ${s.said} (${s.rank}) ${s.passed ? 'while the step waited' : since}`,
+        line: `! ${s.passed ? 'came and went' : s.how} ${s.said} (${s.rank})${s.passed ? ' while the step waited' : s.how === 'there' ? '' : ` ${since}`}`,
       })),
     ...(f.flags ?? []).map((x) => flagLine(x, f.rows)),
     ...(base?.elsewhere

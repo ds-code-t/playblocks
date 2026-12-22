@@ -18,8 +18,8 @@ import { RANKS } from './attention.ts';
 
 /** One thing on the page that shouts. */
 export interface Shout {
-  /** It came, it went, or it says something else now. */
-  how: 'new' | 'gone' | 'changed';
+  /** It came, it went, it says something else now, or it stands on a page nothing was told of yet. */
+  how: 'new' | 'gone' | 'changed' | 'there';
   rank: Rank;
   /** The rule that names it. */
   rule: string;
@@ -200,25 +200,36 @@ function besideInvalid(snap: Snapshot, n: SNode): boolean {
   return false;
 }
 
-/**
- * What shouts on the page now that did not before, what went, and what changed. With no `changes`
- * (another page than the one before): every text on it is new, so a word shouts only where the look
- * of the text agrees, and nothing is told as gone.
- */
-export function shoutsBetween(
+/** What shouts on a page as it stands, with nothing to compare it with. */
+export const shoutsOn = (rules: FlagRule[], now: Snapshot): Shout[] =>
+  shoutsFrom(rules, undefined, now).map((s) => ({ ...s, how: 'there' }));
+
+/** What shouts on the page now that did not before, what went, and what changed. */
+export const shoutsBetween = (
   rules: FlagRule[],
   before: Snapshot,
   now: Snapshot,
   changes = sameDocument(before, now) ? changesBetween(before, now, bare) : undefined,
+): Shout[] => shoutsFrom(rules, changes && { before, changes }, now);
+
+/**
+ * What shouts on a page, against the same page before. With none before (it is another page): every
+ * text on it is new, so a word shouts only where the look of the text agrees, and nothing is told as
+ * gone.
+ */
+function shoutsFrom(
+  rules: FlagRule[],
+  earlier: { before: Snapshot; changes: Change[] } | undefined,
+  now: Snapshot,
 ): Shout[] {
-  const same = !!changes;
+  const same = !!earlier;
   const out: Shout[] = [];
-  const was = same ? marksOf(rules, before) : new Map<SNode, FlagRule[]>();
+  const was = earlier ? marksOf(rules, earlier.before) : new Map<SNode, FlagRule[]>();
   const marks = marksOf(rules, now);
   /** The marks that came or changed: a text inside one is told with it. */
   const told = new Set<SNode>();
   for (const [n, mine] of marks) {
-    const old = same ? before.byRef.get(n.ref) : undefined;
+    const old = earlier?.before.byRef.get(n.ref);
     const oldRules = old && was.get(old);
     // Only what appeared: a header that a scroll put over a row was there before.
     const there = old && old.level !== 'hidden' && (oldRules || squash(old.text) !== '');
@@ -242,15 +253,18 @@ export function shoutsBetween(
       how: 'gone',
       rank: 'info',
       rule: rule.id,
-      said: rule.page?.thing && !squash(n.text) ? `${n.ref} spinner` : said(before, n),
+      said: rule.page?.thing && !squash(n.text) ? `${n.ref} spinner` : said(earlier!.before, n),
       n,
       ...(rule.gone && !left ? { means: rule.gone } : {}),
     });
   }
-  for (const c of changes ? [...changes, ...turnedBetween(before, now, changes)] : textsOf(now)) {
+  const came: Change[] = earlier
+    ? [...earlier.changes, ...turnedBetween(earlier.before, now, earlier.changes)]
+    : textsOf(now);
+  for (const c of came) {
     const n = c.kind === 'gone' ? c.was : c.n;
     const text = squash(n.role === 'generic' ? ownText(n) : n.name || ownText(n));
-    const inside = [n, ...(c.kind === 'gone' ? before : now).ancestors(n)];
+    const inside = [n, ...(c.kind === 'gone' ? earlier!.before : now).ancestors(n)];
     if (
       !text ||
       inside.some((a) => told.has(a)) ||
@@ -264,7 +278,7 @@ export function shoutsBetween(
           how: 'gone',
           rank: 'info',
           rule: words.rule.id,
-          said: said(before, n),
+          said: said(earlier!.before, n),
           n,
           means: words.rule.gone,
         });
