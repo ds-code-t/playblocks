@@ -1,12 +1,14 @@
 // Signals: one registry of things to flag,
-// matched as on-screen text, on-screen pictures (a picture or a crop), or under-the-hood log
-// matches (an error code, class or message, at any level). PlayBlocks ships universal defaults; a
+// matched as on-screen text, on-screen pictures (a picture or a crop), under-the-hood log
+// matches (an error code, class or message, at any level), or what PlayBlocks itself cost the test
+// (the module `own`). PlayBlocks ships universal defaults; a
 // project adds or removes signals through blocks, with the usual inheritance (setting `signals`).
 // Signals are passive: scanned after the attempt or later, never slowing a test, never changing
 // what it does. A hit is a log entry of kind "signal" pointing at a place. Triggers are separate:
 // a trigger may react to a signal, a signal alone never acts.
 //
 // Pure matching here; the reporter scans and writes `signals.jsonl` (records/evidence.ts).
+import { climbOf, costText, type Heap, type PhraseCost } from '../own/index.ts';
 import type { Entry } from './entries.ts';
 import type { Pic, ShotRow } from './shots.ts';
 
@@ -26,10 +28,21 @@ export interface SignalDef {
     blank?: number;
     /** Log matches: source, level, status (">=500"), text (quote styles or /regex/). */
     log?: { source?: string; level?: string; status?: string; text?: string; kind?: string };
+    /**
+     * PlayBlocks' own cost: its work in one phrase past so many ms, or past the step's budget
+     * (`budget`: the capture recipe's), at most once a page; or its memory climbing by more than so
+     * many MB in all, over so many stretches in a row (a test, or 50 phrases of a long one).
+     */
+    own?: OwnMatch;
   };
   /** Only where this holds. */
   where?: { url?: string; step?: string };
 }
+
+type OwnMatch = { ms: number | 'budget' } | { climbs: number; stretches?: number };
+
+/** How many stretches in a row memory climbs over, where a signal does not say. */
+const STRETCHES = 3;
 
 export type SignalMap = Record<string, SignalDef | 'off'>;
 
@@ -145,6 +158,20 @@ export const DEFAULT_SIGNALS: Record<string, SignalDef> = {
       },
     },
   },
+  'playblocks-slow': {
+    example: "A click on a page of 3,000 rows takes 1,009 ms of PlayBlocks' own work.",
+    about:
+      "PlayBlocks' own work in one phrase took longer than the step's budget. The app did nothing wrong: the page may be very big, or the browser far away. `runs.own` says where the time went.",
+    level: 'info',
+    on: { own: { ms: 'budget' } },
+  },
+  'playblocks-memory': {
+    example: 'A full collection leaves 66, 88, 110, then 131 MB from one test to the next.',
+    about:
+      "The test process holds on to more memory from one test to the next, so a long run may slow down or stop. It may be PlayBlocks, or something the tests keep; a profile (`timeline: { ownProfile: true }`) says which functions' it is.",
+    level: 'warn',
+    on: { own: { climbs: 50, stretches: STRETCHES } },
+  },
 };
 
 /** Settings for scanning (setting `signalScan`). */
@@ -210,7 +237,7 @@ export interface Hit {
   /** g1, g2, ... per attempt. */
   id?: string;
   sig: string;
-  /** text, image, blank, log. */
+  /** text, image, blank, log, own. */
   src: string;
   /** The step (or the range of steps a shared picture covers). */
   st?: number | [number, number];
@@ -253,6 +280,67 @@ export function scanLog(signals: Record<string, SignalDef>, entries: Entry[], sc
     }
   }
   return out;
+}
+
+/**
+ * What PlayBlocks itself cost, against the signals on it: a run's numbers from its log (`runCost`)
+ * after the test, or the running test's (`costsNow`) at the end of a step. A slow phrase counts once
+ * a page. The numbers are at hand, so nothing is read for it.
+ */
+export function scanOwn(
+  signals: Record<string, SignalDef>,
+  cost: { phrases: PhraseCost[] } & Heap,
+  scan: Hit['scan'],
+): Hit[] {
+  const out: Hit[] = [];
+  for (const [sig, s] of Object.entries(signals)) {
+    const on = s.on.own;
+    if (!on) continue;
+    if ('ms' in on) {
+      const pages = new Set<string | undefined>();
+      for (const { own, page, st, e, t } of cost.phrases) {
+        if (pages.has(page) || !(on.ms === 'budget' ? own.over : own.ms > on.ms)) continue;
+        pages.add(page);
+        out.push({
+          sig,
+          src: 'own',
+          ...(st ? { st } : {}),
+          ...(e ? { at: `e${e}` } : {}),
+          m: costText(own),
+          ...(t !== undefined ? { t } : {}),
+          scan,
+        });
+      }
+      continue;
+    }
+    const { lows, bytes } = climbOf(cost);
+    if (lows.length <= (on.stretches ?? STRETCHES) || bytes <= on.climbs * 1_000_000) continue;
+    const mb = (n: number) => Math.round(n / 1_000_000);
+    out.push({
+      sig,
+      src: 'own',
+      m: `a full collection leaves ${mb(bytes)} MB more after ${lows.length - 1} stretches: ${lows.map(mb).join(', ')} MB`,
+      scan,
+    });
+  }
+  return out;
+}
+
+/** What is wrong with the form of a signal on PlayBlocks' own cost, if anything. */
+export function ownMatchProblem(own: unknown): string | undefined {
+  const o = (typeof own === 'object' ? own : null) as Record<string, unknown> | null;
+  const over = (v: unknown) => typeof v === 'number' && v > 0;
+  const said = Object.keys(o ?? {})
+    .sort()
+    .join();
+  if (said === 'ms' && (o?.ms === 'budget' || over(o?.ms))) return undefined;
+  if (
+    /^climbs(,stretches)?$/.test(said) &&
+    over(o?.climbs) &&
+    (o?.stretches === undefined || over(o.stretches))
+  )
+    return undefined;
+  return "own is { ms: a number, or 'budget' } or { climbs: MB, stretches: a number }";
 }
 
 /** Text matches over the text a person saw at each step (from the pages kept before steps, or OCR of patches). */

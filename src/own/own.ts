@@ -4,28 +4,8 @@
 // outside every phrase (the test's start and end) goes on the test's. A moment in which several
 // pieces ran counts once. Nothing in a step waits for a count or reads one.
 import { AsyncLocalStorage } from 'node:async_hooks';
-
-/** The parts PlayBlocks' own work is counted by, each with what it covers. */
-const OWN_PARTS = {
-  read: 'reading the page from outside: the questions to Chrome, their answers, and what is made of them',
-  tree: 'writing what was read as markup and building the snapshot from it',
-  find: 'finding elements in the snapshot, and finding them again',
-  hold: "holding an element for Playwright's input",
-  keep: 'keeping the page as a frame of the run record: its drawing, and packing it',
-  picture: 'the pictures of a step',
-  bell: 'the bell: listening for what appears while a step acts or waits, and what it reads when it rings',
-  watch: "the change feed's stamp, the change log and Chrome's counters",
-  write: 'the log and what is attached to the test',
-} as const;
-type OwnPart = keyof typeof OWN_PARTS;
-
-/** What an account came to: its time in ms (a moment counts once), the same by part, and its DevTools calls. */
-export interface Cost {
-  ms: number;
-  /** The parts of 1 ms and more. */
-  parts: Partial<Record<OwnPart, number>>;
-  calls: number;
-}
+import type { Cost, Heap, OwnPart, PhraseCost } from './cost.ts';
+import { heapSoFar, heapStarts, STRETCH_PHRASES, stretchEnds } from './heap.ts';
 
 /** A clock that runs while anything it times is under way. */
 class Clock {
@@ -50,6 +30,11 @@ export class Account {
   calls = 0;
   /** Its number in the test, where a record entry asked for it (`told`). */
   n?: number;
+  /** The page the phrase ran on (its address, no query), and whether the phrase before it ran there too. */
+  page?: string;
+  #moved = false;
+  /** What the step may take of PlayBlocks' own work (ms). */
+  #budget?: number;
   #told = '';
 
   part(p: OwnPart): Clock {
@@ -63,13 +48,29 @@ export class Account {
     const parts: Cost['parts'] = {};
     const each = [...this.#parts].map(([p, c]) => [p, Math.round(c.read(now))] as const);
     for (const [p, ms] of each.sort((a, b) => b[1] - a[1])) if (ms) parts[p] = ms;
-    return { ms: Math.round(this.all.read(now)), parts, calls: this.calls };
+    const ms = Math.round(this.all.read(now));
+    return {
+      ms,
+      parts,
+      calls: this.calls,
+      ...(this.#budget && ms > this.#budget ? { over: this.#budget } : {}),
+      ...(this.#moved ? { page: this.page } : {}),
+    };
   }
 
-  /** What it came to so far, for the phrase's entry; work that comes later is in `lateCosts`. */
-  told(): Cost & { n: number } {
+  /**
+   * What it came to so far, for the phrase's entry, with the step's budget and the page it ran on;
+   * work that comes later is told at the test's end (`endTest`).
+   */
+  told(on: { budget?: number; page?: string } = {}): Cost & { n: number } {
+    if (this.n === undefined) {
+      this.#budget = on.budget;
+      this.page = on.page ?? accounts.at(-1)?.page;
+      this.#moved = this.page !== accounts.at(-1)?.page;
+      this.n = accounts.push(this);
+      if (this.n % STRETCH_PHRASES === 0) stretchEnds();
+    }
     const cost = this.cost();
-    this.n ??= accounts.push(this);
     this.#told = JSON.stringify(cost);
     return { n: this.n, ...cost };
   }
@@ -95,19 +96,44 @@ const here = new AsyncLocalStorage<{ account: Account; piece?: Piece }>();
 let rest = new Account();
 /** The accounts the test's entries name, by their number less one. */
 let accounts: Account[] = [];
+/** The whole test's own work, whichever account it goes on. */
+let every = new Clock();
 
-/** A test starts: its accounts are empty. */
+/** A test starts: its accounts are empty, and its first stretch of memory starts. */
 export function beginTest(): void {
   rest = new Account();
   accounts = [];
+  every = new Clock();
+  heapStarts();
 }
 
-/** What the test's own work outside every phrase came to. */
-export const testCost = (): Cost => rest.cost();
+/** What a test's own work came to, for the test's entry. */
+export interface TestCost extends Partial<Heap> {
+  /** Outside every phrase. */
+  test: Cost;
+  /** In the whole test (ms), a moment counted once whichever phrases' work ran in it. */
+  all: number;
+  /** The phrases whose work went on after their entry was written (the bell's), with what they came to. */
+  late: (Cost & { n: number })[];
+}
 
-/** The phrases whose work went on after their entry was written (the bell's), with what they came to. */
-export const lateCosts = (): (Cost & { n: number })[] =>
-  accounts.map((a) => a.late()).filter((c): c is Cost & { n: number } => !!c);
+/** The test ends: what it cost, and its last stretch of memory. */
+export function endTest(): TestCost {
+  stretchEnds();
+  const { heap, before } = heapSoFar();
+  return {
+    test: rest.cost(),
+    all: Math.round(every.read(performance.now())),
+    late: accounts.map((a) => a.late()).filter((c): c is Cost & { n: number } => !!c),
+    ...(heap.length ? { heap, ...(before.length ? { before } : {}) } : {}),
+  };
+}
+
+/** What the running test's phrases have cost so far, and its memory: what a signal is asked live. */
+export const costsNow = (): { phrases: PhraseCost[] } & Heap => ({
+  phrases: accounts.map((a) => ({ own: a.cost(), page: a.page })),
+  ...heapSoFar(),
+});
 
 /** Run a phrase on an account of its own: everything it does and starts goes on it. */
 export function counted<T>(fn: (account: Account) => T): T {
@@ -134,6 +160,8 @@ export function own<T>(part: OwnPart, fn: () => T, whole = false): T {
   const account = at?.account ?? rest;
   const piece: Piece = { part, whole, inner: 0, done: false };
   const t0 = performance.now();
+  const test = every;
+  test.start(t0);
   account.all.start(t0);
   account.part(part).start(t0);
   if (outer && outer.inner++ === 0) account.part(outer.part).stop(t0);
@@ -144,6 +172,7 @@ export function own<T>(part: OwnPart, fn: () => T, whole = false): T {
     if (!piece.inner) account.part(part).stop(t);
     if (outer && --outer.inner === 0 && !outer.done) account.part(outer.part).start(t);
     account.all.stop(t);
+    test.stop(t);
   };
   let got: T;
   try {

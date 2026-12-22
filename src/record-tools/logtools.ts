@@ -27,6 +27,7 @@ import {
   pct,
   pictureOfStep,
   scanLog,
+  scanOwn,
   scanText,
   shotFile,
   type SignalDef,
@@ -34,6 +35,7 @@ import {
   STEP_PICTURE,
   VISUAL_DEFAULTS,
 } from '../records/index.ts';
+import { runCost } from '../own/index.ts';
 import { defineOp, PbError } from '../registry/index.ts';
 import {
   baselineKind,
@@ -49,6 +51,7 @@ import {
   stepsFrom,
 } from './trend.ts';
 import { matcherOf } from '../search-core/index.ts';
+import { runsOwn } from './owncost.ts';
 import { looksAtFailure, newOnPage, pagesOf } from './pages.ts';
 import { categoryTokens, entryInCategory, stepIndexes } from './sentence.ts';
 import { listLaunches, listRecords, nameOf, ptrOf, RUN_REF, resultsDir, runOf } from './store.ts';
@@ -1216,6 +1219,16 @@ function projectSignals(cwd: string): Record<string, SignalDef | 'off'> | undefi
   }
 }
 
+/** The signals a test's own blocks switched off: they stay off in a later scan of it. */
+function switchedOff(r: RunRecord): Record<string, 'off'> {
+  const own = r.events.find((e) => e.type === 'signals-settings') as
+    | { signals?: Record<string, SignalDef | 'off'> }
+    | undefined;
+  return Object.fromEntries(
+    Object.entries(own?.signals ?? {}).filter((e): e is [string, 'off'] => e[1] === 'off'),
+  );
+}
+
 const signalsScan = defineOp({
   name: 'signals.scan',
   group: 'look',
@@ -1225,14 +1238,17 @@ const signalsScan = defineOp({
   params: { run: { type: 'string' }, launch: { type: 'string' }, tok: { type: 'number', default: 600 } },
   async run(i: { run?: string; launch?: string; tok: number }, ctx) {
     const results = resultsDir(ctx.cwd);
-    const signals = effectiveSignals(projectSignals(ctx.cwd));
+    const project = projectSignals(ctx.cwd);
     const lines: string[] = [];
     let n = 0;
     for (const r of runsIn(results, { run: i.run, launch: i.launch })) {
+      const signals = effectiveSignals(project, switchedOff(r));
       const d = dirOf(results, r);
       const known = hitsOf(results, r);
+      const log = readLog(d);
       const fresh = [
-        ...scanLog(signals, readLog(d), 'later'),
+        ...scanLog(signals, log, 'later'),
+        ...scanOwn(signals, runCost(log), 'later'),
         ...scanText(
           signals,
           jsonl<{ st?: number; text: string; at?: string }>(join(d, 'screen.jsonl')),
@@ -1276,8 +1292,10 @@ const signalsTry = defineOp({
     const lines: string[] = [];
     for (const r of runsIn(results, { run: i.run, launch: i.launch })) {
       const d = dirOf(results, r);
+      const log = readLog(d);
       for (const h of [
-        ...scanLog({ trial: def }, readLog(d), 'later'),
+        ...scanLog({ trial: def }, log, 'later'),
+        ...scanOwn({ trial: def }, runCost(log), 'later'),
         ...scanText({ trial: def }, jsonl(join(d, 'screen.jsonl')), 'later'),
       ])
         lines.push(`${ptrOf(r)} step ${h.st ?? '?'} ${h.at ?? ''}: "${h.m}"`);
@@ -1525,7 +1543,8 @@ export const runsCause = defineOp({
         ? `step ${divergeStep} ${ours[divergeStep - 1]?.key ?? ''}`
         : 'no step diverges from the last pass';
     }
-    const hit = hitsOf(results, r)[0];
+    // What PlayBlocks itself cost is no sign of what went wrong.
+    const hit = hitsOf(results, r).find((h) => h.src !== 'own');
     const first = (r.summary as { first?: { sig: string; step?: unknown }[] } | undefined)?.first?.[0];
     const signal = hit
       ? `${hit.sig} at step ${Array.isArray(hit.st) ? hit.st.join(' to ') : (hit.st ?? '?')}: ${hit.m}`
@@ -1570,6 +1589,7 @@ export const logOps = [
   runsBaseline,
   runsBeside,
   runsTrend,
+  runsOwn,
   exportHar,
   exportOtel,
   exportPerfetto,

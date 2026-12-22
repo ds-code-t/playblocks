@@ -8,6 +8,7 @@ import { NETWORK_DEFAULTS, type NetworkSettings } from '../config/index.ts';
 import { HEAP_VALVE_DEFAULT } from '../data/index.ts';
 import { BLANKS } from '../lexicon/index.ts';
 import {
+  ownMatchProblem,
   SIGNAL_SCAN_DEFAULTS,
   type SignalDef,
   type SignalScan,
@@ -212,6 +213,12 @@ const TIMELINE_PARTS = {
       "Failure diagnosis: when a test fails, explain it from the page at that moment, while it is still open: the page kept as a frame of the run record (its tree, style sheets and pictures, read from outside, so the page cannot see it; its Drawable copy is checked against the window's picture and opened at other window sizes for an element that is not seen), the composite with each element's level and why, and the full accessibility tree, in its diagnosis; a soft failure keeps its frame too.",
     example: "timeline: { failureDiagnosis: 'off' }",
   }),
+  ownProfile: flag({
+    label: "Profile PlayBlocks' own process",
+    about:
+      "Profile PlayBlocks' own process from here to the test's end, for when PlayBlocks is slow or its memory climbs: where the time goes and what holds the memory, by function, in own.cpuprofile and own.heapprofile in the run's folder (Chrome's DevTools opens them). They hold function names and numbers, nothing a test typed or read. Off at every density: PlayBlocks' own work takes 13 to 40% longer while it is on.",
+    example: 'timeline: { ownProfile: true }',
+  }),
 };
 
 /** What each density keeps, part by part; a part a block sets itself wins over its density's. */
@@ -223,6 +230,7 @@ const LIGHT = {
   keepPictures: true,
   bell: 'light',
   failureDiagnosis: 'on',
+  ownProfile: false,
 } as const;
 const DENSITY_PARTS = {
   light: LIGHT,
@@ -318,8 +326,10 @@ function oneHealthKind(v: Record<string, unknown>, name: string, where: string):
 }
 
 function signalOn(on: unknown, name: string, where: string): void {
-  if (!on || typeof on !== 'object' || !['text', 'image', 'blank', 'log'].some((x) => x in on))
-    throw new PbError('E_INPUT', `setting "${name}" in ${where} is { text | image | blank | log }`);
+  if (!on || typeof on !== 'object' || !['text', 'image', 'blank', 'log', 'own'].some((x) => x in on))
+    throw new PbError('E_INPUT', `setting "${name}" in ${where} is { text | image | blank | log | own }`);
+  const wrong = 'own' in on && ownMatchProblem(on.own);
+  if (wrong) throw new PbError('E_INPUT', `setting "${name}" in ${where}: ${wrong}`);
 }
 
 // The key is never written in settings (they are committed): a secret holds it, named there.
@@ -979,14 +989,19 @@ export const SETTINGS = {
   },
   signals: {
     about:
-      "Signals to flag, by name: { about, level: info | warn | error, on: { text: ['\"Exact\"', \"'any case'\", '/regex/'], image: { builtin | file, likeness }, blank: 0.99995, log: { source, level, status: '>=500', text } }, where }. PlayBlocks' own are on (page-not-found, something-went-wrong, server-5xx, ...). What a signal is is defined in a profile (the root profile or a named one); any block switches one off for itself with name: 'off'. Signals never change what a test does.",
+      "Signals to flag, by name: { about, level: info | warn | error, on: { text: ['\"Exact\"', \"'any case'\", '/regex/'], image: { builtin | file, likeness }, blank: 0.99995, log: { source, level, status: '>=500', text }, own: { ms: 'budget' } | { climbs: 50, stretches: 3 } }, where }. PlayBlocks' own are on (page-not-found, something-went-wrong, server-5xx, ...; playblocks-slow and playblocks-memory flag PlayBlocks' own cost). What a signal is is defined in a profile (the root profile or a named one); any block switches one off for itself with name: 'off'. Signals never change what a test does.",
     example:
       "signals: { 'out-of-stock': { about: 'The shop ran out', level: 'warn', on: { text: ['\"Out of stock\"'] } } }",
     when: 'end',
     value: named(
       shaped<SignalDef>()(
         parts(
-          { on: any<SignalDef['on']>('{ text | image | blank | log }')({ check: signalOn, required: true }) },
+          {
+            on: any<SignalDef['on']>('{ text | image | blank | log | own }')({
+              check: signalOn,
+              required: true,
+            }),
+          },
           { open: true, asWritten: true },
         ),
       ),

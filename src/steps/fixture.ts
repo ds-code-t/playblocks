@@ -28,9 +28,10 @@ import {
   playwrightProxy,
 } from '../config/index.ts';
 import { PbError } from '../registry/index.ts';
-import { beginTest, lateCosts, lowestHeap, testCost } from '../own/index.ts';
+import { beginTest, endTest } from '../own/index.ts';
 import { dropMasks, dropMaskStore, maskDeep, resolve } from '../template/index.ts';
 import { writeHeldFrames } from './frames.ts';
+import { keepProfile } from './phrasecost.ts';
 import { recordDeltas, type StepMode, usePage } from './run.ts';
 import { closeTestSessions, registerBrowser, registerTestSession } from './session.ts';
 import { closeTestApps } from './apps.ts';
@@ -166,7 +167,6 @@ export const test: TestType<
   _pbActors: [
     async ({ browser }, use, info) => {
       beginTest();
-      lowestHeap();
       registerBrowser(info, browser);
       warnIfNoRecords(info);
       // The root profile's settings given by references are filled for this test, or it does not start.
@@ -231,6 +231,7 @@ export const test: TestType<
           info.errors[i] = maskDeep(e);
         });
         await finishWatch(info).catch(() => {});
+        await keepProfile(info).catch(() => {});
         // The test's own masked values leave the mask map; the run's stay.
         const own = getTestScope(info);
         if (own) {
@@ -240,7 +241,7 @@ export const test: TestType<
         }
         // What PlayBlocks itself cost the test outside its phrases, and what it did for a phrase after
         // the phrase's entry was written.
-        recordEvent({ type: 'own', test: testCost(), late: lateCosts(), heap: lowestHeap() });
+        recordEvent({ type: 'own', ...endTest() });
         await closeTestSessions(info);
         dropNewFiles(info);
         // Apps the test launched are closed; windows it only found stay open.

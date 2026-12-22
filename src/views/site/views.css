@@ -296,3 +296,130 @@ pb-flip-book[pick] .fb-copy {
   width: 100%;
   margin: 0;
 }
+
+/* What PlayBlocks' own work cost (`owncost.js`): the lines' colours, in a fixed order and tried for
+   colour blindness on this surface; a line past the third has none of its own. */
+pb-own-cost,
+pb-own-trend {
+  --own-1: #338ced;
+  --own-2: #e76624;
+  --own-3: #00a888;
+  --own-more: #7d869a;
+  display: block;
+}
+.own-cost summary,
+.own-table summary {
+  cursor: pointer;
+}
+.own-cost table,
+.own-table table {
+  border-collapse: collapse;
+  margin: 0.4rem 0;
+  font-variant-numeric: tabular-nums;
+}
+.own-cost th,
+.own-cost td,
+.own-table th,
+.own-table td {
+  text-align: left;
+  padding: 0.15rem 0.8rem 0.15rem 0;
+  border-bottom: 1px solid var(--line);
+  overflow-wrap: break-word;
+}
+.own-cost tbody tr,
+.own-table tbody tr {
+  cursor: default;
+}
+.own-none,
+.own-legend,
+.own-chart figcaption span,
+.own-when,
+.own-said span {
+  color: var(--muted);
+}
+.own-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem 1.2rem;
+  list-style: none;
+  margin: 0 0 0.8rem;
+  padding: 0;
+}
+.own-key {
+  display: inline-block;
+  width: 14px;
+  height: 2px;
+  margin-right: 0.4rem;
+  vertical-align: middle;
+  background: var(--own-line);
+}
+.own-s0 {
+  --own-line: var(--own-more);
+}
+.own-s1 {
+  --own-line: var(--own-1);
+}
+.own-s2 {
+  --own-line: var(--own-2);
+}
+.own-s3 {
+  --own-line: var(--own-3);
+}
+.own-charts {
+  position: relative;
+}
+.own-chart {
+  margin: 0 0 1rem;
+}
+.own-chart svg {
+  display: block;
+  outline-offset: 2px;
+}
+.own-grid,
+.own-version,
+.own-at {
+  stroke: var(--line);
+  stroke-width: 1;
+}
+.own-version {
+  stroke: var(--muted);
+}
+.own-at {
+  stroke: var(--ink);
+}
+.own-tick {
+  fill: var(--muted);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.own-line polyline {
+  fill: none;
+  stroke: var(--own-line);
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.own-line circle {
+  fill: var(--own-line);
+  stroke: var(--bg);
+  stroke-width: 2;
+}
+.own-readout {
+  position: absolute;
+  top: 1.6rem;
+  max-width: 24rem;
+  padding: 0.5rem 0.7rem;
+  background: var(--raised);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  pointer-events: none;
+}
+.own-said {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 0.7rem;
+}
+.own-said .own-key {
+  margin-right: 0;
+}

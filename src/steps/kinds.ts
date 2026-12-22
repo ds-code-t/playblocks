@@ -720,7 +720,7 @@ defineKind({
   id: 'signal',
   label: 'Signals',
   tab: 'definitions',
-  about: 'Something to flag in a run: text, a picture or a log line. It never acts.',
+  about: "Something to flag in a run: text, a picture, a log line or PlayBlocks' own cost. It never acts.",
   page: 'settings.md',
   file: 'src/records/signals.ts',
   parts: partsOf<SignalDef>()(
@@ -730,7 +730,8 @@ defineKind({
       kind: 'map',
       required: true,
       first: true,
-      about: 'What it catches: on-screen text, a picture, a blank screen or log matches.',
+      about:
+        "What it catches: on-screen text, a picture, a blank screen, log matches or PlayBlocks' own cost.",
       example: { text: ['Out of stock'] },
     },
     { ...ABOUT, about: 'For people and agents: what it means and where to look first.' },

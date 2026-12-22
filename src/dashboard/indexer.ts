@@ -12,10 +12,11 @@ import {
 } from 'node:fs';
 import { dirname, join } from 'node:path';
 import type { Description } from '../element-types/index.ts';
-import { scriptVersion } from '../records/index.ts';
+import { middle, runCost } from '../own/index.ts';
+import { readLog, scriptVersion } from '../records/index.ts';
 import { listLaunches, listRecords } from '../record-tools/index.ts';
 
-export const SCHEMA_VERSION = '11';
+export const SCHEMA_VERSION = '12';
 
 const SCHEMA = `
 CREATE TABLE launches (id TEXT PRIMARY KEY, started_at TEXT, ended_at TEXT, status TEXT, commit_sha TEXT, branch TEXT, dirty INTEGER,
@@ -41,6 +42,9 @@ CREATE TABLE pictures (run TEXT, st INTEGER, at INTEGER, img TEXT, ph TEXT, pal 
 CREATE INDEX pictures_ph ON pictures (ph);
 CREATE TABLE styles (run TEXT, fp TEXT, parts TEXT);
 CREATE TABLE counters (run TEXT, idx INTEGER, phrase TEXT, nodes INTEGER, listeners INTEGER, heap INTEGER, flag TEXT);
+CREATE TABLE costs (run TEXT PRIMARY KEY, own INTEGER, took INTEGER, calls INTEGER, kept INTEGER, heap TEXT);
+CREATE TABLE stepcosts (run TEXT, st INTEGER, title TEXT, took INTEGER, ms INTEGER, parts TEXT, calls INTEGER);
+CREATE TABLE costtrend (launch TEXT, timeline TEXT, machine TEXT, tests INTEGER, phrases INTEGER, phrase INTEGER, kept INTEGER, heap INTEGER);
 CREATE TABLE scores (run TEXT, part TEXT, category TEXT, score INTEGER);
 CREATE TABLE states (run TEXT, phase TEXT, item TEXT);
 CREATE TABLE indexed (launch TEXT PRIMARY KEY, sig TEXT);
@@ -57,6 +61,8 @@ CREATE INDEX targets_name ON targets(name);
 
 const CHILD_TABLES = [
   'counters',
+  'costs',
+  'stepcosts',
   'scores',
   'states',
   'pictures',
@@ -170,6 +176,10 @@ function insertLaunch(
   const CO = db.prepare('INSERT INTO counters VALUES (?,?,?,?,?,?,?)');
   const SC = db.prepare('INSERT INTO scores VALUES (?,?,?,?)');
   const SS = db.prepare('INSERT INTO states VALUES (?,?,?)');
+  const OC = ins('costs', 6);
+  const OS = ins('stepcosts', 7);
+  /** What the launch's tests cost, by how much they kept and the machine they ran on. */
+  const alike = new Map<string, { phrases: number[]; kept: number[]; heap: number[] }>();
   for (const r of runs) {
     // Signal hits and the failure signature, from the files beside the record.
     const rd = join(resultsDir, r.id);
@@ -219,6 +229,18 @@ function insertLaunch(
           break;
         }
       } catch {}
+    }
+    // What PlayBlocks itself cost the run, its steps, and the launch.
+    const cost = runCost(readLog(rd));
+    if (cost.own !== undefined) {
+      OC.run(r.id, cost.own, cost.took, cost.calls, cost.kept, JSON.stringify(cost.heap));
+      for (const s of cost.steps) OS.run(r.id, s.st, s.title, s.took, s.ms, JSON.stringify(s.parts), s.calls);
+      const key = JSON.stringify([r.timeline ?? null, r.machine?.name ?? null]);
+      let group = alike.get(key);
+      if (!group) alike.set(key, (group = { phrases: [], kept: [], heap: [] }));
+      group.phrases.push(...cost.phrases.map((p) => p.own.ms));
+      group.kept.push(cost.kept);
+      group.heap.push(...cost.heap);
     }
     R.run(
       r.id,
@@ -361,6 +383,17 @@ function insertLaunch(
       }
     }
   }
+  const CT = ins('costtrend', 8);
+  for (const [key, g] of alike)
+    CT.run(
+      l.id,
+      ...JSON.parse(key),
+      g.kept.length,
+      g.phrases.length,
+      nul(middle(g.phrases)),
+      nul(middle(g.kept)),
+      g.heap.length ? Math.min(...g.heap) : null,
+    );
   db.prepare('INSERT OR REPLACE INTO indexed VALUES (?, ?)').run(l.id, launchSig(resultsDir, l.id));
   return { runs: runs.length, entities, errors };
 }
@@ -377,6 +410,7 @@ function deleteLaunch(db: Db, id: string): void {
   for (const t of CHILD_TABLES)
     db.prepare(`DELETE FROM ${t} WHERE run IN (SELECT id FROM runs WHERE launch = ?)`).run(id);
   db.prepare('DELETE FROM runs WHERE launch = ?').run(id);
+  db.prepare('DELETE FROM costtrend WHERE launch = ?').run(id);
   db.prepare('DELETE FROM launches WHERE id = ?').run(id);
   db.prepare('DELETE FROM indexed WHERE launch = ?').run(id);
 }
@@ -464,11 +498,20 @@ export async function updateIndex(resultsDir: string, file: string, source = 'lo
 }
 
 /**
- * The tables kept per run in a light index (`lightenIndex`): one row per step, log line, target,
- * picture, style, counter or attachment. The rest stays in the index, so every filter but log text
+ * The tables kept per run in a light index (`lightenIndex`): one row per step, its cost, log line,
+ * target, picture, style, counter or attachment. The rest stays in the index, so every filter but log text
  * works from it alone.
  */
-export const RUN_TABLES = ['steps', 'logs', 'targets', 'pictures', 'styles', 'counters', 'attachments'];
+export const RUN_TABLES = [
+  'steps',
+  'logs',
+  'targets',
+  'pictures',
+  'styles',
+  'counters',
+  'stepcosts',
+  'attachments',
+];
 /** How many lines of an error the light index keeps; the whole error is in the run's own file. */
 export const LIGHT_ERROR_LINES = 3;
 

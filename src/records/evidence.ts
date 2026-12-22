@@ -2,6 +2,7 @@
 // and, where depth was raised and kept, deep.jsonl.gz), the pictures stored once with change
 // scores, the signal scan with the failure back-scan, the analysis against earlier passes, the
 // summary and the index rows. Passive: it reads what the test left behind and never changes a test.
+import { runCost } from '../own/index.ts';
 import { requestLinker } from './links.ts';
 import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -26,6 +27,7 @@ import {
   type SignalMap,
   type SignalScan,
   scanLog,
+  scanOwn,
   scanPictures,
   scanText,
 } from './signals.ts';
@@ -299,6 +301,8 @@ export function writeEvidence(inp: EvidenceInput, tpl: Templates, history?: Hist
   const signals = effectiveSignals(settings.signals);
   let hits: Hit[] = [];
   const notChecked: string[] = [];
+  // What PlayBlocks itself cost is asked after every test, passed ones too: the numbers are at hand.
+  const own = scanOwn(signals, runCost(entries), 'end');
   if (failed || scan.passed === 'end') {
     const deadline = Date.now() + scan.budgetMs;
     hits.push(...scanLog(signals, entries, 'end'));
@@ -335,6 +339,10 @@ export function writeEvidence(inp: EvidenceInput, tpl: Templates, history?: Hist
       }
       return out;
     });
+  }
+  // The signals of the app come first: the others are no sign of what went wrong in a test.
+  hits.push(...own.map((h, i) => ({ ...h, id: `g${hits.length + i + 1}` })));
+  if (failed || scan.passed === 'end' || own.length) {
     writeFileSync(
       join(inp.runDir, 'signals.jsonl'),
       hits.map((h) => JSON.stringify(h)).join('\n') + (hits.length ? '\n' : ''),
@@ -421,6 +429,7 @@ export function writeEvidence(inp: EvidenceInput, tpl: Templates, history?: Hist
   }
   const first: NonNullable<Summary['first']> = [];
   for (const h of hits) {
+    if (h.src === 'own') continue;
     const stillThere =
       h.src === 'text' ? texts.at(-1)?.text.toLowerCase().includes(h.m.toLowerCase()) : undefined;
     first.push({
@@ -441,7 +450,7 @@ export function writeEvidence(inp: EvidenceInput, tpl: Templates, history?: Hist
     : `${inp.status.toUpperCase()} ${nSteps} steps`;
   const more = [
     ...(failEntry ? [`log.get ${inp.ptr}/e${failEntry.id} --around 3`] : []),
-    ...(hits.length ? [`signals.first ${inp.ptr}`] : []),
+    ...(first.length ? [`signals.first ${inp.ptr}`] : []),
     ...(shots.length ? [`shots.timeline ${inp.ptr}`] : []),
     ...(baseline.length && failed ? [`runs.diff ${inp.ptr}`] : []),
   ];

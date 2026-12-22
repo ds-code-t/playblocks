@@ -581,6 +581,12 @@ export default class PlayBlocksReporter implements Reporter {
         attachments.push({ name: a.name, file: `../shots/${id}.${ext}`, type: a.contentType });
         continue;
       }
+      // The profile of PlayBlocks' own process stands in the run's folder under its own name.
+      if (a.path && existsSync(a.path) && /^own\.\w+profile$/.test(a.name)) {
+        copyFileSync(a.path, join(dir, a.name));
+        attachments.push({ name: a.name, file: a.name, type: a.contentType });
+        continue;
+      }
       if (a.path && existsSync(a.path)) {
         const name = `${attachments.length}-${basename(a.path)}`;
         mkdirSync(join(dir, 'attachments'), { recursive: true });

@@ -18,9 +18,9 @@ export interface Recipe {
    */
   picture: boolean | 'png';
   /**
-   * The time a capture or a find may take: rich within this budget.
-   * Going over it is said once per page in the run log; nothing steps down to a lighter recipe
-   *. 0: no budget.
+   * The time PlayBlocks' own work in a phrase may take (ms): rich within this budget. Past it the
+   * signal playblocks-slow says so, once a page, and nothing steps down to a lighter recipe. A read
+   * of the page past it by itself is not kept as a frame. 0: no budget.
    */
   budgetMs?: number;
   /**

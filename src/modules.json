@@ -25,9 +25,9 @@
   },
   "own": {
     "side": "library",
-    "deps": [],
+    "deps": ["paths"],
     "shared": {
-      "about": "What PlayBlocks itself costs a test: its own work is timed where it is done (`own`, by part: `OWN_PARTS`) and goes on the phrase that caused it (`counted`) or on the test, with the DevTools calls it made. Every DevTools session is opened here (`openSession`), so every call is counted.",
+      "about": "What PlayBlocks itself costs a test: its own work is timed where it is done (`own`, by part: `OWN_PARTS`) and goes on the phrase that caused it (`counted`) or on the test, with the DevTools calls it made. `runCost` sums a run's log up, and `costText` says a cost in a line. Every DevTools session is opened here (`openSession`), so every call is counted.",
       "copies": ["newCDPSession", "newBrowserCDPSession"]
     }
   },
@@ -95,7 +95,7 @@
   },
   "record-tools": {
     "side": "workbench",
-    "deps": ["registry", "records", "config", "search-core", "backbone", "driver-windows", "snapshot"]
+    "deps": ["registry", "records", "config", "search-core", "backbone", "driver-windows", "snapshot", "own"]
   },
   "calls": {
     "side": "library",
@@ -168,6 +168,7 @@
       "calls",
       "search-core",
       "snapshot",
+      "own",
       "views"
     ]
   },

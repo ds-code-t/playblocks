@@ -136,6 +136,7 @@ import { readStep, saveIt, slotKit, text, written, writtenText } from './slots.t
 import { watchDensity, watchPage, watchStep } from './watching.ts';
 import { noteFailingElement, recordPage } from './recording.ts';
 import { syncAudit } from './auditblock.ts';
+import { phraseCost, profileIfAsked } from './phrasecost.ts';
 import { startPhraseCounters } from './phrasecounters.ts';
 import { healthBefore, healthLine } from './health.ts';
 import { namedSelectors, parseQuery } from '../select/index.ts';
@@ -1666,6 +1667,8 @@ async function runPhraseCounted(
   account: Account,
 ): Promise<unknown> {
   const t0 = Date.now();
+  await profileIfAsked();
+  const costNow = phraseCost(account, () => ctx.page ?? currentPage());
   // The change in Chrome's counters across the phrase, at the deep and trace log depths.
   const counting = await startPhraseCounters(ctx.page ?? currentPage()).catch(() => undefined);
   const countersNow = async () => {
@@ -1771,7 +1774,7 @@ async function runPhraseCounted(
         needs: level.needs,
         ms: Date.now() - t0,
         ...(await countersNow()),
-        own: account.told(),
+        own: costNow(),
       });
       // A certificate or proxy error is named as the likely root cause, here and on the timeouts
       // that follow it in the same test.
@@ -1871,7 +1874,7 @@ async function runPhraseCounted(
     ms: Date.now() - t0,
     ...(value === undefined ? {} : { value: maskValue(value) }),
     ...(await counters),
-    own: account.told(),
+    own: costNow(),
   });
   return r;
 }

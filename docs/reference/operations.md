@@ -2,7 +2,7 @@
 
 Generated from the registry of definitions (`npm run backbone`); do not edit by hand. Every operation: the same on the CLI (`npx playblocks <name>`), over MCP and in the Workbench. `npx playblocks ops <name>` gives its parameters. `npx playblocks grammar.words --kind <kind>` lists the same entries with those of the project and its profiles.
 
-## Operations (390)
+## Operations (391)
 
 A command: the same operation on the CLI, MCP, the Workbench and in code.
 
@@ -261,8 +261,9 @@ A command: the same operation on the CLI, MCP, the Workbench and in code.
 | `runs.diff` | Two runs side by side (last pass, or --baseline last-pass\|golden\|rolling:N): where the script and the steps diverge. A line that says the baseline is of another definition means the sentences changed | `npx playblocks runs.diff r42` |
 | `runs.flip` | A run's moments, worked out from its log: its steps, pictures, kept pages, what happened between them and the pointer's path, all on one clock | `npx playblocks runs.flip --launch <launch> --dir <dir>` |
 | `runs.log` | The latest run of each test in a spec, for the log view: steps with status, each phrase as it ran (time and outcome), the warnings, every resolved value (with its layer), and every save (with its step); live events while a run is going | `npx playblocks runs.log <file>` |
+| `runs.own` | What PlayBlocks' own work cost a run: a line for each step with its time, its own time, the largest parts and the DevTools calls; then the test's sum, the pages and pictures kept, and the memory left after a full collection | `npx playblocks runs.own r42 --over 500` |
 | `runs.summary` | Start here: a launch in a few lines (failed tests, failure groups, signals), or one test with its failing step, first signs, baseline differences and next calls | `npx playblocks runs.summary --run r42` |
-| `runs.trend` | One test over its last runs: result, duration, script version, commit, and where it diverged | `npx playblocks runs.trend <test>` |
+| `runs.trend` | One test over its last runs: result, duration, PlayBlocks' own work in it (own), script version, commit, and where it diverged | `npx playblocks runs.trend <test>` |
 | `runs.window` | One window on the timeline around a failure (its step from start to error), a pointer or a time: logs, calls, signals, pictures and steps, in order. --back moves the window to where the run diverged from the last pass | `npx playblocks runs.window <run> --at <at>` |
 | `sandbox.clean` | Drop every expired sandbox | `npx playblocks sandbox.clean` |
 | `sandbox.create` | Make a sandbox: a throw-away branch of the project files inside .playblocks/sandboxes/ (owner, time to live) | `npx playblocks sandbox.create <name>` |

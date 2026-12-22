@@ -1,6 +1,7 @@
 /* PlayBlocks dashboard: a static app over index.db (SQLite in the browser via sql.js).
    The same files run locally (playblocks dashboard serve) and on GitHub Pages.
    Extra sources: ?src=<url of another index.db> (repeatable); rows are merged. */
+import { costPage } from './cost.js';
 import { entitiesPage } from './entities.js';
 import { entityCounts, entityMarks, entityOf, entityUses, runsSharing } from './lib/dashboard/entities.js';
 import { entityText } from './lib/records/moments.js';
@@ -28,7 +29,7 @@ import './lib/views/entries.js';
   let dbs = [];
   const versions = new Map();
   const state = {
-    view: ['timeline', 'services', 'trials', 'entities'].includes(params.get('view'))
+    view: ['timeline', 'services', 'trials', 'entities', 'cost'].includes(params.get('view'))
       ? params.get('view')
       : 'list',
     selected: null,
@@ -332,6 +333,16 @@ import './lib/views/entries.js';
     }</p>`;
   }
 
+  /** What PlayBlocks itself cost the run, in a line that opens its steps, the costliest first. */
+  function costLine(r) {
+    const cost = q('SELECT * FROM costs WHERE run = ?', [r.id])[0];
+    if (!cost) return nothing;
+    const steps = q('SELECT * FROM stepcosts WHERE run = ?', [r.id]);
+    return html`<pb-own-cost .cost=${{ ...cost, heap: JSON.parse(cost.heap) }}
+      .steps=${steps.map((s) => ({ ...s, parts: JSON.parse(s.parts) }))}
+      .stepUrl=${(st) => `${flipBook(r._src, r.id)}&step=${st}`}></pb-own-cost>`;
+  }
+
   function renderDetail() {
     const box = $('#detail');
     const r =
@@ -465,6 +476,7 @@ ${String(e.msg)
         }</p>
         ${versionLine(launch, appv)}
         ${densityLine(r)}
+        ${costLine(r)}
         <p class="muted links">Launch <a href="#" data-launch=${r.launch}>${r.launch}</a><br>Record ${r.id}${
           r.parent ? html`<br>Branched from ${runLink(r.parent)}` : nothing
         }${r.rerun_of ? html`<br>Rerun of ${runLink(r.rerun_of)}` : nothing}${
@@ -703,12 +715,17 @@ ${String(e.msg)
     $('#services-view').hidden = state.view !== 'services';
     $('#trials-view').hidden = state.view !== 'trials';
     $('#entities-view').hidden = state.view !== 'entities';
-    $('#filters').hidden = ['services', 'trials', 'entities'].includes(state.view);
+    $('#cost-view').hidden = state.view !== 'cost';
+    // These pages are about every run: the filters and the run picked in the list are not theirs.
+    const alone = ['services', 'trials', 'entities', 'cost'].includes(state.view);
+    $('#filters').hidden = alone;
+    if (alone) $('#detail').hidden = true;
     $('#view-list').classList.toggle('on', state.view === 'list');
     $('#view-timeline').classList.toggle('on', state.view === 'timeline');
     $('#view-services').classList.toggle('on', state.view === 'services');
     $('#view-trials').classList.toggle('on', state.view === 'trials');
     $('#view-entities').classList.toggle('on', state.view === 'entities');
+    $('#view-cost').classList.toggle('on', state.view === 'cost');
     if (state.view === 'services') {
       window.pbServices?.render();
       return;
@@ -719,6 +736,10 @@ ${String(e.msg)
     }
     if (state.view === 'entities') {
       entities.render();
+      return;
+    }
+    if (state.view === 'cost') {
+      cost.render();
       return;
     }
     if (state.view === 'list') renderList();
@@ -763,6 +784,11 @@ ${String(e.msg)
     state.view = 'entities';
     refresh();
   });
+  $('#view-cost').addEventListener('click', () => {
+    state.view = 'cost';
+    refresh();
+  });
+  const cost = costPage({ root: $('#cost-view'), ask: q });
   // From the Entities page: a run opens in the list, a test filters the list by its title.
   const entities = entitiesPage({
     root: $('#entities-view'),

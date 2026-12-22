@@ -3,7 +3,7 @@
 // template id for its message and folded repeats. Pure functions: the reporter writes the files.
 import type { RequestLink } from './links.ts';
 import { createHash } from 'node:crypto';
-import type { Cost } from '../own/index.ts';
+import type { Cost, TestCost } from '../own/index.ts';
 import { entityText } from './moments.ts';
 
 /** One log entry (one line of log.jsonl). Defaults are left out. */
@@ -187,12 +187,6 @@ function fold(entries: Entry[]): Entry[] {
 
 /** A phrase's own cost as its event holds it: with its number in the test. */
 type PhraseCost = Cost & { n: number };
-/** The event at a test's end: PlayBlocks' own cost outside the phrases, what came late, the lowest heap (bytes). */
-interface TestCost {
-  test?: Cost;
-  late?: PhraseCost[];
-  heap?: number;
-}
 
 interface BuildInput {
   title: string;
@@ -220,10 +214,11 @@ export function buildEntries(b: BuildInput, tpl: Templates): { entries: Entry[];
   const deep: Entry[] = [];
   // PlayBlocks' own cost: the test's, outside its phrases, and what a phrase caused after its own
   // entry was written.
-  const { test: ownOfTest, heap, late = [] } = (b.events.find((e) => e.type === 'own') ?? {}) as TestCost;
+  const cost = b.events.find((e) => e.type === 'own') as TestCost | undefined;
+  const late = cost?.late ?? [];
   const ownOf = (own: PhraseCost): Cost => {
-    const { n, ...cost } = late.find((l) => l.n === own.n) ?? own;
-    return cost;
+    const { n, ...said } = late.find((l) => l.n === own.n) ?? own;
+    return said;
   };
   const test: Entry = {
     id: ++id,
@@ -232,7 +227,16 @@ export function buildEntries(b: BuildInput, tpl: Templates): { entries: Entry[];
     msg: clip(b.title),
     ms: b.ms,
     ...(b.status !== 'passed' ? { ok: false as const } : {}),
-    ...(ownOfTest ? { d: { own: ownOfTest, ...(heap ? { heap } : {}) } } : {}),
+    ...(cost
+      ? {
+          d: {
+            own: cost.test,
+            all: cost.all,
+            ...(cost.heap ? { heap: cost.heap } : {}),
+            ...(cost.before ? { before: cost.before } : {}),
+          },
+        }
+      : {}),
   };
   entries.push(test);
   // Steps: nested by their title path (a > b > c); the index counts top-level and nested alike.

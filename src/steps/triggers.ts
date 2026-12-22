@@ -17,7 +17,8 @@
 import type { Page, TestInfo } from '@playwright/test';
 import { currentScope, type Scope } from '../data/index.ts';
 import { documentOf, outside } from '../driver-browser/index.ts';
-import { effectiveSignals, recordEvent, textMatcher } from '../records/index.ts';
+import { costsNow } from '../own/index.ts';
+import { effectiveSignals, recordEvent, scanOwn, textMatcher } from '../records/index.ts';
 import type { TriggerItem, Triggers } from '../settings/index.ts';
 import { pageFrame } from './capture.ts';
 
@@ -32,6 +33,8 @@ interface State {
   url?: string;
   doc?: string;
   print?: string;
+  /** How often PlayBlocks' own cost had rung its signal when it last looked. */
+  rung?: number;
 }
 
 const started = new WeakMap<object, number>();
@@ -204,14 +207,24 @@ export async function fireTriggersAt(
         const { currentSettings } = await import('../settings/index.ts');
         const def = effectiveSignals(currentSettings().signals)[item.signal];
         const pats = def?.on.text ?? [];
-        if (!pats.length) break;
-        const text = (await pageNow(kit.page))?.text ?? '';
-        holds = pats.some((p) => !!textMatcher(p)(text));
+        let said = '';
+        if (def?.on.own) {
+          // The numbers are at hand: nothing is read from the page.
+          const hits = scanOwn({ [item.signal]: def }, costsNow(), 'live');
+          holds = hits.length > (s.rung ?? 0);
+          s.rung = hits.length;
+          said = `: ${hits.at(-1)?.m}`;
+        }
+        if (!holds && pats.length) {
+          const text = (await pageNow(kit.page))?.text ?? '';
+          holds = pats.some((p) => !!textMatcher(p)(text));
+          said = '';
+        }
         if (holds)
           recordEvent({
             type: 'log',
             level: 'warn',
-            msg: `signal ${item.signal} seen live (trigger ${name})`,
+            msg: `signal ${item.signal} seen live (trigger ${name})${said}`,
           });
         break;
       }

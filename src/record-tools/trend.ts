@@ -14,6 +14,7 @@ import {
   type RunRecord,
   scriptVersion,
 } from '../records/index.ts';
+import { runCost } from '../own/index.ts';
 import { defineOp, PbError } from '../registry/index.ts';
 import { findLaunch, listLaunches, listRecords, resultsDir, runOf } from './store.ts';
 
@@ -183,7 +184,8 @@ export const runsTrend = defineOp({
   name: 'runs.trend',
   group: 'records',
   guide: { layer: 'compare', rank: 3, next: '`runs_diff` on the first fail in that table' },
-  summary: 'One test over its last runs: result, duration, script version, commit, and where it diverged',
+  summary:
+    "One test over its last runs: result, duration, PlayBlocks' own work in it (own), script version, commit, and where it diverged",
   tags,
   params: {
     test: { type: 'string', required: true, pos: 0, desc: 'a test id, or the start of one' },
@@ -204,9 +206,11 @@ export const runsTrend = defineOp({
     const launches = new Map(listLaunches(results).map((l) => [l.id, l]));
     const commitOf = (id: string) => (launches.get(id)?.git?.commit ?? '').slice(0, 7);
     const lines = rows.map((r) => {
-      const steps = stepsFrom(r, readLog(join(results, r.id)));
+      const log = readLog(join(results, r.id));
+      const steps = stepsFrom(r, log);
       const commit = commitOf(r.launch);
-      return `${r.id} ${r.status} ${r.ms}ms script:${scriptVersion(steps)}${commit ? ` commit:${commit}` : ''}`;
+      const { own } = runCost(log);
+      return `${r.id} ${r.status} ${r.ms}ms${own === undefined ? '' : ` own:${own}ms`} script:${scriptVersion(steps)}${commit ? ` commit:${commit}` : ''}`;
     });
     const newestFail = rows.find((r) => r.status !== 'passed' && r.status !== 'skipped');
     const passBefore = newestFail

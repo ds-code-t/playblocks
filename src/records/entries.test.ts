@@ -31,8 +31,10 @@ test('each phrase says what PlayBlocks itself cost it, and the test what was lef
           at: 1890,
           step: '',
           test: cost(120, { watch: 100 }, 24),
+          all: 260,
           late: [{ n: 1, ...cost(150, { read: 60, bell: 60 }, 55) }],
-          heap: 70_000_000,
+          heap: [70_000_000],
+          before: [60_000_000],
         },
       ],
     },
@@ -42,7 +44,12 @@ test('each phrase says what PlayBlocks itself cost it, and the test what was lef
   // The bell went on after the click: its entry says so, and gives no number of its own away.
   assert.deepEqual(phrases, [cost(150, { read: 60, bell: 60 }, 55), cost(1, {}, 0)]);
   const whole = entries.find((e) => e.k === 'test')!;
-  assert.deepEqual(whole.d, { own: cost(120, { watch: 100 }, 24), heap: 70_000_000 });
+  assert.deepEqual(whole.d, {
+    own: cost(120, { watch: 100 }, 24),
+    all: 260,
+    heap: [70_000_000],
+    before: [60_000_000],
+  });
   assert.equal(entries.filter((e) => e.k === 'note').length, 0, 'the event itself is no entry');
 });
 

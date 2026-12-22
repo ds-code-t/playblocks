@@ -1,13 +1,18 @@
-// PlayBlocks' own cost: how long its own work took, by part, and how many DevTools calls it made.
-// A run record says it for each phrase and for the test around them.
+// PlayBlocks' own cost: how long its own work took, by part, how many DevTools calls it made, and how
+// much memory its process held on to. A run record says it for each phrase and for the test around
+// them, and `cost.ts` sums a run's log up and says it in a line.
+export { type Account, beginTest, costsNow, counted, endTest, own, type TestCost } from './own.ts';
 export {
-  type Account,
-  beginTest,
+  climbOf,
   type Cost,
-  counted,
-  lateCosts,
-  own,
-  testCost,
-} from './own.ts';
+  costText,
+  type Heap,
+  middle,
+  partsText,
+  type PhraseCost,
+  runCost,
+  runCostText,
+  timeText,
+} from './cost.ts';
 export { openSession } from './session.ts';
-export { lowestHeap } from './heap.ts';
+export { profileEnds, profileStarts } from './profile.ts';

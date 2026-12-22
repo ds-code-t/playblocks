@@ -26,6 +26,10 @@ export function writeLaunch(
     log?: string;
     /** More record events, as the runner writes them. */
     events?: Record<string, unknown>[];
+    /** The run's own log, how much it kept, and the machine it ran on. */
+    entries?: Record<string, unknown>[];
+    timeline?: string;
+    machine?: string;
   }[],
   commit = 'abc1234def',
   versions: Record<string, string> = { node: '22' },
@@ -38,6 +42,11 @@ export function writeLaunch(
     const rid = `${id}/${r.title.replace(/\W+/g, '-').toLowerCase()}-${i}-r0`;
     mkdirSync(join(results, rid, 'attachments'), { recursive: true });
     if (r.status !== 'passed') writeFileSync(join(results, rid, 'attachments', '0-shot.png'), PNG);
+    if (r.entries)
+      writeFileSync(
+        join(results, rid, 'log.jsonl'),
+        `${r.entries.map((e) => JSON.stringify(e)).join('\n')}\n`,
+      );
     writeFileSync(
       join(results, rid, 'record.json'),
       JSON.stringify({
@@ -130,6 +139,8 @@ export function writeLaunch(
             ? []
             : [{ name: 'screenshot', file: 'attachments/0-shot.png', type: 'image/png' }],
         tags: r.tag ? [r.tag] : [],
+        ...(r.timeline ? { timeline: r.timeline } : {}),
+        ...(r.machine ? { machine: { name: r.machine, remote: false } } : {}),
       }),
     );
     t += ms / 2;

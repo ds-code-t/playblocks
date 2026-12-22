@@ -29,6 +29,7 @@ const SITE_FILES = [
   'services.js',
   'trials.js',
   'entities.js',
+  'cost.js',
   'admin.html',
   'admin.js',
   'signals.html',

@@ -38,8 +38,9 @@ Start at the top layer that can answer. Each line is one tool, what it returns, 
 
 - `runs_diff`: Two runs side by side (last pass, or --baseline last-pass|golden|rolling:N): where the script and the steps diverge. A line that says the baseline is of another definition means the sentences changed. Next: `runs_window --back` on that step.
 - `runs_baseline`: Mark a run as the golden baseline, or clear that mark. The mark is a tag on the record. Next: `runs_diff --baseline golden`.
-- `runs_trend`: One test over its last runs: result, duration, script version, commit, and where it diverged. Next: `runs_diff` on the first fail in that table.
+- `runs_trend`: One test over its last runs: result, duration, PlayBlocks' own work in it (own), script version, commit, and where it diverged. Next: `runs_diff` on the first fail in that table.
 - `runs_beside`: The other runs of a run's test that it is compared with: the latest, the last pass before it and the golden run, each by its id. Next: `runs_diff` with the one to compare with.
+- `runs_own`: What PlayBlocks' own work cost a run: a line for each step with its time, its own time, the largest parts and the DevTools calls; then the test's sum, the pages and pictures kept, and the memory left after a full collection. Next: `runs_trend` for the runs before it, or `timeline: { ownProfile: true }` on the test for which functions.
 
 ## Control
 

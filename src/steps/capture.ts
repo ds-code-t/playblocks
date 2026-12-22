@@ -13,7 +13,6 @@ import { own } from '../own/index.ts';
 import type { Level } from '../registry/index.ts';
 import { pickSources, Snapshot, type SnapshotFile, THRESHOLDS } from '../snapshot/index.ts';
 import { currentSettings, reachOf } from '../settings/index.ts';
-import { recordEvent } from '../records/index.ts';
 import { type FeedStamp, feedOf } from '../watch/index.ts';
 import { bellListens } from './bell.ts';
 
@@ -95,9 +94,6 @@ async function countChanges(page: Page, level: Level): Promise<void> {
   if (pickSources(['counted'], { surface: 'browser', engine, level }).use.length)
     await feedOf(page).keep('count');
 }
-
-/** Pages whose capture went over the recipe's budget (said once per page; no step-down). */
-const overBudget = new WeakSet<Page>();
 
 /**
  * The page now, the last read of it while nothing changed. Its snapshot's markup is written only when
@@ -215,15 +211,6 @@ async function readOnce(page: Page, asked?: FeedStamp): Promise<PageReadNow> {
     elements: raw.elements,
     file: () => (file ??= own('tree', write)),
   };
-  // Over the recipe's budget: said once per page, and nothing changes.
-  if (recipe.budgetMs && ms > recipe.budgetMs && !overBudget.has(page)) {
-    overBudget.add(page);
-    recordEvent({
-      type: 'log',
-      level: 'info',
-      msg: `the page's capture took ${ms} ms, over the ${recipe.name} budget of ${recipe.budgetMs} ms`,
-    });
-  }
   // The reading lays the page out, which moves Chrome's counters, so it is kept under the stamp after it;
   // where the page's content moved meanwhile, or a shadow root was not counted, under the one before it,
   // so the next look reads again.
