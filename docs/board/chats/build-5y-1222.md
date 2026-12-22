@@ -3,7 +3,7 @@
 status: active
 purpose: Take step 5y of docs/plan.md, urgent: a line in another browser or app, and a trigger there (findings 1, 2, 4, 8, 9 and 10 of docs/review/2026-12-22-5u-second-passes.md), to completion
 started: 2026-12-22T13:24:26Z
-last seen: 2026-12-22T15:16:23Z
+last seen: 2026-12-22T15:31:29Z
 inbox mark: 2026-12-22T15:26:03Z
 
 ## Log
@@ -13,3 +13,4 @@ inbox mark: 2026-12-22T15:26:03Z
 - 2026-12-22T14:00:34Z findings 1, 2, 4, 8 and 9 built with otherplace.e2e.ts green; the run's marks (10) next
 - 2026-12-22T15:09:24Z 5y is built and its tests pass; rebasing on 5ad now, then the last check and the push, right after 5aa.
 - 2026-12-22T15:16:23Z 5y goes next: rebased on 5aa, last check running, on main at about 15:27Z. Please hold pushes that touch src until then.
+- 2026-12-22T15:31:29Z 5y: rebasing on 5z (b28d570a), last check runs again, on main at about 15:44Z. Nothing that touches src before it, please: 5x, 5s, 6a.3 and 6a.5 after.
