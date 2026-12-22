@@ -837,7 +837,7 @@ What an agent pays for a whole task (Dan, 2026-12-20 21:03 to 22:04), what is le
   - `log the 1st Data Row in {{orders}}` does not read, where `save the 1st Data Row in {{orders}} as "row"` does.
 
 - Found by pass 5c (`docs/review/2026-12-21-5c-second-passes.md`): findings 3, 4, 7, 9, 10, 13 and 14, step 5g's.
-- Found by step 5e, in no step: in a run's log a secret of a few digits is masked in PlayBlocks' own refs too: a test that types `608` and clicks the element n608 logs `"acted":"n******"`, so the flip book finds no element for that step. The kept page and what a session tells keep their refs (`withWords` in `src/snapshot/model.ts`, `POINTERS` in `src/agent/told.ts`); the reporter's mask over each entry does not (`src/records/reporter.ts`).
+- Found by step 5e, step 5l's: in a run's log a secret of a few digits is masked in PlayBlocks' own refs too: a test that types `608` and clicks the element n608 logs `"acted":"n******"`, so the flip book finds no element for that step. The kept page and what a session tells keep their refs (`withWords` in `src/snapshot/model.ts`, `POINTERS` in `src/agent/told.ts`); the reporter's mask over each entry does not (`src/records/reporter.ts`).
 - Found by step 5b:
   - Step 6a.2's: `the "Color" Dropdown options count is 2` fails, and a dropdown's options cannot be compared with another dropdown's (refused: they compare with texts or with a list a step kept); `is none of ("a" and "b")` and `is any of (…)` of an element do not read, where `is one of (…)` and `contains none of (…)` do.
 
@@ -846,7 +846,7 @@ What an agent pays for a whole task (Dan, 2026-12-20 21:03 to 22:04), what is le
   - A check that fails for something outside the Main Area says `it may not be on the page`; an action says where it looked and how to look on the whole page.
   - `click the "Delete" Button in the 1st Row as "r"` fails once the click has deleted the row (`the 1st Row was not found, so there is nothing to name`), though the click is done: the row the button stood in was there when the step found it.
 
-- Found by step 5f, on ordinary pages, each for the lead to place:
+- Found by step 5f, on ordinary pages, step 5p's:
   - A clear element laid over words hides them: `ensure the "Card" Heading is visible` fails where a card's link is an `<a>` over the whole card, though a person reads the words through it (a clear sheet drawn by a style hides nothing). What the pointer meets and what a person sees are one fact in the snapshot (`data-pb-hit`).
   - An element counts as seen where a corner of its box shows and its words do not: `ensure the "Title" Heading is visible` holds with a panel over the title, since the heading's box is as wide as the page.
   - A sheet with a colour and no words, drawn by `::before` or `::after` (a card dimmed while it loads), is not told: DevTools gives such a piece no box.
