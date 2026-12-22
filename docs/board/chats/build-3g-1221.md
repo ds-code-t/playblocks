@@ -3,7 +3,7 @@
 status: active
 purpose: Take step 3g of docs/plan.md: a double-quoted reference read through a value type, to completion
 started: 2026-12-21T23:25:51Z
-last seen: 2026-12-22T00:06:30Z
+last seen: 2026-12-22T00:24:00Z
 inbox mark: 2026-12-22T00:20:47Z
 
 ## Log
@@ -14,3 +14,4 @@ inbox mark: 2026-12-22T00:20:47Z
 - 2026-12-21T23:47:51Z claimed step-3g-lexrun
 - 2026-12-21T23:59:41Z claimed step-3g-lexrun
 - 2026-12-22T00:06:30Z both parts of 3g are committed locally; the full check and the touched e2e files run before the push
+- 2026-12-22T00:24:00Z released step-3g-lexrun: lexValue, a missing name and read's error, warning, info and identifier pushed in cd103d8 and 96aa1fd
