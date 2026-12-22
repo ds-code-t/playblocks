@@ -1,92 +1,41 @@
 // Dates and times as $ functions (pickleball's date language as the idea): plain-language
 // arithmetic, formats with time zones, durations, business days, and comparing within a margin.
-// Times go in as ISO text, epoch milliseconds or "now", "today", "tomorrow", "yesterday"; they
-// come out as ISO text (UTC) unless formatted.
-import { PbError } from '../registry/index.ts';
+// A date and an amount of time are read by the value types of those names, so an expression and a
+// step read them alike; a time may also be epoch milliseconds or "now", "today", "tomorrow",
+// "yesterday". They come out as ISO text (UTC) unless formatted.
+import { dateOf, durationMs, durationWords, partOf, plainOf, valuesIn } from '../lexicon/index.ts';
 
-const UNITS: Record<string, number> = {
-  ms: 1,
-  millisecond: 1,
-  s: 1000,
-  sec: 1000,
-  second: 1000,
-  m: 60_000,
-  min: 60_000,
-  minute: 60_000,
-  h: 3_600_000,
-  hr: 3_600_000,
-  hour: 3_600_000,
-  d: 86_400_000,
-  day: 86_400_000,
-  w: 604_800_000,
-  week: 604_800_000,
-};
-
-/** "2 hours 30 minutes", "1.5 hours", "-3 days", "90s" -> milliseconds. Months and years are calendar steps. */
-export function durationMs(text: unknown): number {
-  if (typeof text === 'number') return text;
-  const t = String(text ?? '').trim();
-  if (!t) throw new PbError('E_INPUT', 'an empty duration');
-  let total = 0;
-  let any = false;
-  const re = /([+-]?\d+(?:\.\d+)?)\s*([a-z]+)/gi;
-  let rest = t;
-  for (const m of t.matchAll(re)) {
-    const w = m[2].toLowerCase();
-    const f = UNITS[w] ?? UNITS[w.replace(/s$/, '')];
-    if (!f)
-      throw new PbError('E_INPUT', `unknown time unit "${m[2]}" in "${t}"`, {
-        possibleCause:
-          'the unit may be misspelt (ms, seconds, minutes, hours, days, weeks; months and years: $addTime)',
-      });
-    total += Number(m[1]) * f;
-    any = true;
-    rest = rest.replace(m[0], '');
-  }
-  if (!any || rest.replace(/[\s,and]+/gi, '') !== '')
-    throw new PbError('E_INPUT', `can't read the duration "${t}"`);
-  return total;
-}
-
-/** A time from ISO text, epoch ms, or a word. */
+/** A time: ISO text or a date as the value type `date` reads it, epoch milliseconds, or a word. */
 function timeOf(v: unknown): Date {
-  if (v === undefined || v === null || v === '' || v === 'now') return new Date();
-  if (v instanceof Date) return v;
+  if (v === undefined || v === null || v === '') return new Date();
   if (typeof v === 'number') return new Date(v);
-  const w = String(v).trim().toLowerCase();
-  const day = (n: number) => {
+  const day = { yesterday: -1, today: 0, tomorrow: 1 }[String(v).trim().toLowerCase()];
+  if (day !== undefined) {
     const d = new Date();
     d.setUTCHours(0, 0, 0, 0);
-    d.setUTCDate(d.getUTCDate() + n);
+    d.setUTCDate(d.getUTCDate() + day);
     return d;
-  };
-  if (w === 'today') return day(0);
-  if (w === 'tomorrow') return day(1);
-  if (w === 'yesterday') return day(-1);
-  const d = new Date(String(v));
-  if (Number.isNaN(d.getTime()))
-    throw new PbError('E_INPUT', `can't read the time "${v}"`, {
-      possibleCause:
-        'the time may be written in another form (ISO text such as 2026-01-31T09:00:00Z, epoch ms, now, today)',
-    });
-  return d;
+  }
+  if (String(v).trim().toLowerCase() === 'now') return new Date();
+  return dateOf(plainOf(v, 'date'));
 }
 
-/** time plus a duration; months and years move the calendar ("1 month" from Jan 31 is the end of February). */
+/**
+ * A time plus an amount of time, or of calendar time, or both ("1 month 2 days"): months and years
+ * move the calendar ("1 month" from Jan 31 is the end of February), as the value type `date` adds them.
+ */
 function addTime(t: unknown, what: unknown): string {
-  const d = new Date(timeOf(t));
-  let text = String(what);
-  for (const m of text.matchAll(/([+-]?\d+)\s*(months?|years?|mo|y)\b/gi)) {
-    const n = Number(m[1]) * (/^y/i.test(m[2]) ? 12 : 1);
-    const day = d.getUTCDate();
-    d.setUTCDate(1);
-    d.setUTCMonth(d.getUTCMonth() + n);
-    const last = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate();
-    d.setUTCDate(Math.min(day, last));
-    text = text.replace(m[0], '');
-  }
-  if (text.replace(/[\s,and]+/gi, '')) d.setTime(d.getTime() + durationMs(text));
-  return d.toISOString();
+  const text = String(what);
+  const spans = valuesIn(text, 'calendar-span');
+  const adds = partOf('date', 'adds')!;
+  let plain = plainOf(timeOf(t), 'date');
+  for (const s of spans) plain = adds['calendar-span'](plain, plainOf(s, 'calendar-span'), 1);
+  const rest = spans
+    .reduce((x, s) => x.replace(s, ''), text)
+    .replace(/^(?:\s|,|\band\b)+|(?:\s|,|\band\b)+$/g, '');
+  if (rest || !spans.length)
+    plain = adds.duration(plain, durationMs(typeof what === 'number' ? what : rest), 1);
+  return dateOf(plain).toISOString();
 }
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -157,24 +106,6 @@ function formatTime(t: unknown, pattern = 'iso', zone = 'UTC'): string | number 
   );
 }
 
-/** Milliseconds as words: 9000000 -> "2 hours 30 minutes". */
-function humanDuration(ms: unknown): string {
-  let n = Math.abs(Number(ms));
-  const out: string[] = [];
-  for (const [u, f] of [
-    ['day', 86_400_000],
-    ['hour', 3_600_000],
-    ['minute', 60_000],
-    ['second', 1000],
-  ] as const) {
-    const k = Math.floor(n / f);
-    if (k) out.push(`${k} ${u}${k === 1 ? '' : 's'}`);
-    n -= k * f;
-  }
-  if (n || !out.length) out.push(`${Math.round(n)} ms`);
-  return `${Number(ms) < 0 ? '-' : ''}${out.join(' ')}`;
-}
-
 const isWeekend = (d: Date) => d.getUTCDay() === 0 || d.getUTCDay() === 6;
 const ymd = (d: Date) => d.toISOString().slice(0, 10);
 
@@ -230,7 +161,10 @@ export const TIME_FUNCTIONS: Record<string, [(...a: unknown[]) => unknown, strin
     '$formatTime(t, "yyyy-MM-dd HH:mm", "America/Phoenix"): a time formatted (yyyy MM dd HH mm ss SSS EEE MMM h a XXX, \'text\'), in a zone; "iso" or "epoch".',
   ],
   duration: [durationMs, '$duration("2 hours 30 minutes"): a duration in milliseconds.'],
-  humanDuration: [humanDuration, '$humanDuration(ms): milliseconds as words ("2 hours 30 minutes").'],
+  humanDuration: [
+    (ms) => durationWords(durationMs(ms)),
+    '$humanDuration(ms): milliseconds as words ("2 hours 30 minutes").',
+  ],
   timeBetween: [timeBetween, '$timeBetween(a, b): milliseconds from a to b.'],
   withinTime: [withinTime, '$withinTime(a, b, "5 minutes"): true when two times are that close.'],
   isBusinessDay: [

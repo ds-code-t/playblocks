@@ -34,6 +34,7 @@ import {
   useSaveSeal,
   walk,
 } from '../data/index.ts';
+import { isOf, plainOf } from '../lexicon/index.ts';
 import { local as localPath } from '../paths/index.ts';
 import { PbError } from '../registry/index.ts';
 import { prepareReferences, rewriteOperators } from './exprpre.ts';
@@ -432,7 +433,7 @@ function resolveData(v: unknown, o: ResolveOptions = {}, where = 'data'): unknow
       if (k === '$TEXT') return toText(r);
       if (k === '$NUMBER') {
         if (!isNum(r)) throw new PbError('E_TEMPLATE', `${JSON.stringify(r)} is not a number (${where})`);
-        return Number(r);
+        return plainOf(r, 'number');
       }
       if (typeof r === 'boolean') return r;
       if (r === 'true' || r === 'false') return r === 'true';
@@ -693,8 +694,7 @@ function toText(v: unknown): string {
 }
 
 const empty = (v: unknown) => v === undefined || v === null || v === '' || (Array.isArray(v) && !v.length);
-const isNum = (v: unknown) =>
-  typeof v === 'number' || (typeof v === 'string' && v.trim() !== '' && !Number.isNaN(Number(v)));
+const isNum = (v: unknown): boolean => isOf(v, 'number');
 
 interface Val {
   value: unknown;

@@ -8,6 +8,7 @@ import type { TriggerItem } from '../settings/index.ts';
 import { stopIfTold } from './triggers.ts';
 import { recordEvent } from '../records/index.ts';
 import { data, step } from '../data/index.ts';
+import { durationMs } from '../lexicon/index.ts';
 import { PbError } from '../registry/index.ts';
 import { hasReference, isReference, resolve, truthy } from '../template/index.ts';
 import { eachScoped, itemsOf, pb } from './run.ts';
@@ -57,22 +58,6 @@ export interface RepeatOptions {
 
 const MAX_PASSES = 1000;
 const MAX_TIME = 10 * 60_000;
-
-function ms(v: number | string | undefined, fallback: number): number {
-  if (v === undefined) return fallback;
-  if (typeof v === 'number') return v;
-  const m = /^\s*(\d+(?:\.\d+)?)\s*(ms|milliseconds?|s|secs?|seconds?|m|mins?|minutes?|h|hours?)?\s*$/i.exec(
-    v,
-  );
-  if (!m)
-    throw new PbError('E_INPUT', `can't read the time "${v}"`, {
-      possibleCause:
-        'the time may be written in another form (a number of ms, or a time such as "30 seconds" or "5 minutes")',
-    });
-  const u = (m[2] ?? 'ms').toLowerCase();
-  const f = /^ms|^milli/.test(u) ? 1 : /^h/.test(u) ? 3_600_000 : /^m/.test(u) ? 60_000 : 1000;
-  return Number(m[1]) * f;
-}
 
 async function holds(c: RepeatCondition): Promise<boolean> {
   if (typeof c === 'function') return truthy(await c());
@@ -183,7 +168,7 @@ export async function repeat(
   const until =
     Date.now() +
     (o.maxTime !== undefined
-      ? ms(o.maxTime, MAX_TIME)
+      ? durationMs(o.maxTime ?? MAX_TIME)
       : limit === 'off'
         ? Number.POSITIVE_INFINITY
         : (lim?.over ?? MAX_TIME));

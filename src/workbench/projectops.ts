@@ -7,7 +7,7 @@ import { dirname, join, sep } from 'node:path';
 import { DOMParser } from 'linkedom';
 import YAML from 'yaml';
 import { defineOp, type OpDef, type OpTags, type ParamSpec, PbError } from '../registry/index.ts';
-import { VALUE_PARTS } from '../lexicon/index.ts';
+import { VALUE_CODE_PARTS, VALUE_PARTS } from '../lexicon/index.ts';
 import { fileDefines } from '../steps/index.ts';
 import { parkedLines } from './spec.ts';
 import { relativePosix, toPosix } from '../paths/index.ts';
@@ -429,7 +429,9 @@ export const dataEdit = defineOp({
 });
 
 /** A value type's parts only code can give, as `valuetypes.list` names them. */
-const VALUE_CODE_PARTS = ['check', 'read', 'write', 'diff', 'distance', 'generate', 'parts'];
+const CODE_ONLY = Object.keys(VALUE_CODE_PARTS).filter(
+  (k) => !VALUE_PARTS.some((p) => p.key.split('.')[0] === k),
+);
 
 /** The file a project's own value types are written to (a selectors file, read with the types). */
 const VALUE_TYPES_FILE = 'valuetypes.selectors.yaml';
@@ -438,7 +440,7 @@ export const valueTypesList = defineOp({
   name: 'valuetypes.list',
   group: 'data',
   summary:
-    'Every value type in force (in a profile with --profile): its pattern (the regex it is found by), its own check, the type it is a variant of, its examples, whether it can make one up, and where it was defined',
+    'Every value type in force (in a profile with --profile): the ways it is written, its members, the type it is a variant of, what it reads and refuses, whether it can make one up, and where it was defined',
   tags: READ,
   params: {
     profile: { type: 'string', desc: 'the value types in force in this profile (nested: Pega/Claims)' },
@@ -457,13 +459,15 @@ export const valueTypesList = defineOp({
         {
           ...(by.length ? { profile: by.at(-1) } : {}),
           name: n,
-          pattern: d.pattern,
-          ...(d.flags ? { flags: d.flags } : {}),
+          writings: (d.writings ?? []).map(String),
           ...(d.of ? { of: d.of } : {}),
           ...(d.about ? { about: d.about } : {}),
-          examples: d.examples ?? [],
-          check: !!d.check,
-          ...(d.mustMatch ? { mustMatch: d.mustMatch } : {}),
+          ...(d.members
+            ? { members: Object.fromEntries(Object.entries(d.members).map(([k, m]) => [k, m.kind])) }
+            : {}),
+          ...(d.tags ? { tags: d.tags } : {}),
+          reads: d.reads ?? {},
+          refuses: d.refuses ?? {},
           ...(d.currency ? { currency: d.currency } : {}),
           ...(d.tolerance !== undefined ? { tolerance: d.tolerance } : {}),
           ...(d.step !== undefined ? { step: d.step } : {}),
@@ -471,14 +475,12 @@ export const valueTypesList = defineOp({
           ...(d.unit ? { unit: d.unit } : {}),
           ...(d.units ? { units: d.units } : {}),
           generates: !!d.generate,
-          parts: !!d.parts,
           // What only code says about it (how it reads, writes and compares values …): its names.
-          code: VALUE_CODE_PARTS.filter(
+          code: CODE_ONLY.filter(
             (k) =>
               (d as unknown as Record<string, unknown>)[k] !== undefined &&
-              !(k === 'check' && d.mustMatch) &&
-              // Made up from its examples (a file's own way) is not code.
-              !(k === 'generate' && d.from && d.examples?.length),
+              // Made up from what it reads (a file's own way) is not code.
+              !(k === 'generate' && d.from && d.reads),
           ),
           from: d.from ? relativePosix(ctx.cwd, d.from) : 'PlayBlocks',
         },
@@ -499,8 +501,8 @@ export const valueTypesTry = defineOp({
   name: 'valuetypes.try',
   group: 'data',
   summary:
-    'Try a value type on some text: the values its pattern finds that pass its check (and those that only look like one), whether the whole text is one, and each value’s parts',
-  example: 'npx playblocks valuetypes.try "Order number" "your order ORD-104233 is ready"',
+    'Try a value type on some text: the values of it in the text (and what is only written like one), whether the whole text is one and why not, and each value’s members',
+  example: 'npx playblocks valuetypes.try order-id "your order ORD-104233 is ready"',
   tags: READ,
   params: {
     name: { type: 'string', required: true, pos: 0, desc: 'the value type' },
@@ -511,58 +513,57 @@ export const valueTypesTry = defineOp({
     // The project's and the profiles' value type files, read first.
     const { loadSelectorFiles, profileChain } = await import('../steps/index.ts');
     await loadSelectorFiles(ctx.cwd).catch(() => {});
-    const { isWholeValue, useProfilesInForce, valueTypeDef, valuesIn } = await import('../lexicon/index.ts');
+    const { lookIn, membersOf, readValue, valueTypeDef, withProfiles } = await import('../lexicon/index.ts');
     const segs = (i.profile ?? '').split('/').filter(Boolean);
     const chain = i.profile
       ? segs.map((_, k) => segs.slice(0, k + 1).join('/'))
       : profileChain().filter((p) => p !== 'default');
-    useProfilesInForce(() => chain);
-    const d = valueTypeDef(i.name);
-    if (!d)
-      throw new PbError(
-        'E_NOT_FOUND',
-        `no value type "${i.name}"${chain.length ? ` in ${chain.at(-1)}` : ''}`,
-      );
-    const kept = valuesIn(i.text, i.name);
-    const looked = [...i.text.matchAll(new RegExp(d.pattern, `${(d.flags ?? '').replace('g', '')}g`))].map(
-      (m) => m[0].trim(),
-    );
-    return {
-      whole: isWholeValue(i.text, i.name),
-      found: kept.map((v) => ({ value: v, ...(d.parts ? { parts: d.parts(v) } : {}) })),
-      dropped: looked.filter((v) => v && !kept.includes(v)),
-    };
+    return withProfiles(chain, () => {
+      if (!valueTypeDef(i.name))
+        throw new PbError(
+          'E_NOT_FOUND',
+          `no value type "${i.name}"${chain.length ? ` in ${chain.at(-1)}` : ''}`,
+        );
+      const whole = readValue(i.text, i.name);
+      const { kept, dropped } = lookIn(i.text, i.name);
+      return {
+        whole: whole.ok,
+        ...(whole.ok || !whole.why ? {} : { why: `${whole.level}: ${whole.why}` }),
+        found: kept.map((v) => ({ value: v, members: membersOf(v, i.name) })),
+        dropped,
+      };
+    });
   },
 });
 
 export const valueTypesGenerate = defineOp({
   name: 'valuetypes.generate',
   group: 'data',
-  summary: 'Make up values of a value type (for test data), each with its parts',
+  summary: 'Make up values of a value type (for test data), each with its members',
   tags: READ,
   params: {
     name: { type: 'string', required: true, pos: 0, desc: 'the value type' },
     count: { type: 'number', desc: 'how many (default 3)' },
   },
   async run(i: { name: string; count?: number }) {
-    const { valueTypeDef } = await import('../lexicon/index.ts');
+    const { membersOf, valueTypeDef } = await import('../lexicon/index.ts');
     const d = valueTypeDef(i.name);
     if (!d) throw new PbError('E_NOT_FOUND', `no value type "${i.name}"`);
     if (!d.generate)
       throw new PbError('E_INPUT', `the value type "${i.name}" cannot make values up`, {
         possibleCause:
-          'this may be because its definition has no generator (its examples show what one looks like)',
+          'this may be because its definition has no generator (what it reads shows what one looks like)',
       });
     return Array.from({ length: Math.max(1, Math.min(i.count ?? 3, 50)) }, () => {
       const v = d.generate!();
-      return { value: v, ...(d.parts ? { parts: d.parts(v) } : {}) };
+      return { value: v, members: membersOf(v, i.name) };
     });
   },
 });
 
 /** The value type parts as parameters, by each part's kind. */
 const VALUE_PART_PARAMS: Record<string, ParamSpec> = Object.fromEntries(
-  VALUE_PARTS.filter((p) => p.key !== 'pattern').reduce<[string, ParamSpec][]>((out, p) => {
+  VALUE_PARTS.filter((p) => p.key !== 'writings').reduce<[string, ParamSpec][]>((out, p) => {
     const [top, sub] = p.key.split('.');
     if (sub !== undefined) {
       const subs = VALUE_PARTS.filter((x) => x.key.startsWith(`${top}.`));
@@ -577,7 +578,14 @@ const VALUE_PART_PARAMS: Record<string, ParamSpec> = Object.fromEntries(
       return out;
     }
     const type = (
-      { text: 'string', number: 'number', list: 'strings', csv: 'strings', 'map-number': 'json' } as const
+      {
+        text: 'string',
+        number: 'number',
+        list: 'strings',
+        csv: 'strings',
+        'map-number': 'json',
+        'map-text': 'json',
+      } as const
     )[p.kind];
     out.push([top, { type, desc: p.about }]);
     return out;
@@ -587,12 +595,16 @@ const VALUE_PART_PARAMS: Record<string, ParamSpec> = Object.fromEntries(
 export const valueTypesSave = defineOp({
   name: 'valuetypes.save',
   group: 'data',
-  summary: `Define or change one of the project's own value types (written to ${VALUE_TYPES_FILE}): a lowercase name, its pattern, an optional check written as a regex, the type it is a variant of, what it is (about) and examples`,
-  example: 'npx playblocks valuetypes.save "Order number" "ORD-[0-9]{6}" --examples ORD-104233',
+  summary: `Define or change one of the project's own value types (written to ${VALUE_TYPES_FILE}): a lowercase name, the ways it is written (each a regex of the whole value), the type it is a variant of, what it is (about), and what it reads and refuses`,
+  example: `npx playblocks valuetypes.save order-id "ORD-[0-9]{6}" --reads '{"ORD-104233":"ORD-104233"}'`,
   tags: WRITE,
   params: {
     name: { type: 'string', required: true, pos: 0, desc: 'lowercase, words joined by dashes' },
-    pattern: { type: 'string', required: true, pos: 1, desc: 'the regex a value is found by' },
+    writings: {
+      type: 'strings',
+      pos: 1,
+      desc: 'the ways it is written, each a regex of the whole value whose named groups are its members (none: a variant, written as its parent is)',
+    },
     // Every other part of a value type, from the value type parts table (src/lexicon/valueparts.ts):
     // a nested part (near.fraction, near.by) is one json parameter of its own.
     ...VALUE_PART_PARAMS,
@@ -601,26 +613,9 @@ export const valueTypesSave = defineOp({
       desc: "the profile's own (profiles/<name>/valuetypes.selectors.yaml), in force where the profile is; may give a shipped type again",
     },
   },
-  async run(
-    i: {
-      profile?: string;
-      name: string;
-      pattern: string;
-      flags?: string;
-      mustMatch?: string;
-      of?: string;
-      about?: string;
-      examples?: string[];
-      currency?: string;
-      tolerance?: number;
-      step?: number;
-      near?: { fraction?: number; by?: number };
-      unit?: string;
-      units?: Record<string, number>;
-    },
-    ctx,
-  ) {
-    const { defineValueType, isWholeValue, valueTypeDef } = await import('../lexicon/index.ts');
+  async run(i: { profile?: string; name: string } & Record<string, unknown>, ctx) {
+    const { defineValueType, removeValueType, valueTypeDef, valueTypeProfiles, withProfiles, wrongExamples } =
+      await import('../lexicon/index.ts');
     const was = valueTypeDef(i.name, []);
     if (was && !was.from && !i.profile)
       throw new PbError('E_INPUT', `"${i.name}" is one of PlayBlocks' own value types`, {
@@ -642,31 +637,30 @@ export const valueTypesSave = defineOp({
         },
       );
     // Every part given, as the parts table names it (an empty text or list is no part).
-    const given = i as unknown as Record<string, unknown>;
-    const def = {
-      pattern: i.pattern,
-      ...Object.fromEntries(
-        Object.keys(VALUE_PART_PARAMS).flatMap((k) => {
-          const v = given[k];
-          return v === undefined || v === '' || (Array.isArray(v) && !v.length) ? [] : [[k, v]];
-        }),
-      ),
-    } as { pattern: string; flags?: string; mustMatch?: string } & Record<string, unknown>;
+    const def = Object.fromEntries(
+      ['writings', ...Object.keys(VALUE_PART_PARAMS)].flatMap((k) => {
+        const v = i[k];
+        return v === undefined || v === '' || (Array.isArray(v) && !v.length) ? [] : [[k, v]];
+      }),
+    );
     const file = valueTypesFile(ctx.cwd, i.profile);
-    const scope = i.profile && i.profile !== 'default' ? { profile: i.profile } : {};
+    const own = i.profile && i.profile !== 'default' ? i.profile : undefined;
+    const scope = own ? { profile: own } : {};
     // Read as a file reads it, so what is saved is what loads (and a bad part is refused here).
     const { valueTypeFromFile } = await import('../steps/index.ts');
+    const before =
+      own && !valueTypeProfiles(i.name).includes(own) ? undefined : valueTypeDef(i.name, own ? [own] : []);
     defineValueType(valueTypeFromFile(file, i.name, def), scope);
-    const re = new RegExp(`^(?:${def.pattern})$`, def.flags);
-    const must = def.mustMatch ? new RegExp(`^(?:${def.mustMatch})$`, def.flags) : undefined;
-    const bad = (i.examples ?? []).filter((x) =>
-      i.profile ? !(re.test(x.trim()) && (!must || must.test(x.trim()))) : !isWholeValue(x, i.name),
-    );
-    if (bad.length)
-      throw new PbError('E_INPUT', `the pattern does not recognise ${bad.map((x) => `"${x}"`).join(', ')}`, {
+    const wrong = withProfiles(own ? [own] : [], () => wrongExamples(i.name));
+    if (wrong.length) {
+      // What was in force before stays: nothing is saved that does not do what it says.
+      if (before?.from) defineValueType(before, scope);
+      else removeValueType(i.name, scope);
+      throw new PbError('E_INPUT', `"${i.name}" does not do what its examples say: ${wrong.join('; ')}`, {
         possibleCause:
-          'this may be because an example is not a value of the type, or the pattern or check is too narrow',
+          'this may be because an example is not a value of the type, or because a writing is too narrow or too wide',
       });
+    }
     const doc = existsSync(file)
       ? ((YAML.parse(readFileSync(file, 'utf8')) ?? {}) as Record<string, unknown>)
       : {};

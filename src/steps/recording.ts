@@ -25,7 +25,8 @@ import {
   type TestInfo,
   test,
 } from '@playwright/test';
-import { durationMs, maskText, secretTyped, withoutBeginnings, withoutValue } from '../template/index.ts';
+import { durationMs } from '../lexicon/index.ts';
+import { maskText, secretTyped, withoutBeginnings, withoutValue } from '../template/index.ts';
 import { feedOf } from '../watch/index.ts';
 import {
   currentSettings,
@@ -56,7 +57,7 @@ function diagnosisOf(v: DiagnosisLevel | DiagnosisSetting | undefined): {
   return {
     level,
     screen: d.screen ?? false,
-    window: typeof w === 'number' ? w : durationMs(w),
+    window: durationMs(w),
   };
 }
 

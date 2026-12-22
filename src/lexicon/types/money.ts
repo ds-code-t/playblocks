@@ -1,0 +1,171 @@
+// Money: an amount with its currency's sign or code ($12.50, 12.50 USD). Each spelling is a variant
+// of money, as colour has hex and rgb: a sign's variant says which currency its sign stands for
+// (`$` stands for itself until the locale, or a project's or a profile's own `dollar-sign`, says).
+// Amounts in two different currencies are never compared (no rates are guessed); dollars and cents
+// are its units.
+import {
+  lineOf,
+  localeNow,
+  NO_LOCALE,
+  notComparable,
+  valueTypeDef,
+  type ValueTypeDef,
+  valueTypeNames,
+} from '../valuetypes.ts';
+import { DIGITS, numberOr } from './number.ts';
+
+interface Money {
+  n: number;
+  cur?: string;
+}
+
+const SIGNS: [name: string, sign: string, currency: string][] = [
+  // A sign the locale does not name ($, ¥) stands only for itself.
+  ['dollar-sign', '$', '$'],
+  ['euro-sign', '€', 'EUR'],
+  ['pound-sign', '£', 'GBP'],
+  ['yen-sign', '¥', '¥'],
+];
+const CODE = '(?<code>USD|EUR|GBP|JPY|CAD|AUD|CHF|CNY|INR|MXN)';
+const AMOUNT = `(?<amount>${DIGITS})`;
+
+/**
+ * The currency a sign stands for now: the sign's variant, or a variant of it in force (a project's
+ * `cad-dollar`, of `dollar-sign`, with `currency: CAD`); the most specific one says.
+ */
+function currencyOf(sign: string): string {
+  const [name, , fallback] = SIGNS.find(([, s]) => s === sign)!;
+  let best: { d: number; cur: string } | undefined;
+  for (const t of valueTypeNames()) {
+    const cur = valueTypeDef(t)?.currency;
+    const d = cur ? lineOf(t).findIndex((x) => x.name === name) : -1;
+    if (cur && d >= 0 && (!best || d > best.d)) best = { d, cur };
+  }
+  return best?.cur ?? localeNow().currencySigns?.[sign] ?? fallback;
+}
+
+const read = (g: Record<string, string | undefined>, text: string) => {
+  const minus = g.minus === '-' || g.lead === '-' || (!!g.bare && /^\s*-/.test(text));
+  const n = numberOr(g.bare ? text.replace(/^\s*[+-]/, '') : g.amount);
+  if (typeof n !== 'number') return n;
+  const unit = g.bare ?? g.unit;
+  const amount = (minus ? -n : n) * (unit && /^c/i.test(unit) ? 0.01 : 1);
+  // A bare number says no currency: it is an amount of whichever it is compared with.
+  const cur = g.sign
+    ? currencyOf(g.sign)
+    : g.code
+      ? g.code.toUpperCase()
+      : g.unit
+        ? currencyOf('$')
+        : undefined;
+  return cur ? { n: amount, cur } : { n: amount };
+};
+
+const amountOf = (x: Money) => Math.abs(x.n).toFixed(2);
+const minusOf = (x: Money) => (x.n < 0 ? '-' : '');
+/** The sign a currency is written with, when a sign stands for it. */
+const signOf = (cur: string): string | undefined => SIGNS.find(([, sign]) => currencyOf(sign) === cur)?.[1];
+
+const signed = (sign: string) =>
+  new RegExp(`(?<![\\d.,])(?<minus>[+-]?)\\s?(?<sign>${sign})\\s?(?<lead>[+-]?)${AMOUNT}`);
+const AMOUNT_CODE = new RegExp(`(?<![\\d.,])(?<minus>[+-]?)${AMOUNT}\\s?${CODE}\\b`, 'i');
+const CODE_AMOUNT = new RegExp(`\\b${CODE}\\s?(?<minus>[+-]?)${AMOUNT}`, 'i');
+const IN_UNITS = new RegExp(`(?<![\\d.,])(?<minus>[+-]?)${AMOUNT}\\s*(?<unit>dollars?|cents?)\\b`, 'i');
+
+export const MONEYS: ValueTypeDef[] = [
+  {
+    name: 'money',
+    tags: ['orderable'],
+    about:
+      'An amount of money with its currency sign or code ($12.50, 12.50 EUR); a bare number is in the main unit. Two currencies are never compared.',
+    writings: [signed('[$€£¥]'), AMOUNT_CODE, CODE_AMOUNT, IN_UNITS],
+    read,
+    members: {
+      amount: { kind: 'number', about: 'how much, in the main unit', from: (p) => (p as Money).n },
+      currency: {
+        kind: 'text',
+        about: "its currency's code, or its sign when nothing says which currency that is",
+        from: (p) => (p as Money).cur,
+      },
+    },
+    write: (p) => {
+      const x = p as Money;
+      const cur = x.cur ?? currencyOf('$');
+      const sign = signOf(cur);
+      return sign ? `${minusOf(x)}${sign}${amountOf(x)}` : `${minusOf(x)}${amountOf(x)} ${cur}`;
+    },
+    diff: (a, b) => {
+      const [x, y] = [a as Money, b as Money];
+      if (x.cur && y.cur && x.cur !== y.cur) {
+        // A sign that stands only for itself ($ with no locale) is no currency to tell apart from one.
+        const bare = [x.cur, y.cur].find((c) => !/^[A-Z]{3}$/.test(c));
+        if (bare)
+          throw notComparable(
+            `${bare} and ${[x.cur, y.cur].find((c) => c !== bare)} cannot be compared: which currency ${bare} is, the locale says`,
+            NO_LOCALE,
+          );
+        return undefined;
+      }
+      return x.n - y.n;
+    },
+    tolerance: 0,
+    near: { fraction: 0.05 },
+    units: { dollar: 1, cent: 0.01 },
+    unit: 'dollar',
+    reads: { '$12.50': '$12.50', '-$3': '-$3.00', '40 EUR': '€40.00', '50 cents': '$0.50' },
+    refuses: { free: 'money', '12 items': 'money' },
+    generate: () => `$${(Math.random() * 500).toFixed(2)}`,
+  },
+  // Each spelling of money is a variant: read by money, written its own way.
+  ...SIGNS.map(
+    ([name, sign, cur]): ValueTypeDef => ({
+      name,
+      of: 'money',
+      about:
+        cur === sign
+          ? `Money written with ${sign}, which stands for itself unless the locale says which currency it is (the us locale: $ is USD), or a project or profile does (its own ${name} with a currency).`
+          : `Money written with ${sign}, which stands for ${cur} unless a project or profile says otherwise (its own ${name} with another currency).`,
+      writings: [signed(`\\${sign}`)],
+      read,
+      ...(cur === sign ? {} : { currency: cur }),
+      // Another currency keeps its own writing: no rate is guessed.
+      write: (p) => {
+        const x = p as Money;
+        if (x.cur && x.cur !== currencyOf(sign)) return `${minusOf(x)}${amountOf(x)} ${x.cur}`;
+        return `${minusOf(x)}${sign}${amountOf(x)}`;
+      },
+      reads: { [`${sign}12.5`]: `${sign}12.50`, '40 CHF': '40.00 CHF' },
+      refuses: { free: 'money' },
+    }),
+  ),
+  {
+    name: 'amount-code',
+    of: 'money',
+    about: 'Money written as the amount, then its currency code (12.50 EUR).',
+    writings: [AMOUNT_CODE],
+    read,
+    write: (p) => `${minusOf(p as Money)}${amountOf(p as Money)} ${(p as Money).cur ?? currencyOf('$')}`,
+    reads: { '40 EUR': '40.00 EUR', 'EUR 40': '40.00 EUR' },
+    refuses: { free: 'money' },
+  },
+  {
+    name: 'code-amount',
+    of: 'money',
+    about: 'Money written as its currency code, then the amount (EUR 12.50).',
+    writings: [CODE_AMOUNT],
+    read,
+    write: (p) => `${(p as Money).cur ?? currencyOf('$')} ${minusOf(p as Money)}${amountOf(p as Money)}`,
+    reads: { 'EUR 40': 'EUR 40.00', '€40': 'EUR 40.00' },
+    refuses: { free: 'money' },
+  },
+  ...(['dollar', 'cent'] as const).map(
+    (u): ValueTypeDef => ({
+      name: u,
+      of: 'money',
+      about: `Money in ${u}s: a bare number is that many.`,
+      unit: u,
+      reads: { '200': u === 'cent' ? '$2.00' : '$200.00' },
+      refuses: { free: 'money' },
+    }),
+  ),
+];

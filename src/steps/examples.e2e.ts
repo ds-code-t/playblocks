@@ -1,0 +1,110 @@
+// The grammar's own examples of what reads and compares a value, run and not only read: every value
+// type of the lexicon, every unit and measure, every order word and comparing adverb. A shipped word
+// whose example fails is a failing test.
+import assert from 'node:assert/strict';
+import { after, before, test } from 'node:test';
+import { type Browser, chromium } from '@playwright/test';
+import { DEFINITIONS } from '../backbone/index.ts';
+import { detectBrowsers } from '../config/index.ts';
+import { currentScope, data } from '../data/index.ts';
+import { valueTypeDef } from '../lexicon/index.ts';
+import { setSettings } from '../settings/index.ts';
+import { runSentence } from './run.ts';
+
+let browser: Browser;
+before(async () => {
+  const ch = detectBrowsers()[0];
+  browser = await chromium.launch({ channel: ch && ch.channel !== 'chromium' ? ch.channel : undefined });
+});
+after(async () => {
+  await browser?.close();
+});
+
+/** What the things the examples name hold, each named by its label under the hood (full mode). */
+const HOLDS: Record<string, string> = {
+  Total: '$40',
+  Fee: '$0.50',
+  Upload: '300 KB',
+  Disk: '1.5 TB',
+  Width: '320px',
+  Font: '16px',
+  Margin: '5 mm',
+  Progress: '75%',
+  Code: 'A-1',
+  Name: 'Ada  Lovelace',
+  Surname: 'Cole',
+  Order: 'R-12',
+  Help: 'Write {{name}} here',
+  Wait: '20 s',
+};
+/** Where an example needs one of them to hold something else. */
+const FOR: Record<string, Record<string, string>> = {
+  'relation between': { Total: '$15' },
+  'adverb numerically': { Total: '40' },
+  'adverb alphanumerically': { Code: 'ab 12-C' },
+  'measure centimeter': { Margin: '10 mm' },
+  'measure inch': { Width: '96px' },
+  'measure dollar': { Total: '$10' },
+};
+/** What the references hold. */
+const SAVED: Record<string, unknown> = {
+  shipped: '2026-12-09',
+  due: '2026-12-24',
+  done: 'Yes',
+  code: 'A-1234',
+  token: 'tok-1',
+  price: '40',
+  reply: '{"total": 40}',
+};
+const SAVED_FOR: Record<string, Record<string, unknown>> = {
+  'valuetype yaml': { reply: 'total: 40' },
+  'valuetype xml': { reply: '<order><total>40</total></order>' },
+};
+
+/** Examples that do not hold yet, each a line under "Bugs" in docs/open-items.md: it leaves this list when it does. */
+const OPEN = ['adverb literally'];
+
+const words = DEFINITIONS.words.filter(
+  (w) =>
+    w.example &&
+    ((w.kind === 'valuetype' && valueTypeDef(w.key)) ||
+      ['unit', 'measure', 'order'].includes(w.kind) ||
+      (w.kind === 'adverb' && w.tags?.includes('comparing')) ||
+      // `before` shows two things on the page, `after` two dates.
+      (w.kind === 'relation' && ['after', 'between'].includes(w.key))),
+);
+
+test('the example of every word that reads or compares a value holds when it is run', async () => {
+  const page = await browser.newPage();
+  setSettings(currentScope(), { intrusiveness: { steps: 'page' } });
+  const failed: string[] = [];
+  let ran = 0;
+  for (const w of words) {
+    // A minute's wait and a clock's hour say nothing of a value beyond what a second's says.
+    if (/^wait for 1 minute$/.test(w.example!)) continue;
+    const id = `${w.kind} ${w.key}`;
+    const holds = { ...HOLDS, ...FOR[id] };
+    await page.setContent(`${Object.entries(holds)
+      .map(([k, v]) => `<p aria-label="${k}">${v}</p>`)
+      .join('')}
+      <table><tr><td aria-label="Total">${holds.Total}</td></tr></table>
+      <table aria-label="People"><tr><td>Ada</td><td><input type="checkbox" checked></td></tr>
+        <tr><td>Bo</td><td>Ada</td></tr></table>
+      <label>Name <input value="Ada Lovelace"></label><label>Token <input></label>
+      <label>Notes <textarea>a note</textarea></label>`);
+    for (const [k, v] of Object.entries({ ...SAVED, ...SAVED_FOR[id] })) data.set(k, v);
+    try {
+      await runSentence(page, w.example!, { timeout: 400, mode: 'full' });
+      ran++;
+    } catch (e) {
+      failed.push(`${id}: ${w.example}: ${(e as Error).message.split('\n')[0]}`);
+    }
+  }
+  assert.deepEqual(
+    failed.filter((f) => !OPEN.some((o) => f.startsWith(`${o}:`))),
+    [],
+  );
+  assert.equal(failed.length, OPEN.length, 'an example that holds now leaves OPEN');
+  assert.ok(ran > 45, `${ran} examples ran`);
+  await page.close();
+});

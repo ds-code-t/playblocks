@@ -30,22 +30,26 @@ export {
   resetDefinitions,
   shippedMeanings,
 } from './definitions.ts';
+// The shipped value types are put in force before anything here reads one.
+import './types/index.ts';
+export { type Adapter, Evaluator, everyNth, foundNothing, pickPosition } from './evaluate.ts';
+export { compare, comparesValues, holdsKind, ORDER_WORDS } from './compare.ts';
 export {
-  type Adapter,
-  holdsKind,
-  isOfValueType,
-  compareStated,
-  compareValues,
-  comparesValues,
   convert,
-  durationOf,
-  Evaluator,
-  everyNth,
-  foundNothing,
-  ORDER_WORDS,
-  orderHolds,
-  pickPosition,
-} from './evaluate.ts';
+  isOf,
+  lookIn,
+  membersOf,
+  plainOf,
+  readValue,
+  useHandingOn,
+  valuesIn,
+  wrongExamples,
+  writtenAs,
+} from './reading.ts';
+export { dateOf } from './types/dates.ts';
+export { DURATION_UNITS, durationMs, durationWords } from './types/measures.ts';
+export { useStructures } from './types/structure.ts';
+export { zipExists, zipState } from './types/address.ts';
 export { adverbDef, namePattern, TEXT_WORDS, textMatches } from './text.ts';
 export {
   checkQuantifiedSlots,
@@ -58,29 +62,23 @@ export {
   withData,
 } from './data.ts';
 export {
-  compareTyped,
-  convertTo,
-  DURATION_UNITS,
+  BLANKS,
   defineValueType,
-  hasReading,
-  isWholeValue,
-  readAs,
+  isNotComparable,
+  partOf,
+  profilesInForce,
   removeValueType,
   resetValueTypes,
+  shippedValueTypes,
   unitFamily,
-  type ValueTypeDef,
-  valuesIn,
-  valueTypeDef,
-  valueTypeTags,
-  shippedValueTypeTags,
-  valueTypeNames,
-  valueTypeProfiles,
-  BLANKS,
   useBlanks,
   useLocale,
-  profilesInForce,
   useProfilesInForce,
-  zipExists,
-  zipState,
+  valueTypeDef,
+  type ValueTypeDef,
+  valueTypeNames,
+  valueTypeProfiles,
+  valueTypeTags,
+  withProfiles,
 } from './valuetypes.ts';
 export { VALUE_CODE_PARTS, VALUE_PARTS } from './valueparts.ts';

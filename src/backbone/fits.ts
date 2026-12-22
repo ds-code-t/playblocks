@@ -2,12 +2,12 @@
 //
 // A word may need a tag (`needs`), and what it needs it of is what it is said of: a verb, the thing
 // it acts on (a value it acts on, such as a cookie, is no thing: nothing is asked of it); a state,
-// the thing or value it is claimed of; a comparing word, what stands on its left; a value type, the
-// thing it is read from; an adverb, the word it stands before, by that word's own tags. A tag is a
-// thing's or a value's (`TagDef.of`), and each side stands for the other where the word asks for
-// it: a thing compared by a word that asks something of a value stands for the value read from it,
-// and a part of a thing (`the "Email" Textbox label`) stands for its thing where a word asks
-// something of a thing. An element type and a value type carry tags (a variant its parent's too). Where
+// the thing or value it is claimed of; a comparing word, what stands on its left, and a value on its
+// right where it asks something of a value; a value type, the thing it is read from; an adverb, the
+// word it stands before, by that word's own tags. A tag is a thing's or a value's (`TagDef.of`), and
+// each side stands for the other where the word asks for it: a thing compared by a word that asks
+// something of a value stands for the value read from it, and a part of a thing (`the "Email" Textbox
+// label`) stands for its thing where a word asks something of a thing. An element type and a value type carry tags (a variant its parent's too). Where
 // the tag is missing the line is refused, by the reader, the menus and the agents' tools alike: all
 // of them ask here. Three things are not known until a step runs, and nothing is said of them: a
 // bare reference (`it`, `{{row}}`), a type that only says where a thing sits (the Parent of a
@@ -18,7 +18,7 @@
 // whoever does, over the same walk of the reading.
 import { hasReference, isReference } from '../template/index.ts';
 import type { Engine, Reading, ReadingNode } from './engine.ts';
-import type { Definitions, Needs, WordDef } from './language.ts';
+import { type Definitions, type Needs, needTags, type WordDef } from './language.ts';
 
 /** What a word is said of. */
 export type SaidOf =
@@ -66,11 +66,10 @@ export function tagsOf(defs: Definitions, word: WordDef | undefined): string[] {
   return [...new Set(out)];
 }
 
-/** The tag a word needs here: its one need, or the one for what it holds on its right. */
-function needOf(word: WordDef, holds: 'thing' | 'value' | undefined): string | undefined {
-  if (!word.needs) return undefined;
-  if (typeof word.needs === 'string') return word.needs;
-  return holds ? (word.needs as Needs)[holds] : undefined;
+/** The tags of which a word needs one here: its one need, or the one for what it holds on its right. */
+function needOf(word: WordDef, holds: 'thing' | 'value' | undefined): string[] {
+  if (typeof word.needs === 'string') return [word.needs];
+  return [(holds && (word.needs as Needs | undefined)?.[holds]) ?? []].flat();
 }
 
 /** The tags what a word is said of carries; undefined when that is known only when the step runs. */
@@ -102,7 +101,8 @@ function carried(engine: Engine, said: SaidOf): string[] | undefined {
 }
 
 /**
- * The tag a word needs that what it is said of does not carry, or undefined when the word fits.
+ * The tag a word needs that what it is said of does not carry (`a or b` where either would do), or
+ * undefined when the word fits.
  * `holds`: what the word holds on its right, when its need goes by that. `adverb`: the adverb
  * written before it, which may supply the tag.
  */
@@ -113,17 +113,19 @@ export function lacks(
   opts: { holds?: 'thing' | 'value'; adverb?: string } = {},
 ): string | undefined {
   const need = needOf(word, opts.holds);
-  if (!need) return undefined;
+  if (!need.length) return undefined;
   const { defs } = engine;
-  if (opts.adverb && wordOf(defs, 'adverb', opts.adverb)?.supplies === need) return undefined;
-  const ofValues = defs.tags?.[need]?.of === 'value';
+  const given = opts.adverb ? wordOf(defs, 'adverb', opts.adverb)?.supplies : undefined;
+  if (given && need.includes(given)) return undefined;
+  const ofValues = defs.tags?.[need[0]]?.of === 'value';
   // A thing compared by a word that asks something of a value stands for the value read from it.
   if (said.is === 'thing' && ofValues) return undefined;
   // A value never carries what is asked of a thing; a part of a thing stands for its thing there.
-  if (said.is === 'value' && !ofValues) return said.owner ? lacks(engine, word, said.owner, opts) : need;
+  if (said.is === 'value' && !ofValues)
+    return said.owner ? lacks(engine, word, said.owner, opts) : need.join(' or ');
   const has = carried(engine, said);
-  if (!has || has.includes(need)) return undefined;
-  return ofValues && has.includes(ANY_VALUE_TAG) ? undefined : need;
+  if (!has || need.some((t) => has.includes(t))) return undefined;
+  return ofValues && has.includes(ANY_VALUE_TAG) ? undefined : need.join(' or ');
 }
 
 const unquote = (s: string): string =>
@@ -229,6 +231,10 @@ export interface Asked {
   holds?: 'thing' | 'value';
   /** The adverb written before it. */
   adverb?: string;
+  /** Its form has no place for an adverb, so a refusal offers none. */
+  bare?: true;
+  /** `of` is the value on its right, held against it: a thing may stand there too when `orThing`. */
+  right?: { orThing: boolean };
 }
 
 /**
@@ -244,7 +250,7 @@ function asked(engine: Engine, reading: Reading | Reading[]): Asked[] {
     key: unknown,
     at: number,
     of: SaidOf[],
-    opts: { holds?: 'thing' | 'value'; adverb?: unknown } = {},
+    opts: { holds?: 'thing' | 'value'; adverb?: unknown; bare?: true } = {},
   ): void => {
     if (typeof key !== 'string') return;
     const adverb = typeof opts.adverb === 'string' ? opts.adverb : undefined;
@@ -255,9 +261,34 @@ function asked(engine: Engine, reading: Reading | Reading[]): Asked[] {
       of,
       ...(opts.holds ? { holds: opts.holds } : {}),
       ...(adverb ? { adverb } : {}),
+      ...(opts.bare ? { bare: true } : {}),
     });
     // The adverb is said of the word it stands before.
     if (adverb) out.push({ at, kind: 'adverb', key: adverb, of: [{ is: 'word', kind, key }] });
+  };
+  /** A comparing word asks the same of the value it is held against: `after "Billing"` never holds. */
+  const against = (
+    kind: string,
+    key: unknown,
+    at: number,
+    objs: unknown[],
+    opts: { adverb?: unknown; bare?: true } = {},
+  ): void => {
+    const word = typeof key === 'string' ? wordOf(defs, kind, key) : undefined;
+    if (!word || defs.tags?.[needOf(word, 'value')[0]]?.of !== 'value') return;
+    // A word that asks nothing of a thing takes one there: `after the "Billing" Element`.
+    const right = { orThing: typeof word.needs === 'object' && !word.needs.thing };
+    for (const obj of objs)
+      out.push({
+        at: isNode(obj) && typeof obj.at === 'number' ? obj.at : at,
+        kind,
+        key: word.key,
+        of: saidOf(obj).filter((x) => x.is === 'value'),
+        holds: 'value',
+        ...(typeof opts.adverb === 'string' ? { adverb: opts.adverb } : {}),
+        ...(opts.bare ? { bare: true } : {}),
+        right,
+      });
   };
   const states = (s: unknown, at: number, of: SaidOf[]): void => {
     if (typeof s === 'string') ask('state', s, at, of);
@@ -300,11 +331,13 @@ function asked(engine: Engine, reading: Reading | Reading[]): Asked[] {
       case 'relation.claim':
       case 'relation.filter':
         ask('relation', c.word, c.at, of, { holds: holdsOf(c.obj), adverb: c.adverb });
+        against('relation', c.word, c.at, [c.obj], { adverb: c.adverb });
         visit(c.obj);
         return;
       case 'span.claim':
       case 'span.filter':
-        ask('relation', c.word, c.at, of, { holds: holdsOf(c.from, c.to) });
+        ask('relation', c.word, c.at, of, { holds: holdsOf(c.from, c.to), bare: true });
+        against('relation', c.word, c.at, [c.from, c.to], { bare: true });
         visit(c.from);
         visit(c.to);
         return;
@@ -319,6 +352,7 @@ function asked(engine: Engine, reading: Reading | Reading[]): Asked[] {
         return;
       case 'order.claim':
         ask('order', c.word, c.at, of, { adverb: c.adverb });
+        against('order', c.word, c.at, [c.obj], { adverb: c.adverb });
         visit(c.obj);
         return;
       default:
@@ -375,16 +409,32 @@ function asked(engine: Engine, reading: Reading | Reading[]): Asked[] {
 export function misfits(engine: Engine, reading: Reading | Reading[]): Misfit[] {
   const { defs } = engine;
   const out: Misfit[] = [];
-  for (const { at, kind, key, of, holds, adverb } of asked(engine, reading)) {
+  for (const { at, kind, key, of, holds, adverb, bare, right } of asked(engine, reading)) {
     const word = wordOf(defs, kind, key);
     if (!word?.needs) continue;
     for (const said of of) {
       const tag = lacks(engine, word, said, { holds, adverb });
       if (!tag) continue;
-      const gives = defs.words.filter((w) => w.kind === 'adverb' && w.supplies === tag).map((w) => w.key);
+      const lacked = tag.split(' or ');
+      const gives = defs.words
+        .filter((w) => w.kind === 'adverb' && !bare && w.supplies && lacked.includes(w.supplies))
+        .map((w) => w.key);
+      // An order of another kind it does have: a date is before or after another, never less than it.
+      const carries = carried(engine, said) ?? [];
+      const fit = word.tags?.includes('order')
+        ? defs.words
+            .filter(
+              (w) =>
+                w.tags?.includes('order') &&
+                w !== word &&
+                needTags(w.needs).some((t) => t !== 'sized' && carries.includes(t)),
+            )
+            .map((w) => w.key)
+        : [];
+      const written = said.is === 'value' ? (said.written ?? '') : '';
       // What is asked of a thing is asked of the thing a part is read from.
       const of = named(
-        said.is === 'value' && said.owner && defs.tags?.[tag]?.of !== 'value' ? said.owner : said,
+        said.is === 'value' && said.owner && defs.tags?.[lacked[0]]?.of !== 'value' ? said.owner : said,
       );
       out.push({
         at,
@@ -393,7 +443,13 @@ export function misfits(engine: Engine, reading: Reading | Reading[]): Misfit[] 
         tag,
         of,
         message: `"${word.key}" needs the tag ${tag}, which ${of} does not carry${
-          gives.length ? `; ${gives.join(' or ')} gives it one (${gives[0]} ${word.key})` : ''
+          fit.length
+            ? `; what orders it is ${fit.join(' or ')}`
+            : gives.length
+              ? `; ${gives.join(' or ')} gives it one (${gives[0]} ${word.key})`
+              : right?.orThing
+                ? `; an element is named with its type (${word.key} the ${JSON.stringify(written)} Element)`
+                : ''
         }`,
       });
     }
@@ -420,6 +476,8 @@ export interface Unmeant {
 export function unmeant(engine: Engine, reading: Reading | Reading[]): Unmeant | undefined {
   if (!engine.meansNothing) return undefined;
   for (const q of asked(engine, reading)) {
+    // The same word was asked of what stands on its left.
+    if (q.right) continue;
     const no = engine.meansNothing(q);
     if (no) return { at: q.at, kind: q.kind, word: q.key, ...no };
   }

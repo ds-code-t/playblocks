@@ -1820,7 +1820,7 @@
   menu('pb_table_edit', 'Edit table…', ['pb_table'], (b) => editTable(b), 0);
   menu(
     'pb_pattern_add',
-    'Add its patterns to the library',
+    'Make a value type of its pattern…',
     ['pb_line'],
     async (b) => {
       const [plan] = await call('parse', { sentence: b.sentence_() }).catch(() => [{ actions: [] }]);
@@ -1828,13 +1828,8 @@
         .filter((a) => a.get)
         .flatMap((a) => a.get.items)
         .filter((x) => 'match' in x && x.pattern);
-      if (!items.length) return status('This step has no typed pattern to add', true);
-      try {
-        for (const x of items) await call('keys.write', { path: `patterns.${x.match}`, value: x.pattern });
-        status(`Added to the pattern library: ${items.map((x) => x.match).join(', ')}`);
-      } catch (e) {
-        status(`${e.message} (the library is data/patterns.yaml)`, true);
-      }
+      if (!items.length) return status('This step has no pattern written in it', true);
+      await window.pbDefEditor.openValueType(null, { writings: items.map((x) => x.pattern) });
     },
     3,
   );

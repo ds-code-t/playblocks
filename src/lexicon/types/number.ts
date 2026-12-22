@@ -1,0 +1,97 @@
+// Numbers: digits with a sign, a decimal mark and thousands groups as written. The one place a
+// number is read from text; every other type that holds an amount (money, sizes, lengths) reads its
+// digits here.
+import { localeNow, NO_LOCALE, refused, type ValueTypeDef } from '../valuetypes.ts';
+
+/** The digits of a number in a writing, its marks either way round, with no sign. */
+export const DIGITS = String.raw`(?:(?:\d{1,3}(?:[.,]\d{3})+(?!\d)|\d+)(?:[.,]\d+)?|[.,]\d+)`;
+
+/** The value of a text by one decimal mark (none: the text holds no decimal), or undefined when it is not written so. */
+function byMark(text: string, mark: '.' | ',' | undefined): number | undefined {
+  const m = /^([+-]?)([\d.,]*\d[\d.,]*)([eE][+-]?\d+)?$/.exec(text);
+  if (!m) return undefined;
+  const [, sign, body, power = ''] = m;
+  const halves = mark ? body.split(mark) : [body];
+  if (halves.length > 2) return undefined;
+  const [whole, part = ''] = halves;
+  if (!/^\d*$/.test(part)) return undefined;
+  const group = ['.', ','].filter((g) => g !== mark && whole.includes(g));
+  if (group.length > 1) return undefined;
+  // A group of thousands is three digits, after one to three in front.
+  if (group.length && !new RegExp(`^\\d{1,3}(?:\\${group[0]}\\d{3})+$`).test(whole)) return undefined;
+  const n = Number(`${sign}${whole.replace(/[.,]/g, '') || '0'}.${part || '0'}${power}`);
+  return Number.isFinite(n) ? n : undefined;
+}
+
+/**
+ * Every number a text can be, by one rule: with both marks (1,234.50 or 1.234,50) the last is the
+ * decimal mark; one mark written more than once groups thousands (1,234,567); one mark once is the
+ * decimal mark (1,5 or 2.25), unless exactly three digits follow it (1,234), which reads either way
+ * and so gives two numbers where the locale gives no decimal mark.
+ */
+function numbersOf(text: string): number[] {
+  const t = text.trim();
+  const marks = t.replace(/[^.,]/g, '');
+  if (!marks) return [byMark(t, undefined)].filter((n) => n !== undefined);
+  // Only a number with a mark in it asks the locale.
+  const mark = localeNow().decimalMark;
+  if (mark) return [byMark(t, mark)].filter((n) => n !== undefined);
+  const last = marks.at(-1) as '.' | ',';
+  const both = marks.includes('.') && marks.includes(',');
+  if (both) return [byMark(t, last)].filter((n) => n !== undefined);
+  if (marks.length > 1) return [byMark(t, undefined)].filter((n) => n !== undefined);
+  // 1,234 or 1.234: a thousands group or a decimal.
+  const either = /^[+-]?[1-9]\d{0,2}[.,]\d{3}$/.test(t);
+  return [...new Set([byMark(t, last), ...(either ? [byMark(t, undefined)] : [])])].filter(
+    (n) => n !== undefined,
+  );
+}
+
+/** The number a text is written as, or why it is none. */
+export function numberOr(text: string | undefined) {
+  const all = numbersOf(text ?? '');
+  if (all.length === 1) return all[0];
+  return all.length
+    ? refused(`it could be ${all.sort((a, b) => b - a).join(' or ')}`, NO_LOCALE)
+    : refused('its digits are not a number');
+}
+
+/** A number as text, with no rounding noise from arithmetic (0.1 + 0.2 is 0.3). */
+export const numberText = (n: number): string => String(Number(n.toPrecision(15)));
+
+export const NUMBERS: ValueTypeDef[] = [
+  {
+    name: 'number',
+    tags: ['orderable'],
+    about:
+      'A number: digits, with a sign, a decimal mark and thousands groups as written (1,234.50 or 1.234,50); 1,234 alone reads only where the locale gives the decimal mark. The whole value is the number: "12 items" and "$40" are none.',
+    // In a text it stands on its own: no part of a date, a phone number, a code or a version.
+    writings: [String.raw`(?<!\w|\w[-.,/:])[+-]?${DIGITS}(?:[eE][+-]?\d+)?(?!\w|[-.,/:]\w)`],
+    read: (_g, t) => numberOr(t),
+    takes: (v) => (typeof v === 'number' && Number.isFinite(v) ? v : undefined),
+    reads: { '42': '42', '-3.5': '-3.5', '1,234.50': '1234.5', '1.234,50': '1234.5' },
+    refuses: { '12 items': 'number', $40: 'number', '1,234': 'number' },
+    generate: () => String(Math.round(Math.random() * 100000) / 100),
+    tolerance: 0,
+    near: { fraction: 0.05 },
+  },
+  {
+    name: 'integer',
+    of: 'number',
+    about: 'A whole number.',
+    narrows: (p) => (Number.isInteger(p) ? undefined : 'it is not whole'),
+    reads: { '7': '7', '-12': '-12', '1,000,000': '1000000' },
+    refuses: { '2.5': 'integer', x: 'number' },
+    generate: () => String(Math.floor(Math.random() * 2000) - 1000),
+  },
+  {
+    name: 'count',
+    of: 'integer',
+    about: 'How many there are: a whole number from 0. A list read as a count is how many it holds.',
+    takes: (v) => (Array.isArray(v) ? v.length : undefined),
+    narrows: (p) => ((p as number) >= 0 ? undefined : 'it is below 0'),
+    reads: { '0': '0', '12': '12' },
+    refuses: { '-1': 'count', '2.5': 'integer' },
+    generate: () => String(Math.floor(Math.random() * 100)),
+  },
+];

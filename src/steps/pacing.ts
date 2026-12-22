@@ -14,7 +14,7 @@ import {
 import { join } from 'node:path';
 import { test as base, type TestInfo } from '@playwright/test';
 import { PbError } from '../registry/index.ts';
-import { durationMs } from '../template/index.ts';
+import { durationMs } from '../lexicon/index.ts';
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -27,7 +27,7 @@ export async function throttle(key: string, gap: number | string, cwd = process.
     throw new PbError('E_INPUT', `bad throttle key "${key}"`, {
       possibleCause: 'the throttle key may hold other characters (only letters, digits, . _ and - are kept)',
     });
-  const ms = typeof gap === 'number' ? gap : durationMs(gap);
+  const ms = durationMs(gap);
   const dir = join(cwd, '.playblocks', 'throttle');
   mkdirSync(dir, { recursive: true });
   const lock = join(dir, `${key}.lock`);

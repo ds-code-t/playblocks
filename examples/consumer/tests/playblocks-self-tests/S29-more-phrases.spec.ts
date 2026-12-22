@@ -105,7 +105,7 @@ test('the language: compare modes, lists, saving rules, return values, key: and 
   data.set('ab', 'a  b');
   await pb('ensure "{{hw}}" is "Hello World"');
   await pb('ensure "{{hw}}" loosely equals "hello world"');
-  await pb('ensure "{{price}}" equals "12.5"');
+  await pb('ensure "{{price}}" numerically equals "12.5"');
   await pb('ensure "{{near}}" equals "12.5" within \'0.01\'');
   await expect(pb('ensure "{{ab}}" literally equals "a b"')).rejects.toThrow();
   // Explicit lists: all of (...) and any of (...).

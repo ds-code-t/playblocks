@@ -18,6 +18,14 @@ Public names: `boxesShowing`, `BrowserDriver`, `DrawnParts`, `engineIn`, `frameD
 
 Never by hand: `page.screenshot(`, `Page.captureScreenshot`, `Page.startScreencast`.
 
+## `lexicon` (`src/lexicon/index.ts`)
+
+Every value read as a kind of value, and every two compared: a number, a date, a time, an amount of time, money, a colour and the rest are read from text only by their value types (`readValue`, `plainOf`, `convert`, `isOf`; `durationMs` and `dateOf` for code that wants milliseconds or a Date), found in a text by `valuesIn`, and compared by `compare`. The locale, the blanks and the project's own types apply everywhere because this is the one place they are asked.
+
+Public names: `Adapter`, `adverbDef`, `BLANKS`, `Check`, `checkQuantifiedSlots`, `Claim`, `compare`, `comparesValues`, `convert`, `coreOverrides`, `CountWord`, `DataNode`, `dataText`, `dateOf`, `DEFAULT_MODIFIER`, `defineDataSplit`, `defineDefinition`, `defineMeaning`, `defineValueType`, `definitionOf`, `DURATION_UNITS`, `durationMs`, `durationWords`, `Evaluator`, `everyNth`, `FAILURE_WAYS`, `Filter`, `formByRule`, `foundNothing`, `holdsKind`, `IfItFails`, `isNotComparable`, `isOf`, `lookIn`, `LoopHead`, `membersOf`, `modifierNames`, `namePattern`, `Operand`, `ORDER_WORDS`, `PartFilter`, `partOf`, `pickPosition`, `plainOf`, `pluralOf`, `Position`, `profilesInForce`, `readValue`, `removeValueType`, `resetDefinition`, `resetDefinitions`, `resetDefinitionsFrom`, `resetValueTypes`, `RuleForm`, `shippedMeanings`, `shippedValueTypes`, `TEXT_WORDS`, `textMatches`, `Thing`, `unitFamily`, `useBlanks`, `useHandingOn`, `useLocale`, `useProfilesInForce`, `useStructures`, `Value`, `VALUE_CODE_PARTS`, `VALUE_PARTS`, `ValueList`, `valuesIn`, `valueTypeDef`, `ValueTypeDef`, `valueTypeNames`, `valueTypeProfiles`, `valueTypeTags`, `withData`, `withProfiles`, `writtenAs`, `wrongExamples`, `zipExists`, `zipState`.
+
+Never by hand: `mins?|minutes?`, `m: 60_000`, `new Date(String(`, `v.trim() !== '' && !Number.isNaN(Number(v))`.
+
 ## `paths` (`src/paths/index.ts`)
 
 Every path that is stored, written by a person (a step, a data file, a template) or sent to another machine: the "/" form PlayBlocks stores, a written path checked and resolved for the machine and OS it is meant for (with an explicit message when it cannot be used there), a program to open, and a Windows command line built from a list of arguments. Paths that stay on this computer otherwise use Node's own path tools.

@@ -10,6 +10,7 @@ import {
   DEFAULT_MODIFIER,
   Evaluator,
   foundNothing,
+  isNotComparable,
   type Value,
   withData,
 } from '../lexicon/index.ts';
@@ -351,11 +352,21 @@ export async function lexCheck(
   end: number,
 ): Promise<{ found: PageNode[]; failed?: PbError }> {
   const { subject, claim } = a.lex!.check!;
-  let r = await ev.check(subject, claim);
-  while (!r.pass && Date.now() < end) {
+  // What a page shows may not be a value of the type yet (a total still loading): it is looked at
+  // again until the time is up. Written and saved values stay what they are, so they are not.
+  const live = /"kind":"(?:thing|it)"/.test(JSON.stringify([subject, claim]));
+  const look = () =>
+    ev.check(subject, claim).catch((e) => {
+      if (live && isNotComparable(e) && Date.now() < end) return undefined;
+      throw e;
+    });
+  let r = await look();
+  while (!r?.pass && Date.now() < end) {
     await new Promise((ok) => setTimeout(ok, 200));
-    r = await ev.check(subject, claim);
+    r = await look();
   }
+  // The last look read it, or its failure was thrown.
+  r = r!;
   recordEvent({ type: 'condition', text: said(a), holds: r.pass });
   if (r.pass)
     return {

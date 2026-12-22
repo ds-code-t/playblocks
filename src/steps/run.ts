@@ -97,8 +97,6 @@ import {
   maskWritten,
   takeHoles,
   forUse,
-  convertDataType,
-  isDataValueType,
   fillWildcards,
   lazyValue,
   hasReference,
@@ -225,9 +223,12 @@ import {
   convert,
   coreOverrides,
   DataNode,
+  dateOf,
+  plainOf,
   type Operand as LexOperand,
   type Thing as LexThing,
-  compareStated,
+  compare,
+  isNotComparable,
   BLANKS,
   useBlanks,
   useLocale,
@@ -1294,12 +1295,12 @@ async function runClock(a: StepAction, ctx: RunCtx): Promise<void> {
   const page = ctx.page;
   const when = () => {
     const v = written(a);
-    const d = new Date(v as string);
-    if (Number.isNaN(d.getTime()))
-      throw new PbError('E_INPUT', `can't read the time ${JSON.stringify(v)}`, {
-        possibleCause: 'this may be because the time is not an ISO time such as "2026-01-01T09:00:00"',
-      });
-    return d;
+    if (typeof v === 'number') return new Date(v);
+    const d = dateOf(plainOf(v, 'date'));
+    // A time written with no zone is what the page's own clock shows, so it is this machine's.
+    return /(?:Z|[+-]\d{2}:?\d{2})$/.test(String(v).trim()) && String(v).includes(':')
+      ? d
+      : new Date(d.getTime() + d.getTimezoneOffset() * 60_000);
   };
   const install = async (time?: Date) => {
     if (clocks.has(page)) return;
@@ -2335,7 +2336,7 @@ const PAGE_SIDE: LoopSide<RunCtx> = {
     if (a.nameAs) await nameFound(a, ctx);
     await betweenPhrases(a, next, ctx);
   },
-  times: (t) => convert(resolveTimes(t), 'times') as number,
+  times: (t) => convert(resolveTimes(t), 'count') as number,
   stop: stopIfTold,
 };
 
@@ -2711,13 +2712,7 @@ async function runLexOperand(q: import('../lexicon/index.ts').Operand, ctx: RunC
     return items.map((x) => ('node' in x ? (x.node as { loc?: unknown }).loc : undefined));
   if (values.length !== items.length) return items.length;
   const many = (q.kind === 'of' && !q.first) || (q.kind === 'thing' && (q.plural || q.quant === 'every'));
-  // `save the "Card" Textbox mask as "card"`: masked (or raw, or a key), as a written value is.
-  const type = 'vtype' in q ? q.vtype : undefined;
-  const got =
-    type && isDataValueType(type)
-      ? values.map((v) => (v === null || v === undefined ? v : convertDataType(v, type)))
-      : values;
-  return many ? got : got[0];
+  return many ? values : values[0];
 }
 
 /**
@@ -2730,7 +2725,11 @@ async function runLex(a: StepAction, ctx: RunCtx): Promise<unknown> {
   const ev = lexEvaluator(ctx);
   const end = Date.now() + (ctx.timeout ?? currentSettings().waitTime ?? 5000);
   if (isCheck(a) && lx.check) {
-    const r = await lexCheck(a, ev, end);
+    const r = await lexCheck(a, ev, end).catch((e) => {
+      // A value that is not of the type it is compared as fails the check, as its mode word says.
+      if (a.ifItFails === 'soft' && isNotComparable(e)) return { found: [], failed: e as PbError };
+      throw e;
+    });
     if (r.failed) {
       if (a.ifItFails !== 'soft') throw r.failed;
       softFail(r.failed);
@@ -2898,14 +2897,14 @@ async function runTensedCheck(a: StepAction, ctx: RunCtx): Promise<void> {
     if (e.kind === 'hide') return false;
     switch (a.expect) {
       case 'value':
-        return e.value !== undefined && compareStated('is', e.value, v ?? '', { adverb: a.compare });
+        return e.value !== undefined && compare('is', e.value, v ?? '', { adverb: a.compare });
       case 'text':
-        return compareStated(a.op ?? 'is', e.text, v ?? '', { adverb: a.compare });
+        return compare(a.op ?? 'is', e.text, v ?? '', { adverb: a.compare });
       case 'contains':
         return e.text.includes(v ?? '');
       // was "x": what it showed, a field's value else its text.
       case 'shows':
-        return compareStated('is', e.value ?? e.text, v ?? '', { adverb: a.compare });
+        return compare('is', e.value ?? e.text, v ?? '', { adverb: a.compare });
       default:
         return true;
     }

@@ -32,5 +32,13 @@ test('dates and times: arithmetic, formats with zones, durations, business days,
   assert.equal(r('{{$withinTime("2026-01-01T00:00:00Z", "2026-01-01T00:04:00Z", "5 minutes")}}'), true);
   assert.equal(r('{{$timeBetween("2026-01-01T00:00:00Z", "2026-01-01T00:00:02Z")}}'), 2000);
   assert.match(String(r('{{$time("tomorrow")}}')), /T00:00:00\.000Z$/);
-  assert.throws(() => r('{{$duration("3 fortnights")}}'), /unknown time unit/);
+  assert.equal(r('{{$duration("2 weeks")}}'), 1_209_600_000);
+  // A date that could be either of two days is refused, as a step refuses it; so is no date at all.
+  assert.throws(
+    () => r('{{$formatTime("12/10/2026", "yyyy-MM-dd")}}'),
+    /it could be 2026-12-10 or 2026-10-12/,
+  );
+  assert.equal(r('{{$formatTime("25/12/2026", "yyyy-MM-dd")}}'), '2026-12-25');
+  assert.equal(r('{{$addTime("2026-01-31", "1 year and 2 days")}}'), '2027-02-02T00:00:00.000Z');
+  assert.throws(() => r('{{$duration("3 fortnights")}}'), /"3 fortnights" cannot be read as duration/);
 });

@@ -3,7 +3,7 @@
 // word may need one of what it is said of (`fits.ts` gives the answer for a line). Nothing here is
 // written by hand: every list is read off the words.
 import { tagsOf } from './fits.ts';
-import type { Definitions } from './language.ts';
+import { type Definitions, needTags } from './language.ts';
 
 /** The keys of the words carrying a tag. */
 export function wordsTagged(defs: Definitions, tag: string): string[] {
@@ -46,9 +46,7 @@ export function tagLibrary(defs: Definitions, opts: { hidden?: boolean } = {}): 
   return Object.entries(defs.tags ?? {})
     .filter(([, t]) => opts.hidden || !t.hidden)
     .map(([name, t]) => {
-      const needing = defs.words.filter((w) =>
-        (typeof w.needs === 'string' ? [w.needs] : Object.values(w.needs ?? {})).includes(name),
-      );
+      const needing = defs.words.filter((w) => needTags(w.needs).includes(name));
       return {
         name,
         about: t.about,

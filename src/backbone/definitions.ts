@@ -11,7 +11,7 @@ import {
   type WordDef,
 } from './language.ts';
 import { type TypeNames, typeNames } from '../element-types/index.ts';
-import { shippedValueTypeTags } from '../lexicon/index.ts';
+import { shippedValueTypes } from '../lexicon/index.ts';
 
 // ---------- kinds ----------
 
@@ -1504,8 +1504,6 @@ const explained = (
     const tags = [...(made.tags ?? []), ...(own?.tags ?? [])];
     return { ...made, ...own, ...(tags.length ? { tags } : {}), about, example };
   });
-const many = (kind: string, keys: string, extra: Partial<WordDef> = {}): WordDef[] =>
-  keys.split(', ').map((key) => word(kind, key, extra));
 /** In an action a thing is what is acted on: its how-many word is one an action takes. */
 const act = (x: string): string => (x === 'Thing' || x === 'Any' ? `Act${x}` : x);
 const does = (obj: string): Use => ({ template: 'action.do', accepts: { Obj: act(obj) } });
@@ -1545,11 +1543,45 @@ const ADDRESS: WordDef['gives'] = { shape: 'the address', fields: ['url', 'title
 /** A verb that moves nothing on the page but the mouse. */
 const MOUSE_ONLY: WordDef['gives'] = { shape: 'nothing: the mouse moves' };
 
-/** The tags each value type PlayBlocks ships carries, from its definition in the lexicon. */
-const VALUE_TYPE_TAGS = shippedValueTypeTags();
-/** A value type of the lexicon, with the tags its definition there gives it. */
-const carrying = (w: WordDef): WordDef =>
-  VALUE_TYPE_TAGS[w.key] ? { ...w, tags: [...(w.tags ?? []), ...VALUE_TYPE_TAGS[w.key]] } : w;
+/**
+ * What a value type of the lexicon needs of its own as a word, beside what its definition there says
+ * (its explanation, the type it is a variant of, its tags): its plural, and an example of it in a step.
+ */
+const VALUE_WORDS: Record<string, Partial<WordDef>> = {
+  data: { example: 'save the "users" data as "users"' },
+  text: { example: 'save the "Total" Cell text as "total"' },
+  lowercase: { example: 'ensure the "Code" Text lowercase is "a-1"' },
+  uppercase: { example: 'ensure the "Code" Text uppercase is "A-1"' },
+  boolean: { example: 'ensure "{{done}}" boolean is "yes"' },
+  regex: { example: 'ensure the "Order" Text equals /R-\\d+/' },
+  duration: { example: 'ensure the "Wait" Text duration is less than 30 seconds' },
+  date: { example: 'ensure "{{shipped}}" date is before "{{due}}" date' },
+  structure: { example: 'save "{{reply}}" structure as "order"' },
+  json: { example: 'save "{{reply}}" json as "order"' },
+  yaml: { example: 'save "{{reply}}" yaml as "order"' },
+  xml: { example: 'save "{{reply}}" xml as "order"' },
+  raw: { example: 'log the "Notes" Textarea raw' },
+  mask: { example: 'save "{{token}}" mask as "token"' },
+  key: { example: 'log the "order" key' },
+  resolve: { example: 'log "{{price}}" resolve' },
+  unmask: { example: 'enter "{{token}}" unmask into the "Token" Textbox' },
+};
+/** The value types with a plural in use (`every email Match`, `the Rows' numbers`), by the usual rules. */
+const COUNTED = new Set(
+  'number, integer, date, iso-date, minute-time, color-name, percentage, size, length, email, url, path, phone, address, loose-address, calendar-span'.split(
+    ', ',
+  ),
+);
+/** The lexicon's value types as words of the grammar. */
+const valueTypeWords = (): WordDef[] =>
+  shippedValueTypes().map(({ name, of, tags }) =>
+    word('valuetype', name, {
+      ...(COUNTED.has(name) ? { forms: { many: makeForm(name, 'plural') as string } } : {}),
+      ...VALUE_WORDS[name],
+      ...(of ? { variantOf: of } : {}),
+      ...(tags.length ? { tags } : {}),
+    }),
+  );
 
 /** The catalog types the grammar itself relies on: a project may not redefine them. */
 const FIXED_TYPES: Record<string, string> = {
@@ -1792,19 +1824,21 @@ export const WORDS: WordDef[] = [
     example: 'click the Button right of the "Ada" Text',
   }),
   rel('before', 'Any', 'order', {
-    about: 'Earlier in the order of what it compares: on the page for things, in the list for values.',
+    needs: { value: 'dated' },
+    about: 'Earlier: on the page for things, by the calendar or the clock for dates and times of day.',
     example: 'ensure the "Ada" Row is before the "Bo" Row',
   }),
   rel('after', 'Any', 'order', {
-    about: 'Later in the order of what it compares: on the page for things, in the list for values.',
-    example: 'ensure the "Bo" Row is after the "Ada" Row',
+    needs: { value: 'dated' },
+    about: 'Later: on the page for things, by the calendar or the clock for dates and times of day.',
+    example: 'ensure "{{shipped}}" date is after "2026-12-01"',
   }),
   word('relation', 'between', {
     about: 'Between two things or two values.',
     example: 'ensure the "Total" Text is between 10 and 20',
     uses: [{ template: 'span', accepts: { Obj: 'Any' } }],
     tags: ['order'],
-    needs: { thing: 'placed', value: 'orderable' },
+    needs: { thing: 'placed', value: ['orderable', 'dated'] },
   }),
   claimVerb('contains', 'Any', 'inclusion', {
     about: 'Holds the text or the thing it names; `containing` in a description.',
@@ -1863,8 +1897,12 @@ export const WORDS: WordDef[] = [
         'Takes the value as plain text: no template is filled and nothing is read as a pattern.',
         'ensure the "Help" Text literally contains "{{name}}"',
       ],
+      tidily: [
+        'The plain comparison, and the one used when none is written: spacing tidied, case counted. Two texts are compared as texts, so "1.0" is not "1".',
+        'ensure the "Name" Text tidily equals "Ada Lovelace"',
+      ],
       numerically: [
-        'The plain comparison, and the one used when none is written: spacing tidied, case counted, numbers compared as numbers.',
+        'Reads both sides as numbers, so "1.0" equals "1".',
         'ensure the "Total" Text numerically equals "40.00"',
       ],
       alphanumerically: [
@@ -2046,6 +2084,7 @@ export const WORDS: WordDef[] = [
       minute: ['A minute.', 'wait for 1 minute'],
       hour: ['An hour.', 'advance the Clock by 2 hours'],
       day: ['A day.', 'advance the Clock by 1 day'],
+      week: ['Seven days.', 'advance the Clock by 2 weeks'],
     },
     (k) => word('unit', k),
   ),
@@ -2774,85 +2813,21 @@ export const WORDS: WordDef[] = [
     needs: 'pictured',
   }),
 
-  // ----- value types: the root first. A value type's tags say what can be asked of its values; a
-  // variant keeps its parent's. The lexicon's own types (a number, a date) carry the tags their
-  // definitions give them there (VALUE_TYPE_TAGS).
-  word('valuetype', 'data', {
-    about:
-      'The root of the value types: a value exactly as it is written or stored, and what a query reads from stored data. Every other value type is a kind of it, so a place that takes data takes any value. Its own tags are what a written value carries when no type is named (it has a length); a type under it reads the writing as something else and takes only its own tags.',
-    example: 'save the "users" data as "users"',
-    aliases: [
-      { text: 'json', role: 'one' },
-      { text: 'yaml', role: 'one' },
-      { text: 'xml', role: 'one' },
-    ],
-    tags: ['sized'],
-  }),
-  ...many('valuetype', 'color, time, uuid, count, zip-code').map(carrying),
+  // ----- value types: the lexicon's, the root first. A value type's tags say what can be asked of its
+  // values; a variant keeps its parent's.
+  ...valueTypeWords(),
+  // What a thing holds or a value carries, read off it: no kind of value of its own.
   ...explained(
     {
-      text: ['The text a person sees in it.', 'save the "Total" Cell text as "total"'],
-      lowercase: ['Its text in lowercase.', 'ensure the "Code" Text lowercase is "a-1"'],
-      uppercase: ['Its text in uppercase.', 'ensure the "Code" Text uppercase is "A-1"'],
       content: ['Everything inside it as text, hidden parts included.', 'log the "Terms" Section content'],
       identifier: [
         'The name a page gives it in its markup (an id or a name).',
         'log the "Email" Textbox identifier',
       ],
-      raw: ['A value exactly as it came, nothing cleaned up.', 'log the "Notes" Textarea raw'],
       query: ['The description that found it, as words.', 'log the "Save" Button query'],
     },
     (k) => word('valuetype', k, { tags: ['view'] }),
   ),
-  ...explained(
-    {
-      boolean: ['A value that is true or false.', 'ensure "{{done}}" boolean is true'],
-      regex: ['A pattern written between slashes.', 'ensure the "Order" Text equals /R-\\d+/'],
-      element: ['The element itself, not its text.', 'save the "Total" Cell element as "cell"'],
-    },
-    (k) => word('valuetype', k),
-  ),
-  word('valuetype', 'mask', {
-    about: 'A value masked: it never shows in logs, records or pictures.',
-    example: 'save "{{token}}" mask as "token"',
-    tags: ['view'],
-  }),
-  carrying(
-    word('valuetype', 'duration', {
-      about: 'An amount of time, in any of its units.',
-      example: 'ensure the Step duration is less than 30 seconds',
-    }),
-  ),
-  word('valuetype', 'key', {
-    about: 'The key a value was saved under.',
-    example: 'log the "order" key',
-    tags: ['view', 'metadata'],
-  }),
-  carrying(word('valuetype', 'number', { forms: { many: 'numbers' } })),
-  word('valuetype', 'integer', { forms: { many: 'integers' }, variantOf: 'number' }),
-  word('valuetype', 'float', { forms: { many: 'floats' }, variantOf: 'number' }),
-  carrying(word('valuetype', 'date', { forms: { many: 'dates' } })),
-  word('valuetype', 'minute-time', { forms: { many: 'minute-times' }, variantOf: 'time' }),
-  word('valuetype', 'hex', { variantOf: 'color' }),
-  word('valuetype', 'rgb', { variantOf: 'color' }),
-  word('valuetype', 'hsl', { variantOf: 'color' }),
-  word('valuetype', 'color-name', { forms: { many: 'color-names' }, variantOf: 'color' }),
-  carrying(word('valuetype', 'money')),
-  word('valuetype', 'dollar-sign', { variantOf: 'money' }),
-  word('valuetype', 'euro-sign', { variantOf: 'money' }),
-  word('valuetype', 'pound-sign', { variantOf: 'money' }),
-  word('valuetype', 'yen-sign', { variantOf: 'money' }),
-  word('valuetype', 'amount-code', { variantOf: 'money' }),
-  word('valuetype', 'code-amount', { variantOf: 'money' }),
-  carrying(word('valuetype', 'percentage', { forms: { many: 'percentages' } })),
-  carrying(word('valuetype', 'size', { forms: { many: 'sizes' } })),
-  carrying(word('valuetype', 'length', { forms: { many: 'lengths' } })),
-  carrying(word('valuetype', 'email', { forms: { many: 'emails' } })),
-  carrying(word('valuetype', 'url', { forms: { many: 'urls' } })),
-  carrying(word('valuetype', 'path', { forms: { many: 'paths' } })),
-  carrying(word('valuetype', 'phone', { forms: { many: 'phones' } })),
-  carrying(word('valuetype', 'address', { forms: { many: 'addresses' } })),
-  word('valuetype', 'loose-address', { forms: { many: 'loose-addresses' }, variantOf: 'address' }),
   word('valuetype', 'label', {
     tags: ['view'],
     about: 'The words that name it.',
@@ -2942,16 +2917,6 @@ export const WORDS: WordDef[] = [
     example: 'ensure the title is "Checkout"',
     tags: ['view'],
   }),
-  ...explained(
-    {
-      resolve: ['Takes a tagged value back to its plain form.', 'log "{{price}}" resolve'],
-      unmask: [
-        'Shows a masked value as it is, where it is used.',
-        'enter "{{token}}" unmask into the "Token" Textbox',
-      ],
-    },
-    (k) => word('valuetype', k, { tags: ['view'] }),
-  ),
 
   // ----- types: the ones the grammar itself relies on, the catalog PlayBlocks ships, the things steps
   // act on outside the page, and a few of a project's own for the examples
@@ -3173,7 +3138,11 @@ const TAGS: Definitions['tags'] = {
   pictured: { about: 'It is kept as a picture or a copy of the page, to compare the page with later.' },
   // ----- what can be asked of a value: a value type carries these
   orderable: {
-    about: 'Its values come in an order (a number, money, a date, a time, an amount in units).',
+    about: 'Its values are amounts, one greater than another (a number, money, an amount in units).',
+    of: 'value',
+  },
+  dated: {
+    about: 'Its values come one before another (a date, a time of day).',
     of: 'value',
   },
   sized: { about: 'Its values have a length (text, a list).', of: 'value' },

@@ -309,6 +309,7 @@ const PART_KIND: Record<string, KindPart['kind']> = {
   'map-query': 'map',
   'map-choice': 'map',
   'map-number': 'map',
+  'map-text': 'map',
   verb: 'map',
 };
 
@@ -434,7 +435,7 @@ const VALUE_TYPE_KIND: Partial<KindDef> = {
   // A value type is kept in the value types file, which holds each name once by itself.
   once: undefined,
   page: 'value-types.md',
-  parts: tableParts(VALUE_PARTS, ['about', 'pattern', 'examples']),
+  parts: tableParts(VALUE_PARTS, ['about', 'writings', 'reads']),
   add: async ({ call, key, value, inProfile }) => {
     const r = await call('valuetypes.save', { ...value, name: key, ...inProfile });
     return { via: 'valuetypes.save', ...(typeof r.file === 'string' ? { file: r.file } : {}) };

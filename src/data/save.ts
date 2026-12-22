@@ -12,6 +12,7 @@
 //   unless that rule is marked "ignore" (the value is skipped, said in the run log, the key keeps
 //   its value). "keeping non-blank only" in a sentence is the ignore form; "requiring" throws.
 // - secret: the value works as usual and is masked wherever it could leak.
+import { isOf } from '../lexicon/index.ts';
 import { PbError } from '../registry/index.ts';
 import { parsePath } from './path.ts';
 import { notifySave, type Scope } from './scope.ts';
@@ -145,7 +146,7 @@ function fitsRule(v: unknown, rule: Rule): boolean {
         !(Array.isArray(v) && !v.length)
       );
     case 'numbers':
-      return typeof v === 'number' || (typeof v === 'string' && v.trim() !== '' && !Number.isNaN(Number(v)));
+      return isOf(v, 'number');
     case 'text':
       return typeof v === 'string';
   }

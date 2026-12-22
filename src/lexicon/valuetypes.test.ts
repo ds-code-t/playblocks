@@ -3,22 +3,36 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
   type Adapter,
-  compareTyped,
-  convertTo,
+  compare,
+  convert,
   defineValueType,
-  readAs,
   Evaluator,
-  isWholeValue,
+  isOf,
+  membersOf,
+  type Operand,
+  plainOf,
+  readValue,
   resetValueTypes,
+  useLocale,
+  useProfilesInForce,
   valuesIn,
   valueTypeDef,
   valueTypeNames,
-  type Operand,
-  useLocale,
+  wrongExamples,
+  writtenAs,
   zipExists,
   zipState,
 } from './index.ts';
 import { readCheck, readQuery, stepEngine } from '../steps/index.ts';
+
+/** Two values compared as a type. */
+const as = (type: string, word: string, a: unknown, b: unknown, o: { margin?: string | number } = {}) =>
+  compare(word, a, b, { as: type, ...o });
+/** Why a value is not one of a type: the type on its line that says no, and its words. */
+const refusal = (v: unknown, type: string) => {
+  const r = readValue(v, type);
+  return r.ok ? undefined : { level: r.level, why: r.why };
+};
 
 // The trees come from the grammar's one reading, as every step's do.
 const engine = stepEngine();
@@ -59,11 +73,108 @@ const check = async (src: string) => {
   return (await new Evaluator(adapter).check(c.subject, c.claim)).pass;
 };
 
-test('every shipped value type recognises its own examples', () => {
+test('every shipped value type reads and refuses what its examples say', () => {
   for (const name of valueTypeNames()) {
     const d = valueTypeDef(name)!;
-    for (const ex of d.examples ?? []) assert.ok(isWholeValue(ex, name), `${name}: ${ex}`);
+    assert.deepEqual(wrongExamples(name), [], name);
+    if (name === 'data' || (d.hands && !d.writings)) continue;
+    assert.ok(Object.keys(d.reads ?? {}).length, `${name} says what it reads`);
+    assert.ok(d.refuses, `${name} says what it refuses`);
   }
+});
+
+test('one path: up to the type two share and down again, naming the level that refuses', (t) => {
+  t.after(resetValueTypes);
+  type Account = { letter: string; digits: string };
+  defineValueType({
+    name: 'account-id',
+    writings: [String.raw`(?<letter>[A-Z])-(?<digits>\d{5})`],
+    read: (g) => ({ letter: g.letter, digits: g.digits }),
+    write: (p) => `${(p as Account).letter}-${(p as Account).digits}`,
+  });
+  defineValueType({
+    name: 'account-number',
+    of: 'account-id',
+    writings: [String.raw`(?<digits>\d{5})`],
+    read: (g) => ({ letter: 'A', digits: g.digits }),
+    narrows: (p) =>
+      (p as Account).letter === 'A' ? undefined : `its letter is ${(p as Account).letter}, not A`,
+    write: (p) => (p as Account).digits,
+  });
+  assert.equal(convert('A-12345', 'account-number'), '12345');
+  assert.deepEqual(refusal('B-12345', 'account-number'), {
+    level: 'account-number',
+    why: 'its letter is B, not A',
+  });
+  assert.equal(refusal('12345', 'account-id')?.level, 'account-id');
+  assert.equal(convert('EUR 40', 'amount-code'), '40.00 EUR');
+  assert.equal(refusal('12/10/2026', 'date')?.why, 'it could be 2026-12-10 or 2026-10-12');
+  assert.equal(refusal('2026-02-30', 'date')?.why, 'no calendar has month 2, day 30');
+  assert.equal(refusal('1700000000000', 'date')?.level, 'date');
+  assert.equal(convert('1700000000000', 'epoch-milliseconds'), '1700000000000');
+  assert.equal(convert('rgb(250, 2, 2)', 'color-name'), 'red');
+  assert.equal(refusal('12 items', 'number')?.level, 'number');
+  // Two types that share only the root are read through the value's text, which says what it is.
+  assert.throws(() => convert('$40', 'number'), /"\$40" cannot be read as number: it is written as money/);
+  assert.throws(() => convert('2.5', 'count'), /cannot be read as count: integer: it is not whole/);
+});
+
+test('a definition with only data: its named groups are its members, a variant is what its writings say', (t) => {
+  t.after(resetValueTypes);
+  defineValueType({
+    name: 'dimensions',
+    writings: [String.raw`(?<width>\d+) x (?<height>\d+)`],
+    members: { width: { kind: 'number' }, height: { kind: 'number' } },
+  });
+  assert.deepEqual(membersOf('12 x 12', 'dimensions'), { width: 12, height: 12 });
+  defineValueType({ name: 'order-id', writings: ['/ord-\\d{4}/i'] });
+  defineValueType({ name: 'vip-id', of: 'order-id', writings: [String.raw`ORD-9\d{3}`] });
+  assert.equal(convert('ord-1234', 'order-id'), 'ord-1234', 'a writing between slashes carries flags');
+  assert.equal(convert('ORD-9234', 'vip-id'), 'ORD-9234');
+  assert.equal(refusal('ORD-1234', 'vip-id')?.level, 'vip-id');
+});
+
+test('is a number asks what reading one answers; a spelling is what is written so', () => {
+  assert.equal(isOf('1.234,50', 'number'), true);
+  assert.equal(isOf('12 items', 'number'), false);
+  assert.equal(isOf(5, 'number'), true);
+  assert.equal(isOf(true, 'number'), false);
+  assert.equal(isOf('yes', 'boolean'), true);
+  assert.equal(isOf('red', 'color'), true);
+  assert.equal(isOf('red', 'hex'), false);
+  assert.throws(() => isOf('x', 'mask'), /cannot be asked/);
+  assert.deepEqual(writtenAs('$40'), ['money']);
+  assert.deepEqual(writtenAs('40'), ['number']);
+  assert.deepEqual(writtenAs('Ada'), []);
+});
+
+test('two texts compare as texts; a side with a type decides for both', () => {
+  assert.equal(compare('is', '02134', '2134'), false);
+  assert.equal(compare('is', '1e3', '1000'), false);
+  assert.equal(compare('is', '1.0', '1'), false);
+  assert.equal(compare('is', '1.0', '1', { adverb: 'numerically' }), true);
+  assert.equal(compare('is', '1.0', 1), true, 'a number on one side');
+  assert.equal(compare('is', ' a  b ', 'a b'), true, 'spacing tidied');
+  assert.throws(() => compare('is', 'abc', 1), /"abc" cannot be read as number/);
+  assert.throws(() => compare('is', 5, true), /never the same kind of value/);
+  assert.equal(as('phone', 'equals', '(602) 555-0143', '602-555-0143'), true);
+  assert.equal(as('email', 'equals', 'ada@Example.com', 'ada@example.com'), true);
+  assert.equal(as('email', 'equals', 'Ada@example.com', 'ada@example.com'), false);
+  assert.equal(compare('is', { total: 40 }, '{"total": 40}'), true);
+});
+
+test('an order word takes the one ordered type both sides are written as', () => {
+  assert.equal(compare('greater than', '$40', '$30'), true);
+  assert.equal(compare('greater than', '$1,234.50', 10), true, 'a bare number is in the main unit');
+  assert.throws(() => compare('greater than', 'Bob', 'Al'), /has none/);
+  // Dates and times come before and after; amounts are greater and less.
+  assert.equal(compare('before', '2026-12-09', '2026-12-10'), true);
+  assert.equal(compare('after', '10:00', '9:30'), true);
+  assert.throws(
+    () => compare('greater than', '2026-12-10', '2026-12-09'),
+    (e: { possibleCause?: string }) => /a date is before or after another/.test(e.possibleCause ?? ''),
+  );
+  assert.throws(() => compare('before', '$30', '$40'), /has none/);
 });
 
 test('ZIP codes: the Census list, and the state a code belongs to', () => {
@@ -110,13 +221,17 @@ test('a comparison word takes a kind of value with a pattern: contains an email,
   assert.equal(await check('"12 Nowhere Rd, Springfield, AZ 99999" is a loose-address'), true);
 });
 
-test('a project defines its own value type: lowercase, a regex, an optional check', async (t) => {
+test('a project defines its own value type: lowercase, its writings, how it reads them', async (t) => {
   t.after(resetValueTypes);
-  defineValueType({ name: 'order-id', pattern: String.raw`ORD-\d{4}`, check: (s) => s !== 'ORD-0000' });
+  defineValueType({
+    name: 'order-id',
+    writings: [String.raw`ORD-\d{4}`],
+    read: (_g, s) => (s === 'ORD-0000' ? undefined : s),
+  });
   assert.deepEqual(valuesIn('ORD-0000 then ORD-1234', 'order-id'), ['ORD-1234']);
   assert.deepEqual(await values(matches('order-id', 'ORD-0000 then ORD-1234')), ['ORD-1234']);
-  assert.throws(() => defineValueType({ name: 'OrderId', pattern: 'x' }), /lowercase/);
-  assert.throws(() => defineValueType({ name: 'bad', pattern: '(' }), /not a regex/);
+  assert.throws(() => defineValueType({ name: 'OrderId', writings: ['x'] }), /lowercase/);
+  assert.throws(() => defineValueType({ name: 'bad', writings: ['('] }), /not a regex/);
 });
 
 test('a path: found in text for every OS, never a web address or a date, its parts by name', () => {
@@ -128,8 +243,8 @@ test('a path: found in text for every OS, never a web address or a date, its par
   ]);
   assert.deepEqual(found('open https://example.com/help/a.pdf on 12/05/2026 and/or later'), []);
   assert.deepEqual(found('save C:\\x\\CON.txt'), [], 'a name Windows reserves is not a Windows path');
-  assert.ok(isWholeValue('~/Downloads/r&d.csv', 'path'));
-  assert.deepEqual(valueTypeDef('path')?.parts?.('C:\\Users\\dan\\report.pdf'), {
+  assert.ok(isOf('~/Downloads/r&d.csv', 'path'));
+  assert.deepEqual(membersOf('C:\\Users\\dan\\report.pdf', 'path'), {
     kind: 'windows',
     folder: 'C:\\Users\\dan',
     name: 'report.pdf',
@@ -151,19 +266,19 @@ test('a value type compares by its definition: its precision, its tolerance, a m
   assert.equal(await check('"125 minutes" duration equals 2 hours within 10 minutes'), true);
   assert.equal(await check('"135 minutes" duration equals 2 hours within 10 minutes'), false);
   assert.equal(await check('"5.5" number equals 5 within 1'), true);
+  // A margin in what the type adds: a date within two days.
+  assert.equal(as('date', 'equals', '2026-12-10', '2026-12-12', { margin: '2 days' }), true);
+  assert.equal(as('date', 'equals', '2026-12-10', '2026-12-13', { margin: '2 days' }), false);
   // One rule for every order word: greater than is more than the tolerance above.
   assert.equal(await check('"6.5" number is greater than 5 within 1'), true);
   assert.equal(await check('"5.5" number is greater than 5 within 1'), false);
-  assert.equal(compareTyped('at least', '4.5', '5', 'number', { margin: 1 }), true);
+  assert.equal(as('number', 'at least', '4.5', '5', { margin: 1 }), true);
   // Money in two currencies is never equal; a sign that stands only for itself is not compared with a currency.
-  assert.equal(compareTyped('equals', '£10', '10 EUR', 'money'), false);
-  assert.throws(
-    () => compareTyped('equals', '$10', '10 EUR', 'money'),
-    /which currency \$ is, the locale says/,
-  );
+  assert.equal(as('money', 'equals', '£10', '10 EUR'), false);
+  assert.throws(() => as('money', 'equals', '$10', '10 EUR'), /which currency \$ is, the locale says/);
   // A date that could be either of two days is not read.
-  assert.equal(readAs('12/10/2026', 'date'), undefined);
-  assert.equal(readAs('13/10/2026', 'date'), readAs('2026-10-13', 'date'));
+  assert.equal(readValue('12/10/2026', 'date').ok, false);
+  assert.equal(plainOf('13/10/2026', 'date'), plainOf('2026-10-13', 'date'));
 });
 
 test('units are variants of their value type: sizes, lengths, money, percentages and time', async () => {
@@ -174,8 +289,8 @@ test('units are variants of their value type: sizes, lengths, money, percentages
   assert.equal(await check('"$0.50" money equals 50 cents'), true);
   assert.equal(await check('"90 minutes" duration equals 5400 seconds'), true);
   // A bare number read as a unit is that many of it, in the type's plain units.
-  assert.equal(convertTo('2', 'megabytes')?.value, 2_000_000);
-  assert.equal(convertTo(3, 'inch')?.value, '288px', 'written as its type writes a length');
+  assert.equal(convert('2', 'megabytes'), 2_000_000);
+  assert.equal(convert(3, 'inch'), '288px', 'written as its type writes a length');
   assert.deepEqual(valuesIn('took 2 MB and 3 hours', 'size'), ['2 MB']);
 });
 
@@ -186,19 +301,19 @@ test('colours: RGB with transparency, compared by how different they look, writt
   assert.equal(await check('"rgb(230, 40, 40)" color is about "red"'), true);
   assert.equal(await check('"rgba(255, 0, 0, 0.5)" color equals "red"'), false, 'transparency counts');
   assert.equal(await check('"transparent" color equals "rgba(1, 2, 3, 0)"'), true);
-  assert.throws(() => compareTyped('greater than', 'red', 'blue', 'color'), /have no order/);
+  assert.throws(() => as('color', 'greater than', 'red', 'blue'), /have no order/);
   // Converting: a colour already written in the form asked for stays exactly as it came.
-  assert.equal(convertTo('rgb(255, 0, 0)', 'hex')?.value, '#ff0000');
-  assert.equal(convertTo('#FF0000', 'hex')?.value, '#FF0000');
-  assert.equal(convertTo('#ff000080', 'rgb')?.value, 'rgba(255, 0, 0, 0.502)');
-  assert.equal(convertTo('red', 'hsl')?.value, 'hsl(0, 100%, 50%)');
+  assert.equal(convert('rgb(255, 0, 0)', 'hex'), '#ff0000');
+  assert.equal(convert('#FF0000', 'hex'), '#FF0000');
+  assert.equal(convert('#ff000080', 'rgb'), 'rgba(255, 0, 0, 0.502)');
+  assert.equal(convert('red', 'hsl'), 'hsl(0, 100%, 50%)');
   // The nearest CSS colour name, on request.
-  assert.equal(convertTo('rgb(100, 149, 240)', 'color-name')?.value, 'cornflowerblue');
-  assert.deepEqual(valueTypeDef('color')?.parts?.('#6495ed80'), {
-    red: '100',
-    green: '149',
-    blue: '237',
-    alpha: '0.502',
+  assert.equal(convert('rgb(100, 149, 240)', 'color-name'), 'cornflowerblue');
+  assert.deepEqual(membersOf('#6495ed80', 'color'), {
+    red: 100,
+    green: 149,
+    blue: 237,
+    alpha: 0.502,
     hex: '#6495ed80',
     name: 'cornflowerblue',
   });
@@ -206,14 +321,23 @@ test('colours: RGB with transparency, compared by how different they look, writt
 
 test('conversions come from the definitions: to the parent and back, siblings through the parent', () => {
   // A variant reads what its parent reads: a time with seconds read as a minute-time.
-  assert.equal(convertTo('10:05:30', 'minute-time')?.value, '10:05');
-  assert.equal(convertTo('9:30 PM', 'minute-time')?.value, '9:30 PM', 'already one: kept as written');
+  assert.equal(convert('10:05:30', 'minute-time'), '10:05');
+  assert.equal(convert('9:30 PM', 'minute-time'), '9:30 PM', 'already one: kept as written');
   // Any type to any other through its text: a number written as a percentage.
-  assert.equal(convertTo(12.5, 'percentage')?.value, '12.5%');
-  assert.equal(convertTo('2026-12-31T23:00', 'date')?.value, '2026-12-31T23:00');
-  // A value that cannot be read is kept, never guessed.
-  assert.equal(convertTo('soon', 'duration')?.value, 'soon');
-  assert.equal(convertTo('x', 'uuid'), undefined, 'a type with no plain form converts nothing');
+  assert.equal(convert(12.5, 'percentage'), '12.5%');
+  assert.equal(convert('2026-12-31T23:00', 'date'), '2026-12-31T23:00');
+  // A value that is not one stops the step, never guessed and never kept as it was.
+  assert.throws(() => convert('soon', 'duration'), /"soon" cannot be read as duration/);
+  assert.throws(() => convert('99999', 'zip-code'), /no place has that ZIP code/);
+  assert.throws(() => convert('x', 'uuid'), /cannot be read as uuid/);
+  // A text in capitals, small letters, as true or false, as what a JSON text holds.
+  assert.equal(convert('A-1', 'lowercase'), 'a-1');
+  assert.equal(convert('a-1', 'uppercase'), 'A-1');
+  assert.equal(convert('Yes', 'boolean'), true);
+  assert.deepEqual(convert('{"total": 40}', 'json'), { total: 40 });
+  assert.deepEqual(convert('total: 40', 'yaml'), { total: 40 });
+  assert.deepEqual(convert('<o><id>7</id></o>', 'xml'), { o: { id: '7' } });
+  assert.throws(() => convert('40 items', 'json'), /cannot be read as json/);
 });
 
 test('a value read as several types in turn: each converts what the last one gave', async () => {
@@ -234,45 +358,76 @@ test('the locale reads what is written its way: the date order, the decimal mark
   try {
     // No locale: 03/04/2026 could be either, so it is not read; $ stands for itself.
     useLocale(() => ({}));
-    assert.throws(() => compareTyped('equals', '03/04/2026', '2026-03-04', 'date'), /cannot be read as date/);
-    assert.equal(compareTyped('equals', '$10', '$10.00', 'money'), true);
+    assert.throws(() => as('date', 'equals', '03/04/2026', '2026-03-04'), /cannot be read as date/);
+    assert.equal(as('money', 'equals', '$10', '$10.00'), true);
     assert.throws(
-      () => compareTyped('equals', '$10', '10 USD', 'money'),
+      () => as('money', 'equals', '$10', '10 USD'),
       (e: { possibleCause?: string }) => /no locale/.test(e.possibleCause ?? ''),
     );
     // 1,234 reads either way: only a locale reads it; 1,234.5 and 1,5 read alone.
     assert.throws(
-      () => compareTyped('equals', '1,234', '1234', 'number'),
+      () => as('number', 'equals', '1,234', '1234'),
       (e: { possibleCause?: string }) => /Locale list/.test(e.possibleCause ?? ''),
     );
-    assert.equal(compareTyped('equals', '1,234.5', '1234.5', 'number'), true);
-    assert.equal(compareTyped('equals', '1,5', '1.5', 'number'), true);
+    assert.equal(as('number', 'equals', '1,234.5', '1234.5'), true);
+    assert.equal(as('number', 'equals', '1,5', '1.5'), true);
     // us: month first, $ is USD.
     useLocale(() => ({ dateOrder: 'month-first', decimalMark: '.', currencySigns: { $: 'USD' } }));
-    assert.equal(compareTyped('equals', '03/04/2026', '2026-03-04', 'date'), true);
-    assert.equal(compareTyped('equals', '$10', '10 USD', 'money'), true);
-    assert.equal(compareTyped('equals', '1,234.5', '1234.5', 'number'), true);
+    assert.equal(as('date', 'equals', '03/04/2026', '2026-03-04'), true);
+    assert.equal(as('money', 'equals', '$10', '10 USD'), true);
+    assert.equal(as('number', 'equals', '1,234.5', '1234.5'), true);
     // eu: day first, a decimal comma.
     useLocale(() => ({ dateOrder: 'day-first', decimalMark: ',' }));
-    assert.equal(compareTyped('equals', '03/04/2026', '2026-04-03', 'date'), true);
-    assert.equal(compareTyped('equals', '1.234,5', '1234,5', 'number'), true);
-    assert.equal(compareTyped('greater than', '2,5', '2,25', 'number'), true);
-    assert.equal(compareTyped('equals', '€1.234,50', '1234,50 EUR', 'money'), true);
+    assert.equal(as('date', 'equals', '03/04/2026', '2026-04-03'), true);
+    assert.equal(as('number', 'equals', '1.234,5', '1234,5'), true);
+    assert.equal(as('number', 'greater than', '2,5', '2,25'), true);
+    assert.equal(as('money', 'equals', '€1.234,50', '1234,50 EUR'), true);
     // A date that reads only one way needs no locale.
     useLocale(() => ({}));
-    assert.equal(compareTyped('equals', '25/12/2026', '2026-12-25', 'date'), true);
+    assert.equal(as('date', 'equals', '25/12/2026', '2026-12-25'), true);
   } finally {
     useLocale(() => ({}));
   }
 });
 
 test('a value that cannot be read as its type fails the comparison saying so, never read as 0', () => {
-  assert.throws(() => compareTyped('equals', 'abc', '0', 'number'), /"abc" cannot be read as number/);
+  assert.throws(() => as('number', 'equals', 'abc', '0'), /"abc" cannot be read as number/);
   // A blank value (N/A, null, empty, a lone dash) is no value at all.
-  assert.throws(() => compareTyped('equals', 'N/A', '0', 'number'), /"N\/A" is blank/);
-  assert.throws(() => compareTyped('equals', ' null ', '0', 'number'), /is blank/);
+  assert.throws(() => as('number', 'equals', 'N/A', '0'), /"N\/A" is blank/);
+  assert.throws(() => as('number', 'equals', ' null ', '0'), /is blank/);
   assert.throws(
-    () => compareTyped('less than', 'abc', '5', 'number'),
+    () => as('number', 'less than', 'abc', '5'),
     (e: { possibleCause?: string }) => /never read as 0/.test(e.possibleCause ?? ''),
   );
+});
+
+test('a value is read without asking which profiles or locale are in force, unless one of them settles it', (t) => {
+  const asked = { profiles: 0, locale: 0 };
+  t.after(() => {
+    useProfilesInForce(() => []);
+    useLocale(() => ({}));
+    resetValueTypes();
+  });
+  // Each of these joins every setting in force, so a check over many cells would pay for it each time.
+  useProfilesInForce(() => {
+    asked.profiles++;
+    return ['shop'];
+  });
+  useLocale(() => {
+    asked.locale++;
+    return {};
+  });
+  compare('equals', 'Bob', 'Bob');
+  compare('greater than', '900', '12');
+  writtenAs('hello there');
+  convert('2026-01-01', 'date');
+  assert.deepEqual(asked, { profiles: 0, locale: 0 });
+  convert('$40', 'money');
+  assert.equal(asked.profiles, 0);
+  assert.ok(asked.locale <= 4, `asked the locale ${asked.locale} times for one amount`);
+  // A type a profile defines is that profile's where it is in force.
+  defineValueType({ name: 'code', writings: ['[a-z]+'] });
+  defineValueType({ name: 'code', writings: ['[A-Z]+'] }, { profile: 'shop' });
+  assert.equal(convert('ABC', 'code'), 'ABC');
+  assert.ok(asked.profiles > 0);
 });

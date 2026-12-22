@@ -133,21 +133,20 @@
       prev = l;
     }
   }
+  /** The kinds of part that take several entries, each under a key of its own. */
+  const KEYED = new Set(['map-query', 'map-choice', 'map-number', 'map-text', 'verb']);
   /** One part block, filled from its stored value (or empty, to fill in, when added). */
   function newPart(p, { value, k, fresh } = {}) {
     const b = ws.newBlock(p.block);
     try {
-      if (p.kind === 'text' || p.kind === 'list') b.setFieldValue(String(value ?? ''), 'V');
+      if (p.kind === 'text' || p.kind === 'list' || p.kind === 'map-text')
+        b.setFieldValue(String(value ?? ''), 'V');
       if (p.kind === 'csv') b.setFieldValue([].concat(value ?? []).join(', '), 'V');
       if (p.kind === 'number' || p.kind === 'map-number')
         b.setFieldValue(Number(value ?? (p.key === 'relations.near' ? 300 : 0)), 'V');
       if ((p.kind === 'choice' || p.kind === 'map-choice') && value !== undefined)
         b.setFieldValue(String(value), 'V');
-      if (
-        (p.kind === 'map-query' || p.kind === 'map-choice' || p.kind === 'map-number' || p.kind === 'verb') &&
-        k !== undefined
-      )
-        b.setFieldValue(String(k), 'K');
+      if (KEYED.has(p.kind) && k !== undefined) b.setFieldValue(String(k), 'K');
     } catch {}
     b.initSvg();
     b.render();
@@ -180,13 +179,7 @@
       const v = getPath(def, key);
       if (v === undefined || v === null || v === false || v === '') continue;
       if (p.kind === 'list') for (const x of [].concat(v)) put(newPart(p, { value: x }));
-      else if (
-        p.kind === 'map-query' ||
-        p.kind === 'map-choice' ||
-        p.kind === 'map-number' ||
-        p.kind === 'verb'
-      )
-        for (const [k, x] of Object.entries(v)) put(newPart(p, { k, value: x }));
+      else if (KEYED.has(p.kind)) for (const [k, x] of Object.entries(v)) put(newPart(p, { k, value: x }));
       else if (p.kind === 'fixed') {
         if (v === p.value) put(newPart(p));
       } else if (p.kind === 'flag') {
@@ -268,7 +261,8 @@
           if (k) setIn(out, key, k, Number(b.getFieldValue('V')));
           break;
         }
-        case 'map-choice': {
+        case 'map-choice':
+        case 'map-text': {
           const k = String(b.getFieldValue('K') ?? '').trim();
           if (k) setIn(out, key, k, b.getFieldValue('V'));
           break;
@@ -582,9 +576,9 @@
       holder.type === 'pb_typedef' ? 'type' : holder.type === 'pb_valuetypedef' ? 'value' : 'variant';
     const have = new Set();
     for (let b = holder.getInputTargetBlock('PARTS'); b; b = b.getNextBlock()) have.add(b.type);
-    const many = new Set(['list', 'map-query', 'map-choice', 'map-number', 'verb']);
     return tableOf(holder).filter(
-      (p) => (p.on === 'both' || p.on === on) && (many.has(p.kind) || !have.has(p.block)),
+      (p) =>
+        (p.on === 'both' || p.on === on) && (p.kind === 'list' || KEYED.has(p.kind) || !have.has(p.block)),
     );
   }
   /** Right-click › Add a part…: the parts it may still take, as a menu where the right-click was. */
@@ -685,8 +679,8 @@
     const parent = opts.newOf ? list.find((x) => x.name === opts.newOf) : undefined;
     const d = found ?? {
       name: '',
-      ...(opts.newOf ? { of: opts.newOf, pattern: parent?.pattern ?? '' } : { pattern: '' }),
-      ...(parent?.flags ? { flags: parent.flags } : {}),
+      writings: opts.writings ?? parent?.writings ?? [],
+      ...(opts.newOf ? { of: opts.newOf } : {}),
     };
     const builtIn = d.from === 'PlayBlocks';
     at = {
@@ -716,12 +710,12 @@
     for (const p of window.pbBlocks.VALUE_PARTS) {
       const v = getPath(d, p.key);
       if (v === undefined || v === '' || (Array.isArray(v) && !v.length)) continue;
-      if (p.kind === 'map-number') for (const [k, x] of Object.entries(v)) put(newPart(p, { k, value: x }));
+      if (KEYED.has(p.kind)) for (const [k, x] of Object.entries(v)) put(newPart(p, { k, value: x }));
       else for (const x of p.kind === 'list' ? [].concat(v) : [v]) put(newPart(p, { value: x }));
     }
-    if (!found && !d.pattern) {
+    if (!found && !d.writings.length) {
       const b = newPart(
-        window.pbBlocks.VALUE_PARTS.find((p) => p.id === 'pattern'),
+        window.pbBlocks.VALUE_PARTS.find((p) => p.key === 'writings'),
         { value: '' },
       );
       (prev ? prev.nextConnection : conn).connect(b.previousConnection);
@@ -756,24 +750,19 @@
     const name = String(root.getFieldValue('NAME') ?? '').trim();
     try {
       if (!name) throw new Error('A value type needs a name (lowercase, words joined by dashes)');
-      if (!v.pattern) throw new Error('A value type needs the pattern it is found by');
+      // Every part the program's table names, as it stands on the block.
+      const parts = Object.fromEntries(
+        window.pbBlocks.VALUE_PARTS.map((p) => p.key.split('.')[0]).flatMap((k) => {
+          const x = v[k];
+          return x === undefined || x === '' || (Array.isArray(x) && !x.length) ? [] : [[k, x]];
+        }),
+      );
       await call('valuetypes.save', {
         name,
-        pattern: v.pattern,
-        ...(v.flags ? { flags: v.flags } : {}),
-        ...(v.mustMatch ? { mustMatch: v.mustMatch } : {}),
-        ...(v.of ? { of: v.of } : {}),
-        ...(v.about ? { about: v.about } : {}),
-        ...(v.examples?.length ? { examples: v.examples } : {}),
-        ...(v.currency ? { currency: v.currency } : {}),
-        ...(v.tolerance !== undefined ? { tolerance: v.tolerance } : {}),
-        ...(v.step !== undefined ? { step: v.step } : {}),
-        ...(v.near ? { near: v.near } : {}),
-        ...(v.unit ? { unit: v.unit } : {}),
-        ...(v.units ? { units: v.units } : {}),
+        ...parts,
         ...(at.profile && at.profile !== 'the project' ? { profile: at.profile } : {}),
       });
-      $('#def-note').textContent = 'Saved: every example is recognised.';
+      $('#def-note').textContent = 'Saved: it does what every example says.';
       status(`Saved the value type ${name}`);
       at.vt = { ...at.vt, ...v, name };
       at.valueType = name;

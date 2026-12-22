@@ -12,6 +12,7 @@
 // they are referenced the normal way ({{A}}) and, like every definition, worked out only when used.
 // A profile is a collection of the same definition blocks (`defineValue` here, project-wide).
 import { randomBytes, randomInt } from 'node:crypto';
+import { durationMs } from '../lexicon/index.ts';
 import { PbError } from '../registry/index.ts';
 import { currentScope, getTestScope } from './context.ts';
 import type { Scope } from './scope.ts';
@@ -313,19 +314,8 @@ export async function holdDefinitions(names: string[], from: Scope = currentScop
 
 // ---------- ready-made caching ----------
 
-const span = (v: number | string): number => {
-  if (typeof v === 'number') return v;
-  const m = /^(\d+(?:\.\d+)?)\s*(ms|s|m|h|d)?$/.exec(v.trim());
-  if (!m)
-    throw new PbError('E_INPUT', `"${v}" is not a time`, {
-      possibleCause:
-        'this may be because the time is written in another form (a number of ms, or a span: 30s, 5m, 1h)',
-    });
-  return Number(m[1]) * { ms: 1, s: 1000, m: 60_000, h: 3_600_000, d: 86_400_000 }[(m[2] ?? 'ms') as 'ms'];
-};
-
 interface CacheOptions {
-  /** Make a new one once the last is older than this (ms, or "30s", "5m", "1h"). */
+  /** Make a new one once the last is older than this (ms, or an amount of time: "30s", "5m", "1 hour"). */
   maxAge?: number | string;
 }
 
@@ -333,7 +323,7 @@ type Make = (ctx: DefinitionContext) => unknown;
 
 const fresh = (ctx: DefinitionContext, o: CacheOptions): boolean =>
   ctx.made === 0 ||
-  (o.maxAge !== undefined && ctx.lastAt !== undefined && ctx.now - ctx.lastAt > span(o.maxAge));
+  (o.maxAge !== undefined && ctx.lastAt !== undefined && ctx.now - ctx.lastAt > durationMs(o.maxAge));
 
 /**
  * Ready-made caching definitions. Each wraps a maker:

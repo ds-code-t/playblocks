@@ -13,21 +13,24 @@ import { loadSelectorFiles } from './session.ts';
 const dir = mkdtempSync(join(tmpdir(), 'pb-vtfiles-'));
 after(() => rmSync(dir, { recursive: true, force: true }));
 mkdirSync(join(dir, 'profiles', 'Pega', 'Claims'), { recursive: true });
-writeFileSync(join(dir, 'valuetypes.selectors.yaml'), "valueTypes:\n  ticket-id: 'TK-\\d{4}'\n");
+writeFileSync(
+  join(dir, 'valuetypes.selectors.yaml'),
+  "valueTypes:\n  ticket-id:\n    writings: ['TK-\\d{4}']\n",
+);
 writeFileSync(
   join(dir, 'profiles', 'Pega', 'valuetypes.selectors.yaml'),
-  "valueTypes:\n  order-id: 'PEGA-\\d{6}'\n",
+  "valueTypes:\n  order-id:\n    writings: ['PEGA-\\d{6}']\n",
 );
 
 test("value types load from the project's file and from profile folders, each scoped where it belongs", async () => {
   resetValueTypes();
   await loadSelectorFiles(dir);
-  assert.equal(valueTypeDef('ticket-id', [])?.pattern, 'TK-\\d{4}');
-  assert.equal(valueTypeDef('order-id', [])?.pattern, undefined, 'not outside Pega');
-  assert.equal(valueTypeDef('order-id', ['Pega'])?.pattern, 'PEGA-\\d{6}');
-  assert.equal(
-    valueTypeDef('order-id', ['Pega', 'Pega/Claims'])?.pattern,
-    'PEGA-\\d{6}',
+  assert.deepEqual(valueTypeDef('ticket-id', [])?.writings, ['TK-\\d{4}']);
+  assert.equal(valueTypeDef('order-id', [])?.writings, undefined, 'not outside Pega');
+  assert.deepEqual(valueTypeDef('order-id', ['Pega'])?.writings, ['PEGA-\\d{6}']);
+  assert.deepEqual(
+    valueTypeDef('order-id', ['Pega', 'Pega/Claims'])?.writings,
+    ['PEGA-\\d{6}'],
     'nested profiles inherit',
   );
 });

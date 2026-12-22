@@ -1,0 +1,395 @@
+// One way to read a value. A text is read as a type by the ways the type and each type above it is
+// written; what is read comes down the line again, each variant on the way saying whether it is one
+// of it. The first that says no is named in the failure. `data` stands above every type and reads
+// nothing: two types that share only that are read through the value's text.
+import {
+  isBlank,
+  lineOf,
+  localeNow,
+  NO_LOCALE,
+  notComparable,
+  patternOf,
+  Refused,
+  useLocale,
+  type ValueTypeDef,
+  valueTypeDef,
+  valueTypeNames,
+  valueTypeTags,
+} from './valuetypes.ts';
+import { PbError } from '../registry/index.ts';
+
+type Groups = Record<string, string | undefined>;
+
+/** A value read as a type: its plain form, and the type on its line whose writing it is. */
+interface Read {
+  ok: true;
+  plain: unknown;
+  /** The type whose writing read it: the one asked, or one it is a variant of. */
+  level: string;
+  groups: Groups;
+}
+/** A value that is not one of a type: the type on its line that says no, and why. */
+interface NotRead {
+  ok: false;
+  level: string;
+  why?: string;
+  cause?: string;
+  /** It is one, and could be two different values of it. */
+  either?: boolean;
+}
+
+interface Pattern {
+  whole: RegExp;
+  find: RegExp;
+}
+const patterns = new WeakMap<ValueTypeDef, Pattern[]>();
+/** A type's own writings, compiled once for each definition: the whole value, and in a text. */
+function patternsOf(d: ValueTypeDef): Pattern[] {
+  let out = patterns.get(d);
+  if (!out) {
+    out = (d.writings ?? []).map((w) => {
+      const re = patternOf(w);
+      const flags = re.flags.replace(/[gy]/g, '');
+      return { whole: new RegExp(`^(?:${re.source})$`, flags), find: new RegExp(re.source, `${flags}g`) };
+    });
+    patterns.set(d, out);
+  }
+  return out;
+}
+
+const plain = (v: unknown): boolean =>
+  Array.isArray(v) || Object.getPrototypeOf(v) === Object.prototype || Object.getPrototypeOf(v) === null;
+
+/** A value as text: as it is written, a date the ISO way, a pattern's source, keys and lists as JSON. */
+export function textOf(v: unknown): string {
+  if (v === undefined || v === null) return '';
+  if (v instanceof Date) return Number.isNaN(v.getTime()) ? '' : v.toISOString();
+  if (v instanceof RegExp) return v.source;
+  return typeof v === 'object' && plain(v) ? JSON.stringify(v) : String(v);
+}
+
+const sameValue = (a: unknown, b: unknown): boolean =>
+  a === b || (typeof a === 'object' && typeof b === 'object' && JSON.stringify(a) === JSON.stringify(b));
+
+/** What the writings of one type make of a text: every plain form they give, or why none does. */
+function readBy(
+  line: ValueTypeDef[],
+  at: number,
+  text: string,
+): { plain?: unknown; groups: Groups } | NotRead {
+  const d = line[at];
+  const got: { plain: unknown; groups: Groups }[] = [];
+  const no: Refused[] = [];
+  for (const [k, p] of patternsOf(d).entries()) {
+    const m = p.whole.exec(text) ?? p.whole.exec(text.trim());
+    if (!m) continue;
+    const groups = m.groups ?? {};
+    let v: unknown;
+    if (d.read) v = d.read(groups, m[0], k);
+    else {
+      // Its parent reads what it is written as; with none that does, its plain form is the text.
+      const above = readText(line.slice(at + 1), m[0]);
+      const parent = line.slice(at + 1).find((x) => x.read);
+      if (above?.ok) v = above.plain;
+      else if (!parent) v = m[0];
+      else if (Object.keys(groups).length) v = parent.read!(groups, m[0], -1);
+      else v = new Refused(above?.why ?? `a ${parent.name} is not written so`, above?.cause);
+    }
+    if (v instanceof Refused) no.push(v);
+    else if (v !== undefined && !got.some((g) => sameValue(g.plain, v))) got.push({ plain: v, groups });
+  }
+  if (got.length === 1) return got[0];
+  if (got.length) {
+    const write = line.slice(at).find((x) => x.write)?.write ?? textOf;
+    return {
+      ok: false,
+      level: d.name,
+      either: true,
+      why: `it could be ${got.map((g) => write(g.plain)).join(' or ')}`,
+      cause: line.slice(at).find((x) => x.ambiguous)?.ambiguous,
+    };
+  }
+  const why = [...new Set(no.map((x) => x.why))].join(' and ');
+  return { ok: false, level: d.name, ...(why ? { why, cause: no.find((x) => x.cause)?.cause } : {}) };
+}
+
+/** A text read by the nearest type on a line that is written so. */
+function readText(line: ValueTypeDef[], text: string): Read | NotRead | undefined {
+  // Text takes anything, so it reads only for itself and for a variant that writes any text its own
+  // way (lowercase); for one written its own way (an email) it says nothing.
+  const reads = (d: ValueTypeDef, i: number) => i === 0 || d.name !== 'text' || !!line[0].write;
+  let no: NotRead | undefined;
+  for (const [i, d] of line.entries()) {
+    if (!d.writings || !reads(d, i)) continue;
+    const r = readBy(line, i, text);
+    if (!('ok' in r)) return { ok: true, plain: r.plain, level: d.name, groups: r.groups };
+    if (r.either) return r;
+    // The one that knows why says it; with none, the widest type on the line is named: it is not even that.
+    if (!no?.why) no = r;
+  }
+  return no;
+}
+
+/** Down the line from the type that read it to the type asked: each says whether the value is one of it. */
+function comeDown(line: ValueTypeDef[], r: Read, text: string | undefined): Read | NotRead {
+  for (let i = line.findIndex((d) => d.name === r.level); i >= 0; i--) {
+    const d = line[i];
+    const why = d.narrows?.(r.plain);
+    if (why) return { ok: false, level: d.name, why };
+    // Where the plain form is the text itself, a variant is what its own writings say.
+    if (!d.narrows && !d.write && d.name !== r.level && d.writings && typeof r.plain === 'string') {
+      const own =
+        text !== undefined && patternsOf(d).some((p) => p.whole.test(text) || p.whole.test(text.trim()));
+      if (!own) return { ok: false, level: d.name };
+    }
+  }
+  return r;
+}
+
+/** Read a value as a type: its plain form and the type that read it, or the type that says no and why. */
+export function readValue(v: unknown, name: string): Read | NotRead {
+  const line = lineOf(name);
+  if (!line.length) throw new PbError('E_INPUT', `no value type "${name}"`);
+  if (v === undefined || v === null) return { ok: false, level: name };
+  if (typeof v !== 'string') {
+    for (const d of line) {
+      const p = d.takes?.(v);
+      if (p !== undefined)
+        return comeDown(line, { ok: true, plain: p, level: d.name, groups: {} }, undefined);
+    }
+  }
+  const text = textOf(v);
+  const r = readText(line, text);
+  if (r?.ok) return comeDown(line, r, text);
+  if (r?.either || (r?.why && !isBareNumber(v))) return r!;
+  // A bare number is that many of the type's unit, when it is asked by name.
+  const unit = line.find((d) => d.unit)?.unit;
+  const by = line.find((d) => d.read);
+  if (unit && by && isBareNumber(v)) {
+    const p = by.read!({ bare: unit }, text, -1);
+    return p instanceof Refused
+      ? { ok: false, level: name, why: p.why, cause: p.cause }
+      : comeDown(line, { ok: true, plain: p, level: name, groups: {} }, text);
+  }
+  return r ?? { ok: false, level: name };
+}
+
+const isBareNumber = (v: unknown): boolean =>
+  typeof v === 'number' ||
+  (typeof v === 'string' && /^\s*[+-]?(?:\d[\d.,]*|[.,]\d+)(?:[eE][+-]?\d+)?\s*$/.test(v));
+
+/** Whether some locale would read a value that none in force reads. */
+function readsWithALocale(v: unknown, name: string): boolean {
+  const now = localeNow;
+  if (now().decimalMark || now().dateOrder) return false;
+  try {
+    return (
+      [
+        { decimalMark: '.', dateOrder: 'month-first' },
+        { decimalMark: ',', dateOrder: 'day-first' },
+      ] as const
+    ).some((l) => {
+      useLocale(() => ({ ...now(), ...l }));
+      return readValue(v, name).ok;
+    });
+  } finally {
+    useLocale(now);
+  }
+}
+
+/** A value shown in a failure: text in quotes, anything else as it is written. */
+const shown = (v: unknown) => JSON.stringify(typeof v === 'object' ? textOf(v) : (v ?? ''));
+
+/**
+ * The failure for a value that is not one of a type: blank (no value is there; a filter skips it
+ * quietly), or which type says no and why, pointing to the locale when only a locale would read it.
+ */
+function unreadable(v: unknown, name: string, r: NotRead): PbError {
+  if (isBlank(v)) {
+    const e = notComparable(`${shown(v)} is blank: there is no value to read as ${name}`);
+    (e as PbError & { blank?: boolean }).blank = true;
+    return e;
+  }
+  const other =
+    typeof v === 'string' ? writtenAs(v).filter((t) => !lineOf(name).some((d) => d.name === t)) : [];
+  const at = r.level === name ? '' : `${r.level}: `;
+  const why = r.why
+    ? `: ${at}${r.why}`
+    : other.length
+      ? `: it is written as ${other.join(' or ')}`
+      : at
+        ? `: it is not written as ${r.level}`
+        : '';
+  return notComparable(
+    `${shown(v)} cannot be read as ${name}${why}`,
+    r.cause ??
+      (readsWithALocale(v, name)
+        ? NO_LOCALE
+        : `this may be because the value is not written as ${name}; a value that is not one is never read as 0 or guessed`),
+  );
+}
+
+/** The plain form of a value read as a type; a value that is not one of it stops the step, saying why. */
+export function plainOf(v: unknown, name: string): unknown {
+  const r = readValue(v, name);
+  if (r.ok) return r.plain;
+  throw unreadable(v, name, r);
+}
+
+/** The plain form as text, in the type's own writing when it has one. */
+const written = (p: unknown, name: string): string => (lineOf(name).find((d) => d.write)?.write ?? textOf)(p);
+
+/** What hands a value on by the ways that are no kind of value (`mask`, `raw`). */
+interface HandingOn {
+  on(v: unknown, way: string): unknown;
+  /** The value as a comparison uses it: what was put round it comes off. */
+  off(v: unknown): unknown;
+  /** A value read as another type: what a secret reads as is a secret too. */
+  through(v: unknown, read: (v: unknown) => unknown): unknown;
+}
+let handing: HandingOn = { on: (v) => v, off: (v) => v, through: (v, read) => read(v) };
+/** Who hands values on: the steps module, with the template's tagged values. */
+export function useHandingOn(h: HandingOn): void {
+  handing = h;
+}
+/** A value without what `mask` or `raw` put round it, for a comparison. */
+export const handedOff = (v: unknown): unknown => handing.off(v);
+
+/**
+ * Convert a value to a type: up to the type the two share and down again, or through its text. A
+ * value already written the type's own way stays exactly as it came; any other is written the
+ * type's way, or given as its plain form when the type writes none (a number, a duration's
+ * milliseconds, what a JSON text holds). A value that is not one of the type stops the step.
+ */
+export function convert(v: unknown, name: string): unknown {
+  const line = lineOf(name);
+  if (!line.length) throw new PbError('E_INPUT', `no value type "${name}"`);
+  if (line[0].hands) return handing.on(line[0].writings ? plainOf(v, name) : v, line[0].name);
+  if (line[0].name === 'data') return v;
+  return handing.through(v, (x) => {
+    if (name === 'text') return textOf(x);
+    const p = plainOf(x, name);
+    const write = line.find((d) => d.write)?.write;
+    if (!write) return p;
+    return typeof x === 'string' && isOf(x, name) && !isBareNumber(x) ? x : write(p);
+  });
+}
+
+/** Is a value of a type, as it stands: the question `is a number` asks, and reading one answers. */
+export function isOf(v: unknown, name: string): boolean {
+  const line = lineOf(name);
+  if (!line.length || (line[0].hands && !line[0].writings))
+    throw new PbError('E_INPUT', `"is a ${name}" cannot be asked: ${name} is no kind of value`, {
+      possibleCause: `this may be because ${name} reads something off a thing or hands a value on; the kinds that can be asked are ${valueTypeNames()
+        .filter((n) => valueTypeDef(n)?.writings)
+        .join(', ')}`,
+    });
+  if (line[0].name === 'data') return true;
+  if (typeof v !== 'string') {
+    if (v === undefined || v === null) return false;
+    if (!line.some((d) => d.takes?.(v) !== undefined) && !(typeof v === 'number' && line.some((d) => d.unit)))
+      return false;
+    return readValue(v, name).ok;
+  }
+  const r = readValue(v, name);
+  if (!r.ok) return !!r.either;
+  // A variant with writings of its own is what is written so: "red" is a color, and no hex.
+  return r.level === name || r.level === line[0].name || !line[0].writings;
+}
+
+/** The kinds of value right under `data` that a text is wholly written as (`"$40"` is money), text itself left out. */
+export function writtenAs(text: string): string[] {
+  return valueTypeNames().filter((n) => {
+    const d = valueTypeDef(n);
+    if (!d || d.of || d.hands || !d.writings || !valueTypeTags(n).length || n === 'text' || n === 'key')
+      return false;
+    const r = readText([d], text);
+    return !!r && (r.ok || !!r.either);
+  });
+}
+
+/**
+ * Every value of a type in a text, in order, as written: its own writings (its parent's when it has
+ * none) are looked for as one, the longest first where two start together, and what reads is kept.
+ */
+export function valuesIn(text: string, name: string): string[] {
+  return lookIn(text, name).kept;
+}
+
+/** The values of a type in a text, and what is only written like one. */
+export function lookIn(text: string, name: string): { kept: string[]; dropped: string[] } {
+  const line = lineOf(name);
+  if (!line.length) throw new PbError('E_INPUT', `no value type "${name}"`);
+  const by = line.find((d) => d.writings);
+  const spans = (by ? patternsOf(by) : [])
+    .flatMap((p) =>
+      [...text.matchAll(p.find)].map((m) => ({ at: m.index, end: m.index + m[0].length, text: m[0].trim() })),
+    )
+    .filter((s) => s.text)
+    .sort((a, b) => a.at - b.at || b.end - a.end);
+  const kept: { at: number; end: number; text: string }[] = [];
+  const dropped: typeof kept = [];
+  for (const s of spans) {
+    if (kept.some((k) => s.at < k.end && k.at < s.end)) continue;
+    const r = readValue(s.text, name);
+    (r.ok || r.either ? kept : dropped).push(s);
+  }
+  const apart = dropped.filter(
+    (s, i) => ![...kept, ...dropped.slice(0, i)].some((k) => s.at < k.end && k.at < s.end),
+  );
+  return { kept: kept.map((s) => s.text), dropped: apart.map((s) => s.text) };
+}
+
+const camel = (member: string) => member.replace(/-(.)/g, (_, c: string) => c.toUpperCase());
+
+/** A value's members, by name: worked out from its plain form, or the group of the writing it matched. */
+export function membersOf(v: unknown, name: string): Record<string, unknown> {
+  const r = readValue(v, name);
+  if (!r.ok) return {};
+  const line = lineOf(name);
+  const out: Record<string, unknown> = {};
+  const has = new Map(line.toReversed().flatMap((d) => Object.entries(d.members ?? {})));
+  // A group a definition says nothing of is a member all the same.
+  for (const g of Object.keys(r.groups)) {
+    const k = g.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
+    if (!has.has(k) && !lineOf(r.level)[0].read) has.set(k, { kind: 'text' });
+  }
+  for (const [k, m] of has) {
+    const x = m.from ? m.from(r.plain) : r.groups[camel(k)];
+    if (x === undefined || x === '') continue;
+    out[k] = typeof x === 'string' && valueTypeDef(m.kind) ? convert(x, m.kind) : x;
+  }
+  return out;
+}
+
+/** The value types a JavaScript value has by itself; a text has none until a step says what it is. */
+export function typeOf(v: unknown): string | undefined {
+  if (typeof v === 'number') return 'number';
+  if (typeof v === 'boolean') return 'boolean';
+  if (v instanceof Date) return 'date';
+  if (v instanceof RegExp) return 'regex';
+  return v !== null && typeof v === 'object' && plain(v) ? 'structure' : undefined;
+}
+
+/**
+ * What a type's examples say that the type does not do, in words: each writing it reads with what
+ * it becomes, each it refuses with the type on its line that says no.
+ */
+export function wrongExamples(name: string): string[] {
+  const d = valueTypeDef(name);
+  const out: string[] = [];
+  for (const [text, want] of Object.entries(d?.reads ?? {})) {
+    const r = readValue(text, name);
+    // What only the locale settles is settled where the project's locale is in force.
+    if (!r.ok && r.either) continue;
+    if (!r.ok) out.push(unreadable(text, name, r).message);
+    else if (written(r.plain, name) !== want)
+      out.push(`"${text}" reads as ${written(r.plain, name)}, not ${want}`);
+  }
+  for (const [text, level] of Object.entries(d?.refuses ?? {})) {
+    const r = readValue(text, name);
+    if (r.ok) out.push(`"${text}" is read as ${written(r.plain, name)}, and ${level} should refuse it`);
+    else if (r.level !== level) out.push(`"${text}" is refused by ${r.level}, not by ${level}`);
+  }
+  return out;
+}

@@ -42,9 +42,10 @@ import type { Check, Claim, Filter, Operand, Position, Thing, Value, ValueList }
 import {
   checkQuantifiedSlots,
   DURATION_UNITS,
-  hasReading,
   comparesValues,
+  ORDER_WORDS,
   unitFamily,
+  valueTypeDef,
 } from '../lexicon/index.ts';
 import { editDistance, PbError } from '../registry/index.ts';
 import {
@@ -956,6 +957,9 @@ function heldValueCompare(subject: Operand, claim: Claim): string | undefined {
   return [...mods][0] ?? '';
 }
 
+/** Is it a value type, which reads and converts, and no word for something a thing holds? */
+const isType = (vtype: string | undefined): boolean => !!vtype && !!valueTypeDef(vtype);
+
 /**
  * Is a comparison made by a value type's definition: a value read as a type with a plain form
  * (`the "Total" Text money`, `"{{t}}" minute-time`, `2 megabytes`), `about`, or a margin on
@@ -963,17 +967,17 @@ function heldValueCompare(subject: Operand, claim: Claim): string | undefined {
  */
 function typedCompare(subject: Operand, b: Bound): boolean {
   if (b.claim.kind !== 'couple' || b.past || b.special) return false;
-  const typed = (o: Operand) => o.kind === 'value' && !!o.vtype && o.quote !== 'kind' && hasReading(o.vtype);
+  const typed = (o: Operand) => o.kind === 'value' && isType(o.vtype) && o.quote !== 'kind';
   const objects = b.claim.object.kind === 'list' ? b.claim.object.items : [b.claim.object];
   if (objects.some((o) => o.kind === 'value' && o.about)) return true;
   // A margin in a unit (`within 10 minutes`) is read by the type.
   if (objects.some((o) => o.kind === 'value' && o.margin !== undefined && Number.isNaN(Number(o.margin))))
     return true;
   if (b.margin !== undefined && subject.kind !== 'value') return true;
-  if (!['equals', 'greater than', 'less than', 'at least', 'at most'].includes(b.claim.word)) return false;
+  if (b.claim.word !== 'equals' && !ORDER_WORDS[b.claim.word]) return false;
   return (
     typed(subject) ||
-    (subject.kind === 'thing' && !!subject.vtype && subject.vtype !== 'count' && hasReading(subject.vtype)) ||
+    (subject.kind === 'thing' && subject.vtype !== 'count' && isType(subject.vtype)) ||
     objects.some(typed)
   );
 }
@@ -1103,6 +1107,7 @@ function assertOf0(check: N | Reading, mode: string | undefined, c: BindCtx): St
         expect: t,
         op: opOf(b.claim),
         value: valueText(b.claim.object),
+        ...numbersIn(operand(subjR, c), b.claim.object),
         ...(b.claim.not ? { not: true } : {}),
       };
     }
@@ -1150,6 +1155,7 @@ function assertOf0(check: N | Reading, mode: string | undefined, c: BindCtx): St
         subject: subject.kind === 'value' ? valueText(subject) : undefined,
         op: opOf(b.claim),
         value: valueText(b.claim.object),
+        ...numbersIn(subject, b.claim.object),
         margin: b.margin,
         ...(mode ? { compare: mode } : {}),
         ...(b.claim.not ? { not: true } : {}),
@@ -1195,6 +1201,7 @@ function assertOf0(check: N | Reading, mode: string | undefined, c: BindCtx): St
         op: cl.kind === 'same' ? 'is' : opOf(cl as Extract<Claim, { kind: 'couple' }>),
         value: values[0],
         valueList: { by: obj.by, values },
+        ...numbersIn(subject, obj),
         ...(cl.not ? { not: true } : {}),
       };
     }
@@ -1217,6 +1224,7 @@ function assertOf0(check: N | Reading, mode: string | undefined, c: BindCtx): St
         subject: valueText(subject),
         op: opOf(b.claim),
         value: valueText(b.claim.object),
+        ...numbersIn(subject, b.claim.object),
         ...(mode ? { compare: mode } : {}),
         ...(b.claim.not ? { not: true } : {}),
       };
@@ -1277,7 +1285,15 @@ function assertOf0(check: N | Reading, mode: string | undefined, c: BindCtx): St
     ) {
       if (cl.word === 'contains')
         return { ...base, target: listed, expect: 'contains', value: valueText(cl.object), ...no };
-      if (cl.is) return { ...base, target: listed, expect: 'shows', value: valueText(cl.object), ...no };
+      if (cl.is)
+        return {
+          ...base,
+          target: listed,
+          expect: 'shows',
+          value: valueText(cl.object),
+          ...numbersIn(subject, cl.object),
+          ...no,
+        };
     }
   }
   // A plain check on one described thing: the runner's own check, which every driver runs.
@@ -1296,7 +1312,15 @@ function assertOf0(check: N | Reading, mode: string | undefined, c: BindCtx): St
     ) {
       if (cl.word === 'contains')
         return { ...base, target: d, expect: 'contains', value: valueText(cl.object), ...no };
-      if (cl.is) return { ...base, target: d, expect: 'shows', value: valueText(cl.object), ...no };
+      if (cl.is)
+        return {
+          ...base,
+          target: d,
+          expect: 'shows',
+          value: valueText(cl.object),
+          ...numbersIn(subject, cl.object),
+          ...no,
+        };
     }
   }
   // Each state is asked of the record; how the check fails is said once, on the whole.
@@ -1321,6 +1345,13 @@ function stepStates(on: StepAction, cl: Claim): StepAction | undefined {
 function opOf(cl: Extract<Claim, { kind: 'couple' }>): StepAction['op'] {
   if (cl.is) return 'is';
   return comparesValues(cl.word) ? cl.word : 'equals';
+}
+/** The sides of a comparison written as a number without quotes: a number, where quoted ones are text. */
+function numbersIn(subject: Operand, object: Operand): Pick<StepAction, 'numbers'> {
+  const is = (o: Operand): boolean =>
+    o.kind === 'value' ? o.quote === 'number' : o.kind === 'list' && o.items.every(is);
+  const numbers = [...(is(subject) ? ['subject' as const] : []), ...(is(object) ? ['value' as const] : [])];
+  return numbers.length ? { numbers } : {};
 }
 function valueText(o: Operand): string {
   if (o.kind !== 'value') throw new PbError('E_INPUT', 'a value is compared with a value');

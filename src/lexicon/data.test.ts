@@ -78,13 +78,13 @@ test('a double-quoted reference beside data elements is filled: every hook of th
   };
   assert.equal(await holds('"$12.50" money is "{{total}}"'), true);
   assert.equal(await holds('"$12.51" money is "{{total}}"'), false);
-  assert.equal(await holds('"{{day}}" date is greater than "2026-12-30" date'), true);
+  assert.equal(await holds('"{{day}}" date is after "2026-12-30" date'), true);
   assert.equal(
     await holds('"a {{day}}" contains none of ("{{day}}" and "b")'),
     true,
     'its own text, no value',
   );
-  assert.deepEqual(await on.set(parseQuery('"{{total}}" number', P).query), [{ value: 12.5 }]);
+  assert.deepEqual(await on.set(parseQuery('"{{total}}" amount-code', P).query), [{ value: '12.50 $' }]);
   // A comparing word held against a reference that finds nothing is refused, naming the reference:
   // every text contains an empty one.
   for (const said of ['"{{gone}}"', '{{gone}}', '("{{gone}}" and "b")', '"{{gone}}" text'])

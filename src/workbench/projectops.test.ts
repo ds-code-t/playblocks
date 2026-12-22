@@ -84,12 +84,12 @@ test('value types: listed, tried, made up, and a project’s own written to its 
   const tried = (await valueTypesTry.run(
     { name: 'address', text: 'To 200 W Washington St, Phoenix, AZ 85003 or 1 Main St, Albany, AZ 12207.' },
     ctxOf(dir),
-  )) as { found: { value: string; parts: Record<string, string> }[]; dropped: string[] };
+  )) as { found: { value: string; members: Record<string, string> }[]; dropped: string[] };
   assert.deepEqual(
     tried.found.map((x) => x.value),
     ['200 W Washington St, Phoenix, AZ 85003'],
   );
-  assert.equal(tried.found[0].parts.state, 'AZ');
+  assert.equal(tried.found[0].members.state, 'AZ');
   assert.equal(tried.dropped.length, 1);
   const made = (await valueTypesGenerate.run({ name: 'address', count: 2 }, ctxOf(dir))) as {
     value: string;
@@ -98,9 +98,9 @@ test('value types: listed, tried, made up, and a project’s own written to its 
   await valueTypesSave.run(
     {
       name: 'order-id',
-      pattern: String.raw`ORD-\d{4}`,
-      mustMatch: String.raw`ORD-[1-9]\d{3}`,
-      examples: ['ORD-1234'],
+      writings: [String.raw`ORD-[1-9]\d{3}`],
+      reads: { 'ORD-1234': 'ORD-1234' },
+      refuses: { 'ORD-0001': 'order-id' },
     },
     ctxOf(dir),
   );
@@ -113,12 +113,13 @@ test('value types: listed, tried, made up, and a project’s own written to its 
     ['ORD-2345'],
   );
   await assert.rejects(
-    async () => valueTypesSave.run({ name: 'address', pattern: 'x' }, ctxOf(dir)),
+    async () => valueTypesSave.run({ name: 'address', writings: ['x'] }, ctxOf(dir)),
     /PlayBlocks' own/,
   );
   await assert.rejects(
-    async () => valueTypesSave.run({ name: 'bad-one', pattern: '\\d+', examples: ['abc'] }, ctxOf(dir)),
-    /does not recognise/,
+    async () =>
+      valueTypesSave.run({ name: 'bad-one', writings: ['\\d+'], reads: { abc: 'abc' } }, ctxOf(dir)),
+    /does not do what its examples say: "abc" cannot be read as bad-one/,
   );
   await valueTypesRemove.run({ name: 'order-id' }, ctxOf(dir));
   assert.doesNotMatch(readFileSync(join(dir, 'valuetypes.selectors.yaml'), 'utf8'), /order-id:/);

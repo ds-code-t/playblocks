@@ -67,6 +67,7 @@ test('the compare and path menus are the adverbs the binder reads, one row per s
     ['loosely', 'loosely'],
     ['precisely', 'precisely'],
     ['literally', 'literally'],
+    ['tidily', 'tidily'],
     ['numerically', 'numerically'],
     ['alphanumerically', 'alphanumerically'],
     ['alphabetically', 'alphabetically'],

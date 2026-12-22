@@ -170,7 +170,7 @@ test('defs.tree is the registry as profile > kind > entry, each entry with its f
       '--key',
       'ticket',
       '--value',
-      '{"pattern":"T-[0-9]+"}',
+      '{"writings":["T-[0-9]+"]}',
     );
     assert.deepEqual([vt.via, vt.file], ['valuetypes.save', 'valuetypes.selectors.yaml']);
     const st = await run(

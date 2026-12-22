@@ -7,8 +7,8 @@ import { stepDefinitions } from './core.ts';
 
 /**
  * The comparison modifier an adverb in front of a comparing word names: the adverb itself (shipped:
- * loosely, precisely, literally, numerically, alphanumerically, alphabetically; a project's own by
- * the modifier of its name), unless it says when the step looks (tagged `timing`), not how it
+ * tidily, numerically, loosely, precisely, literally, alphanumerically, alphabetically; a project's
+ * own by the modifier of its name), unless it says when the step looks (tagged `timing`), not how it
  * compares. An adverb that nothing defines never comes here: the line is refused as it is read
  * (meaning.ts).
  */

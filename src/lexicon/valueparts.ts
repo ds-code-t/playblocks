@@ -5,7 +5,7 @@
 interface ValuePart {
   id: string;
   label: string;
-  kind: 'text' | 'list' | 'csv' | 'number' | 'map-number';
+  kind: 'text' | 'list' | 'csv' | 'number' | 'map-number' | 'map-text';
   key: string;
   on: 'value';
   after?: string;
@@ -35,28 +35,23 @@ export const VALUE_PARTS: ValuePart[] = [
     on: 'value',
   },
   {
-    id: 'pattern',
-    about: 'the regex a value is found by',
-    label: 'found in text by the pattern',
-    kind: 'text',
-    key: 'pattern',
+    id: 'writing',
+    about:
+      'a way it is written: a regex of the whole value, its named groups its members; between slashes it carries flags (/ord-\\d+/i)',
+    label: 'written as',
+    kind: 'list',
+    key: 'writings',
     on: 'value',
   },
   {
-    id: 'flags',
-    about: 'regex flags (i: any case)',
-    label: 'the pattern’s flags',
-    kind: 'text',
-    key: 'flags',
+    id: 'member',
+    about: 'its members: { name: the kind of value it is }, each a named group of a writing',
+    label: 'its',
+    kind: 'map-text',
+    key: 'members',
+    after: 'is of the kind',
     on: 'value',
-  },
-  {
-    id: 'mustMatch',
-    about: 'a check: a regex the whole value must also match',
-    label: 'and the whole value must match',
-    kind: 'text',
-    key: 'mustMatch',
-    on: 'value',
+    menu: 'a member: a part of the value, by name',
   },
   {
     id: 'tags',
@@ -69,12 +64,26 @@ export const VALUE_PARTS: ValuePart[] = [
     on: 'value',
   },
   {
-    id: 'example',
-    about: 'values it must recognise (with no generator, it makes one up from these)',
-    label: 'an example',
-    kind: 'list',
-    key: 'examples',
+    id: 'reads',
+    about:
+      'writings it reads: { writing: what it becomes }, each checked when the type is loaded or saved (with no generator, it makes one up from these)',
+    label: 'it reads',
+    kind: 'map-text',
+    key: 'reads',
+    after: 'as',
     on: 'value',
+    menu: 'an example it reads, and what it becomes',
+  },
+  {
+    id: 'refuses',
+    about:
+      'writings it refuses: { writing: the type that says no, it or one it is a variant of }, each checked when the type is loaded or saved',
+    label: 'it refuses',
+    kind: 'map-text',
+    key: 'refuses',
+    after: 'at',
+    on: 'value',
+    menu: 'an example it refuses, and the type that says no',
   },
   {
     id: 'currency',
@@ -141,9 +150,12 @@ export const VALUE_PARTS: ValuePart[] = [
 
 /** A value type's parts written only in code, each by its key with its name in words. */
 export const VALUE_CODE_PARTS: Readonly<Record<string, string>> = {
-  check: 'its check',
   read: 'reading',
+  takes: 'reading what is no text',
+  narrows: 'what a variant leaves out',
   write: 'writing',
+  compared: 'what two are told the same by',
+  adds: 'adding to it',
   diff: 'comparing',
   distance: 'distance',
   tolerance: 'tolerance',
@@ -152,5 +164,5 @@ export const VALUE_CODE_PARTS: Readonly<Record<string, string>> = {
   unit: 'bare-number unit',
   units: 'units',
   generate: 'making one up',
-  parts: 'its parts',
+  members: 'its members',
 };

@@ -34,7 +34,7 @@ const FILES = {
   grammar: 'src/backbone/definitions.ts',
   catalog: 'src/element-types/catalog.ts',
   packs: 'src/element-types/packs.ts',
-  valueTypes: 'src/lexicon/valuetypes.ts',
+  valueTypes: 'src/lexicon/types/index.ts',
 };
 
 const lower = (s: string) => s.toLowerCase();
@@ -48,14 +48,12 @@ function typeText(key: string): { about?: string; example?: string } {
 
 /** A word's explanation: its own, or its element type's, or its value type's. */
 function explain(w: WordDef): { about: string; example: string } {
-  if (w.about || w.example || !['type', 'valuetype'].includes(w.kind))
-    return { about: w.about ?? '', example: w.example ?? '' };
-  if (w.kind === 'type') {
-    const t = typeText(w.key);
-    return { about: t.about ?? '', example: t.example ?? '' };
-  }
-  const v = valueTypeDef(w.key, []);
-  return { about: v?.about ?? '', example: v?.examples?.[0] ?? '' };
+  const v = w.kind === 'valuetype' ? valueTypeDef(w.key, []) : undefined;
+  const t =
+    w.kind === 'type' && !w.about && !w.example
+      ? typeText(w.key)
+      : { about: v?.about, example: Object.keys(v?.reads ?? {})[0] };
+  return { about: w.about ?? t.about ?? '', example: w.example ?? t.example ?? '' };
 }
 
 /** Where a shipped word is written: its element type or value type when it is one. */

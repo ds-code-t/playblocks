@@ -45,13 +45,6 @@ export const COLOR_NAMES: ReadonlyMap<string, Rgba> = (() => {
   return m;
 })();
 
-/** The pattern of a colour in text: hex, rgb(), hsl() or a CSS colour name (longest names first). */
-export const COLOR_PATTERN = String.raw`#(?:[0-9a-fA-F]{8}|[0-9a-fA-F]{6}|[0-9a-fA-F]{3,4})\b|(?:rgb|hsl)a?\([^)]*\)|\b(?:${[
-  ...COLOR_NAMES.keys(),
-]
-  .sort((a, b) => b.length - a.length)
-  .join('|')})\b`;
-
 function hexRgba(h: string): Rgba | undefined {
   const s = h.replace(/^#/, '');
   if (!/^(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(s)) return undefined;

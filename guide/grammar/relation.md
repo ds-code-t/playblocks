@@ -15,8 +15,8 @@ Says that one thing holds another, or belongs to it.
 
 Compares two values by which comes first or which is the bigger.
 
-- `after`: Later in the order of what it compares: on the page for things, in the list for values. `ensure the "Bo" Row is after the "Ada" Row`
-- `before`: Earlier in the order of what it compares: on the page for things, in the list for values. `ensure the "Ada" Row is before the "Bo" Row`
+- `after`: Later: on the page for things, by the calendar or the clock for dates and times of day. `ensure "{{shipped}}" date is after "2026-12-01"`
+- `before`: Earlier: on the page for things, by the calendar or the clock for dates and times of day. `ensure the "Ada" Row is before the "Bo" Row`
 - `between`: Between two things or two values. `ensure the "Total" Text is between 10 and 20`
 
 ## place

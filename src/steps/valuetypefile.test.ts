@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, test } from 'node:test';
 import { main } from '../cli/index.ts';
-import { compareTyped, removeValueType, useLocale } from '../lexicon/index.ts';
+import { compare, removeValueType, useLocale } from '../lexicon/index.ts';
 
 // What a value type says as data is written in its file and as blocks: its tolerance, precision,
 // what "about" allows, its unit and units, and, for a money sign's spelling, the currency the sign
@@ -26,15 +26,15 @@ test('a spelling of money is a variant read by money, compared with its own tole
     'money',
     '--tolerance',
     '0.01',
-    '--examples',
-    'EUR 40',
+    '--reads',
+    '{"EUR 40":"€40.00"}',
   );
   assert.ok(r.ok, JSON.stringify(r));
   const yaml = readFileSync(join(dir, 'valuetypes.selectors.yaml'), 'utf8');
   assert.match(yaml, /tolerance: 0\.01/);
-  assert.equal(compareTyped('equals', 'EUR 40.0040', '40 EUR', 'eur-amount'), true);
-  assert.equal(compareTyped('equals', 'EUR 40.5', '40 EUR', 'eur-amount'), false);
-  assert.equal(compareTyped('greater than', 'EUR 41', '40 EUR', 'eur-amount'), true);
+  assert.equal(compare('equals', 'EUR 40.0040', '40 EUR', { as: 'eur-amount' }), true);
+  assert.equal(compare('equals', 'EUR 40.5', '40 EUR', { as: 'eur-amount' }), false);
+  assert.equal(compare('greater than', 'EUR 41', '40 EUR', { as: 'eur-amount' }), true);
   const listed = ((await run('valuetypes.list')).items as Record<string, unknown>[]).find(
     (t) => t.name === 'eur-amount',
   )!;
@@ -48,10 +48,10 @@ test('a spelling of money is a variant read by money, compared with its own tole
 
 test('a project says what a money sign stands for: a variant of the sign with its currency', async () => {
   // $ stands for itself unless the locale says otherwise (the us locale: USD).
-  assert.throws(() => compareTyped('equals', '$10', '10 USD', 'money'), /the locale says/);
+  assert.throws(() => compare('equals', '$10', '10 USD', { as: 'money' }), /the locale says/);
   useLocale(() => ({ currencySigns: { $: 'USD' } }));
   try {
-    assert.equal(compareTyped('equals', '$10', '10 USD', 'money'), true);
+    assert.equal(compare('equals', '$10', '10 USD', { as: 'money' }), true);
   } finally {
     useLocale(() => ({}));
   }
@@ -66,8 +66,8 @@ test('a project says what a money sign stands for: a variant of the sign with it
   );
   assert.ok(r.ok, JSON.stringify(r));
   assert.match(readFileSync(join(dir, 'valuetypes.selectors.yaml'), 'utf8'), /currency: CAD/);
-  assert.equal(compareTyped('equals', '$10', '10 CAD', 'money'), true);
-  assert.equal(compareTyped('equals', '$10', '10 USD', 'money'), false);
+  assert.equal(compare('equals', '$10', '10 CAD', { as: 'money' }), true);
+  assert.equal(compare('equals', '$10', '10 USD', { as: 'money' }), false);
 });
 
 test('a value type spelt like a word of another kind is refused: one name, one meaning', async () => {

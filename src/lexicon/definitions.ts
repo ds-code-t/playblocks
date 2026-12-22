@@ -55,10 +55,12 @@ export type Modifier = ((
   base: (have: string, want: string) => boolean,
 ) => boolean) & {
   sees?: Sees;
+  /** The value type it reads both sides as (`numerically`: a number). */
+  as?: string;
 };
 
 /** The comparison where a comparison names none and no setting chooses another. */
-export const DEFAULT_MODIFIER = 'numerically';
+export const DEFAULT_MODIFIER = 'tidily';
 
 /** A coupling word's own meaning over values. */
 type Coupling = (have: unknown, want: unknown) => boolean;
@@ -264,18 +266,20 @@ function ship<K extends Kind>(kind: K, word: string, def: Kinds[K]): void {
 // ---------- the shipped defaults ----------
 
 /** A shipped adverb: how it sees text says everything; what is left is the plain test. */
-const seeing = (sees: Sees): Modifier =>
+const seeing = (sees: Sees, as?: string): Modifier =>
   Object.assign(
     (h: string, w: string, _word: string, base: (a: string, b: string) => boolean) => base(h, w),
-    { sees },
+    { sees, ...(as ? { as } : {}) },
   );
 /** Loosely: case is not counted. */
 ship('modifier', 'loosely', seeing({ case: 'any' }));
 /** Precisely and literally: the text as it comes, spacing not tidied. */
 ship('modifier', 'precisely', seeing({ spacing: 'raw' }));
 ship('modifier', 'literally', seeing({ spacing: 'raw' }));
-/** The default: whitespace tidied, case counted. */
-ship('modifier', 'numerically', seeing({}));
+/** Tidily, the default: whitespace tidied, case counted. */
+ship('modifier', 'tidily', seeing({}));
+/** Numerically: both sides are read as numbers. */
+ship('modifier', 'numerically', seeing({}, 'number'));
 /** Alphanumerically: only the letters and digits count, in any case. */
 ship('modifier', 'alphanumerically', seeing({ only: 'letters' }));
 /**

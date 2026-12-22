@@ -31,6 +31,18 @@ test('a value read through a type is typed, saved, logged and compared as the ty
     await ok('save "{{c}}" hex as "h"');
     assert.equal(data.get('h'), '#ff0000');
     assert.equal(await ok('return "7" number'), 7);
+    await page.locator('#n').fill('');
+    await ok('enter "Order ABC" lowercase into the "Note" Textbox');
+    assert.equal(await note(), 'order abc');
+    await ok('set the "Note" Textbox to "0.5 minutes" duration');
+    assert.equal(await note(), '30000');
+    // A value that is not one stops the step before it touches the page.
+    await assert.rejects(ok('set the "Note" Textbox to "ten" number'), /"ten" cannot be read as number/);
+    await assert.rejects(
+      ok('enter "85003 Phoenix" zip-code into the "Note" Textbox'),
+      /cannot be read as zip-code/,
+    );
+    assert.equal(await note(), '30000');
     // Masked: the page gets the value, and from then on nothing PlayBlocks says shows it.
     await ok('set the "Note" Textbox to "typ3d-in" mask');
     assert.equal(await note(), 'typ3d-in');
@@ -48,6 +60,22 @@ test('a value read through a type is typed, saved, logged and compared as the ty
     await ok('set the "Note" Textbox to "{{kept}}"');
     assert.equal(await note(), 'typ3d-read');
     assert.equal(maskText('typ3d-read'), '******');
+    // In a check a masked value is its secret, written there, filled or stored; a raw one is its text.
+    await ok('ensure the "Other" Textbox is {{kept}}');
+    await ok('ensure {{kept}} is "typ3d-read"');
+    await ok('ensure every Textbox is "{{kept}}" mask');
+    data.set('t', 'typ3d-r');
+    await ok('ensure every Textbox starts with "{{t}}" mask');
+    await assert.rejects(ok('ensure the "Other" Textbox is "{{t}}" mask'), /typ3d|\*{6}|is/);
+    await ok('save "12" raw as "twelve"');
+    await ok('ensure {{twelve}} number is 12');
+    await ok('ensure {{twelve}} is a number');
+    // What a secret reads as is a secret too.
+    data.set('mixed', 'TyP3d-Mixed');
+    await ok('save "{{mixed}}" mask as "sealed"');
+    await ok('set the "Note" Textbox to "{{sealed}}" lowercase');
+    assert.equal(await note(), 'typ3d-mixed');
+    assert.equal(maskText('typ3d-mixed'), '******');
     // Nothing found: there is nothing to mask, and it is flagged as any unfilled value is.
     clearLooseFlags();
     await ok('set the "Note" Textbox to "{{nobody}}" mask');

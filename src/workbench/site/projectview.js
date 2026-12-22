@@ -1,6 +1,6 @@
 /* The Project view, an editor for everything: one zoomable map of the whole project. Three lanes: the
    profiles and what each puts in force, the project's folders and files as one nested tree, and the
-   value types with their patterns, checks, generators and parts. A side panel shows and edits what is
+   value types with the ways they are written, what they read and refuse, their generators and members. A side panel shows and edits what is
    picked. Zoom with the buttons, Ctrl and the wheel, or + and -; drag the background to move about.
    Zoomed out, the cards keep their titles only. Every change goes through the registry's operations, so
    the CLI and the agents can do the same. */
@@ -160,14 +160,14 @@
     const card = (t, depth) => {
       const sub = kids(t.name).map((k) => card(k, depth + 1));
       const shownKids = sub.filter((x) => x !== nothing);
-      if (!hit(t.name, t.about, t.pattern, t.from) && !shownKids.length) return nothing;
+      if (!hit(t.name, t.about, ...t.writings, t.from) && !shownKids.length) return nothing;
       const on = view.pick?.what === 'type' && view.pick.name === t.name;
       return html`<li><button type="button" class="pv-card ${on ? 'on' : ''}" data-type=${t.name} @click=${() => pickType(t)}>
           <span class="pv-title"><b>${t.name}</b>${t.from !== 'PlayBlocks' ? html`<span class="pv-badge own">project</span>` : nothing}
-            ${t.check ? html`<span class="pv-badge">check</span>` : nothing}${t.generates ? html`<span class="pv-badge">makes up</span>` : nothing}</span>
-          <code class="pv-detail">/${t.pattern.length > 70 ? `${t.pattern.slice(0, 70)}…` : t.pattern}/${t.flags ?? ''}</code>
+            ${t.generates ? html`<span class="pv-badge">makes up</span>` : nothing}</span>
+          ${t.writings.map((w) => html`<code class="pv-detail">${w.length > 70 ? `${w.slice(0, 70)}…` : w}</code>`)}
           ${t.about ? html`<span class="pv-detail muted">${t.about}</span>` : nothing}
-          ${t.examples?.length ? html`<span class="pv-detail">${t.examples.map((e) => html`<span class="pv-ex">${e}</span>`)}</span>` : nothing}
+          ${Object.keys(t.reads).length ? html`<span class="pv-detail">${Object.keys(t.reads).map((e) => html`<span class="pv-ex">${e}</span>`)}</span>` : nothing}
         </button>${shownKids.length ? html`<ul class="pv-variants">${shownKids}</ul>` : nothing}</li>`;
     };
     return html`<ul class="pv-tree">${roots.map((t) => card(t, 0))}</ul>`;
@@ -218,14 +218,14 @@
           what: 'type',
           name: t.name,
           t,
-          sample: (t.examples ?? [])[0] ?? '',
+          sample: Object.keys(t.reads)[0] ?? '',
           tried: undefined,
           made: undefined,
         }
       : {
           what: 'type',
           name: '',
-          t: { name: '', pattern: '', from: 'new', examples: [] },
+          t: { name: '', writings: [], from: 'new', reads: {}, refuses: {} },
           sample: '',
           editing: true,
         };
@@ -255,19 +255,34 @@
     paint();
   }
 
+  const linesOf = (text) =>
+    String(text ?? '')
+      .split('\n')
+      .map((x) => x.trim())
+      .filter(Boolean);
+  /** Examples, one per line: what is written, an arrow, and what it becomes or the type that refuses it. */
+  const ARROW = ' → ';
+  const pairsOf = (text) =>
+    Object.fromEntries(
+      linesOf(text).map((l) => {
+        const at = l.lastIndexOf(ARROW.trim());
+        return at < 0 ? [l, l] : [l.slice(0, at).trim(), l.slice(at + 1).trim()];
+      }),
+    );
+  const pairsText = (map) =>
+    Object.entries(map)
+      .map(([k, v]) => `${k}${ARROW}${v}`)
+      .join('\n');
+
   async function saveType(form) {
     const fd = new FormData(form);
     const input = {
       name: String(fd.get('name') ?? '').trim(),
-      pattern: String(fd.get('pattern') ?? ''),
-      ...(fd.get('flags') ? { flags: String(fd.get('flags')) } : {}),
-      ...(fd.get('mustMatch') ? { mustMatch: String(fd.get('mustMatch')) } : {}),
+      writings: linesOf(fd.get('writings')),
       ...(fd.get('of') ? { of: String(fd.get('of')) } : {}),
       ...(fd.get('about') ? { about: String(fd.get('about')) } : {}),
-      examples: String(fd.get('examples') ?? '')
-        .split('\n')
-        .map((x) => x.trim())
-        .filter(Boolean),
+      reads: pairsOf(fd.get('reads')),
+      refuses: pairsOf(fd.get('refuses')),
     };
     try {
       await call('valuetypes.save', input);
@@ -368,12 +383,11 @@
       saveType(e.target);
     }}>
       <label>Name <input name="name" .value=${t.name} ?readonly=${!!t.name && !p.editing} required pattern="[a-z][a-z0-9]*(-[a-z0-9]+)*" placeholder="order-id"></label>
-      <label>Pattern (a regex that finds it) <input name="pattern" .value=${t.pattern} required class="mono" placeholder="ORD-\\d{4}"></label>
-      <label>Flags <input name="flags" .value=${t.flags ?? ''} class="mono" placeholder="i"></label>
-      <label>Check (a regex the whole value must also match) <input name="mustMatch" .value=${t.mustMatch ?? ''} class="mono"></label>
+      <label>Written as (one regex per line, of the whole value; a named group is a member) <textarea name="writings" rows="2" .value=${t.writings.join('\n')} class="mono" placeholder="ORD-\\d{4}"></textarea></label>
       <label>A variant of <select name="of"><option value="">(none)</option>${parents.map((n) => html`<option ?selected=${t.of === n}>${n}</option>`)}</select></label>
       <label>About <input name="about" .value=${t.about ?? ''}></label>
-      <label>Examples (one per line; each must be recognised) <textarea name="examples" rows="3" .value=${(t.examples ?? []).join('\n')}></textarea></label>
+      <label>Reads (one per line: what is written → what it becomes) <textarea name="reads" rows="3" .value=${pairsText(t.reads)} placeholder="ORD-1234 → ORD-1234"></textarea></label>
+      <label>Refuses (one per line: what is written → the type that says no) <textarea name="refuses" rows="2" .value=${pairsText(t.refuses)}></textarea></label>
       <p class="pv-actions"><button type="submit">Save</button>${t.name && own && !p.editing ? html`<button type="button" class="danger" @click=${() => removeType(t.name)}>Remove</button>` : nothing}
         ${p.editing && t.name ? html`<button type="button" @click=${() => pickType(view.types.find((x) => x.name === t.name))}>Cancel</button>` : nothing}</p>
     </form>`;
@@ -381,12 +395,15 @@
     const r = p.tried;
     return html`<h3>${t.name}${t.of ? html` <span class="muted">a variant of ${t.of}</span>` : nothing}</h3>
       <p class="muted">${t.about ?? ''} Defined in ${t.from}.</p>${err}
-      <h4>Pattern</h4>${
-        t.pattern.length > 160
-          ? html`<details class="pv-long"><summary><code>/${t.pattern.slice(0, 120)}…/</code> show it all</summary><code class="pv-pattern">/${t.pattern}/${t.flags ?? ''}</code></details>`
-          : html`<code class="pv-pattern">/${t.pattern}/${t.flags ?? ''}</code>`
+      <h4>Written as</h4>${
+        t.writings.length
+          ? t.writings.map((w) =>
+              w.length > 160
+                ? html`<details class="pv-long"><summary><code>${w.slice(0, 120)}…</code> show it all</summary><code class="pv-pattern">${w}</code></details>`
+                : html`<code class="pv-pattern">${w}</code>`,
+            )
+          : html`<p class="muted">As ${t.of} is.</p>`
       }
-      <p class="muted">${t.check ? 'Its own check confirms each candidate the pattern finds; what fails is dropped.' : 'The pattern alone decides.'}${t.mustMatch ? html` Check: <code>/${t.mustMatch}/</code>` : nothing}</p>
       <h4>Try it</h4>
       <textarea class="pv-sample" rows="3" .value=${p.sample ?? ''} @input=${(e) => {
         p.sample = e.target.value;
@@ -397,15 +414,15 @@
         r?.error
           ? html`<p class="bad">${r.error}</p>`
           : r
-            ? html`<p class=${r.whole ? 'good' : 'muted'}>${r.whole ? 'The whole text is one.' : 'The whole text is not one.'}</p>
-            ${r.found.length ? html`<ul class="pv-found">${r.found.map((f) => html`<li><b>${f.value}</b>${partsTable(f.parts)}</li>`)}</ul>` : html`<p class="muted">Nothing found.</p>`}
-            ${r.dropped.length ? html`<p class="muted">Looks like one, but its check drops it: ${r.dropped.join(' · ')}</p>` : nothing}`
+            ? html`<p class=${r.whole ? 'good' : 'muted'}>${r.whole ? 'The whole text is one.' : `The whole text is not one${r.why ? ` (${r.why})` : ''}.`}</p>
+            ${r.found.length ? html`<ul class="pv-found">${r.found.map((f) => html`<li><b>${f.value}</b>${partsTable(f.members)}</li>`)}</ul>` : html`<p class="muted">Nothing found.</p>`}
+            ${r.dropped.length ? html`<p class="muted">Written like one, and none: ${r.dropped.join(' · ')}</p>` : nothing}`
             : nothing
       }
       ${
         t.generates
           ? html`<h4>Made up</h4><p class="pv-actions"><button type="button" @click=${makeUp}>Make some up</button></p>
-          ${p.made ? html`<ul class="pv-found">${p.made.map((m) => (m.error ? html`<li class="bad">${m.error}</li>` : html`<li><b>${m.value}</b>${partsTable(m.parts)}</li>`))}</ul>` : nothing}`
+          ${p.made ? html`<ul class="pv-found">${p.made.map((m) => (m.error ? html`<li class="bad">${m.error}</li>` : html`<li><b>${m.value}</b>${partsTable(m.members)}</li>`))}</ul>` : nothing}`
           : nothing
       }
       <p class="pv-actions">${
@@ -420,11 +437,11 @@
                 name: '',
                 t: {
                   name: `my-${t.name}`,
-                  pattern: t.pattern,
-                  flags: t.flags,
+                  writings: t.writings,
                   of: t.name,
                   from: 'new',
-                  examples: t.examples ?? [],
+                  reads: {},
+                  refuses: {},
                 },
                 editing: true,
               };

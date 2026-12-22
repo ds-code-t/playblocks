@@ -81,7 +81,7 @@ test('the Project view: lanes, a file, a value type tried and made up, a project
     'Ship to 200 W Washington St, Phoenix, AZ 85003 or 1 Main St, Albany, AZ 12207.',
   );
   await page.waitForFunction(() =>
-    /its check drops it: 1 Main St/.test(
+    /Written like one, and none: 1 Main St/.test(
       document.querySelector('#project-view .pv-panel')?.textContent ?? '',
     ),
   );
@@ -103,13 +103,13 @@ test('the Project view: lanes, a file, a value type tried and made up, a project
   // A project's own value type, written to its file and listed as the project's.
   await page.click('#project-view .pv-top .pv-new-top');
   await page.fill('#project-view .pv-form [name=name]', 'order-id');
-  await page.fill('#project-view .pv-form [name=pattern]', 'ORD-\\d{4}');
-  await page.fill('#project-view .pv-form [name=examples]', 'ORD-1234');
+  await page.fill('#project-view .pv-form [name=writings]', 'ORD-\\d{4}');
+  await page.fill('#project-view .pv-form [name=reads]', 'ORD-1234 → ORD-1234');
   await page.click('#project-view .pv-form button[type=submit]');
   await page.waitForSelector('#project-view [data-type="order-id"] .pv-badge.own');
   assert.match(
     readFileSync(join(dir, 'valuetypes.selectors.yaml'), 'utf8'),
-    /order-id:\s*\n\s*pattern: ORD-\\d\{4\}/,
+    /order-id:\s*\n\s*writings:\s*\n\s*- ORD-\\d\{4\}[\s\S]*reads:\s*\n\s*ORD-1234: ORD-1234/,
   );
   // A test opens in the blocks (back to the whole map first).
   await page.click('#project-view .pv-zoom button[title=Fit]');

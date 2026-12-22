@@ -3,9 +3,9 @@ import { describe, test } from 'node:test';
 import { bindLine, readCheck, readQuery, stepEngine } from '../steps/index.ts';
 import {
   convert,
-  durationOf,
   holdsKind,
-  isOfValueType,
+  isOf,
+  plainOf,
   defineDefinition,
   resetDefinitions,
   type Adapter,
@@ -442,14 +442,14 @@ describe('quantifiers: the worked table', () => {
     assert.equal(await holds('the 3rd Cell is checked'), true);
     assert.equal(await holds('the 1st Cell is "42"'), true);
     // the rules themselves
-    assert.equal(isOfValueType('1,234.5', 'number'), true);
-    assert.equal(isOfValueType('1,23', 'number'), false);
-    assert.equal(isOfValueType('2026-02-30', 'date'), false, 'not a day that exists');
-    assert.equal(isOfValueType('12/10/2026', 'date'), true);
-    assert.equal(isOfValueType('#ff0000', 'color'), true);
-    assert.equal(isOfValueType('5 seconds', 'duration'), true);
+    assert.equal(isOf('1,234.5', 'number'), true);
+    assert.equal(isOf('1,23', 'number'), true, 'a decimal comma');
+    assert.equal(isOf('2026-02-30', 'date'), false, 'not a day that exists');
+    assert.equal(isOf('12/10/2026', 'date'), true);
+    assert.equal(isOf('#ff0000', 'color'), true);
+    assert.equal(isOf('5 seconds', 'duration'), true);
     assert.equal(holdsKind('contains', 'wait 5 seconds then retry', 'duration'), true);
-    assert.throws(() => isOfValueType('x', 'label'), /cannot be asked/);
+    assert.throws(() => isOf('x', 'label'), /cannot be asked/);
   });
   test('a unit after a number: the units of a duration are its variants', async () => {
     const page = tree({
@@ -502,7 +502,7 @@ describe('quantifiers: the worked table', () => {
     );
     assert.equal(convert(2, 'hours'), 7_200_000);
     assert.equal(convert('250', 'milliseconds'), 250);
-    assert.equal(durationOf('1.5 h'), 5_400_000);
+    assert.equal(plainOf('1.5 h', 'duration'), 5_400_000);
   });
   test('the strict form: every Cell is not checked (at least one, none checked)', async () => {
     assert.equal((await check(empty, 'every Row is not checked')).pass, false);

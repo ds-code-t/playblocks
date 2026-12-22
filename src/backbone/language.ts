@@ -166,7 +166,7 @@ export interface WordDef {
    * what stands on its left; a value type, the thing it is read from; an adverb, the word it stands
    * before, by that word's own tags. A word that needs none fits everywhere. Where the need goes
    * by what the word holds on its right, it says so for each: `between` two things needs `placed`,
-   * between two values `orderable`.
+   * between two values `orderable` or `dated` (a list: any one of them).
    */
   needs?: string | Needs;
   /**
@@ -185,8 +185,11 @@ export interface WordDef {
 /** A need that goes by what the word holds: the tag when it holds a thing, the tag when it holds a value. */
 export interface Needs {
   thing?: string;
-  value?: string;
+  value?: string | string[];
 }
+/** Every tag a word's need names, whatever it holds. */
+export const needTags = (needs: string | Needs | undefined): string[] =>
+  typeof needs === 'string' ? [needs] : Object.values(needs ?? {}).flat();
 
 /**
  * A tag of the tag library: what the words, element types and value types carrying it have in

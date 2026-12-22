@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { registerCategory, typeNames, unregisterCategory } from '../element-types/index.ts';
-import { shippedValueTypeTags } from '../lexicon/index.ts';
+import { shippedValueTypes } from '../lexicon/index.ts';
 import { DEFINITIONS, engineFor, read } from './index.ts';
 
 test('every catalog type is a word of the backbone, under each of its names, one and many, with its tags', () => {
@@ -26,13 +26,13 @@ test('every catalog type is a word of the backbone, under each of its names, one
   }
 });
 
-test('every value type of the lexicon that carries tags is a word of the backbone carrying them', () => {
+test('every value type of the lexicon is a word of the backbone, of the same type and with its tags', () => {
   const words = new Map(DEFINITIONS.words.filter((w) => w.kind === 'valuetype').map((w) => [w.key, w]));
-  for (const [name, tags] of Object.entries(shippedValueTypeTags())) {
-    const chain: string[] = [];
-    for (let w = words.get(name); w; w = w.variantOf ? words.get(w.variantOf) : undefined)
-      chain.push(...(w.tags ?? []));
-    for (const t of tags) assert.ok(chain.includes(t), `${name} carries ${t}`);
+  for (const { name, of, tags } of shippedValueTypes()) {
+    const w = words.get(name);
+    assert.ok(w, `${name} is a word`);
+    assert.equal(w.variantOf, of, name);
+    assert.deepEqual(w.tags ?? [], tags, name);
   }
 });
 

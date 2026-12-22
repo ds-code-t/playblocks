@@ -5,16 +5,7 @@
 // it themselves.
 import { getTestScope } from '../data/index.ts';
 import { convert } from '../lexicon/index.ts';
-import {
-  addSecret,
-  convertDataType,
-  forUse,
-  hasReference,
-  isDataValueType,
-  isKey,
-  isReference,
-  maskWritten,
-} from '../template/index.ts';
+import { addSecret, forUse, hasReference, isKey, isReference, maskWritten } from '../template/index.ts';
 import type { StepAction } from './grammar.ts';
 
 /** The types a slot is written with, by its text in the plan. */
@@ -23,13 +14,7 @@ const typesOf = (a: StepAction, written: string | undefined): string[] =>
 
 /** What a slot of a phrase gave, read through the types it is written with; `written` is its text in the plan. */
 export function valueReadAs(a: StepAction, written: string | undefined, got: unknown): unknown {
-  let v = got;
-  for (const type of typesOf(a, written)) {
-    if (!isDataValueType(type)) v = convert(v, type);
-    // Nothing was found: there is nothing to mask or to keep raw.
-    else if (v !== null && v !== undefined) v = convertDataType(v, type);
-  }
-  return v;
+  return typesOf(a, written).reduce(convert, got);
 }
 
 /** The same for a slot whose text leaves PlayBlocks: tagged literals come off, so a masked value is its secret. */

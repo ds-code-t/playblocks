@@ -45,7 +45,7 @@ const refusal = (line: string) => {
 test('every tag a word needs or carries is in the tag library, with words saying what it means', () => {
   const defs = stepDefinitions();
   for (const w of defs.words) {
-    for (const t of typeof w.needs === 'string' ? [w.needs] : Object.values(w.needs ?? {}))
+    for (const t of typeof w.needs === 'string' ? [w.needs] : Object.values(w.needs ?? {}).flat())
       assert.ok(defs.tags?.[t]?.about, `${w.key} needs ${t}`);
     for (const t of w.tags ?? []) assert.ok(defs.tags?.[t]?.about, `${w.key} carries ${t}`);
   }
@@ -174,7 +174,22 @@ test('a comparing word asks its need of a value; a thing stands for the value re
     stop?.message ?? '',
     /^"greater than" needs the tag orderable, which the value "Bob" does not carry; alphabetically gives it one/,
   );
+  // The value on the right is asked the same: these could never hold.
+  assert.match(
+    refusal('click the Link after "Billing"')?.message ?? '',
+    /"after" needs the tag dated, which the value "Billing" does not carry; an element is named with its type \(after the "Billing" Element\)/,
+  );
+  assert.match(
+    refusal('ensure the "Total" Text is at least "x"')?.message ?? '',
+    /which the value "x" does not carry/,
+  );
+  // `between` has no place for an adverb, so none is offered.
+  assert.doesNotMatch(
+    refusal('ensure the "Total" Text is between "a" and "b"')?.message ?? 'alphabetically',
+    /alphabetically/,
+  );
   for (const line of [
+    'click the Row after "2026-01-01"',
     'ensure "Bob" is alphabetically greater than "Al"',
     'ensure "12" is greater than "3"',
     'ensure "$40" is greater than "$30"',
@@ -257,10 +272,10 @@ test('Element is judged like any type: the reader, the thing and the phrase give
 });
 
 test("a value type's variant keeps the tags of the type it is a variant of; the root's own are not handed down", () => {
-  defineValueType({ name: 'ticket-ref', pattern: 'T-\\d+', tags: ['sized'], from: 'a test' });
+  defineValueType({ name: 'ticket-ref', writings: ['T-\\d+'], tags: ['sized'], from: 'a test' });
   defineValueType({
     name: 'loose-ticket-ref',
-    pattern: 't-?\\d+',
+    writings: ['t-?\\d+'],
     of: 'ticket-ref',
     tags: ['orderable'],
     from: 'a test',

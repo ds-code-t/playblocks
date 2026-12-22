@@ -4,7 +4,7 @@
 // It fails softly where the mode word's meaning says so.
 import { finishedSteps } from '../data/index.ts';
 import { type Description, categoryWord, seeksUnseen } from '../element-types/index.ts';
-import { compareStated, textMatches } from '../lexicon/index.ts';
+import { compare as compareValues, isNotComparable, textMatches } from '../lexicon/index.ts';
 import { PbError } from '../registry/index.ts';
 import { forUse } from '../template/index.ts';
 import { statusIs, stepStatus } from './background.ts';
@@ -21,7 +21,12 @@ const GAP = 100;
 /** A failure a check gives: an assertion, or time running out on one. */
 function asserted(e: unknown): boolean {
   const code = (e as PbError).code;
-  return code === 'E_ASSERT' || code === 'E_TIMEOUT' || !!(e as { matcherResult?: unknown }).matcherResult;
+  return (
+    code === 'E_ASSERT' ||
+    code === 'E_TIMEOUT' ||
+    isNotComparable(e) ||
+    !!(e as { matcherResult?: unknown }).matcherResult
+  );
 }
 
 /** A check: it holds, or it fails (softly where its word says so: `false` is then its value). */
@@ -36,11 +41,18 @@ async function check(a: StepAction, k: DoKit): Promise<unknown> {
 }
 defineDoer('ensure', check);
 
-/** Look until a test holds or the time runs out; true when it held. */
+/**
+ * Look until a test holds or the time runs out; true when it held. What shows may not be a value of
+ * the type yet (a total still loading): that is looked at again too, and is the failure at the end.
+ */
 export async function lookUntil(k: DoKit, test: () => Promise<boolean>): Promise<boolean> {
   const end = Date.now() + k.timeout;
   for (;;) {
-    if (await test()) return true;
+    const held = await test().catch((e) => {
+      if (isNotComparable(e) && Date.now() < end) return false;
+      throw e;
+    });
+    if (held) return true;
     if (Date.now() >= end) return false;
     await sleep(Math.min(GAP, Math.max(0, end - Date.now())));
   }
@@ -91,7 +103,7 @@ async function claim(a: StepAction, k: DoKit): Promise<void> {
       const ok = await lookUntil(k, async () => {
         const w = await s.where();
         have = a.expect === 'title' ? w.title : w.url;
-        return compareStated(a.op ?? 'is', have, v ?? '', { adverb: a.compare }) !== not;
+        return compareValues(a.op ?? 'is', have, written(a, 'value', v ?? ''), { adverb: a.compare }) !== not;
       });
       if (!ok) throw new PbError('E_ASSERT', `the ${a.expect} is "${have}"`);
       return;
@@ -103,7 +115,7 @@ async function claim(a: StepAction, k: DoKit): Promise<void> {
       let have = '';
       const ok = await lookUntil(k, async () => {
         have = read() ?? '';
-        return compareStated(a.op === 'contains' ? 'contains' : 'is', have, v ?? '') !== not;
+        return compareValues(a.op === 'contains' ? 'contains' : 'is', have, v ?? '') !== not;
       });
       if (!ok) throw new PbError('E_ASSERT', `the last dialog said "${have}"`);
       return;
@@ -179,22 +191,21 @@ async function chain(a: StepAction, k: DoKit): Promise<void> {
   );
 }
 
+/** A side of a comparison as the step writes it: a number written without quotes is a number, not its text. */
+const written = (a: StepAction, side: 'subject' | 'value', v: unknown): unknown =>
+  a.numbers?.includes(side) && typeof v === 'string' ? Number(v) : v;
+
 /** Two values compared (`"{{total}}" is greater than 5`), or one with a list of them. */
 function compare(a: StepAction, k: DoKit): void {
   const left = forUse(k.value(a.subject ?? ''));
   const right = forUse(k.value(a.value ?? ''));
-  // The order and length words say for themselves what they compare.
-  const numeric =
-    (a.numbers?.includes('value') ?? false) || (typeof left === 'number' && typeof right === 'number');
-  if (numeric && (Number.isNaN(Number(left)) || Number.isNaN(Number(right))))
-    throw new PbError(
-      'E_INPUT',
-      `cannot compare as numbers: ${JSON.stringify(left)} and ${JSON.stringify(right)}`,
-    );
   // A list of values (5 is greater than (6, 5, or 4)): each compared, joined by and or or.
   const rights = a.valueList ? a.valueList.values.map((x) => forUse(k.value(x))) : [right];
   const each = rights.map((r) =>
-    compareStated(a.op ?? 'is', left, r, { adverb: a.compare, numeric, margin: a.margin }),
+    compareValues(a.op ?? 'is', written(a, 'subject', left), written(a, 'value', r), {
+      adverb: a.compare,
+      margin: a.margin,
+    }),
   );
   const ok = a.valueList?.by === 'or' ? each.some(Boolean) : each.every(Boolean);
   if (ok !== !!a.not) return;
@@ -216,7 +227,7 @@ async function holdsOn(seen: Seen, a: StepAction, v: string | undefined, type?: 
     case 'exists':
       return true;
     case 'contains':
-      return compareStated(
+      return compareValues(
         'contains',
         seen.held?.trim() ?? seen.text,
         (seen.held !== undefined ? v?.trim() : v) ?? '',
@@ -225,19 +236,21 @@ async function holdsOn(seen: Seen, a: StepAction, v: string | undefined, type?: 
         },
       );
     case 'text':
-      return compareStated(
+      return compareValues(
         a.op ?? 'is',
         seen.held?.trim() ?? seen.text,
-        (seen.held !== undefined ? v?.trim() : v) ?? '',
+        written(a, 'value', (seen.held !== undefined ? v?.trim() : v) ?? ''),
         {
           adverb,
         },
       );
     case 'value':
-      return compareStated('is', seen.value ?? '', v ?? '', { adverb });
+      return compareValues('is', seen.value ?? '', written(a, 'value', v ?? ''), { adverb });
     // is "x": a field's value, a dropdown's chosen options, else its text.
     case 'shows':
-      return compareStated('is', (seen.held ?? seen.text).trim(), (v ?? '').trim(), { adverb });
+      return compareValues('is', (seen.held ?? seen.text).trim(), written(a, 'value', (v ?? '').trim()), {
+        adverb,
+      });
     case 'attribute': {
       // The markup's attribute: a starting value, not what a person sees now.
       const have = await seen.attribute(a.attr ?? '');

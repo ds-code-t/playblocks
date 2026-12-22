@@ -186,20 +186,23 @@ test('a value type opens as blocks: a built-in one read only with its code parts
   await page.waitForFunction(() => (window as any).pbDefEditor.state()?.valueType === 'date');
   const st = await page.evaluate(() => (window as any).pbDefEditor.state());
   assert.equal(st.readOnly, true);
-  assert.ok(st.parts.includes('pattern'), JSON.stringify(st));
-  assert.match(st.root, /in code \(PlayBlocks\): its check/);
+  for (const p of ['writing', 'member', 'reads', 'refuses'])
+    assert.ok(st.parts.includes(p), `${p}: ${JSON.stringify(st)}`);
+  assert.match(st.root, /in code \(PlayBlocks\): reading/);
   assert.match((await page.textContent('#def-own')) ?? '', /Make a variant of it/);
   await page.click('#def-own');
   await page.waitForFunction(() => (window as any).pbDefEditor.state()?.valueType === '(new)');
   await page.evaluate(() => {
     const ws = (window as any).pbSelection.editors.get('definition').ws;
     const root = (window as any).pbBlocks.rootOf(ws);
-    root.setFieldValue('iso-date', 'NAME');
-    const pat = ws.getAllBlocks(false).find((b: any) => b.type === 'pv_pattern');
-    pat.setFieldValue('\\d{4}-\\d{2}-\\d{2}', 'V');
+    root.setFieldValue('due-date', 'NAME');
+    // The parent's writings are there to change: one is kept, written its own way.
+    const [first, ...rest] = ws.getAllBlocks(false).filter((b: any) => b.type === 'pv_writing');
+    first.setFieldValue('\\d{4}-\\d{2}-\\d{2}', 'V');
+    for (const b of rest) b.dispose(true);
   });
   await page.click('#def-save');
   await saved(page);
   const yaml = readFileSync(join(dir, 'valuetypes.selectors.yaml'), 'utf8');
-  assert.match(yaml, /iso-date:\n\s+pattern: \\d\{4\}-\\d\{2\}-\\d\{2\}\n\s+of: date/);
+  assert.match(yaml, /due-date:\n\s+writings:\n\s+- \\d\{4\}-\\d\{2\}-\\d\{2\}\n\s+of: date/);
 });

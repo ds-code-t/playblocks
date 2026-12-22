@@ -71,11 +71,11 @@
   },
   "data": {
     "side": "library",
-    "deps": ["registry", "paths"]
+    "deps": ["registry", "paths", "lexicon"]
   },
   "template": {
     "side": "library",
-    "deps": ["registry", "data", "paths"]
+    "deps": ["registry", "data", "paths", "lexicon"]
   },
   "records": {
     "side": "library",
@@ -245,7 +245,16 @@
   },
   "lexicon": {
     "side": "library",
-    "deps": ["registry", "paths"]
+    "deps": ["registry", "paths"],
+    "shared": {
+      "about": "Every value read as a kind of value, and every two compared: a number, a date, a time, an amount of time, money, a colour and the rest are read from text only by their value types (`readValue`, `plainOf`, `convert`, `isOf`; `durationMs` and `dateOf` for code that wants milliseconds or a Date), found in a text by `valuesIn`, and compared by `compare`. The locale, the blanks and the project's own types apply everywhere because this is the one place they are asked.",
+      "copies": [
+        "mins?|minutes?",
+        "m: 60_000",
+        "new Date(String(",
+        "v.trim() !== '' && !Number.isNaN(Number(v))"
+      ]
+    }
   },
   "backbone": {
     "side": "library",

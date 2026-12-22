@@ -23,16 +23,15 @@ import {
   withProject,
   wordsTagged,
 } from '../backbone/index.ts';
-import { dataFile } from '../data/index.ts';
 import { activeBranch, getCategory, TYPE_PARTS, typeNames, typeTags } from '../element-types/index.ts';
 import {
   DURATION_UNITS,
   defineMeaning,
-  isWholeValue,
   resetDefinitionsFrom,
   valueTypeDef,
   valueTypeNames,
   valueTypeTags,
+  writtenAs,
 } from '../lexicon/index.ts';
 import { PbError } from '../registry/index.ts';
 import { carriedType } from '../template/index.ts';
@@ -185,21 +184,6 @@ function loadMeanings(cwd: string, blocks: ProjectDefinitions[]): void {
   for (const b of blocks) if (b.meanings) load(blockProfile(b), b, blockProfile(b));
 }
 
-/** The names of the project's pattern library (data/patterns), each a value type of a Match. */
-function patternNames(cwd: string): string[] {
-  for (const f of ['patterns.yaml', 'patterns.yml', 'patterns.json']) {
-    let v: unknown;
-    try {
-      v = dataFile(f, cwd);
-    } catch {
-      continue;
-    }
-    if (v && typeof v === 'object' && !Array.isArray(v))
-      return Object.keys(v).filter((k) => /^[a-z][\w-]*$/.test(k));
-  }
-  return [];
-}
-
 /**
  * How each comparison and relation word is written, from the grammar's own forms: a claim verb by
  * its forms (`containing`, `contains`, `contain`), a relation and an order word with `is` (`near`,
@@ -291,11 +275,6 @@ export function typesReadOf(root: string): void {
   typesOf = root;
 }
 
-/** The value types a written value is wholly a value of: the lexicon's own readings. */
-function valueTypesOf(written: string): string[] {
-  return valueTypeNames().filter((n) => !valueTypeDef(n)?.of && isWholeValue(written, n));
-}
-
 export function stepEngine(
   cwd: string = process.cwd(),
   chain: string[] = profileChain(),
@@ -318,16 +297,8 @@ export function stepEngine(
   const types: WordDef[] = projectTypes.map((t) => typeWord({ ...t, tags: undefined }));
   // What each of them carries: its definition's tags in force (a value type's, the lexicon's).
   const carried = new Map<string, string[]>(projectTypes.map((t) => [t.name, t.tags ?? []]));
-  // The pattern library's names are value types: `every caseId Match in "{{email}}"`.
-  const words = new Set(DEFINITIONS.words.map((w) => w.key));
-  for (const k of patternNames(cwd))
-    if (!words.has(k) && !own.has(k)) {
-      types.push({ key: k, kind: 'valuetype' });
-      // What a pattern finds is text, whatever it stands for: its kind is known when it is read.
-      carried.set(k, ['view']);
-    }
-  // So are the project's own value types (valuetypes.selectors.yaml) and those of the profiles in
-  // force (profiles/<name>/valuetypes.selectors.yaml): a value type is a word.
+  // The project's own value types (valuetypes.selectors.yaml) and those of the profiles in
+  // force (profiles/<name>/valuetypes.selectors.yaml) are words too.
   // Only those defined in a file (shipped value types are words already, some as forms of others).
   const spelled = new Set(
     DEFINITIONS.words.flatMap((w) => [
@@ -408,7 +379,7 @@ export function stepEngine(
       defs,
       openNames: true,
       openTags,
-      valueTypesOf,
+      valueTypesOf: writtenAs,
       meansNothing: (word) => meansNothing(word, { defs, cwd, types: typesOf === cwd }),
     };
     built.set(key, e);

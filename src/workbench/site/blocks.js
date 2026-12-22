@@ -963,6 +963,11 @@ window.pbBlocks = (() => {
           row.appendField(p.after);
           row.appendField(new B.FieldNumber(1, 0), 'V');
           break;
+        case 'map-text':
+          row.appendField(new B.FieldTextInput(''), 'K');
+          row.appendField(p.after);
+          row.appendField(new B.FieldTextInput(''), 'V');
+          break;
         case 'choice':
           row.appendField(new B.FieldDropdown(p.values.map((v) => [v, v])), 'V');
           break;
@@ -1022,7 +1027,7 @@ window.pbBlocks = (() => {
     init() {
       this.setColour(role('value-type'));
       this.setTooltip(
-        'A value type: how a value of it is found in text and checked, and what it is a variant of. How it reads, writes and compares values is code, listed here read only.',
+        'A value type: the ways it is written, its members, what it is a variant of, and what it reads and refuses. How it reads, writes and compares values is code, listed here read only.',
       );
       this.appendDummyInput('T')
         .appendField('Value type')

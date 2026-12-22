@@ -5,10 +5,10 @@ import { data, pb, resolve, test } from 'playblocks';
 
 test('get matches from text: each list is saved under its own name', async () => {
   data.set('email', 'Your cases: Case 12-34 and Case 56-78. Ref R-9.');
-  // A typed pattern (one group gives that group) and one from the pattern library (data/patterns.yaml).
+  // A typed pattern (one group gives that group) and the project's own value type (valuetypes.selectors.yaml).
   // One kind of thing per step: each list is saved by a step of its own.
   await pb('save every /R-(\\d+)/ Match in "{{email}}" as "ref"');
-  await pb('save every caseId Match in "{{email}}" as "caseId"');
+  await pb('save every case-id Match in "{{email}}" as "caseId"');
   expect(resolve('{{ref}}')).toBe('9');
   expect(resolve('{{$all(caseId)}}')).toEqual(['Case 12-34', 'Case 56-78']);
 });

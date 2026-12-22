@@ -85,7 +85,7 @@ A desktop program by name, with where it is on each system.
 | `textedit` | darwin TextEdit | `open the "textedit" App` |
 | `wordpad` | win32 write.exe | `open the "wordpad" App` |
 
-## Word tags (48)
+## Word tags (49)
 
 A word tag: what the words carrying it have in common, and whether the step menus offer them.
 
@@ -99,6 +99,7 @@ A word tag: what the words carrying it have in common, and whether the step menu
 | `context` | A context a step may name to say where it looks. | `npx playblocks grammar.tags` |
 | `control` | A state of a control: what a person has done with it, or may do. | `npx playblocks grammar.tags` |
 | `data` | Works with values: reads, keeps, tracks or drops them. | `npx playblocks grammar.tags` |
+| `dated` | Its values come one before another (a date, a time of day). | `npx playblocks grammar.tags` |
 | `dismissible` | It goes away when cancelled or closed (a dialog, a message). | `npx playblocks grammar.tags` |
 | `draggable` | It can be picked up and dropped somewhere else, the thing a drag moves (a card, a row). | `npx playblocks grammar.tags` |
 | `examples` | A project's own element type, used by the example sentences. | `npx playblocks grammar.tags` |
@@ -112,7 +113,7 @@ A word tag: what the words carrying it have in common, and whether the step menu
 | `mouse` | Moves the mouse to what it acts on, along a path a step may name. | `npx playblocks grammar.tags` |
 | `operates` | Works the thing it acts on as a person does: presses it, types into it, chooses or sets what it holds. A thing a person cannot work (an inert one) refuses it. | `npx playblocks grammar.tags` |
 | `order` | Compares two values by which comes first or which is the bigger. | `npx playblocks grammar.tags` |
-| `orderable` | Its values come in an order (a number, money, a date, a time, an amount in units). | `npx playblocks grammar.tags` |
+| `orderable` | Its values are amounts, one greater than another (a number, money, an amount in units). | `npx playblocks grammar.tags` |
 | `outcome` | Brings a thing to a state, however its type gets there. | `npx playblocks grammar.tags` |
 | `outside` | A line can name it, and it is no part of what the screen shows (an app, a browser, a file, a step). | `npx playblocks grammar.tags` |
 | `path` | Says the path the mouse takes. | `npx playblocks grammar.tags` |

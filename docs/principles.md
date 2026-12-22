@@ -30,6 +30,7 @@ The reasons behind the design that are not part of the program itself. Everythin
 - A definition's behaviour is written in one of three languages: the query language (which elements), the step language (what to do), or code; the blocks draw the first two and keep code as code.
 - A variant is accepted wherever its parent is and may only be stricter.
 - A value type can be written as a literal and converted; an element type can only be found in a context.
+- A value is text until something says what it is: nothing is typed by its looks, so two texts compare as texts. The one exception is an order word between two texts, which means nothing without a type and takes the one both are wholly written as.
 - Every comparison word follows one rule: a value type's format and tolerance apply the same way to equals, greater than and less than; exact types have a tolerance of zero.
 - A declared type is never converted silently; a conversion gives a new value and never changes the original, which is always kept exactly as it came in.
 - Keys are always explicit: nothing invents a name for a value.

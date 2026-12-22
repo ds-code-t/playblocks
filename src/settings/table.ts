@@ -874,12 +874,12 @@ export const SETTINGS = {
   },
   comparison: {
     about:
-      'The comparison a comparison makes when it names none, by its adverb: numerically (the default: white space tidied, case counted, numbers compared as numbers), loosely (case not counted), precisely or literally (no clean-up of spacing), or one a profile defines (defineDefinition). A comparison names its own with the adverb before its word: loosely contains "x".',
+      'The comparison a comparison makes when it names none, by its adverb: tidily (the default: white space tidied, case counted, two texts compared as texts), numerically (both sides read as numbers), loosely (case not counted), precisely or literally (no clean-up of spacing), or one a profile defines (defineDefinition). A comparison names its own with the adverb before its word: loosely contains "x".',
     example: "comparison: 'loosely'",
     group: 'Masking and values',
     value: text({
       label: 'The comparison where a step names none (its adverb)',
-      default: 'numerically',
+      default: 'tidily',
       filled: true,
       says: 'a comparing adverb (loosely, precisely …)',
     }),

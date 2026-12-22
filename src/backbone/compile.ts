@@ -16,6 +16,7 @@ import {
   stemOf,
   type TemplateDef,
   type WordDef,
+  needTags,
 } from './language.ts';
 import { formByRule } from '../lexicon/index.ts';
 import type { Production } from './lr.ts';
@@ -202,7 +203,7 @@ export function compile(defs: Definitions): Compiled {
     for (const t of w.tags ?? [])
       if (!defs.tags?.[t])
         bad('definition', `"${w.key}" carries the tag "${t}", which is not in the tag library`, [w.key, t]);
-    for (const t of typeof w.needs === 'string' ? [w.needs] : Object.values(w.needs ?? {}))
+    for (const t of needTags(w.needs))
       if (!defs.tags?.[t])
         bad('definition', `"${w.key}" needs the tag "${t}", which is not in the tag library`, [w.key, t]);
     // A state's opposite, and the state a verb ends in, are states of the grammar.

@@ -10,8 +10,9 @@ Says how two values are compared.
 - `alphanumerically`: Compares only the letters and digits: spaces, punctuation and case are not counted. `ensure the "Code" Text alphanumerically equals "AB-12 c"`
 - `literally`: Takes the value as plain text: no template is filled and nothing is read as a pattern. `ensure the "Help" Text literally contains "{{name}}"`
 - `loosely`: Compares loosely: case and spacing are not counted. `ensure the "Name" Text loosely equals "ada lovelace"`
-- `numerically`: The plain comparison, and the one used when none is written: spacing tidied, case counted, numbers compared as numbers. `ensure the "Total" Text numerically equals "40.00"`
+- `numerically`: Reads both sides as numbers, so "1.0" equals "1". `ensure the "Total" Text numerically equals "40.00"`
 - `precisely`: Compares exactly as written, nothing cleaned up. `ensure the "Code" Text precisely equals "A-1"`
+- `tidily`: The plain comparison, and the one used when none is written: spacing tidied, case counted. Two texts are compared as texts, so "1.0" is not "1". `ensure the "Name" Text tidily equals "Ada Lovelace"`
 
 ## path
 

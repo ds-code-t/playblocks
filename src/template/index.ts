@@ -1,6 +1,6 @@
 // Templating: {{path}}, source prefixes, nesting, filters, defaults, and masking.
 export { checkTemplate, ops, unreadReferences } from './ops.ts';
-export { hasNoValue, hasValue, nameForQuery, truthy } from './reading.ts';
+export { hasNoValue, hasValue, truthy } from './reading.ts';
 export { rewriteOperators } from './exprpre.ts';
 export {
   dropMaskStore,
@@ -61,7 +61,6 @@ export {
 export { MASK, withoutValue } from './masking.ts';
 export { begins, halfTyped, secretTyped, typed, withoutBeginnings, withoutTyped } from './typed.ts';
 export { compileQuery, queryFunctionNames, rootNames, runQuery } from './query.ts';
-export { durationMs } from './times.ts';
 export {
   builtInReserved,
   defineBuiltIn,
@@ -75,7 +74,6 @@ export {
   asKey,
   convertDataType,
   carriedType,
-  isDataValueType,
   isKey,
   KeyName,
 } from './valuetypes.ts';

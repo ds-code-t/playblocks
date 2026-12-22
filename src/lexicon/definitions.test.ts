@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
   type Adapter,
-  compareValues,
+  compare,
   coreOverrides,
   defineDefinition,
   definitionOf,
@@ -37,20 +37,17 @@ const check = (all: N[], s: string | Check, opts = {}) => {
 
 test('row 3: the default comparison is whitespace-normalised and case-sensitive; loosely is shipped and chosen per comparison', async () => {
   const all = [{ type: 'Cell', text: '  Order   DONE ' }];
-  assert.equal(compareValues('contains', 'Order   DONE', 'order done'), false);
-  assert.equal(compareValues('contains', ' Order   DONE', 'Order DONE'), true);
-  assert.equal(compareValues('contains', 'Order DONE', 'order done', { modifier: 'loosely' }), true);
+  assert.equal(compare('contains', 'Order   DONE', 'order done'), false);
+  assert.equal(compare('contains', ' Order   DONE', 'Order DONE'), true);
+  assert.equal(compare('contains', 'Order DONE', 'order done', { adverb: 'loosely' }), true);
   assert.equal((await check(all, 'the Cell containing "order done"')).pass, false);
   assert.equal((await check(all, 'the Cell loosely contains "order done"')).pass, true);
   // A run's default modifier (the evaluator option) applies where a comparison names none.
   assert.equal((await check(all, 'the Cell containing "order done"', { modifier: 'loosely' })).pass, true);
-  assert.throws(
-    () => compareValues('contains', 'a', 'a', { modifier: 'nope' }),
-    /no comparison modifier "nope"/,
-  );
+  assert.throws(() => compare('contains', 'a', 'a', { adverb: 'nope' }), /no comparison modifier "nope"/);
 });
 
-test('row 3: a profile defines its own modifier and overrides the default (numerically); a type overrides it for itself', async () => {
+test('row 3: a profile defines its own modifier and overrides the default (tidily); a type overrides it for itself', async () => {
   try {
     defineDefinition('modifier', 'accent-blindly', (h, w, _word, base) =>
       base(h.normalize('NFD').replace(/\p{M}/gu, ''), w.normalize('NFD').replace(/\p{M}/gu, '')),
@@ -66,7 +63,7 @@ test('row 3: a profile defines its own modifier and overrides the default (numer
       },
     };
     assert.equal((await check(all, accents)).pass, true);
-    defineDefinition('modifier', 'numerically', (h, w, _x, base) => base(h.toLowerCase(), w.toLowerCase()), {
+    defineDefinition('modifier', 'tidily', (h, w, _x, base) => base(h.toLowerCase(), w.toLowerCase()), {
       profile: 'Lenient',
     });
     assert.equal((await check(all, 'the Cell equaling "café"')).pass, false);
@@ -142,10 +139,10 @@ test('row 7: the most specific definition wins: variant, type, profile, global',
 
 test('row 3: as written switches off the clean-up of spacing, per comparison or as the run default', async () => {
   const all = [{ type: 'Cell', text: 'Order  DONE' }];
-  assert.equal(compareValues('equals', 'Order  DONE', 'Order DONE'), true);
-  assert.equal(compareValues('equals', 'Order  DONE', 'Order DONE', { modifier: 'precisely' }), false);
-  assert.equal(compareValues('equals', 'Order  DONE', 'Order  DONE', { modifier: 'precisely' }), true);
-  assert.equal(compareValues('contains', ' a\tb ', 'a\tb', { modifier: 'precisely' }), true);
+  assert.equal(compare('equals', 'Order  DONE', 'Order DONE'), true);
+  assert.equal(compare('equals', 'Order  DONE', 'Order DONE', { adverb: 'precisely' }), false);
+  assert.equal(compare('equals', 'Order  DONE', 'Order  DONE', { adverb: 'precisely' }), true);
+  assert.equal(compare('contains', ' a\tb ', 'a\tb', { adverb: 'precisely' }), true);
   assert.equal((await check(all, 'the Cell equaling "Order DONE"')).pass, true);
   assert.equal((await check(all, 'the Cell precisely equals "Order DONE"')).pass, false);
   assert.equal((await check(all, 'the Cell precisely equals "Order  DONE"')).pass, true);

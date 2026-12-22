@@ -103,8 +103,7 @@ export const wordRead = (key: string): Word => key as Word;
 export type Target = Description | { it: true };
 
 /**
- * One thing a get step collects: matches of a pattern (typed, or a name from the pattern library
- * at patterns.<name> in the data tree), a property wherever it is nested, or what a JSONata query
+ * One thing a get step collects: matches of a pattern, or of a value type by its name, a property wherever it is nested, or what a JSONata query
  * finds. Each result list is saved under its own name unless the step names a key.
  */
 type GetItem = { match: string; pattern?: string } | { property: string } | { query: string };
@@ -229,7 +228,7 @@ export interface StepAction {
   margin?: number;
   /** Left side of a value check: ensure "{{total}}" equals "12.50". */
   subject?: string;
-  /** Sides of a value check written as bare numbers (quoted numbers stay text). */
+  /** Sides of a comparison written as numbers without quotes (a quoted number is text). */
   numbers?: ('subject' | 'value')[];
   saveAs?: string;
   /** save as "x" (or save it as "x"): the full result of the phrase just before. */

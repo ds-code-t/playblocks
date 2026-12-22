@@ -10,7 +10,7 @@
 // adds more (each a separate Playwright browser context with its own cookies and tabs). Steps act
 // in the browser in focus. A browser remembers which user and step opened it, so it can be found
 // by name, title, order, or by who opened it ("in Alice's Browser"), but nothing requires that.
-import { VALUE_PARTS } from '../lexicon/index.ts';
+import { VALUE_PARTS, type ValueTypeDef } from '../lexicon/index.ts';
 import { playwrightProxy } from '../config/index.ts';
 import { currentSettings } from '../settings/index.ts';
 import { closeSync, mkdirSync, openSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
@@ -544,24 +544,35 @@ function profileValueTypeFiles(root: string): string[] {
   return out.sort();
 }
 
+const WHAT_PART: Record<string, string> = {
+  text: 'a text',
+  number: 'a number, 0 or more',
+  list: 'a list',
+  csv: 'a list',
+  'map-number': '{ word: size }, each size above 0',
+  'map-text': '{ word: text }',
+};
+
 /**
- * A file's value types: valueTypes: { order-id: { pattern, flags,
- * mustMatch, of, about, examples, currency, tolerance, near, step, unit, units } }, or a name and
- * its pattern alone. A file in a profile folder gives that profile's own (profiles/default: the
- * project's). What a file can say is data: a spelling of a type is a variant of it, read by its
- * parent (a money sign's variant says which currency its sign stands for); with no generator of its
- * own, a type makes one up from its examples.
+ * A file's value types: valueTypes: { order-id: { writings, members, of, about, reads, refuses,
+ * currency, tolerance, near, step, unit, units } }. A file in a profile folder gives that profile's
+ * own (profiles/default: the project's). What a file can say is data, and nothing else is taken: a
+ * spelling of a type is a variant of it, read by its parent (a money sign's variant says which
+ * currency its sign stands for); with no generator of its own, a type makes one up from what it reads.
  */
-export function valueTypeFromFile(
-  file: string,
-  name: string,
-  d: unknown,
-): import('../lexicon/index.ts').ValueTypeDef {
-  const def = (typeof d === 'string' ? { pattern: d } : d) as Record<string, unknown>;
+export function valueTypeFromFile(file: string, name: string, d: unknown): ValueTypeDef {
   const bad = (what: string) => new PbError('E_INPUT', `${file}: value type "${name}": ${what}`);
-  if (typeof def?.pattern !== 'string') throw bad('needs a pattern (a regex)');
+  if (!d || typeof d !== 'object' || Array.isArray(d))
+    throw bad(`is { ${VALUE_PARTS.map((p) => p.key.split('.')[0]).join(', ')} }`);
+  const def = d as Record<string, unknown>;
+  const known = new Set(VALUE_PARTS.map((p) => p.key.split('.')[0]));
+  const extra = Object.keys(def).filter((k) => !known.has(k));
+  if (extra.length)
+    throw bad(`has ${extra.join(', ')}, which a value type does not take (${[...known].join(', ')})`);
   // Every part is read by its kind, as the value type parts table says (src/lexicon/valueparts.ts).
   const out: Record<string, unknown> = {};
+  const every = (v: unknown, of: (x: unknown) => boolean) =>
+    v && typeof v === 'object' && !Array.isArray(v) && Object.values(v).every(of);
   for (const p of VALUE_PARTS) {
     const [top, sub] = p.key.split('.');
     const holder = sub === undefined ? def : (def[top] as Record<string, unknown> | undefined);
@@ -571,26 +582,17 @@ export function valueTypeFromFile(
     if (p.kind === 'text') ok = typeof v === 'string' ? v : undefined;
     else if (p.kind === 'number') ok = typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : undefined;
     else if (p.kind === 'list' || p.kind === 'csv') ok = Array.isArray(v) ? v.map(String) : undefined;
-    else if (p.kind === 'map-number')
-      ok =
-        v && typeof v === 'object' && Object.values(v).every((x) => typeof x === 'number' && x > 0)
-          ? v
-          : undefined;
-    if (ok === undefined)
-      throw bad(
-        `${p.key} (${p.label}) is ${
-          {
-            text: 'a text',
-            number: 'a number, 0 or more',
-            list: 'a list',
-            csv: 'a list',
-            'map-number': '{ word: size }, each size above 0',
-          }[p.kind]
-        }`,
-      );
+    else if (p.kind === 'map-number') ok = every(v, (x) => typeof x === 'number' && x > 0) ? v : undefined;
+    else if (p.kind === 'map-text')
+      ok = every(v, (x) => typeof x !== 'object')
+        ? Object.fromEntries(Object.entries(v as object).map(([k, x]) => [k, String(x)]))
+        : undefined;
+    if (ok === undefined) throw bad(`${p.key} (${p.label}) is ${WHAT_PART[p.kind]}`);
     if (sub === undefined) out[top] = ok;
     else out[top] = { ...((out[top] as object) ?? {}), [sub]: ok };
   }
+  if (!(out.writings as string[] | undefined)?.length && !out.of)
+    throw bad('needs the ways it is written (writings), or the type it is a variant of (of)');
   if (def.near !== undefined) {
     const subs = VALUE_PARTS.filter((p) => p.key.startsWith('near.')).map((p) => p.key.slice(5));
     const n = def.near as Record<string, unknown>;
@@ -601,20 +603,26 @@ export function valueTypeFromFile(
   }
   if (out.currency !== undefined && (typeof out.currency !== 'string' || !/^[A-Z]{3}$/.test(out.currency)))
     throw bad('currency is a three-letter currency code (USD, CAD …): the currency a sign stands for');
-  const examples = out.examples as string[] | undefined;
+  const made = Object.keys((out.reads as object | undefined) ?? {});
   return {
+    ...(out as Omit<ValueTypeDef, 'name' | 'from' | 'members'>),
     name,
-    ...(out as Omit<import('../lexicon/index.ts').ValueTypeDef, 'name' | 'from'>),
-    pattern: def.pattern,
-    // Made up from its examples, when it has some.
-    ...(examples?.length ? { generate: () => examples[Math.floor(Math.random() * examples.length)]! } : {}),
+    ...(out.members
+      ? {
+          members: Object.fromEntries(
+            Object.entries(out.members as Record<string, string>).map(([k, kind]) => [k, { kind }]),
+          ),
+        }
+      : {}),
+    // Made up from what it reads, when it says any.
+    ...(made.length ? { generate: () => made[Math.floor(Math.random() * made.length)]! } : {}),
     from: file,
   };
 }
 
 async function defineValueTypesFrom(root: string, file: string, valueTypes: unknown): Promise<void> {
   if (valueTypes === undefined) return;
-  const { defineValueType } = await import('../lexicon/index.ts');
+  const { defineValueType, withProfiles, wrongExamples } = await import('../lexicon/index.ts');
   const rel = relative(root, file).split(sep);
   const profile = rel[0] === 'profiles' && rel.length > 2 ? rel.slice(1, -1).join('/') : undefined;
   // One name, one meaning: a value type spelt like a word of another kind (a verb, a state …) in
@@ -650,6 +658,20 @@ async function defineValueTypesFrom(root: string, file: string, valueTypes: unkn
         },
       );
     defineValueType(def, profile && profile !== 'default' ? { profile } : {});
+  }
+  // Its examples hold, once every type of the file is there (a variant may stand before its parent).
+  for (const name of Object.keys(valueTypes as object)) {
+    const wrong = withProfiles(chain?.slice(1) ?? [], () => wrongExamples(name));
+    if (wrong.length)
+      throw new PbError(
+        'E_CONFIG',
+        `${relative(root, file)}: the value type "${name}" does not do what its examples say: ${wrong[0]}`,
+        {
+          candidates: wrong.slice(1),
+          possibleCause:
+            'this may be because an example is not a value of the type, or because a writing is too narrow or too wide',
+        },
+      );
   }
 }
 
@@ -694,8 +716,7 @@ export async function loadSelectorFiles(root: string): Promise<void> {
         overrides.push({ ...(o as object), file: e.file } as import('../snapshot/index.ts').Override);
       }
     }
-    // A project's own value types: valueTypes: { order-id: { pattern,
-    // flags, mustMatch, of, about, examples } }, or a name and its pattern alone.
+    // A project's own value types: valueTypes: { order-id: { writings, of, reads … } }.
     await defineValueTypesFrom(root, e.file, v.valueTypes);
     const thresholds = (v.thresholds ?? {}) as Record<string, number>;
     for (const [k, q] of Object.entries(v)) {

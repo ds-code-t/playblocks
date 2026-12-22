@@ -33,7 +33,7 @@ test('two currencies are never compared', async () => {
 
 test('numbers: a whole one and one with a decimal point', async () => {
   await pb('ensure the "Quantity" Cell integer equals 7');
-  await pb('ensure the "Rate" Cell float equals "0.25"');
+  await pb('ensure the "Rate" Cell number equals "0.25"');
   await pb('ensure the "Quantity" Cell number is less than 8');
   await expect(pb('ensure the "Quantity" Cell number is less than 7', { timeout: 500 })).rejects.toThrow(/0 of 1/);
 });
@@ -86,12 +86,12 @@ test('colours: one colour in every way of writing it', async () => {
 
 test('dates and times of day', async () => {
   await pb('ensure the 1st "Born" Cell date equals "2026-12-10"');
-  await pb('ensure the 1st "Born" Cell date is less than "2026-12-25"');
+  await pb('ensure the 1st "Born" Cell date is before "2026-12-25"');
   await expect(pb('ensure the 2nd "Born" Cell date equals "2026-12-10"', { timeout: 500 })).rejects.toThrow(
     /"soon" cannot be read as date/,
   );
   await pb('ensure the 1st "Wakes" Cell time equals "07:05"');
-  await pb('ensure the 1st "Wakes" Cell time is less than "9:00"');
+  await pb('ensure the 1st "Wakes" Cell time is before "9:00"');
   await pb('ensure the 1st "Wakes" Cell minute-time equals "7:05 AM"');
 });
 
@@ -124,8 +124,8 @@ test('what a field holds as it is, and as it reads; an element kept and read aga
   await pb('save the "Notes" Textarea raw as "raw", then clear the "Notes" Textarea');
   await pb('enter {{raw}} into the "Notes" Textarea');
   expect(await page.locator('#notes').inputValue()).toBe('  two  spaces ');
-  await pb('save the 1st "Order" Cell element as "order", then ensure {{order}} contains "R-1042"');
-  await pb('save "7" integer as "count", then save "0.5" float as "half"');
+  await pb('save the 1st "Order" Cell as "order", then ensure {{order}} contains "R-1042"');
+  await pb('save "7" integer as "count", then save "0.5" number as "half"');
   expect(data.get('count')).toBe(7);
   expect(data.get('half')).toBe(0.5);
   await pb('ensure the "Notes" Textarea identifier is "notes"');
@@ -170,28 +170,59 @@ test('a date over two lines of a narrow cell is still one date', async ({ page }
   await pb('ensure the 1st "Born" Cell is "2026-12-10"', { timeout: 1000 });
 });
 
-// Each of these fails today (docs/open-items.md, "Bugs"); a name in front is the step of docs/plan.md that
-// settles it.
-test.fail('step 6a.1: a number between two others', async () => {
+test('a number between two others', async () => {
   await pb('ensure the "Quantity" Cell number is between 5 and 10', { timeout: 1000 });
 });
 
-test.fail('step 6a.1: a date before another', async () => {
+test('a date before another', async () => {
   await pb('ensure the 1st "Born" Cell date is before "2026-12-25"', { timeout: 1000 });
 });
 
-test.fail('step 6a.1: numerically, both sides are read as numbers', async () => {
+test('numerically, both sides are read as numbers', async () => {
   await pb('ensure the "Quantity" Cell numerically equals "7.00"', { timeout: 1000 });
 });
 
-test.fail('step 6a.1: a text in lowercase', async () => {
+test('a text in lowercase', async () => {
   await pb('ensure the 1st "Code" Cell lowercase is "ab-12 c"', { timeout: 1000 });
 });
 
-test.fail('step 6a.1: a text in uppercase', async () => {
+test('a text in uppercase', async () => {
   await pb('ensure the 1st "Code" Cell uppercase is "AB-12 C"', { timeout: 1000 });
 });
 
+test('a date written other ways, a span of the calendar and an amount in weeks', async () => {
+  await pb('save the 1st "Born" Cell iso-date as "iso", then save the 1st "Born" Cell epoch-seconds as "seconds"');
+  await pb('save the 1st "Born" Cell epoch-milliseconds as "milliseconds"');
+  expect(data.get('iso')).toBe('2026-12-10');
+  expect(Number(data.get('seconds')) * 1000).toBe(Date.UTC(2026, 11, 10));
+  expect(Number(data.get('milliseconds'))).toBe(Date.UTC(2026, 11, 10));
+  await pb('save "2 months" calendar-span as "span", then ensure "14 days" duration equals 2 weeks');
+  expect(data.get('span')).toBe('2 months');
+  await expect(pb('save "2 lemons" calendar-span as "span"')).rejects.toThrow(/cannot be read as calendar-span/);
+  await expect(pb('ensure "15 days" duration equals 2 weeks')).rejects.toThrow();
+});
+
+test('keys and values: read from JSON, YAML or XML text', async () => {
+  data.set('json', '{"id": 7, "lines": ["a", "b"]}');
+  data.set('yaml', 'id: 7\nlines: [a, b]');
+  data.set('xml', '<order id="7"><line>a</line></order>');
+  await pb('save {{json}} json as "order", then save {{json}} structure as "held"');
+  expect(data.get('order')).toEqual({ id: 7, lines: ['a', 'b'] });
+  expect(data.get('held')).toEqual({ id: 7, lines: ['a', 'b'] });
+  await pb('save {{yaml}} yaml as "order"');
+  expect(data.get('order')).toEqual({ id: 7, lines: ['a', 'b'] });
+  await pb('save {{xml}} xml as "order"');
+  expect(data.get('order')).toEqual({ order: { '@id': '7', line: 'a' } });
+  await expect(pb('save {{yaml}} json as "order"')).rejects.toThrow(/cannot be read as json/);
+});
+
+test('how two texts are compared: tidily, as nothing more is said', async () => {
+  await pb('ensure "Ab-12   c" tidily equals "Ab-12 c", then ensure "Ab-12   c" equals "Ab-12 c"');
+  await expect(pb('ensure "02134" tidily equals "2134"')).rejects.toThrow();
+});
+
+// Each of these fails today (docs/open-items.md, "Bugs"); a name in front is the step of docs/plan.md that
+// settles it.
 test.fail('step 6a.2: the words that describe a thing', async () => {
   await pb('save the "Notes" Textarea query as "described"');
   expect(data.get('described')).toContain('Textarea');

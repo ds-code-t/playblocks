@@ -11,26 +11,13 @@
 //   filters;
 // - as a check the two questions come in order: is the set empty, then how do the members tally.
 import { PbError } from '../registry/index.ts';
-import {
-  compareTyped,
-  convertTo,
-  hasReading,
-  isWholeValue,
-  readAs,
-  isBlankValue,
-  isNotComparable,
-  notComparable,
-  unreadable,
-  valueTypeDef,
-  valueTypeNames,
-  valueTypeTags,
-  valuesIn,
-} from './valuetypes.ts';
+import { between, compare, type CompareOptions, holdsKind, ORDER_WORDS } from './compare.ts';
+import { convert, handedOff, isOf, valuesIn } from './reading.ts';
+import { isBlankValue, isNotComparable, valueTypeDef } from './valuetypes.ts';
 import type { Claim, Filter, Operand, Position, Thing, Value, ValueList } from './tree.ts';
 import { quantityIn, quantityOf } from './quantity.ts';
 import { isPlural } from './tree.ts';
-import { definitionOf, type Holds, type UseContext } from './definitions.ts';
-import { adverbDef, hasLineBreak, seeText, TEXT_WORDS } from './text.ts';
+import { definitionOf } from './definitions.ts';
 import { asksTruth, countsAs, DataNode, isDataType } from './data.ts';
 
 export interface Adapter<N> {
@@ -87,23 +74,6 @@ interface EvalOptions {
   profiles?: string[];
 }
 
-/** How a comparison is made: the modifier it names and where it is used (type, profiles). */
-interface CompareOptions {
-  modifier?: string;
-  at?: UseContext;
-  /** The value type both sides are compared as: its definition's precision and tolerance apply. */
-  vtype?: string;
-  /** A margin written after the value (`5 within 1`, `2 hours within 10 minutes`). */
-  margin?: string;
-  /** `about 10`: as near as the type's definition allows. */
-  about?: boolean;
-}
-
-/** What a coupling word holds on its right side, for definitions per kind of object. */
-function holdsOf(want: unknown): Holds {
-  return want instanceof RegExp ? 'regex' : typeof want === 'number' ? 'number' : 'text';
-}
-
 /** One member of a set: an element, or a plain value. */
 type Item<N> = { node: N } | { value: unknown };
 
@@ -113,8 +83,6 @@ interface Fixed<N> {
 }
 
 // ---------- values ----------
-
-const norm = (s: string) => s.replace(/[\s ]+/g, ' ').trim();
 
 /** The refusal where `what` needs a value and the written one finds nothing, naming it as written. */
 export function foundNothing(v: Value, what: string): PbError {
@@ -127,7 +95,8 @@ export function foundNothing(v: Value, what: string): PbError {
 
 /**
  * What a written value is, read as its types. `against` is the comparing word it is held against: a
- * reference that finds nothing is refused there, since every text contains an empty one.
+ * reference that finds nothing is refused there, since every text contains an empty one, and a masked
+ * or raw value is compared by what it stands for.
  */
 function plainValue<N>(v: Value, a: Adapter<N>, against?: string): unknown {
   // A pattern is a RegExp, compared by is (whole), contains, starts with, ends with.
@@ -142,175 +111,24 @@ function plainValue<N>(v: Value, a: Adapter<N>, against?: string): unknown {
         : v.text;
   if (v.quote === 'template' && a.value === undefined) x = undefined;
   if (x === undefined && against !== undefined) throw foundNothing(v, `"${against}"`);
-  for (const t of v.via ?? []) x = convert(x, t);
-  return v.vtype ? convert(x, v.vtype) : x;
+  for (const t of [...(v.via ?? []), v.vtype]) x = readAs(x, t);
+  return against === undefined ? x : handedOff(x);
 }
 
 /**
- * Is a value of a value type? `is` asserts that its owner is of a type: an element type (the Cell
- * is a Textbox) or a value type (the Cell is a number). One rule per value type, strict about the
- * whole value: "12 items" is not a number, though it can be read as one. A type with no rule here
- * cannot be asked yet, and says so.
+ * A value read as a value type. A word that names something a thing holds (its label, its error) is
+ * no kind of value: what was read is handed on as it is.
  */
-const numberText = (x: unknown): string | undefined =>
-  typeof x === 'number'
-    ? String(x)
-    : typeof x === 'string'
-      ? x.trim().replace(/(?<=\d),(?=\d{3}\b)/g, '')
-      : undefined;
-const isNumber = (x: unknown): boolean => {
-  const s = numberText(x);
-  return (
-    s !== undefined && /^[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?$/.test(s) && Number.isFinite(Number(s))
-  );
-};
-const isDate = (x: unknown): boolean => {
-  if (x instanceof Date) return !Number.isNaN(x.getTime());
-  if (typeof x !== 'string') return false;
-  const s = x.trim();
-  const iso =
-    /^(\d{4})-(\d{2})-(\d{2})(?:[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?)?$/.exec(s);
-  const ok = (y: number, m: number, d: number) => {
-    const t = new Date(Date.UTC(y, m - 1, d));
-    return t.getUTCFullYear() === y && t.getUTCMonth() === m - 1 && t.getUTCDate() === d;
-  };
-  if (iso) return ok(Number(iso[1]), Number(iso[2]), Number(iso[3]));
-  // Day and month in either order (12/10/2026, 10.12.2026): a date when one of the two readings is one.
-  const dm = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$/.exec(s);
-  return (
-    !!dm &&
-    (ok(Number(dm[3]), Number(dm[1]), Number(dm[2])) || ok(Number(dm[3]), Number(dm[2]), Number(dm[1])))
-  );
-};
-const RECOGNISE: Record<string, (x: unknown) => boolean> = {
-  number: isNumber,
-  float: isNumber,
-  integer: (x) => isNumber(x) && Number.isInteger(Number(numberText(x))),
-  count: (x) => isNumber(x) && Number.isInteger(Number(numberText(x))) && Number(numberText(x)) >= 0,
-  times: (x) => isNumber(x) && Number.isInteger(Number(numberText(x))) && Number(numberText(x)) >= 0,
-  text: (x) => typeof x === 'string',
-  date: isDate,
-  duration: (x) =>
-    typeof x === 'number' || (typeof x === 'string' && x.trim() !== '' && !Number.isNaN(durationOf(x))),
-  regex: (x) => {
-    if (x instanceof RegExp) return true;
-    if (typeof x !== 'string') return false;
-    try {
-      new RegExp(x);
-      return true;
-    } catch {
-      return false;
-    }
-  },
-};
-/**
- * Does a value hold a value of a type, the way a comparison word asks?
- * equals: the whole of it is one; contains: some part of it is; starting with and ending with: its
- * first or last part is. A part is a word of the text, or two words together (5 seconds), with the
- * punctuation and signs around it left off ("$1,234.50," holds the number 1,234.50).
- */
-export function holdsKind(word: string, have: unknown, vtype: string): boolean {
-  if (typeof have !== 'string') return isOfValueType(have, vtype);
-  // A value type with a pattern finds itself in the text (an address spans several words).
-  if (!RECOGNISE[vtype] && valueTypeDef(vtype)) {
-    const t = have.trim();
-    if (word === 'equals' || word === 'is') return isWholeValue(t, vtype);
-    const found = valuesIn(t, vtype);
-    if (word === 'contains' || word === 'with') return found.length > 0;
-    if (word === 'starts with') return found.some((v) => t.startsWith(v));
-    if (word === 'ends with') return found.some((v) => t.endsWith(v));
-  }
-  const text = have.trim();
-  if (word === 'equals' || word === 'is') return isOfValueType(text, vtype);
-  const toks = text.split(/\s+/).filter(Boolean);
-  const bare = (t: string) => t.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '');
-  const parts = (k: number): string[] => {
-    const one = toks[k];
-    const two = k + 1 < toks.length ? `${one} ${toks[k + 1]}` : undefined;
-    return [one, bare(one), ...(two ? [two, bare(two)] : [])];
-  };
-  const ok = (cands: string[]) => cands.some((c) => c !== '' && isOfValueType(c, vtype));
-  if (!toks.length) return false;
-  switch (word) {
-    case 'contains':
-    case 'with':
-      return toks.some((_, k) => ok(parts(k)));
-    case 'starts with':
-      return ok(parts(0));
-    case 'ends with':
-      return ok([
-        toks[toks.length - 1],
-        bare(toks[toks.length - 1]),
-        ...(toks.length > 1 ? [`${toks[toks.length - 2]} ${toks[toks.length - 1]}`] : []),
-      ]);
-    default:
-      throw new PbError('E_INPUT', `"${word}" does not take a kind of value (a ${vtype})`, {
-        possibleCause:
-          'this may be because a kind of value goes after equals, contains, starting with or ending with',
-      });
-  }
-}
-
-export function isOfValueType(x: unknown, vtype: string): boolean {
-  // A value type with a pattern (valuetypes.ts): the whole value matches it and passes its check.
-  if (!RECOGNISE[vtype] && valueTypeDef(vtype))
-    return (typeof x === 'string' || typeof x === 'number') && isWholeValue(String(x), vtype);
-  const rule = RECOGNISE[vtype];
-  if (!rule)
-    throw new PbError(
-      'E_INPUT',
-      `"is a ${vtype}" cannot be asked: the value type ${vtype} has no rule to recognise it`,
-      {
-        possibleCause: `this may be because ${vtype} reads or converts a value rather than naming a kind of value; the kinds that can be asked are ${Object.keys(RECOGNISE).join(', ')}`,
-      },
-    );
-  return rule(x);
-}
+const readAs = (x: unknown, vtype: string | undefined): unknown =>
+  vtype && valueTypeDef(vtype) ? convert(x, vtype) : x;
 
 const hasKind = (o: Value | ValueList): boolean =>
   o.kind === 'value' ? o.quote === 'kind' : o.items.some((x) => x.kind === 'value' && x.quote === 'kind');
 
 /**
- * A duration in milliseconds, its plain form: a number is taken as it is; text is a number and a
- * unit ("90 minutes", "1.5 h"), read by the duration's definition. Anything else is not a duration
- * (NaN, so no comparison holds).
+ * A claim whose written values with no value type of their own are read as `vtype`, where the word
+ * tells two values the same or puts them in an order; a word that looks into a text takes them as text.
  */
-export function durationOf(x: unknown): number {
-  const p = readAs(x, 'duration');
-  return typeof p === 'number' ? p : Number.NaN;
-}
-
-/**
- * Read a value as a value type (it reads its left side): by the type's definition (valuetypes.ts),
- * which reads it to its plain form and writes it in the type's own form; a variant goes through its
- * parent. What is not a value type (an element's text, content, value, label or name; a pattern; a
- * number of times) is read here.
- */
-export function convert(x: unknown, vtype: string): unknown {
-  switch (vtype) {
-    case 'text':
-    case 'content':
-    case 'value':
-    case 'label':
-    case 'name':
-      return x === undefined || x === null ? '' : String(x);
-    case 'regex':
-      return x instanceof RegExp ? x : new RegExp(String(x));
-    case 'times': {
-      const n = Array.isArray(x) ? x.length : Number(x);
-      if (!Number.isInteger(n) || n < 0)
-        throw new PbError('E_INPUT', `"${String(x)}" is not a number of times`, {
-          possibleCause:
-            'this may be because repeat takes only a number (turn a set into a number with count)',
-        });
-      return n;
-    }
-  }
-  const by = convertTo(x, vtype);
-  return by ? by.value : x;
-}
-
-/** A claim whose written values with no value type of their own are read as `vtype`. */
 function typedAs(c: Claim, vtype: string): Claim {
   const value = (o: Operand): Operand =>
     o.kind === 'value' && !o.vtype && o.quote !== 'kind' && o.quote !== 'regex'
@@ -318,7 +136,10 @@ function typedAs(c: Claim, vtype: string): Claim {
       : o.kind === 'list'
         ? { ...o, items: o.items.map(value) }
         : o;
-  if (c.kind === 'couple') return { ...c, object: value(c.object) };
+  if (c.kind === 'couple')
+    return c.is || c.word === 'equals' || c.word === 'between' || ORDER_WORDS[c.word]
+      ? { ...c, object: value(c.object), ...(c.and ? { and: value(c.and) } : {}) }
+      : c;
   if (c.kind === 'all' || c.kind === 'any') return { ...c, items: c.items.map((x) => typedAs(x, vtype)) };
   return c;
 }
@@ -326,163 +147,6 @@ function typedAs(c: Claim, vtype: string): Claim {
 /** How the finder matches an identifier: `is` and `equals` are its exact match (no mode). */
 function identifierHow(word: string | undefined): string | undefined {
   return word === undefined || word === 'is' || word === 'equals' ? undefined : word;
-}
-
-/**
- * What each comparison word does with two texts, by the word's key in the grammar: the shipped
- * meaning, which a type, a variant or a profile overrides with defineDefinition('coupling', key, …).
- */
-/** What each order word does with two numbers, by its key in the grammar. */
-export const ORDER_WORDS: Readonly<Record<string, (have: number, want: number) => boolean>> = {
-  'greater than': (h, w) => h > w,
-  'less than': (h, w) => h < w,
-  'at least': (h, w) => h >= w,
-  'at most': (h, w) => h <= w,
-};
-
-/**
- * Does an order or length word hold? The order words need values that come in an order: numbers
- * (as numbers), or text when `alphabetical` (by its letters, case not counted). The length words
- * need values with a length: text (its characters) or a list (its items), against a number or the
- * other value's length. A value without what the word needs fails the comparison, saying so, rather
- * than reading as false.
- */
-export function orderHolds(word: string, have: unknown, want: unknown, alphabetical = false): boolean {
-  const shown = (x: unknown) => JSON.stringify(x ?? '');
-  if (word === 'longer than' || word === 'shorter than') {
-    const len = (x: unknown) =>
-      Array.isArray(x) ? x.length : typeof x === 'string' ? [...x].length : undefined;
-    const h = len(have);
-    if (h === undefined)
-      throw notComparable(`"${word}" compares values with a length (text, a list): ${shown(have)} has none`);
-    const w =
-      typeof want === 'number' ? want : /^\s*\d+\s*$/.test(String(want ?? '')) ? Number(want) : len(want);
-    if (w === undefined)
-      throw notComparable(
-        `"${word}" compares with a number or a value with a length: ${shown(want)} is neither`,
-      );
-    return word === 'longer than' ? h > w : h < w;
-  }
-  let d: number;
-  if (alphabetical)
-    d = String(have ?? '').localeCompare(String(want ?? ''), undefined, { sensitivity: 'accent' });
-  else {
-    const num = (x: unknown) =>
-      typeof x === 'number' ? x : String(x ?? '').trim() ? Number(String(x).trim()) : NaN;
-    const h = num(have);
-    const w = num(want);
-    const off = !Number.isFinite(h) ? have : !Number.isFinite(w) ? want : undefined;
-    if (!Number.isFinite(h) || !Number.isFinite(w)) {
-      // Not two numbers: two values of one ordered value type ($40 and $30, two dates), by its definition.
-      for (const name of valueTypeNames())
-        if (
-          !valueTypeDef(name)?.of &&
-          valueTypeTags(name).includes('orderable') &&
-          hasReading(name) &&
-          readAs(have, name) !== undefined &&
-          readAs(want, name) !== undefined
-        )
-          return compareTyped(word, have, want, name) === true;
-      throw unreadable(
-        off,
-        'number',
-        `"${word}" compares values that come in an order (numbers, money, dates, times, amounts in units): ${shown(off)} has none`,
-        `this may be because it is text; alphabetically orders text by its letters (is alphabetically ${word} …)`,
-      );
-    }
-    d = h - w;
-  }
-  if (word === 'greater than') return d > 0;
-  if (word === 'less than') return d < 0;
-  if (word === 'at least') return d >= 0;
-  return d <= 0;
-}
-
-/** A value comparison (equaling, containing, starting with, ending with, matching, greater than, less than). */
-export function compareValues(word: string, have: unknown, want: unknown, o: CompareOptions = {}): boolean {
-  // A coupling word defined by a type, variant or profile, or for what it holds, comes first.
-  const own = definitionOf('coupling', word, { ...o.at, holds: holdsOf(want) });
-  if (own) return own.def(have, want);
-  // A value type with a plain form compares by its definition: precision, tolerance, margin, about.
-  // A margin or `about` with no type compares numbers.
-  const typed =
-    o.vtype && hasReading(o.vtype) ? o.vtype : o.margin !== undefined || o.about ? 'number' : undefined;
-  if (typed) {
-    const r = compareTyped(word === 'is' ? 'equals' : word, have, want, typed, {
-      ...(o.margin !== undefined ? { margin: o.margin } : {}),
-      ...(o.about ? { about: true } : {}),
-    });
-    if (r !== undefined) return r;
-  }
-  // is with a value: a word of its own that a project can define apart from
-  // equals; with no definition of its own it means what equals means.
-  if (word === 'is') return compareValues('equals', have, want, o);
-  if (ORDER_WORDS[word] || word === 'longer than' || word === 'shorter than')
-    return orderHolds(word, have, want, adverbDef(o.modifier, o.at).sees?.order === 'letters');
-  // The comparison modifier: the one the comparison names, else the default (`numerically`:
-  // whitespace-normalised and case-sensitive). One that compares raw text skips the clean-up of spacing.
-  const m = adverbDef(o.modifier, o.at);
-  const clean = m.sees?.spacing === 'raw' ? (s: string) => s : norm;
-  const h = clean(String(have ?? ''));
-  if (want instanceof RegExp || word === 'match') {
-    const re = want instanceof RegExp ? want : new RegExp(String(want));
-    const src = re.source;
-    const anchored =
-      word === 'equals'
-        ? `^(?:${src})$`
-        : word === 'starts with'
-          ? `^(?:${src})`
-          : word === 'ends with'
-            ? `(?:${src})$`
-            : src;
-    return new RegExp(anchored, re.flags).test(h);
-  }
-  if (typeof have === 'number' && word === 'equals') return have === Number(want);
-  const by = TEXT_WORDS[word];
-  if (!by) throw new PbError('E_INPUT', `"${word}" does not compare values`);
-  if (m.sees) return by(seeText(have, o.modifier, false, o.at), seeText(want, o.modifier, false, o.at));
-  return m(h, clean(String(want ?? '')), word, by);
-}
-
-/** The words that compare two written or stored values in a step, the plan's `op` (`with` is a filter on things). */
-export function comparesValues(word: string): boolean {
-  return (
-    word === 'is' || (word !== 'with' && !!TEXT_WORDS[word]) || !!ORDER_WORDS[word] || LENGTH_WORDS.has(word)
-  );
-}
-
-const LENGTH_WORDS = new Set(['longer than', 'shorter than']);
-
-const isNumberish = (v: unknown) =>
-  typeof v === 'number' || (typeof v === 'string' && v.trim() !== '' && !Number.isNaN(Number(v)));
-
-/**
- * Two values compared in a step (the plan's comparing word and adverb): numbers compare as numbers
- * first (12.50 equals 12.5) unless the adverb takes the text as written, with a margin when one is
- * given; the order and length words go by their one rule; every other word compares text as the
- * adverb sees it, line breaks following the right side.
- */
-export function compareStated(
-  word: string,
-  left: unknown,
-  right: unknown,
-  o: { adverb?: string; numeric?: boolean; margin?: number } = {},
-): boolean {
-  const w = word === 'is' ? 'equals' : word;
-  const m = adverbDef(o.adverb);
-  if (ORDER_WORDS[w] || LENGTH_WORDS.has(w)) return orderHolds(w, left, right, m.sees?.order === 'letters');
-  if (
-    w === 'equals' &&
-    (o.numeric || (m.sees?.spacing !== 'raw' && isNumberish(left) && isNumberish(right)))
-  ) {
-    const [ln, rn] = [Number(left), Number(right)];
-    return o.margin !== undefined ? Math.abs(ln - rn) <= Math.abs(o.margin) : ln === rn;
-  }
-  const lines = typeof right === 'string' && hasLineBreak(right);
-  const by = TEXT_WORDS[w];
-  if (!by) throw new PbError('E_INPUT', `"${word}" does not compare values`);
-  const [L, R] = [seeText(left, o.adverb, lines), seeText(right, o.adverb, lines)];
-  return m.sees ? by(L, R) : m(L, R, w, by);
 }
 
 // ---------- positions ----------
@@ -601,13 +265,9 @@ export class Evaluator<N> {
   }
 
   async read(it: Item<N>, vtype?: string, type?: string): Promise<unknown> {
-    if (!('node' in it)) return vtype ? convert(it.value, vtype) : it.value;
+    if (!('node' in it)) return readAs(it.value, vtype);
     const raw = this.a.read ? await this.a.read(it.node, vtype, type) : await this.a.text(it.node);
-    return vtype &&
-      !['content', 'value', 'label', 'name', 'attribute'].includes(vtype) &&
-      !vtype.startsWith('attribute:')
-      ? convert(raw, vtype)
-      : raw;
+    return readAs(raw, vtype);
   }
 
   /** The elements a thing finds (without its quantifier: that is how they tally). */
@@ -759,7 +419,7 @@ export class Evaluator<N> {
     // An element is not a number: what it holds is asked with a comparison word (the Cell contains
     // a number, the Cell equals a number) or of its value (the Cell content is a number).
     // A value type is written in lowercase, an element type with a capital (a rule of the grammar).
-    if (/^[a-z]/.test(type)) return 'value' in it && isOfValueType(it.value, type);
+    if (/^[a-z]/.test(type)) return 'value' in it && isOf(it.value, type);
     return 'node' in it && !!(await this.a.isType?.(it.node, type));
   }
 
@@ -769,7 +429,7 @@ export class Evaluator<N> {
     return items.map((x) =>
       x.kind === 'value' && x.quote === 'kind'
         ? holdsKind(word, have, x.text)
-        : x.kind === 'value' && compareValues(word, have, plainValue(x, this.a, word), how),
+        : x.kind === 'value' && compare(word, have, plainValue(x, this.a, word), how),
     );
   }
 
@@ -836,7 +496,7 @@ export class Evaluator<N> {
     const have = await this.read({ node: n }, f.attr !== undefined ? `attribute:${f.attr}` : f.part, type);
     const how = this.compareOpts(f.object, type);
     const word = f.word ?? 'equals';
-    for (const w of await this.wants(word, f.object, scope)) res.push(compareValues(word, have, w, how));
+    for (const w of await this.wants(word, f.object, scope)) res.push(compare(word, have, w, how));
     return this.listHolds(f.object, res);
   }
 
@@ -877,12 +537,20 @@ export class Evaluator<N> {
           ? (object.items.find((x) => x.kind === 'value') as Value | undefined)
           : undefined;
     return {
-      ...(mod || this.opts.modifier ? { modifier: mod ?? this.opts.modifier } : {}),
+      ...(mod || this.opts.modifier ? { adverb: mod ?? this.opts.modifier } : {}),
       at: { ...(type ? { type } : {}), ...(this.opts.profiles ? { profiles: this.opts.profiles } : {}) },
-      ...(first?.vtype ? { vtype: first.vtype } : {}),
+      ...(first?.vtype && valueTypeDef(first.vtype) && !valueTypeDef(first.vtype)?.hands
+        ? { as: first.vtype }
+        : {}),
       ...(first?.margin !== undefined ? { margin: first.margin } : {}),
       ...(first?.about ? { about: true } : {}),
     };
+  }
+
+  /** Is what was read between two written values, the ends included? */
+  within(have: unknown, from: Value, to: Value, type?: string): boolean {
+    const [low, high] = [plainValue(from, this.a, 'between'), plainValue(to, this.a, 'between')];
+    return between(have, low, high, this.compareOpts(from, type));
   }
 
   async couple(
@@ -906,12 +574,14 @@ export class Evaluator<N> {
         this.kindResults(word === 'with' ? 'contains' : word, await this.a.text(n), object, how),
       );
     }
+    if (word === 'between' && object.kind === 'value' && and?.kind === 'value')
+      return this.within(await this.a.text(n), object, and, type);
     if (object.kind === 'value' || object.kind === 'list' || object.kind === 'of') {
       const by = word === 'with' ? 'contains' : word;
       const wants = await this.wants(by, object, scope);
       const have = await this.a.text(n);
       const how = this.compareOpts(object, type);
-      const res = wants.map((w) => compareValues(by, have, w, how));
+      const res = wants.map((w) => compare(by, have, w, how));
       return this.listHolds(object, res);
     }
     if (word === 'with' || word === 'contains') {
@@ -970,7 +640,12 @@ export class Evaluator<N> {
   }
 
   /** Does one member pass a claim? */
-  async claim(it: Item<N>, c: Claim, scope?: N, type?: string): Promise<boolean> {
+  async claim(given: Item<N>, c: Claim, scope?: N, type?: string): Promise<boolean> {
+    // A value is asked as it is used, without what `mask` or `raw` put round it; claims joined take it as it came.
+    const it =
+      'node' in given || c.kind === 'all' || c.kind === 'any'
+        ? given
+        : { ...given, value: handedOff(given.value) };
     let r: boolean;
     switch (c.kind) {
       case 'all':
@@ -1004,6 +679,8 @@ export class Evaluator<N> {
       }
       case 'couple':
         if ('node' in it) r = await this.couple(it.node, c.is ? 'is' : c.word, c.object, c.and, scope, type);
+        else if (c.word === 'between' && c.object.kind === 'value' && c.and?.kind === 'value')
+          r = this.within(it.value, c.object, c.and, type);
         else if ((c.object.kind === 'value' || c.object.kind === 'list') && hasKind(c.object)) {
           r = this.listHolds(
             c.object,
@@ -1015,7 +692,7 @@ export class Evaluator<N> {
           const wants = await this.wants(by, c.object, scope);
           r = this.listHolds(
             c.object,
-            wants.map((w) => compareValues(by, it.value, w, how)),
+            wants.map((w) => compare(by, it.value, w, how)),
           );
         }
         break;
@@ -1032,7 +709,7 @@ export class Evaluator<N> {
     // A subject read as a value type compares as that type: a value written on the other side with
     // no type of its own is read the same way (`the "Total" Text money is about 10`).
     const sv = subject.kind === 'thing' || subject.kind === 'value' ? subject.vtype : undefined;
-    const claim = sv && sv !== 'count' && hasReading(sv) ? typedAs(given, sv) : given;
+    const claim = sv && valueTypeDef(sv) && !valueTypeDef(sv)?.hands ? typedAs(given, sv) : given;
     // The subject's how-many word (quantity.ts): a wrapping word or a count. It is taken off before
     // the members are found, and then says how many of them must pass.
     const how = subject.kind === 'thing' ? quantityIn(subject) : undefined;

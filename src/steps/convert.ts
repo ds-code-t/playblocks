@@ -8,7 +8,17 @@ import { PbError, lazyModule } from '../registry/index.ts';
 
 // Loaded on first use: importing PlayBlocks stays light.
 const YAML = lazyModule<typeof YAMLTypes>('yaml');
-import { FUNCTION_HELP, registerFunction } from '../template/index.ts';
+import { useHandingOn, useStructures } from '../lexicon/index.ts';
+import {
+  convertDataType,
+  forUse,
+  FUNCTION_HELP,
+  maskText,
+  registerFunction,
+  resolveRaw,
+  taggedSpans,
+  unmask,
+} from '../template/index.ts';
 
 /** Data as XML: keys are elements, "@name" keys attributes, "#text" text, lists repeat the element. */
 function dataToXml(v: unknown, root?: unknown): string {
@@ -70,6 +80,32 @@ const FNS: Record<string, [(...a: unknown[]) => unknown, string]> = {
     "$deepMerge(a, b): b merged into a, all the way down; lists are joined (JSONata's own $merge is shallow).",
   ],
 };
+
+// The lexicon reads and writes keys, values and lists by the same readers these functions use, and
+// hands a value on (`mask`, `raw`) by the template module's tagged values.
+useStructures({
+  yaml: { read: (t) => YAML.parse(t), write: (v) => YAML.stringify(v) },
+  xml: { read: (t) => parseXml(t), write: (v) => dataToXml(v) },
+});
+const HANDED: Record<string, (v: unknown) => unknown> = { resolve: resolveRaw, unmask };
+useHandingOn({
+  on(v, way) {
+    // Nothing was found: there is nothing to mask, to keep raw or to fill.
+    if (v === null || v === undefined) return v;
+    return way in HANDED ? HANDED[way](v) : convertDataType(v, way as 'raw' | 'mask' | 'key');
+  },
+  off: forUse,
+  through(v, read) {
+    const used = forUse(v);
+    const out = read(used);
+    if (typeof used !== 'string' || typeof out !== 'string') return out;
+    const tagged = typeof v === 'string' && taggedSpans(v).some((s) => s.tag === 'mask');
+    // A secret filled in before it is read has no tag any more; the mask map knows it.
+    if (!tagged && (out === used || maskText(used) !== '******')) return out;
+    const sealed = convertDataType(out, 'mask');
+    return tagged ? sealed : out;
+  },
+});
 
 for (const [name, [fn, help]] of Object.entries(FNS)) {
   registerFunction(name, fn);

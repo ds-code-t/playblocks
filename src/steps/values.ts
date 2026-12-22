@@ -2,8 +2,9 @@
 // properties or query results; `log` and its levels write a line; `return` gives a value back;
 // `forget` lets saved values go; `track` notes a business entity. Each is done the same way on a
 // page and on a driver; where a value is kept, and how it is read, is the kit's.
+import { valuesIn } from '../lexicon/index.ts';
 import { PbError } from '../registry/index.ts';
-import { nameForQuery, resolve, runQuery } from '../template/index.ts';
+import { runQuery } from '../template/index.ts';
 import { defineDoer, type DoKit } from './doers.ts';
 import type { StepAction } from './grammar.ts';
 import { track } from './tracked.ts';
@@ -97,14 +98,15 @@ export async function getValues(a: StepAction, k: DoKit, keep = true): Promise<u
     let name: string | undefined;
     if ('match' in item) {
       name = item.match;
-      const pattern = item.pattern ?? resolve(`{{data:patterns.${nameForQuery(item.match)}}}`);
-      if (typeof pattern !== 'string' || !pattern)
-        throw new PbError('E_NOT_FOUND', `no pattern named "${item.match}" in the pattern library`, {
-          possibleCause: `this may be because data/patterns has no ${item.match} (a pattern written in place, "${item.match}" matching "...", needs none)`,
-        });
-      const re = new RegExp(pattern, 'g');
-      // One capturing group gives that group; otherwise the whole match.
-      found = leaves(source).flatMap((t) => [...t.matchAll(re)].map((m) => (m.length === 2 ? m[1] : m[0])));
+      if (item.pattern === undefined) {
+        // A value type finds its own: every value of it in the text, as written.
+        const type = item.match;
+        found = leaves(source).flatMap((t) => valuesIn(t, type));
+      } else {
+        const re = new RegExp(item.pattern, 'g');
+        // One capturing group gives that group; otherwise the whole match.
+        found = leaves(source).flatMap((t) => [...t.matchAll(re)].map((m) => (m.length === 2 ? m[1] : m[0])));
+      }
     } else if ('property' in item) {
       name = item.property;
       found = propertyValues(source, item.property);

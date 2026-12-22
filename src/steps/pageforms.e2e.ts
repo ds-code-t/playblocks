@@ -82,7 +82,7 @@ test('comparison modifiers on a page: loosely per comparison, the comparison set
     await ok('ensure the Cell containing "order done"');
   });
   t.after(() => resetDefinitions());
-  defineDefinition('modifier', 'numerically', (h, w, _x, base) => base(h.toLowerCase(), w.toLowerCase()));
+  defineDefinition('modifier', 'tidily', (h, w, _x, base) => base(h.toLowerCase(), w.toLowerCase()));
   await ok('ensure the Cell containing "order done"');
 });
 

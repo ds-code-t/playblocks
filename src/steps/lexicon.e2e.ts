@@ -476,8 +476,8 @@ test('a double-quoted reference on a page: filled in a check, a filter and a sav
   // Read as the type the other side names, or its own.
   await ok('ensure the 1st Cell money is "{{total}}"');
   await fails('ensure the 4th Cell money is "{{total}}"', /holds for 0 of 1/);
-  await ok('ensure the 2nd Cell date is less than "{{limit}}" date');
-  await fails('ensure the 5th Cell date is less than "{{limit}}" date', /holds for 0 of 1/);
+  await ok('ensure the 2nd Cell date is before "{{limit}}" date');
+  await fails('ensure the 5th Cell date is before "{{limit}}" date', /holds for 0 of 1/);
   await ok('ensure "{{total}}" money is greater than "$10"');
   // With no type: in a claim, a filter and a list.
   await ok('ensure exactly 1 Cell equaling "{{total}}" is visible');
@@ -488,8 +488,11 @@ test('a double-quoted reference on a page: filled in a check, a filter and a sav
   // A save keeps what the reference gives, in its type.
   await ok('save "{{limit}}" date as "s1"');
   assert.equal(data.get('s1'), '2026-04-01');
-  await ok('save "{{total}}" number as "s2"');
-  assert.equal(data.get('s2'), 12.5);
+  await ok('save "{{total}}" amount-code as "s2"');
+  assert.equal(data.get('s2'), '12.50 $');
+  // One that is no value of the type stops the save, and nothing is kept.
+  await fails('save "{{total}}" number as "s3"', /cannot be read as number: it is written as money/);
+  assert.equal(data.get('s3'), undefined);
   // One that finds nothing is refused by name, never taken as an empty text that everything contains.
   for (const gone of ['"{{gone}}"', '{{gone}}']) {
     await fails(`ensure some Cells contain ${gone}`, /needs a value, and .*gone.* found nothing/);

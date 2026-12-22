@@ -49,7 +49,7 @@ export function isExpression(src: string): boolean {
 }
 
 /** A name as JSONata reads it: bare when it can be, else in backticks. */
-export function nameForQuery(name: string): string {
+function nameForQuery(name: string): string {
   if (/^[A-Za-z_][\w]*$/.test(name) && !/^(?:and|or|in|true|false|null|function|i|m)$/.test(name))
     return name;
   if (name.includes('`'))
