@@ -1,3 +1,0 @@
-chat: build-5e-1222
-since: 2026-12-22T08:18:40Z
-touches: src/agent: sessions.ts (snap: the frame kept and what is told of a page; the console and network rows as they come), ops.ts, drivestep.ts, sessionglance.ts, devtools.ts, livepage.ts, state.ts (what each writes or tells: one call or line each), host.ts (its error log), a new livesecret.e2e.ts; src/registry/registry.ts (invoke: the reply of an operation on a live session masked, one hook beside gateLevels); src/template/resolve.ts (a stamp that says the masked values changed: one function by the mask map); src/steps/frames.ts (the page as told); src/modules.json (agent's deps); their tests and READMEs; docs/plan.md, docs/open-items.md (5e's lines)
