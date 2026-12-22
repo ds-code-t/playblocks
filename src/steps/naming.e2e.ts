@@ -61,6 +61,29 @@ test('an element is named by words that find it alone, as a step reads them', as
     );
     if (step) assert.equal(stepSaying(likelyAct(at(css), n.type), thing, 'Ada'), step);
   }
+  // What a type says of the moment names nothing: the element a click gave the focus, the tab open now
+  // and the option chosen are named by what they are, so the step finds them once that has moved on.
+  await page.evaluate(() => {
+    document.body.insertAdjacentHTML(
+      'beforeend',
+      `<div role="tablist" aria-label="Left"><button role="tab" aria-selected="true" id="tab1">Notes</button></div>
+       <div role="tablist" aria-label="Right"><button role="tab" aria-selected="false" id="tab2">Notes</button></div>`,
+    );
+  });
+  for (const [css, thing] of [
+    ['#refund', 'the "Pay" Button in the "Refund" Form'],
+    ['tr:nth-child(3) button', 'the Edit Button in the "1042" Row'],
+    ['#x2', 'the 2nd "x" Button'],
+    ['#tab1', 'the 1st "Notes" Tab'],
+  ]) {
+    await page.locator(css).focus();
+    const now = new Snapshot(await new BrowserDriver(page).snapshot(RECIPES.agent));
+    const n = now.byEl.get(now.doc.querySelector(css)!)!;
+    assert.ok(n.el.hasAttribute('data-pb-focused'), css);
+    const said = nameElement(now, n);
+    assert.equal(said.thing, thing, JSON.stringify(said.tried));
+  }
+
   // A name with a reference in it would be read as one: another word names the element.
   assert.doesNotMatch(named('#braces').thing ?? '', /\{\{/);
 

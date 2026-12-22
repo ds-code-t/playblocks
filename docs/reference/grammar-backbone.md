@@ -671,7 +671,7 @@ a kind of thing on the page, or in the data
 | `Textarea` | one: `Textarea`, many: `Textareas`° | `Text Area` (one), `Text Areas` (many) |  | catalog, placed, typeable, settable |  |
 | `Spinbutton` | one: `Spinbutton`, many: `Spinbuttons`° | `Number Field` (one), `Number Fields` (many) |  | catalog, placed, typeable, settable |  |
 | `Searchbox` | one: `Searchbox`, many: `Searchboxes`° | `Search Box` (one), `Search Boxes` (many) |  | catalog, placed, typeable, settable |  |
-| `Active Element` | one: `Active Element`, many: `Active Elements`° |  |  | catalog, placed, typeable, settable | fixed: the one thing that has the focus |
+| `Active Element` | one: `Active Element`, many: `Active Elements`° |  |  | catalog, placed, typeable, settable, momentary | fixed: the one thing that has the focus |
 | `Password Box` | one: `Password Box`, many: `Password Boxes`° | `Password Field` (one), `Password Fields` (many) |  | catalog, placed, typeable, settable |  |
 | `Date Box` | one: `Date Box`, many: `Date Boxes`° | `Date Picker` (one), `Date Pickers` (many), `Date Textbox` (one), `Date Textboxes` (many), `Date Field` (one), `Date Fields` (many) |  | catalog, placed, typeable, settable |  |
 | `File Upload` | one: `File Upload`, many: `File Uploads`° | `File Input` (one), `File Inputs` (many) |  | catalog, placed, attachable, settable |  |
@@ -680,8 +680,8 @@ a kind of thing on the page, or in the data
 | `Combobox` | one: `Combobox`, many: `Comboboxes`° |  |  | catalog, placed, typeable, choosable, settable, expandable |  |
 | `Listbox` | one: `Listbox`, many: `Listboxes`° |  |  | catalog, placed, choosable, settable |  |
 | `Option` | one: `Option`, many: `Options`° |  |  | catalog, placed, checkable, selectable, draggable |  |
-| `Selection` | one: `Selection`, many: `Selections`° |  |  | catalog, placed |  |
-| `Dropdown Selection` | one: `Dropdown Selection`, many: `Dropdown Selections`° |  |  | catalog, placed |  |
+| `Selection` | one: `Selection`, many: `Selections`° |  |  | catalog, placed, momentary |  |
+| `Dropdown Selection` | one: `Dropdown Selection`, many: `Dropdown Selections`° |  |  | catalog, placed, momentary |  |
 | `Checkbox` | one: `Checkbox`, many: `Checkboxes`° |  |  | catalog, placed, settable, checkable |  |
 | `Radio` | one: `Radio`, many: `Radios`° | `Radio Button` (one), `Radio Buttons` (many) |  | catalog, placed, settable, checkable, selectable |  |
 | `Slider` | one: `Slider`, many: `Sliders`° |  |  | catalog, placed, settable, draggable |  |

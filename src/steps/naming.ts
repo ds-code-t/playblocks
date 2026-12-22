@@ -13,7 +13,13 @@
 //   3. each of those narrowed by where it sits: in its nearest named container, beside a named
 //      neighbour, and last its position among those that fit, the first to break when a page changes.
 // Nothing passes: nothing is written, and the answer says what was tried.
-import { type Category, categoryList, type Description, getCategory } from '../element-types/index.ts';
+import {
+  type Category,
+  categoryList,
+  type Description,
+  getCategory,
+  typeTags,
+} from '../element-types/index.ts';
 import { PbError } from '../registry/index.ts';
 import {
   INTERACTIVE,
@@ -92,10 +98,14 @@ const own = (t: TypeInForce) => t.info.source !== 'built-in';
 /** Told by its role alone: no style, no query, no look, nothing it must lack. */
 const plain = (d: Category) => !!d.roles?.length && !d.css && !d.query && !d.look && !d.wordless;
 
+/** The tags of the types that say nothing of what an element is: told by where it sits, or by the moment. */
+const NAMES_NOTHING = ['relative', 'momentary'];
+
 /**
  * Every defined type, the first to try first. `Element`, `Thing` and the types told by where they sit
- * (a Parent, a Child: `relative`) fit anything and name nothing, and words alone (`Text`) are what is
- * left when no kind of element fits.
+ * (a Parent, a Child) fit anything and name nothing; one told by the moment (what has the focus, what is
+ * chosen) names another element as soon as a step moves it. Words alone (`Text`) are what is left when
+ * no kind of element fits.
  */
 function typesInOrder(): TypeInForce[] {
   const rank = (t: TypeInForce): number =>
@@ -108,7 +118,12 @@ function typesInOrder(): TypeInForce[] {
   };
   return categoryList()
     .map((info) => ({ name: info.name, info, def: getCategory(info.name)! }))
-    .filter((t) => t.def && !/^(element|thing)$/.test(t.name) && !t.def.tags?.includes('relative'))
+    .filter(
+      (t) =>
+        t.def &&
+        !/^(element|thing)$/.test(t.name) &&
+        !NAMES_NOTHING.some((tag) => typeTags(t.name).includes(tag)),
+    )
     .sort(
       (a, b) =>
         rank(a) - rank(b) ||

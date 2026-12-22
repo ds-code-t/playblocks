@@ -85,7 +85,7 @@ A desktop program by name, with where it is on each system.
 | `textedit` | darwin TextEdit | `open the "textedit" App` |
 | `wordpad` | win32 write.exe | `open the "wordpad" App` |
 
-## Word tags (50)
+## Word tags (51)
 
 A word tag: what the words carrying it have in common, and whether the step menus offer them.
 
@@ -110,6 +110,7 @@ A word tag: what the words carrying it have in common, and whether the step menu
 | `identity` | Says that two values are the same. | `npx playblocks grammar.tags` |
 | `inclusion` | Says that one thing holds another, or belongs to it. | `npx playblocks grammar.tags` |
 | `input` | Gives the page input as a person does: the mouse, the keyboard, the address bar. | `npx playblocks grammar.tags` |
+| `momentary` | Told by how the page stands at the moment (what has the focus, what is chosen now), not by what the element is: an element picked or recorded is never named by it. | `npx playblocks grammar.tags` |
 | `mouse` | Moves the mouse to what it acts on, along a path a step may name. | `npx playblocks grammar.tags` |
 | `operates` | Works the thing it acts on as a person does: presses it, types into it, chooses or sets what it holds. A thing a person cannot work (an inert one) refuses it. | `npx playblocks grammar.tags` |
 | `order` | Compares two values by which comes first or which is the bigger. | `npx playblocks grammar.tags` |

@@ -3176,6 +3176,10 @@ const TAGS: Definitions['tags'] = {
       'Named by where it sits among other elements (the Parent of a thing): what it is, is known only when it is found.',
     open: true,
   },
+  momentary: {
+    about:
+      'Told by how the page stands at the moment (what has the focus, what is chosen now), not by what the element is: an element picked or recorded is never named by it.',
+  },
   outside: {
     about:
       'A line can name it, and it is no part of what the screen shows (an app, a browser, a file, a step).',
