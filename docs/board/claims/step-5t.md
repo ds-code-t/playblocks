@@ -1,3 +1,0 @@
-chat: build-5t-1222
-since: 2026-12-22T11:53:57Z
-touches: src/steps: fixture.ts (the end of the page fixture as one function, takeFromPages), a new failedpage.ts, run.ts (three lines that note the failing page; readLine, runLine, runInline, linesOn; the case 'log in'; lineHolds in place of testPlan; reuseStep; pb.test; waiting's last parameter), grammar.ts (readClaim, leads), bind.ts (one line: the colon's holders), loop.ts (passable exported), outcome.ts (outcome of a given test), failureslot.test.ts, new failedpage.e2e.ts and ownlines.e2e.ts, README.md; docs/plan.md, docs/open-items.md (5t's lines)
