@@ -3,7 +3,7 @@
 status: active
 purpose: Take step 5ao of docs/plan.md: the rest of what pass 5ac found (findings 4 to 7 and 9), to completion
 started: 2026-12-22T18:43:31Z
-last seen: 2026-12-22T21:05:07Z
+last seen: 2026-12-22T21:26:12Z
 inbox mark: 2026-12-22T21:25:14Z
 
 ## Log
@@ -19,3 +19,4 @@ inbox mark: 2026-12-22T21:25:14Z
 - 2026-12-22T20:31:39Z part 1 rebased on 6b-1, its checks run; it goes right after 5as. Part 2 (whose a page's rows are, the page of a failure, reporters, closed pages, a try that is asked) is built, last in the row
 - 2026-12-22T20:33:29Z claimed step-5ax
 - 2026-12-22T21:05:07Z released step-5ax: a page given that closes leaves the steps nowhere, until their own words lead elsewhere
+- 2026-12-22T21:26:12Z parts 1, 2 and 5ax are on main; part 3 (what a worker keeps of its tests, a line of 45 files, made by a script) is built and being checked; it goes last in the row, after 5ap
