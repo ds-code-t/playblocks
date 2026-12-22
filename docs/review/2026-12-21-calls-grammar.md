@@ -39,7 +39,7 @@ Which step takes them: 1 to 4 step 6a.1; 14 and 15 step 3l; 17 step 3m; 19 steps
 
 ## Overtaken once their step is built
 
-- **When their step is built:** `as "name"` (20; step 6b-2), `{{step: …}}` never pins the step layer (phase 3c; step 6b-1 changes what the layers are).
+- **When their step is built:** `as "name"` (20; step 6b-2).
 
 ## Holds as written
 
