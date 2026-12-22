@@ -36,15 +36,7 @@ Most calls hold. Sixteen points are questionable, the first five worth a step so
 15. **6b step 1: the agent's `act` keeps its own names** (`dblclick`, `rightclick`, `type`). The grammar says `double-click`, `right-click`, `enter`, and an agent meets both in one session. There is one way to write each thing, and nothing old is kept. Recommend: `act` takes the grammar's words, with its next change.
 16. **6b step 2, `run "<key>"` falls back to any value with that key.** `run "greeting"`, a data file's key, passes and runs nothing. Recommend: `run` takes what runs (a flow, a test, a named step, a service call) and refuses the rest, with 6b-2, which rewrites the line.
 
-## Overtaken, to delete or cut
-
-- **6b step 4, "the table's two rules agree on a page": delete.** Overtaken by the one finder: `src/element-types/states.ts` holds the frame's rule alone, so there are no two rules, and the one difference it keeps is gone (an element with no size fails `is visible` with `no size` and holds `is hidden`). Point 13 is what is left of it.
-- **The run timeline, "The Workbench": delete.** Overtaken by step 1b's call (the Run menu has three choices) and step 2e's (what a Workbench run sets by itself is on the row): one test runs `dense`, several run `light`, and there is no switch "Dense timeline".
-- **The run timeline, "The parts keep their names": cut** "`light` is what plain runs kept". Overtaken by step 1c: plain runs are `onFailure`. The list of parts that are the same at every density lacks `bell`.
-- **The run timeline, "A general pin": cut** "Held call 63's other parts stay held". Overtaken by the lock of 63 and by 6d's design (a line sets a setting; a pin holds on its own block, which it does not today: `profile({ timeline: 'dense' })` after a pin in the same test was taken, and 6d-1 fixes it).
-- **6b step 4, the checks as doers: cut** "keyed by the check's mode word (`ensure`, `verify`)". Overtaken by step 2e: a check is one action, `ensure` (`src/steps/checks.ts` has one doer).
-
-Three calls only record a removal and leave Dan nothing to undo, so they can go with the next sweep: step 1c's "`watchPictures` goes", step 2e's "The verb `audit the page` is gone", and 6b step 4's "The plan's names" (its `none` and `count` are in three groups).
+## One for Dan
 
 One needs Dan, not a build: 6b step 4's "One finder" rewrote the principle on live pages "for Dan to read". It is right as it stands on main; the lead can show him the one sentence.
 

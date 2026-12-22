@@ -31,26 +31,12 @@ Each call gets one line: **questionable**, with the change to make; **overtaken*
 10. **5a "Every element step keeps its page", its test: `src/steps/keptframes.e2e.ts` fails on main six times in nine.** The page kept when something appears (`when generic "Saved abc" appeared`) comes in as a fourth frame when the bell catches it. It began with `664111a3`, when the bell began to hear a line beside what a step used: before it, none of eight runs fails. The behaviour is right. **Change:** the test counts only frames that name a sentence. Step 3h lists the failure in `docs/open-items.md`; this is its cause.
 11. **5b "How alike", the weights: seven tenths meaning, three tenths picture, fixed in code** (`MEANING_WEIGHT`, `src/snapshot/alike.ts`). Against principle 22 (a default can always be overridden). The rest of the call holds. **Change:** a part of the setting `visual`, 0.7 by default. Small.
 
-## Overtaken
+## Overtaken once their step is built, or code no caller reaches
 
 | Call | What | By |
 | --- | --- | --- |
-| Identity | "named and found alone, its query runs alongside the held element, and the two finding different elements is refused as several" | Phase 6b, step 4: the pin decides, and the query runs only when nothing else finds it. Ran: a Save renamed Saved with a new Save beside it: `it` is the first, nothing is refused |
-| Identity | "put as it is into the page for … a slow find …, each item of a web loop" | Phase 6b, step 4: into Playwright's isolated world, as pins (`src/steps/pagequery.ts`). What a member is, and the key book's keeping, hold |
-| 4a "The whole page" | Its users: screen blocks, picture queries, part pictures; "whether a picture query should look at the window only is Dan's call" | Phase 5b (a screen block takes the window) and phase 6b, step 4 ("a picture query scores the window's picture"). Only `screenshot --full` takes it. The refusal inside `shot` (its option `reach` with `fullPage`) is reached by no caller: delete it, or use it for item 5 |
-| 4a "A part picture" | "one that reaches beyond the window is cut from the whole page's" | Phase 6b, step 4: the wheel brings it into the window. Ran: the page sees no resize |
-| 4a "The live picture" | The failure recording at `diagnosis: 'full'` reads it | The lead's call on `onFailure` (step 1c): full size only at `dense` or `screen: true`; else the bell's small pictures. The rest holds (`mirror.e2e.ts`) |
-| 4c "The words" | The setting `diagnosis` with its `level` | The run timeline: a part of `timeline` |
-| 4c "What the steps' level switches" | Dropping focus needs `page`; below `page` each browser phrase fails | Phase 6b, step 4: `isolated` in both. That the change log and the slow frames need `isolated` holds |
-| 4c "The ways of doing a verb" | "the frozen page `page`" | Phase 5a: a Frozen Page check needs `outside` (`browserNeeds`). The rest holds |
-| 4c "The capture's parts" | "a step's own reads `page`" | Phase 6b, step 4: there is no such source; a step reads the frame |
-| 4d "The tentative cause" | "canvases are counted through Playwright's locator" | Phase 6b, step 4: read from the frame. The cause itself holds |
-| 4b "The selector engine and its key book" | "an observer on a document does not see into one" | The calls on a still page's read: the observer counts every open shadow root. The code still reads a shadow root again in each task (`pagequery.ts`), a cost with no reason left; 3e may drop it |
-| 4b "Three facts" | Three | A still page's read: four, with `counted` |
-| 5a "A failure", the settings | "`failureDiagnosis` is `on` or `off`" as a setting | The run timeline: a part of `timeline`. The rest holds |
+| 4a "The whole page" | The refusal inside `shot` (its option `reach` with `fullPage`) | Reached by no caller: only `screenshot --full` takes the whole page. Delete it with step 3e or 3t-1 |
 | 5a "Names" | `frames.steps`, the Run view's pair of pages | Phase 7's design; delete with step 4a. `frames.page`, `frozen.accept`, and a clip's page hold |
-| 5c "What changed is the frames' changes" | "a step's `--diff`" | Phase 7's design; goes with step 3b. `snap.diff` and `snap --since` hold, but for item 4 |
-| 5a, 5c, 4a "Housekeeping" | What was deleted, moved or renamed while building | Nothing to decide: the code says it |
 
 ## Holds as written
 

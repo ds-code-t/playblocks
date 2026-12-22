@@ -24,23 +24,11 @@ Chat `research-calls-older-1221`, 2026-12-21. The calls of `docs/open-items.md` 
 16. **An inch written as CSS writes it** (library round: "lengths are CSS units"). `1 inch` and `2.54 cm` read, `1in` and `1 in` do not. *Change:* add the short form `in`.
 17. **`step:` and `page:` are no entries of the registry** (2b: "not entries yet"). They still are not (`grammar.words --kind source` lists seven), and no step of the plan takes it up. *Change:* a line for 6b-1, which rewrites the sources of a reference.
 
-## Overtaken: the lead can delete these
+## Overtaken once their step is built
 
-Where a line names a part of a call, the rest of that call stands.
-
-- **Phase 0, "Build labels".** By step 2a's calls, as it says itself.
-- **Phase 0, "The spell check".** Only a deletion is left of it, which Git keeps; what stands is that "define … in …" shows after the line is read, for the first unknown word (test: `defineword.e2e.ts`).
-- **Phase 0, "The switch", its last sentence.** The pill block is gone with step 1b; the switch itself holds (test: `switchpill.e2e.ts`).
-- **Phase 0, "The outside reader": refs handed to the page once the overlay is attached,** by step 2e (the hand-over goes through DevTools, `src/driver-browser/held.ts`); **the failure recipe's picture,** by the call "The picture of the page at a failure is the one its composite holds".
-- **Phase 0, "Exports" and "The examples check": the counts** (1,962; 92 pieces), which are a record of the day.
-- **Phase 8, sentence forms: the line of `AGENTS.md` that goes** (it is gone), **and "43 of 149 templates and 228 of 436 words"** (under "Bugs" and step 4c; the grammar has 435 words now).
-- **Phase 8, the tools page: `session_lean`** (gone from the program), **and the receipt, its `counters=nodes+3` and `--diff`** once 3b lands (phase 7's design: the glance carries them).
-- **2d: the try lines of the pill, position and reach blocks,** by step 1b, which deleted the blocks; **the colour roles of the word kinds,** by step 3a.
+- **2d: the colour roles of the word kinds,** by step 3a.
 - **The identity build of 2026-12-17:** its list of members and its "one check" stand in `src/snapshot/same.ts`; which keys are trusted, and in what order, is the 2026-12-18 build's, and what a later run does with a kept element is phase 5b's. Fold it into the 2026-12-18 call.
-- **Definitions as blocks: a variant that keeps `find:` as written,** by step 2e, which took `find` out. `src/workbench/defparts.e2e.ts` still writes `find:` in its type file, so its three tests fail on main (in no list of bugs); with `query:` there two pass and the third asks only for its expected text to follow.
 - **Definitions as blocks: a file and an editor for each kind,** when 6c-1 lands (one `define(kind, name, parts)`). The same for 2b's `defs.add` through each file's own operation, and `defineDefinition('coupling', 'where', …)` in the `where` build.
-- **Gaps build of 2026-12-17: `audit the page` in the list of muted verbs,** by step 2e, which took the verb out.
-- **Features with no wording: the in-chain test `the Row with every checked Cell`,** by step 1a: a state in front filters, so the line finds a Row with a checked one, and "all are checked" is `the Row with no unchecked Checkbox` (run).
 - **Library round: "the default comparison is named `numerically`",** by 6a's design (`tidily`), once 6a.1 lands; today `"1.0" is "1"` and `"02134" is "2134"` hold (run). **"A value already written as the type stays as written when converted",** by 6a.3 (a saved value keeps its type and its original).
 
 ## Holds
@@ -72,5 +60,4 @@ Where a line names a part of a call, the rest of that call stands.
 
 - `it` does not reach the next `pb()` call: `click the "A" Button` and then, in a call of its own, `ensure it is visible` fails with `it is not visible … it may not be on the page`. The refusal should say that `it` points to nothing here.
 - The refusal of `run "Greet" passing "x"` teaches `run "Greet" with {{…}}`, which the grammar does not read: the word is `passing` (`src/steps/flow.ts`).
-- `src/workbench/defparts.e2e.ts` fails on main (under "Overtaken", definitions as blocks).
 - A number with a decimal point needs quotes: `ensure 10.4 is about 10` is refused at `.4`, and the refusal offers `ensure 10 is about 10`, another number. It should offer `"10.4"`.

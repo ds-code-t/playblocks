@@ -37,19 +37,8 @@ Which step takes them: 1 to 4 step 6a.1; 14 and 15 step 3l; 17 step 3m; 19 steps
 21. **Phase 3b, the dashboard's search reads through the one reader.** It reads, then drops the filters: `xref 'the second "View" Button'`, which the grammar refuses, answers ok with nothing (step 3f's finding 8, in no step of the plan). *Change:* refuse what the reader refuses, and say which filter the records cannot answer.
 22. **Phase 3b, one reader of a thing: a query takes a count and drops it.** `select page.html 'exactly 2 Buttons'`, and an agent's `find 'exactly 1 Button'`, give all three Buttons of a page with three, and no warning. *Change:* a count a query cannot hold is refused, as the other things a description cannot say are.
 
-## Overtaken: the lead can delete these, or the part named
+## Overtaken once their step is built
 
-- **Step 1a, `hidden` and `invisible` with nothing found:** the same decision is written under "Decided by the lead"; one of the two goes. It holds as run, and has a cost worth a line: `ensure the "Spiner" Image is hidden` and `ensure the "Save" Buton is hidden` pass on a misspelt name, so a check that holds because nothing was found should say so in the step's record.
-- **Phase 1, "The grammar's types come from their definitions":** said again, more fully, by phase 3e's first call.
-- **Phase 1, "The examples that used a word on a type without its tag":** a list of edits made; every example is read by the proof, and nothing is left to decide.
-- **Phase 1, "Element is judged like any type", its second half:** it answers a finding of a page that is gone. `Element` carries only `placed`, as "Which types carry which tag" says.
-- **Phase 3a, the guard, "typing those as bound is the one runner's (phase 6)":** phase 6 is built and did not do it; `Plan` alone carries the mark (read). The sentence goes, or becomes an open item.
-- **Phase 3a, records, "schema 9", and phase 6c step 3, "schema 10":** the dashboard's index is at schema 11.
-- **Phase 3a, a verb with no meaning:** refused as written, but where a project's verb gets its meaning is said three ways: the refusal says "a code line in its test", the phase 6 design says the project's blocks folder (not built), step 6c's design says its `way`. The last stands; the other two go.
-- **Phase 3d, "What `pb.test` reads … `asClaim`", and `asClaim` in "Where the cut goes":** phase 6a step 3 replaced it with `readClaim` in `src/steps/grammar.ts`.
-- **Phase 3d, "In lane C's file":** a note on who changed what; `profileRows` asks the reader.
-- **Phase 3e, "A motion of its own belongs to the one runner (phase 6)":** see 15.
-- **Phase 6a step 2, "two different adverbs on one comparison go to the lexicon's check":** no line can hold two: every place tried for a second adverb is refused by the reader.
 - **When their step is built:** `identifier` read as an id and matched as a name (step 3g; step 6a.2 puts `name` in its place), the value types that read something off a thing (phase 1; step 6a.2 makes them members), `has an "…" error` (step 3g; step 6a.2), numbers first (4; step 6a.1), `as "name"` (20; step 6b-2), `{{step: …}}` never pins the step layer (phase 3c; step 6b-1 changes what the layers are).
 
 ## Holds as written
