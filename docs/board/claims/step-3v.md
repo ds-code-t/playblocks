@@ -1,3 +1,0 @@
-chat: build-3v-1221
-since: 2026-12-22T04:43:44Z
-touches: src/driver/capture.ts (deleted: the reader in the page becomes src/driver-browser/inpage.ts, which gives what DevTools gives, and domsnap.ts writes both), src/driver/index.ts, secret.test.ts, attributes.ts (comment); src/driver-browser/driver.ts (read, #fromDomSnapshot, #fromWalker, refOf), domsnap.ts (where a hit test asks what is on top; the reply's type), refs.ts (refOf, pathOf), held.ts, variants.ts, their tests and README; src/snapshot/recipes.ts (base's words); src/steps/screen.ts (nodeNow) and screen.e2e.ts; src/agent/glanceops.ts, glance.ts (controlLines, the page with no control), their tests; scripts/page-script-check.test.ts, reader-fixture.ts; docs/plan.md, docs/open-items.md (3v's lines)
