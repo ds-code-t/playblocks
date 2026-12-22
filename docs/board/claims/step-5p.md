@@ -1,3 +1,3 @@
 chat: build-5p-1222
 since: 2026-12-22T10:39:20Z
-touches: src/driver-browser (domsnap.ts: serDoc and what a drawn part tells; paint.ts), src/snapshot (snapshot.ts: what is seen and reached), their tests; docs/plan.md, docs/open-items.md (5p's lines); the rest named once read
+touches: src/driver-browser: domsnap.ts (the hit tests, a drawn piece's box, a frame's padding, whether the window scrolls), inpage.ts (metInPage, a frame's padding), paint.ts (one reader of who is over whom), driver.ts (the points asked), their tests and README; src/snapshot: model.ts (two facts), snapshot.ts (#level's window and cover part, the bars, the scrollers), evidence.ts, outline.ts (one mark), their tests; src/agent/glance.ts and pageattention.ts (one line each); src/steps/ordinarypages.e2e.ts; after 5g: finder.ts and run.ts (what a refused click says); docs/plan.md, docs/open-items.md (5p's lines)
