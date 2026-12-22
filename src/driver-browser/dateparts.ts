@@ -81,6 +81,18 @@ function digitsFor(part: Part, held: Record<string, string | undefined>, half: b
   return v ?? '00';
 }
 
+/** The half of the day an hour is in, as its part counts them: 1 before noon, 2 after. */
+const halfOf = (held: Record<string, string | undefined>): number => (Number(held.hour) >= 12 ? 2 : 1);
+
+/** The number a part holds once the value is typed. */
+const numberFor = (part: Part, held: Record<string, string | undefined>, half: boolean): number =>
+  part.kind === 'ampm' ? halfOf(held) : Number(digitsFor(part, held, half));
+
+/** How long a page has to write a field its own way after the last key (ms). */
+const SETTLES = 200;
+/** How often a part the page wrote over is typed again. */
+const AGAIN = 3;
+
 /**
  * Type a value into a field made of parts, or empty it (`''`): the field is clicked, then each part
  * is typed where the keys are, moved to with Tab. `value` is written as the field holds it.
@@ -126,27 +138,49 @@ export async function typeInParts(
       await page.keyboard.press(now < i ? 'Tab' : 'Shift+Tab');
   };
   const half = parts.some((p) => p.kind === 'ampm');
-  for (const [i, part] of parts.entries()) {
-    if (value && part.kind === 'ampm') continue;
+  const fill = async (i: number) => {
+    const part = parts[i]!;
     await goTo(i);
-    if (value) await typeDigits(digitsFor(part, held!, half));
-    else await page.keyboard.press('Backspace');
-  }
-  if (!value) return;
-  if (half) {
+    if (!value) return page.keyboard.press('Backspace');
+    if (part.kind !== 'ampm') return typeDigits(digitsFor(part, held!, half));
     // Its words are the language's: a key goes through them until it is the half meant.
-    const i = parts.findIndex((p) => p.kind === 'ampm');
-    const want = Number(held!.hour) >= 12 ? 2 : 1;
-    await goTo(i);
-    for (let k = 0; k < 3 && (await partsOf(node))[i]?.now !== want; k++)
+    for (let k = 0; k < 3 && (await partsOf(node))[i]?.now !== halfOf(held!); k++)
       await page.keyboard.press('ArrowUp');
+  };
+  // The half of the day last: the hour is typed whichever half it says.
+  const inOrder = [...parts.keys()].sort(
+    (a, b) => Number(parts[a]!.kind === 'ampm') - Number(parts[b]!.kind === 'ampm'),
+  );
+  for (const i of inOrder) await fill(i);
+  if (!value) return;
+  /** The first part that holds something else than was typed into it, and what it holds. */
+  const wrong = async () => {
+    const after = await partsOf(node);
+    // All of them empty is the page's own doing, once it has taken the value.
+    if (after.every((p) => p.now === undefined)) return undefined;
+    const i = after.findIndex((p, k) => parts[k]?.kind === p.kind && p.now !== numberFor(p, held!, half));
+    return i < 0 ? undefined : { i, ...after[i]! };
+  };
+  // A page that writes the field back a moment after a key undoes what was typed: that part is emptied
+  // and typed again, as a person who sees it does.
+  const stillWrong = async () => {
+    let now = await wrong();
+    for (const end = Date.now() + SETTLES; now && Date.now() < end; now = await wrong())
+      await page.waitForTimeout(25);
+    return now;
+  };
+  let left = await stillWrong();
+  for (let more = AGAIN; left && more > 0; more--) {
+    await goTo(left.i);
+    await page.keyboard.press('Backspace');
+    await page.waitForTimeout(SETTLES / 2);
+    await fill(left.i);
+    left = await stillWrong();
   }
-  // Some parts filled and others not: no date. All of them empty is the page's own doing, once it
-  // has taken the value.
-  const after = await partsOf(node);
-  const empty = after.filter((p) => p.now === undefined);
-  if (empty.length && empty.length < after.length)
-    throw new PbError('E_STATE', `the field did not take "${value}": its ${empty[0].kind} is empty`, {
-      possibleCause: 'this may be because the page changes the field while it is typed',
-    });
+  if (left)
+    throw new PbError(
+      'E_STATE',
+      `the field did not take "${value}": its ${left.kind} is ${left.now ?? 'empty'}`,
+      { possibleCause: 'this may be because the page changes the field while it is typed' },
+    );
 }

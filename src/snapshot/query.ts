@@ -19,6 +19,7 @@ import {
   typeTags,
 } from '../element-types/index.ts';
 import { editDistance, PbError } from '../registry/index.ts';
+import { HOOD_NAME, hoodName } from './hoodname.ts';
 import type { Box, Level, RevealAction, SNode } from './model.ts';
 import type { Snapshot } from './snapshot.ts';
 import { xpath } from './xpath.ts';
@@ -768,7 +769,7 @@ export function queryOne(snap: Snapshot, q: Query, opts: QueryOptions = {}): Mat
       `nothing matches ${about.said}${snap.reduced ? ` (${snap.reduced})` : ''}`,
       {
         possibleCause: hidden.length
-          ? `this may be because ${hidden.length} match(es) exist but are not visible or reachable (full view only)${hiddenWhy(snap, hidden)}`
+          ? hiddenWhy(snap, hidden)
           : others.length
             ? `the type may be another one: a ${others.join(' and a ')} is called "${about.name}" there`
             : close.length
@@ -804,7 +805,10 @@ function absentWhy(snap: Snapshot, typeOnly: Query | undefined, opts: QueryOptio
       same = [
         ...new Set(
           query(snap, typeOnly, opts)
-            .map((m) => m.name.trim())
+            .map((m) => {
+              const hood = hoodName(snap.node(m.ref));
+              return (hood ? hood.shows : m.name).trim();
+            })
             .filter(Boolean),
         ),
       ];
@@ -822,8 +826,17 @@ function absentWhy(snap: Snapshot, typeOnly: Query | undefined, opts: QueryOptio
 
 /** Why the first hidden matches are hidden ("display none", "transparent"), for the message. */
 function hiddenWhy(snap: Snapshot, hidden: Match[]): string {
-  const why = [...new Set(hidden.map((m) => snap.byRef.get(m.ref)?.why).filter(Boolean))].slice(0, 3);
-  return why.length ? `: ${why.join('; ')}` : '';
+  const nodes = hidden.flatMap((m) => snap.byRef.get(m.ref) ?? []);
+  // There for a person to see, and called that by nothing a person reads.
+  const seen = nodes.filter((n) => n.level !== 'hidden');
+  if (seen.length) {
+    const [first] = seen;
+    const shows = hoodName(first!)?.shows;
+    const what = shows ? `${first!.ref} shows "${shows}"` : `${first!.ref} has that name`;
+    return `${HOOD_NAME}; ${what}${seen.length > 1 ? `, and ${seen.length - 1} more` : ''}`;
+  }
+  const why = [...new Set(nodes.map((n) => n.why).filter(Boolean))].slice(0, 3);
+  return `this may be because ${hidden.length} match(es) exist but are not visible or reachable (full view only)${why.length ? `: ${why.join('; ')}` : ''}`;
 }
 
 /** Whether the closest name differs from the one looked for only in letter case. */

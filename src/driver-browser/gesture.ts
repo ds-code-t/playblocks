@@ -9,10 +9,13 @@ import { engineIn, withEngines, worldEngine } from './engines.ts';
 import { kept } from './session.ts';
 import { giveUntold } from './untold.ts';
 
+/** How the engine says that a dropdown drawn in letters of its own has no option of a name, with those it has. */
+const NO_OPTION = 'pb-no-option';
+
 /**
  * Chained on an element: nothing where it is no dropdown; the dropdown itself; and after it the
  * options named, where its style draws their words in other letters (capitals), which Playwright,
- * going by the words as the page wrote them, does not find.
+ * going by the words as the page wrote them, does not find. A name that only the markup says is none.
  */
 const DROPDOWN = worldEngine(
   'pb-dropdown',
@@ -25,7 +28,9 @@ const DROPDOWN = worldEngine(
     const norm = (s) => s.replace(/\\s+/g, ' ').trim();
     const found = JSON.parse(body).map((want) =>
       [...root.options].find((o) => styledLetters(norm(o.text), letters) === norm(want)));
-    return found.every(Boolean) ? [root, ...found] : [root];
+    if (found.every(Boolean)) return [root, ...found];
+    const has = [...root.options].map((o) => styledLetters(norm(o.text), letters));
+    throw new Error(${JSON.stringify(NO_OPTION)} + JSON.stringify(has.slice(0, 12)) + '.');
   };
   return { queryAll: all, query: (root, body) => all(root, body)[0] || null };
 })()`,
@@ -203,11 +208,26 @@ export async function giveGesture(
     // Asked in Playwright's isolated world, where an element found in the frame is held.
     const frame = page.mainFrame();
     const named = () => `${engineIn(DROPDOWN, frame)}=${JSON.stringify(g.choose)}`;
-    const count = await withEngines(frame, [DROPDOWN], () =>
-      'locator' in at
-        ? at.locator(named()).count()
-        : (at as ElementHandle).$$(named()).then((all) => all.length),
-    ).catch(() => 0);
+    const asked = () =>
+      withEngines(frame, [DROPDOWN], () =>
+        'locator' in at
+          ? at.locator(named()).count()
+          : (at as ElementHandle).$$(named()).then((all) => all.length),
+      );
+    let count = 0;
+    // An option that comes a moment later is waited for, as Playwright waits.
+    for (const end = Date.now() + (timeout ?? 5000); ; await page.waitForTimeout(100)) {
+      const has = await asked().then(
+        (n) => void (count = n),
+        (e: Error) => new RegExp(`${NO_OPTION}(\\[.*?\\])\\.`).exec(e.message)?.[1],
+      );
+      if (!has) break;
+      if (Date.now() < end) continue;
+      const wanted = g.choose.map((c) => JSON.stringify(c)).join(' and ');
+      throw new PbError('E_NOT_FOUND', `the list has no option ${wanted}`, {
+        candidates: JSON.parse(has) as string[],
+      });
+    }
     if (count) {
       const options =
         count === 1

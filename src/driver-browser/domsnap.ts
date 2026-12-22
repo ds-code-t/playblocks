@@ -119,6 +119,8 @@ interface FieldsTold {
   partly: Set<number>;
   /** What the browser draws, in its own language, on a submit or reset button the page gives no value. */
   words: Map<number, string>;
+  /** The letters (`text-transform`) a placeholder has of its own, where a style gives it some. */
+  letters?: Map<number, string>;
 }
 
 /** What a page drew on a canvas (src/steps/canvastext.ts keeps the notes), and the canvas's own size. */
@@ -632,6 +634,46 @@ export async function styleSheetsOf(cdp: CDPSession): Promise<SheetText[]> {
   return out;
 }
 
+/**
+ * The letters a sheet gives the placeholders alone (`.find::placeholder { text-transform: uppercase }`),
+ * by backend id: the reply tells a field's style, not its placeholder's. The browser matches the
+ * selectors, in the top document, and only where a sheet has such a rule.
+ */
+export async function placeholderLetters(
+  cdp: CDPSession,
+  root: Promise<number | undefined>,
+  sheets: SheetText[],
+): Promise<Map<number, string> | undefined> {
+  const rules = sheets.flatMap((s) => placeholderRulesIn(s.text));
+  const nodeId = rules.length ? await root : undefined;
+  if (nodeId === undefined) return undefined;
+  const out = new Map<number, string>();
+  // In the sheets' order: a later rule has the last word.
+  for (const { on, letters } of rules) {
+    const { nodeIds } = (await cdp
+      .send('DOM.querySelectorAll', { nodeId, selector: on })
+      .catch(() => ({ nodeIds: [] }))) as { nodeIds: number[] };
+    for (const id of await backendsOf(cdp, nodeIds)) out.set(id, letters);
+  }
+  return out;
+}
+
+/** The rules of a style sheet that give a placeholder letters of its own. */
+export function placeholderRulesIn(css: string): { on: string; letters: string }[] {
+  if (!/placeholder/.test(css) || !/text-transform/.test(css)) return [];
+  const pseudo = /::?(?:-webkit-input-|-moz-|-ms-input-)?placeholder\b/i;
+  return [...css.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{([^{}]*)\}/g)].flatMap(
+    ([, sel, body]) => {
+      const letters = /(?:^|;)\s*text-transform\s*:\s*([\w-]+)/i.exec(body!)?.[1];
+      if (!letters) return [];
+      return sel!
+        .split(',')
+        .filter((part) => pseudo.test(part))
+        .map((part) => ({ on: part.replace(pseudo, '').trim() || '*', letters }));
+    },
+  );
+}
+
 /** Rules that show content on hover ("menu:hover .items { display: block }") in the page's sheets. */
 export function hoverRulesOfSheets(sheets: SheetText[]): { full: string; host: string }[] {
   return sheets.flatMap((s) => hoverRulesIn(s.text));
@@ -917,7 +959,8 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
           ? attr(n, 'placeholder')
           : '';
     if (!text) return '';
-    const drawn = styled(n, text);
+    const own = text === attr(n, 'placeholder') ? opts.fields?.letters?.get(n.backend) : undefined;
+    const drawn = own === undefined ? styled(n, text) : styledLetters(text, own);
     return drawn !== text && holdsMasked(text) ? text : drawn;
   };
   const textIn = (n: Nd, of: (text: Nd) => string): string =>
@@ -1215,6 +1258,7 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
       );
     if (hasAlt(n)) return false;
     if (tag === 'input' && (labelsOf(n).length || attributeWords(n))) return false;
+    if (tag === 'textarea' && attr(n, 'placeholder')) return false;
     if ((tag === 'select' || tag === 'textarea') && labelsOf(n).length) return false;
     return true;
   };

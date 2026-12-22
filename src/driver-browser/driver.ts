@@ -26,6 +26,7 @@ import {
   styleSheetsOf,
   imageColourOf,
   imagesBehindText,
+  placeholderLetters,
   readDomTree,
   STYLES,
   topLayerOf,
@@ -265,6 +266,7 @@ export class BrowserDriver implements Driver {
         };
       scale = px;
       const [topLayer, focused, fields] = await elsewhere;
+      const letters = await placeholderLetters(cdp, dom, sheetTexts).catch(() => undefined);
       const hoverRules = hoverRulesOfSheets(sheetTexts);
       sheets = documentSheets(reply, sheetTexts);
       this.lastSheets = sheets;
@@ -276,7 +278,7 @@ export class BrowserDriver implements Driver {
         px,
         topLayer,
         focused,
-        fields,
+        fields: letters ? { ...fields, letters } : fields,
         hoverRules,
         imageBg,
       });
@@ -412,7 +414,12 @@ export class BrowserDriver implements Driver {
         px: 1,
         topLayer: new Set(got.topLayer),
         focused: got.focused,
-        fields: { invalid: new Set(got.invalid), partly: new Set(got.partly), words: new Map() },
+        fields: {
+          invalid: new Set(got.invalid),
+          partly: new Set(got.partly),
+          words: new Map(),
+          letters: new Map(got.letters),
+        },
         hoverRules: hoverRulesOfSheets(got.sheets),
         ...(frame === main ? { imageBg: await this.#behindText(got.reply, 'css') } : {}),
         prefix,

@@ -287,6 +287,7 @@ test('both readers give the same markup, the same text as drawn and the same lev
   await page.setContent(`<title>More</title><style>
       .kg::after { content: " " attr(data-unit) } .icon::before { content: "\\2605" / "Star" }
       .up, .up input { text-transform: uppercase } .title { text-transform: capitalize }
+      .town::placeholder, #none::placeholder { text-transform: uppercase } .up .town::placeholder { text-transform: capitalize }
       .drop::first-letter { font-size: 2em; text-transform: uppercase } .narrow { width: 90px } .two { columns: 2; width: 300px }
       .dark { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='8'%3E%3Crect width='8' height='8' fill='%23224466'/%3E%3C/svg%3E"); color: #fff }
       .blend { mix-blend-mode: multiply; background: #ff0; color: #808 }
@@ -294,6 +295,8 @@ test('both readers give the same markup, the same text as drawn and the same lev
     <ul><li>Apple</li><li style="list-style:square">Pear</li></ul>
     <ol start="4"><li>Four</li><li value="9">Nine</li></ol><ol reversed><li>Two</li><li>One</li></ol>
     <div class="up"><input placeholder="find a shop"><input type="submit" value="place order"><i hidden>not yet</i></div>
+    <input class="town" placeholder="find a town"><textarea class="town" placeholder="any notes"></textarea>
+    <p class="up"><input class="town" placeholder="near the sea"></p>
     <p class="title">one two-three don't</p><p class="drop">read as drawn</p>
     <p class="up">pay now stra&szlig;e</p><p class="narrow">hello wide  world
       of <a href="#a">things that wrap</a></p>
@@ -315,7 +318,14 @@ test('both readers give the same markup, the same text as drawn and the same lev
   assert.ok(markup.some((l) => l.includes('data-pb-border="200,30,30"')));
   assert.ok(markup.some((l) => l.includes('data-pb-marker="9. "')));
   assert.ok(markup.some((l) => l.includes('data-pb-checked="mixed"')));
-  for (const words of ['data-pb-words="FIND A SHOP"', 'NOT YET', "One Two-Three Don't"])
+  for (const words of [
+    'data-pb-words="FIND A SHOP"',
+    'data-pb-words="FIND A TOWN"',
+    'data-pb-words="ANY NOTES"',
+    'data-pb-words="Near The Sea"',
+    'NOT YET',
+    "One Two-Three Don't",
+  ])
     assert.ok(
       markup.some((l) => l.includes(words)),
       words,

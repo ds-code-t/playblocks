@@ -75,7 +75,11 @@ test('a control the page draws itself is worked by what is drawn, in a test and 
       assert.equal(await checked(id), true, `${way}: ${name}`);
       await run(`ensure the ${name} is checked`);
     }
-    assert.equal(await page.evaluate(() => location.hash), '', 'the box was pressed, not the link in its label');
+    assert.equal(
+      await page.evaluate(() => location.hash),
+      '',
+      'the box was pressed, not the link in its label',
+    );
     await run('set the "Agree" Checkbox to "unchecked"');
     assert.equal(await checked('agree'), false, way);
     await run('hover over the "Gift wrap" Checkbox');

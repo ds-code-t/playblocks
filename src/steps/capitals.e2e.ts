@@ -8,6 +8,7 @@ import { runTests } from '../config/index.ts';
 const PAGE = `<style>
   .up { text-transform: uppercase } .cap { text-transform: capitalize }
   .first::first-letter { text-transform: uppercase; font-size: 30px }
+  .town::placeholder { text-transform: uppercase } .low { text-transform: lowercase }
 </style>
 <button class="up" onclick="said.textContent = 'paid'">pay now</button>
 <button class="cap">send the order</button>
@@ -15,7 +16,8 @@ const PAGE = `<style>
 <a href="#more" class="up">read more</a>
 <h2 class="up">your basket</h2>
 <label class="up">full name <input id="full"></label>
-<input class="up" id="find" placeholder="find a shop">
+<input class="up" id="find" placeholder="find a shop"> <input class="town" placeholder="find a town">
+<textarea class="low" placeholder="ANY NOTES"></textarea>
 <p class="up">shipping address</p>
 <p class="first">hello there</p>
 <label>Colour <select class="up"><option>red</option><option>navy blue</option></select></label>
@@ -33,6 +35,8 @@ const HOLD = [
   'ensure the "READ MORE" Link is visible',
   'ensure the "YOUR BASKET" Heading is visible',
   'enter "Ada" into the "FULL NAME" Textbox, then ensure the "FULL NAME" Textbox is "Ada"',
+  'ensure the "PLACE ORDER" Button is "PLACE ORDER", then save the "PLACE ORDER" Button text as "t", then click the "{{t}}" Button',
+  'enter "Oslo" into the "FIND A TOWN" Textbox, then enter "none" into the "any notes" Textarea',
   'enter "Oslo" into the "FIND A SHOP" Textbox, then ensure the "FIND A SHOP" Textbox is "Oslo"',
   'ensure the "SHIPPING ADDRESS" Text is visible',
   'ensure the "Hello there" Text is visible',
@@ -41,6 +45,7 @@ const HOLD = [
   'save the 1st Cell as "c", then ensure "{{c}}" is "NEW ORDERS", then ensure the 1st Cell is "{{c}}"',
   'save the 1st Cell text as "t", then ensure "{{t}}" is "NEW ORDERS"',
   'select "NAVY BLUE" from the "Colour" Dropdown, then ensure the "Colour" Dropdown is "NAVY BLUE"',
+  'save the "Colour" Dropdown as "c", then ensure "{{c}}" is "RED", then ensure the "Colour" Dropdown is "{{c}}"',
   'click the "Tell" Button, then wait for 1 second, then ensure the "SAVED FOR LATER" Text was visible',
 ];
 /** Lines that name what the markup says and no person sees. */
@@ -49,6 +54,8 @@ const REFUSED = [
   'click the "place order" Button',
   'ensure the "shipping address" Text is visible',
   'click the Cell containing "new orders"',
+  'enter "Oslo" into the "find a town" Textbox',
+  'select "navy blue" from the "Colour" Dropdown',
 ];
 
 test('words a style draws in capitals are named, compared and saved as a person reads them', async (t) => {

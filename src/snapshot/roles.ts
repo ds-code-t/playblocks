@@ -135,6 +135,7 @@ const NAME_FROM_CONTENT = new Set([
   'row',
   'text',
   'status',
+  'alert',
 ]);
 
 /**
@@ -236,6 +237,17 @@ export function explicitLabel(el: Element, known: Known): string {
 /** What a browser draws on a button the page gives no value, in English: where the browser was not asked. */
 export const UNNAMED_BUTTON: Readonly<Record<string, string>> = { submit: 'Submit', reset: 'Reset' };
 
+/**
+ * What a person reads on a button made of an `<input>`: its value in the letters a style draws, or
+ * what the browser draws where the page gives none; undefined for any other element.
+ */
+export function buttonWords(el: Element): string | undefined {
+  if (el.localName.toLowerCase() !== 'input') return undefined;
+  const type = (el.getAttribute('type') ?? '').toLowerCase();
+  if (!/^(submit|button|reset)$/.test(type)) return undefined;
+  return norm(el.getAttribute(ATTR.words) ?? el.getAttribute('value') ?? UNNAMED_BUTTON[type]);
+}
+
 export function nameOf(el: Element, role: string, known: Known): string {
   const lb = el.getAttribute('aria-labelledby');
   if (lb) {
@@ -245,12 +257,11 @@ export function nameOf(el: Element, role: string, known: Known): string {
   const al = norm(el.getAttribute('aria-label'));
   if (al) return al;
   const tag = el.tagName.toLowerCase();
+  const onButton = buttonWords(el);
+  if (onButton !== undefined) return onButton;
   if (tag === 'input' || tag === 'select' || tag === 'textarea') {
-    const type = (el.getAttribute('type') ?? '').toLowerCase();
     // In the letters a style draws, where it draws others.
     const drawn = el.getAttribute(ATTR.words);
-    if (['submit', 'button', 'reset'].includes(type))
-      return norm(drawn ?? el.getAttribute('value') ?? UNNAMED_BUTTON[type]);
     const l = explicitLabel(el, known);
     if (l) return l;
     return norm(el.getAttribute('title') || drawn || el.getAttribute('placeholder'));
@@ -269,13 +280,14 @@ export function nameOf(el: Element, role: string, known: Known): string {
 }
 
 export function controlValue(el: Element): string | undefined {
+  const onButton = buttonWords(el);
+  if (onButton !== undefined) return onButton || undefined;
   const v = el.getAttribute(ATTR.value);
   if (v !== null) return v;
   const tag = el.tagName.toLowerCase();
   if (tag === 'input') {
     const type = (el.getAttribute('type') ?? 'text').toLowerCase();
-    if (['checkbox', 'radio', 'submit', 'button', 'reset', 'image', 'hidden'].includes(type))
-      return undefined;
+    if (['checkbox', 'radio', 'image', 'hidden'].includes(type)) return undefined;
     return el.getAttribute('value') ?? '';
   }
   if (tag === 'textarea') return el.textContent ?? '';

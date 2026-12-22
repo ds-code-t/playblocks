@@ -10,9 +10,17 @@ const PAGE = `<label>Due <input id="due" type="date"></label><label>At <input id
   <label>Volume <input id="volume" type="range"></label><label>Fine <input id="fine" type="range" max="1" step="0.05"></label>
   <label>Far <input id="far" type="range" max="1000"></label><label>Fours <input id="fours" type="range" step="4"></label>
   <label>Off <input id="off" type="range" disabled></label>
+  <label>Slow <input id="slow" type="date"></label><label>Fixed <input id="fixed" type="date"></label>
   <span id="turned" role="slider" tabindex="0" aria-label="Turned" aria-valuemin="0" aria-valuemax="10" aria-valuenow="3" style="display:inline-block;width:20px;height:20px;background:#999"></span>
   <span id="stuck" role="slider" tabindex="0" aria-label="Stuck" aria-valuenow="3" style="display:inline-block;width:20px;height:20px;background:#999"></span>
   <script>
+    // One a page is slow with, and writes back as it was after each key; one whose year it keeps.
+    slow.oninput = () => {
+      const [was, t] = [slow.value, performance.now()];
+      while (performance.now() - t < 12);
+      setTimeout(() => { slow.value = was; }, 5);
+    };
+    fixed.oninput = () => { fixed.value &&= '2000' + fixed.value.slice(-6); };
     turned.onkeydown = (e) => {
       const by = { ArrowUp: -1, ArrowDown: 1 }[e.key];
       if (by) turned.setAttribute('aria-valuenow', Math.min(10, Math.max(0, +turned.getAttribute('aria-valuenow') + by)));
@@ -54,6 +62,15 @@ test('a date, a time and a slider hold what a step gives them', async (t) => {
   // A slider whose Up key lowers it.
   await run('set the "Turned" Slider to "7"');
   assert.equal(await page.locator('#turned').getAttribute('aria-valuenow'), '7');
+  // A page that writes the field back while it is typed: what it undid is typed again, or the step says so.
+  for (const day of ['2027-03-14', '2026-11-30', '2027-10-02']) {
+    await run(`enter "${day}" into the "Slow" Date Box`);
+    assert.equal(await value('slow'), day);
+  }
+  await assert.rejects(
+    run('enter "2027-03-14" into the "Fixed" Date Box'),
+    /did not take "2027-03-14": its year is 2000/,
+  );
   // What cannot be is said, and never passes.
   await assert.rejects(run('enter "soon" into the "Due" Date Box'), /"soon" cannot be read as date/);
   await assert.rejects(run('set the "Volume" Slider to "loud"'), /"loud" cannot be read as number/);

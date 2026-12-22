@@ -12,6 +12,7 @@ import {
   textMatches,
 } from '../lexicon/index.ts';
 import { PbError } from '../registry/index.ts';
+import { HOOD_NAME } from '../snapshot/index.ts';
 import { forUse } from '../template/index.ts';
 import { statusIs, stepStatus } from './background.ts';
 import { type DoKit, defineDoer } from './doers.ts';
@@ -509,7 +510,7 @@ async function missing(a: StepAction, t: Target, s: Surface, k: DoKit): Promise<
     }`,
     {
       possibleCause: hiddenName
-        ? 'this may be because the name is only an aria-label or another hidden name; in human mode only what a person can see names a thing (step out of human mode for this phrase, or name it by what shows)'
+        ? HOOD_NAME
         : 'this may be because nothing on the page matches the description yet',
     },
   );

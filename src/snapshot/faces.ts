@@ -56,7 +56,8 @@ export function faceOf(tree: Tree, n: SNode, known: Known): Face | undefined {
       : { drawn: label, own: false };
   }
   // With no label, a drawing that takes the click itself.
-  const clicked = part && [part, ...tree.ancestors(part).slice(0, UP)].some((a) => a.el.hasAttribute(ATTR.click));
+  const clicked =
+    part && [part, ...tree.ancestors(part).slice(0, UP)].some((a) => a.el.hasAttribute(ATTR.click));
   return clicked ? { drawn: part, own: false } : undefined;
 }
 

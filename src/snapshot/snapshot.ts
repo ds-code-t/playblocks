@@ -16,6 +16,7 @@ import {
   type Thresholds,
 } from './model.ts';
 import {
+  buttonWords,
   CONTROLS,
   contentText,
   controlValue,
@@ -466,6 +467,7 @@ export class Snapshot {
    * or shown (a node's `value` is the kept frame's).
    */
   heldValue(n: SNode): string | undefined {
+    if (buttonWords(n.el) !== undefined) return n.value;
     return heldRead(this.file)?.values.get(n.ref) ?? n.value;
   }
 
@@ -519,7 +521,10 @@ export class Snapshot {
         role,
         name: nameOf(el, role, known),
         // A read held in memory gives the text as drawn (`heldValue` gives its values in full).
-        text: (held?.drawn.get(ref) || contentText(el, known)).slice(0, held ? undefined : 200),
+        text: (buttonWords(el) ?? (held?.drawn.get(ref) || contentText(el, known))).slice(
+          0,
+          held ? undefined : 200,
+        ),
         value: controlValue(el),
         states: statesOf(el, role, at, known),
         level: 'visible',
@@ -1091,11 +1096,14 @@ export class Snapshot {
 
   #labels(known: Known): void {
     const unlabelled: [number, SNode][] = [];
+    /** The labels that say whose they are: they name that field, and none that stands beside them. */
+    const owned = new Set<Element>();
     for (const [k, c] of this.nodes.entries()) {
       if (!CONTROLS.has(c.role)) continue;
       const explicit = explicitLabel(c.el, known);
       if (explicit) {
         const labelEl = c.el.closest('label') ?? known.labelsOf(c.el)[0];
+        if (labelEl && c.level !== 'hidden') owned.add(labelEl);
         c.label = { ref: labelEl ? this.byEl.get(labelEl)!.ref : c.ref, score: 1, text: explicit };
       } else if (!c.el.hasAttribute('aria-label') && !c.el.hasAttribute('aria-labelledby'))
         unlabelled.push([k, c]);
@@ -1105,7 +1113,12 @@ export class Snapshot {
     // is not its label.
     const texts = this.nodes.filter(
       (n) =>
-        n.level !== 'hidden' && !CONTROLS.has(n.role) && n.role !== 'button' && !n.src && this.#ownText(n),
+        n.level !== 'hidden' &&
+        !CONTROLS.has(n.role) &&
+        n.role !== 'button' &&
+        !n.src &&
+        this.#ownText(n) &&
+        !owned.has(n.el.closest('label')!),
     );
     const near = new Bands(texts);
     const between = new Bands(this.nodes.filter((o) => CONTROLS.has(o.role) || o.role === 'button'));

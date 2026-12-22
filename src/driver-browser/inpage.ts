@@ -33,6 +33,8 @@ export interface InPageReply {
   /** The fields a person left invalid, and the checkboxes the page ticks partly. */
   invalid: number[];
   partly: number[];
+  /** The letters a placeholder has of its own, by its field. */
+  letters: [number, string][];
   focused?: number;
   /** The style sheets a script may read: one of another site it may not. */
   sheets: SheetText[];
@@ -95,6 +97,7 @@ export function readInPage(opts: InPageOptions): string {
   const topLayer: number[] = [];
   const invalid: number[] = [];
   const partly: number[] = [];
+  const letters: [number, string][] = [];
   const canvases: [string, CanvasNotes][] = [];
   const roots: ShadowRoot[] = [];
   const numbers = new Map<Node, number>();
@@ -316,6 +319,10 @@ export function readInPage(opts: InPageOptions): string {
     if (typeof el.onclick === 'function' || el.isContentEditable) nodes.isClickable.index.push(i);
     if (matches(el, ':modal') || matches(el, ':popover-open') || matches(el, ':fullscreen')) topLayer.push(i);
     if (matches(el, ':user-invalid')) invalid.push(i);
+    if (el.getAttribute('placeholder')) {
+      const own = getComputedStyle(el, '::placeholder').textTransform;
+      if (own && own !== getComputedStyle(el).textTransform) letters.push([i, own]);
+    }
 
     // Laid out: it has a box, and is in no part the browser leaves out (a closed <details>, an
     // element under content-visibility: hidden), which is not measured: measuring lays it out.
@@ -409,6 +416,7 @@ export function readInPage(opts: InPageOptions): string {
     topLayer,
     invalid,
     partly,
+    letters,
     ...(focused !== undefined ? { focused } : {}),
     sheets,
     canvases,

@@ -55,6 +55,7 @@ import {
   isSnapshotFile,
   Snapshot,
   type SnapshotFile,
+  HOOD_NAME,
   snapshotData,
   pageWords,
   query,
@@ -988,7 +989,7 @@ async function notFoundSaid<T>(a: StepAction, ctx: RunCtx, fn: () => Promise<T>)
       }`,
       {
         possibleCause: hiddenName
-          ? 'this may be because the name is only an aria-label or another hidden name; in human mode only what a person can see names a thing (step out of human mode for this phrase, or name it by what shows)'
+          ? HOOD_NAME
           : ((e as PbError).possibleCause ??
             'this may be because nothing on the page matches the description yet'),
       },
@@ -3337,8 +3338,7 @@ async function onPage(a: StepAction, ctx: RunCtx): Promise<unknown> {
     }
     case 'wait for':
       if (a.stepState) return waitForState(text(a.value), a.stepState, a.timeout ?? timeout ?? 30_000);
-      if (a.ms !== undefined)
-        return new Promise((r) => setTimeout(r, a.ms));
+      if (a.ms !== undefined) return new Promise((r) => setTimeout(r, a.ms));
       {
         // Its thing, one of several, or the Loading (editable in the project).
         const { things, gone } = waitedFor(a);

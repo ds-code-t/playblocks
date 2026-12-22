@@ -4,12 +4,14 @@
 //   n14 textbox "Email" ="ava@x.test" [required]
 //   n20 link "Next" ~scroll page dy=900
 //   n31 clickable "Quarterly report" (guessed from the text beside it)
+//   n34 button "×" (named "Close" under the hood)
 // Every surface that shows an outline (`snap`, `snapshot.outline`, the Workbench's Page tab, the
 // changes between two snapshots, the glance) cuts it here, by one slice.
 import { rolesOfTypes } from '../element-types/index.ts';
 import { PbError } from '../registry/index.ts';
 import { guessOf, isClickable, NAME_LENGTH } from './clickable.ts';
 import { nodeFp } from './fp.ts';
+import { hoodName } from './hoodname.ts';
 import type { RevealAction, SNode } from './model.ts';
 import { query, queryOne } from './query.ts';
 import { contentText, INTERACTIVE, tickedPartly } from './roles.ts';
@@ -166,13 +168,22 @@ const named = (n: SNode): boolean => contentText(n.el).length <= NAME_LENGTH;
 /** The roles that say nothing of an element: its text, or the click handler on it, says what it is. */
 const PLAIN = new Set(['generic', 'none', 'presentation', 'listitem', 'paragraph', 'text']);
 
-/** What an element's line says of it: its role, its name (or the one guessed for it), its value and its states. */
-export function saidOfNode(snap: Snapshot, n: SNode): string {
+/**
+ * What an element's line says of it: its role, its name (or the one guessed for it), the words of its
+ * own that the name does not say, its value and its states. In human mode a name nobody reads is told
+ * as one, after what is read there.
+ */
+export function saidOfNode(snap: Snapshot, n: SNode, mode: 'human' | 'full' = 'human'): string {
   const clicked = isClickable(snap, n);
   const guess = guessOf(snap, n);
+  const hood = mode === 'human' && !guess ? hoodName(n) : undefined;
   let line = clicked && PLAIN.has(n.role) ? 'clickable' : n.role === 'generic' ? 'text' : n.role;
-  const name = guess?.name ?? (n.role === 'generic' ? ownText(n) : n.name);
+  const own = ownText(n);
+  const name = guess?.name ?? (n.role === 'generic' ? own : hood?.shows || n.name);
   if (name) line += ` ${JSON.stringify(name.slice(0, NAME_LENGTH))}`;
+  // The loose words of a part that is called something else (a dialog's question beside its buttons).
+  if (own && n.role !== 'generic' && !INTERACTIVE.has(n.role) && !name.includes(own))
+    line += ` says ${JSON.stringify(own.slice(0, NAME_LENGTH))}`;
   if (n.value !== undefined && n.value !== '' && n.value !== name)
     line += ` =${JSON.stringify(n.value.slice(0, 60))}`;
   // Closed is said only of what opens in place: the roles of the types that carry `expandable`.
@@ -180,6 +191,10 @@ export function saidOfNode(snap: Snapshot, n: SNode): string {
   if (tickedPartly(n.el)) st.push('partly checked');
   if (clicked && !PLAIN.has(n.role)) st.push('clickable');
   if (st.length) line += ` [${st.join(',')}]`;
+  if (hood)
+    line += hood.shows
+      ? ` (named ${JSON.stringify(hood.name.slice(0, NAME_LENGTH))} under the hood)`
+      : ' (under the hood)';
   if (guess)
     line += ` (guessed from ${guess.from.join(' and ')}${guess.alike ? `; ${guess.alike} read alike` : ''})`;
   return line;
@@ -187,7 +202,7 @@ export function saidOfNode(snap: Snapshot, n: SNode): string {
 
 /** One element's line. */
 export function lineOf(snap: Snapshot, n: SNode, slice: Slice = {}): string {
-  let line = `${n.ref} ${saidOfNode(snap, n)}`;
+  let line = `${n.ref} ${saidOfNode(snap, n, slice.mode)}`;
   if (n.label && n.label.score < 1) line += ` (label ${n.label.ref} ${n.label.score})`;
   if (n.level === 'reachable' && n.reveal) line += ` ~${revealText(n.reveal)}`;
   if (n.level === 'hidden' && slice.mode === 'full') line += ' !hidden';

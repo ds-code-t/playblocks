@@ -125,15 +125,18 @@ export function lookOf(n: SNode, value = n.value): Look {
     states,
     ...(value !== undefined ? { value } : {}),
     ...(inParts(type) ? { inParts: type } : {}),
-    // What a person reads: a field's value, a bar's words or its number, a label's caption (a
-    // WinForms label named "Status" shows "Ready"), else the element's name, else its text.
+    // What a person reads: a field's value, what is chosen in a list, a bar's words or its number, a
+    // label's caption (a WinForms label named "Status" shows "Ready"), else the element's name, else
+    // its text.
     text: (field
       ? (value ?? '')
-      : BARS.has(n.role)
-        ? n.text || (value ?? '')
-        : n.role === 'text'
-          ? n.text || n.name
-          : n.name || n.text
+      : n.role === 'combobox' || n.tag === 'select'
+        ? (value ?? n.text)
+        : BARS.has(n.role)
+          ? n.text || (value ?? '')
+          : n.role === 'text'
+            ? n.text || n.name
+            : n.name || n.text
     ).trim(),
   };
 }
