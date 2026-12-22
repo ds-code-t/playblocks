@@ -236,6 +236,34 @@ test('the Default Context is where the line started, in a loop too', async ({ pa
   expect(await first()).toBe('Bread');
 });
 
+test('a place behind \`of\` and behind a group leads there, and \`it\` takes none', async ({ page, context }) => {
+  await open(page, context);
+  await pb('click all of the "Go" Buttons in the "Alice" Browser');
+  await pb('click (the "Go" Button) in the "Tabby" Tab');
+  await pb('ensure the "Went" Button in the "Alice" Browser is visible, then ensure the "Went" Button in the "Tabby" Tab is visible');
+  // Nothing was pressed on the test's own page.
+  await pb('ensure the "Go" Button is visible, then ensure the "Went" Button does not exist');
+  for (const line of [
+    'ensure exactly 1 of the Rows in the "Alice" Browser contain "Kim"',
+    'ensure all of the Rows in the "Tabby" Tab contain "x"',
+    'ensure none of the Rows in the "Alice" Browser contain "Ada"',
+    'ensure (the 1st Row) in the "Alice" Browser contains "Kim"',
+    'ensure (the 1st Row in the "Alice" Browser) containing "Kim" is visible',
+  ])
+    expect(await fails(line), line).toBe('holds');
+  for (const line of [
+    'ensure none of the Rows in the "Alice" Browser are visible',
+    'ensure exactly 1 of the Rows in the "Alice" Browser contain "Ada"',
+    'ensure (the 1st Row in the "Alice" Browser) containing "Ada" is visible',
+    'click 2 of the "Went" Buttons in the "Alice" Browser',
+  ])
+    expect(await fails(line), line).not.toBe('holds');
+  expect(await gives('for all of the Rows in the "Alice" Browser, save the 1st Cell as "v"')).toBe('Max');
+  expect(String(await gives('save all of the Rows in the "Tabby" Tab as "v"'))).toMatch(/Vic/);
+  expect(await fails('click the "Go" Button, then click it in the "Alice" Browser')).toMatch(/is where it was found/);
+  expect(await first()).toBe('Ada');
+});
+
 test('a line that closes the browser behind an app leaves the app in focus', async ({ page, context }) => {
   await open(page, context);
   await pb('switch to the "Alice" Browser, then switch to the "Orders" App');
@@ -277,7 +305,7 @@ test('a line reaches another browser, tab or app from wherever it says so, and o
   // The app is a recorded window (a tree of UI Automation), so this runs on every machine.
   const window = join(REPO, 'src', 'driver-windows', 'fixtures', 'orders.uia.json');
   const s = await runTests(dir, {}, { ...process.env, PLAYBLOCKS_UIA_FIXTURE: window });
-  assert.deepEqual([s.passed, s.failed, s.flaky], [14, 0, 0], JSON.stringify(s.failures, null, 1));
+  assert.deepEqual([s.passed, s.failed, s.flaky], [15, 0, 0], JSON.stringify(s.failures, null, 1));
   // Each step after a `verify` that failed softly ran.
   assert.equal(readFileSync(join(dir, 'went-on.txt'), 'utf8').trim().split('\n').length, 6);
   const logs = readdirSync(join(dir, 'playblocks-results'), { recursive: true, encoding: 'utf8' })
