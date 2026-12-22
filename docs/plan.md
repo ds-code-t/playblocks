@@ -33,6 +33,7 @@ Each step says what it waits on. A step whose wait is over runs beside any other
 
 ### Free now
 
+- **6a.2 Members (L).** Waits on: nothing. First in the order: phase 6's path runs through it. As `docs/review/2026-12-21-6a-design.md` says (sections 5 and 7): the possessive, `its` and `whose`, one reader of what a thing holds, the orders of a value and a label.
 - **5g. Lines 5c found that find, name or act wrongly (M to L).** Waits on: nothing. The same page, findings 3, 4, 7, 9, 10, 13 and 14: the recorder and Pick write Active Element for what has the focus (`src/steps/naming.ts`); on a live session a line fails when its own click draws the list again (`src/steps/ondriver.ts`); a kept element is a place only behind a thing, and a loop in a loop; `in every Form:` with steps under it runs them once; a chosen radio is not selected; an element named in one browser is pressed in another; the small points. And under "Bugs": failure messages that name an element by its role (`describeNode`, found by step 4a); a check over hundreds of things that pins each for `it` (found by step 3t-1); a signal's `where` read by nothing, and `whenever the … signal shows` that never fires for a signal on a log line, a picture or a blank screen (`src/records/signals.ts`, `src/steps/triggers.ts`, found by step 6d-2); `src/steps/remote.e2e.ts` that now and then never exits (found by step 6d-1a); a check outside the Main Area that says only `it may not be on the page`, and `click the "Delete" Button in the 1st Row as "r"` that fails once its click deleted the row (found by step 5d).
 - **5i. Passes: steps 3q, 3w and 3y.** Waits on: nothing. Their lines under "Second pass" in `docs/open-items.md`.
 - **5j. Passes: steps 5e, 5h and 3z (with 6a.1).** Waits on: nothing. Their lines under "Second pass".
@@ -49,7 +50,6 @@ Each step says what it waits on. A step whose wait is over runs beside any other
 
 Each is built from its design page (above), like any step, its calls listed for review.
 
-- **6a.2 Members (L).** Waits on: nothing. As `docs/review/2026-12-21-6a-design.md` says (sections 5 and 7): the possessive, `its` and `whose`, one reader of what a thing holds, the orders of a value and a label.
 - **6a.3 Values kept (L).** Waits on: 6a.2. Section 6: a saved value keeps its type and its original, in expressions, across workers and in the record; a kept element points to its frame.
 - **6a.4 Building and finding values (M).** Waits on: 6a.3. Section 7: `plus` and `minus`, a place in front of a value type, `replace`.
 - **6a.5 Slots (M to L).** Waits on: 6a.2. Sections 8 and 9: a slot's kinds and when each is filled, and what a definition gives back; the kinds of a project function's parameters (`PARAM_TYPES` in `src/steps/blocks.ts`) in the same notation.
