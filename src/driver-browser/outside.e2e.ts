@@ -9,7 +9,8 @@ import { pathToFileURL } from 'node:url';
 import { chromium, type Page } from '@playwright/test';
 import { detectBrowsers } from '../config/index.ts';
 import { queryOne, type Recipe, RECIPES, Snapshot } from '../snapshot/index.ts';
-import { BrowserDriver } from './index.ts';
+import { decodePng } from '../select/index.ts';
+import { boxesShowing, BrowserDriver, shot } from './index.ts';
 // The grammar the queries read descriptions with is put together by the steps module.
 import '../steps/index.ts';
 
@@ -330,4 +331,46 @@ test('text that wraps reads as it is written: no space inside a word, a date or 
   }
   // A picture between two words parts them.
   assert.equal(textOf('picture'), 'longer\ntext');
+});
+
+test('a frame of another site is placed from outside: the page sees no listener added, and a text in it is found', async (t) => {
+  const server = createServer((req, res) => {
+    const port = (server.address() as AddressInfo).port;
+    const inner = (host: string, path: string) =>
+      `<iframe src="http://${host}:${port}${path}" style="width:320px;height:120px;border:10px solid #999"></iframe>`;
+    res.setHeader('content-type', 'text/html');
+    if (req.url === '/deep') res.end('<p id="s" style="margin:20px">card 4111</p>');
+    else if (req.url === '/mid') res.end(`<p>pay here</p>${inner('127.0.0.1', '/deep')}`);
+    else
+      res.end(`<script>
+        window.heard = 0;
+        const own = EventTarget.prototype.addEventListener;
+        EventTarget.prototype.addEventListener = function (...a) { window.heard++; return own.apply(this, a); };
+      </script><h1>Shop</h1><div style="height:30px"></div>
+      ${inner('localhost', '/mid').replace('height:120px', 'height:260px')}`);
+  });
+  await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
+  t.after(() => server.close());
+  const browser = await launch(['--site-per-process']);
+  t.after(() => browser.close());
+  const page = await browser.newPage({ viewport: { width: 800, height: 600 } });
+  await page.goto(`http://127.0.0.1:${(server.address() as AddressInfo).port}/`);
+  const deep = page.frames().find((f) => f.url().endsWith('/deep'))!;
+  await deep.locator('#s').waitFor();
+  const file = await new BrowserDriver(page).snapshot();
+  assert.match(file.html, /pay here/, 'the frame is laid in');
+  const shown = await boxesShowing(page, (text) => text.includes('4111'));
+  assert.equal(shown.length, 1);
+  assert.equal(await page.evaluate(() => (window as unknown as { heard: number }).heard), 0);
+  // Two borders and two frames down, the box is where the text is drawn: its ink is inside, none beside it.
+  const picture = decodePng(await shot(page));
+  const ink = (x0: number, x1: number, y0: number, y1: number) => {
+    let n = 0;
+    for (let y = Math.round(y0); y < y1; y++)
+      for (let x = Math.round(x0); x < x1; x++) if (picture.data[(y * picture.width + x) * 4] < 120) n++;
+    return n;
+  };
+  const { x, y, width, height } = shown[0];
+  assert.ok(ink(x, x + width, y, y + height) > 40, JSON.stringify(shown));
+  assert.equal(ink(x - 15, x - 1, y, y + height) + ink(x, x + width, y - 12, y - 1), 0);
 });

@@ -13,7 +13,16 @@ import {
 } from '../driver/index.ts';
 import { mayRun, PbError, type Reach } from '../registry/index.ts';
 import { exposeClosedRoots } from './closed.ts';
-import { backendOf, documentOf, framePrefix, iframeOf, processOf, publishRefs, refOf } from './refs.ts';
+import {
+  backendOf,
+  documentOf,
+  framePrefix,
+  iframeOf,
+  ownerOf,
+  processOf,
+  publishRefs,
+  refOf,
+} from './refs.ts';
 import { engineIn, withEngines, type WorldEngine } from './engines.ts';
 import { handOver } from './held.ts';
 import { type Image, decodePng } from '../select/index.ts';
@@ -59,6 +68,8 @@ interface PageRead {
   sheets: string[];
   /** How many elements it holds (what holding it unwritten costs). */
   elements: number;
+  /** Whether anything stands in an open shadow root, and in a closed one; not told by the reader in the page. */
+  shadow?: DomTree['shadow'];
   /** The snapshot; its markup is written the first time it is asked for. */
   file(): SnapshotFile;
 }
@@ -337,29 +348,23 @@ export class BrowserDriver implements Driver {
     } finally {
       void cdp.send('DOM.disable').catch(() => {});
     }
-    // Out-of-process frames: their own DevTools session, the same reader, laid in by their box.
+    // Out-of-process frames: their own DevTools session, the same reader, each laid in at its
+    // <iframe>. All are asked at once.
     const others: { tree: DomTree; owner: string }[] = [];
     const frames: NestedFrame[] = [...top.frames];
     const addresses = [top.addresses];
     const undrawable = [...top.undrawable];
+    const shadow = { ...top.shadow };
     let nodes = top.count;
     this.#frames = new Map([['', main]]);
-    for (const frame of page.frames()) {
-      if (frame === main || frame.isDetached()) continue;
+    const read = async (frame: Frame) => {
       const fcdp = await outside(frame);
-      if (!fcdp) continue; // Same process: already in the reply.
+      if (!fcdp) return undefined; // Same process: already in the reply.
       try {
-        const box = await (await frame.frameElement()).boundingBox();
-        if (!box) continue;
-        const owner = top.outOfProcess.find(
-          (o) =>
-            Math.abs(o.box.x - box.x) < 2 &&
-            Math.abs(o.box.y - box.y) < 2 &&
-            Math.abs(o.box.w - box.width) < 2,
-        );
-        if (!owner) continue;
-        // Its prefix is made from its <iframe> element, in the top page's process.
-        const prefix = framePrefix('', backendOf(owner.ref)!);
+        const at = await ownerOf(frame);
+        const owner =
+          at.cdp === cdp ? top.outOfProcess.find((o) => backendOf(o.ref) === at.backend) : undefined;
+        if (!owner) return undefined;
         const replied = captureDomSnapshot(fcdp);
         const froot = domRoot(fcdp);
         const [reply, focused, userInvalid] = await Promise.all([
@@ -367,6 +372,21 @@ export class BrowserDriver implements Driver {
           focusedNode(fcdp, replied, recipe.closedRoots, froot),
           userInvalidNodes(fcdp, froot),
         ]);
+        return { frame, owner, reply, focused, userInvalid };
+      } catch {
+        // A frame that navigated or closed during capture is skipped.
+        return undefined;
+      } finally {
+        void fcdp.send('DOM.disable').catch(() => {});
+      }
+    };
+    const nested = page.frames().filter((f) => f !== main && !f.isDetached());
+    for (const got of await Promise.all(nested.map(read))) {
+      if (!got) continue;
+      const { frame, owner, reply, focused, userInvalid } = got;
+      try {
+        // Its prefix is made from its <iframe> element, in the top page's process.
+        const prefix = framePrefix('', backendOf(owner.ref)!);
         const sub = readDomTree(reply, {
           maxHits: 500,
           closedRoots: recipe.closedRoots,
@@ -383,14 +403,14 @@ export class BrowserDriver implements Driver {
         others.push({ tree: sub, owner: owner.ref });
         addresses.push(sub.addresses);
         undrawable.push(...sub.undrawable);
+        shadow.open ||= sub.shadow.open;
+        shadow.closed ||= sub.shadow.closed;
         frames.push(
           { prefix, ref: owner.ref, offset: { x: owner.inner.x, y: owner.inner.y }, scale: 1 },
           ...sub.frames,
         );
       } catch {
-        // A frame that navigated or closed during capture is skipped.
-      } finally {
-        void fcdp.send('DOM.disable').catch(() => {});
+        // A reply that cannot be read leaves its frame out.
       }
     }
     this.#refs = refs;
@@ -465,6 +485,7 @@ export class BrowserDriver implements Driver {
       drawn: { url, viewport: top.viewport, addresses: addresses.flat(), undrawable },
       sheets,
       elements: nodes,
+      shadow,
       file: () => (file ??= write()),
     };
   }
@@ -659,13 +680,18 @@ export class BrowserDriver implements Driver {
    */
   async ask(ref: string, engine: WorldEngine, body: string): Promise<{ frame: Frame; count: number }> {
     if (this.#refs) {
-      const { frame, selector } = await this.#handed(ref);
-      const count = await withEngines(frame, [engine], () =>
-        frame.locator(`${selector} >> ${engineIn(engine, frame)}=${body}`).count(),
-      ).catch((e: Error) => {
-        throw gone(ref, e.message.split('\n')[0]);
-      });
-      return { frame, count };
+      const { frame, selector, there } = await this.#given(ref);
+      const asked = () =>
+        withEngines(frame, [engine], () =>
+          frame.locator(`${selector} >> ${engineIn(engine, frame)}=${body}`).count(),
+        ).catch((e: Error) => {
+          throw gone(ref, e.message.split('\n')[0]);
+        });
+      // The question goes out behind the element, not after the answer that it arrived: asked again
+      // only where it came first.
+      const [first, arrived] = await Promise.all([asked(), there]);
+      if (!arrived) throw gone(ref);
+      return { frame, count: first || (await asked()) };
     }
     const h = await this.handle(ref);
     try {
@@ -684,20 +710,43 @@ export class BrowserDriver implements Driver {
    * action needs it.
    */
   async #handed(ref: string): Promise<{ frame: Frame; selector: string }> {
-    const refs = await this.#liveRefs();
+    const { there, ...at } = await this.#given(ref);
+    if (!(await there)) throw gone(ref);
+    return at;
+  }
+
+  /** The same, with the element perhaps still on its way (`handOver`). */
+  async #given(ref: string): Promise<{ frame: Frame; selector: string; there: Promise<boolean> }> {
     const id = backendOf(ref);
+    const own = processOf(ref, this.#frames, this.page.mainFrame());
+    let why: string | undefined;
+    // Asked for beside whether the page still shows the capture's document, which decides.
+    const given =
+      id !== undefined && this.#refs?.has(ref)
+        ? handOver(this.page, own, id, iframeOf(ref, this.#frames)).then(
+            (at) => {
+              if (!at) return undefined;
+              const there = at.there.catch((e: Error) => {
+                throw gone(ref, e.message.split('\n')[0]);
+              });
+              // Who asked may have been refused meanwhile.
+              there.catch(() => {});
+              return { ...at, there };
+            },
+            (e: Error) => {
+              why = e.message.split('\n')[0];
+              return undefined;
+            },
+          )
+        : undefined;
+    const refs = await this.#liveRefs();
     if (!refs.size && this.#refs?.has(ref))
       throw new PbError('E_STALE_REF', `ref "${ref}" is from another document than the one the page shows`, {
         possibleCause:
           'the page may have gone to another page since the snapshot (a new snapshot gives current refs)',
       });
     if (id === undefined || !refs.has(ref)) throw unknownRef(ref);
-    const own = processOf(ref, this.#frames, this.page.mainFrame());
-    let why: string | undefined;
-    const at = await handOver(this.page, own, id, iframeOf(ref, this.#frames)).catch((e: Error) => {
-      why = e.message.split('\n')[0];
-      return undefined;
-    });
+    const at = await given;
     if (!at) throw gone(ref, why);
     return at;
   }

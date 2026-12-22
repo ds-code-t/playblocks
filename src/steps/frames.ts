@@ -15,6 +15,7 @@ import { join } from 'node:path';
 import type { Page, TestInfo } from '@playwright/test';
 import { frameDrawing } from '../driver-browser/index.ts';
 import { currentStepPath, recordEvent } from '../records/index.ts';
+import { own } from '../own/index.ts';
 import { PbError } from '../registry/index.ts';
 import { currentSettings } from '../settings/index.ts';
 import {
@@ -32,7 +33,7 @@ import {
 } from '../snapshot/index.ts';
 import { maskDeep, maskText } from '../template/index.ts';
 import type { FeedStamp } from '../watch/index.ts';
-import { pageRead, pageStamp } from './capture.ts';
+import { handOn, pageRead, pageStamp, readBefore, type StepRead } from './capture.ts';
 import { log, type LogOptions } from './outcome.ts';
 
 /** A frame just taken, with the bytes of the assets its drawing names. */
@@ -60,17 +61,17 @@ export const maskedFile = (file: SnapshotFile): SnapshotFile => ({
   ...(file.meta ? { meta: maskDeep(file.meta) } : {}),
 });
 
-/** The page now: the step's read (reused while nothing changed) and its drawing; the frame when wanted. */
-async function readFrame(page: Page): Promise<Held> {
+/** The page now: the step's read (the one given, else reused while nothing changed) and its drawing; the frame when wanted. */
+async function readFrame(page: Page, given?: StepRead): Promise<Held> {
+  const read = given ?? (await pageRead(page)).read;
   const t0 = performance.now();
-  const { read } = await pageRead(page);
-  const { drawing, assets } = await frameDrawing(page, read.drawn, read.sheets);
+  const { drawing, assets } = await own('keep', () => frameDrawing(page, read.drawn, read.sheets));
   let frame: SnapshotFile | undefined;
   return {
     // Values saved under secret keys (and secret sources) never reach a kept page.
     frame: () => (frame ??= frameOf(maskedFile(read.file()), drawing)),
     assets,
-    ms: Math.round(performance.now() - t0),
+    ms: read.ms + Math.round(performance.now() - t0),
     elements: read.elements,
   };
 }
@@ -140,7 +141,10 @@ export async function keepFrame(ti: TestInfo, taken: Taken, note: FrameNote): Pr
   return keepOne(ti, taken, note);
 }
 
-async function keepOne(
+const keepOne: typeof keepFrameNow = (ti, taken, note, when) =>
+  own('keep', () => keepFrameNow(ti, taken, note, when));
+
+async function keepFrameNow(
   ti: TestInfo,
   taken: Taken,
   note: FrameNote,
@@ -160,7 +164,7 @@ async function keepOne(
     await ti.attach(`frame: ${id}`, { body: bytes, contentType: 'application/gzip' });
     sentDepth.set(id, depth);
   }
-  recordEvent({ type: 'frame', frame: id, ...note, url: taken.frame.meta?.url }, when);
+  recordEvent({ type: 'frame', frame: id, bytes: bytes.length, ...note, url: taken.frame.meta?.url }, when);
   return id;
 }
 
@@ -186,10 +190,15 @@ export async function keepStepFrame(
   const last = lastTaken.get(page);
   const when = { at: Date.now(), step: currentStepPath() };
   let held: Held;
-  if (last && stamp && last.stamp.any === stamp.any) held = last.held;
-  else {
+  if (last && stamp && last.stamp.any === stamp.any) {
+    held = last.held;
+    handOn(page, stamp);
+  } else {
+    let after: FeedStamp | undefined;
     try {
-      held = await readFrame(page);
+      const now = await readBefore(page, stamp);
+      after = now.after;
+      held = await readFrame(page, now.read);
     } catch {
       return;
     }
@@ -204,7 +213,6 @@ export async function keepStepFrame(
     }
     // The read moves Chrome's counters: the stamp kept is the one after it, and only when the
     // page's content stayed as it was while it was read.
-    const after = await pageStamp(page);
     if (stamp && after && stamp.content === after.content) lastTaken.set(page, { stamp: after, held });
     else lastTaken.delete(page);
   }

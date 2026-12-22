@@ -44,8 +44,8 @@ function engineSource(): string {
     groupMax: KEY_GROUP_MAX,
     spotMax: KEY_SPOTS_MAX,
   })};
-  // A document's own tree is as it was while the feed's count stands; a shadow root's insides are
-  // read again in each task (a document's observer does not see into them).
+  // A document's own tree is as it was while the feed's count stands; a shadow root's insides are read
+  // again in each task (the count holds no change in a closed root, nor in one made late and not looked for).
   const book = (${fn(keyBook)})(BOOK, (root) => {
     const m = marksOf(root.nodeType === 9 ? root : root.ownerDocument || document);
     return root.nodeType === 9 ? m.any : 't' + m.turn;

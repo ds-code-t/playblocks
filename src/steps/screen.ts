@@ -26,7 +26,7 @@ import {
   type SNode,
   saveFrame,
   savedFrame,
-  Snapshot,
+  type Snapshot,
 } from '../snapshot/index.ts';
 import { log, type LogOptions } from './outcome.ts';
 
@@ -62,14 +62,13 @@ export function screenDir(name: string, cwd = process.cwd()): string {
 
 /** The node a step's element is in the page's capture now, with the capture. */
 async function nodeNow(loc: Locator): Promise<{ snap: Snapshot; node: SNode } | undefined> {
-  const { pageCapture } = await import('./capture.ts');
-  const cap = await pageCapture(loc.page());
+  const { pageFrame } = await import('./capture.ts');
+  const { snap, driver } = await pageFrame(loc.page());
   const handle = await loc
     .first()
     .elementHandle({ timeout: 500 })
     .catch(() => null);
-  const ref = handle ? await cap.driver.refOf(handle) : undefined;
-  const snap = new Snapshot(cap.file);
+  const ref = handle ? await driver.refOf(handle) : undefined;
   return ref && snap.byRef.has(ref) ? { snap, node: snap.node(ref) } : undefined;
 }
 

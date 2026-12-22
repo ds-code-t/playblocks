@@ -4,11 +4,12 @@
 // nothing changed (the same address, scroll and window size, and no change counted), so a check
 // waiting on a still page reads it once. Where the level in force lets the feed's observer run, the
 // read keeps it counting, and the stamp is exact: every change a check can depend on moves it
-// (`src/steps/capture.e2e.ts` shows each), and a read is kept for at most a few seconds, a safety
-// net. From outside alone an attribute nothing draws moves no counter, so a read is kept for at most
-// a moment there.
+// (`src/steps/capture.e2e.ts` shows each), so the phrases after it take the same read, for at most a
+// few seconds, a safety net. From outside alone, and in a closed shadow root, an attribute nothing draws
+// moves no counter, so a read is kept for at most a moment there, and never into the next phrase.
 import type { Page } from '@playwright/test';
 import type { BrowserDriver, DrawnParts } from '../driver-browser/index.ts';
+import { own } from '../own/index.ts';
 import type { Level } from '../registry/index.ts';
 import { pickSources, Snapshot, type SnapshotFile, THRESHOLDS } from '../snapshot/index.ts';
 import { currentSettings, reachOf } from '../settings/index.ts';
@@ -22,7 +23,7 @@ const CAPTURE_REUSE_MS = 3000;
 const OUTSIDE_REUSE_MS = 750;
 
 /** The page read in a step: what a frame's drawing needs now, and its snapshot when wanted. */
-interface StepRead {
+export interface StepRead {
   drawn: DrawnParts;
   sheets: string[];
   /** How long the read took in the step (ms). */
@@ -34,7 +35,16 @@ interface StepRead {
 }
 
 interface Kept {
-  key: string;
+  /** The page's stamp after it was read (`FeedStamp.any`). */
+  stamp: string;
+  /** The phrase it was read in. */
+  moment: number;
+  /** The settings it was read under (`readUnder`). */
+  under: string;
+  /** When a phrase read it to keep the page before it acts (ms): its first look, right after, takes it as it is. */
+  handed?: number;
+  /** Every change of the documents up to then, wherever the window had scrolled to (`FeedStamp.tree`). */
+  tree?: string;
   /** Whether the stamp it is kept under was exact. */
   exact: boolean;
   at: number;
@@ -46,8 +56,14 @@ const kept = new WeakMap<Page, Kept>();
 let moment = 0;
 
 /**
- * A new phrase starts: captures from before it are never reused (it may act on the page), and the
- * bell listens while it acts or waits.
+ * How long a read handed on is taken without asking the page again (ms). Any answer about a page is as
+ * old as its way back; on a browser of another machine that is longer than this.
+ */
+const HANDED_MS = 50;
+
+/**
+ * A new phrase starts: a capture from before it is reused only where the stamp it is kept under is
+ * exact, and the bell listens while it acts or waits.
  */
 export function newMoment(): void {
   moment++;
@@ -59,10 +75,10 @@ export function pageStamp(page: Page): Promise<FeedStamp | undefined> {
   return feedOf(page).stamp();
 }
 
-/** The key a capture is kept under: the phrase it was taken in and the page's stamp then. */
-async function captureKey(page: Page): Promise<{ key: string; exact: boolean } | undefined> {
-  const stamp = await pageStamp(page);
-  return stamp && { key: `${moment}|${stamp.any}`, exact: stamp.exact };
+/** What decides how a page is read, by the settings in force: a read under others is another one. */
+function readUnder(): string {
+  const { composite, visibility, canvasText, profile, intrusiveness } = currentSettings();
+  return JSON.stringify([composite, visibility, canvasText, profile, intrusiveness.steps]);
 }
 
 /** Pages whose feed already counts for their reads, or cannot at the level in force. */
@@ -83,37 +99,85 @@ async function countChanges(page: Page, level: Level): Promise<void> {
 /** Pages whose capture went over the recipe's budget (said once per page; no step-down). */
 const overBudget = new WeakSet<Page>();
 
-/** The composite snapshot of the page now, reusing the last one while nothing changed. */
-export async function pageCapture(
-  page: Page,
-): Promise<{ file: SnapshotFile; driver: BrowserDriver; reused: boolean }> {
-  const { read, driver, reused } = await pageRead(page);
-  return { file: read.file(), driver, reused };
+/**
+ * The page now, the last read of it while nothing changed. Its snapshot's markup is written only when
+ * it is wanted: a kept page waits for the attempt's end (`frames.ts`), a step that needs the snapshot
+ * (`pageFrame`) writes it at once, and both get the same one.
+ */
+export function pageRead(page: Page): Promise<PageReadNow> {
+  // A look at the page: the step waits, and the bell listens.
+  bellListens(page);
+  return readNow(page);
 }
 
 /**
- * The page now, read as `pageCapture` reads it, with its snapshot's markup written only when it is
- * wanted: a kept page waits for the attempt's end (`frames.ts`), a step that needs the snapshot
- * writes it at once, and both get the same one.
+ * The page as a phrase is about to act on it, `now` being its stamp just asked for: read as `pageRead`
+ * reads it, and handed on to the phrase's first look. Gives the stamp after the read too.
  */
-export async function pageRead(
+export async function readBefore(
   page: Page,
-): Promise<{ read: StepRead; driver: BrowserDriver; reused: boolean }> {
-  // A look at the page: the step waits, and the bell listens.
+  now: FeedStamp | undefined,
+): Promise<{ read: StepRead; after: FeedStamp | undefined }> {
   bellListens(page);
+  const { read, after } = await readNow(page, now);
+  if (after) handOn(page, after);
+  return { read, after };
+}
+
+/** The page stands as `now`, its stamp just asked for: the phrase's first look takes the read kept under it as it is. */
+export function handOn(page: Page, now: FeedStamp): void {
+  const k = kept.get(page);
+  if (k?.stamp !== now.any || !k.exact || !now.exact) return;
+  k.moment = moment;
+  k.handed = Date.now();
+}
+
+/** The page as it was read for a step or the bell, and whether that read was there already. */
+interface PageReadNow {
+  read: StepRead;
+  driver: BrowserDriver;
+  reused: boolean;
+  /** The page's stamp as the read stands. */
+  after?: FeedStamp;
+}
+
+/** The read of each page under way: whoever asks meanwhile waits for it, and takes it if nothing changed since. */
+const reading = new WeakMap<Page, Promise<unknown>>();
+
+async function readNow(page: Page, stamp?: FeedStamp): Promise<PageReadNow> {
+  const under = reading.get(page);
+  if (under) await under;
+  const now = readOnce(page, under ? undefined : stamp);
+  const settled = now
+    .catch(() => undefined)
+    .then(() => {
+      if (reading.get(page) === settled) reading.delete(page);
+    });
+  reading.set(page, settled);
+  return now;
+}
+
+async function readOnce(page: Page, asked?: FeedStamp): Promise<PageReadNow> {
   // The capture reads the page within the level in force for steps; nothing that changes it is picked.
   const reach = reachOf('steps');
+  // A stamp from before the observer counted says less than one after it.
+  let before = counting.get(page) === reach.level ? asked : undefined;
   await countChanges(page, reach.level);
-  const now = await captureKey(page);
+  const under = readUnder();
   const k = kept.get(page);
-  if (
-    k &&
-    now &&
-    k.key === now.key &&
-    Date.now() - k.at <= (k.exact && now.exact ? CAPTURE_REUSE_MS : OUTSIDE_REUSE_MS)
-  ) {
-    return { read: k.read, driver: k.driver, reused: true };
+  // The page is asked only where a read may still stand.
+  const age = k ? Date.now() - k.at : 0;
+  if (k && k.under === under && age <= CAPTURE_REUSE_MS) {
+    const { handed } = k;
+    k.handed = undefined;
+    if (handed !== undefined && k.moment === moment && Date.now() - handed <= HANDED_MS)
+      return { read: k.read, driver: k.driver, reused: true };
+    before ??= await pageStamp(page);
+    const exact = k.exact && before?.exact;
+    if (before?.any === k.stamp && (exact || (k.moment === moment && age <= OUTSIDE_REUSE_MS)))
+      return { read: k.read, driver: k.driver, reused: true, after: before };
   }
+  before ??= await pageStamp(page);
   const { BrowserDriver } = await import('../driver-browser/index.ts');
   const driver = new BrowserDriver(page);
   const { applyOverrides, recipeOf, sourcesFor } = await import('../snapshot/index.ts');
@@ -124,9 +188,8 @@ export async function pageRead(
   const engine = page.context().browser()?.browserType().name();
   const plan = sourcesFor(recipe, { surface: 'browser', engine, level: reach.level });
   const t0 = performance.now();
-  const raw = await driver.read(
-    { ...recipe, ...plan.parts },
-    { reach, canvasText: currentSettings().canvasText },
+  const raw = await own('read', () =>
+    driver.read({ ...recipe, ...plan.parts }, { reach, canvasText: currentSettings().canvasText }),
   );
   const ms = Math.round(performance.now() - t0);
   // The cut-offs in force now, for the snapshot written later (the overrides are the project's own).
@@ -150,7 +213,7 @@ export async function pageRead(
     sheets: raw.sheets,
     ms,
     elements: raw.elements,
-    file: () => (file ??= write()),
+    file: () => (file ??= own('tree', write)),
   };
   // Over the recipe's budget: said once per page, and nothing changes.
   if (recipe.budgetMs && ms > recipe.budgetMs && !overBudget.has(page)) {
@@ -161,22 +224,59 @@ export async function pageRead(
       msg: `the page's capture took ${ms} ms, over the ${recipe.name} budget of ${recipe.budgetMs} ms`,
     });
   }
-  // The capture itself may change the page (closed roots are handed over): key it after.
-  const after = await captureKey(page);
-  if (after) kept.set(page, { ...after, at: Date.now(), read, driver });
+  // The reading lays the page out, which moves Chrome's counters, so it is kept under the stamp after it;
+  // where the page's content moved meanwhile, or a shadow root was not counted, under the one before it,
+  // so the next look reads again.
+  const [after, late] = await Promise.all([
+    pageStamp(page),
+    raw.shadow?.open ? feedOf(page).newRoots() : false,
+  ]);
+  const still = !late && before?.content === after?.content;
+  const stands = still ? after : before;
+  // Nothing counts what changes in a closed shadow root: no stamp is exact there.
+  const exact = still && !!after?.exact && raw.shadow?.closed === false;
+  if (after && stands)
+    kept.set(page, {
+      stamp: stands.any,
+      exact,
+      ...(exact ? { tree: stands.tree } : {}),
+      moment,
+      under,
+      at: Date.now(),
+      read,
+      driver,
+    });
   else kept.delete(page);
-  return { read, driver, reused: false };
+  return { read, driver, reused: false, after: stands };
 }
 
 /** The snapshot of each read, built once (building it is most of a read's time on a big page). */
 const snapshots = new WeakMap<StepRead, Snapshot>();
 
+/** A read's snapshot, built the first time it is asked for. */
+function snapshotOf(read: StepRead): Snapshot {
+  let snap = snapshots.get(read);
+  if (!snap) snapshots.set(read, (snap = own('tree', () => new Snapshot(read.file()))));
+  return snap;
+}
+
 /** The frame now as a snapshot: the page read, reused while nothing changed, built once. */
 export async function pageFrame(page: Page): Promise<{ snap: Snapshot; driver: BrowserDriver }> {
   const { read, driver } = await pageRead(page);
-  let snap = snapshots.get(read);
-  if (!snap) snapshots.set(read, (snap = new Snapshot(read.file())));
-  return { snap, driver };
+  return { snap: snapshotOf(read), driver };
+}
+
+/** The same for the bell, which listens already: the steps' read while nothing changed since, else one they reuse. */
+export async function frameForBell(page: Page): Promise<{ snap: Snapshot; read: StepRead }> {
+  const { read } = await readNow(page);
+  return { snap: snapshotOf(read), read };
+}
+
+/** Whether the page's documents are as the snapshot of its last read holds them, wherever the window has scrolled since. */
+export async function onlyScrolled(page: Page, snap: Snapshot): Promise<boolean> {
+  const k = kept.get(page);
+  if (k?.tree === undefined || snapshots.get(k.read) !== snap) return false;
+  return (await pageStamp(page))?.tree === k.tree;
 }
 
 /** The page as the last step's read saw it, where its snapshot was built: what was there before. */

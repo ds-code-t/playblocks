@@ -3,6 +3,7 @@
 // and a frame's own place asked only when something shows inside it. No script runs in the tab.
 import type { CDPSession, Page } from '@playwright/test';
 import { captureBoxes, textShowing } from './domsnap.ts';
+import { ownerOf } from './refs.ts';
 import { outside, screenScale } from './session.ts';
 import type { PictureBox } from './shot.ts';
 
@@ -11,15 +12,12 @@ interface Point {
   y: number;
 }
 
-/** A frame element's box and where its document starts inside it, in CSS pixels of its session's window. */
-async function frameBox(cdp: CDPSession, backendNodeId: number): Promise<{ border: Point; inner: Point }> {
+/** Where a frame element's document starts, inside its border, in CSS pixels of its session's window. */
+async function innerOf(cdp: CDPSession, backendNodeId: number): Promise<Point> {
   const { model } = (await cdp.send('DOM.getBoxModel', { backendNodeId })) as {
-    model: { content: number[]; border: number[] };
+    model: { content: number[] };
   };
-  return {
-    border: { x: model.border[0], y: model.border[1] },
-    inner: { x: model.content[0], y: model.content[1] },
-  };
+  return { x: model.content[0], y: model.content[1] };
 }
 
 /**
@@ -40,8 +38,7 @@ export async function boxesShowing(page: Page, holds: (text: string) => boolean)
     for (const hit of found.hits) {
       if (!origins.has(hit.doc)) {
         const frame = found.frames.get(hit.doc);
-        const inner =
-          frame === undefined ? undefined : (await frameBox(session, frame).catch(() => undefined))?.inner;
+        const inner = frame === undefined ? undefined : await innerOf(session, frame).catch(() => undefined);
         origins.set(hit.doc, inner && { x: at.x + inner.x, y: at.y + inner.y });
       }
       const o = origins.get(hit.doc);
@@ -62,19 +59,11 @@ export async function boxesShowing(page: Page, holds: (text: string) => boolean)
     const fcdp = await outside(frame);
     if (!fcdp) continue; // Same process: already in a reply.
     try {
-      const at = await (await frame.frameElement()).boundingBox();
-      if (!at) continue;
-      for (const host of hosts) {
-        const box = await frameBox(host.cdp, host.backend).catch(() => undefined);
-        if (
-          !box ||
-          Math.abs(host.at.x + box.border.x - at.x) >= 2 ||
-          Math.abs(host.at.y + box.border.y - at.y) >= 2
-        )
-          continue;
-        await read(fcdp, { x: host.at.x + box.inner.x, y: host.at.y + box.inner.y });
-        break;
-      }
+      const owner = await ownerOf(frame);
+      const host = hosts.find((h) => h.cdp === owner.cdp && h.backend === owner.backend);
+      if (!host) continue;
+      const inner = await innerOf(host.cdp, host.backend);
+      await read(fcdp, { x: host.at.x + inner.x, y: host.at.y + inner.y });
     } catch {
       // A frame that navigated or closed meanwhile shows nothing to cover.
     }

@@ -79,6 +79,7 @@ import {
   useNameLists,
 } from '../snapshot/index.ts';
 import { writeNode } from '../backbone/index.ts';
+import { type Account, counted, openSession, own } from '../own/index.ts';
 import { editDistance, highest, type Level, mayRun, PbError, reaches } from '../registry/index.ts';
 import { APP_NEEDS, browserNeeds } from './levels.ts';
 import {
@@ -444,8 +445,7 @@ async function explainTimeout(e: Error, a: StepAction, ctx: RunCtx): Promise<voi
   const page = ctx.page ?? currentPage();
   if (!t || 'it' in t || listOf(t) || !page || typeof page.evaluate !== 'function') return;
   try {
-    const { pageCapture } = await import('./capture.ts');
-    const snap = new Snapshot((await pageCapture(page)).file);
+    const { snap } = await pageFrame(page);
     const hit = query(snap, thingQuery(t as Description), { mode: 'full' })[0];
     if (!hit) {
       // An empty set: name the filter that emptied it.
@@ -491,7 +491,7 @@ async function passkeyDevice(
       possibleCause:
         'this may be because passkeys use the DevTools virtual authenticator, which only Chromium has (a test can skip it elsewhere: if {{about: browser}} is "chromium", ...)',
     });
-  const cdp = await page.context().newCDPSession(page);
+  const cdp = await openSession(page);
   await cdp.send('WebAuthn.enable');
   const { authenticatorId } = await cdp.send('WebAuthn.addVirtualAuthenticator', {
     options: {
@@ -1866,7 +1866,16 @@ function phraseLevel(a: StepAction, ctx: RunCtx): { reach: ReturnType<typeof rea
   };
 }
 
-async function runPhraseHeld(a: StepAction, ctx: RunCtx, run: () => Promise<unknown>): Promise<unknown> {
+/** A phrase, with what PlayBlocks' own work in it comes to on an account of its own. */
+const runPhraseHeld = (a: StepAction, ctx: RunCtx, run: () => Promise<unknown>): Promise<unknown> =>
+  counted((account) => runPhraseCounted(a, ctx, run, account));
+
+async function runPhraseCounted(
+  a: StepAction,
+  ctx: RunCtx,
+  run: () => Promise<unknown>,
+  account: Account,
+): Promise<unknown> {
   const t0 = Date.now();
   // The change in Chrome's counters across the phrase, at the deep and trace log depths.
   const counting = await startPhraseCounters(ctx.page ?? currentPage()).catch(() => undefined);
@@ -1921,15 +1930,16 @@ async function runPhraseHeld(a: StepAction, ctx: RunCtx, run: () => Promise<unkn
   await runHooks('beforePhrase', hookInfo({}), kit);
   ctx.acted = undefined;
   const softBefore = outcome().soft;
+  let keys: Promise<void> | undefined;
   try {
     mayRun(`"${phraseText(a)}"`, level.needs, level.reach);
     r = await run();
-    // After a step on an element, its keys are taken again where it is now.
+    // After a step on an element, its keys are taken again where it is now, while the phrase ends.
     if (ctx.acted && isHeld(ctx.acted)) {
       const to = (a as { to?: Target }).to;
       const drop =
         a.word === 'drag' && to && !('it' in to) ? await findOne(to, ctx).catch(() => undefined) : undefined;
-      await retake(ctx.acted, drop);
+      keys = retake(ctx.acted, drop);
     }
     // A check that failed softly: the test carries on, so the page is kept as it is now.
     if (isCheck(a) && ctx.ti && outcome().soft > softBefore) {
@@ -1972,6 +1982,7 @@ async function runPhraseHeld(a: StepAction, ctx: RunCtx, run: () => Promise<unkn
         needs: level.needs,
         ms: Date.now() - t0,
         ...(await countersNow()),
+        own: account.told(),
       });
       // A certificate or proxy error is named as the likely root cause, here and on the timeouts
       // that follow it in the same test.
@@ -2044,6 +2055,7 @@ async function runPhraseHeld(a: StepAction, ctx: RunCtx, run: () => Promise<unkn
   // The viewer after each page interaction, when the block asks for it (timeline.viewer: steps).
   if (timelineOf(currentSettings()).viewer === 'steps' && ctx.ti && ctx.page && movesOnPage(a))
     await attachStepViewer(ctx.ti, ctx.page, phraseText(a));
+  const counters = countersNow();
   // Hooks after the phrase: by default, a screenshot after each page interaction.
   await runHooks(
     'afterPhrase',
@@ -2059,6 +2071,7 @@ async function runPhraseHeld(a: StepAction, ctx: RunCtx, run: () => Promise<unkn
   );
   // Triggers whose condition holds now fire here, a safe point after the phrase.
   await fireTriggers('phrase', kit);
+  await keys;
   if (r === undefined && actsOnElement(a) && a.target && ctx.prev)
     r = { element: actedOnWords(a), locator: String(ctx.prev) };
   setIt(r);
@@ -2071,7 +2084,8 @@ async function runPhraseHeld(a: StepAction, ctx: RunCtx, run: () => Promise<unkn
     needs: level.needs,
     ms: Date.now() - t0,
     ...(value === undefined ? {} : { value }),
-    ...(await countersNow()),
+    ...(await counters),
+    own: account.told(),
   });
   return r;
 }
@@ -3133,7 +3147,11 @@ export async function recordDeltas(page: Page | undefined): Promise<void> {
   if (changes.length) recordEvent({ type: 'delta', changes });
 }
 
-export async function attachScreenshot(page: Page | undefined, name: string): Promise<boolean> {
+export function attachScreenshot(page: Page | undefined, name: string): Promise<boolean> {
+  return own('picture', () => takeScreenshot(page, name));
+}
+
+async function takeScreenshot(page: Page | undefined, name: string): Promise<boolean> {
   const ti = info();
   if (!ti || !page || typeof page.screenshot !== 'function' || page.isClosed?.()) return false;
   name = maskText(name);
@@ -3143,7 +3161,7 @@ export async function attachScreenshot(page: Page | undefined, name: string): Pr
     const file = ti.outputPath(`pb-shots/${String(++shotN).padStart(4, '0')}.png`);
     // What changed on the page since the last capture, from its change log: the
     // deltas between pictures, so the page can be rebuilt at any moment.
-    if (/^(after|appeared): /.test(name)) await recordDeltas(page);
+    const deltas = /^(after|appeared): /.test(name) ? recordDeltas(page) : undefined;
     // Masked values are painted over on the stored picture; a picture taken outside a step
     // (something appeared) masks too.
     let mask = true;
@@ -3167,13 +3185,16 @@ export async function attachScreenshot(page: Page | undefined, name: string): Pr
       writeFileSync(file, wide);
     } else await shot(page, { path: file, timeout: 3000, cover: masks.cover });
     const masked = masks.shown();
-    // Stored once: a picture with the same bytes as this
-    // test's last one is not attached again; the log's shot entry points at the first.
-    const hash = createHash('sha256').update(readFileSync(file)).digest('hex').slice(0, 12);
+    await deltas;
+    const png = readFileSync(file);
+    const hash = createHash('sha256').update(png).digest('hex').slice(0, 12);
+    // A step's picture with the same bytes as the last step's is not attached again: the log's shot
+    // entry points at that one. A captioned one asked for is always attached, and the bell's never
+    // stands in for the step's own.
+    const after = name.startsWith('after: ');
     const last = lastShot.get(ti);
-    lastShot.set(ti, hash);
-    // Only the step pictures (after: ...) are folded; a captioned one asked for is always attached.
-    if (last === hash && name.startsWith('after: ')) {
+    if (after) lastShot.set(ti, hash);
+    if (after && last === hash) {
       recordEvent({ type: 'shot', name, img: hash, same: true });
       rmSync(file, { force: true });
       return true;
@@ -3189,14 +3210,14 @@ export async function attachScreenshot(page: Page | undefined, name: string): Pr
     } catch {}
     const step = /^(after|appeared): /.test(name);
     if (step && !keep && score) {
-      recordEvent({ type: 'shot', name, img: hash, file });
+      recordEvent({ type: 'shot', name, img: hash, bytes: png.length, file });
       return true;
     }
     if (step && !keep) {
       rmSync(file, { force: true });
       return true;
     }
-    recordEvent({ type: 'shot', name, img: hash, ...(masked ? { masked: true } : {}) });
+    recordEvent({ type: 'shot', name, img: hash, bytes: png.length, ...(masked ? { masked: true } : {}) });
     await ti.attach(name, { path: file, contentType: 'image/png' });
     return true;
   } catch {
@@ -3249,8 +3270,7 @@ async function preResolve(a: StepAction, ctx: RunCtx): Promise<void> {
  */
 async function pageData(q: string, ctx: RunCtx): Promise<unknown> {
   if (!ctx.page) throw new PbError('E_INPUT', '{{page: ...}} needs a page');
-  const { pageCapture } = await import('./capture.ts');
-  const snap = new Snapshot((await pageCapture(ctx.page)).file);
+  const { snap } = await pageFrame(ctx.page);
   const d = snapshotData(snap) as unknown as Record<string, unknown>;
   return q ? (runQuery(q, d) ?? null) : d;
 }

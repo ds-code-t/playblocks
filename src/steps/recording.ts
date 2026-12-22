@@ -36,6 +36,7 @@ import {
   reachOf,
   timelineOf,
 } from '../settings/index.ts';
+import { openSession } from '../own/index.ts';
 import { mayRun } from '../registry/index.ts';
 import { sourceLevel } from '../snapshot/index.ts';
 import { outside } from '../driver-browser/index.ts';
@@ -384,7 +385,7 @@ async function startTrace(rec: Rec, page: Page): Promise<void> {
     // Tracing is browser-wide, but it must start from the page's own session so the trace names
     // its frames (the DevTools trace engine needs them): a session of its own, which the page
     // keeps until it closes.
-    const cdp = await page.context().newCDPSession(page);
+    const cdp = await openSession(page);
     await cdp.send('Tracing.start', {
       traceConfig: {
         recordMode: 'recordContinuously',

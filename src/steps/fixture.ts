@@ -28,6 +28,7 @@ import {
   playwrightProxy,
 } from '../config/index.ts';
 import { PbError } from '../registry/index.ts';
+import { beginTest, lateCosts, lowestHeap, testCost } from '../own/index.ts';
 import { dropMasks, dropMaskStore, maskDeep, resolve } from '../template/index.ts';
 import { writeHeldFrames } from './frames.ts';
 import { recordDeltas, type StepMode, usePage } from './run.ts';
@@ -163,6 +164,8 @@ export const test: TestType<
   ],
   _pbActors: [
     async ({ browser }, use, info) => {
+      beginTest();
+      lowestHeap();
       registerBrowser(info, browser);
       warnIfNoRecords(info);
       // The master block's body runs first, inside the master block: every test runs nested in it.
@@ -232,6 +235,9 @@ export const test: TestType<
           // The texts behind its mask keys go with it too.
           dropMaskStore(own);
         }
+        // What PlayBlocks itself cost the test outside its phrases, and what it did for a phrase after
+        // the phrase's entry was written.
+        recordEvent({ type: 'own', test: testCost(), late: lateCosts(), heap: lowestHeap() });
         await closeTestSessions(info);
         // Apps the test launched are closed; windows it only found stay open.
         await closeTestApps(info);

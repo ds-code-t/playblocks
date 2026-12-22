@@ -149,6 +149,8 @@ export interface DomTree {
   addresses: [string, string][];
   /** The elements a drawing cannot draw from the tree, with the box the markup gives them. */
   undrawable: DrawnPart[];
+  /** Whether anything stands in an open shadow root, and in a closed one. */
+  shadow: { open: boolean; closed: boolean };
   url: string;
   title: string;
   scroll: { x: number; y: number };
@@ -1396,6 +1398,7 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
     return { html, skippedHits: skipped, held };
   };
   const d0 = reply.documents[0];
+  const inShadow = (kind: string) => docs.some((nodes) => nodes.some((n) => n.shadow === kind));
   return {
     write: () => (markup ??= writeMarkup()),
     count,
@@ -1406,6 +1409,7 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
     canvases,
     addresses,
     undrawable,
+    shadow: { open: inShadow('open'), closed: inShadow('closed') },
     url: str(d0?.documentURL),
     title: str(d0?.title),
     scroll: { x: (d0?.scrollOffsetX ?? 0) / scale, y: (d0?.scrollOffsetY ?? 0) / scale },

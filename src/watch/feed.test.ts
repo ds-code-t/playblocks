@@ -11,6 +11,11 @@ import { feedMarksSource, feedOf, setWatchMasker } from './index.ts';
 /** The feed's own files: its observer, and the feed, which hands another world the way to ask it. */
 const FEED = ['src/watch/observer.ts', 'src/watch/feed.ts'];
 
+/** Node's own observer, of the test's process: a file that takes it from Node and knows no page. */
+const ofThisProcess = (text: string): boolean =>
+  /import \{[^}]*\bPerformanceObserver\b[^}]*\} from 'node:perf_hooks'/.test(text) &&
+  !/playwright/i.test(text);
+
 /** Every observer class a browser has. */
 const OBSERVERS = /\b(?:Mutation|Performance|Resize|Intersection|Reporting)Observer\b/;
 /** A listener added, with the event it listens to when that is written out. */
@@ -50,7 +55,9 @@ test('no library code observes a page or listens to one: only the change feed do
     if (name === '$root' || info.side !== 'library') continue;
     for (const p of sourceFiles(join(root, 'src', name))) {
       const file = relative(root, p).split(sep).join('/');
-      const found = observing(file, readFileSync(p, 'utf8'));
+      const text = readFileSync(p, 'utf8');
+      if (ofThisProcess(text)) continue;
+      const found = observing(file, text);
       if (FEED.includes(file)) own += found.length;
       else stray.push(...found);
     }
@@ -125,6 +132,7 @@ test('a consumer can only ask the feed, and say what it types', () => {
     'changes',
     'constructor',
     'keep',
+    'newRoots',
     'onRow',
     'perf',
     'stamp',

@@ -10,7 +10,8 @@
 // One observer, as an isolated script, where something needs what cannot be read from outside: what
 // was on show between two moments, the person's trusted input, and every change of the document
 // and its open shadow roots counted exactly (an attribute nothing draws moves no counter of
-// Chrome's): a stamp with it is exact. A page carries it only
+// Chrome's): a stamp with it is exact. What it cannot count is a closed shadow root, which only a
+// read of the page lists. A page carries it only
 // once a part of it is kept. Which form of it a browser gets is the source registry's answer
 // (src/snapshot/sources.ts): an isolated script in Chrome, the same script in the page elsewhere.
 //
@@ -18,6 +19,7 @@
 import { randomBytes } from 'node:crypto';
 import type { CDPSession, Frame, Page } from '@playwright/test';
 import { isSecretField } from '../driver/index.ts';
+import { openSession, own } from '../own/index.ts';
 import { pickSources } from '../snapshot/index.ts';
 import { countSent, followAsks } from './asks.ts';
 import { masked, masker, type Typing } from './masker.ts';
@@ -41,6 +43,8 @@ export interface FeedStamp {
    * too; from outside alone only what Chrome's counters see does.
    */
   exact: boolean;
+  /** Every change of the documents alone, wherever the window has scrolled to; told by an exact stamp only. */
+  tree?: string;
 }
 
 /** A row the observer sends up at once: the person's input, or a summary of page changes. */
@@ -61,6 +65,11 @@ interface FeedPerfEntry {
 interface ChangeFeed {
   /** The page's stamp now; nothing when it cannot be told (the page is gone, the browser has no way). */
   stamp(): Promise<FeedStamp | undefined>;
+  /**
+   * After a read of a page that has shadow roots: those that elements were given where they stood are
+   * counted from now on. Whether there was one: its changes so far went by unseen.
+   */
+  newRoots(): Promise<boolean>;
   /** Keep a part of the observer on this page from now on: the log, the input rows, the slow frames, the count. */
   keep(part: keyof FeedParts): Promise<void>;
   /** What appeared, changed or went away since a moment (needs the log kept). */
@@ -162,7 +171,7 @@ class PageFeed implements ChangeFeed {
       )
         return null;
       try {
-        const cdp = await this.#page.context().newCDPSession(this.#page);
+        const cdp = await openSession(this.#page);
         await cdp.send('Performance.enable');
         return cdp;
       } catch {
@@ -176,9 +185,7 @@ class PageFeed implements ChangeFeed {
   #countersOf(f: Frame): Promise<CDPSession | null> {
     let got = this.#frameCounters.get(f);
     if (!got) {
-      got = this.#page
-        .context()
-        .newCDPSession(f)
+      got = openSession(f)
         .then(async (cdp) => {
           await cdp.send('Performance.enable');
           return cdp;
@@ -206,7 +213,11 @@ class PageFeed implements ChangeFeed {
     return each.filter((d) => d !== undefined).join(',');
   }
 
-  async stamp(): Promise<FeedStamp | undefined> {
+  stamp(): Promise<FeedStamp | undefined> {
+    return own('watch', () => this.#stamp());
+  }
+
+  async #stamp(): Promise<FeedStamp | undefined> {
     if (this.#page.isClosed()) return undefined;
     const cdp = await this.#counters();
     if (!cdp) return undefined;
@@ -232,10 +243,12 @@ class PageFeed implements ChangeFeed {
       // window size unseen.
       if (seen && typeof seen[0] === 'string') {
         const docs = seen.filter((x) => typeof x === 'string').join(',');
+        const exact = seen.every((x) => typeof x === 'string');
         return {
           any: `${where}|${drawn}|${frames}|${docs}`,
           content: `${where}|${docs}`,
-          exact: seen.every((x) => typeof x === 'string'),
+          exact,
+          ...(exact ? { tree: `${where}|${frames}|${seen.map((x) => treeOf(String(x))).join(',')}` } : {}),
         };
       }
       // From outside alone: Chrome's node count stands in for the changes nothing draws.
@@ -250,7 +263,7 @@ class PageFeed implements ChangeFeed {
 
   keep(part: keyof FeedParts): Promise<void> {
     // One at a time: two parts kept at once install one observer.
-    const run = this.#queue.then(() => this.#keep(part));
+    const run = own('watch', () => this.#queue.then(() => this.#keep(part)));
     this.#queue = run.catch(() => undefined);
     return run;
   }
@@ -294,15 +307,22 @@ class PageFeed implements ChangeFeed {
     return undefined;
   }
 
-  /** Tell the observer of every frame. */
-  async #tell(call: keyof ObserverApi, arg = ''): Promise<void> {
-    if (this.#page.isClosed()) return;
+  /** Tell the observer of every frame; what each answers. */
+  async #tell(call: keyof ObserverApi, arg = ''): Promise<unknown[]> {
+    if (this.#page.isClosed()) return [];
     await this.#queue;
     const world = this.#world;
     if (world instanceof IsolatedWorld)
-      await Promise.all(world.worlds().map((w) => world.evaluate(w, ask(call, arg))));
-    else if (world === 'page')
-      await Promise.all(this.#page.frames().map((f) => f.evaluate(ask(call, arg)).catch(() => undefined)));
+      return Promise.all(world.worlds().map((w) => world.evaluate(w, ask(call, arg))));
+    if (world === 'page')
+      return Promise.all(
+        this.#page.frames().map((f) => f.evaluate(ask(call, arg)).catch((): unknown => undefined)),
+      );
+    return [];
+  }
+
+  newRoots(): Promise<boolean> {
+    return own('watch', async () => (await this.#tell('roots')).includes(true));
   }
 
   tells(text: string): boolean {
@@ -349,7 +369,11 @@ class PageFeed implements ChangeFeed {
     return () => this.#rows.delete(fn);
   }
 
-  async changes(since: number): Promise<ChangeEntry[]> {
+  changes(since: number): Promise<ChangeEntry[]> {
+    return own('watch', () => this.#changes(since));
+  }
+
+  async #changes(since: number): Promise<ChangeEntry[]> {
     // Every entry is looked at once for a known secret, whatever moment this read asks from.
     const from = Math.min(Number(since), this.#scanned);
     let kept: (ChangeEntry & { el: number })[] = [];
@@ -382,6 +406,12 @@ class PageFeed implements ChangeFeed {
     }
   }
 }
+
+/** What an observer says of its document's changes alone (`ObserverApi.at`): its count and its start. */
+const treeOf = (at: string): string => {
+  const [changes, , , start] = at.split('|');
+  return `${changes}|${start}`;
+};
 
 type Metric = { name: string; value: number };
 const count = (metrics: Metric[], name: string): number => metrics.find((m) => m.name === name)?.value ?? 0;

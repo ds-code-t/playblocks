@@ -1,4 +1,5 @@
-// The live element of a ref, handed to Playwright from outside the page. DevTools resolves the
+// The live element of a ref, handed to Playwright from outside the page, and the other way round, the
+// element a locator finds told by its backend id (`backendOfFound`). DevTools resolves the
 // element's backend id in the isolated world Playwright runs a selector engine in, and puts it there
 // under a key; the engine `pb-held` gives it back to Playwright by that key, chained on like any
 // selector. The page's own world is never entered, so nothing of it is left on its window, and an
@@ -13,6 +14,9 @@ const STORE = `pb-${randomBytes(8).toString('hex')}`;
 /** Elements a world holds at once: each is asked for right after it is put there. */
 const KEEP = 200;
 
+/** The body that puts the element the engine is chained on into the store, under the key after it. */
+const TELL = 'tell:';
+
 /**
  * The engine. Playwright evaluates its source in every world it runs in, the page's own included, so
  * it does nothing until it is asked: `ready` makes the store, and only the isolated world is asked.
@@ -20,12 +24,16 @@ const KEEP = 200;
 const HELD = worldEngine(
   'pb-held',
   `(() => {
-  const all = (body) => {
+  const all = (root, body) => {
     if (body === 'ready') { globalThis[${JSON.stringify(STORE)}] ??= new Map(); return []; }
+    if (body.startsWith(${JSON.stringify(TELL)})) {
+      (globalThis[${JSON.stringify(STORE)}] ??= new Map()).set(body.slice(${TELL.length}), root);
+      return [root];
+    }
     const el = globalThis[${JSON.stringify(STORE)}]?.get(body);
     return el?.isConnected ? [el] : [];
   };
-  return { queryAll: (root, body) => all(body), query: (root, body) => all(body)[0] || null };
+  return { queryAll: all, query: (root, body) => all(root, body)[0] || null };
 })()`,
 );
 
@@ -109,14 +117,15 @@ let seq = 0;
  * Hand Playwright the element of a backend id: the frame it is in and the selector that gives it
  * there. `own` is the frame whose process numbers the id (the page's main frame, or a frame of
  * another site), `iframe` the backend id of the <iframe> its document sits in, if it is not `own`'s.
- * Undefined when the element is gone.
+ * Undefined when the element is gone. `there` says when it is in the world, and whether it was: who
+ * asks the selector meanwhile may find nothing yet.
  */
 export async function handOver(
   page: Page,
   own: Frame,
   backend: number,
   iframe?: number,
-): Promise<{ frame: Frame; selector: string } | undefined> {
+): Promise<{ frame: Frame; selector: string; there: Promise<boolean> } | undefined> {
   const w = (own === page.mainFrame() ? undefined : await worldsOf(own)) ?? (await worldsOf(page));
   if (!w) return undefined;
   const { cdp } = w;
@@ -147,21 +156,65 @@ export async function handOver(
   const key = `e${++seq}`;
   const { object } = await cdp.send('DOM.resolveNode', { backendNodeId: backend, executionContextId: at });
   if (!object.objectId) return undefined;
-  const put = await cdp.send('Runtime.callFunctionOn', {
-    objectId: object.objectId,
-    returnByValue: true,
-    functionDeclaration: `function (store, key, keep) {
+  const { objectId } = object;
+  const there = cdp
+    .send('Runtime.callFunctionOn', {
+      objectId,
+      returnByValue: true,
+      functionDeclaration: `function (store, key, keep) {
       const held = globalThis[store];
       held.set(key, this);
       if (held.size > keep) held.delete(held.keys().next().value);
       return this.isConnected;
     }`,
-    arguments: [{ value: STORE }, { value: key }, { value: KEEP }],
-  });
-  void cdp.send('Runtime.releaseObject', { objectId: object.objectId }).catch(() => {});
-  if (put.result.value !== true) return undefined;
-  const counts =
-    frames.length === 1 ? [1] : await Promise.all(frames.map((f) => count(f, key).catch(() => 0)));
-  const frame = frames[counts.findIndex((n) => n > 0)];
-  return frame && { frame, selector: `${engineIn(HELD, frame)}=${key}` };
+      arguments: [{ value: STORE }, { value: key }, { value: KEEP }],
+    })
+    .then((put) => put.result.value === true);
+  there.catch(() => {});
+  const release = () => void cdp.send('Runtime.releaseObject', { objectId }).catch(() => {});
+  there.then(release, release);
+  let frame: Frame | undefined = frames[0];
+  if (frames.length > 1) {
+    if (!(await there)) return undefined;
+    const counts = await Promise.all(frames.map((f) => count(f, key).catch(() => 0)));
+    frame = frames[counts.findIndex((n) => n > 0)];
+  }
+  return frame && { frame, selector: `${engineIn(HELD, frame)}=${key}`, there };
+}
+
+/**
+ * The backend id of the one element a selector finds in a frame, in the process that numbers it;
+ * undefined when it finds none. Nothing runs in the page's own world.
+ */
+export async function backendOfFound(frame: Frame, selector: string): Promise<number | undefined> {
+  const key = `t${++seq}`;
+  const found = await withEngines(frame, [HELD], () =>
+    frame.locator(`${selector} >> ${engineIn(HELD, frame)}=${TELL}${key}`).count(),
+  );
+  if (found !== 1) return undefined;
+  const page = frame.page();
+  let process: Frame | null = frame;
+  let w: Worlds | undefined;
+  for (; process && process !== page.mainFrame() && !w; process = process.parentFrame())
+    w = await worldsOf(process);
+  w ??= await worldsOf(page);
+  if (!w) return undefined;
+  const { cdp } = w;
+  // The world the engine ran in is the one that holds the key now.
+  const told = await Promise.all(
+    [...w.frames.keys()].map((contextId) =>
+      cdp
+        .send('Runtime.evaluate', {
+          contextId,
+          expression: `(() => { const s = globalThis[${JSON.stringify(STORE)}]; const el = s?.get(${JSON.stringify(key)}); s?.delete(${JSON.stringify(key)}); return el; })()`,
+        })
+        .then((r) => r.result.objectId)
+        .catch(() => undefined),
+    ),
+  );
+  const objectId = told.find((id) => id !== undefined);
+  if (!objectId) return undefined;
+  const { node } = await cdp.send('DOM.describeNode', { objectId });
+  void cdp.send('Runtime.releaseObject', { objectId }).catch(() => {});
+  return node.backendNodeId;
 }

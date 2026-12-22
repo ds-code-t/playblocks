@@ -45,7 +45,8 @@ test('pages read in the steps are written at the end, in order, at the moment ea
     .split('\n')
     .map((l) => JSON.parse(l));
   const steps = log.filter((e) => e.k === 'step');
-  const frames = log.filter((e) => e.k === 'frame');
+  // Beside what the bell keeps by itself (the text the click brought up).
+  const frames = log.filter((e) => e.k === 'frame' && e.d.sentence);
   // One page for each step that acts on an element, in the step it was read in, at that moment.
   assert.deepEqual(
     frames.map((f) => f.st),

@@ -43,3 +43,17 @@ test('of several new elements in the box the one that fills most of it is named'
     name: '"Try another card"',
   });
 });
+
+test('what a scroll brings into the window was there before', () => {
+  const at = (top: number) =>
+    new Snapshot({
+      v: 1,
+      kind: 'browser',
+      viewport: { width: 1280, height: 720 },
+      html: `<html data-pb-id="n0" data-pb-page-scroll="0,${900 - top},1280,3000,1280,720"><body data-pb-id="n1" data-pb-box="0,${top - 900},1280,3000">
+        <p data-pb-id="n2" data-pb-box="0,${top},300,40"${top < 720 ? ' data-pb-hit="5"' : ''}>Row 40</p></body></html>`,
+    });
+  assert.equal(at(900).node('n2').level, 'reachable');
+  assert.equal(at(300).node('n2').level, 'visible');
+  assert.equal(appearedIn(at(300), { x: 0, y: 256, width: 320, height: 128 }, at(900)), undefined);
+});

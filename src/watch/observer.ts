@@ -45,6 +45,8 @@ export interface ObserverApi {
   use(parts: FeedParts): void;
   /** Counts, scroll, window size and the document's start, as one text. */
   at(): string;
+  /** Count the open shadow roots given to elements that stood there already; whether there was one. */
+  roots(): boolean;
   /** The change log from a moment on, as JSON; each entry names its element by number (`el`). */
   log(since: number): string;
   /** These elements (by number) hold a secret: what the log kept of them is redacted, and what it keeps from now on. */
@@ -218,10 +220,13 @@ export function feedObserver(
     if (parts.input && ready) summarise(list);
   };
   const every = { subtree: true, childList: true, characterData: true, attributes: true };
-  // Each open shadow root is counted too, found as it comes in: a change there, an attribute
-  // nothing draws included, moves the count as one in the document does. A closed root is out of
-  // this world's reach; what is drawn there moves Chrome's counters, which the stamp reads too.
+  // Each open shadow root is counted too, found as its element comes in: a change there, an attribute
+  // nothing draws included, moves the count as one in the document does. One given to an element that
+  // stood there already (a component defined later) tells no one: it is looked for after a read of the
+  // page (`roots`). A closed root is out of this world's reach; what is drawn there moves Chrome's
+  // counters, which the stamp reads too.
   const rooted = new WeakSet<ShadowRoot>();
+  let found = false;
   const inRoots = new MutationObserver((list) => {
     if (!list.length) return;
     any++;
@@ -230,9 +235,12 @@ export function feedObserver(
   });
   const rootOf = (el: Element) => {
     const r = el.shadowRoot;
-    if (!r || rooted.has(r)) return;
-    rooted.add(r);
-    inRoots.observe(r, every);
+    if (!r) return;
+    if (!rooted.has(r)) {
+      rooted.add(r);
+      inRoots.observe(r, every);
+      found = true;
+    }
     for (const e of Array.from(r.querySelectorAll('*'))) rootOf(e);
   };
   const rootsUnder = (n: Node) => {
@@ -655,6 +663,14 @@ export function feedObserver(
     at() {
       upToDate();
       return `${any}|${scrollX},${scrollY}|${innerWidth}x${innerHeight}|${performance.timeOrigin}`;
+    },
+    roots() {
+      upToDate();
+      found = false;
+      rootsUnder(document.documentElement);
+      // What changed in it so far went by unseen.
+      if (found) any++;
+      return found;
     },
     log(since) {
       upToDate();

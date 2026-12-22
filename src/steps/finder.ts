@@ -27,6 +27,7 @@ import {
 } from '../snapshot/index.ts';
 import { formatQuery, type Node, parseQuery } from '../select/index.ts';
 import { hasReference } from '../template/index.ts';
+import { own } from '../own/index.ts';
 import { currentSettings } from '../settings/index.ts';
 import { recordEvent } from '../records/index.ts';
 import { describeOperand } from './bind.ts';
@@ -62,6 +63,11 @@ export interface DriverHost {
   last?: Snapshot;
   /** Take a fresh snapshot (and keep it as the latest). */
   snap(): Promise<Snapshot>;
+  /**
+   * After a scroll: whether nothing but the scroll changed since the snapshot was taken and the element
+   * now shows whole, so the snapshot still stands. Where a host cannot tell, a fresh one is taken.
+   */
+  scrolledTo?(snap: Snapshot, n: SNode): Promise<boolean>;
   /** Give input: the place to take turns (the desktop lock) or check shared control. */
   input<T>(fn: () => Promise<T>): Promise<T>;
   /** A dialog phrase on a desktop: the answer for the dialog that opens. */
@@ -287,17 +293,17 @@ export async function revealOn(
   snap: Snapshot,
   node: SNode,
   allow?: Partial<Record<RevealAction['action'], boolean>>,
-  query?: (snap: Snapshot) => Promise<SNode[]>,
+  query?: (snap: Snapshot) => Promise<SNode[] | undefined>,
   opened?: (said: string) => void,
 ): Promise<{ snap: Snapshot; node: SNode; did: string }> {
   const did: string[] = [];
   let cur = { snap, node };
   for (let round = 0; round < 4; round++) {
     if (cur.node.level === 'visible' || !cur.node.reveal) return { ...cur, did: did.join(', ') };
-    const id = identityOf(cur.snap, cur.node.ref, {
-      ...trusted(),
-      live: h.driver.liveOf?.()?.(cur.node.ref),
-    });
+    const at = cur;
+    const id = own('find', () =>
+      identityOf(at.snap, at.node.ref, { ...trusted(), live: h.driver.liveOf?.()?.(at.node.ref) }),
+    );
     const steps = cur.node.reveal;
     // What a step may do on its own (setting "reveal"): a reveal that is off is the test's to say.
     const off = allow ? steps.filter((s) => allow[s.action] === false) : [];
@@ -325,14 +331,21 @@ export async function revealOn(
     }
     await h.input(() => h.driver.reveal(steps));
     did.push(revealText(cur.node.reveal));
+    if (steps.every((s) => s.action === 'scroll') && (await h.scrolledTo?.(cur.snap, cur.node)))
+      return { ...cur, did: did.join(', ') };
     const fresh = await h.snap();
-    const asWritten = query ? await query(fresh) : undefined;
-    cur = {
-      snap: fresh,
-      node: fresh.node(
-        noted(replay(fresh, id, { ...limits(), liveOf: h.driver.liveOf?.(), query: asWritten })).ref,
-      ),
-    };
+    const again = (asWritten?: SNode[]) =>
+      own('find', () => replay(fresh, id, { ...limits(), liveOf: h.driver.liveOf?.(), query: asWritten }));
+    let found: ReturnType<typeof replay>;
+    try {
+      found = again();
+    } catch (e) {
+      // The chain's last link, looked up only when nothing before it says which one it is.
+      const asWritten = await query?.(fresh);
+      if (!asWritten) throw e;
+      found = again(asWritten);
+    }
+    cur = { snap: fresh, node: fresh.node(noted(found).ref) };
   }
   if (cur.node.level === 'visible') return { ...cur, did: did.join(', ') };
   // Never suggest what was just tried and failed ("try: dismiss n40" after four dismisses had
@@ -499,13 +512,15 @@ export function finder(h: DriverHost, o: FinderOptions): Finder {
     if (ordinal !== undefined) ordinals.set(keyOf(q), ordinal);
     return q;
   };
-  const matchAll = async (snap: Snapshot, q: Query, m: 'human' | 'full' = mode): Promise<SNode[]> =>
-    inReadingOrder(
-      h,
-      snap,
-      pictured(q)
-        ? await pictureMatches(h, snap, q, m)
-        : query(snap, q, { mode: m }).map((x) => snap.node(x.ref)),
+  const matchAll = (snap: Snapshot, q: Query, m: 'human' | 'full' = mode): Promise<SNode[]> =>
+    own('find', async () =>
+      inReadingOrder(
+        h,
+        snap,
+        pictured(q)
+          ? await pictureMatches(h, snap, q, m)
+          : query(snap, q, { mode: m }).map((x) => snap.node(x.ref)),
+      ),
     );
   const desc = (a: StepAction, t = a.target): Query => {
     const st = o.state();
@@ -544,7 +559,7 @@ export function finder(h: DriverHost, o: FinderOptions): Finder {
     const isRef = typeof q === 'string' && /^(w\d+)?(f\d+)*n\d+$/.test(q);
     for (;;) {
       try {
-        return await locateOn(h, q, mode, ordinals.get(keyOf(q)));
+        return await own('find', () => locateOn(h, q, mode, ordinals.get(keyOf(q))));
       } catch (e) {
         // A slow snapshot must not end the wait while time remains (the step looks until its timeout).
         if ((e as PbError).code !== 'E_NOT_FOUND' || isRef || Date.now() >= end) throw e;
@@ -558,8 +573,11 @@ export function finder(h: DriverHost, o: FinderOptions): Finder {
       const loc = await findWaiting(q);
       // The step's query as written is the identity check's last link after a reveal, only where it
       // named one thing and found exactly one: a pick by position is never run again.
-      const once = ordinals.get(keyOf(q)) === undefined && (await matchAll(loc.snap, q, mode)).length === 1;
-      const asWritten = once ? (s: Snapshot): Promise<SNode[]> => matchAll(s, q, 'full') : undefined;
+      let once: boolean | undefined;
+      const asWritten = async (s: Snapshot): Promise<SNode[] | undefined> => {
+        once ??= ordinals.get(keyOf(q)) === undefined && (await matchAll(loc.snap, q, mode)).length === 1;
+        return once ? matchAll(s, q, 'full') : undefined;
+      };
       const allow = o.reveal?.() ?? currentSettings().reveal;
       // Covered by something a step may not close on its own: a cover often goes by itself, so it
       // is waited for until the step's time, then said.

@@ -4,7 +4,14 @@
 // there, else the trusted list in its order. Nothing is written into the page. Text drawn on a canvas,
 // which only the frame holds, is a stand-in that acts where it is drawn (`canvasfind.ts`).
 import type { Frame, Locator, Page } from '@playwright/test';
-import { type BrowserDriver, engineIn } from '../driver-browser/index.ts';
+import {
+  backendOf,
+  backendOfFound,
+  type BrowserDriver,
+  engineIn,
+  inMiddleOf,
+} from '../driver-browser/index.ts';
+import { own } from '../own/index.ts';
 import { PbError } from '../registry/index.ts';
 import { currentSettings } from '../settings/index.ts';
 import {
@@ -16,7 +23,7 @@ import {
   type Snapshot,
   type SNode,
 } from '../snapshot/index.ts';
-import { pageFrame } from './capture.ts';
+import { onlyScrolled, pageFrame } from './capture.ts';
 import { pinEngine } from './pagequery.ts';
 import { standInFor } from './canvasfind.ts';
 import { type DriverHost, type Finder, type FinderOptions, finder, trusted } from './finder.ts';
@@ -36,6 +43,14 @@ function pageHost(page: Page): DriverHost {
       h.last = f.snap;
       return f.snap;
     },
+    // The element is the page's own and shows whole, nothing in front of its middle: no second read.
+    async scrolledTo(snap, n) {
+      const id = /^n\d+$/.test(n.ref) ? backendOf(n.ref) : undefined;
+      if (id === undefined || !(await onlyScrolled(page, snap))) return false;
+      const hit = await own('find', () => inMiddleOf(page, id)).catch(() => undefined);
+      const at = hit === undefined ? undefined : snap.byRef.get(`n${hit}`);
+      return !!at && n.el.contains(at.el);
+    },
     input: (fn) => fn(),
   };
   return h;
@@ -54,6 +69,13 @@ interface Held {
   frame: Frame;
   ref: string;
   id: Identity;
+  /**
+   * A step acted on it, and the pin took its keys again where it was then (`retake`): the pin says
+   * which element of the frame it is, when a frame is next asked for it.
+   */
+  acted?: boolean;
+  /** The pin taking its keys again now. */
+  taking?: Promise<void>;
 }
 
 /** Each pin's node, by the pin's id. */
@@ -88,7 +110,11 @@ export const isHeld = (l: Locator): boolean => !!heldOf(l);
  * The element a node of the frame is, as a locator for input: held by a pin (inside a closed shadow
  * root too), or a stand-in for text on a canvas.
  */
-export async function hold(page: Page, snap: Snapshot, driver: BrowserDriver, n: SNode): Promise<Locator> {
+export function hold(page: Page, snap: Snapshot, driver: BrowserDriver, n: SNode): Promise<Locator> {
+  return own('hold', () => holdNode(page, snap, driver, n));
+}
+
+async function holdNode(page: Page, snap: Snapshot, driver: BrowserDriver, n: SNode): Promise<Locator> {
   const standIn = await standInFor(page, driver, n);
   if (standIn) return standIn;
   // The pin is set on the element itself, in its own frame; the identity check gives it back.
@@ -106,8 +132,12 @@ export async function hold(page: Page, snap: Snapshot, driver: BrowserDriver, n:
   });
   // Held pins are kept for a run's worth of steps, not for ever.
   if (HELD.size > 5000) HELD.delete(HELD.keys().next().value!);
-  return frame.locator(`${engineIn(pinEngine(), frame)}=${JSON.stringify({ pin: id })}`);
+  return frame.locator(pinSelector(frame, id));
 }
+
+/** The selector that gives a pin's element in its frame. */
+const pinSelector = (frame: Frame, id: string): string =>
+  `${engineIn(pinEngine(), frame)}=${JSON.stringify({ pin: id })}`;
 
 /**
  * The node a held locator stands for, in the frame now, by the one identity check; undefined when
@@ -118,10 +148,12 @@ export async function nodeNow(
 ): Promise<{ snap: Snapshot; node: SNode; driver: BrowserDriver } | undefined> {
   const h = heldOf(l);
   if (!h) return undefined;
+  await h.taking;
+  if (h.acted) return follow(l, h);
   const { snap, driver } = await pageFrame(h.page);
   try {
     const live = driver.liveOf?.();
-    const { ref } = replay(snap, h.id, { ...trusted(), liveOf: live });
+    const { ref } = own('find', () => replay(snap, h.id, { ...trusted(), liveOf: live }));
     // Found again: what it is held by follows it.
     h.ref = ref;
     return { snap, node: snap.node(ref), driver };
@@ -131,25 +163,45 @@ export async function nodeNow(
 }
 
 /**
+ * The node of an element a step acted on, in the frame now: the one its pin holds, which took its keys
+ * again right after the step. The frame's own keys of it are taken here, once.
+ */
+async function follow(
+  l: Locator,
+  h: Held,
+): Promise<{ snap: Snapshot; node: SNode; driver: BrowserDriver } | undefined> {
+  const m = PIN_RE.exec(String(l))!;
+  const backend = await own('hold', () => backendOfFound(h.frame, pinSelector(h.frame, m[1]))).catch(
+    () => undefined,
+  );
+  const { snap, driver } = await pageFrame(h.page);
+  const ref = backend === undefined ? undefined : h.ref.replace(/n\d+$/, `n${backend}`);
+  const node = ref === undefined ? undefined : snap.byRef.get(ref);
+  if (!node) return undefined;
+  h.ref = node.ref;
+  h.id = own('find', () => reanchor(snap, h.id, node.ref, driver.liveOf?.()?.(node.ref)));
+  h.acted = false;
+  return { snap, node, driver };
+}
+
+/**
  * After a step on a held element, its keys are taken again where it is now: found by its identity
  * anywhere, else, after a drag, where it was dropped (a drag to another list, a reorder, an edit).
- * Nothing found, the next step on it fails as removed.
+ * Nothing found, the next step on it fails as removed. Only the page is asked: the frame is read when
+ * a phrase after it needs the element there.
  */
-export async function retake(l: Locator, drop?: Locator): Promise<void> {
+export function retake(l: Locator, drop?: Locator): Promise<void> {
   const m = PIN_RE.exec(String(l));
   const h = m ? HELD.get(m[1]) : undefined;
-  if (!h) return;
-  const found = await (drop ?? h.frame)
-    .locator(`${engineIn(pinEngine(), h.frame)}=${JSON.stringify({ pinRetake: m![1] })}`)
-    .count()
-    .catch(() => 0);
-  if (!found) return;
-  // The frame follows: its keys taken where the identity check finds it now.
-  const { snap, driver } = await pageFrame(h.page);
-  try {
-    h.ref = replay(snap, h.id, { ...trusted(), liveOf: driver.liveOf?.() }).ref;
-    h.id = reanchor(snap, h.id, h.ref);
-  } catch {
-    // Not found by its old keys: the pin in the page still holds it, and the next read says so.
-  }
+  if (!h) return Promise.resolve();
+  h.taking = own('hold', () =>
+    (drop ?? h.frame)
+      .locator(`${engineIn(pinEngine(), h.frame)}=${JSON.stringify({ pinRetake: m![1] })}`)
+      .count(),
+  )
+    .catch(() => 0)
+    .then((found) => {
+      if (found) h.acted = true;
+    });
+  return h.taking;
 }

@@ -138,6 +138,10 @@ async function covering(o: ShotOptions, take: () => Promise<Buffer>): Promise<[B
 /** The window from outside: DevTools' capture with no clip, then cut and painted here. */
 async function windowShot(cdp: CDPSession, o: ShotOptions): Promise<Buffer> {
   const timeout = o.timeout ?? 10_000;
+  // Asked for beside the picture, so a browser on another machine is not asked again after it.
+  const px = o.clip || o.scale === 'css' ? screenScale(cdp, timeout) : undefined;
+  px?.catch(() => {});
+  const asMade = async () => !o.clip && (o.scale !== 'css' || (await px) === 1);
   const capture = async (jpeg: boolean) => {
     const { data } = await ask<{ data: string }>(
       cdp,
@@ -149,16 +153,15 @@ async function windowShot(cdp: CDPSession, o: ShotOptions): Promise<Buffer> {
     );
     return Buffer.from(data, 'base64');
   };
-  const scale = () => screenScale(cdp, timeout);
-  const asMade = !o.clip && (o.scale !== 'css' || (await scale()) === 1);
   // JPEG only when the picture goes out as Chrome made it; pixels are worked on as PNG. What must not
   // show may come up as it is taken: then it is taken again.
-  if (asMade && o.type === 'jpeg' && !(await o.cover?.())?.length) {
+  if (o.type === 'jpeg' && (await asMade()) && !(await o.cover?.())?.length) {
     const pic = await capture(true);
     if (!(await o.cover?.())?.length) return pic;
   }
   const [pic, covers] = await covering(o, () => capture(false));
-  return asMade && !covers.length ? pic : finish(pic, o, covers, await scale());
+  if (!covers.length && (await asMade())) return pic;
+  return finish(pic, o, covers, await (px ?? screenScale(cdp, timeout)));
 }
 
 /**

@@ -1,11 +1,13 @@
-// One capture per page per moment: reused within a phrase while nothing changed.
+// One capture of a page while nothing changed, whatever phrase asks; from outside alone, within a phrase.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { chromium } from '@playwright/test';
 import { detectBrowsers } from '../config/index.ts';
-import { newMoment, pageCapture } from './capture.ts';
+import { withScope } from '../data/index.ts';
+import { profile } from '../settings/index.ts';
+import { newMoment, pageRead } from './capture.ts';
 
-test('a capture is reused until the page changes or a new phrase starts', async () => {
+test('a capture is reused until the page changes or it is asked for under other settings', async () => {
   const ch = detectBrowsers()[0];
   const browser = await chromium.launch({
     channel: ch && ch.channel !== 'chromium' ? ch.channel : undefined,
@@ -13,18 +15,27 @@ test('a capture is reused until the page changes or a new phrase starts', async 
   try {
     const page = await browser.newPage();
     await page.setContent('<input id="a"><button>Go</button>');
-    const a = await pageCapture(page);
+    const a = await pageRead(page);
     assert.equal(a.reused, false);
-    const b = await pageCapture(page);
+    const b = await pageRead(page);
     assert.equal(b.reused, true);
-    assert.equal(b.file, a.file);
+    assert.equal(b.read, a.read);
     await page.fill('#a', 'typed'); // input: no DOM mutation, but the counter hears it
-    assert.equal((await pageCapture(page)).reused, false);
-    assert.equal((await pageCapture(page)).reused, true);
+    assert.equal((await pageRead(page)).reused, false);
+    assert.equal((await pageRead(page)).reused, true);
     await page.evaluate(() => document.body.append('more'));
-    assert.equal((await pageCapture(page)).reused, false);
+    assert.equal((await pageRead(page)).reused, false);
     newMoment();
-    assert.equal((await pageCapture(page)).reused, false, 'a new phrase captures again');
+    assert.equal((await pageRead(page)).reused, true, 'a new phrase finds the page as it was');
+    await withScope('step', 'from outside', async () => {
+      profile({ intrusiveness: { steps: 'outside' } });
+      assert.equal((await pageRead(page)).reused, false, 'another level reads the page its own way');
+    });
+    await withScope('step', 'larger text only', async () => {
+      profile({ visibility: { text: 9 } });
+      assert.equal((await pageRead(page)).reused, false, 'other cut-offs give other levels');
+      assert.equal((await pageRead(page)).reused, true);
+    });
   } finally {
     await browser.close();
   }
@@ -54,8 +65,6 @@ test('a still page is read once while the stamp holds, and every change a check 
     <script>
       const o = document.getElementById('open').attachShadow({ mode: 'open' });
       o.innerHTML = '<p id="in">inside</p>';
-      window.__closed = document.getElementById('closed').attachShadow({ mode: 'closed' });
-      window.__closed.innerHTML = '<p id="in">inside</p>';
     </script>`);
   const ch = detectBrowsers()[0];
   const browser = await chromium.launch({
@@ -71,10 +80,10 @@ test('a still page is read once while the stamp holds, and every change a check 
   const frame = page.frames().find((f) => f.url().includes(`localhost:${child.port}`));
   assert.ok(frame, 'the cross-site frame loaded');
   newMoment();
-  await pageCapture(page);
+  await pageRead(page);
   // Nothing changes: the read is kept past the moment a stamp from outside alone would allow.
   await page.waitForTimeout(1200);
-  assert.equal((await pageCapture(page)).reused, true, 'a still page is read once');
+  assert.equal((await pageRead(page)).reused, true, 'a still page is read once');
   type P = import('@playwright/test').Page;
   const changes: [string, (p: P) => Promise<unknown>][] = [
     ['typing', (p) => p.locator('#a').pressSequentially('ab')],
@@ -84,13 +93,6 @@ test('a still page is read once while the stamp holds, and every change a check 
     [
       'a change inside an open shadow root',
       (p) => p.evaluate(() => (document.getElementById('open')!.shadowRoot!.firstChild!.textContent = 'new')),
-    ],
-    [
-      'a change inside a closed shadow root',
-      (p) =>
-        p.evaluate(
-          () => ((window as unknown as { __closed: ShadowRoot }).__closed.firstChild!.textContent = 'new'),
-        ),
     ],
     [
       'a change inside a cross-site frame',
@@ -114,10 +116,127 @@ test('a still page is read once while the stamp holds, and every change a check 
   for (const [name, change] of changes) {
     await change(page);
     await page.waitForTimeout(150);
-    assert.equal((await pageCapture(page)).reused, false, `${name} reads the page again`);
-    assert.equal((await pageCapture(page)).reused, true, `after ${name}, the still page is kept`);
+    assert.equal((await pageRead(page)).reused, false, `${name} reads the page again`);
+    assert.equal((await pageRead(page)).reused, true, `after ${name}, the still page is kept`);
   }
   // The cap is a safety net: past it the page is read again, changed or not.
   await page.waitForTimeout(3200);
-  assert.equal((await pageCapture(page)).reused, false, 'past the cap the page is read again');
+  assert.equal((await pageRead(page)).reused, false, 'past the cap the page is read again');
+  // Nothing counts what changes in a closed shadow root: a page with one is kept as from outside alone.
+  type Shut = { __closed: ShadowRoot };
+  await page.evaluate(() => {
+    const root = document.getElementById('closed')!.attachShadow({ mode: 'closed' });
+    root.innerHTML = '<p aria-describedby="x">inside</p>';
+    (window as unknown as Shut).__closed = root;
+  });
+  await page.waitForTimeout(150);
+  await pageRead(page);
+  assert.equal((await pageRead(page)).reused, true, 'with a closed root the page is kept in its phrase');
+  await page.evaluate(
+    () => ((window as unknown as Shut).__closed.firstChild!.textContent = 'new, and longer'),
+  );
+  await page.waitForTimeout(150);
+  assert.equal((await pageRead(page)).reused, false, 'what is drawn in a closed root reads the page again');
+  await page.evaluate(() =>
+    ((window as unknown as Shut).__closed.firstChild as Element).setAttribute('aria-describedby', 'y'),
+  );
+  await page.waitForTimeout(800);
+  assert.equal((await pageRead(page)).reused, false, 'what nothing draws there is read a moment later');
+  newMoment();
+  assert.equal((await pageRead(page)).reused, false, 'and the next phrase reads the page for itself');
+});
+
+test('a change in an open shadow root made after its element is seen whenever it comes', async (t) => {
+  const ch = detectBrowsers()[0];
+  const browser = await chromium.launch({
+    channel: ch && ch.channel !== 'chromium' ? ch.channel : undefined,
+  });
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  await page.setContent('<late-menu></late-menu><div id="plain"></div>');
+  await page.evaluate(() => {
+    const w = window as unknown as {
+      fill: (n: string, r: ShadowRoot) => void;
+      made: Record<string, Element>;
+    };
+    w.made = {};
+    w.fill = (name, root) => {
+      root.innerHTML = `<button aria-expanded="false">${name}</button>`;
+      w.made[name] = root.firstElementChild!;
+    };
+  });
+  newMoment();
+  await pageRead(page);
+  type Fill = { fill: (n: string, r: ShadowRoot) => void };
+  const late: [string, string, () => unknown][] = [
+    [
+      'late',
+      'a component defined after its element',
+      () =>
+        customElements.define(
+          'late-menu',
+          class extends HTMLElement {
+            constructor() {
+              super();
+              (window as unknown as Fill).fill('late', this.attachShadow({ mode: 'open' }));
+            }
+          },
+        ),
+    ],
+    [
+      'plain',
+      'a root given to an element that stands there',
+      () =>
+        (window as unknown as Fill).fill(
+          'plain',
+          document.getElementById('plain')!.attachShadow({ mode: 'open' }),
+        ),
+    ],
+  ];
+  const expanded = async (name: string) =>
+    (await pageRead(page)).read
+      .file()
+      .html.match(new RegExp(`<button[^>]*aria-expanded="(\\w+)"[^>]*>${name}<`))?.[1];
+  for (const [name, what, make] of late) {
+    await page.evaluate(make);
+    // Chrome counts what a new root draws once it has drawn it.
+    await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => setTimeout(r))));
+    assert.equal(await expanded(name), 'false', `${what} is read`);
+    for (const now of ['true', 'false', 'true']) {
+      await page.evaluate(
+        ([n, v]) =>
+          (window as unknown as { made: Record<string, Element> }).made[n].setAttribute('aria-expanded', v),
+        [name, now],
+      );
+      assert.equal(await expanded(name), now, `${what}: what nothing draws is read when it changes`);
+    }
+    newMoment();
+    assert.equal((await pageRead(page)).reused, true, `${what}: the still page is read once`);
+  }
+});
+
+test('a change that comes while the page is being read is in the next read', async (t) => {
+  const ch = detectBrowsers()[0];
+  const browser = await chromium.launch({
+    channel: ch && ch.channel !== 'chromium' ? ch.channel : undefined,
+  });
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  await page.setContent(
+    `<p id="n">0</p>${Array.from({ length: 300 }, (_, i) => `<div><button>B${i}</button></div>`).join('')}`,
+  );
+  newMoment();
+  const { read } = await pageRead(page);
+  const missed: number[] = [];
+  for (let i = 1; i <= 40; i++) {
+    newMoment();
+    // Something moves, so the page is read; the change comes at another moment of that read each time.
+    await page.evaluate(() => document.body.setAttribute('data-turn', String(Math.random())));
+    const under = pageRead(page);
+    await new Promise((r) => setTimeout(r, (i * read.ms) / 40));
+    await page.evaluate((k) => (document.getElementById('n')!.textContent = String(k)), i);
+    await under;
+    if (!(await pageRead(page)).read.file().html.includes(`>${i}</p>`)) missed.push(i);
+  }
+  assert.deepEqual(missed, []);
 });

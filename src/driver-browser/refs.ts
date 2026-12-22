@@ -93,6 +93,39 @@ export async function documentOf(cdp: CDPSession): Promise<string | undefined> {
   return frameTree?.frame.loaderId;
 }
 
+/** The `<iframe>` a frame of another process sits in: its backend id, and the session of the process that numbers it. */
+interface FrameOwner {
+  cdp: CDPSession;
+  backend: number;
+}
+
+const owners = new WeakMap<Frame, Promise<FrameOwner>>();
+
+/**
+ * Where a frame of another process sits, told by DevTools, so nothing of Playwright's comes into the
+ * page's own world. Asked once, since a frame keeps its element for life; it fails for a frame that
+ * has gone away.
+ */
+export function ownerOf(frame: Frame): Promise<FrameOwner> {
+  let owner = owners.get(frame);
+  if (!owner) {
+    owner = (async () => {
+      // The element is numbered by the process around it: the nearest frame with one of its own, or the page's.
+      const around = async (f: Frame | null): Promise<CDPSession | undefined> =>
+        f?.parentFrame() ? ((await outside(f)) ?? around(f.parentFrame())) : outside(frame.page());
+      const [own, cdp] = await Promise.all([outside(frame), around(frame.parentFrame())]);
+      const { frameTree } = (await own!.send('Page.getFrameTree')) as {
+        frameTree: { frame: { id: string } };
+      };
+      const { backendNodeId } = await cdp!.send('DOM.getFrameOwner', { frameId: frameTree.frame.id });
+      return { cdp: cdp!, backend: backendNodeId };
+    })();
+    owner.catch(() => owners.delete(frame));
+    owners.set(frame, owner);
+  }
+  return owner;
+}
+
 /** A DOMSnapshot capture's ref of an element: the prefix of the frames it is in, then its backend id. */
 export const refFor = (prefix: string, backend: number): string => `${prefix}n${backend}`;
 

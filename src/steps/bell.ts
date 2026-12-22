@@ -11,18 +11,20 @@
 // it also catches what shows for less than a quarter of a second, at about five times the CPU
 // while something animates (measured: about 30% of a core for each page, against 6%).
 //
-// A ring reads the page from outside and names what newly shows where the picture changed: what a
-// person sees there that was not shown before (by its ref, the live element's). A spinner that was
+// A ring reads the page from outside (the steps' own read, while nothing changed since, and the next
+// step takes the bell's) and names what newly shows where the picture changed: what a person sees
+// there that was not shown before (by its ref, the live element's). A spinner that was
 // already turning, a toast going away and the step's own typing ring nothing. While a secret is typed
 // no picture is looked at: the page shows how it begins, and only the whole of it can be masked.
 import { type Page, type TestInfo, test } from '@playwright/test';
 import type { PictureBox, SmallPicture } from '../driver-browser/index.ts';
 import { PictureBell } from '../driver-browser/index.ts';
+import { own } from '../own/index.ts';
 import { currentSettings, timelineOf } from '../settings/index.ts';
 import type { SNode, Snapshot } from '../snapshot/index.ts';
 import { secretTyped } from '../template/index.ts';
 import { feedOf, type Watch } from '../watch/index.ts';
-import { lastFrame } from './capture.ts';
+import { frameForBell, lastFrame } from './capture.ts';
 
 /** How often the light bell reads the page's stamp while it listens (ms). */
 const BELL_MS = 250;
@@ -112,12 +114,17 @@ async function listen(b: PageBell, gen: number): Promise<void> {
   }
   while (live()) {
     const t = Date.now();
-    const stamp = secretTyped() ? undefined : (await feedOf(b.page).stamp())?.any;
-    if (stamp && stamp !== b.stamp) {
-      b.stamp = stamp;
-      const p = await smallPicture(b.page);
-      if (p && b.gen === gen) heard(b, p);
-    }
+    await own(
+      'bell',
+      async () => {
+        const stamp = secretTyped() ? undefined : (await feedOf(b.page).stamp())?.any;
+        if (!stamp || stamp === b.stamp) return;
+        b.stamp = stamp;
+        const p = await smallPicture(b.page);
+        if (p && b.gen === gen) heard(b, p);
+      },
+      true,
+    );
     await sleep(BELL_MS - (Date.now() - t));
   }
 }
@@ -196,7 +203,7 @@ function ring(b: PageBell): void {
   }
   const boxes = b.pending.splice(0);
   b.capturing = true;
-  b.capture = captureAppeared(b, boxes, b.compare)
+  b.capture = own('bell', () => captureAppeared(b, boxes, b.compare), true)
     .catch(() => undefined)
     .finally(() => {
       b.capturing = false;
@@ -229,15 +236,13 @@ async function captureAppeared(
     s = currentSettings();
   } catch {}
   const t = Date.now();
-  const { BrowserDriver, frameDrawing } = await import('../driver-browser/index.ts');
-  const { frameOf, Snapshot, styleFingerprint } = await import('../snapshot/index.ts');
+  const before = newer(compare ?? b.known, b.seen);
+  const { frameDrawing } = await import('../driver-browser/index.ts');
+  const { frameOf, styleFingerprint } = await import('../snapshot/index.ts');
   // Read from outside, within the level in force for steps: never taken in the page quietly.
-  const { reachOf } = await import('../settings/index.ts');
-  const read = await new BrowserDriver(page).read(undefined, { reach: reachOf('steps') });
+  const { snap, read } = await frameForBell(page);
   if (secretTyped()) return;
   const file = read.file();
-  const snap = new Snapshot(file);
-  const before = newer(compare ?? b.known, b.seen);
   b.seen = snap;
   // With no earlier read of the page to compare with, nothing can be told to be new.
   if (!before) return;
@@ -270,12 +275,17 @@ async function captureAppeared(
   );
 }
 
+/** Whether a person could see an element, in the window or by scrolling to it. */
+const wasThere = (n: SNode): boolean =>
+  n.level === 'visible' || (n.level === 'reachable' && !!n.reveal?.every((r) => r.action === 'scroll'));
+
 /** Roles that say nothing of what an element is: the bell names the nearest element with another. */
 const PLAIN_ROLES = new Set(['generic', 'none', 'presentation', 'text', 'paragraph', 'group', 'img', '']);
 
 /**
  * What appeared in a box of the window, read from the frame: of the elements a person sees at its
- * middle, those that were not there, or not shown, before (by their ref: the live element's), named
+ * middle, those that were not there, or not shown, before (by their ref: the live element's; one that
+ * only had to be scrolled to was), named
  * by the nearest that says what it is (a status, a dialog, a menu), else the innermost. A box is made
  * of the small picture's cells, far coarser than a line of text, so where nothing at its middle is
  * new, the new element that fills most of it is what appeared. Nothing when every one was there
@@ -288,7 +298,7 @@ export function appearedIn(
   before: Snapshot,
 ): { role: string; name: string } | undefined {
   const inFocus = (n: SNode) => !!n.el.closest?.('[data-pb-focused="1"]');
-  const shownBefore = new Set(before.nodes.filter((n) => n.level === 'visible').map((n) => n.ref));
+  const shownBefore = new Set(before.nodes.filter(wasThere).map((n) => n.ref));
   const isNew = (n: SNode) => !shownBefore.has(n.ref);
   const newAt = (x: number, y: number) => {
     const hits = snap.at(x, y);
