@@ -3,7 +3,7 @@
 status: active
 purpose: Take step 3z of docs/plan.md: the rest of what 6a.1's pass found (findings 3 to 15 of docs/review/2026-12-21-6a1-second-pass.md, finding 4 as Dan locked it), to completion
 started: 2026-12-22T05:55:06Z
-last seen: 2026-12-22T06:58:15Z
+last seen: 2026-12-22T07:51:02Z
 inbox mark: 2026-12-22T07:10:46Z
 
 ## Log
@@ -11,3 +11,4 @@ inbox mark: 2026-12-22T07:10:46Z
 - 2026-12-22T05:55:09Z claimed step-3z
 - 2026-12-22T05:59:56Z changed what step-3z touches
 - 2026-12-22T06:25:20Z findings 3 to 11, 13 and most of 15 built with unit tests; next 12 and 14, then the e2e files
+- 2026-12-22T07:51:02Z built and checked on 3t-2; rebasing on 3w, then 3t-3, then it pushes
