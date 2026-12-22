@@ -234,7 +234,8 @@ interface Moment {
 /**
  * What was in force at a time: the latest of each at or before it. A failure's picture is of the page
  * kept with it, so that page stands with it though another was kept while the picture was taken (of a
- * message that came up just then).
+ * message that came up just then). The page a Frozen Page check held against the saved one stands for
+ * the rest of its step: the page of its failure is that page again.
  */
 export function momentAt(m: Moments, t: number): Moment {
   const picture = lastBy(m.pictures, t);
@@ -243,7 +244,9 @@ export function momentAt(m: Moments, t: number): Moment {
     picture && latest && latest.t <= picture.t
       ? m.pages.findLast((p) => p.t <= picture.t && picture.name === `failed: ${p.name}`)
       : undefined;
-  const page = own ?? latest;
+  const last = own ?? latest;
+  const held = last?.st && m.pages.findLast((p) => p.check && p.st === last.st && p.t <= last.t);
+  const page = held || last;
   const before = page && m.pages[m.pages.indexOf(page) - 1];
   // Steps nest: the innermost one still running then, else the last one that had started.
   const started = m.steps.filter((s) => s.t <= t);

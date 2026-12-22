@@ -233,3 +233,17 @@ test('what was pressed after a scroll is told apart from what the picture shows'
   );
   assert.equal(momentAt(m, 300).scrolled, undefined);
 });
+
+test('the page a Frozen Page check held stands for its step, over the page of its failure', () => {
+  const page = (id: number, t: number, st: number, name: string, frame: string, d?: object) =>
+    entry({ id, t, k: 'frame', p: 1, st, msg: name, ref: [`frame:${frame}`], ...(d ? { d } : {}) });
+  const m = momentsOf([
+    entry({ id: 1, t: 0, k: 'step', st: 1, msg: 'ensure the "Receipt" Frozen Page', ms: 400, ok: false }),
+    entry({ id: 2, t: 500, k: 'step', st: 2, msg: 'click the "Next" Button', ms: 400 }),
+    page(3, 200, 1, 'the frozen page "Receipt"', '0123456789ab', { check: 'Receipt' }),
+    page(4, 300, 1, 'the page at the failure', 'ba9876543210'),
+    page(5, 600, 2, 'click the "Next" Button', 'abcdef012345'),
+  ]);
+  assert.deepEqual([momentAt(m, 250).page?.check, momentAt(m, 400).page?.check], ['Receipt', 'Receipt']);
+  assert.equal(momentAt(m, 700).page?.frame, 'abcdef012345');
+});
