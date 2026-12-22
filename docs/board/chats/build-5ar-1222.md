@@ -3,7 +3,7 @@
 status: active
 purpose: Take step 5ar of docs/plan.md, the rest of what pass 5ab found (findings 7 to 9), to completion
 started: 2026-12-22T18:44:11Z
-last seen: 2026-12-22T23:10:20Z
+last seen: 2026-12-22T23:45:38Z
 inbox mark: 2026-12-22T23:37:21Z
 
 ## Log
@@ -16,3 +16,4 @@ inbox mark: 2026-12-22T23:37:21Z
 - 2026-12-22T20:40:01Z all points built; the guards are being proved, then the whole check and the e2e files it touches
 - 2026-12-22T21:44:53Z rebased on 6b-3a; the browser files it touches run, one by one
 - 2026-12-22T23:10:20Z 5ar is done and rebased on 6a.4: the full check and its browser files are running again on that base; it goes in its place, after 6b-2
+- 2026-12-22T23:45:38Z 5ar is ready on 5ao's part 3 (3dbf634c), its browser files green; the full check runs once more
