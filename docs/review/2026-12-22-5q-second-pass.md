@@ -2,7 +2,7 @@
 
 Chat `pass-5q-1222`, 2026-12-22. This chat built none of what it checks. It proves the line of step 5f under "Second pass" in `docs/open-items.md` (covered and not found on ordinary pages), by running the program as the line says (held call 57), and changes nothing but this page and its own step's line in `docs/plan.md`. The passes of 5e and 5h are chat `pass-5j2-1222`'s, in step 5j.
 
-The tree under test is main at `c9ca9e77`, on Linux with the installed Chrome (159), Node 22.24, two cores. All pages, the frames, the small pages and the guards were run again at `24e01fb6` (step 5m in it), and every finding stands; the past check in a frame was run there too. The put-backs were made at `c9ca9e77`, each alone in a scratch copy. "In a test" is the runner on a page, or `pb()` in a project made as `freshProject` makes one where files or the log are asked; "in a session" is the driver's side of the runner, and `npx playblocks step` for the main cases of findings 3, 4 and 5. Nothing ran on Windows.
+The tree under test is main at `c9ca9e77`, on Linux with the installed Chrome (159), Node 22.24, two cores. All pages, the frames, the small pages and the guards were run again at `24e01fb6` (step 5m in it), and the main case of findings 1 to 7 once more at `ecbf75cb` (steps 5g and 5n in it); all stand. The past check of finding 1 was run at the last two alone. The put-backs were made at `c9ca9e77`, each alone in a scratch copy. "In a test" is the runner on a page, or `pb()` in a project made as `freshProject` makes one where files or the log are asked; "in a session" is the driver's side of the runner, and `npx playblocks step` for the main cases of findings 3, 4 and 5. Nothing ran on Windows.
 
 What a person can click is asked of the page itself: every box round an element is scrolled as a person can scroll it, and `elementFromPoint` says at five points of it what a pointer meets.
 
@@ -83,7 +83,7 @@ A box whose first item is at its bottom or its right counts all it has scrolled 
 The last button of a page, half under a chat button or a message in the corner that stays; no scrolling clears it. Two or three of its five points show, so `ensure the "Send" Button is visible` holds, as a person would say. `click the "Send" Button` presses the middle:
 
 - In a test it fails at the time limit with Playwright's words, `locator.click: Timeout 2000ms exceeded`, and `something may be covering the element`, not what.
-- On a session it takes 10 seconds whatever `--timeout` says: a press takes the driver's own time (`giveGesture` with `this.timeout` in `src/driver-browser/driver.ts`).
+- On a session it fails the same way, with Playwright's words alone.
 
 A person presses the part that shows. My recommendation: the snapshot knows which of the points met the element, so the press goes to one of them; and where there is none, the failure names the cover, as it does for a button wholly covered. It is so at `7f7df6c6` too.
 
