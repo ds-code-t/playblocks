@@ -43,6 +43,7 @@ import { getTestScope } from '../data/index.ts';
 import { currentSettings, reachOf, timelineOf } from '../settings/index.ts';
 import { fullAxTree } from './axtree.ts';
 import { checkCopy } from './copycheck.ts';
+import { heldSecrets } from './heldsecrets.ts';
 import { keepFrame, maskedFile } from './frames.ts';
 
 const lines = new WeakMap<TestInfo, string[]>();
@@ -281,6 +282,10 @@ function secretFieldsOf(ti?: TestInfo): SecretFieldDef[] | false {
  */
 export async function maskFieldSecrets(page: Page | undefined, ti?: TestInfo): Promise<number> {
   if (!page || page.isClosed?.() || typeof page.frames !== 'function') return 0;
+  const { onHeldSecrets, onSecretValue } = await import('../records/index.ts');
+  // What a password, card or one-time-code field holds is never recorded, whatever the setting says:
+  // the record's own copy of the runner's page of the failure leaves it out.
+  onHeldSecrets((await heldSecrets(page)) ?? []);
   const defs = secretFieldsOf(ti);
   if (!defs) return 0;
   // The fields are read in the page's own world: the level page after a hard failure. Refused, the
@@ -295,7 +300,6 @@ export async function maskFieldSecrets(page: Page | undefined, ti?: TestInfo): P
     recordEvent({ type: 'log', level: 'warn', msg: `hideSecrets: ${(e as Error).message}` });
     return 0;
   }
-  const { onSecretValue } = await import('../records/index.ts');
   // One expression with the rule's text and the definitions in it (in-page code cannot import).
   const expr = `(() => { const by = (${isSecretFieldBy.toString()}); const d = ${JSON.stringify(defs)};
     return Array.from(document.querySelectorAll('input, textarea')).filter((i) => by(i, d))

@@ -90,3 +90,27 @@ test('a masked value is painted over everywhere the page shows it, and the page 
   assert.deepEqual(await masks.cover(), []);
   await page.close();
 });
+
+test('a picture that is kept is painted over whoever takes it, and one that is measured is not', async () => {
+  const page = await browser.newPage({ viewport: { width: 400, height: 300 } });
+  const owner = {};
+  addSecret('hunter2-secret', { owner });
+  const at = (top: number) => `position:absolute;left:20px;top:${top}px;margin:0;font:16px monospace`;
+  await page.setContent(`<body style="margin:0;height:1500px">
+    <p style="${at(210)}">hunter2-secret</p><p style="${at(900)}">hunter2-secret</p><p style="${at(260)}">plain</p></body>`);
+  await page.evaluate(() => window.scrollTo(0, 200));
+  const covered = (png: Buffer, y: number) => {
+    const { data, width } = decodePng(png);
+    return [...data.subarray((y * width + 50) * 4, (y * width + 50) * 4 + 3)].join() === '38,38,38';
+  };
+  const kept = await shot(page);
+  assert.ok(covered(kept, 18) && !covered(kept, 68));
+  assert.ok(!covered(await shot(page, { measured: true }), 18));
+  // Beyond the window the boxes stand in the page, not in the window.
+  const whole = await shot(page, { fullPage: true });
+  assert.ok(covered(whole, 218) && covered(whole, 908) && !covered(whole, 268));
+  // Nothing masked any more: nothing is asked and nothing painted.
+  dropMasks(owner);
+  assert.ok(!covered(await shot(page), 18));
+  await page.close();
+});

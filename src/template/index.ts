@@ -58,7 +58,7 @@ export {
   setResolveDepthLimit,
   t,
 } from './resolve.ts';
-export { MASK } from './masking.ts';
+export { MASK, withoutValue } from './masking.ts';
 export { begins, secretTyped, typed, withoutBeginnings, withoutTyped } from './typed.ts';
 export { compileQuery, queryFunctionNames, rootNames, runQuery } from './query.ts';
 export { durationMs } from './times.ts';

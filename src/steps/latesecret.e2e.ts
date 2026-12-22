@@ -101,16 +101,17 @@ test('${way}', async ({ page }) => {
   await pb('enter "{{secret:CARD}}" into the "Card secret" Textbox');
   await pb('click the "Pay" Button');
   await page.waitForTimeout(${way === '600' ? 1500 : 1900});
-  await pb('${last}');
+  await pb('${last}', { timeout: 800 });
 });`;
+  const GONE = 'click the "Gone" Button';
   const dir = freshProject(t, {
     'playwright.config.ts': CONFIG,
     't.spec.ts': `import { pb, test } from 'playblocks';
 ${spec('5', 'ensure the "Paid" Button is visible')}
-${spec('40', 'click the "Gone" Button within 1 second')}
+${spec('40', GONE)}
 ${spec('600', 'ensure the "Paid" Button is visible')}
 ${spec('socket', 'ensure the "Paid" Button is visible')}
-${spec('fifth', 'click the "Gone" Button within 1 second')}
+${spec('fifth', GONE)}
 `,
   });
   await assert.rejects(runTests(dir, {}, { ...process.env, PLAYBLOCKS_SECRET_CARD: SECRET }), /Gone/);
@@ -142,11 +143,15 @@ test('a secret is masked in each way a file writes it', async (t) => {
 <script>
 document.getElementById('b').onclick = () => {
   const v = document.getElementById('c').value;
-  const p = document.createElement('p');
-  p.textContent = v;
-  p.title = 'about ' + v;
-  p.style.width = '6em';
-  document.body.append(p);
+  // Over two lines at its space, and over several inside its words.
+  for (const [width, how] of [['6em', 'normal'], ['2em', 'break-all']]) {
+    const p = document.createElement('p');
+    p.textContent = v;
+    p.title = 'about ' + v;
+    p.style.width = width;
+    p.style.wordBreak = how;
+    document.body.append(p);
+  }
   console.log('whole', { v });
   fetch('/find/0/x?q=' + encodeURIComponent(v), { method: 'POST', body: JSON.stringify({ v }) });
   history.replaceState(null, '', '?' + new URLSearchParams({ q: v }));
@@ -162,7 +167,7 @@ test('written', async ({ page }) => {
   await pb('enter "{{secret:CARD}}" into the "Secret" Textbox');
   await pb('click the "Pay" Button');
   await page.waitForTimeout(500);
-  await pb('click the "Gone" Button within 1 second');
+  await pb('click the "Gone" Button', { timeout: 800 });
 });
 `,
   });

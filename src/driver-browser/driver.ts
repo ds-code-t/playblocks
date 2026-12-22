@@ -258,7 +258,7 @@ export class BrowserDriver implements Driver {
         if (performance.now() - imgAt > 300) break;
         const b = im.box;
         try {
-          win ??= decodePng(await shot(page, { timeout: 3000 }));
+          win ??= decodePng(await shot(page, { timeout: 3000, measured: true }));
           if (
             b.w < 1 ||
             b.h < 1 ||
@@ -595,7 +595,7 @@ export class BrowserDriver implements Driver {
   }
 
   /**
-   * A picture of the page to go with a snapshot: in CSS pixels, so boxes
+   * A picture of the page to measure beside a snapshot, never kept: in CSS pixels, so boxes
    * and pixels share units on every device pixel ratio, with the page's scroll while it was taken
    * (read before and after, from outside; a picture taken while the page scrolled is retaken once).
    */
@@ -613,7 +613,12 @@ export class BrowserDriver implements Driver {
     for (let attempt = 0; ; attempt++) {
       const before = await scrollNow();
       const at = Date.now();
-      const png = await shot(this.page, { fullPage: !!opts.fullPage, scale: 'css', reach: opts.reach });
+      const png = await shot(this.page, {
+        fullPage: !!opts.fullPage,
+        scale: 'css',
+        reach: opts.reach,
+        measured: true,
+      });
       const after = await scrollNow();
       if ((before.x === after.x && before.y === after.y) || attempt > 0) return { png, scroll: after, at };
     }
@@ -813,9 +818,9 @@ export class BrowserDriver implements Driver {
       .waitFor({ state: c.gone ? 'hidden' : 'visible', timeout: timeoutMs });
   }
 
-  screenshot(opts: { fullPage?: boolean } = {}): Promise<Buffer> {
+  screenshot(opts: { fullPage?: boolean; measured?: boolean } = {}): Promise<Buffer> {
     // CSS pixels, so a picture lines up with snapshot boxes on any device pixel ratio.
-    return shot(this.page, { fullPage: opts.fullPage, scale: 'css' });
+    return shot(this.page, { ...opts, scale: 'css' });
   }
 
   async close(): Promise<void> {

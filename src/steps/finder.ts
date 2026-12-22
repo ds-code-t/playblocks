@@ -123,7 +123,7 @@ async function pictureMatches(
 ): Promise<SNode[]> {
   const { decodePng, select } = await import('../select/index.ts');
   const { snapshotBackend } = await import('../snapshot/index.ts');
-  const shot = decodePng(await h.driver.screenshot());
+  const shot = decodePng(await h.driver.screenshot({ measured: true }));
   return select(snapshotBackend(snap, { mode, screenshot: shot, cwd: h.cwd }), q).nodes;
 }
 
@@ -272,7 +272,7 @@ async function ocrFallback(
 /** What a desktop window's picture shows, in a few words, when its tree is reduced. */
 async function windowPixels(h: DriverHost): Promise<string> {
   const { decodePng, spread } = await import('../select/index.ts');
-  const s = spread(decodePng(await h.driver.screenshot()));
+  const s = spread(decodePng(await h.driver.screenshot({ measured: true })));
   return s < 2
     ? "the window's picture is one flat colour too: nothing is drawn (a locked or minimized desktop?)"
     : "the window's picture shows content the tree does not: text from the picture needs the OCR plugin";

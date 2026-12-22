@@ -1,7 +1,15 @@
 // Run records: worker-side events and the Playwright reporter that writes records.
 import { dirname, join } from 'node:path';
 
-export { currentStepPath, entity, onSecretValue, recordError, recordEvent, shortHash } from './events.ts';
+export {
+  currentStepPath,
+  entity,
+  onHeldSecrets,
+  onSecretValue,
+  recordError,
+  recordEvent,
+  shortHash,
+} from './events.ts';
 export { type LiveTarget, liveTargetNow, useLiveTarget } from './live.ts';
 export {
   clearLooseFlags,

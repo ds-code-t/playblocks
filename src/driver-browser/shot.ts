@@ -48,8 +48,41 @@ interface ShotOptions {
    * In the picture's own coordinates before any clip (the window's, or the page's with `fullPage`).
    */
   cover?: () => Promise<PictureBox[]>;
+  /**
+   * Only measured here and thrown away: its pixels are the screen's, nothing is painted over. Every
+   * other picture is taken to be kept, and what must not show is painted over in it whoever asks
+   * (`setPictureCover`).
+   */
+  measured?: boolean;
   /** Give up after this many ms (10 s when not given). */
   timeout?: number;
+}
+
+let coverOf: (page: Page) => ShotOptions['cover'] = () => undefined;
+
+/**
+ * What must not show in a picture of a page that is kept, in its window (a cover, or nothing when
+ * nothing is hidden now). The steps hand it over; this module knows no secret itself.
+ */
+export function setPictureCover(fn: typeof coverOf): void {
+  coverOf = fn;
+}
+
+/** The cover a picture is taken with: its own, else what must not show in any that is kept. */
+function covered(page: Page, o: ShotOptions): ShotOptions {
+  if (o.cover || o.measured) return o;
+  const cover = coverOf(page);
+  if (!cover) return o;
+  if (!o.fullPage) return { ...o, cover };
+  // Beyond the window the picture starts at the page's corner, not the window's.
+  return {
+    ...o,
+    cover: async () => {
+      const cdp = await outside(page);
+      const at = cdp && (await cdp.send('Page.getLayoutMetrics')).cssVisualViewport;
+      return (await cover()).map((b) => ({ ...b, x: b.x + (at?.pageX ?? 0), y: b.y + (at?.pageY ?? 0) }));
+    },
+  };
 }
 
 /** The colour painted over what must not show. */
@@ -64,6 +97,13 @@ function paint(img: Image, boxes: PictureBox[], px: number, origin: { x: number;
     const y1 = Math.min(img.height, Math.ceil((b.y - origin.y + b.height) * px));
     for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) img.data.set(COVER, (y * img.width + x) * 4);
   }
+}
+
+/** A picture with boxes of its window (CSS pixels) painted over, as a PNG; `scale` is the CSS pixels of one of its own. */
+export function paintedOver(image: Image, boxes: PictureBox[], scale: number): Buffer {
+  const img = { ...image, data: image.data.slice() };
+  paint(img, boxes, 1 / scale, { x: 0, y: 0 });
+  return encodePng(img);
 }
 
 /** Cut, paint over and resize a PNG as the options ask; `px` is its pixels for one CSS pixel. */
@@ -146,7 +186,8 @@ export async function shot(page: Page, options: ShotOptions = {}): Promise<Buffe
   if (options.fullPage && options.reach)
     mayRun('a picture of the whole page', sourceLevel('page-picture'), options.reach);
   const cdp = options.fullPage ? undefined : await outside(page);
-  const pic = cdp ? await windowShot(cdp, options) : await playwrightShot(page, options);
+  const o = covered(page, options);
+  const pic = cdp ? await windowShot(cdp, o) : await playwrightShot(page, o);
   if (options.path) {
     mkdirSync(dirname(options.path), { recursive: true });
     writeFileSync(options.path, pic);

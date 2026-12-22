@@ -113,7 +113,8 @@ export interface Driver {
    * identity check's first link; absent where the capture does not know it.
    */
   liveOf?(): ((ref: string) => string | undefined) | undefined;
-  screenshot(opts?: { fullPage?: boolean }): Promise<Buffer>;
+  /** A picture to keep, or one only measured and thrown away (`measured`: nothing is painted over). */
+  screenshot(opts?: { fullPage?: boolean; measured?: boolean }): Promise<Buffer>;
   /**
    * Desktop only: draw these over the app in a see-through, always-on-top window that lets
    * clicks through and never takes the focus; an empty list takes the overlay away.

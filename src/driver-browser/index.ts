@@ -13,7 +13,7 @@ export {
 export { PictureBell } from './small.ts';
 export { boxesShowing } from './showing.ts';
 export { kept, outside, windowOf } from './session.ts';
-export { type PictureBox, shot } from './shot.ts';
+export { paintedOver, type PictureBox, setPictureCover, shot } from './shot.ts';
 export { otherSizes, sizesLine } from './views.ts';
 export { pageVariants, tryVariants } from './variants.ts';
 export { type DrawnParts, frameDrawing } from './frame.ts';

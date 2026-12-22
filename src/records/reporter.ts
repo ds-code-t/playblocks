@@ -33,6 +33,7 @@ import {
   type StampedEvent,
   shortHash,
   stepId,
+  WORD,
 } from './events.ts';
 import { gitInfo } from './git.ts';
 import type { EntityRecord, ErrorRecord, LaunchRecord, RunRecord, StepRecord } from './model.ts';
@@ -130,6 +131,8 @@ export default class PlayBlocksReporter implements Reporter {
   readonly #specText = new Map<string, string>();
   readonly #attempts = new Map<TestResult, AttemptState>();
   readonly #secretHashes = new Set<string>();
+  /** The words the secret fields held as the test read last failed, by hash. */
+  readonly #held = new Set<string>();
   readonly #counts: Record<string, number> = {
     passed: 0,
     failed: 0,
@@ -143,9 +146,13 @@ export default class PlayBlocksReporter implements Reporter {
     this.#opts = opts;
   }
 
-  /** What a worker tells of secrets: their hashes, and of which one a page repeats how it begins. */
+  /**
+   * What a worker tells of secrets: their hashes, of which one a page repeats how it begins, and what
+   * the page's secret fields held as the test failed.
+   */
   #learn(e: StampedEvent): void {
     for (const h of (e.hashes as string[]) ?? []) this.#secretHashes.add(h);
+    for (const h of (e.held as string[]) ?? []) this.#held.add(h);
     const begun = e.begun as { of: string; least: number } | undefined;
     if (begun)
       for (const { value } of maskedValues())
@@ -163,7 +170,7 @@ export default class PlayBlocksReporter implements Reporter {
       if (typeof v === 'string') {
         let s = maskText(v);
         if (hashes.size) {
-          s = s.replace(/[^\s"'`<>()[\]{},;=]{3,}/g, (tok) => (hashes.has(hashSecret(tok)) ? '******' : tok));
+          s = s.replace(WORD, (tok) => (hashes.has(hashSecret(tok)) ? '******' : tok));
         }
         return s;
       }
@@ -173,6 +180,21 @@ export default class PlayBlocksReporter implements Reporter {
       return v;
     };
     return walk(value) as T;
+  }
+
+  /** The runner's view of a page without what its secret fields held: a field's line loses its whole value. */
+  #withoutHeld(text: string): string {
+    if (!this.#held.size) return text;
+    const holds = (word: string) => this.#held.has(hashSecret(word));
+    return text
+      .split('\n')
+      .map((line) => {
+        const [, field, value] =
+          /^(\s*- [a-z]+(?: "(?:[^"\\]|\\.)*")?(?: \[[^\]]*\])*: )(.*)$/.exec(line) ?? [];
+        if (field) return value.match(WORD)?.some(holds) ? `${field}[redacted]` : line;
+        return line.replace(WORD, (word) => (holds(word) ? '[redacted]' : word));
+      })
+      .join('\n');
   }
 
   /** Mask a file of JSON rows, each value as it is and not as JSON writes it (a quote in a sentence). */
@@ -339,6 +361,7 @@ export default class PlayBlocksReporter implements Reporter {
     const file = eventsFile(outDir, test.id, result.retry);
     if (!existsSync(file)) return [];
     const events: StampedEvent[] = [];
+    this.#held.clear();
     const text = readFileSync(file, 'utf8');
     for (const line of text.split('\n')) {
       if (!line.trim()) continue;
@@ -455,7 +478,8 @@ export default class PlayBlocksReporter implements Reporter {
         if (/^text\/|json|markdown|xml/.test(a.contentType)) {
           const raw = readFileSync(a.path, 'utf8');
           const text = /\.(ndjson|jsonl)$/.test(a.path) ? this.#maskRows(raw) : this.#mask(raw);
-          writeFileSync(target, text);
+          // Playwright's page of the failure shows what a password field holds; the record's copy does not.
+          writeFileSync(target, a.name === 'error-context' ? this.#withoutHeld(text) : text);
           // The test's own output folder keeps no clear-text secrets either (error-context.md).
           if (text !== raw) writeFileSync(a.path, text);
         } else copyFileSync(a.path, target);

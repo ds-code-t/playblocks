@@ -477,7 +477,7 @@ const findExplain = defineOp({
     const sn = await m.snap(s);
     const { decodePng, select, explainText } = await import('../select/index.ts');
     const { snapshotBackend } = await import('../snapshot/index.ts');
-    const screenshot = hasPicture(i.q) ? decodePng(await s.driver.screenshot()) : undefined;
+    const screenshot = hasPicture(i.q) ? decodePng(await s.driver.screenshot({ measured: true })) : undefined;
     const r = select(snapshotBackend(sn, { mode: ctx.mode, screenshot, cwd: m.cwd }), i.q);
     return {
       matches: r.nodes.map((n) => brief(n)),

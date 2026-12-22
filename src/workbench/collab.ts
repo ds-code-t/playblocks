@@ -524,6 +524,7 @@ export class Collab extends EventEmitter {
         const png = await shot(z.s.page, {
           clip: { x: left, y: top, width: half * 2, height: half * 2 },
           scale: 'css',
+          measured: true,
         }).catch(() => undefined);
         if (png)
           await z.s.page

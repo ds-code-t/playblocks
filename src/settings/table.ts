@@ -452,7 +452,7 @@ export const SETTINGS = {
   },
   hideSecrets: {
     about:
-      "Hide the values of secret-looking fields in the runner's files about a failure (its error-context.md): off by default; the pages PlayBlocks keeps never hold a password, card number or one-time code. Which fields count is defined in profiles: a profile's secretFields list ({ type, autocomplete: [tokens], words: [words in the field's name, label or placeholder], attribute: { name: regex } }) on top of PlayBlocks' own (password, card, one-time code, named secret). Values explicitly marked secret ({{secret:...}}, the value map) are always hidden.",
+      "Hide the values of secret-looking fields in the runner's files about a failure (its error-context.md): off by default; the pages PlayBlocks keeps, and the record's copy of that file, never hold a password, card number or one-time code. Which fields count is defined in profiles: a profile's secretFields list ({ type, autocomplete: [tokens], words: [words in the field's name, label or placeholder], attribute: { name: regex } }) on top of PlayBlocks' own (password, card, one-time code, named secret). Values explicitly marked secret ({{secret:...}}, the value map) are always hidden.",
     example: 'hideSecrets: true',
     group: 'Intrusiveness and diagnosis',
     value: flag({

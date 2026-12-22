@@ -3,8 +3,19 @@
 // boxes are painted over on the stored picture; the page itself is never written. Masking works by
 // value, not by where it was typed: a value submitted in one field and shown elsewhere later is
 // covered there too. No OCR: text drawn on a canvas cannot be found.
+//
+// Every picture that is kept is taken with this cover (`setPictureCover`): a step's, the one of a
+// failure, a kept page's pictures of its frames, a screen block's. What Chrome sends by itself as the
+// page changes (the failure recording) is painted here (`keptSmall`), or taken anew.
 import type { Page } from '@playwright/test';
-import { boxesShowing, type PictureBox } from '../driver-browser/index.ts';
+import {
+  boxesShowing,
+  paintedOver,
+  type PictureBox,
+  setPictureCover,
+  type SmallPicture,
+} from '../driver-browser/index.ts';
+import { currentSettings } from '../settings/index.ts';
 import { screenMasks } from '../template/index.ts';
 import { pageStamp } from './capture.ts';
 
@@ -47,4 +58,34 @@ export function maskCover(
       return last.boxes;
     },
   };
+}
+
+/** Whether pictures hide masked values (the setting); one taken outside a step hides them. */
+function masking(): boolean {
+  try {
+    return currentSettings().maskScreenshots;
+  } catch {
+    return true;
+  }
+}
+
+/** Whether a masked value may show in a picture of a page now. */
+export const mayShowMasked = (): boolean => masking() && screenMasks().some((m) => m.value);
+
+setPictureCover((page) => (mayShowMasked() ? maskCover(page, true).cover : undefined));
+
+const smallCovers = new WeakMap<Page, { cover: () => Promise<PictureBox[]>; before: PictureBox[] }>();
+
+/**
+ * A small picture Chrome sent of a page as it changed, as it may be kept: painted over where a masked
+ * value shows now, or did at the picture before.
+ */
+export async function keptSmall(page: Page, p: SmallPicture): Promise<Buffer> {
+  if (!mayShowMasked()) return p.png;
+  let c = smallCovers.get(page);
+  if (!c) smallCovers.set(page, (c = { cover: maskCover(page, true).cover, before: [] }));
+  const now = await c.cover();
+  const boxes = [...c.before, ...now];
+  c.before = now;
+  return boxes.length ? paintedOver(p.image, boxes, p.scale) : p.png;
 }

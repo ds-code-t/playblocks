@@ -52,12 +52,12 @@ export async function checkCopy(
   const browser = page.context().browser();
   const size = page.viewportSize();
   if (!browser || !size || browser.browserType().name() !== 'chromium') return undefined;
-  const live = decodePng(await shot(page, { scale: 'css' }));
+  const live = decodePng(await shot(page, { scale: 'css', measured: true }));
   const { scroll } = await windowOf(page);
   const opened = await openCopy(html, { browser, viewport: size });
   try {
     await opened.page.evaluate(([x, y]) => window.scrollTo(x, y), [scroll.x, scroll.y] as const);
-    const copy = decodePng(await shot(opened.page, { scale: 'css' }));
+    const copy = decodePng(await shot(opened.page, { scale: 'css', measured: true }));
     const differs = Math.round(differingShare(live, copy) * 1000) / 1000;
     return { differs, reliable: differs <= threshold };
   } finally {

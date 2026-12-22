@@ -70,12 +70,16 @@ interface Masked {
   anyCase: boolean;
 }
 
-/** A text with a value masked in it, in each way a file writes the value. */
-export function maskWhole(text: string, { value, anyCase }: Masked): string {
+/** A text with a value masked in it (`as` stands in its place), in each way a file writes the value. */
+export function maskWhole(text: string, { value, anyCase }: Masked, as = MASK): string {
   // Letters every file writes as they are: a plain search.
-  if (!anyCase && /^[\w-]*$/.test(value)) return text.includes(value) ? text.split(value).join(MASK) : text;
-  return text.replace(pattern(lettersOf(value).join(''), anyCase ? 'gi' : 'g'), MASK);
+  if (!anyCase && /^[\w-]*$/.test(value)) return text.includes(value) ? text.split(value).join(as) : text;
+  return text.replace(pattern(lettersOf(value).join(''), anyCase ? 'gi' : 'g'), as);
 }
+
+/** A text without a value nothing marked as a secret (what a password field holds): `[redacted]` in its place. */
+export const withoutValue = (text: string, value: string): string =>
+  maskWhole(text, { value, anyCase: false }, '[redacted]');
 
 /** How a secret begins, masked too: from `least` letters of it on. */
 interface Begun extends Masked {

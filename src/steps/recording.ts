@@ -25,7 +25,7 @@ import {
   type TestInfo,
   test,
 } from '@playwright/test';
-import { durationMs, maskText, withoutBeginnings } from '../template/index.ts';
+import { durationMs, maskText, secretTyped, withoutBeginnings, withoutValue } from '../template/index.ts';
 import { feedOf } from '../watch/index.ts';
 import {
   currentSettings,
@@ -39,6 +39,8 @@ import { mayRun } from '../registry/index.ts';
 import { sourceLevel } from '../snapshot/index.ts';
 import { outside } from '../driver-browser/index.ts';
 import { onSmallPicture, stopBells } from './bell.ts';
+import { heldSecrets } from './heldsecrets.ts';
+import { keptSmall, mayShowMasked } from './maskshot.ts';
 
 const RANK: Record<DiagnosisLevel, number> = { off: 0, light: 1, full: 2 };
 
@@ -60,6 +62,7 @@ function diagnosisOf(v: DiagnosisLevel | DiagnosisSetting | undefined): {
 
 interface Frame {
   at: number;
+  /** A PNG or a JPEG; empty while it is painted, and when it could not be. */
   data: Buffer;
 }
 
@@ -67,8 +70,10 @@ interface PageRec {
   observed?: boolean;
   /** The bell's small pictures (PNG) in the window. */
   small: Frame[];
-  /** The screen's pictures at full size (JPEG) in the window, when asked for. */
+  /** The screen's pictures at full size in the window, when asked for. */
   frames: Frame[];
+  /** The pictures still being painted over. */
+  painting: Set<Promise<void>>;
   /** Stops the screen's pictures; set once they were asked for, working or not. */
   screen?: () => Promise<void>;
 }
@@ -239,7 +244,7 @@ export async function recordPage(ti: TestInfo | undefined, page: Page | undefine
     rec.raised.screen ||= want.screen;
     rec.window = Math.max(rec.window, want.window);
   }
-  if (!rec.pages.has(page)) rec.pages.set(page, { small: [], frames: [] });
+  if (!rec.pages.has(page)) rec.pages.set(page, { small: [], frames: [], painting: new Set() });
   await follow(rec);
 }
 
@@ -300,27 +305,6 @@ onBlockProfile((scope) => {
   void follow(rec).catch(() => undefined);
 });
 
-/**
- * What the page's secret fields hold (a password, a card number, a one-time code), read from outside:
- * the read masks them in its markup and holds them in memory, where they are asked for here only to
- * take them out of what is written. Undefined when the page could not be read so.
- */
-async function secretValues(page: Page): Promise<string[] | undefined> {
-  try {
-    const { BrowserDriver } = await import('../driver-browser/index.ts');
-    const { Snapshot } = await import('../snapshot/index.ts');
-    const read = await new BrowserDriver(page).read(undefined, { reach: reachOf('hardFailure') });
-    const snap = new Snapshot(read.file());
-    return snap.nodes
-      .filter((n) => n.value !== undefined && /^\*+$/.test(n.value))
-      .map((n) => snap.heldValue(n) ?? '')
-      .filter((v) => v.length >= 3 && !/^\*+$/.test(v))
-      .sort((a, b) => b.length - a.length);
-  } catch {
-    return undefined;
-  }
-}
-
 /** Keep a picture in a ring, dropping what is older than the window. */
 function keepIn(ring: Frame[], frame: Frame, window: number): void {
   ring.push(frame);
@@ -331,17 +315,54 @@ function keepIn(ring: Frame[], frame: Frame, window: number): void {
 onSmallPicture((ti, page, p) => {
   const rec = recs.get(ti);
   const pr = rec && rec.level !== 'off' ? rec.pages.get(page) : undefined;
-  if (pr && rec) keepIn(pr.small, { at: p.at, data: p.png }, rec.window);
+  if (!pr || !rec) return;
+  const frame: Frame = { at: p.at, data: Buffer.alloc(0) };
+  keepIn(pr.small, frame, rec.window);
+  painted(pr, frame, () => keptSmall(page, p));
 });
+
+/** Fill a kept frame with its picture, a masked value painted over in it; the test's end waits for it. */
+function painted(pr: PageRec, frame: Frame, take: () => Promise<Buffer>): Promise<void> {
+  const work: Promise<void> = take()
+    .then((data) => {
+      frame.data = data;
+    })
+    .catch(() => undefined)
+    .finally(() => pr.painting.delete(work));
+  pr.painting.add(work);
+  return work;
+}
 
 async function startScreen(rec: Rec, pr: PageRec, page: Page): Promise<void> {
   pr.screen = async () => {};
   try {
-    const { screenPictures } = await import('../driver-browser/index.ts');
+    const { screenPictures, shot } = await import('../driver-browser/index.ts');
+    // Once a masked value may show, the window is pictured anew at each of Chrome's, painted over:
+    // where the value stood in a picture sent a moment ago is not known, and a JPEG is not painted
+    // here. One at a time, and once more when the screen changed meanwhile.
+    let taking = false;
+    let changed = false;
+    const take = async () => {
+      if (taking) {
+        changed = true;
+        return;
+      }
+      taking = true;
+      do {
+        changed = false;
+        // While a secret is typed the screen shows how it begins.
+        if (secretTyped()) continue;
+        const frame: Frame = { at: Date.now(), data: Buffer.alloc(0) };
+        keepIn(pr.frames, frame, rec.window);
+        await painted(pr, frame, () => shot(page, { scale: 'css', timeout: 3000 }));
+      } while (changed && !page.isClosed());
+      taking = false;
+    };
     // Chrome sends at most five a second (each acknowledged late), the newest each time.
-    pr.screen = await screenPictures(page, ({ jpeg, at }) =>
-      keepIn(pr.frames, { at, data: jpeg }, rec.window),
-    );
+    pr.screen = await screenPictures(page, ({ jpeg, at }) => {
+      if (mayShowMasked()) void take();
+      else keepIn(pr.frames, { at, data: jpeg }, rec.window);
+    });
   } catch (e) {
     rec.off.set('screen recording', (e as Error).message.split('\n')[0]);
   }
@@ -494,13 +515,14 @@ show(names.length - 1);
 }
 
 /** Write a ring of pictures into the diagnosis folder with a flip-book; its file, or nothing. */
-function writeRing(dir: string, name: string, ring: Frame[], ext: string, what: string): string | undefined {
+function writeRing(dir: string, name: string, kept: Frame[], what: string): string | undefined {
+  const ring = kept.filter((f) => f.data.length);
   if (!ring.length) return undefined;
   const sdir = join(dir, name);
   mkdirSync(sdir, { recursive: true });
   const names: string[] = [];
   for (const [i, fr] of ring.entries()) {
-    const file = `${String(i + 1).padStart(4, '0')}.${ext}`;
+    const file = `${String(i + 1).padStart(4, '0')}.${fr.data[0] === 0x89 ? 'png' : 'jpg'}`;
     writeFileSync(join(sdir, file), fr.data);
     names.push(`${name}/${file}`);
   }
@@ -539,10 +561,10 @@ export async function finishRecording(ti: TestInfo): Promise<void> {
       // view shows what a password field holds, so each such value is taken out by what the page
       // read from outside holds for it.
       try {
-        const secrets = await secretValues(page);
+        const secrets = await heldSecrets(page);
         if (!secrets) throw new Error("the page's secret fields could not be read, so it is not written");
         let aria = maskText(await page.locator('body').ariaSnapshot({ timeout: 3000 }));
-        for (const v of secrets) aria = aria.split(v).join('[redacted]');
+        for (const v of secrets) aria = withoutValue(aria, v);
         const f = join(dir, `aria${tag}.yaml`);
         writeFileSync(f, aria);
         await attach(`diagnosis: accessibility${tag}`, f, 'text/yaml');
@@ -575,11 +597,11 @@ export async function finishRecording(ti: TestInfo): Promise<void> {
     // The pictures: kept in memory, saved only on failure.
     await pr.screen?.();
     if (failed) {
+      await Promise.all(pr.painting);
       const small = writeRing(
         dir,
         `pictures${tag}`,
         pr.small,
-        'png',
         'small pictures of the window, taken as it changed',
       );
       if (small) {
@@ -588,7 +610,7 @@ export async function finishRecording(ti: TestInfo): Promise<void> {
           `- The last ${pr.small.length} small pictures of the window, taken as it changed while the steps acted or waited: \`diagnosis/pictures${tag}.html\``,
         );
       }
-      const screen = writeRing(dir, `screen${tag}`, pr.frames, 'jpg', 'pictures of the screen');
+      const screen = writeRing(dir, `screen${tag}`, pr.frames, 'pictures of the screen');
       if (screen) {
         await attach(`diagnosis: screen${tag}`, screen, 'text/html');
         lines.push(`- The last ${pr.frames.length} pictures of the screen: \`diagnosis/screen${tag}.html\``);

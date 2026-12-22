@@ -28,7 +28,7 @@ type PbEvent =
   | { type: 'error'; msg: string; scope: ErrorScope }
   | { type: 'plan'; sentence: string; plan: unknown }
   | { type: 'call'; name: string; request: unknown; response: unknown; ms: number }
-  | { type: 'secrets'; hashes: string[]; begun?: { of: string; least: number } }
+  | { type: 'secrets'; hashes: string[]; begun?: { of: string; least: number }; held?: string[] }
   | { type: string; [k: string]: unknown };
 
 /** An event as stored: any fields, plus time and step path. */
@@ -170,9 +170,27 @@ onSkip((e) => {
 // Secrets resolved in this worker are reported as hashes so the reporter can mask them.
 onSecret((value) => onSecretValue(value));
 
-/** Report a value as a secret (by hash): the whole value and each of its words of 3 or more characters. */
+/** The words of a text a secret is looked for by, 3 characters or more: the reporter knows only hashes. */
+export const WORD = /[^\s"'`<>()[\]{},;=]{3,}/g;
+
+/** A value and each of its words of 3 or more characters, as it is and as JSON and YAML write it. */
+const wordsOf = (value: string): string[] => [
+  value,
+  ...[value, JSON.stringify(value).slice(1, -1)].flatMap((v) => v.match(WORD) ?? []),
+];
+
+/** Report a value as a secret (by hash): the whole value and each of its words. */
 export function onSecretValue(value: string): void {
-  reportSecrets([value, ...value.split(/[\s"'`<>()[\]{},;=]+/).filter((x) => x.length >= 3)]);
+  reportSecrets(wordsOf(value));
+}
+
+/**
+ * Report what a page's secret fields hold (by hash), which nothing marked as a secret: the record's
+ * copy of the runner's page of the failure leaves it out, the runner's own file is as it was.
+ */
+export function onHeldSecrets(values: string[]): void {
+  if (values.length && process.env[RUN_KEY])
+    recordEvent({ type: 'secrets', hashes: [], held: [...new Set(values.flatMap(wordsOf))].map(hashSecret) });
 }
 
 /** Tell the reporter of values by their hashes; with no reporter of ours in the run, nobody asks. */
