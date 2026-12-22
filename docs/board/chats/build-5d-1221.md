@@ -4,7 +4,7 @@ status: active
 purpose: Take step 5d of docs/plan.md: what 5b found (built-in profiles that switch on by what the page shows read the frame and are asked in every run; a name given to an element reads the frame), to completion
 started: 2026-12-22T06:47:47Z
 last seen: 2026-12-22T07:02:21Z
-inbox mark: 2026-12-22T07:04:57Z
+inbox mark: 2026-12-22T07:14:03Z
 
 ## Log
 - 2026-12-22T06:47:47Z started: Take step 5d of docs/plan.md: what 5b found (built-in profiles that switch on by what the page shows read the frame and are asked in every run; a name given to an element reads the frame), to completion
