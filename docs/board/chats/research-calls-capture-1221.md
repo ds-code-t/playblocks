@@ -3,7 +3,7 @@
 status: active
 purpose: research: review the judgment calls of phases 4a to 4d, 5a to 5c and the identity build; changes only docs/review/2026-12-21-calls-capture.md
 started: 2026-12-22T01:15:45Z
-last seen: 2026-12-22T01:34:19Z
+last seen: 2026-12-22T01:50:38Z
 inbox mark: 2026-12-22T01:49:33Z
 
 ## Log
