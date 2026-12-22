@@ -21,6 +21,7 @@ import { parseQuery } from '../select/index.ts';
 import { currentSettings } from '../settings/index.ts';
 import {
   labelTied,
+  nearestFirst,
   placedBy,
   type Query,
   query,
@@ -160,7 +161,13 @@ function pageAdapter(deps: PageDeps): Adapter<PageNode> {
       if (!snap || !set.every((n) => n.snap === snap)) return undefined;
       const of = others.map((o) => inFrameOf(set[0], o)).filter((x): x is SNode => !!x);
       const stands = placedBy(word, of, types);
-      return stands && set.filter((n) => stands(n.node));
+      const hit = stands && set.filter((n) => stands(n.node));
+      if (word !== 'near' || !hit) return hit;
+      // The nearest first, as a description is found.
+      return nearestFirst(
+        hit.map((n) => n.node),
+        of,
+      ).map((node) => ({ snap, node }));
     },
     // What the element holds, which every comparison word reads: a field holds what is typed in
     // it, a dropdown the options chosen (their words, not their codes), and anything else its text.

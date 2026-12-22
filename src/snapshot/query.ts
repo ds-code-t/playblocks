@@ -23,7 +23,7 @@ import type { Box, Level, RevealAction, SNode } from './model.ts';
 import type { Snapshot } from './snapshot.ts';
 import { xpath } from './xpath.ts';
 import { opensOf } from './belongs.ts';
-import { distance, placedBy } from './places.ts';
+import { nearestFirst, placedBy } from './places.ts';
 import { roleOf } from './roles.ts';
 import {
   hasWords,
@@ -535,8 +535,7 @@ export function matchDescription(
     const { category: other, plural: several } = c.target;
     list = list.filter(placedBy(c.rel, targets, { self: d.category, other, several })!);
     if (c.rel !== 'near') continue;
-    const far = new Map(list.map((n) => [n, Math.min(...targets.map((t) => distance(n, t)))]));
-    sortByDistance = list.sort((a, b) => far.get(a)! - far.get(b)!);
+    sortByDistance = nearestFirst(list, targets);
     // One thing near another is the nearest one; the 2nd is the next, and several are all of them.
     list = d.ordinal === undefined && !d.plural ? sortByDistance.slice(0, 1) : sortByDistance;
   }

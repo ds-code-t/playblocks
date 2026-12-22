@@ -47,7 +47,8 @@ export interface Adapter<N> {
   relate(n: N, word: string, other: N, sides?: Sides): Promise<boolean>;
   /**
    * The members of a set that stand so to one of the others at least, asked at once: a table of a
-   * thousand rows has too many cells and columns to ask each pair. Undefined: each is asked (`relate`).
+   * thousand rows has too many cells and columns to ask each pair. What is `near` comes the nearest
+   * first. Undefined: each is asked (`relate`).
    */
   standing?(set: N[], word: string, others: N[], sides?: Sides): Promise<N[] | undefined>;
   /** The text a value comparison reads (an element's content). */
@@ -238,11 +239,13 @@ export class Evaluator<N> {
 
   /**
    * Of what a thing found, what its article means: `the` is the one meant, so two that fit are an
-   * error, and `a` is the first that fits. With a word or a place that says how many, all of them.
+   * error, and `a` is the first that fits. One thing `near` another is the nearest. With a word or a
+   * place that says how many, all of them.
    */
   meant<T>(o: Operand, found: T[]): T[] {
     if (found.length < 2 || !meansOne(o)) return found;
-    if (o.article === 'a') return found.slice(0, 1);
+    if (o.article === 'a' || o.filters.some((f) => f.kind === 'couple' && f.word === 'near' && !f.not))
+      return found.slice(0, 1);
     throw severalFit(found.length, `the ${o.type ?? 'element'} it names`);
   }
 

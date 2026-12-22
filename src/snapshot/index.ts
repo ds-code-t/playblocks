@@ -94,7 +94,7 @@ export {
 } from './query.ts';
 export { INTERACTIVE, tickedPartly } from './roles.ts';
 export { labelTied } from './belongs.ts';
-export { placedBy } from './places.ts';
+export { nearestFirst, placedBy } from './places.ts';
 export { ID_SCOPED, SCOPE_ATTR } from './ids.ts';
 export { contrastRatio, parseBox, REF_FORM, Snapshot } from './snapshot.ts';
 export { deltaE, parseColor, snapshotBackend, xpathEngine } from './select.ts';

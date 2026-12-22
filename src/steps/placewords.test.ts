@@ -124,3 +124,30 @@ ${[420, 300, 350, 900].map((x) => `<button data-pb-box="${at(x)}">${x}</button>`
     );
   }
 });
+
+test('near: from edge to edge, so a wide item is near what stands in it and beside it', async () => {
+  // Two items as wide as the page, each with a button at its right end, and a field under them.
+  const html = `<body data-pb-box="0,0,2000,800"><ul data-pb-box="0,0,2000,200">
+<li data-pb-box="0,0,2000,40">Lamp <button data-pb-box="1900,5,60,30">Buy lamp</button></li>
+<li data-pb-box="0,100,2000,40">Desk <button data-pb-box="1900,105,60,30">Buy desk</button></li></ul>
+<p data-pb-box="0,300,2000,20">Terms</p><button data-pb-box="1900,330,60,30">Accept</button>
+<button data-pb-box="1900,700,60,30">Close</button></body>`;
+  const on = async (line: string) => {
+    const acted: string[] = [];
+    const h = driverHost({
+      kind: 'browser',
+      snapshot: async () => ({ v: 1, kind: 'browser', viewport: { width: 2000, height: 800 }, html }),
+      reveal: async () => {},
+      act: async (ref: string) => void acted.push(h.last!.node(ref).text),
+    } as unknown as Driver);
+    await runOnDriver(h, line, { timeout: 0 });
+    return acted.join();
+  };
+  assert.equal(await on('click the Button near the "Desk" List Item'), 'Buy desk');
+  assert.equal(await on('click the Button near the "Lamp" List Item'), 'Buy lamp');
+  assert.equal(await on('click the Button near the "Terms" Text'), 'Accept');
+  // A check of one thing near another asks the nearest too, not that there is only one in reach.
+  await on('ensure the Button near the "Terms" Text contains "Accept"');
+  await on('ensure the "Accept" Button is near the "Terms" Text');
+  await on('ensure the "Close" Button is not near the "Terms" Text');
+});

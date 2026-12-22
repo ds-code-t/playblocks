@@ -13,15 +13,28 @@ function center(b: Box): [number, number] {
   return [b.x + b.w / 2, b.y + b.h / 2];
 }
 
-/** How far two things are apart, centre to centre; things with no box, by their place in the order. */
-export function distance(a: SNode, b: SNode): number {
-  if (a.box && b.box) {
+/** How far two things are apart, edge to edge (a thing in or over another is no way from it); things with no box, by their place in the order. */
+function distance(a: SNode, b: SNode): number {
+  if (!a.box || !b.box) return Math.abs(a.order - b.order) * 40;
+  const gap = (at: number, size: number, to: number, toSize: number) =>
+    Math.max(0, at - (to + toSize), to - (at + size));
+  return Math.hypot(gap(a.box.x, a.box.w, b.box.x, b.box.w), gap(a.box.y, a.box.h, b.box.y, b.box.h));
+}
+
+/** The things nearest to one of these first: by the way between them, then by their middles. */
+export function nearestFirst(list: SNode[], to: SNode[]): SNode[] {
+  const middles = (a: SNode, b: SNode): number => {
+    if (!a.box || !b.box) return 0;
     const [ax, ay] = center(a.box);
     const [bx, by] = center(b.box);
     return Math.hypot(ax - bx, ay - by);
-  }
-  return Math.abs(a.order - b.order) * 40;
+  };
+  const far = new Map(
+    list.map((n) => [n, to.map((t) => [distance(n, t), middles(n, t)]).sort(byBoth)[0] ?? [0, 0]]),
+  );
+  return [...list].sort((a, b) => byBoth(far.get(a)!, far.get(b)!));
 }
+const byBoth = (a: number[], b: number[]): number => a[0] - b[0] || a[1] - b[1];
 
 /** Whether one of two things holds the other, or both are one. */
 const holding = (a: SNode, b: SNode): boolean => a.el.contains(b.el) || b.el.contains(a.el);

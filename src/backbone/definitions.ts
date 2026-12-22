@@ -1802,7 +1802,7 @@ export const WORDS: WordDef[] = [
   rel('near', 'Thing', 'place', {
     needs: 'placed',
     about:
-      'Close to what it names on the screen: one thing is the nearest one, several are every one in reach.',
+      'Close to what it names on the screen, from edge to edge: one thing is the nearest one, several are every one in reach (300 pixels, or what its type says).',
     example: 'click the Checkbox near the "Remember me" Text',
   }),
   rel('above', 'Thing', 'place', {
