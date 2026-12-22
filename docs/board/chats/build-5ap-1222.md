@@ -3,7 +3,7 @@
 status: active
 purpose: Take step 5ap of docs/plan.md: the rest of what pass 5ae found, to completion
 started: 2026-12-22T18:43:47Z
-last seen: 2026-12-22T21:50:22Z
+last seen: 2026-12-22T22:10:01Z
 inbox mark: 2026-12-22T21:48:46Z
 
 ## Log
@@ -16,3 +16,4 @@ inbox mark: 2026-12-22T21:48:46Z
 - 2026-12-22T21:17:42Z all of 5ap built: frames in frames, drop-downs, two of one type, a named profile's types in the tools, the small points; last guards, then the checks
 - 2026-12-22T21:50:20Z changed what step-5ap touches
 - 2026-12-22T21:50:22Z all of 5ap built and written up, rebased; the checks and the browser tests run now
+- 2026-12-22T22:10:01Z ready but for the rest of its browser files: on 5aq, all checks green; takes its place in the row or any gap
