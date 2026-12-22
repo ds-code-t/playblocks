@@ -117,6 +117,7 @@ import {
 } from '../settings/index.ts';
 import { runProfileBodies } from '../settings/index.ts';
 import { answerWhileBlock } from './blocked.ts';
+import { noteFailedPage } from './failedpage.ts';
 import { keepSoftCopy, noteFailedTarget } from './failurecopy.ts';
 import { markRunning, waitForState } from './background.ts';
 import {
@@ -176,6 +177,7 @@ import {
   holds,
   type LoopSide,
   noneForEvery,
+  passable,
   runPlan,
   startPass,
   storedItems,
@@ -203,6 +205,7 @@ import {
   actsOnElement,
   failureSlot,
   isCheck,
+  leads,
   isGesture,
   listOf,
   movesOnPage,
@@ -1803,6 +1806,7 @@ async function runPhraseCounted(
     }
     // A check that failed softly: the test carries on, so the page is kept as it is now.
     if (isCheck(a) && ctx.ti && outcome().softs.length > softBefore) {
+      noteFailedPage(ctx.ti, outcome().softs.at(-1), ctx.page);
       const kept = await keepSoftCopy(ctx.ti, ctx.page);
       if (kept)
         recordEvent({
@@ -1820,6 +1824,7 @@ async function runPhraseCounted(
     await recordChanges(ctx.page);
     await canvasTextHere(ctx.page);
   } catch (e) {
+    noteFailedPage(ctx.ti, e, ctx.page);
     // A failed check inside softly() (or a "softly" sentence) is recorded; the steps go on.
     if (isCheck(a) && isSoft()) {
       softFail(e as Error);
@@ -2011,10 +2016,14 @@ function inside(ctx: RunCtx, r: Place): Partial<RunCtx> {
 const ONCE_MS = 1;
 
 /** Run a phrase; one that says `immediately` waits for nothing, and the one after it has its time again. */
-async function waiting<T>(a: StepAction, ctx: RunCtx, run: () => Promise<T>): Promise<T> {
-  if (!a.once) return run();
+async function waiting<T>(
+  a: StepAction,
+  ctx: RunCtx,
+  run: () => Promise<T>,
+  usual = ctx.timeout,
+): Promise<T> {
   const { timeout, once } = ctx;
-  Object.assign(ctx, { timeout: ONCE_MS, once: true });
+  Object.assign(ctx, a.once ? { timeout: ONCE_MS, once: true } : { timeout: timeout ?? usual });
   try {
     return await run();
   } finally {
@@ -2602,7 +2611,7 @@ async function runTensedCheck(a: StepAction, ctx: RunCtx): Promise<void> {
   // What holds now held a moment ago too.
   let holds =
     entries.some(fits) ||
-    (await testPlan(
+    (await lineHolds(
       [{ ...a, tense: undefined, within: undefined, not: false, word: word('ensure') }],
       ctx,
       200,
@@ -2941,9 +2950,46 @@ async function pageData(q: string, ctx: RunCtx): Promise<unknown> {
 // A saved snapshot in the data tree reads as its elements, like a live page.
 registerFileShape(isSnapshotFile, (v) => snapshotData(new Snapshot(v as SnapshotFile)));
 
-async function runInline(sentence: string, ctx: RunCtx): Promise<unknown> {
-  const plan = parseSentence(sentence);
-  return step(sentence, () => runActions(plan.actions, ctx), { box: true });
+/** Read a line a definition or a value holds as a step of a test is read: its references filled, its secrets known. */
+async function readLine(line: string): Promise<Plan> {
+  await meaningsReady(line);
+  const plan = readStep(line);
+  maskLine(line, plan);
+  return plan;
+}
+
+/**
+ * Run such a line as a step of a test runs: from its openers to its end, a `try` or `verify` in front of
+ * it counting as it does there.
+ */
+async function runLine(plan: Plan, ctx: RunCtx): Promise<unknown> {
+  const run = () => runActions(plan.actions, ctx);
+  if (!plan.ifItFails) return run();
+  const r = await guarded(plan.ifItFails, run);
+  return plan.ifItFails === 'ignore' ? r.ok : r.value;
+}
+
+/** Run a line as a step of its own inside the one running (a line of a login, `{{step: …}}`). */
+async function runInline(line: string, ctx: RunCtx): Promise<unknown> {
+  const plan = await readLine(line);
+  const { sentence } = ctx;
+  ctx.sentence = line;
+  try {
+    return await step(maskText(line), () => runLine(plan, ctx), { box: true });
+  } finally {
+    ctx.sentence = sentence;
+  }
+}
+
+/** Run lines one after another, `it` put back before each; what the last one gave. */
+async function linesOn(lines: string[], it: (() => unknown) | undefined, ctx: RunCtx): Promise<unknown> {
+  let last: unknown;
+  for (const line of lines) {
+    const plan = await readLine(line);
+    await it?.();
+    last = await runLine(plan, ctx);
+  }
+  return last;
 }
 
 /** Actions already handed to a variant's own way (so "usual" and nested steps do not loop). */
@@ -3047,16 +3093,8 @@ async function dependingOn(a: StepAction, ctx: RunCtx): Promise<{ done: boolean;
       sentences.length === 1 ? sentences[0] : `${sentences[0]} (and ${sentences.length - 1} more lines)`;
     const value = await step(
       title,
-      async () => {
-        let last: unknown;
-        for (const sentence of sentences) {
-          await meaningsReady(sentence);
-          // `it` is the element on every line of the way.
-          ctx.prev = loc;
-          last = await runActions(parseSentence(sentence).actions, ctx);
-        }
-        return last;
-      },
+      // `it` is the element on every line of the way.
+      () => linesOn(sentences, () => void (ctx.prev = loc), ctx),
       { box: true },
     );
     // A way gives back what the verb promises, whatever its last line gave: a verb acting on the
@@ -3181,6 +3219,9 @@ async function away<T>(
       at = focusNow(ctx);
     });
     return await insideOf.run(inside, () => fn(there));
+  } catch (e) {
+    noteFailedPage(ctx.ti, e, there.page);
+    throw e;
   } finally {
     await comeBack(ctx, at, was);
   }
@@ -3361,11 +3402,10 @@ async function onPage(a: StepAction, ctx: RunCtx): Promise<unknown> {
           possibleCause: `this may be because apps/${name} has no login: { steps: [...] }`,
         });
       data.set('app', { ...app.def, url: app.url });
-      for (const sentence of login.steps) {
-        const plan = parseSentence(sentence);
-        for (const x of plan.actions) await runAction(x, ctx);
-      }
-      if (login.check && !(await testPlan(parseSentence(login.check).actions, ctx, 5000, true)))
+      // What the line looked in is of the page it left.
+      moveTo(ctx, page);
+      for (const line of login.steps) await runInline(line, ctx);
+      if (login.check && !(await lineHolds((await readLine(login.check)).actions, ctx, 5000)))
         throw new PbError('E_STATE', `logged in to "${name}", but the check "${login.check}" is still false`);
       await noteAppVersion(name, { ...app.def, url: app.url }, page, ctx.ti);
       return;
@@ -3560,27 +3600,12 @@ function kitOf(ctx: RunCtx): DoKit {
     mode: ctx.mode,
     timeout: ctx.timeout ?? currentSettings().waitTime ?? 5000,
     past: (a) => runTensedCheck(a, ctx),
-    lines: (lines, it) => linesOn(lines, it, (actions) => runActions(actions, ctx)),
+    lines: (lines, it) => linesOn(lines, it, ctx),
     async copies(thing) {
       const set = await foundSet(thing, ctx);
       return set.nodes.map((n) => copyOf(set.snap, n));
     },
   };
-}
-
-/** Run step lines one after another, `it` put back before each; what the last one gave. */
-async function linesOn(
-  lines: string[],
-  it: (() => unknown) | undefined,
-  run: (actions: StepAction[]) => Promise<unknown>,
-): Promise<unknown> {
-  let last: unknown;
-  for (const line of lines) {
-    await meaningsReady(line);
-    await it?.();
-    last = await run(readStep(line).actions);
-  }
-  return last;
 }
 
 /** How a test's phrases read, keep and say values, on its page and in an app, and what only a test reaches. */
@@ -3787,35 +3812,50 @@ async function showTab(s: Session, tab: Page): Promise<void> {
   await tab.bringToFront().catch(() => {});
 }
 
-/** Evaluate check phrases without failing: true when every check passes. */
-async function testPlan(
-  actions: StepAction[],
-  ctx: RunCtx,
-  timeout = 1000,
-  allowActions = false,
-): Promise<boolean> {
-  for (const a of actions) {
-    if (!isCheck(a) && a.word !== 'in' && !allowActions)
-      throw new PbError(
-        'E_INPUT',
-        'pb.test() takes check sentences only, for example: the "Error" Text is visible',
-      );
-    try {
-      await pageForActor(a, ctx);
-      if (!isCheck(a)) {
-        await runAction(a, ctx);
-        continue;
-      }
-      await runAction(
-        { ...a, word: word('ensure'), ifItFails: undefined },
-        a.once ? quickLook(a, ctx) : { ...ctx, timeout: ctx.timeout ?? timeout },
-      );
-    } catch (e) {
-      if (e instanceof PbError && (e.code === 'E_INPUT' || e.code === 'E_UNSUPPORTED')) throw e;
-      return false;
-    }
+/**
+ * The page's side of a line that is asked: a check in it that fails is the answer, whatever its mode
+ * word, and nothing the test notes.
+ */
+const askingSide = (timeout: number): LoopSide<RunCtx> => ({
+  ...PAGE_SIDE,
+  phrase: (a, ctx) =>
+    isCheck(a)
+      ? waiting(a, ctx, () => runAction({ ...a, word: word('ensure') }, ctx), timeout)
+      : PAGE_SIDE.phrase(a, ctx),
+  guard: async (how, fn) => (how === 'soft' ? { ok: true, value: await fn() } : PAGE_SIDE.guard(how, fn)),
+  soft(err) {
+    throw err;
+  },
+  branched: undefined,
+});
+
+/**
+ * Whether a line holds, asked without failing: what `pb.test` answers, and the check of a login and of a
+ * reused step. It runs from its openers to its end as any line does; each check waits up to the time
+ * given, and the first that fails makes the answer no.
+ */
+async function lineHolds(actions: StepAction[], ctx: RunCtx, timeout: number): Promise<boolean> {
+  const there = PAGE_SIDE.enter(ctx);
+  try {
+    // In a scope of its own, as a step is: it reads the user of the moment, and leaves nothing behind.
+    await runInScope(data.scope.child('step', 'a line asked'), () => {
+      applyUser(there);
+      return throwing(() => runPlan(actions, askingSide(timeout), there));
+    });
+    return true;
+  } catch (e) {
+    if (!passable(e)) throw e;
+    return false;
+  } finally {
+    PAGE_SIDE.leave(ctx, there);
   }
-  return true;
+}
+
+/** Does a line only check, with nothing in it that acts? */
+function onlyChecks(actions: StepAction[]): boolean {
+  const all = allActions(actions);
+  const acts = (a: StepAction): boolean => !!a.works || !!a.chain?.items.some((x) => x.works);
+  return all.some(isCheck) && all.every((a) => isCheck(a) || (leads(a) && !acts(a)));
 }
 
 void registerEngine();
@@ -4299,7 +4339,7 @@ async function reuseStep(sentence: string, opts: PbOptions, ctx: RunCtx): Promis
         if (s && kept.state) await restoreState(s, kept.state);
         for (const [k, v] of Object.entries(kept.values ?? {})) data.set(k, v);
         finishStep(name, kept.values ?? {});
-        if (opts.check && !(await testPlan(parseSentence(opts.check).actions, ctx, 5000, true))) {
+        if (opts.check && !(await lineHolds((await readLine(opts.check)).actions, ctx, 5000))) {
           // What was kept no longer works: run the step again and keep the new result.
           rmSync(file, { force: true });
           return runAndKeep();
@@ -4311,15 +4351,12 @@ async function reuseStep(sentence: string, opts: PbOptions, ctx: RunCtx): Promis
   });
   async function runAndKeep(): Promise<unknown> {
     const saved: Record<string, unknown> = {};
-    const result = await step(
-      sentence,
-      () => collecting.run(saved, () => runActions(parseSentence(sentence).actions, ctx)),
-      {
-        box: opts.box ?? true,
-        kind: opts.kind,
-        tags: opts.tags,
-      },
-    );
+    const plan = await readLine(sentence);
+    const result = await step(sentence, () => collecting.run(saved, () => runLine(plan, ctx)), {
+      box: opts.box ?? true,
+      kind: opts.kind,
+      tags: opts.tags,
+    });
     finishStep(name, saved);
     const s = focusedBrowser(ctx.ti);
     const state = s ? await s.context.storageState() : undefined;
@@ -4340,7 +4377,8 @@ onSave((e) => {
 /**
  * Check sentences without failing: true when they all pass, false otherwise, for example
  * if (await pb.test('the "Cookie" Button is visible')) await pb('click it').
- * Only check phrases are allowed; the default wait is one second.
+ * Only checks, and what leads to them (`in the "Order" Form, ensure …`, a condition, a loop), are
+ * allowed; the default wait is one second.
  */
 pb.test = async (sentence: string, opts: { page?: Page; timeout?: number } = {}): Promise<boolean> => {
   await loadActorFiles(process.cwd());
@@ -4349,9 +4387,14 @@ pb.test = async (sentence: string, opts: { page?: Page; timeout?: number } = {})
   ensureProfile(currentSettings().profile);
   await meaningsReady(sentence);
   const plan = readClaim(sentence);
+  if (!onlyChecks(plan.actions))
+    throw new PbError(
+      'E_INPUT',
+      'pb.test() takes check sentences only, for example: the "Error" Text is visible',
+    );
   const ti = info();
   const ctx = await newCtx({ page: opts.page }, ti, plan.actions[0]);
-  const ok = await testPlan(plan.actions, ctx, opts.timeout ?? 1000);
+  const ok = await lineHolds(plan.actions, ctx, opts.timeout ?? 1000);
   recordEvent({ type: 'check', sentence, result: ok });
   return ok;
 };

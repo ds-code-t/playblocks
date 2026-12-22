@@ -51,8 +51,8 @@ function info(): TestInfo | undefined {
   }
 }
 
-export function outcome(): Outcome {
-  const k = info() ?? NO_TEST;
+export function outcome(of = info()): Outcome {
+  const k = of ?? NO_TEST;
   let o = outcomes.get(k);
   if (!o) {
     o = { softs: [], walking: false };

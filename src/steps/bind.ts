@@ -62,6 +62,7 @@ import {
   type TextsAsked,
   type WheneverRow,
   isCheck,
+  leads,
   word,
   wordRead,
 } from './grammar.ts';
@@ -3013,8 +3014,7 @@ export function bindLine(line: string, engine: Engine): Plan {
           'this may be because a flow is sealed and gets only its map, so it cannot be a context; steps nested under it are ordinary follow-ups',
       });
     // On a line with an inline if, any phrase may hold them: the condition reaches over the nested steps.
-    const holds = ['in', 'opener.hood', 'repeat', 'group', 'if', 'else'].includes(last.word);
-    if (!holds && !allActions(actions).some((a) => a.word === 'if'))
+    if (!leads(last) && !allActions(actions).some((a) => a.word === 'if'))
       throw new PbError('E_INPUT', `"${line.trim()}" a colon goes after a phrase that finds something`, {
         possibleCause:
           'this may be because only a phrase that finds something can be the context of nested steps (in the "Orders" Table:)',

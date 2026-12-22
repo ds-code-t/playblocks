@@ -33,7 +33,7 @@ import { dropMasks, dropMaskStore, maskDeep, resolve } from '../template/index.t
 import { writeHeldFrames } from './frames.ts';
 import { keepProfile } from './phrasecost.ts';
 import { recordDeltas, type StepMode, usePage } from './run.ts';
-import { closeTestSessions, registerBrowser, registerTestSession } from './session.ts';
+import { allBrowsers, closeTestSessions, registerBrowser, registerTestSession } from './session.ts';
 import { closeTestApps } from './apps.ts';
 import { settleBackground } from './background.ts';
 import { runAfterTest } from './pacing.ts';
@@ -118,6 +118,30 @@ function pruneOldRecords(info: TestInfo): void {
       code: 'PLAYBLOCKS_PRUNE',
     });
   }
+}
+
+const taken = new WeakSet<TestInfo>();
+
+/**
+ * What a test's end takes from its pages, once, while they are open: its audits are finished; a failed
+ * test keeps the page its failure was on as a frame and the composite, before anything else touches it;
+ * then the failure recording is saved, or just stopped.
+ */
+async function takeFromPages(info: TestInfo, own?: Page): Promise<void> {
+  if (taken.has(info)) return;
+  taken.add(info);
+  await finishAudits(info).catch(() => undefined);
+  if (info.status !== info.expectedStatus) {
+    const page = failedPage(info, own);
+    // Secrets typed into the pages' fields are masked in every file about the failure.
+    for (const p of new Set([own, page])) await maskFieldSecrets(p, info).catch(() => 0);
+    await keepFailureCopy(info, page).catch(() => undefined);
+  }
+  await finishRecording(info).catch(() => undefined);
+  // Asked once more, so that what a page's script made of a typed secret at the very end is known to
+  // be one before the test's rows are written and the runner's own files are masked.
+  const open = allBrowsers(info).sessions.flatMap((s) => s.pages);
+  for (const p of open.filter((x) => !x.isClosed())) await feedOf(p).stamp();
 }
 
 let doctorLines: Promise<DoctorLine[]> | undefined;
@@ -231,6 +255,8 @@ export const test: TestType<
         info.errors.forEach((e, i) => {
           info.errors[i] = maskDeep(e);
         });
+        // A test that asked for no page of its own still has the browsers its steps opened.
+        await takeFromPages(info);
         await finishWatch(info).catch(() => {});
         await keepProfile(info).catch(() => {});
         // The test's own masked values leave the mask map; the run's stay.
@@ -289,18 +315,7 @@ export const test: TestType<
       if (st.reportPortal !== 'off' && st.reportPortal.pictures)
         info.annotations.push({ type: RP_PICTURES_ANNOTATION, description: st.reportPortal.pictures });
     } catch {}
-    // While the pages are still open: finish the test's audits, then save the failure
-    // recording, or just stop it.
-    await finishAudits(info).catch(() => undefined);
-    // A failed test keeps its page as a frame and the composite, before anything
-    // else touches the page.
-    // Secrets typed into the page's fields are masked in every file about the failure.
-    if (info.status !== info.expectedStatus) await maskFieldSecrets(page, info).catch(() => 0);
-    await keepFailureCopy(info, page).catch(() => undefined);
-    await finishRecording(info).catch(() => undefined);
-    // Asked once more, so that what the page's script made of a typed secret at the very end is known
-    // to be one before the test's rows are written and the runner's own files are masked.
-    if (!page.isClosed()) await feedOf(page).stamp();
+    await takeFromPages(info, page);
   },
 });
 
@@ -308,6 +323,7 @@ export { expect };
 import { cleanUp, recordEvent, REPORTER_PATH, RESULTS_DIR } from '../records/index.ts';
 import { canvasTextHere } from './canvastext.ts';
 import { RP_PICTURES_ANNOTATION } from './rpannotation.ts';
+import { failedPage } from './failedpage.ts';
 import { keepFailureCopy, maskFieldSecrets } from './failurecopy.ts';
 import { stateAtEnd, stateAtStart } from './teststate.ts';
 import { notePublishAtTestEnd } from './publishblock.ts';

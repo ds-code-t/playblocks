@@ -3,6 +3,7 @@
 // (stop, soft, ignore); inside a condition they are `if verified` and `if able to`.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { allActions } from './bind.ts';
 import { ACTOR_KEYWORD, failureSlot, parseSentence, readClaim, withFailure } from './grammar.ts';
 import { writeReading } from '../backbone/index.ts';
 import { stepEngine } from './core.ts';
@@ -69,4 +70,19 @@ test('a claim asked on its own reads as a check with the default mode word', () 
   assert.equal(withFailure('ignore', 'ensure the Toast is hidden'), 'try the Toast is hidden');
   assert.equal(withFailure('ignore', 'verify the Toast is hidden'), 'try the Toast is hidden');
   assert.equal(withFailure('soft', 'click the "Save" Button'), 'verify click the "Save" Button');
+});
+
+test('a claim asked past an opener is the line as written, and says its own mode word', () => {
+  const [line] = readClaim('in the "Order" Form, ensure the "Save" Button is visible').actions;
+  assert.deepEqual(
+    allActions([line]).map((a) => a.word),
+    ['in', 'ensure'],
+  );
+  assert.equal(readClaim('exactly 2 Buttons are visible').actions[0].word, 'ensure');
+  // Refused, a line says what stops it where it stops, not at the opener.
+  assert.throws(
+    () => readClaim('in the "Order" Form, the "Save" Button is visible'),
+    /: "the" cannot stand here/,
+  );
+  assert.throws(() => readClaim('the "Save" Button is vissible'), /"vissible"/);
 });

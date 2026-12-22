@@ -59,6 +59,11 @@ export function word(key: string): Word {
  */
 export const isCheck = (a: { word: Word }): boolean => a.word === 'ensure';
 
+const LEADING: ReadonlySet<string> = new Set(['in', 'opener.hood', 'repeat', 'group', 'if', 'else']);
+
+/** Is this what leads to the rest of a line: where it runs, how often and whether? */
+export const leads = (a: { word: Word }): boolean => LEADING.has(a.word);
+
 /** What a phrase's word gives back, as its definition says. */
 const givesShape = (a: StepAction): string | undefined => verbRead(a.word)?.gives?.shape;
 /** The tags a phrase's word needs of what stands around it. */
@@ -514,13 +519,18 @@ export function failureSlot(sentence: string): { rest: string; ifItFails: 'soft'
  * claim read as a check with the default mode word in front, as the grammar reads it.
  */
 export function readClaim(sentence: string): Plan {
+  const engine = stepEngine();
   try {
-    const plan = parseSentence(sentence);
-    if (plan.actions[0] && isCheck(plan.actions[0])) return plan;
-  } catch {
-    // A bare claim reads only with its mode word.
+    return parseSentence(sentence, engine);
+  } catch (e) {
+    // A bare claim reads only with its mode word. Where neither reads, the refusal is the one that got
+    // further into the line: past an opener, a check says its own mode word.
+    const claim = `${modeWordFor('stop', engine)} ${sentence}`;
+    const [written, asked] = [read(engine, sentence), read(engine, claim)];
+    const added = claim.length - sentence.length;
+    if (!written.ok && !asked.ok && written.at > asked.at - added) throw e;
+    return parseSentence(claim, engine);
   }
-  return parseSentence(`${modeWordFor('stop', stepEngine())} ${sentence}`);
 }
 
 /**

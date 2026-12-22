@@ -118,8 +118,8 @@ export interface LoopSide<C> {
 const heard = <C, T>(side: LoopSide<C>, fn: () => Promise<T>): Promise<T> =>
   side.throwing ? side.throwing(fn) : fn();
 
-/** Whether a failure is one `or` passes over: a line that cannot be read or run here is not. */
-function passable(e: unknown): boolean {
+/** Whether a failure is one `or` passes over, and a no to what is asked: a line that cannot be read or run here is not. */
+export function passable(e: unknown): boolean {
   return !(
     e instanceof EndSignal ||
     (e instanceof PbError && (e.code === 'E_INPUT' || e.code === 'E_UNSUPPORTED'))
