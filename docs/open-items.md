@@ -757,6 +757,7 @@ Judgment calls in step 5m, for review:
 - **A slider that has not moved after a key is looked at for a quarter of a second more** before the step says that its keys do not move it.
 - **A date field's parts are compared with what was typed.** One that the page wrote over is emptied and typed again, three times at most, and then the step says what it holds. A page that changes the whole field once it has taken the value is left alone.
 - **A placeholder's own style is read off the page's sheets** and matched by the browser, in the top document; in a frame or a shadow root it reads in its field's letters. Nothing is asked where no sheet has such a rule.
+- **An element the pointer goes through is seen where it is drawn on top** (`pointer-events: none`: the label that floats over its field in Material UI, Angular Material and Bootstrap was called covered by the field). The reader in the page, for a browser without DevTools, is not told what is drawn there and still says so.
 - **A label that says whose it is names no other field,** unless its own is out of sight (a native list behind a drawn one).
 
 ### What a step costs

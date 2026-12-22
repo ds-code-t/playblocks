@@ -1427,6 +1427,13 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
   };
 
   // Overflow clips and hit-test grids: made when the markup is written, for its hit tests.
+  const orders = new Map<number, PaintOrder>();
+  /** What is drawn over what in a document, worked out once. */
+  const orderOf = (doc: number): PaintOrder => {
+    let order = orders.get(doc);
+    if (!order) orders.set(doc, (order = new PaintOrder(docs[doc])));
+    return order;
+  };
   const hitTests = () => {
     // Overflow clips from ancestors, per document, for the hit tests (top-down). A box cuts off what
     // is placed against it or against something in it, not what is placed against a box round it.
@@ -1492,12 +1499,11 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
       }
       return g;
     });
-    const orders = docs.map((list) => new PaintOrder(list));
     const topAt = (doc: number, x: number, y: number): Nd | undefined => {
       let best: Target | undefined;
       for (const t of grids[doc].get(`${Math.floor(x / CELL)},${Math.floor(y / CELL)}`) ?? []) {
         if (!t.area.some((b) => within(b, x, y))) continue;
-        if (!best || orders[doc].compare(t.drawn, best.drawn, x, y) >= 0) best = t;
+        if (!best || orderOf(doc).compare(t.drawn, best.drawn, x, y) >= 0) best = t;
       }
       return best?.el;
     };
@@ -1551,6 +1557,9 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
         : five(b);
       // Where its parts cannot be told, what is found behind it is taken as itself.
       const behind = parts?.length === 0 || roundBlock(el);
+      // One the pointer goes through (a field's label that floats over it) is seen where it is drawn
+      // over what the pointer meets.
+      const through = el.style?.['pointer-events'] === 'none' && el.paint !== undefined;
       let count = 0;
       let tested = 0;
       let cover: Nd | undefined;
@@ -1561,7 +1570,8 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
         // PlayBlocks' own overlay is not part of the page: look through it.
         if (top && overlayed(top)) top = undefined;
         if (!top) continue;
-        if (top === el || isAncestor(el, top) || (behind && isAncestor(top, el))) count++;
+        const over = through && orderOf(di).compare(el, top, x, y) > 0;
+        if (top === el || isAncestor(el, top) || (behind && isAncestor(top, el)) || over) count++;
         else if (!cover) cover = top;
       }
       return { count, tested, cover };

@@ -56,6 +56,16 @@ const PAGES: Record<string, Page> = {
       'click the "Sign in" Button, then ensure the "in" Text is visible',
     ],
   },
+  'a label that floats over its field, and words under a panel, which the pointer both goes through': {
+    html: `<div style="position:relative;height:40px"><label for="mail" style="position:absolute;left:8px;top:6px;z-index:1;pointer-events:none">Email</label><input id="mail" style="width:200px;padding:6px"></div>
+      <div style="position:relative;height:40px"><span style="position:absolute;left:8px;top:6px;pointer-events:none">Behind</span><div style="position:relative;width:200px;height:30px;background:#eee">Panel</div></div>`,
+    hold: [
+      'ensure the "Email" Label is visible',
+      'enter "a@b.c" into the "Email" Textbox',
+      'ensure the "Panel" Text is visible',
+    ],
+    refused: ['ensure the "Behind" Text is visible'],
+  },
   'a button pulled over the end of its field': {
     html: `<input placeholder="Find" style="width:200px"><button style="margin-left:-45px" ${said('found')}>Go</button>`,
     hold: [

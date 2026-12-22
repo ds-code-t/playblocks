@@ -16,12 +16,20 @@ test('a name a person does not read is told after what is read there, and a refu
     <a data-pb-id="n2" href="#" aria-label="Read more about bikes" data-pb-shown="Read more" data-pb-box="30,0,80,20">Read more</a>
     <input data-pb-id="n3" aria-label="Quantity" data-pb-shown="" data-pb-box="120,0,80,20">
     <button data-pb-id="n4" aria-label="Save" data-pb-shown="\uE161 Save" data-pb-box="210,0,60,20">Save</button>
+    <a data-pb-id="n7" href="#" data-pb-shown="Read as drawn" data-pb-box="0,70,60,40">Read <b>as
+      drawn</b></a>
+    <button data-pb-id="n8" data-pb-shown="" data-pb-box="0,120,20,20"><i></i><span class="away">Bin</span></button>
+    <label data-pb-id="n9" for="q" data-pb-clipped="1" data-pb-box="0,150,1,1">Find</label>
+    <input data-pb-id="n10" id="q" data-pb-shown="" data-pb-box="0,150,80,20">
     <label data-pb-id="n5" data-pb-box="0,40,40,20">Town <input data-pb-id="n6" aria-label="Town" data-pb-shown="Town" data-pb-box="50,40,80,20"></label>`);
   assert.deepEqual(lines(s), [
     'n1 button "×" (named "Close" under the hood)',
     'n2 link "Read more" (named "Read more about bikes" under the hood)',
     'n3 textbox "Quantity" (under the hood)',
     'n4 button "Save"',
+    'n7 link "Read as drawn"',
+    'n8 button "Bin" (under the hood)',
+    'n10 textbox "Find" (under the hood)',
     'n5 text "Town"',
     'n6 textbox "Town"',
   ]);
