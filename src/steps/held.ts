@@ -15,7 +15,7 @@ import {
   type Snapshot,
   type SNode,
 } from '../snapshot/index.ts';
-import type { DriverHost } from './finder.ts';
+import type { DriverHost, DriverState } from './finder.ts';
 import { typeOf } from './naming.ts';
 import { trustedKeys } from './profiles.ts';
 
@@ -51,10 +51,25 @@ export function frameOn(h: ReadBy, snap: Snapshot): Snapshot {
 /** The app or session a host stands for, the same from one step to the next. */
 export const appOf = (h: ReadBy): object => h.session ?? h.driver;
 
+/** How many times each app or session was given input. */
+const inputs = new WeakMap<object, number>();
+export const inputsTo = (h: ReadBy): number => inputs.get(appOf(h)) ?? 0;
+/** Input was given: a frame read before it no longer says how the app stands. */
+export const inputGiven = (h: ReadBy): void => void inputs.set(appOf(h), inputsTo(h) + 1);
+
 /** An element as it stood in a frame. */
 interface Stood {
   snap: Snapshot;
   node: SNode;
+}
+
+/** The words a place was found by, which find it again where the page drew it anew with nothing that tells it. */
+export interface PlaceWords {
+  said: string;
+  /** The one element they name in a frame, if there is one. */
+  find(snap: Snapshot): SNode | undefined;
+  /** They are its name or its type and nothing more, so what answers to them later is that place still. */
+  last: boolean;
 }
 
 /**
@@ -71,9 +86,15 @@ export class HeldNode implements Held {
   #keep = true;
   /** What it is called in a message: its words and its role. */
   #said = { text: '', role: '' };
+  /** A place's words, for as long as they may stand for it. */
+  #by: PlaceWords | undefined;
+  /** A place something was found in, and one that is that very element since. */
+  #used = false;
+  #stays = false;
 
-  constructor(h: ReadBy, snap: Snapshot, node: SNode) {
+  constructor(h: ReadBy, snap: Snapshot, node: SNode, by?: PlaceWords) {
     this.#app = appOf(h);
+    this.#by = by;
     frameOn(h, snap);
     this.#stands({ snap, node });
   }
@@ -101,6 +122,31 @@ export class HeldNode implements Held {
     return this;
   }
 
+  /** Something was found in this place. */
+  use(): void {
+    this.#used = true;
+  }
+
+  /**
+   * From here on it is that very element, where something was found in it. Its words may name another by now
+   * (`the 1st Row containing "Open"`, once a press closed it), so only its name still finds it.
+   */
+  stay(): void {
+    if (!this.#used) return;
+    this.#stays = true;
+    if (!this.#by?.last) this.#by = undefined;
+  }
+
+  /** The words that say which it is: of a place nothing was found in yet. */
+  get open(): PlaceWords | undefined {
+    return this.#stays ? undefined : this.#by;
+  }
+
+  /** The words a message names it by where they still find it. */
+  get asked(): string | undefined {
+    return this.#by?.said;
+  }
+
   /** The words it is known by. */
   get words(): string {
     return this.#said.text;
@@ -119,19 +165,24 @@ export class HeldNode implements Held {
     return this.#app === appOf(h);
   }
 
+  /** What tells it in a frame: its identity, or a place's words, where they may stand for it. */
+  #tell(snap: Snapshot): SNode | undefined {
+    try {
+      const { ref } = noted(replay(snap, this.#who(), { ...limits(), liveOf: live.get(snap) }));
+      return snap.node(ref);
+    } catch {
+      // Gone from this frame, or not told from others.
+      return this.#by?.find(snap);
+    }
+  }
+
   in(frame: object): readonly SNode[] {
     const snap = frame as Snapshot;
     let got = this.#in.get(snap);
     if (!got) {
-      got = [];
-      try {
-        const { ref } = noted(replay(snap, this.#who(), { ...limits(), liveOf: live.get(snap) }));
-        got = [snap.node(ref)];
-      } catch {
-        // Gone from this frame, or not told from others: a later one may have it.
-      }
-      this.#in.set(snap, got);
-      if (got[0]) this.#stands({ snap, node: got[0] });
+      const node = this.#tell(snap);
+      this.#in.set(snap, (got = node ? [node] : []));
+      if (node) this.#stands({ snap, node });
     }
     return got;
   }
@@ -139,6 +190,13 @@ export class HeldNode implements Held {
   /** Where it stands in a frame that is no look at the app now (a page as it stood): told, not found again. */
   standsIn(snap: Snapshot, node: SNode | undefined): void {
     this.#in.set(snap, node ? [node] : []);
+  }
+  /**
+   * The same of a place: what its words said then, where they still say which it is, and else the element, which
+   * the page may have drawn anew since.
+   */
+  placedIn(snap: Snapshot, node: SNode | undefined, open: PlaceWords | undefined): void {
+    this.standsIn(snap, open ? open.find(snap) : (node ?? this.#tell(snap)));
   }
 
   /** The same element in the app's frame now; undefined when it is gone or cannot be told from others. */
@@ -188,7 +246,8 @@ const heldNode = (held: HeldNode | HeldGroup, every: boolean): Node => {
     op: 'operand',
     thing,
     get src() {
-      return thingLabel({ ...thing, held: undefined, ...held.called() });
+      const asked = held instanceof HeldNode ? held.asked : undefined;
+      return asked ?? thingLabel({ ...thing, held: undefined, ...held.called() });
     },
   };
 };
@@ -208,4 +267,23 @@ export function heldBy(q: Query | undefined): HeldNode | undefined {
   const held =
     typeof q === 'object' && q.op === 'operand' ? (q.thing as Description | undefined)?.held : undefined;
   return held instanceof HeldNode ? held : undefined;
+}
+
+/** The elements that say where a line looks: its places, those they were looked for in, and those they left out. */
+export function placesOf(at: DriverState): HeldNode[] {
+  const of = (q: Query | undefined): Held[] => {
+    if (typeof q !== 'object') return [];
+    if (q.op === 'or') return q.args.flatMap(of);
+    const held = heldBy(q);
+    return held ? [held] : [];
+  };
+  const told = [...(at.with ?? []), ...(at.apart ?? [])].map((c) => c.target.held);
+  return [...of(at.scope), ...told, ...(at.from ? placesOf(at.from) : [])].filter(
+    (x): x is HeldNode => x instanceof HeldNode,
+  );
+}
+
+/** A phrase begins: the places the ones before it found something in are those elements now. */
+export function placesStay(at: DriverState): void {
+  for (const place of placesOf(at)) place.stay();
 }

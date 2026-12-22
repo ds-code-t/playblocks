@@ -22,7 +22,7 @@ import { currentSettings } from '../settings/index.ts';
 import { onlyReference } from '../template/index.ts';
 import type { DriverHost, DriverState } from './finder.ts';
 import { listOf, type StepAction, type Target, word } from './grammar.ts';
-import { heldBy, HeldNode, heldThing } from './held.ts';
+import { HeldNode, heldThing, placesOf } from './held.ts';
 import { lexMembers, type PageNode, readsValue } from './lexrun.ts';
 import { KeptOnPage, nodeNow, whenFound } from './pagefind.ts';
 import { nameElement as thingOfNode } from './naming.ts';
@@ -52,9 +52,10 @@ interface LookedIn {
   what?: Member | Target;
 }
 
-/** The place a phrase looks in, kept with the element it found: an element it is stays held for as long as that is. */
-export function keepPlace({ scope, with: placed, apart }: DriverState, what?: LookedIn['what']): LookedIn {
-  heldBy(scope)?.settle();
+/** The place a phrase looks in, kept with the element it found: the elements that say where stay held for as long as that is. */
+export function keepPlace(at: DriverState, what?: LookedIn['what']): LookedIn {
+  for (const place of placesOf(at)) place.settle();
+  const { scope, with: placed, apart } = at;
   return { state: { scope, with: placed, apart }, ...(what ? { what } : {}) };
 }
 

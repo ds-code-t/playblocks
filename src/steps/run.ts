@@ -98,6 +98,7 @@ import { registerEngine } from './pagequery.ts';
 import {
   heldAt,
   hold,
+  holdInside,
   holdLater,
   holdSame,
   isHeld,
@@ -190,7 +191,7 @@ import { loadFlows } from './flows.ts';
 import { type App, allApps, appFacts, closeApp, findApp, focusedApp, openApp, switchApp } from './apps.ts';
 import { backendOf, type BrowserDriver, shot, windowOf } from '../driver-browser/index.ts';
 import type { DriverHost, DriverState } from './finder.ts';
-import { HeldNode, heldQuery, heldThing } from './held.ts';
+import { HeldNode, heldQuery, heldThing, placesStay } from './held.ts';
 import { doneInApp, lookOnDriver, phraseOnDriver, type TestKit } from './ondriver.ts';
 import {
   doesNotHold,
@@ -215,6 +216,7 @@ import {
   changesSince,
   clock,
   heldSince,
+  placesAsked,
   lastBlockStart,
   noteBlockStart,
   recordChanges,
@@ -684,10 +686,10 @@ export function inPlace<T>(place: Place, fn: () => T | Promise<T>): Promise<T> {
   return insideOf.run(place, async () => fn());
 }
 
-/** An element of the page as a place: found in the frame now. */
-async function placeOnPage(page: Page, loc: Locator): Promise<OnPage> {
+/** An element of the page as a place: found in the frame now, or none where it is gone. */
+async function placeOnPage(page: Page, loc: Locator): Promise<OnPage | undefined> {
   const now = await nodeNow(loc);
-  return { page, loc, state: now ? { scope: heldQuery(heldAt(now)) } : {} };
+  return now && { page, loc, state: { scope: heldQuery(heldAt(now)) } };
 }
 
 interface EachOptions {
@@ -788,7 +790,7 @@ async function elementItems(nodes: PageNode[], ctx: RunCtx): Promise<Items> {
   const locs = await Promise.all(nodes.map((n) => holdFound(ctx, n)));
   return {
     items,
-    at: async (k) => ((await nodeNow(locs[k])) ? placeOnPage(ctx.page, locs[k]) : undefined),
+    at: (k) => placeOnPage(ctx.page, locs[k]),
   };
 }
 
@@ -979,6 +981,7 @@ async function finderFor<T extends Target>(
     },
     with: ctx.at.with,
     apart: ctx.at.apart,
+    from: ctx.at.from,
   };
   return {
     ...pageFinder(ctx.page, {
@@ -1066,11 +1069,16 @@ async function findOne(t: Target, ctx: RunCtx, mode: StepMode = ctx.mode): Promi
 }
 
 /** The element a context names as the place to look in, held for the steps after it. */
-async function findPlace(t: Target, ctx: RunCtx): Promise<Locator> {
-  if ('it' in t) return findOne(t, ctx);
+async function findPlace(t: Target, ctx: RunCtx): Promise<{ place: HeldNode; held: Locator }> {
+  if ('it' in t) {
+    const held = await findOne(t, ctx);
+    const now = await nodeNow(held);
+    if (!now) throw new PbError('E_STALE_REF', '"it" was removed');
+    return { place: heldAt(now), held };
+  }
   const { find, host, t: own } = await finderFor(ctx, t);
-  const n = await notFoundSaid(finding(t), ctx, () => find.place(find.desc(finding(own), own)));
-  return (await holdOn(ctx, host, n)).loc;
+  const { place, node } = await notFoundSaid(finding(t), ctx, () => find.place(own));
+  return { place, held: (await holdOn(ctx, host, node)).loc };
 }
 
 /**
@@ -1894,6 +1902,7 @@ function lightValue(v: unknown): unknown {
  */
 async function runPhrase(a: StepAction, ctx: RunCtx, run: () => Promise<unknown>): Promise<unknown> {
   refuseLeftOver('the rest of the step');
+  placesStay(ctx.at);
   const names = namesRead(a);
   if (names.length)
     await workOutGiven(names, (x) => {
@@ -2177,16 +2186,7 @@ async function runPhraseCounted(
 async function applyContexts(list: NonNullable<StepAction['contexts']>, ctx: RunCtx): Promise<void> {
   const lists = listsOn(ctx);
   const { state, area } = await contextsOf(list, ctx.at, {
-    async at(t) {
-      const loc = await findPlace(t, ctx);
-      if ('it' in t) {
-        const now = await nodeNow(loc);
-        if (!now) throw new PbError('E_STALE_REF', '"it" was removed');
-        return { q: heldQuery(heldAt(now)), held: loc };
-      }
-      const { find, t: own } = await finderFor(ctx, t);
-      return { q: find.words(own), held: loc };
-    },
+    at: (t) => findPlace(t, ctx),
     first: (ts) => waitShown(ts, lists, false, lists.timeout),
     named: (ref) => holdNamed(ref, ctx),
     async read(item) {
@@ -2281,6 +2281,7 @@ const PAGE_SIDE: LoopSide<RunCtx> = {
     // A quick look, not a wait: the "condition look" setting (250 ms by default). `it` and `them`
     // after `then` are what the condition found, so what the check found stays on this context.
     const look = quickLook(cond, ctx);
+    placesStay(ctx.at);
     try {
       await runAction({ ...cond, word: word('ensure'), ifItFails: undefined }, look);
     } catch (e) {
@@ -2413,7 +2414,7 @@ const PAGE_SIDE: LoopSide<RunCtx> = {
     if (last && value !== undefined) data.scope.set('$RETURN', value);
     // A context at the line's end is what the steps under it are about.
     const gave = last?.word === 'in' ? {} : ctx.gave;
-    const place = await colonPlace(ctx);
+    const place = colonPlace(ctx);
     await (place ? inPlace(place, () => nested(value, gave)) : nested(value, gave));
   },
   async ahead(a, next, ctx) {
@@ -2808,6 +2809,7 @@ async function runTensedCheck(a: StepAction, ctx: RunCtx): Promise<void> {
     word: word('ensure'),
   };
   await preResolve(asked, ctx);
+  const places = placesAsked(ctx.at);
   // What holds now held a moment ago too.
   const held =
     (await lineHolds({ actions: [asked] }, ctx, 200)) ||
@@ -2815,6 +2817,7 @@ async function runTensedCheck(a: StepAction, ctx: RunCtx): Promise<void> {
       page,
       place: ctx.at,
       it: it.map((n) => heldAt(n!)),
+      places,
       run: { kit: testKit(ctx), mode: ctx.mode, scope: ctx.caller },
       text,
       none,
@@ -3891,16 +3894,12 @@ function surfaceOf(ctx: RunCtx): Surface<Locator> {
       );
     },
     kept: (l, words, type) => keptLocator(l, words, keepPlace(ctx.at), type),
-    async inside(l, q) {
-      const at = await nodeNow(l);
-      if (!at) return undefined;
-      const hit = query(
-        at.snap,
-        { op: 'within', scope: parseQuery(`ref=${at.node.ref}`), inner: parseQuery(q) },
-        { mode: 'full' },
-      )[0];
-      return hit && hold(ctx.page, at.snap, at.driver, at.snap.node(hit.ref));
-    },
+    inside: (l, q) =>
+      holdInside(l, ({ snap, node }) => {
+        const scope = parseQuery(`ref=${node.ref}`);
+        const hit = query(snap, { op: 'within', scope, inner: parseQuery(q) }, { mode: 'full' })[0];
+        return hit && snap.node(hit.ref);
+      }),
     async isA(l, types) {
       const at = await nodeNow(l);
       if (!at) return undefined;
@@ -4661,7 +4660,7 @@ const mapsOfStep = async ({ name, id }: PbOptions, title: string): Promise<Value
  * Where the steps nested under a line's colon look: where a phrase at the line's end would, in the app
  * it has led to or on the page. Nothing where they look there already (a loop's item).
  */
-async function colonPlace(ctx: RunCtx): Promise<Place | undefined> {
+function colonPlace(ctx: RunCtx): Place | undefined {
   const app = appInFocus(ctx);
   if (app) return { app, state: { ...placeIn(app, ctx) } };
   if (!ctx.root && !placed(ctx.at)) return undefined;
@@ -4669,10 +4668,8 @@ async function colonPlace(ctx: RunCtx): Promise<Place | undefined> {
   const now = insideOf.getStore();
   if (now && !('app' in now) && now.loc === ctx.root && now.state.with === near && now.state.apart === apart)
     return undefined;
-  const { page, loc, state } = ctx.root
-    ? await placeOnPage(ctx.page, ctx.root)
-    : { page: ctx.page, state: ctx.at };
-  return { page, loc, state: { scope: state.scope, with: near, apart } };
+  const { scope, from } = ctx.at;
+  return { page: ctx.page, loc: ctx.root, state: { scope, with: near, apart, from } };
 }
 
 /** The words that run steps written elsewhere: a flow, a test, a named step. */
@@ -4687,7 +4684,7 @@ async function runInPlace<T>(ctx: RunCtx, fn: () => Promise<T>): Promise<T> {
   const app = appInFocus(ctx);
   // An app that is in focus, with nothing the line says of where, is the one its steps find themselves in.
   if (app && !ctx.app && !placed(placeIn(app, ctx))) return fn();
-  const place = await colonPlace(ctx);
+  const place = colonPlace(ctx);
   if (!place) return fn();
   place.state.prev = place.state.scope;
   try {

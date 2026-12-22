@@ -9,7 +9,7 @@ import { PbError } from '../registry/index.ts';
 import type { Snapshot, SNode } from '../snapshot/index.ts';
 import type { StepAction, Target } from './grammar.ts';
 import { giveText, wentTo } from './given.ts';
-import { appOf } from './held.ts';
+import { appOf, inputGiven } from './held.ts';
 import { followed } from './pagefind.ts';
 import { lookOf, seenOf, shownList, takesTyping } from './seen.ts';
 import type { PageControls, Surface } from './surface.ts';
@@ -46,6 +46,8 @@ interface Finding {
   them(nodes: SNode[]): void;
   /** The same element in a fresh snapshot, and that snapshot; undefined when it is gone. */
   again(n: SNode): Promise<{ snap: Snapshot; node: SNode } | undefined>;
+  /** The element in the frame it was found in. */
+  there(n: SNode): { snap: Snapshot; node: SNode } | undefined;
   /** An element kept as it is now, with the words that find it again, where the line looks. */
   kept(n: SNode, words: string, type?: string): Promise<NamedElement>;
   /** The first element inside one that a query names. */
@@ -73,7 +75,10 @@ export function driverSurface(h: DriverSide, finding: Finding, timeout: number):
         // A page's element is followed while its input waits for it to be ready.
         if (nodes.length === 1 && nodes[0] && page && 'actThrough' in h.driver)
           await followed(h.driver as BrowserDriver, spot(nodes[0], 0), timeout);
-        return await h.input(() => give(nodes.map((n, i) => (n ? spot(n, i) : 'page'))));
+        return await h.input(() => {
+          inputGiven(h);
+          return give(nodes.map((n, i) => (n ? spot(n, i) : 'page')));
+        });
       } catch (e) {
         if ((e as PbError).code !== 'E_STALE_REF' || !nodes.some(Boolean) || Date.now() >= end) throw e;
         const found: (SNode | undefined)[] = [];
@@ -100,6 +105,10 @@ export function driverSurface(h: DriverSide, finding: Finding, timeout: number):
     async seen(n) {
       const got = await finding.again(n);
       return got && seenOf(got.snap, got.node);
+    },
+    async told(n) {
+      const at = finding.there(n);
+      return at && seenOf(at.snap, at.node);
     },
     kept: finding.kept,
     inside: finding.inside,

@@ -24,8 +24,7 @@ import {
 } from '../element-types/index.ts';
 import { type ChangeEntry, feedOf, type HolderName, lettersOf } from '../watch/index.ts';
 import { PbError, reaches } from '../registry/index.ts';
-import { type Node, parseQuery } from '../select/index.ts';
-import { applyOverrides, type Query, Snapshot, sourceLevel } from '../snapshot/index.ts';
+import { applyOverrides, Snapshot, sourceLevel } from '../snapshot/index.ts';
 import { reachOf } from '../settings/index.ts';
 import { MASK } from '../template/index.ts';
 import { placeWordIn } from './bind.ts';
@@ -33,7 +32,7 @@ import { withThresholds } from './capture.ts';
 import { aboutPresence } from './checks.ts';
 import { type DriverHost, type DriverState, finder } from './finder.ts';
 import { listOf, said, type StepAction, type Target } from './grammar.ts';
-import { HeldNode, heldThing, heldTogether } from './held.ts';
+import { HeldNode, heldThing, heldTogether, placesOf, type PlaceWords } from './held.ts';
 import { passable } from './loop.ts';
 import { phraseOnDriver } from './ondriver.ts';
 
@@ -87,15 +86,7 @@ export function atSomeMoment(a: StepAction): { some: StepAction; none: boolean }
 /** How long a check of the past asks the page of moment after moment (ms), a page that never stands still. */
 const ASKED_MS = 10_000;
 
-/** Every thing a query names, those it is placed by among them. */
-function thingsOf(q: Query | undefined): Description[] {
-  if (q === undefined) return [];
-  const node: Node = typeof q === 'string' ? parseQuery(q) : q;
-  if (node.op === 'operand') return [node.thing as Description];
-  if (node.op === 'not') return thingsOf(node.arg);
-  if (node.op === 'within') return [...thingsOf(node.scope), ...thingsOf(node.inner)];
-  return node.args.flatMap(thingsOf);
-}
+/** A thing, and those it is placed by. */
 const placedIn = (d: Description): Description[] => [d, ...d.context.flatMap((c) => placedIn(c.target))];
 
 /** The states told by what an element says itself or stands in, never by what it holds. */
@@ -119,12 +110,20 @@ function hangsOnWords(a: StepAction, { category }: Description): boolean {
   );
 }
 
+/**
+ * The places a check of the past looks in, taken before anything is looked for now. One nothing was found in
+ * yet is asked by its words of each moment (`in the 2nd Row, …`: the row that was the 2nd then).
+ */
+export const placesAsked = (at: DriverState) => placesOf(at).map((x) => [x, x.open] as const);
+
 /** Where a check of the past is asked: the page, the place its line looks in, and how a phrase there runs. */
 interface AskedOf {
   page: Page;
   place: DriverState;
   /** What `it` is, for a claim that says so of what it asks. */
   it: readonly HeldNode[];
+  /** The elements that say where, each with its words where they say which it is (`placesAsked`). */
+  places: ReturnType<typeof placesAsked>;
   run: Pick<NonNullable<Parameters<typeof phraseOnDriver>[2]>, 'kit' | 'mode' | 'scope'>;
   /** A text with its references filled. */
   text(t: string): string;
@@ -156,29 +155,33 @@ export async function heldSince(a: StepAction, since: number, p: AskedOf): Promi
       possibleCause: 'this may be because the page was closed, or its log was not kept at the level in force',
     });
   const target = a.target && !('it' in a.target) && !listOf(a.target) ? (a.target as Description) : undefined;
-  const things = [
-    ...(target ? placedIn(target) : []),
-    ...p.it.map((x) => heldThing(x)),
-    ...[...(p.place.with ?? []), ...(p.place.apart ?? [])].flatMap((c) => placedIn(c.target)),
-    ...thingsOf(p.place.scope).flatMap((d) => (d ? placedIn(d) : [])),
-  ];
+  const things = [...(target ? placedIn(target) : []), ...p.it.map((x) => heldThing(x))];
   // An element held stands where it stood: found again by its likeness, it could be another there.
   const held = new Map<HeldNode, string>();
   for (const d of things) {
-    if (!d?.held) continue;
-    const name = d.held instanceof HeldNode ? await p.nameOf(d.held) : undefined;
+    if (!(d.held instanceof HeldNode)) continue;
+    const name = await p.nameOf(d.held);
     const ref = name && past.refOf(name);
     if (!ref)
       throw new PbError('E_STATE', `${said(a)}: cannot tell where ${thingLabel(d)} stood`, {
         possibleCause: 'this may be because it is gone from the page, or stands in a frame of another site',
       });
-    held.set(d.held as HeldNode, ref);
+    held.set(d.held, ref);
   }
-  const words = things.map((d) => (d?.text === undefined || d.match === 'regex' ? '' : p.text(d.text)));
+  const placed: Placed[] = [];
+  for (const [place, open] of p.places) {
+    const name = open ? undefined : await p.nameOf(place);
+    placed.push({ place, open, ref: name && past.refOf(name) });
+  }
+  const words = [
+    ...things.map((d) => (d.text === undefined || d.match === 'regex' ? '' : p.text(d.text))),
+    // The first words of a place with no name of its own are not all it says.
+    ...placed.map(({ place: { words: w } }) => (w.endsWith('…') ? '' : w)),
+  ];
   const byWords = !!target && hangsOnWords(a, target) && words.every((w) => lettersOf(w));
   const named = !!target && !!lettersOf(words[0]!) && !seeksUnseen(a.expect ?? '');
   // Only the words of a text name it: a control may be called by a label that stands elsewhere.
-  const ofText = things.every((d) => getCategory(d?.category ?? '')?.textOnly);
+  const ofText = things.every((d) => getCategory(d.category ?? '')?.textOnly);
   // What has stood unchanged up to now is as out of sight as the page shows it now; a cover may have come since.
   const last = past.like(moments.at(-1)!, words);
   const asNow = byWords && aboutPresence(a.expect) && last.found.some(Boolean) && (await p.unseen());
@@ -205,7 +208,7 @@ export async function heldSince(a: StepAction, since: number, p: AskedOf): Promi
       );
     }
     try {
-      if (await holdsOn(past.at(t), a, p, held)) return true;
+      if (await holdsOn(past.at(t), a, p, held, placed)) return true;
     } catch (e) {
       if ((e as PbError).code !== 'E_AMBIGUOUS') throw e;
       // Two that fit both showed: none was seen is not so. Any other claim leaves open which is meant.
@@ -226,18 +229,28 @@ export async function heldSince(a: StepAction, since: number, p: AskedOf): Promi
   return false;
 }
 
+/** A place the line looks in, on the page as it stood: by its words, or the element by its ref there. */
+interface Placed {
+  place: HeldNode;
+  open?: PlaceWords;
+  ref?: string;
+}
+
 /** Whether a claim holds on a page as it stood. */
 async function holdsOn(
   html: string,
   a: StepAction,
   p: AskedOf,
   held: Map<HeldNode, string>,
+  placed: Placed[],
 ): Promise<boolean> {
   const viewport = p.page.viewportSize() ?? { width: 1280, height: 720 };
   const snap = new Snapshot(
     withThresholds(applyOverrides({ v: 1, kind: 'browser', viewport, html, meta: { url: p.page.url() } })),
   );
   for (const [x, ref] of held) x.standsIn(snap, snap.byRef.get(ref));
+  for (const { place, open, ref } of placed)
+    place.placedIn(snap, ref ? snap.byRef.get(ref) : undefined, open);
   const host: DriverHost = {
     // Nothing is done there, and nothing of it is live.
     driver: { kind: 'browser' } as Driver,

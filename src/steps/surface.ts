@@ -111,6 +111,8 @@ export interface Surface<H = unknown> {
   elsewhere(thing: Target): Promise<string | undefined>;
   /** What a person sees of an element now; undefined when it is gone. */
   seen(hit: H): Promise<Seen | undefined>;
+  /** The same of an element a look has just given (`now`), as that look has it: each of a set is told from one frame. */
+  told(hit: H): Promise<Seen | undefined>;
   /** An element kept as it is now, with the words that find it again and the type they name. */
   kept(hit: H, words: string, type?: string): Promise<NamedElement>;
   /** The first element inside one that a query names (a disclosure's summary, a Close Button). */

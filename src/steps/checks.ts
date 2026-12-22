@@ -319,7 +319,7 @@ async function one(a: StepAction, t: Target, v: string | undefined, k: DoKit): P
     if (several && !absent) return false;
     // `it` may be a group a check found: the claim is of each of them.
     for (const hit of several || 'it' in t ? hits : hits.slice(0, 1)) {
-      const seen = await s.seen(hit);
+      const seen = await s.told(hit);
       if (!seen) continue;
       found = true;
       last = seen;
@@ -334,7 +334,7 @@ async function one(a: StepAction, t: Target, v: string | undefined, k: DoKit): P
   // Not there for a person at all: why, from what is there when hidden things count too.
   if (!found && showing && !not) {
     const [hit] = await s.now(a, t, 'full').catch(() => []);
-    last = hit ? await s.seen(hit) : undefined;
+    last = hit ? await s.told(hit) : undefined;
   }
   // Why it is not shown, said beside what was expected.
   const extra = showing && !not ? await last?.why() : undefined;
@@ -425,7 +425,7 @@ async function tally(a: StepAction, d: Description, v: string | undefined, k: Do
     n = hits.length;
     ok = [];
     for (const hit of hits) {
-      const seen = await s.seen(hit);
+      const seen = await s.told(hit);
       if (seen && (await holdsOn(seen, a, v, d.category)) !== not) ok.push(hit);
     }
     // every needs something to check: a page that has not drawn its checkboxes yet must not pass

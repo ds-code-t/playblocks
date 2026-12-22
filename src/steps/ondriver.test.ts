@@ -889,3 +889,58 @@ test('on a live session a user a line names is current after, or refused; full a
   );
   assert.equal(acted.length, 2);
 });
+
+test('a set a phrase only reads is told from the one frame it was counted in', async () => {
+  let looks = 0;
+  const cells = Array.from(
+    { length: 30 },
+    (_, i) => `<td data-pb-box="${(i % 10) * 40},${Math.floor(i / 10) * 20},40,20" data-pb-hit="5">${i}</td>`,
+  );
+  const driver = {
+    kind: 'browser',
+    snapshot: async () => {
+      looks++;
+      const html = `<body data-pb-box="0,0,400,300"><table data-pb-box="0,0,400,60"><tr data-pb-box="0,0,400,60">${cells.join('')}</tr></table></body>`;
+      return { v: 1, kind: 'browser', viewport: { width: 400, height: 300 }, html };
+    },
+    act: async () => {},
+    reveal: async () => {},
+  } as unknown as Driver;
+  const h = driverHost(driver, process.cwd());
+  for (const line of [
+    'ensure every Cell is visible',
+    'ensure no Cell is empty',
+    'save every Cell as "all"',
+  ]) {
+    looks = 0;
+    await runOnDriver(h, line, { timeout: 0, scope: new Scope('test', 'one frame') });
+    assert.ok(looks <= 2, `${line}: ${looks} looks`);
+  }
+  // Acted on, each is looked for again before its turn.
+  looks = 0;
+  await runOnDriver(h, 'click every Cell', { timeout: 0 });
+  assert.ok(looks >= 29, `${looks} looks`);
+});
+
+test('`it` after a check on a session is the very element, wherever the app has moved it since', async () => {
+  const pressed: string[] = [];
+  let names = ['Ada', 'Bo', 'Cy'];
+  const driver = {
+    kind: 'browser',
+    snapshot: async () => {
+      const buttons = names.map(
+        (n, i) =>
+          `<button data-pb-id="${n}${pressed.length}" data-pb-box="0,${i * 30},80,20" data-pb-hit="5">${n}</button>`,
+      );
+      // The app goes on by itself: the last comes to the top at each look.
+      names = [names[2]!, names[0]!, names[1]!];
+      const html = `<body data-pb-box="0,0,400,300">${buttons.join('')}</body>`;
+      return { v: 1, kind: 'browser', viewport: { width: 400, height: 300 }, html };
+    },
+    act: async (ref: string) => void pressed.push(ref.replace(/\d+$/, '')),
+    reveal: async () => {},
+  } as unknown as Driver;
+  const h = driverHost(driver, process.cwd());
+  await runOnDriver(h, 'ensure the 2nd Button is visible, then click it, then click it', { timeout: 0 });
+  assert.deepEqual(pressed, ['Bo', 'Bo']);
+});

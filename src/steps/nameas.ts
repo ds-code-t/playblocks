@@ -170,8 +170,10 @@ export function membersRead(read: ReadingNode): ((k: number) => string) | undefi
   const set = setOf(read);
   if (!('det' in set) || set.position) return undefined;
   const { number: _, ...one } = set;
+  // One grammar for all of them: a set may have a thousand.
+  let engine: ReturnType<typeof stepEngine> | undefined;
   return (k) =>
-    writeNode(stepEngine(), {
+    writeNode((engine ??= stepEngine()), {
       ...one,
       det: 'the',
       position: { is: 'position.nth', at: set.at, nth: nth(k + 1) },

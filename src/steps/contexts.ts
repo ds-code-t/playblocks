@@ -2,23 +2,22 @@
 // Section, …`): where the phrases after them look, one way on a page and in an app. An area is a
 // scope of the finder (several joined by and: any of them; by or: the first that is there); a place
 // (under, above, near) is a relation each description gets; an area or a place with not is a
-// relation no match may have. Nothing is written into the app.
+// relation no match may have. Each is the element found, held by its identity (`held.ts`), so a phrase
+// that changes what it was told by leaves the ones after it where they were. Nothing is written into
+// the app.
 import type { Description } from '../element-types/index.ts';
-import { PbError } from '../registry/index.ts';
-import { parseQuery } from '../select/index.ts';
-import type { Query } from '../snapshot/index.ts';
 import type { DriverState } from './finder.ts';
 import { listOf, type StepAction, type Target } from './grammar.ts';
-import { type HeldNode, heldThing } from './held.ts';
+import { type HeldNode, heldQuery, heldThing } from './held.ts';
 import { atKept, namedIn, type NamedTarget, typeOfNamed } from './named.ts';
 
 /** What contexts need of where the line runs. `H` is what is kept of an anchor there. */
 interface ContextPlace<H> {
   /**
    * An anchor, waited for: a context fails here when it is not there; what covers it does not
-   * matter. The query that names it, and what is kept of it.
+   * matter. The element it is, and what is kept of it.
    */
-  at(t: Target): Promise<{ q: Query; held: H }>;
+  at(t: Target): Promise<{ place: HeldNode; held: H }>;
   /** The place in the list of the first of these that is there, waited for. */
   first(ts: Target[]): Promise<number>;
   /** An element kept under a name, held. */
@@ -47,7 +46,7 @@ export async function contextsOf<H>(
   before: DriverState,
   p: ContextPlace<H>,
 ): Promise<{ state: DriverState; area?: H }> {
-  const areas: { q: Query; held: H }[] = [];
+  const areas: { place: HeldNode; held: H }[] = [];
   const placed: Description['context'] = [];
   const apart: Description['context'] = [];
   let by = list.by;
@@ -62,27 +61,22 @@ export async function contextsOf<H>(
     anchors = [anchors[await p.first(anchors.map(({ x }) => x))]];
   for (const { item, x } of anchors) {
     const found = await p.at(x);
-    const d: Description | undefined = 'it' in x ? undefined : (x as Description);
+    const target = heldThing(found.place, 'it' in x ? undefined : (x as Description).category);
     if (item.relation) {
-      if (!d) throw new PbError('E_INPUT', `"${item.relation} it" needs a description of what it is`);
-      const c = { rel: item.relation === 'under' ? ('below' as const) : item.relation, target: d };
-      (item.not ? apart : placed).push(c);
-    } else if (item.not) {
-      if (!d) throw new PbError('E_INPUT', '"not in it" needs a description of what it is');
-      apart.push({ rel: 'in', target: d });
-    } else areas.push(found);
+      const rel = item.relation === 'under' ? 'below' : item.relation;
+      (item.not ? apart : placed).push({ rel, target });
+    } else if (item.not) apart.push({ rel: 'in', target });
+    else areas.push(found);
   }
   const state: DriverState = {
     ...before,
     prev: undefined,
     with: [...(before.with ?? []), ...placed],
     apart: [...(before.apart ?? []), ...apart],
-    from: { scope: before.scope, with: before.with, apart: before.apart },
+    from: { ...before, prev: undefined },
   };
   if (!areas.length) return { state };
-  const one = by === 'or' || areas.length === 1;
-  state.scope = one
-    ? areas[0].q
-    : { op: 'or', args: areas.map((x) => (typeof x.q === 'string' ? parseQuery(x.q) : x.q)) };
+  const scopes = areas.map(({ place }) => heldQuery(place));
+  state.scope = by === 'or' || areas.length === 1 ? scopes[0] : { op: 'or', args: scopes };
   return { state, area: areas[0].held };
 }

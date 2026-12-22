@@ -17,7 +17,7 @@ import { usesEnabled } from './finder.ts';
 import { maskedFile } from './frames.ts';
 import type { StepAction, Target } from './grammar.ts';
 import { giveText, wentTo } from './given.ts';
-import { foundNow, hold, nodeNow, pressedAt, ready, spotNow } from './pagefind.ts';
+import { foundNow, holdSame, nodeNow, pressedAt, ready, spotNow } from './pagefind.ts';
 import { lookOf, seenOf, shownList, takesTyping } from './seen.ts';
 import type { Seen, Surface } from './surface.ts';
 import { stepInput } from './watching.ts';
@@ -172,6 +172,8 @@ export function pageSurface(page: Page, side: PageSide): Surface<Locator> {
     them: (locs) => side.them(locs),
     elsewhere: (thing) => side.elsewhere(thing),
     seen: (l) => seenOnPage(l),
+    // One of a set is read where it was found until it is acted on, the page's frame being the same for all.
+    told: (l) => seenOnPage(l),
     kept: (l, words, type) => side.kept(l, words, type),
     inside: (l, q) => side.inside(l, q),
     // A dialog's own show() or close() is a script in the page's own world.
@@ -197,7 +199,11 @@ export function pageSurface(page: Page, side: PageSide): Surface<Locator> {
     },
     async list(l) {
       const at = await nodeNow(l);
-      return at && shownList(at.snap, at.node, (o) => hold(page, at.snap, at.driver, o));
+      const until = () => Date.now() + (timeout ?? 0);
+      return (
+        at &&
+        shownList(at.snap, at.node, async (node) => (await holdSame(page, { ...at, node }, until())).loc)
+      );
     },
     async show(l) {
       if (mode === 'full') return (await ready(l)).scrollIntoViewIfNeeded({ timeout });

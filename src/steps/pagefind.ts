@@ -42,6 +42,7 @@ function pageHost(page: Page): DriverHost {
     kind: 'browser',
     cwd: process.cwd(),
     page,
+    keepsFrames: true,
     async snap() {
       const f = await pageFrame(page);
       h.driver = f.driver;
@@ -183,9 +184,11 @@ export const foundNow = (l: Locator): NodeNow | undefined => heldOf(l)?.later;
 export async function ready(l: Locator): Promise<Locator> {
   const h = LATER.get(l);
   if (!h) return l;
-  const at = await nodeOf(l, h);
   const id = pinOf(l)!;
-  if (at) await own('hold', () => pin(at.driver, at.node.ref, id));
+  await heldThrough(
+    () => nodeOf(l, h),
+    (at) => own('hold', () => pin(at.driver, at.node.ref, id)),
+  );
   keep(id, { ...h, id: keysOf(h), later: undefined });
   LATER.delete(l);
   return l;
@@ -273,6 +276,43 @@ export async function holdSame(
     if (node) at = { snap, node, driver };
   }
 }
+
+/** How often an element the page draws again while it is taken hold of is looked for, 40 ms apart. */
+const LOOKS = 50;
+
+/**
+ * Take hold of an element where it is now: one the page drew again between its frame and the hold is looked
+ * for in the next frame. Undefined when a frame has it no more.
+ */
+async function heldThrough<T>(
+  now: () => Promise<NodeNow | undefined>,
+  take: (at: NodeNow) => Promise<T>,
+): Promise<T | undefined> {
+  for (let looks = 1; ; looks++) {
+    const at = await now();
+    if (!at) return undefined;
+    try {
+      return await take(at);
+    } catch (e) {
+      if ((e as PbError).code !== 'E_STALE_REF' || looks >= LOOKS) throw e;
+    }
+    await new Promise((r) => setTimeout(r, 40));
+  }
+}
+
+/** An element inside a held one, as `pick` finds it in the frame, held for input; undefined when it is not there. */
+export const holdInside = (
+  l: Locator,
+  pick: (at: NodeNow) => SNode | undefined,
+): Promise<Locator | undefined> =>
+  heldThrough(
+    async () => {
+      const at = await nodeNow(l);
+      const node = at && pick(at);
+      return node && { ...at, node };
+    },
+    (at) => hold(l.page(), at.snap, at.driver, at.node),
+  );
 
 async function nodeOf(l: Locator, h: Held): Promise<NodeNow | undefined> {
   await h.taking;
@@ -370,11 +410,15 @@ export class KeptOnPage {
   async now(page: Page): Promise<Locator | undefined> {
     // Text on a canvas is its own stand-in: it acts where it was drawn.
     if (!this.#held) return this.#loc.page() === page ? this.#loc : undefined;
-    if (this.#held.page !== page) return undefined;
-    const at = await nodeOf(this.#loc, this.#held);
-    if (!at) return undefined;
-    this.#loc = await hold(page, at.snap, at.driver, at.node);
-    this.#held = heldOf(this.#loc);
+    const [was, held] = [this.#loc, this.#held];
+    if (held.page !== page) return undefined;
+    const loc = await heldThrough(
+      () => nodeOf(was, held),
+      (at) => hold(page, at.snap, at.driver, at.node),
+    );
+    if (!loc) return undefined;
+    this.#loc = loc;
+    this.#held = heldOf(loc);
     this.#settle();
     return this.#loc;
   }
