@@ -11,7 +11,7 @@ Every definition is an entry of one registry, with its explanation and an exampl
 ## How every step is built (Dan, 2026-12-21 08:52)
 
 - **No chat stops to ask Dan.** Each step is built by a chat of its own, to completion with its tests. Every call on the way, one that would be Dan's included, is made by the chat with the best answer it can give and listed as one line under "Waits on Dan: judgment calls to go over" in `docs/open-items.md`, for Dan to review later. Only what cannot be undone (deleting a branch, publishing, a force-push) waits for him.
-- **Targeted tests only, until the implementation is done** (Dan, 2026-12-21 18:24): a step runs the unit tests of the files it changes and the e2e files that touch them, each alone, and a pass runs what its lines name. No chat runs the whole e2e suite, the demo project whole, or the attended regression; a step that names `src/config/consumer.e2e.ts` runs the demo's specs it touches instead (`playblocks test <spec>` in a copy of `examples/consumer`).
+- **Targeted tests only, in Chrome, until the implementation is done** (Dan, 2026-12-21 18:24 and 18:39): a step runs the unit tests of the files it changes and the e2e files that touch them, each alone, in Chrome, and a pass runs what its lines name. No chat runs the whole e2e suite, the demo project whole, or the attended regression; a step that names `src/config/consumer.e2e.ts` runs the demo's specs it touches instead (`playblocks test <spec>` in a copy of `examples/consumer`).
 - **One pattern per step:** add the missing fact to the master, switch every reader to it, delete the copies in the same commits. A removal carries its guard in the same commit (structure where cheap, a check where structure would box people in), and adds a line to "Second pass" in `docs/open-items.md`, for a chat that did not build it to prove by running the program.
 - **A chat keeps to the files its step names.** Anything it needs in another step's files is asked for on the board.
 - **A long chat** stops at the end of a step, with everything pushed and this page current, and hands Dan a prompt for the chat that continues.
@@ -78,4 +78,4 @@ Each is built from its design page (above), like any step, its calls listed for 
 - **6d-2. PlayBlocks' own cost, shown (M).** Waits on: 3e, 4a, 6d-1. The same page, part 4. Held call 74.
 - **6d passes: 6d-1 and 6d-2.** Waits on: each of them.
 
-The attended Windows runs ("Waits on a Windows run") are Dan's; the tech debt waits outside this plan.
+When every step above is done, Dan's side tests desktop control on Windows ("Waits on a Windows run"); no tests run on that side before then. The tech debt waits outside this plan.
