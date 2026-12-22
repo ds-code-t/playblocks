@@ -45,6 +45,8 @@ export type Gesture = { on?: Spot } & (
       signal?: AbortSignal;
       /** It holds a masked value: nothing that tells of the gesture (a title in a report) may say it. */
       untold?: boolean;
+      /** Hears what the page did with it that the field does not tell afterwards. */
+      noted?: (said: string) => void;
     }
   | { choose: string[] }
   | { scroll: { dx: number; dy: number } }

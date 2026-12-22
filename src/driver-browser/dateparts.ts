@@ -145,7 +145,8 @@ async function follow({ cdp }: OutsideNode, parts: Part[], want: (number | undef
  * is typed where the keys are, moved to with Tab; of one the page draws (no `type`), each part is
  * clicked. `value` is written as the field holds it. What the
  * field holds counts once it has held still, since a page may write it back a moment after each key;
- * where that undid the value it is typed again, each key given the time the page takes.
+ * where that undid the value it is typed again, each key given the time the page takes. `noted` hears of
+ * a field the page emptied once it had the value: nothing on the page tells it from one never typed into.
  */
 export async function typeInParts(
   page: Page,
@@ -155,6 +156,7 @@ export async function typeInParts(
   node: OutsideNode,
   typeDigits: (digits: string) => Promise<void>,
   timeout?: number,
+  noted?: (said: string) => void,
 ): Promise<void> {
   const held = VALUE.exec(value)?.groups;
   if (value && (!held || !Object.values(held).some(Boolean)))
@@ -254,7 +256,10 @@ export async function typeInParts(
     const after = await settled();
     if (!after) return undefined;
     // A page that had the value whole and takes the field away, or empties it, has taken it.
-    if (followed?.whole() && after.every((p) => p.now === undefined)) return undefined;
+    if (followed?.whole() && after.every((p) => p.now === undefined)) {
+      noted?.(`the page emptied the field once it held "${value}"`);
+      return undefined;
+    }
     return after.find((p, k) => p.now !== want[k]);
   };
   const followed = value ? await follow(node, parts, want) : undefined;

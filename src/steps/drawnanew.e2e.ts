@@ -168,7 +168,11 @@ test('one the page leaves in sight under its drawing is that drawing, and under 
     assert.equal(await page.evaluate(() => location.hash), '', 'the box was pressed, not a link beside it');
     // A clear sheet over it is seen through, and takes the click.
     await run('ensure the "Shut" Checkbox is visible');
-    await assert.rejects(run('click the "Shut" Checkbox'), /lies clear over it|intercepts pointer events/, way);
+    await assert.rejects(
+      run('click the "Shut" Checkbox'),
+      /lies clear over it|intercepts pointer events/,
+      way,
+    );
     for (const name of ['Lone', 'Saving', 'Busy', 'Asked', 'Sent']) {
       await run(`ensure the "${name}" Checkbox is not visible`);
       await assert.rejects(run(`click the "${name}" Checkbox`), `${way}: ${name}`);

@@ -202,7 +202,13 @@ function masked(sentence: string): Plan {
 }
 
 /** The surface over what a finder finds, where the line stands; one gone since it was found is kept as it was then. */
-const surfaceOn = (h: DriverHost, find: Finder, st: DriverState, timeout: number) =>
+const surfaceOn = (
+  h: DriverHost,
+  find: Finder,
+  st: DriverState,
+  timeout: number,
+  noted?: (said: string) => void,
+) =>
   driverSurface(
     h,
     {
@@ -211,6 +217,7 @@ const surfaceOn = (h: DriverHost, find: Finder, st: DriverState, timeout: number
         keptNode(h, find.there(n) ?? { snap: h.last!, node: n }, words, keepPlace(st), type),
     },
     timeout,
+    noted,
   );
 
 /** Choose options of the list an element is, or opens, as the step `select` does. */
@@ -324,6 +331,10 @@ function onDriver(
     },
     st,
     timeout,
+    (msg) => {
+      recordEvent({ type: 'log', level: 'info', msg });
+      tell(msg);
+    },
   );
   const kit: DoKit = {
     mode,

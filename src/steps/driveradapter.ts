@@ -59,8 +59,16 @@ interface Finding {
 /** What takes an input, and where on it the mouse goes when that is not its middle. */
 type Aim = Pick<SNode, 'ref' | 'spot'>;
 
-/** The driver's surface; `timeout` is how long an element is waited for to take its input (ms). */
-export function driverSurface(h: DriverSide, finding: Finding, timeout: number): Surface<SNode> {
+/**
+ * The driver's surface; `timeout` is how long an element is waited for to take its input (ms), `noted`
+ * hears what a page did with one that nothing there tells afterwards.
+ */
+export function driverSurface(
+  h: DriverSide,
+  finding: Finding,
+  timeout: number,
+  noted?: (said: string) => void,
+): Surface<SNode> {
   const page = h.page;
   /** An element as the last frame has it, and where a press on it goes there. */
   const nowOf = (n: SNode): SNode => h.last?.byRef.get(n.ref) ?? n;
@@ -130,11 +138,11 @@ export function driverSurface(h: DriverSide, finding: Finding, timeout: number):
       noteInput(h.kind, g, n?.box);
       // A press on a control the page draws itself goes to its drawing.
       const to = (x: SNode): Aim => ('pointer' in g ? pressed(x) : nowOf(x));
-      const give = (more?: { untold: boolean }) =>
+      const give = (more?: Pick<Extract<Gesture, { text: string }>, 'untold' | 'noted'>) =>
         giving([n], to, ([at]) => h.driver.act(at?.ref ?? 'page', { ...aimed(g, at?.spot), ...more }));
       const where = page ? { page } : { app: { key: appOf(h), read: () => h.snap() } };
       wentTo(page ?? appOf(h), n);
-      if ('text' in g) await giveText(g.text, { ...where, to: n }, (untold) => give({ untold }));
+      if ('text' in g) await giveText(g.text, { ...where, to: n }, (untold) => give({ untold, noted }));
       else await give();
     },
     async drag(from, to, path) {

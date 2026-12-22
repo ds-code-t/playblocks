@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { type TestContext, test } from 'node:test';
 import { tempDir } from '../../scripts/testkit.ts';
-import type { Driver } from '../driver/index.ts';
+import type { Driver, Gesture } from '../driver/index.ts';
 import { invoke, Registry, SURFACES, type Surface } from '../registry/index.ts';
 import type { SettingsPatch } from '../settings/index.ts';
 import type { SnapshotFile } from '../snapshot/index.ts';
@@ -28,8 +28,9 @@ function session(t: TestContext, after: SnapshotFile, wait = 0) {
   const driver = {
     kind: 'browser',
     snapshot: async () => (Date.now() - clicked >= wait ? after : first),
-    act: async () => {
+    act: async (_ref: string, g: Gesture) => {
       clicked = Math.min(clicked, Date.now());
+      if ('text' in g) g.noted?.('the page emptied the field');
     },
     close: async () => {},
   } as unknown as Driver;
@@ -57,6 +58,10 @@ test('a step and an act end with the page at a glance; the page may answer a mom
   ]);
   const act = await call('act', { action: 'click', target: 'n7' });
   assert.equal((act.items?.[0] as { ref?: string } | undefined)?.ref, 'n7');
+  const typed = await call('act', { action: 'type', target: 'n7', text: 'hello' });
+  assert.deepEqual((typed.items?.[0] as { noted?: string[] } | undefined)?.noted, [
+    'the page emptied the field',
+  ]);
   assert.equal(act.items?.length, 2);
   assert.match(String(act.items?.[1]), /^page: Checkout, acted on n7 \[10,10,80,30\]/);
 });

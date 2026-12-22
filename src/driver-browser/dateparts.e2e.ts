@@ -84,9 +84,12 @@ test('what a page writes into a field while its value is typed is not taken for 
       <script>const taken = []; ${js}</script>`);
     const driver = new BrowserDriver(page);
     const ref = /<input[^>]*data-pb-id="([^"]*)"/.exec((await driver.snapshot()).html)?.[1] ?? '';
+    const heard: string[] = [];
     return {
       page,
-      type: (text: string) => driver.act(ref, { text, how: 'replace' }),
+      heard,
+      type: (text: string) =>
+        driver.act(ref, { text, how: 'replace', noted: (said) => void heard.push(said) }),
       held: async () => {
         const at = await page.locator('#day').inputValue();
         await page.waitForTimeout(400);
@@ -111,6 +114,7 @@ test('what a page writes into a field while its value is typed is not taken for 
       await slow.type(day);
       assert.equal(await slow.held(), day, `written back after ${late} ms`);
     }
+    assert.deepEqual(slow.heard, [], 'one that a step empties is not emptied by the page');
   }
 
   // A last part that ends in 0: typed alone into a part the page has just written, the 0 empties it,
@@ -175,6 +179,7 @@ test('what a page writes into a field while its value is typed is not taken for 
     await list.type('2027-03-14');
     assert.equal(await list.held(), '');
     assert.deepEqual(await list.page.evaluate('taken'), ['2027-03-14'], js);
+    assert.deepEqual(list.heard, ['the page emptied the field once it held "2027-03-14"'], js);
   }
 
   // One that goes on, or takes the field away, once it has the value.
@@ -182,6 +187,7 @@ test('what a page writes into a field while its value is typed is not taken for 
     const gone = await on(`day.oninput = () => { if (day.value > '2000') ${js}; };`, '');
     await gone.type('2027-03-14');
     assert.equal(await gone.page.locator('#day').count(), 0, js);
+    assert.deepEqual(gone.heard, [], js);
   }
 });
 

@@ -186,7 +186,8 @@ export async function giveGesture(
     // A date the page draws in parts takes its keys part by part, however it is given.
     if ((await at.getAttribute('role', { timeout })) === 'group') {
       const outer = await node?.();
-      if (outer) return typeInParts(page, at, undefined, g.text, outer, (d) => type(d, g.signal), timeout);
+      const digits = (d: string) => type(d, g.signal);
+      if (outer) return typeInParts(page, at, undefined, g.text, outer, digits, timeout, g.noted);
     }
     if (g.how === 'set') {
       // What Playwright does for a field that takes text, in steps: the text goes in untold. A field
@@ -201,7 +202,8 @@ export async function giveGesture(
       const outer = await node?.();
       // A browser with no DevTools does not tell the parts it draws.
       if (!outer) return at.fill(g.text, { timeout });
-      return typeInParts(page, at, kind, g.text, outer, (digits) => type(digits, g.signal), timeout);
+      const digits = (d: string) => type(d, g.signal);
+      return typeInParts(page, at, kind, g.text, outer, digits, timeout, g.noted);
     }
     await at.click(mouse);
     if (g.how === 'replace') {

@@ -706,7 +706,7 @@ async function actOn(
       );
     if (!probe || TICKS.has(i.action)) throw new PbError('E_INPUT', `${i.action} needs an element`);
     m.gate?.(s, 'agent');
-    await give(m, s, 'page', probe, undefined, ctx.signal);
+    await give(m, s, 'page', probe, undefined, { signal: ctx.signal });
     return told({ target: 'page', action: i.action, ...(fields.at ? { at: fields.at } : {}) });
   }
   m.gate?.(s, 'agent');
@@ -734,8 +734,25 @@ async function actOnElement(
     notePage(doings, r.snap);
     noteActed(doings, r.node.ref, r.snap);
   }
-  await giveGesture(m, s, r, i.action, fields, { older: r.snap === before, signal: ctx.signal });
-  return { ref: r.node.ref, action: i.action, ...(r.did ? { revealed: r.did } : {}), url: s.page?.url() };
+  const noted: string[] = [];
+  await giveGesture(m, s, r, i.action, fields, {
+    older: r.snap === before,
+    signal: ctx.signal,
+    noted: (said) => noted.push(said),
+  });
+  return {
+    ref: r.node.ref,
+    action: i.action,
+    ...(r.did ? { revealed: r.did } : {}),
+    ...(noted.length ? { noted } : {}),
+    url: s.page?.url(),
+  };
+}
+
+/** What a call hears while it gives an input: that its caller went away, and what the page did with a text. */
+interface Heard {
+  signal?: AbortSignal;
+  noted?: (said: string) => void;
 }
 
 /** Give a gesture to an element, or to what has the focus: a text as a step gives it, so a password's is a secret. */
@@ -745,13 +762,13 @@ async function give(
   ref: string,
   gesture: Gesture,
   to: SNode | undefined,
-  signal?: AbortSignal,
+  { signal, noted }: Heard = {},
 ): Promise<void> {
   const act = (g: Gesture) => m.input(s, () => s.driver.act(ref, g), signal);
   wentTo(s.page ?? s, to);
   if (!('text' in gesture)) return act(gesture);
   const where = s.page ? { page: s.page } : { app: { key: s, read: () => m.snap(s) } };
-  await giveText(gesture.text, { ...where, to }, (untold) => act({ ...gesture, untold }));
+  await giveText(gesture.text, { ...where, to }, (untold) => act({ ...gesture, untold, noted }));
 }
 
 /** Whether a box is ticked, as its snapshot says; nothing for one ticked in part. What is no box is refused. */
@@ -777,7 +794,7 @@ export async function giveGesture(
   at: { snap: Snapshot; node: SNode },
   name: ActName,
   fields: ActFields,
-  o: { older: boolean; signal?: AbortSignal },
+  o: { older: boolean } & Heard,
 ): Promise<void> {
   let to = at;
   const again = async () => {
@@ -790,7 +807,7 @@ export async function giveGesture(
     if (!gesture) return;
     const act = () => {
       const at = 'pointer' in gesture ? pressOn(to.snap, to.node) : to.node;
-      return give(m, s, at.ref, aimed(gesture, at.spot), to.node, o.signal);
+      return give(m, s, at.ref, aimed(gesture, at.spot), to.node, o);
     };
     try {
       await act();

@@ -9,6 +9,7 @@ import type { NamedElement } from '../data/index.ts';
 import { aimed, type MousePath } from '../driver/index.ts';
 import { readsMember, saidRead } from '../lexicon/index.ts';
 import { giveGesture, goInHistory } from '../driver-browser/index.ts';
+import { recordEvent } from '../records/index.ts';
 import { mayRun, PbError } from '../registry/index.ts';
 import { reachOf } from '../settings/index.ts';
 import { closedInside, pageFrame } from './capture.ts';
@@ -89,6 +90,9 @@ interface PageSide {
   once?: boolean;
 }
 
+/** What the page did with an input, as a line of the step's log. */
+const logs = (msg: string): void => void recordEvent({ type: 'log', level: 'info', msg });
+
 /** The page's surface. */
 export function pageSurface(page: Page, side: PageSide): Surface<Locator> {
   const { mode, timeout } = side;
@@ -122,7 +126,7 @@ export function pageSurface(page: Page, side: PageSide): Surface<Locator> {
       const secret = await giveText(
         g.text,
         { page, to: to && g.text ? (await nodeNow(to))?.node : undefined },
-        (untold) => giveGesture(page, at, { ...g, untold }, timeout, node),
+        (untold) => giveGesture(page, at, { ...g, untold, noted: logs }, timeout, node),
       );
       // Nothing else sees what a field in a closed shadow root makes of a secret.
       if (secret && closedInside(page)) maskedFile((await pageFrame(page)).snap.file);

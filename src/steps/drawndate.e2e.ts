@@ -110,7 +110,8 @@ for (const how of ['page', 'session'] as const)
     const run = (line: string, mode: 'human' | 'full' = 'human') =>
       how === 'page'
         ? runSentence(page, line, { timeout: 1500, mode })
-        : runOnDriver(host, line, { timeout: 1500, mode });
+        : runOnDriver(host, line, { timeout: 1500, mode, noted: (said) => void noted.push(said) });
+    const noted: string[] = [];
     const told = async (label: string) =>
       (JSON.parse((await page.locator('#said').textContent()) || '{}') as Record<string, string>)[label];
     for (const [line, label, held] of [
@@ -146,6 +147,8 @@ for (const how of ['page', 'session'] as const)
       await run(`enter "2027-03-14" into the "List ${takes}" Date Box`);
       assert.equal(await told(`List ${takes}`), '- - -');
       assert.deepEqual(await page.evaluate('taken.splice(0)'), ['3 14 2027'], `emptied after ${takes} ms`);
+      const emptied = 'the page emptied the field once it held "2027-03-14"';
+      if (how === 'session') assert.deepEqual(noted.splice(0), [emptied], `emptied after ${takes} ms`);
     }
     await run('ensure the "Start" Date Box is "2028-10-20"');
     await run('ensure the "Alarm" Textbox is "21:30"');

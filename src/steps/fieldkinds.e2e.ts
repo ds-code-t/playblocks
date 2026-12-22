@@ -1,9 +1,11 @@
 // Fields that hold a value and no text, worked by the steps: a date and a time by their parts, a
 // slider by its keys, however far a key moves it and whichever way. On a page and on a live session alike.
 import assert from 'node:assert/strict';
+import { join } from 'node:path';
 import { test } from 'node:test';
 import { chromium } from '@playwright/test';
-import { detectBrowsers } from '../config/index.ts';
+import { filesLeft, freshProject } from '../../scripts/testkit.ts';
+import { detectBrowsers, runTests } from '../config/index.ts';
 import { BrowserDriver } from '../driver-browser/index.ts';
 import { driverHost, runOnDriver } from './ondriver.ts';
 import { runSentence } from './run.ts';
@@ -89,3 +91,28 @@ for (const how of ['page', 'session'] as const)
     await assert.rejects(run('set the "Stuck" Slider to "5"'), /stays at 3: its keys do not move it/);
     await assert.rejects(run('set the "Off" Slider to "60"'), /it is disabled now/);
   });
+
+test("a step's log says that the page emptied a date once it was whole, as a list of dates does", async (t) => {
+  const dir = freshProject(t, {
+    'playwright.config.ts':
+      "import { defineConfig } from 'playblocks';\nexport default defineConfig({ workers: 1 });\n",
+    'days.spec.ts': `import { pb, test } from 'playblocks';
+test('days', async ({ page }) => {
+  await page.setContent('<label>Day <input id="day" type="date"></label><ul id="days"></ul><script>day.oninput = () => { if (day.value > "2000") { days.innerHTML += "<li>" + day.value + "</li>"; day.value = ""; } };</script>');
+  await pb('enter "2027-03-14" into the "Day" Date Box');
+  await pb('ensure the "2027-03-14" Text is visible');
+});
+`,
+  });
+  await runTests(dir, {});
+  const lines = filesLeft(join(dir, 'playblocks-results'))
+    .filter(([name]) => name.endsWith('log.jsonl'))
+    .flatMap(([, text]) => text.trim().split('\n'))
+    .map((l) => JSON.parse(l) as { msg?: string; level?: string; step?: string });
+  const said = lines.filter((l) => /emptied the field/.test(l.msg ?? ''));
+  assert.deepEqual(
+    said.map((l) => l.msg),
+    ['the page emptied the field once it held "2027-03-14"'],
+    JSON.stringify(lines, null, 1),
+  );
+});
