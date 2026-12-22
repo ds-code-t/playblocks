@@ -3,6 +3,7 @@
 // template id for its message and folded repeats. Pure functions: the reporter writes the files.
 import type { RequestLink } from './links.ts';
 import { createHash } from 'node:crypto';
+import type { Cost } from '../own/index.ts';
 
 /** One log entry (one line of log.jsonl). Defaults are left out. */
 export interface Entry {
@@ -179,6 +180,15 @@ function fold(entries: Entry[]): Entry[] {
   return out;
 }
 
+/** A phrase's own cost as its event holds it: with its number in the test. */
+type PhraseCost = Cost & { n: number };
+/** The event at a test's end: PlayBlocks' own cost outside the phrases, what came late, the lowest heap (bytes). */
+interface TestCost {
+  test?: Cost;
+  late?: PhraseCost[];
+  heap?: number;
+}
+
 interface BuildInput {
   title: string;
   status: string;
@@ -203,6 +213,13 @@ export function buildEntries(b: BuildInput, tpl: Templates): { entries: Entry[];
   const t0 = b.startedAt;
   const entries: Entry[] = [];
   const deep: Entry[] = [];
+  // PlayBlocks' own cost: the test's, outside its phrases, and what a phrase caused after its own
+  // entry was written.
+  const { test: ownOfTest, heap, late = [] } = (b.events.find((e) => e.type === 'own') ?? {}) as TestCost;
+  const ownOf = (own: PhraseCost): Cost => {
+    const { n, ...cost } = late.find((l) => l.n === own.n) ?? own;
+    return cost;
+  };
   const test: Entry = {
     id: ++id,
     t: 0,
@@ -210,6 +227,7 @@ export function buildEntries(b: BuildInput, tpl: Templates): { entries: Entry[];
     msg: clip(b.title),
     ms: b.ms,
     ...(b.status !== 'passed' ? { ok: false as const } : {}),
+    ...(ownOfTest ? { d: { own: ownOfTest, ...(heap ? { heap } : {}) } } : {}),
   };
   entries.push(test);
   // Steps: nested by their title path (a > b > c); the index counts top-level and nested alike.
@@ -265,7 +283,8 @@ export function buildEntries(b: BuildInput, tpl: Templates): { entries: Entry[];
       type === 'secrets' ||
       type === 'network' ||
       type === 'signals-settings' ||
-      type === 'style'
+      type === 'style' ||
+      type === 'own'
     )
       continue;
     let e: Omit<Entry, 'id'> | undefined;
@@ -277,12 +296,14 @@ export function buildEntries(b: BuildInput, tpl: Templates): { entries: Entry[];
           msg: clip(String(ev.phrase ?? '')),
           ...(typeof ev.ms === 'number' ? { ms: ev.ms } : {}),
           ...(ev.status === 'failed' ? { ok: false as const } : {}),
-          // The level the phrase ran at and the level it needed (intrusiveness.steps).
-          ...(ev.level || ev.counters
+          // The level the phrase ran at and the level it needed (intrusiveness.steps), and what
+          // PlayBlocks' own work in it came to.
+          ...(ev.level || ev.counters || ev.own
             ? {
                 d: {
                   ...(ev.level ? { level: ev.level, needs: ev.needs } : {}),
                   ...(ev.counters ? { counters: ev.counters } : {}),
+                  ...(ev.own ? { own: ownOf(ev.own as PhraseCost) } : {}),
                 },
               }
             : {}),
@@ -328,9 +349,10 @@ export function buildEntries(b: BuildInput, tpl: Templates): { entries: Entry[];
           k: 'shot',
           msg: clip(String(ev.name ?? 'screenshot')),
           ref: [`img:${String(ev.img)}`],
-          ...(ev.same || ev.file || ev.masked
+          ...(ev.same || ev.file || ev.masked || ev.bytes
             ? {
                 d: {
+                  ...(ev.bytes ? { bytes: ev.bytes } : {}),
                   ...(ev.same ? { same: true } : {}),
                   ...(ev.masked ? { masked: true } : {}),
                   // Score only: the picture is scored, then dropped, never kept.
@@ -351,6 +373,7 @@ export function buildEntries(b: BuildInput, tpl: Templates): { entries: Entry[];
             ...(ev.sentence ? { sentence: String(ev.sentence) } : {}),
             ...(ev.target ? { target: String(ev.target) } : {}),
             ...(ev.url ? { url: String(ev.url) } : {}),
+            ...(ev.bytes ? { bytes: ev.bytes } : {}),
           },
         };
         break;

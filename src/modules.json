@@ -23,6 +23,14 @@
       "copies": ["[i - 1] === b[j - 1]"]
     }
   },
+  "own": {
+    "side": "library",
+    "deps": [],
+    "shared": {
+      "about": "What PlayBlocks itself costs a test: its own work is timed where it is done (`own`, by part: `OWN_PARTS`) and goes on the phrase that caused it (`counted`) or on the test, with the DevTools calls it made. Every DevTools session is opened here (`openSession`), so every call is counted.",
+      "copies": ["newCDPSession("]
+    }
+  },
   "win-helper": {
     "side": "library",
     "deps": ["registry"],
@@ -79,7 +87,7 @@
   },
   "records": {
     "side": "library",
-    "deps": ["registry", "data", "template", "select", "paths", "snapshot"],
+    "deps": ["registry", "data", "template", "select", "paths", "snapshot", "own"],
     "shared": {
       "about": "A run record: how it is written and read, and its short name, `r` and four characters (`runPointer`). They come from the end of Playwright's test id: its start is the file's, the same for every test in it.",
       "copies": ["test.id.slice(0,", "test_id.slice(0,", "testId.slice(0,", "test?.id ?? '').slice(0,"]
@@ -107,7 +115,7 @@
   },
   "driver-browser": {
     "side": "library",
-    "deps": ["registry", "driver", "snapshot", "select"],
+    "deps": ["registry", "driver", "snapshot", "select", "own"],
     "shared": {
       "about": "Every picture of a browser page. A stored picture of the window (`shot`) is DevTools' capture from outside, with no clip, so the page cannot notice it; a part is cut from it, what must not show is painted over it (`boxesShowing` finds where a text shows, from outside) and it is resized on this computer, never in the page. The live picture (`livePicture`) is DevTools' screencast, sent when the screen changes. Only a picture beyond the window (`fullPage`) is taken by Playwright, the caret left as it is. Every read or input through DevTools goes through the page's kept session (`outside`, `kept`), which is never closed: closing a session on a page takes its virtual passkey devices with it. Every gesture given to a page, by ref or by locator, is given by `giveGesture`. The browser driver, a frame's drawing read from outside, and opening the Drawable copy and its views live here too.",
       "copies": ["page.screenshot(", "Page.captureScreenshot", "Page.startScreencast"]
@@ -128,6 +136,7 @@
       "settings",
       "select",
       "watch",
+      "own",
       "records",
       "search-core"
     ]
@@ -212,7 +221,8 @@
       "backbone",
       "paths",
       "settings",
-      "spec-steps"
+      "spec-steps",
+      "own"
     ]
   },
   "search-core": {
@@ -229,7 +239,7 @@
   },
   "watch": {
     "side": "library",
-    "deps": ["driver", "snapshot"],
+    "deps": ["driver", "snapshot", "own"],
     "shared": {
       "about": "Whether, where and how a page changed: the one change feed of a page (`feedOf`), which reads Chrome's counters from outside and keeps the one observer a page may carry. Every script of PlayBlocks' own that runs unseen in a tab is put there by `IsolatedWorld`. The watch stream of a page lives here too.",
       "copies": ["Page.createIsolatedWorld", "Runtime.addBinding"]

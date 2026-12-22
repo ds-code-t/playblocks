@@ -6,6 +6,7 @@ import { appendFileSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { test as base, type TestInfo } from '@playwright/test';
 import { currentScope, onDefinitionUse, onSave, onSkip, onStepMeta } from '../data/index.ts';
+import { own } from '../own/index.ts';
 import { PbError } from '../registry/index.ts';
 import {
   MASK,
@@ -80,6 +81,11 @@ export function currentStepPath(): string {
 export function recordEvent(event: PbEvent, when?: { at: number; step: string }): boolean {
   const ti = info();
   if (!ti) return false;
+  own('write', () => append(ti, event, when));
+  return true;
+}
+
+function append(ti: TestInfo, event: PbEvent, when?: { at: number; step: string }): void {
   const file = eventsFile(ti.project.outputDir, ti.testId, ti.retry);
   mkdirSync(join(file, '..'), { recursive: true });
   // What a page does by itself while a secret is typed (its address moves) may tell how it begins.
@@ -106,7 +112,6 @@ export function recordEvent(event: PbEvent, when?: { at: number; step: string })
       },
       live,
     );
-  return true;
 }
 
 /** Values kept in records are cut at 2,000 characters, with their full size noted. */

@@ -2,6 +2,7 @@
 // across calls. Playwright drops events for a flattened child session it did not create, so a
 // subscription listens on this session.
 import type { CDPSession } from '@playwright/test';
+import { openSession } from '../own/index.ts';
 import { PbError } from '../registry/index.ts';
 import type { WatchInput } from '../watch/index.ts';
 import { cdpFailure, protocolCandidates, protocolIndex } from './protocol.ts';
@@ -10,7 +11,7 @@ import type { Session } from './sessions.ts';
 export async function sessionCdp(s: Session): Promise<CDPSession> {
   if (!s.page || !s.context) throw new PbError('E_UNSUPPORTED', 'cdp works on browser sessions');
   if (s.cdp) return s.cdp;
-  const client = await s.context.newCDPSession(s.page);
+  const client = await openSession(s.page);
   s.cdp = client;
   s.cdpOpens = (s.cdpOpens ?? 0) + 1;
   client.on('close', () => {

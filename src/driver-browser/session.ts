@@ -4,6 +4,7 @@
 // runs in the tab, and it holds no emulation of its own, so what it reads is the page as the screen
 // shows it.
 import type { CDPSession, Frame, Page } from '@playwright/test';
+import { openSession } from '../own/index.ts';
 import { PbError } from '../registry/index.ts';
 
 const sessions = new WeakMap<Page | Frame, Map<string, Promise<CDPSession | undefined>>>();
@@ -24,8 +25,7 @@ export function outside(
   if (!lanes) sessions.set(target, (lanes = new Map()));
   let s = lanes.get(lane);
   if (!s) {
-    const context = 'context' in target ? target.context() : target.page().context();
-    s = context.newCDPSession(target).catch(() => undefined);
+    s = openSession(target).catch(() => undefined);
     lanes.set(lane, s);
   }
   return s;

@@ -14,7 +14,7 @@ Never by hand: `is not a known`.
 
 Every picture of a browser page. A stored picture of the window (`shot`) is DevTools' capture from outside, with no clip, so the page cannot notice it; a part is cut from it, what must not show is painted over it (`boxesShowing` finds where a text shows, from outside) and it is resized on this computer, never in the page. The live picture (`livePicture`) is DevTools' screencast, sent when the screen changes. Only a picture beyond the window (`fullPage`) is taken by Playwright, the caret left as it is. Every read or input through DevTools goes through the page's kept session (`outside`, `kept`), which is never closed: closing a session on a page takes its virtual passkey devices with it. Every gesture given to a page, by ref or by locator, is given by `giveGesture`. The browser driver, a frame's drawing read from outside, and opening the Drawable copy and its views live here too.
 
-Public names: `boxesShowing`, `BrowserDriver`, `DrawnParts`, `engineIn`, `frameDrawing`, `giveGesture`, `kept`, `livePicture`, `openCopy`, `otherSizes`, `outside`, `pageVariants`, `paintedOver`, `PictureBell`, `PictureBox`, `screenPictures`, `setPictureCover`, `shot`, `sizesLine`, `smallPicture`, `SmallPicture`, `smallPictures`, `tryVariants`, `windowOf`, `worldEngine`, `WorldEngine`.
+Public names: `backendOf`, `backendOfFound`, `boxesShowing`, `BrowserDriver`, `DrawnParts`, `engineIn`, `frameDrawing`, `giveGesture`, `inMiddleOf`, `kept`, `livePicture`, `openCopy`, `otherSizes`, `outside`, `pageVariants`, `paintedOver`, `PictureBell`, `PictureBox`, `screenPictures`, `setPictureCover`, `shot`, `sizesLine`, `smallPicture`, `SmallPicture`, `smallPictures`, `tryVariants`, `windowOf`, `worldEngine`, `WorldEngine`.
 
 Never by hand: `page.screenshot(`, `Page.captureScreenshot`, `Page.startScreencast`.
 
@@ -25,6 +25,13 @@ Every value read as a kind of value, and every two compared: a number, a date, a
 Public names: `Adapter`, `adverbDef`, `BLANKS`, `Check`, `checkQuantifiedSlots`, `Claim`, `compare`, `comparesValues`, `convert`, `coreOverrides`, `CountWord`, `DataNode`, `dataText`, `dateOf`, `DEFAULT_MODIFIER`, `defineDataSplit`, `defineDefinition`, `defineMeaning`, `defineValueType`, `definitionOf`, `DURATION_UNITS`, `durationMs`, `durationWords`, `Evaluator`, `everyNth`, `FAILURE_WAYS`, `Filter`, `formByRule`, `foundNothing`, `holdsKind`, `IfItFails`, `isNotComparable`, `isOf`, `lookIn`, `LoopHead`, `membersOf`, `modifierNames`, `namePattern`, `Operand`, `ORDER_WORDS`, `PartFilter`, `partOf`, `pickPosition`, `plainOf`, `pluralOf`, `Position`, `profilesInForce`, `readValue`, `removeValueType`, `resetDefinition`, `resetDefinitions`, `resetDefinitionsFrom`, `resetValueTypes`, `RuleForm`, `shippedMeanings`, `shippedValueTypes`, `TEXT_WORDS`, `textMatches`, `Thing`, `unitFamily`, `useBlanks`, `useHandingOn`, `useLocale`, `useProfilesInForce`, `useStructures`, `Value`, `VALUE_CODE_PARTS`, `VALUE_PARTS`, `ValueList`, `valuesIn`, `valueTypeDef`, `ValueTypeDef`, `valueTypeNames`, `valueTypeProfiles`, `valueTypeTags`, `withData`, `withProfiles`, `writtenAs`, `wrongExamples`, `zipExists`, `zipState`.
 
 Never by hand: `mins?|minutes?`, `m: 60_000`, `new Date(String(`, `v.trim() !== '' && !Number.isNaN(Number(v))`.
+## `own` (`src/own/index.ts`)
+
+What PlayBlocks itself costs a test: its own work is timed where it is done (`own`, by part: `OWN_PARTS`) and goes on the phrase that caused it (`counted`) or on the test, with the DevTools calls it made. Every DevTools session is opened here (`openSession`), so every call is counted.
+
+Public names: `Account`, `beginTest`, `Cost`, `counted`, `lateCosts`, `lowestHeap`, `openSession`, `own`, `testCost`.
+
+Never by hand: `newCDPSession(`.
 
 ## `paths` (`src/paths/index.ts`)
 

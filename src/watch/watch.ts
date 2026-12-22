@@ -9,6 +9,7 @@ import { createHash } from 'node:crypto';
 import { appendFileSync, existsSync, mkdirSync, renameSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import type { Page, Request } from '@playwright/test';
+import { openSession } from '../own/index.ts';
 import { feedOf } from './feed.ts';
 import { masked, words } from './masker.ts';
 import { mappedFrame } from './sourcemap.ts';
@@ -710,7 +711,7 @@ export class Watch {
     }
     // Chromium's own log: violations, interventions, deprecations.
     try {
-      const cdp = await page.context().newCDPSession(page);
+      const cdp = await openSession(page);
       const onLog = (e: { entry: { source: string; level: string; text: string; url?: string } }) => {
         if (
           e.entry.source === 'javascript' ||

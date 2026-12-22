@@ -4,6 +4,7 @@
 // stored (cookies, storage, IndexedDB, caches, service workers).
 import type { Page } from '@playwright/test';
 import { defineOp, type OpContext, PbError } from '../registry/index.ts';
+import { openSession } from '../own/index.ts';
 import { outline, type Snapshot } from '../snapshot/index.ts';
 import {
   diffDigest,
@@ -222,7 +223,7 @@ export const stateClear = defineOp({
     const origin = new URL(s.page.url()).origin;
     await s.context.clearCookies();
     if (origin && origin !== 'null') {
-      const client = await s.context.newCDPSession(s.page);
+      const client = await openSession(s.page);
       try {
         await client.send('Storage.clearDataForOrigin', { origin, storageTypes: 'all' });
       } finally {

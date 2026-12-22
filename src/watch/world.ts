@@ -5,8 +5,9 @@
 //
 // Messages go up through a binding only that world has (Runtime.addBinding with the world's name)
 // and come down by evaluating in the world's context. A frame from another site has a target of
-// its own; it gets a DevTools session of its own (Playwright's newCDPSession on the frame).
+// its own; it gets a DevTools session of its own (`openSession` on the frame).
 import type { CDPSession, Frame, Page } from '@playwright/test';
+import { openSession } from '../own/index.ts';
 
 /** One frame's world: its session, its context and its frame. */
 export interface WorldAt {
@@ -57,7 +58,7 @@ export class IsolatedWorld {
    */
   async start(source: string): Promise<void> {
     this.#source = source;
-    await this.#setup(await this.#page.context().newCDPSession(this.#page));
+    await this.#setup(await openSession(this.#page));
     const each = (f: Frame) => void this.#tryOwn(f).catch(() => {});
     this.#page.on('frameattached', each);
     this.#page.on('framenavigated', each);
@@ -76,7 +77,7 @@ export class IsolatedWorld {
     if (f === this.#page.mainFrame() || this.#tried.has(f) || f.isDetached()) return;
     let cdp: CDPSession;
     try {
-      cdp = await this.#page.context().newCDPSession(f);
+      cdp = await openSession(f);
     } catch {
       // In the page's own process: the page's session covers it. It may move to a process of its
       // own when it navigates, so it is tried again then.
