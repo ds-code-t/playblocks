@@ -1,8 +1,8 @@
 // Whether a word of a line means anything where it stands: the one answer, asked by the reader of
 // every word a line holds (`Engine.meansNothing`), so a line is never read as if a word of it were
-// not there. A shipped word means what PlayBlocks says of it. A word a project adds in its
-// grammar.json is only a place in the line until something gives it a meaning, and each kind of word
-// gets it its own way:
+// not there. A shipped word means what PlayBlocks says of it. A word a project defines is only a
+// place in the line until something gives it a meaning, its own definition first of all (its
+// `meaning`), and each kind of word gets it its own way:
 //
 //   an adverb that compares   a comparison modifier of its name
 //   an adverb of an action    its tag: `path` (how the mouse gets there) or `timing` (looks once)
@@ -20,14 +20,15 @@
 //                             nothing yet: only what PlayBlocks ships does anything there
 //
 // A condition word is the branch or the loop its template says, and an actor with a name is that user.
-// A verb gets its meaning from its binder and a mode word from what it says of a failure: a line
-// that holds one with none is refused as it is bound (bind.ts).
+// A project's verb says the steps it runs, or its definition does not load; a mode word gets its
+// meaning from what it says of a failure: a line that holds one with none is refused as it is bound
+// (bind.ts).
 //
-// Meanings given in the project's code (`blocks/`) are in force only where that code has run: in a
-// test. A tool that reads a line without running the project's code (parse, check, the Workbench)
-// cannot tell what the code gives, so a word the code names is taken to mean something there. The
-// same holds for a state where the project's own types have not been read. What passes here and has
-// no meaning after all stops the step when it runs (seen.ts, lexrun.ts).
+// A type made in the project's code (`blocks/`) is there only where that code has run: in a test. A
+// tool that reads a line without running the project's code (parse, check, the Workbench) cannot tell
+// how that type shows a state, so a state the code names is taken to mean something there. The same
+// holds where the project's own types have not been read. What passes here and has no meaning after
+// all stops the step when it runs (seen.ts, lexrun.ts).
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { type Asked, DEFINITIONS, type Definitions, type SaidOf, type Unmeant } from '../backbone/index.ts';
@@ -49,6 +50,7 @@ import {
   valueTypeDef,
 } from '../lexicon/index.ts';
 import { blocksDir, blocksRan } from './blocks.ts';
+import { profileDir, profileFolders } from './profilefiles.ts';
 
 type Why = Pick<Unmeant, 'message' | 'cause'>;
 
@@ -104,10 +106,14 @@ export function meansNothing(q: Asked, { defs, cwd, types }: Known): Why | undef
     return undefined;
   }
   if (shippedWords.has(`${kind}:${key}`)) return undefined;
-  if (!types && (kind === 'type' || kind === 'valuetype')) return undefined;
-  const why = saysNothing(q, defs);
-  return why && !namedInCode(key, cwd) ? why : undefined;
+  // The project's code (blocks/) may make a type or a kind of value; what it makes is known where it ran.
+  if ((kind === 'type' || kind === 'valuetype') && (!types || namedInCode(key, cwd))) return undefined;
+  return saysNothing(q, defs);
 }
+
+/** How a word's own definition says what it means. */
+const defining = (kind: string, key: string, meaning: string): string =>
+  `define('${kind}', '${key}', { meaning: { ${meaning} } })`;
 
 const nothing = (key: string, cause: string, of = ''): Why => ({
   message: `\`${key}\` has no meaning ${of}in this profile`,
@@ -140,8 +146,8 @@ function stateSaysNothing(key: string, said: SaidOf): Why | undefined {
   return nothing(
     key,
     tell.length
-      ? `only ${tell.join(' and ')} ${tell.length > 1 ? 'say' : 'says'} how it shows (the \`states\` part of a type, or "state:${key}": { "shows": "<selector>" } in a grammar.json for every type)`
-      : `the grammar in force adds the state \`${key}\` and nothing says how it shows ("state:${key}": { "shows": "<selector>" } under meanings in a grammar.json, or the \`states\` part of a type)`,
+      ? `only ${tell.join(' and ')} ${tell.length > 1 ? 'say' : 'says'} how it shows (the \`states\` part of a type, or the state's own definition for every type: ${defining('state', key, "shows: '<selector>'")})`
+      : `the grammar in force adds the state \`${key}\` and nothing says how it shows (${defining('state', key, "shows: '<selector>'")}, or the \`states\` part of a type)`,
     any ? '' : `for ${an(type)} `,
   );
 }
@@ -162,7 +168,7 @@ function saysNothing(q: Asked, defs: Definitions): Why | undefined {
           : nothing(key, `${adds('adverb')} to an action (its tag does: path or timing)`);
       return nothing(
         key,
-        `${adds('adverb')} ("modifier:${key}": { "like": "loosely" } under meanings in a grammar.json, or defineDefinition('modifier', '${key}', …) in the project's blocks/)`,
+        `${adds('adverb')} (${defining('adverb', key, "like: 'loosely'")}, or with \`compare\`, code)`,
       );
     }
     case 'claimverb':
@@ -184,15 +190,12 @@ function saysNothing(q: Asked, defs: Definitions): Why | undefined {
       if (comparesHere(key, type)) return undefined;
       return nothing(
         key,
-        `${tagsIn(defs, kind, key).includes('reserved') ? `\`${key}\` is reserved: a profile gives it a meaning` : adds('comparing word')} (defineDefinition('coupling', '${key}', …) in the project's blocks/)`,
+        `${tagsIn(defs, kind, key).includes('reserved') ? `\`${key}\` is reserved: a profile gives it a meaning` : adds('comparing word')} (${defining('comparing word', key, 'compare: (have, want) => …')})`,
       );
     }
     case 'quantifier':
       if (defined('quantifier', key, type)) return undefined;
-      return nothing(
-        key,
-        `${adds('how-many word')} ("quantifier:${key}": { "atLeast": 2 } under meanings in a grammar.json)`,
-      );
+      return nothing(key, `${adds('how-many word')} (${defining('how-many word', key, 'atLeast: 2')})`);
     case 'article':
       return nothing(
         key,
@@ -240,31 +243,21 @@ function saysNothing(q: Asked, defs: Definitions): Why | undefined {
   }
 }
 
-/** The calls of the library that give words and types their meanings in code. */
-const DEFINERS = /\b(defineDefinition|registerCategory|defineValueType)\s*\(/;
+/** The calls of the library that make a type or a kind of value in code. */
+const MAKES = /\b(registerCategory|defineValueType)\s*\(/;
 
 /** The blocks folders of a project: its own, and each profile's. */
-function blocksFolders(cwd: string): string[] {
-  const out = [blocksDir(cwd)];
-  const walk = (dir: string, depth: number): void => {
-    if (depth > 6 || !existsSync(dir)) return;
-    for (const n of readdirSync(dir)) {
-      const p = join(dir, n);
-      if (n.startsWith('.') || !statSync(p).isDirectory()) continue;
-      if (n === 'blocks') out.push(p);
-      else walk(p, depth + 1);
-    }
-  };
-  walk(join(cwd, 'profiles'), 0);
-  return out;
-}
+const blocksFolders = (cwd: string): string[] => [
+  blocksDir(cwd),
+  ...profileFolders(cwd).map((n) => join(profileDir(cwd, n)!, 'blocks')),
+];
 
 const texts = new Map<string, { mtime: number; text: string }>();
 
 /**
- * Whether code of the project that has not run in this process gives meanings and names a word
- * (`defineDefinition('modifier', 'accent-blindly', …)` in blocks/): what it says of the word is
- * then not known here.
+ * Whether code of the project that has not run in this process makes types and names a word
+ * (`registerCategory('Ticket', { states: { archived: … } })` in blocks/): whether its type tells the
+ * word is then not known here.
  */
 function namedInCode(word: string, cwd: string): boolean {
   const named = (dir: string): boolean => {
@@ -279,7 +272,7 @@ function namedInCode(word: string, cwd: string): boolean {
       if (had?.mtime !== st.mtimeMs)
         texts.set(p, (had = { mtime: st.mtimeMs, text: readFileSync(p, 'utf8') }));
       const written = [`'${word}'`, `"${word}"`, `\`${word}\``, `${word}:`];
-      return DEFINERS.test(had.text) && written.some((w) => had.text.includes(w));
+      return MAKES.test(had.text) && written.some((w) => had.text.includes(w));
     });
   };
   return blocksFolders(cwd).some((dir) => !blocksRan(dir) && named(dir));

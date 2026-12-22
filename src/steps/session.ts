@@ -14,7 +14,7 @@ import { VALUE_PARTS, type ValueTypeDef } from '../lexicon/index.ts';
 import { playwrightProxy } from '../config/index.ts';
 import { currentSettings } from '../settings/index.ts';
 import { closeSync, mkdirSync, openSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
-import { join, relative, sep } from 'node:path';
+import { basename, join, relative } from 'node:path';
 import type {
   Browser,
   BrowserContext,
@@ -24,6 +24,7 @@ import type {
   TestInfo,
 } from '@playwright/test';
 import { canvasTextHere } from './canvastext.ts';
+import { chainTo, profileFiles, profileFolders } from './profilefiles.ts';
 import { PbError } from '../registry/index.ts';
 import { KIND_FOLDERS, treeValue } from '../data/index.ts';
 import { actorKey, registerActorName, unknownUser } from './grammar.ts';
@@ -561,29 +562,13 @@ let selectorsSig: string | undefined;
  */
 const fileCategories = new Set<string>();
 
-/** The value type files in profile folders, nested ones too (profiles/Pega/Claims/…). */
-function profileValueTypeFiles(root: string): string[] {
-  const out: string[] = [];
-  const walk = (dir: string, depth: number) => {
-    let names: string[];
-    try {
-      names = readdirSync(dir);
-    } catch {
-      return;
-    }
-    for (const n of names) {
-      if (n.startsWith('.') || n === 'node_modules') continue;
-      const full = join(dir, n);
-      try {
-        if (statSync(full).isDirectory()) {
-          if (depth < 6) walk(full, depth + 1);
-        } else if (n === 'valuetypes.selectors.yaml') out.push(full);
-      } catch {}
-    }
-  };
-  walk(join(root, 'profiles'), 0);
-  return out.sort();
-}
+/** The value type files of the profiles, each with its profile. */
+const profileValueTypeFiles = (root: string): { file: string; profile: string }[] =>
+  profileFolders(root).flatMap((profile) =>
+    profileFiles(root, profile)
+      .filter((f) => basename(f) === 'valuetypes.selectors.yaml')
+      .map((file) => ({ file, profile })),
+  );
 
 const WHAT_PART: Record<string, string> = {
   text: 'a text',
@@ -679,15 +664,14 @@ async function defineValueTypesFrom(
   file: string,
   valueTypes: unknown,
   refused: RefusedType[],
+  profile?: string,
 ): Promise<void> {
   if (valueTypes === undefined) return;
   const { defineValueType, withProfiles, wrongExamples } = await import('../lexicon/index.ts');
-  const rel = relative(root, file).split(sep);
-  const profile = rel[0] === 'profiles' && rel.length > 2 ? rel.slice(1, -1).join('/') : undefined;
   // One name, one meaning: a value type spelt like a word of another kind (a verb, a state …) in
   // the grammar in force is refused, and nothing runs until it is renamed.
   const { stepDefinitions, stepEngine } = await import('./core.ts');
-  const chain = profile && profile !== 'default' ? ['default', ...profile.split('/')] : undefined;
+  const chain = profile && profile !== 'default' ? chainTo(root, profile) : undefined;
   const engine = chain ? stepEngine(root, chain) : stepEngine(root);
   const define = (name: string, d: unknown) => {
     const clash = engine.compiled.forms.find((f) => f.text === name.toLowerCase() && f.kind !== 'valuetype');
@@ -713,7 +697,7 @@ async function defineValueTypesFrom(
             .filter(([, x]) => !x.hidden && !x.locked)
             .map(([k]) => k),
           possibleCause:
-            'this may be because the tag is spelt another way, or because no profile in force adds it (a profile adds tags in its grammar.json, under tags)',
+            'this may be because the tag is spelt another way, or because no profile in force adds it (a profile defines a tag of its own)',
         },
       );
     defineValueType(def, profile && profile !== 'default' ? { profile } : {});
@@ -758,7 +742,7 @@ export async function loadTypes(root: string): Promise<RefusedType[]> {
   // profile folders to the profile loader, which reads element types, not value types, so they are
   // read here, each scoped to its profile.
   const profileTypes = profileValueTypeFiles(root);
-  const sig = [...files.map((e) => e.file), ...profileTypes]
+  const sig = [...files.map((e) => e.file), ...profileTypes.map((f) => f.file)]
     .map((f) => `${f}:${statSync(f).mtimeMs}`)
     .join('|');
   if (selectorsFrom === root && sig === selectorsSig) return [];
@@ -771,12 +755,12 @@ export async function loadTypes(root: string): Promise<RefusedType[]> {
   // Overrides for bad trees: `overrides:` in any selectors file, laid on every snapshot.
   const { setOverrides } = await import('../snapshot/index.ts');
   const overrides: import('../snapshot/index.ts').Override[] = [];
-  for (const file of profileTypes) {
+  for (const { file, profile } of profileTypes) {
     const v = ((await import('yaml')).default.parse(readFileSync(file, 'utf8')) ?? {}) as Record<
       string,
       unknown
     >;
-    await defineValueTypesFrom(root, file, v.valueTypes, refused);
+    await defineValueTypesFrom(root, file, v.valueTypes, refused, profile);
   }
   for (const e of files) {
     const v = (entryValue(e, root) ?? {}) as Record<string, unknown>;

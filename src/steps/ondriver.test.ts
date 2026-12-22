@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { data } from '../data/index.ts';
 import type { Driver } from '../driver/index.ts';
+import { useGrammar } from './core.ts';
 import { driverHost, runOnDriver } from './ondriver.ts';
 import { registerCategory } from '../element-types/index.ts';
 import { setSettings } from '../settings/index.ts';
@@ -748,4 +749,40 @@ test('a mode word with a name says how its phrases went, on a live session too',
   const went = async (thing: string) =>
     (await runOnDriver(app, `try as "there": click the "${thing}" Button`, { timeout: 200 })).saved.there;
   assert.deepEqual([await went('Nope'), await went('OK')], ['false', 'true']);
+});
+
+test("a project's own verb runs its steps on what it acts on, and `it` is that thing on each line and after", async (t) => {
+  t.after(() => useGrammar(undefined));
+  useGrammar({
+    words: [
+      {
+        key: 'pay from',
+        kind: 'verb',
+        about: 'Pays with a card.',
+        uses: [{ template: 'action.do', accepts: { Obj: 'ActThing' } }],
+        way: 'click the "Pay" Button in it, then ensure it is visible',
+      },
+    ],
+  });
+  const acted: string[] = [];
+  const driver = {
+    kind: 'browser',
+    snapshot: async () => ({
+      v: 1,
+      kind: 'browser',
+      viewport: { width: 400, height: 300 },
+      html: `<body data-pb-box="0,0,400,300"><form aria-label="Visa" data-pb-id="visa" data-pb-box="0,0,200,100" data-pb-hit="5">
+        <button data-pb-id="b1" data-pb-box="10,10,80,30" data-pb-hit="5">Pay</button></form>
+        <form aria-label="Amex" data-pb-id="amex" data-pb-box="0,120,200,100" data-pb-hit="5">
+        <button data-pb-id="b2" data-pb-box="10,130,80,30" data-pb-hit="5">Pay</button>
+        <button data-pb-id="b3" data-pb-box="100,130,80,30" data-pb-hit="5">Change</button></form></body>`,
+    }),
+    reveal: async () => {},
+    act: async (ref: string) => void acted.push(ref),
+  } as unknown as Driver;
+  const host = driverHost(driver, process.cwd());
+  const run = (line: string) => runOnDriver(host, line, { mode: 'full', timeout: 300 });
+  await run('pay from the "Amex" Form, then click the "Change" Button in it');
+  assert.deepEqual(acted, ['b2', 'b3']);
+  await assert.rejects(run('pay from the "Visa" Button'), /no Button is called "Visa"|nothing/);
 });

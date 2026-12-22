@@ -9,7 +9,7 @@
 //
 // Desktop steps take turns, one at a time per machine: every input holds a lock that
 // all workers share, and waits while the person is using the machine (shared control).
-import { profileSections } from './profiles.ts';
+import { profileDefinitions } from './profiles.ts';
 import { networkEnv } from '../config/index.ts';
 import { currentSettings } from '../settings/index.ts';
 import { withThresholds } from './capture.ts';
@@ -28,6 +28,7 @@ import type { DriverHost } from './finder.ts';
 import { graftPlan } from './graft.ts';
 import { keptWindow } from './maskshot.ts';
 import { acquire, holdForTest, machineName, useMachineNow } from './lock.ts';
+import { BUILT_IN_PROGRAMS } from './programs.ts';
 import {
   appMachine,
   browserMachine,
@@ -76,32 +77,6 @@ function stateOf(info: TestInfo | undefined): AppState {
   }
   return s;
 }
-
-/** Programs for the apps every machine has, by the name a person uses, per platform. */
-export const BUILT_IN_PROGRAMS: Record<string, Record<string, string>> = {
-  win32: {
-    notepad: 'notepad.exe',
-    calculator: 'calc.exe',
-    paint: 'mspaint.exe',
-    wordpad: 'write.exe',
-    'command prompt': 'cmd.exe',
-    powershell: 'powershell.exe',
-    'character map': 'charmap.exe',
-  },
-  darwin: {
-    notepad: 'TextEdit',
-    textedit: 'TextEdit',
-    calculator: 'Calculator',
-    terminal: 'Terminal',
-    finder: 'Finder',
-  },
-  linux: {
-    notepad: 'gedit',
-    'text editor': 'gedit',
-    calculator: 'gnome-calculator',
-    terminal: 'gnome-terminal',
-  },
-};
 
 interface DesktopTarget {
   app?: string;
@@ -380,14 +355,12 @@ export async function openApp(
   const rc = await appMachine();
   const platform = rc ? machinePlatform(rc) : process.platform;
   // A desktop program's name is looked up in the profiles in force first.
-  const fromProfile = Object.entries(profileSections().programs).find(
-    ([k]) => k.toLowerCase() === o.name.toLowerCase(),
-  )?.[1];
-  // A name switched off in the profiles ("off") is not looked up: the name is the program.
-  const off = fromProfile === 'off';
-  const named = fromProfile === 'off' ? undefined : fromProfile?.[platform];
-  let program =
-    o.program ?? (off ? undefined : (named ?? BUILT_IN_PROGRAMS[platform]?.[o.name.toLowerCase()])) ?? o.name;
+  const own = profileDefinitions('program').find((h) => h.key.toLowerCase() === o.name.toLowerCase());
+  // A name the profiles switch off is not looked up: the name is the program.
+  const named = own
+    ? (own.parts?.[platform] as string | undefined)
+    : BUILT_IN_PROGRAMS[platform]?.[o.name.toLowerCase()];
+  let program = o.program ?? named ?? o.name;
   // A path in the project (apps/TestApp.exe) is read from the project folder.
   if (!rc && /[\\/]/.test(program) && !isAbsolute(program)) program = resolvePath(o.cwd, program);
   const app = await adopt(

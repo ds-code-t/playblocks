@@ -83,10 +83,10 @@ test('the window ops hand the page exactly what was asked (wb.layout, wb.command
   ]);
 });
 
-test('defs.tree is the registry as profile > kind > entry, each entry with its file and mark; defs.add writes to the file of its kind; defs.usage counts what an entry reaches', async () => {
+test('defs.tree is the registry as profile > kind > entry, each entry with its file and mark; defs.add writes it a file of its own; defs.usage counts what an entry reaches', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'pb-defs-'));
   try {
-    mkdirSync(join(dir, 'profiles', 'Pega'), { recursive: true });
+    await main(['profile.new', 'Pega'], { out: () => {}, cwd: dir, env: {} });
     writeFileSync(
       join(dir, 'profiles', 'Pega', 'types.selectors.yaml'),
       'categories:\n  Gadget: css=.gadget\n  Button: css=.act\n',
@@ -141,12 +141,12 @@ test('defs.tree is the registry as profile > kind > entry, each entry with its f
       ),
     );
     // A word taken out shows where it is taken out.
-    await run('profile.grammar', 'Pega', '--action', 'remove', '--key', 'near');
+    await run('defs.change', 'project/Pega/relation/near', '--action', 'off');
     assert.deepEqual(
       (await run('defs.tree', 'project/Pega/relation')).nodes.map((n) => `${n.name} ${n.mark}`),
       ['near removed'],
     );
-    // Adding writes to the file of the kind, through the operation that owns it.
+    // Adding writes a file of its own, but for the kinds that are kept elsewhere.
     const added = await run(
       'defs.add',
       'project/Pega',
@@ -157,10 +157,10 @@ test('defs.tree is the registry as profile > kind > entry, each entry with its f
       '--value',
       '{"about":"Moved to the archive.","example":"ensure the \\"Case\\" Row is archived"}',
     );
-    assert.deepEqual([added.via, added.file], ['profile.grammar', 'profiles/Pega/grammar.json']);
+    assert.deepEqual([added.via, added.file], ['its own file', 'profiles/Pega/states/archived.ts']);
     assert.deepEqual(
       (await run('defs.tree', 'project/Pega/state')).nodes.map((n) => `${n.name} ${n.mark} ${n.file}`),
-      ['archived own profiles/Pega/grammar.json'],
+      ['archived own profiles/Pega/states/archived.ts'],
     );
     const vt = await run(
       'defs.add',

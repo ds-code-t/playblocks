@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { defineDefinition, resetDefinition } from './definitions.ts';
+import { defineMeaning, resetDefinitions } from './definitions.ts';
 import { namePattern, seeText, textMatches } from './text.ts';
 
 test('each comparing adverb sees text its own way: tidied, any case, as written, letters only', () => {
@@ -22,14 +22,15 @@ test('the line-break rule: line breaks count only when the expected text has one
   assert.ok(!textMatches('a\nb', 'a b', 'literally'));
 });
 
-test('a name pattern compares by each adverb, and an adverb that is only a function names nothing', (t) => {
+test('a name pattern compares by each adverb, and an adverb whose meaning is code names nothing', (t) => {
   assert.ok(namePattern('Save now').test('Save   now'));
   assert.ok(!namePattern('Save').test('save'));
   assert.ok(namePattern('Save', 'loosely').test('SAVE'));
   assert.ok(namePattern('Save', 'alphanumerically').test('Sa-ve!'));
   assert.ok(namePattern('Sa', 'loosely', 'starts with').test('save'));
-  defineDefinition('modifier', 'accent-blindly', (h, w) => h.normalize('NFD').replace(/\p{M}/gu, '') === w);
-  t.after(() => resetDefinition('modifier', 'accent-blindly'));
+  const compare = (h: string, w: string) => h.normalize('NFD').replace(/\p{M}/gu, '') === w;
+  defineMeaning('modifier:accent-blindly', { compare }, { from: 'a test' });
+  t.after(resetDefinitions);
   assert.ok(textMatches('Café', 'Cafe', 'accent-blindly'));
   assert.throws(() => namePattern('Cafe', 'accent-blindly'), /no way of seeing text/);
 });

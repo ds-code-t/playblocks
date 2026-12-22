@@ -59,6 +59,7 @@ test('report.coverage: from the catalog map to two files, scrubbed; refused whil
     }),
   );
   mkdirSync(join(cwd, 'profiles', 'Claims'), { recursive: true });
+  writeFileSync(join(cwd, 'profiles', 'Claims', 'profile.ts'), 'export default profile({});\n');
   writeFileSync(
     join(cwd, 'profiles', 'Claims', 'types.selectors.yaml'),
     'categories:\n  Button: css=.acmeAct\n',

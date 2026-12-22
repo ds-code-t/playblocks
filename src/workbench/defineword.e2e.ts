@@ -2,12 +2,12 @@
 // offers to become a word of the grammar, in the profile the step is under or one around it; after
 // that the grammar reads the line.
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { after, before, type TestContext, test } from 'node:test';
 import { type Browser, chromium } from '@playwright/test';
-import { freshProject } from '../../scripts/testkit.ts';
+import { defineIn, freshProject } from '../../scripts/testkit.ts';
 import { loadRegistry } from '../cli/index.ts';
+import { readDefinitionFile } from '../data/index.ts';
 import { detectBrowsers } from '../config/index.ts';
 import { startWorkbench } from './index.ts';
 
@@ -31,8 +31,8 @@ test('an unknown word in a typed step is defined in place, in the project', asyn
   const dir = freshProject(t, {
     'package.json': '{ "type": "module" }\n',
     'd.spec.ts': SPEC,
-    'profiles/Pega/grammar.json': `${JSON.stringify({ words: [{ key: 'gleamed', kind: 'state', about: 'Polished.' }] })}\n`,
   });
+  defineIn(dir, 'state', 'gleamed', { about: 'Polished.' }, 'Pega');
   const wb = await startWorkbench({ cwd: dir, registry: await loadRegistry(), host: false });
   t.after(() => wb.stop());
   const page = await browser.newPage({ viewport: { width: 1400, height: 900 } });
@@ -72,9 +72,8 @@ test('an unknown word in a typed step is defined in place, in the project', asyn
   // The typed line is read again: the word is known now, so nothing is left to define.
   await page.waitForSelector('#picker-list li:has-text("Row is frobbed")');
   assert.equal(await page.locator('#picker-define button').count(), 0);
-  const words = JSON.parse(readFileSync(join(dir, 'grammar.json'), 'utf8')).words;
-  assert.ok(
-    words.some((w: { key: string; kind: string }) => w.key === 'frobbed' && w.kind === 'state'),
-    JSON.stringify(words),
-  );
+  assert.deepEqual(readDefinitionFile(join(dir, 'profiles/default/states/frobbed.ts'))?.parts, {
+    about: 'Run through the frobber.',
+    example: 'ensure the "Case" Row is frobbed',
+  });
 });

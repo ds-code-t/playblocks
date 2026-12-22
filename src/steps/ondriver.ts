@@ -90,7 +90,7 @@ interface DriverRunOptions {
 }
 
 /** How a test's phrases read, keep and say values, and what only a test reaches: the same on its page and in an app. */
-export type TestKit = Omit<DoKit, 'surface' | 'mode' | 'timeout' | 'copies' | 'past'>;
+export type TestKit = Omit<DoKit, 'surface' | 'mode' | 'timeout' | 'copies' | 'lines' | 'past'>;
 
 /** A host over a bare driver (tests, scripts): snapshots kept in memory, input given straight away. */
 export function driverHost(driver: Driver, cwd = process.cwd(), page?: Page): DriverHost {
@@ -261,6 +261,14 @@ function onDriver(
     say: (level, msg) => recordEvent({ type: 'log', level: level as 'info', msg }),
     ...opts.kit,
     surface,
+    async lines(lines, it) {
+      let last: unknown;
+      for (const l of lines) {
+        it?.();
+        last = await runPlan(readStep(l).actions, side, st);
+      }
+      return last;
+    },
     async copies(thing) {
       const nodes = await find.now(finding(thing), thing);
       return nodes.map((n) => copyOf(h.last!, n));

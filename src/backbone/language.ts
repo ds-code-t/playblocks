@@ -180,6 +180,11 @@ export interface WordDef {
   ends?: string;
   /** A verb: what its step gives back, as a shape in words and, for a record, its fields. */
   gives?: { shape: string; fields?: string[] };
+  /**
+   * A verb of a project's own: the steps it runs, `it` what it acts on. A shipped verb is done by the
+   * program, and has none.
+   */
+  way?: string;
 }
 
 /** A need that goes by what the word holds: the tag when it holds a thing, the tag when it holds a value. */

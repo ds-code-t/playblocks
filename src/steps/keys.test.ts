@@ -34,7 +34,9 @@ test('key expressions: sequences, chords, holds and nested holds', () => {
 
 // Keys by system.
 test('Control is Control everywhere; shortcuts and the key block pick the keys for the system', async () => {
-  const { resolveKeys, shortcutList, defineShortcut, currentSystem } = await import('../driver/index.ts');
+  const { resolveKeys, shortcutList, setProfileShortcuts, currentSystem } = await import(
+    '../driver/index.ts'
+  );
   const { keyGestures } = await import('./input.ts');
   const kit = { text: (v: string | undefined) => v ?? '' } as never;
   const keysToPress = (a: never) => keyGestures(a, kit).map((g) => ('keys' in g ? g.keys : ''))[0];
@@ -44,8 +46,17 @@ test('Control is Control everywhere; shortcuts and the key block pick the keys f
   assert.equal(resolveKeys('Redo', undefined, 'windows'), 'Control+Y');
   assert.equal(resolveKeys('Redo', undefined, 'linux'), 'Control+Shift+Z');
   assert.ok(shortcutList().some((s) => s.name === 'Paste' && s.builtIn));
-  defineShortcut('Submit form', { mac: 'Meta+Enter', otherwise: 'Control+Enter' });
+  // The profiles in force give shortcuts of their own, and switch one off.
+  setProfileShortcuts([
+    ['Submit form', { mac: 'Meta+Enter', otherwise: 'Control+Enter' }],
+    ['Paste', undefined],
+  ]);
   assert.equal(resolveKeys('Submit form', undefined, 'linux'), 'Control+Enter');
+  assert.deepEqual(
+    ['Paste', 'Submit form'].map((n) => shortcutList().some((s) => s.name === n)),
+    [false, true],
+  );
+  setProfileShortcuts([]);
   // The key block: one slot per system, "otherwise" for the rest; a block with no slot for this
   // system presses nothing.
   const sys = currentSystem();

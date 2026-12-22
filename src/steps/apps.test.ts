@@ -7,7 +7,6 @@ import { Scope } from '../data/index.ts';
 import { RecordedUiaBackend, WindowsDriver } from '../driver-windows/index.ts';
 import {
   allApps,
-  BUILT_IN_PROGRAMS,
   closeApp,
   closeTestApps,
   desktopTurn,
@@ -19,6 +18,7 @@ import {
   switchApp,
 } from './apps.ts';
 import { driverHost, runOnDriver } from './ondriver.ts';
+import { BUILT_IN_PROGRAMS } from './programs.ts';
 import { tempDir } from '../../scripts/testkit.ts';
 
 const FIXTURE = join(import.meta.dirname, '..', 'driver-windows', 'fixtures', 'notepad.uia.json');

@@ -69,7 +69,13 @@ import {
   said,
   type StepAction,
   wheneverLine,
+  chainTo,
+  definitionsOf,
+  needProfile,
   itReachProblems,
+  profileFolders,
+  stepDefinitions,
+  strayDefinitions,
   unsureFormProblems,
   readPieces,
   stepEngine,
@@ -249,7 +255,7 @@ function safePath(cwd: string, file: string): string {
   if (relative(resolve(cwd), p).split(sep).includes('node_modules'))
     throw new PbError('E_INPUT', `${file} is an installed package's file, not the project's`, {
       possibleCause:
-        "this may be because PlayBlocks' own definitions are not edited from a project; copy one into a project profile to override it (profile.entry <profile> --section … --key … --action copy)",
+        "this may be because PlayBlocks' own definitions are not edited from a project; copy one into a project profile to override it (defs.copy PlayBlocks/<kind>/<name> --to project/<profile>)",
     });
   return p;
 }
@@ -297,14 +303,15 @@ export const sentenceRead = defineOp({
     // as they are when the lines run.
     const name = i.profile ?? (currentSettings().profile as string | undefined);
     try {
+      if (i.profile) needProfile(ctx.cwd, i.profile);
+    } catch (e) {
+      // No line runs under a profile that is not there.
+      return i.lines.map(() => ({ ok: false, at: 0, message: (e as Error).message }));
+    }
+    try {
       ensureProfile(name, ctx.cwd);
     } catch {}
-    const parts = String(name ?? '')
-      .split(/[\\/]/)
-      .filter(Boolean);
-    const engine = stepEngine(ctx.cwd, [
-      ...new Set(['default', ...parts.map((_, k) => parts.slice(0, k + 1).join('/'))]),
-    ]);
+    const engine = stepEngine(ctx.cwd, chainTo(ctx.cwd, name));
     return i.lines.map((line) => {
       // A word that does not fit what it is said of (a tag its type lacks) is refused by the reader
       // like any other line that is no line of the grammar.
@@ -540,11 +547,49 @@ function checkSpecText(text: string, cwd?: string): SpecProblem[] {
   return out.sort((a, b) => a.line - b.line);
 }
 
+/**
+ * What is wrong with what the project defines: a definition that cannot be one, a profile whose grammar
+ * does not load, a definition that lies in no profile, and (as a question) what stands in a
+ * definition's file beside it, which nothing reads.
+ */
+function definitionProblems(cwd: string): (SpecProblem & { file: string })[] {
+  const out: (SpecProblem & { file: string })[] = strayDefinitions(cwd).map((file) => ({
+    file,
+    line: 0,
+    problem:
+      'this definition lies in no profile, so it is never in force: its folder is a profile when it holds a profile.ts',
+  }));
+  const said = new Set<string>();
+  for (const name of profileFolders(cwd)) {
+    const wrong = (e: unknown) => {
+      const { message } = e as Error;
+      const [, file, why] = /^(profiles\/[^:]+\.ts): ([\s\S]*)$/.exec(message) ?? [];
+      if (!said.has(message))
+        out.push({ file: file ?? `profiles/${name}`, line: 0, problem: why ?? message });
+      said.add(message);
+    };
+    try {
+      stepDefinitions(cwd, chainTo(cwd, name));
+      for (const d of definitionsOf(cwd, name))
+        for (const x of d.outside)
+          out.push({
+            file: d.file,
+            line: x.line,
+            problem: `this stands beside the definition and is no part of it: ${x.text.split('\n')[0]}`,
+            hint: 'beside a definition',
+          });
+    } catch (e) {
+      wrong(e);
+    }
+  }
+  return out;
+}
+
 const checkOp = defineOp({
   name: 'check',
   group: 'sentences',
   summary:
-    "Check every spec: pb() sentences the grammar does not read, {{ }} templates with bad syntax or unknown functions, and a type's name spelt nearly like one there is (with `hint`: the step reads, and the check asks)",
+    "Check every spec and every definition: pb() sentences the grammar does not read, {{ }} templates with bad syntax or unknown functions, a definition that cannot be one or lies in no profile, and, with `hint` (nothing is wrong, and the check asks), a type's name spelt nearly like one there is and what stands beside a definition in its file",
   tags: SPEC_READ,
   params: { file: { type: 'string', pos: 0, desc: 'one spec (default: all)' } },
   async run(i: { file?: string }, ctx) {
@@ -555,6 +600,7 @@ const checkOp = defineOp({
       ...files.flatMap((f) =>
         checkSpecText(readFileSync(safePath(ctx.cwd, f), 'utf8'), ctx.cwd).map((p) => ({ file: f, ...p })),
       ),
+      ...(i.file ? [] : definitionProblems(ctx.cwd)),
       // Word forms still guessed in the project's definitions: unsure until confirmed.
       ...(i.file ? [] : unsureFormProblems().map((p) => ({ file: 'definitions', line: 0, ...p }))),
     ];

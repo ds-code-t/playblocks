@@ -969,7 +969,7 @@ export const SETTINGS = {
   },
   comparison: {
     about:
-      'The comparison a comparison makes when it names none, by its adverb: tidily (the default: white space tidied, case counted, two texts compared as texts), numerically (both sides read as numbers), loosely (case not counted), precisely or literally (no clean-up of spacing), or one a profile defines (defineDefinition). A comparison names its own with the adverb before its word: loosely contains "x".',
+      'The comparison a comparison makes when it names none, by its adverb: tidily (the default: white space tidied, case counted, two texts compared as texts), numerically (both sides read as numbers), loosely (case not counted), precisely or literally (no clean-up of spacing), or one a profile defines. A comparison names its own with the adverb before its word: loosely contains "x".',
     example: "comparison: 'loosely'",
     group: 'Masking and values',
     value: text({
@@ -1057,7 +1057,7 @@ export const SETTINGS = {
   },
   grammar: {
     about:
-      "Only on a block's own unnamed profile: words it adds, takes out or gives a meaning to for the steps inside it, in the shape of a grammar.json ({ words, remove, meanings, templates, kinds }). The grammar is proved with the profiles in force before a step inside reads (a change that makes a line read two ways fails at once), and the spec check reads each step with the blocks around it. A named profile's words live in its grammar.json, the project's in grammar.json at its root.",
+      "Only on a block's own unnamed profile: words it adds, takes out or gives a meaning to for the steps inside it, as the grammar has them ({ words, remove, meanings, templates, kinds, tags }). The grammar is proved with the profiles in force before a step inside reads (a change that makes a line read two ways fails at once), and the spec check reads each step with the blocks around it. A named profile's words are definitions of its own, a file each in its folder, the project's in profiles/default.",
     example: "grammar: { words: [{ key: 'archived', kind: 'state', about: 'Moved to the archive.' }] }",
     when: 'reading',
     value: layers(

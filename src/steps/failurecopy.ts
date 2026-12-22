@@ -15,13 +15,8 @@ import {
   otherSizes,
   sizesLine,
 } from '../driver-browser/index.ts';
-import {
-  isSecretFieldBy,
-  SECRET_FIELD_DEFAULTS,
-  type SecretFieldDef,
-  secretFieldKey,
-} from '../driver/index.ts';
-import { profileSections } from './profiles.ts';
+import { isSecretFieldBy, SECRET_FIELD_DEFAULTS, type SecretFieldDef } from '../driver/index.ts';
+import { profileDefinitions } from './profiles.ts';
 import {
   drawFrame,
   type Evidence,
@@ -260,19 +255,17 @@ export async function keepSoftCopy(
 
 /**
  * The definitions of secret-looking fields a failure's files hide: none unless hideSecrets is on.
- * PlayBlocks' own, then those the profiles in force define (their secretFields lists).
+ * PlayBlocks' own, then those the profiles in force define (their secret fields).
  */
 function secretFieldsOf(ti?: TestInfo): SecretFieldDef[] | false {
   try {
     const hide = currentSettings(ti ? getTestScope(ti) : undefined).hideSecrets;
     if (!hide) return false;
-    // One switched off by name (replaces with off) drops every definition of that name before it.
-    const all: SecretFieldDef[] = [];
-    for (const d of [...SECRET_FIELD_DEFAULTS, ...profileSections().secretFields])
-      if (d.replaces && d.off) {
-        for (let k = all.length - 1; k >= 0; k--) if (secretFieldKey(all[k]) === d.replaces) all.splice(k, 1);
-      } else all.push(d);
-    return all;
+    const own = profileDefinitions('secret field');
+    return [
+      ...SECRET_FIELD_DEFAULTS.filter((d) => !own.some((h) => h.key === d.usual && !h.parts)),
+      ...own.flatMap((h) => (h.parts ? [h.parts as SecretFieldDef] : [])),
+    ];
   } catch {
     return false;
   }

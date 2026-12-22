@@ -12,9 +12,7 @@ import './kinds.ts';
 import { referencePages } from './reference.ts';
 
 const ROOT = join(import.meta.dirname, '..', '..');
-const FILE = 'gadgets.json';
-const own = (cwd: string): Record<string, { about: string }> =>
-  existsSync(join(cwd, FILE)) ? JSON.parse(readFileSync(join(cwd, FILE), 'utf8')) : {};
+const FILE = 'profiles/default/gadgets/sprocket.ts';
 
 defineKind({
   id: 'gadget',
@@ -27,20 +25,9 @@ defineKind({
     { key: 'size', label: 'Its size', kind: 'choice', values: ['small', 'large'], about: 'How big it is.' },
     { key: 'spares', label: 'Spares', kind: 'number', about: 'How many spares come with it.', example: 2 },
   ],
-  entries: (cwd) => [
-    { key: 'widget', about: 'The gadget every project has.', example: 'use the widget' },
-    ...Object.entries(own(cwd)).map(([key, g]) => ({
-      key,
-      about: g.about,
-      example: `use the ${key}`,
-      from: 'project',
-      file: FILE,
-    })),
-  ],
-  add: ({ cwd, key, value }) => {
-    writeFileSync(join(cwd, FILE), JSON.stringify({ ...own(cwd), [key]: value }));
-    return { via: FILE, file: FILE };
-  },
+  entries: () => [{ key: 'widget', about: 'The gadget every project has.', example: 'use the widget' }],
+  shipped: (key) =>
+    key === 'widget' ? { about: 'The gadget every project has.', size: 'large' } : undefined,
 });
 
 test('a kind made in one place is drawn by the editor, checked by defs.add and listed by the registry and the reference pages', async (t) => {
@@ -67,7 +54,7 @@ test('a kind made in one place is drawn by the editor, checked by defs.add and l
   assert.ok(served, 'the schema serves the kind');
   assert.deepEqual(
     [served.label, served.tab, served.keyLabel, served.canAdd, served.canSwitchOff],
-    ['Gadgets', 'definitions', 'Gadget', true, false],
+    ['Gadgets', 'definitions', 'Gadget', true, true],
   );
   assert.deepEqual(
     served.parts.map((p) => [p.key, p.label, p.kind]),
@@ -75,6 +62,11 @@ test('a kind made in one place is drawn by the editor, checked by defs.add and l
       ['about', 'What it is', 'text'],
       ['size', 'Its size', 'choice'],
       ['spares', 'Spares', 'number'],
+      // Every kind has these.
+      ['example', 'An example', 'text'],
+      ['above', 'Starts from', 'any'],
+      ['while', 'Only while', 'text'],
+      ['copied', 'Copied from', 'map'],
     ],
   );
   assert.deepEqual(served.parts[1].values, ['small', 'large']);
@@ -104,11 +96,11 @@ test('a kind made in one place is drawn by the editor, checked by defs.add and l
     '--value',
     '{"about":"A toothed wheel.","size":"small","spares":2}',
   );
-  assert.deepEqual([added.kind, added.key, added.via, added.file], ['gadget', 'sprocket', FILE, FILE]);
-  assert.deepEqual(own(dir).sprocket, { about: 'A toothed wheel.', size: 'small', spares: 2 });
-  // A kind that does not say how one is switched off is never switched off.
-  const off = await cli('defs.change', 'project/gadget/widget', '--action', 'off');
-  assert.match(String(off.err?.msg), /a gadget is part of the program/);
+  assert.deepEqual([added.kind, added.key, added.file], ['gadget', 'sprocket', FILE]);
+  assert.equal(
+    readFileSync(join(dir, FILE), 'utf8'),
+    "import { define } from 'playblocks';\n\nexport default define('gadget', 'sprocket', {\n  about: 'A toothed wheel.',\n  size: 'small',\n  spares: 2,\n});\n",
+  );
 
   // Listed: the registry, the profile editor's tree and the reference page of the kinds that name none.
   const words = await one<{ entries: DefEntry[] }>('grammar.words', '--kind', 'gadget');
@@ -133,6 +125,27 @@ test('a kind made in one place is drawn by the editor, checked by defs.add and l
       ['widget', 'locked'],
     ],
   );
+  // Copied, switched off and taken back, with nothing said of it anywhere.
+  await one('profile.new', 'Pega');
+  await one('defs.copy', 'PlayBlocks/gadget/widget', '--to', 'project/Pega');
+  const mark = async (key: string) =>
+    (
+      await one<{ nodes: { name: string; mark: string }[] }>(
+        'defs.tree',
+        'project/Pega/gadget',
+        '--inherited',
+      )
+    ).nodes.find((n) => n.name === key)?.mark;
+  assert.equal(await mark('widget'), 'overrides');
+  assert.match(
+    readFileSync(join(dir, 'profiles/Pega/gadgets/widget.ts'), 'utf8'),
+    /size: 'large',\n {2}copied: \{\n {4}from: 'PlayBlocks',/,
+  );
+  await one('defs.change', 'project/Pega/gadget/sprocket', '--action', 'off');
+  assert.equal(await mark('sprocket'), 'removed');
+  await one('defs.change', 'project/Pega/gadget/sprocket', '--action', 'inherit');
+  assert.equal(await mark('sprocket'), 'inherited');
+
   const page = referencePages(ROOT, [])['definitions.md'];
   assert.match(page, /## Gadgets \(1\)\n\nA thing only this test knows\./);
   assert.match(page, /\| `widget` \| The gadget every project has\. \| `use the widget` \|/);
@@ -143,6 +156,17 @@ test('every kind says what one of its definitions is made of, and each part what
     assert.ok(k.label.trim() && k.about.trim(), k.id);
     // A kind one can be added of names its parts, or is its key alone (a whenever line).
     for (const p of k.parts) assert.ok(p.label.trim() && p.about.trim(), `${k.id}: ${p.key}`);
-    if (k.read) assert.ok(k.section, `${k.id} reads a section it does not name`);
   }
+});
+
+test('no kind says where a project keeps its definitions, but for the named few', () => {
+  // Settings, signals and whenever rows are on the profile's block, since any block may set them.
+  // Element types and value types are in the selector files.
+  assert.deepEqual(
+    kinds()
+      .filter((k) => k.keeps)
+      .map((k) => k.id)
+      .sort(),
+    ['setting', 'signal', 'trigger', 'type', 'valuetype'],
+  );
 });

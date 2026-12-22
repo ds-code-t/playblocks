@@ -216,6 +216,7 @@ function project(t: TestContext) {
   const own = tempDir(t, 'pb-typeparts-');
   writeFileSync(join(own, 'package.json'), '{"name":"x"}');
   mkdirSync(join(own, 'profiles', 'Pega'), { recursive: true });
+  writeFileSync(join(own, 'profiles', 'Pega', 'profile.ts'), 'export default profile({});\n');
   const at = { project: 'categories.selectors.yaml', Pega: 'profiles/Pega/types.selectors.yaml' };
   const text = (where: keyof typeof at) =>
     existsSync(join(own, at[where])) ? readFileSync(join(own, at[where]), 'utf8') : '';

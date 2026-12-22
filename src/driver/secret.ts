@@ -72,24 +72,6 @@ export interface SecretFieldDef {
   autocomplete?: string[];
   words?: string[];
   attribute?: Record<string, string>;
-  /** With off: the definition of this name (the usual one, or another profile's) is switched off. */
-  replaces?: string;
-  off?: boolean;
-}
-
-/** A secret-field definition's name: the one it switches off, the usual one it names, or what it looks for. */
-export function secretFieldKey(d: SecretFieldDef): string {
-  if (d.replaces) return d.replaces;
-  if (d.usual) return d.usual;
-  return (
-    [
-      d.type && `type ${d.type}`,
-      d.words?.length && `words ${d.words.join(', ')}`,
-      d.autocomplete?.length && `autocomplete ${d.autocomplete.join(', ')}`,
-    ]
-      .filter(Boolean)
-      .join('; ') || 'a field rule'
-  );
 }
 
 /** PlayBlocks' built-in definitions, referenced by default (together they are isSecretField's rule). */

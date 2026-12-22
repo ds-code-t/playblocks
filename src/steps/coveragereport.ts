@@ -12,7 +12,8 @@ import type * as YAMLTypes from 'yaml';
 import { catalogVersion, categoryNames, PACKS, ROUTES } from '../element-types/index.ts';
 import { lazyModule, PbError } from '../registry/index.ts';
 import { type CatalogMap, loadSnapshot, platformsOf } from '../snapshot/index.ts';
-import { catalogMapFile, profileNames, readCatalogMap, readProfileFolder } from './profiles.ts';
+import { profileFolders } from './profilefiles.ts';
+import { catalogMapFile, readCatalogMap, readProfileFolder } from './profiles.ts';
 import { relativePosix } from '../paths/index.ts';
 
 const YAML = lazyModule<typeof YAMLTypes>('yaml');
@@ -168,7 +169,7 @@ export function makeCoverageReport(
 ): CoverageReport {
   const names = opts.profiles?.length
     ? opts.profiles
-    : profileNames(cwd).filter((n) => catalogMapFile(cwd, n));
+    : profileFolders(cwd).filter((n) => catalogMapFile(cwd, n));
   if (!names.length)
     throw new PbError('E_NOT_FOUND', 'no catalog map to report on', {
       possibleCause:

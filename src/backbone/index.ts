@@ -26,15 +26,13 @@ export {
   PROJECT_PARTS,
   type ProjectDefinitions,
   projectProblem,
-  proofFileOf,
   proveProject,
-  readProject,
   withProject,
 } from './project.ts';
 export { lookup } from './lookup.ts';
 export { phraseText, readPieces } from './pieces.ts';
 export { buildTables, parse } from './lr.ts';
-export { ops } from './ops.ts';
+export { onProjectGrammar, ops } from './ops.ts';
 export { checkExamples, engineFor, hashOf, prove, readStored } from './prove.ts';
 export { scopes } from './scope.ts';
 export { readingEnd, type Source, writeNode, writeReading } from './write.ts';

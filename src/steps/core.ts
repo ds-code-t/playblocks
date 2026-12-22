@@ -1,15 +1,12 @@
 // The grammar a project's steps are read with: the shipped definitions of the backbone, the element
 // types the project has (the catalog, its profiles and its own types, from src/element-types), and the
-// project's own kinds, templates and words in `grammar.json` at the project's root, then the same
-// file in each profile of the chain in force (one profile and inheritance system for every word):
-// profiles/default/grammar.json, then profiles/Pega/grammar.json, then
-// profiles/Pega/Claims/grammar.json, each on top of the one before. A profile may add words, or take
-// out and give again a word that is not fixed, exactly as the project file may; the whole chain goes
-// through the proof, so a profile can never make a line read two ways. What words mean (`meanings`)
-// loads into the lexicon, scoped to the profile that gives it. A set that does not pass is not used,
-// and the error says which file. Built once for each set, and again when the set changes.
-import { existsSync, readdirSync, statSync } from 'node:fs';
-import { join } from 'node:path';
+// words, templates, word kinds and tags the profiles of the chain in force define, each profile on top
+// of the one before (one profile and inheritance system for every word). A profile may add words, or
+// switch off and give again a word that is not fixed; the whole chain goes through the proof, so a
+// profile can never make a line read two ways. What a word means is a part of its definition, and
+// loads into the lexicon for the profile that gives it. A set that does not pass is not used, and the
+// error says which file. Built once for each set, and again when the set changes.
+import { isAbsolute, join } from 'node:path';
 import {
   type Compiled,
   DEFINITIONS,
@@ -17,7 +14,7 @@ import {
   type Engine,
   engineFor,
   type ProjectDefinitions,
-  readProject,
+  onProjectGrammar,
   typeWord,
   type WordDef,
   withProject,
@@ -33,42 +30,31 @@ import {
   valueTypeTags,
   writtenAs,
 } from '../lexicon/index.ts';
-import { PbError } from '../registry/index.ts';
+import { kinds, PbError } from '../registry/index.ts';
 import { carriedType } from '../template/index.ts';
+import { readDefinitionFile } from '../data/index.ts';
+import { importCode, isCodeUnread, withCode } from './definitioncode.ts';
+// The kinds are made before a profile's definitions are read: a definition names its kind.
+import './kinds.ts';
 import { meansNothing } from './meaning.ts';
 import { passOverIt } from './outcome.ts';
+import {
+  chainTo,
+  type DefinitionLayer,
+  type HeldDefinition,
+  layersOf,
+  needProfile,
+  ROOT_PROFILE,
+} from './profilefiles.ts';
+import { MEANING_OF } from './wordkinds.ts';
 import { currentSettings } from '../settings/index.ts';
 
-/** The project's own definitions, read from `grammar.json` at the project's root. */
-export const GRAMMAR_FILE = 'grammar.json';
-
 let given: ProjectDefinitions | undefined;
-const fromFiles = new Map<string, { mtime: number; defs: ProjectDefinitions }>();
 const built = new Map<string, Engine>();
 
-/** Use these project definitions (a test, or a tool) in place of the project's file. */
+/** Use these project definitions (a test, or a tool) in place of the project's profiles. */
 export function useGrammar(defs: ProjectDefinitions | undefined): void {
   given = defs;
-}
-
-/** A definitions file, read again only when it changed. */
-function readDefs(file: string): ProjectDefinitions | undefined {
-  if (!existsSync(file)) return undefined;
-  const mtime = statSync(file).mtimeMs;
-  const had = fromFiles.get(file);
-  if (had?.mtime === mtime) return had.defs;
-  let defs: ProjectDefinitions;
-  try {
-    defs = readProject(file);
-  } catch (e) {
-    throw new PbError('E_CONFIG', (e as Error).message);
-  }
-  fromFiles.set(file, { mtime, defs });
-  return defs;
-}
-
-function projectFile(cwd: string): ProjectDefinitions | undefined {
-  return readDefs(join(cwd, GRAMMAR_FILE));
 }
 
 /** The profiles in force, outermost first: the project's default profile, then the setting's chain. */
@@ -114,71 +100,177 @@ function blockProfile(b: ProjectDefinitions): string {
   return name;
 }
 
-/** The grammar file of one profile. */
-export function profileGrammarFile(cwd: string, profile: string): string {
-  return join(cwd, 'profiles', ...profile.split('/'), GRAMMAR_FILE);
+const sameKey = (a: string, b: string): boolean => a.toLowerCase() === b.toLowerCase();
+
+/** What the words of one profile mean, as each says itself; undefined when none does. */
+function meaningsOf({ held }: DefinitionLayer): ProjectDefinitions['meanings'] {
+  const says = held.filter((h) => MEANING_OF[h.kind] && h.own.parts.meaning !== undefined);
+  return says.length
+    ? Object.fromEntries(
+        says.map((h) => [
+          `${MEANING_OF[h.kind]}:${h.key}`,
+          withCode(h, 'meaning') as Record<string, unknown> | Record<string, unknown>[],
+        ]),
+      )
+    : undefined;
 }
 
-/** Every profile folder of the project that has a grammar file, by its name (nested: Pega/Claims). */
-function profileGrammarFiles(cwd: string): { name: string; file: string }[] {
-  const out: { name: string; file: string }[] = [];
-  const walk = (dir: string, at: string[]) => {
-    let names: string[];
-    try {
-      names = readdirSync(dir);
-    } catch {
-      return;
-    }
-    for (const n of names) {
-      const full = join(dir, n);
-      try {
-        if (!statSync(full).isDirectory() || n.startsWith('.')) continue;
-      } catch {
+/**
+ * What one profile's definitions say as a layer of the grammar, over the grammar of the profiles above
+ * it. A definition under a name that is taken there takes its place; one that only says what a word
+ * means leaves the word as it is.
+ */
+function grammarOf({ held }: DefinitionLayer, above: Definitions): ProjectDefinitions {
+  const words: WordDef[] = [];
+  const templates: Definitions['templates'] = [];
+  const wordKinds: Definitions['kinds'] = [];
+  const remove: string[] = [];
+  const within: Record<string, string | string[]> = {};
+  const tags: NonNullable<ProjectDefinitions['tags']> = {};
+  const tagged: Record<string, string[]> = {};
+  const isWord = new Set([
+    ...above.kinds.map((k) => k.id),
+    ...held.filter((h) => h.kind === 'word kind').map((h) => h.key),
+  ]);
+  const refuse = (h: HeldDefinition, why: string): never => {
+    throw new PbError('E_CONFIG', `${h.own.file}: ${why}`);
+  };
+  for (const h of held) {
+    const { key, parts } = h;
+    if (h.kind === 'template' || h.kind === 'word kind') {
+      const there = (h.kind === 'template' ? above.templates : above.kinds).some((x) => x.id === key);
+      if (there) remove.push(key);
+      else if (!parts) refuse(h, `there is no ${h.kind} "${key}" above it to switch off`);
+      if (!parts) continue;
+      const { within: narrower, ...def } = parts;
+      if (h.kind === 'word kind') wordKinds.push({ id: key, ...def } as never);
+      else templates.push({ id: key, ...def } as never);
+      if (narrower !== undefined) within[String(def.makes)] = narrower as string;
+    } else if (h.kind === 'tag' && parts) {
+      const { words: carry, ...tag } = parts;
+      tags[key] = tag;
+      for (const w of (carry ?? []) as string[]) (tagged[w] ??= []).push(key);
+    } else if (isWord.has(h.kind)) {
+      const was = above.words.find((w) => w.kind === h.kind && sameKey(w.key, key));
+      if (!parts) {
+        if (was) remove.push(was.key);
+        // An element type or a value type may be no word of the grammar: its own file gives it.
+        else if (!['type', 'valuetype'].includes(h.kind))
+          refuse(h, `there is no ${kindSaid(h.kind)} "${key}" above it to switch off`);
         continue;
       }
-      const name = [...at, n].join('/');
-      if (existsSync(join(full, GRAMMAR_FILE))) out.push({ name, file: join(full, GRAMMAR_FILE) });
-      if (at.length < 6) walk(full, [...at, n]);
+      const { meaning: _what, ...def } = parts;
+      const { above: over, while: _w, copied: _c, meaning: _m, ...own } = h.own.parts;
+      if (over !== undefined && !Object.keys(own).length) continue;
+      if (above.words.some((w) => w.key === key)) remove.push(key);
+      words.push({ key, kind: h.kind, ...def });
     }
+  }
+  return {
+    ...(words.length ? { words } : {}),
+    ...(templates.length ? { templates } : {}),
+    ...(wordKinds.length ? { kinds: wordKinds } : {}),
+    ...(remove.length ? { remove } : {}),
+    ...(Object.keys(within).length ? { within } : {}),
+    ...(Object.keys(tags).length ? { tags } : {}),
+    ...(Object.keys(tagged).length ? { tagged } : {}),
   };
-  walk(join(cwd, 'profiles'), []);
-  return out;
 }
 
-const meaningsFrom = new Map<string, string>();
+const kindSaid = (id: string): string => kinds().find((k) => k.id === id)?.said ?? id;
+
+/** The definitions of a grammar layer that something is wrong with, by the names a problem gives. */
+const filesOf = (l: DefinitionLayer, subjects: readonly string[]): string[] => [
+  ...new Set(l.held.filter((h) => subjects.some((s) => sameKey(s, h.key))).map((h) => h.own.file)),
+];
+
+/** What a command reads a project's grammar with: the chain of the profile named or in force, and one definition to try on top. */
+async function asked(cwd: string, whose: { profile?: string; try?: string }) {
+  if (whose.profile) needProfile(cwd, whose.profile);
+  const { loadSelectorFiles } = await import('./session.ts');
+  await loadSelectorFiles(cwd);
+  const path = whose.try && (isAbsolute(whose.try) ? whose.try : join(cwd, whose.try));
+  return {
+    chain: whose.profile ? chainTo(cwd, whose.profile) : profileChain(),
+    tried: path ? triedDefinition(path, whose.try!) : undefined,
+  };
+}
+
+// The backbone's commands read a project's own definitions through this (the one in force, `--profile`, `--try`).
+onProjectGrammar({
+  async layers(cwd, whose) {
+    const { chain, tried } = await asked(cwd, whose);
+    const out: ProjectDefinitions[] = [];
+    let defs = DEFINITIONS;
+    const add = (layer: ProjectDefinitions) => {
+      out.push(layer);
+      defs = withProject(defs, layer).defs;
+    };
+    const types = projectTypeWords(new Set(), chain);
+    if (types.length) add({ words: types.map(({ carries: _c, ...w }) => w) });
+    for (const l of layersOf(cwd, chain, tried)) add(grammarOf(l, defs));
+    return out;
+  },
+  async engine(cwd, whose) {
+    const { chain, tried } = await asked(cwd, whose);
+    if (!tried) return stepEngine(cwd, chain, []);
+    const top = layersOf(cwd, chain, tried).at(-1)!;
+    const layer = { ...grammarOf(top, stepEngine(cwd, chain, []).defs), meanings: meaningsOf(top) };
+    return stepEngine(cwd, chain, [layer]);
+  },
+});
+
+function triedDefinition(path: string, file: string) {
+  let said: ReturnType<typeof readDefinitionFile>;
+  try {
+    said = readDefinitionFile(path, file);
+  } catch (e) {
+    if (e instanceof PbError) throw e;
+    throw new PbError('E_NOT_FOUND', `no file ${file}`);
+  }
+  if (!said) throw new PbError('E_INPUT', `${file} holds no definition`);
+  const { name, ...rest } = said;
+  return { ...rest, key: name, file, path };
+}
+
+/** What each source of meanings gave last: a definition's file, a block's own profile. */
+const meaningsFrom = new Map<string, { cwd?: string; says: string }>();
 /**
- * Load what words mean from the project's grammar file (for every profile), each profile's and each
- * block's own (for that profile): the lexicon picks the innermost one in force where a word is used.
- * A file read again replaces what it gave before.
+ * Load what the words of the layers and of each block's own profile mean (for that profile): the
+ * lexicon picks the innermost one in force where a word is used. A profile read again replaces what it
+ * gave before, and one that says nothing any more gives nothing.
  */
-function loadMeanings(cwd: string, blocks: ProjectDefinitions[]): void {
-  const load = (from: string, defs: ProjectDefinitions | undefined, profile: string): void => {
-    const stamp = JSON.stringify(defs?.meanings ?? {});
-    if (meaningsFrom.get(from) === stamp) return;
+function loadMeanings(
+  cwd: string,
+  layers: { name: string; defs: ProjectDefinitions }[],
+  blocks: ProjectDefinitions[],
+): void {
+  const load = (from: string, defs: ProjectDefinitions, profile: string, at?: string): void => {
+    const says = `${profile}${JSON.stringify(defs.meanings, (_k, v) => (typeof v === 'function' ? `${v.name}${v}` : v))}`;
+    if (meaningsFrom.get(from)?.says === says) return;
     resetDefinitionsFrom(from);
     meaningsFrom.delete(from);
     try {
-      for (const [key, data] of Object.entries(defs?.meanings ?? {}))
-        defineMeaning(key, data, { ...(profile ? { profile } : {}), from });
+      for (const [key, data] of Object.entries(defs.meanings ?? {}))
+        for (const one of Array.isArray(data) ? data : [data])
+          defineMeaning(key, one, { ...(profile ? { profile } : {}), from });
     } catch (e) {
-      // A file never half-loads: what it gave is taken out again.
+      // A layer never half-loads: what it gave is taken out again.
       resetDefinitionsFrom(from);
       throw e;
     }
-    meaningsFrom.set(from, stamp);
+    meaningsFrom.set(from, { ...(at ? { cwd: at } : {}), says });
   };
-  const files = [
-    { name: '', file: join(cwd, GRAMMAR_FILE) },
-    // The project's default profile is in force everywhere, so its meanings are the project's own.
-    ...profileGrammarFiles(cwd).map((f) => (f.name === 'default' ? { ...f, name: '' } : f)),
-  ];
-  for (const { name, file } of files) {
-    const from = file
-      .slice(cwd.length + 1)
-      .split('\\')
-      .join('/');
-    load(from, given && !name ? given : readDefs(file), name);
-  }
+  // The project's default profile is in force everywhere, so its meanings are the project's own.
+  const fromOf = (name: string) => (name === ROOT_PROFILE ? 'the project' : `the profile ${name}`);
+  const silent = new Set(layers.filter((l) => !l.defs.meanings).map((l) => fromOf(l.name)));
+  for (const [from, had] of meaningsFrom)
+    if (had.cwd && (had.cwd !== cwd || silent.has(from))) {
+      resetDefinitionsFrom(from);
+      meaningsFrom.delete(from);
+    }
+  for (const { name, defs } of layers)
+    if (defs.meanings) load(fromOf(name), defs, name === ROOT_PROFILE ? '' : name, cwd);
   for (const b of blocks) if (b.meanings) load(blockProfile(b), b, blockProfile(b));
 }
 
@@ -235,7 +327,6 @@ function blockGrammar(): ProjectDefinitions[] {
   }
 }
 
-/** The engine every step of this project is read with. */
 // `it` and `them` pass over a value whose value type the grammar in force tags `metadata` (a key).
 const metadataOf = new WeakMap<Engine, Set<string>>();
 passOverIt((v) => {
@@ -273,28 +364,21 @@ export function typesReadOf(root: string): void {
   typesOf = root;
 }
 
-export function stepEngine(
-  cwd: string = process.cwd(),
-  chain: string[] = profileChain(),
-  blocks: ProjectDefinitions[] = blockGrammar(),
-): Engine {
-  const project = given ?? projectFile(cwd) ?? {};
-  const shippedNow = shippedInForce(chain);
+/**
+ * The project's element types (its profiles' and its own) and value types as words of the grammar, made
+ * as the shipped ones are: each with its plural and its other names. `own`: names the project's words
+ * have themselves.
+ */
+function projectTypeWords(own: Set<string>, chain: string[] = []): (WordDef & { carries?: string[] })[] {
   const shipped = new Set(
     DEFINITIONS.words
       .filter((w) => w.kind === 'type')
       .flatMap((w) => [w.key, ...Object.values(w.forms ?? {})].map((x) => x.toLowerCase())),
   );
   for (const w of DEFINITIONS.words) for (const a of w.aliases ?? []) shipped.add(a.text.toLowerCase());
-  const own = new Set((project.words ?? []).map((w) => w.key.toLowerCase()));
-  // The project's element types (its profiles and its own) are words of the grammar made as the
-  // shipped ones are: each with its plural and its other names.
-  const projectTypes = typeNames('in force').filter(
-    (t) => !shipped.has(t.name.toLowerCase()) && !own.has(t.name.toLowerCase()),
-  );
-  const types: WordDef[] = projectTypes.map((t) => typeWord({ ...t, tags: undefined }));
-  // What each of them carries: its definition's tags in force (a value type's, the lexicon's).
-  const carried = new Map<string, string[]>(projectTypes.map((t) => [t.name, t.tags ?? []]));
+  const out: (WordDef & { carries?: string[] })[] = typeNames('in force')
+    .filter((t) => !shipped.has(t.name.toLowerCase()) && !own.has(t.name.toLowerCase()))
+    .map((t) => ({ ...typeWord({ ...t, tags: undefined }), carries: t.tags ?? [] }));
   // The project's own value types (valuetypes.selectors.yaml) and those of the profiles in
   // force (profiles/<name>/valuetypes.selectors.yaml) are words too.
   // Only those defined in a file (shipped value types are words already, some as forms of others).
@@ -306,63 +390,82 @@ export function stepEngine(
     ]),
   );
   for (const k of valueTypeNames())
-    if (!spelled.has(k) && !own.has(k) && !types.some((t) => t.key === k) && valueTypeDef(k, chain)?.from) {
-      types.push({ key: k, kind: 'valuetype' });
-      carried.set(k, valueTypeTags(k, chain));
-    }
-  loadMeanings(cwd, blocks);
-  // Each profile of the chain in force, on top of the project's file (outermost first).
-  const layers = given
-    ? []
-    : chain
-        .map((name) => ({ name, defs: readDefs(profileGrammarFile(cwd, name)) }))
-        .filter((l): l is { name: string; defs: ProjectDefinitions } => !!l.defs);
+    if (!spelled.has(k) && !own.has(k) && !out.some((t) => t.key === k) && valueTypeDef(k, chain)?.from)
+      out.push({ key: k, kind: 'valuetype', carries: valueTypeTags(k, chain) });
+  return out;
+}
+
+export function stepEngine(
+  cwd: string = process.cwd(),
+  chain: string[] = profileChain(),
+  blocks: ProjectDefinitions[] = blockGrammar(),
+): Engine {
+  const shippedNow = shippedInForce(chain);
+  // The profiles of the chain in force, outermost first.
+  const held = given ? [] : layersOf(cwd, chain);
+  const own = new Set(
+    [
+      ...(given?.words ?? []).map((w) => w.key),
+      ...held.flatMap((l) => l.held.filter((h) => h.parts && MEANS_A_WORD(h.kind)).map((h) => h.key)),
+    ].map((k) => k.toLowerCase()),
+  );
+  const types = projectTypeWords(own, chain);
+  // What each of them carries: its definition's tags in force (a value type's, the lexicon's).
+  const carried = new Map<string, string[]>(types.map((t) => [t.key, t.carries ?? []]));
   // What the fallback for a name no definition has carries.
   const openTags = typeTags('custom *');
-  const key = JSON.stringify([[...carried], shippedNow.stamp, openTags, project, layers, blocks, cwd]);
+  const says = held.map((l) => l.held.map((h) => [h.kind, h.key, h.parts, h.own.parts.above]));
+  const key = JSON.stringify([[...carried], shippedNow.stamp, openTags, given, says, blocks, cwd]);
+  const base = {
+    ...shippedNow.defs,
+    words: [...shippedNow.defs.words, ...types.map(({ carries: _c, ...w }) => w)],
+  };
+  loadMeanings(
+    cwd,
+    given
+      ? [{ name: ROOT_PROFILE, defs: given }]
+      : held.map((l) => ({ name: l.profile, defs: { meanings: meaningsOf(l) } })),
+    blocks,
+  );
   let e = built.get(key);
   if (!e) {
-    let merged = withProject(shippedNow.defs, { ...project, words: [...(project.words ?? []), ...types] });
-    if (merged.problems.length)
-      throw new PbError('E_CONFIG', `the project's grammar does not load: ${merged.problems[0].message}`, {
-        possibleCause: `this may be because ${GRAMMAR_FILE} changes a word it may not (npx playblocks grammar.prove --definitions ${GRAMMAR_FILE} says all)`,
-        candidates: merged.problems.slice(1, 6).map((p) => p.message),
-      });
-    for (const l of layers) {
-      merged = withProject(merged.defs, l.defs);
+    let merged = withProject(base, given ?? {});
+    const refuse = (what: string, layer?: DefinitionLayer): never => {
+      const [first, ...more] = merged.problems;
+      const files = layer ? filesOf(layer, first.subjects) : [];
+      throw new PbError(
+        'E_CONFIG',
+        `${files[0] ? `${files[0]}: ` : ''}${what}'s grammar does not load: ${first.message}`,
+        {
+          possibleCause: 'this may be because it changes a word it may not, or one already given above it',
+          candidates: more.slice(0, 5).map((p) => p.message),
+        },
+      );
+    };
+    if (merged.problems.length) refuse('the project');
+    for (const l of held) {
+      merged = withProject(merged.defs, grammarOf(l, merged.defs));
       if (merged.problems.length)
-        throw new PbError(
-          'E_CONFIG',
-          `the profile ${l.name}'s grammar does not load: ${merged.problems[0].message}`,
-          {
-            possibleCause: `this may be because profiles/${l.name}/${GRAMMAR_FILE} changes a word it may not, or one a profile above it already gives`,
-            candidates: merged.problems.slice(1, 6).map((p) => p.message),
-          },
-        );
+        refuse(l.profile === ROOT_PROFILE ? 'the project' : `the profile ${l.profile}`, l);
     }
     // A block's unnamed profile that changes words is a layer like any profile's, proved the same way.
     for (const [k, b] of blocks.entries()) {
       merged = withProject(merged.defs, b);
-      if (merged.problems.length)
-        throw new PbError(
-          'E_CONFIG',
-          `a block's own profile's grammar does not load: ${merged.problems[0].message}`,
-          {
-            possibleCause: `this may be because the grammar of the profile on a block (layer ${k + 1} from the outside) changes a word it may not, or one already given above it`,
-            candidates: merged.problems.slice(1, 6).map((p) => p.message),
-          },
-        );
+      if (merged.problems.length) refuse(`the own profile of block ${k + 1} from the outside`);
     }
-    const base = engineFor(merged.defs);
-    if (base.problems.length)
+    const proved = engineFor(merged.defs);
+    if (proved.problems.length) {
+      const [first, ...more] = proved.problems;
+      const files = held.flatMap((l) => filesOf(l, first.subjects));
       throw new PbError(
         'E_CONFIG',
-        `the project's grammar does not pass the proof: ${base.problems[0].message}`,
+        `${files.length ? `${files.join(' and ')}: ` : ''}the project's grammar does not pass the proof: ${first.message}`,
         {
-          possibleCause: `this may be because a word or template in ${GRAMMAR_FILE}${layers.length ? ` or in the grammar of the profiles ${layers.map((l) => l.name).join(', ')}` : ''}${blocks.length ? " or in a block's own profile" : ''} or a type of the project clashes with another (npx playblocks grammar.prove --definitions ${GRAMMAR_FILE} says all)`,
-          candidates: base.problems.slice(1, 6).map((p) => p.message),
+          possibleCause: `this may be because a word or template of the profiles ${chain.join(', ')}${blocks.length ? " or of a block's own profile" : ''} or a type of the project clashes with another (npx playblocks grammar.prove --profile ${chain.at(-1)} says all)`,
+          candidates: more.slice(0, 5).map((p) => p.message),
         },
       );
+    }
     // A name no definition has is a type of its own (the fallback `Custom *`). The tables are shared
     // by grammars that read alike; the definitions, with the tags in force, are this grammar's own.
     const defs = {
@@ -373,7 +476,7 @@ export function stepEngine(
       }),
     };
     e = {
-      ...base,
+      ...proved,
       defs,
       openNames: true,
       openTags,
@@ -383,6 +486,30 @@ export function stepEngine(
     built.set(key, e);
   }
   return e;
+}
+
+/** A kind whose definitions give the grammar a word of their own (an element type's are in its own file). */
+const MEANS_A_WORD = (kind: string): boolean =>
+  !['type', 'valuetype', 'template', 'word kind', 'tag'].includes(kind);
+
+/**
+ * Import the code of the words a line says, before it is read: a word whose meaning is code, in any of
+ * its forms, or the adverb the `comparison` setting names.
+ */
+export async function meaningsReady(line: string): Promise<void> {
+  const cwd = process.cwd();
+  const unread = layersOf(cwd, profileChain())
+    .flatMap((l) => l.held)
+    .filter((h) => h.parts && isCodeUnread(h, 'meaning'));
+  if (!unread.length) return;
+  const said = line.toLowerCase();
+  const { forms } = stepEngine(cwd).compiled;
+  const usual = String(currentSettings().comparison ?? '');
+  await importCode(
+    unread.filter(
+      (h) => h.key === usual || forms.some((f) => f.key === h.key && said.includes(f.text.toLowerCase())),
+    ),
+  );
 }
 
 /**

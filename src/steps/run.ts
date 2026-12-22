@@ -79,7 +79,6 @@ import {
   maskText,
   maskValue,
   hasReference,
-  mapReferences,
   reference,
   referenceRoots,
 } from '../template/index.ts';
@@ -87,7 +86,7 @@ import { causeLine, possibleCauses } from './causes.ts';
 import { newFile } from './newfile.ts';
 import { registerEngine } from './pagequery.ts';
 import { hold, isHeld, KeptOnPage, nodeNow, pageFinder, retake } from './pagefind.ts';
-import { ensureProfile, loadProfileBlocks, profileSections, warnIfDistrusted } from './profiles.ts';
+import { ensureProfile, loadProfileBlocks, profileDefinitions, warnIfDistrusted } from './profiles.ts';
 import {
   currentSettings,
   runSettings,
@@ -118,7 +117,7 @@ import { inScreen, screenElement } from './screen.ts';
 import { newMoment, pageFrame } from './capture.ts';
 import { pageSurface } from './pageadapter.ts';
 import { copyOf, inWindow } from './seen.ts';
-import { type DoKit, doerOf, type TestSide } from './doers.ts';
+import { type DoKit, doerOf, type TestSide, wayLines } from './doers.ts';
 import './checks.ts';
 import './outcomeverbs.ts';
 import { pathOf } from './input.ts';
@@ -171,7 +170,7 @@ import { keptWindow, maskCover } from './maskshot.ts';
 import { pictureAtReach } from './reach.ts';
 import { maskLine, maskUnread, valueReadAs } from './readas.ts';
 import { tagWay } from './tags.ts';
-import { carriesTag, profilesInForce, verbRead } from './core.ts';
+import { carriesTag, meaningsReady, profilesInForce, verbRead } from './core.ts';
 import { changesSince, entryMatches, lastBlockStart, noteBlockStart, recordChanges } from './tense.ts';
 import { type ChangeEntry, IsolatedWorld } from '../watch/index.ts';
 import {
@@ -1771,7 +1770,7 @@ async function runPhraseCounted(
                 ...(own ? { own } : {}),
               },
               flagsNow(),
-              profileSections().causes,
+              profileDefinitions('cause'),
             )
           : [];
       if (e instanceof Error) {
@@ -2806,13 +2805,14 @@ async function dependingOn(a: StepAction, ctx: RunCtx): Promise<{ done: boolean;
   const t = a.target;
   if (!t || 'it' in t || listOf(t) || ownWay.has(a) || !ctx.page || isMany(t)) return { done: false };
   // A verb is looked up by name like everything else: the matched variant's, then the type's, then
-  // the profile's verbs section (a click done the profile's way for every element). A verb's own
+  // the profile's verb way (a click done the profile's way for every element). A verb's own
   // sentence does not look its verbs up again.
   if (verbDepth > 0) return { done: false };
   const cat = t.category ? getCategory(t.category) : undefined;
-  // A verb switched off in the profiles ("off") is done the usual way again.
-  const profileWay = profileSections().verbs[a.word];
-  const general = profileWay === 'off' ? undefined : profileWay;
+  // A verb way switched off in the profiles is none: the verb is done the usual way again.
+  const general = profileDefinitions('verb way').find((h) => h.key === a.word)?.parts?.way as
+    | string
+    | undefined;
   const typeWay = cat?.verbs?.[a.word];
   const variants = (cat?.variants ?? []).map((v, i) => ({ v, i }));
   // A tag the type (or one of its variants) carries may do the verb its own way.
@@ -2886,13 +2886,8 @@ async function dependingOn(a: StepAction, ctx: RunCtx): Promise<{ done: boolean;
   try {
     // A way is one line or several, each a step sentence (`run "<key>"` runs a flow or step by key),
     // run in order as one step.
-    const lines = way
-      .split(/\r?\n/)
-      .map((l) => l.trim())
-      .filter(Boolean);
     // The value the step typed or chose is {{value}} in each sentence.
-    const v = a.value !== undefined ? String(resolve(a.value)) : '';
-    const sentences = lines.map((l) => mapReferences(l, (raw) => (raw === 'value' ? v : undefined)));
+    const sentences = wayLines(way, a.value !== undefined ? String(resolve(a.value)) : '');
     const title =
       sentences.length === 1 ? sentences[0] : `${sentences[0]} (and ${sentences.length - 1} more lines)`;
     const value = await step(
@@ -2900,6 +2895,7 @@ async function dependingOn(a: StepAction, ctx: RunCtx): Promise<{ done: boolean;
       async () => {
         let last: unknown;
         for (const sentence of sentences) {
+          await meaningsReady(sentence);
           // `it` is the element on every line of the way.
           ctx.prev = loc;
           last = await runActions(parseSentence(sentence).actions, ctx);
@@ -3345,11 +3341,27 @@ function kitOf(ctx: RunCtx): DoKit {
     mode: ctx.mode,
     timeout: ctx.timeout ?? currentSettings().waitTime ?? 5000,
     past: (a) => runTensedCheck(a, ctx),
+    lines: (lines, it) => linesOn(lines, it, (actions) => runActions(actions, ctx)),
     async copies(thing) {
       const set = await foundSet(thing, ctx);
       return set.nodes.map((n) => copyOf(set.snap, n));
     },
   };
+}
+
+/** Run step lines one after another, `it` put back before each; what the last one gave. */
+async function linesOn(
+  lines: string[],
+  it: (() => void) | undefined,
+  run: (actions: StepAction[]) => Promise<unknown>,
+): Promise<unknown> {
+  let last: unknown;
+  for (const line of lines) {
+    await meaningsReady(line);
+    it?.();
+    last = await run(readStep(line).actions);
+  }
+  return last;
 }
 
 /** How a test's phrases read, keep and say values, on its page and in an app, and what only a test reaches. */
@@ -3694,6 +3706,7 @@ export async function pb(
   // its own blocks folder (its functions) loads once.
   await loadProfileBlocks(currentSettings().profile);
   ensureProfile(currentSettings().profile);
+  await meaningsReady(sentence);
   // Apps as folders: an app the sentence names is loaded, its values worked out.
   for (const n of appsNamedIn(sentence)) await prepareApp(n, info());
   // A named selector may be a small flow anywhere in the project: load them when one is named.
@@ -4103,6 +4116,7 @@ pb.test = async (sentence: string, opts: { page?: Page; timeout?: number } = {})
   await loadUsersFromData(process.cwd());
   await loadSelectorFiles(process.cwd());
   ensureProfile(currentSettings().profile);
+  await meaningsReady(sentence);
   const plan = readClaim(sentence);
   const ti = info();
   const ctx = await newCtx({ page: opts.page }, ti, plan.actions[0]);

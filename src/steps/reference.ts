@@ -26,7 +26,7 @@ export const REFERENCE_PAGES: { file: string; title: string; intro: string }[] =
     file: 'value-types.md',
     title: 'Value types and states',
     intro:
-      'Every value type and every state PlayBlocks ships. A project adds a value type in `valuetypes.selectors.yaml`, its words in `grammar.json`.',
+      "Every value type and every state PlayBlocks ships. A project adds a value type in `valuetypes.selectors.yaml`, and a state as a definition of a profile (`define('state', 'archived', { … })`).",
   },
   {
     file: 'settings.md',

@@ -102,7 +102,9 @@ test('a clash between two parents is flagged in the profile editor, and settled 
   const dir = freshProject(t, {
     'package.json': '{ "type": "module" }\n',
     'p.spec.ts': SPEC,
+    'profiles/Pega/profile.ts': 'export default profile({});\n',
     'profiles/Pega/types.selectors.yaml': 'categories:\n  Field: css=.pega\n',
+    'profiles/Common/profile.ts': 'export default profile({});\n',
     'profiles/Common/types.selectors.yaml': 'categories:\n  Field: css=.common\n',
     'profiles/Claims/profile.ts': "export default profile({ includes: ['Pega', 'Common'] });\n",
   });

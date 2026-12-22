@@ -1,18 +1,16 @@
-// Services of a project's own. What a service is (its own reporting tool, say) is defined in a
-// profile, as an entry of its services: fields with a type, a description, a default, and whether a
-// field is secret (and, for a health check, its address and calls). The root profile defines the
-// project's own; a named profile's are in force where it is. Values are ordinary inherited settings
+// Services of a project's own. What a service is (its own reporting tool, say) is a definition in a
+// profile, `define('service', 'tracker', { fields: … })`: fields with a type, a description, a
+// default, and whether a field is secret (and, for a health check, its address and calls). The root
+// profile's are in force everywhere; a named profile's are where it is. Values are ordinary inherited settings
 // (`serviceValues: { <key>: { ... } }`) set on the root profile or any block below; a secret field
 // is never written in a file: it comes from the environment variable its definition names, and is
 // masked everywhere. The project's own reporter or hook code reads the merged values with
 // serviceSettings('<key>'). The ReportPortal block is one such service, shipped with PlayBlocks (its
 // definition is built in; its values keep their own key, reportPortal).
-import { existsSync, readdirSync, statSync } from 'node:fs';
-import { join } from 'node:path';
-import { readBlockFile, writeBlockFile } from '../data/index.ts';
 import { PbError } from '../registry/index.ts';
 import { addSecret } from '../template/index.ts';
 import { currentSettings, onCheckServices } from '../settings/index.ts';
+import { chainTo, heldOf, profileFolders } from './profilefiles.ts';
 
 interface SettingsField {
   type: 'text' | 'number' | 'boolean' | string[];
@@ -23,12 +21,21 @@ interface SettingsField {
   env?: string;
 }
 
-interface SettingsBlockDef {
-  key: string;
-  name: string;
-  help?: string;
+/** What a service is, as its definition says: its fields, and what its health check asks of it. */
+export interface ServiceDef {
+  /** Its name for people. */
+  name?: string;
+  about?: string;
   /** How its values are set. */
   example?: string;
+  fields?: Record<string, SettingsField>;
+  address?: string;
+  calls?: string[];
+}
+
+interface SettingsBlockDef extends ServiceDef {
+  key: string;
+  name: string;
   fields: Record<string, SettingsField>;
   builtIn?: boolean;
   /** The profile that defines it (default: the root profile) and its file; none for a built-in one. */
@@ -37,11 +44,12 @@ interface SettingsBlockDef {
 }
 
 /** The ReportPortal block, as a definition like any other. */
-const REPORTPORTAL_BLOCK: SettingsBlockDef = {
+export const REPORTPORTAL: SettingsBlockDef = {
   key: 'reportPortal',
   name: 'ReportPortal',
   builtIn: true,
-  help: 'Results to a ReportPortal server through its own Playwright agent: pictures as ordinary attachments and a link back to the run in the dashboard. Its values are the setting reportPortal.',
+  about:
+    'Results to a ReportPortal server through its own Playwright agent: pictures as ordinary attachments and a link back to the run in the dashboard. Its values are the setting reportPortal.',
   example: "reportPortal: { endpoint: 'https://rp.example.com/api/v1', project: 'shop', launch: 'nightly' }",
   fields: {
     endpoint: { type: 'text', help: 'The server, for example https://rp.example.com/api/v1' },
@@ -62,114 +70,42 @@ const envName = (key: string, field: string) =>
     .replace(/\W+/g, '_')
     .toUpperCase();
 
-/** Every profile folder with a settings block: the root profile (default) and each named one, nested as Pega/Claims. */
-function profilesWithBlocks(cwd: string): string[] {
-  const out: string[] = [];
-  const walk = (dir: string, at: string[]) => {
-    let names: string[];
-    try {
-      names = readdirSync(dir).sort();
-    } catch {
-      return;
-    }
-    for (const n of names) {
-      if (n.startsWith('.') || n === 'node_modules') continue;
-      const full = join(dir, n);
-      try {
-        if (!statSync(full).isDirectory()) continue;
-      } catch {
-        continue;
-      }
-      if (existsSync(join(full, 'profile.ts'))) out.push([...at, n].join('/'));
-      if (at.length < 6) walk(full, [...at, n]);
-    }
-  };
-  walk(join(cwd, 'profiles'), []);
-  return out;
+/** What else is wrong with a service's definition, beside its parts. */
+export function serviceProblem(key: string, parts: Record<string, unknown> | 'off'): string | undefined {
+  if (key === REPORTPORTAL.key)
+    return `${key} is shipped with PlayBlocks; the project's service has a key of its own`;
+  if (parts === 'off') return undefined;
+  if (!/^[A-Za-z][\w-]*$/.test(key))
+    return `not a service key: ${key} (letters, digits, dashes and underscores)`;
+  if (parts.above === undefined && !['fields', 'address', 'calls'].some((k) => parts[k] !== undefined))
+    return 'it says no fields, and no address or calls for a health check';
+  for (const [n, f] of Object.entries((parts.fields ?? {}) as Record<string, unknown>))
+    if (!f || typeof f !== 'object' || !('type' in f)) return `its field ${n} is { type, help, default }`;
+  return undefined;
 }
 
-const fileOf = (profile: string) => `profiles/${profile}/profile.ts`;
-
 /**
- * Every service with fields that the profiles define (only those named, or every profile), and the
- * built-in ones. A service is defined once: a key two profiles define is the innermost one's.
+ * Every service with fields that the profiles define (those of the chains given, or of every profile),
+ * and the built-in ones. A service is defined once: a key two profiles of a chain define is the
+ * innermost one's.
  */
 export function settingsBlocks(cwd = process.cwd(), profiles?: string[]): SettingsBlockDef[] {
-  const out: SettingsBlockDef[] = [REPORTPORTAL_BLOCK];
-  for (const profile of profiles ?? profilesWithBlocks(cwd)) {
-    const file = fileOf(profile);
-    const h = readBlockFile(
-      join(cwd, 'profiles', ...profile.split('/'), 'profile.ts'),
-      'profile',
-      file,
-    )?.header;
-    const services = (h?.services ?? {}) as Record<string, Partial<SettingsBlockDef>>;
-    if (typeof services !== 'object' || Array.isArray(services))
-      throw new PbError('E_CONFIG', `${file}: services is a map of services by key`);
-    for (const [key, d] of Object.entries(services)) {
-      if (!d || typeof d !== 'object' || d.fields === undefined) continue;
-      if (typeof d.fields !== 'object' || Array.isArray(d.fields))
-        throw new PbError(
-          'E_CONFIG',
-          `${file}: services.${key}.fields is { <name>: { type, help, default } }`,
-        );
-      const fields = structuredClone(d.fields) as Record<string, SettingsField>;
-      for (const [n, fd] of Object.entries(fields)) if (fd.secret) fd.env ??= envName(key, n);
-      const def: SettingsBlockDef = {
-        key,
-        name: d.name ?? key,
-        ...(d.help ? { help: d.help } : {}),
-        ...(d.example ? { example: d.example } : {}),
-        fields,
-        profile,
-        file,
-      };
+  const out: SettingsBlockDef[] = [REPORTPORTAL];
+  for (const name of profiles ?? profileFolders(cwd))
+    for (const { key, parts, profile, own } of heldOf(cwd, chainTo(cwd, name), 'service')) {
       const had = out.findIndex((x) => x.key === key);
+      if (!parts?.fields) {
+        if (had > 0) out.splice(had, 1);
+        continue;
+      }
+      const { fields: given, ...more } = parts as ServiceDef;
+      const fields = structuredClone(given!);
+      for (const [n, fd] of Object.entries(fields)) if (fd.secret) fd.env ??= envName(key, n);
+      const def: SettingsBlockDef = { ...more, key, name: more.name ?? key, fields, profile, file: own.file };
       if (had > 0) out[had] = def;
       else if (had < 0) out.push(def);
     }
-  }
   return out;
-}
-
-/** Define a service in a profile (the root profile, default, unless named): an entry of its services, written back at once. */
-export function writeSettingsBlock(
-  cwd: string,
-  key: string,
-  def: { name?: string; help?: string; example?: string; fields: Record<string, SettingsField> },
-  profile = 'default',
-): string {
-  if (!/^[A-Za-z][\w-]*$/.test(key))
-    throw new PbError('E_INPUT', `not a service key: ${key} (letters, digits, dashes and underscores)`);
-  if (!def.fields || typeof def.fields !== 'object' || Array.isArray(def.fields))
-    throw new PbError('E_INPUT', 'a service needs fields: { <name>: { type, help, default } }');
-  if (key === REPORTPORTAL_BLOCK.key)
-    throw new PbError('E_INPUT', `${key} is shipped with PlayBlocks; give the project's service its own key`);
-  const file = fileOf(profile);
-  const full = join(cwd, 'profiles', ...profile.split('/'), 'profile.ts');
-  const header = { ...(readBlockFile(full, 'profile', file)?.header ?? {}) };
-  header.services = { ...((header.services ?? {}) as Record<string, unknown>), [key]: def };
-  writeBlockFile(full, 'profile', header, '', file);
-  settingsBlocks(cwd);
-  return file;
-}
-
-/** Add a secret-field definition to a profile (the root profile, default, unless named): its secretFields list. */
-export function writeSecretField(cwd: string, d: Record<string, unknown>, profile = 'default'): string {
-  const keys = ['type', 'autocomplete', 'words', 'attribute', 'about', 'example'];
-  if (!d || typeof d !== 'object' || Array.isArray(d) || !Object.keys(d).length)
-    throw new PbError(
-      'E_INPUT',
-      'a secret field is { type, autocomplete, words, attribute, about, example }',
-    );
-  for (const k of Object.keys(d))
-    if (!keys.includes(k)) throw new PbError('E_INPUT', `a secret field has no "${k}"`, { candidates: keys });
-  const file = fileOf(profile);
-  const full = join(cwd, 'profiles', ...profile.split('/'), 'profile.ts');
-  const header = { ...(readBlockFile(full, 'profile', file)?.header ?? {}) };
-  header.secretFields = [...((header.secretFields ?? []) as unknown[]), d];
-  writeBlockFile(full, 'profile', header, '', file);
-  return file;
 }
 
 /** A secret field written as a value is refused: secrets live only in the environment. */
@@ -198,17 +134,14 @@ export function checkServices(v: unknown, where: string, cwd = process.cwd()): v
 /** A service's values here: defaults, then the inherited settings, then secrets from the environment. */
 export function serviceSettings(key: string, cwd = process.cwd()): Record<string, unknown> {
   // The services of the profiles in force: the root profile and each level of the one switched on.
-  let named: string[] = [];
+  let profile: string | undefined;
   try {
-    const p = String(currentSettings().profile ?? '')
-      .split(/[\\/]/)
-      .filter(Boolean);
-    named = p.map((_, i) => p.slice(0, i + 1).join('/'));
+    profile = currentSettings().profile;
   } catch {}
-  const def = settingsBlocks(cwd, ['default', ...named]).find((d) => d.key === key);
+  const def = settingsBlocks(cwd, [profile ?? '']).find((d) => d.key === key);
   if (!def)
     throw new PbError('E_NOT_FOUND', `no service "${key}" in the profiles in force`, {
-      possibleCause: `the service may not be defined yet (services: { ${key}: { fields: { ... } } } in a profile, profiles/default/profile.ts for the project)`,
+      possibleCause: `the service may not be defined yet (define('service', '${key}', { fields: { ... } }) in a file of a profile, profiles/default for the project)`,
     });
   const out: Record<string, unknown> = {};
   for (const [n, f] of Object.entries(def.fields))

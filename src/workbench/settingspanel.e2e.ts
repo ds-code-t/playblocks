@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { after, before, test } from 'node:test';
 import { type Browser, chromium, type Page } from '@playwright/test';
-import { freshProject } from '../../scripts/testkit.ts';
+import { defineIn, freshProject } from '../../scripts/testkit.ts';
 import { loadRegistry } from '../cli/index.ts';
 import { detectBrowsers } from '../config/index.ts';
 import { startWorkbench } from './index.ts';
@@ -38,9 +38,11 @@ test('the settings panel: project and block settings, inherited values and their
   const dir = freshProject(t, {
     'package.json': '{ "type": "module" }\n',
     'p.spec.ts': SPEC,
-    // A service of the project's own, defined in the root profile.
-    'profiles/default/profile.ts':
-      "export default profile({ services: { myReporter: { name: 'My reporter', fields: { endpoint: { type: 'text', help: 'Where results go' }, token: { type: 'text', secret: true } } } } });\n",
+  });
+  // A service of the project's own.
+  defineIn(dir, 'service', 'myReporter', {
+    name: 'My reporter',
+    fields: { endpoint: { type: 'text', help: 'Where results go' }, token: { type: 'text', secret: true } },
   });
   const wb = await startWorkbench({ cwd: dir, registry: await loadRegistry(), host: false });
   t.after(() => wb.stop());

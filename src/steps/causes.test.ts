@@ -3,16 +3,22 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { BUILTIN_CAUSES, causeLine, entryMatches, possibleCauses } from './causes.ts';
 
+/** A cause of the project's own, as a profile in force gives it; without what to say, switched off. */
+const own = (key: string, when: string, cause?: string) => ({
+  key,
+  profile: 'default',
+  ...(cause ? { parts: { when, cause } } : {}),
+});
 const flag = (condition: string, detail: string) => ({ condition, detail });
 
 test('entries match by pattern, text, code and condition', () => {
   const f = { message: 'Timeout: the VPN gateway refused', code: 'E_TIMEOUT' };
-  assert.equal(entryMatches({ when: '/vpn/i', cause: 'c' }, f, []), true);
-  assert.equal(entryMatches({ when: 'vpn gateway', cause: 'c' }, f, []), true);
-  assert.equal(entryMatches({ when: 'code:E_TIMEOUT', cause: 'c' }, f, []), true);
-  assert.equal(entryMatches({ when: 'code:E_INPUT', cause: 'c' }, f, []), false);
-  assert.equal(entryMatches({ when: 'condition:unfilled', cause: 'c' }, f, []), false);
-  const hits = entryMatches({ when: 'condition:unfilled', cause: 'c' }, f, [flag('unfilled', 'x')]);
+  assert.equal(entryMatches({ when: '/vpn/i' }, f, []), true);
+  assert.equal(entryMatches({ when: 'vpn gateway' }, f, []), true);
+  assert.equal(entryMatches({ when: 'code:E_TIMEOUT' }, f, []), true);
+  assert.equal(entryMatches({ when: 'code:E_INPUT' }, f, []), false);
+  assert.equal(entryMatches({ when: 'condition:unfilled' }, f, []), false);
+  const hits = entryMatches({ when: 'condition:unfilled' }, f, [flag('unfilled', 'x')]);
   assert.ok(Array.isArray(hits) && hits.length === 1);
 });
 
@@ -20,28 +26,21 @@ test("the project's lines come first and are marked; built-in ones are still lis
   const lines = possibleCauses(
     { message: 'element is covered by another element' },
     [],
-    [{ when: '/covered/', cause: 'the cookie banner may still be open', from: 'profile default' }],
+    [own('cookie banner', '/covered/', 'the cookie banner may still be open')],
   );
   assert.equal(lines[0].project, true);
-  assert.equal(
-    causeLine(lines[0]),
-    'Possible cause (project, profile default): the cookie banner may still be open',
-  );
+  assert.equal(causeLine(lines[0]), 'Possible cause (project): the cookie banner may still be open');
   assert.ok(lines.some((l) => !l.project && /covering/.test(l.cause)));
 });
 
-test('a project entry replaces a built-in one by its id, or drops it with off', () => {
+test("a project's cause under a built-in one's name takes its place, and one switched off is gone", () => {
   const msg = { message: 'element is covered' };
-  const replaced = possibleCauses(
-    msg,
-    [],
-    [{ when: '/covered/', cause: 'the overlay', replaces: 'covered' }],
-  );
+  const replaced = possibleCauses(msg, [], [own('covered', '/covered/', 'the overlay')]);
   assert.deepEqual(
     replaced.map((l) => l.cause),
     ['the overlay'],
   );
-  const dropped = possibleCauses(msg, [], [{ when: '/covered/', cause: 'off', replaces: 'covered' }]);
+  const dropped = possibleCauses(msg, [], [own('covered', '')]);
   assert.equal(dropped.length, 0);
 });
 

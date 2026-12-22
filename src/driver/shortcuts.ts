@@ -1,7 +1,8 @@
 // Keys by system. "Control" is the real Control key
 // on every system. A key block has a slot for each system and presses the one for the system it
 // runs on; the built-in shortcuts (Select all, Copy, Paste …) are made from that block, so opening
-// one shows exactly which keys it presses, and a project makes its own the same way.
+// one shows exactly which keys it presses, and a project's own are definitions of its profiles made
+// the same way (`define('shortcut', 'Save all', { mac: 'Meta+Alt+S', otherwise: 'Control+Shift+S' })`).
 
 type System = 'mac' | 'windows' | 'linux';
 
@@ -45,29 +46,29 @@ const BUILT_IN: [string, KeysBySystem][] = [
 const table = new Map<string, Shortcut>();
 for (const [name, keys] of BUILT_IN) table.set(name.toLowerCase(), { name, keys, builtIn: true });
 
-/** A shortcut of the project's own, made like the built-in ones: one key block. */
-export function defineShortcut(name: string, keys: KeysBySystem): void {
-  table.set(name.trim().toLowerCase(), { name: name.trim(), keys, builtIn: false });
-}
-
-/** Every shortcut, built-in first. */
+/** Every shortcut in force: the built-in ones, then the profiles' own. */
 export function shortcutList(): Shortcut[] {
-  return [...table.values()].sort((a, b) => Number(b.builtIn) - Number(a.builtIn));
+  return [
+    ...[...table].filter(([k]) => !offInProfiles.has(k) && !fromProfiles.has(k)).map(([, s]) => s),
+    ...fromProfiles.values(),
+  ];
 }
+/** The shortcuts PlayBlocks ships, whatever the profiles in force say of them. */
+export const shippedShortcuts = (): Shortcut[] => [...table.values()];
 
-/** Shortcut names from the profiles in force: above the project's and the built-ins. */
+/** Shortcut names from the profiles in force: above the built-ins. */
 const fromProfiles = new Map<string, Shortcut>();
 
 /** Shortcut names the profiles switch off ("off"): not there, built-in or not. */
 const offInProfiles = new Set<string>();
 
-/** Put the profiles' shortcut names in force, replacing the set before; "off" switches one off. */
-export function setProfileShortcuts(map: Record<string, KeysBySystem | 'off'>): void {
+/** Put the profiles' shortcuts in force by name, replacing the set before; one with no keys is switched off. */
+export function setProfileShortcuts(own: Iterable<[name: string, keys: KeysBySystem | undefined]>): void {
   fromProfiles.clear();
   offInProfiles.clear();
-  for (const [name, keys] of Object.entries(map))
-    if (keys === 'off') offInProfiles.add(name.trim().toLowerCase());
-    else fromProfiles.set(name.trim().toLowerCase(), { name: name.trim(), keys, builtIn: false });
+  for (const [name, keys] of own)
+    if (!keys) offInProfiles.add(name.toLowerCase());
+    else fromProfiles.set(name.toLowerCase(), { name, keys, builtIn: false });
 }
 
 /** A shortcut by its name (any case), or undefined. */

@@ -5,7 +5,7 @@ import { main } from '../cli/index.ts';
 import { freshProject } from '../../scripts/testkit.ts';
 
 test('grammar.words lists every definition anywhere, with where it comes from and where it is removed', async (t) => {
-  const dir = freshProject(t, { 'profiles/Shop/.keep': '' });
+  const dir = freshProject(t, {});
   type Entry = {
     key: string;
     kind: string;
@@ -19,13 +19,14 @@ test('grammar.words lists every definition anywhere, with where it comes from an
     assert.ok(e.ok, JSON.stringify(e));
     return (e.items as Record<string, unknown>[])[0] as { count: number; entries: Entry[]; keys: string[] };
   };
-  await at('profile.grammar', 'Shop', '--action', 'word', '--key', 'nudge', '--kind', 'verb');
-  await at('profile.grammar', 'Shop', '--action', 'remove', '--key', 'near');
+  await at('profile.new', 'Shop');
+  await at('defs.add', 'project/Shop', '--kind', 'verb', '--key', 'nudge', '--value', '{"way":"click it"}');
+  await at('defs.change', 'project/Shop/relation/near', '--action', 'off');
   const all = (await at('grammar.words')).entries;
   const click = all.find((w) => w.key === 'click');
   assert.deepEqual(click?.where, [{ from: 'PlayBlocks', file: 'src/backbone/definitions.ts' }]);
   assert.deepEqual(all.find((w) => w.key === 'nudge')?.where, [
-    { from: 'profile Shop', file: 'profiles/Shop/grammar.json' },
+    { from: 'profile Shop', file: 'profiles/Shop/verbs/nudge.ts' },
   ]);
   assert.deepEqual(all.find((w) => w.key === 'near')?.removedIn, ['profile Shop']);
   assert.deepEqual((await at('grammar.words', '--from', 'Shop', '--plain')).keys, ['nudge']);

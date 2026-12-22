@@ -11,7 +11,7 @@ import { misfits, read, wordsTagged } from '../backbone/index.ts';
 import { main } from '../cli/index.ts';
 import { CATALOG, registerCategory, typeTags, unregisterCategory } from '../element-types/index.ts';
 import { defineValueType, removeValueType, valueTypeTags } from '../lexicon/index.ts';
-import { tempDir } from '../../scripts/testkit.ts';
+import { defineIn, tempDir } from '../../scripts/testkit.ts';
 import { stepDefinitions, stepEngine, useGrammar } from './core.ts';
 import { parseSentence, said } from './grammar.ts';
 import { checkType, tagFits } from './tags.ts';
@@ -324,10 +324,7 @@ test('a type carrying a tag the library does not have is refused as it loads; a 
   const bad = await run('parse', 'click the Promo Card');
   assert.equal(bad.ok, false);
   assert.match(String(bad.err?.msg), /carries the tag "pinnable", which is not in the tag library/);
-  writeFileSync(
-    join(dir, 'grammar.json'),
-    `${JSON.stringify({ tags: { pinnable: { about: 'It can be pinned to the top.' } } })}\n`,
-  );
+  defineIn(dir, 'tag', 'pinnable', { about: 'It can be pinned to the top.' });
   const ok = await run('parse', 'click the Promo Card');
   assert.ok(ok.ok, JSON.stringify(ok.err));
 });

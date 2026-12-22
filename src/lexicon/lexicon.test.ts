@@ -7,7 +7,7 @@ import {
   kindsHeld,
   isOf,
   plainOf,
-  defineDefinition,
+  defineMeaning,
   resetDefinitions,
   type Adapter,
   checkQuantifiedSlots,
@@ -396,11 +396,9 @@ describe('quantifiers: the worked table', () => {
     assert.equal(await holds('the 1st Row is "Open"'), true);
     assert.equal(await holds('the 1st Row is "Closed"'), false);
     assert.equal(await holds('the 1st Row is not "Closed"'), true);
-    defineDefinition(
-      'coupling',
-      'is',
-      (have, want) => String(have).toLowerCase() === String(want).toLowerCase(),
-    );
+    const compare = (have: unknown, want: unknown) =>
+      String(have).toLowerCase() === String(want).toLowerCase();
+    defineMeaning('coupling:is', { compare }, { from: 'a test' });
     try {
       assert.equal(await holds('the 1st Row is "OPEN"'), true, 'its own definition');
       assert.equal(await holds('the 1st Row equals "OPEN"'), false, 'equals is not touched by it');

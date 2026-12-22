@@ -5,6 +5,7 @@
 // A project may replace a shipped doer with `defineDoer` (principle 22).
 import { categoryList, typeTags } from '../element-types/index.ts';
 import { PbError } from '../registry/index.ts';
+import { mapReferences } from '../template/index.ts';
 import { verbRead } from './core.ts';
 import { type StepAction, type Target, word } from './grammar.ts';
 import { textReadAs, valueReadAs } from './readas.ts';
@@ -39,6 +40,8 @@ export interface DoKit {
   forget(name: string): void;
   /** A line in the run log, at a level. */
   say(level: string, msg: string): void;
+  /** Run step lines one after another, each with `it` as it is now; what the last one gave. */
+  lines(lines: string[], it?: () => void): Promise<unknown>;
   /** Frozen copies of the elements a thing names (what each showed, its attributes), where the surface has a page. */
   copies?(thing: Target): Promise<unknown[]>;
   /** What only a test reaches (its places, its output folder), where the phrase runs in one. */
@@ -86,9 +89,36 @@ export function defineDoer(key: string, d: Doer, takes?: (a: StepAction) => bool
   doers.set(word(key), { d, ...(takes ? { takes } : {}) });
 }
 
+/** The step lines a verb's own way is: one or several, `{{value}}` the value the step gives. */
+export const wayLines = (way: string, value: string): string[] =>
+  way
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter(Boolean)
+    .map((l) => mapReferences(l, (raw) => (raw === 'value' ? value : undefined)));
+
+/** A verb of the project's own: the steps its definition says, for each element the phrase names. */
+const ownWay: Doer = async (a, k) => {
+  const lines = wayLines(a.way!, a.value === undefined ? '' : k.text(a.value));
+  k.say('info', `${a.word} runs "${lines.join('; ')}" (its own definition)`);
+  if (!a.target) return k.lines(lines);
+  // Found first, then done: looking for a thing tries again, and a step of the way is never done twice.
+  const hits: unknown[] = [];
+  await k.surface.each(a, a.target, async (hit) => {
+    hits.push(hit);
+  });
+  let last: unknown;
+  for (const hit of hits) {
+    // `it` is the element on every line of the way, and after it.
+    last = await k.lines(lines, () => k.surface.them([hit]));
+    k.surface.them([hit]);
+  }
+  return verbRead(a.word)?.gives?.shape === 'the element' ? undefined : last;
+};
+
 /** The doer of a phrase's word, if it has one for what the phrase acts on. */
 export function doerOf(a: StepAction): Doer | undefined {
-  const x = doers.get(a.word);
+  const x = a.way === undefined ? doers.get(a.word) : { d: ownWay, takes: undefined };
   if (!x || (x.takes && !x.takes(a))) return undefined;
   const need = bareNeed(a);
   return (p, k) => {

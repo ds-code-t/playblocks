@@ -3187,13 +3187,15 @@ const TAGS: Definitions['tags'] = {
 
 interface KindLabel {
   label: string;
+  said?: string;
   option?: string;
   group?: string;
   colour: string;
 }
 
 /**
- * Each word kind's name for people (a heading over its words in the Workbench), and for a kind of
+ * Each word kind's name for people (a heading over its words in the Workbench), what one of its
+ * words is called where that is not the kind's id, and for a kind of
  * option a phrase may take, the word naming that option in the phrase's menu (how, saving …), and
  * the Blocks tab group its words are listed in (More when it names none: a new kind needs nothing),
  * and the colour role its words are drawn in, by what they say in a step: an action, a check, a
@@ -3203,20 +3205,25 @@ interface KindLabel {
  */
 export const KIND_LABELS: Record<string, KindLabel> = {
   verb: { label: 'Actions', group: 'Actions', colour: 'action' },
-  claimverb: { label: 'Comparisons', group: 'Checks', colour: 'check' },
-  condition: { label: 'Conditions', group: 'Conditions, groups and flows', colour: 'condition' },
-  relation: { label: 'Context words', group: 'Context', colour: 'context' },
-  position: { label: 'Positions', group: 'Context', colour: 'thing' },
+  claimverb: { label: 'Comparisons', said: 'comparing word', group: 'Checks', colour: 'check' },
+  condition: {
+    label: 'Conditions',
+    said: 'condition word',
+    group: 'Conditions, groups and flows',
+    colour: 'condition',
+  },
+  relation: { label: 'Context words', said: 'place word', group: 'Context', colour: 'context' },
+  position: { label: 'Positions', said: 'position word', group: 'Context', colour: 'thing' },
   adverb: { label: 'Adverbs', option: 'how', colour: 'action' },
   unit: { label: 'Units', colour: 'value' },
-  quantifier: { label: 'How many', colour: 'thing' },
+  quantifier: { label: 'How many', said: 'how-many word', colour: 'thing' },
   measure: { label: 'Measures', colour: 'value' },
-  order: { label: 'Orders', colour: 'check' },
-  saveoption: { label: 'Save options', option: 'saving', colour: 'action' },
-  runoption: { label: 'Run options', option: 'running', colour: 'action' },
-  trackoption: { label: 'Tracking options', option: 'tracking', colour: 'action' },
-  endoption: { label: 'End options', option: 'ending', colour: 'action' },
-  mode: { label: 'Modes', colour: 'check' },
+  order: { label: 'Orders', said: 'order word', colour: 'check' },
+  saveoption: { label: 'Save options', said: 'save option', option: 'saving', colour: 'action' },
+  runoption: { label: 'Run options', said: 'run option', option: 'running', colour: 'action' },
+  trackoption: { label: 'Tracking options', said: 'tracking option', option: 'tracking', colour: 'action' },
+  endoption: { label: 'End options', said: 'end option', option: 'ending', colour: 'action' },
+  mode: { label: 'Modes', said: 'mode word', colour: 'check' },
   actor: { label: 'Actors', colour: 'action' },
   // The articles are part of every thing: none listed as words of their own.
   article: { label: 'Articles', group: '', colour: 'thing' },

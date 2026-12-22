@@ -6,6 +6,7 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { parse as parseBabel } from '@babel/parser';
+import { plainValue } from '../data/index.ts';
 import { PbError } from '../registry/index.ts';
 import { toPosix } from '../paths/index.ts';
 
@@ -49,39 +50,8 @@ function parse(src: string): N | undefined {
   }
 }
 
-/** A literal AST node as a plain value (strings, numbers, booleans, arrays, objects); else undefined. */
-function literal(n: N | undefined): unknown {
-  if (!n) return undefined;
-  switch (n.type) {
-    case 'StringLiteral':
-    case 'NumericLiteral':
-    case 'BooleanLiteral':
-      return n.value;
-    case 'NullLiteral':
-      return null;
-    case 'TemplateLiteral':
-      return (n.expressions as N[]).length
-        ? undefined
-        : (n.quasis as { value: { cooked: string } }[]).map((q) => q.value.cooked).join('');
-    case 'ArrayExpression':
-      return (n.elements as N[]).map((e) => literal(e));
-    case 'ObjectExpression': {
-      const o: Record<string, unknown> = {};
-      for (const p of n.properties as N[]) {
-        if (p.type !== 'ObjectProperty') continue;
-        const k = p.key as N;
-        const key = k.type === 'Identifier' ? (k.name as string) : (literal(k) as string);
-        if (typeof key === 'string') o[key] = literal(p.value as N);
-      }
-      return o;
-    }
-    case 'TSAsExpression':
-    case 'TSSatisfiesExpression':
-      return literal(n.expression as N);
-    default:
-      return undefined;
-  }
-}
+/** A literal AST node as a plain value; undefined for what is none. */
+const literal = (n: N | undefined): unknown => n && plainValue(n as never, () => undefined);
 
 function paramsOf(fn: N | undefined): { name: string }[] {
   if (!fn || !Array.isArray(fn.params)) return [];

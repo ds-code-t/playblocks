@@ -1,10 +1,10 @@
 // The operations behind the step blocks: a line cut into its blocks by the grammar, with the reason
 // when it does not read, and a new test file to start from.
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { tempDir } from '../../scripts/testkit.ts';
+import { defineIn, tempDir } from '../../scripts/testkit.ts';
 import { sentenceRead, specNew } from './ops.ts';
 
 const ctxOf = (cwd: string) => ({ cwd }) as never;
@@ -49,13 +49,7 @@ test('sentence.read cuts each line into its phrases, and says why a line does no
 
 test('sentence.read reads with the grammar of the project it is asked in', async (t) => {
   const dir = tempDir(t, 'pb-sent-');
-  writeFileSync(
-    join(dir, 'grammar.json'),
-    `${JSON.stringify({
-      words: [{ key: 'archived', kind: 'state', about: 'Moved to the archive.' }],
-      meanings: { 'state:archived': { shows: '.gone' } },
-    })}\n`,
-  );
+  defineIn(dir, 'state', 'archived', { about: 'Moved to the archive.', meaning: { shows: '.gone' } });
   const [read] = (await sentenceRead.run(
     { lines: ['ensure the "Case 7" Row is archived'] },
     ctxOf(dir),

@@ -73,7 +73,7 @@ test('comparison modifiers on a page: loosely per comparison, the comparison set
   t.after(() => browser.close());
   const { setSettings } = await import('../settings/index.ts');
   const { currentScope } = await import('../data/index.ts');
-  const { defineDefinition, resetDefinitions } = await import('../lexicon/index.ts');
+  const { defineMeaning, resetDefinitions } = await import('../lexicon/index.ts');
   const ok = (s: string) => runSentence(page, s, { timeout: 300 });
   await assert.rejects(ok('ensure the Cell containing "order done"'));
   await ok('ensure the Cell loosely contains "order done"');
@@ -82,7 +82,7 @@ test('comparison modifiers on a page: loosely per comparison, the comparison set
     await ok('ensure the Cell containing "order done"');
   });
   t.after(() => resetDefinitions());
-  defineDefinition('modifier', 'tidily', (h, w, _x, base) => base(h.toLowerCase(), w.toLowerCase()));
+  defineMeaning('modifier:tidily', { like: 'loosely' }, { from: 'a test' });
   await ok('ensure the Cell containing "order done"');
 });
 

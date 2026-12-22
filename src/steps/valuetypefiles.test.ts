@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, test } from 'node:test';
 import { read } from '../backbone/index.ts';
+import { main } from '../cli/index.ts';
 import { resetValueTypes, valueTypeDef } from '../lexicon/index.ts';
 import { stepEngine } from './core.ts';
 import { loadSelectorFiles, valueTypeFromFile } from './session.ts';
@@ -13,6 +14,8 @@ import { loadSelectorFiles, valueTypeFromFile } from './session.ts';
 const dir = mkdtempSync(join(tmpdir(), 'pb-vtfiles-'));
 after(() => rmSync(dir, { recursive: true, force: true }));
 mkdirSync(join(dir, 'profiles', 'Pega', 'Claims'), { recursive: true });
+for (const n of ['Pega', 'Pega/Claims'])
+  writeFileSync(join(dir, 'profiles', n, 'profile.ts'), 'export default profile({});\n');
 writeFileSync(
   join(dir, 'valuetypes.selectors.yaml'),
   "valueTypes:\n  ticket-id:\n    writings: ['TK-\\d{4}']\n",
@@ -46,8 +49,20 @@ test('those value types are words of the grammar where they are in force', async
   assert.equal(read(stepEngine(dir, ['default']), line('order-id')).ok, false, 'and not outside it');
 });
 
+test("grammar.read and grammar.lookup know a file's value type where it is in force", async () => {
+  const ask = async (...line: string[]) => {
+    const r = await main(line, { out: () => {}, cwd: dir, env: {} });
+    assert.ok(r.ok, JSON.stringify(r.err));
+    return JSON.stringify(r.items);
+  };
+  const line = 'ensure "TK-1234" is a ticket-id';
+  assert.match(await ask('grammar.read', line), /"ok":true/, "the project's own is in force");
+  assert.match(await ask('grammar.lookup', 'ticket-id'), /"kind":"valuetype"/);
+  assert.match(await ask('grammar.lookup', 'order-id', '--profile', 'Pega'), /"kind":"valuetype"/);
+  assert.match(await ask('grammar.lookup', 'order-id'), /"found":0/, 'not outside Pega');
+});
+
 test('valuetypes.try reads the files and the profile in force', async () => {
-  const { main } = await import('../cli/index.ts');
   const run = (...a: string[]) => main(a, { out: () => {}, cwd: dir, env: {} });
   const pega = await run('valuetypes.try', 'order-id', 'PEGA-123456', '--profile', 'Pega');
   assert.ok(pega.ok, JSON.stringify(pega));

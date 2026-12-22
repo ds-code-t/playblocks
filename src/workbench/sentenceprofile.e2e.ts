@@ -9,6 +9,7 @@ test('sentence.read knows the types of the profile folders in force', async (t) 
   const dir = freshProject(t, {
     'package.json': '{ "type": "module" }\n',
     'profiles/default/types.selectors.yaml': 'categories:\n  Promo Card:\n    query: css=.promo\n',
+    'profiles/Pega/profile.ts': 'export default profile({});\n',
     'profiles/Pega/types.selectors.yaml': 'categories:\n  Field:\n    query: css=.pega-field\n',
   });
   const read = async (line: string, profile?: string) => {
@@ -31,6 +32,8 @@ test('sentence.read knows the types of the profile folders in force', async (t) 
     await read('enter "x" into the "Name" Field', 'Pega'),
     '"enter" needs the tag typeable, which the Field type does not carry',
   );
+  // Under a profile that is not there no line reads.
+  assert.equal(await read('click the "Name" Field', 'Pego'), 'no profile "Pego"');
   // Outside Pega, its Field is not in force: the shipped Field takes text.
   assert.equal(await read('enter "x" into the "Name" Field'), undefined);
 });

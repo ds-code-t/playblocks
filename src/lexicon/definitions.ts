@@ -121,16 +121,16 @@ const keyOf = (kind: Kind, word: string) => `${kind}:${norm(word)}`;
 const CORE_WORDS = ['every', 'any', 'no', 'ensure', 'verify', 'try'];
 
 /**
- * Define (or override) a word's meaning. With no scope it replaces the global default; with a type,
- * variant or profile it applies only there. `holds` narrows a coupling word to what it holds.
+ * Put a word's meaning in force over the shipped one. With no scope it replaces the global default;
+ * with a type, variant or profile it applies only there. `holds` narrows a coupling word to what it
+ * holds. A meaning comes from a word's definition (`defineMeaning`), never from a call of its own.
  */
-export function defineDefinition<K extends Kind>(
+function give<K extends Kind>(
   kind: K,
   word: string,
   def: Kinds[K],
-  opts: DefScope & { holds?: Holds; from?: string } = {},
+  opts: DefScope & { holds?: Holds; from: string },
 ): void {
-  if (!norm(word)) throw new PbError('E_INPUT', `a ${kind} definition needs a word`);
   const k = keyOf(kind, word);
   const scope: DefScope = {
     ...(opts.type ? { type: norm(opts.type) } : {}),
@@ -145,22 +145,13 @@ export function defineDefinition<K extends Kind>(
     def,
     scope,
     ...(opts.holds ? { holds: opts.holds } : {}),
-    from: opts.from ?? 'the project',
+    from: opts.from,
   } as Entry<Kind>);
   table.set(k, list);
 }
 
 const same = (a: DefScope, b: DefScope) =>
   a.type === b.type && a.variant === b.variant && a.profile === b.profile;
-
-/** Remove a project's definitions of a word (the shipped default comes back). */
-export function resetDefinition(kind: Kind, word: string): void {
-  const k = keyOf(kind, word);
-  table.set(
-    k,
-    (table.get(k) ?? []).filter((e) => e.shipped),
-  );
-}
 
 /** Remove the definitions one source gave (a definitions file read again drops what it no longer says). */
 export function resetDefinitionsFrom(from: string): void {
@@ -295,21 +286,28 @@ ship('mode', 'ensure', { ifItFails: 'stop' });
 ship('mode', 'verify', { ifItFails: 'soft' });
 ship('mode', 'try', { ifItFails: 'ignore' });
 
-/** The kinds of meaning a definitions file may give (principle 22). */
+/** The kinds of meaning a definition may give (principle 22). */
 const MEANING_KINDS: Kind[] = ['modifier', 'coupling', 'quantifier', 'mode', 'state'];
 
+/** What a meaning gives, one of these ways; the rest of its parts say where it applies. */
+const WAYS = ['like', 'ifItFails', 'atLeast', 'shows', 'compare', 'check'] as const;
+
 /**
- * A word's meaning given as data, as a profile's or the project's grammar.json writes it under
- * `meanings` (one profile and inheritance system for every word):
+ * A word's meaning as its parts, as the word's definition gives them (one profile and inheritance
+ * system for every word):
  *
  * - `{ like: "<word>" }`: mean what that word of the same kind means (any kind);
  * - `{ ifItFails: "stop" | "soft" | "ignore" }`: a mode word, what a step's failure does to its test;
  * - `{ atLeast: n, atMost: n }`: a quantifier that passes when that many members pass;
  * - `{ shows: "<selector or query>" }`: a state, told by what an element matches (a state may also
- *   be `like` another state: it then shows as that one does).
+ *   be `like` another state: it then shows as that one does);
+ * - `{ compare }`, code: an adverb's, given both sides as text, the comparing word and the plain
+ *   test; a comparing word's, given both sides;
+ * - `{ check, act }`, code: a how-many word's, given how many members passed of how many, and the
+ *   items an action takes.
  *
- * `type`, `variant` and `holds` narrow where it applies, as with defineDefinition. Nothing else is
- * read, and a meaning that cannot be made is an error naming its key: a file never half-loads.
+ * `type`, `variant` and `holds` narrow where it applies. Nothing else is read, and a meaning that
+ * cannot be made is an error naming its key: a file never half-loads.
  */
 export function defineMeaning(
   key: string,
@@ -324,17 +322,18 @@ export function defineMeaning(
     fail(`is not "<kind>:<word>" with a kind of ${MEANING_KINDS.join(', ')}`);
   const kind = m![1] as Kind;
   const word = m![2];
-  const known = ['like', 'ifItFails', 'atLeast', 'atMost', 'shows', 'type', 'variant', 'holds'];
+  const known = [...WAYS, 'atMost', 'act', 'type', 'variant', 'holds'];
   const extra = Object.keys(data).filter((k) => !known.includes(k));
   if (extra.length) fail(`has ${extra.join(', ')}, which a meaning does not take (${known.join(', ')})`);
   const scope = { type: data.type as string | undefined, variant: data.variant as string | undefined };
   const holds = data.holds as Holds | undefined;
   if (holds !== undefined && !['text', 'number', 'regex', 'element'].includes(holds))
     fail('holds text, number, regex or element only');
-  const ways = ['like', 'ifItFails', 'atLeast', 'shows'].filter(
-    (k) => k in data || (k === 'atLeast' && 'atMost' in data),
+  const ways = WAYS.filter(
+    (k) => k in data || (k === 'atLeast' && 'atMost' in data) || (k === 'check' && 'act' in data),
   );
-  if (ways.length !== 1) fail('gives exactly one of like, ifItFails, shows, or atLeast and atMost');
+  if (ways.length !== 1)
+    fail('gives exactly one of like, ifItFails, shows, compare, atLeast and atMost, or check and act');
   let def: Kinds[Kind];
   if (kind === 'state') {
     // A state like another shows as that one does: its shipped way, by name.
@@ -354,6 +353,17 @@ export function defineMeaning(
     });
     if (!src) fail(`is like "${data.like}", which is no ${kind} word`);
     def = src!.def;
+  } else if ('compare' in data) {
+    if (kind !== 'modifier' && kind !== 'coupling')
+      fail('gives compare to an adverb or a comparing word only');
+    if (typeof data.compare !== 'function') fail('gives compare as code: (have, want) => true or false');
+    def = data.compare as Modifier;
+  } else if (ways[0] === 'check') {
+    if (kind !== 'quantifier') fail('gives check and act to a how-many word only');
+    for (const k of ['check', 'act'])
+      if (data[k] !== undefined && typeof data[k] !== 'function') fail(`gives ${k} as code`);
+    const { check, act } = data as QuantifierDef;
+    def = { ...(check ? { check } : {}), ...(act ? { act } : {}) };
   } else if ('ifItFails' in data) {
     if (kind !== 'mode' || !Object.hasOwn(FAILURE_WAYS, String(data.ifItFails)))
       fail(`gives ifItFails (${Object.keys(FAILURE_WAYS).join(', ')}) to a mode word only`);
@@ -371,7 +381,7 @@ export function defineMeaning(
       ...(was?.def.act ? { act: was.def.act } : {}),
     };
   }
-  defineDefinition(kind, word, def!, {
+  give(kind, word, def!, {
     ...(scope.type ? { type: scope.type } : {}),
     ...(scope.variant ? { variant: scope.variant } : {}),
     ...(opts.profile ? { profile: opts.profile } : {}),

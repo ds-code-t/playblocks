@@ -5,13 +5,13 @@ import assert from 'node:assert/strict';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { type TestContext, test } from 'node:test';
-import { tempDir } from '../../scripts/testkit.ts';
-import { DEFINITIONS, EXAMPLES, read } from '../backbone/index.ts';
+import { defineIn, tempDir } from '../../scripts/testkit.ts';
+import { DEFINITIONS, EXAMPLES, read, type WordDef } from '../backbone/index.ts';
 import { main } from '../cli/index.ts';
 import { resetCatalog } from '../data/index.ts';
-import { defineDefinition, resetDefinition } from '../lexicon/index.ts';
+import { codeText } from '../registry/index.ts';
 import { query, Snapshot } from '../snapshot/index.ts';
-import { stepEngine } from './core.ts';
+import { stepEngine, useGrammar } from './core.ts';
 import { parseSentence } from './grammar.ts';
 import { seenOf } from './seen.ts';
 // The grammar the queries read descriptions with is put together by the steps module.
@@ -47,12 +47,6 @@ const words = [
   { key: 'middle', kind: 'position', about: 'The one in the middle.' },
   { key: 'Robot', kind: 'actor', about: 'A machine does it.', uses: [{ template: 'actor.self' }] },
   { key: 'boldly', kind: 'mode', about: 'The step may do as it likes.' },
-  {
-    key: 'poke',
-    kind: 'verb',
-    about: 'Pushes a little.',
-    uses: [{ template: 'action.do', accepts: { Obj: 'ActThing' } }],
-  },
   { key: 'kept warm', kind: 'saveoption', about: 'Saved warm.', tags: ['how'] },
   { key: 'at leisure', kind: 'runoption', about: 'Runs slowly.' },
   { key: 'quietly', kind: 'endoption', about: 'Ends with no word.' },
@@ -100,7 +94,6 @@ const LINES: Record<string, string[]> = {
   middle: ['click the middle Row', 'switch to the middle Tab', 'click the middle 2 Rows'],
   Robot: ['Robot clicks the "A" Button', 'Robot ensures the "A" Button is visible'],
   boldly: ['boldly click the "A" Button', 'boldly the "A" Button is visible'],
-  poke: ['poke the "A" Button'],
   'kept warm': ['save "a" kept warm as "x"', 'save "a" to the test kept warm as "x"'],
   'at leisure': ['run "Checkout" at leisure', 'run "Checkout" at leisure in the background'],
   quietly: ['pass the test quietly', 'pass the test anyway quietly'],
@@ -121,16 +114,23 @@ const LINES: Record<string, string[]> = {
     'ensure the "A" Button is a Gizmo',
   ],
 };
+/** The kinds a word of which is there with its meaning: a type file's. A block's own grammar may still name one. */
+const IN_FILES = ['type', 'valuetype'];
 /** The kinds a project adds no word to, and those whose meaning is the template its word stands in. */
 const NO_LINE: Record<string, string> = {
+  verb: 'it says the steps it runs, or its profile does not load',
   be: 'a rule of the grammar',
   do: 'a rule of the grammar',
   reference: 'a rule of the grammar',
   condition: 'the branch or the loop its template says',
 };
 
-/** A project of its own as the working folder, with these words and what is given of their meanings. */
-async function project(t: TestContext, meanings: object = {}, files: Record<string, string> = {}) {
+/** A project of its own as the working folder, with these words and what is given of their meanings, by key. */
+async function project(
+  t: TestContext,
+  meanings: Record<string, object> = {},
+  files: Record<string, string> = {},
+) {
   const dir = tempDir(t, 'pb-meaning-');
   const home = process.cwd();
   process.chdir(dir);
@@ -140,13 +140,14 @@ async function project(t: TestContext, meanings: object = {}, files: Record<stri
   });
   const all: Record<string, string> = {
     'package.json': '{ "type": "module" }\n',
-    'grammar.json': `${JSON.stringify({ words, meanings })}\n`,
     ...files,
   };
   for (const [name, text] of Object.entries(all)) {
     mkdirSync(join(dir, name, '..'), { recursive: true });
     writeFileSync(join(dir, name), text);
   }
+  for (const { key, kind, ...parts } of words.filter((w) => !IN_FILES.includes(w.kind)))
+    defineIn(dir, kind, key, { ...parts, ...(meanings[key] ? { meaning: meanings[key] } : {}) });
   resetCatalog();
   const run = (...a: string[]) => main(a, { out: () => {}, cwd: dir, env: {} });
   // The project's own types are read, as a run reads them.
@@ -166,7 +167,11 @@ const refused = (line: string, word: string) =>
 
 test('a word nothing gives a meaning is refused wherever it stands in a line', async (t) => {
   await project(t);
-  for (const { key } of words) for (const line of LINES[key]) refused(line, key);
+  const inFiles = words.filter((w) => IN_FILES.includes(w.kind));
+  for (const w of words) if (!inFiles.includes(w)) for (const line of LINES[w.key]) refused(line, w.key);
+  useGrammar({ words: inFiles as WordDef[] });
+  t.after(() => useGrammar(undefined));
+  for (const { key } of inFiles) for (const line of LINES[key]) refused(line, key);
 });
 
 test('every kind of word there is has a word among them, or says why it has none', () => {
@@ -181,7 +186,7 @@ test('every kind of word there is has a word among them, or says why it has none
 test('a word that has its meaning reads, in every place it may stand', async (t) => {
   await project(
     t,
-    { 'modifier:blindly': { like: 'loosely' } },
+    { blindly: { like: 'loosely' }, outweighs: { compare: codeText('(a, b) => a > b') } },
     { 'a.selectors.yaml': 'categories:\n  Case Row:\n    css: .case\n    states: { archived: .gone }\n' },
   );
   const compared = parseSentence('ensure "a" blindly equals "a"').actions[0];
@@ -192,9 +197,6 @@ test('a word that has its meaning reads, in every place it may stand', async (t)
   assert.throws(() => parseSentence('click the archived Button'), {
     possibleCause: /only Case Row says how it shows/,
   });
-  // A comparing word's meaning is code.
-  defineDefinition('coupling', 'outweighs', (a, b) => String(a).length > String(b).length);
-  t.after(() => resetDefinition('coupling', 'outweighs'));
   parseSentence('ensure "a" does not outweigh "b"');
   // What is asked of something known only when the step runs is asked again there.
   parseSentence('click the "7" Case Row, then ensure it is archived');
@@ -234,19 +236,42 @@ test('a state of a value is not asked of what is on the page, where it would say
   parseSentence('ensure {{done}} is not true');
 });
 
-test("a word the project's code names is not refused where that code has not run", async (t) => {
+test('a word whose meaning is code reads where that code has not run, and says so when it is asked', async (t) => {
   const line = 'ensure "a" blindly equals "a"';
-  const run = await project(
-    t,
-    {},
-    { 'blocks/words.ts': "defineDefinition('modifier', 'blindly', () => true);\n" },
-  );
+  const run = await project(t, { blindly: { compare: codeText('() => true') } });
   const env = await run('parse', line);
   assert.ok(env.ok, JSON.stringify(env.err));
   // The plan keeps the word: the one that runs compares by it.
   assert.match(JSON.stringify(env.items), /"compare":"blindly"/);
   const other = await run('parse', 'ensure the "Case 7" Row is archived');
   assert.match(String(other.err?.msg), /`archived` has no meaning for a Row/);
+  const { definitionOf } = await import('../lexicon/index.ts');
+  const told = definitionOf('modifier', 'blindly', {})!.def as unknown as () => boolean;
+  assert.throws(told, /is code \(profiles\/default\/adverbs\/blindly\.ts\), and it runs only in a test/);
+  // Imported, as a run does before it reads a line that says the word, it is what the code says.
+  const { meaningsReady } = await import('./core.ts');
+  await meaningsReady('ensure "a" equals "a"');
+  assert.throws(definitionOf('modifier', 'blindly', {})!.def as unknown as () => boolean, /only in a test/);
+  // (A unit test has no installed package: the file takes PlayBlocks from its source here.)
+  const file = join(process.cwd(), 'profiles/default/adverbs/blindly.ts');
+  const { pathToFileURL } = await import('node:url');
+  const { readFileSync } = await import('node:fs');
+  const from = pathToFileURL(join(import.meta.dirname, '..', 'index.ts')).href;
+  writeFileSync(file, readFileSync(file, 'utf8').replace("'playblocks'", `'${from}'`));
+  await meaningsReady(line);
+  stepEngine();
+  assert.equal((definitionOf('modifier', 'blindly', {})!.def as unknown as () => boolean)(), true);
+});
+
+test("a type the project's code makes may tell a state where that code has not run", async (t) => {
+  const run = await project(
+    t,
+    {},
+    { 'blocks/types.ts': "registerCategory('Ticket', { css: '.t', states: { archived: '.gone' } });\n" },
+  );
+  assert.ok((await run('parse', 'ensure the "7" Row is archived')).ok);
+  const other = await run('parse', 'ensure "a" blindly equals "a"');
+  assert.match(String(other.err?.msg), /`blindly` has no meaning/);
 });
 
 test('every word PlayBlocks ships means something where its examples put it', () => {

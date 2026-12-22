@@ -159,6 +159,8 @@ export interface StepAction {
   to?: Target;
   /** Text, URL, option, key, file, or app name (may contain {{...}}). */
   value?: string;
+  /** A verb of the project's own: the steps its definition runs, on the target and with the value. */
+  way?: string;
   /**
    * Inline ifs: an if or else if marker holds its condition, either a
    * check (the "if" phrase read as a check) or a value (value) read by a true-or-false rule.

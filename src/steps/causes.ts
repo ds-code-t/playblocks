@@ -1,8 +1,7 @@
 // Possible causes as a registry of blocks. Each entry says "when this error or condition shows up,
 // add this possible cause". PlayBlocks ships its own entries as references (BUILTIN_CAUSES); a
-// project adds its own on a profile's block (`causes: [{ when, cause }]`, the default profile or
-// any profile in force) and may override a built-in one by its id (`replaces: '<id>'`, or
-// `cause: off` to drop it). The project's lines show first, marked as the project's (the dashboard
+// project defines its own in a profile (`define('cause', 'session-expired', { when, cause })`), and
+// one under a built-in one's name takes its place. The project's lines show first, marked as the project's (the dashboard
 // and Workbench colour them differently); the built-in ones are still listed below them.
 //
 // `when` is one of:
@@ -17,17 +16,12 @@
 // Every cause reads as a cause, never an order, and tentatively: the line comes
 // from automated checks, not an investigation.
 import type { Flag } from '../records/index.ts';
+import { type HeldDefinition, ROOT_PROFILE } from './profilefiles.ts';
 
 interface CauseEntry {
-  /** A built-in entry's name, by which a project entry may replace it. */
-  id?: string;
+  id: string;
   when: string;
-  /** The cause; `off` in a project entry that replaces a built-in one drops it. */
   cause: string;
-  /** A project entry: the built-in entry it replaces. */
-  replaces?: string;
-  /** Where it was defined: "PlayBlocks", "profile default", "profile Pega". */
-  from?: string;
 }
 
 /** One possible cause for a failure, in the order it is shown. */
@@ -116,7 +110,7 @@ function regexOf(when: string): RegExp | undefined {
 
 /** Whether an entry applies: to the failure's text, its code, or a condition met earlier. */
 export function entryMatches(
-  e: CauseEntry,
+  e: Pick<CauseEntry, 'when'>,
   failure: { message: string; code?: string },
   flags: Flag[],
 ): Flag[] | boolean {
@@ -141,7 +135,7 @@ export function entryMatches(
 export function possibleCauses(
   failure: { message: string; code?: string; own?: string },
   flags: Flag[],
-  project: CauseEntry[] = [],
+  project: Pick<HeldDefinition, 'key' | 'parts' | 'profile'>[] = [],
 ): CauseLine[] {
   const out: CauseLine[] = [];
   const seen = new Set<string>();
@@ -152,19 +146,20 @@ export function possibleCauses(
     seen.add(k);
     out.push(l);
   };
-  const replaced = new Set(project.map((p) => p.replaces?.toLowerCase()).filter(Boolean) as string[]);
+  const replaced = new Set(project.map((p) => p.key.toLowerCase()));
   const fill = (cause: string, hits: Flag[] | boolean) =>
     Array.isArray(hits) && cause.includes('{detail}')
       ? hits.map((h) => cause.replace('{detail}', h.detail))
       : [cause];
-  for (const p of project) {
-    if (/^off$/i.test(p.cause.trim())) continue;
-    const hits = entryMatches(p, failure, flags);
-    if (hits)
-      for (const c of fill(p.cause, hits)) add({ cause: c, project: true, from: p.from ?? 'the project' });
+  for (const { parts, profile } of project) {
+    if (!parts) continue;
+    const { when, cause } = parts as unknown as CauseEntry;
+    const hits = entryMatches({ when }, failure, flags);
+    const from = profile === ROOT_PROFILE ? 'the project' : `profile ${profile}`;
+    if (hits) for (const c of fill(cause, hits)) add({ cause: c, project: true, from });
   }
   for (const b of BUILTIN_CAUSES) {
-    if (b.id && replaced.has(b.id.toLowerCase())) continue;
+    if (replaced.has(b.id)) continue;
     const isCondition = /^condition:/i.test(b.when);
     if (!isCondition && failure.own) continue;
     const hits = entryMatches(b, failure, flags);

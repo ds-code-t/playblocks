@@ -37,7 +37,7 @@ function cannotTell(word: string, n: SNode): PbError {
   return new PbError('E_INPUT', `nothing says how \`${word}\` shows on this ${n.role}`, {
     possibleCause: types.length
       ? `this may be because only ${types.join(' and ')} ${types.length > 1 ? 'say' : 'says'} how it shows, and this is none`
-      : `this may be because the state has no meaning here ("state:${word}": { "shows": "<selector>" } in a grammar.json gives it one)`,
+      : `this may be because the state has no meaning here (its own definition gives it one: define('state', '${word}', { meaning: { shows: '<selector>' } }))`,
   });
 }
 

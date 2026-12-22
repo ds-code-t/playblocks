@@ -175,22 +175,7 @@ function workbenchLayer(env: NodeJS.ProcessEnv = process.env): SettingsPatch {
 }
 
 /** Keys of a profile's map that say how a named profile is made, not settings. */
-export const PROFILE_PARTS = [
-  'includes',
-  'ordered',
-  'winners',
-  'under',
-  'entries',
-  'attributes',
-  'learned',
-  'verbs',
-  'shortcuts',
-  'programs',
-  'icons',
-  'causes',
-  'services',
-  'secretFields',
-];
+export const PROFILE_PARTS = ['includes', 'ordered', 'winners', 'under', 'attributes', 'learned'];
 
 /** A run-wide setting is set only on the root profile and the launch block beneath it, by its row. */
 function refuseRunWide(p: Record<string, unknown>, where: string): void {
@@ -214,10 +199,13 @@ export function splitProfile(header: Record<string, unknown>): {
   return { settings, parts };
 }
 
-/** A profile file's words live in its grammar.json; only a block's unnamed profile carries them inline. */
-function refuseGrammar(p: Record<string, unknown>, where: string, file: string): void {
+/** A profile's words are definitions of their own; only a block's unnamed profile carries them inline. */
+function refuseGrammar(p: Record<string, unknown>, where: string): void {
   if ('grammar' in p)
-    throw new PbError('E_INPUT', `${where}: a profile file's words live in ${file}, not in grammar:`);
+    throw new PbError(
+      'E_INPUT',
+      `${where}: a profile's words are files of its own (define('verb', 'archive', { … })), not in grammar:`,
+    );
 }
 
 /**
@@ -239,13 +227,13 @@ function localeOf(header: Record<string, unknown>): SettingsPatch | undefined {
 /** The root profile's settings, checked (the master block's header without how the profile is made). */
 export function masterSettings(root = process.cwd()): SettingsPatch {
   const { settings } = splitProfile(readMaster(root).header);
-  refuseGrammar(settings, MASTER_FILE, 'grammar.json at the project root');
+  refuseGrammar(settings, MASTER_FILE);
   return checkSettings(settings, MASTER_FILE);
 }
 
 /** Write the root profile's settings (the Workbench's settings panel), keeping how it is made. */
 export function writeMasterSettings(patch: SettingsPatch, root = process.cwd()): string {
-  refuseGrammar(patch as Record<string, unknown>, MASTER_FILE, 'grammar.json at the project root');
+  refuseGrammar(patch as Record<string, unknown>, MASTER_FILE);
   checkSettings(patch, MASTER_FILE);
   const { parts } = splitProfile(readMaster(root).header);
   return writeMasterHeader(root, { ...parts, ...(patch as Record<string, unknown>) });
@@ -487,7 +475,7 @@ function namedProfileSettings(root: string, name: string): SettingsPatch {
       `${rel}: a named profile does not switch another one on; it nests inside it (profiles/<outer>/<inner>)`,
     );
   refuseRunWide(settings, rel);
-  refuseGrammar(settings, rel, `profiles/${name}/grammar.json`);
+  refuseGrammar(settings, rel);
   return checkSettings(settings, rel);
 }
 

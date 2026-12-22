@@ -15,9 +15,9 @@
 // none, line breaks count as spaces, so text that wraps differently at another screen size still
 // matches. The two Unicode forms of a letter (é) are one, except when the text is taken as written.
 //
-// A project's own adverb that is only a function (`defineDefinition('modifier', 'accent-blindly',
-// …)`) sees text tidied and compares it by its function; it says no way of seeing text, so it cannot
-// name an element on a page that is found by a pattern.
+// A project's own adverb whose meaning is only code (`meaning: { compare: (have, want) => … }`) sees
+// text tidied and compares it by that code; it says no way of seeing text, so it cannot name an
+// element on a page that is found by a pattern.
 import { PbError } from '../registry/index.ts';
 import { DEFAULT_MODIFIER, definitionOf, type Modifier, type Sees, type UseContext } from './definitions.ts';
 

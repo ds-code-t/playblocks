@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import { tempDir } from '../../scripts/testkit.ts';
 import { stateShows } from '../element-types/index.ts';
 import { invoke, Registry, SURFACES } from '../registry/index.ts';
-import { bindLine, defineBinder } from './bind.ts';
+import { bindLine } from './bind.ts';
 import { stepEngine, useGrammar } from './core.ts';
 import { parseSentence } from './grammar.ts';
 import { ops } from './ops.ts';
@@ -75,22 +75,33 @@ test('the writer writes every reading in the grammar, and an unchanged line as i
   }
 });
 
-test("a project's grammar file adds its own words, and a verb means what its binder says", (t) => {
+test('a project adds words of its own, and a verb of its own runs the steps it says', (t) => {
   const dir = tempDir(t, 'pb-core-');
   useGrammar({
     words: [
-      { kind: 'verb', key: 'dance with', uses: [{ template: 'action.do', accepts: { Obj: 'ActThing' } }] },
+      {
+        kind: 'verb',
+        key: 'dance with',
+        uses: [{ template: 'action.do', accepts: { Obj: 'ActThing' } }],
+        way: 'click it, then click it',
+      },
+      {
+        kind: 'verb',
+        key: 'file',
+        uses: [{ template: 'action.put', accepts: { A: 'Value', B: 'ActThing' }, words: { link: 'into' } }],
+        way: 'enter "{{value}}" into it',
+      },
     ],
   });
   t.after(() => useGrammar(undefined));
-  // The grammar reads the verb; with nothing that says what it does, the line is refused.
-  assert.throws(
-    () => bindLine('dance with the "Buy" Button', stepEngine(dir)),
-    /cannot read "dance with the "Buy" Button": `dance with` has no meaning in this profile/,
-  );
-  // A binder gives the verb its meaning.
-  defineBinder('dance with', () => ({ target: { it: true } }));
-  assert.equal(bindLine('dance with the "Buy" Button', stepEngine(dir)).actions[0].word, 'dance with');
+  const bound = (line: string) => bindLine(line, stepEngine(dir)).actions[0];
+  const dance = bound('dance with the "Buy" Button');
+  assert.deepEqual([dance.word, dance.way], ['dance with', 'click it, then click it']);
+  assert.equal((dance.target as { text?: string }).text, 'Buy');
+  const filed = bound('file "note" into the "Memo" Textbox');
+  assert.deepEqual([filed.value, (filed.target as { text?: string }).text], ['note', 'Memo']);
+  const kept = bound('file {{x}} into {{y}}');
+  assert.equal(kept.value, '{{x}}');
   // An unknown name is a type of its own (the fallback `Custom *`).
   const [o] = bindLine('click the Order Card', stepEngine(dir)).actions;
   assert.equal(o.target && 'category' in o.target ? o.target.category : undefined, 'Order Card');
@@ -235,7 +246,7 @@ test("a block's own profile that changes words: its steps read with them, proved
     profile({ grammar: { words: [{ key: 'click', kind: 'state' }] } });
     assert.throws(
       () => parseSentence('click the "Save" Button'),
-      /block's own profile's grammar does not load/,
+      /the own profile of block 1 from the outside's grammar does not load/,
     );
   });
 });

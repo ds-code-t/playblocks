@@ -33,7 +33,7 @@ export interface Counts {
   states: number;
 }
 
-export interface StoredProof {
+interface StoredProof {
   hash: string;
   engine: string;
   mode: 'lalr' | 'lr1';

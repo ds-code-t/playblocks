@@ -16,14 +16,13 @@ export {
   isSecretFieldBy,
   SECRET_FIELD_DEFAULTS,
   type SecretFieldDef,
-  secretFieldKey,
 } from './secret.ts';
 export {
   currentSystem,
-  defineShortcut,
   type KeysBySystem,
   resolveKeys,
   setProfileShortcuts,
   shortcut,
+  shippedShortcuts,
   shortcutList,
 } from './shortcuts.ts';

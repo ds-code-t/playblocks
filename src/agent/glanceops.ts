@@ -16,7 +16,7 @@ import { defineOp, type OpContext, PbError } from '../registry/index.ts';
 import { runSettings, SETTINGS_DEFAULTS } from '../settings/index.ts';
 import { loadSnapshot } from '../snapshot/index.ts';
 import type { WatchRow } from '../watch/index.ts';
-import { type AttentionFlag, collectFlags, type FlagRule, rulesFromFile } from './attention.ts';
+import { type AttentionFlag, collectFlags, type FlagRule, rulesHere } from './attention.ts';
 import { flagLine, glance } from './glance.ts';
 import { sessionsOf } from './ops.ts';
 import { sessionGlance, sideOf } from './sessionglance.ts';
@@ -51,7 +51,7 @@ function runGlance(cwd: string, ref: string, step: number | undefined, lines: nu
   const r = pagesOf(results, run);
   const st = step ?? [...r.steps].find(([, e]) => e.ok === false)?.[0] ?? [...r.steps.keys()].at(-1) ?? 0;
   const at = stepOf(r, st, ref);
-  const { rules } = rulesFromFile(cwd);
+  const { rules } = rulesHere(cwd);
   const flags = flagsOf(r, st, rules);
   const after = pageAfter(r, st);
   if (!after) {

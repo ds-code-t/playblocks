@@ -79,7 +79,11 @@
   },
   "data": {
     "side": "library",
-    "deps": ["registry", "paths", "lexicon"]
+    "deps": ["registry", "paths", "lexicon"],
+    "shared": {
+      "about": "The files of a project's data, and every file of code a person writes that PlayBlocks reads without running it: a settings block and a definition (`define(<kind>, <name>, { … })`). They are read from their text (`readBlockFile`, `readDefinitionFile`; `plainValue` for one value) and written back with only what changed (`writeBlockFile`, `writeDefinitionFile`).",
+      "copies": ["`export default define(", "'export default define(", "`export default profile(${"]
+    }
   },
   "template": {
     "side": "library",

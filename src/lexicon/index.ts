@@ -18,7 +18,6 @@ export type {
 } from './tree.ts';
 export {
   coreOverrides,
-  defineDefinition,
   defineMeaning,
   resetDefinitionsFrom,
   definitionOf,
@@ -26,7 +25,6 @@ export {
   DEFAULT_MODIFIER,
   FAILURE_WAYS,
   type IfItFails,
-  resetDefinition,
   resetDefinitions,
   shippedMeanings,
 } from './definitions.ts';

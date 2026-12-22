@@ -1,11 +1,12 @@
 // What calls for attention: one kind of rule, which reads the event stream (a request that failed) or
 // the page (a message, a word like "failed", something laid over the page). The glance tells what the
 // rules find as what shouts; a reply without a glance may carry a few pointers to the rows instead.
-// The rules are definitions (principle 22): shipped defaults that a project's attention.json
-// overrides, removes or adds to, checked so that a row never meets two rules of the same reach.
-import { existsSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
-import { defineKind, defineOp, type Envelope } from '../registry/index.ts';
+// The rules are definitions (principle 22): shipped defaults that a profile of the project changes,
+// switches off or adds to (`define('attention rule', 'sold-out', { page: { words: [...] }, reason })`),
+// checked so that a row never meets two rules of the same reach.
+import { defineKind, defineOp, type Envelope, kinds } from '../registry/index.ts';
+import { currentSettings } from '../settings/index.ts';
+import { chainTo, heldOf } from '../steps/index.ts';
 import type { Session, SessionManager } from './sessions.ts';
 import type { WatchRow } from '../watch/index.ts';
 
@@ -72,16 +73,6 @@ export interface AttentionFlag {
   row: WatchRow;
   /** It came before the call that tells it. */
   earlier?: true;
-}
-
-/** The project's own attention definitions, read from `attention.json` at the project's root. */
-export const ATTENTION_FILE = 'attention.json';
-
-interface AttentionDefinitions {
-  /** A shipped id overrides the fields it names; a new id adds a rule (`when` and `reason`). */
-  rules?: (Partial<FlagRule> & { id: string })[];
-  /** Shipped ids the project takes out. */
-  remove?: string[];
 }
 
 /** The shipped defaults. Violation and preload ship off (dense diagnostics). */
@@ -309,50 +300,39 @@ interface MergedRules {
   problems: string[];
 }
 
+/** A rule from its definition's parts. */
+const ruleOf = (id: string, parts: Record<string, unknown>): FlagRule =>
+  copyOf({ on: true, reason: '', ...parts, id });
+
 /**
- * The shipped rules with a project's definitions on top. A set with problems is not used: the
- * shipped rules stay, and the problems are reported (`attention.rules`).
+ * The shipped rules with a project's definitions on top, each in the place of the shipped one of its
+ * name; one with no parts is switched off. A set with problems is not used: the shipped rules stay,
+ * and the problems are reported (`attention.rules`).
  */
-export function withProjectRules(base: FlagRule[], project?: AttentionDefinitions): MergedRules {
-  const problems: string[] = [];
-  const shipped = new Set(base.map((r) => r.id));
-  const removed = new Set(project?.remove ?? []);
-  for (const id of removed) if (!shipped.has(id)) problems.push(`${id}: no shipped rule to remove`);
-  const out = base.filter((r) => !removed.has(r.id)).map(copyOf);
-  const byId = new Map(out.map((r) => [r.id, r]));
-  const seen = new Set<string>();
-  for (const entry of project?.rules ?? []) {
-    if (!entry?.id) {
-      problems.push('a rule needs an id');
-      continue;
-    }
-    if (seen.has(entry.id)) problems.push(`${entry.id}: given twice`);
-    seen.add(entry.id);
-    const have = byId.get(entry.id);
-    if (have) {
-      Object.assign(have, copyOf(entry as FlagRule));
-      continue;
-    }
-    if (removed.has(entry.id)) {
-      problems.push(`${entry.id}: removed and given again; give the fields to change instead`);
-      continue;
-    }
-    const rule = copyOf({ on: true, reason: '', ...entry });
-    out.push(rule);
-    byId.set(rule.id, rule);
-  }
-  problems.push(...checkRules(out));
-  if (problems.length) return { rules: base.map(copyOf), problems };
-  return { rules: out, problems };
+export function withProjectRules(
+  base: FlagRule[],
+  own: { key: string; parts?: Record<string, unknown> }[] = [],
+): MergedRules {
+  const mine = new Map(own.map((h) => [h.key.toLowerCase(), h]));
+  const ours = new Set(base.map((r) => r.id));
+  const rules = [
+    ...base.flatMap((r) => {
+      const h = mine.get(r.id);
+      return h ? (h.parts ? [ruleOf(r.id, h.parts)] : []) : [copyOf(r)];
+    }),
+    ...own.flatMap((h) => (h.parts && !ours.has(h.key.toLowerCase()) ? [ruleOf(h.key, h.parts)] : [])),
+  ];
+  const problems = checkRules(rules);
+  return problems.length ? { rules: base.map(copyOf), problems } : { rules, problems };
 }
 
-export function rulesFromFile(cwd: string): MergedRules {
-  const file = join(cwd, ATTENTION_FILE);
-  if (!existsSync(file)) return withProjectRules(ATTENTION_RULES);
+/** The rules in force for a project: PlayBlocks' own, and those of the profiles in force. */
+export function rulesHere(cwd: string): MergedRules {
   try {
-    return withProjectRules(ATTENTION_RULES, JSON.parse(readFileSync(file, 'utf8')) as AttentionDefinitions);
+    const own = heldOf(cwd, chainTo(cwd, currentSettings().profile), 'attention rule');
+    return withProjectRules(ATTENTION_RULES, own);
   } catch (e) {
-    return { ...withProjectRules(ATTENTION_RULES), problems: [`${ATTENTION_FILE}: ${(e as Error).message}`] };
+    return { ...withProjectRules(ATTENTION_RULES), problems: [(e as Error).message] };
   }
 }
 
@@ -426,7 +406,7 @@ export function attachAttention(
   const glanced = s.glanced;
   s.glanced = false;
   if (!s.watch || glanced) return;
-  const { rules } = rulesFromFile(opts.cwd ?? m.cwd);
+  const { rules } = rulesHere(opts.cwd ?? m.cwd);
   // A copy, so a budget that drops the flags leaves them unshown for the next call.
   const seen = new Set(s.shownFlags ?? []);
   const flags = collectFlags(s.watch.rows, rules, seen, s.attentionAt ?? 0);
@@ -439,9 +419,8 @@ export function attachAttention(
   env.attention = flags.map(({ ptr, reason }) => ({ ptr, reason }));
 }
 
-/** A rule as `attention.json` writes it. */
-const ruleShown = ({ id, on, when, page, rank, reason, gone }: FlagRule) => ({
-  id,
+/** A rule as its definition's parts. */
+const partsOfRule = ({ id: _id, on, when, page, rank, reason, gone }: FlagRule) => ({
   on,
   ...(when ? { when } : { page }),
   ...(rank ? { rank } : {}),
@@ -449,32 +428,23 @@ const ruleShown = ({ id, on, when, page, rank, reason, gone }: FlagRule) => ({
   ...(gone ? { gone } : {}),
 });
 
-/** A rule as an entry: why it points something out, and the rule as `attention.json` writes it. */
-const ruleEntry = (r: FlagRule) => ({
-  key: r.id,
-  about: `${r.reason[0].toUpperCase()}${r.reason.slice(1)}.${r.on ? '' : ' Shipped off: a project switches it on.'}`,
-  example: JSON.stringify(ruleShown(r)),
-  group: r.on ? 'on' : 'off',
-});
-
+// The kind is made with the others (`src/steps/kinds.ts`), so a run knows it too; what PlayBlocks
+// ships of it is here.
 defineKind({
-  id: 'attention rule',
-  label: 'Attention rules',
-  tab: 'definitions',
-  about:
-    'A rule for what calls for attention, in the glance and in a reply: a row of the event stream (`when`) or something on the page (`page`: its role, its words, its colour, what lies over the page), why, and how it ranks.',
-  file: 'src/agent/attention.ts',
-  parts: [],
-  // PlayBlocks' own, then each rule the project's attention.json adds or changes.
-  entries: (cwd) => {
-    const shipped = new Map(ATTENTION_RULES.map((r) => [r.id, JSON.stringify(r)]));
-    return [
-      ...ATTENTION_RULES.map(ruleEntry),
-      ...rulesFromFile(cwd)
-        .rules.filter((r) => shipped.get(r.id) !== JSON.stringify(r))
-        .map((r) => ({ ...ruleEntry(r), from: 'project', file: ATTENTION_FILE })),
-    ];
+  ...kinds().find((k) => k.id === 'attention rule')!,
+  entries: () =>
+    ATTENTION_RULES.map((r) => ({
+      key: r.id,
+      about: `${r.reason[0].toUpperCase()}${r.reason.slice(1)}.${r.on ? '' : ' Shipped off: a project switches it on.'}`,
+      example: JSON.stringify({ id: r.id, ...partsOfRule(r) }),
+      group: r.on ? 'on' : 'off',
+    })),
+  shipped: (key) => {
+    const r = ATTENTION_RULES.find((x) => x.id === key);
+    return r && partsOfRule(r);
   },
+  check: (key, parts) =>
+    parts === 'off' || parts.above !== undefined ? undefined : checkRules([ruleOf(key, parts)])[0],
 });
 
 /** The rules in force for this folder, and any problem that kept the project's file out. */
@@ -483,16 +453,15 @@ export const attentionRules = defineOp({
   group: 'events',
   guide: { layer: 'control', rank: 6 },
   summary:
-    "The attention rules in force, for what shouts in the glance and for a reply's pointers (shipped defaults plus attention.json, which overrides a shipped rule's fields, adds a rule or removes one), and any problem with that file (a set where two rules could name the same row is refused)",
+    "The attention rules in force, for what shouts in the glance and for a reply's pointers (the shipped ones, and what the profiles in force define over them), and any problem that kept the project's out (a set where two rules could name the same row is refused)",
   tags: { input: ['human'], view: ['human'], on: ['cli', 'mcp', 'gui'], effect: 'read' },
   params: { off: { type: 'boolean' } },
   run(i: { off?: boolean }, ctx) {
-    const { rules, problems } = rulesFromFile(ctx.cwd ?? process.cwd());
+    const { rules, problems } = rulesHere(ctx.cwd ?? process.cwd());
     const shown = i.off ? rules : rules.filter((r) => r.on);
     return {
-      file: ATTENTION_FILE,
       problems,
-      rules: shown.map(ruleShown),
+      rules: shown.map((r) => ({ id: r.id, ...partsOfRule(r) })),
     };
   },
 });

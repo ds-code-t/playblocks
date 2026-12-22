@@ -8,7 +8,7 @@ import { DOMParser } from 'linkedom';
 import YAML from 'yaml';
 import { defineOp, type OpDef, type OpTags, type ParamSpec, PbError } from '../registry/index.ts';
 import { VALUE_CODE_PARTS, VALUE_PARTS } from '../lexicon/index.ts';
-import { fileDefines } from '../steps/index.ts';
+import { fileDefines, needProfile } from '../steps/index.ts';
 import { parkedLines } from './spec.ts';
 import { relativePosix, toPosix } from '../paths/index.ts';
 
@@ -539,10 +539,7 @@ export const valueTypesList = defineOp({
 
 /** Where a value type is written: the project's file, or the profile's own. */
 function valueTypesFile(cwd: string, profile?: string): string {
-  if (!profile) return join(cwd, VALUE_TYPES_FILE);
-  const dir = join(cwd, 'profiles', ...profile.split('/'));
-  if (!existsSync(dir)) throw new PbError('E_NOT_FOUND', `no profile ${profile} (profile.new makes one)`);
-  return join(dir, VALUE_TYPES_FILE);
+  return join(profile ? needProfile(cwd, profile) : cwd, VALUE_TYPES_FILE);
 }
 
 export const valueTypesTry = defineOp({

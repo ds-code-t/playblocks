@@ -2,7 +2,7 @@
 // it no meaning, and nothing offers it until a profile gives it one.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { defineDefinition, resetDefinition } from '../lexicon/index.ts';
+import { defineMeaning, resetDefinitions } from '../lexicon/index.ts';
 import { definitionsInForce } from './defs.ts';
 import { parseSentence } from './grammar.ts';
 
@@ -13,8 +13,9 @@ test('`where` is refused, and listed nowhere, until a profile gives it a meaning
     );
   assert.throws(() => parseSentence('click the Row where "Open"'), /`where` has no meaning in this profile/);
   assert.equal(listed(), false);
-  defineDefinition('coupling', 'where', (have, want) => String(have).includes(String(want)));
-  t.after(() => resetDefinition('coupling', 'where'));
+  const compare = (have: unknown, want: unknown) => String(have).includes(String(want));
+  defineMeaning('coupling:where', { compare }, { from: 'a test' });
+  t.after(resetDefinitions);
   assert.ok(parseSentence('click the Row where "Open"').actions.length);
   assert.equal(listed(), true);
 });

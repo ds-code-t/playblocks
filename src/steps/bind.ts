@@ -30,7 +30,7 @@ function failureBy(mode: string | undefined, c: BindCtx): 'soft' | 'ignore' | un
   const how = failureOf(mode);
   if (!how)
     throw new PbError('E_INPUT', `cannot read "${c.line}": \`${mode}\` has no meaning in this profile`, {
-      possibleCause: `this may be because a mode word says what a step's failure does in its meaning ("mode:${mode}": { "ifItFails": "soft" }, or stop or ignore)`,
+      possibleCause: `this may be because a mode word says what a step's failure does in its meaning (define('mode word', '${mode}', { meaning: { ifItFails: 'soft' } }), or 'stop' or 'ignore')`,
     });
   return how === 'stop' ? undefined : how;
 }
@@ -1529,7 +1529,7 @@ type VerbBinder = (v: VerbInput) => Unworded;
 const binders = new Map<string, VerbBinder>();
 
 /** Give a verb its behaviour (a project may replace a shipped one: principle 22). */
-export function defineBinder(word: string, b: VerbBinder): void {
+function defineBinder(word: string, b: VerbBinder): void {
   binders.set(word, b);
 }
 
@@ -2093,6 +2093,19 @@ function actorOf(r: Reading | undefined): string | undefined {
   return undefined;
 }
 
+/** A verb of the project's own: the steps its definition says it runs, on what the line says. */
+function ownVerb(v: VerbInput): Unworded {
+  const { way } = v.ctx.engine.defs.words.find((w) => w.kind === 'verb' && w.key === v.word) ?? {};
+  if (!way) throw new Error(`the verb ${v.word} has no binder and says no way`);
+  const slots = [v.a, v.b].flatMap((r) => (r === undefined ? [] : [{ r, o: operand(r, v.ctx) }]));
+  // What it acts on is the thing the line names, or else what its last reference holds; the other is a value.
+  const on =
+    slots.find((x) => x.o.kind !== 'value') ??
+    slots.findLast((x) => x.o.kind === 'value' && x.o.quote === 'template' && !x.o.vtype);
+  const value = slots.find((x) => x !== on);
+  return { way, ...(value ? { value: slotText(value.r) } : {}), ...(on ? element(on.o) : {}) };
+}
+
 /** One action of a step, from its verb's binder. */
 function bindAction(n: N, c: BindCtx): StepAction[] {
   const words = n.word;
@@ -2122,14 +2135,8 @@ function bindAction(n: N, c: BindCtx): StepAction[] {
       }
       checkQuantifiedSlots(slots, w);
     }
-    // A verb the grammar reads and nothing gives a meaning: the line is refused, as a reserved
-    // word with no meaning is.
-    if (!b)
-      throw new PbError('E_INPUT', `cannot read "${c.line}": \`${w}\` has no meaning in this profile`, {
-        possibleCause: `this may be because the grammar in force adds the verb \`${w}\` and nothing says what it does; a project's own code is a code line in its test`,
-      });
     // The plan keeps the word the grammar read: what it does and what it needs are that word's.
-    const s: StepAction = { ...b(input), ...readAs(n), ...looksOnce(n, c), word: wordRead(w) };
+    const s: StepAction = { ...(b ?? ownVerb)(input), ...readAs(n), ...looksOnce(n, c), word: wordRead(w) };
     // A path adverb is the mouse path, kept as the word read.
     const adv = str(n.adverb);
     if (adv && wordsTagged(c.engine.defs, 'path').includes(adv)) s.path = adv;

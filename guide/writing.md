@@ -30,10 +30,10 @@ test('checkout', async ({ page }) => {
 ## Learn the language and check a line
 
 - `grammar card`: every step shape and word kind with its words, a few KB, with a version code (keep it; `--since <code>` says whether it changed).
-- `phrases`: every sentence form with its own example. `grammar suggest "double click"` turns rough words into the exact ones; `grammar read "<line>"` and `parse "<sentence>"` read a line without running it.
+- `phrases`: every sentence form with its own example. `grammar suggest "double click"` turns rough words into the exact ones; `grammar read "<line>"` and `parse "<sentence>"` read a line without running it, with the words of the project in force.
 - `check`: every sentence and template of the project (`check <file>` for one spec), and a question (`hint`) about a type's name that looks misspelt; `hints`: the hints the Workbench shows on steps in order.
 - `grammar.lookup <word>`: one word in full, its forms, tags and what it needs; `grammar.words --here`: every definition in force for a profile, the project's own words included; `grammar.tags`: the tag library.
-- The grammar is the project's own: `grammar.json` at the project root, or a block's unnamed profile (`profile({ grammar: { … } })`), adds or takes out words and templates, proved like the shipped ones (`npx playblocks grammar.prove --definitions grammar.json`). What a word it adds means stands beside it under `meanings` (`"state:archived": { "shows": ".gone" }`, `"modifier:blindly": { "like": "loosely" }`), in the `states` part of a type, or in the project's `blocks/` (`defineDefinition`); a line with a word that nothing gives a meaning is refused as it is read, naming the word.
+- The grammar is the project's own: a profile's definitions (`define('state', 'archived', { … })`, a file in `profiles/default/` or another profile), or a block's unnamed profile (`profile({ grammar: { … } })`), add or switch off words and templates, proved like the shipped ones (`npx playblocks grammar.prove --profile default`; `--try <file>` tries one definition first). What a word means is the `meaning` of its definition, or is said in the `states` part of a type; a line with a word that nothing gives a meaning is refused as it is read, naming the word.
 
 ## The words, by kind
 

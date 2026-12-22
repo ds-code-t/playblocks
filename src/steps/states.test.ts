@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { tempDir } from '../../scripts/testkit.ts';
+import { defineIn, tempDir } from '../../scripts/testkit.ts';
 import { main } from '../cli/index.ts';
 import { resetCatalog } from '../data/index.ts';
 import {
@@ -20,26 +20,25 @@ import { stepDefinitions } from './core.ts';
 // The grammar the queries read descriptions with is put together by the steps module.
 import './index.ts';
 
-const archived = {
-  words: [
-    {
-      key: 'archived',
-      kind: 'state',
-      about: 'Moved to the archive.',
-      example: 'ensure the "Case 7" Row is archived',
-    },
-  ],
-  meanings: { 'state:archived': { shows: '[data-archived]' } },
-};
+type Word = { key: string; kind: string } & Record<string, unknown>;
+const archived: Word[] = [
+  {
+    key: 'archived',
+    kind: 'state',
+    about: 'Moved to the archive.',
+    example: 'ensure the "Case 7" Row is archived',
+    meaning: { shows: '[data-archived]' },
+  },
+];
 
 /** A project of its own, as the working folder (the grammar in force is the working folder's). */
-function project(t: Parameters<typeof tempDir>[0], grammar: object) {
+function project(t: Parameters<typeof tempDir>[0], words: Word[]) {
   const dir = tempDir(t, 'pb-state-');
   const home = process.cwd();
   process.chdir(dir);
   t.after(() => process.chdir(home));
   writeFileSync(join(dir, 'package.json'), '{ "type": "module" }\n');
-  writeFileSync(join(dir, 'grammar.json'), `${JSON.stringify(grammar)}\n`);
+  for (const { key, kind, ...parts } of words) defineIn(dir, kind, key, parts);
   return { dir, run: (...a: string[]) => main(a, { out: () => {}, cwd: dir, env: {} }) };
 }
 
@@ -66,7 +65,7 @@ test("a project's own state is read, offered, checked, shown and explained as a 
     (e) => e.key === 'archived' && e.kind === 'state',
   );
   assert.equal(entry?.about, 'Moved to the archive.');
-  assert.equal(entry?.where[0].file, 'grammar.json');
+  assert.equal(entry?.where[0].file, 'profiles/default/states/archived.ts');
   // Checked: a type may say how it shows the project's state, or a shipped one by its word
   // (`hidden`, `read-only`); a state the grammar does not have is refused as the type loads.
   const types = (file: string, states: string) => {

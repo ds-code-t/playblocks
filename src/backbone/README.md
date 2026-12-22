@@ -2,7 +2,7 @@
 
 The grammar backbone: a template language, a proof that every line has at most one reading, and a lookup of every word, form and template.
 
-**At the core.** Every step is read by it: `src/steps/bind.ts` binds a reading into the runner's plan, which keeps the reading; `write.ts` here writes a reading back, the one writer; and `src/steps/core.ts` builds a project's grammar (the shipped definitions, the project's element types and pattern names, and `grammar.json` at its root, all through the proof). The backbone reads PlayBlocks' own element types and value types from their definitions (`typeNames('shipped')` in the element types' module, `shippedValueTypeTags` in the lexicon) and nothing of the running project: the steps module adds the project's types, made into words by the same `typeWord`.
+**At the core.** Every step is read by it: `src/steps/bind.ts` binds a reading into the runner's plan, which keeps the reading; `write.ts` here writes a reading back, the one writer; and `src/steps/core.ts` builds a project's grammar (the shipped definitions, the project's element types and value types, and what its profiles define, all through the proof). The backbone reads PlayBlocks' own element types and value types from their definitions (`typeNames('shipped')` in the element types' module, `shippedValueTypeTags` in the lexicon) and nothing of the running project: the steps module adds the project's types, made into words by the same `typeWord`.
 
 How it works and why it is a proof: `docs/reference/grammar-backbone-math.md`. Every kind, template, word and example reading: `docs/reference/grammar-backbone.md` (generated).
 
@@ -18,9 +18,9 @@ npx playblocks grammar.read 'click the "Save" Button'   # a line's one reading a
 npx playblocks grammar.templates --makes Filter         # the templates, all or some
 npx playblocks grammar.tags                             # the tag library: for each tag the words and types carrying it, the words
                                                         # needing it, the verbs with the state each ends in, the states with their opposites
-npx playblocks grammar.prove --definitions shop.json    # the proof for a project's own words on top of the shipped ones
-npx playblocks grammar.keep shop.json                   # the same, and keep the passing proof beside the file (shop.proof.json)
-npx playblocks grammar.read 'nudge the Basket' --definitions shop.json   # read, look up or list with a project's words
+npx playblocks grammar.prove --profile Pega              # the proof for a profile's own words on top of the shipped ones
+npx playblocks grammar.prove --try gesture.ts           # the same for one definition's file, before it is put in a profile
+npx playblocks grammar.read 'nudge the Basket' --profile Pega   # read, look up or list under a profile (the one in force without it)
 npm run backbone                        # after changing a shipped definition: prove, keep the hash, rewrite the reference pages
 ```
 
@@ -36,7 +36,7 @@ npm run backbone                        # after changing a shipped definition: p
 | `definitions.ts` | PlayBlocks' own kinds, templates and words, written as a project would write them.                                                                                                                                                       |
 | `fits.ts`        | Does a word fit where it stands: the tag a word needs, asked of what it is said of in a reading. The reader refuses a line by it.                                                                                                        |
 | `tags.ts`        | The tag library, read off the words: who carries each tag, who needs it, which verb ends in which state.                                                                                                                                 |
-| `project.ts`     | A project's own definitions on top of the shipped ones: what it may change, the merged proof, the proof kept beside its file.                                                                                                            |
+| `project.ts`     | A project's own definitions on top of the shipped ones: what it may change, and the proof of the layers together. Reading a project's profiles is the steps module's, which hands them in (`onProjectGrammar`).                          |
 | `examples.ts`    | The example sentences, and the sentences that must be refused.                                                                                                                                                                           |
 | `prove.ts`       | The proof run, its hash, and the kept proof (`proof.json`).                                                                                                                                                                              |
 | `lookup.ts`      | The lookup.                                                                                                                                                                                                                              |

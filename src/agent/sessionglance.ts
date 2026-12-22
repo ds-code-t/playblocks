@@ -5,7 +5,7 @@ import { baselineOfSentences, resultsDir, type StepBaseline } from '../record-to
 import type { OpContext } from '../registry/index.ts';
 import { joinSettings, runSettings, type SettingsPatch } from '../settings/index.ts';
 import { loadSnapshot, type Snapshot } from '../snapshot/index.ts';
-import { type AttentionFlag, collectFlags, type FlagRule, rulesFromFile } from './attention.ts';
+import { type AttentionFlag, collectFlags, type FlagRule, rulesHere } from './attention.ts';
 import { flagLine, type GlanceFacts, glance, headOf, look } from './glance.ts';
 import { feedOf } from '../watch/index.ts';
 import { type BaselineSide, samePage } from './pagebaseline.ts';
@@ -168,7 +168,7 @@ export async function sessionGlance(
   d: Doings,
   how: 'done' | 'failed' | 'asked' = 'done',
 ): Promise<string[]> {
-  const { rules } = rulesFromFile(ctx.cwd);
+  const { rules } = rulesHere(ctx.cwd);
   const step = d.sentence && (s.said?.length ?? 0) + 1;
   const place = { ...(step ? { step } : {}), ...(d.acted ? { acted: d.acted } : {}) };
   const before = s.shown ?? d.pages[0];

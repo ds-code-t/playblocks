@@ -14,6 +14,8 @@ import { readBlockFile, writeBlockFile } from '../data/index.ts';
 import { CATALOG, CATALOG_CHANGES, catalogVersion, PACKS } from '../element-types/index.ts';
 import { relativePosix } from '../paths/index.ts';
 import { stepCalls } from '../spec-steps/index.ts';
+import { PROFILE_FILE, profileDir, profileFolders } from './profilefiles.ts';
+import { catalogMapFile } from './profiles.ts';
 
 const UPGRADE_FILE = join('pb_settings', 'upgrade.ts');
 const FN = 'upgradeCheck';
@@ -125,23 +127,17 @@ function namesType(text: string, type: string): boolean {
 /** Tests that use what changed: a changed type named in them, or a changed built-in profile included. */
 function testsUsing(cwd: string, changes: DefinitionChange[]): { file: string; uses: string[] }[] {
   const profilesWith = new Set<string>();
-  const pdir = join(cwd, 'profiles');
-  if (existsSync(pdir))
-    for (const e of readdirSync(pdir, { withFileTypes: true })) {
-      if (!e.isDirectory()) continue;
-      for (const f of ['profile.ts']) {
-        const p = join(pdir, e.name, f);
-        if (existsSync(p))
-          for (const c of changes)
-            if (
-              c.builtIn &&
-              new RegExp(`(builtin|pack|builtIn)['"]?\\s*:?\\s*['"]?${reEscape(c.builtIn)}\\b`, 'i').test(
-                readFileSync(p, 'utf8'),
-              )
-            )
-              profilesWith.add(e.name.toLowerCase());
-      }
-    }
+  for (const name of profileFolders(cwd)) {
+    const block = join(profileDir(cwd, name)!, PROFILE_FILE);
+    if (!existsSync(block)) continue;
+    const text = readFileSync(block, 'utf8');
+    for (const c of changes)
+      if (
+        c.builtIn &&
+        new RegExp(`(builtin|pack|builtIn)['"]?\\s*:?\\s*['"]?${reEscape(c.builtIn)}\\b`, 'i').test(text)
+      )
+        profilesWith.add(name.toLowerCase());
+  }
   const out: { file: string; uses: string[] }[] = [];
   for (const f of testFiles(cwd)) {
     const text = readFileSync(f, 'utf8');
@@ -212,21 +208,13 @@ export async function upgradeCheck(
   const changes = definitionChanges(before.definitions, now);
   const tests = changes.length ? testsUsing(cwd, changes) : [];
   const maps: UpgradeReport['maps'] = [];
-  if (changes.length && o.rerunMap) {
-    const pdir = join(cwd, 'profiles');
-    const names = existsSync(pdir)
-      ? readdirSync(pdir, { withFileTypes: true })
-          .filter((e) => e.isDirectory())
-          .map((e) => e.name)
-      : [];
-    for (const n of names)
-      if (['catalog-map.ts', 'catalog-map.yaml'].some((f) => existsSync(join(pdir, n, f))))
-        try {
-          maps.push({ profile: n, changes: (await o.rerunMap(n)) ?? [] });
-        } catch (e) {
-          maps.push({ profile: n, error: (e as Error).message.split('\n')[0] });
-        }
-  }
+  if (changes.length && o.rerunMap)
+    for (const n of profileFolders(cwd).filter((x) => catalogMapFile(cwd, x)))
+      try {
+        maps.push({ profile: n, changes: (await o.rerunMap(n)) ?? [] });
+      } catch (e) {
+        maps.push({ profile: n, error: (e as Error).message.split('\n')[0] });
+      }
   let run: UpgradeReport['run'];
   if (tests.length && o.run !== false && o.runTests) run = await o.runTests(tests.map((t) => t.file));
   if (changes.length)

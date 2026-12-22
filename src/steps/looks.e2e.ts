@@ -3,7 +3,7 @@
 // project's own words carry the same tags.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { freshProject } from '../../scripts/testkit.ts';
+import { defineIn, freshProject } from '../../scripts/testkit.ts';
 import { stepEngine } from './core.ts';
 import { readPieces } from '../backbone/index.ts';
 
@@ -16,18 +16,13 @@ const looks = (dir: string, line: string) => {
 test("each phrase's look is read from the grammar, a project's own words included", (t) => {
   const dir = freshProject(t, {
     'package.json': '{ "type": "module" }\n',
-    'grammar.json': JSON.stringify({
-      words: [
-        {
-          key: 'nudge',
-          kind: 'verb',
-          tags: ['quiet'],
-          uses: [{ template: 'action.do', accepts: { Obj: 'ActThing' } }],
-          about: 'Nudges it.',
-          example: 'nudge the "Save" Button',
-        },
-      ],
-    }),
+  });
+  defineIn(dir, 'verb', 'nudge', {
+    tags: ['quiet'],
+    uses: [{ template: 'action.do', accepts: { Obj: 'ActThing' } }],
+    way: 'click it',
+    about: 'Nudges it.',
+    example: 'nudge the "Save" Button',
   });
   assert.deepEqual(looks(dir, 'save "a" as "b"'), [{ quiet: true }]);
   assert.deepEqual(looks(dir, 'click every "Save" Buttons'), [{}]);

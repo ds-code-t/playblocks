@@ -1,9 +1,7 @@
 // A project's own definitions on top of the shipped ones: what loads, what is refused and why, and
 // the proof kept beside the project's file.
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import { test } from 'node:test';
 import { invoke, Registry, SURFACES } from '../registry/index.ts';
 import {
@@ -12,11 +10,9 @@ import {
   loadProject,
   ops,
   type ProjectDefinitions,
-  proofFileOf,
   proveProject,
   read,
-  readProject,
-  readStored,
+  projectProblem,
   show,
   hashOf,
   tagLibrary,
@@ -28,23 +24,28 @@ const SHOP: ProjectDefinitions = {
   words: [
     { key: 'Basket', kind: 'type' },
     { key: 'Price Tag', kind: 'type' },
-    { key: 'nudge', kind: 'verb', uses: [{ template: 'action.do', accepts: { Obj: 'ActThing' } }] },
+    {
+      key: 'nudge',
+      kind: 'verb',
+      uses: [{ template: 'action.do', accepts: { Obj: 'ActThing' } }],
+      way: 'click it',
+      example: 'nudge the Basket',
+    },
     {
       key: 'refund',
       kind: 'verb',
       uses: [{ template: 'action.put', accepts: { A: 'Value', B: 'ActThing' }, words: { link: 'to' } }],
+      way: 'enter "{{value}}" into it',
+      example: 'refund "5" to the Basket',
     },
-    { key: 'outweighs', kind: 'claimverb', uses: [{ template: 'claimverb', accepts: { Obj: 'Thing' } }] },
-    { key: 'sold out', kind: 'state' },
+    {
+      key: 'outweighs',
+      kind: 'claimverb',
+      uses: [{ template: 'claimverb', accepts: { Obj: 'Thing' } }],
+      example: 'ensure the Basket outweighs the Price Tag',
+    },
+    { key: 'sold out', kind: 'state', example: 'ensure the "Shoes" Price Tag is sold out' },
   ],
-  examples: [
-    'nudge the Basket',
-    'refund "5" to the Basket',
-    'ensure the Basket outweighs the Price Tag',
-    'click the Basket outweighing a Row',
-    'ensure the "Shoes" Price Tag is sold out',
-  ],
-  refused: ['nudge', 'ensure the Basket outweighs'],
 };
 
 const messages = (p: ProjectDefinitions): string[] => {
@@ -73,7 +74,13 @@ test("a project's words load on top of the shipped ones: each fills a shipped te
 
   const proof = proveProject(DEFINITIONS, SHOP);
   assert.equal(proof.ok, true);
-  assert.deepEqual(proof.examples, { read: 5, of: 5, refused: 2, refusedOf: 2, problems: [] });
+  assert.deepEqual(proof.examples, { read: 4, of: 4, problems: [] });
+  // A definition whose own example does not read fails the proof.
+  const unread = proveProject(DEFINITIONS, SHOP, {
+    words: [{ key: 'gone', kind: 'state', example: 'nudge' }],
+  });
+  assert.equal(unread.ok, false);
+  assert.equal(unread.examples.problems[0]?.text, 'nudge');
   assert.deepEqual(proof.changed, []);
   assert.equal(proof.counts.words, DEFINITIONS.words.length + 6);
 });
@@ -101,10 +108,9 @@ test('a project adds a kind and a template of its own, and the proof covers them
       },
     ],
     words: [
-      { key: 'krona', kind: 'currency' },
-      { key: 'euro', kind: 'currency' },
+      { key: 'krona', kind: 'currency', example: 'ensure the "Total" Text is 5 kronas' },
+      { key: 'euro', kind: 'currency', example: 'enter 1 euro into the "Tip" Textbox' },
     ],
-    examples: ['ensure the "Total" Text is 5 kronas', 'enter 1 euro into the "Tip" Textbox'],
   };
   const proof = proveProject(DEFINITIONS, money);
   assert.deepEqual(proof.problems, []);
@@ -159,7 +165,14 @@ test('a clashing word or template of a project is refused, and nothing loads', (
   // A word that asks its template for something the template does not take.
   assert.deepEqual(
     messages({
-      words: [{ key: 'nudge', kind: 'verb', uses: [{ template: 'action.do', accepts: { Obj: 'Check' } }] }],
+      words: [
+        {
+          key: 'nudge',
+          kind: 'verb',
+          uses: [{ template: 'action.do', accepts: { Obj: 'Check' } }],
+          way: 'click it',
+        },
+      ],
     }),
     [
       '"nudge" narrows the slot Obj of action.do to Check, which is not one of its choices (ActAny, ActThing, Value, Text, -)',
@@ -229,112 +242,28 @@ test('a state taken out takes what rests on it: no word keeps it as its opposite
   assert.equal(again.engine.defs.words.find((w) => w.key === 'enabled')?.opposite, 'disabled');
 });
 
-test('a definition that is not made as one is refused, naming its file, its entry and what is wrong', () => {
-  const dir = mkdtempSync(join(tmpdir(), 'pb-backbone-project-'));
-  try {
-    const file = join(dir, 'grammar.json');
-    const wrong = (text: string) => {
-      writeFileSync(file, text);
-      try {
-        readProject(file);
-      } catch (e) {
-        const { message } = e as Error;
-        assert.ok(message.startsWith(file), message);
-        return message.slice(file.length);
-      }
-      return undefined;
-    };
-    const words = (...w: unknown[]) => wrong(JSON.stringify({ words: w }));
-    assert.equal(words({ key: 'blindly', kind: 'adverb', appliesTo: { comparison: '' } }), undefined);
-    assert.equal(
-      words({ word: 'blindly', kind: 'adverb' }),
-      ': words[0] has no "key", which every word needs (it says word, kind)',
-    );
-    assert.match(words({ key: 'a', kind: 'state' }, 'b') ?? '', /^: words\[1\] is "b", where a word goes/);
-    assert.match(
-      words({ key: 'a', kind: 'state', abuot: 'x' }) ?? '',
-      /words\[0\], "a", says "abuot", which is no part of a word \(its parts: key, kind, /,
-    );
-    assert.match(
-      words({ key: 'a', kind: 'adverb', appliesTo: ['comparison'] }) ?? '',
-      /"a", gives its "appliesTo" as \["comparison"\], where a map goes/,
-    );
-    assert.match(wrong('{ "words": {} }') ?? '', /it gives its "words" as \{\}, where a list goes/);
-    assert.match(
-      wrong('{ "wrods": [] }') ?? '',
-      /it says "wrods", which is no part of a project's definitions/,
-    );
-    assert.match(wrong('{ "templates": [{ "id": "x" }] }') ?? '', /templates\[0\] has no "makes"/);
-    assert.match(wrong('{ "words": [') ?? '', / is no JSON: /);
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
-  }
-});
-
-test("a project's proof is kept beside its file, answers while nothing changed, and runs again after a change", async () => {
-  const dir = mkdtempSync(join(tmpdir(), 'pb-backbone-project-'));
-  try {
-    const file = join(dir, 'shop.json');
-    writeFileSync(file, JSON.stringify(SHOP));
-    const kept = proofFileOf(file);
-    assert.equal(kept, join(dir, 'shop.proof.json'));
-    assert.deepEqual(readProject(file), SHOP);
-
-    const first = proveProject(DEFINITIONS, SHOP, { file: kept });
-    assert.equal(first.from, 'run');
-    assert.equal(first.stored, 'missing');
-    assert.equal(readStored(kept), undefined, 'a proof is kept only when asked');
-
-    const reg = new Registry().add(...ops);
-    const run = async (name: string, input: Record<string, unknown>): Promise<any> =>
-      await invoke(reg, name, input, { surface: SURFACES.agent, cwd: dir });
-    const keep = (await run('grammar.keep', { definitions: 'shop.json' })).items[0];
-    assert.equal(keep.ok, true);
-    assert.equal(keep.stored, 'current');
-    assert.equal(readStored(kept)?.hash, first.hash);
-
-    const again = (await run('grammar.prove', { definitions: 'shop.json' })).items[0];
-    assert.equal(again.from, 'stored');
-    assert.equal(again.hash, first.hash);
-
-    // The commands read with the project's words.
-    const line = (await run('grammar.read', { line: 'nudge the Basket', definitions: 'shop.json' })).items[0];
-    assert.equal(line.ok, true);
-    const word = (await run('grammar.lookup', { word: 'outweighing', definitions: 'shop.json' })).items[0];
-    assert.match(word.brief[0], /the ing form of the claimverb "outweighs"/);
-    const without = (await run('grammar.read', { line: 'nudge the Basket' })).items[0];
-    assert.equal(without.ok, false, 'the shipped definitions do not know the project');
-
-    // One more line of the project: the hash changes, and the proof runs again.
-    const more = { ...SHOP, examples: [...(SHOP.examples ?? []), 'nudge the "Fruit" Basket'] };
-    writeFileSync(file, JSON.stringify(more));
-    const changed = (await run('grammar.prove', { definitions: 'shop.json' })).items[0];
-    assert.equal(changed.from, 'run');
-    assert.equal(changed.stored, 'stale');
-    assert.equal(changed.ok, true);
-
-    // A failing set: reported, never kept, never loaded.
-    writeFileSync(
-      file,
-      JSON.stringify({ ...SHOP, words: [...(SHOP.words ?? []), { key: 'visible', kind: 'type' }] }),
-    );
-    const failing = (await run('grammar.keep', { definitions: 'shop.json' })).items[0];
-    assert.equal(failing.ok, false);
-    assert.ok(failing.problems.length > 0);
-    assert.equal(readStored(kept)?.hash, first.hash, 'the kept proof is untouched');
-    const refused = await run('grammar.read', { line: 'nudge the Basket', definitions: 'shop.json' });
-    assert.equal(refused.ok, false);
-    assert.equal(refused.err.code, 'E_CONFIG');
-    assert.match(refused.err.msg, /do not pass the proof, so they are not loaded/);
-
-    // A file with a part that is not one.
-    writeFileSync(file, JSON.stringify({ verbs: [] }));
-    const bad = await run('grammar.prove', { definitions: 'shop.json' });
-    assert.equal(bad.err.code, 'E_INPUT');
-    assert.match(bad.err.msg, /says "verbs", which is no part of a project's definitions/);
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
-  }
+test('definitions a block gives that are not made as ones are refused, naming the entry and what is wrong', () => {
+  const words = (...w: unknown[]) => projectProblem({ words: w });
+  assert.equal(words({ key: 'blindly', kind: 'adverb', appliesTo: { comparison: '' } }), undefined);
+  assert.equal(
+    words({ word: 'blindly', kind: 'adverb' }),
+    'words[0] has no "key", which every word needs (it says word, kind)',
+  );
+  assert.match(words({ key: 'a', kind: 'state' }, 'b') ?? '', /^words\[1\] is "b", where a word goes/);
+  assert.match(
+    words({ key: 'a', kind: 'state', abuot: 'x' }) ?? '',
+    /words\[0\], "a", says "abuot", which is no part of a word \(its parts: key, kind, /,
+  );
+  assert.match(
+    words({ key: 'a', kind: 'adverb', appliesTo: ['comparison'] }) ?? '',
+    /"a", gives its "appliesTo" as \["comparison"\], where a map goes/,
+  );
+  assert.match(projectProblem({ words: {} }) ?? '', /it gives its "words" as \{\}, where a list goes/);
+  assert.match(
+    projectProblem({ wrods: [] }) ?? '',
+    /it says "wrods", which is no part of a project's definitions/,
+  );
+  assert.match(projectProblem({ templates: [{ id: 'x' }] }) ?? '', /templates\[0\] has no "makes"/);
 });
 
 test("word tags: a tag library per profile, many tags per word, locked tags are PlayBlocks' own", () => {
@@ -389,6 +318,7 @@ test('the tag library lists, for each tag, the words and types carrying it, the 
         uses: [{ template: 'action.do', accepts: { Obj: 'ActThing' } }],
         needs: 'lockable',
         ends: 'locked',
+        way: 'click it',
       },
     ],
   });

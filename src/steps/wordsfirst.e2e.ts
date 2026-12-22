@@ -236,6 +236,7 @@ test('profiles: a profile in force by the setting, its type branching by the mat
     rmSync(dir, { recursive: true, force: true });
   });
   mkdirSync(join(dir, 'profiles', 'Shop'), { recursive: true });
+  writeFileSync(join(dir, 'profiles', 'Shop', 'profile.ts'), 'export default profile({});\n');
   // One definition block: a native select does the usual, the custom one opens and clicks its option.
   writeFileSync(
     join(dir, 'profiles', 'Shop', 'types.selectors.yaml'),

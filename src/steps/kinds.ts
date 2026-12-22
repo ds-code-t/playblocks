@@ -1,9 +1,12 @@
 // The kinds of definition PlayBlocks ships, each made once with `defineKind`: what it is, where it
-// is listed, what a definition of it is made of, where its entries come from, and how one is
-// written, switched off and taken back in the project or a profile. The profile editor's form,
-// `defs.add`, `defs.change`, `grammar.words` and the reference pages read these and nothing else. A
-// kind whose definitions live in a module above this one is made there, the same way.
-import { type Definitions, KIND_LABELS, KINDS, type TemplateDef, type WordDef } from '../backbone/index.ts';
+// is listed, what a definition of it is made of and where its entries come from. A project's own
+// definitions are files of its profiles, the same for every kind (`profilefiles.ts` reads them,
+// `defs.add` writes one), so a kind says nothing of where they are. The named exceptions say how they
+// are kept: settings, signals and whenever rows, which any block may set, are on the profile's block,
+// and element types and value types in the selector files. The profile editor's form, `defs.add`,
+// `defs.change`, `grammar.words` and the reference pages read these and nothing else. A kind whose
+// definitions live in a module above this one is made there, the same way.
+import { DEFINITIONS, type Definitions, KINDS, type TagDef, type TemplateDef } from '../backbone/index.ts';
 import {
   builtOn,
   ICON_MEANINGS,
@@ -12,7 +15,7 @@ import {
   type Variants,
   variantList,
 } from '../element-types/index.ts';
-import { SECRET_FIELD_DEFAULTS, type SecretFieldDef, secretFieldKey, shortcutList } from '../driver/index.ts';
+import { SECRET_FIELD_DEFAULTS, type SecretFieldDef, shippedShortcuts } from '../driver/index.ts';
 import { VALUE_PARTS } from '../lexicon/index.ts';
 import { DEFAULT_SIGNALS, type SignalDef } from '../records/index.ts';
 import {
@@ -20,109 +23,49 @@ import {
   ERROR_CODES,
   type KindDef,
   type KindEntry,
+  type KindKeeping,
   type KindPart,
   type KindWrite,
-  kinds,
   PbError,
+  SHARED_PARTS,
   type Written,
 } from '../registry/index.ts';
 import { OPERANDS } from '../select/index.ts';
-import { addWheneverLine, DEFAULT_ROWS, readMaster, settingEntries } from '../settings/index.ts';
+import { addWheneverLine, DEFAULT_ROWS, settingEntries } from '../settings/index.ts';
 import { builtInReserved, functionEntries, sourceEntries } from '../template/index.ts';
-import { BUILT_IN_PROGRAMS } from './apps.ts';
 import { BUILTIN_CAUSES } from './causes.ts';
 import { typePartsHere } from './core.ts';
 import { parseSentence } from './grammar.ts';
 import { hintKinds } from './hints.ts';
-import { KEYED_SECTIONS, profileSettings } from './profiles.ts';
-import { settingsBlocks, writeSecretField, writeSettingsBlock } from './settingsblocks.ts';
+import { BUILT_IN_PROGRAMS } from './programs.ts';
+import { REPORTPORTAL, type ServiceDef, serviceProblem } from './settingsblocks.ts';
+import { ABOUT, EXAMPLE, partsOf, wordKind } from './wordkinds.ts';
 
 type Change = Omit<KindWrite, 'value'>;
 type WordKind = Definitions['kinds'][number];
 
-/**
- * Parts tied to the type of the definition they describe: a part names a key of that type, and a
- * key of the type with no part does not compile.
- */
-const partsOf =
-  <T>() =>
-  <const P extends readonly (KindPart & { key: keyof T & string })[]>(
-    ...parts: P &
-      ([Exclude<keyof T & string, P[number]['key']>] extends [never]
-        ? unknown
-        : { missing: Exclude<keyof T & string, P[number]['key']> })
-  ): KindPart[] => [...(parts as readonly KindPart[])];
-
-const ABOUT = { key: 'about', label: 'What it means', kind: 'text', first: true } as const;
-const EXAMPLE = { key: 'example', label: 'An example line', kind: 'text', first: true } as const;
-
 /** A key block as text: "mac Meta+A, otherwise Control+A". */
 function keysText(keys: Record<string, string | undefined>): string {
   return Object.entries(keys)
-    .filter(([, v]) => v)
+    .filter(([k, v]) => v && !SHARED_PARTS.some((p) => p.key === k))
     .map(([k, v]) => `${k} ${v}`)
     .join(', ');
 }
 
-// ---------- how a kind is kept in the project or a profile ----------
-
-/** A word, a template or a word kind: kept in the grammar file, which is proved on each change. */
-const inGrammar = (action: 'word' | 'template' | 'kind', kind?: string) => ({
-  ...(action === 'word' ? { once: true as const } : {}),
-  add: async ({ call, profile, key, value }: KindWrite): Promise<Written> => {
-    const r = await call('profile.grammar', {
-      name: profile,
-      action,
-      key,
-      ...(kind ? { kind } : {}),
-      value,
-    });
-    return { via: 'profile.grammar', ...(typeof r.file === 'string' ? { file: r.file } : {}) };
-  },
-  off: async ({ call, profile, key }: Change): Promise<Written> => {
-    await call('profile.grammar', { name: profile, action: 'remove', key });
-    return { via: 'profile.grammar remove' };
-  },
-  inherit: async (c: Change): Promise<Written> => {
-    if (!(await restored(c)))
-      throw new PbError('E_NOT_FOUND', `nothing given for ${c.key} in ${c.profile} to take back`);
-    return { via: 'profile.grammar restore' };
-  },
-});
-
-/** Put back what the grammar file of the profile gives or takes out under this key; false when it holds none. */
-async function restored({ call, profile, key }: Change): Promise<boolean> {
-  const g = (await call('profile.grammar', { name: profile, action: 'show' })) as {
-    remove?: string[];
-    words?: { key: string }[];
-    templates?: { id: string }[];
-    kinds?: { id: string }[];
-  };
-  const lower = key.toLowerCase();
-  const names = [
-    ...(g.remove ?? []),
-    ...(g.words ?? []).map((w) => w.key),
-    ...(g.templates ?? []).map((t) => t.id),
-    ...(g.kinds ?? []).map((k) => k.id),
-  ];
-  if (!names.some((n) => n.toLowerCase() === lower)) return false;
-  await call('profile.grammar', { name: profile, action: 'restore', key });
-  return true;
-}
+// ---------- the kinds a profile's block keeps ----------
 
 /**
- * A kind kept as a map of the settings block (`signals: { … }`): an entry is written under its
- * name, "off" there switches the one of that name off, and taking the name out gives the one from
- * above again.
+ * A kind kept as a map of the profile's block (`signals: { … }`): an entry is written under its name,
+ * "off" there switches the one of that name off, and taking the name out gives the one from above
+ * again.
  */
-const inMap = (
+const onBlock = (
   section: string,
-  shape: (value: Record<string, unknown>) => unknown,
   own?: (key: string, value: unknown) => Omit<KindEntry, 'key'>,
-) => ({
+): KindKeeping & { off: NonNullable<KindKeeping['off']> } => ({
   section,
   add: async ({ call, key, value, inProfile }: KindWrite): Promise<Written> => {
-    const r = await call('settings.set', { key: section, entry: key, value: shape(value), ...inProfile });
+    const r = await call('settings.set', { key: section, entry: key, value, ...inProfile });
     return { via: 'settings.set', ...(typeof r.file === 'string' ? { file: r.file } : {}) };
   },
   off: async ({ call, key, inProfile }: Change): Promise<Written> => {
@@ -143,159 +86,15 @@ const inMap = (
   },
 });
 
-/**
- * A kind kept as a list of the settings block (`causes: [ … ]`): an entry is added to the list, one
- * that replaces a name with nothing switches that one off, and taking the entries of a name out
- * gives the one from above again.
- */
-const inList = <T extends object>(
-  section: string,
-  o: {
-    /** The name an entry of the list goes by. */
-    name: (item: T) => string;
-    /** The entry that switches the one of a name off. */
-    offItem: (key: string) => T;
-    /** The name an entry switches off, when it does. */
-    offOf: (item: T) => string | undefined;
-    entry: (item: T) => KindEntry | undefined;
-  },
-) => ({
-  section,
-  off: async ({ call, key, inProfile }: Change): Promise<Written> => {
-    await call('settings.set', { key: section, append: true, value: o.offItem(key), ...inProfile });
-    return { via: `settings.set ${section}: ${key} off` };
-  },
-  inherit: async ({ call, cwd, profile, key, inProfile }: Change): Promise<Written> => {
-    const block = (profile === 'default' ? readMaster(cwd).header : profileSettings(cwd, profile)) as Record<
-      string,
-      unknown
-    >;
-    const list = Array.isArray(block[section]) ? (block[section] as T[]) : [];
-    const rest = list.filter((e) => o.name(e).toLowerCase() !== key.toLowerCase());
-    if (rest.length === list.length)
-      throw new PbError('E_NOT_FOUND', `nothing given for ${key} in ${profile} to take back`);
-    await call(
-      'settings.set',
-      rest.length ? { key: section, value: rest, ...inProfile } : { key: section, unset: true, ...inProfile },
-    );
-    return { via: `settings.set ${section}` };
-  },
-  read: (written: unknown) => {
-    const out = { entries: [] as KindEntry[], off: [] as string[] };
-    for (const item of Array.isArray(written) ? (written as T[]) : []) {
-      const gone = o.offOf(item);
-      if (gone) out.off.push(gone);
-      else {
-        const e = o.entry(item);
-        if (e) out.entries.push(e);
-      }
-    }
-    return out;
-  },
-});
-
-// ---------- the grammar's kinds ----------
-
-const WORD_PARTS = partsOf<Omit<WordDef, 'key' | 'kind'>>()(
-  { ...ABOUT, about: 'What the word means, in a sentence or two.' },
-  { ...EXAMPLE, about: 'A line that uses it.' },
-  {
-    key: 'forms',
-    label: 'Its forms',
-    kind: 'map',
-    about: 'Forms given by hand, by role; the rest are made from the key.',
-    example: { past: 'archived' },
-  },
-  {
-    key: 'aliases',
-    label: 'Other spellings',
-    kind: 'list',
-    about: 'Other spellings of a form with the same meaning; tags say where each fits.',
-    example: [{ text: 'file away', role: 'base' }],
-  },
-  {
-    key: 'uses',
-    label: 'The templates it fills',
-    kind: 'list',
-    about: 'The templates the word fills, each with what it narrows there.',
-  },
-  {
-    key: 'variantOf',
-    label: 'A variant of',
-    kind: 'text',
-    about: 'A parent word: this one inherits its uses and may only narrow them.',
-    example: 'click',
-  },
-  {
-    key: 'appliesTo',
-    label: 'An adverb applies to',
-    kind: 'map',
-    about:
-      'An adverb: what it applies to (an action, a comparison, a relation), each with what it means there.',
-  },
-  { key: 'fixed', label: 'Fixed because', kind: 'text', about: 'Why a project may not redefine it.' },
-  {
-    key: 'tags',
-    label: 'Its tags',
-    kind: 'list',
-    about:
-      'Its tags, from the tag library in force: the first is its group. A word that needs a tag is refused where it is missing.',
-    example: ['outcome', 'quiet'],
-  },
-  {
-    key: 'needs',
-    label: 'It needs the tag',
-    kind: 'text',
-    about:
-      'The tag that what the word is said of must carry: a verb, the thing it acts on; a state, the thing or value it is claimed of; a comparing word, what stands on its left.',
-    example: 'draggable',
-  },
-  {
-    key: 'opposite',
-    label: 'A state is the opposite of',
-    kind: 'text',
-    about: 'A state: the state that says the reverse.',
-    example: 'unchecked',
-  },
-  {
-    key: 'ends',
-    label: 'A verb ends in the state',
-    kind: 'text',
-    about: 'A verb that brings a thing to a state: the state it ends in.',
-    example: 'expanded',
-  },
-  {
-    key: 'gives',
-    label: 'A verb gives back',
-    kind: 'map',
-    about: 'A verb: what its step gives back, as a shape in words and, for a record, its fields.',
-    example: { shape: 'the element', fields: ['name', 'role'] },
-  },
-  {
-    key: 'supplies',
-    label: 'An adverb gives the tag',
-    kind: 'text',
-    about: 'An adverb: the tag it gives what it compares.',
-  },
-);
-
-/** A kind of the grammar's words as a kind of definition: what a word is made of is the same for each. */
-export function wordKind(k: WordKind): KindDef {
-  const named = KIND_LABELS[k.id];
-  return {
-    id: k.id,
-    label: named?.label ?? k.id,
-    about: k.about,
-    ...(k.example ? { example: k.example } : {}),
-    ...(named?.group !== '' && k.layer !== 'structure' ? { group: named?.group ?? 'More' } : {}),
-    ...(named ? { colour: named.colour } : {}),
-    step: 'word',
-    layer: k.layer,
-    parts: WORD_PARTS,
-    page: 'grammar-backbone.md',
-    ...inGrammar('word', k.id),
+/** The definition PlayBlocks ships under a name, any case, without the name itself. */
+const named =
+  <T extends object, K extends keyof T & string>(list: readonly T[], by: K) =>
+  (key: string): Record<string, unknown> | undefined => {
+    const x = list.find((d) => String(d[by]).toLowerCase() === key.toLowerCase());
+    if (!x) return undefined;
+    const { [by]: _name, ...parts } = x;
+    return parts;
   };
-}
 
 // ---------- element types, value types, states, icons ----------
 
@@ -384,44 +183,38 @@ const TYPE_KIND: Partial<KindDef> = {
   group: 'Things',
   colour: 'thing',
   about: 'An element type: a kind of thing on the screen, found in a context.',
-  section: 'types',
-  // A type is kept in a selector file, which holds each name once by itself.
-  once: undefined,
   page: 'element-types.md',
   parts: typeKindParts(TYPE_PARTS),
   names: ['plural', 'aliases', 'formsConfirmed'],
-  add: async ({ call, key, value, inProfile }) => {
-    // `usual` builds it on a type PlayBlocks ships; every other part is written as given.
-    const { usual, query, keep, variants, ...own } = value as Record<string, unknown> & {
-      usual?: string;
-      query?: string;
-      keep?: string;
-      variants?: Variants;
-    };
-    const definition = usual
-      ? { ...own, variants: [...builtOn(usual, { query, keep }), ...variantList(variants)] }
-      : value;
-    const r = await call('categories.set', { name: key, definition, ...inProfile });
-    return { via: 'categories.set', ...(typeof r.file === 'string' ? { file: r.file } : {}) };
-  },
-  definition: async ({ call, key, inProfile }) => {
-    const shown = await call('categories.show', { name: key, ...inProfile });
-    // Its parts and its variants: what the file keeps beside them is that file's own bookkeeping.
-    const beside = TYPE_META.filter((k) => k !== 'variants') as readonly string[];
-    return Object.fromEntries(
-      Object.entries(shown.definition as Record<string, unknown>).filter(([k]) => !beside.includes(k)),
-    );
-  },
-  inherit: async (c) => {
-    if (await restored(c)) return { via: 'profile.grammar restore' };
-    try {
+  // A type lies in a selector file, which holds each name once by itself.
+  keeps: {
+    over: true,
+    add: async ({ call, key, value, inProfile }) => {
+      // `usual` builds it on a type PlayBlocks ships; every other part is written as given.
+      const { usual, query, keep, variants, ...own } = value as Record<string, unknown> & {
+        usual?: string;
+        query?: string;
+        keep?: string;
+        variants?: Variants;
+      };
+      const definition = usual
+        ? { ...own, variants: [...builtOn(usual, { query, keep }), ...variantList(variants)] }
+        : value;
+      const r = await call('categories.set', { name: key, definition, ...inProfile });
+      return { via: 'categories.set', ...(typeof r.file === 'string' ? { file: r.file } : {}) };
+    },
+    definition: async ({ call, key, inProfile }) => {
+      const shown = await call('categories.show', { name: key, ...inProfile });
+      // Its parts and its variants: what the file keeps beside them is that file's own bookkeeping.
+      const beside = TYPE_META.filter((k) => k !== 'variants') as readonly string[];
+      return Object.fromEntries(
+        Object.entries(shown.definition as Record<string, unknown>).filter(([k]) => !beside.includes(k)),
+      );
+    },
+    inherit: async (c) => {
       await c.call('categories.reset', { name: c.key, ...c.inProfile });
       return { via: 'categories.reset' };
-    } catch (err) {
-      if (!c.inProfile.profile || (err as PbError).code !== 'E_NOT_FOUND') throw err;
-      await c.call('profile.entry', { name: c.profile, section: 'types', key: c.key, action: 'reset' });
-      return { via: 'profile.entry reset' };
-    }
+    },
   },
 };
 
@@ -432,18 +225,18 @@ const VALUE_TYPE_KIND: Partial<KindDef> = {
   group: 'Things',
   colour: 'value',
   about: 'A value type: a kind of value, written as a literal, read and compared.',
-  // A value type is kept in the value types file, which holds each name once by itself.
-  once: undefined,
   page: 'value-types.md',
   parts: tableParts(VALUE_PARTS, ['about', 'writings', 'reads']),
-  add: async ({ call, key, value, inProfile }) => {
-    const r = await call('valuetypes.save', { ...value, name: key, ...inProfile });
-    return { via: 'valuetypes.save', ...(typeof r.file === 'string' ? { file: r.file } : {}) };
-  },
-  inherit: async (c) => {
-    if (await restored(c)) return { via: 'profile.grammar restore' };
-    await c.call('valuetypes.remove', { name: c.key, ...c.inProfile });
-    return { via: 'valuetypes.remove' };
+  // A value type lies in the value types file, which holds each name once by itself.
+  keeps: {
+    add: async ({ call, key, value, inProfile }) => {
+      const r = await call('valuetypes.save', { ...value, name: key, ...inProfile });
+      return { via: 'valuetypes.save', ...(typeof r.file === 'string' ? { file: r.file } : {}) };
+    },
+    inherit: async (c) => {
+      await c.call('valuetypes.remove', { name: c.key, ...c.inProfile });
+      return { via: 'valuetypes.remove' };
+    },
   },
 };
 
@@ -457,8 +250,9 @@ const STATE_KIND: Partial<KindDef> = {
 };
 
 const MORE: Record<string, Partial<KindDef>> = {
-  type: TYPE_KIND,
-  valuetype: VALUE_TYPE_KIND,
+  // What a type or a value type is made of is its own, not a word's.
+  type: { ...TYPE_KIND, check: undefined, shipped: undefined },
+  valuetype: { ...VALUE_TYPE_KIND, check: undefined, shipped: undefined, names: undefined },
   state: STATE_KIND,
 };
 for (const k of KINDS) defineKind({ ...wordKind(k), ...MORE[k.id] });
@@ -500,8 +294,13 @@ defineKind({
       about: 'What each of its words must be able to make through the templates it fills.',
     },
   ),
-  ...inGrammar('kind'),
+  shipped: named(DEFINITIONS.kinds, 'id'),
 });
+
+/** What a template makes that no other does, beside the definition the grammar has of it. */
+interface Within {
+  within?: string | string[];
+}
 
 defineKind({
   id: 'template',
@@ -509,7 +308,7 @@ defineKind({
   tab: 'definitions',
   about: 'What may stand next to what in a step, in what order: a pairing of kinds.',
   page: 'grammar-backbone.md',
-  parts: partsOf<Omit<TemplateDef, 'id'>>()(
+  parts: partsOf<Omit<TemplateDef, 'id'> & Within>()(
     {
       key: 'pattern',
       label: 'Its pattern',
@@ -624,8 +423,16 @@ defineKind({
       values: ['action', 'comparison', 'relation'],
       about: 'What an adverb in this template says how to do.',
     },
+    {
+      key: 'within',
+      label: 'What it makes is a',
+      kind: 'any',
+      about:
+        'For a thing only this template makes: what it is a narrower kind of, so a slot for that takes it.',
+      example: 'Value',
+    },
   ),
-  ...inGrammar('template'),
+  shipped: named(DEFINITIONS.templates, 'id'),
 });
 
 defineKind({
@@ -639,10 +446,11 @@ defineKind({
   file: 'src/element-types/icons.ts',
   parts: [
     {
-      key: 'value',
+      key: 'names',
       label: 'The icon names',
       kind: 'list',
       required: true,
+      adds: true,
       about: 'The names an icon of this meaning goes by.',
       example: ['dismiss x', 'shut'],
     },
@@ -653,11 +461,8 @@ defineKind({
       about: `Icon names: ${m.names.slice(0, 6).join(', ')}`,
       example: `click the "${key}" Icon`,
     })),
-  ...inMap(
-    'icons',
-    (v) => v.value,
-    (_, v) => ({ about: `Icon names: ${(Array.isArray(v) ? v : [v]).join(', ')}`, example: '' }),
-  ),
+  says: ({ names }) => `Icon names: ${(names as string[]).join(', ')}`,
+  shipped: (key) => (Object.hasOwn(ICON_MEANINGS, key) ? { names: ICON_MEANINGS[key].names } : undefined),
 });
 
 // ---------- what shapes a run ----------
@@ -681,31 +486,33 @@ defineKind({
     },
   ],
   entries: () => settingEntries().map((e) => ({ ...e, group: e.key.split('.')[0] })),
-  add: async ({ call, key, value, inProfile }) => {
-    const r = await call('settings.set', { key, value: value.value, ...inProfile });
-    return { via: 'settings.set', ...(typeof r.file === 'string' ? { file: r.file } : {}) };
-  },
-  definition: async ({ call, key }) => {
-    const st = (await call('settings.show', {})) as {
-      defaults: Record<string, unknown>;
-      project: Record<string, unknown>;
-    };
-    return { value: st.project?.[key] ?? st.defaults?.[key] };
-  },
-  // A setting always has a value: off is PlayBlocks' own value, given here.
-  off: async ({ call, key, inProfile }) => {
-    const st = (await call('settings.show', {})) as { defaults: Record<string, unknown> };
-    if (!(key in st.defaults))
-      throw new PbError(
-        'E_INPUT',
-        `${key} has no value of PlayBlocks' own to give here: set one with settings.set`,
-      );
-    await call('settings.set', { key, value: st.defaults[key], ...inProfile });
-    return { via: `settings.set ${key}: PlayBlocks' default` };
-  },
-  inherit: async ({ call, key, inProfile }) => {
-    await call('settings.set', { key, unset: true, ...inProfile });
-    return { via: 'settings.set --unset' };
+  keeps: {
+    add: async ({ call, key, value, inProfile }) => {
+      const r = await call('settings.set', { key, value: value.value, ...inProfile });
+      return { via: 'settings.set', ...(typeof r.file === 'string' ? { file: r.file } : {}) };
+    },
+    definition: async ({ call, key }) => {
+      const st = (await call('settings.show', {})) as {
+        defaults: Record<string, unknown>;
+        project: Record<string, unknown>;
+      };
+      return { value: st.project?.[key] ?? st.defaults?.[key] };
+    },
+    // A setting always has a value: off is PlayBlocks' own value, given here.
+    off: async ({ call, key, inProfile }) => {
+      const st = (await call('settings.show', {})) as { defaults: Record<string, unknown> };
+      if (!(key in st.defaults))
+        throw new PbError(
+          'E_INPUT',
+          `${key} has no value of PlayBlocks' own to give here: set one with settings.set`,
+        );
+      await call('settings.set', { key, value: st.defaults[key], ...inProfile });
+      return { via: `settings.set ${key}: PlayBlocks' default` };
+    },
+    inherit: async ({ call, key, inProfile }) => {
+      await call('settings.set', { key, unset: true, ...inProfile });
+      return { via: 'settings.set --unset' };
+    },
   },
 });
 
@@ -746,11 +553,7 @@ defineKind({
     { key: 'where', label: 'Only where', kind: 'map', about: 'Only where this holds: a url, a step.' },
   ),
   entries: () => Object.entries(DEFAULT_SIGNALS).map(([key, s]) => signalEntry(key, s)),
-  ...inMap(
-    'signals',
-    (v) => v,
-    (key, v) => signalEntry(key, v as SignalDef),
-  ),
+  keeps: onBlock('signals', (key, v) => signalEntry(key, v as SignalDef)),
 });
 
 defineKind({
@@ -764,19 +567,21 @@ defineKind({
   parts: [],
   entries: () =>
     Object.entries(DEFAULT_ROWS).map(([key, r]) => ({ key, about: r.about, example: r.example })),
-  ...inMap('whenever', (v) => v),
-  // A trigger is a whenever line: standalone in the profile's body, it reaches wherever the profile is in force.
-  add: ({ cwd, profile, key }) => {
-    let row: unknown;
-    try {
-      row = parseSentence(key).actions[0]?.whenever;
-    } catch {}
-    if (!row)
-      throw new PbError('E_INPUT', `a trigger is a whenever line: ${key}`, {
-        possibleCause:
-          'the key may not read as one: whenever <condition>, <step> (whenever the page loads, log "loaded")',
-      });
-    return { via: 'profile body', file: addWheneverLine(cwd, profile, key) };
+  keeps: {
+    ...onBlock('whenever'),
+    // A trigger is a whenever line: standalone in the profile's body, it reaches wherever the profile is in force.
+    add: ({ cwd, profile, key }) => {
+      let row: unknown;
+      try {
+        row = parseSentence(key).actions[0]?.whenever;
+      } catch {}
+      if (!row)
+        throw new PbError('E_INPUT', `a trigger is a whenever line: ${key}`, {
+          possibleCause:
+            'the key may not read as one: whenever <condition>, <step> (whenever the page loads, log "loaded")',
+        });
+      return { via: 'profile body', file: addWheneverLine(cwd, profile, key) };
+    },
   },
 });
 
@@ -787,23 +592,16 @@ defineKind({
   about: 'A settings block for a service the project uses, with typed fields.',
   page: 'settings.md',
   file: 'src/steps/settingsblocks.ts',
-  parts: [
+  parts: partsOf<ServiceDef>()(
     {
       key: 'fields',
       label: 'Its fields',
       kind: 'map',
-      required: true,
       first: true,
-      about: 'Each field by name, with its type.',
+      about: 'Each field by name, with its type, its help, its default and whether it is secret.',
       example: { url: { type: 'text' } },
     },
-    {
-      key: 'help',
-      label: 'What it is',
-      kind: 'text',
-      first: true,
-      about: 'What the service is, in a sentence.',
-    },
+    { ...ABOUT, label: 'What it is', about: 'What the service is, in a sentence.' },
     { ...EXAMPLE, label: 'An example', about: 'How a step or a call uses it.' },
     {
       key: 'name',
@@ -811,44 +609,37 @@ defineKind({
       kind: 'text',
       about: 'Its name as the settings panel shows it.',
     },
+    {
+      key: 'address',
+      label: 'Its address',
+      kind: 'text',
+      about: 'For its health check: the address that must answer.',
+      example: 'https://example.com/health',
+    },
+    {
+      key: 'calls',
+      label: 'Its calls',
+      kind: 'list',
+      about: 'For its health check: the calls, by key, that must answer without an error.',
+    },
+  ),
+  entries: () => [
+    { key: REPORTPORTAL.key, about: REPORTPORTAL.about ?? '', example: REPORTPORTAL.example ?? '' },
   ],
-  entries: (cwd) => {
-    let blocks: ReturnType<typeof settingsBlocks> = [];
-    try {
-      blocks = settingsBlocks(cwd);
-    } catch {}
-    return blocks.map((b) => ({
-      key: b.key,
-      about: b.help ?? '',
-      example: b.example ?? '',
-      ...(b.builtIn
-        ? {}
-        : { from: !b.profile || b.profile === 'default' ? 'project' : `profile ${b.profile}`, file: b.file }),
-    }));
-  },
-  ...inMap('services', (v) => v),
-  // What a service is, is a part of the profile's own file.
-  add: ({ cwd, profile, key, value }) => ({
-    via: 'profile services',
-    file: writeSettingsBlock(cwd, key, value as never, profile),
-  }),
+  check: serviceProblem,
 });
 
-const secretEntry = (d: SecretFieldDef): KindEntry => ({
-  key: secretFieldKey(d),
-  about: d.about ?? '',
-  example: d.example ?? '',
-});
+/** A definition of which fields count as secret, as the parts a project writes. */
+type SecretField = Omit<SecretFieldDef, 'usual'>;
 
 defineKind({
   id: 'secret field',
   label: 'Secret fields',
   tab: 'definitions',
   about: 'A rule for which fields count as secret, so their values are hidden.',
-  keyLabel: 'Its first word',
   page: 'settings.md',
   file: 'src/driver/secret.ts',
-  parts: partsOf<Omit<SecretFieldDef, 'usual' | 'replaces' | 'off'>>()(
+  parts: partsOf<SecretField>()(
     {
       key: 'words',
       label: 'Words in its name',
@@ -879,17 +670,17 @@ defineKind({
       about: 'A field with these attribute values counts.',
     },
   ),
-  entries: () => SECRET_FIELD_DEFAULTS.map(secretEntry),
-  ...inList<SecretFieldDef>('secretFields', {
-    name: (d) => secretFieldKey(d),
-    offItem: (key) => ({ replaces: key, off: true }),
-    offOf: (d) => (d.replaces && d.off ? d.replaces : undefined),
-    entry: (d) => (d.usual ? undefined : secretEntry(d)),
-  }),
-  add: ({ cwd, profile, value }) => ({
-    via: 'profile secretFields',
-    file: writeSecretField(cwd, value, profile),
-  }),
+  entries: () =>
+    SECRET_FIELD_DEFAULTS.map((d) => ({ key: d.usual!, about: d.about ?? '', example: d.example ?? '' })),
+  check: (key, parts) => {
+    if (parts === 'off') return undefined;
+    if (SECRET_FIELD_DEFAULTS.some((d) => d.usual === key))
+      return `the rule "${key}" is PlayBlocks' own: it is switched off, and a rule of the project's has a name of its own`;
+    return ['words', 'type', 'autocomplete', 'attribute'].some((k) => parts[k] !== undefined) ||
+      parts.above !== undefined
+      ? undefined
+      : 'it says no field: words in its name, its input type, its autocomplete or its attributes';
+  },
 });
 
 defineKind({
@@ -900,19 +691,20 @@ defineKind({
   keyLabel: 'The verb',
   parts: [
     {
-      key: 'value',
+      key: 'way',
       label: 'Done as',
       kind: 'text',
       required: true,
-      about: "The steps run in the verb's place.",
+      first: true,
+      about: "The steps run in the verb's place, one line or several, `it` what it acts on.",
       example: 'hover over it, then click it',
     },
   ],
-  ...inMap(
-    'verbs',
-    (v) => v.value,
-    (_, v) => ({ about: `Done here as: ${String(v)}`, example: '' }),
-  ),
+  says: ({ way }) => `Done here as: ${String(way)}`,
+  check: (key) =>
+    DEFINITIONS.words.some((w) => w.kind === 'verb' && w.key === key)
+      ? undefined
+      : `\`${key}\` is no verb of PlayBlocks': a verb of the project's own says its way in its own definition`,
 });
 
 /** One text part per system: a system's keys, or where a program is on it. */
@@ -925,6 +717,12 @@ const perSystem = (systems: string[], what: string, example: [string, string]): 
     ...(key === example[0] ? { example: example[1] } : {}),
   }));
 
+/** One that says nothing for any system says nothing at all. */
+const someSystem = (parts: Record<string, unknown>, what: string): string | undefined =>
+  Object.keys(parts).some((k) => !SHARED_PARTS.some((p) => p.key === k)) || parts.above !== undefined
+    ? undefined
+    : `it gives no ${what} for any system`;
+
 defineKind({
   id: 'shortcut',
   label: 'Shortcuts',
@@ -932,17 +730,29 @@ defineKind({
   step: 'name',
   about: 'A keyboard shortcut by name, with its keys on each system.',
   file: 'src/driver/shortcuts.ts',
-  parts: perSystem(['mac', 'otherwise'], 'Its keys', ['otherwise', 'Control+Shift+S']),
+  parts: perSystem(['mac', 'windows', 'linux', 'otherwise'], 'Its keys', ['otherwise', 'Control+Shift+S']),
   entries: () =>
-    shortcutList()
-      .filter((x) => x.builtIn)
-      .map((sc) => ({ key: sc.name, about: keysText(sc.keys), example: `press the "${sc.name}" shortcut` })),
-  ...inMap(
-    'shortcuts',
-    (v) => v,
-    (_, v) => ({ about: keysText(v as Record<string, string>), example: '' }),
-  ),
+    shippedShortcuts().map((sc) => ({
+      key: sc.name,
+      about: keysText(sc.keys),
+      example: `press "${sc.name}"`,
+    })),
+  says: (keys) => keysText(keys as Record<string, string>),
+  shipped: (key) => {
+    const sc = shippedShortcuts().find((x) => x.name.toLowerCase() === key.toLowerCase());
+    return sc && { ...sc.keys };
+  },
+  check: (_key, parts) => (parts === 'off' ? undefined : someSystem(parts, 'keys')),
 });
+
+/** The programs PlayBlocks knows by name, each with where it is on each system. */
+function shippedPrograms(): Map<string, Record<string, string>> {
+  const programs = new Map<string, Record<string, string>>();
+  for (const [platform, names] of Object.entries(BUILT_IN_PROGRAMS))
+    for (const [name, file] of Object.entries(names))
+      programs.set(name, { ...(programs.get(name) ?? {}), [platform]: file });
+  return programs;
+}
 
 defineKind({
   id: 'program',
@@ -952,22 +762,15 @@ defineKind({
   about: 'A desktop program by name, with where it is on each system.',
   file: 'src/steps/apps.ts',
   parts: perSystem(Object.keys(BUILT_IN_PROGRAMS), 'Where it is', ['win32', 'C:/Apps/claims.exe']),
-  entries: () => {
-    const programs = new Map<string, Record<string, string>>();
-    for (const [platform, names] of Object.entries(BUILT_IN_PROGRAMS))
-      for (const [name, file] of Object.entries(names))
-        programs.set(name, { ...(programs.get(name) ?? {}), [platform]: file });
-    return [...programs].map(([key, where]) => ({
+  entries: () =>
+    [...shippedPrograms()].map(([key, where]) => ({
       key,
       about: keysText(where),
       example: `open the "${key}" App`,
-    }));
-  },
-  ...inMap(
-    'programs',
-    (v) => v,
-    (_, v) => ({ about: keysText(v as Record<string, string>), example: '' }),
-  ),
+    })),
+  says: (where) => keysText(where as Record<string, string>),
+  shipped: (key) => shippedPrograms().get(key.toLowerCase()),
+  check: (_key, parts) => (parts === 'off' ? undefined : someSystem(parts, 'place')),
 });
 
 defineKind({
@@ -976,13 +779,51 @@ defineKind({
   tab: 'definitions',
   about: 'A word tag: what the words carrying it have in common, and whether the step menus offer them.',
   file: 'src/backbone/definitions.ts',
-  parts: [],
+  parts: partsOf<Omit<TagDef, 'locked' | 'hidden' | 'of' | 'open'> & { words?: string[] }>()(
+    {
+      ...ABOUT,
+      label: 'What its words have in common',
+      about: 'What the words that carry it have in common.',
+    },
+    {
+      key: 'menus',
+      label: 'The step menus offer its words',
+      kind: 'flag',
+      first: true,
+      about: 'Whether the step menus offer the words that carry it; a line that writes one reads either way.',
+    },
+    {
+      key: 'verbs',
+      label: "Verbs done the tag's way",
+      kind: 'map',
+      adds: true,
+      about: 'Verbs done its own way on a thing that carries it: each verb with the steps it runs.',
+      example: { click: 'hover over it, then click it' },
+    },
+    {
+      key: 'words',
+      label: 'The words that carry it',
+      kind: 'list',
+      adds: true,
+      about: 'Words that carry it, beside those whose own definition says so.',
+      example: ['Price Tag'],
+    },
+  ),
+  shipped: (key) => {
+    const t = DEFINITIONS.tags?.[key];
+    return t && !t.hidden ? { ...t } : undefined;
+  },
+  check: (key, parts) =>
+    DEFINITIONS.tags?.[key]?.locked
+      ? `PlayBlocks locks the tag "${key}"`
+      : parts === 'off'
+        ? 'a tag is never switched off: `menus: false` takes its words out of the menus'
+        : undefined,
 });
 
 interface CauseItem {
-  when?: string;
-  cause?: string;
-  replaces?: string;
+  when: string;
+  cause: string;
 }
 
 defineKind({
@@ -990,7 +831,6 @@ defineKind({
   label: 'Possible causes',
   tab: 'definitions',
   about: 'A possible cause shown under a failure: when it applies, and what to say.',
-  keyLabel: 'The cause',
   file: 'src/steps/causes.ts',
   parts: partsOf<CauseItem>()(
     {
@@ -998,6 +838,7 @@ defineKind({
       label: 'When',
       kind: 'text',
       required: true,
+      first: true,
       about: 'When it applies: text in the failure, or a condition earlier in the test.',
       example: 'text:Session expired',
     },
@@ -1005,47 +846,80 @@ defineKind({
       key: 'cause',
       label: 'What to say',
       kind: 'text',
-      about: 'The cause, in a sentence; the key when none is given.',
+      required: true,
+      first: true,
+      about: 'The cause, in a sentence.',
       example: 'The session timed out: sign in again first',
-    },
-    {
-      key: 'replaces',
-      label: 'Replaces',
-      kind: 'text',
-      about: 'The built-in entry it replaces, by its name.',
     },
   ),
   entries: () =>
-    BUILTIN_CAUSES.filter((x) => x.id).map((c) => ({
-      key: c.id!,
+    BUILTIN_CAUSES.map((c) => ({
+      key: c.id,
       about: c.cause,
       example: `when ${c.when}`,
     })),
-  ...inList<CauseItem>('causes', {
-    name: (c) => String(c.replaces ?? c.cause ?? ''),
-    offItem: (key) => ({ replaces: key, when: '', cause: 'off' }),
-    offOf: (c) => (c.replaces && /^off$/i.test(String(c.cause ?? '').trim()) ? c.replaces : undefined),
-    entry: (c) => ({
-      key: c.replaces ?? String(c.cause ?? ''),
-      about: String(c.cause ?? ''),
-      example: `when ${c.when ?? ''}`,
-    }),
-  }),
-  add: async ({ call, key, value, inProfile }) => {
-    const r = await call('settings.set', {
-      key: 'causes',
-      append: true,
-      value: { ...value, cause: value.cause ?? key },
-      ...inProfile,
-    });
-    return { via: 'settings.set', ...(typeof r.file === 'string' ? { file: r.file } : {}) };
-  },
+  says: ({ cause }) => String(cause),
+  shipped: named(BUILTIN_CAUSES, 'id'),
+});
+
+defineKind({
+  id: 'attention rule',
+  label: 'Attention rules',
+  tab: 'definitions',
+  about:
+    'A rule for what calls for attention, in the glance and in a reply: a row of the event stream (`when`) or something on the page (`page`), why, and how it ranks.',
+  file: 'src/agent/attention.ts',
+  parts: [
+    {
+      key: 'when',
+      label: 'A row it points out',
+      kind: 'map',
+      first: true,
+      about:
+        'What it tests on a row of the event stream: its kind, sub, code, codePrefix, and level or worse.',
+      example: { kind: 'net', sub: 'failed' },
+    },
+    {
+      key: 'page',
+      label: 'What it looks for on the page',
+      kind: 'map',
+      first: true,
+      about:
+        'One of these: `roles` (an alert, a status), `over` (laid over the page), `thing` (a query), `words` (a text that says one of them), `turned` (a text that took that colour).',
+      example: { words: ['out of stock'] },
+    },
+    {
+      key: 'reason',
+      label: 'Why',
+      kind: 'text',
+      required: true,
+      first: true,
+      about: 'What it says when it points something out.',
+      example: 'the shop ran out',
+    },
+    {
+      key: 'rank',
+      label: 'How loud it is',
+      kind: 'choice',
+      values: ['error', 'warning', 'success', 'info'],
+      about: 'How it ranks; without it, by the severity the message itself shows.',
+    },
+    { key: 'gone', label: 'When it goes', kind: 'text', about: 'What it says when the thing goes.' },
+    {
+      key: 'on',
+      label: 'It is on',
+      kind: 'flag',
+      about: 'Whether it points anything out; on unless it says not.',
+    },
+  ],
+  says: ({ reason }) => String(reason),
 });
 
 // ---------- what a template and a query are written with ----------
 
 defineKind({
   id: 'reserved value',
+  program: true,
   label: 'Reserved values',
   tab: 'definitions',
   about: 'A reserved object, in capitals: read in a template as {{$NAME.path}}, never clashing with data.',
@@ -1062,6 +936,7 @@ defineKind({
 
 defineKind({
   id: 'template function',
+  program: true,
   label: 'Template functions',
   tab: 'definitions',
   about: "A function a template may call, as $name(...), beside JSONata's own.",
@@ -1072,6 +947,7 @@ defineKind({
 
 defineKind({
   id: 'source',
+  program: true,
   label: 'Sources',
   tab: 'definitions',
   about: 'Where a template reads a value from by a prefix: {{env: HOME}}.',
@@ -1082,6 +958,7 @@ defineKind({
 
 defineKind({
   id: 'hint kind',
+  program: true,
   label: 'Kinds of hint',
   tab: 'definitions',
   about: 'A kind of hint the editor gives on steps in order; a hint never stops a step.',
@@ -1097,6 +974,7 @@ defineKind({
 
 defineKind({
   id: 'query operand',
+  program: true,
   label: 'Kinds of query operand',
   tab: 'definitions',
   about: 'A way a query names elements: by a description, a role, text, a selector …',
@@ -1107,6 +985,7 @@ defineKind({
 
 defineKind({
   id: 'error code',
+  program: true,
   label: 'Error codes',
   about: 'The code of an error in a reply: what went wrong, and whether trying again may work.',
   file: 'src/registry/errors.ts',
@@ -1121,15 +1000,9 @@ defineKind({
 
 defineKind({
   id: 'operation',
+  program: true,
   label: 'Operations',
   about: 'A command: the same operation on the CLI, MCP, the Workbench and in code.',
   page: 'operations.md',
   parts: [],
 });
-
-/** The sections a profile's entries may name (`types:Button`), each with its kind. */
-export function entrySections(): { section: string; kind: string }[] {
-  return kinds()
-    .filter((k) => k.section && (KEYED_SECTIONS as readonly string[]).includes(k.section))
-    .map((k) => ({ section: k.section!, kind: k.id }));
-}

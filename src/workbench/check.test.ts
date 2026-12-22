@@ -1,9 +1,15 @@
 import assert from 'node:assert/strict';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import { tempDir } from '../../scripts/testkit.ts';
 import { main } from '../cli/index.ts';
+
+interface CheckProblem {
+  file: string;
+  line: number;
+  problem: string;
+}
 
 test('keys, check, and bookmark through the CLI', async (t) => {
   const cwd = tempDir(t, 'pb-keys-');
@@ -154,7 +160,7 @@ test("check reads each step with the grammar of the blocks around it: a block's 
   assert.match(problems[1], /^14 /);
   assert.match(
     (r.items as { problem: string }[])[1].problem,
-    /^a block's own profile's grammar does not load: "click" is already a word/,
+    /^the own profile of block 1 from the outside's grammar does not load: "click" is already a word/,
   );
 });
 
@@ -187,4 +193,30 @@ test("check asks about a type's name spelt nearly like one there is, and says it
       [6, 'unknown-type', '"Button"'],
     ],
   );
+});
+
+test('check names a definition that is wrong, one in no profile, and what stands beside one', async (t) => {
+  const cwd = tempDir(t, 'pb-defs-');
+  const files: Record<string, string> = {
+    'package.json': '{ "type": "module" }\n',
+    // Only a folder: no profile.ts in it, nor around it.
+    'profiles/Loose/shortcuts/paste.ts': "export default define('shortcut', 'Paste', 'off');\n",
+    'profiles/Loose/types.selectors.yaml': 'categories:\n  Card: css=.card\n',
+    'profiles/Shop/profile.ts': 'export default profile({});\n',
+    'profiles/Shop/wrong.ts': "export default define('shortcut', 'Wave', { keys: 'Control+W' });\n",
+    'profiles/default/words/beside.ts':
+      "export default define('shortcut', 'Paste', 'off');\n\nconsole.log('never read');\n",
+  };
+  for (const [file, text] of Object.entries(files)) {
+    mkdirSync(dirname(join(cwd, file)), { recursive: true });
+    writeFileSync(join(cwd, file), text);
+  }
+  const said = ((await main(['check'], { out: () => {}, cwd, env: {} })).items as CheckProblem[]).map(
+    (p) => `${p.file}:${p.line} ${p.problem}`,
+  );
+  const none = 'this definition lies in no profile';
+  assert.ok(said.some((s) => s.startsWith(`profiles/Loose/shortcuts/paste.ts:0 ${none}`)));
+  assert.ok(said.some((s) => s.startsWith(`profiles/Loose/types.selectors.yaml:0 ${none}`)));
+  assert.ok(said.some((s) => /^profiles\/Shop\/wrong\.ts:0 .*keys/.test(s)));
+  assert.ok(said.some((s) => /^profiles\/default\/words\/beside\.ts:3 .*console\.log/.test(s)));
 });

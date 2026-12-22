@@ -6,7 +6,7 @@
 //    and example READMEs)
 //    describe the present: none holds a history word.
 // 3. Every step sentence in examples/, guide/ and the hand-written docs is read by the grammar in
-//    force for it: each example project's own (its grammar.json and profiles, the grammar the blocks
+//    force for it: each example project's own (what its profiles define, the grammar the blocks
 //    around a step give, its selectors, actors and element types), and the shipped
 //    grammar for the guide and the docs. A sentence a
 //    test expects to be refused (`expect(pb('…')).rejects.toThrow(/…/)`) is refused by the reader,

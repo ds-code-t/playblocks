@@ -1,12 +1,12 @@
 // The word tags' "shown in menus" switch: in the profile's tree, each tag has a check box; off, the
 // step menus leave out the words carrying it.
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { after, before, test } from 'node:test';
 import { type Browser, chromium } from '@playwright/test';
-import { freshProject } from '../../scripts/testkit.ts';
+import { defineIn, freshProject } from '../../scripts/testkit.ts';
 import { loadRegistry } from '../cli/index.ts';
+import { readDefinitionFile } from '../data/index.ts';
 import { detectBrowsers } from '../config/index.ts';
 import { startWorkbench } from './index.ts';
 import { openKind } from './e2ereveal.ts';
@@ -23,8 +23,8 @@ after(async () => {
 test('a tag switched out of the menus in the tree: its words leave the menus', async (t) => {
   const dir = freshProject(t, {
     'package.json': '{ "type": "module" }\n',
-    'grammar.json': `${JSON.stringify({ tags: { mouse: { about: 'Done with the mouse.' } }, tagged: { 'hover over': ['mouse'] } })}\n`,
   });
+  defineIn(dir, 'tag', 'mouse', { above: true, about: 'Done with the mouse.', words: ['hover over'] });
   const wb = await startWorkbench({ cwd: dir, registry: await loadRegistry(), host: false });
   t.after(() => wb.stop());
   const page = await browser.newPage({ viewport: { width: 1400, height: 900 } });
@@ -40,6 +40,11 @@ test('a tag switched out of the menus in the tree: its words leave the menus', a
   assert.equal(await box.isChecked(), true);
   await box.uncheck();
   await page.waitForFunction(() => !(window as any).pbSchema.grammar.verb.includes('hover over'));
-  assert.equal(JSON.parse(readFileSync(join(dir, 'grammar.json'), 'utf8')).tags.mouse.menus, false);
+  assert.deepEqual(readDefinitionFile(join(dir, 'profiles/default/tags/mouse.ts'))?.parts, {
+    above: true,
+    about: 'Done with the mouse.',
+    words: ['hover over'],
+    menus: false,
+  });
   await page.locator('.pf-entry:has(.name:text-is("mouse")) .pf-menus input:not(:checked)').waitFor();
 });

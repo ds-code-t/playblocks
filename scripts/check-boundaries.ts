@@ -14,6 +14,10 @@
 //     bound for running: a description, an operand, a thing, a check, a plan, a target) takes it from
 //     the grammar: it calls the backbone's reader, or a function that does, or the reader the grammar
 //     hands in (`thingReader`), and what is handed in is such a function.
+//  7. One place for what a project defines: a definition is a file in a profile's folder, whatever its
+//     kind. Only `steps/profilefiles.ts` looks through the folder of profiles; every other reader asks
+//     it (`profileFolders`, `definitionsOf`, `layersOf`). No kind has a file of its own beside them
+//     (`grammar.json`, `attention.json`).
 // Test files (*.test.ts, *.e2e.ts) follow rule 1 only.
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve, sep } from 'node:path';
@@ -186,8 +190,35 @@ export function checkBoundaries(
         problems.push(`${where}: library module imports workbench module "${to}"`);
     }
   }
-  problems.push(...secondReaders(srcDir));
+  problems.push(...secondReaders(srcDir), ...secondStores(srcDir));
   return problems;
+}
+
+/** The one file that looks through the folder of profiles. */
+const PROFILE_READER = 'steps/profilefiles.ts';
+const LOOKS_THROUGH =
+  /\b(?:readdir|opendir|glob|walk)\w*\((?:[^;=\n]*[^\w.])?(?:['"`]profiles['"`/]|PROFILES_DIR\b)/;
+const STORES = /['"`/](grammar|attention)\.json\b/;
+
+/** Rule 7: a file that looks through the folder of profiles by itself, or names a store of one kind. */
+function secondStores(srcDir: string): string[] {
+  return walk(srcDir)
+    .filter((f) => !/\.(test|e2e)\.ts$/.test(f))
+    .flatMap((f) => {
+      const file = relative(srcDir, f).split(sep).join('/');
+      const text = readFileSync(f, 'utf8');
+      const store = STORES.exec(text);
+      return [
+        ...(file !== PROFILE_READER && LOOKS_THROUGH.test(text)
+          ? [`${file}: looks through the folder of profiles by itself; ask ${PROFILE_READER}`]
+          : []),
+        ...(store
+          ? [
+              `${file}: names ${store[1]}.json, a store of one kind; what a project defines is a definition in a profile's folder`,
+            ]
+          : []),
+      ];
+    });
 }
 
 /** The module that reads: the grammar. Its reader's names, as the module exports them. */

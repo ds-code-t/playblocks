@@ -35,6 +35,33 @@ test('boundary check reports internals, undeclared and library->workbench import
   assert.ok(p.some((x) => x.includes('readWidget reads a text into a reading without the grammar')));
 });
 
+test('boundary check: what a project defines is read in one place, and has no store of one kind', () => {
+  const root = mkdtempSync(join(tmpdir(), 'pb-stores-'));
+  try {
+    const write = (file: string, text: string) => {
+      mkdirSync(join(root, file, '..'), { recursive: true });
+      writeFileSync(join(root, file), text);
+    };
+    write(
+      'modules.json',
+      JSON.stringify({ steps: { side: 'library', deps: [] }, a: { side: 'library', deps: [] } }),
+    );
+    write('steps/index.ts', 'export {};\n');
+    write('steps/profilefiles.ts', "export const all = () => readdirSync(join(root, 'profiles'));\n");
+    write('steps/own.ts', "export const own = () => join(root, 'profiles', 'default', 'profile.ts');\n");
+    write('a/index.ts', 'export {};\n');
+    assert.deepEqual(checkBoundaries(root, {}), []);
+    write('a/b.ts', "export const mine = () => walk(join(root, 'profiles'), 0);\n");
+    write('a/c.ts', "export const mine = () => readFileSync(join(root, 'grammar.json'), 'utf8');\n");
+    assert.deepEqual(checkBoundaries(root, {}), [
+      'a/b.ts: looks through the folder of profiles by itself; ask steps/profilefiles.ts',
+      "a/c.ts: names grammar.json, a store of one kind; what a project defines is a definition in a profile's folder",
+    ]);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test('boundary check: a copy of a shared utility is refused, unless its file waits to be switched, and then only while it holds one', () => {
   const root = mkdtempSync(join(tmpdir(), 'pb-copies-'));
   try {

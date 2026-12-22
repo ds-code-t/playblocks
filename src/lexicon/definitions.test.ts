@@ -6,7 +6,7 @@ import {
   type Adapter,
   compare,
   coreOverrides,
-  defineDefinition,
+  defineMeaning,
   definitionOf,
   Evaluator,
   type Check,
@@ -35,6 +35,12 @@ const check = (all: N[], s: string | Check, opts = {}) => {
   return new Evaluator(flat(all), opts).check(c.subject, c.claim);
 };
 
+/** The plain test an adverb's code is given. */
+type Plain = (a: string, b: string) => boolean;
+/** Give a word a meaning, as a definition of a project does. */
+const give = (key: string, meaning: Record<string, unknown>, o: { profile?: string; from?: string } = {}) =>
+  defineMeaning(key, meaning, { from: 'a test', ...o });
+
 test('row 3: the default comparison is whitespace-normalised and case-sensitive; loosely is shipped and chosen per comparison', async () => {
   const all = [{ type: 'Cell', text: '  Order   DONE ' }];
   assert.equal(compare('contains', 'Order   DONE', 'order done'), false);
@@ -49,9 +55,10 @@ test('row 3: the default comparison is whitespace-normalised and case-sensitive;
 
 test('row 3: a profile defines its own modifier and overrides the default (tidily); a type overrides it for itself', async () => {
   try {
-    defineDefinition('modifier', 'accent-blindly', (h, w, _word, base) =>
-      base(h.normalize('NFD').replace(/\p{M}/gu, ''), w.normalize('NFD').replace(/\p{M}/gu, '')),
-    );
+    const bare = (x: string) => x.normalize('NFD').replace(/\p{M}/gu, '');
+    give('modifier:accent-blindly', {
+      compare: (h: string, w: string, _word: string, base: Plain) => base(bare(h), bare(w)),
+    });
     const all = [{ type: 'Cell', text: 'Café' }];
     // A modifier of the project's own has no wording yet: the tree is written out.
     const accents: Check = {
@@ -63,9 +70,13 @@ test('row 3: a profile defines its own modifier and overrides the default (tidil
       },
     };
     assert.equal((await check(all, accents)).pass, true);
-    defineDefinition('modifier', 'tidily', (h, w, _x, base) => base(h.toLowerCase(), w.toLowerCase()), {
-      profile: 'Lenient',
-    });
+    give(
+      'modifier:tidily',
+      {
+        compare: (h: string, w: string, _x: string, base: Plain) => base(h.toLowerCase(), w.toLowerCase()),
+      },
+      { profile: 'Lenient' },
+    );
     assert.equal((await check(all, 'the Cell equaling "café"')).pass, false);
     assert.equal((await check(all, 'the Cell equaling "café"', { profiles: ['Lenient'] })).pass, true);
   } finally {
@@ -76,12 +87,11 @@ test('row 3: a profile defines its own modifier and overrides the default (tidil
 test('rows 7 and 8: a coupling word overridden per what it holds, per type; a quantifier and an acting word overridden, noted as core', async () => {
   try {
     // containing a number on a Cell: the number in the text, as a number.
-    defineDefinition(
-      'coupling',
-      'contains',
-      (have, want) => (String(have).match(/\d+/g) ?? []).map(Number).includes(want as number),
-      { type: 'Cell', holds: 'number' },
-    );
+    give('coupling:contains', {
+      compare: (have: unknown, want: number) => (String(have).match(/\d+/g) ?? []).map(Number).includes(want),
+      type: 'Cell',
+      holds: 'number',
+    });
     const all = [
       { type: 'Cell', text: 'Qty 12' },
       { type: 'Label', text: 'Qty 12' },
@@ -92,10 +102,9 @@ test('rows 7 and 8: a coupling word overridden per what it holds, per type; a qu
     assert.equal((await check(all, 'the Cell containing "1"')).pass, true, 'text keeps the default');
     // every overridden: at least half pass.
     assert.deepEqual(coreOverrides(), []);
-    defineDefinition(
-      'quantifier',
-      'every',
-      { check: (p, n) => n > 0 && p * 2 >= n },
+    give(
+      'quantifier:every',
+      { check: (p: number, n: number) => n > 0 && p * 2 >= n },
       { from: 'profile Loose' },
     );
     const two = [
@@ -103,7 +112,7 @@ test('rows 7 and 8: a coupling word overridden per what it holds, per type; a qu
       { type: 'Cell', text: 'b' },
     ];
     assert.equal((await check(two, 'every Cell contains "a"')).pass, true);
-    defineDefinition('mode', 'verify', { ifItFails: 'stop' });
+    give('mode:verify', { ifItFails: 'stop' });
     assert.equal(definitionOf('mode', 'verify')?.def.ifItFails, 'stop');
     assert.deepEqual(coreOverrides().length, 2);
     assert.match(coreOverrides()[0], /core word "every" is overridden by profile Loose/);
@@ -127,8 +136,8 @@ test('rows 7 and 8: a coupling word overridden per what it holds, per type; a qu
 
 test('row 7: the most specific definition wins: variant, type, profile, global', () => {
   try {
-    defineDefinition('coupling', 'equals', () => true, { profile: 'A' });
-    defineDefinition('coupling', 'equals', () => false, { type: 'Cell' });
+    give('coupling:equals', { compare: () => true }, { profile: 'A' });
+    give('coupling:equals', { compare: () => false, type: 'Cell' });
     assert.equal(definitionOf('coupling', 'equals', { profiles: ['A'] })?.def('x', 'y'), true);
     assert.equal(definitionOf('coupling', 'equals', { profiles: ['A'], type: 'Cell' })?.def('x', 'x'), false);
     assert.equal(definitionOf('coupling', 'equals', { type: 'Row' }), undefined);

@@ -367,32 +367,31 @@ const ICON_PREFIXES = [
   'mat',
 ];
 
-/** Icon names from the profiles in force: more names per meaning. */
-const profileIconNames: Record<string, string[]> = {};
+/** The icon meanings the profiles in force give, each with the names it goes by there. */
+const profileIconNames = new Map<string, string[]>();
 
-/** Icon meanings the profiles switch off ("off"): no name stands for them. */
-const offMeanings = new Set<string>();
-
-/** Put the profiles' icon name maps in force ({ close: [dismiss x] }), replacing the set before. */
-export function setProfileIconNames(map: Record<string, string[] | 'off'>): void {
-  for (const k of Object.keys(profileIconNames)) delete profileIconNames[k];
-  offMeanings.clear();
-  for (const [m, names] of Object.entries(map))
-    if (names === 'off') offMeanings.add(m);
-    else
-      profileIconNames[m] = names.map((n) =>
+/**
+ * Put the profiles' icon meanings in force, replacing the set before: the names each goes by in place
+ * of the ones PlayBlocks ships (a definition that starts from those holds them too); a meaning with no
+ * names is switched off.
+ */
+export function setProfileIconNames(own: Iterable<[meaning: string, names: string[] | undefined]>): void {
+  profileIconNames.clear();
+  for (const [m, names] of own)
+    profileIconNames.set(
+      m,
+      (names ?? []).map((n) =>
         n
           .toLowerCase()
           .replace(/[-_./:]+/g, ' ')
           .trim(),
-      );
+      ),
+    );
 }
 
-/** A meaning's names with the profiles' own added. */
-export function iconNamesOf(meaning: string): string[] {
-  if (offMeanings.has(meaning)) return [];
-  return [...(ICON_MEANINGS[meaning]?.names ?? []), ...(profileIconNames[meaning] ?? [])];
-}
+/** The names an icon of a meaning goes by, in the profiles in force. */
+export const iconNamesOf = (meaning: string): string[] =>
+  profileIconNames.get(meaning) ?? ICON_MEANINGS[meaning]?.names ?? [];
 
 /** A cleaned name without the words that name an icon library (`fa trash alt` is `trash alt`). */
 export const withoutLibrary = (cleaned: string): string =>
@@ -406,7 +405,7 @@ export function meaningsOfName(cleaned: string): string[] {
   const name = withoutLibrary(cleaned);
   if (!name) return [];
   const out: string[] = [];
-  for (const m of new Set([...Object.keys(ICON_MEANINGS), ...Object.keys(profileIconNames)]))
+  for (const m of new Set([...Object.keys(ICON_MEANINGS), ...profileIconNames.keys()]))
     if (iconNamesOf(m).includes(name)) out.push(m);
   return out;
 }

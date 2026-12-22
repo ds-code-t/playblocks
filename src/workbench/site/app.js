@@ -3674,17 +3674,8 @@
 
   // ---- a profile's effective view: every inheritable entry,
   // inherited ones greyed with their source and shown as their actual blocks (never a pointer, no
-  // "do the usual" block); each can be copied, deleted, wrapped in a conditional or re-pointed ----
-  const SECTION_TITLES = {
-    types: 'Element types',
-    verbs: 'Verbs',
-    shortcuts: 'Keyboard shortcuts',
-    programs: 'Desktop programs',
-    icons: 'Icon names',
-    services: 'Health checks (services)',
-    causes: 'Possible causes',
-    secretFields: 'Secret fields',
-  };
+  // "do the usual" block); each can be copied, switched off, held to a condition or taken from
+  // another layer ----
   /** A definition drawn as nested map blocks: one row per slot, values as pills. */
   const defBlock = (v) =>
     v === null || v === undefined
@@ -3703,30 +3694,23 @@
     } catch (e) {
       return status(e.message, true);
     }
-    const act = async (e, action, extra = {}) => {
+    // One set of operations for every kind of definition: the ones the profile's tree uses.
+    const at = name === 'default' ? 'project' : `project/${name}`;
+    const pointer = (e, of = at) => `${of}/${e.kind.replaceAll(' ', '-')}/${e.key}`;
+    const act = async (e, said, op, input) => {
       try {
-        await call('profile.entry', { name, section: e.section, key: e.key, action, ...extra });
-        status(`${name}: ${e.section} ${e.key}: ${action}`);
+        await call(op, input);
+        status(`${name}: ${e.key} ${said}`);
         await openProfileView(name);
       } catch (err) {
         status(err.message, true);
       }
     };
-    // The sections a profile's entries name, each with its kind of definition: the registry's.
-    const entrySections = window.pbSchema?.sections ?? [];
-    const keyed = entrySections.map((x) => x.section);
-    // Switching off is one operation for every kind (defs.change): the section's kind in the registry.
-    const KIND_OF = Object.fromEntries(entrySections.map((x) => [x.section, x.kind]));
-    const switchOff = async (e) => {
-      try {
-        await call('defs.change', { at: `project/${name}/${KIND_OF[e.section]}/${e.key}`, action: 'off' });
-        status(`${name}: ${e.key} is switched off`);
-        await openProfileView(name);
-      } catch (err) {
-        status(err.message, true);
-      }
-    };
-    const sections = [...new Set(v.entries.map((e) => e.section))];
+    const change = (e, action, said) => act(e, said, 'defs.change', { at: pointer(e), action });
+    const give = (e, said, value) =>
+      act(e, said, 'defs.add', { at, kind: e.kind, key: e.key, value, keep: true });
+    const titles = Object.fromEntries((window.pbSchema?.kinds ?? []).map((k) => [k.id, k.label]));
+    const groups = [...new Set(v.entries.map((e) => e.kind))];
     draw(
       html`<p class="muted">Layers, lowest first: PlayBlocks, ${v.chain.join(', ')}. Own entries are this profile's; greyed ones are inherited, shown as they will run, locked until copied.</p>
       ${
@@ -3737,19 +3721,19 @@
             )}</div>`
           : ''
       }
-      ${sections.map(
+      ${groups.map(
         (
           s,
-        ) => html`<details class="profile-section" ?open=${s !== 'types'} data-section=${s}><summary>${SECTION_TITLES[s] ?? s} <span class="muted">${v.entries.filter((e) => e.section === s).length}</span></summary>
+        ) => html`<details class="profile-section" ?open=${s !== 'type'} data-kind=${s}><summary>${titles[s] ?? s} <span class="muted">${v.entries.filter((e) => e.kind === s).length}</span></summary>
           ${v.entries
-            .filter((e) => e.section === s)
+            .filter((e) => e.kind === s)
             .map(
               (
                 e,
-              ) => html`<div class=${`entry-block${e.own ? ' own' : ' inherited'}${e.entry?.when ? ' conditional' : ''}`} data-key=${e.key}>
+              ) => html`<div class=${`entry-block${e.own ? ' own' : ' inherited'}${e.while ? ' conditional' : ''}`} data-key=${e.key}>
                 <details><summary><b>${e.key}</b> <span class="tag from-layer" title="where it comes from">${e.own ? 'own' : e.from}</span>
-                ${e.entry?.from ? html`<span class="tag">inherits from ${e.entry.from}</span>` : ''}
-                ${e.entry?.when ? html`<span class="tag">if ${e.entry.when}</span>` : ''}</summary>
+                ${e.above ? html`<span class="tag">starts from ${e.above === true ? 'the one above' : e.above}</span>` : ''}
+                ${e.while ? html`<span class="tag">while ${e.while}</span>` : ''}</summary>
                 ${defBlock(e.value)}
                 ${
                   e.layers.length > 1
@@ -3760,24 +3744,20 @@
                     : ''
                 }
                 </details>
-                ${
-                  keyed.includes(e.section)
-                    ? html`<span class="entry-actions">
-                  ${!e.own ? html`<button type="button" data-act="copy" @click=${() => act(e, 'copy')} title="Make this profile's own copy to edit">Copy</button>` : ''}
-                  <button type="button" data-act="off" @click=${() => switchOff(e)} title="Not there at all while this profile is in force (defs.change --action off)">Switch off</button>
+                <span class="entry-actions">
+                  ${!e.own ? html`<button type="button" data-act="copy" @click=${() => act(e, 'is its own copy', 'defs.copy', { from: pointer(e, e.from === 'PlayBlocks' ? 'PlayBlocks' : at), to: at })} title="Make this profile's own copy to edit">Copy</button>` : ''}
+                  ${e.value === null ? '' : html`<button type="button" data-act="off" @click=${() => change(e, 'off', 'is switched off')} title="Not there at all while this profile is in force">Switch off</button>`}
                   <button type="button" data-act="conditional" @click=${() => {
                     const when = prompt(
-                      'Hold this entry only while this condition is true (a template):',
-                      e.entry?.when ?? "{{$INITIATOR.os = 'windows'}}",
+                      'In force only while this holds (a template):',
+                      e.while ?? '{{$INITIATOR.os.name = "windows"}}',
                     );
-                    if (when) act(e, 'conditional', { when });
-                  }} title="Wrap it in a conditional">If…</button>
-                  <select data-act="repoint" title="Inherit from another layer" @change=${(ev) => ev.target.value && act(e, 'repoint', { from: ev.target.value })}>
-                    <option value="">Inherit from…</option>${['PlayBlocks', ...v.chain.slice(0, -1)].map((l) => html`<option value=${l}>${l}</option>`)}</select>
-                  ${e.entry ? html`<button type="button" data-act="reset" @click=${() => act(e, 'reset')} title="Drop this entry">Reset</button>` : ''}
-                </span>`
-                    : ''
-                }
+                    if (when) give(e, `holds while ${when}`, { while: when });
+                  }} title="In force only while something holds; the one above is, otherwise">While…</button>
+                  <select data-act="layer" title="Start from the definition of another layer" @change=${(ev) => ev.target.value && give(e, `starts from ${ev.target.value}`, { above: ev.target.value })}>
+                    <option value="">Start from…</option>${['PlayBlocks', ...v.chain.slice(0, -1)].map((l) => html`<option value=${l}>${l}</option>`)}</select>
+                  ${e.own ? html`<button type="button" data-act="inherit" @click=${() => change(e, 'inherit', 'is the one above again')} title="Take back what this profile gives">Take back</button>` : ''}
+                </span>
               </div>`,
             )}</details>`,
       )}`,

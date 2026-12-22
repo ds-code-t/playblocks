@@ -49,7 +49,7 @@ Start at the top layer that can answer. Each line is one tool, what it returns, 
 - `batch`: Run an ordered list of operations on the same session and return one result per entry. Stops on the first error unless --onError continue. A nested batch is refused. Next: the `attention` pointers on the reply, if any (a pointer is not an instruction).
 - `query_view`: Draw what a query means on the page: a labelled border for each place it looks in or by (in, with, near …), outermost first, the element it picks lit, and the claim on it last; misses are reported. A click on a query block in the Workbench does the same. Next: `guide_clear`.
 - `wb_mark`: Mark a Workbench component by its name (block:<id>, palette:<type>, row:<path>, tab:<file>, button:<command>, … as wb.state --markable and wb.snap list them) with a style and a word, and an optional note shown in it; never changes the test. Next: `wb_unmark <id>`, or `wb_unmark --all`.
-- `attention_rules`: The attention rules in force, for what shouts in the glance and for a reply's pointers (shipped defaults plus attention.json, which overrides a shipped rule's fields, adds a rule or removes one), and any problem with that file (a set where two rules could name the same row is refused).
+- `attention_rules`: The attention rules in force, for what shouts in the glance and for a reply's pointers (the shipped ones, and what the profiles in force define over them), and any problem that kept the project's out (a set where two rules could name the same row is refused).
 - A listen request on MCP is the stream `events_wait` reads, pushed.
 - `guide_place`, `ask --near` and `point --in workbench` take `wb:` targets in the Workbench window.
 

@@ -112,8 +112,13 @@ export {
   catalogMap,
   readBlockFile,
   type SettingsBlock,
+  type DefinitionText,
+  importsOf,
+  plainValue,
+  readDefinitionFile,
   sourceOf,
   writeBlockFile,
+  writeDefinitionFile,
 } from './blockfile.ts';
 // Definitions with their own caching, and a step's own definitions (`given` lines in a spec).
 export {

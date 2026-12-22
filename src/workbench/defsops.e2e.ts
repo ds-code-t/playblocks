@@ -6,9 +6,10 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { freshProject } from '../../scripts/testkit.ts';
+import { defineIn, freshProject } from '../../scripts/testkit.ts';
 import { loadRegistry, main } from '../cli/index.ts';
 import type { Envelope } from '../registry/index.ts';
+import { readDefinitionFile } from '../data/index.ts';
 
 const SPEC = `import { pb, test } from 'playblocks';
 
@@ -46,10 +47,8 @@ test('switch off and bring back: words and element types alike, with the lines t
   assert.equal(states.find((n) => n.name === 'disabled')?.mark, 'removed');
   const types = await entries(agent, 'project/Pega/type');
   assert.equal(types.find((n) => n.name === 'Button')?.mark, 'removed');
-  assert.deepEqual(JSON.parse(readFileSync(join(dir, 'profiles/Pega/grammar.json'), 'utf8')).remove, [
-    'disabled',
-    'Button',
-  ]);
+  for (const f of ['states/disabled.ts', 'element-types/button.ts'])
+    assert.equal(readDefinitionFile(join(dir, 'profiles/Pega', f))?.off, true, f);
   // The project itself is untouched.
   assert.equal((await entries(agent, 'project/state')).find((n) => n.name === 'disabled')?.mark, 'locked');
   // Inherit brings it back.
@@ -147,8 +146,8 @@ test("settings carry their value and the layer that gives it; run-wide ones say 
 test('a word tag switched out of the menus: its words are not offered, the profile tree shows the switch', async (t) => {
   const dir = freshProject(t, {
     'package.json': '{ "type": "module" }\n',
-    'grammar.json': `${JSON.stringify({ tags: { mouse: { about: 'Done with the mouse.' } }, tagged: { 'hover over': ['mouse'] } })}\n`,
   });
+  defineIn(dir, 'tag', 'mouse', { above: true, about: 'Done with the mouse.', words: ['hover over'] });
   const agent = await agentIn(dir);
   await agent('profile.new', 'Pega');
   const menuVerbs = async () => ((await agent('phrases.schema')).grammar as Record<string, string[]>).verb;
@@ -158,18 +157,14 @@ test('a word tag switched out of the menus: its words are not offered, the profi
     ((await agent('defs.tree', at, '--inherited')).nodes as Tag[]).find((n) => n.name === 'mouse');
   assert.equal((await tag('project/tag'))?.menus, true);
   // Off in the project: the menus leave out every word done with the mouse; the line still reads.
-  await agent(
-    'profile.grammar',
-    'default',
-    '--action',
-    'tag',
-    '--key',
-    'mouse',
-    '--value',
-    '{"menus":false}',
-  );
-  assert.deepEqual(JSON.parse(readFileSync(join(dir, 'grammar.json'), 'utf8')).tags, {
-    mouse: { about: 'Done with the mouse.', menus: false },
+  const menus = (at: string, on: boolean) =>
+    agent('defs.add', at, '--kind', 'tag', '--key', 'mouse', '--value', `{"menus":${on}}`, '--keep');
+  await menus('project', false);
+  assert.deepEqual(readDefinitionFile(join(dir, 'profiles/default/tags/mouse.ts'))?.parts, {
+    above: true,
+    about: 'Done with the mouse.',
+    words: ['hover over'],
+    menus: false,
   });
   const verbs = await menuVerbs();
   assert.deepEqual(
@@ -184,7 +179,7 @@ test('a word tag switched out of the menus: its words are not offered, the profi
   await agent('grammar.read', 'hover over the "Save" Button');
   assert.equal((await tag('project/tag'))?.menus, false);
   // Back on in Pega only: the profile's own change, the project's stays.
-  await agent('profile.grammar', 'Pega', '--action', 'tag', '--key', 'mouse', '--value', '{"menus":true}');
+  await menus('project/Pega', true);
   assert.equal((await tag('project/Pega/tag'))?.menus, true);
   assert.equal((await tag('project/tag'))?.menus, false);
 });

@@ -1,18 +1,16 @@
 // Attention rules as definitions, on a live Chrome session. One test per behaviour, so one failure
 // cannot hide another: a certificate failure is the `cert` rule (narrower than
-// failed-request) with a project's reason from attention.json; a step that opens a confirm replies
+// failed-request) with a project's own reason; a step that opens a confirm replies
 // with the blocking state and `dialog` answers it; a dialog already open is answered by a separate
 // `accept the Dialog` step; a crash is flagged; and a history navigation
 // that misses the back-forward cache is flagged. Chrome only. Mixed content has no local e2e:
 // Chrome treats 127.0.0.1 and localhost as trustworthy, so no local page loads mixed content (the
 // rule is covered by attention.test.ts).
 import assert from 'node:assert/strict';
-import { writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { createServer as createTls } from 'node:https';
-import { join } from 'node:path';
 import { type TestContext, test } from 'node:test';
-import { tempDir } from '../../scripts/testkit.ts';
+import { defineIn, tempDir } from '../../scripts/testkit.ts';
 import { main } from '../cli/index.ts';
 import type { Envelope } from '../registry/index.ts';
 import { selfSignedCert } from '../remote/index.ts';
@@ -20,7 +18,7 @@ import { selfSignedCert } from '../remote/index.ts';
 type Flag = { ptr: string; reason: string };
 
 /** A local page server and a session on it. No-store keeps the page out of any back-forward cache. */
-async function live(t: TestContext, prefix: string, attention?: object) {
+async function live(t: TestContext, prefix: string, attention: Record<string, Record<string, unknown>> = {}) {
   const server = createServer((q, r) => {
     r.writeHead(200, { 'content-type': 'text/html', 'cache-control': 'no-store' });
     r.end(
@@ -31,7 +29,7 @@ async function live(t: TestContext, prefix: string, attention?: object) {
   t.after(() => server.close());
   const port = (server.address() as { port: number }).port;
   const cwd = tempDir(t, prefix);
-  if (attention) writeFileSync(join(cwd, 'attention.json'), JSON.stringify(attention));
+  for (const [key, parts] of Object.entries(attention)) defineIn(cwd, 'attention rule', key, parts);
   const cli = (...argv: string[]): Promise<Envelope> => main(argv, { out: () => {}, cwd, env: {} });
   const started = await cli('session', 'start', `http://127.0.0.1:${port}/a`);
   assert.ok(started.ok, JSON.stringify(started.err));
@@ -54,7 +52,7 @@ async function live(t: TestContext, prefix: string, attention?: object) {
   return { cli, seen, until };
 }
 
-test('a certificate failure is the cert rule, with the reason from attention.json', {
+test("a certificate failure is the cert rule, with the project's reason", {
   timeout: 90_000,
 }, async (t) => {
   const tlsCert = selfSignedCert(['127.0.0.1']);
@@ -63,7 +61,7 @@ test('a certificate failure is the cert rule, with the reason from attention.jso
   t.after(() => tls.close());
   const tlsPort = (tls.address() as { port: number }).port;
   const { cli, seen, until } = await live(t, 'pb-attn-cert-', {
-    rules: [{ id: 'cert', reason: 'the test cert' }],
+    cert: { above: true, reason: 'the test cert' },
   });
   const rules = await cli('attention.rules');
   assert.ok(rules.ok, JSON.stringify(rules.err));

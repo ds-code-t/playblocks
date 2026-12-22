@@ -1,20 +1,27 @@
-// Settings blocks saved as plain TypeScript block files. Every PlayBlocks setting lives on a block,
-// and these are its files: a profile's settings block (`profiles/<Name>/profile.ts`; the root
-// profile, the master block, is `profiles/default/profile.ts`), the upgrade check
-// (`pb_settings/upgrade.ts`) and the profile builder's catalog map (`profiles/<App>/catalog-map.ts`)
-// are all one shape:
+// Blocks saved as plain TypeScript files, each one call the file exports by default, read without
+// running the file (a CI job, the Workbench, an agent) and written back in place, keeping the rest of
+// it and its comments. The Workbench shows each as a block; the text is editable without it. Two
+// shapes, and nothing else reads or writes one:
 //
-//   import { profile } from 'playblocks';
-//   export default profile({ includes: ['Pega'], winners: { Field: 'Pega' } });
+// - A settings block, one map: a profile's (`profiles/<Name>/profile.ts`; the root profile, the
+//   master block, is `profiles/default/profile.ts`), the upgrade check's (`pb_settings/upgrade.ts`)
+//   and the profile builder's catalog map (`profiles/<App>/catalog-map.ts`). It holds plain values
+//   only (text, numbers, true or false, lists and maps of them):
 //
-// The header holds plain values only (text, numbers, true or false, lists and maps of them), so it
-// is read without running the file (a CI job, the Workbench, an agent) and written back in place,
-// keeping the rest of the file and its comments. The Workbench shows each as a block; the text is
-// editable without it.
+//     import { profile } from 'playblocks';
+//     export default profile({ includes: ['Pega'], winners: { Field: 'Pega' } });
+//
+// - A definition, one to a file in its profile's folder: its kind, its name and its parts, plain
+//   values but for a part that is code, whose text is given (a run imports the file for it), or
+//   'off'. Loose parts are kept in parked({ … }), never in force:
+//
+//     import { define } from 'playblocks';
+//     export default define('shortcut', 'Save all', { otherwise: 'Control+Shift+S' });
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
-import { dirname } from 'node:path';
+import { dirname, join, relative } from 'node:path';
 import { parse as parseBabel } from '@babel/parser';
-import { PbError } from '../registry/index.ts';
+import { type CodeText, codeText, isCode, kindId, PbError } from '../registry/index.ts';
+import { toPosix } from '../paths/index.ts';
 
 type Node = { type: string; start?: number | null; end?: number | null; [k: string]: unknown };
 
@@ -34,51 +41,57 @@ function block<K extends string>(kind: K, header: Record<string, unknown> = {}):
 /** The profile builder's catalog map (`profiles/<App>/catalog-map.ts`). */
 export const catalogMap = (header: Record<string, unknown> = {}) => block('catalogMap', header);
 
-/** The `<fn>(...)` call that the file exports by default. */
-export function blockCall(text: string, file: string, fn: string): { args: Node[] } {
+/** A file's top-level statements, and the call it exports by default. */
+function parsed(text: string, file: string): { body: Node[]; call?: Node } {
   let ast: { program: { body: Node[] } };
   try {
     ast = parseBabel(text, { sourceType: 'module', plugins: ['typescript'] }) as never;
   } catch (e) {
     throw new PbError('E_CONFIG', `${file} cannot be read: ${(e as Error).message}`);
   }
-  for (const st of ast.program.body) {
+  const { body } = ast.program;
+  for (const st of body) {
     if (st.type !== 'ExportDefaultDeclaration') continue;
     let d = st.declaration as Node;
     while (d.type === 'TSAsExpression' || d.type === 'TSSatisfiesExpression') d = d.expression as Node;
-    if (
-      d.type === 'CallExpression' &&
-      (d.callee as Node).type === 'Identifier' &&
-      (d.callee as Node).name === fn
-    )
-      return { args: d.arguments as Node[] };
+    if (d.type === 'CallExpression' && (d.callee as Node).type === 'Identifier') return { body, call: d };
   }
+  return { body };
+}
+const calls = (call: Node | undefined, fn: string): call is Node => (call?.callee as Node)?.name === fn;
+
+/** The `<fn>(...)` call that the file exports by default. */
+export function blockCall(text: string, file: string, fn: string): { args: Node[] } {
+  const { call } = parsed(text, file);
+  if (calls(call, fn)) return { args: call.arguments as Node[] };
   throw new PbError('E_CONFIG', `${file} does not export a ${fn} block`, {
     possibleCause: `the file may have no export default ${fn}({ ... }) (import { ${fn} } from 'playblocks')`,
   });
 }
 
-const PLAIN =
-  'the header is read without running it, so it may hold only plain values (text, numbers, true or false, lists and maps)';
+const keyOf = (p: Node): string => {
+  const k = p.key as Node;
+  return k.type === 'Identifier' ? (k.name as string) : String(k.value);
+};
 
-/** A plain value written in a header: literals, lists and maps of them. */
-function literal(n: Node, file: string): unknown {
+/**
+ * A plain value written in a file: literals, and lists and maps of them. What is none is given to
+ * `other` with its type, which says what stands for it.
+ */
+export function plainValue(n: Node, other: (n: Node) => unknown): unknown {
   switch (n.type) {
     case 'ObjectExpression': {
       const out: Record<string, unknown> = {};
-      for (const p of n.properties as Node[]) {
-        if (p.type !== 'ObjectProperty' || p.computed)
-          throw new PbError('E_CONFIG', `${file}: the header holds plain values only`, {
-            possibleCause: PLAIN,
-          });
-        const k = p.key as Node;
-        const key = k.type === 'Identifier' ? (k.name as string) : String(k.value);
-        out[key] = literal(p.value as Node, file);
-      }
+      const props = n.properties as Node[];
+      // A computed name, a spread, a getter: the map is no plain one.
+      if (props.some((p) => p.computed || !['ObjectProperty', 'ObjectMethod'].includes(p.type)))
+        return other(n);
+      for (const p of props)
+        out[keyOf(p)] = p.type === 'ObjectMethod' ? other(p) : plainValue(p.value as Node, other);
       return out;
     }
     case 'ArrayExpression':
-      return (n.elements as Node[]).map((e) => literal(e, file));
+      return (n.elements as (Node | null)[]).map((e) => (e ? plainValue(e, other) : null));
     case 'StringLiteral':
     case 'NumericLiteral':
     case 'BooleanLiteral':
@@ -87,7 +100,7 @@ function literal(n: Node, file: string): unknown {
       return null;
     case 'TemplateLiteral':
       if ((n.expressions as Node[]).length === 0)
-        return (n.quasis as Node[])[0].value && ((n.quasis as Node[])[0].value as { cooked: string }).cooked;
+        return ((n.quasis as Node[])[0].value as { cooked: string }).cooked;
       break;
     case 'UnaryExpression':
       if (n.operator === '-' && (n.argument as Node).type === 'NumericLiteral')
@@ -95,19 +108,34 @@ function literal(n: Node, file: string): unknown {
       break;
     case 'TSAsExpression':
     case 'TSSatisfiesExpression':
-      return literal(n.expression as Node, file);
+      return plainValue(n.expression as Node, other);
   }
-  throw new PbError('E_CONFIG', `${file}: the header holds plain values only (found ${n.type})`, {
-    possibleCause: PLAIN,
+  return other(n);
+}
+
+/** A header's value: plain, or refused. */
+function literal(n: Node, file: string): unknown {
+  return plainValue(n, (x) => {
+    throw new PbError('E_CONFIG', `${file}: the header holds plain values only (found ${x.type})`, {
+      possibleCause:
+        'the header is read without running it, so it may hold only plain values (text, numbers, true or false, lists and maps)',
+    });
   });
 }
 
 const IDENT = /^[A-Za-z_$][\w$]*$/;
 
+/** One entry of a map as source, on a line of its own. */
+const propertyOf = (k: string, v: unknown, indent: string): string =>
+  isCode(v) && v.method
+    ? `${indent}${v.code},`
+    : `${indent}${IDENT.test(k) ? k : `'${k.replace(/'/g, "\\'")}'`}: ${sourceOf(v, indent)},`;
+
 /** A plain value as TypeScript source, in the project's style (single quotes, trailing commas). */
 export function sourceOf(v: unknown, indent = ''): string {
   const inner = `${indent}  `;
   if (v === null) return 'null';
+  if (isCode(v)) return v.code;
   if (Array.isArray(v)) {
     if (!v.length) return '[]';
     const one = `[${v.map((x) => sourceOf(x, indent)).join(', ')}]`;
@@ -117,7 +145,7 @@ export function sourceOf(v: unknown, indent = ''): string {
   if (typeof v === 'object') {
     const entries = Object.entries(v as Record<string, unknown>).filter(([, x]) => x !== undefined);
     if (!entries.length) return '{}';
-    return `{\n${entries.map(([k, x]) => `${inner}${IDENT.test(k) ? k : `'${k.replace(/'/g, "\\'")}'`}: ${sourceOf(x, inner)},`).join('\n')}\n${indent}}`;
+    return `{\n${entries.map(([k, x]) => propertyOf(k, x, inner)).join('\n')}\n${indent}}`;
   }
   if (typeof v === 'string')
     return `'${v.replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/\n/g, '\\n')}'`;
@@ -183,4 +211,202 @@ export function writeBlockFile(
     writeFileSync(file, next);
   }
   cache.delete(file);
+}
+
+// ---------- a definition's file ----------
+
+/** What a definition's file says, read without running it. */
+export interface DefinitionText {
+  /** Its kind's id (`type` for `element type`). */
+  kind: string;
+  name: string;
+  /** Its parts: plain values, and code as its text. */
+  parts: Record<string, unknown>;
+  /** It switches the definition of this name off. */
+  off?: true;
+  /** Loose parts, kept and never in force. */
+  parked: Record<string, unknown>[];
+  /** What stands outside the shape, by its line: it is kept, and no tool reads it. */
+  outside: { line: number; text: string }[];
+}
+
+const lineAt = (text: string, at: number): number => text.slice(0, at).split('\n').length;
+const DEFINES = /\bdefine\s*\(/;
+const definitions = new Map<string, { mtime: number; size: number; said: DefinitionText | undefined }>();
+
+/** The definition a file holds; undefined for a file that exports none. */
+export function readDefinitionFile(file: string, shown = file): DefinitionText | undefined {
+  const { mtimeMs: mtime, size } = statSync(file);
+  const had = definitions.get(file);
+  if (had && had.mtime === mtime && had.size === size) return had.said;
+  const said = definitionIn(readFileSync(file, 'utf8'), shown);
+  definitions.set(file, { mtime, size, said });
+  return said;
+}
+
+/** A piece of a file that is no plain value, as its code. */
+const codeOf =
+  (text: string) =>
+  (n: Node): CodeText =>
+    codeText(text.slice(n.start as number, n.end as number), n.type === 'ObjectMethod');
+
+function definitionIn(text: string, shown: string): DefinitionText | undefined {
+  if (!DEFINES.test(text)) return undefined;
+  const { body, call } = parsed(text, shown);
+  if (!calls(call, 'define')) return undefined;
+  const [kind, name, parts, ...more] = call.arguments as Node[];
+  const wrong = (why: string): never => {
+    throw new PbError('E_CONFIG', `${shown}: ${why}`, {
+      possibleCause:
+        "this may be because a definition is written another way: define(<kind>, <name>, { <its parts> }), or 'off' in place of the parts",
+    });
+  };
+  for (const [n, what] of [
+    [kind, 'its kind'],
+    [name, 'its name'],
+  ] as const)
+    if (n?.type !== 'StringLiteral' || !String(n.value).trim()) wrong(`a definition says ${what} as text`);
+  if (!parts || more.length) wrong('a definition is its kind, its name and its parts');
+  const off = parts.type === 'StringLiteral' && parts.value === 'off';
+  const map = (n: Node): Record<string, unknown> => {
+    const v = plainValue(n, codeOf(text));
+    if (n.type !== 'ObjectExpression' || isCode(v)) wrong('the parts of a definition are a plain map');
+    return v as Record<string, unknown>;
+  };
+  const parked: Record<string, unknown>[] = [];
+  const outside: DefinitionText['outside'] = [];
+  for (const st of body) {
+    if (st.type === 'ImportDeclaration' || st.type === 'ExportDefaultDeclaration') continue;
+    const x = st.type === 'ExpressionStatement' ? (st.expression as Node) : undefined;
+    const loose = x?.type === 'CallExpression' && calls(x, 'parked') ? (x.arguments as Node[])[0] : undefined;
+    if (loose?.type === 'ObjectExpression') parked.push(map(loose));
+    else
+      outside.push({
+        line: lineAt(text, st.start as number),
+        text: text.slice(st.start as number, st.end as number),
+      });
+  }
+  return {
+    kind: kindId(String(kind.value)),
+    name: String(name.value).trim(),
+    parts: off ? {} : map(parts),
+    ...(off ? { off: true as const } : {}),
+    parked,
+    outside,
+  };
+}
+
+const sameValue = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b);
+/** Where the line a place stands on begins and ends, its line break with it. */
+const lineOf = (text: string, start: number, end: number): [number, number] => {
+  const from = text.lastIndexOf('\n', start - 1) + 1;
+  const to = text.indexOf('\n', end);
+  return [from, to < 0 ? text.length : to + 1];
+};
+
+/**
+ * A map's source with other entries: each that says the same keeps its text and the comments around
+ * it; one that says something else has its value put in place; one no longer given goes with its
+ * line, and a new one comes last.
+ */
+function mapEdited(text: string, shown: string, now: Record<string, unknown>): string {
+  const mapOf = (t: string) => (parsed(t, shown).call!.arguments as Node[])[2];
+  const at = mapOf(text);
+  const was = plainValue(at, codeOf(text)) as object;
+  const cuts: [number, number, string][] = [];
+  for (const p of at.properties as Node[]) {
+    const k = keyOf(p);
+    const [start, end] = [p.start as number, p.end as number];
+    const [from] = lineOf(text, start, start);
+    if (now[k] === undefined) {
+      const past = end + (/^\s*,/.exec(text.slice(end))?.[0].length ?? 0);
+      const [, to] = lineOf(text, start, past);
+      const alone = !text.slice(from, start).trim() && !text.slice(past, to).trim();
+      cuts.push(alone ? [from, to, ''] : [start, past, '']);
+    } else if (!sameValue((was as Record<string, unknown>)[k], now[k])) {
+      const pad = /^[ \t]*/.exec(text.slice(from))?.[0] ?? '';
+      cuts.push([start, end, propertyOf(k, now[k], pad).slice(pad.length, -1)]);
+    }
+  }
+  let out = text;
+  for (const [from, to, s] of cuts.sort((x, y) => y[0] - x[0])) out = out.slice(0, from) + s + out.slice(to);
+  const fresh = Object.entries(now).filter(([k, v]) => v !== undefined && !(k in was));
+  if (!fresh.length) return out;
+  const next = mapOf(out);
+  const close = (next.end as number) - 1;
+  const last = (next.properties as Node[]).at(-1);
+  const begin = (last?.end as number) ?? (next.start as number) + 1;
+  const pad = /^[ \t]*/.exec(out.slice(lineOf(out, close, close)[0]))?.[0] ?? '';
+  const between = out.slice(begin, close).trimEnd();
+  const comma = last && !/^\s*,/.test(between) ? ',' : '';
+  const lines = fresh.map(([k, v]) => propertyOf(k, v, `${pad}  `)).join('\n');
+  return `${out.slice(0, begin)}${comma}${between}\n${lines}\n${pad}${out.slice(close)}`;
+}
+
+/** A file's text, taking one more name from playblocks. */
+function importing(text: string, name: string): string {
+  const imp = /import\s*\{([^}]*)\}\s*from\s*'playblocks';/.exec(text);
+  const names = (imp?.[1] ?? '')
+    .split(',')
+    .map((x) => x.trim())
+    .filter(Boolean);
+  if (names.includes(name)) return text;
+  const line = `import { ${[...names, name].sort().join(', ')} } from 'playblocks';`;
+  return imp ? text.replace(imp[0], line) : `${line}\n${text}`;
+}
+
+/**
+ * Write a definition into its file: a new file is the import and the call; in one that is there, only
+ * what changed is put in place. Switched off, the parts it had are parked beside it.
+ */
+export function writeDefinitionFile(
+  file: string,
+  d: { kind: string; name: string; parts: Record<string, unknown> | 'off'; imports?: string },
+  shown = file,
+): void {
+  const head = `define(${sourceOf(d.kind)}, ${sourceOf(d.name)}, `;
+  if (!existsSync(file)) {
+    mkdirSync(dirname(file), { recursive: true });
+    writeFileSync(
+      file,
+      `${d.imports ?? "import { define } from 'playblocks';\n"}\nexport default ${head}${sourceOf(d.parts)});\n`,
+    );
+  } else {
+    const text = readFileSync(file, 'utf8');
+    const was = definitionIn(text, shown);
+    const at = was && ((parsed(text, shown).call?.arguments ?? []) as Node[])[2];
+    if (!was || !at) throw new PbError('E_CONFIG', `${shown} holds no definition`);
+    const [start, end] = [at.start as number, at.end as number];
+    let next: string;
+    if (d.parts !== 'off' && !was.off) next = mapEdited(text, shown, d.parts);
+    else {
+      next = text.slice(0, start) + indented(sourceOf(d.parts), text, start) + text.slice(end);
+      if (d.parts === 'off' && Object.keys(was.parts).length)
+        next = importing(`${next.trimEnd()}\n\nparked(${text.slice(start, end)});\n`, 'parked');
+    }
+    writeFileSync(file, next);
+  }
+  definitions.delete(file);
+}
+
+/**
+ * The import lines of a definition's file as another file has them: what a copy that holds code needs
+ * with it. A file named beside it is named from the new place.
+ */
+export function importsOf(file: string, to: string): string {
+  const text = readFileSync(file, 'utf8');
+  const lines = parsed(text, file)
+    .body.filter((st) => st.type === 'ImportDeclaration')
+    .map((st) => {
+      const from = st.source as Node;
+      const said = String(from.value);
+      const whole = text.slice(st.start as number, st.end as number);
+      if (!said.startsWith('.')) return whole;
+      const next = toPosix(relative(dirname(to), join(dirname(file), said)));
+      return whole.replace(
+        text.slice(from.start as number, from.end as number),
+        sourceOf(next.startsWith('.') ? next : `./${next}`),
+      );
+    });
+  return `${lines.join('\n')}\n`;
 }

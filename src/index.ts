@@ -34,11 +34,8 @@ export {
   generate,
 } from './data/index.ts';
 export { type Category, registerCategory } from './element-types/index.ts';
-// What the grammar's words mean: comparison modifiers, comparison words, quantifiers and mode
-// words, overridable by type, variant and profile. A project's own words go in its grammar.json.
-export { defineDefinition, resetDefinition } from './lexicon/index.ts';
 // Keys by system: a project's own shortcuts, made like the built-in ones.
-export { defineShortcut, type KeysBySystem, shortcutList } from './steps/index.ts';
+export { type KeysBySystem, shortcutList } from './steps/index.ts';
 // Profiles: the root profile (the master block, profiles/default/profile.ts), a named profile's
 // file, and a block's own profile, all written profile(...).
 export {
@@ -121,4 +118,5 @@ export {
 } from './template/index.ts';
 export { explainText, registerSelector, select, selector, setImageThreshold } from './select/index.ts';
 export { entity, recordError, recordEvent } from './records/index.ts';
-export { PbError } from './registry/index.ts';
+// A definition of the project's own, one to a file in a profile's folder: a word, a shortcut, a service …
+export { type Definition, define, PbError } from './registry/index.ts';

@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { after, before, type TestContext, test } from 'node:test';
 import { type Browser, chromium } from '@playwright/test';
-import { freshProject } from '../../scripts/testkit.ts';
+import { defineIn, freshProject } from '../../scripts/testkit.ts';
 import { loadRegistry } from '../cli/index.ts';
 import { detectBrowsers } from '../config/index.ts';
 import { startWorkbench } from './index.ts';
@@ -25,9 +25,9 @@ test("a type's tags are a checklist of the tag library in force", async (t: Test
   const dir = freshProject(t, {
     'package.json': '{ "type": "module" }\n',
     'categories.selectors.yaml': TYPES,
-    // The project's own tag, added in its grammar.
-    'grammar.json': `${JSON.stringify({ tags: { pinnable: { about: 'It can be pinned to the top.' } } })}\n`,
   });
+  // The project's own tag.
+  defineIn(dir, 'tag', 'pinnable', { about: 'It can be pinned to the top.' });
   const wb = await startWorkbench({ cwd: dir, registry: await loadRegistry(), host: false });
   t.after(() => wb.stop());
   const page = await browser.newPage({ viewport: { width: 1500, height: 950 } });

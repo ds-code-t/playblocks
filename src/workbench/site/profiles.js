@@ -536,11 +536,12 @@
       @click=${(e) => e.stopPropagation()}><input type="checkbox" .checked=${n.menus !== false} ?disabled=${locked}
       @change=${async (e) => {
         try {
-          await call('profile.grammar', {
-            name: nameOf(S.at),
-            action: 'tag',
+          await call('defs.add', {
+            at: S.at,
+            kind: 'tag',
             key: n.name,
             value: { menus: e.target.checked },
+            keep: true,
           });
           await window.pbReloadSchema?.();
           await refresh();
@@ -1245,6 +1246,7 @@
       ptrOf(name),
       `${name === 'default' ? 'the project' : `the ${name} profile`}${k ? ' (wider: every test under it)' : ''}`,
     ]);
+    const wayPart = kindOf('verb')?.parts.find((p) => p.key === 'way');
     openDetails(undefined);
     detailsHandler.label = `Define ${word}`;
     const v = await window.pbInline.form(
@@ -1256,12 +1258,22 @@
         { name: 'at', label: 'In', options: places },
         { name: 'about', label: 'What it means' },
         { name: 'example', label: 'An example line' },
+        // An action of the project's own says what it does.
+        {
+          name: 'way',
+          label: `${wayPart?.label} (an action)`,
+          title: wayPart?.about,
+          placeholder: wayPart?.example,
+        },
       ],
       'Define',
     );
     if (!v?.key) return false;
     try {
-      const value = { ...(v.about ? { about: v.about } : {}), ...(v.example ? { example: v.example } : {}) };
+      const has = new Set((kindOf(v.kind)?.parts ?? []).map((p) => p.key));
+      const value = Object.fromEntries(
+        ['about', 'example', 'way'].filter((k) => v[k] && has.has(k)).map((k) => [k, v[k]]),
+      );
       await call('defs.add', { at: v.at, kind: v.kind, key: v.key, value });
       status(`Defined ${v.key} in ${labelOf(v.at)}`);
       await window.pbReloadSchema?.();

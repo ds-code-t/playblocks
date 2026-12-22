@@ -92,7 +92,7 @@ export function checkType(
               .filter(([, x]) => !x.hidden && !x.locked)
               .map(([k]) => k),
             possibleCause:
-              'this may be because the tag is spelt another way, or because no profile in force adds it (a profile adds tags in its grammar.json, under tags)',
+              'this may be because the tag is spelt another way, or because no profile in force adds it (a profile defines a tag of its own)',
           },
         );
     const own = d.states && typeof d.states === 'object' ? Object.keys(d.states) : [];
@@ -104,7 +104,7 @@ export function checkType(
           {
             candidates: [...states],
             possibleCause:
-              'this may be because the state is spelt another way, or because no profile in force defines it (a project adds a state in its grammar.json, under words, with kind state)',
+              'this may be because the state is spelt another way, or because no profile in force defines it (a profile defines a state of its own)',
           },
         );
     for (const p of wordParts) {
@@ -116,7 +116,7 @@ export function checkType(
           `${where}: the type "${name}"${path} says ${p.label} ${JSON.stringify(v)}, which is no word of the grammar tagged ${p.words} (${choices.join(', ')})`,
           {
             candidates: choices,
-            possibleCause: `this may be because the word is spelt another way, or because no profile in force defines it (a project adds one in its grammar.json, under words, with the tag ${p.words})`,
+            possibleCause: `this may be because the word is spelt another way, or because no profile in force defines it (a profile defines one of its own, with the tag ${p.words})`,
           },
         );
     }

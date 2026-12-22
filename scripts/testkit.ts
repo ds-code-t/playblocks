@@ -23,6 +23,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join, relative, resolve, sep } from 'node:path';
 import { gunzipSync } from 'node:zlib';
 import { readHost, stopHost } from '../src/agent/client.ts';
+import { writeDefinitionFile } from '../src/data/index.ts';
 import { unzipEntries } from '../src/records/tracelog.ts';
 
 export const REPO = resolve(import.meta.dirname, '..');
@@ -190,6 +191,30 @@ export function freshProject(t: Cleanup, files: Record<string, string>): string 
 /** What every test app is compiled as: a Windows Forms app. Part of each build's hash. */
 const TEST_APP_COMPILE =
   '-OutputType WindowsApplication -ReferencedAssemblies System.Windows.Forms,System.Drawing';
+
+/**
+ * Write a definition into a profile of a project, as `defs.add` would (its own profile unless one is
+ * named, made when it is not there), or that it is off there; the file. A part that is code is given
+ * as `codeText`.
+ */
+export function defineIn(
+  dir: string,
+  kind: string,
+  name: string,
+  parts: Record<string, unknown> | 'off',
+  profile = 'default',
+): string {
+  const at = join(dir, 'profiles', ...profile.split('/'));
+  const block = join(at, 'profile.ts');
+  mkdirSync(at, { recursive: true });
+  if (!existsSync(block))
+    writeFileSync(block, "import { profile } from 'playblocks';\n\nexport default profile({});\n");
+  const slug = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-');
+  const file = join(at, `${slug(kind)}s`, `${slug(name)}.ts`);
+  rmSync(file, { force: true });
+  writeDefinitionFile(file, { kind, name, parts });
+  return file;
+}
 
 /**
  * The one folder per user where test apps are built: `%LOCALAPPDATA%\playblocks\test-apps`, shared

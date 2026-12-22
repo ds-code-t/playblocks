@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { tempDir } from '../../scripts/testkit.ts';
+import { defineIn, tempDir } from '../../scripts/testkit.ts';
 import { main } from '../cli/index.ts';
 import { type Engine, engineFor, writeReading } from '../backbone/index.ts';
 import type { PbError } from '../registry/index.ts';
@@ -36,13 +36,7 @@ test("parse's short reply says what a line's failure does to its test, and that 
 test("parse and hints read with the grammar of the project they are asked in, not the process's folder", async (t) => {
   const dir = tempDir(t, 'pb-parse-');
   writeFileSync(join(dir, 'package.json'), '{ "type": "module" }\n');
-  writeFileSync(
-    join(dir, 'grammar.json'),
-    `${JSON.stringify({
-      words: [{ key: 'archived', kind: 'state', about: 'Moved to the archive.' }],
-      meanings: { 'state:archived': { shows: '.gone' } },
-    })}\n`,
-  );
+  defineIn(dir, 'state', 'archived', { about: 'Moved to the archive.', meaning: { shows: '.gone' } });
   const line = 'ensure the "Case 7" Row is archived';
   const ask = (...a: string[]) => main(a, { out: () => {}, cwd: dir, env: {} });
   const parsed = await ask('parse', line);
@@ -96,18 +90,14 @@ test('`as "name"` on a step that finds no thing is refused when the line is read
   assert.equal(parseSentence('save "x" as "y"').actions[0].saveAs, 'y');
 });
 
-test("a mode word says what its step's failure does by its meaning, so a project can add one", (t) => {
+test("a mode word says what its step's failure does by its meaning, so a project can add one", async (t) => {
   const dir = tempDir(t, 'pb-mode-');
   writeFileSync(join(dir, 'package.json'), '{ "type": "module" }\n');
-  const grammar = (meanings: object) =>
-    writeFileSync(
-      join(dir, 'grammar.json'),
-      `${JSON.stringify({ words: [{ key: 'check', kind: 'mode', about: 'Notes a failure and goes on.' }], meanings })}\n`,
-    );
-  grammar({ 'mode:check': { ifItFails: 'soft' } });
+  const about = 'Notes a failure and goes on.';
+  defineIn(dir, 'mode word', 'check', { about, meaning: { ifItFails: 'soft' } });
   // The project's meanings are unloaded again, as a changed file is.
   t.after(() => {
-    grammar({});
+    defineIn(dir, 'mode word', 'check', { about });
     stepEngine(dir);
   });
   const engine = stepEngine(dir);
@@ -121,7 +111,8 @@ test("a mode word says what its step's failure does by its meaning, so a project
   assert.equal(parseSentence('try click the "Save" Button').ifItFails, 'ignore');
   assert.equal(parseSentence('ensure the "Save" Button is visible').actions[0].ifItFails, undefined);
   // A mode word with no meaning is refused when the line is read.
-  grammar({});
+  defineIn(dir, 'mode word', 'check', { about });
+  await undefined;
   assert.throws(
     () => parseSentence('check click the "Save" Button', stepEngine(dir)),
     /`check` has no meaning in this profile/,

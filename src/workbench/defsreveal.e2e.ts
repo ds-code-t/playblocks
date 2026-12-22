@@ -85,7 +85,7 @@ test('the profile editor: entries with where they are set; a double-click opens 
   await page.waitForSelector('#def-editor.on');
   assert.match(String(await page.textContent('#def-title')), /verb click/);
   assert.equal(((await agent('wb.state')).definition as { entry?: string })?.entry, 'click');
-  // ＋ New state in Pega writes it to Pega's grammar file, and it shows as its own.
+  // ＋ New state in Pega writes it a file in Pega's folder, and it shows as its own.
   // From PlayBlocks, the project is the profile inside it, and Pega the one inside the project.
   await openChild(page, 'project');
   await openChild(page, 'project/Pega');
@@ -105,7 +105,10 @@ test('the profile editor: entries with where they are set; a double-click opens 
   await page.locator('#defs-inspector form button[type=submit]').click();
   await entry('project/Pega/state/archived').waitFor();
   assert.equal(await entry('project/Pega/state/archived').getAttribute('data-mark'), 'own');
-  assert.match(readFileSync(join(dir, 'profiles', 'Pega', 'grammar.json'), 'utf8'), /"archived"/);
+  assert.match(
+    readFileSync(join(dir, 'profiles', 'Pega', 'states', 'archived.ts'), 'utf8'),
+    /define\('state', 'archived', \{/,
+  );
   // wb.open on a pointer opens the entry as a double-click does.
   await agent('wb.open', 'defs:project/type/picker');
   await page.waitForSelector('#def-editor.on');

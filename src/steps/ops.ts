@@ -1,13 +1,13 @@
 import { networkDoctor } from '../config/index.ts';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
-import { basename, dirname, join, relative, resolve, sep } from 'node:path';
+import { basename, join, relative, resolve, sep } from 'node:path';
 import { flowFiles } from './flows.ts';
 import type * as YAMLTypes from 'yaml';
 import { resetCatalog } from '../data/index.ts';
 import { screenDir } from './screen.ts';
 import type { Identity } from '../snapshot/index.ts';
 import { settingsBlocks } from './settingsblocks.ts';
-import { defineOp, type OpDef, PbError, lazyModule, servedKind } from '../registry/index.ts';
+import { defineOp, kindId, type OpDef, PbError, lazyModule, servedKind } from '../registry/index.ts';
 
 // Loaded on first use: importing PlayBlocks stays light.
 const YAML = lazyModule<typeof YAMLTypes>('yaml');
@@ -41,7 +41,17 @@ import {
   wordFormsOf,
 } from './core.ts';
 import { definitionsHere, kindsHere } from './defs.ts';
-import { entrySections } from './kinds.ts';
+import './kinds.ts';
+import {
+  chainTo,
+  definitionsOf,
+  type HeldDefinition,
+  layersOf,
+  needProfile,
+  profileDir,
+  profileFolders,
+  profilesChanged,
+} from './profilefiles.ts';
 import {
   DEFINITIONS,
   KIND_LABELS,
@@ -256,7 +266,6 @@ const schemaOp = defineOp({
       })),
       paths: pathWords(ctx.cwd),
       // The sections a profile's entries name, each with its kind of definition (the registry's).
-      sections: entrySections(),
       // What a definition is made of: an element type's parts and bookkeeping, a value type's parts
       // (those a file holds, and those only code says). The editor draws exactly these.
       typeParts: typePartsHere(ctx.cwd),
@@ -469,13 +478,13 @@ export const profileListOp = defineOp({
   name: 'profile.list',
   group: 'profiles',
   summary:
-    'The profile folders under profiles/: what each includes and its open clashes (two includes defining one type, unsettled on its settings block)',
+    'The profiles of the project (a folder under profiles/ with a profile.ts; a nested one as Pega/Claims): what each includes, how much it defines and its open clashes (two includes defining one type, unsettled on its settings block)',
   tags: { input: ['human'], view: ['human', 'full'], on: ['cli', 'mcp', 'gui'], effect: 'read' },
   params: {},
   async run(_i: Record<string, never>, ctx) {
-    const { profileNames, readProfileFolder, showProfile } = await import('./profiles.ts');
+    const { readProfileFolder, showProfile } = await import('./profiles.ts');
     const { includeName } = await import('../element-types/index.ts');
-    return profileNames(ctx.cwd).map((n) => {
+    return profileFolders(ctx.cwd).map((n) => {
       const f = readProfileFolder(ctx.cwd, n)!;
       let clashes: unknown[] = [];
       let error: string | undefined;
@@ -489,7 +498,7 @@ export const profileListOp = defineOp({
         includes: f.includes.map(includeName),
         ordered: !!f.ordered,
         winners: f.winners ?? {},
-        own: Object.keys(f.types).length,
+        own: Object.keys(f.types).length + definitionsOf(ctx.cwd, n).length,
         clashes,
         ...(error ? { error } : {}),
       };
@@ -588,23 +597,25 @@ const profileEffectiveOp = defineOp({
   name: 'profile.effective',
   group: 'profiles',
   summary:
-    "A profile's full effective state: every inheritable entry (element types, verbs, shortcuts, programs, icons, services, causes, secret fields) with its definition and the layer it comes from, own or inherited, and this profile's entries (deleted, re-pointed, conditional)",
-  example: 'npx playblocks profile.effective Pega --section types --inherited',
+    "A profile's full effective state: every definition in force there, of every kind a profile may define, each as its parts, the layer it comes from (own or inherited) and the ones it stands over; one the profile switches off has no value",
+  example: "npx playblocks profile.effective Pega --kind 'element type' --inherited",
   tags: { input: ['human'], view: ['human', 'full'], on: ['cli', 'mcp', 'gui'], effect: 'read' },
   params: {
     name: { type: 'string', required: true, pos: 0, desc: 'the profile folder (nested: Pega/Claims)' },
-    section: { type: 'string', desc: 'only this section (types, verbs, shortcuts ...)' },
+    kind: {
+      type: 'string',
+      desc: 'only this kind, by its id or the name people say (element type, shortcut …)',
+    },
     inherited: { type: 'boolean', desc: 'only inherited entries (false: only its own)' },
   },
-  async run(i: { name: string; section?: string; inherited?: boolean }, ctx) {
-    const { effectiveProfile } = await import('./profiles.ts');
+  async run(i: { name: string; kind?: string; inherited?: boolean }, ctx) {
+    const { effectiveProfile } = await import('./effective.ts');
     await loadSelectorFiles(ctx.cwd);
     const v = effectiveProfile(ctx.cwd, i.name);
     return {
       ...v,
       entries: v.entries.filter(
-        (e) =>
-          (!i.section || e.section === i.section) && (i.inherited === undefined || e.own !== i.inherited),
+        (e) => (!i.kind || e.kind === kindId(i.kind)) && (i.inherited === undefined || e.own !== i.inherited),
       ),
     };
   },
@@ -618,7 +629,8 @@ const profileEffectiveOp = defineOp({
 const profileExportOp = defineOp({
   name: 'profile.export',
   group: 'profiles',
-  summary: "A profile's resolved view as a standalone profile (profiles/<to>/), each entry's origin noted",
+  summary:
+    "A profile's resolved view as a standalone profile (profiles/<to>/), each definition with where it was copied from",
   example: 'npx playblocks profile.export Pega/Claims --to Claims-standalone',
   tags: { input: ['control'], view: ['full'], on: ['cli', 'mcp', 'gui'], effect: 'write' },
   params: {
@@ -636,8 +648,9 @@ const profileExportOp = defineOp({
     i: { name: string; to: string; settings?: Record<string, unknown>; origin?: Record<string, string> },
     ctx,
   ) {
-    const { effectiveProfile } = await import('./profiles.ts');
-    const { GRAMMAR_FILE, profileGrammarFile, stepEngine: engineOf } = await import('./core.ts');
+    const { effectiveProfile } = await import('./effective.ts');
+    const { copiedFrom, writeDefinition } = await import('./definitionstore.ts');
+    const { stepEngine: engineOf } = await import('./core.ts');
     if (!/^[A-Za-z0-9][\w .-]*$/.test(i.to) || i.to.endsWith('.'))
       throw new PbError(
         'E_INPUT',
@@ -647,48 +660,22 @@ const profileExportOp = defineOp({
     if (existsSync(dir)) throw new PbError('E_INPUT', `the profile ${i.to} is already there`);
     await loadSelectorFiles(ctx.cwd);
     const v = effectiveProfile(ctx.cwd, i.name);
-    // What PlayBlocks ships (and its built-in profiles) stays PlayBlocks': only the project's entries go.
-    const mine = v.entries.filter(
-      (e) =>
-        e.value !== null &&
-        e.value !== undefined &&
-        e.from !== 'PlayBlocks' &&
-        !e.from.startsWith('builtin:'),
-    );
-    const where = (from: string) => (from === 'default' ? 'the project' : `profile ${from}`);
-    // Element types: one selector file, each type's origin in its note.
+    // What PlayBlocks ships (and its built-in profiles) stays PlayBlocks': only the project's go.
     const types: Record<string, unknown> = {};
-    for (const e of mine.filter((x) => x.section === 'types')) {
-      const def = { ...(e.value as Record<string, unknown>) };
-      def.note = [`from ${where(e.from)}`, def.note].filter(Boolean).join('; ');
-      types[e.key] = def;
-    }
-    // The keyed sections and the lists: the profile's header, a comment above each entry.
-    const { KEYED_SECTIONS } = await import('./profiles.ts');
-    const keyed = KEYED_SECTIONS.filter((x) => x !== 'types');
-    const parts: string[] = [];
-    for (const section of keyed) {
-      const list = mine.filter((x) => x.section === section);
-      if (!list.length) continue;
-      const body = list
-        .map(
-          (e) =>
-            `    // from ${where(e.from)}\n    ${/^[A-Za-z_$][\w$]*$/.test(e.key) ? e.key : `'${e.key.replace(/'/g, "\\'")}'`}: ${sourceOf(e.value, '    ')},`,
-        )
-        .join('\n');
-      parts.push(`  ${section}: {\n${body}\n  },`);
-    }
-    const causes = mine.filter((x) => x.section === 'causes');
-    if (causes.length)
-      parts.push(
-        `  causes: [\n${causes
-          .map((e) => {
-            const c = typeof e.value === 'string' ? { when: e.key, cause: e.value } : e.value;
-            return `    // from ${where(e.from)}\n    ${sourceOf({ ...(c as object), ...(e.replaces ? { replaces: e.replaces } : {}) }, '    ')},`;
-          })
-          .join('\n')}\n  ],`,
-      );
+    const where = (from: string) => (from === 'default' ? 'the project' : `profile ${from}`);
+    for (const e of v.entries)
+      if (e.kind === 'type' && e.value && e.from !== 'PlayBlocks' && !e.from.startsWith('builtin:')) {
+        const def = { ...(e.value as Record<string, unknown>) };
+        // Each type's origin is in its note.
+        def.note = [`from ${where(e.from)}`, def.note].filter(Boolean).join('; ');
+        types[e.key] = def;
+      }
+    // Every other definition of the chain, the innermost of each name, worked out over the ones above.
+    const held = new Map<string, HeldDefinition>();
+    for (const l of layersOf(ctx.cwd, v.chain))
+      for (const h of l.held) held.set(`${h.kind}\u0000${h.key.toLowerCase()}`, h);
     // A block's resolved settings (its own and what it inherits), each with where it came from.
+    const parts: string[] = [];
     if (i.settings && Object.keys(i.settings).length) {
       const { checkSettings } = await import('../settings/index.ts');
       checkSettings(i.settings, `the settings exported to ${i.to}`);
@@ -697,74 +684,57 @@ const profileExportOp = defineOp({
           `  // from ${i.origin?.[k] ?? 'the block'}\n  ${/^[A-Za-z_$][\w$]*$/.test(k) ? k : `'${k}'`}: ${sourceOf(val, '  ')},`,
         );
     }
-    const fields = mine.filter((x) => x.section === 'secretFields');
-    if (fields.length)
-      parts.push(
-        `  secretFields: [\n${fields.map((e) => `    // from ${where(e.from)}\n    ${sourceOf(e.value, '    ')},`).join('\n')}\n  ],`,
-      );
-    // The grammar: each layer's own words, kinds and templates, later layers over earlier ones.
-    const chain = ['default', ...v.chain.filter((c) => c !== 'default')];
-    const grammar: Record<string, unknown> = {};
-    const notes: string[] = [];
-    for (const name of chain) {
-      const file =
-        name === 'default' && existsSync(join(ctx.cwd, GRAMMAR_FILE))
-          ? join(ctx.cwd, GRAMMAR_FILE)
-          : profileGrammarFile(ctx.cwd, name);
-      if (!existsSync(file)) continue;
-      const g = JSON.parse(readFileSync(file, 'utf8')) as Record<string, unknown>;
-      for (const [k, by] of [
-        ['words', 'key'],
-        ['templates', 'id'],
-        ['kinds', 'id'],
-      ] as const) {
-        const list = (g[k] as Record<string, string>[] | undefined) ?? [];
-        if (!list.length) continue;
-        const had = ((grammar[k] as Record<string, string>[] | undefined) ?? []).filter(
-          (x) => !list.some((y) => y[by] === x[by]),
-        );
-        grammar[k] = [...had, ...list];
-        for (const x of list) notes.push(`${x[by]} from ${where(name)}`);
-      }
-      for (const k of ['meanings', 'tags', 'tagged'] as const)
-        if (g[k]) grammar[k] = { ...((grammar[k] as object) ?? {}), ...(g[k] as object) };
-      if (Array.isArray(g.remove))
-        grammar.remove = [...new Set([...((grammar.remove as string[]) ?? []), ...g.remove])];
-    }
     mkdirSync(dir, { recursive: true });
     const written: string[] = [];
     try {
-      if (Object.keys(types).length) {
-        const f = join(dir, 'types.selectors.yaml');
-        writeFileSync(f, YAML.stringify({ categories: types }));
-        written.push(relativePosix(ctx.cwd, f));
-      }
+      const pf = join(dir, 'profile.ts');
       const head = [
         `// ${i.to}: the resolved view of ${i.name === 'default' ? 'the project' : `the profile ${i.name}`}, as a standalone profile.`,
-        '// Each entry says where it came from; the profile reads alone, without the ones it was resolved from.',
-        ...(notes.length ? [`// Its grammar (grammar.json): ${notes.join(', ')}.`] : []),
+        '// Each definition says where it was copied from; the profile reads alone, without the ones it was resolved from.',
       ].join('\n');
-      const pf = join(dir, 'profile.ts');
       writeFileSync(
         pf,
         `${head}\nimport { profile } from 'playblocks';\n\nexport default profile(${parts.length ? `{\n${parts.join('\n')}\n}` : '{}'});\n`,
       );
       written.push(relativePosix(ctx.cwd, pf));
-      if (Object.keys(grammar).length) {
-        const gf = profileGrammarFile(ctx.cwd, i.to);
-        writeFileSync(gf, `${JSON.stringify(grammar, null, 2)}\n`);
-        written.push(relativePosix(ctx.cwd, gf));
+      profilesChanged();
+      if (Object.keys(types).length) {
+        const f = join(dir, 'types.selectors.yaml');
+        writeFileSync(f, YAML.stringify({ categories: types }));
+        written.push(relativePosix(ctx.cwd, f));
       }
+      const known = new Map(kindsHere(ctx.cwd, v.chain).map((k) => [k.id, k]));
+      // A word's kind and the tag it carries before the word itself: each is tried as it is written.
+      const first = (h: HeldDefinition) => ['word kind', 'template', 'tag'].indexOf(h.kind) + 1 || 9;
+      const all = [...held.values()].sort((a, b) => first(a) - first(b));
+      const left: HeldDefinition[] = [];
+      const put = (h: HeldDefinition) =>
+        written.push(
+          writeDefinition(
+            { cwd: ctx.cwd, profile: i.to, kind: known.get(h.kind)!, key: h.key },
+            h.parts ? { ...h.parts, copied: copiedFrom(h.profile) } : 'off',
+            { codeFrom: h.own.path },
+          ),
+        );
+      // One that needs another (a tag its words, a variant its parent) is written once that is there.
+      for (const h of all)
+        try {
+          put(h);
+        } catch {
+          left.push(h);
+        }
+      for (const h of left) put(h);
       // The new profile is proved as it stands: its grammar reads.
       engineOf(ctx.cwd, ['default', i.to]);
     } catch (e) {
       rmSync(dir, { recursive: true, force: true });
+      profilesChanged();
       throw new PbError('E_INPUT', `not exported: ${(e as Error).message}`);
     }
     return {
       profile: i.to,
       from: i.name,
-      entries: mine.length,
+      entries: Object.keys(types).length + held.size,
       ...(i.settings ? { settings: Object.keys(i.settings).length } : {}),
       files: written,
     };
@@ -775,13 +745,14 @@ const profileNewOp = defineOp({
   name: 'profile.new',
   group: 'profiles',
   summary:
-    'Make a new, empty project profile: the folder profiles/<name>/ (nested: Pega/Claims makes it inside Pega)',
+    'Make a new, empty project profile: the folder profiles/<name>/ with its settings block, profile.ts (nested: Pega/Claims makes it inside Pega)',
   example: 'npx playblocks profile.new Pega/Claims',
   tags: { input: ['control'], view: ['full'], on: ['cli', 'mcp', 'gui'], effect: 'write' },
   params: {
     name: { type: 'string', required: true, pos: 0, desc: 'the profile name (nested: Pega/Claims)' },
   },
-  run(i: { name: string }, ctx) {
+  async run(i: { name: string }, ctx) {
+    const { makeProfile } = await import('./profiles.ts');
     const segs = i.name.split('/');
     if (segs.some((s) => !/^[A-Za-z0-9][\w .-]*$/.test(s) || s.endsWith('.')))
       throw new PbError('E_INPUT', `not a profile name: ${i.name}`, {
@@ -789,178 +760,45 @@ const profileNewOp = defineOp({
           'the name may hold a character a profile name may not: letters, digits, spaces, dots, dashes and underscores; nested ones are joined by "/"',
       });
     const dir = join(ctx.cwd, 'profiles', ...segs);
-    if (existsSync(dir)) throw new PbError('E_INPUT', `the profile ${i.name} is already there`);
-    if (segs.length > 1 && !existsSync(join(ctx.cwd, 'profiles', ...segs.slice(0, -1))))
-      throw new PbError('E_NOT_FOUND', `no profile ${segs.slice(0, -1).join('/')} to put ${segs.at(-1)} in`);
-    mkdirSync(dir, { recursive: true });
-    return { name: i.name, folder: relativePosix(ctx.cwd, dir) };
+    if (profileDir(ctx.cwd, i.name)) throw new PbError('E_INPUT', `the profile ${i.name} is already there`);
+    if (segs.length > 1) needProfile(ctx.cwd, segs.slice(0, -1).join('/'));
+    makeProfile(ctx.cwd, i.name);
+    return { name: i.name, folder: relativePosix(ctx.cwd, dir), file: `profiles/${i.name}/profile.ts` };
   },
 });
-
-/** The grammar file of one profile, as data (empty when it has none). */
-function readProfileGrammar(file: string): Record<string, unknown> {
-  return existsSync(file) ? (JSON.parse(readFileSync(file, 'utf8')) as Record<string, unknown>) : {};
-}
 
 const profileGrammarOp = defineOp({
   name: 'profile.grammar',
   group: 'profiles',
   summary:
-    "A profile's own words, templates and word kinds and what words mean there (profiles/<name>/grammar.json, inherited by the profiles inside it; the project's own for default: grammar.json at its root): show them, add or give again a word, a template or a kind, take a word out, put one back, or set or drop a meaning. Every change is proved with the profile's whole chain first; one that would make a line read two ways is refused and nothing is written",
-  example: 'npx playblocks profile.grammar Pega --action remove --key Button',
-  tags: { input: ['control'], view: ['full'], on: ['cli', 'mcp', 'gui'], effect: 'write' },
+    "A profile's own words, templates, word kinds and word tags, what each word means there and which it switches off, each with its file (define(<kind>, <name>, { … }) in the profile's folder, inherited by the profiles inside it). defs.add, defs.copy and defs.change write them",
+  example: 'npx playblocks profile.grammar Pega',
+  tags: { input: ['control'], view: ['full'], on: ['cli', 'mcp', 'gui'], effect: 'read' },
   params: {
     name: {
       type: 'string',
       required: true,
       pos: 0,
-      desc: "the profile folder (nested: Pega/Claims); default for the project's own",
-    },
-    action: {
-      type: 'string',
-      default: 'show',
-      enum: ['show', 'word', 'template', 'kind', 'remove', 'restore', 'meaning', 'drop', 'tag', 'untag'],
-      desc: 'show; word, template or kind (add or give again); remove (take a word out here); restore (undo word, template, kind or remove); meaning (set); drop (a meaning); tag (add or change a tag of the tag library: --value { about, menus, verbs }); untag (drop the change)',
-    },
-    key: {
-      type: 'string',
-      desc: 'the word key or the template or kind id (word, template, kind, remove, restore), or "<kind>:<word>" (meaning, drop)',
-    },
-    kind: { type: 'string', desc: 'the kind of a word being added (comparison, relation, state …)' },
-    value: {
-      type: 'json',
-      desc: "word: its definition (forms, aliases …); template: { pattern, makes, about, example }; kind: { layer, about, example }; meaning: { like: '<word>' }, or its own parts (a part it does not have is refused, naming those it has); tag: { about, menus, verbs } (menus false: its words are not offered in the step menus; verbs: a verb done the tag's way on a thing carrying it, verb to its steps)",
+      desc: "the profile (nested: Pega/Claims); default for the project's own",
     },
   },
-  async run(i: { name: string; action: string; key?: string; kind?: string; value?: unknown }, ctx) {
-    const { GRAMMAR_FILE, profileGrammarFile, stepEngine } = await import('./core.ts');
-    const project = i.name === 'default';
-    const dir = join(ctx.cwd, 'profiles', ...i.name.split('/'));
-    if (!project && !existsSync(dir))
-      throw new PbError('E_NOT_FOUND', `no profile ${i.name} (profile.new makes one)`);
-    // The project's own grammar: grammar.json at its root, or its default profile's when only that is there.
-    const file =
-      project && (existsSync(join(ctx.cwd, GRAMMAR_FILE)) || !existsSync(profileGrammarFile(ctx.cwd, i.name)))
-        ? join(ctx.cwd, GRAMMAR_FILE)
-        : profileGrammarFile(ctx.cwd, i.name);
-    const segs = i.name.split('/');
-    const chain = [...new Set(['default', ...segs.map((_, k) => segs.slice(0, k + 1).join('/'))])];
-    const before = existsSync(file) ? readFileSync(file, 'utf8') : undefined;
-    const g = readProfileGrammar(file) as {
-      words?: { key: string; kind: string }[];
-      templates?: { id: string }[];
-      kinds?: { id: string }[];
-      remove?: string[];
-      meanings?: Record<string, unknown>;
-      tags?: Record<string, Record<string, unknown>>;
-    };
-    const show = () => ({
-      profile: i.name,
-      file: relativePosix(ctx.cwd, file),
-      chain,
-      words: g.words ?? [],
-      templates: g.templates ?? [],
-      kinds: g.kinds ?? [],
-      remove: g.remove ?? [],
-      meanings: g.meanings ?? {},
-      tags: g.tags ?? {},
-    });
-    if (i.action === 'show') return show();
-    if (!i.key) throw new PbError('E_INPUT', `profile.grammar --action ${i.action} needs --key`);
-    const key = i.key;
-    const map = (what: string) => {
-      const v = (i.value ?? {}) as Record<string, unknown>;
-      if (typeof v !== 'object' || Array.isArray(v))
-        throw new PbError('E_INPUT', `a ${what}'s --value is a map`);
-      return v;
-    };
-    if (i.action === 'word') {
-      if (!i.kind)
-        throw new PbError('E_INPUT', 'a word needs its --kind (grammar.lookup <kind> lists the kinds)');
-      g.words = [...(g.words ?? []).filter((w) => w.key !== key), { ...map('word'), key, kind: i.kind }];
-    } else if (i.action === 'template')
-      g.templates = [...(g.templates ?? []).filter((t) => t.id !== key), { ...map('template'), id: key }];
-    else if (i.action === 'kind')
-      g.kinds = [...(g.kinds ?? []).filter((t) => t.id !== key), { ...map('kind'), id: key }];
-    else if (i.action === 'remove') g.remove = [...new Set([...(g.remove ?? []), key])];
-    else if (i.action === 'restore') {
-      g.words = (g.words ?? []).filter((w) => w.key !== key);
-      g.templates = (g.templates ?? []).filter((t) => t.id !== key);
-      g.kinds = (g.kinds ?? []).filter((t) => t.id !== key);
-      g.remove = (g.remove ?? []).filter((k) => k !== key);
-    } else if (i.action === 'meaning') {
-      if (!i.value || typeof i.value !== 'object' || Array.isArray(i.value))
-        throw new PbError(
-          'E_INPUT',
-          'a meaning\'s --value is a map: { "like": "<word>" }, { "ifItFails": "soft" } or { "atLeast": 1 }',
-        );
-      g.meanings = { ...(g.meanings ?? {}), [key]: i.value };
-    } else if (i.action === 'drop') {
-      const { [key]: _, ...rest } = g.meanings ?? {};
-      g.meanings = rest;
-    } else if (i.action === 'tag') {
-      const v = map('tag');
-      g.tags = { ...(g.tags ?? {}), [key]: { ...(g.tags?.[key] ?? {}), ...v } };
-    } else if (i.action === 'untag') {
-      const { [key]: _, ...rest } = g.tags ?? {};
-      g.tags = rest;
-    }
-    for (const k of ['words', 'templates', 'kinds', 'remove'] as const)
-      if (!(g[k] as unknown[] | undefined)?.length) delete g[k];
-    if (g.meanings && !Object.keys(g.meanings).length) delete g.meanings;
-    if (g.tags && !Object.keys(g.tags).length) delete g.tags;
-    mkdirSync(dirname(file), { recursive: true });
-    writeFileSync(
-      file,
-      `${JSON.stringify(g, null, 2)}
-`,
+  run(i: { name: string }, ctx) {
+    needProfile(ctx.cwd, i.name);
+    const chain = chainTo(ctx.cwd, i.name);
+    const kindsOfWords = new Set(kindsHere(ctx.cwd, chain).flatMap((k) => (k.layer ? [k.id] : [])));
+    const own = (layersOf(ctx.cwd, chain).at(-1)?.held ?? []).filter(
+      (h) => kindsOfWords.has(h.kind) || ['template', 'word kind', 'tag'].includes(h.kind),
     );
-    try {
-      // The whole chain is proved (and its meanings made) before the change stands.
-      stepEngine(ctx.cwd, chain);
-    } catch (e) {
-      if (before === undefined) rmSync(file, { force: true });
-      else writeFileSync(file, before);
-      try {
-        stepEngine(ctx.cwd, chain);
-      } catch {}
-      throw new PbError('E_INPUT', `not changed: ${(e as Error).message}`, {
-        possibleCause: (e as PbError).possibleCause,
-      });
-    }
-    return show();
-  },
-});
-
-const profileEntryOp = defineOp({
-  name: 'profile.entry',
-  group: 'profiles',
-  summary:
-    "Change one entry of a profile's effective view, on its settings block: copy (the inherited definition becomes the profile's own, stamped where it came from), conditional (its own value holds only while --when is true), repoint (inherit from --from: PlayBlocks, default or a profile in the chain), reset (drop the entry). To switch one off: defs.change <entry> --action off",
-  tags: { input: ['human'], view: ['human', 'full'], on: ['cli', 'mcp', 'gui'], effect: 'write' },
-  params: {
-    name: { type: 'string', required: true, pos: 0, desc: 'the profile folder' },
-    section: { type: 'string', required: true, desc: 'types, verbs, shortcuts, programs, icons or services' },
-    key: { type: 'string', required: true, desc: 'the entry (a type, a verb, a shortcut name ...)' },
-    action: { type: 'string', required: true, desc: 'copy, conditional, repoint or reset' },
-    when: {
-      type: 'string',
-      desc: 'the condition of a conditional, a template: \'{{$INITIATOR.os = "windows"}}\'',
-    },
-    from: { type: 'string', desc: 'the layer a re-pointed entry inherits from' },
-  },
-  async run(
-    i: { name: string; section: string; key: string; action: string; when?: string; from?: string },
-    ctx,
-  ) {
-    const { changeEntry } = await import('./profiles.ts');
-    if (!['copy', 'conditional', 'repoint', 'reset'].includes(i.action))
-      throw new PbError('E_INPUT', `"${i.action}" is not an entry action`, {
-        candidates: ['copy', 'conditional', 'repoint', 'reset'],
-        possibleCause: 'this may be a switch-off, which is defs.change <entry> --action off',
-      });
-    await loadSelectorFiles(ctx.cwd);
-    return changeEntry(ctx.cwd, i.name, i as never);
+    return {
+      profile: i.name,
+      chain,
+      definitions: own.map((h) => ({
+        kind: h.kind,
+        key: h.key,
+        ...(h.parts ? { parts: h.own.parts } : { off: true }),
+        file: h.own.file,
+      })),
+    };
   },
 });
 
@@ -1001,7 +839,7 @@ export const profileMapOp = defineOp({
   name: 'profile.map',
   group: 'profiles',
   summary:
-    "The profile builder's catalog map: the default type catalog mapped onto an app from snapshots of its screens (per type: found and matched by the built-in, overridden by the profile or project with evidence, or not present; proposed new types), saved as a block in profiles/<App>/catalog-map.ts (an old catalog-map.yaml is read and replaced). --again reruns it on the same snapshots (what the upgrade check does) and lists what changed",
+    "The profile builder's catalog map: the default type catalog mapped onto an app from snapshots of its screens (per type: found and matched by the built-in, overridden by the profile or project with evidence, or not present; proposed new types), saved as a block in profiles/<App>/catalog-map.ts. --again reruns it on the same snapshots (what the upgrade check does) and lists what changed",
   tags: { input: ['control'], view: ['full'], on: ['cli', 'mcp', 'gui'], effect: 'write' },
   params: {
     app: { type: 'string', required: true, pos: 0, desc: 'the app, and its profile folder profiles/<App>/' },
@@ -1010,8 +848,8 @@ export const profileMapOp = defineOp({
   },
   async run(i: { app: string; files?: string[]; again?: boolean }, ctx) {
     const { loadSnapshot, mapCatalog, mapChanges } = await import('../snapshot/index.ts');
-    const { ensureProfile, profileNames, readCatalogMap, writeCatalogMap } = await import('./profiles.ts');
-    const dirName = profileNames(ctx.cwd).find((n) => n.toLowerCase() === i.app.toLowerCase()) ?? i.app;
+    const { ensureProfile, readCatalogMap, writeCatalogMap } = await import('./profiles.ts');
+    const dirName = profileFolders(ctx.cwd).find((n) => n.toLowerCase() === i.app.toLowerCase()) ?? i.app;
     const before = readCatalogMap(ctx.cwd, dirName);
     const files = i.again ? ((before?.snapshots as string[] | undefined) ?? []) : (i.files ?? []);
     if (!files.length)
@@ -1023,7 +861,7 @@ export const profileMapOp = defineOp({
         },
       );
     await loadSelectorFiles(ctx.cwd);
-    const was = profileNames(ctx.cwd).includes(dirName);
+    const was = profileFolders(ctx.cwd).includes(dirName);
     if (was) ensureProfile(dirName, ctx.cwd);
     try {
       const map = mapCatalog(files.map((f) => loadSnapshot(f, ctx.cwd)));
@@ -1413,9 +1251,7 @@ const SHIPPED = 'PlayBlocks';
 /** The file a type of the project or of a profile is written to. */
 function typesFile(cwd: string, profile?: string): string {
   if (!profile || profile === 'default') return join(cwd, CATEGORIES_FILE);
-  const dir = join(cwd, 'profiles', ...profile.split('/'));
-  if (!existsSync(dir)) throw new PbError('E_NOT_FOUND', `no profile ${profile} (profile.new makes one)`);
-  return join(dir, 'types.selectors.yaml');
+  return join(needProfile(cwd, profile), 'types.selectors.yaml');
 }
 
 /** Whether two names are one type's (as it is written in a file, and as it is asked for). */
@@ -1743,7 +1579,6 @@ export const ops: OpDef[] = [
   profileLocaleOp,
   profileEffectiveOp,
   profileExportOp,
-  profileEntryOp,
   profileNewOp,
   profileGrammarOp,
   profileMapOp,

@@ -28,8 +28,64 @@ export interface DefEntry {
   group?: string;
 }
 
-/** The kind of value a part of a definition holds. */
-type PartValue = 'text' | 'number' | 'flag' | 'choice' | 'list' | 'map' | 'any';
+/**
+ * The kind of value a part of a definition holds. `code` is code the project writes (a function, or a
+ * map or list holding one), or the value that code would give, written plainly; no other kind of part
+ * takes code.
+ */
+type PartValue = 'text' | 'number' | 'flag' | 'choice' | 'list' | 'map' | 'code' | 'any';
+
+/**
+ * A piece of code in a definition's file, as its text: the file is read, never run, and a run imports
+ * it when it needs the part. `method` is a function written as one of a map's own (`act(items) { … }`).
+ */
+export interface CodeText {
+  readonly code: string;
+  readonly method?: true;
+  readonly [CODE]: true;
+}
+const CODE = Symbol.for('playblocks.code');
+export const codeText = (code: string, method = false): CodeText => ({
+  code,
+  ...(method ? { method: true as const } : {}),
+  [CODE]: true,
+});
+/** Whether a value is a piece of code of a definition's file. */
+export const isCode = (v: unknown): v is CodeText => !!v && typeof v === 'object' && CODE in v;
+/** Whether a value is code, or holds some at any depth. */
+export const holdsCode = (v: unknown): boolean =>
+  isCode(v) || typeof v === 'function' || (!!v && typeof v === 'object' && Object.values(v).some(holdsCode));
+
+const DEFINITION = Symbol.for('playblocks.definition');
+
+/** A definition as its file exports it: its kind, its name and its parts, or that it is off here. */
+export interface Definition {
+  readonly kind: string;
+  readonly name: string;
+  readonly parts: Record<string, unknown>;
+  readonly off?: true;
+  readonly [DEFINITION]: true;
+}
+
+/**
+ * A definition of the project's own, one to a file in its profile's folder:
+ *
+ *   export default define('shortcut', 'Save all', { otherwise: 'Control+Shift+S' });
+ *
+ * The kind is the name people say (`element type`, `verb`, `shortcut`); its parts are what
+ * `defineKind` says of it, and the parts every kind has (`SHARED_PARTS`). `'off'` in place of the parts
+ * switches the one from above off. The file is read without being run, so its parts are plain values,
+ * but for a part that is code.
+ */
+export function define(kind: string, name: string, parts: Record<string, unknown> | 'off'): Definition {
+  return {
+    kind,
+    name,
+    parts: parts === 'off' ? {} : parts,
+    ...(parts === 'off' ? { off: true as const } : {}),
+    [DEFINITION]: true,
+  };
+}
 
 /** One part of a definition: what the editor's form draws and what `defs.add` checks. */
 export interface KindPart {
@@ -49,9 +105,38 @@ export interface KindPart {
   required?: true;
   /** Asked for when a new one is made; the other parts are given beside these, as written. */
   first?: true;
+  /** Given over the definition above (`above`), its entries are added to the ones there. */
+  adds?: true;
 }
 
-/** What a kind is handed to write one of its definitions in the project or a profile. */
+/** The parts every definition with a file of its own may have, whatever its kind. */
+export const SHARED_PARTS: readonly KindPart[] = [
+  { key: 'about', label: 'What it is', kind: 'text', about: 'What it is, in a sentence or two.' },
+  { key: 'example', label: 'An example', kind: 'text', about: 'How it is written or used.' },
+  {
+    key: 'above',
+    label: 'Starts from',
+    kind: 'any',
+    about:
+      '`true`: the definition above, with the parts given here over it. A layer by its name (`PlayBlocks`, `default`, a profile above this one): the definition in force there. Without it the definition stands alone.',
+    example: true,
+  },
+  {
+    key: 'while',
+    label: 'Only while',
+    kind: 'text',
+    about: 'In force only while this holds; while it does not, the one above is.',
+    example: '{{$INITIATOR.os.name = "windows"}}',
+  },
+  {
+    key: 'copied',
+    label: 'Copied from',
+    kind: 'map',
+    about: 'Written by a copy: the layer it was copied from, the version of PlayBlocks and when.',
+  },
+];
+
+/** What a kind that keeps its own definitions is handed to write one in the project or a profile. */
 export interface KindWrite {
   cwd: string;
   /** The profile's folder name; `default` is the project. */
@@ -82,9 +167,33 @@ export interface KindEntry {
 }
 
 /**
- * One kind of definition: what it is, where it is listed, what a definition of it is made of, and
- * how one is gathered, written, switched off and taken back. Everything that shows, checks, writes
- * or lists a kind reads this and nothing else.
+ * How a kind keeps its definitions where they are no files of their own: the settings, the signals and
+ * the whenever rows, which any block may set, are on the profile's block; element types and value types
+ * are in their own files.
+ */
+export interface KindKeeping {
+  /** One may stand over the definition above it, as one with a file of its own may (`above`, `while`). */
+  over?: true;
+  /** The part of the profile's block they are in. */
+  section?: string;
+  /** What that part gives: its entries, and the names it switches off. */
+  read?: (written: unknown) => { entries: KindEntry[]; off: string[] };
+  /** One's definition as it is in force, as `add` takes it: what a copy writes. */
+  definition?: (w: Omit<KindWrite, 'value'>) => Promise<Record<string, unknown>>;
+  /** Write one in the project or a profile. */
+  add: (w: KindWrite) => Written | Promise<Written>;
+  /** Switch one off there; without it, a file of its own says so (`define(kind, name, 'off')`). */
+  off?: (w: Omit<KindWrite, 'value'>) => Written | Promise<Written>;
+  /** Take back what the project or a profile gives: the one from above again. */
+  inherit: (w: Omit<KindWrite, 'value'>) => Written | Promise<Written>;
+}
+
+/**
+ * One kind of definition: what it is, where it is listed and what a definition of it is made of.
+ * Everything that shows, checks, writes or lists a kind reads this and nothing else. A kind does not
+ * say where a project's definitions of it are: each is a file of its own in a profile's folder
+ * (`define`), written and read in one way for every kind; the few that are kept elsewhere say how
+ * (`keeps`).
  */
 export interface KindDef {
   id: string;
@@ -105,7 +214,7 @@ export interface KindDef {
    * shape.
    */
   colour?: string;
-  /** How a step writes an entry: as a word (`click`, `Button`) or as a quoted name (`the "Copy" shortcut`). */
+  /** How a step writes an entry: as a word (`click`, `Button`) or as a quoted name (`press "Copy"`). */
   step?: 'word' | 'name';
   /** A word kind's layer in the grammar. */
   layer?: string;
@@ -113,31 +222,27 @@ export interface KindDef {
   keyLabel?: string;
   /** What a definition of the kind is made of. */
   parts: KindPart[];
-  /** Where a profile keeps its own of this kind: a section of its settings block or of its folder. */
-  section?: string;
   /** The reference page that lists its shipped entries (docs/reference/); the general page when none. */
   page?: string;
   /** The file of PlayBlocks that holds its shipped entries. */
   file?: string;
   /** Its entries, read from where they are defined. */
   entries?: (cwd: string) => KindEntry[];
-  /** What a profile's section gives: its own entries, and the names it switches off. */
-  read?: (written: unknown) => { entries: KindEntry[]; off: string[] };
   /**
-   * One name has one definition in force: a copy made over one in force takes that one out first,
-   * then gives the copy.
+   * The parts of the one PlayBlocks ships under a name: what a definition over it starts from
+   * (`above`), and what a copy of it writes.
    */
-  once?: true;
-  /** One's definition as it is in force, as `add` takes it: what a copy writes. */
-  definition?: (w: Omit<KindWrite, 'value'>) => Promise<Record<string, unknown>>;
+  shipped?: (key: string) => Record<string, unknown> | undefined;
+  /** What one is, from its parts, where it gives no `about` of its own. */
+  says?: (parts: Record<string, unknown>) => string;
+  /** What else is wrong with a definition of the kind, beside its parts; nothing when it is right. */
+  check?: (key: string, parts: Record<string, unknown> | 'off') => string | undefined;
   /** The parts that give one its other names (its plural, its aliases): a copy under a new key has its own. */
   names?: string[];
-  /** Write one in the project or a profile. A kind without it is part of the program: none is added. */
-  add?: (w: KindWrite) => Written | Promise<Written>;
-  /** Switch one off in the project or a profile. A kind without it is never switched off. */
-  off?: (w: Omit<KindWrite, 'value'>) => Written | Promise<Written>;
-  /** Take back what the project or a profile gives: the one from above again. */
-  inherit?: (w: Omit<KindWrite, 'value'>) => Written | Promise<Written>;
+  /** Part of the program: a project defines none of its own, and none is switched off. */
+  program?: true;
+  /** For a kind whose definitions are not files of their own: how they are kept. */
+  keeps?: KindKeeping;
 }
 
 const KINDS = new Map<string, KindDef>();
@@ -167,6 +272,13 @@ export function kinds(): KindDef[] {
   return [...KINDS.values()];
 }
 
+/** Every part a definition of the kind may have: its own, then the ones every kind has. */
+export function partsOfKind(k: KindDef): KindPart[] {
+  if (k.program || (k.keeps && !k.keeps.over)) return k.parts;
+  const own = new Set(k.parts.map((p) => p.key));
+  return [...k.parts, ...SHARED_PARTS.filter((p) => !own.has(p.key))];
+}
+
 /** The kind an id or a people's name stands for (`element type` is `type`). */
 export function kindId(name: string): string {
   const n = name.trim().toLowerCase();
@@ -175,6 +287,8 @@ export function kindId(name: string): string {
 }
 
 const fits = (p: KindPart, v: unknown): boolean => {
+  if (p.kind === 'code') return true;
+  if (holdsCode(v)) return false;
   if (p.kind === 'text') return typeof v === 'string';
   if (p.kind === 'number') return typeof v === 'number' && Number.isFinite(v);
   if (p.kind === 'flag') return typeof v === 'boolean';
@@ -190,13 +304,15 @@ const SAID: Record<PartValue, string> = {
   choice: 'one of',
   list: 'a list',
   map: 'a map',
-  any: 'any value',
+  code: 'code',
+  any: 'a plain value',
 };
+const shownValue = (v: unknown): string => (holdsCode(v) ? 'code' : JSON.stringify(v));
 
 /** What is wrong with a definition of a kind, part by part; nothing when it fits. */
 export function checkDefinition(kind: KindDef, value: Record<string, unknown>): string[] {
   const out: string[] = [];
-  const parts = new Map(kind.parts.map((p) => [p.key, p]));
+  const parts = new Map(partsOfKind(kind).map((p) => [p.key, p]));
   for (const [key, v] of Object.entries(value)) {
     const p = parts.get(key);
     if (!p) {
@@ -205,20 +321,24 @@ export function checkDefinition(kind: KindDef, value: Record<string, unknown>): 
       );
       continue;
     }
-    if (!fits(p, v))
+    if (key === 'above' && p.kind === 'any' && v !== true && !(typeof v === 'string' && v.trim()))
+      out.push(`"above" is true, or a layer's name, not ${shownValue(v)}`);
+    else if (!fits(p, v))
       out.push(
-        `"${key}" is ${SAID[p.kind]}${p.kind === 'choice' ? ` ${p.values!.join(', ')}` : ''}, not ${JSON.stringify(v)}`,
+        `"${key}" is ${SAID[p.kind]}${p.kind === 'choice' ? ` ${p.values!.join(', ')}` : ''}, not ${shownValue(v)}`,
       );
   }
+  // One that starts from the definition above has there what it does not say.
   for (const p of kind.parts)
-    if (p.required && value[p.key] === undefined) out.push(`"${p.key}" is needed: ${p.about}`);
+    if (p.required && value.above === undefined && value[p.key] === undefined)
+      out.push(`"${p.key}" is needed: ${p.about}`);
   return out;
 }
 
 /** A kind as a page is served it: everything but its functions, and whether one can be added or switched off. */
 export function servedKind(k: KindDef) {
-  const { entries: _e, read: _r, add, off, inherit: _i, definition: _d, ...rest } = k;
-  return { ...rest, canAdd: !!add, canSwitchOff: !!off };
+  const { entries: _e, shipped: _s, says: _a, check: _c, keeps: _k, program, ...rest } = k;
+  return { ...rest, parts: partsOfKind(k), canAdd: !program, canSwitchOff: !program };
 }
 
 /**

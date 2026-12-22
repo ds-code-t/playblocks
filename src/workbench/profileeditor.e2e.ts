@@ -84,11 +84,12 @@ test('the breadcrumb, a profile, and switching a word off: warned with the lines
     /tests\/a\.spec\.ts:4\s*ensure the "Code" Textbox is disabled/,
   );
   await page.click('.pf-confirm button:has-text("Switch it off")');
-  // Marked switched off in its place (crossed out); written to Pega's grammar only.
+  // Marked switched off in its place (crossed out); written in Pega only.
   await page.waitForSelector(`${disabled}[data-mark="removed"]`);
-  assert.deepEqual(JSON.parse(readFileSync(join(dir, 'profiles/Pega/grammar.json'), 'utf8')).remove, [
-    'disabled',
-  ]);
+  assert.match(
+    readFileSync(join(dir, 'profiles/Pega/states/disabled.ts'), 'utf8'),
+    /define\('state', 'disabled', 'off'\)/,
+  );
   await page.click(disabled, { button: 'right' });
   await page.click('.pf-menu button:has-text("Bring back")');
   await page.waitForSelector(`${disabled}[data-mark="locked"]`);

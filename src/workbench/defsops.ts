@@ -2,11 +2,11 @@
 // first (PlayBlocks, the project, each profile folder nested inside it), then the kinds in force
 // there, then each entry, whatever file it lives in, with that file and its mark (locked, inherited,
 // own, overrides, removed); a setting also with its value. `defs.tree` reads `grammar.words` for each
-// profile through the op registry and never writes. The changes are each kind's own to make (its
-// definition says how one is checked, written, switched off and taken back: `defineKind`), and
-// nothing here names a kind for them: `defs.add` adds, `defs.copy` makes an entry a profile's own,
-// `defs.change` switches one off or takes back what a profile gives, `defs.usage` says what a change
-// would reach.
+// profile through the op registry and never writes. The changes are the same for every kind: a
+// definition is a file of its own in its profile's folder (`definitionstore.ts` writes it), but for the
+// few a kind keeps elsewhere (`keeps`), and nothing here names a kind for them: `defs.add` adds,
+// `defs.copy` makes an entry a profile's own, `defs.change` switches one off or takes back what a
+// profile gives, `defs.usage` says what a change would reach.
 import {
   checkDefinition,
   type DefEntry,
@@ -15,14 +15,25 @@ import {
   type KindWrite,
   type OpContext,
   type OpDef,
+  partsOfKind,
   PbError,
   type Registry,
 } from '../registry/index.ts';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { defaultConfig } from '../config/index.ts';
-import { WORDS } from '../backbone/index.ts';
-import { kindsHere, profileSettings } from '../steps/index.ts';
+import { DEFINITIONS, WORDS } from '../backbone/index.ts';
+import {
+  chainTo,
+  copiedFrom,
+  definitionInForce,
+  kindsHere,
+  ownDefinition as definitionFile,
+  profileFolders,
+  profileSettings,
+  removeDefinition,
+  writeDefinition,
+} from '../steps/index.ts';
 
 const READ = { input: ['control'], view: ['full'], on: ['cli', 'mcp', 'gui'], effect: 'read' } as const;
 const WRITE = { input: ['control'], view: ['full'], on: ['cli', 'mcp', 'gui'], effect: 'write' } as const;
@@ -103,26 +114,11 @@ const preview = (v: unknown) => {
   return s && s.length > 80 ? `${s.slice(0, 79)}…` : s;
 };
 
-/** The project's profile folders (nested ones as Pega/Claims), its default profile left out: that is the project. */
-async function profileNames(ctx: OpContext): Promise<string[]> {
-  const list = await read<{ name: string }[]>(ctx, 'profile.list');
-  const names = new Set(list.map((p) => p.name));
-  type Node = { name: string; kind: string; children?: Node[] };
-  const { tree } = await read<{ tree: Node[] }>(ctx, 'project.files');
-  const walk = (nodes: Node[] | undefined, at: string) => {
-    for (const n of nodes ?? [])
-      if (n.kind === 'folder' && !n.name.startsWith('.')) {
-        const name = at ? `${at}/${n.name}` : n.name;
-        if (at || names.has(name)) {
-          names.add(name);
-          walk(n.children, name);
-        }
-      }
-  };
-  walk(tree.find((n) => n.name === 'profiles' && n.kind === 'folder')?.children, '');
-  names.delete('default');
-  return [...names].sort((a, b) => a.localeCompare(b));
-}
+/** The project's profiles (nested ones as Pega/Claims), its default profile left out: that is the project. */
+const profileNames = (cwd: string): string[] =>
+  profileFolders(cwd)
+    .filter((n) => n !== 'default')
+    .sort((a, b) => a.localeCompare(b));
 
 /** A pointer read: the profile (PlayBlocks, default, or a folder name), then a kind and a key. */
 interface At {
@@ -130,7 +126,7 @@ interface At {
   kind?: string;
   key?: string;
 }
-async function resolve(ctx: OpContext, segs: string[], kinds: Kind[]): Promise<At | undefined> {
+function resolve(ctx: OpContext, segs: string[], kinds: Kind[]): At | undefined {
   if (!segs.length) return undefined;
   const kindOf = (s: string) => kinds.find((k) => slug(k.key) === s || k.key === s)?.key;
   const tail = (rest: string[], profile: string): At => {
@@ -139,6 +135,11 @@ async function resolve(ctx: OpContext, segs: string[], kinds: Kind[]): Promise<A
     if (!kind)
       throw new PbError('E_NOT_FOUND', `no kind ${rest[0]} in ${profile}`, {
         candidates: kinds.map((k) => slug(k.key)),
+        ...(existsSync(join(ctx.cwd, 'profiles', ...segs.slice(1, 2)))
+          ? {
+              possibleCause: `this may be because profiles/${segs[1]} is only a folder: one is a profile when it holds a profile.ts (profile.new makes it)`,
+            }
+          : {}),
       });
     return { profile, kind, ...(rest.length > 1 ? { key: rest.slice(1).join('/') } : {}) };
   };
@@ -148,7 +149,7 @@ async function resolve(ctx: OpContext, segs: string[], kinds: Kind[]): Promise<A
       candidates: [SHIPPED, PROJECT],
     });
   const rest = segs.slice(1);
-  const names = await profileNames(ctx);
+  const names = profileNames(ctx.cwd);
   // The profile is the longest run of segments that names a profile folder; a kind follows it.
   let k = rest.length;
   while (k > 0 && !names.includes(rest.slice(0, k).join('/'))) k--;
@@ -217,13 +218,7 @@ async function settingValues(ctx: OpContext, nodes: DefNode[], profile: string) 
     project: Record<string, unknown>;
     runWide: string[];
   }>(ctx, 'settings.show');
-  const chain =
-    profile === SHIPPED
-      ? []
-      : [
-          'default',
-          ...(profile === 'default' ? [] : profile.split('/').map((_, k, a) => a.slice(0, k + 1).join('/'))),
-        ];
+  const chain = profile === SHIPPED ? [] : chainTo(ctx.cwd, profile);
   const blocks = chain.map((name) => ({
     name,
     values: name === 'default' ? (shown.project ?? {}) : profileSettings(ctx.cwd, name),
@@ -263,7 +258,7 @@ async function children(ctx: OpContext, segs: string[], inherited: boolean, all 
   const top = segs[0] === SHIPPED ? SHIPPED : 'default';
   const words = await inForce(ctx, top);
   const kinds = words.kinds ?? [];
-  const at = (await resolve(ctx, segs, kinds))!;
+  const at = resolve(ctx, segs, kinds)!;
   const here = at.profile === top ? words : await inForce(ctx, at.profile);
   const base = pointerOf(at.profile);
   if (at.key) return [];
@@ -331,7 +326,7 @@ async function children(ctx: OpContext, segs: string[], inherited: boolean, all 
     });
   }
   if (at.profile === SHIPPED) return out;
-  const names = await profileNames(ctx);
+  const names = profileNames(ctx.cwd);
   const depth = at.profile === 'default' ? 0 : at.profile.split('/').length;
   for (const n of names)
     if (n.split('/').length === depth + 1 && (depth === 0 || n.startsWith(`${at.profile}/`)))
@@ -345,7 +340,7 @@ async function findDefs(ctx: OpContext, text: string, limit = 40): Promise<DefNo
   const q = text.toLowerCase();
   const all = await read<Words>(ctx, 'grammar.words', { find: text });
   const out: DefNode[] = [];
-  for (const n of await profileNames(ctx))
+  for (const n of profileNames(ctx.cwd))
     if (n.toLowerCase().includes(q))
       out.push({ name: n, pointer: `${PROJECT}/${n}`, kind: 'profile', expandable: true });
   for (const e of all.entries) {
@@ -416,7 +411,7 @@ const defsUsage = defineOp({
   async run(i: { at: string; uses?: boolean }, ctx) {
     const segs = parse(i.at);
     const { kinds = [] } = await read<Words>(ctx, 'grammar.words');
-    const at = await resolve(ctx, segs, kinds);
+    const at = resolve(ctx, segs, kinds);
     if (!at?.kind || !at.key || at.profile === SHIPPED)
       throw new PbError(
         'E_INPUT',
@@ -424,7 +419,7 @@ const defsUsage = defineOp({
       );
     const owner = labelOf(at.profile);
     const reached: string[] = [];
-    for (const n of ['default', ...(await profileNames(ctx))]) {
+    for (const n of ['default', ...profileNames(ctx.cwd)]) {
       if (at.profile !== 'default' && n !== at.profile && !n.startsWith(`${at.profile}/`)) continue;
       const w = await read<Words>(ctx, 'grammar.words', {
         here: true,
@@ -503,12 +498,15 @@ async function linesUsing(ctx: OpContext, files: string[], key: string, quoted =
   return out;
 }
 
-/** A kind in force in the project, by its id or the name people say for it. */
-function kindOf(ctx: OpContext, name: string): KindDef | undefined {
-  const wanted = name.trim().toLowerCase().replaceAll('-', ' ');
-  return kindsHere(ctx.cwd).find((k) => k.id === wanted || k.said === wanted);
+/** A kind in force in a profile, by its id or the name people say for it. */
+function kindOf(ctx: OpContext, name: string, profile = 'default'): KindDef | undefined {
+  const plain = (s: string) => s.trim().toLowerCase().replaceAll('-', ' ');
+  const wanted = plain(name);
+  return kindsHere(ctx.cwd, chainTo(ctx.cwd, profile === SHIPPED ? undefined : profile)).find((k) =>
+    [k.id, k.said ?? k.id].some((n) => plain(n) === wanted),
+  );
 }
-/** What a kind is handed to write, switch off or take back one of its definitions. */
+/** What a kind that keeps its own definitions is handed to write, switch off or take back one. */
 const writeTo = (ctx: OpContext, profile: string, key: string): Omit<KindWrite, 'value'> => ({
   cwd: ctx.cwd,
   profile,
@@ -521,7 +519,7 @@ const defsAdd = defineOp({
   name: 'defs.add',
   group: 'definitions',
   summary:
-    "Add a definition to the project or a profile. Its kind says what one is made of (a part that is not the kind's, or a value that is not the part's, is refused and the parts are named) and writes it to the file that holds the kind there, through the operation that owns that file, with that operation's checks (a word that would make a line read two ways is refused): words, templates and word kinds to the grammar file, element types to the selector file, value types to the value types file, settings, signals and the other maps to the settings block, services and secret fields to the profile's own, triggers as whenever lines in the profile's body",
+    "Add a definition to the project or a profile, or give it again. Its kind says what one is made of (a part that is not the kind's, or a value that is not the part's, is refused and the parts are named), and every kind has the parts `above` (start from the definition above, or a layer's by its name) and `while` (in force only while this holds). It is a file of its own in the profile's folder, define(<kind>, <name>, { … }), but for settings, signals and whenever lines, which go on the profile's block, and element types and value types, which go in the selector files. The whole chain is tried first: a word that would make a line read two ways is refused and nothing is written",
   example:
     'npx playblocks defs.add project/Pega --kind state --key archived --value \'{"about":"Moved to the archive.","example":"ensure the \\"Case\\" Row is archived"}\'',
   tags: WRITE,
@@ -546,47 +544,62 @@ const defsAdd = defineOp({
       type: 'json',
       desc: "its definition: a map of the kind's parts (a word: about, example …; a setting: { value })",
     },
+    keep: {
+      type: 'boolean',
+      desc: 'change only the parts given: the others stay as the profile has them, or as the definition above has them',
+    },
   },
-  async run(i: { at: string; kind: string; key: string; value?: Record<string, unknown> }, ctx) {
+  async run(
+    i: { at: string; kind: string; key: string; value?: Record<string, unknown>; keep?: boolean },
+    ctx,
+  ) {
     const all = await read<Words>(ctx, 'grammar.words');
     const kinds = all.kinds ?? [];
     const segs = parse(i.at);
-    const at = await resolve(ctx, segs, kinds);
+    const at = resolve(ctx, segs, kinds);
     if (!at || at.profile === SHIPPED || at.kind)
       throw new PbError(
         'E_INPUT',
         `defs.add adds to the project or a profile (project, project/Pega), not ${i.at}`,
       );
-    const kind = kindOf(ctx, i.kind);
+    const kind = kindOf(ctx, i.kind, at.profile);
     if (!kind)
       throw new PbError('E_INPUT', `no kind ${i.kind}`, { candidates: kinds.map((k) => k.name ?? k.key) });
     const said = kind.said ?? kind.id;
-    if (!kind.add)
+    if (kind.program)
       throw new PbError('E_INPUT', `a ${said} is part of the program: none is added to a project`);
     const value = (i.value ?? {}) as Record<string, unknown>;
     if (typeof value !== 'object' || Array.isArray(value))
       throw new PbError('E_INPUT', 'the --value of a definition is a map');
+    const { keeps } = kind;
+    if (!keeps) {
+      const place = { cwd: ctx.cwd, profile: at.profile, kind, key: i.key };
+      const file = writeDefinition(place, value, { keep: i.keep });
+      return { at: pointerOf(at.profile), kind: kind.id, key: i.key, via: 'its own file', file };
+    }
     const problems = checkDefinition(kind, value);
     if (problems.length)
       throw new PbError('E_INPUT', `not a ${said}: ${problems.join('; ')}`, {
-        possibleCause: `the value may name a part another kind has: a ${said} is made of ${kind.parts.map((p) => p.key).join(', ') || 'its key alone'}`,
+        possibleCause: `the value may name a part another kind has: a ${said} is made of ${
+          partsOfKind(kind)
+            .map((p) => p.key)
+            .join(', ') || 'its key alone'
+        }`,
       });
-    const written = await kind.add({ ...writeTo(ctx, at.profile, i.key), value });
+    const written = await keeps.add({ ...writeTo(ctx, at.profile, i.key), value });
     return { at: pointerOf(at.profile), kind: kind.id, key: i.key, ...written };
   },
 });
 
 /**
  * Copy an entry, as it is in force where it is now, into a profile as that profile's own: no link
- * back, so later changes where it came from do not reach the copy. The definition is read from the
- * registry (an element type from its selector file, a setting with its value) and written through
- * defs.add, with that operation's checks.
+ * back, so later changes where it came from do not reach the copy, which says what it was copied from.
  */
 const defsCopy = defineOp({
   name: 'defs.copy',
   group: 'definitions',
   summary:
-    'Copy an entry into the project or a profile as its own (a built-in one overridden there, or one copied across from another profile): the definition as it is in force where it is now, written through defs.add; no link back to where it came from',
+    'Copy an entry into the project or a profile as its own (a built-in one overridden there, or one copied across from another profile): the definition as it is in force where it is now, whole, with where it was copied from; no link back',
   example: 'npx playblocks defs.copy project/verb/click --to project/Pega',
   tags: WRITE,
   params: {
@@ -602,44 +615,64 @@ const defsCopy = defineOp({
   async run(i: { from: string; to: string; key?: string }, ctx) {
     const all = await read<Words>(ctx, 'grammar.words');
     const kinds = all.kinds ?? [];
-    const at = await resolve(ctx, parse(i.from), kinds);
+    const at = resolve(ctx, parse(i.from), kinds);
     if (!at?.kind || !at.key)
       throw new PbError('E_INPUT', `defs.copy copies an entry (<profile>/<kind>/<key>), not ${i.from}`);
     const words = await inForce(ctx, at.profile === SHIPPED ? SHIPPED : at.profile);
     const e = words.entries.find((x) => x.kind === at.kind && x.key.toLowerCase() === at.key!.toLowerCase());
     if (!e) throw new PbError('E_NOT_FOUND', `no ${at.kind} ${at.key} in ${i.from}`);
-    const {
-      key: _k,
-      kind: _kind,
-      where: _w,
-      group: _g,
-      removedIn: _r,
-      ...rest
-    } = e as unknown as Record<string, unknown>;
-    // The definition as it is in force: the kind's own reading of it, else what the entry says of itself.
-    const kind = kindOf(ctx, at.kind);
-    const value = kind?.definition ? await kind.definition(writeTo(ctx, at.profile, e.key)) : rest;
-    const key = i.key ?? e.key;
-    if (key.toLowerCase() !== e.key.toLowerCase()) for (const part of kind?.names ?? []) delete value[part];
-    const to = await resolve(ctx, parse(i.to), kinds);
+    const to = resolve(ctx, parse(i.to), kinds);
     if (!to || to.kind || to.profile === SHIPPED)
       throw new PbError('E_INPUT', `defs.copy copies into the project or a profile, not ${i.to}`);
-    // A kind that holds one definition per name: one already in force there is taken out first,
-    // then given again as the copy (the grammar is proved each time; if the copy is refused it is
-    // put back).
-    const here = await inForce(ctx, to.profile);
-    const replacing =
-      !!kind?.once &&
-      here.entries.some((x) => x.kind === at.kind && x.key.toLowerCase() === key.toLowerCase());
-    if (replacing) await read(ctx, 'profile.grammar', { name: to.profile, action: 'remove', key });
-    try {
-      const r = await read<Record<string, unknown>>(ctx, 'defs.add', { at: i.to, kind: at.kind, key, value });
-      return { ...r, from: i.from, ...(replacing ? { replaced: true } : {}) };
-    } catch (err) {
-      if (replacing)
-        await read(ctx, 'profile.grammar', { name: to.profile, action: 'restore', key }).catch(() => {});
-      throw err;
+    const kind = kindOf(ctx, at.kind, at.profile)!;
+    const key = i.key ?? e.key;
+    const renamed = key.toLowerCase() !== e.key.toLowerCase();
+    // Its other names, and what is PlayBlocks' alone (a word's being fixed, a locked tag), stay with the
+    // name they are of.
+    const own = (value: Record<string, unknown>) => {
+      if (!renamed) return value;
+      const { fixed: _f, tags, ...rest } = value;
+      for (const part of kind.names ?? []) delete rest[part];
+      const free = (tags as string[] | undefined)?.filter((t) => !DEFINITIONS.tags?.[t]?.locked);
+      return { ...rest, ...(free?.length ? { tags: free } : {}) };
+    };
+    if (kind.keeps) {
+      const {
+        key: _k,
+        kind: _kind,
+        where: _w,
+        group: _g,
+        removedIn: _r,
+        ...rest
+      } = e as unknown as Record<string, unknown>;
+      const value = kind.keeps.definition
+        ? await kind.keeps.definition(writeTo(ctx, at.profile, e.key))
+        : rest;
+      const r = await read<Record<string, unknown>>(ctx, 'defs.add', {
+        at: i.to,
+        kind: at.kind,
+        key,
+        value: own(value),
+      });
+      return { ...r, from: i.from };
     }
+    const from = definitionInForce(ctx.cwd, at.profile === SHIPPED ? undefined : at.profile, kind, e.key);
+    if (!from) throw new PbError('E_INPUT', `${e.key} is part of the program: it has no definition to copy`);
+    const replaced = !!definitionInForce(ctx.cwd, to.profile, kind, key);
+    const file = writeDefinition(
+      { cwd: ctx.cwd, profile: to.profile, kind, key },
+      { ...own(from.parts), copied: copiedFrom(from.from) },
+      { codeFrom: from.file },
+    );
+    return {
+      at: pointerOf(to.profile),
+      kind: kind.id,
+      key,
+      via: 'its own file',
+      file,
+      from: i.from,
+      ...(replaced ? { replaced: true } : {}),
+    };
   },
 });
 
@@ -647,7 +680,7 @@ const defsChange = defineOp({
   name: 'defs.change',
   group: 'definitions',
   summary:
-    'Switch an entry off in the project or a profile (off: gone here and in the profiles inside), or take back what is given there (inherit: the one from above again). Each kind does it its own way: words, types, templates and word kinds through the profile\'s grammar (with what rests on them); a kind kept as a map of the settings block is written "off"; one kept as a list gets an entry replacing it; a setting gets PlayBlocks\' own value. A kind that is part of the program (an operation) is never switched off',
+    'Switch an entry off in the project or a profile (off: gone here and in the profiles inside), or take back what is given there (inherit: the one from above again). Off, its file says so and keeps the parts it had, parked; what rests on a word goes with it. A setting gets PlayBlocks\' own value, a signal and a whenever row are written "off" on the profile\'s block. A kind that is part of the program (an operation) is never switched off',
   example: 'npx playblocks defs.change project/Pega/verb/click --action off',
   tags: WRITE,
   params: {
@@ -656,27 +689,33 @@ const defsChange = defineOp({
   },
   async run(i: { at: string; action: 'off' | 'inherit' }, ctx) {
     const { kinds = [] } = await read<Words>(ctx, 'grammar.words');
-    const at = await resolve(ctx, parse(i.at), kinds);
+    const at = resolve(ctx, parse(i.at), kinds);
     if (!at?.kind || !at.key || at.profile === SHIPPED)
       throw new PbError(
         'E_INPUT',
         `defs.change changes an entry of the project or a profile (project/<profile>/<kind>/<key>), not ${i.at}`,
       );
     const { profile } = at as Required<At>;
-    const kind = kindOf(ctx, at.kind);
+    const kind = kindOf(ctx, at.kind, profile)!;
     // The key as the registry spells it (Button for button): words and types are kept in that case.
     const all = await read<Words>(ctx, 'grammar.words', { kind: at.kind });
     const key = all.entries.find((e) => e.key.toLowerCase() === at.key!.toLowerCase())?.key ?? at.key!;
-    const change = i.action === 'off' ? kind?.off : kind?.inherit;
-    if (!change)
-      throw i.action === 'off'
-        ? new PbError(
-            'E_INPUT',
-            `a ${kind?.said ?? at.kind} is part of the program, not of a profile: it is never switched off`,
-          )
-        : new PbError('E_NOT_FOUND', `nothing given for ${key} in ${pointerOf(profile)} to take back`);
-    const { via } = await change(writeTo(ctx, profile, key));
-    return { entry: i.at, action: i.action, via };
+    if (kind.program)
+      throw new PbError(
+        'E_INPUT',
+        `a ${kind.said ?? kind.id} is part of the program, not of a profile: it is never switched off`,
+      );
+    const place = { cwd: ctx.cwd, profile, kind, key };
+    const { keeps } = kind;
+    const ownWay = i.action === 'off' ? keeps?.off : keeps?.inherit;
+    // One a file switches off is taken back there, wherever its kind keeps what it gives.
+    const offHere = i.action === 'inherit' && keeps && definitionFile(place)?.off;
+    if (ownWay && !offHere) {
+      const { via, file } = await ownWay(writeTo(ctx, profile, key));
+      return { entry: i.at, action: i.action, via, ...(file ? { file } : {}) };
+    }
+    const file = i.action === 'off' ? writeDefinition(place, 'off') : removeDefinition(place);
+    return { entry: i.at, action: i.action, via: 'its own file', file };
   },
 });
 

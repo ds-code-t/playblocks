@@ -76,7 +76,7 @@ export {
   stepSaying,
 } from './naming.ts';
 export { makeDriver as desktopDriver, notePersonInput } from './apps.ts';
-export { defineShortcut, type KeysBySystem, shortcutList } from '../driver/index.ts';
+export { type KeysBySystem, shortcutList } from '../driver/index.ts';
 export { type ValueEntry, valueMap } from './valuemap.ts';
 export { type Tracked, type TrackRole, track, trackedValues } from './tracked.ts';
 export { acquire, type LockOptions, lock, machineName } from './lock.ts';
@@ -85,6 +85,22 @@ export { type LedgerEntry, ledgerQuery, ledgerWrite, recordIfFails } from './led
 import './desktopscan.ts';
 export { registerHealthCheck } from './health.ts';
 export { ensureProfile, profileSettings } from './profiles.ts';
+// The profiles of a project and what each defines: one definition to a file, read and written in one way.
+export {
+  chainTo,
+  definitionsOf,
+  heldOf,
+  needProfile,
+  profileFolders,
+  strayDefinitions,
+} from './profilefiles.ts';
+export {
+  copiedFrom,
+  definitionInForce,
+  ownDefinition,
+  removeDefinition,
+  writeDefinition,
+} from './definitionstore.ts';
 // A spec file's real nesting and the `it` reach rule over it (the save check).
 export { itReachProblems, unsureFormProblems } from './specnest.ts';
 export { handsDownSubject } from './itreach.ts';
@@ -93,7 +109,14 @@ export { readPieces } from '../backbone/index.ts';
 // The grammar core: every line read by the grammar backbone and bound to the plan; the
 // plan written back as a line of the grammar.
 export { bindLine, describeText, readCheck, readQuery } from './bind.ts';
-export { profileChain, savePlaces, stepEngine, verbRead, withBlockGrammar } from './core.ts';
+export {
+  profileChain,
+  savePlaces,
+  stepDefinitions,
+  stepEngine,
+  verbRead,
+  withBlockGrammar,
+} from './core.ts';
 export { typeSlips } from './hints.ts';
 export { IF_FORMS, LOG_TYPES, REPEAT_SLOTS } from './modes.ts';
 export { WHENEVER_ON } from './whenon.ts';

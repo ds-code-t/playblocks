@@ -328,18 +328,21 @@ test('beside the golden run, what the last passes show another of each time is n
 });
 
 test('a project adds a rule of its own for the page, and one that asks for nothing is refused', () => {
-  const { rules, problems } = withProjectRules(ATTENTION_RULES, {
-    rules: [{ id: 'stock', rank: 'warning', reason: 'stock runs low', page: { words: ['only a few left'] } }],
-  });
+  const { rules, problems } = withProjectRules(ATTENTION_RULES, [
+    {
+      key: 'stock',
+      parts: { rank: 'warning', reason: 'stock runs low', page: { words: ['only a few left'] } },
+    },
+  ]);
   assert.deepEqual(problems, []);
   const lines = told({ before: page(MSG('')), now: page(MSG('Only a few left')), rules });
   assert.equal(lines[1], '! new n8 text "Only a few left" (warning) since last step');
   assert.match(
-    withProjectRules(ATTENTION_RULES, { rules: [{ id: 'x', reason: 'r' }] }).problems.join(),
+    withProjectRules(ATTENTION_RULES, [{ key: 'x', parts: { reason: 'r' } }]).problems.join(),
     /x: a rule needs when\.kind .* or page/,
   );
   assert.match(
-    withProjectRules(ATTENTION_RULES, { rules: [{ id: 'x', reason: 'r', page: {} }] }).problems.join(),
+    withProjectRules(ATTENTION_RULES, [{ key: 'x', parts: { reason: 'r', page: {} } }]).problems.join(),
     /x: page is one of roles, over, thing, words, turned/,
   );
 });
