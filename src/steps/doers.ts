@@ -41,7 +41,7 @@ export interface DoKit {
   /** A line in the run log, at a level. */
   say(level: string, msg: string): void;
   /** Run step lines one after another, each with `it` as it is now; what the last one gave. */
-  lines(lines: string[], it?: () => void): Promise<unknown>;
+  lines(lines: string[], it?: () => unknown): Promise<unknown>;
   /** Frozen copies of the elements a thing names (what each showed, its attributes), where the surface has a page. */
   copies?(thing: Target): Promise<unknown[]>;
   /** What only a test reaches (its places, its output folder), where the phrase runs in one. */
@@ -111,7 +111,7 @@ const ownWay: Doer = async (a, k) => {
   for (const hit of hits) {
     // `it` is the element on every line of the way, and after it.
     last = await k.lines(lines, () => k.surface.them([hit]));
-    k.surface.them([hit]);
+    await k.surface.them([hit]);
   }
   return verbRead(a.word)?.gives?.shape === 'the element' ? undefined : last;
 };

@@ -13,7 +13,7 @@ import { pageFrame } from './capture.ts';
 import { isStandIn } from './canvasfind.ts';
 import { usesEnabled } from './finder.ts';
 import type { StepAction, Target } from './grammar.ts';
-import { nodeNow, pressedAt } from './pagefind.ts';
+import { foundNow, nodeNow, pressedAt, ready } from './pagefind.ts';
 import { lookOf, seenOf, takesTyping } from './seen.ts';
 import type { Look, Seen, Surface } from './surface.ts';
 import { feedOf } from '../watch/index.ts';
@@ -69,7 +69,7 @@ interface PageSide {
   /** Why a thing not found may stand somewhere else. */
   elsewhere(thing: Target): Promise<string | undefined>;
   /** What a check found, as `it` and `them` for the phrase after. */
-  them(locs: Locator[]): void;
+  them(locs: Locator[]): Promise<void>;
   /** The first element inside one that a query names. */
   inside(l: Locator, q: string): Promise<Locator | undefined>;
   /** Whether an element is one of these types (the first that it is). */
@@ -88,6 +88,7 @@ interface PageSide {
 export function pageSurface(page: Page, side: PageSide): Surface<Locator> {
   const { mode, timeout } = side;
   const giveInput: Surface<Locator>['input'] = async (to, g) => {
+    if (to) await ready(to);
     if (to && side.once && usesEnabled(g) && !(await to.first().isEnabled({ timeout })))
       throw new PbError('E_STATE', 'it is disabled now');
     const at = to && 'pointer' in g ? pressedAt(to) : to;
@@ -117,6 +118,8 @@ export function pageSurface(page: Page, side: PageSide): Surface<Locator> {
     if (at && 'pointer' in g) mouseAt.set(page, at);
   };
   const giveDrag: NonNullable<Surface<Locator>['drag']> = async (what, to, path) => {
+    await ready(what);
+    if (!('by' in to)) await ready(to);
     const from = pressedAt(what);
     if ('by' in to) {
       // By an offset: press at the centre, move in steps, let go.
@@ -161,7 +164,7 @@ export function pageSurface(page: Page, side: PageSide): Surface<Locator> {
     async own(l, how) {
       mayRun(`${how === 'show' ? 'showing' : 'closing'} a dialog its own way`, 'page', reachOf('steps'));
       // The element as a handle (found in Playwright's isolated world), the script in the page's own.
-      const el = await l.first().elementHandle({ timeout });
+      const el = await (await ready(l)).first().elementHandle({ timeout });
       await el.evaluate(
         (d, h) => (h === 'show' ? (d as HTMLDialogElement).show() : (d as HTMLDialogElement).close()),
         how,
@@ -175,7 +178,7 @@ export function pageSurface(page: Page, side: PageSide): Surface<Locator> {
     drag: (from, to, path) => stepInput(() => giveDrag(from, to, path)),
     look: (l) => lookAt(l),
     async show(l) {
-      if (mode === 'full') return l.scrollIntoViewIfNeeded({ timeout });
+      if (mode === 'full') return (await ready(l)).scrollIntoViewIfNeeded({ timeout });
       // A person turns the wheel over each box that keeps it out of view, from the page inwards, until
       // it shows: the frame says over which (the page, a list, a frame's window) and how far.
       let before: string | undefined;
@@ -223,7 +226,7 @@ export function pageSurface(page: Page, side: PageSide): Surface<Locator> {
 /** What a person sees of an element on the page now, read from the frame; undefined when it is not there. */
 async function seenOnPage(l: Locator): Promise<Seen | undefined> {
   if (isStandIn(l)) return standIn(l);
-  const at = await nodeNow(l);
+  const at = foundNow(l) ?? (await nodeNow(l));
   return at && seenOf(at.snap, at.node);
 }
 

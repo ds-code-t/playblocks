@@ -90,7 +90,7 @@ export interface Surface<H = unknown> {
    * What a check found: `it` and `them` for the phrase after are these elements, one or a group
    * (none leaves nothing to refer to).
    */
-  them(hits: H[]): void;
+  them(hits: H[]): Promise<void>;
   /** Why a thing not found may stand somewhere else on the page (it is looked for in the Main Area). */
   elsewhere(thing: Target): Promise<string | undefined>;
   /** What a person sees of an element now; undefined when it is gone. */

@@ -87,7 +87,7 @@ export function driverSurface(h: DriverSide, finding: Finding, timeout: number):
     each: finding.each,
     count: finding.count,
     now: finding.now,
-    them: finding.them,
+    them: async (nodes) => finding.them(nodes),
     elsewhere: finding.elsewhere,
     async seen(n) {
       const got = await finding.again(n);

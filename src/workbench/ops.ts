@@ -74,6 +74,7 @@ import {
   needProfile,
   itReachProblems,
   profileFolders,
+  underProfile,
   stepDefinitions,
   strayDefinitions,
   unsureFormProblems,
@@ -561,15 +562,16 @@ function definitionProblems(cwd: string): (SpecProblem & { file: string })[] {
   }));
   const said = new Set<string>();
   for (const name of profileFolders(cwd)) {
-    const wrong = (e: unknown) => {
+    const wrong = (e: unknown, from = `profiles/${name}`) => {
       const { message } = e as Error;
       const [, file, why] = /^(profiles\/[^:]+\.ts): ([\s\S]*)$/.exec(message) ?? [];
-      if (!said.has(message))
-        out.push({ file: file ?? `profiles/${name}`, line: 0, problem: why ?? message });
+      if (!said.has(message)) out.push({ file: file ?? from, line: 0, problem: why ?? message });
       said.add(message);
     };
     try {
       stepDefinitions(cwd, chainTo(cwd, name));
+      // Its types are read as a run under it reads them, and refused with it.
+      for (const r of underProfile(cwd, name, (refused) => refused)) wrong(r.error, r.file);
       for (const d of definitionsOf(cwd, name))
         for (const x of d.outside)
           out.push({

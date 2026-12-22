@@ -276,7 +276,7 @@ function onDriver(
     async lines(lines, it) {
       let last: unknown;
       for (const l of lines) {
-        it?.();
+        await it?.();
         last = await runPlan(readStep(l).actions, side, st);
       }
       return last;

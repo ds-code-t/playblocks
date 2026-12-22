@@ -72,7 +72,8 @@ interface Held {
   /** The frame the pin is held in. */
   frame: Frame;
   ref: string;
-  id: Identity;
+  /** Its keys; those of one held for later are taken once another frame is asked for it. */
+  id?: Identity;
   /**
    * A step acted on it, and the pin took its keys again where it was then (`retake`): the pin says
    * which element of the frame it is, when a frame is next asked for it.
@@ -80,10 +81,16 @@ interface Held {
   acted?: boolean;
   /** The pin taking its keys again now. */
   taking?: Promise<void>;
+  /** Its pin is not set yet, but when something asks for the element itself (`ready`): where it was found. */
+  later?: NodeNow;
 }
+
+const keysOf = (h: Held): Identity => (h.id ??= identityNow(h.later!));
 
 /** Each pin's node, by the pin's id. */
 const HELD = new Map<string, Held>();
+/** Those held for later, for as long as something has their locator. */
+const LATER = new WeakMap<Locator, Held>();
 let pinSeq = 0;
 
 /**
@@ -104,7 +111,7 @@ const PIN_RE = /\{"pin":"(p\d+)"\}/;
 /** The held node behind a locator made here, or undefined for any other. */
 function heldOf(l: Locator): Held | undefined {
   const m = PIN_RE.exec(String(l));
-  return m ? HELD.get(m[1]) : undefined;
+  return LATER.get(l) ?? (m ? HELD.get(m[1]) : undefined);
 }
 
 /** The page a held locator's element is on. */
@@ -140,11 +147,45 @@ const pressed = new WeakMap<Locator, Locator>();
 export const pressedAt = (l: Locator): Locator => pressed.get(l) ?? l;
 
 /**
+ * The same for one of many a check only reads: held by its identity in the frame alone, and pinned when
+ * a phrase asks for the element itself (`ready`). One in a frame of the page, one the
+ * page draws itself and text on a canvas are held at once.
+ */
+export function holdLater(page: Page, snap: Snapshot, driver: BrowserDriver, n: SNode): Promise<Locator> {
+  if (!/^n\d+$/.test(n.ref) || n.press || n.el.hasAttribute('data-pb-canvas'))
+    return hold(page, snap, driver, n);
+  const id = `p${++pinSeq}`;
+  const frame = page.mainFrame();
+  const loc = frame.locator(pinSelector(frame, id));
+  LATER.set(loc, { page, frame, ref: n.ref, later: { snap, node: n, driver } });
+  found.set(loc, () => shownBy(snap, n));
+  return Promise.resolve(loc);
+}
+
+/** Where one held for later was found: a check reads each of a set in the frame it found the set in. */
+export const foundNow = (l: Locator): NodeNow | undefined => heldOf(l)?.later;
+
+/** A held locator with its pin set, so that Playwright finds its element. */
+export async function ready(l: Locator): Promise<Locator> {
+  const h = LATER.get(l);
+  if (!h) return l;
+  const at = await nodeOf(l, h);
+  const id = PIN_RE.exec(String(l))![1];
+  if (at) await own('hold', () => pin(at.driver, at.node.ref, id));
+  keep(id, { ...h, id: keysOf(h), later: undefined });
+  LATER.delete(l);
+  return l;
+}
+
+/**
  * Set a pin on a node's element, in its own frame: the locator on it gives the same element for as long
  * as its page has it, drawn anew too, by the identity check in the page's isolated world.
  */
-async function pin(driver: BrowserDriver, ref: string): Promise<{ id: string; frame: Frame; loc: Locator }> {
-  const id = `p${++pinSeq}`;
+async function pin(
+  driver: BrowserDriver,
+  ref: string,
+  id = `p${++pinSeq}`,
+): Promise<{ id: string; frame: Frame; loc: Locator }> {
   const { frame, count } = await driver.ask(ref, pinEngine(), pinSetter(id));
   if (!count)
     throw new PbError('E_STALE_REF', `${ref} is gone`, {
@@ -162,15 +203,17 @@ async function holdNode(page: Page, snap: Snapshot, driver: BrowserDriver, n: SN
   const standIn = await standInFor(page, driver, n);
   if (standIn) return standIn;
   const { id, frame, loc } = await pin(driver, n.ref);
-  HELD.set(id, {
-    page,
-    frame,
-    ref: n.ref,
-    id: identityOf(snap, n.ref, { ...trusted(), live: driver.liveOf?.()?.(n.ref) }),
-  });
-  // Held pins are kept for a run's worth of steps, not for ever.
-  if (HELD.size > 5000) HELD.delete(HELD.keys().next().value!);
+  keep(id, { page, frame, ref: n.ref, id: identityNow({ snap, driver, node: n }) });
   return loc;
+}
+
+const identityNow = ({ snap, driver, node }: NodeNow): Identity =>
+  identityOf(snap, node.ref, { ...trusted(), live: driver.liveOf?.()?.(node.ref) });
+
+/** Held pins are kept for a run's worth of steps, not for ever. */
+function keep(id: string, h: Held): void {
+  HELD.set(id, h);
+  if (HELD.size > 5000) HELD.delete(HELD.keys().next().value!);
 }
 
 /** The selector that gives a pin's element in its frame. */
@@ -225,9 +268,11 @@ async function nodeOf(l: Locator, h: Held): Promise<NodeNow | undefined> {
 /** The node by the identity check over the frame now. */
 async function replayed(h: Held): Promise<NodeNow | undefined> {
   const { snap, driver } = await pageFrame(h.page);
+  // The very frame it was found in.
+  if (h.later?.snap === snap) return h.later;
   try {
     const live = driver.liveOf?.();
-    const { ref } = own('find', () => replay(snap, h.id, { ...trusted(), liveOf: live }));
+    const { ref } = own('find', () => replay(snap, keysOf(h), { ...trusted(), liveOf: live }));
     // Found again: what it is held by follows it.
     h.ref = ref;
     return { snap, node: snap.node(ref), driver };
@@ -247,7 +292,7 @@ async function follow(l: Locator, h: Held): Promise<NodeNow | undefined> {
     () => undefined,
   );
   const { snap, driver } = await pageFrame(h.page);
-  if (!ofThisDocument(snap, h.id)) {
+  if (!ofThisDocument(snap, keysOf(h))) {
     h.acted = false;
     return replayed(h);
   }
@@ -255,7 +300,7 @@ async function follow(l: Locator, h: Held): Promise<NodeNow | undefined> {
   const node = ref === undefined ? undefined : snap.byRef.get(ref);
   if (!node) return undefined;
   h.ref = node.ref;
-  h.id = own('find', () => reanchor(snap, h.id, node.ref, driver.liveOf?.()?.(node.ref)));
+  h.id = own('find', () => reanchor(snap, keysOf(h), node.ref, driver.liveOf?.()?.(node.ref)));
   h.acted = false;
   return { snap, node, driver };
 }

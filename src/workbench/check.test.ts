@@ -206,6 +206,8 @@ test('check names a definition that is wrong, one in no profile, and what stands
     'profiles/Shop/wrong.ts': "export default define('shortcut', 'Wave', { keys: 'Control+W' });\n",
     'profiles/default/words/beside.ts':
       "export default define('shortcut', 'Paste', 'off');\n\nconsole.log('never read');\n",
+    // A type a run refuses, though no spec names it.
+    'profiles/default/types.selectors.yaml': 'categories:\n  Order Card:\n    css: .card\n    nonsense: 3\n',
   };
   for (const [file, text] of Object.entries(files)) {
     mkdirSync(dirname(join(cwd, file)), { recursive: true });
@@ -219,4 +221,5 @@ test('check names a definition that is wrong, one in no profile, and what stands
   assert.ok(said.some((s) => s.startsWith(`profiles/Loose/types.selectors.yaml:0 ${none}`)));
   assert.ok(said.some((s) => /^profiles\/Shop\/wrong\.ts:0 .*keys/.test(s)));
   assert.ok(said.some((s) => /^profiles\/default\/words\/beside\.ts:3 .*console\.log/.test(s)));
+  assert.equal(said.filter((s) => /order card" has "nonsense"/.test(s)).length, 1, said.join('\n'));
 });

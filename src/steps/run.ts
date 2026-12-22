@@ -88,7 +88,18 @@ import {
 import { causeLine, possibleCauses } from './causes.ts';
 import { newFile } from './newfile.ts';
 import { registerEngine } from './pagequery.ts';
-import { heldAt, hold, holdSame, isHeld, nodeNow, pageFinder, pageOfHeld, retake } from './pagefind.ts';
+import {
+  heldAt,
+  hold,
+  holdLater,
+  holdSame,
+  isHeld,
+  nodeNow,
+  pageFinder,
+  pageOfHeld,
+  ready,
+  retake,
+} from './pagefind.ts';
 import { ensureProfile, loadProfileBlocks, profileDefinitions, warnIfDistrusted } from './profiles.ts';
 import {
   currentSettings,
@@ -922,7 +933,15 @@ const holdAll = (ctx: RunCtx, host: DriverHost, nodes: SNode[]): Promise<Locator
 async function findNow(t: Target, ctx: RunCtx, mode: StepMode = ctx.mode): Promise<Locator[]> {
   if ('it' in t) return itNow(ctx);
   const { find, host, t: own } = await finderFor(ctx, t, mode);
-  return holdAll(ctx, host, await find.now(finding(own), own, mode));
+  const [first, ...rest] = await find.now(finding(own), own, mode);
+  if (!first) return [];
+  // The first is `it` after; of the others most are only read.
+  const snap = host.last!;
+  const driver = host.driver as BrowserDriver;
+  return Promise.all([
+    holdOn(ctx, host, first).then((h) => h.loc),
+    ...rest.map((n) => holdLater(ctx.page, snap, driver, n)),
+  ]);
 }
 
 /**
@@ -3388,7 +3407,8 @@ async function onPage(a: StepAction, ctx: RunCtx): Promise<unknown> {
         await applyContexts(a.contexts, ctx);
         return;
       }
-      if (inTab(a)) return goToTab(ctx, await tabOf({ word: a.word, value: (a.target as Description).text }, ctx));
+      if (inTab(a))
+        return goToTab(ctx, await tabOf({ word: a.word, value: (a.target as Description).text }, ctx));
       await applyContexts({ by: 'and', items: [a] }, ctx);
       return;
     }
@@ -3491,7 +3511,13 @@ function surfaceOf(ctx: RunCtx): Surface<Locator> {
       if (locs[0] && !('it' in thing)) ctx.prev = locs[0];
       return locs;
     },
-    them: ([first, ...rest]) => setThem(ctx, first, rest.length ? async () => rest : undefined),
+    async them([first, ...rest]) {
+      setThem(
+        ctx,
+        first && (await ready(first)),
+        rest.length ? () => Promise.all(rest.map(ready)) : undefined,
+      );
+    },
     async inside(l, q) {
       const at = await nodeNow(l);
       if (!at) return undefined;
@@ -3548,13 +3574,13 @@ function kitOf(ctx: RunCtx): DoKit {
 /** Run step lines one after another, `it` put back before each; what the last one gave. */
 async function linesOn(
   lines: string[],
-  it: (() => void) | undefined,
+  it: (() => unknown) | undefined,
   run: (actions: StepAction[]) => Promise<unknown>,
 ): Promise<unknown> {
   let last: unknown;
   for (const line of lines) {
     await meaningsReady(line);
-    it?.();
+    await it?.();
     last = await run(readStep(line).actions);
   }
   return last;
