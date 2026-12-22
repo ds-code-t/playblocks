@@ -69,12 +69,17 @@ function deepMerge(a: unknown, b: unknown): unknown {
  * and each text where the `whole` of it was one (else the mask finds the secret in a text by itself).
  * True, false and the names of keys are not: masked, they would star those words all over a log.
  */
-function maskParts(x: unknown, whole: boolean): void {
-  if (x instanceof RegExp) maskParts(x.source, whole);
-  else if (typeof x === 'string' ? whole : typeof x === 'number' && (whole || holdsSecret(String(x)))) {
-    const owner = getTestScope();
-    addSecret(x, owner ? { owner } : {});
-  } else if (x && typeof x === 'object') for (const y of Object.values(x)) maskParts(y, whole);
+function maskParts(read: unknown, whole: boolean): void {
+  const parts: unknown[] = [];
+  const walk = (x: unknown): void => {
+    if (x instanceof RegExp) walk(x.source);
+    else if (typeof x === 'string' ? whole : typeof x === 'number' && (whole || holdsSecret(String(x))))
+      parts.push(x);
+    else if (x && typeof x === 'object') Object.values(x).forEach(walk);
+  };
+  walk(read);
+  const owner = getTestScope();
+  addSecret(parts, owner ? { owner } : {});
 }
 const holdsSecret = (text: string): boolean => maskText(text) !== text;
 

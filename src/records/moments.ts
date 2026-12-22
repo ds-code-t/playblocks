@@ -15,6 +15,9 @@ import type { Hit } from './signals.ts';
  */
 export const TIMELINE_PICTURE = /^(after|appeared|failed): /;
 
+/** A file of the runner's own picture of a page as a test ended (`use: { screenshot }`). */
+export const RUNNERS_PICTURE = /(?:^|[\\/])test-(?:failed|finished)-\d+\.png$/;
+
 /**
  * The page and the picture kept where a test failed: taken once its body has ended, so they are of the
  * step that stopped it, where no other ran after that one.

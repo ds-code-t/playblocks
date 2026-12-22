@@ -1,5 +1,5 @@
 // Agent operations over live sessions. Each is defined once and tagged; surfaces filter.
-import { hasPicture, locateOn, revealOn, toldPage } from '../steps/index.ts';
+import { giveText, hasPicture, locateOn, revealOn, toldPage, wentTo } from '../steps/index.ts';
 import { sessionHost } from './drivestep.ts';
 import {
   type Doings,
@@ -11,7 +11,7 @@ import {
 } from './sessionglance.ts';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, join, relative, resolve } from 'node:path';
-import { humanGesture } from '../driver/index.ts';
+import { type Gesture, humanGesture } from '../driver/index.ts';
 import { ACT_NAMES, type ActFields, type ActName, gestureOf, TICKS } from './gestures.ts';
 import { diagnose } from '../watch/index.ts';
 import { crop, decodePng, drawMarks, encodePng, MARK_TINTS } from '../select/index.ts';
@@ -704,7 +704,7 @@ async function actOn(
       );
     if (!probe || TICKS.has(i.action)) throw new PbError('E_INPUT', `${i.action} needs an element`);
     m.gate?.(s, 'agent');
-    await m.input(s, () => s.driver.act('page', probe), ctx.signal);
+    await give(m, s, 'page', probe, undefined, ctx.signal);
     return told({ target: 'page', action: i.action, ...(fields.at ? { at: fields.at } : {}) });
   }
   m.gate?.(s, 'agent');
@@ -734,6 +734,22 @@ async function actOnElement(
   }
   await giveGesture(m, s, r, i.action, fields, { older: r.snap === before, signal: ctx.signal });
   return { ref: r.node.ref, action: i.action, ...(r.did ? { revealed: r.did } : {}), url: s.page?.url() };
+}
+
+/** Give a gesture to an element, or to what has the focus: a text as a step gives it, so a password's is a secret. */
+async function give(
+  m: SessionManager,
+  s: Session,
+  ref: string,
+  gesture: Gesture,
+  to: SNode | undefined,
+  signal?: AbortSignal,
+): Promise<void> {
+  const act = (g: Gesture) => m.input(s, () => s.driver.act(ref, g), signal);
+  wentTo(s.page ?? s, to);
+  if (!('text' in gesture)) return act(gesture);
+  const where = s.page ? { page: s.page } : { app: { key: s, read: () => m.snap(s) } };
+  await giveText(gesture.text, { ...where, to }, (untold) => act({ ...gesture, untold }));
 }
 
 /** Whether a box is ticked, as its snapshot says; nothing for one ticked in part. What is no box is refused. */
@@ -771,7 +787,7 @@ export async function giveGesture(
     const gesture = gestureOf(name, fields, is);
     if (!gesture) return;
     const at = () => ('pointer' in gesture && to.node.press) || to.node.ref;
-    const act = () => m.input(s, () => s.driver.act(at(), gesture), o.signal);
+    const act = () => give(m, s, at(), gesture, to.node, o.signal);
     try {
       await act();
     } catch (e) {

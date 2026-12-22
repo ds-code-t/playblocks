@@ -15,8 +15,6 @@ import {
   otherSizes,
   sizesLine,
 } from '../driver-browser/index.ts';
-import { isSecretFieldBy, SECRET_FIELD_DEFAULTS, type SecretFieldDef } from '../driver/index.ts';
-import { profileDefinitions } from './profiles.ts';
 import {
   drawFrame,
   type Evidence,
@@ -30,8 +28,8 @@ import {
   type SnapshotFile,
   styleFingerprint,
 } from '../snapshot/index.ts';
-import { mayRun, type Reach } from '../registry/index.ts';
-import { onCutSecrets, recordEvent } from '../records/index.ts';
+import type { Reach } from '../registry/index.ts';
+import { onCutSecrets, onHeldSecrets, onSecretValues, recordEvent } from '../records/index.ts';
 import { getTestScope } from '../data/index.ts';
 import { currentSettings, reachOf, timelineOf } from '../settings/index.ts';
 import { keptAxTree } from './axtree.ts';
@@ -85,8 +83,9 @@ async function keepFailureFrame(
   snap?: Snapshot,
 ): Promise<{ id: string; frame: SnapshotFile; assets: Map<string, Buffer> }> {
   const t0 = performance.now();
-  const { drawing, assets } = await frameDrawing(page, at.drawn, at.sheets);
-  const frame = keptFrame(at.file, drawing);
+  const drawn = await frameDrawing(page, at.drawn, at.sheets);
+  const { assets } = drawn;
+  const frame = keptFrame(at.file, drawn);
   const words = () => pageWords(snap ?? new Snapshot(at.file));
   const id = await keepFrame(ti, { frame, words, assets, ms: Math.round(performance.now() - t0) }, { name });
   return { id, frame, assets };
@@ -254,61 +253,13 @@ export async function keepSoftCopy(
 }
 
 /**
- * The definitions of secret-looking fields a failure's files hide: none unless hideSecrets is on.
- * PlayBlocks' own, then those the profiles in force define (their secret fields).
+ * What the page's secret fields hold as a test fails, wherever they came from. The record's own copy of
+ * the runner's page of the failure leaves it out, whatever a setting says; with hideSecrets on it is a
+ * secret from here on, so Playwright's own error-context.md says none of it either.
  */
-function secretFieldsOf(ti?: TestInfo): SecretFieldDef[] | false {
-  try {
-    const hide = currentSettings(ti ? getTestScope(ti) : undefined).hideSecrets;
-    if (!hide) return false;
-    const own = profileDefinitions('secret field');
-    return [
-      ...SECRET_FIELD_DEFAULTS.filter((d) => !own.some((h) => h.key === d.usual && !h.parts)),
-      ...own.flatMap((h) => (h.parts ? [h.parts as SecretFieldDef] : [])),
-    ];
-  } catch {
-    return false;
-  }
-}
-
-/**
- * The values in secret-looking fields of every frame, reported as secrets when a test fails, so
- * every file written about the failure masks them, Playwright's own error-context.md included.
- * Only with the setting hideSecrets on (off by default); which
- * fields count is defined in the profiles in force. Values explicitly marked secret are
- * masked anyway. Read-only; never throws.
- */
-export async function maskFieldSecrets(page: Page | undefined, ti?: TestInfo): Promise<number> {
-  if (!page || page.isClosed?.() || typeof page.frames !== 'function') return 0;
-  const { onHeldSecrets, onSecretValue } = await import('../records/index.ts');
-  // What a password, card or one-time-code field holds is never recorded, whatever the setting says:
-  // the record's own copy of the runner's page of the failure leaves it out.
-  onHeldSecrets(told((await heldSecrets(page)) ?? []));
-  const defs = secretFieldsOf(ti);
-  if (!defs) return 0;
-  // The fields are read in the page's own world: the level page after a hard failure. Refused, the
-  // run log says the values could not be read, so they are not hidden.
-  try {
-    mayRun(
-      "reading the page's secret-looking fields",
-      'page',
-      reachOf('hardFailure', ti && getTestScope(ti)),
-    );
-  } catch (e) {
-    recordEvent({ type: 'log', level: 'warn', msg: `hideSecrets: ${(e as Error).message}` });
-    return 0;
-  }
-  // One expression with the rule's text and the definitions in it (in-page code cannot import).
-  const expr = `(() => { const by = (${isSecretFieldBy.toString()}); const d = ${JSON.stringify(defs)};
-    return Array.from(document.querySelectorAll('input, textarea')).filter((i) => by(i, d))
-      .map((i) => i.value).filter((v) => v.length >= 3); })()`;
-  let n = 0;
-  for (const f of page.frames()) {
-    const values = await f.evaluate<string[]>(expr).catch(() => [] as string[]);
-    for (const v of values) {
-      onSecretValue(v);
-      n++;
-    }
-  }
-  return n;
+export async function maskFieldSecrets(page: Page | undefined, ti?: TestInfo): Promise<void> {
+  if (!page || page.isClosed?.() || typeof page.frames !== 'function') return;
+  const held = told((await heldSecrets(page)) ?? []);
+  onHeldSecrets(held);
+  if (currentSettings(ti ? getTestScope(ti) : undefined).hideSecrets) onSecretValues(held);
 }

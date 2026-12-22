@@ -331,6 +331,51 @@ test('what a field holds, what a page makes of a secret there, and what a step s
   );
 });
 
+test('a plain value typed into a password field by a step or by an agent itself is told by nothing after', async (t) => {
+  const page = `<!doctype html><title>Sign in</title><label>Password <input type="password" oninput="said.textContent = 'for ' + this.value; console.log('now ' + this.value)"></label><label>Note <input></label><p id="said">-</p>`;
+  const server = createServer((_, res) => res.writeHead(200, { 'content-type': 'text/html' }).end(page));
+  await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
+  t.after(() => server.close());
+  const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}/`;
+  const ways: Record<string, (value: string) => [op: string, input: Record<string, unknown>][]> = {
+    'by a line': (v) => [['step', { sentence: `enter "${v}" into the "Password" Textbox` }]],
+    'by act': (v) => [['act', { action: 'type', target: 'the "Password" Textbox', text: v }]],
+    'where the focus is': (v) => [
+      ['act', { action: 'click', target: 'the "Password" Textbox' }],
+      ['act', { action: 'type', target: 'page', text: v }],
+    ],
+  };
+  for (const [name, calls] of Object.entries(ways)) {
+    const cwd = tempDir(t, 'pb-plain-');
+    writeFileSync(join(cwd, 'package.json'), '{}');
+    const sessions = new SessionManager(cwd);
+    t.after(() => sessions.stopAll());
+    const registry = new Registry().add(...ops);
+    const ask = async (op: string, input: Record<string, unknown> = {}) => {
+      const env = await invoke(registry, op, input, { cwd, services: { sessions, registry } });
+      assert.ok(env.ok, `${name}, ${op}: ${JSON.stringify(env.err)}`);
+      return JSON.stringify(env);
+    };
+    await ask('session.start', { url });
+    const value = `kestrel-${name.replaceAll(' ', '-')}-moon`;
+    // The line, or the call, is the agent's own; what the page makes of it is not told back.
+    for (const [op, input] of calls(value)) await ask(op, input);
+    const told = [
+      await ask('snap'),
+      await ask('step', { sentence: 'ensure the "Password" Textbox is filled' }),
+    ];
+    assert.equal(await sessions.get().page!.locator('input').first().inputValue(), value, name);
+    for (const reply of told) assert.ok(!reply.includes('kestrel'), around(reply, 'kestrel'));
+    assert.match(told[0], /for \*{6}/, name);
+    assert.deepEqual(
+      filesLeft(cwd).filter(([, text]) => text.includes(value)),
+      [],
+      name,
+    );
+    await sessions.stopAll();
+  }
+});
+
 const around = (text: string, what: string): string => {
   const at = text.indexOf(what);
   return text.slice(Math.max(0, at - 160), at + 60);

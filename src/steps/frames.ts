@@ -19,6 +19,7 @@ import { own } from '../own/index.ts';
 import { PbError } from '../registry/index.ts';
 import { currentSettings } from '../settings/index.ts';
 import {
+  assetName,
   assetsOf,
   type Drawing,
   type FrameBase,
@@ -36,7 +37,7 @@ import {
   type SnapshotFile,
   withWords,
 } from '../snapshot/index.ts';
-import { fieldsHold, maskDeep, maskStamp, maskText } from '../template/index.ts';
+import { fieldsHold, MASK, maskDeep, maskStamp, maskText } from '../template/index.ts';
 import type { FeedStamp } from '../watch/index.ts';
 import { handOn, pageRead, pageStamp, readBefore, snapshotOf, type StepRead } from './capture.ts';
 import { log, type LogOptions } from './outcome.ts';
@@ -82,15 +83,43 @@ export function maskedFile(file: SnapshotFile): SnapshotFile {
   };
 }
 
-/** The frame a page is kept as, with what a drawing of it needs: known secrets masked, in an address of a picture too. */
-export const keptFrame = (file: SnapshotFile, drawing?: Drawing): SnapshotFile =>
-  frameOf(
-    maskedFile(file),
-    drawing && {
-      ...drawing,
-      assets: Object.fromEntries(Object.entries(drawing.assets).map(([at, name]) => [maskText(at), name])),
-    },
-  );
+/**
+ * The frame a page is kept as, with what a drawing of it needs: known secrets masked, in an address of
+ * a picture too, and in a style sheet or a drawn picture that writes one, which is an asset of its own then.
+ */
+export function keptFrame(
+  file: SnapshotFile,
+  drawn?: { drawing: Drawing; assets: Map<string, Buffer> },
+): SnapshotFile {
+  if (!drawn) return frameOf(maskedFile(file));
+  const { drawing, assets } = drawn;
+  const told = (name: string): string => {
+    const type = name.endsWith('.css') ? 'text/css' : name.endsWith('.svg') ? 'image/svg+xml' : undefined;
+    const text = type && assets.get(name)?.toString('utf8');
+    if (!text) return name;
+    const masked = type === 'text/css' ? maskedSheet(text) : maskText(text);
+    if (masked === text) return name;
+    const bytes = Buffer.from(masked, 'utf8');
+    const as = assetName(bytes, type);
+    assets.set(as, bytes);
+    return as;
+  };
+  return frameOf(maskedFile(file), {
+    ...drawing,
+    sheets: drawing.sheets.map(told),
+    assets: Object.fromEntries(
+      Object.entries(drawing.assets).map(([at, name]) => [maskText(at), told(name)]),
+    ),
+  });
+}
+
+/** The mark as a style sheet writes it anywhere: in a string, a value, and a class of the page that holds a secret. */
+const SHEET_MARK = MASK.replaceAll('*', '\\*');
+const maskedSheet = (text: string): string =>
+  text
+    .split(MASK)
+    .map((part) => maskText(part).replaceAll(MASK, SHEET_MARK))
+    .join(MASK);
 
 /** What each page read is told as, and by which masks. */
 const told = new WeakMap<Snapshot, { stamp: number; page: Snapshot }>();
@@ -122,13 +151,13 @@ export function toldPage(read: Snapshot): Snapshot {
 async function readFrame(page: Page, given?: StepRead): Promise<Held> {
   const read = given ?? (await pageRead(page)).read;
   const t0 = performance.now();
-  const { drawing, assets } = await own('keep', () => frameDrawing(page, read.drawn, read.sheets));
+  const drawn = await own('keep', () => frameDrawing(page, read.drawn, read.sheets));
   let frame: SnapshotFile | undefined;
   return {
     // Values saved under secret keys (and secret sources) never reach a kept page.
-    frame: () => (frame ??= keptFrame(read.file(), drawing)),
+    frame: () => (frame ??= keptFrame(read.file(), drawn)),
     words: () => pageWords(snapshotOf(read)),
-    assets,
+    assets: drawn.assets,
     ms: read.ms + Math.round(performance.now() - t0),
     elements: read.elements,
   };

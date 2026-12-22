@@ -323,7 +323,15 @@ test("where a text shows: a hit for each box, by document, in the reply's own pi
       { doc: 1, box: { x: 30, y: 16, w: 160, h: 34 } }, // in the frame, in the frame's own window
     ],
   );
-  assert.deepEqual([...found.frames], [[1, 4]], 'the second document sits in the frame element 4');
-  assert.deepEqual(found.hosts, [9], 'a frame with no document here belongs to another process');
+  assert.deepEqual(
+    [...found.frames],
+    [[1, { backend: 4, doc: 0, zoom: 1 }]],
+    'the second document sits in the frame element 4',
+  );
+  assert.deepEqual(
+    found.hosts,
+    [{ backend: 9, doc: 0, zoom: 1 }],
+    'a frame with no document here belongs to another process',
+  );
   assert.deepEqual(textShowing(reply as never, { holds: () => false }).hits, []);
 });

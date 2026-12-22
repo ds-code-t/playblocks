@@ -54,6 +54,12 @@ test('a named profile defines a service of its own; one that is none is refused,
     ['service', 'two words', { fields: {} }, /not a service key/],
     ['secret field', 'pin', { colour: 'red' }, /"colour" is no part of a secret field/],
     ['secret field', 'pin', { about: 'A PIN.' }, /it says no field/],
+    [
+      'secret field',
+      'pin',
+      { attribute: { 'data-kind': '(pin' } },
+      /attribute "data-kind" is no regular expression/,
+    ],
     ['secret field', 'password', { words: ['pass'] }, /PlayBlocks' own/],
   ] as const) {
     defineIn(dir, kind, key, parts, 'Bad');

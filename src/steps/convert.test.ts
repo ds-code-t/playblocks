@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { convert } from '../lexicon/index.ts';
-import { addSecret, forUse, MASK, maskText, maskValue, resolve } from '../template/index.ts';
+import { addSecret, forUse, MASK, maskText, maskValue, onSecret, resolve } from '../template/index.ts';
 import './convert.ts';
 
 const r = (t: string, values: Record<string, unknown> = {}) => resolve(t, { values });
@@ -59,4 +59,23 @@ test('what a secret is read as is a secret: a number, a time, the texts and numb
   assert.equal(forUse(convert(sealed, 'lowercase')), 'wombat-7');
   assert.equal(convert(convert('7305918.5', 'mask'), 'number'), 7305918.5);
   assert.deepEqual(maskValue([7305918.5]), [MASK]);
+});
+
+test('a masked reply of a thousand rows is told of at once, and its numbers are read once', () => {
+  const told: number[] = [];
+  onSecret((values) => {
+    told.push(values.length);
+  });
+  const reply = JSON.stringify(
+    Array.from({ length: 1000 }, (_, i) => ({ id: 710_000 + i, name: `Numbat ${i}`, sum: 2000.25 + i })),
+  );
+  const rows = convert(resolve('{{$mask(x)}}', { values: { x: reply } }), 'json') as unknown[];
+  assert.equal(rows.length, 1000);
+  // The reply itself, then every value of its rows together: not one by one.
+  assert.ok(told.length <= 3, `told ${told.length} times`);
+  assert.ok(told.reduce((a, b) => a + b, 0) >= 3000, String(told));
+  assert.equal(maskText('Numbat 999 owes 2999.25'), `${MASK} owes ${MASK}`);
+  const start = performance.now();
+  for (let i = 0; i < 2000; i++) assert.deepEqual(maskValue([710_500, i]), [MASK, i]);
+  assert.ok(performance.now() - start < 1000, `${Math.round(performance.now() - start)} ms`);
 });

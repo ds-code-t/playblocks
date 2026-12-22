@@ -66,7 +66,8 @@ test('levels and reveal on desktop markup: collapsed items, scrolled lists, disa
   assert.ok(s.node(queryOne(s, 'the "Apply" Button').ref).states.includes('disabled'));
   assert.equal(query(s, 'the enabled "Apply" Button').length, 0);
   assert.ok(s.node(queryOne(s, 'the unchecked "Dark mode" Checkbox').ref));
-  assert.ok(!c.html.includes('secret'));
+  const password = s.node(queryOne(s, 'the "Password" Textbox').ref);
+  assert.deepEqual([password.secret, password.value], [true, '']);
   assert.match(outline(s), /option "Device 15" ~scroll n\d+ dy=300/);
 });
 

@@ -200,7 +200,7 @@ onSkip((e) => {
 });
 
 // Secrets resolved in this worker are reported as hashes so the reporter can mask them.
-onSecret((value) => onSecretValue(value));
+onSecret((values) => onSecretValues(values));
 
 /** A value and each of its words of 3 or more characters, as it is and as JSON and YAML write it. */
 const wordsOf = (value: string): string[] => [
@@ -214,9 +214,9 @@ const toldOf = (values: string[], words = values): ToldValues => ({
   sums: values.map(sumOf),
 });
 
-/** Report a value as a secret: the whole value and each of its words. */
-export function onSecretValue(value: string): void {
-  reportSecrets(toldOf([value], wordsOf(value)));
+/** Report values as secrets: each whole, and each of its words. */
+export function onSecretValues(values: string[]): void {
+  if (values.length) reportSecrets(toldOf(values, values.flatMap(wordsOf)));
 }
 
 /**

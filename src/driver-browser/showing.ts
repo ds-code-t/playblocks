@@ -2,29 +2,89 @@
 // made of. One DevTools read for each process of the page (a frame of another site has its own),
 // and a frame's own place asked only when something shows inside it. No script runs in the tab.
 import type { CDPSession, Page } from '@playwright/test';
-import { captureBoxes, type Sought, textShowing } from './domsnap.ts';
+import { captureBoxes, type FrameElement, type Sought, textShowing } from './domsnap.ts';
 import { ownerOf } from './refs.ts';
 import { outside, screenScale } from './session.ts';
 import type { PictureBox } from './shot.ts';
 
-interface Point {
+/**
+ * Where a document stands in the window: the place of its corner, and how far one CSS pixel of its own
+ * goes in the window, across and down (a frame that a style makes smaller or turns).
+ */
+interface Place {
   x: number;
   y: number;
+  across: [x: number, y: number];
+  down: [x: number, y: number];
+}
+const WINDOW: Place = { x: 0, y: 0, across: [1, 0], down: [0, 1] };
+
+/** A document's box in the window: the upright box round it where the document is turned. */
+function placed({ x, y, across, down }: Place, b: PictureBox): PictureBox {
+  const corner = (dx: number, dy: number) => [
+    x + dx * across[0] + dy * down[0],
+    y + dx * across[1] + dy * down[1],
+  ];
+  const corners = [0, 1].flatMap((i) => [0, 1].map((k) => corner(b.x + i * b.width, b.y + k * b.height)));
+  const [xs, ys] = [corners.map((c) => c[0]), corners.map((c) => c[1])];
+  const [x0, y0] = [Math.min(...xs), Math.min(...ys)];
+  return { x: x0, y: y0, width: Math.max(...xs) - x0, height: Math.max(...ys) - y0 };
 }
 
-/** Where a frame element's document starts, inside its border, in CSS pixels of its session's window. */
-async function innerOf(cdp: CDPSession, backendNodeId: number): Promise<Point> {
+/** A document read, or a part of one: how far it is zoomed as a whole, and where it stands (a box: somewhere in it). */
+interface Stands {
+  zoom: number;
+  at: Place | PictureBox;
+}
+
+/**
+ * Where a frame element's document stands, inside its border, in the window the session's document
+ * stands in (`at`); the box round the whole frame where a style tilts it out of the page's plane, so
+ * that no one step across is the next one's. DevTools gives an element's corners as its document would
+ * have them were it not zoomed as a whole (`outer`), and its size as if nothing zoomed it (`zoom`);
+ * what the frame's own document holds is drawn zoomed already.
+ */
+async function innerOf(
+  cdp: CDPSession,
+  backendNodeId: number,
+  at: Place,
+  outer: number,
+  zoom: number,
+): Promise<Place | PictureBox> {
   const { model } = (await cdp.send('DOM.getBoxModel', { backendNodeId })) as {
-    model: { content: number[] };
+    model: { content: number[]; border: number[]; width: number; height: number };
   };
-  return { x: model.content[0], y: model.content[1] };
+  const [ax, ay, bx, by, cx, cy, dx, dy] = model.border.map((n) => n * outer);
+  const inWindow = (x: number, y: number) => placed(at, { x, y, width: 0, height: 0 });
+  if (Math.abs(ax + cx - bx - dx) > 1 || Math.abs(ay + cy - by - dy) > 1) {
+    const all = [inWindow(ax, ay), inWindow(bx, by), inWindow(cx, cy), inWindow(dx, dy)];
+    const [x, y] = [Math.min(...all.map((p) => p.x)), Math.min(...all.map((p) => p.y))];
+    return {
+      x,
+      y,
+      width: Math.max(...all.map((p) => p.x)) - x,
+      height: Math.max(...all.map((p) => p.y)) - y,
+    };
+  }
+  const turned = (x: number, y: number): [number, number] => [
+    x * at.across[0] + y * at.down[0],
+    x * at.across[1] + y * at.down[1],
+  ];
+  const [w, h] = [(model.width || 1) * zoom, (model.height || 1) * zoom];
+  const corner = inWindow(model.content[0] * outer, model.content[1] * outer);
+  return {
+    x: corner.x,
+    y: corner.y,
+    across: turned((bx - ax) / w, (by - ay) / w),
+    down: turned((dx - ax) / h, (dy - ay) / h),
+  };
 }
 
 /** A text's box with its shadows, which a style may cast far from it (`text-shadow` as the browser gives it). */
-function withShadows(b: PictureBox, style: string): PictureBox {
+function withShadows(b: PictureBox, style: string, zoom: number): PictureBox {
   let [x0, y0, x1, y1] = [b.x, b.y, b.x + b.width, b.y + b.height];
   for (const m of style.matchAll(/(-?[\d.]+)px (-?[\d.]+)px ([\d.]+)px/g)) {
-    const [dx, dy, blur] = [Number(m[1]), Number(m[2]), Number(m[3])];
+    const [dx, dy, blur] = [m[1], m[2], m[3]].map((n) => Number(n) * zoom);
     x0 = Math.min(x0, b.x + dx - blur);
     y0 = Math.min(y0, b.y + dy - blur);
     x1 = Math.max(x1, b.x + b.width + dx + blur);
@@ -41,47 +101,61 @@ function withShadows(b: PictureBox, style: string): PictureBox {
 export async function boxesShowing(page: Page, sought: Sought): Promise<PictureBox[]> {
   const cdp = await outside(page);
   if (!cdp) return [];
-  const px = await screenScale(cdp);
   const boxes: PictureBox[] = [];
-  /** Frames of another process, each with the session that sees its element and that session's place. */
-  const hosts: { cdp: CDPSession; backend: number; at: Point }[] = [];
-  const read = async (session: CDPSession, at: Point) => {
+  /** Where each session's own document stands. */
+  const roots = new Map<CDPSession, Stands>();
+  /** Frames of another process, each with the session that sees its element and where that stands. */
+  const hosts: { cdp: CDPSession; element: FrameElement; in: Stands }[] = [];
+  const read = async (session: CDPSession, root: Stands) => {
+    roots.set(session, root);
     const found = textShowing(await captureBoxes(session), sought);
-    const origins = new Map<number, Point | undefined>([[0, at]]);
+    if (!found.hits.length && !found.hosts.length) return;
+    // Each session's own, where a frame counts what zooms it: under an emulated screen a frame of another
+    // site has another than the page.
+    const px = (await screenScale(session)) / root.zoom;
+    const known = new Map<number, Promise<Stands | undefined>>([[0, Promise.resolve(root)]]);
+    /** Where a document of the reply stands; undefined for a frame that went away meanwhile, which shows nothing to cover. */
+    const stands = (doc: number): Promise<Stands | undefined> => {
+      let got = known.get(doc);
+      if (!got) known.set(doc, (got = framed(found.frames.get(doc))));
+      return got;
+    };
+    const framed = async (element: FrameElement | undefined): Promise<Stands | undefined> => {
+      const outer = element && (await stands(element.doc));
+      return outer && inside(session, element, outer, root).catch(() => undefined);
+    };
     for (const hit of found.hits) {
-      if (!origins.has(hit.doc)) {
-        const frame = found.frames.get(hit.doc);
-        const inner = frame === undefined ? undefined : await innerOf(session, frame).catch(() => undefined);
-        origins.set(hit.doc, inner && { x: at.x + inner.x, y: at.y + inner.y });
-      }
-      const o = origins.get(hit.doc);
-      // A frame that went away meanwhile shows nothing to cover.
-      if (o)
-        boxes.push(
-          withShadows(
-            {
-              x: o.x + hit.box.x / px,
-              y: o.y + hit.box.y / px,
-              width: hit.box.w / px,
-              height: hit.box.h / px,
-            },
-            hit.shadow,
-          ),
-        );
+      const on = await stands(hit.doc);
+      if (!on) continue;
+      const { x, y, w, h } = hit.box;
+      const box = { x: x / px, y: y / px, width: w / px, height: h / px };
+      boxes.push('width' in on.at ? on.at : placed(on.at, withShadows(box, hit.shadow, on.zoom * hit.zoom)));
     }
-    for (const backend of found.hosts) hosts.push({ cdp: session, backend, at });
+    for (const element of found.hosts) {
+      const outer = await stands(element.doc);
+      if (outer) hosts.push({ cdp: session, element, in: outer });
+    }
   };
-  await read(cdp, { x: 0, y: 0 });
+  /** Where a frame's document stands. The session gives every element's corners in its own window, whichever document holds it. */
+  const inside = async (
+    session: CDPSession,
+    element: FrameElement,
+    outer: Stands,
+    root: Stands,
+  ): Promise<Stands> => {
+    const zoom = outer.zoom * element.zoom;
+    if ('width' in outer.at || 'width' in root.at) return { zoom, at: outer.at };
+    return { zoom, at: await innerOf(session, element.backend, root.at, outer.zoom, zoom) };
+  };
+  await read(cdp, { zoom: 1, at: WINDOW });
   for (const frame of hosts.length ? page.frames() : []) {
     if (frame === page.mainFrame() || frame.isDetached()) continue;
     const fcdp = await outside(frame);
     if (!fcdp) continue; // Same process: already in a reply.
     try {
       const owner = await ownerOf(frame);
-      const host = hosts.find((h) => h.cdp === owner.cdp && h.backend === owner.backend);
-      if (!host) continue;
-      const inner = await innerOf(host.cdp, host.backend);
-      await read(fcdp, { x: host.at.x + inner.x, y: host.at.y + inner.y });
+      const host = hosts.find((h) => h.cdp === owner.cdp && h.element.backend === owner.backend);
+      if (host) await read(fcdp, await inside(host.cdp, host.element, host.in, roots.get(host.cdp)!));
     } catch {
       // A frame that navigated or closed meanwhile shows nothing to cover.
     }

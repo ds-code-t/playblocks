@@ -25,6 +25,7 @@ import {
   parentMap,
   onFlowStart,
   data,
+  defines,
   finishedStep,
   finishStep,
   softError,
@@ -2262,7 +2263,8 @@ function fusedDefinition(a: StepAction): unknown {
         'this may be because the name was read outside a step (a thing is found by the step that uses it)',
     });
   };
-  fusedFinds.set(fn, { name: d.name, action: { ...a, define: undefined } });
+  // Found as a place is found: nothing is done to it.
+  fusedFinds.set(fn, { name: d.name, action: { ...a, word: word('in'), define: undefined } });
   return fn;
 }
 
@@ -2393,7 +2395,10 @@ async function workOutFused(names: string[], ctx: RunCtx): Promise<void> {
       if (!f || fusedWorking.has(n)) break;
       fusedWorking.add(n);
       try {
-        await runInScope(s, () => runActions([{ ...f.action, nameAs: { name: n } }], ctx));
+        // Looked for where the line starts, whatever place the phrase that names it is in.
+        const from: RunCtx = { ...ctx, root: undefined, prev: undefined, appAt: undefined, at: {} };
+        useInside(from);
+        await runInScope(s, () => runActions([{ ...f.action, nameAs: { name: n } }], from));
         recordEvent({ type: 'definition', name: n, worked: true });
       } finally {
         fusedWorking.delete(n);
@@ -3303,6 +3308,8 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
     ctx.appAt = undefined;
     return;
   }
+  // A given line with its step on the same line: the name is the step's from here on.
+  if (a.define) return defines({ [a.define.name]: fusedDefinition(a) }, data.scope);
   // `under the hood, …`: one phrase steps out of human mode and may use
   // the unrestricted query (an aria-label, a test id); it runs, and the log notes it.
   if (a.word === 'opener.hood') {

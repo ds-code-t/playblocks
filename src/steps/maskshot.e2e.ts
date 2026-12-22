@@ -209,3 +209,80 @@ for (const [how, { body, most }] of Object.entries(MOVING))
       'the page does show it',
     );
   });
+
+test('no picture shows a masked value that a list draws by its label, or that wraps where nobody sees why', async (t) => {
+  const page = await browser.newPage({ viewport: { width: 800, height: 500 } });
+  t.after(() => page.close());
+  const owner = {};
+  addSecret('Moving-W9x', { owner });
+  t.after(() => dropMasks(owner));
+  const drawn: Record<string, string> = {
+    'the chosen option of a dropdown': '<select class="red"><option label="Moving-W9x">one</option></select>',
+    "a list's options": '<select size="3"><option>-</option><option label="Moving-W9x">one</option></select>',
+    "a group's name":
+      '<select size="4" multiple><optgroup label="Moving-W9x"><option>one</option></optgroup></select>',
+    'a soft hyphen': '<p>Mov&shy;ing-W9x</p>',
+    'broken at a soft hyphen': '<p style="width: 60px">Mov&shy;ing-W9x</p>',
+    'a space of no width': '<p style="width: 60px">Mov&#8203;<b>ing</b>-W&#8203;9x</p>',
+  };
+  for (const [what, html] of Object.entries(drawn)) {
+    await page.setContent(
+      `<body style="margin:0"><style>* { color: #000; font: bold 24px sans-serif; background: #fff } p, .red, [label] { color: #f00; margin: 20px }</style>${html}<i>plain</i></body>`,
+    );
+    assert.ok(red(await shot(page, { measured: true })) > 0, `${what}: the page does show it`);
+    const png = await shot(page);
+    assert.equal(red(png), 0, what);
+    assert.ok(dark(png) < 0.15, `${what}: ${dark(png).toFixed(2)}`);
+  }
+});
+
+/** Frames whose element a style makes smaller, turns, tilts or zooms, or that stand in something that is. */
+const TURNED: Record<string, { style?: string; round?: string; most: number }> = {
+  'as it is': { most: 0.1 },
+  'made smaller': { style: 'transform: scale(.6)', most: 0.1 },
+  'made larger from its corner': { style: 'transform: scale(1.4); transform-origin: 0 0', most: 0.15 },
+  turned: { style: 'transform: rotate(30deg)', most: 0.3 },
+  'turned upside down, with a border and room inside': {
+    style: 'transform: rotate(180deg); border: 9px solid #ccc; padding: 11px 5px 0 17px',
+    most: 0.1,
+  },
+  'tilted out of the page': { style: 'transform: perspective(300px) rotateY(50deg)', most: 0.5 },
+  zoomed: { style: 'zoom: .5', most: 0.1 },
+  'in something made smaller and turned': { round: 'transform: scale(.7) rotate(-15deg)', most: 0.2 },
+  'by the scale property': { style: 'scale: .5; rotate: 10deg', most: 0.15 },
+};
+const TELLS = `<style>body { margin: 0 } p { color: #f00; font: bold 24px sans-serif; margin: 40px 0 0 120px } </style><p>Moving-W9x</p>`;
+
+for (const [site, address, deviceScaleFactor] of [
+  ['of the same site', 'https://shop.test/frame', 1],
+  ['of another site', 'https://pay.test/frame', 2],
+] as const)
+  test(`no picture shows a masked value in a frame ${site} that a style makes smaller or turns`, async (t) => {
+    const page = await browser.newPage({ viewport: { width: 800, height: 500 }, deviceScaleFactor });
+    t.after(() => page.close());
+    const owner = {};
+    addSecret('Moving-W9x', { owner });
+    t.after(() => dropMasks(owner));
+    let body = '';
+    await page.route(/\.test\//, (r) => {
+      const { pathname } = new URL(r.request().url());
+      const html =
+        pathname === '/frame'
+          ? TELLS
+          : pathname === '/nest'
+            ? `<body style="margin:0"><iframe src="${address}" style="transform: scale(.8); border: 0; width: 380px; height: 160px"></iframe>`
+            : body;
+      return r.fulfill({ contentType: 'text/html', body: `<!doctype html>${html}` });
+    });
+    for (const [how, { style = '', round = '', most }] of Object.entries(TURNED))
+      for (const at of [address, 'https://shop.test/nest']) {
+        body = `<body style="margin:60px"><div style="${round}"><iframe src="${at}" style="width: 400px; height: 180px; ${style}"></iframe></div>`;
+        await page.goto('https://shop.test/');
+        await page.frames().at(-1)!.locator('p').waitFor();
+        const name = `${how}${at === address ? '' : ', in a frame made smaller itself'}`;
+        const png = await shot(page);
+        assert.ok(red(await shot(page, { measured: true })) > 0, `${name}: the page does show it`);
+        assert.equal(red(png), 0, `${name}: no red`);
+        assert.ok(dark(png) <= most, `${name}: ${dark(png).toFixed(2)}`);
+      }
+  });

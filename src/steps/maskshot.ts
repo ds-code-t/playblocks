@@ -8,10 +8,13 @@
 // failure, a kept page's pictures of its frames, a screen block's. What Chrome sends by itself as the
 // page changes (the failure recording) is painted here (`keptSmall`), or taken anew. A desktop app's
 // window is painted by its accessibility tree (`keptWindow`).
-import type { Page } from '@playwright/test';
+import { readFileSync, statSync, writeFileSync } from 'node:fs';
+import { basename } from 'node:path';
+import type { Page, TestInfo } from '@playwright/test';
 import {
   boxesShowing,
   coverOver,
+  outside,
   paintedOver,
   type PictureBox,
   samePlaces,
@@ -20,7 +23,9 @@ import {
   type Sought,
   type Unshown,
   useMaskedWords,
+  windowOf,
 } from '../driver-browser/index.ts';
+import { recordEvent, RUNNERS_PICTURE } from '../records/index.ts';
 import { decodePng } from '../select/index.ts';
 import { currentSettings } from '../settings/index.ts';
 import { type Snapshot, useKeptWords } from '../snapshot/index.ts';
@@ -151,4 +156,69 @@ export async function keptSmall(page: Page, p: SmallPicture): Promise<Buffer> {
   const boxes = coverOver([c.before, now]);
   c.before = { ...now, passed: false };
   return boxes.length ? paintedOver(p.image, boxes, p.scale) : p.png;
+}
+
+/** How long before its file the runner's picture may have been taken (ms). */
+const PICTURED = 500;
+
+/** What is painted over in a page's picture where nothing tells what showed in it. */
+const ALL: PictureBox = { x: -1e6, y: -1e6, width: 2e6, height: 2e6 };
+
+/** Whether a page's document is younger than a moment: what it showed then is not known. */
+async function openedSince(page: Page, since: number): Promise<boolean> {
+  const cdp = await outside(page);
+  if (!cdp) return true;
+  await cdp.send('Performance.enable');
+  const { metrics } = await cdp.send('Performance.getMetrics');
+  const at = (name: string) => metrics.find((m) => m.name === name)?.value ?? 0;
+  return (at('Timestamp') - at('NavigationStart')) * 1000 < Date.now() - since;
+}
+
+/** Paint over in a picture the runner took of a page what shows there; undefined where it is another page's. */
+async function paintedAs(png: Buffer, page: Page, since: number): Promise<Buffer | undefined> {
+  const image = decodePng(png);
+  const w = await windowOf(page);
+  /** Its pixels for one CSS pixel, where it has the shape of this. */
+  const scaleTo = (width: number, height: number) => {
+    const px = image.width / width;
+    return Math.abs(image.height - height * px) <= 2 * px ? px : undefined;
+  };
+  const whole = scaleTo(w.width, w.height) === undefined;
+  const px = scaleTo(w.width, w.height) ?? scaleTo(w.pageWidth, w.pageHeight);
+  if (px === undefined) return undefined;
+  const { cover } = maskCover(page, true);
+  const asked = [await cover(), await cover()];
+  if ((await openedSince(page, since)) || (await cameOrWent(page, since)))
+    asked.push({ boxes: [], passed: true });
+  const [dx, dy] = whole ? [w.scroll.x, w.scroll.y] : [0, 0];
+  const boxes = coverOver(asked).map((b) => ({ ...b, x: b.x + dx, y: b.y + dy }));
+  return boxes.length ? paintedOver(image, boxes, 1 / px) : png;
+}
+
+/**
+ * The pictures Playwright took of a test's pages as it ended (`use: { screenshot }`), painted over where
+ * a masked value shows, before any report is told of them. Which page each is of is not said, so each
+ * loses what shows on any page of its shape. The reporter is told which were looked at, and whether one
+ * that comes later may show such a value: that of a browser the test closed itself, when nothing tells
+ * any more what showed in it.
+ */
+export async function coverRunnersPictures(info: TestInfo, pages: Page[]): Promise<void> {
+  const taken = info.attachments.flatMap(({ name, path }) =>
+    name === 'screenshot' && path && RUNNERS_PICTURE.test(path) ? [path] : [],
+  );
+  const hides = mayShowMasked();
+  for (const path of hides ? taken : []) {
+    const since = statSync(path).mtimeMs - PICTURED;
+    const was = readFileSync(path);
+    let png: Buffer = was;
+    let known = false;
+    for (const page of pages) {
+      const painted = await paintedAs(png, page, since).catch(() => undefined);
+      if (painted) [png, known] = [painted, true];
+    }
+    if (!known) png = paintedOver(decodePng(was), [ALL], 1);
+    if (png !== was) writeFileSync(path, png);
+  }
+  if (hides || taken.length)
+    recordEvent({ type: 'covered', pictures: taken.map((path) => basename(path)), hides });
 }

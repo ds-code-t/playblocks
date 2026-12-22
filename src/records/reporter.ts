@@ -40,7 +40,8 @@ import { writeEvidence } from './evidence.ts';
 import { type History, openHistory } from './logindex.ts';
 import { maskedJson, maskedRecord } from './masked.ts';
 import { hashSecret, RUN_KEY, ToldSecrets } from './told.ts';
-import { TIMELINE_PICTURE } from './moments.ts';
+import { encodePng } from '../select/index.ts';
+import { RUNNERS_PICTURE, TIMELINE_PICTURE } from './moments.ts';
 import { storePicture } from './shots.ts';
 import { storeAsset, storeFrame } from '../snapshot/index.ts';
 import { RESULTS_DIR } from './model.ts';
@@ -57,6 +58,9 @@ export interface ReporterOptions {
    */
   library?: boolean;
 }
+
+/** One grey dot, in the place of a picture that may show a masked value. */
+const GREY = encodePng({ width: 1, height: 1, data: new Uint8Array([128, 128, 128, 255]) });
 
 const ANSI = /\u001b\[[0-9;]*m/g;
 const ENV_ERROR =
@@ -295,6 +299,19 @@ export default class PlayBlocksReporter implements Reporter {
   /** A file's own name without the secrets in it: the name it is kept under, and the record tells. */
   #nameOf(file: string): string {
     return this.#mask(file).replaceAll(MASK, '-');
+  }
+
+  /**
+   * Whether the runner's own picture of a page may show a masked value and nothing painted it over: the
+   * test's worker looked at those taken as the test ended, and not at one of a browser the test closed
+   * itself, nor at any where it was cut off. A plain test, which notes no network as it begins, is
+   * not PlayBlocks' to cover.
+   */
+  #uncovered(path: string, events: StampedEvent[]): boolean {
+    if (!RUNNERS_PICTURE.test(path)) return false;
+    const covered = events.find((e) => e.type === 'covered');
+    if (!covered) return this.#secrets.size > 0 && events.some((e) => e.type === 'network');
+    return covered.hides && !covered.pictures.includes(basename(path));
   }
 
   /** The runner's view of a page without what its secret fields held: a field's line loses its whole value. */
@@ -654,6 +671,7 @@ export default class PlayBlocksReporter implements Reporter {
         attachments.push({ name: a.name, file: a.name, type: a.contentType });
         continue;
       }
+      if (a.path && existsSync(a.path) && this.#uncovered(a.path, events)) writeFileSync(a.path, GREY);
       if (a.path && existsSync(a.path)) {
         const name = `${attachments.length}-${this.#nameOf(basename(a.path))}`;
         mkdirSync(join(dir, 'attachments'), { recursive: true });

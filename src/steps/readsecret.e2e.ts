@@ -137,9 +137,10 @@ for (const way of ['mask', 'kept secret'])
   for (const [secret, line, told] of REFUSED)
     for (const re of [told, new RegExp(secret.replace(/[$/]/g, '\\$&'))])
       assert.deepEqual(
-        [...files, ['the terminal', said]].flatMap(([p, text]) => {
-          // A moment's 13 digits may hold any four.
-          const m = re.exec(p.endsWith('.db') ? '' : text.replace(/\b\d{13}\b/g, ''));
+        [...files, ['the terminal', said]].flatMap(([p, all]) => {
+          // A moment, a step's number and a hash may hold any four digits.
+          const text = p.endsWith('.db') ? '' : all.replace(/\b(?:\d{9,}|[0-9a-f]{20,})\b/g, '');
+          const m = re.exec(text);
           return m ? [`${p}: ${text.slice(Math.max(0, m.index - 60), m.index + 30)}`] : [];
         }),
         [],

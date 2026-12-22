@@ -135,6 +135,7 @@ test('a consumer can only ask the feed, and say what it types', () => {
     'newRoots',
     'onRow',
     'perf',
+    'secretFocus',
     'stamp',
     'tells',
     'whileTyping',

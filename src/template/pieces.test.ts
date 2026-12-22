@@ -14,6 +14,8 @@ test('a masked value shown in pieces loses each of them, and nothing else goes',
     '****** ******',
     '******',
   ]);
+  // What nobody sees between its letters: the part that shows it goes, with what stands in it.
+  assert.deepEqual(maskPieces(['a Sekr\u00adet-W', '9\u200bx b\u00adc']), ['a ******', '****** b\u00adc']);
   assert.deepEqual(maskPieces([]), []);
   assert.deepEqual(cutWords(['for Sek', 'ret', '-W9x!', 'ret Sekret-W9x']), ['Sek', 'ret', '-W9x!']);
   assert.deepEqual(cutWords(['a ret', 'is Sekret-W9x']), [], 'a value that stands whole is masked as one');

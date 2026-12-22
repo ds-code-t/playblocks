@@ -145,6 +145,8 @@ export interface SNode {
   name: string;
   text: string;
   value?: string;
+  /** It holds a secret (a password's field, a card number's): what goes into it is one. */
+  secret?: true;
   states: string[];
   level: Level;
   /** What a person does to see it, in the order they do it. */
@@ -239,6 +241,8 @@ export const ATTR = {
   path: 'data-pb-path',
   hash: 'data-pb-hash',
   value: 'data-pb-value',
+  /** A field that holds a secret, a password's or a card number's, whether anything stands in it or not. */
+  secret: 'data-pb-secret',
   /** What a field's placeholder or a button's value reads as, where a style draws other letters (capitals). */
   words: 'data-pb-words',
   checked: 'data-pb-checked',

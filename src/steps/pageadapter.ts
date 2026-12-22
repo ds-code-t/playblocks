@@ -15,10 +15,10 @@ import { isStandIn } from './canvasfind.ts';
 import { usesEnabled } from './finder.ts';
 import { maskedFile } from './frames.ts';
 import type { StepAction, Target } from './grammar.ts';
+import { giveText, wentTo } from './given.ts';
 import { foundNow, hold, nodeNow, pressedAt, ready } from './pagefind.ts';
 import { lookOf, seenOf, shownList, takesTyping } from './seen.ts';
-import type { Look, Seen, Surface } from './surface.ts';
-import { feedOf } from '../watch/index.ts';
+import type { Seen, Surface } from './surface.ts';
 import { stepInput } from './watching.ts';
 
 /**
@@ -93,6 +93,7 @@ export function pageSurface(page: Page, side: PageSide): Surface<Locator> {
     if (to) await ready(to);
     if (to && side.once && usesEnabled(g) && !(await to.first().isEnabled({ timeout })))
       throw new PbError('E_STATE', 'it is disabled now');
+    if (to) wentTo(page, foundNow(to)?.node);
     const at = to && 'pointer' in g ? pressedAt(to) : to;
     if ('pointer' in g && g.pointer === 'move' && g.by) {
       const from = (await mousePoint(page)) ?? { x: 0, y: 0 };
@@ -114,10 +115,11 @@ export function pageSurface(page: Page, side: PageSide): Surface<Locator> {
       return found?.driver.outsideNode(found.node.ref);
     };
     if ('text' in g) {
-      const secret = await feedOf(page).whileTyping(g.text, async (untold) => {
-        await giveGesture(page, at, { ...g, untold }, timeout, node);
-        return untold;
-      });
+      const secret = await giveText(
+        g.text,
+        { page, to: to && g.text ? (await nodeNow(to))?.node : undefined },
+        (untold) => giveGesture(page, at, { ...g, untold }, timeout, node),
+      );
       // Nothing else sees what a field in a closed shadow root makes of a secret.
       if (secret && closedInside(page)) maskedFile((await pageFrame(page)).snap.file);
     } else await giveGesture(page, at, g, timeout, node);
@@ -183,7 +185,11 @@ export function pageSurface(page: Page, side: PageSide): Surface<Locator> {
     // The step's input: the rows and requests it causes are the step's on the test's watch.
     input: (at, g) => stepInput(() => giveInput(at, g)),
     drag: (from, to, path) => stepInput(() => giveDrag(from, to, path)),
-    look: (l) => lookAt(l),
+    async look(l) {
+      const at = await nodeNow(l);
+      wentTo(page, at?.node);
+      return at ? lookOf(at.node, at.snap) : { role: '', states: [] };
+    },
     async list(l) {
       const at = await nodeNow(l);
       return at && shownList(at.snap, at.node, (o) => hold(page, at.snap, at.driver, o));
@@ -283,10 +289,4 @@ async function moveTurning(page: Page, l: Locator, path: MousePath, timeout?: nu
     });
   mouseAt.set(page, l);
   return true;
-}
-
-/** An element's role, states and value, read from the frame. */
-async function lookAt(l: Locator): Promise<Look> {
-  const at = await nodeNow(l);
-  return at ? lookOf(at.node, at.snap) : { role: '', states: [] };
 }

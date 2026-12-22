@@ -90,6 +90,38 @@ test('a value a tag cuts in two is masked, and the tag stays', () => {
   assert.ok(performance.now() - t0 < 1000, `${performance.now() - t0} ms`);
 });
 
+test('a value whose letters are parted by what nobody sees is masked, however a file writes that', () => {
+  const m = { value: 'Sekret-W9x', anyCase: false };
+  for (const [way, unseen] of Object.entries({
+    'a soft hyphen': '\u00ad',
+    'as markup names it': '&shy;',
+    'by its number': '&#173;',
+    'by its number in hex': '&#xAD;',
+    'in JSON': '\\u00ad',
+    'in an address': '%C2%AD',
+    'a space of no width': '\u200b',
+    'its name': '&ZeroWidthSpace;',
+    'joiners of no width': '\u200c\u200d\u2060\ufeff',
+  })) {
+    const text = `Sekr${unseen}et-${unseen}${unseen}W9x`;
+    assert.equal(maskWhole(`a ${text} b${unseen}c`, m), `a ****** b${unseen}c`, way);
+    assert.equal(maskWhole(`<p>Se${unseen}k<b>r</b>et-W9x</p>`, m), '<p>******<b></b></p>', way);
+    assert.equal(maskBegun(`for S${unseen}ekr!`, { ...m, least: 3 }), 'for ******!', way);
+  }
+  // Drawn text holds them as they are.
+  assert.ok(holdsValue('Sekr\u00adet-W9x', m) && !holdsValue('Sekr\u00adit-W9x', m));
+  // A value that holds one itself is the same value without it.
+  const own = { value: 'Sekr\u00adet-W9x', anyCase: false };
+  for (const text of ['Sekret-W9x', 'Sekr\u00adet-W9x', 'Se\u200bkret-W9x'])
+    assert.equal(maskWhole(`a ${text} b`, own), 'a ****** b');
+  // A page of some megabytes that holds them costs little.
+  const page = '<li>Some long\u00adish words of a row</li>\n'.repeat(40_000);
+  const values = Array.from({ length: 20 }, (_, i) => ({ value: `Secret-${i}-value`, anyCase: false }));
+  const t0 = performance.now();
+  assert.equal(maskAll(page, values, []), page);
+  assert.ok(performance.now() - t0 < 1000, `${performance.now() - t0} ms`);
+});
+
 test('a whole reply is masked however long it is, and hundreds of values cost a line little', () => {
   const reply = JSON.stringify(Array.from({ length: 900 }, (_, i) => ({ id: i, name: `Ada "${i}" & Bo` })));
   const m = { value: reply, anyCase: false };

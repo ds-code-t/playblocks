@@ -1,7 +1,8 @@
-// The one rule for which form fields hold secrets: passwords, card numbers and
-// security codes, one-time codes, PINs. The capture never shows their values, the watch stream
-// writes [redacted], the recorder writes {{secret:value}}. In-page code cannot import, so the
-// overlay carries this same function's text; src/driver/secret.test.ts checks it matches exactly.
+// The one rule for which form fields hold secrets: passwords, card numbers and security codes, one-time
+// codes, PINs, and what a project's profiles add. The capture never shows their values, the watch stream
+// writes [redacted], the recorder writes {{secret:value}}, and what a step types into one is a secret
+// before its first letter is sent. A script in the page cannot import: it is handed the rule's own text
+// and the definitions in force.
 interface FieldLike {
   nodeType?: number;
   id?: string;
@@ -12,55 +13,11 @@ interface FieldLike {
   getRootNode?(): unknown;
 }
 
-export const isSecretField = (el: FieldLike | null | undefined): boolean => {
-  if (!el || el.nodeType !== 1) return false;
-  const attr = (n: string) => (el.getAttribute(n) || '').toLowerCase();
-  if (attr('type') === 'password') return true;
-  // Card number, security code and expiry; not the card's type or the holder's name.
-  const ac = attr('autocomplete');
-  if (/\b(cc-(number|csc|exp[a-z-]*)|one-time-code|current-password|new-password)\b/.test(ac)) return true;
-  // Whole words of everything that names the field: its name, id,
-  // aria-label, placeholder and title, the text of its <label>s and of what aria-labelledby points at.
-  // Split at non-letters, camelCase and letter-digit joins: otpCode, user_pin, password2 match,
-  // secretary does not.
-  const texts = ['name', 'aria-label', 'placeholder', 'title'].map((n) => el.getAttribute(n) || '');
-  for (const l of Array.from(el.labels || [])) texts.push((l as any).textContent || '');
-  for (const id of (el.getAttribute('aria-labelledby') || '').split(/\s+/))
-    if (id)
-      texts.push(
-        (el.getRootNode?.() as any)?.getElementById?.(id)?.textContent ??
-          el.ownerDocument?.getElementById(id)?.textContent ??
-          '',
-      );
-  const split = (s: string) =>
-    s
-      .replace(/([a-z])([A-Z])/g, '$1 $2')
-      .replace(/([A-Z])([A-Z][a-z])/g, '$1 $2')
-      .replace(/([a-zA-Z])(?=\d)|(\d)(?=[a-zA-Z])/g, '$1$2 ');
-  // Each source on its own: a word never runs into the next source's first word, so a
-  // name "otp" and a placeholder "Type the code" do not read as "otp type".
-  const wordsOf = (t: string) =>
-    ` ${split(t)
-      .toLowerCase()
-      .split(/[^a-z0-9]+/)
-      .filter(Boolean)
-      .join(' ')} `;
-  const list =
-    'password|passwd|pwd|passcode|passphrase|otp|totp|hotp|mfa|2 fa|two fa|two factor|authenticator|pin|' +
-    'cvv|cvc|csc|ssn|social security|security code|verification code|sms code|auth code|one time|' +
-    'card number|card no|cc num|cc number|card expiry|security answer|api key|apikey|auth key|' +
-    'api token|auth token|access token|refresh token|bearer|secret|credentials?';
-  // A word that only names something about the secret is not one: secret santa, the security
-  // question, an API key's name, a password hint.
-  const re = new RegExp(` (${list})(?! (?:name|label|hint|question|santa|type) ) `);
-  return [...texts, el.id || ''].some((t) => re.test(wordsOf(t)));
-};
-
 /**
- * A definition of which fields count as secret-looking, as blocks like
- * element types: a reference to one of PlayBlocks' built-in definitions ("do the usual"), or a
- * project's own by input type, autocomplete tokens, words in what names the field, or attributes
- * (each a regular expression on the attribute's value).
+ * A definition of which fields hold a secret, as blocks like element types: a reference to one of
+ * PlayBlocks' built-in definitions ("do the usual"), or a project's own by input type, autocomplete
+ * tokens, words in what names the field, or attributes (each a regular expression on the attribute's
+ * value).
  */
 export interface SecretFieldDef {
   usual?: 'password' | 'card' | 'one-time code' | 'named secret';
@@ -74,7 +31,7 @@ export interface SecretFieldDef {
   attribute?: Record<string, string>;
 }
 
-/** PlayBlocks' built-in definitions, referenced by default (together they are isSecretField's rule). */
+/** PlayBlocks' built-in definitions, in force unless a profile switches one off. */
 export const SECRET_FIELD_DEFAULTS: SecretFieldDef[] = [
   {
     usual: 'password',
@@ -98,27 +55,52 @@ export const SECRET_FIELD_DEFAULTS: SecretFieldDef[] = [
   },
 ];
 
+const own: SecretFieldDef[] = [];
+/** Names of built-in definitions the profiles switch off. */
+const off = new Set<string>();
+
+/** Put the profiles' secret fields in force by name, replacing the set before; one with no parts is switched off. */
+export function setProfileSecretFields(
+  defs: Iterable<[name: string, parts: SecretFieldDef | undefined]>,
+): void {
+  own.length = 0;
+  off.clear();
+  for (const [name, parts] of defs)
+    if (parts) own.push(parts);
+    else off.add(name);
+}
+
+/** The definitions in force: PlayBlocks' own but for those switched off, and those the profiles add. */
+export const secretFields = (): SecretFieldDef[] => [
+  ...SECRET_FIELD_DEFAULTS.filter((d) => !off.has(d.usual!)),
+  ...own,
+];
+
 /**
- * Whether a field is secret-looking by these definitions. Self-contained (no outer names), so
- * in-page code can carry its text.
+ * Whether a field holds a secret by these definitions. Self-contained (no outer names), so a script in
+ * the page can carry its text.
  */
-export const isSecretFieldBy = (el: FieldLike | null | undefined, defs: SecretFieldDef[]): boolean => {
+export const isSecretField = (el: FieldLike | null | undefined, defs: SecretFieldDef[]): boolean => {
   if (!el || el.nodeType !== 1) return false;
   const attr = (n: string) => (el.getAttribute(n) || '').toLowerCase();
   const ac = attr('autocomplete');
+  // Everything that names the field: its name, id, aria-label, placeholder and title, the text of its
+  // <label>s and of what aria-labelledby points at.
   const texts = ['name', 'aria-label', 'placeholder', 'title'].map((n) => el.getAttribute(n) || '');
-  for (const l of Array.from(el.labels || []))
-    texts.push((l as { textContent: string | null }).textContent || '');
+  for (const l of Array.from(el.labels || [])) texts.push(l.textContent || '');
   for (const id of (el.getAttribute('aria-labelledby') || '').split(/\s+/))
     if (id)
       texts.push(
-        ((
+        (
           el.getRootNode?.() as { getElementById?: (i: string) => { textContent: string | null } | null }
         )?.getElementById?.(id)?.textContent ??
           el.ownerDocument?.getElementById(id)?.textContent ??
-          '') as string,
+          '',
       );
   texts.push(el.id || '');
+  // Whole words, split at non-letters, camelCase and letter-digit joins: otpCode, user_pin, password2
+  // match, secretary does not. Each source on its own: a word never runs into the next source's first
+  // word, so a name "otp" and a placeholder "Type the code" do not read as "otp type".
   const split = (s: string) =>
     s
       .replace(/([a-z])([A-Z])/g, '$1 $2')
@@ -130,6 +112,8 @@ export const isSecretFieldBy = (el: FieldLike | null | undefined, defs: SecretFi
       .split(/[^a-z0-9]+/)
       .filter(Boolean)
       .join(' ')} `;
+  // A word that only names something about the secret is not one: secret santa, the security
+  // question, an API key's name, a password hint.
   const hasWords = (list: string) => {
     const re = new RegExp(` (${list})(?! (?:name|label|hint|question|santa|type) ) `);
     return texts.some((t) => re.test(wordsOf(t)));
@@ -147,17 +131,15 @@ export const isSecretFieldBy = (el: FieldLike | null | undefined, defs: SecretFi
   return defs.some((d) => {
     if (d.usual === 'password')
       return attr('type') === 'password' || /\b(current-password|new-password)\b/.test(ac);
+    // The number, the security code and the expiry; not the card's type or the holder's name.
     if (d.usual === 'card') return /\bcc-(number|csc|exp[a-z-]*)\b/.test(ac);
     if (d.usual === 'one-time code') return /\bone-time-code\b/.test(ac);
     if (d.usual === 'named secret') return hasWords(SECRET_WORDS);
     if (d.type && attr('type') === d.type.toLowerCase()) return true;
     if (d.autocomplete?.some((t) => ac.split(/\s+/).includes(t.toLowerCase()))) return true;
     if (d.words?.length && hasWords(d.words.map(esc).join('|'))) return true;
-    if (
-      d.attribute &&
-      Object.entries(d.attribute).some(([k, v]) => new RegExp(v, 'i').test(el.getAttribute(k) || ''))
-    )
-      return true;
-    return false;
+    return Object.entries(d.attribute ?? {}).some(([k, v]) =>
+      new RegExp(v, 'i').test(el.getAttribute(k) || ''),
+    );
   });
 };

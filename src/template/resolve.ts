@@ -35,11 +35,11 @@ import {
   walk,
   useStoredSecrets,
 } from '../data/index.ts';
-import { isOf, plainOf, readValue } from '../lexicon/index.ts';
+import { isOf, localeNow, plainOf, readValue } from '../lexicon/index.ts';
 import { local as localPath } from '../paths/index.ts';
 import { PbError } from '../registry/index.ts';
 import { prepareReferences, rewriteOperators } from './exprpre.ts';
-import { holdsValue, MASK, maskAll } from './masking.ts';
+import { type Begun, holdsValue, MASK, maskAll, type Masked } from './masking.ts';
 import { KeyName } from './valuetypes.ts';
 
 import {
@@ -115,10 +115,10 @@ export function registerSecretProvider(fn: (name: string) => string | undefined)
   secretProviders.push(fn);
 }
 
-const secretListeners: ((value: string) => void)[] = [];
+const secretListeners: ((values: string[]) => void)[] = [];
 
-/** Be told about each new secret value (run records use this to mask across processes). */
-export function onSecret(fn: (value: string) => void): void {
+/** Be told about new secret values, those that came at once together (run records use this to mask across processes). */
+export function onSecret(fn: (values: string[]) => void): void {
   secretListeners.push(fn);
 }
 
@@ -170,25 +170,21 @@ interface MaskOptions {
 
 /** Put a value in the mask map (lists and maps are walked down: each single value goes in). */
 export function addSecret(value: unknown, o: MaskOptions = {}): void {
-  if (typeof value === 'number' || typeof value === 'boolean') {
-    addSecret(String(value), o);
-    return;
-  }
-  if (Array.isArray(value)) {
-    for (const v of value) addSecret(v, o);
-    return;
-  }
-  if (value && typeof value === 'object') {
-    for (const v of Object.values(value)) addSecret(v, o);
-    return;
-  }
-  if (typeof value !== 'string') return;
-  addText(value.trim(), o);
+  const added: string[] = [];
+  const walk = (v: unknown): void => {
+    if (v && typeof v === 'object') Object.values(v).forEach(walk);
+    else if (typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean') {
+      const text = String(v).trim();
+      if (addText(text, o) && text.length >= 3) added.push(text);
+    }
+  };
+  walk(value);
+  if (added.length) for (const fn of secretListeners) fn(added);
 }
 
-/** One value: white space at its ends (a line break `echo` writes after it) is no part of the secret. */
-function addText(value: string, o: MaskOptions): void {
-  if (!value) return;
+/** One value, new or not: white space at its ends (a line break `echo` writes after it) is no part of the secret. */
+function addText(value: string, o: MaskOptions): boolean {
+  if (!value) return false;
   if (value.length < 3 && !warnedShort && !maskShort()) {
     // Say so once instead of staying silent.
     warnedShort = true;
@@ -207,7 +203,7 @@ function addText(value: string, o: MaskOptions): void {
       maskTimes++;
     }
     if (o.screens !== false) had.screens = true;
-    return;
+    return false;
   }
   if (!o.fromTag) tagMasked.delete(value);
   else tagMasked.add(value);
@@ -219,7 +215,7 @@ function addText(value: string, o: MaskOptions): void {
     anyCase: !!o.anyCase,
     ...(o.owner ? { owner: o.owner } : {}),
   });
-  if (value.length >= 3) for (const fn of secretListeners) fn(value);
+  return true;
 }
 
 /**
@@ -364,20 +360,43 @@ useStoredSecrets(
   (value) => addSecret(value),
 );
 
-/** Every value masked in free text now, the longest first. */
-export function maskedValues(): { value: string; anyCase: boolean }[] {
+/** What is masked in free text, made once until that changes: every line that is told asks it, of hundreds of values. */
+interface MaskedNow {
+  at: number;
+  short: boolean;
+  /** Each value, the longest first. */
+  whole: readonly Masked[];
+  /** Those whose beginnings are masked too, each from so many of its letters on. */
+  begun: readonly Begun[];
+  /** The values alone. */
+  values: ReadonlySet<string>;
+}
+let made: MaskedNow | undefined;
+function maskedNow(): MaskedNow {
   const short = maskShort();
-  return [...masks.values()]
-    .filter((m) => short || m.value.length >= 3)
-    .sort((a, b) => b.value.length - a.value.length);
+  if (made?.at !== maskTimes || made.short !== short) {
+    const all = [...masks.values()];
+    const whole = all
+      .filter((m) => short || m.value.length >= 3)
+      .sort((a, b) => b.value.length - a.value.length);
+    made = {
+      at: maskTimes,
+      short,
+      whole,
+      begun: all.flatMap(({ value, anyCase, begun }) =>
+        begun ? [{ value, anyCase, least: begun.least }] : [],
+      ),
+      values: new Set(whole.map((m) => m.value)),
+    };
+  }
+  return made;
 }
 
+/** Every value masked in free text now, the longest first. */
+export const maskedValues = (): readonly Masked[] => maskedNow().whole;
+
 /** The values whose beginnings are masked too, each from so many of its letters on. */
-export function maskedBeginnings(): { value: string; anyCase: boolean; least: number }[] {
-  return [...masks.values()].flatMap(({ value, anyCase, begun }) =>
-    begun ? [{ value, anyCase, least: begun.least }] : [],
-  );
-}
+export const maskedBeginnings = (): readonly Begun[] => maskedNow().begun;
 
 /** Replace every masked value in text with ******, and nothing else: a tag in it stays as it is written. */
 export const maskKnown = (text: string): string => maskAll(text, maskedValues(), maskedBeginnings());
@@ -420,22 +439,37 @@ export function maskDeep<T>(value: T): T {
   return value;
 }
 
+/** The number each masked value is, if any, read once while what is masked and the locale stay. */
+let numbers: { of?: MaskedNow; mark?: string; read: Map<string, unknown>; all: Set<unknown> } = {
+  read: new Map(),
+  all: new Set(),
+};
+
 /**
  * The numbers a masked text is, however it is written (`7305918.50` is 7305918.5). Of more digits than
  * a number holds, the one nearest it: a reply that gives it as a number gives that one.
  */
-const secretNumbers = (): Set<unknown> =>
-  new Set(
-    maskedValues().flatMap((m) => {
-      const r = readValue(m.value, 'number');
-      return r.ok ? [r.plain] : /^\d+$/.test(m.value) ? [Number(m.value)] : [];
-    }),
-  );
+function secretNumbers(): Set<unknown> {
+  const of = maskedNow();
+  const mark = localeNow().decimalMark;
+  if (numbers.of === of && numbers.mark === mark) return numbers.all;
+  const had = numbers.mark === mark ? numbers.read : undefined;
+  const read = new Map<string, unknown>();
+  for (const { value } of of.whole) {
+    if (had?.has(value)) read.set(value, had.get(value));
+    else {
+      const r = readValue(value, 'number');
+      read.set(value, r.ok ? r.plain : /^\d+$/.test(value) ? Number(value) : undefined);
+    }
+  }
+  numbers = { of, mark, read, all: new Set([...read.values()].filter((n) => n !== undefined)) };
+  return numbers.all;
+}
 
 /** The same for a value a test holds, whose numbers may be secrets too (`{{$mask(48151623)}}`): each a whole one. */
 export function maskValue<T>(value: T): T {
   // A reply read from a secret holds hundreds: a text that is one as a whole is told by asking once.
-  const whole = new Set(maskedValues().map((m) => m.value));
+  const whole = maskedNow().values;
   const numbers = secretNumbers();
   const walk = (v: unknown): unknown => {
     if (typeof v === 'number') return numbers.has(v) ? MASK : v;

@@ -190,6 +190,7 @@
     "deps": [
       "registry",
       "agent",
+      "driver",
       "driver-browser",
       "snapshot",
       "steps",

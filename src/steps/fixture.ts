@@ -35,6 +35,8 @@ import { keepProfile } from './phrasecost.ts';
 import { recordDeltas, type StepMode, usePage } from './run.ts';
 import { allBrowsers, closeTestSessions, registerBrowser, registerTestSession } from './session.ts';
 import { closeTestApps } from './apps.ts';
+import { coverRunnersPictures } from './maskshot.ts';
+import { ensureProfile } from './profiles.ts';
 import { settleBackground } from './background.ts';
 import { softFail } from './outcome.ts';
 import { runAfterTest } from './pacing.ts';
@@ -134,6 +136,10 @@ async function keepFailure(info: TestInfo, own?: Page): Promise<void> {
   await finishRecording(info).catch(() => undefined);
 }
 
+/** The pages open now in the browsers of a test. */
+const openPages = (info: TestInfo): Page[] =>
+  allBrowsers(info).sessions.flatMap((s) => s.pages.filter((p) => !p.isClosed()));
+
 const ended = new WeakSet<TestInfo>();
 
 /**
@@ -142,12 +148,15 @@ const ended = new WeakSet<TestInfo>();
  * failure is told), then its cleanups run; asked again, what a fixture given up since has left. The first
  * failure, the test's own or one of these, is kept at once, before anything else touches its page.
  */
-async function endOfTest(info: TestInfo, own?: Page): Promise<void> {
+async function endOfTest(info: TestInfo, own?: Page, context = own?.context()): Promise<void> {
   const first = !ended.has(info);
   ended.add(info);
   if (first) {
     unwatchStep(getTestScope(info)!);
     triggerTestEnd(info);
+    // What Playwright pictured of the open pages as the test ended, while they are as it saw them.
+    const open = [...(context?.pages() ?? []), ...openPages(info)];
+    await coverRunnersPictures(info, [...new Set(open)]).catch(() => undefined);
   }
   let kept = !first;
   const keep = async () => {
@@ -170,8 +179,7 @@ async function endOfTest(info: TestInfo, own?: Page): Promise<void> {
   await finishRecording(info).catch(() => undefined);
   // Asked once more, so that what a page's script made of a typed secret at the very end is known to
   // be one before the test's rows are written and the runner's own files are masked.
-  const open = allBrowsers(info).sessions.flatMap((s) => s.pages);
-  for (const p of open.filter((x) => !x.isClosed())) await feedOf(p).stamp();
+  for (const p of openPages(info)) await feedOf(p).stamp();
 }
 
 let doctorLines: Promise<DoctorLine[]> | undefined;
@@ -314,11 +322,16 @@ export const test: TestType<
   // A test that takes a context and opens its pages itself: they close with the context.
   context: async ({ context }, use, info) => {
     await use(context);
-    await endOfTest(info);
+    await endOfTest(info, undefined, context);
   },
   page: async ({ page, browser }, use, info) => {
     usePage(page, info);
     watchLoads(page);
+    // The page is watched by the rules in force (which fields hold a secret); what is wrong with a
+    // profile is said by the first step.
+    try {
+      ensureProfile(currentSettings().profile);
+    } catch {}
     // Canvas text, where the settings in force switch it on, is noted as it is drawn, so from
     // before the first page loads; the change log is kept from here too (the change feed's
     // observer, in a world of its own), so it covers the first page from its first moment.

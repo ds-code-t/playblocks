@@ -315,7 +315,7 @@ export function uiaToMarkup(root: UiaNode, ids: RuntimeRefs = new RuntimeRefs())
       a.push(`data-pb-value="${escA(n.password ? '******' : value.slice(0, 500))}"`);
       if (!n.password && value.length > 500) a.push(`data-pb-value-length="${value.length}"`);
     }
-    if (n.password) a.push('data-pb-password="1"');
+    if (n.password) a.push('data-pb-secret="1"');
     if (n.cut && !a.some((x) => x.startsWith('data-pb-cut='))) a.push(`data-pb-cut="${escA(n.cut)}"`);
     if (n.scroll && (n.scroll.v >= 0 || n.scroll.h >= 0) && n.rect) {
       const [, , w, h] = n.rect;

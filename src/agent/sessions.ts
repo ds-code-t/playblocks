@@ -30,7 +30,7 @@ import {
   sessionStore,
   storeFrame,
 } from '../snapshot/index.ts';
-import { keptFrame, keptWindow, maskedFile, toldPage } from '../steps/index.ts';
+import { keptFrame, keptWindow, maskedFile, toldPage, windowHolds } from '../steps/index.ts';
 import { halfTyped, maskStamp, onBeginnings } from '../template/index.ts';
 import { Watch } from '../watch/index.ts';
 import { armDenseExceptions } from './livepage.ts';
@@ -477,6 +477,7 @@ export class SessionManager {
       file = await read().catch(gone);
     }
     const snap = new Snapshot(file);
+    windowHolds(s, snap);
     s.last = snap;
     s.snaps++;
     // The Workbench's in-page tools look refs up in the page: while one is open there, it gets them.

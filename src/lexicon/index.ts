@@ -88,6 +88,7 @@ export {
   spanUnit,
   unitFamily,
   useBlanks,
+  localeNow,
   useLocale,
   useProfilesInForce,
   valueMembers,

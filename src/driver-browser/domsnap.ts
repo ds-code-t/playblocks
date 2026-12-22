@@ -16,7 +16,13 @@
 // hover rules from the style sheets DevTools hands over, focus and the top layer from DevTools. The
 // reader in the page knows no paint order: its hit tests are asked of the page instead (`points`).
 import type { CDPSession } from '@playwright/test';
-import { DROPPED_ATTRIBUTE, isSecretField, styledLetters, WHOLE_ATTRIBUTE } from '../driver/index.ts';
+import {
+  DROPPED_ATTRIBUTE,
+  isSecretField,
+  secretFields,
+  styledLetters,
+  WHOLE_ATTRIBUTE,
+} from '../driver/index.ts';
 import { decodePng, type Image } from '../select/index.ts';
 import { type HeldRead, ID_SCOPED, SCOPE_ATTR, THRESHOLDS, UNNAMED_BUTTON } from '../snapshot/index.ts';
 import { ADDRESS_ATTRIBUTE, type DrawnPart, UNDRAWABLE } from './frame.ts';
@@ -1213,7 +1219,8 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
       },
     },
   });
-  const secret = (n: Nd) => isSecretField(fieldLike(n));
+  const secretDefs = secretFields();
+  const secret = (n: Nd) => isSecretField(fieldLike(n), secretDefs);
   /** What only the step's read holds, by ref: values masked or cut in the markup, and the text as drawn. */
   const held: HeldRead = { values: new Map(), drawn: new Map() };
   /** A text node's drawn runs, where a person can read them: not in a part the markup leaves out. */
@@ -1949,7 +1956,9 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
             const v =
               el.inputValue ?? el.textValue ?? (tag === 'textarea' ? textOf(el) : (attr(el, 'value') ?? ''));
             // The step's read holds the value in full; the kept frame masks a secret and cuts a long one.
-            if (secret(el) && v) {
+            const hides = secret(el);
+            if (hides) parts.push(' data-pb-secret="1"');
+            if (hides && v) {
               parts.push(' data-pb-value="******"');
               held.values.set(ref, v);
             } else {
@@ -2114,10 +2123,10 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
   };
 }
 
-/** A reply read only for where things are: the tree, its texts and typed values, the boxes and the texts' shadows. */
+/** A reply read only for where things are: the tree, its texts and typed values, the boxes, the texts' shadows and what is zoomed. */
 export async function captureBoxes(cdp: CDPSession): Promise<DsReply> {
   return (await cdp.send('DOMSnapshot.captureSnapshot', {
-    computedStyles: ['text-shadow'],
+    computedStyles: ['text-shadow', 'zoom'],
   })) as unknown as DsReply;
 }
 
@@ -2129,34 +2138,46 @@ export interface Sought {
   across?(texts: string): [from: number, to: number][];
 }
 
-/** Where a text that shows it stands, with the shadows its style casts. */
+/** Where a text that shows it stands, with the shadows its style casts and how far it is zoomed in its document. */
 interface Hit {
   doc: number;
   box: Box;
   shadow: string;
+  zoom: number;
 }
 
-/** The attributes a browser draws as text: in an empty field, and in place of a picture. */
-const DRAWN_ATTRIBUTES = new Set(['placeholder', 'alt']);
+/** A frame element, by DevTools' backend node id: the document it stands in, and how far it is zoomed there. */
+export interface FrameElement {
+  backend: number;
+  doc: number;
+  zoom: number;
+}
+
+/** The attributes a browser draws as text: in an empty field, in place of a picture, and an option's or a group's in a list. */
+const DRAWN_ATTRIBUTES: Record<string, RegExp> = {
+  placeholder: /./,
+  alt: /./,
+  label: /^(OPTION|OPTGROUP)$/,
+};
 
 /**
  * Where the reply's page draws a text or holds a typed value that shows what is sought: a text node
  * (the text as written, and as drawn, and texts in a row that show it together), a text box, a text
- * area, an empty field's placeholder, a picture's words, a dropdown's chosen option. Every
+ * area, an empty field's placeholder, a picture's words, an option of a list, by its text or its label. Every
  * document of the reply is searched, shadow roots and same-process frames included. A hit is a box
  * in its own document's window, in the reply's pixels (the screen's). `frames` names, for each
  * further document, the frame element that holds it; `hosts` are the frame elements whose document
- * is not in the reply (another process). Both by DevTools' backend node id.
+ * is not in the reply (another process).
  */
 export function textShowing(
   reply: DsReply,
   sought: Sought,
-): { hits: Hit[]; frames: Map<number, number>; hosts: number[] } {
+): { hits: Hit[]; frames: Map<number, FrameElement>; hosts: FrameElement[] } {
   const S = reply.strings;
   const str = (i: number | undefined) => (i === undefined || i < 0 ? '' : (S[i] ?? ''));
   const hits: Hit[] = [];
-  const frames = new Map<number, number>();
-  const hosts: number[] = [];
+  const frames = new Map<number, FrameElement>();
+  const hosts: FrameElement[] = [];
   reply.documents.forEach((d, doc) => {
     const N = d.nodes;
     const L = d.layout;
@@ -2164,6 +2185,15 @@ export function textShowing(
     L.nodeIndex.forEach((ni, li) => {
       if (!layoutOf.has(ni)) layoutOf.set(ni, li);
     });
+    /** How far an element is zoomed: by its own style and by all it stands in. */
+    const zoomOf = (ni: number): number => {
+      let zoom = 1;
+      for (let p = ni; p >= 0; p = N.parentIndex[p]) {
+        const li = N.nodeType[p] === 1 ? layoutOf.get(p) : undefined;
+        zoom *= (li !== undefined && Number(str(L.styles?.[li]?.[1]))) || 1;
+      }
+      return zoom;
+    };
     const sx = d.scrollOffsetX ?? 0;
     const sy = d.scrollOffsetY ?? 0;
     const seen = new Set<number>();
@@ -2177,18 +2207,31 @@ export function textShowing(
           doc,
           box: { x: b[0] - sx, y: b[1] - sy, w: b[2], h: b[3] },
           shadow: str(L.styles?.[li]?.[0]),
+          zoom: zoomOf(ni),
         });
       return true;
+    };
+    /** A list draws its chosen option's words itself: the option has no box, the list has. */
+    const addDrawn = (ni: number) => {
+      if (add(ni)) return;
+      let p = ni;
+      while (
+        p >= 0 &&
+        str(N.nodeName[p]) !== 'SELECT' &&
+        /^(#text|OPTION|OPTGROUP)$/.test(str(N.nodeName[p]))
+      )
+        p = N.parentIndex[p];
+      if (p >= 0 && str(N.nodeName[p]) === 'SELECT') add(p);
     };
     const framed = new Set<number>();
     N.contentDocumentIndex?.index.forEach((ni, k) => {
       framed.add(ni);
-      frames.set(N.contentDocumentIndex!.value[k], N.backendNodeId[ni]);
+      frames.set(N.contentDocumentIndex!.value[k], { backend: N.backendNodeId[ni], doc, zoom: zoomOf(ni) });
     });
     N.nodeName.forEach((nm, ni) => {
       const name = str(nm);
       if ((name === 'IFRAME' || name === 'FRAME') && !framed.has(ni) && layoutOf.has(ni))
-        hosts.push(N.backendNodeId[ni]);
+        hosts.push({ backend: N.backendNodeId[ni], doc, zoom: zoomOf(ni) });
     });
     // The document's texts in a row, and where each starts in it.
     let row = '';
@@ -2198,11 +2241,7 @@ export function textShowing(
       const text = str(N.nodeValue[ni]);
       texts.push({ ni, at: row.length });
       row += text;
-      if (!sought.holds(text) || add(ni)) return;
-      // A dropdown draws its chosen option's text itself: the option has no box, the dropdown has.
-      let p = N.parentIndex[ni];
-      while (p >= 0 && /^(OPTION|OPTGROUP)$/.test(str(N.nodeName[p]))) p = N.parentIndex[p];
-      if (p >= 0 && str(N.nodeName[p]) === 'SELECT') add(p);
+      if (sought.holds(text)) addDrawn(ni);
     });
     for (const [from, to] of sought.across?.(row) ?? []) {
       let k = texts.findLastIndex((t) => t.at <= from);
@@ -2217,7 +2256,11 @@ export function textShowing(
       });
     N.attributes?.forEach((pairs, ni) => {
       for (let k = 0; k + 1 < pairs.length; k += 2)
-        if (DRAWN_ATTRIBUTES.has(str(pairs[k]).toLowerCase()) && sought.holds(str(pairs[k + 1]))) add(ni);
+        if (
+          DRAWN_ATTRIBUTES[str(pairs[k]).toLowerCase()]?.test(str(N.nodeName[ni])) &&
+          sought.holds(str(pairs[k + 1]))
+        )
+          addDrawn(ni);
     });
   });
   return { hits, frames, hosts };

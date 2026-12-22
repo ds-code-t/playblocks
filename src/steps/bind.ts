@@ -486,7 +486,8 @@ function operand(r: Reading, c: BindCtx): Operand {
     }
     case 'noun.ref': {
       const w = str(r.word);
-      if (w === 'anything') return { kind: 'thing', states: [], filters: [] };
+      if (w === 'anything')
+        return { kind: 'thing', states: [], filters: many(r.filters).flatMap((f) => filterOf(f, c)) };
       return { kind: 'it', word: w === 'them' || w === 'they' ? 'them' : 'it' };
     }
     case 'noun.group':

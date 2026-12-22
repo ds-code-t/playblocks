@@ -26,6 +26,8 @@ import { maskText } from '../template/index.ts';
 import type { AppRef } from './grammar.ts';
 import type { DriverHost } from './finder.ts';
 import { graftPlan } from './graft.ts';
+import { windowHolds } from './given.ts';
+import { appOf } from './held.ts';
 import { keptWindow } from './maskshot.ts';
 import { acquire, holdForTest, machineName, useMachineNow } from './lock.ts';
 import { BUILT_IN_PROGRAMS } from './programs.ts';
@@ -236,6 +238,7 @@ function hostFor(app: Omit<App, 'host'>, cwd: string): DriverHost {
     async snap() {
       const prev = h.last;
       h.last = new Snapshot(withThresholds(applyOverrides(await app.driver.snapshot())));
+      windowHolds(appOf(h), h.last);
       if (prev) await noteDesktopChanges(prev, h.last, app.driver).catch(() => undefined);
       const title = h.last.file.meta?.title;
       if (typeof title === 'string' && title) (app as App).title = title;

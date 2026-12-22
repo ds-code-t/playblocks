@@ -10,7 +10,13 @@
 // the top layer as a manual popover, and moves into an open modal dialog so the dialog
 // neither covers it nor makes it inert. Placements are redrawn only when something moved.
 
-export function installOverlay(): void {
+import { isSecretField as secretFieldRule, type SecretFieldDef, secretFields } from '../driver/index.ts';
+
+/** The overlay as a script for a page, with the rule of which fields hold a secret as it is in force. */
+export const overlayScript = (): string =>
+  `(${installOverlay.toString()})(${secretFieldRule.toString()}, ${JSON.stringify(secretFields())})`;
+
+function installOverlay(isSecretField: typeof secretFieldRule, secretDefs: SecretFieldDef[]): void {
   const w = window as any;
   if (w.__pbOverlay) return;
   // A recorded action also carries the element's role and name, read now: when the action
@@ -68,51 +74,7 @@ export function installOverlay(): void {
     return w.__pbToHost?.(msg);
   };
   // Passwords, card numbers, security codes, and one-time codes are never recorded.
-  // The same text as src/driver/secret.ts (in-page code cannot import it; a test checks they match).
-  const isSecretField = (el: any): boolean => {
-    if (!el || el.nodeType !== 1) return false;
-    const attr = (n: string) => (el.getAttribute(n) || '').toLowerCase();
-    if (attr('type') === 'password') return true;
-    // Card number, security code and expiry; not the card's type or the holder's name.
-    const ac = attr('autocomplete');
-    if (/\b(cc-(number|csc|exp[a-z-]*)|one-time-code|current-password|new-password)\b/.test(ac)) return true;
-    // Whole words of everything that names the field: its name, id,
-    // aria-label, placeholder and title, the text of its <label>s and of what aria-labelledby points at.
-    // Split at non-letters, camelCase and letter-digit joins: otpCode, user_pin, password2 match,
-    // secretary does not.
-    const texts = ['name', 'aria-label', 'placeholder', 'title'].map((n) => el.getAttribute(n) || '');
-    for (const l of Array.from(el.labels || [])) texts.push((l as any).textContent || '');
-    for (const id of (el.getAttribute('aria-labelledby') || '').split(/\s+/))
-      if (id)
-        texts.push(
-          (el.getRootNode?.() as any)?.getElementById?.(id)?.textContent ??
-            el.ownerDocument?.getElementById(id)?.textContent ??
-            '',
-        );
-    const split = (s: string) =>
-      s
-        .replace(/([a-z])([A-Z])/g, '$1 $2')
-        .replace(/([A-Z])([A-Z][a-z])/g, '$1 $2')
-        .replace(/([a-zA-Z])(?=\d)|(\d)(?=[a-zA-Z])/g, '$1$2 ');
-    // Each source on its own: a word never runs into the next source's first word, so a
-    // name "otp" and a placeholder "Type the code" do not read as "otp type".
-    const wordsOf = (t: string) =>
-      ` ${split(t)
-        .toLowerCase()
-        .split(/[^a-z0-9]+/)
-        .filter(Boolean)
-        .join(' ')} `;
-    const list =
-      'password|passwd|pwd|passcode|passphrase|otp|totp|hotp|mfa|2 fa|two fa|two factor|authenticator|pin|' +
-      'cvv|cvc|csc|ssn|social security|security code|verification code|sms code|auth code|one time|' +
-      'card number|card no|cc num|cc number|card expiry|security answer|api key|apikey|auth key|' +
-      'api token|auth token|access token|refresh token|bearer|secret|credentials?';
-    // A word that only names something about the secret is not one: secret santa, the security
-    // question, an API key's name, a password hint.
-    const re = new RegExp(` (${list})(?! (?:name|label|hint|question|santa|type) ) `);
-    return [...texts, el.id || ''].some((t) => re.test(wordsOf(t)));
-  };
-  const secret = (el: Element) => isSecretField(el);
+  const secret = (el: Element) => isSecretField(el, secretDefs);
   // The field that has focus, inside open shadow roots too: its text is sent by its change event
   // only when the person leaves it, so a recording's stop asks for it at once.
   const focusedField = (): HTMLInputElement | HTMLTextAreaElement | undefined => {

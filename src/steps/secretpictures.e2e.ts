@@ -188,3 +188,99 @@ test('moving', async ({ page }) => {
     [],
   );
 });
+
+/** A page as it shows the code typed into it, in red, beside a blue box; the code stands below the window too. */
+const TOLD = `<!doctype html><title>Told</title><body style="margin:0"><div style="width:300px;height:60px;background:#00f"></div>
+<label>Code <input style="color:#f00;font:bold 30px sans-serif" oninput="for (const p of document.querySelectorAll('p')) p.textContent = this.value"></label>
+<p style="${RED}">-</p><div style="height:900px"></div><p style="${RED}">-</p></body>`;
+
+test("Playwright's own pictures of a test's end are painted over too, before any report is told of them", async (t) => {
+  const type = `await pb('enter "{{secret:CARD}}" into the "Code" Textbox');`;
+  const dir = freshProject(t, {
+    'playwright.config.ts': `import { defineConfig } from 'playblocks';
+export default defineConfig({ workers: 1, reporter: [['html', { open: 'never' }], ['playblocks/reporter'], ['json', { outputFile: 'own.json' }]], use: { screenshot: 'on' } });
+`,
+    't.spec.ts': `import { expect, pb, test } from 'playblocks';
+import { test as plain } from '@playwright/test';
+const page1 = ${JSON.stringify(TOLD)};
+test('one page', async ({ page }) => {
+  await page.setContent(page1);
+  ${type}
+  await pb('click the "Gone" Button', { timeout: 300 });
+});
+test('one that passes', async ({ page }) => {
+  await page.setContent(page1);
+  ${type}
+});
+test('two pages', async ({ page, browser }) => {
+  await page.setContent('<div style="width:300px;height:60px;background:#00f"></div>');
+  const other = await browser.newPage({ viewport: { width: 700, height: 500 }, deviceScaleFactor: 2 });
+  await other.setContent(page1);
+  await pb('enter "{{secret:CARD}}" into the "Code" Textbox', { page: other });
+  expect(1).toBe(2);
+});
+test('a context alone', async ({ context }) => {
+  const page = await context.newPage();
+  await page.setContent(page1);
+  await pb('enter "{{secret:CARD}}" into the "Code" Textbox', { page });
+});
+test('a browser the test closed', async ({ page, browser }) => {
+  await page.setContent('<div style="width:300px;height:60px;background:#00f"></div>');
+  const context = await browser.newContext();
+  const other = await context.newPage();
+  await other.setContent(page1);
+  await pb('enter "{{secret:CARD}}" into the "Code" Textbox', { page: other });
+  await context.close();
+  expect(1).toBe(2);
+});
+test.describe('left by a hook', () => {
+  test.afterEach(({ page }) => page.goto('about:blank'));
+  test('gone after', async ({ page }) => {
+    await page.setContent(page1);
+    ${type}
+    expect(1).toBe(2);
+  });
+});
+test('nothing masked', async ({ page }) => {
+  await page.setContent(page1.replace('>-<', '>Red<'));
+  expect(1).toBe(2);
+});
+plain('a plain test', async ({ page }) => {
+  await page.setContent(page1.replace('>-<', '>Red<'));
+  expect(1).toBe(2);
+});
+`,
+    'whole.spec.ts': `import { pb, test } from 'playblocks';
+test.use({ screenshot: { mode: 'on', fullPage: true } });
+test('the whole page', async ({ page }) => {
+  await page.setContent(${JSON.stringify(TOLD)});
+  ${type}
+});
+`,
+  });
+  await assert.rejects(
+    runTests(dir, {}, { ...process.env, PLAYBLOCKS_SECRET_CARD: SECRET }),
+    /6 failed, 3 passed/,
+  );
+  const pictures = (await picturesOf(t, dir)).filter((p) =>
+    /test-(failed|finished)-|playwright-report/.test(p.name),
+  );
+  const of = (test: RegExp) =>
+    pictures.filter((p) => test.test(p.name) && p.name.startsWith('test-results/'));
+  const tell = JSON.stringify(pictures, null, 1);
+  // A page with nothing masked in it, and a plain test's, are as they were taken.
+  for (const test of [/nothing-masked/, /plain-test/])
+    assert.ok(
+      of(test).every((p) => p.red > 100),
+      tell,
+    );
+  const red = pictures.filter((p) => p.red && !/nothing-masked|plain-test|playwright-report/.test(p.name));
+  assert.deepEqual(red, [], 'none shows it');
+  assert.equal(of(/./).length, 11, tell);
+  // Where the page stood as it was, the rest of it is seen.
+  for (const test of [/one-page/, /one-that-passes/, /whole/, /two-pages/, /context-alone/])
+    assert.ok(
+      of(test).every((p) => p.blue > 100 && p.cover < 300_000),
+      tell,
+    );
+});

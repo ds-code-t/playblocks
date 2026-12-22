@@ -7,7 +7,7 @@ export {
   eventsAfter,
   onCutSecrets,
   onHeldSecrets,
-  onSecretValue,
+  onSecretValues,
   recordError,
   recordEvent,
   shortHash,
@@ -70,6 +70,7 @@ export {
   pictureOfStep,
   signalRows,
   STEP_PICTURE,
+  RUNNERS_PICTURE,
 } from './moments.ts';
 export {
   compareGrids,

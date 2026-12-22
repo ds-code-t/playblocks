@@ -10,7 +10,7 @@ import { invokeActor, invokeSurface, PbError } from '../registry/index.ts';
 import { nameElement, nameOfGone, notePersonInput, type PickedAct, stepSaying } from '../steps/index.ts';
 import { type Identity, identityOf, replay, type Snapshot, type SNode } from '../snapshot/index.ts';
 import { type FrameAt, FrameWorlds } from './frameworld.ts';
-import { installOverlay } from './overlay.ts';
+import { overlayScript } from './overlay.ts';
 import { currentSettings } from '../settings/index.ts';
 
 /** Floating UI, vendored for overlay placements (see scripts/vendor.ts). */
@@ -380,7 +380,7 @@ export class Collab extends EventEmitter {
           (window as any).__pbOverlayOpen = true;
         });
       if (existsSync(FLOATING)) await page.addInitScript({ path: FLOATING });
-      await page.addInitScript(installOverlay);
+      await page.addInitScript({ content: overlayScript() });
       // A new document (not a pushState or hash change, which do not fire it).
       this.#gen.set(page, 1);
       page.on('domcontentloaded', () => this.#gen.set(page, (this.#gen.get(page) ?? 0) + 1));
@@ -406,7 +406,7 @@ export class Collab extends EventEmitter {
         })
         .catch(() => {});
     if (existsSync(FLOATING)) await page.evaluate(readFileSync(FLOATING, 'utf8')).catch(() => {});
-    await page.evaluate(installOverlay).catch(() => {});
+    await page.evaluate(overlayScript()).catch(() => {});
     // An overlay that opens after a snap finds that snapshot's refs.
     await this.sessions.handRefs(s);
     await this.push(s);

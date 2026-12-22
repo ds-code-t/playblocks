@@ -12,7 +12,7 @@ import { loadRegistry, main } from '../cli/index.ts';
 import { detectBrowsers } from '../config/index.ts';
 import type { Envelope } from '../registry/index.ts';
 import { startWorkbench } from './index.ts';
-import { installOverlay } from './overlay.ts';
+import { overlayScript } from './overlay.ts';
 
 const FLOATING = join(import.meta.dirname, 'site', 'vendor', 'floating.js');
 
@@ -74,7 +74,7 @@ async function overlayPage(
   });
   // The Workbench loads Floating UI before the overlay; tests of placement do too.
   if (o.floating) await page.addInitScript({ path: FLOATING });
-  await page.addInitScript(installOverlay);
+  await page.addInitScript({ content: overlayScript() });
   await page.goto(url);
   await page.waitForFunction(() => !!(window as any).__pbOverlay?.host);
   return { page, sent };

@@ -11,6 +11,8 @@
 // Whatever the parts, it counts every change of the document and of each open shadow root in it,
 // so the feed's stamp and the selector engine can ask whether the page is as it was.
 
+import type { SecretFieldDef } from '../driver/index.ts';
+
 /** The parts of the observer a page may carry; a part costs nothing until something keeps it. */
 export interface FeedParts {
   log?: boolean;
@@ -79,6 +81,8 @@ export interface ObserverConfig {
   /** The event another world asks the counts with, and the event that answers. */
   ask: string;
   answer: string;
+  /** The definitions of which fields hold a secret, as they are in force when it starts. */
+  secretFields: SecretFieldDef[];
   parts: FeedParts;
 }
 
@@ -107,6 +111,12 @@ export interface ObserverApi {
   typing(typing: number, secrets: { text: string; from: number }[]): string;
   typed(): void;
   answered(): void;
+  /**
+   * Whether the field that has the focus in this document holds a secret, by the definitions in force
+   * now; undefined where no field that takes text has it, or it is where nothing here sees (a closed
+   * shadow root).
+   */
+  secretFocus(fields: SecretFieldDef[]): boolean | undefined;
   /** The ring of slow frames, layout shifts and slow interactions, as JSON. */
   perf(): string;
 }
@@ -118,7 +128,7 @@ export interface ObserverApi {
  */
 export function feedObserver(
   cfg: ObserverConfig,
-  isSecret: (el: Element) => boolean,
+  isSecretField: (el: Element, fields: SecretFieldDef[]) => boolean,
   begins: (text: string, typed: string, from: number, own?: number) => boolean,
   repeated: (text: string, secret: string, seen: Map<string, number>) => boolean,
 ): void {
@@ -129,6 +139,8 @@ export function feedObserver(
     return;
   }
   const parts: FeedParts = {};
+  let { secretFields } = cfg;
+  const isSecret = (el: Element) => isSecretField(el, secretFields);
   const send = (row: object) => {
     try {
       (g[cfg.send] as (text: string) => void)(JSON.stringify(row));
@@ -946,6 +958,15 @@ export function feedObserver(
       for (const el of late) pending.add(el);
       late.clear();
       later();
+    },
+    secretFocus(fields) {
+      secretFields = fields;
+      // A frame that had the focus once still names what had it.
+      if (window !== window.top && !document.hasFocus()) return undefined;
+      let el = document.activeElement;
+      while (el?.shadowRoot?.activeElement) el = el.shadowRoot.activeElement;
+      if (!el || !('value' in el || (el as HTMLElement).isContentEditable)) return undefined;
+      return isSecret(el);
     },
     perf() {
       return JSON.stringify(ring);

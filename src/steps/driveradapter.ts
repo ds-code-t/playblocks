@@ -6,8 +6,9 @@ import { type BrowserDriver, goInHistory } from '../driver-browser/index.ts';
 import { recordEvent } from '../records/index.ts';
 import { PbError } from '../registry/index.ts';
 import type { Snapshot, SNode } from '../snapshot/index.ts';
-import { feedOf } from '../watch/index.ts';
 import type { StepAction, Target } from './grammar.ts';
+import { giveText, wentTo } from './given.ts';
+import { appOf } from './held.ts';
 import { followed } from './pagefind.ts';
 import { lookOf, seenOf, shownList, takesTyping } from './seen.ts';
 import type { PageControls, Surface } from './surface.ts';
@@ -17,6 +18,8 @@ interface DriverSide {
   driver: Driver;
   kind: 'browser' | 'desktop';
   page?: Page;
+  /** The live session it stands for, whose steps each have a host of their own. */
+  session?: object;
   snap(): Promise<Snapshot>;
   input<T>(fn: () => Promise<T>): Promise<T>;
 }
@@ -106,11 +109,12 @@ export function driverSurface(h: DriverSide, finding: Finding, timeout: number):
       noteInput(h.kind, g, n?.box);
       // A press on a control the page draws itself goes to its drawing.
       const spot = (x: SNode) => ('pointer' in g && x.press) || x.ref;
-      await giving([n], spot, ([ref]) =>
-        page && 'text' in g
-          ? feedOf(page).whileTyping(g.text, (untold) => h.driver.act(ref, { ...g, untold }))
-          : h.driver.act(ref, g),
-      );
+      const give = (more?: { untold: boolean }) =>
+        giving([n], spot, ([ref]) => h.driver.act(ref, { ...g, ...more }));
+      const where = page ? { page } : { app: { key: appOf(h), read: () => h.snap() } };
+      wentTo(page ?? appOf(h), n);
+      if ('text' in g) await giveText(g.text, { ...where, to: n }, (untold) => give({ untold }));
+      else await give();
     },
     async drag(from, to, path) {
       const drag = h.driver.drag?.bind(h.driver);

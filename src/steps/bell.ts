@@ -269,8 +269,9 @@ async function captureAppeared(
   const { recordEvent } = await import('../records/index.ts');
   recordEvent({ type: 'style', ...styleFingerprint(snap.nodes) });
   // The page while it shows, kept as a frame of the run record like every kept page.
-  const { drawing, assets } = await frameDrawing(page, read.drawn, read.sheets);
-  const frame = keptFrame(file, drawing);
+  const drawn = await frameDrawing(page, read.drawn, read.sheets);
+  const { assets } = drawn;
+  const frame = keptFrame(file, drawn);
   await keepFrame(
     ti,
     { frame, words: () => pageWords(snap), assets, ms: Date.now() - t },

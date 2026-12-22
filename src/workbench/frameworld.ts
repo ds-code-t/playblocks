@@ -4,7 +4,7 @@
 // world still runs. The page's own scripts cannot see or change it either.
 import type { Page } from '@playwright/test';
 import { IsolatedWorld, type WorldAt } from '../watch/index.ts';
-import { installOverlay } from './overlay.ts';
+import { overlayScript } from './overlay.ts';
 
 const WORLD = 'playblocks-recorder';
 const BINDING = '__pbIso';
@@ -13,11 +13,11 @@ const BINDING = '__pbIso';
 export type FrameAt = WorldAt;
 
 /** The script each child frame's world runs: the overlay's frame part, talking through the binding. */
-const SOURCE = `(() => {
+const source = () => `(() => {
   if (window === window.top || window.__pbIsolated) return;
   window.__pbIsolated = true;
   window.__pbToHost = (m) => { try { ${BINDING}(JSON.stringify(m)); } catch {} };
-  (${installOverlay.toString()})();
+  ${overlayScript()};
 })();`;
 
 export class FrameWorlds {
@@ -41,7 +41,7 @@ export class FrameWorlds {
 
   /** The page's own session, and one for each frame from another site, now and as they come. */
   async start(): Promise<void> {
-    await this.#world.start(SOURCE);
+    await this.#world.start(source());
   }
 
   /** Run a function with one argument in one world, or in every frame's world (the top frame's runs nothing). */

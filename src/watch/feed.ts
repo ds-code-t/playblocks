@@ -18,7 +18,7 @@
 // A desktop feeds the same interface from its accessibility service's change events.
 import { randomBytes } from 'node:crypto';
 import type { CDPSession, Frame, Page } from '@playwright/test';
-import { isSecretField } from '../driver/index.ts';
+import { isSecretField, secretFields } from '../driver/index.ts';
 import { keptSessions, own } from '../own/index.ts';
 import { pickSources } from '../snapshot/index.ts';
 import { countSent, followAsks } from './asks.ts';
@@ -92,6 +92,11 @@ interface ChangeFeed {
   whileTyping<T>(text: string, type: (secret: boolean) => Promise<T>): Promise<T>;
   /** Whether a text tells how a known secret typed into the page begins, however long ago. */
   tells(text: string): boolean;
+  /**
+   * Whether the field that has the focus holds a secret (a password's, a card number's); undefined
+   * where nothing here can tell.
+   */
+  secretFocus(): Promise<boolean | undefined>;
 }
 
 const WORLD = 'playblocks-feed';
@@ -102,7 +107,14 @@ const ASK = `pb-${randomBytes(8).toString('hex')}`;
 const ANSWER = `pb-${randomBytes(8).toString('hex')}`;
 
 const sourceOf = (parts: FeedParts): string => {
-  const cfg: ObserverConfig = { name: NAME, send: SEND, ask: ASK, answer: ANSWER, parts };
+  const cfg: ObserverConfig = {
+    name: NAME,
+    send: SEND,
+    ask: ASK,
+    answer: ANSWER,
+    secretFields: secretFields(),
+    parts,
+  };
   return `(${feedObserver.toString()})(${JSON.stringify(cfg)}, ${isSecretField.toString()}, ${masker.begins.toString()}, ${masker.repeated.toString()})`;
 };
 const ask = (call: keyof ObserverApi, arg = ''): string => `globalThis.${NAME}?.${call}(${arg})`;
@@ -329,6 +341,11 @@ class PageFeed implements ChangeFeed {
 
   tells(text: string): boolean {
     return this.#typings.some((t) => t.tells(text));
+  }
+
+  async secretFocus(): Promise<boolean | undefined> {
+    const said = await own('watch', () => this.#tell('secretFocus', JSON.stringify(secretFields())));
+    return said.includes(true) || (said.includes(false) ? false : undefined);
   }
 
   whileTyping<T>(text: string, type: (secret: boolean) => Promise<T>): Promise<T> {

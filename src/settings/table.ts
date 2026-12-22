@@ -536,7 +536,7 @@ export const SETTINGS = {
   },
   hideSecrets: {
     about:
-      "Hide the values of secret-looking fields in the runner's files about a failure (its error-context.md): off by default; the pages PlayBlocks keeps, and the record's copy of that file, never hold a password, card number or one-time code. Which fields count is defined in profiles: a profile's secretFields list ({ type, autocomplete: [tokens], words: [words in the field's name, label or placeholder], attribute: { name: regex } }) on top of PlayBlocks' own (password, card, one-time code, named secret). Values explicitly marked secret ({{secret:...}}, the value map) are always hidden.",
+      "Hide what secret-looking fields hold (a password, a card number, a one-time code, what a definition of the kind secret field names) in the runner's own files about a failure, its error-context.md: off by default. What a step or an agent types into such a field is hidden everywhere all the same, and so is every value marked secret ({{secret:...}}, $mask(...), kept secret); the pages PlayBlocks keeps, and the record's copy of that file, never hold what such a field holds. This setting is for what the page itself filled in.",
     example: 'hideSecrets: true',
     group: 'Level and diagnosis',
     value: flag({

@@ -728,6 +728,12 @@ defineKind({
     if (parts === 'off') return undefined;
     if (SECRET_FIELD_DEFAULTS.some((d) => d.usual === key))
       return `the rule "${key}" is PlayBlocks' own: it is switched off, and a rule of the project's has a name of its own`;
+    for (const [name, pattern] of Object.entries((parts.attribute ?? {}) as Record<string, string>))
+      try {
+        new RegExp(pattern, 'i');
+      } catch (e) {
+        return `the pattern of its attribute "${name}" is no regular expression: ${(e as Error).message}`;
+      }
     return ['words', 'type', 'autocomplete', 'attribute'].some((k) => parts[k] !== undefined) ||
       parts.above !== undefined
       ? undefined

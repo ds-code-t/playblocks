@@ -1,10 +1,12 @@
 // The Library's runner on a driver: what it says when a reveal does not work.
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { data } from '../data/index.ts';
 import type { Driver } from '../driver/index.ts';
+import type { PbError } from '../registry/index.ts';
 import { useGrammar } from './core.ts';
 import { driverHost, runOnDriver } from './ondriver.ts';
 import { registerCategory } from '../element-types/index.ts';
@@ -242,6 +244,13 @@ test('a desktop dialog already open is answered by "the Dialog"; with none open 
     runOnDriver(h, 'accept the Dialog', { mode: 'human', dialogWait: 300 }),
     /no dialog is open to accept/,
   );
+  // No longer than the step's own time.
+  const start = Date.now();
+  await assert.rejects(
+    runOnDriver(h, 'accept the Dialog', { mode: 'human', timeout: 200 }),
+    /no dialog is open to accept/,
+  );
+  assert.ok(Date.now() - start < 1500, `${Date.now() - start} ms`);
 });
 
 test('a window still drawing: the step looks again until its timeout', async () => {
@@ -790,4 +799,40 @@ test("a project's own verb runs its steps on what it acts on, and `it` is that t
   await run('pay from the "Amex" Form, then click the "Change" Button in it');
   assert.deepEqual(acted, ['b2', 'b3']);
   await assert.rejects(run('pay from the "Visa" Button'), /no Button is called "Visa"|nothing/);
+});
+
+test('what narrows `anything` narrows it', async () => {
+  const { run } = await orders();
+  await run('ensure anything containing "Zebra" is hidden');
+  await assert.rejects(run('ensure anything containing "Milk" is hidden'), /is not hidden/);
+  assert.deepEqual((await run('click anything containing "Save"')).pressed, [SAVE]);
+});
+
+test('on a live session a user a line names is current after, or refused; full access has nothing to step out of', async (t) => {
+  const cwd = mkdtempSync(join(tmpdir(), 'pb-actors-'));
+  t.after(() => rmSync(cwd, { recursive: true, force: true }));
+  writeFileSync(join(cwd, 'actors.yaml'), 'alice:\n  city: Oslo\n');
+  const acted: string[] = [];
+  const driver = {
+    kind: 'browser',
+    snapshot: async () => SHOP,
+    reveal: async () => {},
+    act: async (ref: string) => void acted.push(ref),
+  } as unknown as Driver;
+  const h = driverHost(driver, cwd);
+  await runOnDriver(h, 'User "Alice" clicks the 1st "Save" Button', { mode: 'full', timeout: 300 });
+  assert.equal((data.get('user') as { city: string }).city, 'Oslo');
+  assert.equal(acted.length, 1);
+  await assert.rejects(
+    runOnDriver(h, 'User "Zed" clicks the 1st "Save" Button', { mode: 'full', timeout: 300 }),
+    /Zed/i,
+  );
+  assert.equal(acted.length, 1);
+  await runOnDriver(h, 'under the hood, click the 1st "Save" Button', { mode: 'full', timeout: 300 });
+  assert.equal(acted.length, 2);
+  await assert.rejects(
+    runOnDriver(h, 'under the hood, click the 1st "Save" Button', { mode: 'human', timeout: 300 }),
+    (e: PbError) => e.code === 'E_TIER' && /--mode full/.test(String(e.possibleCause)),
+  );
+  assert.equal(acted.length, 2);
 });

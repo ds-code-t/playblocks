@@ -13,9 +13,10 @@ export {
 } from './types.ts';
 export {
   isSecretField,
-  isSecretFieldBy,
   SECRET_FIELD_DEFAULTS,
   type SecretFieldDef,
+  secretFields,
+  setProfileSecretFields,
 } from './secret.ts';
 export {
   currentSystem,

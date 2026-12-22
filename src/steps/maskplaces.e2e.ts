@@ -173,3 +173,56 @@ test('reads', async () => {
   });
   assert.deepEqual(left(dir), []);
 });
+
+test('a secret in what a test keeps for its worker is one in every later test there', async (t) => {
+  const dir = freshProject(t, {
+    'playwright.config.ts': CONFIG,
+    't.spec.ts': `${HEAD(FIELDS)}
+test('keeps', async () => {
+  const { data } = await import('playblocks');
+  await pb('save "' + s('worker') + '" kept secret as "k"');
+  data.worker.set('login', { pin: data.get('k') });
+});
+test('sees it', async ({ page }) => {
+  await page.setContent('<p>' + s('worker') + '</p><button>Go</button>');
+  await pb('click the "Go" Button');
+  await pb('log "' + s('worker') + '"');
+});
+`,
+  });
+  await runTests(dir, {});
+  assert.deepEqual(left(dir), []);
+});
+
+test('a secret a style sheet or a drawn picture writes is masked in the page a run keeps, and the rest of it stays', async (t) => {
+  const dir = freshProject(t, {
+    'playwright.config.ts': CONFIG,
+    't.spec.ts': `${HEAD(FIELDS)}
+test('drawn', async ({ page }) => {
+  const [a, b] = [s('styled'), s('drawn')];
+  await page.route('https://shop.test/code.svg', (r) => r.fulfill({
+    contentType: 'image/svg+xml',
+    body: '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="40"><text y="20">' + b + '</text></svg>',
+  }));
+  await page.setContent('<style>/******* head *******/ .' + a + ' { color: green } p::after { content: "' + a + '" } p { margin: 7px }</style>'
+    + '<p class="' + a + '">Code</p><img alt="Code" src="https://shop.test/code.svg"><button>Go</button>');
+  await pb('save "' + a + '" kept secret as "a"');
+  await pb('save "' + b + '" kept secret as "b"');
+  await pb('click the "Go" Button');
+  await pb('click the "Gone" Button', { timeout: 300 });
+});
+`,
+  });
+  await assert.rejects(runTests(dir, {}), /1 failed/);
+  assert.deepEqual(left(dir), []);
+  const kept = filesLeft(dir).filter(([p]) => /\/assets\/[^/]+\.(css|svg)$/.test(p.replaceAll('\\', '/')));
+  const sheet = kept.map(([, text]) => text).find((x) => x.includes('margin: 7px'));
+  assert.equal(
+    sheet,
+    String.raw`/******* head *******/ .\*\*\*\*\*\* { color: green } p::after { content: "\*\*\*\*\*\*" } p { margin: 7px }`,
+  );
+  assert.ok(
+    kept.some(([, text]) => text.includes('<text y="20">******</text>')),
+    String(kept.map(([p]) => p)),
+  );
+});

@@ -221,6 +221,9 @@ const WORDS = [
   ...['target', 'value', 'name', 'file'],
 ];
 
+/** Those that hold the line a step says: masked as it came, and again with what was a secret in it all along. */
+const SAID = ['title', 'step'];
+
 /** Listeners waiting for rows (long polls). */
 type Waiter = (row: WatchRow) => void;
 
@@ -482,6 +485,7 @@ export class Watch {
   maskAgain(): void {
     const again = (row: WatchRow) => {
       for (const k of WORDS) if (row[k] !== undefined) row[k] = words(row[k]);
+      for (const k of SAID) if (typeof row[k] === 'string') row[k] = masked(row[k]);
       return row;
     };
     this.rows.forEach(again);

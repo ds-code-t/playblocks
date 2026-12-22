@@ -260,6 +260,7 @@ const cut = (part: (from: number, to: number) => string, round = (inner: string)
       .join(' + ')} + '`,
   )}'`;
 const CUT: Record<string, string> = {
+  'by what nobody sees': `v.slice(0, 4) + '&shy;' + v.slice(4, 8) + '&#8203;' + v.slice(8)`,
   'marked in it': `v.slice(0, 4) + '<b style=&quot;font-size: 60px&quot;>' + v.slice(4, 8) + '</b>' + v.slice(8)`,
   'marked, in capitals': `v.slice(0, 4) + '<b style=&quot;font-size: 60px; text-transform: uppercase&quot;>' + v.slice(4, 8) + '</b>' + v.slice(8)`,
   'all of it in capitals': `'<div style=&quot;text-transform: uppercase&quot;>' + v.slice(0, 4) + '<b style=&quot;font-size: 60px&quot;>' + v.slice(4, 8) + '</b>' + v.slice(8) + '</div>'`,
@@ -299,7 +300,7 @@ test('no piece of a secret a page cuts in parts is left, whatever letters a styl
   });
   await assert.rejects(
     runTests(dir, {}, { ...process.env, PLAYBLOCKS_SECRET_KEY: 'qzjxvkwbgyhp' }),
-    /6 failed/,
+    /7 failed/,
   );
   const files = filesLeft(dir).filter(written);
   assert.deepEqual(standsIn(files, /qzjx|vkwb|gyhp|QZJX|VKWB|GYHP|Qzjx|Vkwb|Gyhp/g), []);

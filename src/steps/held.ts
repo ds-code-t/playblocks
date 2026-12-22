@@ -49,7 +49,7 @@ export function frameOn(h: ReadBy, snap: Snapshot): Snapshot {
 }
 
 /** The app or session a host stands for, the same from one step to the next. */
-const appOf = (h: ReadBy): object => h.session ?? h.driver;
+export const appOf = (h: ReadBy): object => h.session ?? h.driver;
 
 /** An element as it stood in a frame. */
 interface Stood {

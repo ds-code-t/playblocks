@@ -39,7 +39,12 @@ import {
   activeBranch,
   onActiveBranch,
 } from '../element-types/index.ts';
-import { type KeysBySystem, setProfileShortcuts } from '../driver/index.ts';
+import {
+  type KeysBySystem,
+  type SecretFieldDef,
+  setProfileSecretFields,
+  setProfileShortcuts,
+} from '../driver/index.ts';
 import { setProfileServices } from '../calls/index.ts';
 import { loadBlocksIn } from './blocks.ts';
 import { checkType, type RefusedType } from './tags.ts';
@@ -298,7 +303,7 @@ function putInForce(name: string | undefined, cwd: string): string | undefined {
 }
 
 let handedFor: unknown;
-/** Hand the definitions in force to the modules that use them: the shortcuts, the icon names, the services' checks. */
+/** Hand the definitions in force to the modules that use them: the shortcuts, the icon names, the secret fields, the services' checks. */
 function handOver(): void {
   const { cwd, chain } = inForceNow ?? { cwd: '', chain: [] };
   const layers = inForceNow && layersOf(cwd, chain);
@@ -308,6 +313,7 @@ function handOver(): void {
     profileDefinitions(kind).map((h): [string, T | undefined] => [h.key, h.parts as T | undefined]);
   setProfileShortcuts(parts<KeysBySystem>('shortcut'));
   setProfileIconNames(parts<{ names: string[] }>('icon').map(([m, p]) => [m, p?.names]));
+  setProfileSecretFields(parts<SecretFieldDef>('secret field'));
   // A service's health check is its address and calls; a service defined only by its fields has none.
   setProfileServices(
     Object.fromEntries(

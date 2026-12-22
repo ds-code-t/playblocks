@@ -514,7 +514,7 @@ export class Snapshot {
    * from has it: its markup says `******`. Undefined for every other element.
    */
   heldSecret(n: SNode): string | undefined {
-    return n.value && /^\*+$/.test(n.value) ? heldRead(this.file)?.values.get(n.ref) : undefined;
+    return n.secret && heldRead(this.file)?.values.get(n.ref);
   }
 
   node(ref: string): SNode {
@@ -572,6 +572,7 @@ export class Snapshot {
           held ? undefined : 200,
         ),
         value: controlValue(el),
+        ...(el.hasAttribute(ATTR.secret) ? { secret: true } : {}),
         states: statesOf(el, role, at, known),
         level: 'visible',
         box: parseBox(el.getAttribute(ATTR.box)),

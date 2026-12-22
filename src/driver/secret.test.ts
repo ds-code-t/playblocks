@@ -1,9 +1,10 @@
 // One rule for secret fields, used by the capture, the watch stream and the recorder.
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { test } from 'node:test';
-import { isSecretField } from './secret.ts';
+import { isSecretField, SECRET_FIELD_DEFAULTS, secretFields, setProfileSecretFields } from './secret.ts';
+
+type Field = Parameters<typeof isSecretField>[0];
+const isSecret = (el: Field) => isSecretField(el, SECRET_FIELD_DEFAULTS);
 
 // A field; `label` is the text of its <label>, `by` the text aria-labelledby points at.
 const field = (attrs: Record<string, string>, id = '', o: { label?: string; by?: string } = {}) => ({
@@ -106,29 +107,13 @@ const NAMED: [Record<string, string>, string | undefined, string | undefined, bo
 
 test('secret fields are named by their label, labelledby and title too, not by false friends', () => {
   for (const [attrs, label, by, want] of NAMED)
-    assert.equal(
-      isSecretField(field(attrs, '', { label, by })),
-      want,
-      JSON.stringify({ attrs, label, by, want }),
-    );
+    assert.equal(isSecret(field(attrs, '', { label, by })), want, JSON.stringify({ attrs, label, by, want }));
 });
 
 test('secret fields are found by whole words, table-driven', () => {
   for (const [attrs, id, want] of TABLE)
-    assert.equal(isSecretField(field(attrs, id)), want, JSON.stringify({ attrs, id, want }));
-  assert.equal(isSecretField(null), false);
-});
-
-test('the overlay carries the same rule, word for word', () => {
-  const squash = (s: string) => s.replace(/\s+/g, '').replace(/\(el:[^)]*\):boolean=>/, '(el):boolean=>');
-  const canon = readFileSync(join(import.meta.dirname, 'secret.ts'), 'utf8');
-  const body = (s: string) => {
-    const m = /const isSecretField = [\s\S]*?re\.test\(wordsOf\(t\)\)\);/.exec(s);
-    assert.ok(m, 'isSecretField not found');
-    return squash(m[0]);
-  };
-  const overlay = join(import.meta.dirname, '..', 'workbench', 'overlay.ts');
-  assert.equal(body(readFileSync(overlay, 'utf8')), body(canon));
+    assert.equal(isSecret(field(attrs, id)), want, JSON.stringify({ attrs, id, want }));
+  assert.equal(isSecret(null), false);
 });
 
 test('words of one source never run into the next; aria-labelledby inside a shadow root', () => {
@@ -141,36 +126,43 @@ test('words of one source never run into the next; aria-labelledby inside a shad
     ...(root ? { getRootNode: () => root } : {}),
   });
   // "otp" then "Type the code": a one-time code field, not "otp type".
-  assert.equal(isSecretField(f({ name: 'otp', placeholder: 'Type the code' })), true);
-  assert.equal(isSecretField(f({ name: 'pin', title: 'Name on the card' })), true);
+  assert.equal(isSecret(f({ name: 'otp', placeholder: 'Type the code' })), true);
+  assert.equal(isSecret(f({ name: 'pin', title: 'Name on the card' })), true);
   // Within one source the exclusions still hold.
-  assert.equal(isSecretField(f({ name: 'card_type' })), false);
+  assert.equal(isSecret(f({ name: 'card_type' })), false);
   // A label in the same shadow root.
   const root = { getElementById: (id: string) => (id === 'l1' ? { textContent: 'Security code' } : null) };
-  assert.equal(isSecretField(f({ 'aria-labelledby': 'l1' }, root)), true);
+  assert.equal(isSecret(f({ 'aria-labelledby': 'l1' }, root)), true);
 });
 
-test('secret-looking fields by definitions: the built-ins referenced, removed, replaced or added to', async () => {
-  const { isSecretFieldBy, SECRET_FIELD_DEFAULTS } = await import('./secret.ts');
+test('the definitions in force: the built-ins, less those switched off, and those the profiles add', () => {
   const f = (a: Record<string, string>) => ({
     nodeType: 1,
     id: a.id,
     getAttribute: (k: string) => a[k] ?? null,
   });
-  const pw = f({ type: 'password' });
-  const card = f({ autocomplete: 'cc-number' });
-  const pin = f({ name: 'user_pin' });
-  const plain = f({ name: 'city' });
-  // The defaults are today's rule.
-  for (const x of [pw, card, pin]) assert.equal(isSecretFieldBy(x, SECRET_FIELD_DEFAULTS), true);
-  assert.equal(isSecretFieldBy(plain, SECRET_FIELD_DEFAULTS), false);
-  // Removed: only passwords.
-  assert.equal(isSecretFieldBy(card, [{ usual: 'password' }]), false);
-  // Added: a project's own words and attributes.
-  assert.equal(isSecretFieldBy(f({ name: 'policyRef' }), [{ words: ['policy ref'] }]), true);
-  assert.equal(
-    isSecretFieldBy(f({ 'data-sensitive': 'yes' }), [{ attribute: { 'data-sensitive': '^yes$' } }]),
-    true,
-  );
-  assert.equal(isSecretFieldBy(plain, []), false);
+  const is = (a: Record<string, string>) => isSecretField(f(a), secretFields());
+  const [pw, card, pin, plain] = [
+    { type: 'password' },
+    { autocomplete: 'cc-number' },
+    { name: 'user_pin' },
+    { name: 'city' },
+  ];
+  assert.deepEqual([pw, card, pin, plain].map(is), [true, true, true, false]);
+  try {
+    // One switched off: its fields are ordinary ones.
+    setProfileSecretFields([['named secret', undefined]]);
+    assert.deepEqual([pw, card, pin, plain].map(is), [true, true, false, false]);
+    // Added: a project's own words and attributes.
+    setProfileSecretFields([
+      ['policy', { words: ['policy ref'] }],
+      ['marked', { attribute: { 'data-sensitive': '^yes$' } }],
+    ]);
+    assert.equal(is({ name: 'policyRef' }), true);
+    assert.equal(is({ 'data-sensitive': 'yes' }), true);
+    assert.equal(is({ 'data-sensitive': 'no' }), false);
+  } finally {
+    setProfileSecretFields([]);
+  }
+  assert.equal(is({ name: 'policyRef' }), false);
 });

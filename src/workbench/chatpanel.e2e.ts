@@ -5,7 +5,7 @@ import { createServer } from 'node:http';
 import { after, before, test } from 'node:test';
 import { type Browser, chromium, type Page } from '@playwright/test';
 import { detectBrowsers } from '../config/index.ts';
-import { installOverlay } from './overlay.ts';
+import { overlayScript } from './overlay.ts';
 
 let browser: Browser;
 before(async () => {
@@ -47,7 +47,7 @@ async function overlayPage(url: string): Promise<{ page: Page; sent: Record<stri
   await page.addInitScript(() => {
     (window as any).__pbOverlayOpen = true;
   });
-  await page.addInitScript(installOverlay);
+  await page.addInitScript({ content: overlayScript() });
   await page.goto(url);
   await page.waitForFunction(() => !!(window as any).__pbOverlay);
   return { page, sent };

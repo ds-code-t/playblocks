@@ -12,14 +12,14 @@ import { currentSettings } from '../settings/index.ts';
 import { applyOverrides, type Query, query, type SNode, Snapshot } from '../snapshot/index.ts';
 import { recordEvent, unfilledDetail } from '../records/index.ts';
 import { currentScope, data, maskError, runInScope, type Scope } from '../data/index.ts';
-import { maskText, maskValue } from '../template/index.ts';
+import { maskText, maskValue, resolveDeep } from '../template/index.ts';
 import { withThresholds } from './capture.ts';
 import { chooseIn } from './choose.ts';
 import { contextsOf } from './contexts.ts';
 import { driverSurface } from './driveradapter.ts';
 import { type DoKit, doerOf, testSide } from './doers.ts';
 import { type DriverHost, type DriverState, finder, picked, tabNamed } from './finder.ts';
-import { frameOn, HeldNode, heldQuery } from './held.ts';
+import { appOf, frameOn, HeldNode, heldQuery } from './held.ts';
 import { lexFound, lexMembers, lexPhrase, type LexPlace, type PageNode, stepEvaluator } from './lexrun.ts';
 import {
   listOf,
@@ -44,8 +44,9 @@ import {
   storedItems,
   switchedOn,
 } from './loop.ts';
-import { fromHere } from './session.ts';
+import { fromHere, keyOf, loadActorFiles, userInfo } from './session.ts';
 import type { IfItFails } from './modes.ts';
+import { windowHolds } from './given.ts';
 import { keptWindow } from './maskshot.ts';
 import { keepNamed, type NamePlace, namesPlace, type ToName, toName } from './nameas.ts';
 import {
@@ -109,6 +110,7 @@ export function driverHost(driver: Driver, cwd = process.cwd(), page?: Page): Dr
     page,
     async snap() {
       h.last = new Snapshot(withThresholds(applyOverrides(await driver.snapshot())));
+      windowHolds(appOf(h), h.last);
       return h.last;
     },
     input: (fn) => fn(),
@@ -379,6 +381,14 @@ function onDriver(
   /** A phrase, wherever its thing is named: a list, a named element, what the evaluator reads, or plain words. */
   async function does(a: StepAction): Promise<unknown> {
     if (a.noAction) return recordEvent({ type: 'noAction', text: said(a), why: a.noAction });
+    if (a.word === word('opener.hood')) {
+      // In full access there is nothing to step out of; out of human mode is for the caller to go.
+      if (mode === 'full') return undefined;
+      throw new PbError('E_TIER', 'this step runs in human mode, and "under the hood" steps out of it', {
+        possibleCause:
+          'the line may be meant for a test, where it steps out by itself; here it runs in full access (--mode full)',
+      });
+    }
     if (browserOnly(a)) throw new PbError('E_UNSUPPORTED', `"${a.word}" steps run only in a browser`);
     if (a.inBrowser || a.inApp || !doneHere(a))
       throw new PbError(
@@ -402,6 +412,11 @@ function onDriver(
   }
   /** One phrase of a line: done, said to be, and what it gave kept as `it`. */
   const phrase = async (a: StepAction): Promise<unknown> => {
+    // On a live session naming a user makes its information current, as in a test, or says there is none.
+    if (a.actor && !opts.kit) {
+      await loadActorFiles(h.cwd);
+      data.set('user', resolveDeep(userInfo(keyOf(a.actor))));
+    }
     // Named under the hood: allowed in human mode, and noted in the run log.
     const hood = mode === 'human' ? underTheHood(a) : undefined;
     if (hood) {
@@ -772,7 +787,8 @@ function onDriver(
   async function answerDialog(): Promise<void> {
     if (h.kind !== 'desktop') return;
     const arm = h.armed!;
-    const end = Date.now() + (opts.dialogWait ?? 3000);
+    // As long as the setting says, and no longer than the step's own time where it gives one.
+    const end = Date.now() + Math.min(opts.dialogWait ?? 3000, opts.timeout ?? Number.POSITIVE_INFINITY);
     for (;;) {
       const hit = query(await h.snap(), 'Dialog', { mode }).at(-1);
       if (hit) {

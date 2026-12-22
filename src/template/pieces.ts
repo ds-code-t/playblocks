@@ -1,7 +1,7 @@
 // A masked value that a page shows in pieces: `Sek<b>ret</b>-W9x` is one word to a person and three
 // texts to whoever reads the page, and no mask finds the value in any of them. So the texts are looked
 // at in a row, as they stand on the page, and each loses its part.
-import { MASK } from './masking.ts';
+import { MASK, seenLetters } from './masking.ts';
 import { maskedBeginnings, maskedValues } from './resolve.ts';
 
 /**
@@ -21,7 +21,10 @@ const shownAs = (value: string) => value.split(/\s+/).map(escapeRe).join('\\s+')
  * Where a page's text shows a masked value, whole or (where a page repeats one) how it begins; `drawn`:
  * the text is as it is drawn, where a style may show other letters (capitals).
  */
-export function maskedStretches(text: string, drawn = false): Stretch[] {
+export function maskedStretches(said: string, drawn = false): Stretch[] {
+  // Between its letters may stand what nobody sees: found without it, told by where they stood.
+  const { text, at } = seenLetters(said);
+  if (at) return maskedStretches(text, drawn).map(([from, to, value]) => [at[from], at[to - 1] + 1, value]);
   const found: Stretch[] = [];
   const either = <T extends { anyCase: boolean }>(m: T) => ({ ...m, anyCase: drawn || m.anyCase });
   for (const { value, anyCase } of maskedValues().map(either))
