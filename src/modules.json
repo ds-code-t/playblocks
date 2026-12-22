@@ -248,7 +248,12 @@
     ],
     "shared": {
       "about": "How a step names an element (`nameElement` in `naming.ts`): the words that, read by the grammar, find exactly that element on its frame. Whatever turns an element into a step asks here, the page scripts through `frames.pick`: a name written from an element's role is a second namer, which drifts from what a step finds.",
-      "copies": ["`the ${q(", "`the ${quote(", "`the ${JSON.stringify("]
+      "copies": [
+        {
+          "is": "an element named in a text (`click the ${q(name)} …`)",
+          "pattern": "`(?:\\w+ )*the \\$\\{(?:q|quote|JSON\\.stringify)\\((?:[^{}`]|\\{[^{}`]*\\})*\\}(?! (?:Service|Profile)\\b)"
+        }
+      ]
     }
   },
   "search-core": {

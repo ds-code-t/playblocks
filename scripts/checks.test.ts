@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { join, sep } from 'node:path';
-import { test } from 'node:test';
+import { type TestContext, test } from 'node:test';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { checkBoundaries, sharedUtilitiesPage } from './check-boundaries.ts';
@@ -369,14 +369,20 @@ test('page-words check: what is asked of an index about entities is asked in one
   assert.deepEqual(found("x('SELECT run FROM entities');", 'src/dashboard/site/search.js'), []);
 });
 
-test('package check: a vendored file is there once', () => {
-  const bytes = (f: string) => Buffer.from(f.endsWith('lit.js') ? 'lit' : f);
+test('package check: a library the pages load is there once, in any folder and version', () => {
+  const held: Record<string, string> = {
+    'src/a/site/vendor/lit.js': 'lit 3 litHtmlVersions',
+    'src/a/site/vendor/x.js': 'x',
+    'src/b/site/app.js': 'app',
+    'src/b/site/copy.js': 'x',
+    'src/b/site/lit.js': 'lit 4 litHtmlVersions',
+  };
   assert.deepEqual(
-    vendoredTwice(
-      ['src/a/site/vendor/lit.js', 'src/b/site/vendor/lit.js', 'src/b/site/lit.js', 'src/b/site/vendor/x.js'],
-      bytes,
-    ),
-    ['src/b/site/vendor/lit.js is a second copy of src/a/site/vendor/lit.js: load the one'],
+    vendoredTwice(Object.keys(held).reverse(), (f) => Buffer.from(held[f])),
+    [
+      'src/b/site/lit.js is a second copy of src/a/site/vendor/lit.js: load the one',
+      'src/b/site/copy.js is a second copy of src/a/site/vendor/x.js: load the one',
+    ],
   );
 });
 
@@ -483,29 +489,43 @@ test('a shared utility is the one place its job is done, and its page is current
   );
 });
 
-test('boundary check: a value read by hand is refused however it is spelt', (t) => {
-  const root = tempDir(t, 'pb-value-readers-');
+/** What the boundary check says of one line, held against the copies a shared module of src rules out. */
+function boundaryOf(t: TestContext, name: string) {
+  const root = tempDir(t, 'pb-copies-of-');
   const real = JSON.parse(
     readFileSync(join(import.meta.dirname, '..', 'src', 'modules.json'), 'utf8'),
   ) as Record<string, { shared?: { copies?: unknown[] } }>;
-  mkdirSync(join(root, 'lexicon'), { recursive: true });
+  mkdirSync(join(root, name), { recursive: true });
   mkdirSync(join(root, 'm'), { recursive: true });
-  writeFileSync(join(root, 'lexicon', 'index.ts'), 'export const read = 1;\n');
+  writeFileSync(join(root, name, 'index.ts'), 'export const read = 1;\n');
   writeFileSync(
     join(root, 'modules.json'),
     JSON.stringify({
-      lexicon: {
-        side: 'library',
-        deps: [],
-        shared: { about: 'Values.', copies: real.lexicon.shared?.copies },
-      },
+      [name]: { side: 'library', deps: [], shared: { about: 'One.', copies: real[name].shared?.copies } },
       m: { side: 'library', deps: [] },
     }),
   );
-  const refused = (line: string, noCopies: Record<string, string[]> = {}) => {
+  return (line: string, noCopies: Record<string, string[]> = {}) => {
     writeFileSync(join(root, 'm', 'index.ts'), `export function f(v: string) {\n  ${line}\n}\n`);
     return checkBoundaries(root, {}, noCopies);
   };
+}
+
+test('boundary check: an element named by hand is refused, whatever the step', (t) => {
+  const refused = boundaryOf(t, 'steps');
+  for (const line of [
+    'return `the ${q(v)} Button`;',
+    'return `click the ${q(v)} ${role}`;',
+    'return `press "Enter" in the`, `ensure the ${JSON.stringify(v.replace(/x{2}/, \'\'))} Link is shown`;',
+    'return `type "x" into`, `hover over the ${quote(nameOf({ v }))} Tab`;',
+  ])
+    assert.ok(refused(line).length, line);
+  for (const line of ['return `call the ${q(v)} Service`;', 'return `the file ${q(v)}`;'])
+    assert.deepEqual(refused(line), [], line);
+});
+
+test('boundary check: a value read by hand is refused however it is spelt', (t) => {
+  const refused = boundaryOf(t, 'lexicon');
   for (const line of [
     "return v.trim() !== '' && !Number.isNaN(Number(v));",
     'return Number.isFinite(Number(v));',

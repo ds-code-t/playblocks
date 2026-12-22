@@ -505,8 +505,10 @@ export function matchDescription(
       // A type whose own words count only where nothing else names it (a Cell under a column
       // header is called by the header) is found by its routes alone.
       const ownOnlyBare = !!cat.routes?.includes('on it without a header') && !cat.routes.includes('on it');
+      // With no words a type is told by its look, but where its own CSS says what it is (an Expander).
+      const byLook = !!cat.look && d.text === undefined && !(cat.css && !cat.roles.length);
       const all =
-        (cat.look && d.text === undefined) ||
+        byLook ||
         cat.columnOnly ||
         rowBand ||
         (ownOnlyBare && d.text !== undefined)

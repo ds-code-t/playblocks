@@ -21,30 +21,41 @@ async function closeButton(s: Surface, hit: unknown): Promise<unknown> {
   return (await s.inside(hit, 'the Close Button')) ?? (await s.inside(hit, 'the "Close" Button'));
 }
 
+/** One thing done, each of a set (`every`, `any`, `them`) in its turn. */
 async function outcome(a: StepAction, k: DoKit): Promise<unknown> {
+  const s = k.surface;
+  const said = stepSaid(a);
+  const t = a.target!;
+  // What is opened may not be shown yet (a closed dialog). In human mode what is not shown is not
+  // there, so it is opened by what a person uses; outside human mode it is looked for among the
+  // hidden too.
+  const shown = await s.now(a, t);
+  if (!('it' in t) && !t.every && t.quantity !== 'any') {
+    // One to press open or shut is come to as any thing a step names: what covers it waited for, and said.
+    const open = shown.length ? (await s.seen(shown[0]))?.expanded : undefined;
+    const turned = open !== undefined && open !== ['open', 'expand'].includes(a.word);
+    if (shown.length && !turned) return outcomeOf(a, k, shown[0]);
+    if (!shown.length && ['open', 'expand', 'maximize'].includes(a.word)) {
+      if (k.mode === 'human')
+        throw new PbError('E_NOT_FOUND', `${said}: it is not shown, so in human mode it is not there`, {
+          possibleCause:
+            'this may be because it is opened by something a person clicks (click that), or its type needs an open verb in its definition',
+        });
+      const [hidden] = await s.now(a, t, 'full');
+      if (hidden) return outcomeOf(a, k, hidden);
+    }
+  }
+  // Found, waited for and revealed as any thing a step names.
+  return s.each(a, t, (h) => outcomeOf(a, k, h));
+}
+
+async function outcomeOf(a: StepAction, k: DoKit, hit: unknown): Promise<unknown> {
   const s = k.surface;
   // Dismissing a thing that is no Dialog closes it, as `close` does.
   const verb = a.word === 'dismiss' ? 'close' : a.word;
   const said = stepSaid(a);
   const t = a.target!;
   const type = 'it' in t ? undefined : (t as Description).category;
-  // What is opened may not be shown yet (a closed dialog). In human mode what is not shown is not
-  // there, so it is opened by what a person uses; outside human mode it is looked for among the
-  // hidden too.
-  let [hit] = await s.now(a, t);
-  if (!hit && (verb === 'open' || verb === 'expand' || verb === 'maximize')) {
-    if (k.mode === 'human')
-      throw new PbError('E_NOT_FOUND', `${said}: it is not shown, so in human mode it is not there`, {
-        possibleCause:
-          'this may be because it is opened by something a person clicks (click that), or its type needs an open verb in its definition',
-      });
-    [hit] = await s.now(a, t, 'full');
-  }
-  // Not there yet: found, waited for and revealed as any thing a step names.
-  if (!hit)
-    await s.each(a, t, async (h) => {
-      hit = h;
-    });
   const seen = await s.seen(hit);
   if (!seen) throw new PbError('E_NOT_FOUND', `${said}: it is gone`);
   const press = (at: unknown) => s.input(at, { pointer: 'press' });
@@ -118,7 +129,14 @@ async function outcome(a: StepAction, k: DoKit): Promise<unknown> {
 
 /** A dialog shown or closed its own way, where the surface has scripts in the page. */
 async function ownWay(s: Surface, hit: unknown, how: 'show' | 'close', said: string): Promise<void> {
-  if (!s.own) throw new PbError('E_UNSUPPORTED', `${said}: this surface cannot ${how} a dialog its own way`);
+  if (!s.own)
+    throw new PbError(
+      'E_UNSUPPORTED',
+      `${said}: it has no ${how === 'show' ? 'button' : 'Close Button'} in it to press, and only a script in the page could ${how} it, which a live session does not run`,
+      {
+        possibleCause: `this may be because a person ${how === 'show' ? 'opens it by something else on the page (click that)' : 'closes it another way (click the button that does, or press "Escape")'}; its type may also say how, by ${how === 'show' ? 'an open' : 'a close'} verb in its definition`,
+      },
+    );
   await s.own(hit, how);
 }
 

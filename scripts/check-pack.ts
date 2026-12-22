@@ -5,7 +5,8 @@
 //     scripts/ file.
 //  2. No file the build compiles (tsconfig.build.json), and no file in dist/ when it is built,
 //     imports scripts/ (the test kit), a test, an e2e test or examples/.
-//  3. No vendored file (`site/vendor/`) is there twice: the pages that need one load the same file.
+//  3. No library a page needs (`site/vendor/`) is there twice, wherever and whatever its version: the
+//     pages that need one load the same file.
 //  4. No unit test (`*.test.ts`) stands a project up with the built package (`freshProject`): a
 //     test that needs it is an e2e test (`*.e2e.ts`), so `npm run check` passes with nothing built.
 import { spawnSync } from 'node:child_process';
@@ -46,15 +47,27 @@ export function testOnlyImports(file: string, text: string, repo = REPO): string
   return out;
 }
 
-/** The vendored files among these that hold the same bytes, each pair as one line. */
+/** The libraries PlayBlocks' pages load, each by words its own code holds in every version and no other does. */
+const LIBRARIES = {
+  Lit: 'litHtmlVersions',
+  Blockly: 'blocklyInsertionMarker',
+  CodeMirror: 'cm-widgetBuffer',
+  'Floating UI': 'initialPlacement',
+};
+
+/** The files among these that hold a library another one holds already, or the same bytes as a vendored one. */
 export function vendoredTwice(files: string[], read = (f: string): Buffer => readFileSync(f)): string[] {
   const first = new Map<string, string>();
   const out: string[] = [];
-  for (const f of files.filter((x) => /\/vendor\//.test(x.split(sep).join('/')))) {
-    const hash = createHash('sha256').update(read(f)).digest('hex');
-    const had = first.get(hash);
+  const vendored = (f: string): boolean => /\/vendor\//.test(f.split(sep).join('/'));
+  const scripts = files.filter((f) => /\.[cm]?js$/.test(f) || vendored(f));
+  for (const f of scripts.sort((a, b) => Number(vendored(b)) - Number(vendored(a)))) {
+    const bytes = read(f);
+    const holds = Object.entries(LIBRARIES).find(([, words]) => bytes.includes(words))?.[0];
+    const key = holds ?? createHash('sha256').update(bytes).digest('hex');
+    const had = first.get(key);
     if (had) out.push(`${f} is a second copy of ${had}: load the one`);
-    else first.set(hash, f);
+    else if (holds || vendored(f)) first.set(key, f);
   }
   return out;
 }

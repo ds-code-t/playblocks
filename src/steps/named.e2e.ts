@@ -171,10 +171,8 @@ for (const how of ['page', 'session'] as const)
     await is('click the "Agree" Checkbox as "x"', { gives: 'on', checked: true });
     // Taken away by the step: what it was, never the one that stands where it was.
     await is('click the "Go" Button as "x"', { gives: 'Go', tag: 'button' });
-    await assert.rejects(
-      keeps('click the "Delete" Button in the 1st List Item as "x"'),
-      /the 1st List Item was not found, so there is nothing to name/,
-    );
+    // So with the place the element was in, which went with it.
+    await is('click the "Delete" Button in the 1st List Item as "x"', { gives: 'Delete Ada', tag: 'li' });
   });
 
 test('a kept element after the page is redrawn or loaded again, and on another page', async (t) => {

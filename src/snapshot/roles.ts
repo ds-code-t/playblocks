@@ -366,9 +366,11 @@ export function statesOf(el: Element, role: string, within: InStates, known: Kno
   if (el.hasAttribute('disabled') || attr('aria-disabled') === 'true' || within.off) s.push('disabled');
   if (selected && !byTick) s.push('selected');
   const exp = attr('aria-expanded');
-  if (exp === 'true' || (el.tagName.toLowerCase() === 'details' && el.hasAttribute('open')))
-    s.push('expanded');
-  else if (exp === 'false' || el.tagName.toLowerCase() === 'details') s.push('collapsed');
+  // A native disclosure, told by itself or by the summary a person presses.
+  const up = el.localName.toLowerCase() === 'summary' ? el.parentElement : el;
+  const own = up?.localName.toLowerCase() === 'details' ? up : undefined;
+  if (exp === 'true' || (exp === null && own?.hasAttribute('open'))) s.push('expanded');
+  else if (exp === 'false' || own) s.push('collapsed');
   if (el.hasAttribute('required') || attr('aria-required') === 'true' || starredLabel(el, known))
     s.push('required');
   if (el.hasAttribute('readonly') || attr('aria-readonly') === 'true') s.push('read-only');
