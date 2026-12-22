@@ -31,6 +31,7 @@ interface Part {
   /** What it holds: `year`, `month`, `ampm` … */
   kind: string;
   id: number;
+  min: number;
   max: number;
   /** Its number now; none while it is empty. */
   now?: number;
@@ -60,6 +61,7 @@ async function partsOf({ cdp, backendNodeId }: OutsideNode): Promise<Part[]> {
       parts.push({
         kind,
         id: n.backendNodeId,
+        min: Number(at('aria-valuemin')),
         max: Number(at('aria-valuemax')),
         ...(now ? { now: Number(now) } : {}),
       });
@@ -69,33 +71,33 @@ async function partsOf({ cdp, backendNodeId }: OutsideNode): Promise<Part[]> {
   return parts;
 }
 
-/** The digits a part takes for the value to be held. */
-function digitsFor(part: Part, held: Record<string, string | undefined>, half: boolean): string {
-  const v = held[part.kind];
-  if (part.kind === 'hour') {
-    const h = Number(v);
-    const shown = half ? (part.max > 11 ? h % 12 || 12 : h % 12) : part.max > 23 ? h || 24 : h;
-    return String(shown).padStart(2, '0');
-  }
-  if (part.kind === 'millisecond') return (v ?? '').padEnd(3, '0');
-  return v ?? '00';
-}
-
 /** The half of the day an hour is in, as its part counts them: 1 before noon, 2 after. */
 const halfOf = (held: Record<string, string | undefined>): number => (Number(held.hour) >= 12 ? 2 : 1);
 
 /** The number a part holds once the value is typed. */
-const numberFor = (part: Part, held: Record<string, string | undefined>, half: boolean): number =>
-  part.kind === 'ampm' ? halfOf(held) : Number(digitsFor(part, held, half));
+function numberFor(part: Part, held: Record<string, string | undefined>, half: boolean): number {
+  if (part.kind === 'ampm') return halfOf(held);
+  if (part.kind === 'millisecond') return Number((held.millisecond ?? '').padEnd(3, '0'));
+  const n = Number(held[part.kind] ?? 0);
+  if (part.kind !== 'hour') return n;
+  if (half) return part.max > 11 ? n % 12 || 12 : n % 12;
+  return part.max > 23 ? n || 24 : n;
+}
 
-/** How long a page has to write a field its own way after the last key (ms). */
+/** How long a page has to write a field its own way after a key (ms). */
 const SETTLES = 200;
-/** How often a part the page wrote over is typed again. */
-const AGAIN = 3;
+/** How often the field is looked at meanwhile (ms). */
+const LOOKS = 25;
+/** How long a field that never holds still is looked at (ms). */
+const RESTLESS = 5 * SETTLES;
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /**
  * Type a value into a field made of parts, or empty it (`''`): the field is clicked, then each part
- * is typed where the keys are, moved to with Tab. `value` is written as the field holds it.
+ * is typed where the keys are, moved to with Tab. `value` is written as the field holds it. What the
+ * field holds counts once it has held still, since a page may write it back a moment after each key;
+ * where that undid the value it is typed again, each key given the time the page takes.
  */
 export async function typeInParts(
   page: Page,
@@ -138,49 +140,82 @@ export async function typeInParts(
       await page.keyboard.press(now < i ? 'Tab' : 'Shift+Tab');
   };
   const half = parts.some((p) => p.kind === 'ampm');
-  const fill = async (i: number) => {
-    const part = parts[i]!;
-    await goTo(i);
-    if (!value) return page.keyboard.press('Backspace');
-    if (part.kind !== 'ampm') return typeDigits(digitsFor(part, held!, half));
-    // Its words are the language's: a key goes through them until it is the half meant.
-    for (let k = 0; k < 3 && (await partsOf(node))[i]?.now !== halfOf(held!); k++)
-      await page.keyboard.press('ArrowUp');
-  };
+  /** What each part holds in the end; nothing where the field is emptied. */
+  const want = parts.map((p) => (value ? numberFor(p, held!, half) : undefined));
   // The half of the day last: the hour is typed whichever half it says.
   const inOrder = [...parts.keys()].sort(
     (a, b) => Number(parts[a]!.kind === 'ampm') - Number(parts[b]!.kind === 'ampm'),
   );
-  for (const i of inOrder) await fill(i);
-  if (!value) return;
-  /** The first part that holds something else than was typed into it, and what it holds. */
-  const wrong = async () => {
-    const after = await partsOf(node);
-    // All of them empty is the page's own doing, once it has taken the value.
-    if (after.every((p) => p.now === undefined)) return undefined;
-    const i = after.findIndex((p, k) => parts[k]?.kind === p.kind && p.now !== numberFor(p, held!, half));
-    return i < 0 ? undefined : { i, ...after[i]! };
-  };
-  // A page that writes the field back a moment after a key undoes what was typed: that part is emptied
-  // and typed again, as a person who sees it does.
-  const stillWrong = async () => {
-    let now = await wrong();
-    for (const end = Date.now() + SETTLES; now && Date.now() < end; now = await wrong())
-      await page.waitForTimeout(25);
+  const look = () => partsOf(node).catch(() => undefined);
+  /** What the field holds once it has held still; none where the page took the field away. */
+  const settled = async (): Promise<Part[] | undefined> => {
+    const start = Date.now();
+    let now = await look();
+    for (let since = start; now && Date.now() - since < SETTLES; ) {
+      if (Date.now() - start > RESTLESS)
+        throw new PbError('E_STATE', 'the field does not hold still once its value is typed', {
+          possibleCause: 'this may be because the page keeps writing it',
+        });
+      await sleep(LOOKS);
+      const next = await look();
+      if (next?.some((p, k) => p.now !== now![k]?.now)) since = Date.now();
+      now = next;
+    }
     return now;
   };
-  let left = await stillWrong();
-  for (let more = AGAIN; left && more > 0; more--) {
-    await goTo(left.i);
-    await page.keyboard.press('Backspace');
-    await page.waitForTimeout(SETTLES / 2);
-    await fill(left.i);
-    left = await stillWrong();
-  }
+  /** Whether the page had written over what was typed when the last key was given. */
+  let undone = false;
+  /** Before the last key, `key`, goes into a part that has been given `typed`. */
+  const beforeLast = async (i: number, typed: string, key: string) => {
+    // A 0 empties a part the page has just written: nothing is on its way when it is typed.
+    const now = await (key === '0' && parts[i]!.min > 0 ? settled() : look());
+    undone = !!now?.some((p, k) => (k === i ? typed && p.now !== Number(typed) : p.now !== want[k]));
+  };
+  /** Type a part, or empty it, waiting `pause` after each key. */
+  const fill = async (i: number, pause: number) => {
+    const last = i === inOrder.at(-1);
+    await goTo(i);
+    if (!value) {
+      await page.keyboard.press('Backspace');
+      return sleep(pause);
+    }
+    if (parts[i]!.kind === 'ampm') {
+      await beforeLast(i, '', '');
+      // Its words are the language's: a key goes through them until it is the half meant.
+      for (let k = 0; k < 3 && (await partsOf(node))[i]?.now !== want[i]; k++) {
+        await page.keyboard.press('ArrowUp');
+        await sleep(pause);
+      }
+      return;
+    }
+    // With no zero in front: a day of 0 is none, and the page would be told that the field is empty.
+    const digits = String(want[i]);
+    const end = digits.length - 1;
+    for (const keys of pause ? digits.slice(0, end) : [digits.slice(0, end)]) {
+      if (keys) await typeDigits(keys);
+      await sleep(pause);
+    }
+    if (last) await beforeLast(i, digits.slice(0, end), digits[end]!);
+    await typeDigits(digits[end]!);
+    await sleep(pause);
+  };
+  /** The first part that holds something else than was typed into it, and what it holds. */
+  const wrong = async () => {
+    const after = await settled();
+    // A page that had the value whole and takes the field away, or empties it, has taken it.
+    if (!after || (!undone && after.every((p) => p.now === undefined))) return undefined;
+    return after.find((p, k) => p.now !== want[k]);
+  };
+  for (const i of inOrder) await fill(i, 0);
+  if (!(await wrong())) return;
+  // The page undid it: once more, as a person types who sees that.
+  await (at as Locator).click({ timeout });
+  for (const i of inOrder) await fill(i, SETTLES);
+  const left = await wrong();
   if (left)
     throw new PbError(
       'E_STATE',
-      `the field did not take "${value}": its ${left.kind} is ${left.now ?? 'empty'}`,
+      `the field ${value ? `did not take "${value}"` : 'was not emptied'}: its ${left.kind} is ${left.now ?? 'empty'}`,
       { possibleCause: 'this may be because the page changes the field while it is typed' },
     );
 }
