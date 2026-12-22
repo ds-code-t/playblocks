@@ -4,7 +4,7 @@ status: active
 purpose: Take step 5w of docs/plan.md, urgent: a check of the past looks in frames, and a frame on another site is listened to every time (src/watch), to completion
 started: 2026-12-22T12:36:59Z
 last seen: 2026-12-22T13:45:26Z
-inbox mark: 2026-12-22T14:04:04Z
+inbox mark: 2026-12-22T14:26:35Z
 
 ## Log
 - 2026-12-22T12:36:59Z started: Take step 5w of docs/plan.md, urgent: a check of the past looks in frames, and a frame on another site is listened to every time (src/watch), to completion
