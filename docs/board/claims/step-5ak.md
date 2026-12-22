@@ -1,3 +1,0 @@
-chat: build-5ak-1222
-since: 2026-12-22T17:44:33Z
-touches: src/steps: a new focus.ts, session.ts and apps.ts (their focus), run.ts (focusCtx, newCtx's page part, goToBrowser, goToTab, showTab, focusNow, away, comeBack, returnTo, toStart, rowsOf, how hooks heed once/spaced/delayed), background.ts, hooks.ts, triggers.ts, failedpage.ts, browserprops.ts (Session.current); src/data/context.ts (one hook where a step begins and ends); src/record-tools and src/records where the page a step left is looked up (whose tab it is of); twopages.e2e.ts, a new e2e; guide; docs/plan.md, docs/open-items.md (5ak's lines)
