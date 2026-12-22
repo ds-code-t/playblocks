@@ -69,7 +69,7 @@ export { type Description, nameWord, namePatternOf, thingLabel } from './descrip
 export { thingReader, useThingReader } from './reader.ts';
 // What the comparing adverbs do to text is the lexicon's; the snapshot and the drivers ask through here.
 export { textMatches } from '../lexicon/index.ts';
-export { drawn, seeksUnseen, STATE_TABLE, stateAskedOf, stateRow } from './states.ts';
+export { chosenByTick, drawn, seeksUnseen, STATE_TABLE, stateAskedOf, stateRow } from './states.ts';
 export {
   activeBranch,
   branchFor,

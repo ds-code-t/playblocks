@@ -150,7 +150,7 @@ export const CATALOG: Record<string, Category> = {
   // The Active Element: whatever has the keyboard focus now, read from the
   // browser, not by words. `enter "x"` with no target and no context enters into it.
   'active element': {
-    tags: ['typeable', 'settable'],
+    tags: ['typeable', 'settable', 'momentary'],
     about: 'The one thing that has the keyboard focus now.',
     example: 'ensure the Active Element is the "Email" Textbox',
     roles: [],
@@ -272,6 +272,7 @@ export const CATALOG: Record<string, Category> = {
   // Whatever is chosen inside its context: the picked option, the chosen radio, the selected
   // rows or items, the open tab; a multi-select gives several.
   selection: {
+    tags: ['momentary'],
     about: 'The options chosen now, in any list.',
     example: 'ensure the Selection contains "Large"',
     roles: [],
@@ -283,6 +284,7 @@ export const CATALOG: Record<string, Category> = {
   // A dropdown's chosen value, called by the dropdown: the picked option of a native or ARIA list, or
   // the field of a combobox that shows its value itself.
   'dropdown selection': {
+    tags: ['momentary'],
     about: 'The option chosen now in a dropdown.',
     example: 'ensure the "Colour" Dropdown Selection is "Blue"',
     roles: [],

@@ -68,6 +68,11 @@ export const drawn = (n: Pick<StoredNode, 'level' | 'reveal'>): boolean =>
   n.level === 'visible' ||
   (n.level === 'reachable' && !!n.reveal?.length && n.reveal.every((r) => r.action === 'scroll'));
 
+/** Whether a role is one of a group of which one is chosen by a tick: chosen, it is checked and selected alike. */
+export const chosenByTick = (role: string): boolean => role === 'radio' || role === 'menuitemradio';
+const ticked = (n: StoredNode, how: 'checked' | 'unchecked'): boolean =>
+  chosenByTick(n.role) && n.states.includes(how);
+
 /** How each of the grammar's states shows. */
 export const STATE_TABLE: Record<string, StateRow> = {
   // ----- whether it is there and whether it shows
@@ -85,11 +90,14 @@ export const STATE_TABLE: Record<string, StateRow> = {
     snapshot: (n) => n.states.includes('unchecked'),
   },
   selected: {
-    snapshot: (n) => n.states.includes('selected'),
+    snapshot: (n) => n.states.includes('selected') || ticked(n, 'checked'),
   },
   unselected: {
     snapshot: (n) =>
-      !n.states.includes('selected') && (n.tag === 'option' || n.el.hasAttribute('aria-selected')),
+      ticked(n, 'unchecked') ||
+      (!n.states.includes('selected') &&
+        !ticked(n, 'checked') &&
+        (n.tag === 'option' || n.el.hasAttribute('aria-selected'))),
   },
   enabled: { snapshot: (n) => !n.states.includes('disabled') },
   disabled: { snapshot: (n) => n.states.includes('disabled') },

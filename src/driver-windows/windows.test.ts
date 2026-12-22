@@ -688,6 +688,7 @@ test('WinForms controls reported as UIA Panes are typed from their window class'
               pane('I agree', 'BUTTON', '6', [28, 101, 58, 18], { toggle: 'Off' }),
               pane('All orders', 'BUTTON', '11', [128, 101, 80, 18], { toggle: 'Indeterminate' }),
               pane('Small', 'BUTTON', '7', [28, 133, 50, 18], { localType: 'radio button' }),
+              pane('Large', 'BUTTON', '12', [88, 133, 50, 18], { localType: 'radio button', selected: true }),
               pane('', 'COMBOBOX', '8', [132, 165, 160, 21]),
               pane('', 'msctls_trackbar32', '9', [28, 201, 200, 45]),
               pane('Save', 'BUTTON', '10', [28, 253, 90, 23]),
@@ -718,6 +719,9 @@ test('WinForms controls reported as UIA Panes are typed from their window class'
   // One ticked partly is neither checked nor unchecked.
   assert.equal(queryOne(snap, 'the Checkbox that is not unchecked').name, 'All orders');
   assert.ok(outline(snap).includes('checkbox "All orders" [partly checked]'), outline(snap));
+  // Windows says of a radio button that it is selected: chosen, it is checked too.
+  for (const state of ['selected', 'checked', 'not unchecked', 'not unselected'])
+    assert.equal(queryOne(snap, `the Radio that is ${state}`).name, 'Large', state);
   assert.ok(outline(snap).includes('Save'));
   // One label names one control: "Full name" names the field beside it, not the slider below
   // the check box and the radio.

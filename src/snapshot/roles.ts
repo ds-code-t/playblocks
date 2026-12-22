@@ -1,5 +1,5 @@
 // Implicit ARIA roles, accessible names, values, and states for canonical markup.
-import { rolesOfTypes } from '../element-types/index.ts';
+import { chosenByTick, rolesOfTypes } from '../element-types/index.ts';
 import { IdBook } from './ids.ts';
 import { ATTR } from './model.ts';
 
@@ -348,11 +348,15 @@ export function statesOf(el: Element, role: string, within: InStates, known: Kno
   const s: string[] = [];
   const attr = (n: string) => el.getAttribute(n);
   const partly = tickedPartly(el);
+  const selected = el.hasAttribute('selected') || attr('aria-selected') === 'true';
+  // One of a group chosen by a tick is ticked where it says it is selected (a radio button of Windows).
+  const byTick = chosenByTick(role);
   const checked =
     !partly &&
     (attr(ATTR.checked) === 'true' ||
       attr('aria-checked') === 'true' ||
-      (el.hasAttribute('checked') && attr(ATTR.checked) !== 'false'));
+      (el.hasAttribute('checked') && attr(ATTR.checked) !== 'false') ||
+      (byTick && selected));
   // Not ticked is noted where it can be ticked: it says so itself, or it is a control whose value
   // is its tick (the types that say so).
   if (checked) s.push('checked');
@@ -360,7 +364,7 @@ export function statesOf(el: Element, role: string, within: InStates, known: Kno
   else if (!partly && (el.hasAttribute('aria-checked') || rolesOfTypes('value:checked').has(role)))
     s.push('unchecked');
   if (el.hasAttribute('disabled') || attr('aria-disabled') === 'true' || within.off) s.push('disabled');
-  if (el.hasAttribute('selected') || attr('aria-selected') === 'true') s.push('selected');
+  if (selected && !byTick) s.push('selected');
   const exp = attr('aria-expanded');
   if (exp === 'true' || (el.tagName.toLowerCase() === 'details' && el.hasAttribute('open')))
     s.push('expanded');

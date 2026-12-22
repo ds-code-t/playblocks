@@ -74,7 +74,9 @@ test('every state of an element is told by its row of the state table, as a chec
       <details><summary>Notes</summary>n</details>
       <div aria-busy="true"><button>Loading</button></div>
       <table><tr><td>Ann</td><td></td></tr></table>
-      <label>All <input type="checkbox" id="all" checked></label><div role="checkbox" aria-checked="mixed">Some</div>`);
+      <label>All <input type="checkbox" id="all" checked></label><div role="checkbox" aria-checked="mixed">Some</div>
+      <label>Fast <input type="radio" name="how" checked></label><label>Slow <input type="radio" name="how"></label>
+      <div role="radiogroup"><div role="radio" aria-checked="true">Red</div><div role="radio" aria-checked="false">Blue</div></div>`);
     // The page's own script draws the dash in a native box; nothing in its markup says so.
     const dash = () => page.locator('#all').evaluate((x: HTMLInputElement) => (x.indeterminate = true));
     await dash();
@@ -92,6 +94,12 @@ test('every state of an element is told by its row of the state table, as a chec
       ['ensure the "Name" Textbox is filled', 'ensure the "Code" Textbox is filled'],
       ['ensure the "Code" Textbox is empty', 'ensure the "Name" Textbox is empty'],
       ['ensure the "M" Option is selected', 'ensure the "S" Option is selected'],
+      // One chosen of a group by a tick is checked and selected alike, native or by its role.
+      ['ensure the "Fast" Radio is selected', 'ensure the "Slow" Radio is selected'],
+      ['ensure the "Slow" Radio is unselected', 'ensure the "Fast" Radio is unselected'],
+      ['ensure the "Red" Radio is selected', 'ensure the "Red" Radio is not selected'],
+      ['ensure the "Blue" Radio is unselected', 'ensure the "Red" Radio is unselected'],
+      ['ensure exactly 2 selected Radios are visible', 'ensure no selected Radio is visible'],
       ['ensure the "More" Button is expanded', 'ensure the "Less" Button is expanded'],
       ['ensure the "Less" Button is collapsed', 'ensure the "More" Button is collapsed'],
       ['ensure the "Loading" Button is busy', 'ensure the "More" Button is busy'],
