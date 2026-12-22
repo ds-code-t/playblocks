@@ -3,7 +3,7 @@
 status: active
 purpose: Take step 5ah of docs/plan.md, urgent: a control its own ::before or ::after covers, to completion
 started: 2026-12-22T15:55:35Z
-last seen: 2026-12-22T16:22:42Z
+last seen: 2026-12-22T16:46:04Z
 inbox mark: 2026-12-22T16:43:08Z
 
 ## Log
