@@ -11,7 +11,7 @@ It prints what it counted: the kinds, the templates, the words and their written
 What the proof does not say:
 
 - It does not say a person will find every sentence easy. It says the machine never finds two meanings.
-- It does not check agreement. `the Rows is checked` reads like `the Rows are checked`: agreement is English, not meaning. The reading keeps the number as written, because with no how-many word it is the meaning (section 5.5).
+- It does not check agreement. `the Rows is checked` reads like `the Rows are checked`: agreement is English, not meaning. The reading keeps the number as written, because with no how-many word a check reads it (section 5.5).
 - It says nothing about what a word does when it runs. The grammar is the pattern only.
 
 ## 2. The layers
@@ -197,7 +197,7 @@ Why a rule and not the parser: nesting in the grammar needs every filter and cla
 A reading is a tree. Each node names its template; where a word fills it, the node names the word by its key, whatever form was written. Beyond that a node holds only what was written and carries meaning:
 
 - the fixed words a verb brings to its template, by the name of the part: `link=into`, `flag=passing the current context`. Two phrases of one verb are two readings.
-- the number of a type as written: `the Rows` reads `number=many`. With no how-many word the number is the meaning (a plural is every one, a singular the first found). Where a how-many word owns the form (`every Row`), it is agreement only, and both forms read.
+- the number of a type as written: `the Rows` reads `number=many`. With no how-many word a check reads the number: a plural is about every one, a singular about the first found. An action reads none into it: it stops when more than one thing fits, singular or plural. Where a how-many word owns the form (`every Row`), it is agreement only, and both forms read.
 
 Words that only hold a sentence together (`is`, `than`, `the` before `only`) are not in the reading: the template's name says they were there.
 
@@ -309,5 +309,5 @@ Every step is read by the backbone; the binder (`src/steps/bind.ts`) turns the o
 - **`lookup`** and the reference page come from the same definitions, so the editor's menus are made from them: a template's slots and what each accepts are a block's inputs.
 - **Errors** say where a line stops, what could stand there, and the nearest lines that read (section 5.7).
 
-The element types are the catalog's (`src/element-types/catalog.ts`): the backbone reads their names from their definitions and holds no list of them. The kept proof covers them, so `catalog.test.ts` fails until `npm run backbone` has run after a type changes.
+The element types are the catalog's (`src/element-types/catalog.ts`): the backbone reads their names from their definitions and holds no list of them. The kept proof covers their names, so `backbone.test.ts` fails until `npm run backbone` has run after a type is added, renamed or given another name; their tags are not part of the proof.
 

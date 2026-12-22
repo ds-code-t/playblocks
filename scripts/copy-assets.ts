@@ -23,7 +23,7 @@ function walk(dir: string): void {
 if (existsSync(DIST)) walk(SRC);
 
 /** Data files a module reads at run time, beside its code. */
-const DATA = ['workbench/tutorials.json'];
+const DATA = ['workbench/tutorials.json', 'backbone/proof.json'];
 if (existsSync(DIST)) for (const f of DATA) cpSync(join(SRC, f), join(DIST, f));
 
 // The op manifest: names, params and where each op runs, so the CLI can forward a call to the

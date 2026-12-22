@@ -44,7 +44,7 @@ npm run backbone                        # after changing a shipped definition: p
 | `write.ts`       | The one writer: a reading written back as a line by filling each template's pattern with its children; what was not edited keeps the line's own words, so an unedited reading gives its line exactly. Every line it writes is read back. |
 | `ops.ts`         | The commands.                                                                                                                                                                                                                            |
 
-Tests: `backbone.test.ts` (the proof, clashes, variants, attach, lookup, commands), `write.test.ts` (every example written back, as typed and from the templates alone; an edited reading), `rules.test.ts` (how-many words, groups, names, `save`), `scope.test.ts`, `hints.test.ts`, `project.test.ts`, `catalog.test.ts` (every catalog type a word under each of its names; one name, one definition).
+Tests: `backbone.test.ts` (the proof, clashes, variants, attach, lookup, commands), `write.test.ts` (every example written back, as typed and from the templates alone; an edited reading), `rules.test.ts` (how-many words, groups, names, `save`), `scope.test.ts`, `hints.test.ts`, `pieces.test.ts` (a line cut into the pieces the blocks show), `project.test.ts`, `catalog.test.ts` (every catalog type a word under each of its names; one name, one definition).
 
 ## Words and tags
 

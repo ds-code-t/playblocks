@@ -342,7 +342,7 @@ export interface ShotRow {
   at?: number;
   /** The picture shown at this step (the earlier one's id when it looks the same). */
   img: string;
-  /** This step's own file, when it was byte-different but looked the same . */
+  /** This step's own file, when it was byte-different but looked the same. */
   own?: string;
   /** Share of the screen changed since the step before, 0 to 1. */
   chg: number;
