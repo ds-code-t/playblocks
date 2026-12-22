@@ -58,7 +58,7 @@ import {
   wordRead,
 } from './grammar.ts';
 import { WHENEVER_ON } from './whenon.ts';
-import { isReference, onlyReference } from '../template/index.ts';
+import { isReference, onlyReference, quotedWords } from '../template/index.ts';
 
 // ---------- the reading tree ----------
 
@@ -86,8 +86,7 @@ function cannot(n: N | undefined, line: string, what: string, cause?: string): P
 
 /** A written value (a token of the line) as the evaluator's value. */
 function litValue(tok: string): Value {
-  if (tok.startsWith('"'))
-    return { kind: 'value', quote: 'double', text: tok.slice(1, -1).replace(/\\(["\\])/g, '$1') };
+  if (tok.startsWith('"')) return { kind: 'value', quote: 'double', text: quotedWords(tok.slice(1, -1)) };
   if (tok.startsWith('[~')) return { kind: 'value', quote: 'double', text: tok };
   const fence = /^('+)([\s\S]*)\1$/.exec(tok);
   if (fence) return { kind: 'value', quote: 'slot', text: fence[2] };

@@ -479,6 +479,14 @@ export function literalType(x: any) {
   return undefined;
 }
 
+/**
+ * The words a step's quoted text stands for, from what is written between its double quotes: a
+ * backslash makes a quote or a backslash plain, and is itself before anything else (`C:\temp`).
+ */
+export const quotedWords = (written: string) => written.replace(/\\(["\\])/g, '$1');
+/** Words as they are written between a step's double quotes. */
+export const inQuotes = (words: string) => words.replace(/\\(?=["\\]|$)|"/g, '\\$&');
+
 /** True when the parts carry a default, a pick or required (written as $ wrappers). */
 export function hasWrappers(p: any) {
   return !!(p.pick || p.required || p.truth || p.asJson || (p.def ?? '') !== '' || (p.ifEmpty ?? '') !== '');

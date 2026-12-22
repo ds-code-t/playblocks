@@ -67,7 +67,7 @@ export async function runKeyed(ref: string, side: TestSide): Promise<unknown> {
   if (v === null)
     throw new PbError('E_NOT_FOUND', `nothing to run called "${head}"`, {
       possibleCause:
-        'this may be because no flow (flow("Name", ...)), named step (pb(..., { name })), call in calls/ or file with that key: line has this name, or it has another name, or it is not loaded yet',
+        'this may be because no flow (flow("Name", ...)), named step (pb(..., { name })), call in calls/ or file with that $key has this name, or it has another name, or it is not loaded yet',
       candidates: [...flowNames(), ...side.namedKeys()].slice(0, 20),
     });
   return v;

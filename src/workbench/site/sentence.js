@@ -169,6 +169,23 @@ window.pbSentence = (() => {
     return b?.refusals_?.[field.name]?.[value];
   }
 
+  /** How long a menu waits for the grammar's answer (ms); after it, what was asked shows greyed. */
+  const ANSWER_WAIT = 2000;
+  /**
+   * A block with offers opens its menu when the grammar has answered about them: the click that selects
+   * the block opens its menu too, so the answer may still be on its way.
+   */
+  const MENU_AFTER_ANSWER = {
+    showContextMenu(e) {
+      const open = () => B.BlockSvg.prototype.showContextMenu.call(this, e);
+      const asked = this.isInFlyout || !lineOf(this) ? undefined : asking(this);
+      if (!asked || asked.answered) return open();
+      Promise.race([asked.answer, new Promise((r) => setTimeout(r, ANSWER_WAIT))]).then(() => {
+        if (!this.isDeadOrDying?.()) open();
+      });
+    },
+  };
+
   // ---- blocks ----
   /** The classes the look keys on: the kind of block, its role, and each field's part in it. */
   function decorate(b) {
@@ -210,6 +227,7 @@ window.pbSentence = (() => {
   /** A phrase: its words and its slots in a row, then the join and the next phrase. */
   function phraseDef(kind) {
     return {
+      ...MENU_AFTER_ANSWER,
       init() {
         this.tpl_ = [];
         this.setOutput(true, 'Phrase');
@@ -347,13 +365,13 @@ window.pbSentence = (() => {
   const R = () => window.pbRef;
   /**
    * A value as written, cut for showing: a quoted text (its words and the references in it), one
-   * reference on its own, or a number. Anything else (a list of values, a word) is shown as written.
+   * reference on its own (whole, whatever it holds), or a number. Anything else (a list of values, a
+   * word) is shown as written.
    */
   function segmentsOf(raw) {
     const s = String(raw ?? '');
     const lone = s === s.trim() ? R()?.onlyReference(s) : undefined;
-    if (lone !== undefined && !R().hasReference(lone))
-      return { open: '', close: '', segs: [{ t: 'ref', v: lone, raw: lone }] };
+    if (lone !== undefined) return { open: '', close: '', segs: [{ t: 'ref', v: lone, raw: lone }] };
     for (const o of quotes()) {
       const c = o;
       if (s.length < 2 || !s.startsWith(o) || !s.endsWith(c)) continue;
@@ -555,6 +573,7 @@ window.pbSentence = (() => {
   const VALUE_TIP =
     'A value: text, a number, or a reference (the teal chip). Right-click to insert a reference.';
   B.Blocks.sb_value = {
+    ...MENU_AFTER_ANSWER,
     init() {
       this.raw_ = '"…"';
       this.setOutput(true, 'Operand');
@@ -713,11 +732,23 @@ window.pbSentence = (() => {
       if (sw) this.setValue_(rawOf({ ...this.cut_, segs: segmentsOf(sw.flipped).segs }));
     },
     /**
+     * The references of its step that cannot be read (a hint's `refs`, their insides as the step writes
+     * them) and what is said of them: each that stands here is marked, the whole value when it is drawn
+     * without chips.
+     */
+    setUnread_(refs, why) {
+      const raw = String(this.value_() ?? '');
+      this.unread_ = refs?.some((r) => raw.includes(`{{${r}}}`)) ? { refs, why } : undefined;
+      this.restyle_();
+    },
+    /**
      * Where its value comes from, drawn on it: each reference chip by its own style (dashed for an
      * external reference, a mark before its name), and the whole value when it is fixed when a browser
      * opens (a property given on the opening step).
      */
     restyle_() {
+      const root = this.getSvgRoot?.();
+      root?.toggleAttribute('data-pb-unread', !!this.unread_ && !this.cut_);
       if (!this.cut_) return;
       this.cut_.segs.forEach((x, i) => {
         if (x.t !== 'ref') return;
@@ -731,9 +762,13 @@ window.pbSentence = (() => {
           f.glyph_ = glyph;
           f.forceRerender?.();
         }
-        f.setTooltip?.(id !== 'normal' ? `${st.label}: ${st.help}` : this.switch_ ? SWITCH_TIP : VALUE_TIP);
+        const unread = this.unread_?.refs.includes(f.getValue()) ? this.unread_.why : undefined;
+        f.setTooltip?.(
+          unread ?? (id !== 'normal' ? `${st.label}: ${st.help}` : this.switch_ ? SWITCH_TIP : VALUE_TIP),
+        );
         const g = f.getSvgRoot?.();
         if (g) g.dataset.pbStyle = id;
+        g?.toggleAttribute('data-pb-unread', !!unread);
       });
       // The style its outline shows: fixed, or its lone reference's, else normal.
       this.style_ = this.fixed_
@@ -741,8 +776,7 @@ window.pbSentence = (() => {
         : this.kind_ === 'ref'
           ? (this.getField('R0')?.style_ ?? 'normal')
           : 'normal';
-      const g = this.getSvgRoot?.();
-      if (g) g.dataset.pbStyle = this.style_;
+      if (root) root.dataset.pbStyle = this.style_;
     },
     /** Fixed when a browser opens: a property's name or value on the step that opens it. */
     setFixed_(on) {
@@ -826,6 +860,7 @@ window.pbSentence = (() => {
 
   /** The query object: its head by part, and the parts clipped onto it. */
   B.Blocks.sb_query = {
+    ...MENU_AFTER_ANSWER,
     init() {
       this.parts_ = true;
       this.head_ = {};
@@ -1354,13 +1389,30 @@ window.pbSentence = (() => {
     });
   }
 
+  /** The blocks whose offers are asked about: a query, a value and a phrase. */
+  const hasOffers = (b) => b?.type === T.query || b?.type === T.value || isPhrase(b);
   /**
-   * Ask the grammar about each offer before a menu opens: every candidate line is read once, and
-   * an offer whose line does not read is greyed with the grammar's reason.
+   * The asking about a block's offers for its line as it stands: the one under way or answered, or a
+   * new one. `answered` once the grammar has said; a question that failed is asked again next time.
+   */
+  function asking(block) {
+    const line = lineOf(block)?.sentence_();
+    if (block.asked_?.line === line) return block.asked_;
+    const mine = { line, answered: false };
+    block.asked_ = mine;
+    mine.answer = askAbout(block).then((ok) => {
+      if (ok) mine.answered = true;
+      else if (block.asked_ === mine) block.asked_ = undefined;
+    });
+    return mine;
+  }
+  /**
+   * Ask the grammar about each offer of a block: every candidate line is read once, and an offer whose
+   * line does not read is greyed with the grammar's reason. Whether it answered.
    */
   async function askAbout(block) {
     const line = lineOf(block);
-    if (!line) return;
+    if (!line) return false;
     const text = line.sentence_();
     const offers = [];
     const swap = (from, to) => {
@@ -1400,7 +1452,10 @@ window.pbSentence = (() => {
         }
       });
     }
-    if (!offers.length) return;
+    if (!offers.length) {
+      block.refusals_ = {};
+      return true;
+    }
     try {
       const rs = await readLines(
         offers.map((o) => o.line),
@@ -1413,7 +1468,10 @@ window.pbSentence = (() => {
         (out[field] ??= {})[value] = rs[k].message;
       });
       block.refusals_ = out;
-    } catch {}
+      return true;
+    } catch {
+      return false;
+    }
   }
   /** What a query offers to clip on: a position, a name, a type, each relation word with a placeholder thing. */
   function queryOffers(q) {
@@ -1570,6 +1628,8 @@ window.pbSentence = (() => {
       weight,
     });
   };
+  /** Whether a menu's offer is greyed: the grammar refuses its line, or has not answered yet. */
+  const notHere = (b, label) => !!lineOf(b) && (!b.asked_?.answered || !!b.refusals_?.MENU?.[label]);
   // Clip a part onto a query: each offer the grammar reads.
   const QUERY_PARTS = ['a position (2nd)', 'a name ("…")', 'a type (Button)'];
   for (const label of QUERY_PARTS)
@@ -1580,7 +1640,7 @@ window.pbSentence = (() => {
         b?.type === T.query &&
         !b.isCollapsed() &&
         queryOffers(b).some(([l]) => l === label) &&
-        (b.refusals_?.MENU?.[label] ? 'disabled' : true),
+        (notHere(b, label) ? 'disabled' : true),
       (b) => clipOn(b, label),
       -3,
     );
@@ -1659,20 +1719,24 @@ window.pbSentence = (() => {
   );
   /**
    * A value masked, or shown again (`pbPills.maskOf`): whether it is masked, and the value written the
-   * other way. Undefined for a value it does not go for: a slot, a list, a value read as a type.
+   * other way. It is read as it is written, however it is drawn. Undefined for a value it does not go
+   * for: a slot, a list, a value read as a type.
    */
   function masking(b) {
-    const cut = b?.type === T.value && !b.isInFlyout ? b.cut_ : null;
+    if (b?.type !== T.value || b.isInFlyout) return undefined;
+    const raw = String(b.value_() ?? '');
     const q = quotes()[0];
-    if (!cut || (cut.open && cut.open !== q)) return undefined;
-    const m = window.pbPills.maskOf(rawOf({ open: '', close: '', segs: b.liveSegs_() }), !!cut.open);
-    return m && { on: m.on, raw: m.quoted ? `${q}${m.text}${q}` : m.text };
+    const text = unquote(raw);
+    // One text: another value's quote, or a quote inside it that no backslash makes plain, is none.
+    if (text && (text.q !== q || text.inner.replace(/\\./gs, '').includes(q))) return undefined;
+    const m = window.pbPills.maskOf(text ? R().quotedWords(text.inner) : raw, !!text);
+    return m && { on: m.on, raw: m.quoted ? `${q}${R().inQuotes(m.text)}${q}` : m.text };
   }
   const MASK = 'Mask this value';
   add(
     'sb_v_mask',
     (b) => (masking(b).on ? 'Stop masking this value' : MASK),
-    (b) => !!masking(b) && (b.refusals_?.MENU?.[MASK] ? 'disabled' : true),
+    (b) => !!masking(b) && (notHere(b, MASK) ? 'disabled' : true),
     (b) => b.setValue_(masking(b).raw),
     -3,
   );
@@ -2048,7 +2112,11 @@ window.pbSentence = (() => {
       }
       if (e.type === B.Events.SELECTED && e.newElementId) {
         const b = ws.getBlockById(e.newElementId);
-        if (b && (b.type === T.query || b.type === T.value || isPhrase(b))) askAbout(b);
+        if (b && hasOffers(b) && !b.isInFlyout) {
+          // Asked afresh: the project's words may have changed since; a question under way stands.
+          if (b.asked_?.answered) b.asked_ = undefined;
+          asking(b);
+        }
       }
     });
   }

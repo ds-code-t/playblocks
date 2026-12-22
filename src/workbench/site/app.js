@@ -4797,6 +4797,9 @@
             'pb-hint',
           );
           b.getSvgRoot()?.classList.toggle('pb-hinted', mine.length > 0);
+          // A hint about a reference marks it where it stands, with what it says.
+          const about = mine.find((h) => h.refs);
+          for (const d of b.getDescendants(false)) d.setUnread_?.(about?.refs, about?.message);
           // Steps that can never run are shaded: this step, or the steps nested under it.
           const dead = mine.find((h) => h.shade);
           const under = b.getDescendants(false).slice(1);

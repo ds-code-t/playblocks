@@ -36,7 +36,7 @@ function countCheck(rep: StepAction, engine: Engine): string | undefined {
     return undefined;
   }
 }
-import { hasReference, references } from '../template/index.ts';
+import { hasReference, references, unreadReferences } from '../template/index.ts';
 
 interface Hint {
   /** The kind, for turning a kind off. */
@@ -46,6 +46,8 @@ interface Hint {
   message: string;
   /** A fix: a sentence to insert before or after the step, or to put in its place. */
   fix?: { label: string; insert?: 'before' | 'after'; replace?: boolean; sentence: string };
+  /** The references of the step it is about (the inside of each, as the step writes it), marked where they stand. */
+  refs?: string[];
   /** Code that can never run: the step itself (part of it), or the steps nested under it, shaded. */
   shade?: 'this' | 'nested';
 }
@@ -280,10 +282,25 @@ defineHint({
   },
 });
 
+// A reference that cannot be read stops its step when it runs, and Save refuses it: said while it is
+// written, each on the reference it is about.
+defineHint({
+  id: 'reference-does-not-read',
+  about: 'a reference that cannot be read',
+  check(steps, i) {
+    const bad = unreadReferences(steps[i]!.sentence);
+    if (!bad.length) return undefined;
+    return {
+      message: `This step cannot run: ${bad.map((x) => x.why).join('; ')}`,
+      refs: bad.map((x) => x.raw),
+    };
+  },
+});
+
 // A key read but never saved or checked (unfilled templates): a typo there quietly
 // reads as null, or stays unfilled in text. Saved earlier in the same list, a data file's key, a
 // named step, a reserved $ value, a source (env:, data:, ...) or a check (has a value, $default,
-// is fully resolved) all count as known.
+// is fully resolved) all count as known. A reference that cannot be read names nothing.
 defineHint({
   id: 'unknown-key',
   about: 'a {{key}} that nothing saves, and nothing checks',
@@ -304,9 +321,11 @@ defineHint({
         checked.add(m[1]!);
     }
     const unknown: string[] = [];
+    const unread = new Set(unreadReferences(s.sentence).map((x) => x.raw));
     for (const r of references(s.sentence)) {
-      const head = /^[A-Za-z_][\w-]*(?=[\s.[]|$)/.exec(r.raw)?.[0];
-      if (!head) continue;
+      // A name may hold spaces (`{{first name}}`): it ends at a dot, a bracket or the reference's end.
+      const head = /^[A-Za-z_][\w -]*(?=[.[]|$)/.exec(r.raw)?.[0].trim();
+      if (!head || unread.has(r.raw)) continue;
       if (saved.has(head) || checked.has(head) || unknown.includes(head)) continue;
       if (['it', 'true', 'false', 'null', 'parent'].includes(head)) continue;
       if (catalogEntry(head) || catalogEntry(head, 'call') || catalogEntry(head, 'flow')) continue;

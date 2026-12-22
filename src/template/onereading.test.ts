@@ -91,3 +91,21 @@ test('the head of a reference has one reading: layers, a source, or none', () =>
   assert.match(checkTemplate('{{run,nope:x}}')[0] ?? '', /known layers/);
   assert.throws(() => resolve('{{step: return "1"}}'), /is read where a step runs/);
 });
+
+test("words between a step's double quotes: a backslash makes a quote or a backslash plain, and is itself elsewhere", () => {
+  for (const [written, words] of [
+    [String.raw`pa\"ss`, 'pa"ss'],
+    [String.raw`C:\temp`, String.raw`C:\temp`],
+    [String.raw`ends in \\`, 'ends in \\'],
+    [String.raw`\\\\server`, String.raw`\\server`],
+    [String.raw`\\\"`, String.raw`\"`],
+  ]) {
+    assert.equal(reference.quotedWords(written), words, written);
+    assert.equal(reference.quotedWords(reference.inQuotes(words)), words, words);
+  }
+  assert.equal(
+    reference.inQuotes(String.raw`C:\temp`),
+    String.raw`C:\temp`,
+    'written with no more than it needs',
+  );
+});

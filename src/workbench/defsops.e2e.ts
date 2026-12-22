@@ -148,7 +148,7 @@ test('a word tag switched out of the menus: its words are not offered, the profi
   const tag = async (at: string) =>
     ((await agent('defs.tree', at, '--inherited')).nodes as Tag[]).find((n) => n.name === 'mouse');
   assert.equal((await tag('project/tag'))?.menus, true);
-  // Off in the project: the menus leave hover out; the line still reads.
+  // Off in the project: the menus leave out every word done with the mouse; the line still reads.
   await agent(
     'profile.grammar',
     'default',
@@ -162,8 +162,16 @@ test('a word tag switched out of the menus: its words are not offered, the profi
   assert.deepEqual(JSON.parse(readFileSync(join(dir, 'grammar.json'), 'utf8')).tags, {
     mouse: { about: 'Done with the mouse.', menus: false },
   });
-  assert.ok(!(await menuVerbs()).includes('hover over'));
-  assert.ok((await menuVerbs()).includes('click'));
+  const verbs = await menuVerbs();
+  assert.deepEqual(
+    ['hover over', 'click', 'enter', 'press'].map((v) => [v, verbs.includes(v)]),
+    [
+      ['hover over', false],
+      ['click', false],
+      ['enter', true],
+      ['press', true],
+    ],
+  );
   await agent('grammar.read', 'hover over the "Save" Button');
   assert.equal((await tag('project/tag'))?.menus, false);
   // Back on in Pega only: the profile's own change, the project's stays.

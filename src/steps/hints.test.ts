@@ -41,6 +41,7 @@ test('hints: a repeat with no count check before it (with its fix), a plain plur
       'unused-name',
       'dead-code',
       'plural-means-two',
+      'reference-does-not-read',
       'unknown-key',
       'it-reach',
     ],
@@ -103,6 +104,21 @@ test('unknown-key: a key nothing saves or checks gets a hint; saved, checked or 
   );
   // A list that saves nothing may read what its caller saved: no hint.
   assert.deepEqual(ids(['enter "{{name}}" into the "Name" Textbox']), []);
+});
+
+test('a reference that cannot be read says why, and no other hint reads a name out of it', () => {
+  const list = hintsFor(['save "Ada" as "who"', 'enter "{{name | upper}} {{who}}" into the "Name" Textbox']);
+  assert.deepEqual(
+    list.filter((h) => h.id !== 'unused-name').map((h) => [h.id, h.step, h.refs]),
+    [['reference-does-not-read', 1, ['name | upper']]],
+  );
+  assert.match(list.at(-1)!.message, /This step cannot run: in \{\{name \| upper\}\}: "\|" in the name/);
+  // A name with spaces is one name.
+  assert.deepEqual(hintsFor(['save "Ada" as "first name"', 'log {{first name}}']), []);
+  assert.match(
+    hintsFor(['save "Ada" as "first name"', 'log {{frist name}}']).at(-1)!.message,
+    /\{\{frist name\}\} is not saved/,
+  );
 });
 
 test('hints: a name saved with "as" that nothing after it uses', () => {

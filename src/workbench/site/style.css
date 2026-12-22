@@ -2373,6 +2373,14 @@ g.sb-value[data-pb-style="fixed"] > path {
   stroke-width: 2px;
 }
 
+/* A reference that cannot be read: its chip, or the whole value when it is drawn without chips. */
+g.sb-chip[data-pb-unread] > rect,
+g.sb-value[data-pb-unread] > path {
+  stroke: #dc2626 !important;
+  stroke-width: 3px;
+  stroke-dasharray: none;
+}
+
 /* A type's accepts as a checklist of the menus' words. */
 .pb-checklist {
   position: fixed;

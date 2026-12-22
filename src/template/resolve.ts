@@ -1072,15 +1072,8 @@ const JSONATA_FUNCTIONS = new Set(
 const badHead = (inner: string, known: string): string =>
   `in {{${inner}}}: expected ${known} before the colon`;
 
-/**
- * What is wrong with a reference, without running it. `known` adds the project's own functions
- * (read from its source by the Workbench, which never runs it).
- */
-export function templateProblem(
-  raw: string,
-  _cwd: string = process.cwd(),
-  known: string[] = [],
-): string | undefined {
+/** Why a reference cannot be read, found without running it; undefined when it can. */
+export function unreadable(raw: string): string | undefined {
   if (raw.includes('{{')) return undefined; // nested: checked when the inner value is known
   // The familiar operators (&&, ||, ??) are read as their JSONata forms, as when it runs.
   let head = raw.trim();
@@ -1103,6 +1096,17 @@ export function templateProblem(
   } catch (e) {
     return (e as Error).message;
   }
+  return undefined;
+}
+
+/**
+ * What is wrong with a reference, without running it. `known` adds the project's own functions
+ * (read from its source by the Workbench, which never runs it).
+ */
+export function templateProblem(raw: string, known: string[] = []): string | undefined {
+  const problem = unreadable(raw);
+  if (problem || raw.includes('{{')) return problem;
+  const head = rewriteOperators(raw.trim());
   // A function nobody defined: an error now, not when the step runs.
   const ours = new Set([...queryFunctionNames(), ...known]);
   for (const m of unquoted(head).matchAll(/\$([A-Za-z_]\w*)\s*\(/g))

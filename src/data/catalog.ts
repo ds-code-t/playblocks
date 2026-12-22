@@ -1,7 +1,7 @@
 // The key catalog. Any YAML or JSON file in the project is data, keyed by its file name: users.yaml
 // with "admin:" gives users.admin. Folders never form part of a key, so files can move freely.
 // Suffixes mark what is not plain data: name.call.yaml, name.flow.ts, name.selectors.yaml. A file
-// may declare its own key with a top-level "key:". Two files claiming one key is an error naming
+// may declare its own key with a top-level `$key`. Two files claiming one key is an error naming
 // both.
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { basename, join, relative } from 'node:path';
@@ -115,17 +115,17 @@ export function catalog(root: string = process.cwd()): Map<string, Entry> {
         const text = readFileSync(full, 'utf8');
         let own: string | undefined;
         if (/\.json$/i.test(name)) {
-          // Only a top-level "key" field names the key (a nested one is ordinary data).
-          if (/"\$?key"/.test(text)) {
+          // Only a top-level `$key` names the key (a nested one, and a field `key`, are ordinary data).
+          if (text.includes('"$key"')) {
             try {
-              const v = JSON.parse(text) as { key?: unknown; $key?: unknown };
-              const k = v && typeof v === 'object' && !Array.isArray(v) ? (v.$key ?? v.key) : undefined;
+              const v = JSON.parse(text) as { $key?: unknown };
+              const k = v && typeof v === 'object' && !Array.isArray(v) ? v.$key : undefined;
               if (typeof k === 'string') own = k;
             } catch {
               // a broken file is reported when its key is used
             }
           }
-        } else own = /^\$?key:\s*["']?([\w.-]+)["']?\s*$/m.exec(text.slice(0, 400))?.[1];
+        } else own = /^["']?\$key["']?:\s*["']?([\w.-]+)["']?\s*$/m.exec(text.slice(0, 400))?.[1];
         if (own) key = own;
       }
       const id = ks.kind === 'data' ? key : `${ks.kind}:${key}`;
@@ -154,12 +154,12 @@ function checkClash(e: Entry, root: string): void {
       `two files claim the key "${e.key}": ${toPosix(relative(root, e.file))} and ${toPosix(relative(root, e.clash))}`,
       {
         possibleCause:
-          'this may be because two files ended up with the same key (each key belongs to one file; a key: line gives a file another)',
+          'this may be because two files ended up with the same key (each key belongs to one file; a $key line gives a file another)',
       },
     );
 }
 
-/** The value of a data key's file (without the "key:" line), loaded on first use. */
+/** The value of a data key's file (without its `$key` line), loaded on first use. */
 export function entryValue(e: Entry, root: string = process.cwd()): unknown {
   checkClash(e, root);
   if (!e.loaded) {
@@ -168,10 +168,10 @@ export function entryValue(e: Entry, root: string = process.cwd()): unknown {
       v &&
       typeof v === 'object' &&
       !Array.isArray(v) &&
-      (typeof (v as { key?: unknown }).key === 'string' || typeof (v as { $key?: unknown }).$key === 'string')
+      typeof (v as { $key?: unknown }).$key === 'string'
     ) {
-      // The file's own key ($key, or the older key:) names it; it is not part of the value.
-      const { key: _k, $key: _dk, ...rest } = v as Record<string, unknown>;
+      // The file's own key names it; it is not part of the value.
+      const { $key: _k, ...rest } = v as Record<string, unknown>;
       e.value = rest;
     } else e.value = v;
     e.loaded = true;

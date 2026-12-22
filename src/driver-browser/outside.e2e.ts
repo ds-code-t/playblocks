@@ -3,7 +3,9 @@
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
+import { join } from 'node:path';
 import { test } from 'node:test';
+import { pathToFileURL } from 'node:url';
 import { chromium, type Page } from '@playwright/test';
 import { detectBrowsers } from '../config/index.ts';
 import { queryOne, type Recipe, RECIPES, Snapshot } from '../snapshot/index.ts';
@@ -173,6 +175,36 @@ test('a bordered frame: both readers lay its document inside the border and mark
   assert.equal(driver.lastBase?.base, 'walker');
   assert.deepEqual(outsideRead, { inside: [67, 77], focused: ['input'] });
   assert.deepEqual(inPage, outsideRead);
+});
+
+test("both readers write the colour of a left border, so a message is told by its accent bar in either's read", async (t) => {
+  const browser = await launch();
+  t.after(() => browser.close());
+  const page = await browser.newPage({ viewport: { width: 800, height: 600 } });
+  await page.goto(pathToFileURL(join(import.meta.dirname, 'fixtures', 'reader.html')).href);
+  await page.waitForSelector('html[data-ready]');
+  await page.evaluate(() => {
+    const note = document.createElement('p');
+    note.style.borderLeft = '4px solid rgb(200, 30, 30)';
+    note.textContent = 'Could not save';
+    document.body.append(note);
+  });
+  const driver = new BrowserDriver(page);
+  /** Each element with a border, in the page's order (the page cannot reach into a closed root). */
+  const read = async (recipe: Recipe) =>
+    [...(await driver.snapshot(recipe)).html.matchAll(/<([a-z][\w-]*)\s([^>]*)>/g)]
+      .filter((m) => !m[2].includes('data-pb-closed='))
+      .flatMap((m) => {
+        const colour = /data-pb-border="([^"]*)"/.exec(m[2])?.[1];
+        return colour ? [`${m[1]} ${colour}`] : [];
+      });
+  const outside = await read(RECIPES.step);
+  assert.equal(driver.lastBase?.base, 'domsnapshot');
+  const inPage = await read({ ...RECIPES.step, base: 'walker' });
+  assert.equal(driver.lastBase?.base, 'walker');
+  assert.ok(outside.length > 10, outside.join());
+  assert.equal(outside.at(-1), 'p 200,30,30');
+  assert.deepEqual(inPage, outside);
 });
 
 test('every option chosen in a list that takes several is kept, as the page reads them', async (t) => {

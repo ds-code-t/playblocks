@@ -471,7 +471,7 @@ const specSave = defineOp({
     // Templates must be valid before they are written (unknown functions, bad escapes).
     const known = projectFunctions(ctx.cwd);
     eachStep(i.model.blocks, (b) => {
-      const bad = checkTemplate(b.sentence, ctx.cwd, known);
+      const bad = checkTemplate(b.sentence, known);
       if (bad.length) throw new PbError('E_INPUT', `step "${b.sentence}": ${bad[0]}`);
     });
     const text = emitSpec(i.model);
@@ -524,7 +524,7 @@ function checkSpecText(text: string, cwd?: string): SpecProblem[] {
     } catch (e) {
       out.push({ line: c.line, problem: (e as Error).message, sentence });
     }
-    for (const p of checkTemplate(sentence, cwd, known)) out.push({ line: c.line, problem: p, sentence });
+    for (const p of checkTemplate(sentence, known)) out.push({ line: c.line, problem: p, sentence });
   }
   // `it` over the file's real nesting: under a subjectless header it is an error.
   out.push(...itReachProblems(text));

@@ -30,8 +30,8 @@ import { PbError } from '../registry/index.ts';
 import { deltaOps } from './deltaops.ts';
 import { rootNames } from './query.ts';
 import { toQuery } from './reading.ts';
-import { readHead, scan } from './reference.ts';
-import { onResolve, resolve, templateProblem } from './resolve.ts';
+import { readHead, references, scan } from './reference.ts';
+import { onResolve, resolve, templateProblem, unreadable } from './resolve.ts';
 import { toPosix } from '../paths/index.ts';
 
 /** Paths are shown with / on every OS. */
@@ -44,7 +44,7 @@ const READ = {
 } as const;
 
 /** Problems in one template: bad syntax or unknown functions (for checks before a run). */
-export function checkTemplate(text: string, cwd?: string, known: string[] = []): string[] {
+export function checkTemplate(text: string, known: string[] = []): string[] {
   const out: string[] = [];
   let parts: ReturnType<typeof scan>;
   try {
@@ -54,10 +54,18 @@ export function checkTemplate(text: string, cwd?: string, known: string[] = []):
   }
   for (const p of parts) {
     if (p.kind !== 'ref') continue;
-    const problem = p.problem ?? templateProblem(p.raw, cwd, known);
+    const problem = p.problem ?? templateProblem(p.raw, known);
     if (problem) out.push(problem);
   }
   return out;
+}
+
+/** The references of a text that cannot be read, each with why: its inside, as the text writes it. */
+export function unreadReferences(text: string): { raw: string; why: string }[] {
+  return references(text).flatMap((r) => {
+    const why = r.problem ?? unreadable(r.raw);
+    return why === undefined ? [] : [{ raw: r.raw, why }];
+  });
 }
 
 /** The top-level keys a line's {{ }} references read. */
@@ -277,8 +285,8 @@ const keysWrite = defineOp({
         const have = js(at.length ? doc.getIn(at, true) : doc.contents);
         if (plain(want) && plain(have)) {
           for (const k of Object.keys(have as object)) {
-            // The file's own "key:" line is not part of its value; keep it.
-            if (!at.length && (k === 'key' || k === '$key')) continue;
+            // The file's own `$key` line is not part of its value; keep it.
+            if (!at.length && k === '$key') continue;
             if (!Object.hasOwn(want as object, k)) {
               doc.deleteIn([...at, k]);
               structural = true;
@@ -323,7 +331,7 @@ export const templateCheck = defineOp({
     'Problems in a {{ }} template (bad syntax, unknown functions, a name read as subtraction), for red pills',
   tags: READ,
   params: { text: { type: 'string', required: true, pos: 0 } },
-  run: (i: { text: string }, ctx) => ({ problems: checkTemplate(i.text, ctx.cwd) }),
+  run: (i: { text: string }) => ({ problems: checkTemplate(i.text) }),
 });
 
 /** One level of a value, for the click-in tree: name, kind and a short preview of each part. */
@@ -488,7 +496,7 @@ export const keysRename = defineOp({
       // Path segments inside the file, with the file's own name first (as for catalog keys).
       const segs = 'inner' in entry ? [head, ...(entry.inner as string[])] : i.from.split('.');
       const own = new RegExp(
-        `^(\\s*\\$?key:\\s*['"]?)${head.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(['"]?\\s*)$`,
+        `^(\\s*["']?\\$key["']?:\\s*['"]?)${head.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(['"]?,?\\s*)$`,
         'm',
       );
       if (segs.length === 1 && own.test(text)) {

@@ -32,8 +32,8 @@ test('sign in', async ({ page }) => {
 });
 `;
 
-async function open(t: TestContext): Promise<{ dir: string; page: Page }> {
-  const dir = freshProject(t, { 'package.json': '{ "type": "module" }\n', 'p.spec.ts': SPEC });
+async function open(t: TestContext, spec = SPEC): Promise<{ dir: string; page: Page }> {
+  const dir = freshProject(t, { 'package.json': '{ "type": "module" }\n', 'p.spec.ts': spec });
   const wb = await startWorkbench({ cwd: dir, registry: await loadRegistry(), host: false });
   t.after(() => wb.stop());
   const page = await browser.newPage({ viewport: { width: 1500, height: 950 } });
@@ -116,6 +116,63 @@ test('a value is masked from its menu: the file, the run and the record follow, 
     await has(page, shown);
   }
   assert.ok(!(await values(page)).some((v: string) => v.includes('$mask')));
+});
+
+test('the menu waits for the grammar: an offer it refuses is greyed the first time too', async (t) => {
+  const { page } = await open(t);
+  // The grammar answers late, so the click that selects a value is over long before.
+  await page.route('**/invoke', async (route) => {
+    if (route.request().postData()?.includes('"sentence.read"')) await new Promise((r) => setTimeout(r, 500));
+    await route.continue();
+  });
+  // A name is no place for a function, a value is.
+  const name = await menuOf(page, '"login"');
+  assert.equal(await name.count(), 1);
+  assert.match((await name.getAttribute('class')) ?? '', /blocklyMenuItemDisabled/);
+  await page.keyboard.press('Escape');
+  const value = await menuOf(page, '"ada-l"');
+  assert.doesNotMatch((await value.getAttribute('class')) ?? '', /blocklyMenuItemDisabled/);
+});
+
+test('a text with a reference, a quote or a backslash in it is masked and shown again as it was', async (t) => {
+  const texts = ['"A {{memo}} b"', '"{{env:TOKEN}}"', '"{{run,test:pw}}"', '"pa\\"ss"', '"C:\\temp"'];
+  const { dir, page } = await open(
+    t,
+    `import { pb, test } from 'playblocks';\n\ntest('texts', async () => {\n${texts
+      .map((x, i) => `  await pb(${JSON.stringify(`save ${x} as "v${i}"`)});\n`)
+      .join('')}});\n`,
+  );
+  for (const x of texts) {
+    await (await menuOf(page, x)).click();
+    await page.waitForFunction(
+      (v) =>
+        !(window as any).pbWorkspace
+          .getAllBlocks(false)
+          .some((b: any) => b.type === 'sb_value' && b.value_() === v),
+      x,
+    );
+  }
+  const masked = (await values(page)).filter((v: string) => v.includes('$mask'));
+  assert.equal(masked.length, texts.length, masked.join());
+  assert.ok(masked.includes('{{$mask("pa\\"ss")}}'), masked.join());
+  // Each is one chip, drawn as a secret, whatever its text holds.
+  await page.waitForFunction(
+    (n) => document.querySelectorAll('g.sb-chip[data-pb-style="secret"]').length === n,
+    texts.length,
+  );
+  await page.click('#save');
+  await page.waitForFunction(() => /Saved/i.test(document.querySelector('#status')?.textContent ?? ''));
+  assert.equal(readFileSync(join(dir, 'p.spec.ts'), 'utf8').match(/\$mask\(/g)?.length, texts.length);
+  for (const [i, v] of masked.entries()) {
+    const item = await menuOf(page, v);
+    assert.match((await item.textContent()) ?? '', /Stop masking this value/, v);
+    await item.click();
+    await has(page, texts[i]);
+  }
+  assert.deepEqual(
+    (await values(page)).filter((v: string) => !/^"v\d"$/.test(v)),
+    texts,
+  );
 });
 
 test("a step's blocks and the Blocks tab take one colour from the role sheet", async (t) => {

@@ -3,7 +3,8 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { tempDir } from '../../scripts/testkit.ts';
-import { resetCatalog, resetTree } from '../data/index.ts';
+import { catalogKeys, resetCatalog, resetTree } from '../data/index.ts';
+import { resolve } from './index.ts';
 import { dataFiles, dataTree, keysRename, templateCheck } from './ops.ts';
 
 const ctxOf = (cwd: string) => ({ cwd }) as never;
@@ -82,4 +83,36 @@ test('the click-in tree, the file selector, red pills and rename everywhere', (t
   const y = readFileSync(join(dir, 'data', 'users', 'alice.yaml'), 'utf8');
   assert.match(y, /^title: admin$/m);
   assert.match(y, /# Alice/, 'comments stay');
+});
+
+test("a file's own key is its $key; a field called key is data like any other", (t) => {
+  const dir = tempDir(t, 'pb-ownkey-');
+  mkdirSync(join(dir, 'data'));
+  const at = (name: string) => join(dir, 'data', name);
+  writeFileSync(at('license.yaml'), 'key: ABC-123\nowner: Ada\n');
+  writeFileSync(at('badge.json'), '{ "key": "K-9", "owner": "Bo" }');
+  writeFileSync(at('staff.yaml'), '$key: people\nkey: P-1\nadmin: Ada\n');
+  writeFileSync(at('extra.json'), '{\n  "$key": "more",\n  "key": "M-1"\n}\n');
+  const fresh = () => {
+    resetTree();
+    resetCatalog();
+  };
+  fresh();
+  t.after(fresh);
+  assert.deepEqual(
+    catalogKeys(dir)
+      .map((k) => k.key)
+      .sort(),
+    ['badge', 'license', 'more', 'people'],
+  );
+  const read = (text: string) => resolve(text, { cwd: dir });
+  assert.deepEqual(read('{{key: license}}'), { key: 'ABC-123', owner: 'Ada' });
+  assert.deepEqual(read('{{key: badge}}'), { key: 'K-9', owner: 'Bo' });
+  assert.deepEqual(read('{{key: people}}'), { key: 'P-1', admin: 'Ada' });
+  assert.equal(read('{{key: more.key}}'), 'M-1');
+  // Renaming a key changes the $key of its file and no other field.
+  run(keysRename, { from: 'people', to: 'crew', apply: true }, dir);
+  run(keysRename, { from: 'more', to: 'rest', apply: true }, dir);
+  assert.equal(readFileSync(at('staff.yaml'), 'utf8'), '$key: crew\nkey: P-1\nadmin: Ada\n');
+  assert.equal(readFileSync(at('extra.json'), 'utf8'), '{\n  "$key": "rest",\n  "key": "M-1"\n}\n');
 });

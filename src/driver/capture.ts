@@ -427,6 +427,11 @@ export function capturePage(opts: CaptureOptions): CaptureResult {
           ` data-pb-scroll="${r1(el.scrollLeft)},${r1(el.scrollTop)},${el.scrollWidth},${el.scrollHeight},${el.clientWidth},${el.clientHeight}"`,
         );
       }
+      // An accent bar down its left side (a status message's colour): kept beside its colours.
+      if (Number.parseFloat(cs.borderLeftWidth) >= 2) {
+        const bc = rgb(cs.borderLeftColor);
+        if (bc) parts.push(` data-pb-border="${bc.r},${bc.g},${bc.b}"`);
+      }
       const ownText = Array.from(el.childNodes).some((c) => c.nodeType === 3 && (c.textContent ?? '').trim());
       if (ownText) {
         const fg = rgb(cs.color);

@@ -109,3 +109,47 @@ test('pills are styled by where their value comes from', async (t) => {
   );
   await shot(page, { path: process.env.PB_SHOT ?? '/tmp/valuestyles.png' });
 });
+
+test('a reference that cannot be read is marked where it stands, with what is wrong, until it reads', async (t) => {
+  const dir = freshProject(t, {
+    'package.json': '{ "type": "module" }\n',
+    'p.spec.ts': `import { test, pb } from 'playblocks';
+
+test('p', async () => {
+  await pb('save "Ada" as "who"');
+  await pb('save "{{who | upper}} {{who}}" as "a"');
+  await pb('save {{env:HOME | upper}} as "b"');
+});
+`,
+  });
+  const wb = await startWorkbench({ cwd: dir, registry: await loadRegistry(), host: false });
+  t.after(() => wb.stop());
+  const page = await browser.newPage({ viewport: { width: 1400, height: 900 } });
+  t.after(() => page.close());
+  await page.goto(`${wb.url}&file=p.spec.ts`);
+  await page.waitForSelector('body[data-opened="p.spec.ts"]');
+  const marked = () =>
+    page.evaluate(() =>
+      [...document.querySelectorAll('g.sb-chip[data-pb-unread]')].map((g) =>
+        (g.textContent ?? '').replace(/\u00a0/g, ' '),
+      ),
+    );
+  await page.waitForFunction(() => document.querySelectorAll('g.sb-chip[data-pb-unread]').length === 2);
+  assert.deepEqual((await marked()).sort(), ['env:HOME | upper', 'who | upper']);
+  // The chip and the line say why, and what to write.
+  const says = await page.evaluate(() => {
+    const ws = (window as any).pbWorkspace;
+    const value = ws.getAllBlocks(false).find((b: any) => b.type === 'sb_value' && /env/.test(b.value_()));
+    const line = ws.getAllBlocks(false).find((b: any) => b.hints_?.some((h: any) => /env/.test(h.message)));
+    return { chip: value.getField('R0').getTooltip(), line: line.hints_.find((h: any) => h.refs).message };
+  });
+  assert.match(says.chip, /as in \{\{env:\$uppercase\(HOME\)\}\}/);
+  assert.equal(says.line, says.chip);
+  await page.evaluate(() => {
+    const ws = (window as any).pbWorkspace;
+    const value = ws.getAllBlocks(false).find((b: any) => b.type === 'sb_value' && /env/.test(b.value_()));
+    value.setValue_('{{env:$uppercase(HOME)}}');
+  });
+  await page.waitForFunction(() => document.querySelectorAll('g.sb-chip[data-pb-unread]').length === 1);
+  assert.deepEqual(await marked(), ['who | upper']);
+});
