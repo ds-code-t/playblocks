@@ -7,7 +7,7 @@
 // reading gives its line exactly and an edited one gives the grammar's wording around what was kept.
 // Every line it writes is read back, and must give the same reading: a reading the grammar has no
 // wording for is said so, never written another way.
-import { PbError } from '../registry/index.ts';
+import { PbError, takesAn } from '../registry/index.ts';
 import { endAt, type Engine, filledIn, type Reading, type ReadingNode, read, show } from './engine.ts';
 import type { TemplateDef } from './language.ts';
 import type { Production } from './lr.ts';
@@ -166,8 +166,8 @@ function joinTokens(tokens: string[], { vowel, plurals }: Index): string {
     let t = given;
     // A word with a form before a vowel takes the form the next word asks for (`an "is required" error`).
     const next = tokens[i + 1]?.replace(/^["'/]+/, '') ?? '';
-    if (vowel.has(t) && /^[aeiou]/i.test(next)) t = vowel.get(t) as string;
-    else if (before.has(t) && !/^[aeiou]/i.test(next)) t = before.get(t) as string;
+    if (vowel.has(t) && takesAn(next)) t = vowel.get(t) as string;
+    else if (before.has(t) && !takesAn(next)) t = before.get(t) as string;
     if (!t) continue;
     if (!out) out = t;
     // The mark that closes a slot is the possessive's too.

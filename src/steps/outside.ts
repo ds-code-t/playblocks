@@ -3,7 +3,7 @@
 // for an element (`Adapter.outside`); which members each has, the grammar's words say (`OUTSIDE_MEMBERS`).
 import { runNames, runOf } from '../data/index.ts';
 import type { Adapter, Thing } from '../lexicon/index.ts';
-import { PbError } from '../registry/index.ts';
+import { PbError, withArticle } from '../registry/index.ts';
 import { resolve } from '../template/index.ts';
 import { getBrowserProp, getStored, type InTab } from './browserprops.ts';
 
@@ -71,7 +71,10 @@ export function outsideOf(p: Place): NonNullable<Adapter<never>['outside']> {
     const read = thing.type ? READ[thing.type] : undefined;
     if (!read) {
       if (thing.type && UNREAD[thing.type]?.[member])
-        throw cannot(`the ${member} of a ${thing.type} is not read in a step`, UNREAD[thing.type][member]);
+        throw cannot(
+          `the ${member} of ${withArticle(thing.type)} is not read in a step`,
+          UNREAD[thing.type][member],
+        );
       return undefined;
     }
     const filled = (text: string | undefined) =>

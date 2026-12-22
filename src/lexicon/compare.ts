@@ -10,7 +10,7 @@
 // 3. neither has a type: they are two texts, seen as the adverb says (spacing tidied, case counted);
 // 4. an order word needs a type: two texts with none named take the one ordered type both are
 //    wholly written as.
-import { PbError } from '../registry/index.ts';
+import { PbError, withArticle } from '../registry/index.ts';
 import { definitionOf, type Holds, type UseContext } from './definitions.ts';
 import { isOf, plainOf, readValue, textOf, typeOf, valuesIn, whyNot, writtenAs } from './reading.ts';
 import { readAsOf } from './kept.ts';
@@ -149,8 +149,8 @@ function plainHolds(word: string, a: unknown, b: unknown, type: string, o: Compa
   const d = diff(x, y);
   if (d !== undefined) return ORDER_WORDS[word](d, within);
   if (partOf(type, 'diff')) return false;
-  throw new PbError('E_INPUT', `"${word}" does not compare a ${type}: its values have no order`, {
-    possibleCause: `this may be because a ${type} is compared with equals or is (about, or within a margin)`,
+  throw new PbError('E_INPUT', `"${word}" does not compare ${withArticle(type)}: its values have no order`, {
+    possibleCause: `this may be because ${withArticle(type)} is compared with equals or is (about, or within a margin)`,
   });
 }
 
@@ -221,7 +221,7 @@ function orderedAs(word: string, have: unknown, want: unknown): string {
   throw notComparable(
     `"${word}" compares values that come in an order (${DATED.has(word) ? 'dates, times of day' : 'numbers, money, amounts in units'}): ${shown(off)} has none`,
     dated
-      ? `this may be because a ${dated} is ${DATED.has(word) ? 'greater than or less than' : 'before or after'} another`
+      ? `this may be because ${withArticle(dated)} is ${DATED.has(word) ? 'greater than or less than' : 'before or after'} another`
       : `this may be because it is text; alphabetically orders text by its letters (is alphabetically ${word} …)`,
   );
 }
@@ -366,7 +366,7 @@ export function kindsHeld(word: string, have: unknown, type: string): unknown[] 
   if (word === 'contains' || word === 'with') return found;
   if (word === 'starts with') return found.filter((v) => text.startsWith(v) || bare.startsWith(v));
   if (word === 'ends with') return found.filter((v) => text.endsWith(v) || bare.endsWith(v));
-  throw new PbError('E_INPUT', `"${word}" does not take a kind of value (a ${type})`, {
+  throw new PbError('E_INPUT', `"${word}" does not take a kind of value (${withArticle(type)})`, {
     possibleCause:
       'this may be because a kind of value goes after equals, contains, starting with or ending with',
   });

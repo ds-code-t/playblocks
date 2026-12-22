@@ -44,6 +44,7 @@ export {
   withProject,
 } from './project.ts';
 export { lookup } from './lookup.ts';
+export { ABOUT, EXAMPLE, TEMPLATE_PARTS, WORD_KIND_PARTS, WORD_PARTS } from './parts.ts';
 export { phraseText, readPieces } from './pieces.ts';
 export { buildTables, parse } from './lr.ts';
 export { onProjectGrammar, ops } from './ops.ts';

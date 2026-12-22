@@ -18,7 +18,7 @@ import {
   valueTypeNames,
   valueTypeTags,
 } from '../lexicon/index.ts';
-import { PbError } from '../registry/index.ts';
+import { PbError, withArticle } from '../registry/index.ts';
 import { asMask, asRaw, taggedSpans, unwrapped } from './tagged.ts';
 
 /** A node of JSONata's tree of an expression. */
@@ -246,7 +246,7 @@ function noNumber(op: string, v: unknown): PbError {
   const of = typeof facts.plain === 'number' ? 'plain' : parts.find(([, x]) => typeof x === 'number')?.[0];
   return new PbError(
     'E_TEMPLATE',
-    `"${op}" works on numbers, and ${JSON.stringify(textOf(v))} is a ${facts.type}`,
+    `"${op}" works on numbers, and ${JSON.stringify(textOf(v))} is ${withArticle(facts.type)}`,
     {
       possibleCause: of
         ? `this may be because a number of it is meant (its ${of}: {{(x.${of} ${op} 2)}})`

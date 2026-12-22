@@ -61,7 +61,7 @@ import {
   valueTypeDef,
   whyNot,
 } from '../lexicon/index.ts';
-import { editDistance, PbError } from '../registry/index.ts';
+import { editDistance, PbError, withArticle } from '../registry/index.ts';
 import { byBoxes } from '../snapshot/index.ts';
 import {
   type Plan,
@@ -539,7 +539,7 @@ function operand(r: Reading, c: BindCtx): Operand {
           r,
           c.line,
           `"no ${type}" stands alone after its comparing word, not in a list`,
-          `this may be because the whole list is denied (does not contain a ${type} or …)`,
+          `this may be because the whole list is denied (does not contain ${withArticle(type)} or …)`,
         );
       const placed = !!c.leads && many(r.filters).every((f) => isNode(f) && !!placeIn(f));
       // A kind of value that is spelt like a member of its own thing: `the url` is the Page's.
@@ -553,7 +553,8 @@ function operand(r: Reading, c: BindCtx): Operand {
       const that = conditionOf(r, c);
       if (r.name === undefined)
         return { kind: 'value', quote: 'kind', text: type, ...(that ? { that } : {}) };
-      if (that) throw cannot(r, c.line, `a ${type} named by its value says all there is to say of it`);
+      if (that)
+        throw cannot(r, c.line, `${withArticle(type)} named by its value says all there is to say of it`);
       // `the "users" data`: what is kept under that name, as `{{users}}` gives it.
       if (type === 'data') return keptUnder(r, c);
       return { ...litValue(r.name as string, c), vtype: type };
@@ -1800,7 +1801,7 @@ function place(r: Reading | undefined, line: string): Unworded | undefined {
     throw cannot(
       r as N,
       line,
-      `a step takes a ${t} by its name or its place alone`,
+      `a step takes ${withArticle(t)} by its name or its place alone`,
       'this may be because it is in another Browser: a context in front leads there (in the "Alice" Browser, close the 2nd Tab)',
     );
   switch (t) {

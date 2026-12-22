@@ -18,7 +18,7 @@ import {
   type,
   userInfo,
 } from 'node:os';
-import { PbError } from '../registry/index.ts';
+import { PbError, withArticle } from '../registry/index.ts';
 
 type Fn = () => unknown | Promise<unknown>;
 
@@ -71,7 +71,7 @@ function define(name: string, given: Omit<Reserved, 'values' | 'round'>): void {
   if (had && !had.builtIn && !r.builtIn && had.fn !== r.fn)
     throw new PbError(
       'E_INPUT',
-      `$${name} is already defined (as a ${had.kind}); each reserved name is defined once`,
+      `$${name} is already defined (as ${withArticle(had.kind)}); each reserved name is defined once`,
     );
   table.set(name, r);
 }

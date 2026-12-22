@@ -19,6 +19,7 @@ import {
   kinds,
   partsOfKind,
   PbError,
+  withArticle,
 } from '../registry/index.ts';
 import { resolve, unreadReferences } from '../template/index.ts';
 import { wordKind } from './wordkinds.ts';
@@ -343,12 +344,39 @@ export function layersOf(cwd: string, chain: readonly string[], tried?: OwnDefin
         layer.refused.push({ own: d, error: e });
       }
     }
+    // One may be right by itself and not beside another, whatever the order they are read in.
+    const clashes = layer.held.flatMap((h) => {
+      const kind = known.get(h.kind);
+      const why = h.parts && kind?.among?.(h.key, h.parts, () => othersThan(h, kind, now, cwd));
+      return why ? [{ h, error: new PbError('E_CONFIG', `${h.own.file}: ${why}`) }] : [];
+    });
+    for (const { h, error } of clashes) {
+      if (!known.get(h.kind)?.tools) throw error;
+      layer.held.splice(layer.held.indexOf(h), 1);
+      layer.refused.push({ own: h.own, error });
+      if (h.above) now.set(idOf(h.kind, h.key), h.above);
+      else now.delete(idOf(h.kind, h.key));
+    }
     for (const d of defs) given.add(idOf(d.kind, d.key));
     after.set(profile, new Map(now));
     layers.push(layer);
   }
   if (!tried) folded.set(at, { stamp, conditions, layers });
   return layers;
+}
+
+/** Every other definition of a kind in force beside one: PlayBlocks' own, with what the project says over them. */
+function othersThan(
+  h: HeldDefinition,
+  kind: KindDef,
+  now: ReadonlyMap<string, HeldDefinition>,
+  cwd: string,
+): [string, Record<string, unknown>][] {
+  const all = new Map<string, [string, Record<string, unknown> | undefined]>();
+  for (const { key } of kind.entries?.(cwd) ?? []) all.set(idOf(kind.id, key), [key, kind.shipped?.(key)]);
+  for (const [id, x] of now) if (x.kind === kind.id) all.set(id, [x.key, x.parts]);
+  all.delete(idOf(h.kind, h.key));
+  return [...all.values()].flatMap(([key, parts]) => (parts ? [[key, parts]] : []));
 }
 
 /**
@@ -394,8 +422,9 @@ function partsHeld(
       'this may be because its name is spelled another way above, or it is switched off there; without `above` it stands alone',
     );
   const parts = partsOver(kind, from, d.parts);
-  const lacks = checkDefinition(kind, parts);
-  if (lacks.length) refuse(lacks.join('; '));
+  // What it gives and what it starts from may each be right and make no whole.
+  const wrong = [...checkDefinition(kind, parts), kind.check?.(d.key, parts) ?? []].flat();
+  if (wrong.length) refuse(wrong.join('; '));
   return { parts, ...(base ? { base } : {}) };
 }
 
@@ -406,11 +435,11 @@ export function definitionProblem(
   parts: Record<string, unknown> | 'off',
 ): string | undefined {
   const said = kind.said ?? kind.id;
-  if (kind.program) return `a ${said} is part of the program: a project makes none`;
+  if (kind.program) return `${withArticle(said)} is part of the program: a project makes none`;
   if (kind.keeps && !(parts === 'off' && !kind.keeps.off))
-    return `a ${said} is no file of its own: it is written ${kind.keeps.section ? `in ${kind.keeps.section}` : 'elsewhere'}`;
+    return `${withArticle(said)} is no file of its own: it is written in ${kind.keeps.section ? `the \`${kind.keeps.section}\` of a profile's block` : (kind.keeps.file ?? "a profile's block")}${kind.keeps.off ? '' : '; only one that is switched off is a file'}`;
   const wrong = parts === 'off' ? [] : checkDefinition(kind, parts);
-  if (wrong.length) return `not a ${said}: ${wrong.join('; ')}`;
+  if (wrong.length) return `not ${withArticle(said)}: ${wrong.join('; ')}`;
   // One that cannot be read never holds, and nothing would say so.
   const [unread] = parts === 'off' || parts.while === undefined ? [] : unreadReferences(String(parts.while));
   if (unread) return `its \`while\` cannot be read: ${unread.why}`;

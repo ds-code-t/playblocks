@@ -13,9 +13,11 @@
 //   - take out a word that is marked fixed, or a word of a structure kind;
 //   - give a word, a template or a kind under a name that is already taken. Nothing is replaced
 //     without being named under `remove`, so a project never loses a shipped word by accident.
+import { type KindPart, partProblems, withArticle } from '../registry/index.ts';
 import type { Problem } from './compile.ts';
 import type { Engine } from './engine.ts';
 import type { Definitions, KindDef, TagDef, TemplateDef, WordDef } from './language.ts';
+import { TEMPLATE_PARTS, WORD_KIND_PARTS, WORD_PARTS } from './parts.ts';
 import { type Counts, checkExamples, countsOf, type ExampleProblem, engineFor, hashOf } from './prove.ts';
 
 /** What a word means, as its parts; several when it means something else of some things than of others. */
@@ -52,10 +54,7 @@ export interface ProjectDefinitions {
   tagged?: Record<string, string[]>;
 }
 
-/** What a part of a definition holds. */
-type Holds = 'text' | 'list' | 'map' | 'text or map' | 'true or false';
-
-/** The parts a project's or profile's grammar may give, with what each holds. */
+/** The parts a project's or profile's grammar may give, each a list or a map. */
 const PARTS = {
   kinds: 'list',
   templates: 'list',
@@ -65,101 +64,33 @@ const PARTS = {
   meanings: 'map',
   tags: 'map',
   tagged: 'map',
-} as const satisfies Record<keyof ProjectDefinitions, Holds>;
+} as const satisfies Record<keyof ProjectDefinitions, 'list' | 'map'>;
 export const PROJECT_PARTS: readonly string[] = Object.keys(PARTS);
 
-/** What a word, a template and a kind are made of, and the parts none does without. */
-const ENTRIES: Record<
-  'words' | 'templates' | 'kinds',
-  { is: string; needs: string[]; parts: Record<string, Holds> }
-> = {
+/** What a definition is known by, a part of it where a list gives it. */
+const known = (key: string, about: string): KindPart => ({
+  key,
+  label: about,
+  kind: 'text',
+  required: true,
+  about,
+});
+
+/** What a word, a template and a kind are made of where a block's grammar gives them in a list. */
+const ENTRIES: Record<'words' | 'templates' | 'kinds', { is: string; parts: KindPart[] }> = {
   words: {
     is: 'word',
-    needs: ['key', 'kind'],
-    parts: {
-      key: 'text',
-      kind: 'text',
-      forms: 'map',
-      aliases: 'list',
-      uses: 'list',
-      variantOf: 'text',
-      appliesTo: 'map',
-      fixed: 'text',
-      about: 'text',
-      example: 'text',
-      tags: 'list',
-      needs: 'text or map',
-      supplies: 'text',
-      opposite: 'text',
-      ends: 'text',
-      gives: 'map',
-      way: 'text',
-    } satisfies Record<Exclude<keyof WordDef, 'has' | 'held'>, Holds>,
+    parts: [known('key', 'The word.'), known('kind', 'Its kind, by its id.'), ...WORD_PARTS],
   },
   templates: {
     is: 'template',
-    needs: ['id', 'makes', 'pattern'],
-    parts: {
-      id: 'text',
-      makes: 'text',
-      pattern: 'text',
-      about: 'text',
-      example: 'text',
-      family: 'text',
-      boundTo: 'text',
-      choices: 'map',
-      partner: 'list',
-      miss: 'text',
-      list: 'map',
-      shapes: 'list',
-      seq: 'true or false',
-      pass: 'true or false',
-      inline: 'true or false',
-      opens: 'true or false',
-      run: 'true or false',
-      implied: 'map',
-      attach: 'text',
-      like: 'list',
-      adverbOn: 'text',
-    } satisfies Record<keyof TemplateDef, Holds>,
+    // What it makes is a narrower kind of is said beside the templates, for each thing made.
+    parts: [known('id', 'Its name.'), ...TEMPLATE_PARTS.filter((p) => p.key !== 'within')],
   },
-  kinds: {
-    is: 'word kind',
-    needs: ['id', 'layer', 'roles'],
-    parts: {
-      id: 'text',
-      layer: 'text',
-      about: 'text',
-      example: 'text',
-      roles: 'list',
-      stem: 'text',
-      complete: 'list',
-    } satisfies Record<keyof KindDef, Holds>,
-  },
+  kinds: { is: 'word kind', parts: [known('id', 'Its name.'), ...WORD_KIND_PARTS] },
 };
 
 const isMap = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
-
-const holds = (v: unknown, what: Holds): boolean =>
-  what === 'list'
-    ? Array.isArray(v)
-    : what === 'true or false'
-      ? typeof v === 'boolean'
-      : (what !== 'map' && typeof v === 'string') || (what !== 'text' && isMap(v));
-
-/** What is wrong with the parts of a map, by what each may hold. */
-function partProblem(
-  v: Record<string, unknown>,
-  parts: Record<string, Holds>,
-  is: string,
-): string | undefined {
-  for (const [k, x] of Object.entries(v)) {
-    if (!Object.hasOwn(parts, k))
-      return `says "${k}", which is no part of a ${is} (its parts: ${Object.keys(parts).join(', ')})`;
-    if (!holds(x, parts[k])) return `gives its "${k}" as ${JSON.stringify(x)}, where a ${parts[k]} goes`;
-  }
-  return undefined;
-}
 
 /**
  * What a project's definitions say that no definition can, naming the entry: a part it does not
@@ -168,18 +99,25 @@ function partProblem(
  */
 export function projectProblem(data: unknown): string | undefined {
   if (!isMap(data)) return `it is no map of definitions (${PROJECT_PARTS.join(', ')})`;
-  const whole = partProblem(data, PARTS, "project's definitions");
-  if (whole) return `it ${whole}`;
-  for (const [part, { is, needs, parts }] of Object.entries(ENTRIES))
+  for (const [k, v] of Object.entries(data)) {
+    if (!Object.hasOwn(PARTS, k))
+      return `it says "${k}", which is no part of a project's definitions (its parts: ${PROJECT_PARTS.join(', ')})`;
+    const part = PARTS[k as keyof typeof PARTS];
+    if (part === 'list' ? !Array.isArray(v) : !isMap(v))
+      return `it gives its "${k}" as ${JSON.stringify(v)}, where a ${part} goes`;
+  }
+  for (const [part, { is, parts }] of Object.entries(ENTRIES)) {
+    const needs = parts.filter((p) => p.required).map((p) => p.key);
     for (const [i, x] of ((data[part] ?? []) as unknown[]).entries()) {
       const at = `${part}[${i}]`;
       if (!isMap(x)) return `${at} is ${JSON.stringify(x)}, where a ${is} goes ({ ${needs.join(', ')}, … })`;
       const lacks = needs.find((k) => !x[k]);
       if (lacks)
         return `${at} has no "${lacks}", which every ${is} needs (it says ${Object.keys(x).join(', ') || 'nothing'})`;
-      const wrong = partProblem(x, parts, is);
-      if (wrong) return `${at}, "${x[needs[0]]}", ${wrong}`;
+      const [wrong] = partProblems(parts, x, is);
+      if (wrong) return `${at}, "${x[needs[0]]}": ${wrong}`;
     }
+  }
   return undefined;
 }
 
@@ -233,7 +171,7 @@ export function withProject(base: Definitions, project: ProjectDefinitions): Mer
     else if (was && !removed.has(w.key))
       problems.push({
         kind: 'definition',
-        message: `"${w.key}" is already a word (a ${was.kind}); to replace it, list it under remove as well`,
+        message: `"${w.key}" is already a word (${withArticle(was.kind)}); to replace it, list it under remove as well`,
         subjects: [w.key],
       });
     // A verb of the project's own reads only when something says what it does.
@@ -383,8 +321,13 @@ function withTags(
       continue;
     }
     const verbs = { ...(library[name]?.verbs ?? {}), ...(def.verbs ?? {}) };
+    // What carries it stays what it was: without it, every word that needs the tag of a value asks it of the thing.
+    const of = def.of ?? library[name]?.of;
+    const open = def.open ?? library[name]?.open;
     library[name] = {
       about,
+      ...(of ? { of } : {}),
+      ...(open ? { open } : {}),
       ...(def.hidden ? { hidden: true } : {}),
       ...(def.menus === false ? { menus: false } : {}),
       ...(Object.keys(verbs).length ? { verbs } : {}),

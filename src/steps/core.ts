@@ -45,7 +45,7 @@ import {
   withProfiles,
   writtenAs,
 } from '../lexicon/index.ts';
-import { kinds, PbError } from '../registry/index.ts';
+import { kinds, PbError, withArticle } from '../registry/index.ts';
 import { carriedType } from '../template/index.ts';
 import { readDefinitionFile } from '../data/index.ts';
 import { importCode, isCodeUnread, withCode } from './definitioncode.ts';
@@ -227,7 +227,7 @@ function grammarOf(layers: DefinitionLayer[], base: Definitions): ProjectDefinit
     const by = given.get(other);
     throw new PbError(
       'E_CONFIG',
-      `${h.own.file}: "${word.key}" is already ${a(kindSaid(other.kind))}${by ? ` (${by.own.file})` : ''}, so it cannot be ${a(kindSaid(word.kind))} too`,
+      `${h.own.file}: "${word.key}" is already ${withArticle(kindSaid(other.kind))}${by ? ` (${by.own.file})` : ''}, so it cannot be ${withArticle(kindSaid(word.kind))} too`,
       {
         possibleCause: `this may be because a name is one word: another name is free, and so is this one once the other is off (define('${kindSaid(other.kind)}', '${word.key}', 'off') in a file of its own)`,
       },
@@ -245,7 +245,6 @@ function grammarOf(layers: DefinitionLayer[], base: Definitions): ProjectDefinit
 }
 
 const kindSaid = (id: string): string => kinds().find((k) => k.id === id)?.said ?? id;
-const a = (name: string): string => `${/^(?:[aeio]|u(?!ni))/i.test(name) ? 'an' : 'a'} ${name}`;
 
 /** The definitions in force that something is wrong with, by the names a problem gives. */
 const namedBy = (layers: DefinitionLayer[], subjects: readonly string[]): HeldDefinition[] =>

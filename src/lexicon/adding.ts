@@ -1,10 +1,10 @@
 // `+` and `-` on a value that has a type: what its type says can be added to it (`adds`), and what comes
 // of it, which is of the left side's type and written that type's way.
-import { PbError } from '../registry/index.ts';
+import { PbError, withArticle } from '../registry/index.ts';
 import { isBareNumber, keptAs, plainOf, readValue, textOf, typeOf } from './reading.ts';
 import { lineOf, partOf, type ValueTypeDef } from './valuetypes.ts';
 
-const either = (kinds: string[]): string => kinds.map((k) => `a ${k}`).join(' or ');
+const either = (kinds: string[]): string => kinds.map(withArticle).join(' or ');
 
 /**
  * The nearest type on a line a plain form is one of: a variant that is stricter than its parent may
@@ -22,7 +22,7 @@ export function plus(v: unknown, amount: unknown, sign: 1 | -1): unknown {
   if (!adds.length)
     throw new PbError(
       'E_INPUT',
-      `nothing is ${word} ${JSON.stringify(textOf(v))}: ${type ? `a ${type} takes nothing` : 'it is text'}`,
+      `nothing is ${word} ${JSON.stringify(textOf(v))}: ${type ? `${withArticle(type)} takes nothing` : 'it is text'}`,
       {
         possibleCause: type
           ? 'this may be because another value stands on the left: what is on its right is added to it'
@@ -44,7 +44,7 @@ export function plus(v: unknown, amount: unknown, sign: 1 | -1): unknown {
   }
   throw new PbError(
     'E_INPUT',
-    `${JSON.stringify(textOf(amount))} is not ${word} a ${type}, which takes ${either(adds.map(([k]) => k))}`,
+    `${JSON.stringify(textOf(amount))} is not ${word} ${withArticle(type!)}, which takes ${either(adds.map(([k]) => k))}`,
     isBareNumber(amount)
       ? { possibleCause: 'this may be because the number says no unit ("3 days" does)' }
       : {},

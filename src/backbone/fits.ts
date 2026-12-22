@@ -17,6 +17,7 @@
 // And does a word say anything where it stands: a project may add a word and give it no meaning, or
 // one only of some things. What the words mean is not the grammar's to know, so that is asked of
 // whoever does, over the same walk of the reading.
+import { withArticle } from '../registry/index.ts';
 import { hasReference, onlyReference } from '../template/index.ts';
 import type { Engine, Reading, ReadingNode } from './engine.ts';
 import {
@@ -740,7 +741,6 @@ export function misfits(engine: Engine, reading: Reading | Reading[]): Misfit[] 
 }
 
 type NoFit = Pick<Misfit, 'tag' | 'of' | 'message'>;
-const anA = (word: string): string => `${/^[aeiou]/i.test(word) ? 'an' : 'a'} ${word}`;
 
 /** Why a member does not fit where it stands: what it is read off has none, or it is written or changed as it cannot be. */
 function memberMisfit(engine: Engine, q: Asked, word: WordDef | undefined): NoFit | undefined {
@@ -752,8 +752,8 @@ function memberMisfit(engine: Engine, q: Asked, word: WordDef | undefined): NoFi
       : no(
           `the member ${key}`,
           word?.held?.changes
-            ? `a step may ${word.held.changes.join(' or ')} ${anA(key)}, not ${q.changedBy} it`
-            : `${anA(key)} is read, never changed: "${q.changedBy}" acts on the thing itself`,
+            ? `a step may ${word.held.changes.join(' or ')} ${withArticle(key)}, not ${q.changedBy} it`
+            : `${withArticle(key)} is read, never changed: "${q.changedBy}" acts on the thing itself`,
         );
   if (q.alone && !word?.held?.alone)
     return no('nothing named', `"${key}" is a member: the line says whose it is (the "…" Element's ${key})`);

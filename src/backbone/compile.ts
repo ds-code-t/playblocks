@@ -5,6 +5,7 @@
 // multi-word forms and fixed template words exactly like everything else. Words that behave alike
 // (single written words of one class, used nowhere else) share one class terminal, which keeps the
 // tables small without changing what is proved.
+import { withArticle } from '../registry/index.ts';
 import { createHash } from 'node:crypto';
 import {
   ADVERB_SITES,
@@ -195,7 +196,7 @@ export function compile(defs: Definitions): Compiled {
     if (have)
       bad(
         'definition',
-        `the key "${w.key}" is defined twice${have.kind === w.kind ? '' : ` (as a ${have.kind} and as a ${w.kind})`}: one key is one word`,
+        `the key "${w.key}" is defined twice${have.kind === w.kind ? '' : ` (as ${withArticle(have.kind)} and as ${withArticle(w.kind)})`}: one key is one word`,
         [w.key],
       );
     else words.set(w.key, w);
@@ -291,7 +292,7 @@ export function compile(defs: Definitions): Compiled {
         if (t.boundTo !== w.kind)
           bad(
             'definition',
-            `"${w.key}" is a ${w.kind} and fills ${t.id}, which ${t.boundTo ? `is for a ${t.boundTo}` : 'no word fills'}`,
+            `"${w.key}" is ${withArticle(w.kind)} and fills ${t.id}, which ${t.boundTo ? `is for ${withArticle(t.boundTo)}` : 'no word fills'}`,
             [w.key, t.id],
           );
         const accepts: Record<string, string> = {};
@@ -332,7 +333,7 @@ export function compile(defs: Definitions): Compiled {
         if (parent.kind !== w.kind)
           bad(
             'narrowing',
-            `"${w.key}" is a ${w.kind} and its parent "${parent.key}" is a ${parent.kind}: a variant keeps its parent's kind`,
+            `"${w.key}" is ${withArticle(w.kind)} and its parent "${parent.key}" is ${withArticle(parent.kind)}: a variant keeps its parent's kind`,
             [w.key, parent.key],
           );
         const theirs = resolve(parent, [...seen, w.key]);
@@ -391,7 +392,7 @@ export function compile(defs: Definitions): Compiled {
       if (made.length)
         bad(
           'definition',
-          `"${w.key}": a ${kind.id} is written in the form that ends in s ("${w.key.replace(/^\S+/, (x) => formByRule(x, 's'))}"), from which its other forms are made; or give its ${made.map((r) => r.id).join(', ')} forms by hand`,
+          `"${w.key}": ${withArticle(kind.id)} is written in the form that ends in s ("${w.key.replace(/^\S+/, (x) => formByRule(x, 's'))}"), from which its other forms are made; or give its ${made.map((r) => r.id).join(', ')} forms by hand`,
           [w.key],
         );
     }
@@ -406,12 +407,14 @@ export function compile(defs: Definitions): Compiled {
       if (!kind.roles.some((r) => r.id === a.role))
         bad(
           'definition',
-          `the alias "${a.text}" of "${w.key}" names the role ${a.role}, which a ${kind.id} does not have`,
+          `the alias "${a.text}" of "${w.key}" names the role ${a.role}, which ${withArticle(kind.id)} does not have`,
           [w.key],
         );
     for (const role of Object.keys(w.forms ?? {}))
       if (!kind.roles.some((r) => r.id === role))
-        bad('definition', `"${w.key}" gives a ${role} form, which a ${kind.id} does not have`, [w.key]);
+        bad('definition', `"${w.key}" gives a ${role} form, which ${withArticle(kind.id)} does not have`, [
+          w.key,
+        ]);
     formsByWord.set(w.key, rows);
     forms.push(...rows);
     // One spelling is one word: a form may not be spelt like a form of another word.
@@ -876,7 +879,7 @@ export function compile(defs: Definitions): Compiled {
   for (const f of forms) {
     const first = f.text.split(' ')[0];
     if (f.kind !== 'type' && isCapital(first) && capitals.get(f.text)?.term === 'TYPE')
-      bad('names', `"${f.text}" is both a type and a ${f.kind}`, [f.key]);
+      bad('names', `"${f.text}" is both a type and ${withArticle(f.kind)}`, [f.key]);
   }
 
   // ---- words a joiner passes over when it looks at what follows

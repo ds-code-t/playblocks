@@ -10,7 +10,7 @@
 //   all passing, `any` at least one passing, `no` none passing, a count the number left after the
 //   filters;
 // - as a check the two questions come in order: is the set empty, then how do the members tally.
-import { PbError } from '../registry/index.ts';
+import { PbError, withArticle } from '../registry/index.ts';
 import { between, compare, type CompareOptions, kindsHeld, ORDER_WORDS } from './compare.ts';
 import { type MemberDef, memberRead, readsMember } from './members.ts';
 import { standsFor } from './kept.ts';
@@ -127,7 +127,7 @@ interface Fixed<N> {
 
 /** The refusal of `is a date` said of a thing: an element is a Cell, and never a date; what it holds may be. */
 export function thingIsNoValue(type: string): PbError {
-  const a = `${/^[aeiou]/.test(type) ? 'an' : 'a'} ${type}`;
+  const a = withArticle(type);
   return new PbError('E_UNSUPPORTED', `"is ${a}" asks what a thing itself is, and no thing is ${a}`, {
     possibleCause: `this may be because it is what the thing holds that is meant: it equals ${a}, or contains ${a} (that equals ${a}, in a description)`,
   });
@@ -522,8 +522,7 @@ export class Evaluator<N> {
       // One that is there no more is told so where it is looked for.
       for (const type of kept.nodes.length ? things : []) if (await isOne(type)) return bare;
       if (!kept.nodes.length) return bare;
-      if (asThing || !values.length)
-        throw noneOfSlot(slot, o.text, `${/^[aeiou]/i.test(kept.type) ? 'an' : 'a'} ${kept.type}`);
+      if (asThing || !values.length) throw noneOfSlot(slot, o.text, withArticle(kept.type));
     }
     const value = this.a.value?.(bare);
     const is = fillsSlot(value, slot, o.text, asThing);

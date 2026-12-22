@@ -53,8 +53,8 @@ const NAMES: Record<string, string> = {
 
 const KEY_NAMES = [...new Set(Object.values(NAMES))].filter((k) => k !== ' ').concat(['Space', 'F1-F24']);
 
-/** One key as Playwright names it, or an error naming the known keys. */
-function keyOf(word: string): string {
+/** One key by its one name (as Playwright and a page's key event say it), or an error naming the known keys. */
+export function keyOf(word: string): string {
   if ([...word].length === 1) return word;
   const n = NAMES[word.toLowerCase()];
   if (n) return n;

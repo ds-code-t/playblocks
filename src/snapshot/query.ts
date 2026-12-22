@@ -22,7 +22,7 @@ import {
   memberVariants,
 } from '../element-types/index.ts';
 import type { MemberDef } from '../lexicon/index.ts';
-import { editDistance, PbError } from '../registry/index.ts';
+import { editDistance, PbError, withArticle } from '../registry/index.ts';
 import { HOOD_NAME, hoodName } from './hoodname.ts';
 import type { Box, Level, RevealAction, SNode } from './model.ts';
 import type { Snapshot } from './snapshot.ts';
@@ -825,7 +825,7 @@ export function queryOne(snap: Snapshot, q: Query, opts: QueryOptions = {}): Mat
         possibleCause: hidden.length
           ? hiddenWhy(snap, hidden)
           : others.length
-            ? `the type may be another one: a ${others.join(' and a ')} is called "${about.name}" there`
+            ? `the type may be another one: ${others.map(withArticle).join(' and ')} is called "${about.name}" there`
             : close.length
               ? caseOnly(about.name, close)
                 ? `the step's words may differ only in letter case: the page says "${close[0]}"`

@@ -283,18 +283,18 @@ test('definitions a block gives that are not made as ones are refused, naming th
   assert.match(words({ key: 'a', kind: 'state' }, 'b') ?? '', /^words\[1\] is "b", where a word goes/);
   assert.match(
     words({ key: 'a', kind: 'state', abuot: 'x' }) ?? '',
-    /words\[0\], "a", says "abuot", which is no part of a word \(its parts: key, kind, /,
+    /words\[0\], "a": "abuot" is no part of a word \(its parts: key, kind, /,
   );
   assert.match(
     words({ key: 'a', kind: 'adverb', appliesTo: ['comparison'] }) ?? '',
-    /"a", gives its "appliesTo" as \["comparison"\], where a map goes/,
+    /"a": "appliesTo" is a map, not \["comparison"\]/,
   );
   assert.match(projectProblem({ words: {} }) ?? '', /it gives its "words" as \{\}, where a list goes/);
   assert.match(
     projectProblem({ wrods: [] }) ?? '',
     /it says "wrods", which is no part of a project's definitions/,
   );
-  assert.match(projectProblem({ templates: [{ id: 'x' }] }) ?? '', /templates\[0\] has no "makes"/);
+  assert.match(projectProblem({ templates: [{ id: 'x' }] }) ?? '', /templates\[0\] has no "pattern"/);
 });
 
 test("word tags: a tag library per profile, many tags per word, locked tags are PlayBlocks' own", () => {

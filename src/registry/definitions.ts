@@ -4,6 +4,7 @@
 // defined; nothing here keeps a copy. This file holds the shape of an entry and the one way to make
 // a kind (`defineKind`); each kind is made where its definitions live, the steps module gathers the
 // entries, and `grammar.words` answers with them.
+import { withArticle } from './article.ts';
 import type { OpDef } from './registry.ts';
 
 /** Where an entry is defined: PlayBlocks, the project, or a profile (`profile Pega/Claims`). */
@@ -100,8 +101,12 @@ export interface KindPart {
   about: string;
   /** Text, a number, true or false, one of `values`, a list, a map, or any value. */
   kind: PartValue;
+  /** What it may be given as instead (a word's `needs`: a text, or a map). */
+  or?: PartValue;
   /** A choice's values. */
   values?: readonly string[];
+  /** A map's keys, where it takes no others. */
+  keys?: readonly string[];
   /** A value as it is written: the form shows it where the part is empty. */
   example?: unknown;
   /** A definition without it is refused. */
@@ -113,6 +118,19 @@ export interface KindPart {
   /** Given alone, it changes nothing else: the other parts are those of the definition above. */
   beside?: true;
 }
+
+/**
+ * Parts tied to the type of the definition they describe: a part names a key of that type, and a
+ * key of the type with no part does not compile.
+ */
+export const partsOf =
+  <T>() =>
+  <const P extends readonly (KindPart & { key: keyof T & string })[]>(
+    ...parts: P &
+      ([Exclude<keyof T & string, P[number]['key']>] extends [never]
+        ? unknown
+        : { missing: Exclude<keyof T & string, P[number]['key']> })
+  ): KindPart[] => [...(parts as readonly KindPart[])];
 
 /** The parts every definition with a file of its own may have, whatever its kind. */
 export const SHARED_PARTS: readonly KindPart[] = [
@@ -177,10 +195,10 @@ export interface KindEntry {
  * are in their own files.
  */
 export interface KindKeeping {
-  /** One may stand over the definition above it, as one with a file of its own may (`above`, `while`). */
-  over?: true;
   /** The part of the profile's block they are in. */
   section?: string;
+  /** Or the file they are in, and the operation that writes it. */
+  file?: string;
   /** What that part gives: its entries, and the names it switches off. */
   read?: (written: unknown) => { entries: KindEntry[]; off: string[] };
   /** What a profile gives in the body of its block, a line each. */
@@ -244,6 +262,15 @@ export interface KindDef {
   says?: (parts: Record<string, unknown>) => string;
   /** What else is wrong with a definition of the kind, beside its parts; nothing when it is right. */
   check?: (key: string, parts: Record<string, unknown> | 'off') => string | undefined;
+  /**
+   * What is wrong with one beside the others in force, where it is right by itself (two commands with one
+   * key); nothing when they get on. The others are PlayBlocks' own and the project's, each with its parts.
+   */
+  among?: (
+    key: string,
+    parts: Record<string, unknown>,
+    others: () => Iterable<[key: string, parts: Record<string, unknown>]>,
+  ) => string | undefined;
   /** The parts that give one its other names (its plural, its aliases): a copy under a new key has its own. */
   names?: string[];
   /** Part of the program: a project defines none of its own, and none is switched off. */
@@ -295,9 +322,9 @@ export function kinds(): KindDef[] {
   return [...KINDS.values()];
 }
 
-/** Every part a definition of the kind may have: its own, then the ones every kind has. */
+/** Every part a definition of the kind may have: its own, then the ones every definition with a file of its own has. */
 export function partsOfKind(k: KindDef): KindPart[] {
-  if (k.program || (k.keeps && !k.keeps.over)) return k.parts;
+  if (k.program || k.keeps) return k.parts;
   const own = new Set(k.parts.map((p) => p.key));
   return [...k.parts, ...SHARED_PARTS.filter((p) => !own.has(p.key))];
 }
@@ -309,15 +336,17 @@ export function kindId(name: string): string {
   return n;
 }
 
-const fits = (p: KindPart, v: unknown): boolean => {
-  if (p.kind === 'code') return true;
+const isMap = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
+/** Whether a value is what a part holds, as one kind of value. */
+const fitsAs = (kind: PartValue, p: KindPart, v: unknown): boolean => {
+  if (kind === 'code') return true;
   if (holdsCode(v)) return false;
-  if (p.kind === 'text') return typeof v === 'string';
-  if (p.kind === 'number') return typeof v === 'number' && Number.isFinite(v);
-  if (p.kind === 'flag') return typeof v === 'boolean';
-  if (p.kind === 'choice') return typeof v === 'string' && !!p.values?.includes(v);
-  if (p.kind === 'list') return Array.isArray(v);
-  if (p.kind === 'map') return !!v && typeof v === 'object' && !Array.isArray(v);
+  if (kind === 'text') return typeof v === 'string';
+  if (kind === 'number') return typeof v === 'number' && Number.isFinite(v);
+  if (kind === 'flag') return typeof v === 'boolean';
+  if (kind === 'choice') return typeof v === 'string' && !!p.values?.includes(v);
+  if (kind === 'list') return Array.isArray(v);
+  if (kind === 'map') return isMap(v);
   return true;
 };
 const SAID: Record<PartValue, string> = {
@@ -332,25 +361,37 @@ const SAID: Record<PartValue, string> = {
 };
 const shownValue = (v: unknown): string => (holdsCode(v) ? 'code' : JSON.stringify(v));
 
+/** What is wrong with a value given for a part; nothing when it is what the part holds. */
+function partProblem(p: KindPart, v: unknown): string | undefined {
+  if (p.key === 'above' && p.kind === 'any')
+    return v === true || (typeof v === 'string' && v.trim())
+      ? undefined
+      : `"above" is true, or a layer's name, not ${shownValue(v)}`;
+  if (![p.kind, p.or].some((kind) => kind && fitsAs(kind, p, v)))
+    return `"${p.key}" is ${SAID[p.kind]}${p.kind === 'choice' ? ` ${p.values!.join(', ')}` : ''}${p.or ? ` or ${SAID[p.or]}` : ''}, not ${shownValue(v)}`;
+  const stray = p.keys && isMap(v) ? Object.keys(v).find((k) => !p.keys!.includes(k)) : undefined;
+  return stray && `"${p.key}" has no "${stray}" (it takes ${p.keys!.join(', ')})`;
+}
+
+/** What is wrong with the parts something is given, by what it is made of; nothing when each fits. */
+export function partProblems(
+  parts: readonly KindPart[],
+  value: Record<string, unknown>,
+  said: string,
+): string[] {
+  const known = new Map(parts.map((p) => [p.key, p]));
+  return Object.entries(value).flatMap(([key, v]) => {
+    const p = known.get(key);
+    const wrong = p
+      ? partProblem(p, v)
+      : `"${key}" is no part of ${withArticle(said)} (its parts: ${[...known.keys()].join(', ')})`;
+    return wrong ? [wrong] : [];
+  });
+}
+
 /** What is wrong with a definition of a kind, part by part; nothing when it fits. */
 export function checkDefinition(kind: KindDef, value: Record<string, unknown>): string[] {
-  const out: string[] = [];
-  const parts = new Map(partsOfKind(kind).map((p) => [p.key, p]));
-  for (const [key, v] of Object.entries(value)) {
-    const p = parts.get(key);
-    if (!p) {
-      out.push(
-        `"${key}" is no part of a ${kind.said ?? kind.id} (its parts: ${[...parts.keys()].join(', ')})`,
-      );
-      continue;
-    }
-    if (key === 'above' && p.kind === 'any' && v !== true && !(typeof v === 'string' && v.trim()))
-      out.push(`"above" is true, or a layer's name, not ${shownValue(v)}`);
-    else if (!fits(p, v))
-      out.push(
-        `"${key}" is ${SAID[p.kind]}${p.kind === 'choice' ? ` ${p.values!.join(', ')}` : ''}, not ${shownValue(v)}`,
-      );
-  }
+  const out = partProblems(partsOfKind(kind), value, kind.said ?? kind.id);
   // One that starts from the definition above has there what it does not say.
   for (const p of kind.parts)
     if (p.required && value.above === undefined && value[p.key] === undefined)
@@ -360,7 +401,7 @@ export function checkDefinition(kind: KindDef, value: Record<string, unknown>): 
 
 /** A kind as a page is served it: everything but its functions, and whether one can be added or switched off. */
 export function servedKind(k: KindDef) {
-  const { entries: _e, shipped: _s, says: _a, check: _c, keeps: _k, program, ...rest } = k;
+  const { entries: _e, shipped: _s, says: _a, check: _c, among: _m, keeps: _k, program, ...rest } = k;
   return { ...rest, parts: partsOfKind(k), canAdd: !program, canSwitchOff: !program };
 }
 

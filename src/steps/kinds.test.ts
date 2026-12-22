@@ -2,17 +2,22 @@
 // anywhere, is drawn by the editor, checked by `defs.add`, and listed by the registry and the
 // reference pages (principle 25).
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { tempDir } from '../../scripts/testkit.ts';
 import { main } from '../cli/index.ts';
-import { type DefEntry, defineKind, kinds } from '../registry/index.ts';
+import { writeDefinitionFile } from '../data/index.ts';
+import { checkDefinition, type DefEntry, defineKind, kinds } from '../registry/index.ts';
+import { stepEngine } from './core.ts';
+import { definitionsHere } from './defs.ts';
 import './kinds.ts';
+import { definitionProblem, profilesChanged } from './profilefiles.ts';
 import { referencePages } from './reference.ts';
 
 const ROOT = join(import.meta.dirname, '..', '..');
 const FILE = 'profiles/default/gadgets/sprocket.ts';
+const OURS = 'Ours.';
 
 defineKind({
   id: 'gadget',
@@ -157,6 +162,70 @@ test('every kind says what one of its definitions is made of, and each part what
     // A kind one can be added of names its parts, or is its key alone (a whenever line).
     for (const p of k.parts) assert.ok(p.label.trim() && p.about.trim(), `${k.id}: ${p.key}`);
   }
+});
+
+test('what PlayBlocks ships of a kind is made of the parts the kind says, so a project can start from any of it', async (t) => {
+  const dir = tempDir(t, 'pb-shipped-');
+  const shipped = definitionsHere(dir, undefined);
+  let checked = 0;
+  for (const k of kinds()) {
+    if (!k.shipped) continue;
+    for (const { key } of shipped.filter((e) => e.kind === k.id)) {
+      const parts = k.shipped(key);
+      // A tag of the program's own is not a project's to change.
+      if (!parts || definitionProblem(k, key, { above: true })) continue;
+      assert.deepEqual(checkDefinition(k, parts), [], `${k.id} ${key}`);
+      checked++;
+    }
+  }
+  assert.ok(checked > 600, `${checked} definitions checked`);
+  const problems = (id: string, parts: Record<string, unknown>) =>
+    checkDefinition(kinds().find((k) => k.id === id)!, parts);
+  assert.deepEqual(problems('verb', { above: true, needs: 'typeable' }), []);
+  assert.deepEqual(problems('verb', { above: true, needs: ['typeable'] }), [
+    '"needs" is text or a map, not ["typeable"]',
+  ]);
+  assert.deepEqual(problems('verb', { above: true, needs: { thnig: 'typeable' } }), [
+    '"needs" has no "thnig" (it takes thing, value)',
+  ]);
+});
+
+test("a project that says of every word, template and tag of PlayBlocks' what it is in its own words has PlayBlocks' grammar", async (t) => {
+  const dir = tempDir(t, 'pb-above-');
+  const ours = stepEngine(dir, ['default']).defs;
+  const parts = new Map(kinds().map((k) => [k.id, k]));
+  const folder = join(dir, 'profiles', 'default');
+  mkdirSync(folder, { recursive: true });
+  let n = 0;
+  for (const { kind, key } of definitionsHere(dir, undefined)) {
+    const k = parts.get(kind)!;
+    if (!(k.layer || kind === 'template' || kind === 'tag')) continue;
+    if (!k.shipped?.(key) || definitionProblem(k, key, { above: true })) continue;
+    const word = ours.words.find((w) => w.kind === kind && w.key === key);
+    // What a project may never change stays PlayBlocks'.
+    if (word?.fixed || k.layer === 'structure') continue;
+    writeDefinitionFile(join(folder, `d${n++}.ts`), {
+      kind: k.said ?? kind,
+      name: key,
+      parts: { above: true, about: OURS },
+    });
+  }
+  assert.ok(n > 250, `${n} definitions`);
+  profilesChanged();
+  const now = stepEngine(dir, ['default']).defs;
+  const all = (d: typeof now) => [
+    ...d.words.map((w) => ({ ...w, id: `${w.kind} ${w.key}` })),
+    ...d.templates.map((x) => ({ ...x, id: `template ${x.id}` })),
+    ...Object.entries(d.tags ?? {}).map(([key, x]) => ({ ...x, id: `tag ${key}` })),
+  ];
+  assert.equal(all(now).filter((x) => x.about === OURS).length, n);
+  const butForAbout = (d: typeof now) =>
+    Object.fromEntries(
+      all(d)
+        .map(({ about: _a, ...x }): [string, object] => [x.id, x])
+        .sort(([a], [b]) => (a < b ? -1 : 1)),
+    );
+  assert.deepEqual(butForAbout(now), butForAbout(ours));
 });
 
 test('no kind says where a project keeps its definitions, but for the named few', () => {

@@ -1,7 +1,7 @@
 // What fills a slot (`'Button/number: {{x}}'`), checked against the kinds the line gives it. Exactly one
 // must fit: a text is read as each value type, or is the name of a thing; anything else must be of the
 // kind already, or a variant of it. The same is asked of a value a definition takes or gives back.
-import { PbError } from '../registry/index.ts';
+import { PbError, withArticle } from '../registry/index.ts';
 import { convert, handedOff, holdsSecret, isOf, readValue, textOf, typeOf, whyNot } from './reading.ts';
 import { lineOf } from './valuetypes.ts';
 
@@ -19,10 +19,9 @@ export interface Slot {
 const isNothing = (v: unknown): boolean =>
   v === undefined || v === null || v === '' || (Array.isArray(v) && !v.length);
 
-const aKind = (name: string): string => `${/^[aeiou]/i.test(name) ? 'an' : 'a'} ${name}`;
 /** The kinds a slot takes, in words: `a Button, a Link or a number`. */
 const kindsSaid = ({ things = [], values = [] }: Slot): string => {
-  const all = [...things, ...values].map(aKind);
+  const all = [...things, ...values].map(withArticle);
   // A tag may stand for many types: the first few say which.
   if (all.length > 6) return `${all.slice(0, 5).join(', ')} or another of ${all.length} kinds`;
   return all.length > 1 ? `${all.slice(0, -1).join(', ')} or ${all.at(-1)}` : (all[0] ?? 'anything');
@@ -78,7 +77,7 @@ export function fillsSlot(v: unknown, slot: Slot, ref: string, asThing = false):
   if (fit.length)
     throw new PbError(
       'E_AMBIGUOUS',
-      `${slot.written} takes one of its kinds, and {{${ref}}} holds ${cameSaid(v)}, which is ${[...fit.map(aKind), ...(named ? [`the name of ${kindsSaid({ ...slot, values: [] })}`] : [])].join(' and ')}`,
+      `${slot.written} takes one of its kinds, and {{${ref}}} holds ${cameSaid(v)}, which is ${[...fit.map(withArticle), ...(named ? [`the name of ${kindsSaid({ ...slot, values: [] })}`] : [])].join(' and ')}`,
       {
         possibleCause:
           'this may be because a plain text says no kind of its own: name one kind in the slot, or save the value as what it is ("5" number)',
@@ -115,7 +114,7 @@ export function asKind(v: unknown, kinds: OfKind, says: string): unknown {
   const one = values.length === 1 && text && !things.length ? values[0] : undefined;
   const r = one ? readValue(v, one) : undefined;
   const several = r && !r.ok && r.why ? ` (${r.why})` : '';
-  const all = [...listed.map((w) => JSON.stringify(w)), ...[...things, ...values].map(aKind)];
+  const all = [...listed.map((w) => JSON.stringify(w)), ...[...things, ...values].map(withArticle)];
   const takes = all.length > 1 ? `${all.slice(0, -1).join(', ')} or ${all.at(-1)}` : all[0];
   throw new PbError(
     'E_INPUT',

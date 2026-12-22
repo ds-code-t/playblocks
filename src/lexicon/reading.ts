@@ -28,7 +28,7 @@ import {
   writtenByOf,
 } from './kept.ts';
 import { noMember, readsMember } from './members.ts';
-import { PbError } from '../registry/index.ts';
+import { PbError, withArticle } from '../registry/index.ts';
 
 type Groups = Record<string, string | undefined>;
 
@@ -117,7 +117,7 @@ function readBy(
       else if (Object.keys(groups).length) v = parent.read!(groups, m[0], -1);
       else
         v = new Refused(
-          above?.why ?? `a ${parent.name} is not written so`,
+          above?.why ?? `${withArticle(parent.name)} is not written so`,
           above?.cause,
           above?.could?.flatMap((r) => (r.ok ? [r.plain] : [])),
         );
@@ -291,7 +291,7 @@ function unreadable(v: unknown, name: string, r: NotRead): PbError {
       ? unsaid(r)
       : `: ${at}${r.why}`
     : typed
-      ? `: it is a ${typed}`
+      ? `: it is ${withArticle(typed)}`
       : other.length
         ? `: it is written as ${other.join(' or ')}`
         : at
@@ -453,7 +453,7 @@ function partsOf(
 export function isOf(v: unknown, name: string): boolean {
   const line = lineOf(name);
   if (!line.length || (line[0].hands && !line[0].writings))
-    throw new PbError('E_INPUT', `"is a ${name}" cannot be asked: ${name} is no kind of value`, {
+    throw new PbError('E_INPUT', `"is ${withArticle(name)}" cannot be asked: ${name} is no kind of value`, {
       possibleCause: `this may be because ${name} reads something off a thing or hands a value on; the kinds that can be asked are ${valueTypeNames()
         .filter((n) => valueTypeDef(n)?.writings)
         .join(', ')}`,

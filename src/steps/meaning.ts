@@ -29,6 +29,7 @@
 // how that type shows a state, so a state the code names is taken to mean something there. The same
 // holds where the project's own types have not been read. What passes here and has no meaning after
 // all stops the step when it runs (seen.ts, lexrun.ts).
+import { withArticle } from '../registry/index.ts';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { type Asked, DEFINITIONS, type Definitions, type SaidOf, type Unmeant } from '../backbone/index.ts';
@@ -82,8 +83,6 @@ export const comparesHere = (word: string, type?: string): boolean =>
 const thingOf = (said: SaidOf): string | undefined =>
   said.is === 'thing' ? said.type : said.is === 'value' && said.owner ? thingOf(said.owner) : undefined;
 
-const an = (name: string): string => `${/^[aeiou]/i.test(name) ? 'an' : 'a'} ${name}`;
-
 /** What is known where a line is read. */
 interface Known {
   /** The grammar in force. */
@@ -131,8 +130,8 @@ function stateSaysNothing(key: string, said: SaidOf): Why | undefined {
     return ofValue && onScreen
       ? nothing(
           key,
-          `\`${key}\` is asked of a value, and ${an(type)} is a thing on the page; a value read from it can be asked (the ${type} text is ${key})`,
-          `for ${an(type)} `,
+          `\`${key}\` is asked of a value, and ${withArticle(type)} is a thing on the page; a value read from it can be asked (the ${type} text is ${key})`,
+          `for ${withArticle(type)} `,
         )
       : undefined;
   }
@@ -148,7 +147,7 @@ function stateSaysNothing(key: string, said: SaidOf): Why | undefined {
     tell.length
       ? `only ${tell.join(' and ')} ${tell.length > 1 ? 'say' : 'says'} how it shows (the \`states\` part of a type, or the state's own definition for every type: ${defining('state', key, "shows: '<selector>'")})`
       : `the grammar in force adds the state \`${key}\` and nothing says how it shows (${defining('state', key, "shows: '<selector>'")}, or the \`states\` part of a type)`,
-    any ? '' : `for ${an(type)} `,
+    any ? '' : `for ${withArticle(type)} `,
   );
 }
 

@@ -22,6 +22,7 @@ export { afterTest, throttle } from './pacing.ts';
 export { captureScreen, type ScreenOptions, screen } from './screen.ts';
 export { inBackground, waitFor } from './background.ts';
 export { type RepeatOptions, repeat } from './repeat.ts';
+export { keyOf } from './keys.ts';
 export { parked } from './parked.ts';
 export { fileDefines, flowFiles, flowTests, flowTestsFile } from './flows.ts';
 export { checkPage, frozenStore, keptFrame, maskedFile, toldPage } from './frames.ts';

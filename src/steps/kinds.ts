@@ -8,12 +8,14 @@
 // every kind there is, so the few whose shipped definitions live in a module above this one, which only
 // the tools load (`tools`), are made here too, and that module says the rest (`moreOfKind`).
 import {
+  ABOUT,
   DEFINITIONS,
-  type Definitions,
+  EXAMPLE,
   KINDS,
   SLOT_KINDS,
   type TagDef,
-  type TemplateDef,
+  TEMPLATE_PARTS,
+  WORD_KIND_PARTS,
 } from '../backbone/index.ts';
 import {
   builtOn,
@@ -34,6 +36,7 @@ import {
   type KindKeeping,
   type KindPart,
   type KindWrite,
+  partsOf,
   PbError,
   SHARED_PARTS,
   type Written,
@@ -53,10 +56,9 @@ import { parseSentence } from './grammar.ts';
 import { hintKinds } from './hints.ts';
 import { BUILT_IN_PROGRAMS } from './programs.ts';
 import { REPORTPORTAL, type ServiceDef, serviceProblem } from './settingsblocks.ts';
-import { ABOUT, EXAMPLE, partsOf, wordKind } from './wordkinds.ts';
+import { wordKind } from './wordkinds.ts';
 
 type Change = Omit<KindWrite, 'value'>;
-type WordKind = Definitions['kinds'][number];
 
 /** A key block as text: "mac Meta+A, otherwise Control+A". */
 function keysText(keys: Record<string, string | undefined>): string {
@@ -203,7 +205,7 @@ const TYPE_KIND: Partial<KindDef> = {
   names: ['plural', 'aliases', 'formsConfirmed'],
   // A type lies in a selector file, which holds each name once by itself.
   keeps: {
-    over: true,
+    file: 'a *.selectors.yaml file, which categories.set writes',
     add: async ({ call, key, value, inProfile }) => {
       // `usual` builds it on a type PlayBlocks ships; every other part is written as given.
       const { usual, query, keep, variants, ...own } = value as Record<string, unknown> & {
@@ -244,6 +246,7 @@ const VALUE_TYPE_KIND: Partial<KindDef> = {
   parts: tableParts(VALUE_PARTS, ['about', 'writings', 'reads']),
   // A value type lies in the value types file, which holds each name once by itself.
   keeps: {
+    file: 'valuetypes.selectors.yaml, which valuetypes.save writes',
     add: async ({ call, key, value, inProfile }) => {
       const r = await call('valuetypes.save', { ...value, name: key, ...inProfile });
       return { via: 'valuetypes.save', ...(typeof r.file === 'string' ? { file: r.file } : {}) };
@@ -287,46 +290,9 @@ defineKind({
   label: 'Word kinds',
   about: 'A category of words: the forms its words have and the slots they fill.',
   page: 'grammar-backbone.md',
-  parts: partsOf<Omit<WordKind, 'id'>>()(
-    {
-      key: 'layer',
-      label: 'Its layer',
-      kind: 'choice',
-      values: ['structure', 'grammar', 'vocabulary'],
-      required: true,
-      first: true,
-      about: 'Where its words stand: the structure of a line, its grammar, or the open vocabulary.',
-    },
-    { ...ABOUT, label: 'What its words do', about: 'What its words do.' },
-    { ...EXAMPLE, about: 'A line that uses one of its words.' },
-    {
-      key: 'roles',
-      label: 'Its roles',
-      kind: 'list',
-      required: true,
-      about: 'The forms its words have, each with how it is made from the key.',
-    },
-    {
-      key: 'stem',
-      label: 'Its stem',
-      kind: 'choice',
-      values: ['key', 'unS'],
-      about: 'How the stem is found from the key: unS takes the s off its first word.',
-    },
-    {
-      key: 'complete',
-      label: 'Each word must make',
-      kind: 'list',
-      about: 'What each of its words must be able to make through the templates it fills.',
-    },
-  ),
+  parts: WORD_KIND_PARTS,
   shipped: named(DEFINITIONS.kinds, 'id'),
 });
-
-/** What a template makes that no other does, beside the definition the grammar has of it. */
-interface Within {
-  within?: string | string[];
-}
 
 defineKind({
   id: 'template',
@@ -334,130 +300,7 @@ defineKind({
   tab: 'definitions',
   about: 'What may stand next to what in a step, in what order: a pairing of kinds.',
   page: 'grammar-backbone.md',
-  parts: partsOf<Omit<TemplateDef, 'id'> & Within>()(
-    {
-      key: 'pattern',
-      label: 'Its pattern',
-      kind: 'text',
-      required: true,
-      first: true,
-      about: 'The parts in order: quoted words, slots and the kinds whose words fill it.',
-    },
-    {
-      key: 'makes',
-      label: 'It makes',
-      kind: 'text',
-      required: true,
-      first: true,
-      about: 'What the template builds. Several templates may build the same thing.',
-      example: 'Step',
-    },
-    { ...ABOUT, label: 'What it builds', about: 'What it builds, in a sentence.' },
-    { ...EXAMPLE, about: 'A line it reads.' },
-    {
-      key: 'family',
-      label: 'Its family',
-      kind: 'text',
-      about:
-        'Templates of one family are one pairing in several positions: a word fills them all, bound alike.',
-    },
-    {
-      key: 'boundTo',
-      label: 'Filled by the kind',
-      kind: 'text',
-      about: 'The kind whose words fill its parts.',
-    },
-    {
-      key: 'choices',
-      label: 'What a slot narrows to',
-      kind: 'map',
-      about: 'For each slot: what a word may narrow it to. The first is the widest.',
-    },
-    {
-      key: 'partner',
-      label: 'Comes after',
-      kind: 'list',
-      about: 'Must come after one of these earlier on its line, or on the line before.',
-    },
-    {
-      key: 'miss',
-      label: 'When its partner is missing',
-      kind: 'text',
-      about: 'What to say when its partner, or the link it is like, is missing.',
-    },
-    {
-      key: 'list',
-      label: 'A list joined by',
-      kind: 'map',
-      about: "A list of the pattern's one slot: the class of its joiners, and the comma before the joiner.",
-    },
-    {
-      key: 'shapes',
-      label: 'Its shapes',
-      kind: 'list',
-      about:
-        'The shapes the template stands in: each @ in what it makes and its pattern is one of them in turn.',
-    },
-    {
-      key: 'seq',
-      label: 'A run of its parts',
-      kind: 'flag',
-      about: 'Written as its own recursion: the reading is the run of its parts.',
-    },
-    {
-      key: 'pass',
-      label: 'Passes its part on',
-      kind: 'flag',
-      about: 'Builds nothing of its own: the reading is that of its one part.',
-    },
-    {
-      key: 'inline',
-      label: 'Its parts go to its holder',
-      kind: 'flag',
-      about: 'Its parts belong to the template that holds it.',
-    },
-    {
-      key: 'opens',
-      label: 'A noun',
-      kind: 'flag',
-      about: 'A noun: what comes after it in a run may describe it.',
-    },
-    { key: 'run', label: 'Holds a run', kind: 'flag', about: 'Holds a run: a head and the links after it.' },
-    {
-      key: 'implied',
-      label: 'The noun meant',
-      kind: 'map',
-      about: 'For a run with no head written: the noun that is meant.',
-    },
-    {
-      key: 'attach',
-      label: 'A link describes',
-      kind: 'choice',
-      values: ['nearest', 'first', 'like'],
-      about: 'For a link in a run, which noun it describes.',
-    },
-    {
-      key: 'like',
-      label: 'Like the links',
-      kind: 'list',
-      about: 'The links whose noun a link of the like kind describes.',
-    },
-    {
-      key: 'adverbOn',
-      label: 'Its adverb says how to do',
-      kind: 'choice',
-      values: ['action', 'comparison', 'relation'],
-      about: 'What an adverb in this template says how to do.',
-    },
-    {
-      key: 'within',
-      label: 'What it makes is a',
-      kind: 'any',
-      about:
-        'For a thing only this template makes: what it is a narrower kind of, so a slot for that takes it.',
-      example: 'Value',
-    },
-  ),
+  parts: TEMPLATE_PARTS,
   shipped: named(DEFINITIONS.templates, 'id'),
   // What is done is always a verb's to say, so nothing would do what such a template reads.
   check: (_key, parts) =>
@@ -844,7 +687,7 @@ defineKind({
   tab: 'definitions',
   about: 'A word tag: what the words carrying it have in common, and whether the step menus offer them.',
   file: 'src/backbone/definitions.ts',
-  parts: partsOf<Omit<TagDef, 'locked' | 'hidden' | 'of' | 'open'> & { words?: string[] }>()(
+  parts: partsOf<Omit<TagDef, 'locked' | 'hidden'> & { words?: string[] }>()(
     {
       ...ABOUT,
       label: 'What its words have in common',
@@ -872,6 +715,21 @@ defineKind({
       adds: true,
       about: 'Words that carry it, beside those whose own definition says so.',
       example: ['Price Tag'],
+    },
+    {
+      key: 'of',
+      label: 'A tag of',
+      kind: 'choice',
+      values: ['value'],
+      about:
+        'What carries it when it is not a thing: a tag of values is carried by value types, and a thing compared by a word that needs it is read as its value when the step runs.',
+    },
+    {
+      key: 'open',
+      label: 'What carries it is known when it is found',
+      kind: 'flag',
+      about:
+        'A type that carries it is no kind of its own (the Parent of a thing): what is found says what it is, so every word fits it until then.',
     },
   ),
   shipped: (key) => {
@@ -1071,31 +929,42 @@ defineKind({
       first: true,
       about: 'Its name in the menu and the palette.',
     },
-    { key: 'menu', label: 'Menu', kind: 'text', required: true, about: 'The menu it is listed in.' },
-    { key: 'op', label: 'Operation', kind: 'text', required: true, about: 'The operation behind it.' },
+    {
+      key: 'menu',
+      label: 'Menu',
+      kind: 'text',
+      required: true,
+      about:
+        "The menu it is listed in: one of the window's, or a new name for a menu of the project's own, after them. Under Explorer, Focus and Search it is in the palette alone.",
+      example: 'View',
+    },
     {
       key: 'click',
       label: 'Clicks',
       kind: 'text',
-      about: 'The control of the window it clicks, by selector. A command has this or `do`.',
+      about:
+        'The control of the window it clicks, by selector. A command has this or `do`; the operation behind it is the one of what it clicks or does.',
       example: '#save',
     },
     {
       key: 'do',
       label: 'Does',
       kind: 'text',
-      about: "The named action of the window's shell it does.",
+      about:
+        "The action of the window it does, one that a command of PlayBlocks' does (`wb.command` lists them).",
       example: 'focus:chat',
     },
     {
       key: 'shortcut',
       label: 'Shortcut',
       kind: 'text',
-      about: 'Its key; a person may change it for themselves.',
+      about:
+        'Its key, one no other command has: Ctrl, Alt and Shift with a letter, a digit, a sign or a named key. A person may change it for themselves.',
       example: 'Ctrl+Shift+L',
     },
   ],
-  says: ({ title, menu, op }) => `${String(title)} (${String(menu)}): through ${String(op)}.`,
+  says: ({ title, menu, click, do: does }) =>
+    `${String(title)} (${String(menu)}): ${click ? `clicks ${String(click)}` : `does ${String(does)}`}.`,
 });
 
 // ---------- what a template and a query are written with ----------

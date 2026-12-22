@@ -13,7 +13,7 @@
 //   its value). "keeping non-blank only" in a sentence is the ignore form; "requiring" throws.
 // - secret: the value works as usual and is masked wherever it could leak.
 import { isOf, Kept, type ReadAs, standsFor, typeOf } from '../lexicon/index.ts';
-import { PbError } from '../registry/index.ts';
+import { PbError, withArticle } from '../registry/index.ts';
 import { keyedNear } from './keyed.ts';
 import { type Entry, type MarkSet, ValueMap } from './map.ts';
 import { parsePath, type PathPart } from './path.ts';
@@ -190,7 +190,7 @@ function whole(v: Kept, path: string): PbError {
   const what = typeOf(v);
   return new PbError(
     'E_INPUT',
-    `"${path}" is a part of ${what ? `a ${what}` : 'an element'}, which is not changed by itself`,
+    `"${path}" is a part of ${what ? withArticle(what) : 'an element'}, which is not changed by itself`,
     {
       possibleCause:
         'this may be because a date, an amount or a kept element is one value: the whole of it is saved anew under its name',

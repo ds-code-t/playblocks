@@ -4,7 +4,7 @@
 // naming that, from `testSide`.
 import { catalogEntry, EndSignal, enclosingBlocks, flowNamed, flowNames, runOf } from '../data/index.ts';
 import { standsFor } from '../lexicon/index.ts';
-import { PbError } from '../registry/index.ts';
+import { PbError, withArticle } from '../registry/index.ts';
 import { currentSettings } from '../settings/index.ts';
 import { resolve } from '../template/index.ts';
 import { inBackground } from './background.ts';
@@ -16,7 +16,7 @@ import { afterTest, skipCleanups } from './pacing.ts';
 
 /** `run test "…"` that found a flow, or `run flow "…"` that found a test. */
 function notA(want: 'test' | 'flow', key: string, got: string): PbError {
-  return new PbError('E_INPUT', `"${key}" is a ${got}, not a ${want}`, {
+  return new PbError('E_INPUT', `"${key}" is ${withArticle(got)}, not ${withArticle(want)}`, {
     possibleCause: `this may be because the step says what it runs; this one is run ${got === 'test' ? 'test' : 'flow'} "${key}" (or run "${key}", which takes either)`,
   });
 }
