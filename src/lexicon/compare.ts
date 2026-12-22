@@ -5,7 +5,8 @@
 //    against ($5.00 is 5);
 // 2. a side that is plainly none of the type: `equals` and `is` answer no (hello is not 5), and an
 //    order word stops, since no answer would be true; one that is of the type and could be two of it
-//    (1,234 with no locale) stops both, saying so;
+//    (1,234 with no locale) is answered where the answer is the same for each (it is not 5), and else
+//    stops both, saying so;
 // 3. neither has a type: they are two texts, seen as the adverb says (spacing tidied, case counted);
 // 4. an order word needs a type: two texts with none named take the one ordered type both are
 //    wholly written as.
@@ -13,7 +14,7 @@ import { PbError } from '../registry/index.ts';
 import { definitionOf, type Holds, type UseContext } from './definitions.ts';
 import { isOf, plainOf, readValue, textOf, typeOf, valuesIn, whyNot, writtenAs } from './reading.ts';
 import { adverbDef, hasLineBreak, seeText, TEXT_WORDS } from './text.ts';
-import { notComparable, partOf, valueTypeTags } from './valuetypes.ts';
+import { notComparable, partOf, ROUNDING, valueTypeTags } from './valuetypes.ts';
 
 export interface CompareOptions {
   /** The adverb the comparison names (`loosely`), else the default in force. */
@@ -91,22 +92,37 @@ function marginOf(margin: string | number, x: unknown, y: unknown, type: string)
  * Two values compared as a type, by its definition: both are read to their plain form, cut to the
  * type's precision, and compared with its tolerance (or the margin written, or what `about`
  * allows). One rule for every order word: equal is within the tolerance, greater than is more than
- * the tolerance above.
+ * the tolerance above. A value that could be two is compared as each: one answer for all is the answer.
  */
 function byType(word: string, have: unknown, want: unknown, type: string, o: CompareOptions): boolean {
   const sides = [have, want].map((v) => ({ v, read: readValue(v, type) }));
-  // What is plainly none of the type is not the same as one of it.
-  const none = sides.find((s) => !s.read.ok && !s.read.unsettled);
-  if (none && word === 'equals') {
+  const none = sides.find((s) => !s.read.ok && !s.read.could);
+  if (none) {
+    if (word !== 'equals') throw whyNot(none.v, type);
+    // What is plainly none of the type is not the same as one of it.
     o.because?.(() => whyNot(none.v, type)!.message);
     return false;
   }
+  const doubt = sides.find((s) => !s.read.ok);
+  const [all, others] = sides.map(({ read }) => (read.ok ? [read] : read.could!));
+  const answers = new Set(
+    all.flatMap((x) =>
+      others.map((y) => {
+        if (x.ok && y.ok) return plainHolds(word, x.plain, y.plain, type, o);
+        if (word !== 'equals') throw whyNot(doubt!.v, type);
+        return false;
+      }),
+    ),
+  );
+  if (answers.size > 1) throw whyNot(doubt!.v, type);
+  return answers.has(true);
+}
+
+/** Two plain forms of a type compared by its definition. */
+function plainHolds(word: string, a: unknown, b: unknown, type: string, o: CompareOptions): boolean {
   const step = partOf(type, 'step');
   const cut = (p: unknown) => (typeof p === 'number' && step ? Math.floor(p / step) * step : p);
-  const [x, y] = sides.map(({ v, read }) => {
-    if (!read.ok) throw whyNot(v, type);
-    return cut(read.plain);
-  });
+  const [x, y] = [cut(a), cut(b)];
   const { diff, distance } = measuresOf(type);
   const near = partOf(type, 'near') ?? NEAR;
   // How big the value written is: its distance from zero on the type's scale.
@@ -119,7 +135,7 @@ function byType(word: string, have: unknown, want: unknown, type: string, o: Com
         ? Math.max(near.by ?? 0, (near.fraction ?? 0) * size)
         : (partOf(type, 'tolerance') ?? 0)) +
     // Rounding in the arithmetic (0.1 + 0.2) is never a difference.
-    1e-9 * Math.max(1, size);
+    ROUNDING * Math.max(1, size);
   if (word === 'equals') {
     const d = distance(x, y);
     if (d !== undefined) return d <= within;

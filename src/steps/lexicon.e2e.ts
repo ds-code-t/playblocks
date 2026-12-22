@@ -588,7 +588,10 @@ test("a value's truth, and the words attached to a field, on a page", async (t) 
   await ok(`ensure the "Name" Textbox's warning contains "short"`);
   await ok(`ensure the "Password" Textbox's info contains "8 letters"`);
   await ok(`ensure exactly 1 Textbox whose error contains "taken" is visible`);
-  await fails(`ensure the Textbox whose error contains "ada" is visible`);
+  await assert.rejects(
+    ok(`ensure the Textbox whose error contains "ada" is visible`),
+    /no Textbox was found/,
+  );
   await ok(`save the "Email" Textbox's error as "why"`);
   assert.equal(data.get('why'), 'Address is taken');
   // The identifier is the name the page's markup gives it: its id, else its name.

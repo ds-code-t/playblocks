@@ -209,10 +209,14 @@ function compare(a: StepAction, k: DoKit): void {
   const right = forUse(k.value(a.value ?? ''));
   // A list of values (5 is greater than (6, 5, or 4)): each compared, joined by and or or.
   const rights = a.valueList ? a.valueList.values.map((x) => forUse(k.value(x))) : [right];
+  let because: (() => string) | undefined;
   const each = rights.map((r) =>
     compareValues(a.op ?? 'is', written(a, 'subject', left), written(a, 'value', r), {
       adverb: a.compare,
       margin: a.margin,
+      because: (why) => {
+        because ??= why;
+      },
     }),
   );
   const ok = a.valueList ? listHolds(a.valueList, each) : each[0];
@@ -225,7 +229,7 @@ function compare(a: StepAction, k: DoKit): void {
     : JSON.stringify(right);
   throw new PbError(
     'E_ASSERT',
-    `expected ${JSON.stringify(left)} ${a.not ? 'not ' : ''}to ${heldWord(a.op ?? 'is')} ${shown}`,
+    `expected ${JSON.stringify(left)} ${a.not ? 'not ' : ''}to ${heldWord(a.op ?? 'is')} ${shown}${because && !a.not ? ` (${because()})` : ''}`,
   );
 }
 

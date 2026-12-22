@@ -309,7 +309,7 @@ export const PACKS: Record<string, PlatformPack> = {
   uk: {
     label: 'United Kingdom',
     markers: [],
-    locale: { dateOrder: 'day-first', decimalMark: '.' },
+    locale: { dateOrder: 'day-first', decimalMark: '.', currencySigns: { '£': 'GBP' } },
   },
   au: {
     label: 'Australia',
@@ -319,7 +319,7 @@ export const PACKS: Record<string, PlatformPack> = {
   eu: {
     label: 'Euro zone',
     markers: [],
-    locale: { dateOrder: 'day-first', decimalMark: ',' },
+    locale: { dateOrder: 'day-first', decimalMark: ',', currencySigns: { '€': 'EUR' } },
   },
 };
 

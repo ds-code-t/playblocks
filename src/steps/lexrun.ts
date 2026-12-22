@@ -79,9 +79,9 @@ function lexValue(v: Value): unknown {
     const f = lazyValue(`"${v.text.trim()}"`).get();
     return f.missing ? undefined : f.value;
   }
-  if (v.quote !== 'template' && v.quote !== 'slot') return v.text;
-  const written =
-    v.quote === 'template' ? `{{${v.text}}}` : hasReference(v.text) ? `'${v.text}'` : `'{{${v.text}}}'`;
+  // Single quotes round words with no reference hold those words.
+  if (v.quote !== 'template' && (v.quote !== 'slot' || !hasReference(v.text))) return v.text;
+  const written = v.quote === 'template' ? `{{${v.text}}}` : `'${v.text}'`;
   let lazy: ReturnType<typeof lazyValue>;
   try {
     lazy = lazyValue(written);

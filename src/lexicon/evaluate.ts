@@ -13,7 +13,7 @@
 import { PbError } from '../registry/index.ts';
 import { between, compare, type CompareOptions, kindsHeld, ORDER_WORDS } from './compare.ts';
 import { type MemberDef, memberRead, readsMember } from './members.ts';
-import { handedOff, isBareNumber, isOf, plainOf, readAs, readThrough, valuesIn } from './reading.ts';
+import { handedOff, inDoubt, isBareNumber, isOf, plainOf, readAs, readThrough, valuesIn } from './reading.ts';
 import { isBlankValue, isNoneOfIt, isNotComparable, partOf, valueTypeDef } from './valuetypes.ts';
 import type { Claim, Filter, Operand, PartFilter, Position, Thing, Value, ValueList } from './tree.ts';
 import { howManyHolds, howManyTaken, quantityIn, quantityOf } from './quantity.ts';
@@ -106,9 +106,11 @@ interface EvalOptions {
 /**
  * One member of a set: an element, or a plain value. `none`: the value is plainly none of the type it
  * is read as, and this is why; a check of whether it is the same as one of the type answers no.
- * `several`: a member that is a list by itself (a Dropdown's options), compared item by item.
+ * `doubt`: it could be two of the type it is read `as`, and this says so; it is as it was written, and
+ * a comparison answers where the answer is the same for both. `several`: a member that is a list by
+ * itself (a Dropdown's options), compared item by item.
  */
-type Item<N> = { node: N } | { value: unknown; none?: PbError; several?: true };
+type Item<N> = { node: N } | { value: unknown; none?: PbError; doubt?: PbError; as?: string; several?: true };
 
 interface Fixed<N> {
   kind: 'fixed';
@@ -163,11 +165,15 @@ function plainValue<N>(v: Value, a: Adapter<N>, against?: string): unknown {
   return against === undefined ? x : handedOff(x);
 }
 
-/** A value read, or, where it is plainly none of the type it is read as, that it is none and why. */
-async function orNone(read: () => unknown): Promise<{ value: unknown; none?: PbError }> {
+/** A value read, or, where it is plainly none of the type it is read as, or could be two of it, that and why. */
+async function orNone(
+  read: () => unknown,
+): Promise<{ value: unknown; none?: PbError; doubt?: PbError; as?: string }> {
   try {
     return { value: await read() };
   } catch (e) {
+    const could = inDoubt(e);
+    if (could) return { ...could, doubt: e as PbError };
     if (!isNoneOfIt(e)) throw e;
     return { value: undefined, none: e as PbError };
   }
@@ -203,12 +209,16 @@ function typedAs(c: Claim, vtype: string): Claim {
         ? { ...o, items: o.items.map(value) }
         : o;
   if (c.kind === 'couple')
-    return c.is || c.word === 'equals' || c.word === 'between' || ORDER_WORDS[c.word]
+    return comparesAmounts(c)
       ? { ...c, object: value(c.object), ...(c.and ? { and: value(c.and) } : {}) }
       : c;
   if (c.kind === 'all' || c.kind === 'any') return { ...c, items: c.items.map((x) => typedAs(x, vtype)) };
   return c;
 }
+
+/** Whether a claim compares two values by what they are, not a text by what it holds. */
+const comparesAmounts = (c: Extract<Claim, { kind: 'couple' }>): boolean =>
+  !!c.is || c.word === 'equals' || c.word === 'between' || !!ORDER_WORDS[c.word];
 
 /** How the finder matches a name: `is` and `equals` are its exact match (no mode). */
 function nameHow(word: string | undefined): string | undefined {
@@ -344,7 +354,8 @@ export class Evaluator<N> {
 
   /**
    * The members of an operand. `asked`: they are what a claim is made of, so one that is plainly none
-   * of the type it is read as is handed on saying so; anywhere else it stops the step.
+   * of the type it is read as, or could be two of it, is handed on saying so; anywhere else it stops
+   * the step.
    */
   async set(o: Operand | Fixed<N>, scope?: N, asked = false): Promise<Item<N>[]> {
     const member = asked ? orNone : async (read: () => unknown) => ({ value: await read() });
@@ -644,7 +655,7 @@ export class Evaluator<N> {
   }
 
   /** Whether a member holds: yes, no, or why it could not be compared (blank, or unreadable). */
-  async tryHolds(n: N, test: (n: N) => Promise<boolean>): Promise<boolean | PbError> {
+  async tryHolds<T>(n: T, test: (n: T) => Promise<boolean>): Promise<boolean | PbError> {
     try {
       return await test(n);
     } catch (e) {
@@ -779,6 +790,8 @@ export class Evaluator<N> {
     let as: string | undefined;
     for (const vtype of f.read) {
       if ('none' in cur && cur.none) break;
+      // Nothing more can be read of one that could be two.
+      if ('doubt' in cur && cur.doubt) throw cur.doubt;
       cur = await this.readItem(cur, vtype, type, orNone, as);
       const m = readsMember(vtype);
       const kind = m ? this.memberKind(m.member, type) : vtype;
@@ -974,6 +987,13 @@ export class Evaluator<N> {
       this.#because ??= () => none.message;
       return this.answer(() => !!c.not);
     }
+    // It could be two of the type it is read as: only a comparison of its value can be the same for both.
+    const doubt = 'doubt' in it ? it.doubt : undefined;
+    const typed = 'as' in it && it.as ? { as: it.as } : {};
+    if (doubt && !['all', 'any'].includes(c.kind)) {
+      const as = c.kind === 'couple' && comparesAmounts(c) ? this.compareOpts(c.object, type) : undefined;
+      if (!as || (as.as && as.as !== typed.as)) throw doubt;
+    }
     switch (c.kind) {
       case 'all':
       case 'any':
@@ -1034,7 +1054,7 @@ export class Evaluator<N> {
         if ('node' in it) r = await this.couple(it.node, c.is ? 'is' : c.word, c.object, c.and, scope, type);
         else if (it.several && Array.isArray(it.value)) r = await this.listed(it.value, c, scope, type);
         else if (c.word === 'between' && c.object.kind === 'value' && c.and?.kind === 'value')
-          r = this.within(it.value, c.object, c.and, type);
+          r = this.within(it.value, { vtype: it.as, ...c.object }, c.and, type);
         else if ((c.object.kind === 'value' || c.object.kind === 'list') && hasKind(c.object)) {
           r = listHolds(
             c.object,
@@ -1047,7 +1067,7 @@ export class Evaluator<N> {
           );
         } else {
           const by = c.is ? 'is' : c.word;
-          const how = this.compareOpts(c.object, type);
+          const how = { ...typed, ...this.compareOpts(c.object, type) };
           const wants = await this.wants(by, c.object, scope);
           r = listHolds(
             c.object,
@@ -1114,25 +1134,40 @@ export class Evaluator<N> {
     const once = members.length > 1 ? await this.foundOnce(claim, scope) : claim;
     const nodes = members.flatMap((m) => ('node' in m ? [m.node] : []));
     const stand = nodes.length === members.length ? await this.standing(nodes, once, type) : undefined;
+    // Members that no comparison can be made of: each may count or not.
+    const off: PbError[] = [];
     if (stand) held.push(...stand.map((node) => ({ node })));
-    else for (const m of members) if (await this.claim(m, once, scope, type)) held.push(m);
+    else
+      for (const m of members) {
+        const r = await this.tryHolds(m, (x) => this.claim(x, once, scope, type));
+        if (r === true) held.push(m);
+        else if (r) off.push(r);
+      }
     const passed = held.length;
     const n = members.length;
-    let pass: boolean;
     let empty: CheckResult<N>['empty'];
     // A quantifier a project or profile defines its own way: its tally decides.
     const own = quant ? this.quantifier(quant, type) : undefined;
-    if (own?.check) pass = own.check(passed, n);
-    else if (how?.row.word === 'every' && !n) {
+    const tally = (passed: number): boolean =>
+      own?.check
+        ? own.check(passed, n)
+        : how
+          ? howManyHolds(how, passed, n, this.countNumber(how.n))
+          : absent || isPlural(subject)
+            ? (absent || n > 0) && passed === n
+            : passed > 0;
+    let pass: boolean;
+    if (!own?.check && how?.row.word === 'every' && !n) {
       // every on nothing: the one setting (fail by default), for checks, actions and loops alike.
       const onNone = this.opts.emptyEvery ?? 'fail';
       empty = onNone;
       pass = onNone !== 'fail';
       if (onNone === 'warn') this.warn(`every ${(subject as Thing).type ?? 'element'}: none was found`);
-    } else if (how) pass = howManyHolds(how, passed, n, this.countNumber(how.n));
-    else if (absent) pass = passed === n;
-    else if (isPlural(subject)) pass = n > 0 && passed === n;
-    else pass = passed > 0;
+    } else {
+      pass = tally(passed);
+      // A check stops only where what cannot be compared would decide it.
+      if (off.some((_, k) => tally(passed + k + 1) !== pass)) throw off[0];
+    }
     const because = pass ? undefined : (this.#because as (() => string) | undefined)?.();
     const saw = pass
       ? []

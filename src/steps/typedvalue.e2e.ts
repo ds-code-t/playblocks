@@ -121,6 +121,19 @@ test('a check against a number or a named type on a page: none of it is no, two 
       'ensure the "Preis" Textbox money is "1234.5"',
       'ensure the "Preis" Textbox is greater than 1000',
       'ensure the "Order" Textbox is not "90071992547409930"',
+      // What it is cannot be told, and that it is none of these can.
+      'ensure the "Order" Textbox is not 5',
+      'ensure the "Either" Textbox is not 5',
+      'ensure the "Either" Textbox number is not 5',
+      'ensure the "Either" Textbox is greater than 1',
+      // One row holds, whatever "call us" is.
+      'ensure any "Price" Cell is greater than "$50"',
+      // Single quotes hold the words in them, also where they name a value that is kept.
+      'save "hello" as "price", then ensure the "Note" Textbox is not \'price\'',
+      'ensure the "Note" Textbox text is not \'price\'',
+      'ensure the "Note" Textbox text is \'hello\'',
+      'ensure the "Note" Textbox text is \'{{price}}\'',
+      'save \'{"a":1}\' as "r", then ensure "{{r}}" json is \'{ "a": 1 }\'',
     ])
       await run(s);
     await stops('ensure the "Note" Textbox is 5', /is "hello", not "5"/);
@@ -133,7 +146,13 @@ test('a check against a number or a named type on a page: none of it is no, two 
     await stops('ensure the "Due" Textbox date is "2026-03-02"', /no calendar has month 2, day 30/);
     for (const s of ['is 1234', 'is not 1234'])
       await stops(`ensure the "Either" Textbox ${s}`, /it could be 1234 or 1\.234/);
-    await stops('ensure the "Order" Textbox is 5', /more digits than a number holds/);
+    await stops(
+      'ensure the "Order" Textbox is "90071992547409930" number',
+      /more digits than a number holds/,
+    );
+    await stops('ensure every "Price" Cell is greater than "$10"', /"call us"/);
+    await stops('ensure the "Gone" Textbox number is 5', /: no Textbox is called "Gone"\n/);
+    await stops('ensure "N/A" numerically equals "N/A"', /to equal "N\/A" \("N\/A" is blank/);
     await stops('ensure the "Note" Textbox is greater than 5', /"hello" has none/);
     await stops('ensure the "Note" Textbox is a number', /no thing is a number/);
     // An `if` takes its else, and stops on what could be two.

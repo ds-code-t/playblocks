@@ -1,7 +1,7 @@
 // Numbers: digits with a sign, a decimal mark and thousands groups as written. The one place a
 // number is read from text; every other type that holds an amount (money, sizes, lengths) reads its
 // digits here.
-import { localeNow, NO_LOCALE, refused, unsettled, type ValueTypeDef } from '../valuetypes.ts';
+import { localeNow, NO_LOCALE, refused, ROUNDING, unsettled, type ValueTypeDef } from '../valuetypes.ts';
 
 /** The digits of a number in a writing, its marks either way round, with no sign. */
 export const DIGITS = String.raw`(?:(?:\d{1,3}(?:[.,]\d{3})+(?!\d)|\d+)(?:[.,]\d+)?|[.,]\d+)`;
@@ -10,6 +10,15 @@ export const DIGITS = String.raw`(?:(?:\d{1,3}(?:[.,]\d{3})+(?!\d)|\d+)(?:[.,]\d
 interface Digits {
   n: number;
   lost?: true;
+}
+
+/** Whether a number is not the one its digits say: it holds some 16 of them, whole or behind the decimal mark. */
+function losesDigits(whole: string, part: string, n: number): boolean {
+  const said = `${whole}${part}`.replace(/^0+/, '').replace(/0+$/, '');
+  if (said.length <= 15) return false;
+  // Written to as many digits as were said (100 is the most a number is written to).
+  const held = Math.abs(n).toPrecision(Math.min(said.length, 100));
+  return held.replace(/e.*$/, '').replace('.', '').replace(/^0+/, '').replace(/0+$/, '') !== said;
 }
 
 /** The value of a text by one decimal mark (none: the text holds no decimal), or undefined when it is not written so. */
@@ -23,12 +32,12 @@ function byMark(text: string, mark: '.' | ',' | undefined): Digits | undefined {
   if (!/^\d*$/.test(part)) return undefined;
   const group = ['.', ','].filter((g) => g !== mark && whole.includes(g));
   if (group.length > 1) return undefined;
-  // A group of thousands is three digits, after one to three in front.
-  if (group.length && !new RegExp(`^\\d{1,3}(?:\\${group[0]}\\d{3})+$`).test(whole)) return undefined;
+  // A group of thousands is three digits, after one to three in front that begin with no zero.
+  if (group.length && !new RegExp(`^[1-9]\\d{0,2}(?:\\${group[0]}\\d{3})+$`).test(whole)) return undefined;
   const digits = whole.replace(/[.,]/g, '') || '0';
   const n = Number(`${sign}${digits}.${part || '0'}${power}`);
   if (!Number.isFinite(n)) return undefined;
-  const lost = !power && digits.length > 15 && BigInt(digits) !== BigInt(Math.trunc(Math.abs(n)));
+  const lost = !power && losesDigits(digits, part, n);
   return { n, ...(lost ? { lost } : {}) };
 }
 
@@ -65,13 +74,17 @@ export function numberOr(text: string | undefined) {
         .sort((a, b) => b - a)
         .join(' or ')}`,
       NO_LOCALE,
+      all.map((x) => x.n),
     );
-  return all[0].lost
-    ? unsettled(
-        'it has more digits than a number holds, so another one would read as the same',
-        'this may be because it is the name of something (an order, an account) written in digits: compare it as text, in quotes and with no type after it',
-      )
-    : all[0].n;
+  const { n, lost } = all[0];
+  if (!lost) return n;
+  // The one written is a little above or below: far from another number, that is no matter.
+  const off = 3 * ROUNDING * Math.max(1, Math.abs(n));
+  return unsettled(
+    'it has more digits than a number holds, so another one would read as the same',
+    'this may be because it is the name of something (an order, an account) written in digits: compare it as text, in quotes and with no type after it',
+    [n, n - off, n + off],
+  );
 }
 
 /**

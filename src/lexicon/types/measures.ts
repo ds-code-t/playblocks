@@ -1,7 +1,7 @@
 // Amounts in units: time, data, lengths, shares, and calendar time. A unit is a variant of its type,
 // in which a bare number is that many of it (`"2" megabyte`).
 import { plainOf } from '../reading.ts';
-import { refused, type ValueTypeDef } from '../valuetypes.ts';
+import { madeOf, Refused, refused, unsettled, type ValueTypeDef } from '../valuetypes.ts';
 import { amountText, DIGITS, numberOr, numberText } from './number.ts';
 
 /**
@@ -67,13 +67,17 @@ function measured(def: Measure): ValueTypeDef[] {
       const parts = g.bare
         ? [[text.replace(/^\s*[+-]/, ''), g.bare]]
         : [...text.matchAll(part)].map((m) => [m[1], words.get(m[2].toLowerCase())!]);
-      let sum = 0;
+      const sign = /^\s*-/.test(text) ? -1 : 1;
+      let sums = [0];
+      let doubt: Refused | undefined;
       for (const [digits, u] of parts) {
-        const n = numberOr(digits);
-        if (typeof n !== 'number') return n;
-        sum += n * def.units[u];
+        const n = madeOf(numberOr(digits), (x) => sign * x * def.units[u]);
+        if (n instanceof Refused && !n.could) return n;
+        if (n instanceof Refused) doubt ??= n;
+        const each = n instanceof Refused ? (n.could as number[]) : [n];
+        sums = sums.flatMap((sum) => each.map((x) => sum + x));
       }
-      return /^\s*-/.test(text) ? -sum : sum;
+      return doubt ? unsettled(doubt.why, doubt.cause, sums) : sums[0];
     },
     units: def.units,
     unit: def.unit,

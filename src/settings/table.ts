@@ -1115,7 +1115,7 @@ export const SETTINGS = {
   },
   currencySigns: {
     about:
-      'Which currency a sign stands for: { $: USD }. € is EUR and £ is GBP everywhere; a sign no setting names ($, ¥) stands only for itself, so $40 and 40 USD do not compare. A locale profile sets it.',
+      'Which currency a sign stands for: { $: USD }. € is EUR and £ is GBP everywhere; a sign no setting names ($, ¥) stands only for itself, so $40 and 40 USD do not compare. The first one named is the currency of an amount that names none ("40" money); with none named that is $. A locale profile sets it.',
     example: "currencySigns: { $: 'AUD' }",
     value: named(text({ match: /^[A-Z]{3}$/, says: 'a currency code' }), {
       whole: true,

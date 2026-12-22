@@ -41,7 +41,7 @@ The reasons behind the design that are not part of the program itself. Everythin
 
 - When something cannot be told, PlayBlocks says "can't tell yet" and never guesses: in test failures, to agents and in the Workbench.
 - When a value fits two readings, or a conversion, match or reference cannot be settled, the step fails and says what was expected and what was found.
-- "No" is an answer where nothing is in doubt: `hello` is plainly not 5, so a check of whether two are the same says no. A comparison stops the step only where no answer would be true: a value that could be two, or an order the value does not have.
+- "No" is an answer where nothing is in doubt: `hello` is plainly not 5, so a check of whether two are the same says no. A comparison stops the step only where no answer would be true: a value that could be two with another answer for each, or an order the value does not have; a check of several stops only for one that would decide it.
 - Finding an element again scores every candidate and never takes the first fit; a near tie is reported as "could be either of two elements". A signature never rests on one attribute, and a fallback is logged.
 - What a definition does not declare (a plural, where an app's version lives) is never inferred. The Workbench may suggest but never decides.
 - An empty set is a value (false), never an error by itself. The step that uses it decides, and its error names the filter that emptied it.

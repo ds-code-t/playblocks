@@ -321,7 +321,7 @@ test('a value type compares by its definition: its precision, its tolerance, a m
   assert.equal(as('number', 'at least', '4.5', '5', { margin: 1 }), true);
   // Money in two currencies is never equal; a sign that stands only for itself is not compared with a currency.
   assert.equal(as('money', 'equals', '£10', '10 EUR'), false);
-  assert.throws(() => as('money', 'equals', '$10', '10 EUR'), /which currency \$ is, the locale says/);
+  assert.throws(() => as('money', 'equals', '$10', '10 EUR'), /nothing says which currency \$ is/);
   // A date that could be either of two days is not read.
   assert.equal(readValue('12/10/2026', 'date').ok, false);
   assert.equal(plainOf('13/10/2026', 'date'), plainOf('2026-10-13', 'date'));
@@ -428,12 +428,66 @@ test('the locale reads what is written its way: the date order, the decimal mark
     assert.equal(as('number', 'equals', '1.234,5', '1234,5'), true);
     assert.equal(as('number', 'greater than', '2,5', '2,25'), true);
     assert.equal(as('money', 'equals', '€1.234,50', '1234,50 EUR'), true);
+    assert.throws(
+      () => as('money', 'equals', '$5', '€5'),
+      (e: { possibleCause?: string }) => /names no currency for \$/.test(e.possibleCause ?? ''),
+    );
+    // A zero begins no group of thousands: 0.125 is no 125.
+    for (const t of ['0.125', '0.125.000', '-0.500'])
+      assert.throws(() => plainOf(t, 'number'), /cannot be read as number/, t);
+    assert.throws(() => plainOf('0.125%', 'percentage'), /cannot be read as percentage/);
+    assert.throws(() => plainOf('$0.005', 'money'), /cannot be read as money/);
+    assert.equal(plainOf('0,125', 'number'), 0.125);
+    // An amount that names no currency is in the locale's own, and dollars are dollars.
+    useLocale(() => ({ decimalMark: ',', currencySigns: { '€': 'EUR' } }));
+    assert.equal(convert('40', 'money'), '€40,00');
+    assert.equal(convert('40', 'dollar'), '$40,00');
     // A date that reads only one way needs no locale.
     useLocale(() => ({}));
     assert.equal(as('date', 'equals', '25/12/2026', '2026-12-25'), true);
   } finally {
     useLocale(() => ({}));
   }
+});
+
+test('a value that could be two is compared where the answer is the same for both, and else stops', async () => {
+  assert.equal(compare('is', '1,234', 5), false);
+  assert.equal(compare('greater than', '1,234', 1), true);
+  assert.equal(compare('less than', '$1,234', '$1'), false);
+  assert.equal(as('date', 'before', '03/04/2026', '2027-01-01'), true);
+  assert.equal(as('duration', 'greater than', '1,500 hours 2 minutes', '1 hour'), true);
+  assert.equal(as('integer', 'is', '1,234', 5), false);
+  for (const [word, want] of [
+    ['is', 1234],
+    ['is', 1.234],
+    ['greater than', 5],
+  ] as const)
+    assert.throws(() => compare(word, '1,234', want), /it could be 1234 or 1\.234/, `${word} ${want}`);
+  assert.throws(() => as('integer', 'greater than', '1,234', 5), /it could be 1234 or 1\.234/);
+  assert.throws(() => plainOf('1,234', 'number'), /it could be/, 'nothing is made of it');
+  // Read as a type before it is compared, it is asked the same way.
+  assert.equal(await check('"1,234" number is not 5'), true);
+  assert.equal(await check('"1,234" number is between 1 and 2000'), true);
+  await assert.rejects(() => check('"1,234" number is greater than 5'), /it could be 1234 or 1\.234/);
+});
+
+test('a check stops for a member that cannot be compared only where that member would decide it', async () => {
+  const cells = ['$40', 'call us', '$1,234.50'];
+  const over: Adapter<{ t: string }> = { ...adapter, find: async () => cells.map((t) => ({ t })) };
+  const ask = async (src: string) => {
+    const c = parseCheck(src, P);
+    return (await new Evaluator(over).check(c.subject, c.claim)).pass;
+  };
+  assert.equal(await ask('any Cell is greater than "$50"'), true);
+  assert.equal(await ask('at least 1 Cell is greater than "$50"'), true);
+  assert.equal(await ask('no Cell is greater than "$50"'), false);
+  assert.equal(await ask('every Cell is greater than "$50"'), false);
+  for (const src of [
+    'any Cell is greater than "$5000"',
+    'no Cell is less than "$1"',
+    'exactly 1 Cell is greater than "$50"',
+  ])
+    await assert.rejects(() => ask(src), /"call us"/, src);
 });
 
 test('what a type writes it reads back as it was, in every locale', () => {
@@ -504,27 +558,31 @@ test('money is read with its sign behind it, its thousands parted by a point, a 
   assert.deepEqual(valuesIn('paid $5 200 times', 'money'), ['$5']);
 });
 
-test('whole digits a number cannot hold are not read as another one', () => {
+test('digits a number cannot hold are not read as another one', () => {
   for (const t of [
     '90071992547409931',
     '12345678901234567890',
     '-12345678901234567890',
     '$90071992547409931',
+    '1234567890.12345678',
+    '0.123456789012345678',
   ])
     assert.throws(
       () => plainOf(t, t.startsWith('$') ? 'money' : 'number'),
       /more digits than a number holds/,
       t,
     );
-  assert.throws(() => compare('is', '90071992547409931', 5), /more digits than a number holds/);
+  assert.throws(() => compare('is', '90071992547409931', 9007199254740992 * 10), /more digits than a number/);
+  assert.throws(() => as('number', 'is', '0.123456789012345678', '0.123456789012345679'), /more digits/);
+  assert.equal(compare('is', '90071992547409931', 5), false, 'far from it, what is lost is no matter');
+  assert.equal(compare('greater than', '0.123456789012345678', 0), true);
   assert.equal(compare('is', '90071992547409931', '90071992547409930'), false, 'as text they are told apart');
   assert.equal(plainOf('9007199254740992', 'number'), 9007199254740992);
   assert.equal(plainOf('1e21', 'number'), 1e21);
-  assert.equal(
-    plainOf('0.123456789012345678', 'number'),
-    Number('0.123456789012345678'),
-    'what is lost there tells no two apart',
-  );
+  // Every number a program writes, and zeros behind it, say what a number holds.
+  for (const n of [0.1 + 0.2, 1 / 3, 123456789.12345679, 5e-324, 2 ** 60 * 1.5])
+    assert.equal(plainOf(String(n), 'number'), n);
+  assert.equal(plainOf('12.500000000000000000', 'number'), 12.5);
   assert.equal(isOf('12345678901234567890', 'number'), true, 'it is one');
 });
 

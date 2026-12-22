@@ -12,18 +12,32 @@ import type { MemberDef } from './members.ts';
 export class Refused {
   readonly why: string;
   readonly cause?: string;
-  /** It is one, and which value it is cannot be told (`1,234` with no locale). */
-  readonly unsettled: boolean;
-  constructor(why: string, cause?: string, unsettled = false) {
+  /**
+   * It is one, and which value it is cannot be told (`1,234` with no locale): the plain forms it could
+   * be, so that what is the same of each of them can still be answered.
+   */
+  readonly could?: readonly unknown[];
+  constructor(why: string, cause?: string, could?: readonly unknown[]) {
     this.why = why;
     if (cause) this.cause = cause;
-    this.unsettled = unsettled;
+    if (could) this.could = could;
   }
 }
 /** A definition's answer when a value is written like the type and is none: why not. */
 export const refused = (why: string, cause?: string): Refused => new Refused(why, cause);
-/** A definition's answer when a value is one of the type, and which one cannot be told: why not. */
-export const unsettled = (why: string, cause?: string): Refused => new Refused(why, cause, true);
+/** A definition's answer when a value is one of the type, and which one cannot be told: why not, and what it could be. */
+export const unsettled = (why: string, cause: string | undefined, could: readonly unknown[]): Refused =>
+  new Refused(why, cause, could);
+/** What is made of a number that was read (an amount of money of it), or of each it could be. */
+export const madeOf = <T>(n: number | Refused, make: (n: number) => T): T | Refused =>
+  !(n instanceof Refused)
+    ? make(n)
+    : n.could
+      ? unsettled(n.why, n.cause, (n.could as number[]).map(make))
+      : n;
+
+/** How near two numbers are that a comparison takes for one: what rounding in the arithmetic makes. */
+export const ROUNDING = 1e-9;
 
 /** The named groups of the writing a text matched; `bare` is the unit a bare number is read in. */
 type Groups = Record<string, string | undefined>;
