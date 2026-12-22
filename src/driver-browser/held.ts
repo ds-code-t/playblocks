@@ -48,18 +48,19 @@ interface Worlds {
   top: string;
 }
 
-const worlds = new WeakMap<Page | Frame, Promise<Worlds | undefined>>();
+/** By the session that tells them: a frame that moves to another process gets another. */
+const worlds = new WeakMap<CDPSession, Promise<Worlds>>();
 
 const topOf = async (cdp: CDPSession): Promise<string> =>
   ((await cdp.send('Page.getFrameTree')) as { frameTree: { frame: { id: string } } }).frameTree.frame.id;
 
 /** The worlds of a page, or of a frame in a process of its own; undefined for a frame in its page's. */
-function worldsOf(target: Page | Frame): Promise<Worlds | undefined> {
-  let got = worlds.get(target);
+async function worldsOf(target: Page | Frame): Promise<Worlds | undefined> {
+  const cdp = await outside(target, 'worlds');
+  if (!cdp) return undefined;
+  let got = worlds.get(cdp);
   if (!got) {
     got = (async () => {
-      const cdp = await outside(target, 'worlds');
-      if (!cdp) return undefined;
       const w: Worlds = { cdp, frames: new Map(), stores: new Set(), top: '' };
       const gone = (id: number) => {
         w.frames.delete(id);
@@ -78,9 +79,9 @@ function worldsOf(target: Page | Frame): Promise<Worlds | undefined> {
       w.top = await topOf(cdp);
       return w;
     })();
-    worlds.set(target, got);
+    worlds.set(cdp, got);
     // A page that closed or went away meanwhile is asked again the next time.
-    got.catch(() => worlds.delete(target));
+    got.catch(() => worlds.delete(cdp));
   }
   return got;
 }

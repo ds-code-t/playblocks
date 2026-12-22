@@ -8,7 +8,7 @@ import { chromium } from '@playwright/test';
 import { detectBrowsers } from '../config/index.ts';
 import { queryOne, Snapshot } from '../snapshot/index.ts';
 import { decodePng } from '../select/index.ts';
-import { BrowserDriver, shot } from './index.ts';
+import { boxesShowing, BrowserDriver, shot } from './index.ts';
 // The grammar the queries read descriptions with is put together by the steps module.
 import '../steps/index.ts';
 
@@ -50,4 +50,47 @@ test('a cross-origin (out-of-process) frame is captured, with its own refs and o
   let ink = 0;
   for (let x = b.box!.x; x < b.box!.x + b.box!.w; x++) if (dark(x, b.box!.y + b.box!.h / 2)) ink++;
   assert.ok(ink > 5, "the button's words are drawn inside its box");
+});
+
+test('a frame is read and acted on wherever it goes: empty, to another site and back, whatever it was when first read', async (t) => {
+  const server = createServer((req, res) => {
+    res.setHeader('content-type', 'text/html');
+    const name = req.url?.slice(1);
+    res.end(
+      name
+        ? `<button onclick="this.textContent = 'Done ${name}'">${name}</button><p style="color:#f00">red words</p>`
+        : '<h1>Shop</h1><iframe width="300" height="120"></iframe>',
+    );
+  });
+  await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
+  t.after(() => server.close());
+  const { port } = server.address() as AddressInfo;
+  const ch = detectBrowsers()[0];
+  const browser = await chromium.launch({
+    channel: ch && ch.channel !== 'chromium' ? ch.channel : undefined,
+    args: ['--site-per-process'],
+  });
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  await page.goto(`http://127.0.0.1:${port}/`);
+  const driver = new BrowserDriver(page);
+  // Read while the frame is empty: it has no process of its own.
+  assert.equal(new Snapshot(await driver.snapshot()).nodes.filter((n) => n.role === 'button').length, 0);
+  for (const [host, name] of [
+    ['localhost', 'Pay'],
+    ['other.localhost', 'Sign-in'],
+    ['127.0.0.1', 'Back'],
+    ['localhost', 'Again'],
+  ]) {
+    await page.locator('iframe').evaluate((f, src) => {
+      (f as HTMLIFrameElement).src = src;
+    }, `http://${host}:${port}/${name}`);
+    await page.frameLocator('iframe').getByRole('button', { name }).waitFor();
+    const { ref } = queryOne(new Snapshot(await driver.snapshot()), `the "${name}" Button`);
+    await driver.act(ref, { pointer: 'press' });
+    assert.equal(await page.frameLocator('iframe').locator('button').textContent(), `Done ${name}`, host);
+    // What must not show in a picture is found in the frame too.
+    const shows = await boxesShowing(page, { holds: (text) => text === 'red words' });
+    assert.equal(shows.length, 1, `the words are found on ${host}`);
+  }
 });
