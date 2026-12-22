@@ -977,7 +977,7 @@ What an agent pays for a whole task (Dan, 2026-12-20 21:03 to 22:04), what is le
   - A reused step gives back its browser state and its values, not its user: after `User "Alice" logs in …` with `reuse: 'run'`, `{{user.name}}` is Alice in the test that ran it and the test's own user in the next.
   - A password typed by Playwright's own `fill` stands in the run's `log.jsonl` and `record.json` as the title Playwright gives its step (`Fill "…"`), though the field that held it is known at a failure. The value is the spec's own text there; one a test reads from elsewhere stands the same.
   - A failed test with two browsers waits 5 s at its end for Chrome to end its performance trace (`endTrace` in `src/steps/recording.ts`): Chrome answers `Tracing.end` that late whenever a second browser context opened after the trace began, on the browser's own session too; with several tabs of one browser it takes a tenth of a second.
-- Found by step 5o, in no step:
+- Found by step 5o, step 5ad's:
   - What a test leaves for its end finds its page closed: `afterTest('put back', () => pb('click the "Add" Button'))`, and `run "Put back" when the test ends`, fail with `Target page, context or browser has been closed` where the test took Playwright's own `page`, since that is given up first (`runAfterTest` in `src/steps/fixture.ts`).
   - `test.step('Pay', pay)`, a flow as the body of a plain step, hands the flow Playwright's own step object as its values, and fails with `Maximum call stack size exceeded`.
 
