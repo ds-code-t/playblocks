@@ -64,6 +64,7 @@ const NAMED: Case[] = [
   kept('in {{r}}, click the "Pick" Button', 'Pick Bo'),
   kept('in {{r.live}}, click the "Pick" Button', 'Pick Bo'),
   kept('in {{r}}: click the "Pick" Button', 'Pick Bo'),
+  kept('in {{r}} and in {{q}}, click every "Pick" Button', 'Pick Bo, Pick Cy'),
   kept('not in {{r}}, click every "Pick" Button', 'Pick Ada, Pick Cy, Pick Di'),
   kept('below {{r}}, click the 1st "Pick" Button', 'Pick Cy'),
   kept('click every "Pick" Button below {{r}}', 'Pick Cy, Pick Di'),

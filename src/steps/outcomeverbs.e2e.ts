@@ -6,7 +6,9 @@ import { test } from 'node:test';
 import { type Browser, chromium, type Page } from '@playwright/test';
 import { detectBrowsers } from '../config/index.ts';
 import { currentScope, withScope } from '../data/index.ts';
+import { BrowserDriver } from '../driver-browser/index.ts';
 import { setSettings } from '../settings/index.ts';
+import { driverHost, runOnDriver } from './ondriver.ts';
 import { runSentence } from './run.ts';
 
 const PAGE = `
@@ -67,6 +69,40 @@ test('outcome verbs: a disclosure, a dialog, a window, and a clear failure', asy
   // Nothing says how: a clear error that names the fix.
   await assert.rejects(run('expand the "Stuck" Group'), /does not say how it is expanded/);
 });
+
+const opener = (id: string) =>
+  `<button id="${id}" aria-expanded="false" onclick="this.setAttribute('aria-expanded', this.getAttribute('aria-expanded') !== 'true')">Part</button>`;
+const PARTS = `${opener('a')}${opener('b')}<details><summary>Notes</summary><p>In it</p></details>
+<dialog aria-label="Ask">Sure?</dialog><button onclick="document.querySelector('dialog').showModal()">Ask</button>`;
+
+for (const how of ['page', 'session'] as const)
+  test(`each of a set is opened and shut, and one under a cover waits for it (${how})`, async (t) => {
+    const { browser, page } = await open();
+    t.after(() => browser.close());
+    await page.setContent(PARTS);
+    const host = driverHost(new BrowserDriver(page), process.cwd(), page);
+    const run = (s: string) =>
+      how === 'page' ? runSentence(page, s, { timeout: 1000 }) : runOnDriver(host, s, { timeout: 1000 });
+    const opened = () =>
+      page.evaluate(() =>
+        [...document.querySelectorAll('[aria-expanded=true], details[open]')].map((e) => e.id || e.localName),
+      );
+    await run('expand every "Part" Button');
+    assert.deepEqual(await opened(), ['a', 'b']);
+    // The one that is open already is left open.
+    await run('collapse the 1st "Part" Button');
+    await run('expand every Expander');
+    assert.deepEqual(await opened(), ['a', 'b', 'details']);
+    // A native disclosure by the words a person presses.
+    await run('ensure the "Notes" Expander is expanded, then collapse the "Notes" Expander');
+    assert.deepEqual(await opened(), ['a', 'b']);
+    await run('click the "Ask" Button');
+    await assert.rejects(run('collapse the 1st "Part" Button'), /is covered by .*dialog/);
+    // One open as asked needs no press, so nothing is in its way.
+    await run('expand the 1st "Part" Button');
+    if (how === 'session')
+      await assert.rejects(run('close the "Ask" Dialog'), /no Close Button in it to press/);
+  });
 
 test('dismiss on a message closes the message, as close does, and the page stays open', async (t) => {
   const { browser, page } = await open();
