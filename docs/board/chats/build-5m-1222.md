@@ -3,7 +3,7 @@
 status: active
 purpose: Take step 5m of docs/plan.md: the rest of what pass 5c of 3t-2, 3x and 4b found (findings 3 and 5 to 9 of docs/review/2026-12-22-5c-second-passes.md), to completion
 started: 2026-12-22T09:30:13Z
-last seen: 2026-12-22T10:48:11Z
+last seen: 2026-12-22T11:07:39Z
 inbox mark: 2026-12-22T10:43:47Z
 
 ## Log
@@ -13,3 +13,4 @@ inbox mark: 2026-12-22T10:43:47Z
 - 2026-12-22T09:46:18Z changed what step-5m touches
 - 2026-12-22T10:42:24Z 5m is rebased on 5k; last checks, then it goes on main
 - 2026-12-22T10:48:11Z 5m is rebased on 5k; its browser tests run again, then it goes on main
+- 2026-12-22T11:07:39Z 5m: browser tests pass after 5k; the checks before the push
