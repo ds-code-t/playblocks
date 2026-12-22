@@ -1,13 +1,13 @@
-// The doers of values: `save`, `insert` and `set` of a name keep a value; `get` collects matches,
-// properties or query results; `log` and its levels write a line; `return` gives a value back;
-// `forget` lets saved values go; `track` notes a business entity. Each is done the same way on a
+// The doers of values: `save`, `insert` and `set` of a name keep a value; `get` reads one and keeps
+// nothing; `log` and its levels write a line; `return` gives a value back; `forget` lets saved values
+// go; `track` notes a business entity. Each is done the same way on a
 // page and on a driver; where a value is kept, and how it is read, is the kit's.
-import { Kept, standsFor, valuesIn } from '../lexicon/index.ts';
+import { standsFor, textOf, valuesIn } from '../lexicon/index.ts';
 import type { Description } from '../element-types/index.ts';
-import { type NamedElement, thingKept } from '../data/index.ts';
+import { NamedElement, thingKept } from '../data/index.ts';
 import { recordEvent } from '../records/index.ts';
 import { PbError } from '../registry/index.ts';
-import { isKey, runQuery } from '../template/index.ts';
+import { forUse, isKey, runQuery } from '../template/index.ts';
 import { defineDoer, type DoKit } from './doers.ts';
 import type { StepAction } from './grammar.ts';
 import { actedOnWords, memberWords } from './nameas.ts';
@@ -20,10 +20,11 @@ import { track } from './tracked.ts';
  * list. The log says which way the value was read. A plural is each one here, as a check reads it:
  * nothing is acted on, so none has to be the one meant.
  */
-async function thingOf(a: StepAction, k: DoKit): Promise<NamedElement | NamedElement[]> {
+async function thingOf(a: StepAction, k: Pick<DoKit, 'surface'>): Promise<NamedElement | NamedElement[]> {
   const t = a.target!;
   const many = !('it' in t) && isMany(t);
   const kept: NamedElement[] = [];
+  const hits: unknown[] = [];
   const words = many ? memberWords(a) : () => actedOnWords(a);
   const type = 'it' in t ? undefined : (t as Description).category;
   await k.surface.each(a, many && t.quantity !== 'any' ? { ...t, every: true } : t, async (hit) => {
@@ -31,31 +32,31 @@ async function thingOf(a: StepAction, k: DoKit): Promise<NamedElement | NamedEle
     const { by } = thingKept(el);
     if (by) recordEvent({ type: 'note', kind: 'value-read', message: `the value is ${by}` });
     kept.push(el);
+    hits.push(hit);
   });
+  // Of several, `them` is each one, as after a check.
+  if (hits.length > 1) await k.surface.them(hits);
   if (many && t.plural && !t.every && kept.length < 2) throw notSeveral(t, kept.length);
   return many || kept.length > 1 ? kept : kept[0]!;
 }
 
-/** Keep a value by the phrase's saving rules: what the phrase before gave, a count, an element, or a value. */
-async function keepValue(a: StepAction, k: DoKit): Promise<unknown> {
-  // save … matching / save the "x" of …: what it collects is kept, as `get` keeps it.
-  if (a.get) return getValues(a, k);
-  let v: unknown;
-  if (a.fromIt) {
-    // save as "x": the full result of the phrase just before.
-    v = k.it();
-    if (v === undefined)
-      throw new PbError('E_INPUT', 'the phrase before returned nothing to save', {
-        possibleCause:
-          'this may be because the phrase before returned nothing to save (a value or an element can be saved: save "{{x}}" as "y", save the "Total" Text as "y")',
-      });
-  } else if (a.target) v = await thingOf(a, k);
-  else v = k.value(a.value ?? '');
-  // A key is kept as the name it is; what the phrase gives stays a key, which `it` passes over.
-  k.keep(a, isKey(v) ? v.name : v, a.value === undefined ? undefined : k.came?.(a.value));
-  return v;
+/** What a save or a get reads: what it collects, what the phrase before gave, an element, or a value. */
+async function valueRead(a: StepAction, k: DoKit): Promise<unknown> {
+  if (a.get) return collect(a, k);
+  if (a.fromIt) return k.it();
+  return a.target ? thingOf(a, k) : k.value(a.value ?? '');
 }
-for (const w of ['save', 'insert']) defineDoer(w, keepValue);
+
+/** Keep a value by the phrase's saving rules. */
+for (const w of ['save', 'insert'])
+  defineDoer(w, async (a, k) => {
+    const v = await valueRead(a, k);
+    // A key is kept as the name it is; what the phrase gives stays a key, which `it` passes over.
+    k.keep(a, isKey(v) ? v.name : v, a.value === undefined ? undefined : k.came?.(a.value));
+    return v;
+  });
+// A get keeps nothing: what it read is what the phrase gives, and its `as` names that for the line.
+defineDoer('get', valueRead);
 
 /** Every text leaf in a value, wherever it is nested (a value that is not text becomes text). */
 function leaves(given: unknown, out: string[] = []): string[] {
@@ -67,97 +68,43 @@ function leaves(given: unknown, out: string[] = []): string[] {
   return out;
 }
 
-/** Every value of a property, wherever it is nested. */
-function propertyValues(v: unknown, name: string, out: unknown[] = []): unknown[] {
-  if (Array.isArray(v)) for (const x of v) propertyValues(x, name, out);
-  else if (v && typeof v === 'object' && !(v instanceof Kept)) {
-    for (const [key, x] of Object.entries(v)) {
-      if (key === name) out.push(x);
-      else propertyValues(x, name, out);
-    }
-  }
-  return out;
-}
-
 /**
- * get: collect matches, properties or query results from text, data or elements. Results come back
- * as one flat list; each item's list is kept under its own name (the match's name, the property's
- * name) unless the step names a key. With `keep` false nothing is kept (a loop over what it gets).
+ * Every match of a pattern or of a value type in a text, in data or in what elements say, or what a query
+ * finds in data, as one flat list. It is given no way to keep anything.
  */
-export async function getValues(a: StepAction, k: DoKit, keep = true): Promise<unknown[]> {
-  const g = a.get!;
-  let source: unknown;
-  if (g.from?.target) {
-    if (!k.copies)
-      throw new PbError('E_UNSUPPORTED', `"${a.word}" from elements needs a browser page`, {
-        possibleCause: "this may be because the step runs in an app, whose elements have no page's copies",
-      });
-    source = await k.copies(g.from.target);
-    if (!g.items.length) {
-      if (a.saveAs === undefined)
-        throw new PbError('E_INPUT', 'say where to save the elements: get ... as "name"', {
-          possibleCause:
-            'this may be because the phrase gives no name to save them as (get the Rows as "rows")',
-        });
-      if (keep) k.keep(a, source);
-      return source as unknown[];
-    }
-  } else if (g.from?.value !== undefined) {
-    source = k.value(g.from.value);
-  } else {
-    source = k.it();
-    if (source === undefined)
-      throw new PbError('E_INPUT', 'say where to get it from: get ... from "{{value}}"', {
-        possibleCause: 'this may be because the phrase before returned nothing, so there is no "it" to read',
-      });
+export async function collect(a: StepAction, k: Pick<DoKit, 'value' | 'it' | 'surface'>): Promise<unknown[]> {
+  const { item, from } = a.get!;
+  const source = from?.target
+    ? await thingOf({ ...a, target: from.target }, k)
+    : from?.value === undefined
+      ? k.it()
+      : k.value(from.value);
+  if ('query' in item) {
+    const r = runQuery(item.query, source as Record<string, unknown>);
+    return r === undefined ? [] : Array.isArray(r) ? r : [r];
   }
-  const all: unknown[] = [];
-  const named: [string, unknown[]][] = [];
-  for (const item of g.items) {
-    let found: unknown[];
-    let name: string | undefined;
-    if ('match' in item) {
-      name = item.match;
-      if (item.pattern === undefined) {
-        // A value type finds its own: every value of it in the text, as written.
-        const type = item.match;
-        found = leaves(source).flatMap((t) => valuesIn(t, type));
-      } else {
-        const re = new RegExp(item.pattern, 'g');
-        // One capturing group gives that group; otherwise the whole match.
-        found = leaves(source).flatMap((t) => [...t.matchAll(re)].map((m) => (m.length === 2 ? m[1] : m[0])));
-      }
-    } else if ('property' in item) {
-      name = item.property;
-      found = propertyValues(source, item.property);
-    } else {
-      const r = runQuery(item.query, source as Record<string, unknown>);
-      found = r === undefined ? [] : Array.isArray(r) ? r : [r];
-    }
-    all.push(...found);
-    // A named item is kept under its name. A query with no name is the phrase's result, so
-    // `get …, then save it as "name"` can keep it (the following save holds the key).
-    if (a.saveAs === undefined && name !== undefined) named.push([name, found]);
-  }
-  if (!keep) return all;
-  if (a.saveAs !== undefined) k.keep(a, all);
-  else for (const [name, found] of named) k.keep({ ...a, saveAs: name }, found);
-  return all;
+  if ('type' in item) return leaves(source).flatMap((t) => valuesIn(t, item.type));
+  // One capturing group gives that group; otherwise the whole match.
+  const re = new RegExp(item.pattern, 'g');
+  return leaves(source).flatMap((t) => [...t.matchAll(re)].map((m) => (m.length === 2 ? m[1] : m[0])));
 }
-defineDoer('get', (a, k) => getValues(a, k));
 
 // A line in the run log; at the error level it also fails the step with its message.
 for (const w of ['log', 'trace', 'debug', 'warn', 'fail the step'])
   defineDoer(w, async (a, k) => {
-    const msg = k.text(a.value);
+    const msg = a.fromIt ? textOf(forUse(k.it())) : k.text(a.value);
     const level = a.level ?? 'info';
     k.say(level, msg);
     if (level === 'error') throw new PbError('E_ASSERT', msg);
   });
 
+/** An element handed back is its value, as `return the "Total" Text` gives it. */
+const plainly = (v: unknown): unknown =>
+  Array.isArray(v) ? v.map(plainly) : v instanceof NamedElement ? standsFor(v) : v;
+
 // return "x": the value the sentence gives back; the sentence stops after it.
 defineDoer('return', async (a, k) => {
-  const r = k.value(a.value ?? '');
+  const r = a.fromIt ? plainly(k.it()) : k.value(a.value ?? '');
   return r === null ? undefined : r;
 });
 

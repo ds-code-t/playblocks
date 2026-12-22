@@ -14,6 +14,8 @@ import {
 import type { NamedElement } from '../data/index.ts';
 import {
   type Adapter,
+  asksThing,
+  type Claim,
   convert,
   DataNode,
   DEFAULT_MODIFIER,
@@ -24,9 +26,11 @@ import {
   isNotComparable,
   eachNamed,
   isPlural,
+  placesThing,
   readsMember,
   type Operand,
   type Value,
+  standsFor,
   withData,
   textOf,
 } from '../lexicon/index.ts';
@@ -50,8 +54,10 @@ import { describeThing } from './bind.ts';
 import { missing, noPast } from './checks.ts';
 import { type DoKit, doerOf } from './doers.ts';
 import type { DriverHost, Finder } from './finder.ts';
-import { said, type StepAction } from './grammar.ts';
-import { actedOnWords, memberWords, toldByIt } from './nameas.ts';
+import { isCheck, said, type StepAction } from './grammar.ts';
+import { type Asking, asksValues, type Gave, IT, saidValue, withValues } from './itvalue.ts';
+import { truthOf } from './slots.ts';
+import { actedOnWords, membersRead, memberWords, toldByIt, wordsRead } from './nameas.ts';
 import type { Member } from './named.ts';
 import { nameElement } from './naming.ts';
 import { readOn, seenOf } from './seen.ts';
@@ -404,7 +410,7 @@ async function lexCheck(
 /** What a line the evaluator reads needs of where it runs: a page or an app. */
 export interface LexPlace {
   ev: Evaluator<PageNode | DataNode>;
-  /** How a value is kept and said there, and how long a phrase waits. */
+  /** How a value is kept and said there, what the phrase before gave, and how long a phrase waits. */
   kit: DoKit;
   /** Run the phrase on one element found, as `it`; after it, `it` is that element. */
   on(a: StepAction, found: PageNode): Promise<unknown>;
@@ -429,10 +435,19 @@ const pause = () => new Promise((ok) => setTimeout(ok, 200));
 
 /**
  * What an operand reads to: one value, or a list where it names several. An element read as itself is
- * kept by a save, and gives any other phrase its value. One thing it names that is not there is waited
- * for, then the phrase fails: nothing is never kept or said as if it had been read.
+ * kept where `keep` gives the words that find it again, and gives its value anywhere else. One thing it
+ * names that is not there is waited for, then the phrase fails: nothing is never kept or said as if it had
+ * been read.
  */
-async function lexRead(a: StepAction, q: Operand, p: LexPlace, end: number): Promise<unknown> {
+async function lexRead(
+  a: StepAction,
+  what: Operand,
+  p: LexPlace,
+  keep?: (many: boolean) => (k: number) => string,
+): Promise<unknown> {
+  const end = Date.now() + p.kit.timeout;
+  const byIt = toldByIt(what);
+  const q = withGiven(what, p.kit.gave());
   // How many there are is one value, of a set too.
   const many =
     (q.kind === 'of' && q.vtype === 'matches' ? !q.first : isPlural(q)) ||
@@ -445,31 +460,81 @@ async function lexRead(a: StepAction, q: Operand, p: LexPlace, end: number): Pro
       await pause();
       items = p.ev.meant(q, await p.ev.set(q));
     }
-    if (!items.length) throw nothingFound(a);
+    if (!items.length) throw nothingFound(a, undefined, toldByIt(q) ? IT_NOT_SO : undefined);
   }
   const values: unknown[] = [];
-  // The words are the grammar's, worked out where an element is kept.
+  // The words are the grammar's, worked out where an element is kept; one told by what `it` is now goes by
+  // its own name, since the same words say another thing later.
   let words: ((k: number) => string) | undefined;
   for (const [k, x] of items.entries()) {
     if ('value' in x) values.push(x.value);
     else if (x.node instanceof DataNode) values.push(x.node.value);
-    else if (a.word === 'save' && q.kind === 'thing' && toldByIt(q))
-      values.push(
-        await p.kept(
-          x.node,
-          nameElement(x.node.snap, x.node.node).thing ?? actedOnWords(a),
-          undefined,
-          q.type,
-        ),
-      );
-    else if (a.word === 'save' && q.kind === 'thing') {
-      words ??= many ? memberWords(a) : () => actedOnWords(a);
-      values.push(await p.kept(x.node, words(k), { of: q, k }, q.type));
+    else if (keep && q.kind === 'thing') {
+      words ??= keep(many);
+      const own = byIt ? nameElement(x.node.snap, x.node.node).thing : undefined;
+      values.push(await p.kept(x.node, own ?? words(k), byIt ? undefined : { of: q, k }, q.type));
     } else
       values.push(readOn(x.node.snap, x.node.node, undefined, q.kind === 'thing' ? q.type : undefined).value);
   }
   // `them containing "A"` is as many as are so.
-  return many || (eachNamed(q) && values.length > 1) ? values : values[0];
+  return many || ((q.kind === 'it' || eachNamed(q)) && values.length > 1) ? values : values[0];
+}
+
+/** What a value slot of a phrase names (`enter its label into …`), read before the phrase's word is done. */
+async function slotRead(
+  a: StepAction,
+  { query, reading }: NonNullable<StepAction['reads']>[number],
+  p: LexPlace,
+): Promise<unknown> {
+  const words = wordsRead(reading) ?? said(a);
+  const v = await lexRead(a, query, p, (many) => (many && membersRead(reading)) || (() => words));
+  if (standsFor(v) === undefined || standsFor(v) === null)
+    throw nothingFound(a, `${words} holds nothing`, 'nothing has set it, or it was cleared');
+  return v;
+}
+
+/** How a phrase asks for its values where it runs: what was given before it, and the evaluator there. */
+export const askingOn = (a: StepAction, gave: Gave | undefined, place: () => LexPlace): Asking => ({
+  said: said(a),
+  check: isCheck(a),
+  gave: () => gave,
+  read: (slot) => slotRead(a, slot, place()),
+});
+
+/** Whether a value a condition asks about is true, with what `it` is there read for it. */
+export const truthHere = async (a: StepAction, asking: Asking): Promise<boolean> =>
+  asksValues(a) ? withValues(a, { ...asking, check: true }, async () => truthOf(a)) : truthOf(a);
+
+/**
+ * What the evaluator reads, with `it` as the value the phrase before gave where it gave one: it stands in
+ * its place as a stored value does (`get "{{total}}" money, then ensure it is less than "$10"`). Where only
+ * a thing can stand (`the Button in it`, `it is visible`) it stays the thing.
+ */
+function withGiven<T>(tree: T, gave: Gave | undefined): T {
+  const given = saidValue(gave);
+  if (!given) return tree;
+  const it: Value = { kind: 'value', quote: 'template', text: IT, filled: given };
+  /** `described`: inside what a thing is told by; `asThing`: only a thing can stand here. */
+  const swap = (x: unknown, described: boolean, asThing: boolean): unknown => {
+    if (Array.isArray(x)) return x.map((y) => swap(y, described, asThing));
+    if (!x || typeof x !== 'object') return x;
+    const node = x as { kind?: string; word?: string; object?: { kind?: string }; claim?: Claim };
+    if (node.kind === 'it') return asThing ? x : it;
+    // `is it`: the same value, not the same thing.
+    const same = node.kind === 'same' && node.object?.kind === 'it';
+    const thing = (k: string): boolean =>
+      k === 'among' ||
+      (k === 'items' && asThing) ||
+      (k === 'subject' && !!node.claim && asksThing(node.claim)) ||
+      (node.kind === 'couple' && /^(object|and)$/.test(k) && placesThing(node.word ?? '', described));
+    return Object.fromEntries(
+      Object.entries(same ? { ...x, kind: 'couple', word: 'equals', is: true } : x).map(([k, v]) => [
+        k,
+        swap(v, k === 'filters' || (described && k !== 'claim'), thing(k)),
+      ]),
+    );
+  };
+  return swap(tree, false, false) as T;
 }
 
 /** Nothing a phrase names is there. */
@@ -524,10 +589,10 @@ export async function lexFound(
  */
 export async function lexPhrase(a: StepAction, p: LexPlace): Promise<unknown> {
   if (a.tense) throw noPast(a);
-  const lx = a.lex!;
+  const lx = withGiven(a.lex!, p.kit.gave());
   const end = Date.now() + p.kit.timeout;
   if (lx.check) {
-    const r = await lexCheck(a, p, end).catch((e) => {
+    const r = await lexCheck({ ...a, lex: lx }, p, end).catch((e) => {
       // A value that is not of the type it is compared as fails the check, as its mode word says.
       if (isNotComparable(e)) return { found: [], failed: e as PbError };
       throw e;
@@ -540,7 +605,13 @@ export async function lexPhrase(a: StepAction, p: LexPlace): Promise<unknown> {
     return true;
   }
   if (readsValue(a)) {
-    const v = await lexRead(a, lx.query!, p, end);
+    const kept = a.word === 'save' || a.word === 'get';
+    const v = await lexRead(
+      a,
+      a.lex!.query!,
+      p,
+      kept ? (many) => (many ? memberWords(a) : () => actedOnWords(a)) : undefined,
+    );
     if (a.word === 'save') {
       if (v === undefined)
         throw nothingFound(

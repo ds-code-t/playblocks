@@ -17,9 +17,14 @@ test('check: it under a subjectless header is a save-time error at its line', as
       "test('t', async () => {",
       "  await pb('repeat 3 times:', async () => {",
       "    await pb('click it');",
+      `    await pb('enter it into the "Name" Textbox');`,
       '  });',
       "  await pb('for every Row:', async () => {",
       "    await pb('click it');",
+      `    await pb('enter it into the "Name" Textbox');`,
+      '  });',
+      `  await pb('get the "Total" Text as "t":', async () => {`,
+      `    await pb('enter it into the "Name" Textbox');`,
       '  });',
       '});',
       '',
@@ -32,7 +37,7 @@ test('check: it under a subjectless header is a save-time error at its line', as
   const reach = out.filter((p) => /save-time error/.test(p.problem));
   assert.deepEqual(
     reach.map((p) => p.line),
-    [4],
+    [4, 5],
   );
 });
 

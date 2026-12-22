@@ -30,7 +30,7 @@ function marks(r: Reading): { named: number[]; back: { at: number; word: string 
     }
     if (!isNode(n)) return;
     const id = n.is.split('/')[0];
-    if (id === 'noun.ref' && typeof n.word === 'string' && BACK.has(n.word))
+    if ((id === 'noun.ref' || id === 'value.back') && typeof n.word === 'string' && BACK.has(n.word))
       back.push({ at: n.at, word: n.word });
     else if (id.startsWith('noun.') && id !== 'noun.ref' && id !== 'noun.window') named.push(n.at);
     for (const [k, v] of Object.entries(n)) if (k !== 'is' && k !== 'at') walk(v, n.at);

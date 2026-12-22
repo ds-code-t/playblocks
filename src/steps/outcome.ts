@@ -28,7 +28,7 @@ import {
 import { type SettingsPatch, startProfile } from '../settings/index.ts';
 import { recordEvent } from '../records/index.ts';
 import { PbError } from '../registry/index.ts';
-import { isKey, maskValue, registerName } from '../template/index.ts';
+import { maskValue } from '../template/index.ts';
 
 interface Outcome {
   /** The soft failures so far, first to last. */
@@ -53,25 +53,6 @@ export function outcome(of = currentTestInfo()): Outcome {
   }
   return o;
 }
-
-/**
- * A phrase's full result, kept until the next phrase runs: {{it}} and a
- * bare "save as" take it; then only the phrase's light record stays. One per test.
- */
-const its = new WeakMap<object, { value: unknown }>();
-/** What `it` and `them` pass over: a value of a type the grammar in force tags `metadata` (a key). */
-let passOver: (value: unknown) => boolean = isKey;
-export function passOverIt(f: (value: unknown) => boolean): void {
-  passOver = f;
-}
-export function setIt(value: unknown): void {
-  if (passOver(value)) return;
-  its.set(currentTestInfo() ?? NO_TEST, { value });
-}
-export function currentIt(): unknown {
-  return its.get(currentTestInfo() ?? NO_TEST)?.value;
-}
-registerName('it', currentIt);
 
 // A named step's final record goes into the run record (small values only), so the Workbench can
 // suggest its fields with a sample from a past run.

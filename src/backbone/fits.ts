@@ -335,6 +335,13 @@ function actedOn(engine: Engine, n: N, word: WordDef): unknown {
   return n.a ?? n.b;
 }
 
+/** The part of an action that its verb acts on, as the action was read (`enter "x" into the "Name" Textbox`: the Textbox). */
+export function actsOn(engine: Engine, action: ReadingNode): unknown {
+  const n = action as N;
+  const word = typeof n.word === 'string' ? wordOf(engine.defs, 'verb', n.word) : undefined;
+  return word ? actedOn(engine, n, word) : (n.obj ?? n.a);
+}
+
 /** The slots a piece holds a word of its own in, and the kinds of word that fill them. */
 const SAYS: Record<string, string[]> = {
   det: ['article'],

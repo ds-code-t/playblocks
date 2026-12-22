@@ -74,6 +74,7 @@ import {
   wordRead,
 } from './grammar.ts';
 import { WHENEVER_ON } from './whenon.ts';
+import { IT, readName } from './itvalue.ts';
 import { hasReference, isReference, onlyReference, quotedWords } from '../template/index.ts';
 
 // ---------- the reading tree ----------
@@ -562,6 +563,8 @@ function operand(r: Reading, c: BindCtx): Operand {
       if (w === 'anything') return described({ kind: 'thing', states: [], filters: [] }, r, c);
       return narrowed({ kind: 'it', word: w === 'them' || w === 'they' ? 'them' : 'it' }, r, c);
     }
+    case 'value.back':
+      return { kind: 'it', word: str(r.word) === 'it' ? 'it' : 'them' };
     case 'noun.group':
       return narrowed(operand(r.group as Reading, c), r, c);
     case 'things':
@@ -1623,6 +1626,45 @@ interface VerbInput {
   b?: Reading;
   adverb?: string;
   ctx: BindCtx;
+  /** What its value slots name, read by the evaluator before the word is done (`valueSlot`). */
+  reads: NonNullable<StepAction['reads']>;
+}
+
+/** Whether a slot holds a word that points back (`it`, `them`) with nothing said after it. */
+const pointsBack = (r: Reading | undefined): r is N =>
+  isNode(r) &&
+  (idOf(r) === 'value.back' || (idOf(r) === 'noun.ref' && r.word !== 'anything' && !many(r.filters).length));
+
+/**
+ * A value slot of a verb as its doer fills it: the text as written, `{{it}}` where it points back, or a
+ * reference to what its phrase reads for it first (`the "Name" Textbox value`, `its label`, `2 megabytes`).
+ * Nothing written there is ever dropped: what no phrase can read is refused.
+ */
+function valueSlot(r: Reading | undefined, v: VerbInput): string | undefined {
+  if (r === undefined) return undefined;
+  if (pointsBack(r)) return `{{${IT}}}`;
+  const text = slotText(r);
+  if (text !== undefined) return text;
+  const query = operand(r, v.ctx);
+  const at = isNode(r) ? r : v.node;
+  if (query.kind === 'value' && query.quote === 'kind')
+    throw cannot(
+      at,
+      v.ctx.line,
+      `${query.text} is a kind of value, and this step needs a value of it`,
+      `this may be because the value is written with its kind ("5" number), or read off a thing (the "Total" Text ${query.text})`,
+    );
+  v.reads.push({ query, reading: at });
+  return `{{${readName(v.reads.length - 1)}}}`;
+}
+
+/** A slot that holds the name of something saved (`insert "x" into "basket"`), as written. */
+function savedName(r: Reading | undefined, v: VerbInput): string {
+  const text = slotText(r);
+  if (text !== undefined) return text;
+  const o = isNode(r) && !pointsBack(r) ? operand(r, v.ctx) : undefined;
+  if (o?.kind === 'value' && o.quote === 'template' && !o.vtype) return o.text;
+  throw cannot(v.node, v.ctx.line, `"${v.word}" needs the name of what is saved ("basket")`);
 }
 
 /** What a verb's binder gives: the action without its word, which the binder sets from the reading. */
@@ -1723,11 +1765,11 @@ defineBinder('drag', (v) => {
   return { lex: { query: from, to } };
 });
 defineBinder('enter', (v) =>
-  v.b === undefined ? { value: slotText(v.a) } : { value: slotText(v.a), ...el(v.b, v.ctx) },
+  v.b === undefined ? { value: valueSlot(v.a, v) } : { value: valueSlot(v.a, v), ...el(v.b, v.ctx) },
 );
-defineBinder('paste', (v) => ({ value: slotText(v.a), ...el(v.b, v.ctx) }));
+defineBinder('paste', (v) => ({ value: valueSlot(v.a, v), ...el(v.b, v.ctx) }));
 defineBinder('press', (v) => {
-  const t = slotText(v.a) ?? '';
+  const t = valueSlot(v.a, v) ?? '';
   const keys = keysBySystemOf(t);
   return { ...(keys ? { keysBySystem: keys } : { value: t }), ...el(v.b, v.ctx) };
 });
@@ -1735,12 +1777,12 @@ defineBinder('scroll', (v) => (v.b === undefined ? { direction: 'down' } : { ...
 for (const d of ['up', 'down', 'left', 'right'] as const)
   defineBinder(`scroll ${d}`, (v) => ({
     direction: d as never,
-    ...(v.b !== undefined ? { amount: Number(slotText(v.b)) } : {}),
+    ...(v.b !== undefined ? { value: valueSlot(v.b, v) } : {}),
   }));
 defineBinder('navigate to', (v) => {
   const t = typeOf(v.a);
   if (t === 'App' || t === 'Page') return { value: nameOf(v.a), place: t === 'App' ? 'app' : 'page' };
-  return { value: slotText(v.a) };
+  return { value: valueSlot(v.a, v) };
 });
 defineBinder('go back', () => ({}));
 defineBinder('go forward', () => ({}));
@@ -1813,7 +1855,9 @@ defineBinder('open', (v) => {
     const items =
       isNode(set) && Array.isArray(set.items) ? (set.items as Reading[]) : set === undefined ? [] : [set];
     const props: [string, string][] = items.flatMap((x) =>
-      isNode(x) ? [[textOf(x.name as string), slotText(x.value as Reading) ?? ''] as [string, string]] : [],
+      isNode(x)
+        ? [[textOf(x.name as string), valueSlot(x.value as Reading, v) ?? ''] as [string, string]]
+        : [],
     );
     if (props.length) p.props = props;
     return p;
@@ -1871,25 +1915,27 @@ defineBinder('set', (v) => {
       browserOp: 'set',
       prop: bp.prop,
       ...(bp.store ? { store: bp.store } : {}),
-      value: slotText(v.b),
+      value: valueSlot(v.b, v),
     };
   const t = typeOf(v.a);
-  if (t === 'Clock') return { clock: 'set', value: slotText(v.b) };
+  if (t === 'Clock') return { clock: 'set', value: valueSlot(v.b, v) };
   if (typeof v.a === 'string' && !isNode(v.a))
     // A saved name, written clean: its history goes. A query into stored
     // data (`set "users[role='admin'].status" to "active"`) sets every match.
     return {
-      value: slotText(v.b),
+      value: valueSlot(v.b, v),
       saveAs: textOf(v.a),
       saveHow: { mode: 'set' },
     };
-  return { value: slotText(v.b), ...el(v.a, v.ctx) };
+  return { value: valueSlot(v.b, v), ...el(v.a, v.ctx) };
 });
 defineBinder('select', (v) => {
   const a = need(v.a, v, 'what it selects');
   const values =
-    isNode(a) && Array.isArray(a.items) ? (a.items as Reading[]).map((x) => slotText(x) ?? '') : undefined;
-  return { ...(values ? { values } : { value: slotText(a) }), ...el(v.b, v.ctx) };
+    isNode(a) && Array.isArray(a.items)
+      ? (a.items as Reading[]).map((x) => valueSlot(x, v) ?? '')
+      : undefined;
+  return { ...(values ? { values } : { value: valueSlot(a, v) }), ...el(v.b, v.ctx) };
 });
 defineBinder('attach', (v) => {
   const a = need(v.a, v, 'what it attaches');
@@ -1900,11 +1946,11 @@ defineBinder('attach', (v) => {
     return {
       ...(positionWord(a) === 'new' ? { newFile: true } : {}),
       value: nameOf(a),
-      ...(content ? { input: slotText(take(content).obj as Reading) } : {}),
+      ...(content ? { input: valueSlot(take(content).obj as Reading, v) } : {}),
       ...el(v.b, v.ctx),
     };
   }
-  return { value: slotText(a), ...el(v.b, v.ctx) };
+  return { value: valueSlot(a, v), ...el(v.b, v.ctx) };
 });
 defineBinder('wait for', (v) => {
   const a = need(v.a, v, 'what it waits for');
@@ -1948,13 +1994,9 @@ defineBinder('wait for', (v) => {
   return { ...target, gone };
 });
 
-/** `it` or `them` with nothing said after it. */
-const isBareIt = (r: Reading): boolean =>
-  isNode(r) && idOf(r) === 'noun.ref' && r.word !== 'anything' && !many(r.filters).length;
-
 /** What a save, a get or a log reads: a thing, a part, a value, `it`. */
 function readSlot(r: Reading, v: VerbInput): Partial<StepAction> {
-  if (isBareIt(r)) return { fromIt: true };
+  if (pointsBack(r)) return { fromIt: true };
   if (typeof r === 'string') {
     // What fills a slot for a thing is read as the thing it is.
     const slot = litValue(r, v.ctx);
@@ -1973,7 +2015,7 @@ function readSlot(r: Reading, v: VerbInput): Partial<StepAction> {
 defineBinder('save', (v) => {
   const a = need(v.a, v, 'what it saves');
   if (typeOf(a) === 'Passkey') return { passkey: 'save' };
-  const out: Unworded = { ...readSlot(a, v) };
+  const out: Unworded = collected(operand(a, v.ctx)) ?? { ...readSlot(a, v) };
   for (const o of many(v.node.options)) applySaveOption(out, o, v);
   return out;
 });
@@ -2014,28 +2056,36 @@ function applySaveOption(out: Unworded, o: Reading, v: VerbInput): void {
  */
 export const readsDataValues = (o: Operand): o is Thing => o.kind === 'thing' && o.type === 'Data';
 
+/**
+ * What a save or a get collects out of text or data: every match of a pattern or of a value type, or what
+ * a query finds. Undefined for anything else, which is read as the thing or the value it is.
+ */
+function collected(o: Operand): Pick<StepAction, 'get' | 'fromIt'> | undefined {
+  if (readsDataValues(o)) {
+    const item = { query: o.name?.kind === 'value' ? o.name.text : '$' };
+    const root = o.filters.find((f) => f.kind === 'couple' && f.word === 'in');
+    return root?.kind === 'couple' && root.object.kind === 'value'
+      ? { get: { item, from: { value: valueText(root.object) } } }
+      : { get: { item }, fromIt: true };
+  }
+  if (o.kind !== 'of' || o.vtype !== 'matches' || !o.extra || o.first) return undefined;
+  const target = o.inside.kind === 'value' ? undefined : describeThing(o.inside);
+  if (o.inside.kind !== 'value' && !target) return undefined;
+  return {
+    get: {
+      item: o.extra.quote === 'regex' ? { pattern: o.extra.text } : { type: o.extra.text },
+      from: o.inside.kind === 'value' ? { value: valueText(o.inside) } : { target },
+    },
+  };
+}
+
 defineBinder('get', (v) => {
   const a = need(v.a, v, 'what it gets');
-  const o = operand(a, v.ctx);
-  if (o.kind === 'of' && o.vtype === 'matches' && o.extra) {
-    const from =
-      o.inside.kind === 'value'
-        ? { value: valueText(o.inside) }
-        : { target: describeThing(o.inside) ?? undefined };
-    // A pattern written in place is that pattern; a value type's name is looked up in the pattern
-    // library (data/patterns), as the runner does for a name with no pattern.
-    if (o.extra.quote === 'regex')
-      return { get: { items: [{ match: o.extra.text, pattern: o.extra.text }], from } };
-    return { get: { items: [{ match: o.extra.text }], from } };
-  }
-  if (readsDataValues(o)) return dataGet(o, undefined);
-  const d = describeThing(o);
-  if (d) return { get: { items: [], from: { target: d } } };
-  return { lex: { query: o } };
+  return collected(operand(a, v.ctx)) ?? readSlot(a, v);
 });
 defineBinder('insert', (v) => ({
-  value: slotText(v.a),
-  saveAs: slotText(v.b),
+  value: valueSlot(v.a, v),
+  saveAs: savedName(v.b, v),
   saveHow: { mode: 'insert' },
 }));
 for (const level of ['trace', 'debug', 'warn'] as const)
@@ -2049,14 +2099,14 @@ defineBinder('log in', (v) =>
   v.b === undefined
     ? {}
     : {
-        value: nameOf(v.b) ?? slotText(v.b),
+        value: nameOf(v.b) ?? valueSlot(v.b, v),
         ...(typeOf(v.b) === 'App' ? { place: 'app' } : typeOf(v.b) === 'Page' ? { place: 'page' } : {}),
       },
 );
 for (const k of ['run', 'run test', 'run flow'] as const)
   defineBinder(k, (v) => {
     const out: Unworded = {
-      value: slotText(v.a),
+      value: valueSlot(v.a, v),
       ...(k === 'run test' ? { runs: 'test' } : k === 'run flow' ? { runs: 'flow' } : {}),
     };
     // `in the background passing "{{x}}" using the "admin" Profile`: the options, then the profile.
@@ -2071,7 +2121,7 @@ for (const k of ['run', 'run test', 'run flow'] as const)
     if (isNode(opts) && opts.profile !== undefined) out.set = nameOf(opts.profile as Reading);
     for (const o of items) {
       if (isNode(o) && idOf(o) === 'runopt.input') {
-        out.input = slotText(o.input as Reading);
+        out.input = valueSlot(o.input as Reading, v);
         continue;
       }
       const w = str(o);
@@ -2085,31 +2135,39 @@ for (const k of ['run', 'run test', 'run flow'] as const)
   });
 defineBinder('go offline', () => ({ net: 'offline' }));
 defineBinder('go online', () => ({ net: 'online' }));
-defineBinder('block requests to', (v) => ({ net: 'block', value: slotText(v.a) }));
-defineBinder('stop answering', (v) => ({ net: 'stop', value: slotText(v.a) }));
+defineBinder('block requests to', (v) => ({ net: 'block', value: valueSlot(v.a, v) }));
+defineBinder('stop answering', (v) => ({ net: 'stop', value: valueSlot(v.a, v) }));
 defineBinder('answer', (v) => {
   const b = need(v.b, v, 'the answer');
   // `answer "Ava" to the Dialog`: the answer a prompt gets.
   if (v.link === 'to') {
     if (positionWord(b) === 'next' || positionWord(b) === 'previous')
       throw dialogPosition(v.node, v.ctx.line, 'answer');
-    return { dialog: 'accept', value: slotText(v.a), now: true };
+    // The answer is set before the phrase that opens the Dialog, so what that phrase gives is not there yet.
+    if (pointsBack(v.a))
+      throw cannot(
+        v.a,
+        v.ctx.line,
+        'a Dialog is answered as it opens, before the phrase that opens it has given anything',
+        'this may be because the answer was read before that phrase: a name says which (get the "Name" Text as "n", then click the "Rename" Button, then answer {{n}} to the Dialog)',
+      );
+    return { dialog: 'accept', value: valueSlot(v.a, v), now: true };
   }
   if (isNode(b) && idOf(b) === 'noun.member' && b.member === 'status')
-    return { net: 'answer', value: slotText(v.a), status: Number(textOf(b.name as string)) };
-  return { net: 'answer', value: slotText(v.a), input: slotText(b) };
+    return { net: 'answer', value: valueSlot(v.a, v), status: Number(textOf(b.name as string)) };
+  return { net: 'answer', value: valueSlot(v.a, v), input: valueSlot(b, v) };
 });
 defineBinder('forget', (v) => {
   const a = need(v.a, v, 'what it forgets');
   const values =
     isNode(a) && Array.isArray(a.items)
-      ? (a.items as Reading[]).map((x) => slotText(x) ?? '')
-      : [slotText(a) ?? ''];
+      ? (a.items as Reading[]).map((x) => valueSlot(x, v) ?? '')
+      : [valueSlot(a, v) ?? ''];
   return { values };
 });
 defineBinder('pause', (v) => ({
   clock: 'pause',
-  ...(v.b !== undefined ? { value: slotText(v.b) } : {}),
+  ...(v.b !== undefined ? { value: valueSlot(v.b, v) } : {}),
 }));
 defineBinder('resume', () => ({ clock: 'resume' }));
 /**
@@ -2166,12 +2224,12 @@ defineBinder('use', (v) => {
 /** The end step: what ends, how, a reason, what it gives back. */
 function endStep(v: VerbInput, outcome: 'pass' | 'fail' | 'soft', target?: string): Unworded {
   const out: Unworded = { outcome, ...(target ? { endTarget: target } : {}) };
-  if (v.b !== undefined) out.value = slotText(v.b);
+  if (v.b !== undefined) out.value = valueSlot(v.b, v);
   const o = v.node.options;
   const items =
     o === undefined ? [] : isNode(o) && Array.isArray(o.items) ? (o.items as Reading[]) : [o as Reading];
   for (const x of items) {
-    if (isNode(x) && idOf(x) === 'endopt.returning') out.returns = slotText(x.returns as Reading);
+    if (isNode(x) && idOf(x) === 'endopt.returning') out.returns = valueSlot(x.returns as Reading, v);
     else if (str(x) === 'anyway') {
       if (outcome !== 'pass')
         throw cannot(v.node, v.ctx.line, '`anyway` passes after soft failures: it goes with `pass`');
@@ -2197,7 +2255,8 @@ defineBinder('call', (v) => {
       v.ctx.line,
       'a call is given its input with `passing "…"`; `with` here would describe the Service',
     );
-  const out: Unworded = typeOf(a) === 'Service' ? { value: nameOf(a), place: 'app' } : { value: slotText(a) };
+  const out: Unworded =
+    typeOf(a) === 'Service' ? { value: nameOf(a), place: 'app' } : { value: valueSlot(a, v) };
   // What it is given: an input, the current context.
   const opts = v.node.options;
   const items =
@@ -2207,13 +2266,14 @@ defineBinder('call', (v) => {
         ? (opts.items as Reading[])
         : [opts as Reading];
   for (const o of items) {
-    if (isNode(o) && tagOf(o) === 'input') out.input = slotText(o.input as Reading);
+    if (isNode(o) && tagOf(o) === 'input') out.input = valueSlot(o.input as Reading, v);
     else if (isNode(o) && tagOf(o) === 'context') out.passParent = true;
   }
   return out;
 });
 defineBinder('return', (v) => {
   const a = need(v.a, v, 'what it returns');
+  if (pointsBack(a)) return { fromIt: true };
   const s = slotText(a);
   if (s !== undefined) return { value: s };
   return { lex: { query: operand(a, v.ctx) } };
@@ -2227,8 +2287,8 @@ defineBinder('take a screenshot', (v) => ({
 defineBinder('track', (v) => {
   const a = need(v.a, v, 'what it tracks');
   const out: Unworded = {
-    ...(isBareIt(a) ? { fromIt: true } : { value: slotText(a) }),
-    trackKind: slotText(v.b),
+    ...(pointsBack(a) ? { fromIt: true } : { value: valueSlot(a, v) }),
+    trackKind: valueSlot(v.b, v),
   };
   const what = str(v.node.options);
   if (what) out.trackRole = TRACK_ROLES[what];
@@ -2267,7 +2327,7 @@ function ownVerb(v: VerbInput): Unworded {
     slots.find((x) => x.o.kind !== 'value') ??
     slots.findLast((x) => x.o.kind === 'value' && x.o.quote === 'template' && !x.o.vtype);
   const value = slots.find((x) => x !== on);
-  return { way, ...(value ? { value: slotText(value.r) } : {}), ...(on ? element(on.o) : {}) };
+  return { way, ...(value ? { value: valueSlot(value.r, v) } : {}), ...(on ? element(on.o) : {}) };
 }
 
 /** One action of a step, from its verb's binder. */
@@ -2287,6 +2347,7 @@ function bindAction(n: N, c: BindCtx): StepAction[] {
       ...(n.b !== undefined ? { b: n.b as Reading } : {}),
       ...(typeof n.adverb === 'string' ? { adverb: n.adverb } : {}),
       ctx: c,
+      reads: [],
     };
     // One quantified slot per step: `drag every Card to every Region` says neither each
     // to each nor paired in order.
@@ -2302,6 +2363,7 @@ function bindAction(n: N, c: BindCtx): StepAction[] {
     // The plan keeps the word the grammar read: what it does and what it needs are that word's.
     const s: StepAction = {
       ...(b ?? ownVerb)(input),
+      ...(input.reads.length ? { reads: input.reads } : {}),
       ...readAs(n, c),
       ...looksOnce(n, c),
       word: wordRead(w),
@@ -2322,11 +2384,13 @@ function orElse(xs: StepAction[]): StepAction {
 }
 
 /**
- * `as "name"`: a save key for get, save and a stored browser value; a found thing's name otherwise,
- * refused when the step names no thing (`run "Checkout" as "checkout"`), before anything runs.
+ * `as "name"`: a save key for save and a stored browser value; for a get, the name of what it read; a
+ * found thing's name otherwise, refused when the step names no thing (`run "Checkout" as "checkout"`),
+ * before anything runs.
  */
 function keepName(s: StepAction, name: string, step: N, c: BindCtx, whole?: boolean): void {
-  if (s.word === 'save' || s.word === 'get') s.saveAs = name;
+  if (s.word === 'save') s.saveAs = name;
+  else if (s.word === 'get') s.nameAs = { name, whole: true };
   // A Browser opened `as "Tokyo"` is known by that name.
   else if (s.word === 'open' && s.kind === 'browser') s.value = name;
   // A screenshot `as "Total"` is kept under that name.
@@ -2349,21 +2413,6 @@ function keepName(s: StepAction, name: string, step: N, c: BindCtx, whole?: bool
   else s.nameAs = { name, ...(whole ? { whole: true } : {}) };
 }
 
-/** `save every '**.email' Data in "{{inbox}}" as "mails"`: the runner's get, the same as `get`. */
-function dataGet(q: Thing, saveAs: string | undefined): StepAction {
-  const root = q.filters.find((f) => f.kind === 'couple' && f.word === 'in');
-  const query = q.name?.kind === 'value' ? q.name.text : '$';
-  const from =
-    root && root.kind === 'couple' && root.object.kind === 'value'
-      ? { value: valueText(root.object) }
-      : undefined;
-  return {
-    word: word('get'),
-    ...(saveAs !== undefined ? { saveAs } : {}),
-    get: { items: [{ query }], ...(from ? { from } : {}) },
-  };
-}
-
 function bindStep(n: N, c: BindCtx): Built {
   const id = idOf(n);
   if (id === 'step.act') {
@@ -2378,29 +2427,6 @@ function bindStep(n: N, c: BindCtx): Built {
       const whole = isNode(obj) && idOf(obj) === 'noun.group';
       if (name) keepName(s, name, n, c, whole);
       if (isNode(n.repeat)) s.repeatTimes = String(n.repeat.count);
-    }
-    // `save every /R-(\d+)/ Match in "{{email}}" as "ref"`: the runner's own get, which keeps a
-    // pattern's group and saves the list under the name.
-    for (const [k, s] of acts.entries()) {
-      const q = s.word === 'save' && s.saveAs !== undefined && !s.saveHow ? s.lex?.query : undefined;
-      if (q?.kind === 'thing' && q.type === 'Data') {
-        const got = dataGet(q, s.saveAs);
-        if (got) acts[k] = got;
-        continue;
-      }
-      if (q?.kind !== 'of' || q.vtype !== 'matches' || !q.extra || q.first) continue;
-      const from =
-        q.inside.kind === 'value'
-          ? { value: valueText(q.inside) }
-          : { target: describeThing(q.inside) ?? undefined };
-      if (from.target === undefined && !('value' in from)) continue;
-      if (q.extra.quote === 'regex')
-        acts[k] = {
-          word: word('get'),
-          get: { items: [{ match: s.saveAs as string, pattern: q.extra.text }], from },
-        };
-      else if (q.extra.quote === 'kind' && q.extra.text === s.saveAs)
-        acts[k] = { word: word('get'), get: { items: [{ match: q.extra.text }], from } };
     }
     for (const a of acts) a.reading ??= n;
     const how = failureBy(str(n.mode), c);
@@ -3359,7 +3385,10 @@ function onItself(a: StepAction, apart: (value: Operand) => void): Placed[] {
   );
 }
 
-/** The values a phrase only holds its things against, each read off another thing (`equals the 1st Cell text in {{order}}`). */
+/**
+ * The values a phrase only holds its things against, or only uses (`enter the {{order}} text into …`), each
+ * read off another thing (`equals the 1st Cell text in {{order}}`).
+ */
 export function comparedValues(a: StepAction): Operand[] {
   const out: Operand[] = [];
   const apart = (o: Operand): void => {
@@ -3370,6 +3399,7 @@ export function comparedValues(a: StepAction): Operand[] {
   };
   onItself(a, apart);
   if (a.lex?.check) sidesOf(a.lex.check.claim, apart);
+  for (const x of a.reads ?? []) apart(x.query);
   return out;
 }
 
@@ -3412,6 +3442,8 @@ function settlePlaces(a: StepAction, c: BindCtx): StepAction[] {
   const about = onItself(a, apart);
   // What a description compares inside itself is read where that says, or with the thing itself.
   const inside = values.splice(0);
+  // What its value slots name is read apart, as a value that a check holds against its things is.
+  for (const x of a.reads ?? []) apart(x.query);
   const own = onlyOne([...about, ...(a.there ? [{ elsewhere: a.there }] : [])]);
   // The Default Context is on the page the line is on, unless the phrase is led away from it.
   const beside = (check ? sidesOf(check.claim, apart) : []).filter((x) => {
@@ -3457,9 +3489,9 @@ export function readAt(o: Operand, at: readonly object[]): Operand {
   return o.kind === 'thing' ? { ...o, elsewhere: at } : o;
 }
 
-/** Whether a value is read off something on a page, and none that a step kept. */
+/** Whether a value is read off something on a page, none that a step kept, with no word of which page. */
 export const readsPage = (o: Operand): boolean =>
-  o.kind === 'of' ? readsPage(o.inside) : o.kind === 'thing';
+  o.kind === 'of' ? readsPage(o.inside) : o.kind === 'thing' && !o.elsewhere;
 
 /** Every action of a plan, groups opened, in order (for tools that look at what a line does). */
 export function allActions(actions: StepAction[]): StepAction[] {

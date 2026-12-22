@@ -26,6 +26,10 @@ test('a verb of its own runs the steps it says, on what the step names', async (
   // `it` is what it acted on, as after any verb.
   await pb('ensure the "Tea" List Item is visible, then tick off it, then ensure it contains "Tea"');
   await expect(page.getByLabel('Tea')).toBeChecked();
+  // On its own lines `it` is that too, whatever was read before.
+  await pb('get "5", then tick off the "Bread" List Item, then save it as "done"');
+  await expect(page.getByLabel('Bread')).toBeChecked();
+  await pb('ensure "{{done}}" is "Bread"');
 });
 
 test('a loop does it to each, in turn', async ({ page }) => {

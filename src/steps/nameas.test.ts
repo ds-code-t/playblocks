@@ -1,6 +1,6 @@
 // `as "d"` after anything: the name of what a phrase
 // found, written into the step's map. It names the nearest thing before it; parentheses name the
-// whole. save, get and a loop keep the `as` they always had.
+// whole. A save and a loop have an `as` of their own.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { parseSentence } from './grammar.ts';
@@ -22,9 +22,11 @@ test('the name is there for the rest of the line', () => {
   assert.equal(p.actions[1].nameAs, undefined);
 });
 
-test('save, get and a loop keep their own as', () => {
+test('save and a loop keep their own as; a get names what it read, and keeps nothing', () => {
   assert.equal(first('save the 2nd Row as "r"').nameAs, undefined);
   assert.equal(first('save the 2nd Row as "r"').saveAs, 'r');
-  assert.equal(first('get the 2nd Row as "r"').nameAs, undefined);
+  assert.equal(first('get the 2nd Row as "r"').nameAs?.name, 'r');
+  assert.equal(first('get the 2nd Row as "r"').saveAs, undefined);
+  assert.equal(parseSentence('get the 2nd Row as "r":').colon, true);
   assert.equal(first('for every Row as "r":').nameAs, undefined);
 });

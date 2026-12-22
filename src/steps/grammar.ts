@@ -109,16 +109,10 @@ export const wordRead = (key: string): Word => key as Word;
 
 export type Target = Description | { it: true };
 
-/**
- * One thing a get step collects: matches of a pattern, or of a value type by its name, a property wherever it is nested, or what a JSONata query
- * finds. Each result list is saved under its own name unless the step names a key.
- */
-type GetItem = { match: string; pattern?: string } | { property: string } | { query: string };
-
+/** What a get or a save collects out of text or data: matches of a pattern or of a value type, or what a query finds. */
 interface GetSpec {
-  /** What to collect; empty when the step collects elements themselves (frozen copies). */
-  items: GetItem[];
-  /** Where from: a value (text or data), or elements found on the page; none means "it". */
+  item: { pattern: string } | { type: string } | { query: string };
+  /** Where from: a value (text or data), or the things on the page whose text is searched; none means `it`. */
   from?: { value?: string; target?: Target };
 }
 
@@ -237,12 +231,17 @@ export interface StepAction {
   /** Sides of a comparison written as numbers without quotes (a quoted number is text). */
   numbers?: ('subject' | 'value')[];
   saveAs?: string;
-  /** save as "x" (or save it as "x"): the full result of the phrase just before. */
+  /** What it reads is `it`: what the phrase before gave, kept as it is (`save it as "x"`). */
   fromIt?: boolean;
+  /**
+   * What its value slots name (`enter the "Name" Textbox value into …`), read by the evaluator before its
+   * word is done; the slot holds a reference to it, by its place here (`readName`).
+   */
+  reads?: { query: Operand; reading: ReadingNode }[];
   /** track "X" as an "order" [that was created]: the tracked map's kind and the value's role. */
   trackKind?: string;
   trackRole?: 'created' | 'reused' | 'modified' | 'closed';
-  /** get...: what is collected and where from. */
+  /** get or save every … Match, … Data: what is collected and where from. */
   get?: GetSpec;
   /**
    * How a save goes in: oneEntry keeps a list whole; single replaces every time;
@@ -271,7 +270,6 @@ export interface StepAction {
   /** Where a save goes by its words; without them, a plain save: the nearest flow or group with a name, else the test. */
   saveTo?: 'step' | 'parent' | 'test' | 'run';
   direction?: 'up' | 'down' | 'left' | 'right';
-  amount?: number;
   /** press ... N times */
   times?: number;
   /**

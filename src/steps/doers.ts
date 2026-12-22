@@ -12,6 +12,7 @@ import type { Painted } from './pictured.ts';
 import { verbRead } from './core.ts';
 import { type StepAction, type Target, word } from './grammar.ts';
 import { lastTypeOf, textReadAs, valueReadAs } from './readas.ts';
+import type { Gave } from './itvalue.ts';
 import type { Surface } from './surface.ts';
 
 /** What a doer is given: the surface in force and how values are read there. */
@@ -33,8 +34,10 @@ export interface DoKit {
   value(v: string): unknown;
   /** A path written in a step: relative to the project, or absolute on this computer. */
   path(p: string): string;
-  /** What the phrase before gave (`it`). */
+  /** What the phrase before gave, read for this one (`it`). */
   it(): unknown;
+  /** What the phrase before gave, before anything is read of it. */
+  gave(): Gave | undefined;
   /** What a value written with a type came as, and the type: for the record of one that does not say so itself. */
   came?(v: string): Pick<ReadAs, 'type' | 'original'> | undefined;
   /** Keep a value by the phrase's saving rules: its name, its place, its marks and how it goes in; `read` is what it came as. */
@@ -45,8 +48,6 @@ export interface DoKit {
   say(level: string, msg: string): void;
   /** Run step lines one after another, each with `it` as it is now; what the last one gave. */
   lines(lines: string[], it?: () => unknown): Promise<unknown>;
-  /** Frozen copies of the elements a thing names (what each showed, its attributes), where the surface has a page. */
-  copies?(thing: Target): Promise<unknown[]>;
   /** What only a test reaches (its places, its output folder), where the phrase runs in one. */
   readonly test?: TestSide;
 }
@@ -134,7 +135,9 @@ const ownSteps: Doer = async (a, k) => {
     last = await k.lines(lines, () => k.surface.them([hit]));
     await k.surface.them([hit]);
   }
-  return verbRead(a.word)?.gives?.shape === 'the element' ? undefined : last;
+  // What it did it to is what it gives, unless its definition says that it gives something else.
+  const { gives } = verbRead(a.word) ?? {};
+  return gives && gives.shape !== 'the element' ? last : undefined;
 };
 
 /** The doer of a phrase's word, if it has one for what the phrase acts on. */

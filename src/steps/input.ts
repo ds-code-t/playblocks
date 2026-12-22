@@ -3,6 +3,7 @@
 // done the same way on a page and on a driver; the surface gives the gestures.
 import type { Gesture, MousePath } from '../driver/index.ts';
 import { customCategory, type Description, getCategory } from '../element-types/index.ts';
+import { convert } from '../lexicon/index.ts';
 import { PbError } from '../registry/index.ts';
 import { defineDoer, type DoKit, testSide } from './doers.ts';
 import { listOf, type StepAction, type Target } from './grammar.ts';
@@ -149,7 +150,9 @@ defineDoer('select', (a, k) => {
 for (const w of ['scroll', 'scroll up', 'scroll down', 'scroll left', 'scroll right'])
   defineDoer(w, async (a, k) => {
     if (a.target) return k.surface.each(a, a.target, (hit) => k.surface.show(hit));
-    const by = (a.direction === 'up' || a.direction === 'left' ? -1 : 1) * (a.amount ?? 600);
+    const by =
+      (a.direction === 'up' || a.direction === 'left' ? -1 : 1) *
+      (a.value === undefined ? 600 : (convert(k.text(a.value), 'number') as number));
     const across = a.direction === 'left' || a.direction === 'right';
     return k.surface.input(undefined, { scroll: { dx: across ? by : 0, dy: across ? 0 : by } });
   });

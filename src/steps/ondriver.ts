@@ -20,8 +20,28 @@ import { driverSurface } from './driveradapter.ts';
 import { type DoKit, doerOf, testSide } from './doers.ts';
 import { type DriverHost, type DriverState, type Finder, finder, picked, tabNamed } from './finder.ts';
 import { appOf, frameOn, HeldNode, heldQuery } from './held.ts';
-import { lexFound, lexMembers, lexPhrase, type LexPlace, type PageNode, stepEvaluator } from './lexrun.ts';
 import {
+  asksValues,
+  currentIt,
+  type Gave,
+  gaveBy,
+  gaveOr,
+  onlyPlaces,
+  onThing,
+  withValues,
+} from './itvalue.ts';
+import {
+  askingOn,
+  lexFound,
+  lexMembers,
+  lexPhrase,
+  type LexPlace,
+  type PageNode,
+  stepEvaluator,
+  truthHere,
+} from './lexrun.ts';
+import {
+  isCheck,
   listOf,
   type Plan,
   said,
@@ -51,7 +71,7 @@ import type { IfItFails } from './modes.ts';
 import { windowHolds } from './given.ts';
 import { ofWindow, somewhereIn } from './pictured.ts';
 import { keptWindow } from './maskshot.ts';
-import { keepNamed, type NamePlace, namesPlace, type ToName, toName } from './nameas.ts';
+import { keepNamed, type NamePlace, namesPlace, type ToName, toName, wordsAfter } from './nameas.ts';
 import {
   atKept,
   findNamedNode,
@@ -229,7 +249,7 @@ export function phraseOnDriver(h: DriverHost, a: StepAction, opts: DriverRunOpti
 export function lookOnDriver(
   h: DriverHost,
   opts: DriverRunOptions = {},
-): Pick<OnDriver, 'ev' | 'every' | 'name'> {
+): Pick<OnDriver, 'ev' | 'every' | 'it' | 'name'> {
   return onDriver(h, opts);
 }
 
@@ -239,17 +259,18 @@ interface OnDriver {
   ev: ReturnType<typeof stepEvaluator>;
   /** Every element a thing names now, in one frame. */
   every(t: Target): Promise<{ snap: Snapshot; nodes: SNode[] }>;
+  /** What `it` is in the place the options' state gives, one or several, each kept as it is now. */
+  it(words: Gave['words']): Promise<unknown>;
   /** Keep what a phrase found under the name it gives (`… as "b"`). */
   name(a: StepAction, c: DriverState): Promise<void>;
   done: string[];
   saved: Record<string, string>;
 }
 
-/** What a line did so far: the words done, the values saved, and what the phrase before gave (`it`). */
+/** What a line did so far: the words done and the values saved. */
 interface LineSoFar {
   done: string[];
   saved: Record<string, string>;
-  it?: unknown;
 }
 
 /** What the names of phrases go to, found before their action, which may take it away. */
@@ -296,7 +317,7 @@ function onDriver(
     holds: (a) => holds(a, side, st),
     ...slots,
     path: (p) => resolve(h.cwd, p),
-    it: () => line.it,
+    it: () => currentIt(),
     keep(a, v, read) {
       slots.keep(a, v, read);
       noteSaved(a.saveAs!, v);
@@ -307,18 +328,19 @@ function onDriver(
     },
     say: (level, msg) => recordEvent({ type: 'log', level: level as 'info', msg }),
     ...opts.kit,
+    // In a test's app the line keeps what its phrases give, but on the lines of a verb's own way.
+    gave: () => (opts.kit && !st.gave ? opts.kit.gave() : gaveHere()),
     surface,
     async lines(lines, it) {
       let last: unknown;
       for (const l of lines) {
         await it?.();
+        // On every line of a verb's own way `it` is the element it acts on.
+        if (it) st.gave = {};
         last = await runPlan(readStep(l).actions, side, st);
       }
+      if (it) st.gave = undefined;
       return last;
-    },
-    async copies(thing) {
-      const nodes = await find.now(finding(thing), thing);
-      return nodes.map((n) => copyOf(h.last!, n));
     },
   };
   /** The reply shows what was kept; a secret as it is masked everywhere. */
@@ -326,6 +348,13 @@ function onDriver(
     const shown = maskValue(v);
     saved[name] = typeof shown === 'string' ? shown : (JSON.stringify(shown) ?? '');
   };
+  /** The element or elements `it` is here, as something given: each kept as it is when it is asked for. */
+  const itsThing = (words?: Gave['words']): Gave | undefined => {
+    const state = { ...st };
+    return state.prev ? { words, thing: () => onDriver(h, { ...opts, state }).it(words) } : undefined;
+  };
+  /** What the phrase before gave, else the element whose steps these are. */
+  const gaveHere = (): Gave | undefined => (st.gave && Object.keys(st.gave).length ? st.gave : itsThing());
   const key = (k: string) => {
     return surface.input(undefined, { keys: k });
   };
@@ -417,6 +446,12 @@ function onDriver(
       data.scope.map.forget(a.define.name);
       return defines({ [a.define.name]: givenDefinition(a) }, data.scope);
     }
+    if (asksValues(a))
+      return withValues(
+        a,
+        askingOn(a, kit.gave(), () => lexed(a)),
+        () => does(a),
+      );
     if (a.noAction) return recordEvent({ type: 'noAction', text: said(a), why: a.noAction });
     if (a.word === word('opener.hood')) {
       // In full access there is nothing to step out of; out of human mode is for the caller to go.
@@ -478,15 +513,21 @@ function onDriver(
         await there.side.phrase(x, from);
         await there.name(x, from);
       });
-    line.it = await does(a);
+    const it = await does(a);
+    if ((!opts.kit || st.gave) && !onlyPlaces(a)) {
+      const before = gaveHere();
+      st.gave = gaveOr(
+        gaveBy(a, it, isCheck(a), () => itsThing(wordsAfter(a) ?? before?.words)),
+        before,
+      );
+    }
     // A line of the log says what it says, a value the evaluator read too.
-    const { it } = line;
     const read = () => (it === undefined ? 'nothing' : textOf(maskValue(it)));
     if (a.level !== undefined) done.push(`log: ${maskText(a.lex ? read() : T(a.value))}`);
     // What the line gives back is told with it.
     else if (a.word === 'return') done.push(`return: ${maskText(read())}`);
     else done.push(a.define ? 'given' : a.word);
-    return line.it;
+    return it;
   };
   /** The same place for a quick look, not a wait: a condition's. */
   const quick = (a: StepAction, so?: LineSoFar) =>
@@ -516,13 +557,23 @@ function onDriver(
       return phrase(a);
     },
     async check(cond, c) {
+      const { gave } = c;
       try {
         await quick(cond).phrase({ ...cond, word: word('ensure'), ifItFails: undefined }, c);
+        // A condition on a value is about no thing: `it` is what it was.
+        if (!onThing(cond)) c.gave = gave;
         return true;
       } catch (e) {
         if (doesNotHold(cond, e)) return false;
         throw e;
       }
+    },
+    truth: (a, c) => {
+      st = c;
+      return truthHere(
+        a,
+        askingOn(a, kit.gave(), () => lexed(a)),
+      );
     },
     attempt: (a, c, look) => (look ? quick(a, line) : side).phrase(a, c),
     soft: softly,
@@ -535,7 +586,12 @@ function onDriver(
       done.push(`skipped ${a.word}`);
     },
     enter: (c) => ({ ...c }),
-    leave() {},
+    leave(c, inner) {
+      c.gave = inner.gave;
+    },
+    gave(ok, c) {
+      c.gave = { value: ok, check: true };
+    },
     went(name, g) {
       keepWent(name, g);
       noteSaved(name, g.ok);
@@ -576,13 +632,13 @@ function onDriver(
       for (const [i, item] of values.entries()) {
         startPass(item, i + 1, e.context || !!e.as);
         if (e.as) data.scope.set(e.as, item);
-        await body({ ...c });
+        await body({ ...c, gave: { value: item } });
       }
       await eachMember(nodes, async (n, k) => {
         startPass(copyOf(n.snap, n.node), k + 1, false);
         if (e.as) nameKept(e.as, keptNode(h, n, e.what, keepPlace(c, { of: a.lex!.query!, k })));
         const ref = itself(n);
-        await body(e.context || e.as ? { ...c, scope: ref, prev: ref } : { ...c, prev: ref });
+        await body({ ...c, ...(e.context || e.as ? { scope: ref } : {}), prev: ref, gave: undefined });
       });
     },
     pass: (k) => data.scope.set('$loop', k),
@@ -617,6 +673,7 @@ function onDriver(
     };
     return {
       ev,
+      gave: () => kit.gave(),
       async own(x) {
         // The element the phrase acted on, wherever it is now: another may stand where it was. Gone, it
         // is what it was when it was found.
@@ -642,6 +699,16 @@ function onDriver(
       store: async (as, n, what) => void nameKept(as, keptNode(h, n, what, keepPlace(lookedFrom(a, st)))),
     };
   };
+  const it = async (words: Gave['words']): Promise<unknown> => {
+    const nodes = await find.held();
+    if (!nodes.length)
+      throw new PbError('E_STALE_REF', '"it" was removed', {
+        possibleCause: 'this may be because the app redrew it, or the phrase before took it away',
+      });
+    const by = words?.(nodes.length > 1);
+    const kept = nodes.map((n, k) => keptNode(h, n, by?.(k), keepPlace(st)));
+    return kept.length > 1 ? kept : kept[0];
+  };
   const every = async (t: Target) => {
     // Looking round changes nothing of what `it` is.
     const { prev } = st;
@@ -649,7 +716,7 @@ function onDriver(
     st.prev = prev;
     return { snap: h.last!, nodes };
   };
-  return { side, ev, every, name, done, saved };
+  return { side, ev, every, it, name, done, saved };
 
   /** What a loop goes through: elements, the first waited for where it needs one, or values; undefined when it is no set. */
   async function members(q: Operand, need: boolean): ReturnType<typeof lexMembers> {

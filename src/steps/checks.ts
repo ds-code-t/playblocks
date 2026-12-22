@@ -19,6 +19,7 @@ import {
   targetLabel,
 } from './grammar.ts';
 import { carriesTag, stepEngine, wordFormsOf } from './core.ts';
+import { saidValue } from './itvalue.ts';
 import type { Seen, Surface } from './surface.ts';
 import { isMany, quantityHolds } from './tally.ts';
 
@@ -123,6 +124,10 @@ async function claim(a: StepAction, k: DoKit): Promise<void> {
     }
   }
   const t = a.target!;
+  // `it` is the value the phrase before gave (`get "{{total}}" money, then ensure it is "$5"`).
+  const op = 'it' in t ? comparedBy(a) : undefined;
+  const given = op && saidValue(k.gave());
+  if (given) return compare({ ...a, op }, k, given);
   if (!('it' in t) && !listOf(t) && isMany(t as Description)) return tally(a, t as Description, v, k);
   return one(a, t, v, k);
 }
@@ -204,9 +209,19 @@ function joinedSaid({ by, how }: Joined, items: string[]): string {
   return `${word}${how.n === undefined ? '' : ` ${how.n}`} of (${items.join(', ')})`;
 }
 
+/** The word a claim compares what a thing says by; undefined for a claim of anything else (a state, whether it is there). */
+function comparedBy(a: StepAction): string | undefined {
+  if (a.expect === 'text') return a.op ?? 'is';
+  return a.expect === 'contains'
+    ? 'contains'
+    : a.expect === 'shows' || a.expect === 'value'
+      ? 'is'
+      : undefined;
+}
+
 /** Two values compared (`"{{total}}" is greater than 5`), or one with a list of them. */
-function compare(a: StepAction, k: DoKit): void {
-  const left = forUse(k.value(a.subject ?? ''));
+function compare(a: StepAction, k: DoKit, given?: { value: unknown }): void {
+  const left = forUse(given ? given.value : k.value(a.subject ?? ''));
   const right = forUse(k.value(a.value ?? ''));
   // A list of values (5 is greater than (6, 5, or 4)): each compared, joined by and or or.
   const rights = a.valueList ? a.valueList.values.map((x) => forUse(k.value(x))) : [right];

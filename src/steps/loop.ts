@@ -13,7 +13,7 @@ import { currentSettings } from '../settings/index.ts';
 import { isReference, resolve, truthy } from '../template/index.ts';
 import { listOf, said, type StepAction } from './grammar.ts';
 import type { IfItFails } from './modes.ts';
-import { timesOf, truthOf } from './slots.ts';
+import { timesOf } from './slots.ts';
 
 /**
  * What a pass of a loop saves for its steps: the item as {{$current}}, its place as {{$loop}} (from 1),
@@ -78,6 +78,8 @@ export interface LoopSide<C> {
   phrase(a: StepAction, c: C): Promise<unknown>;
   /** A claim's quick look (a condition's, a loop's): false when it does not hold; a broken one throws. */
   check(claim: StepAction, c: C): Promise<boolean>;
+  /** A value's truth (`if "{{done}}"`), with what `it` is there read for it. */
+  truth(a: StepAction, c: C): Promise<boolean>;
   /** `if <step>`: the step run for real, or only tried (`if able to`, a quick look). */
   attempt(a: StepAction, c: C, quick: boolean): Promise<unknown>;
   /** A failure kept softly (`if verified`): recorded, and the steps go on. */
@@ -98,6 +100,8 @@ export interface LoopSide<C> {
   enter(c: C): C;
   /** What a group changed beyond its own context (a tab switched to, an app) carries back out. */
   leave(c: C, inner: C): void;
+  /** What a mode word gives the phrase after it (`try …`: whether it worked). */
+  gave(ok: boolean, c: C): void;
   /** How the steps of a mode word went, kept under its name (`try as "login": …`). */
   went(name: string, g: Kept, c: C): void;
   /** Run a phrase with a failure slot (`ensure`, `verify`, `try`). */
@@ -228,6 +232,7 @@ export async function runPlan<C>(
     if (a.ifItFails) {
       const g = await side.guard(a.ifItFails, () => runPlan([{ ...a, ifItFails: undefined }], side, c));
       result = a.ifItFails === 'ignore' ? g.ok : g.value;
+      if (a.ifItFails === 'ignore') side.gave(g.ok, c);
       continue;
     }
     // Joined by `or`: the first that works.
@@ -403,6 +408,6 @@ export async function holds<C>(a: StepAction, side: LoopSide<C>, c: C): Promise<
       return false;
     }
   }
-  if (!a.cond) return truthOf(a);
+  if (!a.cond) return side.truth(a, c);
   return side.check(a.cond, c);
 }

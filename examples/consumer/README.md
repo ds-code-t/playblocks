@@ -16,7 +16,7 @@ tests.
 | `tests/1-saving.spec.ts` | where a save goes: the test, whatever it is nested in; under the name of a group that has one; the run, one map for every test and worker in it, read in a later test |
 | `tests/2-checks-and-lists.spec.ts` | lists in a check: all of (...) and any of (...) apply the check to every item, or to any |
 | `tests/3-steps-and-functions.spec.ts` | steps give back values: return, key: and step: |
-| `tests/4-get-and-it.spec.ts` | get: frozen copies of elements, with their text and attributes from that moment |
+| `tests/4-get-and-it.spec.ts` | get and it: a value read for the phrases after it, the thing the phrase before was on, a name for the rest of the line |
 | `tests/5-kitchen-sink.spec.ts` | every kind of control the step language works with, on one page (`site/kitchen.html`) |
 | `tests/6-states.spec.ts` | states and attributes: every state a check can test, and attributes read off the page |
 | `tests/7-conditions.spec.ts` | ifs written inside a sentence: if, else if and else; the phrases before the if always run |

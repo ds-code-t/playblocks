@@ -26,15 +26,15 @@ test('visible, hidden, expanded, collapsed, selected, focused', async () => {
   await pb('ensure the "Full name" Textbox is focused');
 });
 
-test('attributes: read through the page as data, and saved with get', async () => {
+test('attributes: read through the page as data, and off an element that was saved', async () => {
   await pb('navigate to the "Kitchen" Page');
   // {{page: ...}} reads the page's elements as data: each has its name, role and attributes.
   await pb('save "{{page: elements[name=\\"Top\\"].attributes.title}}" as "topTitle"');
   await pb('ensure "{{topTitle}}" is "Back to the top"');
-  // get collects frozen copies with every attribute, read like any data.
-  await pb('get the "Top" Link as "topLink"');
-  await pb('ensure "{{topLink.attributes.class}}" is "link small"');
-  await pb('ensure "{{topLink.attributes.data-kind}}" is "nav"');
-  await pb('get the "Postcode" Textbox as "post"');
-  await pb('ensure "{{post.attributes.placeholder}}" is "e.g. 85001"');
+  // A saved element keeps every attribute it had, read by its name.
+  await pb('save the "Top" Link as "topLink"');
+  await pb('ensure "{{topLink.attribute.class}}" is "link small"');
+  await pb('ensure "{{topLink.attribute.data-kind}}" is "nav"');
+  await pb('save the "Postcode" Textbox as "post"');
+  await pb('ensure "{{post.attribute.placeholder}}" is "e.g. 85001"');
 });

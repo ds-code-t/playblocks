@@ -30,6 +30,7 @@ import { own } from '../own/index.ts';
 import { currentSettings, timelineOf } from '../settings/index.ts';
 import { recordEvent } from '../records/index.ts';
 import type { StepAction, Target } from './grammar.ts';
+import type { Gave } from './itvalue.ts';
 import { frameOn, heldBy, heldGroup, HeldNode, heldQuery, limits, noted, trusted, wordsOn } from './held.ts';
 import { asNode, inHeld, inMainArea, looksAnywhere, mainAreaOf, saysWhere, within } from './lookin.ts';
 import { typeOf } from './naming.ts';
@@ -71,6 +72,8 @@ export interface DriverState {
   scope?: Query;
   /** What "it" refers to. */
   prev?: Query;
+  /** What the phrase before gave the next one as a value, on a live session (a test's line keeps its own). */
+  gave?: Gave;
   /** Where a context places the rest (`under the "Total" Text, …`): a relation each description gets. */
   with?: Description['context'];
   /** What a context leaves out (`not in the "Ads" Section, …`, `not near …`): each a relation no match may have. */
@@ -728,7 +731,11 @@ export function finder(h: DriverHost, o: FinderOptions): Finder {
       }
       return;
     }
-    await seen(await target(q));
+    const n = await target(q);
+    await seen(n);
+    // `it` is that very element from here on, whatever the step made of the words it was found by.
+    const f = foundBy.get(n);
+    if (f) st.prev = heldQuery(f.held);
   };
   /**
    * A disabled element takes no input: wait for it to be enabled, as Playwright does on a page,

@@ -28,10 +28,14 @@ test('every step keeps a record: status, error, return value', async () => {
   expect(String(resolve('{{tryDelete.$error.message}}'))).toMatch(/Delete/);
   // The same as an option: { ifItFails: 'ignore' }; a passing try gives true.
   expect(await pb('ensure the "Save" Button is visible', { ifItFails: 'ignore' })).toBe(true);
-  // Every phrase gives back a value: a check true, a click the element; {{it}} is the phrase just before.
+  // Every phrase gives back a value: a check true, a click the element.
   expect(await pb('ensure the "Save" Button is visible')).toBe(true);
+  expect(await pb('click the "Save" Button')).toMatchObject({ element: 'the "Save" Button' });
+  // As a value, `it` is the thing the phrase before was on, kept as it is now; `try` says whether it worked.
   await pb('click the "Save" Button, then save it as "clicked"');
-  expect(resolve('{{clicked.element}}')).toBe('the "Save" Button');
+  expect(resolve('{{clicked}} {{clicked.type}}')).toBe('Save Button');
+  await pb('try click the "Save" Button, then save it as "worked"');
+  expect(resolve('{{worked}}')).toBe(true);
   // The log container: steps inside, a message when it starts, finishes or fails; true or false.
   expect(
     await log('Look for Delete', () => pb('ensure the "Delete" Button is visible', { timeout: 300 }), {

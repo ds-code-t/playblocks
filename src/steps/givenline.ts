@@ -5,8 +5,9 @@
 import { data, runInScope, type Scope, scopeDefinition } from '../data/index.ts';
 import { recordEvent } from '../records/index.ts';
 import { PbError } from '../registry/index.ts';
-import { hasReference, referenceRoots, resolve } from '../template/index.ts';
+import { referenceRoots, resolve } from '../template/index.ts';
 import { type StepAction, word } from './grammar.ts';
+import { phraseStrings } from './itvalue.ts';
 import { valueReadAs } from './readas.ts';
 
 /** A given thing: the find it does when a step first uses its name. */
@@ -33,17 +34,6 @@ export function givenDefinition(a: StepAction): () => unknown {
   // Found as a place is found: nothing is done to it. What the evaluator reads is not the `it` beside it.
   finds.set(fn, { ...a, ...(a.lex ? { target: undefined } : {}), word: word('in'), define: undefined });
   return fn;
-}
-
-/** Every text a phrase holds (its values, inputs, nested descriptions), for the names its templates read. */
-function phraseStrings(x: unknown, out: string[] = [], depth = 0): string[] {
-  if (depth > 8) return out;
-  if (typeof x === 'string') {
-    if (hasReference(x)) out.push(x);
-  } else if (Array.isArray(x)) for (const v of x) phraseStrings(v, out, depth + 1);
-  else if (x && typeof x === 'object')
-    for (const v of Object.values(x as Record<string, unknown>)) phraseStrings(v, out, depth + 1);
-  return out;
 }
 
 /** The names a phrase's templates read. */

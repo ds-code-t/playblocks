@@ -25,6 +25,7 @@ import { listOf, type StepAction, type Target, word } from './grammar.ts';
 import { heldBy, HeldNode, heldThing } from './held.ts';
 import { lexMembers, type PageNode, readsValue } from './lexrun.ts';
 import { KeptOnPage, nodeNow, whenFound } from './pagefind.ts';
+import { nameElement as thingOfNode } from './naming.ts';
 import { elementHeld } from './seen.ts';
 
 useNamedFallback(() => {
@@ -139,14 +140,21 @@ function typeNamed(what: string, known?: string): string {
   return titled(type ? (categoryWord(type)?.singular ?? type) : 'element');
 }
 
-/** An element found in an app, kept with the words it was found by: held by its identity in the app's frame. */
+/** An element that no words say. */
+const ELEMENT = 'the Element';
+
+/**
+ * An element found in an app, kept with the words it was found by (those a step names it by, where none
+ * found it): held by its identity in the app's frame.
+ */
 export function keptNode(
   h: DriverHost,
   n: PageNode,
-  words: string,
+  said: string | undefined,
   from: LookedIn,
   known?: string,
 ): NamedElement {
+  const words = said ?? thingOfNode(n.snap, n.node).thing ?? ELEMENT;
   const type = typeNamed(words, known);
   const key = new NamedBy(new HeldNode(h, n.snap, n.node).settle(), from);
   return new NamedElement({ type, description: words, key, ...elementHeld(n.snap, n.node, type) });
@@ -159,12 +167,13 @@ export function keptNode(
  */
 export async function keptLocator(
   loc: Locator,
-  words: string,
+  said: string | undefined,
   from: LookedIn,
   known?: string,
 ): Promise<NamedElement> {
-  const type = typeNamed(words, known);
   const now = await nodeNow(loc).catch(() => undefined);
+  const words = said ?? (now && thingOfNode(now.snap, now.node).thing) ?? ELEMENT;
+  const type = typeNamed(words, known);
   const has = (now ? elementHeld(now.snap, now.node, type) : whenFound(loc, type)) ?? {
     value: undefined,
     parts: {},

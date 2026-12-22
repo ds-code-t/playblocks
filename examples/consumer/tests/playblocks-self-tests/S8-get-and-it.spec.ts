@@ -1,9 +1,8 @@
-// Get: collect matches, properties or query results from text, data or elements; and "it", the
-// full result of the phrase just before.
+// What a save or a get collects out of text or data, and `it`, what the phrase just before gave.
 import { expect } from '@playwright/test';
 import { data, pb, resolve, test } from 'playblocks';
 
-test('get matches from text: each list is saved under its own name', async () => {
+test('every match in a text, saved under a name', async () => {
   data.set('email', 'Your cases: Case 12-34 and Case 56-78. Ref R-9.');
   // A typed pattern (one group gives that group) and the project's own value type (valuetypes.selectors.yaml).
   // One kind of thing per step: each list is saved by a step of its own.
@@ -13,7 +12,7 @@ test('get matches from text: each list is saved under its own name', async () =>
   expect(resolve('{{$all(caseId)}}')).toEqual(['Case 12-34', 'Case 56-78']);
 });
 
-test('get properties wherever they are nested, or a query, under one key', async () => {
+test('what a query finds in data, wherever it is nested', async () => {
   data.set('inbox', { team: [{ email: 'a@x.io' }, { lead: { email: 'b@x.io' } }] });
   await pb('save every \'**.email\' Data in "{{inbox}}" as "mails"');
   expect(resolve('{{$all(mails)}}')).toEqual(['a@x.io', 'b@x.io']);
@@ -21,10 +20,14 @@ test('get properties wherever they are nested, or a query, under one key', async
   expect(resolve('{{lead}}')).toBe('b@x.io');
 });
 
-test('"it" is the phrase just before; a bare "save as" saves it', async () => {
+test('it is what the phrase just before gave: save keeps it, and a get alone keeps nothing', async () => {
   data.set('order', { id: 'O-7', total: 12 });
   await pb('get every \'**.id\' Data in "{{order}}", then save it as "ids"');
   expect(resolve('{{ids}}')).toBe('O-7');
+  await pb('get every /O-(\\d+)/ Match in "{{order.id}}", then set "number" to it');
+  expect(resolve('{{number}}')).toBe('7');
+  await pb('get every \'**.total\' Data in "{{order}}" as "sum", then log "{{sum}}"');
+  expect(resolve('{{$default(sum, "none")}}')).toBe('none');
   // A phrase that returned nothing has nothing to save.
   await expect(pb('log "hello", then save it as "x"')).rejects.toThrow(/returned nothing/);
 });

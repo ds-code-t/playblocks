@@ -34,7 +34,6 @@ Each step says what it waits on. A step whose wait is over runs beside any other
 ### Free now
 
 - **6a.4 Building and finding values (M).** Waits on: nothing. Section 7: `plus` and `minus`, a place in front of a value type, `replace`.
-- **6b-3a. `get` reads and `it` as a value (S).** Waits on: nothing. `docs/review/2026-12-21-6b-design.md`, part 4.
 - **6b-2. A flow's key, isolation and declared inputs (L).** Waits on: nothing. `docs/review/2026-12-21-6b-design.md`, part 3, on the maps that are there (`src/data/keyed.ts`, `place.ts`, `lookup.ts`): a flow's own name is its key while nobody writes one (`implicit` and `fresh` in `keyedMap`), its inputs stand in that map, and a key is seen past the seal where a value is not (`around` in `lookup.ts`); all three go here. An input's kind is written as a slot writes one (`src/backbone/slots.ts`; what is handed in is read by `src/steps/ofkind.ts`, as a function's parameters are). The 6b steps that run at once meet in `src/backbone/definitions.ts`, `src/steps/run.ts` and `bind.ts`: the second to push keeps both sides.
 - **6b-3b. A wait for a shared value, the ledger as a map (M to L).** Waits on: nothing. The same page, parts 5 and 6. Its call 3 (the ledger outlives a run) and call 2 (a flow reads what the test saved) go against `AGENTS.md` principle 15 and the principle that a flow is sealed: Dan answers before part 6 starts; part 5 does not wait for him.
 - **5ao. The rest of what pass 5ac found (S).** Waits on: nothing. `docs/review/2026-12-22-5ac-second-passes.md`, what is left of finding 9: three pages stay in a worker's memory. Built; it touches a line of many files, so it goes to main once the builds that wait there are in.
@@ -52,7 +51,7 @@ Each is built from its design page (above), like any step, its calls listed for 
 
 - **6a passes: 6a.2 to 6a.5.** Waits on: 6a.4.
 - **6b-4. Saving and flows in the Workbench (M).** Waits on: 6b-2. The same page, part 7.
-- **6b passes: 6b-1 to 6b-4.** Waits on: each of them.
+- **6b passes: 6b-1 to 6b-4, and 6b-3a, which is done.** Waits on: each of them.
 - **6c-1b. Profiles: types and the rest, and the Workbench (L).** Waits on: 6b-2. As `docs/review/2026-12-21-6c-design.md` says (sections 2, 6 and 7, parts 3 and 4 of 6c-1), on the shape that is there (`src/steps/profilefiles.ts` reads what a profile defines, `definitionstore.ts` writes it): element and value types, patterns, named selectors, tree corrections and template functions (a function's inputs are 6b-2's table); the one editor and the one set of operations; `profile.export`. Files: as its section 7 lists them.
 - **6c-2. Users (M).** Waits on: 6c-1b. The same page, section 3: the kind `user`, `$USER`, the setting `user`; `actors.yaml`, `defineActor` and `actingAs` go. It runs beside 6c-3; they meet in `src/steps/kinds.ts`, the examples of `src/backbone/definitions.ts` and `src/workbench/site/blocks.js`, and the second to push keeps both sides.
 - **6c-3. Custom steps (L).** Waits on: 6c-1b. The same page, section 4: the grammar of `'( … )'`, the kind, the doer, a bare reference as the subject of a check, the Workbench.

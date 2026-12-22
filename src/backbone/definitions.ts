@@ -41,8 +41,11 @@ export const KINDS: KindDef[] = [
     id: 'reference',
     example: 'click it',
     layer: 'structure',
-    about: 'points back to a thing, or names the starting set',
-    roles: [{ id: 'word', what: 'where a thing stands', make: 'key' }],
+    about: 'points back to a thing or a value, or names the starting set',
+    roles: [
+      { id: 'word', what: 'where a thing stands', make: 'key' },
+      { id: 'value', what: 'where a value stands', optional: true },
+    ],
   },
   // Grammar words: a small set that fills a slot the templates define; a project may add one.
   {
@@ -1148,9 +1151,17 @@ export const TEMPLATES: TemplateDef[] = [
     id: 'value.one',
     makes: 'Value1',
     pass: true,
-    pattern: 'ValueN | Lit | Ref | NounW',
+    pattern: 'ValueN | Lit | Ref | NounW | BackValue',
     about: 'One value, bare.',
     example: 'enter "Ada" into the "Name" Textbox',
+  },
+  {
+    id: 'value.back',
+    makes: 'BackValue',
+    pattern: 'Reference.value:word',
+    about:
+      'A word that points back, where a value stands: the value the phrase before gave, or that of the thing it was on.',
+    example: 'get the "Total" Text, then enter it into the "Amount" Textbox',
   },
   {
     id: 'any.one',
@@ -1165,8 +1176,8 @@ export const TEMPLATES: TemplateDef[] = [
     id: 'text.one',
     makes: 'Text1',
     pass: true,
-    pattern: 'Lit | Ref',
-    about: 'One written value or stored value.',
+    pattern: 'Lit | Ref | BackValue',
+    about: 'One written value or stored value, or what the phrase before gave.',
     example: 'run "{{flow}}"',
   },
   {
@@ -1821,11 +1832,14 @@ export const WORDS: WordDef[] = [
     fixed: 'carries `not` for every claim verb',
   }),
   word('reference', 'it', {
-    about: 'Points back to the thing the lines above are about; `them` and `they` for several.',
+    about:
+      'Points back to the thing the lines above are about; `them` and `they` for several. Where a value stands it is the value the phrase before gave (a get, a save, a run, a call), or that of the thing it was on.',
     example: 'click it',
+    forms: { value: 'it' },
     aliases: [
       { text: 'them', role: 'word', tags: ['many'] },
       { text: 'they', role: 'word', tags: ['many', 'subject'] },
+      { text: 'them', role: 'value', tags: ['many'] },
     ],
     fixed: 'points back to the thing the lines above are about',
   }),
@@ -2522,10 +2536,11 @@ export const WORDS: WordDef[] = [
     },
   ),
   verb('get', [does('Any')], 'data', {
-    about: "Reads what it names; the step's result is the value.",
-    example: 'get the "Total" Text',
+    about:
+      'Reads what it names and keeps nothing: what it read is `it` for the phrase after, and a name after `as` for the rest of the line and the steps nested under it. `save` keeps a value for later lines.',
+    example: 'get the "Total" Text, then enter it into the "Amount" Textbox',
     tags: ['quiet'],
-    gives: { shape: 'a list of what it collected' },
+    gives: { shape: 'what it read' },
   }),
   verb('insert', [puts('Value', 'into', 'Value')], 'data', {
     about: 'Puts a value into a saved list or map.',

@@ -3,21 +3,24 @@
 // thing a relation leads to (`click the Link in the Row as "r"`: the Row the Link is in), or the
 // phrase's own thing when there is no relation or the thing was in parentheses. One way on a page
 // and in an app: where the phrase ran says what it found and how an element is kept hold of.
-import { type Reading, type ReadingNode, writeNode } from '../backbone/index.ts';
-import { data } from '../data/index.ts';
+import { actsOn, type Reading, type ReadingNode, writeNode } from '../backbone/index.ts';
+import { data, saveValue } from '../data/index.ts';
 import type { Description } from '../element-types/index.ts';
 import { type Check, DataNode, type Evaluator, type Operand, type Thing } from '../lexicon/index.ts';
 import { PbError } from '../registry/index.ts';
 import type { SNode, Snapshot } from '../snapshot/index.ts';
 import { namedThing, setOf } from './bind.ts';
 import { stepEngine } from './core.ts';
-import { listOf, said, type StepAction, targetLabel } from './grammar.ts';
+import { listOf, said, type StepAction, targetLabel, word } from './grammar.ts';
+import type { Gave } from './itvalue.ts';
 import type { PageNode } from './lexrun.ts';
 import { nameElement, nth } from './naming.ts';
 
 /** What naming needs of where the phrase ran. `H` is how an element is kept hold of there. */
 export interface NamePlace<H> {
   ev: Evaluator<PageNode | DataNode>;
+  /** What the phrase gave. */
+  gave(): Gave | undefined;
   /** What the phrase found: the place a context named, the element acted on, or its thing found now. */
   own(a: StepAction): Promise<{ held: H; now(): Promise<PageNode | undefined> } | undefined>;
   /** Every element a thing names, in the frame an element stands in. */
@@ -37,13 +40,19 @@ export async function nameFound<H>(a: StepAction, p: NamePlace<H>): Promise<void
 
 /** Keep what was found under the name the phrase gives. */
 export async function keepNamed<H>(a: StepAction, p: NamePlace<H>, found: ToName<H>): Promise<void> {
-  if ('value' in found) data.scope.set(a.nameAs!.name, found.value);
-  else await p.store(a.nameAs!.name, found.held, found.what);
+  // The name is the phrase's own: given again (a pass of a loop), it is what was found then alone.
+  if ('value' in found) {
+    const { scope } = data;
+    scope.map.forget(a.nameAs!.name);
+    saveValue(scope, a.nameAs!.name, found.value);
+  } else await p.store(a.nameAs!.name, found.held, found.what);
 }
 
 /** The thing a phrase's name goes to. Asked before the phrase acts, it is what stood there then. */
 export async function toName<H>(a: StepAction, p: NamePlace<H>): Promise<ToName<H>> {
   const { name, whole } = a.nameAs!;
+  // A get names what it read.
+  if (a.word === word('get')) return { value: p.gave()?.value };
   const none = (what: string) =>
     new PbError(
       'E_NOT_FOUND',
@@ -138,11 +147,35 @@ function namedWords(a: StepAction): string {
   return writeNode(stepEngine(), node);
 }
 
-/** What a step acts on, as the grammar read it; `save` with its options holds it beside them. */
+/** What a step acts on, or a check is about, as the grammar read it; `save` with its options holds it beside them. */
 function objectRead(a: StepAction): ReadingNode | undefined {
-  const act = a.reading?.action as { obj?: Reading; a?: Reading } | undefined;
-  const obj = act && typeof act === 'object' ? (act.obj ?? act.a) : undefined;
-  return obj && typeof obj === 'object' && 'is' in obj ? (obj as ReadingNode) : undefined;
+  const { action, checks } = (a.reading ?? {}) as { action?: Reading; checks?: { subject?: Reading } };
+  const obj = isNode(action) ? actsOn(stepEngine(), action) : checks?.subject;
+  return isNode(obj) ? obj : undefined;
+}
+const isNode = (r: unknown): r is ReadingNode & Record<string, unknown> =>
+  !!r && typeof r === 'object' && !Array.isArray(r) && 'is' in r;
+
+/** The words of what was read, as the grammar writes them; undefined for a piece it has no wording for alone. */
+export function wordsRead(read: ReadingNode): string | undefined {
+  try {
+    return writeNode(stepEngine(), read);
+  } catch {
+    return undefined;
+  }
+}
+
+/** The words of each of a set that was read, by its place in it; undefined for one that is itself told by places. */
+export function membersRead(read: ReadingNode): ((k: number) => string) | undefined {
+  const set = setOf(read);
+  if (!('det' in set) || set.position) return undefined;
+  const { number: _, ...one } = set;
+  return (k) =>
+    writeNode(stepEngine(), {
+      ...one,
+      det: 'the',
+      position: { is: 'position.nth', at: set.at, nth: nth(k + 1) },
+    });
 }
 
 /**
@@ -150,20 +183,9 @@ function objectRead(a: StepAction): ReadingNode | undefined {
  * of a set that is itself told by places (`every 2nd Row`), the words of the set.
  */
 export function memberWords(a: StepAction): (k: number) => string {
-  const read = objectRead(a);
-  const set = read && setOf(read);
-  if (!set || !('det' in set) || set.position) {
-    const all = actedOnWords(a);
-    return () => all;
-  }
-  const { number: _, ...one } = set;
-  const engine = stepEngine();
-  return (k) =>
-    writeNode(engine, {
-      ...one,
-      det: 'the',
-      position: { is: 'position.nth', at: set.at, nth: nth(k + 1) },
-    });
+  const set = objectRead(a);
+  const all = actedOnWords(a);
+  return (set && membersRead(set)) ?? (() => all);
 }
 
 /**
@@ -172,11 +194,20 @@ export function memberWords(a: StepAction): (k: number) => string {
  */
 export function actedOnWords(a: StepAction): string {
   const obj = objectRead(a);
-  if (!obj) return targetLabel(a.target);
-  try {
-    return writeNode(stepEngine(), obj);
-  } catch {
-    // A piece the grammar has no wording for alone: the thing's label.
-    return targetLabel(a.target);
-  }
+  return (obj && wordsRead(obj)) ?? targetLabel(a.target);
+}
+
+/**
+ * The words that find again what `it` is after a step: the thing it acted on or checked, or each of
+ * several. Undefined where the step's own words point back.
+ */
+export function wordsAfter(a: StepAction): Gave['words'] {
+  let on = objectRead(a);
+  while (on?.is.split('/')[0] === 'noun.part' && isNode(on.of)) on = on.of;
+  if (!on || !/^noun\.(thing|of|group)$/.test(on.is.split('/')[0])) return undefined;
+  const set = on;
+  return (many) => {
+    const words = wordsRead(set);
+    return (many ? membersRead(set) : undefined) ?? (words === undefined ? undefined : () => words);
+  };
 }

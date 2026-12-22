@@ -30,7 +30,7 @@ export {
   wordsThatRead,
 } from './engine.ts';
 export { kindsThatRead } from './readsas.ts';
-export { type Asked, lacks, misfits, type SaidOf, saidOf, type Unmeant } from './fits.ts';
+export { actsOn, type Asked, lacks, misfits, type SaidOf, saidOf, type Unmeant } from './fits.ts';
 export { EXAMPLES, REFUSED } from './examples.ts';
 export type { Definitions, TagDef, TemplateDef, WordDef } from './language.ts';
 export { tagLibrary, wordsOffMenus, wordsTagged } from './tags.ts';

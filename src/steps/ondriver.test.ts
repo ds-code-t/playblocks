@@ -587,7 +587,8 @@ test('a value the evaluator reads is saved, logged and given back, never an empt
     b: 'Save',
   });
   assert.deepEqual((await run('log the "Name" Textbox value')).done, ['log: Ada']);
-  assert.deepEqual((await run('get the Rows as "rows"')).saved.rows.match(/"tag"/g)?.length, 3);
+  assert.equal(JSON.parse((await run('save the Rows as "rows"')).saved.rows).length, 3);
+  assert.deepEqual((await run('get the Rows as "all", then log "{{$count(all)}}"')).saved, {});
   // What is not there is said, not kept as nothing.
   await assert.rejects(run('save the "Nope" Textbox value as "x"'), /nothing was found/);
   await assert.rejects(run('log the "Nope" Textbox value'), /nothing was found/);

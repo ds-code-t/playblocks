@@ -1813,10 +1813,7 @@
     ['pb_line'],
     async (b) => {
       const [plan] = await call('parse', { sentence: b.sentence_() }).catch(() => [{ actions: [] }]);
-      const items = plan.actions
-        .filter((a) => a.get)
-        .flatMap((a) => a.get.items)
-        .filter((x) => 'match' in x && x.pattern);
+      const items = plan.actions.map((a) => a.get?.item).filter((x) => x?.pattern);
       if (!items.length) return status('This step has no pattern written in it', true);
       await window.pbDefEditor.openValueType(null, { writings: items.map((x) => x.pattern) });
     },

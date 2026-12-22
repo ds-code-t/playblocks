@@ -53,7 +53,7 @@ test('a value read through a type: the plan keeps the value and its types, in an
 });
 
 test('it and them pass over a value whose type the grammar tags metadata: a key', async () => {
-  const { setIt, currentIt } = await import('./outcome.ts');
+  const { setIt, currentIt } = await import('./itvalue.ts');
   const { convertDataType } = await import('../template/index.ts');
   setIt('plain');
   setIt(convertDataType('order', 'key'));

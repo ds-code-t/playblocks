@@ -5,13 +5,11 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 import { loadBlocks } from './blocks.ts';
 import './ofkind.ts';
 import {
-  currentIt,
   guarded,
   hardFail,
   type IfItFails,
   isSoft,
   outcome,
-  setIt,
   skipping,
   softFail,
   throwing,
@@ -161,7 +159,7 @@ import { pathOf } from './input.ts';
 import './page.ts';
 import './fields.ts';
 import { runKeyed } from './flow.ts';
-import { getValues } from './values.ts';
+import { collect } from './values.ts';
 import type { Surface } from './surface.ts';
 import { checkPage, keepFrame, keepStepFrame } from './frames.ts';
 import {
@@ -276,9 +274,32 @@ import {
 } from '../lexicon/index.ts';
 import { local as localPath } from '../paths/index.ts';
 import { contextsOf } from './contexts.ts';
-import { lexFound, lexMembers, lexPhrase, type LexPlace, type PageNode, stepEvaluator } from './lexrun.ts';
+import {
+  askingOn,
+  lexFound,
+  lexMembers,
+  lexPhrase,
+  type LexPlace,
+  type PageNode,
+  stepEvaluator,
+  truthHere,
+} from './lexrun.ts';
 import { type ListPlace, overList, waitedFor, waitShown } from './lists.ts';
-import { actedOnWords, keepNamed, nameFound, namesPlace, toldByIt, toName } from './nameas.ts';
+import {
+  asksValues,
+  currentIt,
+  type Gave,
+  gaveBy,
+  gaveOr,
+  givenAtStart,
+  giveTo,
+  giveUnder,
+  onlyPlaces,
+  onThing,
+  setIt,
+  withValues,
+} from './itvalue.ts';
+import { actedOnWords, keepNamed, nameFound, namesPlace, toldByIt, toName, wordsAfter } from './nameas.ts';
 import {
   atKept,
   type FindingNamed,
@@ -716,19 +737,18 @@ export async function itemsOf(
   if (read) return read;
   const plan = parseSentence(`get ${src}`);
   const a = plan.actions[0];
-  if (plan.actions.length !== 1 || !a.get)
+  const of = a.target;
+  if (plan.actions.length !== 1 || !(a.get || of))
     throw new PbError('E_INPUT', `cannot read what to repeat for: ${what}`, {
       possibleCause:
         'this may be because it is none of what repeat reads: a list ({{orders}}), a saved key (buyers), elements (the "Order" Rows), or what a get reads',
     });
   const ctx = ctxIn ?? (await newCtx({}, info()));
-  const g = a.get;
-  if (g.from?.target && !g.items.length) {
-    const t = g.from.target;
-    const all: Target = 'it' in t ? t : { ...t, every: true, ordinal: undefined };
+  if (of) {
+    const all: Target = 'it' in of ? of : { ...of, every: true, ordinal: undefined };
     return elementItems((await nodesNow(all, ctx)).nodes, ctx);
   }
-  return { items: await getValues({ ...a, saveAs: '\u0000each' }, kitOf(ctx), false) };
+  return { items: await collect(a, kitOf(ctx)) };
 }
 
 /** What a repeat goes through; `at` gives an element's place at its turn, undefined when it is gone. */
@@ -869,8 +889,54 @@ interface RunCtx {
   /** The note of the page kept before this phrase: it says which element the phrase acted on. */
   kept?: { acted?: string };
   /** The steps nested under the line's colon, given what the phrase before them gave. */
-  nested?: (value: unknown) => unknown;
+  nested?: (value: unknown, gave?: Gave) => unknown;
+  /** What the phrase before gave the next one as a value; undefined at the start of a line, or of a pass of its own. */
+  gave?: Gave;
 }
+
+/**
+ * What `it` is for the next phrase as a value: what the phrase before gave, else what the line is nested
+ * under gave it, or the element whose steps these are.
+ */
+function gaveHere(ctx: RunCtx): Gave | undefined {
+  return ctx.gave && Object.keys(ctx.gave).length ? ctx.gave : itsThing(ctx);
+}
+
+/**
+ * What a line starts with: what the line it is nested under gave it, else the element whose steps these are,
+ * else what the line before gave.
+ */
+function gaveAtStart(ctx: RunCtx): Gave {
+  const { gave, under } = givenAtStart(ctx.caller);
+  return (under || !itsThing(ctx) ? gave : undefined) ?? {};
+}
+
+/** The element or elements `it` is here, as something given: each kept as it is when it is asked for. */
+function itsThing(ctx: RunCtx, words?: Gave['words'], app = appInFocus(ctx)): Gave | undefined {
+  if (app) {
+    const state = { ...placeIn(app, ctx) };
+    if (!state.prev) return undefined;
+    return { words, thing: () => lookInApp(app, { ...ctx, appAt: { app, state } }).it(words) };
+  }
+  const { prev, at } = ctx;
+  if (!prev) return undefined;
+  const place = keepPlace(at);
+  return {
+    words,
+    async thing() {
+      const all = await itNow({ ...ctx, prev });
+      const by = words?.(all.length > 1);
+      const kept = await Promise.all(all.map((l, k) => keptLocator(l, by?.(k), place)));
+      return kept.length > 1 ? kept : kept[0];
+    },
+  };
+}
+
+/** What a phrase gave the one after it, on this page or in the app it ran in. */
+const gaveOn = (a: StepAction, value: unknown, ctx: RunCtx): Gave =>
+  gaveBy(a, value, isCheck(a), () =>
+    a.inApp ? undefined : itsThing(ctx, wordsAfter(a) ?? gaveHere(ctx)?.words, appFor(a, ctx)),
+  );
 
 /** A phrase standing for a thing alone, to find it by. */
 const finding = (t: Target): StepAction => ({ word: 'find', target: t }) as StepAction;
@@ -1598,13 +1664,15 @@ class KeptAt {
 
 /**
  * A phrase that holds its thing against a value read off an element kept in another browser, tab or app
- * (`ensure the 1st Cell text equals the 1st Cell text in {{order}}`): that value is read where the element
- * is, and the phrase's own thing where the phrase is.
+ * (`ensure the 1st Cell text equals the 1st Cell text in {{order}}`), or uses one (`enter the {{order}} text
+ * into the "Name" Textbox`): that value is read where the element is, and the phrase's own thing where the
+ * phrase is.
  */
 function comparedWhereKept(a: StepAction, ctx: RunCtx): StepAction {
   const { check } = a.lex ?? {};
   const values = comparedValues(a);
   if (!check && !values.length) return a;
+  const used = new Set(a.reads?.map((x) => x.query));
   const own = homeOf(a, ctx);
   const led = own && !atHome(own, ctx);
   // One page holds both, and nothing says that the thing a check is on is in the other's.
@@ -1624,7 +1692,7 @@ function comparedWhereKept(a: StepAction, ctx: RunCtx): StepAction {
   const moved = new Map<object, object>();
   for (const v of values) {
     const home = homeOfAll(keptBy([v]), a, ctx);
-    if (!home && led && check && readsPage(v))
+    if (!home && led && (check || used.has(v)) && readsPage(v))
       throw new PbError(
         'E_INPUT',
         `${said(a)}: one side was kept in another browser or app, and the other is of the page the line is on`,
@@ -1645,8 +1713,8 @@ function comparedWhereKept(a: StepAction, ctx: RunCtx): StepAction {
     if (Array.isArray(x)) return x.map(swap);
     return Object.fromEntries(Object.entries(x).map(([k, v]) => [k, swap(v)]));
   };
-  const { lex, contexts } = a;
-  return { ...a, ...(swap({ lex, contexts }) as Pick<StepAction, 'lex' | 'contexts'>) };
+  const { lex, contexts, reads } = a;
+  return { ...a, ...(swap({ lex, contexts, reads }) as Pick<StepAction, 'lex' | 'contexts' | 'reads'>) };
 }
 
 /** Whether the phrases of a line are where a kept element is: in its app, or on its page with no app over it. */
@@ -2035,7 +2103,7 @@ async function runPhraseCounted(
       if (actsOnElement(a) || isCheck(a)) await explainTimeout(e as Error, a, ctx);
       if (a.target && !('it' in a.target) && !listOf(a.target))
         noteFailedTarget(ctx.ti, targetLabel(a.target));
-      setIt(undefined);
+      giveTo(ctx.caller, (ctx.gave = { value: undefined }));
       // The element the phrase was acting on: what listens to it, when the recording is on.
       // Reading its listeners marks the element: diagnosis that may reach anything after a hard failure.
       if (reaches(reachOf('hardFailure').level, 'anything')) {
@@ -2083,9 +2151,10 @@ async function runPhraseCounted(
   // Triggers whose condition holds now fire here, a safe point after the phrase.
   await fireTriggers('phrase', kit);
   await keys;
+  const gave = gaveOn(a, r, ctx);
   if (r === undefined && actsOnElement(a) && a.target && ctx.prev && !runsInApp(a, ctx))
-    r = { element: actedOnWords(a), locator: String(ctx.prev) };
-  setIt(r);
+    gave.value = r = { element: actedOnWords(a), locator: String(ctx.prev) };
+  if (!onlyPlaces(a)) giveTo(ctx.caller, (ctx.gave = gaveOr(gave, gaveHere(ctx))));
   const value = lightValue(r);
   recordEvent({
     type: 'phrase',
@@ -2145,6 +2214,7 @@ const phrasePos = new WeakMap<StepAction, { index: number; count: number }>();
 
 async function runActions(actions: StepAction[], ctx: RunCtx, nested = false): Promise<unknown> {
   applyUser(ctx);
+  ctx.gave ??= gaveAtStart(ctx);
   if (actions[0] && !phrasePos.has(actions[0])) {
     const real = actions.filter((x) => x.word !== 'if' && x.word !== 'else');
     for (const [i, x] of real.entries()) phrasePos.set(x, { index: i + 1, count: real.length });
@@ -2197,7 +2267,7 @@ const PAGE_SIDE: LoopSide<RunCtx> = {
     // return: the value given back (what the evaluator reads, or a value as written).
     if (a.word === 'return') {
       const r = await runAction(a, ctx);
-      setIt(r);
+      giveTo(ctx.caller, (ctx.gave = { value: r }));
       return r;
     }
     return waiting(a, ctx, () => runPhrase(a, ctx, () => inHumanMode(a, ctx)));
@@ -2219,8 +2289,14 @@ const PAGE_SIDE: LoopSide<RunCtx> = {
     }
     ctx.prev = look.prev;
     ctx.appAt = look.appAt;
+    if (onThing(cond)) ctx.gave = gaveOn({ ...cond, word: word('ensure') }, true, look);
     return true;
   },
+  truth: (a, ctx) =>
+    truthHere(
+      a,
+      askingOn(a, gaveHere(ctx), () => lexOn(a, ctx)),
+    ),
   attempt: (a, ctx, quick) =>
     a.there
       ? inItsPlace(a, ctx, (own, there) => PAGE_SIDE.attempt(own, there, quick))
@@ -2256,6 +2332,7 @@ const PAGE_SIDE: LoopSide<RunCtx> = {
     if (inner.page !== ctx.page) moveTo(ctx, inner.page, inner.session);
     ctx.focus = inner.focus;
     if (!inner.app) ctx.app = undefined;
+    ctx.gave = inner.gave;
   },
   elsewhere(a, ctx) {
     // The Default Context is where the line started, whatever it was led to and whichever pass it is in.
@@ -2278,6 +2355,7 @@ const PAGE_SIDE: LoopSide<RunCtx> = {
     if (!home || atHome(home, ctx)) return undefined;
     return (line) => away(ctx, (there) => goHome(home, there), line);
   },
+  gave: (ok, ctx) => giveTo(ctx.caller, (ctx.gave = { value: ok, check: true })),
   went: keepWent,
   guard: guarded,
   async eachContext(named, ctx, rest) {
@@ -2316,8 +2394,12 @@ const PAGE_SIDE: LoopSide<RunCtx> = {
       { need: e.need, context: e.context || !!e.as, shown: e.what },
       async (item, at, k) => {
         if (e.as) await nameMember(e.as, item, e.what, at, set && { of: set, k }, ctx);
-        // An element is the place its pass looks in; a value leaves the place as it is.
-        return rest({ ...PAGE_SIDE.inPass(ctx), ...(at ? inside(ctx, at) : {}) });
+        // An element is the place its pass looks in, and `it`; a value leaves the place as it is.
+        return rest({
+          ...PAGE_SIDE.inPass(ctx),
+          ...(at ? inside(ctx, at) : {}),
+          gave: at ? {} : { value: item },
+        });
       },
       ctx,
     );
@@ -2328,12 +2410,11 @@ const PAGE_SIDE: LoopSide<RunCtx> = {
     const { nested } = ctx;
     if (!nested) return;
     // A loop's pass, or a mode word with nothing after it, gives no value of its own.
-    if (last) {
-      setIt(value);
-      if (value !== undefined) data.scope.set('$RETURN', value);
-    }
+    if (last && value !== undefined) data.scope.set('$RETURN', value);
+    // A context at the line's end is what the steps under it are about.
+    const gave = last?.word === 'in' ? {} : ctx.gave;
     const place = await colonPlace(ctx);
-    await (place ? inPlace(place, () => nested(value)) : nested(value));
+    await (place ? inPlace(place, () => nested(value, gave)) : nested(value, gave));
   },
   async ahead(a, next, ctx) {
     // What a phrase opens or asks for comes in the browser it acts in.
@@ -2573,6 +2654,7 @@ async function nameHere(a: StepAction, ctx: RunCtx): Promise<void> {
 /** How a phrase's name is given on this page. `acted` is the element it is about to act on, before it does. */
 const namingOn = (ctx: RunCtx, a: StepAction, acted?: { loc: Locator } & PageNode) => ({
   ev: pageEvaluator(ctx),
+  gave: () => ctx.gave,
   async own(x: StepAction) {
     if (acted) return { held: acted.loc, now: async () => acted };
     // A context phrase made its thing the place the next phrases look in; anything else left it in prev.
@@ -3084,13 +3166,15 @@ const lastShot = new WeakMap<object, string>();
  * {{key:name}} and {{step:sentence}} run something, which takes time, so they are resolved before
  * the phrase runs (templates elsewhere resolve on their own, synchronously). key: runs a named
  * step, a flow, or a service call, and gives what it returned ($RETURN); a plain data
- * key just reads it. step: runs one sentence inline and gives its return value.
+ * key just reads it. step: runs one sentence inline and gives its return value. The phrase is given back
+ * with what was read; the plan keeps the references, which each pass of a loop reads anew.
  */
 let preN = 0;
 /** The sources that run something or read the page, filled before the phrase runs. */
 const RUNS = new Set(['key', 'step', 'page']);
-async function preResolve(a: StepAction, ctx: RunCtx): Promise<void> {
+async function preResolve(a: StepAction, ctx: RunCtx): Promise<StepAction> {
   const fields = ['value', 'input', 'subject'] as const;
+  const read: Partial<Record<(typeof fields)[number], string>> = {};
   for (const f of fields) {
     const v = a[f];
     const heads = typeof v === 'string' ? scanTemplate(v) : [];
@@ -3113,8 +3197,13 @@ async function preResolve(a: StepAction, ctx: RunCtx): Promise<void> {
       data.scope.set(name, value);
       out += `{{${name}}}`;
     }
-    (a as unknown as Record<string, unknown>)[f] = out;
+    read[f] = out;
   }
+  if (!Object.keys(read).length) return a;
+  const now = { ...a, ...read };
+  const wait = armed.get(a);
+  if (wait) armed.set(now, wait);
+  return now;
 }
 
 /**
@@ -3169,6 +3258,8 @@ async function linesOn(lines: string[], it: (() => unknown) | undefined, ctx: Ru
   for (const line of lines) {
     const plan = await readLine(line);
     await it?.();
+    // On every line of a verb's own way `it` is the element it acts on.
+    if (it) ctx.gave = {};
     last = await runLine(plan, ctx);
   }
   return last;
@@ -3486,6 +3577,8 @@ async function inItsPlace<T>(
     const here = over && over.page === ctx.page && appInFocus(over) === app ? over : undefined;
     ctx.prev = here?.prev;
     ctx.at.prev = here?.at.prev;
+    // Its value is one here too.
+    ctx.gave = over?.gave ?? ctx.gave;
     if (app) placeIn(app, ctx).prev = here?.appAt?.state.prev;
   }
 }
@@ -3502,8 +3595,7 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
   // Desktop apps are contexts like browsers.
   if (a.inApp) {
     const app = await findApp(ctx.ti, a.inApp, appOpts(ctx));
-    const rest = { ...a, inApp: undefined };
-    await preResolve(rest, ctx);
+    const rest = await preResolve({ ...a, inApp: undefined }, ctx);
     // One that names what it found is asked for it where it looked.
     return runInApp(rest, app, ctx, a.nameAs ? placeIn(app, ctx) : {});
   }
@@ -3536,8 +3628,7 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
   const app = appFor(a, ctx);
   const here = async () => {
     if (!app) return onItsPage(a, ctx);
-    await preResolve(a, ctx);
-    return runInApp(a, app, ctx, placeIn(app, ctx));
+    return runInApp(await preResolve(a, ctx), app, ctx, placeIn(app, ctx));
   };
   // What is left for the test's end runs where the test is by then.
   return RUN_WORDS.has(a.word) && !a.atEnd ? runInPlace(ctx, here) : here();
@@ -3545,6 +3636,13 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
 
 /** Run one phrase on the page, or by the test itself (opening, switching, values). */
 async function onPage(a: StepAction, ctx: RunCtx): Promise<unknown> {
+  // `it` where a value stands, and what its value slots name, are read before anything is done.
+  if (asksValues(a))
+    return withValues(
+      a,
+      askingOn(a, gaveHere(ctx), () => lexOn(a, ctx)),
+      () => onPage(a, ctx),
+    );
   if (a.tense) return runTensedCheck(a, ctx);
   // A named element as the target: {{order}} or {{order.live}} by identity,
   // {{order.query}} by its description again.
@@ -3555,7 +3653,7 @@ async function onPage(a: StepAction, ctx: RunCtx): Promise<unknown> {
     return onPage({ ...a, target: { it: true } }, ctx);
   }
   if (a.lex && a.word !== 'in') return lexPhrase(a, lexOn(a, ctx));
-  await preResolve(a, ctx);
+  a = await preResolve(a, ctx);
   if (listOf(a.target) && a.word !== 'in' && a.word !== 'wait for') return overList(a, listsOn(ctx));
   // A step that says where to go opens a browser when none is open:
   // it knows the destination. Any other step with no browser fails with a clear error.
@@ -3838,10 +3936,6 @@ function kitOf(ctx: RunCtx): DoKit {
     mode: ctx.mode,
     timeout: ctx.timeout ?? currentSettings().waitTime ?? 5000,
     lines: (lines, it) => linesOn(lines, it, ctx),
-    async copies(thing) {
-      const set = await foundSet(thing, ctx);
-      return set.nodes.map((n) => copyOf(set.snap, n));
-    },
   };
 }
 
@@ -3860,6 +3954,7 @@ function testKit(ctx: RunCtx): TestKit {
     ...slotKit(placesOf(ctx)),
     path: (p) => localPath(p),
     it: () => currentIt(),
+    gave: () => gaveHere(ctx),
     say: (level, msg) => recordEvent({ type: 'log', level: level as 'info', msg }),
     test: {
       parent: () => parentMap(ctx.caller),
@@ -4377,7 +4472,13 @@ async function lineStep(
   };
   // The steps nested under it are a group of their own, each time they run: with a name, its map is theirs.
   const [mine] = opts.name ? own : [];
-  const under = then && ((r: unknown) => runInScope(data.scope.child('step', told, mine), () => then(r)));
+  const under =
+    then &&
+    ((r: unknown, gave: Gave = {}) =>
+      runInScope(data.scope.child('step', told, mine), () => {
+        giveUnder(data.scope, gave);
+        return then(r);
+      }));
   const parent = namedStack.getStore();
   const me = { name: opts.name ?? opts.id, children: [] as string[] };
   const softBefore = outcome().softs.length;
@@ -4480,9 +4581,8 @@ async function lineStep(
             await fireTriggers('step', stepKit);
             // Steps nested under a line with no colon follow it.
             if (under && !atEnd) {
-              setIt(r);
               if (r !== undefined) data.scope.set('$RETURN', r);
-              await under!(r);
+              await under(r, ctx.gave);
             }
             return r;
           }),

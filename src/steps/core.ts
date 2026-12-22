@@ -52,7 +52,7 @@ import { importCode, isCodeUnread, withCode } from './definitioncode.ts';
 // The kinds are made before a profile's definitions are read: a definition names its kind.
 import './kinds.ts';
 import { meansNothing } from './meaning.ts';
-import { passOverIt } from './outcome.ts';
+import { passOverIt } from './itvalue.ts';
 import {
   chainTo,
   type DefinitionLayer,
