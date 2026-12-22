@@ -1,3 +1,0 @@
-chat: build-5r-1222
-since: 2026-12-22T11:52:57Z
-touches: src/element-types/packs.ts (marks and a new boxes; second copies go), src/snapshot: platforms.ts, faces.ts (a drop-down the page draws round its text box), snapshot.ts (#faces, heldValue), query.ts (the filter for marked in matchDescription); src/steps: core.ts (projectTypeWords alone: beside 6a.2), run.ts (betweenPhrases, focusCtx, newCtx alone), input.ts (select), seen.ts (optionsOf, lookOf: after 5l), driver-browser/gesture.ts (choose), a check of includes that clash (src/workbench/check.ts or where it stands); a new drawnlist.e2e.ts, packs tests; docs/plan.md, docs/open-items.md (5r's lines)
