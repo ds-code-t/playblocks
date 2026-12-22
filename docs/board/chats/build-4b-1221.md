@@ -1,0 +1,10 @@
+# Chat "build-4b-1221"
+
+status: active
+purpose: Take step 4b of docs/plan.md: phase 7c, Entries and business entities (the Entries view filtered to entities in the flip book and on the dashboard's run page, the Entities page made from it, the entity questions in one file), to completion
+started: 2026-12-22T06:26:43Z
+last seen: 2026-12-22T06:26:43Z
+inbox mark: 2026-12-22T06:26:43Z
+
+## Log
+- 2026-12-22T06:26:43Z started: Take step 4b of docs/plan.md: phase 7c, Entries and business entities (the Entries view filtered to entities in the flip book and on the dashboard's run page, the Entities page made from it, the entity questions in one file), to completion
