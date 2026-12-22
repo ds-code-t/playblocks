@@ -3,7 +3,7 @@
 status: active
 purpose: Take step 3d of docs/plan.md: a failed run, as an agent reaches it, to completion
 started: 2026-12-21T22:58:02Z
-last seen: 2026-12-22T00:14:35Z
+last seen: 2026-12-22T00:14:37Z
 inbox mark: 2026-12-21T23:54:15Z
 
 ## Log
@@ -16,3 +16,4 @@ inbox mark: 2026-12-21T23:54:15Z
 - 2026-12-21T23:19:03Z claimed step-3d
 - 2026-12-21T23:29:20Z claimed step-3d
 - 2026-12-22T00:14:35Z released step-3d-bell: The bell hears a line of text anywhere in what changed, and compares with the page before the last picture
+- 2026-12-22T00:14:37Z released step-3d: Done and pushed: flags, run pointers and record folders, the window at a failure, the failure's picture; calls and second pass in docs/open-items.md
