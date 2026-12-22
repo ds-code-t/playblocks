@@ -4,15 +4,17 @@
 // It sums the tokens an agent reads (a reply's bytes / 4, a picture by its pixels), the calls and the
 // time. A way of seeing scores only when its replies held the task's answer; screenshots are costed,
 // not judged. scripts/agent-metrics.ts measures single calls; this measures tasks.
+// The baseline lives in docs/regression/agent-tasks-baseline.json; src/agent/taskcost.e2e.ts fails
+// when a later change makes a task noticeably dearer or loses its answer, and so does this script.
 // Run after `npm run build` (the record's test runs with the built package):
-//   node scripts/agent-tasks.ts [--json out.json]
+//   node scripts/agent-tasks.ts [--write] [--json out.json]
 import { readFileSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { join, resolve } from 'node:path';
 
 /** How an agent looks at the page. Each task gives every way its own sequence of calls. */
-type Way = 'screenshots' | 'outline';
-const WAYS: readonly Way[] = ['screenshots', 'outline'];
+type Way = 'screenshots' | 'outline' | 'glance';
+const WAYS: readonly Way[] = ['screenshots', 'outline', 'glance'];
 
 /** One call's reply, as the agent reads it. */
 export interface Reply {
@@ -88,18 +90,25 @@ const LINE = /^(n\d+) ([a-z]+)(?: "((?:[^"\\]|\\.)*)")?/;
 /** Roles a person acts on: a line of one with no name is a control with no name. */
 const CONTROLS = new Set(['button', 'link', 'menuitem', 'tab', 'checkbox', 'radio', 'switch', 'clickable']);
 
+const guessed = (l: string): boolean => / \(guessed from /.test(l);
+
 /**
- * The ref of a control with no name (or one the outline guessed a name for) inside the part of the
- * outline that a text starts, before the next text.
+ * The ref of the control with no name that belongs to a text: the one whose guessed name is that text
+ * (a glance lists the controls alone), else one with no name, or a guessed one, inside the part of
+ * the outline that the text starts, before the next text.
  */
-export function namelessControlAfter(lines: string[], text: string): string | undefined {
-  const start = lines.findIndex((l) => LINE.exec(l)?.[2] === 'text' && LINE.exec(l)?.[3] === text);
-  if (start < 0) return undefined;
-  for (const l of lines.slice(start + 1)) {
+export function namelessControlOf(lines: string[], text: string): string | undefined {
+  const read = lines.flatMap((l) => {
     const m = LINE.exec(l);
-    if (!m) continue;
-    if (m[2] === 'text') return undefined;
-    if (CONTROLS.has(m[2]) && (!m[3] || / \(guessed from /.test(l))) return m[1];
+    return m ? [{ ref: m[1], role: m[2], name: m[3], guess: guessed(l) }] : [];
+  });
+  const named = read.find((n) => CONTROLS.has(n.role) && n.guess && n.name === text);
+  if (named) return named.ref;
+  const start = read.findIndex((n) => n.role === 'text' && n.name === text);
+  if (start < 0) return undefined;
+  for (const n of read.slice(start + 1)) {
+    if (n.role === 'text') return undefined;
+    if (CONTROLS.has(n.role) && (!n.name || n.guess)) return n.ref;
   }
   return undefined;
 }
@@ -165,6 +174,68 @@ export function tally(task: Task, way: Way, replies: Reply[], stopped?: string):
   };
 }
 
+// ---------- the baseline ----------
+
+const BASELINE = resolve(import.meta.dirname, '../docs/regression/agent-tasks-baseline.json');
+
+/** What one way paid for one task when the baseline was written. Times vary by machine, so it keeps none. */
+interface Paid {
+  answer: Tally['score'];
+  tokens: number;
+  /** Each call's words and the tokens of its reply, to tell which one grew. */
+  calls: [call: string, tokens: number][];
+}
+interface Baseline {
+  note: string;
+  tasks: Record<string, Partial<Record<Way, Paid>>>;
+}
+
+export const readBaseline = (): Baseline => JSON.parse(readFileSync(BASELINE, 'utf8'));
+
+export function baselineOf(ts: Tally[]): Baseline {
+  const out: Baseline = { note: 'written by node scripts/agent-tasks.ts --write', tasks: {} };
+  for (const t of ts) {
+    out.tasks[t.task] ??= {};
+    out.tasks[t.task][t.way] = {
+      answer: t.score,
+      tokens: t.tokens,
+      calls: t.steps.map((c) => [c.call, c.tokens]),
+    };
+  }
+  return out;
+}
+
+/**
+ * What a task may cost more than its baseline before it is noticeably dearer: a tenth, and never less
+ * than a line of a reply, so that a counter with one digit more is none.
+ */
+const slack = (tokens: number): number => Math.max(15, tokens / 10);
+
+/** What got worse since the baseline, one line each: a task dearer, or one whose answer is lost. */
+export function worse(now: Tally[], base: Baseline): string[] {
+  const out: string[] = [];
+  for (const t of now) {
+    const what = `${t.task}, ${t.way}`;
+    const was = base.tasks[t.task]?.[t.way];
+    if (!was) {
+      out.push(`${what}: no baseline (node scripts/agent-tasks.ts --write)`);
+      continue;
+    }
+    const why = [t.stopped && `stopped ${t.stopped}`, ...t.errors].filter(Boolean).join('; ');
+    if (t.score === 'missed' && was.answer === 'held')
+      out.push(`${what}: the replies no longer hold the answer${why ? ` (${why})` : ''}`);
+    // Nothing judges a way that is only costed, so a call of it that fails must not pass as a saving.
+    else if (t.score === 'costed' && why) out.push(`${what}: ${why}`);
+    if (t.tokens <= was.tokens + slack(was.tokens)) continue;
+    const grew = t.steps.flatMap((c, i) => {
+      const before = was.calls[i]?.[1] ?? 0;
+      return c.tokens > before ? [`\`${c.call}\` ${before} to ${c.tokens}`] : [];
+    });
+    out.push(`${what}: ${t.tokens} tokens, baseline ${was.tokens} (${grew.join(', ')})`);
+  }
+  return out;
+}
+
 // ---------- the five tasks ----------
 
 const call = (argv: Argv): Call => ({ argv });
@@ -172,16 +243,33 @@ const picture = (argv: Argv): Call => ({ argv, picture: true });
 const look: Record<Way, Call> = {
   screenshots: picture(['screenshot']),
   outline: call(['snap']),
+  glance: call(['glance']),
 };
-/** With no glance on the replies: each of these ways sees the page by its own look alone. */
-const start = (url: string): Call => call(['session', 'start', url, '--profile', '{"glance":"off"}']);
+/**
+ * The page opened for a way of seeing. The glance's way has the settings as they ship; the others have
+ * no glance on the replies, so that each sees the page by its own look alone.
+ */
+const start = (way: Way, url: string): Call =>
+  call(['session', 'start', url, ...(way === 'glance' ? [] : ['--profile', '{"glance":"off"}'])]);
+/** A way's look after a step: the glance is in the step's own reply, so nothing more is called. */
+const after = (way: Way): Call[] => (way === 'glance' ? [] : [look[way]]);
 /** The same steps for every way, with the way's look before and after. */
 const around = (url: string, steps: Call[]) =>
-  Object.fromEntries(WAYS.map((w) => [w, [start(url), look[w], ...steps, look[w]]])) as Record<Way, Call[]>;
+  Object.fromEntries(WAYS.map((w) => [w, [start(w, url), look[w], ...steps, ...after(w)]])) as Record<
+    Way,
+    Call[]
+  >;
 
-/** The last outline the replies hold, as its lines. */
-const lastOutline = (rs: Reply[]): string[] =>
-  linesOf([...rs].reverse().find((r) => r.argv[0] === 'snap') ?? { argv: [], text: '{}', ok: true, ms: 0 });
+/** The lines of the last look at the page (an outline, or a glance that was asked for). */
+const lastLook = (rs: Reply[]): string[] =>
+  linesOf(
+    [...rs].reverse().find((r) => r.argv[0] === 'snap' || r.argv[0] === 'glance') ?? {
+      argv: [],
+      text: '{}',
+      ok: true,
+      ms: 0,
+    },
+  );
 /** A word of the replies that a pattern picks out: its first group, from the last reply that has one. */
 const pick = (rs: Reply[], re: RegExp): string | undefined => {
   for (const l of allLines(rs).reverse()) {
@@ -194,8 +282,9 @@ const pick = (rs: Reply[], re: RegExp): string | undefined => {
 /** The tasks; a page task's address is where the script serves its page. */
 export function tasks(page: (file: string) => string): Task[] {
   const drafts = page('drafts.html');
+  const orders = page('orders.html');
   const actOnBin = call((rs) => {
-    const ref = namelessControlAfter(lastOutline(rs), 'Quarterly report');
+    const ref = namelessControlOf(lastLook(rs), 'Quarterly report');
     return ref ? ['act', 'click', ref] : undefined;
   });
   const record = (rest: Call[]): Call[] => [call(['runs.summary']), ...rest];
@@ -218,8 +307,11 @@ export function tasks(page: (file: string) => string): Task[] {
       answer: 'the banner covers Subscribe: accept the cookies first, then "You are subscribed"',
       on: 'page',
       held: (rs) =>
-        has(rs, /^n\d+ button "Subscribe" .*~dismiss|"Subscribe".* is covered by /) &&
-        has(rs, /You are subscribed/),
+        // A glance lists what lies over the page and counts what is behind it.
+        has(
+          rs,
+          /^n\d+ button "Subscribe" .*~dismiss|"Subscribe".* is covered by |^\d+ more controls? behind it/,
+        ) && has(rs, /You are subscribed/),
       ways: around(page('banner.html'), [
         call(['step', 'click the "Accept all" Button']),
         call(['step', 'click the "Subscribe" Button']),
@@ -234,12 +326,14 @@ export function tasks(page: (file: string) => string): Task[] {
       ways: {
         // The row is below the fold: a picture agent scrolls a screen down and looks again.
         screenshots: [
-          start(page('orders.html')),
+          start('screenshots', orders),
           look.screenshots,
           call(['act', 'scroll', 'page', '--dy', '640']),
           look.screenshots,
         ],
-        outline: [start(page('orders.html')), look.outline],
+        outline: [start('outline', orders), look.outline],
+        // The glance tells of no row: the row is asked for.
+        glance: [start('glance', orders), look.glance, call(['find', 'the Row containing "1042"'])],
       },
     },
     {
@@ -251,12 +345,13 @@ export function tasks(page: (file: string) => string): Task[] {
       ways: {
         // A picture agent clicks where it sees the icon (the page puts it at 414, 100).
         screenshots: [
-          start(drafts),
+          start('screenshots', drafts),
           look.screenshots,
           call(['act', 'click', 'page', '--x', '414', '--y', '100']),
           look.screenshots,
         ],
-        outline: [start(drafts), look.outline, actOnBin, look.outline],
+        outline: [start('outline', drafts), look.outline, actOnBin, ...after('outline')],
+        glance: [start('glance', drafts), look.glance, actOnBin, ...after('glance')],
       },
     },
     {
@@ -281,6 +376,12 @@ export function tasks(page: (file: string) => string): Task[] {
           call((rs) => {
             const r = run(rs);
             return r ? ['snapshot.outline', `snap:${r}.failure`] : undefined;
+          }),
+        ]),
+        glance: record([
+          call((rs) => {
+            const r = run(rs);
+            return r ? ['glance', '--run', r] : undefined;
           }),
         ]),
       },
@@ -346,10 +447,17 @@ function markdown(ts: Tally[]): string {
     (t) =>
       `| ${t.task} | ${t.way} | ${t.calls} | ${t.tokens} | ${t.pictureTokens || ''} | ${t.ms} | ${t.score}${t.stopped ? ` (stopped ${t.stopped})` : ''}${t.errors.length ? `; errors: ${t.errors.join('; ').slice(0, 160)}` : ''} |`,
   );
+  const sums = WAYS.map((way) => {
+    const all = ts.filter((t) => t.way === way);
+    const sum = (of: (t: Tally) => number) => all.reduce((n, t) => n + of(t), 0);
+    const held = all.filter((t) => t.score === 'held').length;
+    return `| all of them | ${way} | ${sum((t) => t.calls)} | ${sum((t) => t.tokens)} | ${sum((t) => t.pictureTokens) || ''} | ${sum((t) => t.ms)} | ${way === 'screenshots' ? 'costed' : `${held} of ${all.length} held`} |`;
+  });
   return [
     '| Task | Way of seeing | Calls | Tokens | Of them, pictures | ms | Answer |',
     '| --- | --- | --- | --- | --- | --- | --- |',
     ...rows,
+    ...sums,
     '',
     'Each call, with the tokens of its reply (a picture included):',
     '',
@@ -357,7 +465,8 @@ function markdown(ts: Tally[]): string {
   ].join('\n');
 }
 
-if (import.meta.main) {
+/** What every way of seeing pays for every task, on this machine's Chrome with the built package. */
+export async function measure(): Promise<Tally[]> {
   const { main } = await import('../src/cli/index.ts');
   const { runTests } = await import('../src/config/index.ts');
   const { freshProject, tempDir } = await import('./testkit.ts');
@@ -378,15 +487,15 @@ if (import.meta.main) {
   const t = { after: (f: () => unknown) => cleanups.push(f) };
   const cli: Cli = (argv, cwd) => main(argv, { out: () => {}, cwd, env: {} });
   const pageDir = tempDir(t, 'pb-tasks-');
+  // The failed run whose record the last task reads: set up once, not counted.
+  const project = freshProject(t, {
+    'package.json': '{ "type": "module" }\n',
+    'playwright.config.ts':
+      "import { defineConfig } from 'playblocks';\nexport default defineConfig({ workers: 1 });\n",
+    'tests/checkout.spec.ts': checkoutSpec(`${base}/checkout.html`),
+  });
   const results: Tally[] = [];
   try {
-    // The failed run whose record the last task reads: set up once, not counted.
-    const project = freshProject(t, {
-      'package.json': '{ "type": "module" }\n',
-      'playwright.config.ts':
-        "import { defineConfig } from 'playblocks';\nexport default defineConfig({ workers: 1 });\n",
-      'tests/checkout.spec.ts': checkoutSpec(`${base}/checkout.html`),
-    });
     await runTests(project, {}, process.env).then(
       () => {
         throw new Error('the checkout test passed; the record task needs it to fail');
@@ -394,21 +503,35 @@ if (import.meta.main) {
       () => {},
     );
     // A first session starts the browser and the host's caches; the tasks are measured warm.
-    await cli(['session', 'start'], pageDir);
-    await cli(['session', 'stop', '--all'], pageDir);
+    for (const cwd of [pageDir, project]) {
+      await cli(['session', 'start'], cwd);
+      await cli(['session', 'stop', '--all'], cwd);
+    }
     for (const task of tasks((f) => `${base}/${f}`))
       for (const way of WAYS)
         results.push(await runWay(cli, task, way, task.on === 'page' ? pageDir : project));
   } finally {
-    for (const cwd of [pageDir]) {
+    for (const cwd of [pageDir, project]) {
       await cli(['session', 'stop', '--all'], cwd).catch(() => {});
       await cli(['host', 'stop'], cwd).catch(() => {});
     }
     for (const f of cleanups.reverse()) await f();
     server.close();
   }
+  return results;
+}
+
+if (import.meta.main) {
+  const results = await measure();
   const out = process.argv.indexOf('--json');
   if (out > 0) writeFileSync(process.argv[out + 1], JSON.stringify(results, null, 1));
   console.log(markdown(results));
-  process.exit(0);
+  if (process.argv.includes('--write')) {
+    writeFileSync(BASELINE, `${JSON.stringify(baselineOf(results), null, 1)}\n`);
+    console.log('\nwrote docs/regression/agent-tasks-baseline.json');
+    process.exit(0);
+  }
+  const problems = worse(results, readBaseline());
+  for (const p of problems) console.log(`\n${p}`);
+  process.exit(problems.length ? 1 : 0);
 }

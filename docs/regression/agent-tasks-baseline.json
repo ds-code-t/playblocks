@@ -1,0 +1,325 @@
+{
+ "note": "written by node scripts/agent-tasks.ts --write",
+ "tasks": {
+  "an error that is only red text": {
+   "screenshots": {
+    "answer": "costed",
+    "tokens": 2625,
+    "calls": [
+     [
+      "session start form.html --profile '{\"glance\":\"off\"}'",
+      43
+     ],
+     [
+      "screenshot",
+      1257
+     ],
+     [
+      "step 'enter \"ada@\" into the \"Email\" Textbox'",
+      37
+     ],
+     [
+      "step 'click the \"Sign up\" Button'",
+      31
+     ],
+     [
+      "screenshot",
+      1257
+     ]
+    ]
+   },
+   "outline": {
+    "answer": "held",
+    "tokens": 413,
+    "calls": [
+     [
+      "session start form.html --profile '{\"glance\":\"off\"}'",
+      43
+     ],
+     [
+      "snap",
+      144
+     ],
+     [
+      "step 'enter \"ada@\" into the \"Email\" Textbox'",
+      37
+     ],
+     [
+      "step 'click the \"Sign up\" Button'",
+      31
+     ],
+     [
+      "snap",
+      158
+     ]
+    ]
+   },
+   "glance": {
+    "answer": "held",
+    "tokens": 260,
+    "calls": [
+     [
+      "session start form.html",
+      43
+     ],
+     [
+      "glance",
+      39
+     ],
+     [
+      "step 'enter \"ada@\" into the \"Email\" Textbox'",
+      89
+     ],
+     [
+      "step 'click the \"Sign up\" Button'",
+      89
+     ]
+    ]
+   }
+  },
+  "a button under a cookie banner": {
+   "screenshots": {
+    "answer": "costed",
+    "tokens": 2625,
+    "calls": [
+     [
+      "session start banner.html --profile '{\"glance\":\"off\"}'",
+      43
+     ],
+     [
+      "screenshot",
+      1257
+     ],
+     [
+      "step 'click the \"Accept all\" Button'",
+      37
+     ],
+     [
+      "step 'click the \"Subscribe\" Button'",
+      31
+     ],
+     [
+      "screenshot",
+      1257
+     ]
+    ]
+   },
+   "outline": {
+    "answer": "held",
+    "tokens": 373,
+    "calls": [
+     [
+      "session start banner.html --profile '{\"glance\":\"off\"}'",
+      43
+     ],
+     [
+      "snap",
+      148
+     ],
+     [
+      "step 'click the \"Accept all\" Button'",
+      37
+     ],
+     [
+      "step 'click the \"Subscribe\" Button'",
+      31
+     ],
+     [
+      "snap",
+      114
+     ]
+    ]
+   },
+   "glance": {
+    "answer": "held",
+    "tokens": 235,
+    "calls": [
+     [
+      "session start banner.html",
+      43
+     ],
+     [
+      "glance",
+      36
+     ],
+     [
+      "step 'click the \"Accept all\" Button'",
+      87
+     ],
+     [
+      "step 'click the \"Subscribe\" Button'",
+      69
+     ]
+    ]
+   }
+  },
+  "order 1042 among 500 rows": {
+   "screenshots": {
+    "answer": "costed",
+    "tokens": 2578,
+    "calls": [
+     [
+      "session start orders.html --profile '{\"glance\":\"off\"}'",
+      43
+     ],
+     [
+      "screenshot",
+      1258
+     ],
+     [
+      "act scroll page --dy 640",
+      19
+     ],
+     [
+      "screenshot",
+      1258
+     ]
+    ]
+   },
+   "outline": {
+    "answer": "held",
+    "tokens": 4030,
+    "calls": [
+     [
+      "session start orders.html --profile '{\"glance\":\"off\"}'",
+      43
+     ],
+     [
+      "snap",
+      3987
+     ]
+    ]
+   },
+   "glance": {
+    "answer": "held",
+    "tokens": 86,
+    "calls": [
+     [
+      "session start orders.html",
+      44
+     ],
+     [
+      "glance",
+      15
+     ],
+     [
+      "find 'the Row containing \"1042\"'",
+      27
+     ]
+    ]
+   }
+  },
+  "an icon-only button with no name": {
+   "screenshots": {
+    "answer": "costed",
+    "tokens": 2583,
+    "calls": [
+     [
+      "session start drafts.html --profile '{\"glance\":\"off\"}'",
+      44
+     ],
+     [
+      "screenshot",
+      1258
+     ],
+     [
+      "act click page --x 414 --y 100",
+      23
+     ],
+     [
+      "screenshot",
+      1258
+     ]
+    ]
+   },
+   "outline": {
+    "answer": "held",
+    "tokens": 319,
+    "calls": [
+     [
+      "session start drafts.html --profile '{\"glance\":\"off\"}'",
+      44
+     ],
+     [
+      "snap",
+      133
+     ],
+     [
+      "act click n28",
+      29
+     ],
+     [
+      "snap",
+      113
+     ]
+    ]
+   },
+   "glance": {
+    "answer": "held",
+    "tokens": 205,
+    "calls": [
+     [
+      "session start drafts.html",
+      44
+     ],
+     [
+      "glance",
+      49
+     ],
+     [
+      "act click n28",
+      112
+     ]
+    ]
+   }
+  },
+  "why a failed run failed": {
+   "screenshots": {
+    "answer": "costed",
+    "tokens": 1684,
+    "calls": [
+     [
+      "runs.summary",
+      121
+     ],
+     [
+      "runs.window <run> --at failure",
+      302
+     ],
+     [
+      "shots get img:<last> --as file",
+      1261
+     ]
+    ]
+   },
+   "outline": {
+    "answer": "held",
+    "tokens": 206,
+    "calls": [
+     [
+      "runs.summary",
+      121
+     ],
+     [
+      "snapshot.outline snap:<run>.failure",
+      85
+     ]
+    ]
+   },
+   "glance": {
+    "answer": "held",
+    "tokens": 183,
+    "calls": [
+     [
+      "runs.summary",
+      121
+     ],
+     [
+      "glance --run <run>",
+      62
+     ]
+    ]
+   }
+  }
+ }
+}
