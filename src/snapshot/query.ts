@@ -817,7 +817,8 @@ export function queryOne(snap: Snapshot, q: Query, opts: QueryOptions = {}): Mat
       (n) => about.alone && n.level === 'visible' && n.role && n.name.trim() === about.name,
     );
     const others = [...new Set(called.map((n) => n.role))].slice(0, 3);
-    const close = hidden.length || others.length ? [] : closeNames(snap, about.name);
+    const whole = hidden.length || others.length ? [] : goesOn(snap, about.name);
+    const close = hidden.length || others.length || whole.length ? [] : closeNames(snap, about.name);
     throw new PbError(
       'E_NOT_FOUND',
       `nothing matches ${about.said}${snap.reduced ? ` (${snap.reduced})` : ''}`,
@@ -826,11 +827,13 @@ export function queryOne(snap: Snapshot, q: Query, opts: QueryOptions = {}): Mat
           ? hiddenWhy(snap, hidden)
           : others.length
             ? `the type may be another one: ${others.map(withArticle).join(' and ')} is called "${about.name}" there`
-            : close.length
-              ? caseOnly(about.name, close)
-                ? `the step's words may differ only in letter case: the page says "${close[0]}"`
-                : `the name may be misspelt: the page has ${close.map((c) => `"${c}"`).join(' and ')}, close to it but not the same`
-              : absentWhy(snap, about.typeOnly, opts),
+            : whole.length
+              ? `the name is cut short: the page has ${whole.map((c) => `"${c}"`).join(' and ')}`
+              : close.length
+                ? caseOnly(about.name, close)
+                  ? `the step's words may differ only in letter case: the page says "${close[0]}"`
+                  : `the name may be misspelt: the page has ${close.map((c) => `"${c}"`).join(' and ')}, close to it but not the same`
+                : absentWhy(snap, about.typeOnly, opts),
         ...(close.length ? { candidates: close } : {}),
       },
     );
@@ -896,6 +899,25 @@ function hiddenWhy(snap: Snapshot, hidden: Match[]): string {
 /** Whether the closest name differs from the one looked for only in letter case. */
 const caseOnly = (name: string | undefined, close: string[]): boolean =>
   !!name && close[0]?.toLowerCase() === name.trim().toLowerCase();
+
+/** The whole of a name that a line cut short (`…` at its end, or 60 letters of it and more), as the page has it. */
+function goesOn(snap: Snapshot, name: string | undefined): string[] {
+  const said = normText(name ?? '').replace(/ ?…$/, '');
+  if (!said || (said === normText(name ?? '') && said.length < 60)) return [];
+  // The shortest first: what holds a text begins with it too.
+  const whole: string[] = [];
+  for (const words of snap.nodes
+    .filter((n) => n.level !== 'hidden')
+    .map((n) => (n.name || n.text).trim())
+    .sort((a, b) => a.length - b.length))
+    if (
+      normText(words).startsWith(said) &&
+      normText(words) !== said &&
+      !whole.some((w) => words.startsWith(w))
+    )
+      whole.push(words);
+  return whole.filter((w) => w.length <= 500).slice(0, 3);
+}
 
 /**
  * Names in the snapshot close to the quoted text of a query that matched nothing ("Archived" ->

@@ -3,13 +3,13 @@
 //   n12 button "Save"
 //   n14 textbox "Email" ="ava@x.test" [required]
 //   n20 link "Next" ~scroll page dy=900
-//   n31 clickable "Quarterly report" (guessed from the text beside it)
+//   n31 clickable "Quarterly report" (no name; guessed from the text beside it)
 //   n34 button "×" (named "Close" under the hood)
 // Every surface that shows an outline (`snap`, `snapshot.outline`, the Workbench's Page tab, the
 // changes between two snapshots, the glance) cuts it here, by one slice.
 import { rolesOfTypes } from '../element-types/index.ts';
 import { PbError } from '../registry/index.ts';
-import { guessOf, isClickable, NAME_LENGTH } from './clickable.ts';
+import { guessOf, isClickable, NAME_LENGTH, shortened } from './clickable.ts';
 import { nodeFp } from './fp.ts';
 import { hoodName } from './hoodname.ts';
 import type { RevealAction, SNode } from './model.ts';
@@ -191,12 +191,12 @@ export function saidOfNode(snap: Snapshot, n: SNode, mode: 'human' | 'full' = 'h
   let line = clicked && PLAIN.has(n.role) ? 'clickable' : n.role === 'generic' ? 'text' : n.role;
   const own = ownText(n);
   const name = guess?.name ?? (n.role === 'generic' ? own : hood?.shows || n.name);
-  if (name) line += ` ${JSON.stringify(name.slice(0, NAME_LENGTH))}`;
+  if (name) line += ` ${JSON.stringify(shortened(name))}`;
   // The loose words of a part that is called something else (a dialog's question beside its buttons).
   if (own && n.role !== 'generic' && !INTERACTIVE.has(n.role) && !name.includes(own))
-    line += ` says ${JSON.stringify(own.slice(0, NAME_LENGTH))}`;
+    line += ` says ${JSON.stringify(shortened(own))}`;
   if (n.value !== undefined && n.value !== '' && n.value !== name)
-    line += ` =${JSON.stringify(n.value.slice(0, 60))}`;
+    line += ` =${JSON.stringify(shortened(n.value, 60))}`;
   // Closed is said only of what opens in place: the roles of the types that carry `expandable`.
   const st = n.states.filter((s) => s !== 'collapsed' || rolesOfTypes('expandable').has(n.role));
   if (tickedPartly(n.el)) st.push('partly checked');
@@ -204,10 +204,11 @@ export function saidOfNode(snap: Snapshot, n: SNode, mode: 'human' | 'full' = 'h
   if (st.length) line += ` [${st.join(',')}]`;
   if (hood)
     line += hood.shows
-      ? ` (named ${JSON.stringify(hood.name.slice(0, NAME_LENGTH))} under the hood)`
+      ? ` (named ${JSON.stringify(shortened(hood.name))} under the hood)`
       : ' (under the hood)';
+  // Its own text is what a person calls it; any other guess is no name a step finds it by.
   if (guess)
-    line += ` (guessed from ${guess.from.join(' and ')}${guess.alike ? `; ${guess.alike} read alike` : ''})`;
+    line += ` (${guess.from[0] === 'its text' ? '' : 'no name; '}guessed from ${guess.from.join(' and ')}${guess.alike ? `; ${guess.alike} read alike` : ''})`;
   return line;
 }
 

@@ -52,22 +52,22 @@ test('a control with no words is named by the text beside it, then its icon, the
     controls(
       `<div @16,80,420,40><span @27,90,100,20>Quarterly report</span><div @406,90,20,20 !>${bin}</div></div>`,
     ),
-    ['clickable "Quarterly report" (guessed from the text beside it)'],
+    ['clickable "Quarterly report" (no name; guessed from the text beside it)'],
   );
   assert.deepEqual(controls(`<div @406,90,20,20 !>${bin}</div>`), [
-    'clickable "delete" (guessed from its icon)',
+    'clickable "delete" (no name; guessed from its icon)',
   ]);
   assert.deepEqual(controls(`<button @406,90,20,20>${bin}</button>`), [
-    'button "delete" (guessed from its icon)',
+    'button "delete" (no name; guessed from its icon)',
   ]);
   assert.deepEqual(
     controls('<div role="region" aria-label="Orders" @0,0,800,300><div @780,5,20,20 !></div></div>'),
-    ['clickable "top right of the Orders region" (guessed from where it is)'],
+    ['clickable "top right of the Orders region" (no name; guessed from where it is)'],
   );
   // The words of another control name that one, not this.
   assert.deepEqual(controls('<div @0,0,300,20><button @0,0,80,20>Open</button><i @90,0,20,20 !></i></div>'), [
     'button "Open"',
-    'clickable "top left of the page" (guessed from where it is)',
+    'clickable "top left of the page" (no name; guessed from where it is)',
   ]);
 });
 
@@ -76,13 +76,13 @@ test('two that would read alike are told apart by the next clue; two that still 
     `<tr @0,${y},400,20 !><td @0,${y},80,20>${id}</td><td @80,${y},80,20>
       <i @80,${y},16,16 ! class="fa fa-pencil"></i><i @100,${y},16,16 ! class="fa fa-trash"></i></td></tr>`;
   assert.deepEqual(controls(`<table @0,0,400,40>${row(0, '1042')}${row(20, '1043')}</table>`), [
-    'clickable "1042, edit" (guessed from the text beside it and its icon)',
-    'clickable "1042, delete" (guessed from the text beside it and its icon)',
-    'clickable "1043, edit" (guessed from the text beside it and its icon)',
-    'clickable "1043, delete" (guessed from the text beside it and its icon)',
+    'clickable "1042, edit" (no name; guessed from the text beside it and its icon)',
+    'clickable "1042, delete" (no name; guessed from the text beside it and its icon)',
+    'clickable "1043, edit" (no name; guessed from the text beside it and its icon)',
+    'clickable "1043, delete" (no name; guessed from the text beside it and its icon)',
   ]);
   assert.deepEqual(controls('<i @780,580,16,16 !></i><i @760,580,16,16 !></i>'), [
-    'clickable "bottom right of the page" (guessed from where it is; 2 read alike)',
-    'clickable "bottom right of the page" (guessed from where it is; 2 read alike)',
+    'clickable "bottom right of the page" (no name; guessed from where it is; 2 read alike)',
+    'clickable "bottom right of the page" (no name; guessed from where it is; 2 read alike)',
   ]);
 });

@@ -7,9 +7,9 @@ import {
   isControl,
   keysAcrossRuns,
   lineOf,
-  NAME_LENGTH,
   type SNode,
   type Snapshot,
+  shortened,
 } from '../snapshot/index.ts';
 import type { FlagRule, Rank } from './attention.ts';
 import { marksOf, rankOfElement, rankOfWords, said, shoutsBetween } from './pageattention.ts';
@@ -61,7 +61,7 @@ function voicesOf(rules: FlagRule[], p: BaselineSide['pages'][number]): Voice[] 
       const have = best.get(r.rank);
       if (!have || t.length < have.length) best.set(r.rank, t);
     }
-    return [...best].map(([rank, t]) => ({ said: JSON.stringify(t.slice(0, NAME_LENGTH)), rank, keys: [] }));
+    return [...best].map(([rank, t]) => ({ said: JSON.stringify(shortened(t)), rank, keys: [] }));
   }
   const waits = new Set(rules.filter((r) => r.gone).map((r) => r.id));
   const found = new Map<SNode, Rank>();

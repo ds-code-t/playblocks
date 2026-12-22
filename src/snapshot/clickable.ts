@@ -62,6 +62,9 @@ const HOLDERS = new Set([
 ]);
 /** A control's name is at most this long: its line shows no more. */
 export const NAME_LENGTH = 80;
+/** Words as a line shows them: one too long is cut and ends with `…`, so it is not taken for the whole. */
+export const shortened = (words: string, most = NAME_LENGTH): string =>
+  words.length > most ? `${words.slice(0, most).replace(/[\uD800-\uDBFF]$/, '')}…` : words;
 /** How far above or below a control (px) a text still counts as beside it. */
 const NEAR = 24;
 /** A handler on something larger than this share of the window listens for the page. */
@@ -131,7 +134,7 @@ function wordsIn(n: SNode): string {
 function ownWords(snap: Snapshot, n: SNode): string | undefined {
   const all = wordsIn(n);
   if (all.length <= NAME_LENGTH) return all || undefined;
-  return firstText(snap, n.el, () => true) ?? all.slice(0, NAME_LENGTH);
+  return firstText(snap, n.el, () => true) ?? shortened(all);
 }
 
 /** How many elements of a part are looked at for a text: a larger part is no longer beside a control. */

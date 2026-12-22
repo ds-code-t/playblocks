@@ -73,3 +73,21 @@ test('a label that says whose it is names no field beside that one', () => {
   // One of a field nobody sees names the list drawn for it.
   assert.match(lines(s).at(-1)!, /^n5 combobox "Country" /);
 });
+
+test('a name too long for its line ends with …, and a refusal by it gives the whole one', () => {
+  const long = 'Trains in the north stand still for a third day as the snow keeps falling, and roads are closed';
+  const s = page(`<a data-pb-id="n1" href="#" data-pb-shown="${long}" data-pb-box="0,0,600,20">${long}</a>
+    <a data-pb-id="n2" href="#" data-pb-shown="Trains…" data-pb-box="0,30,80,20">Trains…</a>`);
+  const [line, short] = lines(s);
+  assert.equal(line, `n1 link "${long.slice(0, 80)}…"`);
+  assert.equal(short, 'n2 link "Trains…"', "a page's own dots stay as they are");
+  const cut = /^the name is cut short: the page has "Trains in .* roads are closed"$/;
+  for (const name of [`${long.slice(0, 80)}…`, long.slice(0, 80)])
+    assert.throws(
+      () => queryOne(s, `the "${name}" Link`),
+      (e: { possibleCause?: string }) => cut.test(e.possibleCause ?? ''),
+      name,
+    );
+  assert.equal(queryOne(s, `the "${long}" Link`).ref, 'n1');
+  assert.equal(queryOne(s, 'the "Trains…" Link').ref, 'n2');
+});

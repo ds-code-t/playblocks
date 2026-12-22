@@ -6,12 +6,12 @@ import {
   changesBetween,
   isControl,
   lineOf,
-  NAME_LENGTH,
   query,
   sameDocument,
   severityOf,
   type SNode,
   type Snapshot,
+  shortened,
 } from '../snapshot/index.ts';
 import type { FlagRule, Rank } from './attention.ts';
 import { RANKS } from './attention.ts';
@@ -182,7 +182,7 @@ const HOLDERS = /^(generic|none|presentation|status|alert|alertdialog|dialog|men
 /** An element as a shout says it: its ref (a page of another run has none here), its role and its words. */
 export function said(snap: Snapshot, n: SNode, ref = true): string {
   const line = lineOf(snap, n, bare).replace(/ ~.*$/, '');
-  const words = (n.name || squash(n.text)).slice(0, NAME_LENGTH);
+  const words = shortened(n.name || squash(n.text));
   const role = /^(generic|none|presentation)$/.test(n.role) ? 'text' : n.role;
   const whole = HOLDERS.test(n.role) ? `${n.ref} ${role}${words ? ` ${JSON.stringify(words)}` : ''}` : line;
   return ref ? whole : whole.slice(n.ref.length + 1);
