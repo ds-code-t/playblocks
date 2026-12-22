@@ -25,6 +25,18 @@ export function useStructures(f: { yaml: Format; xml: Format }): void {
 const isPlain = (v: object) =>
   Array.isArray(v) || [Object.prototype, null].includes(Object.getPrototypeOf(v));
 
+/** With the keys of every map in one order, since their order means nothing; a list keeps its own. */
+const keysInOrder = (v: unknown): unknown =>
+  Array.isArray(v)
+    ? v.map(keysInOrder)
+    : v !== null && typeof v === 'object' && isPlain(v)
+      ? Object.fromEntries(
+          Object.entries(v)
+            .sort(([a], [b]) => (a < b ? -1 : 1))
+            .map(([k, x]) => [k, keysInOrder(x)]),
+        )
+      : v;
+
 const YES = /^(?:true|yes|on)$/i;
 
 /** Read text as a format: keys, values and lists, never a lone word (which every format takes). */
@@ -69,11 +81,11 @@ export const STRUCTURES: ValueTypeDef[] = [
     name: 'structure',
     tags: ['sized'],
     about:
-      'Keys, values and lists, as a data file or a service gives them. JSON, YAML and XML are three ways of writing one; a text is read as JSON unless it is said which.',
+      'Keys, values and lists, as a data file or a service gives them. JSON, YAML and XML are three ways of writing one; a text is read as JSON unless it is said which. The order of the keys does not count when two are compared, the order of a list does.',
     writings: [/\s*[[{][\s\S]*[\]}]\s*/],
     read: read((t) => JSON.parse(t)),
     takes: (v) => (v !== null && typeof v === 'object' && isPlain(v) ? v : undefined),
-    compared: (p) => JSON.stringify(p),
+    compared: (p) => JSON.stringify(keysInOrder(p)),
     reads: { '{"total": 40}': '{"total":40}', '[1, 2]': '[1,2]' },
     refuses: { 'total: 40': 'structure' },
   },

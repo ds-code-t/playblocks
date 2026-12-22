@@ -155,12 +155,48 @@ test('two texts compare as texts; a side with a type decides for both', () => {
   assert.equal(compare('is', '1.0', '1', { adverb: 'numerically' }), true);
   assert.equal(compare('is', '1.0', 1), true, 'a number on one side');
   assert.equal(compare('is', ' a  b ', 'a b'), true, 'spacing tidied');
-  assert.throws(() => compare('is', 'abc', 1), /"abc" cannot be read as number/);
-  assert.throws(() => compare('is', 5, true), /never the same kind of value/);
   assert.equal(as('phone', 'equals', '(602) 555-0143', '602-555-0143'), true);
   assert.equal(as('email', 'equals', 'ada@Example.com', 'ada@example.com'), true);
   assert.equal(as('email', 'equals', 'Ada@example.com', 'ada@example.com'), false);
   assert.equal(compare('is', { total: 40 }, '{"total": 40}'), true);
+});
+
+test('is and equals: what is plainly none of the type is not it, a bare number counts in the main unit', () => {
+  // None of it, so not the same; nothing is guessed, and the reason is there to be told.
+  for (const have of ['hello', '', 'N/A', '5 items', '2026-02-30', true, { total: 5 }, [5], undefined])
+    assert.equal(compare('is', have, 5), false, JSON.stringify(have));
+  assert.equal(compare('is', 5, 'hello'), false, 'on either side');
+  assert.equal(compare('equals', 5, true), false);
+  assert.equal(compare('is', 'soon', { total: 5 }), false);
+  assert.equal(as('date', 'equals', '2026-02-30', '2026-03-02'), false, 'a day no calendar has is no date');
+  assert.equal(as('money', 'equals', 'free', '$0'), false);
+  assert.equal(compare('equals', 'abc', '5', { adverb: 'numerically' }), false);
+  assert.equal(compare('equals', 'hello', 10, { about: true }), false);
+  let why = () => '';
+  compare('is', 'hello', 5, { because: (f) => (why = f) });
+  assert.match(why(), /"hello" cannot be read as number/);
+  // One that could be two of it stops, whatever is asked.
+  for (const [have, want] of [
+    ['1,234', 1234],
+    ['$1,234', 1234],
+    [1234, '1,234'],
+  ])
+    assert.throws(() => compare('is', have, want), /it could be 1234 or 1\.234/);
+  assert.throws(
+    () => as('date', 'equals', '12/10/2026', '2026-12-10'),
+    /it could be 2026-12-10 or 2026-10-12/,
+  );
+  // In the main unit of what the other side is, as greater than reads it.
+  for (const have of ['$5.00', 'EUR 5.00', '5,00 €', '5%', '5', '5.0', '5px'])
+    assert.equal(compare('is', have, 5), true, have);
+  assert.equal(compare('is', 5, '$5.00'), true, 'on either side');
+  assert.equal(compare('is', '$5.01', 5), false);
+  assert.equal(compare('is', '5 seconds', 5), false, 'the main unit of time is the millisecond');
+  assert.equal(compare('is', '5 seconds', 5000), true);
+  // An order word stops on what is none of it: no answer would be true.
+  for (const word of ['greater than', 'at most'])
+    assert.throws(() => compare(word, 'hello', 5), /has none/, word);
+  assert.throws(() => as('date', 'before', 'soon', '2026-12-10'), /"soon" cannot be read as date/);
 });
 
 test('an order word takes the one ordered type both sides are written as', () => {
@@ -175,6 +211,13 @@ test('an order word takes the one ordered type both sides are written as', () =>
     (e: { possibleCause?: string }) => /a date is before or after another/.test(e.possibleCause ?? ''),
   );
   assert.throws(() => compare('before', '$30', '$40'), /has none/);
+  // A number the locale has to read is a number, and says so; two of different kinds are named.
+  assert.throws(() => compare('greater than', '1,234', '9'), /"1,234" cannot be read as number: it could be/);
+  assert.throws(
+    () => compare('after', '2026-12-24', '12:00'),
+    /"2026-12-24" is written as date, and "12:00" as time/,
+  );
+  assert.throws(() => compare('at least', '$5', '5 cm'), /"\$5" is written as money, and "5 cm" as length/);
 });
 
 test('ZIP codes: the Census list, and the state a code belongs to', () => {
@@ -393,11 +436,118 @@ test('the locale reads what is written its way: the date order, the decimal mark
   }
 });
 
-test('a value that cannot be read as its type fails the comparison saying so, never read as 0', () => {
-  assert.throws(() => as('number', 'equals', 'abc', '0'), /"abc" cannot be read as number/);
+test('what a type writes it reads back as it was, in every locale', () => {
+  const locales = {
+    none: {},
+    us: { dateOrder: 'month-first', decimalMark: '.', currencySigns: { $: 'USD' } },
+    eu: { dateOrder: 'day-first', decimalMark: ',' },
+  } as const;
+  const lost: string[] = [];
+  try {
+    for (const [locale, l] of Object.entries(locales)) {
+      useLocale(() => l);
+      for (const name of valueTypeNames()) {
+        const d = valueTypeDef(name)!;
+        const say = (what: string) => lost.push(`${locale} ${name}: ${what}`);
+        for (let k = 0; d.generate && k < 25; k++) {
+          const made = d.generate();
+          if (!readValue(made, name).ok) say(`${made}, made up, does not read`);
+        }
+        const { write, unit } = d.write ? d : { ...d, write: undefined };
+        if (!write) continue;
+        const plains = Object.keys(d.reads ?? {}).flatMap((t) => {
+          const r = readValue(t, name);
+          return r.ok ? [r.plain] : [];
+        });
+        // Amounts of every length after the mark: three digits could be thousands.
+        if (unit && plains.every((p) => typeof p === 'number')) plains.push(1.5, 7.559, 12.345, 1234.125);
+        for (const p of plains) {
+          if (name === 'calendar-span' && !Number.isInteger(p)) continue;
+          const back = readValue(write(p), name);
+          if (!back.ok || write(back.plain) !== write(p)) say(`${write(p)} for ${JSON.stringify(p)}`);
+        }
+      }
+    }
+    useLocale(() => locales.eu);
+    assert.equal(convert('12,345', 'percentage'), '12,345%');
+    assert.equal(convert('€1.234,50', 'code-amount'), 'EUR 1234,50');
+    useLocale(() => ({}));
+    assert.equal(convert('$0.50', 'amount-code'), '0.50 $');
+    assert.equal(compare('is', plainOf('0.50 $', 'money'), plainOf('$0.50', 'money')), true);
+    assert.equal(convert('2', 'millimeter'), '7.5590px', 'three digits after the mark read either way');
+  } finally {
+    useLocale(() => ({}));
+  }
+  assert.deepEqual(lost, []);
+});
+
+test('money is read with its sign behind it, its thousands parted by a point, a space or nothing', () => {
+  const cents = (t: string, name = 'money') => {
+    const r = readValue(t, name);
+    return r.ok ? (r.plain as { n: number; cur: string }) : undefined;
+  };
+  // As Chrome writes 1234.5 euros for German, French and Spanish (its spaces do not break).
+  for (const t of [
+    '1.234,50 €',
+    '1\u202f234,50\u00a0€',
+    '1234,50 €',
+    '1 234,50 €',
+    '€ 1 234,50',
+    '1 234,50 EUR',
+  ])
+    assert.deepEqual(cents(t), { n: 1234.5, cur: 'EUR' }, t);
+  assert.deepEqual(cents('-1.234,50 €', 'euro-sign'), { n: -1234.5, cur: 'EUR' });
+  assert.equal(compare('greater than', '1.234,50 €', '€1.000,00'), true);
+  assert.equal(cents('1 23,50 €'), undefined);
+  // In a text, a sign belongs to the amount it touches, and a space parts two numbers in front of one.
+  assert.deepEqual(valuesIn('Qty 5 $10.00, then 10 € or 12 €', 'money'), ['$10.00', '10 €', '12 €']);
+  assert.deepEqual(valuesIn('paid $5 200 times', 'money'), ['$5']);
+});
+
+test('whole digits a number cannot hold are not read as another one', () => {
+  for (const t of [
+    '90071992547409931',
+    '12345678901234567890',
+    '-12345678901234567890',
+    '$90071992547409931',
+  ])
+    assert.throws(
+      () => plainOf(t, t.startsWith('$') ? 'money' : 'number'),
+      /more digits than a number holds/,
+      t,
+    );
+  assert.throws(() => compare('is', '90071992547409931', 5), /more digits than a number holds/);
+  assert.equal(compare('is', '90071992547409931', '90071992547409930'), false, 'as text they are told apart');
+  assert.equal(plainOf('9007199254740992', 'number'), 9007199254740992);
+  assert.equal(plainOf('1e21', 'number'), 1e21);
+  assert.equal(
+    plainOf('0.123456789012345678', 'number'),
+    Number('0.123456789012345678'),
+    'what is lost there tells no two apart',
+  );
+  assert.equal(isOf('12345678901234567890', 'number'), true, 'it is one');
+});
+
+test('two maps are the same whatever the order of their keys; a list keeps its own', () => {
+  assert.equal(compare('is', { a: 1, b: { c: 2, d: [1, 2] } }, '{"b": {"d": [1, 2], "c": 2}, "a": 1}'), true);
+  assert.equal(compare('is', { a: 1, b: 2 }, { b: 2, a: 1 }), true);
+  assert.equal(compare('is', { a: [1, 2] }, { a: [2, 1] }), false);
+  assert.equal(compare('is', { a: 1 }, { a: 1, b: 2 }), false);
+});
+
+test('months and years are the units of calendar time', async () => {
+  assert.equal(await check('"2026-12-31" date equals "2027-01-31" within 1 month'), true);
+  assert.equal(await check('"2026-12-31" date equals "2027-02-28" within 1 month'), false);
+  assert.equal(await check('"2026-12-31" date equals "2024-12-31" within 2 years'), true);
+  assert.equal(convert('2', 'years'), '2 years');
+  assert.equal(convert('18', 'month'), '18 months');
+});
+
+test('a value that cannot be read as its type stops an order word, never read as 0', () => {
+  assert.throws(() => as('number', 'at least', 'abc', '0'), /"abc" cannot be read as number/);
   // A blank value (N/A, null, empty, a lone dash) is no value at all.
-  assert.throws(() => as('number', 'equals', 'N/A', '0'), /"N\/A" is blank/);
-  assert.throws(() => as('number', 'equals', ' null ', '0'), /is blank/);
+  assert.throws(() => as('number', 'at least', 'N/A', '0'), /"N\/A" is blank/);
+  assert.throws(() => as('number', 'at least', ' null ', '0'), /is blank/);
   assert.throws(
     () => as('number', 'less than', 'abc', '5'),
     (e: { possibleCause?: string }) => /never read as 0/.test(e.possibleCause ?? ''),

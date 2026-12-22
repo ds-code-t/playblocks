@@ -2,7 +2,7 @@
 // in which a bare number is that many of it (`"2" megabyte`).
 import { plainOf } from '../reading.ts';
 import { refused, type ValueTypeDef } from '../valuetypes.ts';
-import { DIGITS, numberOr, numberText } from './number.ts';
+import { amountText, DIGITS, numberOr, numberText } from './number.ts';
 
 /**
  * The units of a duration, in milliseconds: a unit that says how a value is written is a variant of
@@ -17,6 +17,9 @@ export const DURATION_UNITS: Readonly<Record<string, number>> = {
   day: 86_400_000,
   week: 604_800_000,
 };
+
+/** The units of calendar time, in months. */
+const CALENDAR_UNITS: Readonly<Record<string, number>> = { month: 1, year: 12 };
 
 const literal = (w: string) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
@@ -98,6 +101,9 @@ function measured(def: Measure): ValueTypeDef[] {
 /** An amount of time in milliseconds, as `duration` reads it ("2 hours 30 minutes", "90s"); a number is milliseconds. */
 export const durationMs = (v: unknown): number => plainOf(v, 'duration') as number;
 
+/** An amount of data in bytes, as `size` reads it ("2 GB", "500 megabytes"); a number is bytes. */
+export const sizeBytes = (v: unknown): number => plainOf(v, 'size') as number;
+
 /** Milliseconds as words: 9000000 is `2 hours 30 minutes`; what is less than a second is in `ms`. */
 export function durationWords(ms: number): string {
   let left = Math.abs(ms);
@@ -110,6 +116,13 @@ export function durationWords(ms: number): string {
   if (left || !out.length) out.push(`${Math.round(left)} ms`);
   return `${ms < 0 ? '-' : ''}${out.join(' ')}`;
 }
+
+/** Months as words: 24 is `2 years`. */
+const calendarWords = (p: unknown): string => {
+  const n = Number(p);
+  const [by, word] = n && n % 12 === 0 ? [n / 12, 'year'] : [n, 'month'];
+  return `${by} ${word}${Math.abs(by) === 1 ? '' : 's'}`;
+};
 
 export const MEASURES: ValueTypeDef[] = [
   ...measured({
@@ -181,7 +194,7 @@ export const MEASURES: ValueTypeDef[] = [
     unit: 'pixel',
     reads: { '16px': '16px', '2.54 cm': '96px', '1 inch': '96px' },
     refuses: { '2em': 'length' },
-    write: (p) => `${Math.round(Number(p) * 1000) / 1000}px`,
+    write: (p) => `${amountText(String(Math.round(Number(p) * 1000) / 1000))}px`,
     generate: () => `${Math.floor(Math.random() * 400)}px`,
   }),
   ...measured({
@@ -193,7 +206,7 @@ export const MEASURES: ValueTypeDef[] = [
     unit: 'percent',
     reads: { '50%': '50%', '12.5 percent': '12.5%' },
     refuses: { half: 'percentage' },
-    write: (p) => `${Math.round(Number(p) * 1e6) / 1e6}%`,
+    write: (p) => `${amountText(String(Math.round(Number(p) * 1e6) / 1e6))}%`,
     generate: () => `${Math.floor(Math.random() * 101)}%`,
   }),
   {
@@ -202,17 +215,25 @@ export const MEASURES: ValueTypeDef[] = [
       'Calendar time: months and years. How long one is depends on the date it is added to, so it is no duration: one month after January 31 is the end of February.',
     writings: [/(?<![\d.,])(?<sign>[+-]?)(?<amount>\d+)\s*(?<unit>months?|years?)\b/i],
     read: (g, t) => {
-      if (g.bare) return /^\s*[+-]?\d+\s*$/.test(t) ? Number(t) : refused('it is not whole');
-      const n = Number(g.amount) * (/^y/i.test(g.unit!) ? 12 : 1);
-      return g.sign === '-' ? -n : n;
+      if (g.bare && !/^\s*[+-]?\d+\s*$/.test(t)) return refused('it is not whole');
+      const n = Number(g.bare ? t : g.amount);
+      const size = CALENDAR_UNITS[g.bare ?? g.unit!.toLowerCase().replace(/s$/, '')];
+      return (g.sign === '-' ? -n : n) * size;
     },
-    write: (p) => {
-      const n = Number(p);
-      const [by, word] = n && n % 12 === 0 ? [n / 12, 'year'] : [n, 'month'];
-      return `${by} ${word}${Math.abs(by) === 1 ? '' : 's'}`;
-    },
+    write: calendarWords,
+    units: CALENDAR_UNITS,
     unit: 'month',
     reads: { '1 month': '1 month', '2 years': '2 years', '18 months': '18 months' },
     refuses: { '1.5 months': 'calendar-span', '3 days': 'calendar-span' },
   },
+  ...Object.entries(CALENDAR_UNITS).map(
+    ([u, size]): ValueTypeDef => ({
+      name: u,
+      of: 'calendar-span',
+      about: `Calendar time in ${u}s: a bare number is that many.`,
+      unit: u,
+      reads: { '2': calendarWords(2 * size), [`2 ${u}s`]: calendarWords(2 * size) },
+      refuses: { '3 days': 'calendar-span' },
+    }),
+  ),
 ];

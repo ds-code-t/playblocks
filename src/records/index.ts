@@ -36,7 +36,7 @@ export {
 export { RESULTS_DIR } from './model.ts';
 export { diverge, scriptVersion, type DiffStep } from './diverge.ts';
 export { harOf, otelOf, perfettoOf, type HarRow } from './export.ts';
-export { parseSize, pinLaunch, pruneOnce, pruneRecords } from './prune.ts';
+export { pinLaunch, pruneOnce, pruneRecords } from './prune.ts';
 export { cleanUp, localResults, readCleanUp } from './cleanup.ts';
 export { runPointer } from './paths.ts';
 export { classifyError, default as PlayBlocksReporter, newLaunchId, slug } from './reporter.ts';

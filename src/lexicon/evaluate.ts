@@ -12,8 +12,8 @@
 // - as a check the two questions come in order: is the set empty, then how do the members tally.
 import { PbError } from '../registry/index.ts';
 import { between, compare, type CompareOptions, kindsHeld, ORDER_WORDS } from './compare.ts';
-import { convert, handedOff, isOf, valuesIn } from './reading.ts';
-import { isBlankValue, isNotComparable, valueTypeDef } from './valuetypes.ts';
+import { convert, handedOff, isBareNumber, isOf, plainOf, valuesIn } from './reading.ts';
+import { isBlankValue, isNoneOfIt, isNotComparable, partOf, valueTypeDef } from './valuetypes.ts';
 import type { Claim, Filter, Operand, Position, Thing, Value, ValueList } from './tree.ts';
 import { howManyHolds, howManyTaken, quantityIn, quantityOf } from './quantity.ts';
 import { isPlural, meansOne } from './tree.ts';
@@ -90,8 +90,11 @@ interface EvalOptions {
   unseen?: (state: string) => boolean;
 }
 
-/** One member of a set: an element, or a plain value. */
-type Item<N> = { node: N } | { value: unknown };
+/**
+ * One member of a set: an element, or a plain value. `none`: the value is plainly none of the type it
+ * is read as, and this is why; a check of whether it is the same as one of the type answers no.
+ */
+type Item<N> = { node: N } | { value: unknown; none?: PbError };
 
 interface Fixed<N> {
   kind: 'fixed';
@@ -101,6 +104,17 @@ interface Fixed<N> {
 }
 
 // ---------- values ----------
+
+/** A value type is written in lowercase, an element type with a capital (a rule of the grammar). */
+export const isKindOfValue = (type: string): boolean => /^[a-z]/.test(type);
+
+/** The refusal of `is a date` said of a thing: an element is a Cell, and never a date; what it holds may be. */
+export function thingIsNoValue(type: string): PbError {
+  const a = `${/^[aeiou]/.test(type) ? 'an' : 'a'} ${type}`;
+  return new PbError('E_UNSUPPORTED', `"is ${a}" asks what a thing itself is, and no thing is ${a}`, {
+    possibleCause: `this may be because it is what the thing holds that is meant: it equals ${a}, or contains ${a} (that equals ${a}, in a description)`,
+  });
+}
 
 /** The refusal where `what` needs a value and the written one finds nothing, naming it as written. */
 export function foundNothing(v: Value, what: string): PbError {
@@ -129,6 +143,11 @@ function plainValue<N>(v: Value, a: Adapter<N>, against?: string): unknown {
         : v.text;
   if (v.quote === 'template' && a.value === undefined) x = undefined;
   if (x === undefined && against !== undefined) throw foundNothing(v, `"${against}"`);
+  // A bare number held against money is an amount of whichever currency that is in.
+  if (v.held && v.vtype && isBareNumber(x) && partOf(v.vtype, 'unit') && partOf(v.vtype, 'write')) {
+    plainOf(x, v.vtype);
+    return x;
+  }
   for (const t of [...(v.via ?? []), v.vtype]) x = readAs(x, t);
   return against === undefined ? x : handedOff(x);
 }
@@ -140,6 +159,31 @@ function plainValue<N>(v: Value, a: Adapter<N>, against?: string): unknown {
 const readAs = (x: unknown, vtype: string | undefined): unknown =>
   vtype && valueTypeDef(vtype) ? convert(x, vtype) : x;
 
+/** A value read, or, where it is plainly none of the type it is read as, that it is none and why. */
+async function orNone(read: () => unknown): Promise<{ value: unknown; none?: PbError }> {
+  try {
+    return { value: await read() };
+  } catch (e) {
+    if (!isNoneOfIt(e)) throw e;
+    return { value: undefined, none: e as PbError };
+  }
+}
+
+/** None of a set could be compared: the set cannot be told, and what holds it is left out in turn. */
+class NoneCompared extends PbError {
+  constructor(off: PbError[]) {
+    const first = off.find((e) => !isBlankValue(e)) ?? off[0];
+    const why = first instanceof NoneCompared ? first.root : first;
+    super('E_INPUT', `none of the ${off.length} could be compared: ${why.message}`, {
+      ...(why.possibleCause ? { possibleCause: why.possibleCause } : {}),
+    });
+    this.root = why;
+    Object.assign(this, { notComparable: true, ...(off.every(isBlankValue) ? { blank: true } : {}) });
+  }
+  /** What could not be compared, and why. */
+  readonly root: PbError;
+}
+
 const hasKind = (o: Value | ValueList): boolean =>
   o.kind === 'value' ? o.quote === 'kind' : o.items.some((x) => x.kind === 'value' && x.quote === 'kind');
 
@@ -150,7 +194,7 @@ const hasKind = (o: Value | ValueList): boolean =>
 function typedAs(c: Claim, vtype: string): Claim {
   const value = (o: Operand): Operand =>
     o.kind === 'value' && !o.vtype && o.quote !== 'kind' && o.quote !== 'regex'
-      ? { ...o, vtype }
+      ? { ...o, vtype, held: true }
       : o.kind === 'list'
         ? { ...o, items: o.items.map(value) }
         : o;
@@ -225,6 +269,9 @@ export class Evaluator<N> {
     this.opts.warn?.(m);
   }
 
+  /** Why the first member asked whether it is the same as a value is none of that value's type. */
+  #because: (() => string) | undefined;
+
   /** A quantifier's own definition when a project or profile overrides the shipped one. */
   quantifier(
     word: string,
@@ -255,16 +302,20 @@ export class Evaluator<N> {
     return c.kind === 'state' && !!this.opts.unseen?.(c.not ? `not ${c.state}` : c.state);
   }
 
-  /** The members of an operand. */
-  async set(o: Operand | Fixed<N>, scope?: N): Promise<Item<N>[]> {
+  /**
+   * The members of an operand. `asked`: they are what a claim is made of, so one that is plainly none
+   * of the type it is read as is handed on saying so; anywhere else it stops the step.
+   */
+  async set(o: Operand | Fixed<N>, scope?: N, asked = false): Promise<Item<N>[]> {
+    const member = asked ? orNone : async (read: () => unknown) => ({ value: await read() });
     switch (o.kind) {
       case 'fixed':
         return o.nodes.map((node) => ({ node }));
       case 'value':
-        return [{ value: plainValue(o, this.a) }];
+        return [await member(() => plainValue(o, this.a))];
       case 'list': {
         const out: Item<N>[] = [];
-        for (const x of o.items) out.push(...(await this.set(x, scope)));
+        for (const x of o.items) out.push(...(await this.set(x, scope, asked)));
         return out;
       }
       case 'words':
@@ -301,15 +352,13 @@ export class Evaluator<N> {
           }
           return out;
         }
-        return Promise.all(inside.map(async (it) => ({ value: await this.read(it, o.vtype) })));
+        return Promise.all(inside.map((it) => member(() => this.read(it, o.vtype))));
       }
       case 'thing': {
         const nodes = await this.nodes(o, scope);
         if (o.vtype === 'count') return [{ value: nodes.length }];
         if (o.vtype)
-          return Promise.all(
-            nodes.map(async (node) => ({ value: await this.read({ node }, o.vtype, o.type) })),
-          );
+          return Promise.all(nodes.map((node) => member(() => this.read({ node }, o.vtype, o.type))));
         return nodes.map((node) => ({ node }));
       }
     }
@@ -418,7 +467,7 @@ export class Evaluator<N> {
         (await this.standing(set, f, th.type)) ??
         (await this.keep(set, async (n) =>
           typed && f.kind === 'couple' && (f.object.kind === 'value' || f.object.kind === 'list')
-            ? this.claim({ value: await this.read({ node: n }, typed, th.type) }, f, scope, th.type)
+            ? this.claim(await orNone(() => this.read({ node: n }, typed, th.type)), f, scope, th.type)
             : this.filter(n, f, scope, th.type),
         ));
     }
@@ -469,7 +518,9 @@ export class Evaluator<N> {
   /**
    * The members a test keeps. A member whose comparison cannot be made is left out: a blank one
    * (N/A, null, empty) quietly, any other with a warning in the run log. When no member at all
-   * could be compared, the step fails saying so: a search never finds nothing by misreading.
+   * could be compared, the set itself cannot be told: the step fails saying so, since a search never
+   * finds nothing by misreading, and where the set is what one member of another holds (the Cells of
+   * a Row), that member is the one left out.
    */
   async keep(set: N[], test: (n: N) => Promise<boolean>): Promise<N[]> {
     const out: N[] = [];
@@ -479,27 +530,24 @@ export class Evaluator<N> {
       if (r === true) out.push(n);
       else if (r !== false) {
         off.push(r);
-        if (!isBlankValue(r)) this.warn(`left out: ${r.message}`);
+        // What a set inside it was left out for has been said.
+        if (!isBlankValue(r) && !(r instanceof NoneCompared)) this.warn(`left out: ${r.message}`);
       }
     }
-    if (set.length && off.length === set.length) {
-      const why = off.find((e) => !isBlankValue(e)) ?? off[0];
-      throw new PbError('E_INPUT', `none of the ${set.length} could be compared: ${why.message}`, {
-        ...(why.possibleCause ? { possibleCause: why.possibleCause } : {}),
-      });
-    }
+    if (set.length && off.length === set.length) throw new NoneCompared(off);
     return out;
   }
 
   /**
-   * Is the owner itself of a type? An element is of an element
-   * type (nothing is searched for); a value is of a value type.
+   * Is the owner itself of a type? An element is of an element type (nothing is searched for); a
+   * value, a data element's too, is of a value type.
    */
   async ofType(it: Item<N>, type: string): Promise<boolean> {
-    // An element is not a number: what it holds is asked with a comparison word (the Cell contains
-    // a number, the Cell equals a number) or of its value (the Cell content is a number).
-    // A value type is written in lowercase, an element type with a capital (a rule of the grammar).
-    if (/^[a-z]/.test(type)) return 'value' in it && isOf(it.value, type);
+    if (isKindOfValue(type)) {
+      if ('value' in it) return !it.none && isOf(it.value, type);
+      if (it.node instanceof DataNode) return isOf(it.node.value, type);
+      throw thingIsNoValue(type);
+    }
     return 'node' in it && !!(await this.a.isType?.(it.node, type));
   }
 
@@ -642,6 +690,9 @@ export class Evaluator<N> {
         : {}),
       ...(first?.margin !== undefined ? { margin: first.margin } : {}),
       ...(first?.about ? { about: true } : {}),
+      because: (why) => {
+        this.#because ??= why;
+      },
     };
   }
 
@@ -740,6 +791,13 @@ export class Evaluator<N> {
         ? given
         : { ...given, value: handedOff(given.value) };
     let r: boolean;
+    // None of the type it is read as: it is not the same as any value of it, and nothing else can be asked.
+    const none = 'none' in it ? it.none : undefined;
+    if (none && !['all', 'any', 'type', 'exists'].includes(c.kind)) {
+      if (c.kind !== 'couple' || !(c.is || c.word === 'equals')) throw none;
+      this.#because ??= () => none.message;
+      return !!c.not;
+    }
     switch (c.kind) {
       case 'all':
       case 'any':
@@ -832,7 +890,8 @@ export class Evaluator<N> {
       ((claim.kind === 'state' && !ofValues(claim.state)) || claim.kind === 'same');
     const found: Item<N>[] = ofElements
       ? (await this.nodes(inner as Thing, scope)).map((node) => ({ node }))
-      : await this.set(inner, scope);
+      : await this.set(inner, scope, true);
+    this.#because = undefined;
     const absent = meansOne(subject) && this.ofAbsence(claim);
     // `a` in a check is any one that is as the check says.
     const members =
@@ -866,7 +925,8 @@ export class Evaluator<N> {
     else if (absent) pass = passed === n;
     else if (isPlural(subject)) pass = n > 0 && passed === n;
     else pass = passed > 0;
-    return { pass, members: n, passed, held, ...(empty ? { empty } : {}) };
+    const because = pass ? undefined : (this.#because as (() => string) | undefined)?.();
+    return { pass, members: n, passed, held, ...(empty ? { empty } : {}), ...(because ? { because } : {}) };
   }
 
   /**
@@ -926,6 +986,8 @@ interface CheckResult<N> {
   held: Item<N>[];
   /** An `every` on an empty set, and how the setting took it. */
   empty?: 'fail' | 'warn' | 'silent';
+  /** It does not hold, and a member is none of the type it was compared as: why. */
+  because?: string;
 }
 
 /**

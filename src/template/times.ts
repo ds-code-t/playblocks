@@ -1,14 +1,20 @@
 // Dates and times as $ functions (pickleball's date language as the idea): plain-language
 // arithmetic, formats with time zones, durations, business days, and comparing within a margin.
-// A date and an amount of time are read by the value types of those names, so an expression and a
-// step read them alike; a time may also be epoch milliseconds or "now", "today", "tomorrow",
-// "yesterday". They come out as ISO text (UTC) unless formatted.
+// A date, an amount of time and a number of days are read by the value types of those names, so an
+// expression and a step read them alike; a time may also be epoch milliseconds or "now", "today",
+// "tomorrow", "yesterday". They come out as ISO text (UTC) unless formatted.
 import { convert, dateOf, durationMs, durationWords, partOf, plainOf, valuesIn } from '../lexicon/index.ts';
+import { PbError } from '../registry/index.ts';
+
+/** A day a calendar has: JavaScript's end some 270,000 years from now. */
+function onCalendar(d: Date): Date {
+  if (Number.isNaN(d.getTime())) throw new PbError('E_TEMPLATE', 'no calendar goes that far');
+  return d;
+}
 
 /** A time: ISO text or a date as the value type `date` reads it, epoch milliseconds, or a word. */
 function timeOf(v: unknown): Date {
-  if (v === undefined || v === null || v === '') return new Date();
-  if (typeof v === 'number') return new Date(v);
+  if (typeof v === 'number') return onCalendar(new Date(v));
   const day = { yesterday: -1, today: 0, tomorrow: 1 }[String(v).trim().toLowerCase()];
   if (day !== undefined) {
     const d = new Date();
@@ -22,20 +28,36 @@ function timeOf(v: unknown): Date {
 
 /**
  * A time plus an amount of time, or of calendar time, or both ("1 month 2 days"): months and years
- * move the calendar ("1 month" from Jan 31 is the end of February), as the value type `date` adds them.
+ * move the calendar first ("1 month" from Jan 31 is the end of February), as the value type `date`
+ * adds them. A sign counts for all that follows it, up to the next one ("-1 month 2 days" goes back by both).
  */
 function addTime(t: unknown, what: unknown): string {
-  const text = String(what);
-  const spans = valuesIn(text, 'calendar-span');
   const adds = partOf('date', 'adds')!;
   let plain = plainOf(timeOf(t), 'date');
-  for (const s of spans) plain = adds['calendar-span'](plain, plainOf(s, 'calendar-span'), 1);
-  const rest = spans
-    .reduce((x, s) => x.replace(s, ''), text)
-    .replace(/^(?:\s|,|\band\b)+|(?:\s|,|\band\b)+$/g, '');
-  if (rest || !spans.length)
-    plain = adds.duration(plain, durationMs(typeof what === 'number' ? what : rest), 1);
-  return dateOf(plain).toISOString();
+  if (typeof what === 'number') plain = adds.duration(plain, durationMs(what), 1);
+  else {
+    const spans: number[] = [];
+    let ms = 0;
+    for (const { sign, text } of signed(String(what))) {
+      const months = valuesIn(text, 'calendar-span');
+      for (const m of months) spans.push(sign * (plainOf(m, 'calendar-span') as number));
+      const rest = months
+        .reduce((x, m) => x.replace(m, ''), text)
+        .replace(/^(?:\s|,|\band\b)+|(?:\s|,|\band\b)+$/g, '');
+      if (rest || !months.length) ms += sign * durationMs(rest);
+    }
+    for (const m of spans) plain = adds['calendar-span'](plain, m, 1);
+    plain = adds.duration(plain, ms, 1);
+  }
+  return onCalendar(dateOf(plain)).toISOString();
+}
+
+/** The pieces of an amount, each with the sign in front of it. */
+function signed(text: string): { sign: 1 | -1; text: string }[] {
+  return text
+    .trim()
+    .split(/(?=(?<!\d)[+-]\s*\d)/)
+    .map((x) => ({ sign: x.startsWith('-') ? -1 : 1, text: x.replace(/^[+-]\s*/, '') }));
 }
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -109,23 +131,45 @@ function formatTime(t: unknown, pattern = 'iso', zone = 'UTC'): string | number 
 const isWeekend = (d: Date) => d.getUTCDay() === 0 || d.getUTCDay() === 6;
 const ymd = (d: Date) => d.toISOString().slice(0, 10);
 
-/** True on a weekday that is not one of the holidays (a list of yyyy-mm-dd dates). */
-function isBusinessDay(t: unknown, holidays: unknown = []): boolean {
-  const d = timeOf(t);
-  const off = new Set(
-    (Array.isArray(holidays) ? holidays : [holidays]).filter(Boolean).map((h) => ymd(timeOf(h))),
+/** The weekdays off work, as yyyy-mm-dd: the holidays (a list of dates, or one) that fall on no weekend. */
+const daysOff = (holidays: unknown): Set<string> =>
+  new Set(
+    (Array.isArray(holidays) ? holidays : [holidays])
+      .map((h) => timeOf(h))
+      .filter((d) => !isWeekend(d))
+      .map(ymd),
   );
-  return !isWeekend(d) && !off.has(ymd(d));
+const worked = (d: Date, off: Set<string>): boolean => !isWeekend(d) && !off.has(ymd(d));
+
+/** True on a weekday that is not one of the holidays (a list of dates). */
+function isBusinessDay(t: unknown, holidays: unknown = []): boolean {
+  return worked(timeOf(t), daysOff(holidays));
 }
 
 /** n business days later (or earlier, for a negative n), skipping weekends and holidays. */
 function addBusinessDays(t: unknown, n: unknown, holidays: unknown = []): string {
   const d = new Date(timeOf(t));
-  let left = Math.trunc(Number(n));
-  const step = left < 0 ? -1 : 1;
-  while (left !== 0) {
-    d.setUTCDate(d.getUTCDate() + step);
-    if (isBusinessDay(d, holidays)) left -= step;
+  const days = plainOf(n, 'integer') as number;
+  const off = daysOff(holidays);
+  const step = days < 0 ? -1 : 1;
+  const on = (by: number) => {
+    d.setUTCDate(d.getUTCDate() + by * step);
+    return ymd(onCalendar(d));
+  };
+  let left = Math.abs(days);
+  while (left > 0) {
+    // Whole weeks at once, five days of work in each, less the days off among them; the last days one
+    // at a time, so that it ends on one that is worked.
+    const weeks = Math.floor((left - 1) / 5);
+    if (weeks) {
+      const ends = [ymd(d), on(weeks * 7)];
+      const [from, to] = step > 0 ? ends : ends.toReversed();
+      const within = (h: string) => (step > 0 ? h > from && h <= to : h >= from && h < to);
+      left -= weeks * 5 - [...off].filter(within).length;
+    } else {
+      on(1);
+      if (worked(d, off)) left--;
+    }
   }
   return d.toISOString();
 }
@@ -133,7 +177,8 @@ function addBusinessDays(t: unknown, n: unknown, holidays: unknown = []): string
 /** The next business day on or after a time. */
 function businessDayOnOrAfter(t: unknown, holidays: unknown = []): string {
   const d = new Date(timeOf(t));
-  while (!isBusinessDay(d, holidays)) d.setUTCDate(d.getUTCDate() + 1);
+  const off = daysOff(holidays);
+  while (!worked(d, off)) d.setUTCDate(d.getUTCDate() + 1);
   return d.toISOString();
 }
 
@@ -147,17 +192,17 @@ function withinTime(a: unknown, b: unknown, margin: unknown): boolean {
   return Math.abs(timeBetween(a, b)) <= durationMs(margin);
 }
 
-export const TIME_FUNCTIONS: Record<string, [(...a: unknown[]) => unknown, string]> = {
+const FUNCTIONS: Record<string, [(...a: unknown[]) => unknown, string]> = {
   time: [
     (t) => timeOf(t).toISOString(),
     '$time(x): a time as ISO text; x is ISO text, epoch ms, now, today, tomorrow or yesterday.',
   ],
   addTime: [
     addTime,
-    '$addTime(t, "2 days 3 hours"): a time plus a duration; months and years move the calendar; negative goes back.',
+    '$addTime(t, "2 days 3 hours"): a time plus a duration; months and years move the calendar; a sign counts for all that follows it ("-1 month 2 days" goes back by both).',
   ],
   formatTime: [
-    (t, p, z) => formatTime(t, p as string, z as string),
+    (t, ...how) => formatTime(t, ...(how as [string?, string?])),
     '$formatTime(t, "yyyy-MM-dd HH:mm", "America/Phoenix"): a time formatted (yyyy MM dd HH mm ss SSS EEE MMM h a XXX, \'text\'), in a zone; "iso" or "epoch".',
   ],
   duration: [(t) => convert(t, 'duration'), '$duration("2 hours 30 minutes"): a duration in milliseconds.'],
@@ -180,3 +225,29 @@ export const TIME_FUNCTIONS: Record<string, [(...a: unknown[]) => unknown, strin
     '$businessDayOnOrAfter(t, holidays): that day, or the next business day.',
   ],
 };
+
+/**
+ * The time functions, each asked only with what it is given: a name that finds nothing is refused,
+ * never read as today, as no holidays or as the format there is by default.
+ */
+export const TIME_FUNCTIONS: typeof FUNCTIONS = Object.fromEntries(
+  Object.entries(FUNCTIONS).map(([name, [fn, help]]) => [
+    name,
+    [
+      (...given: unknown[]) => {
+        for (let i = 0; i < Math.max(given.length, fn.length); i++)
+          if (given[i] === undefined || given[i] === null)
+            throw new PbError(
+              'E_TEMPLATE',
+              `$${name} was given nothing in its ${['first', 'second', 'third', 'fourth'][i]} place`,
+              {
+                possibleCause:
+                  'this may be because nothing saved that name before this step, or it is written another way; the time it is now is "now", and the day it is "today"',
+              },
+            );
+        return fn(...given);
+      },
+      help,
+    ],
+  ]),
+);

@@ -12,7 +12,7 @@ import {
   type ValueTypeDef,
   valueTypeNames,
 } from '../valuetypes.ts';
-import { DIGITS, numberOr } from './number.ts';
+import { amountText, DIGITS, numberOr } from './number.ts';
 
 interface Money {
   n: number;
@@ -27,7 +27,11 @@ const SIGNS: [name: string, sign: string, currency: string][] = [
   ['yen-sign', '¥', '¥'],
 ];
 const CODE = '(?<code>USD|EUR|GBP|JPY|CAD|AUD|CHF|CNY|INR|MXN)';
-const AMOUNT = `(?<amount>${DIGITS})`;
+// A space may part the thousands, as in French (`1 234,50 €`), where the money says where its amount
+// ends: before the sign, code or word; or after it, by its decimals or as the last thing there is.
+const SPACED = String.raw`\d{1,3}(?:[ \u00a0\u2009\u202f]\d{3})+(?!\d)`;
+const BEFORE = `(?<amount>${SPACED}(?:[.,]\\d+)?|${DIGITS})`;
+const AFTER = `(?<amount>${SPACED}(?:[.,]\\d+|\\s*$)|${DIGITS})`;
 
 /**
  * The currency a sign stands for now: the sign's variant, or a variant of it in force (a project's
@@ -46,7 +50,7 @@ function currencyOf(sign: string): string {
 
 const read = (g: Record<string, string | undefined>, text: string) => {
   const minus = g.minus === '-' || g.lead === '-' || (!!g.bare && /^\s*-/.test(text));
-  const n = numberOr(g.bare ? text.replace(/^\s*[+-]/, '') : g.amount);
+  const n = numberOr(g.bare ? text.replace(/^\s*[+-]/, '') : g.amount?.replace(/\s/g, ''));
   if (typeof n !== 'number') return n;
   const unit = g.bare ?? g.unit;
   const amount = (minus ? -n : n) * (unit && /^c/i.test(unit) ? 0.01 : 1);
@@ -61,24 +65,27 @@ const read = (g: Record<string, string | undefined>, text: string) => {
   return cur ? { n: amount, cur } : { n: amount };
 };
 
-const amountOf = (x: Money) => Math.abs(x.n).toFixed(2);
+const amountOf = (x: Money) => amountText(Math.abs(x.n).toFixed(2));
 const minusOf = (x: Money) => (x.n < 0 ? '-' : '');
 /** The sign a currency is written with, when a sign stands for it. */
 const signOf = (cur: string): string | undefined => SIGNS.find(([, sign]) => currencyOf(sign) === cur)?.[1];
 
-const signed = (sign: string) =>
-  new RegExp(`(?<![\\d.,])(?<minus>[+-]?)\\s?(?<sign>${sign})\\s?(?<lead>[+-]?)${AMOUNT}`);
-const AMOUNT_CODE = new RegExp(`(?<![\\d.,])(?<minus>[+-]?)${AMOUNT}\\s?${CODE}\\b`, 'i');
-const CODE_AMOUNT = new RegExp(`\\b${CODE}\\s?(?<minus>[+-]?)${AMOUNT}`, 'i');
-const IN_UNITS = new RegExp(`(?<![\\d.,])(?<minus>[+-]?)${AMOUNT}\\s*(?<unit>dollars?|cents?)\\b`, 'i');
+/** With its sign, in front (`$12.50`) or behind (`12,50 €`); one between two amounts belongs to the one it touches. */
+const signed = (sign: string) => [
+  new RegExp(`(?<![\\d.,])(?<minus>[+-]?)\\s?(?<sign>${sign})\\s?(?<lead>[+-]?)${AFTER}`),
+  new RegExp(`(?<![\\d.,])(?<minus>[+-]?)${BEFORE}\\s?(?<sign>${sign})(?![+-]?\\d)`),
+];
+const AMOUNT_CODE = new RegExp(`(?<![\\d.,])(?<minus>[+-]?)${BEFORE}\\s?${CODE}\\b`, 'i');
+const CODE_AMOUNT = new RegExp(`\\b${CODE}\\s?(?<minus>[+-]?)${AFTER}`, 'i');
+const IN_UNITS = new RegExp(`(?<![\\d.,])(?<minus>[+-]?)${BEFORE}\\s*(?<unit>dollars?|cents?)\\b`, 'i');
 
 export const MONEYS: ValueTypeDef[] = [
   {
     name: 'money',
     tags: ['orderable'],
     about:
-      'An amount of money with its currency sign or code ($12.50, 12.50 EUR); a bare number is in the main unit. Two currencies are never compared.',
-    writings: [signed('[$€£¥]'), AMOUNT_CODE, CODE_AMOUNT, IN_UNITS],
+      'An amount of money with its currency sign or code, in front or behind ($12.50, 12,50 €, 12.50 EUR); a bare number is in the main unit. Two currencies are never compared.',
+    writings: [...signed('[$€£¥]'), AMOUNT_CODE, CODE_AMOUNT, IN_UNITS],
     read,
     members: {
       amount: { kind: 'number', about: 'how much, in the main unit', from: (p) => (p as Money).n },
@@ -112,9 +119,16 @@ export const MONEYS: ValueTypeDef[] = [
     near: { fraction: 0.05 },
     units: { dollar: 1, cent: 0.01 },
     unit: 'dollar',
-    reads: { '$12.50': '$12.50', '-$3': '-$3.00', '40 EUR': '€40.00', '50 cents': '$0.50' },
+    reads: {
+      '$12.50': '$12.50',
+      '-$3': '-$3.00',
+      '40 EUR': '€40.00',
+      '1.234,50 €': '€1234.50',
+      '1 234,50 €': '€1234.50',
+      '50 cents': '$0.50',
+    },
     refuses: { free: 'money', '12 items': 'money' },
-    generate: () => `$${(Math.random() * 500).toFixed(2)}`,
+    generate: () => `$${amountText((Math.random() * 500).toFixed(2))}`,
   },
   // Each spelling of money is a variant: read by money, written its own way.
   ...SIGNS.map(
@@ -125,7 +139,7 @@ export const MONEYS: ValueTypeDef[] = [
         cur === sign
           ? `Money written with ${sign}, which stands for itself unless the locale says which currency it is (the us locale: $ is USD), or a project or profile does (its own ${name} with a currency).`
           : `Money written with ${sign}, which stands for ${cur} unless a project or profile says otherwise (its own ${name} with another currency).`,
-      writings: [signed(`\\${sign}`)],
+      writings: signed(`\\${sign}`),
       read,
       ...(cur === sign ? {} : { currency: cur }),
       // Another currency keeps its own writing: no rate is guessed.
@@ -134,7 +148,7 @@ export const MONEYS: ValueTypeDef[] = [
         if (x.cur && x.cur !== currencyOf(sign)) return `${minusOf(x)}${amountOf(x)} ${x.cur}`;
         return `${minusOf(x)}${sign}${amountOf(x)}`;
       },
-      reads: { [`${sign}12.5`]: `${sign}12.50`, '40 CHF': '40.00 CHF' },
+      reads: { [`${sign}12.5`]: `${sign}12.50`, [`12.5 ${sign}`]: `${sign}12.50`, '40 CHF': '40.00 CHF' },
       refuses: { free: 'money' },
     }),
   ),

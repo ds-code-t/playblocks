@@ -11,7 +11,6 @@ import {
   ledgerQuery,
   ledgerWrite,
   recordIfFails,
-  spanMs,
 } from './ledger.ts';
 import { interruptedLaunches, recoverInterrupted } from './runrecover.ts';
 
@@ -36,7 +35,15 @@ test('the ledger: text entries with who, where and when; keys shared; asked by k
   closeLedgerFile(root, 'L1');
   assert.ok(existsSync(join(root, LEDGER_DIR, 'runs', 'L1.jsonl')));
   assert.equal(ledgerQuery({}, root).length, 1);
-  assert.equal(spanMs('30m'), 1.8e6);
+  // How long ago, or when, is read as a step reads an amount of time and a date.
+  for (const since of ['90 minutes', '1h30m', '2 days', '1w'])
+    assert.equal(ledgerQuery({ since }, root).length, 1, since);
+  assert.equal(ledgerQuery({ since: '30 minutes' }, root, Date.now() + 1.9e6).length, 0);
+  assert.equal(ledgerQuery({ since: '2020-01-01' }, root).length, 1);
+  assert.equal(ledgerQuery({ since: '2999-01-01T10:00Z' }, root).length, 0);
+  assert.throws(() => ledgerQuery({ since: '12/10/2026' }, root), /it could be 2026-12-10 or 2026-10-12/);
+  assert.throws(() => ledgerQuery({ since: '2026-02-30' }, root), /no calendar has month 2, day 30/);
+  assert.throws(() => ledgerQuery({ since: 'lately' }, root), /since: "lately" cannot be read as date/);
   // Recorded once where it fails, not again at each level it passes through.
   await assert.rejects(
     recordIfFails(

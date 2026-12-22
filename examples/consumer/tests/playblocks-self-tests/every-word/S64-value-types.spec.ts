@@ -202,6 +202,17 @@ test('a date written other ways, a span of the calendar and an amount in weeks',
   await expect(pb('ensure "15 days" duration equals 2 weeks')).rejects.toThrow();
 });
 
+test('a date within months and years of another', async () => {
+  await pb('ensure the 1st "Born" Cell date equals "2027-01-10" within 1 month');
+  await expect(pb('ensure the 1st "Born" Cell date equals "2027-01-11" within 1 month', { timeout: 500 })).rejects.toThrow(
+    /0 of 1/,
+  );
+  await pb('ensure the 1st "Born" Cell date equals "2024-12-10" within 2 years');
+  await expect(pb('ensure the 1st "Born" Cell date equals "2024-12-09" within 2 years', { timeout: 500 })).rejects.toThrow(
+    /0 of 1/,
+  );
+});
+
 test('keys and values: read from JSON, YAML or XML text', async () => {
   data.set('json', '{"id": 7, "lines": ["a", "b"]}');
   data.set('yaml', 'id: 7\nlines: [a, b]');

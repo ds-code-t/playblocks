@@ -57,7 +57,7 @@ Every word of the shipped grammar, one page for each kind (`agents guide grammar
 - **End options** (`grammar/endoption`, 2 words): Says how a step that ends the test or a flow ends it. `pass the test anyway`
 - **Tracking options** (`grammar/trackoption`, 4 words): Says what happened to a tracked value. `track "{{orderId}}" under "order" that was created`
 - **Units** (`grammar/unit`, 6 words): The unit of an amount of time. `wait for 2 seconds`
-- **Measures** (`grammar/measure`, 16 words): The unit of an amount that is not time: a size, a length, a share or money. `ensure the "Upload" Text size is less than 2 megabytes`
+- **Measures** (`grammar/measure`, 18 words): The unit of an amount that is no duration: a size, a length, a share, money, or months and years. `ensure the "Upload" Text size is less than 2 megabytes`
 - **Actions** (`grammar/verb`, 75 words): The step does something. `click the "Save" Button`
 - **States** (`grammar/state`, 41 words): A state: something that is or is not true of a thing or a value now. `ensure the "Pay" Button is enabled`
 - **Value types** (`grammar/valuetype`, 67 words): A value type: a kind of value, written as a literal, read and compared. `ensure the "Name" Textbox value is "Ada"`

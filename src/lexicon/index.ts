@@ -37,9 +37,11 @@ export {
   Evaluator,
   everyNth,
   foundNothing,
+  isKindOfValue,
   listHolds,
   pickPosition,
   severalFit,
+  thingIsNoValue,
 } from './evaluate.ts';
 export { compare, comparesValues, kindsHeld, ORDER_WORDS } from './compare.ts';
 export { countWordOf } from './quantity.ts';
@@ -52,11 +54,12 @@ export {
   readValue,
   useHandingOn,
   valuesIn,
+  whyNot,
   wrongExamples,
   writtenAs,
 } from './reading.ts';
 export { dateOf } from './types/dates.ts';
-export { DURATION_UNITS, durationMs, durationWords } from './types/measures.ts';
+export { DURATION_UNITS, durationMs, durationWords, sizeBytes } from './types/measures.ts';
 export { useStructures } from './types/structure.ts';
 export { zipExists, zipState } from './types/address.ts';
 export { adverbDef, namePattern, TEXT_WORDS, textMatches } from './text.ts';
@@ -68,6 +71,7 @@ export {
   DataNode,
   dataText,
   defineDataSplit,
+  isDataType,
   withData,
 } from './data.ts';
 export {

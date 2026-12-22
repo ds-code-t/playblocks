@@ -16,6 +16,7 @@
 //   target's `ledger/` and brings the target's files back into `shared/`, so every machine reads
 //   all of them. Live sharing within a run is the cross-test map.
 import { onFlowFail } from '../data/index.ts';
+import { dateOf, durationMs, plainOf, whyNot, writtenAs } from '../lexicon/index.ts';
 import { cleanUp, localResults, recordEvent } from '../records/index.ts';
 import {
   appendFileSync,
@@ -54,7 +55,7 @@ export interface LedgerEntry {
 
 interface LedgerQuery {
   key?: string;
-  /** Only entries since this long ago ("1h", "30m", "2d") or this ISO time. */
+  /** Only entries since so long ago ("1h", "30m", "2 days") or since a date or time ("2026-12-10"). */
   since?: string;
   /** Text inside the entry (any case). */
   text?: string;
@@ -75,11 +76,16 @@ function user(): string {
   }
 }
 
-/** "1h", "30m", "2d", "45s" in ms; undefined for anything else. */
-export function spanMs(s: string): number | undefined {
-  const m = /^(\d+(?:\.\d+)?)\s*(s|m|h|d)$/.exec(s.trim());
-  if (!m) return undefined;
-  return Number(m[1]) * { s: 1e3, m: 6e4, h: 3.6e6, d: 8.64e7 }[m[2] as 's']!;
+/** When `since` was: so long before now (`30m`, `2 days`), or the time it is. */
+function sinceOf(text: string, now: number): number {
+  if (writtenAs(text).includes('duration')) return now - Math.abs(durationMs(text));
+  const why = whyNot(text, 'date');
+  if (why)
+    throw new PbError('E_INPUT', `since: ${why.message}`, {
+      possibleCause:
+        'it may be written another way: how long ago it was (30m, 2 days), or a date that reads one way only (year, month, day)',
+    });
+  return dateOf(plainOf(text, 'date')).getTime();
 }
 
 /** The keys every run has used: the shared list. */
@@ -192,15 +198,7 @@ function ledgerCleanUp(root: string): void {
 /** Ask the ledger. Newest first. */
 export function ledgerQuery(q: LedgerQuery = {}, root = process.cwd(), now = Date.now()): LedgerEntry[] {
   ledgerCleanUp(root);
-  let since: number | undefined;
-  if (q.since) {
-    const span = spanMs(q.since);
-    since = span !== undefined ? now - span : Date.parse(q.since);
-    if (Number.isNaN(since))
-      throw new PbError('E_INPUT', `"${q.since}" is not a time or a span`, {
-        possibleCause: 'the time may be written in another form (a span: 30m, 1h, 2d, or an ISO time)',
-      });
-  }
+  const since = q.since ? sinceOf(q.since, now) : undefined;
   // What is asked for is masked as what was written is, so an entry that held a secret is found.
   const key = q.key && maskText(q.key.trim());
   const t = q.text && maskText(q.text).toLowerCase();

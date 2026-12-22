@@ -280,7 +280,7 @@ const keysWrite = defineOp({
           /^[\w .@/+-]+$/.test(want) &&
           !/^\s|\s$/.test(want) &&
           !/^(true|false|null|~|yes|no|on|off)$/i.test(want) &&
-          Number.isNaN(Number(want));
+          typeof Y.parse(want) === 'string';
         return plainOk ? want : JSON.stringify(want);
       };
       const sync = (at: (string | number)[], want: unknown) => {

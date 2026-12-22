@@ -15,7 +15,7 @@
 // a variant with `when` (or `unless`) is a conditional: use it only when that query holds on the
 // page.
 import { type SEVERITIES, type WAIT_FOR, type WHERE, WORD_SLOTS } from './typeparts.ts';
-import { definitionOf, formByRule, pluralOf, profilesInForce } from '../lexicon/index.ts';
+import { definitionOf, formByRule, plainOf, pluralOf, profilesInForce, readValue } from '../lexicon/index.ts';
 import { readFileSync } from 'node:fs';
 import { PbError } from '../registry/index.ts';
 import { CATALOG } from './catalog.ts';
@@ -524,7 +524,8 @@ function checkSlots(
       });
     if (r === 'in' && v !== 'opens')
       throw new PbError('E_INPUT', `category "${name}": in is "opens" (what it opens is in it too)`);
-    if (r === 'near' && !/^\d+(?:\.\d+)?$/.test(String(v).trim()))
+    const near = r === 'near' ? readValue(v, 'number') : undefined;
+    if (near && !(near.ok && (near.plain as number) >= 0))
       throw new PbError('E_INPUT', `category "${name}": near is a distance in pixels (300)`);
   }
   if (
@@ -967,7 +968,7 @@ const NEAR_PIXELS = 300;
 /** How close `near` counts for the thing placed (the word's owner): its type's relations part, else 300. */
 export function nearPixels(type?: string): number {
   const v = type ? slotOf(type, 'relations', 'near')?.value : undefined;
-  return v ? Number(v) : NEAR_PIXELS;
+  return v ? (plainOf(v, 'number') as number) : NEAR_PIXELS;
 }
 
 /** The variants of a type in force (narrowing ones), each with its find rule: for telling which matched. */

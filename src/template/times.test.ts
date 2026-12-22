@@ -43,3 +43,67 @@ test('dates and times: arithmetic, formats with zones, durations, business days,
   assert.equal(r('{{$addTime("2026-01-31", "1 year and 2 days")}}'), '2027-02-02T00:00:00.000Z');
   assert.throws(() => r('{{$duration("3 fortnights")}}'), /"3 fortnights" cannot be read as duration/);
 });
+
+test('a name that finds nothing is refused in every place, never read as today or left out', () => {
+  for (const [t, place] of [
+    ['$formatTime(gone, "yyyy-MM-dd")', 'first'],
+    ['$formatTime("2026-07-04", gone)', 'second'],
+    ['$formatTime("2026-07-04", "iso", gone)', 'third'],
+    ['$addTime(gone, "1 day")', 'first'],
+    ['$addTime("2026-07-04", gone)', 'second'],
+    ['$timeBetween("2026-07-04", gone)', 'second'],
+    ['$isBusinessDay(gone)', 'first'],
+    ['$addBusinessDays("2026-12-21", gone)', 'second'],
+    ['$addBusinessDays("2026-12-21", 3, gone)', 'third'],
+    ['$businessDayOnOrAfter("2026-12-21", gone)', 'second'],
+    ['$withinTime("2026-07-04", "2026-07-04")', 'third'],
+    ['$duration(gone)', 'first'],
+    ['$time()', 'first'],
+  ])
+    assert.throws(
+      () => r(`{{${t}}}`),
+      (e: { message?: string }) => !!e.message?.includes(`was given nothing in its ${place} place`),
+      t,
+    );
+  for (const t of [
+    '$formatTime("", "yyyy")',
+    '$time(" ")',
+    '$isBusinessDay("2026-12-21", ["2026-12-25", ""])',
+  ])
+    assert.throws(() => r(`{{${t}}}`), /is blank: there is no value to read as date/, t);
+  assert.match(String(r('{{$formatTime("today", "yyyy-MM-dd")}}')), /^\d{4}-\d\d-\d\d$/);
+});
+
+test('a number of business days is a whole number, and any number of them is quick', () => {
+  assert.throws(() => r('{{$addBusinessDays("2026-12-21", "three")}}'), /"three" cannot be read as integer/);
+  assert.throws(() => r('{{$addBusinessDays("2026-12-21", 2.5)}}'), /it is not whole/);
+  const day = (from: string, n: number, off = '[]') =>
+    String(r(`{{$addBusinessDays("${from}", ${n}, ${off})}}`)).slice(0, 10);
+  // Counted in whole weeks, it is what a day at a time gives, forward and back, from a weekend too.
+  const off = ['2026-12-25', '2027-01-01', '2026-12-26', '2026-11-26', '2026-12-21'];
+  const slow = (from: string, n: number) => {
+    const d = new Date(`${from}T00:00:00Z`);
+    for (let left = Math.abs(n); left > 0; ) {
+      d.setUTCDate(d.getUTCDate() + Math.sign(n));
+      if (d.getUTCDay() % 6 && !off.includes(d.toISOString().slice(0, 10))) left--;
+    }
+    return d.toISOString().slice(0, 10);
+  };
+  for (const from of ['2026-12-18', '2026-12-19', '2026-12-20', '2026-12-21', '2026-12-24'])
+    for (const n of [0, 1, 4, 5, 6, 9, 10, 11, 23, -1, -5, -6, -20])
+      assert.equal(day(from, n, JSON.stringify(off)), slow(from, n), `${n} from ${from}`);
+  const start = Date.now();
+  assert.equal(day('2026-12-21', 1_000_000), '5860-01-16');
+  assert.throws(() => day('2026-12-21', 9_000_000_000), /no calendar goes that far/);
+  assert.ok(Date.now() - start < 500, `${Date.now() - start} ms`);
+});
+
+test('a sign in an amount of time counts for all that follows it', () => {
+  const add = (what: string) => String(r(`{{$addTime("2026-03-31T12:00:00Z", "${what}")}}`));
+  assert.equal(add('-2 days 3 hours'), '2026-03-29T09:00:00.000Z');
+  assert.equal(add('-1 month 2 days'), '2026-02-26T12:00:00.000Z');
+  assert.equal(add('-1 month -2 days'), '2026-02-26T12:00:00.000Z');
+  assert.equal(add('1 month and -2 days'), '2026-04-28T12:00:00.000Z');
+  assert.equal(add('-1 year 1 month + 3 hours'), '2025-02-28T15:00:00.000Z');
+  assert.throws(() => add('-soon'), /cannot be read as duration/);
+});

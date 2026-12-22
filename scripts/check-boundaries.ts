@@ -7,7 +7,8 @@
 //  4. Declared module dependencies must not form a cycle.
 //  5. A shared utility (a module with "shared" in modules.json) is the one place its job is done:
 //     no other module writes its own copy (each of its "copies" is a piece of code that does that
-//     job by hand). `sharedUtilitiesPage` lists the shared utilities (docs/reference/shared-utilities.md).
+//     job by hand, or a pattern of one). `sharedUtilitiesPage` lists the shared utilities
+//     (docs/reference/shared-utilities.md).
 //  6. One reader: the grammar module (`backbone`) is the only reader of a sentence or a thing. A
 //     function anywhere else that takes a text and gives back a reading (the backbone's own, or one
 //     bound for running: a description, an operand, a thing, a check, a plan, a target) takes it from
@@ -24,8 +25,11 @@ interface ModuleInfo {
   /** Extra public files besides index.ts: light entry points that skip the module's heavy imports. */
   entries?: string[];
   /** A shared utility: what it is the one place for, and the hand-written copies it rules out. */
-  shared?: { about: string; copies?: string[] };
+  shared?: { about: string; copies?: Copy[] };
 }
+/** A hand-written copy: the piece of code it holds, or, where it may be spelt many ways, a pattern and what it is in words. */
+type Copy = string | { is: string; pattern: string; flags?: string };
+const said = (c: Copy): string => (typeof c === 'string' ? c : c.is);
 
 const IMPORT_RE =
   /(?:import|export)\s[^'"]*?from\s*['"]([^'"]+)['"]|import\s*\(\s*['"]([^'"]+)['"]\s*\)|import\s+['"]([^'"]+)['"]/g;
@@ -53,7 +57,47 @@ function owner(srcDir: string, file: string): string {
  */
 const COPIES_TO_MOVE: Record<string, string> = {};
 
-export function checkBoundaries(srcDir: string, copiesToMove = COPIES_TO_MOVE): string[] {
+/**
+ * What is written like a copy and is none: it reads what a program wrote in one fixed form, never what
+ * a person writes. Each by the file and the piece of the line; a piece no line holds any more goes.
+ */
+const NO_COPIES: Record<string, string[]> = {
+  // A time PlayBlocks or Playwright put in a record: ISO, in UTC.
+  'agent/ops.ts': ['Date.parse(String(rows[0].at))', 'Date.parse(String(at))'],
+  'config/runner.ts': ['Date.parse(x.startTime)', 'Date.parse(report.stats.startTime)'],
+  'dashboard/admin.ts': ['Date.parse(e.at)'],
+  'dashboard/indexer.ts': ['Date.parse(r.startedAt)'],
+  'dashboard/triage.ts': ['Date.parse(firstFail.startedAt)', 'Date.parse(r.startedAt)'],
+  'record-tools/trial.ts': ['Date.parse(meta.startedAt)'],
+  'records/entries.ts': ['Date.parse(w.at)'],
+  'records/export.ts': ['Date.parse(run.startedAt)', 'Date.parse(r.startedAt)'],
+  'records/prune.ts': ['Date.parse(l.startedAt)'],
+  'sandbox/sandbox.ts': ['Date.parse(m.createdAt)'],
+  'steps/ledger.ts': ['Date.parse(e.at)'],
+  // A time as code counts it: milliseconds.
+  'dashboard/fakerecords.ts': ['new Date(t)', 'new Date(startMs)'],
+  'dashboard/query.ts': ['new Date(ms)'],
+  'steps/health.ts': ['new Date(t0)'],
+  'steps/run.ts': ["if (typeof v === 'number') return new Date(v)", 'new Date(since)'],
+  'steps/runrecover.ts': ['new Date(last)'],
+  'template/times.ts': ['return onCalendar(new Date(v))'],
+  // A number as code writes it: on a command line, in an environment variable, in an expression.
+  'cli/args.ts': ['.test(nextArg)'],
+  'settings/kinds.ts': ["f.kind === 'number'"],
+  'template/reference.ts': ["return 'number'"],
+};
+
+/** Each line of a text that holds a copy. */
+function linesHolding(text: string, copy: Copy): string[] {
+  const re = typeof copy === 'string' ? undefined : new RegExp(copy.pattern, copy.flags);
+  return text.split('\n').filter((line) => (re ? re.test(line) : line.includes(copy as string)));
+}
+
+export function checkBoundaries(
+  srcDir: string,
+  copiesToMove = COPIES_TO_MOVE,
+  noCopies = NO_COPIES,
+): string[] {
   const problems: string[] = [];
   const manifestPath = join(srcDir, 'modules.json');
   if (!existsSync(manifestPath)) return [`missing ${manifestPath}`];
@@ -94,8 +138,15 @@ export function checkBoundaries(srcDir: string, copiesToMove = COPIES_TO_MOVE): 
     // Browser code (.js served to a page) cannot import a module: the rule is for TypeScript.
     if (file.endsWith('.ts') && !/\.(test|e2e)\.ts$/.test(file)) {
       const rel = relative(srcDir, file).split(sep).join('/');
+      const fine = noCopies[rel] ?? [];
+      for (const piece of fine)
+        if (!text.includes(piece)) problems.push(`${rel}: holds no ${piece} any more: take it off NO_COPIES`);
       for (const [name, info] of Object.entries(modules)) {
-        const copies = (info.shared?.copies ?? []).filter((c) => from !== name && text.includes(c));
+        const copies = (info.shared?.copies ?? []).filter(
+          (c) =>
+            from !== name &&
+            linesHolding(text, c).some((line) => !fine.some((piece) => line.includes(piece))),
+        );
         if (copiesToMove[rel] === name) {
           if (!copies.length)
             problems.push(
@@ -105,7 +156,7 @@ export function checkBoundaries(srcDir: string, copiesToMove = COPIES_TO_MOVE): 
         }
         for (const copy of copies)
           problems.push(
-            `${rel}: does by hand what the shared utility "${name}" does (${copy}); use ${name}/index.ts`,
+            `${rel}: does by hand what the shared utility "${name}" does (${said(copy)}); use ${name}/index.ts`,
           );
       }
     }
@@ -280,7 +331,10 @@ export function sharedUtilitiesPage(srcDir: string): string {
     lines.push(`## \`${name}\` (\`src/${name}/index.ts\`)`, '', info.shared.about, '');
     if (names.length) lines.push(`Public names: ${names.map((n) => `\`${n}\``).join(', ')}.`, '');
     if (info.shared.copies?.length)
-      lines.push(`Never by hand: ${info.shared.copies.map((c) => `\`${c}\``).join(', ')}.`, '');
+      lines.push(
+        `Never by hand: ${info.shared.copies.map((c) => (typeof c === 'string' ? `\`${c}\`` : c.is)).join(', ')}.`,
+        '',
+      );
   }
   return `${lines.join('\n').trimEnd()}\n`;
 }
@@ -290,6 +344,10 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   const problems = checkBoundaries(dir);
   if (problems.length) {
     console.error(`boundary check failed (${problems.length}):\n  ${problems.join('\n  ')}`);
+    if (problems.some((p) => p.includes('does by hand')))
+      console.error(
+        'A line that reads what a program wrote is listed in NO_COPIES (scripts/check-boundaries.ts).',
+      );
     process.exit(1);
   }
   console.log('boundary check ok');

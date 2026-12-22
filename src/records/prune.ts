@@ -13,10 +13,11 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { join } from 'node:path';
+import { sizeBytes } from '../lexicon/index.ts';
 
 interface PruneOptions {
   days?: number;
-  /** Bytes, or text such as "2GB", "500 MB". */
+  /** Bytes, or an amount of data as text ("2GB", "500 megabytes"). */
   size?: number | string;
   /** The launch running now: never removed. */
   keep?: string;
@@ -30,17 +31,6 @@ interface PruneOptions {
 
 export const KEEP_RUNS_DAYS = 3;
 export const KEEP_RUNS_SIZE = '2GB';
-
-/** "2GB", "500 MB", "1.5gb" or a number of bytes, as bytes. */
-export function parseSize(v: number | string): number {
-  if (typeof v === 'number') return v;
-  const m = /^\s*(\d+(?:\.\d+)?)\s*(b|kb|mb|gb|tb)?\s*$/i.exec(v);
-  if (!m) throw new Error(`"${v}" is not a size (for example 2GB or 500MB)`);
-  const unit = { b: 1, kb: 1024, mb: 1024 ** 2, gb: 1024 ** 3, tb: 1024 ** 4 }[
-    (m[2] ?? 'b').toLowerCase() as 'b'
-  ];
-  return Math.round(Number(m[1]) * unit);
-}
 
 function folderSize(dir: string): number {
   let total = 0;
@@ -57,7 +47,7 @@ function folderSize(dir: string): number {
 export function pruneRecords(resultsDir: string, opts: PruneOptions = {}): string[] {
   if (!existsSync(resultsDir)) return [];
   const days = opts.days ?? KEEP_RUNS_DAYS;
-  const limit = parseSize(opts.size ?? KEEP_RUNS_SIZE);
+  const limit = sizeBytes(opts.size ?? KEEP_RUNS_SIZE);
   const now = opts.now ?? Date.now();
   const launches = readdirSync(resultsDir, { withFileTypes: true })
     .filter(

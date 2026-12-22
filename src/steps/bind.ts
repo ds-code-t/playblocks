@@ -45,9 +45,14 @@ import {
   DURATION_UNITS,
   comparesValues,
   ORDER_WORDS,
+  isDataType,
+  isKindOfValue,
+  readValue,
   spanUnit,
+  thingIsNoValue,
   unitFamily,
   valueTypeDef,
+  whyNot,
 } from '../lexicon/index.ts';
 import { editDistance, PbError } from '../registry/index.ts';
 import {
@@ -98,6 +103,17 @@ function litValue(tok: string): Value {
   if (ref !== undefined) return { kind: 'value', quote: 'template', text: ref };
   if (/^-?\d/.test(tok)) return { kind: 'value', quote: 'number', text: tok };
   return { kind: 'value', quote: 'double', text: tok };
+}
+
+/** A written value a thing or another value is held against: a number is one a number can hold. */
+function heldValue(tok: string, c: BindCtx): Value {
+  const v = litValue(tok);
+  const why = v.quote === 'number' ? whyNot(v.text, 'number') : undefined;
+  if (why)
+    throw new PbError('E_INPUT', `cannot read "${c.line}": ${why.message}`, {
+      possibleCause: `this may be because it is the name of something written in digits (an order, an account): in quotes it is compared as text ("${v.text}")`,
+    });
+  return v;
 }
 
 /** A written value as the runner's text slot holds it: quotes off, references kept as written. */
@@ -191,6 +207,8 @@ function writtenText(r: N, c: BindCtx): string {
 
 /** A margin as written: a number, or an amount in a unit (`within 10 minutes`). */
 function marginText(by: Reading, c: BindCtx): string {
+  // A margin is read by what it is a margin of, whatever kind is named after it (`within "1.5" number`).
+  if (isNode(by) && idOf(by) === 'lit.typed') return textOf(by.of as string);
   return isNode(by) ? writtenText(by, c) : textOf(by);
 }
 
@@ -232,18 +250,31 @@ interface BindCtx {
   engine: Engine;
 }
 
-function filterOf(r: Reading, c: BindCtx): Filter[] {
+/**
+ * What a relation is to, for something of type `self`. A value may stand after `in` (`in {{orders}}`),
+ * and a Match is found in one; a thing on the screen is in no value read off another, where the type
+ * written there would say nothing.
+ */
+function placed(r: N, word: string, c: BindCtx, self?: string): Operand {
+  const o = operand(r.obj as Reading, c);
+  const type = word === 'in' && (o.kind === 'thing' || o.kind === 'of') ? o.vtype : undefined;
+  if (type && type !== 'matches' && self !== 'Match')
+    throw cannot(
+      r,
+      c.line,
+      `nothing is in the ${type} of a thing`,
+      `this may be because the ${type} is that of what is asked for: it goes right after it (every Cell ${type} in the "Orders" Table)`,
+    );
+  return o;
+}
+
+function filterOf(r: Reading, c: BindCtx, self?: string): Filter[] {
   if (!isNode(r)) throw cannot(undefined, c.line, 'a description that cannot be read');
   switch (idOf(r)) {
-    case 'relation.filter':
-      return [
-        {
-          kind: 'couple',
-          word: REL[str(r.word) ?? ''] ?? (r.word as string),
-          object: operand(r.obj as Reading, c),
-          ...(r.not ? { not: true } : {}),
-        },
-      ];
+    case 'relation.filter': {
+      const word = REL[str(r.word) ?? ''] ?? (r.word as string);
+      return [{ kind: 'couple', word, object: placed(r, word, c, self), ...(r.not ? { not: true } : {}) }];
+    }
     case 'span.filter':
       return [
         {
@@ -379,7 +410,7 @@ function keptUnder(r: N, c: BindCtx): Value {
 
 /** A noun or a value as the evaluator's operand. */
 function operand(r: Reading, c: BindCtx): Operand {
-  if (typeof r === 'string') return litValue(r);
+  if (typeof r === 'string') return heldValue(r, c);
   switch (idOf(r)) {
     case 'noun.thing':
       return thingOf(r, c);
@@ -588,7 +619,8 @@ function thingOf(r: N, c: BindCtx): Operand {
       );
     t.count.within = Number(r.within.by);
   }
-  const filters = many(r.filters).flatMap((f) => filterOf(f, c));
+  const filters = many(r.filters).flatMap((f) => filterOf(f, c, type));
+  saidOfThing(type, filters);
   t.filters = [
     ...t.filters,
     ...(r.join === 'or' && filters.length > 1 ? [{ kind: 'any' as const, items: filters }] : filters),
@@ -668,6 +700,22 @@ const pastOf = (tense: Reading | undefined): boolean => isNode(tense) && tagOf(t
 const marginOf = (x: Reading): { margin?: number } =>
   isNode(x) && idOf(x) === 'lit.within' && !isNode(x.by) ? { margin: Number(textOf(x.by as string)) } : {};
 
+/** `is a date` said of a thing named here is refused as it is read: no thing is a date, whatever it holds. */
+function saidOfThing(type: string | undefined, said: (Claim | Filter)[]): void {
+  // A data element is a value; a Match is the text it found; a Thing may be either.
+  if (!type || isDataType(type) || type === 'Match' || type === 'Thing') return;
+  for (const x of said)
+    if (x.kind === 'all' || x.kind === 'any') saidOfThing(type, x.items);
+    else if (x.kind === 'type' && isKindOfValue(x.type)) throw thingIsNoValue(x.type);
+}
+
+/** The claims a check makes of its subject. */
+function claimsOf(subject: Operand, r: Reading, c: BindCtx): Bound {
+  const b = claimOf(r, c);
+  if (subject.kind === 'thing' && !subject.vtype) saidOfThing(subject.type, [b.claim]);
+  return b;
+}
+
 function claimOf(r: Reading, c: BindCtx): Bound {
   if (!isNode(r)) throw cannot(undefined, c.line, 'a claim that cannot be read');
   const id = idOf(r);
@@ -696,7 +744,7 @@ function claimOf(r: Reading, c: BindCtx): Bound {
       const what = r.what as Reading;
       if (typeof what === 'string')
         return {
-          claim: not({ kind: 'couple', word: 'equals', is: true, object: mod(litValue(what)) }, r.not),
+          claim: not({ kind: 'couple', word: 'equals', is: true, object: mod(heldValue(what, c)) }, r.not),
           past,
         };
       const wid = idOf(what);
@@ -750,18 +798,10 @@ function claimOf(r: Reading, c: BindCtx): Bound {
         past,
       };
     }
-    case 'relation.claim':
-      return {
-        claim: not(
-          {
-            kind: 'couple',
-            word: REL[str(r.word) ?? ''] ?? (r.word as string),
-            object: operand(r.obj as Reading, c),
-          },
-          r.not,
-        ),
-        past,
-      };
+    case 'relation.claim': {
+      const word = REL[str(r.word) ?? ''] ?? (r.word as string);
+      return { claim: not({ kind: 'couple', word, object: placed(r, word, c) }, r.not), past };
+    }
     case 'span.claim':
       return {
         claim: not(
@@ -937,6 +977,8 @@ function describeThing(o: Operand): Description | undefined {
       f.object.kind === 'value' &&
       f.object.quote === 'double' &&
       !f.object.modifier &&
+      // One read as a value type is compared as it reads: the evaluator's.
+      !f.object.vtype &&
       d.text === undefined
     ) {
       d.text = f.object.text;
@@ -1047,7 +1089,7 @@ function typedCompare(subject: Operand, b: Bound): boolean {
   const objects = b.claim.object.kind === 'list' ? b.claim.object.items : [b.claim.object];
   if (objects.some((o) => o.kind === 'value' && o.about)) return true;
   // A margin in a unit (`within 10 minutes`) is read by the type.
-  if (objects.some((o) => o.kind === 'value' && o.margin !== undefined && Number.isNaN(Number(o.margin))))
+  if (objects.some((o) => o.kind === 'value' && o.margin !== undefined && !readValue(o.margin, 'number').ok))
     return true;
   if (b.margin !== undefined && subject.kind !== 'value') return true;
   if (b.claim.word !== 'equals' && !ORDER_WORDS[b.claim.word]) return false;
@@ -1120,7 +1162,7 @@ function assertOf0(check: N | Reading, mode: string | undefined, c: BindCtx): St
   }
   if (idOf(r) !== 'check') throw cannot(r, c.line, 'this check cannot be read');
   const subjR = r.subject as Reading;
-  const b = claimOf(r.claims as Reading, c);
+  const b = claimsOf(operand(subjR, c), r.claims as Reading, c);
   // A comparison modifier the runner does not store is the lexicon's.
   // Ignoring case and as written are the runner's compare, so a margin stays with them.
   // The options of a Dropdown are the runner's, with a compare mode (below).
@@ -2827,7 +2869,7 @@ export function readCheck(text: string, engine: Engine): Check {
   const subject = operand(n.subject as Reading, c);
   if (idOf(n) === 'check.bare')
     return bareCheck(subject) ?? { subject, claim: { kind: 'exists' }, popped: 'exists' };
-  return { subject, claim: claimOf(n.claims as Reading, c).claim };
+  return { subject, claim: claimsOf(subject, n.claims as Reading, c).claim };
 }
 
 export function bindLine(line: string, engine: Engine): Plan {

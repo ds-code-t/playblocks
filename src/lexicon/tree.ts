@@ -29,6 +29,8 @@ export interface Value {
   margin?: string;
   /** Written after `about`: as near as its value type allows. */
   about?: true;
+  /** Its value type is not written: it is that of what it is held against (`the "Total" Text money is 10`). */
+  held?: true;
 }
 
 export interface ValueList {

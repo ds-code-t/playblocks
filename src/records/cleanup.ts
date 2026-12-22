@@ -16,10 +16,11 @@
 // CI job. The dashboard's own published history stays with its admin page (retention.json).
 import { existsSync } from 'node:fs';
 import { readBlockFile } from '../data/index.ts';
+import { sizeBytes, whyNot } from '../lexicon/index.ts';
 import { join, resolve } from 'node:path';
 import { RESULTS_DIR } from './model.ts';
 import { PbError } from '../registry/index.ts';
-import { KEEP_RUNS_DAYS, KEEP_RUNS_SIZE, parseSize, pruneOnce, pruneRecords } from './prune.ts';
+import { KEEP_RUNS_DAYS, KEEP_RUNS_SIZE, pruneOnce, pruneRecords } from './prune.ts';
 
 /** The root profile, which holds the run-wide cleanUp setting. */
 export const ROOT_PROFILE_FILE = 'profiles/default/profile.ts';
@@ -56,11 +57,9 @@ export function readCleanUp(root: string): CleanUpSetting {
     throw bad('days is a number of days');
   if (c.size !== undefined) {
     if (typeof c.size !== 'number' && typeof c.size !== 'string') throw bad('size is a size such as 5GB');
-    try {
-      parseSize(c.size);
-    } catch {
-      throw bad(`size "${c.size}" is not a size such as 5GB`);
-    }
+    const why = whyNot(c.size, 'size');
+    if (why) throw bad(`size: ${why.message}`);
+    if (sizeBytes(c.size) < 0) throw bad('size is 0 or more');
   }
   if (
     c.on !== undefined &&

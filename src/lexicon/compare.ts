@@ -1,14 +1,17 @@
 // One comparison, for a step's written and saved values, the evaluator's, and a data list's. The
 // rules, in order:
 // 1. one side has a type (it was read as one, or it is a number, a true or false, a date, keys and
-//    lists): the other is read as it, and a side that is not one stops the check and says so;
-// 2. both have one: the nearest type they share compares them; two that share only `data` are refused;
-// 3. neither has one: they are two texts, seen as the adverb says (spacing tidied, case counted);
+//    lists): the other is read as it, and a bare number counts in the main unit of what it is held
+//    against ($5.00 is 5);
+// 2. a side that is plainly none of the type: `equals` and `is` answer no (hello is not 5), and an
+//    order word stops, since no answer would be true; one that is of the type and could be two of it
+//    (1,234 with no locale) stops both, saying so;
+// 3. neither has a type: they are two texts, seen as the adverb says (spacing tidied, case counted);
 // 4. an order word needs a type: two texts with none named take the one ordered type both are
-//    wholly written as, where a bare number counts in that type's main unit.
+//    wholly written as.
 import { PbError } from '../registry/index.ts';
 import { definitionOf, type Holds, type UseContext } from './definitions.ts';
-import { isOf, plainOf, readValue, textOf, typeOf, valuesIn, writtenAs } from './reading.ts';
+import { isOf, plainOf, readValue, textOf, typeOf, valuesIn, whyNot, writtenAs } from './reading.ts';
 import { adverbDef, hasLineBreak, seeText, TEXT_WORDS } from './text.ts';
 import { notComparable, partOf, valueTypeTags } from './valuetypes.ts';
 
@@ -23,6 +26,8 @@ export interface CompareOptions {
   margin?: string | number;
   /** `about 10`: as near as the type's definition allows. */
   about?: boolean;
+  /** Told why two are not the same where one is none of the type they are compared as, for a failure to say. */
+  because?: (why: () => string) => void;
 }
 
 /** What each order word asks of how far the first value is above the second, by its key in the grammar. */
@@ -64,14 +69,18 @@ function measuresOf(type: string) {
   return { diff, distance };
 }
 
-/** A margin as a distance on the type's scale: a number on it, one of the type, or what the type adds. */
-function marginOf(margin: string | number, y: unknown, type: string): number {
-  const { distance } = measuresOf(type);
+/**
+ * A margin as a distance on the type's scale from the value written: a number on it, one of the type,
+ * or what the type adds, on the side the other value stands (a month before is not as long as one after).
+ */
+function marginOf(margin: string | number, x: unknown, y: unknown, type: string): number {
+  const { diff, distance } = measuresOf(type);
+  const side = (diff(x, y) ?? 0) < 0 ? -1 : 1;
   const n = readValue(margin, 'number');
   if (n.ok) return Math.abs(n.plain as number);
   for (const [kind, add] of Object.entries(partOf(type, 'adds') ?? {})) {
     const by = readValue(margin, kind);
-    if (by.ok) return distance(add(y, by.plain, 1), y) ?? 0;
+    if (by.ok) return distance(add(y, by.plain, side), y) ?? 0;
   }
   return distance(plainOf(margin, type), plainOf(0, type)) ?? 0;
 }
@@ -83,10 +92,19 @@ function marginOf(margin: string | number, y: unknown, type: string): number {
  * the tolerance above.
  */
 function byType(word: string, have: unknown, want: unknown, type: string, o: CompareOptions): boolean {
+  const sides = [have, want].map((v) => ({ v, read: readValue(v, type) }));
+  // What is plainly none of the type is not the same as one of it.
+  const none = sides.find((s) => !s.read.ok && !s.read.unsettled);
+  if (none && word === 'equals') {
+    o.because?.(() => whyNot(none.v, type)!.message);
+    return false;
+  }
   const step = partOf(type, 'step');
   const cut = (p: unknown) => (typeof p === 'number' && step ? Math.floor(p / step) * step : p);
-  const x = cut(plainOf(have, type));
-  const y = cut(plainOf(want, type));
+  const [x, y] = sides.map(({ v, read }) => {
+    if (!read.ok) throw whyNot(v, type);
+    return cut(read.plain);
+  });
   const { diff, distance } = measuresOf(type);
   const near = partOf(type, 'near') ?? NEAR;
   // How big the value written is: its distance from zero on the type's scale.
@@ -94,7 +112,7 @@ function byType(word: string, have: unknown, want: unknown, type: string, o: Com
   const size = zero.ok ? (distance(y, zero.plain) ?? 0) : typeof y === 'number' ? Math.abs(y) : 0;
   const within =
     (o.margin !== undefined
-      ? marginOf(o.margin, y, type)
+      ? marginOf(o.margin, x, y, type)
       : o.about
         ? Math.max(near.by ?? 0, (near.fraction ?? 0) * size)
         : (partOf(type, 'tolerance') ?? 0)) +
@@ -121,6 +139,17 @@ function byType(word: string, have: unknown, want: unknown, type: string, o: Com
 const hasOrder = (type: string, word: string): boolean =>
   valueTypeTags(type).includes(DATED.has(word) ? 'dated' : 'orderable');
 
+/** The amounts a bare number may count in, of the types a value is written as: each with a main unit. */
+const unitsOf = (types: string[]): string[] =>
+  types.filter((t) => t !== 'number' && hasOrder(t, 'at least') && partOf(t, 'unit'));
+
+/** Two values that could be compared as several types: which one, only a name after a value says. */
+const several = (word: string, have: unknown, want: unknown, types: string[]): PbError =>
+  notComparable(
+    `"${word}" could compare ${shown(have)} and ${shown(want)} as ${types.join(' or ')}`,
+    `this may be because nothing says which they are: name it after a value (${shown(want)} ${types[0]})`,
+  );
+
 /** The type two values are ordered by when the step names none: the one both are wholly written as. */
 function orderedAs(word: string, have: unknown, want: unknown): string {
   const of = (v: unknown) => {
@@ -132,21 +161,25 @@ function orderedAs(word: string, have: unknown, want: unknown): string {
   const both = ordered(a).filter((t) => b.includes(t));
   // A bare number counts in the main unit of what the other side is ($1,234.50 is greater than 10).
   const units = (ts: string[], other: string[]) =>
-    other.includes('number') ? ordered(ts).filter((t) => t !== 'number' && partOf(t, 'unit')) : [];
+    other.includes('number') && !DATED.has(word) ? unitsOf(ts) : [];
   const types = both.length ? both : [...units(a, b), ...units(b, a)];
   if (types.length === 1) return types[0];
+  if (types.length) throw several(word, have, want, types);
+  // Each has an order, and not one they share (a day and a time of day).
+  const [x, y] = [ordered(a)[0], ordered(b)[0]];
+  if (x && y)
+    throw notComparable(
+      `"${word}" compares two of one kind: ${shown(have)} is written as ${x}, and ${shown(want)} as ${y}`,
+      'this may be because one side holds another kind of value than the step expects',
+    );
   // What it is, where it has an order of the other kind (a date is before another, never less than it).
   const dated = [...a, ...b].find((t) => hasOrder(t, DATED.has(word) ? 'greater than' : 'before'));
   const off = ordered(a).length ? want : have;
   throw notComparable(
-    types.length
-      ? `"${word}" could compare ${shown(have)} and ${shown(want)} as ${types.join(' or ')}`
-      : `"${word}" compares values that come in an order (${DATED.has(word) ? 'dates, times of day' : 'numbers, money, amounts in units'}): ${shown(off)} has none`,
-    types.length
-      ? `this may be because nothing says which they are: name it after a value (${shown(want)} ${types[0]})`
-      : dated
-        ? `this may be because a ${dated} is ${DATED.has(word) ? 'greater than or less than' : 'before or after'} another`
-        : `this may be because it is text; alphabetically orders text by its letters (is alphabetically ${word} …)`,
+    `"${word}" compares values that come in an order (${DATED.has(word) ? 'dates, times of day' : 'numbers, money, amounts in units'}): ${shown(off)} has none`,
+    dated
+      ? `this may be because a ${dated} is ${DATED.has(word) ? 'greater than or less than' : 'before or after'} another`
+      : `this may be because it is text; alphabetically orders text by its letters (is alphabetically ${word} …)`,
   );
 }
 
@@ -169,11 +202,13 @@ function byLength(word: string, have: unknown, want: unknown): boolean {
 /** The type two values are the same or not by, when the step names none: undefined for two texts. */
 function sharedType(have: unknown, want: unknown): string | undefined {
   const [a, b] = [typeOf(have), typeOf(want)];
-  if (!a || !b || a === b) return a ?? b;
-  throw notComparable(
-    `${shown(have)} is a ${a} and ${shown(want)} is a ${b}: the two are never the same kind of value`,
-    'this may be because one side holds another kind of value than the step expects; name the kind after a value to read it as one',
-  );
+  const type = a ?? b;
+  if (type !== 'number' || (a && b)) return type;
+  // A bare number counts in the main unit of what the other side is ($5.00 is 5).
+  const as = writtenAs(textOf(a ? want : have));
+  const units = as.includes('number') ? [] : unitsOf(as);
+  if (units.length > 1) throw several('is', have, want, units);
+  return units[0] ?? type;
 }
 
 /** What a word holds on its right side, for definitions per kind of object. */

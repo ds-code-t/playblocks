@@ -187,7 +187,7 @@ A function a template may call, as $name(...), beside JSONata's own.
 | `$__pbref` | What a sealed '{{x}}' operand in an expression becomes; written by PlayBlocks, not by hand. | `$__pbref("x")` |
 | `$__pbtext` | What a string with references in it ("Hi {{name}}!") becomes in an expression; written by PlayBlocks, not by hand. | `$__pbtext("Hi ", "name", "!")` |
 | `$addBusinessDays` | N business days later, skipping weekends and holidays. | `$addBusinessDays(t, n, holidays)` |
-| `$addTime` | A time plus a duration; months and years move the calendar; negative goes back. | `$addTime(t, "2 days 3 hours")` |
+| `$addTime` | A time plus a duration; months and years move the calendar; a sign counts for all that follows it ("-1 month 2 days" goes back by both). | `$addTime(t, "2 days 3 hours")` |
 | `$all` | Every saved value of the name, oldest first (its history). | `$all(name)` |
 | `$asWritten` | True or false as plain JavaScript reads it (only false, 0, "", null and NaN are false). | `$asWritten(x)` |
 | `$at` | The saved value at a position (0 is the first, -1 the last). | `$at(name, 0)` |

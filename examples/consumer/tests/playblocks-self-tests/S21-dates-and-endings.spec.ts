@@ -9,7 +9,7 @@ test('dates: arithmetic, formats in a zone, durations, business days', async () 
   expect(resolve('{{$formatTime(due, "EEE d MMM, h:mm a", "America/Phoenix")}}')).toBe('Sun 5 Jul, 11:00 AM');
   expect(resolve('{{$addBusinessDays("2026-07-03T09:00:00Z", 1)}}')).toBe('2026-07-06T09:00:00.000Z');
   expect(resolve('{{$humanDuration($duration("90 minutes"))}}')).toBe('1 hour 30 minutes');
-  await pb('ensure "{{$withinTime($time(), $now(), \'5 seconds\')}}" is "true"');
+  await pb('ensure "{{$withinTime($time(\'now\'), $now(), \'5 seconds\')}}" is "true"');
 });
 
 test('forget saved values', async () => {

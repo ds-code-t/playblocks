@@ -325,7 +325,7 @@ async function lexCheck(
       'E_ASSERT',
       none
         ? `${said(a)}: nothing was found, and every needs at least one`
-        : `${said(a)}: it holds for ${r.passed} of ${r.members}`,
+        : `${said(a)}: it holds for ${r.passed} of ${r.members}${r.because ? ` (${r.because})` : ''}`,
       none
         ? {
             possibleCause:

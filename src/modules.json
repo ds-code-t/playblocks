@@ -87,7 +87,7 @@
   },
   "records": {
     "side": "library",
-    "deps": ["registry", "data", "template", "select", "paths", "snapshot", "own"],
+    "deps": ["registry", "data", "template", "select", "paths", "snapshot", "own", "lexicon"],
     "shared": {
       "about": "A run record: how it is written and read, and its short name, `r` and four characters (`runPointer`). They come from the end of Playwright's test id: its start is the file's, the same for every test in it.",
       "copies": ["test.id.slice(0,", "test_id.slice(0,", "testId.slice(0,", "test?.id ?? '').slice(0,"]
@@ -167,6 +167,7 @@
       "element-types",
       "calls",
       "search-core",
+      "lexicon",
       "snapshot",
       "own",
       "views"
@@ -279,10 +280,31 @@
     "shared": {
       "about": "Every value read as a kind of value, and every two compared: a number, a date, a time, an amount of time, money, a colour and the rest are read from text only by their value types (`readValue`, `plainOf`, `convert`, `isOf`; `durationMs` and `dateOf` for code that wants milliseconds or a Date), found in a text by `valuesIn`, and compared by `compare`. The locale, the blanks and the project's own types apply everywhere because this is the one place they are asked.",
       "copies": [
-        "mins?|minutes?",
-        "m: 60_000",
-        "new Date(String(",
-        "v.trim() !== '' && !Number.isNaN(Number(v))"
+        {
+          "is": "a pattern of the units of time",
+          "pattern": "\\((?:\\?:)?(?:ms\\|)?s\\|m\\|h|\\[(?=[smhdw]*m)[smhdw]{3,}\\]|mins\\?\\|minutes\\?"
+        },
+        {
+          "is": "a table of the units of time",
+          "pattern": "\\b(?:m|mins?|minutes?|h|hrs?|hours?)['\"]?\\s*:\\s*(?:6e4|60_?000|60e3|3\\.6e6|3_?600_?000|3600e3)\\b"
+        },
+        {
+          "is": "a table of the units of data",
+          "pattern": "\\b[km]b['\"]?\\s*:\\s*1(?:024|e3|_?000|e6)\\b",
+          "flags": "i"
+        },
+        {
+          "is": "a date read by JavaScript",
+          "pattern": "\\bDate\\.parse\\(|new Date\\((?:String\\(|[a-z]\\w*\\))"
+        },
+        {
+          "is": "a number told by whether JavaScript reads one",
+          "pattern": "\\bNumber\\.is(?:NaN|Finite)\\(\\s*(?:\\+|(?:Number\\.)?(?:Number|parseFloat)\\()"
+        },
+        {
+          "is": "a number told by a pattern of digits",
+          "pattern": "\\\\d[+*](?:\\(\\?:|\\()\\\\\\.\\\\d[+*]\\)\\?\\$"
+        }
       ]
     }
   },

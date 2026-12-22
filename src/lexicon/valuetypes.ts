@@ -7,17 +7,22 @@
 // is a kind of it. A type with no `of` stands right under it.
 import { PbError } from '../registry/index.ts';
 
-/** Why a value is not one of a type, as its definition says it (`no calendar has month 2, day 30`). */
+/** Why a value is not read as a type, as its definition says it (`no calendar has month 2, day 30`). */
 export class Refused {
   readonly why: string;
   readonly cause?: string;
-  constructor(why: string, cause?: string) {
+  /** It is one, and which value it is cannot be told (`1,234` with no locale). */
+  readonly unsettled: boolean;
+  constructor(why: string, cause?: string, unsettled = false) {
     this.why = why;
     if (cause) this.cause = cause;
+    this.unsettled = unsettled;
   }
 }
 /** A definition's answer when a value is written like the type and is none: why not. */
 export const refused = (why: string, cause?: string): Refused => new Refused(why, cause);
+/** A definition's answer when a value is one of the type, and which one cannot be told: why not. */
+export const unsettled = (why: string, cause?: string): Refused => new Refused(why, cause, true);
 
 /** The named groups of the writing a text matched; `bare` is the unit a bare number is read in. */
 type Groups = Record<string, string | undefined>;
@@ -154,6 +159,14 @@ export function notComparable(msg: string, possibleCause?: string): PbError {
 /** Whether an error is a comparison that cannot be made (a filter leaves the item out). */
 export function isNotComparable(e: unknown): boolean {
   return !!(e as { notComparable?: boolean } | null)?.notComparable;
+}
+
+/**
+ * Whether an error says that a value is plainly none of the type it is read as: a check of whether it
+ * is the same as one answers no. A value that is one, and could be two (`1,234`), is not: it stops.
+ */
+export function isNoneOfIt(e: unknown): boolean {
+  return !!(e as { none?: boolean } | null)?.none;
 }
 
 /** Whether the comparison could not be made because the value is blank (a filter skips it quietly). */

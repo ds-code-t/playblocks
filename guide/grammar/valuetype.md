@@ -51,7 +51,7 @@ Its values are amounts, one greater than another (a number, money, an amount in 
 
 - `duration`: An amount of time, in one of its units or several (90 minutes, 2 hours 30 minutes); a bare number is milliseconds. `ensure the "Wait" Text duration is less than 30 seconds`
 - `length`: A length on the screen, in CSS units: pixels, points, millimetres, centimetres or inches (96 pixels to the inch). Written `"16px"`.
-- `money`: An amount of money with its currency sign or code ($12.50, 12.50 EUR); a bare number is in the main unit. Two currencies are never compared. Written `"$12.50"`.
+- `money`: An amount of money with its currency sign or code, in front or behind ($12.50, 12,50 €, 12.50 EUR); a bare number is in the main unit. Two currencies are never compared. Written `"$12.50"`.
 - `number`: A number: digits, with a sign, a decimal mark and thousands groups as written (1,234.50 or 1.234,50); 1,234 alone reads only where the locale gives the decimal mark. The whole value is the number: "12 items" and "$40" are none. Written `"42"`.
 - `percentage`: A share in percent: 50% and 50 percent are the same, and a bare number is percent. Written `"50%"`.
 - `size`: An amount of data: bytes, kilobytes (1000 bytes), megabytes and up, or KiB and MiB (1024). Written `"2 MB"`.
@@ -61,7 +61,7 @@ Its values are amounts, one greater than another (a number, money, an amount in 
 Its values have a length (text, a list).
 
 - `data`: The root of the value types: a value exactly as it is written or stored, and what a query reads from stored data. Every other value type is a kind of it, so a place that takes data takes any value. Its own tags are what a written value carries when no type is named (it has a length); a type under it reads the writing as something else and takes only its own tags. `save the "users" data as "users"`
-- `structure`: Keys, values and lists, as a data file or a service gives them. JSON, YAML and XML are three ways of writing one; a text is read as JSON unless it is said which. `save "{{reply}}" structure as "order"`
+- `structure`: Keys, values and lists, as a data file or a service gives them. JSON, YAML and XML are three ways of writing one; a text is read as JSON unless it is said which. The order of the keys does not count when two are compared, the order of a list does. `save "{{reply}}" structure as "order"`
 - `text`: Text, as it is written: any value read as its text. `save the "Total" Cell text as "total"`
 
 ## view

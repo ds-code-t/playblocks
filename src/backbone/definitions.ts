@@ -183,7 +183,7 @@ export const KINDS: KindDef[] = [
     id: 'measure',
     example: 'ensure the "Upload" Text size is less than 2 megabytes',
     layer: 'grammar',
-    about: 'the unit of an amount that is not time: a size, a length, a share or money',
+    about: 'the unit of an amount that is no duration: a size, a length, a share, money, or months and years',
     roles: [
       { id: 'one', what: 'after 1, and after any number when it has no other form', make: 'key' },
       { id: 'many', what: 'after any other number', optional: true },
@@ -1460,7 +1460,7 @@ export const TEMPLATES: TemplateDef[] = [
     id: 'lit.measure',
     makes: 'Lit0',
     pattern: 'NUMBER:count Measure:unit | NUMBER:count Measure.many:unit',
-    about: 'An amount in a unit of its kind of value: a size, a length, a share or money.',
+    about: 'An amount in a unit of its kind of value: a size, a length, a share, money, or months and years.',
     example: '2 megabytes',
   },
   {
@@ -2106,6 +2106,11 @@ export const WORDS: WordDef[] = [
       centimeter: ['A centimetre.', 'ensure the "Margin" Text length equals 1 centimeter'],
       dollar: ['A dollar, the main unit of money.', 'ensure the "Total" Text money is about 10 dollars'],
       cent: ['A hundredth of a dollar.', 'ensure the "Fee" Text money equals 50 cents'],
+      month: [
+        'A month of the calendar: how long it is depends on the date it is counted from.',
+        'ensure "{{due}}" date equals "2026-11-24" within 1 month',
+      ],
+      year: ['Twelve months.', 'ensure "{{due}}" date equals "2025-12-24" within 1 year'],
     },
     (k) => word('measure', k, { forms: { many: `${k}s` } }),
   ),

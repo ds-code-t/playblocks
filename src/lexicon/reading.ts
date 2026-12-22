@@ -34,8 +34,8 @@ interface NotRead {
   level: string;
   why?: string;
   cause?: string;
-  /** It is one, and could be two different values of it. */
-  either?: boolean;
+  /** It is one, and which value of it cannot be told: it could be two, or has more digits than a number holds. */
+  unsettled?: boolean;
 }
 
 interface Pattern {
@@ -93,7 +93,8 @@ function readBy(
       if (above?.ok) v = above.plain;
       else if (!parent) v = m[0];
       else if (Object.keys(groups).length) v = parent.read!(groups, m[0], -1);
-      else v = new Refused(above?.why ?? `a ${parent.name} is not written so`, above?.cause);
+      else
+        v = new Refused(above?.why ?? `a ${parent.name} is not written so`, above?.cause, above?.unsettled);
     }
     if (v instanceof Refused) no.push(v);
     else if (v !== undefined && !got.some((g) => sameValue(g.plain, v))) got.push({ plain: v, groups });
@@ -104,13 +105,18 @@ function readBy(
     return {
       ok: false,
       level: d.name,
-      either: true,
+      unsettled: true,
       why: `it could be ${got.map((g) => write(g.plain)).join(' or ')}`,
       cause: line.slice(at).find((x) => x.ambiguous)?.ambiguous,
     };
   }
   const why = [...new Set(no.map((x) => x.why))].join(' and ');
-  return { ok: false, level: d.name, ...(why ? { why, cause: no.find((x) => x.cause)?.cause } : {}) };
+  return {
+    ok: false,
+    level: d.name,
+    ...(why ? { why, cause: no.find((x) => x.cause)?.cause } : {}),
+    ...(no.some((x) => x.unsettled) ? { unsettled: true } : {}),
+  };
 }
 
 /** A text read by the nearest type on a line that is written so. */
@@ -123,7 +129,7 @@ function readText(line: ValueTypeDef[], text: string): Read | NotRead | undefine
     if (!d.writings || !reads(d, i)) continue;
     const r = readBy(line, i, text);
     if (!('ok' in r)) return { ok: true, plain: r.plain, level: d.name, groups: r.groups };
-    if (r.either) return r;
+    if (r.unsettled) return r;
     // The one that knows why says it; with none, the widest type on the line is named: it is not even that.
     if (!no?.why) no = r;
   }
@@ -161,20 +167,21 @@ export function readValue(v: unknown, name: string): Read | NotRead {
   const text = textOf(v);
   const r = readText(line, text);
   if (r?.ok) return comeDown(line, r, text);
-  if (r?.either || (r?.why && !isBareNumber(v))) return r!;
+  if (r?.unsettled || (r?.why && !isBareNumber(v))) return r!;
   // A bare number is that many of the type's unit, when it is asked by name.
   const unit = line.find((d) => d.unit)?.unit;
   const by = line.find((d) => d.read);
   if (unit && by && isBareNumber(v)) {
     const p = by.read!({ bare: unit }, text, -1);
     return p instanceof Refused
-      ? { ok: false, level: name, why: p.why, cause: p.cause }
+      ? { ok: false, level: name, why: p.why, cause: p.cause, ...(p.unsettled ? { unsettled: true } : {}) }
       : comeDown(line, { ok: true, plain: p, level: name, groups: {} }, text);
   }
   return r ?? { ok: false, level: name };
 }
 
-const isBareNumber = (v: unknown): boolean =>
+/** A number and nothing else: it says no unit and no currency. */
+export const isBareNumber = (v: unknown): boolean =>
   typeof v === 'number' ||
   (typeof v === 'string' && /^\s*[+-]?(?:\d[\d.,]*|[.,]\d+)(?:[eE][+-]?\d+)?\s*$/.test(v));
 
@@ -205,11 +212,11 @@ const shown = (v: unknown) => JSON.stringify(typeof v === 'object' ? textOf(v) :
  * quietly), or which type says no and why, pointing to the locale when only a locale would read it.
  */
 function unreadable(v: unknown, name: string, r: NotRead): PbError {
-  if (isBlank(v)) {
-    const e = notComparable(`${shown(v)} is blank: there is no value to read as ${name}`);
-    (e as PbError & { blank?: boolean }).blank = true;
-    return e;
-  }
+  if (isBlank(v))
+    return Object.assign(notComparable(`${shown(v)} is blank: there is no value to read as ${name}`), {
+      blank: true,
+      none: true,
+    });
   const other =
     typeof v === 'string' ? writtenAs(v).filter((t) => !lineOf(name).some((d) => d.name === t)) : [];
   const at = r.level === name ? '' : `${r.level}: `;
@@ -220,13 +227,20 @@ function unreadable(v: unknown, name: string, r: NotRead): PbError {
       : at
         ? `: it is not written as ${r.level}`
         : '';
-  return notComparable(
+  const e = notComparable(
     `${shown(v)} cannot be read as ${name}${why}`,
     r.cause ??
       (readsWithALocale(v, name)
         ? NO_LOCALE
         : `this may be because the value is not written as ${name}; a value that is not one is never read as 0 or guessed`),
   );
+  return r.unsettled ? e : Object.assign(e, { none: true });
+}
+
+/** Why a value is not one of a type, as a failure says it; undefined when it is one. */
+export function whyNot(v: unknown, name: string): PbError | undefined {
+  const r = readValue(v, name);
+  return r.ok ? undefined : unreadable(v, name, r);
 }
 
 /** The plain form of a value read as a type; a value that is not one of it stops the step, saying why. */
@@ -292,7 +306,8 @@ export function isOf(v: unknown, name: string): boolean {
     return readValue(v, name).ok;
   }
   const r = readValue(v, name);
-  if (!r.ok) return !!r.either;
+  // One that could be two of a wider type may be none of this one: 1,234 is a number, and maybe no integer.
+  if (!r.ok) return !!r.unsettled && r.level === line[0].name;
   // A variant with writings of its own is what is written so: "red" is a color, and no hex.
   return r.level === name || r.level === line[0].name || !line[0].writings;
 }
@@ -304,7 +319,7 @@ export function writtenAs(text: string): string[] {
     if (!d || d.of || d.hands || !d.writings || !valueTypeTags(n).length || n === 'text' || n === 'key')
       return false;
     const r = readText([d], text);
-    return !!r && (r.ok || !!r.either);
+    return !!r && (r.ok || !!r.unsettled);
   });
 }
 
@@ -332,7 +347,7 @@ export function lookIn(text: string, name: string): { kept: string[]; dropped: s
   for (const s of spans) {
     if (kept.some((k) => s.at < k.end && k.at < s.end)) continue;
     const r = readValue(s.text, name);
-    (r.ok || r.either ? kept : dropped).push(s);
+    (r.ok || r.unsettled ? kept : dropped).push(s);
   }
   const apart = dropped.filter(
     (s, i) => ![...kept, ...dropped.slice(0, i)].some((k) => s.at < k.end && k.at < s.end),
@@ -381,7 +396,7 @@ export function wrongExamples(name: string): string[] {
   for (const [text, want] of Object.entries(d?.reads ?? {})) {
     const r = readValue(text, name);
     // What only the locale settles is settled where the project's locale is in force.
-    if (!r.ok && r.either) continue;
+    if (!r.ok && r.unsettled) continue;
     if (!r.ok) out.push(unreadable(text, name, r).message);
     else if (written(r.plain, name) !== want)
       out.push(`"${text}" reads as ${written(r.plain, name)}, not ${want}`);

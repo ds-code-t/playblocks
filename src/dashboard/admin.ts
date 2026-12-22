@@ -10,6 +10,7 @@
 //   workflow once merged to main (`playblocks admin apply`).
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { sizeBytes, whyNot } from '../lexicon/index.ts';
 import { PbError } from '../registry/index.ts';
 
 export const RETENTION_FILE = 'pb_settings/retention.json';
@@ -55,15 +56,15 @@ export function readRetention(root: string): Retention {
   };
 }
 
+/** A store's size as retention.json gives it, in bytes; none is no limit. */
 function bytesOf(size: number | string | undefined): number {
   if (size === undefined) return Number.POSITIVE_INFINITY;
-  if (typeof size === 'number') return size;
-  const m = /^(\d+(?:\.\d+)?)\s*(KB|MB|GB|B)?$/i.exec(size.trim());
-  if (!m)
-    throw new PbError('E_CONFIG', `"${size}" is not a size`, {
-      possibleCause: 'the size may be written in another form (500MB, 2GB or a number of bytes)',
+  const why = whyNot(size, 'size');
+  if (why || sizeBytes(size) < 0)
+    throw new PbError('E_CONFIG', `${RETENTION_FILE}: ${why?.message ?? `"${size}" is below 0`}`, {
+      possibleCause: 'the size may be written in another form (500MB, 2 GB or a number of bytes)',
     });
-  return Number(m[1]) * ({ b: 1, kb: 1e3, mb: 1e6, gb: 1e9 }[(m[2] ?? 'b').toLowerCase() as 'b'] ?? 1);
+  return sizeBytes(size);
 }
 
 interface LedgerLine {

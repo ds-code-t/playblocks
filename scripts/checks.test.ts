@@ -452,3 +452,52 @@ test('a shared utility is the one place its job is done, and its page is current
     'docs/reference/shared-utilities.md: run npm run backbone',
   );
 });
+
+test('boundary check: a value read by hand is refused however it is spelt', (t) => {
+  const root = tempDir(t, 'pb-value-readers-');
+  const real = JSON.parse(
+    readFileSync(join(import.meta.dirname, '..', 'src', 'modules.json'), 'utf8'),
+  ) as Record<string, { shared?: { copies?: unknown[] } }>;
+  mkdirSync(join(root, 'lexicon'), { recursive: true });
+  mkdirSync(join(root, 'm'), { recursive: true });
+  writeFileSync(join(root, 'lexicon', 'index.ts'), 'export const read = 1;\n');
+  writeFileSync(
+    join(root, 'modules.json'),
+    JSON.stringify({
+      lexicon: {
+        side: 'library',
+        deps: [],
+        shared: { about: 'Values.', copies: real.lexicon.shared?.copies },
+      },
+      m: { side: 'library', deps: [] },
+    }),
+  );
+  const refused = (line: string, noCopies: Record<string, string[]> = {}) => {
+    writeFileSync(join(root, 'm', 'index.ts'), `export function f(v: string) {\n  ${line}\n}\n`);
+    return checkBoundaries(root, {}, noCopies);
+  };
+  for (const line of [
+    "return v.trim() !== '' && !Number.isNaN(Number(v));",
+    'return Number.isFinite(Number(v));',
+    'return Number.isNaN(+v);',
+    'return !Number.isNaN(Number.parseFloat(v));',
+    String.raw`return /^-?\d+(\.\d+)?$/.test(v);`,
+    String.raw`return /^\d+(?:\.\d*)?$/.test(v);`,
+    'return Date.parse(v);',
+    'return new Date(v);',
+    'return new Date(String(v));',
+    String.raw`return /^(\d+)\s*(s|m|h|d)$/.exec(v);`,
+    String.raw`return /^(\d+)([smhd])$/.exec(v);`,
+    'return { s: 1000, m: 60000, h: 3600000 };',
+    "return { 'minute': 6e4 };",
+    'return { kb: 1024, mb: 1024 ** 2 };',
+  ])
+    assert.ok(refused(line).length, line);
+  for (const line of ['return new Date();', 'return Number(v) + 1;', 'return new Date(Date.now() - 60_000);'])
+    assert.deepEqual(refused(line), [], line);
+  // One that reads what a program wrote is listed by its piece, which leaves the list with the line.
+  assert.deepEqual(refused('return Date.parse(v);', { 'm/index.ts': ['Date.parse(v)'] }), []);
+  assert.deepEqual(refused('return 1;', { 'm/index.ts': ['Date.parse(v)'] }), [
+    'm/index.ts: holds no Date.parse(v) any more: take it off NO_COPIES',
+  ]);
+});

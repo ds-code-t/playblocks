@@ -238,8 +238,8 @@ export function truthy(v: unknown): boolean {
     const t = truthText(v);
     if (t === '') return false;
     if (FALSE_WORDS.includes(t)) return false;
-    if (!Number.isNaN(Number(t))) return Number(t) !== 0;
-    return true;
+    // Zero, by whichever mark its digits are written (0.00, 0,00, -0).
+    return !/^[+-]?[.,]?0[0.,]*$/.test(t);
   }
   if (Array.isArray(v)) return v.length > 0;
   if (typeof v === 'object') return Object.keys(v).length > 0;

@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, utimesSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { tempDir } from '../../scripts/testkit.ts';
-import { parseSize, pinLaunch, pruneOnce, pruneRecords } from './index.ts';
+import { pinLaunch, pruneOnce, pruneRecords } from './index.ts';
 
 const DAY = 86_400_000;
 
@@ -32,9 +32,10 @@ test('retention: past the days, oldest first; past the size, oldest first; newes
   launch(dir, 'g', 0, 1024);
   assert.deepEqual(pruneRecords(dir, { days: 30, size: 1500 }), ['d', 'f']);
   assert.ok(existsSync(join(dir, 'g')) && existsSync(join(dir, 'e')));
-  assert.equal(parseSize('2GB'), 2 * 1024 ** 3);
-  assert.equal(parseSize('500 mb'), 500 * 1024 ** 2);
-  assert.throws(() => parseSize('lots'));
+  // A size is read as a step reads one: a KB is 1000 bytes, a KiB 1024.
+  launch(dir, 'h', 0.4, 1024);
+  assert.deepEqual(pruneRecords(dir, { days: 30, size: '1.5 KB' }), ['h']);
+  assert.throws(() => pruneRecords(dir, { size: 'lots' }), /"lots" cannot be read as size/);
 });
 
 test('retention runs once per launch and never removes the running one', (t) => {

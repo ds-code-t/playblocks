@@ -92,7 +92,7 @@ A value type: a kind of value, written as a literal, read and compared.
 | `lowercase` | Text in lowercase: any text read as it is written in small letters. | `ensure the "Code" Text lowercase is "a-1"` | src/lexicon/types/index.ts |
 | `mask` | A value masked: it never shows in logs, records or pictures. | `save "{{token}}" mask as "token"` | src/lexicon/types/index.ts |
 | `minute-time` | A time of day to the minute: seconds are not counted when it is compared. | `10:05` | src/lexicon/types/index.ts |
-| `money` | An amount of money with its currency sign or code ($12.50, 12.50 EUR); a bare number is in the main unit. Two currencies are never compared. | `$12.50` | src/lexicon/types/index.ts |
+| `money` | An amount of money with its currency sign or code, in front or behind ($12.50, 12,50 €, 12.50 EUR); a bare number is in the main unit. Two currencies are never compared. | `$12.50` | src/lexicon/types/index.ts |
 | `number` | A number: digits, with a sign, a decimal mark and thousands groups as written (1,234.50 or 1.234,50); 1,234 alone reads only where the locale gives the decimal mark. The whole value is the number: "12 items" and "$40" are none. | `42` | src/lexicon/types/index.ts |
 | `option` | The options a Dropdown offers. | `ensure the "Colour" Dropdown options contain "Blue"` | src/backbone/definitions.ts |
 | `path` | A file or folder path: relative with "/" (uploads/report.pdf, the same on every OS, from the project folder), or absolute on one OS (C:\Users\dan\report.pdf on Windows, /home/dan/report.pdf on Linux and Mac). Steps check it for the machine they run on. | `uploads/report.pdf` | src/lexicon/types/index.ts |
@@ -109,7 +109,7 @@ A value type: a kind of value, written as a literal, read and compared.
 | `setting` | A setting of the Browser, by name. | `set the Browser "Screen size" setting to "390, 844"` | src/backbone/definitions.ts |
 | `size` | An amount of data: bytes, kilobytes (1000 bytes), megabytes and up, or KiB and MiB (1024). | `2 MB` | src/lexicon/types/index.ts |
 | `status` | An HTTP status. | `answer "/api/orders" with a "500" status` | src/backbone/definitions.ts |
-| `structure` | Keys, values and lists, as a data file or a service gives them. JSON, YAML and XML are three ways of writing one; a text is read as JSON unless it is said which. | `save "{{reply}}" structure as "order"` | src/lexicon/types/index.ts |
+| `structure` | Keys, values and lists, as a data file or a service gives them. JSON, YAML and XML are three ways of writing one; a text is read as JSON unless it is said which. The order of the keys does not count when two are compared, the order of a list does. | `save "{{reply}}" structure as "order"` | src/lexicon/types/index.ts |
 | `text` | Text, as it is written: any value read as its text. | `save the "Total" Cell text as "total"` | src/lexicon/types/index.ts |
 | `time` | A time of day: hours and minutes, with seconds and AM or PM as written. | `9:30` | src/lexicon/types/index.ts |
 | `title` | The page title. | `ensure the title is "Checkout"` | src/backbone/definitions.ts |

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
+import type { PbError } from '../registry/index.ts';
 import { bindLine, readCheck, readQuery, stepEngine } from '../steps/index.ts';
 import {
   convert,
@@ -460,11 +461,24 @@ describe('quantifiers: the worked table', () => {
       ],
     });
     const holds = async (src: string) => (await check(page, src)).pass;
-    // is a <type> asks the owner itself: an element is of an element type, never of a value type
+    // is a <type> asks the owner itself: an element is of an element type, and a line that asks one
+    // for a value type is refused, naming the one that asks what it holds
     assert.equal(await holds('the 1st Cell is a Cell'), true);
-    assert.equal(await holds('the 1st Cell is a number'), false, 'a Cell is not a number');
-    assert.equal(await holds('the 1st Cell is not a number'), true);
-    assert.deepEqual(await find(page, 'Cell that is a number'), []);
+    for (const src of ['the 1st Cell is a number', 'the 1st Cell is not a number'])
+      await assert.rejects(holds(src), (e: PbError) => {
+        assert.match(e.message, /"is a number" asks what a thing itself is, and no thing is a number/);
+        assert.match(e.possibleCause ?? '', /it equals a number, or contains a number/);
+        return true;
+      });
+    await assert.rejects(find(page, 'Cell that is a number'), /no thing is a number/);
+    await assert.rejects(holds('the 1st Cell is checked or is an integer'), /no thing is an integer/);
+    // What `it` stands for is known only when the step runs.
+    const it = parseCheck('it is a number', P);
+    const cell = page.find((n) => n.type === 'Cell');
+    await assert.rejects(
+      new Evaluator({ ...adapter(page), it: () => [cell] }).check(it.subject, it.claim),
+      /no thing is a number/,
+    );
     // ... and a value is of a value type
     assert.equal(await holds('the 1st Cell content is a number'), true);
     assert.equal(await holds('the 2nd Cell content is a number'), false, '"12 items" is not a number');
@@ -772,4 +786,118 @@ test('a search skips a blank value quietly and an unreadable one with a warning;
     ev(page(['N/A', 'null'])).set(over5),
     /none of the 2 could be compared: "N\/A" is blank/,
   );
+});
+
+test('a row none of whose cells could be compared is left out, and the search goes on', async () => {
+  const warned: string[] = [];
+  const priced = tree({
+    type: 'Page',
+    kids: [row('Ada', '$40'), row('Bo', 'call us'), row('Cy', 'N/A'), row('Di', '$1,234.50')],
+  });
+  // Each row's own Cells are asked: its name has no order either, so a row of none is one left out.
+  const ev = () => new Evaluator(adapter(priced), { warn: (m) => warned.push(m) });
+  const rows = async (src: string) =>
+    (await ev().set(parseQuery(src, P).query)).map((x) => ('node' in x ? textOf(x.node) : x.value));
+  assert.deepEqual(await rows('the Rows with a Cell that is greater than "$50"'), ['Di $1,234.50']);
+  assert.ok(
+    warned.some((m) => /^left out: .*"call us" has none/.test(m)),
+    warned.join('\n'),
+  );
+  assert.ok(
+    !warned.some((m) => /none of the \d+ could be compared/.test(m)),
+    'each said once, by what it is',
+  );
+  const c = parseCheck('no Row with a Cell that is greater than "$2,000.00" is present', P);
+  assert.equal((await ev().check(c.subject, c.claim)).pass, true);
+  // Where no row at all could be compared, the search itself cannot be told.
+  const none = tree({ type: 'Page', kids: [row('Ada', 'free'), row('Bo', 'call us')] });
+  await assert.rejects(
+    find(none, 'the Rows with a Cell that is greater than "$50"'),
+    /^PbError: none of the 2 could be compared: "greater than" compares values .*"Ada" has none$/,
+  );
+});
+
+test('is with a number or a named type: none of it answers no, an if takes its else, one that could be two stops', async () => {
+  const words = tree({ type: 'Page', kids: [row('Ada', '5', 'hello', '', '$5.00')] });
+  const holds = async (src: string, page = words) => (await check(page, src)).pass;
+  assert.equal(await holds('the 3rd Cell is 5'), false);
+  assert.equal(await holds('the 3rd Cell is not 5'), true);
+  assert.equal(await holds('the 4th Cell is not 5'), true, 'an empty one');
+  assert.equal(await holds('the 5th Cell is 5'), true, 'in the main unit of money');
+  assert.equal(await holds('the 5th Cell is not 5'), false);
+  assert.equal(await holds('no Cell is 7'), true);
+  assert.equal(await holds('some Cells are 5'), true);
+  assert.equal(await holds('no Row with a Cell that is 41 is present'), true);
+  assert.deepEqual(await find(words, 'the Cells that are 5'), ['5', '$5.00']);
+  assert.deepEqual(await find(words, 'the Cells that are not 5'), ['Ada', 'hello', '']);
+  // A type named after the thing asks the same.
+  assert.equal(await holds('the 3rd Cell money is "$5"'), false);
+  assert.equal(await holds('the 3rd Cell money is not "$5"'), true);
+  assert.equal(await holds('every Cell money is "$5"'), false);
+  assert.equal(await holds('the 3rd Cell date is "2026-12-24" or is "2026-12-25"'), false);
+  assert.match(
+    (await check(words, 'the 3rd Cell money is 5')).because ?? '',
+    /"hello" cannot be read as money/,
+  );
+  assert.match((await check(words, 'the 1st Cell is 5')).because ?? '', /"Ada" cannot be read as number/);
+  assert.equal((await check(words, 'the 2nd Cell is 6')).because, undefined);
+  await assert.rejects(holds('the 3rd Cell money is greater than "$5"'), /"hello" cannot be read as money/);
+  await assert.rejects(holds('the 3rd Cell is greater than 5'), /has none/);
+  // What the line writes has to be of the type: that is no answer about the page.
+  await assert.rejects(holds('the 2nd Cell money is "soon"'), /"soon" cannot be read as money/);
+  const two = tree({ type: 'Page', kids: [row('1,234', '12/10/2026')] });
+  for (const src of [
+    'the 1st Cell is 1234',
+    'the 1st Cell is not 1234',
+    'the 2nd Cell date is not "2026-12-10"',
+  ])
+    await assert.rejects(holds(src, two), /it could be/, src);
+  // An amount in euros held against a bare number, with its type named and without.
+  const euros = tree({ type: 'Page', kids: [row('1.234,50 €')] });
+  assert.equal(await holds('the 1st Cell money is "1234.5"', euros), true);
+  assert.equal(await holds('the 1st Cell money is greater than 1000', euros), true);
+});
+
+test('a type after a filter`s value belongs to that value, and a thing is in a thing', async () => {
+  const page = tree({ type: 'Page', kids: [row('save me', 'soon', '2026-12-10')] });
+  assert.deepEqual(await find(page, 'the Cells containing "SAVE ME" lowercase'), ['save me']);
+  await assert.rejects(find(page, 'the Cells containing "soon" date'), /"soon" cannot be read as date/);
+  assert.throws(() => bindLine('save every Cell in the "Orders" Table number as "m"', engine), {
+    message: /^nothing is in the number of a thing/,
+  });
+  assert.throws(() => bindLine('ensure the "Pay" Button is below the "Total" Text money', engine), {
+    message: /"money" cannot stand here/,
+  });
+  for (const line of [
+    'save every Cell number in the "Orders" Table as "m"',
+    'save every email Match in the "Contact" Cell text as "m"',
+    'ensure the "Due" Text date is after the "Start" Text date',
+  ])
+    bindLine(line, engine);
+});
+
+test('a bare number too long to hold is refused as the line is read, and one with a point says how it is written', () => {
+  for (const line of [
+    'ensure the "Order" Textbox is 90071992547409931',
+    'click the Row with a Cell that is 90071992547409931',
+  ])
+    assert.throws(() => bindLine(line, engine), {
+      message: /"90071992547409931" cannot be read as number: it has more digits than a number holds/,
+    });
+  bindLine('enter 90071992547409931 into the "Order" Textbox', engine);
+  const refusal = (line: string) => {
+    try {
+      bindLine(line, engine);
+    } catch (e) {
+      return e as PbError & { candidates?: string[] };
+    }
+    throw new Error(`${line} reads`);
+  };
+  const line = refusal('ensure the "Rate" Text is less than 6.5');
+  assert.match(line.message, /a number with a decimal point goes in quotes \("6\.5" number/);
+  assert.deepEqual(line.candidates, ['ensure the "Rate" Text is less than "6.5" number']);
+  assert.deepEqual(refusal('ensure the "Disk" Text size is 1.5 MB').candidates, [
+    'ensure the "Disk" Text size is "1.5 MB"',
+  ]);
+  assert.match(refusal('ensure the "Version" Text is 1.2.3').message, /1\.2\.3 goes in quotes \("1\.2\.3"\)/);
 });

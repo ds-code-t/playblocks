@@ -150,7 +150,7 @@ export function build(defs: Definitions, opts: { mode?: 'lr1' | 'lalr' } = {}): 
 type LexResult =
   | { ok: true; tokens: Token[] }
   /** `unknown`: the written word or name at the stop, when the stop is that the grammar does not know it. */
-  | { ok: false; at: number; message: string; unknown?: string };
+  | { ok: false; at: number; message: string; unknown?: string; instead?: string[] };
 
 const PICK = /^#\d+( from last)?( to #\d+( from last)?)?/;
 
@@ -252,6 +252,28 @@ export function lex(engine: Engine, text: string): LexResult {
       push('PICK', i, i + m[0].length);
       i += m[0].length;
     } else if (/\d/.test(ch)) {
+      // One with a decimal point is written as a value: with its unit, when the word after it is one.
+      const decimal = /^(\d+(?:\.\d+)+)(?:\s+([A-Za-z]+))?/.exec(rest);
+      if (decimal) {
+        const [all, n, word] = decimal;
+        const known = word && lexicon.get(word);
+        const unit = word && (!known || known.info?.kind === 'unit' || known.info?.kind === 'measure');
+        const [before, after] = [text.slice(0, i), text.slice(i + n.length)];
+        // Several points make no number: a version, an address.
+        const one = /^\d+\.\d+$/.test(n);
+        return {
+          ok: false,
+          at: i,
+          message: one
+            ? `a number with a decimal point goes in quotes ("${n}" number, or "${n} ${unit ? word : 'MB'}" with its unit)`
+            : `${n} goes in quotes ("${n}")`,
+          instead: [
+            ...(unit && one ? [`${before}"${n} ${word}"${text.slice(i + all.length)}`] : []),
+            ...(one ? [`${before}"${n}" number${after}`] : []),
+            `${before}"${n}"${after}`,
+          ],
+        };
+      }
       const ord = /^\d+(st|nd|rd|th)\b/.exec(rest);
       const num = /^\d+\b/.exec(rest);
       // A number right before `of` counts out of a set: the two are read as one word.
@@ -269,7 +291,7 @@ export function lex(engine: Engine, text: string): LexResult {
         return {
           ok: false,
           at: i,
-          message: 'a number with letters or a decimal point goes in single quotes',
+          message: 'a number with letters in it goes in quotes',
         };
     } else if (/[A-Z]/.test(ch)) {
       // A run of capitalised words is one name: the longest known name that starts here.
@@ -796,8 +818,10 @@ export function read(engine: Engine, text: string, opts: ReadOptions = {}): Read
   const hints = opts.hints !== false;
   const lexed = lex(engine, text);
   if (!lexed.ok) {
-    const tryThis = hints && lexed.unknown ? respell(engine, text, lexed.at) : [];
-    return tryThis.length ? { ...lexed, tryThis } : lexed;
+    const { instead, ...no } = lexed;
+    const reads = instead?.find((line) => read(engine, line, { hints: false }).ok);
+    const tryThis = !hints ? [] : reads ? [reads] : no.unknown ? respell(engine, text, no.at) : [];
+    return tryThis.length ? { ...no, tryThis } : no;
   }
   const parsed = parse(engine.tables, lexed.tokens);
   if (!parsed.ok) {
