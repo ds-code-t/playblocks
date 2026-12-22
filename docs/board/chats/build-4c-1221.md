@@ -3,7 +3,7 @@
 status: active
 purpose: Take step 4c of docs/plan.md: coverage, the templates and words no test uses, to completion
 started: 2026-12-22T00:09:37Z
-last seen: 2026-12-22T01:15:03Z
+last seen: 2026-12-22T02:15:30Z
 inbox mark: 2026-12-22T01:49:33Z
 
 ## Log
@@ -14,3 +14,4 @@ inbox mark: 2026-12-22T01:49:33Z
 - 2026-12-22T00:43:04Z 7 demo test files written (S62 to S68), the coverage map counts templates of several shapes; 3g's fixes taken in; next the full demo run, the always-run check, the docs
 - 2026-12-22T00:55:32Z every template and word has a test; the demo's tests of every word have an e2e file of their own (src/config/consumer-words.e2e.ts); writing the docs
 - 2026-12-22T01:15:03Z rebased; backbone, tsc and check pass; running the e2e files it touches before the push
+- 2026-12-22T02:15:30Z rebased over 3b, 3h and 3m; the last checks run, then the push
