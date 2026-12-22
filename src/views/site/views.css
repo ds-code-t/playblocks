@@ -24,18 +24,18 @@ pb-flip-book {
 }
 .fb-bar,
 .fb-head,
-.fb-filters {
+.en-filters {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: 0.6rem;
 }
 .fb-views button[aria-pressed="true"],
-.fb-filters button[aria-pressed="true"] {
+.en-filters button[aria-pressed="true"] {
   background: var(--accent);
   color: var(--accent-ink);
 }
-.fb-filters button {
+.en-filters button {
   font-size: 0.75rem;
   padding: 0.05rem 0.45rem;
   border-radius: 999px;
@@ -58,14 +58,15 @@ pb-flip-book {
   }
 }
 .fb-steps,
-.fb-rows {
+.en-rows {
   list-style: none;
   margin: 0;
   padding: 0;
   overflow: auto;
 }
 .fb-steps button,
-.fb-rows button {
+.en-rows button,
+.en-rows li > a:first-child {
   display: flex;
   gap: 0.5rem;
   width: 100%;
@@ -89,29 +90,41 @@ pb-flip-book {
 }
 .fb-steps .bad b,
 .fb-steps .bad span,
-.fb-rows .bad button {
+.en-rows .bad > :first-child {
   color: var(--bad);
 }
-.fb-entries {
+/* Where things stand in a list of what happened (pb-entries): in the flip book, on a page. */
+pb-entries {
   display: flex;
   flex-direction: column;
   gap: 0.4rem;
   min-height: 0;
 }
-.fb-entries input[type="search"] {
+pb-entries input[type="search"] {
   flex: 1;
   min-width: 6rem;
 }
-.fb-rows button {
+.en-rows button,
+.en-rows li > a:first-child {
   display: block;
   font-size: 0.8rem;
   overflow-wrap: anywhere;
+  text-decoration: none;
 }
-.fb-rows li:not(.past) {
+.en-rows li {
+  display: flex;
+  align-items: baseline;
+}
+.en-rows li > :not(:first-child) {
+  flex: none;
+}
+.en-rows li:not(.past) {
   opacity: 0.6;
 }
-.fb-rows i,
-.fb-rows em,
+.en-rows i,
+.en-rows em,
+.en-where,
+.en-none,
 .fb-address,
 .fb-none {
   color: var(--muted);

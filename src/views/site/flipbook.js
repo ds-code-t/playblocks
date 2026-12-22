@@ -8,12 +8,15 @@
  * What a pick does is the host's to say: the component gives `fb-pick` with the element and the place
  * the step stands in, and shows the `picked` and `scope` it is handed back. */
 import { ENTRY_GROUPS, momentAt, pictureOfStep } from '../records/moments.js';
+import './entries.js';
 import { detailsOf, elementAt, pageMarks, pictureMarks, stepsOnPage } from './marks.js';
 
-const { LitElement, html, nothing, classMap, styleMap, repeat } = window.pbLit;
+const { LitElement, html, nothing, classMap, styleMap } = window.pbLit;
 
 const NO_HUB =
   'This page is drawn where a hub answers: open the run in the Workbench or in a local dashboard.';
+/** Kinds of the log a person asks for: each press and key is on the picture already. */
+const QUIET = ['input'];
 const secs = (ms) => `${(ms / 1000).toFixed(1)} s`;
 const share = (chg) => (!chg ? '0%' : chg < 0.001 ? 'under 0.1%' : `${Math.round(chg * 1000) / 10}%`);
 /** A picture and a kept page of one read: what is known of the page's elements holds for the picture. */
@@ -37,9 +40,6 @@ class FlipBook extends LitElement {
     raw: { state: true },
     boxes: { state: true },
     changes: { state: true },
-    whole: { state: true },
-    find: { state: true },
-    off: { state: true },
     told: { state: true },
     note: { state: true },
     playing: { state: true },
@@ -57,8 +57,6 @@ class FlipBook extends LitElement {
     this.beside = '';
     this.others = {};
     this.t = 0;
-    this.find = '';
-    this.off = new Set(['input']);
     this.changes = true;
   }
 
@@ -76,9 +74,9 @@ class FlipBook extends LitElement {
 
   /**
    * Open a run by its id, at a moment: `failure`, a step (`{ st }`), an entry (`{ e }`) or a time.
-   * Gives false when there is nothing to show of it.
+   * `show` lists these kinds of its log alone. Gives false when there is nothing to show of it.
    */
-  async open(id, { at, view, beside = '' } = {}) {
+  async open(id, { at, view, beside = '', show } = {}) {
     this.stop();
     this.#seen.clear();
     this.told = this.picked = this.scope = undefined;
@@ -93,13 +91,18 @@ class FlipBook extends LitElement {
     const failed = m.pages.findLast((p) => p.name.endsWith('at the failure'));
     const entry = at?.e && [...m.steps, ...m.pictures, ...m.pages, ...m.marks].find((x) => x.e === at.e);
     if (at === 'failure' && failed) {
-      this.t = m.ms;
+      // Its own page and picture, whatever was kept after them while the test ended.
+      this.t = (m.pictures.find((p) => p.name === `failed: ${failed.name}`) ?? failed).t;
       this.boxes = true;
     } else if (at === 'failure') this.goStep((m.steps.find((s) => !s.ok) ?? m.steps[0])?.st);
     else if (at?.st !== undefined) this.goStep(at.st);
     else this.t = typeof at === 'number' ? at : (entry?.t ?? this.stops[0] ?? 0);
     if (beside) await this.setBeside(beside);
     this.#told();
+    if (show) {
+      await this.updateComplete;
+      this.querySelector('pb-entries').only(show);
+    }
     return true;
   }
 
@@ -440,38 +443,11 @@ class FlipBook extends LitElement {
     })}</ol>`;
   }
 
+  /** The log around the moment. */
   #entries(m) {
-    const kinds = ENTRY_GROUPS.filter((k) => !this.off.has(k));
-    const words = this.find.toLowerCase();
-    const all = this.run.rows(ENTRY_GROUPS);
-    const there = new Set(all.map((r) => r.kind));
-    const step = m.step;
-    const rows = all.filter(
-      (r) =>
-        kinds.includes(r.kind) &&
-        (this.whole || !step || (r.t >= step.t && r.t <= step.t + step.ms) || r.st === step.st) &&
-        (!words || r.text.toLowerCase().includes(words)),
-    );
-    const toggle = (k) => {
-      const off = new Set(this.off);
-      if (!off.delete(k)) off.add(k);
-      this.off = off;
-    };
-    return html`<div class="fb-entries" role="region" aria-label="The log around the moment">
-      <div class="fb-filters">${ENTRY_GROUPS.filter((k) => there.has(k)).map(
-        (k) =>
-          html`<button type="button" data-kind=${k} aria-pressed=${String(!this.off.has(k))} @click=${() => toggle(k)}>${k}</button>`,
-      )}</div>
-      <div class="fb-filters"><input type="search" placeholder="Find in the log" aria-label="Find in the log" .value=${this.find} @input=${(e) => (this.find = e.target.value)}>
-        <label><input type="checkbox" class="fb-whole" .checked=${!!this.whole} @change=${(e) => (this.whole = e.target.checked)}> whole run</label></div>
-      <ol class="fb-rows">${repeat(
-        rows.slice(0, 400),
-        (r) => `${r.ptr} ${r.t} ${r.kind}`,
-        (r) => html`<li class=${classMap({ bad: r.ok === false, past: r.t <= this.t })} data-kind=${r.kind}>
-          <button type="button" title=${r.ptr} @click=${() => this.go(r.t)}><i>${secs(r.t)}</i> <em>${r.kind}</em> ${r.text}</button></li>`,
-      )}</ol>
-      ${rows.length > 400 ? html`<p class="fb-none">${rows.length - 400} more: narrow them above.</p>` : nothing}
-    </div>`;
+    return html`<pb-entries class="fb-entries" role="region" aria-label="The log around the moment"
+      .rows=${this.run.rows} .kinds=${ENTRY_GROUPS} .quiet=${QUIET} .time=${secs} .step=${m.step} .now=${this.t}
+      none="Nothing was logged." @pb-entry=${(e) => this.go(e.detail.t)}></pb-entries>`;
   }
 
   #head(m) {

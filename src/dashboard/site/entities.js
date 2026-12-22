@@ -1,137 +1,110 @@
 /* The Entities page: the business entities the tests worked with (account=ACC-1, order=77), the most
-   often failing first, and for one entity everything linked to it: the tests and runs that used it, the
-   steps that read or wrote it, the entities that appeared with it, the service calls around it and the
-   errors of the failed runs. The same questions as the `entities` tool, asked of the same index in the
-   browser. */
-window.pbEntities = (() => {
-  const { html, render: draw } = window.pbLit;
-  const $ = (s) => document.querySelector(s);
-  const q = (sql, args) => window.pbQ(sql, args);
-  let open = null; // { kind, id }
-  let kindFilter = '';
+   often failing first; and one entity with every use of it (each opens that run's flip book there), the
+   tests and runs that used it, the entities that appeared with it, the service calls around it and the
+   errors of its runs. Its lists are the Entries view, and what it asks of the index is asked in one
+   file, the operation `entities`' own (src/dashboard/entities.ts). */
+import { entityLinks, entityList, entityUses } from './lib/dashboard/entities.js';
+import { entityText } from './lib/records/moments.js';
+import './lib/views/entries.js';
 
-  function list() {
-    return q(
-      `SELECT e.kind AS kind, e.entity_id AS id, count(DISTINCT e.run) AS runs,
-              count(DISTINCT CASE WHEN r.ok = 0 THEN e.run END) AS failed,
-              count(DISTINCT r.title) AS tests, max(r.started_at) AS lastSeen
-         FROM entities e JOIN runs r ON r.id = e.run
-        WHERE (? = '' OR e.kind = ?)
-        GROUP BY e.kind, e.entity_id ORDER BY failed DESC, runs DESC, e.kind, e.entity_id LIMIT 300`,
-      [kindFilter, kindFilter],
-    );
-  }
+const { html, nothing, render: draw } = window.pbLit;
 
-  function links(kind, id) {
-    const runIds = 'SELECT DISTINCT run FROM entities WHERE kind = ? AND entity_id = ?';
-    const a = [kind, id];
-    return {
-      tests: q(
-        `SELECT title, count(*) AS runs, sum(CASE WHEN ok = 0 THEN 1 ELSE 0 END) AS failed, max(started_at) AS lastSeen
-           FROM runs WHERE id IN (${runIds}) GROUP BY title ORDER BY failed DESC, runs DESC`,
-        a,
-      ),
-      runs: q(
-        `SELECT id, title, status, started_at FROM runs WHERE id IN (${runIds}) ORDER BY start_ms DESC LIMIT 40`,
-        a,
-      ),
-      steps: q(
-        `SELECT coalesce(s.title, e.step) AS step, e.use AS use, count(*) AS times
-           FROM entities e LEFT JOIN steps s ON s.run = e.run AND s.sid = e.step
-          WHERE e.kind = ? AND e.entity_id = ? GROUP BY 1, 2 ORDER BY times DESC LIMIT 20`,
-        a,
-      ),
-      linked: q(
-        `SELECT kind, entity_id AS id, count(DISTINCT run) AS together FROM entities
-          WHERE run IN (${runIds}) AND NOT (kind = ? AND entity_id = ?)
-          GROUP BY kind, entity_id ORDER BY together DESC LIMIT 20`,
-        [...a, ...a],
-      ),
-      calls: q(
-        `SELECT name, count(*) AS calls, sum(CASE WHEN status >= 400 OR status = 0 THEN 1 ELSE 0 END) AS failed
-           FROM calls WHERE run IN (${runIds}) GROUP BY name ORDER BY calls DESC LIMIT 20`,
-        a,
-      ),
-      errors: q(
-        `SELECT scope, msg, count(*) AS times FROM errors WHERE run IN (${runIds}) GROUP BY scope, msg ORDER BY times DESC LIMIT 10`,
-        a,
-      ),
-    };
-  }
+const when = (ms) => (ms ? new Date(ms).toLocaleString() : '');
+const many = (n, what) => `${n} ${what}${n === 1 ? '' : 's'}`;
 
-  const chip = (kind, id, extra) =>
-    html`<a href="#" class="chip" data-open-entity=${`${kind}=${id}`} @click=${(e) => {
-      e.preventDefault();
-      open = { kind, id };
-      render();
-    }}>${kind}=${id}${extra ? html` <span class="muted">${extra}</span>` : ''}</a>`;
+/**
+ * The page, in its place on the dashboard. `ask` is one question of the index; `flipBook` gives the
+ * address of a run's flip book at a use, `showRun` and `showTest` open the list there.
+ */
+export function entitiesPage({ root, ask, flipBook, showRun, showTest }) {
+  let of; // the entity shown: { kind, id }
+  let all; // every entity, asked once for each index
 
-  function card() {
-    const l = links(open.kind, open.id);
-    const failed = l.runs.filter((r) => r.status !== 'passed' && r.status !== 'skipped').length;
-    return html`<article class="entity" data-entity-card=${`${open.kind}=${open.id}`}>
-      <p><a href="#" @click=${(e) => {
-        e.preventDefault();
-        open = null;
-        render();
-      }}>← all entities</a></p>
-      <h2>${open.kind}=${open.id}</h2>
-      <p>${l.runs.length} recent run${l.runs.length === 1 ? '' : 's'} of ${l.tests.length} test${l.tests.length === 1 ? '' : 's'} used it; <b class=${failed ? 'bad' : ''}>${failed} failed</b>.</p>
+  const open = (entity) => (e) => {
+    e?.preventDefault();
+    of = entity;
+    render();
+  };
+
+  /** Every entity: a row for each, last seen and how its runs ended. */
+  const everyEntity = () =>
+    entityList(ask, { max: Number.POSITIVE_INFINITY }).map((r) => ({
+      t: Date.parse(r.lastSeen),
+      kind: r.kind,
+      text: entityText(r),
+      where: `${many(r.runs, 'run')}, ${r.failed} failed, ${many(r.tests, 'test')}`,
+      ...(r.failed ? { ok: false } : {}),
+      entity: { kind: r.kind, id: r.id },
+    }));
+
+  /** Every use of one entity, the latest first: in which test and step, and what for. */
+  const usesOf = (entity) =>
+    entityUses(ask, entity)
+      .reverse()
+      .map((u) => ({
+        t: u.at,
+        kind: u.use,
+        text: u.title,
+        where: u.step,
+        ...(u.ok ? {} : { ok: false }),
+        href: flipBook(u),
+      }));
+
+  function card(l) {
+    return html`<article class="entity" data-entity-card=${l.entity}>
+      <p><a href="#" @click=${open(undefined)}>← all entities</a></p>
+      <h2>${l.entity}</h2>
+      <p>${l.summary}.</p>
       <p class="history">${l.runs.map(
         (r) =>
-          html`<a href="#" class=${`dot ${r.status === 'passed' ? 'ok' : r.status === 'skipped' ? '' : 'bad'}`} title=${`${r.started_at}: ${r.title} ${r.status}`} @click=${(
+          html`<a href="#" class=${`dot ${r.status === 'passed' ? 'ok' : r.status === 'skipped' ? '' : 'bad'}`} title=${`${r.at}: ${r.title} ${r.status}`} @click=${(
             e,
           ) => {
             e.preventDefault();
-            window.pbApp.showRun(r.id);
+            showRun(r.id);
           }}></a>`,
       )}</p>
+      <h3>Where it was used</h3>
+      <pb-entries .rows=${usesOf(of)} .time=${when}></pb-entries>
       <h3>Tests</h3>
       <ul>${l.tests.map(
         (t) =>
           html`<li><a href="#" data-test=${t.title} @click=${(e) => {
             e.preventDefault();
-            window.pbApp.showTest(t.title);
+            showTest(t.title);
           }}>${t.title}</a> <span class=${t.failed ? 'bad' : 'muted'}>${t.failed} of ${t.runs} failed</span></li>`,
       )}</ul>
-      ${l.steps.length ? html`<h3>Steps that used it</h3><ul>${l.steps.map((s) => html`<li>${s.step} <span class="muted">(${s.use}, ${s.times}×)</span></li>`)}</ul>` : ''}
       <h3>Linked entities</h3>
-      ${l.linked.length ? html`<p class="linked">${l.linked.map((x) => html`${chip(x.kind, x.id, `${x.together}×`)} `)}</p>` : html`<p class="muted">No other entity appeared in the same runs.</p>`}
-      ${l.calls.length ? html`<h3>Service calls in those runs</h3><ul>${l.calls.map((c) => html`<li>${c.name} <span class=${c.failed ? 'bad' : 'muted'}>${c.calls} calls${c.failed ? `, ${c.failed} failed` : ''}</span></li>`)}</ul>` : ''}
-      ${l.errors.length ? html`<h3>Errors</h3><ul>${l.errors.map((x) => html`<li><span class="muted">${x.scope}</span> ${String(x.msg).split('\n')[0]} <span class="muted">(${x.times}×)</span></li>`)}</ul>` : ''}
+      ${
+        l.linked.length
+          ? html`<p class="linked">${l.linked.map((x) => html`<a href="#" class="chip" data-open-entity=${entityText(x)} @click=${open(x)}>${entityText(x)} <span class="muted">${x.together}×</span></a> `)}</p>`
+          : html`<p class="muted">No other entity appeared in the same runs.</p>`
+      }
+      ${l.calls.length ? html`<h3>Service calls in those runs</h3><ul>${l.calls.map((c) => html`<li>${c.name} <span class=${c.failed ? 'bad' : 'muted'}>${many(c.calls, 'call')}${c.failed ? `, ${c.failed} failed` : ''}</span></li>`)}</ul>` : nothing}
+      ${l.errors.length ? html`<h3>Errors</h3><ul>${l.errors.map((x) => html`<li><span class="muted">${x.scope}</span> ${x.msg} <span class="muted">(${x.times}×)</span></li>`)}</ul>` : nothing}
     </article>`;
   }
 
   function render() {
-    const root = $('#entities-view');
-    if (open) {
-      draw(card(), root);
-      return;
-    }
-    const rows = list();
-    const kinds = [...new Set(q('SELECT DISTINCT kind FROM entities ORDER BY kind', []).map((r) => r.kind))];
+    const links = of && entityLinks(ask, of);
+    if (!links) of = undefined;
+    all ??= everyEntity();
+    // The list stays as it was narrowed while one of its entities is open.
     draw(
-      html`<p><label>Kind <select @change=${(e) => {
-        kindFilter = e.target.value;
-        render();
-      }}>
-          <option value="">any</option>${kinds.map((k) => html`<option ?selected=${k === kindFilter}>${k}</option>`)}
-        </select></label></p>
-        ${
-          rows.length
-            ? html`<table class="trials entities"><thead><tr><th>entity</th><th>runs</th><th>failed</th><th>tests</th><th>last seen</th></tr></thead>
-              <tbody>${rows.map((r) => html`<tr data-entity-row=${`${r.kind}=${r.id}`}><td>${chip(r.kind, r.id)}</td><td>${r.runs}</td><td class=${r.failed ? 'bad' : ''}>${r.failed}</td><td>${r.tests}</td><td>${r.lastSeen ? new Date(r.lastSeen).toLocaleString() : ''}</td></tr>`)}</tbody></table>`
-            : html`<p class="muted">No entities yet. A test names what it works with: <code>entity('account', 'ACC-1')</code>, or a step that saves one.</p>`
-        }`,
+      html`<div class="entities" ?hidden=${!!links}>${
+        all.length
+          ? html`<pb-entries plain .rows=${all} .time=${when} @pb-entry=${(e) => open(e.detail.entity)()}></pb-entries>`
+          : html`<p class="muted">No entities yet. A test names what it works with: <code>entity('account', 'ACC-1')</code>, or a step that tracks one.</p>`
+      }</div>${links ? card(links) : nothing}`,
       root,
     );
   }
 
   return {
     render,
-    open: (kind, id) => {
-      open = { kind, id };
-      render();
+    /** The index was loaded again: what was asked of it is asked anew. */
+    renew() {
+      all = undefined;
     },
   };
-})();
+}

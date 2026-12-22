@@ -1,7 +1,8 @@
 // The dashboard's flip book, on a real run: the pictures, the marks over them, the log around the
 // moment and the playhead that moves them all; a failure opens with every element's box, and a click
-// tells what one is. Built for a site with no hub, the pictures and the log are there and a page says
-// where it can be drawn.
+// tells what one is; the run page links it, and each entity the run worked with opens it where it was
+// used. Built for a site with no hub, the pictures and the log are there and a page says where it can
+// be drawn.
 import assert from 'node:assert/strict';
 import { existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
@@ -13,11 +14,16 @@ import { detectBrowsers, runTests } from '../config/index.ts';
 import { startWorkbench } from '../workbench/index.ts';
 import { buildSite, staticServer } from './site.ts';
 
-const SPEC = `import { pb, test } from 'playblocks';
+const SPEC = `import { entity, pb, step, test } from 'playblocks';
 test('order', async ({ page }) => {
   await page.setContent('<h1>Order</h1><label>Name <input id="n"></label><button onclick="document.getElementById(\\'out\\').textContent = \\'Card declined\\'">Pay</button><p id="out"></p>');
+  await step('look up the account', async () => {
+    entity('account', 'ACC-1', { role: 'buyer' }, 'read');
+    entity('account', 'ACC-2', undefined, 'write');
+  });
   await pb('enter "Ada" into the "Name" Textbox');
   await pb('click the "Pay" Button');
+  await pb('track "ORD-7" under "order" that was created');
   await pb('ensure the "Order placed" Text is visible');
 });
 `;
@@ -79,11 +85,45 @@ test("a run's flip book, with a hub and without one", async (t) => {
   assert.equal(await page.locator('.fb-step').getAttribute('title'), 'click the "Pay" Button');
   assert.ok((await page.locator('.fb-other').count()) >= 1, 'the step before is numbered too');
   // The log around the moment, narrowed to words; a row moves the playhead.
-  await page.check('.fb-whole');
+  await page.check('.en-whole');
   await page.fill('.fb-entries input[type="search"]', 'enter "Ada"');
-  assert.ok(await page.locator('.fb-rows li').count());
-  await page.locator('.fb-rows button').first().click();
+  await page.locator('.en-rows [data-kind="steps"] button').click();
   assert.match((await where()) ?? '', /enter "Ada" into the "Name" Textbox/);
+  // The entities of the run alone, each with the step that recorded it; none was in the step shown.
+  await page.fill('.fb-entries input[type="search"]', '');
+  await page.click('.fb-entries [data-kind="entities"]');
+  const told = (p: Page) => p.locator('.fb-entries .en-rows li').allInnerTexts();
+  const entities = [
+    /account=ACC-1 read look up the account$/,
+    /account=ACC-2 write look up the account$/,
+    /order=ORD-7 created track "ORD-7" under "order" that was created$/,
+  ];
+  const areEntities = (rows: string[]) => {
+    assert.equal(rows.length, entities.length, rows.join('\n'));
+    for (const [i, re] of entities.entries()) assert.match(rows[i], re);
+  };
+  areEntities(await told(page));
+  await page.uncheck('.en-whole');
+  assert.match((await page.textContent('.en-none')) ?? '', /None in this step, 3 in the whole run/);
+  await page.check('.en-whole');
+  await page.locator('.en-rows button', { hasText: 'ORD-7' }).click();
+  assert.match((await where()) ?? '', /track "ORD-7" under "order"/);
+
+  // The run page lists the same, and links the flip book: at an entity, and at the failure.
+  const list = await open(`${new URL(hub.url).origin}/dashboard/?t=${hub.token}`);
+  await list.locator('#runs tbody tr[data-run]').click();
+  areEntities(await list.locator('#d-entities .en-rows li > a:first-child').allInnerTexts());
+  await list.locator('#d-entities [data-entity="account=ACC-2"]').click();
+  assert.equal(await list.inputValue('#f-entity'), 'account=ACC-2');
+  await list.locator('#d-entities .en-rows a', { hasText: 'ORD-7' }).click();
+  await list.waitForSelector('.fb-entries .en-rows li');
+  areEntities(await told(list));
+  assert.match((await list.textContent('.fb-where')) ?? '', /track "ORD-7" under "order"/);
+  await list.goBack();
+  await list.waitForSelector('body[data-ready]');
+  await list.locator('#runs tbody tr[data-run]').click();
+  await list.locator('#detail a', { hasText: 'at the failure' }).click();
+  await list.waitForSelector('.fb-act');
 
   // Opened at the failure: every element over its picture, and what one is.
   const failed = await open(at('&at=failure'));
@@ -108,6 +148,9 @@ test("a run's flip book, with a hub and without one", async (t) => {
   await hosted.waitForFunction(
     () => (document.querySelector('.fb-picture img') as HTMLImageElement)?.naturalWidth > 0,
   );
+  await hosted.click('.fb-entries [data-kind="entities"]');
+  await hosted.check('.en-whole');
+  areEntities(await told(hosted));
   await hosted.click('[data-view="page"]');
   await hosted.waitForFunction(() =>
     /where a hub answers/.test(document.querySelector('.fb-sides')!.textContent ?? ''),

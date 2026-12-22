@@ -1,7 +1,7 @@
 /* Where the views read a run from: its record, as a site holds it (`records/<run>/`), and the pages it
  * kept, which only a hub can draw (a local dashboard or the Workbench). One way for every site: the
  * hub's address and token are all that differ. */
-import { entriesOf, entryRows, momentsOf, signalRows } from '../records/moments.js';
+import { ENTRY_GROUPS, entriesOf, entryRows, momentsOf, signalRows } from '../records/moments.js';
 
 /**
  * A run as the views read it. `base` is where the dashboard's site is; `token` lets a page of the hub
@@ -33,20 +33,25 @@ export function recordSource({ base = '', token } = {}) {
     return pages.get(key);
   };
   return {
-    /** A run by its id (`launch/folder`): its moments, and its log's rows by group. */
+    /** A run by its id (`launch/folder`): its moments, and its log's rows, each with the step it was in. */
     async open(id) {
       const log = await text(`records/${id}/log.jsonl`);
       if (log === undefined) return undefined;
       const entries = entriesOf(log);
       const signals = signalRows((await text(`records/${id}/signals.jsonl`)) ?? '', entries, id);
       const launch = id.split('/')[0];
+      const moments = momentsOf(entries);
+      const titles = new Map(moments.steps.map((s) => [s.st, s.title]));
+      const all = { from: 0, to: Number.POSITIVE_INFINITY, kinds: ENTRY_GROUPS, run: id };
       return {
         id,
         launch,
         test: entries.find((e) => e.k === 'test'),
-        moments: momentsOf(entries),
-        rows: (kinds) =>
-          entryRows(entries, signals, { from: 0, to: Number.POSITIVE_INFINITY, kinds, run: id }),
+        moments,
+        // A step's own row, and the phrase that is the whole of one, say it already.
+        rows: entryRows(entries, signals, all).map((r) =>
+          (titles.get(r.st) ?? r.text) === r.text ? r : { ...r, where: titles.get(r.st) },
+        ),
         picture: (p) => address(`records/${launch}/${p.file}`),
         page: (p, against) =>
           pageOf({ launch, frame: p.frame, ...(against ? { against: against.frame } : {}) }),

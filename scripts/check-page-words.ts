@@ -42,6 +42,11 @@
 // into element types, in an object (`{ button: 'Button', link: 'Link' }`) or in a function that gives
 // two or more types' names, names elements by itself, and fails.
 //
+// What is asked of an index about business entities is asked in one file, which the page loads
+// (src/dashboard/entities.ts at `lib/dashboard/entities.js`): a page script whose SQL reads the table
+// `entities` asks a second time, and fails. The one search (src/dashboard/site/search.js, which Node
+// loads too) keeps its filter by an entity.
+//
 // Usage: node scripts/check-page-words.ts [root]. Exits non-zero and lists each copy it found.
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
@@ -513,6 +518,23 @@ export function namersIn(file: string, text: string, known = namesOfTypes()): Fo
   return out;
 }
 
+/** The one search, a page script that Node loads too: it filters runs by an entity. */
+const SEARCH = 'src/dashboard/site/search.js';
+const READS_ENTITIES = /\b(?:from|join)\s+["'`[]?entities\b/i;
+
+/** Where a page script asks an index about business entities by itself. */
+export function entityQuestionsIn(file: string, text: string): Found[] {
+  if (file === SEARCH) return [];
+  const sf = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.JS);
+  return texts(sf)
+    .filter((t) => READS_ENTITIES.test(t.text))
+    .map((t) => ({
+      file,
+      line: sf.getLineAndCharacterOfPosition(t.at.getStart(sf)).line + 1,
+      what: 'SQL over the entities: ask src/dashboard/entities.ts (lib/dashboard/entities.js)',
+    }));
+}
+
 /** What a list of blocks of the table of structures is called in a finding. */
 const BLOCK_LIST = 'blocks of the structures';
 
@@ -533,7 +555,7 @@ export function pageCopies(
   const known = namesOfTypes();
   for (const f of pageScripts(root)) {
     const text = readFileSync(join(root, f), 'utf8');
-    out.push(...namersIn(f, text, known));
+    out.push(...namersIn(f, text, known), ...entityQuestionsIn(f, text));
     const copies = servedCopiesIn(f, text, served);
     const lists = copies.filter((c) => c.what.includes(BLOCK_LIST));
     out.push(...copies.filter((c) => !listsToMove.includes(f) || !lists.includes(c)));
@@ -570,7 +592,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     );
   if (copies.length)
     console.error(
-      `page-words check: ${copies.length} colour value(s) or served table(s) in page scripts: a colour is a role of roles.css (pbRole), a table is served by the program (tables.js)`,
+      `page-words check: ${copies.length} colour value(s), served table(s) or question(s) in page scripts: a colour is a role of roles.css (pbRole), a table is served by the program (tables.js), a question about entities is in src/dashboard/entities.ts`,
     );
   if (found.length || copies.length) process.exit(1);
   console.log(

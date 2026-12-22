@@ -1,10 +1,10 @@
-import { entitiesOp } from './entities.ts';
+import { type Ask, entityLinks, entityList, entityOf } from './entities.ts';
 import { servicesOps } from './services.ts';
 import { triageOp } from './triage.ts';
 import { join, relative, resolve } from 'node:path';
 import { resultsDir } from '../record-tools/index.ts';
 import { defineOp, type OpDef, PbError } from '../registry/index.ts';
-import { overlapOp, queryOp, stepsOp, xrefOp } from './query.ts';
+import { openIndex, overlapOp, queryOp, stepsOp, xrefOp } from './query.ts';
 import { deletionPrUrl, readRetention, RETENTION_FILE, writeRequest } from './admin.ts';
 import { applyPublished, publishRecords } from './publish.ts';
 import { buildSite, serveDashboard } from './site.ts';
@@ -28,6 +28,31 @@ export const buildOp = defineOp({
     const page = join(r.out, 'index.html');
     process.stderr.write(`PlayBlocks dashboard: ${page}${r.runs ? '' : ' (no runs yet)'}\n`);
     return { ...r, out: relative(ctx.cwd, r.out) || '.', file: relative(ctx.cwd, r.file), page };
+  },
+});
+
+const entitiesOp = defineOp({
+  name: 'entities',
+  group: 'records',
+  summary:
+    'Business entities the tests worked with (account=ACC-1), the most often failing first: runs, failed runs, tests, last seen; --of kind=id shows everything linked to one',
+  tags: { ...tags, effect: 'read' },
+  params: {
+    of: { type: 'string', pos: 0, desc: 'one entity: kind=id (or just the id)' },
+    kind: { type: 'string', desc: 'only this kind' },
+    max: { type: 'number', default: 100 },
+  },
+  async run(i: { of?: string; kind?: string; max: number }, ctx) {
+    const db = await openIndex(ctx);
+    const ask: Ask = (sql, args = []) => db.prepare(sql).all(...args);
+    try {
+      if (!i.of) return entityList(ask, { kind: i.kind, max: i.max });
+      const one = entityLinks(ask, entityOf(i.of));
+      if (!one) throw new PbError('E_NOT_FOUND', `no run used ${i.of}`);
+      return one;
+    } finally {
+      db.close();
+    }
   },
 });
 

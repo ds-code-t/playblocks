@@ -9,6 +9,7 @@ import { unusedExports } from './check-exports.ts';
 import { checkLicenses, licenseAllowed } from './check-licenses.ts';
 import {
   colourValuesIn,
+  entityQuestionsIn,
   grammarWordKinds,
   namersIn,
   pageCopies,
@@ -115,6 +116,24 @@ test('export check: an export no other file imports is reported; an index, a laz
     'src/a/a.ts: dead',
     'src/a/index.ts: handedToNobody',
   ]);
+});
+
+test('export check: a name a page script imports from a served file is used, and no other of the file', (t) => {
+  const root = tempDir(t, 'pb-exports-page-');
+  execFileSync('git', ['init', '-q'], { cwd: root });
+  mkdirSync(join(root, 'src', 'list', 'site'), { recursive: true });
+  writeFileSync(
+    join(root, 'src', 'list', 'ask.ts'),
+    ['one', 'two', 'three', 'dead'].map((n) => `export const ${n} = 1;\n`).join(''),
+  );
+  writeFileSync(
+    join(root, 'src', 'list', 'site', 'page.js'),
+    "import { one, two as second } from './lib/list/ask.js';\nimport { three } from '../list/ask.js';\n",
+  );
+  assert.deepEqual(
+    unusedExports(root).map((u) => u.name),
+    ['dead'],
+  );
 });
 
 test('export check: a file nested far deeper than a recursive walk could go is read', (t) => {
@@ -299,6 +318,25 @@ test('page-words check: a page script asks the program what an element is called
   );
   // One type named alone, and a label beside a role that is no type's, are the script's own.
   assert.deepEqual(found("const a = { button: 'Button', link: 'https://x' }; const f = () => 'Button';"), []);
+});
+
+test('page-words check: what is asked of an index about entities is asked in one file', () => {
+  const found = (text: string, file = 'src/demo/site/list.js') =>
+    entityQuestionsIn(file, text).map((f) => `${f.line}: ${f.what}`);
+  const what = 'SQL over the entities: ask src/dashboard/entities.ts (lib/dashboard/entities.js)';
+  assert.deepEqual(
+    found(
+      [
+        "q('SELECT DISTINCT run FROM entities WHERE kind = ?', [k]);",
+        'q(`SELECT count(*) FROM runs r JOIN "entities" e ON e.run = r.id WHERE r.id IN ${ids}`);',
+        'q(`SELECT * FROM runs WHERE id IN ${ids} AND id IN (SELECT run\n  from entities)`);',
+      ].join('\n'),
+    ),
+    [`1: ${what}`, `2: ${what}`, `3: ${what}`],
+  );
+  assert.deepEqual(found("q('SELECT * FROM steps WHERE run = ?', [r.id]); say('no entities');"), []);
+  // The one search filters runs by an entity; Node loads the same file.
+  assert.deepEqual(found("x('SELECT run FROM entities');", 'src/dashboard/site/search.js'), []);
 });
 
 test('package check: a vendored file is there once', () => {

@@ -1,6 +1,11 @@
 /* PlayBlocks dashboard: a static app over index.db (SQLite in the browser via sql.js).
    The same files run locally (playblocks dashboard serve) and on GitHub Pages.
    Extra sources: ?src=<url of another index.db> (repeatable); rows are merged. */
+import { entitiesPage } from './entities.js';
+import { entityCounts, entityMarks, entityOf, entityUses, runsSharing } from './lib/dashboard/entities.js';
+import { entityText } from './lib/records/moments.js';
+import './lib/views/entries.js';
+
 (() => {
   // Every view is a Lit template, rendered into its container (light DOM, so the page's
   // styles and selectors apply). Lit escapes values, so no HTML strings are built by hand.
@@ -76,8 +81,19 @@
     return out;
   }
 
-  // The Entities page (entities.js) asks the same index.
-  window.pbQ = q;
+  /**
+   * Where a run's flip book opens, in the dashboard its index is of: at a time of the run (ms) or its
+   * `failure`, with one kind of its log listed alone when that is given.
+   */
+  function flipBook(src, run, at, kind) {
+    const ask = new URLSearchParams({
+      run,
+      ...(at === undefined ? {} : { at: String(at) }),
+      ...(kind ? { show: kind } : {}),
+    });
+    const page = src === SOURCES[0] ? 'flip.html' : new URL('flip.html', new URL(src, location.href)).href;
+    return `${page}?${ask}`;
+  }
 
   // ---------- a light index: each run's own file, fetched when it is shown ----------
   // A published index keeps one light row per run; a run's steps, log lines and whole errors are
@@ -126,6 +142,7 @@
     }
     for (const d of dbs) d.db.close();
     dbs = loaded;
+    entities.renew();
     details.clear();
     light.clear();
     for (const d of loaded) {
@@ -187,8 +204,7 @@
     const f = filters();
     const { sql, args } = where(f);
     state.runs = q(
-      `SELECT r.*, (SELECT count(*) FROM entities e WHERE e.run = r.id) AS n_entities,
-              (SELECT count(*) FROM errors x WHERE x.run = r.id) AS n_errors
+      `SELECT r.*, (SELECT count(*) FROM errors x WHERE x.run = r.id) AS n_errors
          FROM runs r ${sql} ORDER BY r.start_ms DESC LIMIT 20000`,
       args,
     );
@@ -236,6 +252,7 @@
       ))
         counts.set(`${c.run}:${key}`, c.n);
     }
+    if (show('entities')) for (const [run, n] of entityCounts(q, ids)) counts.set(`${run}:n_entities`, n);
     const cell = (r, k, on) => (on ? html`<td>${counts.get(`${r.id}:${k}`) ?? r[k] ?? 0}</td>` : nothing);
     const pad = (h) =>
       h > 0
@@ -335,7 +352,7 @@
     // A light index and the run's own file both hold its errors: the whole ones, once loaded.
     const allErrors = q('SELECT * FROM errors WHERE run = ?', [r.id]);
     const errors = allErrors.some((e) => e._own) ? allErrors.filter((e) => e._own) : allErrors;
-    const ents = q('SELECT * FROM entities WHERE run = ? ORDER BY at', [r.id]);
+    const ents = entityUses(q, { run: r.id });
     const logs = q('SELECT * FROM logs WHERE run = ? ORDER BY at', [r.id]);
     const calls = q('SELECT * FROM calls WHERE run = ? ORDER BY at', [r.id]);
     const files = q('SELECT * FROM attachments WHERE run = ? ORDER BY idx', [r.id]);
@@ -349,9 +366,7 @@
     const url = (f) => `records/${r.id.split('/').map(encodeURIComponent).join('/')}/${f}`;
     const shots = files.filter((a) => a.file && String(a.type).startsWith('image/') && local);
     const entity = (e) =>
-      html`<a href="#" class="chip" data-entity=${`${e.kind}=${e.entity_id}`}>${e.kind}=${e.entity_id}${
-        e.use && e.use !== 'mention' ? html` <i>${e.use}</i>` : nothing
-      }</a>`;
+      html`<a href="#" class="chip" data-entity=${`${e.kind}=${e.id}`}>${entityText(e)}</a>`;
     const stepLine = (s) => {
       const own = ents.filter((e) => e.step === s.path);
       const links = s.ok
@@ -391,7 +406,16 @@ ${String(e.msg)
       <section data-group="data"><h3>Data</h3>
         ${
           show('entities')
-            ? html`<p id="d-entities">${ents.length ? ents.map((e) => html`${entity(e)} `) : html`<span class="muted">no entities</span>`}</p>`
+            ? html`<pb-entries id="d-entities" plain none="no entities" .time=${time} .rows=${ents.map(
+                (e) => ({
+                  t: e.t,
+                  kind: e.kind,
+                  text: entityText(e),
+                  where: e.step,
+                  href: flipBook(r._src, r.id, e.t, 'entities'),
+                  of: `${e.kind}=${e.id}`,
+                }),
+              )} .beside=${(e) => html`<a href="#" class="chip" data-entity=${e.of} title=${`Every run that used ${e.of}`}>its runs</a>`}></pb-entries>`
             : nothing
         }
         ${
@@ -421,11 +445,7 @@ ${String(e.msg)
       </section>
       <section data-group="artifacts"><h3>Artifacts</h3>
         ${shots.map((a) => html`<a href=${url(a.file)} target="_blank"><img class="shot" alt=${a.name} src=${url(a.file)}></a>`)}
-        <ul>${
-          r._src
-            ? nothing
-            : html`<li><a href=${`flip.html?run=${encodeURIComponent(r.id)}`}>Flip book</a>${r.status === 'passed' ? nothing : html` · <a href=${`flip.html?run=${encodeURIComponent(r.id)}&at=failure`}>at the failure</a>`}</li>`
-        }${files
+        <ul><li><a href=${flipBook(r._src, r.id)}>Flip book</a>${r.status === 'passed' ? nothing : html` · <a href=${flipBook(r._src, r.id, 'failure')}>at the failure</a>`}</li>${files
           .filter((a) => !shots.includes(a))
           .map(
             (a) =>
@@ -491,14 +511,7 @@ ${String(e.msg)
     const out = new Map();
     if (!pick) return out;
     if (pick.entity) {
-      const [k, id] = pick.entity.includes('=') ? pick.entity.split('=') : ['', pick.entity];
-      for (const x of q(
-        k
-          ? 'SELECT DISTINCT run FROM entities WHERE kind = ? AND entity_id = ?'
-          : 'SELECT DISTINCT run FROM entities WHERE entity_id = ?',
-        k ? [k, id] : [id],
-      ))
-        out.set(x.run, pick.entity);
+      for (const u of entityUses(q, entityOf(pick.entity))) out.set(u.run, pick.entity);
       return out;
     }
     const r = q('SELECT id, parent, rerun_of FROM runs WHERE id = ?', [pick.run])[0];
@@ -507,12 +520,7 @@ ${String(e.msg)
     if (r.rerun_of) out.set(r.rerun_of, 'rerun of');
     for (const k of q('SELECT id FROM runs WHERE rerun_of = ? OR parent = ?', [r.id, r.id]))
       out.set(k.id, 'rerun');
-    for (const e of q(
-      `SELECT DISTINCT o.run, o.kind || '=' || o.entity_id AS label FROM entities m JOIN entities o
-         ON o.kind = m.kind AND o.entity_id = m.entity_id AND o.run != m.run WHERE m.run = ?`,
-      [r.id],
-    ))
-      if (!out.has(e.run)) out.set(e.run, e.label);
+    for (const [run, entity] of runsSharing(q, r.id)) if (!out.has(run)) out.set(run, entity);
     return out;
   }
 
@@ -553,7 +561,6 @@ ${String(e.msg)
     }
     return out;
   }
-  window.pbVersionMarks = versionMarks;
 
   function renderTimeline() {
     const sc = scaleNow();
@@ -595,10 +602,8 @@ ${String(e.msg)
     const add = (on, sql) => {
       if (on && ids.length) marks.push(...q(sql, [...ids, now]));
     };
-    add(
-      show('entities'),
-      `SELECT run, at, 'entity' AS kind, kind || '=' || entity_id AS label FROM entities WHERE run IN ${inList(ids)} AND at <= ?`,
-    );
+    if (show('entities') && ids.length)
+      marks.push(...entityMarks(q, ids, now).map((x) => ({ ...x, kind: 'entity' })));
     add(
       show('logs'),
       `SELECT run, at, 'log' AS kind, msg AS label FROM logs WHERE run IN ${inList(ids)} AND at <= ?`,
@@ -674,10 +679,8 @@ ${String(e.msg)
       show('logs'),
       `SELECT at, msg AS label, 1 AS ok, 'log' AS kind FROM logs WHERE run IN ${inList(all)} AND at <= ? ORDER BY at DESC LIMIT 30`,
     );
-    pick(
-      show('entities'),
-      `SELECT at, kind || '=' || entity_id AS label, 1 AS ok, 'entity' AS kind FROM entities WHERE run IN ${inList(all)} AND at <= ? ORDER BY at DESC LIMIT 30`,
-    );
+    if (show('entities') && all.length)
+      ev.push(...entityMarks(q, all, now, 30).map((x) => ({ ...x, ok: 1, kind: 'entity' })));
     if (show('errors'))
       for (const r of runs.filter((x) => !x.ok && x.start_ms + x.ms <= now))
         ev.push({ at: r.start_ms + r.ms, label: `${r.title} failed`, ok: 0, kind: 'error' });
@@ -715,7 +718,7 @@ ${String(e.msg)
       return;
     }
     if (state.view === 'entities') {
-      window.pbEntities?.render();
+      entities.render();
       return;
     }
     if (state.view === 'list') renderList();
@@ -761,7 +764,10 @@ ${String(e.msg)
     refresh();
   });
   // From the Entities page: a run opens in the list, a test filters the list by its title.
-  window.pbApp = {
+  const entities = entitiesPage({
+    root: $('#entities-view'),
+    ask: q,
+    flipBook: (u) => flipBook(u.src, u.run, u.t, 'entities'),
     showRun(id) {
       state.view = 'list';
       state.selected = id;
@@ -772,7 +778,7 @@ ${String(e.msg)
       $('#f-text').value = title;
       refresh();
     },
-  };
+  });
   document.addEventListener('click', async (e) => {
     const ver = e.target.closest('[data-version]');
     if (ver) {
@@ -830,8 +836,7 @@ ${String(e.msg)
       render();
       return;
     }
-    // Inside the Entities page a chip opens that entity instead of filtering the list.
-    if (ent && !ent.closest('#entities-view')) {
+    if (ent) {
       e.preventDefault();
       $('#f-entity').value = ent.dataset.entity;
       refresh();

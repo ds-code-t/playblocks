@@ -8,7 +8,8 @@
 //     (`import * as m`, `await import(…)`).
 //  2. What is handed to code outside this check counts as used: the files package.json names under
 //     `exports` and `bin` (their source under src/), and the modules a page script loads
-//     (`import('/lib/<module>/<file>.js')` in a site folder), which the page reads by name.
+//     (`import('/lib/<module>/<file>.js')` in a site folder), which the page reads by name. A name a
+//     page script's import statement takes from a served file is used by it, and no other of the file is.
 //  3. A default export is what a tool loads by the file's path (a Playwright reporter, a run's setup):
 //     it counts as used when another file names that file.
 // A test is a file like any other: what only a test imports passes (a reset or a stand-in a test
@@ -105,9 +106,18 @@ function packageEntries(root: string): Set<string> {
   return out;
 }
 
-/** The source files a page script loads as modules (`import('/lib/template/reference.js')`), as POSIX paths. */
-function pageEntries(root: string): Set<string> {
-  const out = new Set<string>();
+/**
+ * What the page scripts load of the source files served to a page, as POSIX paths: the files taken
+ * whole (`import('/lib/template/reference.js')`, whose names the page reads by hand), and each name an
+ * import statement takes (`import { a } from './lib/dashboard/entities.js'`; beside other served files,
+ * `'../records/moments.js'`), with the page script that takes it.
+ */
+function pageLoads(root: string): {
+  whole: Set<string>;
+  names: { file: string; name: string; by: string }[];
+} {
+  const whole = new Set<string>();
+  const names: { file: string; name: string; by: string }[] = [];
   const pages = execFileSync('git', ['ls-files', '--cached', '--others', '--exclude-standard', 'src'], {
     cwd: root,
     encoding: 'utf8',
@@ -115,12 +125,18 @@ function pageEntries(root: string): Set<string> {
   })
     .split('\n')
     .filter((f) => /\/site\/[^/]+\.(html|js)$/.test(f) && existsSync(join(root, f)));
-  for (const f of pages)
-    for (const m of readFileSync(join(root, f), 'utf8').matchAll(
-      /import\(\s*['"]\/lib\/([\w/-]+)\.js['"]\s*\)/g,
+  for (const by of pages) {
+    const text = readFileSync(join(root, by), 'utf8');
+    for (const m of text.matchAll(/import\(\s*['"]\/lib\/([\w/-]+)\.js['"]\s*\)/g))
+      whole.add(`src/${m[1]}.ts`);
+    for (const m of text.matchAll(
+      /\bimport\s*\{([^}]*)\}\s*from\s*['"](?:\.\/lib|\/lib|\.\.)\/([\w-]+\/[\w-]+)\.js['"]/g,
     ))
-      out.add(`src/${m[1]}.ts`);
-  return out;
+      for (const n of m[1].split(','))
+        if (n.trim())
+          names.push({ file: `src/${m[2]}.ts`, name: n.trim().split(/\s+as\s+/)[0] as string, by });
+  }
+  return { whole, names };
 }
 
 /** Every export nothing uses, by the rules above. */
@@ -270,7 +286,9 @@ export function unusedExports(root: string): UnusedExport[] {
     facts.set(f, { exports, stars, ids, text });
   }
 
-  const entries = new Set([...packageEntries(root), ...pageEntries(root)]);
+  const page = pageLoads(root);
+  for (const n of page.names) take(n.file, n.name, n.by);
+  const entries = new Set([...packageEntries(root), ...page.whole]);
   /** The files that end up using a name of a file, through any index that hands it on. */
   const users = (file: string, name: string, seen = new Set<string>()): Set<string> => {
     const k = `${file}::${name}`;

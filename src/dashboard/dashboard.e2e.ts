@@ -96,19 +96,23 @@ test('the built static site: list, filters, detail, timeline, extra source, live
     await page.fill('#f-text', '');
     await page.locator('#f-text').dispatchEvent('input');
 
-    // Entities: the failing one first; its card links its tests and runs back to the list.
+    // Entities: the failing one first; its card links its uses, its tests and runs back to the list.
+    // The filters of the list, which this page does not read, are away.
     await page.click('#view-entities');
-    await page.waitForSelector('[data-entity-row]');
+    const entities = page.locator('#entities-view .entities .en-rows li');
+    assert.match(await entities.first().innerText(), /case=CASE-7 1 run, 1 failed, 1 test/);
+    assert.equal(await page.locator('#entities-view .en-rows li.bad').count(), 1);
+    assert.equal(await page.locator('#filters').isHidden(), true);
+    await entities.first().locator('button').click();
+    const card = page.locator('[data-entity-card="case=CASE-7"]');
+    assert.match(await card.innerText(), /1 run of 1 test used it; 1 failed/);
+    assert.match(await card.locator('.en-rows li').innerText(), /mention refund open/);
     assert.equal(
-      await page.locator('[data-entity-row]').first().getAttribute('data-entity-row'),
-      'case=CASE-7',
+      await card.locator('.en-rows li a').getAttribute('href'),
+      'flip.html?run=20261201-100000-aaaa%2Frefund-1-r0&at=50&show=entities',
     );
-    await page.click('[data-entity-row="case=CASE-7"] [data-open-entity]');
-    await page.waitForSelector('[data-entity-card="case=CASE-7"]');
-    assert.match(await page.locator('[data-entity-card]').innerText(), /1 failed/);
-    const title = await page.getAttribute('[data-entity-card] [data-test]', 'data-test');
-    await page.click('[data-entity-card] [data-test]');
-    assert.equal(await page.inputValue('#f-text'), title);
+    await card.locator('[data-test="refund"]').click();
+    assert.equal(await page.inputValue('#f-text'), 'refund');
     assert.equal(await page.locator('#entities-view').isHidden(), true);
     await page.fill('#f-text', '');
     await page.locator('#f-text').dispatchEvent('input');
@@ -135,6 +139,13 @@ test('the built static site: list, filters, detail, timeline, extra source, live
     await merged.waitForSelector('body[data-ready]');
     assert.equal(await rows(merged), 4);
     assert.match(await merged.locator('#sources').innerText(), /2 sources/);
+    // A use in another dashboard's run opens its flip book there.
+    await merged.click('#view-entities');
+    await merged.locator('#entities-view .en-rows button', { hasText: 'user=u1' }).click();
+    assert.equal(
+      await merged.locator('[data-entity-card] .en-rows a').getAttribute('href'),
+      `${b.url}flip.html?run=20261130-090000-cccc%2Fshared-login-0-r0&at=50&show=entities`,
+    );
   }
 
   // Live: the served dashboard picks up new records.
@@ -212,7 +223,7 @@ test('linked run details, launch lanes, event toggles, zoom, pan, range select, 
   await page.waitForFunction(
     () => (document.querySelector('#detail img.shot') as HTMLImageElement)?.naturalWidth === 1,
   );
-  assert.match(await page.locator('#d-entities').innerText(), /case=CASE-7 read/);
+  assert.match(await page.locator('#d-entities').innerText(), /50 ms case=CASE-7 read open/);
   assert.match(await page.locator('[data-group="commit"]').innerText(), /abc1234def on main/);
   // Toggles hide an event type everywhere.
   assert.equal(await page.locator('#detail .logs').count(), 1);
@@ -325,4 +336,61 @@ test('the timeline follows what is picked: links lit, steps opened, versions sea
   assert.equal(await rows(page), 1);
   await page.fill('#f-text', 'version:playwright=1.56 -status:failed');
   assert.equal(await rows(page), 2);
+});
+
+test('the entities of every run: narrowed by kind and by words, one opened and left again', async (t) => {
+  const base = tempDir(t, 'pb-dash-entities-');
+  const local = join(base, 'local');
+  writeLaunch(
+    local,
+    '20261204-100000-aaaa',
+    Date.UTC(2026, 11, 4, 10),
+    Array.from({ length: 12 }, (_, i) => ({
+      title: `test ${i}`,
+      status: i === 7 ? 'failed' : 'passed',
+      entity: [i % 2 ? 'order' : 'account', `ID-${i}`] as [string, string],
+      also: [['case', 'CASE-1']] as [string, string][],
+    })),
+  );
+  const site = join(base, 'site');
+  await buildSite(local, site);
+  const a = await listen(site);
+  t.after(() => a.close());
+  const ch = detectBrowsers()[0];
+  const browser = await chromium.launch({
+    channel: ch && ch.channel !== 'chromium' ? ch.channel : undefined,
+  });
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  await page.goto(`${a.url}?view=entities`);
+  await page.waitForSelector('body[data-ready]');
+  const list = page.locator('#entities-view .entities');
+  const texts = () => list.locator('.en-rows li').allInnerTexts();
+  // Those of failing runs first, the most used of them before the rest.
+  assert.equal((await texts()).length, 13);
+  assert.match((await texts())[0], /case=CASE-1 12 runs, 1 failed, 12 tests/);
+  assert.match((await texts())[1], /order=ID-7 1 run, 1 failed, 1 test/);
+  // A kind alone, with another beside it, and all of them again.
+  const kind = (k: string) => list.locator(`.en-filters [data-kind="${k}"]`);
+  await kind('order').click();
+  assert.equal((await texts()).length, 6);
+  assert.equal(await kind('account').getAttribute('aria-pressed'), 'false');
+  await kind('case').click({ modifiers: ['Shift'] });
+  assert.equal((await texts()).length, 7);
+  await kind('case').click({ modifiers: ['Shift'] });
+  await list.locator('input[type="search"]').fill('id-1');
+  assert.equal((await texts()).length, 2);
+  // An entity that appeared with it is one click away; the list is as it was left.
+  await list.locator('.en-rows button', { hasText: /order=ID-1 / }).click();
+  assert.equal(await list.isHidden(), true);
+  await page.click('[data-open-entity="case=CASE-1"]');
+  assert.match(
+    await page.locator('[data-entity-card="case=CASE-1"]').innerText(),
+    /12 runs of 12 tests used it/,
+  );
+  await page.locator('[data-entity-card] a', { hasText: 'all entities' }).click();
+  assert.equal((await texts()).length, 2);
+  await list.locator('input[type="search"]').fill('');
+  await kind('order').click();
+  assert.equal((await texts()).length, 13);
 });
