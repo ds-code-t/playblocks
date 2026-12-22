@@ -370,7 +370,22 @@ function describeNode(n: SNode): string {
     : n.role
       ? n.role[0].toUpperCase() + n.role.slice(1)
       : n.tag;
-  return n.name ? `the "${n.name}" ${kind}` : `${n.ref} (${kind})`;
+  return n.name ? `the "${n.name}" ${kind}` : `${n.ref} (${kind}${quoted(wordsOn(n))})`;
+}
+
+const quoted = (words: string): string => (words ? ` "${words}"` : '');
+
+/** What an element is known by in a message: its name, or the first words on it when it has none. */
+function wordsOn(n: SNode): string {
+  if (n.name) return n.name;
+  const words = n.text.replace(/\s+/g, ' ').trim();
+  return words.length > 60 ? `${words.slice(0, 61).replace(/\s\S*$/, '')}…` : words;
+}
+
+/** What covers an element, as a message says it: n4 (div "We use cookies"). */
+export function coverSaid(snap: Snapshot, ref: string): string {
+  const c = snap.byRef.get(ref);
+  return c ? `${ref} (${c.tag}${quoted(wordsOn(c))})` : ref;
 }
 
 /** One reveal step as a person would say it: click the "More" Button, hover over the "Menu" Button. */
@@ -552,10 +567,9 @@ export function finder(h: DriverHost, o: FinderOptions): Finder {
       if (!cover) return (await revealOn(h, loc.snap, loc.node, allow, asWritten, o.opened)).node;
       if (Date.now() >= end) {
         const n = loc.node;
-        const c = loc.snap.byRef.get(cover);
         throw new PbError(
           'E_TIMEOUT',
-          `timed out after ${timeout} ms: ${saidOf(q)}. The composite: ${n.ref} (${n.role}${n.name ? ` "${n.name}"` : ''}) is covered by ${cover}${c ? ` (${c.tag}${c.name ? ` "${c.name}"` : ''})` : ''}: a person would wait for it to go, or close it first`,
+          `timed out after ${timeout} ms: ${saidOf(q)}. The composite: ${n.ref} (${n.role}${n.name ? ` "${n.name}"` : ''}) is covered by ${coverSaid(loc.snap, cover)}: a person would wait for it to go, or close it first`,
           {
             possibleCause: `what covers it may not go away by itself; the setting reveal keeps steps from closing it on their own (reveal: { dismiss: true } would let steps do it on their own)`,
           },

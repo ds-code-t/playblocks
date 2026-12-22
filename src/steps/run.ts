@@ -453,12 +453,11 @@ async function explainTimeout(e: Error, a: StepAction, ctx: RunCtx): Promise<voi
       return;
     }
     const n = snap.node(hit.ref);
-    const { revealWords } = await import('./finder.ts');
+    const { coverSaid, revealWords } = await import('./finder.ts');
     const cover = (n.reveal ?? []).find((r) => r.action === 'dismiss');
     const covered = n.el.getAttribute('data-pb-hit') === '0' || !!cover;
-    const coverNode = cover ? snap.byRef.get(cover.target) : undefined;
     const why = cover
-      ? `covered by ${cover.target}${coverNode ? ` (${coverNode.tag}${coverNode.name ? ` "${coverNode.name}"` : ''})` : ''}: a person would wait for it to go, or close it first`
+      ? `covered by ${coverSaid(snap, cover.target)}: a person would wait for it to go, or close it first`
       : n.level === 'hidden'
         ? `hidden (${n.why ?? 'not drawn'})`
         : n.level === 'reachable'

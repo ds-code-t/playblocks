@@ -37,6 +37,38 @@ test('reveal: a step does not close a cover on its own unless the setting allows
   assert.deepEqual(done, []);
 });
 
+test('a cover with no name is told by the first words on it, and one with no words by its tag', async () => {
+  const page = (cover: string) => ({
+    v: 1,
+    kind: 'browser',
+    viewport: { width: 400, height: 300 },
+    html: `<body data-pb-box="0,0,400,300"><button data-pb-box="10,10,80,30" data-pb-hit="0" data-pb-cover="banner">Pay</button>
+      <div data-pb-id="banner" data-pb-box="0,0,400,300" data-pb-hit="5">${cover}</div></body>`,
+  });
+  const words = 'We use cookies to keep you signed in and to remember what is in your basket';
+  for (const [cover, said] of [
+    [
+      `<p data-pb-box="0,0,400,30">${words}</p>`,
+      '(div "We use cookies to keep you signed in and to remember what is…")',
+    ],
+    ['', '(div)'],
+  ]) {
+    const driver = {
+      kind: 'browser',
+      snapshot: async () => page(cover),
+      reveal: async () => {},
+      act: async () => {},
+    } as unknown as Driver;
+    await assert.rejects(
+      runOnDriver(driverHost(driver, process.cwd()), 'click the "Pay" Button', { timeout: 300 }),
+      (e: Error) => {
+        assert.ok(e.message.includes(`is covered by banner ${said}: a person would wait`), e.message);
+        return true;
+      },
+    );
+  }
+});
+
 test('a cover that does not go away: the fix is not the reveal that just failed', async () => {
   const { profile } = await import('../settings/index.ts');
   profile({ reveal: { dismiss: true } });
