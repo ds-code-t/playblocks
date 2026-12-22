@@ -1,3 +1,3 @@
 chat: build-5ar-1222
 since: 2026-12-22T18:44:14Z
-touches: to be narrowed once the findings are read; docs/plan.md, docs/open-items.md (5ar's lines)
+touches: src/records/signals.ts and a new signs.ts beside it, their tests; src/search/ops.ts (template:); src/search-core/core.ts; src/snapshot: outline.ts, clickable.ts (NAME_LENGTH's cut), faces.ts/roles.ts (a drawn switch alone), drawing.ts, their tests; src/steps: finder.ts (the refusal's words alone, beside 5aq), loop.ts (for with no steps), screen/triggers (a signal's text in a frame); src/lexicon/evaluate.ts and lexrun.ts (one refusal each: a name that holds nothing); the masks of a typed secret's other forms (src/watch/masker.ts, src/data); guide; docs/plan.md, docs/open-items.md (5ar's lines)
