@@ -3,7 +3,7 @@
 status: ended
 purpose: Take step 5ay of docs/plan.md, urgent: both sides of a check, and what follows a browser, in their own place, to completion
 started: 2026-12-22T21:26:19Z
-last seen: 2026-12-22T23:19:38Z
+last seen: 2026-12-22T23:19:44Z
 inbox mark: 2026-12-22T23:17:08Z
 
 ## Log
@@ -15,3 +15,4 @@ inbox mark: 2026-12-22T23:17:08Z
 - 2026-12-22T23:19:28Z ended: step 5ay done and on main (86e3741d)
 - 2026-12-22T23:19:33Z ended: step 5ay done and on main (86e3741d)
 - 2026-12-22T23:19:38Z ended: step 5ay done and on main (86e3741d)
+- 2026-12-22T23:19:44Z ended: step 5ay done and on main (86e3741d)
