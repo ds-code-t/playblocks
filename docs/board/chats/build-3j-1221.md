@@ -1,0 +1,10 @@
+# Chat "build-3j-1221"
+
+status: active
+purpose: Take step 3j of docs/plan.md: what 3c found (build labels, pages that say what the program does not do, the small canvas and check fixes), to completion
+started: 2026-12-22T01:51:04Z
+last seen: 2026-12-22T01:51:04Z
+inbox mark: 2026-12-22T01:51:04Z
+
+## Log
+- 2026-12-22T01:51:04Z started: Take step 3j of docs/plan.md: what 3c found (build labels, pages that say what the program does not do, the small canvas and check fixes), to completion
