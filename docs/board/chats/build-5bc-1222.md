@@ -3,10 +3,11 @@
 status: active
 purpose: Take step 5bc of docs/plan.md: checks of the past as pass 5av found them (findings 3, 6 and 8), to completion
 started: 2026-12-22T22:56:37Z
-last seen: 2026-12-22T23:03:01Z
+last seen: 2026-12-22T23:27:43Z
 inbox mark: 2026-12-22T23:18:58Z
 
 ## Log
 - 2026-12-22T22:56:37Z started: Take step 5bc of docs/plan.md: checks of the past as pass 5av found them (findings 3, 6 and 8), to completion
 - 2026-12-22T22:56:39Z claimed step-5bc
 - 2026-12-22T23:02:59Z changed what step-5bc touches
+- 2026-12-22T23:27:43Z Findings 3, 6 and 8 mended here and asked with 740 lines on random lists (none wrong; 23 of 42 fixed ones were wrong on main); next the tests, the guide and the docs
