@@ -12,7 +12,7 @@ Start at the top layer that can answer. Each line is one tool, what it returns, 
 
 - `search_find`: Start here to look for anything: search text anywhere (logs, deep logs, what was on screen, snapshots, pictures by their text); only counts and pointers with a few words. Then narrow inside a pointer. Next: `search_narrow` on the pointer it returns.
 - `search_narrow`: Search inside one pointer: a test (r1a2b), a step (r1a2b/st9), an entry and what is inside it (r1a2b/e12), a span (r1a2b/e10..e40), a time range (r1a2b/t1000..5000), a snapshot or a node (snap:<key>/n12), a picture region (img:<id>@x,y,w,h). Next: `search_exact` when you need a field, a role or a box.
-- `search_exact`: The source's own matcher inside a pointer: a composite query in a snapshot (css=, xpath=, role=, a description), log fields in a test or span (k=error src=net text~"..."), or in a picture region a template (template:red-cross or a PNG file) or a change against another picture (change:img:<id>). Next: the call the pointer names (`log_get`, `snap`, or `shots_get`).
+- `search_exact`: The source's own matcher inside a pointer: a composite query in a snapshot (css=, xpath=, role=, a description), log fields in a test or span (k=error src=net text~"..."), or in a picture region a sign at any size (template:error-icon, template:warning-icon), a template (template:<PNG file>) or a change against another picture (change:img:<id>). Next: the call the pointer names (`log_get`, `snap`, or `shots_get`).
 
 ## Isolate
 

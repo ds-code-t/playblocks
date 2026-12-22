@@ -4,7 +4,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
-  builtinIcon,
   compareGrids,
   entryLine,
   gridOf,
@@ -16,6 +15,8 @@ import {
   ptrOf,
   resultsDir,
   runOf,
+  SIGN_NAMES,
+  signsIn,
 } from '../records/index.ts';
 import { reply } from '../record-tools/index.ts';
 import { defineOp, type OpDef, PbError } from '../registry/index.ts';
@@ -162,7 +163,7 @@ const exactOp = defineOp({
   group: 'look',
   guide: { layer: 'look', rank: 3, next: 'the call the pointer names (`log_get`, `snap`, or `shots_get`)' },
   summary:
-    'The source\'s own matcher inside a pointer: a composite query in a snapshot (css=, xpath=, role=, a description), log fields in a test or span (k=error src=net text~"..."), or in a picture region a template (template:red-cross or a PNG file) or a change against another picture (change:img:<id>)',
+    'The source\'s own matcher inside a pointer: a composite query in a snapshot (css=, xpath=, role=, a description), log fields in a test or span (k=error src=net text~"..."), or in a picture region a sign at any size (template:error-icon, template:warning-icon), a template (template:<PNG file>) or a change against another picture (change:img:<id>)',
   tags,
   params: {
     ptr: { type: 'string', required: true, pos: 0 },
@@ -196,11 +197,11 @@ const exactOp = defineOp({
       const box: Box = s.box ?? [0, 0, p.width, p.height];
       const tm = /^template:(.+)$/.exec(i.q);
       if (tm) {
-        const t = builtinIcon(tm[1]) ?? (existsSync(tm[1]) ? pictureImage(tm[1]) : undefined);
-        if (!t)
+        const sign = SIGN_NAMES.includes(tm[1]);
+        const t = !sign && existsSync(tm[1]) ? pictureImage(tm[1]) : undefined;
+        if (!sign && !t)
           throw new PbError('E_NOT_FOUND', `no template "${tm[1]}"`, {
-            possibleCause:
-              'the template name may be misspelt (template:red-cross, template:warning-triangle, template:broken-image, or a PNG file)',
+            possibleCause: `the template name may be misspelt (${SIGN_NAMES.map((n) => `template:${n}`).join(', ')}, or a PNG file)`,
           });
         let region = box;
         if (i.box) {
@@ -211,7 +212,9 @@ const exactOp = defineOp({
             });
           region = parts as Box;
         }
-        const hits = matchesInImage(p, t, [region], i.min ?? 0.8);
+        const hits = t
+          ? matchesInImage(p, t, [region], i.min)
+          : signsIn(p, tm[1], [region], i.min);
         return reply(
           hits.length
             ? hits.map((h) => `found at img:${s.img}@${h.box.join(',')} (${Math.round(h.score * 100)}%)`)

@@ -30,10 +30,11 @@ import {
   scanLog,
   scanOwn,
   scanPictures,
+  scanText,
   type SignalDef,
-  textMatcher,
 } from '../records/index.ts';
 import type { HookItem, TriggerItem, Triggers } from '../settings/index.ts';
+import { pageWords } from '../snapshot/index.ts';
 import { pageFrame } from './capture.ts';
 import { tabOpenedAt } from './session.ts';
 import { watchRows } from './watching.ts';
@@ -352,8 +353,12 @@ async function signalSeen(
   if (!lookedForAt(def, at, () => ({ ...at, steps: currentStepPath().split(' > ') }))) return undefined;
   if (seen !== undefined || !open) return seen;
   if (on.text?.length) {
-    const text = (await pageNow(open))?.text ?? '';
-    for (const p of on.text) seen ??= textMatcher(p)(text);
+    // What a person reads on the whole page, its frames too, as a run's kept pages are asked after it.
+    const words = await pageFrame(open).then(
+      ({ snap }) => pageWords(snap),
+      () => undefined,
+    );
+    seen = words && scanText(one, [words], 'live')[0]?.m;
   }
   // A page no step has opened yet shows nothing, and is no blank screen.
   if (seen === undefined && (on.image || (on.blank && open.url() !== 'about:blank'))) {

@@ -6,7 +6,7 @@ screens. Four generic inputs, each item with its own pointer:
 - text: lines (`searchText`);
 - tree: nodes with text, attributes and children (`searchTree`, `treeItems`);
 - sequence: timestamped entries, for timelines and ranges (`searchSequence`, `range`);
-- image: pixels with optional regions (`findInImage`, `cropImg`).
+- image: pixels with optional regions (`matchesInImage`, `cropImg`).
 
 Queries: plain words match a flat view (lower case, accents and punctuation folded, as a
 substring: `error` finds `TimeoutError`); `"double quotes"` keep case; `'single quotes'` ignore case;

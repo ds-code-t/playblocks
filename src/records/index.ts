@@ -90,7 +90,6 @@ export {
   type VisualSettings,
 } from './shots.ts';
 export {
-  builtinIcon,
   DEFAULT_SIGNALS,
   effectiveSignals,
   type Hit,
@@ -107,6 +106,7 @@ export {
   textMatcher,
   whereProblem,
 } from './signals.ts';
+export { SIGN_NAMES, signsIn } from './signs.ts';
 export { type HistoryRun, openHistory, readLog } from './logindex.ts';
 export { shotFile, spans } from './evidence.ts';
 export { type PictureIn, type PictureMode, type PictureOut, PicturePolicy } from './rppictures.ts';

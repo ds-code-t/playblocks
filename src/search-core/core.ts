@@ -314,7 +314,8 @@ const COARSE = { side: 8, by: 4 };
 /**
  * Every place the template matches, best score first: by its shades and by its colours, the lower of the
  * two. Every dot is a place it may start at: it is looked for in a shrunk picture first, then beside
- * each place that may be it. Overlapping hits keep the stronger one. Boxes and scores only.
+ * each place that may be it, and only in the given regions (the whole image with none). Overlapping hits
+ * keep the stronger one. Boxes, in the image's dots, and scores only.
  */
 export function matchesInImage(
   img: Img,
@@ -355,19 +356,6 @@ export function matchesInImage(
         for (let x = Math.max(0, box[0] - k); x <= Math.min(part.width - width, box[0] + k); x++) take(x, y);
   }
   return apart(found);
-}
-
-/**
- * Tier 3 over an image: a template found by normalised correlation, only inside the given regions
- * (never a whole screen unless asked: with no regions, the whole image). Box in the image's pixels.
- */
-export function findInImage(
-  img: Img,
-  template: Img,
-  regions?: Box[],
-  likeness = 0.8,
-): { box: Box; score: number } | undefined {
-  return matchesInImage(img, template, regions, likeness)[0];
 }
 
 /** Hits as reply lines: a count, then one line per hit with its pointer and context. */

@@ -107,13 +107,13 @@ Something to flag in a run: text, a picture, a log line or PlayBlocks' own cost.
 | `playblocks-memory` | The test process holds on to more memory from one test to the next, so a long run may slow down or stop. It may be PlayBlocks, or something the tests keep; a profile (`timeline: { ownProfile: true }`) says which functions' it is. | `A full collection leaves 66, 88, 110, then 131 MB from one test to the next.` |
 | `playblocks-slow` | PlayBlocks' own work in one phrase took longer than the step's budget. The app did nothing wrong: the page may be very big, or the browser far away. `runs.own` says where the time went. | `A click on a page of 3,000 rows takes 1,009 ms of PlayBlocks' own work.` |
 | `proxy` | A proxy problem (unreachable, or it asked for a login). | `The log says "407 Proxy Authentication Required".` |
-| `red-error-icon` | A red error icon (a circle with a cross) appeared on the screen. | `A red circle with a white cross appears beside a field.` |
+| `red-error-icon` | A red error icon appeared on the screen: a circle, an octagon or a triangle with a cross or an exclamation mark, 14 pixels or larger. | `A red circle with a white cross appears beside a field.` |
 | `server-5xx` | A request to the server failed with a 5xx status. | `POST /api/orders answers 503.` |
 | `server-error-page` | The page showed a server error (500). Look at failed requests around this step. | `The page shows "Internal Server Error".` |
 | `session-expired` | The session ended: the user was logged out. A timeout or a login shared between tests. | `The page shows "Your session expired, please sign in again".` |
 | `something-went-wrong` | The page showed a general error message. The app hit an error it did not explain; look at failed requests and page errors around this step first. | `The page shows "Something went wrong".` |
 | `try-again-later` | The page asked to try again later: a service was busy or down. | `The page shows "Service unavailable, try again later".` |
-| `warning-icon` | A warning triangle appeared on the screen. | `A yellow warning triangle appears in a banner.` |
+| `warning-icon` | A yellow or orange triangle with an exclamation mark appeared on the screen, 14 pixels or larger. | `A yellow warning triangle appears in a banner.` |
 
 ## Whenever rows (7)
 

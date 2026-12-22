@@ -26,11 +26,12 @@ Element.prototype.getElementsByTagName = function (n) { window.__reads.push('get
 <button>Nothing</button>
 </body></html>`;
 
-/** A page that logs, asks a server that fails, draws an icon, says a word and goes blank, each at a button. */
+/** A page that logs, asks a server that fails, draws an icon, says a word, in a frame too, and goes blank, each at a button. */
 const SHOP = `<!doctype html><html><body><main><button>Nothing</button>
 <button onclick="console.log('price')">Log</button><button onclick="fetch('/stock').catch(() => 0)">Ask</button>
 <button onclick="p.innerHTML = '<svg width=16 height=16><circle cx=8 cy=8 r=8 fill=#d32f2f /><path d=M4,4L12,12M12,4L4,12 stroke=white stroke-width=2 /></svg>'">Cross</button>
 <button onclick="p.textContent = 'Stock is low'">Low</button>
+<button onclick="const f = document.createElement('iframe'); p.after(f); f.contentDocument.body.textContent = 'Sold out'">Frame</button>
 <button onclick="document.body.innerHTML = ''">Empty</button><p id="p"></p></main></body></html>`;
 
 /** One signal of each kind, and three of the same text that differ in where they count. */
@@ -39,9 +40,10 @@ const SIGNALS = {
   refused: { about: 'x', on: { log: { source: 'net', status: '>=500' } } },
   told: { about: 'x', on: { log: { kind: 'log', text: '"told"' } } },
   empty: { about: 'x', on: { blank: 0.99995 } },
-  cross: { about: 'x', on: { image: { builtin: 'red-cross' } } },
+  cross: { about: 'x', on: { image: { builtin: 'error-icon' } } },
   'low-here': { about: 'x', on: { text: ["'stock is low'"] }, where: { url: '/basket' } },
   'low-there': { about: 'x', on: { text: ["'stock is low'"] }, where: { url: '/orders' } },
+  framed: { about: 'x', on: { text: ["'sold out'"] } },
   'low-now': { about: 'x', on: { text: ["'stock is low'"] }, where: { step: '"Low"' } },
 };
 
@@ -90,7 +92,8 @@ test('signals', async ({ page }) => {
     for (const line of [
       'navigate to "https://basket.test/basket"', 'click the "Nothing" Button', 'click the "Log" Button',
       'click the "Nothing" Button in the Main', 'click the "Ask" Button', 'log "I told you"', 'click the "Cross" Button',
-      'click the "Low" Button', 'click the 1st "Nothing" Button', 'click the "Empty" Button',
+      'click the "Low" Button', 'click the 1st "Nothing" Button',
+      'click the "Frame" Button', 'click the "Empty" Button',
     ]) await step(line);
   });
   writeFileSync('signals.json', JSON.stringify(seen));
@@ -138,6 +141,7 @@ test('a page load, a page change, a signal and each phrase fire their rows, and 
     ['cross'],
     ['low-here', 'low-now'],
     ['low-here'],
+    ['low-here', 'framed'],
     ['empty'],
   ]);
 });

@@ -3,7 +3,6 @@
 export {
   type Box,
   cropImg,
-  findInImage,
   matchesInImage,
   flat,
   hitLines,

@@ -8,13 +8,14 @@
 // a trigger may react to a signal, a signal alone never acts.
 //
 // Pure matching here; the reporter scans and writes `signals.jsonl` (records/evidence.ts).
-import { findInImage } from '../search-core/index.ts';
+import { type Box, matchesInImage } from '../search-core/index.ts';
 import { climbOf, costText, type Heap, type PhraseCost } from '../own/index.ts';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import type { Entry } from './entries.ts';
 import { saidOn, type ScreenWords } from './screen.ts';
 import { decodePicture, type Pic, type ShotRow } from './shots.ts';
+import { SIGN_NAMES, signsIn } from './signs.ts';
 
 export interface SignalDef {
   /** For people and agents: what it means and where to look first. */
@@ -26,7 +27,7 @@ export interface SignalDef {
   on: {
     /** On-screen text, by a signal's own marks: "with its capitals", 'in any case', plain words in any case, /regex/. */
     text?: string[];
-    /** A picture: a built-in name (red-cross, warning-triangle, broken-image) or a file, with a likeness. */
+    /** A picture: a sign PlayBlocks knows (error-icon, warning-icon), at any size, or a file at its own, with a likeness. */
     image?: { builtin?: string; file?: string; likeness?: number };
     /** A blank screen: one colour over this share of the picture (not the first step). A page with a heading and a button is over 0.99 white. */
     blank?: number;
@@ -102,15 +103,17 @@ export const DEFAULT_SIGNALS: Record<string, SignalDef> = {
   },
   'red-error-icon': {
     example: 'A red circle with a white cross appears beside a field.',
-    about: 'A red error icon (a circle with a cross) appeared on the screen.',
+    about:
+      'A red error icon appeared on the screen: a circle, an octagon or a triangle with a cross or an exclamation mark, 14 pixels or larger.',
     level: 'warn',
-    on: { image: { builtin: 'red-cross', likeness: 0.8 } },
+    on: { image: { builtin: 'error-icon' } },
   },
   'warning-icon': {
     example: 'A yellow warning triangle appears in a banner.',
-    about: 'A warning triangle appeared on the screen.',
+    about:
+      'A yellow or orange triangle with an exclamation mark appeared on the screen, 14 pixels or larger.',
     level: 'info',
-    on: { image: { builtin: 'warning-triangle', likeness: 0.8 } },
+    on: { image: { builtin: 'warning-icon' } },
   },
   'blank-screen': {
     example: 'After a click the screen stays plain white.',
@@ -455,43 +458,6 @@ function blankShare(p: Pic): number {
   return n ? Math.max(...counts.values()) / n : 0;
 }
 
-/** A built-in icon, drawn at 16 by 16 (shipped as code, not files). */
-export function builtinIcon(name: string): Pic | undefined {
-  const w = 16;
-  const h = 16;
-  const data = new Uint8Array(w * h * 4).fill(255);
-  const set = (x: number, y: number, r: number, g: number, b: number) => {
-    const i = (y * w + x) * 4;
-    data[i] = r;
-    data[i + 1] = g;
-    data[i + 2] = b;
-  };
-  if (name === 'red-cross') {
-    for (let y = 0; y < h; y++)
-      for (let x = 0; x < w; x++) {
-        const d = Math.hypot(x - 7.5, y - 7.5);
-        if (d <= 7.5) set(x, y, 211, 47, 47);
-        if (d <= 6 && (Math.abs(x - y) <= 1 || Math.abs(x + y - 15) <= 1)) set(x, y, 255, 255, 255);
-      }
-    return { width: w, height: h, data };
-  }
-  if (name === 'warning-triangle') {
-    for (let y = 1; y < h; y++)
-      for (let x = 0; x < w; x++) if (Math.abs(x - 7.5) <= (y * 7.5) / 15) set(x, y, 240, 160, 0);
-    for (let y = 5; y < 11; y++) set(7, y, 0, 0, 0);
-    set(7, 13, 0, 0, 0);
-    return { width: w, height: h, data };
-  }
-  if (name === 'broken-image') {
-    for (let y = 1; y < h - 1; y++)
-      for (let x = 1; x < w - 1; x++)
-        if (x === 1 || y === 1 || x === w - 2 || y === h - 2) set(x, y, 128, 128, 128);
-    for (let x = 3; x < 13; x++) set(x, 10 - Math.abs(x - 8), 76, 175, 80);
-    return { width: w, height: h, data };
-  }
-  return undefined;
-}
-
 /** A picture a signal names by its file, from the project's folder. */
 function pictureIn(file: string): Pic | undefined {
   try {
@@ -501,7 +467,19 @@ function pictureIn(file: string): Pic | undefined {
   }
 }
 
-/** Picture matches: templates over the changed areas of new pictures only, and the blank screen. */
+type Finder = (p: Pic, regions: Box[], likeness?: number) => { box: Box; score: number }[];
+
+/** How a signal's picture is looked for: a sign at any size, or a file's picture as it is. */
+function finderOf(im: NonNullable<SignalDef['on']['image']>): Finder | undefined {
+  if (im.builtin)
+    return SIGN_NAMES.includes(im.builtin)
+      ? (p, at, least) => signsIn(p, im.builtin as string, at, least)
+      : undefined;
+  const file = im.file ? pictureIn(im.file) : undefined;
+  return file && ((p, at, least) => matchesInImage(p, file, at, least));
+}
+
+/** Picture matches: over the changed areas of new pictures only, and the blank screen. */
 export function scanPictures(
   signals: Record<string, SignalDef>,
   shots: ShotRow[],
@@ -527,8 +505,8 @@ export function scanPictures(
     }
     const im = s.on.image;
     if (!im) continue;
-    const t = im.builtin ? builtinIcon(im.builtin) : im.file ? pictureIn(im.file) : undefined;
-    if (!t) {
+    const find = finderOf(im);
+    if (!find) {
       notChecked.push(`${name} (no picture)`);
       continue;
     }
@@ -543,12 +521,12 @@ export function scanPictures(
       if (r.same || !lookedForAt(s, { st: r.st, t: r.at }, places)) continue;
       const p = load(r.img);
       if (!p) continue;
-      const areas: [number, number, number, number][] =
+      const areas: Box[] =
         r.boxes?.length && r !== shots[0]
           ? r.boxes.map((b) => [Math.max(0, b[0] - 16), Math.max(0, b[1] - 16), b[2] + 32, b[3] + 32])
           : [[0, 0, p.width, p.height]];
       for (const a of areas) {
-        const hit = findInImage(p, t, [a], im.likeness ?? 0.8);
+        const hit = find(p, [a], im.likeness)[0];
         if (hit) {
           out.push({
             sig: name,

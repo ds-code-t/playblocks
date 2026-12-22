@@ -1,15 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import {
-  findInImage,
-  flat,
-  matcherOf,
-  matchesInImage,
-  range,
-  searchSequence,
-  searchText,
-  searchTree,
-} from './index.ts';
+import { flat, matcherOf, matchesInImage, range, searchSequence, searchText, searchTree } from './index.ts';
 
 test('the flat view and the quote styles', () => {
   assert.equal(flat('  Café — TimeoutError: “waiting” '), 'cafe timeouterror waiting');
@@ -61,8 +52,8 @@ test('an image: a template found only in the given regions', () => {
   for (let y = 0; y < 4; y++)
     for (let x = 0; x < 4; x++)
       img.data.set(t.data.subarray((y * 4 + x) * 4, (y * 4 + x) * 4 + 4), ((y + 8) * 40 + x + 30) * 4);
-  assert.deepEqual(findInImage(img, t, [[24, 0, 16, 20]])?.box, [30, 8, 4, 4]);
-  assert.equal(findInImage(img, t, [[0, 0, 20, 20]]), undefined);
+  assert.deepEqual(matchesInImage(img, t, [[24, 0, 16, 20]])[0]?.box, [30, 8, 4, 4]);
+  assert.deepEqual(matchesInImage(img, t, [[0, 0, 20, 20]]), []);
 });
 
 test('a closer template scores higher, and a miss is absent', () => {
@@ -87,7 +78,7 @@ test('a closer template scores higher, and a miss is absent', () => {
   const hits = matchesInImage(img, exact, undefined, 0.5);
   assert.ok(hits.length >= 2);
   assert.ok(hits[0]!.score > hits[1]!.score);
-  assert.equal(findInImage(img, exact, [[0, 0, 4, 4]]), undefined);
+  assert.deepEqual(matchesInImage(img, exact, [[0, 0, 4, 4]]), []);
 });
 
 test('a template is found wherever it stands, a large one too, and not where its colour is another', () => {
@@ -115,11 +106,11 @@ test('a template is found wherever it stands, a large one too, and not where its
       [150, 70],
     ])
       assert.deepEqual(
-        findInImage(put(canvas(), sign(size, red), x, y), sign(size, red))?.box,
+        matchesInImage(put(canvas(), sign(size, red), x, y), sign(size, red))[0]?.box,
         [x, y, size, size],
         `${size} at ${x},${y}`,
       );
   // Of the same shade of grey: 0.299 of 211 and the rest of 47.
   const twin = put(canvas(), sign(16, [96, 96, 96]), 33, 21);
-  assert.equal(findInImage(twin, sign(16, red)), undefined);
+  assert.deepEqual(matchesInImage(twin, sign(16, red)), []);
 });
