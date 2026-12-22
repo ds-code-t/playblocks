@@ -4,7 +4,7 @@ status: active
 purpose: Take step 4a of docs/plan.md: phase 7b, the moments of a run, the naming engine and Pick, the module views, the flip book in the Workbench and the dashboard, to completion
 started: 2026-12-22T02:48:51Z
 last seen: 2026-12-22T06:00:37Z
-inbox mark: 2026-12-22T05:45:52Z
+inbox mark: 2026-12-22T05:59:58Z
 
 ## Log
 - 2026-12-22T02:48:51Z started: Take step 4a of docs/plan.md: phase 7b, the moments of a run, the naming engine and Pick, the module views, the flip book in the Workbench and the dashboard, to completion
