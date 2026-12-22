@@ -5,8 +5,8 @@
 // commits anything of yours. It fetches main, writes there, and pushes the board files at once.
 // When main moved in the meantime, nothing is pushed and the command says to run it again (the
 // next run starts from the new main). A claim is never overwritten: an item a chat holds is refused,
-// to the chat of that name too (two chats may have named themselves alike), and a claim that landed
-// first wins. `touches` changes the files of a claim the chat holds.
+// and a claim that landed first wins. `touches` changes the files of a claim the chat holds. A chat is
+// written as only from the checkout that started it: two chats may name themselves alike.
 // No dependencies: Node and git only.
 //
 //   node scripts/board.mjs start <chat> "<what this chat is for>"
@@ -19,6 +19,7 @@
 //   node scripts/board.mjs note <chat> "<line>"      a line in the chat's own file (also a heartbeat)
 //   node scripts/board.mjs end <chat> ["<summary>"]
 import { execFileSync } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
@@ -76,7 +77,9 @@ function push(paths, message, check) {
   git('add', '--', ...paths);
   const staged = git('diff', '--cached', '--name-only', '--', ...paths).trim();
   if (!staged) return;
-  git('commit', '--quiet', '-m', `${message}\n\nBoard update (scripts/board.mjs).`, '--', ...paths);
+  // The number makes it a commit of its own: two chats that write the same words in the same second make two.
+  const own = `${message}\n\nBoard update (scripts/board.mjs) ${randomUUID().slice(0, 8)}.`;
+  git('commit', '--quiet', '-m', own, '--', ...paths);
   try {
     git('push', '--quiet', 'origin', 'HEAD:main');
   } catch {
@@ -101,10 +104,23 @@ const hoursSince = (iso) => (iso ? (Date.now() - Date.parse(iso)) / 3_600_000 : 
 function chatFile(chat) {
   return join(CHATS, `${chat}.md`);
 }
+/**
+ * The board now, to write there as this chat: refused where the chat was started in another checkout,
+ * since that is another chat, whatever its name. The commit that started it says which made it.
+ */
+function pullAs(chat) {
+  pull();
+  if (!read(chatFile(chat))) fail(`no chat "${chat}" on the board: run \`start ${chat} "<purpose>"\` first`);
+  const started = git('log', '-1', '--format=%H', `--grep=^Board: chat ${chat} starts$`).trim();
+  const made = git('reflog', '--format=%H %gs').split('\n');
+  if (!started || !made.some((l) => l.startsWith(`${started} commit`)))
+    fail(
+      `chat "${chat}" was started in another checkout, so it is another chat and nothing is written in its name here: start under a name of your own`,
+    );
+}
 function touch(chat, line) {
   const p = chatFile(chat);
   let text = read(p);
-  if (!text) fail(`no chat "${chat}" on the board: run \`start ${chat} "<purpose>"\` first`);
   text = text.replace(/^last seen: .*$/m, `last seen: ${now()}`);
   if (line) text = `${text.trimEnd()}\n- ${now()} ${line}\n`;
   writeFileSync(p, text);
@@ -147,11 +163,11 @@ switch (cmd) {
       const by = field(t, 'chat');
       if (by === chat)
         fail(
-          `"${item}" is already claimed by "${chat}", since ${field(t, 'since')}. If this chat did not make that claim, another chat goes by the same name: start under another name and take another item. To change the files your own claim names: touches ${chat} ${item} "<files>"`,
+          `"${item}" is already claimed by "${chat}", since ${field(t, 'since')}. To change the files the claim names: touches ${chat} ${item} "<files>"`,
         );
       if (by) fail(heldBy(item, t));
     };
-    pull();
+    pullAs(chat);
     free();
     writeFileSync(p, claimText(chat, now(), args[2] ?? ''));
     const c = touch(chat, `claimed ${item}`);
@@ -163,7 +179,7 @@ switch (cmd) {
     const chat = slug(args[0]);
     const item = slug(args[1]);
     if (!args[2]) fail('the files or areas are missing');
-    pull();
+    pullAs(chat);
     const p = join(CLAIMS, `${item}.md`);
     const t = read(p);
     const by = field(t, 'chat');
@@ -178,7 +194,7 @@ switch (cmd) {
   case 'release': {
     const chat = slug(args[0]);
     const item = slug(args[1]);
-    pull();
+    pullAs(chat);
     const p = join(CLAIMS, `${item}.md`);
     const by = field(read(p), 'chat');
     if (!by) fail(`"${item}" is not claimed`);
@@ -193,7 +209,7 @@ switch (cmd) {
     const chat = slug(args[0]);
     const to = args[1] === 'all' ? 'all' : slug(args[1]);
     if (!args[2]) fail('the message text is missing');
-    pull();
+    pullAs(chat);
     const t = now();
     const p = join(MESSAGES, `${t.replace(/[-:]/g, '')}-${chat}-to-${to}.md`);
     writeFileSync(p, `from: ${chat}\nto: ${to}\nat: ${t}\n\n${args[2]}\n`);
@@ -204,7 +220,8 @@ switch (cmd) {
   }
   case 'inbox': {
     const chat = slug(args[0]);
-    pull();
+    if (args.includes('--mark')) pullAs(chat);
+    else pull();
     const mark = field(read(chatFile(chat)), 'inbox mark') ?? '';
     const mine = messagesFor(chat, mark);
     if (!mine.length) console.log('no new messages');
@@ -218,14 +235,14 @@ switch (cmd) {
   }
   case 'note': {
     const chat = slug(args[0]);
-    pull();
+    pullAs(chat);
     const c = touch(chat, args[1] ?? '');
     push([c], `Board: note from ${chat}`);
     break;
   }
   case 'end': {
     const chat = slug(args[0]);
-    pull();
+    pullAs(chat);
     const held = list(CLAIMS).filter((f) => field(read(join(CLAIMS, f)), 'chat') === chat);
     if (held.length)
       fail(`chat "${chat}" still holds ${held.map((f) => f.slice(0, -3)).join(', ')}: release first`);

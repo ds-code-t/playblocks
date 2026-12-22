@@ -84,32 +84,67 @@ test('an item another chat holds is refused, and its claim stays as it was', (t)
   assert.equal(claimOf('step-1'), before);
 });
 
-test('an item the name already holds is refused: another chat may go by that name', (t) => {
-  const { one, two, board, done, claimOf } = twoCheckouts(t);
+test('an item the chat holds already is refused, with how to change its files', (t) => {
+  const { one, board, done, claimOf } = twoCheckouts(t);
   done(one, 'start', 'build-a', 'A');
   done(one, 'claim', 'build-a', 'step-1', 'src/a.ts');
   const before = claimOf('step-1');
-  for (const checkout of [two, one]) {
-    const again = board(checkout, 'claim', 'build-a', 'step-1', 'src/b.ts');
-    assert.equal(again.ok, false);
-    assert.match(again.says, /"step-1" is already claimed by "build-a", since \d{4}-/);
-    assert.match(again.says, /start under another name/);
-    assert.match(again.says, /touches build-a step-1/);
-  }
+  const again = board(one, 'claim', 'build-a', 'step-1', 'src/b.ts');
+  assert.equal(again.ok, false);
+  assert.match(again.says, /"step-1" is already claimed by "build-a", since \d{4}-/);
+  assert.match(again.says, /touches build-a step-1/);
   assert.equal(claimOf('step-1'), before);
 });
 
-test('a claim that lands while another is being pushed wins, and the other is told who holds it', (t) => {
-  for (const name of ['build-b', 'build-a']) {
-    const { one, two, board, done, claimOf, between } = twoCheckouts(t);
-    done(one, 'start', 'build-a', 'A');
-    if (name !== 'build-a') done(two, 'start', name, 'B');
-    between(one, two, 'claim', name, 'step-1', 'src/first.ts');
-    const late = board(one, 'claim', 'build-a', 'step-1', 'src/late.ts');
-    assert.equal(late.ok, false, late.says);
-    assert.match(late.says, new RegExp(`board: "step-1" is (already )?claimed by (chat )?"${name}"`));
-    assert.match(claimOf('step-1'), new RegExp(`^chat: ${name}\\n[\\s\\S]*touches: src/first\\.ts\\n$`));
+test('nothing is written under a name another checkout started, whatever the command', (t) => {
+  const { one, two, git, board, done, between } = twoCheckouts(t);
+  // Both start under one name in the same moment, in the same words: one of them has it.
+  between(one, two, 'start', 'build-a', 'A');
+  assert.equal(board(one, 'start', 'build-a', 'A').ok, false);
+  done(two, 'claim', 'build-a', 'step-1', 'src/a.ts');
+  done(one, 'start', 'build-b', 'B');
+  const main = () => git(one, 'ls-remote', 'origin', 'main');
+  const before = main();
+  for (const [command, ...rest] of [
+    ['claim', 'step-2', 'src/b.ts'],
+    ['touches', 'step-1', 'src/b.ts'],
+    ['release', 'step-1'],
+    ['post', 'all', 'hello'],
+    ['inbox', '--mark'],
+    ['note', 'a line'],
+    ['end'],
+  ] as const) {
+    const r = board(one, command, 'build-a', ...rest);
+    assert.equal(r.ok, false, command);
+    assert.match(
+      r.says,
+      /"build-a" was started in another checkout.*start under a name of your own/,
+      command,
+    );
   }
+  assert.equal(main(), before);
+  // To look is no chat's own, and the one that has the name goes on under it.
+  done(one, 'inbox', 'build-a');
+  done(one, 'status', 'build-a');
+  done(two, 'inbox', 'build-a', '--mark');
+  done(two, 'release', 'build-a', 'step-1');
+  done(two, 'end', 'build-a');
+  // Once it has ended the name is free, and then another's.
+  done(one, 'start', 'build-a', 'A again');
+  done(one, 'note', 'build-a', 'a line');
+  assert.equal(board(two, 'note', 'build-a', 'a line').ok, false);
+  assert.match(board(one, 'note', 'build-c', 'a line').says, /no chat "build-c" on the board/);
+});
+
+test('a claim that lands while another is being pushed wins, and the other is told who holds it', (t) => {
+  const { one, two, board, done, claimOf, between } = twoCheckouts(t);
+  done(one, 'start', 'build-a', 'A');
+  done(two, 'start', 'build-b', 'B');
+  between(one, two, 'claim', 'build-b', 'step-1', 'src/first.ts');
+  const late = board(one, 'claim', 'build-a', 'step-1', 'src/late.ts');
+  assert.equal(late.ok, false, late.says);
+  assert.match(late.says, /board: "step-1" is claimed by chat "build-b"/);
+  assert.match(claimOf('step-1'), /^chat: build-b\n[\s\S]*touches: src\/first\.ts\n$/);
 });
 
 test('a claim that loses only to other work on main says to run it again, and then holds', (t) => {

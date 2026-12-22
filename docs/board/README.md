@@ -19,7 +19,8 @@ Dan, 2026-12-06: several Claude chats in this Project may work at the same time 
 
 - **Claim before you change anything** (code or docs beyond the board):
   `node scripts/board.mjs claim <chat> <item> "<files or areas it touches>"`
-  Items are named after the open item or area: `oi-25-layer-cut`, `build-remote-machines`, `design-session-g23`. If the command says another chat holds it, do not work on it: post a message to that chat or pick something else. If it says your own name holds it and you did not make that claim, another chat goes by your name: start under another name and take another item.
+  Items are named after the open item or area: `oi-25-layer-cut`, `build-remote-machines`, `design-session-g23`. If the command says another chat holds it, do not work on it: post a message to that chat or pick something else.
+- **A name is its checkout's.** Two chats may name themselves alike in the same moment. Whatever writes on the board (a claim, a message, a note, a release) is refused under a name that was started in another checkout: start under a name of your own and take another item. A chat whose checkout is gone starts anew the same way, and releases what it held under the old name.
 - **When a claim's files change,** say so on the claim you hold: `node scripts/board.mjs touches <chat> <item> "<files or areas it touches now>"`.
 - **Decisions with Dan** go where they always go (`docs/plan.md`, `docs/open-items.md`, with the reasons behind the design in `docs/principles.md`), in small commits of their own, rebased on the latest `main` before pushing. On a conflict keep both sides' intent; never drop or revert another chat's lines or commits.
 - **Planning chats change documents only.** Code belongs to the chat that claimed it.

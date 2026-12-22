@@ -1097,9 +1097,11 @@ Judgment calls in building `scripts/agent-tasks.ts`, for review:
 
 ### How the chats work together
 
-Judgment calls in the board's claim, for review:
+Judgment calls in the board's claims and names, for review:
 
-- **A chat is refused an item its own name already holds,** since two chats may name themselves alike (`build-3e-1221` twice) and the board cannot tell them apart. The refusal says to start under another name.
+- **A name on the board belongs to the checkout that started it.** Two chats may name themselves alike in the same second (`build-3e-1221`, `build-5at-1222`), and `start` and `claim` in one line went on under the other's name once `start` was refused. Whatever writes is refused in any other checkout; looking (`status`, `inbox` without `--mark`) is anyone's. Git says whose a name is: the commit on main that started the chat was made here or it was not, so nothing is kept beside it and chats that were under way go on.
+- **Two chats that run the board from one checkout are one chat to it.** Each chat has a checkout of its own.
+- **A chat whose checkout is gone cannot go on under its name:** it starts under a new one and releases what the old one held.
 - **`touches <chat> <item> "<files>"` is how a chat changes the files its claim names;** the claim keeps the time it was made.
 - **A `start` or a `claim` that loses the push looks again before it says to run it again,** so a name or an item taken in that moment is refused by its own reason.
 
