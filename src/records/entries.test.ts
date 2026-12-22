@@ -164,6 +164,30 @@ test('the page and the picture at the failure are of the step that stopped the t
   );
 });
 
+test('the page read as a step failed is of the innermost step that failed in it', () => {
+  const placed = (inner: { ok: boolean; in?: number }) =>
+    buildEntries(
+      {
+        title: 'pays',
+        status: 'failed',
+        startedAt: 1000,
+        ms: 900,
+        steps: [
+          { title: 'ensure the page is as it was', start: 1010, ms: 500, ok: false },
+          { title: 'look at it', start: 1100, ms: 100, ...inner },
+          { title: 'put it back', start: 1600, ms: 100, ok: true },
+        ],
+        errors: [],
+        events: [{ type: 'frame', at: 1300, st: 1, name: 'the page at the failure', frame: 'aa' }],
+      },
+      new Templates(),
+    ).entries.find((e) => e.k === 'frame')?.st;
+  assert.equal(placed({ ok: false, in: 1 }), 2);
+  // One inside it that worked, and one beside it, are not where it failed.
+  assert.equal(placed({ ok: true, in: 1 }), 1);
+  assert.equal(placed({ ok: false }), 1);
+});
+
 test('what a step did is under that step, by its number: two written alike, one inside another, and a watch row', () => {
   const pay = 'click the "Pay" Button';
   const steps = [

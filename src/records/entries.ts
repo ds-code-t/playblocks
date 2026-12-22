@@ -278,11 +278,18 @@ export function buildEntries(b: BuildInput, tpl: Templates): { entries: Entry[];
     // One the time ended in ran until the test did, however long after that its hooks ran.
     return failed.findLast((e) => e.t <= t && e.t + (e.ms ?? 0) >= Math.min(t, b.ms));
   };
+  // What is kept of a failure as it happens is of the innermost step that failed, within the one it says.
+  const failedIn = (step: Entry | undefined, t: number): Entry | undefined => {
+    const inner = stoppedBy(t);
+    const byId = new Map(steps.map((s) => [s.id, s]));
+    for (let e = inner; e; e = byId.get(e.p ?? 0)) if (e === step) return inner;
+    return step ?? inner;
+  };
   const rows: Entry[] = [];
   for (const ev of b.events) {
     const at = typeof ev.at === 'number' ? ev.at : t0;
-    const atFailure = !ev.st && AT_FAILURE.test(String(ev.name ?? '')) ? stoppedBy(at - t0) : undefined;
-    const parent = stepAt(ev.st) ?? atFailure ?? test;
+    const said = stepAt(ev.st);
+    const parent = (AT_FAILURE.test(String(ev.name ?? '')) ? failedIn(said, at - t0) : said) ?? test;
     const base = { t: Math.max(0, at - t0), p: parent.id, ...(parent.st ? { st: parent.st } : {}) };
     const type = String(ev.type);
     if (type === 'deep') {
