@@ -412,7 +412,7 @@ export class BrowserDriver implements Driver {
         px: 1,
         topLayer: new Set(got.topLayer),
         focused: got.focused,
-        fields: { invalid: new Set(got.invalid), partly: new Set(got.partly) },
+        fields: { invalid: new Set(got.invalid), partly: new Set(got.partly), words: new Map() },
         hoverRules: hoverRulesOfSheets(got.sheets),
         ...(frame === main ? { imageBg: await this.#behindText(got.reply, 'css') } : {}),
         prefix,

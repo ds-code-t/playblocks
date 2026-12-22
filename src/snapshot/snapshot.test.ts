@@ -76,10 +76,10 @@ test('levels: visible, reachable, hidden', () => {
 
 test('reveal actions', () => {
   const rev = (q: string) => queryOne(shop, q).reveal;
-  assert.deepEqual(rev('the "Footer note" Text'), [{ action: 'scroll', target: 'page', dx: 0, dy: 920 }]);
+  assert.deepEqual(rev('the "Footer note" Text'), [{ action: 'scroll', target: 'page', dx: 0, dy: 1210 }]);
   const later = queryOne(shop, 'the "Open later" Link');
   const list = shop.nodes.find((n) => n.el.getAttribute('class') === 'list')!;
-  assert.deepEqual(later.reveal, [{ action: 'scroll', target: list.ref, dx: 0, dy: 330 }]);
+  assert.deepEqual(later.reveal, [{ action: 'scroll', target: list.ref, dx: 0, dy: 350 }]);
   const summary = byName(shop, 'button', 'More options')[0];
   assert.deepEqual(rev('text=Gift wrap'), [{ action: 'expand', target: summary.ref }]);
   const controller = byName(shop, 'button', 'Show panel')[0];
@@ -340,7 +340,7 @@ test('outline is compact and marks reachable nodes', () => {
   const o = outline(shop);
   assert.match(o, /^# Main$/m);
   assert.match(o, /textbox "Email" \(label n\d+ 0\.\d+\)/);
-  assert.match(o, /text "Footer note" ~scroll page dy=920/);
+  assert.match(o, /text "Footer note" ~scroll page dy=1210/);
   assert.ok(!o.includes('Internal note'));
   assert.ok(outline(shop, { mode: 'full' }).includes('"Internal note" !hidden'));
   assert.ok(o.length < 3000);
@@ -424,8 +424,83 @@ test('scrolling never needs a negative range: a page a scrollbar narrower than t
   );
   assert.equal(
     scrollDelta({ x: 10, y: 2200, w: 80, h: 30 }, { x: 0, y: 0, w: 1280, h: 800 }, 'y', 0, 2267 - 785),
-    1430,
+    1482,
   );
+  // As a person scrolls: to the middle, or as far as the page goes, and nothing where it is in view.
+  const clip = { x: 0, y: 0, w: 1280, h: 800 };
+  const at = (y: number, h = 30) => scrollDelta({ x: 10, y, w: 80, h }, clip, 'y', -500, 3000);
+  assert.deepEqual([at(700), at(2200), at(-100), at(-700), at(900, 1000)], [0, 1815, -485, undefined, 900]);
+});
+
+/** A page 800 by 600 of this markup. */
+const pageOf = (html: string) =>
+  new Snapshot({
+    v: 1,
+    kind: 'browser',
+    viewport: { width: 800, height: 600 },
+    html: `<html data-pb-box="0,0,800,2000" data-pb-page-scroll="0,0,800,2000,800,600"><body data-pb-box="0,0,800,2000">${html}</body></html>`,
+  });
+
+test('what stands beyond a frame is reached by scrolling the frame, as far as its page goes, unless it does not scroll', () => {
+  const frame = (box: string, how = '', page = '') =>
+    pageOf(`<iframe data-pb-id="n9" data-pb-box="${box}" data-pb-ov="clip" ${how}><pb-frame data-pb-box="0,100,300,900" data-pb-page-scroll="0,0,300,900,300,100" ${page}>
+      <b data-pb-box="0,110,50,20">In sight</b><b data-pb-box="0,700,50,20">Further down</b><b data-pb-box="0,1500,50,20">Beyond its page</b></pb-frame></iframe>`);
+  const steps = (s: Snapshot) =>
+    s.nodes.filter((n) => n.tag === 'b').map((n) => [n.level, n.reveal ?? n.why]);
+  const down = { action: 'scroll', target: 'n9', dx: 0, dy: 560 };
+  const beyond = ['hidden', 'out of reach in n9'];
+  assert.deepEqual(steps(frame('0,100,300,100')), [['visible', undefined], ['reachable', [down]], beyond]);
+  const cut = ['hidden', 'outside the clipping box n9'];
+  for (const still of [
+    frame('0,100,300,100', 'scrolling="no"'),
+    frame('0,100,300,100', '', 'data-pb-ov="hidden"'),
+  ])
+    assert.deepEqual(steps(still), [['visible', undefined], cut, cut]);
+  // A frame further down the page: the page is scrolled once, for the element itself.
+  const low = pageOf(
+    `<iframe data-pb-id="n9" data-pb-box="0,900,300,100" data-pb-ov="clip"><pb-frame data-pb-box="0,900,300,900" data-pb-page-scroll="0,0,300,900,300,100"><b data-pb-box="0,1500,50,20">Further down</b></pb-frame></iframe>`,
+  );
+  assert.deepEqual(steps(low), [['reachable', [down, { action: 'scroll', target: 'page', dx: 0, dy: 650 }]]]);
+});
+
+test('a box cuts off what is placed in it, not what is placed against something round it', () => {
+  const at = (against: string) =>
+    pageOf(`<div data-pb-id="n1" data-pb-box="0,0,800,300"><div data-pb-id="n2" data-pb-box="0,0,800,30" data-pb-ov="hidden">
+      <b data-pb-box="0,100,50,20" ${against}><i data-pb-box="0,100,50,20">Item</i></b></div></div>`)
+      .nodes.filter((n) => /^[bi]$/.test(n.tag))
+      .map((n) => n.level);
+  assert.deepEqual(at(''), ['hidden', 'hidden']);
+  assert.deepEqual(at('data-pb-against="n2"'), ['hidden', 'hidden']);
+  assert.deepEqual(at('data-pb-against="n1"'), ['visible', 'visible']);
+  assert.deepEqual(at('data-pb-against=""'), ['visible', 'visible']);
+});
+
+test('behind a bar that stays in place an element is scrolled clear of it; behind what covers the window it is not', () => {
+  const under = (stays: string, cover = 'bar', more = '') =>
+    pageOf(
+      `<b data-pb-box="10,570,50,20" data-pb-hit="0" data-pb-cover="${cover}">Low</b>${stays}${more}`,
+    ).nodes.find((n) => n.tag === 'b')!;
+  const footer =
+    '<div data-pb-id="bar" data-pb-box="0,540,800,60" data-pb-stays="1"><i data-pb-id="words" data-pb-box="0,540,800,60">We use cookies</i></div>';
+  const scroll = (dy: number) => [{ action: 'scroll', target: 'page', dx: 0, dy }];
+  assert.deepEqual(under(footer).reveal, scroll(280));
+  assert.deepEqual(under(footer, 'words').reveal, scroll(280));
+  // Something that moves with the page is closed, and so is a panel with a sheet over the whole window.
+  assert.deepEqual(under(footer.replace(' data-pb-stays="1"', '')).reveal, [
+    { action: 'dismiss', target: 'bar' },
+  ]);
+  const sheet = '<div data-pb-id="sheet" data-pb-box="0,0,800,600" data-pb-stays="1"></div>';
+  assert.deepEqual(under(footer, 'bar', sheet).reveal, [{ action: 'dismiss', target: 'bar' }]);
+  // A picture behind the page is as large, and the page shows in front of it.
+  const seen = '<p data-pb-box="10,10,50,20" data-pb-hit="5">Seen</p>';
+  assert.deepEqual(under(footer, 'bar', sheet + seen).reveal, scroll(280));
+  // In a panel that stays too, what scrolls is the list in it, not the page.
+  const list = (inside: string) =>
+    pageOf(`<div data-pb-box="0,100,300,200" data-pb-stays="1"><div data-pb-id="list" data-pb-box="0,100,300,200" data-pb-ov="auto" data-pb-scroll="0,50,300,900,300,200">
+      <div data-pb-id="head" data-pb-box="0,100,300,30" data-pb-stays="1">Name</div><b data-pb-box="10,105,50,20" data-pb-hit="0" data-pb-cover="head">Row</b></div>${inside}</div>`).nodes.find(
+      (n) => n.tag === 'b',
+    )!.reveal;
+  assert.deepEqual(list(''), [{ action: 'scroll', target: 'list', dx: 0, dy: -50 }]);
 });
 
 test('an element in no row is found again inside its group, the box around it found by its own keys', async () => {

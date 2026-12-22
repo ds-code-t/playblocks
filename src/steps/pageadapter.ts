@@ -14,7 +14,7 @@ import { isStandIn } from './canvasfind.ts';
 import { usesEnabled } from './finder.ts';
 import type { StepAction, Target } from './grammar.ts';
 import { nodeNow } from './pagefind.ts';
-import { inWindow, lookOf, seenOf, takesTyping } from './seen.ts';
+import { lookOf, seenOf, takesTyping } from './seen.ts';
 import type { Look, Seen, Surface } from './surface.ts';
 import { feedOf } from '../watch/index.ts';
 import { stepInput } from './watching.ts';
@@ -171,12 +171,30 @@ export function pageSurface(page: Page, side: PageSide): Surface<Locator> {
     look: (l) => lookAt(l),
     async show(l) {
       if (mode === 'full') return l.scrollIntoViewIfNeeded({ timeout });
-      // A person turns the wheel until it is in view, the frame saying where it is.
+      // A person turns the wheel over each box that keeps it out of view, from the page inwards, until
+      // it shows: the frame says over which (the page, a list, a frame's window) and how far.
+      let before: string | undefined;
       for (let k = 0; k < 30; k++) {
         const at = await nodeNow(l);
-        const box = at?.node.box;
-        if (!at || !box || inWindow(at.snap, at.node)) return;
-        await page.mouse.wheel(0, (box.y < at.snap.viewport.y ? -1 : 1) * 300);
+        const turn = at?.node.reveal?.filter((r) => r.action === 'scroll').at(-1);
+        if (!at?.node.box || !turn) return;
+        const stands = `${at.node.box.x},${at.node.box.y}`;
+        const over = turn.target === 'page' ? undefined : at.snap.byRef.get(turn.target)?.box;
+        if (over) {
+          // The middle of what shows of the box.
+          const [w, h] = [at.snap.viewport.w, at.snap.viewport.h];
+          const middle = (from: number, size: number, end: number) =>
+            (Math.max(0, from) + Math.min(end, from + size)) / 2;
+          const to = { x: middle(over.x, over.w, w), y: middle(over.y, over.h, h) };
+          await page.mouse.move(to.x, to.y);
+          mouseAt.set(page, to);
+        } else if (stands === before) {
+          // The mouse is over a box that takes the wheel for itself: at the page's edge, the page has it.
+          await page.mouse.move(2, 2);
+          mouseAt.set(page, { x: 2, y: 2 });
+        }
+        before = stands;
+        await page.mouse.wheel(turn.dx ?? 0, turn.dy ?? 0);
         await page.waitForTimeout(30);
       }
     },

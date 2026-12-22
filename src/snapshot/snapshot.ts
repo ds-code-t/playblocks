@@ -143,6 +143,8 @@ interface Within extends InStates {
   clipped: boolean;
   /** The app's window of its own it is in. */
   own?: Box;
+  /** What stays where it is while the page scrolls (a bar, a panel): the nearest it is in. */
+  stays?: SNode;
   // From here on, only what is around the element.
   frame?: SNode;
   /** The boxes that scroll or clip what is in them, the nearest first. */
@@ -154,7 +156,31 @@ interface Within extends InStates {
 interface Cut {
   node: SNode;
   how: string;
+  /** How far it has scrolled, the size of what it holds, and its own without its scrollbars. */
+  scroll: string | null;
+  /** A frame: the window of a page of its own, which cuts off whatever stands in that page. */
+  frame?: true;
   out?: Cut;
+}
+
+/** How an element cuts off what is in it: by its own overflow, or as the window of a frame's page. */
+function cutOf(node: SNode, out: Cut | undefined): Cut | undefined {
+  const { el, tag } = node;
+  if (!node.box || tag === 'html' || tag === 'pb-frame') return out;
+  if (tag === 'iframe' || tag === 'frame') {
+    const page = el.firstElementChild;
+    const still =
+      /^(no|off|noscroll)$/i.test(el.getAttribute('scrolling') ?? '') || page?.hasAttribute(ATTR.overflow);
+    return {
+      node,
+      how: still ? 'hidden' : 'auto',
+      scroll: page?.getAttribute(ATTR.pageScroll) ?? null,
+      frame: true,
+      out,
+    };
+  }
+  const how = el.getAttribute(ATTR.overflow);
+  return how ? { node, how, scroll: el.getAttribute(ATTR.scroll), out } : out;
 }
 
 const NOTHING_AROUND: Within = {
@@ -201,12 +227,12 @@ function intersect(a: Box, b: Box): Box | undefined {
   return r > x && btm > y ? { x, y, w: r - x, h: btm - y } : undefined;
 }
 
-/** Pixels to scroll so `b` fits in `clip` (negative = up/left), limited by what can be scrolled. */
 /**
- * How far to scroll a box into a clip along one axis, or undefined when the scroll range does not
- * reach. The range never goes below zero: a page a scrollbar's width narrower than the window has
- * nothing to scroll sideways, not a negative amount (which would send headed sessions to resize the
- * window).
+ * How far to scroll a box into a clip along one axis (negative: up or left), or undefined when the
+ * scroll range does not reach: to the middle, as a person does, clear of the bars that stay at the
+ * edges, as far as the range goes. The range never goes below zero: a page a scrollbar's width
+ * narrower than the window has nothing to scroll sideways, not a negative amount (which would send
+ * headed sessions to resize the window).
  */
 export function scrollDelta(
   b: Box,
@@ -221,8 +247,18 @@ export function scrollDelta(
   let d = 0;
   if (p < cp) d = p - cp;
   else if (p + size > cp + csize) d = Math.min(p - cp, p + size - (cp + csize));
+  if (!d) return 0;
   if (d < min - 0.5 || d > max + 0.5) return undefined;
-  return Math.round(d);
+  const middle = p + size / 2 - (cp + csize / 2);
+  return Math.round(size < csize ? Math.min(max, Math.max(min, middle)) : d);
+}
+
+/** What a person scrolls: the page, a list, a frame's window, with how far it goes each way. */
+interface Scroller {
+  target: string;
+  box: Box;
+  min: { x: number; y: number };
+  max: { x: number; y: number };
 }
 
 /** How far from a control the text that labels it may be (CSS pixels). */
@@ -464,6 +500,7 @@ export class Snapshot {
     };
     // The document stays as it is while its nodes are made.
     const known = new Known(this.doc);
+    const staying = this.file.html.includes(ATTR.stays);
     const within: Within[] = [];
     const walk = (el: Element, parent: SNode | undefined, depth: number, around: Within) => {
       let ref = el.getAttribute(ATTR.id);
@@ -498,13 +535,13 @@ export class Snapshot {
       this.byRef.set(ref, n);
       this.byEl.set(el, n);
       if (n.box && el.hasAttribute(ATTR.ownWindow)) at.own = n.box;
+      if (staying && n.box && el.hasAttribute(ATTR.stays)) this.#staying.push((at.stays = n));
       within.push(at);
       if (!el.firstElementChild) return;
       const inside: Within = { ...at };
       if (n.tag === 'iframe' || n.tag === 'frame') inside.frame = n;
       if (LANDMARKS.has(role)) inside.landmark = n;
-      const how = n.box && el.getAttribute(ATTR.overflow);
-      if (how) inside.cuts = { node: n, how, out: at.cuts };
+      inside.cuts = cutOf(n, at.cuts);
       for (let c: Element | null = el.firstElementChild; c; c = c.nextElementSibling)
         walk(c, n, depth + 1, inside);
     };
@@ -540,7 +577,18 @@ export class Snapshot {
       unseen: mark === null ? around.unseen : mark !== '0',
       opacity: fades === null ? around.opacity : around.opacity * Number(fades),
       clipped: around.clipped || el.hasAttribute(ATTR.clipped),
+      cuts: around.cuts && this.#cutsOn(el, around.cuts),
     };
+  }
+
+  /** The boxes that cut an element off: not those between it and what it is placed against. */
+  #cutsOn(el: Element, cuts: Cut): Cut | undefined {
+    const against = el.getAttribute(ATTR.against);
+    if (against === null) return cuts;
+    const by = this.byRef.get(against);
+    let c: Cut | undefined = cuts;
+    while (c && !c.frame && (!by || c.node.depth > by.depth)) c = c.out;
+    return c;
   }
 
   // ---------- levels ----------
@@ -747,9 +795,7 @@ export class Snapshot {
           hide(`outside the clipping box ${a.ref}`);
           return;
         }
-        const [sl, st, sw, sh, cw, ch] = (a.el.getAttribute(ATTR.scroll) ?? '0,0,0,0,0,0')
-          .split(',')
-          .map(Number);
+        const [sl, st, sw, sh, cw, ch] = (c.scroll ?? '0,0,0,0,0,0').split(',').map(Number);
         const dx = scrollDelta(cur, a.box, 'x', -sl, sw - cw - sl);
         const dy = scrollDelta(cur, a.box, 'y', -st, sh - ch - st);
         if (dx === undefined || dy === undefined) {
@@ -808,7 +854,7 @@ export class Snapshot {
           } else if (!cover) {
             hide('covered');
             return;
-          } else reveal.push({ action: 'dismiss', target: cover });
+          } else reveal.push((c && this.#clearOf(n, at, c)) ?? { action: 'dismiss', target: cover });
         }
       }
     }
@@ -816,10 +862,96 @@ export class Snapshot {
     if (reveal.length) n.reveal = reveal;
   }
 
+  #barOf(n: SNode): SNode | undefined {
+    const el = n.el.closest(`[${ATTR.stays}]`);
+    return el ? this.byEl.get(el) : undefined;
+  }
+
+  /** What stays in place while the page scrolls, in the order of the page. */
+  readonly #staying: SNode[] = [];
+  #bars?: SNode[];
+  /**
+   * What stays in place in front of the page: bars, banners, panels and the sheets behind them. One
+   * that something of the page shows through (a picture behind the page) is not in front of it.
+   */
+  #barsOver(): SNode[] {
+    if (this.#bars) return this.#bars;
+    const covering = new Set<SNode | undefined>();
+    const met: SNode[] = [];
+    // Hit tests look at what is in the window alone.
+    for (const n of this.nodes) {
+      if (!n.box || !intersect(n.box, this.viewport)) continue;
+      if (Number(n.el.getAttribute(ATTR.hit)) > 0) met.push(n);
+      const cover = this.byRef.get(n.el.getAttribute(ATTR.cover) ?? '');
+      if (cover) covering.add(this.#barOf(cover));
+    }
+    const within = (n: Box, b: Box) =>
+      n.x >= b.x && n.y >= b.y && n.x + n.w <= b.x + b.w && n.y + n.h <= b.y + b.h;
+    this.#bars = this.#staying.filter(
+      (b) =>
+        covering.has(b) ||
+        !met.some((n) => within(n.box!, b.box!) && !b.el.contains(n.el) && !this.#barOf(n)),
+    );
+    return this.#bars;
+  }
+
+  /** The boxes that move an element as they scroll, the nearest first: none beyond what stays in place. */
+  #scrollers(at: Within): Scroller[] {
+    const out: Scroller[] = [];
+    const add = (target: string, box: Box, scroll: number[]) => {
+      const [x, y, w, h, cw, ch] = scroll;
+      const max = { x: Math.max(0, w - cw - x), y: Math.max(0, h - ch - y) };
+      out.push({ target, box, min: { x: Math.min(0, -x), y: Math.min(0, -y) }, max });
+    };
+    for (let c = at.cuts; c; c = c.out) {
+      if (at.stays && !at.stays.el.contains(c.node.el)) return out;
+      if (c.how !== 'hidden' && c.how !== 'clip' && c.scroll)
+        add(c.node.ref, c.node.box!, c.scroll.split(',').map(Number));
+      if (c.frame) return out;
+    }
+    const [sx, sy, w, h, cw, ch] = this.#pageScroll;
+    if (!at.stays) add('page', this.viewport, [sx, sy, w, h, cw || this.viewport.w, ch || this.viewport.h]);
+    return out;
+  }
+
+  /**
+   * What a person does with an element behind something that stays in place (a cookie banner, a
+   * table's own header): scroll until it stands clear of all such. Undefined where the cover moves
+   * with the element, or no scrolling clears it (a panel over the whole window).
+   */
+  #clearOf(n: SNode, at: Within, cover: SNode): RevealAction | undefined {
+    const bar = this.#barOf(cover);
+    if (!bar?.box || !n.box || bar.el.contains(n.el)) return undefined;
+    const bars = this.#barsOver().filter((b) => !b.el.contains(n.el));
+    const b = n.box;
+    for (const s of this.#scrollers(at)) {
+      const show = intersect(s.box, this.viewport);
+      if (!show) continue;
+      for (const axis of ['y', 'x'] as const) {
+        const size = axis === 'y' ? 'h' : 'w';
+        if (b[size] > show[size]) continue;
+        for (const to of [
+          show[axis] + (show[size] - b[size]) / 2,
+          bar.box[axis] - b[size] - 1,
+          bar.box[axis] + bar.box[size] + 1,
+        ]) {
+          const by = Math.round(Math.min(s.max[axis], Math.max(s.min[axis], b[axis] - to)));
+          const there = { ...b, [axis]: b[axis] - by };
+          if (!by || there[axis] < show[axis] - 1 || there[axis] + b[size] > show[axis] + show[size] + 1)
+            continue;
+          if (bars.some((o) => intersect(o.box!, there))) continue;
+          return { action: 'scroll', target: s.target, dx: axis === 'x' ? by : 0, dy: axis === 'y' ? by : 0 };
+        }
+      }
+    }
+    return undefined;
+  }
+
   /**
    * A frame's content is only as visible as the frame: a frame's own hit tests cannot see a modal
-   * dialog, a cover or a scroll in the page around it. Content of a hidden frame is hidden; content
-   * of a frame that must be revealed first needs the frame's reveal steps before its own.
+   * dialog or a cover in the page around it. Content of a hidden frame is hidden; content of a frame
+   * that must be opened or uncovered first needs the frame's steps for it before its own. Scrolling
+   * is not one of them: each element's own steps bring it into view through every box around it.
    */
   #frameLevels(within: Within[]): void {
     for (const [k, n] of this.nodes.entries()) {
@@ -831,8 +963,10 @@ export class Snapshot {
         n.reveal = undefined;
         continue;
       }
+      const first = (frame.reveal ?? []).filter((r) => r.action !== 'scroll' && r.action !== 'resize');
+      if (!first.length) continue;
       n.level = 'reachable';
-      n.reveal = [...(frame.reveal ?? []), ...(n.reveal ?? [])];
+      n.reveal = [...first, ...(n.reveal ?? [])];
     }
   }
 

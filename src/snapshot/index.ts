@@ -94,7 +94,7 @@ export {
   thingQuery,
   useNameLists,
 } from './query.ts';
-export { INTERACTIVE, tickedPartly } from './roles.ts';
+export { INTERACTIVE, tickedPartly, UNNAMED_BUTTON } from './roles.ts';
 export { labelTied } from './belongs.ts';
 export { nearestFirst, placedBy } from './places.ts';
 export { markedBy, type Platforms, platformsOf } from './platforms.ts';

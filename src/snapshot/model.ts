@@ -198,6 +198,13 @@ export const ATTR = {
   overflow: 'data-pb-ov',
   scroll: 'data-pb-scroll',
   pageScroll: 'data-pb-page-scroll',
+  /**
+   * What an element placed `absolute` or `fixed` is placed against ('' for the window), where a box
+   * between the two cuts off what overflows it: that box does not cut this element.
+   */
+  against: 'data-pb-against',
+  /** It stays where it is while what is behind it scrolls (`fixed` or `sticky`): a bar, a banner. */
+  stays: 'data-pb-stays',
   fg: 'data-pb-fg',
   bg: 'data-pb-bg',
   /** The colour of an accent bar down its left side (two pixels or wider). */
@@ -236,6 +243,8 @@ const NUMBERS = [
   ATTR.id,
   ATTR.box,
   ATTR.cover,
+  ATTR.against,
+  ATTR.stays,
   ATTR.hoverBy,
   ATTR.fg,
   ATTR.bg,

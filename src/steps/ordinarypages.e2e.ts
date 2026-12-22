@@ -1,0 +1,188 @@
+// Layouts any page may have, where what comes later in the page does not lie over what comes before
+// it, and where what stands outside a box is not cut off by it: a person sees each element and clicks
+// it, and so does a step. What really lies under something, or really is cut off, stays refused.
+import { test } from 'node:test';
+import { freshProject } from '../../scripts/testkit.ts';
+import { runTests } from '../config/index.ts';
+
+const WORDS = 'Some words of a paragraph that go on for a while and wrap onto the next line. '.repeat(3);
+const said = (word: string) => `onclick="said.textContent = '${word}'; return false"`;
+const FRAME = `<body style="margin:0"><p>Top words</p><div style="height:400px"></div><p>Deep words</p><p>Deep words</p>
+  <button onclick="this.textContent = 'Pressed'">Deep go</button>
+  <div style="overflow:auto;height:40px"><div style="height:200px"></div><a href="#x">Inner link</a></div></body>`;
+const frame = (more = '') =>
+  `<iframe ${more} width="300" height="100" srcdoc='${FRAME.replaceAll("'", '&#39;')}'></iframe>`;
+
+interface Page {
+  html: string;
+  /** Lines that hold on it, each run alone. */
+  hold?: string[];
+  /** Lines a person could not do or say. */
+  refused?: string[];
+}
+const PAGES: Record<string, Page> = {
+  'a button floated beside a heading': {
+    html: `<style>.pull-right { float: right }</style><button class="pull-right" ${said('new')}>New order</button><h2>Orders</h2><p>${WORDS}</p>`,
+    hold: [
+      'ensure the "New order" Button is visible',
+      'click the "New order" Button, then ensure the "new" Text is visible',
+      'ensure the "Orders" Heading is visible',
+    ],
+  },
+  'a link floated before a paragraph, and labels floated before their fields': {
+    html: `<a href="#back" style="float:left">Back</a><p>${WORDS}</p>
+      <div><label for="n" style="float:left;width:90px">Name</label><div><input id="n"></div></div>
+      <dl><dt style="float:left;width:90px">Owner</dt><dd style="margin:0">Ada</dd></dl>`,
+    hold: [
+      'click the "Back" Link',
+      'ensure the "Name" Label is visible',
+      'enter "Bo" into the "Name" Textbox, then ensure the "Name" Textbox is "Bo"',
+      'ensure the "Owner" Text is visible',
+    ],
+  },
+  'a cell over several rows': {
+    html: `<table border="1"><tr><td rowspan="5"><button ${said('went')}>Cell go</button> <a href="#c">Cell link</a> cell text</td><td>a</td></tr>
+      <tr><td>b</td></tr><tr style="background:#eee"><td>c</td></tr><tr><td>d</td></tr><tr><td>e</td></tr></table>`,
+    hold: [
+      'click the "Cell go" Button, then ensure the "went" Text is visible',
+      'click the "Cell link" Link',
+      'ensure the "Cell go" Button is visible',
+    ],
+  },
+  'a picture behind the whole page': {
+    html: `<div style="position:fixed;inset:0;background:#eef;z-index:-1"></div><h1>Welcome</h1><button ${said('in')}>Sign in</button>`,
+    hold: [
+      'ensure the "Welcome" Heading is visible',
+      'click the "Sign in" Button, then ensure the "in" Text is visible',
+    ],
+  },
+  'a button pulled over the end of its field': {
+    html: `<input placeholder="Find" style="width:200px"><button style="margin-left:-45px" ${said('found')}>Go</button>`,
+    hold: [
+      'click the "Go" Button, then ensure the "found" Text is visible',
+      'enter "x" into the "Find" Textbox',
+    ],
+  },
+  'a link round a heading, with a button floated beside it': {
+    html: `<button style="float:right" ${said('edit')}>Edit</button><a href="#t"><h3>Title</h3></a>`,
+    hold: ['click the "Edit" Button, then ensure the "edit" Text is visible', 'click the "Title" Heading'],
+  },
+  'two items of a grid in one place, the first drawn last': {
+    html: `<div style="display:grid"><button style="grid-area:1/1;order:1" ${said('one')}>One</button><button style="grid-area:1/1">Two</button></div>`,
+    hold: ['click the "One" Button, then ensure the "one" Text is visible'],
+    refused: ['click the "Two" Button'],
+  },
+  'a menu and a bar that stand outside the box they are written in': {
+    html: `<div style="overflow:hidden;height:30px">Bar <ul style="position:absolute;top:60px;left:20px;margin:0"><li><a href="#one" ${said('one')}>Item one</a></li></ul>
+        <div style="position:fixed;top:200px;left:10px"><button ${said('fixed')}>Fixed</button></div></div>`,
+    hold: [
+      'click the "Item one" Link, then ensure the "one" Text is visible',
+      'click the "Fixed" Button, then ensure the "fixed" Text is visible',
+    ],
+  },
+  'what a box does cut off': {
+    html: `<div style="position:relative;overflow:hidden;height:30px">Bar <ul style="position:absolute;top:60px;left:20px;margin:0"><li><a href="#one">Item one</a></li></ul></div>
+      <div style="transform:translate(0);overflow:hidden;height:30px">Moved <div style="position:fixed;top:90px"><button>Fixed</button></div></div>`,
+    refused: ['ensure the "Item one" Link is visible', 'ensure the "Fixed" Button is visible'],
+  },
+  'what does lie under something': {
+    html: `<button>Under</button><h2 style="margin:0;width:200px">Title</h2><div style="position:absolute;left:0;top:0;width:300px;height:100px;background:#cfc">Sheet</div>
+      <div style="margin-top:80px;height:30px">Early</div><div style="margin-top:-30px;height:30px;background:#fee">Late</div>`,
+    refused: ['ensure the "Under" Button is visible', 'ensure the "Title" Heading is visible'],
+  },
+  'a bar that stays at the foot of the window, and one at its head': {
+    html: `<div style="height:545px"></div><button ${said('first')}>First</button><div style="height:50px"></div><button ${said('low')}>Low</button><div style="height:2000px"></div>
+      <div style="position:fixed;bottom:0;left:0;right:0;height:60px;background:#333;color:#fff">We use cookies</div><header style="position:fixed;top:0;left:0;right:0;height:50px;background:#eee">Shop</header>`,
+    hold: [
+      'click the "First" Button',
+      'click the "Low" Button',
+      'ensure the "First" Button is visible',
+      'scroll down by 1500, then click the "Low" Button',
+    ],
+  },
+  'a list with a head that stays': {
+    html: `<div style="height:150px;overflow:auto"><table><tr><th style="position:sticky;top:0;background:#fff">Name</th></tr>
+      ${Array.from({ length: 30 }, (_, i) => `<tr><td><button ${said(`row ${i}`)}>Row ${i}</button></td></tr>`).join('')}</table></div>`,
+    hold: [
+      'click the "Row 20" Button, then click the "Row 3" Button, then ensure the "row 3" Text is visible',
+    ],
+  },
+  'a panel over the page, with a sheet behind it': {
+    html: `<button style="margin:150px 200px">Under</button><div style="height:2000px"></div>
+      <div style="position:fixed;inset:0;background:rgba(0,0,0,.4)"></div><div style="position:fixed;left:150px;top:100px;width:300px;height:200px;background:#fff">Sure? <button ${said('yes')}>Yes</button></div>`,
+    hold: ['click the "Yes" Button, then ensure the "yes" Text exists'],
+    refused: ['ensure the "Under" Button is visible', 'click the "Under" Button'],
+  },
+  'a frame that scrolls': {
+    html: frame(),
+    hold: [
+      'click the "Deep go" Button, then ensure the "Pressed" Button is visible',
+      'ensure exactly 2 "Deep words" Texts exist',
+      'click the "Inner link" Link',
+    ],
+    refused: ['ensure no "Deep go" Button exists'],
+  },
+  'a frame that scrolls, further down a page': {
+    html: `<h1>Top</h1><div style="height:1500px"></div>${frame()}`,
+    hold: ['click the "Deep go" Button, then ensure the "Pressed" Button is visible'],
+  },
+  'a frame that does not scroll': {
+    html: frame('scrolling="no"'),
+    hold: ['ensure the "Top words" Text is visible', 'ensure no "Deep go" Button exists'],
+    refused: ['ensure the "Deep words" Text is visible'],
+  },
+  'buttons the page gives no value': {
+    html: `<form ${said('').replace('onclick', 'data-x')}><input name="q"><input type="submit" ${said('sent')}><input type="reset" ${said('cleared')} style="text-transform:uppercase"></form>`,
+    hold: [
+      'click the "Submit" Button, then ensure the "sent" Text is visible',
+      'click the "RESET" Button, then ensure the "cleared" Text is visible',
+    ],
+  },
+};
+
+test('what a person sees and clicks on ordinary pages, a step does', async (t) => {
+  const pages = Object.entries(PAGES);
+  const dir = freshProject(t, {
+    'playwright.config.ts':
+      "import { defineConfig } from 'playblocks';\nexport default defineConfig({ workers: 1 });\n",
+    'pages.spec.ts': `import { expect } from '@playwright/test';
+import { pb, profile, test } from 'playblocks';
+const quick = { timeout: 1500 };
+const show = (page, html) => page.setContent('<!doctype html><body>' + html + '<p id="said"></p></body>');
+for (const [name, { html, hold = [], refused = [] }] of ${JSON.stringify(pages)})
+  test.describe(name, () => {
+    for (const line of hold)
+      test(line, async ({ page }) => {
+        await show(page, html);
+        await pb(line, quick);
+      });
+    for (const line of refused)
+      test('refused: ' + line, async ({ page }) => {
+        await show(page, html);
+        await expect(pb(line, quick)).rejects.toThrow();
+      });
+  });
+
+// The wheel is turned over the box that has scrolled it away: the page, the frame, the list in it.
+test('scrolling to a thing in a list in a frame brings it into view', async ({ page }) => {
+  await show(page, '<div style="height:900px"></div>' + ${JSON.stringify(frame())});
+  await pb('scroll to the "Inner link" Link');
+  const link = await page.frameLocator('iframe').getByText('Inner link').boundingBox();
+  const box = await page.locator('iframe').boundingBox();
+  const { height } = page.viewportSize();
+  expect(link.y).toBeGreaterThanOrEqual(Math.max(0, box.y) - 1);
+  expect(link.y + link.height).toBeLessThanOrEqual(Math.min(height, box.y + box.height) + 1);
+  const inner = await page.frameLocator('iframe').locator('div').nth(1).evaluate((d) => [d.scrollTop, d.ownerDocument.defaultView.scrollY]);
+  expect(Math.min(...inner)).toBeGreaterThan(0);
+});
+test('with scrolling left to the test, what a frame has scrolled away is not visible yet', async ({ page }) => {
+  await show(page, ${JSON.stringify(frame())});
+  profile({ autoScroll: false });
+  await expect(pb('ensure the "Deep go" Button is visible', quick)).rejects.toThrow();
+  await expect(pb('click the "Deep go" Button', quick)).rejects.toThrow(/scroll/);
+  await pb('scroll to the "Deep go" Button, then click it, then ensure the "Pressed" Button is visible');
+});
+`,
+  });
+  await runTests(dir, {});
+});

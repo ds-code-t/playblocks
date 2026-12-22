@@ -23,11 +23,12 @@ const TAKES_TEXT = new Set(['textbox', 'searchbox', 'combobox', 'spinbutton']);
 /** The roles of an element that shows a number by how far along it is. */
 const BARS = new Set(['progressbar', 'meter', 'slider', 'scrollbar']);
 
-/** Whether any part of a node's box is inside the window. */
+/** Whether a node is in the window now: some of its box is, and nothing need be scrolled to see it. */
 export function inWindow(snap: Snapshot, n: SNode): boolean {
   const b = n.box;
   const w = snap.viewport;
   if (!b || !w.w || !w.h) return true;
+  if (n.reveal?.some((r) => r.action === 'scroll')) return false;
   return b.x + b.w > w.x && b.y + b.h > w.y && b.x < w.x + w.w && b.y < w.y + w.h;
 }
 

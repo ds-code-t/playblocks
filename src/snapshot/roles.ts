@@ -233,6 +233,9 @@ export function explicitLabel(el: Element, known: Known): string {
   return '';
 }
 
+/** What a browser draws on a button the page gives no value, in English: where the browser was not asked. */
+export const UNNAMED_BUTTON: Readonly<Record<string, string>> = { submit: 'Submit', reset: 'Reset' };
+
 export function nameOf(el: Element, role: string, known: Known): string {
   const lb = el.getAttribute('aria-labelledby');
   if (lb) {
@@ -247,7 +250,7 @@ export function nameOf(el: Element, role: string, known: Known): string {
     // In the letters a style draws, where it draws others.
     const drawn = el.getAttribute(ATTR.words);
     if (['submit', 'button', 'reset'].includes(type))
-      return norm(drawn ?? el.getAttribute('value')) || (type === 'submit' ? 'Submit' : '');
+      return norm(drawn ?? el.getAttribute('value') ?? UNNAMED_BUTTON[type]);
     const l = explicitLabel(el, known);
     if (l) return l;
     return norm(el.getAttribute('title') || drawn || el.getAttribute('placeholder'));

@@ -344,6 +344,97 @@ test('both readers give the same markup, the same text as drawn and the same lev
   }
 });
 
+/** Layouts where the page's order alone says wrongly what lies over what, or what a box cuts off. */
+const words = 'Some words of a paragraph that go on for a while and wrap onto the next line. ';
+const sheet = 'position:absolute;inset:0';
+const LAYOUTS: Record<string, string> = {
+  'a button floated beside a heading': `<button style="float:right">New</button><h2>Orders</h2><p>${words}</p>`,
+  'floats in a float, and a list floated with no end': `<div style="float:left;width:300px"><button style="float:right">In</button><h4>Head</h4></div>
+    <ul style="padding:0">${'<li style="float:left"><a href="#" style="display:block">Tab</a></li>'.repeat(3)}</ul><h2>Other</h2><p>${words}</p>`,
+  'terms and labels floated before what they name': `<dl><dt style="float:left;width:90px">Owner</dt><dd style="margin:0">Ada</dd></dl>
+    <label style="float:left;width:90px">Name</label><div><input></div>`,
+  'a float in the page of a shadow root, and in a line': `<div id="host"></div><h2>Words</h2><h3>Head <span>in <button style="float:right">Go</button></span></h3>
+    <p style="margin-top:-15px">Pulled up</p><script>host.attachShadow({ mode: 'open' }).innerHTML = '<button style="float:right">Shadow</button>'</script>`,
+  'a cell over several rows': `<table>${'<tr><td rowspan="5" style="vertical-align:bottom"><button>Go</button> <a href="#">link</a> text<div role="img" style="height:6px"></div></td><td>a</td></tr>'}${'<tr style="background:#eee" role="row"><td>b</td></tr>'.repeat(4)}</table>`,
+  'rows with room between them': `<table style="border-spacing:20px">${'<tr role="row"><td>a</td><td>b</td></tr>'.repeat(2)}</table>`,
+  'a ground behind a card, and one behind the page': `<div style="position:fixed;inset:0;z-index:-1"><i>far</i></div><h1>Hello</h1>
+    <div style="position:relative;z-index:0"><div style="${sheet};z-index:-1"><b style="position:relative">back</b></div><h2>Front</h2><button>Go</button><div style="overflow:hidden"><a href="#">Cut</a></div></div>`,
+  'fields and what is pulled over their end': `<input style="width:200px"><button style="margin-left:-45px">Go</button><select style="width:90px"><option>a</select><button style="margin-left:-60px">Go</button>
+    <div style="overflow:hidden;height:50px" role="note">A <button>b</button></div><div style="margin-top:-45px;height:50px" role="note">B</div>`,
+  'the order of a grid and of a flex box': `<div style="display:grid"><button style="grid-area:1/1;order:1">One</button><button style="grid-area:1/1">Two</button></div>
+    <div style="display:flex"><button style="order:2;margin-left:-20px">A</button><button>B</button><div style="display:contents"><button style="margin-left:-20px">C</button></div></div>`,
+  'a link round a block beside a float': `<button style="float:right">Edit</button><a href="#"><div style="height:50px">Card <b>body</b></div></a><a href="#">Before <div>Card</div> after</a>`,
+  'what is placed outside the box it is written in': `<div style="overflow:hidden;height:30px" role="note">Bar <div style="position:absolute;top:60px"><a href="#">Item</a></div><div style="position:fixed;top:120px"><button>Fixed</button></div></div>`,
+  'what is placed in a box that cuts it off': `<div style="position:relative;overflow:hidden;height:30px" role="note">Bar <div style="position:absolute;top:60px"><a href="#">Item</a></div></div>
+    <div style="transform:translate(0);overflow:hidden;height:30px" role="note">Moved <div style="position:fixed;top:90px"><button>Fixed</button></div></div><p>${words}</p>`,
+  'one really over another': `<div style="position:relative;width:300px"><button>Under</button><h2>Title</h2><div style="${sheet};background:#cfc" role="note">Sheet</div></div>
+    <header style="position:fixed;top:0;left:0;right:0;height:40px;background:#333" role="banner"><a href="#">Home</a></header>`,
+  'a frame that scrolls and one that does not': `${['', 'scrolling="no"'].map((no) => `<iframe ${no} width="300" height="90" srcdoc="<button style='float:right'>F</button><h2>Frame</h2><div style='height:300px'></div><button>Deep</button>"></iframe>`).join('')}`,
+};
+
+test('both readers say the same of what lies over what and what is in sight, whatever the layout', async (t) => {
+  const browser = await launch();
+  t.after(() => browser.close());
+  const page = await browser.newPage({ viewport: { width: 700, height: 500 } });
+  const driver = new BrowserDriver(page);
+  const told = async (recipe: Recipe) => {
+    const snap = new Snapshot(await driver.snapshot(recipe));
+    return snap.nodes.map((n) => {
+      // What a person does first, on which element by its place: each reader numbers its refs its own way.
+      const steps = n.reveal?.map((r) => `${r.action} ${snap.byRef.get(r.target)?.order ?? r.target}`);
+      return `${n.tag} "${n.text}": ${n.level} ${steps?.join(', ') ?? ''}`;
+    });
+  };
+  for (const [name, html] of Object.entries(LAYOUTS)) {
+    await page.setContent(`<!doctype html><body>${html}</body>`);
+    for (const f of page.frames()) await f.waitForLoadState();
+    const outside = await told(RECIPES.step);
+    assert.equal(driver.lastBase?.base, 'domsnapshot');
+    assert.deepEqual(outside, await told({ ...RECIPES.step, base: 'walker' }), name);
+  }
+});
+
+test('words a style draws over a button hide it, behind it or let through they do not, and a clear sheet hides nothing', async (t) => {
+  const browser = await launch();
+  t.after(() => browser.close());
+  const page = await browser.newPage({ viewport: { width: 700, height: 500 } });
+  const button = async (drawn: string) => {
+    await page.setContent(`<style>.card::after { position: absolute; left: 0; top: 0; font-size: 60px; ${drawn} }</style>
+      <div class="card" style="position:relative;width:200px"><button>Buy</button></div>`);
+    return queryOne(new Snapshot(await new BrowserDriver(page).snapshot()), 'every Button').level;
+  };
+  assert.equal(await button('content: "SOLD"'), 'reachable');
+  assert.equal(await button('content: "SOLD"; z-index: -1'), 'visible');
+  assert.equal(await button('content: "SOLD"; pointer-events: none'), 'visible');
+  assert.equal(await button('content: ""; inset: 0'), 'visible');
+});
+
+test('a submit or reset button the page gives no value reads as what the browser draws on it, in its own language', async (t) => {
+  const inputs = `<input type="submit" id="a"><input type="reset" id="b" aria-label="Clear"><input type="submit" id="c" value="">
+    <iframe srcdoc="<input type='submit' id='d' style='text-transform:uppercase'>"></iframe>`;
+  const read = async (lang: string, recipe: Recipe) => {
+    const ch = detectBrowsers()[0];
+    const browser = await chromium.launch({
+      channel: ch && ch.channel !== 'chromium' ? ch.channel : undefined,
+      args: [`--lang=${lang}`],
+      // Linux takes the language from here.
+      env: { ...(process.env as Record<string, string>), LANGUAGE: lang },
+    });
+    t.after(() => browser.close());
+    const page = await browser.newPage();
+    await page.setContent(inputs);
+    await page.frameLocator('iframe').locator('input').waitFor();
+    const { html } = await new BrowserDriver(page).snapshot(recipe);
+    return [...html.matchAll(/ id="(\w)"[^>]*? data-pb-shown="([^"]*)"/g)].map((m) =>
+      m.slice(1, 3).join(' '),
+    );
+  };
+  const english = ['a Submit', 'b Reset', 'c ', 'd SUBMIT'];
+  assert.deepEqual(await read('en-US', RECIPES.step), english);
+  assert.deepEqual(await read('en-US', { ...RECIPES.step, base: 'walker' }), english);
+  assert.deepEqual(await read('de-DE', RECIPES.step), ['a Senden', 'b Zurücksetzen', 'c ', 'd SENDEN']);
+});
+
 test('what a closed details holds stays out of sight after a script of the page measured it, and no read measures it', async (t) => {
   const browser = await launch();
   t.after(() => browser.close());

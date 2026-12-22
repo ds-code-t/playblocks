@@ -18,8 +18,9 @@
 import type { CDPSession } from '@playwright/test';
 import { DROPPED_ATTRIBUTE, isSecretField, styledLetters, WHOLE_ATTRIBUTE } from '../driver/index.ts';
 import { decodePng, type Image } from '../select/index.ts';
-import { type HeldRead, ID_SCOPED, SCOPE_ATTR } from '../snapshot/index.ts';
+import { type HeldRead, ID_SCOPED, SCOPE_ATTR, UNNAMED_BUTTON } from '../snapshot/index.ts';
 import { ADDRESS_ATTRIBUTE, type DrawnPart, UNDRAWABLE } from './frame.ts';
+import { holdsFixed, PaintOrder, TABLE_PART } from './paint.ts';
 import { framePrefix, refFor } from './refs.ts';
 
 /** Styles read for every laid-out node, in this order. */
@@ -45,6 +46,11 @@ export const STYLES = [
   'border-left-color',
   'text-transform',
   'white-space-collapse',
+  'float',
+  'z-index',
+  'order',
+  'transform',
+  'will-change',
 ] as const;
 type StyleName = (typeof STYLES)[number];
 
@@ -111,6 +117,8 @@ interface FieldsTold {
   invalid: Set<number>;
   /** Checkboxes the page ticks partly (`:indeterminate`): a dash, neither ticked nor not. */
   partly: Set<number>;
+  /** What the browser draws, in its own language, on a submit or reset button the page gives no value. */
+  words: Map<number, string>;
 }
 
 /** What a page drew on a canvas (src/steps/canvastext.ts keeps the notes), and the canvas's own size. */
@@ -303,8 +311,6 @@ interface Nd {
   style?: Record<StyleName, string>;
   /** Box in this document's viewport, CSS pixels. */
   box?: Box;
-  /** Where a pointer lands on it: its box, or its box on each line it runs over (hit tests). */
-  area?: Box[];
   /** The boxes it is drawn in where the reader tells them, none when it has just the one. */
   told?: Box[];
   paint?: number;
@@ -321,6 +327,22 @@ interface Nd {
   ref?: string;
   /** Overflow clip from ancestors, in this document's viewport (hit tests). */
   clipTo?: Box;
+}
+
+/** What a pointer can land on: an element, or what its style draws before or after it, and the boxes it is at. */
+interface Target {
+  /** The element the pointer lands on. */
+  el: Nd;
+  /** What is drawn there: the element, or the piece its style draws, each in its own turn. */
+  drawn: Nd;
+  area: Box[];
+}
+
+/** The clips in force for what stands in an element: in its flow, placed `absolute`, and placed `fixed`. */
+interface Clips {
+  flow?: Box;
+  absolute?: Box;
+  fixed?: Box;
 }
 
 /** Capture the page's DOMSnapshot from outside. */
@@ -426,6 +448,29 @@ export async function focusedNode(
 const INVALID = ':user-invalid';
 const PARTLY = 'input[type="checkbox" i]:indeterminate';
 
+/** The submit and reset buttons of the reply that the page gives no value, by backend id. */
+function unnamedButtons(reply: DsReply, closedRoots: boolean): number[] {
+  const S = reply.strings;
+  const is = (i: number, word: RegExp) => word.test(S[i] ?? '');
+  return reply.documents.flatMap(({ nodes: N }) => {
+    const unread = new Set(
+      N.shadowRootType?.index.filter((_, k) => {
+        const kind = S[N.shadowRootType!.value[k]];
+        return kind === 'user-agent' || (kind === 'closed' && !closedRoots);
+      }),
+    );
+    return N.nodeName.flatMap((name, i) => {
+      if (S[name] !== 'INPUT' || unread.has(i)) return [];
+      const own = N.attributes[i] ?? [];
+      const names = own.filter((_, k) => k % 2 === 0);
+      const type = names.findIndex((a) => is(a, /^type$/i));
+      const unnamed =
+        type >= 0 && is(own[type * 2 + 1], /^(submit|reset)$/i) && !names.some((a) => is(a, /^value$/i));
+      return unnamed ? [N.backendNodeId[i]] : [];
+    });
+  });
+}
+
 /** Where a page's fields stand beside its top document: the other documents of the reply, and what may hold a shadow root. */
 function fieldPlaces(reply: DsReply, closedRoots: boolean): { documents: number[]; hosts: number[] } {
   const documents: number[] = [];
@@ -459,10 +504,11 @@ function fieldPlaces(reply: DsReply, closedRoots: boolean): { documents: number[
 }
 
 /**
- * What the reply does not say of the page's fields: which a person left invalid, and which boxes the
- * page ticks partly. The browser matches the selectors, from outside, with no script in the page: in
- * the top document while the reply is on its way, then in each frame's document and each shadow root
- * that holds a field. Best effort: a failure leaves a field untold.
+ * What the reply does not say of the page's fields: which a person left invalid, which boxes the
+ * page ticks partly, and what stands on a button with no value. The browser matches the selectors,
+ * from outside, with no script in the page: in the top document while the reply is on its way, then
+ * in each frame's document and each shadow root that holds a field; a button is asked what it draws.
+ * Best effort: a failure leaves a field untold.
  */
 export async function fieldsTold(
   cdp: CDPSession,
@@ -470,7 +516,7 @@ export async function fieldsTold(
   closedRoots: boolean,
   root: Promise<number | undefined>,
 ): Promise<FieldsTold> {
-  const told: FieldsTold = { invalid: new Set(), partly: new Set() };
+  const told: FieldsTold = { invalid: new Set(), partly: new Set(), words: new Map() };
   const match = async (nodeId: number, selector: string) =>
     ((await cdp.send('DOM.querySelectorAll', { nodeId, selector })) as { nodeIds: number[] }).nodeIds;
   const tell = async (nodeId: number) => {
@@ -503,9 +549,25 @@ export async function fieldsTold(
       }),
     );
   };
+  interface Drawn {
+    nodeType: number;
+    nodeValue: string;
+    children?: Drawn[];
+    shadowRoots?: Drawn[];
+  }
+  const textOf = (n: Drawn): string =>
+    n.nodeType === 3 ? n.nodeValue : [...(n.shadowRoots ?? []), ...(n.children ?? [])].map(textOf).join('');
+  const words = async () => {
+    await Promise.all(
+      unnamedButtons(await reply, closedRoots).map(async (backendNodeId) => {
+        const asked = await cdp.send('DOM.describeNode', { backendNodeId, depth: -1, pierce: true });
+        told.words.set(backendNodeId, textOf(asked.node as Drawn));
+      }),
+    );
+  };
   const top = await root;
   if (top === undefined) return told;
-  await Promise.all([tell(top), others()].map((p) => p.catch(() => undefined)));
+  await Promise.all([tell(top), others(), words()].map((p) => p.catch(() => undefined)));
   return told;
 }
 
@@ -648,6 +710,15 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
   const rootAt = reply.documents[0]?.layout.nodeIndex.indexOf(0) ?? -1;
   const rootW = rootAt >= 0 ? reply.documents[0].layout.bounds[rootAt][2] : 0;
   const scale = opts.px ?? (rootW > 0 && opts.viewport.width > 0 ? rootW / opts.viewport.width : 1);
+  // A page's elements share a few sets of styles: each set is one object, never written to.
+  const styles = new Map<string, Nd['style']>();
+  const styleOfNode = (read: number[]): Nd['style'] => {
+    const key = read.join();
+    let st = styles.get(key);
+    if (!st)
+      styles.set(key, (st = Object.fromEntries(STYLES.map((s, k) => [s, str(read[k])])) as Nd['style']));
+    return st;
+  };
   // Build the nodes of every document.
   reply.documents.forEach((d, di) => {
     const N = d.nodes;
@@ -702,8 +773,7 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
       const n = list[ni];
       const b = L.bounds[li];
       n.box = { x: b[0] / scale - sx, y: b[1] / scale - sy, w: b[2] / scale, h: b[3] / scale };
-      const st = L.styles[li];
-      if (st?.length) n.style = Object.fromEntries(STYLES.map((s, k) => [s, str(st[k])])) as Nd['style'];
+      if (L.styles[li]?.length) n.style = styleOfNode(L.styles[li]);
       n.paint = L.paintOrders?.[li];
       const off = L.offsetRects?.[li];
       if (off?.length) [n.offsetW, n.offsetH] = [off[2], off[3]];
@@ -840,7 +910,9 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
     const type = (attr(n, 'type') ?? '').toLowerCase();
     const text =
       tag === 'input' && /^(button|submit|reset)$/.test(type)
-        ? (n.inputValue ?? attr(n, 'value'))
+        ? attr(n, 'value') === null && UNNAMED_BUTTON[type]
+          ? (opts.fields?.words.get(n.backend) ?? UNNAMED_BUTTON[type])
+          : (n.inputValue ?? attr(n, 'value'))
         : tag === 'input' || tag === 'textarea'
           ? attr(n, 'placeholder')
           : '';
@@ -1142,13 +1214,7 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
           hasAlt(k),
       );
     if (hasAlt(n)) return false;
-    if (
-      tag === 'input' &&
-      (labelsOf(n).length ||
-        attr(n, 'placeholder') ||
-        (/^(button|submit|reset)$/i.test(attr(n, 'type') ?? '') && (n.inputValue ?? attr(n, 'value'))))
-    )
-      return false;
+    if (tag === 'input' && (labelsOf(n).length || attributeWords(n))) return false;
     if ((tag === 'select' || tag === 'textarea') && labelsOf(n).length) return false;
     return true;
   };
@@ -1255,6 +1321,61 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
     return drawn.map((p) => ({ ...p, y: p.y - above, h: p.h + above + below }));
   };
 
+  /** Whether a node stands in a line: a text, or a box of a line that does not float. */
+  const inLine = (k: Nd): boolean =>
+    k.type === 3 || !k.style || (/^inline/.test(k.style.display) && !/left|right/.test(k.style.float));
+  /** Whether an element is part of a line and holds a block or a float (a link round a heading). */
+  const roundBlock = (n: Nd): boolean =>
+    n.style?.display === 'inline' && !n.clientR?.[2] && n.kids.some((k) => !inLine(k) || roundBlock(k));
+  /**
+   * Where a pointer lands on an element itself: the boxes it is drawn in. One of a line round a block
+   * is only its lines: the block is hit as itself, and so is what floats.
+   */
+  const landing = (n: Nd): Box[] => {
+    if (!roundBlock(n)) return partsOf(n) ?? [n.box!];
+    const boxes = (m: Nd): Box[] =>
+      m.kids.flatMap((k) =>
+        k.type === 3
+          ? (k.runs ?? [])
+          : !inLine(k)
+            ? []
+            : !k.box || k.style?.display === 'inline'
+              ? boxes(k)
+              : [k.box],
+      );
+    return boxes(n);
+  };
+
+  /**
+   * How an element's box treats what overflows it, along the axis that says the most. A box that is
+   * part of a line cuts off nothing, whatever its style says (a picture's, a field's, does).
+   */
+  const overflowOf = (n: Nd): string => {
+    const st = n.style;
+    if (!st || (st.display === 'inline' && !n.clientR?.[2])) return 'visible';
+    if (st['overflow-y'] !== 'visible') return st['overflow-y'];
+    if (st['overflow-x'] !== 'visible') return st['overflow-x'];
+    return st.contain !== 'none' && /\b(?:paint|strict|content)\b/.test(st.contain) ? 'clip' : 'visible';
+  };
+
+  /**
+   * What an element placed `absolute` or `fixed` is placed against, where a box between the two cuts
+   * off what is in it: that box does not cut this one. `by` is the element, none for the window.
+   */
+  const placedPast = (n: Nd): { by?: Nd } | undefined => {
+    const how = n.style?.position;
+    if (how !== 'absolute' && how !== 'fixed') return undefined;
+    let past = false;
+    for (let p = ofEl(n.parent); p; p = ofEl(p.parent)) {
+      if (!p.style) continue;
+      if ((how === 'absolute' && p.style.position !== 'static') || holdsPlaced(p))
+        return past ? { by: p } : undefined;
+      past ||= overflowOf(p) !== 'visible' && !/^(HTML|BODY)$/.test(p.name);
+    }
+    return past ? {} : undefined;
+  };
+  const holdsPlaced = (n: Nd): boolean => n.style?.display !== 'inline' && holdsFixed(n.style);
+
   /** The size of the window a document shows in, the only place its hit tests look. */
   const windowOf = (di: number): { w: number; h: number } => {
     const b = di ? docs[di][0]?.box : undefined;
@@ -1263,70 +1384,78 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
 
   // Overflow clips and hit-test grids: made when the markup is written, for its hit tests.
   const hitTests = () => {
-    // Overflow clips from ancestors, per document, for the hit tests (top-down).
-    const clipFor = (n: Nd, inherited: Box | undefined) => {
+    // Overflow clips from ancestors, per document, for the hit tests (top-down). A box cuts off what
+    // is placed against it or against something in it, not what is placed against a box round it.
+    const clipFor = (n: Nd, around: Clips) => {
       const st = n.style;
+      let mine =
+        st?.position === 'fixed' ? around.fixed : st?.position === 'absolute' ? around.absolute : around.flow;
       // Cut away by its own clip, it is where no pointer lands, and so is what stands in it.
-      if (st && clipsAll(st.clip, st['clip-path'])) inherited = { x: 0, y: 0, w: 0, h: 0 };
-      n.clipTo = inherited;
-      let next = inherited;
-      if (st?.position === 'fixed') next = undefined;
-      if (n.type === 1 && n.box && st && (st['overflow-x'] !== 'visible' || st['overflow-y'] !== 'visible')) {
-        const tag = n.name;
-        if (tag !== 'HTML' && tag !== 'BODY') next = intersect(next, n.box);
+      if (st && clipsAll(st.clip, st['clip-path'])) mine = { x: 0, y: 0, w: 0, h: 0 };
+      n.clipTo = mine;
+      let next = around;
+      if (st) {
+        const cuts = n.type === 1 && n.box && overflowOf(n) !== 'visible' && !/^(HTML|BODY)$/.test(n.name);
+        const flow = cuts ? intersect(mine, n.box!) : mine;
+        const holds = holdsPlaced(n);
+        if (holds || flow !== around.flow || st.position !== 'static')
+          next = {
+            flow,
+            absolute: holds || st.position !== 'static' ? flow : around.absolute,
+            fixed: holds ? flow : around.fixed,
+          };
       }
       for (const k of n.kids) clipFor(k, next);
     };
-    for (const list of docs) if (list[0]) clipFor(list[0], undefined);
+    for (const list of docs) if (list[0]) clipFor(list[0], {});
 
-    // Hit-test grids: the nodes a pointer can land on in the window, per document, bucketed by 64 px cells.
+    // Hit-test grids: what a pointer can land on in the window, per document, bucketed by 64 px cells.
     const CELL = 64;
     const grids = docs.map((list, di) => {
-      const g = new Map<string, Nd[]>();
+      const g = new Map<string, Target[]>();
       const win = { x: 0, y: 0, ...windowOf(di) };
       const inWindow = (b: Box) => b.x < win.w && b.y < win.h && b.x + b.w > 0 && b.y + b.h > 0;
+      const put = (el: Nd, drawn: Nd) => {
+        if (!inWindow(drawn.box!)) return;
+        const area: Box[] = [];
+        const cells = new Set<string>();
+        for (const own of landing(drawn)) {
+          const b = intersect(win, drawn.clipTo ? intersect(drawn.clipTo, own)! : own)!;
+          if (b.w <= 0 || b.h <= 0) continue;
+          area.push(b);
+          for (let x = Math.floor(b.x / CELL); x <= Math.floor((b.x + b.w) / CELL); x++)
+            for (let y = Math.floor(b.y / CELL); y <= Math.floor((b.y + b.h) / CELL); y++)
+              cells.add(`${x},${y}`);
+        }
+        for (const k of cells) {
+          const a = g.get(k);
+          if (a) a.push({ el, drawn, area });
+          else g.set(k, [{ el, drawn, area }]);
+        }
+      };
       for (const n of list) {
         if (n.type !== 1 || !n.box || n.pseudo || n.paint === undefined) continue;
         const st = n.style;
         if (!st || st['pointer-events'] === 'none' || st.visibility !== 'visible') continue;
-        if (n.box.w <= 0 || n.box.h <= 0) continue;
-        // A pseudo box reaching outside its owner (an absolutely placed × or badge) is where a click
-        // lands on the owner too.
-        const drawn = n.kids.filter((k) => k.pseudo && k.box);
-        const area: Box[] = [];
-        const cells = new Set<string>();
-        for (const m of [n, ...drawn]) {
-          if (!inWindow(m.box!)) continue;
-          for (const own of partsOf(m) ?? [m.box!]) {
-            const b = intersect(win, n.clipTo ? intersect(n.clipTo, own)! : own)!;
-            if (b.w <= 0 || b.h <= 0) continue;
-            area.push(b);
-            for (let x = Math.floor(b.x / CELL); x <= Math.floor((b.x + b.w) / CELL); x++)
-              for (let y = Math.floor(b.y / CELL); y <= Math.floor((b.y + b.h) / CELL); y++)
-                cells.add(`${x},${y}`);
-          }
-        }
-        n.area = area;
-        for (const k of cells) {
-          const a = g.get(k);
-          if (a) a.push(n);
-          else g.set(k, [n]);
-        }
+        if (n.box.w <= 0 || n.box.h <= 0 || TABLE_PART.test(st.display)) continue;
+        put(n, n);
+        // The words a style draws before or after an element (a × or a badge placed at its corner)
+        // are where a click lands on the element too, over or under the rest as they are drawn. A
+        // piece with no words (a clear sheet over a card) has no box in DevTools' reply.
+        for (const k of n.kids)
+          if (k.pseudo && k.box && k.style?.visibility === 'visible' && k.style['pointer-events'] !== 'none')
+            put(n, k);
       }
       return g;
     });
-    const order = new Map<Nd, number>();
-    let seq = 0;
-    for (const list of docs) for (const n of list) order.set(n, seq++);
+    const orders = docs.map((list) => new PaintOrder(list));
     const topAt = (doc: number, x: number, y: number): Nd | undefined => {
-      const cand = grids[doc].get(`${Math.floor(x / CELL)},${Math.floor(y / CELL)}`) ?? [];
-      let best: Nd | undefined;
-      for (const n of cand) {
-        if (!n.area!.some((b) => within(b, x, y))) continue;
-        if (!best || n.paint! > best.paint! || (n.paint === best.paint && order.get(n)! > order.get(best)!))
-          best = n;
+      let best: Target | undefined;
+      for (const t of grids[doc].get(`${Math.floor(x / CELL)},${Math.floor(y / CELL)}`) ?? []) {
+        if (!t.area.some((b) => within(b, x, y))) continue;
+        if (!best || orders[doc].compare(t.drawn, best.drawn, x, y) >= 0) best = t;
       }
-      return best;
+      return best?.el;
     };
     return topAt;
   };
@@ -1377,7 +1506,7 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
         ? [...parts.slice(0, 5).flatMap((p) => five(p).slice(0, 1)), ...five(parts[0]).slice(1)].slice(0, 5)
         : five(b);
       // Where its parts cannot be told, what is found behind it is taken as itself.
-      const behind = parts?.length === 0;
+      const behind = parts?.length === 0 || roundBlock(el);
       let count = 0;
       let tested = 0;
       let cover: Nd | undefined;
@@ -1485,21 +1614,16 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
         }
         if (boxed && b) {
           parts.push(` data-pb-box="${r1(b.x + off.x)},${r1(b.y + off.y)},${r1(b.w)},${r1(b.h)}"`);
-          const contains = /\b(?:paint|strict|content)\b/.test(st?.contain ?? '');
-          const ov =
-            st && st['overflow-y'] !== 'visible'
-              ? st['overflow-y']
-              : st && st['overflow-x'] !== 'visible'
-                ? st['overflow-x']
-                : contains
-                  ? 'clip'
-                  : 'visible';
+          const ov = overflowOf(el);
           if (ov !== 'visible' && tag !== 'html' && tag !== 'body') {
             parts.push(` data-pb-ov="${ov}"`);
             const s = el.scrollR ?? [0, 0, b.w, b.h];
             const c = el.clientR ?? [0, 0, b.w, b.h];
             parts.push(` data-pb-scroll="${r1(s[0])},${r1(s[1])},${s[2]},${s[3]},${c[2]},${c[3]}"`);
           }
+          if (/^(fixed|sticky)$/.test(st?.position ?? '')) parts.push(' data-pb-stays="1"');
+          const past = placedPast(el);
+          if (past) parts.push(` data-pb-against="${past.by ? refFor(prefix, past.by.backend) : ''}"`);
           // An accent bar down its left side (a status message's colour): kept beside its colours.
           if (st && Number.parseFloat(st['border-left-width']) >= 2) {
             const bc = rgb(st['border-left-color']);
@@ -1584,6 +1708,10 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
           parts.push(
             ` data-pb-page-scroll="${r1((d.scrollOffsetX ?? 0) / scale)},${r1((d.scrollOffsetY ?? 0) / scale)},${Math.round(pw)},${Math.round(ph)},${Math.round(Math.min(cw, dvw))},${Math.round(Math.min(chh, dvh))}"`,
           );
+          // A frame's window scrolls as its document's style says: the root's, or the body's for it.
+          const says = [el, el.kids.find((k) => k.name === 'BODY')].map((n) => n && overflowOf(n));
+          if (prefix && /hidden|clip/.test(says.find((o) => o && o !== 'visible') ?? ''))
+            parts.push(' data-pb-ov="hidden"');
         }
         parts.push('>');
         out.push(parts.join(''));
