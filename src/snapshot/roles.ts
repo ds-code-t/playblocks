@@ -244,11 +244,13 @@ export function nameOf(el: Element, role: string, known: Known): string {
   const tag = el.tagName.toLowerCase();
   if (tag === 'input' || tag === 'select' || tag === 'textarea') {
     const type = (el.getAttribute('type') ?? '').toLowerCase();
+    // In the letters a style draws, where it draws others.
+    const drawn = el.getAttribute(ATTR.words);
     if (['submit', 'button', 'reset'].includes(type))
-      return norm(el.getAttribute('value')) || (type === 'submit' ? 'Submit' : '');
+      return norm(drawn ?? el.getAttribute('value')) || (type === 'submit' ? 'Submit' : '');
     const l = explicitLabel(el, known);
     if (l) return l;
-    return norm(el.getAttribute('title') || el.getAttribute('placeholder'));
+    return norm(el.getAttribute('title') || drawn || el.getAttribute('placeholder'));
   }
   if (tag === 'img') return norm(el.getAttribute('alt') || el.getAttribute('title'));
   if (tag === 'table') {

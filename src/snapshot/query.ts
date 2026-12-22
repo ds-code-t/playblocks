@@ -714,7 +714,6 @@ export function queryOne(snap: Snapshot, q: Query, opts: QueryOptions = {}): Mat
   if (!m.length) {
     const hidden = (opts.mode ?? 'human') === 'human' ? query(snap, q, { mode: 'full' }) : [];
     const close = hidden.length ? [] : closeNames(snap, about.name);
-    const caseOf = caseOnly(about.name, close);
     throw new PbError(
       'E_NOT_FOUND',
       `nothing matches ${about.said}${snap.reduced ? ` (${snap.reduced})` : ''}`,
@@ -722,8 +721,8 @@ export function queryOne(snap: Snapshot, q: Query, opts: QueryOptions = {}): Mat
         possibleCause: hidden.length
           ? `this may be because ${hidden.length} match(es) exist but are not visible or reachable (full view only)${hiddenWhy(snap, hidden)}`
           : close.length
-            ? caseOf
-              ? `the step's words may differ only in letter case: the page says "${close[0]}" (double quotes keep case; single quotes, '${caseOf}', ignore it)`
+            ? caseOnly(about.name, close)
+              ? `the step's words may differ only in letter case: the page says "${close[0]}"`
               : `the name may be misspelt: the page has ${close.map((c) => `"${c}"`).join(' and ')}, close to it but not the same`
             : absentWhy(snap, about.typeOnly, opts),
         ...(close.length ? { candidates: close } : {}),
@@ -776,10 +775,9 @@ function hiddenWhy(snap: Snapshot, hidden: Match[]): string {
   return why.length ? `: ${why.join('; ')}` : '';
 }
 
-/** The name looked for, when the closest name differs from it only in letter case. */
-function caseOnly(name: string | undefined, close: string[]): string | undefined {
-  return name && close[0] && close[0].toLowerCase() === name.trim().toLowerCase() ? name : undefined;
-}
+/** Whether the closest name differs from the one looked for only in letter case. */
+const caseOnly = (name: string | undefined, close: string[]): boolean =>
+  !!name && close[0]?.toLowerCase() === name.trim().toLowerCase();
 
 /**
  * Names in the snapshot close to the quoted text of a query that matched nothing ("Archived" ->

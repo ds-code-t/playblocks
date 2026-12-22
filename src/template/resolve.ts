@@ -337,11 +337,17 @@ export function maskedValues(): { value: string; anyCase: boolean }[] {
 export function maskText(text: string): string {
   if (text === MASK) return text;
   // A tagged span shows as its tag says: raw as written, mask only its key or dots.
-  return maskAll(
-    displayTagged(text),
-    maskedValues(),
-    [...masks.values()].flatMap((m) => (m.begun ? [{ ...m, least: m.begun.least }] : [])),
-  );
+  return maskAll(displayTagged(text), maskedValues(), maskedBeginnings());
+}
+
+/** Every value of which each beginning is masked too, from how many letters on. */
+const maskedBeginnings = () =>
+  [...masks.values()].flatMap((m) => (m.begun ? [{ ...m, least: m.begun.least }] : []));
+
+/** The same for what a browser tells of its texts as drawn: a style may draw a value in other letters (capitals). */
+export function maskDrawn(text: string): string {
+  const drawn = <T extends { anyCase: boolean }>(m: T) => ({ ...m, anyCase: true });
+  return maskAll(displayTagged(text), maskedValues().map(drawn), maskedBeginnings().map(drawn));
 }
 
 /** Mask secrets anywhere inside a JSON-like value. */

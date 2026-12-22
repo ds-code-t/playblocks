@@ -37,7 +37,7 @@ import {
 } from '../snapshot/index.ts';
 import { mayRun, type Reach } from '../registry/index.ts';
 import { recordEvent } from '../records/index.ts';
-import { maskText } from '../template/index.ts';
+import { maskDrawn, maskText } from '../template/index.ts';
 import { getTestScope } from '../data/index.ts';
 import { currentSettings, reachOf, timelineOf } from '../settings/index.ts';
 import { fullAxTree } from './axtree.ts';
@@ -110,7 +110,7 @@ export async function keepFailureCopy(ti: TestInfo, page: Page | undefined): Pro
     const ax = await fullAxTree(page);
     if (ax) {
       const f = join(dir, 'ax.json');
-      writeFileSync(f, maskText(JSON.stringify(ax)));
+      writeFileSync(f, maskDrawn(JSON.stringify(ax)));
       kept.files.push('diagnosis/ax.json');
       out.push(
         `- The full accessibility tree (${ax.nodes.length} nodes, roles and names, from DevTools${ax.cut ? `; ${ax.cut} more cut` : ''}): \`diagnosis/ax.json\``,

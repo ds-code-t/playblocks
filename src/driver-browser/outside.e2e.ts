@@ -8,7 +8,7 @@ import { test } from 'node:test';
 import { pathToFileURL } from 'node:url';
 import { chromium, type Page } from '@playwright/test';
 import { detectBrowsers } from '../config/index.ts';
-import { outline, queryOne, type Recipe, RECIPES, Snapshot } from '../snapshot/index.ts';
+import { outline, outlineLines, queryOne, type Recipe, RECIPES, Snapshot } from '../snapshot/index.ts';
 import { decodePng } from '../select/index.ts';
 import { boxesShowing, BrowserDriver, shot } from './index.ts';
 // The grammar the queries read descriptions with is put together by the steps module.
@@ -286,12 +286,15 @@ test('both readers give the same markup, the same text as drawn and the same lev
   // What it has not: lists, case, columns, a picture behind a text, blends, a frame in a frame.
   await page.setContent(`<title>More</title><style>
       .kg::after { content: " " attr(data-unit) } .icon::before { content: "\\2605" / "Star" }
-      .up { text-transform: uppercase } .narrow { width: 90px } .two { columns: 2; width: 300px }
+      .up, .up input { text-transform: uppercase } .title { text-transform: capitalize }
+      .drop::first-letter { font-size: 2em; text-transform: uppercase } .narrow { width: 90px } .two { columns: 2; width: 300px }
       .dark { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='8'%3E%3Crect width='8' height='8' fill='%23224466'/%3E%3C/svg%3E"); color: #fff }
       .blend { mix-blend-mode: multiply; background: #ff0; color: #808 }
     </style>
     <ul><li>Apple</li><li style="list-style:square">Pear</li></ul>
     <ol start="4"><li>Four</li><li value="9">Nine</li></ol><ol reversed><li>Two</li><li>One</li></ol>
+    <div class="up"><input placeholder="find a shop"><input type="submit" value="place order"><i hidden>not yet</i></div>
+    <p class="title">one two-three don't</p><p class="drop">read as drawn</p>
     <p class="up">pay now stra&szlig;e</p><p class="narrow">hello wide  world
       of <a href="#a">things that wrap</a></p>
     <div class="two">Lorem ipsum <a href="#b">dolor sit amet consectetur adipiscing elit sed</a> eiusmod tempor incididunt ut labore</div>
@@ -312,6 +315,11 @@ test('both readers give the same markup, the same text as drawn and the same lev
   assert.ok(markup.some((l) => l.includes('data-pb-border="200,30,30"')));
   assert.ok(markup.some((l) => l.includes('data-pb-marker="9. "')));
   assert.ok(markup.some((l) => l.includes('data-pb-checked="mixed"')));
+  for (const words of ['data-pb-words="FIND A SHOP"', 'NOT YET', "One Two-Three Don't"])
+    assert.ok(
+      markup.some((l) => l.includes(words)),
+      words,
+    );
   // A ref of a frame in a frame names its element there.
   const deep = new Snapshot(await driver.snapshot({ ...RECIPES.step, base: 'walker' }));
   const ref = queryOne(deep, 'the "Deep" Button').ref;
@@ -448,8 +456,8 @@ test('the read holds the text as drawn and every value in full; the kept frame m
   assert.equal(byId('flex').text, 'left right');
   assert.equal(byId('part').text, 'Shown');
   assert.equal(byId('size').text, 'Read');
-  // The markup keeps the page's own words.
-  assert.match(file.html, />Save {3}now</);
+  // The markup holds the letters a person reads, so what is kept reads the same.
+  assert.match(file.html, />SAVE {3}NOW</);
   // A password's value: held for the step, masked in the kept frame, nowhere in what is written.
   const pw = byId('pw');
   assert.equal(pw.value, '******');
@@ -508,6 +516,45 @@ test('text that wraps reads as it is written: no space inside a word, a date or 
   }
   // A picture between two words parts them.
   assert.equal(textOf('picture'), 'longer\ntext');
+  // A box of its own beside a text on its line is another thing to read; what only touches is not.
+  await page.setContent(`<style>.row { width: 300px; position: relative }</style>
+    <div class="row" id="float"><b style="float:left">9</b>Items in it</div>
+    <div class="row" id="right"><b style="float:right">9</b>Items in it</div>
+    <div class="row" id="badge">Mail<b style="position:absolute">3</b></div>
+    <div class="row" id="price" style="display:flex"><span>$</span><span>12</span><span>.99</span></div>
+    <div class="row" id="turned" style="display:flex;flex-direction:row-reverse;gap:9px"><i>one</i><i>two</i></div>`);
+  const file2 = await new BrowserDriver(page).snapshot();
+  const snap2 = new Snapshot(file2);
+  const beside = Object.fromEntries(
+    snap2.nodes.flatMap((n) => {
+      const id = n.el.getAttribute('id');
+      return id ? [[id, n.text]] : [];
+    }),
+  );
+  assert.deepEqual(beside, {
+    float: '9 Items in it',
+    right: '9 Items in it',
+    badge: 'Mail 3',
+    price: '$12.99',
+    turned: 'one two',
+  });
+});
+
+test('a page just read and the file kept of it give each element one fingerprint', async (t) => {
+  const browser = await launch();
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  await page.setContent(`<style>.up { text-transform: uppercase }</style>
+    <p class="up">shipping address</p><p>one<br>two</p><p>Shown <span style="display:none">hidden</span></p>
+    <label>Colour <select><option>red</option><option>blue</option></select></label>
+    <input class="up" placeholder="find a shop"><button class="up">pay now</button>
+    <table><tr><td class="up">new orders</td><td>12</td></tr></table>`);
+  const file = await new BrowserDriver(page).snapshot();
+  const live = new Snapshot(file);
+  const kept = new Snapshot(JSON.parse(JSON.stringify(file)));
+  const outlineOf = (s: Snapshot) => outlineLines(s);
+  assert.ok(outlineOf(live).length > 8);
+  assert.deepEqual(outlineOf(live), outlineOf(kept));
 });
 
 test('a frame of another site is placed from outside: the page sees no listener added, and a text in it is found', async (t) => {

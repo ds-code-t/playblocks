@@ -17,6 +17,8 @@
   .cover { position: fixed; left: 0; top: 560px; width: 300px; height: 40px; background: #fff; z-index: 5; }
   .under { position: fixed; left: 10px; top: 565px; }
   .narrow { position: fixed; left: 480px; top: 60px; width: 260px; }
+  .capitals, .capitals input, .capitals button, .capitals textarea, .capitals select { text-transform: uppercase }
+  .drop::first-letter { font-size: 30px }
   .faint { opacity: 0.4; }
   .gone { display: none; }
   .unseen { visibility: hidden; }
@@ -61,6 +63,9 @@
 <div class="cover">cover</div>
 <div class="narrow"><p>Read the <a href="#terms">terms</a>, the <a href="#privacy">privacy notice and the cookie policy</a> first.</p>
   <p><label><input type="checkbox"> News</label> <label><input type="checkbox"> Offers from our partners and friends</label></p></div>
+<div class="capitals"><p class="drop">read as drawn</p> <button>Pay now</button> <input type="submit" value="Place order">
+  <input placeholder="Find a shop"> <textarea rows="1">kept as held</textarea>
+  <select><option>Red</option><option selected>Navy blue</option></select> <span hidden>Not yet</span></div>
 <div id="tip" popover="manual">Tip</div>
 <script>
   const open = document.getElementById('open-host').attachShadow({ mode: 'open' });

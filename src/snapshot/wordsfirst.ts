@@ -29,6 +29,7 @@ import {
 } from '../element-types/index.ts';
 import { ICON_REFS } from './iconrefs.ts';
 import { byIdFrom, naming } from './ids.ts';
+import { ATTR } from './model.ts';
 import { pageOrder } from './order.ts';
 import { INPUT_ROLES, TAG_ROLES } from './roles.ts';
 
@@ -213,7 +214,7 @@ export function wordsFirst(q: WordsQuery, env: WordsEnv): WordsResult {
         if (same((n as Text).data) && (!q.human || !env.inked || env.inked(n as Text))) add(p, 'text');
       }
       for (const el of r.querySelectorAll('[placeholder]'))
-        if (same(el.getAttribute('placeholder'))) add(el, 'placeholder');
+        if (same(el.getAttribute(ATTR.words) ?? el.getAttribute('placeholder'))) add(el, 'placeholder');
       // Names only a screen reader hears count in human mode only for types that allow them.
       if (!q.human || q.hiddenNames)
         for (const el of r.querySelectorAll('[aria-label],[title],[alt]'))

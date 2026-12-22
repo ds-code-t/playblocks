@@ -280,7 +280,7 @@ test('a name that differs only in letter case: the possible cause says so', asyn
     (e: Error & { possibleCause?: string }) => {
       assert.match(
         e.possibleCause ?? '',
-        /the step's words may differ only in letter case: the page says "Save" .*single quotes, 'SAVE'/,
+        /the step's words may differ only in letter case: the page says "Save"$/m,
       );
       return true;
     },

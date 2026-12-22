@@ -181,6 +181,22 @@ test('the kept page: its reply gives the kept markup, byte for byte', () => {
   assert.match(r.html, /<button [^>]*class="under"[^>]*data-pb-hit="0" data-pb-cover="n\d+">Under</);
 });
 
+test("a style's letters: the markup holds the words as a person reads them, and a field's value as it is held", () => {
+  const html = readFileSync(join(import.meta.dirname, 'fixtures', 'reader.markup.html'), 'utf8');
+  const part = html.slice(html.indexOf('class="capitals"'));
+  for (const seen of [
+    />READ AS DRAWN<\/p>/, // its first letter is drawn apart
+    /data-pb-shown="PAY NOW"[^>]*>PAY NOW<\/button>/,
+    /<input [^>]*value="Place order" data-pb-words="PLACE ORDER" data-pb-shown="PLACE ORDER"/,
+    /<input [^>]*placeholder="Find a shop" data-pb-words="FIND A SHOP" data-pb-shown="FIND A SHOP"/,
+    /<textarea [^>]*data-pb-value="kept as held">kept as held</,
+    /<select [^>]*data-pb-value="NAVY BLUE">/,
+    /<option [^>]*>RED<\/option><option [^>]*selected="">NAVY BLUE<\/option>/,
+    /<span [^>]*hidden=""[^>]*>NOT YET<\/span>/, // not laid out: its style's letters all the same
+  ])
+    assert.match(part, seen);
+});
+
 test("where a text shows: a hit for each box, by document, in the reply's own pixels", () => {
   // A page scrolled 40 down, with a frame of the same process and a frame of another.
   const strings = [

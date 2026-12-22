@@ -80,7 +80,7 @@ export {
   type Slice,
 } from './outline.ts';
 export { NAME_LENGTH } from './clickable.ts';
-export { nodeFp } from './fp.ts';
+export { nodeFp, useKeptWords } from './fp.ts';
 export { type Change, changesBetween, sameDocument, snapshotChanges } from './diff.ts';
 export {
   matchDescription,

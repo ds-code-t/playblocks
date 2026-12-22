@@ -332,7 +332,8 @@ export function feedObserver(
       if ((l as HTMLLabelElement).control === e) out.push(l as HTMLLabelElement);
     return out;
   };
-  type Kept = ChangeEntry & { el: number };
+  /** `written`: the text as the page wrote it, where a style draws other letters (a mask looks for what was written). */
+  type Kept = ChangeEntry & { el: number; written?: string };
   const log: Kept[] = [];
   const elOf = new WeakMap<Kept, Element>();
   const secretEls = new WeakSet<Element>();
@@ -351,6 +352,30 @@ export function feedObserver(
     IMG: 'img',
     DIALOG: 'dialog',
   };
+  // The same text as src/driver/letters.ts (in-page code cannot import it; a test there checks they match).
+  const styledLetters = (text: string, transform: string): string => {
+    if (/uppercase/.test(transform)) return text.toUpperCase();
+    if (/lowercase/.test(transform)) return text.toLowerCase();
+    if (!/capitalize/.test(transform)) return text;
+    return text.replace(/(^|[^\p{L}\p{M}\p{N}'’])(\p{L})/gu, (_m, a, b) => a + b.toUpperCase());
+  };
+  /** An element's text where its styles draw other letters than the page wrote, else nothing: styles only, no layout. */
+  const drawnLetters = (el: Element): string | undefined => {
+    const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    let out = '';
+    let other = false;
+    for (let t = w.nextNode(); t && out.length < 1000; t = w.nextNode()) {
+      const { data } = t as Text;
+      const drawn = data.trim()
+        ? styledLetters(data, getComputedStyle(t.parentElement ?? el).textTransform)
+        : data;
+      other ||= drawn !== data;
+      out += drawn;
+    }
+    return other ? out : undefined;
+  };
+  /** What an element read as when it was last noted on show, where its styles draw other letters. */
+  const lastDrawn = new WeakMap<Element, string>();
   const visible = (el: Element) =>
     (el as Element & { checkVisibility?: (o?: object) => boolean }).checkVisibility?.({
       visibilityProperty: true,
@@ -363,7 +388,8 @@ export function feedObserver(
         ? (el as HTMLInputElement).value
         : undefined;
     // textContent, not innerText: no layout is forced for the log.
-    const text = cut((el.textContent ?? '').replace(/\s+/g, ' ').trim(), 200);
+    const said = (t: string) => cut(t.replace(/\s+/g, ' ').trim(), 200);
+    const text = said(el.textContent ?? '');
     const name =
       el.getAttribute('aria-label') ||
       (el.getAttribute('aria-labelledby') || '')
@@ -391,10 +417,17 @@ export function feedObserver(
     const sig = `${text}|${value ?? ''}`;
     const was = shown.get(el);
     const now = visible(el);
+    let drawn = lastDrawn.get(el);
+    if (now) {
+      drawn = drawnLetters(el);
+      if (drawn !== undefined) lastDrawn.set(el, (drawn = said(drawn)));
+      else lastDrawn.delete(el);
+    }
     const entry = {
       t: Date.now(),
       el: numberOf(el),
-      text,
+      text: drawn ?? text,
+      ...(drawn !== undefined ? { written: text } : {}),
       name,
       role: el.getAttribute('role') ?? ROLE[el.tagName] ?? 'generic',
       ...(value !== undefined ? { value } : {}),

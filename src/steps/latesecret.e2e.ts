@@ -125,6 +125,41 @@ ${spec('fifth', GONE)}
 
 const HARD = 'P&s"7<w 0rd';
 
+/** A secret of words, as a page wraps it: each line holds one of them. */
+const WORDS = 'correct horse battery';
+
+test("a secret over several lines stands in no part in the browser's own tree of the page", async (t) => {
+  const dir = freshProject(t, {
+    'playwright.config.ts': CONFIG,
+    't.spec.ts': `import { pb, test } from 'playblocks';
+test('lines', async ({ page }) => {
+  await page.setContent(\`<label>Secret <input id="c"></label><button onclick="said.textContent = c.value">Pay</button>
+    <p id="said" style="width:60px;font:16px monospace"></p>\`);
+  await pb('enter "{{secret:CARD}}" into the "Secret" Textbox');
+  await pb('click the "Pay" Button');
+  // The page draws it over three lines, which is what this test is about.
+  const lines = await page.locator('#said').evaluate((p) => {
+    const text = document.createRange();
+    text.selectNodeContents(p);
+    return text.getClientRects().length;
+  });
+  if (lines !== 3) throw new Error('not three lines: ' + lines);
+  await pb('click the "Gone" Button', { timeout: 800 });
+});
+`,
+  });
+  await assert.rejects(runTests(dir, {}, { ...process.env, PLAYBLOCKS_SECRET_CARD: WORDS }), /Gone/);
+  const files = filesLeft(dir);
+  assert.ok(
+    files.some(([p]) => p.endsWith('ax.json')),
+    'the tree is kept',
+  );
+  const told = files.flatMap(([p, text]) =>
+    [...text.matchAll(/.{0,30}(?:correct|horse|battery).{0,10}/g)].map((m) => `${p}: ${m[0]}`),
+  );
+  assert.deepEqual([...new Set(told)].slice(0, 20), []);
+});
+
 test('a secret is masked in each way a file writes it', async (t) => {
   const url = await serve(
     t,

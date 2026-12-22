@@ -179,6 +179,9 @@ export async function nameLocator(
 ): Promise<NamedElement> {
   const snapshot = await readElement(loc);
   const key = new NamedBy(new KeptOnPage(loc), o.from);
+  // Its text as a check reads it (a style's capitals, no part that is not shown), where the frame holds it.
+  const text = (await nodeNow(loc))?.node.text.trim();
+  if (text) snapshot.text = text;
   return nameElement(name, { type: o.type, description: o.description, key, snapshot }, currentScope());
 }
 

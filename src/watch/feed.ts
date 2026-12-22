@@ -376,7 +376,7 @@ class PageFeed implements ChangeFeed {
   async #changes(since: number): Promise<ChangeEntry[]> {
     // Every entry is looked at once for a known secret, whatever moment this read asks from.
     const from = Math.min(Number(since), this.#scanned);
-    let kept: (ChangeEntry & { el: number })[] = [];
+    let kept: (ChangeEntry & { el: number; written?: string })[] = [];
     try {
       kept = JSON.parse(String((await this.#ask('log', String(from))) ?? '[]'));
     } catch {}
@@ -390,9 +390,10 @@ class PageFeed implements ChangeFeed {
     // A known secret is masked wherever else it shows (an element's text, say).
     return kept
       .filter((e) => e.t >= since)
-      .map(({ el, ...e }) => ({
+      .map(({ el, written = '', ...e }) => ({
         ...e,
-        text: masked(e.text),
+        // Where a style draws other letters, the mask looks for what the page wrote.
+        text: masked(written) !== written ? masked(written) : masked(e.text),
         name: masked(e.name),
         ...(e.value !== undefined ? { value: secret.has(el) ? '[redacted]' : masked(e.value) } : {}),
       }));

@@ -979,7 +979,9 @@ export class Snapshot {
       usedLabels.add(t);
       const text = (this.#ownText(t) || t.text).replace(/[:*]\s*$/, '').trim();
       c.label = { ref: t.ref, score: sc, text };
-      const placeholder = norm(c.el.getAttribute('placeholder') || c.el.getAttribute('title'));
+      const placeholder = norm(
+        c.el.getAttribute(ATTR.words) || c.el.getAttribute('placeholder') || c.el.getAttribute('title'),
+      );
       if (!c.name || c.name === placeholder) c.name = text;
     }
   }

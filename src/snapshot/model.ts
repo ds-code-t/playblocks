@@ -204,6 +204,8 @@ export const ATTR = {
   path: 'data-pb-path',
   hash: 'data-pb-hash',
   value: 'data-pb-value',
+  /** What a field's placeholder or a button's value reads as, where a style draws other letters (capitals). */
+  words: 'data-pb-words',
   checked: 'data-pb-checked',
   /** A field a person left invalid (the browser's `:user-invalid`). */
   userInvalid: 'data-pb-user-invalid',

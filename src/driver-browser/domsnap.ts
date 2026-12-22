@@ -16,7 +16,7 @@
 // hover rules from the style sheets DevTools hands over, focus and the top layer from DevTools. The
 // reader in the page knows no paint order: its hit tests are asked of the page instead (`points`).
 import type { CDPSession } from '@playwright/test';
-import { DROPPED_ATTRIBUTE, isSecretField, WHOLE_ATTRIBUTE } from '../driver/index.ts';
+import { DROPPED_ATTRIBUTE, isSecretField, styledLetters, WHOLE_ATTRIBUTE } from '../driver/index.ts';
 import { decodePng, type Image } from '../select/index.ts';
 import { type HeldRead, ID_SCOPED, SCOPE_ATTR } from '../snapshot/index.ts';
 import { ADDRESS_ATTRIBUTE, type DrawnPart, UNDRAWABLE } from './frame.ts';
@@ -43,6 +43,7 @@ export const STYLES = [
   'position',
   'border-left-width',
   'border-left-color',
+  'text-transform',
 ] as const;
 type StyleName = (typeof STYLES)[number];
 
@@ -146,6 +147,15 @@ interface DomSnapOptions {
   prefix?: string;
   /** Offset of this capture's top document inside the top viewport (an out-of-process frame). */
   offset?: { x: number; y: number };
+}
+
+/**
+ * Whether a text holds a value that is masked wherever it is written (the steps module says): such a
+ * text is written as the page wrote it, not in the letters a style draws, which no mask looks for.
+ */
+let holdsMasked: (text: string) => boolean = () => false;
+export function useMaskedWords(holds: (text: string) => boolean): void {
+  holdsMasked = holds;
 }
 
 /** A reply taken apart and walked: what the step reads live, and the markup when it is wanted. */
@@ -767,13 +777,82 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
   };
   const attr = (n: Nd, a: string) => n.attrs.find(([k]) => k.toLowerCase() === a)?.[1] ?? null;
   const styleOf = (n: Nd | undefined) => (n?.type === 1 ? n.style : ofEl(n?.parent)?.style);
-  const textOf = (n: Nd): string =>
+  /** A text in the letters a style draws: the nearest style's round it, since letters are inherited. */
+  const styled = (n: Nd, text: string): string => {
+    let e = ofEl(n);
+    while (e && !e.style) e = ofEl(e.parent);
+    return e ? styledLetters(text, e.style!['text-transform']) : text;
+  };
+  /** The first letters the page draws apart (`::first-letter`), by the element whose text begins with it. */
+  const apart = new Map<Nd, Nd>();
+  for (const list of docs)
+    for (const n of list) if (n.pseudoKind === 'first-letter' && n.parent) apart.set(n.parent, n);
+  /** The letter of a text node that is drawn apart from it, else nothing. */
+  const letterApart = (n: Nd): string => {
+    for (let p = apart.size ? n.parent : undefined; p; p = p.parent) {
+      const letter = apart.get(p);
+      if (!letter) continue;
+      for (let i = letter.i + 1; i < n.i; i++) {
+        const m = docs[n.doc][i];
+        if (m.type === 3 && m.value.trim() && !isAncestor(letter, m)) return '';
+      }
+      return (letter.ltext ?? '') + letter.kids.map((k) => k.ltext ?? '').join('');
+    }
+    return '';
+  };
+  /** The whole line of text a node is in: that of the nearest box round it that is no part of a line. */
+  const lineOf = (n: Nd): Nd => {
+    let e = ofEl(n) ?? n;
+    while (e.parent && (!e.style || /^(inline|contents)$/.test(e.style.display))) {
+      const up = ofEl(e.parent);
+      if (!up) break;
+      e = up;
+    }
+    return e;
+  };
+  const masked = new Map<Nd, boolean>();
+  /** Whether a text holds a masked value, or a part of one that tags cut in two (`Sek<b>ret</b>`). */
+  const inMasked = (n: Nd): boolean => {
+    const line = lineOf(n);
+    let is = masked.get(line);
+    if (is === undefined) masked.set(line, (is = holdsMasked(writtenText(line))));
+    return is;
+  };
+  /**
+   * A text node's words in the letters a person reads: what the browser drew of it (a style's
+   * capitals), or what its style would. A text that holds a masked value stays as the page wrote it,
+   * so the mask, which looks for the value, finds it.
+   */
+  const words = (n: Nd): string => {
+    // What a text area holds is a value, whatever its style.
+    if (n.ltext === n.value || n.parent?.name === 'TEXTAREA') return n.value;
+    const drawn = n.ltext === undefined ? styled(n, n.value) : letterApart(n) + n.ltext;
+    return drawn !== n.value && inMasked(n) ? n.value : drawn;
+  };
+  /** The words a field or a button draws from an attribute (a placeholder, a value), in the same letters. */
+  const attributeWords = (n: Nd): string => {
+    const tag = n.name.toLowerCase();
+    const type = (attr(n, 'type') ?? '').toLowerCase();
+    const text =
+      tag === 'input' && /^(button|submit|reset)$/.test(type)
+        ? (n.inputValue ?? attr(n, 'value'))
+        : tag === 'input' || tag === 'textarea'
+          ? attr(n, 'placeholder')
+          : '';
+    if (!text) return '';
+    const drawn = styled(n, text);
+    return drawn !== text && holdsMasked(text) ? text : drawn;
+  };
+  const textIn = (n: Nd, of: (text: Nd) => string): string =>
     n.type === 3
-      ? n.value
+      ? of(n)
       : n.kids
           .filter((k) => !k.pseudo)
-          .map(textOf)
+          .map((k) => textIn(k, of))
           .join('');
+  const textOf = (n: Nd): string => textIn(n, words);
+  /** An element's text as the page wrote it. */
+  const writtenText = (n: Nd): string => textIn(n, (t) => t.value);
   /**
    * The host of the shadow root a node sits in (DevTools lists a shadow root's nodes under their
    * host, each marked with the root's kind), undefined in the document itself. A root nested in
@@ -887,7 +966,7 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
           q.y + q.h > box.y + 1 &&
           q.y < box.y + box.h - 1
         )
-          out.push(m.value);
+          out.push(words(m));
         return;
       }
       // DevTools lists what is drawn after an element before what stands in it.
@@ -905,23 +984,18 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
       const t = byId[n.doc].get(idKey(n, id));
       if (t) parts.push(inkText(t));
     }
-    const tag = n.name.toLowerCase();
-    const ph = attr(n, 'placeholder');
-    if ((tag === 'input' || tag === 'textarea') && ph) parts.push(ph);
-    const type = (attr(n, 'type') ?? '').toLowerCase();
-    const v = n.inputValue ?? attr(n, 'value');
-    if (tag === 'input' && /^(button|submit|reset)$/.test(type) && v) parts.push(v);
+    parts.push(attributeWords(n));
     return parts.filter(Boolean).join(' | ').replace(/\s+/g, ' ').trim();
   };
   const fieldLike = (n: Nd) => ({
     nodeType: 1,
     id: attr(n, 'id') ?? '',
     getAttribute: (a: string) => attr(n, a),
-    labels: labelsOf(n).map((l) => ({ textContent: textOf(l) })),
+    labels: labelsOf(n).map((l) => ({ textContent: writtenText(l) })),
     ownerDocument: {
       getElementById: (id: string) => {
         const t = byId[n.doc].get(idKey(n, id));
-        return t ? { textContent: textOf(t) } : null;
+        return t ? { textContent: writtenText(t) } : null;
       },
     },
   });
@@ -932,7 +1006,12 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
   const runsOf = (n: Nd): Run[] => {
     if (n.shadow === 'user-agent' || (n.shadow === 'closed' && !opts.closedRoots)) return [];
     const v = n.parent?.style?.visibility;
-    return v === 'hidden' || v === 'collapse' ? [] : (n.runs ?? []);
+    if (!n.runs || v === 'hidden' || v === 'collapse') return [];
+    // A masked value is read as the page wrote it, so that the mask finds it in what a step says.
+    const wrote = n.value.slice(Math.max(0, n.value.length - (n.ltext ?? '').length));
+    return n.ltext !== wrote && n.ltext?.toLowerCase() === wrote.toLowerCase() && inMasked(n)
+      ? n.runs.map((r) => ({ ...r, t: wrote.substr(r.at, r.t.length) }))
+      : n.runs;
   };
   /** `join`: what stands between a run and the one before it, the same in every element that holds both. */
   type Drawn = { run: Run; node: Nd; join?: string };
@@ -992,7 +1071,29 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
     const text = a.node === b.node || below || fell ? wrapped(a, b) : undefined;
     if (text !== undefined) return spaced ? '' : text;
     if (below) return '\n';
-    return !spaced && b.run.x - (a.run.x + a.run.w) > 1 ? ' ' : '';
+    const gap = Math.max(b.run.x - (a.run.x + a.run.w), a.run.x - (b.run.x + b.run.w));
+    return !spaced && (gap > 1 || besides(a.node, b.node)) ? ' ' : '';
+  };
+  /**
+   * Whether one of two texts on a line stands in a box of its own that the line only runs beside (a
+   * float, a badge placed over a corner, a cell): it is no part of the other's words however near it
+   * is. The items of a flex box or a grid are, where they touch (`$`, `12`, `.99`).
+   */
+  const besides = (a: Nd, b: Nd): boolean => {
+    const above = new Set<Nd>();
+    for (let p = b.parent; p; p = p.parent) above.add(p);
+    const boxed = (n: Nd, top: Nd | undefined): boolean => {
+      for (let p = n.parent; p && p !== top; p = p.parent) {
+        const st = p.style;
+        if (!st || /^(inline|contents)/.test(st.display)) continue;
+        if (/absolute|fixed/.test(st.position) || !/flex|grid/.test(ofEl(p.parent)?.style?.display ?? ''))
+          return true;
+      }
+      return false;
+    };
+    let top = a.parent;
+    while (top && !above.has(top)) top = top.parent;
+    return boxed(a, top) || boxed(b, top);
   };
   const drawnText = (n: Nd): string => {
     const runs = runsIn(n);
@@ -1340,6 +1441,9 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
           const v = written(el, k, v0);
           if (v !== undefined) parts.push(` ${k}="${escA(v)}"`);
         }
+        const own = attributeWords(el);
+        if (own && own !== attr(el, 'value') && own !== attr(el, 'placeholder'))
+          parts.push(` data-pb-words="${escA(own.slice(0, 500))}"`);
         if (tag === 'option' && el.selected) parts.push(' selected=""');
         if (el.clickable && !CLICKED.test(tag)) parts.push(' data-pb-click="1"');
         if (displayNone && !hiddenAncestor) parts.push(' data-pb-display="none"');
@@ -1429,11 +1533,11 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
             // Every option chosen, as the page reads them: their words, joined.
             const chosen = opts2.filter((o) => o.selected);
             if (!chosen.length && attr(el, 'multiple') === null && opts2[0]) chosen.push(opts2[0]);
-            const words = chosen.map((o) => textOf(o).replace(/\s+/g, ' ').trim()).join(', ');
-            parts.push(` data-pb-value="${escA(words.slice(0, 500))}"`);
-            if (words.length > 500) {
-              parts.push(` data-pb-value-length="${words.length}"`);
-              held.values.set(ref, words);
+            const picked = chosen.map((o) => textOf(o).replace(/\s+/g, ' ').trim()).join(', ');
+            parts.push(` data-pb-value="${escA(picked.slice(0, 500))}"`);
+            if (picked.length > 500) {
+              parts.push(` data-pb-value-length="${picked.length}"`);
+              held.values.set(ref, picked);
             }
           } else {
             const v =
@@ -1494,7 +1598,7 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
     const serNode = (c: Nd, hidden: boolean, unpainted: boolean) => {
       if (c.type === 3) {
         if (c.shadow === 'user-agent' || (c.shadow === 'closed' && !opts.closedRoots)) return;
-        if (write) out.push(esc(c.value));
+        if (write) out.push(esc(words(c)));
       } else if (c.type === 1) ser(c, hidden, unpainted);
       else if (c.type === 9 || c.type === 11) for (const k of c.kids) serNode(k, hidden, unpainted);
     };

@@ -36,6 +36,7 @@ export {
   screenMasks,
   useMaskShort,
   maskDeep,
+  maskDrawn,
   FUNCTION_HELP,
   functionEntries,
   sourceEntries,

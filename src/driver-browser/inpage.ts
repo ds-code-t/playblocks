@@ -197,15 +197,30 @@ export function readInPage(opts: InPageOptions): string {
     range.setEnd(t, to);
     return Array.from(range.getClientRects()).filter((r) => r.width > 0);
   };
-  const word = /[\p{L}\p{N}][\p{L}\p{N}\p{M}'’]*/gu;
-  const cased = (s: string, css: CSSStyleDeclaration): string =>
-    css.textTransform === 'uppercase'
-      ? s.toLocaleUpperCase()
-      : css.textTransform === 'lowercase'
-        ? s.toLocaleLowerCase()
-        : css.textTransform === 'capitalize'
-          ? s.replace(word, (x) => x.replace(/^./u, (c) => c.toUpperCase()))
-          : s;
+  // The letters a style draws: the same function as src/driver/letters.ts, whose test compares the two.
+  const styledLetters = (text: string, transform: string): string => {
+    if (/uppercase/.test(transform)) return text.toUpperCase();
+    if (/lowercase/.test(transform)) return text.toLowerCase();
+    if (!/capitalize/.test(transform)) return text;
+    return text.replace(/(^|[^\p{L}\p{M}\p{N}'’])(\p{L})/gu, (_m, a, b) => a + b.toUpperCase());
+  };
+  /** A text in the letters its style draws, and its first letter in those of `::first-letter`. */
+  const drawnLetters = (t: Text, css: CSSStyleDeclaration): string => {
+    const drawn = styledLetters(t.data, css.textTransform);
+    let block = t.parentElement;
+    while (block && getComputedStyle(block).display === 'inline') block = block.parentElement;
+    if (!block) return drawn;
+    const first = getComputedStyle(block, '::first-letter').textTransform;
+    if (!first || first === getComputedStyle(block).textTransform) return drawn;
+    // Only the text the block begins with holds its first letter.
+    range.setStart(block, 0);
+    range.setEnd(t, 0);
+    if (range.toString().trim()) return drawn;
+    const at = /[^\s\p{P}]/u.exec(t.data);
+    return at
+      ? drawn.slice(0, at.index) + styledLetters(at[0], first) + drawn.slice(at.index + at[0].length)
+      : drawn;
+  };
   /**
    * A text as DevTools gives it: the page's own, its case as the style sets it, and the pieces of it
    * that are drawn, each with its box. A piece stands on one line and holds no blank that fell away:
@@ -215,7 +230,8 @@ export function readInPage(opts: InPageOptions): string {
     const v = t.data;
     range.selectNodeContents(t);
     if (!range.getClientRects().length) return;
-    const li = lay(i, boundsOf(range.getBoundingClientRect()), undefined, undefined, cased(v, css));
+    const box = boundsOf(range.getBoundingClientRect());
+    const li = lay(i, box, undefined, undefined, drawnLetters(t, css));
     const boxes = boxesOf(t, 0, v.length);
     const keep = css.getPropertyValue('white-space-collapse') || css.whiteSpace;
     // Which blanks are one where several stand together, and which end a line.
@@ -248,7 +264,7 @@ export function readInPage(opts: InPageOptions): string {
         textBoxes.layoutIndex.push(li);
         textBoxes.bounds.push(boundsOf(box));
         textBoxes.start.push(at);
-        textBoxes.length.push(cased(v.slice(at, end), css).length);
+        textBoxes.length.push(styledLetters(v.slice(at, end), css.textTransform).length);
       }
       from = to;
     }

@@ -2,10 +2,33 @@
 // Playwright. The browser driver (by ref) and the steps' page adapter (by locator) both give their
 // input here.
 import type { ElementHandle, Locator, Page } from '@playwright/test';
-import { buttonGesture, type Gesture, gestureKind } from '../driver/index.ts';
+import { buttonGesture, type Gesture, gestureKind, styledLetters } from '../driver/index.ts';
 import { PbError } from '../registry/index.ts';
+import { engineIn, withEngines, worldEngine } from './engines.ts';
 import { kept } from './session.ts';
 import { giveUntold } from './untold.ts';
+
+/**
+ * Chained on an element: nothing where it is no dropdown; the dropdown itself; and after it the
+ * options named, where its style draws their words in other letters (capitals), which Playwright,
+ * going by the words as the page wrote them, does not find.
+ */
+const DROPDOWN = worldEngine(
+  'pb-dropdown',
+  `(() => {
+  const styledLetters = ${styledLetters};
+  const all = (root, body) => {
+    if (root.localName !== 'select') return [];
+    const letters = getComputedStyle(root).textTransform;
+    if (letters === 'none') return [root];
+    const norm = (s) => s.replace(/\\s+/g, ' ').trim();
+    const found = JSON.parse(body).map((want) =>
+      [...root.options].find((o) => styledLetters(norm(o.text), letters) === norm(want)));
+    return found.every(Boolean) ? [root, ...found] : [root];
+  };
+  return { queryAll: all, query: (root, body) => all(root, body)[0] || null };
+})()`,
+);
 
 const CANONICAL_KEYS = [
   'CapsLock',
@@ -166,18 +189,23 @@ export async function giveGesture(
   }
   if ('choose' in g) {
     // Asked in Playwright's isolated world, where an element found in the frame is held.
-    const isSelect =
+    const frame = page.mainFrame();
+    const named = () => `${engineIn(DROPDOWN, frame)}=${JSON.stringify(g.choose)}`;
+    const count = await withEngines(frame, [DROPDOWN], () =>
       'locator' in at
-        ? (await at
-            .locator('xpath=self::select')
-            .count()
-            .catch(() => 0)) > 0
-        : !!(await (at as ElementHandle).$('xpath=self::select').catch(() => null));
-    if (isSelect) {
-      await at.selectOption(
-        g.choose.map((label) => ({ label })),
-        { timeout },
-      );
+        ? at.locator(named()).count()
+        : (at as ElementHandle).$$(named()).then((all) => all.length),
+    ).catch(() => 0);
+    if (count) {
+      const options =
+        count === 1
+          ? []
+          : ((await ('locator' in at
+              ? at.locator(named()).elementHandles()
+              : (at as ElementHandle).$$(named()))) as ElementHandle[]);
+      await at.selectOption(count === 1 ? g.choose.map((label) => ({ label })) : options.slice(1), {
+        timeout,
+      });
       return;
     }
     // A list of the page's own making: opened the way a person opens it, then each option by name.

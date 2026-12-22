@@ -15,11 +15,12 @@ import {
   type PictureBox,
   setPictureCover,
   type SmallPicture,
+  useMaskedWords,
 } from '../driver-browser/index.ts';
 import { decodePng } from '../select/index.ts';
 import { currentSettings } from '../settings/index.ts';
-import type { Snapshot } from '../snapshot/index.ts';
-import { halfTyped, screenMasks } from '../template/index.ts';
+import { type Snapshot, useKeptWords } from '../snapshot/index.ts';
+import { halfTyped, maskText, screenMasks } from '../template/index.ts';
 import { pageStamp } from './capture.ts';
 
 /**
@@ -100,6 +101,11 @@ export const mayShowMasked = (): boolean => masking() && screenMasks().some((m) 
 
 // Asked at each picture, also before any value is masked: a secret may be typed while it is taken.
 setPictureCover((page) => (masking() ? maskCover(page, true).cover : undefined));
+
+// A kept page is masked by value: a masked text is written in it as the page holds it, not in the
+// letters a style draws.
+useMaskedWords((text) => maskText(text) !== text);
+useKeptWords(maskText);
 
 const smallCovers = new WeakMap<Page, { cover: () => Promise<PictureBox[]>; before: PictureBox[] }>();
 
