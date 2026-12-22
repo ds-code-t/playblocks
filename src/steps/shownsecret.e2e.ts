@@ -358,5 +358,5 @@ test('another field', async ({ page }) => {
     assert.deepEqual(holding(told, typed(name)), [], name);
   }
   // A text for a field that holds none is told as it is, where its name is misspelt too.
-  assert.ok(holding(files, 'plainly').some((p) => p.startsWith('.playblocks/own.json')));
+  assert.ok(holding(files, 'plainly').some((p) => p.startsWith('own.json')));
 });

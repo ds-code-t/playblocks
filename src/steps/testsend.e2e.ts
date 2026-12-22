@@ -201,7 +201,7 @@ test('what a test leaves for its end runs on its pages, and a failure keeps the 
       added: [1, 2, 3],
       errors: [`click the "Nope" Button | cleanup failed: fails: ${NOPE}`],
       page: 'Added 1',
-      told: ['"click the "Add" Button" -> "click the "Nope" Button"'],
+      told: ['"click the "Add" Button" -> "after the test: fails" -> "click the "Nope" Button"'],
     },
     'two of them fail': {
       ended: ['look again'],
@@ -250,7 +250,7 @@ test('what a test leaves for its end runs on its pages, and a failure keeps the 
       added: [],
       errors: ['no step | "Later" failed in the background: "Late" failed in the background: out of stock'],
       page: 'Added 0',
-      told: [''],
+      told: ['"after the test: starts two"'],
     },
     'the next one': { ended: [], added: [1], ...passed },
   });
