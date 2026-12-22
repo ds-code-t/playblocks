@@ -35,7 +35,7 @@ import {
   walk,
   useStoredSecrets,
 } from '../data/index.ts';
-import { isOf, plainOf } from '../lexicon/index.ts';
+import { isOf, plainOf, readValue } from '../lexicon/index.ts';
 import { local as localPath } from '../paths/index.ts';
 import { PbError } from '../registry/index.ts';
 import { prepareReferences, rewriteOperators } from './exprpre.ts';
@@ -375,9 +375,17 @@ export function maskDeep<T>(value: T): T {
   return value;
 }
 
-/** The numbers a masked text is, however it is written (`7305918.50` is 7305918.5). */
+/**
+ * The numbers a masked text is, however it is written (`7305918.50` is 7305918.5). Of more digits than
+ * a number holds, the one nearest it: a reply that gives it as a number gives that one.
+ */
 const secretNumbers = (): Set<unknown> =>
-  new Set(maskedValues().flatMap((m) => (isNum(m.value) ? [plainOf(m.value, 'number')] : [])));
+  new Set(
+    maskedValues().flatMap((m) => {
+      const r = readValue(m.value, 'number');
+      return r.ok ? [r.plain] : /^\d+$/.test(m.value) ? [Number(m.value)] : [];
+    }),
+  );
 
 /** The same for a value a test holds, whose numbers may be secrets too (`{{$mask(48151623)}}`): each a whole one. */
 export function maskValue<T>(value: T): T {

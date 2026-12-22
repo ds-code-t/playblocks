@@ -228,4 +228,9 @@ test('what a line masks where it writes it is a secret before the line runs', ()
   // A number is the same one however its text writes it.
   maskWritten('{{$mask("5920.50")}}');
   assert.deepEqual(maskValue([5920.5, 5920]), [MASK, 5920]);
+  // One that could be two numbers, and one of more digits than a number holds, are secrets as any other.
+  maskWritten('{{$mask("8,417")}}');
+  maskWritten('{{$mask("4000001234567899019")}}');
+  const [card] = JSON.parse('[4000001234567899019]') as number[];
+  assert.deepEqual(maskValue([card, '4000001234567899019', '8,417', 12]), [MASK, MASK, MASK, 12]);
 });
