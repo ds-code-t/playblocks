@@ -98,12 +98,12 @@ export {
   thingQuery,
   useNameLists,
 } from './query.ts';
-export { INTERACTIVE, tickedPartly, UNNAMED_BUTTON } from './roles.ts';
+export { INTERACTIVE, SPACED, tickedPartly, UNNAMED_BUTTON } from './roles.ts';
 export { labelTied, opensOf } from './belongs.ts';
 export { type NumberPart, partKinds } from './drawndate.ts';
 export { goesOn } from './drawnlist.ts';
 export { byIdFrom } from './ids.ts';
-export { nearestFirst, placedBy } from './places.ts';
+export { byBoxes, nearestFirst, placedBy } from './places.ts';
 export { markedBy, type Platforms, platformsOf } from './platforms.ts';
 export { ID_SCOPED, SCOPE_ATTR } from './ids.ts';
 export { contrastRatio, parseBox, REF_FORM, Snapshot } from './snapshot.ts';

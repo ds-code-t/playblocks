@@ -70,7 +70,7 @@ export async function lookUntil(k: DoKit, test: () => Promise<boolean>): Promise
  * Is a check about whether the thing is there or showing, where a missing thing is an answer: a
  * word of the grammar's presence group (a state, or the claim verb `exists`).
  */
-function aboutPresence(expect: string | undefined): boolean {
+export function aboutPresence(expect: string | undefined): boolean {
   return !!expect && (carriesTag('state', expect, 'presence') || carriesTag('claimverb', expect, 'presence'));
 }
 
@@ -88,10 +88,8 @@ async function claim(a: StepAction, k: DoKit): Promise<void> {
   const v = a.value !== undefined ? k.text(a.value) : undefined;
   if (a.chain) return chain(a, k);
   if (asksStep(a.target)) return ofStep(a, a.target, k);
-  if (a.tense) {
-    if (!k.past) throw new PbError('E_UNSUPPORTED', `"${stepSaid(a)}" looks back in a browser's timeline`);
-    return k.past(a);
-  }
+  // On a page it is asked of how the page stood (`tense.ts`); nothing keeps how an app's window did.
+  if (a.tense) throw new PbError('E_UNSUPPORTED', `"${stepSaid(a)}" looks back in a browser's timeline`);
   switch (a.expect) {
     case 'compare':
       return compare(a, k);

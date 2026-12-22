@@ -58,6 +58,7 @@ test('the page functions sent as their own source (words-first, capture, the mar
     'element-types/packs.ts',
     'driver/secret.ts',
     'watch/observer.ts',
+    'watch/stood.ts',
   ]) {
     for (const r of regexLiterals(readFileSync(join(SRC, f), 'utf8'))) {
       n++;

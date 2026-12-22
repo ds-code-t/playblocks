@@ -1,0 +1,422 @@
+// How a page stood, kept in the page by its one observer (`observer.ts`): each element by its own markup
+// and what stands in it, from when until when. A state ends as the element changes, or leaves the
+// document; put together again for any moment (`past.ts`) they are the page as it was then, which a check
+// of the past is asked of. It reads styles and never a place, so nothing is laid out for it.
+
+/** An element as it stood for a while. */
+export interface Stood {
+  /** The element, by its number; 0 is the document itself. */
+  el: number;
+  /** From when (ms), and until when it stood so, where that is over. */
+  t: number;
+  gone?: number;
+  /** Its own markup up to the end of its first tag (`<p class="note"`); empty for what has none (a slot). */
+  is: string;
+  /** What stands in it: a text as markup, an element by its number. */
+  has: (string | number)[];
+  /** Since when its own markup is so, where only what stands in it is new; its style may have been written later. */
+  own?: number;
+}
+
+/** How a document stood. */
+export interface StoodPage {
+  /** The document, by the name its log has. */
+  doc: string;
+  /** The page's own document, not a frame's. */
+  top: boolean;
+  /** Every state since then is there; older ones made room. */
+  from: number;
+  states: Stood[];
+}
+
+/** What the markup of an element is written by: the rules every reader of a page has. */
+export interface StoodRules {
+  /** The attributes the markup leaves out (`DROPPED_ATTRIBUTE`), and those that hold or name an id (`ID_SCOPED`). */
+  dropped: string;
+  scoped: string;
+  /** PlayBlocks' own marks in the markup, by what each says (`ATTR`), and the one of a shadow root's ids. */
+  marks: Record<'display' | 'hidden' | 'opacity' | 'value' | 'secret' | 'checked' | 'modal', string>;
+  scope: string;
+}
+
+/** What the observer of the page asks of its keeper. */
+export interface StoodKeeper {
+  /** The document changed. */
+  changed(list: MutationRecord[]): void;
+  /** An element may show, or show no more, with nothing written on it: a style, something faded in. */
+  shown(el: Element): void;
+  /** What an element says itself changed with nothing written on it: a field typed into, the focus, a root it was given. */
+  again(el: Element): void;
+  /** Nothing is looked at from now on (a secret is typed), until `goes`. */
+  holds(): void;
+  /** The page is looked at from here on: all of it now, and what changes. */
+  goes(): void;
+  /** How the document stood since a moment; `fresh`: only what is new since then. */
+  told(since: number, fresh?: boolean): StoodPage;
+}
+
+/** Runs in the tab, handed over by its text: nothing outside its body is used. */
+export function stoodKeeper(
+  doc: string,
+  rules: StoodRules,
+  numberOf: (el: Element) => number,
+  isSecret: (el: Element) => boolean,
+  styledLetters: (text: string, transform: string) => string,
+  roots: () => ShadowRoot[],
+): StoodKeeper {
+  const DROPPED = new RegExp(rules.dropped, 'i');
+  const SCOPED = new RegExp(rules.scoped, 'i');
+  const { marks } = rules;
+  const LEFT_OUT = new Set(['script', 'style', 'noscript', 'template', 'link', 'meta', 'base']);
+  /** Attributes that say something, or draw a shape, and show or hide nothing. */
+  const SAYS_ONLY = new Set(
+    'value title alt placeholder href src srcset for name content role d points transform viewBox x y x1 x2 y1 y2 cx cy r width height'.split(
+      ' ',
+    ),
+  );
+  /** What a document of a frame is written as: it stands in the markup of the frame's element. */
+  const FRAMED: Record<string, string> =
+    window === window.top ? {} : { html: 'pb-frame', head: 'pb-head', body: 'pb-body' };
+  /** The most letters and elements the states that are over hold together. */
+  const ROOM = 6_000_000;
+  /** So many elements are looked at as something changes; more of them a moment later, all at once. */
+  const AT_ONCE = 300;
+
+  /** What an element is in: whether what is in it can show, and whether its `visibility` hides it. */
+  interface Around {
+    on: boolean;
+    unseen: boolean;
+  }
+  interface Kept extends Around {
+    el: Element | undefined;
+    state: Stood;
+    /** The marks that say how it shows. */
+    says: string;
+  }
+  const here = new Map<number, Kept>();
+  let over: Stood[] = [];
+  let room = 0;
+  let from = Date.now();
+  let now = from;
+  let held = false;
+
+  const SAFE: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' };
+  const safe = (s: string) => (/[&<>"]/.test(s) ? s.replace(/[&<>"]/g, (c) => SAFE[c]!) : s);
+  const isElement = (n: Node): n is Element => n.nodeType === 1;
+  const keptOf = (el: Element) => here.get(numberOf(el));
+
+  /** The element something stands in as a person sees it: its shadow root's host, the slot it is given to. */
+  const around = (n: Node): Element | null => {
+    const slot = (n as Element | Text).assignedSlot;
+    const up = n.parentNode;
+    return slot ?? (up && isElement(up) ? up : ((up as ShadowRoot | null)?.host ?? null));
+  };
+
+  const OPEN: Around = { on: true, unseen: false };
+  const inside = (el: Element): Around => {
+    const up = around(el);
+    return (up && keptOf(up)) || OPEN;
+  };
+  /** How an element shows, by the styles, in what it stands in. */
+  const showing = (el: Element, up: Around): Around & { says: string } => {
+    if (el.checkVisibility?.({ visibilityProperty: true, opacityProperty: true }) ?? true)
+      return { on: true, unseen: false, says: up.unseen ? ` ${marks.hidden}="0"` : '' };
+    if (!up.on) return { ...up, says: '' };
+    const style = getComputedStyle(el);
+    if (style.display === 'contents') return { ...up, says: '' };
+    if (style.display !== 'none') {
+      if (style.visibility !== 'visible')
+        return { on: true, unseen: true, says: up.unseen ? '' : ` ${marks.hidden}="1"` };
+      if (Number(style.opacity) === 0) return { ...up, on: false, says: ` ${marks.opacity}="0"` };
+      // An option of a list, and what a shut disclosure holds: the markup says so already.
+      if (/^opt(ion|group)$/.test(el.localName) || el.parentElement?.localName === 'details')
+        return { ...up, on: false, says: '' };
+    }
+    return { ...up, on: false, says: ` ${marks.display}="none"` };
+  };
+
+  /** What a field holds and how it is ticked, which no attribute says. */
+  const holds = (el: Element): string => {
+    const tag = el.localName;
+    if (tag === 'option') return (el as HTMLOptionElement).selected ? ' selected=""' : '';
+    if (tag === 'dialog') return el.matches(':modal') ? ` ${marks.modal}="1"` : '';
+    if (tag !== 'input' && tag !== 'textarea' && tag !== 'select') return '';
+    const field = el as HTMLInputElement;
+    if (tag === 'input' && /^(checkbox|radio)$/.test(field.type))
+      return ` ${marks.checked}="${field.indeterminate ? 'mixed' : field.checked}"`;
+    const chosen =
+      tag === 'select'
+        ? Array.from((el as HTMLSelectElement).selectedOptions, (o) => o.text).join(', ')
+        : field.value;
+    if (tag === 'select' || !isSecret(el)) return ` ${marks.value}="${safe(chosen)}"`;
+    return ` ${marks.secret}="1"${chosen ? ` ${marks.value}="******"` : ''}`;
+  };
+  /** What each attribute's name says of it: left out, kept, or kept with whose id it is. */
+  const kinds = new Map<string, 'out' | 'kept' | 'id'>();
+  const kindOf = (name: string) => {
+    let kind = kinds.get(name);
+    // A style is told by what it does; an icon's shape says nothing of what it is.
+    if (!kind) {
+      kind =
+        DROPPED.test(name) || /^(?:style|d|points|transform)$/i.test(name)
+          ? 'out'
+          : SCOPED.test(name)
+            ? 'id'
+            : 'kept';
+      kinds.set(name, kind);
+    }
+    return kind;
+  };
+  const hasFocus = (el: Element): boolean => {
+    let at = document.activeElement;
+    while (at && at !== el && at.shadowRoot) at = at.shadowRoot.activeElement;
+    return at === el && el !== document.body;
+  };
+  /** An element's own markup, with the marks that say how it shows. */
+  const markup = (el: Element, says: string): string => {
+    const tag = el.localName;
+    if (tag === 'slot') return '';
+    let out = `<${FRAMED[tag] ?? tag}`;
+    let named = false;
+    const { attributes } = el;
+    for (let i = 0; i < attributes.length; i++) {
+      const { name, value } = attributes[i]!;
+      const kind = kindOf(name);
+      if (kind === 'out' || (tag === 'option' && name === 'selected')) continue;
+      named ||= kind === 'id';
+      const all =
+        name === 'value' && value && isSecret(el)
+          ? '******'
+          : name === 'src' && value.startsWith('data:')
+            ? 'data:…'
+            : value;
+      out += ` ${name}="${safe(all.length > 500 ? all.slice(0, 500) : all)}"`;
+    }
+    const root = named ? el.getRootNode() : undefined;
+    const host = (root as ShadowRoot | undefined)?.host;
+    if (host) out += ` ${rules.scope}="h${numberOf(host)}"`;
+    return out + says + (hasFocus(el) ? ' data-pb-focused="1"' : '') + holds(el);
+  };
+  /** What stands in an element: as its state says it, and the elements of it. */
+  const contents = (el: Element): { has: Stood['has']; kids: Element[] } => {
+    const has: Stood['has'] = [];
+    const kids: Element[] = [];
+    let letters: string | undefined;
+    const add = (n: Node) => {
+      if (isElement(n)) {
+        if (LEFT_OUT.has(n.localName) || n.id === 'pb-layer' || n.hasAttribute('data-pb-overlay')) return;
+        has.push(numberOf(n));
+        kids.push(n);
+      } else if (n.nodeType === 3) {
+        const { data } = n as Text;
+        if (/\S/.test(data)) {
+          letters ??= getComputedStyle(el).textTransform;
+          has.push(safe(styledLetters(data, letters)));
+        } else has.push(' ');
+      }
+    };
+    const given = el.localName === 'slot' ? ((el as HTMLSlotElement).assignedNodes?.() ?? []) : [];
+    if (given.length) for (const n of given) add(n);
+    else for (let n = (el.shadowRoot ?? el).firstChild; n; n = n.nextSibling) add(n);
+    return { has, kids };
+  };
+
+  /** A state is over; the oldest make room. */
+  const ends = (s: Stood) => {
+    if (s.t >= now) return;
+    s.gone = now;
+    over.push(s);
+    room += s.is.length + s.has.reduce<number>((n, x) => n + (typeof x === 'string' ? x.length : 8), 40);
+    if (room <= ROOM) return;
+    let n = 0;
+    for (; room > ROOM / 2; n++) {
+      const old = over[n]!;
+      room -=
+        old.is.length + old.has.reduce<number>((k, x) => k + (typeof x === 'string' ? x.length : 8), 40);
+      from = Math.max(from, old.gone!);
+    }
+    over = over.slice(n);
+  };
+  /** An element left the document, with what stood in it; one that was put elsewhere stands on. */
+  const leaves = (k: number) => {
+    const kept = here.get(k);
+    if (!kept || kept.el?.isConnected) return;
+    here.delete(k);
+    ends(kept.state);
+    for (const x of kept.state.has) if (typeof x === 'number') leaves(x);
+  };
+  const stands = (
+    k: number,
+    el: Element | undefined,
+    is: string,
+    has: Stood['has'],
+    how: Around,
+    says = '',
+  ) => {
+    const kept = here.get(k);
+    const was = kept?.state;
+    if (kept && was!.is === is && was!.has.length === has.length && has.every((x, i) => x === was!.has[i]))
+      return Object.assign(kept, { on: how.on, unseen: how.unseen, says });
+    if (was) ends(was);
+    const own = was?.is === is ? { own: was.own ?? was.t } : {};
+    const next = { el, state: { el: k, t: now, is, has, ...own }, on: how.on, unseen: how.unseen, says };
+    here.set(k, next);
+    return next;
+  };
+  /** Write an element as it stands now, and what came into it; `whole`: everything in it again. */
+  const write = (el: Element, up: Around, whole = false): void => {
+    const how = showing(el, up);
+    const { has, kids } = contents(el);
+    const kept = stands(numberOf(el), el, markup(el, how.says), has, how, how.says);
+    for (const n of kids) if (whole || !keptOf(n)) write(n, kept, whole);
+  };
+  /** Look how an element and all in it show; the number of those looked at, or none where they are too many for now. */
+  const look = (k: number, up: Around, most: number): number => {
+    const kept = here.get(k);
+    if (!kept?.el || most <= 0) return 0;
+    const how = showing(kept.el, up);
+    // What is in one that shows no more, as before, shows no more either.
+    const same = kept.on === how.on && kept.unseen === how.unseen && kept.says === how.says;
+    if (!same) stands(k, kept.el, markup(kept.el, how.says), kept.state.has, how, how.says);
+    let n = 1;
+    if (same && !how.on) return n;
+    for (const x of here.get(k)!.state.has) {
+      if (typeof x !== 'number') continue;
+      if (n >= most) return most;
+      n += look(x, how, most - n);
+    }
+    return n;
+  };
+
+  const large = new Set<Element>();
+  let due: ReturnType<typeof setTimeout> | undefined;
+  let took = 0;
+  const lookLarge = () => {
+    clearTimeout(due);
+    due = undefined;
+    if (held || !large.size) return;
+    const t0 = performance.now();
+    now = Date.now();
+    for (const el of large) if (el.isConnected) look(numberOf(el), inside(el), Number.POSITIVE_INFINITY);
+    large.clear();
+    took = performance.now() - t0;
+  };
+  const shown = (el: Element) => {
+    if (look(numberOf(el), inside(el), AT_ONCE) < AT_ONCE) return;
+    large.add(el);
+    // A page that moves something large all the time is looked at a twentieth of the time.
+    due ??= setTimeout(lookLarge, Math.max(50, took * 20));
+  };
+  const again = (el: Element) => {
+    // A list says what is chosen by its options.
+    if (el.isConnected && keptOf(el)) write(el, inside(el), el.localName === 'select');
+  };
+  const atRoot = () => {
+    const root = document.documentElement;
+    stands(0, undefined, '', root ? [numberOf(root)] : [], OPEN);
+    if (root && !keptOf(root)) write(root, OPEN);
+  };
+
+  // An animation shows and hides with nothing written and, where a script runs it, with nothing told: what
+  // moves is looked at a few times a second, and often while it does.
+  const moves = () => {
+    let moving = false;
+    if (held) return void setTimeout(moves, 50);
+    now = Date.now();
+    const all = [document, ...roots()].flatMap((r) => r.getAnimations?.() ?? []);
+    for (const a of all.slice(0, 100)) {
+      const el = (a.effect as KeyframeEffect | null)?.target;
+      if (!el || a.playState === 'finished') continue;
+      moving = true;
+      if (keptOf(el)) shown(el);
+      ran.add(el);
+    }
+    // One that has ended leaves its element as its styles have it.
+    for (const el of ran) {
+      if (el.getAnimations().length) continue;
+      ran.delete(el);
+      if (keptOf(el)) shown(el);
+    }
+    setTimeout(moves, moving ? 50 : 250);
+  };
+  const ran = new Set<Element>();
+  setTimeout(moves, 250);
+
+  return {
+    changed(list) {
+      if (held) return;
+      now = Date.now();
+      const rewrite = new Set<Element>();
+      const mayShow = new Set<Element>();
+      const gone: Element[] = [];
+      let sheets = false;
+      let root = false;
+      for (const m of list) {
+        const at = m.target;
+        const el = isElement(at) ? at : at.nodeType === 11 ? (at as ShadowRoot).host : around(at);
+        for (const n of m.removedNodes) if (isElement(n)) gone.push(n);
+        if (at === document) root = true;
+        if (!el) continue;
+        if (el.localName === 'style') sheets = true;
+        if (m.type === 'attributes') {
+          const name = m.attributeName ?? '';
+          const kept = keptOf(el);
+          if (name !== 'style') rewrite.add(el);
+          else if (kept) kept.state.own = now;
+          if (!SAYS_ONLY.has(name)) mayShow.add(el);
+          if (name === 'slot')
+            for (const s of el.parentElement?.shadowRoot?.querySelectorAll('slot') ?? []) rewrite.add(s);
+          continue;
+        }
+        rewrite.add(el);
+        // What is given to an element with a root of its own shows in the root's slots.
+        if (el.shadowRoot && at === el)
+          for (const s of el.shadowRoot.querySelectorAll('slot')) rewrite.add(s);
+        for (const n of [...m.removedNodes, ...m.addedNodes]) sheets ||= /^(?:STYLE|LINK)$/.test(n.nodeName);
+        // One that was put elsewhere may show there.
+        for (const n of m.addedNodes) if (isElement(n) && keptOf(n)) mayShow.add(n);
+      }
+      for (const el of gone) leaves(numberOf(el));
+      if (root) atRoot();
+      for (const el of rewrite) again(el);
+      // A rule may show what stands beside an element by what the element says (`:checked ~ .panel`).
+      for (const el of [...mayShow]) {
+        const up = around(el);
+        if (up) mayShow.add(up);
+      }
+      if (sheets && document.documentElement) mayShow.add(document.documentElement);
+      for (const el of mayShow) if (el.isConnected && keptOf(el)) shown(el);
+    },
+    shown(el) {
+      if (held) return;
+      now = Date.now();
+      if (keptOf(el)) shown(el);
+    },
+    again(el) {
+      if (held) return;
+      now = Date.now();
+      again(el);
+      // A rule may show anything by a box that is ticked or a field that has the focus.
+      if (document.documentElement) shown(document.documentElement);
+    },
+    holds() {
+      held = true;
+    },
+    goes() {
+      held = false;
+      now = Date.now();
+      for (const [k, { el }] of here) if (el && !el.isConnected) leaves(k);
+      atRoot();
+      if (document.documentElement) write(document.documentElement, OPEN, true);
+    },
+    told(since, fresh = false) {
+      // What shows or not with nothing told of it (a rule a script wrote) is seen by now.
+      if (!fresh && document.documentElement) large.add(document.documentElement);
+      if (!held) lookLarge();
+      const states = [...over, ...Array.from(here.values(), (k) => k.state)].filter(
+        (s) => (s.gone ?? Number.POSITIVE_INFINITY) > since && (!fresh || s.t >= since || !!s.gone),
+      );
+      return { doc, top: window === window.top, from, states };
+    },
+  };
+}

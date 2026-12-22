@@ -136,6 +136,11 @@ export class HeldNode implements Held {
     return got;
   }
 
+  /** Where it stands in a frame that is no look at the app now (a page as it stood): told, not found again. */
+  standsIn(snap: Snapshot, node: SNode | undefined): void {
+    this.#in.set(snap, node ? [node] : []);
+  }
+
   /** The same element in the app's frame now; undefined when it is gone or cannot be told from others. */
   async now(h: DriverHost): Promise<Stood | undefined> {
     const snap = frameOn(h, await h.snap());

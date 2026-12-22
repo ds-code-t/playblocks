@@ -132,8 +132,10 @@ test('a consumer can only ask the feed, and say what it types', () => {
     'changes',
     'constructor',
     'keep',
+    'nameOf',
     'newRoots',
     'onRow',
+    'past',
     'perf',
     'secretFocus',
     'stamp',
@@ -190,6 +192,59 @@ test('where a browser has no DevTools the one observer runs in the page, and no 
     entries: [{ t: 5, el: 1, text: 'Saved', name: '', kind: 'appear' }],
   });
   assert.deepEqual(await texts(4), ['Saved', 'Code']);
+});
+
+test('how the page stood is told of the pages there and of those that have gone, and no secret with it', async (t) => {
+  const { page, answers, tell } = plainPage();
+  const feed = feedOf(page);
+  assert.equal(await feed.past(0), undefined, 'nobody kept it');
+  await feed.keep('log');
+  const masker = {
+    mask: (s: string) => s.replaceAll('hunter2', '******'),
+    pieces: (all: string[]) => all,
+    typed: <T>(_s: string, type: () => Promise<T>) => type(),
+    withoutTyped: <T>(v: T) => v,
+    begins: () => false,
+    repeated: () => false,
+  };
+  setWatchMasker(masker);
+  t.after(() => setWatchMasker({ ...masker, mask: (s) => s }));
+  const doc = (name: string, ...states: object[]) => ({
+    doc: name,
+    top: true,
+    from: 1,
+    states: [{ el: 0, t: 5, is: '', has: [1] }, ...states],
+  });
+  // A page goes: all of it as it leaves, then what came or ended until it was gone.
+  const left = (at: number, ...states: object[]) =>
+    tell({ kind: 'stood', t: at, page: doc('before', ...states) });
+  left(20, { el: 1, t: 5, is: '<html', has: [2] }, { el: 2, t: 5, is: '<p', has: ['Hello'] });
+  left(25, { el: 2, t: 5, gone: 22, is: '<p', has: ['Hello'] }, { el: 2, t: 22, is: '<p', has: ['Goodbye'] });
+  answers.set('.log(', JSON.stringify({ doc: 'here', entries: [] }));
+  const field = (value: string) => `<input value="" data-pb-value="${value}"`;
+  answers.set(
+    '.stood(',
+    JSON.stringify({
+      ...doc('here'),
+      states: [
+        { el: 0, t: 30, is: '', has: [1] },
+        { el: 1, t: 30, is: '<html', has: [2, 3] },
+        { el: 2, t: 30, gone: 40, is: field('hunter2'), has: [] },
+        { el: 2, t: 40, is: field('plain'), has: [] },
+        { el: 3, t: 30, is: field('Ann'), has: [] },
+      ],
+    }),
+  );
+  const past = (await feed.past(10))!;
+  assert.deepEqual(past.moments(10), [10, 22, 30, 40]);
+  assert.match(past.at(10), />Hello</);
+  assert.match(past.at(22), />Goodbye</);
+  // A field that held a known secret tells nothing of what it holds, then or after.
+  for (const at of [30, 40]) {
+    assert.doesNotMatch(past.at(at), /hunter2|plain/);
+    assert.match(past.at(at), /data-pb-value="\*{6}"[^>]*><input[^>]*data-pb-value="Ann"/);
+  }
+  assert.equal((await feed.past(27))!.at(30).includes('Goodbye'), false);
 });
 
 test('the observer is told when a secret is typed, when it is whole and when the page has answered', async (t) => {

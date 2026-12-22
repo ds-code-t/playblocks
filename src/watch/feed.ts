@@ -18,9 +18,9 @@
 // A desktop feeds the same interface from its accessibility service's change events.
 import { randomBytes } from 'node:crypto';
 import type { CDPSession, Frame, Page } from '@playwright/test';
-import { isSecretField, secretFields } from '../driver/index.ts';
+import { DROPPED_ATTRIBUTE, isSecretField, secretFields } from '../driver/index.ts';
 import { keptSessions, own } from '../own/index.ts';
-import { pickSources } from '../snapshot/index.ts';
+import { ATTR, ID_SCOPED, pickSources, SCOPE_ATTR } from '../snapshot/index.ts';
 import { countSent, followAsks } from './asks.ts';
 import { masked, masker, type Typing } from './masker.ts';
 import {
@@ -36,6 +36,8 @@ import {
   type TurnRow,
 } from './observer.ts';
 import { ALWAYS, seenIn, type Spans, spansOf, type Turn } from './onshow.ts';
+import { type PastDocument, PastPage } from './past.ts';
+import { type Stood, stoodKeeper, type StoodPage } from './stood.ts';
 import { IsolatedWorld, type WorldAt } from './world.ts';
 
 /** What "is it as it was?" compares: two equal stamps of one page, nothing changed between them. */
@@ -80,6 +82,10 @@ interface ChangeFeed {
   keep(part: keyof FeedParts): Promise<void>;
   /** What appeared, changed or went away since a moment (needs the log kept). */
   changes(since: number): Promise<ChangeEntry[]>;
+  /** How the page stood at each moment since then (needs the log kept); undefined where nobody kept it. */
+  past(since: number): Promise<PastPage | undefined>;
+  /** An element there now, by DevTools' number for it, as the past page knows it (`PastPage.refOf`). */
+  nameOf(backend: number): Promise<HolderName | undefined>;
   /** Each row the observer sends up from now on (needs the input kept); returns the way to stop. */
   onRow(fn: (row: FeedRow) => void): () => void;
   /** Slow frames, layout shifts and slow interactions so far (needs them kept). */
@@ -113,9 +119,15 @@ const sourceOf = (parts: FeedParts): string => {
     ask: ASK,
     answer: ANSWER,
     secretFields: secretFields(),
+    stood: {
+      dropped: DROPPED_ATTRIBUTE.source,
+      scoped: ID_SCOPED.source,
+      scope: SCOPE_ATTR,
+      marks: ATTR,
+    },
     parts,
   };
-  return `(${feedObserver.toString()})(${JSON.stringify(cfg)}, ${isSecretField.toString()}, ${masker.begins.toString()}, ${masker.repeated.toString()})`;
+  return `(${feedObserver.toString()})(${JSON.stringify(cfg)}, ${isSecretField.toString()}, ${masker.begins.toString()}, ${masker.repeated.toString()}, ${stoodKeeper.toString()})`;
 };
 const ask = (call: keyof ObserverApi, arg = ''): string => `globalThis.${NAME}?.${call}(${arg})`;
 /** Asked of the element that holds a frame, by the observer of the document it stands in. */
@@ -167,8 +179,9 @@ class PageFeed implements ChangeFeed {
   #navs = 0;
   /** Each text with a known secret typed into the page. */
   readonly #typings: Typing[] = [];
-  /** What documents that have gone kept, by their names. */
+  /** What documents that have gone kept, by their names: what changed in them, and how they stood. */
   readonly #left = new Map<string, LeftLog>();
+  readonly #stood = new Map<string, LeftPage>();
   /** The element that holds each frame's document, by the document's name, and when each such element was on show. */
   readonly #holders = new Map<string, Promise<HolderName | undefined>>();
   readonly #turns = new Map<string, Turn[]>();
@@ -385,10 +398,22 @@ class PageFeed implements ChangeFeed {
       }
   }
 
+  /** The same of how it stood: what it sent before stands, but for the states that are over since. */
+  #leavesPage({ page, t }: LeftPage): void {
+    const had = this.#stood.get(page.doc)?.page.states ?? [];
+    const states = new Map([...had, ...page.states].map((s) => [`${s.el} ${s.t}`, s]));
+    this.#stood.delete(page.doc);
+    this.#stood.set(page.doc, { kind: 'stood', t, page: { ...page, states: [...states.values()] } });
+    let kept = 0;
+    for (const [i, [doc, { page: one }]] of [...this.#stood].reverse().entries())
+      if ((kept += one.states.length) > STOOD_MAX && i) this.#stood.delete(doc);
+  }
+
   #row(payload: string, from: Doc): void {
     let row:
       | FeedRow
       | LeftLog
+      | LeftPage
       | TurnRow
       | { kind: 'frame'; doc: string }
       | { kind: 'repeats'; typing: number }
@@ -400,6 +425,7 @@ class PageFeed implements ChangeFeed {
     }
     if (row.kind === 'repeats') this.#typings[row.typing]?.repeats();
     if (row.kind === 'left') this.#leaves(row);
+    if (row.kind === 'stood') this.#leavesPage(row);
     // A frame's log begins: the element that holds it is found now, while both are there.
     if (row.kind === 'frame') this.#holders.set(row.doc, this.#holderOf(from));
     if (row.kind === 'turn') {
@@ -443,6 +469,43 @@ class PageFeed implements ChangeFeed {
       .map(({ el, beside, written, gone, ...e }) => e);
   }
 
+  past(since: number): Promise<PastPage | undefined> {
+    return own('watch', () => this.#past(since));
+  }
+
+  async nameOf(backend: number): Promise<HolderName | undefined> {
+    const world = this.#world;
+    if (!(world instanceof IsolatedWorld)) return undefined;
+    const said = await own('watch', () => world.askElement(backend, HOLDER));
+    return typeof said === 'string' ? (JSON.parse(said) as HolderName) : undefined;
+  }
+
+  async #past(since: number): Promise<PastPage | undefined> {
+    const docs = await this.#docs();
+    const now = await Promise.all(
+      docs.map(async (d): Promise<PastDocument | undefined> => {
+        // The log is looked through for known secrets first: a field that held one is a secret field.
+        await this.#log(d, since);
+        try {
+          return JSON.parse(String(await this.#ask(d, 'stood', String(Number(since))))) as StoodPage;
+        } catch {
+          return undefined;
+        }
+      }),
+    );
+    const here = now.filter((d) => d !== undefined);
+    const left = [...this.#stood.values()]
+      .filter(({ page, t }) => t > since && !here.some((d) => d.doc === page.doc))
+      .map(({ page, t }): PastDocument => ({ ...page, until: t }));
+    const all = await Promise.all(
+      [...left, ...here].map(async (d) => {
+        const holder = d.top ? undefined : await this.#holders.get(d.doc);
+        return { ...d, states: withoutSecrets(d.states), ...(holder ? { holder } : {}) };
+      }),
+    );
+    return all.some((d) => d.top) ? new PastPage(all) : undefined;
+  }
+
   /** What one document's observer kept since a moment, with what was not looked through yet, masked. */
   async #log(doc: Doc, since: number): Promise<KeptLog | undefined> {
     let kept: KeptLog;
@@ -470,6 +533,33 @@ class PageFeed implements ChangeFeed {
 
 /** At most this many entries are kept of documents that have gone, the newest documents' first. */
 const LEFT_MAX = 5000;
+
+/** At most this many states are kept of documents that have gone, the newest documents' first. */
+const STOOD_MAX = 60_000;
+
+/** How a document that goes stood, sent up as it goes: all of it first, then what is new since. */
+interface LeftPage {
+  kind: 'stood';
+  /** When it was sent. */
+  t: number;
+  page: StoodPage;
+}
+
+/** What a field holds, in an element's own markup. */
+const HOLDS = new RegExp(` (?:${ATTR.value}|value)="([^"]*)"`, 'g');
+
+/** How a document stood, nothing told of what a field that held a known secret holds, then or before. */
+function withoutSecrets(states: Stood[]): Stood[] {
+  const secret = new Set(
+    states.filter((s) => [...s.is.matchAll(HOLDS)].some(([, v]) => v && masked(v) !== v)).map((s) => s.el),
+  );
+  if (!secret.size) return states;
+  return states.map((s) =>
+    secret.has(s.el)
+      ? { ...s, is: s.is.replace(HOLDS, (m, v: string) => m.replace(`"${v}"`, '"******"')) }
+      : s,
+  );
+}
 
 /** What a document kept, with every known secret masked, and the elements that held one, by number. */
 function maskedLog(kept: KeptEntry[]): { entries: KeptEntry[]; secret: Set<number> } {

@@ -86,7 +86,7 @@ Never by hand: an element named in a text (`click the ${q(name)} …`).
 
 Whether, where and how a page changed: the one change feed of a page (`feedOf`), which reads Chrome's counters from outside and keeps the one observer a page may carry. Every script of PlayBlocks' own that runs unseen in a tab is put there by `IsolatedWorld`. The watch stream of a page lives here too.
 
-Public names: `ChangeEntry`, `codeOf`, `counterDelta`, `diagnose`, `diffDigest`, `digestNames`, `digestStorageState`, `EMPTY_DIGEST`, `feedMarksSource`, `feedOf`, `FeedStamp`, `hashText`, `IsolatedWorld`, `NamedHash`, `readSample`, `redactText`, `setWatchMasker`, `StateDigest`, `StepCounters`, `STORED_KINDS`, `Watch`, `WatchInput`, `WatchRow`, `watchTimeline`, `WorldAt`.
+Public names: `ChangeEntry`, `codeOf`, `counterDelta`, `diagnose`, `diffDigest`, `digestNames`, `digestStorageState`, `EMPTY_DIGEST`, `feedMarksSource`, `feedOf`, `FeedStamp`, `hashText`, `HolderName`, `IsolatedWorld`, `lettersOf`, `NamedHash`, `readSample`, `redactText`, `setWatchMasker`, `StateDigest`, `StepCounters`, `STORED_KINDS`, `Watch`, `WatchInput`, `WatchRow`, `watchTimeline`, `WorldAt`.
 
 Never by hand: `Page.createIsolatedWorld`, `Runtime.addBinding`.
 

@@ -88,6 +88,7 @@ import {
   hasReference,
   reference,
   referenceRoots,
+  isReference,
 } from '../template/index.ts';
 import { causeLine, possibleCauses } from './causes.ts';
 import { newFile } from './newfile.ts';
@@ -166,9 +167,9 @@ import {
   switchApp,
   unfocusApps,
 } from './apps.ts';
-import { type BrowserDriver, shot, windowOf } from '../driver-browser/index.ts';
+import { backendOf, type BrowserDriver, shot, windowOf } from '../driver-browser/index.ts';
 import type { DriverHost, DriverState } from './finder.ts';
-import { HeldNode, heldQuery } from './held.ts';
+import { HeldNode, heldQuery, heldThing } from './held.ts';
 import { doneInApp, lookOnDriver, phraseOnDriver, type TestKit } from './ondriver.ts';
 import {
   doesNotHold,
@@ -187,8 +188,16 @@ import { pictureAtReach } from './reach.ts';
 import { maskLine, maskUnread, valueReadAs } from './readas.ts';
 import { tagWay } from './tags.ts';
 import { carriesTag, meaningsReady, profilesInForce, verbRead } from './core.ts';
-import { changesSince, entryMatches, lastBlockStart, noteBlockStart, recordChanges } from './tense.ts';
-import { type ChangeEntry, IsolatedWorld } from '../watch/index.ts';
+import {
+  atSomeMoment,
+  changesSince,
+  clock,
+  heldSince,
+  lastBlockStart,
+  noteBlockStart,
+  recordChanges,
+} from './tense.ts';
+import { feedOf, IsolatedWorld } from '../watch/index.ts';
 import {
   fireTriggersAt,
   notePhraseStart,
@@ -227,7 +236,6 @@ import {
   dateOf,
   plainOf,
   type Operand as LexOperand,
-  compare,
   BLANKS,
   useBlanks,
   useLocale,
@@ -256,6 +264,7 @@ import {
   keptNode,
   nameKept,
   type NamedTarget,
+  typeOfNamed,
 } from './named.ts';
 import { nameElement } from './naming.ts';
 import { isMany, notSeveral } from './tally.ts';
@@ -2564,6 +2573,29 @@ function couldNotSee(e: Error): boolean {
   );
 }
 
+/** What a past check is about: `it` and an element kept under a name are that element, held. */
+async function pastThing(a: StepAction, ctx: RunCtx): Promise<Target | undefined> {
+  const t = a.target;
+  if (!t || listOf(t)) return t;
+  const kept = namedTarget(t);
+  if (kept) return heldThing(await holdNamed(kept, ctx), typeOfNamed(kept));
+  const { category, text: words } = t as Description;
+  if (!category && words && isReference(words))
+    throw new PbError(
+      'E_INPUT',
+      `${said(a)}: a past check looks back at an element, and ${words} is a value`,
+    );
+  if (!('it' in t)) return atKept(t, (ref) => holdNamed(ref, ctx));
+  const [it, more] = await itNow(ctx);
+  const now = it && !more ? await nodeNow(it) : undefined;
+  if (!now)
+    throw new PbError('E_INPUT', `${said(a)}: a past check looks back at one element that is there`, {
+      possibleCause:
+        'this may be because "it" is gone, or stands for several (a check that names it finds it)',
+    });
+  return heldThing(heldAt(now));
+}
+
 /**
  * A past check: was visible, was "x" (at some moment since the last block, now included), negatable,
  * over the default window (since the last block) or its own.
@@ -2571,47 +2603,41 @@ function couldNotSee(e: Error): boolean {
 async function runTensedCheck(a: StepAction, ctx: RunCtx): Promise<void> {
   const page = ctx.page;
   if (!page) throw new PbError('E_STATE', 'there is no browser to look back in');
-  const t = a.target;
-  if (!t || 'it' in t)
-    throw new PbError('E_INPUT', 'a past check names its element', {
-      possibleCause:
-        'this may be because the check names no element (the "Saved" Text was visible names one)',
-    });
-  const d = t as Description;
+  const t = await pastThing(a, ctx);
   const since = a.within !== undefined ? Date.now() - a.within : lastBlockStart(ctx.ti);
-  const roles = d.category ? getCategory(d.category)?.roles : undefined;
-  const v = a.value !== undefined ? writtenText(a, a.value) : undefined;
-  const fits = (e: ChangeEntry): boolean => {
-    if (e.kind === 'hide') return false;
-    switch (a.expect) {
-      case 'value':
-        return e.value !== undefined && compare('is', e.value, v ?? '', { adverb: a.compare });
-      case 'text':
-        return compare(a.op ?? 'is', e.text, v ?? '', { adverb: a.compare });
-      case 'contains':
-        return e.text.includes(v ?? '');
-      // was "x": what it showed, a field's value else its text.
-      case 'shows':
-        return compare('is', e.value ?? e.text, v ?? '', { adverb: a.compare });
-      default:
-        return true;
-    }
+  const { some, none } = atSomeMoment({ ...a, target: t });
+  const asked: StepAction = {
+    ...some,
+    tense: undefined,
+    within: undefined,
+    ifItFails: undefined,
+    word: word('ensure'),
   };
-  const entries = (await changesSince(page, since)).filter((e) => entryMatches(e, d, roles));
+  await preResolve(asked, ctx);
   // What holds now held a moment ago too.
-  let holds =
-    entries.some(fits) ||
-    (await lineHolds(
-      [{ ...a, tense: undefined, within: undefined, not: false, word: word('ensure') }],
-      ctx,
-      200,
-    ));
-  if (a.not) holds = !holds;
-  if (!holds)
-    throw new PbError(
-      'E_ASSERT',
-      `${said(a)}: no${a.not ? ', it did' : ''} (looked back to ${new Date(since).toISOString().slice(11, 23)}; ${entries.length} change${entries.length === 1 ? '' : 's'} of that element seen)`,
-    );
+  const held =
+    (await lineHolds([asked], ctx, 200)) ||
+    (await heldSince(asked, since, {
+      page,
+      place: ctx.at,
+      run: { kit: testKit(ctx), mode: ctx.mode, scope: ctx.caller },
+      text,
+      none,
+      async nameOf(held) {
+        const { host } = await finderFor(ctx, t!);
+        const now = await held.now(host);
+        // A frame of another process has numbers of its own.
+        const id = now && /^n\d+$/.test(now.node.ref) ? backendOf(now.node.ref) : undefined;
+        return id === undefined ? undefined : feedOf(page).nameOf(id);
+      },
+      async unseen() {
+        const { find, t: own } = await finderFor(ctx, t!, 'full');
+        const all = await find.now(finding(own), own, 'full');
+        return all.every((n) => n.level === 'hidden' && n.why !== 'covered');
+      },
+    }));
+  if (held !== none) return;
+  throw new PbError('E_ASSERT', `${said(a)}: no${none ? ', it did' : ''} (looked back to ${clock(since)})`);
 }
 
 const inTrigger = new AsyncLocalStorage<true>();
@@ -3364,6 +3390,7 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
 
 /** Run one phrase on the page, or by the test itself (opening, switching, values). */
 async function onPage(a: StepAction, ctx: RunCtx): Promise<unknown> {
+  if (a.tense) return runTensedCheck(a, ctx);
   // A named element as the target: {{order}} or {{order.live}} by identity,
   // {{order.query}} by its description again.
   const named = a.word === 'in' ? undefined : namedTarget(a.target);
@@ -3641,7 +3668,6 @@ function kitOf(ctx: RunCtx): DoKit {
     },
     mode: ctx.mode,
     timeout: ctx.timeout ?? currentSettings().waitTime ?? 5000,
-    past: (a) => runTensedCheck(a, ctx),
     lines: (lines, it) => linesOn(lines, it, ctx),
     async copies(thing) {
       const set = await foundSet(thing, ctx);

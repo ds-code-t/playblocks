@@ -68,6 +68,9 @@ const PLACES: Record<string, (n: SNode, to: SNode, types: Sides) => boolean> = {
   overlaps: boxed((a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h),
 };
 
+/** Whether a place word is told by where things stand in the window: of a page with no boxes nothing tells it. */
+export const byBoxes = (word: string): boolean => word in PLACES && word !== 'before' && word !== 'after';
+
 /**
  * Whether a thing stands so to any of these, as the word and the types of both say; undefined for a
  * word that places nothing. A thing is in a Column, which is its cells, where it is one of them.

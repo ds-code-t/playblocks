@@ -222,6 +222,30 @@ export class IsolatedWorld {
     return r.result.value;
   }
 
+  /**
+   * What a function answers of an element of the page's own process, by DevTools' number for it, called on
+   * it in the world of the document it stands in; undefined where it is gone.
+   */
+  async askElement(backendNodeId: number, fn: string): Promise<unknown> {
+    for (const w of this.worlds().filter((x) => x.cdp === this.#top?.cdp)) {
+      try {
+        const { object } = await w.cdp.send('DOM.resolveNode', {
+          backendNodeId,
+          executionContextId: w.contextId,
+        });
+        const r = await w.cdp.send('Runtime.callFunctionOn', {
+          objectId: object.objectId,
+          functionDeclaration: fn,
+          returnByValue: true,
+        });
+        return (r as { result: { value?: unknown } }).result.value;
+      } catch {
+        // It stands in another document, or it is gone.
+      }
+    }
+    return undefined;
+  }
+
   /** The value of an expression in one world (undefined when the world is gone or it throws). */
   async evaluate(at: WorldAt, expression: string): Promise<unknown> {
     return at.cdp

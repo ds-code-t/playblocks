@@ -212,7 +212,7 @@ links a thing to what is claimed about it, and carries the tense
 
 | Key | Forms | Aliases | Fills | Tags | Note |
 |---|---|---|---|---|---|
-| `is` | now: `is`, past: `was` | `are` (now; many), `were` (past; many) |  |  | fixed: the linking word of every claim Links a thing to what is claimed about it, and carries the tense; `are`, `was` and `were` are its other forms. |
+| `is` | now: `is`, past: `was` | `are` (now; many), `were` (past; many) |  |  | fixed: the linking word of every claim Links a thing to what is claimed about it, and carries the tense; `are`, `was` and `were` are its other forms. `was` asks the claim of the page as it stood at each moment of the time written, or since the step before began; with `not`, it was so at no moment. |
 
 ### do (structure)
 

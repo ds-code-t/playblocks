@@ -1804,7 +1804,7 @@ export const WORDS: WordDef[] = [
   // ----- structure
   word('be', 'is', {
     about:
-      'Links a thing to what is claimed about it, and carries the tense; `are`, `was` and `were` are its other forms.',
+      'Links a thing to what is claimed about it, and carries the tense; `are`, `was` and `were` are its other forms. `was` asks the claim of the page as it stood at each moment of the time written, or since the step before began; with `not`, it was so at no moment.',
     example: 'ensure the "Save" Button is enabled',
     forms: { past: 'was' },
     aliases: [

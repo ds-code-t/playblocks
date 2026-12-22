@@ -26,8 +26,6 @@ export interface DoKit {
   holds(a: StepAction): Promise<boolean>;
   /** The templates a text leaves unfilled. */
   unfilled(v: string): string[];
-  /** A past check (`was visible`), where the surface keeps a timeline. */
-  past?(a: StepAction): Promise<void>;
   /** A value as written, resolved where the phrase uses it; `how` says what it leaves as (typed, selected). */
   text(v: string | undefined, how?: string): string;
   /** A value as written, resolved to what it holds (text, a number, a map, a list). */

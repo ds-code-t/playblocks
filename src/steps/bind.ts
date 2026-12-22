@@ -62,6 +62,7 @@ import {
   whyNot,
 } from '../lexicon/index.ts';
 import { editDistance, PbError } from '../registry/index.ts';
+import { byBoxes } from '../snapshot/index.ts';
 import {
   type Plan,
   type PlanParts,
@@ -1487,29 +1488,50 @@ function valueText(o: Operand): string {
   return o.text;
 }
 
+/** The first place word in what a line says that hangs on where things stood in the window. */
+export function placeWordIn(x: unknown): string | undefined {
+  if (!x || typeof x !== 'object') return undefined;
+  for (const [k, v] of Object.entries(x)) {
+    if ((k === 'word' || k === 'rel') && typeof v === 'string' && byBoxes(v)) return v;
+    const inside = placeWordIn(v);
+    if (inside) return inside;
+  }
+  return undefined;
+}
+
 /** A claim in the past: the runner looks back over what the page did (two tenses). */
 function pastOf2(base: StepAction, subject: Operand, b: Bound, at: N, c: BindCtx): StepAction {
-  const d = runnerTarget(subject);
-  if (!d) throw cannot(at, c.line, 'a past check looks back at one described thing');
+  // An element kept under a name, as an action takes it.
+  const d =
+    subject.kind === 'value' && subject.quote === 'template' && !subject.vtype
+      ? element(subject).target
+      : runnerTarget(subject);
+  if (!d && subject.kind !== 'thing' && subject.kind !== 'of' && subject.kind !== 'list')
+    throw cannot(at, c.line, 'a past check looks back at a described thing');
+  const place = placeWordIn([subject, b.claim]);
+  if (place)
+    throw cannot(
+      at,
+      c.line,
+      `nothing keeps where things stood, so a past check cannot tell \`${place}\` (\`in\`, \`before\` and \`after\` are told)`,
+    );
   const cl = b.claim;
   const out: StepAction = {
     ...base,
-    target: d,
+    ...(d ? { target: d } : {}),
     tense: 'past',
     ...(b.within !== undefined ? { within: b.within } : {}),
   };
   if (cl.not) out.not = true;
-  if (cl.kind === 'state') return { ...out, expect: cl.state };
-  if (cl.kind === 'exists') return { ...out, expect: 'exists' };
-  if (cl.kind === 'couple' && cl.object.kind === 'value') {
+  if (d && cl.kind === 'state') return { ...out, expect: cl.state };
+  if (d && cl.kind === 'exists') return { ...out, expect: 'exists' };
+  if (d && cl.kind === 'couple' && cl.object.kind === 'value') {
     if (cl.is || cl.word === 'equals') return { ...out, expect: 'shows', value: valueText(cl.object) };
     if (cl.word === 'contains') return { ...out, expect: 'contains', value: valueText(cl.object) };
   }
-  // Any other claim: the evaluator checks it, and the runner looks back as far as it can.
-  void at;
-  void c;
+  // Any other thing or claim is the evaluator's to check: the runner asks it whether it held, `not` aside.
   const { target: _t, ...rest } = out;
-  return { ...rest, lex: { check: { subject, claim: cl } as Check } };
+  return { ...rest, lex: { check: { subject, claim: { ...cl, not: false } } as Check } };
 }
 
 // ---------- verbs: one binder per verb key, replaceable ----------

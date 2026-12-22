@@ -82,8 +82,9 @@ const NO_COPIES: Record<string, string[]> = {
   'dashboard/fakerecords.ts': ['new Date(t)', 'new Date(startMs)'],
   'dashboard/query.ts': ['new Date(ms)'],
   'steps/health.ts': ['new Date(t0)'],
-  'steps/run.ts': ["if (typeof v === 'number') return new Date(v)", 'new Date(since)'],
+  'steps/run.ts': ["if (typeof v === 'number') return new Date(v)"],
   'steps/runrecover.ts': ['new Date(last)'],
+  'steps/tense.ts': ['new Date(t)'],
   'template/times.ts': ['return onCalendar(new Date(v))'],
   // A number as code writes it: on a command line, in an environment variable, in an expression.
   'cli/args.ts': ['.test(nextArg)'],

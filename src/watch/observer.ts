@@ -12,6 +12,7 @@
 // so the feed's stamp and the selector engine can ask whether the page is as it was.
 
 import type { SecretFieldDef } from '../driver/index.ts';
+import type { StoodKeeper, StoodRules } from './stood.ts';
 
 /** The parts of the observer a page may carry; a part costs nothing until something keeps it. */
 export interface FeedParts {
@@ -83,6 +84,8 @@ export interface ObserverConfig {
   answer: string;
   /** The definitions of which fields hold a secret, as they are in force when it starts. */
   secretFields: SecretFieldDef[];
+  /** What the markup of how the page stood is written by. */
+  stood: StoodRules;
   parts: FeedParts;
 }
 
@@ -98,6 +101,8 @@ export interface ObserverApi {
    * is told once at least, so each is looked through for a known secret whatever moment is asked from.
    */
   log(since: number): string;
+  /** How the document stood since a moment, as JSON (`StoodPage`). */
+  stood(since: number): string;
   /** What the turns of an element that holds a frame are told by, as JSON (`HolderName`). */
   holder(el: Element): string;
   /** These elements (by number) hold a secret: what the log kept of them is redacted, and what it keeps from now on. */
@@ -131,6 +136,14 @@ export function feedObserver(
   isSecretField: (el: Element, fields: SecretFieldDef[]) => boolean,
   begins: (text: string, typed: string, from: number, own?: number) => boolean,
   repeated: (text: string, secret: string, seen: Map<string, number>) => boolean,
+  stoodKeeper: (
+    doc: string,
+    rules: StoodRules,
+    numberOf: (el: Element) => number,
+    isSecret: (el: Element) => boolean,
+    styledLetters: (text: string, transform: string) => string,
+    roots: () => ShadowRoot[],
+  ) => StoodKeeper,
 ): void {
   const g = globalThis as unknown as Record<string, unknown>;
   const had = g[cfg.name] as ObserverApi | undefined;
@@ -166,6 +179,8 @@ export function feedObserver(
   let followed: { typing: number; secret: string; seen: Map<string, number> }[] = [];
   let holding = false;
   let typingNow = 0;
+  /** How the page stood, from the log's start: what a check of the past is asked of. */
+  let stood: StoodKeeper | undefined;
   /** Each secret typed into this document: by which typing, and its letters and digits. */
   const typedHere: { typing: number; letters: string }[] = [];
   const lettersOf = (text: string) => text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
@@ -289,7 +304,7 @@ export function feedObserver(
       listen();
       ready = document.readyState !== 'loading';
     }
-    if (parts.log && ready) logChanges(list);
+    if (parts.log && ready) logged(list);
     if (parts.input && ready) summarise(list);
   };
   const every = { subtree: true, childList: true, characterData: true, attributes: true };
@@ -300,6 +315,7 @@ export function feedObserver(
   // counters, which the stamp reads too.
   const rooted = new WeakSet<ShadowRoot>();
   const openRoots: WeakRef<ShadowRoot>[] = [];
+  const rootsHere = () => openRoots.flatMap((r) => r.deref() ?? []);
   let found = false;
   // What no mutation tells, though it changes what a read of the page holds: a list, a table or a
   // panel that scrolled (the window's own scroll is read with the stamp), and what no attribute says
@@ -322,11 +338,7 @@ export function feedObserver(
   const held = new WeakMap<Element, string>();
   const lookAtFields = () => {
     let now = '';
-    const roots: ParentNode[] = [document];
-    for (const r of openRoots) {
-      const root = r.deref();
-      if (root) roots.push(root);
-    }
+    const roots: ParentNode[] = [document, ...rootsHere()];
     for (const r of roots)
       for (const e of Array.from(r.querySelectorAll('input, textarea, select'))) {
         const { value, checked } = e as HTMLInputElement;
@@ -334,6 +346,7 @@ export function feedObserver(
         if (held.get(e) === holds) continue;
         held.set(e, holds);
         any++;
+        stood?.again(e);
         // A page may write the secret into another field, one it puts in the place of the first among them.
         const says = typedHere.length && !given.has(e) ? lettersOf(value) : '';
         const of = says && typedHere.find((t) => t.letters && says.includes(t.letters));
@@ -358,6 +371,7 @@ export function feedObserver(
     any++;
     if (followed.length) watchFor(written(list));
     rootsIn(list);
+    if (parts.log && ready) logged(list);
   });
   const rootOf = (el: Element) => {
     const r = el.shadowRoot;
@@ -368,6 +382,7 @@ export function feedObserver(
       inRoots.observe(r, every);
       r.addEventListener('scroll', scrolled, { capture: true, passive: true });
       found = true;
+      stood?.again(el);
     }
     for (const e of Array.from(r.querySelectorAll('*'))) rootOf(e);
   };
@@ -391,6 +406,7 @@ export function feedObserver(
     if (inside.length) {
       any++;
       rootsIn(inside);
+      if (parts.log && ready) logged(inside);
     }
     const list = mo.takeRecords();
     rootsIn(list);
@@ -583,9 +599,14 @@ export function feedObserver(
   // more after a while.
   let leaving = false;
   let sent = 0;
+  let stoodSent = 0;
   const sendLog = () => {
     // What the page made of a secret typed into a field is told first: the log is masked by it.
     lookAtFields();
+    const t = Date.now();
+    const page = stood?.told(stoodSent, stoodSent > 0);
+    if (page?.states.length) send({ kind: 'stood', t, page });
+    stoodSent = t;
     const entries = keptFrom(sent);
     if (!entries.length) return;
     send({ kind: 'left', doc, from: sent, t: Date.now(), entries });
@@ -630,6 +651,11 @@ export function feedObserver(
   const taken = new WeakMap<Node, number>();
   const goneAt = (el: Element | undefined) =>
     !el || el.isConnected ? undefined : taken.get(el.getRootNode());
+  /** Changes of the document or of a shadow root in it: how the page stood, and what appeared, changed or went. */
+  const logged = (list: MutationRecord[]) => {
+    stood?.changed(list);
+    logChanges(list);
+  };
   const logChanges = (list: MutationRecord[]) => {
     for (const m of list) {
       for (const n of m.removedNodes) taken.set(n, Date.now());
@@ -641,6 +667,15 @@ export function feedObserver(
     if (pending.size) later();
   };
   const sweepAll = () => {
+    stood ??= stoodKeeper(
+      doc,
+      cfg.stood,
+      numberOf,
+      (el) => secretEls.has(el) || isSecret(el),
+      styledLetters,
+      rootsHere,
+    );
+    stood.goes();
     if (!document.body) return;
     noteFrames();
     sweep(document.body);
@@ -655,17 +690,44 @@ export function feedObserver(
     // What no mutation tells: something faded in, or a frame's own window came on show or went.
     const redrawn = (e: Event) => {
       const el = e.target === window ? document.body : e.target;
-      if (el instanceof Element) pending.add(el);
+      if (el instanceof Element) {
+        pending.add(el);
+        stood?.shown(el);
+      }
       later();
     };
     for (const type of ['transitionend', 'animationend']) hear(document, type, redrawn, { passive: true });
     hear(window, 'resize', redrawn, { passive: true });
+    for (const type of ['focusin', 'focusout', 'change'])
+      hear(document, type, (e: Event) => {
+        const el = e.composedPath()[0];
+        // What it says is known once the event has gone its way, and so is what else it changed: one of
+        // several that is chosen lets go of the one before.
+        if (el instanceof Element)
+          queueMicrotask(() => {
+            stood?.again(el);
+            lookAtFields();
+          });
+      });
+    // A popover opens with nothing written on it: it shows once the event has gone its way.
+    hear(document, 'beforetoggle', (e: Event) => {
+      const el = e.target;
+      if (el instanceof Element) setTimeout(() => stood?.shown(el), 0);
+    });
+    // What a rule shows by where the mouse is or by the address, and what a sheet that came styles.
+    const anywhere = () => document.documentElement && stood?.shown(document.documentElement);
+    hear(document, 'mouseover', anywhere, { passive: true });
+    hear(window, 'hashchange', anywhere, { passive: true });
+    hear(document, 'load', (e: Event) => {
+      if (e.target instanceof HTMLLinkElement) anywhere();
+    });
     for (const type of ['beforeunload', 'pagehide']) hear(window, type, leave);
     hear(document, 'input', (e: Event) => {
       if (e.target instanceof Element) {
         pending.add(e.target);
         // What a secret is typed into is a secret field from then on, whatever it keeps of it.
         if (holding && 'value' in e.target) secretEls.add(e.target);
+        stood?.again(e.target);
       }
       later();
     });
@@ -912,6 +974,11 @@ export function feedObserver(
       told = Math.max(told, log[log.length - 1]?.t ?? 0);
       return JSON.stringify({ doc, entries: keptFrom(from) });
     },
+    stood(since) {
+      upToDate();
+      lookAtFields();
+      return JSON.stringify(stood?.told(since));
+    },
     holder(el) {
       return JSON.stringify({ doc, el: numberOf(el) });
     },
@@ -941,6 +1008,7 @@ export function feedObserver(
         own.push(lettersIn(markup, secret));
       }
       holding = true;
+      stood?.holds();
       typingNow = typing;
       return JSON.stringify(own);
     },
@@ -951,6 +1019,7 @@ export function feedObserver(
       // What came and went between two letters is not looked at: it is gone.
       pending = new Set([...pending].filter((el) => el.isConnected || shown.has(el)));
       flush();
+      stood?.goes();
     },
     answered() {
       upToDate();
