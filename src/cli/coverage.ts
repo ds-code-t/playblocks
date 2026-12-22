@@ -115,8 +115,9 @@ export async function coverageMap(root: string): Promise<CoverageRow[]> {
   );
   type Tree = { id?: string; term?: string; text?: string; info?: { key?: unknown }; children?: Tree[] };
   const visit = (n: Tree, rel: string): void => {
-    // A production's id is its template's, or the template's with a suffix after ~ or :.
-    const t = n.id && templates.get(n.id.split(/[~:]/)[0]!);
+    // A production's id is its template's, or the template's with a suffix: its shape after a slash
+    // (`is/now`), its form after ~ or :.
+    const t = n.id && templates.get(n.id.split(/[~:/]/)[0]!);
     if (t) add(t.where, rel);
     // A word: the key the lexer found, or a word written as itself ('the', 'some').
     const key = n.info?.key ?? (n.term?.startsWith("'") ? n.text : undefined);

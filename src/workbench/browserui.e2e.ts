@@ -50,7 +50,7 @@ test('step sentences run through the driver (the way desktop steps run)', async 
     'step',
     'enter "Ava" into the "Name" Textbox, then click the "Save" Button, then ensure the "Saved Ava" Text is visible, then save the "Saved Ava" Text as "msg"',
   );
-  assert.deepEqual(r.done, ['enter', 'click', 'assert', 'save']);
+  assert.deepEqual(r.done, ['enter', 'click', 'ensure', 'save']);
   assert.deepEqual(r.saved, { msg: 'Saved Ava' });
   assert.equal(await (wb.sessions.get().page as Page).inputValue('#name'), 'Ava');
   await agent('step', 'ensure the title is "Form"');
