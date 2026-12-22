@@ -160,6 +160,8 @@ export interface SNode {
   box?: Box;
   /** Where a press on it goes, when it takes no pointer itself: what the page draws for it (`faces.ts`). */
   press?: string;
+  /** Where on that, from the corner of its box: only where the control is drawn on a part of it (a label). */
+  pressAt?: { x: number; y: number };
   /**
    * A drop-down the page draws round its text box (`drawnlist.ts`): what it shows as chosen (`value` says it
    * too), and what it says while nothing is.

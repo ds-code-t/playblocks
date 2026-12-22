@@ -56,6 +56,7 @@ import {
   type SNode,
   tickedPartly,
   shortened,
+  pressOn,
 } from '../snapshot/index.ts';
 import {
   dialogLine,
@@ -787,8 +788,10 @@ export async function giveGesture(
   const press = async (is?: boolean) => {
     const gesture = gestureOf(name, fields, is);
     if (!gesture) return;
-    const at = () => ('pointer' in gesture && to.node.press) || to.node.ref;
-    const act = () => give(m, s, at(), aimed(gesture, to.snap.byRef.get(at())?.spot), to.node, o.signal);
+    const act = () => {
+      const at = 'pointer' in gesture ? pressOn(to.snap, to.node) : to.node;
+      return give(m, s, at.ref, aimed(gesture, at.spot), to.node, o.signal);
+    };
     try {
       await act();
     } catch (e) {

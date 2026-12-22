@@ -24,6 +24,7 @@ import {
   replay,
   type Snapshot,
   type SNode,
+  pressOn,
 } from '../snapshot/index.ts';
 import { onlyScrolled, pageFrame } from './capture.ts';
 import { pinEngine } from './pagequery.ts';
@@ -140,9 +141,9 @@ export function whenFound(l: Locator, type?: string): ElementHeld | undefined {
 export async function hold(page: Page, snap: Snapshot, driver: BrowserDriver, n: SNode): Promise<Locator> {
   const l = await own('hold', () => holdNode(page, snap, driver, n));
   found.set(l, { frame: () => snap, ref: n.ref });
-  const drawing = n.press ? snap.node(n.press) : n;
-  if (n.press) pressed.set(l, await own('hold', () => holdNode(page, snap, driver, drawing)));
-  if (drawing.spot) spots.add(l);
+  const { ref, spot } = pressOn(snap, n);
+  if (n.press) pressed.set(l, await own('hold', () => holdNode(page, snap, driver, snap.node(ref))));
+  if (spot) spots.add(l);
   return l;
 }
 
@@ -152,13 +153,13 @@ const pressed = new WeakMap<Locator, Locator>();
 /** Where the mouse goes for a held element: the element, or what the page draws for it. */
 export const pressedAt = (l: Locator): Locator => pressed.get(l) ?? l;
 
-/** The held elements whose middle something lay over when they were found. */
+/** The held elements the mouse went to a spot of when they were found, not to their middle. */
 const spots = new WeakSet<Locator>();
 
-/** The spot of a held element the mouse goes to, where something lies over its middle now. */
+/** The spot of a held element the mouse goes to now, where that is not its middle. */
 export async function spotNow(l: Locator): Promise<SNode['spot']> {
   const at = spots.has(l) ? await nodeNow(l) : undefined;
-  return at && (at.node.press ? at.snap.node(at.node.press) : at.node).spot;
+  return at && pressOn(at.snap, at.node).spot;
 }
 
 /**

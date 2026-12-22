@@ -6,7 +6,7 @@ import { type BrowserDriver, goInHistory } from '../driver-browser/index.ts';
 import type { NamedElement } from '../data/index.ts';
 import { recordEvent } from '../records/index.ts';
 import { PbError } from '../registry/index.ts';
-import type { Snapshot, SNode } from '../snapshot/index.ts';
+import { pressOn, type Snapshot, type SNode } from '../snapshot/index.ts';
 import type { StepAction, Target } from './grammar.ts';
 import { giveText, wentTo } from './given.ts';
 import { appOf, inputGiven } from './held.ts';
@@ -56,28 +56,34 @@ interface Finding {
   isA(n: SNode, types: readonly string[]): Promise<string | undefined>;
 }
 
+/** What takes an input, and where on it the mouse goes when that is not its middle. */
+type Aim = Pick<SNode, 'ref' | 'spot'>;
+
 /** The driver's surface; `timeout` is how long an element is waited for to take its input (ms). */
 export function driverSurface(h: DriverSide, finding: Finding, timeout: number): Surface<SNode> {
   const page = h.page;
+  /** An element as the last frame has it, and where a press on it goes there. */
+  const nowOf = (n: SNode): SNode => h.last?.byRef.get(n.ref) ?? n;
+  const pressed = (n: SNode): Aim => (h.last ? pressOn(h.last, nowOf(n)) : n);
   /**
    * Input to elements found: one that is gone when it is asked for was drawn again since, so it is found
    * anew and given it. Nothing was given to one that is gone.
    */
   const giving = async (
     at: (SNode | undefined)[],
-    /** The ref the input goes to. */
-    spot: (n: SNode, i: number) => string,
-    give: (refs: string[]) => Promise<void>,
+    /** Where the input goes: the element, or what is drawn for it. */
+    where: (n: SNode, i: number) => Aim,
+    give: (at: (Aim | undefined)[]) => Promise<void>,
   ): Promise<void> => {
     let nodes = at;
     for (const end = Date.now() + timeout; ; ) {
       try {
         // A page's element is followed while its input waits for it to be ready.
         if (nodes.length === 1 && nodes[0] && page && 'actThrough' in h.driver)
-          await followed(h.driver as BrowserDriver, spot(nodes[0], 0), timeout);
+          await followed(h.driver as BrowserDriver, where(nodes[0], 0).ref, timeout);
         return await h.input(() => {
           inputGiven(h);
-          return give(nodes.map((n, i) => (n ? spot(n, i) : 'page')));
+          return give(nodes.map((n, i) => n && where(n, i)));
         });
       } catch (e) {
         if ((e as PbError).code !== 'E_STALE_REF' || !nodes.some(Boolean) || Date.now() >= end) throw e;
@@ -123,11 +129,9 @@ export function driverSurface(h: DriverSide, finding: Finding, timeout: number):
       const n = at && (await finding.ready(at, g));
       noteInput(h.kind, g, n?.box);
       // A press on a control the page draws itself goes to its drawing.
-      const spot = (x: SNode) => ('pointer' in g && x.press) || x.ref;
+      const to = (x: SNode): Aim => ('pointer' in g ? pressed(x) : nowOf(x));
       const give = (more?: { untold: boolean }) =>
-        giving([n], spot, ([ref]) =>
-          h.driver.act(ref, { ...aimed(g, h.last?.byRef.get(ref)?.spot), ...more }),
-        );
+        giving([n], to, ([at]) => h.driver.act(at?.ref ?? 'page', { ...aimed(g, at?.spot), ...more }));
       const where = page ? { page } : { app: { key: appOf(h), read: () => h.snap() } };
       wentTo(page ?? appOf(h), n);
       if ('text' in g) await giveText(g.text, { ...where, to: n }, (untold) => give({ untold }));
@@ -137,9 +141,11 @@ export function driverSurface(h: DriverSide, finding: Finding, timeout: number):
       const drag = h.driver.drag?.bind(h.driver);
       if (!drag) throw new PbError('E_UNSUPPORTED', `this ${h.kind} driver cannot drag`);
       const onto = 'by' in to ? undefined : to;
-      const spot = (x: SNode, i: number) => (i ? x.ref : (x.press ?? x.ref));
-      await giving(onto ? [from, onto] : [from], spot, ([ref, over]) =>
-        drag(ref, 'by' in to ? { dx: to.by.x, dy: to.by.y, path } : { ref: over, path }),
+      await giving(
+        onto ? [from, onto] : [from],
+        (x, i) => (i ? x : pressed(x)),
+        ([at, over]) =>
+          drag(at!.ref, 'by' in to ? { dx: to.by.x, dy: to.by.y, path } : { ref: over!.ref, path }),
       );
     },
     // As it is now: an element held says what it was when it was found.

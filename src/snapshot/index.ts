@@ -103,6 +103,7 @@ export { INTERACTIVE, SPACED, tickedPartly, UNNAMED_BUTTON } from './roles.ts';
 export { labelTied, opensOf } from './belongs.ts';
 export { type NumberPart, partKinds } from './drawndate.ts';
 export { goesOn } from './drawnlist.ts';
+export { pressOn } from './faces.ts';
 export { byIdFrom } from './ids.ts';
 export { byBoxes, nearestFirst, placedBy } from './places.ts';
 export { markedBy, type Platforms, platformsOf } from './platforms.ts';

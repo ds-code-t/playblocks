@@ -1,7 +1,8 @@
 // A checkbox, a switch, a radio button or a slider the page draws itself: the browser's own box or
-// thumb is hidden by a style (see-through, clipped away, of no size) and something else is drawn for
-// it, beside it, around it or as its label. What a person sees and presses is that drawing, so the
-// control is as visible as its drawing is. One for which nothing is drawn stays hidden.
+// thumb is hidden by a style (see-through, clipped away, of no size), or left where it is under what is
+// drawn for it, beside it, around it or as its label. What a person sees and presses is that drawing, so
+// the control is as visible as its drawing is. One for which nothing is drawn stays hidden, and one that
+// something else lies over stays covered.
 import { ATTR, type SNode } from './model.ts';
 import type { Known } from './roles.ts';
 
@@ -18,10 +19,23 @@ interface Face {
   drawn: SNode;
   /** The control takes the pointer itself, see-through over its drawing; else a press goes to the drawing. */
   own: boolean;
+  /** Where on the drawing a press goes, from the corner of its box: only where it is drawn on a part of it. */
+  at?: { x: number; y: number };
+  /** What says whether a person sees it, where that is not the drawing. */
+  seen?: SNode;
+  /** What a click there lands on instead: something that lies over the drawing and hides nothing. */
+  taker?: string;
+}
+
+/** Where a press on an element goes: the element, or what the page draws for it, and where on that. */
+export function pressOn(snap: Pick<Tree, 'byRef'>, n: SNode): { ref: string; spot?: SNode['spot'] } {
+  if (!n.press) return { ref: n.ref, spot: n.spot };
+  return { ref: n.press, spot: n.pressAt ?? snap.byRef.get(n.press)?.spot };
 }
 
 interface Tree {
   byEl: Map<Element, SNode>;
+  byRef: Map<string, SNode>;
   ancestors(n: SNode): SNode[];
 }
 
@@ -31,12 +45,17 @@ const shown = (n: SNode | undefined): n is SNode & { box: NonNullable<SNode['box
   !!n?.box && n.level !== 'hidden';
 const sized = (n: SNode): boolean => !!n.box && n.box.w >= LEAST && n.box.h >= LEAST;
 const small = (n: SNode): boolean => sized(n) && n.box!.w <= MOST.w && n.box!.h <= MOST.h;
+const wordless = (e: Element): boolean => !(e.textContent ?? '').trim();
+const labelsOf = (n: SNode, known: Known): Element[] => {
+  const round = n.el.closest('label');
+  return [...(round ? [round] : []), ...known.labelsOf(n.el)];
+};
 
-/** What is drawn for a hidden input, where something is; undefined for any other element. */
+/** What is drawn for an input in its place, where something is; undefined for any other element. */
 export function faceOf(tree: Tree, n: SNode, known: Known): Face | undefined {
   const kind = kindOf(n.el);
-  if (n.level !== 'hidden' || !DRAWN_ANEW.test(kind) || n.el.closest('[aria-hidden="true"]'))
-    return undefined;
+  if (!DRAWN_ANEW.test(kind) || n.el.closest('[aria-hidden="true"]')) return undefined;
+  if (n.level !== 'hidden') return faceOver(tree, n, known);
   if (kind === 'range') {
     // The thumb it stands in: its keys move it, and a press or a drag goes to the thumb.
     const thumb = tree.ancestors(n).slice(0, UP).find(shown);
@@ -45,8 +64,8 @@ export function faceOf(tree: Tree, n: SNode, known: Known): Face | undefined {
   const part = partBeside(tree, n);
   const own = n.why === 'transparent' && sized(n) && n.el.getAttribute(ATTR.hit) !== '0';
   if (part && own) return { drawn: part, own };
-  const label = [n.el.closest('label'), ...known.labelsOf(n.el)]
-    .map((e) => (e ? tree.byEl.get(e) : undefined))
+  const label = labelsOf(n, known)
+    .map((e) => tree.byEl.get(e))
     .find(shown);
   if (label) {
     if (part && label.el.contains(part.el)) return { drawn: part, own: false };
@@ -56,9 +75,44 @@ export function faceOf(tree: Tree, n: SNode, known: Known): Face | undefined {
       : { drawn: label, own: false };
   }
   // With no label, a drawing that takes the click itself.
-  const clicked =
-    part && [part, ...tree.ancestors(part).slice(0, UP)].some((a) => a.el.hasAttribute(ATTR.click));
-  return clicked ? { drawn: part, own: false } : undefined;
+  return part && clicked(tree, part) ? { drawn: part, own: false } : undefined;
+}
+
+const clicked = (tree: Tree, n: SNode): boolean =>
+  [n, ...tree.ancestors(n).slice(0, UP)].some((a) => a.el.hasAttribute(ATTR.click));
+
+/**
+ * What is drawn over an input that is in sight itself. It is the input's own where a press on it is a press
+ * on the input: it stands in the input's label, takes the click itself or lets it through. Anything else
+ * that lies over the input (a spinner, a sheet) covers it.
+ */
+function faceOver(tree: Tree, n: SNode, known: Known): Face | undefined {
+  const over = tree.byRef.get(n.cover ?? n.taker ?? '');
+  if (!over || !n.box) return undefined;
+  const label = labelsOf(n, known).find((e) => e.contains(over.el));
+  // The whole of the drawing: what covers it may be a line of a picture in it.
+  let drawn: SNode | undefined;
+  for (let e: Element | null = over.el, up = 0; e && e !== label && up < UP; e = e.parentElement, up++) {
+    const s = tree.byEl.get(e);
+    if ((e !== over.el && e.contains(n.el)) || kindOf(e) || !wordless(e)) break;
+    if (shown(s) && small(s)) drawn = s;
+  }
+  if (drawn && n.el.getAttribute(ATTR.hit) !== '0') return { drawn, own: true };
+  const on = label && tree.byEl.get(label);
+  if (drawn && (on || clicked(tree, drawn))) {
+    // What takes the pointer over it and is no part of it: a sheet that dims the words beside it dims it too.
+    const top = tree.byRef.get(n.el.getAttribute(ATTR.taker) ?? '');
+    const part = !top || drawn.el.contains(top.el) || (top !== on && label?.contains(top.el));
+    if (part) return { drawn, own: false };
+    return on && on.level !== 'visible'
+      ? { drawn, own: false, seen: on }
+      : { drawn, own: false, taker: top.ref };
+  }
+  // Drawn by the style of the label, or of what stands in it with its words or with no size: the label is
+  // pressed there. A link in it goes its own way.
+  if (!shown(on) || over.el.closest('a[href], button')) return undefined;
+  const { x, y, w, h } = n.box;
+  return { drawn: on, own: false, at: { x: x + w / 2 - on.box.x, y: y + h / 2 - on.box.y } };
 }
 
 /** The small thing with no words drawn beside an input, or beside what holds the input alone. */
@@ -68,10 +122,10 @@ function partBeside(tree: Tree, n: SNode): SNode | undefined {
     for (const next of ['nextElementSibling', 'previousElementSibling'] as const)
       for (let e = at[next]; e && !kindOf(e) && !e.querySelector('input'); e = e[next]) {
         const s = tree.byEl.get(e);
-        if (shown(s) && small(s) && !(e.textContent ?? '').trim()) return s;
+        if (shown(s) && small(s) && wordless(e)) return s;
       }
     at = at.parentElement;
-    if (at.localName === 'label' || (at.textContent ?? '').trim()) return undefined;
+    if (at.localName === 'label' || !wordless(at)) return undefined;
   }
   return undefined;
 }

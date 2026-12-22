@@ -1118,12 +1118,15 @@ export class Snapshot {
       }
       const face = faceOf(this, n, known);
       if (!face) continue;
-      const { drawn } = face;
-      n.level = drawn.level;
-      n.reveal = drawn.reveal && [...drawn.reveal];
+      const { drawn, at, seen = drawn } = face;
+      n.level = seen.level;
+      n.reveal = seen.reveal && [...seen.reveal];
       n.why = undefined;
-      n.box = drawn.box;
-      n.cover = drawn.cover;
+      n.cover = seen.cover;
+      n.taker = face.taker;
+      // Drawn by the style of its label, it stands where it is itself.
+      if (at) n.pressAt = at;
+      else n.box = drawn.box;
       if (!face.own) n.press = drawn.ref;
     }
   }
