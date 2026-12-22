@@ -793,7 +793,7 @@ What an agent pays for a whole task (Dan, 2026-12-20 21:03 to 22:04), what is le
 - Found by step 5b:
   - Step 6a.2's: `the "Color" Dropdown options count is 2` fails, and a dropdown's options cannot be compared with another dropdown's (refused: they compare with texts or with a list a step kept); `is none of ("a" and "b")` and `is any of (…)` of an element do not read, where `is one of (…)` and `contains none of (…)` do.
 
-- Found by step 5d, in no step:
+- Found by step 5d, step 5g's:
   - A check that fails for something outside the Main Area says `it may not be on the page`; an action says where it looked and how to look on the whole page.
   - `click the "Delete" Button in the 1st Row as "r"` fails once the click has deleted the row (`the 1st Row was not found, so there is nothing to name`), though the click is done: the row the button stood in was there when the step found it.
 
