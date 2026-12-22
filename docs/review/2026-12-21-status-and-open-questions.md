@@ -4,11 +4,11 @@ Chat `lead-1221`, 2026-12-21. A review of everything planned and not done, check
 
 ## Where things stand
 
-As of 2026-12-21 17:05 Pacific.
+As of 2026-12-21 17:35 Pacific.
 
 - **Done:** roadmap phases 0 to 6 and 8; frame reads; the setting `timeline`. Wave 1, all of it: 1a (the grammar), 1b (flows, the demo, the Workbench), 1c (the light and heavy bell, the failure recording's small pictures, plain runs `onFailure`), 1d (what an agent pays), 1e (phase 7's design) and 1f (second passes: 29 lines clean and struck; phases 1, 2a, 3b and 6a not clean).
-- **Running:** 3b (phase 7a: the outline's slice and a line for a control nothing names are on main), 3e (a step's own cost), 3h (secrets, a named selector, `next`), 3m (wrong answers), 3n (passes), 4c (coverage), 6a.1 (one way to read a value). Done since 16:10: 3d, 3f, 3g, 3k (passes: secrets still in clear in several files, now step 3o).
-- **Next:** free now: 3o, urgent (secrets still in clear: a late page's typed beginnings, an unreached `$mask`, picture file names, the watch's sentence) and 3p (the board's claim lets two chats take one step). 3j and 3l wait on 3h; 4a and 5a on 3b; 5b on 3b and 3e.
+- **Running:** builds 3b, 3e, 3h, 3m, 3o, 4c, 6a.1; pass 3n; and six research chats until 18:00 (Dan, 17:13: the judgment calls of the grammar, the runner, the capture and the older rounds; a bugs audit; a full e2e run). Done since 17:05: 3p (the board refuses an item already claimed, by any chat).
+- **Next:** free now: 3q, urgent (a line the evaluator reads in a test with a desktop app in focus looks at the web page). 3j and 3l wait on 3h; 4a and 5a on 3b; 5b on 3b and 3e.
 - **Stale on the board:** `review-pass-1219` (since 2026-12-19; its claim is taken over by 2a) and `playblocks-bot` (since 2026-12-15), both holding nothing.
 - **Decided:** Dan took every recommendation below (2026-12-21 08:38), and no chat stops for his input (08:52): calls are listed for his review in `docs/open-items.md`. Worth his look first: 6b's calls 2 and 3, which go against `AGENTS.md` principle 15 and the principle that a flow is sealed (step 6b-3 waits on his answer).
 - **Waiting on Dan:** nothing that blocks a step now. Before step 6b-3: whether a flow may read what its test saved, and whether the ledger may outlive a run (`AGENTS.md` principle 15). When he wants it: a full e2e run (about 45 minutes; 81 of 182 e2e files are in no pass since phase 0). Deleting the branches named under "The board".
