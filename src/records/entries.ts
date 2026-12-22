@@ -268,16 +268,20 @@ export function buildEntries(b: BuildInput, tpl: Templates): { entries: Entry[];
       ...(s.id ? { key: s.id } : {}),
     });
   entries.push(...steps);
-  // The step that stopped the test: the last to start, when it failed, else the one the test's time ended
-  // in, the innermost that still ran at its end. What is kept once the body has ended is of it; where a
-  // hook's step ran after it, it is of no step.
+  // The step that had stopped the test by a time: the last to start, when it failed, else the one the
+  // test's time ended in, the innermost that still ran. What is kept once the body has ended is of it;
+  // where a hook's step ran after it, it is of no step.
   const failed = steps.filter((e) => e.ok === false);
-  const stopped =
-    steps.at(-1)?.ok === false ? steps.at(-1) : failed.findLast((e) => e.t + (e.ms ?? 0) >= b.ms);
+  const stoppedBy = (t: number): Entry | undefined => {
+    const last = steps.findLast((e) => e.t <= t);
+    if (last?.ok === false) return last;
+    // One the time ended in ran until the test did, however long after that its hooks ran.
+    return failed.findLast((e) => e.t <= t && e.t + (e.ms ?? 0) >= Math.min(t, b.ms));
+  };
   const rows: Entry[] = [];
   for (const ev of b.events) {
     const at = typeof ev.at === 'number' ? ev.at : t0;
-    const atFailure = !ev.st && AT_FAILURE.test(String(ev.name ?? '')) ? stopped : undefined;
+    const atFailure = !ev.st && AT_FAILURE.test(String(ev.name ?? '')) ? stoppedBy(at - t0) : undefined;
     const parent = stepAt(ev.st) ?? atFailure ?? test;
     const base = { t: Math.max(0, at - t0), p: parent.id, ...(parent.st ? { st: parent.st } : {}) };
     const type = String(ev.type);
@@ -570,9 +574,15 @@ export function buildEntries(b: BuildInput, tpl: Templates): { entries: Entry[];
   // A step that failed by one inside it says the same: the failure is the inner one's.
   const said = (e: Entry) => (e.d as { err?: string }).err;
   const own = failed.filter((e) => !failed.some((x) => x.p === e.id && said(x) === said(e)));
+  // What was left to run (in the background, for the test's end) is told in front of the step's own words.
+  const ends = (msg: string, e: Entry) => {
+    const words = said(e)?.replace(/^\w*Error: /, '');
+    return !!words && msg.endsWith(`: ${words}`);
+  };
   for (const err of b.errors) {
-    const i = own.findIndex((e) => said(e) === err.msg);
-    const at = (i < 0 ? stopped : own.splice(i, 1)[0]) ?? test;
+    const exact = own.findIndex((e) => said(e) === err.msg);
+    const i = exact < 0 ? own.findIndex((e) => ends(err.msg, e)) : exact;
+    const at = (i < 0 ? stoppedBy(b.ms) : own.splice(i, 1)[0]) ?? test;
     if (err === b.errors[0] && at.st) test.d = { ...(test.d as object), failed: at.st };
     const { folded } = foldStack(err.stack ?? err.msg);
     const phrase = [...entries].reverse().find((e) => e.k === 'phrase' && e.ok === false)?.msg ?? '';

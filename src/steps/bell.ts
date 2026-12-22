@@ -393,25 +393,30 @@ function movedIn(snap: Snapshot, box: PictureBox, before: Snapshot): boolean {
 
 /** Start the bell of a page the test watches (safe to call again); it listens only when a step marks it. */
 export function startBell(ti: TestInfo, watch: Watch, page: Page): void {
-  if (bellOf.has(page)) return;
-  const bell: PageBell = {
-    ti,
-    watch,
-    page,
-    until: 0,
-    pictures: new PictureBell(),
-    gen: 0,
-    rung: 0,
-    pending: [],
-    pictured: 0,
-  };
-  bellOf.set(page, bell);
+  let bell = bellOf.get(page);
+  if (!bell) {
+    bell = {
+      ti,
+      watch,
+      page,
+      until: 0,
+      pictures: new PictureBell(),
+      gen: 0,
+      rung: 0,
+      pending: [],
+      pictured: 0,
+    };
+    bellOf.set(page, bell);
+  }
   let mine = bellsOf.get(ti);
   if (!mine) bellsOf.set(ti, (mine = new Set()));
   mine.add(bell);
 }
 
-/** The test ends: its bells stop listening, and what they are capturing is finished first. */
+/**
+ * The test ends: its bells stop listening, until a step it left for its end marks them again, and what
+ * they are capturing is finished first.
+ */
 export async function stopBells(ti: TestInfo): Promise<void> {
   const mine = bellsOf.get(ti);
   bellsOf.delete(ti);

@@ -390,7 +390,7 @@ says how a flow or a test is run
 | `passing the current context` | word: `passing the current context` |  |  |  | The flow may read what the calling step can read. |
 | `in the background` | word: `in the background` |  |  |  | The flow runs alongside the steps after it. |
 | `with own settings` | word: `with own settings` |  |  |  | The flow runs with the settings its own blocks say, not the caller's. |
-| `when the test ends` | word: `when the test ends` |  |  |  | The flow runs when the test ends, whatever happened. |
+| `when the test ends` | word: `when the test ends` |  |  |  | The flow runs when the test ends, whatever happened, while its pages are still open. |
 
 ### endoption (grammar)
 

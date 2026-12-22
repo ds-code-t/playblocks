@@ -73,6 +73,21 @@ test('flows are sealed: defaults, an explicit map, and the caller only through p
   });
 });
 
+test("a flow as the body of a plain step takes Playwright's own object for that step for no values", async () => {
+  // As Playwright's is: a class, whose test and steps point back at one another.
+  class PlainStep {
+    around: unknown = this;
+    skip = () => undefined;
+    async attach() {}
+  }
+  const greet = flow('greet', async ({ who, parent, ...rest }) => [who, Object.keys(rest)], {
+    defaults: { who: 'Ada' },
+  });
+  assert.deepEqual(await greet(new PlainStep()), ['Ada', []]);
+  // A map with such names in it is a map.
+  assert.deepEqual(await greet({ who: 'Bob', attach: 'a.pdf', skip: true }), ['Bob', ['attach', 'skip']]);
+});
+
 test('inside a sealed flow, the test is the one it runs in: a save to the test reaches it', async () => {
   const note = flow('note', async () => {
     // The caller's values stay sealed; the test is reached on purpose.

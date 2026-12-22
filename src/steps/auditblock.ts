@@ -230,7 +230,8 @@ function summarize(lhr: LhResult) {
  */
 export async function finishAudits(ti: TestInfo): Promise<void> {
   const t = tests.get(ti);
-  tests.delete(ti);
+  // Nothing after this is audited: what the test left for its end may still run steps.
+  tests.set(ti, { parts: new Map(), ended: true });
   if (!t?.flow) return;
   t.ended = true;
   try {

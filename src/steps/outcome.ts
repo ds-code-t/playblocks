@@ -130,6 +130,21 @@ export function skipping(): boolean {
   return !!o.hard && o.walking && !groupZone.getStore();
 }
 
+/**
+ * Run what a test left for its end: its steps run whatever ended the test before them, a step that ends
+ * the test among them. One that ends it in here ends this alone.
+ */
+export async function afterEnd<T>(fn: () => Promise<T>): Promise<T> {
+  const o = outcome();
+  const { ended } = o;
+  o.ended = undefined;
+  try {
+    return await groupZone.run(true, fn);
+  } finally {
+    o.ended = ended;
+  }
+}
+
 /** Called by pb() when a step fails hard: inside walk() it is kept, and the next steps skip. */
 export function hardFail(err: Error): boolean {
   const o = outcome();

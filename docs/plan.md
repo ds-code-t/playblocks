@@ -42,7 +42,6 @@ Each step says what it waits on. A step whose wait is over runs beside any other
 - **5aa. A date the page writes back (S).** Waits on: nothing. Found by step 5l: a date typed into a field whose page writes its old value back a moment after each key may end as that old value while the step passes (`stillWrong` in `src/driver-browser/dateparts.ts`; `src/steps/fieldkinds.e2e.ts` fails so 2 times of 31 on a session).
 - **5ab. Passes: steps 5g with 5n, 5l and 5m.** Waits on: nothing. Their lines under "Second pass" in `docs/open-items.md`.
 - **5ac. Passes: steps 5o, 5p and 5t.** Waits on: nothing. Their lines under "Second pass".
-- **5ad. What 5o found (S).** Waits on: nothing. Under "Bugs", "Found by step 5o": what a test leaves for its end finds its page closed where the test took Playwright's own `page` (`afterTest(…)`, `run "Put back" when the test ends`: `runAfterTest` in `src/steps/fixture.ts`); `test.step('Pay', pay)`, a flow as the body of a plain step, is handed Playwright's step object as its values and overflows the stack.
 
 ### Then, one at a time
 

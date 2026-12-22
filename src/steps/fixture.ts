@@ -36,6 +36,7 @@ import { recordDeltas, type StepMode, usePage } from './run.ts';
 import { allBrowsers, closeTestSessions, registerBrowser, registerTestSession } from './session.ts';
 import { closeTestApps } from './apps.ts';
 import { settleBackground } from './background.ts';
+import { softFail } from './outcome.ts';
 import { runAfterTest } from './pacing.ts';
 import { finishWatch, watchPage } from './watching.ts';
 import { finishRecording } from './recording.ts';
@@ -120,23 +121,52 @@ function pruneOldRecords(info: TestInfo): void {
   }
 }
 
-const taken = new WeakSet<TestInfo>();
+/**
+ * What a failed test keeps of its pages: its audits are finished, the page its failure was on is kept as
+ * a frame and the composite, before anything else touches it, and the failure recording is saved.
+ */
+async function keepFailure(info: TestInfo, own?: Page): Promise<void> {
+  await finishAudits(info).catch(() => undefined);
+  const page = failedPage(info, own);
+  // Secrets typed into the pages' fields are masked in every file about the failure.
+  for (const p of new Set([own, page])) await maskFieldSecrets(p, info).catch(() => 0);
+  await keepFailureCopy(info, page).catch(() => undefined);
+  await finishRecording(info).catch(() => undefined);
+}
+
+const ended = new WeakSet<TestInfo>();
 
 /**
- * What a test's end takes from its pages, once, while they are open: its audits are finished; a failed
- * test keeps the page its failure was on as a frame and the composite, before anything else touches it;
- * then the failure recording is saved, or just stopped.
+ * A test ends, while its pages are open: whichever of the fixtures that hold them is given up first
+ * asks. What the test left runs on the pages as it left them: its background runs finish (and a lost
+ * failure is told), then its cleanups run; asked again, what a fixture given up since has left. The first
+ * failure, the test's own or one of these, is kept at once, before anything else touches its page.
  */
-async function takeFromPages(info: TestInfo, own?: Page): Promise<void> {
-  if (taken.has(info)) return;
-  taken.add(info);
-  await finishAudits(info).catch(() => undefined);
-  if (info.status !== info.expectedStatus) {
-    const page = failedPage(info, own);
-    // Secrets typed into the pages' fields are masked in every file about the failure.
-    for (const p of new Set([own, page])) await maskFieldSecrets(p, info).catch(() => 0);
-    await keepFailureCopy(info, page).catch(() => undefined);
+async function endOfTest(info: TestInfo, own?: Page): Promise<void> {
+  const first = !ended.has(info);
+  ended.add(info);
+  if (first) {
+    unwatchStep(getTestScope(info)!);
+    triggerTestEnd(info);
   }
+  let kept = !first;
+  const keep = async () => {
+    if (kept || info.status === info.expectedStatus) return;
+    kept = true;
+    await keepFailure(info, own);
+  };
+  await keep();
+  for (const e of await settleBackground(info)) softFail(e);
+  await keep();
+  await runAfterTest(info, keep);
+  if (!first) return;
+  if (own) {
+    // What the test added, removed or changed in cookies and storage.
+    await stateAtEnd(own.context()).catch(() => undefined);
+    // The last changes on the page since its last picture.
+    await recordDeltas(own).catch(() => undefined);
+  }
+  await finishAudits(info).catch(() => undefined);
   await finishRecording(info).catch(() => undefined);
   // Asked once more, so that what a page's script made of a typed secret at the very end is known to
   // be one before the test's rows are written and the runner's own files are masked.
@@ -216,18 +246,10 @@ export const test: TestType<
       try {
         await use(undefined);
       } finally {
-        unwatchStep(testScope);
-        triggerTestEnd(info);
+        // A test that asked for no page of its own still has the browsers its steps opened.
+        await endOfTest(info);
         // The pages its steps read and held are written now, into its run record.
         await writeHeldFrames(info).catch(() => {});
-      }
-      // Background runs finish (and report a lost failure) before the browsers close.
-      try {
-        await settleBackground(info);
-      } finally {
-        await runAfterTest(info).catch((e) => {
-          throw e;
-        });
         recordForSuite(info);
         // What the reporter needs to keep and scan this test: its timeline (the density the record
         // states, and what it keeps), the signals and the visual settings, as the test has them.
@@ -255,8 +277,6 @@ export const test: TestType<
         info.errors.forEach((e, i) => {
           info.errors[i] = maskDeep(e);
         });
-        // A test that asked for no page of its own still has the browsers its steps opened.
-        await takeFromPages(info);
         await finishWatch(info).catch(() => {});
         await keepProfile(info).catch(() => {});
         // The test's own masked values leave the mask map; the run's stay.
@@ -291,6 +311,11 @@ export const test: TestType<
     }
     await use(proxy && !contextOptions?.proxy ? { ...contextOptions, proxy } : contextOptions);
   },
+  // A test that takes a context and opens its pages itself: they close with the context.
+  context: async ({ context }, use, info) => {
+    await use(context);
+    await endOfTest(info);
+  },
   page: async ({ page, browser }, use, info) => {
     usePage(page, info);
     watchLoads(page);
@@ -304,10 +329,7 @@ export const test: TestType<
     // What the context already holds before the test (principle 15), by name and hash.
     await stateAtStart(page.context()).catch(() => undefined);
     await use(page);
-    // What the test added, removed or changed in cookies and storage.
-    await stateAtEnd(page.context()).catch(() => undefined);
-    // The last changes on the page since its last picture.
-    await recordDeltas(page).catch(() => undefined);
+    await endOfTest(info, page);
     try {
       const st = currentSettings();
       // The ReportPortal block's pictures choice as this test has it (a test or its blocks may
@@ -315,7 +337,6 @@ export const test: TestType<
       if (st.reportPortal !== 'off' && st.reportPortal.pictures)
         info.annotations.push({ type: RP_PICTURES_ANNOTATION, description: st.reportPortal.pictures });
     } catch {}
-    await takeFromPages(info, page);
   },
 });
 

@@ -106,6 +106,8 @@ interface Rec {
 }
 
 const recs = new WeakMap<TestInfo, Rec>();
+/** The tests whose recording is saved or stopped: what they left for their end is not recorded. */
+const over = new WeakSet<TestInfo>();
 
 /** One element (or the window) and what listens on it. */
 interface Listening {
@@ -234,7 +236,7 @@ const CATEGORIES = [
  * (`onBlockProfile`); a step's call may only raise it, for the rest of the test.
  */
 export async function recordPage(ti: TestInfo | undefined, page: Page | undefined): Promise<void> {
-  if (!ti || !page || typeof page.evaluate !== 'function' || page.isClosed?.()) return;
+  if (!ti || over.has(ti) || !page || typeof page.evaluate !== 'function' || page.isClosed?.()) return;
   const want = diagnosisOf(timelineOf(currentSettings()).diagnosis);
   let rec = recs.get(ti);
   if (!rec) {
@@ -557,11 +559,14 @@ function writeRing(dir: string, name: string, kept: Frame[], what: string): stri
 
 /**
  * When the test ends, while its pages are still open: if it failed, save the recording into the
- * test's diagnosis folder; either way stop recording. Never throws.
+ * test's diagnosis folder; either way stop recording. Asked again, only the bells of the steps since
+ * are stopped. Never throws.
  */
 export async function finishRecording(ti: TestInfo): Promise<void> {
   // The bells stop first: nothing reads the pages any more while the recording is saved.
   await stopBells(ti);
+  if (over.has(ti)) return;
+  over.add(ti);
   const rec = recs.get(ti);
   if (!rec) return;
   if (rec.level === 'off') {

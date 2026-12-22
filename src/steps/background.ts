@@ -159,12 +159,10 @@ export async function waitForState(name: string, state: StepState, timeout = 30_
   }
 }
 
-/** At the end of a test: wait for every background run, and throw the first unreported failure. */
-export async function settleBackground(ti: TestInfo): Promise<void> {
-  const m = pending.get(ti);
-  if (!m) return;
-  await Promise.allSettled([...m.values()].map((p) => p.promise));
-  const lost = [...m.values()].find((p) => p.error && !p.reported);
+/** At the end of a test: wait for every background run; gives back the failures nothing waited on. */
+export async function settleBackground(ti: TestInfo): Promise<Error[]> {
+  const runs = [...(pending.get(ti)?.values() ?? [])];
   pending.delete(ti);
-  if (lost) throw lost.error;
+  await Promise.allSettled(runs.map((p) => p.promise));
+  return runs.flatMap((p) => (p.error && !p.reported ? [p.error] : []));
 }

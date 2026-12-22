@@ -2234,7 +2234,7 @@ export const WORDS: WordDef[] = [
         'run "Checkout" with own settings',
       ],
       'when the test ends': [
-        'The flow runs when the test ends, whatever happened.',
+        'The flow runs when the test ends, whatever happened, while its pages are still open.',
         'run "Clean up" when the test ends',
       ],
     },

@@ -551,7 +551,26 @@ interface FlowCallOptions {
   holes?: string[];
 }
 
-export type Flow<R> = ((input?: FlowInput, set?: string, call?: FlowCallOptions) => Promise<R>) & {
+/**
+ * What Playwright hands the body of a plain step: its own object for that step. A flow that is the body
+ * (`test.step('Pay', pay)`) runs with its defaults, since nobody gave it a value.
+ */
+interface PlainStep {
+  attach(name: string, options?: object): Promise<void>;
+  skip(...because: never[]): void;
+}
+const isPlainStep = (x: unknown): x is PlainStep =>
+  !!x &&
+  typeof x === 'object' &&
+  Object.getPrototypeOf(x) !== Object.prototype &&
+  typeof (x as PlainStep).attach === 'function' &&
+  typeof (x as PlainStep).skip === 'function';
+
+export type Flow<R> = ((
+  input?: FlowInput | PlainStep,
+  set?: string,
+  call?: FlowCallOptions,
+) => Promise<R>) & {
   flowName: string;
   kind?: string;
   tags?: string[];
@@ -629,7 +648,8 @@ export function flow<R>(
   const opts = ((typeof fnOrOpts === 'function' ? maybeFn : fnOrOpts) ?? {}) as FlowOptions;
   const defaults = { ...(opts.defaults ?? {}) };
   const sets = { ...(opts.sets ?? {}) };
-  const run = async (input: FlowInput = {}, set?: string, call: FlowCallOptions = {}) => {
+  const run = async (given: FlowInput | PlainStep = {}, set?: string, call: FlowCallOptions = {}) => {
+    const input: FlowInput = isPlainStep(given) ? {} : given;
     if (input === null || typeof input !== 'object' || Array.isArray(input))
       throw new PbError('E_INPUT', `flow "${name}" takes a map of named values`, {
         possibleCause: `this may be because what the flow was given is not a map of named values (${name}({ name: 'Ada' }); in a sentence: run "${name}" with {{({"name": "Ada"})}})`,

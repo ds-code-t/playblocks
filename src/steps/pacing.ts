@@ -16,6 +16,7 @@ import { test as base, type TestInfo } from '@playwright/test';
 import { step } from '../data/index.ts';
 import { PbError } from '../registry/index.ts';
 import { durationMs } from '../lexicon/index.ts';
+import { afterEnd, softFail } from './outcome.ts';
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -81,22 +82,22 @@ export function skipCleanups(): void {
   if (ti) skipped.add(ti);
 }
 
-/** The fixture calls this at the end of a test; a failing cleanup is reported, the rest still run. */
-export async function runAfterTest(ti: TestInfo): Promise<void> {
-  const list = cleanups.get(ti) ?? [];
-  cleanups.delete(ti);
-  if (skipped.has(ti)) {
-    for (const c of list)
-      await step(`after the test: ${c.title} (skipped: ended without cleanup)`, () => undefined);
-    return;
-  }
-  const errors: string[] = [];
-  for (const c of list.reverse()) {
+/**
+ * The fixtures call this at the end of a test: what it left is run, the last left first, also what one of
+ * them leaves in its turn. A failing one fails the test and the rest still run; `failed` is told first.
+ */
+export async function runAfterTest(ti: TestInfo, failed: () => Promise<void>): Promise<void> {
+  for (let c = cleanups.get(ti)?.pop(); c; c = cleanups.get(ti)?.pop()) {
+    const { title, fn } = c;
+    if (skipped.has(ti)) {
+      await step(`after the test: ${title} (skipped: ended without cleanup)`, () => undefined);
+      continue;
+    }
     try {
-      await step(`after the test: ${c.title}`, c.fn);
+      await afterEnd(() => step(`after the test: ${title}`, fn));
     } catch (e) {
-      errors.push(`${c.title}: ${(e as Error).message}`);
+      softFail(new PbError('E_ASSERT', `cleanup failed: ${title}: ${(e as Error).message}`));
+      await failed();
     }
   }
-  if (errors.length) throw new PbError('E_ASSERT', `cleanup failed: ${errors.join('; ')}`);
 }

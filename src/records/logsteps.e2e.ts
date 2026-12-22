@@ -21,7 +21,6 @@ const pay = flow('Pay', async () => {
   entity('order', 'A1');
   await pb('ensure the "Shop" Heading is visible');
 });
-const once = () => pay();
 const greet = flow('Greet', async ({ who }) => {
   entity('came', String(who));
   await wait(who === 'ann' ? 40 : 10);
@@ -49,7 +48,7 @@ test('rounds', async () => {
   });
 });
 test('around', async () => {
-  await test.step('Pay', once);
+  await test.step('Pay', pay);
   await test.step('Greet', () => greet({ who: 'zed' }));
   await step('Mine', async () => {
     entity('mine', '1');
@@ -142,7 +141,7 @@ test('what a run logs stands under the step that did it, and the run failed at t
     `3 in 2 ${ADD}`,
     `4 in 2 ${ADD}`,
   ]);
-  // A step of Playwright's own around them, one of the same title and place among them.
+  // A step of Playwright's own around them, one of the same title and place among them; a flow as its body.
   assert.deepEqual(told(run('around')), [
     '-',
     `1 ${ADD}`,

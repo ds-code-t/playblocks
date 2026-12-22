@@ -154,6 +154,14 @@ test('the page and the picture at the failure are of the step that stopped the t
     [undefined, undefined, undefined],
   );
   assert.deepEqual(failure([]), [undefined, undefined, undefined]);
+  // What the test left for its end runs once the page is kept.
+  assert.deepEqual(
+    failure([
+      ['check', 1010, false],
+      ['put back', 1850, true],
+    ]),
+    [1, 1, undefined],
+  );
 });
 
 test('what a step did is under that step, by its number: two written alike, one inside another, and a watch row', () => {
@@ -224,6 +232,19 @@ test("each of the test's errors is of the innermost step that says it, and the r
   assert.deepEqual(
     failedAt([step('a', gone), step('b', gone), step('c'), step('d', 'late')], [gone, gone, 'late']),
     [1, [1, 2, 4]],
+  );
+  // What the test left to run says which it was in front of the step's own words.
+  const nope = 'no Button is called "Nope"';
+  assert.deepEqual(
+    failedAt(
+      [
+        step('click', `PbError: ${nope}`),
+        step('put back', `PbError: ${gone}`),
+        step('ensure', `PbError: ${gone}`, 2),
+      ],
+      [`Error: "Look" failed in the background: ${nope}`, `Error: cleanup failed: put back: ${gone}`],
+    ),
+    [1, [1, 3]],
   );
   // Thrown by the test's own code after its steps: of none.
   assert.deepEqual(failedAt([step('a', 'let go'), step('b')], ['plain']), [undefined, [undefined]]);
