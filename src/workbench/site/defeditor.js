@@ -72,13 +72,10 @@
   }
   function queriesIn(def, out = new Set()) {
     for (const p of PARTS()) {
-      if (p.kind === 'query')
-        for (const k of p.id === 'find' ? ['query', 'find'] : [p.key]) {
-          const v = getPath(def, k);
-          if (typeof v === 'string' && v.trim()) out.add(v);
-        }
+      const v = p.kind === 'query' ? getPath(def, p.key) : undefined;
+      if (typeof v === 'string' && v.trim()) out.add(v);
       if (p.kind === 'map-query')
-        for (const v of Object.values(getPath(def, p.key) ?? {})) if (typeof v === 'string') out.add(v);
+        for (const q of Object.values(getPath(def, p.key) ?? {})) if (typeof q === 'string') out.add(q);
     }
     for (const v of variantList(def.variants)) queriesIn(v, out);
     for (const v of variantList(def.parked)) queriesIn(v, out);
@@ -161,8 +158,6 @@
   function drawnKeys(on) {
     const keys = new Set(META());
     for (const p of PARTS()) if (p.on === 'both' || p.on === on) keys.add(p.key.split('.')[0]);
-    keys.add('find');
-    keys.add('query');
     return keys;
   }
   /** Draw a type's or a variant's parts under it, in the order of the parts list. */
@@ -175,8 +170,7 @@
     };
     for (const p of PARTS()) {
       if (p.on !== 'both' && p.on !== on) continue;
-      const key = p.id === 'find' && def.find !== undefined && def.query === undefined ? 'find' : p.key;
-      const v = getPath(def, key);
+      const v = getPath(def, p.key);
       if (v === undefined || v === null || v === false || v === '') continue;
       if (p.kind === 'list') for (const x of [].concat(v)) put(newPart(p, { value: x }));
       else if (KEYED.has(p.kind)) for (const [k, x] of Object.entries(v)) put(newPart(p, { k, value: x }));
@@ -200,12 +194,11 @@
     }
   }
   /** Read a type's or a variant's parts back: the stored definition's bookkeeping, then each part. */
-  function readParts(holder, base, on) {
+  function readParts(holder, base) {
     const table = tableOf(holder);
     const out = {};
     for (const k of META())
       if (!['name', 'variants', 'parked'].includes(k) && base?.[k] !== undefined) out[k] = base[k];
-    const hd = holder.data ? JSON.parse(holder.data) : {};
     for (let b = holder.getInputTargetBlock('PARTS'); b; b = b.getNextBlock()) {
       if (b.type === 'pd_kept') {
         const d = JSON.parse(b.data);
@@ -214,7 +207,7 @@
       }
       const p = table.find((x) => x.block === b.type);
       if (!p) continue;
-      const key = p.id === 'find' && on === 'variant' ? (hd.findKey ?? 'find') : p.key;
+      const { key } = p;
       const v = () => String(b.getFieldValue('V') ?? '').trim();
       switch (p.kind) {
         case 'text':
@@ -300,7 +293,6 @@
     b.setFieldValue(v.name ?? '', 'NAME');
     b.data = JSON.stringify({
       base: v,
-      findKey: v.query !== undefined && v.find === undefined ? 'query' : 'find',
       asMap: !!v.variants && !Array.isArray(v.variants),
     });
     b.initSvg();
@@ -328,7 +320,7 @@
     const subs = chain(b.getInput('VARIANTS'));
     const out = {
       ...(name ? { name } : {}),
-      ...readParts(b, base, 'variant'),
+      ...readParts(b, base),
       ...(subs.length ? { variants: variantsOut(subs, d.asMap) } : {}),
     };
     return ordered(out, base);
@@ -436,7 +428,8 @@
             rec.fresh = false;
             rec.at = at;
           } catch (err) {
-            status(err.message, true);
+            // The tab says why nothing of it shows, and holds nothing of the one shown before.
+            nothing(err.message);
           } finally {
             // Blockly fires the drawing's own events a moment later: they are not edits.
             setTimeout(() => {
@@ -466,6 +459,20 @@
       },
     };
   }
+  /** A definition that did not open: an empty editor that says why, with nothing to save. */
+  function nothing(why) {
+    at = null;
+    fresh();
+    ws.options.readOnly = true;
+    ws.getFlyout?.()?.setVisible?.(false);
+    for (const id of ['title', 'where']) $(`#def-${id}`).textContent = '';
+    $('#def-parent').hidden = true;
+    $('#def-save').disabled = true;
+    $('#def-note').textContent = why;
+    ownButton(null);
+    status(why, true);
+    window.pbReportGui?.();
+  }
   /** An element type (or one of its variants) in its tab. */
   function open(type, opts = {}) {
     const path = opts.path ?? [];
@@ -483,6 +490,8 @@
     const raw = d.definition ?? {};
     // Its name as the person wrote it (the tree and the file), the catalog's key otherwise.
     const shownName = type.toLowerCase() === String(d.name).toLowerCase() ? type : d.name;
+    await prefetch(raw);
+    fresh();
     at = {
       type: d.name,
       path: opts.path ?? [],
@@ -491,8 +500,6 @@
       def: d,
       raw,
     };
-    await prefetch(raw);
-    fresh();
     let root;
     if (!at.path.length) {
       root = ws.newBlock('pb_typedef');
@@ -534,7 +541,9 @@
     parent.hidden = !at.path.length;
     parent.textContent = at.path.length ? `▸ part of ${[d.name, ...at.path.slice(0, -1)].join(' / ')}` : '';
     $('#def-save').disabled = at.readOnly;
-    $('#def-note').textContent = '';
+    // One that is refused opens as it is written, to be mended here.
+    $('#def-note').textContent = d.refused ?? '';
+    if (d.refused) status(d.refused, true);
     ownButton(at.readOnly ? opts.own : null);
     markEmpty();
     window.pbReportGui?.();
@@ -624,12 +633,8 @@
         const line = String(b.getFieldValue('S') ?? '').trim();
         if (!line || /^(usual|do the usual|off)$/i.test(line) || /^run\s+\S+$/i.test(line))
           return b.setWarningText?.(null);
-        try {
-          await call('parse', { sentence: line });
-          b.setWarningText?.(null);
-        } catch (err) {
-          b.setWarningText?.(`The grammar does not read this line: ${err.message}`);
-        }
+        const [r] = await call('sentence.read', { lines: [line] }).catch((err) => [err]);
+        b.setWarningText?.(r.ok ? null : `The grammar does not read this line: ${r.message}`);
       }, 300),
     );
   }
@@ -642,7 +647,7 @@
     if (!at.path.length) {
       const rd = top.data ? JSON.parse(top.data) : {};
       const vs = chain(top.getInput('VARIANTS'));
-      def = { ...readParts(top, raw, 'type'), ...(vs.length ? { variants: variantsOut(vs, rd.asMap) } : {}) };
+      def = { ...readParts(top, raw), ...(vs.length ? { variants: variantsOut(vs, rd.asMap) } : {}) };
     } else {
       def = structuredClone(raw);
       const parentPath = at.path.slice(0, -1);
@@ -683,6 +688,7 @@
       ...(opts.newOf ? { of: opts.newOf } : {}),
     };
     const builtIn = d.from === 'PlayBlocks';
+    fresh();
     at = {
       valueType: d.name || '(new)',
       isNew: !found,
@@ -692,7 +698,6 @@
       raw: d,
       path: [],
     };
-    fresh();
     const root = ws.newBlock('pb_valuetypedef');
     root.setFieldValue(d.name, 'NAME');
     root.setFieldValue(found ? `  ${builtIn ? 'built in' : `in ${d.from}`}` : '  new', 'META');
@@ -746,7 +751,7 @@
   }
   async function saveValueType() {
     const root = window.pbBlocks.rootOf(ws);
-    const v = readParts(root, at.vt, 'value');
+    const v = readParts(root, at.vt);
     const name = String(root.getFieldValue('NAME') ?? '').trim();
     try {
       if (!name) throw new Error('A value type needs a name (lowercase, words joined by dashes)');

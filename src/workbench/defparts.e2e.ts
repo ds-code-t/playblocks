@@ -1,6 +1,7 @@
 // Definitions as blocks: an element type opens with one block per part it has; a part is added from the
 // right-click menu and its queries are query blocks; Save writes the whole definition, an untouched
-// part byte for byte; a verb line the grammar does not read is refused. A value type opens the same
+// part byte for byte; a verb line the grammar does not read is refused. A type that is refused stops
+// no other. A value type opens the same
 // way, its code parts listed read only.
 import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -52,12 +53,12 @@ const TYPES = [
   '',
 ].join('\n');
 
-async function open(t: TestContext) {
+async function open(t: TestContext, types = TYPES) {
   const dir = freshProject(t, {
     'package.json': '{ "type": "module" }\n',
     'tests/a.spec.ts':
       "import { pb, test } from 'playblocks';\n\ntest('one', async () => {\n  await pb('click the \"Save\" Button');\n});\n",
-    'categories.selectors.yaml': TYPES,
+    'categories.selectors.yaml': types,
   });
   const wb = await startWorkbench({ cwd: dir, registry: await loadRegistry(), host: false });
   t.after(() => wb.stop());
@@ -177,6 +178,66 @@ test('a part added from the right-click menu, and a query changed in its blocks,
   );
   text = readFileSync(file, 'utf8');
   assert.equal(text, before);
+});
+
+test('a type that is refused leaves the others open; it opens as written, and is mended there with a new variant', async (t) => {
+  const { dir, page } = await open(
+    t,
+    `categories:
+  Good Card:
+    query: css=.good
+  Promo Card:
+    query: css=.promo
+    variants:
+      - name: wide
+        find: css=.promo.wide
+`,
+  );
+  const file = join(dir, 'categories.selectors.yaml');
+  const text = (id: string) => page.textContent(id);
+  const opened = (name: string) =>
+    page.evaluate((n) => (window as any).pbDefEditor.open(n), name) as Promise<{ parts: string[] } | null>;
+  // Said as the Workbench opens, with every block of the grammar there.
+  assert.match((await text('#status')) ?? '', /variant wide has "find", which is no part of a variant/);
+  assert.deepEqual((await opened('Good Card'))?.parts, ['find']);
+  assert.ok((await opened('Button'))?.parts.includes('about'));
+  assert.equal(await text('#def-note'), '');
+  // One that is not there at all: its tab says so, holds nothing of the one before and saves nothing.
+  assert.equal(await opened('No Such Card'), null);
+  assert.match((await text('#def-note')) ?? '', /no element type "No Such Card"/);
+  assert.ok(await page.isDisabled('#def-save'));
+  assert.equal(await page.evaluate(() => (window as any).pbDefEditor.state()), null);
+  // The refused one: as it is written, with why.
+  assert.deepEqual((await opened('Promo Card'))?.parts, ['find']);
+  assert.match((await text('#def-note')) ?? '', /variant wide has "find"/);
+  await page.evaluate(() => {
+    const w = window as any;
+    const ws = w.pbSelection.editors.get('definition').ws;
+    // The part that is none, out; the variant with it, too; and a new one the editor makes.
+    const wide = ws.getAllBlocks(false).find((b: any) => b.type === 'pb_variant');
+    if (wide.getInputTargetBlock('PARTS').type !== 'pd_kept') throw new Error('the odd part is not kept');
+    wide.dispose(true);
+    w.pbDefEditor.addVariant(w.pbBlocks.rootOf(ws));
+    const made = ws.getAllBlocks(false).find((b: any) => b.type === 'pb_variant');
+    made.setFieldValue('wide', 'NAME');
+    const q = made.getInputTargetBlock('PARTS').getInputTargetBlock('Q');
+    q.setFieldValue('css', 'KIND');
+    q.setFieldValue('.promo.wide', 'TEXT');
+  });
+  await page.click('#def-save');
+  await saved(page);
+  assert.equal(
+    readFileSync(file, 'utf8'),
+    `categories:
+  Good Card:
+    query: css=.good
+  Promo Card:
+    query: css=.promo
+    variants:
+      - name: wide
+        query: css=.promo.wide
+`,
+  );
 });
 
 test('a value type opens as blocks: a built-in one read only with its code parts, a variant of it saved', async (t) => {

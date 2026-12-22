@@ -18,6 +18,7 @@ import {
   type Identity,
   IDENTITY_KEYS,
   identityOf,
+  ofThisDocument,
   reanchor,
   replay,
   type Snapshot,
@@ -143,13 +144,21 @@ const pinSelector = (frame: Frame, id: string): string =>
  * The node a held locator stands for, in the frame now, by the one identity check; undefined when
  * it is gone or the locator was not made here.
  */
-export async function nodeNow(
-  l: Locator,
-): Promise<{ snap: Snapshot; node: SNode; driver: BrowserDriver } | undefined> {
+export async function nodeNow(l: Locator): Promise<NodeNow | undefined> {
   const h = heldOf(l);
-  if (!h) return undefined;
+  return h && nodeOf(l, h);
+}
+
+type NodeNow = { snap: Snapshot; node: SNode; driver: BrowserDriver };
+
+async function nodeOf(l: Locator, h: Held): Promise<NodeNow | undefined> {
   await h.taking;
   if (h.acted) return follow(l, h);
+  return replayed(h);
+}
+
+/** The node by the identity check over the frame now. */
+async function replayed(h: Held): Promise<NodeNow | undefined> {
   const { snap, driver } = await pageFrame(h.page);
   try {
     const live = driver.liveOf?.();
@@ -164,17 +173,19 @@ export async function nodeNow(
 
 /**
  * The node of an element a step acted on, in the frame now: the one its pin holds, which took its keys
- * again right after the step. The frame's own keys of it are taken here, once.
+ * again right after the step. The frame's own keys of it are taken here, once. A pin ends with its
+ * document: in the next one the identity check looks for it.
  */
-async function follow(
-  l: Locator,
-  h: Held,
-): Promise<{ snap: Snapshot; node: SNode; driver: BrowserDriver } | undefined> {
+async function follow(l: Locator, h: Held): Promise<NodeNow | undefined> {
   const m = PIN_RE.exec(String(l))!;
   const backend = await own('hold', () => backendOfFound(h.frame, pinSelector(h.frame, m[1]))).catch(
     () => undefined,
   );
   const { snap, driver } = await pageFrame(h.page);
+  if (!ofThisDocument(snap, h.id)) {
+    h.acted = false;
+    return replayed(h);
+  }
   const ref = backend === undefined ? undefined : h.ref.replace(/n\d+$/, `n${backend}`);
   const node = ref === undefined ? undefined : snap.byRef.get(ref);
   if (!node) return undefined;
@@ -204,4 +215,31 @@ export function retake(l: Locator, drop?: Locator): Promise<void> {
       if (found) h.acted = true;
     });
   return h.taking;
+}
+
+/**
+ * An element kept under a name: the one a held locator stands for, for as long as the name is, however
+ * many pins the run has made since. Found, it is held anew, so what a step does to it is followed. It
+ * shows nothing of itself to what walks a saved value (the log, the masks): a locator is no value.
+ */
+export class KeptOnPage {
+  #loc: Locator;
+  #held: Held | undefined;
+
+  constructor(loc: Locator) {
+    this.#loc = loc;
+    this.#held = heldOf(loc);
+  }
+
+  /** The same element on this page now; undefined when it is gone, or was named on another page. */
+  async now(page: Page): Promise<Locator | undefined> {
+    // Text on a canvas is its own stand-in: it acts where it was drawn.
+    if (!this.#held) return this.#loc.page() === page ? this.#loc : undefined;
+    if (this.#held.page !== page) return undefined;
+    const at = await nodeOf(this.#loc, this.#held);
+    if (!at) return undefined;
+    this.#loc = await hold(page, at.snap, at.driver, at.node);
+    this.#held = heldOf(this.#loc);
+    return this.#loc;
+  }
 }

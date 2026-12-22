@@ -36,11 +36,14 @@ export interface ActFields {
   path?: string;
 }
 
+/** The names that leave a box ticked or not, which press it only where it is not so already. */
+export const TICKS: ReadonlySet<ActName> = new Set(['check', 'uncheck']);
+
 /**
- * The gesture for one of `act`'s names. A check box already in the state asked for needs none
- * (undefined): `check` and `uncheck` press only when its states (from the snapshot) differ.
+ * The gesture for one of `act`'s names. A box that is ticked or not as asked needs none (undefined):
+ * `is` says whether it is ticked now, and nothing where it is so only in part.
  */
-export function gestureOf(name: ActName, f: ActFields, states: readonly string[] = []): Gesture | undefined {
+export function gestureOf(name: ActName, f: ActFields, is?: boolean): Gesture | undefined {
   const at = f.at ? { at: f.at } : {};
   const text = (how: 'type' | 'paste' | 'replace' | 'set'): Gesture => {
     if (f.text === undefined && how !== 'replace')
@@ -74,7 +77,7 @@ export function gestureOf(name: ActName, f: ActFields, states: readonly string[]
       return { choose: f.values ?? [f.text ?? ''] };
     case 'check':
     case 'uncheck':
-      return states.includes('checked') === (name === 'check') ? undefined : { pointer: 'press' };
+      return is === (name === 'check') ? undefined : { pointer: 'press' };
     case 'scroll':
       return { scroll: { dx: f.dx ?? 0, dy: f.dy ?? 300 } };
     case 'upload':

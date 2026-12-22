@@ -1,9 +1,15 @@
 // The built-in step vocabulary, in human mode and in full mode: every test runs once per mode, on the
 // demo site's vocabulary page.
 import { expect } from '@playwright/test';
-import { data, locateQuery, pb, profile, registerCategory, test } from 'playblocks';
+import { data, pb, profile, registerCategory, test } from 'playblocks';
 
 registerCategory('Row Action', { query: 'the "Orders" Table >> role=button AND NOT text=Delete' });
+registerCategory('Stray View', { query: 'role=button[name="View"] AND NOT the "Orders" Table >> role=button' });
+registerCategory('Order View', { query: 'the "Orders" Table >> role=button[name="View"]' });
+registerCategory('Form Button', { query: 'role=button[name="Save"] OR role=button[name="Locked"]' });
+registerCategory('Ready Lock', { query: 'role=button AND NOT css=[disabled] AND text=Locked' });
+registerCategory('Red Note', { query: 'css=p >> css=span AND fg~#c62828<5' });
+registerCategory('Blue Total', { query: 'css=#total AND fg~blue<5' });
 
 for (const mode of ['human', 'full'] as const) {
   test.describe(`${mode} mode`, () => {
@@ -66,16 +72,15 @@ for (const mode of ['human', 'full'] as const) {
       await pb('click the Button containing "Sav"');
     });
 
-    test('queries: AND, OR, NOT, >>, colour, query categories', async ({ page }) => {
-      await expect(await locateQuery('role=button[name="View"] AND NOT the "Orders" Table >> role=button')).toHaveCount(0);
-      await expect(await locateQuery('the "Orders" Table >> role=button[name="View"]')).toHaveCount(2);
-      await expect(await locateQuery('role=button[name="Save"] OR role=button[name="Locked"]')).toHaveCount(2);
-      await expect(await locateQuery('role=button AND NOT css=[disabled] AND text=Locked')).toHaveCount(0);
-      await expect(await locateQuery('css=p >> css=span AND fg~#c62828<5')).toHaveCount(1);
-      await expect(await locateQuery('css=#total AND fg~blue<5')).toHaveCount(0);
+    test('types found by a query: AND, OR, NOT, >>, colour', async () => {
+      await pb('ensure the Stray View does not exist');
+      await pb('ensure exactly 2 Order Views are visible');
+      await pb('ensure exactly 2 Form Buttons are visible');
+      await pb('ensure the Ready Lock does not exist');
+      await pb('ensure exactly 1 Red Note is visible');
+      await pb('ensure the Blue Total does not exist');
       await pb('click the 2nd "View" Row Action');
       await pb('ensure the "view B2" Text is visible');
-      void page;
     });
 
     test('mouse: double click, right click, hover', async () => {

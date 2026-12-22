@@ -4,7 +4,8 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { type Browser, chromium, firefox } from '@playwright/test';
 import { detectBrowsers } from '../config/index.ts';
-import { ICON_REFS } from '../snapshot/index.ts';
+import { ICON_REFS, query } from '../snapshot/index.ts';
+import { pageFrame } from './capture.ts';
 import { runSentence } from './run.ts';
 
 async function launch(which: 'chromium' | 'firefox' = 'chromium'): Promise<Browser> {
@@ -104,9 +105,9 @@ test('a drawn glyph tells severity; colour decides it only once something else s
     }, id);
   void sev;
   const idOf = async (d: string) => {
-    const { locateQuery } = await import('./run.ts');
-    const loc = (await locateQuery(d, { page })).first();
-    return (await loc.getAttribute('id', { timeout: 2000 }).catch(() => null)) ?? '(none)';
+    const { snap } = await pageFrame(page);
+    const [hit] = query(snap, d, { mode: 'human' });
+    return (hit && snap.node(hit.ref).el.getAttribute('id')) ?? '(none)';
   };
   assert.equal(await idOf('the Warning Banner'), 'm1');
   assert.equal(await idOf('the Success Banner'), 'g1');

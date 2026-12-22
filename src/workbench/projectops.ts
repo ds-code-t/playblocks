@@ -446,8 +446,8 @@ export const valueTypesList = defineOp({
     profile: { type: 'string', desc: 'the value types in force in this profile (nested: Pega/Claims)' },
   },
   async run(i: { profile?: string }, ctx) {
-    const { loadSelectorFiles } = await import('../steps/index.ts');
-    await loadSelectorFiles(ctx.cwd).catch(() => {});
+    const { loadTypes } = await import('../steps/index.ts');
+    await loadTypes(ctx.cwd).catch(() => {});
     const { valueTypeDef, valueTypeNames, valueTypeProfiles } = await import('../lexicon/index.ts');
     const segs = (i.profile ?? '').split('/').filter(Boolean);
     const chain = segs.map((_, k) => segs.slice(0, k + 1).join('/'));
@@ -511,8 +511,8 @@ export const valueTypesTry = defineOp({
   },
   async run(i: { name: string; text: string; profile?: string }, ctx) {
     // The project's and the profiles' value type files, read first.
-    const { loadSelectorFiles, profileChain } = await import('../steps/index.ts');
-    await loadSelectorFiles(ctx.cwd).catch(() => {});
+    const { loadTypes, profileChain } = await import('../steps/index.ts');
+    await loadTypes(ctx.cwd).catch(() => {});
     const { lookIn, membersOf, readValue, valueTypeDef, withProfiles } = await import('../lexicon/index.ts');
     const segs = (i.profile ?? '').split('/').filter(Boolean);
     const chain = i.profile

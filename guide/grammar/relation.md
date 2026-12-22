@@ -23,8 +23,8 @@ Compares two values by which comes first or which is the bigger.
 
 Says where a thing is on the screen relative to another.
 
-- `above`: Higher on the screen than what it names. `ensure the "Total" Text is above the "Pay" Button`
-- `below`: Lower on the screen than what it names. `click the Link below the "Address" Heading`
-- `left of`: To the left of what it names on the screen. `click the Checkbox left of the "Ada" Text`
-- `near`: Close to what it names on the screen. `click the Checkbox near the "Remember me" Text`
-- `right of`: To the right of what it names on the screen. `click the Button right of the "Ada" Text`
+- `above`: Higher on the screen than what it names, some part of one over the other. `ensure the "Total" Text is above the "Pay" Button`
+- `below`: Lower on the screen than what it names, some part of one under the other. `click the Link below the "Address" Heading`
+- `left of`: To the left of what it names on the screen, on its row. `click the Checkbox left of the "Ada" Text`
+- `near`: Close to what it names on the screen: one thing is the nearest one, several are every one in reach. `click the Checkbox near the "Remember me" Text`
+- `right of`: To the right of what it names on the screen, on its row. `click the Button right of the "Ada" Text`

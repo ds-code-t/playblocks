@@ -310,11 +310,11 @@ relates what is on its left to what is on its right; `is` makes it a claim
 | `of` | word: `of` |  | relation.claim (Obj=Thing); relation.filter (Obj=Thing) | inclusion | Belonging to what it names: a part of it, or one of its members. |
 | `from` | word: `from` |  | relation.claim (Obj=Any); relation.filter (Obj=Any) | inclusion | Taken out of what it names. |
 | `for` | word: `for` |  | relation.claim (Obj=ActAny); relation.filter (Obj=ActAny) | inclusion, repeats | What follows is done for each one; it takes the how-many words of an action. |
-| `near` | word: `near` |  | relation.claim (Obj=Thing); relation.filter (Obj=Thing) | place | Close to what it names on the screen. Needs the tag placed of what it is said of. |
-| `above` | word: `above` |  | relation.claim (Obj=Thing); relation.filter (Obj=Thing) | place | Higher on the screen than what it names. Needs the tag placed of what it is said of. |
-| `below` | word: `below` |  | relation.claim (Obj=Thing); relation.filter (Obj=Thing) | place | Lower on the screen than what it names. Needs the tag placed of what it is said of. |
-| `left of` | word: `left of` |  | relation.claim (Obj=Thing); relation.filter (Obj=Thing) | place | To the left of what it names on the screen. Needs the tag placed of what it is said of. |
-| `right of` | word: `right of` |  | relation.claim (Obj=Thing); relation.filter (Obj=Thing) | place | To the right of what it names on the screen. Needs the tag placed of what it is said of. |
+| `near` | word: `near` |  | relation.claim (Obj=Thing); relation.filter (Obj=Thing) | place | Close to what it names on the screen: one thing is the nearest one, several are every one in reach. Needs the tag placed of what it is said of. |
+| `above` | word: `above` |  | relation.claim (Obj=Thing); relation.filter (Obj=Thing) | place | Higher on the screen than what it names, some part of one over the other. Needs the tag placed of what it is said of. |
+| `below` | word: `below` |  | relation.claim (Obj=Thing); relation.filter (Obj=Thing) | place | Lower on the screen than what it names, some part of one under the other. Needs the tag placed of what it is said of. |
+| `left of` | word: `left of` |  | relation.claim (Obj=Thing); relation.filter (Obj=Thing) | place | To the left of what it names on the screen, on its row. Needs the tag placed of what it is said of. |
+| `right of` | word: `right of` |  | relation.claim (Obj=Thing); relation.filter (Obj=Thing) | place | To the right of what it names on the screen, on its row. Needs the tag placed of what it is said of. |
 | `before` | word: `before` |  | relation.claim (Obj=Any); relation.filter (Obj=Any) | order | Earlier: on the page for things, by the calendar or the clock for dates and times of day. Needs the tag dated when it holds a value of what it is said of. |
 | `after` | word: `after` |  | relation.claim (Obj=Any); relation.filter (Obj=Any) | order | Later: on the page for things, by the calendar or the clock for dates and times of day. Needs the tag dated when it holds a value of what it is said of. |
 | `between` | word: `between` |  | span.claim (Obj=Any); span.filter (Obj=Any) | order | Between two things or two values. Needs the tag placed when it holds a thing, the tag orderable,dated when it holds a value of what it is said of. |

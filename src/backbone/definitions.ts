@@ -1801,27 +1801,28 @@ export const WORDS: WordDef[] = [
   }),
   rel('near', 'Thing', 'place', {
     needs: 'placed',
-    about: 'Close to what it names on the screen.',
+    about:
+      'Close to what it names on the screen: one thing is the nearest one, several are every one in reach.',
     example: 'click the Checkbox near the "Remember me" Text',
   }),
   rel('above', 'Thing', 'place', {
     needs: 'placed',
-    about: 'Higher on the screen than what it names.',
+    about: 'Higher on the screen than what it names, some part of one over the other.',
     example: 'ensure the "Total" Text is above the "Pay" Button',
   }),
   rel('below', 'Thing', 'place', {
     needs: 'placed',
-    about: 'Lower on the screen than what it names.',
+    about: 'Lower on the screen than what it names, some part of one under the other.',
     example: 'click the Link below the "Address" Heading',
   }),
   rel('left of', 'Thing', 'place', {
     needs: 'placed',
-    about: 'To the left of what it names on the screen.',
+    about: 'To the left of what it names on the screen, on its row.',
     example: 'click the Checkbox left of the "Ada" Text',
   }),
   rel('right of', 'Thing', 'place', {
     needs: 'placed',
-    about: 'To the right of what it names on the screen.',
+    about: 'To the right of what it names on the screen, on its row.',
     example: 'click the Button right of the "Ada" Text',
   }),
   rel('before', 'Any', 'order', {

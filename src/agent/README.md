@@ -2,7 +2,7 @@
 
 Agent operations over live sessions: `session start|stop|list`, `open`, `snap`, `find`, `act`, `reveal`, `wait`, `screenshot` (human input, usable in human mode), and `eval`, `cdp`, `network`, `logs` (control tier, full access only). Operations marked `host: session` run where sessions live: the CLI forwards them to a local session host (`playblocks host serve`, started on demand, 127.0.0.1 with a token in `.playblocks/host.json`; `playblocks host stop` asks it to stop its sessions and exit, and waits until it has; see below); MCP and the Workbench hold sessions in their own process (the Workbench is then the session host for the CLI in its folder, with the same `/health` and `/stop`).
 
-`act` and `reveal` accept a ref from the latest `snap`, or any query (`the "Save" Button`, `role=button[name="Save"]`, `css=...`). Reachable elements are revealed first, the way a person would.
+`act` and `reveal` accept a ref from the latest `snap`, or any query (`the "Save" Button`, `role=button[name="Save"]`, `css=...`). Reachable elements are revealed first, the way a person would. `act check` and `act uncheck` read the box again when the ref is from an older snapshot, press it only where it is not so already, and refuse what is no box that is checked or not.
 
 `step` runs a sentence as a test does (`src/steps/ondriver.ts`). The lines of a session share one test's values (`Session.values`): what one saves or names, the next reads, until the session stops. Its reply gives `done` (the words done), `saved`, and `noted` where the line let something pass: a soft failure, a step tried that did not work, a reference with no value.
 

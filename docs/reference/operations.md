@@ -31,7 +31,7 @@ A command: the same operation on the CLI, MCP, the Workbench and in code.
 | `categories.list` | Every element category with its query, where it looks (here or anywhere) and where it comes from | `npx playblocks categories.list` |
 | `categories.reset` | Remove the project's own definition of a category (or, with --profile, the profile's own): the one from above is in force again, a built-in one back to PlayBlocks' defaults | `npx playblocks categories.reset Picker --profile Pega` |
 | `categories.set` | Define or edit an element type in the project (categories.selectors.yaml); a built-in one becomes the project's own copy, with where it was copied from | `npx playblocks categories.set Picker css=.picker --where anywhere --profile Pega` |
-| `categories.show` | One element type as its definition block: what it is, its names and plurals, routes, comparison words, variants, settings, and whether it is built in or the project's | `npx playblocks categories.show Picker` |
+| `categories.show` | One element type as its definition block: what it is, its names and plurals, routes, comparison words, variants, settings, and whether it is built in or the project's; one that is refused as it is written, with why (refused) | `npx playblocks categories.show Picker` |
 | `cdp` | Send a Chrome DevTools Protocol command (control input) | `npx playblocks cdp <method>` |
 | `cdp.describe` | Parameters and result of a DevTools domain or method, from the installed protocol | `npx playblocks cdp.describe <name>` |
 | `cdp.methods` | DevTools domain names, or one domain's methods and events | `npx playblocks cdp.methods [domain]` |

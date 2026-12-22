@@ -59,6 +59,7 @@ export async function contextsOf<H>(
     prev: undefined,
     with: [...(before.with ?? []), ...placed],
     apart: [...(before.apart ?? []), ...apart],
+    from: { scope: before.scope, with: before.with, apart: before.apart },
   };
   if (!areas.length) return { state };
   const one = by === 'or' || areas.length === 1;

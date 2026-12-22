@@ -23,7 +23,14 @@ export {
   storeFrame,
 } from './frames.ts';
 export { graftHost, graftPage } from './graft.ts';
-export { type Identity, identityOf, keysAcrossRuns, reanchor, replay } from './identity.ts';
+export {
+  type Identity,
+  identityOf,
+  keysAcrossRuns,
+  ofThisDocument,
+  reanchor,
+  replay,
+} from './identity.ts';
 export {
   CONTAINER_SEL,
   IDENTITY_KEYS,
@@ -86,7 +93,8 @@ export {
   useNameLists,
 } from './query.ts';
 export { INTERACTIVE, tickedPartly } from './roles.ts';
-export { belongsTo, labelTied, standsIn } from './belongs.ts';
+export { labelTied } from './belongs.ts';
+export { placedBy } from './places.ts';
 export { ID_SCOPED, SCOPE_ATTR } from './ids.ts';
 export { contrastRatio, parseBox, REF_FORM, Snapshot } from './snapshot.ts';
 export { deltaE, parseColor, snapshotBackend, xpathEngine } from './select.ts';

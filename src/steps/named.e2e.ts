@@ -1,20 +1,26 @@
-// A named element keeps its description, trusted key and snapshot; {{order}} gives its type's
-// default value; .live finds it by identity wherever it moved, .query re-runs its description; one
-// falls back to the other with a warning (the namedFallback setting).
+// A named element keeps its description, what it is found again by and a snapshot; {{order}} gives its
+// type's default value; .live finds the element itself wherever it moved, .query looks for its
+// description again where it was looked for the first time; one falls back to the other with a
+// warning (the namedFallback setting). A loop's member is found so inside its own loop too, on a page
+// and on a live session alike.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { type Browser, chromium, type Locator } from '@playwright/test';
+import { type Browser, chromium, type Page } from '@playwright/test';
 import { detectBrowsers } from '../config/index.ts';
-import { currentScope, withScope } from '../data/index.ts';
+import { currentScope, data, withScope } from '../data/index.ts';
+import { BrowserDriver } from '../driver-browser/index.ts';
 import { clearLooseFlags, flagsNow } from '../records/index.ts';
 import { resolve } from '../template/index.ts';
-import { findNamedLocator, nameLocator } from './named.ts';
+import { driverHost, runOnDriver } from './ondriver.ts';
+import { runSentence } from './run.ts';
 import { setSettings } from '../settings/index.ts';
 
 async function launch(): Promise<Browser> {
   const ch = detectBrowsers()[0];
   return chromium.launch({ channel: ch && ch.channel !== 'chromium' ? ch.channel : undefined });
 }
+
+const fallbacks = () => flagsNow().filter((f) => /is used instead/.test(String(f.detail)));
 
 test('naming elements, default values, .live and .query with the namedFallback setting', async (t) => {
   const browser = await launch();
@@ -30,56 +36,143 @@ test('naming elements, default values, .live and .query with the namedFallback s
     </ul>
     <label id="lab">Total</label>
     <input type="checkbox" id="agree" checked>`);
-  await withScope('test', 'g170', async () => {
-    await nameLocator('qty', page.locator('#qa'), { type: 'Textbox', description: 'the 1st Textbox' });
-    await nameLocator('lab', page.locator('#lab'), { type: 'Label', description: 'the "Total" Label' });
-    await nameLocator('agree', page.locator('#agree'), { type: 'Checkbox', description: 'the Checkbox' });
+  const run = (s: string) => runSentence(page, s, { timeout: 600 });
+  const typed = () =>
+    page.locator('input[value]').evaluateAll((l) => l.map((e) => (e as HTMLInputElement).value));
+  await withScope('test', 'named', async () => {
+    await run('ensure the 1st Textbox is visible as "qty"');
+    await run('ensure the "Total" Label is visible as "lab"');
+    await run('ensure the 1st Checkbox is checked as "agree"');
     // {{order}} gives the type's default value; value types convert outside the braces.
     assert.equal(resolve('{{qty}}'), '3');
     assert.equal(resolve('{{lab}}'), 'Total');
     assert.equal(resolve('{{agree}}'), 'on');
     assert.equal(resolve('{{qty}} items'), '3 items');
-    // The description and the trusted key are kept.
+    // The description is kept; what it is found again by shows nothing of itself.
     assert.equal(resolve('{{qty.description}}'), 'the 1st Textbox');
-    assert.deepEqual(resolve('{{qty.key}}'), { own: 'id=qa', anchor: 'data-key=a', tag: 'input' });
-    const byDescription = async (d: string): Promise<Locator | undefined> =>
-      d === 'the 1st Textbox' ? page.locator('input').first() : undefined;
-    const byKey = async (css: string): Promise<Locator | undefined> => {
-      const l = page.locator(css);
-      return (await l.count()) === 1 ? l : undefined;
-    };
+    assert.deepEqual(Object.keys(resolve('{{qty.key}}') as object), []);
     // The rows swap places: .live follows the element, .query finds what is in its place now.
     await page.evaluate(() => {
       const ul = document.getElementById('list')!;
       ul.prepend(ul.children[1]);
     });
-    const live = await findNamedLocator('qty', byKey, byDescription);
-    assert.equal(live.via, 'live');
-    assert.equal(await live.found.getAttribute('id'), 'qa');
-    const query = await findNamedLocator({ $named: 'qty', via: 'query' }, byKey, byDescription);
-    assert.equal(query.via, 'query');
-    assert.equal(await query.found.getAttribute('id'), 'qb');
-    // Gone by identity: falls back to the description, with a warning and a flag.
     clearLooseFlags();
-    await page.evaluate(() => document.getElementById('qa')!.removeAttribute('id'));
-    const back = await findNamedLocator('qty', byKey, byDescription);
-    assert.equal(back.via, 'query');
-    assert.match(String(back.warning), /qty\.live/);
-    assert.ok(flagsNow().some((f) => /qty\.live/.test(String(f.detail))));
+    await run('enter " live" into {{qty.live}}');
+    assert.deepEqual(await typed(), ['5', '3 live']);
+    await run('enter " query" into {{qty.query}}');
+    assert.deepEqual(await typed(), ['5 query', '3 live']);
+    assert.deepEqual(fallbacks(), []);
+    // Gone: another field with none of its keys stands there, so its description is used, with a warning.
+    await page.evaluate(() => {
+      document.getElementById('list')!.innerHTML = '<li data-key="c"><input id="qc" value="7"></li>';
+    });
+    await run('enter " new" into {{qty}}');
+    assert.deepEqual(await typed(), ['7 new']);
+    assert.match(String(fallbacks()[0]?.detail), /qty\.live/);
   });
   // The namedFallback setting: error fails instead of falling back.
-  await withScope('test', 'g170-error', async () => {
-    await page.setContent('<input id="z" value="1">');
-    await nameLocator('z', page.locator('#z'), { type: 'Textbox', description: 'the Textbox' });
-    await page.evaluate(() => document.getElementById('z')!.removeAttribute('id'));
+  await withScope('test', 'named-error', async () => {
+    await page.setContent('<div><input id="z" value="1"></div>');
+    await run('ensure the 1st Textbox is visible as "z"');
+    await page.evaluate(() => {
+      document.querySelector('div')!.innerHTML = '<input id="y" value="2">';
+    });
     setSettings(currentScope(), { namedFallback: 'error' });
-    await assert.rejects(
-      findNamedLocator(
-        'z',
-        async (css) => ((await page.locator(css).count()) === 1 ? page.locator(css) : undefined),
-        async () => page.locator('input'),
-      ),
-      /fallback setting is error/,
-    );
+    await assert.rejects(run('enter "x" into {{z}}'), /fallback setting is error/);
   });
+});
+
+const ROWS = `<title>Rows</title><table>
+  <tr><td>Bo</td><td><button onclick="told('bo')">Ada</button></td></tr>
+  <tr><td>Cy</td><td><button id="cy" onclick="told('cy')">Ada</button></td></tr>
+  <tr><td>Di</td><td><button onclick="told('di')">Ada</button><button onclick="told('eve')">Eve</button></td></tr>
+</table><p id="told"></p>
+<script>function told(x) { document.getElementById('told').textContent += x + ' '; }</script>`;
+
+/** Run a line on a page, or as a live session does, and give what its clicks told the page. */
+async function told(page: Page, how: 'page' | 'session', ...lines: string[]): Promise<string> {
+  await page.setContent(ROWS);
+  clearLooseFlags();
+  await withScope('test', 'kept', async () => {
+    for (const s of lines)
+      if (how === 'page') await runSentence(page, s, { timeout: 600 });
+      else {
+        const host = driverHost(new BrowserDriver(page), process.cwd(), page);
+        await runOnDriver(host, s, { timeout: 600 });
+      }
+  });
+  assert.deepEqual(fallbacks(), [], lines.join(' / '));
+  return (await page.locator('#told').textContent())!.trim();
+}
+
+for (const how of ['page', 'session'] as const)
+  test(`a kept element is found where it was looked for, inside its own loop too (${how})`, async (t) => {
+    const browser = await launch();
+    t.after(async () => {
+      clearLooseFlags();
+      await browser.close();
+    });
+    const page = await browser.newPage();
+    const is = async (want: string, ...lines: string[]) =>
+      assert.equal(await told(page, how, ...lines), want, lines.join(' / '));
+    // A loop's member, by itself and by its description: each pass its own, with an id or without.
+    for (const way of ['btn', 'btn.live', 'btn.query'])
+      await is('bo cy di', `for every "Ada" Button as "btn", click {{${way}}}`);
+    await is('cy', 'for every 2nd "Ada" Button as "btn", click {{btn.query}}');
+    // As the place to look in.
+    for (const way of ['r', 'r.query'])
+      await is('bo cy di', `for every Row containing "Ada" as "r", click the "Ada" Button in {{${way}}}`);
+    // In a loop inside a loop, and in a loop under a context: the place is the one around the loop.
+    await is('bo cy di', 'for every Row as "r", for every "Ada" Button as "b", click {{b.query}}');
+    await is('cy', 'in the 2nd Row, for every "Ada" Button as "b", click {{b.query}}');
+    // A context's own thing is looked for where the context was, not inside itself.
+    await is('cy', 'in the 2nd Row as "r", click the "Ada" Button in {{r.query}}');
+    if (how === 'session') return;
+    // The place goes with the name: a later line, which looks in the whole page, finds the same one.
+    await is('cy cy cy', 'in the 2nd Row, click the "Ada" Button as "b"', 'click {{b.query}}', 'click {{b}}');
+  });
+
+test('a kept element after the page is redrawn or loaded again, and on another page', async (t) => {
+  const browser = await launch();
+  t.after(async () => {
+    clearLooseFlags();
+    await browser.close();
+  });
+  const context = await browser.newContext();
+  const page = await context.newPage();
+  const url = 'http://rows.test/';
+  for (const at of [url, 'http://other.test/'])
+    await context.route(at, (r) => r.fulfill({ contentType: 'text/html', body: ROWS }));
+  const seen = () => page.locator('#told').textContent();
+  const run = (s: string, p = page) => runSentence(p, s, { timeout: 600 });
+  await withScope('test', 'redrawn', async () => {
+    await page.goto(url);
+    await run('ensure the "Ada" Button in the 2nd Row is visible as "cy"');
+    await run('ensure the "Eve" Button is visible as "eve"');
+    await run('in every Row containing "Eve", ensure the "Ada" Button is visible as "di"');
+    // Every element made anew, a row put in front.
+    await page.evaluate(() => {
+      const body = document.querySelector('tbody')!;
+      body.innerHTML = `<tr><td>New</td><td><button onclick="told('new')">Ada</button></td></tr>${body.innerHTML}`;
+    });
+    for (const s of ['cy', 'eve', 'di']) await run(`click {{${s}}}`);
+    assert.equal(await seen(), 'cy eve di ');
+    assert.deepEqual(fallbacks(), []);
+    // Another document, where the numbers of its elements may start again: the same ones, by their keys.
+    for (const at of [url, 'http://other.test/']) {
+      await page.goto(at);
+      for (const s of ['cy', 'eve', 'di', 'di.query']) await run(`click {{${s}}}`);
+      assert.equal(await seen(), 'cy eve di di ');
+    }
+    assert.deepEqual(fallbacks(), []);
+    // Another page holds none of the first one's elements: the description is used, and said to be.
+    const second = await context.newPage();
+    await second.goto(url);
+    await run('click {{eve}}', second);
+    assert.equal(await second.locator('#told').textContent(), 'eve ');
+    assert.match(String(fallbacks()[0]?.detail), /eve\.live/);
+    // One looked for in an element of the first page is not looked for elsewhere: it could be another.
+    await assert.rejects(run('click {{di.query}}', second), /found neither/);
+  });
+  assert.equal(data.get('cy'), undefined);
 });

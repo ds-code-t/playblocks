@@ -12,7 +12,7 @@ import {
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, join, relative, resolve } from 'node:path';
 import { humanGesture } from '../driver/index.ts';
-import { ACT_NAMES, type ActFields, type ActName, gestureOf } from './gestures.ts';
+import { ACT_NAMES, type ActFields, type ActName, gestureOf, TICKS } from './gestures.ts';
 import { diagnose } from '../watch/index.ts';
 import { crop, decodePng, drawMarks, encodePng, MARK_TINTS } from '../select/index.ts';
 import { regionDiff } from '../records/index.ts';
@@ -53,6 +53,7 @@ import {
   sliceOf,
   Snapshot,
   type SNode,
+  tickedPartly,
 } from '../snapshot/index.ts';
 import {
   dialogLine,
@@ -690,7 +691,7 @@ async function actOn(
         'E_INPUT',
         `a point on the page takes click, dblclick, rightclick or hover, not ${i.action}`,
       );
-    if (!probe) throw new PbError('E_INPUT', `${i.action} needs an element`);
+    if (!probe || TICKS.has(i.action)) throw new PbError('E_INPUT', `${i.action} needs an element`);
     m.gate?.(s, 'agent');
     await m.input(s, () => s.driver.act('page', probe), ctx.signal);
     return told({ target: 'page', action: i.action, ...(fields.at ? { at: fields.at } : {}) });
@@ -712,6 +713,7 @@ async function actOnElement(
   fields: ActFields,
   doings?: Doings,
 ) {
+  const before = s.last;
   const loc = await locate(m, s, i.target, ctx.mode);
   if (doings) notePage(doings, loc.snap);
   const r = await revealNode(m, s, loc.snap, loc.node);
@@ -719,19 +721,61 @@ async function actOnElement(
     notePage(doings, r.snap);
     noteActed(doings, r.node.ref, r.snap);
   }
-  const gesture = gestureOf(i.action, fields, r.node.states);
-  if (gesture)
+  await giveGesture(m, s, r, i.action, fields, { older: r.snap === before, signal: ctx.signal });
+  return { ref: r.node.ref, action: i.action, ...(r.did ? { revealed: r.did } : {}), url: s.page?.url() };
+}
+
+/** Whether a box is ticked, as its snapshot says; nothing for one ticked in part. What is no box is refused. */
+function ticked(n: SNode): boolean | undefined {
+  if (n.states.includes('checked')) return true;
+  if (n.states.includes('unchecked')) return false;
+  if (tickedPartly(n.el)) return undefined;
+  throw new PbError('E_INPUT', `${brief(n)} is no box that is checked or not`, {
+    possibleCause:
+      'the box itself may be another element, beside this one or inside it (click presses this one)',
+  });
+}
+
+/**
+ * Give an element one of act's gestures, found again once when the page changed since its snapshot. A
+ * box is asked how it is now: a snapshot from before the call (`older`) may be older than what ticked
+ * it. One ticked in part goes either way when it is pressed, so it is pressed once more where it went
+ * the other way.
+ */
+export async function giveGesture(
+  m: SessionManager,
+  s: Session,
+  at: { snap: Snapshot; node: SNode },
+  name: ActName,
+  fields: ActFields,
+  o: { older: boolean; signal?: AbortSignal },
+): Promise<void> {
+  let to = at;
+  const again = async () => {
+    const id = identityOf(to.snap, to.node.ref, { live: s.driver.liveOf?.()?.(to.node.ref) });
+    const snap = await m.snap(s);
+    to = { snap, node: snap.node(replay(snap, id, { liveOf: s.driver.liveOf?.() }).ref) };
+  };
+  const press = async (is?: boolean) => {
+    const gesture = gestureOf(name, fields, is);
+    if (!gesture) return;
+    const act = () => m.input(s, () => s.driver.act(to.node.ref, gesture), o.signal);
     try {
-      await m.input(s, () => s.driver.act(r.node.ref, gesture), ctx.signal);
+      await act();
     } catch (e) {
       if ((e as PbError).code !== 'E_STALE_REF') throw e;
-      // The page changed since the snapshot: find the element again once.
-      const id = identityOf(r.snap, r.node.ref, { live: s.driver.liveOf?.()?.(r.node.ref) });
-      const fresh = await m.snap(s);
-      const again = replay(fresh, id, { liveOf: s.driver.liveOf?.() });
-      await m.input(s, () => s.driver.act(again.ref, gesture), ctx.signal);
+      await again();
+      await act();
     }
-  return { ref: r.node.ref, action: i.action, ...(r.did ? { revealed: r.did } : {}), url: s.page?.url() };
+  };
+  if (!TICKS.has(name)) return press();
+  if (o.older) await again();
+  const is = ticked(to.node);
+  await press(is);
+  if (is !== undefined) return;
+  await again();
+  const now = ticked(to.node);
+  if (now !== undefined) await press(now);
 }
 
 const wait = defineOp({

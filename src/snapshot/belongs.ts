@@ -1,6 +1,6 @@
 // Belonging (`of`), as the thing on its right defines it: its type's `of` part says how a part of
-// each type is one of it, and a part it does not name is one of it by being inside it. One answer for
-// a description found in the frame (`query.ts`) and for the evaluator's relations (the steps module).
+// each type is one of it, and a part it does not name is one of it by being inside it. The place words
+// (`places.ts`) ask it.
 import { getCategory, slotOf } from '../element-types/index.ts';
 import { byIdFrom } from './ids.ts';
 import type { SNode } from './model.ts';
@@ -72,9 +72,11 @@ const WAYS: Record<string, (of: SNode[]) => Stands> = {
 const els = (of: SNode[]) => of.map((o) => o.el);
 
 /** The types on both sides of a relation: the thing placed, and the whole it is placed by. */
-interface Sides {
+export interface Sides {
   self?: string;
   other?: string;
+  /** The whole is several things named together (`the 3rd to last Cells`): each of them is in them. */
+  several?: boolean;
 }
 
 /** Whether a thing is one of any of these (`of`), as the type of the whole says a thing of its type belongs to it. */

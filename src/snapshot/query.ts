@@ -13,7 +13,6 @@ import {
   stateRow,
   stateByVariant,
   stateShows,
-  nearPixels,
   seeksUnseen,
   typesTelling,
   typeTags,
@@ -22,7 +21,8 @@ import { editDistance, PbError } from '../registry/index.ts';
 import type { Box, Level, RevealAction, SNode } from './model.ts';
 import type { Snapshot } from './snapshot.ts';
 import { xpath } from './xpath.ts';
-import { belongsTo, isItsCells, opensOf, standsIn } from './belongs.ts';
+import { opensOf } from './belongs.ts';
+import { distance, placedBy } from './places.ts';
 import { roleOf } from './roles.ts';
 import {
   hasWords,
@@ -85,21 +85,8 @@ export function toMatch(n: SNode): Match {
   return m;
 }
 
-const lc = (s: string) => s.toLowerCase();
+const _lc = (s: string) => s.toLowerCase();
 const normText = (s: string) => s.replace(/\s+/g, ' ').trim().toLowerCase();
-
-function center(b: Box): [number, number] {
-  return [b.x + b.w / 2, b.y + b.h / 2];
-}
-
-function distance(a: SNode, b: SNode): number {
-  if (a.box && b.box) {
-    const [ax, ay] = center(a.box);
-    const [bx, by] = center(b.box);
-    return Math.hypot(ax - bx, ay - by);
-  }
-  return Math.abs(a.order - b.order) * 40;
-}
 
 /** A node's name, label, text or value against the text, by the description's comparing word and adverb. */
 function nodeTextMatches(n: SNode, text: string, d: Description, snap?: Snapshot, held = false): boolean {
@@ -232,9 +219,6 @@ let namesNow = (): NameLists => ({
 export function useNameLists(f: () => NameLists): void {
   namesNow = f;
 }
-
-/** How far two boxes may lie over each other, in pixels, and still only touch: a shared border. */
-const TOUCH = 2;
 
 /** Keep only the innermost of nested matches (text found in a cell and its row). */
 function innermost(_snap: Snapshot, list: SNode[]): SNode[] {
@@ -525,52 +509,14 @@ export function matchDescription(
     }
     const targets = matchDescription(snap, c.target, ctxPool);
     if (!targets.length) return [];
-    switch (c.rel) {
-      case 'in': {
-        // A Column is its cells: what is in it is one of them or inside one.
-        const within = standsIn(targets, c.target.category, isItsCells(c.target.category));
-        const sections = new Set(targets.map((t) => lc(t.name)));
-        list = list.filter((n) => within(n) || (!!n.section && sections.has(lc(n.section))));
-        break;
-      }
-      case 'of':
-        list = list.filter(belongsTo(targets, { self: d.category, other: c.target.category }));
-        break;
-      case 'after':
-        list = list.filter((n) => n.order > targets[0].order && !n.el.contains(targets[0].el));
-        break;
-      case 'before':
-        list = list.filter((n) => n.order < targets[0].order && !n.el.contains(targets[0].el));
-        break;
-      case 'near': {
-        const near = list
-          .filter((n) => !targets.includes(n) && !n.el.contains(targets[0].el))
-          .map((n) => ({ n, d: Math.min(...targets.map((t) => distance(n, t))) }))
-          // How close counts is the placed thing's own (its type's `relations: { near }`).
-          .filter((x) => x.d <= nearPixels(d.category));
-        sortByDistance = near.sort((a, b) => a.d - b.d).map((x) => x.n);
-        // Without an ordinal, "near" means the nearest one.
-        list = d.ordinal === undefined ? sortByDistance.slice(0, 1) : sortByDistance;
-        break;
-      }
-      default: {
-        list = list.filter((n) =>
-          targets.some((t) => {
-            if (!n.box || !t.box) return false;
-            const [nx, ny] = center(n.box);
-            const [tx, ty] = center(t.box);
-            // Beside it, over or under it: some part of one faces the other. Where they only touch,
-            // as the cells of a table share a border, they face nothing.
-            const row = Math.abs(ny - ty) < (n.box.h + t.box.h) / 2 - TOUCH;
-            const column = Math.abs(nx - tx) < (n.box.w + t.box.w) / 2 - TOUCH;
-            if (c.rel === 'above') return ny < t.box.y && column;
-            if (c.rel === 'below') return ny > t.box.y + t.box.h && column;
-            if (c.rel === 'left of') return nx < t.box.x && row;
-            return nx > t.box.x + t.box.w && row;
-          }),
-        );
-      }
-    }
+    // The one answer to where a thing stands (`places.ts`), which a check asks too.
+    const { category: other, plural: several } = c.target;
+    list = list.filter(placedBy(c.rel, targets, { self: d.category, other, several })!);
+    if (c.rel !== 'near') continue;
+    const far = new Map(list.map((n) => [n, Math.min(...targets.map((t) => distance(n, t)))]));
+    sortByDistance = list.sort((a, b) => far.get(a)! - far.get(b)!);
+    // One thing near another is the nearest one; the 2nd is the next, and several are all of them.
+    list = d.ordinal === undefined && !d.plural ? sortByDistance.slice(0, 1) : sortByDistance;
   }
   // Human mode: what a person must open, hover or select to see counts only when nothing a person
   // sees (or scrolls to) answers (a closed list beside its open dropdown is not the dropdown).

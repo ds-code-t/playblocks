@@ -1,15 +1,4 @@
-// PlayBlocks' selector engine in Playwright's isolated world (pb=): it holds the elements a step
-// found in the frame, by pins. A step finds in the frame (`pagefind.ts`) and gives Playwright the
-// element through a pin chained on it ("pinSet"); "pin" gives it back by the one identity check
-// (`src/snapshot/same.ts`, put here as it is): the same element while it is in the page (its row's
-// key agreeing), else the trusted list in its order (attributes, then what it shows), taken when it
-// was held; keys that disagree or none left, nothing is returned and the step fails rather than act
-// on the wrong element. After a step on it, "pinRetake" takes its keys again where it is now
-// (chained on where it was dropped, it looks there too). Held in each frame's isolated world, never
-// written into the page.
-import type { Locator, Page } from '@playwright/test';
 import { type WorldEngine, worldEngine } from '../driver-browser/index.ts';
-import { PbError } from '../registry/index.ts';
 import {
   CONTAINER_SEL,
   IDENTITY_KEYS,
@@ -182,41 +171,4 @@ export function hasPicture(q: string): boolean {
   } catch {
     return false;
   }
-}
-
-/**
- * Run a query with picture operands on a live page: the frame and a picture of the page, the query
- * run there, and each match held for input as a step holds what it finds (no code left in the page).
- */
-export async function locatePicture(
-  page: Page,
-  q: string,
-  mode: 'human' | 'full' = 'human',
-): Promise<Locator> {
-  const { pageFrame } = await import('./capture.ts');
-  const { hold } = await import('./pagefind.ts');
-  const { Snapshot, snapshotBackend, pictureTransform } = await import('../snapshot/index.ts');
-  const { select, decodePng } = await import('../select/index.ts');
-  // The page's frame for this moment, shared with the other steps that read it.
-  const { snap: kept, driver } = await pageFrame(page);
-  const file = { ...kept.file, ...(kept.file.frame ? { frame: { ...kept.file.frame } } : {}) };
-  // One frame of reference for tree and picture: CSS-scale pixels, the scroll at the shot. The
-  // picture is the window's, what a person sees, as the finder scores a picture operand.
-  const pic = await driver.picture();
-  const treeScroll = file.frame?.scroll ?? pic.scroll;
-  if (file.frame) Object.assign(file.frame, { imageAt: pic.at, imageScale: 1 });
-  const snap = new Snapshot(file);
-  const shot = decodePng(pic.png);
-  const shotTransform = pictureTransform(treeScroll, { fullPage: false, scroll: pic.scroll, imageScale: 1 });
-  const r = select(snapshotBackend(snap, { mode, screenshot: shot, cwd: process.cwd(), shotTransform }), q);
-  if (!r.nodes.length)
-    throw new PbError('E_NOT_FOUND', `nothing matches ${q}`, {
-      possibleCause: `nothing may come close enough to the query; the nearest: ${r.stages
-        .flatMap((s) => s.scores ?? [])
-        .slice(0, 3)
-        .map((s) => `${s.node} scored ${s.score}`)
-        .join('; ')}`,
-    });
-  const held = await Promise.all(r.nodes.map((n) => hold(page, kept, driver, kept.node(n.ref))));
-  return held.reduce((a, b) => a.or(b));
 }

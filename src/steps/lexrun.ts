@@ -3,7 +3,7 @@
 // of the moment, found by the one engine as a step finds them; every relation, text and reading is
 // read from the frame, so nothing runs in the page. A state is what a person sees of the element
 // (`seen.ts`), the same reader a check uses.
-import { customCategory, type Description, getCategory, nearPixels } from '../element-types/index.ts';
+import { customCategory, type Description, getCategory } from '../element-types/index.ts';
 import {
   type Adapter,
   DataNode,
@@ -20,13 +20,12 @@ import { PbError } from '../registry/index.ts';
 import { parseQuery } from '../select/index.ts';
 import { currentSettings } from '../settings/index.ts';
 import {
-  belongsTo,
   labelTied,
+  placedBy,
   type Query,
   query,
   type Snapshot,
   type SNode,
-  standsIn,
   thingQuery,
   tickedPartly,
 } from '../snapshot/index.ts';
@@ -151,49 +150,17 @@ function pageAdapter(deps: PageDeps): Adapter<PageNode> {
     async relate(n, word, other, types) {
       const o = inFrameOf(n, other);
       if (!o) return false;
-      const [x, y] = [n.node.el, o.el];
-      switch (word) {
-        case 'of':
-          return belongsTo([o], types)(n.node);
-        case 'in':
-          return standsIn([o], types?.other, false)(n.node);
-        case 'before':
-        case 'after':
-          // By their order in the frame; what holds the other is neither before nor after it.
-          if (x === y || x.contains(y) || y.contains(x)) return false;
-          return word === 'before' ? n.node.order < o.order : n.node.order > o.order;
-        default: {
-          const [a, b] = [n.node.box, o.box];
-          if (!a || !b) return false;
-          const cx = (r: typeof a) => r.x + r.w / 2;
-          const cy = (r: typeof a) => r.y + r.h / 2;
-          switch (word) {
-            case 'above':
-              return a.y + a.h <= b.y + 1;
-            case 'below':
-              return a.y >= b.y + b.h - 1;
-            case 'left of':
-              return a.x + a.w <= b.x + 1;
-            case 'right of':
-              return a.x >= b.x + b.w - 1;
-            case 'overlaps':
-              return a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
-            case 'near':
-              // How close counts is the placed thing's own (its type's relations part), 200 pixels unset.
-              return Math.hypot(cx(a) - cx(b), cy(a) - cy(b)) <= nearPixels(types?.self) && x !== y;
-            default:
-              // A line that holds a place word with no meaning is refused as it is read (meaning.ts).
-              throw new PbError('E_INPUT', `nothing says when one thing is \`${word}\` another`);
-          }
-        }
-      }
+      const stands = placedBy(word, [o], types);
+      // A line that holds a place word with no meaning is refused as it is read (meaning.ts).
+      if (!stands) throw new PbError('E_INPUT', `nothing says when one thing is \`${word}\` another`);
+      return stands(n.node);
     },
     async standing(set, word, others, types) {
-      if ((word !== 'in' && word !== 'of') || !set.length) return undefined;
-      const { snap } = set[0];
+      const snap = set[0]?.snap;
+      if (!snap || !set.every((n) => n.snap === snap)) return undefined;
       const of = others.map((o) => inFrameOf(set[0], o)).filter((x): x is SNode => !!x);
-      const stands = word === 'of' ? belongsTo(of, types) : standsIn(of, types?.other, true);
-      return set.every((n) => n.snap === snap) ? set.filter((n) => stands(n.node)) : undefined;
+      const stands = placedBy(word, of, types);
+      return stands && set.filter((n) => stands(n.node));
     },
     // What the element holds, which every comparison word reads: a field holds what is typed in
     // it, a dropdown the options chosen (their words, not their codes), and anything else its text.

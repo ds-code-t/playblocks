@@ -222,6 +222,7 @@ function project(t: TestContext) {
   return {
     call: (...a: string[]) => main(a, { out: () => {}, cwd: own, env: {} }),
     text,
+    write: (where: keyof typeof at, v: string) => writeFileSync(join(own, at[where]), v),
     types: (where: keyof typeof at) => YAML.parse(text(where)).categories as Record<string, unknown>,
   };
 }
@@ -256,6 +257,40 @@ test('defs.add writes every part of an element type it is given, and refuses a p
   const big = types('project')['Big Button'] as { tags: string[]; variants: Record<string, string>[] };
   assert.deepEqual(big.tags, ['pressable']);
   assert.deepEqual([big.variants[0].usual, big.variants[0].keep], ['Button', 'css=.big']);
+});
+
+test('a type that is refused stops a run and a check, and no other type from being shown or saved', async (t) => {
+  const { call, write } = project(t);
+  for (const where of ['project', 'Pega'] as const) {
+    const own = where === 'Pega' ? ['--profile', 'Pega'] : [];
+    write(where, 'categories:\n  Odd Card:\n    query: css=.odd\n    zzz: 1\n  Fine Card: css=.fine\n');
+    const show = async (name: string) => {
+      const r = await call('categories.show', name, ...own);
+      assert.ok(r.ok, JSON.stringify(r.err));
+      return r.items![0] as { source: string; refused?: string; definition: object };
+    };
+    // It is shown as it is written, with why; those after it in the file, and PlayBlocks' own, as ever.
+    const odd = await show('Odd Card');
+    assert.match(odd.refused!, /"odd card" has "zzz", which is no part of a type/i);
+    assert.deepEqual(odd.definition, { query: 'css=.odd', zzz: 1 });
+    assert.equal((await show('Fine Card')).refused, undefined);
+    assert.equal((await show('Button')).source, 'built-in');
+    // Another is saved beside it; it is saved only once it is mended.
+    assert.ok((await call('categories.set', 'Fine Card', 'css=.finer', ...own)).ok);
+    const still = await call(
+      'categories.set',
+      'Odd Card',
+      '--definition',
+      '{"query":"css=.odd","yyy":1}',
+      ...own,
+    );
+    assert.match(String(still.err?.msg), /not changed: .*has "yyy"/);
+    // What runs steps, or checks them, stops at it.
+    if (where === 'project') assert.match(String((await call('check')).err?.msg), /has "zzz"/);
+    else assert.match(String((await call('profile.effective', 'Pega')).err?.msg), /has "zzz"/);
+    assert.ok((await call('categories.set', 'Odd Card', '--definition', '{"query":"css=.odd"}', ...own)).ok);
+    assert.equal((await show('Odd Card')).refused, undefined);
+  }
 });
 
 test('defs.copy keeps every part of a type, out of PlayBlocks, the project and a profile', async (t) => {

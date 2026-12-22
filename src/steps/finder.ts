@@ -34,6 +34,7 @@ import type { StepAction, Target } from './grammar.ts';
 import { hasPicture } from './pagequery.ts';
 import { identityFallback, trustedKeys } from './profiles.ts';
 import { loadSelectorFiles } from './session.ts';
+import { isMany } from './tally.ts';
 
 /** The identity setting's limits. */
 const limits = () => {
@@ -87,6 +88,8 @@ export interface DriverState {
   with?: Description['context'];
   /** What a context leaves out (`not in the "Ads" Section, …`, `not near …`): each a relation no match may have. */
   apart?: Description['context'];
+  /** Where the line's contexts were looked for themselves: the place before them. */
+  from?: DriverState;
 }
 
 /** A query as a tree: one given as text is read as text. */
@@ -184,9 +187,10 @@ function targetQuery(t: Exclude<Target, { it: true }>, readingOrder = false): { 
   }
   // On a desktop the ordinal counts the drawn boxes in reading order, so it is kept apart
   // and picked from every match; on a page the query's own order stays.
+  const all = { ...t, every: false, plural: isMany(t) };
   if (readingOrder && t.ordinal !== undefined && !t.every)
-    return { q: thingQuery({ ...t, ordinal: undefined, every: false }), ordinal: t.ordinal };
-  return { q: thingQuery({ ...t, every: false }) };
+    return { q: thingQuery({ ...all, ordinal: undefined }), ordinal: t.ordinal };
+  return { q: thingQuery(all) };
 }
 
 /**

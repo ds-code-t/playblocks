@@ -20,6 +20,14 @@ import { isPlural } from './tree.ts';
 import { definitionOf } from './definitions.ts';
 import { asksTruth, countsAs, DataNode, isAnyThing, isDataType } from './data.ts';
 
+/** What a relation is told of its two sides: their types, and whether the other side is several things named together. */
+interface Sides {
+  self?: string;
+  other?: string;
+  /** `in the 3rd to last Cells`: a thing is in them, too, by being one of them. */
+  several?: boolean;
+}
+
 export interface Adapter<N> {
   /** Every element of a type (any element when undefined), in page order, inside `within` when given. */
   /**
@@ -34,19 +42,14 @@ export interface Adapter<N> {
   state(n: N, state: string): Promise<boolean>;
   /**
    * A relation between two elements, defined by the whole (hard rule): in, of, near, before, after,
-   * above, below, left of, right of, overlap. `of` falls back to `in` where a type defines nothing.
+   * above, below, left of, right of, overlaps. `of` falls back to `in` where a type defines nothing.
    */
-  relate(n: N, word: string, other: N, types?: { self?: string; other?: string }): Promise<boolean>;
+  relate(n: N, word: string, other: N, sides?: Sides): Promise<boolean>;
   /**
    * The members of a set that stand so to one of the others at least, asked at once: a table of a
    * thousand rows has too many cells and columns to ask each pair. Undefined: each is asked (`relate`).
    */
-  standing?(
-    set: N[],
-    word: string,
-    others: N[],
-    types?: { self?: string; other?: string },
-  ): Promise<N[] | undefined>;
+  standing?(set: N[], word: string, others: N[], sides?: Sides): Promise<N[] | undefined>;
   /** The text a value comparison reads (an element's content). */
   text(n: N): Promise<string>;
   /** A part or a reading of an element (value, content, label, name, number...); default: its default value. */
@@ -192,6 +195,13 @@ export function everyNth<T>(set: T[], p: Position): T[] {
 }
 
 // ---------- the evaluator ----------
+
+/** What a relation's two sides are, for the adapter: the whole on the right defines what `in` and `of` mean. */
+const sidesOf = (self: string | undefined, other: Operand | Fixed<unknown>): Sides => ({
+  ...(self ? { self } : {}),
+  ...(other.kind === 'thing' && other.type ? { other: other.type } : {}),
+  ...(other.kind !== 'fixed' && isPlural(other) ? { several: true } : {}),
+});
 
 export class Evaluator<N> {
   readonly a: Adapter<N>;
@@ -411,8 +421,7 @@ export class Evaluator<N> {
     if (f.kind !== 'couple' || !this.a.standing) return undefined;
     const to = f.object as Operand | Fixed<N>;
     if (to.kind !== 'fixed' || !to.by || quantityIn(to.by)) return undefined;
-    const types = { ...(type ? { self: type } : {}), ...(to.by.type ? { other: to.by.type } : {}) };
-    const hit = await this.a.standing(set, f.word, to.nodes, types);
+    const hit = await this.a.standing(set, f.word, to.nodes, sidesOf(type, to.by));
     if (!hit || !f.not) return hit;
     const standing = new Set(hit);
     return set.filter((n) => !standing.has(n));
@@ -669,16 +678,9 @@ export class Evaluator<N> {
         : object.kind === 'thing'
           ? await this.nodes({ ...object, quant: undefined, test: undefined }, scope)
           : (await this.set(object, scope)).flatMap((x) => ('node' in x ? [x.node] : []));
-    // The types on both sides, so the whole can define what `of` means.
     const said = object.kind === 'fixed' ? object.by : object.kind === 'thing' ? object : undefined;
-    const types = {
-      ...(type ? { self: type } : {}),
-      ...(said?.type ? { other: said.type } : {}),
-    };
-    const rel = async (o: N) =>
-      word === 'between'
-        ? false
-        : (word === 'in' && (await this.a.same(n, o))) || (await this.a.relate(n, word, o, types));
+    const sides = sidesOf(type, said ?? object);
+    const rel = async (o: N) => word !== 'between' && this.a.relate(n, word, o, sides);
     if (word === 'between') {
       const ends = object.kind === 'thing' ? await this.nodes(object, scope) : others;
       const to = and as Operand | Fixed<N> | undefined;

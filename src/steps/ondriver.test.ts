@@ -3,9 +3,11 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
+import { data } from '../data/index.ts';
 import type { Driver } from '../driver/index.ts';
 import { driverHost, runOnDriver } from './ondriver.ts';
 import { registerCategory } from '../element-types/index.ts';
+import { setSettings } from '../settings/index.ts';
 
 const SHOP = JSON.parse(
   readFileSync(join(import.meta.dirname, '..', 'snapshot', 'fixtures', 'shop.json'), 'utf8'),
@@ -651,7 +653,7 @@ test('conditions look once, and what they found is `it`; loops go through what t
   await assert.rejects(run('for every "Nope" Row, click the "Open" Button'), /nothing to repeat for/);
 });
 
-test('a name kept on a live session is the same element later, in the line and as a place', async () => {
+test('a name kept on a live session is the same element later, in the line and as a place', async (t) => {
   const { run } = await orders();
   // A driver points back to itself, and what walks a saved value never follows it there.
   const { namedElement } = await import('../data/index.ts');
@@ -666,6 +668,15 @@ test('a name kept on a live session is the same element later, in the line and a
   await run('click the "Open" Button in the Row containing "Milk" as "m"');
   assert.deepEqual(await press('click the "Open" Button in {{m}}'), [OPEN[1]]);
   assert.deepEqual(await press('for every Row as "r", click the "Open" Button in {{r}}'), OPEN);
+  // By its description too: looked for where the loop looked, each pass its own place in the set, and
+  // the name never falls back to the element itself.
+  setSettings(data.scope, { namedFallback: 'error' });
+  t.after(() => setSettings(data.scope, { namedFallback: 'warn' }));
+  assert.deepEqual(await press('for every "Open" Button as "o", click {{o.query}}'), OPEN);
+  assert.deepEqual(await press('for every Row as "r", click the "Open" Button in {{r.query}}'), OPEN);
+  assert.deepEqual(await press('in the 2nd Row, for every "Open" Button as "o", click {{o.query}}'), [
+    OPEN[1],
+  ]);
 });
 
 test('a phrase that says `immediately` looks once on a driver too, and the next one has its time again', async () => {

@@ -84,8 +84,8 @@ import {
   referenceRoots,
 } from '../template/index.ts';
 import { causeLine, possibleCauses } from './causes.ts';
-import { pinEngine, registerEngine } from './pagequery.ts';
-import { hold, isHeld, nodeNow, pageFinder, retake } from './pagefind.ts';
+import { registerEngine } from './pagequery.ts';
+import { hold, isHeld, KeptOnPage, nodeNow, pageFinder, retake } from './pagefind.ts';
 import { packAttrs, packPrefixes } from './packs.ts';
 import { ensureProfile, loadProfileBlocks, profileSections, warnIfDistrusted } from './profiles.ts';
 import {
@@ -153,7 +153,7 @@ import {
   switchApp,
   unfocusApps,
 } from './apps.ts';
-import { type BrowserDriver, engineIn, shot, windowOf } from '../driver-browser/index.ts';
+import { type BrowserDriver, shot, windowOf } from '../driver-browser/index.ts';
 import { type DriverHost, type DriverState, HeldNode, looksAnywhere } from './finder.ts';
 import { doneInApp, lookOnDriver, phraseOnDriver, type TestKit } from './ondriver.ts';
 import {
@@ -223,11 +223,17 @@ import { type ListPlace, overList, waitedFor, waitShown } from './lists.ts';
 import { actedOnWords, nameFound } from './nameas.ts';
 import {
   findNamedLocator,
+  keepAppPlace,
+  keepPlace,
+  type LookedIn,
+  lookedFrom,
+  type Member,
+  memberNow,
   namedInApp,
   namedTarget,
   nameLocator,
   nameNode,
-  readTarget,
+  type NamedTarget,
   typeNamed,
 } from './named.ts';
 import { isMany } from './tally.ts';
@@ -564,23 +570,27 @@ function useInside(ctx: RunCtx): void {
 }
 
 /**
- * Where a loop's "as" name goes: the data side stores a named element (its
- * description, trusted key and snapshot, with .live and .query). The default saves the member as it
- * was found; the data builder replaces it with its own store.
+ * Keep a loop's member under its name (`as "order"`): an element as a named element, with the words
+ * of the loop's set and its place in it, to be looked for again where the loop looks; a value as it is.
  */
-type NamedElementStore = (
+async function nameMember(
   name: string,
   item: unknown,
-  found: { what: string; at?: Place },
-) => void | Promise<void>;
-const namedStore: NamedElementStore = async (name, item, found) => {
-  // An element: the data side's named element (description, trusted key, snapshot; .live, .query).
-  const at = found.at;
+  what: string,
+  at: Place | undefined,
+  member: Member | undefined,
+  ctx: RunCtx,
+): Promise<void> {
   if (!at) data.set(name, item);
   else if ('loc' in at)
-    await nameLocator(name, at.loc, { type: typeNamed(found.what), description: found.what });
-  else if (at.node) nameNode(name, at.app.host, at.node, found.what);
-};
+    await nameLocator(name, at.loc, {
+      type: typeNamed(what),
+      description: what,
+      from: await keepPagePlace(ctx, ctx.at, member),
+    });
+  else if (at.node)
+    nameNode(name, at.app.host, at.node, what, await keepAppPlace(at.app.host, placeIn(at.app, ctx), member));
+}
 
 /** The short "no action" label: the step ran on nothing, so nothing was done. */
 function noActionLabel(a: StepAction, why: 'no' | 'not' | 'empty'): void {
@@ -732,7 +742,7 @@ async function foundSet(
 async function forEachItem(
   what: string | unknown[] | LexOperand | Description,
   o: EachOptions,
-  body: (item: unknown, at?: Place) => unknown | Promise<unknown>,
+  body: (item: unknown, at: Place | undefined, k: number) => unknown | Promise<unknown>,
   ctx?: RunCtx,
 ): Promise<number> {
   let got = await itemsOf(what, ctx);
@@ -753,9 +763,9 @@ async function forEachItem(
     startPass(item, k + 1, !!o.context && !at);
     if (o.context && at) {
       const here = await at(k);
-      if (here) await inPlace(here, () => body(item, here));
+      if (here) await inPlace(here, () => body(item, here, k));
       else recordEvent({ type: 'log', level: 'warn', msg: `repeat: item ${k + 1} is gone; skipped` });
-    } else await body(item);
+    } else await body(item, undefined, k);
   }
   return items.length;
 }
@@ -878,26 +888,27 @@ async function finderFor<T extends Target>(
   };
 }
 
-/** A named element by its trusted key: the one element the frame has for it, in the place the step looks or that place itself. */
-function namedByKey(ctx: RunCtx): (css: string) => Promise<Locator | undefined> {
-  return async (css) => {
-    const { snap, driver } = await pageFrame(ctx.page);
-    const own = parseQuery(`css=${css}`);
-    const scope = ctx.at.scope;
-    const place = typeof scope === 'string' ? parseQuery(scope) : scope;
-    const q: Query = place
-      ? {
-          op: 'or',
-          args: [
-            { op: 'within', scope: place, inner: own },
-            { op: 'and', args: [place, own] },
-          ],
-        }
-      : own;
-    const hits = query(snap, q, { mode: 'full' });
-    return hits.length === 1 ? hold(ctx.page, snap, driver, snap.node(hits[0].ref)) : undefined;
-  };
-}
+/** The place the phrases look in on this page, kept with a name. */
+const keepPagePlace = (ctx: RunCtx, at: DriverState, member?: Member): Promise<LookedIn<KeptOnPage>> =>
+  keepPlace(
+    at,
+    async (ref) => {
+      const { snap, driver } = await pageFrame(ctx.page);
+      const n = snap.byRef.get(ref);
+      return n && new KeptOnPage(await hold(ctx.page, snap, driver, n));
+    },
+    member,
+  );
+
+/** The element a name stands for, on the page in focus: itself, or what its description finds where it was looked for. */
+const namedOnPage = (ref: NamedTarget, ctx: RunCtx): Promise<Locator> =>
+  findNamedLocator(ref, ctx.page, async (what, at) => {
+    const there: RunCtx = { ...ctx, prev: undefined, at };
+    if (!('of' in what)) return findOne(what, there);
+    const time = ctx.timeout ?? currentSettings().waitTime ?? 5000;
+    const n = await memberNow(what, pageEvaluator(there), time);
+    return n && holdFound(there, n);
+  });
 
 /** A thing placed in a named element (`in {{d}}`): the thing without that place, and the place as a query of the frame now. */
 async function namedPlace<T extends Target>(ctx: RunCtx, t: T): Promise<{ t: T; named?: string }> {
@@ -905,11 +916,7 @@ async function namedPlace<T extends Target>(ctx: RunCtx, t: T): Promise<{ t: T; 
   const d = t as Description;
   const c = d.context.find((x) => x.rel === 'in' && namedTarget(x.target));
   if (!c) return { t };
-  const got = await findNamedLocator(namedTarget(c.target)!, namedByKey(ctx), (desc) =>
-    findOne(readTarget(desc), ctx).catch(() => undefined),
-  );
-  if (got.warning) recordEvent({ type: 'log', level: 'warn', msg: got.warning });
-  const now = got.found && (await nodeNow(got.found));
+  const now = await nodeNow(await namedOnPage(namedTarget(c.target)!, ctx));
   if (!now)
     throw new PbError('E_NOT_FOUND', `${c.target.text}: the named element was not found`, {
       possibleCause: 'this may be because the element it names is no longer on the page',
@@ -2028,11 +2035,12 @@ const PAGE_SIDE: LoopSide<RunCtx> = {
       const there = { ...a, inApp: undefined };
       return PAGE_SIDE.repeatEach(there, { ...ctx, app, appAt: undefined }, body);
     }
+    const set = a.lex?.query?.kind === 'thing' ? a.lex.query : undefined;
     await forEachItem(
-      a.lex?.query?.kind === 'thing' ? a.lex.query : e.what,
+      set ?? e.what,
       { need: e.need, context: e.context || !!e.as, shown: e.what },
-      async (item, at) => {
-        if (e.as) await namedStore(e.as, item, { what: e.what, at });
+      async (item, at, k) => {
+        if (e.as) await nameMember(e.as, item, e.what, at, set && { of: set, k }, ctx);
         return body?.(ctx);
       },
       ctx,
@@ -2310,7 +2318,8 @@ async function nameHere(a: StepAction, ctx: RunCtx): Promise<void> {
     every: (t) => foundSet({ ...t, every: true }, { ...ctx, prev: undefined }),
     hold: (n) => holdFound(ctx, n),
     async store(name, loc, what) {
-      await namedStore(name, loc, { what, at: { page: ctx.page, loc } });
+      const from = await keepPagePlace(ctx, lookedFrom(a, ctx.at));
+      await nameLocator(name, loc, { type: typeNamed(what), description: what, from });
     },
   });
 }
@@ -3049,17 +3058,13 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
 /** Run one phrase on the page, or by the test itself (opening, switching, values). */
 async function onPage(a: StepAction, ctx: RunCtx): Promise<unknown> {
   // A named element as the target: {{order}} or {{order.live}} by identity,
-  // {{order.query}} by its description again (the data side's findNamedLocator).
+  // {{order.query}} by its description again.
   const named = namedTarget(a.target);
   if (named && namedInApp(named))
     throw new PbError('E_NOT_FOUND', `${said(a)}: the app it was named in is closed`);
   if (named) {
-    const got = await findNamedLocator(named, namedByKey(ctx), (desc) =>
-      findOne(readTarget(desc), ctx).catch(() => undefined),
-    );
-    if (got.warning) recordEvent({ type: 'log', level: 'warn', msg: got.warning });
-    if (!got.found) throw new PbError('E_NOT_FOUND', `${said(a)}: the named element was not found`);
-    ctx.prev = got.found;
+    if (!ctx.page) throw noBrowser();
+    ctx.prev = await namedOnPage(named, ctx);
     return onPage({ ...a, target: { it: true } }, ctx);
   }
   if (a.lex) return lexPhrase(a, lexOn(a, ctx));
@@ -3588,25 +3593,6 @@ async function testPlan(
     }
   }
   return true;
-}
-
-/**
- * A locator for what a query matches in the frame now (AND, OR, NOT, >>, colours, named selectors,
- * element descriptions), each element held by its identity, for example
- * `await locateQuery('the "Save" Button AND NOT css=.ghost')`. Works with expect() on what it held.
- */
-export async function locateQuery(q: string, opts: { page?: Page; mode?: StepMode } = {}): Promise<Locator> {
-  const page = opts.page ?? currentPage();
-  if (!page)
-    throw new PbError('E_STATE', 'locateQuery() has no page', {
-      possibleCause: 'this may be because no page was given ({ page })',
-    });
-  const { snap, driver } = await pageFrame(page);
-  const nodes = query(snap, q, { mode: opts.mode ?? 'human' }).map((m) => snap.node(m.ref));
-  const held = await Promise.all(nodes.map((n) => hold(page, snap, driver, n)));
-  return held.length
-    ? held.reduce((x, y) => x.or(y))
-    : page.locator(`${engineIn(pinEngine(), page.mainFrame())}=${JSON.stringify({ pin: 'none' })}`);
 }
 
 void registerEngine();

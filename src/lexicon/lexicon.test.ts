@@ -79,7 +79,8 @@ function adapter(all: N[], vars: Record<string, unknown> = {}): Adapter<N> {
       if (s === 'unchecked') return !n.states?.includes('checked');
       return !!n.states?.includes(s);
     },
-    async relate(n, word, o) {
+    async relate(n, word, o, sides) {
+      if (word === 'in' && sides?.several && n === o) return true;
       if (word === 'in' || word === 'of') return inside(n, o);
       if (word === 'before') return n.order! < o.order! && !inside(n, o) && !inside(o, n);
       if (word === 'after') return n.order! > o.order! && !inside(n, o) && !inside(o, n);

@@ -27,6 +27,7 @@ import { canvasTextHere } from './canvastext.ts';
 import { PbError } from '../registry/index.ts';
 import { KIND_FOLDERS, treeValue } from '../data/index.ts';
 import { actorKey, registerActorName, unknownUser } from './grammar.ts';
+import type { RefusedType } from './tags.ts';
 
 export type StepMode = 'human' | 'full';
 
@@ -620,7 +621,27 @@ export function valueTypeFromFile(file: string, name: string, d: unknown): Value
   };
 }
 
-async function defineValueTypesFrom(root: string, file: string, valueTypes: unknown): Promise<void> {
+/** Take in a type; one that is refused is told of, and the others are taken in all the same. */
+async function takeIn(
+  refused: RefusedType[],
+  kind: RefusedType['kind'],
+  name: string,
+  take: () => void | Promise<void>,
+): Promise<void> {
+  try {
+    await take();
+  } catch (e) {
+    if (!(e instanceof PbError)) throw e;
+    refused.push({ kind, name, error: e });
+  }
+}
+
+async function defineValueTypesFrom(
+  root: string,
+  file: string,
+  valueTypes: unknown,
+  refused: RefusedType[],
+): Promise<void> {
   if (valueTypes === undefined) return;
   const { defineValueType, withProfiles, wrongExamples } = await import('../lexicon/index.ts');
   const rel = relative(root, file).split(sep);
@@ -630,7 +651,7 @@ async function defineValueTypesFrom(root: string, file: string, valueTypes: unkn
   const { stepDefinitions, stepEngine } = await import('./core.ts');
   const chain = profile && profile !== 'default' ? ['default', ...profile.split('/')] : undefined;
   const engine = chain ? stepEngine(root, chain) : stepEngine(root);
-  for (const [name, d] of Object.entries(valueTypes as Record<string, unknown>)) {
+  const define = (name: string, d: unknown) => {
     const clash = engine.compiled.forms.find((f) => f.text === name.toLowerCase() && f.kind !== 'valuetype');
     if (clash)
       throw new PbError(
@@ -658,9 +679,11 @@ async function defineValueTypesFrom(root: string, file: string, valueTypes: unkn
         },
       );
     defineValueType(def, profile && profile !== 'default' ? { profile } : {});
-  }
+  };
+  for (const [name, d] of Object.entries(valueTypes as Record<string, unknown>))
+    await takeIn(refused, 'valuetype', name, () => define(name, d));
   // Its examples hold, once every type of the file is there (a variant may stand before its parent).
-  for (const name of Object.keys(valueTypes as object)) {
+  const checked = (name: string) => {
     const wrong = withProfiles(chain?.slice(1) ?? [], () => wrongExamples(name));
     if (wrong.length)
       throw new PbError(
@@ -672,10 +695,23 @@ async function defineValueTypesFrom(root: string, file: string, valueTypes: unkn
             'this may be because an example is not a value of the type, or because a writing is too narrow or too wide',
         },
       );
-  }
+  };
+  for (const name of Object.keys(valueTypes as object))
+    if (!refused.some((r) => r.kind === 'valuetype' && r.name === name))
+      await takeIn(refused, 'valuetype', name, () => checked(name));
 }
 
+/** Load the project's selector files, types and value types, as a run does: one that is refused stops it. */
 export async function loadSelectorFiles(root: string): Promise<void> {
+  const [first] = await loadTypes(root);
+  if (first) throw first.error;
+}
+
+/**
+ * The same for what shows and writes definitions (the definition editor, `categories.show`): every
+ * type that loads is there, and those refused are given back, each with its reason.
+ */
+export async function loadTypes(root: string): Promise<RefusedType[]> {
   const { catalog, entryValue } = await import('../data/index.ts');
   // The catalog rescans on its own schedule; reload only when the selector files changed.
   const files = [...catalog(root).values()].filter((e) => e.kind === 'selectors');
@@ -686,7 +722,8 @@ export async function loadSelectorFiles(root: string): Promise<void> {
   const sig = [...files.map((e) => e.file), ...profileTypes]
     .map((f) => `${f}:${statSync(f).mtimeMs}`)
     .join('|');
-  if (selectorsFrom === root && sig === selectorsSig) return;
+  if (selectorsFrom === root && sig === selectorsSig) return [];
+  const refused: RefusedType[] = [];
   const { registerSelector } = await import('../select/index.ts');
   const { registerCategory, unregisterCategory } = await import('../element-types/index.ts');
   // A category removed from a file (reset to its defaults) must not linger.
@@ -700,7 +737,7 @@ export async function loadSelectorFiles(root: string): Promise<void> {
       string,
       unknown
     >;
-    await defineValueTypesFrom(root, file, v.valueTypes);
+    await defineValueTypesFrom(root, file, v.valueTypes, refused);
   }
   for (const e of files) {
     const v = (entryValue(e, root) ?? {}) as Record<string, unknown>;
@@ -717,7 +754,7 @@ export async function loadSelectorFiles(root: string): Promise<void> {
       }
     }
     // A project's own value types: valueTypes: { order-id: { writings, of, reads … } }.
-    await defineValueTypesFrom(root, e.file, v.valueTypes);
+    await defineValueTypesFrom(root, e.file, v.valueTypes, refused);
     const thresholds = (v.thresholds ?? {}) as Record<string, number>;
     for (const [k, q] of Object.entries(v)) {
       if (k === 'categories' || k === 'thresholds' || k === 'overrides' || k === 'valueTypes') continue;
@@ -731,7 +768,7 @@ export async function loadSelectorFiles(root: string): Promise<void> {
     // states, hiddenNames, mousePath, look, fingerprints, copied }, or `removed` to take a built-in
     // type out of this project. extends, also and only are gone: the error shows the
     // reference that replaces them.
-    for (const [name, q] of Object.entries((v.categories ?? {}) as Record<string, unknown>)) {
+    const take = async (name: string, q: unknown) => {
       // What a type name may hold, for names a project writes.
       const { builtinCategory, checkTypeName } = await import('../element-types/index.ts');
       try {
@@ -776,10 +813,14 @@ export async function loadSelectorFiles(root: string): Promise<void> {
         }
       registerCategory(name, def as Parameters<typeof registerCategory>[1]);
       fileCategories.add(name);
-    }
+    };
+    for (const [name, q] of Object.entries((v.categories ?? {}) as Record<string, unknown>))
+      await takeIn(refused, 'type', name, () => take(name, q));
   }
   setOverrides(overrides);
   selectorsFrom = root;
-  selectorsSig = sig;
+  // One refused is asked again: what it was refused for may stand in another file (a tag, a state).
+  selectorsSig = refused.length ? '' : sig;
   (await import('./core.ts')).typesReadOf(root);
+  return refused;
 }

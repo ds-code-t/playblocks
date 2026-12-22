@@ -100,8 +100,6 @@ export {
   works,
   attempt,
   expect,
-  locatePicture,
-  locateQuery,
   type PbOptions,
   pb,
   type StepMode,

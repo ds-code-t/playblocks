@@ -158,19 +158,20 @@ export function withData<N>(inner: Adapter<N>): EveryHook<Adapter<N | DataNode>>
       if (s === 'blank') return t.trim() === '';
       return false;
     },
-    async relate(n, word, o, types) {
+    async relate(n, word, o, sides) {
       if (isData(n) || isData(o)) {
         if (!isData(n) || !isData(o)) return false;
+        if (word === 'in' && sides?.several && this.same(n, o)) return true;
         if (word === 'in' || word === 'of') return inside(n, o);
         if (word === 'before') return n.parent === o.parent && n.index < o.index;
         if (word === 'after') return n.parent === o.parent && n.index > o.index;
         return false;
       }
-      return inner.relate(n, word, o, types);
+      return inner.relate(n, word, o, sides);
     },
-    async standing(set, word, others, types) {
+    async standing(set, word, others, sides) {
       if (!inner.standing || set.some(isData) || others.some(isData)) return undefined;
-      return inner.standing(set as N[], word, others as N[], types);
+      return inner.standing(set as N[], word, others as N[], sides);
     },
     async text(n) {
       return isData(n) ? dataText(n) : inner.text(n);

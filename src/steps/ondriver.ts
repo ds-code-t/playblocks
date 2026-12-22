@@ -45,7 +45,15 @@ import {
 import type { IfItFails } from './modes.ts';
 import { keptWindow } from './maskshot.ts';
 import { nameFound } from './nameas.ts';
-import { findNamedNode, namedTarget, type NamedTarget, nameNode } from './named.ts';
+import {
+  findNamedNode,
+  keepAppPlace,
+  lookedFrom,
+  memberNow,
+  namedTarget,
+  type NamedTarget,
+  nameNode,
+} from './named.ts';
 import { warnIfDistrusted } from './profiles.ts';
 import { maskLine, maskUnread } from './readas.ts';
 import { copyOf } from './seen.ts';
@@ -300,11 +308,18 @@ function onDriver(
     },
     failSoftly: (a, err) => kit.failSoftly(a, err),
   };
-  /** The element a name stands for, found again. */
+  /** The element a name stands for: itself, or what its description finds where it was looked for. */
   const named = (ref: NamedTarget): Promise<PageNode> =>
-    findNamedNode(ref, h, async (t) => {
-      const node = (await find.now(finding(t), t))[0];
-      return node && { snap: h.last!, node };
+    findNamedNode(ref, h, async (what, place) => {
+      const here = st;
+      st = place;
+      try {
+        if ('of' in what) return await memberNow(what, ev, timeout);
+        const node = await target(find.desc(finding(what), what));
+        return { snap: h.last!, node };
+      } finally {
+        st = here;
+      }
     });
   /** A phrase, wherever its thing is named: a list, a named element, what the evaluator reads, or plain words. */
   async function does(a: StepAction): Promise<unknown> {
@@ -439,10 +454,9 @@ function onDriver(
         if (e.as) data.set(e.as, item);
         await body?.(c);
       }
-      let k = 0;
-      await eachMember(nodes, async (n) => {
-        startPass(copyOf(n.snap, n.node), ++k, false);
-        if (e.as) nameNode(e.as, h, n, e.what);
+      await eachMember(nodes, async (n, k) => {
+        startPass(copyOf(n.snap, n.node), k + 1, false);
+        if (e.as) nameNode(e.as, h, n, e.what, await keepAppPlace(h, c, { of: a.lex!.query!, k }));
         const ref = refOf(n.node);
         await body?.(e.context || e.as ? { ...c, scope: ref, prev: ref } : { ...c, prev: ref });
       });
@@ -482,7 +496,7 @@ function onDriver(
       },
       every: (t) => every({ ...t, every: true }),
       hold: async (n) => n,
-      store: async (as, n, what) => void nameNode(as, h, n, what),
+      store: async (as, n, what) => void nameNode(as, h, n, what, await keepAppPlace(h, lookedFrom(a, st))),
     });
   };
   const every = async (t: Target) => {
@@ -511,11 +525,14 @@ function onDriver(
   }
 
   /** Each member in turn, held from the start by its identity; one that is gone by its turn is skipped. */
-  async function eachMember(nodes: PageNode[], visit: (n: PageNode) => Promise<unknown>): Promise<void> {
+  async function eachMember(
+    nodes: PageNode[],
+    visit: (n: PageNode, k: number) => Promise<unknown>,
+  ): Promise<void> {
     const held = nodes.map((n) => new HeldNode(h, n.snap, n.node));
     for (const [i, x] of held.entries()) {
       const now = await x.now(h);
-      if (now) await visit(now);
+      if (now) await visit(now, i);
       else recordEvent({ type: 'log', level: 'warn', msg: `repeat: item ${i + 1} is gone; skipped` });
     }
   }

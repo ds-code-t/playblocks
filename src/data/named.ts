@@ -1,11 +1,12 @@
 // Named and saved elements.
 //
 // Saving or naming an element (`for every Row as "order":`, a save of an element) stores three things
-// together: the description it was found by, its trusted key (identity), and a snapshot of
-// that element's values (only that element). `{{order}}` gives the element type's default value, set
+// together: the description it was found by, what it is found again by (its identity, and the place
+// it was looked for in), and a snapshot of that element's values (only that element). `{{order}}` gives the element type's default value, set
 // in each type's definition like a toString (a Textbox its typed value, a toggle on or off, a Label
 // its text); value types convert outside the braces (`{{order}} number`). `{{order.live}}` is the
-// same element by identity, wherever it moved; `{{order.query}}` re-runs the original description.
+// same element by identity, wherever it moved; `{{order.query}}` re-runs the original description in
+// the place it was found in (a loop's member: the same place in the loop's set).
 // If one cannot be found it falls back to the other with a warning (configurable), never silently.
 import { PbError } from '../registry/index.ts';
 import { currentScope } from './context.ts';
@@ -23,9 +24,6 @@ interface NamedRef {
   $named: string;
   via: 'live' | 'query';
 }
-
-export const isNamedRef = (v: unknown): v is NamedRef =>
-  !!v && typeof v === 'object' && typeof (v as NamedRef).$named === 'string' && 'via' in v;
 
 /** How a type gives its default value: the snapshot part, or a function of the snapshot. */
 type DefaultValueRule = string | ((snap: ElementSnapshot) => unknown);
@@ -63,12 +61,12 @@ export function defaultValueFor(type: string, snap: ElementSnapshot): unknown {
   return v !== undefined && v !== null && v !== '' ? v : (snap.text ?? '');
 }
 
-/** A named or saved element: its description, its trusted key, a snapshot of its values. */
+/** A named or saved element: its description, what it is found again by, a snapshot of its values. */
 export class NamedElement {
   readonly name: string;
   readonly type: string;
   readonly description: string;
-  /** The trusted key: opaque here, given and used by the steps module. */
+  /** What it is found again by: opaque here, given and used by the steps module. */
   readonly key: unknown;
   readonly snapshot: ElementSnapshot;
 
@@ -151,7 +149,7 @@ interface NamedFinders<T> {
 }
 
 /** What finding a named element gave: the thing found, the way that found it, and any fallback warning. */
-export interface NamedFound<T> {
+interface NamedFound<T> {
   found: T;
   via: 'live' | 'query';
   warning?: string;

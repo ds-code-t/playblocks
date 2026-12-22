@@ -20,9 +20,9 @@ export {
   stopHost,
   writeHost,
 } from './host.ts';
-export { type ActName, gestureOf } from './gestures.ts';
+export type { ActName } from './gestures.ts';
 export { Hub, type HubEvent } from './hub.ts';
-export { locate, revealNode, sessionsOf } from './ops.ts';
+export { giveGesture, locate, revealNode, sessionsOf } from './ops.ts';
 export { attachAttention } from './attention.ts';
 export { matchesView, viewSentence } from './views.ts';
 export { type Session, SessionManager } from './sessions.ts';

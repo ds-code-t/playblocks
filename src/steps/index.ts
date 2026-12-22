@@ -44,10 +44,9 @@ export {
   works,
   attempt,
 } from './outcome.ts';
-export { hasPicture, locatePicture } from './pagequery.ts';
+export { hasPicture } from './pagequery.ts';
 export {
   actingAs,
-  locateQuery,
   type PbOptions,
   pb,
   runSentence,
@@ -59,6 +58,7 @@ export {
   defineActor,
   loadActorFiles,
   loadSelectorFiles,
+  loadTypes,
   valueTypeFromFile,
 } from './session.ts';
 export { auditPage } from './audit.ts';

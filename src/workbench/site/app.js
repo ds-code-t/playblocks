@@ -3331,6 +3331,8 @@
   const drawTrail = async () => {
     try {
       const [t] = await call('trail.state', {});
+      // The answer may come after the run's end, which took the marks off: they stay off.
+      if (!state.running) return;
       for (const { b } of logView.stepBlocks())
         b.getSvgRoot()?.classList.remove('pb-trail-0', 'pb-trail-1', 'pb-trail-2');
       (t.trail ?? []).forEach((x, k) => {
@@ -4427,6 +4429,7 @@
     async live() {
       try {
         const [d] = await call('runs.log', { file: state.file, live: true });
+        if (!state.running) return;
         const last = d.live?.filter((e) => e.step).at(-1);
         if (!last) return;
         const name = String(last.step).split(' > ').at(-1);
@@ -5675,6 +5678,8 @@
       // What a definition is made of comes from the program: the part blocks are made from it.
       window.pbBlocks.registerParts?.(sc);
       modeMenus(sc);
+      // A type of the project's that is refused: said here, while everything else opens.
+      if (sc.refused) status(sc.refused.join(' · '), true);
       return sc;
     });
   window.pbReloadSchema = loadSchema;

@@ -56,7 +56,8 @@ import {
 import { OPERANDS } from '../select/index.ts';
 import { FUNCTION_HELP, queryFunctionNames } from '../template/index.ts';
 import { FUNCTION_DEFS, PARAM_TYPES } from './blocks.ts';
-import { loadActorFiles, loadSelectorFiles } from './session.ts';
+import { loadActorFiles, loadSelectorFiles, loadTypes } from './session.ts';
+import type { RefusedType } from './tags.ts';
 import {
   launchRows,
   masterSettings,
@@ -199,7 +200,7 @@ const hintsOp = defineOp({
     const odd = (i.off ?? []).find((k) => !kinds.includes(k));
     if (odd) throw new PbError('E_INPUT', `there is no kind of hint "${odd}"`, { candidates: kinds });
     await loadActorFiles(ctx.cwd);
-    await loadSelectorFiles(ctx.cwd);
+    await loadTypes(ctx.cwd);
     return hintsFor(i.sentences ?? [], i.off ?? [], stepEngine(ctx.cwd));
   },
 });
@@ -212,12 +213,14 @@ const schemaOp = defineOp({
   tags: { input: ['human', 'control'], view: ['human', 'full'], on: ['cli', 'mcp', 'gui'], effect: 'read' },
   async run(_i, ctx) {
     await loadActorFiles(ctx.cwd);
-    await loadSelectorFiles(ctx.cwd);
+    const refused = await loadTypes(ctx.cwd);
     const here = kindsHere(ctx.cwd);
     // The kinds whose entries a step writes, as a word or as a quoted name.
     const stepKinds = new Set(here.filter((k) => k.step).map((k) => k.id));
     return {
       ...schema(),
+      // The project's types that are refused, each with why: the Workbench says so, and opens the rest.
+      ...(refused.length ? { refused: refused.map((r) => r.error.message) } : {}),
       // One example of each sentence form, for the add-step picker.
       phrases: phraseForms(ctx.cwd),
       categories: categoryNames(),
@@ -1301,7 +1304,7 @@ const categoriesListOp = defineOp({
   summary: 'Every element category with its query, where it looks (here or anywhere) and where it comes from',
   tags: { input: ['human', 'control'], view: ['human', 'full'], on: ['cli', 'mcp', 'gui'], effect: 'read' },
   async run(_i, ctx) {
-    await loadSelectorFiles(ctx.cwd);
+    await loadTypes(ctx.cwd);
     return categoryList().map((c) => {
       const b = builtinCategory(c.name);
       return { ...c, ...(b ? { builtIn: { query: categoryQuery(b), where: b.where ?? 'here' } } : {}) };
@@ -1418,6 +1421,9 @@ function typesFile(cwd: string, profile?: string): string {
   return join(dir, 'types.selectors.yaml');
 }
 
+/** Whether two names are one type's (as it is written in a file, and as it is asked for). */
+const sameType = (a: string, b: string): boolean => a.trim().toLowerCase() === b.trim().toLowerCase();
+
 /** A type's definition as its file holds it (a bare query is `{ query }`), or undefined. */
 function storedType(file: string, name: string): Record<string, unknown> | undefined {
   if (!existsSync(file)) return undefined;
@@ -1482,7 +1488,7 @@ async function writeWholeType(
   const roles = def.roles as unknown[] | undefined;
   if (!def.query && !roles?.length && !def.css && !def.variants && !def.textOnly)
     throw new PbError('E_INPUT', 'a type needs a find rule: a query, roles or CSS, or variants');
-  await loadSelectorFiles(cwd);
+  await loadTypes(cwd);
   checkVerbLines(name, def);
   return keepType(cwd, name, def, profile);
 }
@@ -1535,9 +1541,15 @@ async function keepType(
   );
   const { checkCategories } = await import('../element-types/index.ts');
   const { underProfile } = await import('./profiles.ts');
+  // Another type that is refused stands as it did: it says so itself, and does not stop this one.
+  const loads = (refused: RefusedType[]) => {
+    const mine = refused.find((r) => r.kind === 'type' && sameType(r.name, name));
+    if (mine) throw mine.error;
+  };
   try {
-    await loadSelectorFiles(cwd);
-    return underProfile(cwd, profile, () => {
+    loads(await loadTypes(cwd));
+    return underProfile(cwd, profile, (refused) => {
+      loads(refused);
       const problems = checkCategories();
       if (problems.length)
         throw new PbError('E_INPUT', problems[0], {
@@ -1554,7 +1566,7 @@ async function keepType(
     if (before === undefined) rmSync(file, { force: true });
     else writeFileSync(file, before);
     resetCatalog();
-    await loadSelectorFiles(cwd).catch(() => {});
+    await loadTypes(cwd).catch(() => {});
     const { message, possibleCause, candidates } = e as PbError;
     throw new PbError('E_INPUT', `not changed: ${message}`, { possibleCause, candidates });
   }
@@ -1564,7 +1576,7 @@ export const categoriesShowOp = defineOp({
   name: 'categories.show',
   group: 'sentences',
   summary:
-    "One element type as its definition block: what it is, its names and plurals, routes, comparison words, variants, settings, and whether it is built in or the project's",
+    "One element type as its definition block: what it is, its names and plurals, routes, comparison words, variants, settings, and whether it is built in or the project's; one that is refused as it is written, with why (refused)",
   example: 'npx playblocks categories.show Picker',
   tags: { input: ['human', 'control'], view: ['human', 'full'], on: ['cli', 'mcp', 'gui'], effect: 'read' },
   params: {
@@ -1575,10 +1587,17 @@ export const categoriesShowOp = defineOp({
     },
   },
   async run(i: { name: string; profile?: string }, ctx) {
-    await loadSelectorFiles(ctx.cwd);
+    const loaded = await loadTypes(ctx.cwd);
     const { underProfile } = await import('./profiles.ts');
     const profile = i.profile === SHIPPED ? undefined : i.profile;
-    return underProfile(ctx.cwd, profile, () => {
+    return underProfile(ctx.cwd, profile, (refused) => {
+      const no =
+        i.profile === SHIPPED
+          ? undefined
+          : [...refused, ...loaded].find((r) => r.kind === 'type' && sameType(r.name, i.name));
+      const written = no && writtenType(ctx.cwd, no.name, i.profile);
+      if (written && Object.keys(written).length)
+        return { name: no.name, source: 'refused', refused: no.error.message, definition: written };
       const d = typeDefinition(i.name);
       if (!d)
         throw new PbError('E_NOT_FOUND', `no element type "${i.name}"`, { candidates: categoryNames() });
@@ -1634,7 +1653,7 @@ export const categoriesResetOp = defineOp({
         'E_NOT_FOUND',
         `${inProfile ? `the profile ${i.profile}` : 'the project'} has no definition of "${i.name}" in ${relativePosix(ctx.cwd, file)}`,
       );
-    await loadSelectorFiles(ctx.cwd);
+    await loadTypes(ctx.cwd);
     return categoryList().find((c) => c.name === i.name.trim().toLowerCase().replace(/\s+/g, ' '));
   },
 });

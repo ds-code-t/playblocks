@@ -5,7 +5,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSy
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import {
   type ActName,
-  gestureOf,
+  giveGesture,
   locate,
   matchesView,
   revealNode,
@@ -57,6 +57,7 @@ import {
   flowTestsFile,
   loadActorFiles,
   loadSelectorFiles,
+  loadTypes,
   ERROR_KINDS,
   parseSentence,
   readClaim,
@@ -291,7 +292,7 @@ export const sentenceRead = defineOp({
     profile: { type: 'string', desc: 'the profile the lines are under (default: the one in force)' },
   },
   async run(i: { lines: string[]; profile?: string }, ctx) {
-    await loadSelectorFiles(ctx.cwd);
+    await loadTypes(ctx.cwd);
     // The profile's own element types (its folder's *.selectors.yaml, their tags) are in force,
     // as they are when the lines run.
     const name = i.profile ?? (currentSettings().profile as string | undefined);
@@ -340,7 +341,7 @@ const sentenceFits = defineOp({
     profile: { type: 'string', desc: 'the profile the block is under (default: the one in force)' },
   },
   async run(i: { thing?: string; phrase?: string; profile?: string }, ctx) {
-    await loadSelectorFiles(ctx.cwd);
+    await loadTypes(ctx.cwd);
     try {
       ensureProfile(i.profile ?? (currentSettings().profile as string | undefined), ctx.cwd);
     } catch {}
@@ -362,7 +363,7 @@ const specOpen = defineOp({
     const file = safePath(ctx.cwd, i.file);
     const model = parseSpec(readFileSync(file, 'utf8'), { flows: projectFlows(ctx.cwd, file) });
     await loadActorFiles(ctx.cwd);
-    await loadSelectorFiles(ctx.cwd);
+    await loadTypes(ctx.cwd);
     if (!i.outline) {
       annotateSteps(model, ctx.cwd);
       annotateCalls(model, ctx.cwd);
@@ -1297,7 +1298,7 @@ const flowsMap = defineOp({
   params: { mermaid: { type: 'boolean', desc: 'Mermaid text only' } },
   async run(i: { mermaid?: boolean }, ctx) {
     await loadActorFiles(ctx.cwd);
-    await loadSelectorFiles(ctx.cwd);
+    await loadTypes(ctx.cwd);
     const g = flowMap(ctx.cwd);
     const ids = new Map(g.nodes.map((n, k) => [n.id, `n${k}`]));
     const q = (s: string) => s.replace(/"/g, "'");
@@ -2728,9 +2729,10 @@ async function runWalk(
       const ref = placed[0].ref!;
       c.doers.clear();
       c.doers.set(card.id, async () => {
-        const states = s.last?.byRef.get(ref)?.states;
-        const g = gestureOf(st.action ?? 'click', { text: st.value ?? '', values: [st.value ?? ''] }, states);
-        if (g) await m.input(s, () => s.driver.act(ref, g));
+        const value = { text: st.value ?? '', values: [st.value ?? ''] };
+        await giveGesture(m, s, { snap: s.last!, node: s.last!.node(ref) }, st.action ?? 'click', value, {
+          older: true,
+        });
         c.resolveDid(ref);
       });
       await c.place(s, placed, true);
@@ -2879,9 +2881,8 @@ const demo = defineOp({
         });
         await c.place(s, [hl, { id: c.id('p'), kind: 'label', ref: hl.ref, text: label }], true);
         await new Promise((r) => setTimeout(r, i.pause));
-        const states = s.last?.byRef.get(hl.ref!)?.states;
-        const g = gestureOf(st.action as ActName, { text: st.text }, states);
-        if (g) await m.input(s, () => s.driver.act(hl.ref!, g));
+        const at = { snap: s.last!, node: s.last!.node(hl.ref!) };
+        await giveGesture(m, s, at, st.action as ActName, { text: st.text }, { older: true });
         done.push(label);
       }
     } finally {
@@ -3127,7 +3128,7 @@ const typesFamily = defineOp({
     'Every element type with the types it builds on and the types that build on it (its variants), and whether its plural is a guess',
   tags: { input: ['human', 'control'], view: ['human', 'full'], on: ['cli', 'mcp', 'gui'], effect: 'read' },
   async run(_i, ctx) {
-    await loadSelectorFiles(ctx.cwd);
+    await loadTypes(ctx.cwd);
     const defs = categoryNames()
       .map((n) => typeDefinition(n))
       .filter((d): d is Record<string, unknown> => !!d);

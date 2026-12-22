@@ -10,9 +10,11 @@ import { type Browser, chromium, firefox, type Page } from '@playwright/test';
 import { detectBrowsers } from '../config/index.ts';
 import { registerCategory, unregisterCategory } from '../element-types/index.ts';
 import { ensurePacks } from './packs.ts';
+import { pageFrame } from './capture.ts';
 import { registerEngine } from './pagequery.ts';
-import { locateQuery, runSentence } from './run.ts';
+import { runSentence } from './run.ts';
 import { profile } from '../settings/index.ts';
+import { query, type SNode } from '../snapshot/index.ts';
 
 const CASES = readFileSync(
   join(import.meta.dirname, '../../scripts/fixtures/proglocator/cases.html'),
@@ -62,9 +64,13 @@ async function launch(which: 'chromium' | 'firefox'): Promise<Browser> {
   return chromium.launch({ channel: ch && ch.channel !== 'chromium' ? ch.channel : undefined });
 }
 
+/** What a description names in the frame now, in its order. */
+async function found(page: Page, d: string, mode: 'human' | 'full' = 'human'): Promise<SNode[]> {
+  const { snap } = await pageFrame(page);
+  return query(snap, d, { mode }).map((m) => snap.node(m.ref));
+}
 async function idOf(page: Page, d: string, mode: 'human' | 'full' = 'human'): Promise<string> {
-  const loc = (await locateQuery(d, { page, mode })).first();
-  return (await loc.getAttribute('id', { timeout: 3000 }).catch(() => null)) ?? '(none)';
+  return (await found(page, d, mode))[0]?.el.getAttribute('id') ?? '(none)';
 }
 
 for (const which of ['chromium', 'firefox'] as const) {
@@ -92,8 +98,8 @@ for (const which of ['chromium', 'firefox'] as const) {
         .evaluate((el, d) => el.textContent === d, '7.50'),
       true,
     );
-    const field = (await locateQuery('the "Amount" Field in the Row containing "Bob"', { page })).first();
-    assert.equal(await field.textContent(), '7.50');
+    const [field] = await found(page, 'the "Amount" Field in the Row containing "Bob"');
+    assert.equal(field.text, '7.50');
     // With no Main Area defined a step looks everywhere, frames included.
     await runSentence(page, 'click the "Coupon" Textbox', { timeout: 1500 });
     // A virtual grid: what is not drawn is not there.
@@ -159,7 +165,7 @@ for (const which of ['chromium', 'firefox'] as const) {
     await assert.rejects(runSentence(page, 'click the "Qty" Cell in the "Bo" Row', { timeout: 800 }));
     // Header cells are their own types: Cell is a value cell only.
     assert.equal(await idOf(page, 'the "Qty" Cell in the "1" Row'), 'q1');
-    assert.equal(await (await locateQuery('the "Qty" Column Header', { page })).first().textContent(), 'Qty');
+    assert.equal((await found(page, 'the "Qty" Column Header'))[0].text, 'Qty');
     // The predicate words.
     await runSentence(page, 'ensure the "Gone" Text is not displayed', { timeout: 500 });
     await runSentence(page, 'ensure the "Hidden words" Text is not displayed', { timeout: 500 });
@@ -168,7 +174,7 @@ for (const which of ['chromium', 'firefox'] as const) {
     await runSentence(page, 'ensure the "Gone" Text is invisible', { timeout: 500 });
     await assert.rejects(runSentence(page, 'ensure the "One" Link is invisible', { timeout: 500 }));
     await runSentence(page, 'ensure the "One" Link is displayed', { timeout: 500 });
-    assert.equal(await (await locateQuery('the Links that are not displayed', { page })).count(), 1);
+    assert.equal((await found(page, 'the Links that are not displayed')).length, 1);
     // Platform packs by the page's markers, pinned off and back by the builtInProfiles setting.
     await page.setContent(
       '<div class="alert alert-danger" id="bs">Oops</div><button class="btn">x</button><nav class="navbar"></nav>',

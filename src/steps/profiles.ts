@@ -50,7 +50,7 @@ import {
 import { BUILT_IN_PROGRAMS } from './apps.ts';
 import { setProfileServices } from '../calls/index.ts';
 import { loadBlocksIn } from './blocks.ts';
-import { checkType } from './tags.ts';
+import { checkType, type RefusedType } from './tags.ts';
 import { recordEvent, tagTest } from '../records/index.ts';
 import { readBlockFile, writeBlockFile } from '../data/index.ts';
 import { resolve } from '../template/index.ts';
@@ -193,7 +193,7 @@ export function showProfile(cwd: string, name: string): ResolvedProfile {
   }
 }
 
-let inForce: { sig: string; name: string } | undefined;
+let inForce: { sig: string; name: string; refused: RefusedType[] } | undefined;
 /** The profile in force's pinned built-in profiles made against another version. */
 let versionNotes: string[] = [];
 const PIN_NOTE = /pins the built-in profile "([^"]+)" to (\S+);/;
@@ -378,6 +378,14 @@ function nestedFiles(dir: string, depth = 0): string[] {
  * another version is a note in the run log.
  */
 export function ensureProfile(name: string | undefined, cwd = process.cwd()): string | undefined {
+  const shown = putInForce(name, cwd);
+  const [first] = inForce?.refused ?? [];
+  if (first) throw first.error;
+  return shown;
+}
+
+/** The same with every type that loads: those refused are kept with the profile (`inForce.refused`). */
+function putInForce(name: string | undefined, cwd: string): string | undefined {
   const want = (name ?? '').trim();
   const chain = profileChain(want, cwd);
   if (!chain.length) {
@@ -404,26 +412,32 @@ export function ensureProfile(name: string | undefined, cwd = process.cwd()): st
     return inForce.name;
   }
   const folded = foldProfiles(cwd, chain);
+  // A profile's types hold a type's parts, and carry tags and say how states show, of the grammar in
+  // force under its chain.
+  const refused: RefusedType[] = [];
+  const holds = (t: { name: string; def: unknown; from?: string }): boolean => {
+    try {
+      const def = t.def as { tags?: unknown; states?: unknown; variants?: unknown };
+      checkType(t.name, def, t.from ?? 'a profile', cwd, chain);
+      return true;
+    } catch (e) {
+      if (!(e instanceof PbError)) throw e;
+      refused.push({ kind: 'type', name: t.name, error: e });
+      return false;
+    }
+  };
+  const defaultTypes = folded.defaultTypes.filter(holds);
+  const types = [...folded.types.values()].filter(holds);
   for (const t of fromDefault) unregisterCategory(t);
   fromDefault = [];
-  for (const t of folded.defaultTypes) {
+  for (const t of defaultTypes) {
     registerCategory(t.name, t.def as never);
     fromDefault.push(t.name);
   }
   for (const note of folded.notes) recordEvent({ type: 'log', level: 'warn', msg: note });
   versionNotes = folded.notes.filter((n) => PIN_NOTE.test(n));
   tagMismatches();
-  // A profile's types hold a type's parts, and carry tags and say how states show, of the grammar in
-  // force under its chain.
-  for (const t of [...folded.defaultTypes, ...folded.types.values()])
-    checkType(
-      t.name,
-      t.def as { tags?: unknown; states?: unknown; variants?: unknown },
-      t.from ?? 'a profile',
-      cwd,
-      chain,
-    );
-  setProfileTypes([...folded.types.values()]);
+  setProfileTypes(types);
   setProfileRemoved(folded.removed);
   sections = folded.sections;
   setProfileShortcuts(sections.shortcuts);
@@ -437,7 +451,7 @@ export function ensureProfile(name: string | undefined, cwd = process.cwd()): st
   const last = chain.filter((n) => n !== DEFAULT_PROFILE).at(-1);
   setTrustInForce(last ? profileTrust(cwd, last) : { trust: [], distrust: [] });
   const shown = last ? (showProfile(cwd, last).name ?? last) : DEFAULT_PROFILE;
-  inForce = { sig, name: shown };
+  inForce = { sig, name: shown, refused };
   recordEvent({
     type: 'log',
     level: 'info',
@@ -447,16 +461,21 @@ export function ensureProfile(name: string | undefined, cwd = process.cwd()): st
 }
 
 /**
- * What `look` gives with a profile in force as a run under it has it; the one in force before is put
- * back. A profile that does not load fails here, with its own reason.
+ * What `look` gives with a profile in force as a run under it has it, told which of its types are
+ * refused; the one in force before is put back. A profile that does not load fails here, with its own
+ * reason.
  */
-export function underProfile<T>(cwd: string, name: string | undefined, look: () => T): T {
+export function underProfile<T>(
+  cwd: string,
+  name: string | undefined,
+  look: (refused: RefusedType[]) => T,
+): T {
   const before = inForce?.name;
   try {
-    ensureProfile(name, cwd);
-    return look();
+    putInForce(name, cwd);
+    return look(inForce?.refused ?? []);
   } finally {
-    ensureProfile(before === DEFAULT_PROFILE ? '' : before, cwd);
+    putInForce(before === DEFAULT_PROFILE ? '' : before, cwd);
   }
 }
 
@@ -1018,7 +1037,8 @@ export function effectiveProfile(
   const clashes = showProfile(cwd, want).clashes;
   const entries: EffectiveEntry[] = [];
   const me = chain.at(-1)!;
-  underProfile(cwd, want, () => {
+  underProfile(cwd, want, ([first]) => {
+    if (first) throw first.error;
     const folded = foldProfiles(cwd, chain);
     const myEntries = folded.layers.at(-1)?.entries ?? {};
     const entryOf = (section: string, k: string) =>

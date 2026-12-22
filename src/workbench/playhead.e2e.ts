@@ -89,6 +89,24 @@ test('the play bar plays from the top selected block, and Play selection runs on
   await page.evaluate(() => {
     document.querySelector('#status')!.textContent = '';
   });
+  // On a slow machine, what the page asks about the run while it goes is answered once it is over.
+  let over = () => {};
+  const ended = new Promise<void>((r) => {
+    over = r;
+  });
+  const late: Promise<void>[] = [];
+  await page.route('**/invoke', async (route) => {
+    const asked = /"trail\.state"|"live":true/.exec(route.request().postData() ?? '')?.[0];
+    if (!asked) return route.continue();
+    const answer = route.fetch().then(async (response) => {
+      const said = await response.json();
+      if (asked === '"trail.state"') said.items = [{ trail: [{ sentence: 'save "1" as "a"' }] }];
+      await ended;
+      await route.fulfill({ response, json: said });
+    });
+    late.push(answer);
+    await answer;
+  });
   await page.click('#play-sel');
   await page.waitForFunction(
     () => /1 passed, 0 failed/.test(document.querySelector('#status')?.textContent ?? ''),
@@ -101,6 +119,11 @@ test('the play bar plays from the top selected block, and Play selection runs on
   assert.match(sel, /save \\"2\\" as \\"b\\"/, 'the selection ran to its last step');
   assert.doesNotMatch(sel, /ensure/, 'the step after the selection did not run');
 
-  // The trail is drawn on the blocks while running and cleared after.
-  assert.equal(await page.locator('.pb-trail-0').count(), 0);
+  // The trail and the running step are drawn on the blocks while running, and cleared after: an answer
+  // that comes later puts none back.
+  over();
+  assert.ok(late.length, 'the page asked while it ran');
+  await Promise.all(late);
+  await page.evaluate(() => new Promise((r) => setTimeout(r, 300)));
+  assert.equal(await page.locator('.pb-trail-0, .pb-running').count(), 0);
 });

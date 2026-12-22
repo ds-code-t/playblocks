@@ -58,6 +58,8 @@ interface Fingerprint {
   order: string[];
   /** The live element it was: DevTools' backend node id, when the capture knows it. */
   live?: string;
+  /** The document it was in, when the capture says: another one may start the numbers of its elements again. */
+  document?: string;
 }
 
 export interface Identity {
@@ -158,10 +160,23 @@ export function identityOf(
       ...memberKey(el),
       ...taken,
       order,
-      ...(opts.live !== undefined ? { live: opts.live } : {}),
+      ...liveIn(snap, opts.live),
     },
   };
 }
+
+/** The live element, and the document that number counts in. */
+const liveIn = (snap: Snapshot, live?: string): Pick<Fingerprint, 'live' | 'document'> => {
+  const { document } = snap.file.meta ?? {};
+  return live === undefined ? {} : { live, ...(document ? { document } : {}) };
+};
+
+/** Whether a page kept its document since an element was taken from it: true, too, where a capture does not say. */
+export const ofThisDocument = (snap: Snapshot, id: Identity): boolean => {
+  const now = snap.file.meta?.document;
+  const then = id.fingerprint.document;
+  return !now || !then || now === then;
+};
 
 /**
  * After a step on it, its identity is taken again where it is now (a drag to another list): its
@@ -172,7 +187,7 @@ export function reanchor(snap: Snapshot, id: Identity, ref: string, live?: strin
   const f = id.fingerprint;
   const { group: _group, ...rest } = f;
   const { groupEl: _live, ...taken } = bookOf(snap, f.order).take(n.el);
-  return { ...id, ref, fingerprint: { ...rest, ...taken, ...(live !== undefined ? { live } : {}) } };
+  return { ...id, ref, fingerprint: { ...rest, ...taken, ...liveIn(snap, live) } };
 }
 
 /** What a key book is made with: the trusted list in force, and the limits. */
@@ -347,17 +362,18 @@ export function replay(
 ): ReplayResult {
   const f = id.fingerprint;
   const want = wantOf(id);
+  const liveOf = ofThisDocument(snap, id) ? opts.liveOf : undefined;
   // The same live element still there, its member's key agreeing, answers before anything is looked for.
   const here = snap.byRef.get(id.ref);
-  if (here && want.live !== undefined && opts.liveOf?.(here.ref) === want.live) {
-    const live = sameOf(want, [factsOf(here, opts.liveOf)], f.order);
+  if (here && want.live !== undefined && liveOf?.(here.ref) === want.live) {
+    const live = sameOf(want, [factsOf(here, liveOf)], f.order);
     if ('at' in live) return { ref: here.ref, by: live.by, state: 'tracking' };
   }
   // The candidates: the element's own tag, and its live element.
   const nodes = snap.nodes.filter(
-    (n) => n.tag === f.tag || (want.live !== undefined && opts.liveOf?.(n.ref) === want.live),
+    (n) => n.tag === f.tag || (want.live !== undefined && liveOf?.(n.ref) === want.live),
   );
-  const facts = nodes.map((n) => factsOf(n, opts.liveOf));
+  const facts = nodes.map((n) => factsOf(n, liveOf));
   if (f.keys.length) {
     // Which member holds each key now; each candidate says its member and its place in it.
     const book = bookOf(snap, f.order, opts);
