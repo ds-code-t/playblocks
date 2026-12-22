@@ -3,7 +3,7 @@
 status: active
 purpose: Take step 5ag of docs/plan.md, urgent: checks of the past (what stood on the page and went within the window, shadow roots, where a check of the past asks), to completion
 started: 2026-12-22T15:55:25Z
-last seen: 2026-12-22T18:58:01Z
+last seen: 2026-12-22T18:58:03Z
 inbox mark: 2026-12-22T18:55:12Z
 
 ## Log
@@ -16,3 +16,4 @@ inbox mark: 2026-12-22T18:55:12Z
 - 2026-12-22T17:33:00Z rebased on 6a.3; npm run check and the neighbouring e2e files run; push after 5af and 5ah
 - 2026-12-22T17:50:23Z 5ag: last piece (an element kept under a name, looked back at), then rebase on 5ah, three checks, push
 - 2026-12-22T18:03:38Z 5ag: rebased on 5ah, the three checks run; push at about 10:20 Pacific
+- 2026-12-22T18:58:03Z released step-5ag
