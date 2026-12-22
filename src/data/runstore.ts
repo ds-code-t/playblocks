@@ -1,4 +1,4 @@
-// The run store: one global store for the whole run, shared by all
+// The run's map: one map for the whole run, shared by all
 // tests and all parallel workers. Workers are separate processes, so it is a small file with a
 // lock, not memory. Any test can save to it, read it and change it; the next run starts without
 // it (the reporter deletes it when a run starts). Using it is always opt-in (principle 15).
@@ -15,11 +15,12 @@ import {
 } from 'node:fs';
 import { join } from 'node:path';
 import { PbError } from '../registry/index.ts';
-import { type Mark, markName, type SaveOptions, saveValue } from './save.ts';
-import { isLargeRef, keepLarge, openLarge, runFolder } from './large.ts';
-import { Scope, useRunStore, type ValueMeta } from './scope.ts';
+import { runFolder } from './large.ts';
+import { ValueMap, type WrittenMap } from './map.ts';
+import { type SaveOptions, saveValue } from './save.ts';
+import { Scope } from './scope.ts';
 import { syncPost } from './syncpost.ts';
-import { readKept, writeKept } from './written.ts';
+import { writeKept } from './written.ts';
 
 /**
  * Where the run map is held when it is not this computer's file: in
@@ -49,17 +50,10 @@ function mapCall(r: NonNullable<ReturnType<typeof remoteMap>>, body: Record<stri
   return a.json.result;
 }
 
-let remoteCache: { at: number; data: RunStoreData } | undefined;
+let remoteCache: { at: number; map: ValueMap } | undefined;
 
-interface RunStoreData {
-  values: Record<string, unknown>;
-  history: Record<string, unknown[]>;
-  marks?: Record<string, Mark>;
-  /** The run map's entries: fixed id, when, from where, which test saved it last. */
-  meta?: Record<string, ValueMeta>;
-  /** Ordered linked maps' entry keys, aligned with their history. */
-  linked?: Record<string, string[]>;
-  /** The secrets in what is saved: a worker that reads the store knows them for what they are. */
+/** The run's map as it is written, with the secrets in it: a worker that reads it knows them for what they are. */
+interface RunFile extends WrittenMap {
   secrets?: string[];
 }
 
@@ -72,60 +66,50 @@ export function useStoredSecrets(inside: typeof secretsIn, tell: typeof tellSecr
   tellSecret = tell;
 }
 
-/** Note the secrets in what goes into the run store beside it. */
-export function noteStoredSecrets(d: RunStoreData, value: unknown): void {
-  const found = secretsIn(writeKept(value));
-  if (found.length) d.secrets = [...new Set([...(d.secrets ?? []), ...found])];
-}
-
-/** What a worker just read of the run store: its secrets are secrets here too. */
-function known(d: RunStoreData): RunStoreData {
+/** What was just read of the run's map: its secrets are secrets here too. */
+function known(d: RunFile): ValueMap {
   for (const s of d.secrets ?? []) tellSecret(s);
-  return d;
+  return ValueMap.from('run', d);
 }
 
-/** Where the run store lives: the run's folder in the results (PLAYBLOCKS_RESULTS_DIR), or the live sessions' own. */
+/** The secrets beside a map as it was, and those in what was put into it since. */
+const secretsBeside = (d: RunFile, put: unknown[]): Pick<RunFile, 'secrets'> => {
+  const secrets = [...new Set([...(d.secrets ?? []), ...put.flatMap((v) => secretsIn(writeKept(v)))])];
+  return secrets.length ? { secrets } : {};
+};
+
+/** Where the run's map is kept: the run's folder in the results (PLAYBLOCKS_RESULTS_DIR), or the live sessions' own. */
 export const runStoreFile = (): string => join(runFolder(), 'store.json');
 
-let cache: { file: string; mtime: number; data: RunStoreData } | undefined;
+let cache: { file: string; mtime: number; map: ValueMap } | undefined;
 
-/** Every value of the store, the latest and the history's, made another way. */
-const everyValue = (d: RunStoreData, make: (v: unknown) => unknown): RunStoreData => ({
-  ...d,
-  values: Object.fromEntries(Object.entries(d.values ?? {}).map(([k, v]) => [k, make(v)])),
-  history: Object.fromEntries(Object.entries(d.history ?? {}).map(([k, h]) => [k, h.map(make)])),
-});
+const readFile = (file: string): RunFile =>
+  existsSync(file) ? (JSON.parse(readFileSync(file, 'utf8')) as RunFile) : {};
 
 /**
- * Values are written with what they were read as, and large ones in this computer's file as references
- * to theirs (when a value is saved to the run, the run store holds the same reference), so the file
- * every worker re-reads stays small. Reading opens the latest values; the history's stay references
- * until asked. A run map held by another machine keeps its values as they are.
+ * What the whole run holds: values saved to it by any test in any worker, re-read when another worker
+ * changed it. In this computer's file large values are references to theirs, so the file every worker
+ * re-reads stays small. A run map held by another machine keeps its values as they are.
  */
-const pack = (d: RunStoreData): RunStoreData => everyValue(d, (v) => keepLarge(writeKept(v)));
-function unpack(given: RunStoreData): RunStoreData {
-  const d = everyValue(given, readKept);
-  for (const [k, v] of Object.entries(d.values)) if (isLargeRef(v)) d.values[k] = openLarge(v);
-  return d;
-}
-
-/** The run store as it is now (re-read when another worker changed it). */
-export function readRunStore(): RunStoreData {
+export function runMap(): ValueMap {
   const r = remoteMap();
   if (r) {
     // Reads are kept a quarter second (a step reads many names at once); own writes drop the copy.
-    if (remoteCache && Date.now() - remoteCache.at < 250) return remoteCache.data;
-    const data = known(unpack((mapCall(r, { op: 'read' }) ?? {}) as RunStoreData));
-    remoteCache = { at: Date.now(), data };
-    return data;
+    if (remoteCache && Date.now() - remoteCache.at < 250) return remoteCache.map;
+    const map = known((mapCall(r, { op: 'read' }) ?? {}) as RunFile);
+    remoteCache = { at: Date.now(), map };
+    return map;
   }
   const file = runStoreFile();
-  if (!existsSync(file)) return { values: {}, history: {} };
-  const mtime = statSync(file).mtimeMs;
-  if (cache && cache.file === file && cache.mtime === mtime) return cache.data;
-  const data = known(unpack(JSON.parse(readFileSync(file, 'utf8')) as RunStoreData));
-  cache = { file, mtime, data };
-  return data;
+  const mtime = existsSync(file) ? statSync(file).mtimeMs : 0;
+  if (cache?.file !== file || cache.mtime !== mtime) cache = { file, mtime, map: known(readFile(file)) };
+  return cache.map;
+}
+
+/** The run's map for another machine, which holds none of this one's files: every value as it is. */
+export function runMapToSend(): RunFile {
+  const d = readFile(runStoreFile());
+  return { ...known(d).written(true), ...secretsBeside(d, []) };
 }
 
 function lock<T>(file: string, fn: () => T): T {
@@ -142,7 +126,7 @@ function lock<T>(file: string, fn: () => T): T {
       } catch {
         // gone already
       }
-      if (Date.now() - start > 30_000) throw new PbError('E_TIMEOUT', 'waited too long for the run store');
+      if (Date.now() - start > 30_000) throw new PbError('E_TIMEOUT', 'waited too long for the run map');
       // A short busy wait: saves are tiny and synchronous.
       const until = Date.now() + 5;
       while (Date.now() < until) {
@@ -157,8 +141,8 @@ function lock<T>(file: string, fn: () => T): T {
   }
 }
 
-/** Change the run store under its lock (another worker's change is never lost). */
-export function updateRunStore(fn: (d: RunStoreData) => void): void {
+/** Change the run's map under its lock (another worker's change is never lost); `fn` gives what it put into it. */
+export function updateRunMap(fn: (map: ValueMap) => unknown[]): void {
   const r = remoteMap();
   if (r) {
     const start = Date.now();
@@ -170,9 +154,10 @@ export function updateRunStore(fn: (d: RunStoreData) => void): void {
       else Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 20);
     }
     try {
-      const d = unpack((mapCall(r, { op: 'read' }) ?? {}) as RunStoreData);
-      fn(d);
-      mapCall(r, { op: 'write', token, data: everyValue(d, writeKept) });
+      const d = (mapCall(r, { op: 'read' }) ?? {}) as RunFile;
+      const map = known(d);
+      const put = fn(map);
+      mapCall(r, { op: 'write', token, data: { ...map.written(true), ...secretsBeside(d, put) } });
     } finally {
       remoteCache = undefined;
       mapCall(r, { op: 'unlock', token });
@@ -181,39 +166,22 @@ export function updateRunStore(fn: (d: RunStoreData) => void): void {
   }
   const file = runStoreFile();
   lock(file, () => {
-    const d: RunStoreData = existsSync(file)
-      ? unpack(JSON.parse(readFileSync(file, 'utf8')) as RunStoreData)
-      : { values: {}, history: {} };
-    fn(d);
+    const d = readFile(file);
+    const map = known(d);
+    const put = fn(map);
     const part = `${file}.${process.pid}.tmp`;
-    writeFileSync(part, JSON.stringify(pack(d)));
+    writeFileSync(part, JSON.stringify({ ...map.written(), ...secretsBeside(d, put) }));
     renameSync(part, file);
     cache = undefined;
   });
 }
 
-/** Save to the run store, with the same saving rules and marks as any other save. */
+/** Save to the run, with the same saving rules and marks as any other save. */
 export function saveToRun(path: string, value: unknown, opts: SaveOptions = {}): unknown[] {
   let kept: unknown[] = [];
-  updateRunStore((d) => {
-    const s = new Scope('run', 'the run store');
-    for (const [k, v] of Object.entries(d.values)) s.values.set(k, v);
-    for (const [k, h] of Object.entries(d.history)) s.history.set(k, h);
-    for (const [p, m] of Object.entries(d.marks ?? {})) markName(s, p, m, 'the run store');
-    for (const [k, m] of Object.entries(d.meta ?? {})) s.meta.set(k, m);
-    for (const [k, l] of Object.entries(d.linked ?? {})) s.linked.set(k, l);
-    kept = saveValue(s, path, value, opts);
-    d.values = Object.fromEntries(s.values);
-    d.history = Object.fromEntries(s.history);
-    d.meta = Object.fromEntries(s.meta);
-    if (s.linked.size) d.linked = Object.fromEntries(s.linked);
-    noteStoredSecrets(d, kept);
-    if (opts.mark) d.marks = { ...(d.marks ?? {}), [path]: { ...(d.marks?.[path] ?? {}), ...opts.mark } };
+  updateRunMap((map) => {
+    kept = saveValue(new Scope('run', 'the run', undefined, map), path, value, opts);
+    return kept;
   });
   return kept;
 }
-
-useRunStore((k) => {
-  const d = readRunStore();
-  return Object.hasOwn(d.values, k) ? d.values[k] : undefined;
-});

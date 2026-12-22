@@ -35,32 +35,32 @@ export {
   type StepOptions,
   step,
   withScope,
+  gather,
+  mapNamed,
+  runNames,
+  runOf,
+  tellRun,
 } from './context.ts';
+export { link, onStepRecord, putBack, rootOf, tell } from './keyed.ts';
+export { lookUp, useFill } from './lookup.ts';
+export { keyedOf, recordOf, returned, ValueMap, type WrittenMap } from './map.ts';
+export { changeValue, savePlain, setValue } from './place.ts';
 export { type DataFixtures, expect, test } from './fixture.ts';
 export { syncPost } from './syncpost.ts';
 export { type DataHandle, data, runData } from './handle.ts';
 export { isMissing, parsePath, pathHead, selectPath, walk } from './path.ts';
-export { maskError, onSave, Scope, useTextMask, useSaveSeal, type ValueMeta } from './scope.ts';
+export { maskError, onSave, type Saved, Scope, useTextMask, useSaveSeal } from './scope.ts';
 export { yaml } from './yaml.ts';
 export {
   catalog,
   catalogEntry,
   catalogKeys,
   entryValue,
-  fileValue,
   IGNORED,
   resetCatalog,
 } from './catalog.ts';
 export { renameKeyAt, renameOwnKey } from './ownkey.ts';
-export {
-  finishedStep,
-  finishedSteps,
-  finishStep,
-  onStepRecord,
-  overrideValues,
-  resetLayers,
-  setOverride,
-} from './layers.ts';
+export { resetLayers, setOverride } from './layers.ts';
 export {
   dataFile,
   dataRoot,
@@ -80,15 +80,14 @@ export {
   onSecretValue,
   onSkip,
   saveValue,
-  linkedEntries,
   writeMatches,
 } from './save.ts';
 export {
-  noteStoredSecrets,
-  readRunStore,
+  runMap,
+  runMapToSend,
   runStoreFile,
   saveToRun,
-  updateRunStore,
+  updateRunMap,
   useStoredSecrets,
 } from './runstore.ts';
 export {
@@ -147,7 +146,6 @@ export {
   settleDefinition,
   holdDefinitions,
   undefineValue,
-  useDefinition,
   defines,
 } from './definitions.ts';
 // Named and saved elements, and values as they leave the process.
@@ -168,7 +166,7 @@ export {
   onNamedFallback,
   useNamedFallback,
 } from './named.ts';
-export { openAll, ownRunFolder } from './large.ts';
+export { ownRunFolder } from './large.ts';
 export {
   HEAP_VALVE_DEFAULT,
   heapUse,

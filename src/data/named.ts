@@ -3,6 +3,7 @@
 import { PbError } from '../registry/index.ts';
 import { currentScope } from './context.ts';
 import { NamedElement, thingKept } from './element.ts';
+import { lookUp } from './lookup.ts';
 import { parsePath } from './path.ts';
 import type { Scope } from './scope.ts';
 
@@ -20,9 +21,10 @@ export function nameElement(name: string, el: NamedElement, scope: Scope = curre
  */
 export function namedElement(name: string, from: Scope = currentScope()): NamedElement | undefined {
   const [head, at, ...rest] = parsePath(name);
-  let v = rest.length ? undefined : from.get(String(head));
+  const found = rest.length ? undefined : lookUp(String(head), from);
+  let v = found?.value;
   if (typeof at === 'number') {
-    const saved = from.entries(String(head));
+    const saved = found?.entries ?? [];
     const all = saved.length > 1 || !Array.isArray(v) ? saved : v;
     v = all[at < 0 ? all.length + at : at];
   } else if (at !== undefined) v = undefined;

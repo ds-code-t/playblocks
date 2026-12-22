@@ -37,16 +37,18 @@ test('how many a name keeps: the last ones, the first ones, up to a number', asy
   await expect(pb('save "b" keeping up to 1 as "one"')).rejects.toThrow(/is full/);
 });
 
-test('how long a save lasts: to the step, to the parent', async () => {
+test('how long a save lasts: to the step, to the parent, and with no place named', async () => {
   await log('Outer', async () => {
-    await log('Inner', async () => {
-      await pb('save "short" to the step as "brief", then ensure "{{brief}}" is "short"');
-      await pb('save "longer" to the parent as "kept"');
+    await pb('save "short" to the step as "brief"', async () => {
+      await pb('ensure "{{brief}}" is "short"');
     });
     expect(data.has('brief')).toBe(false);
+    await pb('save "longer" to the parent as "kept"');
+    await pb('save "longest" as "always"');
     expect(data.get('kept')).toBe('longer');
   });
   expect(data.has('kept')).toBe(false);
+  expect(data.get('always')).toBe('longest');
 });
 
 const noteTea = flow('Ada notes', async ({ drink }) => {

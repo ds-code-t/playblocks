@@ -7,6 +7,8 @@ import {
   parsePath,
   RUN_DATA_ENV,
   resetScopes,
+  runNames,
+  runOf,
   Scope,
   step,
   withScope,
@@ -32,22 +34,23 @@ test('innermost-first lookup with paths', () => {
   assert.deepEqual(Object.keys(t.all()).sort(), ['env', 'user']);
 });
 
-test('child step sees parent values; parent does not see child values', async () => {
+test('a step sees what is saved around it; its own values end with it, and a plain save goes to the test', async () => {
   await withScope('test', 't', async () => {
     data.set('a', 1);
     await step('outer', async () => {
       data.set('b', 2);
+      data.step.set('mine', 'outer');
       await step('inner', async () => {
         assert.equal(data.get('a'), 1);
         assert.equal(data.get('b'), 2);
-        data.set('c', 3);
-        data.set('a', 10); // shadows only inside inner
+        assert.equal(data.get('mine'), 'outer');
+        data.step.set('a', 10); // hides the test's for this step alone
         assert.equal(data.get('a'), 10);
       });
-      assert.equal(data.has('c'), false);
       assert.equal(data.get('a'), 1);
     });
-    assert.equal(data.has('b'), false);
+    assert.equal(data.get('b'), 2);
+    assert.equal(data.has('mine'), false);
   });
 });
 
@@ -131,7 +134,7 @@ test('run values: writable in the main process, read-only in workers', () => {
     process.env.TEST_WORKER_INDEX = '0';
     resetScopes();
     assert.equal(data.run.get('baseUser'), 'ava');
-    assert.throws(() => data.run.set('x', 1), /read-only/);
+    assert.throws(() => data.run.set('baseUser', 'bo'), /read-only/);
     data.worker.set('w', 1);
     assert.equal(data.get('w'), 1);
   } finally {
@@ -144,12 +147,11 @@ test('run values: writable in the main process, read-only in workers', () => {
 });
 
 test('block timings: a named step keeps when it started and ended; took and since are worked out when read', async () => {
-  const { finishedStep } = await import('./layers.ts');
   await withScope('test', 'timings', async () => {
     await step(
       'Login',
       async () => {
-        const running = finishedStep('Login')!;
+        const running = runOf('Login')!;
         assert.equal(running.$status, 'running');
         assert.equal(running.$endedAt, null);
         assert.equal(running.$since, null);
@@ -158,7 +160,7 @@ test('block timings: a named step keeps when it started and ended; took and sinc
       },
       { name: 'Login' },
     );
-    const done = finishedStep('Login')!;
+    const done = runOf('Login')!;
     assert.equal(done.$runs, 1);
     assert.ok(typeof done.$startedAt === 'number' && typeof done.$endedAt === 'number');
     const took = done.$took as number;
@@ -170,42 +172,38 @@ test('block timings: a named step keeps when it started and ended; took and sinc
     assert.equal(typeof resolve('{{Login.$took}}'), 'number', 'readable by any block');
     assert.equal(typeof resolve('{{Login.$since}}'), 'number');
     await step('Login', async () => {}, { name: 'Login' });
-    assert.equal(finishedStep('Login')!.$runs, 2);
+    assert.equal(runOf('Login')!.$runs, 2);
   });
 });
 
 test("a named step's values belong to the test that ran it and end with it", async () => {
   // Principle 15: every test starts clean. A later test on the same worker never reads an earlier
   // test's values.
-  const { finishStep, finishedStep, finishedSteps, resetLayers } = await import('./layers.ts');
   const { resolve } = await import('../template/index.ts');
-  resetLayers();
+  const order = (id: string) => step('order', async () => data.set('id', id), { name: 'pbPlaceOrder' });
+  resetScopes();
   try {
     // Run outside any test (a worker-level hook): every test on the worker can read it.
-    finishStep('pbWorkerHook', { ready: true });
+    await step('hook', async () => data.set('ready', true), { name: 'pbWorkerHook' });
     await withScope('test', 'the first test', async () => {
-      finishStep('pbPlaceOrder', { id: 'A-1001' });
+      await order('A-1001');
       assert.equal(resolve('{{pbPlaceOrder.id}}'), 'A-1001', 'readable in the test that ran it');
       await withScope('step', 'a step inside it', async () => {
-        assert.equal(finishedStep('pbPlaceOrder')!.id, 'A-1001', 'and from the steps nested in that test');
+        assert.equal(runOf('pbPlaceOrder')!.id, 'A-1001', 'and from the steps nested in that test');
       });
-      assert.equal(finishedStep('pbWorkerHook')!.ready, true);
-      assert.deepEqual(finishedSteps().sort(), ['pbPlaceOrder', 'pbWorkerHook']);
+      assert.equal(runOf('pbWorkerHook')!.ready, true);
+      assert.deepEqual(runNames().sort(), ['pbPlaceOrder', 'pbWorkerHook']);
     });
     await withScope('test', 'a later test on the same worker', async () => {
-      assert.equal(finishedStep('pbPlaceOrder'), undefined, 'a later test does not see it');
+      assert.equal(runOf('pbPlaceOrder'), undefined, 'a later test does not see it');
       assert.equal(currentScope().has('pbPlaceOrder.id'), false);
-      assert.equal(finishedStep('pbWorkerHook')!.ready, true, 'what ran outside any test stays readable');
-      finishStep('pbPlaceOrder', { id: 'B-2002' });
-      assert.equal(
-        resolve('{{pbPlaceOrder.id}}'),
-        'B-2002',
-        'the same name is its own record in its own test',
-      );
+      assert.equal(runOf('pbWorkerHook')!.ready, true, 'what ran outside any test stays readable');
+      await order('B-2002');
+      assert.equal(resolve('{{pbPlaceOrder.id}}'), 'B-2002', 'the same name is its own in its own test');
     });
-    assert.equal(finishedStep('pbPlaceOrder'), undefined, 'and it is not left on the worker');
+    assert.equal(runOf('pbPlaceOrder'), undefined, 'and it is not left on the worker');
   } finally {
-    resetLayers();
+    resetScopes();
   }
 });
 
@@ -216,10 +214,10 @@ test('a flow input that still holds unfilled templates fills them when read in t
       data.set('who', 'Ada'); // filled in the flow
       return resolve('{{line}}');
     });
-    const out = await greet({ line: 'Hi {{who}}' }, undefined, { holes: ['{{who}}'] });
+    const out = await greet({ line: 'Hi {{who}}' });
     assert.equal(out, 'Hi Ada');
     const plain = flow('Plain', async () => resolve('{{line}}'));
-    // Braces that came in as data (no holes given) stay text.
+    // What nothing fills stays as it is written.
     assert.equal(await plain({ line: 'Hi {{who}}' }), 'Hi {{who}}');
   });
 });

@@ -1881,7 +1881,7 @@ defineBinder('set', (v) => {
     return {
       value: slotText(v.b),
       saveAs: textOf(v.a),
-      saveHow: { mode: /[[\]*.]/.test(textOf(v.a)) ? 'set' : 'overwrite' },
+      saveHow: { mode: 'set' },
     };
   return { value: slotText(v.b), ...el(v.a, v.ctx) };
 });

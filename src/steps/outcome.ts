@@ -16,11 +16,11 @@ import {
   currentScope,
   EndSignal,
   type Failure,
-  finishStep,
   onStepRecord,
   setSoftHooks,
   softError,
   step,
+  tellRun,
   useTable,
   maskError,
 } from '../data/index.ts';
@@ -371,11 +371,11 @@ export async function log(
         }
         if (thrown) throw thrown.e;
       },
-      { endName: opts.name ?? message },
+      { name: opts.name, endName: message },
     );
   } finally {
     if (opts.name)
-      finishStep(opts.name, {
+      tellRun(opts.name, {
         $RETURN: r.ok,
         $status: r.status,
         $passed: r.status === 'passed',

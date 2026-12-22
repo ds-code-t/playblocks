@@ -3,6 +3,7 @@
 // when a step reads them. Nothing is lost and nothing changes for the step; the run log says what moved.
 import { getHeapStatistics } from 'node:v8';
 import { isLargeRef, toDisk } from './large.ts';
+import { type Entry, ValueMap } from './map.ts';
 import type { Scope } from './scope.ts';
 
 /** How full the heap may get (a share of its limit) before saved values move to disk. */
@@ -59,27 +60,29 @@ export function relieveHeap(scope: Scope, use: number = heapUse(), now = Date.no
   const at = setting() ?? HEAP_VALVE_DEFAULT;
   if (at === 'off' || use <= at || now < quietUntil) return [];
   quietUntil = now + PAUSE_MS;
-  const candidates: { s: Scope; key: string; bytes: number }[] = [];
-  for (let s: Scope | undefined = scope; s; s = s.parent)
-    for (const [key, v] of s.values) {
-      if (isLargeRef(v)) continue;
-      const bytes = sizeOf(v);
-      if (bytes >= SMALLEST) candidates.push({ s, key, bytes });
+  const candidates: { map: ValueMap; key: string; entry: Entry; bytes: number }[] = [];
+  const look = (map: ValueMap): void => {
+    for (const key of map.names()) {
+      const entry = map.latest(key);
+      if (!entry || isLargeRef(entry.value)) continue;
+      if (entry.value instanceof ValueMap) look(entry.value);
+      else {
+        const bytes = sizeOf(entry.value);
+        if (bytes >= SMALLEST) candidates.push({ map, key, entry, bytes });
+      }
     }
+  };
+  for (let s: Scope | undefined = scope; s; s = s.parent) look(s.map);
   candidates.sort((a, b) => b.bytes - a.bytes);
   const want = (use - at) * getHeapStatistics().heap_size_limit;
   const moved: Moved[] = [];
   let freed = 0;
   for (const c of candidates) {
     if (moved.length && freed >= want) break;
-    const v = c.s.values.get(c.key);
-    const ref = toDisk(v);
+    const ref = toDisk(c.entry.value);
     if (!ref) continue;
-    c.s.values.set(c.key, ref);
-    // The name's latest history entry is the same value: it goes too.
-    const h = c.s.history.get(c.key);
-    if (h) for (let i = 0; i < h.length; i++) if (h[i] === v) h[i] = ref;
-    moved.push({ key: c.key, scope: c.s.kind, bytes: c.bytes });
+    c.entry.value = ref;
+    moved.push({ key: c.map.address(c.key), scope: c.map.kind, bytes: c.bytes });
     freed += c.bytes;
   }
   if (moved.length) for (const fn of listeners) fn(moved, use);

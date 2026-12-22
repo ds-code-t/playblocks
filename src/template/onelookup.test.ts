@@ -1,0 +1,164 @@
+// Everything that reads a name asks one look-up: `data.get` and a reference give the same for every kind
+// of name, and a name in the map of a step's name has a history as any other has.
+import assert from 'node:assert/strict';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { test } from 'node:test';
+import { tempDir } from '../../scripts/testkit.ts';
+import {
+  data,
+  defineValue,
+  flow,
+  getWorkerScope,
+  resetCatalog,
+  resetLayers,
+  resetScopes,
+  resetTree,
+  saveToRun,
+  setOverride,
+  step,
+  undefineValue,
+  withScope,
+} from '../data/index.ts';
+import { LAYERS } from './reference.ts';
+import { resolve } from './index.ts';
+
+/** A project of its own, with a data file and a run map. */
+function project(t: { after(fn: () => void): void }): void {
+  const dir = tempDir(t, 'pb-lookup-');
+  mkdirSync(join(dir, 'data', 'users'), { recursive: true });
+  writeFileSync(join(dir, 'package.json'), '{"name":"x"}');
+  writeFileSync(
+    join(dir, 'data', 'users', 'alice-smith.yaml'),
+    'name: Alice\ngreeting: "Hi {{who}}"\nroles: [admin, buyer]\n',
+  );
+  const { cwd, results } = { cwd: process.cwd(), results: process.env.PLAYBLOCKS_RESULTS_DIR };
+  const forget = () => {
+    resetCatalog();
+    resetTree();
+    resetLayers();
+    resetScopes();
+  };
+  process.chdir(dir);
+  process.env.PLAYBLOCKS_RESULTS_DIR = join(dir, 'results');
+  forget();
+  t.after(() => {
+    process.chdir(cwd);
+    if (results === undefined) delete process.env.PLAYBLOCKS_RESULTS_DIR;
+    else process.env.PLAYBLOCKS_RESULTS_DIR = results;
+    undefineValue('ticket');
+    forget();
+  });
+}
+
+test('data.get and a reference give the same for every kind of name', async (t) => {
+  project(t);
+  setOverride('forced', { a: 'over' });
+  getWorkerScope().set('ofWorker', ['w1', 'w2']);
+  saveToRun('token', 'T-1');
+  saveToRun('token', 'T-2');
+  saveToRun('shared', { id: 7 });
+  defineValue('ticket', () => ({ no: 'T-9' }));
+  await withScope('test', 'every kind', async () => {
+    data.set('who', 'Ada');
+    data.set('id', 'A');
+    data.set('id', 'B');
+    data.set('order', { items: [{ sku: 'x' }, { sku: 'y' }], note: 'for {{who}}' });
+    data.set('empty', null);
+    await step(
+      'make an order',
+      async () => {
+        data.set('total', 5);
+        data.set('total', 7);
+        await step('pay', async () => data.set('card', 'visa'), { name: 'pay' });
+      },
+      { name: 'checkout' },
+    );
+    await flow('Give', async () => ({ gave: 'this' }))();
+    await step(
+      'inside',
+      async () => {
+        data.step.set('here', 'line');
+        const names: [path: string, is: unknown][] = [
+          ['forced.a', 'over'],
+          ['here', 'line'],
+          ['who', 'Ada'],
+          // An index right after a name gives one of its saves, where there are several; else it is into the value.
+          ['id', 'B'],
+          ['id[0]', 'A'],
+          ['id[-1]', 'B'],
+          ['order.items[1].sku', 'y'],
+          ['order.note', 'for Ada'],
+          ['checkout.total', 7],
+          ['checkout.total[0]', 5],
+          ['checkout.pay.card', 'visa'],
+          ['checkout.$status', 'passed'],
+          ['checkout.pay.$runs', 1],
+          ['Give', { gave: 'this' }],
+          ['Give.$RETURN.gave', 'this'],
+          ['ofWorker[1]', 'w2'],
+          ['token', 'T-2'],
+          ['token[0]', 'T-1'],
+          ['shared.id', 7],
+          ['ticket.no', 'T-9'],
+          ['users.alice-smith.name', 'Alice'],
+          ['users.Alice Smith.greeting', 'Hi Ada'],
+          ['users.alice-smith.roles[-1]', 'buyer'],
+        ];
+        for (const [path, is] of names) {
+          assert.deepEqual(resolve(`{{${path}}}`), is, `{{${path}}}`);
+          assert.deepEqual(data.get(path), is, `data.get('${path}')`);
+          assert.equal(data.has(path), true, path);
+        }
+        for (const path of ['nothing', 'order.nothing', 'checkout.nothing', 'checkout.total[5]', 'id[9]']) {
+          assert.equal(resolve(`{{${path}}}`), null, `{{${path}}}`);
+          assert.equal(data.get(path), undefined, `data.get('${path}')`);
+          assert.equal(data.has(path), false, path);
+        }
+        // A null that is saved is a value.
+        assert.equal(data.get('empty'), null);
+        assert.equal(data.has('empty'), true);
+      },
+      {},
+    );
+  });
+});
+
+test('a name in the map of a step keeps its history, read as any name is', async () => {
+  await withScope('test', 'history', async () => {
+    for (const total of [1, 2])
+      await step('checkout', async () => data.set('total', total), { name: 'checkout' });
+    assert.equal(resolve('{{checkout.total}}'), 2, 'the same name twice is the same map');
+    assert.equal(resolve('{{checkout.total[0]}}'), 1);
+    assert.deepEqual(resolve('{{$all(checkout.total)}}'), [1, 2]);
+    assert.equal(resolve('{{$first(checkout.total)}}'), 1);
+    assert.equal(resolve('{{checkout.$runs}}'), 2);
+    assert.equal(resolve('{{(checkout.total + 1)}}'), 3);
+    // On its own it is what the run gave back; one that gave nothing is all that is in it.
+    assert.equal((resolve('{{checkout}}') as { total: number }).total, 2);
+    assert.equal((resolve('{{$last(checkout)}}') as { total: number }).total, 2);
+    await step('sum', async () => [3, 4], { name: 'sum' });
+    assert.deepEqual(resolve('{{sum}}'), [3, 4]);
+    assert.deepEqual(resolve('{{$all(sum)}}'), [3, 4]);
+    data.set('order', { items: [1, 2] });
+    assert.deepEqual(resolve('{{$all(order.items)}}'), [1, 2], 'a path into a value is that value');
+    assert.deepEqual(resolve('{{$all(checkout.nothing)}}'), []);
+  });
+});
+
+test("the layers a reference is pinned to are the look-up's", async (t) => {
+  project(t);
+  setOverride('x', 'override');
+  saveToRun('x', 'run');
+  await withScope('test', 'pinned', async () => {
+    data.set('x', 'test');
+    await step('a step', async () => {
+      data.step.set('x', 'step');
+      assert.deepEqual(
+        // `step:` on its own is a sentence to run; in a list it is a layer.
+        LAYERS.map((l) => resolve(`{{${l === 'step' ? 'step,step' : l}:x}}`)),
+        ['override', 'step', 'test', 'run', null],
+      );
+    });
+  });
+});

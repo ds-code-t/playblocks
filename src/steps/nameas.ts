@@ -37,7 +37,7 @@ export async function nameFound<H>(a: StepAction, p: NamePlace<H>): Promise<void
 
 /** Keep what was found under the name the phrase gives. */
 export async function keepNamed<H>(a: StepAction, p: NamePlace<H>, found: ToName<H>): Promise<void> {
-  if ('value' in found) data.set(a.nameAs!.name, found.value);
+  if ('value' in found) data.scope.set(a.nameAs!.name, found.value);
   else await p.store(a.nameAs!.name, found.held, found.what);
 }
 

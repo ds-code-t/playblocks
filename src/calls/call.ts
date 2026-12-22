@@ -1,7 +1,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, resolve as resolvePath } from 'node:path';
 import { test as base } from '@playwright/test';
-import { data, step, treeValue } from '../data/index.ts';
+import { data, savePlain, step, treeValue } from '../data/index.ts';
 import {
   currentStepPath,
   flagStep,
@@ -239,7 +239,7 @@ interface CallOptions extends AdapterOptions {
 
 /**
  * Run a service call: a definition name, a definition, or a plain request.
- * The response is saved into the current data scope under the call's name.
+ * The response is saved under the call's name, as a plain save is.
  */
 export async function call(
   target: string | CallDefinition | CallRequest,
@@ -253,7 +253,7 @@ export async function call(
           name: (target as CallDefinition).name ?? `${protocolOf(target)} ${target.endpoint ?? ''}`.trim(),
           ...target,
         };
-  const callerScope = data.scope; // the response is saved where the call was made
+  const callerScope = data.scope; // the response is a plain save where the call was made
   return step(`call ${def.name}`, async () => {
     const values = { ...(def.defaults ?? {}), ...params };
     const ropts: ResolveOptions = { values, cwd: opts.cwd };
@@ -278,7 +278,7 @@ export async function call(
     await capture(def.name, req, res, effect);
     const key = (def.saveAs ?? def.name).replace(/[.[\]\s]+/g, '_');
     try {
-      callerScope.set(key, res);
+      savePlain(callerScope, key, res, { oneEntry: true });
     } catch {}
     const want = def.expect?.status;
     if (want !== undefined) {

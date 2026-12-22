@@ -7,9 +7,11 @@ import { dirname, isAbsolute, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { test as base, type TestInfo } from '@playwright/test';
 import { PbError } from '../registry/index.ts';
-import { finishedStep, finishStep, useStepOwners } from './layers.ts';
+import { keyedMap, link, rootOf, runNamed, runsAround, tell } from './keyed.ts';
+import { recordOf, ValueMap } from './map.ts';
+import { saveToRun } from './runstore.ts';
 import { useWriter } from './save.ts';
-import { maskError, Scope, type ScopeKind, useSavingFrom } from './scope.ts';
+import { maskError, masked, onSave, type Saved, Scope, type ScopeKind, useSavingFrom } from './scope.ts';
 import { fromJson, toJson } from './written.ts';
 
 export const RUN_DATA_ENV = 'PLAYBLOCKS_RUN_DATA';
@@ -32,10 +34,15 @@ function readRunEnv(): Record<string, unknown> {
 }
 
 class RunScope extends Scope {
+  /** Before the workers start, what the run starts with; from then on, what is saved to the run. */
   override set(key: string, value: unknown): void {
+    if (this.readonly && !this.map.has(key.trim())) {
+      saveToRun(key, value, { oneEntry: true });
+      return;
+    }
     super.set(key, value);
     // Workers start after globalSetup and inherit the environment.
-    process.env[RUN_DATA_ENV] = toJson(Object.fromEntries(this.values));
+    process.env[RUN_DATA_ENV] = toJson(this.map.values());
   }
 }
 
@@ -81,7 +88,7 @@ export function getTestScope(info: TestInfo | undefined = currentTestInfo()): Sc
     s = new Scope('test', info.title, masterScopeOf?.(info) ?? getWorkerScope());
     testScopes.set(info, s);
     // Keyed tables defined at the top of the test's file are readable by key in its tests.
-    for (const [k, v] of fileTables.get(info.file) ?? []) s.values.set(k, v);
+    for (const [k, v] of fileTables.get(info.file) ?? []) s.map.put(k, v);
   }
   return s;
 }
@@ -141,14 +148,6 @@ useWriter(() => {
   }
 });
 
-// Who owns a named step's record: the running test, then the worker. The
-// test is found from Playwright's own test info first, since a flow's scope is sealed and does not
-// lead back to the test that called it.
-useStepOwners(() => {
-  const test = getTestScope() ?? als.getStore()?.find('test');
-  return test ? [test, getWorkerScope()] : [getWorkerScope()];
-});
-
 /** The innermost scope: current step, else current test, else worker. */
 export function currentScope(): Scope {
   return als.getStore() ?? getTestScope() ?? getWorkerScope();
@@ -159,12 +158,54 @@ export function withScope<T>(kind: ScopeKind, name: string, fn: () => T, parent:
   return als.run(parent.child(kind, name), fn);
 }
 
+/** What the phrases of a line, or everything in a block with an ID, have saved past themselves so far. */
+interface Gathering {
+  saved: Saved[];
+  block: boolean;
+  /** The nearest block with an ID around it. */
+  around?: Gathering;
+}
+const gathering = new AsyncLocalStorage<Gathering>();
+onSave((e) => {
+  // What stays in a group or a line ends with it, and is no part of what a step leaves.
+  if (!e.entry || (e.map.kind === 'step' && !e.map.under)) return;
+  for (let g = gathering.getStore(); g; g = g.around) g.saved.push(e);
+});
+
+/** Run a line, or a `block` of them, noting what it saves. */
+export function gather<T>(saved: Saved[], fn: () => T, block = false): T {
+  const now = gathering.getStore();
+  return gathering.run({ saved, block, around: now?.block ? now : now?.around }, fn);
+}
+
+/** The map a step's name has here, made when there is none. */
+export const mapNamed = (name: string, title = name): ValueMap => keyedMap(name, currentScope(), { title })!;
+
+/** Tell of a run by its name here: how it stands, what it gave back, why it failed. `over`: it runs no more. */
+export function tellRun(
+  name: string,
+  facts: Record<string, unknown>,
+  o: { over?: boolean; implicit?: boolean } = {},
+): void {
+  const map = keyedMap(name, currentScope(), { implicit: o.implicit });
+  if (map) tell(map, facts, o.over ?? facts.$status !== 'running');
+}
+
+/** What the map of a run by that name says and holds, as it stands; undefined when nothing of that name has run. */
+export function runOf(name: string): Record<string, unknown> | undefined {
+  const map = runNamed(name, currentScope());
+  return map && recordOf(map);
+}
+
+/** The names of the test's runs so far. */
+export const runNames = (): string[] => [...new Set(runsAround(currentScope()).map((m) => m.under!.key))];
+
 export interface StepOptions {
   /** Report failures at the step call instead of inside it (Playwright's `box`). */
   box?: boolean;
   /**
-   * A readable address: once the step finishes, the values saved in it are reachable from
-   * anywhere by this name ({{createOrder.id}}).
+   * A name of its own: what is saved in the step is read by it ({{createOrder.id}}), with how its run
+   * went ({{createOrder.$status}}).
    */
   name?: string;
   /** A permanent ID (from playblocks step.bookmark); reachable as {{#s7f3k2.id}}. */
@@ -289,7 +330,6 @@ interface StepMeta {
 }
 
 const stepListeners: ((m: StepMeta) => void)[] = [];
-const implicitNames = new WeakSet<StepOptions>();
 
 /** Be told when a step with metadata (name, id, kind, tags) starts, inside that step. */
 export function onStepMeta(fn: (m: StepMeta) => void): void {
@@ -385,25 +425,32 @@ export function useStepRunner(run: typeof runSteps): void {
 /** A Playwright step with its own data scope. Outside a test it just runs fn in a child scope. */
 export async function step<T>(title: string, fn: () => T | Promise<T>, opts: StepOptions = {}): Promise<T> {
   if (opts.skip) {
-    if (opts.name) finishStep(opts.name, { $status: 'skipped' }, { quiet: true });
+    if (opts.name) tellRun(opts.name, { $status: 'skipped' }, { over: false });
     if (currentTestInfo()) await reported(`${title} (disabled)`, async () => {});
     return undefined as T;
   }
-  const child = opts.scope ?? currentScope().child('step', title);
+  const here = currentScope();
+  let named: ValueMap | undefined;
+  try {
+    if (opts.name && !opts.scope) named = mapNamed(opts.name, masked(title));
+  } catch (e) {
+    // A name something else has: the step failed, in the report as any other.
+    return reported(title, () => Promise.reject(e), { box: opts.box });
+  }
+  const child = opts.scope ?? here.child('step', title, named);
   if (opts.defines) defines(opts.defines, child);
   const meta = opts.name || opts.id || opts.kind || opts.tags?.length;
-  // A named step's record is live: running while it runs, then passed or failed,
-  // with how many times it ran.
-  let runs = 0;
-  if (opts.name) {
-    const prev = (finishedStep(opts.name) ?? {}) as Record<string, unknown>;
-    runs = Number(prev.$runs ?? 0) + 1;
-    finishStep(
-      opts.name,
-      { ...prev, $status: 'running', $runs: runs, $startedAt: Date.now(), $endedAt: null },
-      { quiet: true },
-    );
-  }
+  // What is told of a named step is live: running while it runs, then passed or failed, with how many
+  // times it ran. A reader of its name hears of it once it is over.
+  const told = opts.name ? child.map : undefined;
+  if (told)
+    tell(told, {
+      $status: 'running',
+      $runs: Number(told.read('$runs') ?? 0) + 1,
+      $startedAt: Date.now(),
+      $endedAt: null,
+    });
+  const saved: Saved[] = [];
   const myName = opts.name ?? opts.endName;
   const outer = blockChain.getStore() ?? { names: [], flows: 0 };
   const chain: typeof outer = {
@@ -429,7 +476,7 @@ export async function step<T>(title: string, fn: () => T | Promise<T>, opts: Ste
           let out: T;
           try {
             try {
-              out = await fn();
+              out = await (opts.id ? gather(saved, fn, true) : fn());
             } catch (e) {
               // An end step aimed at this block (by name, or "this flow" at the innermost flow).
               const mine =
@@ -445,51 +492,41 @@ export async function step<T>(title: string, fn: () => T | Promise<T>, opts: Ste
             }
           } catch (e) {
             maskError(e);
-            if (opts.name)
-              finishStep(
-                opts.name,
-                {
-                  ...Object.fromEntries(child.values),
-                  $status: 'failed',
-                  $runs: runs,
-                  $endedAt: Date.now(),
-                  $passed: false,
-                  // The same shape as a sentence step's error: { message, code }.
-                  $error: {
-                    message: e instanceof Error ? e.message : String(e),
-                    ...(e && typeof e === 'object' && 'code' in e
-                      ? { code: (e as { code: unknown }).code }
-                      : {}),
-                    ...(e && typeof e === 'object' && 'kind' in e
-                      ? { kind: (e as { kind: unknown }).kind }
-                      : {}),
-                    soft: false,
-                  },
+            if (told)
+              tell(told, {
+                $status: 'failed',
+                $endedAt: Date.now(),
+                $passed: false,
+                // The same shape as a sentence step's error: { message, code }.
+                $error: {
+                  message: e instanceof Error ? e.message : String(e),
+                  ...(e && typeof e === 'object' && 'code' in e
+                    ? { code: (e as { code: unknown }).code }
+                    : {}),
+                  ...(e && typeof e === 'object' && 'kind' in e
+                    ? { kind: (e as { kind: unknown }).kind }
+                    : {}),
+                  soft: false,
                 },
-                { quiet: true },
-              );
+              });
             throw e;
           }
-          // A named step's saved values become its own layer, reachable by name. Passed means no error
-          // and no soft failure inside (unless an end step forced a pass).
-          const values = Object.fromEntries(child.values);
+          // Passed means no error and no soft failure inside (unless an end step forced a pass).
           const softs = softFailures().slice(softBefore);
           const soft = softs.length > 0 && !forced;
-          if (opts.name)
-            finishStep(
-              opts.name,
+          if (told)
+            tell(
+              told,
               {
-                ...values,
                 ...(out === undefined ? {} : { $RETURN: out }),
                 $status: soft ? 'soft-failed' : 'passed',
-                $runs: runs,
                 $endedAt: Date.now(),
                 $passed: !soft,
                 ...(soft ? { $error: softError(softs) } : {}),
               },
-              { quiet: implicitNames.has(opts) },
+              !told.under?.implicit,
             );
-          if (opts.id) finishStep(`#${opts.id}`, values);
+          if (opts.id) link(keyedMap(`#${opts.id}`, here)!, saved);
           return out;
         }),
       ),
@@ -553,11 +590,6 @@ export interface FlowParent {
 interface FlowCallOptions {
   bringSettings?: boolean;
   asIfNested?: boolean;
-  /**
-   * Templates still unfilled in the input as it was resolved (unfilled templates):
-   * the input values that hold them keep them, to fill when read inside the flow.
-   */
-  holes?: string[];
 }
 
 /**
@@ -671,36 +703,33 @@ export function flow<R>(
       );
     const chosen = set ?? setNames[0];
     const caller = currentScope();
-    // Sealed: the flow hangs from the master block (every test and flow runs inside it), not from
-    // the caller, unless it runs as if nested.
+    // What it saves is kept under its name. Sealed: the flow hangs from the master block (every test
+    // and flow runs inside it), not from the caller, unless it runs as if nested.
+    const key = opts.name ?? name;
+    const own = keyedMap(key, caller, { title: name, ...(opts.name ? {} : { implicit: true, fresh: true }) });
     const sealed = new Scope(
       'step',
       name,
       call.asIfNested ? caller : (getTestScope()?.parent ?? getWorkerScope()),
+      own ?? new ValueMap(rootOf(caller).map.kind),
+      true,
     );
     flowScopes.add(sealed);
-    if (!call.asIfNested) sealed.runsIn = caller.find('test');
+    if (!call.asIfNested) sealed.runsIn = rootOf(caller);
     if (call.bringSettings !== false && !call.asIfNested) sealed.settingsParent = caller;
     const values: Record<string, unknown> = { ...defaults, ...(chosen ? sets[chosen] : {}) };
     for (const [k, v] of Object.entries(input)) if (k !== 'page' && v !== undefined) values[k] = v;
-    for (const [k, v] of Object.entries(values)) {
-      sealed.set(k, v);
-      if (call.holes?.length && typeof v === 'string') {
-        const mine = call.holes.filter((h) => v.includes(h));
-        if (mine.length) sealed.markHoles(k, mine);
-      }
-    }
+    for (const [k, v] of Object.entries(values)) sealed.set(k, v);
     const parent: FlowParent = { name: caller.name, get: (p) => caller.get(p) };
     const stepOpts: StepOptions = {
       box: opts.box,
       kind: opts.kind,
       tags: opts.tags,
       id: opts.id,
-      name: opts.name ?? name,
+      name: key,
       scope: sealed,
       isFlow: true,
     };
-    if (!opts.name) implicitNames.add(stepOpts);
     return flowCallers.run(caller, () =>
       step(
         name,
@@ -755,15 +784,15 @@ export function allFlows(): Flow<unknown>[] {
 }
 
 /**
- * The values of the step a call is nested in ("pass the parent's map"),
- * to pass into a flow, a test or a service call: inside a repeat for every row, the current row's
- * values. Names starting with $ ($current, $loop) and the row itself are left out.
+ * What a call is nested in, to pass into a flow, a test or a service call: the values of the groups
+ * around it, out to the root they are in (inside a repeat for every row, the current row's). Names
+ * starting with $ ($current, $loop) and the row itself are left out.
  */
 export function parentMap(scope: Scope = currentScope()): Record<string, unknown> {
-  const out: Record<string, unknown> = {};
-  for (const k of scope.values.keys())
-    if (!k.startsWith('$') && k !== 'row' && k !== 'rows') out[k] = scope.read(k);
-  return out;
+  const maps = [scope.map];
+  for (let s = scope; !s.root && s.parent; s = s.parent) maps.unshift(s.parent.map);
+  const handed = maps.flatMap((m) => Object.entries(m.values()));
+  return Object.fromEntries(handed.filter(([k]) => !k.startsWith('$') && k !== 'row' && k !== 'rows'));
 }
 
 /** Test-only: forget cached scopes. */

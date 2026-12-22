@@ -1,5 +1,6 @@
 import { PbError } from '../registry/index.ts';
 import { currentScope, getRunScope, getTestScope, getWorkerScope } from './context.ts';
+import { forgetValue, savePlain } from './place.ts';
 import type { Scope } from './scope.ts';
 
 export interface DataHandle {
@@ -8,10 +9,13 @@ export interface DataHandle {
   /** Like get, but throws E_NOT_FOUND with the visible keys as candidates. */
   require<T = unknown>(path: string): T;
   has(path: string): boolean;
-  /** Forget a saved name in every step scope up to the test (not run or worker values). */
-  forget(key: string): boolean;
-  /** Set a value in the innermost scope (current step, else test). */
-  set(key: string, value: unknown): void;
+  /** Let a saved value go, with its history, where `get` finds it; true when there was one. */
+  forget(path: string): boolean;
+  /**
+   * Save a value, as a step's `save` does: in the flow or the group with a name around it, else in the
+   * test. `data.step.set`, `data.test.set` and `data.run.set` name the place.
+   */
+  set(path: string, value: unknown): void;
   /** Every visible value, innermost wins. */
   all(): Record<string, unknown>;
   /** The current innermost scope. */
@@ -44,17 +48,10 @@ export const data: DataHandle = {
     return s.get(path) as never;
   },
   has: (path) => currentScope().has(path),
-  forget: (key) => {
-    let gone = false;
-    for (
-      let s: Scope | undefined = currentScope();
-      s && (s.kind === 'step' || s.kind === 'test');
-      s = s.parent
-    )
-      gone = s.forget(key) || gone;
-    return gone;
+  forget: (path) => forgetValue(currentScope(), path),
+  set: (path, value) => {
+    savePlain(currentScope(), path, value, { oneEntry: true });
   },
-  set: (key, value) => currentScope().set(key, value),
   all: () => currentScope().all(),
   get scope() {
     return currentScope();
@@ -74,7 +71,7 @@ export const data: DataHandle = {
   },
 };
 
-/** Run-scope values. Set them in globalSetup; they are read-only in workers. */
+/** The values the run starts with. Set them in globalSetup; they are read-only in workers. */
 export const runData = {
   set: (key: string, value: unknown) => getRunScope().set(key, value),
   get: (path: string) => getRunScope().get(path),

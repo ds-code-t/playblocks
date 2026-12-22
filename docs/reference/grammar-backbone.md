@@ -364,9 +364,9 @@ says where a saved value goes and how it is kept
 
 | Key | Forms | Aliases | Fills | Tags | Note |
 |---|---|---|---|---|---|
-| `to the step` | word: `to the step` |  |  | where | The saved value lasts until the step ends. |
-| `to the parent` | word: `to the parent` |  |  | where | The saved value lasts until the step's parent ends. |
-| `to the test` | word: `to the test` |  |  | where | The saved value lasts until the test ends. |
+| `to the step` | word: `to the step` |  |  | where | Only the steps nested under this one read the saved value. |
+| `to the parent` | word: `to the parent` |  |  | where | The saved value lasts until the group around the step ends: a pass of a loop, what is nested under an `if`, a block of steps. |
+| `to the test` | word: `to the test` |  |  | where | The saved value goes to the test, past any flow or group with a name of its own around the step. |
 | `to the run` | word: `to the run` |  |  | where | The saved value lasts for the whole run, across tests. |
 | `kept whole` | word: `kept whole` |  |  | how | Saved as one value, a list not split into items. |
 | `kept constant` | word: `kept constant` |  |  | how | Saved once: a later save under the name fails. |
@@ -496,7 +496,7 @@ the step does something
 | `select` | base: `select`, s: `selects`° |  | action.put (A=Text, B=ActThing, link="from") | outcome, operates | Chooses a written value from a list or a dropdown. Needs the tag choosable of what it is said of. Gives back the element (name, role, value). |
 | `attach` | base: `attach`, s: `attaches`° |  | action.put (A=ActAny, B=ActThing, link="to") | outcome | Gives a file to a file upload: a file by its name, or a new File made first. Needs the tag attachable of what it is said of. Gives back the element (name, role, value). |
 | `wait for` | base: `wait for`, s: `waits for`° |  | action.do (Obj=ActAny) | outcome, quiet | Waits until it is there, or until a time has passed. Gives back nothing: it waits. |
-| `save` | base: `save`, s: `saves`° |  | action.do (Obj=ActAny); action.options (A=ActAny, O=SaveOpts) | data, quiet | Keeps what it names under a name, for later steps. Gives back what it saved. |
+| `save` | base: `save`, s: `saves`° |  | action.do (Obj=ActAny); action.options (A=ActAny, O=SaveOpts) | data, quiet | Keeps what it names under a name, for later steps: in the test, or in the flow or group with a name of its own that the step is in. Gives back what it saved. |
 | `get` | base: `get`, s: `gets`° |  | action.do (Obj=ActAny) | data, quiet | Reads what it names; the step's result is the value. Gives back a list of what it collected. |
 | `insert` | base: `insert`, s: `inserts`° |  | action.put (A=Value, B=Value, link="into") | data, quiet | Puts a value into a saved list or map. |
 | `log` | base: `log`, s: `logs`° |  | action.do (Obj=Value) | flow, quiet | Writes a line to the run log at the info level. Gives back the message logged. |
@@ -522,7 +522,7 @@ the step does something
 | `fail this flow` | base: `fail this flow`, s: `fails this flow`° |  | action.put.optional (A=nothing, B=Text, link="with"); action.options (A=nothing, O=EndOpts); action.options.after (A=nothing, B=Text, O=EndOpts, link="with") | flow, quiet | fixed: ends the run Ends this flow here, failed. |
 | `soft-fail this flow` | base: `soft-fail this flow`, s: `soft-fails this flow`° |  | action.put.optional (A=nothing, B=Text, link="with"); action.options (A=nothing, O=EndOpts); action.options.after (A=nothing, B=Text, O=EndOpts, link="with") | flow, quiet | fixed: ends the run Ends this flow here, failed softly. |
 | `track` | base: `track`, s: `tracks`° |  | action.put (A=ActAny, B=Text, link="under"); action.options.after (A=ActAny, B=Text, O=TrackOpts, link="under") | data, quiet | Records a business entity the test touched, under a name, with what happened to it. |
-| `forget` | base: `forget`, s: `forgets`° |  | action.do (Obj=Text) | data, quiet | Drops a saved value by its name. |
+| `forget` | base: `forget`, s: `forgets`° |  | action.do (Obj=Text) | data, quiet | Lets a saved value go, with all that was saved under its name. |
 | `pause` | base: `pause`, s: `pauses`° |  | action.put.optional (A=ActThing, B=Value, link="at") | flow, quiet | Stops the Clock, optionally at a time. |
 | `resume` | base: `resume`, s: `resumes`° |  | action.do (Obj=ActThing) | flow, quiet | Lets the Clock run again. |
 | `fail the test` | base: `fail the test`, s: `fails the test`° |  | action.put.optional (A=nothing, B=Text, link="with"); action.options (A=nothing, O=EndOpts); action.options.after (A=nothing, B=Text, O=EndOpts, link="with") | flow, quiet | fixed: ends the run Ends the test here, failed. |

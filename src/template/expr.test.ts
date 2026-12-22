@@ -4,12 +4,13 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { tempDir } from '../../scripts/testkit.ts';
 import {
-  finishStep,
+  data,
   getWorkerScope,
   resetCatalog,
   resetLayers,
   resetTree,
   setOverride,
+  step,
   withScope,
 } from '../data/index.ts';
 import { checkTemplate, resolve, takeHoles } from './index.ts';
@@ -100,7 +101,7 @@ test('history: saves keep every entry; reads give the latest; picks reach the re
   assert.deepEqual(resolve('{{$first(rows)}}'), [10, 20]);
 });
 
-test('layers: override first, step, test, run, finished steps, the data tree; pinned and custom lists', (t) => {
+test('layers: override first, step, test, run, the data tree; pinned and custom lists', async (t) => {
   const dir = tempDir(t, 'pb-layers-');
   mkdirSync(join(dir, 'data', 'deep'), { recursive: true });
   writeFileSync(join(dir, 'data', 'users.yaml'), 'admin:\n  name: Ada\n  role: owner\n');
@@ -128,10 +129,12 @@ test('layers: override first, step, test, run, finished steps, the data tree; pi
   setOverride('users', { admin: { name: 'Override' } });
   assert.equal(resolve('{{users.admin.name}}'), 'Override');
   assert.equal(resolve('{{run:users.admin.name}}'), 'RunAda');
-  finishStep('createOrder', { id: 'O-9' });
+  await step('order', async () => data.set('id', 'O-9'), { name: 'createOrder' });
   assert.equal(resolve('{{createOrder.id}}'), 'O-9');
-  assert.equal(resolve('{{steps:createOrder.id}}'), 'O-9');
-  assert.throws(() => finishStep('users', { x: 1 }), /also a data key/);
+  await assert.rejects(
+    step('users', async () => {}, { name: 'users' }),
+    /also a data key/,
+  );
   // Two entries in one folder with one name (case and extension ignored) are an error naming both.
   writeFileSync(join(dir, 'data', 'Users.json'), '{"x":1}');
   resetTree();
@@ -171,19 +174,16 @@ test('a value from a nested reference is used as a name, never as syntax', () =>
   assert.equal(resolve('{{users.{{odd}}.email}}', { values }), 'q');
 });
 
-test('history indexes stay within a test; worker values index into the value', () => {
+test('an index picks among the saves of the map that has the name, whichever map that is', () => {
   const w = getWorkerScope();
   w.set('orders2', [{ id: 'A1' }]);
   w.set('orders2', [{ id: 'B2' }]);
-  assert.equal(
-    resolve('{{orders2[0].id}}'),
-    'B2',
-    'another test saving the same worker key does not shift indexes',
-  );
+  assert.equal(resolve('{{orders2[0].id}}'), 'A1');
+  assert.equal(resolve('{{orders2.id}}'), 'B2');
   assert.equal(resolve('{{$count(orders2)}}'), 2);
-  withScope('step', 's', () => {
-    const s = getWorkerScope().child('test', 't').child('step', 'x');
-    void s;
+  withScope('test', 't', () => {
+    data.set('orders2', [{ id: 'C3' }]);
+    assert.equal(resolve('{{orders2[0].id}}'), 'C3', 'the saves of a map further out are not counted');
   });
 });
 

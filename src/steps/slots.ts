@@ -1,7 +1,16 @@
 // What a phrase's slots hold, and where its values are kept: a value as written is filled when the
 // phrase runs, and one it saves goes by the saving rules to the scope its line names. One way for a
 // test's page, a desktop app in it and a live session (an agent's `step`, the Workbench's Try a step).
-import { data, type Scope, saveToRun, saveValue, writeMatches } from '../data/index.ts';
+import {
+  changeValue,
+  data,
+  rootOf,
+  savePlain,
+  type Scope,
+  saveToRun,
+  saveValue,
+  setValue,
+} from '../data/index.ts';
 import { currentStepPath, flagStep, recordEvent, unfilledDetail, unresolvedMode } from '../records/index.ts';
 import { type Engine, quotedIn, wordSlots, wordsFor } from '../backbone/index.ts';
 import { editDistance, PbError } from '../registry/index.ts';
@@ -113,8 +122,20 @@ const textOut = (v?: string, how = 'used', tell = flagUnfilled): string => {
 /** What a value that does not say so itself was read as, and what it came as. */
 type Came = Pick<ReadAs, 'type' | 'original'>;
 
-/** Save by the saving rules: to the run store, or to a scope; with the sentence's marks. */
-export function saveIt(caller: Scope, a: StepAction, v: unknown, read?: Came): void {
+/** Where a line's saves go by its words. */
+export interface SavePlaces {
+  /** The line's own scope (`to the step`), which the steps nested under it see. */
+  line: Scope;
+  /** The group around it (`to the parent`). */
+  group: Scope;
+}
+
+/**
+ * Save by the saving rules, with the sentence's marks: where the line says, else as a plain save does (into
+ * the nearest flow or group with a name of its own, else the test). `set` and `insert` change the value a
+ * read finds, where it is.
+ */
+export function saveIt(places: SavePlaces, a: StepAction, v: unknown, read?: Came): void {
   const h = a.saveHow ?? {};
   const mark =
     h.single ||
@@ -138,59 +159,24 @@ export function saveIt(caller: Scope, a: StepAction, v: unknown, read?: Came): v
   const opts = {
     oneEntry: h.oneEntry,
     ...(h.as ? { as: h.as } : {}),
-    how:
-      h.mode === 'insert' ? ('insert' as const) : h.mode === 'overwrite' ? ('overwrite' as const) : undefined,
+    ...(h.mode === 'insert' ? { how: 'insert' as const } : {}),
     mark,
     ...(read ? { read } : {}),
   };
-  if ((a.saveTo ?? 'step') === 'run') saveToRun(a.saveAs!, v, opts);
-  else saveValue(saveScope(caller, a.saveTo), a.saveAs!, v, opts);
+  if (h.mode === 'set') setValue(data.scope, a.saveAs!, v, QUERY, read ? { read } : {});
+  else if (a.saveTo === 'run') saveToRun(a.saveAs!, v, opts);
+  else if (a.saveTo) saveValue(saveScope(places, a.saveTo), a.saveAs!, v, opts);
+  else if (h.mode === 'insert') changeValue(data.scope, a.saveAs!, v, opts);
+  else savePlain(data.scope, a.saveAs!, v, opts);
 }
 
-/** set "users[role='admin'].status" to "x": write into every match (all or nothing). */
-function writeInto(caller: Scope, a: StepAction, v: unknown, read?: Came): void {
-  const path = a.saveAs!;
-  const dot = lastTopDot(path);
-  if (dot < 0) {
-    saveIt(caller, { ...a, saveHow: { mode: 'overwrite' } }, v, read);
-    return;
-  }
-  const scope = saveScope(caller, a.saveTo);
-  writeMatches(scope, path.slice(0, dot), path.slice(dot + 1).replace(/^`|`$/g, ''), v, runQuery, (q) =>
-    rootNames(q).map((r) => r.name),
-  );
-}
+/** What reads a query into stored data. */
+const QUERY = { run: runQuery, roots: (q: string): string[] => rootNames(q).map((r) => r.name) };
 
-function lastTopDot(p: string): number {
-  let depth = 0;
-  let quote = '';
-  let last = -1;
-  for (let i = 0; i < p.length; i++) {
-    const c = p[i];
-    if (quote) {
-      if (c === '\\') i++;
-      else if (c === quote) quote = '';
-    } else if (c === '"' || c === "'" || c === '`') quote = c;
-    else if (c === '[' || c === '(') depth++;
-    else if (c === ']' || c === ')') depth--;
-    else if (c === '.' && depth === 0) last = i;
-  }
-  return last;
-}
-
-/** The scope a save goes to. */
-function saveScope(c: Scope, to: StepAction['saveTo']): Scope {
-  switch (to ?? 'step') {
-    case 'step':
-      return c;
-    case 'parent':
-      return c.kind === 'step' && c.parent ? c.parent : c;
-    case 'test':
-      return c.find('test') ?? c;
-    case 'run':
-      // Saves to the run go to the run store (saveIt); this is only reached for marks.
-      return c.find('worker') ?? c.find('test') ?? c;
-  }
+/** The scope a save goes to, by the place its line names. */
+function saveScope({ line, group }: SavePlaces, to: Exclude<StepAction['saveTo'], 'run' | undefined>): Scope {
+  if (to === 'step') return line;
+  return to === 'parent' ? group : (line.find('test') ?? rootOf(line));
 }
 
 /**
@@ -292,12 +278,12 @@ export function timesOf(t: string): number {
   return times;
 }
 
-/** How the phrases of a line read their slots and keep their values, for the scope that runs the line. */
+/** How the phrases of a line read their slots and keep their values. */
 type SlotKit = Pick<DoKit, 'text' | 'value' | 'unfilled' | 'keep' | 'forget'>;
 
 /** The slots of a line's phrases; `tell` hears of the templates that leave as written. */
 export function slotKit(
-  caller: Scope,
+  places: SavePlaces,
   tell: (how: string, unfilled: string[]) => void = flagUnfilled,
 ): SlotKit {
   return {
@@ -307,13 +293,8 @@ export function slotKit(
       resolve(v);
       return [...new Set(takeHoles())];
     },
-    keep(a, v, read) {
-      // Text saved with templates still unfilled keeps them, to fill when it is read later.
-      const holes = takeHoles();
-      if (a.saveHow?.mode === 'set') return writeInto(caller, a, v, read);
-      saveIt(caller, a, v, read);
-      if (a.saveAs && typeof v === 'string') data.scope.owner(a.saveAs)?.markHoles(a.saveAs, holes);
-    },
+    // Text saved with templates still unfilled keeps them, to fill when it is read later.
+    keep: (a, v, read) => saveIt(places, a, v, read),
     forget: (name) => data.forget(name),
   };
 }

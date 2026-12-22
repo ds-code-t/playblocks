@@ -5,16 +5,8 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { after, test } from 'node:test';
 import { tempDir } from '../../scripts/testkit.ts';
-import {
-  isLargeRef,
-  keepLarge,
-  largeDir,
-  openAll,
-  openLarge,
-  resetLargeOpened,
-  useLargeLimit,
-} from './large.ts';
-import { readRunStore, runStoreFile, saveToRun } from './runstore.ts';
+import { isLargeRef, keepLarge, largeDir, openLarge, resetLargeOpened, useLargeLimit } from './large.ts';
+import { runMap, runStoreFile, saveToRun } from './runstore.ts';
 import { Scope } from './scope.ts';
 
 const results = tempDir({ after }, 'pb-large-');
@@ -63,33 +55,31 @@ test('the same content is one file, whoever saves it', () => {
 test('a name saved many times holds its earlier large values as references, and loses none', () => {
   const s = new Scope('test', 'a test');
   for (const c of ['a', 'b', 'c', 'd', 'e']) s.set('report', big(c));
-  const h = s.history.get('report')!;
+  const h = s.map.entries('report')!.map((e) => e.value);
   assert.equal(h.length, 5);
   assert.equal(h.filter(isLargeRef).length, 4, 'every earlier entry is a reference');
   assert.equal(h[4], big('e'), 'the latest is held as it is');
   assert.equal(s.get('report'), big('e'));
   resetLargeOpened();
-  assert.deepEqual(s.entries('report'), ['a', 'b', 'c', 'd', 'e'].map(big));
+  assert.deepEqual(s.map.all('report'), ['a', 'b', 'c', 'd', 'e'].map(big));
   // Small values are never touched.
   for (const v of ['one', 'two', 'three']) s.set('note', v);
-  assert.deepEqual(s.history.get('note'), ['one', 'two', 'three']);
-  assert.equal(openAll(s.history.get('note')), s.history.get('note'));
+  assert.deepEqual(s.map.all('note'), ['one', 'two', 'three']);
 });
 
-test('the run store holds the reference: its file stays small, and reading gives the value', () => {
+test('the run map holds the reference: its file stays small, and reading gives the value', () => {
   saveToRun('export', big('z'));
   saveToRun('small', 'ok');
   assert.ok(statSync(runStoreFile()).size < 1000, 'the shared file does not carry the large value');
   const raw = JSON.parse(readFileSync(runStoreFile(), 'utf8'));
-  assert.ok(isLargeRef(raw.values.export));
-  assert.equal(raw.values.small, 'ok');
-  const d = readRunStore();
-  assert.equal(d.values.export, big('z'));
-  assert.equal(d.values.small, 'ok');
+  assert.ok(isLargeRef(raw.names.export.entries[0].value));
+  assert.equal(raw.names.small.entries[0].value, 'ok');
+  assert.equal(runMap().read('export'), big('z'));
+  assert.equal(runMap().read('small'), 'ok');
   // Saved again: still one value, still readable.
   saveToRun('export', big('w'));
-  assert.equal(readRunStore().values.export, big('w'));
-  assert.deepEqual(openAll(readRunStore().history.export), [big('z'), big('w')]);
+  assert.equal(runMap().read('export'), big('w'));
+  assert.deepEqual(runMap().all('export'), [big('z'), big('w')]);
 });
 
 test('a reference whose file is gone says so', () => {
@@ -130,11 +120,11 @@ test('the heap safety valve: when memory runs low the largest saved values move 
     heard,
     moved.map((m) => m.key),
   );
-  assert.ok(isLargeRef(test.values.get('note')));
-  assert.equal(test.values.get('small'), 'kept', 'small values stay in memory');
+  assert.ok(isLargeRef(test.map.latest('note')!.value));
+  assert.equal(test.map.read('small'), 'kept', 'small values stay in memory');
   // Read back exactly as saved, its history too.
   assert.equal(test.get('note'), text);
-  assert.deepEqual(test.entries('note'), [text]);
+  assert.deepEqual(test.map.all('note'), [text]);
   // Off: nothing moves however full the heap is.
   useHeapValve(() => 'off');
   resetHeapValve();
@@ -143,7 +133,7 @@ test('the heap safety valve: when memory runs low the largest saved values move 
   resetHeapValve();
   useHeapValve(() => 0.5);
   relieveHeap(test, 0.99);
-  assert.ok(isLargeRef(test.values.get('rows')));
+  assert.ok(isLargeRef(test.map.latest('rows')!.value));
   const { saveValue } = await import('./save.ts');
   saveValue(test, 'rows.extra', 'added');
   assert.equal((test.get('rows') as typeof huge & { extra: string }).extra, 'added');

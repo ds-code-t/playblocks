@@ -19,7 +19,7 @@ import {
   getWorkerScope,
   readBlockFile,
   runInScope,
-  type Scope,
+  Scope,
   sourceOf,
   useMasterScope,
   writeBlockFile,
@@ -89,7 +89,8 @@ const masterScopes = new WeakMap<object, Scope>();
 useMasterScope((info) => {
   let s = masterScopes.get(info);
   if (!s) {
-    s = getWorkerScope().child('step', MASTER_NAME);
+    // What its body saves stays here, for the test alone.
+    s = new Scope('step', MASTER_NAME, getWorkerScope(), undefined, true);
     masterScopes.set(info, s);
   }
   return s;

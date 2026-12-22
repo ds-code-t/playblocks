@@ -1,7 +1,7 @@
 // The members of what a line names outside the page: the Page's title and address, what the Browser
 // keeps, how long a Step has taken. No frame holds these, so the evaluator asks here before it looks
 // for an element (`Adapter.outside`); which members each has, the grammar's words say (`OUTSIDE_MEMBERS`).
-import { finishedStep, finishedSteps } from '../data/index.ts';
+import { runNames, runOf } from '../data/index.ts';
 import type { Adapter, Thing } from '../lexicon/index.ts';
 import { PbError } from '../registry/index.ts';
 import { resolve } from '../template/index.ts';
@@ -23,14 +23,14 @@ const cannot = (what: string, cause: string): PbError =>
 /** The step a line means: the one named, or with no name the innermost one with a name still running. */
 function stepMeant(name: string | undefined): Record<string, unknown> {
   if (name !== undefined) {
-    const rec = finishedStep(name);
+    const rec = runOf(name);
     if (rec) return rec;
     throw new PbError('E_NOT_FOUND', `nothing named "${name}" has run`, {
       possibleCause: 'this may be because the step has another name, or has not started yet',
     });
   }
-  const running = finishedSteps()
-    .map((n) => finishedStep(n) ?? {})
+  const running = runNames()
+    .map((n) => runOf(n) ?? {})
     .filter((r) => r.$status === 'running')
     .sort((a, b) => Number(b.$startedAt) - Number(a.$startedAt));
   if (running[0]) return running[0];

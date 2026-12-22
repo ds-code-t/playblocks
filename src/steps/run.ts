@@ -25,10 +25,17 @@ import {
   onFlowStart,
   data,
   defines,
-  finishedStep,
-  finishStep,
+  gather,
+  link,
+  mapNamed,
+  tell,
+  tellRun,
+  type Saved,
+  type ValueMap,
+  type WrittenMap,
+  getTestScope,
+  putBack,
   softError,
-  onSave,
   registerFileShape,
   type Scope,
   step,
@@ -36,9 +43,6 @@ import {
   holdDefinitions,
   runInScope,
   useStepRunner,
-  fromJson,
-  toJson,
-  getTestScope,
 } from '../data/index.ts';
 import {
   type Description,
@@ -122,7 +126,7 @@ import { runProfileBodies } from '../settings/index.ts';
 import { answerWhileBlock } from './blocked.ts';
 import { holdFailedPage, holdRead, noteFailedPage } from './failedpage.ts';
 import { keepSoftCopy, noteFailedTarget } from './failurecopy.ts';
-import { markRunning, waitForState } from './background.ts';
+import { waitForState } from './background.ts';
 import {
   clearStored,
   type InTab,
@@ -160,7 +164,7 @@ import {
 import { maybePause, noteStep, scopeVerdict, takeRequest } from './breakpoints.ts';
 import { type HookInfo, type HookKit, runHooks, runTriggerItem } from './hooks.ts';
 import './convert.ts';
-import { readStep, saveIt, slotKit, text, written, writtenText } from './slots.ts';
+import { readStep, saveIt, type SavePlaces, slotKit, text, written, writtenText } from './slots.ts';
 import { watchDensity, watchPage, watchStep } from './watching.ts';
 import { noteFailingElement, recordPage } from './recording.ts';
 import { syncAudit } from './auditblock.ts';
@@ -566,7 +570,7 @@ async function runPasskey(a: StepAction, ctx: RunCtx): Promise<unknown> {
   if (a.passkey === 'save') {
     const { credentials } = await d.cdp.send('WebAuthn.getCredentials', { authenticatorId: d.id });
     // The passkeys are one value: a list kept whole.
-    saveIt(ctx.caller, { ...a, saveHow: { ...(a.saveHow ?? {}), oneEntry: true } }, credentials);
+    saveIt(placesOf(ctx), { ...a, saveHow: { ...(a.saveHow ?? {}), oneEntry: true } }, credentials);
     return credentials;
   }
   const v = resolve(a.value ?? '');
@@ -640,7 +644,7 @@ async function nameMember(
   member: Member | undefined,
   ctx: RunCtx,
 ): Promise<void> {
-  if (!at) data.set(name, item);
+  if (!at) data.scope.set(name, item);
   else if ('app' in at) {
     const kept = at.node && keptNode(at.app.host, at.node, what, keepPlace(placeIn(at.app, ctx), member));
     if (kept) nameKept(name, kept);
@@ -837,6 +841,8 @@ interface RunCtx {
   /** The phrase looks once (`immediately`): it waits for nothing. */
   once?: boolean;
   caller: Scope;
+  /** The line's own scope: what a save `to the step` goes into. */
+  line?: Scope;
   prev?: Locator;
   /** The element a leading context phrase scoped the following phrases to. */
   root?: Locator;
@@ -1318,7 +1324,7 @@ async function pageForActor(a: StepAction, ctx: RunCtx): Promise<void> {
 /** The current user's information as {{user.*}} in the running step ({{secret:...}} resolved). */
 function applyUser(ctx: RunCtx): void {
   const key = currentActor(ctx.ti, ctx.caller);
-  data.set('user', resolveDeep(userInfo(key)));
+  data.scope.set('user', resolveDeep(userInfo(key)));
   const mode = actorDef(key)?.mode;
   if (mode) ctx.mode = mode;
 }
@@ -2314,7 +2320,7 @@ const PAGE_SIDE: LoopSide<RunCtx> = {
       ctx,
     );
   },
-  pass: (k) => data.set('$loop', k),
+  pass: (k) => data.scope.set('$loop', k),
   inPass: (ctx) => ({ ...PAGE_SIDE.enter(ctx), prev: undefined }),
   async under(ctx, last, value) {
     const { nested } = ctx;
@@ -2322,7 +2328,7 @@ const PAGE_SIDE: LoopSide<RunCtx> = {
     // A loop's pass, or a mode word with nothing after it, gives no value of its own.
     if (last) {
       setIt(value);
-      if (value !== undefined) data.set('$RETURN', value);
+      if (value !== undefined) data.scope.set('$RETURN', value);
     }
     const place = await colonPlace(ctx);
     await (place ? inPlace(place, () => nested(value)) : nested(value));
@@ -3102,7 +3108,7 @@ async function preResolve(a: StepAction, ctx: RunCtx): Promise<void> {
       if (h.source === 'page') value = await pageData(h.rest, ctx);
       else value = h.source === 'step' ? await runInline(h.rest, ctx) : await runKeyed(h.rest, testOf(ctx));
       const name = `__pb${++preN}`;
-      data.set(name, value);
+      data.scope.set(name, value);
       out += `{{${name}}}`;
     }
     (a as unknown as Record<string, unknown>)[f] = out;
@@ -3615,7 +3621,7 @@ async function onPage(a: StepAction, ctx: RunCtx): Promise<unknown> {
         throw new PbError('E_INPUT', `the "${name}" App has no login steps`, {
           possibleCause: `this may be because apps/${name} has no login: { steps: [...] }`,
         });
-      data.set('app', { ...app.def, url: app.url });
+      data.scope.set('app', { ...app.def, url: app.url });
       // What the line looked in is of the page it left.
       moveTo(ctx, page);
       for (const line of login.steps) await runInline(line, ctx);
@@ -3835,6 +3841,9 @@ function kitOf(ctx: RunCtx): DoKit {
   };
 }
 
+/** Where a line's saves go by its words: its own scope, and the group around it. */
+const placesOf = (ctx: RunCtx): SavePlaces => ({ line: ctx.line ?? ctx.caller, group: ctx.caller });
+
 /** How a test's phrases read, keep and say values, on its page and in an app, and what only a test reaches. */
 function testKit(ctx: RunCtx): TestKit {
   return {
@@ -3844,7 +3853,7 @@ function testKit(ctx: RunCtx): TestKit {
       return true;
     },
     holds: (a) => conditionHolds(a, ctx),
-    ...slotKit(ctx.caller),
+    ...slotKit(placesOf(ctx)),
     path: (p) => localPath(p),
     it: () => currentIt(),
     say: (level, msg) => recordEvent({ type: 'log', level: level as 'info', msg }),
@@ -4168,7 +4177,7 @@ function passOver(sentence: string, name?: string): undefined {
     maskUnread(sentence);
   }
   recordEvent({ type: 'skipped', sentence });
-  if (name) finishStep(name, { $status: 'skipped' });
+  if (name) tellRun(name, { $status: 'skipped' });
 }
 
 /** Steps that go on by themselves from where the steps around them are, or in the page they are given. */
@@ -4206,7 +4215,7 @@ async function lineStep(
     takeFused(); // a disabled step's given lines go with it
     // Disabled: kept in the code, skipped, and reported as skipped.
     recordEvent({ type: 'skipped', sentence, disabled: true });
-    if (opts.name) finishStep(opts.name, { $status: 'skipped' });
+    if (opts.name) tellRun(opts.name, { $status: 'skipped' });
     return undefined;
   }
   await loadBlocks(process.cwd());
@@ -4238,21 +4247,20 @@ async function lineStep(
     // Soft: keep going but mark it failed. Ignore: a try, giving back true or false.
     if (skipping()) return passOver(sentence, opts.name);
     const r = await guarded(how, () => pb(sentence, { ...opts, ifItFails: 'stop' }, then));
-    const fixRecord = (k: string) => {
-      const rec = finishedStep(k) ?? {};
-      finishStep(k, {
-        ...rec,
-        $status: r.status,
-        $passed: r.status === 'passed',
-        ...(how === 'ignore' ? { $RETURN: r.ok } : {}),
-        // The step's own record has the fuller error (with its kind); keep it.
-        ...(r.error
-          ? { $error: { ...r.error, ...((rec.$error as object) ?? {}), soft: how === 'soft' } }
-          : {}),
-      });
-    };
-    if (opts.name) fixRecord(opts.name);
-    if (opts.id) fixRecord(`#${opts.id}`);
+    for (const map of await mapsOfStep(opts, sentence).catch(() => []))
+      tell(
+        map,
+        {
+          $status: r.status,
+          $passed: r.status === 'passed',
+          ...(how === 'ignore' ? { $RETURN: r.ok } : {}),
+          // What the step told of itself has the fuller error (with its kind); keep it.
+          ...(r.error
+            ? { $error: { ...r.error, ...((map.read('$error') as object) ?? {}), soft: how === 'soft' } }
+            : {}),
+        },
+        true,
+      );
     if (how === 'ignore') {
       setIt(r.ok);
       return r.ok;
@@ -4334,10 +4342,27 @@ async function lineStep(
       });
     return reuseStep(sentence, opts, ctx);
   }
-  const saved: Record<string, unknown> = {};
-  // A named step's record is live: running now, and how many times it has run.
-  if (opts.name) markRunning(opts.name);
-  const runs = opts.name ? Number(finishedStep(opts.name)?.$runs ?? 1) : undefined;
+  const saved: Saved[] = [];
+  // What is told of a named step is live: running now, and how many times it has run.
+  const own = await mapsOfStep(opts, told).catch((e) =>
+    // A name something else has: the line is a step that failed, in the report and the record as any other.
+    step(told, () => {
+      throw e;
+    }),
+  );
+  const runs = own.map((map) => Number(map.read('$runs') ?? 0) + 1);
+  for (const [i, map] of own.entries()) tell(map, { $status: 'running', $runs: runs[i] });
+  /** Tell of the step in the maps it has, where what it saved is read by its name and its ID ({{createOrder.id}}). */
+  const record = (facts: Record<string, unknown>): void => {
+    for (const [i, map] of own.entries()) {
+      link(map, saved);
+      // A flow of the same name tells of itself there too: the two are one run.
+      tell(map, { ...facts, $runs: runs[i] }, true);
+    }
+  };
+  // The steps nested under it are a group of their own, each time they run: with a name, its map is theirs.
+  const [mine] = opts.name ? own : [];
+  const under = then && ((r: unknown) => runInScope(data.scope.child('step', told, mine), () => then(r)));
   const parent = namedStack.getStore();
   const me = { name: opts.name ?? opts.id, children: [] as string[] };
   const softBefore = outcome().softs.length;
@@ -4348,7 +4373,7 @@ async function lineStep(
       step(
         told,
         () =>
-          collecting.run(saved, async () => {
+          gather(saved, async () => {
             watchStep(ti, told);
             // "Since the last block" starts at the step before this one (past checks).
             noteBlockStart(ti);
@@ -4356,6 +4381,7 @@ async function lineStep(
             await canvasTextHere(ctx.page);
             // Watchdog triggers on this step's time (running alongside).
             myScope = data.scope;
+            ctx.line = myScope;
             {
               const { triggers, definedAt } = triggersInForce();
               const dogs = triggersHere(triggers, definedAt).filter((x) => x.item.on === 'step time');
@@ -4369,7 +4395,7 @@ async function lineStep(
             await syncAudit(ti, ctx.page);
             if (opts.table) useTable(opts.table, data.scope);
             if (opts.timeout === undefined) ctx.timeout = currentSettings().waitTime;
-            for (const [k, v] of Object.entries(opts.with ?? {})) data.set(k, v);
+            for (const [k, v] of Object.entries(opts.with ?? {})) data.scope.set(k, v);
             recordEvent({
               type: 'plan',
               sentence,
@@ -4395,10 +4421,10 @@ async function lineStep(
             const t0 = Date.now();
             let r: unknown;
             // Steps nested under a colon run where the line ends (`runPlan`).
-            const under = !!then && !!plan.colon;
-            if (under) ctx.nested = then;
+            const atEnd = !!under && !!plan.colon;
+            if (atEnd) ctx.nested = under;
             try {
-              r = await runActions(plan.actions, ctx, under);
+              r = await runActions(plan.actions, ctx, atEnd);
             } catch (e) {
               if (!(e instanceof EndSignal))
                 await runHooks(
@@ -4438,10 +4464,10 @@ async function lineStep(
             );
             await fireTriggers('step', stepKit);
             // Steps nested under a line with no colon follow it.
-            if (then && !under) {
+            if (under && !atEnd) {
               setIt(r);
-              if (r !== undefined) data.set('$RETURN', r);
-              await then(r);
+              if (r !== undefined) data.scope.set('$RETURN', r);
+              await under!(r);
             }
             return r;
           }),
@@ -4464,8 +4490,7 @@ async function lineStep(
     }
     // An end step aimed at a block around this one: this step did its job; the block handles it.
     if (e instanceof EndSignal) {
-      const rec = { ...saved, ...(runs ? { $runs: runs } : {}), $status: 'passed', $passed: true };
-      if (opts.name) finishStep(opts.name, rec);
+      record({ $status: 'passed', $passed: true });
       throw e;
     }
     // Every step keeps its record: status and error, reachable by key ({{name.$status}}), with a
@@ -4478,32 +4503,24 @@ async function lineStep(
       kind,
       soft: false,
     };
-    const rec = {
-      ...saved,
-      ...(runs ? { $runs: runs } : {}),
+    record({
       $status: 'failed',
       $passed: false,
       $error: err,
       ...(parent?.name ? { $parent: parent.name } : {}),
-    };
-    if (opts.name) finishStep(opts.name, rec);
-    if (opts.id) finishStep(`#${opts.id}`, rec);
+    });
     if (me.name && parent) parent.children.push(me.name);
     if (hardFail(e as Error)) return undefined;
     throw e;
   }
   if (myScope) unwatchStep(myScope);
-  // A named step: what it saved is reachable by its name ({{createOrder.id}}) or its ID, and
-  // the run step can run it again by name. What it returned is its $RETURN: {{createOrder}} on
-  // its own gives it. Its record holds its status, its parent and its children.
+  // What it returned is its $RETURN: {{createOrder}} on its own gives it.
   const softs = outcome().softs.slice(softBefore);
   const status = softs.length ? 'soft-failed' : 'passed';
   // The pause between steps (a setting; none by default).
   const gap = lead ? 0 : currentSettings().stepPause;
   if (gap > 0) await new Promise((r) => setTimeout(r, gap));
-  const done = {
-    ...saved,
-    ...(runs ? { $runs: runs } : {}),
+  record({
     ...(result === undefined ? {} : { $RETURN: result }),
     $status: status,
     // Passed: with no soft failure inside.
@@ -4511,18 +4528,19 @@ async function lineStep(
     ...(softs.length ? { $error: softError(softs) } : {}),
     ...(parent?.name ? { $parent: parent.name } : {}),
     ...(me.children.length ? { $children: me.children } : {}),
-  };
+  });
   if (me.name && parent) parent.children.push(me.name);
-  if (opts.name) {
-    finishStep(opts.name, done);
-    namedSentences.set(opts.name, sentence);
-  }
-  if (opts.id) finishStep(`#${opts.id}`, done);
+  // The run step can run it again by its name.
+  if (opts.name) namedSentences.set(opts.name, sentence);
   return result;
 }
 
 /** Whether contexts say where the phrases look: in an element, or by what they are near or not in. */
 const placed = (s: DriverState): boolean => !!(s.scope || s.with?.length || s.apart?.length);
+
+/** The maps a step has in the root around here: by its name, and by its ID. */
+const mapsOfStep = async ({ name, id }: PbOptions, title: string): Promise<ValueMap[]> =>
+  [name, id && `#${id}`].flatMap((k) => (k ? [mapNamed(k, title)] : []));
 
 /**
  * Where the steps nested under a line's colon look: where a phrase at the line's end would, in the app
@@ -4594,6 +4612,13 @@ function errorKind(e: unknown): string {
 /** The named step running now, so a named step inside it knows its parent. */
 const namedStack = new AsyncLocalStorage<{ name?: string; children: string[] } | undefined>();
 
+/** What a step kept for the run left: the browser's state, its map, and the names it saved in the root around it. */
+interface KeptStep {
+  state?: Parameters<typeof restoreState>[1];
+  left: WrittenMap;
+  past: string[];
+}
+
 /**
  * A named step that opts in to running once per run (reuse is an option on any named step). The
  * first test in the run runs it and keeps what it left: the browser's cookies and storage, and the
@@ -4606,15 +4631,11 @@ async function reuseStep(sentence: string, opts: PbOptions, ctx: RunCtx): Promis
   const file = reuseFile(name);
   return withLock(file, async () => {
     if (existsSync(file)) {
-      const kept = fromJson(readFileSync(file, 'utf8')) as {
-        state?: Parameters<typeof restoreState>[1];
-        values?: Record<string, unknown>;
-      };
+      const kept = JSON.parse(readFileSync(file, 'utf8')) as KeptStep;
+      putBack(mapNamed(name, sentence), kept.left, kept.past, getTestScope());
       return step(`${sentence} (kept from earlier in this run)`, async () => {
         const s = focusedBrowser(ctx.ti);
         if (s && kept.state) await restoreState(s, kept.state);
-        for (const [k, v] of Object.entries(kept.values ?? {})) data.set(k, v);
-        finishStep(name, kept.values ?? {});
         if (opts.check && !(await lineHolds((await readLine(opts.check)).actions, ctx, 5000))) {
           // What was kept no longer works: run the step again and keep the new result.
           rmSync(file, { force: true });
@@ -4626,29 +4647,26 @@ async function reuseStep(sentence: string, opts: PbOptions, ctx: RunCtx): Promis
     return runAndKeep();
   });
   async function runAndKeep(): Promise<unknown> {
-    const saved: Record<string, unknown> = {};
+    const saved: Saved[] = [];
     const plan = await readLine(sentence);
-    const result = await step(sentence, () => collecting.run(saved, () => runLine(plan, ctx)), {
+    const result = await step(sentence, () => gather(saved, () => runLine(plan, ctx)), {
       box: opts.box ?? true,
       kind: opts.kind,
       tags: opts.tags,
     });
-    finishStep(name, saved);
+    const own = mapNamed(name, sentence);
+    link(own, saved);
+    tell(own, { $status: 'passed', $passed: true, $runs: Number(own.read('$runs') ?? 0) + 1 }, true);
     const s = focusedBrowser(ctx.ti);
     const state = s ? await s.context.storageState() : undefined;
     mkdirSync(join(file, '..'), { recursive: true });
-    writeFileSync(file, toJson({ state, values: saved })!);
+    const past = saved.filter((e) => e.map === own.under!.map).map((e) => e.name);
+    writeFileSync(file, JSON.stringify({ state, left: own.written(), past } satisfies KeptStep));
     return result;
   }
 }
 
-const collecting = new AsyncLocalStorage<Record<string, unknown>>();
-
 const namedSentences = new Map<string, string>();
-onSave((e) => {
-  const store = collecting.getStore();
-  if (store) store[e.key] = e.value;
-});
 
 /**
  * Check sentences without failing: true when they all pass, false otherwise, for example

@@ -2145,15 +2145,15 @@ export const WORDS: WordDef[] = [
   ...explained(
     {
       'to the step': [
-        'The saved value lasts until the step ends.',
+        'Only the steps nested under this one read the saved value.',
         'save the "Total" Text to the step as "total"',
       ],
       'to the parent': [
-        "The saved value lasts until the step's parent ends.",
+        'The saved value lasts until the group around the step ends: a pass of a loop, what is nested under an `if`, a block of steps.',
         'save the "Total" Text to the parent as "total"',
       ],
       'to the test': [
-        'The saved value lasts until the test ends.',
+        'The saved value goes to the test, past any flow or group with a name of its own around the step.',
         'save the "Total" Text to the test as "total"',
       ],
       'to the run': [
@@ -2514,7 +2514,8 @@ export const WORDS: WordDef[] = [
     [does('Any'), { template: 'action.options', accepts: { A: 'ActAny', O: 'SaveOpts' } }],
     'data',
     {
-      about: 'Keeps what it names under a name, for later steps.',
+      about:
+        'Keeps what it names under a name, for later steps: in the test, or in the flow or group with a name of its own that the step is in.',
       example: 'save the "Order" Text as "order"',
       tags: ['quiet'],
       gives: { shape: 'what it saved' },
@@ -2721,7 +2722,7 @@ export const WORDS: WordDef[] = [
     },
   ),
   verb('forget', [does('Text')], 'data', {
-    about: 'Drops a saved value by its name.',
+    about: 'Lets a saved value go, with all that was saved under its name.',
     example: 'forget "order"',
     tags: ['quiet'],
   }),

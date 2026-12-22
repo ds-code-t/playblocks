@@ -4,14 +4,14 @@
 // the dashboard links runs through it (the same ID seen in two runs or two scripts). A step can say
 // the role outright (created, reused, modified, closed); without one, the dashboard can tell an ID
 // seen for the first time from one seen before.
-import { noteStoredSecrets, readRunStore, updateRunStore } from '../data/index.ts';
+import { runMap, updateRunMap } from '../data/index.ts';
 import { entity } from '../records/index.ts';
 import { PbError } from '../registry/index.ts';
 
 export type TrackRole = 'created' | 'reused' | 'modified' | 'closed';
 const ROLES: TrackRole[] = ['created', 'reused', 'modified', 'closed'];
 
-/** The run store key the tracked map lives under (shared by every test and worker of the run). */
+/** The name in the run's map the tracked map lives under (shared by every test and worker of the run). */
 const KEY = '$tracked';
 
 export interface Tracked {
@@ -29,8 +29,8 @@ export function track(kind: string, value: string | number, role?: TrackRole, te
     throw new PbError('E_INPUT', `a tracked value's role is one of ${ROLES.join(', ')}`);
   const v = String(value);
   entity(kind, v, undefined, role ?? 'mention');
-  updateRunStore((d) => {
-    const list = ((d.values[KEY] as Tracked[] | undefined) ?? []).slice();
+  updateRunMap((map) => {
+    const list = ((map.read(KEY) as Tracked[] | undefined) ?? []).slice();
     list.push({
       kind,
       value: v,
@@ -38,13 +38,13 @@ export function track(kind: string, value: string | number, role?: TrackRole, te
       ...(test ? { test } : {}),
       at: new Date().toISOString(),
     });
-    d.values[KEY] = list;
-    noteStoredSecrets(d, [kind, v]);
+    map.put(KEY, list);
+    return [kind, v];
   });
 }
 
 /** The run's tracked map: every value tracked so far, by any test, oldest first (one kind, or all). */
 export function trackedValues(kind?: string): Tracked[] {
-  const list = (readRunStore().values[KEY] as Tracked[] | undefined) ?? [];
+  const list = (runMap().read(KEY) as Tracked[] | undefined) ?? [];
   return kind ? list.filter((t) => t.kind === kind) : list;
 }

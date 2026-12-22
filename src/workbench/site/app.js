@@ -4645,7 +4645,12 @@
       }
       for (const blocks of groups.values()) {
         const sentences = blocks.map((b) => logView.sentenceOf(b) ?? '');
-        const list = await call('hints', { sentences, off: [...hintStore.off] });
+        const isIn = (x, b) => {
+          const around = x.getSurroundParent();
+          return !!around && (around === b || isIn(around, b));
+        };
+        const nested = blocks.map((b) => blocks.filter((x) => isIn(x, b)).length);
+        const list = await call('hints', { sentences, nested, off: [...hintStore.off] });
         blocks.forEach((b, i) => {
           const mine = (list ?? []).filter(
             (h) => h.step === i && !hintStore.dismissed.has(`${h.id}|${sentences[i]}`),

@@ -35,7 +35,7 @@ test('the value map: each saved value with its fixed id, when and where it was s
   const { test: mine } = valueMap();
   const ticket = mine.find((e) => e.key === 'ticket')!;
   const pin = mine.find((e) => e.key === 'pin')!;
-  expect(ticket.id).toMatch(/^v\d+$/);
+  expect(ticket.id).toMatch(/^v[0-9a-f]{8}$/);
   expect(ticket.test).toBe('the value map: each saved value with its fixed id, when and where it was saved, and its attributes');
   expect(Date.parse(ticket.at)).toBeGreaterThan(0);
   expect(pin.value).toBe('******');

@@ -1,0 +1,152 @@
+// The one look-up of a name, which everything that reads one asks: a reference in a template, `data.get`
+// and the value panel. A name is looked for in the override layer; in the maps around the step, the
+// nearest first, out to the test's; in the worker's and the run's, among the project's definitions, and in
+// the data files. The first that has it answers, and an index picks among that map's entries alone.
+import { currentScope } from './context.ts';
+import { fileValue } from './catalog.ts';
+import { globalDefinition, scopeDefinition, useDefinition } from './definitions.ts';
+import { keyedNear } from './keyed.ts';
+import { overrideValue } from './layers.ts';
+import { returned, ValueMap } from './map.ts';
+import { isMissing, MISSING, parsePath, type PathPart, walk } from './path.ts';
+import { runMap } from './runstore.ts';
+import { type Scope, type ScopeKind, useLookUp } from './scope.ts';
+import { canonicalTreeNames, strictRoot, treeValue } from './tree.ts';
+import { copyKept } from './written.ts';
+
+/** Where a name was found, as a reference pins it: `{{test: total}}`. */
+type Layer = 'override' | 'step' | 'test' | 'run' | 'data';
+
+/** What a name is. */
+interface NameFound {
+  /** Its value: the latest saved. A step's own map, where the name is its key. */
+  value: unknown;
+  /** Everything saved under it in the map that answered, oldest first; none for what is not saved. */
+  entries?: unknown[];
+  /** Who wrote each entry, where the name is kept per writer. */
+  writers?: string[];
+  layer: Layer;
+}
+
+interface LookIn {
+  /** The layers to look in, in this order; without them, every one. */
+  layers?: readonly string[];
+  /** The project whose data files are read. */
+  cwd?: string;
+}
+
+const saved = (map: ValueMap, name: string, layer: Layer, shared = false): NameFound | undefined => {
+  if (!map.has(name)) return undefined;
+  const value = map.read(name);
+  const writers = map.writers(name);
+  const own = shared ? copyKept : <T>(v: T): T => v;
+  return {
+    value: own(value),
+    ...(value instanceof ValueMap ? {} : { entries: own(map.all(name)) }),
+    ...(writers ? { writers } : {}),
+    layer,
+  };
+};
+
+const layerOf = (kind: ScopeKind): Layer => (kind === 'step' || kind === 'test' ? kind : 'run');
+
+/** A name in the maps around a scope, the nearest first; of one layer alone, where it is given. */
+function around(name: string, from: Scope, only?: string): NameFound | undefined {
+  for (let s: Scope | undefined = from; s; s = s.parent) {
+    // Past the seal of a flow, a name that is a key is seen in the maps the flow runs in; a value is not.
+    if (s.kind === 'worker' && only !== 'run') {
+      const value = keyedNear(name, from);
+      const layer = value && layerOf(value.kind);
+      if (layer && (!only || only === layer)) return { value, layer };
+    }
+    const layer = layerOf(s.kind);
+    if (only && layer !== only) continue;
+    const found = saved(s.map, name, layer);
+    if (found) return found;
+    // A step's own definition: worked out now, as its own logic decides.
+    const def = scopeDefinition(s, name);
+    if (def) return { value: useDefinition(def, from).value, layer };
+  }
+  return undefined;
+}
+
+/** What the run holds past its scopes: what is saved to it by any test, then the project's definitions. */
+function ofRun(name: string, from: Scope): NameFound | undefined {
+  const found = saved(runMap(), name, 'run', true);
+  if (found) return found;
+  const def = globalDefinition(name);
+  return def && { value: useDefinition(def, from).value, layer: 'run' };
+}
+
+/** The data files: the data tree, and (only when the project has no data/ folder) every data file by its name. */
+function ofFiles(name: string, cwd = process.cwd()): NameFound | undefined {
+  const v = treeValue(name, cwd) ?? (strictRoot(cwd) ? undefined : fileValue(name, cwd));
+  return v === undefined ? undefined : { value: copyKept(v), layer: 'data' };
+}
+
+function ofOverride(name: string): NameFound | undefined {
+  const o = overrideValue(name);
+  return o.found ? { value: o.value, layer: 'override' } : undefined;
+}
+
+/** Look a name up from where a scope stands. Undefined when nothing has it. */
+export function lookUp(name: string, from: Scope = currentScope(), o: LookIn = {}): NameFound | undefined {
+  if (!o.layers) return ofOverride(name) ?? around(name, from) ?? ofRun(name, from) ?? ofFiles(name, o.cwd);
+  for (const layer of o.layers) {
+    const found =
+      layer === 'override'
+        ? ofOverride(name)
+        : layer === 'data'
+          ? ofFiles(name, o.cwd)
+          : (around(name, from, layer) ?? (layer === 'run' ? ofRun(name, from) : undefined));
+    if (found) return found;
+  }
+  return undefined;
+}
+
+// What is read may hold a template: the template module hands in what fills it, which data cannot import.
+let fill: (value: unknown, where: string) => unknown = (v) => v;
+export function useFill(fn: typeof fill): void {
+  fill = fn;
+}
+
+/** What a path leads to in what a name is: an index right after a name saved more than once gives an entry of it. */
+function follow(value: unknown, entries: unknown[] | undefined, path: PathPart[], where: string): unknown {
+  const [next, ...rest] = path;
+  if (typeof next === 'number' && entries && entries.length > 1)
+    return walk(entries, [next]) === MISSING ? MISSING : follow(entries.at(next), undefined, rest, where);
+  if (!(value instanceof ValueMap)) {
+    const v = walk(value, path);
+    return isMissing(v) ? v : fill(v, where);
+  }
+  if (next === undefined) return returned(value, (v, at) => fill(v, `${where}.${at}`));
+  const name = String(next);
+  if (!value.has(name)) return MISSING;
+  const v = value.read(name);
+  return follow(v instanceof ValueMap ? v : copyKept(v), value.all(name), rest, where);
+}
+
+/** The names of a path as the data tree spells them, as far as it leads through names. */
+function treeNames(path: PathPart[]): PathPart[] {
+  const end = path.findIndex((p) => typeof p === 'number');
+  const names = (end < 0 ? path : path.slice(0, end)).map(String);
+  return [...canonicalTreeNames(names), ...path.slice(names.length)];
+}
+
+function readFrom(path: string, from: Scope): unknown {
+  const parts = parsePath(path);
+  const found = lookUp(String(parts[0]), from);
+  if (!found) return MISSING;
+  const [, ...rest] = found.layer === 'data' ? treeNames(parts) : parts;
+  return found.layer === 'override'
+    ? walk(found.value, rest)
+    : follow(found.value, found.entries, rest, path);
+}
+
+useLookUp({
+  get(path, from) {
+    const v = readFrom(path, from);
+    return isMissing(v) ? undefined : v;
+  },
+  has: (path, from) => !isMissing(readFrom(path, from)),
+});

@@ -29,7 +29,7 @@ Says which values a save keeps or requires.
 
 Says how long a saved value lasts: where it is kept.
 
-- `to the parent`: The saved value lasts until the step's parent ends. `save the "Total" Text to the parent as "total"`
+- `to the parent`: The saved value lasts until the group around the step ends: a pass of a loop, what is nested under an `if`, a block of steps. `save the "Total" Text to the parent as "total"`
 - `to the run`: The saved value lasts for the whole run, across tests. `save the "Token" Text to the run as "token"`
-- `to the step`: The saved value lasts until the step ends. `save the "Total" Text to the step as "total"`
-- `to the test`: The saved value lasts until the test ends. `save the "Total" Text to the test as "total"`
+- `to the step`: Only the steps nested under this one read the saved value. `save the "Total" Text to the step as "total"`
+- `to the test`: The saved value goes to the test, past any flow or group with a name of its own around the step. `save the "Total" Text to the test as "total"`

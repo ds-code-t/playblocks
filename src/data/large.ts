@@ -2,7 +2,7 @@
 // value is a file on disk named by a fingerprint of its content, and what is kept in its place is a
 // small reference to it. Binary values always go to a file; text and parsed data go to a file when
 // they are larger than the limit (1 MB unless set). The files sit in the run's own folder, beside
-// the run store, and are cleared with it when the next run starts. The same content is one file,
+// the run's map, and are cleared with it when the next run starts. The same content is one file,
 // however many names, tests or workers hold it.
 //
 // Every earlier entry of a name's save history goes to a file this way, and every value in the run
@@ -49,7 +49,7 @@ export function runFolder(): string {
   return ownFolder ?? join(results, '.run-store');
 }
 
-/** Where the files are: beside the run store. */
+/** Where the files are: beside the run's map. */
 export const largeDir = (): string => join(runFolder(), 'values');
 
 export function isLargeRef(v: unknown): v is LargeRef {

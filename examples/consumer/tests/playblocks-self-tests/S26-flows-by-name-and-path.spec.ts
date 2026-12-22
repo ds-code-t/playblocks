@@ -54,8 +54,7 @@ test('steps nested under a step run after it, inside it, with its result', async
   let given: unknown;
   await pb('run "Greet" using the "guest" Profile', async (result) => {
     given = result;
-    // Saved in the step: "to the test" makes it visible after the step.
-    await pb('save "{{$RETURN}}" to the test as "got"');
+    await pb('save "{{$RETURN}}" as "got"');
   });
   expect(given).toBe('Hello Guest!');
   expect(resolve('{{got}}')).toBe('Hello Guest!');

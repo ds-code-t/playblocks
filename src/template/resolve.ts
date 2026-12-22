@@ -5,35 +5,29 @@ import {
   applyChanges,
   catalog,
   changesOf,
-  currentScope,
   getTestScope,
-  openAll,
   isDelta,
   onSecretValue,
   canonicalTreeNames,
   copyKept,
   dataFile,
   isWrittenValue,
-  linkedEntries,
   entryValue,
-  fileValue,
-  finishedStep,
   isMissing,
-  overrideValues,
   parsePath,
-  readRunStore,
-  type Scope,
+  keyedOf,
+  lookUp,
+  recordOf,
+  returned,
   strictRoot,
-  treeValue,
+  useFill,
+  ValueMap,
   type WrittenValue,
   writeKept,
   AsyncDefinitionNeeded,
   beginDefinitionAttempt,
   endDefinitionAttempt,
   settleDefinition,
-  globalDefinition,
-  scopeDefinition,
-  useDefinition,
   useSaveSeal,
   walk,
   useStoredSecrets,
@@ -77,7 +71,7 @@ import {
   runQuery,
 } from './query.ts';
 import { hasValue, isExpression, sourceName, toQuery, truthy } from './reading.ts';
-import { addSource, HISTORY_PICKS, LAYERS, type Layer, readHead, SOURCES, scan } from './reference.ts';
+import { addSource, HISTORY_PICKS, LAYERS, readHead, SOURCES, scan } from './reference.ts';
 
 export interface ResolveOptions {
   /** Values looked up before the data scopes. */
@@ -639,12 +633,9 @@ function typedData(
   }
 }
 
-/** The files layer: the data tree, and (only when the project has no data/ folder) file names. */
-function filesLayer(head: string, cwd: string): unknown {
-  const t = treeValue(head, cwd);
-  if (t !== undefined) return t;
-  return strictRoot(cwd) ? undefined : fileValue(head, cwd);
-}
+// What a saved value or a data file's holds is filled as it is read, by `data.get` as by a reference.
+useFill((v, where) => (holdsTemplate(v) ? resolveData(v, {}, where) : v));
+
 /**
  * A secret by name, as `secret:name` reads it: registered providers first, then
  * PLAYBLOCKS_SECRET_<NAME> (camelCase as SNAKE_CASE), then the environment variable `name`.
@@ -679,16 +670,14 @@ interface Resolved {
   missing?: boolean;
 }
 
-/** What a reference found: its value, its entries (history), and the layer that answered. */
+/** What a name of a reference is: its value, everything saved under it, and the layer or source that answered. */
 interface Found {
   value: unknown;
   entries?: unknown[];
+  /** Who wrote each entry, where the name is kept per writer. */
+  writers?: string[];
   layer: string;
   secret?: boolean;
-  /** False for worker and run values: an index goes into the value, not the history. */
-  indexable?: boolean;
-  /** An ordered linked map's entry keys, aligned with entries. */
-  keys?: string[];
 }
 
 interface ResolveEvent {
@@ -717,163 +706,32 @@ export function onResolve(fn: (e: ResolveEvent) => void): void {
   resolveListeners.push(fn);
 }
 
-const MISSING = Symbol('missing');
-
-/** A name to look up: in every layer, in the layers it names, or in the one source it reads from. */
-interface Lookup {
-  layers?: string[];
-  source?: string;
-  key: string;
-  path: (string | number)[];
+/** What a source gives for a key. */
+function askSource(source: string, key: string, o: ResolveOptions): Found | undefined {
+  const fn = sources.get(source);
+  if (!fn && SOURCES.has(source))
+    throw new PbError('E_TEMPLATE', `{{${source}: …}} is read where a step runs, not in a value on its own`, {
+      possibleCause: `this may be because {{${source}: …}} stands outside a step's own value (a step fills it before its phrase runs)`,
+    });
+  if (!fn)
+    throw new PbError('E_TEMPLATE', `unknown source or layer "${source}:"`, {
+      candidates: [...sources.keys(), ...LAYERS].map((x) => `${x}:`),
+    });
+  const value = fn(key, o);
+  return value === undefined ? undefined : { value, layer: source, secret: source === 'secret' };
 }
 
-/** Look a name up through the layers, or only the layers it names. */
-function lookupRef(e: Lookup, o: ResolveOptions, raw = false): Found | typeof MISSING {
-  const key = e.key;
-  if (e.source) {
-    const fn = sources.get(e.source);
-    if (!fn && SOURCES.has(e.source))
-      throw new PbError(
-        'E_TEMPLATE',
-        `{{${e.source}: …}} is read where a step runs, not in a value on its own`,
-        {
-          possibleCause: `this may be because {{${e.source}: …}} stands outside a step's own value (a step fills it before its phrase runs)`,
-        },
-      );
-    if (!fn)
-      throw new PbError('E_TEMPLATE', `unknown source or layer "${e.source}:"`, {
-        candidates: [...sources.keys(), ...LAYERS].map((x) => `${x}:`),
-      });
-    const v = fn(key, o);
-    return v === undefined ? MISSING : { value: v, layer: e.source, secret: e.source === 'secret' };
+/** What a name of a reference is: what a phrase gave (`it`), what the caller handed in, else what the one look-up finds. */
+function nameOf(name: string, o: ResolveOptions, layers?: string[]): Found | undefined {
+  if (layers) return lookUp(name, undefined, { layers, cwd: o.cwd });
+  const given = providedNames.get(name)?.();
+  if (given !== undefined) return { value: given, layer: name };
+  // Values passed in by the caller come before what is saved (request bodies, step data).
+  if (o.values && name in o.values) {
+    const value = o.values[name];
+    return value === undefined ? undefined : { value, layer: 'values' };
   }
-  const head = key;
-  const rest = e.path;
-  const provided = !e.layers ? providedNames.get(head) : undefined;
-  if (provided) {
-    const v = provided();
-    if (v !== undefined) {
-      const w = walkPath(v, rest, [v]);
-      return w === MISSING ? MISSING : { value: w, layer: head, indexable: false };
-    }
-  }
-  // Values passed in by the caller come first (request bodies, step data).
-  if (!e.layers && o.values && head in o.values) {
-    const v = walkPath(o.values[head], rest, [o.values[head]]);
-    return v === MISSING ? MISSING : { value: v, layer: 'values' };
-  }
-  const scope = currentScope();
-  const want = (e.layers ?? LAYERS) as readonly Layer[];
-  for (const layer of want) {
-    let base: unknown = MISSING;
-    let entries: unknown[] | undefined;
-    let keys: string[] | undefined;
-    let indexable = true;
-    if (layer === 'override') {
-      const ov = overrideValues();
-      if (head in ov) base = ov[head];
-    } else if (layer === 'steps') {
-      const f = finishedStep(head);
-      // A named step on its own gives what it returned ($RETURN); a path reaches what it saved.
-      if (f) base = copyKept(!rest.length && !raw && '$RETURN' in f ? f.$RETURN : f);
-    } else if (layer === 'data') {
-      const f = filesLayer(head, o.cwd ?? process.cwd());
-      if (f !== undefined) base = copyKept(f);
-    } else {
-      const kinds = layer === 'step' ? ['step'] : layer === 'test' ? ['test'] : ['worker', 'run'];
-      for (let s: Scope | undefined = scope; s; s = s.parent) {
-        // A where block's definition: worked out now, as its own logic decides.
-        const def = kinds.includes(s.kind) && !s.values.has(head) ? scopeDefinition(s, head) : undefined;
-        if (def) {
-          base = useDefinition(def, scope).value;
-          indexable = false;
-          break;
-        }
-        if (kinds.includes(s.kind) && s.values.has(head)) {
-          base = s.read(head);
-          // History is per test: worker and run values are shared by many tests, so their
-          // indexes go into the value, never into saves made by other tests.
-          entries = openAll(s.history.get(head));
-          keys = s.linked.get(head);
-          indexable = s.kind === 'step' || s.kind === 'test';
-          break;
-        }
-      }
-      // The run store: saved "to the run" by any test in any worker.
-      if (base === MISSING && layer === 'run') {
-        const d = readRunStore();
-        if (Object.hasOwn(d.values, head)) {
-          base = copyKept(d.values[head]);
-          entries = copyKept(openAll(d.history[head]));
-          keys = d.linked?.[head];
-        }
-      }
-      // The project's own definitions (defineValue; a profile's definition block) answer after
-      // everything saved, before the data files.
-      if (base === MISSING && layer === 'run') {
-        const g = globalDefinition(head);
-        if (g) {
-          base = useDefinition(g, scope).value;
-          indexable = false;
-        }
-      }
-    }
-    if (base === MISSING) continue;
-    let v = walkPath(base, rest, indexable ? (entries ?? [base]) : [base], entries ?? [base]);
-    // Everything resolves by default: a value saved during the run that holds a reference resolves
-    // it when it is read, as a data file's values do. Only the part that is used resolves (so a
-    // file may refer to its own other values without looping); the parts still missing stay as
-    // written, and are noted.
-    if (layer !== 'override' && v !== MISSING && !raw) v = resolveData(v, o, [head, ...rest].join('.'));
-    return v === MISSING
-      ? MISSING
-      : {
-          value: v,
-          entries: rest.length ? undefined : (entries ?? [base]),
-          layer,
-          indexable,
-          ...(keys && !rest.length ? { keys } : {}),
-        };
-  }
-  return MISSING;
-}
-
-/**
- * Walk a path. The first index after a key reaches its saved entries when the key was saved
- * more than once ({{orderId[0]}}, {{orderId[-1]}}); [] gives every entry. Otherwise indexes go
- * into the value ({{rows[1]}}).
- */
-function walkPath(
-  base: unknown,
-  path: (string | number)[],
-  entries: unknown[],
-  all: unknown[] = entries,
-): unknown {
-  let v = base;
-  let i = 0;
-  if (path[0] === '[]') {
-    v = all;
-    i = 1;
-  } else if (typeof path[0] === 'number' && entries.length > 1) {
-    const n = path[0] < 0 ? entries.length + path[0] : path[0];
-    if (n < 0 || n >= entries.length) return MISSING;
-    v = entries[n];
-    i = 1;
-  }
-  return walkOrMissing(v, path.slice(i));
-}
-
-function walkOrMissing(base: unknown, path: (string | number)[]): unknown {
-  if (base === undefined) return MISSING;
-  const parts = path.map((p) => (typeof p === 'number' ? p : String(p)));
-  let v: unknown = base;
-  for (const p of parts) {
-    if (v === null || v === undefined) return MISSING;
-    if (typeof p === 'number' && Array.isArray(v)) v = v[p < 0 ? v.length + p : p];
-    else v = (v as Record<string, unknown>)[p];
-  }
-  if (v === undefined || isMissing(v)) return MISSING;
-  return v;
+  return lookUp(name, undefined, { cwd: o.cwd });
 }
 
 const empty = (given: unknown): boolean => {
@@ -884,7 +742,6 @@ const isNum = (v: unknown): boolean => v !== undefined && v !== null && isOf(v, 
 
 interface Val {
   value: unknown;
-  entries?: unknown[];
   secret: boolean;
   missing?: string;
   layers: string[];
@@ -1008,14 +865,14 @@ function readSource(source: string, rest: string, o: ResolveOptions): Val {
   const name = sourceName(source, rest);
   const part = said?.part?.(name);
   const key = part ? `${name}.${part}` : name;
-  const f = lookupRef({ source, key, path: [] }, o);
-  if (f === MISSING) {
+  const f = askSource(source, key, o);
+  if (!f) {
     const unset = said?.unset?.(key);
     if (unset) throw new PbError('E_TEMPLATE', `{{${source}: ${key}}}: ${unset}`);
     return { value: undefined, missing: `${source}:${key}`, secret: false, layers: [] };
   }
   if (f.secret) addSecret(f.value);
-  return { value: f.value, entries: f.entries, secret: !!f.secret, layers: [f.layer] };
+  return { value: f.value, secret: !!f.secret, layers: [f.layer] };
 }
 
 /** Text with its quoted parts blanked out (so characters inside strings are not read as syntax). */
@@ -1071,16 +928,15 @@ function evaluateQuery(src: string, o: ResolveOptions, layers?: string[], source
   // Reserved record fields ($RETURN, $status, $error, $parent, $children) are names, not JSONata
   // variables: createOrder.$status reads the field.
   text = text.replace(/\.\$(RETURN|status|runs|error|parent|children|key)\b(?!\s*\()/g, '.`$$$1`');
-  // A history pick given a name alone reads that name's saved history: $all(orderId).
-  const histories = new Map<string, string>();
-  const linkedAliases = new Set<string>();
+  // A history pick given a name, or a name in the map of a step's, reads everything saved under it:
+  // $all(orderId), $all(checkout.total).
+  const picked = new Map<string, { fn: string; path: string[]; written: string }>();
   text = text.replace(
-    new RegExp(`\\$(${HISTORY_PICKS.join('|')})\\(\\s*(\`[^\`]+\`|[A-Za-z_]\\w*)\\s*(?=[,)])`, 'g'),
-    (_m, fn: string, name: string) => {
-      const plain = name.replace(/^`|`$/g, '');
-      const alias = `__pbHistory${histories.size}`;
-      histories.set(alias, plain);
-      if (fn === 'linked') linkedAliases.add(alias);
+    new RegExp(`\\$(${HISTORY_PICKS.join('|')})\\(\\s*(${NAME}(?:\\.${NAME})*)\\s*(?=[,)])`, 'g'),
+    (_m, fn: string, written: string) => {
+      const alias = `__pbHistory${picked.size}`;
+      const path = [...written.matchAll(new RegExp(NAME, 'g'))].map((m) => m[0].replace(/^`|`$/g, ''));
+      picked.set(alias, { fn, path, written });
       return `$${fn}(${alias}`;
     },
   );
@@ -1089,80 +945,91 @@ function evaluateQuery(src: string, o: ResolveOptions, layers?: string[], source
   // Lazy: a root name is looked up only when JSONata reaches it, through a proxy
   // over the names the expression starts from, so a branch never reached is never looked up.
   if (source) text = partsWritten(text, sourcesSaid.get(source)?.part);
-  const roots = new Map(rootNames(text).map((r) => [r.name, r.indexed] as const));
+  const roots = new Map(rootNames(text).map((r) => [r.name, r] as const));
   const used: string[] = [];
   const inputs: { name: string; value: unknown; layer: string }[] = [];
   let secret = false;
   const looked = new Map<string, unknown>();
-  const lookName = (name: string): unknown => {
-    const alias = histories.get(name);
-    const f = lookupRef(
-      {
-        key: alias ?? name,
-        path: [],
-        ...(layers ? { layers } : {}),
-        ...(source ? { source } : {}),
-      },
-      o,
-      true,
-    );
-    if (f === MISSING) return undefined;
-    used.push(f.layer);
-    if (f.secret) secret = true;
-    let v: unknown;
-    if (alias !== undefined) {
-      v = linkedAliases.has(name)
-        ? linkedEntries(
-            f.keys ?? (f.entries ?? [f.value]).map((_, i) => String(i + 1)),
-            f.entries ?? [f.value],
-          )
-        : f.entries && f.layer !== 'data'
-          ? f.entries
-          : f.value;
-      inputs.push({ name: `${alias} (history)`, value: v, layer: f.layer });
-    } else {
-      // An index right after a name reaches its saved entries (history is per test: a worker or
-      // run value shared by many tests is indexed into the value itself).
-      // name[] is every saved entry, wherever the name was saved.
-      const everything = new RegExp(
-        `(^|[^\\w.\`$])${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*\\[\\s*\\]`,
-      ).test(text);
-      v =
-        roots.get(name) && f.entries && (everything || (f.indexable !== false && f.entries.length > 1))
-          ? f.entries
-          : f.value;
-      inputs.push({ name, value: v, layer: f.layer });
+  const found = (name: string): Found | undefined => {
+    const f = source ? askSource(source, name, o) : nameOf(name, o, layers);
+    if (f) used.push(f.layer);
+    if (f?.secret) secret = true;
+    return f;
+  };
+  /** Everything resolves: a template held in a value resolves when JSONata reads it. */
+  const filled = (v: unknown, where: string) => lazyStored(v, o, where);
+  const lookPicked = ({
+    fn,
+    path: [name, ...rest],
+    written,
+  }: {
+    fn: string;
+    path: string[];
+    written: string;
+  }) => {
+    const f = found(name);
+    if (!f) return undefined;
+    // Down through the maps of steps, to the one the last name is in.
+    let { entries, writers } = f;
+    let at: unknown = f.value;
+    let k = 0;
+    while (at instanceof ValueMap && k < rest.length) {
+      const map: ValueMap = at;
+      entries = map.has(rest[k]) ? map.all(rest[k]) : undefined;
+      writers = map.writers(rest[k]);
+      at = map.has(rest[k]) ? map.read(rest[k]) : undefined;
+      k++;
     }
-    // Everything resolves: templates held in the value resolve when JSONata reads them.
+    // A path into a value is the value it leads to, as any path is.
+    if (k < rest.length)
+      return at === undefined ? undefined : evaluateQuery(written, o, layers, source).value;
+    if (at === undefined) return undefined;
+    // A step's name on its own is what its run gave back.
+    if (at instanceof ValueMap) return returned(at, filled);
+    const all = entries ?? [at];
+    const v =
+      fn === 'linked'
+        ? Object.fromEntries(all.map((x, i) => [writers?.[i] ?? String(i + 1), x]))
+        : (entries ?? at);
+    inputs.push({ name: `${written} (history)`, value: v, layer: f.layer });
+    return filled(v, written);
+  };
+  const lookName = (name: string): unknown => {
+    const pick = picked.get(name);
+    if (pick) return lookPicked(pick);
+    const f = found(name);
+    if (!f) return undefined;
+    const root = roots.get(name);
+    if (f.value instanceof ValueMap) {
+      const v = recordOf(f.value, { fill: (x, at) => filled(x, `${name}.${at}`), indexed: root?.under });
+      inputs.push({ name, value: v, layer: f.layer });
+      return v;
+    }
+    // A place right after a name reaches what was saved under it, where it was saved more than once.
+    const v = f.entries && (root?.every || (root?.indexed && f.entries.length > 1)) ? f.entries : f.value;
+    inputs.push({ name, value: v, layer: f.layer });
     // Values handed in by the caller (request bodies, step data) and overrides are taken as they are.
-    return f.layer === 'values' || f.layer === 'override' ? v : lazyStored(v, o, alias ?? name);
+    return f.layer === 'values' || f.layer === 'override' ? v : filled(v, name);
   };
   const input = new Proxy({} as Record<string, unknown>, {
     get(_t, k) {
-      if (typeof k !== 'string' || !(roots.has(k) || histories.has(k))) return undefined;
+      if (typeof k !== 'string' || !(roots.has(k) || picked.has(k))) return undefined;
       if (!looked.has(k)) looked.set(k, lookName(k));
       return looked.get(k);
     },
     has(_t, k) {
-      return typeof k === 'string' && (roots.has(k) || histories.has(k));
+      return typeof k === 'string' && (roots.has(k) || picked.has(k));
     },
   });
-  let v = materialize(runQuery(text, input));
+  const got = runQuery(text, input);
+  // A step's name on its own gives what it returned ($RETURN); a path reaches what it saved.
+  const map = keyedOf(got);
+  const v = map ? returned(map, (x, at) => materialize(filled(x, at))) : materialize(got);
   // The number a secret is, read out of it (`$number(pin)`), is one in a text too.
   if (typeof v === 'number' && masks.size && secretNumbers().has(v)) {
     const owner = getTestScope();
     addSecret(v, owner ? { owner } : {});
   }
-  // A named step on its own gives what it returned ($RETURN); a path reaches its record.
-  const alone = /^`?([^`]+)`?$/.exec(text.trim())?.[1];
-  if (
-    alone &&
-    inputs.some((x) => x.name === alone && x.layer === 'steps') &&
-    v &&
-    typeof v === 'object' &&
-    '$RETURN' in v
-  )
-    v = (v as { $RETURN: unknown }).$RETURN;
   lastInputs = inputs;
   return v === undefined
     ? { value: undefined, missing: src, secret, layers: used }
@@ -1170,6 +1037,9 @@ function evaluateQuery(src: string, o: ResolveOptions, layers?: string[], source
 }
 
 const LAZY = Symbol('lazy');
+
+/** A name as an expression writes it. */
+const NAME = '(?:`[^`]+`|[A-Za-z_]\\w*)';
 
 /** A plain object (not a class instance such as a named element). */
 const isPlain = (v: object): boolean => {
@@ -1229,7 +1099,7 @@ function materialize(v: unknown, depth = 0): unknown {
 
 function containsLazy(v: unknown, depth: number): boolean {
   if (!v || typeof v !== 'object' || depth > 64) return false;
-  if ((v as Record<symbol, unknown>)[LAZY]) return true;
+  if ((v as Record<symbol, unknown>)[LAZY] || keyedOf(v)) return true;
   return Object.values(v).some((x) => containsLazy(x, depth + 1));
 }
 

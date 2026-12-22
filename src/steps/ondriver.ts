@@ -276,7 +276,9 @@ function onDriver(
     recordEvent({ type: 'soft-failure', message: err.message });
     tell(`soft failure: ${err.message}`);
   };
-  const slots = slotKit(opts.scope ?? currentScope(), (how, unfilled) =>
+  // A session has nothing nested under a line, and no group around it.
+  const here = opts.scope ?? currentScope();
+  const slots = slotKit({ line: here, group: here }, (how, unfilled) =>
     tell(`unfilled: ${unfilledDetail(how, unfilled)}`),
   );
   const T = opts.kit?.text ?? slots.text;
@@ -412,7 +414,7 @@ function onDriver(
   async function does(a: StepAction): Promise<unknown> {
     if (a.define) {
       // It runs nothing: nothing is looked for yet. Given anew, a name is worked out anew.
-      data.scope.values.delete(a.define.name);
+      data.scope.map.forget(a.define.name);
       return defines({ [a.define.name]: givenDefinition(a) }, data.scope);
     }
     if (a.noAction) return recordEvent({ type: 'noAction', text: said(a), why: a.noAction });
@@ -458,7 +460,7 @@ function onDriver(
     // On a live session naming a user makes its information current, as in a test, or says there is none.
     if (a.actor && !opts.kit) {
       await loadActorFiles(h.cwd);
-      data.set('user', resolveDeep(userInfo(keyOf(a.actor))));
+      data.scope.set('user', resolveDeep(userInfo(keyOf(a.actor))));
     }
     // Named under the hood: allowed in human mode, and noted in the run log.
     const hood = mode === 'human' ? underTheHood(a) : undefined;
@@ -573,7 +575,7 @@ function onDriver(
       if (e.need === 'every' && !nodes.length && !values.length) noneForEvery(e.what);
       for (const [i, item] of values.entries()) {
         startPass(item, i + 1, e.context || !!e.as);
-        if (e.as) data.set(e.as, item);
+        if (e.as) data.scope.set(e.as, item);
         await body({ ...c });
       }
       await eachMember(nodes, async (n, k) => {
@@ -583,7 +585,7 @@ function onDriver(
         await body(e.context || e.as ? { ...c, scope: ref, prev: ref } : { ...c, prev: ref });
       });
     },
-    pass: (k) => data.set('$loop', k),
+    pass: (k) => data.scope.set('$loop', k),
     inPass: (c) => ({ ...c }),
     async ahead(a, next) {
       // "click X, then accept the Dialog": the answer is set before the click, so the dialog the

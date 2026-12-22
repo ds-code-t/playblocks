@@ -13,7 +13,7 @@ tests.
 
 | File | What it shows |
 | --- | --- |
-| `tests/1-saving.spec.ts` | saving to the run: one store for every test and worker in the run, read in a later test |
+| `tests/1-saving.spec.ts` | where a save goes: the test, whatever it is nested in; under the name of a group that has one; the run, one map for every test and worker in it, read in a later test |
 | `tests/2-checks-and-lists.spec.ts` | lists in a check: all of (...) and any of (...) apply the check to every item, or to any |
 | `tests/3-steps-and-functions.spec.ts` | steps give back values: return, key: and step: |
 | `tests/4-get-and-it.spec.ts` | get: frozen copies of elements, with their text and attributes from that moment |

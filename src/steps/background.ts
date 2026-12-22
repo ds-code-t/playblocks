@@ -5,7 +5,7 @@
 // A background run's failure follows its own "if it fails" setting; it shows when something waits
 // on it, and at the latest when the test ends, so it is never lost.
 import { test as base, type TestInfo } from '@playwright/test';
-import { finishedStep, finishStep, maskError } from '../data/index.ts';
+import { maskError, runOf, tellRun } from '../data/index.ts';
 import { PbError } from '../registry/index.ts';
 import { ownStrand } from './focus.ts';
 import { guarded, type IfItFails, isSoft } from './outcome.ts';
@@ -39,12 +39,6 @@ function table(): Map<string, Pending> {
   return m;
 }
 
-/** Mark a named step as started: $status running, $runs one more. Keeps what it had. */
-export function markRunning(name: string): void {
-  const rec = (finishedStep(name) ?? {}) as Record<string, unknown>;
-  finishStep(name, { ...rec, $status: 'running', $runs: Number(rec.$runs ?? 0) + 1 }, { quiet: true });
-}
-
 /**
  * Start fn in the background under a name and move on: inBackground('Upload', () => upload({ file })).
  * Its record ({{Upload.$status}}, {{Upload.$RETURN}}) is live; waitFor('Upload') waits for it.
@@ -55,15 +49,15 @@ export function inBackground(
   opts: { ifItFails?: IfItFails } = {},
 ): void {
   const t = table();
-  if (t.get(name) && finishedStep(name)?.$status === 'running')
+  if (t.get(name) && runOf(name)?.$status === 'running')
     throw new PbError('E_STATE', `"${name}" is already running in the background`, {
       possibleCause:
         'this may be because a run of that name has not finished (a second run needs its own name)',
     });
   // Running now. The count goes up once per run: by the named step or flow it runs, or here when
   // it runs plain code.
-  const runsBefore = Number(finishedStep(name)?.$runs ?? 0);
-  finishStep(name, { ...(finishedStep(name) ?? {}), $status: 'running' }, { quiet: true });
+  const runsBefore = Number(runOf(name)?.$runs ?? 0);
+  tellRun(name, { $status: 'running' }, { implicit: true });
   // Started inside a `verify`, its failure counts softly, as any step's there.
   const how = opts.ifItFails ?? (isSoft() ? 'soft' : 'stop');
   const entry: Pending = { how, promise: Promise.resolve() };
@@ -71,15 +65,18 @@ export function inBackground(
     // It begins where the steps are now, and leaves them there.
     const own = () => ownStrand(info(), fn, { background: true });
     const r = await guarded(how === 'stop' ? 'ignore' : how, own);
-    const rec = (finishedStep(name) ?? {}) as Record<string, unknown>;
     const failed = !r.ok;
-    finishStep(name, {
-      ...rec,
-      $runs: Number(rec.$runs ?? 0) > runsBefore ? rec.$runs : runsBefore + 1,
-      $status: failed ? (how === 'soft' ? 'soft-failed' : 'failed') : 'passed',
-      ...(r.value !== undefined ? { $RETURN: r.value } : {}),
-      ...(r.error ? { $error: r.error } : {}),
-    });
+    const runs = Number(runOf(name)?.$runs ?? 0);
+    tellRun(
+      name,
+      {
+        $runs: runs > runsBefore ? runs : runsBefore + 1,
+        $status: failed ? (how === 'soft' ? 'soft-failed' : 'failed') : 'passed',
+        ...(r.value !== undefined ? { $RETURN: r.value } : {}),
+        ...(r.error ? { $error: r.error } : {}),
+      },
+      { implicit: true },
+    );
     if (failed && how === 'stop') {
       entry.error = new PbError('E_ASSERT', `"${name}" failed in the background: ${r.error?.message}`);
       maskError(entry.error);
@@ -93,7 +90,7 @@ export function inBackground(
 export async function waitFor(name: string, opts: { timeout?: number } = {}): Promise<unknown> {
   const p = table().get(name);
   if (!p) {
-    const rec = finishedStep(name);
+    const rec = runOf(name);
     if (!rec)
       throw new PbError('E_NOT_FOUND', `nothing named "${name}" has run`, {
         possibleCause: 'this may be because no background run has that name',
@@ -120,7 +117,7 @@ export async function waitFor(name: string, opts: { timeout?: number } = {}): Pr
 }
 
 /** How a named step stands: the `$status` of the run's record of it, or '' when nothing of that name has run. */
-export const stepStatus = (name: string): string => String(finishedStep(name)?.$status ?? '');
+export const stepStatus = (name: string): string => String(runOf(name)?.$status ?? '');
 
 /** What each of the grammar's states of a step says of its status. */
 const STEP_STATES = {

@@ -75,7 +75,7 @@ function recordForSuite(info: TestInfo): void {
   if (!file || !name || !existsSync(file)) return;
   try {
     const map = JSON.parse(readFileSync(file, 'utf8'));
-    const saved = Object.fromEntries(getTestScope(info)?.values ?? []);
+    const saved = getTestScope(info)?.map.values() ?? {};
     map.tests[name] = {
       ...(map.tests[name] ?? {}),
       saved: writeKept(saved),
@@ -419,7 +419,7 @@ export function eachRow<R extends Record<string, unknown>>(
     define(t, async ({ page, context, browser, request }, testInfo) => {
       // A row switched off stays listed, as skipped.
       testInfo.skip(!!(row as Record<string, unknown>).$skip, 'this row is switched off');
-      data.set('row', row);
+      data.scope.set('row', row);
       await fn({ page, context, browser, request, row }, testInfo);
     });
   });

@@ -1,5 +1,5 @@
-// Scoped data in a real parallel run: steps see their parents' values, flows keep theirs inside, run
-// values are read-only, and workers and tests never share what they saved.
+// Scoped data in a real parallel run: a plain save goes to the test and one to a step ends with it, flows
+// keep theirs inside, run values are read-only, and workers and tests never share what they saved.
 import { expect } from '@playwright/test';
 import { data as dataHandle, flow, resolve, step, test } from 'playblocks';
 
@@ -16,14 +16,16 @@ test('nested step visibility', async ({ data }) => {
   data.set('a', 1);
   await step('outer', async () => {
     data.set('b', 2);
+    data.step.set('mine', 'outer');
     await step('inner', async () => {
       expect(data.get('a')).toBe(1);
-      expect(data.get('b')).toBe(2);
-      data.set('c', 3);
+      expect(data.get('mine')).toBe('outer');
+      data.step.set('c', 3);
     });
     expect(data.has('c')).toBe(false);
   });
-  expect(data.has('b')).toBe(false);
+  expect(data.has('mine')).toBe(false);
+  expect(data.get('b')).toBe(2);
 });
 
 test('flows keep their values inside', async ({ data }) => {
@@ -45,7 +47,7 @@ test('templates read scopes and the running config', async ({ data }) => {
 
 for (let i = 0; i < 4; i++) {
   test(`worker and test isolation ${i}`, async ({ data }, info) => {
-    if (!data.worker.values.has('w')) data.worker.set('w', info.workerIndex);
+    if (!data.worker.has('w')) data.worker.set('w', info.workerIndex);
     expect(data.get('w')).toBe(info.workerIndex);
     expect(data.has('leak')).toBe(false);
     data.set('leak', i);

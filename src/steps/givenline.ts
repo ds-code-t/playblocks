@@ -60,7 +60,7 @@ export async function workOutGiven(
 ): Promise<void> {
   for (const n of new Set(names)) {
     for (let s: Scope | undefined = data.scope; s; s = s.parent) {
-      if (s.values.has(n)) break;
+      if (s.map.has(n)) break;
       const def = scopeDefinition(s, n);
       if (!def) continue;
       const f = finds.get(def.fn);

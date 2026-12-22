@@ -2,7 +2,7 @@
 // surface says a person sees of an element (`Seen`) and the values the kit resolves, waits by
 // looking again until the claim holds or the step's time runs out, and fails saying what it saw.
 // It fails softly where the mode word's meaning says so.
-import { finishedSteps } from '../data/index.ts';
+import { runNames } from '../data/index.ts';
 import { type Description, categoryWord, seeksUnseen } from '../element-types/index.ts';
 import { compare as compareValues, isNotComparable, listHolds, severalFit } from '../lexicon/index.ts';
 import { PbError } from '../registry/index.ts';
@@ -155,7 +155,7 @@ async function ofStep(a: StepAction, d: Description, k: DoKit): Promise<void> {
   let ran: string[] = [];
   let ok: string[] = [];
   const held = await lookUntil(k, async () => {
-    ran = (names ?? finishedSteps()).filter((n) => {
+    ran = (names ?? runNames()).filter((n) => {
       const s = stepStatus(n);
       return s !== '' && d.states.every((state) => statusIs(s, state));
     });

@@ -19,7 +19,8 @@ export function parsePath(path: string): PathPart[] {
   return parts;
 }
 
-const MISSING = Symbol('missing');
+/** What a path gives that leads to nothing. */
+export const MISSING = Symbol('missing');
 
 /** Walk a value along path parts. Returns MISSING when a part is absent. */
 export function walk(value: unknown, parts: PathPart[]): unknown {

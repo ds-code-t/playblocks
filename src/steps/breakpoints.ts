@@ -4,7 +4,7 @@
 // so a normal run never pauses. While paused, .playblocks/paused.json says where; the Workbench
 // writes .playblocks/resume.json with what to do.
 import { appendFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { data } from '../data/index.ts';
+import { changeValue, data } from '../data/index.ts';
 import { recordEvent } from '../records/index.ts';
 import { valueMap } from './valuemap.ts';
 import { join } from 'node:path';
@@ -94,11 +94,11 @@ export async function maybePause(
       }
     }
   }
-  // The person's edits ride along in the resume file: saved into the current step's map before it
-  // goes on, so they reach everything below like any other save, each logged as the person's own.
+  // The person's edits ride along in the resume file: each value is changed where the step reads it,
+  // before the step goes on, and logged as the person's own.
   for (const e of edits) {
     if (!e || typeof e.key !== 'string') continue;
-    data.set(e.key, e.value);
+    changeValue(data.scope, e.key, e.value, { oneEntry: true });
     recordEvent({ type: 'personEdit', key: e.key, sentence });
   }
   rmSync(resumeFile(cwd), { force: true });

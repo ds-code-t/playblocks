@@ -414,7 +414,7 @@ export async function startMachineServer(o: MachineServerOptions): Promise<Runni
       try {
         return JSON.parse(readFileSync(f, 'utf8'));
       } catch {
-        return { values: {}, history: {} };
+        return {};
       }
     }
     if (op === 'lock') {

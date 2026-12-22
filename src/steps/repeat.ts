@@ -15,7 +15,7 @@ import { startPass, switchedOn } from './loop.ts';
 import { currentTestInfo, inPlace, itemsOf, pb } from './run.ts';
 import { readQuery } from './bind.ts';
 import { currentSettings, rowsInForce, type SettingsPatch, startProfile } from '../settings/index.ts';
-import { currentScope, markLoop, setLoopPass } from '../data/index.ts';
+import { currentScope, markLoop, setLoopPass, withScope } from '../data/index.ts';
 
 /** A condition: a function (its value read by the false-values rule), a value ({{x}}), or a check phrase. */
 type RepeatCondition = string | (() => unknown | Promise<unknown>);
@@ -222,22 +222,19 @@ export async function repeat(
       pass++;
       // Per-pass caching in definitions sees the pass.
       setLoopPass(currentScope(), pass);
-      // Passes share the repeat's own scope, so a value saved in one pass is seen by the next pass
-      // and by the condition; nothing leaks out to the caller once the repeat ends.
-      data.set(counter, pass);
-      data.set('$loop', pass);
-      if (rows) startPass(rows[pass - 1], pass, true);
-      if (list) {
-        const item = list.items[pass - 1];
-        startPass(item, pass, !!o.context && !list.at);
-        if (o.context && list.at) {
+      // The condition reads the counter too; a pass is a group of its own, which its row and what is
+      // saved `to the parent` in it end with.
+      data.scope.set(counter, pass);
+      data.scope.set('$loop', pass);
+      await withScope('step', `pass ${pass}`, async () => {
+        if (rows) startPass(rows[pass - 1], pass, true);
+        const item = list?.items[pass - 1];
+        if (list) startPass(item, pass, !!o.context && !list.at);
+        if (o.context && list?.at) {
           const here = await list.at(pass - 1);
           if (here) await inPlace(here, () => fn({ pass, item }));
-          if (bottom && !(await go())) break;
-          continue;
-        }
-      }
-      await fn({ pass, item: list?.items[pass - 1] ?? rows?.[pass - 1] });
+        } else await fn({ pass, item: item ?? rows?.[pass - 1] });
+      });
       if (bottom && !(await go())) break;
     }
     return pass;

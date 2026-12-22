@@ -2,18 +2,11 @@
 // key), `call` (a service), and the words that end the test, this flow or a named block. Running
 // and ending belong to a test: where a phrase runs in none (a live session), they are refused,
 // naming that, from `testSide`.
-import {
-  catalogEntry,
-  EndSignal,
-  enclosingBlocks,
-  finishedStep,
-  flowNamed,
-  flowNames,
-} from '../data/index.ts';
+import { catalogEntry, EndSignal, enclosingBlocks, flowNamed, flowNames, runOf } from '../data/index.ts';
 import { standsFor } from '../lexicon/index.ts';
 import { PbError } from '../registry/index.ts';
 import { currentSettings } from '../settings/index.ts';
-import { resolve, takeHoles } from '../template/index.ts';
+import { resolve } from '../template/index.ts';
 import { inBackground } from './background.ts';
 import { defineDoer, type DoKit, type TestSide, testSide } from './doers.ts';
 import { isPathRef, loadFlows, pathTarget, runTestByPath, testNamed } from './flows.ts';
@@ -59,7 +52,7 @@ async function keyed(ref: string, side: TestSide): Promise<() => Promise<unknown
   if (!flowNamed(head)) await loadFlows();
   const c = flowNamed(head) ?? side.named(head);
   if (c) return async () => pick(await c());
-  const fin = finishedStep(head);
+  const fin = runOf(head);
   if (fin) return async () => pick('$RETURN' in fin && !rest.length ? fin.$RETURN : fin);
   const call = callEntry(head);
   if (call) return async () => pick(await call());
@@ -114,7 +107,6 @@ async function run(a: StepAction, k: DoKit): Promise<unknown> {
   }
   // A kept date or element is one value, and no map.
   let input = a.input !== undefined ? standsFor(k.value(a.input)) : undefined;
-  const inputHoles = takeHoles();
   if (input !== undefined && (input === null || typeof input !== 'object' || Array.isArray(input)))
     throw new PbError('E_INPUT', `run "${key}" passing … needs a map of named values`, {
       possibleCause: `this may be because what follows \`passing\` is not a map of named values (run "${key}" passing {{({"name": "Ada"})}}, or a saved map: run "${key}" passing {{buyer}})`,
@@ -131,7 +123,6 @@ async function run(a: StepAction, k: DoKit): Promise<unknown> {
       : a.callSettings === 'nested'
         ? { asIfNested: true }
         : {}),
-    ...(inputHoles.length ? { holes: inputHoles } : {}),
   };
   // run test "…": the kind is said, so only a test will do. A path says which file; a written name
   // is the one test of the project with that title.

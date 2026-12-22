@@ -39,6 +39,7 @@ test('hints: a repeat with no count check before it (with its fix), a plain plur
       'unknown-type',
       'repeat-without-count',
       'unused-name',
+      'step-save-unread',
       'dead-code',
       'plural-means-two',
       'reference-does-not-read',
@@ -59,6 +60,16 @@ test('hints: a repeat with no count check before it (with its fix), a plain plur
     env: {},
   });
   assert.match(JSON.stringify(e2.items), /repeat-without-count/);
+});
+
+test('step-save-unread: a save to the step that nothing nested can read, where the nesting is known', () => {
+  const of = (sentences: string[], nested?: number[]) =>
+    hintsFor(sentences, ['unused-name', 'unknown-key'], undefined, nested).map((h) => [h.id, h.step]);
+  const save = 'save the "Total" Text to the step as "total"';
+  assert.deepEqual(of([save, 'log "{{total}}"'], [0, 0]), [['step-save-unread', 0]]);
+  assert.deepEqual(of([save, 'log "{{total}}"'], [1, 0]), [], 'the step nested under it reads it');
+  assert.deepEqual(of([`${save}, then log "{{total}}"`], [0]), [], 'so does the rest of its line');
+  assert.deepEqual(of([save, 'log "{{total}}"']), [], 'no word where nobody says what is nested');
 });
 
 test("unknown-type: a type's name nothing defines and nearly one there is asks which; a name of its own does not", async () => {

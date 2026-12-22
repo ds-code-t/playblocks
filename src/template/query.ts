@@ -6,9 +6,9 @@
 // template in PlayBlocks resolves synchronously.
 //
 // The names an expression starts from (its root names) are looked up through PlayBlocks' layers
-// (override, step, test, run, finished steps, the data tree) before JSONata runs, so JSONata sees
-// one plain object. A saved top-level name is its history: a plain read gives the latest entry,
-// and an index right after the name ([0], [-1], []) reaches the entries.
+// (override, step, test, run, the data tree) before JSONata runs, so JSONata sees one plain object.
+// A saved name is its history: a plain read gives the latest entry, and an index right after the
+// name ([0], [-1], []) reaches the entries, in the map of a step with a name too.
 import { reservedValues } from './reserved.ts';
 import { createRequire } from 'node:module';
 import { writtenAlike } from '../lexicon/index.ts';
@@ -130,12 +130,22 @@ export function compiledCount(): number {
   return compiled.size;
 }
 
+/** Whether a place or a filter stands right after a name. */
+const isIndexed = (n: Node): boolean => !!(n.stages?.length || n.predicate?.length || n.keepArray);
+
 /**
  * The names an expression starts from at its top level (users in users[role="admin"].email,
- * a and b in a + b). Names inside filters and later path steps are relative to what came before.
+ * a and b in a + b). Names inside filters and later path steps are relative to what came before;
+ * `under` gives the paths of names after it that a place or a filter stands right after (total in
+ * checkout.total[0]).
  */
-export function rootNames(src: string): { name: string; indexed: boolean; alone: number[] }[] {
+export function rootNames(
+  src: string,
+): { name: string; indexed: boolean; every: boolean; under: string[][]; alone: number[] }[] {
   const out = new Map<string, boolean>();
+  /** The names every one of whose entries is asked for (total[]). */
+  const every = new Set<string>();
+  const under = new Map<string, string[][]>();
   /** Where each name ends that no path goes on from (the first `level` in level = level.steps). */
   const alone = new Map<string, number[]>();
   const stands = (n: Node | undefined, root: boolean): void => {
@@ -147,8 +157,8 @@ export function rootNames(src: string): { name: string; indexed: boolean; alone:
     switch (n.type) {
       case 'name':
         if (root) {
-          const indexed = !!(n.stages?.length || n.predicate?.length || n.keepArray);
-          out.set(String(n.value), (out.get(String(n.value)) ?? false) || indexed);
+          out.set(String(n.value), (out.get(String(n.value)) ?? false) || isIndexed(n));
+          if (n.keepArray) every.add(String(n.value));
         }
         // Predicates are relative to the name; they may still use root names through
         // functions, but only their own context matters here.
@@ -156,6 +166,13 @@ export function rootNames(src: string): { name: string; indexed: boolean; alone:
       case 'path':
         visit(n.steps?.[0], root);
         if (n.steps?.length === 1) stands(n.steps[0], root);
+        if (root) {
+          const steps = n.steps ?? [];
+          const end = steps.findIndex((x) => x.type !== 'name');
+          const names = (end < 0 ? steps : steps.slice(0, end)).map((x) => String(x.value));
+          const at = names.flatMap((_, i) => (i && isIndexed(steps[i]) ? [names.slice(1, i + 1)] : []));
+          if (at.length) under.set(names[0], [...(under.get(names[0]) ?? []), ...at]);
+        }
         // Later steps are relative; their predicates too. A block or function in a later step
         // can still start from root names.
         for (const s of n.steps?.slice(1) ?? []) if (s.type !== 'name') visit(s, true);
@@ -204,7 +221,13 @@ export function rootNames(src: string): { name: string; indexed: boolean; alone:
     }
   };
   visit(compileQuery(src).ast(), true);
-  return [...out].map(([name, indexed]) => ({ name, indexed, alone: alone.get(name) ?? [] }));
+  return [...out].map(([name, indexed]) => ({
+    name,
+    indexed,
+    every: every.has(name),
+    under: under.get(name) ?? [],
+    alone: alone.get(name) ?? [],
+  }));
 }
 
 /**

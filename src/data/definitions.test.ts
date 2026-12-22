@@ -124,7 +124,7 @@ test("a step's own definitions (given lines in a spec): names for the step and i
       await withScope('step', 'inner', () => assert.equal(resolve('{{A}}'), 1));
       // A value saved under the name in a nested step wins there.
       await withScope('step', 'inner2', () => {
-        data.set('who', 'Bo');
+        data.step.set('who', 'Bo');
         assert.equal(resolve('{{greeting}}'), 'Hi Bo');
       });
     });

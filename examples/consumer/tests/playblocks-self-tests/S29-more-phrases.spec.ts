@@ -1,5 +1,5 @@
 // The phrase vocabulary beyond the basics, and users and browsers, on the demo site's phrases page. Tests
-// in this file run in order: the run store is written in one test and read in the next.
+// in this file run in order: the run's map is written in one test and read in the next.
 import { expect } from '@playwright/test';
 import { actingAs, data, log, onPass, pb, registerCategory, resolve, test, walk } from 'playblocks';
 
@@ -147,11 +147,11 @@ test('the language: compare modes, lists, saving rules, return values, key: and 
   data.set('verb', 'click');
   await pb('{{verb}} the "Alert me" Button', { dynamic: true });
   await pb('ensure the Dialog is "Saved!"');
-  // The run store: shared by every test and worker in this run.
+  // The run's map: shared by every test and worker in this run.
   await pb('save "shared-1" to the run as "sharedId"');
 });
 
-test('the run store is read in another test', async () => {
+test('the run map is read in another test', async () => {
   expect(resolve('{{run:sharedId}}')).toBe('shared-1');
 });
 

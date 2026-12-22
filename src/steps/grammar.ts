@@ -247,7 +247,7 @@ export interface StepAction {
   /**
    * How a save goes in: oneEntry keeps a list whole; single replaces every time;
    * constant never changes; rules skip values that do not fit; insert adds one item to a list;
-   * overwrite replaces the whole history; set writes into every match of a query.
+   * set replaces a value with its whole history, or writes into every match of a query.
    */
   saveHow?: {
     oneEntry?: boolean;
@@ -266,9 +266,9 @@ export interface StepAction {
     linked?: boolean;
     /** "under "key"": the linked map's entry key (default: who wrote it). */
     as?: string;
-    mode?: 'insert' | 'overwrite' | 'set';
+    mode?: 'insert' | 'set';
   };
-  /** Where a save goes: step (default), parent, test, run, override. */
+  /** Where a save goes by its words; without them, a plain save: the nearest flow or group with a name, else the test. */
   saveTo?: 'step' | 'parent' | 'test' | 'run';
   direction?: 'up' | 'down' | 'left' | 'right';
   amount?: number;

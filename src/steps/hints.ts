@@ -88,6 +88,8 @@ interface StepInfo {
   actions: StepAction[];
   /** Why the sentence does not read, when it does not. */
   error?: string;
+  /** How many steps are nested under it, where that is known. */
+  nested?: number;
 }
 
 const rules = new Map<string, HintRule>();
@@ -110,13 +112,22 @@ function asked(r: HintRule, steps: StepInfo[], i: number): Omit<Hint, 'id' | 'st
   }
 }
 
-/** The hints for a list of steps in order (one test, flow or block body), read with a project's grammar. */
-export function hintsFor(sentences: string[], off: string[] = [], engine: Engine = stepEngine()): Hint[] {
-  const steps: StepInfo[] = sentences.map((sentence) => {
+/**
+ * The hints for a list of steps in order (one test, flow or block body), read with a project's grammar;
+ * `nested` says how many steps are nested under each, where the caller knows.
+ */
+export function hintsFor(
+  sentences: string[],
+  off: string[] = [],
+  engine: Engine = stepEngine(),
+  nested: number[] = [],
+): Hint[] {
+  const steps: StepInfo[] = sentences.map((sentence, i) => {
+    const step = { engine, sentence, nested: nested[i] };
     try {
-      return { engine, sentence, actions: parseSentence(sentence, engine).actions };
+      return { ...step, actions: parseSentence(sentence, engine).actions };
     } catch (e) {
-      return { engine, sentence, actions: [], error: (e as Error).message };
+      return { ...step, actions: [], error: (e as Error).message };
     }
   });
   const out: Hint[] = [];
@@ -221,6 +232,24 @@ defineHint({
     return unused.length
       ? {
           message: `${unused.map((n) => `"${n}"`).join(' and ')} ${unused.length > 1 ? 'are' : 'is'} saved here, but nothing after it in this test uses ${unused.length > 1 ? 'them' : 'it'} ({{${unused[0]}}})`,
+        }
+      : undefined;
+  },
+});
+
+// A save `to the step` is read by the rest of its line and the steps nested under it, and by nothing else.
+defineHint({
+  id: 'step-save-unread',
+  about: 'a value saved to the step, with nothing nested under it to read it',
+  check(steps, i) {
+    const { actions, nested, sentence } = steps[i]!;
+    if (nested !== 0) return undefined;
+    const acts = allActions(actions);
+    const read = references(sentence).map((r) => pathHead(r.raw));
+    const lost = acts.find((a) => a.saveTo === 'step' && a.saveAs && !read.includes(pathHead(a.saveAs)));
+    return lost
+      ? {
+          message: `"${lost.saveAs}" is saved to the step, which only the steps nested under this one read, and there are none: leave out "to the step" to keep it for the steps after`,
         }
       : undefined;
   },

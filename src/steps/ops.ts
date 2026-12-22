@@ -205,17 +205,18 @@ const hintsOp = defineOp({
   tags: { input: ['human', 'control'], view: ['human', 'full'], on: ['cli', 'mcp', 'gui'], effect: 'read' },
   params: {
     sentences: { type: 'strings', pos: 0, desc: 'the steps, in order' },
+    nested: { type: 'json', desc: 'how many steps are nested under each, in the same order ([0, 2, 0, 0])' },
     off: { type: 'strings', desc: 'kinds of hint turned off' },
     kinds: { type: 'boolean', desc: 'list the kinds instead' },
   },
-  async run(i: { sentences?: string[]; off?: string[]; kinds?: boolean }, ctx) {
+  async run(i: { sentences?: string[]; nested?: number[]; off?: string[]; kinds?: boolean }, ctx) {
     if (i.kinds) return hintKinds();
     const kinds = hintKinds().map((k) => k.id);
     const odd = (i.off ?? []).find((k) => !kinds.includes(k));
     if (odd) throw new PbError('E_INPUT', `there is no kind of hint "${odd}"`, { candidates: kinds });
     await loadActorFiles(ctx.cwd);
     await loadTypes(ctx.cwd);
-    return hintsFor(i.sentences ?? [], i.off ?? [], stepEngine(ctx.cwd));
+    return hintsFor(i.sentences ?? [], i.off ?? [], stepEngine(ctx.cwd), i.nested);
   },
 });
 

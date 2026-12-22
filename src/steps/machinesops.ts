@@ -8,7 +8,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, renameSync, writeFileSync } from 'node:fs';
 import { hostname } from 'node:os';
 import { dirname, join, resolve, sep } from 'node:path';
-import { readRunStore, runStoreFile } from '../data/index.ts';
+import { runMapToSend, runStoreFile } from '../data/index.ts';
 import { defineOp, type OpDef, PbError } from '../registry/index.ts';
 import {
   MachineClient,
@@ -296,7 +296,7 @@ export function answerMap(
 ): unknown {
   const op = String(body.op);
   const run = String(body.run);
-  if (op === 'read') return readRunStore();
+  if (op === 'read') return runMapToSend();
   if (op === 'lock') {
     const l = locks.get(run);
     if (l && Date.now() - l.at < 10_000) return { locked: false };

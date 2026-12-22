@@ -197,7 +197,7 @@ onSave((e) => {
   recordEvent({
     type: 'save',
     key: e.key,
-    to: e.scope,
+    to: e.map.kind,
     value: cutValue(maskValue(e.value)),
     ...(as ? { as: as.type, original: cutValue(maskValue(as.original)) } : {}),
   });

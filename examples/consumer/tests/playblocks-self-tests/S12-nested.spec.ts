@@ -23,8 +23,8 @@ test.describe('checkout', () => {
       const r = await checkout({ name: 'Ada' });
       expect(r).toEqual({ size: 'Medium', letters: 3, submitted: true });
       await pb('ensure the "submitted Ada" Text is visible');
-      // Each flow's values are reachable by its name once it finishes.
-      expect(resolve('{{Fill the name.filled}}')).toBe('Ada');
+      // What a flow saved is read by its name, from the flow it ran in.
+      expect(resolve('{{Checkout.Choose and fill.Fill the name.filled}}')).toBe('Ada');
     });
 
     test('a sentence runs a flow by name and uses what it gave back', async () => {
@@ -60,8 +60,10 @@ test.describe('checkout', () => {
       },
       { name: 'outer' },
     );
-    expect(resolve('{{inner1.$status}}')).toBe('passed');
-    expect(resolve('{{inner2.b}}')).toBe('2');
+    expect(resolve('{{outer.inner1.$status}}')).toBe('passed');
+    expect(resolve('{{outer.inner2.b}}')).toBe('2');
+    // The group has the values themselves too: a line's name changes nothing about where it saves.
+    expect(resolve('{{outer.a}}')).toBe('1');
   });
 
   test('test.step groups and pb steps nest in the report', async () => {

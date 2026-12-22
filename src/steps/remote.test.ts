@@ -3,7 +3,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { tempDir } from '../../scripts/testkit.ts';
-import { getWorkerScope, readRunStore, resetTree, saveToRun, saveValue, withScope } from '../data/index.ts';
+import { getWorkerScope, runMap, resetTree, saveToRun, saveValue, withScope } from '../data/index.ts';
 import { resolve } from '../template/index.ts';
 import { checkSettings, settingsWithSources } from '../settings/index.ts';
 import { partNeeds, scanProject, scanSource } from './desktopscan.ts';
@@ -46,14 +46,14 @@ test('an ordered linked map: one entry per writer, the newest last, read as the 
     saveValue(s, 'seen', 'first by a', { mark, as: 'a' });
     saveValue(s, 'seen', 'by b', { mark, as: 'b' });
     saveValue(s, 'seen', 'again by a', { mark, as: 'a' });
-    assert.deepEqual(s.history.get('seen'), ['by b', 'again by a']);
-    assert.deepEqual(s.linked.get('seen'), ['b', 'a']);
-    assert.equal(s.values.get('seen'), 'again by a');
+    assert.deepEqual(s.map.all('seen'), ['by b', 'again by a']);
+    assert.deepEqual(s.map.writers('seen'), ['b', 'a']);
+    assert.equal(s.map.read('seen'), 'again by a');
     // keep N rolls the oldest entry out.
     saveValue(s, 'few', 1, { mark: { linked: true, keep: 2 }, as: 'x' });
     saveValue(s, 'few', 2, { as: 'y' });
     saveValue(s, 'few', 3, { as: 'z' });
-    assert.deepEqual(s.linked.get('few'), ['y', 'z']);
+    assert.deepEqual(s.map.writers('few'), ['y', 'z']);
   });
 });
 
@@ -67,7 +67,7 @@ test('the run map keeps linked maps too, and templates read them by key', (t) =>
   });
   saveToRun('owners', 'alice', { mark: { linked: true }, as: 'login test' });
   saveToRun('owners', 'bob', { as: 'checkout test' });
-  assert.deepEqual(readRunStore().linked?.owners, ['login test', 'checkout test']);
+  assert.deepEqual(runMap().writers('owners'), ['login test', 'checkout test']);
   assert.equal(resolve('{{owners}}'), 'bob');
   assert.deepEqual(resolve('{{$all(owners)}}'), ['alice', 'bob']);
   assert.equal(resolve('{{$linked(owners, "login test")}}'), 'alice');

@@ -29,7 +29,7 @@
 /* eslint-disable */
 
 /** The layers a reference may be pinned to, in the order a name is looked up; `data` is the data tree. */
-export const LAYERS = ['override', 'step', 'test', 'run', 'steps', 'data'] as const;
+export const LAYERS = ['override', 'step', 'test', 'run', 'data'] as const;
 export type Layer = (typeof LAYERS)[number];
 
 /** The one message for a reference that holds a tab, a line break or a non-breaking space. */

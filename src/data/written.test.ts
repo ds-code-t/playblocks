@@ -8,7 +8,7 @@ import { convert, readAsOf, textOf, TypedValue, typeOf, useLocale } from '../lex
 import '../steps/index.ts';
 import { NamedElement, thingKept } from './element.ts';
 import { isLargeRef, keepLarge, openLarge, useLargeLimit } from './large.ts';
-import { readRunStore, saveToRun } from './runstore.ts';
+import { runMap, saveToRun } from './runstore.ts';
 import { saveValue } from './save.ts';
 import { Scope } from './scope.ts';
 import { cameAs, copyKept, fromJson, isWrittenValue, toJson, writeKept } from './written.ts';
@@ -87,11 +87,11 @@ test('a kept element is written with what it held, and is found again by its wor
   assert.equal(kept.description, 'the 2nd Row');
 });
 
-test('the run store and a large value keep them so', () => {
+test('the run map and a large value keep them so', () => {
   saveToRun('due', convert('12/24/2026', 'date'));
-  assert.equal((readRunStore().values.due as { day: number }).day, 24);
+  assert.equal((runMap().read('due') as { day: number }).day, 24);
   const s = new Scope('test', 't');
-  assert.equal(typeOf(s.get('due')), 'date', 'any scope reads the run store');
+  assert.equal(typeOf(s.get('due')), 'date', 'any scope reads the run map');
   useLargeLimit(() => 500);
   const all = Array.from({ length: 40 }, (_, i) => ({ id: i, due: convert('2026-12-24', 'date') }));
   const ref = keepLarge(all);
