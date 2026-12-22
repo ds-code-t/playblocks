@@ -3,7 +3,7 @@
 status: ended
 purpose: Take step 5x of docs/plan.md: the rest of what passes 5j2 and 5q, and step 5m, found, to completion
 started: 2026-12-22T13:24:14Z
-last seen: 2026-12-22T16:52:59Z
+last seen: 2026-12-22T16:53:08Z
 inbox mark: 2026-12-22T16:43:08Z
 
 ## Log
@@ -18,3 +18,4 @@ inbox mark: 2026-12-22T16:43:08Z
 - 2026-12-22T16:42:10Z Step 5x is on main (da467522); its browser files pass on the merged main, the whole check runs once more, then the step ends.
 - 2026-12-22T16:52:57Z released step-5x: Done and on main (da467522), npm run check green on the merged main. Calls and what a second pass has to prove are in docs/open-items.md.
 - 2026-12-22T16:52:59Z ended: Step 5x is done: values that could be two, times that are waited, cards that turn, buttons partly covered, the flip book on scrolled lists, the page of a failure read as it fails, next calls and searches, dates a page draws in parts, first lines in capitals.
+- 2026-12-22T16:53:08Z ended: Step 5x is done and on main (da467522).
