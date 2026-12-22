@@ -1,9 +1,9 @@
 # Chat "build-3b-1221"
 
-status: active
+status: ended
 purpose: Take step 3b of docs/plan.md: phase 7a, Outline, Changes and the glance, to completion
 started: 2026-12-22T00:09:23Z
-last seen: 2026-12-22T02:06:35Z
+last seen: 2026-12-22T02:06:37Z
 inbox mark: 2026-12-22T00:10:13Z
 
 ## Log
@@ -22,3 +22,4 @@ inbox mark: 2026-12-22T00:10:13Z
 - 2026-12-22T01:57:54Z rebased past 3m; full check, then the push of the glance
 - 2026-12-22T02:04:15Z the glance is on main; running its browser tests once more on the merged build
 - 2026-12-22T02:06:35Z released step-3b: Phase 7a on main: the outline cut by one slice, a run's pages by pointer, a clickable control with no name; changes only within one document and against the baseline; the glance on every reply that changed the page, on a failure and for any step of a run (glance --run); lean sessions, the receipt line and --diff gone. 4a and 5a are free.
+- 2026-12-22T02:06:37Z ended: Step 3b done and pushed: full check passes, 15 touched browser test files pass on the merged build; judgment calls under 'The page as text' in docs/open-items.md, two lines under Second pass.
