@@ -141,6 +141,10 @@ test('the icon with no name: a control with no name in its draft, never one in t
     'n37 button',
   ];
   assert.equal(namelessControlAfter(lines, 'Quarterly report'), 'n27');
+  const guessed = lines.map((l) =>
+    l === 'n27 clickable' ? 'n27 clickable "Quarterly report" (guessed from the text beside it)' : l,
+  );
+  assert.equal(namelessControlAfter(guessed, 'Quarterly report'), 'n27');
   // A named control is not the icon, and the next draft's icon is not this draft's.
   assert.equal(
     namelessControlAfter(

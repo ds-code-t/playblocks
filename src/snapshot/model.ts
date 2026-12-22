@@ -183,6 +183,8 @@ export const ATTR = {
   /** The text's background colour came from a background image's average colour. */
   bgImage: 'data-pb-bgimg',
   hit: 'data-pb-hit',
+  /** A click handler sits on it (Chrome's `isClickable`), where its tag does not say it is clicked. */
+  click: 'data-pb-click',
   cover: 'data-pb-cover',
   /** An open modal dialog (`:modal`): everything outside it is inert until it closes. */
   modal: 'data-pb-modal',

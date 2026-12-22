@@ -2,7 +2,7 @@
 
 Generated from the registry of definitions (`npm run backbone`); do not edit by hand. Every operation: the same on the CLI (`npx playblocks <name>`), over MCP and in the Workbench. `npx playblocks ops <name>` gives its parameters. `npx playblocks grammar.words --kind <kind>` lists the same entries with those of the project and its profiles.
 
-## Operations (390)
+## Operations (389)
 
 A command: the same operation on the CLI, MCP, the Workbench and in code.
 
@@ -294,7 +294,6 @@ A command: the same operation on the CLI, MCP, the Workbench and in code.
 | `services.harvest` | Propose entries for data/services.yaml from the service calls and from every server the tests talked to; --write adds the ones not listed yet | `npx playblocks services.harvest` |
 | `services.init` | Start the standard service health test: tests/health.spec.ts, and data/services.yaml from the harvest when it is missing | `npx playblocks services.init` |
 | `services.list` | The services the tests depend on (data/services.yaml), with their health history, the tests that use each, and servers seen in runs but not listed | `npx playblocks services.list` |
-| `session.lean` | Turn lean replies on or off for this session: lean for simple tasks, off (full replies) when you are lost or debugging | `npx playblocks session.lean [on]` |
 | `session.list` | List sessions | `npx playblocks session.list` |
 | `session.profile` | The session's own settings (its block, under the run's): show them and the timeline in force, or set them with --profile, e.g. {"timeline":"dense"} to keep each request's async stack; {} clears them. One call takes the same --profile for itself alone (step, act, batch) | `npx playblocks session.profile --profile '{"timeline":"dense"}'` |
 | `session.start` | Start a browser session (optionally open a URL), or a desktop session with --app or --window | `npx playblocks session.start https://shop.example.com --headed` |
@@ -320,7 +319,7 @@ A command: the same operation on the CLI, MCP, the Workbench and in code.
 | `snapshot.evidence` | One node's evidence: every source's claim, the facts behind its level, and what could not be checked | `npx playblocks snapshot.evidence <file> <ref>` |
 | `snapshot.focus` | The focus mode: a mini composite of one element (a ref) or region (x,y,w,h) of a saved snapshot, linked to it: its box within the parent, the parent's refs, order and boxes kept, so what is found in it maps straight back. Saved beside the parent as <file>.focus-<ref>.json; replies with its outline | `npx playblocks snapshot.focus <file> [ref]` |
 | `snapshot.node` | Details of one node: role, name, level, reveal, label, identity | `npx playblocks snapshot.node <file> <ref>` |
-| `snapshot.outline` | Compact outline of a saved snapshot | `npx playblocks snapshot.outline <file>` |
+| `snapshot.outline` | Compact outline of a saved snapshot: a file, or a pointer (a session's s1-3, the page a run kept at its failure, snap:r1a2b.failure) | `npx playblocks snapshot.outline snap:r1a2b.failure --roles button,textbox` |
 | `snapshot.query` | Query a saved snapshot (CSS, XPath, role=, text=, ref, or an element description) | `npx playblocks snapshot.query <file> <q>` |
 | `snapshot.replay` | Find a node of one snapshot in another (reports the strategy that matched) | `npx playblocks snapshot.replay <from> <ref> <to>` |
 | `snapshot.viewer` | Write the viewer for a stored snapshot: its picture with every element drawn over it as a box to click (a still page; it never touches the app or page) | `npx playblocks snapshot.viewer <file>` |

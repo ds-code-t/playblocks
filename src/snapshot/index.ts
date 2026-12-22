@@ -16,7 +16,6 @@ export {
   readFrame,
   savedFrame,
   saveFrame,
-  sessionSnapshotFile,
   sessionSnapshots,
   sessionStore,
   storeAsset,
@@ -63,16 +62,13 @@ export { resolve } from './policy.ts';
 export { independent, pickSources, sourceLevel } from './sources.ts';
 export {
   agentFacts,
-  lineOf,
-  listed,
   outline,
   outlineLines,
   revealText,
-  saidOfNode,
   type Slice,
 } from './outline.ts';
 export { nodeFp } from './fp.ts';
-export { type Change, changesBetween, snapshotChanges } from './diff.ts';
+export { snapshotChanges } from './diff.ts';
 export { type Query, query, queryOne, stateOk, stateWay, thingQuery, useNameLists } from './query.ts';
 export { INTERACTIVE } from './roles.ts';
 export { byIdFrom, ID_SCOPED, SCOPE_ATTR } from './ids.ts';

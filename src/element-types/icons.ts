@@ -394,10 +394,16 @@ export function iconNamesOf(meaning: string): string[] {
   return [...(ICON_MEANINGS[meaning]?.names ?? []), ...(profileIconNames[meaning] ?? [])];
 }
 
+/** A cleaned name without the words that name an icon library (`fa trash alt` is `trash alt`). */
+export const withoutLibrary = (cleaned: string): string =>
+  cleaned
+    .split(' ')
+    .filter((w) => w && !ICON_PREFIXES.includes(w) && !/^\d+$/.test(w))
+    .join(' ');
+
 /** The meanings a cleaned name stands for (one name may stand for none). */
 export function meaningsOfName(cleaned: string): string[] {
-  const words = cleaned.split(' ').filter((w) => w && !ICON_PREFIXES.includes(w) && !/^\d+$/.test(w));
-  const name = words.join(' ');
+  const name = withoutLibrary(cleaned);
   if (!name) return [];
   const out: string[] = [];
   for (const m of new Set([...Object.keys(ICON_MEANINGS), ...Object.keys(profileIconNames)]))

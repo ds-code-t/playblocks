@@ -99,6 +99,7 @@ test('a DOMSnapshot reply becomes canonical markup: boxes, hidden, values, cover
           backendNodeId: [1, 2, 3, 4, 5, 6, 7],
           attributes: [[], [], [], [], [], [], [18, 19]],
           inputValue: { index: [5], value: [17] },
+          isClickable: { index: [2, 3, 5, 6] },
         },
         layout: {
           nodeIndex: [0, 1, 2, 3, 4, 5, 6],
@@ -130,6 +131,9 @@ test('a DOMSnapshot reply becomes canonical markup: boxes, hidden, values, cover
     /<button data-pb-id="n4"[^>]*data-pb-box="10,10,60,20"[^>]*data-pb-hit="\d" data-pb-cover="n7"/,
   );
   assert.match(r.html, /<input data-pb-id="n6"[^>]*data-pb-value="typed"/);
+  // A click handler is said of a plain element only: a button and a field are clicked anyway.
+  assert.match(r.html, /<div data-pb-id="n7"[^>]* data-pb-click="1"/);
+  assert.equal(r.html.match(/ data-pb-click=/g)?.length, 1);
   // Each element's ref is made from its backend node id, whatever its place in the page.
   assert.deepEqual(r.refs, ['n2', 'n3', 'n4', 'n6', 'n7']);
 });

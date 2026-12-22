@@ -88,7 +88,10 @@ const LINE = /^(n\d+) ([a-z]+)(?: "((?:[^"\\]|\\.)*)")?/;
 /** Roles a person acts on: a line of one with no name is a control with no name. */
 const CONTROLS = new Set(['button', 'link', 'menuitem', 'tab', 'checkbox', 'radio', 'switch', 'clickable']);
 
-/** The ref of a control with no name inside the part of the outline that a text starts, before the next text. */
+/**
+ * The ref of a control with no name (or one the outline guessed a name for) inside the part of the
+ * outline that a text starts, before the next text.
+ */
 export function namelessControlAfter(lines: string[], text: string): string | undefined {
   const start = lines.findIndex((l) => LINE.exec(l)?.[2] === 'text' && LINE.exec(l)?.[3] === text);
   if (start < 0) return undefined;
@@ -96,7 +99,7 @@ export function namelessControlAfter(lines: string[], text: string): string | un
     const m = LINE.exec(l);
     if (!m) continue;
     if (m[2] === 'text') return undefined;
-    if (CONTROLS.has(m[2]) && !m[3]) return m[1];
+    if (CONTROLS.has(m[2]) && (!m[3] || / \(guessed from /.test(l))) return m[1];
   }
   return undefined;
 }
@@ -173,10 +176,7 @@ const look: Record<Way, Call> = {
 const start = (url: string): Call => call(['session', 'start', url]);
 /** The same steps for every way, with the way's look before and after. */
 const around = (url: string, steps: Call[]) =>
-  Object.fromEntries(WAYS.map((w) => [w, [start(url), look[w], ...steps, look[w]]])) as Record<
-    Way,
-    Call[]
-  >;
+  Object.fromEntries(WAYS.map((w) => [w, [start(url), look[w], ...steps, look[w]]])) as Record<Way, Call[]>;
 
 /** The last outline the replies hold, as its lines. */
 const lastOutline = (rs: Reply[]): string[] =>

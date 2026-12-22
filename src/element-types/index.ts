@@ -43,7 +43,13 @@ export {
   type TypeNames,
 } from './categories.ts';
 export { CATALOG, CATALOG_CHANGES } from './catalog.ts';
-export { ICON_MEANINGS, iconNamesOf, meaningsOfName, setProfileIconNames } from './icons.ts';
+export {
+  ICON_MEANINGS,
+  iconNamesOf,
+  meaningsOfName,
+  setProfileIconNames,
+  withoutLibrary,
+} from './icons.ts';
 export {
   clashMessage,
   type IncludeRef,

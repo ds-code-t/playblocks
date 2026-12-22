@@ -11,7 +11,7 @@ import { lineOf, listed, saidOfNode, type Slice } from './outline.ts';
 import type { Snapshot } from './snapshot.ts';
 
 /** One element that differs: `was` is the element as it was, in the earlier snapshot. */
-export type Change =
+type Change =
   | { kind: 'added'; n: SNode }
   | { kind: 'changed' | 'moved'; n: SNode; was: SNode }
   | { kind: 'gone'; was: SNode };
@@ -39,7 +39,7 @@ function byRef(snap: Snapshot, slice: Slice, earlier: boolean): Map<string, SNod
 }
 
 /** The elements of a slice that differ from `earlier` to `later`, in the later one's order, then those gone. */
-export function changesBetween(earlier: Snapshot, later: Snapshot, slice: Slice = {}): Change[] {
+function changesBetween(earlier: Snapshot, later: Snapshot, slice: Slice = {}): Change[] {
   const a = byRef(earlier, slice, true);
   const b = byRef(later, slice, false);
   const bare = { ...slice, fp: false };
@@ -53,7 +53,9 @@ export function changesBetween(earlier: Snapshot, later: Snapshot, slice: Slice 
     if (!was) out.push({ kind: 'added', n });
     else if (moved.has(ref)) out.push({ kind: 'moved', n, was });
     // Markup that cannot be taken apart is compared line by line.
-    else if (changed && !changed.has(ref) ? saidOfNode(was) !== saidOfNode(n) : differs(was, n))
+    else if (
+      changed && !changed.has(ref) ? saidOfNode(earlier, was) !== saidOfNode(later, n) : differs(was, n)
+    )
       out.push({ kind: 'changed', n, was });
   }
   for (const [ref, was] of a) if (!b.has(ref)) out.push({ kind: 'gone', was });

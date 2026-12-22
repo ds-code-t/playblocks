@@ -383,17 +383,28 @@ Judgment calls in step 3d, for review:
 - **The picture of the page at a failure is the one its composite holds,** opened by `shots.get snap:<run>.failure --as file`; no other full-size picture is taken at a failure (what `onFailure` keeps stands).
 - **`shots.at` gives the words of a page kept by then,** with its time, never those of a later page.
 
+### The page as text: the outline, its changes and the glance
+
+- **`--under` takes a thing as a step names it** (`--under 'the "Order" Dialog'`), as well as a ref and `fp:`; so a context is a part of the page, with no flag of its own.
+- **A part's outline has no heading lines of the page's sections;** only the whole page's has them.
+- **The changes between two snapshots are cut by the same slice as the outline,** and list a control whose words changed in a part inside it.
+- **A run's pages have pointers:** `snap:<run>.failure`, and `snap:<run>.st4` for the page after step 4. That page is the next one the run kept, before the next step acts on it; where a step was the last to act, the page kept at its end or failure, or none, and the reply says why.
+- **A clickable element is the innermost one with a click handler,** no control or link of its own, not inside editable text and no larger than half the window. A pointer-down handler alone does not count: Chrome does not say so in the snapshot a read takes.
+- **Its name is a guess, in this order:** its own text, the text beside it (a label on its line or within 24 pixels, a heading only above it), its icon's name, then where it is. The line says which clue it used. A clue more is added while two read alike, and what still reads alike is marked.
+- **A button or link with no name gets a guessed one the same way;** its line says so too. Steps still find none of them by the guess.
+- **The reader inside a page** (frames of another site, and a page read with no DevTools) does not know click handlers, so there an element with no role has no such line.
+
 ### What an agent pays for a whole task
 
 Judgment calls in building `scripts/agent-tasks.ts`, for review:
 
-- **Three ways of seeing now:** screenshots, the full outline (`snap`) and a lean session (`session start --lean`, then `snap`); the glance joins as the fourth with step 5a.
+- **Two ways of seeing now:** screenshots and the full outline (`snap`); the glance joins as the third with step 5a.
 - **A picture's tokens are its pixels / 750**, after scaling to at most 1568 pixels on the long side and about 1.15 megapixels, as a vision model reads it, never its bytes / 4; the reply that names it costs its bytes / 4 like any reply. A 1280 by 720 screen is 1,229 tokens.
-- **A way's sequence is what an agent seeing that way would do:** the same steps for every way, with the way's own look before and after; where a look leaves nothing to act on, the sequence stops and the task is missed; where a reply says to query (the lean outline cut at 40 lines), the next call is that query (`find`).
+- **A way's sequence is what an agent seeing that way would do:** the same steps for every way, with the way's own look before and after; where a look leaves nothing to act on, the sequence stops and the task is missed.
 - **The answer is read from the replies by one rule per task**, checked by `scripts/agent-tasks.test.ts`: the words "Email is invalid"; Subscribe's line saying it is covered (`~dismiss`, or an error naming the cover) and "You are subscribed" at the end; 1042 and "On hold" in one row (one line, or a cell and the next few lines); "Quarterly report deleted" after acting on a control with no name inside that draft, never in the next one; "Card declined" for the record.
-- **The icon-only button is an element with a click handler and an icon**, no role and no name: the case the glance's `isClickable` rule is for. A `<button>` holding only an icon already shows as a nameless `button` line.
-- **The cookie banner covers the whole button**, and the outline ways accept the cookies first because the button's line says `~dismiss`; nothing tries the click first.
-- **The record task is a real failed run:** a test on the checkout page (the bank's answer comes 300 ms after the click) runs once before the measuring and is not counted. Every way starts at `runs.summary`; the outline ways read the outline of the page kept at the failure (`diagnosis/snapshot.json`, which `records open` names), lean with `--max 40`; the picture way opens the last step picture `runs.window --at failure` names.
+- **The icon-only button is an element with a click handler and an icon**, no role and no name: the case the glance's `isClickable` rule is for. A `<button>` holding only an icon shows as a `button` line named by a guess.
+- **The cookie banner covers the whole button**, and the outline way accepts the cookies first because the button's line says `~dismiss`; nothing tries the click first.
+- **The record task is a real failed run:** a test on the checkout page (the bank's answer comes 300 ms after the click) runs once before the measuring and is not counted. Every way starts at `runs.summary`; the outline way reads the outline of the page kept at the failure (`snapshot.outline snap:<run>.failure`); the picture way opens the last step picture `runs.window --at failure` names.
 - **Calls run in one process through the command line's `main`**, as `scripts/agent-metrics.ts` runs them, one warm run after a first session; the time is the sum of the calls, a session's start included.
 - **The pages are plain HTML files in `scripts/agent-tasks/`**, served by the script on 127.0.0.1; no npm script runs it (`package.json` is outside the step's files): `npm run build`, then `node scripts/agent-tasks.ts`.
 - **Level 2 stays in the open item:** it is locked and not built, so it keeps its line, though the item is otherwise step 5a's.
@@ -457,9 +468,9 @@ n52 clickable "Use another card" (guessed from its text)
 - **Names are checked against Chrome in PlayBlocks' own tests:** the corpus compares `src/snapshot/roles.ts` with Chrome's accessibility tree and the rules are fixed where they differ (`docs/review/2026-12-19-composite-off-the-shelf.md`). No run asks Chrome for its tree on each read (measured: 108 ms at 5,600 nodes, 3,380 ms at 55,100, `docs/review/2026-12-18-composite-one-capture-research.md`).
 - **On a Windows desktop**, the same glance from UI Automation: dialogs, new windows, tooltips and status bars, and UI Automation's `LiveSetting`, which the driver does not read yet. Colours come from the picture, for what changed only. Windows' own notifications sit outside the app's window and are left out.
 
-What an agent pays for a whole task with the glance (Dan, 2026-12-20 21:03 to 22:04; step 5a). `scripts/agent-tasks.ts` runs five tasks on pages of its own with three ways of seeing (screenshots, the full outline, lean); its numbers are `docs/review/2026-12-21-agent-task-cost.md`.
+What an agent pays for a whole task with the glance (Dan, 2026-12-20 21:03 to 22:04; step 5a). `scripts/agent-tasks.ts` runs five tasks on pages of its own with two ways of seeing (screenshots, the full outline); its numbers are `docs/review/2026-12-21-agent-task-cost.md`.
 
-- **The glance as a fourth way of seeing**, with its own fixed sequence for each task, scored as the outline ways are.
+- **The glance as a third way of seeing**, with its own fixed sequence for each task, scored as the outline way is.
 - **The numbers become a baseline:** each task's tokens in `docs/regression/`, and a check fails when a change makes a task noticeably dearer, as `scripts/composite-metrics.ts` does for finding.
 - **Level 2, a real agent, only when Dan asks:** two models (the one the agents run on and a smaller one), three runs of each task for each way of seeing; it counts calls, tokens, time and whether the answer was right. A real public site now and then shows how messy pages are; it is never the number tracked.
 
@@ -471,7 +482,6 @@ What an agent pays for a whole task with the glance (Dan, 2026-12-20 21:03 to 22
 - Lists the page-words check does not count: `src/workbench/site/picture.js` composes `… Dropdown options equal/contain …` by hand; `src/workbench/site/blocks.js` keeps the whenever codes that take a span and the repeat block's example values (phases 2c and 7).
 - Colour values still in a page script: `src/workbench/site/picture.js` (nine in the flip book's marks and its empty-frame notes; step 4a). The page-words check lists it in `COLOURS_TO_MOVE` and fails once it holds none.
 - A list of blocks of the table of structures still in a page script of another lane, named in `BLOCK_LISTS_TO_MOVE` of `scripts/check-page-words.ts` until it goes: `src/workbench/site/picture.js` (`STEP_TYPES`, lane B), which asks `pbBlocks.withPart('sentence')` instead.
-- Step 3b's: `snapshot.outline` refuses the snapshot pointer `runs.window` gives (`snap:<run>.failure`), so an agent reads `records open <run>` only to learn the path of `diagnosis/snapshot.json`. `shots.get`, `search.narrow` and `search.exact` read that pointer.
 - A covered element's failure names its cover by its ref and tag alone (`n7 (button "Pay") is covered by n4 (div)`, `src/steps/finder.ts`), though the page says "We use cookies" there: an element with no name should be told by its words, so the error is the answer.
 
 - Found by step 2c's passes (`docs/review/2026-12-21-2c-second-passes.md`):
@@ -494,6 +504,8 @@ What an agent pays for a whole task with the glance (Dan, 2026-12-20 21:03 to 22
 - Found by step 3d: a covered element's error names its cover as `n4 (div)`, not by its words (step 3m); `snapshot.outline` refuses the pointer `snap:<run>.failure` (step 3b).
 
 ## Second pass (a chat that did not build it)
+
+- Step 3b, the outline cut in one place. To prove: (1) by search over `src`: only `src/snapshot/outline.ts` filters the nodes an outline lists; no `windowLine`, `session.lean`, `Session.lean` or `--lean` (`wb.snap`'s own `lean` aside). (2) On one page, `snap --under n7`, `snapshot.outline <its file> --under n7` and `snap --under 'the "Order" Dialog'` (n7 being that dialog) print the same lines. (3) On a failed run of the demo project, `snapshot.outline snap:<run>.failure` and `snap:<run>.st2` give the pages kept there, and a step the run does not have is refused naming those it has. (4) On a page of one's own with an icon in a `<div>` that takes clicks, a card whose whole area takes clicks, a list of rows that each take one and a canvas: each has one `clickable` line, its guessed name says from what, and no text inside a named control has one.
 
 - Step 3g, a double-quoted reference. To prove: (1) on a scratch copy, `npx tsc --noEmit -p .` fails with any one hook taken out of what `withData` returns; (2) by running, in a test and in a desktop app's window, `ensure the "Total" Text money is "{{t}}"`, `ensure exactly 1 Cell equaling "{{t}}" is visible`, `ensure the "Name" Textbox contains none of ("{{who}}" and "Bo")` (fails when the box holds it) and `save "{{d}}" date as "s1"` do with the reference what they do with its value written out; (3) no line of a claim, a filter or a name holds, or acts, on a reference that finds nothing; (4) `ensure` and `if` agree on the truth of true, false, `no`, 0, a blank text, an empty list and a value nothing saved; (5) on a field that holds one text and whose error says another, `error` in a check, a filter and a save reads the error's words.
 

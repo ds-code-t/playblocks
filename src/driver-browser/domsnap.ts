@@ -69,6 +69,8 @@ interface DsDoc {
     inputValue?: RareStrings;
     inputChecked?: RareBools;
     optionSelected?: RareBools;
+    /** The nodes a click handler sits on, links, and all of an editable region. */
+    isClickable?: RareBools;
     contentDocumentIndex?: { index: number[]; value: number[] };
     pseudoType?: RareStrings;
   };
@@ -161,6 +163,8 @@ export interface DomTree {
 const SKIP = new Set(['SCRIPT', 'STYLE', 'NOSCRIPT', 'TEMPLATE', 'LINK', 'META', 'BASE']);
 const DROPPED = new RegExp(DROPPED_ATTRIBUTE, 'i');
 const WHOLE = new RegExp(WHOLE_ATTRIBUTE, 'i');
+/** Elements a person clicks whatever handlers they have: their tag says so, no mark is written. */
+const CLICKED = /^(a|area|button|input|label|option|select|summary|textarea|html|body)$/;
 const VOID = /^(area|base|br|col|embed|hr|img|input|link|meta|source|track|wbr)$/;
 const CONTROL = /^(button|a|input|select|textarea|summary)$/;
 const CONTROL_ROLE = /^(button|link|tab|menuitem|checkbox|radio|switch|option|combobox)$/;
@@ -264,6 +268,7 @@ interface Nd {
   textValue?: string;
   checked?: boolean;
   selected?: boolean;
+  clickable?: boolean;
   contentDoc?: number;
   ref?: string;
   /** Overflow clip from ancestors, in this document's viewport (hit tests). */
@@ -564,6 +569,7 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
     });
     for (const x of N.inputChecked?.index ?? []) list[x].checked = true;
     for (const x of N.optionSelected?.index ?? []) list[x].selected = true;
+    for (const x of N.isClickable?.index ?? []) list[x].clickable = true;
     N.contentDocumentIndex?.index.forEach((x, k) => {
       list[x].contentDoc = N.contentDocumentIndex!.value[k];
     });
@@ -1156,6 +1162,7 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
           if (v !== undefined) parts.push(` ${k}="${escA(v)}"`);
         }
         if (tag === 'option' && el.selected) parts.push(' selected=""');
+        if (el.clickable && !CLICKED.test(tag)) parts.push(' data-pb-click="1"');
         if (displayNone && !hiddenAncestor) parts.push(' data-pb-display="none"');
         const parentSt = ofEl(el.parent)?.style;
         const vis = st?.visibility;

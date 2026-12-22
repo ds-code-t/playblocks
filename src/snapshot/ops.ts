@@ -35,10 +35,13 @@ const REF_AFTER = new RegExp(`/${REF_FORM.source}$`);
  * `s1-3.focus-n12`), or a pointer to one: a session's (`snap:s1-3`, `snap:s1-3/n12`) or a run's
  * (`snap:r1a2b.failure`, as `runs.window` gives it). Undefined: nothing is there.
  */
-export function snapshotFile(ref: string, cwd: string): string | undefined {
+function snapshotFile(ref: string, cwd: string): string | undefined {
   const path = resolve(cwd, ref);
   if (existsSync(path)) return path;
-  const key = ref.replace(/^snap:/, '').replace(REF_AFTER, '').replace(/\.json$/, '');
+  const key = ref
+    .replace(/^snap:/, '')
+    .replace(REF_AFTER, '')
+    .replace(/\.json$/, '');
   return sessionSnapshotFile(cwd, key) ?? runSnapshot?.(key, cwd);
 }
 

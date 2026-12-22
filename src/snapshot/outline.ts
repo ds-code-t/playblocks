@@ -3,14 +3,16 @@
 //   n12 button "Save"
 //   n14 textbox "Email" ="ava@x.test" [required]
 //   n20 link "Next" ~scroll page dy=900
+//   n31 clickable "Quarterly report" (guessed from the text beside it)
 // Every surface that shows an outline (`snap`, `snapshot.outline`, the Workbench's Page tab, the
 // changes between two snapshots, the glance) cuts it here, by one slice.
 import { rolesOfTypes } from '../element-types/index.ts';
 import { PbError } from '../registry/index.ts';
+import { guessOf, isClickable, NAME_LENGTH } from './clickable.ts';
 import { nodeFp } from './fp.ts';
 import type { RevealAction, SNode } from './model.ts';
 import { query, queryOne } from './query.ts';
-import { INTERACTIVE } from './roles.ts';
+import { contentText, INTERACTIVE } from './roles.ts';
 import { REF_FORM, type Snapshot } from './snapshot.ts';
 
 /** What of a page its outline lists, and how each line is written. */
@@ -82,7 +84,7 @@ export function agentFacts(snap: Snapshot): {
       : root.states.includes('maximized')
         ? 'maximized'
         : 'normal';
-  const targets = snap.nodes.filter((n) => n.level === 'visible' && INTERACTIVE.has(n.role)).length;
+  const targets = snap.nodes.filter((n) => n.level === 'visible' && isControl(snap, n)).length;
   return { ...(window ? { window } : {}), targets };
 }
 
@@ -109,14 +111,17 @@ function ownText(n: SNode): string {
  */
 export function listed(snap: Snapshot, slice: Slice = {}): SNode[] {
   const mode = slice.mode ?? 'human';
-  const insideInteractive = (n: SNode) => snap.ancestors(n).some((a) => INTERACTIVE.has(a.role));
+  // The words of a control are its name: what is inside one has no line of its own.
+  const insideControl = (n: SNode) =>
+    snap.ancestors(n).some((a) => INTERACTIVE.has(a.role) || (isClickable(snap, a) && named(a)));
   const seen = snap.inView(mode);
   let nodes = (slice.reading ? snap.readingOrder(seen) : seen).filter(
     (n) =>
       n.tag !== 'html' &&
       n.tag !== 'body' &&
-      (KEEP_ROLES.has(n.role) || (!!ownText(n) && !insideInteractive(n))) &&
-      !(n.role === 'cell' && !ownText(n)),
+      (KEEP_ROLES.has(n.role) || isClickable(snap, n) || (!!ownText(n) && !insideControl(n))) &&
+      !(n.role === 'cell' && !ownText(n) && !isClickable(snap, n)) &&
+      !(n.role === 'img' && !n.name && insideControl(n)),
   );
   const parked = parkedWindow(snap);
   if (parked && !nodes.includes(parked)) nodes.unshift(parked);
@@ -151,22 +156,36 @@ function partOf(snap: Snapshot, under: string, mode: 'human' | 'full'): SNode {
   return root;
 }
 
-/** What an element's line says of it: its role, its name, its value and its states. */
-export function saidOfNode(n: SNode): string {
-  let line = n.role === 'generic' ? 'text' : n.role;
-  const name = n.role === 'generic' ? ownText(n) : n.name;
-  if (name) line += ` ${JSON.stringify(name.slice(0, 80))}`;
+/** What a person acts on: a control by its role, or by the click handler on it. */
+const isControl = (snap: Snapshot, n: SNode): boolean => INTERACTIVE.has(n.role) || isClickable(snap, n);
+
+/** The whole of a clickable's words fit in its line. */
+const named = (n: SNode): boolean => contentText(n.el).length <= NAME_LENGTH;
+
+/** The roles that say nothing of an element: its text, or the click handler on it, says what it is. */
+const PLAIN = new Set(['generic', 'none', 'presentation', 'listitem', 'paragraph', 'text']);
+
+/** What an element's line says of it: its role, its name (or the one guessed for it), its value and its states. */
+export function saidOfNode(snap: Snapshot, n: SNode): string {
+  const clicked = isClickable(snap, n);
+  const guess = guessOf(snap, n);
+  let line = clicked && PLAIN.has(n.role) ? 'clickable' : n.role === 'generic' ? 'text' : n.role;
+  const name = guess?.name ?? (n.role === 'generic' ? ownText(n) : n.name);
+  if (name) line += ` ${JSON.stringify(name.slice(0, NAME_LENGTH))}`;
   if (n.value !== undefined && n.value !== '' && n.value !== name)
     line += ` =${JSON.stringify(n.value.slice(0, 60))}`;
   // Closed is said only of what opens in place: the roles of the types that carry `expandable`.
   const st = n.states.filter((s) => s !== 'collapsed' || rolesOfTypes('expandable').has(n.role));
+  if (clicked && !PLAIN.has(n.role)) st.push('clickable');
   if (st.length) line += ` [${st.join(',')}]`;
+  if (guess)
+    line += ` (guessed from ${guess.from.join(' and ')}${guess.alike ? `; ${guess.alike} read alike` : ''})`;
   return line;
 }
 
 /** One element's line. */
 export function lineOf(snap: Snapshot, n: SNode, slice: Slice = {}): string {
-  let line = `${n.ref} ${saidOfNode(n)}`;
+  let line = `${n.ref} ${saidOfNode(snap, n)}`;
   if (n.label && n.label.score < 1) line += ` (label ${n.label.ref} ${n.label.score})`;
   if (n.level === 'reachable' && n.reveal) line += ` ~${revealText(n.reveal)}`;
   if (n.level === 'hidden' && slice.mode === 'full') line += ' !hidden';
@@ -205,8 +224,7 @@ export function outlineLines(snap: Snapshot, slice: Slice = {}): string[] {
     }
     lines.push(lineOf(snap, n, slice));
   }
-  if (nodes.length > max)
-    lines.push(`… ${nodes.length - max} more lines (raise --max or query instead)`);
+  if (nodes.length > max) lines.push(`… ${nodes.length - max} more lines (raise --max or query instead)`);
   return lines;
 }
 

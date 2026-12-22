@@ -23,7 +23,10 @@ function project(t: TestContext, entries: (Partial<Entry> & { t: number; k: stri
   const run = join(launch, 'pay-64e7b26f-r0');
   mkdirSync(run, { recursive: true });
   const at = '2026-12-21T10:00:00.000Z';
-  writeFileSync(join(launch, 'launch.json'), JSON.stringify({ v: 1, id: '20261221-100000-ab12', startedAt: at }));
+  writeFileSync(
+    join(launch, 'launch.json'),
+    JSON.stringify({ v: 1, id: '20261221-100000-ab12', startedAt: at }),
+  );
   const record = { v: 1, id: '20261221-100000-ab12/pay-64e7b26f-r0', launch: '20261221-100000-ab12' };
   writeFileSync(
     join(run, 'record.json'),
@@ -38,7 +41,13 @@ function project(t: TestContext, entries: (Partial<Entry> & { t: number; k: stri
   return { cwd, pages: pagesOf(results, runOf(results, 'pay-64e7b26f')) };
 }
 const step = (st: number, t: number, ms: number) => ({ t, k: 'step', st, ms });
-const kept = (t: number, st: number, words: string) => ({ t, k: 'frame', st, page: words, d: { sentence: 's' } });
+const kept = (t: number, st: number, words: string) => ({
+  t,
+  k: 'frame',
+  st,
+  page: words,
+  d: { sentence: 's' },
+});
 const words = (p: { file: string } | undefined) => p && outline(loadSnapshot(p.file), { fp: false });
 
 test('a step left the first page kept once it was over; the next step acts on it', (t) => {
