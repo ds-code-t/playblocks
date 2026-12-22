@@ -9,7 +9,7 @@
 // store's file. The latest value of a name stays in memory, unless the heap safety valve (valve.ts)
 // moves it when memory runs low; it is read back from its file when a step reads it.
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { PbError } from '../registry/index.ts';
 
@@ -32,11 +32,24 @@ function largeLimit(): number {
   return limit() ?? (Number.isFinite(env) && env > 0 ? env : LARGE_DEFAULT_BYTES);
 }
 
-/** Where the files are: in the results folder, beside the run store, cleared when a run starts. */
-export function largeDir(): string {
-  const dir = process.env.PLAYBLOCKS_RESULTS_DIR ?? join(process.cwd(), 'playblocks-results');
-  return join(dir, '.run-store', 'values');
+let ownFolder: string | undefined;
+/**
+ * Live sessions are no run's: what they save to the run is held in a folder of their own, so no run
+ * reads it or clears it, for as long as one is open. With none it goes, with every value in it.
+ */
+export function ownRunFolder(folder: string | undefined): void {
+  if (ownFolder && ownFolder !== folder) rmSync(ownFolder, { recursive: true, force: true });
+  ownFolder = folder;
 }
+
+/** Where what is saved to the run is: a folder of the results, cleared as a run starts and as it ends. */
+export function runFolder(): string {
+  const results = process.env.PLAYBLOCKS_RESULTS_DIR ?? join(process.cwd(), 'playblocks-results');
+  return ownFolder ?? join(results, '.run-store');
+}
+
+/** Where the files are: beside the run store. */
+export const largeDir = (): string => join(runFolder(), 'values');
 
 export function isLargeRef(v: unknown): v is LargeRef {
   return (

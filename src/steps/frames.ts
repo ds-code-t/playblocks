@@ -36,7 +36,7 @@ import {
   type SnapshotFile,
   withWords,
 } from '../snapshot/index.ts';
-import { maskDeep, maskStamp, maskText } from '../template/index.ts';
+import { fieldsHold, maskDeep, maskStamp, maskText } from '../template/index.ts';
 import type { FeedStamp } from '../watch/index.ts';
 import { handOn, pageRead, pageStamp, readBefore, snapshotOf, type StepRead } from './capture.ts';
 import { log, type LogOptions } from './outcome.ts';
@@ -62,12 +62,25 @@ interface Held {
   elements: number;
 }
 
-/** A page as it is kept: known secrets masked in its markup, its address and its title. */
-export const maskedFile = (file: SnapshotFile): SnapshotFile => ({
-  ...file,
-  html: withWords(file.html, maskText),
-  ...(file.meta ? { meta: maskDeep(file.meta) } : {}),
-});
+/** What a page's fields hold, as its markup has it. */
+const fieldTexts = (html: string): string[] =>
+  Array.from(html.matchAll(/ data-pb-value="([^"]+)"/g), ([, v]) =>
+    v.replace(/&(quot|lt|gt|amp);/g, (_, n: string) => ({ quot: '"', lt: '<', gt: '>' })[n] ?? '&'),
+  );
+
+/**
+ * A page as it is kept: known secrets masked in its markup, its address and its title. A field that
+ * says a typed secret another way (in a closed shadow root, say, where nothing else sees it) makes that
+ * text one first.
+ */
+export function maskedFile(file: SnapshotFile): SnapshotFile {
+  fieldsHold(() => fieldTexts(file.html));
+  return {
+    ...file,
+    html: withWords(file.html, maskText),
+    ...(file.meta ? { meta: maskDeep(file.meta) } : {}),
+  };
+}
 
 /** The frame a page is kept as, with what a drawing of it needs: known secrets masked, in an address of a picture too. */
 export const keptFrame = (file: SnapshotFile, drawing?: Drawing): SnapshotFile =>

@@ -116,6 +116,30 @@ export function feedObserver(
   /** Those the page was not seen to repeat, each with the words that held letters of it (`repeated`). */
   let followed: { typing: number; secret: string; seen: Map<string, number> }[] = [];
   let holding = false;
+  let typingNow = 0;
+  /** Each secret typed into this document: by which typing, and its letters and digits. */
+  const typedHere: { typing: number; letters: string }[] = [];
+  const lettersOf = (text: string) => text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
+  /**
+   * What a secret was typed into, or says the letters of one: it holds that secret from then on, however
+   * the page's own script writes it, until it is emptied. `all`: nothing else was typed there. `told`:
+   * what it held when that was last told.
+   */
+  const given = new Map<Element, { typing: number; all: boolean; told: string }>();
+  const heldBy = (el: Element) =>
+    typeof (el as HTMLInputElement).value === 'string'
+      ? (el as HTMLInputElement).value
+      : (el.textContent ?? '');
+  /** Tell what the fields a secret went into hold now, each time it is another text: that is masked wherever it stands. */
+  const tellGiven = () => {
+    if (holding) return;
+    for (const [el, got] of given) {
+      const value = heldBy(el);
+      if (!value.trim() || !el.isConnected) given.delete(el);
+      else if (value !== got.told) send({ kind: 'holds', typing: got.typing, all: got.all, text: value });
+      got.told = value;
+    }
+  };
   const late = new Set<Element>();
   /** The texts under a node, each by itself: two that stand side by side are not one word. */
   const textsOf = (n: Node): string[] => {
@@ -133,9 +157,10 @@ export function feedObserver(
   };
   /** How many of a secret's first letters stand in a text, the whole of it left out. */
   const lettersIn = (text: string, secret: string) => {
-    const rest = text.split(secret).join(' ');
+    const rest = text.split(secret).join(' ').toLowerCase();
+    const sought = secret.toLowerCase();
     let n = 0;
-    while (n < secret.length && rest.includes(secret.slice(0, n + 1))) n++;
+    while (n < sought.length && rest.includes(sought.slice(0, n + 1))) n++;
     return n;
   };
   /**
@@ -236,6 +261,13 @@ export function feedObserver(
     if (e.target !== document) scrolls++;
   };
   hear(document, 'scroll', scrolled, { passive: true });
+  hear(document, 'input', (e: Event) => {
+    const el = e.composedPath()[0];
+    if (!(el instanceof Element)) return;
+    const got = given.get(el);
+    if (holding) given.set(el, { typing: typingNow, all: 'value' in el, told: '' });
+    else if (got && e.isTrusted) got.all = false;
+  });
   const UNSAID = ['input[type="checkbox" i]:indeterminate', ':is(input, select, textarea):user-invalid'];
   let fields = '';
   const held = new WeakMap<Element, string>();
@@ -253,7 +285,12 @@ export function feedObserver(
         if (held.get(e) === holds) continue;
         held.set(e, holds);
         any++;
+        // A page may write the secret into another field, one it puts in the place of the first among them.
+        const says = typedHere.length && !given.has(e) ? lettersOf(value) : '';
+        const of = says && typedHere.find((t) => t.letters && says.includes(t.letters));
+        if (of) given.set(e, { typing: of.typing, all: false, told: '' });
       }
+    tellGiven();
     for (const selector of UNSAID) {
       now += ';';
       try {
@@ -760,6 +797,7 @@ export function feedObserver(
     },
     log(since) {
       upToDate();
+      lookAtFields();
       if (queued) flush();
       return JSON.stringify(log.filter((e) => e.t >= since));
     },
@@ -783,16 +821,19 @@ export function feedObserver(
       for (const s of list) {
         const secret = s.text.slice(s.from);
         secrets.push({ ...s, typing, own: lettersIn(text, secret) });
+        typedHere.push({ typing, letters: lettersOf(secret) });
         followed = followed.filter((f) => f.secret !== secret);
         followed.push({ typing, secret, seen: new Map() });
         own.push(lettersIn(markup, secret));
       }
       holding = true;
+      typingNow = typing;
       return JSON.stringify(own);
     },
     typed() {
       upToDate();
       holding = false;
+      lookAtFields();
       // What came and went between two letters is not looked at: it is gone.
       pending = new Set([...pending].filter((el) => el.isConnected || shown.has(el)));
       flush();

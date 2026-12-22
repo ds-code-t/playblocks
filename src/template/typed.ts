@@ -10,9 +10,13 @@
 //   console, its errors, its addresses), may do so again, and nothing tells how much later (a timer).
 //   So it is followed for as long as the test runs, and from the moment it is seen, how the secret
 //   begins is masked by value too, wherever the secret is.
+//
+// And a page may write a secret its own way in the very field it is typed into: in capitals, in groups
+// of four (a licence key, a voucher, an IBAN), cut short. What that field holds is the secret all the
+// same, so the text it was made into is masked by value too, there and wherever else it stands.
 import { getTestScope } from '../data/index.ts';
-import { maskAll } from './masking.ts';
-import { maskBeginnings, maskedValues } from './resolve.ts';
+import { holdsValue, type Masked, maskAll } from './masking.ts';
+import { maskAs, maskBeginnings, maskedValues } from './resolve.ts';
 
 /** A page still answers the last key this long after it, when it asked nothing (ms). */
 const TAIL_MS = 300;
@@ -38,6 +42,8 @@ interface Typing {
    * own (`Password` in front of `Password123`).
    */
   repeats(): void;
+  /** What a field it was typed into holds now, each time that is another text; `all`: nothing else was typed there. */
+  holds(text: string, all: boolean): void;
 }
 
 /** The secrets a page may still tell of, and until when; `half` while the letters go in. */
@@ -64,18 +70,68 @@ function follow(text: string): void {
   for (const f of followed.values()) if (repeated(text, f.value, f.seen)) repeats(f);
 }
 
+/** A text's letters and digits, their case aside, each with where it stands. */
+const lettersOf = (text: string): { c: string; at: number; end: number }[] =>
+  [...text.matchAll(/[\p{L}\p{N}]/gu)].map((m) => ({
+    c: m[0].toLowerCase(),
+    at: m.index,
+    end: m.index + m[0].length,
+  }));
+
+/**
+ * The part of a text that says a value's letters and digits, however it writes them: in another case,
+ * with other signs between them, or (`cut`) three of them at least where the text ends. Undefined where
+ * no part does.
+ */
+function saidAs(text: string, value: string, cut: boolean): string | undefined {
+  const there = lettersOf(text);
+  const sought = lettersOf(value);
+  for (let i = 0; i < there.length; i++) {
+    let n = 0;
+    while (n < sought.length && there[i + n]?.c === sought[n].c) n++;
+    if (n && (n === sought.length || (cut && n >= 3 && i + n === there.length)))
+      return text.slice(there[i].at, there[i + n - 1].end);
+  }
+  return undefined;
+}
+
+/**
+ * What a field holds that these secrets were typed into is those secrets, however the page writes them:
+ * each part that says one is masked from now on, and the whole of it where nothing else was typed there
+ * and a part cannot be told. Fewer than three letters tell nothing.
+ */
+function held(text: string, all: boolean, secrets: Masked[], owner?: object): void {
+  const parts = secrets.map((m) => (holdsValue(text, m) ? m.value : saidAs(text, m.value, all)));
+  secrets.forEach(({ value }, i) => {
+    const as = all && parts.includes(undefined) ? text.trim() : parts[i];
+    if (as && as.length >= 3) maskAs(value, as, owner);
+  });
+}
+
+/** The secrets the running test typed into a page so far (outside a test: this process), each once. */
+const typedSecrets = new Map<string, Masked & { owner?: object }>();
+
+/** What a page's fields hold, as a read of it says: one that says a typed secret's letters holds that secret. */
+export function fieldsHold(texts: () => string[]): void {
+  if (!typedSecrets.size) return;
+  for (const text of texts())
+    for (const m of typedSecrets.values()) if (!holdsValue(text, m)) held(text, false, [m], m.owner);
+}
+
 /** Give a text to a page by typing it: `type` is told of the masked values in it, if any. */
 export async function typed<T>(text: string, type: (typing?: Typing) => Promise<T>): Promise<T> {
   const now = maskedValues().flatMap(({ value, anyCase }) => {
     const from = anyCase ? text.toLowerCase().indexOf(value.toLowerCase()) : text.indexOf(value);
     return from < 0
       ? []
-      : [{ text: text.slice(0, from + value.length), from, until: Infinity, half: true, value }];
+      : [{ text: text.slice(0, from + value.length), from, until: Infinity, half: true, value, anyCase }];
   });
   if (!now.length) return type();
   const owner = getTestScope();
   // What another test typed ended with it.
   for (const f of followed.values()) if (f.owner !== owner) followed.delete(f.value);
+  for (const m of typedSecrets.values()) if (m.owner !== owner) typedSecrets.delete(m.value);
+  for (const { value, anyCase } of now) typedSecrets.set(value, { value, anyCase, owner });
   const mine = now.map(({ value }): Followed => ({ value, owner, own: 0, seen: new Map() }));
   for (const f of mine) followed.set(f.value, f);
   const until = (at: number) => {
@@ -101,6 +157,7 @@ export async function typed<T>(text: string, type: (typing?: Typing) => Promise<
         for (const [i, f] of mine.entries()) f.own = letters[i] ?? 0;
       },
       repeats: () => mine.forEach(repeats),
+      holds: (words, all) => held(words, all, now, owner),
     });
   } finally {
     for (const t of now) t.half = false;
@@ -140,13 +197,15 @@ export function halfTyped(): (text: string) => boolean {
 /**
  * Whether a text tells how a secret typed as `typed.slice(from)` begins, the whole of it left out (it
  * is masked as any secret is): three letters of it anywhere, or fewer standing alone, since one
- * letter is in every text. `own` letters of it are the page's own words, and tell nothing in a text.
+ * letter is in every text. Their case is no matter: a page may write what is typed in capitals.
+ * `own` letters of it are the page's own words, and tell nothing in a text.
  * It runs in the tab too (serialized: nothing outside its body is used).
  */
 export function begins(text: string, typed: string, from: number, own = 0): boolean {
   const secret = typed.slice(from);
-  for (const v of new Set([secret, encodeURIComponent(secret)])) {
-    const rest = text.split(v).join(' ');
+  for (const as of new Set([secret, encodeURIComponent(secret)])) {
+    const v = as.toLowerCase();
+    const rest = text.split(as).join(' ').toLowerCase();
     const least = Math.max(3, own + 1);
     if (v.length > least && rest.includes(v.slice(0, least))) return true;
     if (rest.split(/[^\p{L}\p{N}]+/u).some((w) => w && w.length < 3 && w !== v && v.startsWith(w)))
@@ -158,16 +217,19 @@ export function begins(text: string, typed: string, from: number, own = 0): bool
     text
       .split(typed)
       .join(' ')
-      .includes(typed.slice(0, from + 1))
+      .toLowerCase()
+      .includes(typed.slice(0, from + 1).toLowerCase())
   );
 }
 
 /**
  * Whether a text says a secret again, a letter more or less of it: the same words were seen with
- * another number of its first letters, three at least in one of them (`for hun`, then `for hunt`).
- * `seen` holds the words that held any. It runs in the tab too (serialized).
+ * another number of its first letters, three at least in one of them (`for hun`, then `for hunt`),
+ * whatever their case. `seen` holds the words that held any. It runs in the tab too (serialized).
  */
-export function repeated(text: string, secret: string, seen: Map<string, number>): boolean {
+export function repeated(said: string, typed: string, seen: Map<string, number>): boolean {
+  const text = said.toLowerCase();
+  const secret = typed.toLowerCase();
   if (!text.includes(secret[0])) return false;
   let most = 0;
   let words = '';

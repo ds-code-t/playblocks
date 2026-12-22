@@ -36,7 +36,7 @@ import { getTestScope } from '../data/index.ts';
 import { currentSettings, reachOf, timelineOf } from '../settings/index.ts';
 import { keptAxTree } from './axtree.ts';
 import { checkCopy } from './copycheck.ts';
-import { cutShown, heldSecrets } from './heldsecrets.ts';
+import { cutShown, heldSecrets, told } from './heldsecrets.ts';
 import { keepFrame, keptFrame, maskedFile } from './frames.ts';
 
 const lines = new WeakMap<TestInfo, string[]>();
@@ -283,7 +283,7 @@ export async function maskFieldSecrets(page: Page | undefined, ti?: TestInfo): P
   const { onHeldSecrets, onSecretValue } = await import('../records/index.ts');
   // What a password, card or one-time-code field holds is never recorded, whatever the setting says:
   // the record's own copy of the runner's page of the failure leaves it out.
-  onHeldSecrets((await heldSecrets(page)) ?? []);
+  onHeldSecrets(told((await heldSecrets(page)) ?? []));
   const defs = secretFieldsOf(ti);
   if (!defs) return 0;
   // The fields are read in the page's own world: the level page after a hard failure. Refused, the

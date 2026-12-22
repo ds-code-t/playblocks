@@ -16,7 +16,7 @@ import {
 import { join } from 'node:path';
 import { PbError } from '../registry/index.ts';
 import { type Mark, markName, type SaveOptions, saveValue } from './save.ts';
-import { isLargeRef, keepLarge, openLarge } from './large.ts';
+import { isLargeRef, keepLarge, openLarge, runFolder } from './large.ts';
 import { Scope, useRunStore, type ValueMeta } from './scope.ts';
 import { syncPost } from './syncpost.ts';
 
@@ -83,11 +83,8 @@ function known(d: RunStoreData): RunStoreData {
   return d;
 }
 
-/** Where the run store lives: the results folder (PLAYBLOCKS_RESULTS_DIR), in .run-store. */
-export function runStoreFile(): string {
-  const dir = process.env.PLAYBLOCKS_RESULTS_DIR ?? join(process.cwd(), 'playblocks-results');
-  return join(dir, '.run-store', 'store.json');
-}
+/** Where the run store lives: the run's folder in the results (PLAYBLOCKS_RESULTS_DIR), or the live sessions' own. */
+export const runStoreFile = (): string => join(runFolder(), 'store.json');
 
 let cache: { file: string; mtime: number; data: RunStoreData } | undefined;
 

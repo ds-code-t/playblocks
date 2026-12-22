@@ -28,22 +28,16 @@ import type {
   TestResult,
   TestStep,
 } from '@playwright/test/reporter';
-import { maskBeginnings, maskDeep, maskedValues, maskText, WORD } from '../template/index.ts';
-import {
-  type ErrorScope,
-  eventsFile,
-  hashSecret,
-  RUN_KEY,
-  type StampedEvent,
-  shortHash,
-  stepId,
-} from './events.ts';
+import { MASK, maskBeginnings, maskDeep, maskedValues, maskText, WORD } from '../template/index.ts';
+import { type ErrorScope, eventsFile, type StampedEvent, shortHash, stepId } from './events.ts';
 import { gitInfo } from './git.ts';
 import type { EntityRecord, ErrorRecord, LaunchRecord, RunRecord, StepRecord } from './model.ts';
 import { addRun, type Library, openLibrary, snapshotLaunch } from './library.ts';
 import { Templates } from './entries.ts';
 import { writeEvidence } from './evidence.ts';
 import { type History, openHistory } from './logindex.ts';
+import { maskedJson, maskedRecord } from './masked.ts';
+import { hashSecret, RUN_KEY, ToldSecrets } from './told.ts';
 import { TIMELINE_PICTURE } from './moments.ts';
 import { storePicture } from './shots.ts';
 import { storeAsset, storeFrame } from '../snapshot/index.ts';
@@ -146,11 +140,10 @@ export default class PlayBlocksReporter implements Reporter {
   #shared: string[] = [];
   readonly #specText = new Map<string, string>();
   readonly #attempts = new Map<TestResult, AttemptState>();
-  readonly #secretHashes = new Set<string>();
-  /** The lengths of those that are more than their words, some dozens at most. */
-  readonly #lengths = new Set<number>();
-  /** The words the secret fields held as the test read last failed, by hash. */
-  readonly #held = new Set<string>();
+  /** What the workers told of secrets, by hash. */
+  readonly #secrets = new ToldSecrets();
+  /** What the secret fields held as the test read last failed, by hash. */
+  readonly #held = new ToldSecrets();
   readonly #counts: Record<string, number> = {
     passed: 0,
     failed: 0,
@@ -165,13 +158,12 @@ export default class PlayBlocksReporter implements Reporter {
   }
 
   /**
-   * What a worker tells of secrets: their hashes, of which one a page repeats how it begins, and what
-   * the page's secret fields held as the test failed.
+   * What a worker tells of secrets: how they are found, of which one a page repeats how it begins, and
+   * what the page's secret fields held as the test failed.
    */
   #learn(e: StampedEvent): void {
-    for (const h of (e.hashes as string[]) ?? []) this.#secretHashes.add(h);
-    for (const h of (e.held as string[]) ?? []) this.#held.add(h);
-    if (typeof e.parts === 'number' && this.#lengths.size < 40) this.#lengths.add(e.parts);
+    this.#secrets.add(e.hashes, e.sums);
+    this.#held.add(e.held?.hashes, e.held?.sums);
     const begun = e.begun as { of: string; least: number } | undefined;
     if (begun)
       for (const { value } of maskedValues())
@@ -182,47 +174,37 @@ export default class PlayBlocksReporter implements Reporter {
     return false;
   }
 
-  /** Mask known secrets and any token whose hash a worker reported. */
+  /** A text with known secrets masked, and any word whose hash a worker reported. */
+  readonly #maskWords = (text: string): string => {
+    const secrets = this.#secrets;
+    const s = maskText(text);
+    if (!secrets.size) return s;
+    const known = (word: string) => secrets.has(word) || secrets.has(decoded(word));
+    // A word, or a part of an address in it (`?token=…&page=2`).
+    return s.replace(WORD, (word) =>
+      known(word)
+        ? MASK
+        : /[&?#/:@]/.test(word)
+          ? word.replace(/[^&?#/:@]{3,}/g, (part) => (known(part) ? MASK : part))
+          : word,
+    );
+  };
+
+  /** The same for a record, a part of one, or a text on its own, whose pointers stay as they are. */
   #mask<T>(value: T): T {
-    const hashes = this.#secretHashes;
-    const walk = (v: unknown): unknown => {
-      if (typeof v === 'string') {
-        const s = maskText(v);
-        if (!hashes.size) return s;
-        const known = (word: string) => hashes.has(hashSecret(word)) || hashes.has(hashSecret(decoded(word)));
-        // A word, or a part of an address in it (`?token=…&page=2`).
-        return s.replace(WORD, (word) =>
-          known(word)
-            ? '******'
-            : /[&?#/:@]/.test(word)
-              ? word.replace(/[^&?#/:@]{3,}/g, (part) => (known(part) ? '******' : part))
-              : word,
-        );
-      }
-      if (Array.isArray(v)) return v.map(walk);
-      if (v && typeof v === 'object')
-        return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, walk(x)]));
-      return v;
-    };
-    return walk(value) as T;
+    return maskedRecord(value, this.#maskWords);
   }
 
   /**
-   * A text of the runner's own, its secrets looked for letter by letter too, where one is more than its
-   * words; an address is read as it was before it was written into one.
+   * A text of the runner's own, which no worker masked: its secrets are looked for wherever they stand
+   * in it (`Your code is Kv7-abc.`), an address as it was before it was written into one.
    */
   #maskParts(text: string): string {
-    const known = (n: number, at: number, from: string) =>
-      this.#secretHashes.has(hashSecret(from.slice(at, at + n)));
-    let out = this.#lengths.size ? decoded(text) : text;
-    let found = false;
-    for (const n of [...this.#lengths].sort((a, b) => b - a))
-      for (let at = 0; at + n <= out.length; at++)
-        if (known(n, at, out)) {
-          out = `${out.slice(0, at)}******${out.slice(at + n)}`;
-          found = true;
-        }
-    return this.#mask(found ? out : text);
+    // Those this process knows itself go first, whole: a worker may have told how one begins.
+    const out = this.#secrets.replaceIn(maskText(text), MASK);
+    const plain = decoded(out);
+    const read = plain === out ? out : this.#secrets.replaceIn(plain, MASK);
+    return this.#mask(read === plain ? out : read);
   }
 
   /**
@@ -272,22 +254,30 @@ export default class PlayBlocksReporter implements Reporter {
     this.#maskStep(step);
   }
 
-  /** An attached text without its secrets; the runner's own page of a failure was masked by nobody yet. */
-  #maskFile(name: string, text: string): string {
-    return name === 'error-context' ? this.#maskParts(text) : this.#mask(text);
+  /** A text file without its secrets, by its kind; the runner's own page of a failure was masked by nobody yet. */
+  #maskFile(text: string, kind: { json?: boolean; name?: string }): string {
+    if (kind.json) return maskedJson(text, this.#maskWords);
+    return kind.name === 'error-context' ? this.#maskParts(text) : this.#mask(text);
+  }
+
+  /** A file's own name without the secrets in it: the name it is kept under, and the record tells. */
+  #nameOf(file: string): string {
+    return this.#mask(file).replaceAll(MASK, '-');
   }
 
   /** The runner's view of a page without what its secret fields held: a field's line loses its whole value. */
   #withoutHeld(text: string): string {
     if (!this.#held.size) return text;
-    const holds = (word: string) => this.#held.has(hashSecret(word));
+    const holds = (word: string) => this.#held.has(word);
+    const without = (words: string) => this.#held.replaceIn(words, '[redacted]');
     return text
       .split('\n')
       .map((line) => {
         const [, field, value] =
           /^(\s*- [a-z]+(?: "(?:[^"\\]|\\.)*")?(?: \[[^\]]*\])*: )(.*)$/.exec(line) ?? [];
-        if (field) return value.match(WORD)?.some(holds) ? `${field}[redacted]` : line;
-        return line.replace(WORD, (word) => (holds(word) ? '[redacted]' : word));
+        if (field)
+          return value.match(WORD)?.some(holds) || without(value) !== value ? `${field}[redacted]` : line;
+        return without(line).replace(WORD, (word) => (holds(word) ? '[redacted]' : word));
       })
       .join('\n');
   }
@@ -470,7 +460,7 @@ export default class PlayBlocksReporter implements Reporter {
     }
     // An event may be written before what it holds is known to be a secret (a step's own sentence):
     // the test's output folder keeps none in clear text.
-    if (this.#secretHashes.size) writeFileSync(file, this.#maskRows(text));
+    if (this.#secrets.size) writeFileSync(file, this.#maskRows(text));
     return events;
   }
 
@@ -487,7 +477,7 @@ export default class PlayBlocksReporter implements Reporter {
 
     const events = this.#readEvents(test, result);
     // What was told of a secret only after a step that named it.
-    if (this.#secretHashes.size) {
+    if (this.#secrets.size) {
       const each = (steps: TestStep[]): void => {
         for (const s of steps) {
           this.#maskStep(s);
@@ -588,12 +578,14 @@ export default class PlayBlocksReporter implements Reporter {
         continue;
       }
       if (a.path && existsSync(a.path)) {
-        const name = `${attachments.length}-${basename(a.path)}`;
+        const name = `${attachments.length}-${this.#nameOf(basename(a.path))}`;
         mkdirSync(join(dir, 'attachments'), { recursive: true });
         const target = join(dir, 'attachments', name);
         if (/^text\/|json|markdown|xml/.test(a.contentType)) {
           const raw = readFileSync(a.path, 'utf8');
-          const text = /\.(ndjson|jsonl)$/.test(a.path) ? this.#maskRows(raw) : this.#maskFile(a.name, raw);
+          const text = /\.(ndjson|jsonl)$/.test(a.path)
+            ? this.#maskRows(raw)
+            : this.#maskFile(raw, { json: /json/.test(a.contentType), name: a.name });
           // Playwright's page of the failure shows what a password field holds; the record's copy does not.
           writeFileSync(target, a.name === 'error-context' ? this.#withoutHeld(text) : text);
           // The test's own output folder keeps no clear-text secrets either (error-context.md).
@@ -609,11 +601,11 @@ export default class PlayBlocksReporter implements Reporter {
             : /^text\//.test(a.contentType)
               ? 'txt'
               : 'bin';
-        const name = `${attachments.length}-${slug(a.name).slice(0, 40) || 'attachment'}.${ext}`;
+        const name = `${attachments.length}-${slug(this.#nameOf(a.name)).slice(0, 40) || 'attachment'}.${ext}`;
         mkdirSync(join(dir, 'attachments'), { recursive: true });
         const target = join(dir, 'attachments', name);
         if (/^text\/|json|markdown|xml/.test(a.contentType))
-          writeFileSync(target, this.#mask(a.body.toString('utf8')));
+          writeFileSync(target, this.#maskFile(a.body.toString('utf8'), { json: ext === 'json' }));
         else writeFileSync(target, a.body);
         attachments.push({ name: a.name, file: `attachments/${name}`, type: a.contentType });
       }
@@ -633,7 +625,7 @@ export default class PlayBlocksReporter implements Reporter {
         for (const f of readdirSync(to))
           if (/\.(ya?ml|json|md|txt)$/.test(f)) {
             const p = join(to, f);
-            writeFileSync(p, this.#mask(readFileSync(p, 'utf8')));
+            writeFileSync(p, this.#maskFile(readFileSync(p, 'utf8'), { json: f.endsWith('.json') }));
           }
       }
     }

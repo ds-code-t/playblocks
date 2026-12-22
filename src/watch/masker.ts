@@ -13,6 +13,8 @@ export interface Typing {
   /** So many letters of each secret are words of the page's own; and it repeats what is typed. */
   own(letters: number[]): void;
   repeats(): void;
+  /** What a field it was typed into holds now, however the page writes it; `all`: nothing else was typed there. */
+  holds(text: string, all: boolean): void;
 }
 
 interface Masker {

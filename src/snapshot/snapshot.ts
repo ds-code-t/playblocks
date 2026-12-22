@@ -471,6 +471,14 @@ export class Snapshot {
     return heldRead(this.file)?.values.get(n.ref) ?? n.value;
   }
 
+  /**
+   * What a secret field holds (a password, a card number, a one-time code), where the read this came
+   * from has it: its markup says `******`. Undefined for every other element.
+   */
+  heldSecret(n: SNode): string | undefined {
+    return n.value && /^\*+$/.test(n.value) ? heldRead(this.file)?.values.get(n.ref) : undefined;
+  }
+
   node(ref: string): SNode {
     const n = this.byRef.get(ref);
     if (!n)

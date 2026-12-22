@@ -17,6 +17,15 @@ test('a masked value shown in pieces loses each of them, and nothing else goes',
   assert.deepEqual(maskPieces([]), []);
   assert.deepEqual(cutWords(['for Sek', 'ret', '-W9x!', 'ret Sekret-W9x']), ['Sek', 'ret', '-W9x!']);
   assert.deepEqual(cutWords(['a ret', 'is Sekret-W9x']), [], 'a value that stands whole is masked as one');
+  // As they are drawn in capitals, each word is given as the page wrote it too.
+  assert.deepEqual(cutWords(['FOR SEK', 'RET', '-W9X!'], true), [
+    'SEK',
+    'Sek',
+    'RET',
+    'ret',
+    '-W9X!',
+    '-W9x!',
+  ]);
   // How a value begins, where a page repeats it, with what matched marked in it.
   addSecret('ZQ7x-Vault9');
   await typed('ZQ7x-Vault9', async (t) => t!.repeats());

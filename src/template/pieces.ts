@@ -10,8 +10,8 @@ import { maskedBeginnings, maskedValues } from './resolve.ts';
  */
 export const WORD = /[^\s"'`<>()[\]{},;=]{3,}/g;
 
-/** A stretch of a text: from, and up to. */
-type Stretch = [from: number, to: number];
+/** A stretch of a text: from, and up to, and the letters of the masked value it shows. */
+type Stretch = [from: number, to: number, value: string];
 
 const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&');
 /** Letters as a page shows them: white space is any white space. */
@@ -27,16 +27,16 @@ export function maskedStretches(text: string, drawn = false): Stretch[] {
   for (const { value, anyCase } of maskedValues().map(either))
     if (!anyCase && !/\s/.test(value))
       for (let at = text.indexOf(value); at >= 0; at = text.indexOf(value, at + value.length))
-        found.push([at, at + value.length]);
+        found.push([at, at + value.length, value]);
     else
       for (const m of text.matchAll(new RegExp(shownAs(value), anyCase ? 'gi' : 'g')))
-        found.push([m.index, m.index + m[0].length]);
+        found.push([m.index, m.index + m[0].length, value]);
   for (const { value, anyCase, least } of maskedBeginnings().map(either)) {
     const same = (a: string, b: string) => (anyCase ? a.toLowerCase() === b.toLowerCase() : a === b);
     for (const m of text.matchAll(new RegExp(shownAs(value.slice(0, least)), anyCase ? 'gi' : 'g'))) {
       let end = m.index + m[0].length;
       for (let i = least; i < value.length && end < text.length && same(text[end], value[i]); i++) end++;
-      found.push([m.index, end]);
+      found.push([m.index, end, value.slice(0, end - m.index)]);
     }
   }
   return found;
@@ -52,9 +52,12 @@ function cut(texts: string[], drawn: boolean): Stretch[][] {
   }
   const all = maskedStretches(whole, drawn);
   return texts.map((t, i) =>
-    all.flatMap(([from, to]): Stretch[] => {
-      const at: Stretch = [Math.max(0, from - starts[i]), Math.min(t.length, to - starts[i])];
-      return at[0] < at[1] ? [at] : [];
+    all.flatMap(([from, to, value]): Stretch[] => {
+      const at = Math.max(0, from - starts[i]);
+      const end = Math.min(t.length, to - starts[i]);
+      // White space in it may be longer or shorter there: then its letters are those the text shows.
+      const shown = value.length === to - from ? value : whole.slice(from, to);
+      return at < end ? [[at, end, shown.slice(at + starts[i] - from, end + starts[i] - from)]] : [];
     }),
   );
 }
@@ -77,13 +80,23 @@ export function maskPieces(texts: string[], drawn = false): string[] {
 /**
  * The words of texts in a row that are a part of a masked value cut between them, three letters or
  * more: what takes them out of a page someone else wrote, where they stand each on a line of its own.
+ * Of texts as they are `drawn` each word is given as the page wrote it too, which such a page may hold.
  */
 export function cutWords(texts: string[], drawn = false): string[] {
   const parts = cut(texts, drawn);
   const words = new Set<string>();
   texts.forEach((t, i) => {
-    for (const m of t.matchAll(WORD))
-      if (parts[i].some(([from, to]) => from < m.index + m[0].length && to > m.index)) words.add(m[0]);
+    for (const m of t.matchAll(WORD)) {
+      const end = m.index + m[0].length;
+      const mine = parts[i].filter(([from, to]) => from < end && to > m.index);
+      if (mine.length) words.add(m[0]);
+      for (const [from, to, value] of mine)
+        words.add(
+          m[0].slice(0, Math.max(0, from - m.index)) +
+            value.slice(Math.max(0, m.index - from), end - from) +
+            t.slice(Math.min(to, end), end),
+        );
+    }
   });
   return [...words].filter((w) => !maskedValues().some(({ value }) => w.includes(value)));
 }

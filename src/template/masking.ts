@@ -72,7 +72,7 @@ function pattern(source: string, flags: string): RegExp {
 }
 
 /** A masked value: whole, or how it begins. */
-interface Masked {
+export interface Masked {
   value: string;
   /** Masked whatever its case. */
   anyCase: boolean;
@@ -196,9 +196,12 @@ export function maskWhole(text: string, m: Masked, as = MASK, shown = bare(text)
   );
 }
 
-/** A text without a value nothing marked as a secret (what a password field holds): `[redacted]` in its place. */
-export const withoutValue = (text: string, value: string): string =>
-  maskWhole(text, { value: value.trim(), anyCase: false }, '[redacted]');
+/**
+ * A text without a value nothing marked as a secret (what a password field holds): `[redacted]` in its
+ * place, whatever its case where the text is as it is `drawn`.
+ */
+export const withoutValue = (text: string, value: string, drawn = false): string =>
+  maskWhole(text, { value: value.trim(), anyCase: drawn }, '[redacted]');
 
 /** How a secret begins, masked too: from `least` letters of it on. */
 interface Begun extends Masked {

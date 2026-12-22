@@ -9,9 +9,10 @@ import type { MousePath } from '../driver/index.ts';
 import { giveGesture, goInHistory } from '../driver-browser/index.ts';
 import { mayRun, PbError } from '../registry/index.ts';
 import { reachOf } from '../settings/index.ts';
-import { pageFrame } from './capture.ts';
+import { closedInside, pageFrame } from './capture.ts';
 import { isStandIn } from './canvasfind.ts';
 import { usesEnabled } from './finder.ts';
+import { maskedFile } from './frames.ts';
 import type { StepAction, Target } from './grammar.ts';
 import { foundNow, nodeNow, pressedAt, ready } from './pagefind.ts';
 import { lookOf, seenOf, takesTyping } from './seen.ts';
@@ -111,9 +112,14 @@ export function pageSurface(page: Page, side: PageSide): Surface<Locator> {
       const found = at && (await nodeNow(at));
       return found?.driver.outsideNode(found.node.ref);
     };
-    await ('text' in g
-      ? feedOf(page).whileTyping(g.text, (untold) => giveGesture(page, at, { ...g, untold }, timeout, node))
-      : giveGesture(page, at, g, timeout, node));
+    if ('text' in g) {
+      const secret = await feedOf(page).whileTyping(g.text, async (untold) => {
+        await giveGesture(page, at, { ...g, untold }, timeout, node);
+        return untold;
+      });
+      // Nothing else sees what a field in a closed shadow root makes of a secret.
+      if (secret && closedInside(page)) maskedFile((await pageFrame(page)).snap.file);
+    } else await giveGesture(page, at, g, timeout, node);
     // Where the mouse ends up, for a mouse path that starts here.
     if (at && 'pointer' in g) mouseAt.set(page, at);
   };
@@ -278,5 +284,5 @@ async function moveTurning(page: Page, l: Locator, path: MousePath, timeout?: nu
 /** An element's role, states and value, read from the frame. */
 async function lookAt(l: Locator): Promise<Look> {
   const at = await nodeNow(l);
-  return at ? lookOf(at.node, at.snap.heldValue(at.node)) : { role: '', states: [] };
+  return at ? lookOf(at.node, at.snap) : { role: '', states: [] };
 }

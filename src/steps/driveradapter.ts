@@ -122,7 +122,10 @@ export function driverSurface(h: DriverSide, finding: Finding, timeout: number):
       );
     },
     // As it is now: an element held says what it was when it was found.
-    look: async (n) => lookOf((await finding.again(n))?.node ?? n),
+    look: async (n) => {
+      const now = await finding.again(n);
+      return lookOf(now?.node ?? n, now?.snap);
+    },
     // Finding an element revealed it already: scrolled into view, what covered it put away.
     show: async () => {},
     async here() {

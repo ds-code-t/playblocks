@@ -1,7 +1,7 @@
 // What a person sees of an element, read from the frame: the one reader both adapters give a
 // check (`Seen`) and a doer that asks what an element is (`Look`). The page adapter and the driver
 // adapter differ only in how they find the element's node in the frame.
-import type { ElementSnapshot } from '../data/index.ts';
+import { type ElementSnapshot, getTestScope } from '../data/index.ts';
 import { getCategory, typesTelling } from '../element-types/index.ts';
 import { PbError } from '../registry/index.ts';
 import {
@@ -15,6 +15,7 @@ import {
 } from '../snapshot/index.ts';
 import { currentSettings } from '../settings/index.ts';
 import { inParts } from '../driver-browser/index.ts';
+import { addSecret } from '../template/index.ts';
 import { type Look, PARTLY, type Seen } from './surface.ts';
 
 /** The roles of an element a person types in. */
@@ -42,12 +43,21 @@ function cannotTell(word: string, n: SNode): PbError {
   });
 }
 
-/** What a person sees of an element, as the frame has it. */
+/**
+ * What an element holds, in full, as a step is given it. What stands in a password, card or one-time
+ * code field is a secret from the moment a step reads it, whoever wrote it there: the test uses it as it
+ * is, and no log, record or reply says it.
+ */
+function holdsNow(snap: Snapshot, n: SNode): string | undefined {
+  const secret = snap.heldSecret(n);
+  if (secret !== undefined) addSecret(secret, { owner: getTestScope() });
+  return snap.heldValue(n);
+}
+
+/** What a person sees of an element, as the frame has it; what it holds is read when it is asked for. */
 export function seenOf(snap: Snapshot, n: SNode): Seen {
   // A field holds a value of its own; editable text on a page holds only its text.
   const field = takesTyping(n) && n.el.getAttribute('contenteditable') === null;
-  // The step's read holds every value in full, a secret field's too; the kept frame masks and cuts.
-  const value = snap.heldValue(n);
   // A dropdown holds the options chosen, by their words.
   const chosen =
     n.tag === 'select'
@@ -65,9 +75,15 @@ export function seenOf(snap: Snapshot, n: SNode): Seen {
     tag: n.tag,
     // What has no words on it reads as what it holds: a text field what is typed in it, a bar (a
     // Progressbar, a Slider) its number.
-    text: (n.text || (field || BARS.has(n.role) ? (value ?? '') : '')).trim(),
-    ...(chosen !== undefined ? { held: chosen } : field ? { held: value ?? '' } : {}),
-    ...(value !== undefined ? { value } : {}),
+    get text() {
+      return (n.text || (field || BARS.has(n.role) ? (holdsNow(snap, n) ?? '') : '')).trim();
+    },
+    get held() {
+      return chosen ?? (field ? (holdsNow(snap, n) ?? '') : undefined);
+    },
+    get value() {
+      return holdsNow(snap, n);
+    },
     ...(n.states.includes('expanded')
       ? { expanded: true }
       : n.states.includes('collapsed')
@@ -113,8 +129,9 @@ export function takesTyping(n: SNode): boolean {
   return n.tag.startsWith('pb-') && TAKES_TEXT.has(n.role);
 }
 
-/** An element's role, states and value (the read's, in full), as the frame has them. */
-export function lookOf(n: SNode, value = n.value): Look {
+/** An element's role and states, as the frame has them, and what it holds: the read's, in full, where it is given. */
+export function lookOf(n: SNode, snap?: Snapshot): Look {
+  const value = () => (snap ? holdsNow(snap, n) : n.value);
   const field = takesTyping(n);
   const states = [...n.states];
   if (field && !states.includes('editable')) states.push('editable');
@@ -123,21 +140,26 @@ export function lookOf(n: SNode, value = n.value): Look {
   return {
     role: n.role,
     states,
-    ...(value !== undefined ? { value } : {}),
+    get value() {
+      return value();
+    },
     ...(inParts(type) ? { inParts: type } : {}),
     // What a person reads: a field's value, what is chosen in a list, a bar's words or its number, a
     // label's caption (a WinForms label named "Status" shows "Ready"), else the element's name, else
     // its text.
-    text: (field
-      ? (value ?? '')
-      : n.role === 'combobox' || n.tag === 'select'
-        ? (value ?? n.text)
-        : BARS.has(n.role)
-          ? n.text || (value ?? '')
-          : n.role === 'text'
-            ? n.text || n.name
-            : n.name || n.text
-    ).trim(),
+    get text() {
+      return (
+        field
+          ? (value() ?? '')
+          : n.role === 'combobox' || n.tag === 'select'
+            ? (value() ?? n.text)
+            : BARS.has(n.role)
+              ? n.text || (value() ?? '')
+              : n.role === 'text'
+                ? n.text || n.name
+                : n.name || n.text
+      ).trim();
+    },
   };
 }
 
@@ -150,7 +172,7 @@ export function copyOf(snap: Snapshot, n: SNode): Record<string, unknown> {
   return {
     tag: n.tag,
     text: seenOf(snap, n).text,
-    ...(holds ? { value: snap.heldValue(n) ?? n.el.getAttribute('value') ?? '' } : {}),
+    ...(holds ? { value: holdsNow(snap, n) ?? n.el.getAttribute('value') ?? '' } : {}),
     ...(ticks ? { checked: n.states.includes('checked') } : {}),
     attributes,
   };

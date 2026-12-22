@@ -25,7 +25,7 @@ import { drawn } from '../element-types/index.ts';
 import { own } from '../own/index.ts';
 import { currentSettings, timelineOf } from '../settings/index.ts';
 import type { SNode, Snapshot } from '../snapshot/index.ts';
-import { secretTyped } from '../template/index.ts';
+import { MASK, secretTyped } from '../template/index.ts';
 import { feedOf, type Watch } from '../watch/index.ts';
 import { frameForBell, lastFrame } from './capture.ts';
 
@@ -245,12 +245,13 @@ async function captureAppeared(
   // Read from outside, within the level in force for steps: never taken in the page quietly.
   const { snap, read } = await frameForBell(page);
   if (secretTyped()) return;
+  const { keepFrame, keptFrame, toldPage } = await import('./frames.ts');
   const file = read.file();
   b.seen = snap;
   // With no earlier read of the page to compare with, nothing can be told to be new.
   if (!before) return;
   const shown = boxes.flatMap((box) => {
-    const what = appearedIn(snap, box, before);
+    const what = appearedIn(snap, box, before, toldPage(snap));
     return what ? [{ box, ...what }] : [];
   });
   if (!shown.length) return;
@@ -266,7 +267,6 @@ async function captureAppeared(
   if (last && t - last.t < 2000 && (plain || !last.plain)) return;
   lastFrameKept.set(page, { t, plain });
   const { recordEvent } = await import('../records/index.ts');
-  const { keepFrame, keptFrame } = await import('./frames.ts');
   recordEvent({ type: 'style', ...styleFingerprint(snap.nodes) });
   // The page while it shows, kept as a frame of the run record like every kept page.
   const { drawing, assets } = await frameDrawing(page, read.drawn, read.sheets);
@@ -304,12 +304,14 @@ function saying(n: SNode): string {
  * most of it is what appeared. Where nothing in it is new and what stands there stood elsewhere before,
  * a text too small for the picture pushed it: the new element nearest to it, with the box it is in.
  * Nothing when every one was there before (a toast going away, a spinner turning) or where the
- * keyboard's focus is (the step typing or pressing).
+ * keyboard's focus is (the step typing or pressing). Its name is told from the page as it may be kept
+ * (`told`), where a masked value is masked over the elements that show it together.
  */
 export function appearedIn(
   snap: Snapshot,
   box: PictureBox,
   before: Snapshot,
+  told = snap,
 ): { role: string; name: string; box?: PictureBox } | undefined {
   const inFocus = (n: SNode) => !!n.el.closest?.('[data-pb-focused="1"]');
   const known = new Map<SNode, boolean>();
@@ -360,7 +362,10 @@ export function appearedIn(
   }
   const named = fresh.find((n) => !PLAIN_ROLES.has(n.role)) ?? fresh[0];
   if (!named) return undefined;
-  const words = (named.name || named.text || '').replace(/\s+/g, ' ').trim().slice(0, 60);
+  const says = told.byRef.get(named.ref) ?? named;
+  // A part of a masked value, whose mask stands in the element it begins in.
+  const gone = named.name || named.text ? MASK : '';
+  const words = (says.name || says.text || gone).replace(/\s+/g, ' ').trim().slice(0, 60);
   return {
     role: named.role || named.tag,
     name: words ? JSON.stringify(words) : '',

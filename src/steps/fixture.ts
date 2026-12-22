@@ -44,6 +44,7 @@ import { runMasterBody, startSettings } from '../settings/index.ts';
 import { releaseTestLocks } from './lock.ts';
 import { dropNewFiles } from './newfile.ts';
 import { currentSettings, timelineOf, triggersInForce } from '../settings/index.ts';
+import { feedOf } from '../watch/index.ts';
 import { closeMachineClients, remoteConnectOptions, remoteTestEnd, remoteTestStart } from './remote.ts';
 import {
   triggerTestEnd,
@@ -297,6 +298,9 @@ export const test: TestType<
     if (info.status !== info.expectedStatus) await maskFieldSecrets(page, info).catch(() => 0);
     await keepFailureCopy(info, page).catch(() => undefined);
     await finishRecording(info).catch(() => undefined);
+    // Asked once more, so that what the page's script made of a typed secret at the very end is known
+    // to be one before the test's rows are written and the runner's own files are masked.
+    if (!page.isClosed()) await feedOf(page).stamp();
   },
 });
 

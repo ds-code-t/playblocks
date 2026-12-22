@@ -3,7 +3,7 @@
 // shows it in no reply of any operation and in no file the session leaves, whichever way the line says
 // that it is one, and also where the page showed it before anything did.
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
@@ -248,6 +248,87 @@ ${Array.from({ length: 60 }, (_, i) => `<button>Card ${i}</button>`).join('')}
   const pages = filesLeft(cwd).filter(([f]) => f.includes('/frames/'));
   assert.ok(pages.some(([, text]) => text.includes('w w ******')));
   for (const [file, text] of pages) assert.ok(!text.includes('w 4111'), file);
+});
+
+const FIELDS = `<!doctype html><title>Fields</title>
+<label>Pass <input type="password" value="osprey-lane-77"></label>
+<label>Card number <input autocomplete="cc-number" value="4929 1111 1111 1238"></label>
+<label>Key <input oninput="this.value = this.value.toUpperCase(); echo.textContent = 'for ' + this.value"></label>
+<div id="host"></div><p id="echo">nothing</p><label>Note <input></label>
+<script>
+const root = host.attachShadow({ mode: 'closed' });
+root.innerHTML = '<label>Voucher <input></label>';
+root.querySelector('input').oninput = (e) => { e.target.value = e.target.value.toUpperCase(); };
+</script>`;
+
+test('what a field holds, what a page makes of a secret there, and what a step saves to the run, on a live session', async (t) => {
+  const server = createServer((_req, res) => res.writeHead(200, { 'content-type': 'text/html' }).end(FIELDS));
+  await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
+  t.after(() => server.close());
+  const cwd = tempDir(t, 'pb-livefields-');
+  // Another session's store, left by a process that was ended.
+  const ended = join(cwd, '.playblocks', 'sessions-run', '4194305');
+  mkdirSync(ended, { recursive: true });
+  writeFileSync(join(ended, 'store.json'), '{"values":{"old":"plover-reed-31"}}');
+  const sessions = new SessionManager(cwd);
+  t.after(() => sessions.stopAll());
+  const registry = new Registry().add(...ops);
+  const replies: Envelope[] = [];
+  const step = async (sentence: string, more: Record<string, unknown> = {}) => {
+    const env = await invoke(
+      registry,
+      'step',
+      { sentence, ...more },
+      { cwd, services: { sessions, registry } },
+    );
+    replies.push(env);
+    return env;
+  };
+  const passes = async (...lines: string[]) => {
+    for (const line of lines) {
+      const env = await step(line);
+      assert.ok(env.ok, `${line}: ${JSON.stringify(env.err)}`);
+    }
+  };
+  const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}/`;
+  const start = () => invoke(registry, 'session.start', { url }, { cwd, services: { sessions, registry } });
+  await start();
+  await passes(
+    'save the "Pass" Textbox value as "pass"',
+    'log "{{pass}}"',
+    'enter "{{pass}}" into the "Note" Textbox',
+    'ensure the "Note" Textbox is "{{pass}}"',
+    'save every Textbox value as "all"',
+    'save the "Pass" Textbox text as "text"',
+    'ensure "{{text}}" is "{{pass}}"',
+    'save "curlew-tarn-29" kept secret to the run as "key"',
+    'enter "{{key}}" into the "Key" Textbox',
+    'enter "{{key}}" into the "Voucher" Textbox',
+  );
+  assert.equal(await sessions.get().page!.locator('input').nth(3).inputValue(), 'osprey-lane-77');
+  assert.equal((await step('ensure the "Card number" Textbox is "wrong"', { timeout: 200 })).ok, false);
+  assert.equal((await step('ensure the "Voucher" Textbox is "wrong"', { timeout: 200 })).ok, false);
+  replies.push(await invoke(registry, 'snap', {}, { cwd, services: { sessions, registry } }));
+  const secret = /osprey|4929 1111|curlew|tarn-29|plover/i;
+  for (const env of replies) assert.doesNotMatch(JSON.stringify(env), secret);
+  assert.match(JSON.stringify(replies.at(-1)), /for \*{6}/);
+  // The store of the run holds a value as it is, as long as a session may read it, and in no run's folder.
+  const left = () => filesLeft(cwd).filter(([, text]) => secret.test(text));
+  assert.deepEqual(
+    left().filter(([f]) => !f.startsWith(`.playblocks/sessions-run/${process.pid}/`)),
+    [],
+  );
+  await start();
+  await sessions.stop();
+  await passes('ensure "{{key}}" has a value');
+  await sessions.stopAll();
+  assert.deepEqual(left(), []);
+  await start();
+  assert.equal(
+    (await step('ensure "{{key}}" has a value', { timeout: 200 })).ok,
+    false,
+    'it ended with them',
+  );
 });
 
 const around = (text: string, what: string): string => {

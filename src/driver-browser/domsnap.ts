@@ -165,8 +165,11 @@ interface DomSnapOptions {
  * text is written as the page wrote it, not in the letters a style draws, which no mask looks for.
  */
 let holdsMasked: (text: string) => boolean = () => false;
-export function useMaskedWords(holds: (text: string) => boolean): void {
+/** Where such a value stands in a text: from, and up to. */
+let maskedParts: (text: string) => [from: number, to: number][] = () => [];
+export function useMaskedWords(holds: typeof holdsMasked, parts: typeof maskedParts): void {
   holdsMasked = holds;
+  maskedParts = parts;
 }
 
 /** A long text as it is written, cut; whole where it holds a masked value, which a cut would leave half of, in clear. */
@@ -917,23 +920,26 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
     }
     return '';
   };
-  /** The whole line of text a node is in: that of the nearest box round it that is no part of a line. */
-  const lineOf = (n: Nd): Nd => {
-    let e = ofEl(n) ?? n;
-    while (e.parent && (!e.style || /^(inline|contents)$/.test(e.style.display))) {
-      const up = ofEl(e.parent);
-      if (!up) break;
-      e = up;
-    }
-    return e;
-  };
-  const masked = new Map<Nd, boolean>();
-  /** Whether a text holds a masked value, or a part of one that tags cut in two (`Sek<b>ret</b>`). */
+  let masked: Set<Nd> | undefined;
+  /**
+   * Whether a text holds a masked value, or a part of one that tags cut in two (`Sek<b>ret</b>`), each
+   * in a box of its own or not: the page's texts are looked through in a row, once.
+   */
   const inMasked = (n: Nd): boolean => {
-    const line = lineOf(n);
-    let is = masked.get(line);
-    if (is === undefined) masked.set(line, (is = holdsMasked(writtenText(line))));
-    return is;
+    if (!masked) {
+      masked = new Set();
+      for (const list of docs) {
+        const texts = list.filter((x) => x.type === 3);
+        const parts = maskedParts(texts.map((x) => x.value).join('')).sort((a, b) => a[0] - b[0]);
+        let at = 0;
+        for (const t of parts.length ? texts : []) {
+          const end = at + t.value.length;
+          if (parts.some(([from, to]) => from < end && to > at)) masked.add(t);
+          at = end;
+        }
+      }
+    }
+    return masked.has(n);
   };
   /**
    * A text node's words in the letters a person reads: what the browser drew of it (a style's

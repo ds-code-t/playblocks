@@ -35,6 +35,8 @@ export interface StepRead {
 }
 
 interface Kept {
+  /** It found a closed shadow root. */
+  closed: boolean;
   /** The page's stamp after it was read (`FeedStamp.any`). */
   stamp: string;
   /** The phrase it was read in. */
@@ -225,6 +227,7 @@ async function readOnce(page: Page, asked?: FeedStamp): Promise<PageReadNow> {
   const exact = still && !!after?.exact && raw.shadow?.closed === false;
   if (after && stands)
     kept.set(page, {
+      closed: !!raw.shadow?.closed,
       stamp: stands.any,
       exact,
       ...(exact ? { tree: stands.tree } : {}),
@@ -274,6 +277,9 @@ export function lastFrame(page: Page): Snapshot | undefined {
   const k = kept.get(page);
   return k && snapshots.get(k.read);
 }
+
+/** Whether the page's last read found a closed shadow root, whose insides no observer sees. */
+export const closedInside = (page: Page): boolean => !!kept.get(page)?.closed;
 
 /** The visibility cut-offs in force (setting "visibility"), written into the file when not the defaults. */
 export function withThresholds(file: SnapshotFile, v = currentSettings().visibility): SnapshotFile {

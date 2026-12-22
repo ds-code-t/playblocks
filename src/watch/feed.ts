@@ -355,13 +355,17 @@ class PageFeed implements ChangeFeed {
   }
 
   #row(payload: string): void {
-    let row: FeedRow | { kind: 'repeats'; typing: number };
+    let row:
+      | FeedRow
+      | { kind: 'repeats'; typing: number }
+      | { kind: 'holds'; typing: number; text: string; all: boolean };
     try {
       row = JSON.parse(payload) as typeof row;
     } catch {
       return;
     }
     if (row.kind === 'repeats') this.#typings[row.typing]?.repeats();
+    if (row.kind === 'holds') this.#typings[row.typing]?.holds(row.text, row.all);
     if (row.kind !== 'input' && row.kind !== 'dom') return;
     for (const fn of this.#rows) fn(row);
   }

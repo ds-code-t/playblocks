@@ -4,6 +4,7 @@ import {
   addSecret,
   begins,
   dropMasks,
+  fieldsHold,
   halfTyped,
   maskText,
   onBeginnings,
@@ -142,4 +143,51 @@ test('what a page says long after a secret was typed is followed while the test 
   await new Promise((r) => setTimeout(r, 350));
   for (const said of ['Welcome back', 'Welcome Ada', 'Welc'])
     assert.equal(maskText(withoutTyped(said)), said);
+});
+
+test('what a field makes of a typed secret is that secret, how it begins too', async () => {
+  addSecret('gb82wren1234');
+  const typing = await typed('gb82wren1234', async (t) => t!);
+  typing.repeats();
+  typing.holds('GB82 WREN 1234', true);
+  assert.equal(maskText('for GB82 WREN 1234, gb82wren1234.'), 'for ******, ******.');
+  assert.equal(maskText('for GB82 WR'), 'for ******', 'its beginning, as the page writes it');
+  // Among other words of its own field, the part that says it; where none does, all of it.
+  addSecret('Kestrel-moon');
+  const among = await typed('Bearer Kestrel-moon', async (t) => t!);
+  among.holds('BEARER KESTREL.MOON!', true);
+  assert.equal(maskText('BEARER KESTREL.MOON!'), 'BEARER ******!');
+  among.holds('\u2022\u2022\u2022\u2022 9-moon', true);
+  assert.equal(maskText('ends in \u2022\u2022\u2022\u2022 9-moon'), 'ends in ******');
+  // Cut short, after three letters at least; with another text typed beside it only the whole of it counts.
+  addSecret('avocet77');
+  const cut = await typed('avocet77', async (t) => t!);
+  cut.holds('AVOC', false);
+  assert.equal(maskText('AVOC'), 'AVOC');
+  cut.holds('AV', true);
+  assert.equal(maskText('AV and AVOC'), 'AV and AVOC');
+  cut.holds('AVOC', true);
+  assert.equal(maskText('AV and AVOC'), 'AV and ******');
+  cut.holds('shoes', false);
+  assert.equal(maskText('shoes'), 'shoes');
+});
+
+test('a field of the page that says the letters of a typed secret holds it', async () => {
+  addSecret('linnet-83');
+  fieldsHold(() => ['LINNET 83']);
+  assert.equal(maskText('LINNET 83'), 'LINNET 83', 'nothing of it was typed');
+  await typed('linnet-83', async () => undefined);
+  fieldsHold(() => ['', 'Linnets', 'size 83', 'LINNET 83 (new)']);
+  assert.equal(maskText('Linnets, size 83, LINNET 83 (new)'), 'Linnets, size 83, ****** (new)');
+});
+
+test('a page may write how a secret begins in another case', () => {
+  assert.ok(begins('for ZQ7', 'zq7x-vault', 0) && begins('typed zq', 'ZQ7x-Vault', 0));
+  assert.ok(begins('KEY KESTREL-MOON', 'kestrel-moon', 0), 'the whole of it in capitals no mask knows yet');
+  assert.ok(!begins('for kestrel-moon', 'kestrel-moon', 0), 'the whole of it as it is, which the mask finds');
+  const seen = new Map<string, number>();
+  assert.deepEqual(
+    ['for K', 'for KE', 'for KES'].map((t) => repeated(t, 'kestrel', seen)),
+    [false, false, true],
+  );
 });

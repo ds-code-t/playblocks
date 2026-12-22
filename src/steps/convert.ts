@@ -139,6 +139,7 @@ useHandingOn({
   },
   off: forUse,
   through: readThrough,
+  masked: (v) => (typeof v === 'string' || typeof v === 'number') && holdsSecret(String(forUse(v))),
 });
 
 for (const [name, [fn, help]] of Object.entries(FNS)) {

@@ -28,10 +28,13 @@ import { halfTyped, holdsValue, MASK, maskedStretches, maskText, screenMasks } f
 import { feedOf } from '../watch/index.ts';
 import { pageStamp } from './capture.ts';
 
+/** Where a text shows a masked value: from, and up to. */
+const maskedParts = (text: string) => maskedStretches(text).map(([from, to]): [number, number] => [from, to]);
+
 /** What a page's texts are looked through for: a masked value, or the letters of one typed at this moment. */
 function hiding(): Sought | undefined {
   const holds = holdsMasked();
-  return holds && { holds, across: (row) => maskedStretches(row) };
+  return holds && { holds, across: maskedParts };
 }
 
 /** Whether a text shows a masked value; nothing to ask when no value is masked. */
@@ -87,11 +90,13 @@ export function maskCover(page: Page, on: boolean): { cover: () => Promise<Unsho
   return {
     shown: () => last?.boxes.length ?? 0,
     cover: async () => {
-      const sought = on ? hiding() : undefined;
-      if (!sought) return { boxes: [], passed: false };
+      if (!on || !hiding()) return { boxes: [], passed: false };
       const at = Date.now();
-      // The stamp is taken before the read: a change in between only makes the next ask read again.
+      // The stamp is taken before the read: a change in between only makes the next ask read again. With
+      // it comes what a page's own script made of a secret, so what is looked for is asked after it.
       const stamp = (await pageStamp(page).catch(() => undefined))?.any;
+      const sought = hiding();
+      if (!sought) return { boxes: [], passed: false };
       const changed = !!last && (stamp === undefined || stamp !== last.stamp);
       const passed = changed && (await cameOrWent(page, last!.at).catch(() => false));
       const boxes = !last || changed || last.boxes.length ? await boxesShowing(page, sought) : last.boxes;
@@ -118,7 +123,7 @@ setPictureCover((page) => (masking() ? maskCover(page, true).cover : undefined))
 
 // A kept page is masked by value: a masked text is written in it as the page holds it, not in the
 // letters a style draws.
-useMaskedWords((text) => maskText(text) !== text);
+useMaskedWords((text) => maskText(text) !== text, maskedParts);
 useKeptWords(maskText);
 
 /** A picture of one grey dot, in the place of one that may show a masked value and was not taken here. */

@@ -3,15 +3,7 @@
 // PLAYBLOCKS_WATCH=0 turns it off.
 import { writeFileSync } from 'node:fs';
 import { type Page, type TestInfo, test } from '@playwright/test';
-import {
-  begins,
-  maskPieces,
-  maskText,
-  onBeginnings,
-  repeated,
-  typed,
-  withoutTyped,
-} from '../template/index.ts';
+import { begins, maskPieces, maskStamp, maskText, repeated, typed, withoutTyped } from '../template/index.ts';
 import { currentSettings, onBlockProfile, timelineOf } from '../settings/index.ts';
 import { diagnose, setWatchMasker, Watch, type WatchRow } from '../watch/index.ts';
 import { bellListens, startBell } from './bell.ts';
@@ -29,11 +21,8 @@ setWatchMasker({
 });
 
 const watches = new WeakMap<TestInfo, Watch>();
-/** A page was seen to repeat a secret after a row of the running test may have said how it begins. */
-let begun = false;
-onBeginnings(() => {
-  begun = true;
-});
+/** What was masked as each test's watch began: a row may say what is known to be a secret only later. */
+const maskedThen = new WeakMap<TestInfo, number>();
 const off = () => process.env.PLAYBLOCKS_WATCH === '0';
 
 /** The test's watch (made on first use). */
@@ -43,6 +32,7 @@ function testWatch(ti: TestInfo | undefined): Watch | undefined {
   if (!w) {
     w = new Watch({ file: ti.outputPath('watch.ndjson'), own: 'step' });
     watches.set(ti, w);
+    maskedThen.set(ti, maskStamp());
   }
   return w;
 }
@@ -160,8 +150,7 @@ export async function finishWatch(ti: TestInfo): Promise<void> {
     return;
   }
   watches.delete(ti);
-  if (begun) w.maskAgain();
-  begun = false;
+  if (maskStamp() !== maskedThen.get(ti)) w.maskAgain();
   await ti.attach('watch.ndjson', {
     path: ti.outputPath('watch.ndjson'),
     contentType: 'application/x-ndjson',

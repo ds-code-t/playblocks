@@ -204,6 +204,12 @@ function readsWithALocale(v: unknown, name: string): boolean {
   }
 }
 
+/** Why a masked value is not read: what it could be, or what of it is wrong, says the value. */
+const unsaid = (r: NotRead): string =>
+  r.unsettled
+    ? ': it could be more than one, and is masked'
+    : ': it is masked, so what is wrong with it is not said';
+
 /** A value shown in a failure: text in quotes, anything else as it is written. */
 const shown = (v: unknown) => JSON.stringify(typeof v === 'object' ? textOf(v) : (v ?? ''));
 
@@ -220,8 +226,11 @@ function unreadable(v: unknown, name: string, r: NotRead): PbError {
   const other =
     typeof v === 'string' ? writtenAs(v).filter((t) => !lineOf(name).some((d) => d.name === t)) : [];
   const at = r.level === name ? '' : `${r.level}: `;
+  const masked = handing.masked(v);
   const why = r.why
-    ? `: ${at}${r.why}`
+    ? masked
+      ? unsaid(r)
+      : `: ${at}${r.why}`
     : other.length
       ? `: it is written as ${other.join(' or ')}`
       : at
@@ -229,7 +238,7 @@ function unreadable(v: unknown, name: string, r: NotRead): PbError {
         : '';
   const e = notComparable(
     `${shown(v)} cannot be read as ${name}${why}`,
-    r.cause ??
+    (masked ? undefined : r.cause) ??
       (readsWithALocale(v, name)
         ? NO_LOCALE
         : `this may be because the value is not written as ${name}; a value that is not one is never read as 0 or guessed`),
@@ -260,8 +269,15 @@ interface HandingOn {
   off(v: unknown): unknown;
   /** A value read as another type: what a secret reads as is a secret too. */
   through(v: unknown, read: (v: unknown) => unknown): unknown;
+  /** Whether a value holds a secret, so that a failure may not say what it could be. */
+  masked(v: unknown): boolean;
 }
-let handing: HandingOn = { on: (v) => v, off: (v) => v, through: (v, read) => read(v) };
+let handing: HandingOn = {
+  on: (v) => v,
+  off: (v) => v,
+  through: (v, read) => read(v),
+  masked: () => false,
+};
 /** Who hands values on: the steps module, with the template's tagged values. */
 export function useHandingOn(h: HandingOn): void {
   handing = h;

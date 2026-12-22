@@ -103,6 +103,51 @@ test('a call', async () => {
 });
 `;
 
+/** Masked values that are none of a type, or could be two of it: what the failure may not say, by the line. */
+const REFUSED: [secret: string, line: string, told: RegExp][] = [
+  ['6,841', 'save "{{pin}}" number as "n"', /6\.841|6841/],
+  ['6,841', 'ensure "{{pin}}" number is 5', /6\.841|6841/],
+  ['7,352', 'log "{{pin}}" number', /7\.352|7352/],
+  ['09/11/2047', 'save "{{pin}}" date as "n"', /2047-(?:09-11|11-09)/],
+  ['2041-02-30', 'save "{{pin}}" date as "n"', /2041|month 2|day 30/],
+  ['$8,463', 'save "{{pin}}" money as "n"', /8\.463|8463/],
+];
+
+test('why a masked value is not read says nothing of what it is', async (t) => {
+  const dir = freshProject(t, {
+    'playwright.config.ts':
+      "import { defineConfig } from 'playblocks';\nexport default defineConfig({ workers: 1 });\n",
+    't.spec.ts': `import { data, pb, test } from 'playblocks';
+const refused = ${JSON.stringify(REFUSED.map(([secret, line]) => [[...secret], line]))};
+for (const way of ['mask', 'kept secret'])
+  for (const [i, [letters, line]] of refused.entries())
+    test([way, i, line].join(' '), async () => {
+      data.set('raw', letters.join(''));
+      await pb('save "{{raw}}" ' + way + ' as "pin"');
+      await pb(line, { timeout: 200 });
+    });
+`,
+  });
+  let said = '';
+  await assert.rejects(runTests(dir, {}), (e) => {
+    said = String((e as Error).message);
+    return /12 failed, 0 passed/.test(said);
+  });
+  const files = filesOf(dir);
+  for (const [secret, line, told] of REFUSED)
+    for (const re of [told, new RegExp(secret.replace(/[$/]/g, '\\$&'))])
+      assert.deepEqual(
+        [...files, ['the terminal', said]].flatMap(([p, text]) => {
+          const m = re.exec(p.endsWith('.db') ? '' : text);
+          return m ? [`${p}: ${text.slice(Math.max(0, m.index - 60), m.index + 30)}`] : [];
+        }),
+        [],
+        line,
+      );
+  assert.match(said, /cannot be read as number: it could be more than one, and is masked/);
+  assert.match(said, /cannot be read as date: it is masked, so what is wrong with it is not said/);
+});
+
 /** Every file a run left, its text (a zipped page's too). */
 function filesOf(dir: string): [string, string][] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((e): [string, string][] => {

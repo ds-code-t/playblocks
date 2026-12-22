@@ -1,7 +1,7 @@
 // Worker side: append events for the current test attempt. The reporter (main
 // process) reads them at the end of the attempt. No IPC is needed: both sides compute the same file
 // from the project output folder, test id, and retry.
-import { createHash, createHmac } from 'node:crypto';
+import { createHash } from 'node:crypto';
 import { appendFileSync, closeSync, existsSync, mkdirSync, openSync, readSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { test as base, type TestInfo } from '@playwright/test';
@@ -11,6 +11,7 @@ import { PbError } from '../registry/index.ts';
 import {
   MASK,
   maskDeep,
+  maskText,
   maskValue,
   onBeginnings,
   onFill,
@@ -21,8 +22,16 @@ import {
   WORD,
 } from '../template/index.ts';
 import { liveTargetNow, sendLive } from './live.ts';
+import { maskedRecord } from './masked.ts';
+import { hashSecret, RUN_KEY, sumOf } from './told.ts';
 
 export type ErrorScope = 'universal' | 'environmental' | 'entity';
+
+/** Values told to the reporter: the hashes of their words, and of each value as a whole its length and sum. */
+interface ToldValues {
+  hashes: string[];
+  sums: [length: number, sum: number][];
+}
 
 type PbEvent =
   | { type: 'entity'; kind: string; id: string; attrs?: Record<string, unknown> }
@@ -30,7 +39,7 @@ type PbEvent =
   | { type: 'error'; msg: string; scope: ErrorScope }
   | { type: 'plan'; sentence: string; plan: unknown }
   | { type: 'call'; name: string; request: unknown; response: unknown; ms: number }
-  | { type: 'secrets'; hashes: string[]; begun?: { of: string; least: number }; held?: string[] }
+  | ({ type: 'secrets'; begun?: { of: string; least: number }; held?: ToldValues } & Partial<ToldValues>)
   | { type: string; [k: string]: unknown };
 
 /** An event as stored: any fields, plus time and step path. */
@@ -40,19 +49,6 @@ const EVENTS_DIR = '.playblocks-events';
 
 export function eventsFile(outputDir: string, testId: string, retry: number): string {
   return join(outputDir, EVENTS_DIR, `${testId}-${retry}.jsonl`);
-}
-
-/**
- * The run's own key for the hashes of secrets, made by the reporter and handed to its workers. It is
- * written nowhere, so a hash left in an events file tells nobody the value, however short.
- */
-export const RUN_KEY = 'PLAYBLOCKS_RUN_KEY';
-
-export function hashSecret(value: string): string {
-  return createHmac('sha256', process.env[RUN_KEY] ?? '')
-    .update(value)
-    .digest('hex')
-    .slice(0, 24);
 }
 
 function info(): TestInfo | undefined {
@@ -93,7 +89,8 @@ function append(ti: TestInfo, event: PbEvent, when?: { at: number; step: string 
   const e = event as Record<string, unknown>;
   const told = e.kind === 'noticed' ? { ...e, msg: withoutTyped(e.msg) } : e;
   const stamped = {
-    ...maskDeep(told),
+    // A hash that happens to hold a secret of a few digits is a hash all the same.
+    ...(event.type === 'secrets' ? told : maskedRecord(told, maskText)),
     type: event.type,
     at: when?.at ?? Date.now(),
     step: when?.step ?? currentStepPath(),
@@ -202,45 +199,39 @@ const wordsOf = (value: string): string[] => [
   ...[value, JSON.stringify(value).slice(1, -1)].flatMap((v) => v.match(WORD) ?? []),
 ];
 
-/**
- * Report a value as a secret (by hash): the whole value and each of its words. One that is more than
- * its words (`xK(9q;Z=2`) is found by no word of a text, so its length is told too (`#maskParts`).
- */
+/** Values as the reporter is told of them: it finds each word by itself, and each value wherever it stands. */
+const toldOf = (values: string[], words = values): ToldValues => ({
+  hashes: [...new Set([...values, ...words])].map(hashSecret),
+  sums: values.map(sumOf),
+});
+
+/** Report a value as a secret: the whole value and each of its words. */
 export function onSecretValue(value: string): void {
-  const parts = value.length <= 100 && /\S/.test(value.replace(WORD, '')) ? value.length : undefined;
-  reportSecrets(wordsOf(value), parts ? { parts } : {});
+  reportSecrets(toldOf([value], wordsOf(value)));
 }
 
 /**
- * Report what a page's secret fields hold (by hash), which nothing marked as a secret: the record's
- * copy of the runner's page of the failure leaves it out, the runner's own file is as it was.
+ * Report what a page's secret fields hold, which nothing marked as a secret: the record's copy of the
+ * runner's page of the failure leaves it out, the runner's own file is as it was.
  */
 export function onHeldSecrets(values: string[]): void {
   if (values.length && process.env[RUN_KEY])
-    recordEvent({ type: 'secrets', hashes: [], held: [...new Set(values.flatMap(wordsOf))].map(hashSecret) });
+    recordEvent({ type: 'secrets', held: toldOf(values, values.flatMap(wordsOf)) });
 }
 
-/** Report the words a page cuts a masked value into (by hash): the runner's page of the failure lists each. */
+/** Report the words a page cuts a masked value into: the runner's page of the failure lists each. */
 export function onCutSecrets(words: string[]): void {
-  if (words.length) reportSecrets(words);
+  if (words.length) reportSecrets({ hashes: words.map(hashSecret), sums: [] });
 }
 
-/** Tell the reporter of values by their hashes; with no reporter of ours in the run, nobody asks. */
-function reportSecrets(
-  values: string[],
-  more: { begun?: { of: string; least: number }; parts?: number } = {},
-): void {
-  if (process.env[RUN_KEY])
-    recordEvent({
-      type: 'secrets',
-      hashes: [...new Set(values)].map(hashSecret),
-      ...more,
-    });
+/** Tell the reporter of values; with no reporter of ours in the run, nobody asks. */
+function reportSecrets(told: ToldValues, more: { begun?: { of: string; least: number } } = {}): void {
+  if (process.env[RUN_KEY]) recordEvent({ type: 'secrets', ...told, ...more });
 }
 
 // A page repeats a secret: how it begins may stand in the runner's own files (its error page) too.
 onBeginnings((value, least, beginnings) =>
-  reportSecrets(beginnings, { begun: { of: hashSecret(value), least } }),
+  reportSecrets(toldOf(beginnings), { begun: { of: hashSecret(value), least } }),
 );
 
 /** Record a business entity (account number, case id, test user) used by this test. */

@@ -68,6 +68,7 @@ export { holdsValue, MASK, withoutValue } from './masking.ts';
 export { cutWords, maskedStretches, maskPieces, withoutWords, WORD } from './pieces.ts';
 export {
   begins,
+  fieldsHold,
   halfTyped,
   maskTyping,
   repeated,

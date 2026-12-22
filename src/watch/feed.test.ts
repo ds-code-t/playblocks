@@ -192,6 +192,7 @@ test('the observer is told when a secret is typed, when it is whole and when the
               answered: () => told.push('answered'),
               own: (letters) => told.push(letters),
               repeats: () => told.push('repeats'),
+              holds: (text, all) => told.push(['holds', text, all]),
             }
           : undefined,
       ),

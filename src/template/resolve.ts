@@ -140,6 +140,8 @@ interface MaskEntry {
   owner?: object;
   /** How it begins is masked too, from so many letters on, while this test runs (`maskBeginnings`). */
   begun?: { least: number; owner?: object };
+  /** The same value as a page writes it (`maskAs`), each masked by itself. */
+  written?: Set<string>;
 }
 
 const masks = new Map<string, MaskEntry>();
@@ -286,10 +288,24 @@ export function maskBeginnings(value: string, least: number, owner?: object): vo
   if (least >= had || least >= value.length) return;
   m.begun = { least, ...(owner ? { owner } : {}) };
   maskTimes++;
+  for (const w of m.written ?? []) maskBeginnings(w, least, owner);
   const told = Array.from({ length: Math.min(value.length, TOLD_LETTERS) - least }, (_, i) =>
     value.slice(0, least + i),
   );
   for (const fn of beginListeners) fn(value, least, told);
+}
+
+/**
+ * A page writes a masked value its own way (in capitals, in groups of four): that text is the same
+ * secret, masked where it stands for as long as the test runs, and how it begins as the value's does.
+ */
+export function maskAs(value: string, written: string, owner?: object): void {
+  const as = written.trim();
+  addSecret(as, owner ? { owner } : {});
+  const m = masks.get(value);
+  if (!m || as === value) return;
+  (m.written ??= new Set()).add(as);
+  if (m.begun) maskBeginnings(as, m.begun.least, m.begun.owner);
 }
 
 /** The mask map without its values: id, length, and the two attributes. */

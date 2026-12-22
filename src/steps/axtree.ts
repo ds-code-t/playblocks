@@ -1,8 +1,9 @@
 // The full accessibility tree for a failure record: read by DevTools from outside the page,
 // roles and names only, capped, a text once and not line by line. Chromium only; another browser writes none.
 import type { Page } from '@playwright/test';
-import { outside } from '../driver-browser/index.ts';
-import { cutWords, maskDrawn, maskPieces } from '../template/index.ts';
+import { backendOf, outside } from '../driver-browser/index.ts';
+import { cutWords, maskDrawn, maskPieces, withoutValue } from '../template/index.ts';
+import { type HeldSecret, heldSecrets, told } from './heldsecrets.ts';
 
 const CAP = 20_000;
 
@@ -39,7 +40,13 @@ function inOrder(nodes: AxNode[]): AxNode[] {
   return [...out, ...nodes.filter((n) => !out.has(n))];
 }
 
-async function fullAxTree(page: Page): Promise<AxTreeFile | undefined> {
+/** The tree as a file holds it, and what each node is in, those the file leaves out too. */
+interface AxTree {
+  ax: AxTreeFile;
+  parents: Map<string, string | undefined>;
+}
+
+async function fullAxTree(page: Page): Promise<AxTree | undefined> {
   const client = await outside(page);
   if (!client) return undefined;
   try {
@@ -69,7 +76,10 @@ async function fullAxTree(page: Page): Promise<AxTreeFile | undefined> {
       });
     }
     const kept = r.nodes.length - ignored - lines;
-    return { v: 1, nodes, ignored, ...(kept > CAP ? { cut: kept - CAP } : {}) };
+    return {
+      ax: { v: 1, nodes, ignored, ...(kept > CAP ? { cut: kept - CAP } : {}) },
+      parents: new Map(r.nodes.map((n) => [n.nodeId, n.parentId])),
+    };
   } finally {
     // The page's kept session is left as a capture leaves it.
     await client.send('Accessibility.disable').catch(() => undefined);
@@ -95,14 +105,37 @@ function maskAxPieces(ax: AxTreeFile): string[] {
 }
 
 /**
- * The page's full accessibility tree as it is written to a file, its text with each known secret masked,
- * and the words the page cut a masked value into. Undefined where the browser has no DevTools.
+ * Take what the page's secret fields hold out of the tree: the browser lists it as a text under the
+ * field, whoever wrote it there, and it may stand in the name of what is round the field.
+ */
+function withoutHeld({ ax, parents }: AxTree, secrets: HeldSecret[]): void {
+  const doms = new Set(secrets.map((s) => backendOf(s.ref)));
+  const fields = new Set(ax.nodes.filter((n) => n.dom !== undefined && doms.has(n.dom)).map((n) => n.id));
+  const inField = (id: string | undefined): boolean =>
+    id !== undefined && (fields.has(id) || inField(parents.get(id)));
+  const values = told(secrets);
+  for (const n of ax.nodes) {
+    if (!n.name) continue;
+    if (inField(n.parent)) n.name = '[redacted]';
+    else for (const v of values) n.name = withoutValue(n.name, v, true);
+  }
+}
+
+/**
+ * The page's full accessibility tree as it is written to a file, its text with each known secret masked
+ * and without what the page's secret fields hold, and the words the page cut a masked value into.
+ * Undefined where the browser has no DevTools; an error where the secret fields could not be read.
  */
 export async function keptAxTree(
   page: Page,
 ): Promise<{ text: string; nodes: number; cut?: number; words: string[] } | undefined> {
-  const ax = await fullAxTree(page);
-  if (!ax) return undefined;
+  const tree = await fullAxTree(page);
+  if (!tree) return undefined;
+  const { ax } = tree;
+  // Asked after the tree, so a value that came meanwhile is known too.
+  const secrets = await heldSecrets(page);
+  if (!secrets) throw new Error("the page's secret fields could not be read, so its tree is not written");
+  withoutHeld(tree, secrets);
   const words = maskAxPieces(ax);
   for (const n of ax.nodes) if (n.name) n.name = maskDrawn(n.name);
   return {

@@ -156,7 +156,7 @@ export {
   useNamedFallback,
   useTypeDefaultValue,
 } from './named.ts';
-export { openAll } from './large.ts';
+export { openAll, ownRunFolder } from './large.ts';
 export {
   HEAP_VALVE_DEFAULT,
   heapUse,
