@@ -357,9 +357,12 @@ test('page-words check: what is asked of an index about entities is asked in one
         "q('SELECT DISTINCT run FROM entities WHERE kind = ?', [k]);",
         'q(`SELECT count(*) FROM runs r JOIN "entities" e ON e.run = r.id WHERE r.id IN ${ids}`);',
         'q(`SELECT * FROM runs WHERE id IN ${ids} AND id IN (SELECT run\n  from entities)`);',
+        "q('SELECT e.kind FROM runs r, entities e WHERE e.run = r.id');",
+        "q('SELECT run FROM ' + 'entities' + (kind ? ' WHERE kind = ?' : ''));",
+        "q(`SELECT run FROM ${'entities'}`);",
       ].join('\n'),
     ),
-    [`1: ${what}`, `2: ${what}`, `3: ${what}`],
+    [1, 2, 3, 5, 6, 7].map((line) => `${line}: ${what}`),
   );
   assert.deepEqual(found("q('SELECT * FROM steps WHERE run = ?', [r.id]); say('no entities');"), []);
   // The one search filters runs by an entity; Node loads the same file.

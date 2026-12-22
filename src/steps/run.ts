@@ -2536,7 +2536,7 @@ async function betweenPhrases(a: StepAction, next: StepAction | undefined, ctx: 
     await dropFocus(ctx.page);
   }
   const pause = next.chained ? st.chainedPause : st.phrasePause;
-  if (pause > 0) await ctx.page.waitForTimeout(pause);
+  if (pause > 0) await new Promise((r) => setTimeout(r, pause));
 }
 
 /** Each page's world for PlayBlocks' own scripts that act (dropping focus). */
@@ -3338,7 +3338,7 @@ async function onPage(a: StepAction, ctx: RunCtx): Promise<unknown> {
     case 'wait for':
       if (a.stepState) return waitForState(text(a.value), a.stepState, a.timeout ?? timeout ?? 30_000);
       if (a.ms !== undefined)
-        return page ? page.waitForTimeout(a.ms) : new Promise((r) => setTimeout(r, a.ms));
+        return new Promise((r) => setTimeout(r, a.ms));
       {
         // Its thing, one of several, or the Loading (editable in the project).
         const { things, gone } = waitedFor(a);

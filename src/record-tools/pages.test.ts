@@ -104,14 +104,32 @@ test('a step or a page a run does not have is refused with why, and with what it
   const no = refusal(`snap:${run}.st9`);
   assert.equal(no.code, 'E_NOT_FOUND');
   assert.equal(no.message, `${run} has no step 9`);
-  assert.deepEqual(no.candidates, ['1 open the shop', '2 type the card', '3 see it']);
+  assert.equal(no.possibleCause, 'it ran steps 1 to 3');
   const unkept = refusal(`snap:${run}.st3`);
   assert.equal(unkept.message, `step 3 of ${run} (see it): the run kept no page after it`);
   assert.match(unkept.possibleCause!, /it is the last step/);
   // The pointers it does have, each read as it is given.
-  assert.equal(unkept.candidates?.length, 1);
-  assert.match(outline(loadSnapshot(unkept.candidates![0]!, cwd)), /"typed"/);
+  for (const { candidates } of [no, unkept]) {
+    assert.equal(candidates?.length, 1);
+    assert.match(outline(loadSnapshot(candidates![0]!, cwd)), /"typed"/);
+  }
   assert.match(refusal(`snap:${run}.failure`).possibleCause!, /it passed/);
+});
+
+test('why no page was kept after a step: the ones after it only looked, or one of them acted', (t) => {
+  const why = (...after: Line[]) => {
+    const { cwd } = project(t, [step(1, 0, 100, 'save it'), kept(10, 1, 'empty'), ...after]);
+    try {
+      loadSnapshot('snap:pay-64e7b26f.st1', cwd);
+    } catch (e) {
+      return (e as PbError).possibleCause;
+    }
+    return undefined;
+  };
+  const look = step(2, 200, 30, 'see it');
+  assert.match(why(look)!, /^the steps after it only looked, and nothing appeared on the page/);
+  const click = { t: 210, k: 'input', st: 2, msg: 'click button "Save" at 3,4' };
+  assert.match(why(look, click)!, /^something else acted on the page before one was kept again/);
 });
 
 test("a check at a test's end has the page, or the words, the step before it left", (t) => {

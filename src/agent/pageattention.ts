@@ -342,7 +342,10 @@ export function saysToWait(
     (s) => s.how !== 'gone' && !s.passed && s.rank !== 'info' && s.n && !says(s.n),
   );
   if (answered) return false;
-  if (acted && off(now.byRef.get(acted)) && !off(before.byRef.get(acted))) return true;
+  const [was, is] = [before, now].map((p) => (acted ? p.byRef.get(acted) : undefined));
+  if (off(is) && !off(was)) return true;
+  // Its words gave way to something drawn (a turning ring): it is under way.
+  if (is && was && squash(was.text) && !squash(is.text) && is.role === was.role) return true;
   return changes.some((c) => c.kind !== 'gone' && says(c.n) && (c.kind === 'added' || !says(c.was)));
 }
 

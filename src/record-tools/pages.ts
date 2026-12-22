@@ -65,7 +65,9 @@ const acts = (e: Entry): boolean =>
   (e.k === 'pw' && /^(Navigate|Go back|Go forward|Reload)/.test(e.msg));
 
 /** Kept before a phrase that acts (it names its sentence), and not when something appeared or at a failure. */
-const beforeActing = (p: KeptPage): boolean => !!(p.entry.d as { sentence?: string } | undefined)?.sentence;
+const beforeActingEntry = (e: Entry): boolean =>
+  e.k === 'frame' && !!(e.d as { sentence?: string } | undefined)?.sentence;
+const beforeActing = (p: KeptPage): boolean => beforeActingEntry(p.entry);
 
 /** When a page was last acted on up to a moment: an input, a navigation, or the page kept just before a phrase that acts. */
 const lastAct = (r: RunPages, until: number): number | undefined => {
@@ -215,14 +217,23 @@ function runSnapshot(key: string, cwd: string): string | undefined {
     );
   }
   const st = Number(m[3]);
-  const { msg } = stepOf(r, st, ref);
+  const step = r.steps.get(st);
+  if (!step)
+    return none(
+      `${ref} has no ${r.steps.size ? `step ${st}` : 'steps'}`,
+      r.steps.size
+        ? `it ran steps ${[...r.steps.keys()][0]} to ${[...r.steps.keys()].at(-1)}`
+        : 'the test stopped before its first step, or has none',
+    );
+  const { msg } = step;
+  const acted = r.entries.some((e) => (acts(e) || beforeActingEntry(e)) && e.st !== st && e.t > endOf(step));
   return (
     pageAfter(r, st)?.file ??
     none(
       `step ${st} of ${ref} (${msg}): the run kept no page after it`,
-      r.steps.has(st + 1)
+      acted
         ? 'something else acted on the page before one was kept again: a page is kept before a step acts on an element, when something appears, and at a failure'
-        : 'it is the last step, and nothing appeared on the page since it was acted on: a passing run keeps no page at its end',
+        : `${r.steps.has(st + 1) ? 'the steps after it only looked' : 'it is the last step'}, and nothing appeared on the page since it was acted on: a passing run keeps no page at its end`,
     )
   );
 }

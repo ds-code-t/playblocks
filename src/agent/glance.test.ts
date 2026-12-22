@@ -109,6 +109,8 @@ test('what changed says to wait while the control is off, something loads or a t
     waits(`${button('Pay')}${MSG('')}<i #n9 role="progressbar" aria-label="Loading" @10,200,20,20></i>`),
     true,
   );
+  // Its words gave way to a drawn ring.
+  assert.equal(waits(`<button #n7 @10,100,80,20><i #n9 @40,104,12,12></i></button>${MSG('')}`), true);
   // The answer is there, or nothing says to wait.
   assert.equal(waits(button('Pay', 'disabled') + MSG('Card declined')), false);
   assert.equal(waits(button('Pay') + MSG('12 rows')), false);

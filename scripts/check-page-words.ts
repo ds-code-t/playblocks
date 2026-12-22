@@ -520,13 +520,40 @@ export function namersIn(file: string, text: string, known = namesOfTypes()): Fo
 
 /** The one search, a page script that Node loads too: it filters runs by an entity. */
 const SEARCH = 'src/dashboard/site/search.js';
-const READS_ENTITIES = /\b(?:from|join)\s+["'`[]?entities\b/i;
+/** The table named after FROM or JOIN, first or in a list (`FROM runs r, entities e`). */
+const READS_ENTITIES =
+  /\b(?:from|join)\s+(?:["'`[]?\w+["'`\]]?(?:\s+(?:as\s+)?\w+)?\s*,\s*)*["'`[]?entities\b/i;
+
+/**
+ * The texts a script puts together, each whole: a string, a template with a blank for what is filled
+ * in, or pieces joined with `+`.
+ */
+function wholeTexts(sf: ts.SourceFile): { text: string; at: ts.Node }[] {
+  const out: { text: string; at: ts.Node }[] = [];
+  /** A text's words; undefined for what is no text of the script's own. */
+  const words = (n: ts.Expression): string | undefined => {
+    if (ts.isParenthesizedExpression(n)) return words(n.expression);
+    if (ts.isStringLiteralLike(n)) return n.text;
+    if (ts.isTemplateExpression(n))
+      return n.head.text + n.templateSpans.map((s) => (words(s.expression) ?? ' ') + s.literal.text).join('');
+    if (!ts.isBinaryExpression(n) || n.operatorToken.kind !== ts.SyntaxKind.PlusToken) return undefined;
+    const [a, b] = [words(n.left), words(n.right)];
+    return a === undefined && b === undefined ? undefined : `${a ?? ' '}${b ?? ' '}`;
+  };
+  const visit = (n: ts.Node, within: boolean) => {
+    const text = ts.isExpression(n) ? words(n) : undefined;
+    if (text !== undefined && !within) out.push({ text, at: n });
+    ts.forEachChild(n, (c) => visit(c, within && text !== undefined ? true : text !== undefined));
+  };
+  visit(sf, false);
+  return out;
+}
 
 /** Where a page script asks an index about business entities by itself. */
 export function entityQuestionsIn(file: string, text: string): Found[] {
   if (file === SEARCH) return [];
   const sf = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.JS);
-  return texts(sf)
+  return wholeTexts(sf)
     .filter((t) => READS_ENTITIES.test(t.text))
     .map((t) => ({
       file,
