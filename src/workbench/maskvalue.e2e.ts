@@ -121,8 +121,9 @@ test('a value is masked from its menu: the file, the run and the record follow, 
 test('the menu waits for the grammar: an offer it refuses is greyed the first time too', async (t) => {
   const { page } = await open(t);
   // The grammar answers late, so the click that selects a value is over long before.
+  let late = 500;
   await page.route('**/invoke', async (route) => {
-    if (route.request().postData()?.includes('"sentence.read"')) await new Promise((r) => setTimeout(r, 500));
+    if (route.request().postData()?.includes('"sentence.read"')) await new Promise((r) => setTimeout(r, late));
     await route.continue();
   });
   // A name is no place for a function, a value is.
@@ -144,6 +145,19 @@ test('the menu waits for the grammar: an offer it refuses is greyed the first ti
     labels.slice(apart + 1).some((x) => /^⊘ click/.test(x)),
     labels.join(),
   );
+  await page.keyboard.press('Escape');
+  // Later than a menu waits: no other verb is shown as if it fitted, and the answer comes into the open menu.
+  late = 3500;
+  await page.locator('g.sb-verb', { hasText: 'save' }).first().click();
+  await items.first().waitFor();
+  const early = (await items.allTextContents()).map((x) => x.trim());
+  assert.match(early[1] ?? '', /still being read/, early.slice(0, 4).join());
+  assert.ok(
+    early.slice(2).every((x) => x.startsWith('…')),
+    early.join(),
+  );
+  await items.filter({ hasText: /not here/ }).waitFor({ timeout: 8000 });
+  assert.ok((await items.allTextContents()).some((x) => /^⊘ /.test(x.trim())));
 });
 
 test('a text with a reference, a quote or a backslash in it is masked and shown again as it was', async (t) => {

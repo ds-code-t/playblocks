@@ -143,6 +143,11 @@ window.pbSentence = (() => {
       const opts = options();
       const list = opts.map((o) => (Array.isArray(o) ? o : [o.trim() || o, o]));
       if (v !== undefined && !list.some((o) => o[1] === v)) list.unshift([String(v).trim() || String(v), v]);
+      // Asked and not answered yet: nothing says that any other word fits, so none is shown as if it did.
+      if (this.getSourceBlock?.()?.asked_?.answered === false) {
+        const other = list.filter(([, val]) => val !== v).map(([label, val]) => [`… ${label}`, val]);
+        return [...list.filter(([, val]) => val === v), [NOT_YET_LABEL, NOT_HERE], ...other];
+      }
       // What fits here comes first; what the grammar refuses here goes under a "not here" line.
       const fits = list.filter(([, val]) => val === v || !refused(this, val));
       const not = list.filter(([, val]) => val !== v && refused(this, val));
@@ -155,8 +160,15 @@ window.pbSentence = (() => {
     const show = f.showEditor_;
     f.showEditor_ = function (...given) {
       const b = this.getSourceBlock();
-      if (isPhrase(b)) whenAnswered(b, () => show.apply(this, given));
-      else show.apply(this, given);
+      const open = () => show.apply(this, given);
+      // Opened before the answer, it is drawn again with it, unless it was closed or picked from.
+      const again = () => {
+        if (!this.menu_) return;
+        B.DropDownDiv.hideWithoutAnimation();
+        open();
+      };
+      if (isPhrase(b)) whenAnswered(b, open, again);
+      else open();
     };
     if (current !== undefined) f.setValue(current);
     // The validator is set after the first value, so building a block never counts as a change.
@@ -170,6 +182,7 @@ window.pbSentence = (() => {
   }
   const NOT_HERE = '\u0000not-here';
   const NOT_HERE_LABEL = '──── not here ────';
+  const NOT_YET_LABEL = '──── still being read ────';
   /** What the grammar said about an offer, when the editor asked it before the menu opened. */
   function refused(field, value) {
     const b = field?.getSourceBlock?.();
@@ -180,13 +193,17 @@ window.pbSentence = (() => {
   const ANSWER_WAIT = 2000;
   /**
    * Open a menu of a block's offers once the grammar has answered about them: the click that selects the
-   * block opens its menu too, so the answer may still be on its way.
+   * block opens its menu too, so the answer may still be on its way. `late` hears of an answer that
+   * comes after the menu opened without it.
    */
-  function whenAnswered(block, open) {
+  function whenAnswered(block, open, late) {
     const asked = block.isInFlyout || !lineOf(block) ? undefined : asking(block);
     if (!asked || asked.answered) return open();
+    const alive = () => !block.isDeadOrDying?.();
     Promise.race([asked.answer, new Promise((r) => setTimeout(r, ANSWER_WAIT))]).then(() => {
-      if (!block.isDeadOrDying?.()) open();
+      if (!alive()) return;
+      open();
+      if (!asked.answered && late) asked.answer.then(() => alive() && late());
     });
   }
   const MENU_AFTER_ANSWER = {
