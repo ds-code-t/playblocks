@@ -3,10 +3,11 @@
 status: active
 purpose: Take step 5l of docs/plan.md, urgent: secrets that passes 5c and 5d and step 5e found left in a run's files (ax.json, the log, the library, refs masked), to completion
 started: 2026-12-22T10:39:06Z
-last seen: 2026-12-22T11:03:37Z
+last seen: 2026-12-22T11:03:40Z
 inbox mark: 2026-12-22T10:39:06Z
 
 ## Log
 - 2026-12-22T10:39:06Z started: Take step 5l of docs/plan.md, urgent: secrets that passes 5c and 5d and step 5e found left in a run's files (ax.json, the log, the library, refs masked), to completion
 - 2026-12-22T10:39:08Z claimed step-5l
 - 2026-12-22T11:03:37Z 5l: ax.json, pieces, what a step reads of a secret field, refs in the log and a field that rewrites a secret are built here; layouts (frames, closed roots, sessions) and tests next
+- 2026-12-22T11:03:40Z changed what step-5l touches
