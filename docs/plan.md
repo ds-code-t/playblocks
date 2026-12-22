@@ -45,13 +45,14 @@ Each step says what it waits on. A step whose wait is over runs beside any other
 - **5ba. Lines side by side inside a step, and a place that has closed (S), urgent.** Waits on: nothing. `docs/review/2026-12-22-5av-second-passes.md`, findings 1 and 5 (`src/steps/focus.ts`; a mend tried on both is on the page): the next of two lines side by side inside a step guesses where it is; a place that has closed is still one the next line could be in.
 - **5bb. What pass 5av found on pages and in lines (S to M).** Waits on: 5ap (`src/snapshot/drawnlist.ts`). The same page, findings 2, 4, 7, 9 and 10: `them` after two things is the last one alone, and the step passes; words in no colour count as seen (`src/driver-browser/domsnap.ts`); PrimeVue's drop-downs with nothing chosen; a drawn date field that is drawn anew as it takes the date; the small points.
 - **5bc. Checks of the past, as pass 5av found them (S to M).** Waits on: nothing. The same page, findings 3, 6 and 8: a kept row the page has drawn anew, so `was not visible` holds over what somebody saw; what a script's own rule shows is missed; `it` narrowed by what was so then has nothing to refer to.
+- **5bd. Passes: steps 5aq, 5as, 5at and 5aw.** Waits on: nothing. Their lines under "Second pass".
 
 ### Then, one at a time
 
 Each is built from its design page (above), like any step, its calls listed for review.
 
 - **6b-4. Saving and flows in the Workbench (M).** Waits on: 6b-2. The same page, part 7.
-- **6b passes: 6b-1 to 6b-4, and 6b-3a, which is done.** Waits on: each of them.
+- **6b passes: 6b-1 and 6b-3a now; 6b-2, 6b-3b and 6b-4 as each lands.** Waits on: nothing for the first two. Their lines under "Second pass"; the line stays for the steps still to land.
 - **6c-1b. Profiles: types and the rest, and the Workbench (L).** Waits on: 6b-2. As `docs/review/2026-12-21-6c-design.md` says (sections 2, 6 and 7, parts 3 and 4 of 6c-1), on the shape that is there (`src/steps/profilefiles.ts` reads what a profile defines, `definitionstore.ts` writes it): element and value types, patterns, named selectors, tree corrections and template functions (a function's inputs are 6b-2's table); a type starts from the one above it (`above`), so one a profile switched off is given back inside it with no whole copy; the one editor and the one set of operations; `profile.export`. Files: as its section 7 lists them.
 - **6c-2. Users (M).** Waits on: 6c-1b. The same page, section 3: the kind `user`, `$USER`, the setting `user`; `actors.yaml`, `defineActor` and `actingAs` go. It runs beside 6c-3; they meet in `src/steps/kinds.ts`, the examples of `src/backbone/definitions.ts` and `src/workbench/site/blocks.js`, and the second to push keeps both sides.
 - **6c-3. Custom steps (L).** Waits on: 6c-1b. The same page, section 4: the grammar of `'( … )'`, the kind, the doer, a bare reference as the subject of a check, the Workbench.
