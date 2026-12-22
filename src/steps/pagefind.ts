@@ -28,7 +28,8 @@ import {
 import { onlyScrolled, pageFrame } from './capture.ts';
 import { pinEngine } from './pagequery.ts';
 import { standInFor } from './canvasfind.ts';
-import { type DriverHost, type Finder, type FinderOptions, finder, trusted } from './finder.ts';
+import { type DriverHost, type Finder, type FinderOptions, finder } from './finder.ts';
+import { frameOn, HeldNode, trusted } from './held.ts';
 import { trustedKeys } from './profiles.ts';
 import { shownBy } from './seen.ts';
 
@@ -106,6 +107,9 @@ function heldOf(l: Locator): Held | undefined {
   return m ? HELD.get(m[1]) : undefined;
 }
 
+/** The page a held locator's element is on. */
+export const pageOfHeld = (l: Locator): Page | undefined => heldOf(l)?.page;
+
 /** Whether a locator holds a node found in the frame. */
 export const isHeld = (l: Locator): boolean => !!heldOf(l);
 
@@ -135,16 +139,29 @@ const pressed = new WeakMap<Locator, Locator>();
 /** Where the mouse goes for a held element: the element, or what the page draws for it. */
 export const pressedAt = (l: Locator): Locator => pressed.get(l) ?? l;
 
+/**
+ * Set a pin on a node's element, in its own frame: the locator on it gives the same element for as long
+ * as its page has it, drawn anew too, by the identity check in the page's isolated world.
+ */
+async function pin(driver: BrowserDriver, ref: string): Promise<{ id: string; frame: Frame; loc: Locator }> {
+  const id = `p${++pinSeq}`;
+  const { frame, count } = await driver.ask(ref, pinEngine(), pinSetter(id));
+  if (!count)
+    throw new PbError('E_STALE_REF', `${ref} is gone`, {
+      possibleCause: 'the page may have changed since it was found (it is found again on the next step)',
+    });
+  return { id, frame, loc: frame.locator(pinSelector(frame, id)) };
+}
+
+/** A session's element, given its input as a test's is: through a pin that follows it when the page draws it again. */
+export async function followed(driver: BrowserDriver, ref: string, timeout: number): Promise<void> {
+  driver.actThrough(ref, (await pin(driver, ref)).loc, timeout);
+}
+
 async function holdNode(page: Page, snap: Snapshot, driver: BrowserDriver, n: SNode): Promise<Locator> {
   const standIn = await standInFor(page, driver, n);
   if (standIn) return standIn;
-  // The pin is set on the element itself, in its own frame; the identity check gives it back.
-  const id = `p${++pinSeq}`;
-  const { frame, count } = await driver.ask(n.ref, pinEngine(), pinSetter(id));
-  if (!count)
-    throw new PbError('E_STALE_REF', `${n.ref} is gone`, {
-      possibleCause: 'the page may have changed since it was found (it is found again on the next step)',
-    });
+  const { id, frame, loc } = await pin(driver, n.ref);
   HELD.set(id, {
     page,
     frame,
@@ -153,7 +170,7 @@ async function holdNode(page: Page, snap: Snapshot, driver: BrowserDriver, n: SN
   });
   // Held pins are kept for a run's worth of steps, not for ever.
   if (HELD.size > 5000) HELD.delete(HELD.keys().next().value!);
-  return frame.locator(pinSelector(frame, id));
+  return loc;
 }
 
 /** The selector that gives a pin's element in its frame. */
@@ -169,7 +186,35 @@ export async function nodeNow(l: Locator): Promise<NodeNow | undefined> {
   return h && nodeOf(l, h);
 }
 
-type NodeNow = { snap: Snapshot; node: SNode; driver: BrowserDriver };
+export type NodeNow = { snap: Snapshot; node: SNode; driver: BrowserDriver };
+
+/** An element of the page's frame, held by its identity. */
+export const heldAt = ({ snap, node, driver }: NodeNow): HeldNode =>
+  new HeldNode({ driver, last: snap }, snap, node);
+
+/**
+ * An element found, held for input: where the page drew it again since its frame was read, the same
+ * element is found anew and held, until the time is up.
+ */
+export async function holdSame(
+  page: Page,
+  found: NodeNow,
+  until: number,
+): Promise<NodeNow & { loc: Locator }> {
+  const held = heldAt(found);
+  let at = found;
+  for (let tries = 1; ; tries++) {
+    try {
+      return { ...at, loc: await hold(page, at.snap, at.driver, at.node) };
+    } catch (e) {
+      if ((e as PbError).code !== 'E_STALE_REF' || (tries > 3 && Date.now() >= until)) throw e;
+    }
+    await new Promise((r) => setTimeout(r, 40));
+    const { snap, driver } = await pageFrame(page);
+    const node = held.in(frameOn({ driver, last: snap }, snap))[0];
+    if (node) at = { snap, node, driver };
+  }
+}
 
 async function nodeOf(l: Locator, h: Held): Promise<NodeNow | undefined> {
   await h.taking;
@@ -250,6 +295,11 @@ export class KeptOnPage {
     this.#loc = loc;
     this.#held = heldOf(loc);
     this.#settle();
+  }
+
+  /** The page it is on. */
+  get page(): Page {
+    return this.#held?.page ?? this.#loc.page();
   }
 
   /** What it showed is worked out now, so a name kept for long keeps no frame. */

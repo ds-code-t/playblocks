@@ -15,19 +15,33 @@ import { listOf, said, type StepAction, targetLabel } from './grammar.ts';
 import type { PageNode } from './lexrun.ts';
 
 /** What naming needs of where the phrase ran. `H` is how an element is kept hold of there. */
-interface NamePlace<H> {
+export interface NamePlace<H> {
   ev: Evaluator<PageNode | DataNode>;
   /** What the phrase found: the place a context named, the element acted on, or its thing found now. */
   own(a: StepAction): Promise<{ held: H; now(): Promise<PageNode | undefined> } | undefined>;
-  /** Every element a thing names now. */
-  every(t: Description): Promise<{ snap: Snapshot; nodes: SNode[] }>;
+  /** Every element a thing names, in the frame an element stands in. */
+  every(t: Description, at: PageNode): Promise<{ snap: Snapshot; nodes: SNode[] }>;
   hold(n: PageNode): Promise<H>;
   /** Keep the element under its name, with the words it is found again by. */
   store(name: string, held: H, what: string): Promise<void>;
 }
 
+/** What a phrase's name goes to: an element held, with its words, or an item of stored data. */
+export type ToName<H> = { held: H; what: string } | { value: unknown };
+
 /** Keep what a phrase found under the name it gives. */
 export async function nameFound<H>(a: StepAction, p: NamePlace<H>): Promise<void> {
+  return keepNamed(a, p, await toName(a, p));
+}
+
+/** Keep what was found under the name the phrase gives. */
+export async function keepNamed<H>(a: StepAction, p: NamePlace<H>, found: ToName<H>): Promise<void> {
+  if ('value' in found) data.set(a.nameAs!.name, found.value);
+  else await p.store(a.nameAs!.name, found.held, found.what);
+}
+
+/** The thing a phrase's name goes to. Asked before the phrase acts, it is what stood there then. */
+export async function toName<H>(a: StepAction, p: NamePlace<H>): Promise<ToName<H>> {
   const { name, whole } = a.nameAs!;
   const none = (what: string) =>
     new PbError(
@@ -57,9 +71,8 @@ export async function nameFound<H>(a: StepAction, p: NamePlace<H>): Promise<void
       node = hit;
       thing = inner;
     }
-    if (node instanceof DataNode) data.set(name, node.value);
-    else await p.store(name, await p.hold(node as PageNode), namedWords(a));
-    return;
+    if (node instanceof DataNode) return { value: node.value };
+    return { held: await p.hold(node as PageNode), what: namedWords(a) };
   }
   const t = a.target;
   if (!t || 'it' in t || listOf(t))
@@ -68,7 +81,7 @@ export async function nameFound<H>(a: StepAction, p: NamePlace<H>): Promise<void
   const own = await p.own(a);
   if (!own) throw none(namedWords(a));
   const last = d.context[d.context.length - 1];
-  if (whole || !last || a.word === 'in') return p.store(name, own.held, namedWords(a));
+  if (whole || !last || a.word === 'in') return { held: own.held, what: namedWords(a) };
   if (last.rel !== 'in' && last.rel !== 'contains')
     throw new PbError(
       'E_UNSUPPORTED',
@@ -79,13 +92,20 @@ export async function nameFound<H>(a: StepAction, p: NamePlace<H>): Promise<void
     );
   // The thing the description placed it by: the one that holds it (in), or that it holds (contains).
   const at = await own.now();
-  const set = await p.every(last.target);
-  const mine = at && set.snap.byRef.get(at.node.ref);
+  if (!at) throw none(namedWords(a));
+  const set = await p.every(last.target, at);
+  const mine = set.snap.byRef.get(at.node.ref);
   const joined = set.nodes.find(
     (n) => !!mine && n !== mine && (last.rel === 'in' ? n.el.contains(mine.el) : mine.el.contains(n.el)),
   );
   if (!joined) throw none(namedWords(a));
-  return p.store(name, await p.hold({ snap: set.snap, node: joined }), namedWords(a));
+  return { held: await p.hold({ snap: set.snap, node: joined }), what: namedWords(a) };
+}
+
+/** Whether a phrase's name goes to another thing than the one it acts on, which its action may take away with it. */
+export function namesPlace(a: StepAction): boolean {
+  if (!a.nameAs || a.nameAs.whole || a.word === 'in') return false;
+  return a.lex ? !!a.lex.query && !a.lex.check : !!(a.target as Description | undefined)?.context?.length;
 }
 
 /**

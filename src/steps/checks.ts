@@ -413,7 +413,8 @@ async function one(a: StepAction, t: Target, v: string | undefined, k: DoKit): P
       : showing && !not
         ? await last?.why()
         : undefined;
-  throw failure(asked, t, v, last, extra);
+  const elsewhere = last ? undefined : await s.elsewhere(t).catch(() => undefined);
+  throw failure(asked, t, v, last, extra, elsewhere);
 }
 
 /** The failure of a claim about one element, saying what it saw. */
@@ -423,6 +424,7 @@ function failure(
   v: string | undefined,
   seen: Seen | undefined,
   why?: string,
+  elsewhere?: string,
 ): PbError {
   const not = !!a.not;
   const what = targetLabel(t);
@@ -483,12 +485,13 @@ function failure(
       return new PbError(
         'E_ASSERT',
         `${what} is ${not ? '' : 'not '}${a.expect}${why ? `: ${why}` : ''}`,
-        seen ? undefined : { possibleCause: 'it may not be on the page' },
+        seen ? undefined : { possibleCause: elsewhere ?? 'it may not be on the page' },
       );
   }
   return new PbError(
     'E_ASSERT',
     `expected ${stepSaid(a)}${seen ? `, but ${said(seen)}` : ', but nothing matches it'}`,
+    elsewhere ? { possibleCause: elsewhere } : undefined,
   );
 }
 
@@ -511,7 +514,8 @@ async function missing(a: StepAction, t: Target, s: Surface, k: DoKit): Promise<
     {
       possibleCause: hiddenName
         ? HOOD_NAME
-        : 'this may be because nothing on the page matches the description yet',
+        : ((await s.elsewhere(t).catch(() => undefined)) ??
+          'this may be because nothing on the page matches the description yet'),
     },
   );
 }

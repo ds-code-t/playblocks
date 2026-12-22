@@ -33,10 +33,12 @@ import {
 } from '../snapshot/index.ts';
 import { hasReference } from '../template/index.ts';
 import { stepDefinitions } from './core.ts';
-import { trusted, within } from './finder.ts';
 import { leadsAway } from './bind.ts';
+import { within } from './finder.ts';
 import { parseSentence } from './grammar.ts';
+import { trusted } from './held.ts';
 import { profilesOn } from './packs.ts';
+import { hasPicture } from './pagequery.ts';
 
 type Box = NonNullable<SNode['box']>;
 
@@ -134,6 +136,8 @@ function typesInOrder(): TypeInForce[] {
 
 /** Whether an element can be of a type at all, by what is cheap to ask: its role, or the page's own markup for it. */
 function mayBe(t: TypeInForce, n: SNode, snap: Snapshot): boolean {
+  // One told by a picture is told on the screen, never by the frame alone.
+  if (t.def.query && hasPicture(t.def.query)) return false;
   const byRole = t.def.roles?.length && !t.def.css && !t.def.query;
   if (byRole && !t.def.roles.includes(n.role)) {
     const css = profilesOn(snap).marks[t.name];
@@ -350,6 +354,12 @@ const nth = (i: number): string => {
   const end = i % 100 > 10 && i % 100 < 14 ? 'th' : (['th', 'st', 'nd', 'rd'][i % 10] ?? 'th');
   return `${i}${end}`;
 };
+
+/** What kind of thing an element is, in a step's words (Button, Dropdown, a project's own Toggle); undefined for none. */
+export function typeOf(snap: Snapshot, n: SNode): string | undefined {
+  const t = new Naming(snap, { mode: 'full' }).kindsOf(n)[0];
+  return t && typeWord(t.name);
+}
 
 /**
  * What an element that is gone was called: the page moved on with the action, so nothing can be

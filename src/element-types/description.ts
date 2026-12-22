@@ -21,6 +21,11 @@ type Relation =
   /** "the Section containing the "Total" Text": the element holds a match. */
   | 'contains';
 
+/** Elements held by their identity: which of them a frame has, wherever it drew them since. */
+export interface Held {
+  in(frame: object): readonly unknown[];
+}
+
 export interface Description {
   /** The element type (for example "Button"); undefined means any element (`Element`). */
   category?: string;
@@ -77,6 +82,11 @@ export interface Description {
   group?: 0 | 1 | 2;
   /** "the Item of ...": the highest wrapper of the match that still holds only that match. */
   item?: boolean;
+  /**
+   * The elements themselves, found before: what a phrase before left as `it`, one kept under a name.
+   * The rest of the description only says in a message which they are.
+   */
+  held?: Held;
 }
 
 /**

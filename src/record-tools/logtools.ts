@@ -26,6 +26,7 @@ import {
   momentsOf,
   pct,
   pictureOfStep,
+  placesOf,
   scanLog,
   scanOwn,
   scanText,
@@ -1259,10 +1260,11 @@ const signalsScan = defineOp({
       const d = dirOf(results, r);
       const known = hitsOf(results, r);
       const log = readLog(d);
+      const places = placesOf(log);
       const fresh = [
-        ...scanLog(signals, log, 'later'),
-        ...scanOwn(signals, runCost(log), 'later'),
-        ...scanText(signals, readScreen(d), 'later'),
+        ...scanLog(signals, log, 'later', places),
+        ...scanOwn(signals, runCost(log), 'later', places),
+        ...scanText(signals, readScreen(d), 'later', places),
       ].filter((h) => !known.some((k) => k.sig === h.sig));
       if (!fresh.length) continue;
       const all = [...known, ...fresh.map((h, k) => ({ ...h, id: `g${known.length + k + 1}` }))];
@@ -1302,10 +1304,11 @@ const signalsTry = defineOp({
     for (const r of runsIn(results, { run: i.run, launch: i.launch })) {
       const d = dirOf(results, r);
       const log = readLog(d);
+      const places = placesOf(log);
       for (const h of [
-        ...scanLog({ trial: def }, log, 'later'),
-        ...scanOwn({ trial: def }, runCost(log), 'later'),
-        ...scanText({ trial: def }, readScreen(d), 'later'),
+        ...scanLog({ trial: def }, log, 'later', places),
+        ...scanOwn({ trial: def }, runCost(log), 'later', places),
+        ...scanText({ trial: def }, readScreen(d), 'later', places),
       ])
         lines.push(`${ptrOf(r)} step ${h.st ?? '?'} ${h.at ?? ''}: "${h.m}"`);
     }

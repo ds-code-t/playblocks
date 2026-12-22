@@ -72,7 +72,7 @@ const said = (tag: string, id: string | null | undefined, name: string) =>
 export async function screenElement(key: string, now: { snap: Snapshot; node: SNode }): Promise<void> {
   const st = active.getStore();
   if (!st || st.look === 'none') return;
-  const { trusted } = await import('./finder.ts');
+  const { trusted } = await import('./held.ts');
   const opts = trusted();
   const was = st.elements[key];
   if (st.recording || !was) {

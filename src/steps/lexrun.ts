@@ -48,6 +48,8 @@ interface PageDeps {
   find(d: Description, within?: PageNode): Promise<PageNode[]>;
   /** What `it` and `them` stand for. */
   it?(): Promise<PageNode | undefined>;
+  /** The element a reference's words name, there now; none when it is gone, undefined when they name no element. */
+  named?(ref: string, itself: boolean): Promise<{ nodes: PageNode[]; type: string } | undefined>;
 }
 
 /**
@@ -241,6 +243,7 @@ function pageAdapter(deps: PageDeps): Adapter<PageNode> {
       const n = await deps.it?.();
       return n ? [n] : undefined;
     },
+    named: async (v, itself) => (v.quote === 'template' ? deps.named?.(v.text, itself) : undefined),
   };
 }
 
@@ -249,11 +252,13 @@ const warnedAt = new Map<string, number>();
 
 /**
  * The lexicon's evaluator over what a finder finds, on a page and a desktop alike: `on` gives the
- * finder for a description (the page it is on), `it` what the phrase before found.
+ * finder for a description (the page it is on), `it` what the phrase before found, `named` the element
+ * a name was given to.
  */
 export function stepEvaluator(
   on: (d: Description) => Promise<{ find: Finder; host: DriverHost }>,
   it: () => Promise<PageNode | undefined>,
+  named: PageDeps['named'],
 ): Evaluator<PageNode | DataNode> {
   const adapter = pageAdapter({
     async find(d, within) {
@@ -266,6 +271,7 @@ export function stepEvaluator(
       return (await find.matchAll(snap, find.words(d))).map((node) => ({ snap, node }));
     },
     it,
+    named,
   });
   const set = currentSettings();
   // Data elements answer beside the page's: a query can mix them.
@@ -352,7 +358,7 @@ export interface LexPlace {
 }
 
 /** The words whose value the evaluator reads: a save, a log at any level, a get, a return. */
-const readsValue = (a: StepAction): boolean =>
+export const readsValue = (a: StepAction): boolean =>
   a.level !== undefined || a.word === 'save' || a.word === 'get' || a.word === 'return';
 
 const pause = () => new Promise((ok) => setTimeout(ok, 200));
@@ -388,6 +394,39 @@ function nothingFound(a: StepAction, what = 'nothing was found'): PbError {
   return new PbError('E_NOT_FOUND', `${said(a)}: ${what}`, {
     possibleCause: 'this may be because nothing there matches the description yet',
   });
+}
+
+/** The members of what the evaluator reads, waited for as an action waits for its thing. */
+async function waitedTargets(
+  q: Operand,
+  ev: Evaluator<PageNode | DataNode>,
+  end: number,
+): ReturnType<Evaluator<PageNode | DataNode>['targets']> {
+  let t = await ev.targets(q);
+  while (!t.items.length && !t.noAction && Date.now() < end) {
+    await pause();
+    t = await ev.targets(q);
+  }
+  return t;
+}
+
+/** The elements among what was found; a value is none to act on, or to look in. */
+const elementsOf = (a: StepAction, items: Awaited<ReturnType<typeof waitedTargets>>['items']): PageNode[] =>
+  items.map((x) => {
+    if (!('node' in x) || x.node instanceof DataNode)
+      throw new PbError('E_INPUT', `${said(a)}: a value cannot be acted on`);
+    return x.node as PageNode;
+  });
+
+/** The elements a context's own thing finds, where only the evaluator reads it. */
+export async function lexFound(
+  a: StepAction,
+  ev: Evaluator<PageNode | DataNode>,
+  timeout: number,
+): Promise<PageNode[]> {
+  const { items } = await waitedTargets(a.lex!.query!, ev, Date.now() + timeout);
+  if (!items.length) throw nothingFound(a);
+  return elementsOf(a, items);
 }
 
 /**
@@ -426,22 +465,8 @@ export async function lexPhrase(a: StepAction, p: LexPlace): Promise<unknown> {
     return v;
   }
   // An action waits for its members to appear, as Playwright's actions do.
-  const members = async (q: Operand) => {
-    let t = await p.ev.targets(q);
-    while (!t.items.length && !t.noAction && Date.now() < end) {
-      await pause();
-      t = await p.ev.targets(q);
-    }
-    return t;
-  };
-  const elements = (items: Awaited<ReturnType<typeof members>>['items']): PageNode[] =>
-    items.map((x) => {
-      if (!('node' in x) || x.node instanceof DataNode)
-        throw new PbError('E_INPUT', `${said(a)}: a value cannot be acted on`);
-      return x.node as PageNode;
-    });
-  const from = await members(lx.query!);
-  const to = lx.to && (await members(lx.to));
+  const from = await waitedTargets(lx.query!, p.ev, end);
+  const to = lx.to && (await waitedTargets(lx.to, p.ev, end));
   const none = from.noAction ?? to?.noAction;
   if (none) return void p.idle(none);
   if (!from.items.length) throw nothingFound(a, to ? 'nothing to drag was found' : undefined);
@@ -451,10 +476,11 @@ export async function lexPhrase(a: StepAction, p: LexPlace): Promise<unknown> {
     // Each member of the object is dragged to the destination; a quantified destination (`to every
     // Panel`) takes each one in turn (the one quantified slot rule keeps the other side to one
     // element), a plain one is the one it names.
-    for (const s of elements(from.items)) for (const d of elements(to.items)) await p.drag(a, s, d);
+    for (const s of elementsOf(a, from.items)) for (const d of elementsOf(a, to.items)) await p.drag(a, s, d);
     return undefined;
   }
-  for (const n of elements(from.items)) r = await p.on({ ...a, lex: undefined, target: { it: true } }, n);
+  for (const n of elementsOf(a, from.items))
+    r = await p.on({ ...a, lex: undefined, target: { it: true } }, n);
   return r;
 }
 

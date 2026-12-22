@@ -65,7 +65,7 @@ export {
 } from './profiles.ts';
 export { countMarkers, type MarkerCounts, PACKS, packsOn, SEVERITY_SHAPES } from './packs.ts';
 export { FLUENT_SEVERITY_SHAPES } from './fluentshapes.ts';
-export { type Description, nameWord, namePatternOf, thingLabel } from './description.ts';
+export { type Description, type Held, nameWord, namePatternOf, thingLabel } from './description.ts';
 export { thingReader, useThingReader } from './reader.ts';
 // What the comparing adverbs do to text is the lexicon's; the snapshot and the drivers ask through here.
 export { textMatches } from '../lexicon/index.ts';

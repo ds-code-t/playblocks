@@ -88,7 +88,7 @@ import {
 import { causeLine, possibleCauses } from './causes.ts';
 import { newFile } from './newfile.ts';
 import { registerEngine } from './pagequery.ts';
-import { hold, isHeld, KeptOnPage, nodeNow, pageFinder, retake } from './pagefind.ts';
+import { heldAt, hold, holdSame, isHeld, nodeNow, pageFinder, pageOfHeld, retake } from './pagefind.ts';
 import { ensureProfile, loadProfileBlocks, profileDefinitions, warnIfDistrusted } from './profiles.ts';
 import {
   currentSettings,
@@ -157,7 +157,8 @@ import {
   unfocusApps,
 } from './apps.ts';
 import { type BrowserDriver, shot, windowOf } from '../driver-browser/index.ts';
-import { type DriverHost, type DriverState, HeldNode } from './finder.ts';
+import type { DriverHost, DriverState } from './finder.ts';
+import { HeldNode, heldQuery } from './held.ts';
 import { doneInApp, lookOnDriver, phraseOnDriver, type TestKit } from './ondriver.ts';
 import {
   doesNotHold,
@@ -221,19 +222,23 @@ import {
 } from '../lexicon/index.ts';
 import { local as localPath } from '../paths/index.ts';
 import { contextsOf } from './contexts.ts';
-import { lexMembers, lexPhrase, type LexPlace, type PageNode, stepEvaluator } from './lexrun.ts';
+import { lexFound, lexMembers, lexPhrase, type LexPlace, type PageNode, stepEvaluator } from './lexrun.ts';
 import { type ListPlace, overList, waitedFor, waitShown } from './lists.ts';
-import { actedOnWords, nameFound } from './nameas.ts';
+import { actedOnWords, keepNamed, nameFound, namesPlace, toName } from './nameas.ts';
 import {
+  atKept,
+  type FindingNamed,
   findNamedLocator,
-  keepAppPlace,
   keepPlace,
-  type LookedIn,
+  keptIn,
   lookedFrom,
   type Member,
   memberNow,
+  namedIn,
   namedInApp,
+  namedNow,
   namedTarget,
+  pageOfNamed,
   nameLocator,
   nameNode,
   type NamedTarget,
@@ -592,10 +597,9 @@ async function nameMember(
     await nameLocator(name, at.loc, {
       type: typeNamed(what),
       description: what,
-      from: await keepPagePlace(ctx, ctx.at, member),
+      from: keepPlace(ctx.at, member),
     });
-  else if (at.node)
-    nameNode(name, at.app.host, at.node, what, await keepAppPlace(at.app.host, placeIn(at.app, ctx), member));
+  else if (at.node) nameNode(name, at.app.host, at.node, what, keepPlace(placeIn(at.app, ctx), member));
 }
 
 /** The short "no action" label: the step ran on nothing, so nothing was done. */
@@ -612,7 +616,7 @@ export function inPlace<T>(place: Place, fn: () => T | Promise<T>): Promise<T> {
 /** An element of the page as a place: found in the frame now. */
 async function placeOnPage(page: Page, loc: Locator): Promise<Place> {
   const now = await nodeNow(loc);
-  return { page, loc, ...(now ? { scope: `ref=${now.node.ref}` } : {}) };
+  return { page, loc, ...(now ? { scope: heldQuery(heldAt(now)) } : {}) };
 }
 
 interface EachOptions {
@@ -706,8 +710,8 @@ async function elementItems(nodes: PageNode[], ctx: RunCtx): Promise<Items> {
       items,
       async at(k) {
         const node = await held[k].now(app.host);
-        const ref = node && `ref=${node.node.ref}`;
-        return node && { app, node, state: { scope: ref, prev: ref } };
+        const itself = heldQuery(held[k]);
+        return node && { app, node, state: { scope: itself, prev: itself } };
       },
     };
   }
@@ -808,6 +812,8 @@ interface RunCtx {
   appAt?: { app: App; state: DriverState };
   /** The element the phrase in progress found and is acting on (for the failure recording). */
   acted?: Locator;
+  /** What the phrase's name goes to, found before its action, which may take it away. */
+  toName?: { by: object; found: Awaited<ReturnType<typeof toName<Locator>>> };
   /** The note of the page kept before this phrase: it says which element the phrase acted on. */
   kept?: { acted?: string };
   /** The steps nested under the line's colon, given what the phrase before them gave. */
@@ -840,12 +846,12 @@ async function finderFor<T extends Target>(
   reveal?: RevealAllow,
 ) {
   if (!ctx.page) throw noBrowser();
-  // A named element as the place to look in (`click the "OK" Button in {{d}}`): that same element,
-  // found the way a named target is, is the scope.
-  const { t, named } = await namedPlace(ctx, t0);
+  // A named element it is placed by (`click the "OK" Button in {{d}}`): that same element, found the way
+  // a named target is.
+  const t = await atKept(t0, (ref) => holdNamed(ref, ctx));
   const state: DriverState = {
     get scope(): Query | undefined {
-      return named ?? ctx.at.scope;
+      return ctx.at.scope;
     },
     get prev() {
       return ctx.at.prev;
@@ -871,48 +877,46 @@ async function finderFor<T extends Target>(
   };
 }
 
-/** The place the phrases look in on this page, kept with a name. */
-const keepPagePlace = (ctx: RunCtx, at: DriverState, member?: Member): Promise<LookedIn<KeptOnPage>> =>
-  keepPlace(
-    at,
-    async (ref) => {
-      const { snap, driver } = await pageFrame(ctx.page);
-      const n = snap.byRef.get(ref);
-      return n && new KeptOnPage(await hold(ctx.page, snap, driver, n));
+/** The element a name stands for, on the page in focus: itself, or what its description finds where it was looked for. */
+const namedOnPage = (ref: NamedTarget, ctx: RunCtx, { wait, alone }: FindingNamed = {}): Promise<Locator> =>
+  findNamedLocator(
+    ref,
+    ctx.page,
+    async (what, at) => {
+      const there: RunCtx = { ...ctx, prev: undefined, at, ...(wait === undefined ? {} : { timeout: wait }) };
+      if (!('of' in what)) return findOne(what, there);
+      const n = await memberNow(what, pageEvaluator(there), waitOf(there));
+      return n && holdFound(there, n);
     },
-    member,
+    alone,
   );
 
-/** The element a name stands for, on the page in focus: itself, or what its description finds where it was looked for. */
-const namedOnPage = (ref: NamedTarget, ctx: RunCtx): Promise<Locator> =>
-  findNamedLocator(ref, ctx.page, async (what, at) => {
-    const there: RunCtx = { ...ctx, prev: undefined, at };
-    if (!('of' in what)) return findOne(what, there);
-    const time = ctx.timeout ?? currentSettings().waitTime ?? 5000;
-    const n = await memberNow(what, pageEvaluator(there), time);
-    return n && holdFound(there, n);
-  });
-
-/** A thing placed in a named element (`in {{d}}`): the thing without that place, and the place as a query of the frame now. */
-async function namedPlace<T extends Target>(ctx: RunCtx, t: T): Promise<{ t: T; named?: string }> {
-  if ('it' in t) return { t };
-  const d = t as Description;
-  const c = d.context.find((x) => x.rel === 'in' && namedTarget(x.target));
-  if (!c) return { t };
-  const now = await nodeNow(await namedOnPage(namedTarget(c.target)!, ctx));
+/** The same, held by its identity in the frame now. */
+async function holdNamed(ref: NamedTarget, ctx: RunCtx): Promise<HeldNode> {
+  const now = await nodeNow(await namedOnPage(ref, ctx));
   if (!now)
-    throw new PbError('E_NOT_FOUND', `${c.target.text}: the named element was not found`, {
+    throw new PbError('E_NOT_FOUND', `{{${ref.$named}}}: the named element was not found`, {
       possibleCause: 'this may be because the element it names is no longer on the page',
     });
-  return { t: { ...d, context: d.context.filter((x) => x !== c) } as T, named: `ref=${now.node.ref}` };
+  return heldAt(now);
 }
+
+/** How long a phrase waits here. */
+const waitOf = (ctx: RunCtx): number => ctx.timeout ?? currentSettings().waitTime ?? 5000;
 
 type RevealAllow = () => Partial<Record<RevealAction['action'], boolean>>;
 
+/** An element of the host's frame, held for input. */
+const holdOn = (ctx: RunCtx, host: DriverHost, node: SNode) =>
+  holdSame(
+    ctx.page,
+    { snap: host.last!, node, driver: host.driver as BrowserDriver },
+    Date.now() + waitOf(ctx),
+  );
+
 /** Each node of a frame, held for input. */
-function holdAll(ctx: RunCtx, host: DriverHost, nodes: SNode[]): Promise<Locator[]> {
-  return Promise.all(nodes.map((n) => hold(ctx.page, host.last!, host.driver as BrowserDriver, n)));
-}
+const holdAll = (ctx: RunCtx, host: DriverHost, nodes: SNode[]): Promise<Locator[]> =>
+  Promise.all(nodes.map(async (n) => (await holdOn(ctx, host, n)).loc));
 
 /** The elements a thing names now, each held for input (none is an answer); `it` is the element the step before acted on. */
 async function findNow(t: Target, ctx: RunCtx, mode: StepMode = ctx.mode): Promise<Locator[]> {
@@ -932,7 +936,7 @@ async function findOne(t: Target, ctx: RunCtx, mode: StepMode = ctx.mode): Promi
   }
   const { find, host, t: own } = await finderFor(ctx, t, mode);
   const n = await notFoundSaid(finding(t), ctx, () => find.target(find.desc(finding(own), own)));
-  return hold(ctx.page, host.last!, host.driver as BrowserDriver, n);
+  return (await holdOn(ctx, host, n)).loc;
 }
 
 /** The element a context names as the place to look in, held for the steps after it. */
@@ -940,7 +944,7 @@ async function findPlace(t: Target, ctx: RunCtx): Promise<Locator> {
   if ('it' in t) return findOne(t, ctx);
   const { find, host, t: own } = await finderFor(ctx, t);
   const n = await notFoundSaid(finding(t), ctx, () => find.place(find.desc(finding(own), own)));
-  return hold(ctx.page, host.last!, host.driver as BrowserDriver, n);
+  return (await holdOn(ctx, host, n)).loc;
 }
 
 /**
@@ -1028,7 +1032,7 @@ function listsOn(ctx: RunCtx): ListPlace {
         const snap = await host.snap();
         const nodes = await find.matchAll(snap, find.words(own), 'human');
         if (gone === !!nodes.length) continue;
-        if (!gone) setPrev(ctx, await hold(ctx.page, snap, host.driver as BrowserDriver, nodes[0]));
+        if (!gone) setPrev(ctx, (await holdOn(ctx, host, nodes[0])).loc);
         return i;
       }
       return undefined;
@@ -1038,26 +1042,48 @@ function listsOn(ctx: RunCtx): ListPlace {
 }
 
 /** An element the lexicon found, held for input in the frame now. */
-async function holdFound(ctx: RunCtx, n: PageNode): Promise<Locator> {
-  const { snap, driver } = await pageFrame(ctx.page);
-  return hold(ctx.page, snap, driver, snap.byRef.get(n.node.ref) ?? n.node);
+async function holdFound(ctx: RunCtx, { snap, node }: PageNode): Promise<Locator> {
+  const { driver } = await pageFrame(ctx.page);
+  return (await holdSame(ctx.page, { snap, node, driver }, Date.now() + waitOf(ctx))).loc;
 }
 
 /**
  * The groups checks found (`ensure every Checkbox is checked, then click them`), by the element `it`
- * holds first: a phrase on `it` or `them` visits each.
+ * holds first: a phrase on `it` or `them` visits each. The rest of a group is held only when one asks.
  */
-const groups = new WeakMap<Locator, Locator[]>();
+const groups = new WeakMap<Locator, () => Promise<Locator[]>>();
 
 /** What a check found, as `it` and `them` for the phrase after: one element, a group, or none. */
-function setThem(ctx: RunCtx, locs: Locator[]): void {
-  ctx.prev = locs[0];
-  if (locs.length > 1) groups.set(locs[0], locs);
+function setThem(ctx: RunCtx, first: Locator | undefined, rest?: () => Promise<Locator[]>): void {
+  ctx.prev = first;
+  if (!first || !rest) return;
+  let all: Promise<Locator[]> | undefined;
+  groups.set(first, () => (all ??= rest().then((more) => [first, ...more])));
 }
 
 /** What `it` holds: the group a check found, or the one element. */
-function itNow(ctx: RunCtx): Locator[] {
-  return ctx.prev ? (groups.get(ctx.prev) ?? [ctx.prev]) : [];
+async function itNow(ctx: RunCtx): Promise<Locator[]> {
+  return ctx.prev ? ((await groups.get(ctx.prev)?.()) ?? [ctx.prev]) : [];
+}
+
+/** What a check found, each held by its identity until a phrase asks for them; those gone by then are none of them. */
+async function setFound(ctx: RunCtx, found: PageNode[]): Promise<void> {
+  const [first, ...more] = found;
+  if (!first) return setThem(ctx, undefined);
+  const { page } = ctx;
+  const { driver } = await pageFrame(page);
+  const held = more.map((n) => heldAt({ ...n, driver }));
+  setThem(
+    ctx,
+    await holdFound(ctx, first),
+    more.length
+      ? async () => {
+          const { snap, driver: now } = await pageFrame(page);
+          const there = held.flatMap((x) => x.in(snap).map((node) => ({ snap, node, driver: now })));
+          return Promise.all(there.map(async (n) => (await holdSame(page, n, Date.now() + waitOf(ctx))).loc));
+        }
+      : undefined,
+  );
 }
 
 /** `it` for the phrase after: the element held, and the query that found it (for `the Button after it`). */
@@ -1450,15 +1476,56 @@ function appInFocus(ctx: RunCtx): App | undefined {
 }
 
 /**
+ * Where a phrase that names a kept element ({{order}}) runs: the app or the page the element is in,
+ * whatever is in focus; undefined where it names none, or its page is closed. A context and a loop
+ * look where the focus is.
+ */
+function homeOf(a: StepAction, ctx: RunCtx): { app: App } | { page: Page } | undefined {
+  let home: { app: App } | { page: Page } | undefined;
+  let first = '';
+  for (const ref of a.word === 'in' || a.word === 'repeat' ? [] : keptIn(a)) {
+    const held = namedInApp(ref);
+    const app = held && allApps(ctx.ti).apps.find((x) => held.isIn(x.host));
+    if (held && !app)
+      throw new PbError('E_NOT_FOUND', `${said(a)}: the app {{${ref.$named}}} was named in is closed`);
+    const page = held ? undefined : pageOfNamed(ref);
+    const at = app ? { app } : page && { page };
+    if (!at) continue;
+    if (home && ('app' in home ? home.app !== app : home.page !== page))
+      throw new PbError(
+        'E_INPUT',
+        `${said(a)}: {{${first}}} and {{${ref.$named}}} are kept in two browsers or apps`,
+        { possibleCause: 'this may be because a line is done in one: a line for each goes where its own is' },
+      );
+    first ||= ref.$named;
+    home ??= at;
+  }
+  // `it`: where the phrase before found it.
+  const page = !home && a.target && 'it' in a.target && ctx.prev ? pageOfHeld(ctx.prev) : undefined;
+  return home ?? (page && !page.isClosed() && page !== ctx.page && !ctx.app ? { page } : undefined);
+}
+
+/** A phrase on the page: where the elements it names are kept, or in focus. The page in focus stays so. */
+async function onItsPage(a: StepAction, ctx: RunCtx): Promise<unknown> {
+  const home = homeOf(a, ctx);
+  if (!home || !('page' in home) || home.page === ctx.page) return onPage(a, ctx);
+  const { page, session, root, at } = ctx;
+  const its = allBrowsers(ctx.ti).sessions.find((s) => s.pages.includes(home.page));
+  Object.assign(ctx, { page: home.page, session: its ?? session, root: undefined, at: {} });
+  try {
+    return await onPage(a, ctx);
+  } finally {
+    Object.assign(ctx, { page, session, root, at });
+  }
+}
+
+/**
  * The open app a phrase runs in: the app in focus, when it does the phrase. A named element
- * ({{order}}) is acted on where it is: in the app it was named in, else on the page.
+ * ({{order}}) is acted on where it is: in the app or on the page it was named in.
  */
 function appFor(a: StepAction, ctx: RunCtx): App | undefined {
-  const named = namedTarget(a.target);
-  if (named) {
-    const held = namedInApp(named);
-    return held && allApps(ctx.ti).apps.find((x) => held.isIn(x.host));
-  }
+  const home = homeOf(a, ctx);
+  if (home) return 'app' in home ? home.app : undefined;
   return a.inBrowser || !doneInApp(a) ? undefined : appInFocus(ctx);
 }
 
@@ -1674,12 +1741,7 @@ async function runPhraseCounted(
     const { triggers } = triggersInForce();
     const items = Object.values(triggers).filter((t) => t !== 'off');
     // Before its first phrase a step has no page of its own yet: the test's page is the one.
-    if (items.length)
-      await notePhraseStart(
-        ctx.ti,
-        ctx.page ?? currentPage(),
-        items.some((t) => (t as { on?: string }).on === 'page load'),
-      );
+    if (items.length) await notePhraseStart(ctx.ti, ctx.page ?? currentPage(), items as TriggerItem[]);
   }
   // Live reserved objects the step reads are worked out again (within their cache) before each phrase.
   if (ctx.sentence && /\$[A-Z]/.test(ctx.sentence))
@@ -1879,12 +1941,19 @@ async function applyContexts(list: NonNullable<StepAction['contexts']>, ctx: Run
       const loc = await findPlace(t, ctx);
       if ('it' in t) {
         const now = await nodeNow(loc);
-        return { q: `ref=${now?.node.ref}`, held: loc };
+        if (!now) throw new PbError('E_STALE_REF', '"it" was removed');
+        return { q: heldQuery(heldAt(now)), held: loc };
       }
       const { find, t: own } = await finderFor(ctx, t);
       return { q: find.words(own), held: loc };
     },
     first: (ts) => waitShown(ts, lists, false, lists.timeout),
+    named: (ref) => holdNamed(ref, ctx),
+    async read(item) {
+      const found = await lexFound(item, pageEvaluator(ctx), waitOf(ctx));
+      const { driver } = await pageFrame(ctx.page);
+      return found.map((n) => heldAt({ ...n, driver }));
+    },
   });
   ctx.prev = undefined;
   ctx.at = state;
@@ -2324,6 +2393,10 @@ const pageEvaluator = (ctx: RunCtx) =>
   stepEvaluator(
     (d) => finderFor(ctx, d),
     async () => (ctx.prev ? nodeNow(ctx.prev) : undefined),
+    async (words, alone) => {
+      const ref = namedIn(words);
+      return ref && namedNow(ref, async () => nodeNow(await namedOnPage(ref, ctx, { wait: ONCE_MS, alone })));
+    },
   );
 
 // A profile's own value types apply where it is in force.
@@ -2359,20 +2432,36 @@ async function nameHere(a: StepAction, ctx: RunCtx): Promise<void> {
     const app = a.inApp ? await findApp(ctx.ti, a.inApp, appOpts(ctx)) : appFor(a, ctx)!;
     return lookInApp(app, ctx).name(a, placeIn(app, ctx));
   }
-  return nameFound<Locator>(a, {
-    ev: pageEvaluator(ctx),
-    async own(x) {
-      // A context phrase made its thing the place the next phrases look in; anything else left it in prev.
-      const loc = x.word === 'in' ? ctx.root : (ctx.prev ?? (await findOne(x.target!, ctx)));
-      return loc && { held: loc, now: () => nodeNow(loc) };
-    },
-    every: (t) => foundSet({ ...t, every: true }, { ...ctx, prev: undefined }),
-    hold: (n) => holdFound(ctx, n),
-    async store(name, loc, what) {
-      const from = await keepPagePlace(ctx, lookedFrom(a, ctx.at));
-      await nameLocator(name, loc, { type: typeNamed(what), description: what, from });
-    },
-  });
+  const early = ctx.toName?.by === a.nameAs ? ctx.toName?.found : undefined;
+  ctx.toName = undefined;
+  const p = namingOn(ctx, a);
+  return early ? keepNamed(a, p, early) : nameFound<Locator>(a, p);
+}
+
+/** How a phrase's name is given on this page. `acted` is the element it is about to act on, before it does. */
+const namingOn = (ctx: RunCtx, a: StepAction, acted?: { loc: Locator } & PageNode) => ({
+  ev: pageEvaluator(ctx),
+  async own(x: StepAction) {
+    if (acted) return { held: acted.loc, now: async () => acted };
+    // A context phrase made its thing the place the next phrases look in; anything else left it in prev.
+    const loc = x.word === 'in' ? ctx.root : (ctx.prev ?? (await findOne(x.target!, ctx)));
+    return loc && { held: loc, now: () => nodeNow(loc) };
+  },
+  every: (t: Description) => foundSet({ ...t, every: true }, { ...ctx, prev: undefined }),
+  hold: (n: PageNode) => holdFound(ctx, n),
+  async store(name: string, loc: Locator, what: string) {
+    const from = keepPlace(lookedFrom(a, ctx.at));
+    await nameLocator(name, loc, { type: typeNamed(what), description: what, from });
+  },
+});
+
+/** A phrase that names the place of what it acts on (`click the "Delete" Button in the 1st Row as "r"`) finds it before it acts. */
+async function nameBefore(a: StepAction, ctx: RunCtx, acted?: { loc: Locator } & PageNode): Promise<void> {
+  // Of a set, the last one's; what the evaluator reads is the same for each.
+  if (!namesPlace(a) || (!acted && ctx.toName?.by === a.nameAs)) return;
+  const found = await toName<Locator>(a, namingOn({ ...ctx }, a, acted)).catch(() => undefined);
+  // Not found now, it is looked for after the phrase, which says so where it is not there either.
+  if (found) ctx.toName = { by: a.nameAs!, found };
 }
 
 const notedOverrides = new Set<string>();
@@ -2391,6 +2480,7 @@ function lexOn(a: StepAction, ctx: RunCtx): LexPlace {
     ev: pageEvaluator(ctx),
     kit: kitOf(ctx),
     async on(b, n) {
+      await nameBefore(a, ctx);
       ctx.prev = await holdFound(ctx, n);
       return onPage(b, ctx);
     },
@@ -2400,7 +2490,7 @@ function lexOn(a: StepAction, ctx: RunCtx): LexPlace {
       const surface = surfaceOf(ctx);
       await surface.each(b, { it: true }, (hit) => surface.drag(hit, at, pathOf(b)));
     },
-    them: async (found) => setThem(ctx, await Promise.all(found.map((n) => holdFound(ctx, n)))),
+    them: (found) => setFound(ctx, found),
     idle: (why) => noActionLabel(a, why),
   };
 }
@@ -3173,7 +3263,7 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
     return;
   }
   const app = appFor(a, ctx);
-  if (!app) return onPage(a, ctx);
+  if (!app) return onItsPage(a, ctx);
   await preResolve(a, ctx);
   return runInApp(a, app, ctx, placeIn(app, ctx));
 }
@@ -3182,15 +3272,13 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
 async function onPage(a: StepAction, ctx: RunCtx): Promise<unknown> {
   // A named element as the target: {{order}} or {{order.live}} by identity,
   // {{order.query}} by its description again.
-  const named = namedTarget(a.target);
-  if (named && namedInApp(named))
-    throw new PbError('E_NOT_FOUND', `${said(a)}: the app it was named in is closed`);
+  const named = a.word === 'in' ? undefined : namedTarget(a.target);
   if (named) {
     if (!ctx.page) throw noBrowser();
     ctx.prev = await namedOnPage(named, ctx);
     return onPage({ ...a, target: { it: true } }, ctx);
   }
-  if (a.lex) return lexPhrase(a, lexOn(a, ctx));
+  if (a.lex && a.word !== 'in') return lexPhrase(a, lexOn(a, ctx));
   await preResolve(a, ctx);
   if (listOf(a.target) && a.word !== 'in' && a.word !== 'wait for') return overList(a, listsOn(ctx));
   // A step that says where to go opens a browser when none is open:
@@ -3300,8 +3388,7 @@ async function onPage(a: StepAction, ctx: RunCtx): Promise<unknown> {
         await applyContexts(a.contexts, ctx);
         return;
       }
-      const t = a.target as Description;
-      if (inTab(a)) return goToTab(ctx, await tabOf({ word: a.word, value: t.text }, ctx));
+      if (inTab(a)) return goToTab(ctx, await tabOf({ word: a.word, value: (a.target as Description).text }, ctx));
       await applyContexts({ by: 'and', items: [a] }, ctx);
       return;
     }
@@ -3389,18 +3476,22 @@ function surfaceOf(ctx: RunCtx): Surface<Locator> {
     async count(thing) {
       if ('it' in thing) {
         let n = 0;
-        for (const l of itNow(ctx)) if (await nodeNow(l)) n++;
+        for (const l of await itNow(ctx)) if (await nodeNow(l)) n++;
         return n;
       }
       const { find, t: own } = await finderFor(ctx, thing);
       return find.count(finding(own), own);
+    },
+    async elsewhere(thing) {
+      const { find, t } = await finderFor(ctx, thing);
+      return find.elsewhere(t);
     },
     async now(thing, m) {
       const locs = await findNow(thing, ctx, m ?? ctx.mode);
       if (locs[0] && !('it' in thing)) ctx.prev = locs[0];
       return locs;
     },
-    them: (locs) => setThem(ctx, locs),
+    them: ([first, ...rest]) => setThem(ctx, first, rest.length ? async () => rest : undefined),
     async inside(l, q) {
       const at = await nodeNow(l);
       if (!at) return undefined;
@@ -3540,11 +3631,12 @@ async function eachOnPage(
     ctx.prev = loc;
     ctx.acted = loc;
     if (n && ctx.kept) ctx.kept.acted ??= n.ref;
+    if (n && found) await nameBefore(a, ctx, { loc, snap: found, node: n });
     await visit(loc);
   };
   // `it`: the element the step before acted on, held by its identity.
   if ('it' in thing) {
-    const all = itNow(ctx);
+    const all = await itNow(ctx);
     if (!all.length) throw new PbError('E_INPUT', '"it" has nothing to refer to');
     // One element, or each of the group a check found; after it, `it` is the same again.
     for (const loc of all) {
@@ -3552,7 +3644,7 @@ async function eachOnPage(
       const now = isHeld(loc) ? await nodeNow(loc) : undefined;
       await asAPerson(loc, now?.node);
     }
-    setThem(ctx, all);
+    setThem(ctx, all[0], all.length > 1 ? async () => all.slice(1) : undefined);
     return;
   }
   const d = thing as Description;
@@ -3574,7 +3666,6 @@ async function eachOnPage(
     ctx.mode,
     still ? () => ({ ...currentSettings().reveal, scroll: false }) : undefined,
   );
-  const held = (n: SNode) => hold(ctx.page, host.last!, host.driver as BrowserDriver, n);
   if (still && !('it' in thing) && !isMany(d)) {
     const first = (await find.now(a, own))[0];
     if (first && !inWindow(host.last!, first))
@@ -3594,7 +3685,12 @@ async function eachOnPage(
     if (n < 2) throw notSeveral(d, n);
   }
   try {
-    await notFoundSaid(a, ctx, () => find.each(a, own, async (n) => asAPerson(await held(n), n, host.last!)));
+    await notFoundSaid(a, ctx, () =>
+      find.each(a, own, async (n) => {
+        const at = await holdOn(ctx, host, n);
+        return asAPerson(at.loc, at.node, at.snap);
+      }),
+    );
   } catch (e) {
     // every / all with nothing to act on is an error, as with "repeat for every" (the same word
     // means the same thing).

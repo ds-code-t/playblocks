@@ -91,6 +91,8 @@ export interface Surface<H = unknown> {
    * (none leaves nothing to refer to).
    */
   them(hits: H[]): void;
+  /** Why a thing not found may stand somewhere else on the page (it is looked for in the Main Area). */
+  elsewhere(thing: Target): Promise<string | undefined>;
   /** What a person sees of an element now; undefined when it is gone. */
   seen(hit: H): Promise<Seen | undefined>;
   /** The first element inside one that a query names (a disclosure's summary, a Close Button). */

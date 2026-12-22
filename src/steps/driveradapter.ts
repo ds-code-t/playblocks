@@ -2,12 +2,13 @@
 // Workbench's `step`. Input goes to the driver as gestures, in the host's turn (the desktop lock).
 import type { Page } from '@playwright/test';
 import { type Driver, type Gesture, gestureKind } from '../driver/index.ts';
-import { goInHistory } from '../driver-browser/index.ts';
+import { type BrowserDriver, goInHistory } from '../driver-browser/index.ts';
 import { recordEvent } from '../records/index.ts';
 import { PbError } from '../registry/index.ts';
 import type { Snapshot, SNode } from '../snapshot/index.ts';
 import { feedOf } from '../watch/index.ts';
 import type { StepAction, Target } from './grammar.ts';
+import { followed } from './pagefind.ts';
 import { lookOf, seenOf, takesTyping } from './seen.ts';
 import type { PageControls, Surface } from './surface.ts';
 
@@ -25,12 +26,16 @@ interface Finding {
   each(a: StepAction, thing: Target, visit: (n: SNode) => Promise<unknown>): Promise<void>;
   /** The element as it is when it may take a gesture (a disabled one is waited for until it is enabled). */
   ready(n: SNode, g: Gesture): Promise<SNode>;
+  /** The same element found anew: the page drew it again since it was found. */
+  same(n: SNode): Promise<SNode>;
   /** How many elements a thing names in a fresh snapshot. */
   count(a: StepAction, thing: Target): Promise<number>;
   /** The context's element (`in the "Notes" Textbox, …`), if any. */
   root(): Promise<SNode | undefined>;
   /** The elements a thing names in a fresh snapshot, in the mode given. */
   now(a: StepAction, thing: Target, mode?: 'human' | 'full'): Promise<SNode[]>;
+  /** Why a thing not found may stand somewhere else. */
+  elsewhere(thing: Target): Promise<string | undefined>;
   /** What a check found, as `it` and `them` for the phrase after. */
   them(nodes: SNode[]): void;
   /** The same element in a fresh snapshot, and that snapshot; undefined when it is gone. */
@@ -41,9 +46,34 @@ interface Finding {
   isA(n: SNode, types: readonly string[]): Promise<string | undefined>;
 }
 
-/** The driver's surface. */
-export function driverSurface(h: DriverSide, finding: Finding): Surface<SNode> {
+/** The driver's surface; `timeout` is how long an element is waited for to take its input (ms). */
+export function driverSurface(h: DriverSide, finding: Finding, timeout: number): Surface<SNode> {
   const page = h.page;
+  /**
+   * Input to elements found: one that is gone when it is asked for was drawn again since, so it is found
+   * anew and given it. Nothing was given to one that is gone.
+   */
+  const giving = async (
+    at: (SNode | undefined)[],
+    /** The ref the input goes to. */
+    spot: (n: SNode, i: number) => string,
+    give: (refs: string[]) => Promise<void>,
+  ): Promise<void> => {
+    let nodes = at;
+    for (const end = Date.now() + timeout; ; ) {
+      try {
+        // A page's element is followed while its input waits for it to be ready.
+        if (nodes.length === 1 && nodes[0] && page && 'actThrough' in h.driver)
+          await followed(h.driver as BrowserDriver, spot(nodes[0], 0), timeout);
+        return await h.input(() => give(nodes.map((n, i) => (n ? spot(n, i) : 'page'))));
+      } catch (e) {
+        if ((e as PbError).code !== 'E_STALE_REF' || !nodes.some(Boolean) || Date.now() >= end) throw e;
+        const found: (SNode | undefined)[] = [];
+        for (const n of nodes) found.push(n && (await finding.same(n)));
+        nodes = found;
+      }
+    }
+  };
   const controls: PageControls | undefined = page && {
     goto: (u) => page.goto(u),
     back: () => goInHistory(page, 'back'),
@@ -58,6 +88,7 @@ export function driverSurface(h: DriverSide, finding: Finding): Surface<SNode> {
     count: finding.count,
     now: finding.now,
     them: finding.them,
+    elsewhere: finding.elsewhere,
     async seen(n) {
       const got = await finding.again(n);
       return got && seenOf(got.snap, got.node);
@@ -74,8 +105,8 @@ export function driverSurface(h: DriverSide, finding: Finding): Surface<SNode> {
       const n = at && (await finding.ready(at, g));
       noteInput(h.kind, g, n?.box);
       // A press on a control the page draws itself goes to its drawing.
-      const ref = ('pointer' in g && n?.press) || (n?.ref ?? 'page');
-      await h.input(() =>
+      const spot = (x: SNode) => ('pointer' in g && x.press) || x.ref;
+      await giving([n], spot, ([ref]) =>
         page && 'text' in g
           ? feedOf(page).whileTyping(g.text, (untold) => h.driver.act(ref, { ...g, untold }))
           : h.driver.act(ref, g),
@@ -84,8 +115,10 @@ export function driverSurface(h: DriverSide, finding: Finding): Surface<SNode> {
     async drag(from, to, path) {
       const drag = h.driver.drag?.bind(h.driver);
       if (!drag) throw new PbError('E_UNSUPPORTED', `this ${h.kind} driver cannot drag`);
-      await h.input(() =>
-        drag(from.press ?? from.ref, 'by' in to ? { dx: to.by.x, dy: to.by.y, path } : { ref: to.ref, path }),
+      const onto = 'by' in to ? undefined : to;
+      const spot = (x: SNode, i: number) => (i ? x.ref : (x.press ?? x.ref));
+      await giving(onto ? [from, onto] : [from], spot, ([ref, over]) =>
+        drag(ref, 'by' in to ? { dx: to.by.x, dy: to.by.y, path } : { ref: over, path }),
       );
     },
     look: async (n) => lookOf(n),

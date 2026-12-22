@@ -192,7 +192,9 @@ export function select<N>(backend: Backend<N>, q: string | Node, opts: SelectOpt
           engine = `@${named[1]}`;
           break;
         }
-        const r = backend.operand(n.src, scope, { threshold: thresholds.at(-1) }, n.thing);
+        // A thing is read as it is: its label is for a message, and worked out for one.
+        const src = n.thing === undefined ? n.src : '';
+        const r = backend.operand(src, scope, { threshold: thresholds.at(-1) }, n.thing);
         out = r.nodes;
         engine = r.engine;
         if (r.scores?.size)
@@ -248,7 +250,9 @@ export function select<N>(backend: Backend<N>, q: string | Node, opts: SelectOpt
         `"${n.src}" took ${Math.round(ms)} ms; picture operands are slow, so narrow the scope first`,
       );
     stages.push({
-      part: formatQuery(n),
+      get part() {
+        return formatQuery(n);
+      },
       op: n.op,
       ...(engine ? { engine } : {}),
       in: scope.length,
@@ -263,8 +267,13 @@ export function select<N>(backend: Backend<N>, q: string | Node, opts: SelectOpt
   const nodes = run(tree, backend.all(), false);
   return {
     nodes,
-    query: typeof q === 'string' ? q : formatQuery(tree),
-    parsed: grouping(tree),
+    // What was asked, in words, for who explains it.
+    get query() {
+      return typeof q === 'string' ? q : formatQuery(tree);
+    },
+    get parsed() {
+      return grouping(tree);
+    },
     stages,
     warnings,
   };

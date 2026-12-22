@@ -16,11 +16,26 @@
 // the test goes on.
 import type { Page, TestInfo } from '@playwright/test';
 import { currentScope, type Scope } from '../data/index.ts';
-import { documentOf, outside } from '../driver-browser/index.ts';
+import { documentOf, outside, shot } from '../driver-browser/index.ts';
 import { costsNow } from '../own/index.ts';
-import { effectiveSignals, recordEvent, scanOwn, textMatcher } from '../records/index.ts';
+import {
+  currentStepPath,
+  decodePicture,
+  DEFAULT_SIGNALS,
+  effectiveSignals,
+  eventsAfter,
+  liveEntries,
+  lookedForAt,
+  recordEvent,
+  scanLog,
+  scanOwn,
+  scanPictures,
+  type SignalDef,
+  textMatcher,
+} from '../records/index.ts';
 import type { TriggerItem, Triggers } from '../settings/index.ts';
 import { pageFrame } from './capture.ts';
+import { watchRows } from './watching.ts';
 
 interface State {
   fired: number;
@@ -35,7 +50,20 @@ interface State {
   print?: string;
   /** How often PlayBlocks' own cost had rung its signal when it last looked. */
   rung?: number;
+  /** How far the test's log and its pages' rows went when it last looked. */
+  read?: Read;
 }
+
+/** How far the test's events (their file) and its pages' watch rows have been read. */
+interface Read {
+  mark: number;
+  row: number;
+}
+
+const readTo = (ti: TestInfo): Read => ({
+  mark: eventsAfter().mark,
+  row: watchRows(ti).at(-1)?.seq ?? 0,
+});
 
 const started = new WeakMap<object, number>();
 const states = new WeakMap<object, Map<string, State>>();
@@ -57,7 +85,7 @@ export function triggerTestEnd(ti: TestInfo): void {
 // What the page was when the current phrase began: a trigger first checked at the end of
 // that phrase takes its baseline from here, so the load or URL change the phrase itself caused
 // counts (the first navigation fires a page-load trigger).
-const phraseStart = new WeakMap<object, { doc?: string; url?: string; noPage?: boolean }>();
+const phraseStart = new WeakMap<object, { doc?: string; url?: string; noPage?: boolean; read?: Read }>();
 
 /** Which document a page shows, asked from outside: a new one after every load. */
 async function docOf(page: Page | undefined): Promise<string | undefined> {
@@ -67,16 +95,18 @@ async function docOf(page: Page | undefined): Promise<string | undefined> {
 }
 
 /**
- * A phrase begins: note the page's address, and which document it shows when a page-load trigger
- * is in force (one quick call to the browser then; none otherwise).
+ * A phrase begins: note the page's address, which document it shows when a page-load trigger is in force
+ * (one quick call to the browser then; none otherwise), and how far the log goes when one waits for a signal.
  */
 export async function notePhraseStart(
   ti: TestInfo | undefined,
   page: Page | undefined,
-  loads: boolean,
+  inForce: TriggerItem[],
 ): Promise<void> {
   if (!ti) return;
+  const loads = inForce.some((t) => t.on === 'page load');
   phraseStart.set(ti, {
+    ...(inForce.some((t) => t.on === 'signal') ? { read: readTo(ti) } : {}),
     url: page && !page.isClosed() ? page.url() : undefined,
     // No page yet: the first page this phrase opens and loads is a load (and a URL change).
     ...(!page ? { noPage: true, doc: '', url: '' } : {}),
@@ -155,7 +185,7 @@ export async function fireTriggersAt(
       s = {
         fired: 0,
         lastAt: 0,
-        ...(base ? { doc: base.doc, url: base.url } : {}),
+        ...(base ? { doc: base.doc, url: base.url, read: base.read } : {}),
         ...(kit.page ? { loads: loadCounts.get(kit.page) ?? 0 } : {}),
       };
       // every is a timer: it marks the row due on time; the row acts at the next safe point.
@@ -205,27 +235,34 @@ export async function fireTriggersAt(
       case 'signal': {
         if (point !== 'step' || !item.signal) break;
         const { currentSettings } = await import('../settings/index.ts');
-        const def = effectiveSignals(currentSettings().signals)[item.signal];
-        const pats = def?.on.text ?? [];
-        let said = '';
-        if (def?.on.own) {
-          // The numbers are at hand: nothing is read from the page.
-          const hits = scanOwn({ [item.signal]: def }, costsNow(), 'live');
-          holds = hits.length > (s.rung ?? 0);
-          s.rung = hits.length;
-          said = `: ${hits.at(-1)?.m}`;
+        const signals = currentSettings().signals;
+        const def = effectiveSignals(signals)[item.signal];
+        if (!def) {
+          // Switched off here it is not looked for; one nobody defined is a line that can never do anything.
+          if (
+            !s.fired &&
+            !unknown.has(s) &&
+            signals?.[item.signal] !== 'off' &&
+            !DEFAULT_SIGNALS[item.signal]
+          )
+            recordEvent({
+              type: 'log',
+              level: 'warn',
+              msg: `no signal is called "${item.signal}", so "${name}" never fires (signals.registry lists them)`,
+            });
+          unknown.add(s);
+          break;
         }
-        if (!holds && pats.length) {
-          const text = (await pageNow(kit.page))?.text ?? '';
-          holds = pats.some((p) => !!textMatcher(p)(text));
-          said = '';
-        }
+        const said = await signalSeen(item.signal, def, s, ti, kit.page);
+        holds = said !== undefined;
         if (holds)
           recordEvent({
             type: 'log',
             level: 'warn',
-            msg: `signal ${item.signal} seen live (trigger ${name})${said}`,
+            msg: `signal ${item.signal} seen live (trigger ${name}): ${said}`,
           });
+        // What this line writes and does is no sign of the signal itself.
+        s.read = readTo(ti);
         break;
       }
     }
@@ -235,7 +272,58 @@ export async function fireTriggersAt(
     s.lastAt = now;
     recordEvent({ type: 'trigger', name, on: item.on, fired: s.fired });
     await kit.fire(name, item);
+    if (s.read) s.read = readTo(ti);
   }
+}
+
+/** The whenever lines told already that nobody defined their signal. */
+const unknown = new WeakSet<State>();
+
+/**
+ * What says that a signal shows now, or undefined: PlayBlocks' own cost since the last look, a line logged
+ * since then (PlayBlocks' log, the page's console, errors and requests), words on the page, or the screen
+ * itself (a picture on it, or nothing). Each is asked as the signals of a run are after it, and only
+ * what the signal is on is read.
+ */
+async function signalSeen(
+  name: string,
+  def: SignalDef,
+  s: State,
+  ti: TestInfo,
+  page: Page | undefined,
+): Promise<string | undefined> {
+  const { on } = def;
+  const one = { [name]: { ...def, where: undefined } };
+  let seen: string | undefined;
+  if (on.own) {
+    // The numbers are at hand: nothing is read from the page.
+    const hits = scanOwn(one, costsNow(), 'live');
+    if (hits.length > (s.rung ?? 0)) seen = hits.at(-1)?.m;
+    s.rung = hits.length;
+  }
+  if (on.log) {
+    const { mark, row } = s.read ?? readTo(ti);
+    seen ??= scanLog(one, liveEntries(eventsAfter(mark).events, watchRows(ti, row)), 'live')[0]?.m;
+  }
+  const open = page && !page.isClosed() ? page : undefined;
+  const at = { ...(open ? { url: open.url() } : {}) };
+  if (!lookedForAt(def, at, () => ({ ...at, steps: currentStepPath().split(' > ') }))) return undefined;
+  if (seen !== undefined || !open) return seen;
+  if (on.text?.length) {
+    const text = (await pageNow(open))?.text ?? '';
+    for (const p of on.text) seen ??= textMatcher(p)(text);
+  }
+  // A page no step has opened yet shows nothing, and is no blank screen.
+  if (seen === undefined && (on.image || (on.blank && open.url() !== 'about:blank'))) {
+    const png = await shot(open, { measured: true, scale: 'css' }).catch(() => undefined);
+    const now = png && decodePicture(png);
+    const shown = [
+      { img: 'before', chg: 0, same: true },
+      { img: 'now', chg: 1 },
+    ];
+    if (now) seen = scanPictures(one, shown, () => now, 'live').hits[0]?.m;
+  }
+  return seen;
 }
 
 // ---------- running alongside: the watchdogs ----------

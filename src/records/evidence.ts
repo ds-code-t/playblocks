@@ -27,6 +27,7 @@ import {
   SIGNAL_SCAN_DEFAULTS,
   type SignalMap,
   type SignalScan,
+  placesOf,
   scanLog,
   scanOwn,
   scanPictures,
@@ -278,11 +279,12 @@ export function writeEvidence(inp: EvidenceInput, tpl: Templates, history?: Hist
   let hits: Hit[] = [];
   const notChecked: string[] = [];
   // What PlayBlocks itself cost is asked after every test, passed ones too: the numbers are at hand.
-  const own = scanOwn(signals, runCost(entries), 'end');
+  const places = placesOf(entries);
+  const own = scanOwn(signals, runCost(entries), 'end', places);
   if (failed || scan.passed === 'end') {
     const deadline = Date.now() + scan.budgetMs;
-    hits.push(...scanLog(signals, entries, 'end'));
-    if (Date.now() < deadline) hits.push(...scanText(signals, texts, 'end'));
+    hits.push(...scanLog(signals, entries, 'end', places));
+    if (Date.now() < deadline) hits.push(...scanText(signals, texts, 'end', places));
     else notChecked.push('on-screen text (budget)');
     const cache = new Map<string, Pic | undefined>();
     const load = (img: string) => {
@@ -297,7 +299,7 @@ export function writeEvidence(inp: EvidenceInput, tpl: Templates, history?: Hist
       return cache.get(img);
     };
     if (Date.now() < deadline) {
-      const p = scanPictures(signals, shots, load, 'end', deadline);
+      const p = scanPictures(signals, shots, load, 'end', deadline, places);
       hits.push(...p.hits);
       notChecked.push(...p.notChecked);
     } else notChecked.push('pictures (budget)');

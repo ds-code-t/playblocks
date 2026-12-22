@@ -7,8 +7,11 @@ import type { Description } from '../element-types/index.ts';
 import { PbError } from '../registry/index.ts';
 import { parseQuery } from '../select/index.ts';
 import type { Query } from '../snapshot/index.ts';
+import { namedElement } from '../data/index.ts';
 import type { DriverState } from './finder.ts';
 import { listOf, type StepAction, type Target } from './grammar.ts';
+import { type HeldNode, heldThing } from './held.ts';
+import { atKept, namedIn, type NamedTarget } from './named.ts';
 
 /** What contexts need of where the line runs. `H` is what is kept of an anchor there. */
 interface ContextPlace<H> {
@@ -19,6 +22,21 @@ interface ContextPlace<H> {
   at(t: Target): Promise<{ q: Query; held: H }>;
   /** The place in the list of the first of these that is there, waited for. */
   first(ts: Target[]): Promise<number>;
+  /** An element kept under a name, held. */
+  named(ref: NamedTarget): Promise<HeldNode>;
+  /** What an anchor only the evaluator reads finds (`in the Row with a Cell that is 5, …`), waited for and held. */
+  read(a: StepAction): Promise<HeldNode[]>;
+}
+
+/** What a context is to: its things, each a description, or the element a name or the evaluator gives. */
+async function anchorsOf<H>(item: StepAction, p: ContextPlace<H>): Promise<Target[]> {
+  const q = item.lex?.query;
+  const kept = q?.kind === 'value' && q.quote === 'template' ? namedIn(q.text) : undefined;
+  if (kept) return [heldThing(await p.named(kept), namedElement(kept.$named)?.type)];
+  if (q) return (await p.read(item)).map((n) => heldThing(n));
+  const out: Target[] = [];
+  for (const t of listOf(item.target)?.items ?? [item.target!]) out.push(await atKept(t, (r) => p.named(r)));
+  return out;
 }
 
 /**
@@ -34,11 +52,12 @@ export async function contextsOf<H>(
   const placed: Description['context'] = [];
   const apart: Description['context'] = [];
   let by = list.by;
-  let anchors = list.items.flatMap((item) => {
+  let anchors: { item: StepAction; x: Target }[] = [];
+  for (const item of list.items) {
     const l = listOf(item.target);
     if (l && list.items.length === 1) by = l.joined === 'or' || l.quantifier === 'any' ? 'or' : 'and';
-    return (l ? l.items : [item.target!]).map((x) => ({ item, x }));
-  });
+    for (const x of await anchorsOf(item, p)) anchors.push({ item, x });
+  }
   // Areas joined by or: the first that is there, and nothing is asked of the others.
   if (by === 'or' && anchors.length > 1 && anchors.every(({ item }) => !item.not && !item.relation))
     anchors = [anchors[await p.first(anchors.map(({ x }) => x))]];

@@ -591,6 +591,7 @@ export function buildEntries(b: BuildInput, tpl: Templates): { entries: Entry[];
       ...(src === 'pageerror' || w.level === 'error' ? { lvl: 'error' } : {}),
       ...(typeof w.seq === 'number' ? { ref: [`w${w.seq}`] } : {}),
       ...(link || why ? { d: { ...(link ?? {}), ...(why ?? {}) } } : {}),
+      ...(kind === 'nav' && w.url ? { d: { url: w.url } } : {}),
     });
   }
   rows.sort((a, b) => a.t - b.t);
@@ -622,4 +623,12 @@ export function entryLine(e: Entry, run?: string): string {
   const where = e.st ? ` st${e.st}` : '';
   const flags = `${e.ok === false ? ' FAIL' : ''}${e.lvl && e.lvl !== 'info' ? ` ${e.lvl}` : ''}`;
   return `${ptr}${where} ${e.k}${e.src && e.src !== e.k ? `/${e.src}` : ''}${flags}: ${e.msg}${e.tpl ? ` (${e.tpl})` : ''}`;
+}
+
+/** What a running test recorded, and its pages' watch rows, as the entries its log will have, in the same words. */
+export function liveEntries(events: Record<string, unknown>[], watch: object[]): Entry[] {
+  const run = { title: '', status: 'passed', startedAt: 0, ms: 0, steps: [], errors: [] };
+  const rows = watch as Record<string, unknown>[];
+  // The first is the test's own.
+  return buildEntries({ ...run, events, watch: rows }, new Templates()).entries.slice(1);
 }

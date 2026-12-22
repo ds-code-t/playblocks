@@ -14,6 +14,7 @@ import {
   type SignalScan,
   VISUAL_DEFAULTS,
   type VisualSettings,
+  whereProblem,
 } from '../records/index.ts';
 import { editDistance, type Level, LEVELS, PbError, TAG_AXES } from '../registry/index.ts';
 import { type RecipeSetting, THRESHOLDS, type Thresholds } from '../snapshot/index.ts';
@@ -329,6 +330,11 @@ function signalOn(on: unknown, name: string, where: string): void {
   if (!on || typeof on !== 'object' || !['text', 'image', 'blank', 'log', 'own'].some((x) => x in on))
     throw new PbError('E_INPUT', `setting "${name}" in ${where} is { text | image | blank | log | own }`);
   const wrong = 'own' in on && ownMatchProblem(on.own);
+  if (wrong) throw new PbError('E_INPUT', `setting "${name}" in ${where}: ${wrong}`);
+}
+
+function signalWhere(at: unknown, name: string, where: string): void {
+  const wrong = whereProblem(at);
   if (wrong) throw new PbError('E_INPUT', `setting "${name}" in ${where}: ${wrong}`);
 }
 
@@ -989,7 +995,7 @@ export const SETTINGS = {
   },
   signals: {
     about:
-      "Signals to flag, by name: { about, level: info | warn | error, on: { text: ['\"Exact\"', \"'any case'\", '/regex/'], image: { builtin | file, likeness }, blank: 0.99995, log: { source, level, status: '>=500', text }, own: { ms: 'budget' } | { climbs: 50, stretches: 3 } }, where }. PlayBlocks' own are on (page-not-found, something-went-wrong, server-5xx, ...; playblocks-slow and playblocks-memory flag PlayBlocks' own cost). What a signal is is defined in a profile (the root profile or a named one); any block switches one off for itself with name: 'off'. Signals never change what a test does.",
+      "Signals to flag, by name: { about, level: info | warn | error, on: { text: ['\"Exact\"', \"'any case'\", '/regex/'], image: { builtin | file, likeness }, blank: 0.99995, log: { source, level, status: '>=500', text }, own: { ms: 'budget' } | { climbs: 50, stretches: 3 } }, where: { url: words of the page's address, step: words of the step } (only there) }. PlayBlocks' own are on (page-not-found, something-went-wrong, server-5xx, ...; playblocks-slow and playblocks-memory flag PlayBlocks' own cost). What a signal is is defined in a profile (the root profile or a named one); any block switches one off for itself with name: 'off'. Signals never change what a test does.",
     example:
       "signals: { 'out-of-stock': { about: 'The shop ran out', level: 'warn', on: { text: ['\"Out of stock\"'] } } }",
     when: 'end',
@@ -1001,6 +1007,7 @@ export const SETTINGS = {
               check: signalOn,
               required: true,
             }),
+            where: any<NonNullable<SignalDef['where']>>('{ url, step }')({ check: signalWhere }),
           },
           { open: true, asWritten: true },
         ),

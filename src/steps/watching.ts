@@ -13,7 +13,7 @@ import {
   withoutTyped,
 } from '../template/index.ts';
 import { currentSettings, onBlockProfile, timelineOf } from '../settings/index.ts';
-import { diagnose, setWatchMasker, Watch } from '../watch/index.ts';
+import { diagnose, setWatchMasker, Watch, type WatchRow } from '../watch/index.ts';
 import { bellListens, startBell } from './bell.ts';
 import { failureCopyLines, failureEvidence } from './failurecopy.ts';
 import { investigationOf } from './investigate.ts';
@@ -59,6 +59,10 @@ export async function watchPage(ti: TestInfo | undefined, page: Page | undefined
   // The failure recording, when the setting asks for it.
   await recordPage(ti, page).catch(() => undefined);
 }
+
+/** The rows of the test's pages after one (all of them with none given). */
+export const watchRows = (ti: TestInfo, after = 0): WatchRow[] =>
+  watches.get(ti)?.rows.filter((r) => r.seq > after) ?? [];
 
 /** Mark the step that is running, so every row carries it. */
 export function watchStep(ti: TestInfo | undefined, title: string): void {

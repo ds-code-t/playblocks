@@ -192,7 +192,7 @@ export async function findNamed<T>(
   const back = await other(el);
   if (back === undefined)
     throw new PbError(
-      'E_STATE',
+      'E_NOT_FOUND',
       `{{${el.name}}} is found neither by its identity nor by its description (${el.description})`,
       {
         possibleCause: 'this may be because the element is gone from the page since it was named',

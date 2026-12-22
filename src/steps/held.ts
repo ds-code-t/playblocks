@@ -1,0 +1,203 @@
+// An element held, not described: what `it` is, the place a context or a loop's pass looks in, and one
+// kept under a name. It is found by its identity in each frame a step reads, so a page that draws its
+// list again between two looks still gives the same element. A query and a description take one as they
+// take any thing (`Description.held`).
+import { type Description, type Held, thingLabel } from '../element-types/index.ts';
+import { recordEvent } from '../records/index.ts';
+import type { Node } from '../select/index.ts';
+import { currentSettings } from '../settings/index.ts';
+import {
+  type Identity,
+  IDENTITY_KEYS,
+  identityOf,
+  type Query,
+  replay,
+  type Snapshot,
+  type SNode,
+} from '../snapshot/index.ts';
+import type { DriverHost } from './finder.ts';
+import { typeOf } from './naming.ts';
+import { trustedKeys } from './profiles.ts';
+
+/** The trusted list in force and the identity limits, as the one "same element" takes them. */
+export const trusted = () => {
+  const set = currentSettings().identity as Partial<{ rows: number; spots: number }> | undefined;
+  return { trusted: trustedKeys(IDENTITY_KEYS), rows: set?.rows ?? 3000, spots: set?.spots ?? 60 };
+};
+/** The identity setting's limits. */
+export const limits = () => {
+  const { rows, spots } = trusted();
+  return { rows, spots };
+};
+/** A lower entry of the trusted list pointing elsewhere is a note in the run log. */
+export const noted = <T extends { note?: string }>(r: T): T => {
+  if (r.note) recordEvent({ type: 'log', level: 'info', msg: `finding it again: ${r.note}` });
+  return r;
+};
+
+/** The live element behind each ref of a frame, as the driver that read it tells them. */
+const live = new WeakMap<Snapshot, (ref: string) => string | undefined>();
+
+/** What a frame was read by: a host, or a page's driver and the frame it just read. */
+type ReadBy = Pick<DriverHost, 'driver' | 'last' | 'session'>;
+
+/** The host's frame, with what tells its elements live, for those held to be found in it again. */
+export function frameOn(h: ReadBy, snap: Snapshot): Snapshot {
+  const of = live.has(snap) || h.last !== snap ? undefined : h.driver.liveOf?.();
+  if (of) live.set(snap, of);
+  return snap;
+}
+
+/** The app or session a host stands for, the same from one step to the next. */
+const appOf = (h: ReadBy): object => h.session ?? h.driver;
+
+/** An element as it stood in a frame. */
+interface Stood {
+  snap: Snapshot;
+  node: SNode;
+}
+
+/**
+ * One element held by its identity, in an app, a session or a page. Found in a frame, it is held as it
+ * stands there. It shows nothing of itself to what walks a saved value (the log, the masks).
+ */
+export class HeldNode implements Held {
+  readonly #app: object;
+  /** Where it was last found; its identity is taken from there when another frame is asked. */
+  #at: Stood | undefined;
+  #id: Identity | undefined;
+  /** What each frame gave, for one asked twice. */
+  readonly #in = new WeakMap<Snapshot, SNode[]>();
+  #keep = true;
+  /** What it is called in a message: its words and its role. */
+  #said = { text: '', role: '' };
+
+  constructor(h: ReadBy, snap: Snapshot, node: SNode) {
+    this.#app = appOf(h);
+    frameOn(h, snap);
+    this.#stands({ snap, node });
+  }
+
+  #stands(at: Stood): void {
+    this.#at = at;
+    this.#id = undefined;
+    this.#said = { text: wordsOn(at.node), role: at.node.role };
+    this.#in.set(at.snap, [at.node]);
+    if (!this.#keep) this.settle();
+  }
+
+  /** Its identity, taken once. */
+  #who(): Identity {
+    const { snap, node } = this.#at ?? {};
+    this.#id ??= identityOf(snap!, node!.ref, { ...trusted(), live: live.get(snap!)?.(node!.ref) });
+    return this.#id;
+  }
+
+  /** Kept for as long as its name is: it holds on to no frame. */
+  settle(): this {
+    this.#who();
+    this.#at = undefined;
+    this.#keep = false;
+    return this;
+  }
+
+  /** The words it is known by. */
+  get words(): string {
+    return this.#said.text;
+  }
+
+  /** It as a message names it: its type and its words (its role, once its frame is let go). */
+  called(): Pick<Description, 'category' | 'text'> {
+    const { text, role } = this.#said;
+    const type = this.#at ? typeOf(this.#at.snap, this.#at.node) : undefined;
+    const category = type ?? (role && role[0]!.toUpperCase() + role.slice(1));
+    return { ...(category ? { category } : {}), ...(text ? { text } : {}) };
+  }
+
+  /** Whether it is in this app. */
+  isIn(h: DriverHost): boolean {
+    return this.#app === appOf(h);
+  }
+
+  in(frame: object): readonly SNode[] {
+    const snap = frame as Snapshot;
+    let got = this.#in.get(snap);
+    if (!got) {
+      got = [];
+      try {
+        const { ref } = noted(replay(snap, this.#who(), { ...limits(), liveOf: live.get(snap) }));
+        got = [snap.node(ref)];
+      } catch {
+        // Gone from this frame, or not told from others: a later one may have it.
+      }
+      this.#in.set(snap, got);
+      if (got[0]) this.#stands({ snap, node: got[0] });
+    }
+    return got;
+  }
+
+  /** The same element in the app's frame now; undefined when it is gone or cannot be told from others. */
+  async now(h: DriverHost): Promise<Stood | undefined> {
+    const snap = frameOn(h, await h.snap());
+    const node = this.in(snap)[0];
+    return node && { snap, node };
+  }
+}
+
+/** Several elements held together: `them`, those a check found. */
+class HeldGroup implements Held {
+  readonly #all: readonly HeldNode[];
+
+  constructor(all: readonly HeldNode[]) {
+    this.#all = all;
+  }
+  called(): Pick<Description, 'category' | 'text'> {
+    return this.#all[0]?.called() ?? {};
+  }
+  in(frame: object): readonly SNode[] {
+    return this.#all.flatMap((x) => [...x.in(frame)]);
+  }
+}
+
+/** What an element is known by in a message: its name, or the first words on it when it has none. */
+export function wordsOn(n: SNode): string {
+  if (n.name) return n.name;
+  const words = n.text.replace(/\s+/g, ' ').trim();
+  return words.length > 60 ? `${words.slice(0, 61).replace(/\s\S*$/, '')}…` : words;
+}
+
+/** An element held, as the thing others are placed by ({{order}} after `in`, `near`, `below`): of the type its name was given. */
+export const heldThing = (held: HeldNode, type?: string): Description => ({
+  ...(type ? { category: type } : {}),
+  ...(held.words ? { text: held.words } : {}),
+  exact: true,
+  states: [],
+  context: [],
+  held,
+});
+
+/** Elements held, as a query; what a message calls them is worked out when one is written. */
+const heldNode = (held: HeldNode | HeldGroup, every: boolean): Node => {
+  const thing: Description = { exact: true, states: [], context: [], every, held };
+  return {
+    op: 'operand',
+    thing,
+    get src() {
+      return thingLabel({ ...thing, held: undefined, ...held.called() });
+    },
+  };
+};
+
+/** An element held, as a query: itself in whatever frame it is asked of. */
+export const heldQuery = (held: HeldNode): Node => heldNode(held, false);
+
+/** Several elements found, as one query for them together. */
+export const heldGroup = (h: DriverHost, snap: Snapshot, nodes: SNode[]): Node =>
+  heldNode(new HeldGroup(nodes.map((n) => new HeldNode(h, snap, n))), true);
+
+/** The element a query holds, when it is of one held and nothing more. */
+export function heldBy(q: Query | undefined): HeldNode | undefined {
+  const held =
+    typeof q === 'object' && q.op === 'operand' ? (q.thing as Description | undefined)?.held : undefined;
+  return held instanceof HeldNode ? held : undefined;
+}

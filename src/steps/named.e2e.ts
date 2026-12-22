@@ -210,14 +210,24 @@ test('a kept element after the page is redrawn or loaded again, and on another p
       assert.equal(await seen(), 'cy eve di di ');
     }
     assert.deepEqual(fallbacks(), []);
-    // Another page holds none of the first one's elements: the description is used, and said to be.
+    // With another page in focus, a kept element is acted on where it is, and so is `it` after it.
     const second = await context.newPage();
     await second.goto(url);
-    await run('click {{eve}}', second);
+    await run('click {{eve}}, then click it, then ensure it is visible', second);
+    await run('click the "Eve" Button', second);
+    assert.equal(await seen(), 'cy eve di di eve eve ');
     assert.equal(await second.locator('#told').textContent(), 'eve ');
+    // A line that looks where the focus is does not take one of another page for a place.
+    for (const line of ['in {{di}}, click the 1st Button', 'for every Button in {{di}}, click it'])
+      await assert.rejects(run(line, second), /\{\{di\}\} names an element of another page/, line);
+    await run('ensure the "Eve" Button is visible as "here"', second);
+    await assert.rejects(run('ensure {{here}} and {{eve}} are visible', second), /kept in two browsers/);
+    assert.deepEqual(fallbacks(), []);
+    // Its page closed, its description is used on the page in focus, and said to be.
+    await page.close();
+    await run('click {{eve}}', second);
+    assert.equal(await second.locator('#told').textContent(), 'eve eve ');
     assert.match(String(fallbacks()[0]?.detail), /eve\.live/);
-    // One looked for in an element of the first page is not looked for elsewhere: it could be another.
-    await assert.rejects(run('click {{di.query}}', second), /found neither/);
   });
   assert.equal(data.get('cy'), undefined);
 });

@@ -2,7 +2,7 @@
 // process) reads them at the end of the attempt. No IPC is needed: both sides compute the same file
 // from the project output folder, test id, and retry.
 import { createHash, createHmac } from 'node:crypto';
-import { appendFileSync, mkdirSync } from 'node:fs';
+import { appendFileSync, closeSync, existsSync, mkdirSync, openSync, readSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { test as base, type TestInfo } from '@playwright/test';
 import { currentScope, onDefinitionUse, onSave, onSkip, onStepMeta } from '../data/index.ts';
@@ -113,6 +113,26 @@ function append(ti: TestInfo, event: PbEvent, when?: { at: number; step: string 
       },
       live,
     );
+}
+
+/**
+ * The events the running attempt recorded after a mark, and the mark for what comes next; with no mark,
+ * the mark alone. Read back from its file, so nothing is kept in memory for it.
+ */
+export function eventsAfter(mark?: number): { events: Record<string, unknown>[]; mark: number } {
+  const ti = info();
+  const file = ti && eventsFile(ti.project.outputDir, ti.testId, ti.retry);
+  const end = file && existsSync(file) ? statSync(file).size : 0;
+  if (mark === undefined || mark >= end) return { events: [], mark: end };
+  const part = Buffer.alloc(end - mark);
+  const fd = openSync(file!, 'r');
+  try {
+    readSync(fd, part, 0, part.length, mark);
+  } finally {
+    closeSync(fd);
+  }
+  const lines = part.toString('utf8').split('\n').filter(Boolean);
+  return { events: lines.map((l) => JSON.parse(l) as Record<string, unknown>), mark: end };
 }
 
 /** Values kept in records are cut at 2,000 characters, with their full size noted. */

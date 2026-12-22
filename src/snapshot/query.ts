@@ -344,6 +344,10 @@ export function matchDescription(
   human = false,
   rowBand?: Description,
 ): SNode[] {
+  if (d.held) {
+    const there = new Set(d.held.in(snap));
+    return pool.filter((n) => there.has(n));
+  }
   if (d.group !== undefined)
     throw new PbError('E_INPUT', 'a group is never found by itself: say what is in it', {
       possibleCause:
@@ -378,6 +382,7 @@ export function matchDescription(
     : d.context.find(
         (x) =>
           x.rel === 'in' &&
+          !x.target.held &&
           !!x.target.category &&
           categoryWord(x.target.category)?.own === 'row' &&
           x.target.text !== undefined,
@@ -746,7 +751,6 @@ export function query(snap: Snapshot, q: Query, opts: QueryOptions = {}): Match[
 
 /** Exactly one match, or E_NOT_FOUND / E_AMBIGUOUS with candidates. */
 export function queryOne(snap: Snapshot, q: Query, opts: QueryOptions = {}): Match {
-  const about = aboutQuery(q);
   const m = query(snap, q, opts);
   if (m.length === 1) return m[0];
   // Full mode: one match a person can see among hidden ones is the one meant.
@@ -756,6 +760,7 @@ export function queryOne(snap: Snapshot, q: Query, opts: QueryOptions = {}): Mat
     if (shown.length === 1) return shown[0];
     if (!shown.length && reach.length === 1) return reach[0];
   }
+  const about = aboutQuery(q);
   if (!m.length) {
     const hidden = (opts.mode ?? 'human') === 'human' ? query(snap, q, { mode: 'full' }) : [];
     // Called just that, and of another type: the type is the likely mistake, never the name.

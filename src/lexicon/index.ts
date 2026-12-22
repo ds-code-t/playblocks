@@ -35,13 +35,13 @@ export {
   Evaluator,
   everyNth,
   foundNothing,
-  isKindOfValue,
   listHolds,
   pickPosition,
   severalFit,
   thingIsNoValue,
 } from './evaluate.ts';
 export { compare, comparesValues, kindsHeld, ORDER_WORDS } from './compare.ts';
+export { isKindOfValue, referencesToThings } from './stands.ts';
 export { countWordOf } from './quantity.ts';
 export {
   convert,

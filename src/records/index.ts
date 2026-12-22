@@ -4,6 +4,7 @@ import { dirname, join } from 'node:path';
 export {
   currentStepPath,
   entity,
+  eventsAfter,
   onCutSecrets,
   onHeldSecrets,
   onSecretValue,
@@ -57,7 +58,7 @@ export { type ZipEntry, zip } from './zip.ts';
 
 /** Absolute path of the reporter module, for Playwright's `reporter` option. */
 export const REPORTER_PATH = join(dirname(import.meta.filename), `reporter${import.meta.filename.slice(-3)}`);
-export { type Entry, entryLine } from './entries.ts';
+export { type Entry, entryLine, liveEntries } from './entries.ts';
 export {
   ENTRY_GROUPS,
   entryRows,
@@ -85,14 +86,18 @@ export {
   DEFAULT_SIGNALS,
   effectiveSignals,
   type Hit,
+  lookedForAt,
   ownMatchProblem,
+  placesOf,
   scanLog,
   scanOwn,
+  scanPictures,
   scanText,
   type SignalDef,
   SIGNAL_SCAN_DEFAULTS,
   type SignalScan,
   textMatcher,
+  whereProblem,
 } from './signals.ts';
 export { type HistoryRun, openHistory, readLog } from './logindex.ts';
 export { shotFile, spans } from './evidence.ts';

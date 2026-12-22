@@ -9,9 +9,11 @@
 //
 // Pure matching here; the reporter scans and writes `signals.jsonl` (records/evidence.ts).
 import { climbOf, costText, type Heap, type PhraseCost } from '../own/index.ts';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import type { Entry } from './entries.ts';
 import { saidOn, type ScreenWords } from './screen.ts';
-import type { Pic, ShotRow } from './shots.ts';
+import { decodePicture, type Pic, type ShotRow } from './shots.ts';
 
 export interface SignalDef {
   /** For people and agents: what it means and where to look first. */
@@ -36,7 +38,10 @@ export interface SignalDef {
      */
     own?: OwnMatch;
   };
-  /** Only where this holds. */
+  /**
+   * Only on a page whose address has this, only in a step whose words have it (its own or those of a
+   * step around it), each written as `text` is. Where neither can be told, it is not flagged.
+   */
   where?: { url?: string; step?: string };
 }
 
@@ -234,6 +239,59 @@ function statusOk(cond: string, status: unknown): boolean {
   }
 }
 
+/** A moment of a test: its step's number, the time (ms from its start), and the page's address where it is known. */
+interface Moment {
+  st?: number;
+  t?: number;
+  url?: string;
+}
+
+/** The address of the page and the words of the step, and of those around it, at a moment of a test. */
+type PlaceOf = (at: Moment) => { url?: string; steps: string[] };
+
+/** Where a test was, from its log: the page each phrase ran on and each page kept, and its steps. */
+export function placesOf(entries: Entry[]): PlaceOf {
+  const steps = new Map(entries.filter((e) => e.st && e.k === 'step').map((e) => [e.st!, e]));
+  const byId = new Map(entries.map((e) => [e.id, e]));
+  const pages: { t: number; url: string }[] = [];
+  for (const e of entries) {
+    const d = e.d as { url?: unknown; own?: { page?: string } } | undefined;
+    const url = e.k === 'phrase' ? d?.own?.page : e.k === 'frame' || e.k === 'dom' ? d?.url : undefined;
+    if (typeof url === 'string') pages.push({ t: e.t, url });
+  }
+  pages.sort((a, b) => a.t - b.t);
+  return ({ st, t, url }) => {
+    // With no time given, a step's end: what it left.
+    const own = st ? steps.get(st) : undefined;
+    const when = t ?? (own && own.t + (own.ms ?? 0));
+    const said: string[] = [];
+    for (let e = own; e?.k === 'step'; e = e.p ? byId.get(e.p) : undefined) said.push(e.msg);
+    const last = when === undefined ? pages.at(-1) : (pages.findLast((p) => p.t <= when) ?? pages[0]);
+    const on = url ?? last?.url;
+    return { steps: said, ...(on ? { url: on } : {}) };
+  };
+}
+
+/** Whether a signal is looked for at a moment, by its `where`. */
+export function lookedForAt(s: SignalDef, at: Moment, places?: PlaceOf): boolean {
+  if (!s.where) return true;
+  const { url, step } = s.where;
+  const here = places?.(at) ?? { steps: [], ...(at.url ? { url: at.url } : {}) };
+  return (
+    (url === undefined || (here.url !== undefined && textMatcher(url)(here.url) !== undefined)) &&
+    (step === undefined || here.steps.some((words) => textMatcher(step)(words) !== undefined))
+  );
+}
+
+/** What is wrong with the form of a signal's `where`, if anything. */
+export function whereProblem(where: unknown): string | undefined {
+  const w = (where && typeof where === 'object' ? where : {}) as Record<string, unknown>;
+  const said = Object.entries(w);
+  if (said.length && said.every(([k, v]) => (k === 'url' || k === 'step') && typeof v === 'string' && v))
+    return undefined;
+  return "where is { url: words of the page's address, step: words of the step }, one or both";
+}
+
 export interface Hit {
   /** g1, g2, ... per attempt. */
   id?: string;
@@ -256,7 +314,12 @@ export interface Hit {
 }
 
 /** Log matches over the entries (the cheapest kind). */
-export function scanLog(signals: Record<string, SignalDef>, entries: Entry[], scan: Hit['scan']): Hit[] {
+export function scanLog(
+  signals: Record<string, SignalDef>,
+  entries: Entry[],
+  scan: Hit['scan'],
+  places?: PlaceOf,
+): Hit[] {
   const out: Hit[] = [];
   for (const [name, s] of Object.entries(signals)) {
     const l = s.on.log;
@@ -269,7 +332,7 @@ export function scanLog(signals: Record<string, SignalDef>, entries: Entry[], sc
       if (l.status && !statusOk(l.status, (e.d as { status?: unknown } | undefined)?.status ?? e.msg))
         continue;
       const m = tm ? tm(`${e.msg} ${JSON.stringify(e.d ?? '')}`) : e.msg;
-      if (!m) continue;
+      if (!m || !lookedForAt(s, e, places)) continue;
       out.push({
         sig: name,
         src: 'log',
@@ -294,6 +357,7 @@ export function scanOwn(
   signals: Record<string, SignalDef>,
   cost: { phrases: PhraseCost[] } & Heap,
   scan: Hit['scan'],
+  places?: PlaceOf,
 ): Hit[] {
   const out: Hit[] = [];
   for (const [sig, s] of Object.entries(signals)) {
@@ -303,6 +367,7 @@ export function scanOwn(
       const pages = new Set<string | undefined>();
       for (const { own, page, st, e, t } of cost.phrases) {
         if (pages.has(page) || !(on.ms === 'budget' ? own.over : own.ms > on.ms)) continue;
+        if (!lookedForAt(s, { st, t, ...(page ? { url: page } : {}) }, places)) continue;
         pages.add(page);
         out.push({
           sig,
@@ -318,6 +383,7 @@ export function scanOwn(
     }
     const { lows, bytes } = climbOf(cost);
     if (lows.length <= (on.stretches ?? STRETCHES) || bytes <= on.climbs * 1_000_000) continue;
+    if (!lookedForAt(s, {}, places)) continue;
     const mb = (n: number) => Math.round(n / 1_000_000);
     out.push({
       sig,
@@ -347,14 +413,19 @@ export function ownMatchProblem(own: unknown): string | undefined {
 }
 
 /** Text matches over what a person read on each page the run kept. */
-export function scanText(signals: Record<string, SignalDef>, pages: ScreenWords[], scan: Hit['scan']): Hit[] {
+export function scanText(
+  signals: Record<string, SignalDef>,
+  pages: ScreenWords[],
+  scan: Hit['scan'],
+  places?: PlaceOf,
+): Hit[] {
   const out: Hit[] = [];
   for (const [name, s] of Object.entries(signals)) {
     if (!s.on.text?.length) continue;
     const ms = s.on.text.map(textMatcher);
     for (const p of pages) {
       const said = saidOn(p, (s) => ms.map((f) => f(s)).find(Boolean));
-      if (!said) continue;
+      if (!said || !lookedForAt(s, p, places)) continue;
       out.push({
         sig: name,
         src: 'text',
@@ -499,6 +570,15 @@ function findTemplate(
   return best && best.score >= likeness ? best : undefined;
 }
 
+/** A picture a signal names by its file, from the project's folder. */
+function pictureIn(file: string): Pic | undefined {
+  try {
+    return decodePicture(readFileSync(resolve(file)));
+  } catch {
+    return undefined;
+  }
+}
+
 /** Picture matches: templates over the changed areas of new pictures only, and the blank screen. */
 export function scanPictures(
   signals: Record<string, SignalDef>,
@@ -506,7 +586,7 @@ export function scanPictures(
   load: (img: string) => Pic | undefined,
   scan: Hit['scan'],
   deadline = Number.POSITIVE_INFINITY,
-  loadFile: (file: string) => Pic | undefined = () => undefined,
+  places?: PlaceOf,
 ): { hits: Hit[]; notChecked: string[] } {
   const out: Hit[] = [];
   const notChecked: string[] = [];
@@ -514,7 +594,7 @@ export function scanPictures(
     if (s.on.blank) {
       for (let i = 1; i < shots.length; i++) {
         const r = shots[i];
-        if (r.same) continue;
+        if (r.same || !lookedForAt(s, { st: r.st, t: r.at }, places)) continue;
         const p = load(r.img);
         if (p && blankShare(p) >= s.on.blank) {
           out.push({ sig: name, src: 'blank', st: r.st, img: `img:${r.img}`, m: 'blank screen', scan });
@@ -525,7 +605,7 @@ export function scanPictures(
     }
     const im = s.on.image;
     if (!im) continue;
-    const t = im.builtin ? builtinIcon(im.builtin) : im.file ? loadFile(im.file) : undefined;
+    const t = im.builtin ? builtinIcon(im.builtin) : im.file ? pictureIn(im.file) : undefined;
     if (!t) {
       notChecked.push(`${name} (no picture)`);
       continue;
@@ -538,7 +618,7 @@ export function scanPictures(
       }
       // Only what changed is searched: the changed boxes of a new picture (grown a little), or
       // the whole first picture.
-      if (r.same) continue;
+      if (r.same || !lookedForAt(s, { st: r.st, t: r.at }, places)) continue;
       const p = load(r.img);
       if (!p) continue;
       const areas: [number, number, number, number][] =

@@ -205,6 +205,7 @@ export function withData<N>(inner: Adapter<N>): EveryHook<Adapter<N | DataNode>>
     value: inner.value?.bind(inner),
     holdsReference: inner.holdsReference?.bind(inner),
     truth: inner.truth?.bind(inner),
+    named: inner.named?.bind(inner),
     it: inner.it?.bind(inner),
   };
 }

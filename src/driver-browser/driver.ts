@@ -154,6 +154,8 @@ export class BrowserDriver implements Driver {
   #frames = new Map<string, Frame>();
   /** The refs of the last capture, when it was built from DOMSnapshot (each names its live element). */
   #refs?: Set<string>;
+  /** The locator a ref's element is given its input through. */
+  #through?: { ref: string; at: Locator; timeout: number };
   /**
    * The main frame's document the last DOMSnapshot capture read. Once the page shows another, the
    * capture's refs are forgotten: the renderer may number its elements again from the start.
@@ -370,6 +372,7 @@ export class BrowserDriver implements Driver {
       }
     }
     this.#refs = refs;
+    this.#through = undefined;
     this.#document = shown;
     return this.#gathered(recipe, {
       top: { tree: top },
@@ -394,6 +397,7 @@ export class BrowserDriver implements Driver {
    */
   async #fromPage(recipe: Recipe, why: string, canvasText: boolean): Promise<PageRead> {
     this.#refs = undefined;
+    this.#through = undefined;
     this.#document = undefined;
     const page = this.page;
     const main = page.mainFrame();
@@ -776,11 +780,21 @@ export class BrowserDriver implements Driver {
   }
 
   /**
+   * Until the next capture, a ref's element is given its input through this locator, which follows the
+   * element when the page draws it again, and waits this long (ms) for it to be ready.
+   */
+  actThrough(ref: string, at: Locator, timeout?: number): void {
+    // No time given is the driver's own, never none at all.
+    this.#through = { ref, at, timeout: timeout || this.timeout };
+  }
+
+  /**
    * The live element of a ref as input is given to it: a locator that holds it in Playwright's
    * isolated world (nothing of the gesture runs in the page's own), or its handle after a read in the
    * page, which only the page's world has.
    */
   async #at(ref: string): Promise<Locator | ElementHandle<Element>> {
+    if (this.#through?.ref === ref) return this.#through.at;
     if (!this.#refs) return this.handle(ref);
     const { frame, selector } = await this.#handed(ref);
     return frame.locator(selector);
@@ -788,7 +802,8 @@ export class BrowserDriver implements Driver {
 
   async act(ref: string, g: Gesture): Promise<void> {
     const at = ref === 'page' ? undefined : await this.#at(ref);
-    return giveGesture(this.page, at, g, this.timeout, () => this.outsideNode(ref));
+    const timeout = this.#through?.ref === ref ? this.#through.timeout : this.timeout;
+    return giveGesture(this.page, at, g, timeout, () => this.outsideNode(ref));
   }
 
   /** The element of a ref as DevTools knows it; undefined after a read in the page, whose refs only the page has. */

@@ -16,6 +16,7 @@ import { convert, handedOff, isBareNumber, isOf, plainOf, valuesIn } from './rea
 import { isBlankValue, isNoneOfIt, isNotComparable, partOf, valueTypeDef } from './valuetypes.ts';
 import type { Claim, Filter, Operand, Position, Thing, Value, ValueList } from './tree.ts';
 import { howManyHolds, howManyTaken, quantityIn, quantityOf } from './quantity.ts';
+import { asksThing, isKindOfValue, ofValues, placesThing } from './stands.ts';
 import { isPlural, meansOne } from './tree.ts';
 import { definitionOf } from './definitions.ts';
 import { asksTruth, countsAs, DataNode, isAnyThing, isDataType } from './data.ts';
@@ -71,6 +72,11 @@ export interface Adapter<N> {
   holdsReference?(text: string): boolean;
   /** What counts as true (`is true`, `is falsy`): the data side's one rule, a condition's too. */
   truth?(v: unknown): boolean;
+  /**
+   * The element a reference names ({{order}}, a loop's member), there now, and its type: none where it
+   * is gone, undefined where it names no element. `itself`: no other element stands in for one that is gone.
+   */
+  named?(v: Value, itself: boolean): Promise<{ nodes: N[]; type: string } | undefined>;
   /** What `it` and `them` stand for here. */
   it?(word: 'it' | 'them'): N[] | unknown | Promise<N[] | unknown>;
 }
@@ -104,9 +110,6 @@ interface Fixed<N> {
 }
 
 // ---------- values ----------
-
-/** A value type is written in lowercase, an element type with a capital (a rule of the grammar). */
-export const isKindOfValue = (type: string): boolean => /^[a-z]/.test(type);
 
 /** The refusal of `is a date` said of a thing: an element is a Cell, and never a date; what it holds may be. */
 export function thingIsNoValue(type: string): PbError {
@@ -305,6 +308,11 @@ export class Evaluator<N> {
     throw severalFit(found.length, `the ${o.type ?? 'element'} it names`);
   }
 
+  /** Whether a claim asks whether the thing is there, or says that it does not show. */
+  ofPresence(c: Claim): boolean {
+    return c.kind === 'exists' || this.ofAbsence(c);
+  }
+
   /** Whether a claim says that the thing is not there, or does not show: true of nothing at all. */
   ofAbsence(c: Claim): boolean {
     if (c.kind === 'exists') return !!c.not;
@@ -379,8 +387,41 @@ export class Evaluator<N> {
     return readAs(raw, vtype);
   }
 
+  /**
+   * An operand where a thing is asked for: a reference that names an element is that element, and
+   * everything else is what it is.
+   */
+  async thingOf<O extends Operand | Fixed<N>>(o: O, itself = false): Promise<O> {
+    if (o.kind === 'list') {
+      const items: Operand[] = [];
+      for (const x of o.items) items.push(await this.thingOf(x, itself));
+      return { ...o, items };
+    }
+    if (o.kind !== 'value' || o.vtype) return o;
+    const kept = await this.a.named?.(o, itself);
+    if (!kept) return o;
+    const by: Thing = { kind: 'thing', type: kept.type, states: [], filters: [] };
+    return { kind: 'fixed', nodes: kept.nodes, by } satisfies Fixed<N> as unknown as O;
+  }
+
+  /** A filter or a claim whose place words are to the elements its references name. */
+  async placedAt<R extends Filter | Claim>(f: R, described: boolean): Promise<R> {
+    if (!this.a.named) return f;
+    if (f.kind === 'any' || f.kind === 'all') {
+      const items: (Filter | Claim)[] = [];
+      for (const x of f.items) items.push(await this.placedAt(x, described));
+      return { ...f, items } as R;
+    }
+    if (f.kind !== 'couple' || !placesThing(f.word, described)) return f;
+    const object = await this.thingOf(f.object);
+    return { ...f, object, ...(f.and ? { and: await this.thingOf(f.and) } : {}) };
+  }
+
   /** The elements a thing finds (without its quantifier: that is how they tally). */
-  async nodes(th: Thing, scope?: N): Promise<N[]> {
+  async nodes(given: Thing, scope?: N): Promise<N[]> {
+    const placed: Filter[] = [];
+    for (const f of given.filters) placed.push(await this.placedAt(f, true));
+    const th = { ...given, filters: placed };
     // An ordinal or a pick inside a quantifier works per member.
     if (th.position || th.pick !== undefined || th.nth) {
       const k = th.filters.findIndex(
@@ -755,7 +796,8 @@ export class Evaluator<N> {
       }
       if (object.kind !== 'thing') return false;
       const inner = await this.nodes({ ...object, quant: undefined, test: undefined, count: undefined }, n);
-      const passes = async (m: N) => (object.test ? this.claim({ node: m }, object.test) : true);
+      const test = object.test && (await this.placedAt(object.test, false));
+      const passes = async (m: N) => (test ? this.claim({ node: m }, test) : true);
       // The how-many word says how many must pass (quantity.ts); with none, one is enough. A member
       // with no test of its own passes, so `with 3 Cells` is "has exactly 3".
       const how = quantityIn(object);
@@ -883,7 +925,13 @@ export class Evaluator<N> {
    * no quantifier, `the X` is asked of the one it names, and `a X` passes when one does; a plural or
    * a count passes when all do. That `the X` is not there, or does not show, holds when no X does.
    */
-  async check(subject: Operand, given: Claim, scope?: N): Promise<CheckResult<N>> {
+  async check(asked: Operand, said: Claim, scope?: N): Promise<CheckResult<N>> {
+    // A claim only a thing answers is made of the element a reference names; that it is not there, or
+    // does not show, of that very element.
+    const about = asksThing(said) ? await this.thingOf(asked, this.ofPresence(said)) : asked;
+    const given = await this.placedAt(said, false);
+    const kept = (about as Operand | Fixed<N>).kind === 'fixed' ? (about as unknown as Fixed<N>) : undefined;
+    const subject: Operand = kept?.by ?? about;
     // A subject read as a value type compares as that type: a value written on the other side with
     // no type of its own is read the same way (`the "Total" Text money is about 10`).
     const sv = subject.kind === 'thing' || subject.kind === 'value' ? subject.vtype : undefined;
@@ -904,7 +952,7 @@ export class Evaluator<N> {
       ((claim.kind === 'state' && !ofValues(claim.state)) || claim.kind === 'same');
     const found: Item<N>[] = ofElements
       ? (await this.nodes(inner as Thing, scope)).map((node) => ({ node }))
-      : await this.set(inner, scope, true);
+      : await this.set(kept ?? inner, scope, true);
     this.#because = undefined;
     const absent = meansOne(subject) && this.ofAbsence(claim);
     // `a` in a check is any one that is as the check says.
@@ -917,11 +965,11 @@ export class Evaluator<N> {
     }
     const held: Item<N>[] = [];
     const type = subject.kind === 'thing' ? subject.type : undefined;
-    const asked = members.length > 1 ? await this.foundOnce(claim, scope) : claim;
+    const once = members.length > 1 ? await this.foundOnce(claim, scope) : claim;
     const nodes = members.flatMap((m) => ('node' in m ? [m.node] : []));
-    const stand = nodes.length === members.length ? await this.standing(nodes, asked, type) : undefined;
+    const stand = nodes.length === members.length ? await this.standing(nodes, once, type) : undefined;
     if (stand) held.push(...stand.map((node) => ({ node })));
-    else for (const m of members) if (await this.claim(m, asked, scope, type)) held.push(m);
+    else for (const m of members) if (await this.claim(m, once, scope, type)) held.push(m);
     const passed = held.length;
     const n = members.length;
     let pass: boolean;
@@ -947,7 +995,8 @@ export class Evaluator<N> {
    * What an action acts on: every and any act on each member; on an empty set every
    * fails (the setting), any does nothing; no acts on nothing (the "no action" label).
    */
-  async targets(o: Operand, scope?: N): Promise<{ items: Item<N>[]; noAction?: 'no' | 'empty' }> {
+  async targets(given: Operand, scope?: N): Promise<{ items: Item<N>[]; noAction?: 'no' | 'empty' }> {
+    const o = await this.thingOf(given);
     const quant = o.kind === 'thing' ? o.quant : undefined;
     const own = quant ? this.quantifier(quant, o.kind === 'thing' ? o.type : undefined) : undefined;
     if (own?.act) {
@@ -1014,9 +1063,6 @@ export function listHolds(list: object, results: boolean[]): boolean {
   const passed = results.filter(Boolean).length;
   return row ? row.holds(passed, results.length, how?.n ?? 0) : passed > 0;
 }
-
-/** A state a value has too, asked of what is read where a type word reads the thing. */
-const ofValues = (state: string): boolean => state === 'empty' || state === 'blank' || asksTruth(state);
 
 /** States of a value: empty (nothing at all), blank (nothing but white space), and what it counts as. */
 function valueState(v: unknown, state: string, truth?: (v: unknown) => boolean): boolean {

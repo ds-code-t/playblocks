@@ -66,6 +66,8 @@ interface PageSide {
   count(thing: Target): Promise<number>;
   /** The elements a thing names now, in the mode given (the first is `it` after). */
   now(thing: Target, mode?: 'human' | 'full'): Promise<Locator[]>;
+  /** Why a thing not found may stand somewhere else. */
+  elsewhere(thing: Target): Promise<string | undefined>;
   /** What a check found, as `it` and `them` for the phrase after. */
   them(locs: Locator[]): void;
   /** The first element inside one that a query names. */
@@ -152,6 +154,7 @@ export function pageSurface(page: Page, side: PageSide): Surface<Locator> {
     count: (_a, thing) => side.count(thing),
     now: (_a, thing, m) => side.now(thing, m),
     them: (locs) => side.them(locs),
+    elsewhere: (thing) => side.elsewhere(thing),
     seen: (l) => seenOnPage(l),
     inside: (l, q) => side.inside(l, q),
     // A dialog's own show() or close() is a script in the page's own world.

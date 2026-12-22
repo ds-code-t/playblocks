@@ -434,7 +434,7 @@ export const TEMPLATES: TemplateDef[] = [
     makes: 'When',
     pattern: "'the' TEXT:signal 'signal' 'shows'",
     about:
-      'A signal (a text, a picture or a log line to flag) shows on the page, checked live after each step.',
+      "A signal shows, checked live after each step: its words or its picture are on the page, the screen is blank, a line of the log is new since the step before (the page's console, its errors and requests too), or PlayBlocks' own cost went past its number.",
     example: 'whenever the "out-of-stock" signal shows, fail the test with "no stock"',
   },
   {

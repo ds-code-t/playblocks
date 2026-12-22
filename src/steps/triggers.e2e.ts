@@ -26,10 +26,18 @@ Element.prototype.getElementsByTagName = function (n) { window.__reads.push('get
 <button>Nothing</button>
 </body></html>`;
 
+/** A page that logs, asks a server that fails, draws an icon, says a word and goes blank, each at a button. */
+const SHOP = `<!doctype html><html><body><main><button>Nothing</button>
+<button onclick="console.log('price')">Log</button><button onclick="fetch('/stock').catch(() => 0)">Ask</button>
+<button onclick="p.innerHTML = '<svg width=16 height=16><circle cx=8 cy=8 r=8 fill=#d32f2f /><path d='M4 4L12 12M12 4L4 12' stroke=white stroke-width=2 /></svg>'">Cross</button>
+<button onclick="p.textContent = 'Stock is low'">Low</button>
+<button onclick="document.body.innerHTML = ''">Empty</button><p id="p"></p></main></body></html>`;
+
 const SPEC = `import { writeFileSync } from 'node:fs';
-import { pb, test, trackedValues } from 'playblocks';
+import { pb, profile, test, trackedValues } from 'playblocks';
 
 const PAGE = ${JSON.stringify(PAGE)};
+const SHOP = ${JSON.stringify(SHOP)};
 const count = (key) => trackedValues(key).length;
 
 test('triggers', async ({ page }) => {
@@ -52,6 +60,39 @@ test('triggers', async ({ page }) => {
     seen.reloaded = count('load');
   });
   writeFileSync('seen.json', JSON.stringify(seen));
+});
+
+const SIGNALS = {
+  'new-price': { about: 'x', on: { log: { source: 'console', text: '"price"' } } },
+  refused: { about: 'x', on: { log: { source: 'net', status: '>=500' } } },
+  told: { about: 'x', on: { log: { kind: 'log', text: '"told"' } } },
+  empty: { about: 'x', on: { blank: 0.99995 } },
+  cross: { about: 'x', on: { image: { builtin: 'red-cross' } } },
+  'low-here': { about: 'x', on: { text: ["'low'"] }, where: { url: '/basket' } },
+  'low-there': { about: 'x', on: { text: ["'low'"] }, where: { url: '/orders' } },
+  'low-now': { about: 'x', on: { text: ["'low'"] }, where: { step: '"Low"' } },
+};
+
+test('signals', async ({ page }) => {
+  await page.route('https://basket.test/**', (r) =>
+    r.fulfill(r.request().url().endsWith('/stock') ? { status: 503 } : { contentType: 'text/html', body: SHOP }));
+  const names = Object.keys(SIGNALS);
+  const seen = {};
+  const step = async (line) => {
+    const before = names.map(count);
+    await pb(line);
+    seen[line] = names.filter((n, i) => count(n) > before[i]);
+  };
+  profile({ signals: SIGNALS });
+  for (const n of names) await pb('whenever the "' + n + '" signal shows, track "x" under "' + n + '"');
+  await pb('whenever the "nobody-knows" signal shows, track "x" under "nobody"', async () => {
+    for (const line of [
+      'navigate to "https://basket.test/basket"', 'click the "Nothing" Button', 'click the "Log" Button',
+      'click the "Nothing" Button in the Main', 'click the "Ask" Button', 'log "I told you"', 'click the "Cross" Button',
+      'click the "Low" Button', 'click the 1st "Nothing" Button', 'click the "Empty" Button',
+    ]) await step(line);
+  });
+  writeFileSync('signals.json', JSON.stringify(seen));
 });
 
 test('phrases', async ({ page }) => {

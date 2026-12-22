@@ -17,8 +17,9 @@ import { withThresholds } from './capture.ts';
 import { contextsOf } from './contexts.ts';
 import { driverSurface } from './driveradapter.ts';
 import { type DoKit, doerOf, testSide } from './doers.ts';
-import { type DriverHost, type DriverState, finder, HeldNode, picked, tabNamed } from './finder.ts';
-import { lexMembers, lexPhrase, type LexPlace, type PageNode, stepEvaluator } from './lexrun.ts';
+import { type DriverHost, type DriverState, finder, picked, tabNamed } from './finder.ts';
+import { frameOn, HeldNode, heldQuery } from './held.ts';
+import { lexFound, lexMembers, lexPhrase, type LexPlace, type PageNode, stepEvaluator } from './lexrun.ts';
 import {
   listOf,
   type Plan,
@@ -45,15 +46,20 @@ import {
 import { fromHere } from './session.ts';
 import type { IfItFails } from './modes.ts';
 import { keptWindow } from './maskshot.ts';
-import { nameFound } from './nameas.ts';
+import { keepNamed, type NamePlace, namesPlace, type ToName, toName } from './nameas.ts';
 import {
+  atKept,
   findNamedNode,
-  keepAppPlace,
+  type FindingNamed,
+  keepPlace,
   lookedFrom,
+  type Member,
   memberNow,
+  namedIn,
   namedTarget,
   type NamedTarget,
   nameNode,
+  namedNow,
 } from './named.ts';
 import { warnIfDistrusted } from './profiles.ts';
 import { maskLine, maskUnread } from './readas.ts';
@@ -213,6 +219,9 @@ interface LineSoFar {
   it?: unknown;
 }
 
+/** What the names of phrases go to, found before their action, which may take it away. */
+const foundBefore = new WeakMap<object, ToName<PageNode>>();
+
 /** Whether a phrase says which tab: by its words, or by its place. */
 const saysTab = (a: StepAction): boolean => a.value !== undefined || !!a.tab || a.index !== undefined;
 
@@ -240,7 +249,7 @@ function onDriver(
   const T = opts.kit?.text ?? slots.text;
   const find = finder(h, { mode, timeout, state: () => st, fill: T });
   const { words, matchAll, target, each } = find;
-  const surface = driverSurface(h, find);
+  const surface = driverSurface(h, find, timeout);
   const kit: DoKit = {
     mode,
     timeout,
@@ -285,20 +294,32 @@ function onDriver(
   const key = (k: string) => {
     return surface.input(undefined, { keys: k });
   };
-  /** An element as a query: what `it`, or a scope, is after the evaluator or a name found it. */
-  const refOf = (n: SNode): Query => `ref=${n.ref}`;
+  /** An element found, as a query: what `it`, or a scope, is after the evaluator or a name found it. */
+  const itself = ({ snap, node }: PageNode): Query => heldQuery(new HeldNode(h, snap, node));
   /** The lexicon's evaluator over what this session's finder finds. */
-  const ev = stepEvaluator(async () => ({ find, host: h }), find.it);
+  const ev = stepEvaluator(
+    async () => ({ find, host: h }),
+    find.it,
+    async (words, alone) => {
+      const ref = namedIn(words);
+      return ref && namedNow(ref, () => named(ref, { wait: 0, alone }));
+    },
+  );
   /** How the evaluator's lines run here. */
   const lexed = (a: StepAction): LexPlace => ({
     ev,
     kit,
-    on(b, n) {
-      st.prev = refOf(n.node);
+    async on(b, n) {
+      if (namesPlace(a) && !foundBefore.has(a.nameAs!)) {
+        // Not found now, it is looked for after the phrase, which says so.
+        const found = await toName(a, namingIn(a)).catch(() => undefined);
+        if (found) foundBefore.set(a.nameAs!, found);
+      }
+      st.prev = itself(n);
       return does(b);
     },
     drag(b, from, to) {
-      st.prev = refOf(from.node);
+      st.prev = itself(from);
       return surface.each(b, { it: true }, (hit) => surface.drag(hit, to.node, pathOf(b)));
     },
     them: (found) => find.them(found.map((n) => n.node)),
@@ -324,18 +345,27 @@ function onDriver(
     failSoftly: (a, err) => kit.failSoftly(a, err),
   };
   /** The element a name stands for: itself, or what its description finds where it was looked for. */
-  const named = (ref: NamedTarget): Promise<PageNode> =>
-    findNamedNode(ref, h, async (what, place) => {
-      const here = st;
-      st = place;
-      try {
-        if ('of' in what) return await memberNow(what, ev, timeout);
-        const node = await target(find.desc(finding(what), what));
-        return { snap: h.last!, node };
-      } finally {
-        st = here;
+  const named = (ref: NamedTarget, { wait = timeout, alone }: FindingNamed = {}): Promise<PageNode> => {
+    const look = async (what: Target | Member, place: DriverState) => {
+      if ('of' in what) {
+        const here = st;
+        st = place;
+        try {
+          return await memberNow(what, ev, wait);
+        } finally {
+          st = here;
+        }
       }
-    });
+      const there = finder(h, { mode, timeout: wait, state: () => place, fill: T });
+      const node = await there.target(there.desc(finding(what), what));
+      return { snap: h.last!, node };
+    };
+    return findNamedNode(ref, h, look, alone);
+  };
+  const holdNamed = async (ref: NamedTarget): Promise<HeldNode> => {
+    const n = await named(ref);
+    return new HeldNode(h, n.snap, n.node);
+  };
   /** A phrase, wherever its thing is named: a list, a named element, what the evaluator reads, or plain words. */
   async function does(a: StepAction): Promise<unknown> {
     if (a.noAction) return recordEvent({ type: 'noAction', text: said(a), why: a.noAction });
@@ -347,24 +377,15 @@ function onDriver(
       );
     if (listOf(a.target) && a.word !== 'in' && a.word !== 'wait for') return overList(a, lists);
     // A named element as the target ({{order}}): that same element.
-    const ref = namedTarget(a.target);
+    const ref = a.word === 'in' ? undefined : namedTarget(a.target);
     if (ref) {
-      st.prev = refOf((await named(ref)).node);
+      st.prev = itself(await named(ref));
       return does({ ...a, target: { it: true } });
     }
-    // One as the place to look in (`click the "OK" Button in {{d}}`), for this phrase.
-    const d = a.target && !('it' in a.target) ? (a.target as Description) : undefined;
-    const place = d?.context.find((x) => x.rel === 'in' && namedTarget(x.target));
-    if (d && place) {
-      const outer = st.scope;
-      st.scope = refOf((await named(namedTarget(place.target)!)).node);
-      try {
-        return await does({ ...a, target: { ...d, context: d.context.filter((x) => x !== place) } });
-      } finally {
-        st.scope = outer;
-      }
-    }
-    if (a.lex) return lexPhrase(a, lexed(a));
+    // One it is placed by (`click the "OK" Button in {{d}}`): that same element.
+    const placed = a.target && (await atKept(a.target, holdNamed));
+    if (placed !== a.target) return does({ ...a, target: placed });
+    if (a.lex && a.word !== 'in') return lexPhrase(a, lexed(a));
     // Accepting, dismissing and answering a Dialog are its answers, done one way.
     const doer = a.dialog ? undefined : doerOf(a);
     return doer ? doer(a, kit) : own(a);
@@ -443,11 +464,11 @@ function onDriver(
         const got = await members(many, true);
         const nodes = got && 'nodes' in got ? got.nodes : [];
         if (!nodes.length) throw nothingToGoThrough(many);
-        return eachMember(nodes, (n) => rest({ ...c, scope: refOf(n.node), prev: undefined }));
+        return eachMember(nodes, (n) => rest({ ...c, scope: itself(n), prev: undefined }));
       }
       const each1 = { word: 'in', target: many } as StepAction;
       await each(each1, { ...many, every: true, plural: false }, (n) =>
-        rest({ ...c, scope: refOf(n), prev: undefined }),
+        rest({ ...c, scope: itself({ snap: h.last!, node: n }), prev: undefined }),
       );
     },
     async repeatEach(a, c, body) {
@@ -476,8 +497,8 @@ function onDriver(
       }
       await eachMember(nodes, async (n, k) => {
         startPass(copyOf(n.snap, n.node), k + 1, false);
-        if (e.as) nameNode(e.as, h, n, e.what, await keepAppPlace(h, c, { of: a.lex!.query!, k }));
-        const ref = refOf(n.node);
+        if (e.as) nameNode(e.as, h, n, e.what, keepPlace(c, { of: a.lex!.query!, k }));
+        const ref = itself(n);
         await body(e.context || e.as ? { ...c, scope: ref, prev: ref } : { ...c, prev: ref });
       });
     },
@@ -497,14 +518,21 @@ function onDriver(
       if (a.nameAs) await name(a, c);
     },
   };
-  const name = (a: StepAction, c: DriverState): Promise<void> => {
+  const name = async (a: StepAction, c: DriverState): Promise<void> => {
     st = c;
+    const p = namingIn(a);
+    const found = foundBefore.get(a.nameAs!) ?? (await toName(a, p));
+    foundBefore.delete(a.nameAs!);
+    return keepNamed(a, p, found);
+  };
+  /** How a phrase's name is given here. */
+  const namingIn = (a: StepAction): NamePlace<PageNode> => {
     const now = async (q: Query) => {
-      const snap = await h.snap();
+      const snap = frameOn(h, await h.snap());
       const node = picked(q, await matchAll(snap, q, 'full'))[0];
       return node && { snap, node };
     };
-    return nameFound<PageNode>(a, {
+    return {
       ev,
       async own(x) {
         // The element the phrase acted on, wherever it is now: another may stand where it was. Gone, it
@@ -512,7 +540,7 @@ function onDriver(
         const was = x.word === 'in' ? undefined : find.acted(x);
         if (was) {
           const there = await new HeldNode(h, was.snap, was.node).now(h);
-          return { held: there ?? was, now: async () => there };
+          return { held: there ?? was, now: async () => there ?? was };
         }
         // A context made its thing the place the next phrases look in; anything else left it as `it`.
         const held =
@@ -521,10 +549,15 @@ function onDriver(
             : ((await find.it()) ?? (await now(words(x.target!))));
         return held && { held, now: async () => held };
       },
-      every: (t) => every({ ...t, every: true }),
+      // What the action took away stood in the frame it was found in.
+      every: async (t, at) => {
+        const all = { ...t, every: true };
+        if (at.snap === h.last) return every(all);
+        return { snap: at.snap, nodes: await matchAll(at.snap, words(all)) };
+      },
       hold: async (n) => n,
-      store: async (as, n, what) => void nameNode(as, h, n, what, await keepAppPlace(h, lookedFrom(a, st))),
-    });
+      store: async (as, n, what) => void nameNode(as, h, n, what, keepPlace(lookedFrom(a, st))),
+    };
   };
   const every = async (t: Target) => {
     // Looking round changes nothing of what `it` is.
@@ -597,6 +630,9 @@ function onDriver(
         // The anchor is there (waited for as any step waits), or the context fails here.
         const { state } = await contextsOf(a.contexts ?? { by: 'and', items: [a] }, st, {
           at: async (t) => ({ q: await find.scope(words(t)), held: undefined }),
+          named: holdNamed,
+          read: async (item) =>
+            (await lexFound(item, ev, timeout)).map((n) => new HeldNode(h, n.snap, n.node)),
           first: (ts) => waitShown(ts, lists, false, timeout),
         });
         Object.assign(st, state);

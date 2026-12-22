@@ -2813,7 +2813,12 @@ function contextAction(f: N, c: BindCtx): StepAction {
         ...(rel ? { relation: rel } : {}),
         ...(f.not ? { not: true } : {}),
       };
-    return { word: word('in'), lex: { query: obj }, ...(rel ? { relation: rel } : {}) };
+    return {
+      word: word('in'),
+      lex: { query: obj },
+      ...(rel ? { relation: rel } : {}),
+      ...(f.not ? { not: true } : {}),
+    };
   }
   // Any other filter in front: what follows is looked for in anything it describes.
   return { word: word('in'), lex: { query: { kind: 'thing', states: [], filters: fs } } };
