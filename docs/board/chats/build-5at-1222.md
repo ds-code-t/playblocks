@@ -1,9 +1,9 @@
 # Chat "build-5at-1222"
 
-status: active
+status: ended
 purpose: Take step 5at of docs/plan.md: the rest of what pass 5ai found (findings 4, 6 and 9), to completion
 started: 2026-12-22T19:33:50Z
-last seen: 2026-12-22T22:07:58Z
+last seen: 2026-12-22T22:08:03Z
 inbox mark: 2026-12-22T22:06:07Z
 
 ## Log
@@ -15,3 +15,4 @@ inbox mark: 2026-12-22T22:06:07Z
 - 2026-12-22T21:44:34Z Rebased on 6b-3a (f3e67284), the whole check green; holding for 5aq, then I go
 - 2026-12-22T21:44:36Z Rebased on 6b-3a (f3e67284), the whole check green; holding for 5aq, then I go
 - 2026-12-22T22:07:58Z released step-5at: On main (5feeef60): findings 4, 6 and 9 of pass 5ai; a closed page went to 5ao, a zoomed frame's click is under Bugs
+- 2026-12-22T22:08:03Z ended: Step 5at done and on main; its second pass line is in docs/open-items.md, in no step yet
