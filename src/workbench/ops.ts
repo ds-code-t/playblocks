@@ -516,9 +516,9 @@ function checkSpecText(text: string, cwd?: string): SpecProblem[] {
     try {
       // Each step is read with the grammar the blocks around it give.
       const slip = withBlockGrammar(c.grammar as never, () => {
-        if (c.how === 'test') readClaim(sentence);
-        else parseSentence(sentence);
-        return typeSlips(sentence);
+        // A claim is asked about as the line it reads as.
+        const plan = c.how === 'test' ? readClaim(sentence) : parseSentence(sentence);
+        return typeSlips(plan.sentence);
       });
       if (slip) out.push({ line: c.line, problem: slip.message, sentence, hint: slip.id });
     } catch (e) {

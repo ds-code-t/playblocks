@@ -634,6 +634,31 @@ export function typeSources(name: string): { from: string; def: Category }[] {
   return hit ? sourcesOf(hit.own).map(({ c, from }) => ({ from, def: c })) : [];
 }
 
+/**
+ * The definition in force for a type as it is written, with the source it comes from: its references
+ * not followed and nothing folded in, so what is written from it has every part. `shipped` asks for
+ * PlayBlocks' own, whatever the project gives over it.
+ */
+export function typeAsWritten(
+  name: string,
+  shipped = false,
+): { def: Record<string, unknown>; project: boolean } | undefined {
+  const sources = typeSources(name);
+  const ours = shipped ? sources.at(-1) : sources[0];
+  if (!ours) return undefined;
+  const { pack: _p, roles, ...rest } = structuredClone(ours.def);
+  return {
+    def: { ...(roles?.length ? { roles } : {}), ...rest },
+    project: ours.def === custom.get(key(name)),
+  };
+}
+
+/** The variants of a type built on one PlayBlocks ships: that one, then its own find rule beside it. */
+export function builtOn(usual: string, own: { query?: string; keep?: string } = {}): Variant[] {
+  const keep = own.keep ? { keep: own.keep } : {};
+  return [{ usual, ...keep }, ...(own.query ? [{ query: own.query, ...keep }] : [])];
+}
+
 /** A variant's find rule as one query: its own, its reference's, or its sub-definitions' joined. */
 /** The references being followed now, to stop a loop (a find rule that leads back to itself). */
 const refStack: string[] = [];
@@ -1172,13 +1197,14 @@ export function categorySource(
 export function typeDefinition(name: string): Record<string, unknown> | undefined {
   const hit = names().get(key(name));
   if (!hit) return undefined;
-  const raw = custom.get(hit.own) ?? builtins[hit.own];
+  const own = profileTypes.get(hit.own) ?? custom.get(hit.own);
+  const raw = own ?? builtins[hit.own];
   if (!raw) return undefined;
   const r = resolved(raw);
   const n = namesOf(hit.own, raw);
   return {
     name: hit.own,
-    source: custom.has(hit.own) ? (builtins[hit.own] ? 'project copy' : 'project') : 'built-in',
+    source: own ? (builtins[hit.own] ? 'project copy' : 'project') : 'built-in',
     version: catalogVersion(),
     names: n.singular,
     plurals: n.plural,

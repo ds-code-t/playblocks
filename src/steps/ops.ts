@@ -13,15 +13,16 @@ import { defineOp, type OpDef, PbError, lazyModule, servedKind } from '../regist
 const YAML = lazyModule<typeof YAMLTypes>('yaml');
 import {
   builtinCategory,
+  builtOn,
   categoryList,
   categoryNames,
   categoryQuery,
   categoryWord,
-  getCategory,
   catalogVersion,
   hasProjectCategory,
   TYPE_META,
   TYPE_PARTS,
+  typeAsWritten,
   typeDefinition,
   type Variant,
 } from '../element-types/index.ts';
@@ -1384,84 +1385,30 @@ export const categoriesSetOp = defineOp({
       );
     // The plural is declared: the editor's guess is filled in unless one is given.
     const plural = i.plural ?? pluralOf(i.name).word;
-    const v = catalogVersion();
-    const variants: Variant[] | undefined = i.variants?.length
-      ? i.variants.map((x) => (x.usual && !x.version ? { ...x, version: v } : x))
-      : i.usual
-        ? [
-            { usual: i.usual, version: v, ...(i.keep ? { keep: i.keep } : {}) },
-            ...(i.query ? [{ query: i.query, ...(i.keep ? { keep: i.keep } : {}) }] : []),
-          ]
-        : undefined;
-    const simple =
-      i.query &&
-      !i.where &&
-      !i.aliases?.length &&
-      !variants &&
-      !i.plural &&
-      !i.routes &&
-      !i.words &&
-      !i.keep &&
-      !i.parked?.length;
-    // Editing a built-in makes the project's own copy, with a short history (principle 20).
-    const base = builtinCategory(i.name);
-    const copied =
-      base && !hasProjectCategory(i.name)
-        ? { from: i.name.toLowerCase(), version: v, at: new Date().toISOString() }
-        : undefined;
-    // A profile's own type goes in its folder (types.selectors.yaml); the project's at the root.
-    let file = join(ctx.cwd, CATEGORIES_FILE);
-    if (i.profile) {
-      const dir = join(ctx.cwd, 'profiles', ...i.profile.split('/'));
-      if (!existsSync(dir))
-        throw new PbError('E_NOT_FOUND', `no profile ${i.profile} (profile.new makes one)`);
-      file = join(dir, 'types.selectors.yaml');
-    }
-    const before = existsSync(file) ? readFileSync(file, 'utf8') : undefined;
-    editCategoriesFile(
-      ctx.cwd,
-      (cats) => {
-        cats.set(
-          i.name,
-          simple && !copied
-            ? i.query
-            : {
-                // With explicit variants, an own query stays: the variants then narrow it.
-                ...(i.query && (!variants || i.variants?.length)
-                  ? { query: i.keep ? `(${i.query}) AND (${i.keep})` : i.query }
-                  : {}),
-                ...(i.where && i.where !== 'here' ? { where: i.where } : {}),
-                ...(i.aliases?.length ? { aliases: i.aliases } : {}),
-                plural,
-                ...(variants ? { variants } : {}),
-                ...(i.routes ? { routes: i.routes } : {}),
-                ...(i.words ? { words: i.words } : {}),
-                ...(i.parked?.length ? { parked: i.parked } : {}),
-                ...(copied ? { copied } : {}),
-              },
-        );
-      },
-      file,
-    );
-    await loadSelectorFiles(ctx.cwd);
-    // Checked like the grammar: every type must still resolve, its
-    // references followed, or the change is taken back and nothing stays written.
-    const { checkCategories } = await import('../element-types/index.ts');
-    const problems = checkCategories();
-    if (problems.length) {
-      if (before === undefined) rmSync(file, { force: true });
-      else writeFileSync(file, before);
-      resetCatalog();
-      await loadSelectorFiles(ctx.cwd);
-      throw new PbError('E_INPUT', `not changed: ${problems[0]}`, {
-        possibleCause:
-          'this may be because a reference names a type or variant that is not there, or leads back to itself',
-        candidates: problems.slice(1, 6),
-      });
-    }
-    return categoryList().find((c) => c.name === i.name.trim().toLowerCase().replace(/\s+/g, ' '));
+    const variants = i.variants?.length ? i.variants : i.usual ? builtOn(i.usual, i) : undefined;
+    const { name: _n, profile: _p, query, ...more } = i;
+    const given = Object.values(more).some((v) => v !== undefined && !(Array.isArray(v) && !v.length));
+    // A type of the project's own with a query alone is one line.
+    if (query && !given && !builtinCategory(i.name)) return keepType(ctx.cwd, i.name, { query }, i.profile);
+    const def = {
+      // With explicit variants, an own query stays: the variants then narrow it.
+      ...(query && (!variants || i.variants?.length)
+        ? { query: i.keep ? `(${query}) AND (${i.keep})` : query }
+        : {}),
+      ...(i.where && i.where !== 'here' ? { where: i.where } : {}),
+      ...(i.aliases?.length ? { aliases: i.aliases } : {}),
+      plural,
+      ...(variants ? { variants } : {}),
+      ...(i.routes ? { routes: i.routes } : {}),
+      ...(i.words ? { words: i.words } : {}),
+      ...(i.parked?.length ? { parked: i.parked } : {}),
+    };
+    return keepType(ctx.cwd, i.name, def, i.profile);
   },
 });
+
+/** The name PlayBlocks' own definitions are asked for by, where a profile is named. */
+const SHIPPED = 'PlayBlocks';
 
 /** The file a type of the project or of a profile is written to. */
 function typesFile(cwd: string, profile?: string): string {
@@ -1515,7 +1462,7 @@ function checkVerbLines(name: string, d: Record<string, unknown>): void {
   walk(d, name);
 }
 
-/** categories.set with a whole definition: written as given, checked, taken back when it does not load. */
+/** categories.set with a whole definition: written as given, in place of the other inputs. */
 async function writeWholeType(
   name: string,
   given: Record<string, unknown>,
@@ -1527,10 +1474,9 @@ async function writeWholeType(
       'E_INPUT',
       "definition is the type's definition as a map ({ query, variants, states … })",
     );
-  const { checkTypeName, checkCategories } = await import('../element-types/index.ts');
-  const file = typesFile(cwd, profile);
+  const { checkTypeName } = await import('../element-types/index.ts');
   // A name already written in the file is the type's own (it keeps its key there); a new one is checked.
-  if (!builtinCategory(name) && !storedType(file, name)) checkTypeName(name);
+  if (!builtinCategory(name) && !storedType(typesFile(cwd, profile), name)) checkTypeName(name);
   const def: Record<string, unknown> = structuredClone(given);
   delete def.name;
   const roles = def.roles as unknown[] | undefined;
@@ -1538,25 +1484,42 @@ async function writeWholeType(
     throw new PbError('E_INPUT', 'a type needs a find rule: a query, roles or CSS, or variants');
   await loadSelectorFiles(cwd);
   checkVerbLines(name, def);
+  return keepType(cwd, name, def, profile);
+}
+
+/**
+ * Write one type into the file it belongs in (the project's, or a profile's). It is then loaded as a
+ * run loads it, a profile's under that profile, and every type must still resolve, its references
+ * followed: what does not is refused, and the file is as it was before.
+ */
+async function keepType(
+  cwd: string,
+  name: string,
+  def: Record<string, unknown>,
+  profile?: string,
+): Promise<unknown> {
+  const file = typesFile(cwd, profile);
+  // Each reference to a built-in type is stamped with the version it was made against.
   const v = catalogVersion();
-  const stamp = (vs: unknown) => {
-    const list = Array.isArray(vs) ? vs : vs && typeof vs === 'object' ? Object.values(vs) : [];
-    for (const x of list as Record<string, unknown>[]) {
-      if (x.usual && !x.version) x.version = v;
-      stamp(x.variants);
-    }
+  const stamped = (vs: unknown): unknown => {
+    if (!vs || typeof vs !== 'object') return vs;
+    if (!Array.isArray(vs)) return Object.fromEntries(Object.entries(vs).map(([k, x]) => [k, stamp(x)]));
+    return vs.map(stamp);
   };
-  stamp(def.variants);
-  // Editing a built-in makes the project's own copy, with a short history (principle 20).
-  if (builtinCategory(name) && !hasProjectCategory(name) && !def.copied)
-    def.copied = { from: name.toLowerCase(), version: v, at: new Date().toISOString() };
+  const stamp = (x: Record<string, unknown>) => ({
+    ...x,
+    ...(x.usual && !x.version ? { version: v } : {}),
+    ...(x.variants ? { variants: stamped(x.variants) } : {}),
+  });
+  const own: Record<string, unknown> = {
+    ...def,
+    ...(def.variants ? { variants: stamped(def.variants) } : {}),
+    // Editing a built-in makes the project's own copy, with a short history (principle 20).
+    ...(builtinCategory(name) && !hasProjectCategory(name) && !def.copied
+      ? { copied: { from: name.toLowerCase(), version: v, at: new Date().toISOString() } }
+      : {}),
+  };
   const before = existsSync(file) ? readFileSync(file, 'utf8') : undefined;
-  const takeBack = async () => {
-    if (before === undefined) rmSync(file, { force: true });
-    else writeFileSync(file, before);
-    resetCatalog();
-    await loadSelectorFiles(cwd).catch(() => {});
-  };
   editCategoriesFile(
     cwd,
     (cats) => {
@@ -1565,27 +1528,36 @@ async function writeWholeType(
         (it) =>
           String((it.key as YAMLTypes.Scalar).value ?? it.key).toLowerCase() === name.trim().toLowerCase(),
       );
-      cats.set(at ? at.key : name, def);
+      const alone = typeof own.query === 'string' && Object.keys(own).length === 1;
+      cats.set(at ? at.key : name, alone ? own.query : own);
     },
     file,
   );
+  const { checkCategories } = await import('../element-types/index.ts');
+  const { underProfile } = await import('./profiles.ts');
   try {
     await loadSelectorFiles(cwd);
+    return underProfile(cwd, profile, () => {
+      const problems = checkCategories();
+      if (problems.length)
+        throw new PbError('E_INPUT', problems[0], {
+          possibleCause:
+            'this may be because a reference names a type or variant that is not there, or leads back to itself',
+          candidates: problems.slice(1, 6),
+        });
+      return {
+        ...categoryList().find((c) => c.name === name.trim().toLowerCase().replace(/\s+/g, ' ')),
+        file: relativePosix(cwd, file),
+      };
+    });
   } catch (e) {
-    await takeBack();
+    if (before === undefined) rmSync(file, { force: true });
+    else writeFileSync(file, before);
+    resetCatalog();
+    await loadSelectorFiles(cwd).catch(() => {});
     const { message, possibleCause, candidates } = e as PbError;
     throw new PbError('E_INPUT', `not changed: ${message}`, { possibleCause, candidates });
   }
-  const problems = checkCategories();
-  if (problems.length) {
-    await takeBack();
-    throw new PbError('E_INPUT', `not changed: ${problems[0]}`, {
-      possibleCause:
-        'this may be because a reference names a type or variant that is not there, or leads back to itself',
-      candidates: problems.slice(1, 6),
-    });
-  }
-  return categoryList().find((c) => c.name === name.trim().toLowerCase().replace(/\s+/g, ' '));
 }
 
 export const categoriesShowOp = defineOp({
@@ -1599,27 +1571,34 @@ export const categoriesShowOp = defineOp({
     name: { type: 'string', required: true, pos: 0 },
     profile: {
       type: 'string',
-      desc: "where it would be edited: the profile's own types file (its stored definition is read from there)",
+      desc: "the profile it is asked for in: its definition there (the profile's own, else the one it inherits); PlayBlocks for the shipped one",
     },
   },
   async run(i: { name: string; profile?: string }, ctx) {
     await loadSelectorFiles(ctx.cwd);
-    const d = typeDefinition(i.name);
-    if (!d) throw new PbError('E_NOT_FOUND', `no element type "${i.name}"`, { candidates: categoryNames() });
-    // Its whole definition as stored where it is edited (the project's or the profile's file), else
-    // the definition in force (a built-in's): the definition editor draws every part and writes it back whole.
-    let stored: Record<string, unknown> | undefined;
-    try {
-      stored = storedType(typesFile(ctx.cwd, i.profile), String(d.name));
-    } catch {}
-    const inForce =
-      stored ??
-      ((builtinCategory(String(d.name)) ?? getCategory(String(d.name))) as
-        | Record<string, unknown>
-        | undefined);
-    return { ...d, definition: inForce ? structuredClone(inForce) : {} };
+    const { underProfile } = await import('./profiles.ts');
+    const profile = i.profile === SHIPPED ? undefined : i.profile;
+    return underProfile(ctx.cwd, profile, () => {
+      const d = typeDefinition(i.name);
+      if (!d)
+        throw new PbError('E_NOT_FOUND', `no element type "${i.name}"`, { candidates: categoryNames() });
+      return { ...d, definition: writtenType(ctx.cwd, String(d.name), i.profile) };
+    });
   },
 });
+
+/**
+ * A type's whole definition as it is written, where it is in force: the definition editor draws every
+ * part and writes it back whole, and a copy holds every part. The project's file or the profile's
+ * holds it as it was typed; an inherited one comes from the layer that gives it. Called with the
+ * profile in force.
+ */
+function writtenType(cwd: string, name: string, profile?: string): Record<string, unknown> {
+  if (profile === SHIPPED) return typeAsWritten(name, true)?.def ?? {};
+  const stored = (p?: string) => storedType(typesFile(cwd, p), name);
+  const above = typeAsWritten(name);
+  return stored(profile) ?? (above?.project ? stored() : undefined) ?? above?.def ?? {};
+}
 
 export const categoriesResetOp = defineOp({
   name: 'categories.reset',

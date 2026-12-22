@@ -729,7 +729,8 @@ export async function loadSelectorFiles(root: string): Promise<void> {
         typeof def?.query !== 'string' &&
         !Array.isArray(def?.variants) &&
         typeof def?.css !== 'string' &&
-        !(Array.isArray(def?.roles) && def.roles.length)
+        !(Array.isArray(def?.roles) && def.roles.length) &&
+        !def?.textOnly
       )
         throw new PbError(
           'E_INPUT',

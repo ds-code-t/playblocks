@@ -447,6 +447,20 @@ export function ensureProfile(name: string | undefined, cwd = process.cwd()): st
 }
 
 /**
+ * What `look` gives with a profile in force as a run under it has it; the one in force before is put
+ * back. A profile that does not load fails here, with its own reason.
+ */
+export function underProfile<T>(cwd: string, name: string | undefined, look: () => T): T {
+  const before = inForce?.name;
+  try {
+    ensureProfile(name, cwd);
+    return look();
+  } finally {
+    ensureProfile(before === DEFAULT_PROFILE ? '' : before, cwd);
+  }
+}
+
+/**
  * One entry of a profile's block that changes what it inherits, keyed
  * "<section>:<name>" (`types:Field`, `verbs:click`, `shortcuts:Save all`):
  *   { from: 'PlayBlocks' }       re-pointed: inherit from that layer instead ('PlayBlocks', 'default',
@@ -1002,15 +1016,13 @@ export function effectiveProfile(
   if (!dirOf(cwd, want) && want.toLowerCase() !== DEFAULT_PROFILE)
     throw new PbError('E_NOT_FOUND', `no profile folder "${name}"`, { candidates: profileNames(cwd) });
   const clashes = showProfile(cwd, want).clashes;
-  const before = inForce?.name;
   const entries: EffectiveEntry[] = [];
   const me = chain.at(-1)!;
-  try {
+  underProfile(cwd, want, () => {
     const folded = foldProfiles(cwd, chain);
     const myEntries = folded.layers.at(-1)?.entries ?? {};
     const entryOf = (section: string, k: string) =>
       Object.entries(myEntries).find(([ek]) => ek.toLowerCase() === `${section}:${k}`.toLowerCase())?.[1];
-    ensureProfile(want, cwd);
     // Types: every one in force, plus the ones this profile deleted.
     const deleted = folded.removed;
     for (const t of [...categoryNames(), ...deleted]) {
@@ -1109,9 +1121,7 @@ export function effectiveProfile(
           own: l.name === me,
           layers: [],
         });
-  } finally {
-    ensureProfile(before === DEFAULT_PROFILE ? '' : before, cwd);
-  }
+  });
   return { profile: me, chain, entries, clashes };
 }
 

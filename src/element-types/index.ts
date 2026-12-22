@@ -4,6 +4,8 @@ export {
   builtinCategory,
   projectCategory,
   setProfileRemoved,
+  builtOn,
+  typeAsWritten,
   typeSources,
   type Category,
   catalogVersion,

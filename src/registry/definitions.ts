@@ -130,6 +130,8 @@ export interface KindDef {
   once?: true;
   /** One's definition as it is in force, as `add` takes it: what a copy writes. */
   definition?: (w: Omit<KindWrite, 'value'>) => Promise<Record<string, unknown>>;
+  /** The parts that give one its other names (its plural, its aliases): a copy under a new key has its own. */
+  names?: string[];
   /** Write one in the project or a profile. A kind without it is part of the program: none is added. */
   add?: (w: KindWrite) => Written | Promise<Written>;
   /** Switch one off in the project or a profile. A kind without it is never switched off. */

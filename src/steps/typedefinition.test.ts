@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { after, test } from 'node:test';
+import { after, test, type TestContext } from 'node:test';
+import YAML from 'yaml';
+import { tempDir } from '../../scripts/testkit.ts';
 import { main } from '../cli/index.ts';
 
 // Definitions as blocks: the definition editor reads a type's whole stored definition and writes it
@@ -207,4 +209,116 @@ test("the Workbench's offers: a line that pairs a type with a word it does not t
   assert.equal(r[0]!.ok, false);
   assert.match(r[0]!.message ?? '', /needs the tag pressable, which the Promo Card type does not carry/);
   assert.equal(r[1]!.ok, true);
+});
+
+/** A project of its own, with a profile Pega, and what its files of types hold. */
+function project(t: TestContext) {
+  const own = tempDir(t, 'pb-typeparts-');
+  writeFileSync(join(own, 'package.json'), '{"name":"x"}');
+  mkdirSync(join(own, 'profiles', 'Pega'), { recursive: true });
+  const at = { project: 'categories.selectors.yaml', Pega: 'profiles/Pega/types.selectors.yaml' };
+  const text = (where: keyof typeof at) =>
+    existsSync(join(own, at[where])) ? readFileSync(join(own, at[where]), 'utf8') : '';
+  return {
+    call: (...a: string[]) => main(a, { out: () => {}, cwd: own, env: {} }),
+    text,
+    types: (where: keyof typeof at) => YAML.parse(text(where)).categories as Record<string, unknown>,
+  };
+}
+
+test('defs.add writes every part of an element type it is given, and refuses a part a variant has not', async (t) => {
+  const { call, types, text } = project(t);
+  const value = {
+    query: 'css=.b',
+    about: 'A card that is on or off.',
+    base: 'element',
+    tags: ['checkable'],
+    states: { checked: '.on' },
+    mousePath: 'straight',
+    plural: 'Zed Cards',
+    variants: { big: { query: 'css=.big' } },
+  };
+  const add = (key: string, v: object) =>
+    call('defs.add', 'project', '--kind', 'type', '--key', key, '--value', JSON.stringify(v));
+  const added = await add('Zed Card', value);
+  assert.ok(added.ok, JSON.stringify(added));
+  assert.deepEqual(types('project')['Zed Card'], value);
+  // Its tags and states count: a word that needs the tag reads.
+  assert.ok((await call('parse', 'ensure the "A" Zed Card is checked')).ok);
+  const before = text('project');
+  const odd = await add('Odd Card', { query: 'css=.o', variants: { big: { query: 'css=.big', find: 'x' } } });
+  assert.match(String(odd.err?.msg), /variant big has "find", which is no part of a variant/);
+  const variantOnly = await add('Odd Card', { query: 'css=.o', when: 'css=.p' });
+  assert.match(String(variantOnly.err?.msg), /"when" is no part of a/);
+  assert.equal(text('project'), before);
+  // Built on a type PlayBlocks ships: a reference to it, beside its other parts.
+  assert.ok((await add('Big Button', { usual: 'Button', keep: 'css=.big', tags: ['pressable'] })).ok);
+  const big = types('project')['Big Button'] as { tags: string[]; variants: Record<string, string>[] };
+  assert.deepEqual(big.tags, ['pressable']);
+  assert.deepEqual([big.variants[0].usual, big.variants[0].keep], ['Button', 'css=.big']);
+});
+
+test('defs.copy keeps every part of a type, out of PlayBlocks, the project and a profile', async (t) => {
+  const { call, types } = project(t);
+  const copy = async (from: string, to: string, ...more: string[]) => {
+    const r = await call('defs.copy', from, '--to', to, ...more);
+    assert.ok(r.ok, JSON.stringify(r));
+  };
+  const parts = (d: unknown) => {
+    const { copied: _c, ...rest } = d as Record<string, unknown>;
+    return rest;
+  };
+  await copy('PlayBlocks/type/Dropdown', 'project');
+  const { roles, tags, aliases, variants } = types('project').Dropdown as Record<string, unknown[]>;
+  assert.ok(roles.includes('combobox') && tags.includes('choosable') && aliases.length && variants.length);
+  // What it can be asked for is as it was.
+  assert.ok((await call('parse', 'select "Red" from the "Colour" Dropdown')).ok);
+  // The project's copy, changed, goes into a profile as it is there.
+  assert.ok(
+    (
+      await call(
+        'categories.set',
+        'Dropdown',
+        '--definition',
+        JSON.stringify({ ...parts(types('project').Dropdown), routes: ['on it'] }),
+      )
+    ).ok,
+  );
+  await copy('project/type/Dropdown', 'project/Pega');
+  assert.deepEqual(parts(types('Pega').Dropdown), parts(types('project').Dropdown));
+  // PlayBlocks' own is asked for by name, whatever the project gives over it.
+  await copy('PlayBlocks/type/Dropdown', 'project/Pega');
+  assert.notDeepEqual((types('Pega').Dropdown as { routes: string[] }).routes, ['on it']);
+  // A type only the profile has, under a name of its own: the old one's other names stay behind.
+  const own = { query: 'css=.p', plural: 'Pega Cards', aliases: ['Pega Tile'], tags: ['draggable'] };
+  assert.ok(
+    (await call('categories.set', 'Pega Card', '--profile', 'Pega', '--definition', JSON.stringify(own))).ok,
+  );
+  const shown = items(await call('categories.show', 'Pega Card', '--profile', 'Pega'));
+  assert.deepEqual(shown.definition, own);
+  await copy('project/Pega/type/Pega Card', 'project', '--key', 'Case Card');
+  assert.deepEqual(types('project')['Case Card'], { query: 'css=.p', tags: ['draggable'] });
+});
+
+test('a type that does not load is refused however it is given, in the project and in a profile, and the file is as it was', async (t) => {
+  const { call, text } = project(t);
+  const words = JSON.stringify({ starts: 'css=.c' });
+  for (const where of ['project', 'Pega'] as const) {
+    const profile = where === 'Pega' ? ['--profile', 'Pega'] : [];
+    const refused = async (why: RegExp, ...a: string[]) => {
+      const before = text(where);
+      const r = await call('categories.set', 'W Card', ...a, ...profile);
+      assert.match(String(r.err?.msg), why, `${where}: ${JSON.stringify(r)}`);
+      assert.match(String(r.err?.msg), /^not changed: /);
+      assert.equal(text(where), before, where);
+    };
+    // No file yet: none is left behind.
+    await refused(/unknown comparison word "starts"/, 'css=.b', '--words', words);
+    assert.ok((await call('categories.set', 'Good Card', 'css=.g', ...profile)).ok);
+    await refused(/unknown comparison word "starts"/, 'css=.b', '--words', words);
+    await refused(/"Nothing"/, '--usual', 'Nothing');
+    await refused(/has "zzz", which is no part of a type/, '--definition', '{"query":"css=.b","zzz":1}');
+    // The project still reads.
+    assert.ok((await call('parse', 'click the Button')).ok);
+  }
 });

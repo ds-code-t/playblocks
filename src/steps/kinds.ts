@@ -4,7 +4,14 @@
 // `defs.add`, `defs.change`, `grammar.words` and the reference pages read these and nothing else. A
 // kind whose definitions live in a module above this one is made there, the same way.
 import { type Definitions, KIND_LABELS, KINDS, type TemplateDef, type WordDef } from '../backbone/index.ts';
-import { ICON_MEANINGS, TYPE_PARTS } from '../element-types/index.ts';
+import {
+  builtOn,
+  ICON_MEANINGS,
+  TYPE_META,
+  TYPE_PARTS,
+  type Variants,
+  variantList,
+} from '../element-types/index.ts';
 import { SECRET_FIELD_DEFAULTS, type SecretFieldDef, secretFieldKey, shortcutList } from '../driver/index.ts';
 import { VALUE_PARTS } from '../lexicon/index.ts';
 import { DEFAULT_SIGNALS, type SignalDef } from '../records/index.ts';
@@ -341,7 +348,10 @@ function tableParts(
  */
 function typeKindParts(parts: typeof TYPE_PARTS): KindPart[] {
   return [
-    ...tableParts(parts, ['about', 'example', 'query', 'usual']),
+    ...tableParts(
+      parts.filter((p) => p.on !== 'variant' || p.key === 'usual'),
+      ['about', 'example', 'query', 'usual'],
+    ),
     {
       key: 'variants',
       label: 'Its variants',
@@ -378,18 +388,28 @@ const TYPE_KIND: Partial<KindDef> = {
   once: undefined,
   page: 'element-types.md',
   parts: typeKindParts(TYPE_PARTS),
+  names: ['plural', 'aliases', 'formsConfirmed'],
   add: async ({ call, key, value, inProfile }) => {
-    const r = await call('categories.set', { ...value, name: key, ...inProfile });
+    // `usual` builds it on a type PlayBlocks ships; every other part is written as given.
+    const { usual, query, keep, variants, ...own } = value as Record<string, unknown> & {
+      usual?: string;
+      query?: string;
+      keep?: string;
+      variants?: Variants;
+    };
+    const definition = usual
+      ? { ...own, variants: [...builtOn(usual, { query, keep }), ...variantList(variants)] }
+      : value;
+    const r = await call('categories.set', { name: key, definition, ...inProfile });
     return { via: 'categories.set', ...(typeof r.file === 'string' ? { file: r.file } : {}) };
   },
-  definition: async ({ call, key }) => {
-    const def = await call('categories.show', { name: key });
-    const where = (def.settings as { where?: string } | undefined)?.where;
-    return {
-      ...(typeof def.query === 'string' ? { query: def.query } : {}),
-      ...(typeof where === 'string' ? { where } : {}),
-      ...(def.routes ? { routes: def.routes } : {}),
-    };
+  definition: async ({ call, key, inProfile }) => {
+    const shown = await call('categories.show', { name: key, ...inProfile });
+    // Its parts and its variants: what the file keeps beside them is that file's own bookkeeping.
+    const beside = TYPE_META.filter((k) => k !== 'variants') as readonly string[];
+    return Object.fromEntries(
+      Object.entries(shown.definition as Record<string, unknown>).filter(([k]) => !beside.includes(k)),
+    );
   },
   inherit: async (c) => {
     if (await restored(c)) return { via: 'profile.grammar restore' };

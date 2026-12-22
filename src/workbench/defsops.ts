@@ -620,6 +620,7 @@ const defsCopy = defineOp({
     const kind = kindOf(ctx, at.kind);
     const value = kind?.definition ? await kind.definition(writeTo(ctx, at.profile, e.key)) : rest;
     const key = i.key ?? e.key;
+    if (key.toLowerCase() !== e.key.toLowerCase()) for (const part of kind?.names ?? []) delete value[part];
     const to = await resolve(ctx, parse(i.to), kinds);
     if (!to || to.kind || to.profile === SHIPPED)
       throw new PbError('E_INPUT', `defs.copy copies into the project or a profile, not ${i.to}`);
