@@ -409,7 +409,7 @@ test("a locale profile's settings come in under the profile that includes it: th
     );
     withScope('test', 'locale', () => {
       const a = settingsWithSources().settings;
-      assert.deepEqual([a.dateOrder, a.decimalMark, a.currencySigns], ['day-first', '.', {}]);
+      assert.deepEqual([a.dateOrder, a.decimalMark, a.currencySigns], ['day-first', '.', { '£': 'GBP' }]);
       profile('Sydney');
       const b = settingsWithSources().settings;
       // au's $ is AUD; the profile's own decimal mark beats its locale's.

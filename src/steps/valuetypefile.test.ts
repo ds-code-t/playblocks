@@ -48,7 +48,7 @@ test('a spelling of money is a variant read by money, compared with its own tole
 
 test('a project says what a money sign stands for: a variant of the sign with its currency', async () => {
   // $ stands for itself unless the locale says otherwise (the us locale: USD).
-  assert.throws(() => compare('equals', '$10', '10 USD', { as: 'money' }), /the locale says/);
+  assert.throws(() => compare('equals', '$10', '10 USD', { as: 'money' }), /nothing says which currency/);
   useLocale(() => ({ currencySigns: { $: 'USD' } }));
   try {
     assert.equal(compare('equals', '$10', '10 USD', { as: 'money' }), true);
