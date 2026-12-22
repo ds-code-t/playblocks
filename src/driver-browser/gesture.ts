@@ -109,6 +109,8 @@ export async function giveGesture(
   // A handle and a locator take the same calls.
   const at = el as Locator | undefined;
   const untold = 'text' in g && g.untold;
+  // Where on the element the mouse goes: its middle, or the spot of it that shows.
+  const mouse = { timeout, ...(g.on ? { position: g.on } : {}) };
   // An unknown key name is the caller's mistake (E_INPUT), as on the desktop, not an internal error.
   const press = async (raw: string) => {
     const key = browserKey(raw);
@@ -170,9 +172,9 @@ export async function giveGesture(
     throw new PbError('E_INPUT', `a ${gestureKind(g)} needs an element, or a point on the page`);
   }
   if ('pointer' in g) {
-    if (g.pointer === 'move') return at.hover({ timeout });
+    if (g.pointer === 'move') return at.hover(mouse);
     const modifiers = g.hold?.map(browserKey) as ('Alt' | 'Control' | 'Meta' | 'Shift')[] | undefined;
-    const o = { button: g.button ?? 'left', timeout, ...(modifiers?.length ? { modifiers } : {}) } as const;
+    const o = { button: g.button ?? 'left', ...mouse, ...(modifiers?.length ? { modifiers } : {}) } as const;
     return g.count === 2 ? at.dblclick(o) : at.click(o);
   }
   if ('focus' in g) return at.focus();
@@ -196,7 +198,7 @@ export async function giveGesture(
       if (!outer) return at.fill(g.text, { timeout });
       return typeInParts(page, at, kind, g.text, outer, (digits) => type(digits, g.signal), timeout);
     }
-    await at.click({ timeout });
+    await at.click(mouse);
     if (g.how === 'replace') {
       await page.keyboard.press(process.platform === 'darwin' ? 'Meta+A' : 'Control+A');
       await page.keyboard.press('Backspace');
@@ -247,7 +249,7 @@ export async function giveGesture(
     return;
   }
   if ('scroll' in g) {
-    await at.hover({ timeout });
+    await at.hover(mouse);
     await page.mouse.wheel(g.scroll.dx, g.scroll.dy);
     return;
   }

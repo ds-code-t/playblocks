@@ -1,7 +1,7 @@
 // The surface given by a driver acting by ref, from outside: desktops, remote machines and the
 // Workbench's `step`. Input goes to the driver as gestures, in the host's turn (the desktop lock).
 import type { Page } from '@playwright/test';
-import { type Driver, type Gesture, gestureKind } from '../driver/index.ts';
+import { aimed, type Driver, type Gesture, gestureKind } from '../driver/index.ts';
 import { type BrowserDriver, goInHistory } from '../driver-browser/index.ts';
 import { recordEvent } from '../records/index.ts';
 import { PbError } from '../registry/index.ts';
@@ -20,6 +20,8 @@ interface DriverSide {
   page?: Page;
   /** The live session it stands for, whose steps each have a host of their own. */
   session?: object;
+  /** The latest snapshot. */
+  last?: Snapshot;
   snap(): Promise<Snapshot>;
   input<T>(fn: () => Promise<T>): Promise<T>;
 }
@@ -110,7 +112,7 @@ export function driverSurface(h: DriverSide, finding: Finding, timeout: number):
       // A press on a control the page draws itself goes to its drawing.
       const spot = (x: SNode) => ('pointer' in g && x.press) || x.ref;
       const give = (more?: { untold: boolean }) =>
-        giving([n], spot, ([ref]) => h.driver.act(ref, { ...g, ...more }));
+        giving([n], spot, ([ref]) => h.driver.act(ref, { ...aimed(g, h.last?.byRef.get(ref)?.spot), ...more }));
       const where = page ? { page } : { app: { key: appOf(h), read: () => h.snap() } };
       wentTo(page ?? appOf(h), n);
       if ('text' in g) await giveText(g.text, { ...where, to: n }, (untold) => give({ untold }));

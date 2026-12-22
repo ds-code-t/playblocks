@@ -36,6 +36,16 @@ test('hover rules that show content are read from a style sheet', () => {
     { full: '.menu .items', host: '.menu' },
     { full: '.m > ul', host: '.m' },
   ]);
+  // One that turns something round shows its other side; one that turns it in its place shows nothing.
+  assert.deepEqual(
+    hoverRulesIn(
+      '.a:hover .in { transform: rotateY(180deg) } .b:hover .in { rotate: x 180deg } .c:hover .in { transform: rotate(90deg) }',
+    ),
+    [
+      { full: '.a .in', host: '.a', turns: true },
+      { full: '.b .in', host: '.b', turns: true },
+    ],
+  );
 });
 
 function png(w: number, h: number, rgb: [number, number, number]): Buffer {

@@ -5,7 +5,7 @@
 // of an element is read from the frame. A test's `pb()` uses it. Where the mouse is on each page is
 // kept here, for a mouse path that starts where the last gesture left it.
 import type { Locator, Page } from '@playwright/test';
-import type { MousePath } from '../driver/index.ts';
+import { aimed, type MousePath } from '../driver/index.ts';
 import { readsMember, saidRead } from '../lexicon/index.ts';
 import { giveGesture, goInHistory } from '../driver-browser/index.ts';
 import { mayRun, PbError } from '../registry/index.ts';
@@ -16,7 +16,7 @@ import { usesEnabled } from './finder.ts';
 import { maskedFile } from './frames.ts';
 import type { StepAction, Target } from './grammar.ts';
 import { giveText, wentTo } from './given.ts';
-import { foundNow, hold, nodeNow, pressedAt, ready } from './pagefind.ts';
+import { foundNow, hold, nodeNow, pressedAt, ready, spotNow } from './pagefind.ts';
 import { lookOf, seenOf, shownList, takesTyping } from './seen.ts';
 import type { Seen, Surface } from './surface.ts';
 import { stepInput } from './watching.ts';
@@ -89,8 +89,9 @@ interface PageSide {
 /** The page's surface. */
 export function pageSurface(page: Page, side: PageSide): Surface<Locator> {
   const { mode, timeout } = side;
-  const giveInput: Surface<Locator>['input'] = async (to, g) => {
+  const giveInput: Surface<Locator>['input'] = async (to, given) => {
     if (to) await ready(to);
+    const g = to ? aimed(given, await spotNow(to)) : given;
     if (to && side.once && usesEnabled(g) && !(await to.first().isEnabled({ timeout })))
       throw new PbError('E_STATE', 'it is disabled now');
     if (to) wentTo(page, foundNow(to)?.node);

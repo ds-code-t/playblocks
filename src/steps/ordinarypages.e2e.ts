@@ -169,6 +169,32 @@ const PAGES: Record<string, Page> = {
     hold: ['ensure the "Next" Button is visible', 'ensure the "Choose file" Button is visible'],
     refused: ['click the "Next" Button'],
   },
+  'a card that turns to its back when it is clicked, and one that turns under the mouse': {
+    html: `<style>.scene{width:200px;height:90px;perspective:600px;margin:10px}.card{position:relative;width:100%;height:100%;transform-style:preserve-3d}
+        .card.over{transform:rotateY(180deg)}.side{position:absolute;inset:0;backface-visibility:hidden;background:#eef}.back{transform:rotateY(180deg)}
+        .scene.tip:hover .card{transform:rotateX(180deg)}.tip .back{transform:rotateX(180deg)}</style>
+      <div class="scene"><div class="card"><div class="side"><p>Front words</p><button onclick="this.closest('.card').classList.add('over')">Turn</button></div>
+        <div class="side back"><p>Back words</p><button ${said('bought')}>Buy</button></div></div></div>
+      <section class="scene tip" aria-label="Plan"><div class="card"><div class="side">Our plan</div><div class="side back"><button ${said('chosen')}>Choose</button></div></div></section>`,
+    hold: [
+      'ensure the "Front words" Text is visible',
+      'ensure the "Back words" Text is not visible',
+      'ensure no "Buy" Button exists',
+      'click the "Turn" Button, then ensure the "Turn" Button is not visible, then click the "Buy" Button, then ensure the "bought" Text is visible',
+      'ensure the "Our plan" Text is visible, then hover over the "Plan" Section, then click the "Choose" Button, then ensure the "chosen" Text is visible',
+    ],
+    refused: ['ensure the "Buy" Button is visible', 'click the "Buy" Button', 'click the "Choose" Button'],
+  },
+  'a button and a field whose middle something lies over, at the foot of a page that scrolls no further': {
+    html: `<div style="height:1200px"></div><button style="width:300px;height:50px;text-align:left" ${said('sent')}>Send</button><br><input aria-label="Code" placeholder="Code" style="width:300px;height:40px">
+      <div style="position:fixed;left:100px;bottom:0;width:500px;height:300px;background:#cfc">Chat with us</div>`,
+    hold: [
+      'ensure the "Send" Button is visible',
+      'click the "Send" Button, then ensure the "sent" Text exists',
+      'double-click the "Send" Button',
+      'enter "42" into the "Code" Textbox, then ensure the "Code" Textbox is "42"',
+    ],
+  },
   'a page that does not scroll': {
     html: `<style>body{overflow:hidden}</style><p>Here</p><div style="height:2000px"></div><button>Low</button>`,
     hold: ['ensure the "Here" Text is visible', 'ensure no "Low" Button exists'],

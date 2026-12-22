@@ -165,6 +165,8 @@ export interface SNode {
    * too), and what it says while nothing is.
    */
   list?: { chosen: string; prompt?: string };
+  /** Where on it a pointer lands on it, from the corner inside its border: only where its middle is covered. */
+  spot?: { x: number; y: number };
   section?: string;
   label?: { ref: string; score: number; text: string };
   fg?: [number, number, number];
@@ -199,6 +201,8 @@ export const ATTR = {
   opacity: 'data-pb-opacity',
   /** Its own clip or clip-path leaves nothing to paint. */
   clipped: 'data-pb-clipped',
+  /** Its back is turned to the viewer, and is not drawn: a card's other side, with all that is on it. */
+  away: 'data-pb-away',
   /** Hidden content shown by hovering this ref (a :hover style rule). */
   hoverBy: 'data-pb-hover-by',
   /** The size text is drawn at (px), when under 8. */
@@ -216,6 +220,8 @@ export const ATTR = {
   click: 'data-pb-click',
   /** What hides the most of it there. */
   cover: 'data-pb-cover',
+  /** Where on it a pointer lands on it, from the corner inside its border: only where its middle is covered. */
+  spot: 'data-pb-spot',
   /** What a pointer lands on in its place, where that is not what hides it. */
   taker: 'data-pb-taker',
   /** An open modal dialog (`:modal`): everything outside it is inert until it closes. */
@@ -276,6 +282,7 @@ const NUMBERS = [
   ATTR.veil,
   ATTR.cover,
   ATTR.taker,
+  ATTR.spot,
   ATTR.against,
   ATTR.stays,
   ATTR.hoverBy,

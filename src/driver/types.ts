@@ -1,4 +1,4 @@
-import type { Recipe, RevealAction, SnapshotFile } from '../snapshot/index.ts';
+import type { Recipe, RevealAction, SnapshotFile, SNode } from '../snapshot/index.ts';
 
 /**
  * The path the mouse takes to an element: one of the grammar's path adverbs (`straight` when
@@ -24,9 +24,10 @@ export type MousePath = string;
  * - `files`: give a file input these files.
  *
  * `at` is a point on the page (CSS pixels from its top left) for a press or a move at the page
- * itself: what is drawn rather than listed (a canvas) is reached this way.
+ * itself: what is drawn rather than listed (a canvas) is reached this way. `on` is where on the element
+ * the mouse goes, from the corner inside its border, when that is not its middle (`aimed`).
  */
-export type Gesture =
+export type Gesture = { on?: Spot } & (
   | {
       pointer: 'press';
       button?: 'left' | 'right' | 'middle';
@@ -47,7 +48,14 @@ export type Gesture =
     }
   | { choose: string[] }
   | { scroll: { dx: number; dy: number } }
-  | { files: string[] };
+  | { files: string[] }
+);
+type Spot = NonNullable<SNode['spot']>;
+
+/** A gesture given to an element whose middle something lies over: its mouse goes to the spot of it that shows. */
+export function aimed(g: Gesture, spot: Spot | undefined): Gesture {
+  return spot && !('at' in g && g.at) && !buttonGesture(g) ? { ...g, on: spot } : g;
+}
 
 /** Whether a gesture holds the mouse's button down or lets it go, where the mouse is. */
 export function buttonGesture(g: Gesture): g is { pointer: 'down' | 'up' } {

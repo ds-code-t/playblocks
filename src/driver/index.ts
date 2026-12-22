@@ -2,6 +2,7 @@
 export { DROPPED_ATTRIBUTE, WHOLE_ATTRIBUTE } from './attributes.ts';
 export { styledLetters } from './letters.ts';
 export {
+  aimed,
   buttonGesture,
   type Driver,
   type Gesture,

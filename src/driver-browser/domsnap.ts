@@ -26,6 +26,7 @@ import {
 import { decodePng, type Image } from '../select/index.ts';
 import { type HeldRead, ID_SCOPED, SCOPE_ATTR, THRESHOLDS, UNNAMED_BUTTON } from '../snapshot/index.ts';
 import { ADDRESS_ATTRIBUTE, type DrawnPart, UNDRAWABLE } from './frame.ts';
+import { backsOf } from './facing.ts';
 import { holdsFixed, PaintOrder, TABLE_PART } from './paint.ts';
 import { framePrefix, refFor } from './refs.ts';
 
@@ -57,6 +58,9 @@ export const STYLES = [
   'order',
   'transform',
   'will-change',
+  'rotate',
+  'transform-style',
+  'backface-visibility',
 ] as const;
 type StyleName = (typeof STYLES)[number];
 
@@ -156,7 +160,7 @@ interface DomSnapOptions {
   /** Average colours of background images behind text, by backend id ("r,g,b"). */
   imageBg?: Map<number, string>;
   /** Selectors from the page's style sheets that show content on hover. */
-  hoverRules?: { full: string; host: string }[];
+  hoverRules?: HoverRule[];
   /**
    * The prefix of the process this reply comes from: '' for the top page, an out-of-process frame's
    * own prefix for its reply. Refs and the prefixes of same-process frames start with it.
@@ -316,6 +320,35 @@ interface Box {
 
 const within = (b: Box, x: number, y: number): boolean =>
   x >= b.x && y >= b.y && x < b.x + b.w && y < b.y + b.h;
+
+/** How many places across and down a box are looked at for the spot of it that shows the most. */
+const ACROSS = 9;
+/**
+ * The spot of a box where a pointer lands on its element with the most room round it: `mine` says
+ * whether it does at a point. Where that is told of these points alone (`known`), the one of them
+ * nearest to the middle.
+ */
+function spotOn(
+  b: Box,
+  known: [number, number][],
+  mine: (at: [number, number]) => boolean,
+): [number, number] | undefined {
+  const apart = ([x, y]: [number, number], [z, w]: [number, number]) => Math.hypot(x - z, y - w);
+  const steps = Array.from({ length: ACROSS }, (_, k) => (k + 0.5) / ACROSS);
+  const all = steps.flatMap((v) => steps.map((h): [number, number] => [b.x + b.w * h, b.y + b.h * v]));
+  const middle: [number, number] = [b.x + b.w / 2, b.y + b.h / 2];
+  const others = all.filter((p) => !mine(p));
+  const room = ([x, y]: [number, number]) =>
+    Math.min(x - b.x, b.x + b.w - x, y - b.y, b.y + b.h - y, ...others.map((o) => apart(o, [x, y])));
+  let best: { at: [number, number]; room: number } | undefined;
+  for (const at of all) {
+    if (others.includes(at)) continue;
+    const r = room(at);
+    if (!best || r > best.room + 0.01 || (r > best.room - 0.01 && apart(at, middle) < apart(best.at, middle)))
+      best = { at, room: r };
+  }
+  return best?.at ?? known.filter(mine).sort((p, q) => apart(p, middle) - apart(q, middle))[0];
+}
 
 /** The ways to treat what overflows that let no person scroll. */
 const STILL = /^(hidden|clip)$/;
@@ -764,8 +797,16 @@ export function placeholderRulesIn(css: string): { on: string; letters: string }
   );
 }
 
+/** A rule that shows something while the mouse is over `host`: what it matches then. */
+export interface HoverRule {
+  full: string;
+  host: string;
+  /** It turns it round (a card that flips): what shows is its other side. */
+  turns?: true;
+}
+
 /** Rules that show content on hover ("menu:hover .items { display: block }") in the page's sheets. */
-export function hoverRulesOfSheets(sheets: SheetText[]): { full: string; host: string }[] {
+export function hoverRulesOfSheets(sheets: SheetText[]): HoverRule[] {
   return sheets.flatMap((s) => hoverRulesIn(s.text));
 }
 
@@ -806,8 +847,8 @@ export function documentSheets(reply: DsReply, sheets: SheetText[]): string[] {
 }
 
 /** The hover-reveal rules in one style sheet's text (comments and at-rule wrappers ignored). */
-export function hoverRulesIn(css: string): { full: string; host: string }[] {
-  const out: { full: string; host: string }[] = [];
+export function hoverRulesIn(css: string): HoverRule[] {
+  const out: HoverRule[] = [];
   const text = css.replace(/\/\*[\s\S]*?\*\//g, '');
   const re = /([^{}]+)\{([^{}]*)\}/g;
   for (const m of text.matchAll(re)) {
@@ -820,13 +861,16 @@ export function hoverRulesIn(css: string): { full: string; host: string }[] {
     const op = prop('opacity');
     const shows =
       (display && display !== 'none') || vis === 'visible' || (op !== undefined && Number(op) > 0);
-    if (!shows) continue;
+    const turns =
+      !shows &&
+      (/rotate(?:[XY]|3d)\s*\(/i.test(prop('transform') ?? '') || /^[xy]\b/i.test(prop('rotate') ?? ''));
+    if (!shows && !turns) continue;
     for (const part of sel.split(',')) {
       const i = part.indexOf(':hover');
       if (i < 0) continue;
       const host = part.slice(0, i).trim();
       const full = part.replace(/:hover/g, '').trim();
-      if (host && full !== host) out.push({ full, host });
+      if (host && full !== host) out.push({ full, host, ...(turns ? { turns } : {}) });
     }
   }
   return out;
@@ -978,6 +1022,10 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
     }
     docs.push(list);
   });
+
+  /** What shows its back in each document: a card's other side, not drawn where its style says so. */
+  const backs = docs.map(backsOf);
+  const gone = (n: Nd): boolean => backs[n.doc].gone.has(n);
 
   const ofEl = (n: Nd | undefined) => {
     let p = n;
@@ -1133,7 +1181,7 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
    */
   const pseudoDrawn = (p: Nd): string => {
     const st = p.style;
-    if (!p.box || (st && (st.visibility !== 'visible' || Number(st.opacity) === 0))) return '';
+    if (!p.box || gone(p) || (st && (st.visibility !== 'visible' || Number(st.opacity) === 0))) return '';
     if (st && Number.parseFloat(st['font-size']) === 0) return '';
     const parts: string[] = [];
     const walk = (m: Nd) => {
@@ -1170,7 +1218,7 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
         return;
       }
       if (m.type === 3) {
-        if (!m.value.trim() || !m.box) return;
+        if (!m.value.trim() || !m.box || (gone(m) && !gone(n))) return;
         const st = styleOf(m);
         if (st && (st.visibility !== 'visible' || Number(st.opacity) === 0)) return;
         if (st && Number.parseFloat(st['font-size']) === 0) return;
@@ -1237,14 +1285,17 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
   /** `join`: what stands between a run and the one before it, the same in every element that holds both. */
   type Drawn = { run: Run; node: Nd; join?: string };
   const runsMemo = new Map<Nd, Drawn[]>();
-  /** Every drawn run inside an element, in the order of its tree: its own document only, no content the page's style adds. */
+  /**
+   * Every drawn run inside an element, in the order of its tree: its own document only, no content the
+   * page's style adds, and none of a side turned away from the viewer but for what stands on it.
+   */
   const runsIn = (n: Nd): Drawn[] => {
     let got = runsMemo.get(n);
     if (got) return got;
     got = [];
     for (const k of n.kids) {
       const letter = k.pseudoKind === 'first-letter';
-      if (k.pseudo && !letter) continue;
+      if ((k.pseudo && !letter) || (gone(k) && !gone(n))) continue;
       if (k.type === 3 || letter) for (const run of runsOf(k)) got.push({ run, node: k });
       else if (k.type === 1 || k.type === 11) {
         if (k.type === 1 && SKIP.has(k.name)) continue;
@@ -1574,11 +1625,14 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
       const st = n.style;
       let mine =
         st?.position === 'fixed' ? around.fixed : st?.position === 'absolute' ? around.absolute : around.flow;
-      // Cut away by its own clip, it is where no pointer lands, and so is what stands in it.
-      if (st && clipsAll(st.clip, st['clip-path'])) mine = { x: 0, y: 0, w: 0, h: 0 };
+      // Cut away by its own clip, or its back turned and not drawn, it is where no pointer lands, and
+      // so is all that stands in it.
+      const nowhere = gone(n) || (st && clipsAll(st.clip, st['clip-path']));
+      if (nowhere) mine = { x: 0, y: 0, w: 0, h: 0 };
       n.clipTo = mine;
       let next = around;
-      if (st) {
+      if (nowhere) next = { flow: mine, absolute: mine, fixed: mine };
+      else if (st) {
         const cuts = n.type === 1 && n.box && overflowOf(n) !== 'visible';
         const flow = cuts ? intersect(mine, n.box!) : mine;
         const holds = holdsPlaced(n);
@@ -1787,7 +1841,21 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
       };
       if (ownText) atWords(el, (x, y, of) => look(place.over(of, x, y, { words: true })));
       if (!veil) pts.some(([x, y]) => look(place.over(el, x, y, { loose })));
-      return { tested: pts.length, count, taker, veil };
+      // Where its middle is covered and it takes the pointer beside that, a person presses there.
+      const mine = ([x, y]: [number, number]): boolean => {
+        const top = place.top(di, x, y);
+        return !!top && !overlayed(top) && (top === el || isAncestor(el, top));
+      };
+      const middle = pts[0];
+      const spot =
+        count &&
+        !loose &&
+        middle &&
+        within(intersect({ x: 0, y: 0, w: dvw, h: dvh }, b)!, ...middle) &&
+        !mine(middle)
+          ? spotOn(intersect({ x: 0, y: 0, w: dvw, h: dvh }, parts?.[0] ?? b)!, pts, mine)
+          : undefined;
+      return { tested: pts.length, count, taker, veil, spot };
     };
     const overlayed = (m: Nd) => {
       for (let p: Nd | undefined = m; p; p = p.parent)
@@ -1869,6 +1937,7 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
           const opacity = opacityOf(st);
           if (opacity < 1) parts.push(` data-pb-opacity="${Math.round(opacity * 1000) / 1000}"`);
           if (clipsAll(st.clip, st['clip-path'])) parts.push(' data-pb-clipped="1"');
+          if (gone(el)) parts.push(' data-pb-away="1"');
         }
         if (opts.topLayer?.has(el.backend)) {
           if (tag === 'dialog' && attr(el, 'popover') === null) parts.push(' data-pb-modal="1"');
@@ -1932,6 +2001,10 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
               if (much || (h.veil && !h.count)) parts.push(` data-pb-veil="${much}"`);
               if (cover) parts.push(refOf('cover', cover));
               if (h.veil && !h.count && h.taker && h.taker !== cover) parts.push(refOf('taker', h.taker));
+              if (h.spot) {
+                const [left = 0, top = 0] = el.clientR ?? [];
+                parts.push(` data-pb-spot="${r1(h.spot[0] - b.x - left)},${r1(h.spot[1] - b.y - top)}"`);
+              }
             }
           }
         }
@@ -2097,7 +2170,13 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
       while (c && !c.ref) c = c.parent;
       return c?.ref ? ` data-pb-${mark}="${c.ref}"` : '';
     });
-    if (opts.hoverRules?.length) html = markHoverBy(html, opts.hoverRules);
+    if (opts.hoverRules?.length) {
+      // One that shows its back now has the mouse over it: its front comes back when the mouse leaves.
+      const turned = new Set(
+        docs.flatMap((list, di) => list.filter((n) => backs[di].back.has(n)).map((n) => n.ref)),
+      );
+      html = markHoverBy(html, opts.hoverRules, (r, ref) => !r.turns || !turned.has(ref));
+    }
     runsMemo.clear();
     partsMemo.clear();
     return { html, skippedHits: skipped, held };
@@ -2381,7 +2460,11 @@ function frameMarkupOf(html: string): string {
  * Mark content a hover reveals (data-pb-hover-by="<ref of the element to hover>"), matching the
  * rules on the captured markup (class, id and attributes are kept there).
  */
-function markHoverBy(html: string, rules: { full: string; host: string }[]): string {
+function markHoverBy(
+  html: string,
+  rules: HoverRule[],
+  counts: (rule: HoverRule, ref: string) => boolean,
+): string {
   // linkedom is the snapshot engine's DOM; loaded lazily so plain captures without hover rules skip it.
   // biome-ignore lint/suspicious/noExplicitAny: linkedom's document type.
   let doc: any;
@@ -2400,7 +2483,7 @@ function markHoverBy(html: string, rules: { full: string; host: string }[]): str
     }
     for (const e of els) {
       const ref = e.getAttribute('data-pb-id');
-      if (!ref || marks.has(ref)) continue;
+      if (!ref || marks.has(ref) || !counts(r, ref)) continue;
       let host: Element | null = null;
       try {
         host = e.parentElement?.closest(r.host) ?? null;

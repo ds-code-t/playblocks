@@ -583,6 +583,8 @@ export class Snapshot {
         order: i++,
       };
       if (n.fg && n.bg) n.contrast = contrastRatio(n.fg, n.bg);
+      const spot = numbers(el.getAttribute(ATTR.spot));
+      if (spot.length === 2) n.spot = { x: spot[0], y: spot[1] };
       provenance(n, el);
       this.nodes.push(n);
       this.byRef.set(ref, n);
@@ -817,6 +819,19 @@ export class Snapshot {
     }
     if (at.clipped) {
       hide('clipped to nothing');
+      return;
+    }
+    if (el.hasAttribute(ATTR.away)) {
+      // A card that turns while the mouse is over it shows this side then.
+      const turns = [n, ...this.ancestors(n)].find((a) =>
+        this.byRef.has(a.el.getAttribute(ATTR.hoverBy) ?? ''),
+      );
+      if (!turns || collapsed.actions.length) {
+        hide('its side is turned away');
+        return;
+      }
+      n.level = 'reachable';
+      n.reveal = [{ action: 'hover', target: turns.el.getAttribute(ATTR.hoverBy)! }];
       return;
     }
     const reveal: RevealAction[] = [...collapsed.actions];

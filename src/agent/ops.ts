@@ -11,7 +11,7 @@ import {
 } from './sessionglance.ts';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, join, relative, resolve } from 'node:path';
-import { type Gesture, humanGesture } from '../driver/index.ts';
+import { aimed, type Gesture, humanGesture } from '../driver/index.ts';
 import { ACT_NAMES, type ActFields, type ActName, gestureOf, TICKS } from './gestures.ts';
 import { diagnose } from '../watch/index.ts';
 import { crop, decodePng, drawMarks, encodePng, MARK_TINTS } from '../select/index.ts';
@@ -787,7 +787,8 @@ export async function giveGesture(
     const gesture = gestureOf(name, fields, is);
     if (!gesture) return;
     const at = () => ('pointer' in gesture && to.node.press) || to.node.ref;
-    const act = () => give(m, s, at(), gesture, to.node, o.signal);
+    const act = () =>
+      give(m, s, at(), aimed(gesture, to.snap.byRef.get(at())?.spot), to.node, o.signal);
     try {
       await act();
     } catch (e) {
