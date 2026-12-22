@@ -2,11 +2,11 @@
 
 Chat `research-calls-runner-1221`, 2026-12-21. It reviews the calls listed in `docs/open-items.md` for phase 6b (steps 1 to 5), frame reads, a still page's read, the run timeline, and steps 1c, 2e and 2f, each against main, `AGENTS.md`, `docs/principles.md`, the locks and the held calls. It changes nothing but this page.
 
-The program under test is main at `847c723`, built on Linux with the installed Chrome, Node 22.24, two cores. Lines of this chat's own ran in a scratch project made as `freshProject` makes one, in tests and on live sessions (`npx playblocks step`, `act`). 26 e2e files that guard these calls ran each alone, and all pass. Nothing ran on Windows: a desktop's half is read in the code, or rests on the unit tests, and the line says so.
+The program under test is main at `847c723`, built on Linux with the installed Chrome, Node 22.24, two cores. Lines of this chat's own ran in a scratch project made as `freshProject` makes one, in tests and on live sessions (`npx playblocks step`, `act`). 26 e2e files that guard these calls ran each alone, and all pass. Nothing ran on Windows: a desktop's half is read in the code, or rests on the unit tests, and the line says so. Step 3h landed meanwhile: the questionable points were run again on main at `ff34091`, and all sixteen stand. Step 3o is not in it.
 
 ## The answer in short
 
-Most calls hold. Sixteen points are questionable, the first five worth a step soon: one makes a test fail on a page that is right, one keeps a password in the run's record, one unticks a box an agent asked to tick, one lets a filter and a check answer differently, one gives test code a locator that never looks again. Five calls are overtaken and can be deleted or cut.
+Most calls hold. Sixteen points are questionable, the first five worth a step soon: one makes a test fail on a page that is right, one keeps a password in the run's record, one unticks a box an agent asked to tick, one lets a filter and a check answer differently, one gives test code a locator that never looks again. Four have a step already (10: 3o; 11: 5b; 12: 6b-3; 16: 6b-2); the plan names none for the other twelve. Five calls are overtaken and can be deleted or cut.
 
 ## Questionable, most doubtful first
 
