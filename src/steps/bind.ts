@@ -1644,16 +1644,19 @@ defineBinder('go forward', () => ({}));
 defineBinder('reload the page', () => ({}));
 
 /** Things that are not on the page: the browser, its tabs, the desktop, apps. */
-function place(r: Reading | undefined, v: VerbInput): Unworded | undefined {
+function place(r: Reading | undefined, line: string): Unworded | undefined {
   const t = typeOf(r);
   const name = nameOf(r);
   const pos = positionWord(r);
+  /** `every Tab`, `2 Browsers`, `the Tabs`, `no Browser`: a line goes to one, opens one, closes one. */
+  const one =
+    isNode(r) && !isNode(r.det) && !['every', 'no'].includes(str(r.det) ?? '') && r.number !== 'many';
   switch (t) {
     case 'Tab':
     case 'Window':
     case 'Browser': {
-      const nth = isNode(r) && isNode(r.position) ? positionOf(r.position, v.ctx.line) : undefined;
-      if (nth?.to) throw cannot(r as N, v.ctx.line, `a step takes one ${t}, not several`);
+      const nth = isNode(r) && isNode(r.position) ? positionOf(r.position, line) : undefined;
+      if (nth?.to || !one) throw cannot(r as N, line, `a step takes one ${t}, not several`);
       return {
         kind: t === 'Tab' ? 'tab' : t === 'Window' ? 'window' : 'browser',
         // `the new Tab` is the one just opened; `next`, `previous` and `other` are places from the
@@ -1668,19 +1671,20 @@ function place(r: Reading | undefined, v: VerbInput): Unworded | undefined {
     case 'Root Context':
       return { kind: 'app', app: { desktop: true } };
     default:
-      void v;
       return undefined;
   }
 }
+/** The one a line goes to, or closes: a Browser is told by its name or by its place among those open. */
+function oneOf(r: Reading | undefined, node: N, line: string): Unworded | undefined {
+  const p = place(r, line);
+  if (p?.kind === 'browser' && p.value !== undefined && (p.tab || p.index !== undefined))
+    throw cannot(node, line, 'a Browser is told by its name or by its place, not by both');
+  return p;
+}
 for (const k of ['switch to', 'close'])
-  defineBinder(k, (v) => {
-    const p = place(v.a, v);
-    if (p?.kind === 'browser' && p.value !== undefined && (p.tab || p.index !== undefined))
-      throw cannot(v.node, v.ctx.line, 'a Browser is told by its name or by its place, not by both');
-    return p ?? { kind: 'element', ...el(v.a, v.ctx) };
-  });
+  defineBinder(k, (v) => oneOf(v.a, v.node, v.ctx.line) ?? { kind: 'element', ...el(v.a, v.ctx) });
 defineBinder('open', (v) => {
-  const p = place(v.a, v);
+  const p = place(v.a, v.ctx.line);
   if (p?.kind === 'browser') {
     // Opening a Browser always opens a new one; `new` says so and is not a tab.
     delete p.tab;
@@ -2482,6 +2486,30 @@ const group = (actions: StepAction[], reading: Reading): StepAction => ({
   reading: reading as N,
 });
 
+/**
+ * What a condition covers up to the `else` that answers it, and from there on. The reading has that `else`
+ * inside whatever stood before it (`if …, in the 2nd Row, …, else …`): an opener, a loop or a mode word of
+ * the first branch ends with the branch.
+ */
+function tillElse(list: StepAction[]): [StepAction[], StepAction[]] {
+  let open = false;
+  for (const [i, a] of list.entries()) {
+    if (a.word === 'if') open = true;
+    else if (a.word === 'else') {
+      if (!open) return [list.slice(0, i), list.slice(i)];
+      open = !!(a.cond || a.works || a.truth || a.chain);
+    } else if (a.group) {
+      const [covered, other] = tillElse(a.group);
+      if (other.length)
+        return [
+          [...list.slice(0, i), { ...a, group: covered }],
+          [...other, ...list.slice(i + 1)],
+        ];
+    }
+  }
+  return [list, []];
+}
+
 interface ChainOut {
   actions: StepAction[];
   colon?: boolean;
@@ -2552,7 +2580,7 @@ function bindChain(n: Reading, c: BindCtx, marks: string[]): ChainOut {
       ) {
         const head = { ...condAction(then.cond as N, c), word: word('else'), reading: n };
         const inner = bindChain(then.then as Reading, c, marks);
-        return { ...inner, actions: [head, ...inner.actions] };
+        return { ...inner, actions: [head, ...tillElse(inner.actions).flat()] };
       }
       if (isNode(then) && idOf(then) === 'chain.cond' && idOf(then.cond as N) === 'cond.branch')
         return {
@@ -2573,10 +2601,11 @@ function bindChain(n: Reading, c: BindCtx, marks: string[]): ChainOut {
     }
     case 'chain.opener': {
       const head = openerAction(n.opener as N, n, c);
+      const heads = [...ledTo(head, n.opener as N), head];
       if (tagOf(n) === 'block') {
         head.endsColon = true;
         if (head.word === 'repeat' && head.each) head.each.colon = true;
-        return { actions: [head], colon: true };
+        return { actions: heads, colon: true };
       }
       const colon = isNode(n.mark) && tagOf(n.mark as N) === 'colon';
       if (colon && head.word === 'repeat' && head.each) head.each.colon = true;
@@ -2594,7 +2623,7 @@ function bindChain(n: Reading, c: BindCtx, marks: string[]): ChainOut {
         };
         mark(then.actions);
       }
-      const g = group([head, ...then.actions], n);
+      const g = group([...heads, ...then.actions], n);
       return {
         actions: [g],
         ...(then.colon ? { colon: true } : {}),
@@ -2615,8 +2644,9 @@ function bindChain(n: Reading, c: BindCtx, marks: string[]): ChainOut {
       const inner = bindChain(then, c, marks);
       // A condition inside a condition: the inner one and its else stay together.
       const nested = isNode(then) && idOf(then) === 'chain.cond';
+      const covered = tillElse(nested ? [group(inner.actions, then)] : inner.actions).flat();
       return {
-        actions: [group([head, ...(nested ? [group(inner.actions, then)] : inner.actions)], n)],
+        actions: [group([head, ...covered], n)],
         ...(inner.colon ? { colon: true } : {}),
       };
     }
@@ -2707,22 +2737,67 @@ function openerAction0(o: N, chain: N, c: BindCtx): StepAction {
   const joined = head.join === 'or' ? 'or' : 'and';
   if (items.length > 1 && items.some((x) => x.asStarted))
     throw cannot(head, c.line, 'the Default Context holds every other place: it stands on its own');
+  if (items.length > 1 && items.some(leadsAway))
+    throw cannot(head, c.line, 'a Browser or an App is no part of a page: it stands on its own');
   const out: StepAction =
     items.length === 1 ? items[0] : { word: word('in'), contexts: { by: joined, items } };
+  if (name && leadsAway(out))
+    throw cannot(head, c.line, 'a name is given to what is found on a page, not to a Browser or an App');
   if (name) out.nameAs = { name };
   if (colon) out.endsColon = false;
   return out;
 }
 
+/** A context that is no part of the page the line looks at: another Browser, an App, the desktop. */
+export const leadsAway = (a: StepAction): boolean => a.word === 'in' && (!!a.app || a.kind === 'browser');
+
+/**
+ * The Browser or App an opener's own thing is in (`in the 2nd Row in the "Alice" Browser, …`, `for every
+ * Row in the "Orders" App:`), as a context of its own before it: an opener covers the rest of the line,
+ * so the rest of the line is there too.
+ */
+function ledTo(head: StepAction, opener: N): StepAction[] {
+  const top = head.word === 'in' || head.word === 'repeat' ? (head.target ?? head.lex?.query) : undefined;
+  const at = top && takePlace(top as Description | Thing);
+  if (!at) return [];
+  const { type, name } = at;
+  const reading = whereSaid(opener, type, name);
+  return [
+    type === 'App'
+      ? { word: word('in'), app: { name }, reading }
+      : { word: word('in'), kind: 'browser', value: name, reading },
+  ];
+}
+
+/** Where a reading says `in the "x" App`, or Browser. */
+function whereSaid(r: Reading, type: string, name: string): N | undefined {
+  if (Array.isArray(r)) {
+    for (const x of r) {
+      const n = whereSaid(x as Reading, type, name);
+      if (n) return n;
+    }
+    return undefined;
+  }
+  if (!isNode(r)) return undefined;
+  if (r.word === 'in' && typeOf(r.obj as Reading) === type && nameOf(r.obj as Reading) === name) return r;
+  return whereSaid(Object.values(r).filter((x) => typeof x === 'object') as never, type, name);
+}
+
 function contextAction(f: N, c: BindCtx): StepAction {
+  const away = typeOf(f.obj as Reading);
+  if (away === 'Browser' || away === 'App' || away === 'Root Context') {
+    // It is gone to: there is nothing near it, and nothing outside it to look in.
+    if (f.word !== 'in' || f.not)
+      throw cannot(f, c.line, 'a Browser or an App is no part of a page: only `in` goes with it');
+    const to = oneOf(f.obj as Reading, f, c.line)!;
+    if (away === 'Root Context') return { word: word('in'), app: { desktop: true } };
+    if (away === 'App') return { word: word('in'), app: { name: nameOf(f.obj as Reading) } };
+    return { word: word('in'), ...to };
+  }
   const fs = filterOf(f, c);
   if (fs.length !== 1 || fs[0].kind !== 'couple') throw cannot(f, c.line, 'this opener cannot be read');
   const by = fs[0].word;
   const obj = fs[0].object;
-  if (isNode(f.obj) && typeOf(f.obj as Reading) === 'Root Context')
-    return { word: word('in'), app: { desktop: true } };
-  if (isNode(f.obj) && typeOf(f.obj as Reading) === 'App')
-    return { word: word('in'), app: { name: nameOf(f.obj as Reading) } };
   // The context the line started in, whatever a phrase before it scoped.
   if (by === 'in' && !f.not && isNode(f.obj) && typeOf(f.obj as Reading) === 'Default Context')
     return { word: word('in'), asStarted: true };
@@ -2923,7 +2998,6 @@ export function bindLine(line: string, engine: Engine): Plan {
     if (out.tail) into = out.tail;
     if (i === sentences.length - 1 && out.colon) colon = true;
   });
-  browserOpeners(actions);
   // A colon opens a block for the step before it: only a phrase that finds something, a context,
   // a loop or a wrapper can hold one.
   const last = allActions(actions).at(-1);
@@ -2986,24 +3060,6 @@ function afterMode(r: Reading): number | undefined {
   return undefined;
 }
 
-/** Every action of a plan, groups opened, in order (for tools that look at what a line does). */
-/**
- * `… in the "Bob" Browser`: a Browser is not a place in the page but the browser the step runs in,
- * the runner's own `inBrowser` (a browser of that name, or the one that user opened).
- */
-function browserOpeners(actions: StepAction[]): void {
-  for (const a of actions) {
-    if (a.word !== 'group' || !a.group) continue;
-    const head = a.group[0];
-    const t = head?.target as Description | undefined;
-    if (head?.word === 'in' && t && !('it' in t) && t.category === 'Browser' && t.text !== undefined) {
-      a.group.shift();
-      for (const x of allActions(a.group)) x.inBrowser ??= { name: t.text };
-    }
-    browserOpeners(a.group);
-  }
-}
-
 /**
  * The browser or the desktop app a phrase says its thing is in (`the "Name" Textbox in the "Orders"
  * App`): the phrase's own place, taken out of what the thing is found by. A condition's claim and
@@ -3033,9 +3089,10 @@ function takePlace(t: Description | Thing): { type: 'App' | 'Browser'; name: str
   if ('filters' in t) {
     for (const [i, f] of t.filters.entries()) {
       if (f.kind !== 'couple' || f.word !== 'in' || f.not || f.object.kind !== 'thing') continue;
-      const { type, name } = f.object;
-      const deeper = isPlace(type, name?.text) ? { type, name: name!.text } : takePlace(f.object);
-      if (deeper && isPlace(type, name?.text)) t.filters.splice(i, 1);
+      const { type, name: n } = f.object;
+      const name = n?.quote === 'template' ? `{{${n.text}}}` : n?.text;
+      const deeper = isPlace(type, name) ? { type, name: name! } : takePlace(f.object);
+      if (deeper && isPlace(type, name)) t.filters.splice(i, 1);
       if (deeper) return deeper;
     }
     return undefined;
@@ -3050,6 +3107,7 @@ function takePlace(t: Description | Thing): { type: 'App' | 'Browser'; name: str
   return undefined;
 }
 
+/** Every action of a plan, groups opened, in order (for tools that look at what a line does). */
 export function allActions(actions: StepAction[]): StepAction[] {
   return actions.flatMap((a) =>
     a.word === 'group' ? allActions(a.group ?? []) : a.orElse ? [a, ...allActions([a.orElse])] : [a],

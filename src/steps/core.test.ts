@@ -3,11 +3,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { tempDir } from '../../scripts/testkit.ts';
-import { stateShows } from '../element-types/index.ts';
+import { type Description, stateShows } from '../element-types/index.ts';
 import { invoke, Registry, SURFACES } from '../registry/index.ts';
 import { bindLine } from './bind.ts';
 import { stepEngine, useGrammar } from './core.ts';
-import { parseSentence } from './grammar.ts';
+import { parseSentence, said, type StepAction } from './grammar.ts';
 import { ops } from './ops.ts';
 import { writeReading } from '../backbone/index.ts';
 
@@ -214,6 +214,37 @@ test('what the grammar means: margins, value lists, option modes, browsers, colo
   );
   const inB = one('ensure the "Hello" Heading is visible in the "Bob" Browser')[0];
   assert.deepEqual(inB.inBrowser, { name: 'Bob' });
+  // In front of a line a browser or an app is a context, told as `switch to` tells it, and the browser or
+  // app an opener's own thing is in stands before that opener.
+  const words = (l: string) => {
+    const flat = (xs: StepAction[]): string[] =>
+      xs.flatMap((a) =>
+        a.group ? flat(a.group) : [`${a.word} ${a.app?.name ?? a.value ?? a.index ?? a.tab ?? a.kind ?? ''}`],
+      );
+    return flat(one(l)).map((x) => x.trim());
+  };
+  const inAlice = one('in the 2nd Row in the "Alice" Browser, click it')[0].group!;
+  assert.deepEqual(inAlice[0].value, 'Alice');
+  assert.deepEqual((inAlice[1].target as Description).context, []);
+  assert.equal(said(inAlice[0]), 'in the "Alice" Browser');
+  assert.deepEqual(words('for every Row in the "Orders" App, in the other Browser, click it'), [
+    'in Orders',
+    'repeat',
+    'in other',
+    'click',
+  ]);
+  assert.throws(() => one('near the "Alice" Browser, click it'), /only `in` goes with it/);
+  assert.throws(() => one('not in the "Orders" App, click it'), /only `in` goes with it/);
+  assert.throws(() => one('in the "Alice" Browser and in the Table, click it'), /stands on its own/);
+  assert.throws(() => one('in the "Alice" Browser as "b", click it'), /a name is given to what is found/);
+  for (const l of ['in every Browser, click it', 'close every Tab', 'open 2 Browsers', 'switch to the Tabs'])
+    assert.throws(() => one(l), /a step takes one (Browser|Tab), not several/, l);
+  // An `else` answers its `if` past the opener, the loop or the mode word that stood before it.
+  const branches = one('if "1" is "2", in the Row, for every Cell, click it, else save "x" as "y"')[0].group!;
+  assert.deepEqual(
+    branches.map((a) => a.word),
+    ['if', 'group', 'else', 'save'],
+  );
   assert.throws(() => one('run "Greet":'), /takes no colon/);
   assert.throws(() => one('click the "View" Button:'), /a colon goes after a phrase that finds something/);
   assert.equal(

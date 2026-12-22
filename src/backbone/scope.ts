@@ -3,7 +3,8 @@
 //   - a comma after an opener reaches to the end of its sentence;
 //   - a colon reaches to the end of the line, and to the lines under it;
 //   - a period ends a sentence: its comma openers and its conditions; not a colon opener;
-//   - `else` turns the nearest `if` that has none to its other branch, and ends the ones inside it;
+//   - `else` turns the nearest `if` that has none to its other branch, and ends what its first one
+//     opened: the conditions, the openers and the mode words;
 //   - a mode word with a colon right after it (`try:`) holds like a colon opener;
 //   - a line that ends with a colon hands what is in force at that point down to the lines under it.
 import type { Reading, ReadingNode } from './engine.ts';
@@ -52,10 +53,11 @@ export function scopes(reading: Reading): LineScope {
   const modes: { mode: string; name?: string }[] = [];
   const sentence = (node: Reading): void => {
     openers = openers.filter((o) => o.reach === 'line');
-    const conditions: { cond?: ReadingNode; branch: 'then' | 'else' }[] = [];
+    /** The conditions in force, each with how many openers and mode words were in force before it. */
+    const conditions: { cond?: ReadingNode; branch: 'then' | 'else'; before: [number, number] }[] = [];
     const now = (): Under => ({
       openers: openers.map((o) => ({ ...o })),
-      conditions: conditions.map((c) => ({ ...c })),
+      conditions: conditions.map(({ before: _, ...c }) => c),
       modes: modes.map((m) => ({ ...m })),
     });
     const walk = (n: Reading | undefined): void => {
@@ -88,14 +90,18 @@ export function scopes(reading: Reading): LineScope {
         if (tag(n.is) === 'block') out.down = now();
         else walk(n.then as Reading);
       } else if (id === 'chain.cond') {
-        conditions.push({ cond: n.cond as ReadingNode, branch: 'then' });
+        conditions.push({
+          cond: n.cond as ReadingNode,
+          branch: 'then',
+          before: [openers.length, modes.length],
+        });
         if (tag(n.is) === 'block') out.down = now();
         else walk(n.then as Reading);
       } else if (id === 'chain.else') {
         walk(n.steps as Reading);
         walk(n.else as Reading);
       } else if (id === 'else') {
-        // The nearest `if` still on its first branch; the conditions inside it have ended.
+        // The nearest `if` still on its first branch; what that branch opened has ended.
         let i = conditions.length - 1;
         while (
           i >= 0 &&
@@ -105,7 +111,8 @@ export function scopes(reading: Reading): LineScope {
         if (i >= 0) {
           conditions.length = i + 1;
           conditions[i].branch = 'else';
-        } else conditions.push({ branch: 'else' });
+          [openers.length, modes.length] = conditions[i].before;
+        } else conditions.push({ branch: 'else', before: [openers.length, modes.length] });
         if (tag(n.is) === 'block') out.down = now();
         else walk(n.then as Reading);
       }

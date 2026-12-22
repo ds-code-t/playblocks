@@ -87,14 +87,19 @@ export interface LoopSide<C> {
   went(name: string, g: Kept, c: C): void;
   /** Run a phrase with a failure slot (`ensure`, `verify`, `try`). */
   guard(how: IfItFails, fn: () => Promise<unknown>): Promise<Kept>;
+  /**
+   * A context that is no part of the page the line looks at (another Browser, a Tab): what runs the rest
+   * of the line there and then comes back. Undefined for any other phrase, and where a run has none.
+   */
+  elsewhere?(a: StepAction, c: C): ((rest: (there: C) => Promise<unknown>) => Promise<unknown>) | undefined;
   /** The rest of the line once in each element a context names (`in every Row, …`), described or as the evaluator reads it. */
   eachContext(many: Description | Operand, c: C, rest: (c: C) => Promise<unknown>): Promise<void>;
   /** A `repeat` over each item a thing or a value names; the body is the rest of the line, and the steps nested under it. */
   repeatEach(a: StepAction, c: C, body: (c: C) => Promise<unknown>): Promise<void>;
   /** A loop's pass begins (from 1): `{{$loop}}`. */
   pass(k: number): void;
-  /** A loop's body place, taken at each pass; over things, the item's element is its context and `it`. */
-  inBody(c: C, over: 'things' | 'times'): C;
+  /** The place of one pass of a loop of times: what the pass scopes ends with it. */
+  inPass(c: C): C;
   /** Run the steps nested under the line's colon, in the place the line has led to by its last phrase. */
   under?(c: C, last: StepAction | undefined, value: unknown): Promise<void>;
   /** Before a phrase, set up what the next phrase answers (a Dialog, a wait); true when the next is done by it. */
@@ -156,6 +161,10 @@ export async function runPlan<C>(
   let inIf = false;
   let active = true;
   let taken = false;
+  /** The conditions are over: whether a branch was taken is kept for an `else` on a line after. */
+  const over = () => {
+    if (inIf) side.branched?.(taken, c);
+  };
   for (let i = 0; i < actions.length; i++) {
     const a = actions[i];
     if (a.word === 'if' || a.word === 'else') {
@@ -211,20 +220,18 @@ export async function runPlan<C>(
       }
       continue;
     }
-    // `in every Row, …`: the rest of the line runs once in each match.
+    // What these three cover is the rest of the line, and the steps nested under its colon.
+    const rest = (inner: C) => runPlan(actions.slice(i + 1), side, inner, nested);
+    // `in the "Alice" Browser, …`: the rest of the line runs there.
+    const there = a.word === 'in' ? side.elsewhere?.(a, c) : undefined;
+    // `in every Row, …`: it runs once in each match.
     const many = manyContext(a);
-    if (many) {
-      const rest = actions.slice(i + 1);
-      await side.eachContext(many, c, (inner) => runPlan(rest, side, inner, nested));
-      return result;
-    }
-    // A loop covers the rest of the line, and the steps nested under its colon.
-    if (a.word === 'repeat') {
-      const rest = actions.slice(i + 1);
-      const over = a.loop ? 'times' : 'things';
-      const body = (inner: C) => runPlan(rest, side, side.inBody(inner, over), nested);
-      if (a.loop) return loopPasses(a, side, c, body);
-      await side.repeatEach(a, c, body);
+    if (there || many || a.word === 'repeat') {
+      if (there) result = await there(rest);
+      else if (many) await side.eachContext(many, c, rest);
+      else if (a.loop) result = await loopPasses(a, side, c, (inner) => rest(side.inPass(inner)));
+      else await side.repeatEach(a, c, rest);
+      over();
       return result;
     }
     const next = actions[i + 1];
@@ -253,7 +260,7 @@ export async function runPlan<C>(
     } else result = await side.phrase(a, c);
     await side.after?.(a, next, c);
   }
-  if (inIf) side.branched?.(taken, c);
+  over();
   if (nested && !ran && (active || !inIf)) await side.under?.(c, actions.at(-1), result);
   return result;
 }

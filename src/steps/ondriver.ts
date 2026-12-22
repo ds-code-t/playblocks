@@ -125,13 +125,16 @@ const browserOnly = (a: StepAction): boolean =>
 
 /** The words that have no doer and a driver does itself, each with what of the word it does. */
 const OWN = new Map<string, (a: StepAction) => boolean>([
-  [word('in'), (a) => !a.app],
+  [word('in'), (a) => !a.app && a.kind !== 'browser'],
   [word('switch to'), (a) => a.kind === 'tab'],
   [word('close'), (a) => a.kind === 'tab' || a.kind === 'window'],
   [word('dismiss'), (a) => a.kind === 'tab' || a.kind === 'window'],
   [word('wait for'), (a) => !a.stepState],
   [word('take a screenshot'), () => true],
 ]);
+
+/** Whether a context stays in the app or the page it stands in: another Browser or App is the test's to go to. */
+const doneHere = (a: StepAction): boolean => a.word !== word('in') || !!OWN.get(a.word)!(a);
 
 /**
  * Whether a phrase is done in the app in focus, when one is: its word has a doer, or the driver does
@@ -337,6 +340,11 @@ function onDriver(
   async function does(a: StepAction): Promise<unknown> {
     if (a.noAction) return recordEvent({ type: 'noAction', text: said(a), why: a.noAction });
     if (browserOnly(a)) throw new PbError('E_UNSUPPORTED', `"${a.word}" steps run only in a browser`);
+    if (a.inBrowser || a.inApp || !doneHere(a))
+      throw new PbError(
+        'E_UNSUPPORTED',
+        `"${said(a)}" runs in a test (pb()): a session is one browser or app`,
+      );
     if (listOf(a.target) && a.word !== 'in' && a.word !== 'wait for') return overList(a, lists);
     // A named element as the target ({{order}}): that same element.
     const ref = namedTarget(a.target);
@@ -464,7 +472,7 @@ function onDriver(
       for (const [i, item] of values.entries()) {
         startPass(item, i + 1, e.context || !!e.as);
         if (e.as) data.set(e.as, item);
-        await body?.(c);
+        await body({ ...c });
       }
       await eachMember(nodes, async (n, k) => {
         startPass(copyOf(n.snap, n.node), k + 1, false);
@@ -474,7 +482,7 @@ function onDriver(
       });
     },
     pass: (k) => data.set('$loop', k),
-    inBody: (c) => c,
+    inPass: (c) => ({ ...c }),
     async ahead(a, next) {
       // "click X, then accept the Dialog": the answer is set before the click, so the dialog the
       // click opens is answered the moment it opens (as a test run does).

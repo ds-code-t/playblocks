@@ -1,6 +1,7 @@
 // What each step stands under, by the rule of the record: a comma reaches to
 // the end of its sentence, a colon to the end of the line and the lines under it; a period ends a
-// sentence, its comma openers and its conditions; `else` turns the nearest `if` that has none.
+// sentence, its comma openers and its conditions; `else` turns the nearest `if` that has none, and ends
+// what its first branch opened.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { engineFor, type Reading, read, scopes, show } from './index.ts';
@@ -62,6 +63,13 @@ test('a condition holds to the end of its sentence, and `else` turns the nearest
     under('if the Row is checked then if the Cell is visible then click it, else click the Link').steps,
     ['- | then Row, then Cell', '- | then Row, else Cell'],
   );
+  // What the first branch opened ends with it: an opener, whatever its mark, and a mode word.
+  assert.deepEqual(under('if the Row is checked, in the Table: try: click it, else click the Cell').steps, [
+    'Table | then Row',
+    '- | else Row',
+  ]);
+  const tried = read(engine, 'if the Row is checked, try: click it, else click the Cell');
+  assert.deepEqual(tried.ok && scopes(tried.reading).steps.map((s) => s.modes.length), [1, 0]);
   // A loop is a condition that no `else` answers.
   assert.deepEqual(under('until the Row is checked, click the Cell').steps, ['- | then Row']);
   // Under an opener: both are in force.

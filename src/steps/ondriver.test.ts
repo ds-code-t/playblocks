@@ -639,6 +639,18 @@ test('contexts: several at once, left out, by its place in the order, and one th
     [OPEN[2]],
   );
   await assert.rejects(run('in the "Nope" Group, ensure no Button is visible'), /Group "Nope"/);
+  // Each pass of a loop looks for its place where the line stands, not in the place of the pass before.
+  assert.deepEqual(await press('2 times, in the 2nd Row, click the "Open" Button'), [OPEN[1], OPEN[1]]);
+  // A session is one browser or one app: a line that goes to another is refused, never run in this one.
+  for (const line of [
+    'in the "Alice" Browser, click the "Save" Button',
+    'click the "Save" Button in the "Alice" Browser',
+    'in the "Orders" App, click the "Save" Button',
+    'click the "Save" Button in the "Orders" App',
+    'if the "Save" Button in the "Alice" Browser is visible then click the "Cancel" Button',
+    'for every Row in the "Alice" Browser, click the "Open" Button',
+  ])
+    await assert.rejects(run(line), /a session is one browser or app/, line);
 });
 
 test('conditions look once, and what they found is `it`; loops go through what the evaluator finds', async () => {

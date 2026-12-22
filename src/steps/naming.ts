@@ -28,6 +28,7 @@ import {
 import { hasReference } from '../template/index.ts';
 import { stepDefinitions } from './core.ts';
 import { trusted, within } from './finder.ts';
+import { leadsAway } from './bind.ts';
 import { parseSentence } from './grammar.ts';
 import { profilesOn } from './packs.ts';
 
@@ -403,7 +404,8 @@ export function contextIn(
 function contextTarget(line: string): Description | undefined {
   let actions: ReturnType<typeof parseSentence>['actions'];
   try {
-    actions = parseSentence(line).actions;
+    // The browser or app the place is in is the page itself here (`in the "Orders" Table in the "Alice" Browser:`).
+    actions = parseSentence(line).actions.filter((x) => !leadsAway(x));
   } catch {
     // The title of a named step, no sentence of the grammar.
     return undefined;

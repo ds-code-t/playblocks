@@ -416,8 +416,11 @@ export interface StepAction {
   index?: number;
   /** A user's browser: the one that user opened ("switch to Alice's Browser"). */
   owner?: string;
-  /** "... in Alice's Browser" / "... in the \"Admin\" Browser": the browser for this phrase only. */
-  inBrowser?: { owner?: string; name?: string };
+  /**
+   * The browser a phrase's own thing is in ("... in the \"Admin\" Browser"), for this phrase only. In
+   * front of a line it is a context (`in`, of the kind `browser`), told as `switch to` tells it.
+   */
+  inBrowser?: { name: string };
   /**
    * A desktop app as the context (apps are contexts like browsers). On a context phrase
    * ("in the \"Calculator\" App," / "in the Root Context,") it holds for the rest of the sentence; as
