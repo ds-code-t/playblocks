@@ -4,6 +4,7 @@
 import type { RequestLink } from './links.ts';
 import { createHash } from 'node:crypto';
 import type { Cost } from '../own/index.ts';
+import { entityText } from './moments.ts';
 
 /** One log entry (one line of log.jsonl). Defaults are left out. */
 export interface Entry {
@@ -62,8 +63,9 @@ export function templateOf(msg: string): string {
 
 /**
  * Templates within a launch: the regex mask above, then a message joins a template of the same
- * length whose words match at least half of its own (the differing words become <*>); otherwise it
- * starts a new one. Measured, a linear scan at similarity 0.5 does as well as a Drain-shaped tree,
+ * length whose words match at least half of its own, one word of its own among them (the differing
+ * words become <*>, and a template of those alone would take every message of its length); otherwise
+ * it starts a new one. Measured, a linear scan at similarity 0.5 does as well as a Drain-shaped tree,
  * and 0.6 makes false new templates. Ids: `T1`, `T2`, ... in the order first seen.
  */
 export class Templates {
@@ -80,9 +82,14 @@ export class Templates {
     for (const t of this.list) {
       if (t.tokens.length !== tokens.length) continue;
       let same = 0;
-      for (let i = 0; i < tokens.length; i++) if (t.tokens[i] === tokens[i] || t.tokens[i] === '<*>') same++;
+      let own = 0;
+      for (let i = 0; i < tokens.length; i++) {
+        if (t.tokens[i] === tokens[i]) own++;
+        else if (t.tokens[i] !== '<*>') continue;
+        same++;
+      }
       const sim = same / tokens.length;
-      if (sim >= this.similarity && sim > best) {
+      if (own && sim >= this.similarity && sim > best) {
         best = sim;
         hit = t;
       }
@@ -151,6 +158,9 @@ function signatureOf(message: string, stack = '', phrase = ''): string {
   return createHash('sha1').update(basis).digest('hex').slice(0, 8);
 }
 
+/** Kinds whose entries each say something of their own, however alike their messages are. */
+const OWN = new Set(['step', 'phrase', 'pw', 'input', 'delta', 'save', 'entity']);
+
 /** Group consecutive entries with the same template under the same parent into one (n, last). */
 function fold(entries: Entry[]): Entry[] {
   const out: Entry[] = [];
@@ -161,12 +171,7 @@ function fold(entries: Entry[]): Entry[] {
       prev.tpl === e.tpl &&
       prev.p === e.p &&
       prev.k === e.k &&
-      e.k !== 'step' &&
-      e.k !== 'phrase' &&
-      // Each of these says something of its own: never folded into a count.
-      e.k !== 'pw' &&
-      e.k !== 'input' &&
-      e.k !== 'delta' &&
+      !OWN.has(e.k) &&
       // A request linked to its element or its cause is its own.
       !(e.d as { el?: string; cause?: string } | undefined)?.el &&
       !(e.d as { cause?: string } | undefined)?.cause
@@ -380,7 +385,12 @@ export function buildEntries(b: BuildInput, tpl: Templates): { entries: Entry[];
         };
         break;
       case 'entity':
-        e = { ...base, k: 'entity', msg: clip(`${String(ev.kind)} ${String(ev.id)}`) };
+        e = {
+          ...base,
+          k: 'entity',
+          msg: clip(entityText({ kind: String(ev.kind), id: String(ev.id), use: ev.use as string })),
+          d: { kind: ev.kind, id: ev.id, use: ev.use ?? 'mention' },
+        };
         break;
       case 'input':
         // A desktop input PlayBlocks sent; a page's come from the watch stream.

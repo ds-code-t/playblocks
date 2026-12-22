@@ -205,10 +205,19 @@ interface Moment {
   pointer?: [number, number, number];
 }
 
-/** What was in force at a time: the latest of each at or before it. */
+/**
+ * What was in force at a time: the latest of each at or before it. A failure's picture is of the page
+ * kept with it, so that page stands with it though another was kept while the picture was taken (of a
+ * message that came up just then).
+ */
 export function momentAt(m: Moments, t: number): Moment {
   const picture = lastBy(m.pictures, t);
-  const page = lastBy(m.pages, t);
+  const latest = lastBy(m.pages, t);
+  const own =
+    picture && latest && latest.t <= picture.t
+      ? m.pages.findLast((p) => p.t <= picture.t && picture.name === `failed: ${p.name}`)
+      : undefined;
+  const page = own ?? latest;
   const before = page && m.pages[m.pages.indexOf(page) - 1];
   // Steps nest: the innermost one still running then, else the last one that had started.
   const started = m.steps.filter((s) => s.t <= t);
@@ -233,6 +242,11 @@ export function pictureOfStep(m: Moments, st: number): RunPicture | undefined {
   if (!step) return undefined;
   const next = m.steps.find((s) => s.st > st && s.t >= step.t + step.ms);
   return lastBy(m.pictures, next ? next.t - 1 : Number.POSITIVE_INFINITY);
+}
+
+/** A business entity as it is told everywhere: `account=ACC-1`, and what the test did with it (`read`). */
+export function entityText(e: { kind: string; id: string; use?: string }): string {
+  return `${e.kind}=${e.id}${e.use && e.use !== 'mention' ? ` ${e.use}` : ''}`;
 }
 
 /** What each kind of log entry is listed as: the one place a kind gets its group. */
@@ -319,7 +333,8 @@ export function entryRows(
       t: e.t,
       kind,
       ptr: img ? `img:${img}` : `${opts.run}/e${e.id}`,
-      text: e.msg,
+      // A row that stands for several alike says how many.
+      text: e.n ? `${e.msg} (×${e.n})` : e.msg,
       ...inStep(e),
       ...(e.ok === false || e.lvl === 'error' ? { ok: false as const } : {}),
     });

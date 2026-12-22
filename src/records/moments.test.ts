@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { Entry } from './entries.ts';
-import { entriesOf, entryRows, momentAt, momentsOf, pictureOfStep } from './moments.ts';
+import { entityText, entriesOf, entryRows, momentAt, momentsOf, pictureOfStep } from './moments.ts';
 
 function entry(partial: Partial<Entry> & Pick<Entry, 'id' | 't' | 'k' | 'msg'>): Entry {
   return partial as Entry;
@@ -180,6 +180,28 @@ test('a picture row points at img: when the entry recorded one', () => {
     run: 'r1',
   });
   assert.equal(plain[0]?.ptr, 'r1/e4');
+});
+
+test("a failure's picture stands with its own page, though a message's was kept while it was taken", () => {
+  const m = momentsOf([
+    entry({ id: 1, t: 0, k: 'test', msg: 'order', ms: 900 }),
+    entry({ id: 2, t: 500, k: 'frame', msg: 'the page at the failure', ref: ['frame:0123456789ab'] }),
+    entry({ id: 3, t: 520, k: 'frame', msg: 'when alert "No" appeared', ref: ['frame:ba9876543210'] }),
+    entry({ id: 4, t: 600, k: 'shot', msg: 'failed: the page at the failure', ref: ['img:aaaaaaaaaaaa'] }),
+    entry({ id: 5, t: 800, k: 'frame', msg: 'after all', ref: ['frame:cccccccccccc'] }),
+  ]);
+  assert.equal(momentAt(m, 550).page?.frame, 'ba9876543210');
+  assert.equal(momentAt(m, 700).page?.frame, '0123456789ab');
+  assert.equal(momentAt(m, 850).page?.frame, 'cccccccccccc');
+});
+
+test('a row that stands for several alike says how many, and an entity is told as it is written', () => {
+  const folded = entry({ id: 4, t: 10, k: 'console', msg: 'retrying', n: 3, last: 6 });
+  const rows = entryRows([folded], [], { from: 0, to: 20, kinds: ['logs'], run: 'r1' });
+  assert.equal(rows[0]?.text, 'retrying (×3)');
+  assert.equal(entityText({ kind: 'account', id: 'ACC-1' }), 'account=ACC-1');
+  assert.equal(entityText({ kind: 'account', id: 'ACC-1', use: 'mention' }), 'account=ACC-1');
+  assert.equal(entityText({ kind: 'account', id: 'ACC-1', use: 'write' }), 'account=ACC-1 write');
 });
 
 test("a run reaches to its last entry, whatever the test's own length says", () => {
