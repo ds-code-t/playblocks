@@ -3,7 +3,7 @@
 status: active
 purpose: Take step 6c-1a of docs/plan.md: profiles, the shape and the grammar (docs/review/2026-12-21-6c-design.md, sections 2, 6 and 7, parts 1 and 2 of 6c-1), to completion
 started: 2026-12-22T05:44:08Z
-last seen: 2026-12-22T09:20:28Z
+last seen: 2026-12-22T09:20:33Z
 inbox mark: 2026-12-22T09:09:07Z
 
 ## Log
@@ -23,3 +23,4 @@ inbox mark: 2026-12-22T09:09:07Z
 - 2026-12-22T08:39:48Z 6c-1a: rebased on 6d-1a, 882 unit tests pass; running its e2e files; waits after 6d-2, 5d, 3z.
 - 2026-12-22T08:55:07Z 6c-1a: rebased on 6d-2; waits after 5d and 3z.
 - 2026-12-22T09:02:52Z 6c-1a: rebased on 5d, 785 unit tests pass; its turn is right after 3z.
+- 2026-12-22T09:20:33Z released step-6c-1a: built and on main (9a5dbf6a): one definition to a file, whatever its kind; a profile's own words, templates, word kinds and tags; its verbs with their way; the guards; the calls and the second pass listed
