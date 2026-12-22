@@ -38,6 +38,7 @@ import { local as localPath } from '../paths/index.ts';
 import { PbError } from '../registry/index.ts';
 import { type Expr, formatExpr, parseExpr } from './expr.ts';
 import { prepareReferences, rewriteOperators } from './exprpre.ts';
+import { MASK, maskBegun, maskWhole } from './masking.ts';
 import { KeyName } from './valuetypes.ts';
 
 import {
@@ -60,8 +61,6 @@ import {
 } from './query.ts';
 import { hasValue, isExpression, toQuery, truthy } from './reading.ts';
 import { addSource, HISTORY_PICKS, LAYERS, type Layer, readHead, SOURCES, scan } from './reference.ts';
-
-export const MASK = '******';
 
 export interface ResolveOptions {
   /** Values looked up before the data scopes. */
@@ -126,6 +125,8 @@ interface MaskEntry {
   anyCase: boolean;
   /** The test it belongs to; none: the whole run. */
   owner?: object;
+  /** How it begins is masked too, from so many letters on, while this test runs (`maskBeginnings`). */
+  begun?: { least: number; owner?: object };
 }
 
 const masks = new Map<string, MaskEntry>();
@@ -226,6 +227,33 @@ useMaskDrop((v) => {
   if (tagMasked.delete(v)) masks.delete(v);
 });
 
+type BeginListener = (value: string, least: number, beginnings: string[]) => void;
+const beginListeners: BeginListener[] = [];
+
+/** Be told of a value once how it begins is masked too: from how many letters on, and each beginning. */
+export function onBeginnings(fn: BeginListener): void {
+  beginListeners.push(fn);
+}
+
+/** The most letters of a beginning told on: a page shows no more of a long token in a line. */
+const TOLD_LETTERS = 200;
+
+/**
+ * A page repeats a masked value as it is typed: how it begins is masked too, from `least` letters on,
+ * wherever the value is and while the test runs.
+ */
+export function maskBeginnings(value: string, least: number, owner?: object): void {
+  const m = masks.get(value);
+  if (!m) return;
+  const had = m.begun?.least ?? Infinity;
+  if (least >= had || least >= value.length) return;
+  m.begun = { least, ...(owner ? { owner } : {}) };
+  const told = Array.from({ length: Math.min(value.length, TOLD_LETTERS) - least }, (_, i) =>
+    value.slice(0, least + i),
+  );
+  for (const fn of beginListeners) fn(value, least, told);
+}
+
 /** The mask map without its values: id, length, and the two attributes. */
 export function maskMap(): {
   id: string;
@@ -246,21 +274,24 @@ export function maskMap(): {
 /** The values to blank on the page for a screenshot (only inside this process; never logged). */
 export function screenMasks(): { value: string; anyCase: boolean }[] {
   const short = maskShort();
-  return [...masks.values()]
-    .filter((m) => m.screens && (short || m.value.length >= 3))
-    .map((m) => ({ value: m.value, anyCase: m.anyCase }));
+  return (
+    [...masks.values()]
+      .filter((m) => m.screens && (short || m.value.length >= 3))
+      // A text with a longer beginning, or the whole, holds the shortest one masked.
+      .map((m) => ({ value: m.begun ? m.value.slice(0, m.begun.least) : m.value, anyCase: m.anyCase }))
+  );
 }
 
 /** A test ended: its own masked values leave the map (a run's stay). */
 export function dropMasks(owner: object): void {
-  for (const [v, m] of masks) if (m.owner === owner) masks.delete(v);
+  for (const [v, m] of masks)
+    if (m.owner === owner) masks.delete(v);
+    else if (m.begun?.owner === owner) m.begun = undefined;
 }
 
 // A value saved under a secret key is masked from then on, for as long
 // as the key's scope lives.
 onSecretValue((v: unknown, owner?: object) => addSecret(v, owner ? { owner } : {}));
-
-const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /** Every value masked in free text now, the longest first. */
 export function maskedValues(): { value: string; anyCase: boolean }[] {
@@ -274,9 +305,8 @@ export function maskedValues(): { value: string; anyCase: boolean }[] {
 export function maskText(text: string): string {
   // A tagged span shows as its tag says: raw as written, mask only its key or dots.
   let out = displayTagged(text);
-  for (const m of maskedValues()) {
-    out = m.anyCase ? out.replace(new RegExp(escapeRe(m.value), 'gi'), MASK) : out.split(m.value).join(MASK);
-  }
+  for (const m of maskedValues()) out = maskWhole(out, m);
+  for (const m of masks.values()) if (m.begun) out = maskBegun(out, { ...m, least: m.begun.least });
   return out;
 }
 

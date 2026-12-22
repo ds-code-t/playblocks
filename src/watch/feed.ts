@@ -19,7 +19,8 @@ import { randomBytes } from 'node:crypto';
 import type { CDPSession, Frame, Page } from '@playwright/test';
 import { isSecretField } from '../driver/index.ts';
 import { pickSources } from '../snapshot/index.ts';
-import { masked, masker } from './masker.ts';
+import { countSent, followAsks } from './asks.ts';
+import { masked, masker, type Typing } from './masker.ts';
 import {
   type ChangeEntry,
   type FeedParts,
@@ -69,12 +70,13 @@ interface ChangeFeed {
   /** Slow frames, layout shifts and slow interactions so far (needs them kept). */
   perf(): Promise<FeedPerfEntry[]>;
   /**
-   * Type a text into the page. Where it holds a known secret, nothing the page shows between two of
-   * its letters is kept: the log notes what changed once the text is whole.
+   * Type a text into the page. Where it holds a known secret, nothing the page shows of how it
+   * begins is kept: the log notes what changed once the text is whole, and no text that tells while
+   * the page still answers what it asked meanwhile.
    */
   whileTyping<T>(text: string, type: () => Promise<T>): Promise<T>;
-  /** Whether a known secret has been typed into the page: where it went may tell how it begins. */
-  readonly secretTyped: boolean;
+  /** Whether a text tells how a known secret typed into the page begins, however long ago. */
+  tells(text: string): boolean;
 }
 
 const WORLD = 'playblocks-feed';
@@ -86,7 +88,7 @@ const ANSWER = `pb-${randomBytes(8).toString('hex')}`;
 
 const sourceOf = (parts: FeedParts): string => {
   const cfg: ObserverConfig = { name: NAME, send: SEND, ask: ASK, answer: ANSWER, parts };
-  return `(${feedObserver.toString()})(${JSON.stringify(cfg)}, ${isSecretField.toString()})`;
+  return `(${feedObserver.toString()})(${JSON.stringify(cfg)}, ${isSecretField.toString()}, ${masker.begins.toString()})`;
 };
 const ask = (call: keyof ObserverApi, arg = ''): string => `globalThis.${NAME}?.${call}(${arg})`;
 
@@ -131,7 +133,10 @@ class PageFeed implements ChangeFeed {
   #world?: IsolatedWorld | 'page';
   #queue: Promise<void> = Promise.resolve();
   #navs = 0;
-  #secretTyped = false;
+  /** Each text with a known secret typed into the page. */
+  readonly #typings: Typing[] = [];
+  /** How many of them the page may still answer. */
+  #unanswered = 0;
   /** The log has been looked through for known secrets up to this moment of the page's clock. */
   #scanned = 0;
 
@@ -143,6 +148,7 @@ class PageFeed implements ChangeFeed {
       else this.#frameCounters.delete(f);
     });
     page.on('framedetached', (f) => this.#frameCounters.delete(f));
+    countSent(page);
   }
 
   #engine(): string | undefined {
@@ -299,30 +305,41 @@ class PageFeed implements ChangeFeed {
       await Promise.all(this.#page.frames().map((f) => f.evaluate(ask(call, arg)).catch(() => undefined)));
   }
 
-  get secretTyped(): boolean {
-    return this.#secretTyped;
+  tells(text: string): boolean {
+    return this.#typings.some((t) => t.tells(text));
   }
 
   whileTyping<T>(text: string, type: () => Promise<T>): Promise<T> {
-    return masker.typed(text, async (secret) => {
-      if (!secret) return type();
-      this.#secretTyped = true;
-      await this.#tell('typing', JSON.stringify(text));
+    return masker.typed(text, async (typing) => {
+      if (!typing) return type();
+      const asks = followAsks(this.#page, typing.tells, typing.asked);
+      const number = this.#typings.push(typing) - 1;
+      await this.#tell('typing', `${number}, ${JSON.stringify(typing.secrets)}`);
       try {
         return await type();
       } finally {
-        await this.#tell('typing');
+        await this.#tell('typed');
+        void this.#untilAnswered(typing, asks);
       }
     });
   }
 
+  /** The text is whole, and the step goes on: the log holds back what tells until the page has answered. */
+  async #untilAnswered(typing: Typing, asks: { answered(): Promise<void> }): Promise<void> {
+    this.#unanswered++;
+    await asks.answered();
+    typing.answered();
+    if (!--this.#unanswered) await this.#tell('answered');
+  }
+
   #row(payload: string): void {
-    let row: FeedRow;
+    let row: FeedRow | { kind: 'repeats'; typing: number; own: number[] };
     try {
-      row = JSON.parse(payload) as FeedRow;
+      row = JSON.parse(payload) as typeof row;
     } catch {
       return;
     }
+    if (row.kind === 'repeats') this.#typings[row.typing]?.repeats(row.own);
     if (row.kind !== 'input' && row.kind !== 'dom') return;
     for (const fn of this.#rows) fn(row);
   }

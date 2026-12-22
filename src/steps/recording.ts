@@ -25,7 +25,7 @@ import {
   type TestInfo,
   test,
 } from '@playwright/test';
-import { durationMs, maskText } from '../template/index.ts';
+import { durationMs, maskText, withoutBeginnings } from '../template/index.ts';
 import { feedOf } from '../watch/index.ts';
 import {
   currentSettings,
@@ -602,9 +602,12 @@ export async function finishRecording(ti: TestInfo): Promise<void> {
   else if (rec.trace?.cdp && !rec.trace.paused) {
     try {
       let text = await endTrace(rec.trace.cdp);
-      // Chrome writes every address the page asked for, at each key of a secret too: the places stay.
-      if (text && feedOf(rec.trace.page).secretTyped)
-        text = text.replace(/\b([a-z]+:\/\/[^"\\\s?#]*)[?#][^"\\\s]*/gi, '$1?[redacted]');
+      // Chrome writes every address the page asked for, at each key of a secret too: one that tells
+      // how the secret begins keeps the place it goes to.
+      const feed = feedOf(rec.trace.page);
+      text = text?.replace(/\b[a-z][\w+.-]*:\/\/(?:[^"\\\s]|\\.)+/gi, (address) =>
+        withoutBeginnings(address, (t) => feed.tells(t)),
+      );
       if (text) {
         mkdirSync(dir, { recursive: true });
         const f = join(dir, 'perf-trace.json.gz');

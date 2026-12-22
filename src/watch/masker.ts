@@ -1,18 +1,38 @@
 // Known secrets (values saved under secret keys, secret sources) are masked in everything the watch
 // and the change feed keep. The steps hand the masker over; this module knows no secret itself.
+
+/** A text with a secret in it on its way into a page, as the change feed tells of it. */
+export interface Typing {
+  /** Each secret: the text up to its end, and where in it it starts. */
+  readonly secrets: { text: string; from: number }[];
+  /** Whether a text tells how one of them begins. */
+  tells(text: string): boolean;
+  /** The page asked something meanwhile, so its answer may tell; and it has answered. */
+  asked(): void;
+  answered(): void;
+  /** The page repeats what is typed; so many letters of each secret are words of its own. */
+  repeats(own: number[]): void;
+}
+
 interface Masker {
   /** The text with every known secret masked. */
   mask(text: string): string;
-  /** Type a text into a page, told whether it holds a known secret. */
-  typed<T>(text: string, type: (secret: boolean) => Promise<T>): Promise<T>;
+  /** Type a text into a page, told of the known secrets in it, if any. */
+  typed<T>(text: string, type: (typing?: Typing) => Promise<T>): Promise<T>;
   /** A page's words as they may be kept: while a secret is typed, not how it begins. */
   withoutTyped<T>(value: T): T;
+  /**
+   * Whether a text tells how the secret in `typed` from `from` on begins, `own` letters of it being
+   * the page's own words. It runs in the tab too: it uses nothing outside its body.
+   */
+  begins(text: string, typed: string, from: number, own?: number): boolean;
 }
 
 export let masker: Masker = {
   mask: (text) => text,
-  typed: (_text, type) => type(false),
+  typed: (_text, type) => type(),
   withoutTyped: (value) => value,
+  begins: () => false,
 };
 
 /** Mask known secrets in what the watch and the change feed keep. */

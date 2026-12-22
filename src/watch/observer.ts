@@ -49,8 +49,14 @@ export interface ObserverApi {
   log(since: number): string;
   /** These elements (by number) hold a secret: what the log kept of them is redacted, and what it keeps from now on. */
   secret(els: number[]): void;
-  /** A secret is typed from now on (the text), or it is whole (nothing): between the two nothing is noted. */
-  typing(text?: string): void;
+  /**
+   * A text is typed from now on: its number, and each secret in it (the text up to its end, and where
+   * in it it starts). Nothing is noted until it is whole (`typed`), and no text that tells how a
+   * secret begins until the page has answered what it asked meanwhile (`answered`).
+   */
+  typing(typing: number, secrets: { text: string; from: number }[]): void;
+  typed(): void;
+  answered(): void;
   /** The ring of slow frames, layout shifts and slow interactions, as JSON. */
   perf(): string;
 }
@@ -60,7 +66,11 @@ export interface ObserverApi {
  * rule PlayBlocks uses everywhere: passwords, card numbers, one-time codes ...) are never kept:
  * their entries say "[redacted]".
  */
-export function feedObserver(cfg: ObserverConfig, isSecret: (el: Element) => boolean): void {
+export function feedObserver(
+  cfg: ObserverConfig,
+  isSecret: (el: Element) => boolean,
+  begins: (text: string, typed: string, from: number, own?: number) => boolean,
+): void {
   const g = globalThis as unknown as Record<string, unknown>;
   const had = g[cfg.name] as ObserverApi | undefined;
   if (had) {
@@ -76,19 +86,89 @@ export function feedObserver(cfg: ObserverConfig, isSecret: (el: Element) => boo
   const ours = (el: Element | null) => !!el?.closest?.('[data-pb-overlay]');
 
   // ---- a secret being typed ----
-  // Between two letters the page shows a beginning of the secret wherever it repeats what is typed.
-  // Nothing is noted then: what changed is looked at once the text is whole. What still shows less
-  // than the whole of it waits until it changes again, a second at most.
-  let secretText = '';
+  // Between two letters the page shows a beginning of the secret wherever it repeats what is typed, and
+  // its server's answer to an early letter may show one long after the last. Nothing is noted while it
+  // is typed: what changed is looked at once the text is whole. From then until the page has answered,
+  // an element that shows how the secret begins waits for its next change.
+  interface Secret {
+    typing: number;
+    text: string;
+    from: number;
+    /** So many of its letters stand in the page's own words, and in its markup, before it is typed. */
+    own: number;
+    markup: number;
+    /** Each text that showed letters of it, those left out, and how many it showed. */
+    seen: Map<string, number>;
+  }
+  let secrets: Secret[] = [];
   let holding = false;
-  let typings = 0;
   const late = new Set<Element>();
-  /** Whether a text shows more of the secret's first letter than it did before, the whole secret left out. */
-  const behind = (text: string, before = '') => {
-    if (!secretText) return false;
-    const first = secretText[0].toLowerCase();
-    const count = (t: string) => t.split(secretText).join(' ').toLowerCase().split(first).length;
-    return count(text) > count(before);
+  /** The texts under a node, each by itself: two that stand side by side are not one word. */
+  const textsOf = (n: Node): string[] => {
+    if (n.nodeType === 3) return [(n as Text).data];
+    const out: string[] = [];
+    const walk = document.createTreeWalker(n, 4);
+    while (out.length < 300 && walk.nextNode()) out.push((walk.currentNode as Text).data);
+    return out;
+  };
+  /** Whether an element shows how a secret begins, in its texts or in what else is said of it. */
+  const telling = (el: Element, ...said: string[]) => {
+    if (!secrets.length) return false;
+    const text = [...textsOf(el), ...said].join(' ');
+    return secrets.some((s) => begins(text, s.text, s.from, s.own));
+  };
+  /** How many of a secret's first letters stand in a text, the whole of it left out. */
+  const lettersIn = (text: string, secret: string) => {
+    const rest = text.split(secret).join(' ');
+    let n = 0;
+    while (n < secret.length && rest.includes(secret.slice(0, n + 1))) n++;
+    return n;
+  };
+  /**
+   * A page repeats a secret when the same words show it twice, once with more of its letters: that is
+   * told at once, and from then on how the secret begins is masked wherever the secret is.
+   */
+  const watchFor = (texts: string[]) => {
+    for (const s of secrets) {
+      const secret = s.text.slice(s.from);
+      for (const text of texts) {
+        let most = 0;
+        let words = '';
+        for (let i = 0; i < text.length && i < 2000; ) {
+          let n = 0;
+          while (n < secret.length && text[i + n] === secret[n]) n++;
+          most = Math.max(most, n);
+          words += n ? '\0' : text[i];
+          i += n || 1;
+        }
+        if (!most) continue;
+        // A count beside it changes with it (3 found for ...).
+        words = words.replace(/\d+/g, '0');
+        const had = s.seen.get(words);
+        s.seen.set(words, most);
+        if (had === undefined || had === most || Math.max(had, most) < 3) continue;
+        const { typing } = s;
+        send({
+          kind: 'repeats',
+          typing,
+          own: secrets.filter((x) => x.typing === typing).map((x) => x.markup),
+        });
+        // Told once.
+        s.seen = new Map();
+        return;
+      }
+    }
+  };
+  /** The texts a batch of changes wrote. */
+  const written = (list: MutationRecord[]): string[] => {
+    const out: string[] = [];
+    for (const m of list) {
+      if (out.length > 300) break;
+      if (m.type === 'characterData') out.push((m.target as Text).data);
+      else if (m.type === 'attributes') out.push((m.target as Element).getAttribute(m.attributeName!) ?? '');
+      else for (const n of Array.from(m.addedNodes)) out.push(...textsOf(n));
+    }
+    return out;
   };
   /** A text cut between two words, never inside one: a mask cannot find a part of a secret. */
   const cut = (text: string, n: number) =>
@@ -121,6 +201,7 @@ export function feedObserver(cfg: ObserverConfig, isSecret: (el: Element) => boo
   const changed = (list: MutationRecord[]) => {
     if (!list.length) return;
     any++;
+    if (secrets.length) watchFor(written(list));
     let kids = false;
     let rewritten = false;
     for (const m of list)
@@ -144,6 +225,7 @@ export function feedObserver(cfg: ObserverConfig, isSecret: (el: Element) => boo
   const inRoots = new MutationObserver((list) => {
     if (!list.length) return;
     any++;
+    if (secrets.length) watchFor(written(list));
     rootsIn(list);
   });
   const rootOf = (el: Element) => {
@@ -225,7 +307,7 @@ export function feedObserver(cfg: ObserverConfig, isSecret: (el: Element) => boo
       visibilityProperty: true,
       opacityProperty: true,
     }) ?? !!(el as HTMLElement).offsetParent;
-  const note = (el: Element, first = false) => {
+  const note = (el: Element) => {
     if (!(el instanceof HTMLElement) || el.id === 'pb-layer') return;
     const raw =
       'value' in el && typeof (el as HTMLInputElement).value === 'string'
@@ -233,7 +315,26 @@ export function feedObserver(cfg: ObserverConfig, isSecret: (el: Element) => boo
         : undefined;
     // textContent, not innerText: no layout is forced for the log.
     const text = cut((el.textContent ?? '').replace(/\s+/g, ' ').trim(), 200);
-    if ((first || late.has(el)) && !secretEls.has(el) && behind(`${text}|${raw ?? ''}`, shown.get(el))) {
+    const name =
+      el.getAttribute('aria-label') ||
+      (el.getAttribute('aria-labelledby') || '')
+        .split(/\s+/)
+        .map(
+          (id) =>
+            ((el.getRootNode() as Document).getElementById?.(id) ?? document.getElementById(id))
+              ?.textContent ?? '',
+        )
+        .join(' ')
+        .trim() ||
+      labelsOf(el)
+        .map((l) => l.innerText)
+        .join(' ')
+        .trim() ||
+      el.getAttribute('placeholder') ||
+      el.getAttribute('title') ||
+      el.getAttribute('alt') ||
+      '';
+    if (secrets.length && telling(el, name, secretEls.has(el) ? '' : (raw ?? ''))) {
       late.add(el);
       return;
     }
@@ -247,25 +348,7 @@ export function feedObserver(cfg: ObserverConfig, isSecret: (el: Element) => boo
       t: Date.now(),
       el: number,
       text,
-      name:
-        el.getAttribute('aria-label') ||
-        (el.getAttribute('aria-labelledby') || '')
-          .split(/\s+/)
-          .map(
-            (id) =>
-              ((el.getRootNode() as Document).getElementById?.(id) ?? document.getElementById(id))
-                ?.textContent ?? '',
-          )
-          .join(' ')
-          .trim() ||
-        labelsOf(el)
-          .map((l) => l.innerText)
-          .join(' ')
-          .trim() ||
-        el.getAttribute('placeholder') ||
-        el.getAttribute('title') ||
-        el.getAttribute('alt') ||
-        '',
+      name,
       role: el.getAttribute('role') ?? ROLE[el.tagName] ?? 'generic',
       ...(value !== undefined ? { value } : {}),
     };
@@ -299,29 +382,29 @@ export function feedObserver(cfg: ObserverConfig, isSecret: (el: Element) => boo
     lastEl = el;
     if (log.length > 2000) log.splice(0, log.length - 2000);
   };
-  const sweep = (root: Element, first = false) => {
-    note(root, first);
+  const sweep = (root: Element) => {
+    note(root);
     const all = root.querySelectorAll('*');
-    for (let i = 0; i < all.length && i < 100; i++) note(all[i], first);
+    for (let i = 0; i < all.length && i < 100; i++) note(all[i]);
   };
   let pending = new Set<Element>();
   let queued = false;
-  const flush = (first = false) => {
+  const flush = () => {
     queued = false;
     if (holding) return;
     // At most 200 changed elements per batch: the log stays cheap on big pages.
     const els = [...pending].slice(0, 200);
     pending = new Set();
     for (const el of els) {
-      sweep(el, first);
+      sweep(el);
       // An element's text changed: its ancestors' text did too (a Text element around it).
-      for (let p = el.parentElement, n = 0; p && n < 3; p = p.parentElement, n++) note(p, first);
+      for (let p = el.parentElement, n = 0; p && n < 3; p = p.parentElement, n++) note(p);
     }
   };
   const later = () => {
     if (queued) return;
     queued = true;
-    queueMicrotask(() => flush());
+    queueMicrotask(flush);
   };
   // The attributes that can show, hide or change what an element holds.
   const LOGGED = new Set(['style', 'class', 'hidden', 'open', 'aria-hidden', 'value', 'disabled']);
@@ -359,7 +442,7 @@ export function feedObserver(cfg: ObserverConfig, isSecret: (el: Element) => boo
       labels?.[0]?.textContent ||
       el.getAttribute('placeholder') ||
       el.getAttribute('name') ||
-      (holding || behind(el.textContent || '') ? '' : (el.textContent || '').trim());
+      (holding || telling(el) ? '' : (el.textContent || '').trim());
     const role = el.getAttribute('role') || el.tagName.toLowerCase();
     return role + (label ? ` "${cut(String(label).trim(), 60)}"` : '') + (el.id ? ` #${el.id}` : '');
   };
@@ -586,27 +669,39 @@ export function feedObserver(cfg: ObserverConfig, isSecret: (el: Element) => boo
           if (e.value !== undefined) e.value = '[redacted]';
         }
     },
-    typing(text) {
+    typing(typing, list) {
       upToDate();
-      if (text !== undefined) {
-        if (queued) flush();
-        secretText = text;
-        holding = true;
-        typings++;
-        return;
+      if (queued) flush();
+      const said = Array.from(document.querySelectorAll('[aria-label], [placeholder], [title], [alt]'), (e) =>
+        ['aria-label', 'placeholder', 'title', 'alt'].map((a) => e.getAttribute(a) ?? '').join(' '),
+      ).join(' ');
+      const text = `${document.body?.textContent ?? ''} ${said}`;
+      const markup = `${document.documentElement?.outerHTML ?? ''} ${text}`;
+      for (const s of list) {
+        const secret = s.text.slice(s.from);
+        secrets.push({
+          ...s,
+          typing,
+          own: lettersIn(text, secret),
+          markup: lettersIn(markup, secret),
+          seen: new Map(),
+        });
       }
+      holding = true;
+    },
+    typed() {
+      upToDate();
       holding = false;
       // What came and went between two letters is not looked at: it is gone.
       pending = new Set([...pending].filter((el) => el.isConnected || shown.has(el)));
-      flush(true);
-      const mine = typings;
-      setTimeout(() => {
-        if (typings !== mine) return;
-        secretText = '';
-        for (const el of late) pending.add(el);
-        late.clear();
-        later();
-      }, 1000);
+      flush();
+    },
+    answered() {
+      upToDate();
+      secrets = [];
+      for (const el of late) pending.add(el);
+      late.clear();
+      later();
     },
     perf() {
       return JSON.stringify(ring);

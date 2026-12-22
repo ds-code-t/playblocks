@@ -79,9 +79,15 @@ test('the source check sees an observer or a listener put into a page', () => {
   );
 });
 
-/** A page of a browser without DevTools, noting what is put into it. */
-function plainPage(): { page: Page; did: string[]; answers: Map<string, unknown> } {
+/** A page of a browser without DevTools, noting what is put into it; `tell` is the way up. */
+function plainPage(): {
+  page: Page;
+  did: string[];
+  answers: Map<string, unknown>;
+  tell: (row: object) => void;
+} {
   const did: string[] = [];
+  let up: (source: unknown, payload: string) => void = () => {};
   const answers = new Map<string, unknown>();
   const evaluate = async (source: string) => {
     did.push(`evaluate ${source.slice(0, 40)}`);
@@ -90,6 +96,7 @@ function plainPage(): { page: Page; did: string[]; answers: Map<string, unknown>
   };
   const page = {
     on: () => page,
+    off: () => page,
     isClosed: () => false,
     url: () => 'https://desk.test/',
     mainFrame: () => frame,
@@ -100,12 +107,16 @@ function plainPage(): { page: Page; did: string[]; answers: Map<string, unknown>
         throw new Error('no DevTools here');
       },
     }),
-    exposeBinding: async (name: string) => void did.push(`binding ${name}`),
+    exposeBinding: async (name: string, fn: typeof up) => {
+      did.push(`binding ${name}`);
+      up = fn;
+    },
     addInitScript: async () => void did.push('start script'),
     evaluate,
   };
   const frame = { evaluate };
-  return { page: page as unknown as Page, did, answers };
+  const tell = (row: object) => up(undefined, JSON.stringify(row));
+  return { page: page as unknown as Page, did, answers, tell };
 }
 
 test('a consumer can only ask the feed, and say what it types', () => {
@@ -116,8 +127,8 @@ test('a consumer can only ask the feed, and say what it types', () => {
     'keep',
     'onRow',
     'perf',
-    'secretTyped',
     'stamp',
+    'tells',
     'whileTyping',
   ]);
   assert.deepEqual(Object.keys(feed), []);
@@ -131,7 +142,7 @@ test('where a browser has no DevTools the one observer runs in the page, and no 
   await feed.keep('log');
   await feed.keep('log');
   assert.deepEqual(
-    did.map((d) => d.replace(/^evaluate .*/, 'evaluate')),
+    did.map((d) => d.replace(/^evaluate .*/s, 'evaluate')),
     ['binding __pbFeedSend', 'start script', 'evaluate'],
   );
   await feed.keep('input');
@@ -149,32 +160,58 @@ test('where a browser has no DevTools the one observer runs in the page, and no 
   ]);
 });
 
-test('the observer is told when a secret is typed and when it is whole, and of no other text', async (t) => {
-  const { page, did } = plainPage();
+test('the observer is told when a secret is typed, when it is whole and when the page has answered', async (t) => {
+  const { page, did, tell } = plainPage();
   const feed = feedOf(page);
   await feed.keep('log');
+  const told: unknown[] = [];
+  const none = { withoutTyped: <T>(v: T) => v, begins: () => false };
   setWatchMasker({
+    ...none,
     mask: (s) => s.replaceAll('hunter2', '******'),
-    typed: (text, type) => type(text.includes('hunter2')),
-    withoutTyped: (v) => v,
+    typed: (text, type) =>
+      type(
+        text.includes('hunter2')
+          ? {
+              secrets: [{ text: 'hunter2', from: 0 }],
+              tells: (words) => /hun(?!ter2)/.test(words),
+              asked: () => told.push('asked'),
+              answered: () => told.push('answered'),
+              repeats: (own) => told.push(own),
+            }
+          : undefined,
+      ),
   });
-  t.after(() => setWatchMasker({ mask: (s) => s, typed: (_s, type) => type(false), withoutTyped: (v) => v }));
-  const said = async (text: string) => {
-    did.length = 0;
-    await feed.whileTyping(text, async () => void did.push('typed'));
-    return did.map((d) => /typing\(.*\)/.exec(d)?.[0] ?? d);
-  };
-  assert.deepEqual(await said('Ann'), ['typed']);
-  assert.equal(feed.secretTyped, false);
-  assert.deepEqual(await said('hunter2'), ['typing("hunter2")', 'typed', 'typing()']);
-  assert.equal(feed.secretTyped, true);
-  // Told that it is over also when the typing fails.
+  t.after(() => setWatchMasker({ ...none, mask: (s) => s, typed: (_s, type) => type() }));
+  const said = () => did.map((d) => /\?\.(\w+\(.*)/.exec(d)?.[1] ?? d);
   did.length = 0;
+  await feed.whileTyping('Ann', async () => void did.push('typed'));
+  assert.deepEqual(said(), ['typed']);
+  assert.equal(feed.tells('hun'), false, 'no secret was typed yet');
+  did.length = 0;
+  await feed.whileTyping('hunter2', async () => void did.push('typed'));
+  assert.deepEqual(
+    said().map((d) => d.slice(0, 12)),
+    ['typing(0, [{', 'typed', 'typed()'],
+    'the step goes on once the text is whole',
+  );
+  // The page repeats it: the steps are told, with what each secret's beginning was before.
+  tell({ kind: 'repeats', typing: 0, own: [4] });
+  assert.deepEqual(told, [[4]]);
+  assert.equal(feed.tells('/find/hun'), true, 'whatever is written later of what went on then');
+  // Typed again before the page has answered: it has once it answered both.
+  await new Promise((r) => setTimeout(r, 300));
   await assert.rejects(
     feed.whileTyping('hunter2', () => Promise.reject(new Error('gone'))),
     /gone/,
   );
-  assert.match(did.at(-1)!, /typing\(\)/);
+  assert.equal(said().at(-1), 'typed()', 'told that it is over also when the typing fails');
+  const answers = () => said().filter((d) => d === 'answered()').length;
+  while (told.length < 2) await new Promise((r) => setTimeout(r, 20));
+  assert.equal(answers(), 0);
+  while (told.length < 3) await new Promise((r) => setTimeout(r, 20));
+  await new Promise((r) => setTimeout(r, 20));
+  assert.equal(answers(), 1);
 });
 
 test('the marks another world asks for are a function of one document', () => {

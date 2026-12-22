@@ -1,7 +1,7 @@
 // Worker side: append events for the current test attempt. The reporter (main
-// process) reads them at the end of the attempt. No IPC and no environment needed:
-// both sides compute the same file from the project output folder, test id, and retry.
-import { createHash } from 'node:crypto';
+// process) reads them at the end of the attempt. No IPC is needed: both sides compute the same file
+// from the project output folder, test id, and retry.
+import { createHash, createHmac } from 'node:crypto';
 import { appendFileSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { test as base, type TestInfo } from '@playwright/test';
@@ -11,6 +11,7 @@ import {
   MASK,
   maskDeep,
   maskValue,
+  onBeginnings,
   onFill,
   onResolve,
   onSecret,
@@ -27,7 +28,7 @@ type PbEvent =
   | { type: 'error'; msg: string; scope: ErrorScope }
   | { type: 'plan'; sentence: string; plan: unknown }
   | { type: 'call'; name: string; request: unknown; response: unknown; ms: number }
-  | { type: 'secrets'; hashes: string[] }
+  | { type: 'secrets'; hashes: string[]; begun?: { of: string; least: number } }
   | { type: string; [k: string]: unknown };
 
 /** An event as stored: any fields, plus time and step path. */
@@ -39,8 +40,17 @@ export function eventsFile(outputDir: string, testId: string, retry: number): st
   return join(outputDir, EVENTS_DIR, `${testId}-${retry}.jsonl`);
 }
 
+/**
+ * The run's own key for the hashes of secrets, made by the reporter and handed to its workers. It is
+ * written nowhere, so a hash left in an events file tells nobody the value, however short.
+ */
+export const RUN_KEY = 'PLAYBLOCKS_RUN_KEY';
+
 export function hashSecret(value: string): string {
-  return createHash('sha256').update(value).digest('hex').slice(0, 24);
+  return createHmac('sha256', process.env[RUN_KEY] ?? '')
+    .update(value)
+    .digest('hex')
+    .slice(0, 24);
 }
 
 function info(): TestInfo | undefined {
@@ -162,9 +172,21 @@ onSecret((value) => onSecretValue(value));
 
 /** Report a value as a secret (by hash): the whole value and each of its words of 3 or more characters. */
 export function onSecretValue(value: string): void {
-  const parts = value.split(/[\s"'`<>()[\]{},;=]+/).filter((x) => x.length >= 3);
-  recordEvent({ type: 'secrets', hashes: [...new Set([value, ...parts])].map(hashSecret) });
+  reportSecrets([value, ...value.split(/[\s"'`<>()[\]{},;=]+/).filter((x) => x.length >= 3)]);
 }
+
+/** Tell the reporter of values by their hashes; with no reporter of ours in the run, nobody asks. */
+function reportSecrets(values: string[], begun?: { of: string; least: number }): void {
+  if (process.env[RUN_KEY])
+    recordEvent({
+      type: 'secrets',
+      hashes: [...new Set(values)].map(hashSecret),
+      ...(begun ? { begun } : {}),
+    });
+}
+
+// A page repeats a secret: how it begins may stand in the runner's own files (its error page) too.
+onBeginnings((value, least, beginnings) => reportSecrets(beginnings, { of: hashSecret(value), least }));
 
 /** Record a business entity (account number, case id, test user) used by this test. */
 export function entity(

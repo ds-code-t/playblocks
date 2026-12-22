@@ -24,8 +24,16 @@ import type {
   TestResult,
   TestStep,
 } from '@playwright/test/reporter';
-import { maskDeep, maskText } from '../template/index.ts';
-import { type ErrorScope, eventsFile, hashSecret, type StampedEvent, shortHash, stepId } from './events.ts';
+import { maskBeginnings, maskDeep, maskedValues, maskText } from '../template/index.ts';
+import {
+  type ErrorScope,
+  eventsFile,
+  hashSecret,
+  RUN_KEY,
+  type StampedEvent,
+  shortHash,
+  stepId,
+} from './events.ts';
 import { gitInfo } from './git.ts';
 import type { EntityRecord, ErrorRecord, LaunchRecord, RunRecord, StepRecord } from './model.ts';
 import { addRun, type Library, openLibrary, snapshotLaunch } from './library.ts';
@@ -135,6 +143,15 @@ export default class PlayBlocksReporter implements Reporter {
     this.#opts = opts;
   }
 
+  /** What a worker tells of secrets: their hashes, and of which one a page repeats how it begins. */
+  #learn(e: StampedEvent): void {
+    for (const h of (e.hashes as string[]) ?? []) this.#secretHashes.add(h);
+    const begun = e.begun as { of: string; least: number } | undefined;
+    if (begun)
+      for (const { value } of maskedValues())
+        if (hashSecret(value) === begun.of) maskBeginnings(value, begun.least);
+  }
+
   printsToStdio(): boolean {
     return false;
   }
@@ -183,6 +200,8 @@ export default class PlayBlocksReporter implements Reporter {
     // The workers start after this: they can find this run's own launch folder, and know how many
     // tests the run holds (a Workbench run of one test is dense, of several light).
     process.env.PLAYBLOCKS_LAUNCH_ID = id;
+    // What its workers tell of secrets is keyed by this run alone.
+    process.env[RUN_KEY] = randomBytes(32).toString('hex');
     process.env.PLAYBLOCKS_RUN_TESTS = String(suite.allTests().length);
     // Logins shared within a run (actors with reuse: run) never carry over to the next run.
     // Every test starts clean: nothing a run kept for reuse carries to the next run.
@@ -325,7 +344,7 @@ export default class PlayBlocksReporter implements Reporter {
       if (!line.trim()) continue;
       try {
         const e = JSON.parse(line) as StampedEvent;
-        if (e.type === 'secrets') for (const h of (e.hashes as string[]) ?? []) this.#secretHashes.add(h);
+        if (e.type === 'secrets') this.#learn(e);
         else events.push(e);
       } catch {}
     }
