@@ -6,6 +6,8 @@ export {
   type Failure,
   softError,
   currentScope,
+  currentTestInfo,
+  refuseLeftOver,
   type Flow,
   type FlowInput,
   type FlowOptions,

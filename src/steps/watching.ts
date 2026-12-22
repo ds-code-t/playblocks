@@ -2,8 +2,8 @@
 // watch.ndjson, and a failed test also gets diagnosis.md, a short summary for an agent.
 // PLAYBLOCKS_WATCH=0 turns it off.
 import { writeFileSync } from 'node:fs';
-import { type Page, type TestInfo, test } from '@playwright/test';
-import { runningStep } from '../data/index.ts';
+import type { Page, TestInfo } from '@playwright/test';
+import { currentTestInfo as testNow, runningStep } from '../data/index.ts';
 import { begins, maskPieces, maskStamp, maskText, repeated, typed, withoutTyped } from '../template/index.ts';
 import { currentSettings, onBlockProfile, timelineOf } from '../settings/index.ts';
 import { diagnose, setWatchMasker, Watch, type WatchRow } from '../watch/index.ts';
@@ -55,6 +55,20 @@ export async function watchPage(ti: TestInfo | undefined, page: Page | undefined
 export const watchRows = (ti: TestInfo, after = 0): WatchRow[] =>
   watches.get(ti)?.rows.filter((r) => r.seq > after) ?? [];
 
+/** The last row that has to do with each test's failure. */
+const upTo = new WeakMap<TestInfo, number>();
+
+/**
+ * The failure is kept now: what the pages do from here on (the test's cleanups) has nothing to do with it,
+ * nor what they did from the first step that began after it (a hook's), where it is known when that was.
+ */
+export function diagnoseUpTo(ti: TestInfo, failedAt?: string): void {
+  const rows = watches.get(ti)?.rows;
+  if (!rows) return;
+  const next = failedAt === undefined ? undefined : rows.find((r) => r.kind === 'step' && r.at > failedAt);
+  upTo.set(ti, next ? next.seq - 1 : (rows.at(-1)?.seq ?? 0));
+}
+
 /** Mark the step that is running, so every row carries it. */
 export function watchStep(ti: TestInfo | undefined, title: string): void {
   if (ti && watches.has(ti)) watches.get(ti)!.step(title, runningStep()?.ref);
@@ -72,15 +86,6 @@ export async function watchDensity(ti: TestInfo | undefined = testNow()): Promis
     dense = timelineOf(currentSettings()).density === 'dense';
   } catch {}
   await w.keep(dense).catch(() => undefined);
-}
-
-/** The test running now, if any. */
-function testNow(): TestInfo | undefined {
-  try {
-    return test.info();
-  } catch {
-    return undefined;
-  }
 }
 
 // A block's own profile may change the timeline: the test's watch follows it from then on.
@@ -159,11 +164,15 @@ export async function finishWatch(ti: TestInfo): Promise<void> {
   if (ti.status !== ti.expectedStatus) {
     const file = ti.outputPath('diagnosis.md');
     const err = ti.errors[0];
-    const lines = diagnose(w.rows, {
-      title: ti.title,
-      message: err?.message?.replace(/\u001b\[[0-9;]*m/g, ''),
-      step: undefined,
-    });
+    const last = upTo.get(ti) ?? w.seq;
+    const lines = diagnose(
+      w.rows.filter((r) => r.seq <= last),
+      {
+        title: ti.title,
+        message: err?.message?.replace(/\u001b\[[0-9;]*m/g, ''),
+        step: undefined,
+      },
+    );
     writeFileSync(file, maskText(lines + (extra.length ? `${extra.join('\n')}\n` : '')));
     await ti.attach('diagnosis.md', { path: file, contentType: 'text/markdown' });
   }

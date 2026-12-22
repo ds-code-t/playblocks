@@ -9,14 +9,15 @@ import { freshProject } from '../../scripts/testkit.ts';
 import { runTests } from '../config/index.ts';
 import { type RunRecord, readLog } from '../records/index.ts';
 
-const SPEC = `import { afterTest, flow, inBackground, pb, test as base } from 'playblocks';
+const SPEC = `import { afterTest, flow, inBackground, pb, test as base, waitFor } from 'playblocks';
 
 const html = '<title>Shop</title><button onclick="n.textContent = +n.textContent.slice(6) + 1; n.textContent = \\'Added \\' + n.textContent; console.log(n.textContent)">Add</button><p id="n">Added 0</p>';
 const add = () => pb('click the "Add" Button');
 const nope = () => pb('click the "Nope" Button', { timeout: 300 });
 flow('Put back', add);
+const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 flow('Slow add', async () => {
-  await new Promise((r) => setTimeout(r, 300));
+  await wait(300);
   await add();
 });
 const test = base.extend<{ shop: string }>({
@@ -80,10 +81,62 @@ test('two of them fail', async ({ page }) => {
   inBackground('Look', nope);
   afterTest('look again', () => pb('click the "Gone" Button', { timeout: 300 }));
 });
+test.describe('with a hook', () => {
+  test.afterEach(add);
+  test('failed before a hook', async ({ page }) => {
+    await page.setContent(html);
+    await nope();
+  });
+});
 test('without cleanup', async ({ page }) => {
   await page.setContent(html);
   afterTest('put back', add);
   await pb('pass the test without cleanup');
+});
+test('softly, then for good', async ({ page }) => {
+  await page.setContent(html);
+  afterTest('put back', add);
+  await pb('verify the "Gone" Button is visible', { timeout: 300 });
+  await add();
+  await nope();
+});
+test('one name twice', async ({ page }) => {
+  await page.setContent(html);
+  inBackground('Look', nope);
+  await pb('wait for the "Look" Step that is failed');
+  inBackground('Look', add);
+});
+// A test that asks for no page is ended once, with nothing after it that would wait for what it left.
+const opened = () =>
+  pb('open a new Browser, then navigate to "data:text/html,' + encodeURIComponent(html) + '"');
+test('a run from a cleanup', async () => {
+  await opened();
+  afterTest('starts one', () => {
+    inBackground('Late', async () => {
+      await wait(500);
+      afterTest('left by the run', () => pb('run "Slow add" in the background'));
+      await add();
+    });
+  });
+  await pb('pass the test');
+});
+test('one of its runs fails', async () => {
+  await opened();
+  afterTest('starts two', () => {
+    inBackground('Late', async () => {
+      await wait(300);
+      throw new Error('out of stock');
+    });
+    inBackground('Later', async () => {
+      await wait(50);
+      await waitFor('Late');
+    });
+  });
+});
+test('the next one', async ({ page }) => {
+  await page.setContent(html);
+  await add();
+  await wait(900);
 });
 `;
 
@@ -99,12 +152,15 @@ test('what a test leaves for its end runs on its pages, and a failure keeps the 
   const results = join(dir, 'playblocks-results');
   const launch = readdirSync(results).find((d) => existsSync(join(results, d, 'launch.json')))!;
   const runs: Record<string, unknown> = {};
+  const noted: string[] = [];
   for (const d of readdirSync(join(results, launch))) {
     const run = join(results, launch, d);
     if (!existsSync(join(run, 'record.json'))) continue;
     const record = JSON.parse(readFileSync(join(run, 'record.json'), 'utf8')) as RunRecord;
     const entries = readLog(run);
     const kept = join(run, 'diagnosis', 'snapshot.json');
+    // What the test left in cookies and storage, which its own page alone can tell.
+    if (entries.some((e) => /^state at end/.test(e.msg))) noted.push(record.test.title);
     const titleOf = (st?: number) => (st ? record.steps[st - 1].title : 'no step');
     runs[record.test.title] = {
       ended: record.steps.filter((s) => s.title.startsWith('after the test: ')).map((s) => s.title.slice(16)),
@@ -113,9 +169,12 @@ test('what a test leaves for its end runs on its pages, and a failure keeps the 
         .filter((e) => e.k === 'error')
         .map((e) => `${titleOf(e.st)} | ${e.msg.replace(/^\w*Error: /, '')}`),
       page: existsSync(kept) ? /Added \d+/.exec(readFileSync(kept, 'utf8'))?.[0] : undefined,
+      told: record.attachments
+        .filter((a) => a.name === 'diagnosis.md')
+        .map((a) => /^last steps: (.*)$/m.exec(readFileSync(join(run, a.file!), 'utf8'))?.[1] ?? ''),
     };
   }
-  const passed = { errors: [], page: undefined };
+  const passed = { errors: [], page: undefined, told: [] };
   assert.deepEqual(runs, {
     'in code': { ended: ['put back'], added: [1], ...passed },
     'in a sentence': { ended: ['Put back'], added: [1], ...passed },
@@ -128,18 +187,21 @@ test('what a test leaves for its end runs on its pages, and a failure keeps the 
       added: [1, 2],
       errors: [`click the "Nope" Button | ${NOPE}`],
       page: 'Added 1',
+      told: ['"click the "Add" Button" -> "click the "Nope" Button"'],
     },
     'cut off': {
       ended: ['put back'],
       added: [1],
       errors: ['no step | Test timeout of 3000ms exceeded.'],
       page: 'Added 0',
+      told: [''],
     },
     'one of them fails': {
       ended: ['the first', 'fails', 'left by another', 'the last'],
       added: [1, 2, 3],
       errors: [`click the "Nope" Button | cleanup failed: fails: ${NOPE}`],
       page: 'Added 1',
+      told: ['"click the "Add" Button" -> "click the "Nope" Button"'],
     },
     'two of them fail': {
       ended: ['look again'],
@@ -149,11 +211,54 @@ test('what a test leaves for its end runs on its pages, and a failure keeps the 
         `click the "Gone" Button | cleanup failed: look again: ${NOPE.replaceAll('Nope', 'Gone')}`,
       ],
       page: 'Added 0',
+      told: ['"click the "Nope" Button"'],
+    },
+    'failed before a hook': {
+      ended: [],
+      added: [1],
+      errors: [`click the "Nope" Button | ${NOPE}`],
+      page: 'Added 0',
+      told: ['"click the "Nope" Button"'],
     },
     'without cleanup': {
       ended: ['put back (skipped: ended without cleanup)'],
       added: [],
       ...passed,
     },
+    'softly, then for good': {
+      ended: ['put back'],
+      added: [1, 2],
+      errors: [
+        'verify the "Gone" Button is visible | Button "Gone" is not visible',
+        `click the "Nope" Button | ${NOPE}`,
+      ],
+      page: 'Added 0',
+      told: [
+        '"verify the "Gone" Button is visible" -> "click the "Add" Button" -> "click the "Nope" Button"',
+      ],
+    },
+    'one name twice': {
+      ended: [],
+      added: [1],
+      errors: [`click the "Nope" Button | "Look" failed in the background: ${NOPE}`],
+      page: 'Added 0',
+      told: ['"click the "Nope" Button" -> "wait for the "Look" Step that is failed"'],
+    },
+    'a run from a cleanup': { ended: ['starts one', 'left by the run'], added: [1, 2], ...passed },
+    'one of its runs fails': {
+      ended: ['starts two'],
+      added: [],
+      errors: ['no step | "Later" failed in the background: "Late" failed in the background: out of stock'],
+      page: 'Added 0',
+      told: [''],
+    },
+    'the next one': { ended: [], added: [1], ...passed },
   });
+  assert.deepEqual(
+    Object.keys(runs)
+      .filter((title) => !noted.includes(title))
+      .sort(),
+    ['a context alone', 'a run from a cleanup', 'one of its runs fails'],
+    'only a test with no page of its own does not say what it left in cookies and storage',
+  );
 });

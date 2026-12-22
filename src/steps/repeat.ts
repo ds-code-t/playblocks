@@ -7,12 +7,12 @@
 import type { TriggerItem } from '../settings/index.ts';
 import { fires, mayFire, stopIfTold } from './triggers.ts';
 import { recordEvent } from '../records/index.ts';
-import { data, step } from '../data/index.ts';
+import { currentTestInfo, data, step } from '../data/index.ts';
 import { durationMs } from '../lexicon/index.ts';
 import { PbError } from '../registry/index.ts';
 import { hasReference, isReference, resolve, truthy } from '../template/index.ts';
 import { startPass, switchedOn } from './loop.ts';
-import { currentTestInfo, inPlace, itemsOf, pb } from './run.ts';
+import { inPlace, itemsOf, pb } from './run.ts';
 import { readQuery } from './bind.ts';
 import { currentSettings, rowsInForce, type SettingsPatch, startProfile } from '../settings/index.ts';
 import { currentScope, markLoop, setLoopPass, withScope } from '../data/index.ts';

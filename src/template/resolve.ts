@@ -1,10 +1,10 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { TIME_FUNCTIONS } from './times.ts';
-import { test as base } from '@playwright/test';
 import {
   applyChanges,
   catalog,
   changesOf,
+  currentTestInfo,
   getTestScope,
   isDelta,
   onSecretValue,
@@ -509,12 +509,8 @@ export function maskValue<T>(value: T): T {
 }
 
 function testConfig(): Record<string, unknown> {
-  try {
-    const info = base.info();
-    return { ...info.config, project: info.project, use: info.project.use };
-  } catch {
-    return {};
-  }
+  const info = currentTestInfo();
+  return info ? { ...info.config, project: info.project, use: info.project.use } : {};
 }
 
 function pathValue(root: unknown, path: string): unknown {

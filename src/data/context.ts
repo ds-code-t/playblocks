@@ -3,7 +3,7 @@ import { defines } from './definitions.ts';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { createHash } from 'node:crypto';
 import { realpathSync } from 'node:fs';
-import { dirname, isAbsolute, resolve, sep } from 'node:path';
+import { basename, dirname, isAbsolute, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { test as base, type TestInfo } from '@playwright/test';
 import { PbError } from '../registry/index.ts';
@@ -59,12 +59,45 @@ export function getWorkerScope(): Scope {
   return workerScope;
 }
 
-function currentTestInfo(): TestInfo | undefined {
+/** The test each test scope is of. */
+const testOf = new WeakMap<Scope, TestInfo>();
+
+/** The test Playwright runs now, and the one that began what runs here, where a step or a scope of it is around. */
+function testsHere(): { now?: TestInfo; mine?: TestInfo } {
+  const scope = als.getStore()?.find('test');
+  const mine = scope && testOf.get(scope);
   try {
-    return base.info();
+    return { now: base.info(), mine };
   } catch {
-    return undefined;
+    return { mine };
   }
+}
+
+/**
+ * The running test, for the code that asks. None for what a test left running once it is over: the test
+ * Playwright names is another by then, and none of its pages, values and records are that code's.
+ */
+export function currentTestInfo(): TestInfo | undefined {
+  const { now, mine } = testsHere();
+  return mine && mine !== now ? undefined : now;
+}
+
+/**
+ * Refuse to begin what a test left running once that test is over. It is told by its place: its words may
+ * hold a secret, and what the test knew of its secrets went with it.
+ */
+export function refuseLeftOver(what: string): void {
+  const { now, mine } = testsHere();
+  if (!mine || mine === now) return;
+  const { file, line } = callerLocation() ?? runningStep()?.at ?? mine;
+  throw new PbError(
+    'E_STATE',
+    `${what} at ${basename(file)}:${line} did not run: its test "${mine.title}" was over`,
+    {
+      possibleCause:
+        'this may be because the test did not wait for it (an `await` missing in front of it, or of what runs it)',
+    },
+  );
 }
 
 /**
@@ -87,6 +120,7 @@ export function getTestScope(info: TestInfo | undefined = currentTestInfo()): Sc
   if (!s) {
     s = new Scope('test', info.title, masterScopeOf?.(info) ?? getWorkerScope());
     testScopes.set(info, s);
+    testOf.set(s, info);
     // Keyed tables defined at the top of the test's file are readable by key in its tests.
     for (const [k, v] of fileTables.get(info.file) ?? []) s.map.put(k, v);
   }
@@ -141,11 +175,10 @@ const flowScopes = new WeakSet<Scope>();
 // Who writes now (an ordered linked map's default key): the innermost flow, else the test.
 useWriter(() => {
   for (let s: Scope | undefined = als.getStore(); s; s = s.parent) if (flowScopes.has(s)) return s.name;
-  try {
-    return base.info().titlePath.slice(1).join(' > ');
-  } catch {
-    return `worker ${process.env.TEST_WORKER_INDEX ?? process.pid}`;
-  }
+  return (
+    currentTestInfo()?.titlePath.slice(1).join(' > ') ??
+    `worker ${process.env.TEST_WORKER_INDEX ?? process.pid}`
+  );
 });
 
 /** The innermost scope: current step, else current test, else worker. */
@@ -424,6 +457,7 @@ export function useStepRunner(run: typeof runSteps): void {
 
 /** A Playwright step with its own data scope. Outside a test it just runs fn in a child scope. */
 export async function step<T>(title: string, fn: () => T | Promise<T>, opts: StepOptions = {}): Promise<T> {
+  refuseLeftOver('the step');
   if (opts.skip) {
     if (opts.name) tellRun(opts.name, { $status: 'skipped' }, { over: false });
     if (currentTestInfo()) await reported(`${title} (disabled)`, async () => {});
@@ -802,7 +836,8 @@ export function resetScopes(): void {
 }
 
 // The value map's "saved from" and "which test saved it last".
-useSavingFrom(() => ({
-  from: als.getStore()?.name ?? '',
-  ...(currentTestInfo() ? { test: currentTestInfo()!.title } : {}),
-}));
+useSavingFrom(() => {
+  const at = als.getStore();
+  const test = currentTestInfo()?.title;
+  return { from: at && at.kind !== 'test' ? at.name : '', ...(test === undefined ? {} : { test }) };
+});

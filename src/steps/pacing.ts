@@ -12,8 +12,8 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { join } from 'node:path';
-import { test as base, type TestInfo } from '@playwright/test';
-import { step } from '../data/index.ts';
+import type { TestInfo } from '@playwright/test';
+import { currentTestInfo, refuseLeftOver, step } from '../data/index.ts';
 import { PbError } from '../registry/index.ts';
 import { durationMs } from '../lexicon/index.ts';
 import { afterEnd, softFail } from './outcome.ts';
@@ -58,17 +58,10 @@ export async function throttle(key: string, gap: number | string, cwd = process.
 
 const cleanups = new WeakMap<TestInfo, { title: string; fn: () => unknown }[]>();
 
-function info(): TestInfo | undefined {
-  try {
-    return base.info();
-  } catch {
-    return undefined;
-  }
-}
-
 /** Run fn when the test ends (passed or not), last registered first, each on its own. */
 export function afterTest(title: string, fn: () => unknown): void {
-  const ti = info();
+  refuseLeftOver(`the cleanup "${title}"`);
+  const ti = currentTestInfo();
   if (!ti) throw new PbError('E_STATE', 'afterTest() is for steps inside a test');
   const list = cleanups.get(ti) ?? [];
   list.push({ title, fn });
@@ -78,15 +71,17 @@ export function afterTest(title: string, fn: () => unknown): void {
 const skipped = new WeakSet<TestInfo>();
 /** "end the test ... without cleanup": the cleanup steps of this test are skipped. */
 export function skipCleanups(): void {
-  const ti = info();
+  const ti = currentTestInfo();
   if (ti) skipped.add(ti);
 }
 
 /**
  * The fixtures call this at the end of a test: what it left is run, the last left first, also what one of
  * them leaves in its turn. A failing one fails the test and the rest still run; `failed` is told first.
+ * Gives back whether there was any.
  */
-export async function runAfterTest(ti: TestInfo, failed: () => Promise<void>): Promise<void> {
+export async function runAfterTest(ti: TestInfo, failed: () => Promise<void>): Promise<boolean> {
+  const any = !!cleanups.get(ti)?.length;
   for (let c = cleanups.get(ti)?.pop(); c; c = cleanups.get(ti)?.pop()) {
     const { title, fn } = c;
     if (skipped.has(ti)) {
@@ -100,4 +95,5 @@ export async function runAfterTest(ti: TestInfo, failed: () => Promise<void>): P
       await failed();
     }
   }
+  return any;
 }

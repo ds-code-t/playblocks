@@ -88,8 +88,16 @@
     "side": "library",
     "deps": ["registry", "paths", "lexicon"],
     "shared": {
-      "about": "The files of a project's data, and every file of code a person writes that PlayBlocks reads without running it: a settings block and a definition (`define(<kind>, <name>, { … })`). They are read from their text (`readBlockFile`, `readDefinitionFile`; `plainValue` for one value) and written back with only what changed (`writeBlockFile`, `writeDefinitionFile`).",
-      "copies": ["`export default define(", "'export default define(", "`export default profile(${"]
+      "about": "The files of a project's data, and every file of code a person writes that PlayBlocks reads without running it: a settings block and a definition (`define(<kind>, <name>, { … })`). They are read from their text (`readBlockFile`, `readDefinitionFile`; `plainValue` for one value) and written back with only what changed (`writeBlockFile`, `writeDefinitionFile`). And the running test, for the code that asks (`currentTestInfo`): none for what a test left running once it is over, since the one Playwright names is another's by then.",
+      "copies": [
+        "`export default define(",
+        "'export default define(",
+        "`export default profile(${",
+        {
+          "is": "Playwright asked which test runs (`test.info()`)",
+          "pattern": "\\b(?:base|test)\\.info\\(\\)"
+        }
+      ]
     }
   },
   "template": {

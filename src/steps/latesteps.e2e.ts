@@ -1,0 +1,112 @@
+// What a test left running without waiting for it does not act once the test is over: each step, phrase,
+// background run and cleanup it would begin then is refused, by the place it was called from, and nothing
+// of it reaches the test that runs by that time, nor that test's record.
+import assert from 'node:assert/strict';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { test } from 'node:test';
+import { freshProject } from '../../scripts/testkit.ts';
+import { runTests } from '../config/index.ts';
+import { type RunRecord, readLog } from '../records/index.ts';
+
+const SPEC = `import { writeFileSync } from 'node:fs';
+import { afterTest, expect, flow, inBackground, pb, step, test } from 'playblocks';
+
+const html = '<title>Shop</title><button onclick="n.textContent = +n.textContent.slice(6) + 1; n.textContent = \\'Added \\' + n.textContent">Add</button><p id="n">Added 0</p>';
+const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const add = () => pb('click the "Add" Button');
+const slow = flow('Slow add', async () => {
+  await wait(500);
+  await add();
+});
+const told: Record<string, string> = {};
+/** Started and not waited for: what became of it is told here. */
+const leave = (what: string, run: () => Promise<unknown>) =>
+  void run().then(
+    () => (told[what] = 'ran'),
+    (e: Error) => (told[what] = e.message),
+  );
+const later = (then: () => unknown) => () => step('mine', async () => (await wait(500), await then()));
+
+test('leaves work running', async () => {
+  leave('a line', () => pb('wait for "0.5 seconds", then click the "Add" Button'));
+  leave('a flow', slow);
+  leave('a step', later(add));
+  leave('a secret', later(() => pb('enter "hunter2" into the "Password" Textbox')));
+  leave('a try', later(() => pb('try to click the "Add" Button')));
+  leave('a check', later(() => pb.test('the "Add" Button is visible')));
+  leave('a run', later(() => inBackground('Look', add)));
+  leave('a cleanup', later(() => afterTest('put back', add)));
+  inBackground('Leaves one', async () =>
+    leave('left by a run', async () => (await wait(500), await add())),
+  );
+  afterTest('leaves one too', () => leave('left by a cleanup', async () => (await wait(500), await add())));
+});
+test('the next one', async ({ page }) => {
+  await page.setContent(html);
+  await add();
+  await wait(1200);
+  await expect(page.locator('#n')).toHaveText('Added 1');
+  writeFileSync('told.json', JSON.stringify(told));
+});
+test('leaves a line nobody hears of', async () => {
+  void pb('wait for "0.5 seconds", then click the "Add" Button');
+});
+test('the one after it', async ({ page }) => {
+  await page.setContent(html);
+  await wait(1200);
+});
+`;
+
+test('what a test left running does nothing in the next, and says so', async (t) => {
+  const dir = freshProject(t, {
+    'playwright.config.ts':
+      "import { defineConfig } from 'playblocks';\nexport default defineConfig({ workers: 1 });\n",
+    'late.spec.ts': SPEC,
+  });
+  await assert.rejects(runTests(dir, {}, process.env));
+  const results = join(dir, 'playblocks-results');
+  const launch = readdirSync(results).find((d) => existsSync(join(results, d, 'launch.json')))!;
+  const runs: Record<string, { status: string; errors: string[]; log: string[] }> = {};
+  for (const d of readdirSync(join(results, launch))) {
+    const run = join(results, launch, d);
+    if (!existsSync(join(run, 'record.json'))) continue;
+    const record = JSON.parse(readFileSync(join(run, 'record.json'), 'utf8')) as RunRecord;
+    const entries = readLog(run);
+    runs[record.test.title] = {
+      status: record.status,
+      errors: entries.filter((e) => e.k === 'error').map((e) => e.msg),
+      log: entries.filter((e) => ['step', 'phrase'].includes(e.k)).map((e) => `${e.k} ${e.msg}`),
+    };
+  }
+  const line = (words: string) => SPEC.split('\n').findIndex((l) => l.includes(words)) + 1;
+  const refused = (what: string, words: string, of = 'leaves work running') =>
+    `${what} at late.spec.ts:${line(words)} did not run: its test "${of}" was over`;
+  assert.deepEqual(JSON.parse(readFileSync(join(dir, 'told.json'), 'utf8')), {
+    // A line nothing awaits has only its test for a place.
+    'a line': refused('the rest of the step', "test('leaves work"),
+    'a flow': refused('the step', 'const add ='),
+    'a step': refused('the step', 'const add ='),
+    'a secret': refused('the step', "leave('a secret'"),
+    'a try': refused('the step', "leave('a try'"),
+    'a check': refused('the check', "leave('a check'"),
+    'a run': refused('the background run "Look"', "leave('a run'"),
+    'a cleanup': refused('the cleanup "put back"', "leave('a cleanup'"),
+    'left by a run': refused('the step', 'const add ='),
+    'left by a cleanup': refused('the step', 'const add ='),
+  });
+  // Its own steps alone are in the next test's record.
+  assert.deepEqual(runs['the next one'], {
+    status: 'passed',
+    errors: [],
+    log: ['step click the "Add" Button', 'phrase click the "Add" Button'],
+  });
+  // Nobody waited for the line, so nobody could be told but the test that ran by then.
+  assert.deepEqual(runs['the one after it'], {
+    status: 'failed',
+    errors: [
+      `PbError: ${refused('the rest of the step', "test('leaves a line", 'leaves a line nobody hears of')}`,
+    ],
+    log: [],
+  });
+});

@@ -13,6 +13,8 @@ interface Failed {
   /** What was thrown, asked for its message at the end: causes are added and secrets masked on its way out. */
   error: { message: string };
   page: Page;
+  /** When, as the rows of its page's watch say it. */
+  at: string;
   /** The page as it was read then. */
   read?: FailureRead;
 }
@@ -25,7 +27,10 @@ export function noteFailedPage(ti: TestInfo | undefined, error: unknown, page: P
   if (!ti || !page || typeof (error as Failed['error'] | undefined)?.message !== 'string') return;
   const was = failures.get(ti) ?? [];
   if (was.some((f) => f.error === error)) return;
-  failures.set(ti, [...was, { error: error as Failed['error'], page }].slice(-KEPT));
+  failures.set(
+    ti,
+    [...was, { error: error as Failed['error'], page, at: new Date().toISOString() }].slice(-KEPT),
+  );
 }
 
 /** Pages held as they were read, of the latest failures: a page of 5,000 elements is some 15 MB. */
@@ -73,6 +78,8 @@ interface FailedPages {
   page?: Page;
   /** What was read of it then. */
   read?: FailureRead;
+  /** When the last of its errors was; not told where one was outside every step. */
+  at?: string;
   /** Where a check failed softly first: the page the test was stopped on. */
   stopped?: FailureRead;
 }
@@ -85,11 +92,18 @@ export function failedPages(ti: TestInfo, own: Page | undefined): FailedPages {
   failures.delete(ti);
   const noted = (error?: string) =>
     error === undefined ? undefined : all.findLast((f) => error.includes(firstLine(f.error.message)));
-  const first = noted(errors[0]);
+  const each = errors.map(noted);
+  const [first] = each;
   const hard = noted(errors.find((e) => !softs.some((s) => e.includes(s))));
   return {
     page: first?.read?.page ?? [first?.page, tabLeft(ti), own].find((p) => p && !p.isClosed()),
     ...(first?.read ? { read: first.read } : {}),
+    at: each.every((f) => f !== undefined)
+      ? each
+          .map((f) => f.at)
+          .sort()
+          .at(-1)
+      : undefined,
     ...(hard?.read && hard !== first ? { stopped: hard.read } : {}),
   };
 }

@@ -15,6 +15,7 @@
 // format, compared with the page now by the one comparison (`howAlike`).
 import { join } from 'node:path';
 import type { Page, TestInfo } from '@playwright/test';
+import { currentTestInfo } from '../data/index.ts';
 import { EVERYWHERE, frameDrawing, paintedOver } from '../driver-browser/index.ts';
 import { recordEvent, type When, whenNow } from '../records/index.ts';
 import { own } from '../own/index.ts';
@@ -499,7 +500,7 @@ export async function checkPage(
   return log(
     `check the frozen page "${name}" (at least ${Math.round(closeness * 100)}% alike)`,
     async () => {
-      const { currentTestInfo, pageInFocus } = await import('./run.ts');
+      const { pageInFocus } = await import('./run.ts');
       const page = pageInFocus();
       if (!page) throw new PbError('E_STATE', 'checking the frozen page needs a page');
       const store = frozenStore(name);

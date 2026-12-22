@@ -4,11 +4,19 @@
 // so waits, whiles, repeats and ifs can use them ("wait until the "Upload" step has finished").
 // A background run's failure follows its own "if it fails" setting; it shows when something waits
 // on it, and at the latest when the test ends, so it is never lost.
-import { test as base, type TestInfo } from '@playwright/test';
-import { maskError, runOf, tellRun } from '../data/index.ts';
+import type { TestInfo } from '@playwright/test';
+import {
+  currentScope,
+  currentTestInfo,
+  maskError,
+  refuseLeftOver,
+  runInScope,
+  runOf,
+  tellRun,
+} from '../data/index.ts';
 import { PbError } from '../registry/index.ts';
 import { ownStrand } from './focus.ts';
-import { guarded, type IfItFails, isSoft } from './outcome.ts';
+import { guarded, type IfItFails, isSoft, unanswered } from './outcome.ts';
 
 interface Pending {
   promise: Promise<unknown>;
@@ -17,19 +25,13 @@ interface Pending {
   reported?: boolean;
 }
 
-const pending = new WeakMap<TestInfo, Map<string, Pending>>();
-const outside = new Map<string, Pending>();
+/** The runs by name, the latest of each; an earlier one whose failure is still to be told has a key of its own. */
+type Runs = Map<string | symbol, Pending>;
+const pending = new WeakMap<TestInfo, Runs>();
+const outside: Runs = new Map();
 
-function info(): TestInfo | undefined {
-  try {
-    return base.info();
-  } catch {
-    return undefined;
-  }
-}
-
-function table(): Map<string, Pending> {
-  const ti = info();
+function table(): Runs {
+  const ti = currentTestInfo();
   if (!ti) return outside;
   let m = pending.get(ti);
   if (!m) {
@@ -48,12 +50,15 @@ export function inBackground(
   fn: () => Promise<unknown>,
   opts: { ifItFails?: IfItFails } = {},
 ): void {
+  refuseLeftOver(`the background run "${name}"`);
   const t = table();
-  if (t.get(name) && runOf(name)?.$status === 'running')
+  const earlier = t.get(name);
+  if (earlier && runOf(name)?.$status === 'running')
     throw new PbError('E_STATE', `"${name}" is already running in the background`, {
       possibleCause:
         'this may be because a run of that name has not finished (a second run needs its own name)',
     });
+  if (earlier?.error && !earlier.reported) t.set(Symbol(name), earlier);
   // Running now. The count goes up once per run: by the named step or flow it runs, or here when
   // it runs plain code.
   const runsBefore = Number(runOf(name)?.$runs ?? 0);
@@ -61,10 +66,11 @@ export function inBackground(
   // Started inside a `verify`, its failure counts softly, as any step's there.
   const how = opts.ifItFails ?? (isSoft() ? 'soft' : 'stop');
   const entry: Pending = { how, promise: Promise.resolve() };
-  entry.promise = (async () => {
+  // In the scope it was started from: that says whose run it is, however long it goes on.
+  entry.promise = runInScope(currentScope(), async () => {
     // It begins where the steps are now, and leaves them there.
-    const own = () => ownStrand(info(), fn, { background: true });
-    const r = await guarded(how === 'stop' ? 'ignore' : how, own);
+    const own = () => ownStrand(currentTestInfo(), fn, { background: true });
+    const r = await (how === 'stop' ? guarded('ignore', () => unanswered(own)) : guarded(how, own));
     const failed = !r.ok;
     const runs = Number(runOf(name)?.$runs ?? 0);
     tellRun(
@@ -82,7 +88,7 @@ export function inBackground(
       maskError(entry.error);
     }
     return r.value;
-  })();
+  });
   t.set(name, entry);
 }
 
@@ -159,10 +165,17 @@ export async function waitForState(name: string, state: StepState, timeout = 30_
   }
 }
 
-/** At the end of a test: wait for every background run; gives back the failures nothing waited on. */
+/**
+ * At the end of a test: wait for every background run, one that another starts among them; gives back the
+ * failures nothing waited on. Until all have ended each is there by name, so one may wait for another.
+ */
 export async function settleBackground(ti: TestInfo): Promise<Error[]> {
-  const runs = [...(pending.get(ti)?.values() ?? [])];
+  const runs: Runs = pending.get(ti) ?? new Map();
+  const ended = new Set<Pending>();
+  for (let left = [...runs.values()]; left.length; left = [...runs.values()].filter((p) => !ended.has(p))) {
+    await Promise.allSettled(left.map((p) => p.promise));
+    for (const p of left) ended.add(p);
+  }
   pending.delete(ti);
-  await Promise.allSettled(runs.map((p) => p.promise));
-  return runs.flatMap((p) => (p.error && !p.reported ? [p.error] : []));
+  return [...ended].flatMap((p) => (p.error && !p.reported ? [p.error] : []));
 }

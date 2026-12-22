@@ -17,14 +17,8 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { gzipSync } from 'node:zlib';
-import {
-  type CDPSession,
-  type ElementHandle,
-  type Locator,
-  type Page,
-  type TestInfo,
-  test,
-} from '@playwright/test';
+import type { CDPSession, ElementHandle, Locator, Page, TestInfo } from '@playwright/test';
+import { currentTestInfo } from '../data/index.ts';
 import { durationMs } from '../lexicon/index.ts';
 import {
   maskJson,
@@ -301,13 +295,8 @@ async function follow(ti: TestInfo, rec: Rec): Promise<void> {
 // own from then on, lower or higher; what a step raised stays.
 onBlockProfile((scope) => {
   if (scope.kind !== 'test') return;
-  let ti: TestInfo | undefined;
-  try {
-    ti = test.info();
-  } catch {
-    return;
-  }
-  const rec = recs.get(ti);
+  const ti = currentTestInfo();
+  const rec = ti && recs.get(ti);
   if (!rec) return;
   try {
     const want = diagnosisOf(timelineOf(currentSettings()).diagnosis);

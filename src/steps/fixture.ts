@@ -40,9 +40,9 @@ import { closeTestApps } from './apps.ts';
 import { coverRunnersPictures } from './maskshot.ts';
 import { ensureProfile } from './profiles.ts';
 import { settleBackground } from './background.ts';
-import { softFail } from './outcome.ts';
+import { afterEnd, softFail } from './outcome.ts';
 import { runAfterTest } from './pacing.ts';
-import { finishWatch, watchPage } from './watching.ts';
+import { diagnoseUpTo, finishWatch, watchPage } from './watching.ts';
 import { finishRecording } from './recording.ts';
 import { finishAudits } from './auditblock.ts';
 import { runMasterBody, startSettings } from '../settings/index.ts';
@@ -131,12 +131,13 @@ function pruneOldRecords(info: TestInfo): void {
  */
 async function keepFailure(info: TestInfo, own?: Page): Promise<void> {
   await finishAudits(info).catch(() => undefined);
-  const { page, read, stopped } = failedPages(info, own);
+  const { page, read, at, stopped } = failedPages(info, own);
   // Secrets typed into the pages' fields are masked in every file about the failure.
   for (const p of new Set([own, page])) await maskFieldSecrets(p, info).catch(() => 0);
   await keepFailureCopy(info, page, read).catch(() => undefined);
   if (stopped) await keepStoppedAt(info, stopped).catch(() => undefined);
   await finishRecording(info).catch(() => undefined);
+  diagnoseUpTo(info, at);
 }
 
 /** The pages open now in the browsers of a test. */
@@ -148,8 +149,9 @@ const ended = new WeakSet<TestInfo>();
 /**
  * A test ends, while its pages are open: whichever of the fixtures that hold them is given up first
  * asks. What the test left runs on the pages as it left them: its background runs finish (and a lost
- * failure is told), then its cleanups run; asked again, what a fixture given up since has left. The first
- * failure, the test's own or one of these, is kept at once, before anything else touches its page.
+ * failure is told), then its cleanups run, and what one of these leaves in its turn, until nothing is
+ * left; asked again, what a fixture given up since has left. The first failure, the test's own or one of
+ * these, is kept at once, before anything else touches its page.
  */
 async function endOfTest(info: TestInfo, own?: Page, context = own?.context()): Promise<void> {
   const first = !ended.has(info);
@@ -168,9 +170,14 @@ async function endOfTest(info: TestInfo, own?: Page, context = own?.context()): 
     await keepFailure(info, own);
   };
   await keep();
-  for (const e of await settleBackground(info)) softFail(e);
-  await keep();
-  await runAfterTest(info, keep);
+  const settle = async () => {
+    for (const e of await settleBackground(info)) softFail(e);
+    await keep();
+  };
+  await settle();
+  await afterEnd(async () => {
+    while (await runAfterTest(info, keep)) await settle();
+  });
   if (!first) return;
   if (own) {
     // What the test added, removed or changed in cookies and storage.

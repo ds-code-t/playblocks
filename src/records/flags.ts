@@ -4,7 +4,7 @@
 // possible cause (the possible-cause registry's conditions, src/steps/causes.ts). Tags are kept the
 // same way: a condition the whole test ran under (a pinned built-in profile of another version),
 // added to the record's tags so the dashboard and agents see it.
-import { test as base, type TestInfo } from '@playwright/test';
+import { currentTestInfo } from '../data/index.ts';
 import { currentStepPath, recordEvent } from './events.ts';
 
 /** One flag on a step, or one condition the test ran under. */
@@ -17,20 +17,12 @@ export interface Flag {
   step?: string;
 }
 
-function info(): TestInfo | undefined {
-  try {
-    return base.info();
-  } catch {
-    return undefined;
-  }
-}
-
 /** Outside a test (a tool, a unit test) flags are kept here, for the process. */
 const loose: Flag[] = [];
 const perTest = new WeakMap<object, Flag[]>();
 
 function listNow(): Flag[] {
-  const ti = info();
+  const ti = currentTestInfo();
   if (!ti) return loose;
   let l = perTest.get(ti);
   if (!l) perTest.set(ti, (l = []));

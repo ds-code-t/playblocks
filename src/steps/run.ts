@@ -1,6 +1,6 @@
 // Running reusable steps on a Playwright page. pb() is an ordinary function call that
 // wraps the plan in test.step, so reports show the sentence.
-import { type Locator, type Page, type TestInfo, test as base } from '@playwright/test';
+import type { Locator, Page, TestInfo } from '@playwright/test';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { loadBlocks } from './blocks.ts';
 import './ofkind.ts';
@@ -21,8 +21,10 @@ import { dirname, join } from 'node:path';
 import {
   flowParent,
   useTable,
+  currentTestInfo as info,
   parentMap,
   onFlowStart,
+  refuseLeftOver,
   data,
   defines,
   gather,
@@ -369,19 +371,6 @@ export interface PbOptions {
 }
 
 const pages = new WeakMap<TestInfo, Page>();
-
-/** The running test's info, if any. */
-export function currentTestInfo(): TestInfo | undefined {
-  return info();
-}
-
-function info(): TestInfo | undefined {
-  try {
-    return base.info();
-  } catch {
-    return undefined;
-  }
-}
 
 /** Tell pb() which page the current test uses (PlayBlocks' test does this automatically). */
 export function usePage(page: Page, testInfo: TestInfo | undefined = info()): void {
@@ -1824,6 +1813,7 @@ function lightValue(v: unknown): unknown {
  * before the phrase and gives that one value for the whole phrase.
  */
 async function runPhrase(a: StepAction, ctx: RunCtx, run: () => Promise<unknown>): Promise<unknown> {
+  refuseLeftOver('the rest of the step');
   const names = namesRead(a);
   if (names.length)
     await workOutGiven(names, (x) => {
@@ -4211,6 +4201,7 @@ async function lineStep(
   opts: PbOptions,
   then?: (result: unknown) => unknown | Promise<unknown>,
 ): Promise<unknown> {
+  refuseLeftOver('the step');
   if (opts.skip) {
     takeFused(); // a disabled step's given lines go with it
     // Disabled: kept in the code, skipped, and reported as skipped.
@@ -4678,6 +4669,7 @@ pb.test = (sentence: string, opts: { page?: Page; timeout?: number } = {}): Prom
   stepsOn(opts.page, () => lineAsked(sentence, opts.timeout));
 
 async function lineAsked(sentence: string, timeout = 1000): Promise<boolean> {
+  refuseLeftOver('the check');
   await loadActorFiles(process.cwd());
   await loadUsersFromData(process.cwd());
   await loadSelectorFiles(process.cwd());

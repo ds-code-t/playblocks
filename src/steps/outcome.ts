@@ -11,9 +11,10 @@
 // - Every step has an "if it fails" setting (stop, soft, ignore); log(message, fn, opts) is the
 //   C-shaped log container, and works(fn) is "true when it works".
 import { AsyncLocalStorage } from 'node:async_hooks';
-import { expect, test as base, type TestInfo } from '@playwright/test';
+import { expect } from '@playwright/test';
 import {
   currentScope,
+  currentTestInfo,
   EndSignal,
   type Failure,
   onStepRecord,
@@ -40,18 +41,10 @@ interface Outcome {
 
 const outcomes = new WeakMap<object, Outcome>();
 const NO_TEST = {};
-const softZone = new AsyncLocalStorage<boolean>();
+const softZone = new AsyncLocalStorage<boolean | undefined>();
 const groupZone = new AsyncLocalStorage<boolean>();
 
-function info(): TestInfo | undefined {
-  try {
-    return base.info();
-  } catch {
-    return undefined;
-  }
-}
-
-export function outcome(of = info()): Outcome {
+export function outcome(of = currentTestInfo()): Outcome {
   const k = of ?? NO_TEST;
   let o = outcomes.get(k);
   if (!o) {
@@ -73,10 +66,10 @@ export function passOverIt(f: (value: unknown) => boolean): void {
 }
 export function setIt(value: unknown): void {
   if (passOver(value)) return;
-  its.set(info() ?? NO_TEST, { value });
+  its.set(currentTestInfo() ?? NO_TEST, { value });
 }
 export function currentIt(): unknown {
-  return its.get(info() ?? NO_TEST)?.value;
+  return its.get(currentTestInfo() ?? NO_TEST)?.value;
 }
 registerName('it', currentIt);
 
@@ -107,6 +100,11 @@ export function isSoft(): boolean {
  */
 export function throwing<T>(fn: () => Promise<T>): Promise<T> {
   return softZone.run(false, fn);
+}
+
+/** Run what no word around it answers for: a run in the background, which the test's end asks for its failure. */
+export function unanswered<T>(fn: () => Promise<T>): Promise<T> {
+  return softZone.run(undefined, fn);
 }
 
 /** Whether a word around what runs answers for a failure in it (`try`, `or`, `if able to`). */
@@ -399,7 +397,7 @@ export function endTest(why = '', anyway = false): void {
   const o = outcome();
   o.ended = why;
   recordEvent({ type: 'log', msg: `the test ends here${why ? `: ${why}` : ''}`, level: 'info' });
-  const ti = info();
+  const ti = currentTestInfo();
   if (!anyway || !ti?.errors.length) return;
   const n = ti.errors.length;
   recordEvent({

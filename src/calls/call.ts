@@ -1,7 +1,6 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, resolve as resolvePath } from 'node:path';
-import { test as base } from '@playwright/test';
-import { data, savePlain, step, treeValue } from '../data/index.ts';
+import { currentTestInfo, data, savePlain, step, treeValue } from '../data/index.ts';
 import {
   currentStepPath,
   flagStep,
@@ -223,9 +222,9 @@ async function capture(name: string, req: CallRequest, res: CallResponse, effect
     ['response', resBody],
   ] as const) {
     if (!b.full) continue;
-    try {
-      await base.info().attach(`call ${name} ${part}`, { body: maskText(b.full), contentType: 'text/plain' });
-    } catch {}
+    await currentTestInfo()
+      ?.attach(`call ${name} ${part}`, { body: maskText(b.full), contentType: 'text/plain' })
+      .catch(() => undefined);
   }
 }
 

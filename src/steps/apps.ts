@@ -17,7 +17,8 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 import { mkdirSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { isAbsolute, join, resolve as resolvePath } from 'node:path';
-import { test as base, type TestInfo } from '@playwright/test';
+import type { TestInfo } from '@playwright/test';
+import { currentTestInfo as currentInfo } from '../data/index.ts';
 import type { Driver } from '../driver/index.ts';
 import { recordEvent } from '../records/index.ts';
 import { PbError } from '../registry/index.ts';
@@ -220,14 +221,6 @@ export async function desktopTurn<T>(fn: () => Promise<T>): Promise<T> {
     return await inTurn.run(true, fn);
   } finally {
     held?.release();
-  }
-}
-
-function currentInfo(): TestInfo | undefined {
-  try {
-    return base.info();
-  } catch {
-    return undefined;
   }
 }
 
@@ -451,11 +444,7 @@ export function appFacts(a: App, focus?: App): Record<string, unknown> {
 
 // $MACHINE: the focused app's machine, else the machine the test's browsers run on.
 useMachineNow(() => {
-  let ti: TestInfo | undefined;
-  try {
-    ti = base.info();
-  } catch {}
-  const app = focusedApp(ti);
+  const app = focusedApp(currentInfo());
   const name = (app?.driver as { machine?: string } | undefined)?.machine;
   const bm = browserMachine();
   const c = name && bm?.entry.name === name ? bm : name ? undefined : bm;

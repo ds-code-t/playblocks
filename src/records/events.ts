@@ -4,8 +4,16 @@
 import { createHash } from 'node:crypto';
 import { appendFileSync, closeSync, existsSync, mkdirSync, openSync, readSync, statSync } from 'node:fs';
 import { join } from 'node:path';
-import { test as base, type TestInfo } from '@playwright/test';
-import { cameAs, onDefinitionUse, onSave, onSkip, onStepMeta, runningStep } from '../data/index.ts';
+import type { TestInfo } from '@playwright/test';
+import {
+  cameAs,
+  currentTestInfo,
+  onDefinitionUse,
+  onSave,
+  onSkip,
+  onStepMeta,
+  runningStep,
+} from '../data/index.ts';
 import { own } from '../own/index.ts';
 import { PbError } from '../registry/index.ts';
 import {
@@ -63,14 +71,6 @@ export function eventsFile(outputDir: string, testId: string, retry: number): st
   return join(outputDir, EVENTS_DIR, `${testId}-${retry}.jsonl`);
 }
 
-function info(): TestInfo | undefined {
-  try {
-    return base.info();
-  } catch {
-    return undefined;
-  }
-}
-
 /** Titles of the running steps, outermost first, joined with " > ". */
 export const currentStepPath = (): string => runningStep()?.path ?? '';
 
@@ -86,7 +86,7 @@ export function whenNow(): When {
  * written at the attempt's end).
  */
 export function recordEvent(event: PbEvent, when?: When): boolean {
-  const ti = info();
+  const ti = currentTestInfo();
   if (!ti) return false;
   own('write', () => append(ti, event, when));
   return true;
@@ -126,7 +126,7 @@ function append(ti: TestInfo, event: PbEvent, when = whenNow()): void {
  * the mark alone. Read back from its file, so nothing is kept in memory for it.
  */
 export function eventsAfter(mark?: number): { events: Record<string, unknown>[]; mark: number } {
-  const ti = info();
+  const ti = currentTestInfo();
   const file = ti && eventsFile(ti.project.outputDir, ti.testId, ti.retry);
   const end = file && existsSync(file) ? statSync(file).size : 0;
   if (mark === undefined || mark >= end) return { events: [], mark: end };

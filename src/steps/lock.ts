@@ -15,7 +15,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { hostname, tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { test as base } from '@playwright/test';
+import { currentTestInfo } from '../data/index.ts';
 import { recordEvent } from '../records/index.ts';
 import { defineBuiltIn, hasReference, resolve } from '../template/index.ts';
 import { PbError } from '../registry/index.ts';
@@ -319,11 +319,8 @@ defineBuiltIn(
   () => {
     const m = machineNow();
     if (m) return { ...m, here: false };
-    let ws: string | undefined;
-    try {
-      ws = (base.info().project.use as { connectOptions?: { wsEndpoint?: string } }).connectOptions
-        ?.wsEndpoint;
-    } catch {}
+    const use = currentTestInfo()?.project.use as { connectOptions?: { wsEndpoint?: string } } | undefined;
+    const ws = use?.connectOptions?.wsEndpoint;
     if (ws && !/^wss?:\/\/(127\.0\.0\.1|localhost)[:/]/.test(ws))
       return { name: machineName(ws), here: false };
     let own: Record<string, unknown> = {};
