@@ -13,7 +13,8 @@ const CHART = `<!doctype html><html><body><canvas id="c" width="300" height="60"
 const g = document.getElementById('c').getContext('2d');
 g.font = '20px sans-serif';
 g.fillText('Q3', 20, 40);
-document.getElementById('c').addEventListener('click', () => { document.getElementById('out').textContent = 'clicked'; });
+const said = (e) => { document.getElementById('out').textContent = [e.shiftKey && 'shift', e.ctrlKey && 'control', e.type === 'dblclick' ? 'double-clicked' : 'clicked'].filter(Boolean).join(' '); };
+for (const t of ['click', 'dblclick']) document.getElementById('c').addEventListener(t, said);
 window.__wrapped = () => ['fillText', 'strokeText', 'clearRect'].filter((n) => !/\\[native code\\]/.test(Function.prototype.toString.call(CanvasRenderingContext2D.prototype[n])));
 window.__symbols = () => Object.getOwnPropertySymbols(window).map(String);
 </script></body></html>`;
@@ -41,6 +42,10 @@ test('on', async ({ page }) => {
   await page.goto('https://chart.test/');
   seen.on = await look(page);
   await pb('click the "Q3" Text, then ensure the "clicked" Text is visible');
+  // A key held with the press is held on the canvas too, and let go after it.
+  await pb('shift-click the "Q3" Text, then ensure the "shift clicked" Text is visible');
+  await pb('control-click the "Q3" Text, then ensure the "control clicked" Text is visible');
+  await pb('double-click the "Q3" Text, then ensure the "double-clicked" Text is visible');
 });
 
 test('below page', async ({ page }) => {

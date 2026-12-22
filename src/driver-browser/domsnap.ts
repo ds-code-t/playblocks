@@ -400,7 +400,9 @@ function fieldPlaces(reply: DsReply, closedRoots: boolean): { documents: number[
   reply.documents.forEach((d, di) => {
     const N = d.nodes;
     const rootOf = new Map<number, string>();
-    N.shadowRootType?.index.forEach((i, k) => rootOf.set(i, reply.strings[N.shadowRootType!.value[k]]));
+    N.shadowRootType?.index.forEach((i, k) => {
+      rootOf.set(i, reply.strings[N.shadowRootType!.value[k]]);
+    });
     const seen = new Set<number>();
     N.nodeName.forEach((name, i) => {
       if (!/^(INPUT|TEXTAREA|SELECT)$/.test(reply.strings[name])) return;

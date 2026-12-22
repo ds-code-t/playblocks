@@ -30,6 +30,24 @@ interface LiveFrame {
   height: number;
 }
 
+/** How long a page on its way to another address may keep the pictures from starting (ms). */
+const LEAVING_MS = 5000;
+
+/**
+ * Start a screencast. Chrome refuses one while the page is on its way to another address ("Not
+ * attached to an active page"), so it is asked again until the next page stands.
+ */
+async function startCast(cdp: CDPSession, how: Record<string, unknown>, within = LEAVING_MS): Promise<void> {
+  for (const end = Date.now() + within; ; await new Promise((r) => setTimeout(r, 25))) {
+    try {
+      await cdp.send('Page.startScreencast', how);
+      return;
+    } catch (e) {
+      if (Date.now() > end || !/active page/i.test((e as Error).message)) throw e;
+    }
+  }
+}
+
 /** Stop the screencast when nobody has asked for a picture for this long. */
 const IDLE_MS = 5000;
 
@@ -67,7 +85,7 @@ class LiveView {
         for (const w of this.#waiting.splice(0)) w();
       };
       cdp.on('Page.screencastFrame', this.#onFrame);
-      await cdp.send('Page.startScreencast', { format: 'jpeg', quality: 60 });
+      await startCast(cdp, { format: 'jpeg', quality: 60 });
       return cdp;
     })();
     this.#cdp.catch(() => {
@@ -196,7 +214,9 @@ interface Stream<P> {
   cdp: CDPSession;
   newest?: P;
   each: Set<(p: P) => void>;
-  off?: () => void;
+  /** Chrome sends pictures from here on; it fails where the page gives none. */
+  started: Promise<void>;
+  off(): void;
 }
 
 class PacedView<P> {
@@ -236,7 +256,7 @@ class PacedView<P> {
         timer = setTimeout(() => done(undefined), timeout);
         cdp.on('Page.screencastFrame', onFrame as never);
       });
-      await cdp.send('Page.startScreencast', this.#pace.start);
+      await startCast(cdp, this.#pace.start, timeout);
       const f = await got;
       if (f) await cdp.send('Page.screencastFrameAck', { sessionId: f.sessionId }).catch(() => {});
       return f && this.#pace.picture(f);
@@ -255,30 +275,44 @@ class PacedView<P> {
       await this.#once;
       const cdp = await this.#session();
       if (!cdp) throw new PbError('E_UNSUPPORTED', 'pictures of a page as it changes need DevTools');
-      const s: Stream<P> = { cdp, each: new Set() };
-      this.#stream = s;
-      const onFrame = (f: CastFrame) => {
-        const p = this.#pace.picture(f);
-        s.newest = p;
-        for (const fn of s.each) fn(p);
-        setTimeout(() => {
-          if (this.#stream === s)
-            cdp.send('Page.screencastFrameAck', { sessionId: f.sessionId }).catch(() => {});
-        }, this.#pace.lateMs).unref();
-      };
-      cdp.on('Page.screencastFrame', onFrame as never);
-      s.off = () => cdp.off('Page.screencastFrame', onFrame as never);
-      await cdp.send('Page.startScreencast', this.#pace.start).catch(() => undefined);
+      this.#stream ??= this.#run(cdp);
     }
     const s = this.#stream;
     s.each.add(each);
-    return async () => {
+    const stop = async () => {
       s.each.delete(each);
       if (s.each.size || this.#stream !== s) return;
       this.#stream = undefined;
-      s.off?.();
+      s.off();
       await s.cdp.send('Page.stopScreencast').catch(() => {});
     };
+    try {
+      await s.started;
+    } catch (e) {
+      await stop();
+      throw e;
+    }
+    return stop;
+  }
+
+  #run(cdp: CDPSession): Stream<P> {
+    const onFrame = (f: CastFrame) => {
+      const p = this.#pace.picture(f);
+      s.newest = p;
+      for (const fn of s.each) fn(p);
+      setTimeout(() => {
+        if (this.#stream === s)
+          cdp.send('Page.screencastFrameAck', { sessionId: f.sessionId }).catch(() => {});
+      }, this.#pace.lateMs).unref();
+    };
+    cdp.on('Page.screencastFrame', onFrame as never);
+    const s: Stream<P> = {
+      cdp,
+      each: new Set(),
+      started: startCast(cdp, this.#pace.start),
+      off: () => cdp.off('Page.screencastFrame', onFrame as never),
+    };
+    return s;
   }
 }
 

@@ -40,6 +40,12 @@ interface CanvasSpot {
   text: string;
 }
 
+/** What a press on an element is given, as Playwright's own locators take it. */
+interface PressOptions {
+  button?: 'left' | 'right' | 'middle';
+  modifiers?: ('Alt' | 'Control' | 'Meta' | 'Shift')[];
+}
+
 /** A stand-in Locator for text drawn on a canvas: read it, and act where it is drawn. */
 function canvasLocator(page: Page, spots: CanvasSpot[]): Locator {
   const one = () => {
@@ -54,6 +60,17 @@ function canvasLocator(page: Page, spots: CanvasSpot[]): Locator {
     if (!b) throw new PbError('E_STATE', 'the canvas is not on screen');
     return { x: b.x + s.dx + s.w / 2, y: b.y + s.dy + s.h / 2 };
   };
+  // The keys a person holds while pressing (`shift-click`) are held here: Playwright's mouse takes none.
+  const press = async (o: PressOptions = {}, clickCount = 1) => {
+    const p = await at();
+    const keys = o.modifiers ?? [];
+    for (const k of keys) await page.keyboard.down(k);
+    try {
+      await page.mouse.click(p.x, p.y, { button: o.button, clickCount });
+    } finally {
+      for (const k of keys.toReversed()) await page.keyboard.up(k);
+    }
+  };
   const sub = (l: CanvasSpot[]) => canvasLocator(page, l);
   const api: Record<string, unknown> = {
     page: () => page,
@@ -65,14 +82,8 @@ function canvasLocator(page: Page, spots: CanvasSpot[]): Locator {
     filter: () => sub(spots),
     and: () => sub(spots),
     or: () => sub(spots),
-    click: async (o?: { button?: 'left' | 'right' | 'middle' }) => {
-      const p = await at();
-      await page.mouse.click(p.x, p.y, { button: o?.button });
-    },
-    dblclick: async () => {
-      const p = await at();
-      await page.mouse.dblclick(p.x, p.y);
-    },
+    click: (o?: PressOptions) => press(o),
+    dblclick: (o?: PressOptions) => press(o, 2),
     hover: async () => {
       const p = await at();
       await page.mouse.move(p.x, p.y);
