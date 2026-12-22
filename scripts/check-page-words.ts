@@ -31,8 +31,10 @@
 //
 // Meaning, not paint: the program names the colour roles and the role sheet (roles.css) holds the
 // colour of each. A colour value in a page script fails: a hex colour (`#5b80a5`, `#fff`), a colour
-// function (`rgb(…)`, `hsl(…)` …), a Blockly hue (`setColour(210)`, `colour: 210`), and a colour
-// named where a colour goes (`fill="white"`, `{ stroke: 'red' }`).
+// function (`rgb(…)`, `hsl(…)` …), and a colour named where a colour goes (`fill="white"`,
+// `{ stroke: 'red' }`). A block's colour (`setColour(…)`, `colour: …`) is asked of the role sheet
+// where it is given, whatever it goes through: a hue, a name, a variable and a table of a script's
+// own fail there.
 //
 // Usage: node scripts/check-page-words.ts [root]. Exits non-zero and lists each copy it found.
 import { execFileSync } from 'node:child_process';
@@ -278,6 +280,21 @@ function texts(sf: ts.SourceFile): { text: string; at: ts.Node }[] {
   return out;
 }
 
+/** Whether a block's colour is a role's, asked for where it is given: `pbRole('test')`, `pbRole.ofBlock(type)`, `role('test')`, `roleOf(type)`. */
+function isRole(n: ts.Expression): boolean {
+  if (ts.isParenthesizedExpression(n)) return isRole(n.expression);
+  if (ts.isConditionalExpression(n)) return isRole(n.whenTrue) && isRole(n.whenFalse);
+  return (
+    ts.isCallExpression(n) &&
+    /^(?:window\.)?(?:pbRole(?:\.ofBlock)?|role|roleOf)$/.test(n.expression.getText())
+  );
+}
+/** What a block's colour that is no role is, for the finding. */
+const notARole = (n: ts.Expression): string =>
+  ts.isNumericLiteral(n)
+    ? `the Blockly hue ${n.text}`
+    : `the block colour ${n.getText()}, no role of the sheet`;
+
 const nameOf = (n: ts.PropertyName | ts.Expression): string | undefined =>
   ts.isIdentifier(n) || ts.isStringLiteral(n) ? n.text : undefined;
 
@@ -294,19 +311,18 @@ export function colourValuesIn(file: string, text: string): Found[] {
       if (isNamedColour(m[2])) at(t.at, `the colour "${m[2]}" for ${m[1]}`);
   }
   const visit = (n: ts.Node) => {
-    // A Blockly hue: setColour(210), or a colour property given a number.
+    // A block's colour: setColour(…), or its definition's `colour`.
     if (
       ts.isCallExpression(n) &&
       ts.isPropertyAccessExpression(n.expression) &&
       n.expression.name.text === 'setColour' &&
       n.arguments[0] &&
-      ts.isNumericLiteral(n.arguments[0])
+      !isRole(n.arguments[0])
     )
-      at(n, `the Blockly hue ${n.arguments[0].text}`);
+      at(n, notARole(n.arguments[0]));
     if (ts.isPropertyAssignment(n)) {
       const name = nameOf(n.name);
-      if (name && /colou?r$/i.test(name) && ts.isNumericLiteral(n.initializer))
-        at(n, `the Blockly hue ${n.initializer.text} for ${name}`);
+      if (name === 'colour' && !isRole(n.initializer)) at(n, `${notARole(n.initializer)} for ${name}`);
       // A colour named in code: { fill: 'red' }.
       if (
         name &&

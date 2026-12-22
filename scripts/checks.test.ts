@@ -198,6 +198,10 @@ test('page-words check: a colour value in a page script fails, in every form one
     "const f = { stroke: 'red' };",
     "el.setAttribute('fill', 'black');",
     "el.style.color = 'teal';",
+    'const HUE = { do: 140, check: 28 }; block.setColour(HUE[kind]);',
+    "block.setColour('steelblue');",
+    'const def = { colour: HUE.do };',
+    "block.setColour(kept ? role('kept-words') : hue);",
   ].join('\n');
   const found = colourValuesIn('src/demo/site/paint.js', scratch).map((f) => `${f.line}: ${f.what}`);
   assert.deepEqual(found, [
@@ -210,12 +214,18 @@ test('page-words check: a colour value in a page script fails, in every form one
     '7: the colour "red" for stroke',
     '8: the colour "black" for fill',
     '9: the colour "teal" for color',
+    '10: the block colour HUE[kind], no role of the sheet',
+    "11: the block colour 'steelblue', no role of the sheet",
+    '12: the block colour HUE.do, no role of the sheet for colour',
+    "13: the block colour kept ? role('kept-words') : hue, no role of the sheet",
   ]);
   // What is not a colour: a selector, a role read from the role sheet, a colour place given none.
   const clean = [
     "$('#add').hidden = true;",
     "$('#def-title').textContent = '';",
     "block.setColour(window.pbRole('test'));",
+    "block.setColour(kept ? role('kept-words') : window.pbRole.ofBlock(block.type));",
+    "const def = { colour: roleOf('pb_test') };",
     'const g = `<stop style="stop-color: var(--role-run-sweep)"/>`;',
     "const h = { fill: 'none' };",
   ].join('\n');
