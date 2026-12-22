@@ -11,7 +11,7 @@ import type { Operand } from '../lexicon/index.ts';
 import { currentSettings } from '../settings/index.ts';
 import { applyOverrides, type Query, query, type SNode, Snapshot } from '../snapshot/index.ts';
 import { recordEvent, unfilledDetail } from '../records/index.ts';
-import { currentScope, data, maskError, runInScope, type Scope } from '../data/index.ts';
+import { currentScope, data, EndSignal, maskError, runInScope, type Scope } from '../data/index.ts';
 import { maskText, maskValue, resolveDeep } from '../template/index.ts';
 import { withThresholds } from './capture.ts';
 import { chooseIn } from './choose.ts';
@@ -37,6 +37,7 @@ import {
   doesNotHold,
   holds,
   type Kept,
+  keepWent,
   type LoopSide,
   noneForEvery,
   runPlan,
@@ -425,11 +426,12 @@ function onDriver(
     }
     line.it = await does(a);
     // A line of the log says what it says, a value the evaluator read too.
-    if (a.level === undefined) done.push(a.word);
-    else {
-      const { it } = line;
-      done.push(`log: ${maskText(a.lex ? (typeof it === 'string' ? it : JSON.stringify(it)) : T(a.value))}`);
-    }
+    const { it } = line;
+    const read = () => (typeof it === 'string' ? it : (JSON.stringify(maskValue(it)) ?? 'nothing'));
+    if (a.level !== undefined) done.push(`log: ${maskText(a.lex ? read() : T(a.value))}`);
+    // What the line gives back is told with it.
+    else if (a.word === 'return') done.push(`return: ${maskText(read())}`);
+    else done.push(a.word);
     return line.it;
   };
   /** The same place for a quick look, not a wait: a condition's. */
@@ -438,16 +440,18 @@ function onDriver(
   /** A failure slot on a live session: a soft failure is told and the line goes on, a try gives false. */
   const guard = async (how: IfItFails, fn: () => Promise<unknown>): Promise<Kept> => {
     try {
-      return { ok: true, value: await fn() };
+      return { ok: true, value: await fn(), status: 'passed' };
     } catch (e) {
-      if (how === 'stop') throw e;
-      if (how === 'soft') softly(e as Error);
-      else {
-        const { message } = e as Error;
-        recordEvent({ type: 'attempt-failed', message });
-        tell(`did not work: ${message}`);
+      if (how === 'stop' || e instanceof EndSignal) throw e;
+      const { message } = e as Error;
+      const error = { message, ...(e instanceof PbError ? { code: e.code } : {}) };
+      if (how === 'soft') {
+        softly(e as Error);
+        return { ok: false, status: 'soft-failed', error: { ...error, soft: true } };
       }
-      return { ok: false };
+      recordEvent({ type: 'attempt-failed', message });
+      tell(`did not work: ${message}`);
+      return { ok: false, status: 'failed', error };
     }
   };
   const side: LoopSide<DriverState> = {
@@ -479,7 +483,7 @@ function onDriver(
     enter: (c) => ({ ...c }),
     leave() {},
     went(name, g) {
-      data.set(name, g.ok);
+      keepWent(name, g);
       noteSaved(name, g.ok);
     },
     guard,

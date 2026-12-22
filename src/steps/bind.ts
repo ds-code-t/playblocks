@@ -45,6 +45,7 @@ import {
   countWordOf,
   DURATION_UNITS,
   comparesValues,
+  isBareNumber,
   ORDER_WORDS,
   isDataType,
   isKindOfValue,
@@ -1709,7 +1710,8 @@ defineBinder('attach', (v) => {
 });
 defineBinder('wait for', (v) => {
   const a = need(v.a, v, 'what it waits for');
-  if (isNode(a) && idOf(a) === 'lit.amount') return { ms: msOf(a) };
+  const ms = lengthOf(a, v);
+  if (ms !== undefined) return { ms };
   const t = typeOf(a);
   if (t === 'Loading') return { loading: true };
   if (t === 'Download') return { download: true };
@@ -1727,10 +1729,10 @@ defineBinder('wait for', (v) => {
   // `wait for the "Done" Text or 20 seconds`: a thing, waited for at most that long, quietly.
   if (isNode(a) && idOf(a) === 'anys' && a.join === 'or') {
     const items = a.items as Reading[];
-    const last = items[items.length - 1];
-    if (items.length === 2 && isNode(last) && idOf(last) === 'lit.amount') {
+    const times = items.map((x) => lengthOf(x, v));
+    if (items.length === 2 && times[1] !== undefined && times[0] === undefined) {
       const o = operand(items[0], v.ctx);
-      return { ...element(o), gone: false, timeout: msOf(last), orTime: true };
+      return { ...element(o), gone: false, timeout: times[1], orTime: true };
     }
   }
   const o = operand(a, v.ctx);
@@ -1897,9 +1899,42 @@ defineBinder('pause', (v) => ({
   ...(v.b !== undefined ? { value: slotText(v.b) } : {}),
 }));
 defineBinder('resume', () => ({ clock: 'resume' }));
+/**
+ * How long a value written where a time goes is, in milliseconds (`2 minutes`, `"2.5 seconds"`);
+ * undefined for a thing and for what a name holds (`{{b}}`). A value that is no length of time is
+ * refused: nothing waits for it.
+ */
+function lengthOf(r: Reading, v: VerbInput): number | undefined {
+  if (isNode(r) && idOf(r) === 'lit.amount') return msOf(r);
+  if (typeof r === 'string' ? r.startsWith('{{') : !VALUE_NODES.has(idOf(r))) return undefined;
+  const o = operand(r, v.ctx);
+  if (o.kind !== 'value') return undefined;
+  const written = o.quote === 'double' && !o.text.includes('{{') && (!o.vtype || o.vtype === 'duration');
+  if (written) {
+    const read = readValue(o.text, 'duration');
+    if (read.ok && !isBareNumber(o.text) && Number(read.plain) >= 0) return Number(read.plain);
+  }
+  const why =
+    o.vtype === 'calendar-span'
+      ? 'how long a month or a year is depends on its date: a time is said in weeks, days or less (30 days)'
+      : o.quote === 'number' || isBareNumber(o.text)
+        ? `its unit is missing (${o.text} seconds)`
+        : o.text.includes('{{') || o.quote === 'template'
+          ? UNIT_AFTER
+          : /^\s*-\s*\d/.test(o.text)
+            ? 'time runs on, never back'
+            : `a thing is named with its kind (the ${typeof r === 'string' ? r : JSON.stringify(o.text)} Text)`;
+  throw cannot(v.node, v.ctx.line, 'this is no length of time', `this may be because ${why}`);
+}
+/** How a value with a kind or a unit is read. */
+const VALUE_NODES = new Set(['lit.typed', 'ref.typed', 'lit.measure']);
+const UNIT_AFTER = 'a saved number takes its unit after it ({{x}} seconds)';
+
 defineBinder('advance', (v) => {
-  const b = need(v.b, v, 'how far');
-  return { clock: 'forward', ms: isNode(b) ? msOf(b) : Number(slotText(b)) };
+  const ms = lengthOf(need(v.b, v, 'how far'), v);
+  if (ms === undefined)
+    throw cannot(v.node, v.ctx.line, 'this is no length of time', `this may be because ${UNIT_AFTER}`);
+  return { clock: 'forward', ms };
 });
 // The browser's own are its Passkeys; a type of the project's that can be used has its own way.
 defineBinder('add', (v) => (typeOf(v.a) === 'Passkey' ? { passkey: 'add' } : el(v.a, v.ctx)));

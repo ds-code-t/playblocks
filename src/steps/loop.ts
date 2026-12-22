@@ -4,7 +4,7 @@
 // times) and hands every phrase to its side: the page's (`run.ts`, a test's `pb()` and
 // `runSentence`) or the driver's (`ondriver.ts`, desktops, remote machines and the Workbench's
 // `step`). A side gives mechanics and its own way of doing a phrase; it never runs a structure.
-import { data, EndSignal, useRow } from '../data/index.ts';
+import { data, EndSignal, finishStep, useRow } from '../data/index.ts';
 import { recordEvent } from '../records/index.ts';
 import { PbError } from '../registry/index.ts';
 import type { Description } from '../element-types/index.ts';
@@ -58,6 +58,18 @@ export interface Kept {
   error?: { message: string; code?: string; soft?: boolean };
   status?: 'passed' | 'soft-failed' | 'failed';
 }
+
+/**
+ * How what a mode word covers went, kept under its name as a named block's record is: the name gives
+ * true or false, and the rest is read off it (`{{login.$error.message}}`).
+ */
+export const keepWent = (name: string, g: Kept): void =>
+  finishStep(name, {
+    $RETURN: g.ok,
+    $status: g.status,
+    $passed: g.status === 'passed',
+    $error: g.error,
+  });
 
 /** What the loop needs of where it runs. `C` is the side's own place: what a phrase runs in. */
 export interface LoopSide<C> {

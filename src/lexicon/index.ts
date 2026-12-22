@@ -47,6 +47,7 @@ export { isKindOfValue, referencesToThings } from './stands.ts';
 export { countWordOf } from './quantity.ts';
 export {
   convert,
+  isBareNumber,
   isOf,
   lookIn,
   membersOf,

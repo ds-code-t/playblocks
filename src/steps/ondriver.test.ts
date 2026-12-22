@@ -4,7 +4,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { data } from '../data/index.ts';
+import { data, getWorkerScope, Scope } from '../data/index.ts';
 import type { Driver } from '../driver/index.ts';
 import type { PbError } from '../registry/index.ts';
 import { useGrammar } from './core.ts';
@@ -760,9 +760,26 @@ test('a mode word with a name says how its phrases went, on a live session too',
     } as unknown as Driver,
     process.cwd(),
   );
+  const values = new Scope('test', 'a session', getWorkerScope());
+  const run = (line: string) => runOnDriver(app, line, { timeout: 200, scope: values });
   const went = async (thing: string) =>
-    (await runOnDriver(app, `try as "there": click the "${thing}" Button`, { timeout: 200 })).saved.there;
-  assert.deepEqual([await went('Nope'), await went('OK')], ['false', 'true']);
+    (await run(`try as "there": click the "${thing}" Button`)).saved.there;
+  const said = async (what: string) => (await run(`log "${what}"`)).done;
+  assert.equal(await went('Nope'), 'false');
+  assert.match(
+    (await said('{{there}}, {{there.$status}}: {{there.$error.message}}'))[0],
+    /^log: false, failed: nothing matches Button "Nope"/,
+  );
+  assert.equal(await went('OK'), 'true');
+  assert.deepEqual(await said("{{there}}, {{there.$status}}{{$default(there.$error, '')}}"), [
+    'log: true, passed',
+  ]);
+  await run('verify as "sure": ensure "a" is "b"');
+  assert.deepEqual(await said('{{sure.$status}}: {{sure.$error.message}}'), [
+    'log: soft-failed: expected "a" to be "b"',
+  ]);
+  // What a line gives back is told with it.
+  assert.deepEqual((await run('save "abc" as "x", then return "{{x}}d"')).done, ['save', 'return: abcd']);
 });
 
 test("a project's own verb runs its steps on what it acts on, and `it` is that thing on each line and after", async (t) => {

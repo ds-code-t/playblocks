@@ -174,6 +174,37 @@ test('phrases.schema serves what the block menus offer: save places, units of ti
   );
 });
 
+test('a time that is waited is read before the test runs, and what is no time is refused there', () => {
+  const e = stepEngine();
+  const one = (l: string) => bindLine(l, e).actions[0];
+  assert.equal(one('wait for "2.5 seconds"').ms, 2500);
+  assert.equal(one('wait for "2 minutes" duration').ms, 120_000);
+  assert.equal(one('advance the Clock by "1.5 hours"').ms, 5_400_000);
+  assert.deepEqual(
+    [one('wait for the "Done" Text or "1.5 seconds"')].map((a) => [a.timeout, a.orTime]),
+    [[1500, true]],
+  );
+  // A thing, and what a name holds, are waited for as they are.
+  assert.equal(one('wait for {{saved}}').ms, undefined);
+  const why = (l: string) => {
+    try {
+      bindLine(l, e);
+    } catch (x) {
+      return String((x as { possibleCause?: string }).possibleCause);
+    }
+    return 'it reads';
+  };
+  assert.match(why('wait for 1 month'), /depends on its date: .* \(30 days\)/);
+  assert.match(why('wait for the "Done" Text or 1 month'), /depends on its date/);
+  assert.match(why('advance the Clock by 1 year'), /depends on its date/);
+  assert.match(why('wait for 5'), /its unit is missing \(5 seconds\)/);
+  assert.match(why('advance the Clock by 500'), /its unit is missing/);
+  assert.match(why('wait for "Done"'), /named with its kind \(the "Done" Text\)/);
+  assert.match(why('wait for "-5 seconds"'), /never back/);
+  assert.match(why('wait for "{{n}} seconds"'), /takes its unit after it/);
+  assert.match(why('advance the Clock by {{n}}'), /takes its unit after it/);
+});
+
 test('what the grammar means: margins, value lists, option modes, browsers, colons', () => {
   const e = stepEngine();
   const one = (l: string) => bindLine(l, e).actions;

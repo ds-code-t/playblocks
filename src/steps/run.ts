@@ -170,6 +170,7 @@ import { doneInApp, lookOnDriver, phraseOnDriver, type TestKit } from './ondrive
 import {
   doesNotHold,
   holds,
+  keepWent,
   type LoopSide,
   noneForEvery,
   passable,
@@ -2122,14 +2123,7 @@ const PAGE_SIDE: LoopSide<RunCtx> = {
         rest,
       );
   },
-  // Its record, as a named block's: its name gives true or false, and the rest is read off it.
-  went: (name, g) =>
-    finishStep(name, {
-      $RETURN: g.ok,
-      $status: g.status,
-      $passed: g.status === 'passed',
-      $error: g.error,
-    }),
+  went: keepWent,
   guard: guarded,
   async eachContext(many, ctx, rest) {
     await forEachItem(

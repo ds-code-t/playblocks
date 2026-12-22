@@ -282,21 +282,21 @@ export function lex(engine: Engine, text: string): LexResult {
       if (!m) return { ok: false, at: i, message: 'a # must be followed by a number' };
       push('PICK', i, i + m[0].length);
       i += m[0].length;
-    } else if (/\d/.test(ch)) {
-      // One with a decimal point is written as a value: with its unit, when the word after it is one.
-      const decimal = /^(\d+(?:\.\d+)+)(?:\s+([A-Za-z]+))?/.exec(rest);
-      if (decimal) {
-        const [all, n, word] = decimal;
+    } else if (/\d/.test(ch) || (/^-\d/.test(rest) && !/\S/.test(text[i - 1] ?? ''))) {
+      // One with a decimal point or a sign is written as a value: with its unit, when the word after it is one.
+      const quoted = /^(-?\d+(?:\.\d+)+|-\d+)(?:\s+([A-Za-z]+))?/.exec(rest);
+      if (quoted) {
+        const [all, n, word] = quoted;
         const known = word && lexicon.get(word);
         const unit = word && (!known || known.info?.kind === 'unit' || known.info?.kind === 'measure');
         const [before, after] = [text.slice(0, i), text.slice(i + n.length)];
         // Several points make no number: a version, an address.
-        const one = /^\d+\.\d+$/.test(n);
+        const one = /^-?\d+(?:\.\d+)?$/.test(n);
         return {
           ok: false,
           at: i,
           message: one
-            ? `a number with a decimal point goes in quotes ("${n}" number, or "${n} ${unit ? word : 'MB'}" with its unit)`
+            ? `a number with a ${n.includes('.') ? 'decimal point' : 'minus sign'} goes in quotes ("${n}" number, or "${n} ${unit ? word : 'MB'}" with its unit)`
             : `${n} goes in quotes ("${n}")`,
           instead: [
             ...(unit && one ? [`${before}"${n} ${word}"${text.slice(i + all.length)}`] : []),

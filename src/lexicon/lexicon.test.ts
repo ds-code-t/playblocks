@@ -904,4 +904,9 @@ test('a bare number too long to hold is refused as the line is read, and one wit
     'ensure the "Disk" Text size is "1.5 MB"',
   ]);
   assert.match(refusal('ensure the "Version" Text is 1.2.3').message, /1\.2\.3 goes in quotes \("1\.2\.3"\)/);
+  // One below zero too, whole or not.
+  const below = refusal('ensure the "Balance" Text is -5');
+  assert.match(below.message, /a number with a minus sign goes in quotes \("-5" number/);
+  assert.deepEqual(below.candidates, ['ensure the "Balance" Text is "-5" number']);
+  bindLine(below.candidates[0], engine);
 });
