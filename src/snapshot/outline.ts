@@ -50,6 +50,16 @@ export function revealText(r: RevealAction[]): string {
     .join(', ');
 }
 
+/**
+ * What an element's line says a person does first: to see it, or to click a control they do see (a
+ * clear sheet over it takes the click, or its style lets a click through).
+ */
+export function firstText(snap: Snapshot, n: SNode): string {
+  if (n.level === 'reachable' && n.reveal) return ` ~${revealText(n.reveal)}`;
+  if (n.level !== 'visible' || !n.taker || !isControl(snap, n)) return '';
+  return snap.byRef.get(n.taker)?.el.contains(n.el) ? ' ~takes no click' : ` ~a click lands on ${n.taker}`;
+}
+
 const REF = new RegExp(`^${REF_FORM.source}$`);
 
 const KEEP_ROLES = new Set([
@@ -204,7 +214,7 @@ export function saidOfNode(snap: Snapshot, n: SNode, mode: 'human' | 'full' = 'h
 export function lineOf(snap: Snapshot, n: SNode, slice: Slice = {}): string {
   let line = `${n.ref} ${saidOfNode(snap, n, slice.mode)}`;
   if (n.label && n.label.score < 1) line += ` (label ${n.label.ref} ${n.label.score})`;
-  if (n.level === 'reachable' && n.reveal) line += ` ~${revealText(n.reveal)}`;
+  line += firstText(snap, n);
   if (n.level === 'hidden' && slice.mode === 'full') line += ' !hidden';
   if (slice.boxes && n.box) line += ` [${[n.box.x, n.box.y, n.box.w, n.box.h].map(Math.round).join(',')}]`;
   // The full view says where a node came from: added by a source (@pixels), suspect fields (?name), cuts.

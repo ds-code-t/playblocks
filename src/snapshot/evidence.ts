@@ -58,7 +58,8 @@ export function evidence(snap: Snapshot, ref: string): Evidence {
   if (el.closest(`[${ATTR.clipped}]`)) fact('clipped', true);
   if (el.closest('[inert]')) fact('inert', true);
   if (a(ATTR.hit) !== null) fact('hit points', Number(a(ATTR.hit)));
-  if (a(ATTR.cover)) fact('covered by', a(ATTR.cover));
+  if (n.cover) fact('covered by', n.cover);
+  if (n.taker) fact('a click lands on', n.taker);
   if (n.contrast !== undefined) fact('text contrast', Math.round(n.contrast * 100) / 100);
   if (a(ATTR.hoverBy)) fact('shown by hovering', a(ATTR.hoverBy));
   const unknown: string[] = [];

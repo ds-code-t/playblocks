@@ -18,7 +18,7 @@
 import type { CDPSession } from '@playwright/test';
 import { DROPPED_ATTRIBUTE, isSecretField, styledLetters, WHOLE_ATTRIBUTE } from '../driver/index.ts';
 import { decodePng, type Image } from '../select/index.ts';
-import { type HeldRead, ID_SCOPED, SCOPE_ATTR, UNNAMED_BUTTON } from '../snapshot/index.ts';
+import { type HeldRead, ID_SCOPED, SCOPE_ATTR, THRESHOLDS, UNNAMED_BUTTON } from '../snapshot/index.ts';
 import { ADDRESS_ATTRIBUTE, type DrawnPart, UNDRAWABLE } from './frame.ts';
 import { holdsFixed, PaintOrder, TABLE_PART } from './paint.ts';
 import { framePrefix, refFor } from './refs.ts';
@@ -158,6 +158,8 @@ interface DomSnapOptions {
   prefix?: string;
   /** Offset of this capture's top document inside the top viewport (an out-of-process frame). */
   offset?: { x: number; y: number };
+  /** Where a frame's page stands in the box of its element, by backend id: inside its border and its padding. */
+  framed?: Map<number, Box>;
 }
 
 /**
@@ -206,14 +208,14 @@ export interface DomTree {
   viewport: { width: number; height: number };
   /**
    * The points of the window its hit tests look at, for a reply that knows no paint order: who read it
-   * asks the page what stands there and hands the answers to `write`.
+   * asks the page what stands there, one over the other, and hands the answers to `write`.
    */
   points(): [number, number][];
   /**
    * The markup, written once when first asked for; `skippedHits` elements in view went untested;
-   * `held` is what only the step's read holds (never written). `met`: the ref on top at each of `points`.
+   * `held` is what only the step's read holds (never written). `met`: what stands at each of `points`.
    */
-  write(met?: (string | undefined)[]): { html: string; skippedHits: number; held: HeldRead };
+  write(met?: Met[]): { html: string; skippedHits: number; held: HeldRead };
 }
 
 const SKIP = new Set(['SCRIPT', 'STYLE', 'NOSCRIPT', 'TEMPLATE', 'LINK', 'META', 'BASE']);
@@ -224,18 +226,43 @@ const CONTROL = /^(button|a|input|select|textarea|summary)$/;
 const CONTROL_ROLE = /^(button|link|tab|menuitem|checkbox|radio|switch|option|combobox)$/;
 const INTERESTING = /^(a|button|input|select|textarea|img|summary|label|option|iframe|frame)$/;
 
+/** What draws its whole box: a picture, a film, a page of its own. An SVG's shapes are told by their boxes too. */
+const PICTURE =
+  /^(img|video|canvas|iframe|frame|object|embed|path|rect|circle|ellipse|line|polyline|polygon|text|image|use)$/i;
+
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const escA = (s: string) => esc(s).replace(/"/g, '&quot;');
 const r1 = (x: number) => Math.round(x * 10) / 10;
 
-function rgb(c: string | undefined): { r: number; g: number; b: number; a: number } | undefined {
-  const m = c?.match(/rgba?\(([^)]+)\)/);
+type Rgb = { r: number; g: number; b: number; a: number };
+/** The colours met, as numbers: a page has a few and every element asks. */
+const COLOURS = new Map<string, Rgb | undefined>();
+function rgb(c: string | undefined): Rgb | undefined {
+  if (!c) return undefined;
+  if (!COLOURS.has(c)) {
+    if (COLOURS.size > 2000) COLOURS.clear();
+    COLOURS.set(c, readRgb(c));
+  }
+  return COLOURS.get(c);
+}
+function readRgb(c: string): Rgb | undefined {
+  const m = c.match(/rgba?\(([^)]+)\)/);
   if (!m) return undefined;
   const p = m[1]
     .split(/[ ,/]+/)
     .filter(Boolean)
     .map(Number);
   return { r: p[0], g: p[1], b: p[2], a: p.length > 3 ? p[3] : 1 };
+}
+/**
+ * How much of what is under it a background's picture hides: a gradient as much as its strongest
+ * colour, any other picture all of it, since the reply does not say where it is see-through.
+ */
+function pictureTint(image: string | undefined): number {
+  if (!image || image === 'none') return 0;
+  if (/url\(|image-set\(|element\(/.test(image)) return 1;
+  const colours = image.match(/rgba?\([^)]*\)/g) ?? [];
+  return colours.length ? Math.max(...colours.map((c) => rgb(c)!.a)) : 1;
 }
 const BLEND: Record<string, (a: number, b: number) => number> = {
   multiply: (a, b) => (a * b) / 255,
@@ -283,6 +310,9 @@ interface Box {
 
 const within = (b: Box, x: number, y: number): boolean =>
   x >= b.x && y >= b.y && x < b.x + b.w && y < b.y + b.h;
+
+/** The ways to treat what overflows that let no person scroll. */
+const STILL = /^(hidden|clip)$/;
 
 /** How many blanks a text ends with, of those a line drops at its end. */
 const blanksAfter = (s: string): number => s.length - s.replace(/[ \t\n\r\f]+$/, '').length;
@@ -332,15 +362,23 @@ interface Nd {
   ref?: string;
   /** Overflow clip from ancestors, in this document's viewport (hit tests). */
   clipTo?: Box;
+  /** Its opacity, multiplied down from the elements round it, once it was asked for. */
+  fade?: number;
 }
 
-/** What a pointer can land on: an element, or what its style draws before or after it, and the boxes it is at. */
+/** What stands at a place in the window: an element, or what its style draws before or after it, and the boxes it is at. */
 interface Target {
-  /** The element the pointer lands on. */
+  /** The element a pointer lands on there. */
   el: Nd;
   /** What is drawn there: the element, or the piece its style draws, each in its own turn. */
   drawn: Nd;
   area: Box[];
+  /** Whether it takes the pointer (`pointer-events`). */
+  takes: boolean;
+  /** How much of what is under it its colour or its picture hides: 0 none, 1 all. */
+  tint: number;
+  /** Where its own words stand, which hide what is under them too. */
+  words: Run[];
 }
 
 /** The clips in force for what stands in an element: in its flow, placed `absolute`, and placed `fixed`. */
@@ -349,6 +387,26 @@ interface Clips {
   absolute?: Box;
   fixed?: Box;
 }
+
+/** How much of an element what lies over it hides at a point, and what hides the most of it there. */
+interface Veil {
+  much: number;
+  by?: Nd;
+}
+
+/** What the hit tests ask of a place in a document's window. */
+interface Place {
+  /** The element a pointer lands on. */
+  top(doc: number, x: number, y: number): Nd | undefined;
+  /**
+   * What lies over an element there; undefined where the element itself is not drawn there. `words`:
+   * the element's own text stands there. `loose`: where it is drawn is not known in parts.
+   */
+  over(el: Nd, x: number, y: number, how: { words?: boolean; loose?: boolean }): Veil | undefined;
+}
+
+/** What the page said stands at a point, by ref, the first on top (`metInPage`). */
+export type Met = string[];
 
 /** Capture the page's DOMSnapshot from outside. */
 export async function captureDomSnapshot(cdp: CDPSession): Promise<DsReply> {
@@ -574,6 +632,29 @@ export async function fieldsTold(
   if (top === undefined) return told;
   await Promise.all([tell(top), others(), words()].map((p) => p.catch(() => undefined)));
   return told;
+}
+
+/**
+ * Where the page of each frame of the reply stands in the box of its element, by backend id: inside
+ * its border and its padding, which the reply does not tell. A frame that went away is left out.
+ */
+export async function framesTold(cdp: CDPSession, reply: DsReply): Promise<Map<number, Box>> {
+  const out = new Map<number, Box>();
+  const frames = reply.documents.flatMap(({ nodes: N }) =>
+    N.nodeName.flatMap((name, i) =>
+      /^i?frame$/i.test(reply.strings[name] ?? '') ? [N.backendNodeId[i]!] : [],
+    ),
+  );
+  await Promise.all(
+    frames.map(async (backendNodeId) => {
+      const got = await cdp.send('DOM.getBoxModel', { backendNodeId }).catch(() => undefined);
+      if (!got) return;
+      const { border, content } = got.model;
+      const [x, y] = [content[0]! - border[0]!, content[1]! - border[1]!];
+      out.set(backendNodeId, { x, y, w: content[2]! - content[0]!, h: content[5]! - content[1]! });
+    }),
+  );
+  return out;
 }
 
 /** A style sheet of the page: its text, and where it comes from. */
@@ -816,6 +897,10 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
     const sy = (d.scrollOffsetY ?? 0) / scale;
     L.nodeIndex.forEach((ni, li) => {
       const n = list[ni];
+      const t = L.text?.[li];
+      if (t !== undefined && t >= 0 && S[t]) n.ltext = (n.ltext ?? '') + S[t];
+      // What a style draws comes in several rows: its own box, then the pieces of what stands in it.
+      if (n.box) return;
       const b = L.bounds[li];
       n.box = { x: b[0] / scale - sx, y: b[1] / scale - sy, w: b[2] / scale, h: b[3] / scale };
       if (L.styles[li]?.length) n.style = styleOfNode(L.styles[li]);
@@ -824,8 +909,6 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
       if (off?.length) [n.offsetW, n.offsetH] = [off[2], off[3]];
       if (L.scrollRects?.[li]?.length) n.scrollR = L.scrollRects[li];
       if (L.clientRects?.[li]?.length) n.clientR = L.clientRects[li];
-      const t = L.text?.[li];
-      if (t !== undefined && t >= 0 && S[t]) n.ltext = (n.ltext ?? '') + S[t];
       if (L.parts) n.told = [];
     });
     L.parts?.index.forEach((li, k) => {
@@ -1397,14 +1480,27 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
   };
 
   /**
-   * How an element's box treats what overflows it, along the axis that says the most. A box that is
-   * part of a line cuts off nothing, whatever its style says (a picture's, a field's, does).
+   * The element whose style says how a document's window scrolls: the root, or the body where the
+   * root's says nothing. That one is no box that cuts off; a body beside a root that says is.
    */
-  const overflowOf = (n: Nd): string => {
+  const sayers = docs.map((list) => {
+    const html = list.find((n) => n.type === 1 && n.name === 'HTML');
+    const says = (n: Nd) => n.style?.['overflow-x'] !== 'visible' || n.style['overflow-y'] !== 'visible';
+    return html?.style && !says(html) ? (html.kids.find((k) => k.name === 'BODY' && k.style) ?? html) : html;
+  });
+  /**
+   * How an element's box treats what overflows it: one word, or two (sideways, then up and down) where
+   * it scrolls one way and not the other. A box that is part of a line cuts off nothing, whatever its
+   * style says (a picture's, a field's, does), and the window's own is asked for with `ofWindow`.
+   */
+  const overflowOf = (n: Nd, ofWindow = false): string => {
     const st = n.style;
     if (!st || (st.display === 'inline' && !n.clientR?.[2])) return 'visible';
-    if (st['overflow-y'] !== 'visible') return st['overflow-y'];
-    if (st['overflow-x'] !== 'visible') return st['overflow-x'];
+    if (!ofWindow && (n.name === 'HTML' || n === sayers[n.doc])) return 'visible';
+    const [x, y] = [st['overflow-x'], st['overflow-y']];
+    if (x !== 'visible' && y !== 'visible' && STILL.test(x) !== STILL.test(y)) return `${x} ${y}`;
+    if (y !== 'visible') return y;
+    if (x !== 'visible') return x;
     return st.contain !== 'none' && /\b(?:paint|strict|content)\b/.test(st.contain) ? 'clip' : 'visible';
   };
 
@@ -1420,11 +1516,42 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
       if (!p.style) continue;
       if ((how === 'absolute' && p.style.position !== 'static') || holdsPlaced(p))
         return past ? { by: p } : undefined;
-      past ||= overflowOf(p) !== 'visible' && !/^(HTML|BODY)$/.test(p.name);
+      past ||= overflowOf(p) !== 'visible';
     }
     return past ? {} : undefined;
   };
+  /**
+   * How far a box, or a document's window (`root`), has scrolled from the start of what it holds. One
+   * that begins at its other end (a chat with its newest line below, what reads from right to left)
+   * counts from 0 down: `more` is how much further it holds than it shows.
+   */
+  const scrolled = (n: Nd, box: Box, axis: 'x' | 'y', at: number, more: number): number =>
+    more > 1 && (at < 0 || (at === 0 && beginsAtEnd(n, box, axis))) ? at + more : at;
+  /** Whether what a box holds beyond its edges, not scrolled yet, all stands before it and none after it. */
+  const beginsAtEnd = (n: Nd, box: Box, axis: 'x' | 'y'): boolean => {
+    const size = axis === 'x' ? 'w' : 'h';
+    let before = false;
+    /** Looks through what stands in an element, up to the first that stands after the box. */
+    const after = (m: Nd): boolean =>
+      m.kids.some((k) => {
+        if (k.style?.position === 'fixed' || placedPast(k)) return false;
+        if (k.box && k.box.w > 0 && k.box.h > 0) {
+          if (k.box[axis] + k.box[size] > box[axis] + box[size] + 1) return true;
+          before ||= k.box[axis] < box[axis] - 1;
+        }
+        return overflowOf(k) === 'visible' && after(k);
+      });
+    return !after(n) && before;
+  };
   const holdsPlaced = (n: Nd): boolean => n.style?.display !== 'inline' && holdsFixed(n.style);
+  /** How an element stays where it is while what is behind it scrolls: fixed to the window, or stuck in its box. */
+  const staysOf = (n: Nd): string | undefined => {
+    const how = n.style?.position;
+    if (how === 'sticky') return how;
+    if (how !== 'fixed') return undefined;
+    for (let p = ofEl(n.parent); p; p = ofEl(p.parent)) if (holdsPlaced(p)) return undefined;
+    return how;
+  };
 
   /** The size of the window a document shows in, the only place its hit tests look. */
   const windowOf = (di: number): { w: number; h: number } => {
@@ -1433,14 +1560,7 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
   };
 
   // Overflow clips and hit-test grids: made when the markup is written, for its hit tests.
-  const orders = new Map<number, PaintOrder>();
-  /** What is drawn over what in a document, worked out once. */
-  const orderOf = (doc: number): PaintOrder => {
-    let order = orders.get(doc);
-    if (!order) orders.set(doc, (order = new PaintOrder(docs[doc])));
-    return order;
-  };
-  const hitTests = () => {
+  const hitTests = (): Place => {
     // Overflow clips from ancestors, per document, for the hit tests (top-down). A box cuts off what
     // is placed against it or against something in it, not what is placed against a box round it.
     const clipFor = (n: Nd, around: Clips) => {
@@ -1452,7 +1572,7 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
       n.clipTo = mine;
       let next = around;
       if (st) {
-        const cuts = n.type === 1 && n.box && overflowOf(n) !== 'visible' && !/^(HTML|BODY)$/.test(n.name);
+        const cuts = n.type === 1 && n.box && overflowOf(n) !== 'visible';
         const flow = cuts ? intersect(mine, n.box!) : mine;
         const holds = holdsPlaced(n);
         if (holds || flow !== around.flow || st.position !== 'static')
@@ -1466,7 +1586,7 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
     };
     for (const list of docs) if (list[0]) clipFor(list[0], {});
 
-    // Hit-test grids: what a pointer can land on in the window, per document, bucketed by 64 px cells.
+    // Hit-test grids: what stands in the window, per document, bucketed by 64 px cells.
     const CELL = 64;
     const grids = docs.map((list, di) => {
       const g = new Map<string, Target[]>();
@@ -1484,41 +1604,100 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
             for (let y = Math.floor(b.y / CELL); y <= Math.floor((b.y + b.h) / CELL); y++)
               cells.add(`${x},${y}`);
         }
+        const target = targetOf(el, drawn, area);
         for (const k of cells) {
           const a = g.get(k);
-          if (a) a.push({ el, drawn, area });
-          else g.set(k, [{ el, drawn, area }]);
+          if (a) a.push(target);
+          else g.set(k, [target]);
         }
       };
       for (const n of list) {
         if (n.type !== 1 || !n.box || n.pseudo || n.paint === undefined) continue;
-        const st = n.style;
-        if (!st || st['pointer-events'] === 'none' || st.visibility !== 'visible') continue;
-        if (n.box.w <= 0 || n.box.h <= 0 || TABLE_PART.test(st.display)) continue;
-        put(n, n);
-        // The words a style draws before or after an element (a × or a badge placed at its corner)
-        // are where a click lands on the element too, over or under the rest as they are drawn. A
-        // piece with no words (a clear sheet over a card) has no box in DevTools' reply.
-        for (const k of n.kids)
-          if (k.pseudo && k.box && k.style?.visibility === 'visible' && k.style['pointer-events'] !== 'none')
-            put(n, k);
+        if (n.style?.visibility === 'visible' && !TABLE_PART.test(n.style.display)) put(n, n);
+        // What a style draws before or after an element (a × at its corner, a clear or a dimming sheet
+        // over a card) is where a click lands on the element too, over or under the rest as it is drawn.
+        for (const k of n.kids) if (k.pseudo && k.box && k.style?.visibility === 'visible') put(n, k);
       }
       return g;
     });
-    const topAt = (doc: number, x: number, y: number): Nd | undefined => {
-      let best: Target | undefined;
-      for (const t of grids[doc].get(`${Math.floor(x / CELL)},${Math.floor(y / CELL)}`) ?? []) {
-        if (!t.area.some((b) => within(b, x, y))) continue;
-        if (!best || orderOf(doc).compare(t.drawn, best.drawn, x, y) >= 0) best = t;
-      }
-      return best?.el;
+    const orders = docs.map((list) => new PaintOrder(list));
+    const near = (doc: number, x: number, y: number): Target[] =>
+      grids[doc].get(`${Math.floor(x / CELL)},${Math.floor(y / CELL)}`) ?? [];
+    const there = (t: Target, x: number, y: number) => t.area.some((b) => within(b, x, y));
+    return {
+      top(doc, x, y) {
+        let best: Target | undefined;
+        for (const t of near(doc, x, y))
+          if (t.takes && there(t, x, y) && (!best || orders[doc].compare(t.drawn, best.drawn, x, y) >= 0))
+            best = t;
+        return best?.el;
+      },
+      over(el, x, y, { words, loose }) {
+        const order = orders[el.doc];
+        let own: Target | undefined;
+        const others: Target[] = [];
+        for (const t of near(el.doc, x, y)) {
+          // Its own sheet over its own words is no part of what it shows.
+          const mine = words ? t.drawn === el : order.holds(el, t.el) && !(t.drawn.pseudo && t.tint);
+          if ((!mine && !t.tint && !t.words.length) || !there(t, x, y)) continue;
+          if (!mine) others.push(t);
+          else if (!own || order.compare(t.drawn, own.drawn, x, y) > 0) own = t;
+        }
+        if (!own && !loose) return undefined;
+        const over = others.filter((t) => order.compare(t.drawn, own?.drawn ?? el, x, y) > 0);
+        over.sort((a, b) => order.compare(b.drawn, a.drawn, x, y));
+        return veilOf(over, x, y);
+      },
     };
-    return topAt;
   };
-  let topAt: ReturnType<typeof hitTests> = () => undefined;
+  const takesPointer = (n: Nd): boolean => n.style?.['pointer-events'] !== 'none';
+  const opacityOf = (st: Nd['style']): number =>
+    st ? Number(st.opacity) * (st.filter && st.filter !== 'none' ? filterOpacity(st.filter) : 1) : 1;
+  const fadeOf = (n: Nd): number =>
+    (n.fade ??= (n.type === 1 ? opacityOf(n.style) : 1) * (n.parent ? fadeOf(n.parent) : 1));
+  /**
+   * How much of what is under it an element's box, or a piece its style draws, hides. What lets the
+   * pointer through is looked through too (a rim, a tint for the mouse over it), but for a colour
+   * nothing shows through.
+   */
+  const tintOf = (n: Nd): number => {
+    const fade = fadeOf(n);
+    const colour = (rgb(n.style?.['background-color'])?.a ?? 0) * fade;
+    if (!takesPointer(n)) return colour >= 1 - THRESHOLDS.opacity ? colour : 0;
+    // A shape with no filling is only its line.
+    const drawn = PICTURE.test(n.name) && !/^(none|transparent)$/.test(attr(n, 'fill') ?? '');
+    return Math.max(colour, (drawn ? 1 : pictureTint(n.style?.['background-image'])) * fade);
+  };
+  const targetOf = (el: Nd, drawn: Nd, area: Box[]): Target => {
+    const takes = takesPointer(drawn);
+    const tint = tintOf(drawn);
+    const words: Run[] = takes && tint < 1 ? [...(drawn.runs ?? [])] : [];
+    if (takes && tint < 1) for (const k of drawn.kids) if (k.runs) words.push(...k.runs);
+    return { el, drawn, area, takes, tint, words };
+  };
+  /**
+   * What these, the first on top, hide of what is under them at a point: by their colour, their
+   * picture, or the words they have there.
+   */
+  const veilOf = (over: Target[], x: number, y: number): Veil => {
+    let through = 1;
+    let most = 0;
+    let by: Nd | undefined;
+    for (const t of over) {
+      const hides = t.words.some((r) => within(r, x, y))
+        ? Math.max(t.tint, (rgb(t.drawn.style?.color)?.a ?? 1) * fadeOf(t.drawn))
+        : t.tint;
+      through *= 1 - hides;
+      if (hides > most) [most, by] = [hides, t.el];
+    }
+    return { much: 1 - through, ...(by ? { by } : {}) };
+  };
+  let place: Place = { top: () => undefined, over: () => undefined };
 
   const refs: string[] = [];
-  const covers = new Map<string, Nd>();
+  /** The elements a mark names (what covers another), each with its ref once every one has its own. */
+  const marked: Nd[] = [];
+  const refOf = (mark: string, n: Nd): string => `\u0001${mark} ${marked.push(n) - 1}\u0001`;
   const noName: string[] = [];
   const frames: DomTree['frames'] = [];
   const outOfProcess: DomTree['outOfProcess'] = [];
@@ -1548,7 +1727,24 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
     const d = reply.documents[di];
     const { w: dvw, h: dvh } = windowOf(di);
 
-    const hitTest = (el: Nd, b: Box) => {
+    const inWindow = (x: number, y: number) => x >= 0 && y >= 0 && x < dvw && y < dvh;
+    /** Looks where an element's own words stand, at five places of them at most, until one is told enough by. */
+    const atWords = (el: Nd, look: (x: number, y: number, of: Nd) => boolean): void => {
+      const runs = runsIn(el);
+      if (!runs.length) return;
+      let long = 0;
+      for (const { run } of runs) long += run.w;
+      for (const part of [0.1, 0.3, 0.5, 0.7, 0.9]) {
+        let k = 0;
+        let from = 0;
+        while (k < runs.length - 1 && from + runs[k].run.w < long * part) from += runs[k++].run.w;
+        const { run, node } = runs[k];
+        const of = node.pseudo ? node.parent : ofEl(node);
+        const [x, y] = [run.x + long * part - from, run.y + run.h / 2];
+        if (of && inWindow(x, y) && look(x, y, of)) return;
+      }
+    };
+    const hitTest = (el: Nd, b: Box, ownText: boolean) => {
       const five = (b: Box): [number, number][] => [
         [b.x + b.w / 2, b.y + b.h / 2],
         [b.x + Math.min(3, b.w / 4), b.y + Math.min(3, b.h / 4)],
@@ -1558,29 +1754,33 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
       ];
       // An element over several lines: the middle of its first pieces, then round the first of them.
       const parts = partsOf(el);
-      const pts = parts?.length
-        ? [...parts.slice(0, 5).flatMap((p) => five(p).slice(0, 1)), ...five(parts[0]).slice(1)].slice(0, 5)
-        : five(b);
+      const pts = (
+        parts?.length
+          ? [...parts.slice(0, 5).flatMap((p) => five(p).slice(0, 1)), ...five(parts[0]).slice(1)].slice(0, 5)
+          : five(b)
+      ).filter(([x, y]) => inWindow(x, y));
       // Where its parts cannot be told, what is found behind it is taken as itself.
-      const behind = parts?.length === 0 || roundBlock(el);
-      // One the pointer goes through (a field's label that floats over it) is seen where it is drawn
-      // over what the pointer meets.
-      const through = el.style?.['pointer-events'] === 'none' && el.paint !== undefined;
+      const loose = parts?.length === 0 || roundBlock(el);
       let count = 0;
-      let tested = 0;
-      let cover: Nd | undefined;
+      let taker: Nd | undefined;
       for (const [x, y] of pts) {
-        if (x < 0 || y < 0 || x >= dvw || y >= dvh) continue;
-        tested++;
-        let top = topAt(di, x, y);
+        let top = place.top(di, x, y);
         // PlayBlocks' own overlay is not part of the page: look through it.
         if (top && overlayed(top)) top = undefined;
         if (!top) continue;
-        const over = through && orderOf(di).compare(el, top, x, y) > 0;
-        if (top === el || isAncestor(el, top) || (behind && isAncestor(top, el)) || over) count++;
-        else if (!cover) cover = top;
+        if (top === el || isAncestor(el, top) || (loose && isAncestor(top, el))) count++;
+        else taker ??= top;
       }
-      return { count, tested, cover };
+      // A person sees it where its words are; one with no words of its own, where its box is. Where
+      // nothing hides it at one place, no other place shows more of it.
+      let veil: Veil | undefined;
+      const look = (v: Veil | undefined): boolean => {
+        if (v && (!veil || v.much < veil.much)) veil = v;
+        return veil?.much === 0;
+      };
+      if (ownText) atWords(el, (x, y, of) => look(place.over(of, x, y, { words: true })));
+      if (!veil) pts.some(([x, y]) => look(place.over(el, x, y, { loose })));
+      return { tested: pts.length, count, taker, veil };
     };
     const overlayed = (m: Nd) => {
       for (let p: Nd | undefined = m; p; p = p.parent)
@@ -1659,8 +1859,7 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
         else if (st && (parentSt?.visibility === 'hidden' || parentSt?.visibility === 'collapse'))
           parts.push(' data-pb-hidden="0"');
         if (st) {
-          const opacity =
-            Number(st.opacity) * (st.filter && st.filter !== 'none' ? filterOpacity(st.filter) : 1);
+          const opacity = opacityOf(st);
           if (opacity < 1) parts.push(` data-pb-opacity="${Math.round(opacity * 1000) / 1000}"`);
           if (clipsAll(st.clip, st['clip-path'])) parts.push(' data-pb-clipped="1"');
         }
@@ -1672,18 +1871,21 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
           const seen = shownWords(el);
           parts.push(` data-pb-shown="${escA(cutAt(seen, 300))}"`);
         }
+        // Of one with no size too: what it holds is placed with it.
+        const past = !hidden && b ? placedPast(el) : undefined;
+        if (past) parts.push(` data-pb-against="${past.by ? refFor(prefix, past.by.backend) : ''}"`);
         if (boxed && b) {
           parts.push(` data-pb-box="${r1(b.x + off.x)},${r1(b.y + off.y)},${r1(b.w)},${r1(b.h)}"`);
           const ov = overflowOf(el);
-          if (ov !== 'visible' && tag !== 'html' && tag !== 'body') {
+          if (ov !== 'visible') {
             parts.push(` data-pb-ov="${ov}"`);
             const s = el.scrollR ?? [0, 0, b.w, b.h];
             const c = el.clientR ?? [0, 0, b.w, b.h];
-            parts.push(` data-pb-scroll="${r1(s[0])},${r1(s[1])},${s[2]},${s[3]},${c[2]},${c[3]}"`);
+            const [x, y] = [scrolled(el, b, 'x', s[0], s[2] - c[2]), scrolled(el, b, 'y', s[1], s[3] - c[3])];
+            parts.push(` data-pb-scroll="${r1(x)},${r1(y)},${s[2]},${s[3]},${c[2]},${c[3]}"`);
           }
-          if (/^(fixed|sticky)$/.test(st?.position ?? '')) parts.push(' data-pb-stays="1"');
-          const past = placedPast(el);
-          if (past) parts.push(` data-pb-against="${past.by ? refFor(prefix, past.by.backend) : ''}"`);
+          const stays = staysOf(el);
+          if (stays) parts.push(` data-pb-stays="${stays}"`);
           // An accent bar down its left side (a status message's colour): kept beside its colours.
           if (st && Number.parseFloat(st['border-left-width']) >= 2) {
             const bc = rgb(st['border-left-color']);
@@ -1715,11 +1917,14 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
             parts.push(' data-pb-cut="hit"');
           } else if (inView && interesting && b.w >= 1 && b.h >= 1) {
             hits++;
-            const h = hitTest(el, b);
-            if (h.tested) parts.push(` data-pb-hit="${h.count}"`);
-            if (h.tested && !h.count && h.cover) {
-              covers.set(ref, h.cover);
-              parts.push(`\u0001${ref}\u0001`);
+            const h = hitTest(el, b, ownText);
+            if (h.tested) {
+              parts.push(` data-pb-hit="${h.count}"`);
+              const much = Math.round((h.veil?.much ?? 0) * 100) / 100;
+              const cover = much ? h.veil!.by : undefined;
+              if (much || (h.veil && !h.count)) parts.push(` data-pb-veil="${much}"`);
+              if (cover) parts.push(refOf('cover', cover));
+              if (h.veil && !h.count && h.taker && h.taker !== cover) parts.push(refOf('taker', h.taker));
             }
           }
         }
@@ -1763,15 +1968,15 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
           const pw = d.contentWidth !== undefined ? d.contentWidth / scale : dvw;
           const ph = d.contentHeight !== undefined ? d.contentHeight / scale : dvh;
           // What shows of the viewport: the root's client size leaves the scrollbars out.
-          const cw = el.clientR?.[2] || dvw;
-          const chh = el.clientR?.[3] || dvh;
-          parts.push(
-            ` data-pb-page-scroll="${r1((d.scrollOffsetX ?? 0) / scale)},${r1((d.scrollOffsetY ?? 0) / scale)},${Math.round(pw)},${Math.round(ph)},${Math.round(Math.min(cw, dvw))},${Math.round(Math.min(chh, dvh))}"`,
-          );
-          // A frame's window scrolls as its document's style says: the root's, or the body's for it.
-          const says = [el, el.kids.find((k) => k.name === 'BODY')].map((n) => n && overflowOf(n));
-          if (prefix && /hidden|clip/.test(says.find((o) => o && o !== 'visible') ?? ''))
-            parts.push(' data-pb-ov="hidden"');
+          const [w, h] = [Math.min(el.clientR?.[2] || dvw, dvw), Math.min(el.clientR?.[3] || dvh, dvh)];
+          const shows = { x: 0, y: 0, w, h };
+          const x = scrolled(el, shows, 'x', (d.scrollOffsetX ?? 0) / scale, pw - w);
+          const y = scrolled(el, shows, 'y', (d.scrollOffsetY ?? 0) / scale, ph - h);
+          parts.push(` data-pb-page-scroll="${[r1(x), r1(y), ...[pw, ph, w, h].map(Math.round)].join(',')}"`);
+          // Which ways the window does not scroll for a person.
+          const says = overflowOf(sayers[di] ?? el, true).split(' ');
+          if (says.some((o) => STILL.test(o)))
+            parts.push(` data-pb-ov="${says.map((o) => (STILL.test(o) ? 'hidden' : 'auto')).join(' ')}"`);
         }
         parts.push('>');
         out.push(parts.join(''));
@@ -1779,8 +1984,9 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
       for (const k of el.kids) serNode(k, hidden, unpaintedHere || cvHidden);
       // A same-process frame's document, laid in place; an out-of-process one is left to the driver.
       if ((tag === 'iframe' || tag === 'frame') && !hidden && b) {
-        const c = el.clientR ?? [0, 0, b.w, b.h];
-        const at = { x: b.x + off.x + c[0], y: b.y + off.y + c[1] };
+        const [cx, cy, cw, ch] = el.clientR ?? [0, 0, b.w, b.h];
+        const own = opts.framed?.get(el.backend) ?? { x: cx, y: cy, w: cw, h: ch };
+        const at = { x: b.x + off.x + own.x, y: b.y + off.y + own.y };
         if (el.contentDoc !== undefined && docs[el.contentDoc]) {
           const fp = framePrefix(prefix0, el.backend);
           if (!write) frames.push({ prefix: fp, ref, offset: { x: at.x, y: at.y }, scale: 1 });
@@ -1790,7 +1996,7 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
           outOfProcess.push({
             ref,
             box: { x: b.x + off.x, y: b.y + off.y, w: b.w, h: b.h },
-            inner: { ...at, w: c[2], h: c[3] },
+            inner: { ...at, w: own.w, h: own.h },
           });
       }
       // Text drawn on a canvas (steps/canvastext.ts): filled in by the driver, which asks the page.
@@ -1815,39 +2021,72 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
   serDoc(0, prefix0, origin, false);
   let markup: { html: string; skippedHits: number; held: HeldRead } | undefined;
   /** The markup with these hit tests, each element's cover still to be named. */
-  const serWith = (at: typeof topAt): string => {
-    topAt = at;
+  const serWith = (at: Place): string => {
+    place = at;
     hits = 0;
     skipped = 0;
-    covers.clear();
+    marked.length = 0;
     return serDoc(0, prefix0, origin, true);
   };
-  const place = (x: number, y: number) => `${x},${y}`;
+  const point = (x: number, y: number) => `${x},${y}`;
   let asked: Map<string, [number, number]> | undefined;
   const points = (): [number, number][] => {
     if (!asked) {
       const at = new Map<string, [number, number]>();
-      serWith((_di, x, y) => {
-        at.set(place(x, y), [x, y]);
-        return undefined;
+      const ask = (x: number, y: number) => void at.set(point(x, y), [x, y]);
+      serWith({
+        top(_doc, x, y) {
+          ask(x, y);
+          return undefined;
+        },
+        over(_el, x, y) {
+          ask(x, y);
+          return undefined;
+        },
       });
       asked = at;
     }
     return [...asked.values()];
   };
-  /** What the page said is on top at each of the points. */
-  const answered = (met: (string | undefined)[]): typeof topAt => {
+  /**
+   * The hit tests where the page said what stands at each point, one over the other. It names
+   * elements alone: a sheet a style draws is its element's, and what lets the pointer through is not
+   * in it, so what lies over that is told by the order of the page.
+   */
+  const answered = (met: Met[]): Place => {
     const byRef = new Map(docs[0].flatMap((n) => (n.ref ? [[n.ref, n] as const] : [])));
-    const at = new Map([...(asked?.keys() ?? [])].map((k, i) => [k, byRef.get(met[i] ?? '')]));
-    return (_di, x, y) => at.get(place(x, y));
+    const at = new Map(
+      [...(asked?.keys() ?? [])].map((k, i) => [k, (met[i] ?? []).flatMap((ref) => byRef.get(ref) ?? [])]),
+    );
+    const there = (x: number, y: number) => at.get(point(x, y)) ?? [];
+    return {
+      top: (_doc, x, y) => there(x, y)[0],
+      over(el, x, y, { words, loose }) {
+        const all = there(x, y);
+        const own = all.findIndex((n) => n === el || (!words && isAncestor(el, n)));
+        if (own < 0 && takesPointer(el) && !loose) return undefined;
+        const over = own < 0 ? all.filter((n) => n.i > el.i && !isAncestor(el, n)) : all.slice(0, own);
+        return veilOf(
+          over.map((n) => {
+            const sheets = n.kids.filter((k) => k.pseudo && k.box && within(k.box, x, y));
+            // An element round it is over it with its sheet, not with its own box.
+            const box = !(sheets.length && isAncestor(n, el)) && landing(n).some((b) => within(b, x, y));
+            const tints = [...(box ? [n] : []), ...sheets].map(tintOf);
+            return { ...targetOf(n, n, []), tint: Math.max(0, ...tints) };
+          }),
+          x,
+          y,
+        );
+      },
+    };
   };
-  const writeMarkup = (met?: (string | undefined)[]) => {
+  const writeMarkup = (met?: Met[]) => {
     const html0 = serWith(met ? answered(met) : hitTests());
-    // Name the element covering each covered element, now that every element has a ref.
-    let html = html0.replace(/\u0001([^\u0001]+)\u0001/g, (_m, ref: string) => {
-      let c: Nd | undefined = covers.get(ref);
+    // Name what covers each covered element, now that every element has a ref.
+    let html = html0.replace(/\u0001(\w+) (\d+)\u0001/g, (_m, mark: string, k: string) => {
+      let c: Nd | undefined = marked[Number(k)];
       while (c && !c.ref) c = c.parent;
-      return c?.ref ? ` data-pb-cover="${c.ref}"` : '';
+      return c?.ref ? ` data-pb-${mark}="${c.ref}"` : '';
     });
     if (opts.hoverRules?.length) html = markHoverBy(html, opts.hoverRules);
     runsMemo.clear();

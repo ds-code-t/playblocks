@@ -114,10 +114,12 @@ const topLayer = (n: SNode) => n.el.getAttribute('data-pb-top') === '1';
 function coversOf(snap: Snapshot): Set<SNode> {
   const out = new Set<SNode>();
   for (const n of snap.nodes) {
-    const cover = snap.byRef.get(n.el.getAttribute('data-pb-cover') ?? '');
+    // A clear sheet lies over the page where it takes the clicks of its controls.
+    const cover = snap.byRef.get(n.cover ?? (n.taker && isControl(snap, n) ? n.taker : ''));
     // The place of a control the page draws itself is under its drawing.
     if (!cover || n.level === 'hidden' || n.press) continue;
     let e = cover.el;
+    if (e.contains(n.el)) continue;
     while (e.parentElement && !e.parentElement.contains(n.el)) e = e.parentElement;
     const whole = snap.byEl.get(e);
     if (whole) out.add(whole);

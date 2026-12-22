@@ -20,12 +20,14 @@ import {
   type DsReply,
   domRoot,
   fieldsTold,
+  framesTold,
   focusedNode,
   documentSheets,
   hoverRulesOfSheets,
   styleSheetsOf,
   imageColourOf,
   imagesBehindText,
+  type Met,
   placeholderLetters,
   readDomTree,
   STYLES,
@@ -71,7 +73,7 @@ interface BaseChoice {
 interface Laid {
   tree: DomTree;
   owner?: string;
-  met?: (string | undefined)[];
+  met?: Met[];
 }
 
 /** What a read gathered, whichever reader gave it: all the one writer needs. */
@@ -254,6 +256,7 @@ export class BrowserDriver implements Driver {
       topLayerOf(cdp, dom),
       focusedNode(cdp, replied, recipe.closedRoots, dom),
       fieldsTold(cdp, replied, recipe.closedRoots, dom),
+      replied.then((r) => framesTold(cdp, r)),
     ]);
     const [shown, reply, px, sheetTexts] = await asked;
     try {
@@ -267,7 +270,7 @@ export class BrowserDriver implements Driver {
           height: 720,
         };
       scale = px;
-      const [topLayer, focused, fields] = await elsewhere;
+      const [topLayer, focused, fields, framed] = await elsewhere;
       const letters = await placeholderLetters(cdp, dom, sheetTexts).catch(() => undefined);
       const hoverRules = hoverRulesOfSheets(sheetTexts);
       sheets = documentSheets(reply, sheetTexts);
@@ -281,6 +284,7 @@ export class BrowserDriver implements Driver {
         topLayer,
         focused,
         fields: letters ? { ...fields, letters } : fields,
+        framed,
         hoverRules,
         imageBg,
       });
@@ -330,12 +334,13 @@ export class BrowserDriver implements Driver {
         if (!owner) return undefined;
         const replied = captureDomSnapshot(fcdp);
         const froot = domRoot(fcdp);
-        const [reply, focused, fields] = await Promise.all([
+        const [reply, focused, fields, framed] = await Promise.all([
           replied,
           focusedNode(fcdp, replied, recipe.closedRoots, froot),
           fieldsTold(fcdp, replied, recipe.closedRoots, froot),
+          replied.then((r) => framesTold(fcdp, r)),
         ]);
-        return { frame, owner, reply, focused, fields };
+        return { frame, owner, reply, focused, fields, framed };
       } catch {
         // A frame that navigated or closed during capture is skipped.
         return undefined;
@@ -346,7 +351,7 @@ export class BrowserDriver implements Driver {
     const nested = page.frames().filter((f) => f !== main && !f.isDetached());
     for (const got of await Promise.all(nested.map(read))) {
       if (!got) continue;
-      const { frame, owner, reply, focused, fields } = got;
+      const { frame, owner, reply, focused, fields, framed } = got;
       try {
         // Its prefix is made from its <iframe> element, in the top page's process.
         const prefix = framePrefix('', backendOf(owner.ref)!);
@@ -357,6 +362,7 @@ export class BrowserDriver implements Driver {
           px: scale,
           focused,
           fields,
+          framed,
           prefix,
           offset: { x: owner.inner.x, y: owner.inner.y },
         });
@@ -424,6 +430,7 @@ export class BrowserDriver implements Driver {
           words: new Map(),
           letters: new Map(got.letters),
         },
+        framed: new Map(got.framed),
         hoverRules: hoverRulesOfSheets(got.sheets),
         ...(frame === main ? { imageBg: await this.#behindText(got.reply, 'css') } : {}),
         prefix,
@@ -845,7 +852,11 @@ export class BrowserDriver implements Driver {
         } else {
           const box = await (await this.#at(s.target)).boundingBox();
           if (!box) throw new PbError('E_STATE', `cannot scroll ${s.target}: not on screen`);
-          await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+          // The middle of what shows of it: one larger than the window has its own out of it.
+          const { width, height } = page.viewportSize() ?? { width: Infinity, height: Infinity };
+          const middle = (from: number, size: number, end: number) =>
+            (Math.max(0, from) + Math.min(end, from + size)) / 2;
+          await page.mouse.move(middle(box.x, box.width, width), middle(box.y, box.height, height));
         }
         await page.mouse.wheel(s.dx ?? 0, s.dy ?? 0);
         await page.waitForTimeout(60);

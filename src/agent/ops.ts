@@ -36,6 +36,7 @@ import {
 } from '../registry/index.ts';
 import {
   agentFacts,
+  firstText,
   sessionStore,
   snapshotChanges,
   focusOf,
@@ -47,7 +48,6 @@ import {
   parseBox,
   query,
   replay,
-  revealText,
   SLICE_PARAMS,
   type Slice,
   type SliceInput,
@@ -101,9 +101,9 @@ export function sessionsOf(ctx: OpContext): SessionManager {
   return m;
 }
 
-function brief(n: SNode): string {
+function brief(snap: Snapshot, n: SNode): string {
   let s = `${n.ref} ${n.role === 'generic' ? 'text' : n.role} ${JSON.stringify((n.name || n.text).slice(0, 60))}`;
-  if (n.level === 'reachable' && n.reveal) s += ` ~${revealText(n.reveal)}`;
+  s += firstText(snap, n);
   if (n.level === 'hidden') s += ' !hidden';
   return s;
 }
@@ -469,8 +469,8 @@ const find = defineOp({
     const sn = await m.snap(m.get(i.session));
     const page = toldPage(sn);
     const fp = fpOf(i.q);
-    if (fp) return nodesByFp(page, fp).map((n) => brief(n));
-    return query(sn, i.q, { mode: ctx.mode }).map((x) => brief(page.node(x.ref)));
+    if (fp) return nodesByFp(page, fp).map((n) => brief(page, n));
+    return query(sn, i.q, { mode: ctx.mode }).map((x) => brief(page, page.node(x.ref)));
   },
 });
 
@@ -492,7 +492,7 @@ const findExplain = defineOp({
     const r = select(snapshotBackend(sn, { mode: ctx.mode, screenshot, cwd: m.cwd }), i.q);
     const page = toldPage(sn);
     return {
-      matches: r.nodes.map((n) => brief(page.node(n.ref))),
+      matches: r.nodes.map((n) => brief(page, page.node(n.ref))),
       parsed: r.parsed,
       stages: r.stages,
       warnings: r.warnings,
@@ -737,11 +737,11 @@ async function actOnElement(
 }
 
 /** Whether a box is ticked, as its snapshot says; nothing for one ticked in part. What is no box is refused. */
-function ticked(n: SNode): boolean | undefined {
+function ticked(snap: Snapshot, n: SNode): boolean | undefined {
   if (n.states.includes('checked')) return true;
   if (n.states.includes('unchecked')) return false;
   if (tickedPartly(n.el)) return undefined;
-  throw new PbError('E_INPUT', `${brief(n)} is no box that is checked or not`, {
+  throw new PbError('E_INPUT', `${brief(snap, n)} is no box that is checked or not`, {
     possibleCause:
       'the box itself may be another element, beside this one or inside it (click presses this one)',
   });
@@ -782,11 +782,11 @@ export async function giveGesture(
   };
   if (!TICKS.has(name)) return press();
   if (o.older) await again();
-  const is = ticked(to.node);
+  const is = ticked(to.snap, to.node);
   await press(is);
   if (is !== undefined) return;
   await again();
-  const now = ticked(to.node);
+  const now = ticked(to.snap, to.node);
   if (now !== undefined) await press(now);
 }
 

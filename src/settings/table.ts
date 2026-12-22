@@ -575,7 +575,7 @@ export const SETTINGS = {
   },
   visibility: {
     about:
-      'Visibility cut-offs: { opacity: 0.05 (multiplied down the tree, filter opacity included; under it is transparent), size: 1 (px; a smaller box has no size), sliver: 8 (px at the screen edge), ink: 1.05 (text contrast under it has no ink; blend modes and background images are counted), text: 4 (px; text drawn smaller, after zoom and scaling, cannot be read) }.',
+      'Visibility cut-offs: { opacity: 0.05 (multiplied down the tree, filter opacity included; under it is transparent), size: 1 (px; a smaller box has no size), sliver: 8 (px at the screen edge), ink: 1.05 (text contrast under it has no ink; blend modes and background images are counted), text: 4 (px; text drawn smaller, after zoom and scaling, cannot be read), veil: 0.2 (0 to 1; what lies over an element and hides this much of it, a dimmed page behind a dialog, covers it; less is looked through) }.',
     example: 'visibility: { opacity: 0.1 }',
     group: 'Visibility cut-offs',
     value: parts({
@@ -606,6 +606,12 @@ export const SETTINGS = {
       text: num({
         default: THRESHOLDS.text,
         label: 'Text drawn smaller than this (px) cannot be read',
+        min: 0,
+        decimal: true,
+      }),
+      veil: num({
+        default: THRESHOLDS.veil,
+        label: 'What lies over an element and hides this much of it covers it',
         min: 0,
         decimal: true,
       }),

@@ -185,7 +185,7 @@ export async function runPega(browser: Browser, url: string): Promise<CaseRow[]>
       const d = new BrowserDriver(page);
       const busy = new Snapshot(await d.snapshot());
       const next = busy.nodes.find((n) => means(n, 'P05'));
-      const cover = next?.el.getAttribute('data-pb-cover');
+      const cover = next?.cover;
       const coveredByMask = !!cover && busy.node(cover)?.el.getAttribute('data-wrong') === 'P05';
       await page.evaluate(() => (window as any).pbBusy(false));
       const free = new Snapshot(await d.snapshot());

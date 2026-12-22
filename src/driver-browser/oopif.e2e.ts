@@ -19,7 +19,7 @@ test('a cross-origin (out-of-process) frame is captured, with its own refs and o
     else {
       const port = (server.address() as AddressInfo).port;
       res.end(
-        `<h1>Outer</h1><iframe src="http://localhost:${port}/inner" style="width:300px;height:80px;margin-top:40px;border:12px solid #999"></iframe>`,
+        `<h1>Outer</h1><iframe src="http://localhost:${port}/inner" style="width:300px;height:80px;margin-top:40px;border:12px solid #999;padding:9px 0 0 14px"></iframe>`,
       );
     }
   });
@@ -41,9 +41,9 @@ test('a cross-origin (out-of-process) frame is captured, with its own refs and o
   assert.match(b.ref, /^f\d+n\d+$/);
   assert.ok(b.box!.y >= 40, 'offset by the frame');
   assert.equal(file.frames?.length, 1);
-  // The frame's document starts inside the frame's border: the button's box is where its ink is.
+  // The frame's document starts inside the frame's border and padding: the button's box is where its ink is.
   const frameAt = (await page.locator('iframe').boundingBox())!;
-  assert.ok(b.box!.x >= frameAt.x + 12 && b.box!.y >= frameAt.y + 12, 'past the 12 pixel border');
+  assert.ok(b.box!.x >= frameAt.x + 26 && b.box!.y >= frameAt.y + 21, 'past the border and the padding');
   const picture = decodePng(await shot(page));
   const dark = (x: number, y: number) =>
     picture.data[(Math.round(y) * picture.width + Math.round(x)) * 4] < 120;

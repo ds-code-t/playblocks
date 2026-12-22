@@ -218,12 +218,12 @@ test('in a frame of another site (its own process): the typed value and the focu
   assert.match(focusedTags(file.html).join('\n'), /^<input data-pb-id="f\d+n\d+" id="inner"[^>]*>$/);
 });
 
-test('a bordered frame: both readers lay its document inside the border and mark one focused element', async (t) => {
+test('a frame with a border and padding: both readers lay its document inside them and mark one focused element', async (t) => {
   const browser = await launch();
   t.after(() => browser.close());
   const page = await browser.newPage({ viewport: { width: 600, height: 400 } });
   await page.setContent(`<body style="margin:0"><input id="top" aria-label="Top">
-    <iframe style="position:absolute;left:40px;top:60px;width:300px;height:100px;border:7px solid #999"
+    <iframe style="position:absolute;left:40px;top:60px;width:300px;height:100px;border:7px solid #999;padding:5px 1px 2px 11px"
       srcdoc="<body style='margin:0'><button style='position:absolute;left:20px;top:10px'>Inside</button></body>"></iframe></body>`);
   await page.frameLocator('iframe').locator('button').waitFor();
   await page.locator('#top').focus();
@@ -238,7 +238,9 @@ test('a bordered frame: both readers lay its document inside the border and mark
   assert.equal(driver.lastBase?.base, 'domsnapshot');
   const inPage = await read({ ...RECIPES.step, base: 'walker' });
   assert.equal(driver.lastBase?.base, 'walker');
-  assert.deepEqual(outsideRead, { inside: [67, 77], focused: ['input'] });
+  const { x, y } = (await page.frameLocator('iframe').locator('button').boundingBox())!;
+  assert.deepEqual(outsideRead, { inside: [78, 82], focused: ['input'] });
+  assert.deepEqual([x, y], outsideRead.inside, 'where Playwright finds it');
   assert.deepEqual(inPage, outsideRead);
 });
 
@@ -248,7 +250,7 @@ function markupOf(html: string): string[] {
   for (const m of html.matchAll(/ data-pb-id="([^"]+)"/g)) seen.set(m[1], `#${seen.size}`);
   return html
     .replace(
-      / (data-pb-(?:id|cover|frame|hover-by|canvas|scope))="([^"]+)"/g,
+      / (data-pb-(?:id|cover|taker|frame|hover-by|canvas|scope))="([^"]+)"/g,
       (_m, a, ref) => ` ${a}="${seen.get(ref) ?? ref}"`,
     )
     .split(/(?=<)/);
@@ -379,6 +381,16 @@ const LAYOUTS: Record<string, string> = {
     <div style="transform:translate(0);overflow:hidden;height:30px" role="note">Moved <div style="position:fixed;top:90px"><button>Fixed</button></div></div><p>${words}</p>`,
   'one really over another': `<div style="position:relative;width:300px"><button>Under</button><h2>Title</h2><div style="${sheet};background:#cfc" role="note">Sheet</div></div>
     <header style="position:fixed;top:0;left:0;right:0;height:40px;background:#333" role="banner"><a href="#">Home</a></header>`,
+  'a clear link over a card, one its style stretches, and a dimmed card': `<style>.c{position:relative;width:300px}.over{position:absolute;inset:0}.far::after,.dim::after{content:"";position:absolute;inset:0}.dim::after{background:rgba(255,255,255,.7)}</style>
+    <div class="c"><h3>Card</h3><p>Words</p><a class="over" href="#a"></a></div><div class="c"><h3>Next</h3><a class="far" href="#b">Read</a></div><div class="c dim"><h3>Loading</h3><button>Buy</button></div>`,
+  'a panel over the words of what is wider than it, and a picture under a scrim': `<h1>Title</h1><h2><a href="#t">Linked</a></h2><p>Free</p><div style="${sheet};width:200px;height:110px;background:#cfc" role="note">Panel</div>
+    <div style="position:relative"><img alt="Hero" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='80'%3E%3Crect width='300' height='80' fill='teal'/%3E%3C/svg%3E"><div style="${sheet};background:rgba(0,0,0,.4)"></div></div>`,
+  'a page that does not scroll sideways, with a drawer beside it and a sheet under it': `<style>body{overflow-x:hidden}</style><p>Here</p><div style="position:absolute;left:900px;top:10px">Beside</div><div style="height:900px"></div><p>Low</p>
+    <div style="position:fixed;left:0;top:520px;width:300px;height:200px;background:#eee">Filters</div>`,
+  'a chat with its newest line below, and a row that reads from right to left, scrolled and not': `${[0, 1].map((k) => `<div class="s${k}" style="height:90px;width:300px;overflow:auto;display:flex;flex-direction:column-reverse">${'<p>Line</p>'.repeat(12)}</div><div dir="rtl" class="s${k}" style="width:300px;overflow:auto;white-space:nowrap">${'<button style="width:80px">Cell</button>'.repeat(12)}</div>`).join('')}
+    <img src="data:," alt="" onerror="for (const e of document.querySelectorAll('.s1')) e.scrollBy(-100, -100)">`,
+  'a page that does not scroll': `<style>body{overflow:hidden}</style><p>Here</p><div style="height:900px"></div><p>Low</p>`,
+  'a body that scrolls in a page that does not': `<style>html{overflow:hidden;height:100%}body{overflow:auto;height:100%;margin:0}</style><p>Here</p><div style="height:900px"></div><p>Low</p>`,
   'a frame that scrolls and one that does not': `${['', 'scrolling="no"'].map((no) => `<iframe ${no} width="300" height="90" srcdoc="<button style='float:right'>F</button><h2>Frame</h2><div style='height:300px'></div><button>Deep</button>"></iframe>`).join('')}`,
 };
 
@@ -417,6 +429,16 @@ test('words a style draws over a button hide it, behind it or let through they d
   assert.equal(await button('content: "SOLD"; z-index: -1'), 'visible');
   assert.equal(await button('content: "SOLD"; pointer-events: none'), 'visible');
   assert.equal(await button('content: ""; inset: 0'), 'visible');
+  // A sheet with no words hides as much as its colour does, and one the pointer goes through is looked through too.
+  const sheet = 'content: ""; inset: 0; background:';
+  assert.equal(await button(`${sheet} rgba(255, 255, 255, 0.7)`), 'reachable');
+  assert.equal(await button(`${sheet} rgba(0, 0, 0, 0.08)`), 'visible');
+  assert.equal(
+    await button(`${sheet} linear-gradient(rgba(255, 255, 255, 0.15), rgba(0, 0, 0, 0))`),
+    'visible',
+  );
+  assert.equal(await button(`${sheet} rgba(255, 255, 255, 0.7); pointer-events: none`), 'visible');
+  assert.equal(await button(`${sheet} #fff; pointer-events: none`), 'reachable');
 });
 
 test('a submit or reset button the page gives no value reads as what the browser draws on it, in its own language', async (t) => {

@@ -10,6 +10,7 @@ import {
   contrastRatio,
   identityOf,
   loadSnapshot,
+  lineOf,
   outline,
   query,
   queryOne,
@@ -456,11 +457,11 @@ test('what stands beyond a frame is reached by scrolling the frame, as far as it
     frame('0,100,300,100', '', 'data-pb-ov="hidden"'),
   ])
     assert.deepEqual(steps(still), [['visible', undefined], cut, cut]);
-  // A frame further down the page: the page is scrolled once, for the element itself.
+  // A frame further down the page: the page is scrolled first, once, for the element itself.
   const low = pageOf(
     `<iframe data-pb-id="n9" data-pb-box="0,900,300,100" data-pb-ov="clip"><pb-frame data-pb-box="0,900,300,900" data-pb-page-scroll="0,0,300,900,300,100"><b data-pb-box="0,1500,50,20">Further down</b></pb-frame></iframe>`,
   );
-  assert.deepEqual(steps(low), [['reachable', [down, { action: 'scroll', target: 'page', dx: 0, dy: 650 }]]]);
+  assert.deepEqual(steps(low), [['reachable', [{ action: 'scroll', target: 'page', dx: 0, dy: 650 }, down]]]);
 });
 
 test('a box cuts off what is placed in it, not what is placed against something round it', () => {
@@ -481,26 +482,130 @@ test('behind a bar that stays in place an element is scrolled clear of it; behin
       `<b data-pb-box="10,570,50,20" data-pb-hit="0" data-pb-cover="${cover}">Low</b>${stays}${more}`,
     ).nodes.find((n) => n.tag === 'b')!;
   const footer =
-    '<div data-pb-id="bar" data-pb-box="0,540,800,60" data-pb-stays="1"><i data-pb-id="words" data-pb-box="0,540,800,60">We use cookies</i></div>';
+    '<div data-pb-id="bar" data-pb-box="0,540,800,60" data-pb-stays="fixed"><i data-pb-id="words" data-pb-box="0,540,800,60">We use cookies</i></div>';
   const scroll = (dy: number) => [{ action: 'scroll', target: 'page', dx: 0, dy }];
   assert.deepEqual(under(footer).reveal, scroll(280));
   assert.deepEqual(under(footer, 'words').reveal, scroll(280));
   // Something that moves with the page is closed, and so is a panel with a sheet over the whole window.
-  assert.deepEqual(under(footer.replace(' data-pb-stays="1"', '')).reveal, [
+  assert.deepEqual(under(footer.replace(' data-pb-stays="fixed"', '')).reveal, [
     { action: 'dismiss', target: 'bar' },
   ]);
-  const sheet = '<div data-pb-id="sheet" data-pb-box="0,0,800,600" data-pb-stays="1"></div>';
+  const sheet = '<div data-pb-id="sheet" data-pb-box="0,0,800,600" data-pb-stays="fixed"></div>';
   assert.deepEqual(under(footer, 'bar', sheet).reveal, [{ action: 'dismiss', target: 'bar' }]);
   // A picture behind the page is as large, and the page shows in front of it.
   const seen = '<p data-pb-box="10,10,50,20" data-pb-hit="5">Seen</p>';
   assert.deepEqual(under(footer, 'bar', sheet + seen).reveal, scroll(280));
   // In a panel that stays too, what scrolls is the list in it, not the page.
   const list = (inside: string) =>
-    pageOf(`<div data-pb-box="0,100,300,200" data-pb-stays="1"><div data-pb-id="list" data-pb-box="0,100,300,200" data-pb-ov="auto" data-pb-scroll="0,50,300,900,300,200">
-      <div data-pb-id="head" data-pb-box="0,100,300,30" data-pb-stays="1">Name</div><b data-pb-box="10,105,50,20" data-pb-hit="0" data-pb-cover="head">Row</b></div>${inside}</div>`).nodes.find(
+    pageOf(`<div data-pb-box="0,100,300,200" data-pb-stays="fixed"><div data-pb-id="list" data-pb-box="0,100,300,200" data-pb-ov="auto" data-pb-scroll="0,50,300,900,300,200">
+      <div data-pb-id="head" data-pb-box="0,100,300,30" data-pb-stays="sticky">Name</div><b data-pb-box="10,105,50,20" data-pb-hit="0" data-pb-cover="head">Row</b></div>${inside}</div>`).nodes.find(
       (n) => n.tag === 'b',
     )!.reveal;
   assert.deepEqual(list(''), [{ action: 'scroll', target: 'list', dx: 0, dy: -50 }]);
+});
+
+test('what lies over an element hides it by how much of it shows through, and a click is told apart from that', () => {
+  const under = (facts: string, tag = 'b', thresholds = {}) =>
+    new Snapshot({
+      v: 1,
+      kind: 'browser',
+      viewport: { width: 800, height: 600 },
+      thresholds,
+      html: `<${tag} data-pb-id="it" data-pb-box="10,10,50,20" ${facts}>Low</${tag}><i data-pb-id="sheet" data-pb-box="0,0,300,100">Sheet</i>`,
+    }).node('it');
+  const shut = [{ action: 'dismiss', target: 'sheet' }];
+  const seen = under('data-pb-hit="0" data-pb-veil="0" data-pb-taker="sheet"');
+  assert.deepEqual([seen.level, seen.cover, seen.taker], ['visible', undefined, 'sheet']);
+  const hid = under('data-pb-hit="0" data-pb-veil="1" data-pb-cover="sheet"');
+  assert.deepEqual([hid.reveal, hid.cover, hid.taker], [shut, 'sheet', undefined]);
+  // Its box shows beside the sheet and a click lands there; its words do not show.
+  assert.deepEqual(under('data-pb-hit="3" data-pb-veil="1" data-pb-cover="sheet"').reveal, shut);
+  // A page dimmed behind a dialog is held back, a tint for the mouse over it is not, and a picture under a scrim is a picture.
+  const tint = (veil: number) => `data-pb-hit="0" data-pb-veil="${veil}" data-pb-cover="sheet"`;
+  assert.deepEqual(under(tint(0.4)).reveal, shut);
+  assert.deepEqual([under(tint(0.1)).level, under(tint(0.1)).taker], ['visible', 'sheet']);
+  assert.equal(under(tint(0.4), 'img alt="Low"').level, 'visible');
+  assert.deepEqual(under(tint(1), 'img alt="Low"').reveal, shut);
+  // The cut-off is a setting.
+  assert.equal(under(tint(0.4), 'b', { veil: 0.5 }).level, 'visible');
+});
+
+test('a control seen through a clear sheet has a line that says where a click lands', () => {
+  const s =
+    pageOf(`<div data-pb-id="all" data-pb-box="0,0,800,600"><button data-pb-id="save" data-pb-box="10,10,50,20" data-pb-hit="0" data-pb-veil="0" data-pb-taker="sheet">Save</button>
+    <button data-pb-id="next" data-pb-box="80,10,50,20" data-pb-hit="0" data-pb-veil="0" data-pb-taker="all">Next</button><h2 data-pb-id="title" data-pb-box="150,10,50,20" data-pb-hit="0" data-pb-veil="0" data-pb-taker="sheet">Title</h2></div><div data-pb-id="sheet" data-pb-box="0,0,800,600"></div>`);
+  const line = (ref: string) => lineOf(s, s.node(ref), { fp: false });
+  assert.equal(line('save'), 'save button "Save" ~a click lands on sheet');
+  assert.equal(line('next'), 'next button "Next" ~takes no click');
+  // Only what a person clicks has it.
+  assert.equal(line('title'), 'title heading "Title"');
+});
+
+test('what is called by the words in it is seen where they are, unless a picture in it shows', () => {
+  const level = (html: string) =>
+    pageOf(`<div data-pb-id="bar" data-pb-box="0,0,300,100">Bar</div>${html}`).node('it').level;
+  const hid = 'data-pb-box="10,10,50,20" data-pb-hit="0" data-pb-veil="1" data-pb-cover="bar"';
+  const link = `<a href="#x" ${hid}>Title</a>`;
+  const more = '<a href="#y" data-pb-box="400,10,50,20" data-pb-hit="5">More</a>';
+  const h2 = (inside: string) => `<h2 data-pb-id="it" data-pb-box="0,0,800,40">${inside}</h2>`;
+  assert.equal(level(h2(link)), 'reachable');
+  assert.equal(level(h2(link + more)), 'visible');
+  assert.equal(level(h2(`${link}<img alt="Logo" data-pb-box="400,10,50,20" data-pb-hit="5">`)), 'visible');
+  assert.equal(
+    level(
+      `<table><tr data-pb-id="it" data-pb-box="0,0,800,40"><td data-pb-box="0,0,800,40">${link}</td></tr></table>`,
+    ),
+    'reachable',
+  );
+  // A box is no word: the section round them shows.
+  assert.equal(level(`<section data-pb-id="it" data-pb-box="0,0,800,400">${link}</section>`), 'visible');
+});
+
+test('what stands out of the window is reached by scrolling only where a person can scroll', () => {
+  const low = (ov: string, place = '10,1500,50,20', more = '', stays = '') =>
+    new Snapshot({
+      v: 1,
+      kind: 'browser',
+      viewport: { width: 800, height: 600 },
+      html: `<html data-pb-page-scroll="0,0,1400,2000,800,600"${ov && ` data-pb-ov="${ov}"`}><body data-pb-box="0,0,800,2000"><b data-pb-id="it" data-pb-box="${place}"${stays && ` data-pb-stays="${stays}"`}>Low</b>${more}</body></html>`,
+    }).node('it');
+  const scroll = (dx: number, dy: number) => ({ action: 'scroll', target: 'page', dx, dy });
+  const right = '1000,10,50,20';
+  assert.deepEqual(low('').reveal, [scroll(0, 1210)]);
+  assert.deepEqual(
+    [low('hidden').level, low('hidden').why],
+    ['hidden', 'out of the window, and the page does not scroll'],
+  );
+  // One way and not the other: a page that hides what stands beside it still scrolls down.
+  assert.deepEqual(low('hidden auto').reveal, [scroll(0, 1210)]);
+  assert.deepEqual(low('', right).reveal, [scroll(600, 0)]);
+  // A window on a regular monitor would show it.
+  assert.deepEqual(low('hidden auto', right).reveal, [
+    { action: 'resize', target: 'window', width: 1050, height: 600 },
+  ]);
+  // An open dialog holds the page still: closed first, then scrolled.
+  const dialog = '<div role="dialog" data-pb-id="ask" data-pb-box="200,100,300,200">Sure?</div>';
+  assert.deepEqual(low('hidden', undefined, dialog).reveal, [
+    { action: 'dismiss', target: 'ask' },
+    scroll(0, 1210),
+  ]);
+  // What is fixed to the window goes nowhere with the page: a sheet put away under its lower edge.
+  assert.deepEqual(
+    [low('', '0,620,800,300', '', 'fixed').level, low('', '0,620,800,300', '', 'fixed').why],
+    ['hidden', 'off the page'],
+  );
+  assert.deepEqual(low('', '10,1500,50,20', '', 'sticky').reveal, [scroll(0, 1210)]);
+});
+
+test('in a list, a strip of an element at the edge is out of sight, and a list that scrolls one way is scrolled that way', () => {
+  const inList = (place: string, ov = 'auto') =>
+    pageOf(
+      `<div data-pb-id="list" data-pb-box="0,100,300,200" data-pb-ov="${ov}" data-pb-scroll="0,0,900,900,300,200"><b data-pb-id="it" data-pb-box="${place}">Row</b></div>`,
+    ).node('it');
+  assert.equal(inList('10,150,50,20').level, 'visible');
+  assert.deepEqual(inList('10,297,50,20').reveal, [{ action: 'scroll', target: 'list', dx: 0, dy: 107 }]);
+  assert.deepEqual(inList('600,150,50,20').reveal, [{ action: 'scroll', target: 'list', dx: 475, dy: 0 }]);
+  assert.equal(inList('600,150,50,20', 'hidden auto').why, 'out of reach in list');
 });
 
 test('an element in no row is found again inside its group, the box around it found by its own keys', async () => {

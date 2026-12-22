@@ -73,6 +73,7 @@ export { independent, pickSources, sourceLevel } from './sources.ts';
 export { HOOD_NAME } from './hoodname.ts';
 export {
   agentFacts,
+  firstText,
   isControl,
   lineOf,
   listed,

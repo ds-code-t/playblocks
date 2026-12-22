@@ -18,7 +18,7 @@ interface GraftPlace {
   scale: number;
 }
 
-const ID_ATTRS = [ATTR.id, ATTR.cover, ATTR.against] as const;
+const ID_ATTRS = [ATTR.id, ATTR.cover, ATTR.taker, ATTR.against] as const;
 
 /**
  * Put a page's capture into a desktop snapshot. Its refs get the prefix (`w0` + `n12` = `w0n12`),

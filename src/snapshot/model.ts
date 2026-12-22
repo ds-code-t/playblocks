@@ -69,7 +69,8 @@ export interface Drawing {
  * Visibility cut-offs: one inherited setting group.
  * opacity: multiplied down the tree, under this is transparent; size: a box under this (px) has
  * no size; sliver: a strip under this (px) at the screen edge is off screen; ink: text contrast
- * under this has no ink.
+ * under this has no ink; veil: what lies over an element and hides this much of it (0 to 1) covers
+ * it (a page dimmed behind a dialog), and less is looked through.
  */
 export interface Thresholds {
   opacity: number;
@@ -78,9 +79,10 @@ export interface Thresholds {
   ink: number;
   /** Text drawn smaller than this (px, after zoom and scaling) cannot be read: hidden. */
   text: number;
+  veil: number;
 }
 
-export const THRESHOLDS: Thresholds = { opacity: 0.05, size: 1, sliver: 8, ink: 1.05, text: 4 };
+export const THRESHOLDS: Thresholds = { opacity: 0.05, size: 1, sliver: 8, ink: 1.05, text: 4, veil: 0.2 };
 
 /**
  * The frame of reference of a capture. Boxes are in CSS pixels relative
@@ -145,9 +147,14 @@ export interface SNode {
   value?: string;
   states: string[];
   level: Level;
+  /** What a person does to see it, in the order they do it. */
   reveal?: RevealAction[];
   /** Why it is hidden, or what makes it reachable, in plain words ("display none", "covered by n4"). */
   why?: string;
+  /** What hides it from sight (a ref), where nothing of it, or of its words, shows through. */
+  cover?: string;
+  /** What a click there lands on instead (a ref), where a person sees it all the same. */
+  taker?: string;
   box?: Box;
   /** Where a press on it goes, when it takes no pointer itself: what the page draws for it (`faces.ts`). */
   press?: string;
@@ -191,12 +198,25 @@ export const ATTR = {
   font: 'data-pb-font',
   /** The text's background colour came from a background image's average colour. */
   bgImage: 'data-pb-bgimg',
+  /** At how many of the points looked at (five at most) a pointer lands on it. */
   hit: 'data-pb-hit',
+  /**
+   * How much of it what lies over it hides, where it shows the most: 0 none, 1 all. Without it,
+   * nothing hides it where a pointer lands on it, and it shows nowhere where none does.
+   */
+  veil: 'data-pb-veil',
   /** A click handler sits on it (Chrome's `isClickable`), where its tag does not say it is clicked. */
   click: 'data-pb-click',
+  /** What hides the most of it there. */
   cover: 'data-pb-cover',
+  /** What a pointer lands on in its place, where that is not what hides it. */
+  taker: 'data-pb-taker',
   /** An open modal dialog (`:modal`): everything outside it is inert until it closes. */
   modal: 'data-pb-modal',
+  /**
+   * How its box treats what overflows it (one word, or two where it scrolls sideways and not up and
+   * down, or the other way round); on a page's root, which ways the window does not scroll.
+   */
   overflow: 'data-pb-ov',
   scroll: 'data-pb-scroll',
   pageScroll: 'data-pb-page-scroll',
@@ -205,7 +225,7 @@ export const ATTR = {
    * between the two cuts off what overflows it: that box does not cut this element.
    */
   against: 'data-pb-against',
-  /** It stays where it is while what is behind it scrolls (`fixed` or `sticky`): a bar, a banner. */
+  /** How it stays where it is while what is behind it scrolls (`fixed` or `sticky`): a bar, a banner. */
   stays: 'data-pb-stays',
   fg: 'data-pb-fg',
   bg: 'data-pb-bg',
@@ -244,7 +264,9 @@ export const ATTR = {
 const NUMBERS = [
   ATTR.id,
   ATTR.box,
+  ATTR.veil,
   ATTR.cover,
+  ATTR.taker,
   ATTR.against,
   ATTR.stays,
   ATTR.hoverBy,

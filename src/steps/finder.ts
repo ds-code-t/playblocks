@@ -426,6 +426,14 @@ export function coverSaid(snap: Snapshot, ref: string): string {
   return c ? `${ref} (${c.tag}${quoted(wordsOn(c))})` : ref;
 }
 
+/** Where a click on an element goes, where a person sees the element and the click is not its own. */
+export function takerSaid(snap: Snapshot, n: SNode): string | undefined {
+  if (n.level !== 'visible' || !n.taker || n.press) return undefined;
+  return snap.byRef.get(n.taker)?.el.contains(n.el)
+    ? `seen, but a click on it goes to ${coverSaid(snap, n.taker)}, which holds it: its style lets a click through, or a clear sheet lies over it`
+    : `seen, but a click on it lands on ${coverSaid(snap, n.taker)}, which lies clear over it: a person would click that, or wait for it to go`;
+}
+
 /** One reveal step as a person would say it: click the "More" Button, hover over the "Menu" Button. */
 export function revealWords(snap: Snapshot, s: RevealAction): string {
   const t = snap.byRef.get(s.target);

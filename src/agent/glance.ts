@@ -254,7 +254,7 @@ function controlLines(f: GlanceFacts, shown: Set<SNode | undefined>, max: number
   const on = (n: SNode) => overlays.some((o) => o === n || o.el.contains(n.el));
   const own = all.filter(on);
   const rest = all.filter((n) => !on(n));
-  const covered = rest.filter((n) => n.reveal?.some((r) => r.action === 'dismiss'));
+  const covered = rest.filter((n) => n.taker || n.reveal?.some((r) => r.action === 'dismiss'));
   const closed = own.length > 0 && covered.length > rest.length / 2;
   const tell = (closed ? own : [...own, ...rest]).filter((n) => !shown.has(n));
   const scripts = now.nodes.filter((n) => n.level === 'hidden' && isControl(now, n)).length;

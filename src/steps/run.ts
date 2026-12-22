@@ -475,18 +475,15 @@ async function explainTimeout(e: Error, a: StepAction, ctx: RunCtx): Promise<voi
       return;
     }
     const n = snap.node(hit.ref);
-    const { coverSaid, revealWords } = await import('./finder.ts');
+    const { coverSaid, revealWords, takerSaid } = await import('./finder.ts');
     const cover = (n.reveal ?? []).find((r) => r.action === 'dismiss');
-    const covered = (n.el.getAttribute('data-pb-hit') === '0' && !n.press) || !!cover;
     const why = cover
       ? `covered by ${coverSaid(snap, cover.target)}: a person would wait for it to go, or close it first`
       : n.level === 'hidden'
         ? `hidden (${n.why ?? 'not drawn'})`
         : n.level === 'reachable'
           ? `not shown yet: a person would first ${(n.reveal ?? []).map((r) => revealWords(snap, r)).join(', then ')}`
-          : covered
-            ? `visible but covered${n.why ? ` (${n.why})` : ''}`
-            : 'visible';
+          : (takerSaid(snap, n) ?? 'visible');
     addToError(e, `The composite: ${n.ref} (${n.role} "${n.name}") is ${why}`);
   } catch {
     // No capture here (a closed page, another surface): the timeout stands as it is.

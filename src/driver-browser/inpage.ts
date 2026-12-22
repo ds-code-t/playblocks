@@ -9,7 +9,7 @@
 //
 // Both functions run inside the page (Playwright sends them as their own source), so neither may use
 // anything outside its own body.
-import type { CanvasNotes, DsReply, SheetText } from './domsnap.ts';
+import type { CanvasNotes, DsReply, Met, SheetText } from './domsnap.ts';
 
 interface InPageOptions {
   /** The prefix of this frame's refs: '' for the top frame, `f12` for the frame whose <iframe> is n12. */
@@ -40,6 +40,8 @@ export interface InPageReply {
   sheets: SheetText[];
   /** What was drawn on each canvas, by its ref. */
   canvases: [string, CanvasNotes][];
+  /** Where each frame's page stands in the box of its element, inside its border and its padding. */
+  framed: [number, { x: number; y: number; w: number; h: number }][];
 }
 
 /** An `InPageReply` as text: Playwright takes seconds to hand over the same as an object on a big page. */
@@ -99,6 +101,7 @@ export function readInPage(opts: InPageOptions): string {
   const partly: number[] = [];
   const letters: [number, string][] = [];
   const canvases: [string, CanvasNotes][] = [];
+  const framed: InPageReply['framed'] = [];
   const roots: ShadowRoot[] = [];
   const numbers = new Map<Node, number>();
 
@@ -162,8 +165,24 @@ export function readInPage(opts: InPageOptions): string {
     const p = add(i, 1, `::${kind}`, '');
     nodes.pseudoType.index.push(p);
     nodes.pseudoType.value.push(str(kind));
-    // Where in its element it stands, a script cannot ask: the element's own box.
-    lay(p, own, css, undefined, text);
+    // Where in its element it stands, a script cannot ask: the element's own box. One placed
+    // `absolute` says how far it is from the box it is placed against.
+    const by = getComputedStyle(el).position === 'static' ? (el as HTMLElement).offsetParent : el;
+    const px = (name: string) => Number.parseFloat(css.getPropertyValue(name)) || 0;
+    const sum = (...names: string[]) => names.reduce((n, name) => n + px(name), 0);
+    const inner = css.boxSizing === 'border-box' ? [] : ['left', 'right', 'top', 'bottom'];
+    const rims = (sides: string[]) => sides.flatMap((s) => [`padding-${s}`, `border-${s}-width`]);
+    const [x, y] = by ? boundsOf(by.getBoundingClientRect()) : [];
+    const box =
+      by && css.position === 'absolute'
+        ? [
+            x + by.clientLeft + sum('left', 'margin-left'),
+            y + by.clientTop + sum('top', 'margin-top'),
+            sum('width', ...rims(inner.slice(0, 2))),
+            sum('height', ...rims(inner.slice(2))),
+          ]
+        : own;
+    lay(p, box, css, undefined, text);
   };
   /** The next number of each list, as its items come. */
   const counts = new Map<Element, number>();
@@ -342,8 +361,23 @@ export function readInPage(opts: InPageOptions): string {
       for (const kind of ['before', 'after'] as const) {
         const p = getComputedStyle(el, `::${kind}`);
         if (p.content === 'none' || p.content === 'normal' || p.display === 'none') continue;
-        const text = contentText(el, p.content);
-        if (text) pseudo(i, el, kind, text, bounds);
+        const text = contentText(el, p.content) ?? '';
+        // One with no words is a sheet laid over the element, where it is placed so.
+        if (text || p.position === 'absolute') pseudo(i, el, kind, text, bounds);
+      }
+      if (/^i?frame$/i.test(el.nodeName)) {
+        const [left, top, right, bottom] = ['left', 'top', 'right', 'bottom'].map(
+          (side) => Number.parseFloat(own.getPropertyValue(`padding-${side}`)) || 0,
+        );
+        framed.push([
+          i,
+          {
+            x: el.clientLeft + left,
+            y: el.clientTop + top,
+            w: el.clientWidth - left - right,
+            h: el.clientHeight - top - bottom,
+          },
+        ]);
       }
     }
     // The tree as it is shown: what stands in a shadow root for its host, what a slot was given for the slot.
@@ -420,33 +454,37 @@ export function readInPage(opts: InPageOptions): string {
     ...(focused !== undefined ? { focused } : {}),
     sheets,
     canvases,
+    framed,
   };
   return JSON.stringify(read);
 }
 
 /**
- * What a pointer meets at each of these points of the frame's window, by the ref the last
- * `readInPage` gave it: the hit tests' question, which only the page can answer without DevTools.
+ * What stands at each of these points of the frame's window, one over the other, the first on top, by
+ * the refs the last `readInPage` gave: the hit tests' question, which only the page can answer without
+ * DevTools. What lets the pointer through is not told.
  */
-export function metInPage(o: { points: [number, number][]; closedRoots: boolean }): (string | undefined)[] {
+export function metInPage(o: { points: [number, number][]; closedRoots: boolean }): Met[] {
   const w = window as any;
   const refs = w[Symbol.for('playblocks.refs')] as { byEl: WeakMap<Element, string> };
   const closed = o.closedRoots
     ? (w[Symbol.for('playblocks.closed')] as WeakMap<Element, ShadowRoot> | undefined)
     : undefined;
+  /** What stands there in one tree: where it holds others (shadow roots), what stands in them comes first. */
+  const stack = (root: Document | ShadowRoot, x: number, y: number): Element[] =>
+    root.elementsFromPoint(x, y).flatMap((e) => {
+      // PlayBlocks' own panel is no part of the page: it is looked through.
+      if (e.getRootNode() !== root || e.closest('[data-pb-overlay]')) return [];
+      const inner = e.shadowRoot ?? closed?.get(e);
+      return inner ? [...stack(inner, x, y), e] : [e];
+    });
   return o.points.map(([x, y]) => {
-    // PlayBlocks' own panel is no part of the page: it is looked through.
-    let at: Element | null | undefined = document
-      .elementsFromPoint(x, y)
-      .find((e) => !e.closest('[data-pb-overlay]'));
-    for (;;) {
-      const inner: Element | null | undefined =
-        at && (at.shadowRoot ?? closed?.get(at))?.elementFromPoint(x, y);
-      if (!inner || inner === at) break;
-      at = inner;
+    const out = new Set<string>();
+    for (let at of stack(document, x, y) as (Element | null)[]) {
+      // An element that came since it was read stands for the one it is in.
+      while (at && !refs.byEl.has(at)) at = at.parentElement ?? (at.getRootNode() as ShadowRoot).host;
+      if (at) out.add(refs.byEl.get(at)!);
     }
-    // An element that came since it was read stands for the one it is in.
-    while (at && !refs.byEl.has(at)) at = at.parentElement ?? (at.getRootNode() as ShadowRoot).host;
-    return at ? refs.byEl.get(at) : undefined;
+    return [...out];
   });
 }

@@ -128,8 +128,8 @@ export class PaintOrder {
     const byLayer = this.#place(a) - this.#place(b);
     if (byLayer || a === b) return byLayer;
     // What an element holds is over it.
-    if (a.i < b.i && b.i <= this.#end[a.i]) return -1;
-    if (b.i < a.i && a.i <= this.#end[b.i]) return 1;
+    if (this.holds(a, b)) return -1;
+    if (this.holds(b, a)) return 1;
     let p = this.#at(a, x, y);
     let q = this.#at(b, x, y);
     // Up to the box both stand in.
@@ -139,6 +139,11 @@ export class PaintOrder {
       if (e >= d) q = out(q);
     }
     return p.step - q.step || p.order - q.order;
+  }
+
+  /** Whether a node is the other, or holds it. */
+  holds(n: PaintedNode, inside: PaintedNode): boolean {
+    return n.i <= inside.i && inside.i <= this.#end[n.i];
   }
 
   #place(n: PaintedNode): number {

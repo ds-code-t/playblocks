@@ -73,7 +73,7 @@ test('a small PNG averages to its colour; a one-colour SVG is that colour', () =
 });
 
 test('a DOMSnapshot reply becomes canonical markup: boxes, hidden, values, covers, refs by live element', () => {
-  const strings = [
+  const stringsOf = (sheet: string) => [
     '#document',
     'HTML',
     'BODY',
@@ -95,11 +95,29 @@ test('a DOMSnapshot reply becomes canonical markup: boxes, hidden, values, cover
     'id',
     'cover',
     'hidden',
+    sheet,
   ];
-  const st = (display: number) =>
-    [display, 8, 9, 10, 8, 8, 10, 11, 12, 10, 10, 14, 13, 14, 10, 7, 15].map((x, i) => (i === 7 ? 11 : x));
-  const reply = {
-    strings,
+  const st = (display: number, colour = 12) => [
+    display,
+    8,
+    9,
+    10,
+    8,
+    8,
+    10,
+    11,
+    colour,
+    10,
+    10,
+    14,
+    13,
+    14,
+    10,
+    7,
+    15,
+  ];
+  const replyOf = (sheet: string) => ({
+    strings: stringsOf(sheet),
     documents: [
       {
         documentURL: -1,
@@ -117,7 +135,7 @@ test('a DOMSnapshot reply becomes canonical markup: boxes, hidden, values, cover
         },
         layout: {
           nodeIndex: [0, 1, 2, 3, 4, 5, 6],
-          styles: [st(7), st(7), st(7), st(7), st(7), st(7), st(7)],
+          styles: [st(7), st(7), st(7), st(7), st(7), st(7), st(7, 21)],
           bounds: [
             [0, 0, 800, 600],
             [0, 0, 800, 600],
@@ -133,16 +151,28 @@ test('a DOMSnapshot reply becomes canonical markup: boxes, hidden, values, cover
         scrollOffsetY: 0,
       },
     ],
-  };
-  const tree = readDomTree(reply as never, {
-    maxHits: 100,
-    closedRoots: true,
-    viewport: { width: 800, height: 600 },
   });
-  const r = { ...tree, ...tree.write() };
+  const read = (sheet: string) => {
+    const tree = readDomTree(replyOf(sheet) as never, {
+      maxHits: 100,
+      closedRoots: true,
+      viewport: { width: 800, height: 600 },
+    });
+    return { ...tree, ...tree.write() };
+  };
+  const r = read('rgb(255, 255, 255)');
   assert.match(
     r.html,
-    /<button data-pb-id="n4"[^>]*data-pb-box="10,10,60,20"[^>]*data-pb-hit="\d" data-pb-cover="n7"/,
+    /<button data-pb-id="n4"[^>]*data-pb-box="10,10,60,20"[^>]*data-pb-hit="0" data-pb-veil="1" data-pb-cover="n7"/,
+  );
+  // A clear sheet hides nothing, and takes the click; a tint hides as much as its colour says.
+  assert.match(
+    read('rgba(0, 0, 0, 0)').html,
+    /<button [^>]*data-pb-hit="0" data-pb-veil="0" data-pb-taker="n7"/,
+  );
+  assert.match(
+    read('rgba(0, 0, 0, 0.4)').html,
+    /<button [^>]*data-pb-hit="0" data-pb-veil="0.4" data-pb-cover="n7">/,
   );
   assert.match(r.html, /<input data-pb-id="n6"[^>]*data-pb-value="typed"/);
   // A click handler is said of a plain element only: a button and a field are clicked anyway.
@@ -192,7 +222,10 @@ test('the kept page: its reply gives the kept markup, byte for byte', () => {
   for (const seen of ['a [^>]*href="#terms"', 'a [^>]*href="#privacy"', 'input [^>]*type="checkbox"'])
     for (const [tag] of r.html.matchAll(new RegExp(`<${seen}[^>]*>`, 'g')))
       assert.match(tag, /data-pb-hit="5"/, tag);
-  assert.match(r.html, /<button [^>]*class="under"[^>]*data-pb-hit="0" data-pb-cover="n\d+">Under</);
+  assert.match(
+    r.html,
+    /<button [^>]*class="under"[^>]*data-pb-hit="0" data-pb-veil="1" data-pb-cover="n\d+">Under</,
+  );
 });
 
 test("a style's letters: the markup holds the words as a person reads them, and a field's value as it is held", () => {

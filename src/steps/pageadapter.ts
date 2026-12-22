@@ -190,7 +190,7 @@ export function pageSurface(page: Page, side: PageSide): Surface<Locator> {
       let before: string | undefined;
       for (let k = 0; k < 30; k++) {
         const at = await nodeNow(l);
-        const turn = at?.node.reveal?.filter((r) => r.action === 'scroll').at(-1);
+        const turn = at?.node.reveal?.find((r) => r.action === 'scroll');
         if (!at?.node.box || !turn) return;
         const stands = `${at.node.box.x},${at.node.box.y}`;
         const over = turn.target === 'page' ? undefined : at.snap.byRef.get(turn.target)?.box;

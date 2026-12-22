@@ -1049,8 +1049,9 @@ export function installOverlay(): void {
       const fe = win.frameElement as HTMLElement | null;
       if (!fe) break;
       const fr = fe.getBoundingClientRect();
-      x += fr.left + fe.clientLeft;
-      y += fr.top + fe.clientTop;
+      const css = getComputedStyle(fe);
+      x += fr.left + fe.clientLeft + Number.parseFloat(css.paddingLeft);
+      y += fr.top + fe.clientTop + Number.parseFloat(css.paddingTop);
       win = fe.ownerDocument.defaultView;
     }
     return new DOMRect(x, y, r.width, r.height);

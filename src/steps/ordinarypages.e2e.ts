@@ -141,6 +141,78 @@ const PAGES: Record<string, Page> = {
     hold: ['ensure the "Top words" Text is visible', 'ensure no "Deep go" Button exists'],
     refused: ['ensure the "Deep words" Text is visible'],
   },
+  'a card whose link lies clear over all of it': {
+    html: `<div style="position:relative;width:300px"><h3>Card</h3><p>Words</p><a href="#a" aria-label="Read" style="position:absolute;inset:0"></a><button style="position:relative" ${said('bought')}>Buy</button></div>`,
+    hold: [
+      'ensure the "Card" Heading is visible',
+      'ensure the "Words" Text is visible',
+      'click the "Buy" Button, then ensure the "bought" Text is visible',
+    ],
+    // The click would land on the link.
+    refused: ['click the "Card" Heading'],
+  },
+  'a card whose style stretches its link over it, and one dimmed while it loads': {
+    html: `<style>.c{position:relative;width:300px}.far::after,.dim::after{content:"";position:absolute;inset:0}.dim::after{background:rgba(255,255,255,.7)}</style>
+      <div class="c"><h3>Card</h3><a class="far" href="#a">Read</a></div><div class="c dim"><h3>Loading</h3><button>Buy</button></div>`,
+    hold: ['ensure the "Card" Heading is visible', 'click the "Read" Link'],
+    refused: ['ensure the "Loading" Heading is visible', 'click the "Buy" Button'],
+  },
+  'a panel over the words of headings wider than it, and a picture under a tint': {
+    html: `<h1>Title</h1><h2><a href="#t">Linked</a></h2><h2>Free</h2><div style="position:absolute;left:0;top:0;width:300px;height:125px;background:#cfc">Panel</div>
+      <div style="position:relative;width:200px;height:60px"><img alt="Hero" width="200" height="60" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'/%3E"><div style="position:absolute;inset:0;background:rgba(0,0,0,.4)"></div></div>`,
+    hold: ['ensure the "Free" Heading is visible', 'ensure the "Hero" Image is visible'],
+    refused: ['ensure the "Title" Heading is visible', 'ensure the "Linked" Heading is visible'],
+  },
+  'a button its style lets clicks through, and one under a clear file field': {
+    html: `<a class="btn" role="button" href="#n" style="pointer-events:none">Next</a>
+      <div style="position:relative;display:inline-block"><button>Choose file</button><input type="file" style="position:absolute;inset:0;opacity:0"></div>`,
+    hold: ['ensure the "Next" Button is visible', 'ensure the "Choose file" Button is visible'],
+    refused: ['click the "Next" Button'],
+  },
+  'a page that does not scroll': {
+    html: `<style>body{overflow:hidden}</style><p>Here</p><div style="height:2000px"></div><button>Low</button>`,
+    hold: ['ensure the "Here" Text is visible', 'ensure no "Low" Button exists'],
+    refused: ['ensure the "Low" Button is visible', 'click the "Low" Button'],
+  },
+  'a page that hides what stands beside it, and a sheet put away under the window': {
+    html: `<style>body{overflow-x:hidden}</style><div style="position:absolute;left:1400px;top:10px">Beside</div><div style="height:2000px"></div><button ${said('low')}>Low</button>
+      <div style="position:fixed;left:0;right:0;bottom:-300px;height:250px;background:#eee">Filters</div>`,
+    hold: ['click the "Low" Button, then ensure the "low" Text is visible'],
+    refused: ['ensure the "Beside" Text is visible', 'ensure the "Filters" Text is visible'],
+  },
+  'a dialog that holds the page still while it is open': {
+    html: `<style>.held{overflow:hidden}</style><div style="height:2000px"></div><button ${said('low')}>Low</button>
+      <div id="ask" role="dialog" style="position:fixed;left:300px;top:100px;width:300px;height:200px;background:#fff">Sure? <button onclick="ask.remove(); document.body.className = ''">Yes</button></div>
+      <img src="data:," alt="" onerror="document.body.className = 'held'">`,
+    hold: [
+      'ensure the "Low" Button exists',
+      'click the "Yes" Button, then click the "Low" Button, then ensure the "low" Text is visible',
+    ],
+    refused: ['ensure the "Low" Button is visible', 'click the "Low" Button'],
+  },
+  'a list that scrolls, further down a page': {
+    html: `<div style="height:700px"></div><div style="height:200px;overflow:auto"><div style="height:600px"></div><button ${said('deep')}>Deep go</button><div style="height:300px"></div></div><div style="height:900px"></div>`,
+    hold: ['click the "Deep go" Button, then ensure the "deep" Text exists'],
+  },
+  'a list and a frame taller than the window, further down a page': {
+    html: `<div style="height:500px"></div><div style="height:1600px;overflow:auto"><div style="height:2600px"></div><button ${said('deep')}>In the list</button><div style="height:300px"></div></div>
+      <iframe width="300" height="1500" srcdoc="<body style='margin:0'><div style='height:2500px'></div><button onclick='this.textContent=1'>In the frame</button><div style='height:300px'></div></body>"></iframe>`,
+    hold: [
+      'click the "In the list" Button, then ensure the "deep" Text exists',
+      'click the "In the frame" Button, then ensure the "1" Button is visible',
+    ],
+  },
+  'a chat with its newest line below, and a row and a page that read from right to left': {
+    html: `<style>html{direction:rtl}</style><div style="height:150px;width:300px;overflow:auto;display:flex;flex-direction:column-reverse">
+      ${Array.from({ length: 40 }, (_, i) => `<p style="margin:4px"><button ${said(`line ${i}`)}>Line ${i}</button></p>`).join('')}</div>
+      <div style="width:300px;overflow:auto;white-space:nowrap">${Array.from({ length: 20 }, (_, i) => `<button style="width:80px" ${said(`cell ${i}`)}>Cell ${i}</button>`).join('')}</div>
+      <div style="width:3000px"><button style="float:left" ${said('far')}>Far</button>Near</div>`,
+    hold: [
+      'click the "Line 35" Button, then click the "Line 0" Button, then ensure the "line 0" Text is visible',
+      'click the "Cell 17" Button, then ensure the "cell 17" Text is visible',
+      'click the "Far" Button, then ensure the "far" Text exists',
+    ],
+  },
   'buttons the page gives no value': {
     html: `<form ${said('').replace('onclick', 'data-x')}><input name="q"><input type="submit" ${said('sent')}><input type="reset" ${said('cleared')} style="text-transform:uppercase"></form>`,
     hold: [
@@ -184,6 +256,11 @@ test('scrolling to a thing in a list in a frame brings it into view', async ({ p
   expect(link.y + link.height).toBeLessThanOrEqual(Math.min(height, box.y + box.height) + 1);
   const inner = await page.frameLocator('iframe').locator('div').nth(1).evaluate((d) => [d.scrollTop, d.ownerDocument.defaultView.scrollY]);
   expect(Math.min(...inner)).toBeGreaterThan(0);
+});
+test('a click on what is seen under something clear says where it would land', async ({ page }) => {
+  await show(page, '<div style="position:relative;width:300px"><h3>Card</h3><a href="#a" style="position:absolute;inset:0"></a></div><button style="pointer-events:none">Next</button>');
+  await expect(pb('click the "Card" Heading', quick)).rejects.toThrow(/seen, but a click on it lands on n\\d+ \\(a\\), which lies clear over it/);
+  await expect(pb('click the "Next" Button', quick)).rejects.toThrow(/seen, but a click on it goes to .* which holds it: its style lets a click through/);
 });
 test('with scrolling left to the test, what a frame has scrolled away is not visible yet', async ({ page }) => {
   await show(page, ${JSON.stringify(frame())});
