@@ -15,7 +15,7 @@ import { editDistance } from '../registry/index.ts';
 import { opensReference, referenceEnd } from '../template/index.ts';
 import { type Compiled, compile, hashDefinitions, type Problem } from './compile.ts';
 import { ADVERB_SITES, type AdverbSite, type Definitions, type TemplateDef } from './language.ts';
-import { type Misfit, misfits } from './fits.ts';
+import { type Asked, type Misfit, misfits, type Unmeant, unmeant } from './fits.ts';
 import { buildTables, type Node, parse, type Tables, type Token } from './lr.ts';
 
 /**
@@ -51,6 +51,12 @@ export interface Engine {
    * whoever knows the value types' own readings. Absent: nothing is said of a written value's tags.
    */
   valueTypesOf?: (written: string) => string[];
+  /**
+   * Whether nothing gives a word a meaning where it stands (a project's adverb nothing defines, a
+   * state nothing tells of a Button), from whoever knows what the words mean: why, and what may
+   * give it one. Absent: every word of the grammar is taken to mean something.
+   */
+  meansNothing?: (word: Asked) => Pick<Unmeant, 'message' | 'cause'> | undefined;
   problems: Problem[];
   hash: string;
 }
@@ -531,6 +537,8 @@ type ReadResult =
       tryThis?: string[];
       /** The word that does not fit what it is said of, and the tag missing, when that is the stop. */
       lacks?: Misfit;
+      /** The word nothing gives a meaning where it stands, when that is the stop. */
+      unmeant?: Unmeant;
     };
 
 /** Marks that end a piece: putting one in would "fix" almost any line, so no hint offers them. */
@@ -848,6 +856,9 @@ export function read(engine: Engine, text: string, opts: ReadOptions = {}): Read
   // that lacks it is no line of the grammar, whoever wrote it.
   const misfit = opts.fits === false ? undefined : misfits(engine, reading)[0];
   if (misfit) return { ok: false, at: misfit.at, message: misfit.message, lacks: misfit };
+  // A word nothing gives a meaning says nothing, and a line is never read as if it were not there.
+  const nothing = opts.fits === false ? undefined : unmeant(engine, reading);
+  if (nothing) return { ok: false, at: nothing.at, message: nothing.message, unmeant: nothing };
   if (orphan) {
     const t = engine.templates.get(baseId(orphan.is)) as TemplateDef;
     return {

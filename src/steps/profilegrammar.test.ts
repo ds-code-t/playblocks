@@ -67,10 +67,11 @@ test('a change the proof refuses is never written: a clash, a fixed or structure
       )
     ).ok,
   );
-  assert.ok(
-    read(stepEngine(dir, ['default', 'Pega', 'Pega/Claims']), 'click the Button beside the Table').ok,
-  );
-  assert.equal(read(stepEngine(dir, ['default']), 'click the Button beside the Table').ok, false);
+  // (Whether anything gives it a meaning is another question: meaning.test.ts.)
+  const reads = (chain: string[]) =>
+    read(stepEngine(dir, chain), 'click the Button beside the Table', { fits: false }).ok;
+  assert.ok(reads(['default', 'Pega', 'Pega/Claims']));
+  assert.equal(reads(['default']), false);
   assert.match(readFileSync(join(dir, 'profiles', 'Pega', 'grammar.json'), 'utf8'), /"beside"/);
 });
 

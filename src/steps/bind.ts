@@ -41,7 +41,6 @@ import type { KeysBySystem } from '../driver/index.ts';
 import type { Check, Claim, Filter, Operand, Position, Thing, Value, ValueList } from '../lexicon/index.ts';
 import {
   checkQuantifiedSlots,
-  definitionOf,
   DURATION_UNITS,
   hasReading,
   comparesValues,
@@ -259,7 +258,7 @@ function partOf(r: Reading, c: BindCtx): Filter | undefined {
     const cl = (fs[0] as N).claim as N;
     if (isNode(cl) && idOf(cl) === 'claimverb.claim' && cl.obj !== undefined) {
       const o = operand(cl.obj as Reading, c);
-      const m = modifierOf(str(cl.adverb));
+      const m = modifierOf(str(cl.adverb), c.engine.defs);
       return {
         kind: 'part',
         part,
@@ -592,7 +591,7 @@ function claimOf(r: Reading, c: BindCtx): Bound {
   const past = pastOf(r.tense as Reading) || tagOf(r) === 'past';
   const mod = (o: Operand): Operand =>
     r.adverb && o.kind === 'value'
-      ? { ...o, modifier: modifierOf(str(r.adverb)) }
+      ? { ...o, modifier: modifierOf(str(r.adverb), c.engine.defs) }
       : r.adverb && o.kind === 'list'
         ? { ...o, items: o.items.map(mod) }
         : o;
@@ -2708,37 +2707,19 @@ export function bindLine(line: string, engine: Engine): Plan {
     const { unknown } = r;
     const near = unknown ? nearestWords(unknown, lookup(unknown).near) : [];
     throw new PbError('E_INPUT', `cannot read "${line}": ${r.message}`, {
-      possibleCause: r.tryThis?.length
-        ? `this may be because a small change is needed: ${r.tryThis[0]}`
-        : r.expected?.length
-          ? `this may be because something else stands there: ${r.expected.slice(0, 8).join(', ')}`
-          : near.length
-            ? `this may be a misspelling of ${near.map((w) => `"${w}"`).join(' or ')} (grammar.lookup <word> says what a word does)`
-            : unknown
-              ? `the grammar has nothing like "${unknown}" (npx playblocks phrases lists the forms)`
-              : undefined,
+      possibleCause: r.unmeant
+        ? r.unmeant.cause
+        : r.tryThis?.length
+          ? `this may be because a small change is needed: ${r.tryThis[0]}`
+          : r.expected?.length
+            ? `this may be because something else stands there: ${r.expected.slice(0, 8).join(', ')}`
+            : near.length
+              ? `this may be a misspelling of ${near.map((w) => `"${w}"`).join(' or ')} (grammar.lookup <word> says what a word does)`
+              : unknown
+                ? `the grammar has nothing like "${unknown}" (npx playblocks phrases lists the forms)`
+                : undefined,
       ...(r.tryThis?.length ? { candidates: r.tryThis } : near.length ? { candidates: near } : {}),
     });
-  }
-  // A reserved word (`where`) holds its place in the grammar but means nothing until a profile gives
-  // it a meaning: written with none in force, the line is refused.
-  const reserved = new Set(engine.defs.words.filter((w) => w.tags?.includes('reserved')).map((w) => w.key));
-  if (reserved.size) {
-    const seen: string[] = [];
-    const walk = (x: unknown): void => {
-      if (Array.isArray(x)) x.forEach(walk);
-      else if (isNode(x))
-        for (const [k, v] of Object.entries(x)) {
-          if (k === 'word' && typeof v === 'string' && reserved.has(v)) seen.push(v);
-          else walk(v);
-        }
-    };
-    walk(r.reading);
-    const loose = seen.find((w) => !definitionOf('coupling', w));
-    if (loose)
-      throw new PbError('E_INPUT', `cannot read "${line}": \`${loose}\` has no meaning in this profile`, {
-        possibleCause: `this may be because \`${loose}\` is reserved: a profile gives it a meaning (defineDefinition('coupling', '${loose}', …)); \`with\` or \`containing\` may say what is meant`,
-      });
   }
   const c: BindCtx = { line, engine };
   const sentences =

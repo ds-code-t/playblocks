@@ -12,6 +12,10 @@
 // of them ask here. Three things are not known until a step runs, and nothing is said of them: a
 // bare reference (`it`, `{{row}}`), a type that only says where a thing sits (the Parent of a
 // thing), and a thing compared as a value (its text may be a number or not).
+//
+// And does a word say anything where it stands: a project may add a word and give it no meaning, or
+// one only of some things. What the words mean is not the grammar's to know, so that is asked of
+// whoever does, over the same walk of the reading.
 import { hasReference, isReference } from '../template/index.ts';
 import type { Engine, Reading, ReadingNode } from './engine.ts';
 import type { Definitions, Needs, WordDef } from './language.ts';
@@ -213,13 +217,28 @@ function actedOn(engine: Engine, n: N, word: WordDef): unknown {
   return n.a ?? n.b;
 }
 
+/** A word of a reading that says something, where it stands and what it says it of. */
+export interface Asked {
+  at: number;
+  /** Its kind in the grammar (`state`, `adverb`, `relation` …) and its key. */
+  kind: string;
+  key: string;
+  /** What it is said of: a verb the things it acts on, an adverb the word it stands before. */
+  of: SaidOf[];
+  /** What it holds on its right, when it holds anything known before the step runs. */
+  holds?: 'thing' | 'value';
+  /** The adverb written before it. */
+  adverb?: string;
+}
+
 /**
- * Every word of a reading that does not fit what it is said of, in the order written. An empty list
- * is the grammar's yes: nothing here is refused later.
+ * Every word of a reading that says something, with what it says it of: the one walk both questions
+ * about a word are asked over, whether it fits there (`misfits`) and whether anything gives it a
+ * meaning there (`unmeant`).
  */
-export function misfits(engine: Engine, reading: Reading | Reading[]): Misfit[] {
+function asked(engine: Engine, reading: Reading | Reading[]): Asked[] {
   const { defs } = engine;
-  const out: Misfit[] = [];
+  const out: Asked[] = [];
   const ask = (
     kind: string,
     key: unknown,
@@ -227,28 +246,18 @@ export function misfits(engine: Engine, reading: Reading | Reading[]): Misfit[] 
     of: SaidOf[],
     opts: { holds?: 'thing' | 'value'; adverb?: unknown } = {},
   ): void => {
-    const word = typeof key === 'string' ? wordOf(defs, kind, key) : undefined;
-    if (!word?.needs) return;
+    if (typeof key !== 'string') return;
     const adverb = typeof opts.adverb === 'string' ? opts.adverb : undefined;
-    for (const said of of) {
-      const tag = lacks(engine, word, said, { holds: opts.holds, adverb });
-      if (!tag) continue;
-      const gives = defs.words.filter((w) => w.kind === 'adverb' && w.supplies === tag).map((w) => w.key);
-      // What is asked of a thing is asked of the thing a part is read from.
-      const of = named(
-        said.is === 'value' && said.owner && defs.tags?.[tag]?.of !== 'value' ? said.owner : said,
-      );
-      out.push({
-        at,
-        word: word.key,
-        kind,
-        tag,
-        of,
-        message: `"${word.key}" needs the tag ${tag}, which ${of} does not carry${
-          gives.length ? `; ${gives.join(' or ')} gives it one (${gives[0]} ${word.key})` : ''
-        }`,
-      });
-    }
+    out.push({
+      at,
+      kind,
+      key,
+      of,
+      ...(opts.holds ? { holds: opts.holds } : {}),
+      ...(adverb ? { adverb } : {}),
+    });
+    // The adverb is said of the word it stands before.
+    if (adverb) out.push({ at, kind: 'adverb', key: adverb, of: [{ is: 'word', kind, key }] });
   };
   const states = (s: unknown, at: number, of: SaidOf[]): void => {
     if (typeof s === 'string') ask('state', s, at, of);
@@ -282,6 +291,11 @@ export function misfits(engine: Engine, reading: Reading | Reading[]): Misfit[] 
       case 'claim.state.where':
         states(c.states, c.at, of);
         if (c.where !== undefined) claim(c.where, of);
+        return;
+      case 'claim.is':
+        // `is loosely "Ada"`: `is` compares as `equals` does.
+        if (c.adverb !== undefined) ask('claimverb', 'equals', c.at, of, { adverb: c.adverb });
+        visit(c.what);
         return;
       case 'relation.claim':
       case 'relation.filter':
@@ -332,10 +346,13 @@ export function misfits(engine: Engine, reading: Reading | Reading[]): Misfit[] 
         if (!word) continue;
         // A verb acts on things: a value it acts on (a cookie, a saved name) is asked nothing.
         const things = saidOf(actedOn(engine, r, word)).filter((x) => x.is !== 'value');
-        ask('verb', word.key, r.at, things, { holds: 'thing' });
-        ask('adverb', r.adverb, r.at, [{ is: 'word', kind: 'verb', key: word.key }]);
+        ask('verb', word.key, r.at, things, { holds: 'thing', adverb: r.adverb });
       }
     }
+    // A how-many word says how many of what stands after it must pass or are taken.
+    const many = id === 'of.quant' ? r.word : r.det;
+    if (typeof many === 'string' && wordOf(defs, 'quantifier', many))
+      ask('quantifier', many, r.at, saidOf(r));
     if (r.states !== undefined) states(r.states, r.at, saidOf(r));
     if (r.filters !== undefined) claim(r.filters, saidOf(r));
     if (id === 'noun.part') {
@@ -349,6 +366,64 @@ export function misfits(engine: Engine, reading: Reading | Reading[]): Misfit[] 
   }
   visit(reading);
   return out.sort((a, b) => a.at - b.at);
+}
+
+/**
+ * Every word of a reading that does not fit what it is said of, in the order written. An empty list
+ * is the grammar's yes: nothing here is refused later.
+ */
+export function misfits(engine: Engine, reading: Reading | Reading[]): Misfit[] {
+  const { defs } = engine;
+  const out: Misfit[] = [];
+  for (const { at, kind, key, of, holds, adverb } of asked(engine, reading)) {
+    const word = wordOf(defs, kind, key);
+    if (!word?.needs) continue;
+    for (const said of of) {
+      const tag = lacks(engine, word, said, { holds, adverb });
+      if (!tag) continue;
+      const gives = defs.words.filter((w) => w.kind === 'adverb' && w.supplies === tag).map((w) => w.key);
+      // What is asked of a thing is asked of the thing a part is read from.
+      const of = named(
+        said.is === 'value' && said.owner && defs.tags?.[tag]?.of !== 'value' ? said.owner : said,
+      );
+      out.push({
+        at,
+        word: word.key,
+        kind,
+        tag,
+        of,
+        message: `"${word.key}" needs the tag ${tag}, which ${of} does not carry${
+          gives.length ? `; ${gives.join(' or ')} gives it one (${gives[0]} ${word.key})` : ''
+        }`,
+      });
+    }
+  }
+  return out;
+}
+
+/** A word that says nothing where it stands: nothing gives it a meaning there. */
+export interface Unmeant {
+  at: number;
+  kind: string;
+  word: string;
+  message: string;
+  /** What may give it one, for the refusal's possible cause. */
+  cause: string;
+}
+
+/**
+ * The first word of a reading that nothing gives a meaning where it stands, asked of whoever knows
+ * what the words mean (`Engine.meansNothing`): a line that holds one says less than it is written to
+ * say, so it is refused like a word that does not fit. The grammar alone knows no meanings and
+ * takes every word it has as meaning something.
+ */
+export function unmeant(engine: Engine, reading: Reading | Reading[]): Unmeant | undefined {
+  if (!engine.meansNothing) return undefined;
+  for (const q of asked(engine, reading)) {
+    const no = engine.meansNothing(q);
+    if (no) return { at: q.at, kind: q.kind, word: q.key, ...no };
+  }
+  return undefined;
 }
 
 /** A word's need in words: `the tag draggable`, or one for each thing it may hold. */

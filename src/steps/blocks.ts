@@ -67,6 +67,9 @@ export function blocksDir(cwd = process.cwd()): string {
 
 const loaded = new Set<string>();
 
+/** Whether the code of a blocks folder has run in this process: what it defines is in force. */
+export const blocksRan = (dir: string): boolean => loaded.has(dir);
+
 /** Load every TypeScript or JavaScript file in the blocks folder, once per process. */
 export async function loadBlocks(cwd = process.cwd()): Promise<void> {
   await loadBlocksIn(blocksDir(cwd));

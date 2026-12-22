@@ -760,4 +760,5 @@ export async function loadSelectorFiles(root: string): Promise<void> {
   setOverrides(overrides);
   selectorsFrom = root;
   selectorsSig = sig;
+  (await import('./core.ts')).typesReadOf(root);
 }

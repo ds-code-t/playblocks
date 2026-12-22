@@ -35,6 +35,8 @@ export {
   slotOf,
   stateByVariant,
   stateShows,
+  tellsState,
+  typesTelling,
   type Variants,
   variantFind,
   variantList,

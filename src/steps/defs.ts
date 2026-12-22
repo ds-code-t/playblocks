@@ -10,7 +10,7 @@ import { join, relative } from 'node:path';
 import { DEFINITIONS, type Definitions, type WordDef } from '../backbone/index.ts';
 import { catalog } from '../data/index.ts';
 import { CATALOG, PACKS } from '../element-types/index.ts';
-import { definitionOf, valueTypeDef } from '../lexicon/index.ts';
+import { valueTypeDef } from '../lexicon/index.ts';
 import { toPosix } from '../paths/index.ts';
 import {
   type DefEntry,
@@ -26,6 +26,7 @@ import {
 import { MASTER_FILE, readMaster } from '../settings/index.ts';
 import { GRAMMAR_FILE, profileGrammarFile, stepDefinitions } from './core.ts';
 import { kindHere, wordKind } from './kinds.ts';
+import { comparesHere } from './meaning.ts';
 import { PROFILES_DIR, profileSettings, readProfileFolder } from './profiles.ts';
 
 const SHIPPED = 'PlayBlocks';
@@ -131,7 +132,7 @@ const wordEntry = (w: WordDef): Omit<DefEntry, 'where'> => ({
 
 /** A reserved word with no meaning in force: the grammar keeps its place, and nothing offers it. */
 function unmeant(w: WordDef): boolean {
-  return !!w.tags?.includes('reserved') && !definitionOf('coupling', w.key);
+  return !!w.tags?.includes('reserved') && !comparesHere(w.key);
 }
 
 function grammarEntries(d: Definitions): {

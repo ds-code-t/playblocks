@@ -46,6 +46,16 @@ test('one in the background is waited for', async () => {
   await pb('ensure the "Upload" Step is passed');
 });
 
+test('a name nothing has is not run in the background either', async () => {
+  for (const line of ['run "Nobody" in the background', 'run flow "Nobody" in the background', 'run "Nobody"'])
+    await expect(pb(line)).rejects.toThrow(/(nothing to run|no flow) called "Nobody"/);
+  // It left no record behind that a later step would take for a run.
+  await pb('ensure the "Nobody" Step does not exist');
+  await pb('run "Greet" in the background');
+  await pb('wait for the "Greet" Step');
+  await pb('ensure the "Greet" Step is passed');
+});
+
 test('one nothing has run is no answer, except to whether it exists', async () => {
   await pb('ensure the "Uplaod" Step does not exist');
   for (const claim of ['is passed', 'is not failed'])
@@ -69,5 +79,5 @@ test("a check on a named step asks the run's record of it", async (t) => {
     't.spec.ts': SPEC,
   });
   const s = await runTests(dir, {});
-  assert.deepEqual([s.passed, s.failed], [5, 0]);
+  assert.deepEqual([s.passed, s.failed], [6, 0]);
 });

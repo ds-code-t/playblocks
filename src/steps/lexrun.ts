@@ -220,7 +220,8 @@ function pageAdapter(deps: PageDeps): Adapter<PageNode> {
               // How close counts is the placed thing's own (its type's relations part), 200 pixels unset.
               return Math.hypot(cx(a) - cx(b), cy(a) - cy(b)) <= nearPixels(types?.self) && x !== y;
             default:
-              return false;
+              // A line that holds a place word with no meaning is refused as it is read (meaning.ts).
+              throw new PbError('E_INPUT', `nothing says when one thing is \`${word}\` another`);
           }
         }
       }

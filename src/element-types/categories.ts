@@ -19,6 +19,7 @@ import { definitionOf, formByRule, pluralOf, profilesInForce } from '../lexicon/
 import { readFileSync } from 'node:fs';
 import { PbError } from '../registry/index.ts';
 import { CATALOG } from './catalog.ts';
+import { stateRow } from './states.ts';
 import { onBranchChange, treeTypes, treeValue } from './tree.ts';
 
 /** The routes quoted words can take to an element of a type (words first). */
@@ -783,6 +784,31 @@ export function stateShows(
   if (slot) return slot;
   const meant = definitionOf('state', state, { type, variant, profiles: profilesInForce() });
   return meant ? { value: meant.def.shows, from: meant.from } : undefined;
+}
+
+/** Whether a way of showing a state leads anywhere: `builtin:<state>` to a state with a shipped row. */
+const leads = (way: string): boolean => {
+  if (!way.startsWith('builtin:')) return true;
+  const other = way.slice('builtin:'.length);
+  return other === 'pickable' || !!stateRow(other)?.snapshot;
+};
+
+/**
+ * Whether anything tells a state of an element of a type: the shipped row, the type or one of its
+ * variants, a type it is a kind of, a profile in force or the project. With no type: whether
+ * anything tells it of any element.
+ */
+export function tellsState(state: string, type?: string): boolean {
+  const way = stateShows(state, type);
+  if (way) return leads(way.value);
+  return !!stateRow(state)?.snapshot || stateByVariant(state, type).own.size > 0;
+}
+
+/** The types in force that say for themselves how a state shows, in their own part or a variant's. */
+export function typesTelling(state: string): string[] {
+  return typeNames('in force')
+    .map((t) => t.name)
+    .filter((t) => !!slotOf(t, 'states', state) || stateByVariant(state, t).own.size > 0);
 }
 
 /** The root of the element types: every type is a kind of it. */

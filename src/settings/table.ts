@@ -3,7 +3,7 @@
 // label, default and choices), its group in the panel, whether it is run-wide, and how a block's
 // value joins the one above. The settings type, the defaults, the check, the join, the
 // environment's variable names, the panel's rows and the registry's entries are read from the rows.
-import { PROJECT_PARTS } from '../backbone/index.ts';
+import { PROJECT_PARTS, projectProblem } from '../backbone/index.ts';
 import { NETWORK_DEFAULTS, type NetworkSettings } from '../config/index.ts';
 import { HEAP_VALVE_DEFAULT } from '../data/index.ts';
 import { BLANKS } from '../lexicon/index.ts';
@@ -249,11 +249,8 @@ function noKeyInSettings(v: Record<string, unknown>, name: string, where: string
 }
 
 function grammarParts(v: Record<string, unknown>, name: string, where: string): void {
-  if (!Object.keys(v).every((x) => PROJECT_PARTS.includes(x)))
-    throw new PbError(
-      'E_INPUT',
-      `setting "${name}" in ${where} is a grammar: { ${PROJECT_PARTS.join(', ')} }`,
-    );
+  const wrong = projectProblem(v);
+  if (wrong) throw new PbError('E_INPUT', `setting "${name}" in ${where} is a grammar: ${wrong}`);
 }
 
 /** Set by the services' definitions (they are read above this module): checks a services value. */

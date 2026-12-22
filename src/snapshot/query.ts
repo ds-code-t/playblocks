@@ -16,6 +16,7 @@ import {
   nearPixels,
   seeksUnseen,
   slotOf,
+  typesTelling,
 } from '../element-types/index.ts';
 import { editDistance, PbError } from '../registry/index.ts';
 import type { Box, Level, RevealAction, SNode } from './model.ts';
@@ -104,23 +105,42 @@ function nodeTextMatches(n: SNode, text: string, d: Description, snap?: Snapshot
 
 /**
  * Whether a node shows a state: what a type, a profile or the project says of it here (`own`, a
- * selector on the canonical markup), else the state's snapshot rule in the state table. `not
- * <state>` holds where the state does not.
+ * selector or a query), else the state's snapshot rule in the state table. `not <state>` holds
+ * where the state does not. Undefined: nothing tells it of this element, so neither holds.
  */
-export function stateOk(n: SNode, s: string, own?: string, snap?: Snapshot): boolean {
-  if (s.startsWith('not ')) return !stateOk(n, s.slice(4), own, snap);
+export function stateOk(n: SNode, s: string, own?: string, snap?: Snapshot): boolean | undefined {
+  if (s.startsWith('not ')) {
+    const is = stateOk(n, s.slice(4), own, snap);
+    return is === undefined ? undefined : !is;
+  }
   // Another state's shipped way, by name.
   if (own?.startsWith('builtin:')) return stateOk(n, own.slice('builtin:'.length), undefined, snap);
-  if (own) {
-    try {
-      return n.el.matches(frameCss(own));
-    } catch {
-      return false;
-    }
-  }
+  if (own) return matchesWay(n, own, snap);
   // "pickable" is no state word: a type's slot may name it (an option a person could pick now).
   if (s === 'pickable') return snap ? pickable(snap, n) : n.level === 'visible';
-  return stateRow(s)?.snapshot?.(n) ?? n.states.includes(s);
+  return stateRow(s)?.snapshot?.(n);
+}
+
+/** What each query a state is told by finds in a snapshot. */
+const foundWays = new WeakMap<Snapshot, Map<string, Set<SNode>>>();
+
+/** Whether a node is what a state's way finds: a CSS selector on the canonical markup, or a query. */
+function matchesWay(n: SNode, way: string, snap?: Snapshot): boolean {
+  let css: string;
+  try {
+    css = frameCss(way);
+    return n.el.matches(css);
+  } catch (e) {
+    // Not a selector: a query of the query language, asked of the whole snapshot once. One that is
+    // neither stops the step, as the reader of the query says.
+    if (!snap) throw e;
+  }
+  const by = foundWays.get(snap) ?? new Map<string, Set<SNode>>();
+  foundWays.set(snap, by);
+  let found = by.get(way);
+  if (!found)
+    by.set(way, (found = new Set(select(snapshotBackend(snap, { mode: 'full' }), way).nodes as SNode[])));
+  return found.has(n);
 }
 
 /**
@@ -152,7 +172,8 @@ function pickable(snap: Snapshot, n: SNode): boolean {
 /**
  * How each state shows for a type in this snapshot, when something nearer than its shipped row
  * says: by the variant an element matches first, as the page's engine reads it, else by the type.
- * Undefined: the shipped row (`stateOk` without a way).
+ * Where no type is said (`it`, a kept element) or the one said does not tell the state, by a type
+ * the element is that does. Undefined: the shipped row (`stateOk` without a way).
  */
 export function stateWay(
   snap: Snapshot,
@@ -172,8 +193,18 @@ export function stateWay(
       const k = finds.findIndex((f) => f.has(n));
       if (k >= 0 && ways.own.has(vs[k].name)) return stateShows(st, type, vs[k].name)?.value;
     }
-    return stateShows(st, type)?.value;
+    const way = stateShows(st, type)?.value;
+    if (way !== undefined || stateRow(st)?.snapshot) return way;
+    for (const own of typesTelling(st))
+      if (own !== type && isOfType(snap, n, own)) return stateWay(snap, own)(state, n);
+    return undefined;
   };
+}
+
+/** Whether an element is one of a type, whatever it was found by. */
+function isOfType(snap: Snapshot, n: SNode, type: string): boolean {
+  const all = thingQuery({ category: type, exact: true, states: [], context: [], every: true });
+  return query(snap, all, { mode: 'full' }).some((m) => m.ref === n.ref);
 }
 
 /** How names are read from attributes where a step finds: the prefixes and noise words dropped, the attributes that hold names, and whether icon pictures name. */
@@ -389,6 +420,8 @@ export function matchDescription(
     ? new Set(select(snapshotBackend(snap, { mode: 'full' }), cat.query).nodes)
     : undefined;
   const shows = stateWay(snap, d.category);
+  /** A state nothing tells of an element describes it neither way. */
+  const has = (n: SNode) => (s: string) => stateOk(n, s, shows(s, n), snap) === true;
   let list = pool.filter((n) => {
     if (fromQuery && !fromQuery.has(n)) return false;
     if (n.tag === 'html' || n.tag === 'body' || n.tag === 'head') return false;
@@ -397,7 +430,7 @@ export function matchDescription(
     if (d.text !== undefined && !nodeTextMatches(n, d.text, d, snap, readsHeld)) return false;
     // What a field holds is what a person sees in it.
     if (human && !readsHeld && !shownOk(snap, n, d, !!cat?.hiddenNames)) return false;
-    return d.states.every((s) => stateOk(n, s, shows(s, n), snap));
+    return d.states.every(has(n));
   });
   if (!cat?.roles.length) list = innermost(snap, list);
   // Words first: the type's routes from the quoted words join the set, page order (not where the
@@ -422,7 +455,7 @@ export function matchDescription(
             // In human mode an element not shown yet is called only by its own words, never by
             // words a route found elsewhere on the page.
             (!human || !behind(n) || d.text === undefined || reachableNamed(n, d)) &&
-            d.states.every((s) => stateOk(n, s, shows(s, n), snap)),
+            d.states.every(has(n)),
         );
       // A type whose own words count only where nothing else names it (a Cell under a column
       // header is called by the header) is found by its routes alone.
@@ -444,7 +477,7 @@ export function matchDescription(
       (n) =>
         inPool.has(n) &&
         (d.text === undefined || nodeTextMatches(n, d.text, d, snap, readsHeld)) &&
-        d.states.every((s) => stateOk(n, s, shows(s, n), snap)),
+        d.states.every(has(n)),
     );
     list = [...new Set([...list, ...extra])].sort((a, b) => a.order - b.order);
   }

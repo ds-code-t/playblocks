@@ -38,7 +38,10 @@ test("parse and hints read with the grammar of the project they are asked in, no
   writeFileSync(join(dir, 'package.json'), '{ "type": "module" }\n');
   writeFileSync(
     join(dir, 'grammar.json'),
-    `${JSON.stringify({ words: [{ key: 'archived', kind: 'state', about: 'Moved to the archive.' }] })}\n`,
+    `${JSON.stringify({
+      words: [{ key: 'archived', kind: 'state', about: 'Moved to the archive.' }],
+      meanings: { 'state:archived': { shows: '.gone' } },
+    })}\n`,
   );
   const line = 'ensure the "Case 7" Row is archived';
   const ask = (...a: string[]) => main(a, { out: () => {}, cwd: dir, env: {} });

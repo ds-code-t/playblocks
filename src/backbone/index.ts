@@ -17,7 +17,7 @@ export {
   show,
   unknownNames,
 } from './engine.ts';
-export { lacks, misfits, type SaidOf, saidOf } from './fits.ts';
+export { type Asked, lacks, misfits, type SaidOf, saidOf, type Unmeant } from './fits.ts';
 export { EXAMPLES, REFUSED } from './examples.ts';
 export type { Definitions, TagDef, TemplateDef, WordDef } from './language.ts';
 export { tagLibrary, wordsOffMenus, wordsTagged } from './tags.ts';
@@ -25,6 +25,7 @@ export {
   loadProject,
   PROJECT_PARTS,
   type ProjectDefinitions,
+  projectProblem,
   proofFileOf,
   proveProject,
   readProject,

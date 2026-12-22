@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { tempDir } from '../../scripts/testkit.ts';
+import { stateShows } from '../element-types/index.ts';
 import { invoke, Registry, SURFACES } from '../registry/index.ts';
 import { bindLine, defineBinder } from './bind.ts';
 import { stepEngine, useGrammar } from './core.ts';
@@ -216,9 +217,19 @@ test("a block's own profile that changes words: its steps read with them, proved
   const { profile } = await import('../settings/index.ts');
   const line = 'ensure the "Case" Row is archived';
   withScope('test', 'archive', () => {
-    profile({ grammar: { words: [{ key: 'archived', kind: 'state', about: 'Moved to the archive.' }] } });
+    const words = [{ key: 'archived', kind: 'state', about: 'Moved to the archive.' }];
+    profile({ grammar: { words, meanings: { 'state:archived': { shows: '.gone' } } } });
     assert.equal(parseSentence(line).actions[0]?.expect, 'archived');
+    // What the block says it means is in force in the block, over what is around it.
+    assert.equal(stateShows('archived', 'Row')?.value, '.gone');
+    withScope('step', 'inner', () => {
+      profile({ grammar: { meanings: { 'state:archived': { shows: '.moved' } } } });
+      assert.equal(parseSentence(line).actions[0]?.expect, 'archived');
+      assert.equal(stateShows('archived', 'Row')?.value, '.moved');
+    });
+    assert.equal(stateShows('archived', 'Row')?.value, '.gone');
   });
+  assert.equal(stateShows('archived', 'Row'), undefined);
   assert.throws(() => parseSentence(line), /"archived" is not a known word/);
   withScope('test', 'clash', () => {
     profile({ grammar: { words: [{ key: 'click', kind: 'state' }] } });

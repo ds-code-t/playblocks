@@ -1,7 +1,8 @@
 // What a person sees of an element, read from the frame: the one reader both adapters give a
 // check (`Seen`) and a doer that asks what an element is (`Look`). The page adapter and the driver
 // adapter differ only in how they find the element's node in the frame.
-import { getCategory } from '../element-types/index.ts';
+import { getCategory, typesTelling } from '../element-types/index.ts';
+import { PbError } from '../registry/index.ts';
 import { MARKER_TYPE, markersIn, type Snapshot, type SNode, stateOk, stateWay } from '../snapshot/index.ts';
 import { currentSettings } from '../settings/index.ts';
 import type { Look, Seen } from './surface.ts';
@@ -15,6 +16,16 @@ export function inWindow(snap: Snapshot, n: SNode): boolean {
   const w = snap.viewport;
   if (!b || !w.w || !w.h) return true;
   return b.x + b.w > w.x && b.y + b.h > w.y && b.x < w.x + w.w && b.y < w.y + w.h;
+}
+
+/** A state nothing tells of the element at hand: an error, never an answer either way. */
+function cannotTell(word: string, n: SNode): PbError {
+  const types = typesTelling(word);
+  return new PbError('E_INPUT', `nothing says how \`${word}\` shows on this ${n.role}`, {
+    possibleCause: types.length
+      ? `this may be because only ${types.join(' and ')} ${types.length > 1 ? 'say' : 'says'} how it shows, and this is none`
+      : `this may be because the state has no meaning here ("state:${word}": { "shows": "<selector>" } in a grammar.json gives it one)`,
+  });
 }
 
 /** What a person sees of an element, as the frame has it. */
@@ -31,7 +42,11 @@ export function seenOf(snap: Snapshot, n: SNode): Seen {
           .map((o) => (o.name || o.text).trim())
           .join(', ')
       : undefined;
-  const state = (word: string, type?: string) => stateOk(n, word, stateWay(snap, type)(word, n), snap);
+  const state = (word: string, type?: string): boolean => {
+    const is = stateOk(n, word, stateWay(snap, type)(word, n), snap);
+    if (is === undefined) throw cannotTell(word, n);
+    return is;
+  };
   return {
     tag: n.tag,
     // A text field's text is what is typed in it.

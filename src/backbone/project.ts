@@ -53,19 +53,137 @@ export interface ProjectDefinitions {
   tagged?: Record<string, string[]>;
 }
 
-/** The parts a project's or profile's grammar may give. */
-export const PROJECT_PARTS = [
-  'kinds',
-  'templates',
-  'words',
-  'remove',
-  'within',
-  'examples',
-  'refused',
-  'meanings',
-  'tags',
-  'tagged',
-];
+/** What a part of a definition holds. */
+type Holds = 'text' | 'list' | 'map' | 'text or map' | 'true or false';
+
+/** The parts a project's or profile's grammar may give, with what each holds. */
+const PARTS = {
+  kinds: 'list',
+  templates: 'list',
+  words: 'list',
+  remove: 'list',
+  within: 'map',
+  examples: 'list',
+  refused: 'list',
+  meanings: 'map',
+  tags: 'map',
+  tagged: 'map',
+} as const satisfies Record<keyof ProjectDefinitions, Holds>;
+export const PROJECT_PARTS: readonly string[] = Object.keys(PARTS);
+
+/** What a word, a template and a kind are made of, and the parts none does without. */
+const ENTRIES: Record<
+  'words' | 'templates' | 'kinds',
+  { is: string; needs: string[]; parts: Record<string, Holds> }
+> = {
+  words: {
+    is: 'word',
+    needs: ['key', 'kind'],
+    parts: {
+      key: 'text',
+      kind: 'text',
+      forms: 'map',
+      aliases: 'list',
+      uses: 'list',
+      variantOf: 'text',
+      appliesTo: 'map',
+      fixed: 'text',
+      about: 'text',
+      example: 'text',
+      tags: 'list',
+      needs: 'text or map',
+      supplies: 'text',
+      opposite: 'text',
+      ends: 'text',
+      gives: 'map',
+    } satisfies Record<keyof WordDef, Holds>,
+  },
+  templates: {
+    is: 'template',
+    needs: ['id', 'makes', 'pattern'],
+    parts: {
+      id: 'text',
+      makes: 'text',
+      pattern: 'text',
+      about: 'text',
+      example: 'text',
+      family: 'text',
+      boundTo: 'text',
+      choices: 'map',
+      partner: 'list',
+      miss: 'text',
+      list: 'map',
+      shapes: 'list',
+      seq: 'true or false',
+      pass: 'true or false',
+      inline: 'true or false',
+      opens: 'true or false',
+      run: 'true or false',
+      implied: 'map',
+      attach: 'text',
+      like: 'list',
+      adverbOn: 'text',
+    } satisfies Record<keyof TemplateDef, Holds>,
+  },
+  kinds: {
+    is: 'word kind',
+    needs: ['id', 'layer', 'roles'],
+    parts: {
+      id: 'text',
+      layer: 'text',
+      about: 'text',
+      example: 'text',
+      roles: 'list',
+      stem: 'text',
+      complete: 'list',
+    } satisfies Record<keyof KindDef, Holds>,
+  },
+};
+
+const isMap = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
+
+const holds = (v: unknown, what: Holds): boolean =>
+  what === 'list'
+    ? Array.isArray(v)
+    : what === 'true or false'
+      ? typeof v === 'boolean'
+      : (what !== 'map' && typeof v === 'string') || (what !== 'text' && isMap(v));
+
+/** What is wrong with the parts of a map, by what each may hold. */
+function partProblem(
+  v: Record<string, unknown>,
+  parts: Record<string, Holds>,
+  is: string,
+): string | undefined {
+  for (const [k, x] of Object.entries(v)) {
+    if (!Object.hasOwn(parts, k))
+      return `says "${k}", which is no part of a ${is} (its parts: ${Object.keys(parts).join(', ')})`;
+    if (!holds(x, parts[k])) return `gives its "${k}" as ${JSON.stringify(x)}, where a ${parts[k]} goes`;
+  }
+  return undefined;
+}
+
+/**
+ * What a project's definitions say that no definition can, naming the entry: a part it does not
+ * have, one it needs and lacks, or one that holds something else. Undefined: they are made as
+ * definitions are, and what they define is the merge's and the proof's to judge.
+ */
+export function projectProblem(data: unknown): string | undefined {
+  if (!isMap(data)) return `it is no map of definitions (${PROJECT_PARTS.join(', ')})`;
+  const whole = partProblem(data, PARTS, "project's definitions");
+  if (whole) return `it ${whole}`;
+  for (const [part, { is, needs, parts }] of Object.entries(ENTRIES))
+    for (const [i, x] of ((data[part] ?? []) as unknown[]).entries()) {
+      const at = `${part}[${i}]`;
+      if (!isMap(x)) return `${at} is ${JSON.stringify(x)}, where a ${is} goes ({ ${needs.join(', ')}, … })`;
+      const lacks = needs.find((k) => !x[k]);
+      if (lacks)
+        return `${at} has no "${lacks}", which every ${is} needs (it says ${Object.keys(x).join(', ') || 'nothing'})`;
+      const wrong = partProblem(x, parts, is);
+      if (wrong) return `${at}, "${x[needs[0]]}", ${wrong}`;
+    }
+  return undefined;
+}
 
 interface Merged {
   defs: Definitions;
@@ -258,13 +376,15 @@ function withTags(
 /** A project's definitions from a JSON file. */
 export function readProject(file: string): ProjectDefinitions {
   if (!existsSync(file)) throw new Error(`no definitions file at ${file}`);
-  const data = JSON.parse(readFileSync(file, 'utf8')) as ProjectDefinitions;
-  for (const key of Object.keys(data))
-    if (!PROJECT_PARTS.includes(key))
-      throw new Error(
-        `${file}: "${key}" is not a part of a project's definitions (${PROJECT_PARTS.join(', ')})`,
-      );
-  return data;
+  let data: unknown;
+  try {
+    data = JSON.parse(readFileSync(file, 'utf8'));
+  } catch (e) {
+    throw new Error(`${file} is no JSON: ${(e as Error).message}`);
+  }
+  const wrong = projectProblem(data);
+  if (wrong) throw new Error(`${file}: ${wrong}`);
+  return data as ProjectDefinitions;
 }
 
 type Loaded = { ok: true; engine: Engine } | { ok: false; problems: Problem[] };

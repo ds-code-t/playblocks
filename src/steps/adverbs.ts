@@ -1,18 +1,19 @@
 // The adverbs the binder reads: a comparing adverb names its comparison modifier, the lexicon's, by
 // its own name; a path adverb names the mouse's path. The menus offer each as it is stored.
 
-import { wordsTagged } from '../backbone/index.ts';
-import { definitionOf, modifierNames } from '../lexicon/index.ts';
+import { type Definitions, wordsTagged } from '../backbone/index.ts';
+import { modifierNames } from '../lexicon/index.ts';
 import { stepDefinitions } from './core.ts';
 
 /**
- * The comparison modifier an adverb names: the adverb itself, when a modifier of that name is
- * defined (shipped: loosely, precisely, literally, numerically, alphanumerically; a project's own with
- * `defineDefinition('modifier', 'accent-blindly', …)` in its blocks).
+ * The comparison modifier an adverb in front of a comparing word names: the adverb itself (shipped:
+ * loosely, precisely, literally, numerically, alphanumerically, alphabetically; a project's own by
+ * the modifier of its name), unless it says when the step looks (tagged `timing`), not how it
+ * compares. An adverb that nothing defines never comes here: the line is refused as it is read
+ * (meaning.ts).
  */
-export function modifierOf(adverb: string | undefined): string | undefined {
-  if (!adverb) return undefined;
-  return definitionOf('modifier', adverb) ? adverb : undefined;
+export function modifierOf(adverb: string | undefined, defs: Definitions): string | undefined {
+  return adverb && !wordsTagged(defs, 'timing').includes(adverb) ? adverb : undefined;
 }
 
 /**

@@ -47,22 +47,21 @@ function callEntry(key: string): (() => Promise<unknown>) | undefined {
 }
 
 /**
- * Run what a key names: a flow, a named step, a finished step's record, a service call, or any
- * value with that key; a part after a dot is read from what it gives (`{{run:checkout.total}}`).
+ * What a key names, as the run of it: a flow, a named step, a finished step's record, a service
+ * call, or any value with that key; a part after a dot is read from what it gives
+ * (`{{run:checkout.total}}`). A name nothing has stops the step here, before anything starts.
  */
-export async function runKeyed(ref: string, side: TestSide): Promise<unknown> {
+async function keyed(ref: string, side: TestSide): Promise<() => Promise<unknown>> {
   const [head, ...rest] = ref.split('.');
   const pick = (v: unknown) =>
     rest.length ? resolve(`{{__k.${rest.join('.')}}}`, { values: { __k: v } }) : v;
   if (!flowNamed(head)) await loadFlows();
-  const c = flowNamed(head);
-  if (c) return pick(await c());
-  const named = side.named(head);
-  if (named) return pick(await named());
+  const c = flowNamed(head) ?? side.named(head);
+  if (c) return async () => pick(await c());
   const fin = finishedStep(head);
-  if (fin) return pick('$RETURN' in fin && !rest.length ? fin.$RETURN : fin);
+  if (fin) return async () => pick('$RETURN' in fin && !rest.length ? fin.$RETURN : fin);
   const call = callEntry(head);
-  if (call) return pick(await call());
+  if (call) return async () => pick(await call());
   const v = resolve(`{{key:${ref}}}`);
   if (v === null)
     throw new PbError('E_NOT_FOUND', `nothing to run called "${head}"`, {
@@ -70,7 +69,12 @@ export async function runKeyed(ref: string, side: TestSide): Promise<unknown> {
         'this may be because no flow (flow("Name", ...)), named step (pb(..., { name })), call in calls/ or file with that $key has this name, or it has another name, or it is not loaded yet',
       candidates: [...flowNames(), ...side.namedKeys()].slice(0, 20),
     });
-  return v;
+  return async () => v;
+}
+
+/** Run what a key names, and give back what it gives. */
+export async function runKeyed(ref: string, side: TestSide): Promise<unknown> {
+  return (await keyed(ref, side))();
 }
 
 /** Start a run in the background, or run it now and give back what it gives. */
@@ -110,8 +114,8 @@ async function run(a: StepAction, k: DoKit): Promise<unknown> {
   let input = a.input !== undefined ? k.value(a.input) : undefined;
   const inputHoles = takeHoles();
   if (input !== undefined && (input === null || typeof input !== 'object' || Array.isArray(input)))
-    throw new PbError('E_INPUT', `run "${key}" with ... needs a map of named values`, {
-      possibleCause: `this may be because what follows "with" is not a map of named values (run "${key}" with {{({"name": "Ada"})}}, or a saved map: {{buyer}})`,
+    throw new PbError('E_INPUT', `run "${key}" passing … needs a map of named values`, {
+      possibleCause: `this may be because what follows \`passing\` is not a map of named values (run "${key}" passing {{({"name": "Ada"})}}, or a saved map: run "${key}" passing {{buyer}})`,
     });
   // "passing the current context": the values of the step this sentence is nested in, under the
   // call's own map.
@@ -131,8 +135,8 @@ async function run(a: StepAction, k: DoKit): Promise<unknown> {
   // is the one test of the project with that title.
   if (a.runs === 'test') {
     if (set !== undefined)
-      throw new PbError('E_INPUT', `run test "${key}" with "${set}": a set of defaults belongs to a flow`, {
-        possibleCause: `this may be because plain text after "with" names a flow's set of defaults; a test takes a map of named values (run test "${key}" with {{buyer}})`,
+      throw new PbError('E_INPUT', `run test "${key}" using the "${set}" Profile: a set of defaults belongs to a flow`, {
+        possibleCause: `this may be because \`using the … Profile\` names a flow's set of defaults; a test takes a map of named values (run test "${key}" passing {{buyer}})`,
       });
     const t = isPathRef(key) ? await pathTarget(key) : testNamed(key);
     if (t.kind !== 'test') throw notA('test', key, t.kind);
@@ -166,7 +170,7 @@ async function run(a: StepAction, k: DoKit): Promise<unknown> {
   const named = side.named(key);
   if (named) return now(a, key, named);
   // Anything else a key names: a finished step, a service call, a value.
-  return now(a, key, () => runKeyed(key, side));
+  return now(a, key, await keyed(key, side));
 }
 for (const w of ['run', 'run test', 'run flow']) defineDoer(w, run);
 

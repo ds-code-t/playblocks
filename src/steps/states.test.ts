@@ -9,8 +9,7 @@ import { tempDir } from '../../scripts/testkit.ts';
 import { main } from '../cli/index.ts';
 import { resetCatalog } from '../data/index.ts';
 import {
-  categoryNames,
-  getCategory,
+  CATALOG,
   registerCategory,
   STATE_TABLE,
   stateRow,
@@ -101,12 +100,6 @@ test("a project's own state is read, offered, checked, shown and explained as a 
   );
 });
 
-test('a state with no way to tell it is still a word: it reads, and says so when it runs', async (t) => {
-  const { run } = project(t, { words: archived.words });
-  assert.ok((await run('parse', 'ensure the "Case 7" Row is archived')).ok);
-  assert.equal(stateShows('archived', 'Row'), undefined);
-});
-
 test('the state table has one row for each state of the grammar, and each shipped type says how a state shows only of those', () => {
   const states = stepDefinitions()
     .words.filter((w) => w.kind === 'state')
@@ -119,9 +112,8 @@ test('the state table has one row for each state of the grammar, and each shippe
     if (!row.of || row.of.includes('element')) assert.ok(row.snapshot, s);
     else assert.ok(!row.snapshot, s);
   }
-  for (const name of categoryNames())
-    for (const s of Object.keys(getCategory(name)?.states ?? {}))
-      assert.ok(states.includes(s), `${name}: ${s}`);
+  for (const [name, type] of Object.entries(CATALOG))
+    for (const s of Object.keys(type.states ?? {})) assert.ok(states.includes(s), `${name}: ${s}`);
 });
 
 test("the frame's query reads a type's own way of a state by its variants, as the page's engine does", () => {

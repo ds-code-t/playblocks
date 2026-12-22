@@ -36,6 +36,7 @@ import {
 } from '../lexicon/index.ts';
 import { PbError } from '../registry/index.ts';
 import { carriedType } from '../template/index.ts';
+import { meansNothing } from './meaning.ts';
 import { passOverIt } from './outcome.ts';
 import { packsNow } from './packs.ts';
 import { currentSettings } from '../settings/index.ts';
@@ -85,7 +86,8 @@ export function profileChain(): string[] {
 
 /**
  * The profiles in force for definitions: the built-in profile tree's branch, the platform profiles
- * switched on, then the project's profile and its parents (`Pega/Claims`).
+ * switched on, then the project's profile and its parents (`Pega/Claims`), then the own profile of
+ * each block around this point that gives words a meaning.
  */
 export function profilesInForce(): string[] {
   let p: string[] = [];
@@ -94,7 +96,21 @@ export function profilesInForce(): string[] {
       .split(/[\\/]/)
       .filter(Boolean);
   } catch {}
-  return [...activeBranch(), ...packsNow(), ...p.map((_, i) => p.slice(0, i + 1).join('/'))];
+  return [
+    ...activeBranch(),
+    ...packsNow(),
+    ...p.map((_, i) => p.slice(0, i + 1).join('/')),
+    ...blockGrammar().flatMap((b) => (b.meanings ? [blockProfile(b)] : [])),
+  ];
+}
+
+const blockProfiles = new Map<string, string>();
+/** The name a block's own profile, which has none, goes by where meanings are kept: one for all that say the same. */
+function blockProfile(b: ProjectDefinitions): string {
+  const says = JSON.stringify(b.meanings);
+  let name = blockProfiles.get(says);
+  if (!name) blockProfiles.set(says, (name = `the own profile of a block ${blockProfiles.size + 1}`));
+  return name;
 }
 
 /** The grammar file of one profile. */
@@ -130,36 +146,39 @@ function profileGrammarFiles(cwd: string): { name: string; file: string }[] {
 
 const meaningsFrom = new Map<string, string>();
 /**
- * Load what words mean from the project's grammar file (for every profile) and each profile's (for
- * that profile): the lexicon picks the innermost one in force where a word is used. A file read
- * again replaces what it gave before.
+ * Load what words mean from the project's grammar file (for every profile), each profile's and each
+ * block's own (for that profile): the lexicon picks the innermost one in force where a word is used.
+ * A file read again replaces what it gave before.
  */
-function loadMeanings(cwd: string): void {
-  const files = [
-    { name: '', file: join(cwd, GRAMMAR_FILE) },
-    // The project's default profile is in force everywhere, so its meanings are the project's own.
-    ...profileGrammarFiles(cwd).map((f) => (f.name === 'default' ? { ...f, name: '' } : f)),
-  ];
-  for (const { name, file } of files) {
-    const defs = given && !name ? given : readDefs(file);
-    const from = file
-      .slice(cwd.length + 1)
-      .split('\\')
-      .join('/');
+function loadMeanings(cwd: string, blocks: ProjectDefinitions[]): void {
+  const load = (from: string, defs: ProjectDefinitions | undefined, profile: string): void => {
     const stamp = JSON.stringify(defs?.meanings ?? {});
-    if (meaningsFrom.get(from) === stamp) continue;
+    if (meaningsFrom.get(from) === stamp) return;
     resetDefinitionsFrom(from);
     meaningsFrom.delete(from);
     try {
       for (const [key, data] of Object.entries(defs?.meanings ?? {}))
-        defineMeaning(key, data, { ...(name ? { profile: name } : {}), from });
+        defineMeaning(key, data, { ...(profile ? { profile } : {}), from });
     } catch (e) {
       // A file never half-loads: what it gave is taken out again.
       resetDefinitionsFrom(from);
       throw e;
     }
     meaningsFrom.set(from, stamp);
+  };
+  const files = [
+    { name: '', file: join(cwd, GRAMMAR_FILE) },
+    // The project's default profile is in force everywhere, so its meanings are the project's own.
+    ...profileGrammarFiles(cwd).map((f) => (f.name === 'default' ? { ...f, name: '' } : f)),
+  ];
+  for (const { name, file } of files) {
+    const from = file
+      .slice(cwd.length + 1)
+      .split('\\')
+      .join('/');
+    load(from, given && !name ? given : readDefs(file), name);
   }
+  for (const b of blocks) if (b.meanings) load(blockProfile(b), b, blockProfile(b));
 }
 
 /** The names of the project's pattern library (data/patterns), each a value type of a Match. */
@@ -262,6 +281,12 @@ function shippedInForce(chain: string[]): { defs: Definitions; stamp: string } {
   return { defs: { ...DEFINITIONS, words }, stamp: stamp.join(';') };
 }
 
+let typesOf: string | undefined;
+/** The project whose own types this process has read (its selector files): what they say is known here. */
+export function typesReadOf(root: string): void {
+  typesOf = root;
+}
+
 /** The value types a written value is wholly a value of: the lexicon's own readings. */
 function valueTypesOf(written: string): string[] {
   return valueTypeNames().filter((n) => !valueTypeDef(n)?.of && isWholeValue(written, n));
@@ -312,7 +337,7 @@ export function stepEngine(
       types.push({ key: k, kind: 'valuetype' });
       carried.set(k, valueTypeTags(k, chain));
     }
-  loadMeanings(cwd);
+  loadMeanings(cwd, blocks);
   // Each profile of the chain in force, on top of the project's file (outermost first).
   const layers = given
     ? []
@@ -321,7 +346,7 @@ export function stepEngine(
         .filter((l): l is { name: string; defs: ProjectDefinitions } => !!l.defs);
   // What the fallback for a name no definition has carries.
   const openTags = typeTags('custom *');
-  const key = JSON.stringify([[...carried], shippedNow.stamp, openTags, project, layers, blocks]);
+  const key = JSON.stringify([[...carried], shippedNow.stamp, openTags, project, layers, blocks, cwd]);
   let e = built.get(key);
   if (!e) {
     let merged = withProject(shippedNow.defs, { ...project, words: [...(project.words ?? []), ...types] });
@@ -374,7 +399,14 @@ export function stepEngine(
         return more?.length ? { ...w, tags: [...new Set([...(w.tags ?? []), ...more])] } : w;
       }),
     };
-    e = { ...base, defs, openNames: true, openTags, valueTypesOf };
+    e = {
+      ...base,
+      defs,
+      openNames: true,
+      openTags,
+      valueTypesOf,
+      meansNothing: (word) => meansNothing(word, { defs, cwd, types: typesOf === cwd }),
+    };
     built.set(key, e);
   }
   return e;

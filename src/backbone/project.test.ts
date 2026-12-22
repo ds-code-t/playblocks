@@ -229,6 +229,48 @@ test('a state taken out takes what rests on it: no word keeps it as its opposite
   assert.equal(again.engine.defs.words.find((w) => w.key === 'enabled')?.opposite, 'disabled');
 });
 
+test('a definition that is not made as one is refused, naming its file, its entry and what is wrong', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'pb-backbone-project-'));
+  try {
+    const file = join(dir, 'grammar.json');
+    const wrong = (text: string) => {
+      writeFileSync(file, text);
+      try {
+        readProject(file);
+      } catch (e) {
+        const { message } = e as Error;
+        assert.ok(message.startsWith(file), message);
+        return message.slice(file.length);
+      }
+      return undefined;
+    };
+    const words = (...w: unknown[]) => wrong(JSON.stringify({ words: w }));
+    assert.equal(words({ key: 'blindly', kind: 'adverb', appliesTo: { comparison: '' } }), undefined);
+    assert.equal(
+      words({ word: 'blindly', kind: 'adverb' }),
+      ': words[0] has no "key", which every word needs (it says word, kind)',
+    );
+    assert.match(words({ key: 'a', kind: 'state' }, 'b') ?? '', /^: words\[1\] is "b", where a word goes/);
+    assert.match(
+      words({ key: 'a', kind: 'state', abuot: 'x' }) ?? '',
+      /words\[0\], "a", says "abuot", which is no part of a word \(its parts: key, kind, /,
+    );
+    assert.match(
+      words({ key: 'a', kind: 'adverb', appliesTo: ['comparison'] }) ?? '',
+      /"a", gives its "appliesTo" as \["comparison"\], where a map goes/,
+    );
+    assert.match(wrong('{ "words": {} }') ?? '', /it gives its "words" as \{\}, where a list goes/);
+    assert.match(
+      wrong('{ "wrods": [] }') ?? '',
+      /it says "wrods", which is no part of a project's definitions/,
+    );
+    assert.match(wrong('{ "templates": [{ "id": "x" }] }') ?? '', /templates\[0\] has no "makes"/);
+    assert.match(wrong('{ "words": [') ?? '', / is no JSON: /);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test("a project's proof is kept beside its file, answers while nothing changed, and runs again after a change", async () => {
   const dir = mkdtempSync(join(tmpdir(), 'pb-backbone-project-'));
   try {
@@ -289,7 +331,7 @@ test("a project's proof is kept beside its file, answers while nothing changed, 
     writeFileSync(file, JSON.stringify({ verbs: [] }));
     const bad = await run('grammar.prove', { definitions: 'shop.json' });
     assert.equal(bad.err.code, 'E_INPUT');
-    assert.match(bad.err.msg, /"verbs" is not a part of a project's definitions/);
+    assert.match(bad.err.msg, /says "verbs", which is no part of a project's definitions/);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

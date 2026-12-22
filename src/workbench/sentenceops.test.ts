@@ -51,7 +51,10 @@ test('sentence.read reads with the grammar of the project it is asked in', async
   const dir = tempDir(t, 'pb-sent-');
   writeFileSync(
     join(dir, 'grammar.json'),
-    `${JSON.stringify({ words: [{ key: 'archived', kind: 'state', about: 'Moved to the archive.' }] })}\n`,
+    `${JSON.stringify({
+      words: [{ key: 'archived', kind: 'state', about: 'Moved to the archive.' }],
+      meanings: { 'state:archived': { shows: '.gone' } },
+    })}\n`,
   );
   const [read] = (await sentenceRead.run(
     { lines: ['ensure the "Case 7" Row is archived'] },
