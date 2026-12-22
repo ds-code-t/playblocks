@@ -113,6 +113,12 @@ test('label matching: explicit labels and scored nearby text', () => {
   assert.equal(queryOne(shop, 'the "Email" Textbox').ref, email.ref);
   assert.equal(queryOne(shop, 'the checked "Remember me" Checkbox').role, 'checkbox');
   assert.equal(query(shop, 'the unchecked Checkbox').length, 0);
+  // An option of the list before it is that list's, and names no other.
+  const lists = new Snapshot({
+    ...shopFile,
+    html: '<select><option>Red</option><option>Blue</option></select><select id="b"><option>Small</option></select>',
+  });
+  assert.equal(lists.nodes.find((n) => n.el.getAttribute('id') === 'b')!.name, '');
 });
 
 test('label matching without geometry uses document order', () => {

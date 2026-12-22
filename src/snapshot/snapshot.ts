@@ -1258,6 +1258,8 @@ export class Snapshot {
         n.level !== 'hidden' &&
         !CONTROLS.has(n.role) &&
         n.role !== 'button' &&
+        // One of the options of a list beside it is that list's.
+        n.role !== 'option' &&
         !n.src &&
         this.#ownText(n) &&
         !owned.has(n.el.closest('label')!),
