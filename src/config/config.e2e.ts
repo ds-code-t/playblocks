@@ -3,7 +3,7 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { freshProject } from '../../scripts/testkit.ts';
+import { freePort, freshProject } from '../../scripts/testkit.ts';
 import { showConfig } from './index.ts';
 import { runTests } from './runner.ts';
 
@@ -48,15 +48,17 @@ test('bad', async () => { expect(1).toBe(2); });`,
   });
 });
 
-test('an ES module project using defineConfig runs through playblocks test and plain Playwright', async (t) => {
+test('an ES module project using defineConfig, its web server beside it, runs through playblocks test and plain Playwright', async (t) => {
+  const port = await freePort();
   const dir = freshProject(t, {
     'package.json': '{ "type": "module" }\n',
-    'playwright.config.ts':
-      "import { defineConfig } from 'playblocks';\nexport default defineConfig({ timeout: 4321 });\n",
+    'playwright.config.ts': `import { defineConfig } from 'playblocks';\nexport default defineConfig({ timeout: 4321, webServer: { command: 'node serve.mjs', port: ${port} } });\n`,
+    'serve.mjs': `import { createServer } from 'node:http';
+createServer((_, res) => res.end('<button>Go</button>')).listen(${port});\n`,
     'esm.spec.ts': `import { test, expect } from 'playblocks';
 test('esm', async ({ page }) => {
   expect(test.info().timeout).toBe(4321);
-  await page.setContent('<button>Go</button>');
+  await page.goto('http://localhost:${port}/');
   await expect(page.getByRole('button', { name: 'Go' })).toBeVisible();
 });`,
   });

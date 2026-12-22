@@ -1,6 +1,6 @@
 // Project configuration: finding it, loading it, and defineConfig.
 import { existsSync } from 'node:fs';
-import { dirname, isAbsolute, join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { REPORTER_PATH } from '../records/index.ts';
 import { PbError } from '../registry/index.ts';
@@ -55,7 +55,7 @@ export function defineConfig<T extends object>(project: T = {} as T): T {
  * takes a list): ours first at the start, last at the end.
  */
 function withRunHooks(merged: Plain, project: Plain): void {
-  const list = (v: unknown) => (v === undefined ? [] : Array.isArray(v) ? v : [v]);
+  const list = (v: unknown) => (v === undefined ? [] : listOf(v));
   const ownSetup = list(project.globalSetup).filter((x) => x !== RUN_SETUP);
   const ownTeardown = list(project.globalTeardown).filter((x) => x !== RUN_TEARDOWN);
   merged.globalSetup = ownSetup.length ? [RUN_SETUP, ...ownSetup] : RUN_SETUP;
@@ -93,6 +93,43 @@ function reportersOf(merged: Plain, rootDir?: string): unknown[][] {
   return [ours.filter((x) => x !== undefined), ...placed, [RP_REPORTER]];
 }
 
+const listOf = (v: unknown): unknown[] => (Array.isArray(v) ? v : [v]);
+
+/**
+ * What Playwright reads from the config's own folder, said from the project's: the config it is given is
+ * not the project's own file, and lies in a folder of PlayBlocks'.
+ */
+function fromRoot(merged: Plain, root: string): void {
+  const abs = (p: unknown) => (typeof p === 'string' ? resolve(root, p) : p);
+  // The folders a template may begin with are whole paths already.
+  const template = (p: unknown) =>
+    typeof p === 'string' && /^\{(?:testDir|snapshotDir)\}/.test(p) ? p : abs(p);
+  const over = (o: Plain, key: string, how: (p: unknown) => unknown): void => {
+    if (o[key] !== undefined) o[key] = Array.isArray(o[key]) ? o[key].map(how) : how(o[key]);
+  };
+  const folders = (given: Plain): Plain => {
+    const o = { ...given };
+    for (const key of ['testDir', 'outputDir', 'snapshotDir']) over(o, key, abs);
+    over(o, 'snapshotPathTemplate', template);
+    const checks = { ...(o.expect as Record<string, Plain> | undefined) };
+    for (const check of ['toHaveScreenshot', 'toMatchAriaSnapshot'].filter((c) => checks[c])) {
+      checks[check] = { ...checks[check] };
+      over(checks[check], 'stylePath', abs);
+      over(checks[check], 'pathTemplate', template);
+    }
+    return { ...o, ...(o.expect ? { expect: checks } : {}) };
+  };
+  Object.assign(merged, folders(merged));
+  for (const key of ['globalSetup', 'globalTeardown', 'tsconfig']) over(merged, key, abs);
+  if (Array.isArray(merged.projects)) merged.projects = merged.projects.map(folders);
+  // A web server is started in that folder where it names none.
+  if (merged.webServer)
+    merged.webServer = (listOf(merged.webServer) as (Plain & { cwd?: string })[]).map((w) => ({
+      ...w,
+      cwd: resolve(root, w.cwd ?? '.'),
+    }));
+}
+
 interface BuildOptions {
   /** Folder that relative paths in the project config are relative to. */
   rootDir: string;
@@ -104,18 +141,7 @@ interface BuildOptions {
 export function buildConfig(project: unknown, opts: BuildOptions): Plain {
   const { merged } = mergeLayers(layers(rawProject(project)));
   withRunHooks(merged, rawProject(project));
-  const abs = (p: unknown) => (typeof p === 'string' && !isAbsolute(p) ? resolve(opts.rootDir, p) : p);
-  const absAll = (p: unknown) => (Array.isArray(p) ? p.map(abs) : abs(p));
-  for (const key of ['testDir', 'outputDir', 'snapshotDir', 'globalSetup', 'globalTeardown']) {
-    if (merged[key] !== undefined) merged[key] = absAll(merged[key]);
-  }
-  if (Array.isArray(merged.projects)) {
-    merged.projects = merged.projects.map((p: Plain) => ({
-      ...p,
-      ...(p.testDir ? { testDir: abs(p.testDir) } : {}),
-      ...(p.outputDir ? { outputDir: abs(p.outputDir) } : {}),
-    }));
-  }
+  fromRoot(merged, opts.rootDir);
   const reporters = reportersOf(merged, opts.rootDir);
   if (opts.summaryFile) reporters.push(['json', { outputFile: opts.summaryFile }]);
   // A run started from inside another run keeps its own output folder and reuses the outer run's
@@ -124,9 +150,7 @@ export function buildConfig(project: unknown, opts: BuildOptions): Plain {
   if (nested) {
     merged.outputDir = nested;
     if (merged.webServer)
-      merged.webServer = (Array.isArray(merged.webServer) ? merged.webServer : [merged.webServer]).map(
-        (w: Plain) => ({ ...w, reuseExistingServer: true }),
-      );
+      merged.webServer = (merged.webServer as Plain[]).map((w) => ({ ...w, reuseExistingServer: true }));
   }
   merged.reporter = reporters;
   return merged;

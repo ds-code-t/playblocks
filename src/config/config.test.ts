@@ -63,6 +63,39 @@ test("the reporters a project names run beside PlayBlocks' own", () => {
   ]);
 });
 
+test("what Playwright reads from the config's folder is read from the project's, where its own config lies", () => {
+  const root = resolve('/shop');
+  const at = (...p: string[]) => join(root, ...p);
+  const given = {
+    testDir: 'e2e',
+    snapshotDir: 'shots',
+    snapshotPathTemplate: 'pictures/{arg}{ext}',
+    tsconfig: 'e2e/tsconfig.json',
+    globalSetup: './setup.ts',
+    expect: { toHaveScreenshot: { stylePath: ['a.css', at('b.css')], pathTemplate: '{testDir}/{arg}' } },
+    projects: [{ name: 'p', testDir: 'more', outputDir: 'out', snapshotDir: resolve('/elsewhere') }],
+    webServer: [{ command: 'node serve.mjs' }, { command: 'node api.mjs', cwd: 'api' }],
+  };
+  const before = structuredClone(given);
+  const built = buildConfig(given, { rootDir: root });
+  assert.deepEqual(
+    [built.testDir, built.snapshotDir, built.snapshotPathTemplate, built.tsconfig],
+    [at('e2e'), at('shots'), at('pictures', '{arg}{ext}'), at('e2e', 'tsconfig.json')],
+  );
+  assert.ok((built.globalSetup as string[]).includes(at('setup.ts')));
+  assert.deepEqual(built.expect, {
+    toHaveScreenshot: { stylePath: [at('a.css'), at('b.css')], pathTemplate: '{testDir}/{arg}' },
+  });
+  assert.deepEqual(built.projects, [
+    { name: 'p', testDir: at('more'), outputDir: at('out'), snapshotDir: resolve('/elsewhere') },
+  ]);
+  assert.deepEqual(built.webServer, [
+    { command: 'node serve.mjs', cwd: root },
+    { command: 'node api.mjs', cwd: at('api') },
+  ]);
+  assert.deepEqual(given, before, "the project's own config stays as it is");
+});
+
 test('summary from a JSON report', () => {
   const s = summarize({
     stats: { expected: 2, unexpected: 1, flaky: 0, skipped: 0, duration: 10.4 },
