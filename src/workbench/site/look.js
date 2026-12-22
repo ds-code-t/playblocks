@@ -336,10 +336,13 @@ window.pbLook = (() => {
       else if (warm) box(`sb-warm sb-warm-${warm}`);
       if (m.warn?.length) box('sb-warn', { fill: 'url(#sb-hatch)' });
       let right = width - 4;
-      if (m.held !== undefined)
-        right -=
-          badge(g, right, y, m.held ? 'held' : 'not held', m.held ? 'sb-badge-held' : 'sb-badge-not') + 3;
-      if (m.count > 1) right -= badge(g, right, y, `×${m.count}`, 'sb-badge-count') + 3;
+      let some = false;
+      if (m.held !== undefined) {
+        some = m.held && m.held < m.count;
+        const said = some ? `held ${m.held} of ${m.count}` : m.held ? 'held' : 'not held';
+        right -= badge(g, right, y, said, m.held ? 'sb-badge-held' : 'sb-badge-not') + 3;
+      }
+      if (m.count > 1 && !some) right -= badge(g, right, y, `×${m.count}`, 'sb-badge-count') + 3;
       if (warm && m.status !== 'skipped') badge(g, right, y, seconds(m.ms), `sb-badge-heat-${warm}`);
     }
     root.append(g);
@@ -416,41 +419,110 @@ window.pbLook = (() => {
     return n / Math.max(1, Math.min(a.size, b.size));
   };
   /**
-   * Which phrase of a line each phrase event belongs to: the phrase from the last one matched on
-   * (a phrase run again, in a loop) to the end that shares the most words with it. A phrase run more
-   * than once collects a count.
+   * How the phrases of a line stand to its conditions: `in`, the branches a phrase is in (a choice, and
+   * which of its branches), and `opens`, the branch an if or an else opens. An else answers the last if
+   * still open, whatever stands between them, as the grammar reads it; an if right after an else goes on
+   * with the same choice. One that answers no if of the line answers that of a line before.
    */
-  function assign(line, events) {
+  function branchesOf(line, ps) {
+    let open = [];
+    let choices = 0;
+    return ps.map((p, i) => {
+      // A period ends a sentence, and its conditions with it.
+      if (i && /^\s*\./.test(line.getField(`J${i}`)?.getValue() ?? '')) open = [];
+      const goesOn = p.type === 'sb_if' && ps[i - 1]?.type === 'sb_else';
+      if (p.type === 'sb_else') {
+        while (open.at(-1)?.over) open.pop();
+        if (!open.length) open.push({ choice: 'before', branch: 0 });
+        const top = open.at(-1);
+        top.branch++;
+        top.over = ps[i + 1]?.type !== 'sb_if';
+      } else if (p.type === 'sb_if' && !goesOn) open.push({ choice: choices++, branch: 0 });
+      const all = open.map(({ choice, branch }) => ({ choice, branch }));
+      const opens = p.type === 'sb_if' || p.type === 'sb_else' ? all.pop() : undefined;
+      return { in: all, opens, goesOn };
+    });
+  }
+  /**
+   * A line's run followed through its phrases, from what was logged of it in turn: each phrase as it ran and
+   * each branch as it was decided (`branch`, `held`). Gives the marks (how often a phrase ran, how long
+   * and how it ended; how often an if was asked, and held), the last phrase met, and whether a phrase can
+   * be reached from there. A phrase logged again, before the last one met, begins a loop's next pass,
+   * which decides its conditions anew.
+   */
+  function follow(line, events) {
     const ps = phrasesOf(line);
     const keys = ps.map((p) => words(sentence().phraseText(p)));
-    const out = ps.map(() => undefined);
-    let last = 0;
-    for (const ev of events) {
-      const w = words(ev.phrase);
-      let best = -1;
-      let score = 0;
-      for (let i = last; i < ps.length; i++) {
-        const sc = likeness(w, keys[i]);
-        if (sc > score) {
-          score = sc;
-          best = i;
+    const at = branchesOf(line, ps);
+    const marks = ps.map(() => undefined);
+    /** The branch taken of each choice asked in this pass; none yet where no branch held. */
+    const taken = new Map([['before', 0]]);
+    let last = -1;
+    const reached = (i) =>
+      at[i].in.every((x) => taken.get(x.choice) === x.branch) &&
+      (!at[i].opens?.branch || taken.has(at[i].opens.choice));
+    const like = (ev, i) => {
+      if (!reached(i)) return 0;
+      if (!ev.branch) return at[i].opens?.branch ? 0 : likeness(words(ev.phrase), keys[i]);
+      const type = ev.branch === 'if' ? 'sb_if' : 'sb_else';
+      if (ps[i].type !== type || at[i].goesOn) return 0;
+      return ev.branch === 'if' ? Math.max(likeness(words(ev.phrase), keys[i]), 0.01) : 1;
+    };
+    /** The likest from here on, the next one of several; else the likest before, first the last one met. */
+    const find = (ev) => {
+      const best = (from, to) => {
+        let hit = { i: -1, how: 0 };
+        for (let i = from; i < to; i++) {
+          const how = like(ev, i);
+          if (how > hit.how) hit = { i, how };
         }
+        return hit;
+      };
+      const on = best(last + 1, ps.length);
+      const again = best(0, last + 1);
+      if (again.how <= on.how) return on.i;
+      return last >= 0 && like(ev, last) === again.how ? last : again.i;
+    };
+    const mark = (i) => (marks[i] ??= { count: 0, ms: 0, status: 'ok', warn: [] });
+    for (const ev of events) {
+      const i = find(ev);
+      // What an `if` tries is logged before the if is decided: the if says how it went.
+      if (i < 0 || (!ev.branch && ps[i].type === 'sb_if')) continue;
+      if (i <= last)
+        for (const [k, x] of at.entries())
+          if (k >= i && x.opens && !x.opens.branch) taken.delete(x.opens.choice);
+      last = i;
+      if (ev.branch) {
+        const { choice, branch } = at[i].opens;
+        const was = taken.get(choice);
+        // Once a branch is taken, those after it are passed over, unasked.
+        if (branch && was !== undefined && !(choice === 'before' && was === 0)) continue;
+        taken.set(choice, ev.held ? branch : undefined);
+        const asked = at[i + 1]?.goesOn ? i + 1 : i;
+        if (asked !== i) last = asked;
+        if (ps[asked].type === 'sb_if') {
+          const m = mark(asked);
+          m.held = (m.held ?? 0) + (ev.held ? 1 : 0);
+          m.count++;
+          m.ms += ev.ms ?? 0;
+          if (asked !== i) mark(i).count++;
+        } else if (ev.held) mark(i).count++;
+        if (ev.warn?.length) mark(asked).warn.push(...ev.warn);
+        continue;
       }
-      if (best < 0) continue;
-      last = best;
-      const m = (out[best] ??= { count: 0, ms: 0, status: 'ok', warn: [] });
+      const m = mark(i);
       m.count++;
       m.ms += ev.ms ?? 0;
       if (ev.status === 'failed') m.status = 'failed';
       else if (ev.status === 'soft-failed' && m.status !== 'failed') m.status = 'soft';
       if (ev.warn) m.warn.push(...ev.warn);
     }
-    return out;
+    return { marks, last, reached, at };
   }
   /**
    * The log view's marks for one step: its phrase events (with the warnings logged while each ran),
-   * whether each inline if held, and its time. A phrase the run passed over (guarded by an if that
-   * did not hold, or the else of one that did) is faded.
+   * whether each inline if held, and its time. A phrase that no pass came to, in a branch the run did not
+   * take, is faded.
    */
   function markRun(line, run) {
     const ps = phrasesOf(line);
@@ -461,39 +533,31 @@ window.pbLook = (() => {
       return;
     }
     line.runMs_ = run.ms;
-    const marks = assign(line, run.phrases ?? []);
-    const { each } = regionsOf(line, new Map());
-    const conds = [...(run.conditions ?? [])];
-    const ran = marks.some(Boolean);
-    let held;
+    const { marks, at } = follow(line, run.phrases ?? []);
+    const decided = new Set(at.flatMap((x, i) => (marks[i] && x.opens ? [x.opens.choice] : [])));
     ps.forEach((p, i) => {
-      if (p.type === 'sb_if' && conds.length) {
-        held = !!conds.shift().holds;
-        marks[i] = { ...(marks[i] ?? { status: 'ok' }), held };
-      }
-      if (marks[i]) return;
-      const passed =
-        (each[i] === 'if' && held === false) ||
-        (each[i] === 'else' && held === true) ||
-        (ran && run.ok !== false);
-      if (passed) marks[i] = { status: 'skipped' };
+      const { in: inside, opens } = at[i];
+      const passedOver =
+        inside.some((x) => decided.has(x.choice)) || (opens?.branch && decided.has(opens.choice));
+      p.runMark_ = marks[i] ?? (passedOver && !ranIn(i) ? { status: 'skipped' } : undefined);
     });
-    ps.forEach((p, i) => {
-      p.runMark_ = marks[i];
-    });
+    /** Whether anything of the same branch ran: a phrase that logs nothing (a loop, an answer to a Dialog) ran with it. */
+    function ranIn(i) {
+      const key = JSON.stringify(at[i].in);
+      return !at[i].opens && marks.some((m, k) => m && JSON.stringify(at[k].in) === key);
+    }
     paintSoon(line.workspace);
   }
   /** While a run goes: the phrases of the running step done so far, the one being run, how long it has taken. */
   function markLive(line, live) {
     const ps = phrasesOf(line);
-    const marks = live ? assign(line, live.phrases ?? []) : [];
-    const last = marks.reduce((at, m, i) => (m ? i : at), -1);
+    const { marks, last, reached } = live ? follow(line, live.phrases ?? []) : { marks: [], last: -1 };
+    const now = live ? ps.findIndex((_, i) => i > last && reached(i)) : -1;
     ps.forEach((p, i) => {
-      p.liveMark_ = !live
-        ? undefined
-        : i <= last
+      p.liveMark_ =
+        live && i <= last && (marks[i] || reached(i))
           ? { state: 'done' }
-          : i === last + 1
+          : i === now
             ? { state: 'now', elapsed: live.elapsed ?? 0 }
             : undefined;
     });
@@ -522,6 +586,5 @@ window.pbLook = (() => {
     markRun,
     markLive,
     clear,
-    assign,
   };
 })();

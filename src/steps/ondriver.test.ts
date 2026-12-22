@@ -654,8 +654,43 @@ test('contexts: several at once, left out, by its place in the order, and one th
     'click the "Save" Button in the "Orders" App',
     'if the "Save" Button in the "Alice" Browser is visible then click the "Cancel" Button',
     'for every Row in the "Alice" Browser, click the "Open" Button',
+    'click the "Save" Button in the 2nd Browser',
+    'ensure the 1st Row text equals the 1st Row text in the "Alice" Browser',
+    'ensure the 1st Row text does not equal the 1st Row text in the "Orders" App',
+    'ensure the "Save" Button is not in the "Alice" Browser',
   ])
     await assert.rejects(run(line), /a session is one browser or app/, line);
+  // The place the line started in is this one: at the end of a thing, in a loop and in a comparison.
+  assert.deepEqual(
+    await press(
+      'in the 2nd Row, click the "Save" Button in the Default Context, then click the "Open" Button',
+    ),
+    [SAVE, OPEN[1]],
+  );
+  assert.deepEqual(await press('for every Row, click the "Save" Button in the Default Context'), [
+    SAVE,
+    SAVE,
+    SAVE,
+  ]);
+  await run(
+    'in the 2nd Row, ensure the 1st Button text equals the 2nd "Open" Button text in the Default Context',
+  );
+});
+
+test('a mode word on the only phrase after an opener says what its failure does', async () => {
+  const { run } = await orders();
+  const nope = 'click the "Nope" Button';
+  for (const opener of [
+    'in the 2nd Row,',
+    'for every Row,',
+    '2 times,',
+    'if "1" is "1",',
+    'if "1" is "2", log "a", else',
+  ]) {
+    await assert.rejects(run(`${opener} ${nope}`), /Nope/, opener);
+    await run(`${opener} try ${nope}`);
+    await run(`${opener} verify ${nope}`);
+  }
 });
 
 test('conditions look once, and what they found is `it`; loops go through what the evaluator finds', async () => {

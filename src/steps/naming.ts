@@ -34,7 +34,7 @@ import {
 } from '../snapshot/index.ts';
 import { hasReference } from '../template/index.ts';
 import { stepDefinitions } from './core.ts';
-import { leadsAway } from './bind.ts';
+import { leadsAway, TABS } from './bind.ts';
 import { parseSentence } from './grammar.ts';
 import { trusted } from './held.ts';
 import { inMainArea, mainAreaOf, saysWhere, within } from './lookin.ts';
@@ -240,12 +240,12 @@ class Naming {
     );
   }
 
-  /** The thing that calls an element by its type and name alone, when it finds just that one. */
-  plainly(n: SNode, names?: string[]): string | undefined {
+  /** What calls an element by its type and name alone, when it finds just that one. */
+  plainly(n: SNode, names?: string[]): Called | undefined {
     return this.calls(n, names).find((c) => {
       const refs = this.finds(c.thing);
       return refs.length === 1 && refs[0] === n.ref;
-    })?.thing;
+    });
   }
 }
 
@@ -306,7 +306,7 @@ function neighbours(o: Naming, n: SNode, scope?: SNode): { word: string; thing: 
     .slice(0, NEIGHBOURS);
   return near.flatMap((x) => {
     const word = placeWord(at, x.box!);
-    const thing = word && o.plainly(x);
+    const thing = word && o.plainly(x)?.thing;
     return word && thing ? [{ word, thing }] : [];
   });
 }
@@ -348,10 +348,13 @@ function nameBy(o: Naming, n: SNode, scope?: SNode): NamedElement {
     o.finds(c.thing).includes(n.ref),
   );
   for (const box of around(snap, n, scope)) {
-    const place = o.plainly(box, containerNames(snap, box));
-    if (!place) continue;
+    const holds = o.plainly(box, containerNames(snap, box));
+    if (!holds) continue;
+    // `in the "Orders" Tab` is a tab of the browser: what stands on a page's own is `of` it.
+    const own = snap.file.kind === 'browser' && TABS.includes(typeWord(holds.type));
+    const place = `${own ? 'of' : 'in'} ${holds.thing}`;
     for (const c of some.slice(0, 4))
-      if (o.is(`${c.thing} in ${place}`, n)) return done(`${c.thing} in ${place}`, c.type, 'container');
+      if (o.is(`${c.thing} ${place}`, n)) return done(`${c.thing} ${place}`, c.type, 'container');
   }
   for (const by of neighbours(o, n, scope))
     for (const c of some.slice(0, 2)) {
@@ -431,7 +434,7 @@ export function contextIn(
   let scope: SNode | undefined;
   let said: string | undefined;
   for (const line of contexts) {
-    const target = contextTarget(line);
+    const target = contextTarget(line, snap.file.kind === 'browser');
     if (!target) continue;
     const q = thingQuery(target);
     const all = query(snap, scope ? within(`ref=${scope.ref}`, q) : q, { mode });
@@ -445,11 +448,13 @@ export function contextIn(
 }
 
 /** The thing a context line names, when the line is one (`in the "Orders" Table:`). */
-function contextTarget(line: string): Description | undefined {
+function contextTarget(line: string, onPage: boolean): Description | undefined {
   let actions: ReturnType<typeof parseSentence>['actions'];
   try {
-    // The browser or app the place is in is the page itself here (`in the "Orders" Table in the "Alice" Browser:`).
-    actions = parseSentence(line).actions.filter((x) => !leadsAway(x));
+    // The browser, its tab or the app the place is in is the page itself here (`in the "Orders" Table in the "Alice" Browser:`).
+    actions = parseSentence(line).actions.filter(
+      (x) => !leadsAway(x) && !(onPage && x.word === 'in' && x.kind),
+    );
   } catch {
     // The title of a named step, no sentence of the grammar.
     return undefined;

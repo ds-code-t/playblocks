@@ -86,6 +86,8 @@ export interface Adapter<N> {
   whole?(th: Thing): Promise<N[] | undefined>;
   /** What `it` and `them` stand for here. */
   it?(word: 'it' | 'them'): N[] | unknown | Promise<N[] | unknown>;
+  /** The evaluator of another surface, the one a thing says it is on. */
+  elsewhere?(at: readonly object[]): Promise<Evaluator<N>>;
 }
 
 interface EvalOptions {
@@ -409,6 +411,8 @@ export class Evaluator<N> {
         return Promise.all(inside.map((it) => this.readItem(it, o.vtype, type, member, at)));
       }
       case 'thing': {
+        // What says it is on another surface is found, and read, there.
+        if (o.elsewhere) return (await this.over(o)).set({ ...o, elsewhere: undefined }, undefined, asked);
         const m = readsMember(o.vtype);
         const out = m && (await this.a.outside?.(o, m.member, m.name));
         if (out) return [out];
@@ -421,6 +425,12 @@ export class Evaluator<N> {
         return nodes.map((node) => ({ node }));
       }
     }
+  }
+
+  /** The evaluator where a thing says it is. */
+  async over(o: Thing): Promise<Evaluator<N>> {
+    if (this.a.elsewhere) return this.a.elsewhere(o.elsewhere!);
+    throw new PbError('E_UNSUPPORTED', `the ${o.type ?? 'element'} is said to be where nothing can be read`);
   }
 
   /** The kind of value an operand is read as, when the line says one: its value type, or its member's kind. */
@@ -515,6 +525,7 @@ export class Evaluator<N> {
 
   /** The elements a thing finds (without its quantifier: that is how they tally). */
   async nodes(given: Thing, scope?: N): Promise<N[]> {
+    if (given.elsewhere) return (await this.over(given)).nodes({ ...given, elsewhere: undefined });
     const placed: Filter[] = [];
     for (const f of given.filters) placed.push(await this.placedAt(f, true));
     const th = { ...given, filters: placed };

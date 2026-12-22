@@ -413,10 +413,11 @@ export interface StepAction {
   /** A user's browser: the one that user opened ("switch to Alice's Browser"). */
   owner?: string;
   /**
-   * The browser a phrase's own thing is in ("... in the \"Admin\" Browser"), for this phrase only. In
-   * front of a line it is a context (`in`, of the kind `browser`), told as `switch to` tells it.
+   * Where a phrase's own thing is ("... in the \"Admin\" Browser", "... in the 2nd Tab"), for this phrase
+   * only: the contexts that lead there, the same ones that stand in front of a line (`in`, of the kind
+   * `browser` or `tab`), told as `switch to` tells them.
    */
-  inBrowser?: { name: string };
+  there?: StepAction[];
   /**
    * A desktop app as the context (apps are contexts like browsers). On a context phrase
    * ("in the \"Calculator\" App," / "in the Root Context,") it holds for the rest of the sentence; as

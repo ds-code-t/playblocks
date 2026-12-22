@@ -260,6 +260,7 @@ import { isMany, notSeveral } from './tally.ts';
 import {
   type StepMode,
   registerTestSession,
+  sessionWith,
   type Session,
   currentActor,
   setActor,
@@ -813,7 +814,7 @@ interface RunCtx {
   /** A drag's destination found by the lexicon, when both sides are locked-grammar queries. */
   /** "in the \"Calculator\" App," / "in the Root Context,": the app for the rest of this sentence. */
   app?: App;
-  /** Where the line started, once a context has led it to another browser or tab: its Default Context. */
+  /** Where the line started, wherever its contexts and loops have led it: its Default Context. */
   started?: Focus & { inside?: Place };
   /** Where the phrases run in an app are: what a context there scoped ("in the X Table," inside it), what "it" is. */
   appAt?: { app: App; state: DriverState };
@@ -1293,8 +1294,8 @@ export function pageInFocus(): Page | undefined {
 
 function focusCtx(ctx: RunCtx): void {
   const s = focusedBrowser(ctx.ti);
-  // A page passed on purpose stays the page: another call's, running beside this one, is none of this line's.
-  if (ctx.pinnedFocus !== undefined && ((s ?? null) === ctx.pinnedFocus || s?.passed)) return;
+  // A page passed on purpose stays the page.
+  if (ctx.pinnedFocus !== undefined && (s ?? null) === ctx.pinnedFocus) return;
   if (s && s !== ctx.session) moveTo(ctx, s.current, s);
 }
 
@@ -1544,7 +1545,7 @@ async function onItsPage(a: StepAction, ctx: RunCtx): Promise<unknown> {
 function appFor(a: StepAction, ctx: RunCtx): App | undefined {
   const home = homeOf(a, ctx);
   if (home) return 'app' in home ? home.app : undefined;
-  return a.inBrowser || !doneInApp(a) ? undefined : appInFocus(ctx);
+  return a.there?.some((x) => x.kind === 'browser') || !doneInApp(a) ? undefined : appInFocus(ctx);
 }
 
 /** Whether a phrase runs in a desktop app: the one it names with `in`, or an open one. */
@@ -1558,6 +1559,7 @@ function placeIn(app: App, ctx: RunCtx): DriverState {
 
 /** What the runner hands a phrase in an app: the test's own values, waits and marks. */
 const inAppOptions = (ctx: RunCtx, state: DriverState) => ({
+  elsewhere: (at: readonly object[]) => evaluatorIn(at as StepAction[], ctx),
   mode: ctx.mode,
   timeout: ctx.timeout,
   dialogWait: currentSettings().dialogWait,
@@ -2031,8 +2033,8 @@ const quickLook = (a: StepAction, ctx: RunCtx): RunCtx => ({
 /** The page's side of the one loop (`loop.ts`): how a phrase, a condition and a set are done here. */
 const PAGE_SIDE: LoopSide<RunCtx> = {
   async phrase(a, ctx) {
-    if (a.inBrowser)
-      return inItsBrowser(a, ctx, async (own, there) => {
+    if (a.there)
+      return inItsPlace(a, ctx, async (own, there) => {
         const r = await PAGE_SIDE.phrase(own, there);
         if (own.nameAs) await nameHere(own, there);
         return r;
@@ -2065,8 +2067,8 @@ const PAGE_SIDE: LoopSide<RunCtx> = {
     return true;
   },
   attempt: (a, ctx, quick) =>
-    a.inBrowser
-      ? inItsBrowser(a, ctx, (own, there) => PAGE_SIDE.attempt(own, there, quick))
+    a.there
+      ? inItsPlace(a, ctx, (own, there) => PAGE_SIDE.attempt(own, there, quick))
       : waiting(a, ctx, () => runPhrase(a, ctx, () => runAction(a, quick ? quickLook(a, ctx) : ctx))),
   throwing,
   soft: (err) => softFail(err),
@@ -2082,6 +2084,8 @@ const PAGE_SIDE: LoopSide<RunCtx> = {
       needs: level.needs,
       ms,
       value: holds,
+      // Which of the two it is, for the log view: the words of a branch go on to what it covers.
+      branch: a.word,
     });
   },
   // An `else` on a line of its own runs only after an `if` none of whose branches was taken.
@@ -2097,21 +2101,10 @@ const PAGE_SIDE: LoopSide<RunCtx> = {
     if (!inner.app) ctx.app = undefined;
   },
   elsewhere(a, ctx) {
-    // The Default Context of a line that was led away is back where it started.
-    const { started } = ctx;
-    if (a.asStarted && started)
+    // The Default Context is where the line started, whatever it was led to and whichever pass it is in.
+    if (a.asStarted)
       return (rest) =>
-        away(
-          ctx,
-          async (there) => {
-            await goToBrowser(there, { key: started.browser?.key });
-            if (started.tab && started.tab !== there.page) await goToTab(there, started.tab);
-            if (started.app) switchApp(ctx.ti, started.app);
-            await insideOf.run(started.inside, () => PAGE_SIDE.phrase(a, there));
-          },
-          rest,
-          started.inside,
-        );
+        away(ctx, (there) => toStart(there, () => PAGE_SIDE.phrase(a, there)), rest, ctx.started?.inside);
     if (a.kind !== 'browser' && (!inTab(a) || runsInApp(a, ctx))) return undefined;
     return (rest) =>
       away(
@@ -2177,9 +2170,8 @@ const PAGE_SIDE: LoopSide<RunCtx> = {
   },
   async ahead(a, next, ctx) {
     // What a phrase opens or asks for comes in the browser it acts in.
-    const its =
-      a.inBrowser && !next.inBrowser && (await findBrowser(ctx.ti, { name: text(a.inBrowser.name) }));
-    const there = its ? { ...ctx, session: its, page: its.current } : ctx;
+    const its = a.there && !next.there && !runsInApp(a, ctx) && (await lookingIn(a.there, ctx));
+    const there = its || ctx;
     // "click X, then wait for the download / the request to ...": start waiting before the click.
     if (!(a.download || a.net === 'await') && (next.download || next.net === 'await'))
       armed.set(next, armWait(next, there));
@@ -2188,7 +2180,7 @@ const PAGE_SIDE: LoopSide<RunCtx> = {
     // tree, and the dialog phrase answers it there.
     if (!next.dialog || a.dialog || runsInApp(a, ctx)) return false;
     await pageForActor(next.actor ? next : a, ctx);
-    const session = its || ctx.session;
+    const { session } = there;
     if (session)
       session.armed = {
         action: next.dialog,
@@ -2215,7 +2207,7 @@ const PAGE_SIDE: LoopSide<RunCtx> = {
     return r;
   },
   async after(a, next, ctx) {
-    if (a.nameAs && !a.inBrowser) await nameHere(a, ctx);
+    if (a.nameAs && !a.there) await nameHere(a, ctx);
     await betweenPhrases(a, next, ctx);
   },
   stop: stopIfTold,
@@ -2401,6 +2393,12 @@ const lexEvaluator = (ctx: RunCtx) => {
   return app ? lookInApp(app, ctx).ev : pageEvaluator(ctx);
 };
 
+/** The evaluator where contexts lead: what a check holds its thing against is read there. */
+async function evaluatorIn(at: StepAction[], ctx: RunCtx): Promise<ReturnType<typeof stepEvaluator>> {
+  const there = await lookingIn(at, ctx);
+  return there.app ? lookInApp(there.app, there).ev : pageEvaluator(there);
+}
+
 const pageEvaluator = (ctx: RunCtx) =>
   stepEvaluator(
     (d) => finderFor(ctx, d),
@@ -2413,6 +2411,7 @@ const pageEvaluator = (ctx: RunCtx) =>
       where: () => surfaceOf(ctx).where(),
       browser: () => ctx.session ?? focusedBrowser(ctx.ti),
     }),
+    (at) => evaluatorIn(at as StepAction[], ctx),
   );
 
 // A profile's own value types apply where it is in force.
@@ -3181,10 +3180,12 @@ interface Focus {
   browser?: Session;
   tab?: Page;
   app?: App;
+  /** How many times a step went to a browser till now. */
+  moves: number;
 }
 function focusNow(ctx: RunCtx): Focus {
-  const browser = focusedBrowser(ctx.ti);
-  return { browser, tab: browser?.current, app: focusedApp(ctx.ti) };
+  const { focus: browser, moves } = allBrowsers(ctx.ti);
+  return { browser, tab: browser?.current, app: focusedApp(ctx.ti), moves };
 }
 
 /**
@@ -3198,7 +3199,7 @@ async function away<T>(
   inside?: Place,
 ): Promise<T> {
   const was = focusNow(ctx);
-  const there: RunCtx = { ...ctx, started: ctx.started ?? { ...was, inside: insideOf.getStore() } };
+  const there = PAGE_SIDE.enter(ctx);
   let at = was;
   try {
     await go(there).finally(() => {
@@ -3223,9 +3224,11 @@ async function comeBack(ctx: RunCtx, at: Focus, was: Focus): Promise<void> {
   } else if (tab && tab !== at.tab && !tab.isClosed() && now.browser === browser && now.tab === at.tab)
     await showTab(browser!, tab);
   const back = focusNow(ctx);
-  if (back.browser === browser && back.tab === tab) {
-    if (app && !back.app && allApps(ctx.ti).apps.includes(app)) switchApp(ctx.ti, app);
-  } else if (back.browser && back.browser === ctx.session) moveTo(ctx, back.tab!);
+  const same = back.browser === browser && back.tab === tab;
+  if (!same && back.browser && back.browser === ctx.session) moveTo(ctx, back.tab!);
+  // An app over a tab that the line closed is in focus still, unless a step went on to another browser.
+  const closed = !!tab?.isClosed() && now.moves === at.moves;
+  if ((same || closed) && app && !back.app && allApps(ctx.ti).apps.includes(app)) switchApp(ctx.ti, app);
 }
 
 /** Back to where the steps were, wherever they are now. */
@@ -3235,33 +3238,73 @@ async function returnTo(ctx: RunCtx, was: Focus): Promise<void> {
   await comeBack(ctx, now, was);
 }
 
-/** `in the "Orders" Tab, …`: a tab of the browser, as the place the rest of the line runs in. */
-function inTab(a: StepAction): boolean {
-  const t = a.target;
-  if (a.word !== 'in' || !t || 'it' in t || listOf(t) || a.relation || a.not) return false;
-  const { category, text: title } = t as Description;
-  return (category === 'Tab' || category === 'Window') && title !== undefined;
+/** `in the "Orders" Tab`: a tab of the browser; in an app in focus, one of its elements. */
+const inTab = (a: StepAction): boolean => a.word === 'in' && (a.kind === 'tab' || a.kind === 'window');
+
+/** Back to where the line started, and what a colon above it scoped there. */
+async function toStart(there: RunCtx, look: () => Promise<unknown>): Promise<void> {
+  const { browser, tab, app, inside } = there.started!;
+  const now = focusNow(there);
+  if (browser && (there.session ?? now.browser) !== browser) await goToBrowser(there, { key: browser.key });
+  if (tab && !tab.isClosed() && there.page !== tab) await goToTab(there, tab);
+  if (app) switchApp(there.ti, app);
+  else if (now.app) unfocusApps(there.ti);
+  await insideOf.run(inside, look);
 }
 
-/** Run a phrase in the browser its own thing is in (`click the "Save" Button in the "Alice" Browser`). */
-async function inItsBrowser<T>(
+/** Where contexts lead, to look there while the steps stay where they are. */
+async function lookingIn(leads: StepAction[], ctx: RunCtx): Promise<RunCtx> {
+  const focused = appInFocus(ctx);
+  const at: RunCtx = { ...ctx, prev: undefined, root: undefined, app: undefined, appAt: undefined, at: {} };
+  for (const a of leads) {
+    if (a.asStarted) {
+      const { browser, tab, app } = ctx.started!;
+      Object.assign(at, { session: browser, page: tab ?? at.page, app });
+      insideOf.run(ctx.started!.inside, () => useInside(at));
+    } else if (a.app) at.app = await findApp(ctx.ti, a.app, appOpts(ctx));
+    else if (a.kind === 'browser') {
+      const s = await findBrowser(ctx.ti, browserPick(a, ctx));
+      Object.assign(at, { session: s, page: s.current });
+    } else if (focused && a === leads[0]) {
+      at.app = focused;
+      await runAction(a, at);
+    } else at.page = await tabOf(a, at);
+  }
+  return at;
+}
+
+/** Run a phrase where its own thing is (`click the "Save" Button in the "Alice" Browser`). */
+async function inItsPlace<T>(
   a: StepAction,
   ctx: RunCtx,
   run: (own: StepAction, there: RunCtx) => Promise<T>,
 ): Promise<T> {
-  const own: StepAction = { ...a, inBrowser: undefined };
+  const own: StepAction = { ...a, there: undefined };
   const pos = phrasePos.get(a);
   if (pos) phrasePos.set(own, pos);
+  let over: RunCtx | undefined;
   try {
     return await away(
       ctx,
-      (there) => goToBrowser(there, { name: text(a.inBrowser!.name) }),
-      (there) => run(own, there),
+      async (there) => {
+        for (const x of a.there!) {
+          const go = () => runAction(x, there);
+          await (x.asStarted ? toStart(there, go) : go());
+        }
+      },
+      (there) => {
+        over = there;
+        return run(own, there);
+      },
+      a.there!.some((x) => x.asStarted) ? ctx.started?.inside : undefined,
     );
   } finally {
-    // What it found is over there: it is no `it` of the phrases here.
-    ctx.prev = undefined;
-    ctx.at.prev = undefined;
+    // What it found is over there, and is no `it` of the phrases here; unless that is where they are.
+    const app = appInFocus(ctx);
+    const here = over && over.page === ctx.page && appInFocus(over) === app ? over : undefined;
+    ctx.prev = here?.prev;
+    ctx.at.prev = here?.at.prev;
+    if (app) placeIn(app, ctx).prev = here?.appAt?.state.prev;
   }
 }
 
@@ -3273,7 +3316,7 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
     return undefined;
   }
   await pageForActor(a, ctx);
-  if (a.inBrowser) return inItsBrowser(a, ctx, runAction);
+  if (a.there) return inItsPlace(a, ctx, runAction);
   // Desktop apps are contexts like browsers.
   if (a.inApp) {
     const app = await findApp(ctx.ti, a.inApp, appOpts(ctx));
@@ -3432,8 +3475,7 @@ async function onPage(a: StepAction, ctx: RunCtx): Promise<unknown> {
         await applyContexts(a.contexts, ctx);
         return;
       }
-      if (inTab(a))
-        return goToTab(ctx, await tabOf({ word: a.word, value: (a.target as Description).text }, ctx));
+      if (inTab(a)) return goToTab(ctx, await tabOf(a, ctx));
       await applyContexts({ by: 'and', items: [a] }, ctx);
       return;
     }
@@ -3747,9 +3789,15 @@ async function tabOf(a: StepAction, ctx: RunCtx): Promise<Page> {
   const s = ctx.session;
   if (!s) throw new PbError('E_STATE', "switching tabs needs PlayBlocks' test (or usePage)");
   const title = a.value !== undefined ? text(a.value) : undefined;
+  // `the Tab`, with nothing that says which, is the one in front.
+  if (title === undefined && a.index === undefined && !a.tab) return s.current;
   const none = (what: string) =>
     new PbError('E_NOT_FOUND', what, {
-      possibleCause: `this may be because it has not opened, or has another title (${s.pages.length} open)`,
+      possibleCause: `this may be because it has not opened, or has another title (${s.pages.length} open)${
+        a.word === 'in' && title
+          ? `; what stands on a tab the page draws is of it (of the "${title}" Tab)`
+          : ''
+      }`,
     });
   const pick = async (): Promise<Page> => {
     const want = title?.toLowerCase();
@@ -3882,16 +3930,25 @@ async function newCtx(
   const mode = opts.mode ?? projectMode ?? 'human';
   const ctx: RunCtx = { page: page as Page, mode, timeout: opts.timeout, caller: data.scope, ti, at: {} };
   if (opts.page) {
-    registerTestSession(ti, opts.page, { passed: true });
+    ctx.session = sessionWith(ti, opts.page);
     // A page passed on purpose stays the page; only a switch made in this sentence moves it.
     ctx.pinnedFocus = focusedBrowser(ti) ?? null;
     useInside(ctx);
+    ctx.started = {
+      ...focusNow(ctx),
+      browser: ctx.session,
+      tab: ctx.page,
+      app: undefined,
+      inside: insideOf.getStore(),
+    };
+    await watchPage(ti, ctx.page);
     return ctx;
   }
   // Steps act in the browser in focus: the test's own page, or one a step opened. A sentence may
   // open its first browser itself.
   focusCtx(ctx);
   useInside(ctx);
+  ctx.started = { ...focusNow(ctx), inside: insideOf.getStore() };
   await watchPage(ti, ctx.page);
   void first; // a step with no browser either opens one (navigate, log in) or says so when it runs
   return ctx;
@@ -3919,6 +3976,7 @@ export async function runSentence(
   // The browser in focus is this page's: a loop's member and context stay put between phrases.
   const s = focusedBrowser(undefined);
   if (s?.current === page) ctx.session = s;
+  ctx.started = { ...focusNow(ctx), browser: ctx.session, tab: page, inside: insideOf.getStore() };
   return runActions(plan.actions, ctx);
 }
 

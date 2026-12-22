@@ -308,13 +308,18 @@
           mark(b, 'sb-ran');
           ran.push(text);
           const phrases = (r.done ?? [])
-            .filter((x) => typeof x === 'string' && !/^(if:|log:|skipped |group)/.test(x))
-            .map((phrase) => ({ phrase, status: 'passed' }));
-          window.pbLook.markRun(b, { ms: Date.now() - t0, ok: true, phrases });
+            .filter((x) => typeof x === 'string' && !/^(log:|skipped |group)/.test(x))
+            .map((phrase) => {
+              const [, branch, held] = /^(if|else|else if):(held|not held)$/.exec(phrase) ?? [];
+              return branch
+                ? { phrase, branch: branch === 'if' ? 'if' : 'else', held: held === 'held' }
+                : { phrase, status: 'passed' };
+            });
+          window.pbLook.markRun(b, { ms: Date.now() - t0, phrases });
         } catch (e) {
           say(`  failed: ${e.message}`, 'failed');
           mark(b, 'sb-failed');
-          window.pbLook.markRun(b, { ms: Date.now() - t0, ok: false, phrases: [] });
+          window.pbLook.markRun(b, { ms: Date.now() - t0, phrases: [] });
           return false;
         } finally {
           clearInterval(tick);

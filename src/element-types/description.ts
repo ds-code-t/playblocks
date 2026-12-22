@@ -80,6 +80,8 @@ export interface Description {
    * Group").
    */
   group?: 0 | 1 | 2;
+  /** Another surface it says it is on, while a line is read: the phrase is led there before anything looks for it. */
+  elsewhere?: readonly object[];
   /** "the Item of ...": the highest wrapper of the match that still holds only that match. */
   item?: boolean;
   /**

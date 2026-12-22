@@ -143,14 +143,16 @@ test('Blocks and Reading, roles and regions, reference chips, run marks', async 
     const waits = lineOf(/^wait/);
     look.markRun(waits, {
       ms: 4100,
-      ok: true,
       phrases: [
         { phrase: 'wait 1 second', status: 'passed', ms: 1000, warn: [] },
         { phrase: 'wait 3 seconds', status: 'passed', ms: 3050, warn: ['slow'] },
       ],
     });
     const iff = lineOf(/^if/);
-    look.markRun(iff, { ms: 20, ok: true, phrases: [], conditions: [{ holds: false }] });
+    look.markRun(iff, {
+      ms: 20,
+      phrases: [{ phrase: 'if the "Extra" Text is visible', branch: 'if', held: false, ms: 20 }],
+    });
     const phrases = (l: any) => [0, 1].map((k) => l.getInputTargetBlock(`P${k}`).runMark_);
     return { waits: phrases(waits), iff: phrases(iff) };
   });
@@ -161,7 +163,7 @@ test('Blocks and Reading, roles and regions, reference chips, run marks', async 
       [1, 3050, 1],
     ],
   );
-  assert.equal(marks.iff[0].held, false);
+  assert.equal(marks.iff[0].held, 0);
   assert.equal(marks.iff[1].status, 'skipped');
   await page.waitForTimeout(300);
   const drawn = await page.evaluate(() => ({

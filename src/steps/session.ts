@@ -168,8 +168,8 @@ export interface Session {
   props?: Record<string, string>;
   /** Properties fixed when it opened (read-only now). */
   fixed?: string[];
-  /** Made for a page a call was given (`pb(line, { page })`): with it, the test's own, in use again once that page closes. */
-  passed?: { own?: Session };
+  /** Made by the test's own code, which gave a call a page of it: it is the test's to close. */
+  given?: true;
 }
 
 interface TestState {
@@ -180,6 +180,10 @@ interface TestState {
   focus?: Session;
   /** Browsers in the order they were focused (for "the previous Browser"). */
   focused: Session[];
+  /** How many times a step went to a browser, or opened one: one that closes leaves the one before it in front, and goes nowhere. */
+  moves: number;
+  /** How many browsers there have been, for their keys. */
+  opened: number;
 }
 
 const states = new WeakMap<object, TestState>();
@@ -189,7 +193,7 @@ function stateOf(info: TestInfo | undefined): TestState {
   const k = info ?? NO_TEST;
   let s = states.get(k);
   if (!s) {
-    s = { info, user: 'me', browsers: [], focused: [] };
+    s = { info, user: 'me', browsers: [], focused: [], moves: 0, opened: 0 };
     states.set(k, s);
   }
   return s;
@@ -229,6 +233,10 @@ function watch(page: Page, s: Session): void {
   });
 }
 
+/** When a tab opened in a browser that was open already (a link that opens one); 0 for any other page. */
+const openedAt = new WeakMap<Page, number>();
+export const tabOpenedAt = (page: Page): number => openedAt.get(page) ?? 0;
+
 function makeSession(
   key: string,
   context: BrowserContext,
@@ -248,6 +256,7 @@ function makeSession(
   if (!s.pages.includes(page)) s.pages.push(page);
   for (const p of s.pages) watch(p, s);
   context.on('page', (p) => {
+    openedAt.set(p, Date.now());
     if (!s.pages.includes(p)) s.pages.push(p);
     watch(p, s);
   });
@@ -257,33 +266,52 @@ function makeSession(
 function focus(st: TestState, s: Session): void {
   st.focus = s;
   st.focused = [...st.focused.filter((x) => x !== s), s];
+  st.moves++;
 }
 
-/** Register the test's own page as the first browser (done by PlayBlocks' test), or one a call was given in its place (`passed`). */
-export function registerTestSession(
-  info: TestInfo | undefined,
-  page: Page,
-  o: { browser?: Browser; passed?: boolean } = {},
-): void {
+/** Register the test's own page as the first browser (done by PlayBlocks' test, and by `usePage`). */
+export function registerTestSession(info: TestInfo | undefined, page: Page, browser?: Browser): void {
   const st = stateOf(info);
-  st.browser = o.browser ?? st.browser;
+  st.browser = browser ?? st.browser;
   const old = st.browsers.find((b) => b.key === 'main');
   if (old && old.current === page) return;
-  const s = makeSession(
-    'main',
-    page.context(),
-    page,
-    'me',
-    o.passed ? { passed: { own: old?.passed?.own ?? old } } : {},
-  );
+  const s = makeSession('main', page.context(), page, 'me');
+  st.opened ||= 1;
   st.browsers = [s, ...st.browsers.filter((b) => b.key !== 'main')];
   if (!st.focus || st.focus === old) focus(st, s);
 }
 
-/** Close every browser a test opened (the test's own belongs to Playwright). */
+/**
+ * The browser a page is in, for a call that was given the page: the one it is a tab of, or, for a page of
+ * a context the test made itself, one beside those that are open. What is in focus stays in focus. In a
+ * test that has none yet, it is the test's own.
+ */
+export function sessionWith(info: TestInfo | undefined, page: Page): Session {
+  const st = stateOf(info);
+  if (!st.browsers.length) registerTestSession(info, page);
+  const context = page.context();
+  const there = st.browsers.find((b) => b.context === context);
+  if (there) return there;
+  const s = makeSession(`b${++st.opened}`, context, page, st.user, { given: true });
+  st.browsers.push(s);
+  // With its last page it is gone, whoever closes that.
+  const left = () => void (s.pages.length || leave(st, s));
+  for (const p of s.pages) p.on('close', left);
+  context.on('page', (p) => void p.on('close', left));
+  return s;
+}
+
+/** A browser is closed: the one in front before it is in front again. */
+function leave(st: TestState, s: Session): void {
+  st.browsers = st.browsers.filter((b) => b !== s);
+  st.focused = st.focused.filter((b) => b !== s);
+  if (st.focus === s) st.focus = st.focused.at(-1) ?? st.browsers.at(-1);
+}
+
+/** Close every browser a test opened (the test's own belongs to Playwright, and one of its code's making to that). */
 export async function closeTestSessions(info: TestInfo | undefined): Promise<void> {
   const st = stateOf(info);
-  for (const s of st.browsers) if (s.key !== 'main') await s.context.close().catch(() => {});
+  for (const s of st.browsers) if (s.key !== 'main' && !s.given) await s.context.close().catch(() => {});
   st.browsers = [];
   st.focused = [];
   st.focus = undefined;
@@ -299,6 +327,7 @@ export function registerBrowser(info: TestInfo | undefined, browser: Browser): v
 export function allBrowsers(info: TestInfo | undefined): {
   sessions: Session[];
   focus?: Session;
+  moves: number;
   type?: string;
   version?: string;
 } {
@@ -309,20 +338,12 @@ export function allBrowsers(info: TestInfo | undefined): {
     type = st.browser?.browserType().name();
     version = st.browser?.version();
   } catch {}
-  return { sessions: st.browsers, focus: st.focus, type, version };
+  return { sessions: st.browsers, focus: st.focus, moves: st.moves, type, version };
 }
 
 /** The browser in focus, if any. */
 export function focusedBrowser(info: TestInfo | undefined): Session | undefined {
-  const st = stateOf(info);
-  const s = st.focus;
-  const own = s?.passed?.own;
-  if (own && s.current.isClosed()) {
-    // The page a call was given is closed: what comes next is on the test's own.
-    st.browsers = st.browsers.map((b) => (b === s ? own : b));
-    focus(st, own);
-  }
-  return st.focus;
+  return stateOf(info).focus;
 }
 
 /** Open a new browser (a new context with one page) and focus it. */
@@ -362,8 +383,7 @@ export async function openBrowser(
   const page = await context.newPage();
   // Canvas text, where the block in force switches it on, is noted as it is drawn (steps/canvastext.ts).
   await canvasTextHere(page);
-  const n = st.browsers.length + 1;
-  const s = makeSession(`b${n}`, context, page, by, {
+  const s = makeSession(`b${++st.opened}`, context, page, by, {
     name: opts.name,
     openedIn: opts.step,
     ...(opts.props ? { props: opts.props, fixed: Object.keys(opts.props) } : {}),
@@ -450,9 +470,9 @@ export async function findBrowser(info: TestInfo | undefined, pick: BrowserPick)
           break;
         }
       }
-    // The grammar names a user's browser the same way (`the "Alice" Browser`, once `Alice's
-    // Browser`): with no browser of that name or title, the one that user opened last.
-    if (!s) s = [...all].reverse().find((b) => b.openedBy === keyOf(pick.name!));
+    // With no browser of that name or title, the one the user of that name opened last.
+    const user = s ? undefined : actorKey(pick.name);
+    if (user) s = all.findLast((b) => b.openedBy === user);
   }
   if (!s) {
     const names = await Promise.all(
@@ -486,9 +506,7 @@ export async function closeBrowser(
         'this may be because a browser the test fixture opened is closed by the fixture (its tabs can be closed)',
     });
   await s.context.close().catch(() => {});
-  st.browsers = st.browsers.filter((b) => b !== s);
-  st.focused = st.focused.filter((b) => b !== s);
-  if (st.focus === s) st.focus = st.focused.at(-1) ?? st.browsers.at(-1);
+  leave(st, s);
   return st.focus;
 }
 

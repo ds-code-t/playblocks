@@ -256,6 +256,11 @@ function pickOf(p: string): { pick?: number; position?: Position } {
 interface BindCtx {
   line: string;
   engine: Engine;
+  /**
+   * The line is a step's, so a Browser, a Tab or an App a thing says it is in is gone to. A description
+   * read by itself (an agent's find) is of one page, where a Tab is one of its elements.
+   */
+  leads?: true;
 }
 
 /**
@@ -469,15 +474,16 @@ function operand(r: Reading, c: BindCtx): Operand {
           `"no ${type}" stands alone after its comparing word, not in a list`,
           `this may be because the whole list is denied (does not contain a ${type} or …)`,
         );
-      const that = conditionOf(r, c);
+      const placed = !!c.leads && many(r.filters).every((f) => isNode(f) && !!placeIn(f));
       // A kind of value that is spelt like a member of its own thing: `the url` is the Page's.
       if (
         r.det === 'the' &&
         r.name === undefined &&
-        !that &&
+        (placed || !many(r.filters).length) &&
         c.engine.defs.members?.some((w) => w.key === type && w.held?.alone)
       )
         return ofItsOwn(r, c, type);
+      const that = conditionOf(r, c);
       if (r.name === undefined)
         return { kind: 'value', quote: 'kind', text: type, ...(that ? { that } : {}) };
       if (that) throw cannot(r, c.line, `a ${type} named by its value says all there is to say of it`);
@@ -560,11 +566,25 @@ function partsOn(of: Operand, parts: Reading | undefined, at: N, c: BindCtx): Op
   return cur;
 }
 
-/** The one thing a member is of when a line names none (`the title`: the Page's). */
+/**
+ * The one thing a member is of when a line names none (`the title`: the Page's); the Browser, Tab or App
+ * it is said to be in is that thing's (`the title in the "Alice" Browser`).
+ */
 function ofItsOwn(r: N, c: BindCtx, member: string, name?: string): Operand {
   const type = c.engine.defs.members?.find((w) => w.key === member)?.held?.alone;
   if (!type) throw cannot(r, c.line, `nothing says whose ${member} this is`);
-  return { kind: 'thing', states: [], filters: [], article: 'the', type, vtype: memberRead(member, name) };
+  const [f, more] = many(r.filters);
+  const place = f && isNode(f) && c.leads ? placeIn(f) : undefined;
+  if (more || (f && !place)) throw cannot(r, c.line, `the ${member} is the ${type}'s, and only one`);
+  return {
+    kind: 'thing',
+    states: [],
+    filters: [],
+    article: 'the',
+    type,
+    vtype: memberRead(member, name),
+    ...(place ? { elsewhere: leadsOf(place, c) } : {}),
+  };
 }
 
 /** An order word in front of a number of things, as the how-many it is (`greater than 3 Rows`, `at least 2 of the Rows`). */
@@ -630,7 +650,16 @@ function thingOf(r: N, c: BindCtx): Operand {
       );
     t.count.within = Number(r.within.by);
   }
-  const filters = many(r.filters).flatMap((f) => filterOf(f, c, type));
+  const said = many(r.filters);
+  const away = said.filter((f): f is N => !!c.leads && isNode(f) && !!placeIn(f));
+  if (away.length > 1 || (away.length && r.join === 'or' && said.length > 1))
+    throw cannot(r, c.line, 'a thing is in one Browser, Tab or App');
+  const place = away.length ? placeIn(away[0])! : undefined;
+  if (place) t.elsewhere = leadsOf(place, c);
+  // The Default Context also says that the thing is looked for all over the place it leads to.
+  const filters = said
+    .filter((f) => f !== away[0] || typeOf(place!.obj as Reading) === START)
+    .flatMap((f) => filterOf(f, c, type));
   saidOfThing(type, filters);
   t.filters = [
     ...t.filters,
@@ -681,6 +710,8 @@ interface Bound {
   within?: number;
   /** A margin on a compared value (`5 within 1`). */
   margin?: number;
+  /** The Browser, Tab or App that what it is said of is looked for in. */
+  there?: StepAction[];
 }
 
 const not = (cl: Claim, yes: unknown): Claim => (yes ? ({ ...cl, not: !cl.not } as Claim) : cl);
@@ -743,6 +774,12 @@ function claimOf(r: Reading, c: BindCtx): Bound {
       const k = isNode(win.position) && win.position.count !== undefined ? Number(win.position.count) : 1;
       return { ...b, within: spanOf(k, win.unit as Reading) };
     }
+    if (c.leads && saysPlace(w))
+      return {
+        ...b,
+        there: leadsOf(w, c),
+        ...(typeOf(w.obj as Reading) === START ? { where: filterOf(w, c) } : {}),
+      };
     return { ...b, where: filterOf(w, c) };
   };
   switch (id) {
@@ -817,6 +854,10 @@ function claimOf(r: Reading, c: BindCtx): Bound {
       };
     }
     case 'relation.claim': {
+      // `is in the "Alice" Browser`: such a thing is there.
+      const { not: denied, ...f } = { ...r, is: 'relation.filter' } as N;
+      if (c.leads && saysPlace(f as N) && typeOf(f.obj as Reading) !== START)
+        return { claim: not({ kind: 'exists' }, denied), past, there: leadsOf(f as N, c) };
       const word = REL[str(r.word) ?? ''] ?? (r.word as string);
       return { claim: not({ kind: 'couple', word, object: placed(r, word, c) }, r.not), past };
     }
@@ -863,11 +904,11 @@ function claimOf(r: Reading, c: BindCtx): Bound {
       return claimOf(r.group as Reading, c);
     case 'claims': {
       const items = (r.items as Reading[]).map((x) => claimOf(x, c));
-      if (items.some((x) => x.past || x.margin !== undefined || x.within !== undefined))
+      if (items.some((x) => x.past || x.there || x.margin !== undefined || x.within !== undefined))
         throw cannot(
           r,
           c.line,
-          'a list of claims holds claims the evaluator checks; a past or a margin goes in a check of its own',
+          'a list of claims holds claims the evaluator checks; a past, a margin or a Browser goes in a check of its own',
         );
       return {
         claim: { kind: r.join === 'or' ? 'any' : 'all', items: items.map((x) => x.claim) },
@@ -896,14 +937,20 @@ export function describeThing(o: Operand): Description | undefined {
   if ((o.type === 'Item' || o.type === 'Parent') && o.filters.length === 1 && !o.name && !o.states.length) {
     const f = o.filters[0];
     if (f.kind === 'couple' && f.word === 'of' && !f.not && !f.and) {
-      const inner = describeThing(f.object);
-      if (!inner) return undefined;
+      const found = describeThing(f.object);
+      if (!found) return undefined;
+      const inner = o.elsewhere ? { ...found, elsewhere: o.elsewhere } : found;
       if (o.type === 'Item') return inner.item ? undefined : { ...inner, item: true };
       if (inner.group !== undefined)
         return inner.group < 2 ? { ...inner, group: (inner.group + 1) as 1 | 2 } : undefined;
     }
   }
-  const d: Description = { exact: true, states: [], context: [] };
+  const d: Description = {
+    exact: true,
+    states: [],
+    context: [],
+    ...(o.elsewhere ? { elsewhere: o.elsewhere } : {}),
+  };
   // A Group is the runner's group level (0: the group itself; the Parent of it: 1).
   if (o.type === 'Group' && !o.name) {
     d.group = 0;
@@ -1181,6 +1228,7 @@ function assertOf0(check: N | Reading, mode: string | undefined, c: BindCtx): St
     };
   }
   let subject = operand(subjR, c);
+  if (b.there) base.there = b.there;
   if (b.where?.length) {
     if (subject.kind !== 'thing') throw cannot(r, c.line, 'a place narrows a thing, not a value');
     subject = { ...subject, filters: [...subject.filters, ...b.where] };
@@ -1574,6 +1622,13 @@ function place(r: Reading | undefined, line: string): Unworded | undefined {
   /** `every Tab`, `2 Browsers`, `the Tabs`, `no Browser`: a line goes to one, opens one, closes one. */
   const one =
     isNode(r) && !isNode(r.det) && !['every', 'no'].includes(str(r.det) ?? '') && r.number !== 'many';
+  if (t && ['Tab', 'Window', 'Browser', 'App'].includes(t) && many((r as N).filters).length)
+    throw cannot(
+      r as N,
+      line,
+      `a step takes a ${t} by its name or its place alone`,
+      'this may be because it is in another Browser: a context in front leads there (in the "Alice" Browser, close the 2nd Tab)',
+    );
   switch (t) {
     case 'Tab':
     case 'Window':
@@ -2465,6 +2520,16 @@ interface ChainOut {
   tail?: StepAction[];
 }
 
+/**
+ * What an opener, a condition, a loop or a mode word leads to: a mode word on its only phrase is that
+ * phrase's (`in the 2nd Row, try click …`), since the line in front of it is not what is tried.
+ */
+function partOfLine(n: Reading, c: BindCtx, marks: string[]): ChainOut {
+  const { ifItFails, ...out } = bindChain(n, c, marks);
+  if (ifItFails) for (const a of out.actions) a.ifItFails = ifItFails;
+  return out;
+}
+
 function bindChain(n: Reading, c: BindCtx, marks: string[]): ChainOut {
   if (!isNode(n)) throw cannot(undefined, c.line, 'this line cannot be read');
   const id = idOf(n);
@@ -2510,8 +2575,8 @@ function bindChain(n: Reading, c: BindCtx, marks: string[]): ChainOut {
       return { ...inner, colon: true };
     }
     case 'chain.else': {
-      const steps = bindChain(n.steps as Reading, c, marks);
-      const els = bindChain(n.else as Reading, c, marks);
+      const steps = partOfLine(n.steps as Reading, c, marks);
+      const els = partOfLine(n.else as Reading, c, marks);
       return { actions: [...steps.actions, ...els.actions], ...(els.colon ? { colon: true } : {}) };
     }
     case 'else': {
@@ -2526,7 +2591,7 @@ function bindChain(n: Reading, c: BindCtx, marks: string[]): ChainOut {
         tagOf(then) !== 'block'
       ) {
         const head = { ...condAction(then.cond as N, c), word: word('else'), reading: n };
-        const inner = bindChain(then.then as Reading, c, marks);
+        const inner = partOfLine(then.then as Reading, c, marks);
         return { ...inner, actions: [head, ...tillElse(inner.actions).flat()] };
       }
       if (isNode(then) && idOf(then) === 'chain.cond' && idOf(then.cond as N) === 'cond.branch')
@@ -2534,12 +2599,12 @@ function bindChain(n: Reading, c: BindCtx, marks: string[]): ChainOut {
           actions: [{ ...condAction(then.cond as N, c), word: word('else'), endsColon: true, reading: n }],
           colon: true,
         };
-      const rest = bindChain(then, c, marks);
+      const rest = partOfLine(then, c, marks);
       return { ...rest, actions: [{ word: word('else'), reading: n }, ...rest.actions] };
     }
     case 'chain.after': {
-      const steps = bindChain(n.steps as Reading, c, marks);
-      const then = bindChain(n.then as Reading, c, marks);
+      const steps = partOfLine(n.steps as Reading, c, marks);
+      const then = partOfLine(n.then as Reading, c, marks);
       return {
         actions: [...steps.actions, ...then.actions],
         ...(then.colon ? { colon: true } : {}),
@@ -2548,7 +2613,7 @@ function bindChain(n: Reading, c: BindCtx, marks: string[]): ChainOut {
     }
     case 'chain.opener': {
       const head = openerAction(n.opener as N, n, c);
-      const heads = [...ledTo(head, n.opener as N), head];
+      const heads = [...ledTo(head, c), head];
       if (tagOf(n) === 'block') {
         head.endsColon = true;
         if (head.word === 'repeat' && head.each) head.each.colon = true;
@@ -2556,7 +2621,7 @@ function bindChain(n: Reading, c: BindCtx, marks: string[]): ChainOut {
       }
       const colon = isNode(n.mark) && tagOf(n.mark as N) === 'colon';
       if (colon && head.word === 'repeat' && head.each) head.each.colon = true;
-      const then = bindChain(n.then as Reading, c, marks);
+      const then = partOfLine(n.then as Reading, c, marks);
       // The opener covers the rest of its sentence: the runner's context and loop run to the end of
       // the actions they head, so they go in a group of their own. After a colon it covers the rest
       // of the line too.
@@ -2582,13 +2647,13 @@ function bindChain(n: Reading, c: BindCtx, marks: string[]): ChainOut {
       if (idOf(cond) === 'cond.loop') {
         const head = loopAction(cond, c);
         if (tagOf(n) === 'block') return { actions: [{ ...head, endsColon: true }], colon: true };
-        const then = bindChain(n.then as Reading, c, marks);
+        const then = partOfLine(n.then as Reading, c, marks);
         return { actions: [group([head, ...then.actions], n)], ...(then.colon ? { colon: true } : {}) };
       }
       const head = condAction(cond, c);
       if (tagOf(n) === 'block') return { actions: [{ ...head, endsColon: true }], colon: true };
       const then = n.then as N;
-      const inner = bindChain(then, c, marks);
+      const inner = partOfLine(then, c, marks);
       // A condition inside a condition: the inner one and its else stay together.
       const nested = isNode(then) && idOf(then) === 'chain.cond';
       const covered = tillElse(nested ? [group(inner.actions, then)] : inner.actions).flat();
@@ -2608,7 +2673,7 @@ function bindChain(n: Reading, c: BindCtx, marks: string[]): ChainOut {
         reading: n,
       };
       if (tagOf(n) === 'block') return { actions: [{ ...head, endsColon: true }], colon: true };
-      const then = bindChain(n.then as Reading, c, marks);
+      const then = partOfLine(n.then as Reading, c, marks);
       const g = { ...head, group: then.actions };
       return { actions: [g], ...(then.colon ? { colon: true } : {}), tail: then.tail ?? g.group };
     }
@@ -2699,35 +2764,64 @@ function openerAction0(o: N, chain: N, c: BindCtx): StepAction {
 export const leadsAway = (a: StepAction): boolean => a.word === 'in' && (!!a.app || a.kind === 'browser');
 
 /**
- * The Browser or App an opener's own thing is in (`in the 2nd Row in the "Alice" Browser, …`, `for every
- * Row in the "Orders" App:`), as a context of its own before it: an opener covers the rest of the line,
- * so the rest of the line is there too.
+ * The Browser, Tab or App an opener's own thing is in (`in the 2nd Row in the "Alice" Browser, …`, `for
+ * every Row in the "Orders" App:`), as contexts of their own before it: an opener covers the rest of the
+ * line, so the rest of the line is there too.
  */
-function ledTo(head: StepAction, opener: N): StepAction[] {
-  const top = head.word === 'in' || head.word === 'repeat' ? (head.target ?? head.lex?.query) : undefined;
-  const at = top && takePlace(top as Description | Thing);
-  if (!at) return [];
-  const { type, name } = at;
-  const reading = whereSaid(opener, type, name);
-  return [
-    type === 'App'
-      ? { word: word('in'), app: { name }, reading }
-      : { word: word('in'), kind: 'browser', value: name, reading },
-  ];
+function ledTo(head: StepAction, c: BindCtx): StepAction[] {
+  if (head.word !== 'in' && head.word !== 'repeat') return [];
+  const leads = settlePlaces(head, c);
+  delete head.there;
+  delete head.inApp;
+  return leads;
 }
 
-/** Where a reading says `in the "x" App`, or Browser. */
-function whereSaid(r: Reading, type: string, name: string): N | undefined {
-  if (Array.isArray(r)) {
-    for (const x of r) {
-      const n = whereSaid(x as Reading, type, name);
-      if (n) return n;
-    }
-    return undefined;
-  }
-  if (!isNode(r)) return undefined;
-  if (r.word === 'in' && typeOf(r.obj as Reading) === type && nameOf(r.obj as Reading) === name) return r;
-  return whereSaid(Object.values(r).filter((x) => typeof x === 'object') as never, type, name);
+/** The things outside the page, which a line goes to; a Tab and a Window are those of the browser where nothing else is said of them. */
+const OUTSIDE = ['Browser', 'App', 'Root Context'];
+export const TABS: readonly string[] = ['Tab', 'Window'];
+/** Where the line started, whatever it was led to since. */
+const START = 'Default Context';
+
+/**
+ * Whether a filter says a Browser, a Tab of one or an App that a thing is in. A Tab with a state, or in
+ * something of the page, is an element of the page; what stands on that one is `of` it.
+ */
+function saysPlace(f: N): boolean {
+  if (idOf(f) !== 'relation.filter') return false;
+  const type = typeOf(f.obj as Reading) ?? '';
+  if (OUTSIDE.includes(type)) return true;
+  return type === START ? isIn(f) : TABS.includes(type) && leadsToTab(f);
+}
+
+/** The place a filter says a thing is in: `in the "Alice" Browser`, `that is in the "Alice" Browser`. */
+function placeIn(f: N): N | undefined {
+  const claim =
+    idOf(f) === 'that' && isNode(f.claim) && idOf(f.claim) === 'relation.claim' ? f.claim : undefined;
+  const said = claim ? ({ ...claim, is: 'relation.filter' } as N) : f;
+  return saysPlace(said) ? said : undefined;
+}
+
+const isIn = (f: N): boolean => (REL[str(f.word) ?? ''] ?? f.word) === 'in' && !f.not;
+
+function leadsToTab(f: N): boolean {
+  const { states, kind, pick, filters } = f.obj as N;
+  return (
+    isIn(f) &&
+    !many(states).length &&
+    kind === undefined &&
+    pick === undefined &&
+    many(filters).every(
+      (x) => isNode(x) && idOf(x) === 'relation.filter' && typeOf(x.obj as Reading) === 'Browser',
+    )
+  );
+}
+
+/** The contexts that lead where a filter says a thing is, as they stand in front of a line. */
+function leadsOf(f: N, c: BindCtx): StepAction[] {
+  const { filters, ...obj } = f.obj as N;
+  const word = REL[str(f.word) ?? ''] ?? f.word;
+  const to = { ...contextAction({ ...f, word, obj } as N, c), reading: f };
+  return [...many(filters).flatMap((x) => leadsOf(x as N, c)), to];
 }
 
 function contextAction(f: N, c: BindCtx): StepAction {
@@ -2741,12 +2835,25 @@ function contextAction(f: N, c: BindCtx): StepAction {
     if (away === 'App') return { word: word('in'), app: { name: nameOf(f.obj as Reading) } };
     return { word: word('in'), ...to };
   }
+  if (c.leads && TABS.includes(away ?? '') && leadsToTab(f)) {
+    const { filters, ...obj } = f.obj as N;
+    const pos = positionWord(obj as N);
+    return {
+      word: word('in'),
+      ...oneOf(obj as N, f, c.line),
+      // In an app a Tab is one of its elements; the one just opened, and the other one, are the browser's alone.
+      ...(pos === undefined || pos === 'first' || pos === 'last'
+        ? { target: describeThing(operand(obj as N, c)) }
+        : {}),
+      ...(many(filters).length ? { there: many(filters).flatMap((x) => leadsOf(x as N, c)) } : {}),
+    };
+  }
   const fs = filterOf(f, c);
   if (fs.length !== 1 || fs[0].kind !== 'couple') throw cannot(f, c.line, 'this opener cannot be read');
   const by = fs[0].word;
   const obj = fs[0].object;
   // The context the line started in, whatever a phrase before it scoped.
-  if (by === 'in' && !f.not && isNode(f.obj) && typeOf(f.obj as Reading) === 'Default Context')
+  if (by === 'in' && !f.not && isNode(f.obj) && typeOf(f.obj as Reading) === START)
     return { word: word('in'), asStarted: true };
   const d = describeThing(obj);
   const listed = descriptionList(obj);
@@ -2928,7 +3035,7 @@ export function bindLine(line: string, engine: Engine): Plan {
       ...(r.tryThis?.length ? { candidates: r.tryThis } : near.length ? { candidates: near } : {}),
     });
   }
-  const c: BindCtx = { line, engine };
+  const c: BindCtx = { line, engine, leads: true };
   const sentences =
     isNode(r.reading) && idOf(r.reading) === 'sentences' ? (r.reading.items as Reading[]) : [r.reading];
   const actions: StepAction[] = [];
@@ -2966,7 +3073,7 @@ export function bindLine(line: string, engine: Engine): Plan {
           'this may be because only a phrase that finds something can be the context of nested steps (in the "Orders" Table:)',
       });
   }
-  for (const a of allActions(actions)) placedIn(a);
+  for (const a of allActions(actions)) settlePlaces(a, c);
   const plan: PlanParts = {
     sentence: line,
     reading: r.reading,
@@ -3011,52 +3118,132 @@ function afterMode(r: Reading): number | undefined {
   return undefined;
 }
 
+/** What says where else it is, on its way into the plan. */
+type Placed = { elsewhere?: readonly object[] };
+
+/** Whether what a comparing word is held against is a value read off a thing. */
+const readOffThing = (o: Operand): boolean => o.kind === 'of' || (o.kind === 'thing' && !!o.vtype);
+
 /**
- * The browser or the desktop app a phrase says its thing is in (`the "Name" Textbox in the "Orders"
- * App`): the phrase's own place, taken out of what the thing is found by. A condition's claim and
- * each of a chain say their own.
+ * The things among these that stand on one page with each other, each that says where that is: what a
+ * phrase is on, what it is inside, beside or below, and those joined with it. A value read off another
+ * thing only to be compared is read where that thing is: `apart` takes it.
  */
-function placedIn(a: StepAction): void {
-  const { check, query, to } = a.lex ?? {};
-  for (const top of [a.target, check?.subject, query, a.to, to]) {
-    const place = top && takePlace(top as Description | Thing);
-    if (!place) continue;
-    const had = a.inApp ?? a.inBrowser;
-    if (had && (had.name !== place.name || !!a.inApp !== (place.type === 'App')))
-      throw new PbError('E_INPUT', `"${a.word}" names two places: "${had.name}" and "${place.name}"`, {
-        possibleCause: 'this may be because one phrase runs in one app or browser, both its things too',
-      });
-    if (place.type === 'App') a.inApp = { name: place.name };
-    else a.inBrowser = { name: place.name };
+function onOnePage(o: Operand | Description, apart: (value: Operand) => void): Placed[] {
+  if (!('kind' in o)) {
+    const { list } = o as { list?: { items: Description[] } };
+    return [
+      ...(o.elsewhere ? [o] : []),
+      ...[...(o.context ?? []).map((x) => x.target), ...(list?.items ?? [])].flatMap((x) =>
+        onOnePage(x, apart),
+      ),
+    ];
   }
-  for (const x of [a.cond, a.works, a.untilAction, ...(a.chain?.items ?? [])])
-    if (x) placedIn(x as StepAction);
+  if (o.kind === 'list') return o.items.flatMap((x) => onOnePage(x, apart));
+  if (o.kind === 'of') return onOnePage(o.inside, apart);
+  if (o.kind !== 'thing') return [];
+  return [
+    ...(o.elsewhere ? [o] : []),
+    ...[...o.filters, ...(o.test ? [o.test] : [])].flatMap((f) => sidesOf(f, apart)),
+  ];
 }
 
-/** The browser or app at the end of a thing's `in` places, taken out of it. */
-function takePlace(t: Description | Thing): { type: 'App' | 'Browser'; name: string } | undefined {
-  const isPlace = (type?: string, name?: string): type is 'App' | 'Browser' =>
-    (type === 'App' || type === 'Browser') && name !== undefined;
-  if ('filters' in t) {
-    for (const [i, f] of t.filters.entries()) {
-      if (f.kind !== 'couple' || f.word !== 'in' || f.not || f.object.kind !== 'thing') continue;
-      const { type, name: n } = f.object;
-      const name = n?.quote === 'template' ? `{{${n.text}}}` : n?.text;
-      const deeper = isPlace(type, name) ? { type, name: name! } : takePlace(f.object);
-      if (deeper && isPlace(type, name)) t.filters.splice(i, 1);
-      if (deeper) return deeper;
-    }
-    return undefined;
-  }
-  for (const [i, c] of (t.context ?? []).entries()) {
-    if (c.rel !== 'in') continue;
-    const { category, text } = c.target;
-    const deeper = isPlace(category, text) ? { type: category, name: text! } : takePlace(c.target);
-    if (deeper && isPlace(category, text)) t.context.splice(i, 1);
-    if (deeper) return deeper;
-  }
-  return undefined;
+/** The same of what is said of a thing: `is the …` and the place words hold it against things of its page. */
+function sidesOf(f: Filter | Claim, apart: (value: Operand) => void): Placed[] {
+  if (f.kind === 'all' || f.kind === 'any')
+    return (f.items as (Filter | Claim)[]).flatMap((x) => sidesOf(x, apart));
+  if (f.kind !== 'couple' && f.kind !== 'same') return [];
+  return [f.object, ...('and' in f && f.and ? [f.and] : [])].flatMap((o) => {
+    const values = o.kind === 'list' ? o.items.filter(readOffThing) : [];
+    if (!readOffThing(o) && !values.length) return onOnePage(o, apart);
+    apart(o);
+    return [];
+  });
 }
+
+/** Where they lead, told apart by what is written, not by where. */
+const wayTo = (at: readonly object[]): string =>
+  JSON.stringify(at, (k, v) => (k === 'reading' || k === 'target' ? undefined : v));
+
+/**
+ * Where a phrase's things are, when they say so (`the "Name" Textbox in the "Orders" App`, `the 1st Cell in
+ * the 2nd Browser`): the phrase's own place, taken out of what they are found by. A value that a check
+ * holds against them is read where its own thing says it is. A condition's claim and each of a chain say
+ * their own. Gives the contexts that lead to the phrase's place.
+ */
+function settlePlaces(a: StepAction, c: BindCtx): StepAction[] {
+  const says = (what: string, cause: string) => cannot(undefined, c.line, what, cause);
+  /** The one place these say, no longer said by them. */
+  const onlyOne = (from: Placed[]): StepAction[] | undefined => {
+    const ways = from.map((x) => x.elsewhere as StepAction[]);
+    for (const x of from) delete x.elsewhere;
+    const other = ways.find((x) => wayTo(x) !== wayTo(ways[0]));
+    if (other)
+      throw says(
+        `"${a.word}" names two places`,
+        'this may be because one phrase runs in one app or browser, and all its things are there',
+      );
+    return ways[0];
+  };
+  const values: { of: Operand; at?: StepAction[] }[] = [];
+  /** A value read apart: of several, the place that one says is that of those that say none. */
+  const apart = (o: Operand): void => {
+    const each = (o.kind === 'list' ? o.items : [o]).map((of) => ({ of, at: onlyOne(onOnePage(of, apart)) }));
+    const said = each.flatMap((x) => x.at ?? []);
+    const one =
+      said.length && each.some((x) => !x.at)
+        ? onlyOne(each.map((x) => ({ elsewhere: x.at })).filter((x) => x.elsewhere))
+        : undefined;
+    values.push(...each.map(({ of, at }) => ({ of, at: at ?? one })));
+  };
+  const { check, query, to } = a.lex ?? {};
+  const beheld = (a.contexts?.items ?? []).flatMap((x) => [x.target, x.lex?.query]);
+  const about = [a.target, a.to, query, to, check?.subject, ...beheld].flatMap((x) =>
+    x && !('it' in x) ? onOnePage(x as Description | Operand, apart) : [],
+  );
+  // What a description compares inside itself is read where that says, or with the thing itself.
+  const inside = values.splice(0);
+  const own = onlyOne([...about, ...(a.there ? [{ elsewhere: a.there }] : [])]);
+  // The Default Context is on the page the line is on, unless the phrase is led away from it.
+  const beside = (check ? sidesOf(check.claim, apart) : []).filter((x) => {
+    const stays = !own && (x.elsewhere as StepAction[]).every((l) => l.asStarted);
+    if (stays) delete x.elsewhere;
+    return !stays;
+  });
+  if (!own && beside.length && check!.subject.kind !== 'value' && asksWhichOne(check!.claim))
+    throw says(
+      'nothing says that both are in one place',
+      'this may be because `is the …` asks whether two things are one, which two of different pages never are: `text equals the … text in …` compares what they show, and `in the "Alice" Browser, ensure …` looks for both there',
+    );
+  const at = onlyOne([...(own ? [{ elsewhere: own }] : []), ...beside]);
+  for (const v of [...inside, ...values]) {
+    if (v.at && !(at && wayTo(v.at) === wayTo(at))) readThere(v.of, v.at);
+    else if (!v.at && at?.some((x) => !x.asStarted) && values.includes(v) && readsPage(v.of))
+      throw says(
+        'one side says where it is and the other does not',
+        'this may be because both are there (say it of both), or the other is where the line is (say `in the Default Context` of it)',
+      );
+  }
+  delete a.there;
+  if (at?.length === 1 && at[0].app) a.inApp = at[0].app;
+  else if (at) a.there = at;
+  for (const x of [a.cond, a.works, a.untilAction, ...(a.chain?.items ?? [])])
+    if (x) settlePlaces(x as StepAction, c);
+  return at ?? [];
+}
+
+/** Whether a claim asks if a thing is another one (`is the "Kim" Cell`). */
+const asksWhichOne = (c: Claim): boolean =>
+  c.kind === 'same' || ((c.kind === 'all' || c.kind === 'any') && c.items.some(asksWhichOne));
+
+/** Have a value read where the thing it is read off says it is. */
+function readThere(o: Operand, at: StepAction[]): void {
+  if (o.kind === 'of') readThere(o.inside, at);
+  else if (o.kind === 'thing') o.elsewhere = at;
+}
+
+/** Whether a value is read off something on a page, and none that a step kept. */
+const readsPage = (o: Operand): boolean => (o.kind === 'of' ? readsPage(o.inside) : o.kind === 'thing');
 
 /** Every action of a plan, groups opened, in order (for tools that look at what a line does). */
 export function allActions(actions: StepAction[]): StepAction[] {

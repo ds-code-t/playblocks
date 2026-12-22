@@ -97,6 +97,8 @@ interface DriverRunOptions {
   state?: DriverState;
   /** What a test gives its phrases in an app, as on its page. */
   kit?: TestKit;
+  /** The evaluator of another browser or app of the test, which a session has none of. */
+  elsewhere?: Parameters<typeof stepEvaluator>[4];
 }
 
 /** How a test's phrases read, keep and say values, and what only a test reaches: the same on its page and in an app. */
@@ -143,6 +145,10 @@ const OWN = new Map<string, (a: StepAction) => boolean>([
   [word('wait for'), (a) => !a.stepState],
   [word('take a screenshot'), () => true],
 ]);
+
+/** The refusal of a line that goes to another browser, tab or app than the session's. */
+const oneBrowser = (what: string): PbError =>
+  new PbError('E_UNSUPPORTED', `${what} runs in a test (pb()): a session is one browser or app`);
 
 /** Whether a context stays in the app or the page it stands in: another Browser or App is the test's to go to. */
 const doneHere = (a: StepAction): boolean => a.word !== word('in') || !!OWN.get(a.word)!(a);
@@ -317,6 +323,13 @@ function onDriver(
       return ref && namedNow(ref, () => named(ref, { wait: 0, alone }));
     },
     outsideOf({ where: () => surface.where() }),
+    opts.elsewhere ??
+      // A session has one place, and in it the one where the line started.
+      (async (at) => {
+        if ((at as readonly StepAction[]).every((x) => x.asStarted))
+          return onDriver(h, { ...opts, state: { ...started } }).ev;
+        throw oneBrowser(`what "${(at as readonly StepAction[]).map(said).join(', ')}" names`);
+      }),
   );
   /** How the evaluator's lines run here. */
   const lexed = (a: StepAction): LexPlace => ({
@@ -391,11 +404,19 @@ function onDriver(
       });
     }
     if (browserOnly(a)) throw new PbError('E_UNSUPPORTED', `"${a.word}" steps run only in a browser`);
-    if (a.inBrowser || a.inApp || !doneHere(a))
-      throw new PbError(
-        'E_UNSUPPORTED',
-        `"${said(a)}" runs in a test (pb()): a session is one browser or app`,
-      );
+    // The Default Context, and an app's own Tab, at the end of a thing lead there as in front of a line.
+    if (a.there?.every((x) => x.asStarted || (h.kind === 'desktop' && doneHere(x)))) {
+      const here = st;
+      st = { ...here };
+      try {
+        for (const x of a.there) await own(x);
+        return await does({ ...a, there: undefined });
+      } finally {
+        here.prev = st.prev;
+        st = here;
+      }
+    }
+    if (a.there || a.inApp || !doneHere(a)) throw oneBrowser(`"${said(a)}"`);
     if (listOf(a.target) && a.word !== 'in' && a.word !== 'wait for') return overList(a, lists);
     // A named element as the target ({{order}}): that same element.
     const ref = a.word === 'in' ? undefined : namedTarget(a.target);
@@ -656,6 +677,8 @@ function onDriver(
           Object.assign(st, { ...started, prev: undefined });
           break;
         }
+        // A Tab is the browser's; in an app it is one of its elements, as is a Window.
+        if (a.kind && (h.kind !== 'desktop' || !a.target)) throw oneBrowser(`"${said(a)}"`);
         // The anchor is there (waited for as any step waits), or the context fails here.
         const { state } = await contextsOf(a.contexts ?? { by: 'and', items: [a] }, st, {
           at: async (t) => ({ q: await find.scope(words(t)), held: undefined }),

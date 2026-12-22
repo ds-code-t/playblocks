@@ -821,18 +821,21 @@ const runsLog = defineOp({
               layers: e.layers,
               ...(e.inputs ? { inputs: e.inputs } : {}),
             })),
-          // Each phrase as it ran (its time and how it ended), and the warnings logged on the way:
-          // the log view paints them over the phrases.
+          // Each phrase as it ran (its time and how it ended), each branch of an if as it was decided,
+          // and the warnings logged on the way: the log view paints them over the phrases.
           phrases: ev
             .filter((e) => e.type === 'phrase')
-            .map((e) => ({ step: e.step, at: e.at, phrase: e.phrase, status: e.status, ms: e.ms })),
+            .map((e) => ({
+              step: e.step,
+              at: e.at,
+              phrase: e.phrase,
+              status: e.status,
+              ms: e.ms,
+              ...(e.branch ? { branch: e.branch, held: e.value } : {}),
+            })),
           notes: (r.logs ?? [])
             .filter((e) => e.level === 'warn' || e.level === 'error')
             .map((e) => ({ step: e.step, at: e.at, level: e.level, msg: e.msg })),
-          // Whether each inline if held: the phrases it guards (or its else) were passed over.
-          conditions: ev
-            .filter((e) => e.type === 'condition')
-            .map((e) => ({ step: e.step, at: e.at, text: e.text, holds: e.holds })),
           saves: ev
             .filter((e) => e.type === 'save')
             .map((e) => ({ step: e.step, at: e.at, key: e.key, value: e.value, to: e.to })),

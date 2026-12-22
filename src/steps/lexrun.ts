@@ -64,6 +64,8 @@ interface PageDeps {
   named?(ref: string, itself: boolean): Promise<{ nodes: PageNode[]; type: string } | undefined>;
   /** A member of what stands outside the page (`outside.ts`). */
   outside?: Adapter<PageNode>['outside'];
+  /** The evaluator of another place a thing says it is in; a run with one place alone has none. */
+  elsewhere?: (at: readonly object[]) => Promise<Evaluator<PageNode | DataNode>>;
 }
 
 /**
@@ -238,6 +240,7 @@ function pageAdapter(deps: PageDeps): Adapter<PageNode> {
       return all?.length ? all : undefined;
     },
     named: async (v, itself) => (v.quote === 'template' ? deps.named?.(v.text, itself) : undefined),
+    ...(deps.elsewhere ? { elsewhere: deps.elsewhere as Adapter<PageNode>['elsewhere'] } : {}),
   };
 }
 
@@ -248,13 +251,14 @@ const warnedAt = new Map<string, number>();
  * The lexicon's evaluator over what a finder finds, on a page and a desktop alike: `on` gives the
  * finder for a description (the page it is on), `it` what the phrase before found: one element, or the
  * group a check found (`it` and `them` alike), `named` the element a name was given to, `outside` what
- * stands outside the page.
+ * stands outside the page, `elsewhere` the evaluator of another place, where a run has one.
  */
 export function stepEvaluator(
   on: (d: Description) => Promise<{ find: Finder; host: DriverHost }>,
   it: () => Promise<PageNode[]>,
   named: PageDeps['named'],
   outside?: PageDeps['outside'],
+  elsewhere?: PageDeps['elsewhere'],
 ): Evaluator<PageNode | DataNode> {
   const adapter = pageAdapter({
     async find(d, within) {
@@ -269,6 +273,7 @@ export function stepEvaluator(
     it,
     named,
     ...(outside ? { outside } : {}),
+    ...(elsewhere ? { elsewhere } : {}),
   });
   const set = currentSettings();
   // Data elements answer beside the page's: a query can mix them.

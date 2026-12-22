@@ -35,6 +35,7 @@ import {
 } from '../records/index.ts';
 import type { TriggerItem, Triggers } from '../settings/index.ts';
 import { pageFrame } from './capture.ts';
+import { tabOpenedAt } from './session.ts';
 import { watchRows } from './watching.ts';
 
 interface State {
@@ -43,15 +44,22 @@ interface State {
   /** every: the timer that marks it due, and whether it is due now. */
   timer?: ReturnType<typeof setInterval>;
   due?: boolean;
-  /** The page loads counted when it last looked (noticed at once, acted on at a safe point). */
-  loads?: number;
-  url?: string;
-  doc?: string;
-  print?: string;
+  /** Each page as it was when it last looked: going on to another browser or tab is no load, and no change of a page. */
+  pages: WeakMap<Page, SeenPage>;
+  /** When the phrase began after which it first looked. */
+  since: number;
   /** How often PlayBlocks' own cost had rung its signal when it last looked. */
   rung?: number;
   /** How far the test's log and its pages' rows went when it last looked. */
   read?: Read;
+}
+
+interface SeenPage {
+  /** The page loads counted till then (noticed at once, acted on at a safe point). */
+  loads?: number;
+  url?: string;
+  doc?: string;
+  print?: string;
 }
 
 /** How far the test's events (their file) and its pages' watch rows have been read. */
@@ -85,7 +93,14 @@ export function triggerTestEnd(ti: TestInfo): void {
 // What the page was when the current phrase began: a trigger first checked at the end of
 // that phrase takes its baseline from here, so the load or URL change the phrase itself caused
 // counts (the first navigation fires a page-load trigger).
-const phraseStart = new WeakMap<object, { doc?: string; url?: string; noPage?: boolean; read?: Read }>();
+const phraseStart = new WeakMap<object, PhraseStart>();
+interface PhraseStart {
+  at: number;
+  page?: Page;
+  doc?: string;
+  url?: string;
+  read?: Read;
+}
 
 /** Which document a page shows, asked from outside: a new one after every load. */
 async function docOf(page: Page | undefined): Promise<string | undefined> {
@@ -106,10 +121,12 @@ export async function notePhraseStart(
   if (!ti) return;
   const loads = inForce.some((t) => t.on === 'page load');
   phraseStart.set(ti, {
+    at: Date.now(),
+    page,
     ...(inForce.some((t) => t.on === 'signal') ? { read: readTo(ti) } : {}),
     url: page && !page.isClosed() ? page.url() : undefined,
     // No page yet: the first page this phrase opens and loads is a load (and a URL change).
-    ...(!page ? { noPage: true, doc: '', url: '' } : {}),
+    ...(!page ? { doc: '', url: '' } : {}),
     ...(loads && page ? { doc: await docOf(page) } : {}),
   });
 }
@@ -130,6 +147,22 @@ export function watchLoads(page: Page | undefined): void {
     if (f !== page.mainFrame()) return;
     recordEvent({ type: 'deep', kind: 'noticed', msg: `address: ${f.url()}` });
   });
+}
+
+/**
+ * What a trigger knows of the page it looks at. One it has not looked at yet is as it was when the phrase
+ * began on it, or before any was open; a tab opened since the line is in force had nothing before.
+ */
+function seenPage(s: State, page: Page, base: PhraseStart | undefined): SeenPage {
+  let seen = s.pages.get(page);
+  if (!seen) {
+    const opened = tabOpenedAt(page) > s.since && page.url() !== 'about:blank';
+    const from =
+      base && (!base.page || base.page === page) ? base : opened ? { doc: '', url: '' } : undefined;
+    seen = { doc: from?.doc, url: from?.url, loads: loadCounts.get(page) ?? 0 };
+    s.pages.set(page, seen);
+  }
+  return seen;
 }
 
 /** A trigger in force, with the scope its whenever block put it on. */
@@ -180,14 +213,9 @@ export async function fireTriggersAt(
   for (const { name, item } of list) {
     if (['step time', 'test time', 'loop', 'page blocked'].includes(item.on)) continue;
     let s = st.get(name);
+    const base = phraseStart.get(ti);
     if (!s) {
-      const base = phraseStart.get(ti);
-      s = {
-        fired: 0,
-        lastAt: 0,
-        ...(base ? { doc: base.doc, url: base.url, read: base.read } : {}),
-        ...(kit.page ? { loads: loadCounts.get(kit.page) ?? 0 } : {}),
-      };
+      s = { fired: 0, lastAt: 0, pages: new WeakMap(), since: base?.at ?? Date.now(), read: base?.read };
       // every is a timer: it marks the row due on time; the row acts at the next safe point.
       if (item.on === 'every' && item.seconds) {
         const mine = s;
@@ -200,32 +228,34 @@ export async function fireTriggersAt(
     if (item.delay && now - t0 < item.delay) continue;
     if (item.once && s.fired) continue;
     let holds = false;
+    const open = kit.page && !kit.page.isClosed() ? kit.page : undefined;
+    const p = open ? seenPage(s, open, base) : {};
     switch (item.on) {
       case 'url change': {
         // Noticed at once (each main-frame navigation is logged when it happens); here the address
         // is read: a navigation that came back to the same address is no change.
-        const url = kit.page && !kit.page.isClosed() ? kit.page.url() : undefined;
-        holds = s.url !== undefined && url !== s.url;
-        s.url = url;
+        const url = open?.url();
+        holds = p.url !== undefined && url !== p.url;
+        p.url = url;
         break;
       }
       case 'page load': {
         // Noticed at once (the load event), and read from the page too: Playwright's event can
         // arrive after the navigation returns, while a new document is there at once.
-        const d = await docOf(kit.page);
-        const loads = kit.page ? (loadCounts.get(kit.page) ?? 0) : 0;
+        const d = await docOf(open);
+        const loads = open ? (loadCounts.get(open) ?? 0) : 0;
         holds =
-          (s.doc !== undefined && d !== undefined && d !== s.doc) ||
-          (d === undefined && s.loads !== undefined && loads > s.loads);
-        if (d !== undefined) s.doc = d;
-        s.loads = loads;
+          (p.doc !== undefined && d !== undefined && d !== p.doc) ||
+          (d === undefined && p.loads !== undefined && loads > p.loads);
+        if (d !== undefined) p.doc = d;
+        p.loads = loads;
         break;
       }
       case 'page change': {
-        const shown = await pageNow(kit.page);
+        const shown = await pageNow(open);
         if (!shown) break;
-        holds = s.print !== undefined && shown.print !== s.print;
-        s.print = shown.print;
+        holds = p.print !== undefined && shown.print !== p.print;
+        p.print = shown.print;
         break;
       }
       case 'every':

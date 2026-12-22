@@ -83,6 +83,11 @@ export interface Thing {
   /** An in-chain quantifier's own test (`Row with every Cell checked`: checked). */
   test?: Claim;
   filters: Filter[];
+  /**
+   * Another surface it says it is on (`in the "Alice" Browser`), as the adapter takes it: it is found
+   * there, and read there, whatever it is held against.
+   */
+  elsewhere?: readonly object[];
   /** The article as typed (kept for writing back). */
   article?: string;
   /** The words of the line that name it, kept where its `description` is asked for. */

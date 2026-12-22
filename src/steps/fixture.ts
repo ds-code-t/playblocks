@@ -339,7 +339,7 @@ export const test: TestType<
     await canvasTextHere(page);
     await recordChanges(page);
     await watchPage(info, page);
-    registerTestSession(info, page, { browser });
+    registerTestSession(info, page, browser);
     // What the context already holds before the test (principle 15), by name and hash.
     await stateAtStart(page.context()).catch(() => undefined);
     await use(page);

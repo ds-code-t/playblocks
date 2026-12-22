@@ -4378,8 +4378,7 @@
         if (b.type === 'pb_line') {
           const phrases = off ? [] : (t?.phrases ?? []).filter(inStep).map((e) => ({ ...e, warn: [] }));
           for (const n of notes) (phrases.find((e) => e.at >= n.at) ?? phrases.at(-1))?.warn.push(n.msg);
-          const conditions = off ? [] : (t?.conditions ?? []).filter(inStep);
-          window.pbLook.markRun(b, off ? undefined : { ms: st.ms, ok: st.ok, phrases, conditions });
+          window.pbLook.markRun(b, off ? undefined : { ms: st.ms, phrases });
         }
         if (fired.length || notes.length)
           b.setWarningText?.(
@@ -4455,7 +4454,9 @@
               if (String(e.step).split(' > ').at(-1) !== name) break;
               visit.unshift(e);
             }
-            const phrases = visit.filter((e) => e.type === 'phrase');
+            const phrases = visit
+              .filter((e) => e.type === 'phrase')
+              .map((e) => (e.branch ? { ...e, held: e.value } : e));
             const since = phrases.at(-1)?.at ?? visit[0]?.at;
             window.pbLook.markLive(hit.b, {
               phrases,
