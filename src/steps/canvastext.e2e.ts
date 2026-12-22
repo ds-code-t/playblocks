@@ -20,7 +20,7 @@ window.__symbols = () => Object.getOwnPropertySymbols(window).map(String);
 </script></body></html>`;
 
 const SPEC = `import { writeFileSync } from 'node:fs';
-import { pb, profile, test } from 'playblocks';
+import { pb, profile, test, trackedValues } from 'playblocks';
 
 const CHART = ${JSON.stringify(CHART)};
 const look = async (page) => ({ wrapped: await page.evaluate('__wrapped()'), symbols: await page.evaluate('__symbols()') });
@@ -46,6 +46,9 @@ test('on', async ({ page }) => {
   await pb('shift-click the "Q3" Text, then ensure the "shift clicked" Text is visible');
   await pb('control-click the "Q3" Text, then ensure the "control clicked" Text is visible');
   await pb('double-click the "Q3" Text, then ensure the "double-clicked" Text is visible');
+  // Named as anything on the page is: what it keeps is the text drawn.
+  await pb('ensure the "Q3" Text is visible as "q", then track "{{q}}" under "drawn"');
+  seen.named = trackedValues('drawn').map((v) => v.value);
 });
 
 test('below page', async ({ page }) => {
@@ -76,6 +79,7 @@ test('canvas text: nothing in the page when off, the wrap only where it is switc
     'on: the drawing calls are wrapped',
   );
   assert.deepEqual(seen.on.symbols, ['Symbol(playblocks.canvas)']);
+  assert.deepEqual(seen.named, ['Q3']);
   assert.match(
     seen.belowError,
     /needs the level page, and the level in force here is isolated \(level\.steps, from test "below page"\)/,
