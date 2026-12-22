@@ -533,8 +533,9 @@ test('a kept answer of a server that repeats a typed secret holds none of it, wh
   const server = createServer((req, res) => {
     if (req.url === '/') {
       res.setHeader('content-type', 'text/html');
-      return res.end(`<input><script>
-        const f = document.querySelector('input');
+      return res.end(`<input><label>Pass <input type="password" value="kestrel &amp; moon"></label><p>Hi kestrel &amp; moon</p>
+        <button type="submit" name="reset-password">Reset</button><label>API key <textarea>AB-19-key</textarea></label><script>
+        const f = document.querySelector('input'), known = { key: 'AB-19-key' };
         f.oninput = () => fetch('/find?q=' + encodeURIComponent(f.value));
       </script>`);
     }
@@ -558,7 +559,7 @@ test('a kept answer of a server that repeats a typed secret holds none of it, wh
   const owner = {};
   addSecret('ZQ7x-Vault9', { owner });
   t.after(() => dropMasks(owner));
-  await page.locator('input').focus();
+  await page.locator('input').first().focus();
   await feedOf(page).whileTyping('ZQ7x-Vault9', () => page.keyboard.type('ZQ7x-Vault9'));
   await page.waitForTimeout(800);
   const kept = readdirSync(bodyDir).map((f) => readFileSync(join(bodyDir, f), 'utf8'));
@@ -570,4 +571,10 @@ test('a kept answer of a server that repeats a typed secret holds none of it, wh
     kept.filter((text) => /ZQ/.test(text)),
     [],
   );
+  // Nor what the server wrote into the page's own secret fields, wherever that answer says it.
+  assert.deepEqual(
+    kept.filter((text) => /kestrel|AB-19/.test(text)),
+    [],
+  );
+  assert.ok(kept.some((text) => /value="\[redacted\]"[\s\S]*reset-password/.test(text)));
 });

@@ -5,7 +5,16 @@ import { writeFileSync } from 'node:fs';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import type { Page, TestInfo } from '@playwright/test';
 import { currentTestInfo as testNow, onStepRun, runningStep } from '../data/index.ts';
-import { begins, maskPieces, maskStamp, maskText, repeated, typed, withoutTyped } from '../template/index.ts';
+import {
+  begins,
+  maskPieces,
+  maskStamp,
+  maskText,
+  repeated,
+  typed,
+  withoutTyped,
+  withoutValue,
+} from '../template/index.ts';
 import { currentSettings, onBlockProfile, timelineOf } from '../settings/index.ts';
 import { diagnose, setWatchMasker, Watch, type WatchRow, type WatchStep } from '../watch/index.ts';
 import { bellListens, startBell } from './bell.ts';
@@ -16,6 +25,7 @@ import { tabsHere } from './session.ts';
 
 setWatchMasker({
   mask: maskText,
+  without: withoutValue,
   pieces: (texts) => maskPieces(texts),
   typed,
   withoutTyped,

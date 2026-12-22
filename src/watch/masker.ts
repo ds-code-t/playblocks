@@ -20,6 +20,8 @@ export interface Typing {
 interface Masker {
   /** The text with every known secret masked. */
   mask(text: string): string;
+  /** The text without one value nobody marked as a secret (what a password field holds). */
+  without(text: string, value: string): string;
   /** Texts that stand in a row on a page, each without its part of a known secret they show together. */
   pieces(texts: string[]): string[];
   /** Type a text into a page, told of the known secrets in it, if any. */
@@ -40,6 +42,7 @@ interface Masker {
 
 export let masker: Masker = {
   mask: (text) => text,
+  without: (text) => text,
   pieces: (texts) => texts,
   typed: (_text, type) => type(),
   withoutTyped: (value) => value,

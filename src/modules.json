@@ -286,7 +286,7 @@
   },
   "watch": {
     "side": "library",
-    "deps": ["driver", "snapshot", "own"],
+    "deps": ["registry", "driver", "snapshot", "own"],
     "shared": {
       "about": "Whether, where and how a page changed: the one change feed of a page (`feedOf`), which reads Chrome's counters from outside and keeps the one observer a page may carry. Every script of PlayBlocks' own that runs unseen in a tab is put there by `IsolatedWorld`. The watch stream of a page lives here too.",
       "copies": ["Page.createIsolatedWorld", "Runtime.addBinding"]

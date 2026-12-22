@@ -19,7 +19,8 @@ import { dirname, join } from 'node:path';
 import type { Page, Request } from '@playwright/test';
 import { openSession } from '../own/index.ts';
 import { feedOf } from './feed.ts';
-import { masked, words } from './masker.ts';
+import { masked, masker, words } from './masker.ts';
+import { secretsWritten } from './pagesource.ts';
 import { mappedFrame } from './sourcemap.ts';
 import { netTimings } from './timing.ts';
 
@@ -447,7 +448,9 @@ export class Watch {
       const mime = slot.mime ?? '';
       const textual = /json|text|xml|javascript|svg|html/.test(mime) || mime === '';
       if (!textual || buf.length > this.#bodyCap) return;
-      const text = String(words(redactText(buf.toString('utf8'), hit)));
+      const came = redactText(buf.toString('utf8'), hit);
+      const written = /html/.test(mime) ? secretsWritten(came) : [];
+      const text = String(words(written.reduce((t, value) => masker.without(t, value), came)));
       slot.stored = buf.length;
       slot.text = text.slice(0, this.#bodyCap);
       if (this.#bodyDir && slot.hash) writeFileSync(join(this.#bodyDir, slot.hash), slot.text);

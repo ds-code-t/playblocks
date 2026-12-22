@@ -202,6 +202,7 @@ test('how the page stood is told of the pages there and of those that have gone,
   const masker = {
     mask: (s: string) => s.replaceAll('hunter2', '******'),
     pieces: (all: string[]) => all,
+    without: (s: string) => s,
     typed: <T>(_s: string, type: () => Promise<T>) => type(),
     withoutTyped: <T>(v: T) => v,
     begins: () => false,
@@ -254,6 +255,7 @@ test('the observer is told when a secret is typed, when it is whole and when the
   const told: unknown[] = [];
   const none = {
     pieces: (t: string[]) => t,
+    without: (s: string) => s,
     withoutTyped: <T>(v: T) => v,
     begins: () => false,
     repeated: () => false,
