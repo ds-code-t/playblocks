@@ -3,7 +3,7 @@
 status: active
 purpose: Take step 5ar of docs/plan.md, the rest of what pass 5ab found (findings 7 to 9), to completion
 started: 2026-12-22T18:44:11Z
-last seen: 2026-12-22T21:52:09Z
+last seen: 2026-12-22T23:10:20Z
 inbox mark: 2026-12-22T23:02:28Z
 
 ## Log
@@ -15,3 +15,4 @@ inbox mark: 2026-12-22T23:02:28Z
 - 2026-12-22T20:22:39Z a long typed secret is known in any text of the page, and a cleared field whose mask keeps its signs; next: a password in a kept body, then the switch of Material UI
 - 2026-12-22T20:40:01Z all points built; the guards are being proved, then the whole check and the e2e files it touches
 - 2026-12-22T21:44:53Z rebased on 6b-3a; the browser files it touches run, one by one
+- 2026-12-22T23:10:20Z 5ar is done and rebased on 6a.4: the full check and its browser files are running again on that base; it goes in its place, after 6b-2
