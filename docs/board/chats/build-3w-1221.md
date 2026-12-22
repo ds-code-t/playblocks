@@ -3,8 +3,9 @@
 status: active
 purpose: Take step 3w of docs/plan.md: the secrets 3s found still in clear (typed secret in Playwright's report and trace, mask not heeded in places, secret ending in a space, timing of errors and timers, pictures), to completion
 started: 2026-12-22T04:43:06Z
-last seen: 2026-12-22T04:43:06Z
+last seen: 2026-12-22T04:43:08Z
 inbox mark: 2026-12-22T04:43:06Z
 
 ## Log
 - 2026-12-22T04:43:06Z started: Take step 3w of docs/plan.md: the secrets 3s found still in clear (typed secret in Playwright's report and trace, mask not heeded in places, secret ending in a space, timing of errors and timers, pictures), to completion
+- 2026-12-22T04:43:08Z claimed step-3w
