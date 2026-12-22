@@ -7,6 +7,7 @@ import { PbError } from '../registry/index.ts';
 import { defineDoer, type DoKit, testSide } from './doers.ts';
 import { listOf, type StepAction, type Target } from './grammar.ts';
 import { asHeld } from './datefields.ts';
+import { chooseIn } from './choose.ts';
 import { parseKeys } from './keys.ts';
 import { resolveKeys } from '../driver/index.ts';
 
@@ -116,7 +117,7 @@ async function textIn(a: StepAction, k: DoKit, how: 'type' | 'paste'): Promise<v
       return true;
     }
     if (straight && how === 'type' && a.target) {
-      await k.surface.input(hit, { text: (look.value ?? '') + typed, how: 'set' });
+      await k.surface.input(hit, { text: (look.list ? '' : (look.value ?? '')) + typed, how: 'set' });
       return true;
     }
     await k.surface.input(hit, { pointer: 'press' });
@@ -138,9 +139,10 @@ defineDoer('paste', (a, k) => textIn(a, k, 'paste'));
 
 defineDoer('clear', (a, k) => atEach(a, k, { text: '', how: k.mode === 'full' ? 'set' : 'replace' }));
 
-defineDoer('select', (a, k) =>
-  atEach(a, k, { choose: (a.values ?? [a.value ?? '']).map((v) => k.text(v, 'selected')) }),
-);
+defineDoer('select', (a, k) => {
+  const values = (a.values ?? [a.value ?? '']).map((v) => k.text(v, 'selected'));
+  return k.surface.each(a, thing(a), (hit) => chooseIn(hit, values, k));
+});
 
 // Scrolling to a thing brings it into view as a person does; with none, the page scrolls by an
 // amount in the word's direction.

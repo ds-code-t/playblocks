@@ -22,6 +22,20 @@ export interface Look {
   value?: string;
   /** For a field drawn in parts, what they make: a `date`, a `time`, a `month`, a `week`, a `datetime-local`. */
   inParts?: string;
+  /** A drop-down the page draws round its text box: its value is what is chosen, not what is typed. */
+  list?: true;
+}
+
+/** A list the page draws itself (no `<select>`), as it shows now. */
+export interface ShownList<H> {
+  /** Whether it is open, where it says so. */
+  open?: boolean;
+  /** The options are in it, or in what it opens; else they are all that show, whosever they are. */
+  own: boolean;
+  options: { ref: string; words: string; hit(): Promise<H> }[];
+  /** How far the wheel takes it to its next options (CSS pixels), up and down, where it goes on. */
+  up?: number;
+  down?: number;
 }
 
 /** What was read off an element, and for a value which of the ways to tell one it was read by. */
@@ -113,6 +127,8 @@ export interface Surface<H = unknown> {
   drag(from: H, to: H | { by: { x: number; y: number } }, path: MousePath): Promise<void>;
   /** What a person sees of an element now: its role, its states and the value it holds. */
   look(hit: H): Promise<Look>;
+  /** The list an element is, or opens, where the page draws it itself; undefined for the system's own. */
+  list(hit: H): Promise<ShownList<H> | undefined>;
   /** Bring an element into view as a person does (the wheel), or say it cannot be. */
   show(hit: H): Promise<void>;
   /** The element the context in force gives, when it takes text (`in the "Notes" Textbox, enter "hi"`). */

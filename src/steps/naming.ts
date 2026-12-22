@@ -37,7 +37,7 @@ import { stepDefinitions } from './core.ts';
 import { leadsAway } from './bind.ts';
 import { parseSentence } from './grammar.ts';
 import { trusted } from './held.ts';
-import { mainAreaOf, saysWhere, within } from './lookin.ts';
+import { inMainArea, mainAreaOf, saysWhere, within } from './lookin.ts';
 import { profilesOn } from './packs.ts';
 import { hasPicture } from './pagequery.ts';
 
@@ -186,8 +186,9 @@ class Naming {
     let refs = this.#found.get(thing);
     if (!refs) {
       try {
-        const place = this.scope ?? (this.main && !saysWhere(thingReader()(thing)) && `ref=${this.main.ref}`);
-        refs = this.#ask(place ? within(place, thing) : thing);
+        const main = !saysWhere(thingReader()(thing)) && this.main;
+        if (this.scope) refs = this.#ask(within(this.scope, thing));
+        else refs = this.#ask(main ? inMainArea(this.snap, main, thing) : thing);
       } catch (e) {
         // Words the grammar reads another way, or not at all, name nothing.
         if (!(e instanceof PbError)) throw e;

@@ -217,7 +217,15 @@ onProjectGrammar({
       defs = withProject(defs, layer).defs;
     };
     const types = projectTypeWords(new Set(), chain);
-    if (types.length) add({ words: types.map(({ carries: _c, ...w }) => w) });
+    const called = DEFINITIONS.words.flatMap((w) => {
+      const more = w.kind === 'type' && !w.fixed ? otherNames(new Set()).get(w.key) : undefined;
+      return more ? [{ ...w, aliases: [...(w.aliases ?? []), ...more] }] : [];
+    });
+    if (types.length || called.length)
+      add({
+        remove: called.map((w) => w.key),
+        words: [...called, ...types.map(({ carries: _c, ...w }) => w)],
+      });
     for (const l of layersOf(cwd, chain, tried)) add(grammarOf(l, defs));
     return out;
   },
@@ -352,10 +360,12 @@ passOverIt((v) => {
  * The shipped definitions with what each type carries in force: an element type's tags are its
  * definition's in the catalog (a project's or a profile's own over the shipped one), a value type's
  * those of its definition in the lexicon. A type no definition gives (a step, a clip, the text of a
- * thing) keeps the tags its word says. The word's first tag, its group, stays.
+ * thing) keeps the tags its word says. The word's first tag, its group, stays. The other names a
+ * project's or a profile's own type of that name goes by (its Row called Line too) are names of the word.
  */
-function shippedInForce(chain: string[]): { defs: Definitions; stamp: string } {
+function shippedInForce(chain: string[], own: Set<string>): { defs: Definitions; stamp: string } {
   const stamp: string[] = [];
+  const called = otherNames(own);
   const words = DEFINITIONS.words.map((w) => {
     const known =
       w.kind === 'type' ? !!getCategory(w.key) : w.kind === 'valuetype' && !!valueTypeDef(w.key, chain);
@@ -363,8 +373,15 @@ function shippedInForce(chain: string[]): { defs: Definitions; stamp: string } {
     const carried = w.kind === 'type' ? typeTags(w.key) : valueTypeTags(w.key, chain);
     const tags = [...new Set([...(w.kind === 'type' ? (w.tags ?? []).slice(0, 1) : []), ...carried])];
     const has = kindsOf(w.kind === 'type' ? typeMembers(w.key) : (valueTypeDef(w.key, chain)?.members ?? {}));
-    stamp.push(`${w.key}:${tags.join(',')}:${JSON.stringify(has)}`);
-    return { ...w, tags, ...(has ? { has } : {}) };
+    const more = w.kind === 'type' ? called.get(w.key) : undefined;
+    const said = more?.map((a) => a.text).join(',') ?? '';
+    stamp.push(`${w.key}:${tags.join(',')}:${said}:${JSON.stringify(has)}`);
+    return {
+      ...w,
+      tags,
+      ...(more ? { aliases: [...(w.aliases ?? []), ...more] } : {}),
+      ...(has ? { has } : {}),
+    };
   });
   const members = membersInForce(chain);
   stamp.push(JSON.stringify(members));
@@ -387,20 +404,37 @@ export function typesReadOf(root: string): void {
   typesOf = root;
 }
 
+/** Every name a word of PlayBlocks' own has: a type's by its key and its forms, and any word's other names. */
+const SHIPPED_NAMES = new Set(
+  DEFINITIONS.words
+    .flatMap((w) => [
+      ...(w.kind === 'type' ? [w.key, ...Object.values(w.forms ?? {})] : []),
+      ...(w.aliases ?? []).map((a) => a.text),
+    ])
+    .map((x) => x.toLowerCase()),
+);
+
+/** The other names in force of each type PlayBlocks ships, beside those it ships with, by the type's word. */
+function otherNames(own: Set<string>): Map<string, NonNullable<WordDef['aliases']>> {
+  const out = new Map<string, NonNullable<WordDef['aliases']>>();
+  for (const t of typeNames('in force')) {
+    const also = (t.also ?? []).filter(
+      (a) => !SHIPPED_NAMES.has(a.toLowerCase()) && !own.has(a.toLowerCase()),
+    );
+    if (also.length && SHIPPED_NAMES.has(t.name.toLowerCase()))
+      out.set(t.name, typeWord({ name: t.name, also }).aliases!);
+  }
+  return out;
+}
+
 /**
  * The project's element types (its profiles' and its own) and value types as words of the grammar, made
  * as the shipped ones are: each with its plural and its other names. `own`: names the project's words
  * have themselves.
  */
 function projectTypeWords(own: Set<string>, chain: string[] = []): (WordDef & { carries?: string[] })[] {
-  const shipped = new Set(
-    DEFINITIONS.words
-      .filter((w) => w.kind === 'type')
-      .flatMap((w) => [w.key, ...Object.values(w.forms ?? {})].map((x) => x.toLowerCase())),
-  );
-  for (const w of DEFINITIONS.words) for (const a of w.aliases ?? []) shipped.add(a.text.toLowerCase());
   const out: (WordDef & { carries?: string[] })[] = typeNames('in force')
-    .filter((t) => !shipped.has(t.name.toLowerCase()) && !own.has(t.name.toLowerCase()))
+    .filter((t) => !SHIPPED_NAMES.has(t.name.toLowerCase()) && !own.has(t.name.toLowerCase()))
     .map((t) => ({ ...typeWord({ ...t, tags: undefined }), carries: t.tags ?? [] }));
   // The project's own value types (valuetypes.selectors.yaml) and those of the profiles in
   // force (profiles/<name>/valuetypes.selectors.yaml) are words too.
@@ -428,7 +462,6 @@ export function stepEngine(
   chain: string[] = profileChain(),
   blocks: ProjectDefinitions[] = blockGrammar(),
 ): Engine {
-  const shippedNow = shippedInForce(chain);
   // The profiles of the chain in force, outermost first.
   const held = given ? [] : layersOf(cwd, chain);
   const own = new Set(
@@ -437,6 +470,7 @@ export function stepEngine(
       ...held.flatMap((l) => l.held.filter((h) => h.parts && MEANS_A_WORD(h.kind)).map((h) => h.key)),
     ].map((k) => k.toLowerCase()),
   );
+  const shippedNow = shippedInForce(chain, own);
   const types = projectTypeWords(own, chain);
   // What each of them carries: its definition's tags in force (a value type's, the lexicon's).
   const carried = new Map<string, string[]>(types.map((t) => [t.key, t.carries ?? []]));

@@ -19,7 +19,7 @@ export type MousePath = string;
  *   with `hold`, only hold one key down or let it go (a chord held while others are pressed).
  * - `text`: `type` it key by key, `paste` it at once, `replace` what is there (select all, delete,
  *   then type), or `set` the value straight (control tier: no key is pressed).
- * - `choose`: pick options of a list by their labels.
+ * - `choose`: pick options of the browser's own list, or an app's, by their labels.
  * - `scroll`: turn the wheel over it by so many pixels.
  * - `files`: give a file input these files.
  *

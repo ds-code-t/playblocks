@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { parseHTML } from 'linkedom';
 import { categoryQuery, getCategory, setProfileTypes, typeNames, typeTags } from './categories.ts';
-import { countMarkers, PACKS, packsOn } from './packs.ts';
+import { countMarkers, markup, PACKS, packsOn } from './packs.ts';
 
 const pageOf = (body: string) =>
   parseHTML(`<html><body>${body}</body></html>`).document as unknown as Document;
@@ -42,7 +42,8 @@ test('a marker other sites use too needs a second clue', () => {
 
 test('what a built-in profile gives a profile that includes it is the shipped type with every part, found by its markup too', () => {
   for (const [name, p] of Object.entries(PACKS))
-    for (const [type, css] of Object.entries(p.marks ?? {})) {
+    for (const type of new Set([...Object.keys(p.marks ?? {}), ...Object.keys(p.boxes ?? {})])) {
+      const css = markup([p.marks?.[type], p.boxes?.[type]].filter(Boolean).join(', '));
       const shipped = getCategory(type);
       assert.ok(
         shipped && categoryQuery(shipped),

@@ -158,6 +158,11 @@ export interface SNode {
   box?: Box;
   /** Where a press on it goes, when it takes no pointer itself: what the page draws for it (`faces.ts`). */
   press?: string;
+  /**
+   * A drop-down the page draws round its text box (`drawnlist.ts`): what it shows as chosen (`value` says it
+   * too), and what it says while nothing is.
+   */
+  list?: { chosen: string; prompt?: string };
   section?: string;
   label?: { ref: string; score: number; text: string };
   fg?: [number, number, number];

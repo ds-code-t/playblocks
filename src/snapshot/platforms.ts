@@ -2,7 +2,7 @@
 // frame: which are on, why, and what they add where something is found on it. They are the frame's own:
 // the same frame always gives the same, two pages of one test each have theirs, and nothing is put in
 // force for the next page.
-import { countMarkers, type MarkerCounts, PACKS, packsOn } from '../element-types/index.ts';
+import { countMarkers, type MarkerCounts, markup, PACKS, packsOn } from '../element-types/index.ts';
 import type { SNode } from './model.ts';
 import type { Snapshot } from './snapshot.ts';
 
@@ -22,6 +22,8 @@ export interface Platforms {
   mainArea?: { query: string; from: string };
   /** The markup that is an element of a type there, as CSS, by the type's own name. */
   marks: Record<string, string>;
+  /** The markup that stands round one, and is that same thing. */
+  boxes: Record<string, string>;
 }
 
 const counted = new WeakMap<Snapshot, { frame: string; counts: MarkerCounts }[]>();
@@ -61,10 +63,12 @@ function read(snap: Snapshot, pins: Pins): Platforms {
     return on.length ? [{ frame, on, why }] : [];
   });
   const on = [...new Set(frames.flatMap((f) => f.on))].sort();
-  const marks: Record<string, string> = {};
-  for (const k of on)
-    for (const [type, css] of Object.entries(PACKS[k].marks ?? {}))
-      marks[type] = marks[type] ? `${marks[type]}, ${css}` : css;
+  const said = (part: 'marks' | 'boxes'): Record<string, string> => {
+    const css: Record<string, string[]> = {};
+    for (const k of on)
+      for (const [type, one] of Object.entries(PACKS[k][part] ?? {})) (css[type] ??= []).push(one);
+    return Object.fromEntries(Object.entries(css).map(([type, all]) => [type, markup(all.join(', '))]));
+  };
   const [mainArea] = on.flatMap((k) => (PACKS[k].mainArea ? [{ query: PACKS[k].mainArea!, from: k }] : []));
   return {
     frames,
@@ -72,7 +76,8 @@ function read(snap: Snapshot, pins: Pins): Platforms {
     prefixes: [...new Set(on.flatMap((k) => PACKS[k].prefixes ?? []))],
     nameAttributes: [...new Set(on.flatMap((k) => PACKS[k].nameAttributes ?? []))],
     ...(mainArea ? { mainArea } : {}),
-    marks,
+    marks: said('marks'),
+    boxes: said('boxes'),
   };
 }
 

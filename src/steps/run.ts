@@ -1001,6 +1001,8 @@ async function notFoundSaid<T>(a: StepAction, ctx: RunCtx, fn: () => Promise<T>)
             'this may be because it shows only at another window size, after something else is done, or not at all (full mode acts on hidden elements)',
         },
       );
+    // It is there for a person: what was not found is something else (an option of its list).
+    if (n && (await foundSet(d, ctx).catch(() => undefined))?.nodes.length) throw e;
     const hiddenName = !!n;
     throw new PbError(
       'E_NOT_FOUND',
@@ -1289,7 +1291,8 @@ export function pageInFocus(): Page | undefined {
 
 function focusCtx(ctx: RunCtx): void {
   const s = focusedBrowser(ctx.ti);
-  if (ctx.pinnedFocus !== undefined && (s ?? null) === ctx.pinnedFocus) return;
+  // A page passed on purpose stays the page: another call's, running beside this one, is none of this line's.
+  if (ctx.pinnedFocus !== undefined && ((s ?? null) === ctx.pinnedFocus || s?.passed)) return;
   if (s && s !== ctx.session) moveTo(ctx, s.current, s);
 }
 
@@ -3887,7 +3890,7 @@ async function newCtx(
   const mode = opts.mode ?? projectMode ?? 'human';
   const ctx: RunCtx = { page: page as Page, mode, timeout: opts.timeout, caller: data.scope, ti, at: {} };
   if (opts.page) {
-    registerTestSession(ti, opts.page);
+    registerTestSession(ti, opts.page, { passed: true });
     // A page passed on purpose stays the page; only a switch made in this sentence moves it.
     ctx.pinnedFocus = focusedBrowser(ti) ?? null;
     useInside(ctx);

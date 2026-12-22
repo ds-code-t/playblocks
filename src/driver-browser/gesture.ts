@@ -228,27 +228,22 @@ export async function giveGesture(
         candidates: JSON.parse(has) as string[],
       });
     }
-    if (count) {
-      const options =
-        count === 1
-          ? []
-          : ((await ('locator' in at
-              ? at.locator(named()).elementHandles()
-              : (at as ElementHandle).$$(named()))) as ElementHandle[]);
-      await at.selectOption(count === 1 ? g.choose.map((label) => ({ label })) : options.slice(1), {
-        timeout,
-      });
-      return;
-    }
-    // A list of the page's own making: opened the way a person opens it, then each option by name.
-    for (const o of g.choose) {
-      await at.click({ timeout });
-      await page
-        .getByRole('option', { name: o, exact: true })
-        .or(page.getByRole('menuitem', { name: o, exact: true }))
-        .first()
-        .click({ timeout });
-    }
+    if (!count)
+      throw new PbError(
+        'E_INPUT',
+        'a list the page draws itself has no options of the browser to choose from',
+        {
+          possibleCause:
+            'this may be because it is opened by a press, and each option is an element of the page (the step `select` does both)',
+        },
+      );
+    const options =
+      count === 1
+        ? []
+        : ((await ('locator' in at
+            ? at.locator(named()).elementHandles()
+            : (at as ElementHandle).$$(named()))) as ElementHandle[]);
+    await at.selectOption(count === 1 ? g.choose.map((label) => ({ label })) : options.slice(1), { timeout });
     return;
   }
   if ('scroll' in g) {

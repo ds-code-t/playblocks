@@ -49,7 +49,7 @@ An element type: a kind of thing on the screen, found in a context.
 | `Edit Button` | The button, often a pencil, that edits something. | `click the Edit Button in the "Address" Card` | src/element-types/catalog.ts |
 | `Element` | Anything on a screen: the type every element type is a kind of unless it says another base. It carries only the tag `placed`. | `ensure the Element containing "Total" is displayed` | src/element-types/catalog.ts |
 | `Error` | An error message, such as one under a field that is wrong. | `ensure the Error near the "Email" Textbox contains "required"` | src/element-types/catalog.ts |
-| `Error Banner` | A message across the page that says something failed. | `ensure the Error Banner contains "Payment declined"` | src/element-types/catalog.ts, profile salesforce (built in), profile bootstrap (built in) |
+| `Error Banner` | A message across the page that says something failed. | `ensure the Error Banner contains "Payment declined"` | src/element-types/catalog.ts |
 | `Error Icon` | An icon that shows an error, such as a red cross. | `ensure no Error Icon is displayed` | src/element-types/catalog.ts |
 | `Expandable Header` | The header that opens and closes an expandable section. | `click the "Returns" Expandable Header` | src/element-types/catalog.ts |
 | `Expandable Section` | A part of the page that opens and closes under its header, as in an accordion. | `expand the "FAQ" Expandable Section` | src/element-types/catalog.ts |
@@ -67,7 +67,7 @@ An element type: a kind of thing on the screen, found in a context.
 | `Group` | Controls grouped under one name, such as a set of radios. | `click the "Express" Radio in the "Delivery" Group` | src/element-types/catalog.ts |
 | `Hamburger Button` | The button with three lines that opens the menu. | `click the Hamburger Button` | src/element-types/catalog.ts |
 | `Header` | A project's own element type, used by the example sentences. | `ensure the Header contains "Shop"` | src/backbone/definitions.ts |
-| `Header Filter` | A filter box or choice inside a column header. | `enter "Ada" into the "Name" Header Filter` | src/element-types/catalog.ts, profile ag-grid (built in) |
+| `Header Filter` | A filter box or choice inside a column header. | `enter "Ada" into the "Name" Header Filter` | src/element-types/catalog.ts |
 | `Header Row` | The row of column titles at the top of a table. | `ensure the Header Row contains "Total"` | src/element-types/catalog.ts |
 | `Heading` | A title over a part of the page. | `ensure the "Your orders" Heading is displayed` | src/element-types/catalog.ts |
 | `Help Button` | The button, often a question mark, that offers help. | `click the Help Button` | src/element-types/catalog.ts |
@@ -77,7 +77,7 @@ An element type: a kind of thing on the screen, found in a context.
 | `Icon Button` | A button with no words on it, named by its label for screen readers or its icon. | `click the "Settings" Icon Button` | src/element-types/catalog.ts |
 | `Image` | A picture, named by its alternative text. | `ensure the "Logo" Image is displayed` | src/element-types/catalog.ts |
 | `Info` | A hint or an information message. | `ensure the Info below the "Password" Textbox contains "8 characters"` | src/element-types/catalog.ts |
-| `Info Banner` | A message across the page that informs. | `ensure the Info Banner contains "maintenance"` | src/element-types/catalog.ts, profile bootstrap (built in) |
+| `Info Banner` | A message across the page that informs. | `ensure the Info Banner contains "maintenance"` | src/element-types/catalog.ts |
 | `Info Button` | The button, often an i, that shows more information. | `click the Info Button` | src/element-types/catalog.ts |
 | `Info Icon` | An icon that shows information, such as an i in a circle. | `hover over the Info Icon` | src/element-types/catalog.ts |
 | `Input` | Any control a person fills in or sets: a box, a checkbox, a radio, a slider, a dropdown. | `ensure every Input in the Form is enabled` | src/element-types/catalog.ts |
@@ -97,9 +97,9 @@ An element type: a kind of thing on the screen, found in a context.
 | `More Button` | The button with three dots that shows more actions. | `click the More Button in the Row containing "Ada"` | src/element-types/catalog.ts |
 | `Navigation` | The links that move around the site or the app. | `in the Navigation, click the "Orders" Link` | src/element-types/catalog.ts |
 | `Notifications Button` | The button, often a bell, that shows notifications. | `click the Notifications Button` | src/element-types/catalog.ts |
-| `Option` | One choice in a dropdown or a list. | `click the "Express" Option` | src/element-types/catalog.ts |
+| `Option` | One choice in a dropdown or a list. | `click the "Express" Option` | src/element-types/catalog.ts, profile ant (built in) |
 | `Page` | A page of the browser, or a named page of the project. | `navigate to the "Kitchen" Page` | src/backbone/definitions.ts |
-| `Pagination` | The page numbers and next and previous controls of a long list. | `click the "Next" Link in the Pagination` | src/element-types/catalog.ts, profile ag-grid (built in) |
+| `Pagination` | The page numbers and next and previous controls of a long list. | `click the "Next" Link in the Pagination` | src/element-types/catalog.ts |
 | `Pane` | A part of a window or a page with its own content, often beside another. | `in the "Preview" Pane, click the "Print" Button` | src/element-types/catalog.ts |
 | `Parent` | The element that directly holds the one on its left. | `click the Parent of the "Ada" Text` | src/element-types/catalog.ts |
 | `Passkey` | A passkey of the browser. | `add a Passkey to the Browser` | src/backbone/definitions.ts |
@@ -136,7 +136,7 @@ An element type: a kind of thing on the screen, found in a context.
 | `Step` | A named step of the test. | `leave the "Checkout" Step` | src/backbone/definitions.ts |
 | `Stop Button` | The button that stops. | `click the Stop Button` | src/element-types/catalog.ts |
 | `Submit Button` | The button that sends a form. | `click the Submit Button` | src/element-types/catalog.ts |
-| `Success Banner` | A message across the page that says something worked. | `ensure the Success Banner contains "Saved"` | src/element-types/catalog.ts, profile bootstrap (built in) |
+| `Success Banner` | A message across the page that says something worked. | `ensure the Success Banner contains "Saved"` | src/element-types/catalog.ts |
 | `Success Icon` | An icon that shows success, such as a green tick. | `ensure the Success Icon is displayed` | src/element-types/catalog.ts |
 | `Switch` | An on-off switch, checked when on. | `click the "Notifications" Switch` | src/element-types/catalog.ts |
 | `Tab` | One of a row of tabs; choosing it shows its panel. | `click the "Billing" Tab` | src/element-types/catalog.ts |
@@ -155,6 +155,6 @@ An element type: a kind of thing on the screen, found in a context.
 | `Upload Button` | The button that uploads a file. | `click the Upload Button` | src/element-types/catalog.ts |
 | `User Menu` | The button with the person's picture or name that opens their menu. | `click the User Menu` | src/element-types/catalog.ts |
 | `Warning` | A warning message. | `ensure the Warning contains "expires soon"` | src/element-types/catalog.ts |
-| `Warning Banner` | A message across the page that warns. | `ensure the Warning Banner exists` | src/element-types/catalog.ts, profile bootstrap (built in) |
+| `Warning Banner` | A message across the page that warns. | `ensure the Warning Banner exists` | src/element-types/catalog.ts |
 | `Warning Icon` | An icon that shows a warning, such as a triangle. | `ensure the Warning Icon near the "Stock" Text exists` | src/element-types/catalog.ts |
 | `Window` | A window: a desktop app's window, or a dialog drawn as one. | `maximize the "Notepad" Window` | src/element-types/catalog.ts |

@@ -3,7 +3,7 @@
 // for a step, the naming engine for the name it writes.
 import { type Description, getCategory, typeTags } from '../element-types/index.ts';
 import { type Node, parseQuery } from '../select/index.ts';
-import { type Query, query, type Snapshot, type SNode, thingQuery } from '../snapshot/index.ts';
+import { opensOf, type Query, query, type Snapshot, type SNode, thingQuery } from '../snapshot/index.ts';
 import { profilesOn } from './packs.ts';
 
 /** A query as a tree: one given as text is read as text. */
@@ -21,6 +21,26 @@ export function mainAreaOf(snap: Snapshot): SNode | undefined {
   const area = thingQuery({ category: 'Main Area', exact: true, states: [], context: [] });
   const hit = query(snap, area, { mode: 'human' })[0];
   return hit && snap.node(hit.ref);
+}
+
+/**
+ * A query asked in the Main Area: in it, and in the lists and the menus that something in it has open,
+ * which a page often draws at the end of its body.
+ */
+export function inMainArea(snap: Snapshot, main: SNode, q: Query): Query {
+  const opened = snap.nodes
+    .filter((n) => n.states.includes('expanded') && main.el.contains(n.el))
+    .flatMap(opensOf)
+    .filter((list) => !main.el.contains(list) && !list.contains(main.el))
+    .map((list) => {
+      // A list said to a screen reader alone has no size: the one drawn stands round it.
+      let e = list;
+      while (snap.byEl.get(e)?.level === 'hidden' && e.parentElement && !e.parentElement.contains(main.el))
+        e = e.parentElement;
+      return snap.byEl.get(e);
+    });
+  const places = [...new Set([main, ...opened])].flatMap((n) => (n ? [parseQuery(`ref=${n.ref}`)] : []));
+  return within(places.length > 1 ? { op: 'or', args: places } : places[0]!, q);
 }
 
 /** Whether a thing is looked for in an element held (`the "OK" Button in {{order}}`). */

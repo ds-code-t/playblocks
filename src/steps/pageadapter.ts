@@ -15,8 +15,8 @@ import { isStandIn } from './canvasfind.ts';
 import { usesEnabled } from './finder.ts';
 import { maskedFile } from './frames.ts';
 import type { StepAction, Target } from './grammar.ts';
-import { foundNow, nodeNow, pressedAt, ready } from './pagefind.ts';
-import { lookOf, seenOf, takesTyping } from './seen.ts';
+import { foundNow, hold, nodeNow, pressedAt, ready } from './pagefind.ts';
+import { lookOf, seenOf, shownList, takesTyping } from './seen.ts';
 import type { Look, Seen, Surface } from './surface.ts';
 import { feedOf } from '../watch/index.ts';
 import { stepInput } from './watching.ts';
@@ -184,6 +184,10 @@ export function pageSurface(page: Page, side: PageSide): Surface<Locator> {
     input: (at, g) => stepInput(() => giveInput(at, g)),
     drag: (from, to, path) => stepInput(() => giveDrag(from, to, path)),
     look: (l) => lookAt(l),
+    async list(l) {
+      const at = await nodeNow(l);
+      return at && shownList(at.snap, at.node, (o) => hold(page, at.snap, at.driver, o));
+    },
     async show(l) {
       if (mode === 'full') return (await ready(l)).scrollIntoViewIfNeeded({ timeout });
       // A person turns the wheel over each box that keeps it out of view, from the page inwards, until

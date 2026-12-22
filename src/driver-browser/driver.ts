@@ -258,6 +258,8 @@ export class BrowserDriver implements Driver {
       fieldsTold(cdp, replied, recipe.closedRoots, dom),
       replied.then((r) => framesTold(cdp, r)),
     ]);
+    // A page that closes meanwhile fails the read here, once: nobody waits for the rest then.
+    elsewhere.catch(() => undefined);
     const [shown, reply, px, sheetTexts] = await asked;
     try {
       const root = reply.documents[0]?.layout;

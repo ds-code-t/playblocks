@@ -65,7 +65,7 @@ export {
   valueTypeFromFile,
 } from './session.ts';
 export { auditPage } from './audit.ts';
-export { type DriverHost, runOnDriver } from './ondriver.ts';
+export { chooseOn, type DriverHost, runOnDriver } from './ondriver.ts';
 export { locateOn, revealOn } from './finder.ts';
 export {
   contextIn,

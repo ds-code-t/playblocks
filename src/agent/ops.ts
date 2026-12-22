@@ -17,7 +17,7 @@ import { diagnose } from '../watch/index.ts';
 import { crop, decodePng, drawMarks, encodePng, MARK_TINTS } from '../select/index.ts';
 import { regionDiff } from '../records/index.ts';
 import { sendCdp, sessionCdp, subscribeCdp, unsubscribeCdp } from './cdpsession.ts';
-import { auditPage, captureScreen } from '../steps/index.ts';
+import { auditPage, captureScreen, chooseOn } from '../steps/index.ts';
 import { describeProtocol, listProtocol } from './protocol.ts';
 import { stateClear, stateDiff, stateDigest } from './state.ts';
 import { matchesView, viewDrop, viewList, viewSentence, viewSet } from './views.ts';
@@ -780,6 +780,8 @@ export async function giveGesture(
       await act();
     }
   };
+  const chosen = gestureOf(name, fields);
+  if (chosen && 'choose' in chosen) return chooseOn(sessionHost(m, s), to.node, chosen.choose);
   if (!TICKS.has(name)) return press();
   if (o.older) await again();
   const is = ticked(to.snap, to.node);

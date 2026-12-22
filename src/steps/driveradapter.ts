@@ -9,7 +9,7 @@ import type { Snapshot, SNode } from '../snapshot/index.ts';
 import { feedOf } from '../watch/index.ts';
 import type { StepAction, Target } from './grammar.ts';
 import { followed } from './pagefind.ts';
-import { lookOf, seenOf, takesTyping } from './seen.ts';
+import { lookOf, seenOf, shownList, takesTyping } from './seen.ts';
 import type { PageControls, Surface } from './surface.ts';
 
 /** What the adapter needs of the host a sentence runs on. */
@@ -125,6 +125,10 @@ export function driverSurface(h: DriverSide, finding: Finding, timeout: number):
     look: async (n) => {
       const now = await finding.again(n);
       return lookOf(now?.node ?? n, now?.snap);
+    },
+    async list(n) {
+      const at = await finding.again(n);
+      return at && shownList(at.snap, at.node, async (o) => o);
     },
     // Finding an element revealed it already: scrolled into view, what covered it put away.
     show: async () => {},

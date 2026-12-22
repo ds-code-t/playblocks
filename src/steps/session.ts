@@ -168,6 +168,8 @@ export interface Session {
   props?: Record<string, string>;
   /** Properties fixed when it opened (read-only now). */
   fixed?: string[];
+  /** Made for a page a call was given (`pb(line, { page })`): with it, the test's own, in use again once that page closes. */
+  passed?: { own?: Session };
 }
 
 interface TestState {
@@ -257,13 +259,23 @@ function focus(st: TestState, s: Session): void {
   st.focused = [...st.focused.filter((x) => x !== s), s];
 }
 
-/** Register the test's own page as the first browser (done by PlayBlocks' test). */
-export function registerTestSession(info: TestInfo | undefined, page: Page, browser?: Browser): void {
+/** Register the test's own page as the first browser (done by PlayBlocks' test), or one a call was given in its place (`passed`). */
+export function registerTestSession(
+  info: TestInfo | undefined,
+  page: Page,
+  o: { browser?: Browser; passed?: boolean } = {},
+): void {
   const st = stateOf(info);
-  st.browser = browser ?? st.browser;
+  st.browser = o.browser ?? st.browser;
   const old = st.browsers.find((b) => b.key === 'main');
   if (old && old.current === page) return;
-  const s = makeSession('main', page.context(), page, 'me');
+  const s = makeSession(
+    'main',
+    page.context(),
+    page,
+    'me',
+    o.passed ? { passed: { own: old?.passed?.own ?? old } } : {},
+  );
   st.browsers = [s, ...st.browsers.filter((b) => b.key !== 'main')];
   if (!st.focus || st.focus === old) focus(st, s);
 }
@@ -302,7 +314,15 @@ export function allBrowsers(info: TestInfo | undefined): {
 
 /** The browser in focus, if any. */
 export function focusedBrowser(info: TestInfo | undefined): Session | undefined {
-  return stateOf(info).focus;
+  const st = stateOf(info);
+  const s = st.focus;
+  const own = s?.passed?.own;
+  if (own && s.current.isClosed()) {
+    // The page a call was given is closed: what comes next is on the test's own.
+    st.browsers = st.browsers.map((b) => (b === s ? own : b));
+    focus(st, own);
+  }
+  return st.focus;
 }
 
 /** Open a new browser (a new context with one page) and focus it. */

@@ -33,11 +33,19 @@ interface PlatformPack {
   prefixes?: string[];
   /** Attributes that hold names on this platform. */
   nameAttributes?: string[];
-  /** The markup that is a type of element here: a CSS selector by the type's name. */
+  /**
+   * The markup that is an element of a type here: a CSS selector by the type's name. One with a role of
+   * its own is what that role says (an empty filler with the class of a cell and no role to speak of).
+   */
   marks?: Record<string, string>;
   /**
+   * The markup that stands round an element of a type: with one in it the two are that one thing, and
+   * by itself it is the element.
+   */
+  boxes?: Record<string, string>;
+  /**
    * The same as definitions, for a profile that includes this one and for a project's copy of it: each
-   * the shipped type with all its parts, finding the platform's markup too (made from `marks`).
+   * the shipped type with all its parts, finding the platform's markup too (made from `marks` and `boxes`).
    */
   types?: Record<string, Partial<Category>>;
   /**
@@ -77,9 +85,10 @@ export const PACKS: Record<string, PlatformPack> = {
     ],
     prefixes: ['px', 'py', 'pz'],
     marks: {
-      field: '.dataValueRead, .field-item.dataValueRead > span:last-child',
+      field: '.field-item.dataValueRead > span:last-child',
       section: '.layout[aria-label], [data-node-id] > .layout-body[aria-label]',
     },
+    boxes: { field: '.dataValueRead', section: '.layout[aria-label]:has(> .layout-body[aria-label])' },
   },
   constellation: {
     label: 'Pega Constellation',
@@ -96,10 +105,8 @@ export const PACKS: Record<string, PlatformPack> = {
       { name: 'force- tags', tagPrefix: 'force-' },
     ],
     prefixes: ['slds'],
-    marks: {
-      field: 'lightning-output-field, .slds-form-element__static',
-      'error banner': '.slds-notify_alert.slds-theme_error, .slds-alert_error',
-    },
+    marks: { field: '.slds-form-element__static' },
+    boxes: { field: 'lightning-output-field' },
   },
   'angular-material': {
     label: 'Angular Material',
@@ -123,8 +130,8 @@ export const PACKS: Record<string, PlatformPack> = {
       { name: 'MuiDataGrid', css: '.MuiDataGrid-root' },
     ],
     need: 1,
+    boxes: { table: '.MuiDataGrid-root' },
     marks: {
-      table: '.MuiDataGrid-root',
       row: '.MuiDataGrid-row',
       cell: '.MuiDataGrid-cell',
       'column header': '.MuiDataGrid-columnHeader',
@@ -137,7 +144,9 @@ export const PACKS: Record<string, PlatformPack> = {
       { name: 'ant-table', css: '.ant-table, .ant-select, .ant-btn' },
     ],
     prefixes: ['ant'],
-    marks: { dropdown: '.ant-select' },
+    boxes: { dropdown: '.ant-select' },
+    // The options drawn; those with a role are a list of no size beside them, for a screen reader.
+    marks: { option: '.ant-select-item-option' },
   },
   sap: {
     label: 'SAP UI5 / Fiori',
@@ -147,7 +156,8 @@ export const PACKS: Record<string, PlatformPack> = {
       { name: 'sapUi classes', classPrefix: 'sapUi' },
     ],
     prefixes: ['sap', 'sapm', 'sapui'],
-    marks: { table: '.sapMList, .sapUiTable' },
+    // `sapMList` is the root of every list, and of a table's.
+    boxes: { table: '.sapMList:has(> table), .sapUiTable' },
   },
   servicenow: {
     label: 'ServiceNow (Next Experience)',
@@ -166,7 +176,7 @@ export const PACKS: Record<string, PlatformPack> = {
       { name: 'oj- classes', classPrefix: 'oj-' },
     ],
     prefixes: ['oj'],
-    marks: {
+    boxes: {
       table: 'oj-table',
       dropdown: 'oj-select-single, oj-combobox-one',
     },
@@ -201,8 +211,6 @@ export const PACKS: Record<string, PlatformPack> = {
       row: '.ag-row',
       cell: '.ag-cell',
       'column header': '.ag-header-cell',
-      'header filter': '.ag-floating-filter input, .ag-header-cell-menu-button',
-      pagination: '.ag-paging-panel',
     },
   },
   kendo: {
@@ -212,7 +220,8 @@ export const PACKS: Record<string, PlatformPack> = {
       { name: 'k-grid', css: '.k-grid, .k-widget' },
     ],
     prefixes: ['k'],
-    marks: { table: '.k-grid', 'column header': '.k-header' },
+    boxes: { table: '.k-grid' },
+    marks: { 'column header': '.k-header' },
   },
   devextreme: {
     label: 'DevExpress',
@@ -284,12 +293,6 @@ export const PACKS: Record<string, PlatformPack> = {
       { name: 'form-control', css: '.form-control, .form-select' },
       { name: 'alert-*', css: '.alert-danger, .alert-warning, .alert-info, .alert-success' },
     ],
-    marks: {
-      'error banner': '.alert-danger',
-      'warning banner': '.alert-warning',
-      'info banner': '.alert-info',
-      'success banner': '.alert-success',
-    },
   },
   // ---- Locale profiles: settings only, included by a profile, never switched on by a page ----
   us: {
@@ -320,19 +323,29 @@ export const PACKS: Record<string, PlatformPack> = {
   },
 };
 
+/** A platform's markup for a type, as it counts: an element with a role of its own is what that says. */
+export const markup = (css: string): string => `:is(${css}):not([role])`;
+
 /** The shipped type with a platform's markup joined to what it finds. */
 function withMarkup(type: string, css: string): Partial<Category> {
   const { roles: _roles, css: _css, ...parts } = CATALOG[type];
   return {
     ...parts,
-    query: `(${categoryQuery(CATALOG[type])}) OR (css=${css})`,
+    query: `(${categoryQuery(CATALOG[type])}) OR (css=${markup(css)})`,
     // What its roles say of it, which a query does not.
     ...(holdsValue(CATALOG[type]) ? { value: parts.value ?? 'field' } : {}),
   };
 }
-for (const p of Object.values(PACKS))
-  if (p.marks)
-    p.types = Object.fromEntries(Object.entries(p.marks).map(([t, css]) => [t, withMarkup(t, css)]));
+for (const p of Object.values(PACKS)) {
+  const types = new Set([...Object.keys(p.marks ?? {}), ...Object.keys(p.boxes ?? {})]);
+  if (types.size)
+    p.types = Object.fromEntries(
+      [...types].map((t) => [
+        t,
+        withMarkup(t, [p.marks?.[t], p.boxes?.[t]].filter((css) => css !== undefined).join(', ')),
+      ]),
+    );
+}
 
 /** How often each marker of each built-in profile stands somewhere, by the profile and the marker. */
 export type MarkerCounts = Record<string, Record<string, number>>;

@@ -31,7 +31,7 @@ import { currentSettings, timelineOf } from '../settings/index.ts';
 import { recordEvent } from '../records/index.ts';
 import type { StepAction, Target } from './grammar.ts';
 import { frameOn, heldBy, heldGroup, HeldNode, heldQuery, limits, noted, trusted, wordsOn } from './held.ts';
-import { asNode, inHeld, looksAnywhere, mainAreaOf, saysWhere, within } from './lookin.ts';
+import { asNode, inHeld, inMainArea, looksAnywhere, mainAreaOf, saysWhere, within } from './lookin.ts';
 import { typeOf } from './naming.ts';
 import { profilesOn } from './packs.ts';
 import { hasPicture } from './pagequery.ts';
@@ -125,7 +125,7 @@ function asked(snap: Snapshot, q: Query): Query {
   if (!told.has(q as object) && timelineOf(currentSettings()).logDepth !== 'normal')
     recordEvent({ type: 'deep', kind: 'find', msg: `in the Main Area (${main.tag})` });
   told.add(q as object);
-  return within(`ref=${main.ref}`, q);
+  return inMainArea(snap, main, q);
 }
 
 /** Where a thing that names no place is looked for, when that is the Main Area, and whether it stands outside it. */

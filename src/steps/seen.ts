@@ -7,21 +7,24 @@ import { noMember, notComparable, readsMember } from '../lexicon/index.ts';
 import { PbError } from '../registry/index.ts';
 import {
   byIdFrom,
+  goesOn,
   labelTied,
   MARKER_TYPE,
   markersIn,
   memberWay,
+  opensOf,
   query,
   type Snapshot,
   type SNode,
   stateOk,
   stateWay,
+  thingQuery,
   tickedPartly,
 } from '../snapshot/index.ts';
 import { currentSettings } from '../settings/index.ts';
 import { inParts } from '../driver-browser/index.ts';
 import { addSecret } from '../template/index.ts';
-import { type Look, PARTLY, type Read, type Seen } from './surface.ts';
+import { type Look, PARTLY, type Read, type Seen, type ShownList } from './surface.ts';
 
 /** The roles of an element a person types in. */
 const TAKES_TEXT = new Set(['textbox', 'searchbox', 'combobox', 'spinbutton']);
@@ -114,13 +117,67 @@ export function seenOf(snap: Snapshot, n: SNode): Seen {
 /** What each of some options says. */
 const wordsOf = (options: SNode[]): string[] => options.map((o) => (o.name || o.text).trim());
 
-/** The options inside an element, or in the list it controls. */
-function optionsOf(snap: Snapshot, n: SNode): SNode[] {
-  const own = snap.nodes.filter((o) => o.role === 'option' && snap.ancestors(o).includes(n));
-  if (own.length) return own;
-  const list = (n.el.getAttribute('aria-controls') || n.el.getAttribute('aria-owns') || '').trim();
-  const box = list ? snap.nodes.find((o) => o.el.getAttribute('id') === list) : undefined;
-  return box ? snap.nodes.filter((o) => o.role === 'option' && snap.ancestors(o).includes(box)) : [];
+/** Every element of a type in a frame. */
+const allOf = (snap: Snapshot, category: string): SNode[] =>
+  query(snap, thingQuery({ category, exact: true, states: [], context: [], every: true }), {
+    mode: 'full',
+  }).map((m) => snap.node(m.ref));
+
+/** Whether an option shows now, at most further down its list: nothing need be opened to see it. */
+const showsNow = (o: SNode): boolean =>
+  o.level !== 'hidden' && !o.reveal?.some((r) => /^(expand|open|select|hover)$/.test(r.action));
+
+/**
+ * The options of a drop-down or a list: those in it, else those in what it opens, however the page draws
+ * them round the list it names; undefined where nothing says which are its own. Where a list has options
+ * by their role and others by the platform's markup, those drawn are the latter: the first are said to a
+ * screen reader.
+ */
+function ownOptions(snap: Snapshot, n: SNode, all: SNode[]): SNode[] | undefined {
+  const within = (e: Element) => all.filter((o) => o !== n && e.contains(o.el));
+  const drawn = (here: SNode[]) => {
+    const by = here.filter((o) => !o.el.hasAttribute('role') && o.tag !== 'option');
+    return by.length ? by : here;
+  };
+  const inside = within(n.el);
+  if (inside.length) return drawn(inside);
+  const lists = [n, ...snap.nodes.filter((x) => x.role === 'combobox' && n.el.contains(x.el))].flatMap(
+    opensOf,
+  );
+  // Open, what shows some of its options; shut, the list itself.
+  for (const there of [showsNow, () => true])
+    for (const list of lists)
+      for (let e = list as Element | null; e && !e.contains(n.el); e = e.parentElement) {
+        const here = within(e);
+        if (here.some(there)) return drawn(here);
+      }
+  return undefined;
+}
+
+/** The options of an element, open or shut: a `<select>` holds its own, whatever the type Option is here. */
+const optionsOf = (snap: Snapshot, n: SNode): SNode[] =>
+  n.tag === 'select'
+    ? [...n.el.querySelectorAll('option')].flatMap((o) => snap.byEl.get(o) ?? [])
+    : (ownOptions(snap, n, allOf(snap, 'Option')) ?? []);
+
+/** The list an element is, or opens, as it shows now, where the page draws it itself. */
+export function shownList<H>(
+  snap: Snapshot,
+  n: SNode,
+  hit: (o: SNode) => Promise<H>,
+): ShownList<H> | undefined {
+  // The browser's own list, and an app's, are chosen from by the browser and by the system.
+  if (n.tag === 'select' || n.tag.startsWith('pb-')) return undefined;
+  const all = [...allOf(snap, 'Option'), ...allOf(snap, 'Menu Item')].filter(showsNow);
+  const own = ownOptions(snap, n, all);
+  const options = own ?? all;
+  const open = n.states.includes('expanded') ? true : n.states.includes('collapsed') ? false : undefined;
+  return {
+    ...(open !== undefined ? { open } : {}),
+    own: !!own,
+    options: options.map((o) => ({ ref: o.ref, words: wordsOf([o])[0]!, hit: () => hit(o) })),
+    ...goesOn(snap, n, options[0]),
+  };
 }
 
 /** The kinds of input a person does not type in. */
@@ -145,7 +202,9 @@ export function lookOf(n: SNode, snap?: Snapshot): Look {
   const value = () => (snap ? holdsNow(snap, n) : n.value);
   const field = takesTyping(n);
   const states = [...n.states];
-  if (field && !states.includes('editable')) states.push('editable');
+  // A drop-down is typed in only where what it holds is what is typed.
+  const typed = field && !(n.role === 'combobox' && (n.list || states.includes('read-only')));
+  if (typed && !states.includes('editable')) states.push('editable');
   if (tickedPartly(n.el)) states.push(PARTLY);
   const type = n.tag === 'input' ? n.el.getAttribute('type') : null;
   return {
@@ -155,6 +214,7 @@ export function lookOf(n: SNode, snap?: Snapshot): Look {
       return value();
     },
     ...(inParts(type) ? { inParts: type } : {}),
+    ...(n.list ? { list: true } : {}),
   };
 }
 
@@ -249,7 +309,7 @@ function promptOf(snap: Snapshot, n: SNode): string | undefined {
       !!first && !first.getAttribute('value') && ['disabled', 'hidden'].some((a) => first.hasAttribute(a));
     return prompt ? (first.textContent ?? '').trim() : undefined;
   }
-  if (!n.text) return undefined;
+  if (n.list || !n.text) return n.list?.prompt;
   const options = wordsOf(optionsOf(snap, n));
   if (!options.length)
     throw cannotSay(

@@ -14,6 +14,7 @@ import { recordEvent, unfilledDetail } from '../records/index.ts';
 import { currentScope, data, maskError, runInScope, type Scope } from '../data/index.ts';
 import { maskText, maskValue } from '../template/index.ts';
 import { withThresholds } from './capture.ts';
+import { chooseIn } from './choose.ts';
 import { contextsOf } from './contexts.ts';
 import { driverSurface } from './driveradapter.ts';
 import { type DoKit, doerOf, testSide } from './doers.ts';
@@ -161,6 +162,13 @@ function masked(sentence: string): Plan {
   }
   maskLine(sentence, plan);
   return plan;
+}
+
+/** Choose options of the list an element is, or opens, as the step `select` does. */
+export async function chooseOn(h: DriverHost, n: SNode, values: string[]): Promise<void> {
+  const timeout = currentSettings().waitTime ?? 5000;
+  const find = finder(h, { mode: 'human', timeout, state: () => ({}) });
+  await chooseIn(n, values, { surface: driverSurface(h, find, timeout), timeout });
 }
 
 /** Run one sentence (or parsed phrases) on a driver, by the one loop. Returns the words done and the values saved. */

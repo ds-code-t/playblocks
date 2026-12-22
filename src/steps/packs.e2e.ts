@@ -70,7 +70,7 @@ test('built-in profiles switch on by the frame, names are read from it, and the 
   const seen = JSON.parse(readFileSync(join(dir, 'auto.json'), 'utf8'));
   assert.deepEqual(seen.reads, [], 'nothing was read in the page');
   assert.equal(seen.watched, 1, 'and a read there would have been told');
-  assert.deepEqual(seen.kept, ['Ada', 'on', 'Go', 'Leave'], 'what a click took away keeps what it showed');
+  assert.deepEqual(seen.kept, ['Ada', 'true', 'Go', 'Leave'], 'what a click took away keeps what it showed');
   const logs = readdirSync(join(dir, 'playblocks-results'), { recursive: true, encoding: 'utf8' })
     .filter((f) => f.endsWith('log.jsonl'))
     .map(

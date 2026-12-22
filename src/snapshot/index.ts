@@ -98,7 +98,8 @@ export {
   useNameLists,
 } from './query.ts';
 export { INTERACTIVE, tickedPartly, UNNAMED_BUTTON } from './roles.ts';
-export { labelTied } from './belongs.ts';
+export { labelTied, opensOf } from './belongs.ts';
+export { goesOn } from './drawnlist.ts';
 export { byIdFrom } from './ids.ts';
 export { nearestFirst, placedBy } from './places.ts';
 export { markedBy, type Platforms, platformsOf } from './platforms.ts';

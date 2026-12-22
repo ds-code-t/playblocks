@@ -101,7 +101,9 @@ function nodeTextMatches(n: SNode, text: string, d: Description, snap?: Snapshot
   const value = snap?.heldValue(n) ?? n.value ?? '';
   // On a type whose elements hold a value of their own, a comparison word with no part named reads
   // what the element holds; only the words in front of the type read what it is called.
-  const fields = held ? [value || n.text] : [n.name, n.label?.text ?? '', n.text, value];
+  const fields = held
+    ? [value || n.text]
+    : [n.name, n.label?.text ?? '', n.text, value, n.list?.prompt ?? ''];
   return fields.some((f) => textMatches(f, text, d.adverb, nameWord(d)));
 }
 
@@ -267,10 +269,9 @@ const couldBeEither = (n: SNode, means: string[]): PbError =>
     },
   );
 
-/** Keep only the innermost of nested matches (text found in a cell and its row). */
-function innermost(_snap: Snapshot, list: SNode[]): SNode[] {
-  const set = new Set(list);
-  return list.filter((n) => !list.some((o) => o !== n && n.el.contains(o.el) && set.has(o)));
+/** Keep only the innermost of nested matches (text found in a cell and its row), but for those that are each a thing of their own. */
+function innermost(list: SNode[], own?: Set<SNode>): SNode[] {
+  return list.filter((n) => own?.has(n) || !list.some((o) => o !== n && n.el.contains(o.el)));
 }
 
 /** Roles named by a heading or label near them, not by ink of their own (human-mode names). */
@@ -347,6 +348,12 @@ function shownOk(snap: Snapshot, n: SNode, d: Description, cat: Category | undef
   // shows then, its own.
   if (behind(n)) return reachableNamed(n, d);
   const shown = n.el.getAttribute('data-pb-shown');
+  // What a drop-down the page draws shows as chosen, or says while nothing is.
+  if (
+    n.list &&
+    [n.list.chosen, n.list.prompt ?? ''].some((f) => textMatches(f, d.text!, d.adverb, nameWord(d)))
+  )
+    return true;
   if (shown === null && byText)
     return [readable(snap, n.el), snap.heldValue(n) ?? n.value ?? ''].some((f) =>
       textMatches(f, d.text!, d.adverb, nameWord(d)),
@@ -505,8 +512,11 @@ export function matchDescription(
     (!fromQuery || fromQuery.has(n)) &&
     (!cat?.css || n.el.matches(frameCss(cat.css))) &&
     (!cat?.roles.length || cat.roles.includes(n.role));
-  const platformCss = here?.marks[categoryWord(d.category!)?.own ?? ''];
+  const kind = categoryWord(d.category ?? '')?.own ?? '';
+  const platformCss = [here?.marks[kind], here?.boxes[kind]].filter(Boolean).join(', ');
+  /** What the platform's markup adds: the elements it says are of the type, and those round one. */
   const marked = platformCss ? markedBy(snap, platformCss) : undefined;
+  const boxes = here?.boxes[kind] ? markedBy(snap, here.boxes[kind]) : undefined;
   let list = pool.filter((n) => {
     if (n.tag === 'html' || n.tag === 'head' || (n.tag === 'body' && !page)) return false;
     if (!marked?.has(n) && !byItself(n)) return false;
@@ -515,7 +525,7 @@ export function matchDescription(
     if (human && !readsHeld && !shownOk(snap, n, d, cat)) return false;
     return d.states.every(has(n));
   });
-  if (!cat?.roles.length && !relative) list = innermost(snap, list);
+  if (!cat?.roles.length && !relative) list = innermost(list, marked);
   // Words first: the type's routes from the quoted words join the set, page order (not where the
   // words are compared with what the element holds).
   if (cat && !readsHeld) {
@@ -560,12 +570,10 @@ export function matchDescription(
       list = all.sort((a, b) => a.order - b.order);
     }
   }
-  // A platform's own markup round what the type finds there by itself (a drawn list round its text box)
-  // is that same thing: the inner one is it.
-  if (marked?.size)
-    list = list.filter(
-      (n) => !marked.has(n) || byItself(n) || !list.some((o) => o !== n && n.el.contains(o.el)),
-    );
+  // What a platform draws round an element of the type (a list round its text box) is that same thing:
+  // the inner one is it.
+  if (boxes?.size)
+    list = list.filter((n) => !boxes.has(n) || !list.some((o) => o !== n && n.el.contains(o.el)));
   if (holders)
     list = list.filter((n) =>
       holders.some((h) => h.el.contains(n.el) || opensOf(h).some((o) => o.contains(n.el))),
@@ -583,11 +591,7 @@ export function matchDescription(
   }
   if (cat?.wordless) list = list.filter((n) => !hasWords(n.el));
   // A Section is found by its label too, unless the project defines it.
-  if (
-    d.text !== undefined &&
-    categoryWord(d.category ?? '')?.own === 'section' &&
-    !hasProjectCategory('section')
-  )
+  if (d.text !== undefined && kind === 'section' && !hasProjectCategory('section'))
     for (const n of sectionsByLabel(snap, d, pool)) if (!list.includes(n)) list.push(n);
   let sortByDistance: SNode[] | undefined;
   for (const c of d.context) {
@@ -687,7 +691,6 @@ function sectionsByLabel(snap: Snapshot, d: Description, pool: SNode[]): SNode[]
     'searchbox',
   ]);
   const labels = innermost(
-    snap,
     snap.nodes.filter((n) => n.text && textMatches(n.text, d.text!, d.adverb, nameWord(d))),
   );
   const out: SNode[] = [];
@@ -790,7 +793,7 @@ export function query(snap: Snapshot, q: Query, opts: QueryOptions = {}): Match[
       (n) =>
         n.text && (exact ? normText(n.text) === normText(text) : normText(n.text).includes(normText(text))),
     );
-    return keep(innermost(snap, hits));
+    return keep(innermost(hits));
   }
   return query(snap, thingQuery(thingReader()(s)), opts);
 }

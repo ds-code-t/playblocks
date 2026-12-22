@@ -223,3 +223,47 @@ test('check names a definition that is wrong, one in no profile, and what stands
   assert.ok(said.some((s) => /^profiles\/default\/words\/beside\.ts:3 .*console\.log/.test(s)));
   assert.equal(said.filter((s) => /order card" has "nonsense"/.test(s)).length, 1, said.join('\n'));
 });
+
+test("another name of a project's own Row or Dropdown reads as the type, tags and all, and check tells two included profiles that define one type", async (t) => {
+  const cwd = tempDir(t, 'pb-othernames-');
+  const problems = async () =>
+    (
+      (await main(['check'], { out: () => {}, cwd, env: {} })).items as { line: number; problem: string }[]
+    ).map((p) => `${p.line} ${p.problem}`);
+  writeFileSync(join(cwd, 'package.json'), '{"name":"x"}');
+  writeFileSync(
+    join(cwd, 'my.selectors.yaml'),
+    [
+      'categories:',
+      '  Dropdown: { css: .pick, aliases: [Picker], tags: [choosable] }',
+      '  Row: { css: .line, aliases: [Line], tags: [draggable] }',
+      '',
+    ].join('\n'),
+  );
+  writeFileSync(
+    join(cwd, 'a.spec.ts'),
+    [
+      "import { test, pb } from 'playblocks';",
+      "test('t', async () => {",
+      `  await pb('select "A" from the "Mine" Picker, then ensure exactly 2 Pickers are visible');`,
+      `  await pb('drag the 1st Line to the 2nd Line, then click every Row');`,
+      `  await pb('select "A" from the 1st Line');`,
+      '});',
+      '',
+    ].join('\n'),
+  );
+  const [only, ...more] = await problems();
+  assert.match(only!, /^5 .*"select" needs the tag choosable/);
+  assert.deepEqual(more, []);
+  const known = await main(['grammar.lookup', 'Picker'], { out: () => {}, cwd, env: {} });
+  assert.match(JSON.stringify(known.items), /"key":"Dropdown"/);
+  mkdirSync(join(cwd, 'profiles', 'Shop'), { recursive: true });
+  writeFileSync(
+    join(cwd, 'profiles', 'Shop', 'profile.ts'),
+    "import { profile } from 'playblocks';\nexport default profile({ includes: ['builtin:ag-grid', 'builtin:mui'] });\n",
+  );
+  assert.match(
+    (await problems()).join('\n'),
+    /"Shop": the element type "row" is defined by "builtin:ag-grid"/,
+  );
+});

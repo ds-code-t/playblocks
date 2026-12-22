@@ -2,6 +2,7 @@
 // sections, labels, colors). Same input, same output.
 import type * as Linkedom from 'linkedom';
 import { lazyModule, PbError } from '../registry/index.ts';
+import { drawnList } from './drawnlist.ts';
 import { faceOf } from './faces.ts';
 import { heldRead } from './held.ts';
 import {
@@ -334,6 +335,8 @@ export class Snapshot {
   readonly nodes: SNode[] = [];
   readonly byRef = new Map<string, SNode>();
   readonly byEl = new Map<Element, SNode>();
+  /** What the drop-downs the page draws show as chosen: words that label nothing. */
+  readonly #chosen = new Set<Element>();
   readonly hasGeometry: boolean;
   readonly viewport: Box;
 
@@ -502,7 +505,7 @@ export class Snapshot {
    * or shown (a node's `value` is the kept frame's).
    */
   heldValue(n: SNode): string | undefined {
-    if (buttonWords(n.el) !== undefined) return n.value;
+    if (n.list || buttonWords(n.el) !== undefined) return n.value;
     return heldRead(this.file)?.values.get(n.ref) ?? n.value;
   }
 
@@ -1074,6 +1077,21 @@ export class Snapshot {
   #faces(known: Known): void {
     if (!this.hasGeometry) return;
     for (const n of this.nodes) {
+      const list = drawnList(this, n, known);
+      if (list) {
+        const { drawn, chosen, prompt, box, press } = list;
+        n.level = drawn.level;
+        n.reveal = drawn.reveal && [...drawn.reveal];
+        n.why = drawn.why;
+        n.cover = drawn.cover;
+        n.taker = undefined;
+        n.box = box;
+        n.value = chosen;
+        n.list = { chosen, ...(prompt ? { prompt } : {}) };
+        if (press) n.press = press.ref;
+        for (const e of [drawn.el, ...drawn.el.querySelectorAll('*')]) this.#chosen.add(e);
+        continue;
+      }
       const face = faceOf(this, n, known);
       if (!face) continue;
       const { drawn } = face;
@@ -1261,6 +1279,7 @@ export class Snapshot {
         // One of the options of a list beside it is that list's.
         n.role !== 'option' &&
         !n.src &&
+        !this.#chosen.has(n.el) &&
         this.#ownText(n) &&
         !owned.has(n.el.closest('label')!),
     );
