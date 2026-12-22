@@ -220,6 +220,16 @@ export function machineStateDir(): string {
   return process.env.PLAYBLOCKS_MACHINE_DIR ?? join(homedir(), '.playblocks', 'machine');
 }
 
+/**
+ * End Playwright's own server. With a browser open it takes the first signal as closing that browser and
+ * lives on, so it is told again until it has ended, and stopped outright past 5 s.
+ */
+async function ended(child: ChildProcess): Promise<void> {
+  const left = () => child.exitCode === null && child.signalCode === null;
+  for (const end = Date.now() + 5000; left(); await new Promise((r) => setTimeout(r, 100)))
+    child.kill(Date.now() < end ? 'SIGTERM' : 'SIGKILL');
+}
+
 const readPem = (v: string) => (v.includes('-----BEGIN') ? v : readFileSync(v, 'utf8'));
 
 /** Read or make the server's certificate. */
@@ -1025,7 +1035,7 @@ export async function startMachineServer(o: MachineServerOptions): Promise<Runni
       clearInterval(sweep);
       relay?.stop();
       for (const s of [...sessions.values()]) await endSession(s, 'server stopped');
-      pw?.child?.kill();
+      if (pw?.child) await ended(pw.child);
       for (const r of open) r.destroy();
       await new Promise<void>((done) => (net ? net.close(() => done()) : done()));
       http.close();
