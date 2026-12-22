@@ -58,7 +58,7 @@ test("a step by its number and letter, a finding, an item's id, and a reason kep
     '// Step 2 of the test, 3 steps later; the 2nd finding.',
     "const WHY = 'waits on step 6c-1a';",
     "const OTHER = 'a step 6c-1a no test is left out for';",
-    "test.skip(slow, WHY);",
+    'test.skip(slow, WHY);',
     "test('b', { skip: WHY }, () => {});",
   ].join('\n');
   assert.deepEqual(labelsIn('src/a.test.ts', text), [

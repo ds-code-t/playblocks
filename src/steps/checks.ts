@@ -4,7 +4,13 @@
 // It fails softly where the mode word's meaning says so.
 import { finishedSteps } from '../data/index.ts';
 import { type Description, categoryWord, seeksUnseen } from '../element-types/index.ts';
-import { compare as compareValues, isNotComparable, listHolds, severalFit, textMatches } from '../lexicon/index.ts';
+import {
+  compare as compareValues,
+  isNotComparable,
+  listHolds,
+  severalFit,
+  textMatches,
+} from '../lexicon/index.ts';
 import { PbError } from '../registry/index.ts';
 import { forUse } from '../template/index.ts';
 import { statusIs, stepStatus } from './background.ts';

@@ -40,7 +40,14 @@ import {
   typesTelling,
   typeTags,
 } from '../element-types/index.ts';
-import { countWordOf, definitionOf, profilesInForce, spanUnit, unitFamily, valueTypeDef } from '../lexicon/index.ts';
+import {
+  countWordOf,
+  definitionOf,
+  profilesInForce,
+  spanUnit,
+  unitFamily,
+  valueTypeDef,
+} from '../lexicon/index.ts';
 import { blocksDir, blocksRan } from './blocks.ts';
 
 type Why = Pick<Unmeant, 'message' | 'cause'>;
@@ -187,7 +194,10 @@ function saysNothing(q: Asked, defs: Definitions): Why | undefined {
         `${adds('how-many word')} ("quantifier:${key}": { "atLeast": 2 } under meanings in a grammar.json)`,
       );
     case 'article':
-      return nothing(key, `${adds('article')}: only \`the\` (the one meant) and \`a\` (the first that fits) do`);
+      return nothing(
+        key,
+        `${adds('article')}: only \`the\` (the one meant) and \`a\` (the first that fits) do`,
+      );
     case 'actor':
       return nothing(key, `${adds('actor')}: a user is named after \`User\` (User "Ada" clicks …)`);
     case 'position':

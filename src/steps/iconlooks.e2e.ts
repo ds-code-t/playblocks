@@ -57,7 +57,9 @@ test('reference pictures from all eight permissive libraries, each matched as a 
   await runSentence(page, 'ensure no Upload Button is visible', { timeout: 500 });
   assert.equal(await hit(page, 'click the Download Button'), 'e');
   // One drawn as like an i as an exclamation mark is neither, in an action and in a check.
-  await page.setContent(`<button id="f" onclick="this.dataset.hit=1"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="#000" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v3.6M12 13.4v3.6"/></svg></button>`);
+  await page.setContent(
+    `<button id="f" onclick="this.dataset.hit=1"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="#000" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v3.6M12 13.4v3.6"/></svg></button>`,
+  );
   await assert.rejects(hit(page, 'click the Info Button'), /could be either/);
   await assert.rejects(hit(page, 'ensure no Info Button is visible'), /could be either/);
 });

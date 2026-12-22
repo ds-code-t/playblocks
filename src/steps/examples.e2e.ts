@@ -88,7 +88,9 @@ test('the example of every word that reads or compares a value holds when it is 
     const other = { Total: / Cell/, Name: / Textbox/ };
     const texts = Object.entries(holds).filter(([k]) => !other[k as keyof typeof other]?.test(w.example!));
     const field = (label: string, control: string) =>
-      other[label as keyof typeof other]?.test(w.example!) === false ? '' : `<label>${label} ${control}</label>`;
+      other[label as keyof typeof other]?.test(w.example!) === false
+        ? ''
+        : `<label>${label} ${control}</label>`;
     await page.setContent(`${texts.map(([k, v]) => `<p aria-label="${k}">${v}</p>`).join('')}
       <table>${other.Total.test(w.example!) ? `<tr><td aria-label="Total">${holds.Total}</td></tr>` : ''}</table>
       <table aria-label="People"><tr><td>Ada</td><td><input type="checkbox" checked></td></tr>

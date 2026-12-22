@@ -74,8 +74,12 @@ test('the same icon drawn another way is the same: moved, scaled, written short 
   const ring = '<svg viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="2">';
   const long = `${ring}<path d="M21 12a9 9 0 1 1 -18 0a9 9 0 0 1 18 0"/><path d="M12 8v4M12 16h.01"/></svg>`;
   const short = `${ring}<path d="M21 12a9 9 0 11-18 0 9 9 0 0118 0"/><path d="M12 8v4M12 16h.01"/></svg>`;
-  const styled = long.replace(/fill="none" stroke="#000" stroke-width="2"/, 'style="fill:none;stroke:#000;stroke-width:2px"');
-  const help = (svg: string) => svg.replace('M12 8v4M12 16h.01', 'M12 17v.01M12 13.5a1.5 1.5 0 0 1 1 -1.5a2.6 2.6 0 1 0 -3 -4');
+  const styled = long.replace(
+    /fill="none" stroke="#000" stroke-width="2"/,
+    'style="fill:none;stroke:#000;stroke-width:2px"',
+  );
+  const help = (svg: string) =>
+    svg.replace('M12 8v4M12 16h.01', 'M12 17v.01M12 13.5a1.5 1.5 0 0 1 1 -1.5a2.6 2.6 0 1 0 -3 -4');
   const s = page({ long: help(long), short: help(short), styled: help(styled) });
   assert.deepEqual(ids(s, 'every Help Button'), ['long', 'short', 'styled']);
 });

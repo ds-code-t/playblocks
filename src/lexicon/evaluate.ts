@@ -835,7 +835,8 @@ export class Evaluator<N> {
       : await this.set(inner, scope);
     const absent = meansOne(subject) && this.ofAbsence(claim);
     // `a` in a check is any one that is as the check says.
-    const members = absent || (meansOne(subject) && subject.article === 'a') ? found : this.meant(subject, found);
+    const members =
+      absent || (meansOne(subject) && subject.article === 'a') ? found : this.meant(subject, found);
     if (claim.kind === 'exists' && !how) {
       const pass = members.length > 0 !== !!claim.not;
       const held = claim.not ? [] : members;

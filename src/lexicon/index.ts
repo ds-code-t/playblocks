@@ -32,7 +32,15 @@ export {
 } from './definitions.ts';
 // The shipped value types are put in force before anything here reads one.
 import './types/index.ts';
-export { type Adapter, Evaluator, everyNth, foundNothing, listHolds, pickPosition, severalFit } from './evaluate.ts';
+export {
+  type Adapter,
+  Evaluator,
+  everyNth,
+  foundNothing,
+  listHolds,
+  pickPosition,
+  severalFit,
+} from './evaluate.ts';
 export { compare, comparesValues, kindsHeld, ORDER_WORDS } from './compare.ts';
 export { countWordOf } from './quantity.ts';
 export {

@@ -111,7 +111,8 @@ function textOf(tok: string): string {
 /** So many of a unit of time in milliseconds, the unit as long as the durations in force say. */
 function spanOf(count: number, unit: Reading | undefined): number {
   const ms = spanUnit(str(unit) ?? '');
-  if (ms === undefined) throw new PbError('E_INPUT', `nothing says how long ${str(unit)} is, as a unit of time`);
+  if (ms === undefined)
+    throw new PbError('E_INPUT', `nothing says how long ${str(unit)} is, as a unit of time`);
   return count * ms;
 }
 

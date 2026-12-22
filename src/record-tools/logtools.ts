@@ -186,7 +186,10 @@ const runsSummary = defineOp({
     const sig = Object.entries(launch.overview?.signals ?? {});
     if (sig.length) lines.push(`  signals: ${sig.map(([k, v]) => `${k} ×${v}`).join(', ')}`);
     // Why the first one failed, and the page it left.
-    const next = failed[0] && [`runs.cause ${nameOf(results, failed[0])}`, ...looksAtFailure(results, failed[0])];
+    const next = failed[0] && [
+      `runs.cause ${nameOf(results, failed[0])}`,
+      ...looksAtFailure(results, failed[0]),
+    ];
     return reply(lines, i.tok, next?.join(' | '));
   },
 });

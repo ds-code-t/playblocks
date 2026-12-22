@@ -123,7 +123,8 @@ test('the menu waits for the grammar: an offer it refuses is greyed the first ti
   // The grammar answers late, so the click that selects a value is over long before.
   let late = 500;
   await page.route('**/invoke', async (route) => {
-    if (route.request().postData()?.includes('"sentence.read"')) await new Promise((r) => setTimeout(r, late));
+    if (route.request().postData()?.includes('"sentence.read"'))
+      await new Promise((r) => setTimeout(r, late));
     await route.continue();
   });
   // A name is no place for a function, a value is.

@@ -47,7 +47,12 @@ const words = [
   { key: 'middle', kind: 'position', about: 'The one in the middle.' },
   { key: 'Robot', kind: 'actor', about: 'A machine does it.', uses: [{ template: 'actor.self' }] },
   { key: 'boldly', kind: 'mode', about: 'The step may do as it likes.' },
-  { key: 'poke', kind: 'verb', about: 'Pushes a little.', uses: [{ template: 'action.do', accepts: { Obj: 'ActThing' } }] },
+  {
+    key: 'poke',
+    kind: 'verb',
+    about: 'Pushes a little.',
+    uses: [{ template: 'action.do', accepts: { Obj: 'ActThing' } }],
+  },
   { key: 'kept warm', kind: 'saveoption', about: 'Saved warm.', tags: ['how'] },
   { key: 'at leisure', kind: 'runoption', about: 'Runs slowly.' },
   { key: 'quietly', kind: 'endoption', about: 'Ends with no word.' },
@@ -167,7 +172,10 @@ test('a word nothing gives a meaning is refused wherever it stands in a line', a
 test('every kind of word there is has a word among them, or says why it has none', () => {
   const tried = new Set(words.map((w) => w.kind));
   for (const { id } of DEFINITIONS.kinds)
-    assert.ok(tried.has(id) !== !!NO_LINE[id], `${id}: a word of it here with its lines, or a reason in NO_LINE`);
+    assert.ok(
+      tried.has(id) !== !!NO_LINE[id],
+      `${id}: a word of it here with its lines, or a reason in NO_LINE`,
+    );
 });
 
 test('a word that has its meaning reads, in every place it may stand', async (t) => {
