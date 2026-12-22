@@ -63,7 +63,7 @@ Grammar side:
 - The table block writes its save place with the grammar's save words. With a place other than this step it writes `save "{{table}}" as "users" to the test` today, which the grammar refuses (run through `grammar.read`: "`to` cannot stand here"); the grammar reads `save "{{table}}" to the test as "users"`. Goes: the block's own wording in `src/workbench/spec.ts` and the dropdown list in `src/workbench/site/blocks.js`.
 - The tag check works on the reading, not through the runner's verb, so `dismiss` gets its hint. Goes: the rule in `src/steps/tags.ts` that a verb written by several words needs a tag only where all of them do.
 - The dead tables of the audit's finding 1a: `SAVE_TARGETS`, `SYMBOLS`, `CHECK_STATES`, `OPS`, the seven refused words in `VERBS`. The claim menu and the spell check read the grammar's states (the audit's defects 3 and 6).
-- Dead reference code: `splitPipes` and `parseFilter` in the template module and the pipe branch (`piped`) in `src/template/expr.ts`, since a pipe in a reference is refused today; the pattern of `src/workbench/site/refs.js` that reads a pipe and spaces inside the braces.
+- Dead reference code: `splitPipes` and `parseFilter` in the template module and the pipe branch (`piped`) beside it, since a pipe in a reference is refused today; the pattern of `src/workbench/site/refs.js` that reads a pipe and spaces inside the braces.
 - The guide's three refused fragments in `guide/writing.md`; the notes `was`, `why` and `ask` in `src/backbone/examples.ts`; the marker `OLD_START` in `src/cli/agentguide.ts`.
 
 Capture side (the capture report's change 1):

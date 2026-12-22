@@ -65,7 +65,7 @@ Two comments were broken as a pointer was taken out of them: `src/backbone/defin
 
 `resolve`, `template.check`, `check` and the Workbench's Save refuse `{{name | upper}}` alike, and a pipe inside quotes or as an argument is text. What is left:
 
-- **After a source, the message offers the pipe.** `{{env:HOME | upper}}`, and the same after `secret:` and `file:`, is refused with `expected the end, or "|" and a function at position 10` (`parseExpr` in `src/template/expr.ts`). The reader of a source's key still stops at `|` and still takes `\|` as its escape.
+- **After a source, the message offers the pipe.** `{{env:HOME | upper}}`, and the same after `secret:` and `file:`, is refused with `expected the end, or "|" and a function at position 10` (`parseExpr` in the template module). The reader of a source's key still stops at `|` and still takes `\|` as its escape.
 - **The advice does not work.** `{{name | upper}}` is told "an expression goes inside parentheses, (name | upper)"; written that way it is refused again (`Expected ")", got "|"`). The status page counts this advice as gone.
 - **The hint reads in front of the pipe.** `hints` on `save "{{name | upper}}" as "x"` says `{{name}} is not saved before this step`, and nothing of the reference that cannot be read (the pattern of the hint `unknown-key` in `src/steps/hints.ts` takes a name before a space).
 - **The canvas shows nothing.** The value block of a refused reference is an ordinary chip, with no mark on the chip, the value or the line; the only word on the line is the hint above. Save is the first to say it. The pill's own template check went with the pills (step 1b), and step 3a brought back masking there, not this.

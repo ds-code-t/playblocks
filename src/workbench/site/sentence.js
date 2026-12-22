@@ -151,6 +151,13 @@ window.pbSentence = (() => {
         : fits;
     };
     const f = new B.FieldDropdown(gen);
+    // A phrase's words are asked about when it is selected, which the click that opens this does too.
+    const show = f.showEditor_;
+    f.showEditor_ = function (...given) {
+      const b = this.getSourceBlock();
+      if (isPhrase(b)) whenAnswered(b, () => show.apply(this, given));
+      else show.apply(this, given);
+    };
     if (current !== undefined) f.setValue(current);
     // The validator is set after the first value, so building a block never counts as a change.
     // The "not here" line is a heading: picking it changes nothing.
@@ -172,17 +179,19 @@ window.pbSentence = (() => {
   /** How long a menu waits for the grammar's answer (ms); after it, what was asked shows greyed. */
   const ANSWER_WAIT = 2000;
   /**
-   * A block with offers opens its menu when the grammar has answered about them: the click that selects
-   * the block opens its menu too, so the answer may still be on its way.
+   * Open a menu of a block's offers once the grammar has answered about them: the click that selects the
+   * block opens its menu too, so the answer may still be on its way.
    */
+  function whenAnswered(block, open) {
+    const asked = block.isInFlyout || !lineOf(block) ? undefined : asking(block);
+    if (!asked || asked.answered) return open();
+    Promise.race([asked.answer, new Promise((r) => setTimeout(r, ANSWER_WAIT))]).then(() => {
+      if (!block.isDeadOrDying?.()) open();
+    });
+  }
   const MENU_AFTER_ANSWER = {
     showContextMenu(e) {
-      const open = () => B.BlockSvg.prototype.showContextMenu.call(this, e);
-      const asked = this.isInFlyout || !lineOf(this) ? undefined : asking(this);
-      if (!asked || asked.answered) return open();
-      Promise.race([asked.answer, new Promise((r) => setTimeout(r, ANSWER_WAIT))]).then(() => {
-        if (!this.isDeadOrDying?.()) open();
-      });
+      whenAnswered(this, () => B.BlockSvg.prototype.showContextMenu.call(this, e));
     },
   };
 

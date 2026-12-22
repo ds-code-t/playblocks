@@ -132,6 +132,18 @@ test('the menu waits for the grammar: an offer it refuses is greyed the first ti
   await page.keyboard.press('Escape');
   const value = await menuOf(page, '"ada-l"');
   assert.doesNotMatch((await value.getAttribute('class')) ?? '', /blocklyMenuItemDisabled/);
+  await page.keyboard.press('Escape');
+  // A verb's menu too: the click that selects the phrase opens it, with what does not fit apart.
+  await page.locator('g.sb-verb', { hasText: 'enter' }).first().click();
+  const items = page.locator('.blocklyDropDownDiv .blocklyMenuItem');
+  await items.first().waitFor();
+  const labels = (await items.allTextContents()).map((x) => x.trim());
+  const apart = labels.findIndex((x) => /not here/.test(x));
+  assert.ok(apart > 0, labels.join());
+  assert.ok(
+    labels.slice(apart + 1).some((x) => /^⊘ click/.test(x)),
+    labels.join(),
+  );
 });
 
 test('a text with a reference, a quote or a backslash in it is masked and shown again as it was', async (t) => {

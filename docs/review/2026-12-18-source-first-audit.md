@@ -126,7 +126,7 @@ Item 1 of the 2026-12-17 audit, and around it:
 - `src/workbench/site/refs.js` reads `{{ name | filter }}`: spaces inside the braces and a pipe, both of which the template module refuses. `sentence.js` has a third pattern.
 - Pipes are gone, but `splitPipes` and `parseFilter` are still exported from the template module and used nowhere, and `Expr` keeps `piped`.
 - `[[text]]`, "a live value around plain text", is read in 12 places (`src/template/reference.ts:231`, seven strips in `src/steps/run.ts`, `write.ts`, `grammar.ts`, `makeinto.ts`, the pills). The guide never names it and it is no entry of the registry. A question for Dan.
-- The layers a reference may be pinned to (`LAYERS` in `src/template/expr.ts`) are written out again in `src/template/resolve.ts:456` and as a type in `src/steps/grammar.ts:305`.
+- The layers a reference may be pinned to (`LAYERS` in `src/template/reference.ts`) are written out again in `src/template/resolve.ts:456` and as a type in `src/steps/grammar.ts:305`.
 
 ### 8. The registry does not hold everything that is part of the program (M)
 

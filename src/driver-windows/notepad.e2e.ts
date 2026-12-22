@@ -50,9 +50,7 @@ async function startNotepad(
   t: { skip(message?: string): void },
 ): Promise<{ launched: boolean } | undefined> {
   if (await notepadTitle()) {
-    t.skip(
-      'a Notepad window is already open: this test needs its own window and never touches another',
-    );
+    t.skip('a Notepad window is already open: this test needs its own window and never touches another');
     return undefined;
   }
   const start = await cli('session', 'start', '--app', 'notepad.exe');
