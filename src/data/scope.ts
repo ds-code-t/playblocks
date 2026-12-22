@@ -3,6 +3,8 @@ import { relieveHeap } from './valve.ts';
 import { PbError } from '../registry/index.ts';
 import { filesValue, finishedStep, overrideValue } from './layers.ts';
 import { isMissing, parsePath, walk } from './path.ts';
+import type { ReadAs } from '../lexicon/index.ts';
+import { copyKept, refuseRing } from './written.ts';
 
 /** Set by runstore.ts (which imports this file): a top-level name from the run store. */
 let runStoreValue: (k: string) => unknown = () => undefined;
@@ -65,17 +67,24 @@ export function useSavingFrom(fn: () => { from: string; test?: string }): void {
   savingFrom = fn;
 }
 
-const saveListeners: ((e: { key: string; value: unknown; scope: ScopeKind; name: string }) => void)[] = [];
+/** A save, as it is told. */
+interface Saved {
+  key: string;
+  value: unknown;
+  scope: ScopeKind;
+  name: string;
+  /** What a value that does not say so itself was read as (`"1,234.50" number`): its type and how it came. */
+  read?: Pick<ReadAs, 'type' | 'original'>;
+}
+const saveListeners: ((e: Saved) => void)[] = [];
 
 /** Be told about every saved value (run records keep each save with its step). */
-export function onSave(
-  fn: (e: { key: string; value: unknown; scope: ScopeKind; name: string }) => void,
-): void {
+export function onSave(fn: (e: Saved) => void): void {
   saveListeners.push(fn);
 }
 
 /** Tell the save listeners about a save (the saving rules in save.ts use this too). */
-export function notifySave(e: { key: string; value: unknown; scope: ScopeKind; name: string }): void {
+export function notifySave(e: Saved): void {
   for (const fn of saveListeners) fn(e);
 }
 
@@ -136,6 +145,7 @@ export class Scope {
       });
     }
     if (!key || /[.[\]]/.test(key)) throw new PbError('E_INPUT', `bad key "${key}": use a plain name`);
+    refuseRing(key, value);
     value = sealSaved(value, !!this.find('test'));
     this.values.set(key, value);
     this.noteSaved(key);
@@ -201,13 +211,12 @@ export class Scope {
     const owner = this.owner(k);
     if (owner) return walk(owner.read(k), rest);
     // Copies, so changing what a lookup returned never changes the shared layer.
-    const copy = (v: unknown) => (v !== null && typeof v === 'object' ? structuredClone(v) : v);
     const store = runStoreValue(k);
-    if (store !== undefined) return copy(walk(store, rest));
+    if (store !== undefined) return copyKept(walk(store, rest));
     const fin = finishedStep(k);
-    if (fin) return copy(walk(fin, rest));
+    if (fin) return copyKept(walk(fin, rest));
     const file = filesValue(k);
-    if (file !== undefined) return copy(walk(file, rest));
+    if (file !== undefined) return copyKept(walk(file, rest));
     return walk(undefined, [head]);
   }
 

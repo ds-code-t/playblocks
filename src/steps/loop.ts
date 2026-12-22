@@ -8,7 +8,7 @@ import { data, EndSignal, finishStep, useRow } from '../data/index.ts';
 import { recordEvent } from '../records/index.ts';
 import { PbError } from '../registry/index.ts';
 import type { Description } from '../element-types/index.ts';
-import type { Operand } from '../lexicon/index.ts';
+import { type Operand, standsFor } from '../lexicon/index.ts';
 import { currentSettings } from '../settings/index.ts';
 import { isReference, resolve, truthy } from '../template/index.ts';
 import { listOf, said, type StepAction } from './grammar.ts';
@@ -22,8 +22,9 @@ import { timesOf, truthOf } from './slots.ts';
 export function startPass(item: unknown, pass: number, named: boolean): void {
   data.set('$current', item);
   data.set('$loop', pass);
-  if (named && item && typeof item === 'object' && !Array.isArray(item))
-    useRow(item as Record<string, unknown>);
+  // A kept date or element is one value, whose parts are read by its own name.
+  const row = named ? standsFor(item) : undefined;
+  if (row && typeof row === 'object' && !Array.isArray(row)) useRow(row as Record<string, unknown>);
 }
 
 const toList = (v: unknown): unknown[] => (v === null || v === undefined ? [] : Array.isArray(v) ? v : [v]);

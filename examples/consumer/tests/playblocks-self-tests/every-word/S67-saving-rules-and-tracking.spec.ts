@@ -144,8 +144,10 @@ test('how many times a loop has gone round', async () => {
 test('a save of several things keeps each of them', async ({ page }) => {
   await page.setContent('<table><tr><td>Ada</td><td>Bo</td><td>Cy</td></tr></table>');
   await pb('save the Cells keeping text only as "names"');
-  expect(resolve('{{$all(names)}}')).toEqual(['Ada', 'Bo', 'Cy']);
+  // Each is the Cell itself, so its parts go by name.
+  expect(resolve('{{$all(names).text}}')).toEqual(['Ada', 'Bo', 'Cy']);
   await pb('save every Cell as "each", then save 2 Cells as "two"');
-  expect(resolve('{{$all(each)}}')).toEqual(['Ada', 'Bo', 'Cy']);
-  expect(resolve('{{$all(two)}}')).toEqual(['Ada', 'Bo']);
+  expect(resolve('{{$all(each).text}}')).toEqual(['Ada', 'Bo', 'Cy']);
+  expect(resolve('{{$all(two).text}}')).toEqual(['Ada', 'Bo']);
+  await pb('ensure {{$all(two)}} contains "Bo"');
 });

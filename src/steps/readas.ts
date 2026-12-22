@@ -4,12 +4,11 @@
 // the runner's own phrases (a dialog's answer, the network, the Clock, the Browser's storage) ask for
 // it themselves.
 import { getTestScope } from '../data/index.ts';
-import { fillsSlot, readThrough } from '../lexicon/index.ts';
+import { fillsSlot, readsMember, readThrough, textOf, valueTypeDef } from '../lexicon/index.ts';
 import {
   addSecret,
   forUse,
   hasReference,
-  isKey,
   isReference,
   maskWritten,
   onlyReference,
@@ -22,23 +21,30 @@ import type { Plan, StepAction } from './grammar.ts';
 const howWritten = (a: StepAction, written: string | undefined) =>
   a.readAs?.find((x) => x.written === written);
 
+/** What a value of a phrase is read through: the kind its slot takes that it fits, then its types and members. */
+function typesOf(a: StepAction, written: string | undefined, got: unknown): string[] {
+  const how = howWritten(a, written);
+  if (!how) return [];
+  const is = how.slot && fillsSlot(got, how.slot, onlyReference(written) ?? '');
+  return [...(is?.is === 'value' && is.type ? [is.type] : []), ...how.types];
+}
+
+/** The value type a value of a phrase is read as in the end; undefined where it is read as none, or as a member of one. */
+export function lastTypeOf(a: StepAction, written: string, got: unknown): string | undefined {
+  const type = typesOf(a, written, got).at(-1);
+  return type && !readsMember(type) && !valueTypeDef(type)?.hands ? type : undefined;
+}
+
 /**
  * What a value of a phrase gave, read through the types it is written with; `written` is its text in the
  * plan. One written in a slot is asked for the slot's kinds first, and read as the one it fits.
  */
 export function valueReadAs(a: StepAction, written: string | undefined, got: unknown): unknown {
-  const how = howWritten(a, written);
-  if (!how) return got;
-  const is = how.slot && fillsSlot(got, how.slot, onlyReference(written) ?? '');
-  return readThrough(got, [...(is?.is === 'value' && is.type ? [is.type] : []), ...how.types]);
+  return readThrough(got, typesOf(a, written, got));
 }
 
 /** A value as the text that leaves PlayBlocks: tagged literals come off, so a masked value is its secret. */
-function asText(value: unknown): string {
-  const v = forUse(value);
-  if (v instanceof RegExp) return v.source;
-  return v !== null && typeof v === 'object' && !isKey(v) ? JSON.stringify(v) : String(v ?? '');
-}
+const asText = (value: unknown): string => textOf(forUse(value));
 
 /**
  * The same as text. One written in a slot is asked what it is before it is any text (`value`); every

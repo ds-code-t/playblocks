@@ -8,7 +8,7 @@ import { PbError, lazyModule } from '../registry/index.ts';
 
 // Loaded on first use: importing PlayBlocks stays light.
 const YAML = lazyModule<typeof YAMLTypes>('yaml');
-import { useHandingOn, useStructures } from '../lexicon/index.ts';
+import { Kept, readAsOf, standsFor, useHandingOn, useStructures } from '../lexicon/index.ts';
 import { getTestScope } from '../data/index.ts';
 import {
   addSecret,
@@ -21,11 +21,13 @@ import {
   resolveRaw,
   taggedSpans,
   unmask,
+  unwrapped,
 } from '../template/index.ts';
 
 /** Data as XML: keys are elements, "@name" keys attributes, "#text" text, lists repeat the element. */
 function dataToXml(v: unknown, root?: unknown): string {
-  const el = (name: string, x: unknown): string => {
+  const el = (name: string, given: unknown): string => {
+    const x = standsFor(given);
     if (Array.isArray(x)) return x.map((i) => el(name, i)).join('');
     if (x === null || x === undefined) return `<${name}/>`;
     if (typeof x !== 'object') return `<${name}>${escapeXml(String(x))}</${name}>`;
@@ -51,7 +53,8 @@ function dataToXml(v: unknown, root?: unknown): string {
   });
 }
 
-const plain = (x: unknown): x is Record<string, unknown> => !!x && typeof x === 'object' && !Array.isArray(x);
+const plain = (x: unknown): x is Record<string, unknown> =>
+  !!x && typeof x === 'object' && !Array.isArray(x) && !(x instanceof Kept);
 
 /** b merged into a, field by field and all the way down; lists are joined (a's items, then b's). */
 function deepMerge(a: unknown, b: unknown): unknown {
@@ -72,7 +75,11 @@ function deepMerge(a: unknown, b: unknown): unknown {
 function maskParts(read: unknown, whole: boolean): void {
   const parts: unknown[] = [];
   const walk = (x: unknown): void => {
-    if (x instanceof RegExp) walk(x.source);
+    // How a kept value is written is the secret, and what it is compared by.
+    if (x instanceof Kept) {
+      walk(standsFor(x));
+      walk(readAsOf(x)?.plain);
+    } else if (x instanceof RegExp) walk(x.source);
     else if (typeof x === 'string' ? whole : typeof x === 'number' && (whole || holdsSecret(String(x))))
       parts.push(x);
     else if (x && typeof x === 'object') Object.values(x).forEach(walk);
@@ -85,22 +92,24 @@ const holdsSecret = (text: string): boolean => maskText(text) !== text;
 
 /** A value read: what a secret reads as is a secret too, whatever it becomes. */
 function readThrough(v: unknown, read: (v: unknown) => unknown): unknown {
-  const used = forUse(v);
+  const used = unwrapped(v);
   const out = read(used);
-  // The number a secret was read as may be read on (`"{{n}}" money`).
-  const text = typeof used === 'number' ? String(used) : used;
+  // The number a secret was read as may be read on (`"{{n}}" money`), and so may a typed value.
+  const text = typeof used === 'number' ? String(used) : standsFor(used);
   if (typeof text !== 'string') return out;
   const tagged = typeof v === 'string' && taggedSpans(v).some((s) => s.tag === 'mask');
   if (!tagged && (out === used || !holdsSecret(text))) return out;
-  const whole = maskText(text).trim() === MASK;
-  if (typeof out !== 'string') {
-    maskParts(out, whole || typeof out === 'number');
-    return out;
-  }
-  if (tagged) return convertDataType(out, 'mask');
   // A secret filled in before it is read has no tag any more; the mask map knows it. One among other
   // words that stands in what they read as is masked there as it is.
-  if (whole || !holdsSecret(out)) convertDataType(out, 'mask');
+  const written = out instanceof Kept ? standsFor(out) : out;
+  const whole =
+    tagged ||
+    maskText(text).trim() === MASK ||
+    typeof written === 'number' ||
+    (typeof written === 'string' && !holdsSecret(written));
+  if (typeof out !== 'string') maskParts(out, whole);
+  else if (tagged) return convertDataType(out, 'mask');
+  else if (whole) convertDataType(out, 'mask');
   return out;
 }
 /** A function that reads its first argument as the value type of its kind does. */
@@ -142,12 +151,15 @@ useHandingOn({
     if (v === null || v === undefined) return v;
     return way in HANDED ? HANDED[way](v) : convertDataType(v, way as 'raw' | 'mask' | 'key');
   },
-  off: forUse,
+  off: unwrapped,
   through: readThrough,
-  masked: (v) => (typeof v === 'string' || typeof v === 'number') && holdsSecret(String(forUse(v))),
+  masked(v) {
+    const used = forUse(v);
+    return (typeof used === 'string' || typeof used === 'number') && holdsSecret(String(used));
+  },
 });
 
 for (const [name, [fn, help]] of Object.entries(FNS)) {
-  registerFunction(name, fn);
+  registerFunction(name, fn, 'kept');
   FUNCTION_HELP[name] = help;
 }

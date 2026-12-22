@@ -217,20 +217,19 @@ A function a template may call, as $name(...), beside JSONata's own.
 
 | Name | What it is | Example |
 | --- | --- | --- |
-| `$__pbref` | What a sealed '{{x}}' operand in an expression becomes; written by PlayBlocks, not by hand. | `$__pbref("x")` |
-| `$__pbtext` | What a string with references in it ("Hi {{name}}!") becomes in an expression; written by PlayBlocks, not by hand. | `$__pbtext("Hi ", "name", "!")` |
 | `$addBusinessDays` | N business days later, skipping weekends and holidays. | `$addBusinessDays(t, n, holidays)` |
 | `$addTime` | A time plus a duration; months and years move the calendar; a sign counts for all that follows it ("-1 month 2 days" goes back by both). | `$addTime(t, "2 days 3 hours")` |
 | `$all` | Every saved value of the name, oldest first (its history). | `$all(name)` |
+| `$as` | X read as a value type, which keeps its type, its original and its members. Each type is a function by its own name too, its words written as one: $date(x), $money(x), $zipCode(x); $as reaches one whose name another function has ($as(x, "length")). | `$as(x, "zip-code")` |
 | `$asWritten` | True or false as plain JavaScript reads it (only false, 0, "", null and NaN are false). | `$asWritten(x)` |
 | `$at` | The saved value at a position (0 is the first, -1 the last). | `$at(name, 0)` |
+| `$boolean` | X read as the value type `boolean` reads it: true, yes and on, or false, no and off. | `$boolean("Yes")` |
 | `$businessDayOnOrAfter` | That day, or the next business day. | `$businessDayOnOrAfter(t, holidays)` |
 | `$count` | How many values are saved under the name (JSONata's $count of a list). | `$count(name)` |
 | `$dataToXml` | Data as XML text (the reverse of $xmlToData). | `$dataToXml(data, root?)` |
 | `$dataToYaml` | Data as YAML text. | `$dataToYaml(data)` |
 | `$deepMerge` | B merged into a, all the way down; lists are joined (JSONata's own $merge is shallow). | `$deepMerge(a, b)` |
 | `$default` | The second value when x is missing or null. | `$default(x, "Guest")` |
-| `$duration` | A duration in milliseconds. | `$duration("2 hours 30 minutes")` |
 | `$escapeXml` | Text safe inside XML. | `$escapeXml(text)` |
 | `$first` | The first saved value (or the first item of a list). | `$first(name)` |
 | `$firstNonBlank` | The first value that is not null or blank text. | `$firstNonBlank(a, b, "x")` |
@@ -250,6 +249,7 @@ A function a template may call, as $name(...), beside JSONata's own.
 | `$lastNonEmpty` | The last saved value that is not empty. | `$lastNonEmpty(name)` |
 | `$linked` | An ordered linked map as one object (who wrote each entry -> its value, oldest first); $linked(name, "key"): one entry. {{name}} is the last, $all(name) all of them. | `$linked(name)` |
 | `$mask` | X, masked in logs and records from now on. | `$mask(x)` |
+| `$number` | X read as the value type `number` reads it: the whole of it is one, or the step stops saying why. | `$number("1,234.50")` |
 | `$regex` | Stored text as a regular expression, for $match, $contains, $replace. | `$regex(text)` |
 | `$required` | Fail the step when x is missing or null. | `$required(x)` |
 | `$time` | A time as ISO text; x is ISO text, epoch ms, now, today, tomorrow or yesterday. | `$time(x)` |

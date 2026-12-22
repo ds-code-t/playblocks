@@ -93,7 +93,8 @@ test('a double-quoted reference beside data elements is filled: every hook of th
     true,
     'its own text, no value',
   );
-  assert.deepEqual(await on.set(parseQuery('"{{total}}" amount-code', P).query), [{ value: '12.50 $' }]);
+  const [read] = await on.set(parseQuery('"{{total}}" amount-code', P).query);
+  assert.equal(String('value' in read && read.value), '12.50 $');
   // A comparing word held against a reference that finds nothing is refused, naming the reference:
   // every text contains an empty one.
   for (const said of ['"{{gone}}"', '{{gone}}', '("{{gone}}" and "b")', '"{{gone}}" text'])

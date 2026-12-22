@@ -14,6 +14,7 @@
 import { randomBytes } from 'node:crypto';
 import { PbError } from '../registry/index.ts';
 
+import { Kept, standsFor, textOf, writtenAlike } from '../lexicon/index.ts';
 import { type TaggedSpan, taggedSpans } from './reference.ts';
 
 export { taggedSpans };
@@ -126,10 +127,7 @@ export function sealMasks<T>(v: T): T {
     }
     return (out + v.slice(i)) as T;
   }
-  if (Array.isArray(v)) return v.map(sealMasks) as T;
-  if (v && typeof v === 'object' && Object.getPrototypeOf(v) === Object.prototype)
-    return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, sealMasks(x)])) as T;
-  return v;
+  return eachText(v, sealMasks);
 }
 
 /** The secret behind a mask key; an unknown key is an error naming it. */
@@ -171,28 +169,43 @@ defineTag('mask', {
 
 const defOf = (tag: string): TagDefinition => tags.get(tag) ?? (tags.get('raw') as TagDefinition);
 
-/**
- * The value as an action uses it: every wrapper comes off (raw gives its text, mask the secret,
- * a tag without a definition its text). Objects and lists are walked.
- */
-export function forUse<T>(v: T): T {
-  if (typeof v === 'string') {
-    if (!v.includes('[~')) return v;
-    const spans = taggedSpans(v);
-    if (!spans.length) return v;
-    let out = '';
-    let i = 0;
-    for (const s of spans) {
-      out += v.slice(i, s.start) + defOf(s.tag).use(s.text);
-      i = s.end;
-    }
-    return (out + v.slice(i)) as T;
+/** A text with every wrapper off: raw gives its text, mask the secret, a tag without a definition its text. */
+function bare(v: string): string {
+  if (!v.includes('[~')) return v;
+  let out = '';
+  let i = 0;
+  for (const s of taggedSpans(v)) {
+    out += v.slice(i, s.start) + defOf(s.tag).use(s.text);
+    i = s.end;
   }
-  if (Array.isArray(v)) return v.map(forUse) as T;
+  return out + v.slice(i);
+}
+
+/** A value with each of its texts made another way; lists and maps are walked, `kept` says what a kept value becomes. */
+function eachText<T>(v: T, text: (t: string) => string, kept: (v: unknown) => unknown = (x) => x): T {
+  if (typeof v === 'string') return text(v) as T;
+  if (Array.isArray(v)) return writtenAlike(v.map((x) => eachText(x, text, kept)) as T, v);
+  if (v instanceof Kept) return kept(v) as T;
   if (v && typeof v === 'object' && Object.getPrototypeOf(v) === Object.prototype)
-    return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, forUse(x)])) as T;
+    return writtenAlike(
+      Object.fromEntries(Object.entries(v).map(([k, x]) => [k, eachText(x, text, kept)])) as T,
+      v,
+    );
   return v;
 }
+
+/** The value with every wrapper off, and still what it was read as: how it is compared and read on. */
+export const unwrapped = <T>(v: T): T => eachText(v, bare);
+
+/**
+ * The value as an action uses it: every wrapper comes off, and a kept value is what it stands for (its
+ * text, an element's value).
+ */
+export const forUse = <T>(v: T): T =>
+  eachText(v, bare, (x) => {
+    const is = standsFor(x);
+    return typeof is === 'string' ? bare(is) : is;
+  });
 
 /** How a log shows a string: a raw span as written, a masked one only its key or dots. */
 export function displayTagged(v: string): string {
@@ -212,7 +225,7 @@ export function displayTagged(v: string): string {
 
 /** `raw` as a value type: the whole text wrapped, so nothing inside ever resolves. */
 export function asRaw(v: unknown): string {
-  const t = typeof v === 'string' ? v : JSON.stringify(v ?? null);
+  const t = typeof v === 'string' ? v : textOf(v ?? 'null');
   // Already wholly raw: kept as it is.
   const s = taggedSpans(t);
   if (s.length === 1 && s[0].start === 0 && s[0].end === t.length && s[0].tag === 'raw') return t;
@@ -221,7 +234,7 @@ export function asRaw(v: unknown): string {
 
 /** `mask` as a value type: the whole text stored under a key, the value only the key. */
 export function asMask(v: unknown): string {
-  const t = typeof v === 'string' ? forUse(v) : JSON.stringify(v ?? null);
+  const t = typeof v === 'string' ? forUse(v) : textOf(v ?? 'null');
   return `[~mask: ${storeMasked(t)}~]`;
 }
 

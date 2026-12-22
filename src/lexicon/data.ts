@@ -9,12 +9,17 @@
 // data and elements; the evaluator finds data members inside a value named by `in` or `of`.
 import { PbError } from '../registry/index.ts';
 import type { Adapter } from './evaluate.ts';
+import { Kept } from './kept.ts';
 import { readsMember } from './members.ts';
 import { memberOf } from './reading.ts';
 
 const DATA_TYPES = ['Data Table', 'Data Row', 'Data Cell'] as const;
 
 const key = (s: string) => s.trim().toLowerCase().replace(/\s+/g, ' ');
+
+/** Keys and values, which a kept value (a date, an element) is not: it is one value. */
+const isMap = (v: unknown): v is Record<string, unknown> =>
+  v !== null && typeof v === 'object' && !(v instanceof Kept);
 
 /** Is this type name one of the data element types? */
 export function isDataType(type: string | undefined): boolean {
@@ -49,14 +54,13 @@ type DataSplit = (value: unknown) => { value: unknown; header?: string }[];
 const splits = new Map<string, DataSplit>();
 const SHIPPED: Record<string, DataSplit> = {
   // A table is a list of maps (rows); a single map is a table of one row.
-  'data table': (v) =>
-    Array.isArray(v) ? v.map((value) => ({ value })) : v && typeof v === 'object' ? [{ value: v }] : [],
+  'data table': (v) => (Array.isArray(v) ? v.map((value) => ({ value })) : isMap(v) ? [{ value: v }] : []),
   // A row is one map: each entry a cell named by its key; a list row gives cells by position.
   'data row': (v) =>
     Array.isArray(v)
       ? v.map((value, i) => ({ value, header: String(i + 1) }))
-      : v && typeof v === 'object'
-        ? Object.entries(v as Record<string, unknown>).map(([header, value]) => ({ value, header }))
+      : isMap(v)
+        ? Object.entries(v).map(([header, value]) => ({ value, header }))
         : [],
 };
 
@@ -77,10 +81,7 @@ export function dataText(v: unknown): string {
   if (v instanceof DataNode) return dataText(v.value);
   if (v === undefined || v === null) return '';
   if (Array.isArray(v)) return v.map(dataText).join('\n');
-  if (typeof v === 'object')
-    return Object.values(v as Record<string, unknown>)
-      .map(dataText)
-      .join(' ');
+  if (isMap(v)) return Object.values(v).map(dataText).join(' ');
   return String(v);
 }
 

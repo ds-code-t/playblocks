@@ -150,11 +150,19 @@ export {
   useDefinition,
   defines,
 } from './definitions.ts';
-// Named and saved elements.
+// Named and saved elements, and values as they leave the process.
+export { type ElementHeld, NamedElement, thingKept } from './element.ts';
 export {
-  type ElementSnapshot,
+  cameAs,
+  copyKept,
+  fromJson,
+  isWrittenValue,
+  toJson,
+  writeKept,
+  type WrittenValue,
+} from './written.ts';
+export {
   findNamed,
-  NamedElement,
   nameElement,
   namedElement,
   onNamedFallback,

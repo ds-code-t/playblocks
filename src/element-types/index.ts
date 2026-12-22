@@ -49,6 +49,7 @@ export {
   typeTags,
   typeNames,
   type TypeNames,
+  titled,
 } from './categories.ts';
 export { CATALOG, CATALOG_CHANGES } from './catalog.ts';
 export {

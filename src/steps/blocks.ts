@@ -6,6 +6,7 @@
 import { existsSync, readdirSync, statSync } from 'node:fs';
 import { join, resolve as resolvePath } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { standsFor } from '../lexicon/index.ts';
 import { PbError } from '../registry/index.ts';
 import { registerFunction } from '../template/index.ts';
 
@@ -41,8 +42,8 @@ export function onCall(k: Kinds): void {
 /**
  * Make a function available inside templates as $name(...), for example
  * defineFunction('fee', { params: [{ name: 'total', kind: 'number' }], gives: 'money' }, (total) => ...).
- * What it is given is read as each parameter's kind, and what it gives back as its own: a value that is
- * none stops the step and names the function. An existing utility can be passed in as it is.
+ * What it is given is read as each parameter's kind (a date has its `month`, an amount its `amount`), and
+ * what it gives back as its own: a value that is none stops the step and names the function. An existing utility can be passed in as it is.
  */
 export function defineFunction(
   name: string,
@@ -55,11 +56,13 @@ export function defineFunction(
     | undefined;
   if (!/^[A-Za-z_]\w*$/.test(name)) throw new PbError('E_INPUT', `bad function name "${name}"`);
   if (typeof impl !== 'function') throw new PbError('E_INPUT', 'defineFunction needs the function');
-  registerFunction(name, (...args) => {
-    // One left out is the function's own to fill.
+  const call = (...args: unknown[]): unknown => {
+    // One left out is the function's own to fill; one it says no kind of comes as what it stands for (a
+    // date its text), one it does as a value of that kind.
     const given = args.map((v, i) => {
       const p = def.params?.[i];
-      return p && v !== undefined ? kinds.takes(v, p, name) : v;
+      if (p && v !== undefined) return kinds.takes(v, p, name);
+      return Array.isArray(v) ? v.map(standsFor) : standsFor(v);
     });
     const out = impl(...given);
     const { gives } = def;
@@ -67,7 +70,8 @@ export function defineFunction(
     return out instanceof Promise
       ? out.then((v) => kinds.gives(v, gives, name))
       : kinds.gives(out, gives, name);
-  });
+  };
+  registerFunction(name, call, 'typed');
   FUNCTION_DEFS.set(name, def);
 }
 

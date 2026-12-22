@@ -1,7 +1,7 @@
 // The built-in step vocabulary, in human mode and in full mode: every test runs once per mode, on the
 // demo site's vocabulary page.
 import { expect } from '@playwright/test';
-import { data, pb, profile, registerCategory, test } from 'playblocks';
+import { data, pb, profile, registerCategory, resolve, test } from 'playblocks';
 
 registerCategory('Row Action', { query: 'the "Orders" Table >> role=button AND NOT text=Delete' });
 registerCategory('Stray View', { query: 'role=button[name="View"] AND NOT the "Orders" Table >> role=button' });
@@ -124,9 +124,10 @@ for (const mode of ['human', 'full'] as const) {
     });
 
     test('save, templates, chains, it, and a code line', async ({ page }) => {
+      // The element is kept: as text it is its value, and its parts go by name.
       const total = await pb('save the "$12.50" Text as "total"');
-      expect(total).toBe('$12.50');
-      expect(data.get('total')).toBe('$12.50');
+      expect(String(total)).toBe('$12.50');
+      expect(resolve('{{total}} for a {{total.type}}')).toBe('$12.50 for a Text');
       await pb('enter "{{total}}" into the "Name" Textbox');
       await pb('ensure the "Name" Textbox is "$12.50"');
       await pb('save "Ada" as "who"');

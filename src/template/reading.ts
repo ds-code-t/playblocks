@@ -9,13 +9,13 @@
 //
 // So a-b outside parentheses is a name and (a - b) is subtraction. The Workbench's path pill and
 // expression pill write these forms; nobody has to type them.
+import { standsFor } from '../lexicon/index.ts';
 import { PbError } from '../registry/index.ts';
 import { closing } from './reference.ts';
 
 /** Record fields a path may name ($RETURN, $status, ...): names, not JSONata variables. */
 const RECORD_FIELDS = new Set([
   '$RETURN',
-  '$VALUE',
   '$status',
   '$runs',
   '$error',
@@ -231,7 +231,8 @@ function truthText(v: string): string {
  * (`0.00`, `-0`). Anything else is true (`no no`, `Nono`, `No thanks`, `100`). An unresolved
  * template is missing, so false. "As written" (plain JavaScript) stays a choice: $asWritten.
  */
-export function truthy(v: unknown): boolean {
+export function truthy(given: unknown): boolean {
+  const v = standsFor(given);
   if (v === undefined || v === null || v === false) return false;
   if (typeof v === 'number') return v !== 0 && !Number.isNaN(v);
   if (typeof v === 'string') {
@@ -247,7 +248,8 @@ export function truthy(v: unknown): boolean {
 }
 
 /** "Has a value": anything but missing, null or blank text (so 0 and false are values). */
-export function hasValue(v: unknown): boolean {
+export function hasValue(given: unknown): boolean {
+  const v = standsFor(given);
   return !(v === undefined || v === null || (typeof v === 'string' && v.trim() === ''));
 }
 

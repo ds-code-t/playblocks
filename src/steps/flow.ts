@@ -10,6 +10,7 @@ import {
   flowNamed,
   flowNames,
 } from '../data/index.ts';
+import { standsFor } from '../lexicon/index.ts';
 import { PbError } from '../registry/index.ts';
 import { currentSettings } from '../settings/index.ts';
 import { resolve, takeHoles } from '../template/index.ts';
@@ -111,7 +112,8 @@ async function run(a: StepAction, k: DoKit): Promise<unknown> {
     });
     return;
   }
-  let input = a.input !== undefined ? k.value(a.input) : undefined;
+  // A kept date or element is one value, and no map.
+  let input = a.input !== undefined ? standsFor(k.value(a.input)) : undefined;
   const inputHoles = takeHoles();
   if (input !== undefined && (input === null || typeof input !== 'object' || Array.isArray(input)))
     throw new PbError('E_INPUT', `run "${key}" passing … needs a map of named values`, {

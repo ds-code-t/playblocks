@@ -8,7 +8,7 @@ import { existsSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync 
 import { isAbsolute, join, resolve as resolvePath } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { runTests } from '../config/index.ts';
-import { allFlows, type Flow, flowsIn } from '../data/index.ts';
+import { allFlows, type Flow, flowsIn, fromJson, toJson } from '../data/index.ts';
 import { PbError } from '../registry/index.ts';
 import { testTitlesIn } from './appfolders.ts';
 import { test } from './fixture.ts';
@@ -201,7 +201,7 @@ export async function runTestByPath(
         ...Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^(TEST_|PW_)/.test(k))),
         PLAYBLOCKS_SUITE_MAP: map,
         PLAYBLOCKS_SUITE_STEP: title,
-        PLAYBLOCKS_RUN_DATA: JSON.stringify(runData),
+        PLAYBLOCKS_RUN_DATA: toJson(runData),
       },
     );
   } catch (e) {
@@ -209,7 +209,8 @@ export async function runTestByPath(
   }
   let rec: { status?: string; saved?: Record<string, unknown> } = {};
   try {
-    rec = JSON.parse(readFileSync(map, 'utf8')).tests?.[title] ?? {};
+    rec =
+      (fromJson(readFileSync(map, 'utf8')) as { tests?: Record<string, typeof rec> }).tests?.[title] ?? {};
   } catch {}
   // The map and the config wrapper were only for this run; its results stay in .playblocks/nested/.
   for (const f of readdirSync(join(cwd, '.playblocks')))

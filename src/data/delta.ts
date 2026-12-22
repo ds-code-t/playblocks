@@ -18,6 +18,7 @@ import { basename, dirname, extname, join, relative, resolve as resolvePath } fr
 import { PbError } from '../registry/index.ts';
 import { isMissing, type PathPart, parsePath, walk } from './path.ts';
 import { dataRoot, readDataFile, treeEntry } from './tree.ts';
+import { copyKept } from './written.ts';
 
 export interface DeltaChange {
   op: 'set' | 'delete' | 'blank' | 'required' | 'link';
@@ -51,7 +52,7 @@ export interface Delta {
 export const isDelta = (v: unknown): v is Delta =>
   !!v && typeof v === 'object' && !Array.isArray(v) && typeof (v as Delta).$delta === 'string';
 
-const clone = <T>(v: T): T => (v === undefined ? v : structuredClone(v));
+const clone = copyKept;
 
 function setAt(root: unknown, parts: PathPart[], value: unknown): unknown {
   if (!parts.length) return value;

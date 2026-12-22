@@ -11,7 +11,9 @@ import {
   isDelta,
   onSecretValue,
   canonicalTreeNames,
+  copyKept,
   dataFile,
+  isWrittenValue,
   linkedEntries,
   entryValue,
   fileValue,
@@ -23,7 +25,8 @@ import {
   type Scope,
   strictRoot,
   treeValue,
-  NamedElement,
+  type WrittenValue,
+  writeKept,
   AsyncDefinitionNeeded,
   beginDefinitionAttempt,
   endDefinitionAttempt,
@@ -34,13 +37,25 @@ import {
   useSaveSeal,
   walk,
   useStoredSecrets,
+  fromJson,
 } from '../data/index.ts';
-import { isOf, localeNow, plainOf, readValue } from '../lexicon/index.ts';
+import {
+  isOf,
+  Kept,
+  KeptThing,
+  localeNow,
+  readAsOf,
+  readValue,
+  standsFor,
+  textOf,
+  valueTypeDef,
+  valueTypeNames,
+  writtenAlike,
+} from '../lexicon/index.ts';
 import { local as localPath } from '../paths/index.ts';
 import { PbError } from '../registry/index.ts';
 import { prepareReferences, rewriteOperators } from './exprpre.ts';
 import { type Begun, holdsValue, MASK, maskAll, type Masked } from './masking.ts';
-import { KeyName } from './valuetypes.ts';
 
 import {
   displayTagged,
@@ -52,6 +67,7 @@ import {
   useMaskDrop,
   useMaskOwner,
 } from './tagged.ts';
+import { JSONATA_FUNCTIONS, readAsType, type Takes, typeOfFunction } from './typedops.ts';
 import {
   compileQuery,
   queryFunctionNames,
@@ -172,7 +188,11 @@ interface MaskOptions {
 export function addSecret(value: unknown, o: MaskOptions = {}): void {
   const added: string[] = [];
   const walk = (v: unknown): void => {
-    if (v && typeof v === 'object') Object.values(v).forEach(walk);
+    if (v instanceof Kept) {
+      // How it is written, and how it came.
+      walk(standsFor(v));
+      walk(readAsOf(v)?.original);
+    } else if (v && typeof v === 'object') Object.values(v).forEach(walk);
     else if (typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean') {
       const text = String(v).trim();
       if (addText(text, o) && text.length >= 3) added.push(text);
@@ -238,8 +258,9 @@ useSaveSeal((v, inTest) => {
   // Saved for the worker or the run: the masked texts inside it stay for the run, and so do the
   // secrets that are a text or a number of it.
   if (!inTest) {
-    keepMasksOf(sealed);
-    keepSecretsIn(sealed);
+    const said = writeKept(sealed);
+    keepMasksOf(said);
+    keepSecretsIn(said);
   }
   return sealed;
 });
@@ -433,6 +454,8 @@ export function maskDrawn(text: string): string {
 export function maskDeep<T>(value: T): T {
   if (typeof value === 'string') return maskText(value) as T;
   if (Array.isArray(value)) return value.map(maskDeep) as T;
+  // What is told of a kept value is what it stands for.
+  if (value instanceof Kept) return maskDeep(standsFor(value)) as T;
   if (value && typeof value === 'object') {
     return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, maskDeep(v)])) as T;
   }
@@ -474,6 +497,7 @@ export function maskValue<T>(value: T): T {
   const walk = (v: unknown): unknown => {
     if (typeof v === 'number') return numbers.has(v) ? MASK : v;
     if (Array.isArray(v)) return v.map(walk);
+    if (v instanceof Kept) return walk(standsFor(v));
     if (v && typeof v === 'object')
       return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, walk(x)]));
     return typeof v === 'string' ? (whole.has(v) ? MASK : maskText(v)) : v;
@@ -516,7 +540,7 @@ registerSource('suite', SUITE, (key, o) => {
   // A path into the map, or an expression over it ({{suite: (failed > 2)}}).
   return resolve(`{{(__m.${key.trim()})}}`, {
     ...o,
-    values: { __m: JSON.parse(readFileSync(file, 'utf8')) },
+    values: { __m: fromJson(readFileSync(file, 'utf8')) },
   });
 });
 registerSource(
@@ -551,7 +575,7 @@ registerSource('key', KEY, (key, o) => {
   const e = [...catalog(cwd).values()].find((x) => x.key === head && x.kind === 'data');
   if (!e) return undefined;
   const rest = key.slice(head.length).replace(/^\./, '');
-  return pathValue(resolveData(structuredClone(entryValue(e, cwd)), o, head), rest);
+  return pathValue(resolveData(copyKept(entryValue(e, cwd)), o, head), rest);
 });
 
 /** References being resolved right now, to find loops (a -> b -> a). */
@@ -560,38 +584,50 @@ const resolving: string[] = [];
 /**
  * Data files store references, not values: a template in a data file resolves
  * when the data is used, recursively, and a loop is an error naming it. In a data file anything in
- * quotes is text, a template too; a one-property object {"$VALUE": "{{order.total}}"} keeps the
- * result's own type, and $TEXT, $NUMBER and $BOOLEAN convert to that type (or fail clearly).
+ * quotes is text, a template too; `{ "$type": "number", "$original": "{{order.total}}" }` is a value of
+ * that type, and `data` as the type keeps what the reference gives as it is.
  */
 function resolveData(v: unknown, o: ResolveOptions = {}, where = 'data'): unknown {
   if (typeof v === 'string') {
     if (!v.includes('{{')) return v;
     const r = resolve(v, o);
-    return r === null || r === undefined ? r : toText(r);
+    return r === null || r === undefined ? r : textOf(r);
   }
-  if (Array.isArray(v)) return v.map((x) => resolveData(x, o, where));
-  if (v && typeof v === 'object') {
-    const keys = Object.keys(v);
-    if (keys.length === 1 && /^\$(VALUE|TEXT|NUMBER|BOOLEAN)$/.test(keys[0])) {
-      const k = keys[0];
-      const inner = (v as Record<string, unknown>)[k];
-      const r =
-        typeof inner === 'string' && inner.includes('{{') ? resolve(inner, o) : resolveData(inner, o, where);
-      if (k === '$VALUE') return r;
-      if (k === '$TEXT') return toText(r);
-      if (k === '$NUMBER') {
-        if (!isNum(r)) throw new PbError('E_TEMPLATE', `${JSON.stringify(r)} is not a number (${where})`);
-        return plainOf(r, 'number');
-      }
-      if (typeof r === 'boolean') return r;
-      if (r === 'true' || r === 'false') return r === 'true';
-      throw new PbError('E_TEMPLATE', `${JSON.stringify(r)} is not true or false (${where})`);
-    }
-    // Only plain data is walked: a named element or another class instance stays itself.
-    if (!isPlain(v)) return v;
-    return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, resolveData(x, o, `${where}.${k}`)]));
+  if (Array.isArray(v))
+    return writtenAlike(
+      v.map((x) => resolveData(x, o, where)),
+      v,
+    );
+  if (isWrittenValue(v)) return typedData(v, o, where);
+  // Only plain data is walked: a kept value or another class instance stays itself.
+  if (!v || typeof v !== 'object' || !isPlain(v)) return v;
+  return writtenAlike(
+    Object.fromEntries(Object.entries(v).map(([k, x]) => [k, resolveData(x, o, `${where}.${k}`)])),
+    v,
+  );
+}
+
+/** A value a data file writes with its type: what its reference gives, or its text, read as that. */
+function typedData(
+  { $type: type, $original: original }: WrittenValue,
+  o: ResolveOptions,
+  where: string,
+): unknown {
+  if (!valueTypeDef(type))
+    throw new PbError('E_TEMPLATE', `"${type}" is no value type (${where})`, {
+      candidates: valueTypeNames(),
+    });
+  const from =
+    typeof original === 'string' && original.includes('{{')
+      ? resolve(original, o)
+      : resolveData(original, o, where);
+  if (from === null || from === undefined) return from;
+  try {
+    return readAsType(from, type);
+  } catch (e) {
+    if (!(e instanceof PbError)) throw e;
+    throw new PbError('E_TEMPLATE', `${e.message} (${where})`, { possibleCause: e.possibleCause });
   }
-  return v;
 }
 
 /** The files layer: the data tree, and (only when the project has no data/ folder) file names. */
@@ -730,10 +766,10 @@ function lookupRef(e: Lookup, o: ResolveOptions, raw = false): Found | typeof MI
     } else if (layer === 'steps') {
       const f = finishedStep(head);
       // A named step on its own gives what it returned ($RETURN); a path reaches what it saved.
-      if (f) base = clone(!rest.length && !raw && '$RETURN' in f ? f.$RETURN : f);
+      if (f) base = copyKept(!rest.length && !raw && '$RETURN' in f ? f.$RETURN : f);
     } else if (layer === 'data') {
       const f = filesLayer(head, o.cwd ?? process.cwd());
-      if (f !== undefined) base = clone(f);
+      if (f !== undefined) base = copyKept(f);
     } else {
       const kinds = layer === 'step' ? ['step'] : layer === 'test' ? ['test'] : ['worker', 'run'];
       for (let s: Scope | undefined = scope; s; s = s.parent) {
@@ -758,8 +794,8 @@ function lookupRef(e: Lookup, o: ResolveOptions, raw = false): Found | typeof MI
       if (base === MISSING && layer === 'run') {
         const d = readRunStore();
         if (Object.hasOwn(d.values, head)) {
-          base = clone(d.values[head]);
-          entries = clone(openAll(d.history[head]));
+          base = copyKept(d.values[head]);
+          entries = copyKept(openAll(d.history[head]));
           keys = d.linked?.[head];
         }
       }
@@ -831,18 +867,11 @@ function walkOrMissing(base: unknown, path: (string | number)[]): unknown {
   return v;
 }
 
-/** A copy of an object or list, so changing what a template returned never changes the source. */
-const clone = <T>(v: T): T => (v !== null && typeof v === 'object' ? structuredClone(v) : v);
-
-function toText(v: unknown): string {
-  if (v === undefined || v === null) return '';
-  // A named element reads as its type's default value; a key as its name.
-  if (v instanceof NamedElement || v instanceof KeyName) return String(v);
-  return typeof v === 'object' ? JSON.stringify(v) : String(v);
-}
-
-const empty = (v: unknown) => v === undefined || v === null || v === '' || (Array.isArray(v) && !v.length);
-const isNum = (v: unknown): boolean => isOf(v, 'number');
+const empty = (given: unknown): boolean => {
+  const v = standsFor(given);
+  return v === undefined || v === null || v === '' || (Array.isArray(v) && !v.length);
+};
+const isNum = (v: unknown): boolean => v !== undefined && v !== null && isOf(v, 'number');
 
 interface Val {
   value: unknown;
@@ -882,23 +911,25 @@ export const FUNCTION_HELP: Record<string, string> = {
   linked:
     '$linked(name): an ordered linked map as one object (who wrote each entry -> its value, oldest first); $linked(name, "key"): one entry. {{name}} is the last, $all(name) all of them.',
   regex: '$regex(text): stored text as a regular expression, for $match, $contains, $replace.',
-  __pbref:
-    '$__pbref("x"): what a sealed \'{{x}}\' operand in an expression becomes; written by PlayBlocks, not by hand.',
-  __pbtext:
-    '$__pbtext("Hi ", "name", "!"): what a string with references in it ("Hi {{name}}!") becomes in an expression; written by PlayBlocks, not by hand.',
+  number:
+    '$number("1,234.50"): x read as the value type `number` reads it: the whole of it is one, or the step stops saying why.',
+  boolean:
+    '$boolean("Yes"): x read as the value type `boolean` reads it: true, yes and on, or false, no and off.',
+  as: '$as(x, "zip-code"): x read as a value type, which keeps its type, its original and its members. Each type is a function by its own name too, its words written as one: $date(x), $money(x), $zipCode(x); $as reaches one whose name another function has ($as(x, "length")).',
   key: '$key(object, "Name"): the value under a key whatever its letter case (two keys differing only by case are an error).',
 };
 
-const blank = (v: unknown) =>
-  v === undefined || v === null || (typeof v === 'string' && !v.trim()) || (Array.isArray(v) && !v.length);
+const blank = (given: unknown): boolean => empty(given) || !hasValue(given);
+/** Missing or null: a kept element that holds no value (a picture with no words) too. */
+const gone = (x: unknown): boolean => standsFor(x) === undefined || standsFor(x) === null;
 const asList = (v: unknown): unknown[] => (Array.isArray(v) ? [...v] : v === undefined ? [] : [v]);
 
 {
   const fns: Record<string, (...a: unknown[]) => unknown> = {
-    default: (x, d) => (x === undefined || x === null ? d : x),
+    default: (x, d) => (gone(x) ? d : x),
     ifEmpty: (x, d) => (blank(x) ? d : x),
     required: (x, what) => {
-      if (x === undefined || x === null)
+      if (gone(x))
         throw new PbError('E_TEMPLATE', `nothing found for ${what ? `"${what}"` : 'a required value'}`, {
           possibleCause:
             'this may be because nothing saved the value before it was read, and it has no default ($default)',
@@ -914,7 +945,7 @@ const asList = (v: unknown): unknown[] => (Array.isArray(v) ? [...v] : v === und
     lastNonEmpty: (l) => [...asList(l)].reverse().find((x) => !empty(x)),
     firstNonEmpty: (...args) => (args.length === 1 ? asList(args[0]) : args).find((x) => !empty(x)),
     firstNumber: (...args) => (args.length === 1 ? asList(args[0]) : args).find(isNum),
-    firstNonNull: (...args) => args.find((x) => x !== undefined && x !== null) ?? null,
+    firstNonNull: (...args) => args.find((x) => !gone(x)) ?? null,
     firstNonBlank: (...args) => args.find((x) => !blank(x)) ?? null,
     mask: (x) => {
       addSecret(x);
@@ -923,13 +954,13 @@ const asList = (v: unknown): unknown[] => (Array.isArray(v) ? [...v] : v === und
     truthy: (x) => truthy(x),
     hasValue: (x) => hasValue(x),
     hasNoValue: (x) => !hasValue(x),
-    asWritten: (x) => Boolean(x),
+    asWritten: (x) => Boolean(standsFor(x)),
     jsonText: (x) => JSON.stringify(x === undefined ? null : x),
   };
   for (const [name, fn] of Object.entries(fns)) registerQueryFunction(name, { fn });
   // Dates and times.
   for (const [name, [fn, help]] of Object.entries(TIME_FUNCTIONS)) {
-    registerQueryFunction(name, { fn });
+    registerQueryFunction(name, { fn, takes: 'typed' });
     FUNCTION_HELP[name] = help;
   }
 }
@@ -950,9 +981,16 @@ export function functionEntries(): { key: string; about: string; example: string
   });
 }
 
-/** Add a function for templates, used as $name(...): registerFunction('slug', (a) => ...). */
-export function registerFunction(fname: string, fn: (...values: unknown[]) => unknown): void {
-  registerQueryFunction(fname, { fn });
+/**
+ * Add a function for templates, used as $name(...): registerFunction('slug', (a) => ...). It is given
+ * what a value stands for (a date its text), but where it says that it takes one as it is kept.
+ */
+export function registerFunction(
+  fname: string,
+  fn: (...values: unknown[]) => unknown,
+  takes: Takes = 'plain',
+): void {
+  registerQueryFunction(fname, { fn, takes });
 }
 
 /** What a source gives for the name after it (`env:HOME`). */
@@ -998,10 +1036,10 @@ function substituteNested(raw: string, o: ResolveOptions): string {
       continue;
     }
     const v = resolveRef(p.raw, { ...o, display: false }).value;
-    if (quote) out += toText(v).replace(/[\\"']/g, '\\$&');
+    if (quote) out += textOf(v).replace(/[\\"']/g, '\\$&');
     else if (typeof v === 'number' || /\[\s*$/.test(out))
       out += typeof v === 'number' ? String(v) : JSON.stringify(v);
-    else out += queryName(toText(v));
+    else out += queryName(textOf(v));
   }
   return out;
 }
@@ -1023,7 +1061,7 @@ function evaluateQuery(src: string, o: ResolveOptions, layers?: string[], source
   let text = src;
   // Reserved record fields ($RETURN, $status, $error, $parent, $children) are names, not JSONata
   // variables: createOrder.$status reads the field.
-  text = text.replace(/\.\$(RETURN|VALUE|status|runs|error|parent|children|key)\b(?!\s*\()/g, '.`$$$1`');
+  text = text.replace(/\.\$(RETURN|status|runs|error|parent|children|key)\b(?!\s*\()/g, '.`$$$1`');
   // A history pick given a name alone reads that name's saved history: $all(orderId).
   const histories = new Map<string, string>();
   const linkedAliases = new Set<string>();
@@ -1130,12 +1168,12 @@ const isPlain = (v: object): boolean => {
   return p === Object.prototype || p === null;
 };
 
-/** True when a value holds a template somewhere (a string with a reference, or a $VALUE object). */
+/** True when a value holds a template somewhere (a string with a reference, or a value written with its type). */
 function holdsTemplate(v: unknown, depth = 0): boolean {
   if (depth > 64) return false;
   if (typeof v === 'string') return v.includes('{{') && hasRefsSafe(v);
   if (Array.isArray(v)) return v.some((x) => holdsTemplate(x, depth + 1));
-  if (isTypedObject(v)) return true;
+  if (isWrittenValue(v)) return true;
   if (v && typeof v === 'object' && isPlain(v))
     return Object.values(v).some((x) => holdsTemplate(x, depth + 1));
   return false;
@@ -1149,20 +1187,13 @@ function hasRefsSafe(v: string): boolean {
   }
 }
 
-const isTypedObject = (v: unknown): boolean =>
-  !!v &&
-  typeof v === 'object' &&
-  !Array.isArray(v) &&
-  Object.keys(v).length === 1 &&
-  /^\$(VALUE|TEXT|NUMBER|BOOLEAN)$/.test(Object.keys(v)[0]);
-
 /**
  * A stored value whose templates resolve only where they are read: a string
  * resolves now, a list or object is wrapped so each string inside resolves when it is reached.
  */
 function lazyStored(v: unknown, o: ResolveOptions, where: string): unknown {
   if (!holdsTemplate(v)) return v;
-  if (typeof v === 'string' || isTypedObject(v)) return resolveData(v, o, where);
+  if (typeof v === 'string' || isWrittenValue(v)) return resolveData(v, o, where);
   if (!v || typeof v !== 'object') return v;
   return new Proxy(v as object, {
     get(t, k, r) {
@@ -1179,10 +1210,12 @@ function materialize(v: unknown, depth = 0): unknown {
   if (!v || typeof v !== 'object' || depth > 200) return v;
   const lazy = (v as Record<symbol, unknown>)[LAZY];
   if (!lazy && !containsLazy(v, 0)) return v;
-  if (Array.isArray(v)) return v.map((x) => materialize(x, depth + 1));
-  return Object.fromEntries(
-    Object.keys(v).map((k) => [k, materialize((v as Record<string, unknown>)[k], depth + 1)]),
-  );
+  const made = Array.isArray(v)
+    ? v.map((x) => materialize(x, depth + 1))
+    : Object.fromEntries(
+        Object.keys(v).map((k) => [k, materialize((v as Record<string, unknown>)[k], depth + 1)]),
+      );
+  return writtenAlike<unknown>(made, v);
 }
 
 function containsLazy(v: unknown, depth: number): boolean {
@@ -1232,17 +1265,6 @@ function withRequiredNames(text: string): string {
  * pill): bad syntax, an unknown function, or a bare hyphenated name that exists as a name (JSONata
  * reads order-items as order minus items; the name needs backticks).
  */
-/** JSONata's own functions (version 1.8). */
-const JSONATA_FUNCTIONS = new Set(
-  (
-    'sum count max min average string substring substringBefore substringAfter lowercase uppercase length trim pad ' +
-    'match contains replace split join formatNumber formatBase formatInteger parseInteger number abs floor ceil round ' +
-    'power sqrt random boolean not exists map zip filter single reduce sift keys lookup append spread merge reverse ' +
-    'each error assert type sort shuffle distinct base64encode base64decode encodeUrlComponent encodeUrl ' +
-    'decodeUrlComponent decodeUrl eval toMillis fromMillis now millis clone'
-  ).split(' '),
-);
-
 /** What is said of a list before a colon that names something other than layers. */
 const badHead = (inner: string, known: string): string =>
   `in {{${inner}}}: expected ${known} before the colon`;
@@ -1285,8 +1307,8 @@ export function templateProblem(raw: string, known: string[] = []): string | und
   // A function nobody defined: an error now, not when the step runs.
   const ours = new Set([...queryFunctionNames(), ...known]);
   for (const m of unquoted(head).matchAll(/\$([A-Za-z_]\w*)\s*\(/g))
-    if (!JSONATA_FUNCTIONS.has(m[1]) && !ours.has(m[1]))
-      return `unknown function "${m[1]}" ($${m[1]}(...)): not JSONata's, PlayBlocks' or the project's`;
+    if (!JSONATA_FUNCTIONS.has(m[1]) && !ours.has(m[1]) && !typeOfFunction(m[1]))
+      return `unknown function "${m[1]}" ($${m[1]}(...)): not JSONata's, PlayBlocks' or the project's, and no value type`;
   return undefined;
 }
 
@@ -1365,7 +1387,7 @@ registerQueryFunction('__pbtext', {
         continue;
       }
       const r = found(raw, o);
-      if (!r.missing) text += toText(r.value);
+      if (!r.missing) text += textOf(r.value);
       else if (parts.length === 3 && !parts[0] && !parts[2]) {
         templateNote('unresolved', `"{{${raw}}}" has no value`, { ref: raw });
         return undefined;
@@ -1419,9 +1441,9 @@ function prepareRef(raw: string, o: ResolveOptions): string {
   const head = h.layers ? `${h.layers.join(',')}:` : h.source ? `${h.source}:` : '';
   if (!isExpression(body)) return substituteNested(raw, o).trim();
   const refs = prepareReferences(body, {
-    bare: (r) => toText(resolveRef(r, { ...o, display: false }).value),
+    bare: (r) => textOf(resolveRef(r, { ...o, display: false }).value),
     inString: (r, q) =>
-      toText(resolveRef(r, { ...o, display: false }).value).replace(/[\\"'`]/g, (c) =>
+      textOf(resolveRef(r, { ...o, display: false }).value).replace(/[\\"'`]/g, (c) =>
         c === q || c === '\\' ? `\\${c}` : c,
       ),
   });
@@ -1450,8 +1472,10 @@ function resolveRefInner(raw: string, o: ResolveOptions): Resolved {
       : h.source
         ? readSource(h.source, h.rest, o)
         : evaluateQuery(toQuery(treeSpelling(inner, o)), o);
-  // {{order}} alone gives the named element's default value; its parts by path.
-  const value = v.missing !== undefined ? null : v.value instanceof NamedElement ? v.value.value : v.value;
+  // {{order}} alone gives a kept element's value, and nothing where it has none; its parts by path.
+  const is = v.value instanceof KeptThing ? standsFor(v.value) : v.value;
+  if (is === undefined) v.missing ??= inner;
+  const value = v.missing !== undefined ? null : is;
   const inputs = lastInputs;
   const prep = prepared;
   prepared = undefined;
@@ -1527,7 +1551,7 @@ function resolveTemplate(src: string, o: ResolveOptions): unknown {
         holes.push(`{{${p.raw.trim()}}}`);
         continue;
       }
-      const t = o.display && r.secret ? MASK : toText(r.value);
+      const t = o.display && r.secret ? MASK : textOf(r.value);
       out += o.escape ? o.escape(t) : t;
     }
   }
@@ -1646,10 +1670,12 @@ function resolveDeepInner<T>(value: T, opts: ResolveOptions): T {
       throw new PbError('E_INPUT', `${value.$delta} needs ${missing.join(', ')} (required by its changes)`);
     return resolveDeep(changed, opts) as T;
   }
-  if (Array.isArray(value)) return value.map((v) => resolveDeep(v, opts)) as T;
-  if (value && typeof value === 'object') {
-    return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, resolveDeep(v, opts)])) as T;
-  }
+  if (Array.isArray(value)) return writtenAlike(value.map((v) => resolveDeep(v, opts)) as T, value);
+  if (value && typeof value === 'object' && !(value instanceof Kept))
+    return writtenAlike(
+      Object.fromEntries(Object.entries(value).map(([k, v]) => [k, resolveDeep(v, opts)])) as T,
+      value,
+    );
   return value;
 }
 

@@ -5,7 +5,7 @@ import { data, type Scope, saveToRun, saveValue, writeMatches } from '../data/in
 import { currentStepPath, flagStep, recordEvent, unfilledDetail, unresolvedMode } from '../records/index.ts';
 import { type Engine, quotedIn, wordSlots, wordsFor } from '../backbone/index.ts';
 import { editDistance, PbError } from '../registry/index.ts';
-import { cameSaid, convert, notFilled } from '../lexicon/index.ts';
+import { cameSaid, convert, notFilled, type ReadAs, textOf } from '../lexicon/index.ts';
 import { currentSettings } from '../settings/index.ts';
 import {
   fillWildcards,
@@ -46,7 +46,7 @@ function filledText(src: string): string | undefined {
   const got = lazy?.get();
   const r = forUse(got ? (got.missing ? undefined : got.value) : resolve(src));
   if (r === null || r === undefined) return one ? undefined : '';
-  return typeof r === 'object' ? JSON.stringify(r) : String(r);
+  return textOf(r);
 }
 
 /** The refusal of a slot whose one template found nothing. */
@@ -110,8 +110,11 @@ const textOut = (v?: string, how = 'used', tell = flagUnfilled): string => {
   return out;
 };
 
+/** What a value that does not say so itself was read as, and what it came as. */
+type Came = Pick<ReadAs, 'type' | 'original'>;
+
 /** Save by the saving rules: to the run store, or to a scope; with the sentence's marks. */
-export function saveIt(caller: Scope, a: StepAction, v: unknown): void {
+export function saveIt(caller: Scope, a: StepAction, v: unknown, read?: Came): void {
   const h = a.saveHow ?? {};
   const mark =
     h.single ||
@@ -138,17 +141,18 @@ export function saveIt(caller: Scope, a: StepAction, v: unknown): void {
     how:
       h.mode === 'insert' ? ('insert' as const) : h.mode === 'overwrite' ? ('overwrite' as const) : undefined,
     mark,
+    ...(read ? { read } : {}),
   };
   if ((a.saveTo ?? 'step') === 'run') saveToRun(a.saveAs!, v, opts);
   else saveValue(saveScope(caller, a.saveTo), a.saveAs!, v, opts);
 }
 
 /** set "users[role='admin'].status" to "x": write into every match (all or nothing). */
-function writeInto(caller: Scope, a: StepAction, v: unknown): void {
+function writeInto(caller: Scope, a: StepAction, v: unknown, read?: Came): void {
   const path = a.saveAs!;
   const dot = lastTopDot(path);
   if (dot < 0) {
-    saveIt(caller, { ...a, saveHow: { mode: 'overwrite' } }, v);
+    saveIt(caller, { ...a, saveHow: { mode: 'overwrite' } }, v, read);
     return;
   }
   const scope = saveScope(caller, a.saveTo);
@@ -303,11 +307,11 @@ export function slotKit(
       resolve(v);
       return [...new Set(takeHoles())];
     },
-    keep(a, v) {
+    keep(a, v, read) {
       // Text saved with templates still unfilled keeps them, to fill when it is read later.
       const holes = takeHoles();
-      if (a.saveHow?.mode === 'set') return writeInto(caller, a, v);
-      saveIt(caller, a, v);
+      if (a.saveHow?.mode === 'set') return writeInto(caller, a, v, read);
+      saveIt(caller, a, v, read);
       if (a.saveAs && typeof v === 'string') data.scope.owner(a.saveAs)?.markHoles(a.saveAs, holes);
     },
     forget: (name) => data.forget(name),

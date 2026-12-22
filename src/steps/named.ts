@@ -1,19 +1,20 @@
 // Named elements on a page: what the step grammar calls when a loop names its member
 // (`for every Row as "order":`) or a step saves an element, and when a step's target is
-// `{{order.live}}` or `{{order.query}}`. The data module keeps the named element (description,
-// identity, snapshot) and gives its value; this file reads them off a page, or off an app's
+// `{{order.live}}` or `{{order.query}}`. The data module keeps the named element (its description, its
+// identity, what it held) and gives its value; this file reads them off a page, or off an app's
 // frame, and finds them again: one way, on a page and in an app.
 import type { Locator, Page } from '@playwright/test';
 import {
   currentScope,
   findNamed,
-  type NamedElement,
+  NamedElement,
   namedElement,
   nameElement,
   onNamedFallback,
+  thingKept,
   useNamedFallback,
 } from '../data/index.ts';
-import { categoryWord, type Description, thingReader } from '../element-types/index.ts';
+import { categoryWord, type Description, thingReader, titled } from '../element-types/index.ts';
 import { type Operand, referencesToThings } from '../lexicon/index.ts';
 import { PbError } from '../registry/index.ts';
 import { flagStep, recordEvent } from '../records/index.ts';
@@ -24,7 +25,7 @@ import { listOf, type StepAction, type Target, word } from './grammar.ts';
 import { heldBy, HeldNode, heldThing } from './held.ts';
 import { lexMembers, type PageNode, readsValue } from './lexrun.ts';
 import { KeptOnPage, nodeNow, whenFound } from './pagefind.ts';
-import { shownBy } from './seen.ts';
+import { elementHeld } from './seen.ts';
 
 useNamedFallback(() => {
   const v = (currentSettings() as { namedFallback?: string }).namedFallback;
@@ -41,16 +42,19 @@ export interface Member {
   k: number;
 }
 
-/** Where a named element was looked for, for its description to be looked for there again. */
+/**
+ * Where a kept element was looked for, for its description to be looked for there again; `what` is the
+ * thing itself, or a member of a set, where its words alone do not say it.
+ */
 interface LookedIn {
   state: DriverState;
-  member?: Member;
+  what?: Member | Target;
 }
 
-/** The place a phrase looks in, kept with the name it gives: an element it is stays held for as long as the name is. */
-export function keepPlace({ scope, with: placed, apart }: DriverState, member?: Member): LookedIn {
+/** The place a phrase looks in, kept with the element it found: an element it is stays held for as long as that is. */
+export function keepPlace({ scope, with: placed, apart }: DriverState, what?: LookedIn['what']): LookedIn {
   heldBy(scope)?.settle();
-  return { state: { scope, with: placed, apart }, ...(member ? { member } : {}) };
+  return { state: { scope, with: placed, apart }, ...(what ? { what } : {}) };
 }
 
 /** Where the thing a phrase names was looked for: a context's own thing, before the place it made. */
@@ -90,9 +94,9 @@ export function namedTarget(t?: Target): NamedTarget | undefined {
   return namedIn(onlyReference(d.text));
 }
 
-/** The element a reference's own words name (`order`, `order.live`), when they name one. */
+/** The element a reference's own words name (`order`, `order.live`, `rows[1]`), when they name one. */
 export function namedIn(ref: string | undefined): NamedTarget | undefined {
-  const m = /^([A-Za-z_$][\w$-]*)(?:\.(live|query))?$/.exec(ref?.trim() ?? '');
+  const m = /^([A-Za-z_$][\w$-]*(?:\[-?\d+\])?)(?:\.(live|query))?$/.exec(ref?.trim() ?? '');
   if (!m || !namedElement(m[1])) return undefined;
   return { $named: m[1], via: (m[2] as 'live' | 'query' | undefined) ?? 'live' };
 }
@@ -112,9 +116,7 @@ export async function atKept<T extends Target>(
   const context: Description['context'] = [];
   for (const c of d.context) {
     const ref = c.rel === 'contains' ? undefined : namedTarget(c.target);
-    const target = ref
-      ? heldThing(await find(ref), namedElement(ref.$named)!.type)
-      : await atKept(c.target, find);
+    const target = ref ? heldThing(await find(ref), typeOfNamed(ref)) : await atKept(c.target, find);
     any ||= target !== c.target;
     context.push(any ? { ...c, target } : c);
   }
@@ -126,46 +128,62 @@ function readTarget(desc: string): Target {
   return thingReader()(desc);
 }
 
-/** The type a description names, by its word (`Row`), as a named element keeps it. */
-export function typeNamed(what: string): string {
-  let type: string | undefined;
+/** The type a description names, by its word (`Row`), as a kept element says it; `known` where the step has it. */
+function typeNamed(what: string, known?: string): string {
+  let type = known;
   try {
-    type = thingReader()(what).category;
+    type ??= thingReader()(what).category;
   } catch {
     type = undefined;
   }
-  const one = type ? (categoryWord(type)?.singular ?? type) : 'Element';
-  return one[0].toUpperCase() + one.slice(1);
+  return titled(type ? (categoryWord(type)?.singular ?? type) : 'element');
 }
 
-/** Name an element found in an app: held by its identity in the app's frame. */
-export function nameNode(
-  name: string,
+/** An element found in an app, kept with the words it was found by: held by its identity in the app's frame. */
+export function keptNode(
   h: DriverHost,
   n: PageNode,
-  description: string,
+  words: string,
   from: LookedIn,
+  known?: string,
 ): NamedElement {
-  const type = typeNamed(description);
-  const snapshot = shownBy(n.snap, n.node, type);
+  const type = typeNamed(words, known);
   const key = new NamedBy(new HeldNode(h, n.snap, n.node).settle(), from);
-  return nameElement(name, { type, description, key, snapshot }, currentScope());
+  return new NamedElement({ type, description: words, key, ...elementHeld(n.snap, n.node, type) });
 }
 
 /**
- * Name an element found on a page (`as "order"`, or a save of an element), as `nameNode` does one of an
- * app: what it shows in the frame now, after what the step did to it, or what it showed when the step
- * found it where that took it away (its page left, its row deleted).
+ * An element found on a page, kept as `keptNode` keeps one of an app: with what it holds in the frame now,
+ * after what the step did to it, or what it held when the step found it where that took it away (its page
+ * left, its row deleted).
  */
-export async function nameLocator(
-  name: string,
+export async function keptLocator(
   loc: Locator,
-  o: { type: string; description: string; from: LookedIn },
+  words: string,
+  from: LookedIn,
+  known?: string,
 ): Promise<NamedElement> {
+  const type = typeNamed(words, known);
   const now = await nodeNow(loc).catch(() => undefined);
-  const snapshot = (now ? shownBy(now.snap, now.node, o.type) : whenFound(loc)) ?? {};
-  const key = new NamedBy(new KeptOnPage(loc), o.from);
-  return nameElement(name, { type: o.type, description: o.description, key, snapshot }, currentScope());
+  const has = (now ? elementHeld(now.snap, now.node, type) : whenFound(loc, type)) ?? {
+    value: undefined,
+    parts: {},
+  };
+  return new NamedElement({ type, description: words, key: new NamedBy(new KeptOnPage(loc), from), ...has });
+}
+
+/** Give a kept element its name, for the step that found it and the steps inside. */
+export const nameKept = (name: string, el: NamedElement): NamedElement =>
+  nameElement(name, el, currentScope());
+
+/** The type a kept element was found as. */
+export const typeOfNamed = (ref: NamedTarget): string => thingKept(namedElement(ref.$named)!).type;
+
+/** What a kept element is found again by; undefined for one of another process, and for a name nothing has. */
+function keyOfNamed(ref: NamedTarget): NamedBy<unknown> | undefined {
+  const el = namedElement(ref.$named);
+  const key = el && thingKept(el).key;
+  return key instanceof NamedBy ? key : undefined;
 }
 
 /**
@@ -197,8 +215,8 @@ export function keptIn(a: StepAction): NamedTarget[] {
 
 /** Which app a named element is in; undefined for one named on a test's page. */
 export function namedInApp(ref: NamedTarget): HeldNode | undefined {
-  const by = namedElement(ref.$named)?.key;
-  return by instanceof NamedBy && by.held instanceof HeldNode ? by.held : undefined;
+  const held = keyOfNamed(ref)?.held;
+  return held instanceof HeldNode ? held : undefined;
 }
 
 /** A line that looks where the focus is names an element kept somewhere else. */
@@ -235,11 +253,13 @@ async function findKept<H, T>(ref: NamedTarget, p: NamedPlace<H, T>, alone?: boo
     throw new PbError('E_STATE', `nothing is named "${ref.$named}" here`, {
       possibleCause: `this may be because the name belongs to a loop or step that has finished (names live in the step that made them and the steps inside it)`,
     });
-  const { held, from } = el.key as NamedBy<H>;
-  const byKey = () => p.now(held);
+  // One kept in another worker is found here by its description alone.
+  const by = keyOfNamed(ref) as NamedBy<H> | undefined;
+  const byKey = async () => by && p.now(by.held);
   const byDescription = async () => {
     try {
-      return await p.look(from.member ?? readTarget(el.description), { ...from.state });
+      const what = by?.from.what ?? readTarget(thingKept(el).description);
+      return await p.look(what, { ...by?.from.state });
     } catch (e) {
       if (e instanceof PbError) return undefined;
       throw e;
@@ -250,15 +270,15 @@ async function findKept<H, T>(ref: NamedTarget, p: NamedPlace<H, T>, alone?: boo
     if (it === undefined) throw new PbError('E_NOT_FOUND', `{{${ref.$named}}} is there no more`);
     return it;
   }
-  const got = await findNamed<T>(el, ref.via, { byKey, byDescription });
+  const got = await findNamed<T>(ref.$named, el, ref.via, { byKey, byDescription });
   if (got.warning) recordEvent({ type: 'log', level: 'warn', msg: got.warning });
   return got.found;
 }
 
 /** The page a named element was found on; undefined for one of an app, or of a page that is closed. */
 export function pageOfNamed(ref: NamedTarget): Page | undefined {
-  const by = namedElement(ref.$named)?.key;
-  const page = by instanceof NamedBy && by.held instanceof KeptOnPage ? by.held.page : undefined;
+  const held = keyOfNamed(ref)?.held;
+  const page = held instanceof KeptOnPage ? held.page : undefined;
   return page?.isClosed() ? undefined : page;
 }
 
@@ -269,7 +289,7 @@ export function findNamedNode(
   look: NamedPlace<HeldNode, PageNode>['look'],
   alone?: boolean,
 ): Promise<PageNode> {
-  if (!namedInApp(ref)?.isIn(h)) throw elsewhere(ref);
+  if (keyOfNamed(ref) && !namedInApp(ref)?.isIn(h)) throw elsewhere(ref);
   return findKept<HeldNode, PageNode>(ref, { now: (held) => held.now(h), look }, alone);
 }
 
@@ -290,7 +310,7 @@ export async function namedNow(
   ref: NamedTarget,
   find: () => Promise<PageNode | undefined>,
 ): Promise<{ nodes: PageNode[]; type: string }> {
-  const { type } = namedElement(ref.$named)!;
+  const type = typeOfNamed(ref);
   try {
     const n = await find();
     return { nodes: n ? [n] : [], type };

@@ -1,9 +1,9 @@
 // What a person sees of an element, read from the frame: the one reader both adapters give a
 // check (`Seen`) and a doer that asks what an element is (`Look`). The page adapter and the driver
 // adapter differ only in how they find the element's node in the frame.
-import { type ElementSnapshot, getTestScope } from '../data/index.ts';
+import { type ElementHeld, getTestScope } from '../data/index.ts';
 import { getCategory, rolesOfTypes, typeMembers, typesTelling } from '../element-types/index.ts';
-import { noMember, notComparable, readsMember } from '../lexicon/index.ts';
+import { convert, isBlankValue, noMember, notComparable, readsMember } from '../lexicon/index.ts';
 import { PbError } from '../registry/index.ts';
 import {
   byIdFrom,
@@ -24,6 +24,7 @@ import {
 import { currentSettings } from '../settings/index.ts';
 import { inParts } from '../driver-browser/index.ts';
 import { addSecret } from '../template/index.ts';
+import { holdFrame } from './heldframe.ts';
 import { type Look, PARTLY, type Read, type Seen, type ShownList } from './surface.ts';
 
 /** The roles of an element a person types in. */
@@ -415,8 +416,6 @@ export function readOn(snap: Snapshot, n: SNode, as?: string, type?: string): Re
 
 /** What an element shows now, kept as a plain copy: its tag, text, value, whether it is ticked, and its attributes. */
 export function copyOf(snap: Snapshot, n: SNode): Record<string, unknown> {
-  const attributes: Record<string, string> = {};
-  for (const at of [...n.el.attributes]) if (!at.name.startsWith('data-pb-')) attributes[at.name] = at.value;
   const holds = n.el.matches('input, textarea, select, button, option, output, data');
   const ticks = /^(checkbox|radio)$/.test(n.el.getAttribute('type') ?? '') && n.tag === 'input';
   return {
@@ -424,35 +423,51 @@ export function copyOf(snap: Snapshot, n: SNode): Record<string, unknown> {
     text: seenOf(snap, n).text,
     ...(holds ? { value: holdsNow(snap, n) ?? n.el.getAttribute('value') ?? '' } : {}),
     ...(ticks ? { checked: n.states.includes('checked') } : {}),
-    attributes,
+    attributes: attributesOf(snap, n),
   };
 }
 
+/** What a member nothing tells of an element gives (`none`), where another failure stops the step. */
+function orNothing<T>(read: () => T): T | undefined {
+  try {
+    return read();
+  } catch (e) {
+    if (!isBlankValue(e)) throw e;
+    return undefined;
+  }
+}
+
+/** Members the line tells and no element does: the words that found it, and how many it names. */
+const OF_THE_LINE = new Set(['description', 'count']);
+
 /**
- * What an element shows, kept with the name a step gives it: the words on it, what it holds, whether it
- * is ticked (a switch turned on, a button pressed in), and what it is. One partly ticked is neither.
+ * What an element holds, as it is kept under a name: its value as it is now, and its text and each member
+ * of its type by name, read off this frame when they are asked for. One that nothing tells (the value of
+ * a picture with no words, the label of what has none) is nothing.
  */
-export function shownBy(snap: Snapshot, n: SNode, type?: string): ElementSnapshot {
-  const seen = seenOf(snap, n);
-  const holds = () => {
-    try {
-      return valueHeld(snap, n, type).value;
-    } catch {
-      // A picture holds nothing: it is kept to be found again.
-      return '';
+export function elementHeld(snap: Snapshot, n: SNode, type?: string): ElementHeld {
+  const { ref } = n;
+  const frame = holdFrame(snap);
+  const read = <T>(of: (snap: Snapshot, n: SNode) => T) => orNothing(() => of(frame(), frame().node(ref)));
+  const parts: ElementHeld['parts'] = { text: () => read((s, x) => textOn(s, x, type)) };
+  for (const [name, def] of Object.entries(typeMembers(type ?? 'element'))) {
+    if (def.named) {
+      // One that takes a name in front is a map of them: `{{link.attribute.href}}`.
+      if (name === 'attribute') parts[name] = () => read((s, x) => attributesOf(s, x));
+      continue;
     }
-  };
-  const value = seen.held ?? seen.value ?? (takesTyping(n) ? seen.text : undefined);
-  const is = (...states: string[]) => states.some((s) => n.states.includes(s));
-  const checked = is('checked', 'pressed') ? true : is('unchecked', 'unpressed') ? false : undefined;
-  return {
-    holds: holds(),
-    text: seen.text,
-    tag: n.tag,
-    role: n.role,
-    ...(n.name ? { name: n.name } : {}),
-    ...(value !== undefined ? { value } : {}),
-    ...(checked !== undefined ? { checked } : {}),
-    disabled: n.states.includes('disabled'),
-  };
+    if (OF_THE_LINE.has(name)) continue;
+    parts[name] = () =>
+      read((s, x) => {
+        const v = memberOn(s, x, name, undefined, type);
+        return def.kind && v !== undefined && !Array.isArray(v) ? convert(v, def.kind) : v;
+      });
+  }
+  return { ...(orNothing(() => valueHeld(snap, n, type)) ?? { value: undefined }), parts };
+}
+
+/** The attributes of an element's markup by name; those PlayBlocks writes in a frame are none of its own. */
+function attributesOf(snap: Snapshot, n: SNode): Record<string, string> {
+  const names = [...n.el.attributes].map((a) => a.name).filter((a) => !a.startsWith('data-pb-'));
+  return Object.fromEntries(names.map((a) => [a, attributeOf(snap, n, a) ?? '']));
 }

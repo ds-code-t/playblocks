@@ -81,6 +81,18 @@ const written = (own: () => string) => (p: unknown) => {
   return sign ? `${minusOf(x)}${sign}${amountOf(x)}` : `${minusOf(x)}${amountOf(x)} ${cur}`;
 };
 
+/** Two currencies: a sign that stands only for itself ($ with no locale) is none to tell apart from one. */
+function namedBoth(a: string, b: string, done: string): void {
+  const bare = [a, b].find((c) => !/^[A-Z]{3}$/.test(c));
+  if (bare)
+    throw notComparable(
+      `${bare} and ${bare === a ? b : a} cannot be ${done}: nothing says which currency ${bare} is`,
+      localeNow().decimalMark
+        ? `this may be because the project's locale names no currency for ${bare}: the currencySigns setting says it (currencySigns: { '€': 'EUR', '${bare}': '${bare === '$' ? 'USD' : 'JPY'}' })`
+        : NO_LOCALE,
+    );
+}
+
 /** With its sign, in front (`$12.50`) or behind (`12,50 €`); one between two amounts belongs to the one it touches. */
 const signed = (sign: string) => [
   new RegExp(`(?<![\\d.,])(?<minus>[+-]?)\\s?(?<sign>${sign})\\s?(?<lead>[+-]?)${AFTER}`),
@@ -113,18 +125,23 @@ export const MONEYS: ValueTypeDef[] = [
       },
     },
     write: written(ownCurrency),
+    adds: {
+      money: (p, amount, sign) => {
+        const [x, y] = [p as Money, amount as Money];
+        if (x.cur && y.cur && x.cur !== y.cur) {
+          namedBoth(x.cur, y.cur, 'added');
+          throw notComparable(
+            `${x.cur} and ${y.cur} are not added: no rate between two currencies is guessed`,
+          );
+        }
+        const cur = x.cur ?? y.cur;
+        return { n: Number((x.n + sign * y.n).toPrecision(15)), ...(cur ? { cur } : {}) };
+      },
+    },
     diff: (a, b) => {
       const [x, y] = [a as Money, b as Money];
       if (x.cur && y.cur && x.cur !== y.cur) {
-        // A sign that stands only for itself ($ with no locale) is no currency to tell apart from one.
-        const bare = [x.cur, y.cur].find((c) => !/^[A-Z]{3}$/.test(c));
-        if (bare)
-          throw notComparable(
-            `${bare} and ${[x.cur, y.cur].find((c) => c !== bare)} cannot be compared: nothing says which currency ${bare} is`,
-            localeNow().decimalMark
-              ? `this may be because the project's locale names no currency for ${bare}: the currencySigns setting says it (currencySigns: { '€': 'EUR', '${bare}': '${bare === '$' ? 'USD' : 'JPY'}' })`
-              : NO_LOCALE,
-          );
+        namedBoth(x.cur, y.cur, 'compared');
         return undefined;
       }
       return x.n - y.n;

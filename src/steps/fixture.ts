@@ -19,6 +19,7 @@ import {
   longText as rawLongText,
   rowsToRun,
   table,
+  writeKept,
 } from '../data/index.ts';
 import {
   chooseCertificate,
@@ -76,7 +77,7 @@ function recordForSuite(info: TestInfo): void {
     const saved = Object.fromEntries(getTestScope(info)?.values ?? []);
     map.tests[name] = {
       ...(map.tests[name] ?? {}),
-      saved: JSON.parse(JSON.stringify(saved)),
+      saved: writeKept(saved),
       status: info.status,
     };
     writeFileSync(file, JSON.stringify(map, null, 1));

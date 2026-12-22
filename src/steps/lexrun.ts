@@ -11,6 +11,7 @@ import {
   seeksUnseen,
   typesWithMember,
 } from '../element-types/index.ts';
+import type { NamedElement } from '../data/index.ts';
 import {
   type Adapter,
   convert,
@@ -26,6 +27,7 @@ import {
   type Operand,
   type Value,
   withData,
+  textOf,
 } from '../lexicon/index.ts';
 import { recordEvent } from '../records/index.ts';
 import { PbError } from '../registry/index.ts';
@@ -48,6 +50,8 @@ import { missing } from './checks.ts';
 import { type DoKit, doerOf } from './doers.ts';
 import type { DriverHost, Finder } from './finder.ts';
 import { said, type StepAction } from './grammar.ts';
+import { actedOnWords, memberWords } from './nameas.ts';
+import type { Member } from './named.ts';
 import { nameElement } from './naming.ts';
 import { readOn, seenOf } from './seen.ts';
 
@@ -407,6 +411,8 @@ export interface LexPlace {
   drag(a: StepAction, from: PageNode, to: PageNode): Promise<unknown>;
   /** What a check found holding: `it` and `them` for the phrase after. */
   them(found: PageNode[]): unknown;
+  /** An element found, kept as it is now, with the words that find it again and its place among those the query names. */
+  kept(n: PageNode, words: string, member: Member, type?: string): Promise<NamedElement>;
   /** The phrase names nothing to act on (`click no Button`): nothing is done, and the log says so. */
   idle(why: 'no' | 'not' | 'empty'): void;
 }
@@ -418,9 +424,9 @@ export const readsValue = (a: StepAction): boolean =>
 const pause = () => new Promise((ok) => setTimeout(ok, 200));
 
 /**
- * What an operand reads to: one value, or a list where it names several. An element read as itself
- * gives what a person reads of it. One thing it names that is not there is waited for, then the
- * phrase fails: nothing is never kept or said as if it had been read.
+ * What an operand reads to: one value, or a list where it names several. An element read as itself is
+ * kept by a save, and gives any other phrase its value. One thing it names that is not there is waited
+ * for, then the phrase fails: nothing is never kept or said as if it had been read.
  */
 async function lexRead(a: StepAction, q: Operand, p: LexPlace, end: number): Promise<unknown> {
   // How many there are is one value, of a set too.
@@ -437,11 +443,18 @@ async function lexRead(a: StepAction, q: Operand, p: LexPlace, end: number): Pro
     }
     if (!items.length) throw nothingFound(a);
   }
-  const values = items.map((x) => {
-    if ('value' in x) return x.value;
-    if (x.node instanceof DataNode) return x.node.value;
-    return readOn(x.node.snap, x.node.node, undefined, q.kind === 'thing' ? q.type : undefined).value;
-  });
+  const values: unknown[] = [];
+  // The words are the grammar's, worked out where an element is kept.
+  let words: ((k: number) => string) | undefined;
+  for (const [k, x] of items.entries()) {
+    if ('value' in x) values.push(x.value);
+    else if (x.node instanceof DataNode) values.push(x.node.value);
+    else if (a.word === 'save' && q.kind === 'thing') {
+      words ??= many ? memberWords(a) : () => actedOnWords(a);
+      values.push(await p.kept(x.node, words(k), { of: q, k }, q.type));
+    } else
+      values.push(readOn(x.node.snap, x.node.node, undefined, q.kind === 'thing' ? q.type : undefined).value);
+  }
   return many ? values : values[0];
 }
 
@@ -522,7 +535,7 @@ export async function lexPhrase(a: StepAction, p: LexPlace): Promise<unknown> {
       return doerOf(a)!({ ...a, lex: undefined, fromIt: true }, kit);
     }
     if (a.level !== undefined) {
-      const msg = typeof v === 'string' ? v : (JSON.stringify(v) ?? 'nothing');
+      const msg = v === undefined ? 'nothing' : textOf(v);
       p.kit.say(a.level, msg);
       if (a.level === 'error') throw new PbError('E_ASSERT', msg);
     }

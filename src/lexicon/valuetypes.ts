@@ -76,6 +76,11 @@ export interface ValueTypeDef {
   compared?: (plain: unknown) => unknown;
   /** What can be added to a value and taken from it, by kind: the new plain form (sign is 1 or -1). */
   adds?: Record<string, (plain: unknown, amount: unknown, sign: 1 | -1) => unknown>;
+  /**
+   * It says how a text is written, or takes any text (`lowercase`, `content`), and nothing of what the
+   * text is: a value read as it is text like any other, compared as text is.
+   */
+  plainText?: true;
   /** Where a value that could be two things points (the locale that would settle it). */
   ambiguous?: string;
   /** Writings it reads, each with what it becomes: shown in the editor, and each is checked. */

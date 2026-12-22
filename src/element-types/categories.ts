@@ -377,7 +377,7 @@ function namesOf(own: string, c: Category): { singular: string[]; plural: string
 let index: Map<string, { own: string; plural: boolean }> | undefined;
 
 /** A type's name as a step writes it: each word with a capital (`sort control` is `Sort Control`). */
-const titled = (own: string): string =>
+export const titled = (own: string): string =>
   own
     .split(' ')
     .map((w) => w[0].toUpperCase() + w.slice(1))

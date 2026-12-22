@@ -13,8 +13,9 @@
 import { PbError } from '../registry/index.ts';
 import { definitionOf, type Holds, type UseContext } from './definitions.ts';
 import { isOf, plainOf, readValue, textOf, typeOf, valuesIn, whyNot, writtenAs } from './reading.ts';
+import { readAsOf } from './kept.ts';
 import { adverbDef, hasLineBreak, seeText, TEXT_WORDS } from './text.ts';
-import { notComparable, partOf, ROUNDING, valueTypeTags } from './valuetypes.ts';
+import { lineOf, notComparable, partOf, ROUNDING, valueTypeTags } from './valuetypes.ts';
 
 export interface CompareOptions {
   /** The adverb the comparison names (`loosely`), else the default in force. */
@@ -168,11 +169,35 @@ const several = (word: string, have: unknown, want: unknown, types: string[]): P
     `this may be because nothing says which they are: name it after a value (${shown(want)} ${types[0]})`,
   );
 
+/** The widest type a type is a variant of. */
+const topOf = (type: string): string => lineOf(type).at(-1)?.name ?? type;
+
+/**
+ * The type two values are compared by where at least one says its own: the nearest the two share, or
+ * the nearest on the line of the one that says it which the other can be read as. Undefined where
+ * neither says one, and where they share none but `text`, which says nothing of a value.
+ */
+function nearestOf(have: unknown, want: unknown): string | undefined {
+  const [a, b] = [typeOf(have), typeOf(want)];
+  if (!a && !b) return undefined;
+  const line = lineOf((a ?? b)!).filter((d) => d.name !== 'text');
+  if (a && b) return line.find((d) => lineOf(b).some((x) => x.name === d.name))?.name;
+  const other = a ? want : have;
+  return line.find((d) => {
+    const r = readValue(other, d.name);
+    return r.ok || !!r.could;
+  })?.name;
+}
+
 /** The type two values are ordered by when the step names none: the one both are wholly written as. */
 function orderedAs(word: string, have: unknown, want: unknown): string {
+  // Two of one line are ordered as the nearest type they share; what is a variant by itself is, against
+  // anything else, one of the widest type on its line that has the order.
+  const near = nearestOf(have, want);
+  if (near && hasOrder(near, word)) return near;
   const of = (v: unknown) => {
     const t = typeOf(v);
-    return t ? [t] : writtenAs(textOf(v));
+    return t ? [topOf(t)] : writtenAs(textOf(v));
   };
   const [a, b] = [of(have), of(want)];
   const ordered = (ts: string[]) => ts.filter((t) => hasOrder(t, word));
@@ -204,7 +229,7 @@ function orderedAs(word: string, have: unknown, want: unknown): string {
 /** A length word: text by its characters or a list by its items, against a number or the other's length. */
 function byLength(word: string, have: unknown, want: unknown): boolean {
   const length = (v: unknown) =>
-    Array.isArray(v) ? v.length : typeof v === 'string' ? [...v].length : undefined;
+    Array.isArray(v) ? v.length : typeof v === 'string' || readAsOf(v) ? [...textOf(v)].length : undefined;
   const h = length(have);
   if (h === undefined)
     throw notComparable(`"${word}" compares values with a length (text, a list): ${shown(have)} has none`);
@@ -221,7 +246,15 @@ function byLength(word: string, have: unknown, want: unknown): boolean {
 function sharedType(have: unknown, want: unknown): string | undefined {
   const [a, b] = [typeOf(have), typeOf(want)];
   const type = a ?? b;
-  if (type !== 'number' || (a && b)) return type;
+  // Where the two are of one line, or a text is one of it, the nearest type they share.
+  const near = nearestOf(have, want);
+  if (near) return near;
+  if (a && b) {
+    // A bare number counts in the main unit of an amount; any other two kinds are not the same.
+    const amount = a === 'number' ? b : b === 'number' ? a : undefined;
+    return amount && partOf(amount, 'unit') ? amount : a;
+  }
+  if (type !== 'number') return type;
   // A bare number counts in the main unit of what the other side is ($5.00 is 5).
   const as = writtenAs(textOf(a ? want : have));
   const units = as.includes('number') ? [] : unitsOf(as);
@@ -286,7 +319,8 @@ export function compare(word: string, have: unknown, want: unknown, o: CompareOp
 
 /** Is a value between two others, the ends included: amounts by size, dates and times by which comes first? */
 export function between(have: unknown, from: unknown, to: unknown, o: CompareOptions = {}): boolean {
-  const types = o.as ? [o.as] : writtenAs(textOf(have));
+  const own = typeOf(have);
+  const types = o.as ? [o.as] : own ? [own] : writtenAs(textOf(have));
   const [under, over] = types.some((t) => hasOrder(t, 'before'))
     ? (['before', 'after'] as const)
     : (['less than', 'greater than'] as const);

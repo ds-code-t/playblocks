@@ -6,6 +6,7 @@
 // too: cookies (of the current site unless another is named), local and session storage (of the
 // site in the current tab).
 import { type BrowserContextOptions, devices, type Page } from '@playwright/test';
+import { textOf } from '../lexicon/index.ts';
 import { PbError } from '../registry/index.ts';
 import type { Session } from './session.ts';
 
@@ -173,7 +174,7 @@ export async function setStored(
   value: unknown,
   url?: string,
 ): Promise<void> {
-  const text = typeof value === 'string' ? value : JSON.stringify(value);
+  const text = textOf(value);
   if (store === 'cookie') {
     await s.context.addCookies([{ name: key, value: text, url: await site(s.current, url) }]);
     return;

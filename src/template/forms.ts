@@ -11,6 +11,7 @@
 // A reference to something that does not exist at all is unresolved, apart from empty: a warning
 // and a flag on the step. This module only reads and fills; parsing the sentence is the grammar's.
 // Nothing here resolves until asked: `templateForms` only parses (save checks and previews use it).
+import { standsFor, textOf } from '../lexicon/index.ts';
 import { PbError } from '../registry/index.ts';
 import { scan } from './reference.ts';
 import { emitFill, type ResolveOptions, resolveReference, takeHoles } from './resolve.ts';
@@ -70,7 +71,10 @@ interface FormFill {
   missing: boolean;
 }
 
-const emptyValue = (v: unknown) => v === '' || v === null || (Array.isArray(v) && !v.length);
+const emptyValue = (given: unknown): boolean => {
+  const v = standsFor(given);
+  return v === '' || v === null || (Array.isArray(v) && !v.length);
+};
 
 /** Fill one form now (lazily: only when the piece using it runs). */
 function fillForm(part: Extract<FormPart, { kind: 'ref' }>, opts: ResolveOptions = {}): FormFill {
@@ -80,9 +84,6 @@ function fillForm(part: Extract<FormPart, { kind: 'ref' }>, opts: ResolveOptions
   else if (emptyValue(v)) templateNote('empty', `{{${part.raw}}} resolved to empty`);
   return { value: missing || v === null ? '' : v, missing };
 }
-
-const toText = (v: unknown): string =>
-  v === undefined || v === null ? '' : typeof v === 'object' ? JSON.stringify(v) : String(v);
 
 /**
  * Fill the bare wildcards of a step's text (the grammar reads the step only after this): each bare
@@ -104,7 +105,7 @@ export function fillWildcards(
     else {
       const f = fillForm(p, opts);
       filled.push({ raw: p.raw, value: f.value, missing: f.missing });
-      const t = toText(f.value);
+      const t = textOf(f.value);
       if (t) out += t;
       // Filled with nothing: it vanishes, and the double space it leaves closes up.
       else out = out.replace(/[ \t]+$/, '');

@@ -3,7 +3,7 @@
 // thing a relation leads to (`click the Link in the Row as "r"`: the Row the Link is in), or the
 // phrase's own thing when there is no relation or the thing was in parentheses. One way on a page
 // and in an app: where the phrase ran says what it found and how an element is kept hold of.
-import { writeNode } from '../backbone/index.ts';
+import { type Reading, type ReadingNode, writeNode } from '../backbone/index.ts';
 import { data } from '../data/index.ts';
 import type { Description } from '../element-types/index.ts';
 import { DataNode, type Evaluator, type Thing } from '../lexicon/index.ts';
@@ -13,6 +13,7 @@ import { namedThing } from './bind.ts';
 import { stepEngine } from './core.ts';
 import { listOf, said, type StepAction, targetLabel } from './grammar.ts';
 import type { PageNode } from './lexrun.ts';
+import { nth } from './naming.ts';
 
 /** What naming needs of where the phrase ran. `H` is how an element is kept hold of there. */
 export interface NamePlace<H> {
@@ -122,16 +123,42 @@ function namedWords(a: StepAction): string {
   return writeNode(stepEngine(), node);
 }
 
+/** What a step acts on, as the grammar read it; `save` with its options holds it beside them. */
+function objectRead(a: StepAction): ReadingNode | undefined {
+  const act = a.reading?.action as { obj?: Reading; a?: Reading } | undefined;
+  const obj = act && typeof act === 'object' ? (act.obj ?? act.a) : undefined;
+  return obj && typeof obj === 'object' && 'is' in obj ? (obj as ReadingNode) : undefined;
+}
+
+/**
+ * The words of each of the set a step names, by its place in it (`the 2nd Row in the "Orders" Table`);
+ * of a set that is itself told by places (`every 2nd Row`), the words of the set.
+ */
+export function memberWords(a: StepAction): (k: number) => string {
+  const set = objectRead(a);
+  if (!set || !('det' in set) || set.position) {
+    const all = actedOnWords(a);
+    return () => all;
+  }
+  const { number: _, ...one } = set;
+  const engine = stepEngine();
+  return (k) =>
+    writeNode(engine, {
+      ...one,
+      det: 'the',
+      position: { is: 'position.nth', at: set.at, nth: nth(k + 1) },
+    });
+}
+
 /**
  * The words of the element a step acted on, as the grammar writes the step's object (`the Logged
  * Button`); a thing the step names otherwise, by its label.
  */
 export function actedOnWords(a: StepAction): string {
-  const act = a.reading?.action as { obj?: unknown } | undefined;
-  const obj = act && typeof act === 'object' ? act.obj : undefined;
-  if (!obj || typeof obj !== 'object' || !('is' in obj)) return targetLabel(a.target);
+  const obj = objectRead(a);
+  if (!obj) return targetLabel(a.target);
   try {
-    return writeNode(stepEngine(), obj as Parameters<typeof writeNode>[1]);
+    return writeNode(stepEngine(), obj);
   } catch {
     // A piece the grammar has no wording for alone: the thing's label.
     return targetLabel(a.target);

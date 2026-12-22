@@ -1,5 +1,5 @@
-// A named element keeps its description, what it is found again by and a snapshot; {{order}} gives its
-// type's default value; .live finds the element itself wherever it moved, .query looks for its
+// A named or saved element keeps its description, what it is found again by and what it held; {{order}}
+// gives its value, {{order.text}} and {{order.label}} its parts as they were; .live finds the element itself wherever it moved, .query looks for its
 // description again where it was looked for the first time; one falls back to the other with a
 // warning (the namedFallback setting). A loop's member is found so inside its own loop too, on a page
 // and on a live session alike.
@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { type Browser, chromium, type Page } from '@playwright/test';
 import { detectBrowsers } from '../config/index.ts';
-import { currentScope, data, withScope } from '../data/index.ts';
+import { currentScope, data, type NamedElement, thingKept, withScope } from '../data/index.ts';
 import { BrowserDriver } from '../driver-browser/index.ts';
 import { clearLooseFlags, flagsNow } from '../records/index.ts';
 import { resolve } from '../template/index.ts';
@@ -48,9 +48,9 @@ test('naming elements, default values, .live and .query with the namedFallback s
     assert.equal(resolve('{{lab}}'), 'Total');
     assert.equal(resolve('{{agree}}'), true);
     assert.equal(resolve('{{qty}} items'), '3 items');
-    // The description is kept; what it is found again by shows nothing of itself.
+    // The description is kept; what it is found again by is no part of it, and shows nothing of itself.
     assert.equal(resolve('{{qty.description}}'), 'the 1st Textbox');
-    assert.deepEqual(Object.keys(resolve('{{qty.key}}') as object), []);
+    assert.deepEqual(Object.keys(thingKept(data.get('qty') as NamedElement).key as object), []);
     // The rows swap places: .live follows the element, .query finds what is in its place now.
     await page.evaluate(() => {
       const ul = document.getElementById('list')!;
@@ -148,31 +148,34 @@ for (const how of ['page', 'session'] as const)
     const browser = await launch();
     t.after(() => browser.close());
     const page = await browser.newPage();
-    /** What a line keeps under `x`: the value it gives and one part of what was read. */
-    const keeps = async (line: string): Promise<Record<string, unknown>> => {
+    /** What a line keeps under `x`: the value it gives (`{{x}}`), and parts of it by name (`{{x.text}}`). */
+    const is = async (line: string, gives: unknown, parts: Record<string, unknown> = {}) => {
       await page.setContent(KINDS);
-      return withScope('test', 'shown', async () => {
+      await withScope('test', 'shown', async () => {
         await runs(page, how, line);
-        const { value, snapshot } = data.get('x') as { value: unknown; snapshot: Record<string, unknown> };
-        return { gives: value, ...snapshot };
+        assert.equal(resolve('{{x}}'), gives, line);
+        for (const [part, want] of Object.entries(parts))
+          assert.deepEqual(resolve(`{{x.${part}}}`), want, `${line}: ${part}`);
       });
     };
-    const is = async (line: string, want: Record<string, unknown>) => {
-      const got = await keeps(line);
-      assert.deepEqual(Object.fromEntries(Object.keys(want).map((k) => [k, got[k]])), want, line);
-    };
-    await is('ensure the "Night" Switch is visible as "x"', { gives: true, checked: true, role: 'switch' });
-    await is('ensure the "Bold" Button is visible as "x"', { gives: 'Bold', checked: false });
-    await is('ensure the "Colour" Dropdown is visible as "x"', { gives: 'Blue', tag: 'select' });
-    await is('ensure the "Volume" Slider is visible as "x"', { gives: '40' });
-    await is('ensure the "Body" Textbox is visible as "x"', { gives: 'edit me' });
-    await is('ensure the "Off" Button is visible as "x"', { gives: 'Off', disabled: true });
+    await is('ensure the "Night" Switch is visible as "x"', true, {
+      type: 'Switch',
+      'attribute.role': 'switch',
+    });
+    await is('ensure the "Bold" Button is visible as "x"', 'Bold', { 'attribute.aria-pressed': 'false' });
+    await is('ensure the "Colour" Dropdown is visible as "x"', 'Blue', {
+      label: 'Colour',
+      options: ['Red', 'Blue'],
+    });
+    await is('ensure the "Volume" Slider is visible as "x"', '40', { name: 'Volume', text: '.' });
+    await is('ensure the "Body" Textbox is visible as "x"', 'edit me');
+    await is('ensure the "Off" Button is visible as "x"', 'Off', { attribute: { disabled: '' } });
     // After the step: what it is now.
-    await is('click the "Agree" Checkbox as "x"', { gives: true, checked: true });
+    await is('click the "Agree" Checkbox as "x"', true, { label: 'Agree ticked' });
     // Taken away by the step: what it was, never the one that stands where it was.
-    await is('click the "Go" Button as "x"', { gives: 'Go', tag: 'button' });
+    await is('click the "Go" Button as "x"', 'Go', { text: 'Go' });
     // So with the place the element was in, which went with it.
-    await is('click the "Delete" Button in the 1st List Item as "x"', { gives: 'Delete Ada', tag: 'li' });
+    await is('click the "Delete" Button in the 1st List Item as "x"', 'Delete Ada', { type: 'List Item' });
   });
 
 test('a kept element after the page is redrawn or loaded again, and on another page', async (t) => {

@@ -2,36 +2,41 @@
 // properties or query results; `log` and its levels write a line; `return` gives a value back;
 // `forget` lets saved values go; `track` notes a business entity. Each is done the same way on a
 // page and on a driver; where a value is kept, and how it is read, is the kit's.
-import { valuesIn } from '../lexicon/index.ts';
+import { Kept, standsFor, valuesIn } from '../lexicon/index.ts';
 import type { Description } from '../element-types/index.ts';
+import { type NamedElement, thingKept } from '../data/index.ts';
 import { recordEvent } from '../records/index.ts';
 import { PbError } from '../registry/index.ts';
 import { isKey, runQuery } from '../template/index.ts';
 import { defineDoer, type DoKit } from './doers.ts';
 import type { StepAction } from './grammar.ts';
+import { actedOnWords, memberWords } from './nameas.ts';
 import { isMany, notSeveral } from './tally.ts';
 import { track } from './tracked.ts';
 
 /**
- * The value of the element a phrase names (what is in the field, else what it says it is, else the text
- * on it), or of each one where it names several, in a list; the log says which it was read by. A plural is each one here, as a check reads it: nothing is acted
- * on, so none has to be the one meant.
+ * The element a phrase names, kept: its value now (what is in the field, else what it says it is, else
+ * the text on it), its parts, and what it is found again by; or each one where it names several, in a
+ * list. The log says which way the value was read. A plural is each one here, as a check reads it:
+ * nothing is acted on, so none has to be the one meant.
  */
-async function readOf(a: StepAction, k: DoKit): Promise<unknown> {
+async function thingOf(a: StepAction, k: DoKit): Promise<NamedElement | NamedElement[]> {
   const t = a.target!;
   const many = !('it' in t) && isMany(t);
-  const read: unknown[] = [];
+  const kept: NamedElement[] = [];
+  const words = many ? memberWords(a) : () => actedOnWords(a);
   const type = 'it' in t ? undefined : (t as Description).category;
   await k.surface.each(a, many && t.quantity !== 'any' ? { ...t, every: true } : t, async (hit) => {
-    const got = (await k.surface.seen(hit))?.read('value', type);
-    if (got?.by) recordEvent({ type: 'note', kind: 'value-read', message: `the value is ${got.by}` });
-    read.push(got?.value ?? '');
+    const el = await k.surface.kept(hit, words(kept.length), type);
+    const { by } = thingKept(el);
+    if (by) recordEvent({ type: 'note', kind: 'value-read', message: `the value is ${by}` });
+    kept.push(el);
   });
-  if (many && t.plural && !t.every && read.length < 2) throw notSeveral(t, read.length);
-  return many || read.length > 1 ? read : (read[0] ?? '');
+  if (many && t.plural && !t.every && kept.length < 2) throw notSeveral(t, kept.length);
+  return many || kept.length > 1 ? kept : kept[0]!;
 }
 
-/** Keep a value by the phrase's saving rules: what the phrase before gave, a count, an element's text, or a value. */
+/** Keep a value by the phrase's saving rules: what the phrase before gave, a count, an element, or a value. */
 async function keepValue(a: StepAction, k: DoKit): Promise<unknown> {
   // save … matching / save the "x" of …: what it collects is kept, as `get` keeps it.
   if (a.get) return getValues(a, k);
@@ -44,16 +49,17 @@ async function keepValue(a: StepAction, k: DoKit): Promise<unknown> {
         possibleCause:
           'this may be because the phrase before returned nothing to save (a value or an element can be saved: save "{{x}}" as "y", save the "Total" Text as "y")',
       });
-  } else if (a.target) v = await readOf(a, k);
+  } else if (a.target) v = await thingOf(a, k);
   else v = k.value(a.value ?? '');
   // A key is kept as the name it is; what the phrase gives stays a key, which `it` passes over.
-  k.keep(a, isKey(v) ? v.name : v);
+  k.keep(a, isKey(v) ? v.name : v, a.value === undefined ? undefined : k.came?.(a.value));
   return v;
 }
 for (const w of ['save', 'insert']) defineDoer(w, keepValue);
 
 /** Every text leaf in a value, wherever it is nested (a value that is not text becomes text). */
-function leaves(v: unknown, out: string[] = []): string[] {
+function leaves(given: unknown, out: string[] = []): string[] {
+  const v = standsFor(given);
   if (v === null || v === undefined) return out;
   if (Array.isArray(v)) for (const x of v) leaves(x, out);
   else if (typeof v === 'object') for (const x of Object.values(v)) leaves(x, out);
@@ -64,7 +70,7 @@ function leaves(v: unknown, out: string[] = []): string[] {
 /** Every value of a property, wherever it is nested. */
 function propertyValues(v: unknown, name: string, out: unknown[] = []): unknown[] {
   if (Array.isArray(v)) for (const x of v) propertyValues(x, name, out);
-  else if (v && typeof v === 'object') {
+  else if (v && typeof v === 'object' && !(v instanceof Kept)) {
     for (const [key, x] of Object.entries(v)) {
       if (key === name) out.push(x);
       else propertyValues(x, name, out);

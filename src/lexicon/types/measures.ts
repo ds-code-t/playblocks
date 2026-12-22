@@ -37,7 +37,8 @@ interface Measure {
   refuses: Record<string, string>;
   tags?: string[];
   near?: ValueTypeDef['near'];
-  write?: ValueTypeDef['write'];
+  /** An amount as a person writes it. */
+  write: NonNullable<ValueTypeDef['write']>;
   generate?: ValueTypeDef['generate'];
 }
 
@@ -81,15 +82,16 @@ function measured(def: Measure): ValueTypeDef[] {
     },
     units: def.units,
     unit: def.unit,
+    adds: { [def.name]: (p, amount, sign) => Number(p) + sign * Number(amount) },
     tolerance: 0,
     near: def.near ?? { fraction: 0.05 },
     reads: def.reads,
     refuses: def.refuses,
-    ...(def.write ? { write: def.write } : {}),
+    write: def.write,
     ...(def.generate ? { generate: def.generate } : {}),
   };
   const variants = Object.entries(def.units).map(([u, size]): ValueTypeDef => {
-    const plain = def.write ? def.write(2 * size) : numberText(2 * size);
+    const plain = def.write(2 * size);
     return {
       name: u,
       of: def.name,
@@ -117,8 +119,23 @@ export function durationWords(ms: number): string {
     if (n) out.push(`${n} ${u}${n === 1 ? '' : 's'}`);
     left -= n * DURATION_UNITS[u];
   }
-  if (left || !out.length) out.push(`${Math.round(left)} ms`);
+  if (left || !out.length) out.push(`${amountText(String(Math.round(left * 1000) / 1000))} ms`);
   return `${ms < 0 ? '-' : ''}${out.join(' ')}`;
+}
+
+/** Bytes in the largest unit that says them in two decimals or fewer: 2000000 is `2 MB`. */
+function sizeWords(p: unknown): string {
+  const bytes = Number(p);
+  for (const [unit, size] of [
+    ['TB', 1e12],
+    ['GB', 1e9],
+    ['MB', 1e6],
+    ['KB', 1e3],
+  ] as const) {
+    if (Math.abs(bytes) >= size && bytes % (size / 100) === 0)
+      return `${amountText(numberText(bytes / size))} ${unit}`;
+  }
+  return `${amountText(numberText(bytes))} ${Math.abs(bytes) === 1 ? 'byte' : 'bytes'}`;
 }
 
 /** Months as words: 24 is `2 years`. */
@@ -150,12 +167,13 @@ export const MEASURES: ValueTypeDef[] = [
     },
     unit: 'millisecond',
     several: true,
+    write: (p) => durationWords(Number(p)),
     reads: {
-      '90 minutes': '5400000',
-      '1.5 h': '5400000',
-      '2 hours 30 minutes': '9000000',
-      '1h30m': '5400000',
-      '250 ms': '250',
+      '90 minutes': '1 hour 30 minutes',
+      '1.5 h': '1 hour 30 minutes',
+      '2 hours 30 minutes': '2 hours 30 minutes',
+      '1h30m': '1 hour 30 minutes',
+      '250 ms': '250 ms',
     },
     refuses: { soon: 'duration', '2 months': 'duration', '1h30': 'duration' },
     generate: () => `${Math.floor(Math.random() * 120) + 1} minutes`,
@@ -184,7 +202,8 @@ export const MEASURES: ValueTypeDef[] = [
       GiB: 'gibibyte',
     },
     unit: 'byte',
-    reads: { '2 MB': '2000000', '512 bytes': '512', '1.5 GiB': '1610612736' },
+    write: sizeWords,
+    reads: { '2 MB': '2 MB', '512 bytes': '512 bytes', '1.5 GiB': '1610612736 bytes' },
     refuses: { large: 'size' },
     generate: () => `${Math.floor(Math.random() * 900) + 1} KB`,
   }),
@@ -225,6 +244,7 @@ export const MEASURES: ValueTypeDef[] = [
       return (g.sign === '-' ? -n : n) * size;
     },
     write: calendarWords,
+    adds: { 'calendar-span': (p, amount, sign) => Number(p) + sign * Number(amount) },
     units: CALENDAR_UNITS,
     unit: 'month',
     reads: { '1 month': '1 month', '2 years': '2 years', '18 months': '18 months' },

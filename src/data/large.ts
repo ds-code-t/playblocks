@@ -12,6 +12,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { PbError } from '../registry/index.ts';
+import { copyKept, fromJson, holdsElement, toJson } from './written.ts';
 
 /** What is kept in place of a large value. */
 interface LargeRef {
@@ -79,7 +80,8 @@ function store(body: Buffer, kind: LargeRef['kind']): LargeRef {
 
 /**
  * Any value that can be a file (text, plain data, bytes) as a reference to its file, whatever its
- * size; undefined for one that cannot (a class instance, a function, a number).
+ * size; undefined for one that cannot (a class instance, a function, a number, an element, which is
+ * found again only from memory).
  */
 export function toDisk(v: unknown): LargeRef | undefined {
   if (isLargeRef(v)) return v;
@@ -88,8 +90,9 @@ export function toDisk(v: unknown): LargeRef | undefined {
   if (!v || typeof v !== 'object') return undefined;
   const proto = Object.getPrototypeOf(v);
   if (!Array.isArray(v) && proto !== Object.prototype && proto !== null) return undefined;
+  if (holdsElement(v)) return undefined;
   try {
-    const text = JSON.stringify(v);
+    const text = toJson(v);
     return text === undefined ? undefined : store(Buffer.from(text, 'utf8'), 'json');
   } catch {
     return undefined;
@@ -109,9 +112,10 @@ export function keepLarge(v: unknown): unknown {
   if (typeof v !== 'object') return v;
   const proto = Object.getPrototypeOf(v);
   if (!Array.isArray(v) && proto !== Object.prototype && proto !== null) return v;
+  if (holdsElement(v)) return v;
   let text: string | undefined;
   try {
-    text = JSON.stringify(v);
+    text = toJson(v);
   } catch {
     return v;
   }
@@ -129,7 +133,7 @@ export function openLarge(v: unknown): unknown {
   if (!isLargeRef(v)) return v;
   if (opened.has(v.$large)) {
     const had = opened.get(v.$large);
-    return v.kind === 'json' ? structuredClone(had) : had;
+    return v.kind === 'json' ? copyKept(had) : had;
   }
   const file = fileOf(v);
   if (!existsSync(file))
@@ -139,14 +143,10 @@ export function openLarge(v: unknown): unknown {
     });
   const body = readFileSync(file);
   const value =
-    v.kind === 'binary'
-      ? body
-      : v.kind === 'text'
-        ? body.toString('utf8')
-        : JSON.parse(body.toString('utf8'));
+    v.kind === 'binary' ? body : v.kind === 'text' ? body.toString('utf8') : fromJson(body.toString('utf8'));
   opened.set(v.$large, value);
   if (opened.size > OPENED_MAX) opened.delete(opened.keys().next().value as string);
-  return v.kind === 'json' ? structuredClone(value) : value;
+  return v.kind === 'json' ? copyKept(value) : value;
 }
 
 /** A list with its references opened; the same list when it holds none. */

@@ -33,8 +33,10 @@ Each step says what it waits on. A step whose wait is over runs beside any other
 
 ### Free now
 
-- **6a.3 Values kept (L).** Waits on: nothing. First in the order: phase 6's path runs through it. Section 6: a saved value keeps its type and its original, in expressions, across workers and in the record; a kept element points to its frame.
 - **5aj. A date whose last part ends in 0 is left empty (S), urgent.** Waits on: nothing. Found by pass 5ai, brought by step 5aa (`954699a`): on a page that writes a field back a moment after each key, `enter "2030-03-14" into the "Day" Date Box` (also 2000, 2020, a month and a week of 2030, a day 10 where the day comes last) leaves the field empty and the step passes, 39 of 42 tries. `beforeLast` in `src/driver-browser/dateparts.ts` waits for the field to hold still before a last 0, and a 0 typed alone into a part the page just wrote empties it; `wrong` takes the empty field for one the page has taken. Typing a last part that ends in 0 at once with its 0 mends most; an empty field counts as taken only where the field was seen to hold the whole value. A test with the page's write-back at 1 to 190 ms.
+- **6a.4 Building and finding values (M).** Waits on: nothing. Section 7: `plus` and `minus`, a place in front of a value type, `replace`.
+- **6b-1. One kind of map, and where a save goes (L).** Waits on: nothing. As `docs/review/2026-12-21-6b-design.md` says (section 13, parts 1 and 2). The 6b steps that run at once meet in `src/backbone/definitions.ts`, `src/steps/run.ts` and `bind.ts`: the second to push keeps both sides.
+- **6b-3a. `get` reads and `it` as a value (S).** Waits on: nothing. The same page, part 4. It runs beside 6b-1.
 - **5z. What a line in another browser or app leaves open (S).** Waits on: nothing. `docs/review/2026-12-22-5u-second-passes.md`, finding 11, step 5k's points still open: a step's record can hold what another browser showed (`bellListens` in `src/steps/bell.ts`); an App in front of a line does not reach a flow, where a Browser does; `open a new Tab` starts a desktop app; a row kept in another browser is found nowhere, and the failure does not say where it is.
 - **5af. What 5r and 5v found (S to M).** Waits on: nothing. Under "Bugs": the label the snapshot works out for a control nothing names takes a text on its left before one on its right, so of two boxes with their words behind them the second is called by the first's words (`labelScore` in `src/snapshot/snapshot.ts`; `src/snapshot/besides.ts` tells both rightly), found by step 5v; PrimeReact's drop-downs are found by no step (a text box out of sight with no list role beside a hidden `<select>`, and a cross on each choice that no name tells: `src/snapshot/drawnlist.ts`), found by step 5r.
 - **5ag. Checks of the past: what 5w found (M), urgent.** Waits on: nothing. Under "Bugs", "Found by step 5w" (`runTensedCheck` in `src/steps/run.ts`, the change log in `src/watch/observer.ts`, `entryMatches` in `src/steps/tense.ts`): what stood on the page before the window of time began and went within it counts as never seen, so `was not visible` holds over a "Loading" text a person saw; what shows inside a shadow root (a web component's toast) is in no log; a check of the past does not ask where (`in the "Cart" Section`, `in the "Pay" Iframe`).
@@ -51,11 +53,8 @@ Each step says what it waits on. A step whose wait is over runs beside any other
 
 Each is built from its design page (above), like any step, its calls listed for review.
 
-- **6a.4 Building and finding values (M).** Waits on: 6a.3. Section 7: `plus` and `minus`, a place in front of a value type, `replace`.
-- **6a passes: 6a.2 to 6a.5.** Waits on: 6a.3, 6a.4.
-- **6b-1. One kind of map, and where a save goes (L).** Waits on: 6a.3. As `docs/review/2026-12-21-6b-design.md` says (section 13, parts 1 and 2). The 6b steps that run at once meet in `src/backbone/definitions.ts`, `src/steps/run.ts` and `bind.ts`: the second to push keeps both sides.
+- **6a passes: 6a.2 to 6a.5.** Waits on: 6a.4.
 - **6b-2. A flow's key, isolation and declared inputs (L).** Waits on: 6b-1. An input's kind is written as a slot writes one (`src/backbone/slots.ts`; what is handed in is read by `src/steps/ofkind.ts`, as a function's parameters are). The same page, part 3.
-- **6b-3a. `get` reads and `it` as a value (S).** Waits on: 6a.3. The same page, part 4. It runs beside 6b-1.
 - **6b-3b. A wait for a shared value, the ledger as a map (M to L).** Waits on: 6b-1. The same page, parts 5 and 6. Its call 3 (the ledger outlives a run) and call 2 (a flow reads what the test saved) go against `AGENTS.md` principle 15 and the principle that a flow is sealed: Dan answers before part 6 starts; part 5 does not wait for him.
 - **6b-4. Saving and flows in the Workbench (M).** Waits on: 6b-2. The same page, part 7.
 - **6b passes: 6b-1 to 6b-4.** Waits on: each of them.

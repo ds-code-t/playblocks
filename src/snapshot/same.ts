@@ -468,7 +468,8 @@ export function keyBook(start: BookConfig, markOf?: (root: Node) => unknown) {
           if (inside && inside.length === 1 && inside[0] === member) keys.push(`g|${s}`);
         }
       }
-      const gk = group ? groupKeyOf(group) : undefined;
+      // One group's keys are the same for each of its members.
+      const gk = group ? remember(group, 'keys', rootOf(group), () => groupKeyOf(group)) : undefined;
       return { at, kind, keys, ...(gk ? { group: gk } : {}), ...(group ? { groupEl: group } : {}) };
     },
     /** Its group now: by its box's keys, in order, and the way down. */

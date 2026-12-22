@@ -38,6 +38,8 @@ import {
   holdDefinitions,
   scopeDefinition,
   runInScope,
+  fromJson,
+  toJson,
 } from '../data/index.ts';
 import {
   type Description,
@@ -250,10 +252,10 @@ import {
   namedNow,
   namedTarget,
   pageOfNamed,
-  nameLocator,
-  nameNode,
+  keptLocator,
+  keptNode,
+  nameKept,
   type NamedTarget,
-  typeNamed,
 } from './named.ts';
 import { nameElement } from './naming.ts';
 import { isMany, notSeveral } from './tally.ts';
@@ -602,13 +604,9 @@ async function nameMember(
   ctx: RunCtx,
 ): Promise<void> {
   if (!at) data.set(name, item);
-  else if ('loc' in at)
-    await nameLocator(name, at.loc, {
-      type: typeNamed(what),
-      description: what,
-      from: keepPlace(ctx.at, member),
-    });
-  else if (at.node) nameNode(name, at.app.host, at.node, what, keepPlace(placeIn(at.app, ctx), member));
+  else if ('loc' in at) nameKept(name, await keptLocator(at.loc, what, keepPlace(ctx.at, member)));
+  else if (at.node)
+    nameKept(name, keptNode(at.app.host, at.node, what, keepPlace(placeIn(at.app, ctx), member)));
 }
 
 /** The short "no action" label: the step ran on nothing, so nothing was done. */
@@ -2466,8 +2464,7 @@ const namingOn = (ctx: RunCtx, a: StepAction, acted?: { loc: Locator } & PageNod
   every: (t: Description) => foundSet({ ...t, every: true }, { ...ctx, prev: undefined }),
   hold: (n: PageNode) => holdFound(ctx, n),
   async store(name: string, loc: Locator, what: string) {
-    const from = keepPlace(lookedFrom(a, ctx.at));
-    await nameLocator(name, loc, { type: typeNamed(what), description: what, from });
+    nameKept(name, await keptLocator(loc, what, keepPlace(lookedFrom(a, ctx.at))));
   },
 });
 
@@ -2507,6 +2504,8 @@ function lexOn(a: StepAction, ctx: RunCtx): LexPlace {
       await surface.each(b, { it: true }, (hit) => surface.drag(hit, at, pathOf(b)));
     },
     them: (found) => setFound(ctx, found),
+    kept: async (n, words, member, type) =>
+      keptLocator(await holdFound(ctx, n), words, keepPlace(ctx.at, member), type),
     idle: (why) => noActionLabel(a, why),
   };
 }
@@ -3597,6 +3596,7 @@ function surfaceOf(ctx: RunCtx): Surface<Locator> {
         rest.length ? () => Promise.all(rest.map(ready)) : undefined,
       );
     },
+    kept: (l, words, type) => keptLocator(l, words, keepPlace(ctx.at), type),
     async inside(l, q) {
       const at = await nodeNow(l);
       if (!at) return undefined;
@@ -4389,7 +4389,7 @@ async function reuseStep(sentence: string, opts: PbOptions, ctx: RunCtx): Promis
   const file = reuseFile(name);
   return withLock(file, async () => {
     if (existsSync(file)) {
-      const kept = JSON.parse(readFileSync(file, 'utf8')) as {
+      const kept = fromJson(readFileSync(file, 'utf8')) as {
         state?: Parameters<typeof restoreState>[1];
         values?: Record<string, unknown>;
       };
@@ -4420,7 +4420,7 @@ async function reuseStep(sentence: string, opts: PbOptions, ctx: RunCtx): Promis
     const s = focusedBrowser(ctx.ti);
     const state = s ? await s.context.storageState() : undefined;
     mkdirSync(join(file, '..'), { recursive: true });
-    writeFileSync(file, JSON.stringify({ state, values: saved }));
+    writeFileSync(file, toJson({ state, values: saved })!);
     return result;
   }
 }

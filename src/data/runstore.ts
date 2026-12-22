@@ -19,6 +19,7 @@ import { type Mark, markName, type SaveOptions, saveValue } from './save.ts';
 import { isLargeRef, keepLarge, openLarge, runFolder } from './large.ts';
 import { Scope, useRunStore, type ValueMeta } from './scope.ts';
 import { syncPost } from './syncpost.ts';
+import { readKept, writeKept } from './written.ts';
 
 /**
  * Where the run map is held when it is not this computer's file: in
@@ -73,7 +74,7 @@ export function useStoredSecrets(inside: typeof secretsIn, tell: typeof tellSecr
 
 /** Note the secrets in what goes into the run store beside it. */
 export function noteStoredSecrets(d: RunStoreData, value: unknown): void {
-  const found = secretsIn(value);
+  const found = secretsIn(writeKept(value));
   if (found.length) d.secrets = [...new Set([...(d.secrets ?? []), ...found])];
 }
 
@@ -88,22 +89,22 @@ export const runStoreFile = (): string => join(runFolder(), 'store.json');
 
 let cache: { file: string; mtime: number; data: RunStoreData } | undefined;
 
+/** Every value of the store, the latest and the history's, made another way. */
+const everyValue = (d: RunStoreData, make: (v: unknown) => unknown): RunStoreData => ({
+  ...d,
+  values: Object.fromEntries(Object.entries(d.values ?? {}).map(([k, v]) => [k, make(v)])),
+  history: Object.fromEntries(Object.entries(d.history ?? {}).map(([k, h]) => [k, h.map(make)])),
+});
+
 /**
- * Large values in the run store's file are references to their files (when a value is saved to the
- * run, the run store holds the same reference), so the file every worker re-reads stays small.
- * Reading opens the latest values; the history's stay references until asked. Only for this
- * computer's file: a run map held by another machine keeps its values as they are.
+ * Values are written with what they were read as, and large ones in this computer's file as references
+ * to theirs (when a value is saved to the run, the run store holds the same reference), so the file
+ * every worker re-reads stays small. Reading opens the latest values; the history's stay references
+ * until asked. A run map held by another machine keeps its values as they are.
  */
-function pack(d: RunStoreData): RunStoreData {
-  return {
-    ...d,
-    values: Object.fromEntries(Object.entries(d.values).map(([k, v]) => [k, keepLarge(v)])),
-    history: Object.fromEntries(Object.entries(d.history).map(([k, h]) => [k, h.map(keepLarge)])),
-  };
-}
-function unpack(d: RunStoreData): RunStoreData {
-  d.values ??= {};
-  d.history ??= {};
+const pack = (d: RunStoreData): RunStoreData => everyValue(d, (v) => keepLarge(writeKept(v)));
+function unpack(given: RunStoreData): RunStoreData {
+  const d = everyValue(given, readKept);
   for (const [k, v] of Object.entries(d.values)) if (isLargeRef(v)) d.values[k] = openLarge(v);
   return d;
 }
@@ -114,7 +115,7 @@ export function readRunStore(): RunStoreData {
   if (r) {
     // Reads are kept a quarter second (a step reads many names at once); own writes drop the copy.
     if (remoteCache && Date.now() - remoteCache.at < 250) return remoteCache.data;
-    const data = known((mapCall(r, { op: 'read' }) ?? { values: {}, history: {} }) as RunStoreData);
+    const data = known(unpack((mapCall(r, { op: 'read' }) ?? {}) as RunStoreData));
     remoteCache = { at: Date.now(), data };
     return data;
   }
@@ -169,11 +170,9 @@ export function updateRunStore(fn: (d: RunStoreData) => void): void {
       else Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 20);
     }
     try {
-      const d = (mapCall(r, { op: 'read' }) ?? { values: {}, history: {} }) as RunStoreData;
-      d.values ??= {};
-      d.history ??= {};
+      const d = unpack((mapCall(r, { op: 'read' }) ?? {}) as RunStoreData);
       fn(d);
-      mapCall(r, { op: 'write', token, data: d });
+      mapCall(r, { op: 'write', token, data: everyValue(d, writeKept) });
     } finally {
       remoteCache = undefined;
       mapCall(r, { op: 'unlock', token });

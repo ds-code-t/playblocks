@@ -7,11 +7,10 @@ import type { Description } from '../element-types/index.ts';
 import { PbError } from '../registry/index.ts';
 import { parseQuery } from '../select/index.ts';
 import type { Query } from '../snapshot/index.ts';
-import { namedElement } from '../data/index.ts';
 import type { DriverState } from './finder.ts';
 import { listOf, type StepAction, type Target } from './grammar.ts';
 import { type HeldNode, heldThing } from './held.ts';
-import { atKept, namedIn, type NamedTarget } from './named.ts';
+import { atKept, namedIn, type NamedTarget, typeOfNamed } from './named.ts';
 
 /** What contexts need of where the line runs. `H` is what is kept of an anchor there. */
 interface ContextPlace<H> {
@@ -32,7 +31,7 @@ interface ContextPlace<H> {
 async function anchorsOf<H>(item: StepAction, p: ContextPlace<H>): Promise<Target[]> {
   const q = item.lex?.query;
   const kept = q?.kind === 'value' && q.quote === 'template' && !q.slot ? namedIn(q.text) : undefined;
-  if (kept) return [heldThing(await p.named(kept), namedElement(kept.$named)?.type)];
+  if (kept) return [heldThing(await p.named(kept), typeOfNamed(kept))];
   if (q) return (await p.read(item)).map((n) => heldThing(n));
   const out: Target[] = [];
   for (const t of listOf(item.target)?.items ?? [item.target!]) out.push(await atKept(t, (r) => p.named(r)));

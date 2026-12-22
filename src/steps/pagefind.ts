@@ -11,7 +11,7 @@ import {
   engineIn,
   inMiddleOf,
 } from '../driver-browser/index.ts';
-import type { ElementSnapshot } from '../data/index.ts';
+import type { ElementHeld } from '../data/index.ts';
 import { own } from '../own/index.ts';
 import { PbError } from '../registry/index.ts';
 import { currentSettings } from '../settings/index.ts';
@@ -30,8 +30,9 @@ import { pinEngine } from './pagequery.ts';
 import { standInFor } from './canvasfind.ts';
 import { type DriverHost, type Finder, type FinderOptions, finder } from './finder.ts';
 import { frameOn, HeldNode, trusted } from './held.ts';
+import { holdFrame } from './heldframe.ts';
 import { trustedKeys } from './profiles.ts';
-import { shownBy } from './seen.ts';
+import { elementHeld } from './seen.ts';
 
 /** A page as the finder's host: its frame is the page's one capture of the moment (`pageFrame`). */
 function pageHost(page: Page): DriverHost {
@@ -121,11 +122,15 @@ export const pageOfHeld = (l: Locator): Page | undefined => heldOf(l)?.page;
 /** Whether a locator holds a node found in the frame. */
 export const isHeld = (l: Locator): boolean => !!heldOf(l);
 
-/** What each held element showed in the frame it was found in, worked out when it is asked for. */
-const found = new WeakMap<Locator, () => ElementSnapshot>();
+/** The frame each held element was found in, and its ref there. */
+const found = new WeakMap<Locator, { frame: () => Snapshot; ref: string }>();
 
-/** What a held element showed when it was found: all there is to say of it once it is gone. */
-export const whenFound = (l: Locator): ElementSnapshot | undefined => found.get(l)?.();
+/** What a held element held when it was found, as the type given: all there is to say of it once it is gone. */
+export function whenFound(l: Locator, type?: string): ElementHeld | undefined {
+  const at = found.get(l);
+  const snap = at?.frame();
+  return snap && elementHeld(snap, snap.node(at!.ref), type);
+}
 
 /**
  * The element a node of the frame is, as a locator for input: held by a pin (inside a closed shadow
@@ -133,7 +138,7 @@ export const whenFound = (l: Locator): ElementSnapshot | undefined => found.get(
  */
 export async function hold(page: Page, snap: Snapshot, driver: BrowserDriver, n: SNode): Promise<Locator> {
   const l = await own('hold', () => holdNode(page, snap, driver, n));
-  found.set(l, () => shownBy(snap, n));
+  found.set(l, { frame: () => snap, ref: n.ref });
   const drawing = n.press ? snap.node(n.press) : n;
   if (n.press) pressed.set(l, await own('hold', () => holdNode(page, snap, driver, drawing)));
   if (drawing.spot) spots.add(l);
@@ -167,7 +172,7 @@ export function holdLater(page: Page, snap: Snapshot, driver: BrowserDriver, n: 
   const frame = page.mainFrame();
   const loc = frame.locator(pinSelector(frame, id));
   LATER.set(loc, { page, frame, ref: n.ref, later: { snap, node: n, driver } });
-  found.set(loc, () => shownBy(snap, n));
+  found.set(loc, { frame: () => snap, ref: n.ref });
   return Promise.resolve(loc);
 }
 
@@ -355,10 +360,10 @@ export class KeptOnPage {
     return this.#held?.page ?? this.#loc.page();
   }
 
-  /** What it showed is worked out now, so a name kept for long keeps no frame. */
+  /** The frame it was found in is held as a kept one is, so that a name kept for long keeps no page open. */
   #settle(): void {
-    const was = whenFound(this.#loc);
-    if (was) found.set(this.#loc, () => was);
+    const at = found.get(this.#loc);
+    if (at) found.set(this.#loc, { ...at, frame: holdFrame(at.frame()) });
   }
 
   /** The same element on this page now; undefined when it is gone, or was named on another page. */

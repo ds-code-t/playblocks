@@ -10,6 +10,7 @@ import { PbError } from '../registry/index.ts';
 import { finishedStep, finishStep, useStepOwners } from './layers.ts';
 import { useWriter } from './save.ts';
 import { maskError, Scope, type ScopeKind, useSavingFrom } from './scope.ts';
+import { fromJson, toJson } from './written.ts';
 
 export const RUN_DATA_ENV = 'PLAYBLOCKS_RUN_DATA';
 
@@ -24,7 +25,7 @@ function readRunEnv(): Record<string, unknown> {
   const raw = process.env[RUN_DATA_ENV];
   if (!raw) return {};
   try {
-    return JSON.parse(raw);
+    return fromJson(raw) as Record<string, unknown>;
   } catch {
     throw new PbError('E_STATE', `${RUN_DATA_ENV} is not valid JSON`);
   }
@@ -34,7 +35,7 @@ class RunScope extends Scope {
   override set(key: string, value: unknown): void {
     super.set(key, value);
     // Workers start after globalSetup and inherit the environment.
-    process.env[RUN_DATA_ENV] = JSON.stringify(Object.fromEntries(this.values));
+    process.env[RUN_DATA_ENV] = toJson(Object.fromEntries(this.values));
   }
 }
 

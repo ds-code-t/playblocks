@@ -9,6 +9,7 @@ export const TEXTS: ValueTypeDef[] = [
   {
     name: 'text',
     tags: ['sized'],
+    plainText: true,
     about: 'Text, as it is written: any value read as its text.',
     writings: [/[\s\S]*/],
     read: (_g, t) => t,
@@ -18,6 +19,7 @@ export const TEXTS: ValueTypeDef[] = [
   {
     name: 'lowercase',
     of: 'text',
+    plainText: true,
     about: 'Text in lowercase: any text read as it is written in small letters.',
     writings: [/[^\p{Lu}]*/u],
     write: (p) => String(p).toLowerCase(),
@@ -28,6 +30,7 @@ export const TEXTS: ValueTypeDef[] = [
   {
     name: 'uppercase',
     of: 'text',
+    plainText: true,
     about: 'Text in uppercase: any text read as it is written in capitals.',
     writings: [/[^\p{Ll}]*/u],
     write: (p) => String(p).toUpperCase(),
@@ -38,6 +41,7 @@ export const TEXTS: ValueTypeDef[] = [
   {
     name: 'content',
     of: 'text',
+    plainText: true,
     about: 'Everything a thing holds as text: the words on it, else what is typed or chosen in it.',
     writings: [/[\s\S]*/],
     read: (_g, t) => t,

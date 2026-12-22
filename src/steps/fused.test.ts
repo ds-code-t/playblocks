@@ -92,5 +92,7 @@ test('a given value read through a type is what the type gives', async () => {
   await pb('save "z" as "chain"', async () => {
     got = [resolve('{{five}}'), resolve('{{red}}')];
   });
-  assert.deepEqual(got, [5, '#ff0000']);
+  assert.equal(got[0], 5);
+  assert.equal(`${got[1]}`, '#ff0000');
+  assert.equal(resolve('{{red.original}}', { values: { red: got[1] } }), 'rgb(255, 0, 0)');
 });

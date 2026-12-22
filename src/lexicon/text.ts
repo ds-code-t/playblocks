@@ -19,6 +19,7 @@
 // text tidied and compares it by that code; it says no way of seeing text, so it cannot name an
 // element on a page that is found by a pattern.
 import { PbError } from '../registry/index.ts';
+import { textOf } from './reading.ts';
 import { DEFAULT_MODIFIER, definitionOf, type Modifier, type Sees, type UseContext } from './definitions.ts';
 
 const ODD_SPACE = /[\u00a0\u1680\u2000-\u200b\u202f\u205f\u3000\ufeff]/g;
@@ -56,7 +57,7 @@ export function seeText(v: unknown, adverb?: string, lines = false, at?: UseCont
 }
 
 function seen(v: unknown, sees: Sees, lines: boolean): string {
-  const t = v === null || v === undefined ? '' : typeof v === 'object' ? JSON.stringify(v) : String(v);
+  const t = textOf(v);
   if (sees.spacing === 'raw') return t;
   const u = t.normalize('NFC');
   if (sees.only === 'letters') return u.replace(/[^\p{L}\p{N}]+/gu, '').toLowerCase();

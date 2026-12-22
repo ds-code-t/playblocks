@@ -68,7 +68,7 @@ export {
   useRunSnapshots,
 } from './ops.ts';
 export { applyOverrides, type Override, setOverrides } from './overrides.ts';
-export { type HeldRead, holdRead } from './held.ts';
+export { type HeldRead, heldRead, holdRead } from './held.ts';
 export { resolve } from './policy.ts';
 export { independent, pickSources, sourceLevel } from './sources.ts';
 export { HOOD_NAME } from './hoodname.ts';

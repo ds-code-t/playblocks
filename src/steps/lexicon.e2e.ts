@@ -4,10 +4,11 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { type Browser, chromium, type Page } from '@playwright/test';
 import { detectBrowsers } from '../config/index.ts';
-import { data, namedElement } from '../data/index.ts';
+import { data, namedElement, thingKept } from '../data/index.ts';
 import { outcome } from './outcome.ts';
 import { runSentence } from './run.ts';
 import { setSettings } from '../settings/index.ts';
+import { resolve } from '../template/index.ts';
 
 const PAGE = `<table>
   <tr><td><input type="checkbox" aria-label="a1" checked></td><td><input type="checkbox" aria-label="a2" checked></td></tr>
@@ -139,7 +140,7 @@ test('the locked grammar on a page: actions, loops, waits and no-action', async 
   assert.equal(await logOf(page), 'Save;');
   // as "name": the member is a named element (description, trusted key, snapshot).
   await run('for every Button containing "a" as "btn", click it');
-  assert.equal(namedElement('btn')?.description, 'Button containing "a"');
+  assert.equal(thingKept(namedElement('btn')!).description, 'Button containing "a"');
   // A named element as a target: by identity (.live) or by its description again (.query).
   await run('click {{btn.live}}');
   await run('click {{btn.query}}');
@@ -502,7 +503,8 @@ test('values compared by their kind on a page: about, units, a margin, colours, 
   await ok('ensure the 4th Cell color equals "red"');
   await ok('ensure the 5th Cell minute-time equals "10:05"');
   await ok('save the 4th Cell hex as "h"');
-  assert.equal(data.get('h'), '#fe0100');
+  assert.equal(String(data.get('h')), '#fe0100');
+  assert.equal(resolve('{{h.original}}'), 'rgb(254, 1, 0)', 'as the page wrote it');
 });
 
 test('a double-quoted reference on a page: filled in a check, a filter and a save, read as its type', async (t) => {
@@ -535,9 +537,10 @@ test('a double-quoted reference on a page: filled in a check, a filter and a sav
   await fails('ensure some Cells contain "{{sign}}99"', /holds for 0 of 6/);
   // A save keeps what the reference gives, in its type.
   await ok('save "{{limit}}" date as "s1"');
-  assert.equal(data.get('s1'), '2026-04-01');
+  assert.equal(String(data.get('s1')), '2026-04-01');
+  assert.equal(resolve('{{s1.month}}'), 4);
   await ok('save "{{total}}" amount-code as "s2"');
-  assert.equal(data.get('s2'), '12.50 $');
+  assert.equal(String(data.get('s2')), '12.50 $');
   // One that is no value of the type stops the save, and nothing is kept.
   await fails('save "{{total}}" number as "s3"', /cannot be read as number: it is written as money/);
   assert.equal(data.get('s3'), undefined);

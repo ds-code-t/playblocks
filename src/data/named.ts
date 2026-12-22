@@ -1,101 +1,31 @@
-// Named and saved elements.
-//
-// Saving or naming an element (`for every Row as "order":`, a save of an element) stores three things
-// together: the description it was found by, what it is found again by (its identity, and the place
-// it was looked for in), and a snapshot of that element's values (only that element). `{{order}}` gives the element's value (what is typed in a
-// Textbox, whether a box is ticked, the text on a Label); value types convert outside the braces (`{{order}} number`). `{{order.live}}` is the
-// same element by identity, wherever it moved; `{{order.query}}` re-runs the original description in
-// the place it was found in (a loop's member: the same place in the loop's set).
-// If one cannot be found it falls back to the other with a warning (configurable), never silently.
+// Named and saved elements: keeping one under a name, and finding it again. What one is, and what it
+// holds, is in `element.ts`.
 import { PbError } from '../registry/index.ts';
 import { currentScope } from './context.ts';
+import { NamedElement, thingKept } from './element.ts';
+import { parsePath } from './path.ts';
 import type { Scope } from './scope.ts';
 
-/** What was read off an element when it was named (only that element). */
-export type ElementSnapshot = Record<string, unknown> & {
-  /** Its value, as the reader of an element gives it (what is in the field, else the text on it). */
-  holds?: unknown;
-  text?: string;
-  value?: unknown;
-  checked?: boolean;
-};
-
-/** A reference to a named element through one of its live properties (for a step's target). */
-interface NamedRef {
-  $named: string;
-  via: 'live' | 'query';
-}
-
-/** A named or saved element: its description, what it is found again by, a snapshot of its values. */
-export class NamedElement {
-  readonly name: string;
-  readonly type: string;
-  readonly description: string;
-  /** What it is found again by: opaque here, given and used by the steps module. */
-  readonly key: unknown;
-  readonly snapshot: ElementSnapshot;
-
-  constructor(o: {
-    name: string;
-    type: string;
-    description: string;
-    key: unknown;
-    snapshot: ElementSnapshot;
-  }) {
-    this.name = o.name;
-    this.type = o.type;
-    this.description = o.description;
-    this.key = o.key;
-    this.snapshot = Object.freeze({ ...o.snapshot });
-  }
-
-  /** Its value (what `{{order}}` gives). */
-  get value(): unknown {
-    return this.snapshot.holds ?? this.snapshot.text ?? '';
-  }
-  /** Its parts by name, from the snapshot ({{order.content}}, {{order.text}}). */
-  get content(): unknown {
-    return this.snapshot.text;
-  }
-  get text(): unknown {
-    return this.snapshot.text;
-  }
-  get checked(): unknown {
-    return this.snapshot.checked;
-  }
-  /** The same element by identity, wherever it moved (a step finds it). */
-  get live(): NamedRef {
-    return { $named: this.name, via: 'live' };
-  }
-  /** The original description run again: whatever is in its place now. */
-  get query(): NamedRef {
-    return { $named: this.name, via: 'query' };
-  }
-  toJSON(): unknown {
-    return this.value;
-  }
-  toString(): string {
-    const v = this.value;
-    return v === undefined || v === null ? '' : String(v);
-  }
-}
-
-/** Name an element in a scope (the current step by default), as `as "order"` and saves do. */
-export function nameElement(
-  name: string,
-  el: { type: string; description: string; key: unknown; snapshot: ElementSnapshot },
-  scope: Scope = currentScope(),
-): NamedElement {
+/** Name an element in a scope (the current step by default), as `as "order"` does. */
+export function nameElement(name: string, el: NamedElement, scope: Scope = currentScope()): NamedElement {
   const n = name.trim();
   if (!n) throw new PbError('E_INPUT', 'a name is empty');
-  const named = new NamedElement({ name: n, ...el });
-  scope.set(n, named);
-  return named;
+  scope.set(n, el);
+  return el;
 }
 
-/** The named element a name reads from here, if it holds one. */
+/**
+ * The named element a name reads from here, if it holds one; with an index, the one at that place in
+ * what was saved under the name (`rows[1]`, the second of `save every Row as "rows"`).
+ */
 export function namedElement(name: string, from: Scope = currentScope()): NamedElement | undefined {
-  const v = from.get(name);
+  const [head, at, ...rest] = parsePath(name);
+  let v = rest.length ? undefined : from.get(String(head));
+  if (typeof at === 'number') {
+    const saved = from.entries(String(head));
+    const all = saved.length > 1 || !Array.isArray(v) ? saved : v;
+    v = all[at < 0 ? all.length + at : at];
+  } else if (at !== undefined) v = undefined;
   return v instanceof NamedElement ? v : undefined;
 }
 
@@ -132,6 +62,7 @@ export function onNamedFallback(fn: (w: string) => void): void {
  * unless the setting says so. Neither found: an error naming both.
  */
 export async function findNamed<T>(
+  name: string,
   el: NamedElement,
   via: 'live' | 'query',
   finders: NamedFinders<T>,
@@ -142,10 +73,11 @@ export async function findNamed<T>(
   if (hit !== undefined) return { found: hit, via };
   const mode = fallbackMode();
   const otherVia = via === 'live' ? 'query' : 'live';
+  const { description } = thingKept(el);
   const why =
     via === 'live'
-      ? `{{${el.name}.live}} is not on the page by its identity; {{${el.name}.query}} (its description, ${el.description}) is used instead`
-      : `{{${el.name}.query}} (${el.description}) finds nothing now; {{${el.name}.live}} (the same element by identity) is used instead`;
+      ? `{{${name}.live}} is not on the page by its identity; {{${name}.query}} (its description, ${description}) is used instead`
+      : `{{${name}.query}} (${description}) finds nothing now; {{${name}.live}} (the same element by identity) is used instead`;
   if (mode === 'error')
     throw new PbError(
       'E_STATE',
@@ -158,7 +90,7 @@ export async function findNamed<T>(
   if (back === undefined)
     throw new PbError(
       'E_NOT_FOUND',
-      `{{${el.name}}} is found neither by its identity nor by its description (${el.description})`,
+      `{{${name}}} is found neither by its identity nor by its description (${description})`,
       {
         possibleCause: 'this may be because the element is gone from the page since it was named',
       },

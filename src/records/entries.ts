@@ -338,7 +338,8 @@ export function buildEntries(b: BuildInput, tpl: Templates): { entries: Entry[];
           ...base,
           k: 'save',
           msg: clip(`save ${String(ev.key)} to ${String(ev.to ?? 'step')}`),
-          d: { value: ev.value },
+          // What it was read or found as, and how it came.
+          d: { value: ev.value, ...(ev.as ? { type: ev.as, original: ev.original } : {}) },
         };
         break;
       case 'log':

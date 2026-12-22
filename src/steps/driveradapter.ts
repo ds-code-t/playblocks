@@ -3,6 +3,7 @@
 import type { Page } from '@playwright/test';
 import { aimed, type Driver, type Gesture, gestureKind } from '../driver/index.ts';
 import { type BrowserDriver, goInHistory } from '../driver-browser/index.ts';
+import type { NamedElement } from '../data/index.ts';
 import { recordEvent } from '../records/index.ts';
 import { PbError } from '../registry/index.ts';
 import type { Snapshot, SNode } from '../snapshot/index.ts';
@@ -45,6 +46,8 @@ interface Finding {
   them(nodes: SNode[]): void;
   /** The same element in a fresh snapshot, and that snapshot; undefined when it is gone. */
   again(n: SNode): Promise<{ snap: Snapshot; node: SNode } | undefined>;
+  /** An element kept as it is now, with the words that find it again, where the line looks. */
+  kept(n: SNode, words: string, type?: string): Promise<NamedElement>;
   /** The first element inside one that a query names. */
   inside(n: SNode, q: string): Promise<SNode | undefined>;
   /** Whether an element is one of these types (the first that it is), in a fresh snapshot. */
@@ -98,6 +101,7 @@ export function driverSurface(h: DriverSide, finding: Finding, timeout: number):
       const got = await finding.again(n);
       return got && seenOf(got.snap, got.node);
     },
+    kept: finding.kept,
     inside: finding.inside,
     isA: finding.isA,
     async where() {

@@ -101,18 +101,18 @@ test('one path: up to the type two share and down again, naming the level that r
       (p as Account).letter === 'A' ? undefined : `its letter is ${(p as Account).letter}, not A`,
     write: (p) => (p as Account).digits,
   });
-  assert.equal(convert('A-12345', 'account-number'), '12345');
+  assert.equal(String(convert('A-12345', 'account-number')), '12345');
   assert.deepEqual(refusal('B-12345', 'account-number'), {
     level: 'account-number',
     why: 'its letter is B, not A',
   });
   assert.equal(refusal('12345', 'account-id')?.level, 'account-id');
-  assert.equal(convert('EUR 40', 'amount-code'), '40.00 EUR');
+  assert.equal(String(convert('EUR 40', 'amount-code')), '40.00 EUR');
   assert.equal(refusal('12/10/2026', 'date')?.why, 'it could be 2026-12-10 or 2026-10-12');
   assert.equal(refusal('2026-02-30', 'date')?.why, 'no calendar has month 2, day 30');
   assert.equal(refusal('1700000000000', 'date')?.level, 'date');
-  assert.equal(convert('1700000000000', 'epoch-milliseconds'), '1700000000000');
-  assert.equal(convert('rgb(250, 2, 2)', 'color-name'), 'red');
+  assert.equal(String(convert('1700000000000', 'epoch-milliseconds')), '1700000000000');
+  assert.equal(String(convert('rgb(250, 2, 2)', 'color-name')), 'red');
   assert.equal(refusal('12 items', 'number')?.level, 'number');
   // Two types that share only the root are read through the value's text, which says what it is.
   assert.throws(() => convert('$40', 'number'), /"\$40" cannot be read as number: it is written as money/);
@@ -129,8 +129,12 @@ test('a definition with only data: its named groups are its members, a variant i
   assert.deepEqual(membersOf('12 x 12', 'dimensions'), { width: 12, height: 12 });
   defineValueType({ name: 'order-id', writings: ['/ord-\\d{4}/i'] });
   defineValueType({ name: 'vip-id', of: 'order-id', writings: [String.raw`ORD-9\d{3}`] });
-  assert.equal(convert('ord-1234', 'order-id'), 'ord-1234', 'a writing between slashes carries flags');
-  assert.equal(convert('ORD-9234', 'vip-id'), 'ORD-9234');
+  assert.equal(
+    String(convert('ord-1234', 'order-id')),
+    'ord-1234',
+    'a writing between slashes carries flags',
+  );
+  assert.equal(String(convert('ORD-9234', 'vip-id')), 'ORD-9234');
   assert.equal(refusal('ORD-1234', 'vip-id')?.level, 'vip-id');
 });
 
@@ -335,8 +339,9 @@ test('units are variants of their value type: sizes, lengths, money, percentages
   assert.equal(await check('"$0.50" money equals 50 cents'), true);
   assert.equal(await check('"90 minutes" duration equals 5400 seconds'), true);
   // A bare number read as a unit is that many of it, in the type's plain units.
-  assert.equal(convert('2', 'megabytes'), 2_000_000);
-  assert.equal(convert(3, 'inch'), '288px', 'written as its type writes a length');
+  assert.equal(plainOf(convert('2', 'megabytes'), 'size'), 2_000_000);
+  assert.equal(String(convert('2', 'megabytes')), '2 MB', 'written as its type writes a size');
+  assert.equal(String(convert(3, 'inch')), '288px', 'written as its type writes a length');
   assert.deepEqual(valuesIn('took 2 MB and 3 hours', 'size'), ['2 MB']);
 });
 
@@ -349,13 +354,13 @@ test('colours: RGB with transparency, compared by how different they look, writt
   assert.equal(await check('"transparent" color equals "rgba(1, 2, 3, 0)"'), true);
   assert.throws(() => as('color', 'greater than', 'red', 'blue'), /have no order/);
   // Converting: a colour already written in the form asked for stays exactly as it came.
-  assert.equal(convert('rgb(255, 0, 0)', 'hex'), '#ff0000');
-  assert.equal(convert('#FF0000', 'hex'), '#FF0000');
-  assert.equal(convert('#ff000080', 'rgb'), 'rgba(255, 0, 0, 0.502)');
-  assert.equal(convert('red', 'hsl'), 'hsl(0, 100%, 50%)');
+  assert.equal(String(convert('rgb(255, 0, 0)', 'hex')), '#ff0000');
+  assert.equal(String(convert('#FF0000', 'hex')), '#FF0000');
+  assert.equal(String(convert('#ff000080', 'rgb')), 'rgba(255, 0, 0, 0.502)');
+  assert.equal(String(convert('red', 'hsl')), 'hsl(0, 100%, 50%)');
   // The nearest CSS colour name, on request.
-  assert.equal(convert('rgb(100, 149, 240)', 'color-name'), 'cornflowerblue');
-  assert.deepEqual(membersOf('#6495ed80', 'color'), {
+  assert.equal(String(convert('rgb(100, 149, 240)', 'color-name')), 'cornflowerblue');
+  assert.deepEqual(JSON.parse(JSON.stringify(membersOf('#6495ed80', 'color'))), {
     red: 100,
     green: 149,
     blue: 237,
@@ -367,18 +372,18 @@ test('colours: RGB with transparency, compared by how different they look, writt
 
 test('conversions come from the definitions: to the parent and back, siblings through the parent', () => {
   // A variant reads what its parent reads: a time with seconds read as a minute-time.
-  assert.equal(convert('10:05:30', 'minute-time'), '10:05');
-  assert.equal(convert('9:30 PM', 'minute-time'), '9:30 PM', 'already one: kept as written');
+  assert.equal(String(convert('10:05:30', 'minute-time')), '10:05');
+  assert.equal(String(convert('9:30 PM', 'minute-time')), '9:30 PM', 'already one: kept as written');
   // Any type to any other through its text: a number written as a percentage.
-  assert.equal(convert(12.5, 'percentage'), '12.5%');
-  assert.equal(convert('2026-12-31T23:00', 'date'), '2026-12-31T23:00');
+  assert.equal(String(convert(12.5, 'percentage')), '12.5%');
+  assert.equal(String(convert('2026-12-31T23:00', 'date')), '2026-12-31T23:00');
   // A value that is not one stops the step, never guessed and never kept as it was.
   assert.throws(() => convert('soon', 'duration'), /"soon" cannot be read as duration/);
   assert.throws(() => convert('99999', 'zip-code'), /no place has that ZIP code/);
   assert.throws(() => convert('x', 'uuid'), /cannot be read as uuid/);
   // A text in capitals, small letters, as true or false, as what a JSON text holds.
-  assert.equal(convert('A-1', 'lowercase'), 'a-1');
-  assert.equal(convert('a-1', 'uppercase'), 'A-1');
+  assert.equal(String(convert('A-1', 'lowercase')), 'a-1');
+  assert.equal(String(convert('a-1', 'uppercase')), 'A-1');
   assert.equal(convert('Yes', 'boolean'), true);
   assert.deepEqual(convert('{"total": 40}', 'json'), { total: 40 });
   assert.deepEqual(convert('total: 40', 'yaml'), { total: 40 });
@@ -397,7 +402,8 @@ test('a value read as several types in turn: each converts what the last one gav
     value: () => 'rgb(255, 0, 0)',
     holdsReference: () => true,
   };
-  assert.deepEqual(await new Evaluator(rgb).set(parseQuery('"{{c}}" hex', P).query), [{ value: '#ff0000' }]);
+  const [read] = await new Evaluator(rgb).set(parseQuery('"{{c}}" hex', P).query);
+  assert.equal(String('value' in read && read.value), '#ff0000');
 });
 
 test('the locale reads what is written its way: the date order, the decimal mark, what $ stands for', () => {
@@ -440,8 +446,8 @@ test('the locale reads what is written its way: the date order, the decimal mark
     assert.equal(plainOf('0,125', 'number'), 0.125);
     // An amount that names no currency is in the locale's own, and dollars are dollars.
     useLocale(() => ({ decimalMark: ',', currencySigns: { '€': 'EUR' } }));
-    assert.equal(convert('40', 'money'), '€40,00');
-    assert.equal(convert('40', 'dollar'), '$40,00');
+    assert.equal(String(convert('40', 'money')), '€40,00');
+    assert.equal(String(convert('40', 'dollar')), '$40,00');
     // A date that reads only one way needs no locale.
     useLocale(() => ({}));
     assert.equal(as('date', 'equals', '25/12/2026', '2026-12-25'), true);
@@ -523,12 +529,16 @@ test('what a type writes it reads back as it was, in every locale', () => {
       }
     }
     useLocale(() => locales.eu);
-    assert.equal(convert('12,345', 'percentage'), '12,345%');
-    assert.equal(convert('€1.234,50', 'code-amount'), 'EUR 1234,50');
+    assert.equal(String(convert('12,345', 'percentage')), '12,345%');
+    assert.equal(String(convert('€1.234,50', 'code-amount')), 'EUR 1234,50');
     useLocale(() => ({}));
-    assert.equal(convert('$0.50', 'amount-code'), '0.50 $');
+    assert.equal(String(convert('$0.50', 'amount-code')), '0.50 $');
     assert.equal(compare('is', plainOf('0.50 $', 'money'), plainOf('$0.50', 'money')), true);
-    assert.equal(convert('2', 'millimeter'), '7.5590px', 'three digits after the mark read either way');
+    assert.equal(
+      String(convert('2', 'millimeter')),
+      '7.5590px',
+      'three digits after the mark read either way',
+    );
   } finally {
     useLocale(() => ({}));
   }
@@ -597,8 +607,8 @@ test('months and years are the units of calendar time', async () => {
   assert.equal(await check('"2026-12-31" date equals "2027-01-31" within 1 month'), true);
   assert.equal(await check('"2026-12-31" date equals "2027-02-28" within 1 month'), false);
   assert.equal(await check('"2026-12-31" date equals "2024-12-31" within 2 years'), true);
-  assert.equal(convert('2', 'years'), '2 years');
-  assert.equal(convert('18', 'month'), '18 months');
+  assert.equal(String(convert('2', 'years')), '2 years');
+  assert.equal(String(convert('18', 'month')), '18 months');
 });
 
 test('a value that cannot be read as its type stops an order word, never read as 0', () => {
@@ -639,6 +649,6 @@ test('a value is read without asking which profiles or locale are in force, unle
   // A type a profile defines is that profile's where it is in force.
   defineValueType({ name: 'code', writings: ['[a-z]+'] });
   defineValueType({ name: 'code', writings: ['[A-Z]+'] }, { profile: 'shop' });
-  assert.equal(convert('ABC', 'code'), 'ABC');
+  assert.equal(String(convert('ABC', 'code')), 'ABC');
   assert.ok(asked.profiles > 0);
 });

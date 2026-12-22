@@ -43,18 +43,32 @@ export {
   severalFit,
   thingIsNoValue,
 } from './evaluate.ts';
+export { plus } from './adding.ts';
 export { compare, comparesValues, kindsHeld, ORDER_WORDS } from './compare.ts';
 export { isKindOfValue, referencesToThings } from './stands.ts';
 export { countWordOf } from './quantity.ts';
 export {
+  Kept,
+  KeptThing,
+  type ReadAs,
+  readAsOf,
+  standsFor,
+  TypedValue,
+  writtenAlike,
+  writtenByOf,
+} from './kept.ts';
+export {
   convert,
   isBareNumber,
   isOf,
+  keptAs,
   lookIn,
   membersOf,
   plainOf,
   readThrough,
   readValue,
+  textOf,
+  typeOf,
   useHandingOn,
   valuesIn,
   whyNot,
@@ -80,6 +94,7 @@ export {
 export {
   BLANKS,
   defineValueType,
+  isBlankValue,
   isNotComparable,
   notComparable,
   partOf,

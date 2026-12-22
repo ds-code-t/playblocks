@@ -17,18 +17,25 @@ import {
   valueTypeNames,
   valueTypeTags,
 } from './valuetypes.ts';
+import {
+  Kept,
+  type Matched,
+  type ReadAs,
+  readAsOf,
+  standsFor,
+  TypedValue,
+  writtenBy,
+  writtenByOf,
+} from './kept.ts';
 import { noMember, readsMember } from './members.ts';
 import { PbError } from '../registry/index.ts';
 
 type Groups = Record<string, string | undefined>;
 
 /** A value read as a type: its plain form, and the type on its line whose writing it is. */
-interface Read {
+interface Read extends Matched {
   ok: true;
   plain: unknown;
-  /** The type whose writing read it: the one asked, or one it is a variant of. */
-  level: string;
-  groups: Groups;
 }
 /** A value that is not one of a type: the type on its line that says no, and why. */
 interface NotRead {
@@ -65,12 +72,22 @@ function patternsOf(d: ValueTypeDef): Pattern[] {
 const plain = (v: unknown): boolean =>
   Array.isArray(v) || Object.getPrototypeOf(v) === Object.prototype || Object.getPrototypeOf(v) === null;
 
-/** A value as text: as it is written, a date the ISO way, a pattern's source, keys and lists as JSON. */
+/**
+ * A value as text: as it is written, a date the ISO way, a pattern's source; keys and lists as what they
+ * were read as writes them (the text they came as while they are what it holds), else as JSON.
+ */
 export function textOf(v: unknown): string {
   if (v === undefined || v === null) return '';
   if (v instanceof Date) return Number.isNaN(v.getTime()) ? '' : v.toISOString();
   if (v instanceof RegExp) return v.source;
-  return typeof v === 'object' && plain(v) ? JSON.stringify(v) : String(v);
+  if (typeof v !== 'object') return String(v);
+  if (!plain(v)) return v.toString === Object.prototype.toString ? JSON.stringify(v) : String(v);
+  const by = writtenByOf(v);
+  if (!by) return JSON.stringify(v);
+  const line = lineOf(by.type);
+  const was = typeof by.original === 'string' ? readText(line, by.original) : undefined;
+  if (was?.ok && sameValue(was.plain, v)) return by.original as string;
+  return (line.find((d) => d.write)?.write ?? JSON.stringify)(v);
 }
 
 const sameValue = (a: unknown, b: unknown): boolean =>
@@ -164,10 +181,27 @@ function comeDown(line: ValueTypeDef[], r: Read, text: string | undefined): Read
   return r;
 }
 
+/** The nearest type two lines share, but for `text`, which every kind of text is under. */
+const shared = (a: ValueTypeDef[], b: ValueTypeDef[]): ValueTypeDef | undefined =>
+  a.find((d) => b.some((x) => x.name === d.name));
+
 /** Read a value as a type: its plain form and the type that read it, or the type that says no and why. */
 export function readValue(v: unknown, name: string): Read | NotRead {
   const line = lineOf(name);
   if (!line.length) throw new PbError('E_INPUT', `no value type "${name}"`);
+  const typed = readAsOf(v);
+  if (typed) {
+    // Up to the type the two share, which is exact, and down again: never through text.
+    const at = shared(line, lineOf(typed.type));
+    if (at) {
+      const { plain } = typed;
+      const got = { ok: true as const, plain, level: at.name, groups: {} };
+      const r = comeDown(line, got, typeof plain === 'string' ? plain : undefined);
+      return r.ok ? { ...r, level: typed.level, groups: typed.groups } : r;
+    }
+    return readText(line, typed.text) ?? { ok: false, level: name };
+  }
+  if (v instanceof Kept) return readValue(standsFor(v), name);
   if (v === undefined || v === null) return { ok: false, level: name };
   if (typeof v !== 'string') {
     for (const d of line) {
@@ -233,6 +267,10 @@ const unsaid = (r: NotRead): string =>
 /** A value shown in a failure: text in quotes, anything else as it is written. */
 const shown = (v: unknown) => JSON.stringify(typeof v === 'object' ? textOf(v) : (v ?? ''));
 
+/** The member of a type that is itself of a kind (money's `amount` is a number), when one is. */
+const memberOfKind = (type: string, kind: string): string | undefined =>
+  Object.entries(valueMembers(type)).find(([, m]) => m.kind === kind)?.[0];
+
 /**
  * The failure for a value that is not one of a type: blank (no value is there; a filter skips it
  * quietly), or which type says no and why, pointing to the locale when only a locale would read it.
@@ -243,6 +281,7 @@ function unreadable(v: unknown, name: string, r: NotRead): PbError {
       blank: true,
       none: true,
     });
+  const typed = readAsOf(v)?.type;
   const other =
     typeof v === 'string' ? writtenAs(v).filter((t) => !lineOf(name).some((d) => d.name === t)) : [];
   const at = r.level === name ? '' : `${r.level}: `;
@@ -251,14 +290,18 @@ function unreadable(v: unknown, name: string, r: NotRead): PbError {
     ? masked
       ? unsaid(r)
       : `: ${at}${r.why}`
-    : other.length
-      ? `: it is written as ${other.join(' or ')}`
-      : at
-        ? `: it is not written as ${r.level}`
-        : '';
+    : typed
+      ? `: it is a ${typed}`
+      : other.length
+        ? `: it is written as ${other.join(' or ')}`
+        : at
+          ? `: it is not written as ${r.level}`
+          : '';
+  const part = typed && memberOfKind(typed, name);
   const e = notComparable(
     `${shown(v)} cannot be read as ${name}${why}`,
     (masked ? undefined : r.cause) ??
+      (part ? `this may be because a part of it is meant: its ${part} is one` : undefined) ??
       (readsWithALocale(v, name)
         ? NO_LOCALE
         : `this may be because the value is not written as ${name}; a value that is not one is never read as 0 or guessed`),
@@ -316,25 +359,94 @@ export const holdsSecret = (v: unknown): boolean => handing.masked(v);
 export const handedOff = (v: unknown): unknown => handing.off(v);
 
 /**
- * Convert a value to a type: up to the type the two share and down again, or through its text. A
- * value already written the type's own way stays exactly as it came; any other is written the
- * type's way, or given as its plain form when the type writes none (a number, a duration's
- * milliseconds, what a JSON text holds). A value that is not one of the type stops the step.
+ * Convert a value to a type: up to the type the two share and down again, or through its text. What
+ * comes of it is a value of that type: a number, true or false, keys and lists, a pattern and plain text
+ * are JavaScript's own, and any other (a date, money, a phone) keeps its type and its original. A
+ * value that is not one of the type stops the step.
  */
 export function convert(v: unknown, name: string): unknown {
   const line = lineOf(name);
   if (!line.length) throw new PbError('E_INPUT', `no value type "${name}"`);
   // What a value holds is the value itself.
-  if (line[0].name === 'value') return v;
-  if (line[0].hands) return handing.on(line[0].writings ? plainOf(v, name) : v, line[0].name);
+  if (line[0].name === 'value') return v instanceof TypedValue ? v : standsFor(v);
+  // One that is read before it is handed on (a key) is read with nothing put round it.
+  if (line[0].hands) return handing.on(line[0].writings ? plainOf(handing.off(v), name) : v, line[0].name);
   if (line[0].name === 'data') return v;
-  return handing.through(v, (x) => {
-    if (name === 'text') return textOf(x);
-    const p = plainOf(x, name);
-    const write = line.find((d) => d.write)?.write;
-    if (!write) return p;
-    return typeof x === 'string' && isOf(x, name) && !isBareNumber(x) ? x : write(p);
-  });
+  return handing.through(v, (x) => (name === 'text' ? textOf(x) : typedAs(x, line)));
+}
+
+/** A value read as the first type of a line, as it is kept. */
+function typedAs(x: unknown, line: ValueTypeDef[]): unknown {
+  const { name } = line[0];
+  const typed = readAsOf(x);
+  if (typed?.type === name) return x;
+  const r = readValue(x, name);
+  if (!r.ok) throw unreadable(x, name, r);
+  return keptAs({ type: name, original: typed ? typed.original : standsFor(x), plain: r.plain }, r);
+}
+
+/**
+ * A value of a type from what it was read as: how it is written is how it came, where that is written
+ * the type's own way, else as the type writes it.
+ */
+export function keptAs(read: ReadAs, by: Matched = matchedBy(read)): unknown {
+  const { type, original, plain: p } = read;
+  const line = lineOf(type);
+  // What JavaScript has a kind of its own for needs nothing put round it.
+  const own = typeOf(p);
+  if (own && line.some((d) => d.name === own))
+    return own === 'structure' ? writtenBy(copyOf(p as object), { type, original }) : p;
+  const text =
+    typeof original === 'string' && isOf(original, type) && !isBareNumber(original)
+      ? original
+      : (line.find((d) => d.write)?.write ?? textOf)(p);
+  // A way of writing text (lowercase) says nothing of what the text is.
+  return line[0].plainText ? text : new TypedValue({ ...read, ...by, text }, partsOf(type, p, by, original));
+}
+
+/** Keys, values or a list copied one level deep, so that what is said of it is said of it alone. */
+const copyOf = (v: object): object => (Array.isArray(v) ? [...v] : { ...v });
+
+/** The writing a value came as: whose it is, and its groups, for the members that are read from them. */
+function matchedBy({ type, original }: ReadAs): Matched {
+  if (typeof original === 'string')
+    for (const d of lineOf(type))
+      for (const p of patternsOf(d)) {
+        const m = p.whole.exec(original) ?? p.whole.exec(original.trim());
+        if (m) return { level: d.name, groups: m.groups ?? {} };
+      }
+  return { level: type, groups: {} };
+}
+
+const camel = (member: string) => member.replace(/-(.)/g, (_, c: string) => c.toUpperCase());
+
+/**
+ * How each member of a value is worked out, by name: from its plain form, or the group of the writing
+ * it matched. One read off a secret (`whole`, the value as it came) is a secret too.
+ */
+function partsOf(
+  type: string,
+  plain: unknown,
+  { level, groups }: Matched,
+  whole: unknown,
+): Record<string, () => unknown> {
+  const has = new Map(Object.entries(valueMembers(type)));
+  // A group a definition says nothing of is a member all the same.
+  for (const g of Object.keys(groups)) {
+    const k = g.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
+    if (!has.has(k) && !lineOf(level)[0].read) has.set(k, { kind: 'text' });
+  }
+  return Object.fromEntries(
+    [...has].map(([k, m]) => [
+      k,
+      () => {
+        const x = m.from ? m.from(plain) : groups[camel(k)];
+        if (x === undefined || x === '') return undefined;
+        const part = typeof x === 'string' && m.kind && valueTypeDef(m.kind) ? convert(x, m.kind) : x;
+        return handing.through(whole, () => part);
+      },
+    ]),
+  );
 }
 
 /** Is a value of a type, as it stands: the question `is a number` asks, and reading one answers. */
@@ -347,6 +459,9 @@ export function isOf(v: unknown, name: string): boolean {
         .join(', ')}`,
     });
   if (line[0].name === 'data') return true;
+  const typed = readAsOf(v);
+  if (typed) return lineOf(typed.type).some((d) => d.name === name) || isOf(typed.text, name);
+  if (v instanceof Kept) return isOf(standsFor(v), name);
   if (typeof v !== 'string') {
     if (v === undefined || v === null) return false;
     if (!line.some((d) => d.takes?.(v) !== undefined) && !(typeof v === 'number' && line.some((d) => d.unit)))
@@ -403,25 +518,16 @@ export function lookIn(text: string, name: string): { kept: string[]; dropped: s
   return { kept: kept.map((s) => s.text), dropped: apart.map((s) => s.text) };
 }
 
-const camel = (member: string) => member.replace(/-(.)/g, (_, c: string) => c.toUpperCase());
-
-/** A value's members, by name: worked out from its plain form, or the group of the writing it matched. */
+/** A value's members, by name; one it does not have is left out. */
 export function membersOf(v: unknown, name: string): Record<string, unknown> {
   const r = readValue(v, name);
   if (!r.ok) return {};
-  const out: Record<string, unknown> = {};
-  const has = new Map(Object.entries(valueMembers(name)));
-  // A group a definition says nothing of is a member all the same.
-  for (const g of Object.keys(r.groups)) {
-    const k = g.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
-    if (!has.has(k) && !lineOf(r.level)[0].read) has.set(k, { kind: 'text' });
-  }
-  for (const [k, m] of has) {
-    const x = m.from ? m.from(r.plain) : r.groups[camel(k)];
-    if (x === undefined || x === '') continue;
-    out[k] = typeof x === 'string' && m.kind && valueTypeDef(m.kind) ? convert(x, m.kind) : x;
-  }
-  return out;
+  return Object.fromEntries(
+    Object.entries(partsOf(name, r.plain, r, v)).flatMap(([k, get]) => {
+      const x = get();
+      return x === undefined ? [] : [[k, x]];
+    }),
+  );
 }
 
 /**
@@ -443,10 +549,11 @@ export function memberOf(v: unknown, member: string, as?: string): unknown {
       },
     );
   const has = Object.keys(valueMembers(type));
-  plainOf(v, type);
-  const all = membersOf(v, type);
-  if (!has.includes(member) && !(member in all)) throw noMember(member, `the value type ${type}`, has);
-  return all[member];
+  const r = readValue(v, type);
+  if (!r.ok) throw unreadable(v, type, r);
+  const part = partsOf(type, r.plain, r, v)[member];
+  if (!part) throw noMember(member, `the value type ${type}`, has);
+  return part();
 }
 
 /** A value read as a value type, or a member read off it: `as` is the kind of value it was read as before. */
@@ -467,8 +574,11 @@ export function readThrough(x: unknown, types: readonly (string | undefined)[]):
   return v;
 }
 
-/** The value types a JavaScript value has by itself; a text has none until a step says what it is. */
+/** The value type a value has by itself: what it was read as, or what JavaScript says it is; a text has none until a step says. */
 export function typeOf(v: unknown): string | undefined {
+  const typed = readAsOf(v)?.type;
+  if (typed) return typed;
+  if (v instanceof Kept) return typeOf(standsFor(v));
   if (typeof v === 'number') return 'number';
   if (typeof v === 'boolean') return 'boolean';
   if (v instanceof Date) return 'date';

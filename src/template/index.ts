@@ -11,6 +11,7 @@ export {
   onTemplateNote,
   taggedSpans,
   unmask,
+  unwrapped,
   wrapTag,
 } from './tagged.ts';
 export {

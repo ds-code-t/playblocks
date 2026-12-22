@@ -2,7 +2,7 @@
 // follows a value and says how to read it (`"{{x}}" raw`, `"secret" mask`, `{{order}} number`); value
 // types convert outside the braces. The grammar's own types (number, integer, count, ...) live in the
 // lexicon module (`convert`); these are the ones that need the data and template modules.
-import { NamedElement } from '../data/index.ts';
+import { standsFor } from '../lexicon/index.ts';
 import { PbError } from '../registry/index.ts';
 import { asMask, asRaw } from './tagged.ts';
 
@@ -45,11 +45,11 @@ type DataValueType = 'raw' | 'mask' | 'key';
 
 /**
  * Read a value as one of the data value types: `raw` wraps it so nothing inside ever resolves, `mask`
- * stores it under a key and gives the key's wrapper, `key` makes it a name. A named element is read
- * as its default value first, as every value type reads it.
+ * stores it under a key and gives the key's wrapper, `key` makes it a name. A kept value is read as what
+ * it stands for.
  */
 export function convertDataType(v: unknown, type: DataValueType): unknown {
-  const x = v instanceof NamedElement ? v.value : v;
+  const x = standsFor(v);
   if (type === 'raw') return asRaw(x);
   if (type === 'mask') return asMask(x);
   return asKey(x);

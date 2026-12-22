@@ -222,15 +222,26 @@ test('names a path reads as written: spaces, other alphabets, a leading digit, h
   }
 });
 
-test('data files hold references that resolve when used; $VALUE keeps the type; loops are errors', (t) => {
+test('data files hold references that resolve when used; one written with a type keeps it; loops are errors', (t) => {
   const dir = tempDir(t, 'pb-refs-');
   mkdirSync(join(dir, 'data'), { recursive: true });
   writeFileSync(
     join(dir, 'data', 'order.yaml'),
-    'total: 120\nlabel: "Total {{order.total}}"\ntyped:\n  $VALUE: "{{order.total}}"\nasText:\n  $TEXT: "{{order.total}}"\nflag:\n  $BOOLEAN: "true"\n',
+    `total: 120
+label: "Total {{order.total}}"
+typed: { $type: data, $original: "{{order.total}}" }
+asText: { $type: text, $original: "{{order.total}}" }
+flag: { $type: boolean, $original: "yes" }
+due: { $type: date, $original: "2026-12-24" }
+later: { $type: date, $original: "{{order.due}}" }
+reply: { $type: "Shop.Order", id: 7 }
+`,
   );
   writeFileSync(join(dir, 'data', 'loop.yaml'), 'a: "{{loop.b}}"\nb: "{{loop.a}}"\n');
-  writeFileSync(join(dir, 'data', 'bad.yaml'), 'n:\n  $NUMBER: "abc"\n');
+  writeFileSync(
+    join(dir, 'data', 'bad.yaml'),
+    'n: { $type: number, $original: "abc" }\nt: { $type: nmber, $original: "1" }\n',
+  );
   const cwd = process.cwd();
   process.chdir(dir);
   resetTree();
@@ -243,5 +254,13 @@ test('data files hold references that resolve when used; $VALUE keeps the type; 
   assert.equal(resolve('{{order.asText}}'), '120');
   assert.equal(resolve('{{order.flag}}'), true);
   assert.throws(() => resolve('{{loop.a}}'), /reference loop/);
-  assert.throws(() => resolve('{{bad.n}}'), /not a number/);
+  assert.equal(resolve('{{order.due.month}}'), 12);
+  assert.equal(resolve('{{(order.later = order.due)}}'), true);
+  assert.deepEqual(
+    resolve('{{order.reply}}'),
+    { $type: 'Shop.Order', id: 7 },
+    'plain data, whatever its keys',
+  );
+  assert.throws(() => resolve('{{bad.n}}'), /"abc" cannot be read as number.*\(bad\.n\)/);
+  assert.throws(() => resolve('{{bad.t}}'), /"nmber" is no value type \(bad\.t\)/);
 });

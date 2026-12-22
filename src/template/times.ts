@@ -3,7 +3,7 @@
 // A date, an amount of time and a number of days are read by the value types of those names, so an
 // expression and a step read them alike; a time may also be epoch milliseconds or "now", "today",
 // "tomorrow", "yesterday". They come out as ISO text (UTC) unless formatted.
-import { convert, dateOf, durationMs, durationWords, partOf, plainOf, valuesIn } from '../lexicon/index.ts';
+import { dateOf, durationMs, durationWords, partOf, plainOf, valuesIn } from '../lexicon/index.ts';
 import { PbError } from '../registry/index.ts';
 
 /** A day a calendar has: JavaScript's end some 270,000 years from now. */
@@ -205,7 +205,6 @@ const FUNCTIONS: Record<string, [(...a: unknown[]) => unknown, string]> = {
     (t, ...how) => formatTime(t, ...(how as [string?, string?])),
     '$formatTime(t, "yyyy-MM-dd HH:mm", "America/Phoenix"): a time formatted (yyyy MM dd HH mm ss SSS EEE MMM h a XXX, \'text\'), in a zone; "iso" or "epoch".',
   ],
-  duration: [(t) => convert(t, 'duration'), '$duration("2 hours 30 minutes"): a duration in milliseconds.'],
   humanDuration: [
     (ms) => durationWords(durationMs(ms)),
     '$humanDuration(ms): milliseconds as words ("2 hours 30 minutes").',

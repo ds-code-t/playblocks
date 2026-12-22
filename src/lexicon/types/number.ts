@@ -114,6 +114,7 @@ export const NUMBERS: ValueTypeDef[] = [
     reads: { '42': '42', '-3.5': '-3.5', '1,234.50': '1234.5', '1.234,50': '1234.5' },
     refuses: { '12 items': 'number', $40: 'number', '1,234': 'number' },
     generate: () => amountText(String(Math.round(Math.random() * 100000) / 100)),
+    adds: { number: (p, amount, sign) => Number(p) + sign * Number(amount) },
     tolerance: 0,
     near: { fraction: 0.05 },
   },

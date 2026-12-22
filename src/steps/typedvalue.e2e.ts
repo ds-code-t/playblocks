@@ -29,20 +29,20 @@ test('a value read through a type is typed, saved, logged and compared as the ty
     await ok('set the "Note" Textbox to {{c}} hex');
     assert.equal(await note(), '#ff0000');
     await ok('save "{{c}}" hex as "h"');
-    assert.equal(data.get('h'), '#ff0000');
+    assert.equal(String(data.get('h')), '#ff0000');
     assert.equal(await ok('return "7" number'), 7);
     await page.locator('#n').fill('');
     await ok('enter "Order ABC" lowercase into the "Note" Textbox');
     assert.equal(await note(), 'order abc');
     await ok('set the "Note" Textbox to "0.5 minutes" duration');
-    assert.equal(await note(), '30000');
+    assert.equal(await note(), '0.5 minutes', 'as it is written: its number is {{(x.plain)}}');
     // A value that is not one stops the step before it touches the page.
     await assert.rejects(ok('set the "Note" Textbox to "ten" number'), /"ten" cannot be read as number/);
     await assert.rejects(
       ok('enter "85003 Phoenix" zip-code into the "Note" Textbox'),
       /cannot be read as zip-code/,
     );
-    assert.equal(await note(), '30000');
+    assert.equal(await note(), '0.5 minutes');
     // Masked: the page gets the value, and from then on nothing PlayBlocks says shows it.
     await ok('set the "Note" Textbox to "typ3d-in" mask');
     assert.equal(await note(), 'typ3d-in');

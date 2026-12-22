@@ -578,25 +578,27 @@ describe('quantifiers: the worked table', () => {
     assert.equal(await holds('the 3rd Cell contains a duration'), false);
     // A value filter in a description has no wording yet: the tree is written out.
     assert.deepEqual(
-      await find(
-        page,
-        T('Cell', {
-          plural: true,
-          vtype: 'duration',
-          filters: [
-            {
-              kind: 'couple',
-              word: 'less than',
-              object: { kind: 'value', quote: 'number', text: '2', vtype: 'hours' },
-            },
-          ],
-        }),
-      ),
-      [5_400_000],
-      'read in milliseconds, its plain form',
+      (
+        await find(
+          page,
+          T('Cell', {
+            plural: true,
+            vtype: 'duration',
+            filters: [
+              {
+                kind: 'couple',
+                word: 'less than',
+                object: { kind: 'value', quote: 'number', text: '2', vtype: 'hours' },
+              },
+            ],
+          }),
+        )
+      ).map(String),
+      ['90 minutes'],
+      'an amount of time, written as it came',
     );
-    assert.equal(convert(2, 'hours'), 7_200_000);
-    assert.equal(convert('250', 'milliseconds'), 250);
+    assert.equal(plainOf(convert(2, 'hours'), 'duration'), 7_200_000);
+    assert.equal(plainOf(convert('250', 'milliseconds'), 'duration'), 250);
     assert.equal(plainOf('1.5 h', 'duration'), 5_400_000);
   });
   test('the strict form: every Cell is not checked (at least one, none checked)', async () => {

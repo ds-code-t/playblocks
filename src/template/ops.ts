@@ -18,6 +18,7 @@ import {
   dataRoot,
   entryValue,
   IGNORED,
+  isWrittenValue,
   parsePath,
   renameKeyAt,
   renameOwnKey,
@@ -336,13 +337,20 @@ export const templateCheck = defineOp({
   run: (i: { text: string }) => ({ problems: checkTemplate(i.text) }),
 });
 
+/** What a value of a data file is shown as: one written with its type (`$type`) as the value it holds. */
+const inFile = (x: unknown): unknown => (isWrittenValue(x) ? x.$original : x);
+
+const kind = (x: unknown): string => {
+  const v = inFile(x);
+  return Array.isArray(v) ? 'list' : v && typeof v === 'object' ? 'object' : 'value';
+};
+
 /** One level of a value, for the click-in tree: name, kind and a short preview of each part. */
 function children(v: unknown): { name: string; kind: string; preview: string }[] {
   const prev = (x: unknown) => {
-    const t = typeof x === 'string' ? JSON.stringify(x) : (JSON.stringify(x) ?? String(x));
+    const t = JSON.stringify(inFile(x)) ?? String(x);
     return t.length > 60 ? `${t.slice(0, 58)}…` : t;
   };
-  const kind = (x: unknown) => (Array.isArray(x) ? 'list' : x && typeof x === 'object' ? 'object' : 'value');
   if (Array.isArray(v)) return v.map((x, n) => ({ name: String(n), kind: kind(x), preview: prev(x) }));
   if (v && typeof v === 'object')
     return Object.entries(v)
@@ -369,14 +377,7 @@ export const dataTree = defineOp({
     else if (!segs.length)
       return {
         root: toPosix(relative(ctx.cwd, dataRoot(ctx.cwd)) || '.'),
-        parts: treeNames(ctx.cwd).map((n) => {
-          const x = treeValue(n, ctx.cwd);
-          return {
-            name: n,
-            kind: Array.isArray(x) ? 'list' : x && typeof x === 'object' ? 'object' : 'value',
-            preview: '',
-          };
-        }),
+        parts: treeNames(ctx.cwd).map((n) => ({ name: n, kind: kind(treeValue(n, ctx.cwd)), preview: '' })),
       };
     else v = treeValue(segs[0], ctx.cwd);
     for (const s of i.file ? segs : segs.slice(1)) {
@@ -384,7 +385,12 @@ export const dataTree = defineOp({
         throw new PbError('E_NOT_FOUND', `nothing under ${segs.join('.')}`);
       v = (v as Record<string, unknown>)[s];
     }
-    return { path: segs, parts: children(v), value: v !== null && typeof v === 'object' ? undefined : v };
+    const value = inFile(v);
+    return {
+      path: segs,
+      parts: children(value),
+      value: value !== null && typeof value === 'object' ? undefined : value,
+    };
   },
 });
 

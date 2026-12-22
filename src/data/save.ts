@@ -12,10 +12,11 @@
 //   unless that rule is marked "ignore" (the value is skipped, said in the run log, the key keeps
 //   its value). "keeping non-blank only" in a sentence is the ignore form; "requiring" throws.
 // - secret: the value works as usual and is masked wherever it could leak.
-import { isOf } from '../lexicon/index.ts';
+import { isOf, Kept, type ReadAs, standsFor, typeOf } from '../lexicon/index.ts';
 import { PbError } from '../registry/index.ts';
 import { parsePath } from './path.ts';
 import { notifySave, type Scope } from './scope.ts';
+import { refuseRing } from './written.ts';
 
 type SaveHow = 'append' | 'overwrite' | 'insert';
 type Rule = 'non-null' | 'non-blank' | 'numbers' | 'text';
@@ -28,6 +29,8 @@ export interface SaveOptions {
   how?: SaveHow;
   /** Mark the name while saving (the key-name pill's dropdown). */
   mark?: Mark;
+  /** What the value was read as, where it does not say so itself (a number): kept in the record of the save. */
+  read?: Pick<ReadAs, 'type' | 'original'>;
 }
 
 type WhenFull = 'roll' | 'ignore' | 'error';
@@ -134,7 +137,8 @@ function marksOf(scope: Scope, path: string): MarkEntry[] {
 }
 
 /** Whether a value fits a rule (the "if non-blank" modifier uses this too). */
-function fitsRule(v: unknown, rule: Rule): boolean {
+function fitsRule(given: unknown, rule: Rule): boolean {
+  const v = standsFor(given);
   switch (rule) {
     case 'non-null':
       return v !== null && v !== undefined;
@@ -146,7 +150,7 @@ function fitsRule(v: unknown, rule: Rule): boolean {
         !(Array.isArray(v) && !v.length)
       );
     case 'numbers':
-      return isOf(v, 'number');
+      return isOf(given, 'number');
     case 'text':
       return typeof v === 'string';
   }
@@ -160,11 +164,26 @@ function deepFreeze<T>(v: T): T {
   return v;
 }
 
+/** The refusal to change one part of a value that is one: a date's month, an element's label. */
+function whole(v: Kept, path: string): PbError {
+  const what = typeOf(v);
+  return new PbError(
+    'E_INPUT',
+    `"${path}" is a part of ${what ? `a ${what}` : 'an element'}, which is not changed by itself`,
+    {
+      possibleCause:
+        'this may be because a date, an amount or a kept element is one value: the whole of it is saved anew under its name',
+    },
+  );
+}
+
 /** Save a value under a name or a path, following the saving rules and the name's marks. */
 export function saveValue(scope: Scope, path: string, value: unknown, opts: SaveOptions = {}): unknown[] {
   // Keys are trimmed when saved, so a key never starts or ends with a space.
   path = path.trim();
+  refuseRing(path, value);
   if (opts.mark) markName(scope, path, opts.mark);
+  const read = opts.read ? { read: opts.read } : {};
   const parts = parsePath(path).map((p) => (typeof p === 'number' ? p : String(p)));
   const head = String(parts[0]);
   const ms = marksOf(scope, path);
@@ -213,8 +232,10 @@ export function saveValue(scope: Scope, path: string, value: unknown, opts: Save
       if (h?.length) h[h.length - 1] = root;
     }
     let cur = root as Record<string | number, unknown>;
+    if (root instanceof Kept) throw whole(root, path);
     for (let i = 1; i < parts.length - 1; i++) {
       const k = parts[i];
+      if (cur[k] instanceof Kept) throw whole(cur[k], path);
       if (cur[k] === undefined || cur[k] === null || typeof cur[k] !== 'object')
         cur[k] = typeof parts[i + 1] === 'number' ? [] : {};
       cur = cur[k] as Record<string | number, unknown>;
@@ -228,7 +249,7 @@ export function saveValue(scope: Scope, path: string, value: unknown, opts: Save
     } else cur[last] = kept[0];
     owner.noteSaved(head);
     if (secret) owner.mark(head, ...MASKED);
-    notifySave({ key: path, value: kept[0], scope: owner.kind, name: owner.name });
+    notifySave({ key: path, value: kept[0], scope: owner.kind, name: owner.name, ...read });
     return kept;
   }
   const single = opts.how === 'overwrite' || ms.some((m) => m.single || m.constant);
@@ -238,7 +259,7 @@ export function saveValue(scope: Scope, path: string, value: unknown, opts: Save
     scope.history.set(head, [v]);
     scope.noteSaved(head);
     if (secret) scope.mark(head, ...MASKED);
-    notifySave({ key: head, value: v, scope: scope.kind, name: scope.name });
+    notifySave({ key: head, value: v, scope: scope.kind, name: scope.name, ...read });
     return [v];
   }
   // keep N, and what happens when it is full.
@@ -269,7 +290,7 @@ export function saveValue(scope: Scope, path: string, value: unknown, opts: Save
       scope.noteSaved(head);
       if (secret) scope.mark(head, ...MASKED);
       saved.push(v);
-      notifySave({ key: head, value: v, scope: scope.kind, name: scope.name });
+      notifySave({ key: head, value: v, scope: scope.kind, name: scope.name, ...read });
     }
     return saved;
   }
@@ -293,7 +314,7 @@ export function saveValue(scope: Scope, path: string, value: unknown, opts: Save
     scope.noteSaved(head);
     if (secret) scope.mark(head, ...MASKED);
     saved.push(v);
-    notifySave({ key: head, value: v, scope: scope.kind, name: scope.name });
+    notifySave({ key: head, value: v, scope: scope.kind, name: scope.name, ...read });
   }
   return saved;
 }
@@ -340,6 +361,7 @@ export function writeMatches(
       },
     );
   for (const m of matches) {
+    if (m instanceof Kept) throw whole(m, `${selector}.${prop}`);
     if (Object.isFrozen(m))
       throw new PbError('E_STATE', `a match of "${selector}" is a constant and cannot change`);
   }

@@ -5,11 +5,12 @@
 // A project may replace a shipped doer with `defineDoer` (principle 22).
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { categoryList, typeTags } from '../element-types/index.ts';
+import type { ReadAs } from '../lexicon/index.ts';
 import { PbError } from '../registry/index.ts';
 import { mapReferences } from '../template/index.ts';
 import { verbRead } from './core.ts';
 import { type StepAction, type Target, word } from './grammar.ts';
-import { textReadAs, valueReadAs } from './readas.ts';
+import { lastTypeOf, textReadAs, valueReadAs } from './readas.ts';
 import type { Surface } from './surface.ts';
 
 /** What a doer is given: the surface in force and how values are read there. */
@@ -35,8 +36,10 @@ export interface DoKit {
   path(p: string): string;
   /** What the phrase before gave (`it`). */
   it(): unknown;
-  /** Keep a value by the phrase's saving rules: its name, its place, its marks and how it goes in. */
-  keep(a: StepAction, v: unknown): void;
+  /** What a value written with a type came as, and the type: for the record of one that does not say so itself. */
+  came?(v: string): Pick<ReadAs, 'type' | 'original'> | undefined;
+  /** Keep a value by the phrase's saving rules: its name, its place, its marks and how it goes in; `read` is what it came as. */
+  keep(a: StepAction, v: unknown, read?: Pick<ReadAs, 'type' | 'original'>): void;
   /** Let a saved value go, by its name. */
   forget(name: string): void;
   /** A line in the run log, at a level. */
@@ -148,12 +151,21 @@ export function doerOf(a: StepAction): Doer | undefined {
 
 /** The kit reading each slot of the phrase through the value types it is written with. */
 function readingAs(k: DoKit, a: StepAction): DoKit {
+  const came = new Map<string, Pick<ReadAs, 'type' | 'original'>>();
   return Object.create(k, {
     text: {
       value: (v: string | undefined, how?: string) =>
         textReadAs(a, v, { text: () => k.text(v, how), value: () => k.value(v ?? '') }),
     },
-    value: { value: (v: string) => valueReadAs(a, v, k.value(v)) },
+    value: {
+      value(v: string) {
+        const original = k.value(v);
+        const type = lastTypeOf(a, v, original);
+        if (type) came.set(v, { type, original });
+        return valueReadAs(a, v, original);
+      },
+    },
+    came: { value: (v: string) => came.get(v) },
   });
 }
 

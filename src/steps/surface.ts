@@ -3,6 +3,7 @@
 // a gesture, and a browser's own controls where there are some. Two adapters give it: the page
 // (`pageadapter.ts`, Playwright's locators and real input) and a driver acting by ref
 // (`driveradapter.ts`, desktops, remote machines and the Workbench's `step`).
+import type { NamedElement } from '../data/index.ts';
 import type { Gesture, MousePath } from '../driver/index.ts';
 import { PbError, type Level } from '../registry/index.ts';
 import type { Snapshot } from '../snapshot/index.ts';
@@ -110,6 +111,8 @@ export interface Surface<H = unknown> {
   elsewhere(thing: Target): Promise<string | undefined>;
   /** What a person sees of an element now; undefined when it is gone. */
   seen(hit: H): Promise<Seen | undefined>;
+  /** An element kept as it is now, with the words that find it again and the type they name. */
+  kept(hit: H, words: string, type?: string): Promise<NamedElement>;
   /** The first element inside one that a query names (a disclosure's summary, a Close Button). */
   inside(hit: H, q: string): Promise<H | undefined>;
   /** Ask an element to do something its own way, by a script in the page; only a surface with scripts in the page has it. */

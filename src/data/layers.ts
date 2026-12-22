@@ -3,6 +3,7 @@
 // finished steps, files; a template default comes last.
 import { PbError } from '../registry/index.ts';
 import { catalogEntry, fileValue } from './catalog.ts';
+import { fromJson, toJson } from './written.ts';
 
 const OVERRIDE_ENV = 'PLAYBLOCKS_OVERRIDE';
 
@@ -14,7 +15,7 @@ function overrideMap(): Map<string, unknown> {
     const raw = process.env[OVERRIDE_ENV];
     if (raw) {
       try {
-        for (const [k, v] of Object.entries(JSON.parse(raw) as Record<string, unknown>)) overrides.set(k, v);
+        for (const [k, v] of Object.entries(fromJson(raw) as Record<string, unknown>)) overrides.set(k, v);
       } catch {
         throw new PbError('E_CONFIG', `${OVERRIDE_ENV} is not valid JSON`);
       }
@@ -27,7 +28,7 @@ function overrideMap(): Map<string, unknown> {
 export function setOverride(key: string, value: unknown): void {
   overrideMap().set(key, value);
   // Workers inherit the environment, so overrides set before they start reach them too.
-  process.env[OVERRIDE_ENV] = JSON.stringify(Object.fromEntries(overrideMap()));
+  process.env[OVERRIDE_ENV] = toJson(Object.fromEntries(overrideMap()));
 }
 
 export function overrideValue(head: string): { found: boolean; value?: unknown } {

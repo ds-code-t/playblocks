@@ -5,7 +5,7 @@ import { createHash } from 'node:crypto';
 import { appendFileSync, closeSync, existsSync, mkdirSync, openSync, readSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { test as base, type TestInfo } from '@playwright/test';
-import { onDefinitionUse, onSave, onSkip, onStepMeta, runningStep } from '../data/index.ts';
+import { cameAs, onDefinitionUse, onSave, onSkip, onStepMeta, runningStep } from '../data/index.ts';
 import { own } from '../own/index.ts';
 import { PbError } from '../registry/index.ts';
 import {
@@ -192,7 +192,15 @@ onStepMeta((m) => {
   recordEvent({ type: 'step', ...m });
 });
 onSave((e) => {
-  recordEvent({ type: 'save', key: e.key, to: e.scope, value: cutValue(maskValue(e.value)) });
+  // Beside the value, what it was read or found as and how it came: a number is a number, from "1,234.50".
+  const as = cameAs(e.value) ?? e.read;
+  recordEvent({
+    type: 'save',
+    key: e.key,
+    to: e.scope,
+    value: cutValue(maskValue(e.value)),
+    ...(as ? { as: as.type, original: cutValue(maskValue(as.original)) } : {}),
+  });
 });
 // A value a name's filter rule skipped is not an error, but the log says why it never arrived.
 onSkip((e) => {

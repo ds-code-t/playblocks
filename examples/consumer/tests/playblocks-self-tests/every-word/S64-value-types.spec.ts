@@ -78,10 +78,12 @@ test('colours: one colour in every way of writing it', async () => {
   await pb('ensure the "Glow" Cell color-name equals "teal"');
   await expect(pb('ensure the "Glow" Cell color equals "red"', { timeout: 500 })).rejects.toThrow(/0 of 1/);
   await pb('save the "Edge" Cell rgb as "rgb", then save the "Ink" Cell hsl as "hsl"');
-  expect(data.get('rgb')).toBe('rgb(0, 0, 255)');
-  expect(data.get('hsl')).toBe('hsl(0, 100%, 50%)');
+  expect(String(data.get('rgb'))).toBe('rgb(0, 0, 255)');
+  expect(String(data.get('hsl'))).toBe('hsl(0, 100%, 50%)');
+  // It keeps its type and its parts.
+  await pb('ensure {{rgb.blue}} is 255');
   await pb('save the "Ink" Cell color-name as "named"');
-  expect(data.get('named')).toBe('red');
+  expect(String(data.get('named'))).toBe('red');
 });
 
 test('dates and times of day', async () => {
@@ -193,11 +195,12 @@ test('a text in uppercase', async () => {
 test('a date written other ways, a span of the calendar and an amount in weeks', async () => {
   await pb('save the 1st "Born" Cell iso-date as "iso", then save the 1st "Born" Cell epoch-seconds as "seconds"');
   await pb('save the 1st "Born" Cell epoch-milliseconds as "milliseconds"');
-  expect(data.get('iso')).toBe('2026-12-10');
+  expect(String(data.get('iso'))).toBe('2026-12-10');
+  await pb('ensure {{iso.month}} is 12');
   expect(Number(data.get('seconds')) * 1000).toBe(Date.UTC(2026, 11, 10));
   expect(Number(data.get('milliseconds'))).toBe(Date.UTC(2026, 11, 10));
   await pb('save "2 months" calendar-span as "span", then ensure "14 days" duration equals 2 weeks');
-  expect(data.get('span')).toBe('2 months');
+  expect(String(data.get('span'))).toBe('2 months');
   await expect(pb('save "2 lemons" calendar-span as "span"')).rejects.toThrow(/cannot be read as calendar-span/);
   await expect(pb('ensure "15 days" duration equals 2 weeks')).rejects.toThrow();
 });

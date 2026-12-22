@@ -5,6 +5,7 @@
 // of an element is read from the frame. A test's `pb()` uses it. Where the mouse is on each page is
 // kept here, for a mouse path that starts where the last gesture left it.
 import type { Locator, Page } from '@playwright/test';
+import type { NamedElement } from '../data/index.ts';
 import { aimed, type MousePath } from '../driver/index.ts';
 import { readsMember, saidRead } from '../lexicon/index.ts';
 import { giveGesture, goInHistory } from '../driver-browser/index.ts';
@@ -72,6 +73,8 @@ interface PageSide {
   elsewhere(thing: Target): Promise<string | undefined>;
   /** What a check found, as `it` and `them` for the phrase after. */
   them(locs: Locator[]): Promise<void>;
+  /** An element kept with the words that find it again, where the line looks. */
+  kept(l: Locator, words: string, type?: string): Promise<NamedElement>;
   /** The first element inside one that a query names. */
   inside(l: Locator, q: string): Promise<Locator | undefined>;
   /** Whether an element is one of these types (the first that it is). */
@@ -169,6 +172,7 @@ export function pageSurface(page: Page, side: PageSide): Surface<Locator> {
     them: (locs) => side.them(locs),
     elsewhere: (thing) => side.elsewhere(thing),
     seen: (l) => seenOnPage(l),
+    kept: (l, words, type) => side.kept(l, words, type),
     inside: (l, q) => side.inside(l, q),
     // A dialog's own show() or close() is a script in the page's own world.
     async own(l, how) {

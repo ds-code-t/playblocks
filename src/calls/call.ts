@@ -99,7 +99,8 @@ export function protocolOf(r: CallRequest): string {
   return r.sql !== undefined ? 'sqlite' : r.action !== undefined ? 'soap' : 'http';
 }
 
-function sqlValue(v: unknown): unknown {
+function sqlValue(given: unknown): unknown {
+  const v = forUse(given);
   if (v === undefined) return null;
   if (typeof v === 'boolean') return v ? 1 : 0;
   if (v !== null && typeof v === 'object' && !(v instanceof Uint8Array)) return JSON.stringify(v);

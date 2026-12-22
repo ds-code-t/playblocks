@@ -706,14 +706,14 @@ test('conditions look once, and what they found is `it`; loops go through what t
 test('a name kept on a live session is the same element later, in the line and as a place', async (t) => {
   const { run } = await orders();
   // A driver points back to itself, and what walks a saved value never follows it there.
-  const { namedElement } = await import('../data/index.ts');
+  const { namedElement, thingKept } = await import('../data/index.ts');
   const press = async (line: string) => (await run(line)).pressed;
   assert.deepEqual(await press('click the "Save" Button as "s", then click the "Cancel" Button'), [
     SAVE,
     CANCEL,
   ]);
   assert.deepEqual(await press('click {{s}}'), [SAVE]);
-  assert.deepEqual(Object.keys(namedElement('s')?.key as object), []);
+  assert.deepEqual(Object.keys(thingKept(namedElement('s')!).key as object), []);
   // `as` after a relation names the nearest thing: the Row.
   await run('click the "Open" Button in the Row containing "Milk" as "m"');
   assert.deepEqual(await press('click the "Open" Button in {{m}}'), [OPEN[1]]);

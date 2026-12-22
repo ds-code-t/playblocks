@@ -13,7 +13,9 @@ const NONE: Format = {
   read: () => {
     throw new Error('nothing here reads it');
   },
-  write: (v) => JSON.stringify(v),
+  write: () => {
+    throw new Error('nothing here writes it');
+  },
 };
 let formats: { yaml: Format; xml: Format } = { yaml: NONE, xml: NONE };
 
@@ -56,12 +58,13 @@ const written = (name: 'json' | 'yaml' | 'xml', said: string, of: (t: string) =>
   about: `Keys, values and lists written as ${said}: read as ${name}, the value is what the text holds, not the text.`,
   writings: [name === 'json' ? /\s*[[{][\s\S]*[\]}]\s*/ : name === 'xml' ? /\s*<[\s\S]*>\s*/ : /[\s\S]+/],
   read: read(of),
+  write: name === 'json' ? (v) => JSON.stringify(v) : (v) => formats[name].write(v).trimEnd(),
   ...(name === 'json'
     ? { reads: { '{"total": 40}': '{"total":40}' }, refuses: { 'total: 40': 'structure' } }
     : name === 'yaml'
-      ? { reads: { 'total: 40': '{"total":40}' }, refuses: { '40': 'yaml' } }
+      ? { reads: { 'total: 40': 'total: 40' }, refuses: { '40': 'yaml' } }
       : {
-          reads: { '<order><id>7</id></order>': '{"order":{"id":"7"}}' },
+          reads: { '<order><id>7</id></order>': '<order><id>7</id></order>' },
           refuses: { 'total: 40': 'structure' },
         }),
 });

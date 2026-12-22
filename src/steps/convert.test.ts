@@ -28,15 +28,26 @@ test('what a secret is read as is a secret: a number, a time, the texts and numb
   assert.equal(convert('8,416,029.5', 'number'), 8416029.5);
   assert.equal(maskText('it is 8416029.5'), `it is ${MASK}`);
   assert.deepEqual(maskValue({ n: 8416029.5, other: 12 }), { n: MASK, other: 12 });
-  assert.equal(convert(resolve('{{$mask("4 hours 17 minutes")}}'), 'duration'), 15_420_000);
+  const wait = convert(resolve('{{$mask("4 hours 17 minutes")}}'), 'duration');
+  assert.equal(maskText(`${wait}`), MASK);
+  assert.equal((wait as { plain?: number }).plain, 15_420_000);
   assert.equal(maskText('15420000'), MASK);
   // The number is read on as what it is: a secret.
-  assert.equal(convert(15_420_000, 'money'), '$15420000.00');
+  assert.equal(String(convert(15_420_000, 'money')), '$15420000.00');
   assert.equal(maskText('$15420000.00 due'), `${MASK} due`);
   // One among other words: what does not show it as it is written is one as a whole.
   addSecret('6,111,222.5');
-  assert.equal(convert('6,111,222.5 USD', 'code-amount'), 'USD 6111222.50');
+  assert.equal(String(convert('6,111,222.5 USD', 'code-amount')), 'USD 6111222.50');
   assert.equal(maskText('owes USD 6111222.50'), `owes ${MASK}`);
+  // A part of it, read by its name.
+  addSecret('ada@numbat-post.test');
+  const mail = convert('ada@numbat-post.test', 'email');
+  assert.equal(r('{{m.domain}}', { m: mail }), 'numbat-post.test');
+  assert.equal(maskText('at numbat-post.test'), `at ${MASK}`);
+  // A masked one is a name too.
+  const key = convert(convert('grand quokka total', 'mask'), 'key');
+  assert.equal(String(key), 'grand quokka total');
+  assert.equal(maskText(`set ${key}`), `set ${MASK}`);
   // A structure's texts and numbers, not its keys and what is true or false.
   const reply = '{"token": "tkn-Quokka", "live": true, "of": [{"pin": 6273014}]}';
   assert.deepEqual(convert(resolve(`{{$mask(x)}}`, { values: { x: reply } }), 'json'), JSON.parse(reply));
@@ -47,7 +58,7 @@ test('what a secret is read as is a secret: a number, a time, the texts and numb
   assert.equal(maskText('Ada-Lee has pw-Quokka'), `Ada-Lee has ${MASK}`);
   // The functions of an expression read as the types do.
   addSecret('5 hours 23 minutes');
-  assert.equal(r('{{$duration(x)}}', { x: '5 hours 23 minutes' }), 19_380_000);
+  assert.equal(r('{{$duration(x).plain}}', { x: '5 hours 23 minutes' }), 19_380_000);
   addSecret('9527031.50');
   assert.equal(r('{{$number(x)}}', { x: '9527031.50' }), 9527031.5);
   addSecret('pin: ykn-Quokka');

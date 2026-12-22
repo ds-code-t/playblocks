@@ -372,7 +372,8 @@ function nameBy(o: Naming, n: SNode, scope?: SNode): NamedElement {
   return { tried: o.tried };
 }
 
-const nth = (i: number): string => {
+/** A place in an order, in words: `1st`, `22nd`, `113th`. */
+export const nth = (i: number): string => {
   const end = i % 100 > 10 && i % 100 < 14 ? 'th' : (['th', 'st', 'nd', 'rd'][i % 10] ?? 'th');
   return `${i}${end}`;
 };

@@ -11,37 +11,23 @@
 // and an index right after the name ([0], [-1], []) reaches the entries.
 import { reservedValues } from './reserved.ts';
 import { createRequire } from 'node:module';
+import { writtenAlike } from '../lexicon/index.ts';
 import { PbError } from '../registry/index.ts';
+import {
+  apartFromOthers,
+  byTypeName,
+  type Node,
+  readAsType,
+  type Takes,
+  typeFunctions,
+  withTypes,
+} from './typedops.ts';
 
 type Jsonata = (src: string) => {
   evaluate(input: unknown, bindings?: Record<string, unknown>): unknown;
   registerFunction(name: string, fn: (...a: unknown[]) => unknown, sig?: string): void;
   ast(): Node;
 };
-
-interface Node {
-  type: string;
-  /** Where it ends in the text. */
-  position?: number;
-  keepArray?: boolean;
-  value?: unknown;
-  steps?: Node[];
-  stages?: Node[];
-  predicate?: Node[];
-  expressions?: Node[];
-  lhs?: Node | [Node, Node][];
-  rhs?: Node;
-  arguments?: Node[];
-  procedure?: Node;
-  condition?: Node;
-  then?: Node;
-  else?: Node;
-  expression?: Node;
-  group?: { lhs: [Node, Node][] };
-  update?: Node;
-  delete?: Node;
-  pattern?: Node;
-}
 
 let jsonata: Jsonata | undefined;
 const lib = (): Jsonata => (jsonata ??= createRequire(import.meta.filename)('jsonata') as Jsonata);
@@ -53,6 +39,8 @@ interface QueryFunction {
   fn: (...args: unknown[]) => unknown;
   /** JSONata signature, e.g. "<s:s>". */
   sig?: string;
+  /** What it is given of a value that is more than its text; the value as it is kept unless it says. */
+  takes?: Takes;
 }
 
 const functions = new Map<string, QueryFunction>();
@@ -65,7 +53,8 @@ export function registerQueryFunction(name: string, f: QueryFunction): void {
 }
 
 export function queryFunctionNames(): string[] {
-  return [...functions.keys()];
+  // Those PlayBlocks writes into an expression itself are nobody's to call.
+  return [...functions.keys()].filter((n) => !n.startsWith('__pb'));
 }
 
 /** Compile an expression (cached). Bad syntax is always an error with JSONata's message. */
@@ -87,13 +76,51 @@ export function compileQuery(src: string): ReturnType<Jsonata> {
         x.position !== undefined ? `near character ${x.position}` : 'check the brackets and quotes',
     });
   }
+  const types = withTypes(
+    e.ast(),
+    (name) => (functions.has(name) ? (functions.get(name)!.takes ?? 'kept') : undefined),
+    (piece) => lib()(piece).ast(),
+  );
   for (const [name, f] of functions) e.registerFunction(name, f.fn, f.sig);
+  for (const name of types) e.registerFunction(name, (v: unknown) => byTypeName(name, v), ANY);
   compiled.set(src, e);
   // A bound: a template that splices a changing value into an
   // expression makes a new entry on every pass of a loop. The oldest go first.
   if (compiled.size > COMPILED_MAX) compiled.delete(compiled.keys().next().value as string);
   return e;
 }
+
+/** A function of one value, or of the item it is asked of (`prices.$money()`). */
+const ANY = '<j-:j>';
+
+/** JSONata's own operators, each as a small expression over its two sides. */
+const operators = new Map<string, ReturnType<Jsonata>>();
+function ownOperator(op: string, l: unknown, r: unknown): unknown {
+  // Two numbers, and two texts, are asked at once: nearly every comparison is one of those.
+  if (typeof l === 'number' && typeof r === 'number') {
+    if (op === '=') return l === r;
+    if (op === '!=') return l !== r;
+    if (op === '<') return l < r;
+    if (op === '<=') return l <= r;
+    if (op === '>') return l > r;
+    if (op === '>=') return l >= r;
+    if (op === '+') return l + r;
+    if (op === '-') return l - r;
+  } else if (typeof l === 'string' && typeof r === 'string') {
+    if (op === '=') return l === r;
+    if (op === '!=') return l !== r;
+    if (op === '&') return l + r;
+  }
+  let e = operators.get(op);
+  if (!e) operators.set(op, (e = lib()(`$l ${op} $r`)));
+  return e.evaluate({}, { l, r });
+}
+for (const [name, fn] of Object.entries(typeFunctions(ownOperator)))
+  functions.set(name, { fn: fn as QueryFunction['fn'] });
+// The value types' own readings of these two are stricter than JSONata's, and take their names.
+for (const type of ['number', 'boolean'])
+  functions.set(type, { fn: (v: unknown) => readAsType(v, type), sig: ANY, takes: 'typed' });
+functions.set('as', { fn: (v: unknown, type: unknown) => readAsType(v, String(type)), takes: 'typed' });
 
 /** How many compiled expressions are kept. */
 export const COMPILED_MAX = 500;
@@ -190,25 +217,23 @@ export function runQuery(src: string, input: Record<string, unknown>): unknown {
     const vars: Record<string, unknown> = {};
     for (const k of ['$current', '$loop']) if (k in input) vars[k.slice(1)] = input[k];
     if (/\$[A-Z]/.test(src)) Object.assign(vars, reservedValues(src));
-    const v = Object.keys(vars).length ? e.evaluate(input, vars) : e.evaluate(input);
+    const v = apartFromOthers(() => (Object.keys(vars).length ? e.evaluate(input, vars) : e.evaluate(input)));
     return normalize(v);
   } catch (err) {
     // An async definition reached (resolveAsync settles it and reads again): passed on as it is.
     if (err instanceof PbError && 'definition' in err) throw err;
     const x = err as { message?: string };
-    const why = err instanceof PbError ? err.possibleCause : undefined;
     throw new PbError(
       'E_TEMPLATE',
       `{{${src}}}: ${x.message ?? String(err)}`,
-      why ? { possibleCause: why } : {},
+      err instanceof PbError ? { possibleCause: err.possibleCause, candidates: err.candidates } : {},
     );
   }
 }
 
 /** JSONata marks result sequences with extra properties; give back plain values. */
 function normalize(v: unknown): unknown {
-  if (Array.isArray(v)) return v.map(normalize);
-  return v;
+  return Array.isArray(v) ? writtenAlike(v.map(normalize), v) : v;
 }
 
 /** Write a name for JSONata, backticked when it is not a plain identifier (spaces, hyphens, ...). */

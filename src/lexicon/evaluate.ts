@@ -13,6 +13,7 @@
 import { PbError } from '../registry/index.ts';
 import { between, compare, type CompareOptions, kindsHeld, ORDER_WORDS } from './compare.ts';
 import { type MemberDef, memberRead, readsMember } from './members.ts';
+import { standsFor } from './kept.ts';
 import { handedOff, inDoubt, isBareNumber, isOf, plainOf, readAs, readThrough, valuesIn } from './reading.ts';
 import { isBlankValue, isNoneOfIt, isNotComparable, partOf, valueTypeDef } from './valuetypes.ts';
 import type { Claim, Filter, Operand, PartFilter, Position, Thing, Value, ValueList } from './tree.ts';
@@ -924,7 +925,7 @@ export class Evaluator<N> {
   /** has a value: unset, null and empty text are no value; 0, false and spaces are values. */
   async valued(it: Item<N>): Promise<boolean> {
     if ('node' in it) return this.a.hasValue ? this.a.hasValue(it.node) : (await this.a.text(it.node)) !== '';
-    return !(it.value === undefined || it.value === null || it.value === '');
+    return ![undefined, null, ''].includes(standsFor(it.value) as string);
   }
 
   /** Does one candidate pass one filter? */
@@ -1348,7 +1349,8 @@ export function listHolds(list: object, results: boolean[]): boolean {
 }
 
 /** States of a value: empty (nothing at all), blank (nothing but white space), and what it counts as. */
-function valueState(v: unknown, state: string, truth?: (v: unknown) => boolean): boolean {
+function valueState(given: unknown, state: string, truth?: (v: unknown) => boolean): boolean {
+  const v = standsFor(given);
   if (truth && asksTruth(state)) return countsAs(v, state, truth);
   const s = v === undefined || v === null ? '' : typeof v === 'string' ? v : JSON.stringify(v);
   switch (state) {

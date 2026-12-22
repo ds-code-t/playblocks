@@ -7,7 +7,7 @@ import type { Page } from '@playwright/test';
 import { type Driver, resolveKeys } from '../driver/index.ts';
 import { PbError } from '../registry/index.ts';
 import type { Description } from '../element-types/index.ts';
-import type { Operand } from '../lexicon/index.ts';
+import { type Operand, textOf } from '../lexicon/index.ts';
 import { currentSettings } from '../settings/index.ts';
 import { applyOverrides, type Query, query, type SNode, Snapshot } from '../snapshot/index.ts';
 import { recordEvent, unfilledDetail } from '../records/index.ts';
@@ -18,7 +18,7 @@ import { chooseIn } from './choose.ts';
 import { contextsOf } from './contexts.ts';
 import { driverSurface } from './driveradapter.ts';
 import { type DoKit, doerOf, testSide } from './doers.ts';
-import { type DriverHost, type DriverState, finder, picked, tabNamed } from './finder.ts';
+import { type DriverHost, type DriverState, type Finder, finder, picked, tabNamed } from './finder.ts';
 import { appOf, frameOn, HeldNode, heldQuery } from './held.ts';
 import { lexFound, lexMembers, lexPhrase, type LexPlace, type PageNode, stepEvaluator } from './lexrun.ts';
 import {
@@ -61,7 +61,8 @@ import {
   namedIn,
   namedTarget,
   type NamedTarget,
-  nameNode,
+  keptNode,
+  nameKept,
   namedNow,
 } from './named.ts';
 import { warnIfDistrusted } from './profiles.ts';
@@ -173,11 +174,23 @@ function masked(sentence: string): Plan {
   return plan;
 }
 
+/** The surface over what a finder finds, where the line stands; one gone since it was found is kept as it was then. */
+const surfaceOn = (h: DriverHost, find: Finder, st: DriverState, timeout: number) =>
+  driverSurface(
+    h,
+    {
+      ...find,
+      kept: async (n, words, type) =>
+        keptNode(h, (await find.again(n)) ?? { snap: h.last!, node: n }, words, keepPlace(st), type),
+    },
+    timeout,
+  );
+
 /** Choose options of the list an element is, or opens, as the step `select` does. */
 export async function chooseOn(h: DriverHost, n: SNode, values: string[]): Promise<void> {
   const timeout = currentSettings().waitTime ?? 5000;
   const find = finder(h, { mode: 'human', timeout, state: () => ({}) });
-  await chooseIn(n, values, { surface: driverSurface(h, find, timeout), timeout });
+  await chooseIn(n, values, { surface: surfaceOn(h, find, {}, timeout), timeout });
 }
 
 /** Run one sentence (or parsed phrases) on a driver, by the one loop. Returns the words done and the values saved. */
@@ -267,7 +280,7 @@ function onDriver(
   const T = opts.kit?.text ?? slots.text;
   const find = finder(h, { mode, timeout, state: () => st, fill: T });
   const { words, matchAll, target, each } = find;
-  const surface = driverSurface(h, find, timeout);
+  const surface = surfaceOn(h, find, st, timeout);
   const kit: DoKit = {
     mode,
     timeout,
@@ -280,8 +293,8 @@ function onDriver(
     ...slots,
     path: (p) => resolve(h.cwd, p),
     it: () => line.it,
-    keep(a, v) {
-      slots.keep(a, v);
+    keep(a, v, read) {
+      slots.keep(a, v, read);
       noteSaved(a.saveAs!, v);
     },
     forget(name) {
@@ -349,6 +362,7 @@ function onDriver(
       return surface.each(b, { it: true }, (hit) => surface.drag(hit, to.node, pathOf(b)));
     },
     them: (found) => find.them(found.map((n) => n.node)),
+    kept: async (n, words, member, type) => keptNode(h, n, words, keepPlace(st, member), type),
     idle: (why) => recordEvent({ type: 'noAction', text: said(a), why }),
   });
   /** How a list of things, and a wait for one of several, are looked for here. */
@@ -448,7 +462,7 @@ function onDriver(
     line.it = await does(a);
     // A line of the log says what it says, a value the evaluator read too.
     const { it } = line;
-    const read = () => (typeof it === 'string' ? it : (JSON.stringify(maskValue(it)) ?? 'nothing'));
+    const read = () => (it === undefined ? 'nothing' : textOf(maskValue(it)));
     if (a.level !== undefined) done.push(`log: ${maskText(a.lex ? read() : T(a.value))}`);
     // What the line gives back is told with it.
     else if (a.word === 'return') done.push(`return: ${maskText(read())}`);
@@ -547,7 +561,7 @@ function onDriver(
       }
       await eachMember(nodes, async (n, k) => {
         startPass(copyOf(n.snap, n.node), k + 1, false);
-        if (e.as) nameNode(e.as, h, n, e.what, keepPlace(c, { of: a.lex!.query!, k }));
+        if (e.as) nameKept(e.as, keptNode(h, n, e.what, keepPlace(c, { of: a.lex!.query!, k })));
         const ref = itself(n);
         await body(e.context || e.as ? { ...c, scope: ref, prev: ref } : { ...c, prev: ref });
       });
@@ -606,7 +620,7 @@ function onDriver(
         return { snap: at.snap, nodes: await matchAll(at.snap, words(all)) };
       },
       hold: async (n) => n,
-      store: async (as, n, what) => void nameNode(as, h, n, what, keepPlace(lookedFrom(a, st))),
+      store: async (as, n, what) => void nameKept(as, keptNode(h, n, what, keepPlace(lookedFrom(a, st)))),
     };
   };
   const every = async (t: Target) => {

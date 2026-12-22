@@ -7,6 +7,7 @@ import { type Browser, chromium, type Page } from '@playwright/test';
 import { detectBrowsers } from '../config/index.ts';
 import { data } from '../data/index.ts';
 import { registerCategory } from '../element-types/index.ts';
+import { standsFor } from '../lexicon/index.ts';
 import { runSentence } from './run.ts';
 
 let browser: Browser;
@@ -20,10 +21,10 @@ after(() => browser?.close());
 
 const run = (line: string) => runSentence(page, line, { timeout: 400, mode: 'full' });
 const refused = (line: string, why: RegExp) => assert.rejects(run(line), why, line);
-/** What a save of something keeps. */
+/** What a save of something gives where its value is wanted. */
 async function kept(what: string): Promise<unknown> {
   await run(`save ${what} as "kept"`);
-  return data.get('kept');
+  return standsFor(data.get('kept'));
 }
 
 test('a label is the one tied to a field, else its name for screen readers, else its placeholder', async () => {
