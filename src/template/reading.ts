@@ -153,6 +153,11 @@ function pathToQuery(src: string): string {
           fail(`"${name}(" looks like a function: functions start with $, as in $${name}(...)`);
         // A name holding an operator is almost always an expression typed without its
         // parentheses: say so instead of looking up an odd name.
+        // One written as a source's name takes it (`env:A\|B`) is a name with that character in it.
+        if (name.includes('\\|'))
+          fail(
+            `"\\|" in the name "${name}": a backslash is for a source's name; a name in a path with that character goes in backticks, as in {{${s.slice(0, i)}\`${name.replaceAll('\\|', '|')}\`${s.slice(j)}}}`,
+          );
         const op = /[|=<>&!?;,"'*+/~:^]/.exec(name);
         if (op)
           fail(

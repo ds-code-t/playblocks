@@ -74,9 +74,13 @@ function aboutPresence(expect: string | undefined): boolean {
   return !!expect && (carriesTag('state', expect, 'presence') || carriesTag('claimverb', expect, 'presence'));
 }
 
-/** A comparing word in the form a person reads after "expected it to" (`be`, `contain`, `start with`), the grammar's own. */
+/** A comparing word in the form a person reads after "expected it to" (`be`, `contain`, `be less than`), the grammar's own. */
 function heldWord(word: string): string {
-  return word === 'is' ? 'be' : (wordFormsOf(stepEngine().compiled).get(word)?.many ?? word);
+  if (word === 'is') return 'be';
+  // A verb of its own (`contains`), or a word that stands after `is` (`greater than`).
+  const { defs, compiled } = stepEngine();
+  const verb = defs.words.some((w) => w.kind === 'claimverb' && w.key === word);
+  return verb ? (wordFormsOf(compiled).get(word)?.many ?? word) : `be ${word}`;
 }
 
 async function claim(a: StepAction, k: DoKit): Promise<void> {
@@ -231,7 +235,10 @@ function compare(a: StepAction, k: DoKit): void {
         rights.map((r) => JSON.stringify(r)),
       )
     : JSON.stringify(right);
-  throw new PbError('E_ASSERT', `${JSON.stringify(left)} ${a.not ? 'not ' : ''}${a.op ?? 'is'} ${shown}`);
+  throw new PbError(
+    'E_ASSERT',
+    `expected ${JSON.stringify(left)} ${a.not ? 'not ' : ''}to ${heldWord(a.op ?? 'is')} ${shown}`,
+  );
 }
 
 /** The type a claim's thing names, for a type's own way of telling a state. */

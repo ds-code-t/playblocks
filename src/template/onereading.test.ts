@@ -80,6 +80,13 @@ test("the names a text's references start from", () => {
   ]);
 });
 
+test('a `|` in a name of a path is told how a path writes it, and what is told to write reads', () => {
+  const r = readings(String.raw`{{a.x\|y.z}}`);
+  assert.match(r.refused ?? '', /goes in backticks, as in \{\{a\.`x\|y`\.z\}\}/);
+  assert.equal(r.check[0], r.refused);
+  assert.equal(resolve('{{a.`x|y`.z}}', { values: { a: { 'x|y': { z: 7 } } } }), 7);
+});
+
 test('the head of a reference has one reading: layers, a source, or none', () => {
   assert.deepEqual(reference.readHead('run,test: x.y'), { layers: ['run', 'test'], rest: 'x.y', at: 9 });
   assert.equal(reference.readHead('env:HOME').source, 'env');

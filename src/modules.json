@@ -28,7 +28,7 @@
     "deps": [],
     "shared": {
       "about": "What PlayBlocks itself costs a test: its own work is timed where it is done (`own`, by part: `OWN_PARTS`) and goes on the phrase that caused it (`counted`) or on the test, with the DevTools calls it made. Every DevTools session is opened here (`openSession`), so every call is counted.",
-      "copies": ["newCDPSession("]
+      "copies": ["newCDPSession", "newBrowserCDPSession"]
     }
   },
   "win-helper": {

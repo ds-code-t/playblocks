@@ -4,9 +4,10 @@
 //
 // - A source file's name holds no number: a name with one names a build or a day, not what the file
 //   holds. (The letters e2e in a name are the kind of test, not a number.)
-// - Words hold no date, no build's number (a word such as batch or phase with a number after it), no
-//   id of a decision or a finding (a capital or two with a number, with or without a hyphen and a
-//   letter after it; in a comment or a test's name a small letter with a number, alone in parentheses), and no credit to who asked
+// - Words hold no date, no build's number (a word such as batch, phase or finding with a number after
+//   it, or a step's with its letter: `step 3e`, `step 6a.2`), no id of a decision or a finding (a capital
+//   or two with a number, with or without a hyphen and a letter after it, or `oi-25`; in a comment or a
+//   test's name a small letter with a number, alone in parentheses), and no credit to who asked
 //   for it or found it; and a comment or a test's name does not say what was there before (`HISTORY`).
 //
 // Where words are read:
@@ -39,8 +40,9 @@ const LABELS: { is: string; re: RegExp }[] = [
   { is: 'a date', re: /\b20\d\d-\d\d-\d\d\b/ },
   {
     is: "a build's number",
-    re: /\b(?:batch|phase|round|decision|slice|call|design part|HCR)(?:es|s)?(?: #?|-)\d+[a-z]?\b|\bGUI plan\b|\bcode review\b/i,
+    re: /\b(?:batch|phase|round|decision|slice|call|finding|design part|HCR)(?:es|s)?(?: #?|-)\d+[a-z]?\b|\bsteps? \d+[a-z](?:[.-]\d+[a-z]?)*\b|\bGUI plan\b|\bcode review\b/i,
   },
+  { is: "a decision's id", re: /\boi-\d+\b/i },
   CREDIT,
 ];
 /**
@@ -171,10 +173,16 @@ function wordsOfCode(text: string): Words {
     const quote = n.type === 'StringLiteral' ? 1 : 0;
     return linesOf(text, n.start + quote, text.slice(n.start + quote, n.end - quote));
   };
+  /** What each name of the file is first given, for a reason written before the test it leaves out. */
+  const given = new Map<string, Node>();
+  const reasons: string[] = [];
   const visit = (n: Node) => {
     if (n.type === 'ImportDeclaration') return;
+    if (n.type === 'VariableDeclarator' && (n.id as Node).type === 'Identifier' && isNode(n.init))
+      given.set(String((n.id as Node).name), n.init);
     if (n.type === 'StringLiteral' || n.type === 'TemplateElement') out.strings.push(...shown(wordsAt(n)));
     const says = (whole: Node) => {
+      if (whole.type === 'Identifier') reasons.push(String(whole.name));
       for (const t of textsIn(whole)) out.tests.push(...wordsAt(t));
     };
     if (n.type === 'CallExpression') {
@@ -193,6 +201,10 @@ function wordsOfCode(text: string): Words {
     }
   };
   visit(ast.program as unknown as Node);
+  for (const name of new Set(reasons)) {
+    const text = given.get(name);
+    if (text) for (const t of textsIn(text)) out.tests.push(...wordsAt(t));
+  }
   return out;
 }
 

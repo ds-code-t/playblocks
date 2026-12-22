@@ -50,6 +50,25 @@ test('a comment with a date, a build number, an id or a credit is reported, wher
   ]);
 });
 
+test("a step by its number and letter, a finding, an item's id, and a reason kept in a name", () => {
+  const text = [
+    '// step 3e left this, and steps 3t-1 and 6a.2 the rest',
+    '// finding 3 of the second pass',
+    '// oi-25 asked for it',
+    '// Step 2 of the test, 3 steps later; the 2nd finding.',
+    "const WHY = 'waits on step 6c-1a';",
+    "const OTHER = 'a step 6c-1a no test is left out for';",
+    "test.skip(slow, WHY);",
+    "test('b', { skip: WHY }, () => {});",
+  ].join('\n');
+  assert.deepEqual(labelsIn('src/a.test.ts', text), [
+    "1: a build's number: // step 3e left this, and steps 3t-1 and 6a.2 the rest",
+    "2: a build's number: // finding 3 of the second pass",
+    "3: a decision's id: // oi-25 asked for it",
+    "5: a build's number: waits on step 6c-1a",
+  ]);
+});
+
 test('a call by its number, and an id with a hyphen, a letter after it or in small letters', () => {
   const text = [
     '// Live state (call 19): what a person sees now.',

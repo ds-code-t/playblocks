@@ -598,3 +598,21 @@ test("a value's truth, and the words attached to a field, on a page", async (t) 
   await ok('ensure the "Email" Textbox identifier is "e"');
   await ok('ensure the "City" Textbox identifier is "town"');
 });
+
+test('a failed comparison of two values says what was expected, never its opposite', async (t) => {
+  const { browser, page } = await open();
+  t.after(() => browser.close());
+  for (const [line, said] of [
+    ['ensure "a" is "b"', 'expected "a" to be "b"'],
+    ['ensure "a" is not "a"', 'expected "a" not to be "a"'],
+    ['ensure "a" equals "b"', 'expected "a" to equal "b"'],
+    ['ensure "a" contains "b"', 'expected "a" to contain "b"'],
+    ['ensure "a" does not start with "a"', 'expected "a" not to start with "a"'],
+    ['ensure 5 is at least 6', 'expected "5" to be at least "6"'],
+    ['ensure "a" is "b" or "c"', 'expected "a" to be ("b", or "c")'],
+  ])
+    await assert.rejects(runSentence(page, line, { timeout: 100 }), (e: Error) => {
+      assert.equal(e.message.split('\n')[0], said);
+      return true;
+    });
+});
