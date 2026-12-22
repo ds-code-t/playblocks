@@ -4,7 +4,7 @@ status: active
 purpose: Take step 5af of docs/plan.md: what 5r and 5v found (the snapshot's label for a control nothing names; PrimeReact's drop-downs), to completion
 started: 2026-12-22T15:03:29Z
 last seen: 2026-12-22T16:06:42Z
-inbox mark: 2026-12-22T16:43:08Z
+inbox mark: 2026-12-22T16:57:34Z
 
 ## Log
 - 2026-12-22T15:03:29Z started: Take step 5af of docs/plan.md: what 5r and 5v found (the snapshot's label for a control nothing names; PrimeReact's drop-downs), to completion
