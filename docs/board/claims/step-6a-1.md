@@ -1,3 +1,0 @@
-chat: build-6a1-1221
-since: 2026-12-22T00:29:05Z
-touches: src/lexicon (all of it), src/template/times.ts, valuetypes.ts and resolve.ts (after 3h), src/data/save.ts, src/steps/values.ts, blocks.ts, tags.ts, session.ts (value type files), defs.ts, kinds.ts, core.ts, convert.ts, run.ts (what it takes from the lexicon only), bind.ts and checks.ts (after 3h), src/settings/table.ts (comparison only), src/backbone/definitions.ts (value types' words, tags, tidily), examples.ts, src/workbench/projectops.ts, site/defeditor.js, site/projectview.js, site/blocks.js (a value type's parts only), src/modules.json, scripts/check-boundaries.ts, their tests, the guide's and demo's lines they change; docs/plan.md and docs/open-items.md (6a.1's lines)
