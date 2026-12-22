@@ -6,6 +6,7 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { basename, join, relative } from 'node:path';
 import { PbError } from '../registry/index.ts';
+import { ownKey } from './ownkey.ts';
 import { yaml } from './yaml.ts';
 import { toPosix } from '../paths/index.ts';
 
@@ -112,20 +113,8 @@ export function catalog(root: string = process.cwd()): Map<string, Entry> {
       let key = ks.stem;
       // A data file may name its own key.
       if (ks.kind !== 'flow' && /\.(ya?ml|json)$/i.test(name)) {
-        const text = readFileSync(full, 'utf8');
-        let own: string | undefined;
-        if (/\.json$/i.test(name)) {
-          // Only a top-level `$key` names the key (a nested one, and a field `key`, are ordinary data).
-          if (text.includes('"$key"')) {
-            try {
-              const v = JSON.parse(text) as { $key?: unknown };
-              const k = v && typeof v === 'object' && !Array.isArray(v) ? v.$key : undefined;
-              if (typeof k === 'string') own = k;
-            } catch {
-              // a broken file is reported when its key is used
-            }
-          }
-        } else own = /^["']?\$key["']?:\s*["']?([\w.-]+)["']?\s*$/m.exec(text.slice(0, 400))?.[1];
+        // A broken file is reported when its key is used.
+        const own = ownKey(readFileSync(full, 'utf8'));
         if (own) key = own;
       }
       const id = ks.kind === 'data' ? key : `${ks.kind}:${key}`;

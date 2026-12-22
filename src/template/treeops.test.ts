@@ -11,6 +11,58 @@ const ctxOf = (cwd: string) => ({ cwd }) as never;
 const run = <T>(op: { run: (i: never, c: never) => unknown }, i: unknown, cwd: string) =>
   op.run(i as never, ctxOf(cwd)) as T;
 
+test('a key is renamed where its file says it, however the file is written, or nothing changes', (t) => {
+  const dir = tempDir(t, 'pb-rename-');
+  const files: Record<string, [string, string]> = {
+    // A comment beside it, a file on one line, quotes, a field of the same name.
+    'a.yaml': ['# A\n$key: ka # the party\nkey: ka\n', '# A\n$key: kaz # the party\nkey: ka\n'],
+    'b.yaml': ['{$key: kb, key: J-1}\n', '{$key: kbz, key: J-1}\n'],
+    'c.json': ['{"$key":"kc","key":"J-1"}', '{"$key":"kcz","key":"J-1"}'],
+    'd.json': ['{\n\t"key": "J-1",\n\t"$key" : "kd"\n}\n', '{\n\t"key": "J-1",\n\t"$key" : "kdz"\n}\n'],
+    'e.yaml': ['key: J-1\n"$key": \'ke\'\n', 'key: J-1\n"$key": \'kez\'\n'],
+  };
+  mkdirSync(join(dir, 'data'));
+  for (const [name, [text]] of Object.entries(files)) writeFileSync(join(dir, 'data', name), text);
+  // A key inside a file: the rest of the file stays as it is written.
+  writeFileSync(join(dir, 'data', 'f.yaml'), 'list:\n    - {id: 1,  old: 2}   # odd\n');
+  writeFileSync(join(dir, 'a.spec.ts'), '// {{key:ka.key}} {{f.list.0.old}} {{f.list.0.gone}}\n');
+  writeFileSync(join(dir, 'package.json'), '{"name":"x"}');
+  const fresh = () => {
+    resetTree();
+    resetCatalog();
+  };
+  fresh();
+  t.after(fresh);
+  for (const [name, [before, after]] of Object.entries(files)) {
+    const from = `k${name[0]}`;
+    assert.equal(resolve(`{{key:${from}.key}}`, { cwd: dir }), before.includes('J-1') ? 'J-1' : 'ka', name);
+    const did = run<{ entry?: string }>(keysRename, { from, to: `${from}z`, apply: true }, dir);
+    assert.equal(did.entry, `data/${name}`);
+    assert.equal(readFileSync(join(dir, 'data', name), 'utf8'), after);
+    assert.equal(resolve(`{{key:${from}z.key}}`, { cwd: dir }), before.includes('J-1') ? 'J-1' : 'ka', name);
+  }
+  run(keysRename, { from: 'f.list.0.old', to: 'f.list.0.new', apply: true }, dir);
+  assert.equal(readFileSync(join(dir, 'data', 'f.yaml'), 'utf8'), 'list:\n    - {id: 1,  new: 2}   # odd\n');
+  // A file that goes by its name is renamed itself, wherever it stands, and a reference in it changes too.
+  mkdirSync(join(dir, 'other'));
+  writeFileSync(join(dir, 'other', 'g.yaml'), 'one: 1\ntwo: "{{key:g.one}}"\n');
+  fresh();
+  run(keysRename, { from: 'g', to: 'gz', apply: true }, dir);
+  assert.equal(readFileSync(join(dir, 'other', 'gz.yaml'), 'utf8'), 'one: 1\ntwo: "{{key:gz.one}}"\n');
+  run(keysRename, { from: 'gz.one', to: 'gz.uno', apply: true }, dir);
+  assert.equal(readFileSync(join(dir, 'other', 'gz.yaml'), 'utf8'), 'uno: 1\ntwo: "{{key:gz.uno}}"\n');
+  // What the file does not hold is told before any reference changes.
+  for (const apply of [false, true])
+    assert.throws(
+      () => run(keysRename, { from: 'f.list.0.gone', to: 'f.list.0.lost', apply }, dir),
+      /data\/f\.yaml holds no key "gone"/,
+    );
+  assert.equal(
+    readFileSync(join(dir, 'a.spec.ts'), 'utf8'),
+    '// {{key:kaz.key}} {{f.list.0.new}} {{f.list.0.gone}}\n',
+  );
+});
+
 test('the click-in tree, the file selector, red pills and rename everywhere', (t) => {
   const dir = tempDir(t, 'pb-treeops-');
   mkdirSync(join(dir, 'data', 'users'), { recursive: true });

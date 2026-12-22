@@ -19,6 +19,8 @@ import {
   entryValue,
   IGNORED,
   parsePath,
+  renameKeyAt,
+  renameOwnKey,
   resetCatalog,
   selectTreePath,
   treeNameClashes,
@@ -469,65 +471,42 @@ export const keysRename = defineOp({
     const last = i.from.split('.').at(-1)!;
     const newLast = i.to.split('.').at(-1)!;
     const sameParent = i.from.split('.').slice(0, -1).join('.') === i.to.split('.').slice(0, -1).join('.');
-    if (!i.apply)
-      return {
-        from: i.from,
-        to: i.to,
-        places,
-        entry: entry ? toPosix(relative(ctx.cwd, entry.file)) : undefined,
+    // The entry itself: a file or folder that goes by its name is renamed on disk; a key inside a file
+    // is renamed there (same parent only), and so is the key a file says is its own. What cannot be
+    // done is told before anything is written.
+    const inner = entry && 'inner' in entry ? (entry.inner as string[]) : i.from.split('.').slice(1);
+    const file = entry && toPosix(relative(ctx.cwd, entry.file));
+    let rename: (() => string) | undefined;
+    if (entry && !inner.length && (entry !== declared || !isDeclared) && sameParent) {
+      // The same folder, the same extension.
+      const target = join(dirname(entry.file), newLast + extname(entry.file));
+      const to = toPosix(relative(ctx.cwd, target));
+      if (existsSync(target)) throw new PbError('E_STATE', `${to} already exists`);
+      rename = () => {
+        renameSync(entry.file, target);
+        return to;
       };
+    } else if (entry && sameParent) {
+      const renamed = () => {
+        const text = readFileSync(entry.file, 'utf8');
+        return inner.length ? renameKeyAt(text, inner, newLast) : renameOwnKey(text, i.to);
+      };
+      if (renamed() === undefined)
+        throw new PbError('E_NOT_FOUND', `${file} holds no key "${inner.length ? last : head}" to rename`, {
+          possibleCause: 'this may be because the file is written in another way than the name is read by',
+        });
+      // Read again: references in the file itself have changed by then.
+      rename = () => {
+        writeFileSync(entry.file, renamed()!);
+        return file!;
+      };
+    }
+    if (!i.apply) return { from: i.from, to: i.to, places, entry: file };
     for (const f of new Set(places.map((p) => p.file))) {
       const full = join(ctx.cwd, f);
       writeFileSync(full, readFileSync(full, 'utf8').replace(re, `$1${i.to}`));
     }
-    // The entry itself: a tree file or folder is renamed on disk; a nested key is renamed in its
-    // file (same parent only); a file's own $key line is changed in place.
-    let renamed: string | undefined;
-    const tree = entry && 'inner' in entry ? (entry as { file: string; inner: string[] }) : undefined;
-    if (tree && !tree.inner.length && sameParent) {
-      // A whole file or folder of the tree: rename it on disk (same folder, same extension).
-      const target = join(dirname(tree.file), newLast + extname(tree.file));
-      if (existsSync(target))
-        throw new PbError('E_STATE', `${toPosix(relative(ctx.cwd, target))} already exists`);
-      renameSync(tree.file, target);
-      renamed = toPosix(relative(ctx.cwd, target));
-    } else if (entry && sameParent) {
-      const text = readFileSync(entry.file, 'utf8');
-      // Path segments inside the file, with the file's own name first (as for catalog keys).
-      const segs = 'inner' in entry ? [head, ...(entry.inner as string[])] : i.from.split('.');
-      const own = new RegExp(
-        `^(\\s*["']?\\$key["']?:\\s*['"]?)${head.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(['"]?,?\\s*)$`,
-        'm',
-      );
-      if (segs.length === 1 && own.test(text)) {
-        writeFileSync(entry.file, text.replace(own, `$1${i.to}$2`));
-        renamed = toPosix(relative(ctx.cwd, entry.file));
-      } else if (segs.length > 1 && !/\.json$/i.test(entry.file)) {
-        const Y = createRequire(import.meta.url)('yaml') as typeof import('yaml');
-        const doc = Y.parseDocument(text);
-        const parentPath = segs.slice(1, -1);
-        const parent = parentPath.length ? doc.getIn(parentPath, true) : doc.contents;
-        const pair = (parent as { items?: { key: { value?: unknown } }[] })?.items?.find(
-          (x) => x.key?.value === last,
-        );
-        if (pair) {
-          (pair.key as { value: unknown }).value = newLast;
-          writeFileSync(entry.file, doc.toString());
-          renamed = toPosix(relative(ctx.cwd, entry.file));
-        }
-      } else if (segs.length > 1) {
-        const v = JSON.parse(text);
-        let o = v;
-        for (const k of segs.slice(1, -1)) o = o?.[k];
-        if (o && Object.hasOwn(o, last)) {
-          const next = Object.fromEntries(Object.entries(o).map(([k, x]) => [k === last ? newLast : k, x]));
-          for (const k of Object.keys(o)) delete o[k];
-          Object.assign(o, next);
-          writeFileSync(entry.file, `${JSON.stringify(v, null, 2)}\n`);
-          renamed = toPosix(relative(ctx.cwd, entry.file));
-        }
-      }
-    }
+    const renamed = rename?.();
     resetCatalog();
     resetTree();
     return { from: i.from, to: i.to, changed: places.length, entry: renamed };

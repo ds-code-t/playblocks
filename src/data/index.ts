@@ -45,6 +45,7 @@ export {
   IGNORED,
   resetCatalog,
 } from './catalog.ts';
+export { renameKeyAt, renameOwnKey } from './ownkey.ts';
 export {
   finishedStep,
   finishedSteps,
