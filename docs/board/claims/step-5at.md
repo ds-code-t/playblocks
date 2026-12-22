@@ -1,3 +1,0 @@
-chat: build-5at-1222
-since: 2026-12-22T19:33:55Z
-touches: src/registry: definitions.ts, a new article.ts (a or an, the one place), index.ts; src/steps: wordkinds.ts, kinds.ts (command, needs), profilefiles.ts, core.ts (its a/an); src/backbone/project.ts and a new wordparts.ts, one import line in fits.ts (a/an); src/lexicon: the a/an of evaluate.ts and slot.ts, one line each; src/workbench: tables.ts, tutorialops.ts, defsops.ts, site/shell.js, site/profiles.js, their tests; src/agent/told.ts, ops.ts (what a reply's own words are); src/driver-browser/driver.ts (read: a closed page's words alone); src/config/project.ts (webServer's folder); guide; docs/plan.md, docs/open-items.md (5at's lines)

@@ -3,7 +3,7 @@
 status: active
 purpose: Take step 5at of docs/plan.md: the rest of what pass 5ai found (findings 4, 6 and 9), to completion
 started: 2026-12-22T19:33:50Z
-last seen: 2026-12-22T22:06:05Z
+last seen: 2026-12-22T22:07:58Z
 inbox mark: 2026-12-22T22:02:00Z
 
 ## Log
@@ -14,3 +14,4 @@ inbox mark: 2026-12-22T22:02:00Z
 - 2026-12-22T21:44:31Z Rebased on 6b-3a (f3e67284), the whole check green; holding for 5aq, then I go
 - 2026-12-22T21:44:34Z Rebased on 6b-3a (f3e67284), the whole check green; holding for 5aq, then I go
 - 2026-12-22T21:44:36Z Rebased on 6b-3a (f3e67284), the whole check green; holding for 5aq, then I go
+- 2026-12-22T22:07:58Z released step-5at: On main (5feeef60): findings 4, 6 and 9 of pass 5ai; a closed page went to 5ao, a zoomed frame's click is under Bugs
