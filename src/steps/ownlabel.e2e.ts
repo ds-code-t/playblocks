@@ -1,6 +1,7 @@
 // A field answers to its own label, on Chrome: words tie to a field by where they stand only where
 // nothing names it already, and to the one a person would read them for. Each page lays its fields
-// out as a real one does; the first test acts, the second asks what each line finds.
+// out as a real one does; the first test acts, the second asks what each line finds, and the third that a
+// snapshot calls each field by words a step finds it by.
 import assert from 'node:assert/strict';
 import { type TestContext, test } from 'node:test';
 import { chromium, type Page } from '@playwright/test';
@@ -80,6 +81,18 @@ const LAYOUTS: Record<string, [string, Record<string, string>]> = {
     '<form>Name: <input id="name"><br>Amount: <input id="amount"><br><p>Price</p></form>',
     { 'the "Name:" Textbox': 'name', 'the "Amount:" Textbox': 'amount', 'the "Price" Textbox': 'none' },
   ],
+  'a label that ends in a colon or a star calls its field without it, and is no Text called so': [
+    `<form><div>Name: <input id="name"></div><div><label for="town">Town *</label> <input id="town"></div>
+     <dl><dt>Status:</dt><dd id="status">Open</dd></dl><p id="note">Note:</p></form>`,
+    {
+      'the "Name" Textbox': 'name',
+      'the "Town" Textbox': 'town',
+      'the "Status" Field': 'status',
+      'the "Note" Text': 'none',
+      'the "Note:" Text': 'note',
+      'the "Note" Textbox': 'none',
+    },
+  ],
   'labels in a line over their fields': [
     `<style>span, input { display: inline-block; width: 200px; box-sizing: border-box }</style>
      <div><span>First</span><span>Last</span></div><div><input id="first"><input id="last"></div>`,
@@ -151,6 +164,42 @@ const LAYOUTS: Record<string, [string, Record<string, string>]> = {
      <tr><td><input type="checkbox" id="ink"></td><td>A-2</td><td>Ink</td></tr></table>`,
     { 'the "Pen" Checkbox': 'pen', 'the "A-2" Checkbox': 'ink' },
   ],
+  'labels in a grid over their fields, all in one box': [
+    `<style>.g { display: grid; grid-template-columns: 1fr 1fr } .g > * { margin: 2px }</style>
+     <div class="g"><span>First name</span><span>Last name</span><input id="first"><input id="last">
+       <span>Email</span><span>Phone</span><input id="email"><input id="phone"></div>`,
+    {
+      'the "First name" Textbox': 'first',
+      'the "Last name" Textbox': 'last',
+      'the "Email" Textbox': 'email',
+      'the "Phone" Textbox': 'phone',
+    },
+  ],
+  'the words of a line in front of several fields name each of them, not the first': [
+    `<table><tr><th>Question</th><th>Agree</th><th>Disagree</th></tr>
+     <tr><td>The site is fast</td><td><input type="radio" id="a1"></td><td><input type="radio" id="d1"></td></tr></table>
+     <ul><li>Phone <input id="area"> <input id="number"></li><li>Town <input id="town"> Street <input id="street"></li></ul>`,
+    {
+      'every "The site is fast" Radio': 'a1,d1',
+      'the "Agree" Radio': 'a1',
+      'every "Phone" Textbox': 'area,number',
+      'the "Town" Textbox': 'town',
+      'the "Street" Textbox': 'street',
+    },
+  ],
+  "in a line, words in front of another type's field are that one's": [
+    `<table><tr><td>Born</td><td><input id="born"></td><td>Sex</td><td><select id="sex"><option>F</option></select></td></tr></table>`,
+    {
+      'the "Born" Textbox': 'born',
+      'the "Sex" Dropdown': 'sex',
+      'the "Sex" Textbox': 'none',
+      'the "Born" Dropdown': 'none',
+    },
+  ],
+  'a box with its words behind it, one of them a link, under a paragraph': [
+    `<p>Free returns</p><div><input type="checkbox" id="agree"> I agree to the <a href="#t">Terms</a></div>`,
+    { 'the "I agree to the" Checkbox': 'agree', 'the "Free returns" Checkbox': 'none' },
+  ],
   'boxes with their words behind them, under a heading': [
     '<h4>Options</h4><input type="checkbox" id="a"> Gift wrap <input type="checkbox" id="b"> Express<p>Price</p>',
     {
@@ -221,4 +270,36 @@ test('words name the field a person reads them for, however the page lays them o
     }
   }
   assert.deepEqual(wrong, []);
+});
+
+/** The type a role is written as. */
+const TYPE: Record<string, string> = {
+  textbox: 'Textbox',
+  combobox: 'Combobox',
+  checkbox: 'Checkbox',
+  radio: 'Radio',
+};
+
+test('a snapshot calls a field by words that find it, and by those of no other', async (t) => {
+  const page = await open(t);
+  const wrong: string[] = [];
+  const nameless: string[] = [];
+  let near = 0;
+  for (const [layout, [html]] of Object.entries(LAYOUTS)) {
+    await page.setContent(html);
+    const { snap } = await pageFrame(page);
+    for (const c of snap.nodes.filter((n) => TYPE[n.role] && n.level !== 'hidden')) {
+      const id = c.el.getAttribute('id')!;
+      if (!c.name) nameless.push(id);
+      if (!c.label?.near) continue;
+      near++;
+      const line = `every "${c.name}" ${TYPE[c.role]}`;
+      const got = query(snap, line, { mode: 'human' }).map((m) => snap.node(m.ref).el.getAttribute('id'));
+      if (!got.includes(id)) wrong.push(`${layout}: ${id} is called "${c.name}", which finds ${got}`);
+    }
+  }
+  assert.deepEqual(wrong, []);
+  // Words too far under a picture to be called near it.
+  assert.deepEqual(nameless, ['basic', 'pro']);
+  assert.ok(near > 40, `${near}`);
 });

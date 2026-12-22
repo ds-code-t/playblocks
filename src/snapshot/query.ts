@@ -30,16 +30,8 @@ import { xpath } from './xpath.ts';
 import { opensOf } from './belongs.ts';
 import { nearestFirst, placedBy } from './places.ts';
 import { markedBy, type Pins, platformsOf } from './platforms.ts';
-import { roleOf } from './roles.ts';
-import {
-  hasWords,
-  NAME_NOISE,
-  NAME_PREFIXES,
-  type WordsEnv,
-  wordsFirst,
-  wordsQueryFor,
-} from './wordsfirst.ts';
-import { drawnAs } from './drawing.ts';
+import { hasWords, NAME_NOISE, NAME_PREFIXES, wordsFirst, wordsQueryFor } from './wordsfirst.ts';
+import { snapshotWordsEnv } from './wordsenv.ts';
 import { frameCss, snapshotBackend, XPATH3_RE, xpathEngine } from './select.ts';
 import { formatQuery, type Node, select, tokenize as tokenizeQuery } from '../select/index.ts';
 
@@ -571,9 +563,14 @@ export function matchDescription(
     }
   }
   // What a platform draws round an element of the type (a list round its text box) is that same thing:
-  // the inner one is it.
-  if (boxes?.size)
-    list = list.filter((n) => !boxes.has(n) || !list.some((o) => o !== n && n.el.contains(o.el)));
+  // the inner one is it, whichever of the two the words led to.
+  if (boxes?.size) {
+    const itself = (n: SNode) =>
+      (boxes.has(n) && pool.find((o) => o !== n && n.el.contains(o.el) && !boxes.has(o) && byItself(o))) || n;
+    list = [...new Set(list.map(itself))]
+      .filter((n) => d.states.every(has(n)))
+      .sort((a, b) => a.order - b.order);
+  }
   // A field drawn in parts is the whole of it: its label names no part of it.
   const dates = list.filter((n) => n.date);
   if (dates.length) list = list.filter((n) => !dates.some((o) => o !== n && o.el.contains(n.el)));
@@ -919,46 +916,4 @@ function closeNames(snap: Snapshot, name: string | undefined): string[] {
     .sort((a, b) => a.d - b.d)
     .slice(0, 3)
     .map(({ n }) => n);
-}
-
-/** The words-first locator's view of a snapshot: its boxes, levels and roles. */
-export function snapshotWordsEnv(snap: Snapshot, typeSet?: Set<SNode>): WordsEnv {
-  const box = (el: Element) => {
-    const b = snap.byEl.get(el)?.box;
-    return b
-      ? { left: b.x, top: b.y, right: b.x + b.w, bottom: b.y + b.h, width: b.w, height: b.h }
-      : undefined;
-  };
-  const shown = (el: Element) => {
-    for (let e: Element | null = el; e; e = e.parentElement) {
-      const n = snap.byEl.get(e);
-      if (n) return n.level !== 'hidden';
-    }
-    return true;
-  };
-  // The words a control shows, where the capture recorded them (data-pb-shown).
-  const inked = (t: Text) => {
-    for (let e: Element | null = t.parentElement; e; e = e.parentElement) {
-      const w = e.getAttribute('data-pb-shown');
-      if (w !== null) return w.replace(/\s+/g, ' ').includes(t.data.replace(/\s+/g, ' ').trim());
-    }
-    return true;
-  };
-  return {
-    roots: [snap.doc],
-    box,
-    shown,
-    inked,
-    roleOf: (el) => snap.byEl.get(el)?.role ?? roleOf(el),
-    drawnAs,
-    ...(snap.file.kind === 'browser' ? {} : { called: (el: Element) => snap.byEl.get(el)?.name }),
-    ...(typeSet
-      ? {
-          isType: (el: Element) => {
-            const n = snap.byEl.get(el);
-            return !!n && typeSet.has(n);
-          },
-        }
-      : {}),
-  };
 }

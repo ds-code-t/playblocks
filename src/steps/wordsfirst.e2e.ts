@@ -36,6 +36,7 @@ const RIGHT: [string, string, ('human' | 'full')?][] = [
   ['the "Accept terms" Checkbox', 'c-terms'],
   ['the "Share data" Checkbox', 'c-share'],
   ['the "City:" Textbox', 't-colon'],
+  ['the "City" Textbox', 't-colon'],
   ['the "Country" Dropdown', 's-country'],
   ['the "Yes" Radio in the "Contact by phone" Group', 'r-phone-yes'],
   ['the "Yes" Radio', 'r-email-yes'],

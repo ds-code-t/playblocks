@@ -22,26 +22,59 @@ interface Place {
 }
 
 interface Types {
+  /** The fields of the type in an element, in the order of the page: the same list each time it is asked. */
   allOfType: (scope: Element) => Element[];
-  parentOf: (el: Element) => Element | null;
-  /** An icon font's word is no word on the screen. */
-  ligature: (el: Element) => boolean;
+  isType: (el: Element) => boolean;
   /** Whether a text is the words looked for. */
   same: (text: string) => boolean;
+  /** The ids and labels of the page, where they are told already. */
+  ids?: IdBook;
 }
 
-type Beside = [Element | undefined, string];
+/** The fields words name, none where they name nothing, and how. */
+type Beside = [Element[], string];
 
 /** What a person ticks: its words stand behind it as often as in front, and may say its state alone. */
-const TICKED = /^(checkbox|radio|switch)$/;
+export const TICKED = /^(checkbox|radio|switch)$/;
 /** A line of a table or a list. */
 const LINE = 'tr, li, [role=row], [role=listitem]';
+export const ROW = 'tr, [role=row]';
+const TITLE = 'th, [role=columnheader]';
+export const TABLE = 'table, [role=table], [role=grid], [role=treegrid]';
 const HEADING = 'h1, h2, h3, h4, h5, h6, [role=heading], legend, caption';
 /** What stands apart from the rest of the page: with words of its own, those name what is in it. */
 const APART = `${LINE}, th, table, ul, ol, [role=table], [role=grid], [role=treegrid], [role=list], form, fieldset, section, article, aside, dialog, [role=columnheader], [role=form], [role=region], [role=dialog]`;
 
-/** Finds the field that words name by where they stand, and says whether a field has a label of its own. */
-export function besides(env: WordsEnv, { allOfType, parentOf, ligature, same }: Types) {
+/** The element round one, out of a shadow root too. */
+export const parentOf = (el: Element): Element | null =>
+  el.parentElement ?? ((el.parentNode as ShadowRoot | null)?.host as Element | undefined) ?? null;
+
+/** Whether an element's word is an icon's name (an icon font's, a Material ligature) and none on the screen. */
+export const ligature = (el: Element): boolean => {
+  for (let e: Element | null = el; e; e = e.parentElement)
+    if (/material-(icons|symbols)/.test(e.getAttribute('class') ?? '')) return true;
+  return false;
+};
+
+/** What a label calls its field: its words without the colon or the star (a field that is needed) that ends them. */
+export const calledBy = (label: string): string => label.replace(/[\s:：*]+$/, '');
+
+/** The table a title stands in; with no table markup (div grids, custom tags) the box a few levels up. */
+export function tableOf(h: Element): Element {
+  const t = h.closest(TABLE);
+  if (t) return t;
+  let a = h;
+  for (let up = 0; up < 3; up++) {
+    const p = parentOf(a);
+    if (!p || p.tagName === 'BODY' || p.tagName === 'HTML') break;
+    a = p;
+  }
+  return a;
+}
+
+/** Finds the field that words name by where they stand, the one beside them or those under a column's title. */
+export function besides(env: WordsEnv, types: Types) {
+  const { allOfType, isType, same } = types;
   const holds = (a: Node, b: Node | undefined): boolean => {
     for (let n: Node | null = b ?? null; n; n = n.nodeType === 1 ? parentOf(n as Element) : n.parentNode)
       if (n === a) return true;
@@ -97,8 +130,10 @@ export function besides(env: WordsEnv, { allOfType, parentOf, ligature, same }: 
   };
 
   // ---- a label of its own ----
-  let ids: IdBook | undefined;
+  let { ids } = types;
   const labels = new Map<Element, Element[]>();
+  /** The fields each label is the label of. */
+  const fieldsOf = new Map<Element, Element[]>();
   /** What a person reads as a field's label because the page says it is: its label, or what it names as one. */
   const labelsOf = (c: Element): Element[] => {
     const had = labels.get(c);
@@ -120,15 +155,33 @@ export function besides(env: WordsEnv, { allOfType, parentOf, ligature, same }: 
     );
     if (ticked(c) && says(c)) own.push(c);
     labels.set(c, own);
+    for (const l of own) fieldsOf.set(l, [...(fieldsOf.get(l) ?? []), c]);
     return own;
   };
-  /** Whether a field has a label of its own, and the words are not in it. An app's window says what each is called. */
-  const labelled = (c: Element, words: Element): boolean => {
-    if (holds(c, words)) return false;
+  /** Whether nothing but words near it calls a field. An app's window says what each is called. */
+  const bare = (c: Element): boolean => {
     const name = env.called?.(c);
-    if (name) return !same(name);
-    const own = labelsOf(c);
-    return own.length > 0 && !own.some((l) => holds(l, words));
+    return name ? same(name) : !labelsOf(c).length;
+  };
+  /** The fields whose own label holds the words. */
+  const labelledBy = (words: Element): Element[] => {
+    const out: Element[] = [];
+    for (let e: Element | null = fieldsOf.size ? words : null; e; e = parentOf(e))
+      out.push(...(fieldsOf.get(e) ?? []).filter((c) => !env.called?.(c)));
+    return out;
+  };
+
+  /**
+   * The field a page draws in place of one that is out of sight (a list of its own beside the browser's):
+   * the one next to it, with no words and no other field between them. The label of the one is its label.
+   */
+  const standIn = (hidden: Element): Element | undefined => {
+    for (let a = parentOf(hidden), up = 0; a && up < 3; a = parentOf(a), up++) {
+      const seen = allOfType(a).filter((c) => env.shown(c) && bare(c));
+      const next = seen.filter((c) => !met([a!], hidden, c, false) && !met([a!], c, hidden, false));
+      if (seen.length) return next.length === 1 ? next[0] : undefined;
+    }
+    return undefined;
   };
 
   // ---- where things are drawn ----
@@ -140,69 +193,145 @@ export function besides(env: WordsEnv, { allOfType, parentOf, ligature, same }: 
   const gap = (a: Drawn, b: Drawn) => Math.max(0, a.left - b.right, b.left - a.right);
   const across = (a: Drawn, b: Drawn) => a.left < b.right && a.right > b.left;
 
-  /** The field words name in the nearest box round them that holds one. */
-  const beside = (words: Place, maxUp: number, flat: boolean): Beside => {
-    const { el } = words;
-    const at: Node = words.text ?? el;
-    for (let a: Element | null = el, up = 0; a && up <= maxUp; a = parentOf(a), up++) {
-      if (a.tagName === 'HTML') break;
-      const inside = allOfType(a);
-      if (!inside.length) continue;
-      if (inside.length > 1 && !flat) break;
-      const itself = inside.find((c) => holds(c, at));
-      if (itself) return [itself, `shared box, ${up} up`];
-      const free = inside.filter((c) => !labelled(c, el));
-      if (!free.length) break;
-      const [c, how] = named(a, at, words, inside, free);
-      return c ? [c, `${how}, ${up} up`] : [undefined, ''];
-    }
-    return [undefined, ''];
-  };
+  /** A box that holds fields: its parts, in the order of the page, and which of them each thing is in. */
+  interface Boxed {
+    a: Element;
+    /** Whether it is a line of a table or a list. */
+    line: boolean;
+    inside: Element[];
+    kids: Node[];
+    /** Which part holds something, told by climbing from it; -1 for none. */
+    kidOf: (n: Node) => number;
+    /** Whether a part holds words to read, and no field of the type. */
+    says: (k: Node) => boolean;
+    /** Its fields that nothing but words near them calls. */
+    bare: Element[];
+  }
+  /** Which fields of a box words may name, and which way round words and fields go there. */
+  interface Round {
+    free: Element[];
+    fieldsIn: (k: Node | undefined) => Element[];
+    drawn: { c: Element; b: Drawn }[];
+    ticks: boolean;
+    state: boolean;
+    /** Whether words come before their field; unset where the box holds one field. */
+    labelFirst?: boolean;
+  }
+  // Both are told once a box: a page of a thousand fields has a thousand texts to ask about.
+  const boxes = new Map<Element, Boxed>();
+  const rounds = new Map<Element, Round>();
 
-  const named = (a: Element, at: Node, words: Place, inside: Element[], free: Element[]): Beside => {
-    // Words in the same element as the field have no box of their own.
-    const wb = a === words.el ? undefined : env.box(words.el);
+  const boxOf = (a: Element, inside: Element[]): Boxed => {
+    const had = boxes.get(a);
+    if (had) return had;
     const kids = [...a.childNodes].filter(
       (n) => isElement(n) || (n.nodeType === 3 && (n as Text).data.trim()),
     );
     const place = new Map<Node, number>(kids.map((k, i) => [k, i]));
-    /** Which part of the box holds something, told by climbing from it. */
     const kidOf = (n: Node): number => {
       for (let x: Node | null = n; x; x = isElement(x) ? parentOf(x) : x.parentNode)
         if (place.has(x)) return place.get(x)!;
       return -1;
     };
-    const here = a === at ? (words.behind ? kids.length : -1) : kidOf(at);
     const holding = new Set(inside.map(kidOf));
-    const fields = new Map<Node, Element[]>();
-    for (const c of free) {
-      const k = kids[kidOf(c)];
-      fields.set(k, [...(fields.get(k) ?? []), c]);
-    }
-    const fieldsIn = (k: Node | undefined) => (k && fields.get(k)) ?? [];
-    const ticks = free.every(ticked);
-    const state = free.every(hasState);
-    const near = (n: Node, c: Element): boolean => {
-      const [b, cb] = [isElement(n) ? env.box(n) : undefined, env.box(c)];
-      return !b || !cb || onLine(b, cb);
-    };
-    /** Whether a field stands in a box of its own with words in front of it (either side of one that is ticked). */
-    const calledIn = (k: Node, c: Element): boolean =>
-      k !== c &&
-      isElement(k) &&
-      (met([k], undefined, c, state) + (ticks ? met([k], c, undefined, state) : '')).includes('w');
-
-    /** Whether a part holds words to read, and no field of the type. */
     const says = (k: Node): boolean =>
       isElement(k)
         ? !INTERACTIVE.has(env.roleOf(k)) && !holding.has(place.get(k)!) && [...texts(k)].some(read)
         : read(k as Text) && !/^\s*\*\s*$/.test((k as Text).data);
+    const box = { a, line: a.matches(LINE), inside, kids, kidOf, says, bare: inside.filter(bare) };
+    boxes.set(a, box);
+    return box;
+  };
+
+  const near = (n: Node, c: Element): boolean => {
+    const [b, cb] = [isElement(n) ? env.box(n) : undefined, env.box(c)];
+    return !b || !cb || onLine(b, cb);
+  };
+  /** Whether a field stands in a box of its own with words in front of it (either side of one that is ticked). */
+  const calledIn = (k: Node, c: Element, { ticks, state }: Round): boolean =>
+    k !== c &&
+    isElement(k) &&
+    (met([k], undefined, c, state) + (ticks ? met([k], c, undefined, state) : '')).includes('w');
+
+  const roundOf = ({ kids, kidOf, inside, says }: Boxed, free: Element[]): Round => {
+    const fields = new Map<Node, Element[]>();
+    for (const c of free) {
+      const k = kids[kidOf(c)];
+      const list = fields.get(k);
+      if (list) list.push(c);
+      else fields.set(k, [c]);
+    }
+    const it: Round = {
+      free,
+      fieldsIn: (k) => (k && fields.get(k)) ?? [],
+      drawn: free.flatMap((c) => {
+        const b = env.box(c);
+        return b ? [{ c, b }] : [];
+      }),
+      ticks: free.every(ticked),
+      state: free.every(hasState),
+    };
+    if (inside.length === 1) return it;
+    // Several in one box: words and fields take turns, and what stands first and last says which way
+    // round. A field called by other words (a label, a hint, its own box) says nothing of it.
+    const turns = kids.filter((k) => {
+      const [c] = it.fieldsIn(k);
+      return c ? it.ticks || !(calledIn(k, c, it) || hint(c)) : says(k);
+    });
+    const isField = (k: Node | undefined) => !!it.fieldsIn(k).length;
+    const lastField = turns.findLastIndex(isField);
+    const after = lastField < 0 ? undefined : turns[lastField + 1];
+    const wordsLast = !!after && near(after, it.fieldsIn(turns[lastField]).at(-1)!);
+    const fieldFirst = isField(turns[0]);
+    it.labelFirst = it.ticks ? !fieldFirst && !wordsLast : !(fieldFirst && wordsLast);
+    return it;
+  };
+
+  /** The field words name in the nearest box round them that holds one; each of those they stand in front of in a line. */
+  const beside = (words: Place, maxUp: number, flat: boolean): Beside => {
+    const { el } = words;
+    /** The field the words stand in, where one was passed on the way up. */
+    let itself: Element | undefined;
+    for (let a: Element | null = el, up = 0; a && up <= maxUp; a = parentOf(a), up++) {
+      if (a.tagName === 'HTML') break;
+      const inside = allOfType(a);
+      if (inside.length) {
+        if (inside.length > 1 && !flat) break;
+        if (itself) return [[itself], `shared box, ${up} up`];
+        const box = boxOf(a, inside);
+        const own = labelledBy(el).filter((c) => inside.includes(c));
+        const drawn = own.length && !own.some(env.shown) ? standIn(own[0]) : undefined;
+        if (drawn) return [[drawn], 'drawn in place of what the label names'];
+        let round = own.length ? undefined : rounds.get(a);
+        if (!round) {
+          round = roundOf(
+            box,
+            own.length ? inside.filter((c) => box.bare.includes(c) || own.includes(c)) : box.bare,
+          );
+          if (!own.length) rounds.set(a, round);
+        }
+        if (!round.free.length) break;
+        const [fields, how] = named(box, round, words);
+        return [fields, `${how}, ${up} up`];
+      }
+      if (isType(a)) itself = a;
+    }
+    return [[], ''];
+  };
+
+  const named = (box: Boxed, round: Round, words: Place): Beside => {
+    const { a, line, inside, kids, kidOf, says } = box;
+    const { free, fieldsIn, drawn, ticks, state, labelFirst } = round;
+    const at: Node = words.text ?? words.el;
+    // Words in the same element as the field have no box of their own.
+    const wb = a === words.el ? undefined : env.box(words.el);
+    const here = a === at ? (words.behind ? kids.length : -1) : kidOf(at);
 
     /** Whether nothing stands nearer to the field than these words. */
-    const nearest = (c: Element, labelFirst: boolean | undefined): boolean => {
+    const nearest = (c: Element): boolean => {
       const k = kidOf(c);
       const first = here < k;
-      const [line, close] = [a.matches(LINE), a === words.el || near(words.el, c)];
+      const close = a === words.el || near(words.el, c);
       const cb = env.box(c);
       // Words right over a field, in a column of their own: what stands in another column is not between.
       const over = wb && cb && cb.top >= wb.bottom - 2 && across(cb, wb);
@@ -216,8 +345,9 @@ export function besides(env: WordsEnv, { allOfType, parentOf, ligature, same }: 
       // Another field stands between: the words are its own, unless all of it is one line about one thing.
       if (!(line && ticks) && between.includes('f'))
         if (!close || (first ? /f.*w/.test(between) : !ticks)) return false;
-      if (line) return true;
-      const own = calledIn(kids[k], c);
+      // In a line any words name its field, but those in front of a field of another type.
+      if (line) return ticks || first || !met(kids.slice(here), at, undefined, state, ticked).startsWith('f');
+      const own = calledIn(kids[k], c, round);
       if (ticks) {
         if (close) return true;
         // Its own words stand right behind it.
@@ -233,7 +363,10 @@ export function besides(env: WordsEnv, { allOfType, parentOf, ligature, same }: 
             // Boxes one after the other, each with its own words in it, are each called by those.
             kids.some(
               (x, i) =>
-                i > k && fieldsIn(x).length && calledIn(x, fieldsIn(x)[0]) && fieldsIn(kids[i - 1]).length,
+                i > k &&
+                fieldsIn(x).length &&
+                calledIn(x, fieldsIn(x)[0], round) &&
+                fieldsIn(kids[i - 1]).length,
             ))
         );
       // A label that lies in the field until something is typed.
@@ -244,52 +377,44 @@ export function besides(env: WordsEnv, { allOfType, parentOf, ligature, same }: 
       return close || !between.includes('w');
     };
 
-    if (inside.length === 1) return nearest(free[0], undefined) ? [free[0], 'shared box'] : [undefined, ''];
+    if (inside.length === 1) return nearest(free[0]) ? [free, 'shared box'] : [[], ''];
 
-    // Several in one box: words and fields take turns, and what stands first and last says which way
-    // round. A field called by other words (a label, a hint, its own box) says nothing of it.
-    const turns = kids.filter((k) => {
-      const [c] = fieldsIn(k);
-      return c ? ticks || !(calledIn(k, c) || hint(c)) : says(k);
-    });
     const isField = (k: Node | undefined) => !!fieldsIn(k).length;
-    const lastField = turns.findLastIndex(isField);
-    const after = lastField < 0 ? undefined : turns[lastField + 1];
-    const wordsLast = !!after && near(after, fieldsIn(turns[lastField]).at(-1)!);
-    const fieldFirst = isField(turns[0]);
-    const labelFirst = ticks ? !fieldFirst && !wordsLast : !(fieldFirst && wordsLast);
     const kid = labelFirst
       ? kids.slice(Math.max(0, here + 1)).find(isField)
       : kids.slice(0, Math.max(0, here)).findLast(isField);
-    if (!kid) return [undefined, ''];
+    if (!kid) return [[], ''];
     let how = `flat run (${labelFirst ? 'label' : 'control'} first)`;
     const there = fieldsIn(kid);
     let pick = labelFirst ? there[0] : there.at(-1)!;
     if (wb) {
-      const drawn = (list: Element[]) =>
-        list.map((c) => ({ c, b: env.box(c) })).filter((x): x is { c: Element; b: Drawn } => !!x.b);
-      const beside = (list: Element[], both: boolean) =>
-        drawn(list)
+      const among = (list: Element[]) => drawn.filter(({ c }) => list.includes(c));
+      const beside = (list: typeof drawn, both: boolean) =>
+        list
           .filter(
             ({ b }) =>
               onLine(b, wb) && (both || (labelFirst ? b.left >= wb.right - 2 : b.right <= wb.left + 2)),
           )
           .sort((x, y) => gap(x.b, wb) - gap(y.b, wb))[0]?.c;
-      const under = (list: Element[]) =>
-        drawn(list)
+      const under = (list: typeof drawn) =>
+        list
           .filter(({ b }) => b.top >= wb.bottom - 2 && across(b, wb))
           .sort((x, y) => x.b.top - y.b.top || Math.abs(x.b.left - wb.left) - Math.abs(y.b.left - wb.left))[0]
           ?.c;
       // The drawn boxes win where the order says less: which of several in one part stands beside the
       // words, or right under them, and one on their own line where the order goes to another.
-      pick = beside(there, false) ?? under(there) ?? pick;
+      if (there.length > 1) pick = beside(among(there), false) ?? under(among(there)) ?? pick;
+      const first = env.box(pick);
+      // Labels in a line over their fields, all in one box (a grid): each is called by what is over it.
+      if (labelFirst && !ticks && first && !onLine(first, wb) && !across(first, wb))
+        pick = under(drawn) ?? pick;
       const pb = env.box(pick);
       const onIts =
         pb &&
         !onLine(pb, wb) &&
         (ticks
-          ? beside(free, true)
-          : drawn(free)
+          ? beside(drawn, true)
+          : drawn
               .filter(({ b }) => onLine(b, wb) && b.left >= wb.right - 2)
               .sort((x, y) => x.b.left - y.b.left)[0]?.c);
       if (onIts) {
@@ -297,10 +422,56 @@ export function besides(env: WordsEnv, { allOfType, parentOf, ligature, same }: 
         how = 'flat run, drawn boxes (beside on its line)';
       }
     }
-    return nearest(pick, labelFirst) ? [pick, how] : [undefined, ''];
+    if (!nearest(pick)) return [[], ''];
+    // In a line, words name every field up to the next words: which of them is meant is not theirs to say.
+    if (line) {
+      const from = kids.indexOf(kid);
+      const on = labelFirst ? kids.slice(from) : kids.slice(0, from + 1).reverse();
+      const end = on.findIndex(
+        (k, i) =>
+          i > 0 &&
+          !(isField(k) && !calledIn(k, fieldsIn(k)[0], round)) &&
+          met([k], undefined, undefined, state),
+      );
+      const all = on.slice(0, end < 0 ? undefined : end).flatMap(fieldsIn);
+      if (all.length > 1 && all.includes(pick)) return [all, `${how}, every field of it`];
+    }
+    return [[pick], how];
+  };
+
+  // ---- the title of a column ----
+  const middleOf = (b: Drawn) => b.left + b.width / 2;
+  /**
+   * The title cell of a table's column that words stand in: it names what stands under it, and nothing
+   * beside the table or in another column. Not one with a field of the type on its own line, as a form
+   * laid out in a table has, nor one that holds such a field itself.
+   */
+  const columnTitle = (words: Element): Element | undefined => {
+    const cell = words.closest(TITLE);
+    if (!cell || env.roleOf(cell) !== 'columnheader' || !env.box(cell) || allOfType(cell).length)
+      return undefined;
+    const row = cell.closest(ROW);
+    return row && allOfType(row).some((c) => !c.closest(TITLE)) ? undefined : cell;
+  };
+  /** The fields under a column's title, as far as the next title there; none that has a label of its own. */
+  const fieldsUnder = (title: Element): Element[] => {
+    const tb = env.box(title)!;
+    const inBand = (b: Drawn) => middleOf(b) >= tb.left - 2 && middleOf(b) <= tb.right + 2;
+    const table = tableOf(title);
+    const next = [...table.querySelectorAll(TITLE)].flatMap((e) => {
+      const b = env.box(e);
+      return b && b.top >= tb.bottom - 2 && inBand(b) && (e.textContent ?? '').trim() ? [b.top] : [];
+    });
+    const end = Math.min(...next);
+    const there = allOfType(table).filter((c) => {
+      const b = env.box(c);
+      return !!b && inBand(b) && b.top >= tb.top - 2 && b.top < end;
+    });
+    const free = new Set([...there.filter(bare), ...labelledBy(title)]);
+    return there.filter((c) => free.has(c));
   };
 
   /** The words a field shows while it is empty. */
   const hint = (c: Element) => !!(c.getAttribute(ATTR.words) ?? c.getAttribute('placeholder') ?? '').trim();
-  return { beside, labelled };
+  return { beside, columnTitle, fieldsUnder, standIn };
 }

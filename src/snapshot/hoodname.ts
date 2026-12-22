@@ -19,8 +19,7 @@ export function hoodName(n: SNode): { name: string; shows: string } | undefined 
   const noted = INTERACTIVE.has(n.role) ? n.el.getAttribute('data-pb-shown') : null;
   if (noted === null || !n.name || n.from?.name === 'override') return undefined;
   // Named by a text beside it, which stands on the page; or not shown yet, and called by its own words.
-  if ((n.label && n.label.score < 1) || n.reveal?.some((r) => /^(hover|expand|open|select)$/.test(r.action)))
-    return undefined;
+  if (n.label?.near || n.reveal?.some((r) => /^(hover|expand|open|select)$/.test(r.action))) return undefined;
   const words = noted.replace(GLYPHS, ' ').split(' | ').map(norm).filter(Boolean);
   // A name the page gives stands for all that is read; any other is among it, or is out of sight.
   const read =

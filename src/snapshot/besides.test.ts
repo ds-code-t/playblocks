@@ -44,7 +44,7 @@ test("in an app's window a control is called by its name, and one with none by t
       <pb-text ${box(10, 10, 60)}>Full name</pb-text>
       <pb-edit id="name" role="textbox" aria-label="Full name" ${box(100, 10, 200)}></pb-edit>
       <pb-checkbox id="agree" role="checkbox" aria-label="I agree" ${box(10, 40, 80)}></pb-checkbox>
-      <pb-text ${box(10, 70, 60)}>Colour</pb-text>
+      <pb-text ${box(10, 70, 60)}>Colour :</pb-text>
       <pb-combobox id="colour" role="combobox" ${box(100, 70, 160)}></pb-combobox>
       <pb-text ${box(10, 100, 60)}>Louder</pb-text>
       <pb-slider id="volume" role="slider" aria-label="Volume" ${box(100, 100, 160)}></pb-slider>
@@ -55,6 +55,7 @@ test("in an app's window a control is called by its name, and one with none by t
   assert.deepEqual(ids(s, 'every "Full name" Textbox'), ['name']);
   assert.deepEqual(ids(s, 'the "I agree" Checkbox'), ['agree']);
   assert.deepEqual(ids(s, 'the "Colour" Dropdown'), ['colour']);
+  assert.deepEqual(ids(s, 'the "Colour :" Dropdown'), ['colour']);
   assert.deepEqual(ids(s, 'the "Volume" Slider'), ['volume']);
   assert.deepEqual(ids(s, 'every "Louder" Slider'), []);
   for (const other of ['"Status" Textbox', '"Status" Checkbox', '"Status" Dropdown', '"Full name" Dropdown'])

@@ -103,13 +103,12 @@ test('human mode hides under-the-hood nodes; full mode sees them', () => {
   assert.equal(query(shop, 'role=link', { level: 'reachable' }).length, 4);
 });
 
-test('label matching: explicit labels and scored nearby text', () => {
+test('a control is called by its own label, else by the words near it', () => {
   const email = shop.nodes.find((n) => n.el.getAttribute('id') === 'email')!;
   assert.equal(email.name, 'Email');
-  assert.equal(email.label?.text, 'Email');
-  assert.ok(email.label!.score >= 0.9 && email.label!.score < 1);
+  assert.deepEqual([email.label?.near, email.label?.text], [true, 'Email']);
   const name = shop.nodes.find((n) => n.el.getAttribute('id') === 'name')!;
-  assert.deepEqual([name.label?.score, name.label?.text], [1, 'Name']);
+  assert.deepEqual([name.label?.near, name.label?.text], [undefined, 'Name']);
   assert.equal(queryOne(shop, 'the "Email" Textbox').ref, email.ref);
   assert.equal(queryOne(shop, 'the checked "Remember me" Checkbox').role, 'checkbox');
   assert.equal(query(shop, 'the unchecked Checkbox').length, 0);
@@ -121,7 +120,7 @@ test('label matching: explicit labels and scored nearby text', () => {
   assert.equal(lists.nodes.find((n) => n.el.getAttribute('id') === 'b')!.name, '');
 });
 
-test('label matching without geometry uses document order', () => {
+test('with no boxes, the words near a control are told by the order of the page', () => {
   const s = new Snapshot({
     v: 1,
     kind: 'browser',
@@ -177,7 +176,6 @@ test('sections and colors', () => {
     ),
     [],
   );
-  assert.equal(queryOne(shop, 'the "Email" Textbox').role, 'textbox');
   assert.equal(shop.byRef.get(queryOne(shop, 'the "Email" Textbox').ref)!.section, 'Billing');
   assert.equal(contrastRatio([0, 0, 0], [255, 255, 255]), 21);
   assert.equal(contrastRatio([255, 255, 255], [255, 255, 255]), 1);
@@ -346,7 +344,7 @@ test('desktop markup: same roles, queries, levels, and identity by AutomationId'
 test('outline is compact and marks reachable nodes', () => {
   const o = outline(shop);
   assert.match(o, /^# Main$/m);
-  assert.match(o, /textbox "Email" \(label n\d+ 0\.\d+\)/);
+  assert.match(o, /textbox "Email" \(label n\d+\)/);
   assert.match(o, /text "Footer note" ~scroll page dy=1210/);
   assert.ok(!o.includes('Internal note'));
   assert.ok(outline(shop, { mode: 'full' }).includes('"Internal note" !hidden'));

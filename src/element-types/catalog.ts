@@ -301,7 +301,7 @@ export const CATALOG: Record<string, Category> = {
     example: 'ensure the "Colour" Dropdown Selection is "Blue"',
     roles: [],
     query:
-      'css=select option:checked, [role="listbox"] [role="option"][aria-selected="true"], input[role="combobox"], input[list]',
+      'css=select option:checked, [role="listbox"] [role="option"][aria-selected="true"], input[role="combobox"], input[list], input[aria-haspopup="listbox"]',
     namedBy: 'dropdown',
     states: { displayed: 'builtin:pickable' },
   },

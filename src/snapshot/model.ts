@@ -170,7 +170,8 @@ export interface SNode {
   /** Where on it a pointer lands on it, from the corner inside its border: only where its middle is covered. */
   spot?: { x: number; y: number };
   section?: string;
-  label?: { ref: string; score: number; text: string };
+  /** What a control is called by: its own label, or words `near` it that a step finds it by (`nearwords.ts`). */
+  label?: { ref: string; text: string; near?: true };
   fg?: [number, number, number];
   bg?: [number, number, number];
   contrast?: number;

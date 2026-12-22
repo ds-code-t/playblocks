@@ -150,6 +150,10 @@ function headerRole(th: Element): string {
   return beside.some((c) => c.tagName === 'TD' && norm(c.textContent)) ? 'rowheader' : 'columnheader';
 }
 
+/** A text box that offers suggestions, or says it opens a list to choose from: a combobox, with no role that says so. */
+export const OPENS_LIST = 'input[list], input[aria-haspopup="listbox"]';
+const opensList = (el: Element) => el.hasAttribute('list') || el.getAttribute('aria-haspopup') === 'listbox';
+
 export function roleOf(el: Element): string {
   const explicit = el.getAttribute('role')?.trim().split(/\s+/)[0];
   if (explicit) return explicit;
@@ -157,8 +161,7 @@ export function roleOf(el: Element): string {
   if (tag === 'a' || tag === 'area') return el.hasAttribute('href') ? 'link' : 'generic';
   if (tag === 'input') {
     const role = INPUT_ROLES[(el.getAttribute('type') ?? 'text').toLowerCase()] ?? 'textbox';
-    // A text box with a list of suggestions is a combobox (HTML-AAM).
-    return (role === 'textbox' || role === 'searchbox') && el.hasAttribute('list') ? 'combobox' : role;
+    return (role === 'textbox' || role === 'searchbox') && opensList(el) ? 'combobox' : role;
   }
   if (tag === 'select')
     return el.hasAttribute('multiple') || Number(el.getAttribute('size') ?? 0) > 1 ? 'listbox' : 'combobox';

@@ -6,6 +6,7 @@ import { drawnDate } from './drawndate.ts';
 import { drawnList } from './drawnlist.ts';
 import { faceOf } from './faces.ts';
 import { heldRead } from './held.ts';
+import { keepsItsWords, nearWords } from './nearwords.ts';
 import {
   ATTR,
   type Box,
@@ -296,39 +297,6 @@ interface Scroller extends Range {
 
 /** The window on a regular monitor (CSS pixels): what a person could make it as large as. */
 const MONITOR = { w: 1920, h: 1080 };
-
-/** How far from a control the text that labels it may be (CSS pixels). */
-const LABEL_REACH = 250;
-/** How many elements before a control the text that labels it may be, where they have no boxes. */
-const LABEL_GAP = 6;
-
-/** Nodes by where they are from top to bottom, so what is near a place is found without asking every one. */
-class Bands {
-  static readonly TALL = 100;
-  readonly #by = new Map<number, SNode[]>();
-
-  constructor(nodes: SNode[]) {
-    for (const n of nodes) {
-      if (!n.box) continue;
-      for (let k = Bands.#of(n.box.y); k <= Bands.#of(n.box.y + n.box.h); k++) {
-        const list = this.#by.get(k);
-        if (list) list.push(n);
-        else this.#by.set(k, [n]);
-      }
-    }
-  }
-
-  static #of(y: number): number {
-    return Math.floor(y / Bands.TALL);
-  }
-
-  /** The nodes that may reach into this stretch, each once or more. */
-  at(top: number, bottom: number): SNode[] {
-    const out: SNode[] = [];
-    for (let k = Bands.#of(top); k <= Bands.#of(bottom); k++) out.push(...(this.#by.get(k) ?? []));
-    return out;
-  }
-}
 
 export class Snapshot {
   readonly file: SnapshotFile;
@@ -1244,116 +1212,50 @@ export class Snapshot {
     return parts.length ? norm(parts.join(' ')) : '';
   }
 
-  /** Score how likely `cand` labels control `c` (0..1). */
-  labelScore(c: SNode, cand: SNode): number {
-    const text = this.#ownText(cand) || cand.text;
-    if (!text || text.length > 60) return 0;
-    let score = 0.3;
-    if (/[:*]\s*$/.test(text)) score += 0.1;
-    if (
-      ['label', 'span', 'td', 'th', 'div', 'p', 'dt', 'pb-text', 'legend'].includes(cand.tag) ||
-      cand.role === 'text'
-    )
-      score += 0.1;
-    if (c.box && cand.box) {
-      const cy = c.box.y + c.box.h / 2;
-      const ly = cand.box.y + cand.box.h / 2;
-      const sameRow = Math.abs(cy - ly) <= Math.max(c.box.h, cand.box.h) / 2;
-      const leftOf = cand.box.x + cand.box.w <= c.box.x + 2;
-      const above = cand.box.y + cand.box.h <= c.box.y + 2 && Math.abs(cand.box.x - c.box.x) <= 16;
-      const dist = sameRow ? c.box.x - (cand.box.x + cand.box.w) : c.box.y - (cand.box.y + cand.box.h);
-      if (!(sameRow && leftOf) && !above) return 0;
-      if (dist > LABEL_REACH || dist < -2) return 0;
-      score += 0.3 * (1 - dist / LABEL_REACH) + 0.2;
-      // A label on the same row, to the left, is the common form layout; it wins over a text
-      // above a control further down (the Test App's "Colour" names its combo box, not the slider).
-      if (sameRow && leftOf) score += 0.1;
-    } else {
-      // Without geometry: the nearest text before the control in document order.
-      const gap = c.order - cand.order;
-      if (gap <= 0 || gap > LABEL_GAP) return 0;
-      score += 0.4 - gap * 0.05;
-    }
-    // 1 is kept for explicit labels; a label found by position scores below it.
-    return Math.min(0.99, Math.round(score * 100) / 100);
-  }
-
+  /** What each control is called where the page does not say it on the control: its label, else words near it. */
   #labels(known: Known): void {
-    const unlabelled: [number, SNode][] = [];
-    /** The labels that say whose they are: they name that field, and none that stands beside them. */
-    const owned = new Set<Element>();
-    for (const [k, c] of this.nodes.entries()) {
+    const bare: SNode[] = [];
+    for (const c of this.nodes) {
       if (!CONTROLS.has(c.role)) continue;
-      const explicit = explicitLabel(c.el, known);
-      if (explicit) {
-        const labelEl = c.el.closest('label') ?? known.labelsOf(c.el)[0];
-        if (labelEl && c.level !== 'hidden') owned.add(labelEl);
-        c.label = { ref: labelEl ? this.byEl.get(labelEl)!.ref : c.ref, score: 1, text: explicit };
-      } else if (!c.el.hasAttribute('aria-label') && !c.el.hasAttribute('aria-labelledby'))
-        unlabelled.push([k, c]);
+      const text = explicitLabel(c.el, known);
+      if (text) {
+        const el = c.el.closest('label') ?? known.labelsOf(c.el)[0];
+        c.label = { ref: (el ? this.byEl.get(el)! : c).ref, text };
+      } else if (!c.el.hasAttribute('aria-label') && !c.el.hasAttribute('aria-labelledby')) bare.push(c);
     }
-    if (!unlabelled.length) return;
-    // Text found only in pixels (OCR) never names a tree control: a menu word read above an editor
-    // is not its label.
-    const texts = this.nodes.filter(
-      (n) =>
-        n.level !== 'hidden' &&
-        !CONTROLS.has(n.role) &&
-        n.role !== 'button' &&
-        // One of the options of a list beside it is that list's.
-        n.role !== 'option' &&
-        !n.src &&
-        !this.#chosen.has(n.el) &&
-        this.#ownText(n) &&
-        !owned.has(n.el.closest('label')!),
-    );
-    const near = new Bands(texts);
-    const between = new Bands(this.nodes.filter((o) => CONTROLS.has(o.role) || o.role === 'button'));
-    const pairs: { c: SNode; t: SNode; s: number }[] = [];
-    const isText = new Set(texts);
-    for (const [k, c] of unlabelled) {
-      // Only a text up to LABEL_REACH above it, or the few before it where either has no box, can score.
-      const beside = c.box ? near.at(c.box.y - LABEL_REACH, c.box.y + c.box.h) : [];
-      const before = this.nodes.slice(Math.max(0, k - LABEL_GAP), k).filter((t) => isText.has(t));
-      for (const t of [...new Set([...beside, ...before])].sort((a, b) => a.order - b.order)) {
-        if (t.el.contains(c.el)) continue;
-        const sc = this.labelScore(c, t);
-        if (sc >= 0.5 && !this.#controlBetween(c, t, between)) pairs.push({ c, t, s: sc });
+    if (!bare.length) return;
+    /** What stands in a control or in the label of one is that control's: its words call none beside it. */
+    const kept = new Set<string>();
+    const texts = this.nodes.filter((n) => {
+      if (
+        kept.has(n.parent ?? '') ||
+        keepsItsWords(n.role) ||
+        (n.tag === 'label' && this.#ownedLabel(n, known))
+      ) {
+        kept.add(n.ref);
+        return false;
       }
-    }
-    // One label, one control (a classifier run once): the strongest pairs win, so a text that
-    // labels the field beside it does not also name a slider further down.
-    pairs.sort((a, b) => b.s - a.s || a.c.order - b.c.order);
-    const usedLabels = new Set<SNode>();
-    for (const { c, t, s: sc } of pairs) {
-      if (c.label || usedLabels.has(t)) continue;
-      usedLabels.add(t);
-      const text = (this.#ownText(t) || t.text).replace(/[:*]\s*$/, '').trim();
-      c.label = { ref: t.ref, score: sc, text };
-      const placeholder = norm(
+      // Text found only in pixels (OCR) never names a control of the tree: a menu word read above an
+      // editor is not its label. Neither do the words a drop-down shows as chosen.
+      return n.level !== 'hidden' && !n.src && !this.#chosen.has(n.el) && !!this.#ownText(n);
+    });
+    for (const [c, { at, words }] of nearWords(this, bare, texts, known)) {
+      c.label = { ref: at.ref, text: words, near: true };
+      const hint = norm(
         c.el.getAttribute(ATTR.words) || c.el.getAttribute('placeholder') || c.el.getAttribute('title'),
       );
-      if (!c.name || c.name === placeholder) c.name = text;
+      if (!c.name || c.name === hint) c.name = words;
     }
   }
 
-  /** Another control sits between a label and the control it would name (geometry only). */
-  #controlBetween(c: SNode, t: SNode, controls: Bands): boolean {
-    if (!c.box || !t.box) return false;
-    const top = t.box.y + t.box.h;
-    const bottom = c.box.y;
-    if (bottom <= top) return false; // same row: nothing between vertically
-    return controls
-      .at(top - 1, bottom + 1)
-      .some(
-        (o) =>
-          o !== c &&
-          o.box &&
-          o.box.y >= top - 1 &&
-          o.box.y + o.box.h <= bottom + 1 &&
-          o.box.x < c.box!.x + c.box!.w &&
-          o.box.x + o.box.w > c.box!.x - 16,
-      );
+  /** Whether a label says whose it is, and that one is there for a person to see. */
+  #ownedLabel(label: SNode, known: Known): boolean {
+    const id = label.el.getAttribute('for');
+    const el = id
+      ? known.byId(label.el, id)
+      : [...label.el.querySelectorAll('*')].find((e) => INTERACTIVE.has(this.byEl.get(e)?.role ?? ''));
+    const n = el && this.byEl.get(el);
+    return !!n && n.level !== 'hidden';
   }
 
   /** Nodes at or above a level: human mode sees visible + reachable. */

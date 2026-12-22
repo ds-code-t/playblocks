@@ -1,10 +1,10 @@
 // A drop-down the page draws round a text box (Ant Design, react-select, PrimeReact): the box is a
-// combobox that holds nothing itself, often see-through or out of sight, and what is chosen is words drawn
+// combobox that shows nothing itself, often see-through or out of sight, and what is chosen is words drawn
 // where the box stands. A person sees one drop-down that says what is chosen, so that is what the text
-// box says and where it is pressed. An ordinary combobox, which holds what is typed in it, is none.
+// box says and where it is pressed. An ordinary combobox, which shows what is typed in it, is none.
 import { ICON_MEANINGS, iconNamesOf } from '../element-types/index.ts';
 import { ATTR, type Box, type SNode } from './model.ts';
-import { CONTROLS, type Known } from './roles.ts';
+import { CONTROLS, type Known, norm } from './roles.ts';
 
 /** What is drawn is looked for around the text box this many elements up. */
 const UP = 6;
@@ -17,7 +17,10 @@ const ROUND = { w: 100, h: 24 };
 /** More elements than this in it, and it is no control. */
 const MANY = 400;
 
-/** What the page draws for a combobox that holds nothing itself. */
+/** Why a text box in a wrapper of no size is out of sight: it says nothing of where the control is. */
+const CLIPPED = 'clipped to nothing';
+
+/** What the page draws for a combobox that shows nothing itself. */
 interface DrawnList {
   /** The words chosen, several with a comma between; none is ''. */
   chosen: string;
@@ -58,7 +61,8 @@ function partsIn(tree: Tree, el: Element): Part[] {
   const walk = (e: Element): void => {
     const n = tree.byEl.get(e);
     const own = [...e.childNodes].some((c) => c.nodeType === 3 && (c as Text).data.trim());
-    if (own && shown(n) && n.text) {
+    // A cross written as a sign is no word chosen.
+    if (own && shown(n) && n.text && !signs.has(n.text)) {
       out.push({ at: n, words: n.text });
       return;
     }
@@ -98,20 +102,29 @@ function tagOf(p: Part, control: Element): Element | undefined {
   return undefined;
 }
 
-/** Whether a part says what to do while nothing is chosen, as its own markup tells. */
-function isPrompt(p: Part, control: Element): boolean {
+/** What the markup calls the words that ask for a choice, and those that are one. */
+const PROMPT = /placeholder/i;
+const CHOSEN = /(select(ed|ion)|single|chosen)[-_]*(item|value|text|label)/i;
+
+/** Whether a part of a control is called so by its own markup. */
+function isCalled(as: RegExp, p: Part, control: Element): boolean {
   for (let e: Element | null = p.at.el; e && e !== control; e = e.parentElement)
-    if (/placeholder/i.test(`${e.getAttribute('class') ?? ''} ${e.getAttribute('id') ?? ''}`)) return true;
+    if (as.test(`${e.getAttribute('class') ?? ''} ${e.getAttribute('id') ?? ''}`)) return true;
   return false;
 }
 
-/** What the page draws for a combobox that holds nothing itself; undefined for any other element. */
+/** What the page draws for a combobox that shows nothing itself; undefined for any other element. */
 export function drawnList(tree: Tree, n: SNode, known: Known): DrawnList | undefined {
-  if (n.role !== 'combobox' || n.tag !== 'input' || n.value || n.el.hasAttribute('list')) return undefined;
-  if (n.el.closest('[aria-hidden="true"]')) return undefined;
   const away = n.level === 'hidden';
-  // One that is taken away stays away; one only out of sight is drawn by something else.
-  if (away && (n.why === 'display none' || n.why === 'visibility hidden')) return undefined;
+  if (n.role !== 'combobox' || n.tag !== 'input' || n.el.hasAttribute('list')) return undefined;
+  if ((n.value && !away) || n.el.closest('[aria-hidden="true"]')) return undefined;
+  // One that is taken away stays away, but where it is only switched off; one out of sight is drawn by
+  // something else.
+  const off = n.why === 'visibility hidden' && n.el.hasAttribute('disabled');
+  if (away && !off && (n.why === 'display none' || n.why === 'visibility hidden')) return undefined;
+  // One a person sees and types in: words drawn over it are a hint, a unit or a count, unless they are
+  // called chosen.
+  const typed = !away && !!n.box && n.box.w >= LEAST.w && !n.el.hasAttribute('readonly');
   const labels = [
     n.el.closest('label'),
     ...known.labelsOf(n.el),
@@ -129,7 +142,13 @@ export function drawnList(tree: Tree, n: SNode, known: Known): DrawnList | undef
     }
     return shown(at) ? at : undefined;
   };
-  const field = n.box && n.box.w >= 1 && n.box.h >= LEAST.h ? n.box : undefined;
+  const inPlace = n.why !== CLIPPED && n.box && n.box.w >= 1 && n.box.h >= LEAST.h;
+  const field = inPlace ? n.box : undefined;
+  /** Whether what is drawn is what the text box holds, out of sight: all that is chosen, one thing or several. */
+  const isHeld = (said: Part[]) => {
+    const all = norm(n.value).toLowerCase();
+    return !!all && said.length > 0 && said.every((p) => all.includes(norm(p.words).toLowerCase()));
+  };
   /** The nearest thing of a control's size round it, for one that says nothing at all. */
   let bare: Shown | undefined;
   let e = n.el.parentElement;
@@ -145,14 +164,16 @@ export function drawnList(tree: Tree, n: SNode, known: Known): DrawnList | undef
       if (at.box.w >= LEAST.w && at.box.h >= LEAST.h && at.box.h <= ONE_LINE) bare ??= at;
       continue;
     }
-    const prompts = parts.filter((p) => isPrompt(p, e!));
+    const prompts = parts.filter((p) => isCalled(PROMPT, p, e!));
     const said = parts.filter((p) => !prompts.includes(p));
+    if (typed && !said.every((p) => isCalled(CHOSEN, p, e!))) return undefined;
     const tags = said.map((p) => tagOf(p, e!)).filter((t): t is Element => !!t);
-    // Words that stand where the text box does, or beside it with a cross each, are what is chosen; any
-    // others are about something else (what the drop-down is for, a hint).
+    // Words that stand where the text box does, or beside it with a cross each, or that it holds, are what
+    // is chosen; any others are about something else (what the drop-down is for, a hint).
     const there = said.every((p) => field && meet(p.at.box, field));
-    if (!(there || tags.length || (!field && said.length === 1))) break;
-    if (at.box.h > (tags.length ? LINES : ONE_LINE)) break;
+    const several = tags.length > 0 || (said.length > 1 && isHeld(said));
+    if (!(there || several || isHeld(said) || (!field && said.length === 1))) break;
+    if (at.box.h > (several ? LINES : ONE_LINE)) break;
     const words = parts.length;
     let whole = at;
     for (let up2 = 0; up2 < UP; up2++) {
@@ -162,28 +183,30 @@ export function drawnList(tree: Tree, n: SNode, known: Known): DrawnList | undef
       whole = round;
     }
     return {
-      chosen: said.map((p) => p.words).join(tags.length ? ', ' : ' '),
+      chosen: said.map((p) => p.words).join(several ? ', ' : ' '),
       ...(prompts.length ? { prompt: prompts.map((p) => p.words).join(' ') } : {}),
       drawn: at,
       box: whole.box,
-      ...pressed(tree, n, at, said, tags),
+      ...pressed(tree, n, at, parts),
     };
   }
-  return away && bare
-    ? { chosen: '', drawn: bare, box: bare.box, ...pressed(tree, n, bare, [], []) }
-    : undefined;
+  return away && bare ? { chosen: '', drawn: bare, box: bare.box, ...pressed(tree, n, bare, []) } : undefined;
 }
 
-/** Where a press goes: the text box where it takes the pointer, else the drawing, never a tag's cross. */
-function pressed(tree: Tree, n: SNode, at: Shown, said: Part[], tags: Element[]): { press?: SNode } {
+/**
+ * Where a press goes: the text box where it takes the pointer, else the middle of the drawing; the words on
+ * it where something with none stands in the middle, which may take away what is chosen (a cross).
+ */
+function pressed(tree: Tree, n: SNode, at: Shown, parts: Part[]): { press?: SNode } {
   const [b, hit] = [n.box, n.el.getAttribute(ATTR.hit)];
-  if (b && b.w >= 4 && b.h >= 4 && meet(b, at.box) && hit !== '0') return {};
+  if (b && n.why !== CLIPPED && b.w >= 4 && b.h >= 4 && meet(b, at.box) && hit !== '0') return {};
   const [x, y] = [at.box.x + at.box.w / 2, at.box.y + at.box.h / 2];
-  const tag = tags.find((t) => {
-    const cross = tree.byEl.get(t)?.box;
-    return cross && holds(cross, x, y);
+  const wordless = [...at.el.querySelectorAll('*')].some((e) => {
+    const o = tree.byEl.get(e);
+    const words = norm(e.textContent);
+    return shown(o) && (!words || signs.has(words)) && holds(o.box, x, y);
   });
-  return { press: (tag && said.find((p) => tag.contains(p.at.el))?.at) || at };
+  return { press: (wordless && parts[0]?.at) || at };
 }
 
 /** How far the wheel takes the list an option is in, each way it goes on: less than what shows of it. */

@@ -213,7 +213,7 @@ export function saidOfNode(snap: Snapshot, n: SNode, mode: 'human' | 'full' = 'h
 /** One element's line. */
 export function lineOf(snap: Snapshot, n: SNode, slice: Slice = {}): string {
   let line = `${n.ref} ${saidOfNode(snap, n, slice.mode)}`;
-  if (n.label && n.label.score < 1) line += ` (label ${n.label.ref} ${n.label.score})`;
+  if (n.label?.near) line += ` (label ${n.label.ref})`;
   line += firstText(snap, n);
   if (n.level === 'hidden' && slice.mode === 'full') line += ' !hidden';
   if (slice.boxes && n.box) line += ` [${[n.box.x, n.box.y, n.box.w, n.box.h].map(Math.round).join(',')}]`;
