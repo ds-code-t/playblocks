@@ -16,7 +16,7 @@ import {
   type SmallPicture,
 } from '../driver-browser/index.ts';
 import { currentSettings } from '../settings/index.ts';
-import { screenMasks } from '../template/index.ts';
+import { halfTyped, screenMasks } from '../template/index.ts';
 import { pageStamp } from './capture.ts';
 
 /**
@@ -28,9 +28,11 @@ async function maskedBoxes(page: Page, on: boolean): Promise<PictureBox[]> {
   if (!masks.length) return [];
   const exact = masks.filter((m) => !m.anyCase).map((m) => m.value);
   const anyCase = masks.filter((m) => m.anyCase).map((m) => m.value.toLowerCase());
+  // A secret typed as the picture is taken: the letters that stand there so far.
+  const half = halfTyped();
   return boxesShowing(page, (text) => {
     if (!text) return false;
-    if (exact.some((v) => text.includes(v))) return true;
+    if (exact.some((v) => text.includes(v)) || half(text)) return true;
     if (!anyCase.length) return false;
     const lower = text.toLowerCase();
     return anyCase.some((v) => lower.includes(v));
@@ -72,7 +74,8 @@ function masking(): boolean {
 /** Whether a masked value may show in a picture of a page now. */
 export const mayShowMasked = (): boolean => masking() && screenMasks().some((m) => m.value);
 
-setPictureCover((page) => (mayShowMasked() ? maskCover(page, true).cover : undefined));
+// Asked at each picture, also before any value is masked: a secret may be typed while it is taken.
+setPictureCover((page) => (masking() ? maskCover(page, true).cover : undefined));
 
 const smallCovers = new WeakMap<Page, { cover: () => Promise<PictureBox[]>; before: PictureBox[] }>();
 

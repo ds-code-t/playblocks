@@ -7,7 +7,7 @@ import { type Browser, chromium } from '@playwright/test';
 import { detectBrowsers } from '../config/index.ts';
 import { shot } from '../driver-browser/index.ts';
 import { decodePng } from '../select/index.ts';
-import { addSecret, dropMasks, maskMap, maskText } from '../template/index.ts';
+import { addSecret, dropMasks, maskMap, maskText, typed } from '../template/index.ts';
 import { maskCover } from './maskshot.ts';
 
 let browser: Browser;
@@ -106,6 +106,23 @@ test('a picture that is kept is painted over whoever takes it, and one that is m
   const kept = await shot(page);
   assert.ok(covered(kept, 18) && !covered(kept, 68));
   assert.ok(!covered(await shot(page, { measured: true }), 18));
+  // A secret typed as a picture is taken: the field shows how it begins, and is covered all the same.
+  addSecret('Typed-W9x', { owner });
+  await page.evaluate(() => {
+    const field = document.createElement('input');
+    field.style.cssText = 'position:absolute;left:20px;top:440px;font:16px monospace';
+    document.body.append(field);
+  });
+  for (const type of ['png', 'jpeg'] as const) {
+    let half: Buffer | undefined;
+    await typed('Typed-W9x', async () => {
+      await page.evaluate(() => {
+        document.querySelector('input')!.value = 'Typ';
+      });
+      half = await shot(page, { type });
+    });
+    assert.ok(covered(half!, 250), type);
+  }
   // Beyond the window the boxes stand in the page, not in the window.
   const whole = await shot(page, { fullPage: true });
   assert.ok(covered(whole, 218) && covered(whole, 908) && !covered(whole, 268));

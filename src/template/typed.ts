@@ -35,14 +35,16 @@ interface Typing {
   repeats(own: number[]): void;
 }
 
-/** The secrets a page may still tell of, and until when. */
-const typing = new Set<TypedSecret & { until: number }>();
+/** The secrets a page may still tell of, and until when; `half` while the letters go in. */
+const typing = new Set<TypedSecret & { until: number; half: boolean }>();
 
 /** Give a text to a page by typing it: `type` is told of the masked values in it, if any. */
 export async function typed<T>(text: string, type: (typing?: Typing) => Promise<T>): Promise<T> {
   const now = maskedValues().flatMap(({ value, anyCase }) => {
     const from = anyCase ? text.toLowerCase().indexOf(value.toLowerCase()) : text.indexOf(value);
-    return from < 0 ? [] : [{ text: text.slice(0, from + value.length), from, until: Infinity, value }];
+    return from < 0
+      ? []
+      : [{ text: text.slice(0, from + value.length), from, until: Infinity, half: true, value }];
   });
   if (!now.length) return type();
   const owner = getTestScope();
@@ -70,6 +72,7 @@ export async function typed<T>(text: string, type: (typing?: Typing) => Promise<
       },
     });
   } finally {
+    for (const t of now) t.half = false;
     if (!asked) until(Date.now() + TAIL_MS);
   }
 }
@@ -78,6 +81,15 @@ export async function typed<T>(text: string, type: (typing?: Typing) => Promise<
 export function secretTyped(): boolean {
   for (const t of typing) if (t.until < Date.now()) typing.delete(t);
   return typing.size > 0;
+}
+
+/**
+ * What tells how a secret begins whose letters go in now: a picture taken meanwhile shows the field
+ * half filled, and no mask of the whole finds that. Asked before a page is read, for what it reads.
+ */
+export function halfTyped(): (text: string) => boolean {
+  const now = [...typing].filter((t) => t.half);
+  return (text) => now.some((t) => begins(text, t.text, t.from));
 }
 
 /**

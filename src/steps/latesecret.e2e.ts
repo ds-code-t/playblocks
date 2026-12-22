@@ -116,11 +116,15 @@ ${spec('fifth', GONE)}
   });
   await assert.rejects(runTests(dir, {}, { ...process.env, PLAYBLOCKS_SECRET_CARD: SECRET }), /Gone/);
   const files = filesOf(dir);
-  const told = files.flatMap(([p, text]) =>
-    [...`${p}\n${text}`.matchAll(/(?:(?:for |got |hit |as|about |\/)ZQ?(?![\w])|ZQ7).{0,20}/g)].map(
-      (m) => `${p}: ${m[0]}`,
-    ),
-  );
+  // Three letters or more stand nowhere. Fewer tell next to nothing and are masked by no value, so a
+  // page kept as it shows them keeps them; what the run notes of the page holds none of those either.
+  const noted = /(?:log\.jsonl|record\.json|\.ndjson|perf-trace\.json\.gz)$/;
+  const told = files.flatMap(([p, text]) => {
+    const letters = noted.test(p)
+      ? /(?:(?:for |got |hit |as|about |\/)ZQ?(?![\w])|ZQ7).{0,20}/g
+      : /ZQ7.{0,20}/g;
+    return [...`${p}\n${text}`.matchAll(letters)].map((m) => `${p}: ${m[0]}`);
+  });
   assert.deepEqual([...new Set(told)].slice(0, 20), []);
   // What the page showed is there all the same: once whole, or as far as it stayed.
   const read = (name: RegExp) =>

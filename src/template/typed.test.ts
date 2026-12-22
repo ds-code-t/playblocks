@@ -4,6 +4,7 @@ import {
   addSecret,
   begins,
   dropMasks,
+  halfTyped,
   maskText,
   onBeginnings,
   screenMasks,
@@ -100,4 +101,15 @@ test('what tells how a secret begins, and what of an address may stay', () => {
   assert.equal(withoutBeginnings('https://a.test/x/ZQ/y?q=1#z', tells), 'https://a.test/x/[redacted]');
   assert.equal(withoutBeginnings('https://a.test/x#ZQ7', tells), 'https://a.test/x?[redacted]');
   assert.equal(withoutBeginnings('see https://a.test/ZQ7', tells), '[redacted]');
+});
+
+test('while the letters go in, what tells so far is known for a picture', async () => {
+  addSecret('Sekret-W9x');
+  let during = halfTyped();
+  await typed('Sekret-W9x', async () => {
+    during = halfTyped();
+    assert.ok(during('S') && during('Sek') && !during('Code'));
+  });
+  assert.ok(during('Sek'), 'what was read while they went in, looked at after');
+  assert.ok(!halfTyped()('Sek'), 'the text is whole');
 });
