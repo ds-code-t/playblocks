@@ -91,16 +91,20 @@ export function profileChain(): string[] {
  */
 export function profilesInForce(): string[] {
   let p: string[] = [];
+  let blocks = readingWith;
   try {
-    p = String(currentSettings().profile ?? '')
+    // Asked at each comparison, so the settings are joined once for both.
+    const now = currentSettings();
+    p = String(now.profile ?? '')
       .split(/[\\/]/)
       .filter(Boolean);
+    blocks ??= now.grammar as ProjectDefinitions[] | undefined;
   } catch {}
   return [
     ...activeBranch(),
     ...packsNow(),
     ...p.map((_, i) => p.slice(0, i + 1).join('/')),
-    ...blockGrammar().flatMap((b) => (b.meanings ? [blockProfile(b)] : [])),
+    ...(blocks ?? []).flatMap((b) => (b.meanings ? [blockProfile(b)] : [])),
   ];
 }
 
