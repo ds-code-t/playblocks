@@ -748,7 +748,7 @@ interface Items {
 
 /** The members of a set of elements or of data, or undefined when the description is not one. */
 async function lexItems(q: LexOperand, ctxIn?: RunCtx): Promise<Items | undefined> {
-  if (q.kind !== 'thing' && q.kind !== 'found') return undefined;
+  if (q.kind !== 'thing' && q.kind !== 'found' && q.kind !== 'value') return undefined;
   const ctx = ctxIn ?? (await newCtx({}, info()));
   const found = await lexMembers(q, lexEvaluator(ctx));
   // Data elements go through as their values: `for every Data Row in {{orders}}:`.
@@ -2347,7 +2347,7 @@ const PAGE_SIDE: LoopSide<RunCtx> = {
     const { query } = comparedWhereKept(a, ctx).lex ?? {};
     const set = query?.kind === 'thing' || query?.kind === 'found' ? query : undefined;
     await forEachItem(
-      set ?? e.what,
+      query?.kind === 'value' ? query : (set ?? e.what),
       { need: e.need, context: e.context || !!e.as, shown: e.what },
       async (item, at, k) => {
         if (e.as) await nameMember(e.as, item, e.what, at, set && { of: set, k }, ctx);

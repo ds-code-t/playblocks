@@ -737,6 +737,19 @@ export class Evaluator<N> {
     return { kind: 'fixed', nodes: kept.nodes, by } satisfies Fixed<N> as unknown as O;
   }
 
+  /** The elements a reference names; undefined for one that holds a value. */
+  async kept(q: Value): Promise<N[] | undefined> {
+    const o = (await this.thingOf(q)) as Operand | Fixed<N>;
+    this.noNothing(o);
+    return o.kind === 'fixed' ? o.nodes : undefined;
+  }
+
+  /** A thing is asked for: a reference that names none and holds nothing is told as that, never as a value. */
+  private noNothing(o: Operand | Fixed<N>): void {
+    if (o.kind === 'value' && o.quote === 'template' && !o.filled && this.a.value?.(o) === undefined)
+      throw foundNothing(o, 'the step');
+  }
+
   /**
    * A member of a kept element (`{{row}}'s label`): the element is found again and read as it is now.
    * Undefined for a value that is none, and for one read as a kind of value first.
@@ -1410,6 +1423,7 @@ export class Evaluator<N> {
     const about = asksThing(said)
       ? await this.thingOf(asked, this.ofPresence(said))
       : await this.filled(asked);
+    if (asksThing(said) && said.kind !== 'exists') this.noNothing(about);
     const given = await this.placedAt(said, false);
     const kept = (about as Operand | Fixed<N>).kind === 'fixed' ? (about as unknown as Fixed<N>) : undefined;
     const subject: Operand = kept?.by ?? about;
@@ -1444,8 +1458,9 @@ export class Evaluator<N> {
     const members =
       absent || (meansOne(subject) && subject.article === 'a') ? found : this.meant(subject, found);
     if (claim.kind === 'exists' && !how) {
-      // A member that is not there (an attribute nothing sets, a cookie never kept) reads as nothing.
-      const there = members.filter((m) => 'node' in m || !readsMember(readsAs) || m.value !== undefined);
+      // What is not there reads as nothing: an attribute nothing sets, a cookie never kept, a name nothing was saved as.
+      const names = readsMember(readsAs) || (subject.kind === 'value' && subject.quote === 'template');
+      const there = members.filter((m) => 'node' in m || !names || m.value !== undefined);
       const pass = there.length > 0 !== !!claim.not;
       const held = claim.not ? [] : there;
       return { pass, members: there.length, passed: held.length, held };
@@ -1514,6 +1529,7 @@ export class Evaluator<N> {
     asked = false,
   ): Promise<{ items: Item<N>[]; noAction?: 'no' | 'empty' }> {
     const o = await this.thingOf(given);
+    this.noNothing(o);
     const quant = isNoun(o) ? o.quant : undefined;
     const own = quant ? this.quantifier(quant, o.kind === 'thing' ? o.type : undefined) : undefined;
     if (own?.act) {

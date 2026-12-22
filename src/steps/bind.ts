@@ -3280,7 +3280,24 @@ function openerAction0(o: N, chain: N, c: BindCtx): StepAction {
   const colon = isNode(chain.mark) ? tagOf(chain.mark as N) === 'colon' : tagOf(chain) === 'block';
   // `for every Row`: once for each one, which is `it` there.
   if (filters.length === 1 && isNode(filters[0]) && filters[0].word === 'for') {
-    const obj = take(filters[0]).obj as N;
+    const { obj: over } = take(filters[0]);
+    // `for {{rows}}:`: once for each item of a stored list, or in the one thing it names.
+    if (typeof over === 'string') {
+      if (!isReference(over))
+        throw cannot(filters[0], c.line, 'a loop goes through things, or a list a step saved');
+      return {
+        word: word('repeat'),
+        each: {
+          need: 'every',
+          what: over,
+          context: true,
+          ...(name ? { as: name } : {}),
+          ...(colon ? { colon: true } : {}),
+        },
+        lex: { query: operand(over, c) },
+      };
+    }
+    const obj = over as N;
     // `for all of {{orders}}`: once for each item of a stored list, saved as {{$current}}.
     if (idOf(obj) === 'noun.of' && typeof obj.of === 'string' && isReference(obj.of) && isNode(obj.det)) {
       const w = str((obj.det as N).word);

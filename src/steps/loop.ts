@@ -45,10 +45,15 @@ export const switchedOn = (item: unknown): boolean =>
 /** `for every …` with nothing to go through: it fails, or runs nothing where the setting lets it (`emptyEvery`). */
 export function noneForEvery(what: string): void {
   const how = currentSettings().emptyEvery ?? 'fail';
+  const list = isReference(what);
   if (how === 'fail')
-    throw new PbError('E_NOT_FOUND', `for every ${what}: there is nothing to repeat for`, {
-      possibleCause: `this may be because "every" needs at least one; "for any ${what}" is the form that allows none`,
-    });
+    throw new PbError(
+      'E_NOT_FOUND',
+      `for ${list ? 'all of' : 'every'} ${what}: there is nothing to repeat for`,
+      {
+        possibleCause: `this may be because ${list ? 'a loop' : '"every"'} needs at least one; "for any ${list ? 'of ' : ''}${what}" is the form that allows none`,
+      },
+    );
   if (how === 'warn') recordEvent({ type: 'log', level: 'warn', msg: `every ${what}: none was found` });
 }
 

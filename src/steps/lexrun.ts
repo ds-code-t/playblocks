@@ -62,6 +62,7 @@ import { awaitedGone } from './lists.ts';
 import { truthOf } from './slots.ts';
 import { actedOnWords, membersRead, memberWords, toldByIt, wordsRead } from './nameas.ts';
 import type { Member } from './named.ts';
+import { storedItems } from './loop.ts';
 import { nameElement } from './naming.ts';
 import { readOn, seenOf } from './seen.ts';
 import { ranWithNoKey } from './slots.ts';
@@ -787,6 +788,11 @@ export async function lexMembers(
   if (q.kind === 'found') {
     const { items } = await ev.targets({ ...q, quant: q.quant && 'any' });
     return { values: items.map((x) => ('value' in x ? x.value : undefined)) };
+  }
+  if (q.kind === 'value') {
+    // A reference: the element it names, else the items of what is stored there.
+    const nodes = (await ev.kept(q)) as PageNode[] | undefined;
+    return nodes ? { nodes } : { values: storedItems(`{{${q.text}}}`) ?? [] };
   }
   if (q.kind !== 'thing') return undefined;
   const all = { ...q, quant: undefined };
