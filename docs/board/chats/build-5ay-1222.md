@@ -3,7 +3,7 @@
 status: active
 purpose: Take step 5ay of docs/plan.md, urgent: both sides of a check, and what follows a browser, in their own place, to completion
 started: 2026-12-22T21:26:19Z
-last seen: 2026-12-22T21:55:13Z
+last seen: 2026-12-22T22:21:11Z
 inbox mark: 2026-12-22T22:20:43Z
 
 ## Log
