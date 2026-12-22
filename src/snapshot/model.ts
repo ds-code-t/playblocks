@@ -149,6 +149,8 @@ export interface SNode {
   /** Why it is hidden, or what makes it reachable, in plain words ("display none", "covered by n4"). */
   why?: string;
   box?: Box;
+  /** Where a press on it goes, when it takes no pointer itself: what the page draws for it (`faces.ts`). */
+  press?: string;
   section?: string;
   label?: { ref: string; score: number; text: string };
   fg?: [number, number, number];

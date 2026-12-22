@@ -2,6 +2,7 @@
 // sections, labels, colors). Same input, same output.
 import type * as Linkedom from 'linkedom';
 import { lazyModule, PbError } from '../registry/index.ts';
+import { faceOf } from './faces.ts';
 import { heldRead } from './held.ts';
 import {
   ATTR,
@@ -549,6 +550,7 @@ export class Snapshot {
     this.nodes.forEach((n, k) => {
       this.#level(n, within[k]!);
     });
+    this.#faces(known);
     this.#frameLevels(within);
     this.#chainReveals();
     this.#modalLevels();
@@ -945,6 +947,21 @@ export class Snapshot {
       }
     }
     return undefined;
+  }
+
+  /** A control the page draws itself is seen, and pressed, where its drawing is. */
+  #faces(known: Known): void {
+    if (!this.hasGeometry) return;
+    for (const n of this.nodes) {
+      const face = faceOf(this, n, known);
+      if (!face) continue;
+      const { drawn } = face;
+      n.level = drawn.level;
+      n.reveal = drawn.reveal && [...drawn.reveal];
+      n.why = undefined;
+      n.box = drawn.box;
+      if (!face.own) n.press = drawn.ref;
+    }
   }
 
   /**

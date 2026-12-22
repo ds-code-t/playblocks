@@ -770,7 +770,8 @@ export async function giveGesture(
   const press = async (is?: boolean) => {
     const gesture = gestureOf(name, fields, is);
     if (!gesture) return;
-    const act = () => m.input(s, () => s.driver.act(to.node.ref, gesture), o.signal);
+    const at = () => ('pointer' in gesture && to.node.press) || to.node.ref;
+    const act = () => m.input(s, () => s.driver.act(at(), gesture), o.signal);
     try {
       await act();
     } catch (e) {

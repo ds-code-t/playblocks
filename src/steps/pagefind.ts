@@ -122,8 +122,18 @@ export const whenFound = (l: Locator): ElementSnapshot | undefined => found.get(
 export async function hold(page: Page, snap: Snapshot, driver: BrowserDriver, n: SNode): Promise<Locator> {
   const l = await own('hold', () => holdNode(page, snap, driver, n));
   found.set(l, () => shownBy(snap, n));
+  if (n.press) {
+    const drawing = snap.node(n.press);
+    pressed.set(l, await own('hold', () => holdNode(page, snap, driver, drawing)));
+  }
   return l;
 }
+
+/** The held drawing of a control the page draws itself, by the control's locator. */
+const pressed = new WeakMap<Locator, Locator>();
+
+/** Where the mouse goes for a held element: the element, or what the page draws for it. */
+export const pressedAt = (l: Locator): Locator => pressed.get(l) ?? l;
 
 async function holdNode(page: Page, snap: Snapshot, driver: BrowserDriver, n: SNode): Promise<Locator> {
   const standIn = await standInFor(page, driver, n);

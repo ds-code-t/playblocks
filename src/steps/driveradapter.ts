@@ -73,7 +73,8 @@ export function driverSurface(h: DriverSide, finding: Finding): Surface<SNode> {
       // than a press reported that did nothing (the form behind an open message box is disabled).
       const n = at && (await finding.ready(at, g));
       noteInput(h.kind, g, n?.box);
-      const ref = n?.ref ?? 'page';
+      // A press on a control the page draws itself goes to its drawing.
+      const ref = ('pointer' in g && n?.press) || (n?.ref ?? 'page');
       await h.input(() =>
         page && 'text' in g
           ? feedOf(page).whileTyping(g.text, (untold) => h.driver.act(ref, { ...g, untold }))
@@ -84,7 +85,7 @@ export function driverSurface(h: DriverSide, finding: Finding): Surface<SNode> {
       const drag = h.driver.drag?.bind(h.driver);
       if (!drag) throw new PbError('E_UNSUPPORTED', `this ${h.kind} driver cannot drag`);
       await h.input(() =>
-        drag(from.ref, 'by' in to ? { dx: to.by.x, dy: to.by.y, path } : { ref: to.ref, path }),
+        drag(from.press ?? from.ref, 'by' in to ? { dx: to.by.x, dy: to.by.y, path } : { ref: to.ref, path }),
       );
     },
     look: async (n) => lookOf(n),

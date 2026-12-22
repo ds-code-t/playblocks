@@ -51,6 +51,8 @@ defineDoer('set', async (a, k) => {
   });
 });
 
+/** How long a slider that has not moved yet is waited for after a key (ms). */
+const ANSWERS = 250;
 /** Keys that go straight to a slider's number; past that many, the larger jumps go first. */
 const STRAIGHT = 20;
 
@@ -61,11 +63,11 @@ const STRAIGHT = 20;
  */
 async function slideTo(hit: unknown, want: number, k: DoKit): Promise<void> {
   const read = async () => {
-    const { value, states } = await k.surface.look(hit);
-    const n = Number(value);
-    if (value === undefined || value === '' || Number.isNaN(n))
+    const at = await k.surface.seen(hit);
+    const n = Number(at?.value);
+    if (!at?.value || Number.isNaN(n))
       throw new PbError('E_STATE', 'the slider does not say which number it stands at');
-    if (states.includes('disabled')) throw new PbError('E_STATE', 'it is disabled now');
+    if (await at.state('disabled')) throw new PbError('E_STATE', 'it is disabled now');
     return n;
   };
   let now = await read();
@@ -77,6 +79,9 @@ async function slideTo(hit: unknown, want: number, k: DoKit): Promise<void> {
     const [from, more] = [now, want > now];
     for (let i = 0; i < times; i++) await k.surface.input(undefined, { keys: more ? up : down });
     now = await read();
+    // A page of a script's own may move it a moment after the key.
+    for (const end = Date.now() + ANSWERS; now === from && Date.now() < end; now = await read())
+      await sleep(25);
     return more ? now - from : from - now;
   };
   let step: readonly [string, string] = ['ArrowUp', 'ArrowDown'];

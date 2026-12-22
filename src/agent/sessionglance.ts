@@ -69,8 +69,10 @@ export function notePage(d: Doings, page: Snapshot): void {
 export function noteActed(d: Doings, ref: string, page: Snapshot | undefined): void {
   d.input = true;
   if (ref === 'page') return;
-  const b = page?.byRef.get(ref)?.box;
-  d.acted = { ref, ...(b ? { box: [b.x, b.y, b.w, b.h].map(Math.round).join(',') } : {}) };
+  // Pressed on what the page draws for a control, it is the control that was acted on.
+  const n = page?.nodes.find((x) => x.press === ref) ?? page?.byRef.get(ref);
+  const b = n?.box;
+  d.acted = { ref: n?.ref ?? ref, ...(b ? { box: [b.x, b.y, b.w, b.h].map(Math.round).join(',') } : {}) };
 }
 
 /** The rows since the last look that a rule points out. A new page is in the first line. */

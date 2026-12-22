@@ -460,7 +460,7 @@ async function explainTimeout(e: Error, a: StepAction, ctx: RunCtx): Promise<voi
     const n = snap.node(hit.ref);
     const { coverSaid, revealWords } = await import('./finder.ts');
     const cover = (n.reveal ?? []).find((r) => r.action === 'dismiss');
-    const covered = n.el.getAttribute('data-pb-hit') === '0' || !!cover;
+    const covered = (n.el.getAttribute('data-pb-hit') === '0' && !n.press) || !!cover;
     const why = cover
       ? `covered by ${coverSaid(snap, cover.target)}: a person would wait for it to go, or close it first`
       : n.level === 'hidden'

@@ -13,7 +13,7 @@ import { pageFrame } from './capture.ts';
 import { isStandIn } from './canvasfind.ts';
 import { usesEnabled } from './finder.ts';
 import type { StepAction, Target } from './grammar.ts';
-import { nodeNow } from './pagefind.ts';
+import { nodeNow, pressedAt } from './pagefind.ts';
 import { lookOf, seenOf, takesTyping } from './seen.ts';
 import type { Look, Seen, Surface } from './surface.ts';
 import { feedOf } from '../watch/index.ts';
@@ -85,9 +85,10 @@ interface PageSide {
 /** The page's surface. */
 export function pageSurface(page: Page, side: PageSide): Surface<Locator> {
   const { mode, timeout } = side;
-  const giveInput: Surface<Locator>['input'] = async (at, g) => {
-    if (at && side.once && usesEnabled(g) && !(await at.first().isEnabled({ timeout })))
+  const giveInput: Surface<Locator>['input'] = async (to, g) => {
+    if (to && side.once && usesEnabled(g) && !(await to.first().isEnabled({ timeout })))
       throw new PbError('E_STATE', 'it is disabled now');
+    const at = to && 'pointer' in g ? pressedAt(to) : to;
     if ('pointer' in g && g.pointer === 'move' && g.by) {
       const from = (await mousePoint(page)) ?? { x: 0, y: 0 };
       return moveAlong(page, { x: from.x + g.by.x, y: from.y + g.by.y }, 'straight');
@@ -113,7 +114,8 @@ export function pageSurface(page: Page, side: PageSide): Surface<Locator> {
     // Where the mouse ends up, for a mouse path that starts here.
     if (at && 'pointer' in g) mouseAt.set(page, at);
   };
-  const giveDrag: NonNullable<Surface<Locator>['drag']> = async (from, to, path) => {
+  const giveDrag: NonNullable<Surface<Locator>['drag']> = async (what, to, path) => {
+    const from = pressedAt(what);
     if ('by' in to) {
       // By an offset: press at the centre, move in steps, let go.
       const box = await from.boundingBox({ timeout });
