@@ -3,7 +3,7 @@
 status: active
 purpose: Take step 3o of docs/plan.md: secrets still in clear, each with a test that plants one and finds it in no file of the run, to completion
 started: 2026-12-22T01:11:14Z
-last seen: 2026-12-22T02:18:42Z
+last seen: 2026-12-22T02:32:41Z
 inbox mark: 2026-12-22T02:20:33Z
 
 ## Log
@@ -14,3 +14,4 @@ inbox mark: 2026-12-22T02:20:33Z
 - 2026-12-22T01:22:22Z changed what step-3o touches
 - 2026-12-22T01:57:03Z text part rebased on 3m, its last check running; building the pictures: a kept picture is painted by shot itself
 - 2026-12-22T02:18:42Z text part on main (99efc7f6); pictures and the password field built and tested, last tests and checks running
+- 2026-12-22T02:32:41Z released step-3o: On main in two parts: 99efc7f6 (text) and 330cf48d (pictures, and a password field's value in the record's error-context.md). Calls, second pass and one new bug (a desktop app's pictures are not painted) in docs/open-items.md
