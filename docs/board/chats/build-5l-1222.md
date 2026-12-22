@@ -3,7 +3,7 @@
 status: active
 purpose: Take step 5l of docs/plan.md, urgent: secrets that passes 5c and 5d and step 5e found left in a run's files (ax.json, the log, the library, refs masked), to completion
 started: 2026-12-22T10:39:06Z
-last seen: 2026-12-22T12:47:24Z
+last seen: 2026-12-22T12:47:26Z
 inbox mark: 2026-12-22T12:43:50Z
 
 ## Log
@@ -14,3 +14,4 @@ inbox mark: 2026-12-22T12:43:50Z
 - 2026-12-22T11:34:23Z 5l: all findings built (ax.json, pieces, rewritten in the field, read from a field, refs, pass 5i's 1 and 2); the touching e2e files run now
 - 2026-12-22T11:37:38Z 5l: rebased on 5m; docs written; the touching e2e files are running
 - 2026-12-22T12:10:40Z 5l: rebased on 5g and 5n; e2e files and npm run check running, then it goes on main
+- 2026-12-22T12:47:26Z released step-5l: On main: 70565bdb

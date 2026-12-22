@@ -1,3 +1,0 @@
-chat: build-5l-1222
-since: 2026-12-22T10:39:08Z
-touches: src/template: masking.ts, resolve.ts (maskAs), typed.ts, pieces.ts; src/watch: observer.ts, feed.ts, masker.ts; src/snapshot: a new pointers.ts, snapshot.ts (heldSecret, one method); src/records: a new masked.ts, reporter.ts (its mask), events.ts (append); src/agent/told.ts; src/steps: axtree.ts, heldsecrets.ts, seen.ts, bell.ts (what appeared is named from the masked page), maskshot.ts, failurecopy.ts, recording.ts and pageadapter.ts (one line each), a new fieldsecret.e2e.ts; src/driver-browser/domsnap.ts (inMasked alone); their tests and READMEs; docs/plan.md, docs/open-items.md (5l's lines)
