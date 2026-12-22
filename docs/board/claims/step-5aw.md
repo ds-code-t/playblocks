@@ -1,3 +1,3 @@
 chat: build-5aw-1222
 since: 2026-12-22T20:17:28Z
-touches: to be narrowed once read: src/steps/bind.ts (the binder of 'wait for' alone), waits of downloads and loading marks in src/steps; src/agent/client.ts (hostOps); tests; guide; docs/plan.md, docs/open-items.md (5aw's lines)
+touches: src/steps: a new arrivals.ts (what comes to a page: downloads and answers, from the phrase in front of a wait) with its test; bind.ts (the binder of 'wait for' alone), lists.ts, run.ts (armWait, urlMatcher and armed go to arrivals.ts; ahead's first lines; first in listsOn; case 'wait for'; one line in runActions), ondriver.ts (first; case 'wait for'), lexrun.ts (a wait in lexPhrase), grammar.ts (StepAction.loading goes), hooks.ts (the line of 'wait for loading'); a new waits.e2e.ts; narrowed.test.ts (two refusals); one example each of Download and Loading in definitions.ts/catalog.ts; README of steps, guide; docs/plan.md, docs/open-items.md (5aw's lines)
