@@ -781,20 +781,24 @@ export async function placeholderLetters(
   return out;
 }
 
+/**
+ * One rule of a style sheet: what it is for, and what it says. It is looked for only where one can begin,
+ * so a long address with braces in it (a picture written into the sheet) is read once.
+ */
+const RULE = /(?<=^|[{}])([^{}]+)\{([^{}]*)\}/g;
+
 /** The rules of a style sheet that give a placeholder letters of its own. */
 export function placeholderRulesIn(css: string): { on: string; letters: string }[] {
   if (!/placeholder/.test(css) || !/text-transform/.test(css)) return [];
   const pseudo = /::?(?:-webkit-input-|-moz-|-ms-input-)?placeholder\b/i;
-  return [...css.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{([^{}]*)\}/g)].flatMap(
-    ([, sel, body]) => {
-      const letters = /(?:^|;)\s*text-transform\s*:\s*([\w-]+)/i.exec(body!)?.[1];
-      if (!letters) return [];
-      return sel!
-        .split(',')
-        .filter((part) => pseudo.test(part))
-        .map((part) => ({ on: part.replace(pseudo, '').trim() || '*', letters }));
-    },
-  );
+  return [...css.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(RULE)].flatMap(([, sel, body]) => {
+    const letters = /(?:^|;)\s*text-transform\s*:\s*([\w-]+)/i.exec(body!)?.[1];
+    if (!letters) return [];
+    return sel!
+      .split(',')
+      .filter((part) => pseudo.test(part))
+      .map((part) => ({ on: part.replace(pseudo, '').trim() || '*', letters }));
+  });
 }
 
 /** A rule that shows something while the mouse is over `host`: what it matches then. */
@@ -850,8 +854,7 @@ export function documentSheets(reply: DsReply, sheets: SheetText[]): string[] {
 export function hoverRulesIn(css: string): HoverRule[] {
   const out: HoverRule[] = [];
   const text = css.replace(/\/\*[\s\S]*?\*\//g, '');
-  const re = /([^{}]+)\{([^{}]*)\}/g;
-  for (const m of text.matchAll(re)) {
+  for (const m of text.matchAll(RULE)) {
     const sel = m[1].trim().replace(/^@[^{]*$/, '');
     if (!sel.includes(':hover')) continue;
     const body = m[2];

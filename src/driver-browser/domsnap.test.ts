@@ -48,6 +48,21 @@ test('hover rules that show content are read from a style sheet', () => {
   );
 });
 
+test('a sheet with a long picture written into it is read in no time', () => {
+  const picture = `.y { src: url("data:image/svg+xml,<style>.a{fill:red}</style>${'A'.repeat(400_000)}") }`;
+  const t = performance.now();
+  assert.deepEqual(
+    placeholderRulesIn(`${picture} .x::placeholder { text-transform: none } ${picture}`).map((r) => r.on),
+    ['.x'],
+  );
+  assert.deepEqual(
+    hoverRulesIn(`${picture} .x:hover .in { display: block } ${picture}`).map((r) => r.host),
+    ['.x'],
+  );
+  // Tried from every letter of the picture it takes minutes.
+  assert.ok(performance.now() - t < 2000);
+});
+
 function png(w: number, h: number, rgb: [number, number, number]): Buffer {
   const raw = Buffer.alloc((w * 3 + 1) * h);
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) raw.set(rgb, y * (w * 3 + 1) + 1 + x * 3);
