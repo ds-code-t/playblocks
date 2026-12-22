@@ -135,6 +135,8 @@ export const PACKS: Record<string, PlatformPack> = {
       row: '.MuiDataGrid-row',
       cell: '.MuiDataGrid-cell',
       'column header': '.MuiDataGrid-columnHeader',
+      // A person sees a switch; to the browser it is a checkbox, and only later versions say its role.
+      switch: '.MuiSwitch-input',
     },
   },
   ant: {
