@@ -14,7 +14,7 @@ const EXT = import.meta.filename.slice(-3);
 export const RUN_SETUP = join(dirname(import.meta.filename), '..', 'steps', `runsetup${EXT}`);
 export const RUN_TEARDOWN = join(dirname(import.meta.filename), '..', 'steps', `runteardown${EXT}`);
 /** The ReportPortal block's reporter: always listed, idle while the setting reportPortal is off. */
-const RP_REPORTER = join(dirname(import.meta.filename), '..', 'steps', `reportportal${EXT}`);
+export const RP_REPORTER = join(dirname(import.meta.filename), '..', 'steps', `reportportal${EXT}`);
 
 export function defaultConfig(): Plain {
   const browser = detectBrowsers()[0];
@@ -37,7 +37,7 @@ export function defaultConfig(): Plain {
     forbidOnly: !!process.env.CI,
     retries: 0,
     outputDir: 'test-results',
-    reporter: [['list'], [REPORTER_PATH], [RP_REPORTER]],
+    reporter: [[REPORTER_PATH], ['list'], [RP_REPORTER]],
     globalSetup: RUN_SETUP,
     globalTeardown: RUN_TEARDOWN,
     use,

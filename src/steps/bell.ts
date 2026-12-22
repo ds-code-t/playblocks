@@ -272,17 +272,9 @@ async function captureAppeared(
   if (!shown.length) return;
   b.rung = t;
   // Of the phrase that woke this bell, whatever step runs by now.
-  const stepRef = runningStep()?.ref;
+  const step = runningStep();
   for (const w of shown)
-    b.watch.push({
-      kind: 'dom',
-      sub: 'appeared',
-      role: w.role,
-      target: named(w.words),
-      t,
-      box: w.box,
-      stepRef,
-    });
+    b.watch.push({ kind: 'dom', sub: 'appeared', role: w.role, target: named(w.words), t, box: w.box }, step);
   if (s && !timelineOf(s).keepPictures && s.visual.score === false) return;
   const { attachScreenshot } = await import('./run.ts');
   // What it says may turn out to be a secret: it is called by its words as the test knows them at its end.

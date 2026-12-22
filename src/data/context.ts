@@ -316,6 +316,7 @@ export function softError(softs: Failure[]): Failure & { soft: true } {
 
 /** A step running now. */
 interface RunningStep {
+  title: string;
   /** Its titles as the reports show them, outermost first (`run "Pay" > Pay > click the "Go" Button`). */
   path: string;
   /** What the reporter finds it by among the test's steps (`stepRefs`). */
@@ -421,6 +422,12 @@ async function endingScope<T>(scope: Scope, fn: () => Promise<T>): Promise<T> {
   }
 }
 
+let stepBegins: (step: RunningStep) => () => void = () => () => {};
+/** Be told as each step of a test begins, from inside it, and by what is given back as it ends. */
+export function onStepRun(fn: typeof stepBegins): void {
+  stepBegins = fn;
+}
+
 /**
  * The body as a step of the test's reports, located at the test's call, so records can key it by spec file
  * and line; one called from no code of the test's (what a test left to do at its end) is where the step
@@ -440,10 +447,17 @@ async function reported<T>(
   if (!refs) refsOf.set(info, (refs = stepRefs()));
   return await base.step(
     title,
-    (me?: { titlePath?: string[] }) => {
+    async (me?: { titlePath?: string[] }) => {
       const titles = me?.titlePath?.slice(info.titlePath.length).join(' > ') ?? title;
-      begun?.({ path: outer ? `${outer.path} > ${title}` : title, ref: refs(at, titles), at });
-      return body();
+      const path = outer ? `${outer.path} > ${title}` : title;
+      const step: RunningStep = { title, path, ref: refs(at, titles), at };
+      begun?.(step);
+      const ends = stepBegins(step);
+      try {
+        return await body();
+      } finally {
+        ends();
+      }
     },
     { box, location: at },
   );

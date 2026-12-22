@@ -29,6 +29,8 @@ export interface Focus {
     readonly front?: readonly Focus[];
     readonly tabs: ReadonlyMap<Session, readonly Page[]>;
   };
+  /** The page a call was given. Closed, it leaves the steps nowhere, until their own words lead elsewhere. */
+  readonly given?: Page;
 }
 
 const NOWHERE: Focus = { browsers: [], tabs: new Map(), apps: [], inApp: false };
@@ -41,7 +43,9 @@ interface Strand {
   /** Where its own steps began: what it moves is told from here. */
   from: Focus;
   now: Focus;
-  /** The strands in it that run now, but for those that were given their place. */
+  /** The strands in it that run now, but for those in the background. */
+  within: Set<Strand>;
+  /** Of these, those that were not given their place: they lead the steps around them. */
   running: Set<Strand>;
   /** Where the strands in it that ran at once ended. */
   ends?: Focus[];
@@ -56,6 +60,7 @@ const begun = (of: object, at: Focus, around?: Strand): Strand => ({
   around,
   from: at,
   now: at,
+  within: new Set(),
   running: new Set(),
 });
 
@@ -90,12 +95,16 @@ function after(base: Focus, from: Focus, now: Focus): Focus {
   const front = browser || now.inApp !== from.inApp || now.apps.at(-1) !== from.apps.at(-1) ? now : base;
   const { browsers } = browser ? now : base;
   const either = { front: front.either?.front, tabs: unsure };
+  // What the steps around were given they still have, where nothing here left it.
+  const { given } = base;
+  const kept = !!given && !front.inApp && tabs.get(browsers.at(-1)!)?.at(-1) === given;
   return {
     browsers,
     apps: front.apps,
     inApp: front.inApp,
     tabs,
     ...(either.front || unsure.size ? { either } : {}),
+    ...(kept ? { given } : {}),
   };
 }
 
@@ -138,6 +147,7 @@ export async function ownStrand<T>(
   const since = nowIn(around);
   const me = begun(around.of, at ?? since, around);
   const beside = !at && !background;
+  if (!background) around.within.add(me);
   if (beside) {
     if (around.running.size) around.ends ??= [];
     around.running.add(me);
@@ -145,6 +155,7 @@ export async function ownStrand<T>(
   try {
     return await strand.run(me, fn);
   } finally {
+    around.within.delete(me);
     around.running.delete(me);
     const now = nowIn(me);
     // One given its place has no part in where the steps around it are, unless it went on from there.
@@ -165,10 +176,10 @@ export function beginAt(info: TestInfo | undefined, at: Focus): void {
 /** Where the steps here are. */
 export const focusHere = (info: TestInfo | undefined): Focus => nowIn(here(info));
 
-/** Where the steps of a test are, or, where it was stopped in one, where that one was. */
+/** Where the steps here are, or, while one of them runs, where that one is: where it was stopped, once it was. */
 export function focusLeft(info: TestInfo | undefined): Focus {
   let s = here(info);
-  for (let next: Strand | undefined = s; next; next = [...next.running].at(-1)) s = next;
+  for (let next: Strand | undefined = s; next; next = [...next.within].at(-1)) s = next;
   return nowIn(s);
 }
 
@@ -177,9 +188,12 @@ export function goTo(info: TestInfo | undefined, at: Focus): void {
   Object.assign(here(info), { now: at, ends: undefined });
 }
 
-/** The browser in focus, open or the one before it; none where that cannot be told. */
+/** No browser is in focus and none stands in for it: that cannot be told, or the page given is closed. */
+export const isNowhere = (f: Focus): boolean => !!f.either?.front || !!f.given?.isClosed();
+
+/** The browser in focus, open or the one before it; none where the steps are nowhere. */
 export const browserOf = (f: Focus): Session | undefined =>
-  f.either?.front ? undefined : f.browsers.findLast((s) => !s.closed);
+  isNowhere(f) ? undefined : f.browsers.findLast((s) => !s.closed);
 
 /** The app in focus; one that closes leaves the app before it in focus, else the browser. */
 export const appOfFocus = (f: Focus): App | undefined =>
@@ -198,6 +212,7 @@ export const withBrowser = (f: Focus, s: Session): Focus => ({
   browsers: [...f.browsers.filter((b) => b !== s && !b.closed), s],
   inApp: false,
   either: f.either?.tabs.size ? { tabs: f.either.tabs } : undefined,
+  given: undefined,
 });
 
 /** The same with an app in focus. */
@@ -206,6 +221,7 @@ export const withApp = (f: Focus, app: App): Focus => ({
   apps: [...f.apps.filter((a) => a !== app && !a.closed), app],
   inApp: true,
   either: f.either?.tabs.size ? { tabs: f.either.tabs } : undefined,
+  given: undefined,
 });
 
 /** The same with a tab in front of its browser. */
@@ -214,14 +230,32 @@ export function withTab(f: Focus, s: Session, tab: Page): Focus {
   unsure.delete(s);
   const either = f.either?.front || unsure.size ? { ...f.either, tabs: unsure } : undefined;
   const gone = (f.tabs.get(s) ?? [s.first]).filter((p) => p !== tab && !p.isClosed());
-  return { ...f, tabs: new Map(f.tabs).set(s, [...gone, tab]), either };
+  return { ...f, tabs: new Map(f.tabs).set(s, [...gone, tab]), either, given: undefined };
 }
 
+/** Steps close a page by their own words: where it is the one they were given, they go on where they were before. */
+export async function closing<T>(info: TestInfo | undefined, close: () => Promise<T>): Promise<T> {
+  const { given } = focusHere(info);
+  const open = given && !given.isClosed();
+  const r = await close();
+  if (open && given.isClosed()) goTo(info, { ...focusHere(info), given: undefined });
+  return r;
+}
+
+/** A page given on purpose is where the steps go, or nowhere. */
+export const givenClosed = (): PbError =>
+  new PbError('E_STATE', 'the page this step was given is closed', {
+    possibleCause:
+      'this may be because the page closed itself, or the test closed it; a step that goes on elsewhere says where (in the 1st Browser, …)',
+  });
+
 /**
- * Why steps have no browser, or no tab of one, to act in: of lines that run at once, one went elsewhere.
- * Undefined where they have. `all` is the browsers that are open, in the order they opened.
+ * Why steps have no browser, or no tab of one, to act in: the page they were given is closed, or of lines
+ * that run at once, one went elsewhere. Undefined where they have. `all` is the browsers that are open, in
+ * the order they opened.
  */
 export function unsureSaid(f: Focus, all: readonly Session[], s = browserOf(f)): PbError | undefined {
+  if (f.given?.isClosed()) return givenClosed();
   const tabs = s && f.either?.tabs.get(s);
   const places = f.either?.front
     ? f.either.front.flatMap((x) => {

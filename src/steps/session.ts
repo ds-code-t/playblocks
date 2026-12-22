@@ -25,11 +25,13 @@ import type {
 } from '@playwright/test';
 import { canvasTextHere } from './canvastext.ts';
 import {
+  appOfFocus,
   browserOf,
   type Focus,
   focusHere,
   focusLeft,
   goTo,
+  isNowhere,
   tabIn,
   unsureSaid,
   withBrowser,
@@ -286,7 +288,7 @@ function makeSession(
 
 /** The browser in focus where the steps are; with none gone to that is open, the last that is. */
 const inFocus = (st: TestState, at = focusHere(st.info)): Session | undefined =>
-  browserOf(at) ?? (at.either?.front ? undefined : st.browsers.at(-1));
+  browserOf(at) ?? (isNowhere(at) ? undefined : st.browsers.at(-1));
 
 /** The tab of a browser the steps are in. */
 export function currentTab(info: TestInfo | undefined, s: Session): Page {
@@ -302,7 +304,7 @@ export function placeNow(info: TestInfo | undefined): { browser?: Session; tab?:
   const at = focusHere(info);
   const browser = inFocus(st, at);
   const tab = browser && tabIn(at, browser);
-  return { browser, tab, ...(at.either ? { unsure: unsureSaid(at, st.browsers, browser) } : {}) };
+  return { browser, tab, unsure: unsureSaid(at, st.browsers, browser) };
 }
 
 /** The tab a test's steps were in as it ended: where it was stopped in a line, that line's. */
@@ -312,10 +314,22 @@ export function tabLeft(info: TestInfo | undefined): Page | undefined {
   return browser && tabIn(at, browser);
 }
 
-/** A page as the place where steps begin that are given it: its browser and its tab, and no app over them. */
+/**
+ * The tabs a step is at that runs here: the one it acts in, where a line of it may lead elsewhere, then the
+ * one it goes back to; none in an app.
+ */
+export function tabsHere(info: TestInfo | undefined): (Page | undefined)[] {
+  const st = stateOf(info);
+  return [focusLeft(info), focusHere(info)].map((at) => {
+    const browser = appOfFocus(at) ? undefined : inFocus(st, at);
+    return browser && tabIn(at, browser);
+  });
+}
+
+/** A page as the place where steps begin that are given it: its browser and its tab alone, and no app over them. */
 export function pagePlace(info: TestInfo | undefined, page: Page): Focus {
   const s = sessionWith(info, page);
-  return withTab(withBrowser(focusHere(info), s), s, page);
+  return { ...withTab(withBrowser(focusHere(info), s), s, page), given: page };
 }
 
 /** The steps here go to a tab of a browser: it is in front of the others. */

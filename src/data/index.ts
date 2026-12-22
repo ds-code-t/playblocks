@@ -29,6 +29,7 @@ export {
   RUN_DATA_ENV,
   resetScopes,
   isOwnCode,
+  onStepRun,
   runningStep,
   stepRefs,
   tellsTitles,

@@ -38,6 +38,31 @@ test('defineConfig keeps the raw project values for re-merging', () => {
   assert.deepEqual((built.reporter as unknown[]).at(-1), ['json', { outputFile: summaryFile }]);
 });
 
+test("the reporters a project names run beside PlayBlocks' own", () => {
+  const root = resolve('/x');
+  const names = (project: Record<string, unknown>, built = false) => {
+    const { reporter } = (built ? buildConfig(project, { rootDir: root }) : defineConfig(project)) as {
+      reporter: [string, Record<string, unknown>?][];
+    };
+    return reporter.map(([id, o]) => [id.replace(/^.*[\\/]([a-z]+)\.[jt]s$/, '$1'), ...(o ? [o] : [])]);
+  };
+  const ours = [['reporter'], ['list'], ['reportportal']];
+  assert.deepEqual(names({}), ours);
+  assert.deepEqual(names({ reporter: [['list']] }), ours);
+  assert.deepEqual(names({ reporter: 'dot' }), [['reporter'], ['dot'], ['reportportal']]);
+  // Named by the project itself: with its options, and once.
+  const named = { reporter: [['html'], ['playblocks/reporter', { quiet: true }]] };
+  assert.deepEqual(names(named), [['playblocks/reporter', { quiet: true }], ['html'], ['reportportal']]);
+  // Files are of the project's folder, wherever the run's own config stands.
+  const files = { reporter: [['./own.ts'], ['junit', { outputFile: 'out/j.xml', suite: 'a/b' }]] };
+  assert.deepEqual(names(files, true), [
+    ['reporter', { rootDir: root }],
+    ['own'],
+    ['junit', { outputFile: join(root, 'out', 'j.xml'), suite: 'a/b' }],
+    ['reportportal'],
+  ]);
+});
+
 test('summary from a JSON report', () => {
   const s = summarize({
     stats: { expected: 2, unexpected: 1, flaky: 0, skipped: 0, duration: 10.4 },

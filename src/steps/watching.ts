@@ -2,15 +2,17 @@
 // watch.ndjson, and a failed test also gets diagnosis.md, a short summary for an agent.
 // PLAYBLOCKS_WATCH=0 turns it off.
 import { writeFileSync } from 'node:fs';
+import { AsyncLocalStorage } from 'node:async_hooks';
 import type { Page, TestInfo } from '@playwright/test';
-import { currentTestInfo as testNow, runningStep } from '../data/index.ts';
+import { currentTestInfo as testNow, onStepRun, runningStep } from '../data/index.ts';
 import { begins, maskPieces, maskStamp, maskText, repeated, typed, withoutTyped } from '../template/index.ts';
 import { currentSettings, onBlockProfile, timelineOf } from '../settings/index.ts';
-import { diagnose, setWatchMasker, Watch, type WatchRow } from '../watch/index.ts';
+import { diagnose, setWatchMasker, Watch, type WatchRow, type WatchStep } from '../watch/index.ts';
 import { bellListens, startBell } from './bell.ts';
 import { failureCopyLines, failureEvidence } from './failurecopy.ts';
 import { investigationOf } from './investigate.ts';
 import { recordingLines, recordPage } from './recording.ts';
+import { tabsHere } from './session.ts';
 
 setWatchMasker({
   mask: maskText,
@@ -31,7 +33,7 @@ function testWatch(ti: TestInfo | undefined): Watch | undefined {
   if (!ti || off()) return undefined;
   let w = watches.get(ti);
   if (!w) {
-    w = new Watch({ file: ti.outputPath('watch.ndjson'), own: 'step' });
+    w = new Watch({ file: ti.outputPath('watch.ndjson'), own: 'step', stepOf: (page) => stepOn(ti, page) });
     watches.set(ti, w);
     maskedThen.set(ti, maskStamp());
   }
@@ -42,6 +44,8 @@ function testWatch(ti: TestInfo | undefined): Watch | undefined {
 export async function watchPage(ti: TestInfo | undefined, page: Page | undefined): Promise<void> {
   if (!page || typeof page.on !== 'function') return;
   const w = testWatch(ti);
+  const step = runningStep();
+  if (step && !openedIn.has(page)) openedIn.set(page, step.ref);
   await w?.attach(page);
   // The timeline in force for the test from its page's start (the master block, the launch block).
   await watchDensity(ti);
@@ -69,9 +73,39 @@ export function diagnoseUpTo(ti: TestInfo, failedAt?: string): void {
   upTo.set(ti, next ? next.seq - 1 : (rows.at(-1)?.seq ?? 0));
 }
 
-/** Mark the step that is running, so every row carries it. */
-export function watchStep(ti: TestInfo | undefined, title: string): void {
-  if (ti && watches.has(ti)) watches.get(ti)!.step(title, runningStep()?.ref);
+/** A step that runs now, and the tabs it is at: the one it acts in, then the one it goes back to. */
+interface Running extends WatchStep {
+  tabs: () => (Page | undefined)[];
+}
+/** The steps of each test that run now, in the order they began. */
+const running = new WeakMap<TestInfo, Set<Running>>();
+/** The step each page was opened in. */
+const openedIn = new WeakMap<Page, number>();
+
+onStepRun(({ title, ref }) => {
+  const ti = testNow();
+  if (!ti) return () => {};
+  const here = AsyncLocalStorage.snapshot();
+  const step: Running = { title, ref, at: Date.now(), tabs: () => here(() => tabsHere(ti)) };
+  const all = running.get(ti) ?? new Set();
+  running.set(ti, all.add(step));
+  watches.get(ti)?.begins(title);
+  return () => void all.delete(step);
+});
+
+/**
+ * The step a page's rows are of: the innermost that runs there now, a step that acts there before one that
+ * will come back to it. Where none is on the page itself (a popup the step opened) it is the one that is in
+ * its browser, or that opened it; where there is none either, what the page does is of no step.
+ */
+function stepOn(ti: TestInfo, page: Page): WatchStep | undefined {
+  const all = [...(running.get(ti) ?? [])].reverse().map((step) => ({ step, tabs: step.tabs() }));
+  const found =
+    all.find(({ tabs }) => tabs[0] === page) ??
+    all.find(({ tabs }) => tabs[1] === page) ??
+    all.find(({ tabs }) => tabs[0]?.context() === page.context()) ??
+    all.find(({ step }) => step.ref === openedIn.get(page));
+  return found?.step;
 }
 
 /**

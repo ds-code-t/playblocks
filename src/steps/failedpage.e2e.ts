@@ -1,7 +1,8 @@
 // A failed test keeps the page its failure was on: the browser and the tab the failing step was in,
 // also where the line that led there has gone back since, and in a test that opened its own browser, as
 // it was then, whatever `afterEach` did to it since. A failure that was tried and passed over names no
-// page; one outside every step is on the page in focus.
+// page; one outside every step is on the page in focus. A page a step is given is where it goes: closed, no
+// other is taken for it.
 import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
@@ -33,6 +34,31 @@ test('Second: a step in another browser, the line back where it was', async ({ p
   void page;
   await three();
   await pb('in the "Alice" Browser, click the "Nope" Button', { timeout: 300 });
+});
+test('Own: a step given a page that is closed', async ({ page, context }) => {
+  await page.goto(\`\${process.env.PAGES}/Own\`);
+  const other = await context.newPage();
+  await other.close();
+  const closed = { page: other, timeout: 300 };
+  await expect(pb('click the "Go" Button', closed)).rejects.toThrow('the page this step was given is closed');
+  await expect(pb.test('the "Go" Button is visible', closed)).rejects.toThrow('the page this step was given is closed');
+  // One that closes while a step looks at it says that, and nothing of how it was looked at.
+  const soon = await context.newPage();
+  await soon.goto(\`\${process.env.PAGES}/First\`);
+  setTimeout(() => void soon.close(), 700);
+  await expect(pb('wait for the "Never" Button', { page: soon, timeout: 3000 })).rejects.toThrow('the tab is closed');
+  // Between two phrases, in a tab and in a browser of its own: the ones after it press nowhere.
+  const apart = await context.browser()!.newContext();
+  for (const other of [await context.newPage(), await apart.newPage()]) {
+    setTimeout(() => void other.close(), 400);
+    const line = 'wait for 1 second, then click the "Go" Button';
+    await expect(pb(line, { page: other, timeout: 300 })).rejects.toThrow('the page this step was given is closed');
+  }
+  await expect(page.locator('#went')).toHaveText('0');
+  // Closed by the line's own words, it leaves the tab before it.
+  await pb('close the Tab, then click the "Go" Button', { page: await context.newPage() });
+  await expect(page.locator('#went')).toHaveText('1');
+  await pb('click the "Nope" Button', { timeout: 300 });
 });
 test('First: a tab the line led to', async ({ page }) => {
   void page;
@@ -135,6 +161,21 @@ test.describe('a clean-up in steps that goes on', () => {
     await pb('ensure the "Nope" Button is visible', { timeout: 300 });
   });
 });
+test.describe('a clean-up that fails in the same words', () => {
+  const save = () => pb('click the "Nope" Button', { timeout: 300 });
+  test.afterEach(async ({ page }, info) => {
+    await page.goto(\`\${process.env.PAGES}/Gone\`);
+    await (info.title.includes('caught') ? save().catch(() => {}) : save());
+  });
+  test('Own: the page as the test failed, the one of the clean-up caught', async ({ page }) => {
+    await page.goto(\`\${process.env.PAGES}/Own\`);
+    await save();
+  });
+  test('Own: the page as the test failed, then the clean-up', async ({ page }) => {
+    await page.goto(\`\${process.env.PAGES}/Own\`);
+    await save();
+  });
+});
 test('First: a test that opens its own browser', async () => {
   await pb(at('First'));
   await pb('click the "Nope" Button', { timeout: 300 });
@@ -158,7 +199,7 @@ test('a failed test keeps the page its failure was on', async (t) => {
     const name = (req.url ?? '').slice(1);
     res.setHeader('content-type', 'text/html');
     res.end(
-      `<!doctype html><title>${name}</title><h1>${name}</h1><button>Go</button><a href="/Second" target="_blank">Second</a>`,
+      `<!doctype html><title>${name}</title><h1>${name}</h1><button onclick="went.textContent++">Go</button><i id="went">0</i><a href="/Second" target="_blank">Second</a>`,
     );
   });
   await new Promise<void>((done) => pages.listen(0, '127.0.0.1', done));

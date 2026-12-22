@@ -137,7 +137,18 @@ import {
   setStored,
   storedFacts,
 } from './browserprops.ts';
-import { appOfFocus, beginAt, browserOf, type Focus, focusHere, goTo, ownStrand, tabIn } from './focus.ts';
+import {
+  appOfFocus,
+  beginAt,
+  browserOf,
+  closing,
+  type Focus,
+  focusHere,
+  givenClosed,
+  goTo,
+  ownStrand,
+  tabIn,
+} from './focus.ts';
 import { inScreen, screenElement } from './screen.ts';
 import { newMoment, pageFrame } from './capture.ts';
 import { pageSurface } from './pageadapter.ts';
@@ -167,7 +178,7 @@ import { maybePause, noteStep, scopeVerdict, takeRequest } from './breakpoints.t
 import { type HookInfo, type HookKit, runHooks, runTriggerItem } from './hooks.ts';
 import './convert.ts';
 import { readStep, saveIt, type SavePlaces, slotKit, text, written, writtenText } from './slots.ts';
-import { watchDensity, watchPage, watchStep } from './watching.ts';
+import { watchDensity, watchPage } from './watching.ts';
 import { noteFailingElement, recordPage } from './recording.ts';
 import { syncAudit } from './auditblock.ts';
 import { phraseCost, profileIfAsked } from './phrasecost.ts';
@@ -402,6 +413,7 @@ registerSource(
 useStepRunner((fn) => ownStrand(info(), fn));
 // A flow given a user on purpose acts as that user (otherwise the test's user), and one given a page is in it.
 onFlowStart(async (input, scope, opts) => {
+  refuseClosed(input.page as Page | undefined);
   if (input.page) beginAt(info(), pagePlace(info(), input.page as Page));
   if (typeof input.user === 'string' && input.user) setActor(info(), keyOf(input.user), scope);
   if (opts.profile) await startProfile(scope, opts.profile as string | SettingsPatch);
@@ -1328,10 +1340,10 @@ export function pageInFocus(): Page | undefined {
 /** The phrases go on where the steps are: a step may have gone to another browser or tab since the last one. */
 function focusCtx(ctx: RunCtx): void {
   const at = focusHere(ctx.ti);
-  const { browser, tab } = placeNow(ctx.ti);
+  const { browser, tab, unsure } = placeNow(ctx.ti);
   if (at === ctx.focus && browser === ctx.session) return;
   ctx.focus = at;
-  if ((!browser && !at.either) || (browser === ctx.session && tab === ctx.page)) return;
+  if ((!browser && !at.either && !unsure) || (browser === ctx.session && tab === ctx.page)) return;
   ctx.session = browser;
   moveTo(ctx, tab!);
 }
@@ -2716,7 +2728,7 @@ async function runTensedCheck(a: StepAction, ctx: RunCtx): Promise<void> {
   await preResolve(asked, ctx);
   // What holds now held a moment ago too.
   const held =
-    (await lineHolds([asked], ctx, 200)) ||
+    (await lineHolds({ actions: [asked] }, ctx, 200)) ||
     (await heldSince(asked, since, {
       page,
       place: ctx.at,
@@ -3615,7 +3627,7 @@ async function onPage(a: StepAction, ctx: RunCtx): Promise<unknown> {
       // What the line looked in is of the page it left.
       moveTo(ctx, page);
       for (const line of login.steps) await runInline(line, ctx);
-      if (login.check && !(await lineHolds((await readLine(login.check)).actions, ctx, 5000)))
+      if (login.check && !(await lineHolds(await readLine(login.check), ctx, 5000)))
         throw new PbError('E_STATE', `logged in to "${name}", but the check "${login.check}" is still false`);
       await noteAppVersion(name, { ...app.def, url: app.url }, page, ctx.ti);
       return;
@@ -3688,7 +3700,8 @@ async function onPage(a: StepAction, ctx: RunCtx): Promise<unknown> {
     case 'dismiss': {
       if (a.kind === 'browser') {
         const named = a.value !== undefined || a.tab || a.index !== undefined || a.owner;
-        await closeBrowser(ctx.ti, named ? await findBrowser(ctx.ti, browserPick(a, ctx)) : undefined);
+        const s = named ? await findBrowser(ctx.ti, browserPick(a, ctx)) : undefined;
+        await closing(ctx.ti, () => closeBrowser(ctx.ti, s));
         ctx.session = undefined;
         focusCtx(ctx);
         return;
@@ -3704,7 +3717,8 @@ async function onPage(a: StepAction, ctx: RunCtx): Promise<unknown> {
         return;
       }
       const named = a.value !== undefined || a.tab || a.index !== undefined;
-      await (named ? await tabOf(a, ctx) : ctx.page).close();
+      const shut = named ? await tabOf(a, ctx) : ctx.page;
+      await closing(ctx.ti, () => shut.close());
       if (s) {
         const tab = currentTab(ctx.ti, s);
         if (ctx.page !== tab) moveTo(ctx, tab);
@@ -4059,9 +4073,13 @@ const askingSide = (timeout: number): LoopSide<RunCtx> => ({
 /**
  * Whether a line holds, asked without failing: what `pb.test` answers, and the check of a login and of a
  * reused step. It runs from its openers to its end as any line does; each check waits up to the time
- * given, and the first that fails makes the answer no.
+ * given, and the first that fails makes the answer no, but for one that is tried.
  */
-async function lineHolds(actions: StepAction[], ctx: RunCtx, timeout: number): Promise<boolean> {
+async function lineHolds(
+  { actions, ifItFails }: Pick<Plan, 'actions' | 'ifItFails'>,
+  ctx: RunCtx,
+  timeout: number,
+): Promise<boolean> {
   const there = PAGE_SIDE.enter(ctx);
   try {
     // In a scope of its own, as a step is: it reads the user of the moment, and leaves nothing behind.
@@ -4072,7 +4090,8 @@ async function lineHolds(actions: StepAction[], ctx: RunCtx, timeout: number): P
     return true;
   } catch (e) {
     if (!passable(e)) throw e;
-    return false;
+    // Nothing in a line under `try` makes it fail, whether the word stands in front of all of it or not.
+    return ifItFails === 'ignore';
   } finally {
     PAGE_SIDE.leave(ctx, there);
   }
@@ -4168,6 +4187,11 @@ function passOver(sentence: string, name?: string): undefined {
   }
   recordEvent({ type: 'skipped', sentence });
   if (name) tellRun(name, { $status: 'skipped' });
+}
+
+/** No step begins in a page that is closed. */
+function refuseClosed(page: Page | undefined): void {
+  if (page?.isClosed?.()) throw givenClosed();
 }
 
 /** Steps that go on by themselves from where the steps around them are, or in the page they are given. */
@@ -4365,7 +4389,7 @@ async function lineStep(
         told,
         () =>
           gather(saved, async () => {
-            watchStep(ti, told);
+            refuseClosed(opts.page);
             // "Since the last block" starts at the step before this one (past checks).
             noteBlockStart(ti);
             await recordChanges(ctx.page);
@@ -4627,7 +4651,7 @@ async function reuseStep(sentence: string, opts: PbOptions, ctx: RunCtx): Promis
       return step(`${sentence} (kept from earlier in this run)`, async () => {
         const s = focusedBrowser(ctx.ti);
         if (s && kept.state) await restoreState(s, kept.state);
-        if (opts.check && !(await lineHolds((await readLine(opts.check)).actions, ctx, 5000))) {
+        if (opts.check && !(await lineHolds(await readLine(opts.check), ctx, 5000))) {
           // What was kept no longer works: run the step again and keep the new result.
           rmSync(file, { force: true });
           return runAndKeep();
@@ -4666,7 +4690,10 @@ const namedSentences = new Map<string, string>();
  * allowed; the default wait is one second.
  */
 pb.test = (sentence: string, opts: { page?: Page; timeout?: number } = {}): Promise<boolean> =>
-  stepsOn(opts.page, () => lineAsked(sentence, opts.timeout));
+  stepsOn(opts.page, () => {
+    refuseClosed(opts.page);
+    return lineAsked(sentence, opts.timeout);
+  });
 
 async function lineAsked(sentence: string, timeout = 1000): Promise<boolean> {
   refuseLeftOver('the check');
@@ -4683,7 +4710,7 @@ async function lineAsked(sentence: string, timeout = 1000): Promise<boolean> {
     );
   const ti = info();
   const ctx = await newCtx({}, ti, plan.actions[0]);
-  const ok = await lineHolds(plan.actions, ctx, timeout);
+  const ok = await lineHolds(plan, ctx, timeout);
   recordEvent({ type: 'check', sentence, result: ok });
   return ok;
 }

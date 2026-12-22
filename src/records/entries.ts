@@ -5,6 +5,7 @@ import type { RequestLink } from './links.ts';
 import { createHash } from 'node:crypto';
 import type { Cost, TestCost } from '../own/index.ts';
 import { AT_FAILURE, entityText } from './moments.ts';
+import { FRAMEWORK, saidBy } from './saidby.ts';
 
 /** One log entry (one line of log.jsonl). Defaults are left out. */
 export interface Entry {
@@ -111,9 +112,6 @@ export class Templates {
     return this.list.find((t) => t.id === id)?.tokens.join(' ');
   }
 }
-
-/** Frames that belong to tools, not the project: Playwright, Node, PlayBlocks itself, dependencies. */
-const FRAMEWORK = /node_modules|node:internal|\(node:|[\\/]playblocks[\\/](dist|src)[\\/]|<anonymous>/;
 
 /** Whose a frame of a tool's is. */
 const toolOf = (frame: string): string =>
@@ -513,6 +511,8 @@ export function buildEntries(b: BuildInput, tpl: Templates): { entries: Entry[];
             ? Date.parse(w.at)
             : t0;
     const kind = String(w.kind ?? w.type ?? 'event');
+    // The steps are entries of their own.
+    if (kind === 'step') continue;
     // The input track: the pointer's path, presses, the wheel, clicks and keys, with their times.
     if (kind === 'input') {
       const parent = stepAt(w.st) ?? test;
@@ -593,24 +593,18 @@ export function buildEntries(b: BuildInput, tpl: Templates): { entries: Entry[];
     const words = said(e)?.replace(/^\w*Error: /, '');
     return !!words && msg.endsWith(`: ${words}`);
   };
-  // Where several say it, it is of those at its place in the test's code, and of those the last: what the
-  // test let fail before it tried the same again is none of its errors.
-  const placeOf = (stack: string | undefined) => (stack ? foldStack(stack).inApp : undefined);
-  const placed = new Map(steps.map((e, i) => [e, placeOf(b.steps[i].stack)]));
-  const sayer = (err: BuildInput['errors'][number]): Entry | undefined => {
-    const exact = own.filter((e) => said(e) === err.msg);
-    const all = exact.length ? exact : own.filter((e) => ends(err.msg, e));
-    const place = placeOf(err.stack);
-    return (place && all.findLast((e) => placed.get(e) === place)) || all.at(-1);
-  };
-  const saidBy = new Map<object, Entry | undefined>();
-  for (const err of b.errors.toReversed()) {
-    const e = sayer(err);
-    saidBy.set(err, e);
-    if (e) own.splice(own.indexOf(e), 1);
-  }
+  const stackOf = new Map(steps.map((e, i) => [e, b.steps[i].stack]));
+  const sayer = saidBy(
+    b.errors,
+    own,
+    (err, left) => {
+      const exact = left.filter((e) => said(e) === err.msg);
+      return exact.length ? exact : left.filter((e) => ends(err.msg, e));
+    },
+    (e) => stackOf.get(e),
+  );
   for (const err of b.errors) {
-    const at = saidBy.get(err) ?? stoppedBy(b.ms) ?? test;
+    const at = sayer.get(err) ?? stoppedBy(b.ms) ?? test;
     if (err === b.errors[0] && at.st) test.d = { ...(test.d as object), failed: at.st };
     const { folded } = foldStack(err.stack ?? err.msg);
     const phrase = [...entries].reverse().find((e) => e.k === 'phrase' && e.ok === false)?.msg ?? '';

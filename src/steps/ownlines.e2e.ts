@@ -80,8 +80,11 @@ test('a claim asked with an opener, a condition, a loop and a mode word', async 
       'for every Region, ensure the Heading in it is visible',
       'in the "Header" Region, verify the "Hello ada" Heading is visible',
       'if the "Nope" Button is visible, ensure "a" is "b", else ensure "b" is "b"',
+      'try the "Nope" Button is visible',
+      'in the "Header" Region, try the Heading is "None yet"',
+      'ensure "b" is "b", then try "a" is "b"',
     ),
-  ).toEqual([true, true, true, true, true, true]);
+  ).toEqual([true, true, true, true, true, true, true, true, true]);
   expect(
     await asked(
       'in the "Orders" Region, ensure the Heading is "Hello ada"',

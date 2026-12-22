@@ -2,7 +2,16 @@
 // process) reads them at the end of the attempt. No IPC is needed: both sides compute the same file
 // from the project output folder, test id, and retry.
 import { createHash } from 'node:crypto';
-import { appendFileSync, closeSync, existsSync, mkdirSync, openSync, readSync, statSync } from 'node:fs';
+import {
+  appendFileSync,
+  closeSync,
+  existsSync,
+  mkdirSync,
+  openSync,
+  readSync,
+  rmSync,
+  statSync,
+} from 'node:fs';
 import { join } from 'node:path';
 import type { TestInfo } from '@playwright/test';
 import {
@@ -119,6 +128,14 @@ function append(ti: TestInfo, event: PbEvent, when = whenNow()): void {
       },
       live,
     );
+}
+
+/**
+ * A test is over. With no reporter of PlayBlocks' in the run nobody reads what it recorded, nor takes out
+ * of it what turned out to be a secret after it was written, so it goes with the test.
+ */
+export function dropUnread(ti: TestInfo): void {
+  if (!process.env[RUN_KEY]) rmSync(eventsFile(ti.project.outputDir, ti.testId, ti.retry), { force: true });
 }
 
 /**

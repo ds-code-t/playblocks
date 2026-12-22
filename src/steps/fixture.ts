@@ -89,7 +89,8 @@ function recordForSuite(info: TestInfo): void {
 
 /** Playwright's test with scoped data and the page registered for pb(). */
 // Records are written by PlayBlocks' reporter; a --reporter on the command line replaces the
-// config's reporters, and with them the records. Said once per worker.
+// config's reporters, and with them the records, as a config not made with defineConfig may leave it out.
+// Said once per worker.
 let recordsChecked = false;
 function warnIfNoRecords(info: TestInfo): void {
   if (recordsChecked) return;
@@ -316,6 +317,7 @@ export const test: TestType<
         releaseTestLocks(info);
         // Its slot and lease on a machine go back; how it went feeds the machine's record.
         await remoteTestEnd(info).catch(() => undefined);
+        dropUnread(info);
       }
     },
     { auto: true },
@@ -365,7 +367,7 @@ export const test: TestType<
 });
 
 export { expect };
-import { cleanUp, recordEvent, REPORTER_PATH, RESULTS_DIR } from '../records/index.ts';
+import { cleanUp, dropUnread, recordEvent, REPORTER_PATH, RESULTS_DIR } from '../records/index.ts';
 import { canvasTextHere } from './canvastext.ts';
 import { RP_PICTURES_ANNOTATION } from './rpannotation.ts';
 import { failedPages } from './failedpage.ts';

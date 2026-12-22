@@ -157,6 +157,12 @@ function frameMarkup(html: string): string {
 const pictureAs = (recipe: Recipe) =>
   recipe.picture === 'png' ? ({ type: 'png' } as const) : ({ type: 'jpeg', quality: 70 } as const);
 
+const closedTab = () =>
+  new PbError('E_STATE', 'the tab is closed', {
+    possibleCause:
+      'this may be because the page closed itself, or the test closed it, before this step was done with it',
+  });
+
 export class BrowserDriver implements Driver {
   readonly kind = 'browser' as const;
   readonly page: Page;
@@ -226,9 +232,11 @@ export class BrowserDriver implements Driver {
         } catch (e) {
           // DOMSnapshot is experimental in the protocol: a failed call falls back to the walker, and says so.
           why = `DOMSnapshot failed (${(e as Error).message.split('\n')[0]})`;
+          if (/has been closed|Target closed/.test(why)) throw closedTab();
         }
       }
     }
+    if (this.page.isClosed()) throw closedTab();
     this.lastBase = { base: 'walker', why };
     if (opts.reach) mayRun(`reading this page in the page (${why})`, sourceLevel('dom'), opts.reach);
     return this.#fromPage(recipe, why, !!opts.canvasText);

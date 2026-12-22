@@ -59,7 +59,18 @@ export interface WatchInput {
   [field: string]: unknown;
 }
 
+/** A step of a test, as its rows tell it. */
+export interface WatchStep {
+  title: string;
+  /** What a record finds it by. */
+  ref: number;
+  /** When it began (ms). */
+  at: number;
+}
+
 interface WatchOptions {
+  /** The step a page's rows are of now: the one that runs there. None (the default) where none does. */
+  stepOf?: (page: Page) => WatchStep | undefined;
   /** Rows kept in memory (default 5000). */
   ring?: number;
   /** Spill every row to this NDJSON file (rotated once at maxKb). */
@@ -273,8 +284,6 @@ export class Watch {
   #ownInputEnded = 0;
   #ownInputAt = 0;
   #own: 'agent' | 'step';
-  /** When the step now running began. */
-  #stepAt = 0;
 
   /** PlayBlocks' own input starts (a click, typing): input rows from now on are not the person's. */
   ownInputStart(): void {
@@ -298,8 +307,8 @@ export class Watch {
    * at most 4 async hops and none that repeats (a timer set with setInterval, an animation frame);
    * anything else is the background (a poll, the page's own start, a timer from an earlier step).
    */
-  #causeOf(now: number, hops: string[]): 'step' | 'background' {
-    const fresh = this.#ownInputAt >= this.#stepAt && now - this.#ownInputAt <= 5000 && this.#ownInputAt > 0;
+  #causeOf(now: number, hops: string[], step: WatchStep | undefined): 'step' | 'background' {
+    const fresh = !!step && this.#ownInputAt >= step.at && now - this.#ownInputAt <= 5000;
     const repeats = hops.some((h) => /^(setInterval|requestAnimationFrame)\b/.test(h));
     return fresh && hops.length <= 4 && !repeats ? 'step' : 'background';
   }
@@ -347,10 +356,7 @@ export class Watch {
   #armed = new Set<CrSession>();
   #recent = new Map<string, number>();
   #waiters = new Set<Waiter>();
-  #step?: string;
-  #stepRef?: number;
-  /** What each step is called, by what a record finds it by: a row may come after its step. */
-  #stepNames = new Map<number, string>();
+  #stepOf: (page: Page) => WatchStep | undefined;
   #pages = new WeakSet<Page>();
   #bodies = new Map<string, NetBody & { pending?: Promise<void> }>();
   #bodyDir?: string;
@@ -368,6 +374,7 @@ export class Watch {
     this.#bodyCap = o.bodyCap && o.bodyCap > 0 ? o.bodyCap : BODY_CAP;
     this.#bodyCapLight = this.#bodyCap;
     this.#own = o.own ?? 'agent';
+    this.#stepOf = o.stepOf ?? (() => undefined);
     if (this.#file) mkdirSync(dirname(this.#file), { recursive: true });
     if (this.#bodyDir) mkdirSync(this.#bodyDir, { recursive: true });
   }
@@ -447,25 +454,19 @@ export class Watch {
     })().catch(() => undefined);
   }
 
-  /** The step now running: every row carries it until the next one, with what a record finds it by. */
-  step(title: string | undefined, ref?: number): void {
-    this.#step = title;
-    this.#stepRef = ref;
-    if (title && ref !== undefined) this.#stepNames.set(ref, title);
-    this.#stepAt = Date.now();
-    if (title) this.push({ kind: 'step', sub: 'start', title });
+  /** A step begins. */
+  begins(title: string): void {
+    this.push({ kind: 'step', sub: 'start', title });
   }
 
-  /** Add a row, of the step running now unless it says which it is of (`stepRef`). */
-  push(r: WatchInput): WatchRow | undefined {
+  /** Add a row, of the step given: of none without one. */
+  push(r: WatchInput, step?: Pick<WatchStep, 'title' | 'ref'>): WatchRow | undefined {
     if (this.#kinds && !this.#kinds.has(r.kind)) return undefined;
-    const ref = r.stepRef as number | undefined;
-    const step = ref === undefined ? this.#step : this.#stepNames.get(ref);
     const row: WatchRow = {
       seq: ++this.#seq,
       at: new Date().toISOString(),
       ...r,
-      ...(step && r.kind !== 'step' ? { step, stepRef: ref ?? this.#stepRef } : {}),
+      ...(step ? { step: step.title, stepRef: step.ref } : {}),
     } as WatchRow;
     for (const [k, v] of Object.entries(row)) if (v === undefined || v === '') delete row[k];
     for (const k of WORDS) if (row[k] !== undefined) row[k] = words(row[k]);
@@ -545,16 +546,24 @@ export class Watch {
     });
   }
 
-  /** Watch a page: Playwright events, the change feed, and Chromium's own log. */
+  /**
+   * Watch a page: Playwright events, the change feed, and Chromium's own log. A row is of the step that
+   * runs on the page as it comes, and all that a request brings is of the step that sent it.
+   */
   async attach(page: Page, o: { page?: boolean } = {}): Promise<void> {
     if (this.#pages.has(page)) return;
     this.#pages.add(page);
-    const req = new WeakMap<Request, { id: number; t0: number }>();
+    const req = new WeakMap<Request, { id: number; t0: number; step?: WatchStep }>();
     let ids = 0;
+    const push = (r: WatchInput) => this.push(r, this.#stepOf(page));
+    const pushNet = (r: Request, row: WatchInput) => {
+      const sent = req.get(r);
+      return this.push(row, sent ? sent.step : this.#stepOf(page));
+    };
     page.on('console', (m) => {
       const hit = new Set<string>();
       const loc = m.location();
-      const row = this.push({
+      const row = push({
         kind: 'console',
         sub: m.type(),
         level: siteIcon(loc?.url) ? 'info' : levelOf(m.type()),
@@ -585,24 +594,21 @@ export class Watch {
       const text = words(cap(redactText(e.message.split('\n')[0], hit)));
       const said = words(frames) as string[];
       const first = frames[0];
+      const step = this.#stepOf(page);
       // Map before the row is published, so a reader never sees the generated frame first.
       void (async () => {
         const mapped = first ? await mappedFrame(first).catch(() => undefined) : undefined;
         const stack = mapped ? [mapped, ...said.slice(1)] : said;
-        this.push({
-          kind: 'error',
-          sub: 'exception',
-          level: 'error',
-          text,
-          ...(stack.length ? { stack } : {}),
-        });
+        const row = { sub: 'exception', level: 'error', text, ...(stack.length ? { stack } : {}) };
+        this.push({ kind: 'error', ...row }, step);
       })();
     });
     page.on('request', (r) => {
       const hit = new Set<string>();
       const id = ++ids;
-      req.set(r, { id, t0: Date.now() });
-      this.push({
+      const from = r.redirectedFrom();
+      req.set(r, { id, t0: Date.now(), step: from ? req.get(from)?.step : this.#stepOf(page) });
+      pushNet(r, {
         kind: 'net',
         sub: 'request',
         id,
@@ -618,7 +624,7 @@ export class Watch {
     page.on('response', (res) => {
       const r = res.request();
       const m = req.get(r);
-      this.push({
+      pushNet(r, {
         kind: 'net',
         sub: 'response',
         id: m?.id,
@@ -661,7 +667,7 @@ export class Watch {
       const timing = r.timing();
       const meta = netMeta.get(r.url());
       const redirects = chainOf(r);
-      this.push({
+      pushNet(r, {
         kind: 'net',
         sub: 'finished',
         id: m?.id,
@@ -687,7 +693,7 @@ export class Watch {
     });
     page.on('requestfailed', (r) => {
       const m = req.get(r);
-      this.push({
+      pushNet(r, {
         kind: 'net',
         sub: 'failed',
         level: 'error',
@@ -701,9 +707,9 @@ export class Watch {
     });
     page.on('websocket', (ws) => {
       const url = redactUrl(ws.url(), new Set());
-      this.push({ kind: 'ws', sub: 'opened', url });
+      push({ kind: 'ws', sub: 'opened', url });
       const frame = (sub: string) => (f: { payload: string | Buffer }) =>
-        this.push({
+        push({
           kind: 'ws',
           sub,
           url,
@@ -712,32 +718,31 @@ export class Watch {
         });
       ws.on('framesent', frame('sent'));
       ws.on('framereceived', frame('received'));
-      ws.on('close', () => this.push({ kind: 'ws', sub: 'closed', url }));
+      ws.on('close', () => push({ kind: 'ws', sub: 'closed', url }));
     });
     // A crash: Playwright's own event, since Inspector events need a domain the watch does not enable.
     page.on('crash', () =>
       this.#once('crash', () =>
-        this.push({ kind: 'log', sub: 'crash', level: 'error', text: 'the page crashed' }),
+        push({ kind: 'log', sub: 'crash', level: 'error', text: 'the page crashed' }),
       ),
     );
     page.on('dialog', (d) => {
       // With a listener, Playwright leaves the dialog open: the page waits for an answer, and the
       // session reports it as a blocking state until `dialog accept|dismiss` answers it.
-      const row = this.push({ kind: 'dialog', sub: d.type(), text: cap(d.message()) });
+      const row = push({ kind: 'dialog', sub: d.type(), text: cap(d.message()) });
       this.openDialog = { type: d.type(), message: cap(d.message()), seq: row?.seq ?? 0, answer: d };
     });
     page.on('download', (d) =>
-      this.push({ kind: 'download', sub: 'started', file: d.suggestedFilename(), url: d.url() }),
+      push({ kind: 'download', sub: 'started', file: d.suggestedFilename(), url: d.url() }),
     );
     page.on('popup', (p) => {
-      this.push({ kind: 'popup', sub: 'opened', url: p.url() });
+      push({ kind: 'popup', sub: 'opened', url: p.url() });
       void this.attach(p, o);
     });
     page.on('framenavigated', (f) => {
-      if (f === page.mainFrame())
-        this.push({ kind: 'nav', sub: 'committed', url: redactUrl(f.url(), new Set()) });
+      if (f === page.mainFrame()) push({ kind: 'nav', sub: 'committed', url: redactUrl(f.url(), new Set()) });
     });
-    page.on('close', () => this.push({ kind: 'nav', sub: 'closed' }));
+    page.on('close', () => push({ kind: 'nav', sub: 'closed' }));
     if (o.page !== false) {
       // The person's own input and the page's changes, from the change feed the moment they happen.
       const feed = feedOf(page);
@@ -750,7 +755,7 @@ export class Watch {
         // only the person's input is `person: true`, with its path.
         const own = r.kind === 'input' && this.#byOwn(now);
         if (own && r.sub === 'path') return;
-        this.push({
+        push({
           ...r,
           ...(Array.isArray(pts) ? { pts: pts.map(([ago, x, y]) => [now - ago, x, y]) } : {}),
           ...(/^(down|up|wheel)$/.test(String(r.sub)) ? { t: now } : {}),
@@ -769,7 +774,7 @@ export class Watch {
           e.entry.source === 'network'
         )
           return;
-        this.push({
+        push({
           kind: 'log',
           sub: e.entry.source,
           level: levelOf(e.entry.level),
@@ -795,7 +800,7 @@ export class Watch {
         const why = [cors, why0].filter(Boolean).join('; ');
         const text = cap(`${e.issue.code.replace(/Issue$/, '')}${why ? ` (${why})` : ''}`);
         this.#once(`issue:${e.issue.code}:${url ?? ''}`, () =>
-          this.push({
+          push({
             kind: 'log',
             sub: 'issue',
             level: 'warn',
@@ -826,7 +831,7 @@ export class Watch {
         netMeta.set(ev.request.url, {
           ...prev,
           initiator: frame ? `${frame.url}:${frame.lineNumber + 1}` : ev.initiator?.type,
-          ...(stack ? { stack, cause: this.#causeOf(Date.now(), stack.slice(1)) } : {}),
+          ...(stack ? { stack, cause: this.#causeOf(Date.now(), stack.slice(1), this.#stepOf(page)) } : {}),
         });
       });
       cdp.on('Network.responseReceived', (e) => {
@@ -854,7 +859,7 @@ export class Watch {
       });
       cdp.on('Inspector.targetCrashed', () =>
         this.#once('crash', () =>
-          this.push({ kind: 'log', sub: 'crash', level: 'error', text: 'the page crashed' }),
+          push({ kind: 'log', sub: 'crash', level: 'error', text: 'the page crashed' }),
         ),
       );
       // A history navigation that missed the back-forward cache: a Page event, sent only to a
@@ -864,11 +869,11 @@ export class Watch {
         cdp.on('Page.backForwardCacheNotUsed', (e) => {
           const ev = e as { notRestoredExplanations?: { reason?: string }[] };
           const reason = ev.notRestoredExplanations?.[0]?.reason ?? 'not restored';
-          this.push({ kind: 'log', sub: 'bfcache', level: 'warn', text: cap(reason) });
+          push({ kind: 'log', sub: 'bfcache', level: 'warn', text: cap(reason) });
         });
       }
       cdp.on('Network.eventSourceMessageReceived', (e) => {
-        this.push({
+        push({
           kind: 'net',
           sub: 'eventsource',
           id: e.requestId,

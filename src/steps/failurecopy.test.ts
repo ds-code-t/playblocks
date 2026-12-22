@@ -39,6 +39,7 @@ test('diagnosis below the level page reads the composite from outside only: a pa
   // A browser without DevTools: no session can be opened, so only the reader in the page is left.
   const inPage: string[] = [];
   const page = {
+    isClosed: () => false,
     context: () => ({
       newCDPSession: async () => {
         throw new Error('no DevTools here');

@@ -1,17 +1,19 @@
 // The page a test's failure was on. A line may lead into another browser or tab and be back where it
 // was once it has failed, and what runs after a failure (`afterEach`) may change the page, so the page is
 // noted and read as the failure happens, with its error; at the test's end the error the test failed with
-// says which of them it was. A failure that was tried and passed over is none of the test's errors, so its
+// says which of them it was, by its words and its place in the test's code: a clean-up may fail in the same
+// words on a page of its own. A failure that was tried and passed over is none of the test's errors, so its
 // page is not asked for.
 import type { Page, TestInfo } from '@playwright/test';
 import { own } from '../own/index.ts';
+import { saidBy } from '../records/index.ts';
 import type { FailureRead } from './failurecopy.ts';
 import { answered, outcome } from './outcome.ts';
 import { tabLeft } from './session.ts';
 
 interface Failed {
   /** What was thrown, asked for its message at the end: causes are added and secrets masked on its way out. */
-  error: { message: string };
+  error: { message: string; stack?: string };
   page: Page;
   /** When, as the rows of its page's watch say it. */
   at: string;
@@ -87,14 +89,18 @@ interface FailedPages {
 /** The pages a failed test's files are about, by the errors the test failed with. */
 export function failedPages(ti: TestInfo, own: Page | undefined): FailedPages {
   const softs = outcome(ti).softs.map((s) => firstLine(s.message));
-  const errors = ti.errors.map((e) => firstLine(e.message ?? e.value ?? ''));
-  const all = failures.get(ti) ?? [];
+  const says = (e: TestInfo['errors'][number]) => firstLine(e.message ?? e.value ?? '');
+  const of = saidBy(
+    ti.errors,
+    failures.get(ti) ?? [],
+    (e, left) => left.filter((f) => says(e).includes(firstLine(f.error.message))),
+    (f) => f.error.stack,
+  );
   failures.delete(ti);
-  const noted = (error?: string) =>
-    error === undefined ? undefined : all.findLast((f) => error.includes(firstLine(f.error.message)));
-  const each = errors.map(noted);
+  const failed = (e?: TestInfo['errors'][number]) => (e ? of.get(e) : undefined);
+  const each = ti.errors.map(failed);
   const [first] = each;
-  const hard = noted(errors.find((e) => !softs.some((s) => e.includes(s))));
+  const hard = failed(ti.errors.find((e) => !softs.some((s) => says(e).includes(s))));
   return {
     page: first?.read?.page ?? [first?.page, tabLeft(ti), own].find((p) => p && !p.isClosed()),
     ...(first?.read ? { read: first.read } : {}),

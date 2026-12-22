@@ -8,6 +8,7 @@ import {
   appOfFocus,
   beginAt,
   browserOf,
+  closing,
   type Focus,
   focusHere,
   focusLeft,
@@ -132,6 +133,37 @@ test('a run in the background begins where the steps are, and moves nobody', asy
   assert.equal(await line(undefined, 10), 'Own');
   assert.equal(await done, 'Alice, Alice > Orders');
   assert.equal(at(ti), 'Own');
+});
+
+test('a page given that closes leaves the steps nowhere, until their own words lead elsewhere', async () => {
+  const { ti, own, alice, line } = begin();
+  let open = true;
+  const close = async () => void (open = false);
+  const page = { isClosed: () => !open } as unknown as Page;
+  alice.pages.push(page);
+  const place = { ...withTab(withBrowser(focusHere(ti), alice), alice, page), given: page };
+  await ownStrand(
+    ti,
+    async () => {
+      assert.equal(await line(), 'Alice 3');
+      await close();
+      assert.equal(await line(), '?', 'nor has a line in them another');
+      const why = unsureSaid(focusHere(ti), [own, alice])?.message;
+      assert.equal(why, 'the page this step was given is closed');
+      await line(own);
+      assert.equal(at(ti), 'Own');
+    },
+    { at: place },
+  );
+  open = true;
+  await ownStrand(
+    ti,
+    async () => {
+      await closing(ti, close);
+      assert.equal(at(ti), 'Alice', 'closed by the steps themselves, it leaves the one before it');
+    },
+    { at: place },
+  );
 });
 
 test('a step given its place has no part in where the others are, unless it goes on from there', async () => {

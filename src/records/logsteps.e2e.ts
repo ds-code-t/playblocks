@@ -1,7 +1,10 @@
 // Under which step a run's log puts what happened: the step that did it, whatever its title says. A flow's
 // steps, a line written twice, steps around steps, two flows at once and what a test's end cuts off.
 import assert from 'node:assert/strict';
+import { once } from 'node:events';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { freshProject } from '../../scripts/testkit.ts';
@@ -9,6 +12,10 @@ import { runTests } from '../config/index.ts';
 import { ops } from '../record-tools/index.ts';
 import type { OpContext } from '../registry/index.ts';
 import { type Entry, type RunRecord, readLog } from './index.ts';
+
+/** A page whose button says so in the console, and asks for something that takes a while. */
+const shop = (who: string) =>
+  `<!doctype html><title>${who}</title><h1>${who}</h1><button onclick="console.log('${who} added'); fetch('/${who}/sent')">Add</button>`;
 
 const SPEC = `import { afterTest, entity, expect, flow, pb, step, test } from 'playblocks';
 
@@ -79,6 +86,32 @@ test('tried before', async () => {
       if (i === 2) throw e;
     }
 });
+const at = (who) => process.env.SHOP + who;
+flow('Fill', async () => {
+  await add();
+  await pb('wait for 1 second');
+});
+test('what the page says', async ({ page }) => {
+  await page.goto(at('own'));
+  await add();
+  await page.evaluate(() => console.log('in no step'));
+  await step('Mine', async () => page.evaluate(() => console.log('in Mine')));
+  await pb('run "Fill"', { name: 'filled', reuse: 'run' });
+  await pb('ensure the "own" Heading is visible');
+  await page.evaluate(() => console.log('after the last'));
+});
+flow('Own', async () => {
+  for (let i = 0; i < 3; i++) await add();
+});
+flow('Of Alice', async () => {
+  for (let i = 0; i < 3; i++) await pb('in the "Alice" Browser, click the "Add" Button');
+});
+test('two browsers at once', async ({ page }) => {
+  await page.goto(at('own'));
+  await pb('open a new Browser as "Alice"');
+  await pb('navigate to "' + at('alice') + '", then switch to the 1st Browser');
+  await Promise.all([pb('run "Own"'), pb('run "Of Alice"')]);
+});
 test('fails softly', async () => {
   await pb('verify the "Nope" Heading is visible', { timeout: 300 });
   await add();
@@ -114,13 +147,34 @@ function told({ entries }: Run): string[] {
 
 const ADD = 'click the "Add" Button: console, phrase';
 
+/** What the pages of the shop said and asked for, each with the step it stands under. */
+function saidUnder({ entries }: Run): string[] {
+  const title = (st?: number) => entries.find((e) => e.k === 'step' && e.st === st)?.msg ?? '-';
+  return entries.flatMap((e) => {
+    const what = /\b(own|alice) added|in no step|in Mine|after the last/.exec(e.msg)?.[0];
+    const sent = /\/(own|alice)\/sent/.exec(e.msg)?.[1];
+    if (e.k === 'console' && what) return [`${title(e.st)}: ${what}`];
+    if (e.k !== 'net' || !(sent || e.msg === '200')) return [];
+    return [`${title(e.st)}: ${sent ? `${sent} asks` : 'answer'}`];
+  });
+}
+
 test('what a run logs stands under the step that did it, and the run failed at the step it says', async (t) => {
   const dir = freshProject(t, {
     'playwright.config.ts':
       "import { defineConfig } from 'playblocks';\nexport default defineConfig({ workers: 1 });\n",
     'steps.spec.ts': SPEC,
   });
-  await runTests(dir, {}, process.env).catch(() => undefined);
+  const server = createServer((q, a) => {
+    const [, who, sent] = (q.url ?? '').split('/');
+    a.setHeader('content-type', 'text/html');
+    // Answered as the step after the one that asked runs.
+    setTimeout(() => a.end(sent ? 'ok' : shop(who)), sent ? 150 : 0);
+  }).listen(0, '127.0.0.1');
+  t.after(() => server.close());
+  await once(server, 'listening');
+  const SHOP = `http://127.0.0.1:${(server.address() as AddressInfo).port}/`;
+  await runTests(dir, {}, { ...process.env, SHOP }).catch(() => undefined);
   const results = join(dir, 'playblocks-results');
   const runs = new Map<string, Run>();
   for (const launch of readdirSync(results).filter((d) => existsSync(join(results, d, 'launch.json'))))
@@ -198,6 +252,36 @@ test('what a run logs stands under the step that did it, and the run failed at t
     '8 ensure the "Thanks" Heading is visible: phrase',
     '9 ensure the "Thanks" Heading is visible: phrase, error',
   ]);
+  // What a page says and asks for is of the step that runs there: a line of a login, a step of the test's own
+  // or none, and what a request brings is of the step that asked, though it comes in the next.
+  const click = 'click the "Add" Button';
+  const asked = (who: string, line = click) => [
+    `${line}: ${who} added`,
+    `${line}: ${who} asks`,
+    `${line}: answer`,
+  ];
+  assert.deepEqual(
+    saidUnder(run('what the page says')).sort(),
+    [
+      '-: answer',
+      '-: in no step',
+      'Mine: in Mine',
+      '-: after the last',
+      ...asked('own'),
+      ...asked('own'),
+    ].sort(),
+  );
+  const both = saidUnder(run('two browsers at once')).filter((l) => /added|asks|answer/.test(l));
+  const alice = `in the "Alice" Browser, ${click}`;
+  for (const [who, line] of [
+    ['own', click],
+    ['alice', alice],
+  ])
+    assert.deepEqual(
+      both.filter((l) => l.startsWith(`${line}: `)).sort(),
+      [1, 2, 3].flatMap(() => asked(who, line)).sort(),
+    );
+  assert.equal(both.length, 2 + 2 * 9, both.join('\n'));
   // Each error of a step's says where the test calls it, in Playwright's own reports too.
   const calls = (words: string) =>
     SPEC.split('\n').flatMap((l, i) => (l.includes(words) ? [`steps.spec.ts:${i + 1}`] : []));

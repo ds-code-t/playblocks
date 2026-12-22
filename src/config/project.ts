@@ -5,7 +5,7 @@ import { pathToFileURL } from 'node:url';
 import { REPORTER_PATH } from '../records/index.ts';
 import { PbError } from '../registry/index.ts';
 import { freezeSystem } from '../template/index.ts';
-import { defaultConfig, envConfig, RUN_SETUP, RUN_TEARDOWN } from './defaults.ts';
+import { defaultConfig, envConfig, RP_REPORTER, RUN_SETUP, RUN_TEARDOWN } from './defaults.ts';
 import { type Layer, mergeLayers, type Plain, type SourcedValue } from './merge.ts';
 
 const CONFIG_NAMES = [
@@ -45,6 +45,7 @@ export function defineConfig<T extends object>(project: T = {} as T): T {
   freezeSystem();
   const { merged } = mergeLayers(layers(project as Plain));
   withRunHooks(merged, rawProject(project));
+  merged.reporter = reportersOf(merged);
   Object.defineProperty(merged, RAW, { value: rawProject(project), enumerable: false });
   return merged as T;
 }
@@ -59,6 +60,37 @@ function withRunHooks(merged: Plain, project: Plain): void {
   const ownTeardown = list(project.globalTeardown).filter((x) => x !== RUN_TEARDOWN);
   merged.globalSetup = ownSetup.length ? [RUN_SETUP, ...ownSetup] : RUN_SETUP;
   merged.globalTeardown = ownTeardown.length ? [...ownTeardown, RUN_TEARDOWN] : RUN_TEARDOWN;
+}
+
+/** Where a reporter of Playwright's writes, by the name of its option. */
+const WRITES_TO = ['outputFile', 'outputFolder', 'outputDir'];
+
+/**
+ * The reporters of a run: those a project names run beside PlayBlocks' own, which writes the records and
+ * takes the run's secrets out of its files. Ours comes first: it masks what each step says before any other
+ * is told of it. With the project's folder, what a reporter's entry says of files is of that folder.
+ */
+function reportersOf(merged: Plain, rootDir?: string): unknown[][] {
+  const all = (Array.isArray(merged.reporter) ? merged.reporter : [merged.reporter]).map(
+    (r: unknown): unknown[] => (Array.isArray(r) ? r : [r]),
+  );
+  const isOurs = ([id]: unknown[]) => id === REPORTER_PATH || id === 'playblocks/reporter';
+  const [id, options] = all.find(isOurs) ?? [REPORTER_PATH];
+  const ours =
+    rootDir === undefined ? [id, options] : [REPORTER_PATH, { rootDir, ...((options as Plain) ?? {}) }];
+  const others = all.filter((r) => !isOurs(r) && r[0] !== RP_REPORTER);
+  const inRoot = (p: unknown) => (typeof p === 'string' && rootDir !== undefined ? resolve(rootDir, p) : p);
+  const placed = others.map(([name, opts]) => [
+    typeof name === 'string' && /^\.\.?[\\/]/.test(name) ? inRoot(name) : name,
+    ...(opts
+      ? [
+          Object.fromEntries(
+            Object.entries(opts as Plain).map(([k, v]) => [k, WRITES_TO.includes(k) ? inRoot(v) : v]),
+          ),
+        ]
+      : []),
+  ]);
+  return [ours.filter((x) => x !== undefined), ...placed, [RP_REPORTER]];
 }
 
 interface BuildOptions {
@@ -84,14 +116,7 @@ export function buildConfig(project: unknown, opts: BuildOptions): Plain {
       ...(p.outputDir ? { outputDir: abs(p.outputDir) } : {}),
     }));
   }
-  const own = (entry: unknown[]) => entry[0] === REPORTER_PATH || entry[0] === 'playblocks/reporter';
-  const reporters = (Array.isArray(merged.reporter) ? merged.reporter : [[merged.reporter]])
-    .map((r: unknown) => {
-      const entry = Array.isArray(r) ? r : [r];
-      return own(entry) ? [REPORTER_PATH, { rootDir: opts.rootDir, ...(entry[1] ?? {}) }] : entry;
-    })
-    // PlayBlocks' own first: it masks what each step says before any other reporter is told of it.
-    .sort((a: unknown[], b: unknown[]) => Number(own(b)) - Number(own(a)));
+  const reporters = reportersOf(merged, opts.rootDir);
   if (opts.summaryFile) reporters.push(['json', { outputFile: opts.summaryFile }]);
   // A run started from inside another run keeps its own output folder and reuses the outer run's
   // web servers, which are already up.

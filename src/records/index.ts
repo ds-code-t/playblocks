@@ -3,6 +3,7 @@ import { dirname, join } from 'node:path';
 
 export {
   currentStepPath,
+  dropUnread,
   entity,
   eventsAfter,
   onCutSecrets,
@@ -42,6 +43,7 @@ export { harOf, otelOf, perfettoOf, type HarRow } from './export.ts';
 export { pinLaunch, pruneOnce, pruneRecords } from './prune.ts';
 export { cleanUp, localResults, readCleanUp } from './cleanup.ts';
 export { runPointer } from './paths.ts';
+export { saidBy } from './saidby.ts';
 export { readScreen, type Said, saidOn, type ScreenWords } from './screen.ts';
 export {
   brief,

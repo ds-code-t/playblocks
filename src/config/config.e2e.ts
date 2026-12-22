@@ -1,4 +1,7 @@
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { test } from 'node:test';
 import { freshProject } from '../../scripts/testkit.ts';
 import { showConfig } from './index.ts';
@@ -58,10 +61,48 @@ test('esm', async ({ page }) => {
 });`,
   });
   assert.equal((await runTests(dir, {})).passed, 1);
-  const { spawnSync } = await import('node:child_process');
   const r = spawnSync(process.execPath, ['node_modules/@playwright/test/cli.js', 'test', '--reporter=dot'], {
     cwd: dir,
     encoding: 'utf8',
   });
   assert.equal(r.status, 0, r.stdout + r.stderr);
+});
+
+/** The files of a folder that hold a word, a zip's insides aside. */
+const holding = (dir: string, word: string): string[] =>
+  readdirSync(dir, { recursive: true, withFileTypes: true })
+    .filter((e) => e.isFile() && !e.parentPath.includes('node_modules'))
+    .map((e) => join(e.parentPath, e.name))
+    .filter((f) => !f.endsWith('.spec.ts') && readFileSync(f, 'latin1').includes(word));
+
+test('reporters a project names run beside the records, and without a reporter of ours no password is left', async (t) => {
+  const dir = freshProject(t, {
+    'package.json': '{ "type": "module" }\n',
+    'playwright.config.ts':
+      "import { defineConfig } from 'playblocks';\nexport default defineConfig({ reporter: [['./mine.ts'], ['junit', { outputFile: 'out/j.xml' }]] });\n",
+    'mine.ts': `import { writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+export default class Mine {
+  onEnd() { writeFileSync(join(import.meta.dirname, 'mine.txt'), 'ran'); }
+}
+`,
+    'typed.spec.ts': `import { data, expect, pb, test } from 'playblocks';
+test('typed', async ({ page }) => {
+  await page.setContent('<label>Password <input type="password"></label>');
+  data.set('word', ['Qz7', 'horse', '41'].join('-'));
+  await pb('enter "{{word}}" into the "Password" Textbox');
+  await expect(page.locator('input')).toHaveValue(/horse/);
+});
+`,
+  });
+  assert.equal((await runTests(dir, {})).passed, 1);
+  assert.ok(existsSync(join(dir, 'playblocks-results')));
+  assert.ok(existsSync(join(dir, 'mine.txt')));
+  assert.ok(existsSync(join(dir, 'out', 'j.xml')));
+  assert.deepEqual(holding(dir, 'Qz7-horse-41'), []);
+  const cli = ['node_modules/@playwright/test/cli.js', 'test', '--reporter=dot'];
+  const r = spawnSync(process.execPath, cli, { cwd: dir, encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.match(r.stderr, /PLAYBLOCKS_NO_RECORDS/);
+  assert.deepEqual(holding(dir, 'Qz7-horse-41'), []);
 });

@@ -7,6 +7,7 @@ export {
   Watch,
   type WatchInput,
   type WatchRow,
+  type WatchStep,
 } from './watch.ts';
 export { setWatchMasker } from './masker.ts';
 export { type FeedStamp, feedMarksSource, feedOf } from './feed.ts';

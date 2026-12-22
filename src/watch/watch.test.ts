@@ -2,10 +2,11 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { diagnose, redactText, Watch } from './index.ts';
 
-test('rows are numbered, carry the running step, and read by cursor, kind, level, text and fields', async () => {
+test('rows are numbered, carry the step they are of, and read by cursor, kind, level, text and fields', async () => {
   const w = new Watch({ ring: 10 });
-  w.step('click the "Buy" Button');
-  w.push({ kind: 'console', sub: 'log', level: 'info', text: 'ready' });
+  const buy = { title: 'click the "Buy" Button', ref: 1 };
+  w.begins(buy.title);
+  w.push({ kind: 'console', sub: 'log', level: 'info', text: 'ready' }, buy);
   w.push({ kind: 'console', sub: 'error', level: 'error', text: 'boom' });
   w.push({ kind: 'net', sub: 'request', id: 1, method: 'GET', url: 'https://x/api/orders' });
   w.push({ kind: 'net', sub: 'response', id: 1, status: 500, level: 'error', ms: 12 });
@@ -16,6 +17,7 @@ test('rows are numbered, carry the running step, and read by cursor, kind, level
   assert.deepEqual(rows, [{ seq: 5, sub: 'response' }]);
   assert.equal(next, 5);
   assert.equal(w.read({}).rows[1].step, 'click the "Buy" Button');
+  assert.equal(w.read({}).rows[2].step, undefined);
   // A long poll returns as soon as a matching row arrives.
   setTimeout(() => w.push({ kind: 'input', sub: 'click', target: 'button "OK"', person: true }), 30);
   const t0 = Date.now();
@@ -36,14 +38,11 @@ test('secrets are redacted before a row is kept', () => {
 
 test('diagnose summarises errors, failed requests, console problems and the last input', () => {
   const w = new Watch();
-  w.step('submit the order');
-  w.push({
-    kind: 'error',
-    sub: 'exception',
-    level: 'error',
-    text: 'TypeError: x is undefined',
-    stack: ['pay (app.js:10:3)'],
-  });
+  const stack = ['pay (app.js:10:3)'];
+  w.push(
+    { kind: 'error', sub: 'exception', level: 'error', text: 'TypeError: x is undefined', stack },
+    { title: 'submit the order', ref: 1 },
+  );
   w.push({ kind: 'net', sub: 'request', id: 7, method: 'POST', url: '/api/pay' });
   w.push({ kind: 'net', sub: 'response', id: 7, status: 502, ms: 40 });
   w.push({ kind: 'console', sub: 'warning', level: 'warn', text: 'slow' });
