@@ -291,7 +291,7 @@ export function lex(engine: Engine, text: string): LexResult {
         const unit = word && (!known || known.info?.kind === 'unit' || known.info?.kind === 'measure');
         const [before, after] = [text.slice(0, i), text.slice(i + n.length)];
         // Several points make no number: a version, an address.
-        const one = /^-?\d+(?:\.\d+)?$/.test(n);
+        const one = n.split('.').length < 3;
         return {
           ok: false,
           at: i,

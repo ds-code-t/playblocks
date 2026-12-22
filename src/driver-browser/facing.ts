@@ -102,7 +102,7 @@ const shares = (st: Turned): boolean =>
   !/\b(paint|strict|content)\b/.test(st.contain ?? '');
 
 /** What stands with its back to the viewer in a document: all of it, and what of it is not drawn. */
-export interface Backs<N> {
+interface Backs<N> {
   back: ReadonlySet<N>;
   gone: ReadonlySet<N>;
 }

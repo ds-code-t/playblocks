@@ -798,7 +798,7 @@ export function placeholderRulesIn(css: string): { on: string; letters: string }
 }
 
 /** A rule that shows something while the mouse is over `host`: what it matches then. */
-export interface HoverRule {
+interface HoverRule {
   full: string;
   host: string;
   /** It turns it round (a card that flips): what shows is its other side. */

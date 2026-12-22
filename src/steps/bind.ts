@@ -1906,10 +1906,10 @@ defineBinder('resume', () => ({ clock: 'resume' }));
  */
 function lengthOf(r: Reading, v: VerbInput): number | undefined {
   if (isNode(r) && idOf(r) === 'lit.amount') return msOf(r);
-  if (typeof r === 'string' ? r.startsWith('{{') : !VALUE_NODES.has(idOf(r))) return undefined;
+  if (typeof r === 'string' ? isReference(r) : !VALUE_NODES.has(idOf(r))) return undefined;
   const o = operand(r, v.ctx);
   if (o.kind !== 'value') return undefined;
-  const written = o.quote === 'double' && !o.text.includes('{{') && (!o.vtype || o.vtype === 'duration');
+  const written = o.quote === 'double' && !hasReference(o.text) && (!o.vtype || o.vtype === 'duration');
   if (written) {
     const read = readValue(o.text, 'duration');
     if (read.ok && !isBareNumber(o.text) && Number(read.plain) >= 0) return Number(read.plain);
@@ -1919,7 +1919,7 @@ function lengthOf(r: Reading, v: VerbInput): number | undefined {
       ? 'how long a month or a year is depends on its date: a time is said in weeks, days or less (30 days)'
       : o.quote === 'number' || isBareNumber(o.text)
         ? `its unit is missing (${o.text} seconds)`
-        : o.text.includes('{{') || o.quote === 'template'
+        : hasReference(o.text) || o.quote === 'template'
           ? UNIT_AFTER
           : /^\s*-\s*\d/.test(o.text)
             ? 'time runs on, never back'
