@@ -3,7 +3,7 @@
 status: active
 purpose: Take step 6c-1a of docs/plan.md: profiles, the shape and the grammar (docs/review/2026-12-21-6c-design.md, sections 2, 6 and 7, parts 1 and 2 of 6c-1), to completion
 started: 2026-12-22T05:44:08Z
-last seen: 2026-12-22T08:11:17Z
+last seen: 2026-12-22T08:23:39Z
 inbox mark: 2026-12-22T06:00:37Z
 
 ## Log
@@ -19,3 +19,4 @@ inbox mark: 2026-12-22T06:00:37Z
 - 2026-12-22T07:40:13Z 6c-1a: rebased on 3t-2, unit tests pass; waits for its gap.
 - 2026-12-22T07:53:26Z 6c-1a: rebased on 3w; waits for its gap.
 - 2026-12-22T08:11:17Z 6c-1a: npm run check passes on 3w; waits for its gap after 3t-3, 6d-1a, 6d-2, 5d.
+- 2026-12-22T08:23:39Z 6c-1a: rebased on 3t-3 as one commit, touched unit tests pass; waits after 6d-1a, 6d-2, 3z, 5d.
