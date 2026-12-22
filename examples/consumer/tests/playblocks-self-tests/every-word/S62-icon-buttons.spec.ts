@@ -71,11 +71,11 @@ test('the same button in every row is told by its row', async () => {
 });
 
 test('icons that show a state, and a picture of a person', async () => {
-  await pb('ensure the Warning Icon near the "Stock" Text is displayed');
-  await pb('ensure the Error Icon near the "Card" Text is displayed');
-  await pb('ensure the Success Icon near the "Address" Text is displayed');
-  await pb('ensure the Info Icon near the "Delivery" Text is displayed');
-  await pb('hover over the Help Icon near the "Tax" Text, then ensure the "tax help" Text is visible');
+  await pb('ensure the Warning Icon in the List Item containing "Stock" is displayed');
+  await pb('ensure the Error Icon in the List Item containing "Card" is displayed');
+  await pb('ensure the Success Icon in the List Item containing "Address" is displayed');
+  await pb('ensure the Info Icon in the List Item containing "Delivery" is displayed');
+  await pb('hover over the Help Icon in the List Item containing "Tax", then ensure the "tax help" Text is visible');
   await pb('ensure exactly 5 Icons in the "States" List are displayed');
   await pb('ensure the "Ada" Avatar is displayed');
 });

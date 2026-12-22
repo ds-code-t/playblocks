@@ -60,8 +60,8 @@ test('the panel of a tab: a Tabpanel', async () => {
 test('tables: a Grid, its Header Row, a Row Header, a Column', async () => {
   await pb('ensure the "Prices" Grid contains "Q2"');
   await pb('ensure the Cell in the 2nd Row of the Grid is "10"');
-  await pb('ensure the Header Row of the Grid contains "Quarter"');
-  await pb('ensure the Header Row of the Grid does not contain "10"');
+  await pb('ensure the Header Row of the "Prices" Grid contains "Quarter"');
+  await pb('ensure the Header Row of the "Prices" Grid does not contain "10"');
   await pb('ensure the "May" Row Header exists');
   await expect(pb('ensure the "June" Row Header exists', { timeout: 500 })).rejects.toThrow();
   await pb('ensure the "Days" Column Header is displayed');
@@ -111,7 +111,7 @@ test('boxes: a Card, a List Item, an Image, a Progressbar that says its number',
 });
 
 test('messages: one of each kind, and each only its own', async () => {
-  await pb('ensure the Error Banner contains "Payment declined"');
+  await pb('ensure the 1st Error Banner contains "Payment declined"');
   await pb('ensure the Warning Banner contains "expires"');
   await pb('ensure the Info Banner contains "maintenance"');
   await pb('ensure the Success Banner contains "Saved"');

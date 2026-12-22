@@ -119,7 +119,7 @@ test("the page's clock: a minute, a day, paused and running again", async ({ pag
 });
 
 test('a picture with room around it, and a page like the one kept', async ({ page }, info) => {
-  await page.setContent('<div style="height: 60px"></div><section aria-label="Total" style="width: 200px; height: 80px">Total $5</section>');
+  await page.setContent('<div style="height: 60px"></div><section aria-label="Total" style="width: 200px; height: 80px"><h2>Total $5</h2></section>');
   const size = () => {
     const png = info.attachments.filter((a) => a.contentType === 'image/png').at(-1)!;
     const bytes = png.body ?? readFileSync(png.path!);
@@ -135,6 +135,9 @@ test('a picture with room around it, and a page like the one kept', async ({ pag
   // The first check of a Frozen Page keeps it; the next compares.
   await pb('ensure the "Total 68" Frozen Page is alike');
   await pb('ensure the "Total 68" Frozen Page is alike');
+  // What a page means is its controls and its key text: a heading that says another price is another page.
+  await page.locator('h2').evaluate((e) => (e.textContent = 'Total $6'));
+  await expect(pb('ensure the "Total 68" Frozen Page is alike')).rejects.toThrow(/heading "Total \$6"/);
   await page.setContent('<h1>Error</h1>');
   await expect(pb('ensure the "Total 68" Frozen Page is alike')).rejects.toThrow();
 });

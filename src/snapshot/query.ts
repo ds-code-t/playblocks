@@ -1,5 +1,6 @@
 // Queries on the canonical tree: CSS, XPath, role, text, refs, and element descriptions.
 import {
+  type Category,
   categoryWord,
   type Description,
   thingLabel,
@@ -299,16 +300,22 @@ function readable(snap: Snapshot, el: Element): string {
 /**
  * Human mode names only what a person sees: a control captured with
  * the words it shows (data-pb-shown) matches only those; a name the project wrote (an override) and
- * element types that allow hidden names keep the rest. Captures without the fact (desktop trees)
- * are unchanged.
+ * element types that allow hidden names keep the rest. A type found by its text alone (a Text) is
+ * named on a page by the words read in it, never by a name the page gives it. Captures without the
+ * fact (desktop trees) are unchanged.
  */
-function shownOk(snap: Snapshot, n: SNode, d: Description, hiddenNames: boolean): boolean {
-  if (hiddenNames || d.text === undefined || CONTAINERS.has(n.role) || n.from?.name === 'override')
-    return true;
+function shownOk(snap: Snapshot, n: SNode, d: Description, cat: Category | undefined): boolean {
+  const byText = !!cat?.textOnly && snap.file.kind === 'browser';
+  if (cat?.hiddenNames || d.text === undefined || n.from?.name === 'override') return true;
+  if (!byText && CONTAINERS.has(n.role)) return true;
   // Not shown yet, but a person can bring it into view (a hover, a tab): named by the words it
   // shows then, its own.
   if (behind(n)) return reachableNamed(n, d);
   const shown = n.el.getAttribute('data-pb-shown');
+  if (shown === null && byText)
+    return [readable(snap, n.el), snap.heldValue(n) ?? n.value ?? ''].some((f) =>
+      textMatches(f, d.text!, d.adverb, nameWord(d)),
+    );
   if (shown === null) {
     // Named by its text alone: only the words a person can read in it count, never words held by
     // a part of it no one can see (too small, transparent, clipped).
@@ -440,7 +447,7 @@ export function matchDescription(
     if (cat?.roles.length && !cat.roles.includes(n.role)) return false;
     if (d.text !== undefined && !nodeTextMatches(n, d.text, d, snap, readsHeld)) return false;
     // What a field holds is what a person sees in it.
-    if (human && !readsHeld && !shownOk(snap, n, d, !!cat?.hiddenNames)) return false;
+    if (human && !readsHeld && !shownOk(snap, n, d, cat)) return false;
     return d.states.every(has(n));
   });
   if (!cat?.roles.length && !relative) list = innermost(snap, list);
