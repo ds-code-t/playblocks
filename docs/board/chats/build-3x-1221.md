@@ -3,7 +3,7 @@
 status: active
 purpose: Take step 3x of docs/plan.md: the rest of what 3s found (findings 6 to 14: words in capitals, the glance, the PLAYBLOCKS_RUN_KEY warning, fp, a step a run lacks, guards, small points), to completion
 started: 2026-12-22T04:43:24Z
-last seen: 2026-12-22T04:46:53Z
+last seen: 2026-12-22T04:56:27Z
 inbox mark: 2026-12-22T04:54:43Z
 
 ## Log
