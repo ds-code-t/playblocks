@@ -14,7 +14,7 @@ export async function signIn(page, user, password = 'x') {
 
 export const checkout = flow('Check out', async ({ cart, coupon, parent }) => {});
 
-defineFunction('shout', { help: 'Capitals and !', params: [{ name: 'text', type: 'text' }] }, (text) => text.toUpperCase());
+defineFunction('shout', { help: 'Capitals and !', params: [{ name: 'text', kind: 'text' }] }, (text) => text.toUpperCase());
 `;
 
 test('the source reader finds functions, flows and plain functions without running them', () => {
@@ -32,7 +32,7 @@ test('the source reader finds functions, flows and plain functions without runni
     ['cart', 'coupon'],
   );
   assert.equal(by.shout.kind, 'function');
-  assert.deepEqual(by.shout.params, [{ name: 'text', type: 'text' }]);
+  assert.deepEqual(by.shout.params, [{ name: 'text', kind: 'text' }]);
 });
 
 test('the builder writes ordinary defineFunction code that reads back the same', (t) => {
@@ -40,19 +40,19 @@ test('the builder writes ordinary defineFunction code that reads back the same',
     name: 'initials',
     help: "A name's first letters (it's short).",
     params: [
-      { name: 'first', type: 'text', help: 'The first name' },
-      { name: 'size', type: 'choice', values: ['S', 'M'] },
+      { name: 'first', kind: 'text', help: 'The first name' },
+      { name: 'size', kind: 'S/M' },
     ],
     body: 'return first[0] + size;',
-    returns: 'two letters',
+    gives: 'text',
   });
   const f = definitionsIn(fn, 'y.ts')[0];
   assert.equal(f.kind, 'function');
   assert.equal(f.help, "A name's first letters (it's short).");
-  assert.equal(f.returns, 'two letters');
+  assert.equal(f.gives, 'text');
   assert.deepEqual(f.params, [
-    { name: 'first', type: 'text', help: 'The first name' },
-    { name: 'size', type: 'choice', values: ['S', 'M'] },
+    { name: 'first', kind: 'text', help: 'The first name' },
+    { name: 'size', kind: 'S/M' },
   ]);
   const dir = tempDir(t, 'pb-builder-');
   const r = saveDefinition(dir, join(dir, 'blocks'), {

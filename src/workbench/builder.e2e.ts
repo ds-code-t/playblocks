@@ -36,7 +36,7 @@ test('the picker, the builder, definitions, text toggles and the data view', asy
 
 defineFunction('shout', {
   help: 'Capitals and an exclamation mark.',
-  params: [{ name: 'text', type: 'text' }],
+  params: [{ name: 'text', kind: 'text' }],
 }, (text: string) => \`\${text.toUpperCase()}!\`);
 `,
     'data/admin.yaml': '$key: adminUser\nurl: https://example.com\n',
@@ -113,12 +113,20 @@ defineFunction('shout', {
   await page.fill('#builder-name', 'initials');
   await page.fill('#builder-help', 'The first letters of a name.');
   await page.fill('#builder-code', "return text.split(' ').map((w) => w[0]).join('');");
+  // A kind the grammar has not is refused, and nothing is written.
+  await page.fill('#builder-gives', '@typable');
+  await page.click('#builder-save');
+  await page.waitForFunction(() =>
+    /no tag is called @typable/.test(document.querySelector('#status')!.textContent!),
+  );
+  await page.fill('#builder-gives', 'text');
   await page.click('#builder-save');
   await page.waitForFunction(() => /Saved blocks\//.test(document.querySelector('#status')!.textContent!));
   const built = readFileSync(join(dir, 'blocks', 'initials.ts'), 'utf8');
   assert.match(built, /defineFunction\(\n {2}'initials',/);
   assert.match(built, /help: 'The first letters of a name\.',/);
-  assert.match(built, /\{ name: 'text', type: 'text' \},/);
+  assert.match(built, /\{ name: 'text', kind: 'text' \},/);
+  assert.match(built, /gives: 'text',/);
   assert.match(built, /\(text\) => \{\n {4}return text\.split/);
   // It is in the picker now.
   await page.keyboard.press('/');

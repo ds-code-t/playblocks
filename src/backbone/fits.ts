@@ -9,16 +9,25 @@
 // something of a value stands for the value read from it, and a member of a thing (`the "Email"
 // Textbox's label`) stands for its thing where a word asks something of a thing. An element type and a value type carry tags (a variant its parent's too). Where
 // the tag is missing the line is refused, by the reader, the menus and the agents' tools alike: all
-// of them ask here. Three things are not known until a step runs, and nothing is said of them: a
-// bare reference (`it`, `{{row}}`), a type that only says where a thing sits (the Parent of a
-// thing), and a thing compared as a value (its text may be a number or not).
+// of them ask here. A slot says what may fill it, and a word fits it when it fits one of those. Three
+// things are not known until a step runs, and nothing is said of them: a bare reference (`it`,
+// `{{row}}`), a type that only says where a thing sits (the Parent of a thing), and a thing compared
+// as a value (its text may be a number or not).
 //
 // And does a word say anything where it stands: a project may add a word and give it no meaning, or
 // one only of some things. What the words mean is not the grammar's to know, so that is asked of
 // whoever does, over the same walk of the reading.
-import { hasReference, isReference } from '../template/index.ts';
+import { hasReference, onlyReference } from '../template/index.ts';
 import type { Engine, Reading, ReadingNode } from './engine.ts';
-import { type Definitions, type Needs, needTags, type WordDef } from './language.ts';
+import {
+  type Definitions,
+  type Needs,
+  needTags,
+  parsePattern,
+  type TemplateDef,
+  type WordDef,
+} from './language.ts';
+import { type Slot, slotTakes, slotWritten } from './slots.ts';
 
 /** What a word is said of. */
 export type SaidOf =
@@ -30,10 +39,12 @@ export type SaidOf =
    * stands alone), and the thing it is read off (`owner`).
    */
   | { is: 'value'; type?: string; written?: string; member?: string; holder?: SaidOf; owner?: SaidOf }
+  /** What fills a slot: something of one of its kinds. */
+  | { is: 'slot'; slot: Slot }
   /** A word (an adverb's verb). */
   | { is: 'word'; kind: string; key: string }
-  /** Known only when the step runs. */
-  | { is: 'unknown' };
+  /** Known only when the step runs, but for a reference whose definition says what it gives. */
+  | { is: 'unknown'; ref?: string };
 
 /** A word that does not fit: where it stands, the tag missing, and what lacks it, in words. */
 export interface Misfit {
@@ -57,13 +68,40 @@ const ANY_VALUE_TAG = '\u0000any';
 const wordOf = (defs: Definitions, kind: string, key: string): WordDef | undefined =>
   (kind === 'member' ? (defs.members ?? []) : defs.words).find((w) => w.kind === kind && w.key === key);
 
+/** Each thing and value that may fill a slot, as what a line names. */
+const mayFill = ({ defs }: Engine, slot: Slot): SaidOf[] => {
+  const { things, values } = slotTakes(defs, slot);
+  return [
+    ...things.map((type) => ({ is: 'thing' as const, type })),
+    ...values.map((type) => ({ is: 'value' as const, type })),
+  ];
+};
+
+/** What a line names, a reference whose definition says what it gives as what fills a slot of those kinds. */
+function given(engine: Engine, said: SaidOf): SaidOf {
+  const slot = said.is === 'unknown' && said.ref !== undefined ? slotGiven(engine, said.ref) : undefined;
+  return slot ? { is: 'slot', slot } : said;
+}
+
+/** A reference whose definition says what it gives, as the slot it is. */
+function slotGiven(engine: Engine, ref: string): Slot | undefined {
+  const kinds = engine.givesOf?.(ref);
+  return kinds?.length ? { written: `{{${ref}}}`, ref, kinds } : undefined;
+}
+
 /**
  * The members that what a line names has, each with its kind of value: an element type's, a value
  * type's with those up its variant line. Undefined when what it is, is known only when the step runs.
  */
-function membersOf(engine: Engine, said: SaidOf | undefined): Record<string, string> | undefined {
+function membersOf(engine: Engine, of: SaidOf | undefined): Record<string, string> | undefined {
   const { defs } = engine;
+  const said = of && given(engine, of);
   if (!said || said.is === 'unknown' || said.is === 'word') return undefined;
+  if (said.is === 'slot') {
+    // What one of its kinds has; one whose members are known only when the step runs may have any.
+    const all = mayFill(engine, said.slot).map((x) => membersOf(engine, x));
+    return all.length && all.every((x) => x) ? Object.assign({}, ...all.reverse()) : undefined;
+  }
   if (said.is === 'thing') {
     const word = wordOf(defs, 'type', said.type);
     if (word?.tags?.some((t) => defs.tags?.[t]?.open)) return undefined;
@@ -115,11 +153,16 @@ function needOf(word: WordDef, holds: 'thing' | 'value' | undefined): string[] {
 }
 
 /** The tags what a word is said of carries; undefined when that is known only when the step runs. */
-function carried(engine: Engine, said: SaidOf): string[] | undefined {
+function carried(engine: Engine, of: SaidOf): string[] | undefined {
   const { defs } = engine;
+  const said = given(engine, of);
   const lib = defs.tags ?? {};
   const open = (tags: string[]) => tags.some((t) => lib[t]?.open);
   if (said.is === 'unknown') return undefined;
+  if (said.is === 'slot') {
+    const all = mayFill(engine, said.slot).map((x) => carried(engine, x));
+    return all.length && all.every((x) => x) ? [...new Set(all.flat() as string[])] : undefined;
+  }
   if (said.is === 'word') return tagsOf(defs, wordOf(defs, said.kind, said.key));
   if (said.is === 'thing') {
     const word = wordOf(defs, 'type', said.type);
@@ -152,14 +195,19 @@ function carried(engine: Engine, said: SaidOf): string[] | undefined {
 export function lacks(
   engine: Engine,
   word: WordDef,
-  said: SaidOf,
+  of: SaidOf,
   opts: { holds?: 'thing' | 'value'; adverb?: string } = {},
 ): string | undefined {
   const need = needOf(word, opts.holds);
   if (!need.length) return undefined;
+  const said = given(engine, of);
+  if (said.is === 'slot') {
+    const all = mayFill(engine, said.slot);
+    return !all.length || all.some((x) => !lacks(engine, word, x, opts)) ? undefined : need.join(' or ');
+  }
   const { defs } = engine;
-  const given = opts.adverb ? wordOf(defs, 'adverb', opts.adverb)?.supplies : undefined;
-  if (given && need.includes(given)) return undefined;
+  const supplied = opts.adverb ? wordOf(defs, 'adverb', opts.adverb)?.supplies : undefined;
+  if (supplied && need.includes(supplied)) return undefined;
   const ofValues = defs.tags?.[need[0]]?.of === 'value';
   // A thing compared by a word that asks something of a value stands for the value read from it.
   if (said.is === 'thing' && ofValues) return undefined;
@@ -203,7 +251,10 @@ const lastRead = (of: SaidOf, parts: unknown): SaidOf => readOff(of, parts).at(-
 export function saidOf(r: unknown): SaidOf[] {
   if (typeof r === 'number') return [{ is: 'value', written: String(r) }];
   if (typeof r === 'string') {
-    if (isReference(r)) return [{ is: 'unknown' }];
+    const slot = slotWritten(r);
+    if (slot?.kinds.length) return [{ is: 'slot', slot }];
+    const ref = slot?.ref ?? onlyReference(r);
+    if (ref !== undefined) return [{ is: 'unknown', ref }];
     return [{ is: 'value', written: unquote(r) }];
   }
   if (Array.isArray(r)) return r.flatMap(saidOf);
@@ -245,11 +296,20 @@ const named = (said: SaidOf): string =>
           : `the value ${JSON.stringify(said.written ?? '')}`
         : said.is === 'word'
           ? `the ${said.kind} ${said.key}`
-          : 'it';
+          : said.is === 'slot'
+            ? `what fills ${said.slot.written}`
+            : said.ref !== undefined
+              ? `{{${said.ref}}}`
+              : 'it';
 
 /** What a word holds on its right: things, or values (a thing among them makes it things). */
-function holdsOf(...objs: unknown[]): 'thing' | 'value' | undefined {
-  const all = objs.flatMap(saidOf);
+function holdsOf(engine: Engine, ...objs: unknown[]): 'thing' | 'value' | undefined {
+  const all = objs.flatMap(saidOf).flatMap((s) => {
+    if (s.is !== 'slot') return [s];
+    const may = mayFill(engine, s.slot);
+    // One that takes both is told only by what fills it.
+    return new Set(may.map((x) => x.is)).size === 1 ? may : [{ is: 'unknown' } as const];
+  });
   if (!all.length) return undefined;
   return all.some((s) => s.is === 'thing')
     ? 'thing'
@@ -356,7 +416,10 @@ function asked(engine: Engine, reading: Reading | Reading[]): Asked[] {
         at: isNode(obj) && typeof obj.at === 'number' ? obj.at : at,
         kind,
         key: word.key,
-        of: saidOf(obj).filter((x) => x.is === 'value'),
+        of: saidOf(obj).filter(
+          (x) =>
+            x.is === 'value' || (x.is === 'slot' && mayFill(engine, x.slot).every((y) => y.is === 'value')),
+        ),
         holds: 'value',
         ...(typeof opts.adverb === 'string' ? { adverb: opts.adverb } : {}),
         ...(opts.bare ? { bare: true } : {}),
@@ -410,13 +473,13 @@ function asked(engine: Engine, reading: Reading | Reading[]): Asked[] {
         return;
       case 'relation.claim':
       case 'relation.filter':
-        ask('relation', c.word, c.at, of, { holds: holdsOf(c.obj), adverb: c.adverb });
+        ask('relation', c.word, c.at, of, { holds: holdsOf(engine, c.obj), adverb: c.adverb });
         against('relation', c.word, c.at, [c.obj], { adverb: c.adverb });
         visit(c.obj);
         return;
       case 'span.claim':
       case 'span.filter':
-        ask('relation', c.word, c.at, of, { holds: holdsOf(c.from, c.to), bare: true });
+        ask('relation', c.word, c.at, of, { holds: holdsOf(engine, c.from, c.to), bare: true });
         against('relation', c.word, c.at, [c.from, c.to], { bare: true });
         visit(c.from);
         visit(c.to);
@@ -426,7 +489,7 @@ function asked(engine: Engine, reading: Reading | Reading[]): Asked[] {
       case 'alone.claim':
       case 'alone.claim.where':
       case 'alone.filter':
-        ask('claimverb', c.word, c.at, of, { holds: holdsOf(c.obj), adverb: c.adverb });
+        ask('claimverb', c.word, c.at, of, { holds: holdsOf(engine, c.obj), adverb: c.adverb });
         visit(c.obj);
         if (c.where !== undefined) claim(c.where, of);
         return;
@@ -533,13 +596,86 @@ function asked(engine: Engine, reading: Reading | Reading[]): Asked[] {
   return out.sort((a, b) => a.at - b.at);
 }
 
+/** For each template: whether a part of it holds things alone or values alone, by its label; `<name>`: as the word narrows it. */
+const partsHold = new WeakMap<TemplateDef, Record<string, 'thing' | 'value' | { choice: string }>>();
+const holdsAlone = (symbol: string): 'thing' | 'value' | undefined =>
+  /^(Act)?Thing/.test(symbol) ? 'thing' : /^(Value|Text|Name|SLOT$)/.test(symbol) ? 'value' : undefined;
+
+function heldIn(t: TemplateDef): Record<string, 'thing' | 'value' | { choice: string }> {
+  let out = partsHold.get(t);
+  if (out) return out;
+  out = {};
+  for (const form of parsePattern(t.pattern.replaceAll('@', t.shapes?.[0] ?? '')))
+    for (const p of form.parts)
+      if (p.type === 'choice') out[p.label ?? p.name.toLowerCase()] = { choice: p.name };
+      else if (p.type === 'slot') {
+        const alone = holdsAlone(p.name);
+        // What a value type or a member is read off may be a thing.
+        if (alone && p.label !== 'of') out[p.label ?? p.name.toLowerCase()] = alone;
+      }
+  partsHold.set(t, out);
+  return out;
+}
+
+/**
+ * The slots of a reading none of whose kinds may stand where they do (a value to click, a thing for a
+ * name), and the references whose definitions give none that may.
+ */
+function misplaced(engine: Engine, reading: Reading | Reading[]): Misfit[] {
+  const out: Misfit[] = [];
+  /** A slot in one part of a piece: refused where that part takes neither of what may fill it. */
+  const place = (n: N, label: string, slot: Slot, may: SaidOf[]): void => {
+    const t = engine.templates.get(base(n));
+    const held = t && heldIn(t)[label];
+    if (!held) return;
+    const word = typeof n.word === 'string' && t.boundTo ? wordOf(engine.defs, t.boundTo, n.word) : undefined;
+    const takes =
+      typeof held === 'string'
+        ? held
+        : (word?.uses ?? [])
+            .filter((u) => u.template === t.id || (!!t.family && u.template === t.family))
+            .map((u) => holdsAlone(u.accepts?.[held.choice] ?? ''))
+            .find(Boolean);
+    if (!takes || may.some((m) => m.is === takes)) return;
+    const of = slot.written.startsWith('{') ? slot.written : `what fills ${slot.written}`;
+    out.push({
+      at: n.at,
+      word: word?.key ?? slot.written,
+      kind: word?.kind ?? 'slot',
+      tag: '',
+      of,
+      message: `a ${takes} stands ${word ? `after "${word.key}"` : 'there'}, and ${of} is a ${takes === 'thing' ? 'value' : 'thing'}`,
+    });
+  };
+  const visit = (n: unknown): void => {
+    if (Array.isArray(n)) for (const x of n) visit(x);
+    if (!isNode(n)) return;
+    for (const [label, v] of Object.entries(n)) {
+      if (label === 'is' || label === 'at') continue;
+      const written = [v].flat().flatMap((x) => (isNode(x) && Array.isArray(x.items) ? x.items : [x]));
+      for (const x of written) {
+        const said = typeof x === 'string' ? (slotWritten(x) ?? onlyReference(x)) : undefined;
+        const slot =
+          typeof said === 'object' && said.kinds.length
+            ? said
+            : said && slotGiven(engine, typeof said === 'object' ? said.ref : said);
+        const may = slot ? mayFill(engine, slot) : [];
+        if (slot && may.length) place(n, label, slot, may);
+      }
+      visit(v);
+    }
+  };
+  visit(reading);
+  return out;
+}
+
 /**
  * Every word of a reading that does not fit what it is said of, in the order written. An empty list
  * is the grammar's yes: nothing here is refused later.
  */
 export function misfits(engine: Engine, reading: Reading | Reading[]): Misfit[] {
   const { defs } = engine;
-  const out: Misfit[] = [];
+  const out: Misfit[] = misplaced(engine, reading);
   for (const q of asked(engine, reading)) {
     const { at, kind, key, of, holds, adverb, bare, right } = q;
     const word = wordOf(defs, kind, key);

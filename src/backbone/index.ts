@@ -17,6 +17,7 @@ export {
   build,
   type Engine,
   endAt,
+  filledIn,
   lex,
   QUOTES,
   type Reading,
@@ -25,7 +26,10 @@ export {
   readThing,
   show,
   unknownNames,
+  wordSlots,
+  wordsThatRead,
 } from './engine.ts';
+export { kindsThatRead } from './readsas.ts';
 export { type Asked, lacks, misfits, type SaidOf, saidOf, type Unmeant } from './fits.ts';
 export { EXAMPLES, REFUSED } from './examples.ts';
 export type { Definitions, TagDef, TemplateDef, WordDef } from './language.ts';
@@ -45,4 +49,14 @@ export { buildTables, parse } from './lr.ts';
 export { onProjectGrammar, ops } from './ops.ts';
 export { checkExamples, engineFor, hashOf, prove, readStored } from './prove.ts';
 export { scopes } from './scope.ts';
+export {
+  kindNames,
+  kindsWritten,
+  SLOT_KINDS,
+  quotedIn,
+  slotTakes,
+  slotWritten,
+  takes,
+  wordsFor,
+} from './slots.ts';
 export { readingEnd, type Source, writeNode, writeReading } from './write.ts';

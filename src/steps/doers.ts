@@ -149,7 +149,10 @@ export function doerOf(a: StepAction): Doer | undefined {
 /** The kit reading each slot of the phrase through the value types it is written with. */
 function readingAs(k: DoKit, a: StepAction): DoKit {
   return Object.create(k, {
-    text: { value: (v: string | undefined, how?: string) => textReadAs(a, v, k.text(v, how)) },
+    text: {
+      value: (v: string | undefined, how?: string) =>
+        textReadAs(a, v, { text: () => k.text(v, how), value: () => k.value(v ?? '') }),
+    },
     value: { value: (v: string) => valueReadAs(a, v, k.value(v)) },
   });
 }

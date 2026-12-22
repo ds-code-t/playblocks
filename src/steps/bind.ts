@@ -16,6 +16,8 @@ import {
   read,
   readingEnd,
   readThing,
+  slotTakes,
+  slotWritten,
   wordsTagged,
 } from '../backbone/index.ts';
 import { failureOf } from './modes.ts';
@@ -40,6 +42,7 @@ import { getCategory, categoryWord, stateAskedOf } from '../element-types/index.
 import type { KeysBySystem } from '../driver/index.ts';
 import type { Check, Claim, Filter, Operand, Position, Thing, Value, ValueList } from '../lexicon/index.ts';
 import {
+  type Slot,
   readsMember,
   checkQuantifiedSlots,
   countWordOf,
@@ -96,12 +99,31 @@ function cannot(n: N | undefined, line: string, what: string, cause?: string): P
 
 // ---------- values ----------
 
+/** The slot a token of the line is, with the kinds of what may fill it by the grammar in force. */
+function slotIn(tok: string, c: BindCtx): Slot | undefined {
+  const slot = slotWritten(tok);
+  if (!slot) return undefined;
+  const { things, values } = slotTakes(c.engine.defs, slot);
+  return {
+    written: slot.written,
+    ...(things.length ? { things } : {}),
+    ...(values.length ? { values } : {}),
+  };
+}
+
+/** Whether what fills a slot has to be of a kind the line says. */
+const hasKinds = (o: Operand | undefined): boolean =>
+  o?.kind === 'value' && !!(o.slot?.things || o.slot?.values);
+
 /** A written value (a token of the line) as the evaluator's value. */
-function litValue(tok: string): Value {
+function litValue(tok: string, c?: BindCtx): Value {
   if (tok.startsWith('"')) return { kind: 'value', quote: 'double', text: quotedWords(tok.slice(1, -1)) };
   if (tok.startsWith('[~')) return { kind: 'value', quote: 'double', text: tok };
+  const slot = slotWritten(tok);
+  if (slot)
+    return { kind: 'value', quote: 'template', text: slot.ref, ...(c ? { slot: slotIn(tok, c) } : {}) };
   const fence = /^('+)([\s\S]*)\1$/.exec(tok);
-  if (fence) return { kind: 'value', quote: 'slot', text: fence[2] };
+  if (fence) return { kind: 'value', quote: 'single', text: fence[2] };
   if (tok.startsWith('/')) return { kind: 'value', quote: 'regex', text: tok.slice(1, tok.lastIndexOf('/')) };
   const ref = onlyReference(tok);
   if (ref !== undefined) return { kind: 'value', quote: 'template', text: ref };
@@ -111,7 +133,7 @@ function litValue(tok: string): Value {
 
 /** A written value a thing or another value is held against: a number is one a number can hold. */
 function heldValue(tok: string, c: BindCtx): Value {
-  const v = litValue(tok);
+  const v = litValue(tok, c);
   const why = v.quote === 'number' ? whyNot(v.text, 'number') : undefined;
   if (why)
     throw new PbError('E_INPUT', `cannot read "${c.line}": ${why.message}`, {
@@ -123,7 +145,7 @@ function heldValue(tok: string, c: BindCtx): Value {
 /** A written value as the runner's text slot holds it: quotes off, references kept as written. */
 function textOf(tok: string): string {
   const v = litValue(tok);
-  if (v.quote === 'template') return tok;
+  if (v.quote === 'template') return `{{${v.text}}}`;
   if (v.quote === 'regex') return tok;
   return v.text;
 }
@@ -162,15 +184,19 @@ const typesOf = (r: N): string[] =>
     return as ? [as] : [];
   });
 
-/** The written values under a reading that are read through value types, as the plan says them. */
-function readAs(r: Reading): Pick<StepAction, 'readAs'> {
+/** The written values under a reading that are read through value types, or stand in a slot, as the plan says them. */
+function readAs(r: Reading, c: BindCtx): Pick<StepAction, 'readAs'> {
   const found: NonNullable<StepAction['readAs']> = [];
   const look = (x: unknown): void => {
     if (Array.isArray(x)) x.forEach(look);
-    else if (isNode(x)) {
-      if (idOf(x) === 'lit.typed' || idOf(x) === 'ref.typed')
-        found.push({ written: slotText(x) ?? '', types: typesOf(x) });
-      else Object.values(x).forEach(look);
+    else if (typeof x === 'string') {
+      const slot = slotIn(x, c);
+      if (slot) found.push({ written: textOf(x), types: [], slot });
+    } else if (isNode(x)) {
+      if (idOf(x) === 'lit.typed' || idOf(x) === 'ref.typed') {
+        const slot = typeof x.of === 'string' ? slotIn(x.of, c) : undefined;
+        found.push({ written: slotText(x) ?? '', types: typesOf(x), ...(slot ? { slot } : {}) });
+      } else for (const [k, v] of Object.entries(x)) if (k !== 'is' && k !== 'at') look(v);
     }
   };
   look(r);
@@ -489,7 +515,7 @@ function operand(r: Reading, c: BindCtx): Operand {
       if (that) throw cannot(r, c.line, `a ${type} named by its value says all there is to say of it`);
       // `the "users" data`: what is kept under that name, as `{{users}}` gives it.
       if (type === 'data') return keptUnder(r, c);
-      return { ...litValue(r.name as string), vtype: type };
+      return { ...litValue(r.name as string, c), vtype: type };
     }
     case 'noun.ref': {
       const w = str(r.word);
@@ -511,7 +537,7 @@ function operand(r: Reading, c: BindCtx): Operand {
       };
     case 'lit.typed':
     case 'ref.typed': {
-      const base = litValue(r.of as string);
+      const base = litValue(r.of as string, c);
       const types = typesOf(r);
       const via = types.slice(0, -1);
       return { ...base, vtype: types.at(-1), ...(via.length ? { via } : {}) };
@@ -626,7 +652,7 @@ function thingOf(r: N, c: BindCtx): Operand {
   }
   for (const s of many(r.states)) if (typeof s === 'string') t.states.push({ state: s });
   if (r.name !== undefined) {
-    const nv = litValue(r.name as string);
+    const nv = litValue(r.name as string, c);
     // A pattern in front of a type is its name's: `the /^Na/ Textbox`.
     if (nv.quote === 'regex' && str(r.type) !== 'Match')
       t.filters.push({
@@ -965,6 +991,7 @@ export function describeThing(o: Operand): Description | undefined {
     if (!getCategory(o.type)) d.custom = true;
   }
   if (o.name) {
+    if (hasKinds(o.name)) return undefined;
     if (o.name.quote === 'double') d.text = o.name.text;
     else if (o.name.quote === 'template') d.text = `{{${o.name.text}}}`;
     else return undefined;
@@ -998,7 +1025,8 @@ export function describeThing(o: Operand): Description | undefined {
     }
     if (f.kind !== 'couple' || f.not || (f.and && f.word !== 'between')) return undefined;
     if (['in', 'of', 'near', 'before', 'after', 'above', 'below', 'left of', 'right of'].includes(f.word)) {
-      // In a stored thing (`the Link in {{r}}`): what the reference holds.
+      // In a stored thing (`the Link in {{r}}`): what the reference holds; one of a slot's kinds, the evaluator asks.
+      if (hasKinds(f.object)) return undefined;
       if (f.word !== 'of' && f.object.kind === 'value' && f.object.quote === 'template' && !f.object.vtype) {
         d.context.push({
           rel: f.word as never,
@@ -1087,7 +1115,7 @@ function element(o: Operand): Pick<StepAction, 'target' | 'lex' | 'noAction'> {
   const listed = descriptionList(o);
   if (listed) return { target: listed };
   // A stored thing acted on (`click {{b}}`): what the reference holds.
-  if (o.kind === 'value' && o.quote === 'template' && !o.vtype)
+  if (o.kind === 'value' && o.quote === 'template' && !o.vtype && !hasKinds(o))
     return { target: { exact: true, states: [], context: [], text: `{{${o.text}}}` } };
   // A count in an action takes the first that many found: the lexicon's count, not
   // the runner's exact quantity.
@@ -1127,10 +1155,12 @@ const isType = (vtype: string | undefined): boolean => !!vtype && !!valueTypeDef
  * something that is not a written value?
  */
 function typedCompare(subject: Operand, b: Bound): boolean {
+  // What fills a slot is asked for its kind by the evaluator; what looks back or in a place says so itself.
+  if (hasKinds(subject) && !b.past && !b.where?.length && b.within === undefined) return true;
   if (b.claim.kind !== 'couple' || b.past) return false;
   const typed = (o: Operand) => o.kind === 'value' && isType(o.vtype) && o.quote !== 'kind';
   const objects = b.claim.object.kind === 'list' ? b.claim.object.items : [b.claim.object];
-  if (objects.some((o) => o.kind === 'value' && o.about)) return true;
+  if (objects.some((o) => o.kind === 'value' && (o.about || hasKinds(o)))) return true;
   // A margin in a unit (`within 10 minutes`) is read by the type.
   if (objects.some((o) => o.kind === 'value' && o.margin !== undefined && !readValue(o.margin, 'number').ok))
     return true;
@@ -1156,7 +1186,7 @@ function bareCheck(subject: Operand): Check | undefined {
 }
 
 function assertOf(check: N | Reading, mode: string | undefined, c: BindCtx, actor?: Reading): StepAction {
-  const a = { ...assertOf0(check, mode, c), ...readAs(check), ...looksOnce(check, c) };
+  const a = { ...assertOf0(check, mode, c), ...readAs(check, c), ...looksOnce(check, c) };
   // A check's reading is the step it is, with its mode word: `ensure the Row is checked`.
   a.reading ??= {
     is: 'step.check',
@@ -1185,6 +1215,11 @@ function assertOf0(check: N | Reading, mode: string | undefined, c: BindCtx): St
   };
   if (idOf(r) === 'check.bare') {
     const subject = operand(r.subject as Reading, c);
+    // What fills a slot for a thing is there, as a thing the line names is.
+    if (subject.kind === 'value' && subject.slot) {
+      const claim: Claim = subject.slot.things ? { kind: 'exists' } : { kind: 'state', state: 'truthy' };
+      return { ...base, lex: { check: { subject, claim } } };
+    }
     // A value on its own is judged by its truth (the false-values rule).
     if (subject.kind === 'value')
       return { ...base, expect: 'compare', subject: valueText(subject), truth: 'true' };
@@ -1801,7 +1836,11 @@ defineBinder('wait for', (v) => {
 /** What a save, a get or a log reads: a thing, a part, a value, `it`. */
 function readSlot(r: Reading, v: VerbInput): Partial<StepAction> {
   if (isNode(r) && idOf(r) === 'noun.ref' && (r.word === 'it' || r.word === 'them')) return { fromIt: true };
-  if (typeof r === 'string') return { value: textOf(r) };
+  if (typeof r === 'string') {
+    // What fills a slot for a thing is read as the thing it is.
+    const slot = litValue(r, v.ctx);
+    return slot.slot?.things ? { lex: { query: slot } } : { value: textOf(r) };
+  }
   const o = operand(r, v.ctx);
   if (isNode(r) && (idOf(r) === 'lit.typed' || idOf(r) === 'ref.typed') && !ofKept(o))
     return { value: slotText(r) };
@@ -2142,7 +2181,12 @@ function bindAction(n: N, c: BindCtx): StepAction[] {
       checkQuantifiedSlots(slots, w);
     }
     // The plan keeps the word the grammar read: what it does and what it needs are that word's.
-    const s: StepAction = { ...(b ?? ownVerb)(input), ...readAs(n), ...looksOnce(n, c), word: wordRead(w) };
+    const s: StepAction = {
+      ...(b ?? ownVerb)(input),
+      ...readAs(n, c),
+      ...looksOnce(n, c),
+      word: wordRead(w),
+    };
     // A path adverb is the mouse path, kept as the word read.
     const adv = str(n.adverb);
     if (adv && wordsTagged(c.engine.defs, 'path').includes(adv)) s.path = adv;
@@ -2265,7 +2309,7 @@ function bindStep(n: N, c: BindCtx): Built {
     const value = slotText(v);
     if (o.kind === 'value' && o.quote !== 'regex' && o.quote !== 'kind' && value !== undefined)
       return {
-        actions: [{ word: word('step.define'), ...readAs(n), define: { name, text, value }, reading: n }],
+        actions: [{ word: word('step.define'), ...readAs(n, c), define: { name, text, value }, reading: n }],
       };
     return { actions: [{ word: word('step.define'), ...element(o), define: { name, text }, reading: n }] };
   }
@@ -2468,7 +2512,8 @@ function truthOf(a: StepAction): Pick<StepAction, 'value' | 'truth' | 'negate'> 
   if (a.expect === 'resolved')
     return { value: a.subject, truth: 'resolved', ...(a.not ? { negate: true } : {}) };
   const ch = a.lex?.check;
-  if (!ch || ch.subject.kind !== 'value') return undefined;
+  // What fills a slot is asked for its kind first: the evaluator's.
+  if (!ch || ch.subject.kind !== 'value' || ch.subject.slot) return undefined;
   const v = valueText(ch.subject);
   const cl = ch.claim;
   if (cl.kind === 'valued') return { value: v, truth: cl.not ? 'novalue' : 'value' };

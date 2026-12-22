@@ -31,7 +31,7 @@ interface ContextPlace<H> {
 /** What a context is to: its things, each a description, or the element a name or the evaluator gives. */
 async function anchorsOf<H>(item: StepAction, p: ContextPlace<H>): Promise<Target[]> {
   const q = item.lex?.query;
-  const kept = q?.kind === 'value' && q.quote === 'template' ? namedIn(q.text) : undefined;
+  const kept = q?.kind === 'value' && q.quote === 'template' && !q.slot ? namedIn(q.text) : undefined;
   if (kept) return [heldThing(await p.named(kept), namedElement(kept.$named)?.type)];
   if (q) return (await p.read(item)).map((n) => heldThing(n));
   const out: Target[] = [];

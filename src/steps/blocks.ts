@@ -9,41 +9,40 @@ import { pathToFileURL } from 'node:url';
 import { PbError } from '../registry/index.ts';
 import { registerFunction } from '../template/index.ts';
 
-/** The types a project function's parameter may have: the Workbench builds each field from its type. */
-export const PARAM_TYPES = [
-  'text',
-  'number',
-  'boolean',
-  'choice',
-  'colour',
-  'element',
-  'key',
-  'date',
-] as const;
-
-/** A typed parameter of a project function: the Workbench builds its field from this. */
+/** A parameter of a project function: the Workbench builds its field from this. */
 interface ParamDef {
-  type: (typeof PARAM_TYPES)[number];
+  name: string;
+  /** What it takes, written as a slot of a line writes it: `number`, `Row`, `red/blue`, `date/~none`. */
+  kind: string;
   help?: string;
-  /** choice: the values the dropdown offers. */
-  values?: string[];
 }
 
 interface FunctionDef {
   help?: string;
-  /** The parameters in order, each with a type and help (the Workbench builds argument pills). */
-  params?: ({ name: string } & ParamDef)[];
-  /** What it returns, for the help text. */
-  returns?: string;
+  /** The parameters in order, each with its kind and help (the Workbench builds argument pills). */
+  params?: ParamDef[];
+  /** The kind of value it gives back, written the same way (`money`). */
+  gives?: string;
 }
 
 /** Every project function's definition (for the schema, the Workbench and agents). */
 export const FUNCTION_DEFS = new Map<string, FunctionDef>();
 
+/** What reads a value as the kind a definition says (the grammar's one reader of a kind, which reads this module too). */
+interface Kinds {
+  takes(v: unknown, p: ParamDef, name: string): unknown;
+  gives(v: unknown, gives: string, name: string): unknown;
+}
+let kinds: Kinds = { takes: (v) => v, gives: (v) => v };
+export function onCall(k: Kinds): void {
+  kinds = k;
+}
+
 /**
  * Make a function available inside templates as $name(...), for example
- * defineFunction('parseDate', { params: [{ name: 'text', type: 'text' }] }, (text) => ...).
- * An existing utility can be passed in as it is.
+ * defineFunction('fee', { params: [{ name: 'total', kind: 'number' }], gives: 'money' }, (total) => ...).
+ * What it is given is read as each parameter's kind, and what it gives back as its own: a value that is
+ * none stops the step and names the function. An existing utility can be passed in as it is.
  */
 export function defineFunction(
   name: string,
@@ -56,7 +55,19 @@ export function defineFunction(
     | undefined;
   if (!/^[A-Za-z_]\w*$/.test(name)) throw new PbError('E_INPUT', `bad function name "${name}"`);
   if (typeof impl !== 'function') throw new PbError('E_INPUT', 'defineFunction needs the function');
-  registerFunction(name, impl);
+  registerFunction(name, (...args) => {
+    // One left out is the function's own to fill.
+    const given = args.map((v, i) => {
+      const p = def.params?.[i];
+      return p && v !== undefined ? kinds.takes(v, p, name) : v;
+    });
+    const out = impl(...given);
+    const { gives } = def;
+    if (gives === undefined) return out;
+    return out instanceof Promise
+      ? out.then((v) => kinds.gives(v, gives, name))
+      : kinds.gives(out, gives, name);
+  });
   FUNCTION_DEFS.set(name, def);
 }
 

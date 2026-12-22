@@ -26,7 +26,7 @@
 //                    shape (`ClaimCore@` with `{Obj/@}` is ClaimCore1 with one object, ClaimCores
 //                    with a list)
 //
-// Built-in lexemes, in capitals: TEXT "…", VALUE '…', PATTERN /…/, REF {{…}}, NUMBER 3,
+// Built-in lexemes, in capitals: TEXT "…", VALUE '…', PATTERN /…/, REF {{…}}, SLOT '… {{…}}', NUMBER 3,
 // COUNTOF `3 of`, ORDINAL 2nd, PICK #2, DOTTED .name, TYPE (a capitalised type name), POSSESSIVE
 // `'s`, MEMBER (a member's name: right after a possessive a word is a member, whatever else it is a
 // word for). Marks are fixed words: ','.

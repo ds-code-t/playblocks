@@ -7,7 +7,14 @@
 // `defs.change`, `grammar.words` and the reference pages read these and nothing else. A run knows
 // every kind there is, so the few whose shipped definitions live in a module above this one, which only
 // the tools load (`tools`), are made here too, and that module says the rest (`moreOfKind`).
-import { DEFINITIONS, type Definitions, KINDS, type TagDef, type TemplateDef } from '../backbone/index.ts';
+import {
+  DEFINITIONS,
+  type Definitions,
+  KINDS,
+  SLOT_KINDS,
+  type TagDef,
+  type TemplateDef,
+} from '../backbone/index.ts';
 import {
   builtOn,
   ICON_MEANINGS,
@@ -1157,6 +1164,18 @@ defineKind({
   file: 'src/select/operands.ts',
   parts: [],
   entries: () => OPERANDS.map((o) => ({ key: o.kind, about: o.about, example: o.example, group: o.cost })),
+});
+
+defineKind({
+  id: 'slot kind',
+  program: true,
+  label: 'Kinds of slot',
+  tab: 'definitions',
+  about:
+    "A way a slot says what may fill it, in front of its colon (`'number: {{x}}'`): what a function's parameter takes and what a definition gives back are written the same way.",
+  file: 'src/backbone/slots.ts',
+  parts: [],
+  entries: () => SLOT_KINDS,
 });
 
 defineKind({

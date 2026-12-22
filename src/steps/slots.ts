@@ -3,8 +3,9 @@
 // test's page, a desktop app in it and a live session (an agent's `step`, the Workbench's Try a step).
 import { data, type Scope, saveToRun, saveValue, writeMatches } from '../data/index.ts';
 import { currentStepPath, flagStep, recordEvent, unfilledDetail, unresolvedMode } from '../records/index.ts';
-import { PbError } from '../registry/index.ts';
-import { convert } from '../lexicon/index.ts';
+import { type Engine, quotedIn, wordSlots, wordsFor } from '../backbone/index.ts';
+import { editDistance, PbError } from '../registry/index.ts';
+import { cameSaid, convert, notFilled } from '../lexicon/index.ts';
 import { currentSettings } from '../settings/index.ts';
 import {
   fillWildcards,
@@ -21,6 +22,7 @@ import {
   takeHoles,
   truthy,
 } from '../template/index.ts';
+import { stepEngine } from './core.ts';
 import type { DoKit } from './doers.ts';
 import { type Plan, parseSentence, type StepAction } from './grammar.ts';
 import { textReadAs, valueReadAs } from './readas.ts';
@@ -70,7 +72,8 @@ export const text = (v?: string): string => {
 /** A slot of the runner's own phrases (the network, the Clock, the Browser): what it holds, as the phrase uses it. */
 export const written = (a: StepAction, v = a.value ?? ''): unknown => forUse(valueReadAs(a, v, resolve(v)));
 /** The same as text. */
-export const writtenText = (a: StepAction, v = a.value ?? ''): string => textReadAs(a, v, text(v));
+export const writtenText = (a: StepAction, v = a.value ?? ''): string =>
+  textReadAs(a, v, { text: () => text(v), value: () => resolve(v) });
 
 /** Templates sent as written are a flag on the step, so a later failure names it. */
 const flagUnfilled = (how: string, unfilled: string[]): void => {
@@ -187,17 +190,65 @@ function saveScope(c: Scope, to: StepAction['saveTo']): Scope {
 }
 
 /**
- * Read a step (the bare template form): as written first, where a bare {{x}} stands as a
- * value; when that does not read, the bare forms are filled in (the data side's fillWildcards) and
- * the step is read from the filled text, so a bare {{x}} can stand for a word (`click {{which}}
- * Button`, `is {{not}} checked`). Filled when the step runs, never at a save check.
+ * What fills a slot that takes a word (`'~verb: {{x}}'`, `'click/double-click: {{x}}'`): one of its
+ * words, nothing where it may vanish, or undefined where what fills it is a thing or a value.
  */
-export function readStep(sentence: string): Plan {
+function wordFor({ slot, takes }: ReturnType<typeof wordSlots>[number], engine: Engine): string | undefined {
+  const { value, missing } = lazyValue(`{{${slot.ref}}}`).get();
+  if (missing || value === null || value === '') {
+    if (takes.none) return '';
+    throw notFilled(slot, slot.ref);
+  }
+  const said = typeof value === 'string' ? value.trim().replace(/\s+/g, ' ') : undefined;
+  const words = [...takes.listed, ...wordsFor(engine.compiled.forms, takes)];
+  if (said !== undefined && words.includes(said)) return said;
+  if (takes.things.length || takes.values.length) return undefined;
+  const near = said && words.find((w) => editDistance(w.toLowerCase(), said.toLowerCase(), 2) <= 1);
+  const [kind] = takes.words;
+  throw new PbError(
+    'E_INPUT',
+    `${slot.written} takes ${takes.listed.length ? `one of ${takes.listed.join(', ')}${kind ? `, or one ${kind}` : ''}` : `one word (${[...new Set(takes.words)].join(', ')})`}, and {{${slot.ref}}} holds ${cameSaid(value)}`,
+    {
+      possibleCause: near
+        ? `this may be a misspelling of "${near}"`
+        : 'this may be because a slot for a word never brings in more than one; a bare {{x}} puts in any words',
+    },
+  );
+}
+
+/** A line with each slot that takes a word filled: its word stands in its place, and nothing where it vanishes. */
+function wordsFilled(sentence: string): string {
+  const engine = stepEngine();
+  let out = '';
+  let from = 0;
+  for (const x of wordSlots(engine, sentence)) {
+    const word = wordFor(x, engine);
+    if (word === undefined) continue;
+    out += sentence.slice(from, x.at) + word;
+    from = x.end;
+    // Filled with nothing: the space beside it goes with it.
+    if (!word && /(^|\s)$/.test(out)) while (sentence[from] === ' ') from++;
+  }
+  if (!from) return sentence;
+  out += sentence.slice(from);
+  recordEvent({ type: 'deep', kind: 'fill', msg: `${sentence} -> ${out}` });
+  return out;
+}
+
+/**
+ * Read a step: the slots that take a word are filled first, since a word decides how the line reads.
+ * The line is read as it then stands, where a bare {{x}} stands as a value; when that does not read,
+ * the bare forms are filled in (the data side's fillWildcards) and the step is read from the filled
+ * text, so a bare {{x}} can stand for a word (`click {{which}} Button`, `is {{not}} checked`). Filled
+ * when the step runs, never at a save check.
+ */
+export function readStep(line: string): Plan {
+  const sentence = wordsFilled(line);
   try {
     return parseSentence(sentence);
   } catch (e) {
     if (!hasReference(sentence)) throw e;
-    const f = fillWildcards(sentence);
+    const f = fillWildcards(sentence, {}, quotedIn(sentence));
     if (!f.filled.length || f.text === sentence) throw e;
     recordEvent({ type: 'deep', kind: 'fill', msg: `${sentence} -> ${f.text}` });
     // When the filled text does not read either, the step's own reading error is the one to show.

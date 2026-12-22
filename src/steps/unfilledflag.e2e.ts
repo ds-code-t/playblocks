@@ -53,12 +53,14 @@ test('a reference inside a function stays as written too, and masking a value ch
     return [await page.locator('#id').inputValue(), String(flagsNow()[0]?.detail)];
   };
   // A password with braces in it, as it is and as `Mask this value` writes it.
-  const [plain, told] = await typed(String.raw`enter 'Pq7\z{{memo}}x!' into the "Id" Textbox`);
+  const [plain, told] = await typed(String.raw`enter "Pq7\\z{{memo}}x!" into the "Id" Textbox`);
   assert.deepEqual([plain, /\{\{memo\}\}/.test(told)], [String.raw`Pq7\z{{memo}}x!`, true]);
   const masked = String.raw`{{$mask("Pq7\\z{{memo}}x!")}}`;
+  // Single quotes hold a value or one reference: a text around one is refused, and nothing is typed.
+  await assert.rejects(typed(`enter 'a {{memo}}' into the "Id" Textbox`), /a text around one/);
   assert.deepEqual(await typed(`enter ${masked} into the "Id" Textbox`), [plain, told]);
   for (const line of [
-    `'a {{$uppercase("b {{memo}}")}}'`,
+    `"a {{$uppercase('b {{memo}}')}}"`,
     '{{$mask("a {{memo}} b")}}',
     '{{$mask("{{memo}}")}}',
   ]) {

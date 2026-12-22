@@ -22,10 +22,12 @@ interface Definition {
   /** The function's or the flow's name. */
   name: string;
   help?: string;
-  params: { name: string; type?: string; help?: string }[];
+  /** A function's say their kind, as a slot writes one. */
+  params: { name: string; kind?: string; help?: string }[];
   /** A flow takes one map of named values: its params are the map's keys. */
   map?: boolean;
-  returns?: string;
+  /** The kind of value it gives back. */
+  gives?: string;
   /** A title for the block: its label, else the comment above it, else its name. */
   title: string;
   file: string;
@@ -109,8 +111,8 @@ export function definitionsIn(src: string, file: string): Definition[] {
         const name = literal(args[0]);
         const def = (args.length > 2 ? literal(args[1]) : {}) as {
           help?: string;
-          params?: { name: string; type?: string; help?: string }[];
-          returns?: string;
+          params?: { name: string; kind?: string; help?: string }[];
+          gives?: string;
         };
         if (typeof name === 'string')
           out.push({
@@ -118,7 +120,7 @@ export function definitionsIn(src: string, file: string): Definition[] {
             name,
             help: def?.help,
             params: def?.params ?? paramsOf(args.at(-1)),
-            returns: def?.returns,
+            gives: def?.gives,
             title: def?.help ?? name,
             ...at(stmt ?? node),
           });
@@ -217,11 +219,12 @@ export interface BuiltDefinition {
   /** The function's name. */
   name: string;
   help?: string;
-  params: { name: string; type: string; help?: string; values?: string[] }[];
+  /** Each with its kind, as a slot writes one (`number`, `Row`, `red/blue`). */
+  params: { name: string; kind: string; help?: string }[];
   /** The function's body: its code. */
   body: string;
-  /** What it returns, for the help text. */
-  returns?: string;
+  /** The kind of value it gives back, written the same way. */
+  gives?: string;
 }
 
 const js = (v: unknown) => JSON.stringify(v).replace(/'/g, "\\'").replace(/^"|"$/g, "'").replace(/\\"/g, '"');
@@ -236,16 +239,16 @@ export function writeDefinition(d: BuiltDefinition): string {
       .join('\n');
   const help = d.help ? `\n  help: ${js(d.help)},` : '';
   const field = (p: BuiltDefinition['params'][number]) =>
-    `type: '${p.type}'${p.help ? `, help: ${js(p.help)}` : ''}${p.values?.length ? `, values: [${p.values.map(js).join(', ')}]` : ''} }`;
+    `kind: ${js(p.kind)}${p.help ? `, help: ${js(p.help)}` : ''} }`;
   const ps = params.length
     ? `\n  params: [\n${params.map((p) => `    { name: '${p.name}', ${field(p)},`).join('\n')}\n  ],`
     : '';
-  const returns = d.returns ? `\n  returns: ${js(d.returns)},` : '';
+  const gives = d.gives ? `\n  gives: ${js(d.gives)},` : '';
   return `import { defineFunction } from 'playblocks';
 
 defineFunction(
   ${js(d.name)},
-  {${help}${ps}${returns}
+  {${help}${ps}${gives}
   },
   (${params.map((p) => p.name).join(', ')}) => {
 ${ind(d.body.trim(), 4)}

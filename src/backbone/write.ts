@@ -8,9 +8,10 @@
 // Every line it writes is read back, and must give the same reading: a reading the grammar has no
 // wording for is said so, never written another way.
 import { PbError } from '../registry/index.ts';
-import { endAt, type Engine, type Reading, type ReadingNode, read, show } from './engine.ts';
+import { endAt, type Engine, filledIn, type Reading, type ReadingNode, read, show } from './engine.ts';
 import type { TemplateDef } from './language.ts';
 import type { Production } from './lr.ts';
+import { slotWritten } from './slots.ts';
 
 type N = ReadingNode;
 type Value = Reading | Reading[] | string | number;
@@ -169,7 +170,8 @@ function joinTokens(tokens: string[], { vowel, plurals }: Index): string {
     else if (before.has(t) && !/^[aeiou]/i.test(next)) t = before.get(t) as string;
     if (!t) continue;
     if (!out) out = t;
-    else if (t === "'s") out += plurals.has(tokens[i - 1]) ? "'" : t;
+    // The mark that closes a slot is the possessive's too.
+    else if (t === "'s") out += slotWritten(tokens[i - 1]) ? 's' : plurals.has(tokens[i - 1]) ? "'" : t;
     else if (/^[,.:;)]/.test(t) || out.endsWith('(')) out += t;
     else out += ` ${t}`;
   }
@@ -194,6 +196,8 @@ interface Fill {
 class Writer {
   readonly ix: Index;
   readonly kept: Map<string, string>;
+  /** The words that fill a slot of the line a node was read from, each with the slot (`slotKey`). */
+  readonly slots: Map<string, string>;
   /** The productions tried for one symbol and value, so that a path that leads back to itself stops. */
   readonly active = new Set<string>();
   /** For each run being written, the nouns whose filters wait to be written after them. */
@@ -204,9 +208,10 @@ class Writer {
   many = false;
   /** A named actor does the step: its verb takes the form after a name. */
   named = false;
-  constructor(engine: Engine, kept: Map<string, string>) {
+  constructor(engine: Engine, kept = new Map<string, string>(), slots = new Map<string, string>()) {
     this.ix = indexOf(engine);
     this.kept = kept;
+    this.slots = slots;
   }
 
   /**
@@ -502,7 +507,8 @@ class Writer {
       }
       const got = this.gen(sym, value, v);
       if (!got) return undefined;
-      tokens.push(...got);
+      const slot = typeof value === 'string' ? this.slots.get(slotKey(v, value)) : undefined;
+      tokens.push(...(slot === undefined ? got : [slot]));
       used.add(label);
       if ((sym === 'TYPE' || sym === 'MEMBER') && v.number === 'many') used.add('number');
       // What follows agrees with what was just written.
@@ -687,8 +693,16 @@ class Writer {
   }
 }
 
-/** Every node of a reading, with the text it stood for in its line. */
-function keptNodes(reading: Reading, line: string, into: Map<string, string>): void {
+/** A word of a node, as the slot it fills is looked up by. */
+const slotKey = (n: N, word: string): string => `${baseOf(n.is)}@${n.at}|${word}`;
+
+/** Every node of a reading, with the text it stood for in its line, and its words that fill a slot. */
+function keptNodes(
+  reading: Reading,
+  line: string,
+  into: Map<string, string>,
+  slots: Map<string, string>,
+): void {
   const visit = (v: Value): void => {
     if (Array.isArray(v)) {
       for (const x of v) visit(x as Value);
@@ -696,6 +710,7 @@ function keptNodes(reading: Reading, line: string, into: Map<string, string>): v
     }
     if (!isNode(v)) return;
     into.set(`${canon(v)}@${v.at}`, textOf(v, line));
+    for (const [word, slot] of Object.entries(filledIn(v) ?? {})) slots.set(slotKey(v, word), slot);
     for (const [k, x] of Object.entries(v)) if (!OWN.has(k)) visit(x as Value);
   };
   visit(reading);
@@ -728,9 +743,10 @@ export function writeReading(engine: Engine, reading: Reading, from: Source[] = 
   const want = canon(reading);
   for (const f of from) if (canon(f.reading) === want) return f.line;
   const kept = new Map<string, string>();
-  for (const f of from) keptNodes(f.reading, f.line, kept);
+  const slots = new Map<string, string>();
+  for (const f of from) keptNodes(f.reading, f.line, kept, slots);
   for (const keep of from.length ? [kept, new Map<string, string>()] : [kept]) {
-    const tokens = new Writer(engine, keep).gen(engine.compiled.start, reading);
+    const tokens = new Writer(engine, keep, slots).gen(engine.compiled.start, reading);
     if (!tokens) continue;
     const line = joinTokens(tokens, indexOf(engine));
     const back = read(engine, line, { hints: false });
@@ -746,7 +762,7 @@ export function writeReading(engine: Engine, reading: Reading, from: Source[] = 
  * message quotes). Not read back: a piece reads only in its place.
  */
 export function writeNode(engine: Engine, node: Reading): string {
-  const w = new Writer(engine, new Map());
+  const w = new Writer(engine);
   for (const sym of makesOf(engine, node)) {
     const tokens = w.gen(sym, node);
     if (tokens) return joinTokens(tokens, indexOf(engine));

@@ -22,6 +22,7 @@ import {
   typeWord,
   type WordDef,
   withProject,
+  wordSlots,
   wordsTagged,
 } from '../backbone/index.ts';
 import {
@@ -513,6 +514,12 @@ function projectTypeWords(own: Set<string>, chain: string[] = []): (WordDef & { 
   return out;
 }
 
+/** The kinds a reference's own definition says it gives (`ofkind.ts`, which reads this module). */
+let givenKinds: (ref: string) => string[] | undefined = () => undefined;
+export function onGivenKinds(of: typeof givenKinds): void {
+  givenKinds = of;
+}
+
 export function stepEngine(
   cwd: string = process.cwd(),
   chain: string[] = profileChain(),
@@ -605,6 +612,7 @@ function engineOver(
       valueTypesOf: writtenAs,
       meansNothing: (word) =>
         readingUnder(chain, () => meansNothing(word, { defs, cwd, types: typesOf === cwd })),
+      givesOf: (ref) => givenKinds(ref),
     };
     built.set(key, e);
   }
@@ -612,8 +620,8 @@ function engineOver(
 }
 
 /**
- * Import the code of the words a line says, before it is read: a word whose meaning is code, in any of
- * its forms, or the adverb the `comparison` setting names.
+ * Import the code of the words a line says, or a slot of it may be filled with, before it is read: a word
+ * whose meaning is code, in any of its forms, or the adverb the `comparison` setting names.
  */
 export async function meaningsReady(line: string): Promise<void> {
   const cwd = process.cwd();
@@ -622,11 +630,16 @@ export async function meaningsReady(line: string): Promise<void> {
     .filter((h) => h.parts && isCodeUnread(h, 'meaning'));
   if (!unread.length) return;
   const said = line.toLowerCase();
-  const { forms } = stepEngine(cwd).compiled;
+  const engine = stepEngine(cwd);
+  const { forms } = engine.compiled;
+  // A slot that takes a word of a kind may be filled with any of them.
+  const kinds = new Set(wordSlots(engine, line).flatMap((s) => s.takes.words));
   const usual = String(currentSettings().comparison ?? '');
   await importCode(
     unread.filter(
-      (h) => h.key === usual || forms.some((f) => f.key === h.key && said.includes(f.text.toLowerCase())),
+      (h) =>
+        h.key === usual ||
+        forms.some((f) => f.key === h.key && (kinds.has(f.kind) || said.includes(f.text.toLowerCase()))),
     ),
     'meaning',
   );

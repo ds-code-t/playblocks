@@ -57,6 +57,7 @@ import {
 import {
   DEFINITIONS,
   KIND_LABELS,
+  kindNames,
   phraseText,
   QUOTES,
   read as readLine,
@@ -67,7 +68,7 @@ import {
 } from '../backbone/index.ts';
 import { OPERANDS } from '../select/index.ts';
 import { FUNCTION_HELP, queryFunctionNames } from '../template/index.ts';
-import { FUNCTION_DEFS, PARAM_TYPES } from './blocks.ts';
+import { FUNCTION_DEFS } from './blocks.ts';
 import { loadActorFiles, loadSelectorFiles, loadTypes } from './session.ts';
 import type { RefusedType } from './tags.ts';
 import {
@@ -329,8 +330,8 @@ const schemaOp = defineOp({
       ].sort((a, b) => (a === ', then ' ? -1 : b === ', then ' ? 1 : 0)),
       // The prefixes a reference may name its source by (every source registered with the resolver).
       sources: [...(await import('../template/index.ts')).SOURCES],
-      // The types a project function's parameter may have.
-      paramTypes: PARAM_TYPES,
+      // Every kind there is a name for, as a slot, a function's parameter and what it gives write it.
+      slotKinds: kindNames(stepDefinitions(ctx.cwd)),
       // What a failure does, each way with the mode word in force that says it, and when a code
       // condition is true (the library's modes), in words.
       ifItFails: failureWays(stepEngine(ctx.cwd)),

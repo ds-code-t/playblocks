@@ -139,6 +139,7 @@ export {
   defineValue,
   generate,
   globalDefinition,
+  onGives,
   markLoop,
   onDefinitionUse,
   scopeDefinition,

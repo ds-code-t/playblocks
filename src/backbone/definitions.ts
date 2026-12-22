@@ -1425,7 +1425,7 @@ export const TEMPLATES: TemplateDef[] = [
     id: 'name',
     makes: 'Name',
     pass: true,
-    pattern: 'TEXT | PATTERN | VALUE | REF',
+    pattern: 'TEXT | PATTERN | VALUE | REF | SLOT',
     about: 'The name of a thing, in front of its type.',
     example: 'click the "Save" Button',
   },
@@ -1480,7 +1480,8 @@ export const TEMPLATES: TemplateDef[] = [
   {
     id: 'lit.within',
     makes: 'Lit',
-    pattern: "Lit0:value 'within' Lit0:by | Ref:value 'within' Lit0:by",
+    pattern:
+      "Lit0:value 'within' Lit0:by | Ref:value 'within' Lit0:by | Lit0:value 'within' SLOT:by | Ref:value 'within' SLOT:by",
     about:
       'A value with a margin: how far off what is compared with it may be. The margin stands right after the value.',
     example: 'equals 5 within 1',
@@ -1525,9 +1526,18 @@ export const TEMPLATES: TemplateDef[] = [
   {
     id: 'ref.typed',
     makes: 'Ref',
-    pattern: 'REF:of Parts:parts',
+    pattern: 'REF:of Parts:parts | SLOT:of Parts:parts',
     about: 'A stored value read as a kind of value, or one of its members.',
     example: '{{a}} number',
+  },
+  {
+    id: 'ref.slot',
+    makes: 'Ref',
+    pass: true,
+    pattern: 'SLOT',
+    about:
+      'A slot: a stored value or thing whose kind the line says, checked against what fills it when its phrase runs. A slot for a word is filled before the line is read, and is that word.',
+    example: `click 'Button/Link: {{target}}'`,
   },
 ];
 
@@ -3162,7 +3172,10 @@ const MARKS: [string, string][] = [
     'Right before a written or stored value: what is compared with it may be as near as its kind of value allows.',
   ],
   ['"…"', 'A name or a text, in double quotes.'],
-  ["'…'", 'A value, in single quotes; doubled single quotes fence a value that holds one.'],
+  [
+    "'…'",
+    "A value, in single quotes; doubled single quotes fence a value that holds one. Around one reference they make a slot, with the kinds of what may fill it in front (`'number: {{x}}'`).",
+  ],
   ['[~raw: …~]', 'A tagged literal: a value with its kind written inside the brackets.'],
   ['/…/', 'A pattern.'],
   ['{{…}}', 'A stored value or thing, by name.'],

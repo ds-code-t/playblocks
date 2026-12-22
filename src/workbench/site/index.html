@@ -13,7 +13,7 @@
 <script src="vendor/blockly/blockly_compressed.js"></script>
 <script src="vendor/blockly/msg/en.js"></script>
 <!-- The reference reader, the template module itself, served as an ES module (src/views/lib.ts). -->
-<script>window.pbRefReady = import('/lib/template/reference.js').then((m) => (window.pbRef = m), (e) => console.warn('the reference reader did not load:', e));</script>
+<script>window.pbRefReady = Promise.all([import('/lib/template/reference.js'), import('/lib/backbone/slottext.js')]).then(([m, s]) => ((window.pbSlot = s), (window.pbRef = m)), (e) => console.warn('the reference reader did not load:', e));</script>
 </head>
 <body>
 <header id="topbar">

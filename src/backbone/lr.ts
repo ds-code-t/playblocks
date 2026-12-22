@@ -529,6 +529,10 @@ export interface Token {
   text: string;
   /** Where it starts in the line. */
   at: number;
+  /** Where it ends, when that is not the end of its text: a word that fills a slot ends where the slot does. */
+  end?: number;
+  /** The slot it fills, as written in the line. */
+  slot?: string;
   /** What the lexer knows about it (the word's key, a number's value). */
   info?: Record<string, unknown>;
 }

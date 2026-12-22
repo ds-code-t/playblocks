@@ -312,6 +312,21 @@ A way a query names elements: by a description, a role, text, a selector …
 | `words` | The elements of a type that the quoted words reach by the type's routes. | `words=Textbox:"Email"` |
 | `xpath` | An XPath (xpath1= or xpath3= to choose the engine; XPath 3 runs on a snapshot). | `xpath=//table//tr[2]` |
 
+## Kinds of slot (8)
+
+A way a slot says what may fill it, in front of its colon (`'number: {{x}}'`): what a function's parameter takes and what a definition gives back are written the same way.
+
+| Name | What it is | Example |
+| --- | --- | --- |
+| `~none` | Beside other kinds: the slot may be filled with nothing, and then vanishes from the line. | `ensure the "Name" Text '~adverb/~none: {{how}}' equals "ada"` |
+| `a kind of word` | One word of that kind, or of what such words build (`~claim`: a state, a claim verb, a relation or an order word): the mark ~ and its name. `~any` takes any one word. It is filled before the line is read. | `'~verb: {{how}}' the "Save" Button` |
+| `a tag` | Anything that carries the tag: the mark @ and its name. | `enter "Ada" into '@typeable: {{field}}'` |
+| `a value type` | A value of that type or a variant of it, written in lowercase; a plain text that fills it is read as one. `data` takes any value. | `enter 'number: {{amount}}' into the "Amount" Textbox` |
+| `an element type` | A thing of that type or a variant of it, written with its capital; a plain text that fills it is its name. | `click 'Button: {{target}}'` |
+| `listed words` | One of the words written out, and no other. It is filled before the line is read, and each reads. | `'click/double-click: {{how}}' the "Report" Row` |
+| `no kind` | A thing or a value, by where it stands. Filled with nothing, the step fails when it is reached. | `click '{{target}}'` |
+| `several` | Kinds joined by slashes: what fills it is one of them, and exactly one must fit. A word of the slot is told first. | `click 'Button/Link: {{target}}'` |
+
 ## Error codes (17)
 
 The code of an error in a reply: what went wrong, and whether trying again may work.

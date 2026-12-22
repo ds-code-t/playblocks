@@ -243,6 +243,7 @@ window.pbSentence = (() => {
           if (b.type === T.value && /^R\d+$/.test(f.name ?? '')) g.classList.add('sb-chip');
           if (b.type === T.value && /^(T\d+|V)$/.test(f.name ?? '')) g.classList.add('sb-words');
           if (b.type === T.query && f.name === 'NAME') g.classList.add('sb-words');
+          if (f.name === 'KINDS') g.classList.add('sb-kinds');
           if (f.name === 'LABEL') g.classList.add('sb-resolved');
           if (/^FX\d+$/.test(f.name ?? '')) g.classList.add('sb-x');
         }
@@ -387,17 +388,22 @@ window.pbSentence = (() => {
   }
 
   // ---- values: text, a number, or references shown as chips (no braces, no quotes) ----
-  // Where references are is the template module's reading (/lib/template/reference.js).
+  // Where references are is the template module's reading (/lib/template/reference.js), and how a slot
+  // is written the grammar's (/lib/backbone/slottext.js).
   const R = () => window.pbRef;
+  const S = () => window.pbSlot;
   /**
    * A value as written, cut for showing: a quoted text (its words and the references in it), one
-   * reference on its own (whole, whatever it holds), or a number. Anything else (a list of values, a
-   * word) is shown as written.
+   * reference on its own (whole, whatever it holds), a slot (its kinds and its reference), or a number.
+   * Anything else (a list of values, a word) is shown as written.
    */
   function segmentsOf(raw) {
     const s = String(raw ?? '');
     const lone = s === s.trim() ? R()?.onlyReference(s) : undefined;
     if (lone !== undefined) return { open: '', close: '', segs: [{ t: 'ref', v: lone, raw: lone }] };
+    const slot = S()?.slotText(s);
+    const ref = slot && R()?.onlyReference(slot.rest);
+    if (ref !== undefined) return { slot: true, kinds: slot.kinds, segs: [{ t: 'ref', v: ref, raw: ref }] };
     for (const o of quotes()) {
       const c = o;
       if (s.length < 2 || !s.startsWith(o) || !s.endsWith(c)) continue;
@@ -418,6 +424,13 @@ window.pbSentence = (() => {
   }
   /** The value as written again, from its pieces (a reference left as it was keeps its spacing). */
   function rawOf(cut) {
+    // A slot holds one reference; words beside it, or in its place, make it a text.
+    if (cut.slot) {
+      const [x, ...more] = cut.segs;
+      if (x?.t === 'ref' && !more.length) return S().writeSlot(x.v, cut.kinds);
+      const [q] = quotes();
+      return rawOf({ open: q, close: q, segs: cut.segs });
+    }
     return (
       cut.open +
       cut.segs
@@ -593,6 +606,24 @@ window.pbSentence = (() => {
       else super.showEditor_(e, ...rest);
     }
   }
+  /** The kinds in front of a slot's reference, as small words: a click opens their menu. */
+  class KindsField extends B.FieldLabel {
+    EDITABLE = true;
+    SERIALIZABLE = false;
+    CURSOR = 'pointer';
+    isClickable() {
+      return !this.getSourceBlock()?.isInFlyout;
+    }
+    showEditor_() {
+      this.open_?.();
+    }
+  }
+  /** A slot cut as the text its reference stands in, for words to go beside it. */
+  const plainCut = (cut) => {
+    if (!cut?.slot) return cut;
+    const [q] = quotes();
+    return { open: q, close: q, segs: cut.segs };
+  };
   /** The style of a reference by its name (external, constant, live …), from the value-style dictionary. */
   const refStyle = (name) => window.pbPills?.styleOf?.(`{{${name}}}`) ?? 'normal';
   const styleDef = (id) => window.pbPills?.STYLES?.[id] ?? { label: '', glyph: '', dash: '', width: 1 };
@@ -656,6 +687,7 @@ window.pbSentence = (() => {
           c
             ? [
                 c.open,
+                c.kinds ?? null,
                 c.segs.map((x) => x.t),
                 valueColour(c) ? swatchSrc(valueColour(c)) : 0,
                 switchOf(c)?.on ?? null,
@@ -680,6 +712,7 @@ window.pbSentence = (() => {
         if (!cut) return this.setValue_(this.value_());
         let segs = this.liveSegs_().filter((x) => x.t !== 'ref' || x.v.trim());
         if (!segs.length) segs = [{ t: 'text', v: '' }];
+        if (cut.slot) return this.setValue_(rawOf({ ...cut, segs }));
         const quoted = cut.open || segs.length > 1 || segs.some((x) => x.t === 'text');
         const open = cut.open || (quoted ? '"' : '');
         const close = cut.open ? cut.close : open;
@@ -718,6 +751,12 @@ window.pbSentence = (() => {
             : cut.segs[0]?.t === 'num'
               ? 'num'
               : 'text';
+        // The kinds of what may fill a slot, in front of its reference: a click changes them.
+        if (cut.kinds?.length) {
+          const kinds = new KindsField(cut.kinds.join(' / '));
+          kinds.open_ = () => openKindsMenu(this);
+          row.appendField(kinds, 'KINDS');
+        }
         cut.segs.forEach((x, i) => {
           if (x.t === 'ref') {
             const f = field(x.v, (v) => R()?.onlyReference(v) ?? String(v).trim());
@@ -831,7 +870,7 @@ window.pbSentence = (() => {
     },
     /** Put a reference at the end (a number or a lone reference becomes a text holding it). */
     addRef_(name = 'name') {
-      const cut = this.cut_ ?? { open: '"', close: '"', segs: [{ t: 'text', v: this.value_() }] };
+      const cut = plainCut(this.cut_) ?? { open: '"', close: '"', segs: [{ t: 'text', v: this.value_() }] };
       let segs = this.cut_ ? this.liveSegs_() : cut.segs.map((y) => ({ ...y }));
       if (segs.length === 1 && segs[0].t === 'text' && !segs[0].v) segs = [];
       if (segs[0]?.t === 'num') segs = [{ t: 'text', v: segs[0].v }];
@@ -846,7 +885,7 @@ window.pbSentence = (() => {
     },
     /** Words after the last reference, to type into. */
     addText_() {
-      const cut = this.cut_;
+      const cut = plainCut(this.cut_);
       if (!cut) return;
       const segs = this.liveSegs_();
       segs.push({ t: 'text', v: ' …' });
@@ -1761,6 +1800,14 @@ window.pbSentence = (() => {
   }
   const MASK = 'Mask this value';
   add(
+    'sb_v_kinds',
+    (b) => (b.cut_?.slot ? 'What may fill it ▸' : 'Read as … ▸'),
+    // A list of values, or a thing written as a value, is of no one kind.
+    (b) => b?.type === T.value && !b.isInFlyout && !!b.cut_ && !!lineOf(b),
+    (b) => openKindsMenu(b),
+    -3,
+  );
+  add(
     'sb_v_mask',
     (b) => (masking(b).on ? 'Stop masking this value' : MASK),
     (b) => !!masking(b) && (notHere(b, MASK) ? 'disabled' : true),
@@ -1949,6 +1996,132 @@ window.pbSentence = (() => {
     document.body.append(menu);
     setTimeout(() => document.addEventListener('pointerdown', close, true));
     return offers;
+  }
+  /** Where a block's own text starts in its line as it is written. */
+  function startOf(b) {
+    const up = b.getParent();
+    if (!up) return 0;
+    if (isPhrase(up)) {
+      const k = up.tpl_.findIndex((x) => x.slot !== undefined && up.getInputTargetBlock(`X${x.slot}`) === b);
+      const before = up.tpl_.slice(0, k).map((x, i) => {
+        if (x.slot === undefined) return up.getFieldValue(`W${i}`) ?? '';
+        return operandText(up.getInputTargetBlock(`X${x.slot}`));
+      });
+      return startOf(up) + before.join('').length;
+    }
+    if (up.type === T.query) {
+      const k = up.filters_.findIndex((_, i) => up.getInputTargetBlock(`F${i}`) === b);
+      const before = up.filters_.slice(0, k).map((x, i) => {
+        const c = up.getInputTargetBlock(`F${i}`);
+        return `${up.getFieldValue(`FW${i}`) ?? ''}${!c && x.bare ? '' : operandText(c)}${x.rest ?? ''}`;
+      });
+      return (
+        startOf(up) + headLen(up) + before.join('').length + String(up.getFieldValue(`FW${k}`) ?? '').length
+      );
+    }
+    // A phrase of its line: what stands before it, the joins included.
+    let at = (up.lead_ ?? '').length;
+    for (const [i, { k, p }] of phrasesOf(up).entries()) {
+      if (i) at += (up.getField(`J${k}`)?.getValue() ?? ', then ').length;
+      if (p === b) return at;
+      at += phraseText(p).length;
+    }
+    return at;
+  }
+  /** What each group of kinds is, over its rows in the menu. */
+  const KIND_GROUPS = {
+    words: 'a word, filled before the line is read',
+    values: 'a value of a type',
+    things: 'a thing of a type',
+    tags: 'anything that carries a tag',
+  };
+  /**
+   * The menu of a value's kinds: those its line reads there, a slot's own ticked (a click takes one off
+   * or puts one beside them), and for a slot of words the words that may stand in its place. A text is
+   * written with the type chosen after it.
+   */
+  async function openKindsMenu(block) {
+    const line = lineOf(block);
+    if (!line) return;
+    const text = line.sentence_();
+    const value = block.value_();
+    const at = startOf(block);
+    const profile = window.pbProfiles?.profileAt?.(block);
+    const put = async (written) =>
+      relayLine(line, text.slice(0, at) + written + text.slice(at + value.length));
+    let got;
+    try {
+      [got] = [].concat(
+        await call('sentence.kinds', { line: text, value, at, ...(profile ? { profile } : {}) }),
+      );
+    } catch (e) {
+      window.pbStatus?.(e.message, true);
+      return;
+    }
+    const cut = block.cut_;
+    const has = cut?.kinds ?? [];
+    const menu = document.createElement('div');
+    menu.className = 'sb-menu sb-kinds-menu';
+    const rows = document.createElement('div');
+    rows.className = 'sb-menu-rows';
+    const row = (label, title, run) => {
+      const item = document.createElement('button');
+      item.type = 'button';
+      item.textContent = label;
+      item.title = title;
+      item.dataset.kind = label.replace(/^✓ /, '');
+      item.onclick = () => {
+        menu.remove();
+        run();
+      };
+      rows.append(item);
+    };
+    const head = (words) => {
+      const x = document.createElement('div');
+      x.className = 'sb-not-here';
+      x.textContent = words;
+      rows.append(x);
+    };
+    if (got.words.length) {
+      head('write a word in its place');
+      for (const w of got.words) row(w, `Write "${w}" there`, () => put(w));
+    }
+    for (const [group, label] of Object.entries(KIND_GROUPS)) {
+      const kinds = got.kinds.filter((x) => x.group === group);
+      if (kinds.length) head(label);
+      for (const x of kinds) {
+        const on = has.includes(x.kind);
+        const next = on ? has.filter((k) => k !== x.kind) : [...has, x.kind];
+        // Another kind goes beside those a slot has; a value that is no slot yet is written as one.
+        const to = cut?.slot ? S().writeSlot(cut.segs[0].v, next) : x.text;
+        row(`${on ? '✓ ' : ''}${x.kind}`, to, () => put(to));
+      }
+    }
+    if (!rows.children.length) head('the grammar reads it as nothing else here');
+    const find = document.createElement('input');
+    find.type = 'search';
+    find.placeholder = 'Find a kind';
+    find.oninput = () => {
+      const q = find.value.trim().toLowerCase();
+      for (const x of rows.children)
+        x.hidden = x.dataset.kind === undefined ? !!q : !x.dataset.kind.toLowerCase().includes(q);
+    };
+    menu.append(find, rows);
+    const close = (e) => {
+      if (!menu.contains(e.target)) {
+        menu.remove();
+        document.removeEventListener('pointerdown', close, true);
+      }
+    };
+    const box = block.getSvgRoot().getBoundingClientRect();
+    menu.style.left = `${Math.round(box.left)}px`;
+    menu.style.top = `${Math.round(box.bottom + 4)}px`;
+    document.body.append(menu);
+    // Up from the value where there is no room under it.
+    const over = menu.getBoundingClientRect().bottom - window.innerHeight + 8;
+    if (over > 0) menu.style.top = `${Math.max(8, Math.round(box.bottom + 4 - over))}px`;
+    find.focus();
+    setTimeout(() => document.addEventListener('pointerdown', close, true));
   }
   function openFilterMenu(q) {
     const all = queryOffers(q).filter(([l]) => !QUERY_PARTS.includes(l));

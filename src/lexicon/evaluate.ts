@@ -20,6 +20,7 @@ import { howManyHolds, howManyTaken, quantityIn, quantityOf } from './quantity.t
 import { asksThing, isKindOfValue, ofValues, placesThing } from './stands.ts';
 import { isCount, isPlural, meansOne } from './tree.ts';
 import { definitionOf } from './definitions.ts';
+import { fillsSlot, noneOfSlot } from './slot.ts';
 import { asksTruth, countsAs, DataNode, isAnyThing, isDataType } from './data.ts';
 
 /** What a relation is told of its two sides: their types, and whether the other side is several things named together. */
@@ -133,8 +134,7 @@ export function thingIsNoValue(type: string): PbError {
 
 /** The refusal where `what` needs a value and the written one finds nothing, naming it as written. */
 export function foundNothing(v: Value, what: string): PbError {
-  const written =
-    v.quote === 'template' ? `{{${v.text}}}` : v.quote === 'slot' ? `'${v.text}'` : `"${v.text}"`;
+  const written = v.slot?.written ?? (v.quote === 'template' ? `{{${v.text}}}` : `"${v.text}"`);
   return new PbError('E_TEMPLATE', `${what} needs a value, and ${written} found nothing`, {
     possibleCause: 'this may be because nothing saved that value before this step, and it has no default',
   });
@@ -148,15 +148,13 @@ export function foundNothing(v: Value, what: string): PbError {
 function plainValue<N>(v: Value, a: Adapter<N>, against?: string): unknown {
   // A pattern is a RegExp, compared by is (whole), contains, starts with, ends with.
   if (v.quote === 'regex') return new RegExp(v.text);
-  let x: unknown =
-    v.quote === 'number'
+  let x: unknown = v.filled
+    ? v.filled.value
+    : v.quote === 'number'
       ? Number(v.text)
-      : v.quote === 'template' ||
-          v.quote === 'slot' ||
-          (v.quote === 'double' && a.value && a.holdsReference?.(v.text))
+      : v.quote === 'template' || (v.quote === 'double' && a.value && a.holdsReference?.(v.text))
         ? a.value?.(v)
         : v.text;
-  if (v.quote === 'template' && a.value === undefined) x = undefined;
   if (x === undefined && against !== undefined) throw foundNothing(v, `"${against}"`);
   // A bare number held against money is an amount of whichever currency that is in.
   if (v.held && v.vtype && isBareNumber(x) && partOf(v.vtype, 'unit') && partOf(v.vtype, 'write')) {
@@ -364,8 +362,11 @@ export class Evaluator<N> {
     switch (o.kind) {
       case 'fixed':
         return o.nodes.map((node) => ({ node }));
-      case 'value':
-        return (await this.offKept(o, member)) ?? [await member(() => plainValue(o, this.a))];
+      case 'value': {
+        const f = await this.inSlot(o);
+        if (f.kind !== 'value') return this.set(f, scope, asked);
+        return (await this.offKept(f, member)) ?? [await member(() => plainValue(f, this.a))];
+      }
       case 'list': {
         const out: Item<N>[] = [];
         for (const x of o.items) out.push(...(await this.set(x, scope, asked)));
@@ -470,10 +471,72 @@ export class Evaluator<N> {
   }
 
   /**
+   * A slot filled (`'Button/number: {{x}}'`), as what its kinds make of what its reference holds: the
+   * kept element, the thing a text names, or the value, read as the one kind it fits. What is no slot,
+   * or is filled already, is what it is. `asThing`: it stands where only a thing does.
+   */
+  async inSlot(o: Value, asThing = false, itself = false): Promise<Operand> {
+    const { slot, ...bare } = o;
+    if (!slot || o.filled) return o;
+    const { things = [], values = [] } = slot;
+    const read = [...(o.via ?? []), ...(o.vtype ? [o.vtype] : [])];
+    const kept =
+      things.length || !values.length
+        ? await this.a.named?.({ ...bare, via: undefined, vtype: undefined }, itself)
+        : undefined;
+    if (kept && !things.length) return bare;
+    if (kept) {
+      const isOne = async (type: string): Promise<boolean> =>
+        kept.type === type || (!!kept.nodes[0] && !!(await this.a.isType?.(kept.nodes[0], type)));
+      // One that is there no more is told so where it is looked for.
+      for (const type of kept.nodes.length ? things : []) if (await isOne(type)) return bare;
+      if (!kept.nodes.length) return bare;
+      if (asThing || !values.length)
+        throw noneOfSlot(slot, o.text, `${/^[aeiou]/i.test(kept.type) ? 'an' : 'a'} ${kept.type}`);
+    }
+    const value = this.a.value?.(bare);
+    const is = fillsSlot(value, slot, o.text, asThing);
+    if (is.is === 'value') {
+      const [vtype, ...via] = [...(is.type ? [is.type] : []), ...read].reverse();
+      const { vtype: _v, via: _a, ...rest } = bare;
+      return {
+        ...rest,
+        filled: { value },
+        ...(vtype ? { vtype } : {}),
+        ...(via.length ? { via: via.reverse() } : {}),
+      };
+    }
+    const named: Thing = {
+      kind: 'thing',
+      states: [],
+      filters: [],
+      article: 'the',
+      name: { kind: 'value', quote: 'single', text: is.text },
+      ...(things.length === 1 ? { type: things[0] } : { oneOf: things }),
+    };
+    const [first, ...more] = read;
+    return more.reduce<Operand>(
+      (inside, vtype) => ({ kind: 'of', vtype, inside }),
+      first ? { ...named, vtype: first } : named,
+    );
+  }
+
+  /** The slots of an operand filled, those of a list one by one. */
+  async filled<O extends Operand | Fixed<N>>(o: O, asThing = false): Promise<O> {
+    if (o.kind === 'list') {
+      const items: Operand[] = [];
+      for (const x of o.items) items.push(await this.filled(x, asThing));
+      return { ...o, items };
+    }
+    return o.kind === 'value' && o.slot ? ((await this.inSlot(o, asThing)) as O) : o;
+  }
+
+  /**
    * An operand where a thing is asked for: a reference that names an element is that element, and
    * everything else is what it is.
    */
-  async thingOf<O extends Operand | Fixed<N>>(o: O, itself = false): Promise<O> {
+  async thingOf<O extends Operand | Fixed<N>>(given: O, itself = false): Promise<O> {
+    const o = given.kind === 'value' && given.slot ? ((await this.inSlot(given, true, itself)) as O) : given;
     if (o.kind === 'list') {
       const items: Operand[] = [];
       for (const x of o.items) items.push(await this.thingOf(x, itself));
@@ -510,17 +573,20 @@ export class Evaluator<N> {
     );
   }
 
-  /** A filter or a claim whose place words are to the elements its references name. */
+  /** A filter or a claim with its slots filled, whose place words are to the elements its references name. */
   async placedAt<R extends Filter | Claim>(f: R, described: boolean): Promise<R> {
-    if (!this.a.named) return f;
     if (f.kind === 'any' || f.kind === 'all') {
       const items: (Filter | Claim)[] = [];
       for (const x of f.items) items.push(await this.placedAt(x, described));
       return { ...f, items } as R;
     }
-    if (f.kind !== 'couple' || !placesThing(f.word, described)) return f;
-    const object = await this.thingOf(f.object);
-    return { ...f, object, ...(f.and ? { and: await this.thingOf(f.and) } : {}) };
+    if (f.kind === 'part') return { ...f, claim: await this.placedAt(f.claim, false) };
+    if (f.kind === 'same') return { ...f, object: await this.filled(f.object, true) };
+    if (f.kind !== 'couple') return f;
+    const places = placesThing(f.word, described);
+    const to = (o: Operand): Promise<Operand> =>
+      places && this.a.named ? this.thingOf(o) : this.filled(o, places);
+    return { ...f, object: await to(f.object), ...(f.and ? { and: await to(f.and) } : {}) };
   }
 
   /** The elements a thing finds (without its quantifier: that is how they tally). */
@@ -607,12 +673,21 @@ export class Evaluator<N> {
           filters = filters.filter((_, j) => j !== k);
         }
       }
-      set = await this.a.find(th.type, {
-        ...(name ? { name } : {}),
-        ...(how ? { how } : {}),
-        ...(th.query ? { query: th.query } : {}),
-        ...(scope !== undefined ? { within: scope } : {}),
-      });
+      const find = (type: string | undefined): Promise<N[]> =>
+        this.a.find(type, {
+          ...(name ? { name } : {}),
+          ...(how ? { how } : {}),
+          ...(th.query ? { query: th.query } : {}),
+          ...(scope !== undefined ? { within: scope } : {}),
+        });
+      set = await find(th.oneOf ? th.oneOf[0] : th.type);
+      // One of several types: what two of them find alike is found once.
+      for (const type of th.oneOf?.slice(1) ?? [])
+        for (const n of await find(type)) {
+          let seen = false;
+          for (const x of set) seen ||= await this.a.same(x, n);
+          if (!seen) set.push(n);
+        }
     }
     for (const s of th.states)
       set = await this.keep(set, async (n) => (await this.a.state(n, s.state)) !== !!s.not);
@@ -741,7 +816,8 @@ export class Evaluator<N> {
   }
 
   /** What a comparing word is held against: the values its object gives, a written one never nothing. */
-  async wants(word: string, object: Operand | Fixed<N>, scope?: N): Promise<unknown[]> {
+  async wants(word: string, given: Operand | Fixed<N>, scope?: N): Promise<unknown[]> {
+    const object = await this.filled(given);
     if (object.kind === 'value') {
       const kept = await this.offKept(object, async (read) => ({ value: await read() }));
       if (!kept) return [plainValue(object, this.a, word)];
@@ -1099,7 +1175,9 @@ export class Evaluator<N> {
   async check(asked: Operand, said: Claim, scope?: N): Promise<CheckResult<N>> {
     // A claim only a thing answers is made of the element a reference names; that it is not there, or
     // does not show, of that very element.
-    const about = asksThing(said) ? await this.thingOf(asked, this.ofPresence(said)) : asked;
+    const about = asksThing(said)
+      ? await this.thingOf(asked, this.ofPresence(said))
+      : await this.filled(asked);
     const given = await this.placedAt(said, false);
     const kept = (about as Operand | Fixed<N>).kind === 'fixed' ? (about as unknown as Fixed<N>) : undefined;
     const subject: Operand = kept?.by ?? about;

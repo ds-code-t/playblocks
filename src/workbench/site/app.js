@@ -2660,19 +2660,21 @@
   }
   window.pbToggleText = toggleText;
 
-  // ---- the builder: a new function's name, typed parameters with help, its code and what it
-  // returns; saving writes an ordinary defineFunction into blocks/.
+  // ---- the builder: a new function's name, its parameters, each with its kind and help, its code and
+  // the kind it gives; saving writes an ordinary defineFunction into blocks/.
   function openBuilder() {
     const dlg = $('#builder');
     const st = {
       name: 'myFunction',
       help: '',
-      params: [{ name: 'text', type: 'text', help: '', values: '' }],
+      params: [{ name: 'text', kind: 'text', help: '' }],
       body: '',
-      returns: '',
+      gives: '',
     };
-    // A parameter's types: the library's (PARAM_TYPES, src/steps/blocks.ts), from the schema.
-    const TYPES = window.pbSchema?.paramTypes ?? [];
+    // The kinds a value may be of, offered as they are typed: the grammar's, from the schema.
+    const KINDS = window.pbSchema?.slotKinds ?? {};
+    const KIND_TIP =
+      'A kind of value (number), a kind of thing (Row), a tag (@typeable) or words written out (red/blue); several with slashes.';
     const drawB = () =>
       draw(
         html`<label>Name <input id="builder-name" size="40" .value=${live(st.name)} @input=${(e) => {
@@ -2682,32 +2684,27 @@
           <label>Help <input id="builder-help" size="50" .value=${live(st.help)} @input=${(e) => {
             st.help = e.target.value;
           }}></label>
-          <table class="params"><tr><th>Parameter</th><th>Type</th><th>Help</th><th>Choices</th></tr>
+          <table class="params"><tr><th>Parameter</th><th title=${KIND_TIP}>Kind</th><th>Help</th><th></th></tr>
           ${st.params.map(
             (p, n) => html`<tr>
               <td><input size="10" .value=${live(p.name)} @input=${(e) => {
                 p.name = e.target.value;
               }}></td>
-              <td><select @change=${(e) => {
-                p.type = e.target.value;
-                drawB();
-              }}>${TYPES.map((t) => html`<option ?selected=${p.type === t}>${t}</option>`)}</select></td>
+              <td><input size="14" list="builder-kinds" title=${KIND_TIP} .value=${live(p.kind)} @input=${(
+                e,
+              ) => {
+                p.kind = e.target.value;
+              }}></td>
               <td><input size="18" .value=${live(p.help)} @input=${(e) => {
                 p.help = e.target.value;
               }}></td>
-              <td>${
-                p.type === 'choice'
-                  ? html`<input size="14" placeholder="a, b, c" .value=${live(p.values)} @input=${(e) => {
-                      p.values = e.target.value;
-                    }}>`
-                  : ''
-              }<button type="button" @click=${() => {
+              <td><button type="button" @click=${() => {
                 st.params.splice(n, 1);
                 drawB();
               }}>×</button></td></tr>`,
           )}</table>
           <button type="button" @click=${() => {
-            st.params.push({ name: `p${st.params.length + 1}`, type: 'text', help: '', values: '' });
+            st.params.push({ name: `p${st.params.length + 1}`, kind: 'text', help: '' });
             drawB();
           }}>Add a parameter</button>
           <label>Body (TypeScript) <textarea id="builder-code" rows="4" .value=${live(st.body)} @input=${(
@@ -2715,11 +2712,16 @@
           ) => {
             st.body = e.target.value;
           }}></textarea></label>
-          <label>Returns (help) <input id="builder-return" size="30" .value=${live(st.returns)} @input=${(
+          <label title=${KIND_TIP}>Gives <input id="builder-gives" size="30" list="builder-kinds" .value=${live(st.gives)} @input=${(
             e,
           ) => {
-            st.returns = e.target.value;
-          }}></label>`,
+            st.gives = e.target.value;
+          }}></label>
+          <datalist id="builder-kinds">${[
+            ...(KINDS.values ?? []),
+            ...(KINDS.things ?? []),
+            ...(KINDS.tags ?? []),
+          ].map((k) => html`<option value=${k}></option>`)}</datalist>`,
         $('#builder-body'),
       );
     drawB();
@@ -2731,19 +2733,11 @@
         help: st.help.trim() || undefined,
         params: st.params.map((p) => ({
           name: p.name,
-          type: p.type,
+          kind: p.kind.trim() || 'data',
           ...(p.help ? { help: p.help } : {}),
-          ...(p.type === 'choice' && p.values
-            ? {
-                values: p.values
-                  .split(',')
-                  .map((x) => x.trim())
-                  .filter(Boolean),
-              }
-            : {}),
         })),
         body: st.body,
-        returns: st.returns.trim() || undefined,
+        gives: st.gives.trim() || undefined,
       };
       try {
         const [r] = await call('blocks.write', { definition });

@@ -54,6 +54,8 @@ export type DefinitionFn = (ctx: DefinitionContext) => unknown;
 interface Definition {
   name: string;
   fn: DefinitionFn;
+  /** The kind of value it gives, written as a slot of a line writes it (`money`, `red/blue`). */
+  gives?: string;
   /** Async definitions (a subflow) are worked out by settleDefinitions before a template reads them. */
   async?: boolean;
   last?: unknown;
@@ -117,6 +119,15 @@ function definitionKeys(from: Scope = currentScope()): DefinitionKeys {
 
 const KEEP = Symbol('keep');
 
+/** What reads a value as the kind its definition says it gives: the steps module's, which knows the kinds. */
+let givenAs: (v: unknown, gives: string, name: string) => unknown = (v) => v;
+export function onGives(read: typeof givenAs): void {
+  givenAs = read;
+}
+/** What a definition made, as the kind it says. */
+const made = (def: Definition, v: unknown): unknown =>
+  def.gives === undefined ? v : givenAs(v, def.gives, def.name);
+
 /** What one use of a definition gave, and whether it was the last value (cached) or a new one. */
 interface DefinitionUse {
   value: unknown;
@@ -164,8 +175,8 @@ export function useDefinition(def: Definition, from: Scope = currentScope()): De
       value = def.last;
       cached = true;
     } else {
-      value = out;
-      def.last = out;
+      value = made(def, out);
+      def.last = value;
       def.lastAt = ctx.now;
       def.lastKeys = keys;
       def.made++;
@@ -225,11 +236,11 @@ export async function settleDefinition(def: Definition, from: Scope = currentSco
     (def.settled ??= []).push(def.last);
     return;
   }
-  def.last = out;
+  def.last = made(def, out);
   def.lastAt = ctx.now;
   def.lastKeys = keys;
   def.made++;
-  (def.settled ??= []).push(out);
+  (def.settled ??= []).push(def.last);
 }
 
 const scopeDefs = new WeakMap<Scope, Map<string, Definition>>();
@@ -261,9 +272,17 @@ export function defines(defs: Record<string, unknown>, scope: Scope = currentSco
   scopeDefs.set(scope, m);
 }
 
-/** A definition for the whole project (a profile's definition block): `defineValue('orderId', cache.oncePerTest(generate.guid()))`. */
-export function defineValue(name: string, fn: DefinitionFn | unknown, opts: { async?: boolean } = {}): void {
-  const d = makeDef(name, fn, opts.async);
+/**
+ * A definition for the whole project (a profile's definition block):
+ * `defineValue('orderId', cache.oncePerTest(generate.guid()), { gives: 'uuid' })`. With `gives`, the value it
+ * makes is read as that kind, and one that is none stops the step that uses it, naming the definition.
+ */
+export function defineValue(
+  name: string,
+  fn: DefinitionFn | unknown,
+  opts: { async?: boolean; gives?: string } = {},
+): void {
+  const d = { ...makeDef(name, fn, opts.async), ...(opts.gives === undefined ? {} : { gives: opts.gives }) };
   globalDefs.set(d.name, d);
 }
 

@@ -94,7 +94,7 @@ export {
   isKey,
   KeyName,
 } from './valuetypes.ts';
-export { fillTemplateForms, fillWildcards, lazyValue, registerSlotCategory, templateForms } from './forms.ts';
+export { fillWildcards, lazyValue } from './forms.ts';
 /** The reading of a reference (what the Workbench's pills show), the one the page loads too. */
 export * as reference from './reference.ts';
 export { SOURCES } from './reference.ts';

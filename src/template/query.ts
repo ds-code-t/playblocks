@@ -196,7 +196,12 @@ export function runQuery(src: string, input: Record<string, unknown>): unknown {
     // An async definition reached (resolveAsync settles it and reads again): passed on as it is.
     if (err instanceof PbError && 'definition' in err) throw err;
     const x = err as { message?: string };
-    throw new PbError('E_TEMPLATE', `{{${src}}}: ${x.message ?? String(err)}`);
+    const why = err instanceof PbError ? err.possibleCause : undefined;
+    throw new PbError(
+      'E_TEMPLATE',
+      `{{${src}}}: ${x.message ?? String(err)}`,
+      why ? { possibleCause: why } : {},
+    );
   }
 }
 

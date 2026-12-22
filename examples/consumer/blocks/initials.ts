@@ -5,8 +5,8 @@ defineFunction(
   'initials',
   {
     help: 'The first letter of each word, in capitals.',
-    params: [{ name: 'text', type: 'text', help: 'A name' }],
-    returns: 'text',
+    params: [{ name: 'text', kind: 'text', help: 'A name' }],
+    gives: 'text',
   },
   (text: string) =>
     String(text)

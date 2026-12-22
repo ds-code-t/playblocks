@@ -1,4 +1,4 @@
-// The four template forms; the value types raw, mask and key; the save check never resolving.
+// The template forms of a step; the value types raw, mask and key; the save check never resolving.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { NamedElement } from '../data/index.ts';
@@ -6,7 +6,6 @@ import {
   asKey,
   checkTemplate,
   convertDataType,
-  fillTemplateForms,
   fillWildcards,
   forUse,
   isKey,
@@ -14,34 +13,30 @@ import {
   lazyValue,
   onTemplateNote,
   registerName,
-  registerSlotCategory,
   resolve,
-  templateForms,
 } from './index.ts';
+import { templateForms } from './forms.ts';
 
-const refs = (s: string) =>
-  templateForms(s)
-    .filter((p) => p.kind === 'ref')
-    .map((p) => (p.kind === 'ref' ? [p.form, p.raw, p.category ?? ''] : []));
+const refs = (s: string, sealed: { at: number; end: number }[] = []) =>
+  templateForms(s, sealed).flatMap((p) => (p.kind === 'ref' ? [[p.form, p.raw]] : []));
 
-test('the four forms are told apart by where the reference sits', () => {
-  assert.deepEqual(refs(`click {{x}} then "{{y}}" and '{{z}}' or 'Element Type: {{t}}'`), [
-    ['bare', 'x', ''],
-    ['string', 'y', ''],
-    ['slot', 'z', ''],
-    ['declared', 't', 'Element Type'],
+test('the forms are told apart by where the reference sits; what the grammar seals is left', () => {
+  assert.deepEqual(refs('click {{x}} then "{{y}}"'), [
+    ['bare', 'x'],
+    ['string', 'y'],
   ]);
+  const line = `click 'Button: {{t}}' {{x}}`;
+  assert.deepEqual(refs(line, [{ at: 6, end: 21 }]), [['bare', 'x']]);
+  assert.deepEqual(templateForms(line, [{ at: 6, end: 21 }])[0], { kind: 'text', text: line.slice(0, 22) });
   // Inside a longer double-quoted string, a reference is of the string form; apostrophes are text.
-  assert.deepEqual(refs(`don't type "Hi {{name}}!" now`), [['string', 'name', '']]);
-  const parts = templateForms(`a '{{z}}' number`);
-  assert.deepEqual(parts.at(-1), { kind: 'text', text: ' number' });
+  assert.deepEqual(refs(`don't type "Hi {{name}}!" now`), [['string', 'name']]);
 });
 
 test('templateForms only parses: nothing resolves (save checks and previews)', () => {
   let n = 0;
   registerName('pbFormsProbe', () => ++n);
-  templateForms(`{{pbFormsProbe}} "{{pbFormsProbe}}" '{{pbFormsProbe}}'`);
-  lazyValue(`'{{pbFormsProbe}}'`);
+  templateForms(`{{pbFormsProbe}} "{{pbFormsProbe}}"`);
+  lazyValue(`"{{pbFormsProbe}}"`);
   assert.deepEqual(
     checkTemplate('{{pbFormsProbe}} and {{(pbFormsProbe ?? 1)}} {{(pbFormsProbe && true)}}'),
     [],
@@ -65,31 +60,24 @@ test('bare wildcards are spliced before the step is read; filled with nothing, t
   );
   // Quoted forms are left for the piece that uses them.
   assert.equal(
-    fillWildcards(`enter "{{verb}}" into '{{t}}'`, { values: v }).text,
-    `enter "{{verb}}" into '{{t}}'`,
+    fillWildcards('enter "{{verb}}" into {{neg}}', { values: v }).text,
+    'enter "{{verb}}" into not',
   );
 });
 
 test('a string form filled with nothing is the empty string; a missing one is noted apart', () => {
   const notes: string[] = [];
   onTemplateNote((n) => notes.push(`${n.kind}: ${n.message}`));
-  assert.equal(fillTemplateForms('equals "{{x}}"', { values: { x: '' } }), 'equals ""');
+  assert.equal(lazyValue('"{{x}}"', { values: { x: '' } }).get().value, '');
   assert.ok(notes.some((n) => n.startsWith('empty:')));
-  assert.equal(fillTemplateForms('equals "{{pbNoSuchThing}}"'), 'equals ""');
+  assert.equal(lazyValue('"{{pbNoSuchThing}}"').get().value, '');
   assert.ok(notes.some((n) => n.startsWith('unresolved:')));
 });
 
-test('slots filled with nothing stay visible placeholders; declared slots are checked', () => {
-  assert.equal(fillTemplateForms(`click '{{t}}'`), `click '{{t}}'`);
-  assert.equal(fillTemplateForms(`click '{{t}}'`, { values: { t: 'Save' } }), `click 'Save'`);
-  assert.equal(fillTemplateForms(`'number: {{n}}'`), `'number: {{n}}'`);
-  registerSlotCategory('number', (v) => typeof v === 'number' || 'not a number');
-  assert.equal(fillTemplateForms(`'number: {{n}}'`, { values: { n: 5 } }), `'5'`);
-  assert.throws(() => fillTemplateForms(`'number: {{n}}'`, { values: { n: 'x' } }), /not a number/);
-  // A lazy value resolves only when asked, again each time.
+test('a lazy value resolves only when asked, again each time', () => {
   let n = 0;
   registerName('pbLazyForm', () => ++n);
-  const lv = lazyValue(`'{{pbLazyForm}}'`);
+  const lv = lazyValue('{{pbLazyForm}}');
   assert.equal(n, 0);
   assert.equal(lv.get().value, 1);
   assert.equal(lv.get().value, 2);

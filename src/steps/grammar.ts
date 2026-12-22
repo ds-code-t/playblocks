@@ -7,6 +7,7 @@ import { type Description, customTagOf, thingLabel, useThingReader } from '../el
 import { PbError } from '../registry/index.ts';
 import {
   type Engine,
+  filledIn,
   read,
   type Reading,
   type ReadingNode,
@@ -22,7 +23,7 @@ import type { Tense } from './tense.ts';
 import { afterFailureSlot, bindLine, describeText, wheneverReading } from './bind.ts';
 import { stepEngine, verbRead } from './core.ts';
 import type { FromHere } from './session.ts';
-import type { Check as LexCheck, LoopHead, Operand, ValueList } from '../lexicon/index.ts';
+import type { Check as LexCheck, LoopHead, Operand, Slot, ValueList } from '../lexicon/index.ts';
 
 /** The mark of a word key the grammar has: only `word` and the binder give one. */
 declare const grammarWord: unique symbol;
@@ -351,9 +352,10 @@ export interface StepAction {
   whenever?: WheneverRow;
   /**
    * The written values of the phrase that are read through value types (`"hunter2" mask`,
-   * `"{{d}}" date text`): each as the plan holds it, with its types in turn.
+   * `"{{d}}" date text`) or stand in a slot (`'number: {{x}}'`): each as the plan holds it, with its
+   * types in turn and the slot whose kinds it is asked for first.
    */
-  readAs?: { written: string; types: string[] }[];
+  readAs?: { written: string; types: string[]; slot?: Slot }[];
   /** Keys held during a click (shift-click, click ... holding "Control"). */
   modifiers?: string[];
   /** The mouse button of a click, when not the left one. */
@@ -503,7 +505,20 @@ export function failureSlot(sentence: string): { rest: string; ifItFails: 'soft'
   } catch {
     return undefined;
   }
-  return plan.ifItFails ? { rest: afterFailureSlot(plan), ifItFails: plan.ifItFails } : undefined;
+  // A mode word that stands in a slot is known once the slot is filled.
+  if (!plan.ifItFails || modeInSlot(plan.reading)) return undefined;
+  return { rest: afterFailureSlot(plan), ifItFails: plan.ifItFails };
+}
+
+/** Whether the mode word of a line fills a slot (`'verify/try: {{how}}' click the "Save" Button`). */
+function modeInSlot(r: unknown): boolean {
+  if (Array.isArray(r)) return r.some(modeInSlot);
+  if (!r || typeof r !== 'object') return false;
+  const { mode, ...rest } = r as ReadingNode;
+  return (
+    (typeof mode === 'string' && filledIn(r as ReadingNode)?.[mode] !== undefined) ||
+    Object.values(rest).some(modeInSlot)
+  );
 }
 
 /**

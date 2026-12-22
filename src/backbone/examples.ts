@@ -298,6 +298,22 @@ export const EXAMPLES: Example[] = [
     // In a list written in the text: the order written.
     'in ("a" and "b" and "c"), ensure "b" is before "c", and "c" is after "a"',
   ]),
+  ...g('slots', [
+    `click '{{target}}'`,
+    `click 'Button/Link: {{target}}'`,
+    `enter 'number: {{amount}}' into the "Amount" Textbox`,
+    `enter "Ada" into '@typeable: {{field}}'`,
+    `ensure 'Row: {{row}}'s label contains "Ada"`,
+    `ensure 'date: {{due}}'s year equals 2026`,
+    `click the 'text: {{name}}' Button`,
+    `ensure the "Total" Text equals 5 within 'number: {{margin}}'`,
+    // A slot for a word is that word: the line reads as it would with one written there.
+    `'~verb: {{how}}' the "Save" Button`,
+    `'click/double-click: {{how}}' the "Report" Row`,
+    `ensure the "Save" Button is '~state: {{state}}'`,
+    `ensure the "Name" Text '~adverb/~none: {{how}}' equals "ada"`,
+    `click the '~position/~none: {{which}}' Row`,
+  ]),
 ];
 
 /** Sentences that must not read, each with the rule that refuses it. */
@@ -388,5 +404,30 @@ export const REFUSED: { text: string; why: string }[] = [
   {
     text: 'return',
     why: '`return 3 times` would read two ways if `return` could stand alone, so it always names what it returns.',
+  },
+  {
+    text: `click 'number: {{x}}'`,
+    why: 'None of what may fill the slot can stand there: `click` takes a thing.',
+  },
+  { text: `enter 'Row: {{x}}' into the "Name" Textbox`, why: 'A value is entered, and a Row is a thing.' },
+  {
+    text: `enter 'number: 5' into the "Name" Textbox`,
+    why: 'A value written out has its type after it: `"5" number`.',
+  },
+  {
+    text: `click 'the {{x}} Button'`,
+    why: 'Single quotes hold a value or one reference, never a text around one.',
+  },
+  {
+    text: `click 'Butten: {{x}}'`,
+    why: 'A kind the definitions do not have is refused where it is written.',
+  },
+  {
+    text: `'click/enter: {{how}}' the "Save" Button`,
+    why: 'A line has to read with every word listed in its slot, and `enter` takes no Button.',
+  },
+  {
+    text: `ensure the "Save" Button is '~verb: {{x}}'`,
+    why: 'No word of the kind can stand there: after `is` comes a state, a relation or a value.',
   },
 ];

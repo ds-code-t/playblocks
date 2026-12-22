@@ -13,9 +13,11 @@ import {
 } from '../element-types/index.ts';
 import {
   type Adapter,
+  convert,
   DataNode,
   DEFAULT_MODIFIER,
   Evaluator,
+  fillsSlot,
   foundNothing,
   isCount,
   isNotComparable,
@@ -70,8 +72,8 @@ interface PageDeps {
 
 /**
  * A value as the run sees it: a template held as the data side's lazy value and resolved only when
- * the evaluator reaches it. A slot left unfilled, or a reference that finds
- * nothing, gives no value; text with several references is filled.
+ * the evaluator reaches it. A reference that finds nothing gives no value; text with several
+ * references is filled.
  */
 function lexValue(v: Value): unknown {
   // A string that is one reference ("{{orders}}") is its value, resolved when reached; one among other
@@ -81,17 +83,19 @@ function lexValue(v: Value): unknown {
     const f = lazyValue(`"${v.text.trim()}"`).get();
     return f.missing ? undefined : f.value;
   }
-  // Single quotes round words with no reference hold those words.
-  if (v.quote !== 'template' && (v.quote !== 'slot' || !hasReference(v.text))) return v.text;
-  const written = v.quote === 'template' ? `{{${v.text}}}` : `'${v.text}'`;
+  if (v.quote !== 'template') return v.text;
+  if (v.filled) return v.filled.value;
   let lazy: ReturnType<typeof lazyValue>;
   try {
-    lazy = lazyValue(written);
+    lazy = lazyValue(`{{${v.text}}}`);
   } catch {
-    return resolve(hasReference(v.text) ? v.text : `{{${v.text}}}`);
+    return resolve(`{{${v.text}}}`);
   }
   const f = lazy.get();
-  return f.missing || f.placeholder !== undefined ? undefined : f.value;
+  const value = f.missing ? undefined : f.value;
+  // A slot that stands for a name or a part of a value: read as the kind of it that fits.
+  const is = v.slot && fillsSlot(value, { ...v.slot, things: undefined }, v.text);
+  return is?.is === 'value' && is.type ? convert(value, is.type) : value;
 }
 
 /** The other node in the same frame as `n` (the same element keeps its ref while it lives). */
@@ -347,7 +351,7 @@ async function lexCheck(
   // What a page shows may not be a value of the type yet (a total still loading), or may hold two of
   // what the claim is about while it changes: it is looked at again until the time is up. Written and
   // saved values stay what they are, so they are not.
-  const live = /"kind":"(?:thing|it)"/.test(JSON.stringify([subject, claim]));
+  const live = /"kind":"(?:thing|it)"|"things":\[/.test(JSON.stringify([subject, claim]));
   const look = () =>
     ev.check(subject, claim).catch((e) => {
       if (live && (isNotComparable(e) || e.code === 'E_AMBIGUOUS') && Date.now() < end) return undefined;

@@ -310,6 +310,8 @@ let handing: HandingOn = {
 export function useHandingOn(h: HandingOn): void {
   handing = h;
 }
+/** Whether a value holds a secret: a failure never shows it. */
+export const holdsSecret = (v: unknown): boolean => handing.masked(v);
 /** A value without what `mask` or `raw` put round it, for a comparison. */
 export const handedOff = (v: unknown): unknown => handing.off(v);
 

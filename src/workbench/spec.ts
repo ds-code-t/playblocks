@@ -50,14 +50,6 @@ export type Block =
         actions: unknown[];
         /** A whenever row as its block edits it: the server writes its line. */
         row?: Record<string, unknown>;
-        /** Slots and declared slots in the sentence, drawn as placeholder pills. */
-        slots?: {
-          form: 'slot' | 'declared';
-          raw: string;
-          category?: string;
-          written: string;
-          text: string;
-        }[];
         /** A group's member lines and the writer's joiner between each pair. Display only. */
         shown?: { lines: string[]; joins: string[] };
       };

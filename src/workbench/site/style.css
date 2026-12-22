@@ -1745,6 +1745,12 @@ g.sb-chip > text {
 g.sb-switch {
   cursor: pointer;
 }
+/* The kinds of what may fill a slot, small, before its chip. */
+g.sb-value > g.sb-kinds > text {
+  font-size: 8.5pt !important;
+  font-style: italic;
+  fill: #475569 !important;
+}
 g.sb-value > g.sb-resolved > text {
   fill: #0f766e !important;
   font-style: italic;
@@ -1996,6 +2002,20 @@ g.sb-unread > .blocklyPath {
 .sb-menu button:disabled {
   opacity: 0.45;
   cursor: not-allowed;
+}
+/* A menu of many rows: they scroll under the box that finds one. */
+.sb-menu input[type="search"] {
+  margin: 2px 4px 4px;
+  padding: 3px 6px;
+}
+.sb-menu-rows {
+  display: flex;
+  flex-direction: column;
+  max-height: 40vh;
+  overflow-y: auto;
+}
+.sb-menu-rows > [hidden] {
+  display: none;
 }
 /* The line between what fits here and what does not. */
 .sb-not-here {

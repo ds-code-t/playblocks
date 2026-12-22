@@ -7,6 +7,7 @@ import { type Compiled, compile, type Filling, type FormRow } from './compile.ts
 import { DEFINITIONS } from './definitions.ts';
 import { givesText, needsText } from './fits.ts';
 import { type Definitions, parsePattern, type TemplateDef } from './language.ts';
+import { slotWritten } from './slots.ts';
 
 interface TemplateInfo {
   id: string;
@@ -97,9 +98,18 @@ interface Answer {
 
 const LEXEME_NOTES: Record<string, [string, string, { test(q: string): boolean }]> = {
   TEXT: ['A name or a text, in double quotes.', '"Save"', /^".*"$/],
-  VALUE: ['A value, in single quotes; doubled quotes fence a value that holds one.', "'5'", /^'.*'$/],
+  VALUE: [
+    'A value, in single quotes; doubled quotes fence a value that holds one.',
+    "'5'",
+    { test: (q) => /^'.*'$/.test(q) && !slotWritten(q) },
+  ],
   PATTERN: ['A pattern, between slashes.', '/^Case/', /^\/.+\/[a-z]*$/],
   REF: ['A stored value or thing, by name.', '{{total}}', { test: isReference }],
+  SLOT: [
+    'A slot: one reference in single quotes, with the kinds of what may fill it in front of a colon (`grammar.words` lists them as `slot kind`).',
+    "'Button: {{target}}'",
+    { test: (q) => !!slotWritten(q) },
+  ],
   NUMBER: ['A whole number.', '3', /^\d+$/],
   COUNTOF: [
     'A number right before `of`: so many of a set. The two are read as one word.',

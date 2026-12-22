@@ -2,6 +2,7 @@
 // Nothing here reads text: every cut comes from where the reading's nodes start and end, and
 // joining the pieces' text gives the line back exactly.
 import { endAt, type Engine, type Reading, type ReadingNode, read } from './engine.ts';
+import { beforeReading, slotsIn, slotTakes } from './slots.ts';
 import { readingEnd } from './write.ts';
 import type { Definitions } from './language.ts';
 import { wordsTagged } from './tags.ts';
@@ -108,7 +109,14 @@ function flatten(n: Reading, out: N[], marks: N[]): void {
 type Span = { at: number; end: number; piece: Piece };
 
 /** The pieces a node's own children make, between `from` and `to` (text not covered becomes words). */
-function piecesIn(line: string, n: N, from: number, to: number, skip?: (k: string) => boolean): Piece[] {
+function piecesIn(
+  line: string,
+  n: N,
+  from: number,
+  to: number,
+  words: Span[],
+  skip?: (k: string) => boolean,
+): Piece[] {
   const spans: Span[] = [];
   const taken = (at: number, end: number) => spans.some((s) => at < s.end && end > s.at);
   const leaves: { text: string; from: number }[] = [];
@@ -130,7 +138,7 @@ function piecesIn(line: string, n: N, from: number, to: number, skip?: (k: strin
       return;
     }
     if (b.startsWith('noun.') || b === 'thing.selector') {
-      spans.push({ at: x.at, end, piece: { t: 'query', q: queryOf(line, x) } });
+      spans.push({ at: x.at, end, piece: { t: 'query', q: queryOf(line, x, words) } });
       return;
     }
     if (VALUE_LISTS.has(b) || b.startsWith('lit.')) {
@@ -148,6 +156,8 @@ function piecesIn(line: string, n: N, from: number, to: number, skip?: (k: strin
     if (i >= 0 && i + leaf.text.length <= to)
       spans.push({ at: i, end: i + leaf.text.length, piece: { t: 'value', text: leaf.text } });
   }
+  // A slot a word fills stands among the words.
+  spans.push(...words.filter((s) => !taken(s.at, s.end)));
   const inRange = spans.filter((s) => s.at >= from && s.end <= to).sort((a, b) => a.at - b.at);
   const out: Piece[] = [];
   let cursor = from;
@@ -162,7 +172,7 @@ function piecesIn(line: string, n: N, from: number, to: number, skip?: (k: strin
 }
 
 /** A query node: its head and the filters clipped onto it. */
-function queryOf(line: string, n: N): QueryPiece {
+function queryOf(line: string, n: N, words: Span[]): QueryPiece {
   const end = readingEnd(n) ?? n.at;
   const filters = Array.isArray(n.filters) ? (n.filters as unknown[]).filter(isNode) : [];
   const b = base(n);
@@ -192,8 +202,11 @@ function queryOf(line: string, n: N): QueryPiece {
   filters.forEach((f, i) => {
     const fEnd = i + 1 < filters.length ? filters[i + 1].at : end;
     // The space after the head belongs to the first filter's word.
-    const inner = piecesIn(line, f, i ? f.at : n.at + head.length, fEnd);
-    const objAt = inner.findIndex((p) => p.t !== 'word');
+    const inner = piecesIn(line, f, i ? f.at : n.at + head.length, fEnd, words);
+    // What the filter is about, before a slot whose word is among the filter's own.
+    const ofWords = (p: Piece) => p.t === 'value' && words.some((w) => textOf(w.piece) === p.text);
+    const about = inner.findIndex((p) => p.t !== 'word' && !ofWords(p));
+    const objAt = about < 0 ? inner.findIndex((p) => p.t !== 'word') : about;
     if (objAt < 0) {
       q.filters.push({
         word: line.slice(i ? f.at : n.at + head.length, fEnd),
@@ -299,6 +312,11 @@ export function piecesOf(line: string, reading: Reading, defs?: Definitions): Li
   const lead = flat.length ? line.slice(0, flat[0].at) : '';
   const phrases: PhrasePiece[] = [];
   const joins: string[] = [];
+  const words: Span[] = !defs
+    ? []
+    : slotsIn(line)
+        .filter((s) => beforeReading(slotTakes(defs, s.slot)))
+        .map(({ at, end, slot }) => ({ at, end, piece: { t: 'value', text: slot.written } }));
   let prevEnd = -1;
   flat.forEach((n, i) => {
     const next = flat[i + 1];
@@ -311,7 +329,7 @@ export function piecesOf(line: string, reading: Reading, defs?: Definitions): Li
     if (i) joins.push(line.slice(prevEnd, n.at));
     const kind = kindOf(n);
     const skip = base(n) === 'else' ? (k: string) => k === 'then' : undefined;
-    const pieces = piecesIn(line, n, n.at, stop, skip);
+    const pieces = piecesIn(line, n, n.at, stop, words, skip);
     const look = lookOf(n, defs);
     phrases.push({
       kind,

@@ -3,6 +3,7 @@
 import { type Locator, type Page, type TestInfo, test as base } from '@playwright/test';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { loadBlocks } from './blocks.ts';
+import './ofkind.ts';
 import {
   currentIt,
   guarded,
@@ -1308,7 +1309,7 @@ function browserPick(a: StepAction, ctx: RunCtx): BrowserPick {
   if (a.index !== undefined) return { index: a.index };
   if (a.owner) return { user: keyOf(a.owner) };
   if (a.tab) return { which: a.tab };
-  if (a.value !== undefined) return { name: text(a.value) };
+  if (a.value !== undefined) return { name: writtenText(a, a.value) };
   // `the Browser`, with nothing that says which: the one in focus, an app over it or not.
   return { key: focusedBrowser(ctx.ti)?.key ?? 'main' };
 }
@@ -2580,7 +2581,7 @@ async function runTensedCheck(a: StepAction, ctx: RunCtx): Promise<void> {
   const d = t as Description;
   const since = a.within !== undefined ? Date.now() - a.within : lastBlockStart(ctx.ti);
   const roles = d.category ? getCategory(d.category)?.roles : undefined;
-  const v = a.value !== undefined ? text(a.value) : undefined;
+  const v = a.value !== undefined ? writtenText(a, a.value) : undefined;
   const fits = (e: ChangeEntry): boolean => {
     if (e.kind === 'hide') return false;
     switch (a.expect) {
@@ -3119,9 +3120,15 @@ async function itThere(loc: Locator, a: StepAction, timeout?: number): Promise<v
 /** `the "Checkout" Clip is alike`: the screen now against a picture kept before. */
 async function checkKept(a: StepAction): Promise<unknown> {
   if (a.kept === 'Frozen Page')
-    return checkPage(text(a.value ?? ''), a.closeness !== undefined ? { closeness: a.closeness } : {});
+    return checkPage(
+      writtenText(a, a.value ?? ''),
+      a.closeness !== undefined ? { closeness: a.closeness } : {},
+    );
   const { checkClip } = await import('./clips.ts');
-  return checkClip(text(a.value ?? ''), a.closeness !== undefined ? { closeness: a.closeness } : {});
+  return checkClip(
+    writtenText(a, a.value ?? ''),
+    a.closeness !== undefined ? { closeness: a.closeness } : {},
+  );
 }
 
 /** The browser's properties and storage: set, saved, cleared. */
@@ -3131,16 +3138,16 @@ async function browserStep(a: StepAction, ctx: RunCtx): Promise<unknown> {
     throw new PbError('E_STATE', 'no browser is open', {
       possibleCause: 'this may be because no step has navigated to a page yet',
     });
-  const site = a.site !== undefined ? text(a.site) : undefined;
+  const site = a.site !== undefined ? writtenText(a, a.site) : undefined;
   if (a.browserOp === 'clear')
-    return clearStored(s, a.store!, a.prop === undefined ? undefined : text(a.prop));
+    return clearStored(s, a.store!, a.prop === undefined ? undefined : writtenText(a, a.prop));
   if (a.store) {
     const v = written(a);
-    await setStored(s, a.store, text(a.prop!), v, site);
+    await setStored(s, a.store, writtenText(a, a.prop!), v, site);
     return v;
   }
   const v = writtenText(a);
-  await setBrowserProp(s, text(a.prop!), v);
+  await setBrowserProp(s, writtenText(a, a.prop!), v);
   return v;
 }
 
@@ -3415,7 +3422,7 @@ async function onPage(a: StepAction, ctx: RunCtx): Promise<unknown> {
     case 'log in': {
       // Logging in is ordinary steps: the app's login sentences, run with the
       // current user's information ({{user.credentials.user}}) and the app's ({{app.url}}).
-      const name = text(a.value);
+      const name = writtenText(a, a.value);
       // An app folder's own "log in" flow: its steps, with the app's values.
       const own = a.place ? appFlow(name, 'log in') : undefined;
       if (own) {
@@ -3443,11 +3450,13 @@ async function onPage(a: StepAction, ctx: RunCtx): Promise<unknown> {
     }
     case 'open':
       if (a.kind === 'browser') {
-        const props = (a.props ?? []).map(([k, v]) => [text(k), text(v)] as [string, string]);
+        const props = (a.props ?? []).map(
+          ([k, v]) => [writtenText(a, k), writtenText(a, v)] as [string, string],
+        );
         unfocusApps(ctx.ti);
         leaveApp(ctx);
         await openBrowser(ctx.ti, {
-          name: a.value !== undefined ? text(a.value) : undefined,
+          name: a.value !== undefined ? writtenText(a, a.value) : undefined,
           step: data.scope.name,
           by: currentActor(ctx.ti, ctx.caller),
           ...(props.length
@@ -3458,7 +3467,7 @@ async function onPage(a: StepAction, ctx: RunCtx): Promise<unknown> {
         return;
       }
       {
-        const name = text(a.value);
+        const name = writtenText(a, a.value);
         const d = desktopDef(name, ctx);
         leaveApp(ctx);
         await openApp(ctx.ti, {
@@ -3481,9 +3490,9 @@ async function onPage(a: StepAction, ctx: RunCtx): Promise<unknown> {
     }
     case 'switch to':
       if (a.kind === 'app') {
-        const app = await findApp(ctx.ti, a.app ?? { name: text(a.value) }, {
+        const app = await findApp(ctx.ti, a.app ?? { name: writtenText(a, a.value) }, {
           ...appOpts(ctx),
-          window: a.value !== undefined ? desktopDef(text(a.value), ctx).window : undefined,
+          window: a.value !== undefined ? desktopDef(writtenText(a, a.value), ctx).window : undefined,
         });
         switchApp(ctx.ti, app);
         leaveApp(ctx);
@@ -3507,7 +3516,9 @@ async function onPage(a: StepAction, ctx: RunCtx): Promise<unknown> {
       const s = ctx.session;
       if (a.kind === 'app') {
         const app =
-          a.value !== undefined ? await findApp(ctx.ti, { name: text(a.value) }, appOpts(ctx)) : undefined;
+          a.value !== undefined
+            ? await findApp(ctx.ti, { name: writtenText(a, a.value) }, appOpts(ctx))
+            : undefined;
         await closeApp(ctx.ti, app ?? ctx.app);
         leaveApp(ctx);
         return;
@@ -3521,7 +3532,8 @@ async function onPage(a: StepAction, ctx: RunCtx): Promise<unknown> {
       return;
     }
     case 'wait for':
-      if (a.stepState) return waitForState(text(a.value), a.stepState, a.timeout ?? timeout ?? 30_000);
+      if (a.stepState)
+        return waitForState(writtenText(a, a.value), a.stepState, a.timeout ?? timeout ?? 30_000);
       if (a.ms !== undefined) return new Promise((r) => setTimeout(r, a.ms));
       {
         // Its thing, one of several, or the Loading (editable in the project).
@@ -3539,7 +3551,7 @@ async function onPage(a: StepAction, ctx: RunCtx): Promise<unknown> {
     case 'take a screenshot': {
       // Always taken, whatever the hooks say: it was asked for.
       if (a.target) {
-        const caption = a.value !== undefined ? text(a.value) : targetLabel(a.target);
+        const caption = a.value !== undefined ? writtenText(a, a.value) : targetLabel(a.target);
         await attachPartScreenshot(
           page,
           `screenshot: ${caption}`,
@@ -3548,7 +3560,7 @@ async function onPage(a: StepAction, ctx: RunCtx): Promise<unknown> {
         );
         return caption;
       }
-      const caption = a.value !== undefined ? text(a.value) : 'screenshot';
+      const caption = a.value !== undefined ? writtenText(a, a.value) : 'screenshot';
       await attachScreenshot(page, `screenshot: ${caption}`);
       return caption;
     }
@@ -3788,7 +3800,7 @@ async function eachOnPage(
 async function tabOf(a: StepAction, ctx: RunCtx): Promise<Page> {
   const s = ctx.session;
   if (!s) throw new PbError('E_STATE', "switching tabs needs PlayBlocks' test (or usePage)");
-  const title = a.value !== undefined ? text(a.value) : undefined;
+  const title = a.value !== undefined ? writtenText(a, a.value) : undefined;
   // `the Tab`, with nothing that says which, is the one in front.
   if (title === undefined && a.index === undefined && !a.tab) return s.current;
   const none = (what: string) =>
@@ -3964,12 +3976,13 @@ export async function runSentence(
   // The failure-mode slot: verify in front of an action is soft, try is
   // ignore; a try gives back whether the step worked.
   const slot = failureSlot(sentence);
-  if (slot) {
-    readStep(slot.rest); // a step that cannot be read is refused, never tried and ignored
-    const r = await guarded(slot.ifItFails, () => runSentence(page, slot.rest, opts));
-    return slot.ifItFails === 'ignore' ? r.ok : r.value;
+  const plan = readStep(slot?.rest ?? sentence); // one that cannot be read is refused, never tried and ignored
+  // A mode word that only shows once the line is filled counts as one that is written.
+  const mode = slot ?? (plan.ifItFails ? failureSlot(plan.sentence) : undefined);
+  if (mode) {
+    const r = await guarded(mode.ifItFails, () => runSentence(page, mode.rest, opts));
+    return mode.ifItFails === 'ignore' ? r.ok : r.value;
   }
-  const plan = readStep(sentence);
   maskLine(sentence, plan);
   registerTestSession(undefined, page);
   const ctx: RunCtx = { page, mode: opts.mode ?? 'human', timeout: opts.timeout, caller: data.scope, at: {} };

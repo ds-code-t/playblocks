@@ -70,6 +70,12 @@ const GOOD = [
   `save the Rows' count as "d", then ensure "{{d}}" is "3"`,
   `save the Button whose name contains "Sav" as "e", then ensure "{{e}}" is "Save"`,
   'get the Rows as "f", then ensure "{{$count(f)}}" is "3"',
+  // Slots: a thing by its name, a value of a type, a word that may be left out.
+  `save "Save" as "h", then click 'Button/Link: {{h}}'`,
+  `save "Name" as "i", then ensure '@typeable: {{i}}' is "Ada"`,
+  `save "3" as "j", then ensure the Rows' count is 'number: {{j}}'`,
+  `save "Note" as "l", then enter 'text: {{l}}' into the 'text: {{l}}' Textbox`,
+  `ensure the "Name" Textbox '~adverb/~none: {{nobody}}' contains "Ada"`,
   // Actions on what the evaluator finds, and `it` after them.
   `click the Button whose name contains "Sav", then ensure it is visible`,
   'click the "Save" Button, then click the next Button',

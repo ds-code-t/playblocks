@@ -3,10 +3,10 @@
 // "page blocked" trigger in force whose step is one dialog phrase. Kept apart from triggers.ts,
 // which settings.ts imports, so reading the step does not import the grammar into that cycle.
 import { recordEvent } from '../records/index.ts';
-import { resolve } from '../template/index.ts';
 import { parseSentence } from './grammar.ts';
-import { maskLine, textReadAs } from './readas.ts';
+import { maskLine } from './readas.ts';
 import { onPageBlocked } from './session.ts';
+import { writtenText } from './slots.ts';
 import type { TriggerItem } from '../settings/index.ts';
 
 /** The answer a "page blocked" trigger gives: its step read as one dialog phrase. */
@@ -23,7 +23,7 @@ export function dialogAnswerOf(
     maskLine(sentence, plan);
     return {
       action: a.dialog,
-      ...(a.value !== undefined ? { text: textReadAs(a, a.value, String(resolve(a.value))) } : {}),
+      ...(a.value !== undefined ? { text: writtenText(a) } : {}),
     };
   } catch {
     return undefined;

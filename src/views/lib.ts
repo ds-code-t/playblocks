@@ -13,6 +13,7 @@ import { dirname, join } from 'node:path';
 /** The browser-safe files of other modules, by module. */
 export const BROWSER_SAFE: Readonly<Record<string, readonly string[]>> = {
   template: ['reference'],
+  backbone: ['slottext'],
   records: ['moments'],
   own: ['cost'],
   dashboard: ['entities'],

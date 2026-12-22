@@ -17,15 +17,25 @@ import { type Compiled, compile, hashDefinitions, type Problem } from './compile
 import { ADVERB_SITES, type AdverbSite, type Definitions, type TemplateDef } from './language.ts';
 import { type Asked, type Misfit, misfits, type Unmeant, unmeant } from './fits.ts';
 import { buildTables, type Node, parse, type Tables, type Token } from './lr.ts';
+import {
+  beforeReading,
+  quotedEnd,
+  readQuoted,
+  type Slot,
+  type SlotTakes,
+  slotsIn,
+  slotTakes,
+  wordsFor,
+} from './slots.ts';
 
 /**
  * The quotes the grammar reads: a text a person sees in double quotes (`"Save"`), any other value
- * in single quotes (`'5'`, `'Button: {{x}}'`). No other mark quotes anything.
+ * or one slot in single quotes (`'5'`, `'Button: {{x}}'`). No other mark quotes anything.
  */
 export const QUOTES = { text: '"', value: "'" } as const;
 
 /** Bumped when the engine itself changes what it accepts, so a cached proof is not trusted. */
-export const ENGINE_VERSION = 'backbone-6';
+export const ENGINE_VERSION = 'backbone-7';
 
 export interface Engine {
   defs: Definitions;
@@ -61,6 +71,11 @@ export interface Engine {
    * give it one. Absent: every word of the grammar is taken to mean something.
    */
   meansNothing?: (word: Asked) => Pick<Unmeant, 'message' | 'cause'> | undefined;
+  /**
+   * The kinds of what a reference gives, where its definition says them (`$fee(total)` gives money),
+   * as a slot writes them, from whoever knows the definitions. Undefined: known only when the step runs.
+   */
+  givesOf?: (ref: string) => string[] | undefined;
   problems: Problem[];
   hash: string;
 }
@@ -68,7 +83,7 @@ export interface Engine {
 const isCapitalTerm = (t: string): boolean => t === 'TYPE' || /^'[A-Z]/.test(t);
 
 /** What a name in front of a type or a member is written as. */
-const NAMES = new Set(['TEXT', 'VALUE', 'REF', 'PATTERN']);
+const NAMES = new Set(['TEXT', 'VALUE', 'REF', 'SLOT', 'PATTERN']);
 /** Where a possessive starts: a quote mark right after a word, a reference or a group, with `s` or a space next. */
 const POSSESSIVE = /^'(?:s(?![\w-])|(?=\s|$))/;
 
@@ -171,30 +186,90 @@ export function build(defs: Definitions, opts: { mode?: 'lr1' | 'lalr' } = {}): 
 
 // ---------- step 1: written text to words ----------
 
+/** A slot of a line that is filled before the line is read. */
+interface WordSlot {
+  at: number;
+  end: number;
+  slot: Slot;
+  takes: SlotTakes;
+}
+
+/**
+ * What fills each slot of a line that is filled before it is read, in the order written: a word,
+ * nothing (an empty text), or, where a thing or a value fills it, undefined.
+ */
+type Words = readonly (string | undefined)[];
+
 type LexResult =
-  | { ok: true; tokens: Token[] }
+  /** `slots`: the slots of the line that are filled before it is read. */
+  | { ok: true; tokens: Token[]; slots: WordSlot[] }
   /** `unknown`: the written word or name at the stop, when the stop is that the grammar does not know it. */
   | { ok: false; at: number; message: string; unknown?: string; instead?: string[] };
 
 const PICK = /^#\d+( from last)?( to #\d+( from last)?)?/;
 
-export function lex(engine: Engine, text: string): LexResult {
+export function lex(engine: Engine, text: string, words: Words = []): LexResult {
+  const cutUp = cut(engine, text, words);
+  if (!cutUp.ok) return cutUp;
+  const { tokens, skips, slots } = cutUp;
+  // A joiner is read with the class of what follows it; a comma right before it belongs to it.
+  const out: Token[] = [];
+  for (let k = 0; k < tokens.length; k++) {
+    const tok = tokens[k];
+    if (!tok.term.endsWith('~')) {
+      out.push(tok);
+      continue;
+    }
+    let n = k + 1;
+    while (n < tokens.length && (skips[n] || engine.joinPast.has(tokens[n].term))) n++;
+    const next = tokens[n];
+    const cls = next && engine.joinClass.get(next.term);
+    if (!cls)
+      return {
+        ok: false,
+        at: tok.at,
+        message: next
+          ? `"${tok.text}" cannot join what "${next.text}" begins`
+          : `nothing follows "${tok.text}"`,
+      };
+    const comma = out.length > 0 && out[out.length - 1].term === "','";
+    if (comma) {
+      const c = out.pop() as Token;
+      out.push({
+        ...tok,
+        term: `,${tok.term}${cls}`,
+        text: `${text.slice(c.at, tok.at)}${tok.text}`,
+        at: c.at,
+        end: tok.end ?? tok.at + tok.text.length,
+      });
+    } else out.push({ ...tok, term: `${tok.term}${cls}` });
+  }
+  return { ok: true, tokens: out, slots };
+}
+
+/** A line cut into its words, a joiner not yet read with what follows it. */
+type Cut = { ok: true; tokens: Token[]; skips: boolean[]; slots: WordSlot[] };
+
+/** `after`: a member stands first, as it does where a slot after a possessive is filled. */
+function cut(
+  engine: Engine,
+  text: string,
+  words: Words = [],
+  after = false,
+): Cut | Extract<LexResult, { ok: false }> {
   const { lexicon, capitals, members } = engine.compiled;
   const tokens: Token[] = [];
   const skips: boolean[] = [];
+  const slots: WordSlot[] = [];
   /** A member stands next, with or without a name in front of it. */
-  let owned = false;
-  const push = (
-    term: string,
-    at: number,
-    end: number,
-    info?: Record<string, unknown>,
-    skip = false,
-  ): void => {
-    tokens.push({ term, text: text.slice(at, end), at, info });
+  let owned = after;
+  const add = (token: Token, skip = false): void => {
+    tokens.push(token);
     skips.push(skip);
-    owned = engine.ownsNext.has(term) || (owned && NAMES.has(term));
+    owned = engine.ownsNext.has(token.term) || (owned && NAMES.has(token.term));
   };
+  const push = (term: string, at: number, end: number, info?: Record<string, unknown>, skip = false): void =>
+    add({ term, text: text.slice(at, end), at, info }, skip);
   let i = 0;
   while (i < text.length) {
     const ch = text[i];
@@ -216,22 +291,33 @@ export function lex(engine: Engine, text: string): LexResult {
       push('POSSESSIVE', i, i + mark.length);
       i += mark.length;
     } else if (ch === QUOTES.value) {
-      // A run of single quotes is a fence: it closes at a run of the same length.
-      const open = (/^'+/.exec(rest) as RegExpExecArray)[0].length;
-      let j = i + open;
-      let end = -1;
-      while (j < text.length) {
-        if (text[j] === "'") {
-          const run = (/^'+/.exec(text.slice(j)) as RegExpExecArray)[0].length;
-          if (run === open) {
-            end = j + run;
-            break;
-          }
-          j += run;
-        } else j++;
-      }
+      let end = quotedEnd(text, i);
       if (end < 0) return { ok: false, at: i, message: 'a single quote is never closed' };
-      push('VALUE', i, end);
+      const written = text.slice(i, end);
+      const slot = readQuoted(engine.defs, written);
+      if (slot && 'message' in slot)
+        return {
+          ok: false,
+          at: i,
+          message: slot.message,
+          ...(slot.instead ? { instead: [`${text.slice(0, i)}${slot.instead}${text.slice(end)}`] } : {}),
+        };
+      if (slot) {
+        const takes = slotTakes(engine.defs, slot);
+        const word = beforeReading(takes) ? words[slots.length] : undefined;
+        if (beforeReading(takes)) slots.push({ at: i, end, slot, takes });
+        if (word === undefined) {
+          push('SLOT', i, end);
+          // The closing mark is the possessive's too: `'Row: {{r}}'s label`.
+          if (/^s(?![\w-])/.test(text.slice(end))) push('POSSESSIVE', end++, end);
+        } else {
+          // Its words stand where the slot does, and nothing else is read of them.
+          const filled = cut(engine, word, [], owned);
+          if (!filled.ok) return { ok: false, at: i, message: filled.message };
+          for (const [k, t] of filled.tokens.entries())
+            add({ ...t, at: i, end, slot: written }, filled.skips[k]);
+        }
+      } else push('VALUE', i, end);
       i = end;
     } else if (rest.startsWith('[~')) {
       // A tagged literal: `[~raw: …~]`.
@@ -369,33 +455,7 @@ export function lex(engine: Engine, text: string): LexResult {
       i += m[0].length;
     }
   }
-  // A joiner is read with the class of what follows it; a comma right before it belongs to it.
-  const out: Token[] = [];
-  for (let k = 0; k < tokens.length; k++) {
-    const tok = tokens[k];
-    if (!tok.term.endsWith('~')) {
-      out.push(tok);
-      continue;
-    }
-    let n = k + 1;
-    while (n < tokens.length && (skips[n] || engine.joinPast.has(tokens[n].term))) n++;
-    const next = tokens[n];
-    const cls = next && engine.joinClass.get(next.term);
-    if (!cls)
-      return {
-        ok: false,
-        at: tok.at,
-        message: next
-          ? `"${tok.text}" cannot join what "${next.text}" begins`
-          : `nothing follows "${tok.text}"`,
-      };
-    const comma = out.length > 0 && out[out.length - 1].term === "','";
-    if (comma) {
-      const c = out.pop() as Token;
-      out.push({ term: `,${tok.term}${cls}`, text: text.slice(c.at, tok.at + tok.text.length), at: c.at });
-    } else out.push({ ...tok, term: `${tok.term}${cls}` });
-  }
-  return { ok: true, tokens: out };
+  return { ok: true, tokens, skips, slots };
 }
 
 // ---------- steps 2 and 3: the reading ----------
@@ -418,13 +478,29 @@ class ReadError extends Error {
 const startOf = (n: Node | Token): number =>
   'term' in n ? n.at : n.children.length ? startOf(n.children[0]) : 0;
 const endOf = (n: Node | Token): number =>
-  'term' in n ? n.at + n.text.length : n.children.length ? endOf(n.children[n.children.length - 1]) : 0;
+  'term' in n
+    ? (n.end ?? n.at + n.text.length)
+    : n.children.length
+      ? endOf(n.children[n.children.length - 1])
+      : 0;
 /** Where each node ends in the line, kept apart so that `show` and the tests see the same readings. */
 const ENDS = new WeakMap<object, number>();
 /** Where a reading node ends in its line (one past its last character). */
 export function endAt(node: ReadingNode): number | undefined {
   return ENDS.get(node);
 }
+/** The words of a node that fill a slot of its line, each with the slot as written. */
+const FILLED = new WeakMap<object, Record<string, string>>();
+/** For a node of a reading: each word of it that fills a slot, with the slot as the line writes it. */
+export function filledIn(node: ReadingNode): Record<string, string> | undefined {
+  return FILLED.get(node);
+}
+/** The slot whose word a piece is, when it is nothing else. */
+const slotAt = (n: Node | Token): string | undefined => {
+  if ('term' in n) return n.slot;
+  const [first, ...more] = n.children.map(slotAt);
+  return first !== undefined && more.every((x) => x === first) ? first : undefined;
+};
 const baseId = (is: string): string => is.split('/')[0];
 
 function toReading(engine: Engine, n: Node | Token): Reading | null {
@@ -438,6 +514,8 @@ function toReading(engine: Engine, n: Node | Token): Reading | null {
   if (!meta) return null;
   if (meta.shape === 'word') return (meta.word as { key: string }).key;
   const parts: { label: string; reading: Reading }[] = [];
+  /** The words among them that fill a slot of the line. */
+  const filled: Record<string, string> = {};
   /** What the forms of the words written here add to this piece (`number: many`). */
   const added: [string, string][] = [];
   n.children.forEach((c, i) => {
@@ -445,6 +523,8 @@ function toReading(engine: Engine, n: Node | Token): Reading | null {
     if (!label) return;
     const r = toReading(engine, c);
     if (r !== null) parts.push({ label, reading: r });
+    const slot = typeof r === 'string' ? slotAt(c) : undefined;
+    if (slot) filled[r as string] = slot;
     const info = 'term' in c ? c.info : undefined;
     const sets = info && engine.roleSets.get(`${info.kind}.${info.role}`);
     if (sets) added.push(sets);
@@ -463,6 +543,7 @@ function toReading(engine: Engine, n: Node | Token): Reading | null {
     }
     const node: ReadingNode = { is, at, join, items };
     ENDS.set(node, endOf(n));
+    if (Object.keys(filled).length) FILLED.set(node, filled);
     return node;
   }
   if (meta.shape === 'seq') {
@@ -475,14 +556,18 @@ function toReading(engine: Engine, n: Node | Token): Reading | null {
     if (items.length === 1) return items[0];
     const node: ReadingNode = { is, at, items };
     ENDS.set(node, endOf(n));
+    if (Object.keys(filled).length) FILLED.set(node, filled);
     return node;
   }
   const out: ReadingNode = { is, at, ...(meta.fixed ?? {}) };
   ENDS.set(out, endOf(n));
+  if (Object.keys(filled).length) FILLED.set(out, filled);
   for (const p of parts) {
     if (typeof p.reading === 'object' && engine.templates.get(baseId(p.reading.is))?.inline) {
       const { is: _is, at: _at, ...own } = p.reading;
       Object.assign(out, own);
+      const its = FILLED.get(p.reading);
+      if (its) FILLED.set(out, { ...its, ...FILLED.get(out) });
       continue;
     }
     const have = out[p.label];
@@ -617,6 +702,7 @@ function repairs(
   tokens: Token[],
   got: Token | undefined,
   expected: string[],
+  words?: Words,
 ): string[] {
   const { defs, compiled, tables } = engine;
   const idx = got ? tokens.indexOf(got) : tokens.length;
@@ -708,7 +794,7 @@ function repairs(
   // Two words: a mark and what it needs after it (`that is`).
   for (const w of here.plain.filter((x) => first.has(x))) {
     const line = insertInto(text, startOfToken(idx), w);
-    const lexed = lex(engine, line);
+    const lexed = lex(engine, line, words);
     if (!lexed.ok) continue;
     const p = parse(tables, lexed.tokens);
     if (p.ok || !p.got || p.at !== startOfToken(idx) + w.length + 1) continue;
@@ -720,7 +806,7 @@ function repairs(
     const out: string[] = [];
     for (const t of [...new Set(lines)].slice(0, 400)) {
       if (out.length === 3) break;
-      if (t !== text && read(engine, t, { hints: false }).ok) out.push(t);
+      if (t !== text && read(engine, t, { hints: false, words }).ok) out.push(t);
     }
     return out;
   };
@@ -734,12 +820,12 @@ function repairs(
 }
 
 /** A word that is not known: the known words spelt nearly like it that make the line read. */
-function respell(engine: Engine, text: string, at: number): string[] {
+function respell(engine: Engine, text: string, at: number, words?: Words): string[] {
   const word = /^[\w-]+/.exec(text.slice(at))?.[0];
   if (!word) return [];
   const known = [...new Set(engine.compiled.forms.map((f) => f.text))].filter((f) => !f.includes(' '));
   const off = (f: string) => editDistance(f.toLowerCase(), word.toLowerCase(), 2);
-  return respelt(engine, text, at, word, known, off).map((r) => r.line);
+  return respelt(engine, text, at, word, known, off, words).map((r) => r.line);
 }
 
 /** A known word in a line's place of another, how far off it is spelt, and the line with it. */
@@ -757,6 +843,7 @@ function respelt(
   word: string,
   known: string[],
   off: (known: string) => number,
+  words?: Words,
 ): Respelt[] {
   const near = known
     .map((w) => ({ word: w, off: off(w) }))
@@ -766,7 +853,7 @@ function respelt(
   for (const n of near.slice(0, 12)) {
     if (out.length === 3) break;
     const line = `${text.slice(0, at)}${n.word}${text.slice(at + word.length)}`;
-    if (read(engine, line, { hints: false }).ok) out.push({ ...n, line });
+    if (read(engine, line, { hints: false, words }).ok) out.push({ ...n, line });
   }
   return out;
 }
@@ -857,22 +944,128 @@ interface ReadOptions {
   hints?: boolean;
   /** Ask whether each word fits what it is said of (on by default): off gives the reading alone. */
   fits?: boolean;
+  /**
+   * What fills the line's slots for words. With none given, nothing is filled: the line is read once
+   * with each word a slot lists, and each must read; of the words of a kind one at least must.
+   */
+  words?: Words;
+}
+
+/** What a slot for words may be filled with: each of these must read, and one at least of those. */
+const choicesOf = (engine: Engine, { takes }: WordSlot): { each: Words; any: string[] } => ({
+  each: [
+    ...takes.listed,
+    ...(takes.things.length || takes.values.length ? [undefined] : []),
+    ...(takes.none ? [''] : []),
+  ],
+  any: wordsFor(engine.compiled.forms, takes).filter((w) => !takes.listed.includes(w)),
+});
+
+/** A line read with its slots for words filled in one way, and that way; `at` the slot still to say. */
+function readWith(
+  engine: Engine,
+  text: string,
+  slots: WordSlot[],
+  opts: ReadOptions,
+  words: Words = [],
+): { got: ReadResult; words: Words } {
+  const slot = slots[words.length];
+  if (!slot) return { got: read(engine, text, { ...opts, hints: false, words }), words };
+  const { each, any } = choicesOf(engine, slot);
+  const go = (w: string | undefined) => readWith(engine, text, slots, opts, [...words, w]);
+  const saying = (r: ReturnType<typeof go>, w: string | undefined, none = ''): ReturnType<typeof go> => {
+    if (r.got.ok) return r;
+    const what = w === undefined ? 'a thing or a value' : w ? `"${w}"` : 'nothing';
+    return {
+      ...r,
+      got: { ...r.got, message: `${none}with ${what} in ${slot.slot.written}, ${r.got.message}` },
+    };
+  };
+  let first: ReturnType<typeof go> | undefined;
+  let empty: typeof first;
+  for (const w of each) {
+    const r = go(w);
+    if (!r.got.ok) return saying(r, w);
+    // Read as with a word where it can be: the reading holds the slot then, and is written back with it.
+    if (w !== '') first ??= r;
+    else empty = r;
+  }
+  if (!any.length) return (first ?? empty) as ReturnType<typeof go>;
+  let furthest: { r: ReturnType<typeof go>; w: string } | undefined;
+  for (const w of any) {
+    const r = go(w);
+    if (r.got.ok) return first ?? r;
+    if (!furthest || r.got.at > (furthest.r.got as { at: number }).at) furthest = { r, w };
+  }
+  const { r, w } = furthest as NonNullable<typeof furthest>;
+  return saying(r, w, 'the line reads with no word of its slot: ');
+}
+
+/** A line whose slots for words are not filled: read with what may fill them. */
+function readUnfilled(engine: Engine, text: string, slots: WordSlot[], opts: ReadOptions): ReadResult {
+  const { got, words } = readWith(engine, text, slots, opts);
+  if (got.ok || opts.hints === false) return got;
+  const hinted = read(engine, text, { ...opts, words });
+  return { ...got, ...(!hinted.ok && hinted.tryThis ? { tryThis: hinted.tryThis } : {}) };
+}
+
+/** The slots of a line that are filled before it is read. */
+export function wordSlots(engine: Engine, text: string): WordSlot[] {
+  return slotsIn(text).flatMap(({ at, end, slot }) => {
+    const takes = slotTakes(engine.defs, slot);
+    return beforeReading(takes) ? [{ at, end, slot, takes }] : [];
+  });
+}
+
+/**
+ * For each slot of a line that takes words: the words of it the line reads with, as its menu offers
+ * them. A word is offered once, in its own form where the line reads with that one.
+ */
+export function wordsThatRead(
+  engine: Engine,
+  text: string,
+): { at: number; end: number; written: string; words: string[] }[] {
+  const slots = wordSlots(engine, text);
+  const base = readWith(engine, text, slots, {});
+  return slots.map(({ at, end, slot, ...x }, k) => {
+    const { each, any } = choicesOf(engine, { at, end, slot, ...x });
+    const may = new Set(any);
+    const byWord = new Map<string, string[]>();
+    for (const f of engine.compiled.forms) {
+      if (!may.has(f.text) || !x.takes.words.includes(f.kind)) continue;
+      const forms = byWord.get(`${f.kind} ${f.key}`) ?? [];
+      byWord.set(`${f.kind} ${f.key}`, f.text === f.key ? [f.text, ...forms] : [...forms, f.text]);
+    }
+    const reads = (w: string): boolean =>
+      read(engine, text, { hints: false, words: base.words.map((b, j) => (j === k ? w : b)) }).ok;
+    return {
+      at,
+      end,
+      written: slot.written,
+      words: [
+        ...each.filter((w): w is string => !!w && reads(w)),
+        ...new Set([...byWord.values()].flatMap((forms) => forms.find(reads) ?? [])),
+      ],
+    };
+  });
 }
 
 export function read(engine: Engine, text: string, opts: ReadOptions = {}): ReadResult {
   const hints = opts.hints !== false;
-  const lexed = lex(engine, text);
+  const { words } = opts;
+  const lexed = lex(engine, text, words);
   if (!lexed.ok) {
     const { instead, ...no } = lexed;
-    const reads = instead?.find((line) => read(engine, line, { hints: false }).ok);
-    const tryThis = !hints ? [] : reads ? [reads] : no.unknown ? respell(engine, text, no.at) : [];
+    const reads = hints && instead?.find((line) => read(engine, line, { hints: false, words }).ok);
+    const tryThis = !hints ? [] : reads ? [reads] : no.unknown ? respell(engine, text, no.at, words) : [];
     return tryThis.length ? { ...no, tryThis } : no;
   }
+  if (!words && lexed.slots.length) return readUnfilled(engine, text, lexed.slots, opts);
   const parsed = parse(engine.tables, lexed.tokens);
   if (!parsed.ok) {
     const expected = [...new Set(parsed.expected.map((t) => engine.compiled.sample(t)))].sort();
     const at = parsed.at < 0 ? text.length : parsed.at;
-    const tryThis = hints ? repairs(engine, text, lexed.tokens, parsed.got, parsed.expected) : [];
+    const tryThis = hints ? repairs(engine, text, lexed.tokens, parsed.got, parsed.expected, words) : [];
     return {
       ok: false,
       at,

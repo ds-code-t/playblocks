@@ -2,7 +2,7 @@
 
 Generated from the registry of definitions (`npm run backbone`); do not edit by hand. Every operation: the same on the CLI (`npx playblocks <name>`), over MCP and in the Workbench. `npx playblocks ops <name>` gives its parameters. `npx playblocks grammar.words --kind <kind>` lists the same entries with those of the project and its profiles.
 
-## Operations (389)
+## Operations (390)
 
 A command: the same operation on the CLI, MCP, the Workbench and in code.
 
@@ -23,7 +23,7 @@ A command: the same operation on the CLI, MCP, the Workbench and in code.
 | `ax.query` | Ask Chromium's accessibility tree. A role or a name filters it. --full saves the whole tree and returns the path and the count. A ref is compared with the snapshot through the merge rules | `npx playblocks ax.query` |
 | `batch` | Run an ordered list of operations on the same session and return one result per entry. Stops on the first error unless --onError continue. A nested batch is refused | `npx playblocks batch <entries>` |
 | `blocks.list` | The project's own functions and flows, with parameters and help, read from source (never run) | `npx playblocks blocks.list` |
-| `blocks.write` | The builder: write a new function (defineFunction with typed parameters) into the blocks folder | `npx playblocks blocks.write <definition>` |
+| `blocks.write` | The builder: write a new function (defineFunction, each parameter with its kind) into the blocks folder | `npx playblocks blocks.write <definition>` |
 | `bookmark` | Give the pb() step on a line a permanent ID, so other steps can reference what it saved ({{#s7f3k2.id}}); an existing ID is kept | `npx playblocks bookmark <file> <line>` |
 | `call` | Run a named service call (REST, SOAP, database) | `npx playblocks call <name>` |
 | `calls.list` | List service call definitions with protocol and effect | `npx playblocks calls.list` |
@@ -290,6 +290,7 @@ A command: the same operation on the CLI, MCP, the Workbench and in code.
 | `select.format` | Write a query tree back as text, with parentheses only where they are needed | `npx playblocks select.format --tree <tree>` |
 | `select.parse` | Read a query into its tree (operands, AND, OR, NOT, >>), for query blocks | `npx playblocks select.parse <q>` |
 | `sentence.fits` | For a thing, the words it does not take, by kind:key (a verb, a state, a place word or a part needs a tag its type does not carry); for a phrase, the element types that do not carry a tag one of its words needs | `npx playblocks sentence.fits --thing 'the "Name" Textbox'` |
+| `sentence.kinds` | The kinds a value of a line may be read as where it stands, each with the value written so (a reference as a slot of that kind, a text as a value of that type), and for a slot of words the words the line reads with | `npx playblocks sentence.kinds 'enter "{{amount}}" into the "Price" Textbox' --value '"{{amount}}"'` |
 | `sentence.read` | Cut lines into the pieces the Workbench's blocks show (phrases, joins, queries with their parts), or say where each stops | `npx playblocks sentence.read <lines>` |
 | `services.check` | Check services now (their address and their read-only calls), without a test run: the Services page's Rerun | `npx playblocks services.check [name]` |
 | `services.harvest` | Propose entries for data/services.yaml from the service calls and from every server the tests talked to; --write adds the ones not listed yet | `npx playblocks services.harvest` |

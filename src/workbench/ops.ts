@@ -38,7 +38,15 @@ import {
   PbError,
   raceSignal,
 } from '../registry/index.ts';
-import { readingEnd, type ReadingNode, readThing } from '../backbone/index.ts';
+import {
+  kindsThatRead,
+  kindsWritten,
+  readingEnd,
+  type ReadingNode,
+  readThing,
+  wordsThatRead,
+} from '../backbone/index.ts';
+import { readValue } from '../lexicon/index.ts';
 import { stepCalls } from '../spec-steps/index.ts';
 import { CATALOG, type Collab, type Placement, type PlacementKind } from './collab.ts';
 import { blockLabel, emitSpec, importedFlows, parseSpec, quote, type SpecModel, stepLists } from './spec.ts';
@@ -88,7 +96,7 @@ import {
   unexported,
 } from '../steps/index.ts';
 import { setWorkbenchLaunch, type WorkbenchLaunch, workbenchLaunch } from '../config/index.ts';
-import { builtInReserved, checkTemplate, hasReference, maskKnown, templateForms } from '../template/index.ts';
+import { builtInReserved, checkTemplate, hasReference, maskKnown } from '../template/index.ts';
 import { categoryNames, guessPlural, typeDefinition } from '../element-types/index.ts';
 import { momentsOf, readLog, RESULTS_DIR, type RunRecord } from '../records/index.ts';
 
@@ -142,38 +150,10 @@ function annotateSteps(model: SpecModel, cwd: string): void {
       if (hood.length) b.hood = hood.join('; ');
       const shown = groupShown(p);
       if (shown.lines.length) b.phrase.shown = shown;
-      // Slots and declared slots ('{{x}}', 'Category: {{x}}'): the parser reads their
-      // text, the blocks draw them as placeholder pills and write their quotes back.
-      const slots = stepSlots(b.sentence);
-      if (slots.length) b.phrase.slots = slots;
     } catch (e) {
       b.invalid = (e as Error).message;
     }
   });
-}
-
-/** A step's slot forms, parsed only (nothing resolves): what the slot holds and its category. */
-function stepSlots(
-  sentence: string,
-): { form: 'slot' | 'declared'; raw: string; category?: string; written: string; text: string }[] {
-  try {
-    return templateForms(sentence).flatMap((p) =>
-      p.kind === 'ref' && (p.form === 'slot' || p.form === 'declared')
-        ? [
-            {
-              form: p.form,
-              raw: p.raw,
-              ...(p.category ? { category: p.category } : {}),
-              written: p.written,
-              // The text the step parser hands the block for it (the quotes taken off).
-              text: p.form === 'declared' ? `${p.category}: {{${p.raw}}}` : `{{${p.raw}}}`,
-            },
-          ]
-        : [],
-    );
-  } catch {
-    return [];
-  }
 }
 
 /**
@@ -287,6 +267,19 @@ function projectFlows(cwd: string, file: string): string[] {
 }
 
 /**
+ * The grammar in force for lines under a profile (the one in force when none is named), its own element
+ * types (its folder's *.selectors.yaml, their tags) with it, as they are when the lines run.
+ */
+async function grammarUnder(cwd: string, profile?: string) {
+  await loadTypes(cwd);
+  const name = profile ?? (currentSettings().profile as string | undefined);
+  try {
+    ensureProfile(name, cwd);
+  } catch {}
+  return stepEngine(cwd, chainTo(cwd, name));
+}
+
+/**
  * Lines cut into the pieces the blocks show, each read by the grammar in force for the project.
  * The editor asks before it offers a change (a part clipped onto a query, a new claim, a verb):
  * a line that does not read cannot be built, and the reason is the grammar's own (principle 24).
@@ -302,20 +295,13 @@ export const sentenceRead = defineOp({
     profile: { type: 'string', desc: 'the profile the lines are under (default: the one in force)' },
   },
   async run(i: { lines: string[]; profile?: string }, ctx) {
-    await loadTypes(ctx.cwd);
-    // The profile's own element types (its folder's *.selectors.yaml, their tags) are in force,
-    // as they are when the lines run.
-    const name = i.profile ?? (currentSettings().profile as string | undefined);
     try {
       if (i.profile) needProfile(ctx.cwd, i.profile);
     } catch (e) {
       // No line runs under a profile that is not there.
       return i.lines.map(() => ({ ok: false, at: 0, message: (e as Error).message }));
     }
-    try {
-      ensureProfile(name, ctx.cwd);
-    } catch {}
-    const engine = stepEngine(ctx.cwd, chainTo(ctx.cwd, name));
+    const engine = await grammarUnder(ctx.cwd, i.profile);
     return i.lines.map((line) => {
       // A word that does not fit what it is said of (a tag its type lacks) is refused by the reader
       // like any other line that is no line of the grammar.
@@ -330,6 +316,33 @@ export const sentenceRead = defineOp({
       }
       return { ok: true, pieces: r.pieces };
     });
+  },
+});
+
+/** What a value's menu offers: the kinds it may be read as there, and what may fill a slot of words. */
+const sentenceKinds = defineOp({
+  name: 'sentence.kinds',
+  group: 'sentences',
+  summary:
+    'The kinds a value of a line may be read as where it stands, each with the value written so (a reference as a slot of that kind, a text as a value of that type), and for a slot of words the words the line reads with',
+  example: `npx playblocks sentence.kinds 'enter "{{amount}}" into the "Price" Textbox' --value '"{{amount}}"'`,
+  tags: SPEC_READ,
+  params: {
+    line: { type: 'string', required: true, pos: 0, desc: 'the line the value stands in' },
+    value: { type: 'string', required: true, desc: 'the value as the line writes it' },
+    at: { type: 'number', desc: 'where the value starts in the line (default: the first one written so)' },
+    profile: { type: 'string', desc: 'the profile the line is under (default: the one in force)' },
+  },
+  async run(i: { line: string; value: string; at?: number; profile?: string }, ctx) {
+    const engine = await grammarUnder(ctx.cwd, i.profile);
+    const at = i.at ?? i.line.indexOf(i.value);
+    if (at < 0 || !i.line.startsWith(i.value, at))
+      throw new PbError('E_INPUT', `the line has no value written ${i.value} there`);
+    const words = wordsThatRead(engine, i.line).find((s) => s.at === at)?.words ?? [];
+    return {
+      kinds: kindsThatRead(engine, i.line, at, i.value, (text, type) => readValue(text, type).ok),
+      words,
+    };
   },
 });
 
@@ -3170,13 +3183,22 @@ const blocksList = defineOp({
 const blocksWrite = defineOp({
   name: 'blocks.write',
   group: 'sentences',
-  summary: 'The builder: write a new function (defineFunction with typed parameters) into the blocks folder',
+  summary:
+    'The builder: write a new function (defineFunction, each parameter with its kind) into the blocks folder',
   tags: SPEC_WRITE,
   params: {
-    definition: { type: 'json', required: true, pos: 0, desc: '{ name, help, params, body, returns }' },
+    definition: {
+      type: 'json',
+      required: true,
+      pos: 0,
+      desc: "{ name, help, params, body, gives }: a parameter's kind and what it gives are written as a slot writes one (number, Row, red/blue)",
+    },
     overwrite: { type: 'boolean' },
   },
   run(i: { definition: BuiltDefinition; overwrite?: boolean }, ctx) {
+    const { defs } = stepEngine(ctx.cwd);
+    for (const kind of [...i.definition.params.map((p) => p.kind), i.definition.gives])
+      if (kind !== undefined) kindsWritten(defs, kind);
     return saveDefinition(ctx.cwd, blocksDir(ctx.cwd), i.definition, i.overwrite);
   },
 });
@@ -3335,6 +3357,7 @@ const typesConfirm = defineOp({
 export const ops: OpDef[] = [
   sentenceRead,
   sentenceFits,
+  sentenceKinds,
   specNew,
   typesFamily,
   typesConfirm,

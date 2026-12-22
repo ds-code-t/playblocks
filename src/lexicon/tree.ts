@@ -1,5 +1,6 @@
 import { memberRead } from './members.ts';
 import { quantityOf } from './quantity.ts';
+import type { Slot } from './slot.ts';
 
 /** How many there are of a set, which is one value whatever the set holds. */
 export const isCount = (vtype: string | undefined): boolean => vtype === memberRead('count');
@@ -16,11 +17,12 @@ export interface Value {
   /** The text inside its delimiters. */
   text: string;
   /**
-   * double: a string; number: a plain number; template: {{x}}; slot: '...'; regex: /.../;
+   * double: a string; single: a value in single quotes, as it is written; number: a plain number;
+   * template: {{x}}; regex: /.../;
    * kind: `a number`, any value of the value type named in `text` (the Cell contains a number), as
    * the object of a comparison word.
    */
-  quote: 'double' | 'number' | 'template' | 'slot' | 'regex' | 'kind';
+  quote: 'double' | 'single' | 'number' | 'template' | 'regex' | 'kind';
   /** A kind of value (`quote: 'kind'`): what is said of it (`a number that is greater than 9`). */
   that?: Claim;
   /** A value type after it: "5" number, {{x}} number. */
@@ -33,6 +35,10 @@ export interface Value {
   margin?: string;
   /** Written after `about`: as near as its value type allows. */
   about?: true;
+  /** Written in a slot (`'number: {{x}}'`): the kinds of what may fill it. */
+  slot?: Slot;
+  /** A slot that is filled: what its reference gave, once for each look. */
+  filled?: { value: unknown };
   /** Its value type is not written: it is that of what it is held against (`the "Total" Text money is 10`). */
   held?: true;
 }
@@ -72,6 +78,8 @@ export interface Thing {
   name?: Value;
   /** The element type, as defined (singular); undefined when only a name is given. */
   type?: string;
+  /** Any of these types, where a slot takes several (`'Button/Link: {{x}}'`). */
+  oneOf?: string[];
   /** Written as a plural (the whole set). */
   plural?: boolean;
   /** `Cell #2`: picks first. */

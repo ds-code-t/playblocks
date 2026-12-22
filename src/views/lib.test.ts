@@ -31,6 +31,11 @@ test('the served files run as plain ES modules, and import served files alone', 
   const load = (f: string) => import(pathToFileURL(join(dir, f)).href);
   const ref = await load('template/reference.js');
   assert.equal(ref.write(ref.parse('{{users.alice.name}}')), '{{users.alice.name}}');
+  const slot = await load('backbone/slottext.js');
+  assert.deepEqual(slot.slotText(slot.writeSlot('x', ['Button', 'Link'])), {
+    kinds: ['Button', 'Link'],
+    rest: '{{x}}',
+  });
   const { momentAt, momentsOf } = await load('records/moments.js');
   const m = momentsOf([{ id: 1, t: 0, k: 'test', msg: 'x', ms: 10 }]);
   assert.deepEqual(momentAt(m, 5), { t: 5, marks: [] });
