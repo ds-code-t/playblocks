@@ -4,7 +4,7 @@ status: active
 purpose: Take step 5ae of docs/plan.md: second passes over steps 5r, 5v and 5w, by a chat that built none of them, by running the program; findings in docs/review
 started: 2026-12-22T15:03:20Z
 last seen: 2026-12-22T15:03:23Z
-inbox mark: 2026-12-22T15:03:20Z
+inbox mark: 2026-12-22T15:38:02Z
 
 ## Log
 - 2026-12-22T15:03:20Z started: Take step 5ae of docs/plan.md: second passes over steps 5r, 5v and 5w, by a chat that built none of them, by running the program; findings in docs/review
