@@ -846,6 +846,7 @@ What an agent pays for a whole task (Dan, 2026-12-20 21:03 to 22:04), what is le
 
 - Found by pass 5c (`docs/review/2026-12-21-5c-second-passes.md`): findings 3, 4, 7, 9, 10, 13 and 14, step 5g's.
 - Found by the pass of 5d (`docs/review/2026-12-22-5d-second-pass.md`): finding 2, step 5l's, urgent (a password or card field a step reads stands in clear in the log, the record and the library); findings 1 and 3, step 5n's, urgent (a place, and the naming engine, counted outside the Main Area); findings 4 to 8, step 5r's.
+- Found by pass 5i (`docs/review/2026-12-22-5i-second-passes.md`): findings 1 and 2, step 5l's (secrets left in clear in ordinary runs); 3 and 4, step 5g's (a slider and a radio in an app); 5 to 7, step 5s's.
 - Found by step 5e, step 5l's: in a run's log a secret of a few digits is masked in PlayBlocks' own refs too: a test that types `608` and clicks the element n608 logs `"acted":"n******"`, so the flip book finds no element for that step. The kept page and what a session tells keep their refs (`withWords` in `src/snapshot/model.ts`, `POINTERS` in `src/agent/told.ts`); the reporter's mask over each entry does not (`src/records/reporter.ts`).
 - Found by step 5b:
   - Step 6a.2's: `the "Color" Dropdown options count is 2` fails, and a dropdown's options cannot be compared with another dropdown's (refused: they compare with texts or with a list a step kept); `is none of ("a" and "b")` and `is any of (…)` of an element do not read, where `is one of (…)` and `contains none of (…)` do.
