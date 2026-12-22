@@ -1,3 +1,0 @@
-chat: build-3e-1221
-since: 2026-12-22T01:25:46Z
-touches: src/own (new), src/modules.json (its line), src/steps/capture.ts, frames.ts, bell.ts, pagefind.ts, finder.ts (its timing, revealOn and matchAll; not targetQuery), phrasecounters.ts, recording.ts and fixture.ts (one line each), src/steps/run.ts (runPhraseHeld, attachScreenshot and the newCDPSession line only), src/snapshot/snapshot.ts, roles.ts, ids.ts, identity.ts, query.ts (role=), src/driver-browser (not domsnap.ts; driver.ts only its out-of-process frames), src/settings/settings.ts, src/watch (not what it keeps), src/records/events.ts and entries.ts, src/config/consumer.e2e.ts, their tests; docs/plan.md and docs/open-items.md (3e's lines)
