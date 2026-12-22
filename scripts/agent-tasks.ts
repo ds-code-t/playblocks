@@ -490,6 +490,9 @@ export async function measure(): Promise<Tally[]> {
     'package.json': '{ "type": "module" }\n',
     'playwright.config.ts':
       "import { defineConfig } from 'playblocks';\nexport default defineConfig({ workers: 1 });\n",
+    // How fast this machine is is no part of what a reply costs: nothing is told of PlayBlocks' own work.
+    'profiles/default/profile.ts':
+      "import { profile } from 'playblocks';\n\nexport default profile({ signals: { 'playblocks-slow': 'off' } });\n",
     'tests/checkout.spec.ts': checkoutSpec(`${base}/checkout.html`),
   });
   const results: Tally[] = [];
