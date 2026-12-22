@@ -40,6 +40,7 @@ Each step says what it waits on. A step whose wait is over runs beside any other
 - **5h. What a failed run keeps, as 5c found it (M).** Waits on: nothing. The same page, findings 6, 8, 11 and 12: a failed run's first sign may be words nobody saw (`signals.first`, `shots.at` and `shots.find` read a kept page's markup: `textOfHtml`, `src/records/evidence.ts`); the flip book at the failing step and for what stood below the window; the bell misses a small message on a page it reads; a clip of the wrong attempt, and a pointer to an older launch.
 - **5i. Passes: steps 3q, 3w and 3y.** Waits on: nothing. Their lines under "Second pass" in `docs/open-items.md`.
 - **5j. Passes: steps 3t-3, 6d-1a, 6d-2 and 3z (with 6a.1).** Waits on: nothing. Their lines under "Second pass".
+- **5k. Steps under a colon run where their line says (S to M), urgent.** Waits on: nothing. Found by pass 5c of 3t-2, 3x and 4b: `in the "Alice" Browser, in the 2nd Row:` (or `, 2 times:`, `, try:`) runs its nested steps in the browser in focus, and passes; `in the "Alice" Browser, if …` looks at the browser in focus for its condition; `in the "Orders" App, if …:` runs its nested steps on the page behind the app, and `in the 3rd Row, if …:` in the whole window. 66 of 210 lines with a browser and 22 of 420 with an app went wrong. `colonPlace` in `src/steps/run.ts` asks the line's last phrase alone. Each form with a test, in a browser, a second browser and an app.
 - **3w pass.** Waits on: nothing. Its two lines under "Second pass" in `docs/open-items.md`.
 
 ### Then, one at a time
