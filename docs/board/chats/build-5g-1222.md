@@ -3,7 +3,7 @@
 status: active
 purpose: Take step 5g of docs/plan.md: lines 5c found that find, name or act wrongly (findings 3, 4, 7, 9, 10, 13 and 14 of docs/review/2026-12-21-5c-second-passes.md, and its lines under Bugs), to completion
 started: 2026-12-22T08:57:36Z
-last seen: 2026-12-22T11:57:53Z
+last seen: 2026-12-22T11:57:56Z
 inbox mark: 2026-12-22T11:56:10Z
 
 ## Log
@@ -15,3 +15,4 @@ inbox mark: 2026-12-22T11:56:10Z
 - 2026-12-22T10:34:25Z claimed step-5n
 - 2026-12-22T11:04:01Z 5g and 5n: rebased on 5k, all built, last browser tests run; on main right after 5m
 - 2026-12-22T11:57:53Z released step-5g: on main at 2dea2c24
+- 2026-12-22T11:57:56Z released step-5n: on main at 2dea2c24, with 5g
