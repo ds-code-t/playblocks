@@ -434,7 +434,7 @@ export class BrowserDriver implements Driver {
           viewport: top.viewport,
           html,
           ...(screenshot ? { screenshot } : {}),
-          meta: { url, title: top.title, capturedAt },
+          meta: { url, title: top.title, capturedAt, ...(shown ? { document: shown } : {}) },
           frame: { scroll: top.scroll, scale, treeAt },
           sources: [
             {

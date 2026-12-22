@@ -16,6 +16,12 @@ export interface SnapshotFile {
     title?: string;
     app?: string;
     capturedAt?: string;
+    /**
+     * The document the page's main frame showed (DevTools' loader id). A ref names the same element in
+     * two snapshots only within one document: another one may start the numbers again. A stored frame
+     * holds none (the same page twice is one frame); a session's index does.
+     */
+    document?: string;
     /** Desktop: the window's DPI (96 at 100%, 120 at 125%, 144 at 150%). */
     dpi?: number;
     /** Desktop: how the boxes were measured: 'unaware' (scaled pixels), 'system' or 'per-monitor' (real pixels). */

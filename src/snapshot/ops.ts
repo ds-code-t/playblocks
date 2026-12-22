@@ -35,28 +35,35 @@ const REF_AFTER = new RegExp(`/${REF_FORM.source}$`);
  * `s1-3.focus-n12`), or a pointer to one: a session's (`snap:s1-3`, `snap:s1-3/n12`) or a run's
  * (`snap:r1a2b.failure`, as `runs.window` gives it). Undefined: nothing is there.
  */
-function snapshotFile(ref: string, cwd: string): string | undefined {
+function snapshotFile(ref: string, cwd: string): { file: string; document?: string } | undefined {
   const path = resolve(cwd, ref);
-  if (existsSync(path)) return path;
+  if (existsSync(path)) return { file: path };
   const key = ref
     .replace(/^snap:/, '')
     .replace(REF_AFTER, '')
     .replace(/\.json$/, '');
-  return sessionSnapshotFile(cwd, key) ?? runSnapshot?.(key, cwd);
+  const kept = sessionSnapshotFile(cwd, key);
+  if (kept) return kept;
+  const file = runSnapshot?.(key, cwd);
+  return file ? { file } : undefined;
 }
 
 export function loadSnapshot(file: string, cwd = process.cwd()): Snapshot {
-  const path = snapshotFile(file, cwd);
-  if (!path)
+  const found = snapshotFile(file, cwd);
+  if (!found)
     throw new PbError('E_NOT_FOUND', `no snapshot "${file}"`, {
       possibleCause:
         "it may be written in another form: a file, a session's snapshot (s1-3, snap:s1-3), or a run's (snap:r1a2b.failure, snap:r1a2b.st4)",
     });
+  const { file: path, document } = found;
   let text: string;
   try {
     const bytes = readFileSync(path);
     // A stored frame (`frames/<id>.json.gz`, whole or kept as changes) is a snapshot: it reads as one.
-    if (bytes[0] === 0x1f && bytes[1] === 0x8b) return new Snapshot(readFrame(path));
+    if (bytes[0] === 0x1f && bytes[1] === 0x8b) {
+      const frame = readFrame(path);
+      return new Snapshot(document ? { ...frame, meta: { ...frame.meta, document } } : frame);
+    }
     text = bytes.toString('utf8');
   } catch (e) {
     if (e instanceof PbError) throw e;
@@ -117,7 +124,7 @@ const selectOp = defineOp({
   },
   run(i: { file: string; q: string; explain?: boolean; screenshot?: string }, ctx) {
     const snap = loadSnapshot(i.file, ctx.cwd);
-    const path = snapshotFile(i.file, ctx.cwd)!;
+    const { file: path } = snapshotFile(i.file, ctx.cwd)!;
     const png = [
       i.screenshot,
       snap.file.screenshot && join(dirname(path), snap.file.screenshot),
@@ -288,7 +295,7 @@ const viewerOp = defineOp({
   },
   run(i: { file: string; out?: string }, ctx) {
     const snap = loadSnapshot(i.file, ctx.cwd);
-    const out = resolve(ctx.cwd, i.out ?? join(dirname(snapshotFile(i.file, ctx.cwd)!), 'viewer.html'));
+    const out = resolve(ctx.cwd, i.out ?? join(dirname(snapshotFile(i.file, ctx.cwd)!.file), 'viewer.html'));
     writeFileSync(out, viewerHtml(snap.file));
     return { file: out, picture: !!snap.file.screenshot };
   },

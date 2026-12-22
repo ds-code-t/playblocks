@@ -22,6 +22,7 @@ import {
   frameFile,
   frameOf,
   keepSessionIndex,
+  type SessionSnapshot,
   packFrame,
   Snapshot,
   sessionStore,
@@ -59,7 +60,7 @@ export interface Session {
   lastFile?: string;
   snaps: number;
   /** The frame each snapshot of the session is, in order; the next is kept as changes against the last. */
-  frames: string[];
+  frames: SessionSnapshot[];
   base?: FrameBase;
   logs: LogEntry[];
   network: NetEntry[];
@@ -410,11 +411,11 @@ export class SessionManager {
       const packed = packFrame(frame, s.base);
       storeFrame(store, packed.bytes);
       s.base = { id: packed.id, frame, depth: packed.depth };
-      s.frames.push(packed.id);
+      s.frames.push({ frame: packed.id, ...(file.meta?.document ? { document: file.meta.document } : {}) });
       s.lastFile = frameFile(store, packed.id);
     } catch {
       // A capture that is no frame of the canonical tree is not kept: its id names nothing on disk.
-      s.frames.push('');
+      s.frames.push({ frame: '' });
       s.lastFile = undefined;
     }
     keepSessionIndex(store, s.frames);

@@ -29,7 +29,7 @@ test('snap.diff reads two stored snapshots and returns only the changes', async 
   const b = packFrame(second, { id: a.id, frame: first, depth: 0 });
   storeFrame(store, a.bytes);
   storeFrame(store, b.bytes);
-  keepSessionIndex(store, [a.id, b.id]);
+  keepSessionIndex(store, [{ frame: a.id }, { frame: b.id }]);
   const lines = (await snapDiff.run({ from: 'snap:s1-1', to: 's1-2', max: 20 }, {
     cwd,
     mode: 'human',
@@ -48,4 +48,18 @@ test('snap.diff reads two stored snapshots and returns only the changes', async 
   } as OpContext)) as string[];
   assert.match(same[0] ?? '', /0 added, 0 changed, 0 removed, 0 moved/);
   assert.equal(same[1], 'no changes');
+  // The list keeps the document each was of: the same numbers in another one are other elements.
+  keepSessionIndex(store, [
+    { frame: a.id, document: 'A' },
+    { frame: b.id, document: 'B' },
+  ]);
+  const other = (await snapDiff.run({ from: 's1-1', to: 's1-2', max: 20 }, {
+    cwd,
+    mode: 'human',
+    surface: 'agent',
+    verbose: false,
+    services: {},
+  } as OpContext)) as string[];
+  assert.match(other[0] ?? '', / 0 changed/);
+  assert.doesNotMatch(other[0] ?? '', /^0 added|, 0 removed/);
 });

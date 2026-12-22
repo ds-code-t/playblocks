@@ -217,26 +217,39 @@ export function sessionStore(cwd: string, session: string): string {
   return join(cwd, '.playblocks', 'snapshots', session);
 }
 
-/** The frame of each of a session's snapshots in order (`s1-1` first); '' for a capture that is no frame. */
-export function keepSessionIndex(store: string, frames: string[]): void {
+/** One of a session's snapshots: its frame ('' for a capture that is no frame), and the document it was of. */
+export interface SessionSnapshot {
+  frame: string;
+  document?: string;
+}
+
+/** Keep the list of a session's snapshots, in order (`s1-1` first). */
+export function keepSessionIndex(store: string, snapshots: SessionSnapshot[]): void {
   mkdirSync(store, { recursive: true });
-  writeFileSync(join(store, 'snapshots.json'), JSON.stringify(frames));
+  writeFileSync(join(store, 'snapshots.json'), JSON.stringify(snapshots));
 }
 
 /**
  * The file of a session's snapshot by its id: `s1-3` is the third snapshot of session `s1`, a frame
  * of its store; `s1-3.focus-n12` a focus view written beside them.
  */
-export function sessionSnapshotFile(cwd: string, key: string): string | undefined {
+export function sessionSnapshotFile(
+  cwd: string,
+  key: string,
+): { file: string; document?: string } | undefined {
   const m = /^(.+)-(\d+)(\.focus-.+)?$/.exec(key);
   if (!m) return undefined;
   const store = sessionStore(cwd, m[1]);
   if (m[3]) {
     const view = join(store, `${key}.json`);
-    return existsSync(view) ? view : undefined;
+    return existsSync(view) ? { file: view } : undefined;
   }
-  const frame = sessionIndex(store)[Number(m[2]) - 1];
-  return frame ? frameFile(store, frame) : undefined;
+  const kept = sessionIndex(store)[Number(m[2]) - 1];
+  if (!kept?.frame) return undefined;
+  return {
+    file: frameFile(store, kept.frame),
+    ...(kept.document ? { document: kept.document } : {}),
+  };
 }
 
 /** Every session snapshot kept under a folder, by its id, with its file. */
@@ -246,7 +259,7 @@ export function sessionSnapshots(cwd: string): { key: string; file: string }[] {
   if (!existsSync(root)) return out;
   for (const session of readdirSync(root).sort()) {
     const store = join(root, session);
-    sessionIndex(store).forEach((frame, i) => {
+    sessionIndex(store).forEach(({ frame }, i) => {
       if (frame) out.push({ key: `${session}-${i + 1}`, file: frameFile(store, frame) });
     });
     for (const f of readdirSync(store)
@@ -257,10 +270,10 @@ export function sessionSnapshots(cwd: string): { key: string; file: string }[] {
   return out;
 }
 
-function sessionIndex(store: string): string[] {
+function sessionIndex(store: string): SessionSnapshot[] {
   const list = join(store, 'snapshots.json');
   try {
-    return existsSync(list) ? (JSON.parse(readFileSync(list, 'utf8')) as string[]) : [];
+    return existsSync(list) ? (JSON.parse(readFileSync(list, 'utf8')) as SessionSnapshot[]) : [];
   } catch {
     return [];
   }

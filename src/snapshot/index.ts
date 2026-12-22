@@ -16,6 +16,7 @@ export {
   readFrame,
   savedFrame,
   saveFrame,
+  type SessionSnapshot,
   sessionSnapshots,
   sessionStore,
   storeAsset,
@@ -73,7 +74,7 @@ export {
 } from './outline.ts';
 export { NAME_LENGTH } from './clickable.ts';
 export { nodeFp } from './fp.ts';
-export { type Change, changesBetween, snapshotChanges } from './diff.ts';
+export { type Change, changesBetween, sameDocument, snapshotChanges } from './diff.ts';
 export { type Query, query, queryOne, stateOk, stateWay, thingQuery, useNameLists } from './query.ts';
 export { INTERACTIVE } from './roles.ts';
 export { byIdFrom, ID_SCOPED, SCOPE_ATTR } from './ids.ts';

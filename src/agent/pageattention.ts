@@ -7,6 +7,7 @@ import {
   lineOf,
   NAME_LENGTH,
   query,
+  sameDocument,
   severityOf,
   type SNode,
   type Snapshot,
@@ -135,12 +136,6 @@ export function rankOfElement(rules: FlagRule[], n: SNode, mine: FlagRule[]): Ra
 export function rankOfElement(rules: FlagRule[], n: SNode, mine?: FlagRule[]): Rank | undefined;
 export function rankOfElement(rules: FlagRule[], n: SNode, mine?: FlagRule[]): Rank | undefined {
   return mine ? loudest(rules, mine, n).rank : rankOfWords(rules, squash(ownText(n)))?.rank;
-}
-
-/** Whether two snapshots are of one document: the same root element, of the same site. */
-export function sameDocument(a: Snapshot, b: Snapshot): boolean {
-  const site = (s: Snapshot) => /^\w+:\/\/[^/]*/.exec(s.file.meta?.url ?? '')?.[0];
-  return a.nodes[0]?.ref === b.nodes[0]?.ref && site(a) === site(b);
 }
 
 /** What a page holds that a rule names whatever its words: its messages, its overlays, its spinners. */

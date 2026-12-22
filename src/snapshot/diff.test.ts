@@ -72,3 +72,25 @@ test('the changes of one part of the page: both snapshots are cut by the same sl
   // A part that came with the change: everything in it is new.
   assert.deepEqual(snapshotChanges(page(), now, { under: 'n900' }).added, ['n900']);
 });
+
+test('two documents share no element, though their numbers repeat; an address that changes within one does', () => {
+  const at = (document: string | undefined, url: string, button: string) =>
+    new Snapshot({
+      v: 1,
+      kind: 'browser',
+      viewport: { width: 800, height: 600 },
+      html: `<html data-pb-id="n1" data-pb-box="0,0,800,600"><body data-pb-id="n2" data-pb-box="0,0,800,600"><button data-pb-id="n10" data-pb-box="0,40,80,20">${button}</button></body></html>`,
+      meta: { url, ...(document ? { document } : {}) },
+    });
+  const counts = (a: Snapshot, b: Snapshot) => {
+    const c = snapshotChanges(a, b);
+    return [c.added.length, c.changed.length, c.removed.length];
+  };
+  const pay = at('A', 'http://shop.test/a', 'Pay');
+  assert.deepEqual(counts(pay, at('B', 'http://shop.test/a', 'Print')), [1, 0, 1]);
+  assert.deepEqual(counts(pay, at('A', 'http://shop.test/b', 'Print')), [0, 1, 0]);
+  // A stored page names no document: another site is another one.
+  const stored = at(undefined, 'http://shop.test/a', 'Pay');
+  assert.deepEqual(counts(stored, at(undefined, 'http://bank.test/a', 'Print')), [1, 0, 1]);
+  assert.deepEqual(counts(stored, at(undefined, 'http://shop.test/a', 'Print')), [0, 1, 0]);
+});

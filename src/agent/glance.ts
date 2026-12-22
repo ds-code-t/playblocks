@@ -20,10 +20,11 @@ import {
   type SNode,
   type Snapshot,
   saidOfNode,
+  sameDocument,
 } from '../snapshot/index.ts';
 import type { WatchRow } from '../watch/index.ts';
 import { type AttentionFlag, type FlagRule, type Rank, RANKS } from './attention.ts';
-import { overlaysOf, sameDocument, type Shout, shoutsBetween } from './pageattention.ts';
+import { overlaysOf, type Shout, shoutsBetween } from './pageattention.ts';
 import { againstBaseline, type BaselineSide } from './pagebaseline.ts';
 
 export interface GlanceFacts {

@@ -22,7 +22,7 @@ test("a pointer finds a session's snapshot in its store, and an element in a fra
   const frame = frameOf({ ...raw, html: raw.html.replace(/<script>[\s\S]*?<\/script>/g, '') });
   const store = sessionStore(cwd, 's1');
   const id = storeFrame(store, packFrame(frame).bytes);
-  keepSessionIndex(store, ['', id]);
+  keepSessionIndex(store, [{ frame: '' }, { frame: id }]);
   const noRun = () => {
     throw new Error('no run');
   };

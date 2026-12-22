@@ -38,10 +38,27 @@ function byRef(snap: Snapshot, slice: Slice, earlier: boolean): Map<string, SNod
   return new Map(nodes.map((n) => [n.ref, n]));
 }
 
+/**
+ * Whether two snapshots are of one document, so that a ref names the same element in both: the
+ * document each says it was of, else (a stored page) the same root element on the same site.
+ */
+export function sameDocument(a: Snapshot, b: Snapshot): boolean {
+  const [x, y] = [a.file.meta, b.file.meta];
+  if (x?.document && y?.document) return x.document === y.document;
+  const site = (url = '') => /^\w+:\/\/[^/]*/.exec(url)?.[0];
+  return a.nodes[0]?.ref === b.nodes[0]?.ref && site(x?.url) === site(y?.url);
+}
+
 /** The elements of a slice that differ from `earlier` to `later`, in the later one's order, then those gone. */
 export function changesBetween(earlier: Snapshot, later: Snapshot, slice: Slice = {}): Change[] {
   const a = byRef(earlier, slice, true);
   const b = byRef(later, slice, false);
+  // Another document: everything on it is new, whatever its numbers.
+  if (!sameDocument(earlier, later))
+    return [
+      ...[...b.values()].map((n): Change => ({ kind: 'added', n })),
+      ...[...a.values()].map((was): Change => ({ kind: 'gone', was })),
+    ];
   const bare = { ...slice, fp: false };
   const differs = (was: SNode, n: SNode) => lineOf(earlier, was, bare) !== lineOf(later, n, bare);
   const c = changedRefs(earlier.file, later.file);
