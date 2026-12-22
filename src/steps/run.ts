@@ -237,6 +237,7 @@ import {
   type NamedTarget,
   typeNamed,
 } from './named.ts';
+import { nameElement } from './naming.ts';
 import { isMany, notSeveral } from './tally.ts';
 
 import {
@@ -1412,6 +1413,17 @@ async function suggestNames(e: Error, a: StepAction, ctx: RunCtx): Promise<void>
   // The names a person reads there now, from the frame.
   const snap = app ? app.host.last : (await pageFrame(ctx.page)).snap;
   if (!snap) return;
+  // What is there under that very name, in other letters or as another type: the likely mistake.
+  const called: Description = { text: t.text, adverb: 'loosely', exact: true, states: [], context: [] };
+  const found = query(snap, thingQuery({ ...called, every: true }), { mode: ctx.mode, level: 'visible' })
+    .slice(0, 3)
+    .flatMap((m) => nameElement(snap, snap.node(m.ref), { mode: ctx.mode }).thing ?? []);
+  const same = [...new Set(found)];
+  if (same.length) {
+    const has = `The ${app ? `"${app.name}" App` : 'page'} has ${same.length > 1 ? 'them' : 'it'} under that name.`;
+    e.message = `${e.message}\nDid you mean ${same.join(' or ')}? ${has}`;
+    return;
+  }
   const out = new Set<string>();
   const add = (v0: string | null | undefined) => {
     const v = (v0 ?? '').replace(/\s+/g, ' ').trim();

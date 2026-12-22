@@ -43,14 +43,15 @@ export type Query = string | Node;
 /** A thing the grammar read, as a query of one operand: the snapshot reads the description itself. */
 export const thingQuery = (d: Description): Node => ({ op: 'operand', src: thingLabel(d), thing: d });
 
-/** What a message says of a query: its words, the name it looks for, and the query without the name. */
-function aboutQuery(q: Query): { said: string; name?: string; typeOnly?: Query } {
+/** What a message says of a query: its words, the name it looks for (alone: with no place or state), and the query without the name. */
+function aboutQuery(q: Query): { said: string; name?: string; alone?: boolean; typeOnly?: Query } {
   if (typeof q !== 'string') {
     const d = q.op === 'operand' ? (q.thing as Description | undefined) : undefined;
     if (d?.text === undefined) return { said: formatQuery(q) };
     return {
       said: formatQuery(q),
       name: d.text,
+      alone: !d.context.length && !d.states.length,
       typeOnly: thingQuery({ ...d, text: undefined, match: undefined }),
     };
   }
@@ -734,18 +735,25 @@ export function queryOne(snap: Snapshot, q: Query, opts: QueryOptions = {}): Mat
   }
   if (!m.length) {
     const hidden = (opts.mode ?? 'human') === 'human' ? query(snap, q, { mode: 'full' }) : [];
-    const close = hidden.length ? [] : closeNames(snap, about.name);
+    // Called just that, and of another type: the type is the likely mistake, never the name.
+    const called = snap.nodes.filter(
+      (n) => about.alone && n.level === 'visible' && n.role && n.name.trim() === about.name,
+    );
+    const others = [...new Set(called.map((n) => n.role))].slice(0, 3);
+    const close = hidden.length || others.length ? [] : closeNames(snap, about.name);
     throw new PbError(
       'E_NOT_FOUND',
       `nothing matches ${about.said}${snap.reduced ? ` (${snap.reduced})` : ''}`,
       {
         possibleCause: hidden.length
           ? `this may be because ${hidden.length} match(es) exist but are not visible or reachable (full view only)${hiddenWhy(snap, hidden)}`
-          : close.length
-            ? caseOnly(about.name, close)
-              ? `the step's words may differ only in letter case: the page says "${close[0]}"`
-              : `the name may be misspelt: the page has ${close.map((c) => `"${c}"`).join(' and ')}, close to it but not the same`
-            : absentWhy(snap, about.typeOnly, opts),
+          : others.length
+            ? `the type may be another one: a ${others.join(' and a ')} is called "${about.name}" there`
+            : close.length
+              ? caseOnly(about.name, close)
+                ? `the step's words may differ only in letter case: the page says "${close[0]}"`
+                : `the name may be misspelt: the page has ${close.map((c) => `"${c}"`).join(' and ')}, close to it but not the same`
+              : absentWhy(snap, about.typeOnly, opts),
         ...(close.length ? { candidates: close } : {}),
       },
     );
