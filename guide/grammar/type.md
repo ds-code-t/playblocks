@@ -160,7 +160,7 @@ A line can name it, and it is no part of what the screen shows (an app, a browse
 - `Browser`: A browser, with its tabs, settings, cookies and storage. `open a new Browser`
 - `Clip`: A picture of part of the page, kept to compare with later. `ensure the "Checkout" Clip is alike`
 - `Clock`: The page's clock, which a test may stop, set and move on. `advance the Clock by 2 minutes`
-- `Download`: A file the browser downloaded. `wait for a Download`
+- `Download`: A file the browser downloaded, by its name. `wait for the "report.csv" Download`
 - `File`: A file, by its name. `attach a new "notes.txt" File containing "{{notes}}" to the File Upload`
 - `Frozen Page`: A copy of the page kept at a moment, to compare with later. `ensure the "Basket" Frozen Page is alike`
 - `Page`: A page of the browser, or a named page of the project. `navigate to the "Kitchen" Page`

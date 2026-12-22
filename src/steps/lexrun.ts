@@ -54,8 +54,9 @@ import { describeThing } from './bind.ts';
 import { missing, noPast } from './checks.ts';
 import { type DoKit, doerOf } from './doers.ts';
 import type { DriverHost, Finder } from './finder.ts';
-import { isCheck, said, type StepAction } from './grammar.ts';
+import { isCheck, said, type StepAction, word } from './grammar.ts';
 import { type Asking, asksValues, type Gave, IT, saidValue, withValues } from './itvalue.ts';
+import { awaitedGone } from './lists.ts';
 import { truthOf } from './slots.ts';
 import { actedOnWords, membersRead, memberWords, toldByIt, wordsRead } from './nameas.ts';
 import type { Member } from './named.ts';
@@ -583,6 +584,53 @@ export async function lexFound(
 }
 
 /**
+ * A wait for what the evaluator reads: until it shows, as many as the line says (`3 Rows`), all or one of
+ * several, or until none does, where the line or its type says so. What was found is `it` after it; a
+ * wait that ends as something is gone gives back true.
+ */
+async function lexWait(a: StepAction, q: Operand, p: LexPlace): Promise<true | undefined> {
+  const timeout = a.timeout ?? p.kit.timeout;
+  const end = Date.now() + timeout;
+  const shows: Claim = { kind: 'state', state: 'visible' };
+  const several = q.kind === 'list' && !q.how;
+  const asks = (several ? q.items : [q]).map((o) => {
+    const gone = !!a.gone || (o.kind === 'thing' && awaitedGone(o.type));
+    return { gone, of: gone ? ({ ...o, article: undefined, count: undefined, quant: 'no' } as Operand) : o };
+  });
+  const any = several && q.by === 'or';
+  for (;;) {
+    const found: PageNode[] = [];
+    let held = 0;
+    let gone = true;
+    let why: unknown;
+    for (const x of asks) {
+      // What a page shows may be no value of the type yet, or two of what is one, while it changes.
+      const r = await p.ev.check(x.of, shows).catch((e) => {
+        why = e;
+        if (isNotComparable(e) || e.code === 'E_AMBIGUOUS') return undefined;
+        throw e;
+      });
+      if (!r?.pass) continue;
+      held++;
+      gone &&= x.gone;
+      found.push(...r.held.flatMap((h) => ('node' in h && !(h.node instanceof DataNode) ? [h.node] : [])));
+      if (any) break;
+    }
+    if (any ? held : held === asks.length) {
+      if (found.length) await p.them(found);
+      return gone || undefined;
+    }
+    if (Date.now() >= end && why) throw why;
+    if (Date.now() >= end)
+      throw new PbError(
+        'E_TIMEOUT',
+        `${said(a)}: ${asks.every((x) => x.gone) ? 'it is still there' : 'it did not appear'}: timed out after ${timeout} ms`,
+      );
+    await pause();
+  }
+}
+
+/**
  * A phrase the evaluator reads, run one way on a page and in an app: a check tallies its members
  * (every, any, no, the empty set), looked at again until it holds or the time is up; a save, a log,
  * a get or a return reads its value; an action finds its members and runs on each, as `it`.
@@ -630,6 +678,7 @@ export async function lexPhrase(a: StepAction, p: LexPlace): Promise<unknown> {
     }
     return v;
   }
+  if (a.word === word('wait for')) return lexWait(a, lx.query!, p);
   // An action waits for its members to appear, as Playwright's actions do.
   const from = await waitedTargets(lx.query!, p.ev, end);
   const to = lx.to && (await waitedTargets(lx.to, p.ev, end));

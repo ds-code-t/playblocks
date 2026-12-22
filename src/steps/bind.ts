@@ -38,7 +38,7 @@ function failureBy(mode: string | undefined, c: BindCtx): 'soft' | 'ignore' | un
 }
 import { modifierOf, saysWhen } from './adverbs.ts';
 import type { Description } from '../element-types/index.ts';
-import { getCategory, categoryWord, stateAskedOf } from '../element-types/index.ts';
+import { getCategory, stateAskedOf } from '../element-types/index.ts';
 import type { KeysBySystem } from '../driver/index.ts';
 import type { Check, Claim, Filter, Operand, Position, Thing, Value, ValueList } from '../lexicon/index.ts';
 import {
@@ -1953,47 +1953,86 @@ defineBinder('attach', (v) => {
   }
   return { value: valueSlot(a, v), ...el(v.b, v.ctx) };
 });
-defineBinder('wait for', (v) => {
-  const a = need(v.a, v, 'what it waits for');
-  const ms = lengthOf(a, v);
+defineBinder('wait for', (v) => waitFor(need(v.a, v, 'what it waits for'), v));
+
+/** What is no thing of a page: a wait takes it by its name alone. */
+const NAMED_ALONE = new Set(['Download', 'Request', 'Step']);
+
+/** What a line waits for: a length of time, a thing or several, or what comes to the page or the test under a name. */
+function waitFor(r: Reading, v: VerbInput): Unworded {
+  const ms = lengthOf(r, v);
   if (ms !== undefined) return { ms };
-  const t = typeOf(a);
-  if (t === 'Loading') return { loading: true };
-  if (t === 'Download') return { download: true };
-  if (t === 'Request') {
+  // `… or 20 seconds`: what stands before it, waited for at most that long, quietly.
+  if (isNode(r) && idOf(r) === 'anys' && r.join === 'or') {
+    const items = r.items as Reading[];
+    const rest = items.slice(0, -1);
+    const time = lengthOf(items.at(-1)!, v);
+    if (time !== undefined && rest.every((x) => lengthOf(x, v) === undefined))
+      return {
+        ...waitFor(rest.length > 1 ? { ...r, items: rest } : rest[0]!, v),
+        timeout: time,
+        orTime: true,
+      };
+  }
+  if (isNode(r) && idOf(r) === 'noun.group' && !many(r.filters).length) return waitFor(r.group as Reading, v);
+  const t = typeOf(r);
+  if (t && NAMED_ALONE.has(t)) return waitForNamed(r as N, t, v);
+  const o = operand(r, v.ctx);
+  const alone = typesIn(o).find((x) => NAMED_ALONE.has(x));
+  if (alone) throw oneAtATime(r, alone, v);
+  // `no "Saving" Toast`: until none shows.
+  if (o.kind === 'thing' && o.quant === 'no')
+    return { ...element({ ...o, quant: undefined, article: 'the' }), gone: true };
+  return element(o);
+}
+
+/** The types of the things a list or a set names. */
+const typesIn = (o: Operand): string[] =>
+  o.kind === 'list'
+    ? o.items.flatMap(typesIn)
+    : o.kind === 'thing'
+      ? [...(o.type ? [o.type] : []), ...(o.among ? typesIn(o.among) : [])]
+      : [];
+
+const oneAtATime = (r: Reading, type: string, v: VerbInput) =>
+  cannot(
+    isNode(r) ? r : v.node,
+    v.ctx.line,
+    `one ${type} is waited for at a time, by its name`,
+    `this may be because each has a wait of its own (…, then wait for the "a" ${type}, then wait for the "b" ${type})`,
+  );
+
+/** A wait for a file that is downloaded, an answer to a request, or a step of the test: one, by its name. */
+function waitForNamed(n: N, type: string, v: VerbInput): Unworded {
+  const det = str(n.det);
+  const which = n.position !== undefined && !['new', 'next'].includes(positionWord(n) ?? '');
+  if (
+    which ||
+    n.pick !== undefined ||
+    n.number === 'many' ||
+    isNode(n.det) ||
+    det === 'every' ||
+    det === 'no'
+  )
+    throw oneAtATime(n, type, v);
+  const pattern = n.name === undefined ? undefined : litValue(n.name as string);
+  const name = pattern?.quote === 'regex' ? `re:${pattern.text}` : nameOf(n);
+  if (type === 'Download') return { download: true, ...(name === undefined ? {} : { value: name }) };
+  if (type === 'Request') {
     // Its name is what its address holds, so `a Request containing "/api/orders"` says the same.
-    const [f] = many((a as N).filters).filter(isNode);
+    const [f] = many(n.filters).filter(isNode);
     const held = f && f.word === 'contains' && !f.not ? slotText(f.obj as Reading) : undefined;
-    const name = nameOf(a);
     if (name !== undefined || held === undefined) return { net: 'await', value: name };
     take(f);
     return { net: 'await', value: held };
   }
-  if (t === 'Step') {
-    const n = a as N;
-    const asked = (x: Reading): boolean => typeof x === 'string' && stateAskedOf(x).includes('step');
-    const said = many(n.filters).find(
-      (f): f is N => isNode(f) && isNode(f.claim) && !f.claim.not && many(f.claim.states).some(asked),
-    );
-    const st = [...many(n.states), ...(said ? many((take(said).claim as N).states) : [])].find(asked);
-    return { value: nameOf(a), stepState: (st ?? 'finished') as StepAction['stepState'] };
-  }
-  // `wait for the "Done" Text or 20 seconds`: a thing, waited for at most that long, quietly.
-  if (isNode(a) && idOf(a) === 'anys' && a.join === 'or') {
-    const items = a.items as Reading[];
-    const times = items.map((x) => lengthOf(x, v));
-    if (items.length === 2 && times[1] !== undefined && times[0] === undefined) {
-      const o = operand(items[0], v.ctx);
-      return { ...element(o), gone: false, timeout: times[1], orTime: true };
-    }
-  }
-  const o = operand(a, v.ctx);
-  const target = element(o);
-  // Each type says what waiting for it means: the Loading is gone.
-  const own = t ? categoryWord(t)?.own : undefined;
-  const gone = !!(own && getCategory(own)?.waitFor === 'gone');
-  return { ...target, gone };
-});
+  const asked = (x: Reading): boolean => typeof x === 'string' && stateAskedOf(x).includes('step');
+  const said = many(n.filters).find(
+    (f): f is N => isNode(f) && isNode(f.claim) && !f.claim.not && many(f.claim.states).some(asked),
+  );
+  const st = [...many(n.states), ...(said ? many((take(said).claim as N).states) : [])].find(asked);
+  return { value: name, stepState: (st ?? 'finished') as StepAction['stepState'] };
+}
 
 /** What a save, a get or a log reads: a thing, a part, a value, `it`. */
 function readSlot(r: Reading, v: VerbInput): Partial<StepAction> {

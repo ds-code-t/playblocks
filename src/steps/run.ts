@@ -127,6 +127,7 @@ import { runProfileBodies } from '../settings/index.ts';
 import { answerWhileBlock } from './blocked.ts';
 import { holdFailedPage, holdRead, noteFailedPage } from './failedpage.ts';
 import { keepSoftCopy, noteFailedTarget } from './failurecopy.ts';
+import { addressFits, arrived, listenFor, stopListening, waitsForArrival } from './arrivals.ts';
 import { waitForState } from './background.ts';
 import {
   clearStored,
@@ -286,7 +287,7 @@ import {
   stepEvaluator,
   truthHere,
 } from './lexrun.ts';
-import { type ListPlace, overList, waitedFor, waitShown } from './lists.ts';
+import { inItsTime, type ListPlace, overList, waitForThings, waitShown } from './lists.ts';
 import {
   asksValues,
   currentIt,
@@ -1157,21 +1158,23 @@ function listsOn(ctx: RunCtx): ListPlace {
       if (look.prev) ctx.prev = look.prev;
       return true;
     },
-    async first(ts, gone) {
-      for (const [i, t] of ts.entries()) {
-        if ('it' in t) {
+    async first(ts, every) {
+      for (const [i, { thing, gone }] of ts.entries()) {
+        let shows: boolean;
+        if ('it' in thing) {
           const now = ctx.prev ? await nodeNow(ctx.prev) : undefined;
-          if ((now?.node.level === 'visible') !== gone) return i;
-          continue;
+          shows = now?.node.level === 'visible';
+        } else {
+          const { find, host, t: own } = await finderFor(ctx, thing, 'human');
+          const snap = await host.snap();
+          const nodes = await find.matchAll(snap, find.words(own), 'human');
+          shows = !!nodes.length;
+          if (shows && !gone) setPrev(ctx, (await holdOn(ctx, host, nodes[0])).loc);
         }
-        const { find, host, t: own } = await finderFor(ctx, t, 'human');
-        const snap = await host.snap();
-        const nodes = await find.matchAll(snap, find.words(own), 'human');
-        if (gone === !!nodes.length) continue;
-        if (!gone) setPrev(ctx, (await holdOn(ctx, host, nodes[0])).loc);
-        return i;
+        if (shows === gone && every) return undefined;
+        if (shows !== gone && !every) return i;
       }
-      return undefined;
+      return every ? ts.length - 1 : undefined;
     },
     failSoftly: (a, err) => kitOf(ctx).failSoftly(a, err),
   };
@@ -1228,67 +1231,13 @@ function setPrev(ctx: RunCtx, loc: Locator | undefined, q?: Query): void {
   ctx.at = { ...ctx.at, prev: q };
 }
 
-/** A waiter started before the phrase that triggers it (a download, a response). */
-const armed = new WeakMap<StepAction, Promise<() => Promise<unknown>>>();
-
-/** "/api/orders" matches any URL containing it; a pattern with * is a glob; re:... a regex. */
-function urlMatcher(pattern: string): (url: string) => boolean {
-  const p = String(resolve(pattern));
-  if (p.startsWith('re:')) {
-    const re = new RegExp(p.slice(3));
-    return (u) => re.test(u);
-  }
-  if (p.includes('*')) {
-    const re = new RegExp(
-      `^${p
-        .replace(/[.+?^${}()|[\]\\]/g, '\\$&')
-        .replace(/\*\*/g, '\u0000')
-        .replace(/\*/g, '[^/]*')
-        .replace(/\u0000/g, '.*')}$`,
-    );
-    return (u) => re.test(u);
-  }
-  return (u) => u.includes(p);
-}
-
-/** Start waiting for what the phrase waits for; the result is read when the phrase runs. */
-function armWait(a: StepAction, ctx: RunCtx): Promise<() => Promise<unknown>> {
-  const page = ctx.page;
-  const timeout = a.timeout ?? ctx.timeout ?? 30_000;
-  if (a.download) {
-    const p = page.waitForEvent('download', { timeout });
-    p.catch(() => {});
-    return Promise.resolve(async () => {
-      const d = await p;
-      const name = d.suggestedFilename();
-      const file =
-        info()?.outputPath('downloads', name) ?? join(process.cwd(), '.playblocks', 'downloads', name);
-      await d.saveAs(file);
-      return { name, file, url: d.url() };
-    });
-  }
-  const match = urlMatcher(a.value ?? '');
-  const p = page.waitForResponse((r) => match(r.url()), { timeout });
-  p.catch(() => {});
-  return Promise.resolve(async () => {
-    const r = await p;
-    const text = await r.text().catch(() => '');
-    let body: unknown = text;
-    try {
-      body = JSON.parse(text);
-    } catch {}
-    return { url: r.url(), status: r.status(), body };
-  });
-}
-
 /** Answers and blocks per page and pattern, so "stop answering" can remove them. */
 const routes = new WeakMap<Page, Map<string, (u: URL) => boolean>>();
 
-/** The network in steps: answer, block, stop, offline, online, wait for a response. */
+/** The network in steps: answer, block, stop, offline, online. */
 async function runNetwork(a: StepAction, ctx: RunCtx): Promise<unknown> {
   const page = ctx.page;
   if (a.net === 'offline' || a.net === 'online') return page.context().setOffline(a.net === 'offline');
-  if (a.net === 'await') return (await (armed.get(a) ?? armWait(a, ctx)))();
   const key = String(a.value);
   const mine = routes.get(page) ?? new Map();
   routes.set(page, mine);
@@ -1298,7 +1247,7 @@ async function runNetwork(a: StepAction, ctx: RunCtx): Promise<unknown> {
     mine.delete(key);
     return;
   }
-  const match = urlMatcher(key);
+  const match = addressFits(String(resolve(key)));
   const fn = (u: URL) => match(u.toString());
   mine.set(key, fn);
   if (a.net === 'block') return page.route(fn, (r) => r.abort());
@@ -2187,7 +2136,7 @@ async function applyContexts(list: NonNullable<StepAction['contexts']>, ctx: Run
   const lists = listsOn(ctx);
   const { state, area } = await contextsOf(list, ctx.at, {
     at: (t) => findPlace(t, ctx),
-    first: (ts) => waitShown(ts, lists, false, lists.timeout),
+    first: (ts) => waitShown(ts, lists, lists.timeout),
     named: (ref) => holdNamed(ref, ctx),
     async read(item) {
       const found = await lexFound(item, pageEvaluator(ctx), waitOf(ctx));
@@ -2219,7 +2168,12 @@ async function runActions(actions: StepAction[], ctx: RunCtx, nested = false): P
     const real = actions.filter((x) => x.word !== 'if' && x.word !== 'else');
     for (const [i, x] of real.entries()) phrasePos.set(x, { index: i + 1, count: real.length });
   }
-  return runPlan(actions, PAGE_SIDE, ctx, nested);
+  try {
+    return await runPlan(actions, PAGE_SIDE, ctx, nested);
+  } finally {
+    // A line that stops before its wait leaves nothing listening.
+    for (const x of allActions(actions)) stopListening(x);
+  }
 }
 
 /** What a place gives the phrases of a line that look in it: where they look, and `it`, its element. */
@@ -2270,7 +2224,7 @@ const PAGE_SIDE: LoopSide<RunCtx> = {
       giveTo(ctx.caller, (ctx.gave = { value: r }));
       return r;
     }
-    return waiting(a, ctx, () => runPhrase(a, ctx, () => inHumanMode(a, ctx)));
+    return waiting(a, ctx, () => runPhrase(a, ctx, () => inItsTime(a, () => inHumanMode(a, ctx))));
   },
   reading(a, ctx) {
     // A condition reads like any phrase, at the level in force for steps.
@@ -2421,9 +2375,8 @@ const PAGE_SIDE: LoopSide<RunCtx> = {
     // What a phrase opens or asks for comes in the browser it acts in.
     const its = a.there && !next.there && !runsInApp(a, ctx) && (await lookingIn(a.there, ctx));
     const there = its || ctx;
-    // "click X, then wait for the download / the request to ...": start waiting before the click.
-    if (!(a.download || a.net === 'await') && (next.download || next.net === 'await'))
-      armed.set(next, armWait(next, there));
+    // "click X, then wait for the Download": what comes is listened for from before the click.
+    if (waitsForArrival(next) && there.page) listenFor(next, there.page, a);
     // "click X and accept the Dialog" on a page: the page's handler is armed before the click, and
     // answers the dialog the moment it opens. In a desktop app the dialog is a window in the app's
     // tree, and the dialog phrase answers it there.
@@ -3202,11 +3155,7 @@ async function preResolve(a: StepAction, ctx: RunCtx): Promise<StepAction> {
     }
     read[f] = out;
   }
-  if (!Object.keys(read).length) return a;
-  const now = { ...a, ...read };
-  const wait = armed.get(a);
-  if (wait) armed.set(now, wait);
-  return now;
+  return Object.keys(read).length ? { ...a, ...read } : a;
 }
 
 /**
@@ -3676,7 +3625,7 @@ async function onPage(a: StepAction, ctx: RunCtx): Promise<unknown> {
   // picture, the Browser's storage, a Dialog. Each needs a browser.
   if (a.download || a.net || a.clock || a.passkey || a.kept || a.dialog) {
     if (!ctx.page) throw noBrowser(ctx);
-    if (a.download) return (armed.get(a) ?? armWait(a, ctx)).then((f) => f());
+    if (waitsForArrival(a)) return arrived(a, ctx.page, a.timeout ?? ctx.timeout ?? 30_000, ctx.ti);
     if (a.net) return runNetwork(a, ctx);
     if (a.clock) return runClock(a, ctx);
     if (a.passkey) return runPasskey(a, ctx);
@@ -3693,7 +3642,7 @@ async function onPage(a: StepAction, ctx: RunCtx): Promise<unknown> {
     // step's status, a value check and closing an app need no page.
     !['open', 'switch to'].includes(a.word) &&
     !(a.word === 'in' && (a.kind === 'browser' || (inTab(a) && ctx.session))) &&
-    !(a.word === 'wait for' && a.ms !== undefined && !a.target && !a.loading) &&
+    !(a.word === 'wait for' && a.ms !== undefined && !a.target) &&
     !(a.word === 'wait for' && a.stepState) &&
     !(isCheck(a) && a.expect === 'compare') &&
     !(a.word === 'close' && a.kind === 'app')
@@ -3831,19 +3780,7 @@ async function onPage(a: StepAction, ctx: RunCtx): Promise<unknown> {
       if (a.stepState)
         return waitForState(writtenText(a, a.value), a.stepState, a.timeout ?? timeout ?? 30_000);
       if (a.ms !== undefined) return new Promise((r) => setTimeout(r, a.ms));
-      {
-        // Its thing, one of several, or the Loading (editable in the project).
-        const { things, gone } = waitedFor(a);
-        try {
-          await waitShown(things, listsOn(ctx), gone, a.timeout ?? timeout ?? 30_000);
-        } catch (e) {
-          // "or 20 seconds": the time running out is an answer, not a failure.
-          if (a.orTime) return false;
-          throw e;
-        }
-        // The wait's result is `it` for the phrase after it (`wait for the Loading, then save it`).
-        return a.orTime || a.loading ? true : undefined;
-      }
+      return waitForThings(a, listsOn(ctx), timeout ?? 30_000);
     case 'take a screenshot': {
       // Always taken, whatever the hooks say: it was asked for.
       if (a.target) {

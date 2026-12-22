@@ -3078,7 +3078,7 @@ export const WORDS: WordDef[] = [
         'advance the Clock by 2 minutes',
         { tags: ['settable'] },
       ],
-      Download: ['A file the browser downloaded.', 'wait for a Download'],
+      Download: ['A file the browser downloaded, by its name.', 'wait for the "report.csv" Download'],
       Request: ['A call the page made to a server.', 'wait for a Request containing "/api/orders"'],
       Profile: ['A named profile of the project.', 'run "Checkout" using the "admin" Profile'],
       Step: ['A named step of the test.', 'leave the "Checkout" Step', { tags: ['runnable'] }],

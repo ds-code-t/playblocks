@@ -837,7 +837,7 @@ a kind of thing on the page, or in the data
 | `Browser` | one: `Browser`, many: `Browsers`° |  |  | outside, placed, windowed | A browser, with its tabs, settings, cookies and storage. |
 | `Page` | one: `Page`, many: `Pages`° |  |  | outside, placed | A page of the browser, or a named page of the project. |
 | `Clock` | one: `Clock`, many: `Clocks`° |  |  | outside, settable | The page's clock, which a test may stop, set and move on. |
-| `Download` | one: `Download`, many: `Downloads`° |  |  | outside | A file the browser downloaded. |
+| `Download` | one: `Download`, many: `Downloads`° |  |  | outside | A file the browser downloaded, by its name. |
 | `Request` | one: `Request`, many: `Requests`° |  |  | outside | A call the page made to a server. |
 | `Profile` | one: `Profile`, many: `Profiles`° |  |  | outside | A named profile of the project. |
 | `Step` | one: `Step`, many: `Steps`° |  |  | outside, runnable | A named step of the test. |

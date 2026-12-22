@@ -3,7 +3,7 @@
 // other type looks everywhere too (page, frames, shadow roots); a Main Area, when a project or profile
 // defines one, is every step's default context.
 import { expect } from '@playwright/test';
-import { pb, test } from 'playblocks';
+import { pb, resolve, test } from 'playblocks';
 
 test('wait for loading looks in every frame, with the default markers', async ({ page }) => {
   const busy = (marker: string, ms: number) =>
@@ -22,4 +22,14 @@ test('wait for loading looks in every frame, with the default markers', async ({
     await page.setContent(busy(m, 300));
     await pb('wait for the Loading, then save it as "done"');
   }
+});
+
+test('a loading mark is waited for by its name, whatever else loads', async ({ page }) => {
+  await page.setContent(`
+    <div class="spinner" aria-label="Orders">working</div><div class="spinner" aria-label="Users">working</div>
+    <script>setTimeout(() => document.querySelector('[aria-label="Orders"]').remove(), 500)</script>`);
+  await pb('wait for the "Orders" Loading');
+  await pb('ensure the "Orders" Loading is not visible, then ensure the "Users" Loading is visible');
+  await pb('wait for the "Users" Loading or 300 milliseconds, then save it as "gone"');
+  expect(resolve('{{gone}}')).toBe(false);
 });

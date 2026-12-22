@@ -228,15 +228,22 @@ export async function runPlan<C>(
       side.leave(c, inner);
       continue;
     }
+    const next = actions[i + 1];
+    /** What the phrase after waits for or answers is made ready; true where that phrase is done by it. */
+    const readied = async () => !!next && !!(await side.ahead?.(a, next, c));
     // A phrase with its own failure slot on a line of several (`verify`, `try`).
     if (a.ifItFails) {
+      const done = await readied();
       const g = await side.guard(a.ifItFails, () => runPlan([{ ...a, ifItFails: undefined }], side, c));
       result = a.ifItFails === 'ignore' ? g.ok : g.value;
       if (a.ifItFails === 'ignore') side.gave(g.ok, c);
+      // One that failed opened nothing: the phrase after says so itself.
+      if (done && g.ok) i++;
       continue;
     }
     // Joined by `or`: the first that works.
     if (a.orElse) {
+      const done = await readied();
       try {
         result = await heard(side, () => runPlan([{ ...a, orElse: undefined }], side, c));
       } catch (e) {
@@ -248,6 +255,7 @@ export async function runPlan<C>(
         });
         result = await runPlan([a.orElse], side, c);
       }
+      if (done) i++;
       continue;
     }
     // `in {{order}}, …`, `for every Cell in {{order}}, …`: the line goes on where the order was kept.
@@ -271,8 +279,7 @@ export async function runPlan<C>(
       over();
       return result;
     }
-    const next = actions[i + 1];
-    if (next && side.ahead && (await side.ahead(a, next, c))) {
+    if (await readied()) {
       result = await side.phrase(a, c);
       i++;
       continue;

@@ -1,6 +1,7 @@
 // A phrase over a list of things (`the "A" Button and the "B" Button`, `any of (…)`), and waiting
 // for one of several things to show: one way on a page and in an app. Where it runs says how one
 // thing is looked for; the list's own rules are here.
+import { getCategory } from '../element-types/index.ts';
 import { PbError } from '../registry/index.ts';
 import { isCheck, listOf, said, type StepAction, type Target, targetLabel, word } from './grammar.ts';
 
@@ -12,10 +13,19 @@ export interface ListPlace {
   one(a: StepAction): Promise<unknown>;
   /** Does a claim about one of the things hold now (one look)? */
   holds(claim: StepAction): Promise<boolean>;
-  /** The first of the things that shows to a person now, kept as `it`; gone, the first that shows nowhere. */
-  first(ts: Target[], gone: boolean): Promise<number | undefined>;
+  /**
+   * The first of the things that is as awaited now, by its place in the list: one that shows to a person,
+   * kept as `it`, or one that is to be gone and shows nowhere. With `every`, the last, once all of them are.
+   */
+  first(ts: Awaited[], every?: boolean): Promise<number | undefined>;
   /** Whether a failure of this phrase is soft here, and if so record it. */
   failSoftly(a: StepAction, err: Error): boolean;
+}
+
+/** A thing looked for until it shows, or, `gone`, until it shows nowhere. */
+export interface Awaited {
+  thing: Target;
+  gone: boolean;
 }
 
 const GAP = 100;
@@ -33,32 +43,75 @@ async function until<T>(timeout: number, look: () => Promise<T | undefined>): Pr
 }
 
 /**
- * Wait until one of these things shows to a person, the first by its place in the list (its place
- * is given back); gone, until one of them shows nowhere. Time running out fails, naming what it
- * waited for.
+ * Wait until one of these is as awaited, the first by its place in the list (its place is given back);
+ * with `every`, until all of them are. Time running out fails, naming what it waited for.
  */
-export async function waitShown(
-  ts: Target[],
+async function awaited(
+  ts: Awaited[],
   p: Pick<ListPlace, 'first'>,
-  gone: boolean,
   timeout: number,
+  every = false,
 ): Promise<number> {
-  const i = await until(timeout, () => p.first(ts, gone));
+  const i = await until(timeout, () => p.first(ts, every));
   if (i !== undefined) return i;
-  throw new PbError(
-    'E_TIMEOUT',
-    `${ts.map((t) => targetLabel(t)).join(' or ')} ${gone ? 'is still there' : 'did not appear'}: timed out after ${timeout} ms`,
-  );
+  // Of several that all had to be, those that are not.
+  const missing: Awaited[] = [];
+  if (every) for (const t of ts) if ((await p.first([t])) === undefined) missing.push(t);
+  const left = missing.length ? missing : ts;
+  const how = (gone: boolean) => (gone ? 'is still there' : 'did not appear');
+  const label = ({ thing }: Awaited) => targetLabel(thing);
+  const [{ gone }] = left as [Awaited];
+  const said = left.every((t) => t.gone === gone)
+    ? `${left.map(label).join(every ? ' and ' : ' or ')} ${how(gone)}`
+    : left.map((t) => `${label(t)} ${how(t.gone)}`).join(every ? ' and ' : ' or ');
+  throw new PbError('E_TIMEOUT', `${said}: timed out after ${timeout} ms`);
 }
 
-/** What a wait looks for: its thing, each of a list, or what the type Loading finds. */
-export function waitedFor(a: StepAction): { things: Target[]; gone: boolean } {
-  if (a.loading)
-    return {
-      things: [{ category: 'Loading', exact: false, every: true, states: [], context: [] } as Target],
-      gone: true,
-    };
-  return { things: listOf(a.target)?.items ?? [a.target!], gone: !!a.gone };
+/** Wait until one of these things shows to a person, the first by its place in the list (its place is given back). */
+export const waitShown = (ts: Target[], p: Pick<ListPlace, 'first'>, timeout: number): Promise<number> =>
+  awaited(
+    ts.map((thing) => ({ thing, gone: false })),
+    p,
+    timeout,
+  );
+
+/** Whether waiting for a thing of this type means until it is gone, as its definition says (the Loading). */
+export const awaitedGone = (type: string | undefined): boolean =>
+  !!type && getCategory(type)?.waitFor === 'gone';
+
+/**
+ * Do a wait for a thing, or for one or all of several: until each is there, or is gone where its type or
+ * the line (`no "Saving" Toast`) says so. A wait that ends as something is gone found nothing to call `it`:
+ * it gives back true.
+ */
+export async function waitForThings(
+  a: StepAction,
+  p: Pick<ListPlace, 'first'>,
+  timeout: number,
+): Promise<true | undefined> {
+  const list = listOf(a.target);
+  const none = !!a.gone || list?.quantifier === 'none';
+  const ts = (list?.items ?? [a.target!]).map((thing) => ({
+    thing,
+    gone: none || (!('it' in thing) && awaitedGone(thing.category)),
+  }));
+  const every = !!list && list.quantifier !== 'any';
+  const i = await awaited(ts, p, a.timeout ?? timeout, every);
+  return (every ? ts.every((t) => t.gone) : ts[i]!.gone) || undefined;
+}
+
+/**
+ * `… or 20 seconds`: the wait ends when either happens and never fails. It gives back what it waited for
+ * as the wait does, true where that is nothing to keep, and false when the time ran out.
+ */
+export async function inItsTime(a: StepAction, wait: () => Promise<unknown>): Promise<unknown> {
+  if (!a.orTime) return wait();
+  try {
+    return (await wait()) ?? true;
+  } catch (e) {
+    if ((e as PbError).code === 'E_TIMEOUT') return false;
+    throw e;
+  }
 }
 
 /** Run a phrase whose target is a list: on each thing, on one that is ready, or a check of none. */
@@ -102,7 +155,7 @@ export async function overList(a: StepAction, p: ListPlace): Promise<unknown> {
   // Any (or): every item is watched at once; the first one ready is used.
   let i: number;
   try {
-    i = await waitShown(items, p, false, p.timeout);
+    i = await waitShown(items, p, p.timeout);
   } catch (e) {
     throw Object.assign(new PbError('E_NOT_FOUND', `none of the ${items.length} items passed: ${said(a)}`), {
       cause: e,

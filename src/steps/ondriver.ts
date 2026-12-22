@@ -53,7 +53,7 @@ import {
 } from './grammar.ts';
 import { givenDefinition, namesRead, workOutGiven } from './givenline.ts';
 import { pathOf } from './input.ts';
-import { type ListPlace, overList, waitedFor, waitShown } from './lists.ts';
+import { inItsTime, type ListPlace, overList, waitForThings, waitShown } from './lists.ts';
 import {
   doesNotHold,
   holds,
@@ -411,17 +411,17 @@ function onDriver(
     timeout,
     one: (a) => does(a),
     holds: (a) => side.check(a, st),
-    async first(ts, gone) {
+    async first(ts, every) {
       const snap = await h.snap();
-      for (const [i, t] of ts.entries()) {
-        const q = words(t);
+      for (const [i, { thing, gone }] of ts.entries()) {
+        const q = words(thing);
         // What shows to a person, whatever the mode.
-        const hits = picked(q, await matchAll(snap, q, 'human'));
-        if (gone === !!hits.length) continue;
-        if (!gone) st.prev = q;
-        return i;
+        const shows = !!picked(q, await matchAll(snap, q, 'human')).length;
+        if (shows && !gone) st.prev = q;
+        if (shows === gone && every) return undefined;
+        if (shows !== gone && !every) return i;
       }
-      return undefined;
+      return every ? ts.length - 1 : undefined;
     },
     failSoftly: (a, err) => kit.failSoftly(a, err),
   };
@@ -521,7 +521,7 @@ function onDriver(
         await there.side.phrase(x, from);
         await there.name(x, from);
       });
-    const it = await does(a);
+    const it = await inItsTime(a, () => does(a));
     if ((!opts.kit || st.gave) && !onlyPlaces(a)) {
       const before = gaveHere();
       st.gave = gaveOr(
@@ -801,7 +801,7 @@ function onDriver(
           named: holdNamed,
           read: async (item) =>
             (await lexFound(item, ev, timeout)).map((n) => new HeldNode(h, n.snap, n.node)),
-          first: (ts) => waitShown(ts, lists, false, timeout),
+          first: (ts) => waitShown(ts, lists, timeout),
         });
         Object.assign(st, state);
         break;
@@ -886,15 +886,7 @@ function onDriver(
           await sleep(a.ms);
           break;
         }
-        const { things, gone } = waitedFor(a);
-        try {
-          await waitShown(things, lists, gone, a.timeout ?? timeout);
-        } catch (e) {
-          // "or 20 seconds": the time running out is an answer, not a failure.
-          if (a.orTime) return false;
-          throw e;
-        }
-        return a.orTime || a.loading ? true : undefined;
+        return waitForThings(a, lists, timeout);
       }
       case 'take a screenshot': {
         const { picture } = testSide(kit, a.word, 'kept with the run');

@@ -41,7 +41,7 @@ An element type: a kind of thing on the screen, found in a context.
 | `Descendant` | Any element inside the one on its left, however deep. | `ensure no Descendant of the "Menu" List is focused` | src/element-types/catalog.ts |
 | `Dialog` | A window over the page that asks or tells something; found wherever it opens. | `in the "Confirm" Dialog, click the "OK" Button` | src/element-types/catalog.ts |
 | `Dismiss Button` | The button that dismisses a message. | `click the Dismiss Button in the Toast` | src/element-types/catalog.ts |
-| `Download` | A file the browser downloaded. | `wait for a Download` | src/backbone/definitions.ts |
+| `Download` | A file the browser downloaded, by its name. | `wait for the "report.csv" Download` | src/backbone/definitions.ts |
 | `Download Button` | The button that downloads a file. | `click the Download Button in the Row containing "Invoice"` | src/element-types/catalog.ts |
 | `Drag Handle` | The grip that drags an item to a new place. | `drag the Drag Handle in the Row containing "Ada" to the 1st Row` | src/element-types/catalog.ts |
 | `Dropdown` | A control that opens a list to choose from, a native select or one an app draws. | `select "Blue" from the "Colour" Dropdown` | src/element-types/catalog.ts, profile angular-material (built in), profile ant (built in), profile oracle-jet (built in) |

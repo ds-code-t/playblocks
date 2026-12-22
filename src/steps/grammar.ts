@@ -282,6 +282,7 @@ export interface StepAction {
   timeout?: number;
   /** An adverb of timing (`immediately`): the phrase looks once, now, and waits for nothing. */
   once?: true;
+  /** wait for no ...: until none of what it names shows. */
   gone?: boolean;
   /**
    * wait for... or 20 seconds: the wait ends when either happens and
@@ -400,9 +401,7 @@ export interface StepAction {
   background?: boolean;
   /** wait until the "X" step has finished / is running / has passed / has failed. */
   stepState?: StepState;
-  /** wait for loading to finish */
-  loading?: boolean;
-  /** wait for the Download: the next file the page downloads, saved with the run. */
+  /** wait for the Download: the next file the page downloads (named by `value`), saved with the run. */
   download?: boolean;
   /** switch to, close: the Tab or Browser opened last, or the one at a place told from the one in use. */
   tab?: 'new' | FromHere;

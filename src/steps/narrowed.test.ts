@@ -62,7 +62,7 @@ test('what is said after `of` its set describes the set, as it does with no `of`
 
 test('a line that says something nothing reads is refused, not run without it', () => {
   for (const [line, why] of [
-    ['wait for the Loading in the "A" Section', /nothing reads what is said here: "in the "A" Section"/],
+    ['wait for the "x" Download in the "A" Section', /nothing reads what is said here: "in the "A" Section"/],
     ['wait for the "/api" Request containing "x"', /nothing reads what is said here/],
     ['wait for the "Upload" Step that is not finished', /nothing reads what is said here/],
     ['for all of {{orders}} containing "A", log "x"', /nothing reads what is said here/],

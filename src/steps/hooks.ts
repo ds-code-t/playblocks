@@ -67,7 +67,8 @@ export const HOOK_CATALOG: Record<string, HookKind> = {
   'wait for loading': {
     where: 'everywhere',
     impact: 'active',
-    level: 'page',
+    // It runs a line, whose phrase is held to its own level.
+    level: 'outside',
     summary: 'wait for loading to finish (the Loading category)',
   },
   'audit snapshot': {
@@ -261,7 +262,7 @@ async function runItem(name: string, item: HookItem, info: HookInfo, kit: HookKi
       return;
     }
     case 'wait for loading':
-      await kit.sentence('wait for loading to finish', 'stop', `${info.moment}: ${name}`);
+      await kit.sentence('wait for the Loading', 'stop', `${info.moment}: ${name}`);
       return;
     case 'audit snapshot':
       if (kit.page && kit.ti) await auditSnapshot(kit.ti, kit.page, `${info.moment}: ${label}`);

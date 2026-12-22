@@ -51,7 +51,20 @@ test("the page's clock: set, pause, move forward", async () => {
 });
 
 test('wait for the download the click starts, and keep the file', async () => {
-  await pb('click the "Export" Link, then wait for the Download, then save it as "file"');
+  await pb('click the "Export" Link, then wait for the "note.txt" Download, then save it as "file"');
   expect(resolve('{{file.name}}')).toBe('note.txt');
   expect(readFileSync(resolve('{{file.file}}') as string, 'utf8')).toBe('hello there');
+});
+
+test('wait for each of two files by its name, or for one that may not come', async ({ page }) => {
+  await page.setContent(`<button onclick="document.querySelectorAll('a').forEach((a) => a.click())">Export all</button>
+    <a href="data:text/plain,1" download="orders.csv"></a><a href="data:text/plain,2" download="users-7.csv"></a>`);
+  await pb('click the "Export all" Button, then wait for the "users-*.csv" Download, then save it as "users"');
+  expect(resolve('{{users.name}}')).toBe('users-7.csv');
+  await pb(
+    'click the "Export all" Button, then wait for the "users-7.csv" Download, then wait for the "orders.csv" Download, then save it as "orders"',
+  );
+  expect(resolve('{{orders.name}}')).toBe('orders.csv');
+  await pb('click the "Export all" Button, then wait for the "stock.csv" Download or 1 second, then save it as "stock"');
+  expect(resolve('{{stock}}')).toBe(false);
 });
