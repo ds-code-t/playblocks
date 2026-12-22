@@ -44,6 +44,7 @@ Each step says what it waits on. A step whose wait is over runs beside any other
 - **5bb. What pass 5av found on pages and in lines (S to M).** Waits on: 5ap (`src/snapshot/drawnlist.ts`). The same page, findings 2, 4, 7, 9 and 10: `them` after two things is the last one alone, and the step passes; words in no colour count as seen (`src/driver-browser/domsnap.ts`); PrimeVue's drop-downs with nothing chosen; a drawn date field that is drawn anew as it takes the date; the small points.
 - **5bc. Checks of the past, as pass 5av found them (S to M).** Waits on: nothing. The same page, findings 3, 6 and 8: a kept row the page has drawn anew, so `was not visible` holds over what somebody saw; what a script's own rule shows is missed; `it` narrowed by what was so then has nothing to refer to.
 - **5bd. Passes: steps 5aq, 5as, 5at and 5aw.** Waits on: nothing. Their lines under "Second pass".
+- **5be. Passes: steps 5ao (with 5ax) and 5ay.** Waits on: nothing. Their lines under "Second pass".
 
 ### Then, one at a time
 
