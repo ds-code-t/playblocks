@@ -3,7 +3,7 @@
 status: active
 purpose: Take step 5ar of docs/plan.md, the rest of what pass 5ab found (findings 7 to 9), to completion
 started: 2026-12-22T18:44:11Z
-last seen: 2026-12-22T19:46:45Z
+last seen: 2026-12-22T20:22:39Z
 inbox mark: 2026-12-22T20:11:24Z
 
 ## Log
@@ -12,3 +12,4 @@ inbox mark: 2026-12-22T20:11:24Z
 - 2026-12-22T18:46:52Z changed what step-5ar touches
 - 2026-12-22T18:55:40Z finding 7: a finder of warning signs by colour and shape at any size (src/records/signs.ts), measured on 32,000 drawings of nine icon sets
 - 2026-12-22T19:46:45Z findings 7 and 8 and the signal in a frame are built and tested here; now a name that holds nothing, for {{r}}:, and the secrets' points
+- 2026-12-22T20:22:39Z a long typed secret is known in any text of the page, and a cleared field whose mask keeps its signs; next: a password in a kept body, then the switch of Material UI
