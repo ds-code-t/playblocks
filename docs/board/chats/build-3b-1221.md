@@ -3,7 +3,7 @@
 status: active
 purpose: Take step 3b of docs/plan.md: phase 7a, Outline, Changes and the glance, to completion
 started: 2026-12-22T00:09:23Z
-last seen: 2026-12-22T00:33:59Z
+last seen: 2026-12-22T00:54:44Z
 inbox mark: 2026-12-22T00:10:13Z
 
 ## Log
@@ -12,3 +12,4 @@ inbox mark: 2026-12-22T00:10:13Z
 - 2026-12-22T00:09:27Z claimed step-3b
 - 2026-12-22T00:18:59Z claimed step-3b
 - 2026-12-22T00:33:59Z outline slice, pointers and clickable line built, being checked for a push; the glance is being written
+- 2026-12-22T00:54:44Z pushed: the outline's one slice, a run's pages by pointer, the clickable line, lean gone; the baseline and the glance are being written
