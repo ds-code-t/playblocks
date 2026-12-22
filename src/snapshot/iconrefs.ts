@@ -6,7 +6,7 @@
 // permissive libraries ship pictures; the licence notices are kept in ICON_LICENSES below and in
 // ICON-NOTICES.md beside this file. Regenerate with scripts/iconrefs-gen.py.
 
-/** Meaning -> [library, SVG markup] (viewBox kept; drawn at 24 by 24 for the match). */
+/** Meaning -> [library, SVG markup] (viewBox kept). */
 export const ICON_REFS: Record<string, [string, string][]> = {
   menu: [
     [

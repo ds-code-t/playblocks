@@ -27,7 +27,7 @@ import {
   SEVERITY_SHAPES,
   withoutLibrary,
 } from '../element-types/index.ts';
-import { ICON_REFS } from './iconrefs.ts';
+import type { Drawn } from './drawing.ts';
 import { byIdFrom, naming } from './ids.ts';
 import { ATTR } from './model.ts';
 import { pageOrder } from './order.ts';
@@ -56,7 +56,7 @@ interface WordsQuery {
   human: boolean;
   hiddenNames?: boolean;
   /** The icon meaning a look-named type stands for: glyphs and cleaned names. */
-  look?: { glyphs: string[]; names: string[]; refs?: string[][]; fingerprints?: string[]; tokens?: string[] };
+  look?: { means: string; glyphs: string[]; names: string[]; fingerprints?: string[]; tokens?: string[] };
   /** Attribute-name cleaning: platform prefixes and noise words to drop. */
   clean?: { prefixes: string[]; noise: string[]; pattern?: string };
   /** Several answers wanted (every, plurals): no single-answer checks. */
@@ -83,8 +83,8 @@ export interface WordsEnv {
   isType?: (el: Element) => boolean;
   /** The computed style values the label-column clue compares (optional). */
   style?: (el: Element) => string;
-  /** Rasterise SVG markup to a small mask (optional). */
-  raster?: (svg: Element | string) => Uint8Array | undefined;
+  /** What an SVG icon's drawing shows, told from every meaning's icons (optional). */
+  drawnAs?: (svg: Element) => Drawn | undefined;
 }
 
 interface WordsResult {
@@ -93,6 +93,8 @@ interface WordsResult {
   route: string[];
   /** Why nothing was found, when nothing was. */
   why?: string;
+  /** Icons drawn as like the meaning looked for as another one, when nothing was found: neither is guessed. */
+  either?: { el: Element; means: string[] }[];
 }
 
 /** An icon font's word (a Material ligature) is an icon's name, not a word on the screen. */
@@ -752,30 +754,17 @@ export function wordsFirst(q: WordsQuery, env: WordsEnv): WordsResult {
       }
     return undefined;
   };
-  const pictureOf = (el: Element): string | undefined => {
-    const L = q.look!;
-    if (!env.raster || !L.refs?.length) return undefined;
+  /** The meanings the element's icon is drawn as, and how that was told: two where it could be either. */
+  const drawnLike = (el: Element): { means: string[]; how: string } | undefined => {
     const svg = el.matches('svg') ? el : el.querySelector('svg');
-    if (!svg) return undefined;
-    const mine = env.raster(svg);
-    if (!mine) return undefined;
-    let best = 0;
-    for (const [lib, markup] of L.refs) {
-      const ref = env.raster(markup);
-      if (!ref) continue;
-      let inter = 0;
-      let uni = 0;
-      for (let i = 0; i < mine.length; i++) {
-        const a = mine[i] > 0;
-        const b = ref[i] > 0;
-        if (a && b) inter++;
-        if (a || b) uni++;
-      }
-      const iou = uni ? inter / uni : 0;
-      if (iou > best) best = iou;
-      if (iou >= 0.62) return `picture like ${lib}'s (${Math.round(iou * 100)}% overlap)`;
-    }
-    return undefined;
+    const drawn = svg && env.drawnAs?.(svg);
+    if (!drawn) return undefined;
+    const how = `picture like ${drawn.like}'s (${Math.round(drawn.share * 100)}% overlap)`;
+    if (drawn.means.length === 1) return { means: drawn.means, how };
+    // One that could be either is what its own name says, where it says one of the two.
+    const named = iconNames(el).flatMap(({ v, kind }) => meaningsOfName(clean(v, kind)));
+    const said = drawn.means.filter((m) => named.includes(m));
+    return { means: said.length === 1 ? said : drawn.means, how };
   };
 
   // ---- the routes ----
@@ -786,6 +775,7 @@ export function wordsFirst(q: WordsQuery, env: WordsEnv): WordsResult {
   const ROUTE_LINES = 25;
   let routeMore = 0;
   const why: string[] = [];
+  let either: { el: Element; means: string[] }[] = [];
   const push = (el: Element | undefined, how: string) => {
     if (!el || foundSet.has(el)) return;
     found.push(el);
@@ -977,8 +967,10 @@ export function wordsFirst(q: WordsQuery, env: WordsEnv): WordsResult {
     }
     if (!found.length && q.routes.includes('picture'))
       for (const el of all) {
-        const how = pictureOf(el);
-        if (how) push(el, `look: ${how}`);
+        const drawn = drawnLike(el);
+        if (!drawn?.means.includes(q.look.means)) continue;
+        if (drawn.means.length === 1) push(el, `look: ${drawn.how}`);
+        else either.push({ el, means: drawn.means });
       }
   }
   if (q.row) {
@@ -1007,7 +999,10 @@ export function wordsFirst(q: WordsQuery, env: WordsEnv): WordsResult {
     route.push(rb ? `row band of "${norm(label!.textContent)}": ${found.length} left` : 'no row label');
   }
   if (routeMore) route.push(`and ${routeMore} more by the same routes`);
-  if (q.wordless) found = found.filter((e) => !hasWords(e));
+  if (q.wordless) {
+    found = found.filter((e) => !hasWords(e));
+    either = either.filter((x) => !hasWords(x.el));
+  }
   // ---- human checks on what is left ----
   if (q.human) {
     const hidden = found.filter((e) => !env.shown(e));
@@ -1037,7 +1032,13 @@ export function wordsFirst(q: WordsQuery, env: WordsEnv): WordsResult {
     const nd = vg
       ? `not drawn: the grid has ${vg.getAttribute('aria-rowcount')} rows, ${vg.querySelectorAll('[role=row]').length} drawn`
       : undefined;
-    return { found, route, why: nd ?? (why.length ? why.join('; ') : 'no match') };
+    if (q.human) either = either.filter((x) => env.shown(x.el) && reachable(x.el));
+    return {
+      found,
+      route,
+      why: nd ?? (why.length ? why.join('; ') : 'no match'),
+      ...(either.length ? { either } : {}),
+    };
   }
   return { found, route };
 }
@@ -1310,7 +1311,7 @@ interface WordsOptions {
   clean?: { prefixes: string[]; noise: string[]; pattern?: string };
   /** A row named where rows have no markup ("in the "Di" Row" on a div grid): its band. */
   row?: Description;
-  /** Reference pictures for the picture match (on by default). */
+  /** Whether an icon with no name is known by its drawing (on by default). */
   pictures?: boolean;
   /** More attributes holding names. */
   attrs?: string[];
@@ -1330,7 +1331,7 @@ export function wordsQueryFor(d: Description, cat: Category, o: WordsOptions): W
   return {
     ...(d.text !== undefined ? { words: d.text } : {}),
     ...(re ? { re: [re.source, re.flags] as [string, string] } : {}),
-    routes: [...routes],
+    routes: routes.filter((r) => o.pictures !== false || r !== 'picture'),
     sel: typeSelector(cat.roles, cat.css),
     roles: cat.roles,
     ...(cat.css ? { css: cat.css } : {}),
@@ -1342,9 +1343,9 @@ export function wordsQueryFor(d: Description, cat: Category, o: WordsOptions): W
     ...(look && cat.look
       ? {
           look: {
+            means: cat.look,
             glyphs: look.glyphs,
             names: iconNamesOf(cat.look),
-            ...(o.pictures !== false && ICON_REFS[cat.look] ? { refs: ICON_REFS[cat.look] } : {}),
             ...(cat.fingerprints ? { fingerprints: cat.fingerprints } : {}),
             ...(cat.lookTokens?.length ? { tokens: cat.lookTokens.map((t) => t.toLowerCase()) } : {}),
           },

@@ -32,7 +32,7 @@ import {
   wordsFirst,
   wordsQueryFor,
 } from './wordsfirst.ts';
-import { rasterSvg } from './raster.ts';
+import { drawnAs } from './drawing.ts';
 import { frameCss, snapshotBackend, XPATH3_RE, xpathEngine } from './select.ts';
 import { formatQuery, type Node, select, tokenize as tokenizeQuery } from '../select/index.ts';
 
@@ -219,6 +219,17 @@ let namesNow = (): NameLists => ({
 export function useNameLists(f: () => NameLists): void {
   namesNow = f;
 }
+
+/** An icon with no name, drawn as like one meaning as another: neither is guessed. */
+const couldBeEither = (n: SNode, means: string[]): PbError =>
+  new PbError(
+    'E_AMBIGUOUS',
+    `the icon of ${n.ref} could be either ${means.map((m) => `"${m}"`).join(' or ')}: its drawing is as like one as the other, and nothing names it`,
+    {
+      possibleCause:
+        'this may be because the page draws the icon with no name of its own (a title, a label, a class); where it stands names it (the 2nd Button, the Button in the "..." Row)',
+    },
+  );
 
 /** Keep only the innermost of nested matches (text found in a cell and its row). */
 function innermost(_snap: Snapshot, list: SNode[]): SNode[] {
@@ -446,8 +457,11 @@ export function matchDescription(
     });
     if (wq) {
       const inPool = new Set(pool);
-      const got = wordsFirst(wq, snapshotWordsEnv(snap, fromQuery))
-        .found.map((e) => snap.byEl.get(e))
+      const first = wordsFirst(wq, snapshotWordsEnv(snap, fromQuery));
+      const unsure = first.either?.map((x) => ({ n: snap.byEl.get(x.el), means: x.means }));
+      for (const { n, means } of unsure ?? []) if (n && inPool.has(n)) throw couldBeEither(n, means);
+      const got = first.found
+        .map((e) => snap.byEl.get(e))
         .filter(
           (n): n is SNode =>
             !!n &&
@@ -801,18 +815,6 @@ function closeNames(snap: Snapshot, name: string | undefined): string[] {
 }
 
 /** The words-first locator's view of a snapshot: its boxes, levels and roles. */
-/** Icon masks, drawn once: a reference picture's by its markup, an icon of a frame by its element. */
-const MASKS = new Map<string, Uint8Array | undefined>();
-const ICON_MASKS = new WeakMap<Element, Uint8Array | undefined>();
-function rasterOf(svg: Element | string): Uint8Array | undefined {
-  if (typeof svg === 'string') {
-    if (!MASKS.has(svg)) MASKS.set(svg, rasterSvg(svg));
-    return MASKS.get(svg);
-  }
-  if (!ICON_MASKS.has(svg)) ICON_MASKS.set(svg, rasterSvg(svg));
-  return ICON_MASKS.get(svg);
-}
-
 export function snapshotWordsEnv(snap: Snapshot, typeSet?: Set<SNode>): WordsEnv {
   const box = (el: Element) => {
     const b = snap.byEl.get(el)?.box;
@@ -841,7 +843,7 @@ export function snapshotWordsEnv(snap: Snapshot, typeSet?: Set<SNode>): WordsEnv
     shown,
     inked,
     roleOf: (el) => snap.byEl.get(el)?.role ?? roleOf(el),
-    raster: rasterOf,
+    drawnAs,
     ...(typeSet
       ? {
           isType: (el: Element) => {
