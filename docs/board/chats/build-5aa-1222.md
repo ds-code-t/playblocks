@@ -4,7 +4,7 @@ status: active
 purpose: Take step 5aa of docs/plan.md: a date the page writes back a moment after each key (stillWrong in src/driver-browser/dateparts.ts), to completion
 started: 2026-12-22T13:28:46Z
 last seen: 2026-12-22T14:54:12Z
-inbox mark: 2026-12-22T14:51:41Z
+inbox mark: 2026-12-22T15:01:00Z
 
 ## Log
 - 2026-12-22T13:28:46Z started: Take step 5aa of docs/plan.md: a date the page writes back a moment after each key (stillWrong in src/driver-browser/dateparts.ts), to completion
