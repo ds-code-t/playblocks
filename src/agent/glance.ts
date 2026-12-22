@@ -56,7 +56,7 @@ const SHOUTS = 10;
 const SINCE = 'since last step';
 const bare = { fp: false } as const;
 
-export function titleOf(snap: Snapshot): string {
+function titleOf(snap: Snapshot): string {
   const meta = snap.file.meta;
   const path = (meta?.url ?? '').replace(/^\w+:\/\/[^/]*/, '').replace(/[?#].*$/, '');
   return (meta?.title || path || 'untitled').replace(/\s+/g, ' ').trim().slice(0, 80);

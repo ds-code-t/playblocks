@@ -36,7 +36,7 @@ export type Rank = (typeof RANKS)[number];
  * page (a dialog, a menu, a cookie banner); `thing`, elements as a step names them; `words`, a text
  * that says one of them; `turned`, a text that took that colour.
  */
-export interface PageCondition {
+interface PageCondition {
   roles?: string[];
   over?: true;
   thing?: string;

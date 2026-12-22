@@ -20,7 +20,7 @@ export interface BaselineSide {
   pages: { page?: Snapshot; before?: Snapshot; texts: string[] }[];
 }
 
-export interface AgainstBaseline {
+interface AgainstBaseline {
   /** The step left another page than this in the baseline: nothing on it is compared. */
   elsewhere?: string;
   /** What shouted there and does not here. */
