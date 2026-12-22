@@ -53,12 +53,12 @@ export function stepsFrom(r: RunRecord, entries?: Entry[]): DiffStep[] {
   }));
   if (!logged.length) return fromRecord;
   if (!fromRecord.length) return logged;
-  const byKey = new Map(logged.map((s) => [s.key, s]));
-  const used = new Set<string>();
+  // Both have the steps in the order they began: of a line that ran several times each takes the next.
+  const left = [...logged];
   const out = fromRecord.map((s) => {
-    const log = byKey.get(s.key);
-    if (!log) return s;
-    used.add(s.key);
+    const i = left.findIndex((x) => x.key === s.key);
+    if (i < 0) return s;
+    const [log] = left.splice(i, 1);
     return {
       key: s.key,
       title: log.title && log.title !== s.key ? log.title : s.title,
@@ -68,8 +68,7 @@ export function stepsFrom(r: RunRecord, entries?: Entry[]): DiffStep[] {
       ...(log.err ? { err: log.err } : {}),
     };
   });
-  for (const s of logged) if (!used.has(s.key)) out.push(s);
-  return out;
+  return [...out, ...left];
 }
 
 /** last-pass, golden, or rolling:N (the Nth earlier pass, 1 being the last). */

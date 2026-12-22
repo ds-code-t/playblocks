@@ -388,15 +388,15 @@ const specScope = defineOp({
         tests: {
           title: string;
           status: string;
-          steps: { path: string; title: string; ok: boolean; err?: string; line?: number }[];
-          values: { step?: string; ref: string; value: unknown; layers?: unknown }[];
+          steps: { ok: boolean; err?: string; line?: number }[];
+          values: { st?: number; ref: string; value: unknown; layers?: unknown }[];
         }[];
       };
       const line = lines.get(block);
       const hits = runs.tests.flatMap((t) =>
         t.steps
-          .filter((s) => s.line === line)
-          .map((s) => ({ test: t.title, s, values: t.values.filter((v) => v.step === s.path) })),
+          .map((s, i) => ({ test: t.title, s, values: t.values.filter((v) => v.st === i + 1) }))
+          .filter(({ s }) => s.line === line),
       );
       out.run = hits.length
         ? hits.slice(0, 3).map((h) => ({

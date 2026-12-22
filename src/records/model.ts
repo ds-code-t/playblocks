@@ -58,8 +58,11 @@ export interface StepRecord {
   line?: number;
   /** Hash of the step title (the sentence for pb() steps). */
   hash?: string;
+  /** Its titles as the reports show them, those of the hooks and fixtures around it too. */
   path: string;
   title: string;
+  /** The number of the step around it. */
+  in?: number;
   cat: string;
   start: number;
   ms: number;
@@ -72,6 +75,7 @@ export interface ErrorRecord {
   scope: ErrorScope;
   loc?: string;
   step?: string;
+  st?: number;
 }
 
 /** How a test touched an entity: read it, wrote it, or only mentioned it. */
@@ -87,6 +91,7 @@ export interface EntityRecord {
   use?: EntityUse;
   attrs?: Record<string, unknown>;
   step: string;
+  st?: number;
   at: number;
 }
 
@@ -101,10 +106,14 @@ export interface RunRecord {
   ok: boolean;
   startedAt: string;
   ms: number;
+  /**
+   * In the order they began. A step's number is its place here, from 1, in the log (`st`) too; what a step
+   * did says it as `st`, with the step's path as `step`.
+   */
   steps: StepRecord[];
   errors: ErrorRecord[];
   entities: EntityRecord[];
-  logs: { at: number; msg: string; level?: string; step: string }[];
+  logs: { at: number; msg: string; level?: string; step: string; st?: number }[];
   events: Record<string, unknown>[];
   attachments: { name: string; file?: string; type: string }[];
   trace?: string;

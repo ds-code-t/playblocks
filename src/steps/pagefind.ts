@@ -87,8 +87,8 @@ interface Held {
 
 const keysOf = (h: Held): Identity => (h.id ??= identityNow(h.later!));
 
-/** Each pin's node, by the pin's id. */
-const HELD = new Map<string, Held>();
+/** Each page's held nodes, by their pin's id. They go with the page: no list of the process holds one. */
+const HELD = new WeakMap<Page, Map<string, Held>>();
 /** Those held for later, for as long as something has their locator. */
 const LATER = new WeakMap<Locator, Held>();
 let pinSeq = 0;
@@ -106,12 +106,13 @@ function pinSetter(id: string): string {
   });
 }
 
-const PIN_RE = /\{"pin":"(p\d+)"\}/;
+/** The pin a locator made here holds its element by, or undefined for any other. */
+const pinOf = (l: Locator): string | undefined => /\{"pin":"(p\d+)"\}/.exec(String(l))?.[1];
 
 /** The held node behind a locator made here, or undefined for any other. */
 function heldOf(l: Locator): Held | undefined {
-  const m = PIN_RE.exec(String(l));
-  return LATER.get(l) ?? (m ? HELD.get(m[1]) : undefined);
+  const id = pinOf(l);
+  return LATER.get(l) ?? (id === undefined ? undefined : HELD.get(l.page())?.get(id));
 }
 
 /** The page a held locator's element is on. */
@@ -170,7 +171,7 @@ export async function ready(l: Locator): Promise<Locator> {
   const h = LATER.get(l);
   if (!h) return l;
   const at = await nodeOf(l, h);
-  const id = PIN_RE.exec(String(l))![1];
+  const id = pinOf(l)!;
   if (at) await own('hold', () => pin(at.driver, at.node.ref, id));
   keep(id, { ...h, id: keysOf(h), later: undefined });
   LATER.delete(l);
@@ -210,10 +211,11 @@ async function holdNode(page: Page, snap: Snapshot, driver: BrowserDriver, n: SN
 const identityNow = ({ snap, driver, node }: NodeNow): Identity =>
   identityOf(snap, node.ref, { ...trusted(), live: driver.liveOf?.()?.(node.ref) });
 
-/** Held pins are kept for a run's worth of steps, not for ever. */
+/** A page that stays open for long keeps the last pins of its steps, not all of them. */
 function keep(id: string, h: Held): void {
-  HELD.set(id, h);
-  if (HELD.size > 5000) HELD.delete(HELD.keys().next().value!);
+  const pins = HELD.get(h.page) ?? new Map<string, Held>();
+  HELD.set(h.page, pins.set(id, h));
+  if (pins.size > 5000) pins.delete(pins.keys().next().value!);
 }
 
 /** The selector that gives a pin's element in its frame. */
@@ -287,10 +289,8 @@ async function replayed(h: Held): Promise<NodeNow | undefined> {
  * document: in the next one the identity check looks for it.
  */
 async function follow(l: Locator, h: Held): Promise<NodeNow | undefined> {
-  const m = PIN_RE.exec(String(l))!;
-  const backend = await own('hold', () => backendOfFound(h.frame, pinSelector(h.frame, m[1]))).catch(
-    () => undefined,
-  );
+  const pin = pinSelector(h.frame, pinOf(l)!);
+  const backend = await own('hold', () => backendOfFound(h.frame, pin)).catch(() => undefined);
   const { snap, driver } = await pageFrame(h.page);
   if (!ofThisDocument(snap, keysOf(h))) {
     h.acted = false;
@@ -312,12 +312,12 @@ async function follow(l: Locator, h: Held): Promise<NodeNow | undefined> {
  * a phrase after it needs the element there.
  */
 export function retake(l: Locator, drop?: Locator): Promise<void> {
-  const m = PIN_RE.exec(String(l));
-  const h = m ? HELD.get(m[1]) : undefined;
+  const id = pinOf(l);
+  const h = id === undefined ? undefined : HELD.get(l.page())?.get(id);
   if (!h) return Promise.resolve();
   h.taking = own('hold', () =>
     (drop ?? h.frame)
-      .locator(`${engineIn(pinEngine(), h.frame)}=${JSON.stringify({ pinRetake: m![1] })}`)
+      .locator(`${engineIn(pinEngine(), h.frame)}=${JSON.stringify({ pinRetake: id })}`)
       .count(),
   )
     .catch(() => 0)

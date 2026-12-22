@@ -411,7 +411,7 @@ import './lib/views/entries.js';
     const entity = (e) =>
       html`<a href="#" class="chip" data-entity=${`${e.kind}=${e.id}`}>${entityText(e)}</a>`;
     const stepLine = (s) => {
-      const own = ents.filter((e) => e.step === s.path);
+      const own = ents.filter((e) => e.idx === s.idx);
       const links = s.ok
         ? nothing
         : html`<div>${shots.map((a) => html`<a href=${url(a.file)} target="_blank" class="chip">screenshot</a>`)}${own.map(entity)}</div>`;

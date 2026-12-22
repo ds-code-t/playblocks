@@ -1,21 +1,22 @@
 // A run's log as it is written: PlayBlocks' own cost (on each phrase, what came after its entry
-// included, and on the test for the rest), which entries are folded into a count, and the step the
-// page of a failure is of.
+// included, and on the test for the rest), which entries are folded into a count, and which step each
+// entry, each error and the page of a failure are of.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { buildEntries, Templates } from './entries.ts';
+import { failedStep } from './moments.ts';
 
 const cost = (ms: number, parts: Record<string, number>, calls: number) => ({ ms, parts, calls });
 
 test('each phrase says what PlayBlocks itself cost it, and the test what was left', () => {
-  const at = { step: 'click the "Pay" Button' };
+  const at = { st: 1 };
   const { entries } = buildEntries(
     {
       title: 'pays',
       status: 'passed',
       startedAt: 1000,
       ms: 900,
-      steps: [{ title: at.step, path: at.step, start: 1010, ms: 500, ok: true }],
+      steps: [{ title: 'click the "Pay" Button', start: 1010, ms: 500, ok: true }],
       errors: [],
       events: [
         {
@@ -30,7 +31,6 @@ test('each phrase says what PlayBlocks itself cost it, and the test what was lef
         {
           type: 'own',
           at: 1890,
-          step: '',
           test: cost(120, { watch: 100 }, 24),
           all: 260,
           late: [{ n: 1, ...cost(150, { read: 60, bell: 60 }, 55) }],
@@ -63,9 +63,9 @@ const told = (events: Record<string, unknown>[]) => {
       status: 'passed',
       startedAt: 1000,
       ms: 900,
-      steps: [{ title: 'open', path: 'open', start: 1010, ms: 500, ok: true }],
+      steps: [{ title: 'open', start: 1010, ms: 500, ok: true }],
       errors: [],
-      events: events.map((e, i) => ({ step: 'open', at: 1100 + i, ...e })),
+      events: events.map((e, i) => ({ st: 1, at: 1100 + i, ...e })),
     },
     tpl,
   );
@@ -111,19 +111,19 @@ test('a line repeated is folded into a count, and one that shares no word with i
 });
 
 test('the page and the picture at the failure are of the step that stopped the test', () => {
-  const failure = (steps: [title: string, start: number, ok: boolean][]) =>
+  const failure = (steps: [title: string, start: number, ok: boolean, ms?: number][]) =>
     buildEntries(
       {
         title: 'pays',
         status: 'failed',
         startedAt: 1000,
         ms: 900,
-        steps: steps.map(([title, start, ok]) => ({ title, path: title, start, ms: 100, ok })),
+        steps: steps.map(([title, start, ok, ms = 100]) => ({ title, start, ms, ok })),
         errors: [],
         events: [
-          { type: 'frame', step: '', at: 1800, name: 'the page at the failure', frame: 'aa' },
-          { type: 'shot', step: '', at: 1810, name: 'failed: the page at the failure', img: 'bb' },
-          { type: 'shot', step: '', at: 1820, name: 'screenshot: at the end', img: 'cc' },
+          { type: 'frame', at: 1800, name: 'the page at the failure', frame: 'aa' },
+          { type: 'shot', at: 1810, name: 'failed: the page at the failure', img: 'bb' },
+          { type: 'shot', at: 1820, name: 'screenshot: at the end', img: 'cc' },
         ],
       },
       new Templates(),
@@ -137,6 +137,14 @@ test('the page and the picture at the failure are of the step that stopped the t
     ]),
     [2, 2, undefined],
   );
+  // The test's time ended in one that a step inside it had left.
+  assert.deepEqual(
+    failure([
+      ['fill the form', 1010, false, 890],
+      ['open', 1020, true],
+    ]),
+    [1, 1, undefined],
+  );
   // A step of a hook ran after it, or the failure was in no step: the page is of none.
   assert.deepEqual(
     failure([
@@ -148,18 +156,14 @@ test('the page and the picture at the failure are of the step that stopped the t
   assert.deepEqual(failure([]), [undefined, undefined, undefined]);
 });
 
-test('what a step did is under that step: of two written alike the one that ran then, and a step of a hook too', () => {
+test('what a step did is under that step, by its number: two written alike, one inside another, and a watch row', () => {
   const pay = 'click the "Pay" Button';
-  const hook = 'Before Hooks > beforeEach hook';
   const steps = [
-    { title: pay, path: `${hook} > ${pay}`, start: 1010 },
-    { title: pay, path: pay, start: 1200 },
-    { title: 'twice', path: 'twice', start: 1400 },
-    { title: pay, path: `twice > ${pay}`, start: 1410 },
-    { title: pay, path: `twice > ${pay}`, start: 1600 },
-    { title: pay, path: pay, start: 1800 },
+    { title: pay, start: 1010 },
+    { title: 'twice', start: 1010 },
+    { title: pay, start: 1010, in: 2 },
+    { title: pay, start: 1600, in: 2 },
   ].map((s) => ({ ...s, ms: 100, ok: true }));
-  const did = (step: string, at: number) => ({ type: 'phrase', step, at, phrase: 'x' });
   const { entries } = buildEntries(
     {
       title: 'pays',
@@ -168,40 +172,60 @@ test('what a step did is under that step: of two written alike the one that ran 
       ms: 900,
       steps,
       errors: [],
-      events: [
-        // The worker's path of a hook's step leaves the hook out.
-        ...[did(pay, 1050), did(pay, 1250), did(`twice > ${pay}`, 1450), did(`twice > ${pay}`, 1650)],
-        // What comes after a step's end is still its own, until the next one written alike starts.
-        ...[did(pay, 1390), did(pay, 1850), did('twice', 1590), did(`${pay} > a part`, 1860)],
-        ...[did(hook, 1005), did('', 1950)],
-      ],
+      events: [4, 3, 2, 1, undefined].map((st, i) => ({ type: 'phrase', st, at: 1650 + i, phrase: 'x' })),
+      watch: [{ kind: 'console', t: 1700, st: 3, text: 'paid' }],
     },
     new Templates(),
   );
-  const under = entries.filter((e) => e.k === 'phrase').sort((a, b) => a.t - b.t);
+  const [test, ...rest] = entries;
   assert.deepEqual(
-    under.map((e) => [e.t, e.st]),
-    [
-      ...[
-        [5, undefined],
-        [50, 1],
-        [250, 2],
-        [390, 2],
-        [450, 4],
-        [590, 3],
-        [650, 5],
-      ],
-      ...[
-        [850, 6],
-        [860, 6],
-        [950, undefined],
-      ],
-    ],
+    rest.filter((e) => e.k !== 'step').map((e) => e.st),
+    [4, 3, 2, 1, undefined, 3],
   );
-  // The steps under another stand under it.
-  const outer = entries.find((e) => e.st === 3)!.id;
+  // Each stands under its step's entry, a nested step under the one around it, the others under the test.
+  const ids = rest.slice(0, 4).map((e) => e.id);
   assert.deepEqual(
-    entries.filter((e) => e.k === 'step' && e.p === outer).map((e) => e.st),
-    [4, 5],
+    rest.map((e) => e.p),
+    [test.id, test.id, ids[1], ids[1], ids[3], ids[2], ids[1], ids[0], test.id, ids[2]],
   );
+});
+
+test("each of the test's errors is of the innermost step that says it, and the run failed at the first", () => {
+  const step = (title: string, err?: string, around?: number) => ({
+    title,
+    start: 1010,
+    ms: 100,
+    ok: !err,
+    ...(err ? { err } : {}),
+    ...(around ? { in: around } : {}),
+  });
+  const failedAt = (steps: ReturnType<typeof step>[], errors: string[]) => {
+    const { entries } = buildEntries(
+      {
+        title: 'pays',
+        status: errors.length ? 'failed' : 'passed',
+        startedAt: 1000,
+        ms: 900,
+        steps,
+        errors: errors.map((msg) => ({ msg })),
+        events: [],
+      },
+      new Templates(),
+    );
+    return [failedStep(entries)?.st, entries.filter((e) => e.k === 'error').map((e) => e.st)];
+  };
+  // One the test let fail is not it; a flow's line fails by the step inside the flow.
+  const gone = 'Heading "Thanks" is not visible';
+  assert.deepEqual(
+    failedAt([step('try it', 'no such Button'), step('run "Pay"', gone), step('ensure', gone, 2)], [gone]),
+    [3, [3]],
+  );
+  // Two that failed softly, alike and not.
+  assert.deepEqual(
+    failedAt([step('a', gone), step('b', gone), step('c'), step('d', 'late')], [gone, gone, 'late']),
+    [1, [1, 2, 4]],
+  );
+  // Thrown by the test's own code after its steps: of none.
+  assert.deepEqual(failedAt([step('a', 'let go'), step('b')], ['plain']), [undefined, [undefined]]);
+  assert.deepEqual(failedAt([step('a', 'let go')], []), [undefined, []]);
 });

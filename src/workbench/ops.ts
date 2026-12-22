@@ -774,6 +774,7 @@ const runsLog = defineOp({
             .filter((e) => e.type === 'resolve')
             .map((e) => ({
               step: e.step,
+              st: e.st,
               at: e.at,
               ref: e.ref,
               value: e.value,

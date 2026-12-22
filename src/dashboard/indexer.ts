@@ -15,7 +15,7 @@ import type { Description } from '../element-types/index.ts';
 import { middle, runCost } from '../own/index.ts';
 import { listLaunches, listRecords, readLog, scriptVersion } from '../records/index.ts';
 
-export const SCHEMA_VERSION = '12';
+export const SCHEMA_VERSION = '13';
 
 const SCHEMA = `
 CREATE TABLE launches (id TEXT PRIMARY KEY, started_at TEXT, ended_at TEXT, status TEXT, commit_sha TEXT, branch TEXT, dirty INTEGER,
@@ -25,16 +25,16 @@ CREATE TABLE appversions (run TEXT, app TEXT, version TEXT, at INTEGER, step TEX
 CREATE TABLE runs (id TEXT PRIMARY KEY, launch TEXT, test_id TEXT, title TEXT, title_path TEXT, file TEXT, line INTEGER, project TEXT,
   status TEXT, ok INTEGER, retry INTEGER, started_at TEXT, start_ms INTEGER, ms INTEGER, parent TEXT, rerun_of TEXT, trace TEXT,
   commit_sha TEXT, machine TEXT, script TEXT, timeline TEXT);
-CREATE TABLE steps (run TEXT, idx INTEGER, path TEXT, title TEXT, cat TEXT, start_ms INTEGER, ms INTEGER, ok INTEGER, err TEXT,
+CREATE TABLE steps (run TEXT, idx INTEGER, up INTEGER, path TEXT, title TEXT, cat TEXT, start_ms INTEGER, ms INTEGER, ok INTEGER, err TEXT,
   sid TEXT, file TEXT, line INTEGER, hash TEXT);
-CREATE TABLE entities (run TEXT, kind TEXT, entity_id TEXT, step TEXT, at INTEGER, attrs TEXT, use TEXT);
+CREATE TABLE entities (run TEXT, kind TEXT, entity_id TEXT, idx INTEGER, step TEXT, at INTEGER, attrs TEXT, use TEXT);
 CREATE TABLE errors (run TEXT, scope TEXT, msg TEXT, loc TEXT, step TEXT);
 CREATE TABLE logs (run TEXT, at INTEGER, level TEXT, msg TEXT, step TEXT);
 CREATE TABLE calls (run TEXT, at INTEGER, name TEXT, protocol TEXT, effect TEXT, status INTEGER, ms INTEGER, step TEXT);
 CREATE TABLE attachments (run TEXT, idx INTEGER, name TEXT, file TEXT, type TEXT);
 CREATE TABLE tags (run TEXT, tag TEXT);
 CREATE TABLE targets (run TEXT, idx INTEGER, sid TEXT, word TEXT, cat TEXT, name TEXT);
-CREATE TABLE stepmeta (run TEXT, step TEXT, title TEXT, name TEXT, kind TEXT, tags TEXT);
+CREATE TABLE stepmeta (run TEXT, idx INTEGER, step TEXT, title TEXT, name TEXT, kind TEXT, tags TEXT);
 CREATE TABLE signals (run TEXT, gid TEXT, sig TEXT, src TEXT, st TEXT, at TEXT, img TEXT, m TEXT);
 CREATE TABLE sigs (run TEXT, sig TEXT, msg TEXT);
 CREATE TABLE pictures (run TEXT, st INTEGER, at INTEGER, img TEXT, ph TEXT, pal TEXT);
@@ -130,6 +130,8 @@ function insertLaunch(
   const ins = (table: string, n: number) =>
     db.prepare(`INSERT INTO ${table} VALUES (${Array(n).fill('?').join(',')})`);
   const nul = (v: unknown) => (v === undefined ? null : v);
+  // A step's place among its run's, where the record says its number.
+  const indexOf = (st: unknown) => (typeof st === 'number' ? st - 1 : null);
   ins('launches', 20).run(
     l.id,
     l.startedAt,
@@ -155,15 +157,15 @@ function insertLaunch(
     (l as { interrupted?: boolean }).interrupted ? 1 : 0,
   );
   const R = ins('runs', 21);
-  const S = ins('steps', 13);
-  const E = ins('entities', 7);
+  const S = ins('steps', 14);
+  const E = ins('entities', 8);
   const X = ins('errors', 5);
   const G = ins('logs', 5);
   const C = ins('calls', 8);
   const A = ins('attachments', 5);
   const T = ins('tags', 2);
   const P = ins('targets', 6);
-  const M2 = ins('stepmeta', 6);
+  const M2 = ins('stepmeta', 7);
   const V = ins('appversions', 5);
   let entities = 0;
   let errors = 0;
@@ -273,6 +275,7 @@ function insertLaunch(
       S.run(
         r.id,
         i,
+        indexOf(s.in),
         s.path,
         s.title,
         s.cat,
@@ -287,7 +290,8 @@ function insertLaunch(
       );
     });
     for (const e of r.entities) {
-      E.run(r.id, e.kind, e.id, e.step, e.at, e.attrs ? JSON.stringify(e.attrs) : null, e.use ?? 'mention');
+      const attrs = e.attrs ? JSON.stringify(e.attrs) : null;
+      E.run(r.id, e.kind, e.id, indexOf(e.st), e.step, e.at, attrs, e.use ?? 'mention');
       entities++;
     }
     for (const e of r.errors) {
@@ -300,6 +304,7 @@ function insertLaunch(
         // Step kind, tags and name: on the declaring step only.
         M2.run(
           r.id,
+          indexOf(ev.st),
           nul(ev.step),
           nul(ev.title),
           nul(ev.name ?? ev.id),
@@ -367,14 +372,14 @@ function insertLaunch(
     // The elements pb() steps acted on, so xref can find every step that touched one.
     for (const ev of r.events) {
       if (ev.type !== 'plan') continue;
-      const i = r.steps.findIndex((s) => s.title === ev.sentence);
+      const i = indexOf(ev.st);
       for (const a of (ev.plan as { word: string; target?: Description | { it: true } }[]) ?? []) {
         if (!a.target || 'it' in a.target) continue;
         const d = a.target as Description;
         P.run(
           r.id,
-          i < 0 ? null : i,
-          i < 0 ? null : nul(r.steps[i].id),
+          i,
+          i === null ? null : nul(r.steps[i].id),
           a.word,
           nul(d.category?.toLowerCase()),
           nul(d.text?.toLowerCase()),

@@ -22,6 +22,7 @@ import {
   openHistory,
   readLog,
   type RunRecord,
+  failedStep,
   momentAt,
   momentsOf,
   pct,
@@ -345,11 +346,11 @@ const logTree = defineOp({
       }
     };
     walk(root, i.depth, '');
-    const firstFail = all.find((e) => e.k === 'step' && e.ok === false);
+    const failed = failedStep(all);
     return reply(
       lines.length ? lines : ['nothing inside'],
       i.tok,
-      firstFail ? `log.tree ${ptrOf(r)}/e${firstFail.id}` : undefined,
+      failed ? `log.tree ${ptrOf(r)}/e${failed.id}` : undefined,
     );
   },
 });
@@ -1505,7 +1506,7 @@ const logCut = defineOp({
 function newAtFailure(cwd: string, results: string, r: RunRecord): string | undefined {
   if (r.status === 'passed' || r.status === 'skipped') return undefined;
   const pages = pagesOf(results, r);
-  const st = pages.entries.find((e) => e.k === 'step' && e.ok === false)?.st;
+  const st = failedStep(pages.entries)?.st;
   return st === undefined ? undefined : newOnPage(pages, st, cwd);
 }
 
@@ -1525,13 +1526,8 @@ export const runsCause = defineOp({
     const r = runOf(results, i.run);
     const ptr = ptrOf(r);
     const es = readLog(dirOf(results, r));
-    const logFail = es.find((e) => e.k === 'step' && e.ok === false);
-    const recFail = r.steps.find((s) => !s.ok);
-    const failing = logFail
-      ? `step ${logFail.st ?? '?'} ${logFail.msg}`
-      : recFail
-        ? `step ${r.steps.indexOf(recFail) + 1} ${recFail.title}${recFail.err ? `: ${recFail.err}` : ''}`
-        : (r.errors[0]?.msg ?? 'no failing step');
+    const failed = failedStep(es);
+    const failing = failed ? `step ${failed.st} ${failed.msg}` : (r.errors[0]?.msg ?? 'no failing step');
     const stepsOf = (entries: Entry[]) =>
       entries
         .filter((e) => e.k === 'step')

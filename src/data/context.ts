@@ -1,6 +1,7 @@
 // Scope chain for the current run, worker, test, and step.
 import { defines } from './definitions.ts';
 import { AsyncLocalStorage } from 'node:async_hooks';
+import { createHash } from 'node:crypto';
 import { realpathSync } from 'node:fs';
 import { dirname, isAbsolute, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -212,7 +213,7 @@ export class EndSignal extends Error {
   }
 }
 
-const blockChain = new AsyncLocalStorage<{ names: string[]; flows: number }>();
+const blockChain = new AsyncLocalStorage<{ names: string[]; flows: number; step?: RunningStep }>();
 
 /** The named blocks (and flows) around the current step, innermost last. */
 export function enclosingBlocks(): { names: string[]; inFlow: boolean } {
@@ -237,6 +238,38 @@ export function softError(softs: Failure[]): Failure & { soft: true } {
     soft: true,
   };
 }
+
+/** A step running now. */
+interface RunningStep {
+  /** Its titles as the reports show them, outermost first (`run "Pay" > Pay > click the "Go" Button`). */
+  path: string;
+  /** What the reporter finds it by among the test's steps (`stepRefs`). */
+  ref: number;
+  at: Place;
+}
+
+/** The step running now, through every flow and group around it; none outside a test's steps. */
+export const runningStep = (): RunningStep | undefined => blockChain.getStore()?.step;
+
+/**
+ * A number for each step of a test: where it was called, its titles, and which of the steps alike in both
+ * it is. The test and the reporter each count them as they begin, so both know a step by one number,
+ * however many are written alike. The titles are those of the steps around it too: Playwright's own
+ * `test.step('Pay', pay)` and the step that `pay` is have one place. A number, since a text may be masked.
+ */
+export function stepRefs(): (at: Place, titles: string) => number {
+  const begun = new Map<string, number>();
+  return ({ file, line, column }, titles) => {
+    const step = `${file}:${line}:${column} ${titles}`;
+    const nth = (begun.get(step) ?? 0) + 1;
+    begun.set(step, nth);
+    return Number.parseInt(createHash('sha1').update(`${nth} ${step}`).digest('hex').slice(0, 12), 16);
+  };
+}
+/** Whether a step running is told the titles of the steps around it by this version of Playwright. */
+export const tellsTitles = (playwright: string): boolean =>
+  playwright.localeCompare('1.55', undefined, { numeric: true }) >= 0;
+const refsOf = new WeakMap<TestInfo, ReturnType<typeof stepRefs>>();
 
 let softFailures: () => Failure[] = () => [];
 let softEnd: (why: string) => void = () => {};
@@ -265,8 +298,18 @@ export function onStepMeta(fn: (m: StepMeta) => void): void {
 // PlayBlocks' own source folder (src or dist); frames inside it are not the step's caller.
 const OWN = dirname(dirname(import.meta.filename));
 
+/** A place in the test's code. */
+interface Place {
+  file: string;
+  line: number;
+  column: number;
+}
+
+/** Whether a file is PlayBlocks' own code. */
+export const isOwnCode = (file: string): boolean => file.startsWith(OWN + sep);
+
 /** Where the test code called into PlayBlocks: the first stack frame outside PlayBlocks. */
-function callerLocation(): { file: string; line: number; column: number } | undefined {
+function callerLocation(): Place | undefined {
   for (const l of (new Error().stack ?? '').split('\n').slice(1)) {
     const m = /\(?((?:file:\/\/)?[^\s()]+?):(\d+):(\d+)\)?$/.exec(l.trim());
     if (!m || m[1].startsWith('node:')) continue;
@@ -276,14 +319,12 @@ function callerLocation(): { file: string; line: number; column: number } | unde
     } catch {
       continue;
     }
-    if (!isAbsolute(file) || file.startsWith(OWN + sep) || file.includes(`${sep}node_modules${sep}`))
-      continue;
+    if (!isAbsolute(file) || isOwnCode(file) || file.includes(`${sep}node_modules${sep}`)) continue;
     return { file, line: Number(m[2]), column: Number(m[3]) };
   }
   return undefined;
 }
 
-/** A Playwright step with its own data scope. Outside a test it just runs fn in a child scope. */
 const scopeEnders = new WeakMap<Scope, (() => Promise<void>)[]>();
 
 /**
@@ -306,10 +347,39 @@ async function endingScope<T>(scope: Scope, fn: () => Promise<T>): Promise<T> {
   }
 }
 
+/**
+ * The body as a step of the test's reports, located at the test's call, so records can key it by spec file
+ * and line; one called from no code of the test's (what a test left to do at its end) is where the step
+ * around it is, else the test. `begun` is told once the step has begun. Outside a test, the body alone.
+ */
+async function reported<T>(
+  title: string,
+  body: () => Promise<T>,
+  { box, begun }: { box?: boolean; begun?: (step: RunningStep) => void } = {},
+): Promise<T> {
+  const info = currentTestInfo();
+  if (!info) return body();
+  const outer = runningStep();
+  const { file, line, column } = callerLocation() ?? outer?.at ?? info;
+  const at = { file, line, column };
+  let refs = refsOf.get(info);
+  if (!refs) refsOf.set(info, (refs = stepRefs()));
+  return base.step(
+    title,
+    (me?: { titlePath?: string[] }) => {
+      const titles = me?.titlePath?.slice(info.titlePath.length).join(' > ') ?? title;
+      begun?.({ path: outer ? `${outer.path} > ${title}` : title, ref: refs(at, titles), at });
+      return body();
+    },
+    { box, location: at },
+  );
+}
+
+/** A Playwright step with its own data scope. Outside a test it just runs fn in a child scope. */
 export async function step<T>(title: string, fn: () => T | Promise<T>, opts: StepOptions = {}): Promise<T> {
   if (opts.skip) {
     if (opts.name) finishStep(opts.name, { $status: 'skipped' }, { quiet: true });
-    if (currentTestInfo()) await base.step(`${title} (disabled)`, async () => {});
+    if (currentTestInfo()) await reported(`${title} (disabled)`, async () => {});
     return undefined as T;
   }
   const child = opts.scope ?? currentScope().child('step', title);
@@ -329,9 +399,10 @@ export async function step<T>(title: string, fn: () => T | Promise<T>, opts: Ste
   }
   const myName = opts.name ?? opts.endName;
   const outer = blockChain.getStore() ?? { names: [], flows: 0 };
-  const chain = {
+  const chain: typeof outer = {
     names: myName ? [...outer.names, myName] : outer.names,
     flows: outer.flows + (opts.isFlow ? 1 : 0),
+    step: outer.step,
   };
   const softBefore = softFailures().length;
   let forced = false;
@@ -416,10 +487,12 @@ export async function step<T>(title: string, fn: () => T | Promise<T>, opts: Ste
         }),
       ),
     ) as Promise<T>;
-  if (!currentTestInfo()) return body();
-  // Steps are located at the test's call, so records can key them by spec file and line.
-  const location = callerLocation();
-  return base.step(title, body, { box: opts.box, ...(location ? { location } : {}) });
+  return reported(title, body, {
+    box: opts.box,
+    begun: (me) => {
+      chain.step = me;
+    },
+  });
 }
 
 /** What a flow is called with: named values (a map), plus the reserved keys below. */

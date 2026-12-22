@@ -89,6 +89,8 @@ interface RunStep {
 interface Moments {
   /** How long the attempt took (ms). */
   ms: number;
+  /** The number of the step a failed run failed at. */
+  failed?: number;
   steps: RunStep[];
   pictures: RunPicture[];
   pages: RunPage[];
@@ -107,6 +109,15 @@ export function entriesOf(text: string): Entry[] {
 
 type Detail = Record<string, any>;
 const detail = (e: Entry): Detail => (e.d ?? {}) as Detail;
+
+/**
+ * The step a failed run failed at, as its log says on the test's own entry (`failed`): that of the test's
+ * first error. A step the test let fail (`try`) is none, and an error thrown outside every step has none.
+ */
+export function failedStep(entries: readonly Entry[]): Entry | undefined {
+  const { failed } = entries[0] ? detail(entries[0]) : ({} as Detail);
+  return failed && entries.find((e) => e.k === 'step' && e.st === failed);
+}
 const refOf = (e: Entry, kind: string): string | undefined =>
   e.ref?.[0]?.startsWith(`${kind}:`) ? e.ref[0].slice(kind.length + 1) : undefined;
 const inStep = (e: Entry) => (e.st === undefined ? {} : { st: e.st });
@@ -188,7 +199,8 @@ export function momentsOf(entries: Entry[]): Moments {
   pictures.forEach((p, i) => {
     p.dur = Math.max(0, (pictures[i + 1]?.t ?? ms) - p.t);
   });
-  return { ms, steps, pictures, pages, marks, pointer };
+  const failed = failedStep(entries)?.st;
+  return { ms, ...(failed ? { failed } : {}), steps, pictures, pages, marks, pointer };
 }
 
 const lastBy = <T extends { t: number }>(list: T[], t: number): T | undefined => {

@@ -103,13 +103,21 @@ export function writeLaunch(
                   id: r.entity[1],
                   use: r.entity[2] ?? 'mention',
                   step: 'open',
+                  st: 1,
                   at: t + 50,
                 },
               ]
             : []),
-          ...(r.also ?? []).map(([kind, id]) => ({ kind, id, use: 'mention', step: 'open', at: t + 60 })),
+          ...(r.also ?? []).map(([kind, id]) => ({
+            kind,
+            id,
+            use: 'mention',
+            step: 'open',
+            st: 1,
+            at: t + 60,
+          })),
         ],
-        logs: [{ at: t + 20, msg: r.log ?? 'hello', step: 'open' }],
+        logs: [{ at: t + 20, msg: r.log ?? 'hello', step: 'open', st: 1 }],
         events: [
           ...(r.events ?? []),
           {
@@ -121,6 +129,7 @@ export function writeLaunch(
             ms: 12,
             at: t + 30,
             step: 'open',
+            st: 1,
           },
           ...(r.appVersion
             ? [

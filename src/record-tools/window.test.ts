@@ -164,7 +164,7 @@ test('runs.window returns the cascade, and --back moves it to the diverging step
 
 test('the window at a failure covers its step from start to error, and a signal stands where it was seen', async (t) => {
   const { cwd, dir } = oneRun(t, [
-    { id: 1, t: 0, k: 'test', msg: 'pay' },
+    { id: 1, t: 0, k: 'test', msg: 'pay', d: { failed: 2 } },
     { id: 2, t: 9000, k: 'step', st: 1, msg: 'click', ms: 200 },
     { id: 3, t: 9200, p: 2, st: 1, k: 'shot', msg: 'after: click', ref: ['img:0123456789ab'] },
     { id: 4, t: 9300, k: 'step', st: 2, msg: 'ensure', ms: 5000, ok: false },

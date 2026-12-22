@@ -5,7 +5,7 @@ import { createHash } from 'node:crypto';
 import { appendFileSync, closeSync, existsSync, mkdirSync, openSync, readSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { test as base, type TestInfo } from '@playwright/test';
-import { currentScope, onDefinitionUse, onSave, onSkip, onStepMeta } from '../data/index.ts';
+import { onDefinitionUse, onSave, onSkip, onStepMeta, runningStep } from '../data/index.ts';
 import { own } from '../own/index.ts';
 import { PbError } from '../registry/index.ts';
 import {
@@ -42,8 +42,20 @@ type PbEvent =
   | ({ type: 'secrets'; begun?: { of: string; least: number }; held?: ToldValues } & Partial<ToldValues>)
   | { type: string; [k: string]: unknown };
 
-/** An event as stored: any fields, plus time and step path. */
-export type StampedEvent = { type: string; at: number; step: string; [k: string]: any };
+/** When something happened, and in which step. */
+export interface When {
+  at: number;
+  /** The step's titles, outermost first; empty outside every step. */
+  step: string;
+  /** What the reporter finds the step by. */
+  stepRef?: number;
+}
+
+/**
+ * An event as stored: any fields, plus when and in which step. In a record the step is said as the
+ * record's own list has it: its path, and its number (`st`).
+ */
+export type StampedEvent = { type: string; st?: number; [k: string]: any } & When;
 
 const EVENTS_DIR = '.playblocks-events';
 
@@ -59,30 +71,28 @@ function info(): TestInfo | undefined {
   }
 }
 
-/** Titles of the enclosing steps, outermost first, joined with " > ". */
-export function currentStepPath(): string {
-  const titles: string[] = [];
-  for (let s: ReturnType<typeof currentScope> | undefined = currentScope(); s; s = s.parent) {
-    // The master block holds every test; it is not a step of the test's own.
-    const master = s.name === 'master block' && (s.parent?.kind === 'worker' || s.parent?.kind === 'run');
-    if (s.kind === 'step' && !master) titles.unshift(s.name);
-  }
-  return titles.join(' > ');
+/** Titles of the running steps, outermost first, joined with " > ". */
+export const currentStepPath = (): string => runningStep()?.path ?? '';
+
+/** This moment, for an event written later. */
+export function whenNow(): When {
+  const step = runningStep();
+  return { at: Date.now(), step: step?.path ?? '', ...(step ? { stepRef: step.ref } : {}) };
 }
 
 /**
  * Append one event to the current test attempt. Outside a test it is a no-op and returns false.
  * `when` gives the moment it belongs to, for an event written after it (a page kept in a step and
- * written at the attempt's end): its time and the step it was in.
+ * written at the attempt's end).
  */
-export function recordEvent(event: PbEvent, when?: { at: number; step: string }): boolean {
+export function recordEvent(event: PbEvent, when?: When): boolean {
   const ti = info();
   if (!ti) return false;
   own('write', () => append(ti, event, when));
   return true;
 }
 
-function append(ti: TestInfo, event: PbEvent, when?: { at: number; step: string }): void {
+function append(ti: TestInfo, event: PbEvent, when = whenNow()): void {
   const file = eventsFile(ti.project.outputDir, ti.testId, ti.retry);
   mkdirSync(join(file, '..'), { recursive: true });
   // What a page does by itself while a secret is typed (its address moves) may tell how it begins.
@@ -92,8 +102,7 @@ function append(ti: TestInfo, event: PbEvent, when?: { at: number; step: string 
     // A hash that happens to hold a secret of a few digits is a hash all the same.
     ...(event.type === 'secrets' ? told : maskedRecord(told, maskText)),
     type: event.type,
-    at: when?.at ?? Date.now(),
-    step: when?.step ?? currentStepPath(),
+    ...when,
   };
   appendFileSync(file, JSON.stringify(stamped) + '\n');
   // A block's live reporting sends the same event, as it happens.

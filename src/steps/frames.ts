@@ -14,7 +14,7 @@
 import { join } from 'node:path';
 import type { Page, TestInfo } from '@playwright/test';
 import { frameDrawing } from '../driver-browser/index.ts';
-import { currentStepPath, recordEvent } from '../records/index.ts';
+import { recordEvent, type When, whenNow } from '../records/index.ts';
 import { own } from '../own/index.ts';
 import { PbError } from '../registry/index.ts';
 import { currentSettings } from '../settings/index.ts';
@@ -164,7 +164,7 @@ const lastKept = new WeakMap<TestInfo, FrameBase>();
 interface Waiting {
   held: Held;
   note: FrameNote;
-  when: { at: number; step: string };
+  when: When;
 }
 /** Each test's pages waiting to be written, in the order they were read. */
 const waiting = new WeakMap<TestInfo, Waiting[]>();
@@ -207,12 +207,7 @@ export async function keepFrame(ti: TestInfo, taken: Taken, note: FrameNote): Pr
 const keepOne: typeof keepFrameNow = (ti, taken, note, when) =>
   own('keep', () => keepFrameNow(ti, taken, note, when));
 
-async function keepFrameNow(
-  ti: TestInfo,
-  taken: Taken,
-  note: FrameNote,
-  when?: { at: number; step: string },
-): Promise<string> {
+async function keepFrameNow(ti: TestInfo, taken: Taken, note: FrameNote, when?: When): Promise<string> {
   const { id, bytes, depth } = packFrame(taken.frame, lastKept.get(ti));
   // A frame this worker sent already is in the store as it was sent then: the chain under it is that one's.
   const under = sentDepth.get(id) ?? depth;
@@ -262,7 +257,7 @@ export async function keepStepFrame(
   if (tooBig.has(page)) return undefined;
   const stamp = await pageStamp(page);
   const last = lastTaken.get(page);
-  const when = { at: Date.now(), step: currentStepPath() };
+  const when = whenNow();
   let held: Held;
   if (last && stamp && last.stamp.any === stamp.any) {
     held = last.held;

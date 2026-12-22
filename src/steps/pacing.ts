@@ -13,6 +13,7 @@ import {
 } from 'node:fs';
 import { join } from 'node:path';
 import { test as base, type TestInfo } from '@playwright/test';
+import { step } from '../data/index.ts';
 import { PbError } from '../registry/index.ts';
 import { durationMs } from '../lexicon/index.ts';
 
@@ -86,15 +87,13 @@ export async function runAfterTest(ti: TestInfo): Promise<void> {
   cleanups.delete(ti);
   if (skipped.has(ti)) {
     for (const c of list)
-      await base.step(`after the test: ${c.title} (skipped: ended without cleanup)`, async () => {});
+      await step(`after the test: ${c.title} (skipped: ended without cleanup)`, () => undefined);
     return;
   }
   const errors: string[] = [];
   for (const c of list.reverse()) {
     try {
-      await base.step(`after the test: ${c.title}`, async () => {
-        await c.fn();
-      });
+      await step(`after the test: ${c.title}`, c.fn);
     } catch (e) {
       errors.push(`${c.title}: ${(e as Error).message}`);
     }

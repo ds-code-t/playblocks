@@ -76,8 +76,8 @@ test('runs.cause names the failing step, the divergence and the first signal', a
   };
   const passDir = write('Lpass', 'passed', '2026-12-14T01:00:00.000Z');
   const failDir = write('Lfail', 'failed', '2026-12-14T02:00:00.000Z');
-  const step = (id: number, key: string, ok: boolean) =>
-    JSON.stringify({ id, t: id * 10, k: 'step', st: id, msg: key, key, ...(ok ? {} : { ok: false }) });
+  const step = (st: number, key: string, ok: boolean) =>
+    JSON.stringify({ id: st + 1, t: st * 10, k: 'step', st, msg: key, key, ...(ok ? {} : { ok: false }) });
   writeFileSync(
     join(passDir, 'log.jsonl'),
     `${step(1, 'shop.spec.ts:4:open', true)}\n${step(2, 'shop.spec.ts:5:pay', true)}\n`,
@@ -85,14 +85,16 @@ test('runs.cause names the failing step, the divergence and the first signal', a
   writeFileSync(
     join(failDir, 'log.jsonl'),
     [
-      step(1, 'shop.spec.ts:4:open', true),
+      JSON.stringify({ id: 1, t: 0, k: 'test', msg: 'pay', ok: false, d: { failed: 2 } }),
+      // The test let this one fail: the run did not fail at it.
+      step(1, 'shop.spec.ts:4:open', false),
       step(2, 'shop.spec.ts:5:pay', false),
-      JSON.stringify({ id: 3, t: 30, k: 'log', p: 2, msg: 'declined', tpl: 'T9' }),
+      JSON.stringify({ id: 4, t: 30, k: 'log', p: 3, msg: 'declined', tpl: 'T9' }),
     ].join('\n') + '\n',
   );
   writeFileSync(
     join(failDir, 'signals.jsonl'),
-    `${JSON.stringify({ id: 'g1', sig: 'declined', src: 'log', st: 2, m: 'card declined', scan: 'end', at: 'e3' })}\n`,
+    `${JSON.stringify({ id: 'g1', sig: 'declined', src: 'log', st: 2, m: 'card declined', scan: 'end', at: 'e4' })}\n`,
   );
   assert.equal(runsCause.name, 'runs.cause');
   const lines = (await runsCause.run({ run: 'Lfail/pay-0-r0', tok: 200 }, {

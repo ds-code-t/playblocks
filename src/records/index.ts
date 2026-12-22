@@ -11,6 +11,8 @@ export {
   recordError,
   recordEvent,
   shortHash,
+  type When,
+  whenNow,
 } from './events.ts';
 export { type LiveTarget, liveTargetNow, useLiveTarget } from './live.ts';
 export {
@@ -62,6 +64,7 @@ export { type Entry, entryLine, liveEntries } from './entries.ts';
 export {
   ENTRY_GROUPS,
   entryRows,
+  failedStep,
   momentAt,
   momentsOf,
   pictureOfStep,

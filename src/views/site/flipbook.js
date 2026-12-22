@@ -94,7 +94,7 @@ class FlipBook extends LitElement {
       // Its own page and picture, whatever was kept after them while the test ended.
       this.t = (m.pictures.find((p) => p.name === `failed: ${failed.name}`) ?? failed).t;
       this.boxes = true;
-    } else if (at === 'failure') this.goStep((m.steps.find((s) => !s.ok) ?? m.steps[0])?.st);
+    } else if (at === 'failure') this.goStep(m.failed ?? m.steps[0]?.st);
     else if (at?.st !== undefined) this.goStep(at.st);
     else this.t = typeof at === 'number' ? at : (entry?.t ?? this.stops[0] ?? 0);
     if (beside) await this.setBeside(beside);

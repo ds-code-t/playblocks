@@ -25,9 +25,11 @@ import type {
   Reporter,
   Suite,
   TestCase,
+  TestError,
   TestResult,
   TestStep,
 } from '@playwright/test/reporter';
+import { isOwnCode, stepRefs, tellsTitles } from '../data/index.ts';
 import { MASK, maskBeginnings, maskDeep, maskedValues, maskText, WORD } from '../template/index.ts';
 import { type ErrorScope, eventsFile, type StampedEvent, shortHash, stepId } from './events.ts';
 import { gitInfo } from './git.ts';
@@ -111,12 +113,31 @@ function posixFileTitle(titlePath: string[], project: string): string[] {
 }
 
 interface AttemptState {
-  steps: StepRecord[];
+  /** Its steps, and Playwright's own checks, in the order they began. */
+  begun: TestStep[];
+  /** Each step's titles as the test's worker knows them, before a secret in one is masked. */
+  titles: Map<TestStep, string>;
+  /** A step by the number the test's worker gave it. */
+  byRef: Map<unknown, TestStep>;
+  refOf: ReturnType<typeof stepRefs>;
   /** Every Playwright call (pw:api steps), plain code included. */
-  pw?: { at: number; title: string; ms: number; loc?: string; err?: string; step?: string }[];
+  pw?: { at: number; title: string; ms: number; loc?: string; err?: string; in?: TestStep }[];
   /** How much of its worker's events was read for secrets while it runs. */
   read?: number;
 }
+
+/** The first line of an error, as a record says it. */
+const lineOf = (e: TestError): string => (e.message ?? e.value ?? 'error').replace(ANSI, '').split('\n')[0];
+
+const newAttempt = (): AttemptState => ({
+  begun: [],
+  titles: new Map(),
+  byRef: new Map(),
+  refOf: stepRefs(),
+});
+
+/** Playwright's kinds of step that a record's steps are of. */
+const STEP = /^(test\.step|expect)$/;
 
 /** A word of an address as it was before it was written into one. */
 function decoded(word: string): string {
@@ -251,7 +272,18 @@ export default class PlayBlocksReporter implements Reporter {
 
   onStepBegin(test: TestCase, result: TestResult, step: TestStep): void {
     this.#learnSoFar(test, result);
+    const st = this.#attempts.get(result);
+    if (st) this.#began(st, step);
     this.#maskStep(step);
+  }
+
+  #began(st: AttemptState, step: TestStep): void {
+    const around = tellsTitles(this.#launch.versions.playwright ?? '') && step.parent;
+    const above = around && st.titles.get(around);
+    const titles = above ? `${above} > ${step.title}` : step.title;
+    st.titles.set(step, titles);
+    if (STEP.test(step.category)) st.begun.push(step);
+    if (step.category === 'test.step' && step.location) st.byRef.set(st.refOf(step.location, titles), step);
   }
 
   /** A text file without its secrets, by its kind; the runner's own page of a failure was masked by nobody yet. */
@@ -387,7 +419,7 @@ export default class PlayBlocksReporter implements Reporter {
   }
 
   onTestBegin(_test: TestCase, result: TestResult): void {
-    this.#attempts.set(result, { steps: [] });
+    this.#attempts.set(result, newAttempt());
   }
 
   onStepEnd(test: TestCase, result: TestResult, step: TestStep): void {
@@ -419,27 +451,56 @@ export default class PlayBlocksReporter implements Reporter {
             ? { loc: `${toPosix(relative(this.#root, step.location.file))}:${step.location.line}` }
             : {}),
           ...(step.error ? { err: step.error.message?.replace(ANSI, '').split('\n')[0] } : {}),
-          ...(step.parent ? { step: step.parent.titlePath().join(' > ') } : {}),
+          ...(step.parent ? { in: step.parent } : {}),
         });
-      return;
     }
-    const keep = step.category === 'test.step' || (step.category === 'expect' && step.error);
-    if (!keep) return;
-    const path = step.titlePath().join(' > ');
-    const file = step.location ? toPosix(relative(this.#root, step.location.file)) : undefined;
-    const line = step.location?.line;
-    const hash = shortHash(step.title);
-    st.steps.push({
-      ...(file && line !== undefined ? { id: stepId(file, line, step.title), file, line } : {}),
-      hash,
-      path,
-      title: step.title,
-      cat: step.category,
-      start: step.startTime.getTime(),
-      ms: step.duration,
-      ok: !step.error,
-      err: step.error?.message?.replace(ANSI, '').split('\n')[0],
-    });
+  }
+
+  /**
+   * The attempt's steps as its record keeps them, and each one's number there. A check of Playwright's own is
+   * one where the test's code makes it and it failed (a soft failure is told to Playwright by one of
+   * PlayBlocks'); what stands in any other is of the step around it. A step the test was cut off in never
+   * ended: it ran until the test did, and failed by what the test says of it.
+   */
+  #stepsOf(
+    st: AttemptState,
+    result: TestResult,
+  ): {
+    steps: StepRecord[];
+    numberOf: (step: TestStep | undefined) => number | undefined;
+  } {
+    const number = new Map<TestStep, number>();
+    const numberOf = (step: TestStep | undefined): number | undefined => {
+      for (let s = step; s; s = s.parent) if (number.has(s)) return number.get(s);
+      return undefined;
+    };
+    const ended = result.startTime.getTime() + result.duration;
+    const cutOff = /^(timedOut|interrupted)$/.test(result.status);
+    const errors = result.errors.map(lineOf);
+    const cut = errors.find((e) => !st.begun.some((s) => s.error && lineOf(s.error) === e));
+    const steps = st.begun
+      .filter((s) => s.category === 'test.step' || (s.error && !isOwnCode(s.location?.file ?? '')))
+      .map((step, i): StepRecord => {
+        const around = numberOf(step.parent);
+        number.set(step, i + 1);
+        const { title, location } = step;
+        const start = step.startTime.getTime();
+        const running = step.duration < 0;
+        const file = location ? toPosix(relative(this.#root, location.file)) : undefined;
+        return {
+          ...(file && location ? { id: stepId(file, location.line, title), file, line: location.line } : {}),
+          hash: shortHash(title),
+          path: step.titlePath().join(' > '),
+          title,
+          ...(around ? { in: around } : {}),
+          cat: step.category,
+          start,
+          ms: running ? Math.max(0, ended - start) : step.duration,
+          ok: !step.error && !(running && cutOff),
+          err: step.error ? lineOf(step.error) : running && cutOff ? cut : undefined,
+        };
+      });
+    return { steps, numberOf };
   }
 
   #readEvents(test: TestCase, result: TestResult): StampedEvent[] {
@@ -465,7 +526,7 @@ export default class PlayBlocksReporter implements Reporter {
   }
 
   onTestEnd(test: TestCase, result: TestResult): void {
-    const st = this.#attempts.get(result) ?? { steps: [] };
+    const st = this.#attempts.get(result) ?? newAttempt();
     this.#attempts.delete(result);
     const outcome = test.outcome();
     if (result.status === 'passed') this.#counts.passed++;
@@ -489,22 +550,32 @@ export default class PlayBlocksReporter implements Reporter {
         result.errors[i] = this.#mask(e);
       });
     }
+    // What a step did names it as the record's own list has it.
+    const { steps, numberOf } = this.#stepsOf(st, result);
+    for (const e of events) {
+      const n = numberOf(st.byRef.get(e.stepRef));
+      delete e.stepRef;
+      if (n) Object.assign(e, { step: steps[n - 1].path, st: n });
+    }
     // Playwright's calls join the events as pw entries, with the waiting log from a trace if any.
     if (st.pw?.length) {
       const trace = result.attachments.find((a) => a.name === 'trace' && a.path)?.path;
       const waits = trace ? traceWaitLogs(trace, st.pw) : undefined;
       if (waits?.note) console.log(`PlayBlocks: ${waits.note}`);
-      for (const [k, c] of st.pw.entries())
+      for (const [k, c] of st.pw.entries()) {
+        const n = numberOf(c.in);
         events.push({
           type: 'pw',
           at: c.at,
-          step: c.step ?? '',
+          step: n ? steps[n - 1].path : '',
+          ...(n ? { st: n } : {}),
           title: c.title,
           ms: c.ms,
           ...(c.loc ? { loc: c.loc } : {}),
           ...(c.err ? { err: c.err } : {}),
           ...(waits?.calls[k]?.length ? { waited: waits.calls[k].map((l) => this.#mask(l)) } : {}),
         });
+      }
     }
     const entities: EntityRecord[] = events
       .filter((e) => e.type === 'entity')
@@ -514,13 +585,19 @@ export default class PlayBlocksReporter implements Reporter {
         attrs: e.attrs as Record<string, unknown>,
         use: (e.use as EntityRecord['use']) ?? 'mention',
         step: e.step,
+        ...(e.st ? { st: e.st } : {}),
         at: e.at,
       }));
     const ids = entities.map((e) => e.id);
     const errors: ErrorRecord[] = [
       ...events
         .filter((e) => e.type === 'error')
-        .map((e) => ({ msg: String(e.msg), scope: e.scope as ErrorScope, step: e.step })),
+        .map((e) => ({
+          msg: String(e.msg),
+          scope: e.scope as ErrorScope,
+          step: e.step,
+          ...(e.st ? { st: e.st } : {}),
+        })),
       ...result.errors.map((e) => {
         const msg = (e.message ?? e.value ?? 'error').replace(ANSI, '').split('\n').slice(0, 12).join('\n');
         return {
@@ -656,12 +733,18 @@ export default class PlayBlocksReporter implements Reporter {
       ok: result.status === test.expectedStatus,
       startedAt: result.startTime.toISOString(),
       ms: result.duration,
-      steps: st.steps,
+      steps,
       errors,
       entities,
       logs: events
         .filter((e) => e.type === 'log')
-        .map((e) => ({ at: e.at, msg: String(e.msg), level: e.level as string, step: e.step })),
+        .map((e) => ({
+          at: e.at,
+          msg: String(e.msg),
+          level: e.level as string,
+          step: e.step,
+          ...(e.st ? { st: e.st } : {}),
+        })),
       // The words of each kept page stand beside the record (`screen.jsonl`), not in it.
       events: events
         .filter((e) => !['entity', 'log', 'error'].includes(e.type))
@@ -701,18 +784,19 @@ export default class PlayBlocksReporter implements Reporter {
           status: result.status,
           startedAt: result.startTime.getTime(),
           ms: result.duration,
-          steps: st.steps.map((x) => ({
+          steps: steps.map((x) => ({
             title: this.#mask(x.title),
-            path: this.#mask(x.path),
+            ...(x.in ? { in: x.in } : {}),
             start: x.start,
             ms: x.ms,
             ok: x.ok,
             ...(x.err ? { err: this.#mask(x.err) } : {}),
             ...(x.id ? { id: x.id } : {}),
           })),
+          numberOf: (ref) => numberOf(st.byRef.get(ref)),
           events: this.#mask(events) as Record<string, unknown>[],
           errors: result.errors.map((e) => ({
-            msg: this.#mask((e.message ?? e.value ?? 'error').replace(ANSI, '').split('\n')[0]),
+            msg: this.#mask(lineOf(e)),
             ...(e.stack ? { stack: this.#mask(e.stack.replace(ANSI, '')) } : {}),
           })),
           watchFile: attachments.find((a) => a.name === 'watch.ndjson' && a.file)?.file

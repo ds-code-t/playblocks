@@ -16,7 +16,7 @@ import { type AttentionFlag, collectFlags, type FlagRule, rulesHere } from './at
 import { flagLine, glance } from './glance.ts';
 import { sessionsOf } from './ops.ts';
 import { sessionGlance, sideOf } from './sessionglance.ts';
-import { ptrOf, RUN_REF, resultsDir, runOf } from '../records/index.ts';
+import { failedStep, ptrOf, RUN_REF, resultsDir, runOf } from '../records/index.ts';
 
 /** What the log of a run says went wrong during a step, as the rules read the event stream. */
 function flagsOf(r: RunPages, st: number, rules: FlagRule[]): AttentionFlag[] {
@@ -46,7 +46,7 @@ function runGlance(cwd: string, ref: string, step: number | undefined, lines: nu
   const results = resultsDir(cwd);
   const run = runOf(results, ref);
   const r = pagesOf(results, run);
-  const st = step ?? [...r.steps].find(([, e]) => e.ok === false)?.[0] ?? [...r.steps.keys()].at(-1) ?? 0;
+  const st = step ?? failedStep(r.entries)?.st ?? [...r.steps.keys()].at(-1) ?? 0;
   const at = stepOf(r, st, ref);
   const { rules } = rulesHere(cwd);
   const flags = flagsOf(r, st, rules);

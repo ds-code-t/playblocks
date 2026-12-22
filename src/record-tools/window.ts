@@ -5,6 +5,7 @@ import {
   ENTRY_GROUPS,
   type Entry,
   entryRows,
+  failedStep,
   readLog,
   signalRows,
   spans,
@@ -50,7 +51,7 @@ const around = (e: Entry): Anchor => ({ from: e.t, to: endOf(e), entry: e });
 
 function anchorOf(entries: Entry[], at: string, run: string): Anchor {
   if (at === 'failure') {
-    const step = entries.find((e) => e.k === 'step' && e.ok === false);
+    const step = failedStep(entries);
     const err = entries.find((e) => (step ? e.k === 'error' && e.p === step.id : e.lvl === 'error'));
     const hit = step ?? err ?? entries.find((e) => e.k === 'error');
     if (!hit)
@@ -149,7 +150,7 @@ export const runsWindow = defineOp({
         : undefined;
     let failed: string | undefined;
     if (comp) {
-      const fail = full.find((e) => e.k === 'step' && e.ok === false) ?? full.find((e) => e.k === 'error');
+      const fail = failedStep(full) ?? full.find((e) => e.k === 'error');
       const t = fail ? endOf(fail) : anchor.to;
       if (t >= from && t <= to) {
         // One row: the page kept at the failure, whose pointer gives its structure and its picture.

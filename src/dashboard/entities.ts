@@ -32,8 +32,9 @@ interface EntityUse {
   id: string;
   /** read, write, mention, created, reused, modified or closed. */
   use: string;
-  /** The step it was recorded in, by its path; empty outside every step. */
+  /** The step it was recorded in, by its path and its place among the run's; empty outside every step. */
   step: string;
+  idx?: number;
   /** When, and how long after its run started (ms). */
   at: number;
   t: number;
@@ -74,7 +75,7 @@ const latest = (rows: readonly Row[]): string =>
 export function entityUses(ask: Ask, of: { run: string } | EntityName): EntityUse[] {
   const which = 'run' in of ? { sql: 'run = ?', args: [of.run] } : isOne(of);
   const rows = ask(
-    `SELECT e.run, e.kind, e.entity_id AS id, e.use, e.step, e.at, e.at - r.start_ms AS t, r.title, r.status, r.ok
+    `SELECT e.run, e.kind, e.entity_id AS id, e.use, e.idx, e.step, e.at, e.at - r.start_ms AS t, r.title, r.status, r.ok
        FROM (SELECT * FROM entities WHERE ${which.sql}) e JOIN runs r ON r.id = e.run`,
     which.args,
   );
@@ -85,6 +86,7 @@ export function entityUses(ask: Ask, of: { run: string } | EntityName): EntityUs
       id: r.id,
       use: r.use,
       step: r.step ?? '',
+      ...(r.idx === null ? {} : { idx: r.idx }),
       at: r.at,
       t: Math.max(0, r.t),
       title: r.title,

@@ -15,8 +15,8 @@ function addPlan(results: string, launch: string, sentence: string, target: Reco
     const f = join(results, launch, d, 'record.json');
     const r = JSON.parse(readFileSync(f, 'utf8'));
     r.steps[1].title = sentence;
-    r.events.push({ type: 'plan', sentence, step: sentence, plan: [{ word: 'click', target }] });
-    r.logs.push({ at: 0, msg: 'clicked Pay now', step: sentence });
+    r.events.push({ type: 'plan', sentence, step: sentence, st: 2, plan: [{ word: 'click', target }] });
+    r.logs.push({ at: 0, msg: 'clicked Pay now', step: sentence, st: 2 });
     writeFileSync(f, JSON.stringify(r));
   }
 }
@@ -99,4 +99,29 @@ test('dashboard.query, xref, and overlap answer from the index', async (t) => {
   assert.deepEqual([o[0].runs, o[0].failed], [3, 2]);
   assert.equal(o[0].shared[0].text, 'net::err_connection_refused at #.#.#.#');
   assert.equal(o[0].shared[0].runs.length, 2);
+});
+
+test('dashboard.steps --inside lists what one step holds, at any depth, not what one written alike does', async (t) => {
+  const cwd = tempDir(t, 'pb-q-');
+  const results = join(cwd, 'playblocks-results');
+  writeLaunch(results, '20261201-100000-aaaa', Date.UTC(2026, 11, 1, 10), [
+    { title: 'pays', status: 'passed' },
+  ]);
+  const [run] = readdirSync(join(results, '20261201-100000-aaaa')).filter((d) => d !== 'launch.json');
+  const f = join(results, '20261201-100000-aaaa', run, 'record.json');
+  const r = JSON.parse(readFileSync(f, 'utf8'));
+  const step = (title: string, around?: number) => ({
+    ...{ ...r.steps[0], title, path: title },
+    ...(around ? { in: around } : {}),
+  });
+  r.steps = [step('Pay'), step('open', 1), step('fill', 2), step('Pay'), step('send', 4), step('done')];
+  r.events.push({ type: 'step', title: 'Pay', name: 'pay', step: 'Pay', st: 1 });
+  writeFileSync(f, JSON.stringify(r));
+  const inside = (
+    await main(['dashboard', 'steps', '--name', 'pay', '--inside'], { out: () => {}, cwd, env: {} })
+  ).items as { title: string }[];
+  assert.deepEqual(
+    inside.map((s) => s.title),
+    ['open', 'fill'],
+  );
 });

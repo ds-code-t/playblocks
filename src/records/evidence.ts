@@ -7,9 +7,16 @@ import { requestLinker } from './links.ts';
 import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { gzipSync } from 'node:zlib';
-import { buildEntries, type Entry, entryLine, type Templates, templateOf } from './entries.ts';
+import {
+  buildEntries,
+  type Entry,
+  entryLine,
+  type LoggedStep,
+  type Templates,
+  templateOf,
+} from './entries.ts';
 import type { History, HistoryRun } from './logindex.ts';
-import { STEP_PICTURE } from './moments.ts';
+import { failedStep, STEP_PICTURE } from './moments.ts';
 import { saidOn, screenWords, writeScreen } from './screen.ts';
 import {
   decodePicture,
@@ -46,7 +53,9 @@ interface EvidenceInput {
   status: string;
   startedAt: number;
   ms: number;
-  steps: { title: string; path: string; start: number; ms: number; ok: boolean; err?: string; id?: string }[];
+  steps: LoggedStep[];
+  /** A step's number by what the test's files name it by (`stepRefs`). */
+  numberOf: (stepRef: unknown) => number | undefined;
   events: Record<string, unknown>[];
   errors: { msg: string; stack?: string }[];
   machine?: string;
@@ -196,7 +205,7 @@ export function writeEvidence(inp: EvidenceInput, tpl: Templates, history?: Hist
       steps: inp.steps,
       events: inp.events,
       errors: inp.errors,
-      watch: readWatch(inp.watchFile),
+      watch: readWatch(inp.watchFile)?.map((w) => ({ ...w, st: inp.numberOf(w.stepRef) })),
       linkOf: requestLinker(inp.launchDir, inp.events),
     },
     tpl,
@@ -393,10 +402,15 @@ export function writeEvidence(inp: EvidenceInput, tpl: Templates, history?: Hist
   writeFileSync(join(inp.runDir, 'analysis.json'), JSON.stringify(analysis, null, 1));
   files.analysis = 'analysis.json';
   // 6. Summary.
+  const failStep = failedStep(entries);
+  const said = entries.filter((e) => e.k === 'error');
   const failEntry =
-    entries.find((e) => e.k === 'error') ??
-    [...entries].reverse().find((e) => e.ok === false && e.k !== 'test');
-  const failStep = failEntry ? entries.find((e) => e.id === failEntry.p && e.k === 'step') : undefined;
+    said.find((e) => e.p === failStep?.id) ??
+    said[0] ??
+    entries.findLast((e) => e.ok === false && e.k !== 'test');
+  // Its later failures: a check that failed softly lets the test go on.
+  const later = inp.errors.length - 1;
+  const lastAt = said.at(-1)?.st;
   const nSteps = entries.filter((e) => e.k === 'step').length;
   const sig = failEntry?.sig;
   let group: string | undefined;
@@ -424,7 +438,8 @@ export function writeEvidence(inp: EvidenceInput, tpl: Templates, history?: Hist
         `FAIL ${failStep ? `at step ${failStep.st ?? '?'}/${nSteps}` : `outside its ${nSteps} steps`}${failEntry ? ` (e${failEntry.id})` : ''}`,
         ...(failStep ? [String(failStep.msg ?? '').slice(0, 80)] : []),
         ...(failEntry ? [failEntry.msg.slice(0, 100)] : []),
-      ].join(': ')
+      ].join(': ') +
+      (later > 0 ? `; ${later} more after it${lastAt ? `, the last at step ${lastAt}` : ''}` : '')
     : `${inp.status.toUpperCase()} ${nSteps} steps`;
   const more = [
     ...(failEntry ? [`log.get ${inp.ptr}/e${failEntry.id} --around 3`] : []),

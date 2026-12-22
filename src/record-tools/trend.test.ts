@@ -3,9 +3,10 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { tempDir } from '../../scripts/testkit.ts';
+import type { Entry, RunRecord } from '../records/index.ts';
 import type { OpContext } from '../registry/index.ts';
 import { runsDiff } from './logtools.ts';
-import { exportHar, exportOtel, exportPerfetto, runsBaseline, runsTrend } from './trend.ts';
+import { exportHar, exportOtel, exportPerfetto, runsBaseline, runsTrend, stepsFrom } from './trend.ts';
 
 function step(key: string, title: string, ok: boolean, ms: number, hash: string, def = 'def1') {
   const [file, line] = [key.split(':')[0], Number(key.split(':')[1])];
@@ -225,4 +226,22 @@ test('runs.baseline, runs.trend, runs.diff, export.har and export.otel read the 
     tags: string[];
   };
   assert.deepEqual(cleared.tags, []);
+});
+
+test('each round of a line that ran several times is held against its own', () => {
+  const key = 'shop.spec.ts:5:pay';
+  const steps = [100, 200, 300].map((ms) => ({ id: key, title: 'pay', ok: true, ms }));
+  const entries = [10, 20, 30].map((ms, i) => ({
+    ...{ id: i + 2, t: i, k: 'step', st: i + 1, msg: 'pay', key, ms },
+    ...(i === 1 ? { ok: false } : {}),
+  }));
+  const rounds = stepsFrom({ steps } as unknown as RunRecord, entries as Entry[]);
+  assert.deepEqual(
+    rounds.map((s) => [s.ms, s.ok]),
+    [
+      [10, true],
+      [20, false],
+      [30, true],
+    ],
+  );
 });

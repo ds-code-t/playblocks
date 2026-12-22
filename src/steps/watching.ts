@@ -3,6 +3,7 @@
 // PLAYBLOCKS_WATCH=0 turns it off.
 import { writeFileSync } from 'node:fs';
 import { type Page, type TestInfo, test } from '@playwright/test';
+import { runningStep } from '../data/index.ts';
 import { begins, maskPieces, maskStamp, maskText, repeated, typed, withoutTyped } from '../template/index.ts';
 import { currentSettings, onBlockProfile, timelineOf } from '../settings/index.ts';
 import { diagnose, setWatchMasker, Watch, type WatchRow } from '../watch/index.ts';
@@ -56,7 +57,7 @@ export const watchRows = (ti: TestInfo, after = 0): WatchRow[] =>
 
 /** Mark the step that is running, so every row carries it. */
 export function watchStep(ti: TestInfo | undefined, title: string): void {
-  if (ti && watches.has(ti)) watches.get(ti)!.step(title);
+  if (ti && watches.has(ti)) watches.get(ti)!.step(title, runningStep()?.ref);
 }
 
 /**

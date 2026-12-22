@@ -302,24 +302,26 @@ export const stepsOp = defineOp({
       if (i.name) where.push('m.name = ?') && p.push(i.name);
       const w = where.length ? `WHERE ${where.join(' AND ')}` : '';
       const marks = db
-        .prepare(`SELECT m.run, m.step, m.title, m.name, m.kind, m.tags FROM stepmeta m ${w} LIMIT ?`)
+        .prepare(`SELECT m.run, m.idx, m.step, m.title, m.name, m.kind, m.tags FROM stepmeta m ${w} LIMIT ?`)
         .all(...p, Math.max(0, i.max)) as {
         run: string;
+        idx: number | null;
         step: string;
         title: string;
         name: string;
         kind: string;
         tags: string;
       }[];
-      if (!i.inside) return marks.map((m) => ({ ...m, tags: JSON.parse(m.tags || '[]') as string[] }));
-      // Steps nested inside a matching step: their path starts with its path.
+      if (!i.inside)
+        return marks.map(({ idx, ...m }) => ({ ...m, tags: JSON.parse(m.tags || '[]') as string[] }));
       const out: unknown[] = [];
       for (const m of marks) {
         const rows = db
           .prepare(
-            "SELECT run, path, title, ok, err FROM steps WHERE run = ? AND path LIKE ? ESCAPE '\\' ORDER BY idx",
+            `WITH RECURSIVE inside(i) AS (SELECT ?2 UNION SELECT s.idx FROM steps s JOIN inside ON s.run = ?1 AND s.up = i)
+             SELECT run, path, title, ok, err FROM steps WHERE run = ?1 AND idx IN inside AND idx <> ?2 ORDER BY idx`,
           )
-          .all(m.run, `${likeEsc(m.step)} > %`);
+          .all(m.run, m.idx);
         out.push(...rows);
       }
       return out.slice(0, i.max);
