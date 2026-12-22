@@ -85,4 +85,5 @@ export { bindLine, describeText, readCheck, readQuery } from './bind.ts';
 export { profileChain, savePlaces, stepEngine, verbRead, withBlockGrammar } from './core.ts';
 export { typeSlips } from './hints.ts';
 export { IF_FORMS, LOG_TYPES, REPEAT_SLOTS } from './modes.ts';
+export { WHENEVER_ON } from './whenon.ts';
 export { compareWords, pathWords } from './adverbs.ts';

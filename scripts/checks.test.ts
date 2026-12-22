@@ -242,6 +242,8 @@ test('page-words check: a table the program serves, put back in a page script, f
     "const help = 'Else: runs when the if before it did not.';",
     'globalThis.pbStyleDictionary = {};',
     "const STEPS = ['pb_line', 'pb_step'];",
+    "const span = ['every', 'step time', 'test time'].includes(on);",
+    "const first = { times: '3', rows: 'shoppers' };",
     "const DEFS = [{ type: 'pb_test', message0: 'test' }, { type: 'pb_flow', message0: 'flow' }];",
   ].join('\n');
   const found = servedCopiesIn('src/demo/site/copy.js', scratch, served).map((f) => `${f.line}: ${f.what}`);
@@ -252,6 +254,8 @@ test('page-words check: a table the program serves, put back in a page script, f
     '3: the keys of an object: 2 command ids (file.save, search.focus)',
     '5: pbStyleDictionary, a table the program serves',
     '6: an array of 2 blocks of the structures (pb_line, pb_step)',
+    '7: an array of 3 moments of a whenever row (every, step time, test time)',
+    '8: the keys of an object: 2 slots of a repeat block (times, rows)',
   ]);
   // One command named alone is a script using it, not a copy of the table.
   assert.deepEqual(servedCopiesIn('src/demo/site/one.js', "run('file.save');", served), []);

@@ -57,7 +57,7 @@ window.pbBlocks = (() => {
     ifForms: () => (schema().ifForms ?? []).map((f) => [f.word, f.form]),
     logTypes: () => (schema().logTypes ?? []).map((t) => [t.words, t.type]),
     savePlaces: () => [['(default)', ''], ...(schema().savePlaces ?? []).map((w) => [w, w])],
-    repeatSlots: () => (schema().repeatSlots ?? []).map((x) => [x.words, x.slot]),
+    repeatSlots: () => repeatSlots().map((x) => [x.words, x.slot]),
     timeUnits: () => (schema().timeUnits ?? []).map((u) => [u.many, String(u.ms)]),
   };
   /**
@@ -597,6 +597,8 @@ window.pbBlocks = (() => {
   // One C-shaped block. Its slot takes a number (counted down) or a while / until condition, and
   // sits at the top (checked before each pass) or the bottom (checked after each pass): the flip
   // moves the slot row itself. The steps inside read the pass number as {{pass}}.
+  /** What a repeat block's slot may be: the library's table (REPEAT_SLOTS), from the schema. */
+  const repeatSlots = () => schema().repeatSlots ?? [];
   B.Blocks.pb_repeat = {
     init() {
       this.setPreviousStatement(true);
@@ -604,21 +606,15 @@ window.pbBlocks = (() => {
       this.setColour(roleOf('pb_repeat'));
       this.setTooltip(helpOf('pb_repeat'));
       this.appendStatementInput('BODY');
-      this.addSlot_(false, 'times', '3');
+      const [first] = repeatSlots();
+      this.addSlot_(false, first.slot, first.example);
     },
     /** A slot over a list takes what to go through; one over items can make the item the context. */
     addSlot_(bottom, mode, value, context) {
       if (this.getInput('SLOT')) this.removeInput('SLOT');
-      const over = (schema().repeatSlots ?? []).find((x) => x.slot === mode)?.over;
+      const slotOf = (id) => repeatSlots().find((x) => x.slot === id);
+      const over = slotOf(mode)?.over;
       const list = !!over;
-      const defaults = {
-        times: '3',
-        while: '\'the "Next" Button is enabled\'',
-        until: '\'the "Next" Button is enabled\'',
-        every: '\'the "Order" Rows\'',
-        any: "'{{orders}}'",
-        rows: "'shoppers'",
-      };
       const row = this.appendDummyInput('SLOT')
         .appendField(bottom ? 'repeat again' : 'repeat')
         .appendField(
@@ -627,7 +623,12 @@ window.pbBlocks = (() => {
             // Setting the mode while the slot is being built is not a change.
             if (v === was || this.slotting_) return v;
             setTimeout(() => {
-              this.addSlot_(this.bottom_, v, defaults[v], this.getField('CONTEXT')?.getValueBoolean?.());
+              this.addSlot_(
+                this.bottom_,
+                v,
+                slotOf(v).example,
+                this.getField('CONTEXT')?.getValueBoolean?.(),
+              );
               window.pbBlocks?.showRefTable?.(this);
             });
             return v;
@@ -1421,7 +1422,10 @@ window.pbBlocks = (() => {
   // drop-down with only the fields that condition needs, the one step it runs, and its options; the
   // steps nested beneath are where its triggers are watched. Collapsed it is one line: "3 triggers".
   /** What a whenever row watches for, in words: the library's table (WHENEVER_ON), from the schema. */
-  const WHEN_CONDS = () => (window.pbSchema?.wheneverOn ?? []).map((x) => [x.words, x.on]);
+  const wheneverOn = () => schema().wheneverOn ?? [];
+  const WHEN_CONDS = () => wheneverOn().map((x) => [x.words, x.on]);
+  /** What a row's condition takes besides: a `span`, a `signal`, a number of `passes`, or nothing. */
+  const takenBy = (on) => wheneverOn().find((x) => x.on === on)?.takes;
   /**
    * A span in ms as a number and its unit, by the unit's length in ms: the largest of the grammar's
    * units of time it is a whole number of; an empty span is counted in seconds.
@@ -1457,7 +1461,7 @@ window.pbBlocks = (() => {
       const [n, unit] = spanOf(w.ms ?? 0);
       input
         .appendField(new B.FieldDropdown(WHEN_CONDS, (v) => (this.showFields_(i, v), v)), `COND_${i}`)
-        .appendField(new B.FieldNumber(w.on === 'loop' && w.passes !== undefined ? w.passes : n, 0), `N_${i}`)
+        .appendField(new B.FieldNumber(w.passes ?? n, 0), `N_${i}`)
         .appendField(new ServedDropdown(SERVED.timeUnits), `UNIT_${i}`)
         .appendField(new B.FieldTextInput(w.signal ?? ''), `SIG_${i}`)
         .appendField(',', `COMMA_${i}`)
@@ -1475,10 +1479,10 @@ window.pbBlocks = (() => {
     },
     /** Only the fields a row's condition needs. */
     showFields_(i, on) {
-      const span = ['every', 'step time', 'test time'].includes(on);
-      this.getField(`N_${i}`)?.setVisible(span || on === 'loop');
-      this.getField(`UNIT_${i}`)?.setVisible(span);
-      this.getField(`SIG_${i}`)?.setVisible(on === 'signal');
+      const takes = takenBy(on);
+      this.getField(`N_${i}`)?.setVisible(takes === 'span' || takes === 'passes');
+      this.getField(`UNIT_${i}`)?.setVisible(takes === 'span');
+      this.getField(`SIG_${i}`)?.setVisible(takes === 'signal');
       if (this.rendered) this.render();
     },
     /** A row's fields as a whenever row (the server writes its line). */
@@ -1486,9 +1490,10 @@ window.pbBlocks = (() => {
       const f = (k) => this.getFieldValue(`${k}_${i}`);
       const on = f('COND');
       const w = { on, step: f('STEP') };
-      if (['every', 'step time', 'test time'].includes(on)) w.ms = Number(f('N')) * Number(f('UNIT'));
-      if (on === 'loop') w.passes = Number(f('N'));
-      if (on === 'signal') w.signal = f('SIG');
+      const takes = takenBy(on);
+      if (takes === 'span') w.ms = Number(f('N')) * Number(f('UNIT'));
+      if (takes === 'passes') w.passes = Number(f('N'));
+      if (takes === 'signal') w.signal = f('SIG');
       if (f('ONCE') === 'TRUE') w.once = true;
       if (Number(f('GAP')) > 0) w.gap = Number(f('GAP')) * 1000;
       if (Number(f('DELAY')) > 0) w.delay = Number(f('DELAY')) * 1000;

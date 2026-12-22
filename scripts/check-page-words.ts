@@ -27,7 +27,9 @@
 // that script sets, lists two or more commands by their ids or two or more blocks of the table of
 // structures by their types (which blocks have a part is the table's: a page script asks it), or
 // holds the text of a row of a served table (a block's help, a style's meaning, a tutorial's step …)
-// keeps a copy of it, and fails.
+// keeps a copy of it, and fails. So does one that lists two or more codes of a table the schema serves
+// (what a whenever row watches for, what a repeat block's slot may be): what a code takes, its words and
+// its example are the table's.
 //
 // Meaning, not paint: the program names the colour roles and the role sheet (roles.css) holds the
 // colour of each. A colour value in a page script fails: a hex colour (`#5b80a5`, `#fff`), a colour
@@ -42,7 +44,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import ts from 'typescript';
-import { stepEngine } from '../src/steps/index.ts';
+import { REPEAT_SLOTS, stepEngine, WHENEVER_ON } from '../src/steps/index.ts';
 import { pageTables } from '../src/workbench/tables.ts';
 
 /** One list of the grammar's words in a page script. */
@@ -365,6 +367,8 @@ interface ServedTables {
   commands: Set<string>;
   blocks: Set<string>;
   texts: Set<string>;
+  /** The codes of the tables the schema serves, each table by what its codes are. */
+  codes: Map<string, Set<string>>;
 }
 
 /** A text long enough to be a row's own writing, not a word every script may use. */
@@ -389,6 +393,10 @@ export function servedTables(script = pageTables()): ServedTables {
     commands: new Set(commands.map((c) => c.id)),
     blocks: new Set(structures.flatMap((x) => (x.block ? [x.block] : []))),
     texts,
+    codes: new Map([
+      ['moments of a whenever row', new Set<string>(WHENEVER_ON.map((x) => x.on))],
+      ['slots of a repeat block', new Set<string>(REPEAT_SLOTS.map((x) => x.slot))],
+    ]),
   };
 }
 
@@ -415,6 +423,10 @@ export function servedCopiesIn(file: string, text: string, served: ServedTables)
     const ids = (list: string[], own: string[] = list) => {
       const commands = new Set(list.filter((x) => served.commands.has(x)));
       const blocks = new Set(own.filter((x) => served.blocks.has(x)));
+      for (const [what, all] of served.codes) {
+        const codes = new Set(own.filter((x) => all.has(x)));
+        if (codes.size > 1) return { found: codes, what };
+      }
       return commands.size > 1
         ? { found: commands, what: 'command ids' }
         : { found: blocks, what: BLOCK_LIST };

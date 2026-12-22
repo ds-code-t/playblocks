@@ -83,13 +83,14 @@ export const LOG_TYPES = [
 /**
  * What a repeat block's slot may be: the option of `repeat()` that holds it, the words the editor
  * shows for it, and, when it goes through a list, what the list is (`items`: elements, a saved list,
- * a key; `rows`: the rows of a table). A slot over items may make the current item the context.
+ * a key; `rows`: the rows of a table). A slot over items may make the current item the context. Its
+ * example is what the slot holds when the editor has just made it, as code writes it.
  */
 export const REPEAT_SLOTS = [
-  { slot: 'times', option: 'times', words: 'times' },
-  { slot: 'while', option: 'while', words: 'while' },
-  { slot: 'until', option: 'until', words: 'until' },
-  { slot: 'every', option: 'forEvery', words: 'for every', over: 'items' },
-  { slot: 'any', option: 'forAny', words: 'for any', over: 'items' },
-  { slot: 'rows', option: 'forEveryRow', words: 'for every row of', over: 'rows' },
+  { slot: 'times', option: 'times', words: 'times', example: '3' },
+  { slot: 'while', option: 'while', words: 'while', example: `'the "Next" Button is enabled'` },
+  { slot: 'until', option: 'until', words: 'until', example: `'the "Next" Button is enabled'` },
+  { slot: 'every', option: 'forEvery', words: 'for every', over: 'items', example: `'the "Order" Rows'` },
+  { slot: 'any', option: 'forAny', words: 'for any', over: 'items', example: "'{{orders}}'" },
+  { slot: 'rows', option: 'forEveryRow', words: 'for every row of', over: 'rows', example: "'shoppers'" },
 ] as const;
