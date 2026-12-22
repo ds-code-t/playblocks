@@ -3,7 +3,7 @@
 status: active
 purpose: Take step 5ao of docs/plan.md: the rest of what pass 5ac found (findings 4 to 7 and 9), to completion
 started: 2026-12-22T18:43:31Z
-last seen: 2026-12-22T21:05:04Z
+last seen: 2026-12-22T21:05:07Z
 inbox mark: 2026-12-22T20:43:59Z
 
 ## Log
@@ -18,3 +18,4 @@ inbox mark: 2026-12-22T20:43:59Z
 - 2026-12-22T19:26:33Z Built: the step a failure names, by its place in the code (Playwright's reports show the spec's line again); a cell's column told by the table; a cell wider than what a stuck column leaves free. Tests run; then findings 6 and 9
 - 2026-12-22T20:31:39Z part 1 rebased on 6b-1, its checks run; it goes right after 5as. Part 2 (whose a page's rows are, the page of a failure, reporters, closed pages, a try that is asked) is built, last in the row
 - 2026-12-22T20:33:29Z claimed step-5ax
+- 2026-12-22T21:05:07Z released step-5ax: a page given that closes leaves the steps nowhere, until their own words lead elsewhere
