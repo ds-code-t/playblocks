@@ -86,14 +86,14 @@ test('a mode word covers the steps under it, and its name tells how they went', 
   };
   await pb('try as "login":', failing);
   expect(resolve('{{login}}')).toBe(false);
-  expect(resolve('{{login.$error.message}}')).toBe('"a" is "b"');
+  expect(resolve('{{login.$error.message}}')).toMatch(/^expected "a" to be "b"/);
   await pb('ensure the "login" Step is failed');
   await pb('try as "login":', async () => void after.push('now'));
   expect(resolve('{{login}}')).toBe(true);
   expect(resolve('{{login.$error}}')).toBeFalsy();
   await pb('try as "line": ensure "a" is "b", then save "x" to the test as "x"');
   expect(resolve('{{line}}')).toBe(false);
-  await expect(pb('ensure as "sure":', failing)).rejects.toThrow(/"a" is "b"/);
+  await expect(pb('ensure as "sure":', failing)).rejects.toThrow(/expected "a" to be "b"/);
   expect(resolve('{{sure}}')).toBe(false);
   expect(after).toEqual(['now']);
 });

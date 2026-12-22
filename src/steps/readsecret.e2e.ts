@@ -155,7 +155,7 @@ test('what a secret is read as stands in no file of a run', async (t) => {
   assert.deepEqual(told, []);
   // The failures say what was compared, masked, and a call's record keeps what is no secret.
   assert.match(said, /Textbox "Note" is "other", not "\*{6}"/);
-  assert.match(said, /\*{6} is "5"/);
+  assert.match(said, /expected \*{6} to be "5"/);
   const call = files.find(([p, text]) => p.endsWith('record.json') && /"name": "send"/.test(text))![1];
   assert.match(call, /"all": \[\s*"\*{6}"\s*\]/);
   assert.match(call, /"sent": "\*{6}",\s*"ok": true/);
