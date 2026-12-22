@@ -1,0 +1,10 @@
+# Chat "build-5b-1221"
+
+status: active
+purpose: Take step 5b of docs/plan.md: the rest of what 2c found (live sessions, a partly ticked box, options lists, the dense screen, shift-click on canvas text, the desktop refs' guard, passkeys on a Row, triggers' world, soft failures), to completion
+started: 2026-12-22T04:02:55Z
+last seen: 2026-12-22T04:02:55Z
+inbox mark: 2026-12-22T04:02:55Z
+
+## Log
+- 2026-12-22T04:02:55Z started: Take step 5b of docs/plan.md: the rest of what 2c found (live sessions, a partly ticked box, options lists, the dense screen, shift-click on canvas text, the desktop refs' guard, passkeys on a Row, triggers' world, soft failures), to completion
