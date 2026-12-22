@@ -8,10 +8,13 @@ import { PbError, type Level } from '../registry/index.ts';
 import type { Snapshot } from '../snapshot/index.ts';
 import type { StepAction, Target } from './grammar.ts';
 
+/** Among a look's states: a box ticked partly (a dash), neither checked nor unchecked. */
+export const PARTLY = 'partly checked';
+
 /**
  * What a person sees of an element: its role (`checkbox`, `combobox`, `textbox` …), its states
- * (`checked`, `disabled`, `editable` for a box that takes typing), the value it holds and what a
- * person reads of it (a field's value, else its text).
+ * (`checked`, `disabled`, `editable` for a box that takes typing, `PARTLY` for one ticked partly), the
+ * value it holds and what a person reads of it (a field's value, else its text).
  */
 export interface Look {
   role: string;

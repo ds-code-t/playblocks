@@ -315,24 +315,32 @@ export function inStatesOf(el: Element, around?: InStates): InStates {
 }
 
 /**
+ * Whether a box is ticked partly (a dash: some of what it stands for is chosen), so neither checked
+ * nor unchecked: the page's own tick says so, or, on what has none or an empty one, `aria-checked`.
+ */
+export function tickedPartly(el: Element): boolean {
+  const own = el.getAttribute(ATTR.checked);
+  return own === 'mixed' || (own !== 'true' && el.getAttribute('aria-checked') === 'mixed');
+}
+
+/**
  * What the markup says of a node's states, noted as the snapshot is taken, each by its word in the
  * grammar: the state table's snapshot rules read them (src/element-types/states.ts).
  */
 export function statesOf(el: Element, role: string, within: InStates, known: Known): string[] {
   const s: string[] = [];
   const attr = (n: string) => el.getAttribute(n);
+  const partly = tickedPartly(el);
   const checked =
-    attr(ATTR.checked) === 'true' ||
-    attr('aria-checked') === 'true' ||
-    (el.hasAttribute('checked') && attr(ATTR.checked) !== 'false');
+    !partly &&
+    (attr(ATTR.checked) === 'true' ||
+      attr('aria-checked') === 'true' ||
+      (el.hasAttribute('checked') && attr(ATTR.checked) !== 'false'));
   // Not ticked is noted where it can be ticked: it says so itself, or it is a control whose value
   // is its tick (the types that say so).
   if (checked) s.push('checked');
   // A box that is partly ticked is neither.
-  else if (
-    attr('aria-checked') !== 'mixed' &&
-    (el.hasAttribute('aria-checked') || rolesOfTypes('value:checked').has(role))
-  )
+  else if (!partly && (el.hasAttribute('aria-checked') || rolesOfTypes('value:checked').has(role)))
     s.push('unchecked');
   if (el.hasAttribute('disabled') || attr('aria-disabled') === 'true' || within.off) s.push('disabled');
   if (el.hasAttribute('selected') || attr('aria-selected') === 'true') s.push('selected');

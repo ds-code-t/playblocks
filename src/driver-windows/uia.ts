@@ -301,8 +301,11 @@ export function uiaToMarkup(root: UiaNode, ids: RuntimeRefs = new RuntimeRefs())
     }
     if (n.enabled === false) a.push('disabled');
     if (n.focused) a.push('data-pb-focused="1"');
-    if (n.toggle) a.push(`data-pb-checked="${n.toggle === 'On'}"`);
-    if (n.toggle && spec.tag !== 'input') a.push(`aria-checked="${n.toggle === 'On'}"`);
+    if (n.toggle) {
+      const tick = n.toggle === 'Indeterminate' ? 'mixed' : n.toggle === 'On';
+      a.push(`data-pb-checked="${tick}"`);
+      if (spec.tag !== 'input') a.push(`aria-checked="${tick}"`);
+    }
     if (n.expand === 'Collapsed') a.push('aria-expanded="false"');
     if (n.expand === 'Expanded' || n.expand === 'PartiallyExpanded') a.push('aria-expanded="true"');
     if (n.selected) a.push('aria-selected="true"');

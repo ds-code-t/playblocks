@@ -108,8 +108,8 @@ interface InputCall {
 }
 
 /**
- * Replays recorded UI Automation trees and records input. Each call to tree()
- * returns the next recorded state (the last one repeats). Runs on any OS.
+ * Replays recorded UI Automation trees and records input. Each input moves on to the next recorded
+ * state (the last one repeats); tree() gives the one it is at. Runs on any OS.
  */
 export class RecordedUiaBackend implements UiaBackend {
   readonly name = 'recorded';
@@ -117,13 +117,10 @@ export class RecordedUiaBackend implements UiaBackend {
   readonly calls: InputCall[] = [];
   readonly states: UiaNode[];
   #i = 0;
-  /** Advance to the next state after each input call instead of after each tree() call. */
-  readonly advanceOnInput: boolean;
 
-  constructor(states: UiaNode[], opts: { advanceOnInput?: boolean } = {}) {
+  constructor(states: UiaNode[]) {
     if (!states.length) throw new PbError('E_INPUT', 'no recorded states');
     this.states = states;
-    this.advanceOnInput = opts.advanceOnInput ?? true;
   }
 
   static fromFile(file: string): RecordedUiaBackend {
@@ -133,7 +130,7 @@ export class RecordedUiaBackend implements UiaBackend {
 
   #rec(fn: string, ...args: unknown[]): Promise<void> {
     this.calls.push({ fn, args });
-    if (this.advanceOnInput && this.#i < this.states.length - 1) this.#i++;
+    if (this.#i < this.states.length - 1) this.#i++;
     return Promise.resolve();
   }
 

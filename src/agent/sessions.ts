@@ -306,8 +306,7 @@ export class SessionManager {
     const context = await s.browser.newContext(options);
     const page = await context.newPage();
     await this.#canvasText(page);
-    // Awaited once the old context is closed, which ends a crashed page's CDP session (see stop).
-    const detached = s.cdp?.detach().catch(() => {});
+    // The old page's DevTools session ends with its context.
     s.cdp = undefined;
     s.cdpDomains = undefined;
     s.cdpSubs = undefined;
@@ -323,7 +322,6 @@ export class SessionManager {
     this.#wire(s, page);
     if (url && url !== 'about:blank') await page.goto(url);
     await old?.close().catch(() => undefined);
-    await detached;
   }
 
   #wire(s: Session, page: Page): void {
@@ -426,13 +424,10 @@ export class SessionManager {
     const s = this.get(id);
     this.sessions.delete(s.id);
     if (this.current === s.id) this.current = [...this.sessions.keys()].at(-1);
-    // A crashed page's CDP session never answers its detach until the page or browser is gone, so
-    // the close comes first and ends it; the detach is awaited after.
-    const detached = s.cdp?.detach().catch(() => {});
+    // Its DevTools session ends with the page.
     s.cdp = undefined;
     if (s.browser) await s.browser.close().catch(() => {});
     else await s.driver.close().catch(() => {});
-    await detached;
     // The session's snapshots go with it.
     rmSync(sessionStore(this.cwd, s.id), { recursive: true, force: true });
     return s.id;

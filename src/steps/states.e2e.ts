@@ -73,7 +73,11 @@ test('every state of an element is told by its row of the state table, as a chec
       <button aria-expanded="true">More</button><button aria-expanded="false">Less</button>
       <details><summary>Notes</summary>n</details>
       <div aria-busy="true"><button>Loading</button></div>
-      <table><tr><td>Ann</td><td></td></tr></table>`);
+      <table><tr><td>Ann</td><td></td></tr></table>
+      <label>All <input type="checkbox" id="all" checked></label><div role="checkbox" aria-checked="mixed">Some</div>`);
+    // The page's own script draws the dash in a native box; nothing in its markup says so.
+    const dash = () => page.locator('#all').evaluate((x: HTMLInputElement) => (x.indeterminate = true));
+    await dash();
     const ok = (s: string) => runSentence(page, s, { timeout: 2000 });
     const no = (s: string) => assert.rejects(runSentence(page, s, { timeout: 800 }), s);
     for (const [line, turned] of [
@@ -95,6 +99,24 @@ test('every state of an element is told by its row of the state table, as a chec
     ]) {
       await ok(line);
       await no(turned);
+    }
+    // A box ticked partly is neither checked nor unchecked, whoever says so.
+    for (const name of ['All', 'Some']) {
+      await no(`ensure the "${name}" Checkbox is checked`);
+      await no(`ensure the "${name}" Checkbox is unchecked`);
+      await ok(`ensure the "${name}" Checkbox is not checked`);
+      await ok(`ensure the "${name}" Checkbox is not unchecked`);
+    }
+    // Set, it ends as said, whichever way its first press goes.
+    for (const [was, to] of [
+      [true, 'checked'],
+      [false, 'checked'],
+      [true, 'unchecked'],
+      [false, 'unchecked'],
+    ] as const) {
+      await page.locator('#all').setChecked(was);
+      await dash();
+      await ok(`set the "All" Checkbox to "${to}", then ensure the "All" Checkbox is ${to}`);
     }
     // As filters, before the type and after it.
     await ok('ensure the checked Checkbox is the "Agree" Checkbox');

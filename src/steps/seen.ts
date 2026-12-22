@@ -3,9 +3,17 @@
 // adapter differ only in how they find the element's node in the frame.
 import { getCategory, typesTelling } from '../element-types/index.ts';
 import { PbError } from '../registry/index.ts';
-import { MARKER_TYPE, markersIn, type Snapshot, type SNode, stateOk, stateWay } from '../snapshot/index.ts';
+import {
+  MARKER_TYPE,
+  markersIn,
+  type Snapshot,
+  type SNode,
+  stateOk,
+  stateWay,
+  tickedPartly,
+} from '../snapshot/index.ts';
 import { currentSettings } from '../settings/index.ts';
-import type { Look, Seen } from './surface.ts';
+import { type Look, PARTLY, type Seen } from './surface.ts';
 
 /** The roles of an element a person types in. */
 const TAKES_TEXT = new Set(['textbox', 'searchbox', 'combobox', 'spinbutton']);
@@ -105,9 +113,12 @@ export function takesTyping(n: SNode): boolean {
 /** An element's role, states and value (the read's, in full), as the frame has them. */
 export function lookOf(n: SNode, value = n.value): Look {
   const field = takesTyping(n);
+  const states = [...n.states];
+  if (field && !states.includes('editable')) states.push('editable');
+  if (tickedPartly(n.el)) states.push(PARTLY);
   return {
     role: n.role,
-    states: field && !n.states.includes('editable') ? [...n.states, 'editable'] : n.states,
+    states,
     ...(value !== undefined ? { value } : {}),
     // What a person reads: a field's value, a bar's words or its number, a label's caption (a
     // WinForms label named "Status" shows "Ready"), else the element's name, else its text.

@@ -28,6 +28,7 @@ import {
   type SNode,
   standsIn,
   thingQuery,
+  tickedPartly,
 } from '../snapshot/index.ts';
 import { hasReference, isReference, lazyValue, resolve, truthy } from '../template/index.ts';
 import { profilesInForce } from './core.ts';
@@ -242,7 +243,7 @@ function pageAdapter(deps: PageDeps): Adapter<PageNode> {
           /^(checkbox|radio|switch)$/.test(n.node.role) ||
           el.matches('input[type=checkbox], input[type=radio]')
         )
-          return n.node.states.includes('checked') || n.node.states.includes('mixed');
+          return n.node.states.includes('checked') || tickedPartly(el);
         return (typed(n) ?? shown(n)) !== '';
       }
       if (shown(n).trim() !== '') return true;

@@ -477,7 +477,8 @@ export function capturePage(opts: CaptureOptions): CaptureResult {
     }
     if (tag === 'input' || tag === 'textarea' || tag === 'select') {
       const f = el as HTMLInputElement;
-      if (f.type === 'checkbox' || f.type === 'radio') parts.push(` data-pb-checked="${f.checked}"`);
+      if (f.type === 'checkbox' || f.type === 'radio')
+        parts.push(` data-pb-checked="${f.type === 'checkbox' && f.indeterminate ? 'mixed' : f.checked}"`);
       else if (tag === 'select') {
         const s = el as HTMLSelectElement;
         parts.push(` data-pb-value="${escA(s.selectedOptions[0]?.textContent?.trim() ?? '')}"`);

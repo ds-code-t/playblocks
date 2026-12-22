@@ -4,8 +4,7 @@
 // stored (cookies, storage, IndexedDB, caches, service workers).
 import type { Page } from '@playwright/test';
 import { defineOp, type OpContext, PbError } from '../registry/index.ts';
-import { openSession } from '../own/index.ts';
-import { outline, type Snapshot } from '../snapshot/index.ts';
+import { outline, type Snapshot, tickedPartly } from '../snapshot/index.ts';
 import {
   diffDigest,
   EMPTY_DIGEST as EMPTY,
@@ -14,6 +13,7 @@ import {
   STORED_KINDS,
   type StateDigest,
 } from '../watch/index.ts';
+import { sessionCdp } from './cdpsession.ts';
 import type { SessionManager } from './sessions.ts';
 
 export { diffDigest, type StateDigest };
@@ -62,7 +62,9 @@ export function shownDigest(sn: Snapshot): Pick<StateDigest, 'page' | 'fields'> 
   const fields: NamedHash[] = [];
   const seen = new Map<string, number>();
   for (const n of sn.inView('human')) {
-    const checks = n.states.filter((x) => x === 'checked' || x === 'unchecked' || x === 'mixed');
+    const checks: string[] = tickedPartly(n.el)
+      ? ['partly checked']
+      : n.states.filter((x) => x === 'checked' || x === 'unchecked');
     if (n.value === undefined && !checks.length) continue;
     const base = `${n.role} ${JSON.stringify(n.name)}`;
     const k = (seen.get(base) ?? 0) + 1;
@@ -222,14 +224,8 @@ export const stateClear = defineOp({
     const before = (await stateDigest.run({ session: i.session }, ctx)) as StateDigest;
     const origin = new URL(s.page.url()).origin;
     await s.context.clearCookies();
-    if (origin && origin !== 'null') {
-      const client = await openSession(s.page);
-      try {
-        await client.send('Storage.clearDataForOrigin', { origin, storageTypes: 'all' });
-      } finally {
-        await client.detach().catch(() => undefined);
-      }
-    }
+    if (origin && origin !== 'null')
+      await (await sessionCdp(s)).send('Storage.clearDataForOrigin', { origin, storageTypes: 'all' });
     const after = (await stateDigest.run({ session: i.session }, ctx)) as StateDigest;
     // What was stored, not what the page shows (clearing storage may change the page's text).
     const d = diffDigest(storedOnly(before), storedOnly(after));

@@ -85,7 +85,7 @@ export {
   thingQuery,
   useNameLists,
 } from './query.ts';
-export { INTERACTIVE } from './roles.ts';
+export { INTERACTIVE, tickedPartly } from './roles.ts';
 export { belongsTo, labelTied, standsIn } from './belongs.ts';
 export { ID_SCOPED, SCOPE_ATTR } from './ids.ts';
 export { contrastRatio, parseBox, REF_FORM, Snapshot } from './snapshot.ts';

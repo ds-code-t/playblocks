@@ -8,7 +8,7 @@ import { test } from 'node:test';
 import { pathToFileURL } from 'node:url';
 import { chromium, type Page } from '@playwright/test';
 import { detectBrowsers } from '../config/index.ts';
-import { queryOne, type Recipe, RECIPES, Snapshot } from '../snapshot/index.ts';
+import { outline, queryOne, type Recipe, RECIPES, Snapshot } from '../snapshot/index.ts';
 import { decodePng } from '../select/index.ts';
 import { boxesShowing, BrowserDriver, shot } from './index.ts';
 // The grammar the queries read descriptions with is put together by the steps module.
@@ -122,6 +122,70 @@ test('the focused element is found by selector, through shadow roots and frames,
     focusedTags((await d.snapshot()).html).join('\n'),
     /^<input data-pb-id="f\d+n\d+" id="framed"[^>]*>$/,
   );
+});
+
+test('a box the page ticks partly and a field a person left invalid are told wherever they stand', async (t) => {
+  const browser = await launch();
+  t.after(() => browser.close());
+  const page = await browser.newPage({ viewport: { width: 800, height: 600 } });
+  const fields = (at: string) =>
+    `<label><input type="checkbox" id="${at}-partly" checked> Some</label> <input type="checkbox" id="${at}-off"> <input type="email" id="${at}-mail">`;
+  await page.setContent(`${fields('page')}
+    <x-open></x-open><x-closed></x-closed>
+    <iframe srcdoc='${fields('frame')}'></iframe>
+    <script>
+      const inside = (mode, html) => class extends HTMLElement {
+        connectedCallback() { (window.roots ??= []).push(this.attachShadow({ mode })); window.roots.at(-1).innerHTML = html; }
+      };
+      customElements.define('x-inner', inside('closed', \`${fields('nested')}\`));
+      customElements.define('x-open', inside('open', \`${fields('open')}<x-inner></x-inner>\`));
+      customElements.define('x-closed', inside('closed', \`${fields('closed')}\`));
+    </script>`);
+  await page.frameLocator('iframe').locator('#frame-mail').waitFor();
+  // The page's own script draws the dash; a person types an address that is none, and leaves.
+  const fieldsOf = (kind: string) =>
+    page.evaluateHandle((k) => {
+      const { roots } = window as unknown as { roots: ShadowRoot[] };
+      return [document, document.querySelector('iframe')!.contentDocument!, ...roots].map(
+        (r) => r.querySelector<HTMLInputElement>(`[id$="-${k}"]`)!,
+      );
+    }, kind);
+  await (await fieldsOf('partly')).evaluate((all) => {
+    for (const x of all) x.indeterminate = true;
+  });
+  const mails = await fieldsOf('mail');
+  const places = ['page', 'frame', 'open', 'nested', 'closed'];
+  assert.deepEqual(
+    (await mails.evaluate((all) => all.map((x) => x.id.split('-')[0]))).sort(),
+    [...places].sort(),
+  );
+  for (const k of places.keys()) {
+    await mails.evaluate((all, at) => all[at].focus(), k);
+    await page.keyboard.type('nobody');
+  }
+  await page.mouse.click(700, 500);
+  const d = new BrowserDriver(page);
+  const made = await worldsMade(page);
+  const { html } = await d.snapshot(RECIPES.step);
+  assert.deepEqual(made, [], 'no script of the reader ran in the page');
+  const tag = (from: string, id: string) =>
+    new RegExp(`<input [^>]*id="${id}"[^>]*>`).exec(from)?.[0] ?? `no ${id}`;
+  for (const at of places) {
+    assert.match(tag(html, `${at}-partly`), /data-pb-checked="mixed"/, at);
+    assert.match(tag(html, `${at}-off`), /data-pb-checked="false"/, at);
+    assert.match(tag(html, `${at}-mail`), /data-pb-user-invalid="1"/, at);
+  }
+  // The reader in the page says the same of the box.
+  const inPage = await d.snapshot({ ...RECIPES.step, base: 'walker' });
+  assert.match(tag(inPage.html, 'open-partly'), /data-pb-checked="mixed"/);
+  // Neither checked nor unchecked, and an agent is told why.
+  const snap = new Snapshot(await d.snapshot(RECIPES.step));
+  const box = snap.nodes.find((n) => n.el.getAttribute('id') === 'page-partly')!;
+  assert.deepEqual(
+    box.states.filter((x) => /checked/.test(x)),
+    [],
+  );
+  assert.match(outline(snap), /checkbox "Some" \[partly checked\]/);
 });
 
 test('in a frame of another site (its own process): the typed value and the focused field', async (t) => {

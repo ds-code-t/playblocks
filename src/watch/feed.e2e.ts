@@ -159,9 +159,10 @@ test('the stamp tells every change from outside, and exactly with the observer',
   const html = `<style>#menu ul { display: none } #menu:hover ul { display: block }</style>
     <input id="a"><input id="c" type="checkbox"><p id="p" aria-selected="false">text</p>
     <div id="menu">Menu<ul><li>Open</li></ul></div><select id="s"><option>One</option><option>Two</option></select>
+    <div id="list" style="height:50px;overflow:auto"><p style="height:300px">long</p></div>
     <div id="open"></div><div id="closed"></div><div style="height:3000px"></div>
     <script>
-      document.getElementById('open').attachShadow({ mode: 'open' }).innerHTML = '<p>inside</p>';
+      document.getElementById('open').attachShadow({ mode: 'open' }).innerHTML = '<p>inside</p><input type="checkbox">';
       window.__closed = document.getElementById('closed').attachShadow({ mode: 'closed' });
       window.__closed.innerHTML = '<p>inside</p>';
     </script>`;
@@ -170,6 +171,24 @@ test('the stamp tells every change from outside, and exactly with the observer',
     ['a new node', (p) => p.evaluate(() => document.body.append(document.createElement('p'))), true],
     ['typing', (p) => p.locator('#a').pressSequentially('ab'), true],
     ['a tick', (p) => p.locator('#c').click(), true],
+    [
+      'a box ticked partly by a script',
+      (p) => p.evaluate(() => ((document.getElementById('c') as HTMLInputElement).indeterminate = true)),
+      false,
+    ],
+    [
+      'a box ticked partly inside an open shadow root',
+      (p) =>
+        p.evaluate(
+          () => (document.getElementById('open')!.shadowRoot!.querySelector('input')!.indeterminate = true),
+        ),
+      false,
+    ],
+    [
+      'a list scrolled by a script',
+      (p) => p.evaluate(() => (document.getElementById('list')!.scrollTop = 40)),
+      false,
+    ],
     ['a menu opened by hover', (p) => p.locator('#menu').hover(), true],
     ['an option chosen', (p) => p.locator('#s').selectOption('Two'), true],
     [

@@ -12,7 +12,7 @@ import { guessOf, isClickable, NAME_LENGTH } from './clickable.ts';
 import { nodeFp } from './fp.ts';
 import type { RevealAction, SNode } from './model.ts';
 import { query, queryOne } from './query.ts';
-import { contentText, INTERACTIVE } from './roles.ts';
+import { contentText, INTERACTIVE, tickedPartly } from './roles.ts';
 import { REF_FORM, type Snapshot } from './snapshot.ts';
 
 /** What of a page its outline lists, and how each line is written. */
@@ -177,6 +177,7 @@ export function saidOfNode(snap: Snapshot, n: SNode): string {
     line += ` =${JSON.stringify(n.value.slice(0, 60))}`;
   // Closed is said only of what opens in place: the roles of the types that carry `expandable`.
   const st = n.states.filter((s) => s !== 'collapsed' || rolesOfTypes('expandable').has(n.role));
+  if (tickedPartly(n.el)) st.push('partly checked');
   if (clicked && !PLAIN.has(n.role)) st.push('clickable');
   if (st.length) line += ` [${st.join(',')}]`;
   if (guess)

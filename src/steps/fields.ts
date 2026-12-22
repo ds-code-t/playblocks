@@ -4,6 +4,9 @@
 // emptied and typed into (filled straight in full access).
 import { PbError } from '../registry/index.ts';
 import { defineDoer } from './doers.ts';
+import { PARTLY } from './surface.ts';
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /** The words that leave a checkable box unchecked; anything else checks it. */
 const OFF = /^(false|no|off|0|unchecked)$/i;
@@ -26,8 +29,19 @@ defineDoer('set', async (a, k) => {
       return k.surface.input(hit, { choose: [want] });
     if (CHECKABLE.has(look.role)) {
       const on = !OFF.test(want.trim());
-      if (look.states.includes('checked') !== on) await k.surface.input(hit, { pointer: 'press' });
-      return;
+      const press = () => k.surface.input(hit, { pointer: 'press' });
+      if (!look.states.includes(PARTLY)) {
+        if (look.states.includes('checked') !== on) await press();
+        return;
+      }
+      // A press on a box ticked partly ticks it or clears it, as the page has it: it is looked at
+      // once the dash is gone (a second at most), and pressed again when it is the other way.
+      await press();
+      for (const end = Date.now() + 1000; ; await sleep(50)) {
+        const now = await k.surface.seen(hit);
+        if (!now || (await now.state(on ? 'checked' : 'unchecked'))) return;
+        if ((await now.state(on ? 'unchecked' : 'checked')) || Date.now() > end) return press();
+      }
     }
     return k.surface.input(hit, { text: want, how: k.mode === 'full' ? 'set' : 'replace' });
   });

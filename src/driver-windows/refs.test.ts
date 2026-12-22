@@ -59,7 +59,10 @@ test('the driver keeps its refs across snapshots and names the live element by i
   const d = await new WindowsDriver(b, { app: 'orders.exe' }).attach();
   const first = await d.snapshot();
   const save = refOf(first.html, 'Save')!;
+  // The click adds a row at the top.
+  await d.act(save, { pointer: 'press' });
   const later = await d.snapshot();
+  assert.equal(refOf(later.html, 'New row'), 'n6', 'the window moved on to its second state');
   assert.equal(refOf(later.html, 'Save'), save);
   assert.equal(refOf(later.html, 'Row 3'), refOf(first.html, 'Row 3'));
   assert.equal(d.liveOf()?.(save), '42.2');

@@ -35,6 +35,7 @@ import {
   captureDomSnapshot,
   type DomTree,
   domRoot,
+  fieldsTold,
   focusedNode,
   documentSheets,
   hoverRulesOfSheets,
@@ -44,7 +45,6 @@ import {
   readDomTree,
   topLayerOf,
   useParser,
-  userInvalidNodes,
 } from './domsnap.ts';
 import {
   type HeldRead,
@@ -246,7 +246,7 @@ export class BrowserDriver implements Driver {
     const elsewhere = Promise.all([
       topLayerOf(cdp, dom),
       focusedNode(cdp, replied, recipe.closedRoots, dom),
-      userInvalidNodes(cdp, dom),
+      fieldsTold(cdp, replied, recipe.closedRoots, dom),
     ]);
     const [shown, reply, px, sheetTexts] = await asked;
     try {
@@ -260,7 +260,7 @@ export class BrowserDriver implements Driver {
           height: 720,
         };
       scale = px;
-      const [topLayer, focused, userInvalid] = await elsewhere;
+      const [topLayer, focused, fields] = await elsewhere;
       const hoverRules = hoverRulesOfSheets(sheetTexts);
       sheets = documentSheets(reply, sheetTexts);
       this.lastSheets = sheets;
@@ -300,7 +300,7 @@ export class BrowserDriver implements Driver {
         px,
         topLayer,
         focused,
-        userInvalid,
+        fields,
         hoverRules,
         imageBg,
       });
@@ -371,12 +371,12 @@ export class BrowserDriver implements Driver {
         if (!owner) return undefined;
         const replied = captureDomSnapshot(fcdp);
         const froot = domRoot(fcdp);
-        const [reply, focused, userInvalid] = await Promise.all([
+        const [reply, focused, fields] = await Promise.all([
           replied,
           focusedNode(fcdp, replied, recipe.closedRoots, froot),
-          userInvalidNodes(fcdp, froot),
+          fieldsTold(fcdp, replied, recipe.closedRoots, froot),
         ]);
-        return { frame, owner, reply, focused, userInvalid };
+        return { frame, owner, reply, focused, fields };
       } catch {
         // A frame that navigated or closed during capture is skipped.
         return undefined;
@@ -387,7 +387,7 @@ export class BrowserDriver implements Driver {
     const nested = page.frames().filter((f) => f !== main && !f.isDetached());
     for (const got of await Promise.all(nested.map(read))) {
       if (!got) continue;
-      const { frame, owner, reply, focused, userInvalid } = got;
+      const { frame, owner, reply, focused, fields } = got;
       try {
         // Its prefix is made from its <iframe> element, in the top page's process.
         const prefix = framePrefix('', backendOf(owner.ref)!);
@@ -397,7 +397,7 @@ export class BrowserDriver implements Driver {
           viewport: { width: owner.inner.w, height: owner.inner.h },
           px: scale,
           focused,
-          userInvalid,
+          fields,
           prefix,
           offset: { x: owner.inner.x, y: owner.inner.y },
         });

@@ -181,6 +181,15 @@ export function feedObserver(
           .slice(0, n)
       : text;
 
+  /** An element's number, its own for as long as it lives. */
+  const numbers = new WeakMap<Element, number>();
+  let lastNumber = 0;
+  const numberOf = (el: Element) => {
+    let n = numbers.get(el);
+    if (!n) numbers.set(el, (n = ++lastNumber));
+    return n;
+  };
+
   // ---- every change of the document, counted ----
   let any = 0;
   let tree = 0;
@@ -226,7 +235,39 @@ export function feedObserver(
   // page (`roots`). A closed root is out of this world's reach; what is drawn there moves Chrome's
   // counters, which the stamp reads too.
   const rooted = new WeakSet<ShadowRoot>();
+  const openRoots: WeakRef<ShadowRoot>[] = [];
   let found = false;
+  // What no mutation tells, though it changes what a read of the page holds: a list, a table or a
+  // panel that scrolled (the window's own scroll is read with the stamp), and what no attribute says
+  // of a field (a box the page ticks partly, one it calls invalid), which at most repaints it: that
+  // is looked for with the stamp.
+  let scrolls = 0;
+  const scrolled = (e: Event) => {
+    if (e.target !== document) scrolls++;
+  };
+  hear(document, 'scroll', scrolled, { passive: true });
+  const UNSAID = ['input[type="checkbox" i]:indeterminate', ':is(input, select, textarea):user-invalid'];
+  let fields = '';
+  const lookAtFields = () => {
+    let now = '';
+    const roots: ParentNode[] = [document];
+    for (const r of openRoots) {
+      const root = r.deref();
+      if (root) roots.push(root);
+    }
+    for (const selector of UNSAID) {
+      now += ';';
+      try {
+        for (const r of roots)
+          for (const e of Array.from(r.querySelectorAll(selector))) now += `${numberOf(e)},`;
+      } catch {
+        // A browser without the word for it: the read does not know it there either.
+      }
+    }
+    if (now === fields) return;
+    fields = now;
+    any++;
+  };
   const inRoots = new MutationObserver((list) => {
     if (!list.length) return;
     any++;
@@ -238,7 +279,9 @@ export function feedObserver(
     if (!r) return;
     if (!rooted.has(r)) {
       rooted.add(r);
+      openRoots.push(new WeakRef(r));
       inRoots.observe(r, every);
+      r.addEventListener('scroll', scrolled, { capture: true, passive: true });
       found = true;
     }
     for (const e of Array.from(r.querySelectorAll('*'))) rootOf(e);
@@ -292,8 +335,6 @@ export function feedObserver(
   type Kept = ChangeEntry & { el: number };
   const log: Kept[] = [];
   const elOf = new WeakMap<Kept, Element>();
-  const numbers = new WeakMap<Element, number>();
-  let lastNumber = 0;
   const secretEls = new WeakSet<Element>();
   const shown = new WeakMap<Element, string>();
   let lastEl: Element | undefined;
@@ -350,11 +391,9 @@ export function feedObserver(
     const sig = `${text}|${value ?? ''}`;
     const was = shown.get(el);
     const now = visible(el);
-    let number = numbers.get(el);
-    if (!number) numbers.set(el, (number = ++lastNumber));
     const entry = {
       t: Date.now(),
-      el: number,
+      el: numberOf(el),
       text,
       name,
       role: el.getAttribute('role') ?? ROLE[el.tagName] ?? 'generic',
@@ -662,7 +701,8 @@ export function feedObserver(
     },
     at() {
       upToDate();
-      return `${any}|${scrollX},${scrollY}|${innerWidth}x${innerHeight}|${performance.timeOrigin}`;
+      lookAtFields();
+      return `${any}|${scrollX},${scrollY},${scrolls}|${innerWidth}x${innerHeight}|${performance.timeOrigin}`;
     },
     roots() {
       upToDate();

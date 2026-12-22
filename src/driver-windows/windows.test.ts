@@ -686,6 +686,7 @@ test('WinForms controls reported as UIA Panes are typed from their window class'
               pane('Full name', 'STATIC', '4', [28, 69, 54, 17]),
               pane('', 'EDIT', '5', [132, 65, 220, 20]),
               pane('I agree', 'BUTTON', '6', [28, 101, 58, 18], { toggle: 'Off' }),
+              pane('All orders', 'BUTTON', '11', [128, 101, 80, 18], { toggle: 'Indeterminate' }),
               pane('Small', 'BUTTON', '7', [28, 133, 50, 18], { localType: 'radio button' }),
               pane('', 'COMBOBOX', '8', [132, 165, 160, 21]),
               pane('', 'msctls_trackbar32', '9', [28, 201, 200, 45]),
@@ -713,6 +714,10 @@ test('WinForms controls reported as UIA Panes are typed from their window class'
   } as never);
   assert.equal(queryOne(snap, 'the "Save" Button').name, 'Save');
   assert.equal(queryOne(snap, 'the "I agree" Checkbox').name, 'I agree');
+  assert.equal(queryOne(snap, 'the unchecked Checkbox').name, 'I agree');
+  // One ticked partly is neither checked nor unchecked.
+  assert.equal(queryOne(snap, 'the Checkbox that is not unchecked').name, 'All orders');
+  assert.ok(outline(snap).includes('checkbox "All orders" [partly checked]'), outline(snap));
   assert.ok(outline(snap).includes('Save'));
   // One label names one control: "Full name" names the field beside it, not the slider below
   // the check box and the radio.

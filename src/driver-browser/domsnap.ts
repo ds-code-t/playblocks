@@ -97,6 +97,14 @@ interface DsReply {
   strings: string[];
 }
 
+/** What the browser's own selector matching tells of the page's fields, by backend id. */
+interface FieldsTold {
+  /** Left invalid by a person (`:user-invalid`: edited, and failing the field's own rules). */
+  invalid: Set<number>;
+  /** Checkboxes the page ticks partly (`:indeterminate`): a dash, neither ticked nor not. */
+  partly: Set<number>;
+}
+
 interface DomSnapOptions {
   /** Hit tests per capture; past this, elements in view are marked as not hit-tested. */
   maxHits: number;
@@ -112,8 +120,8 @@ interface DomSnapOptions {
   /** Backend ids of the top-layer elements, and of the focused element, when known. */
   topLayer?: Set<number>;
   focused?: number;
-  /** Backend ids of the fields a person left invalid (`:user-invalid`), read from outside. */
-  userInvalid?: Set<number>;
+  /** What the reply does not say of the page's fields, asked beside it (`fieldsTold`). */
+  fields?: FieldsTold;
   /** Average colours of background images behind text, by backend id ("r,g,b"). */
   imageBg?: Map<number, string>;
   /** Selectors from the page's style sheets that show content on hover. */
@@ -382,25 +390,88 @@ export async function focusedNode(
   }
 }
 
+const INVALID = ':user-invalid';
+const PARTLY = 'input[type="checkbox" i]:indeterminate';
+
+/** Where a page's fields stand beside its top document: the other documents of the reply, and what may hold a shadow root. */
+function fieldPlaces(reply: DsReply, closedRoots: boolean): { documents: number[]; hosts: number[] } {
+  const documents: number[] = [];
+  const hosts = new Set<number>();
+  reply.documents.forEach((d, di) => {
+    const N = d.nodes;
+    const rootOf = new Map<number, string>();
+    N.shadowRootType?.index.forEach((i, k) => rootOf.set(i, reply.strings[N.shadowRootType!.value[k]]));
+    const seen = new Set<number>();
+    N.nodeName.forEach((name, i) => {
+      if (!/^(INPUT|TEXTAREA|SELECT)$/.test(reply.strings[name])) return;
+      const root = rootOf.get(i);
+      if (!root) {
+        if (di > 0 && !documents.includes(N.backendNodeId[0])) documents.push(N.backendNodeId[0]);
+        return;
+      }
+      if (root === 'user-agent' || (root === 'closed' && !closedRoots)) return;
+      // The reply says that a node is in a shadow root, not in which: it is the root of the nearest
+      // element around it that has one, which a custom element does, and the outermost always.
+      for (let at = N.parentIndex[i]; at >= 0 && !seen.has(at); at = N.parentIndex[at]) {
+        seen.add(at);
+        const outermost = !rootOf.has(at);
+        if (outermost || reply.strings[N.nodeName[at]].includes('-')) hosts.add(N.backendNodeId[at]);
+        if (outermost) break;
+      }
+    });
+  });
+  return { documents, hosts: [...hosts] };
+}
+
 /**
- * The fields a person has left invalid (`:user-invalid`: edited, and failing the field's own
- * rules), by backend id: the browser matches the selector, from outside, with no script in the page.
+ * What the reply does not say of the page's fields: which a person left invalid, and which boxes the
+ * page ticks partly. The browser matches the selectors, from outside, with no script in the page: in
+ * the top document while the reply is on its way, then in each frame's document and each shadow root
+ * that holds a field. Best effort: a failure leaves a field untold.
  */
-export async function userInvalidNodes(
+export async function fieldsTold(
   cdp: CDPSession,
+  reply: DsReply | Promise<DsReply>,
+  closedRoots: boolean,
   root: Promise<number | undefined>,
-): Promise<Set<number>> {
-  try {
-    const top = await root;
-    if (top === undefined) return new Set();
-    const { nodeIds } = (await cdp.send('DOM.querySelectorAll', {
-      nodeId: top,
-      selector: ':user-invalid',
-    })) as { nodeIds: number[] };
-    return new Set(await backendsOf(cdp, nodeIds));
-  } catch {
-    return new Set();
-  }
+): Promise<FieldsTold> {
+  const told: FieldsTold = { invalid: new Set(), partly: new Set() };
+  const match = async (nodeId: number, selector: string) =>
+    ((await cdp.send('DOM.querySelectorAll', { nodeId, selector })) as { nodeIds: number[] }).nodeIds;
+  const tell = async (nodeId: number) => {
+    const [invalid, partly] = await Promise.all([match(nodeId, INVALID), match(nodeId, PARTLY)]);
+    const [i, p] = await Promise.all([backendsOf(cdp, invalid), backendsOf(cdp, partly)]);
+    for (const id of i) told.invalid.add(id);
+    for (const id of p) told.partly.add(id);
+  };
+  const others = async () => {
+    const { documents, hosts } = fieldPlaces(await reply, closedRoots);
+    const roots = await Promise.all(
+      hosts.map(async (backendNodeId) => {
+        const { node } = (await cdp.send('DOM.describeNode', { backendNodeId })) as {
+          node: { shadowRoots?: { backendNodeId: number; shadowRootType?: string }[] };
+        };
+        return (node.shadowRoots ?? [])
+          .filter((r) => r.shadowRootType !== 'user-agent')
+          .map((r) => r.backendNodeId);
+      }),
+    );
+    const backendNodeIds = [...documents, ...roots.flat()];
+    if (!backendNodeIds.length) return;
+    const { nodeIds } = (await cdp.send('DOM.pushNodesByBackendIdsToFrontend', { backendNodeIds })) as {
+      nodeIds: number[];
+    };
+    // One question for both in each: most hold neither.
+    await Promise.all(
+      nodeIds.map(async (id) => {
+        if (id && (await match(id, `${INVALID}, ${PARTLY}`)).length) await tell(id);
+      }),
+    );
+  };
+  const top = await root;
+  if (top === undefined) return told;
+  await Promise.all([tell(top), others()].map((p) => p.catch(() => undefined)));
+  return told;
 }
 
 /** A style sheet DevTools lists: its text, and where it comes from. */
@@ -1299,7 +1370,7 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
         if (tag === 'input' || tag === 'textarea' || tag === 'select') {
           const type = (attr(el, 'type') ?? '').toLowerCase();
           if (tag === 'input' && (type === 'checkbox' || type === 'radio'))
-            parts.push(` data-pb-checked="${!!el.checked}"`);
+            parts.push(` data-pb-checked="${opts.fields?.partly.has(el.backend) ? 'mixed' : !!el.checked}"`);
           else if (tag === 'select') {
             const opts2 = el.kids
               .flatMap((k) => (k.name === 'OPTGROUP' ? k.kids : [k]))
@@ -1330,7 +1401,7 @@ export function readDomTree(reply: DsReply, opts: DomSnapOptions): DomTree {
           }
         }
         if (opts.focused !== undefined && opts.focused === el.backend) parts.push(' data-pb-focused="1"');
-        if (opts.userInvalid?.has(el.backend)) parts.push(' data-pb-user-invalid="1"');
+        if (opts.fields?.invalid.has(el.backend)) parts.push(' data-pb-user-invalid="1"');
         if (tag === 'iframe' || tag === 'frame') parts.push(` data-pb-frame="${ref}"`);
         if (tag === 'html') {
           const pw = d.contentWidth !== undefined ? d.contentWidth / scale : dvw;
