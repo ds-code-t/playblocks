@@ -3,7 +3,7 @@
 status: active
 purpose: Take step 5am of docs/plan.md, urgent: what narrows it or a group, and given beyond a browser, to completion
 started: 2026-12-22T17:45:21Z
-last seen: 2026-12-22T18:32:03Z
+last seen: 2026-12-22T18:57:09Z
 inbox mark: 2026-12-22T18:19:51Z
 
 ## Log
@@ -12,3 +12,4 @@ inbox mark: 2026-12-22T18:19:51Z
 - 2026-12-22T17:49:35Z changed what step-5am touches
 - 2026-12-22T18:28:38Z part 1 checked; given on a session and in an app, and the guard on hand-written readers, are built
 - 2026-12-22T18:32:03Z both parts built and rebased; full check runs now, then its e2e files and the mutations, then it goes to main
+- 2026-12-22T18:57:09Z full check passed on parts 1 and 2; 17 e2e files pass; proving the guards now, then the last check and the push
