@@ -4,7 +4,7 @@ status: active
 purpose: Take step 5v of docs/plan.md, urgent: a field answers to its own label (climb in src/snapshot/wordsfirst.ts), to completion
 started: 2026-12-22T12:36:39Z
 last seen: 2026-12-22T13:26:46Z
-inbox mark: 2026-12-22T13:34:47Z
+inbox mark: 2026-12-22T13:46:24Z
 
 ## Log
 - 2026-12-22T12:36:39Z started: Take step 5v of docs/plan.md, urgent: a field answers to its own label (climb in src/snapshot/wordsfirst.ts), to completion
