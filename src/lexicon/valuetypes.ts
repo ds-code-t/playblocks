@@ -135,6 +135,12 @@ export function unitFamily(word: string): { vtype: string; unit: string; size: n
   return undefined;
 }
 
+/** How many milliseconds a unit of time is, of the durations in force (`minutes` is 60000); undefined when it is no unit of time. */
+export function spanUnit(word: string): number | undefined {
+  const family = unitFamily(word);
+  return family && lineOf(family.vtype).some((d) => d.name === 'duration') ? family.size : undefined;
+}
+
 /**
  * A comparison or a conversion that cannot be made: a value with no order, no length, or not one of
  * its type ("N/A" as a number). A step fails saying so; a filter leaves that item out.

@@ -189,6 +189,20 @@ export interface Check {
   popped?: 'filter' | 'exists';
 }
 
+/**
+ * Does the operand mean one thing (`the Cell`, `a Cell`)? A singular with no word that says how many,
+ * and no place that says which.
+ */
+export const meansOne = (o: Operand): o is Thing =>
+  o.kind === 'thing' &&
+  !o.quant &&
+  !o.count &&
+  !o.plural &&
+  !o.nth &&
+  !o.position &&
+  o.pick === undefined &&
+  o.vtype !== 'count';
+
 /** Is the operand several things (the claim agrees with it)? */
 export function isPlural(o: Operand): boolean {
   // A value type reading its left side (`Rows count`) is one value.

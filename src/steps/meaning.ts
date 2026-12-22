@@ -12,7 +12,14 @@
 //   a place word              a coupling of its name, for a value on its right; between two things
 //                             only the shipped ones are told
 //   a how-many word           a quantifier of its name
+//   an order word             a coupling of its name, for a value on its right; in front of a number
+//                             of things only the shipped ones say how many
+//   a unit, a measure         the units of a kind of value in force (an amount of time: `duration`)
+//   a type                    the project's own element type, or its own kind of value
+//   an article, an actor with no name, a position, an option of a save, a run, a track or an end
+//                             nothing yet: only what PlayBlocks ships does anything there
 //
+// A condition word is the branch or the loop its template says, and an actor with a name is that user.
 // A verb gets its meaning from its binder and a mode word from what it says of a failure: a line
 // that holds one with none is refused as it is bound (bind.ts).
 //
@@ -33,7 +40,7 @@ import {
   typesTelling,
   typeTags,
 } from '../element-types/index.ts';
-import { definitionOf, profilesInForce } from '../lexicon/index.ts';
+import { countWordOf, definitionOf, profilesInForce, spanUnit, unitFamily, valueTypeDef } from '../lexicon/index.ts';
 import { blocksDir, blocksRan } from './blocks.ts';
 
 type Why = Pick<Unmeant, 'message' | 'cause'>;
@@ -74,7 +81,7 @@ interface Known {
   defs: Definitions;
   /** The project's folder. */
   cwd: string;
-  /** Whether the project's own types have been read in this process: they may say how a state shows. */
+  /** Whether the project's own types have been read in this process: they are types, and may say how a state shows. */
   types: boolean;
 }
 
@@ -90,6 +97,7 @@ export function meansNothing(q: Asked, { defs, cwd, types }: Known): Why | undef
     return undefined;
   }
   if (shippedWords.has(`${kind}:${key}`)) return undefined;
+  if (!types && (kind === 'type' || kind === 'valuetype')) return undefined;
   const why = saysNothing(q, defs);
   return why && !namedInCode(key, cwd) ? why : undefined;
 }
@@ -153,6 +161,14 @@ function saysNothing(q: Asked, defs: Definitions): Why | undefined {
     case 'claimverb':
     case 'order':
     case 'relation': {
+      if (q.counts)
+        return countWordOf(key)
+          ? undefined
+          : nothing(
+              key,
+              `${adds('order word')}: how many of a thing there are is told only by the shipped order words (at least, at most, more than, fewer than, exactly)`,
+              'in front of a number of things ',
+            );
       if (kind === 'relation' && q.holds === 'thing')
         return nothing(
           key,
@@ -170,13 +186,52 @@ function saysNothing(q: Asked, defs: Definitions): Why | undefined {
         key,
         `${adds('how-many word')} ("quantifier:${key}": { "atLeast": 2 } under meanings in a grammar.json)`,
       );
+    case 'article':
+      return nothing(key, `${adds('article')}: only \`the\` (the one meant) and \`a\` (the first that fits) do`);
+    case 'actor':
+      return nothing(key, `${adds('actor')}: a user is named after \`User\` (User "Ada" clicks …)`);
+    case 'position':
+      return nothing(
+        key,
+        `${adds('position')}: only the shipped ones pick by place (first, last, next, previous, a number)`,
+      );
+    case 'unit':
+      return spanUnit(key) === undefined
+        ? nothing(key, `the grammar in force adds the unit \`${key}\` and nothing says how long it is`)
+        : undefined;
+    case 'measure':
+      return unitFamily(key)
+        ? undefined
+        : nothing(
+            key,
+            `the grammar in force adds the measure \`${key}\` and no kind of value in force is measured in it`,
+          );
+    case 'type':
+      return getCategory(key)
+        ? undefined
+        : nothing(
+            key,
+            `the grammar in force adds the type \`${key}\` and nothing says how one is found (its entry in a *.selectors.yaml, or registerCategory('${key}', …) in the project's blocks/)`,
+          );
+    case 'valuetype':
+      return valueTypeDef(key)
+        ? undefined
+        : nothing(
+            key,
+            `the grammar in force adds the kind of value \`${key}\` and nothing says how one is written (its entry in valuetypes.selectors.yaml, or defineValueType({ name: '${key}', … }) in the project's blocks/)`,
+          );
+    case 'saveoption':
+    case 'runoption':
+    case 'endoption':
+    case 'trackoption':
+      return nothing(key, `${adds('option')}: only the options PlayBlocks ships do anything yet`);
     default:
       return undefined;
   }
 }
 
 /** The calls of the library that give words and types their meanings in code. */
-const DEFINERS = /\b(defineDefinition|registerCategory)\s*\(/;
+const DEFINERS = /\b(defineDefinition|registerCategory|defineValueType)\s*\(/;
 
 /** The blocks folders of a project: its own, and each profile's. */
 function blocksFolders(cwd: string): string[] {

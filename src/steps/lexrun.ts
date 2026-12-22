@@ -3,7 +3,7 @@
 // of the moment, found by the one engine as a step finds them; every relation, text and reading is
 // read from the frame, so nothing runs in the page. A state is what a person sees of the element
 // (`seen.ts`), the same reader a check uses.
-import { customCategory, type Description, getCategory } from '../element-types/index.ts';
+import { customCategory, type Description, getCategory, seeksUnseen } from '../element-types/index.ts';
 import {
   type Adapter,
   DataNode,
@@ -266,6 +266,7 @@ export function stepEvaluator(
     emptyEvery: set.emptyEvery ?? 'fail',
     modifier: set.comparison ?? DEFAULT_MODIFIER,
     profiles: profilesInForce(),
+    unseen: seeksUnseen,
     warn: (msg) => {
       // A step retried while it waits asks the same again: each warning is logged once a while.
       const now = Date.now();
@@ -287,12 +288,13 @@ async function lexCheck(
   end: number,
 ): Promise<{ found: PageNode[]; failed?: PbError }> {
   const { subject, claim } = a.lex!.check!;
-  // What a page shows may not be a value of the type yet (a total still loading): it is looked at
-  // again until the time is up. Written and saved values stay what they are, so they are not.
+  // What a page shows may not be a value of the type yet (a total still loading), or may hold two of
+  // what the claim is about while it changes: it is looked at again until the time is up. Written and
+  // saved values stay what they are, so they are not.
   const live = /"kind":"(?:thing|it)"/.test(JSON.stringify([subject, claim]));
   const look = () =>
     ev.check(subject, claim).catch((e) => {
-      if (live && isNotComparable(e) && Date.now() < end) return undefined;
+      if (live && (isNotComparable(e) || e.code === 'E_AMBIGUOUS') && Date.now() < end) return undefined;
       throw e;
     });
   let r = await look();
@@ -360,11 +362,11 @@ async function lexRead(a: StepAction, q: Operand, p: LexPlace, end: number): Pro
     (q.kind === 'thing' && q.vtype !== 'count' && (q.plural || q.quant === 'every'));
   // So many of a set (`save 2 Rows`): as many as an action takes.
   const counted = q.kind === 'thing' && !!q.count;
-  let items = counted ? (await p.ev.targets(q)).items : await p.ev.set(q);
+  let items = counted ? (await p.ev.targets(q)).items : p.ev.meant(q, await p.ev.set(q));
   if (q.kind === 'thing' && !many && !q.quant && !q.count) {
     while (!items.length && Date.now() < end) {
       await pause();
-      items = await p.ev.set(q);
+      items = p.ev.meant(q, await p.ev.set(q));
     }
     if (!items.length) throw nothingFound(a);
   }
@@ -441,10 +443,8 @@ export async function lexPhrase(a: StepAction, p: LexPlace): Promise<unknown> {
   if (to) {
     // Each member of the object is dragged to the destination; a quantified destination (`to every
     // Panel`) takes each one in turn (the one quantified slot rule keeps the other side to one
-    // element), a plain one its first match.
-    const each = lx.to!.kind === 'thing' && lx.to!.quant !== undefined;
-    for (const s of elements(from.items))
-      for (const d of elements(each ? to.items : to.items.slice(0, 1))) await p.drag(a, s, d);
+    // element), a plain one is the one it names.
+    for (const s of elements(from.items)) for (const d of elements(to.items)) await p.drag(a, s, d);
     return undefined;
   }
   for (const n of elements(from.items)) r = await p.on({ ...a, lex: undefined, target: { it: true } }, n);

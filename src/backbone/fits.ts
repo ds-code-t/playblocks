@@ -219,6 +219,16 @@ function actedOn(engine: Engine, n: N, word: WordDef): unknown {
   return n.a ?? n.b;
 }
 
+/** The slots a piece holds a word of its own in, and the kinds of word that fill them. */
+const SAYS: Record<string, string[]> = {
+  det: ['article'],
+  type: ['type', 'valuetype'],
+  unit: ['unit', 'measure'],
+  options: ['saveoption', 'runoption', 'endoption', 'trackoption'],
+  list: ['runoption'],
+  items: ['saveoption', 'runoption', 'endoption'],
+};
+
 /** A word of a reading that says something, where it stands and what it says it of. */
 export interface Asked {
   at: number;
@@ -233,6 +243,8 @@ export interface Asked {
   adverb?: string;
   /** Its form has no place for an adverb, so a refusal offers none. */
   bare?: true;
+  /** An order word that says how many (`more than 3 Rows`), not how a value compares. */
+  counts?: true;
   /** `of` is the value on its right, held against it: a thing may stand there too when `orThing`. */
   right?: { orThing: boolean };
 }
@@ -250,7 +262,7 @@ function asked(engine: Engine, reading: Reading | Reading[]): Asked[] {
     key: unknown,
     at: number,
     of: SaidOf[],
-    opts: { holds?: 'thing' | 'value'; adverb?: unknown; bare?: true } = {},
+    opts: { holds?: 'thing' | 'value'; adverb?: unknown; bare?: true; counts?: true } = {},
   ): void => {
     if (typeof key !== 'string') return;
     const adverb = typeof opts.adverb === 'string' ? opts.adverb : undefined;
@@ -262,6 +274,7 @@ function asked(engine: Engine, reading: Reading | Reading[]): Asked[] {
       ...(opts.holds ? { holds: opts.holds } : {}),
       ...(adverb ? { adverb } : {}),
       ...(opts.bare ? { bare: true } : {}),
+      ...(opts.counts ? { counts: true } : {}),
     });
     // The adverb is said of the word it stands before.
     if (adverb) out.push({ at, kind: 'adverb', key: adverb, of: [{ is: 'word', kind, key }] });
@@ -387,6 +400,16 @@ function asked(engine: Engine, reading: Reading | Reading[]): Asked[] {
     const many = id === 'of.quant' ? r.word : r.det;
     if (typeof many === 'string' && wordOf(defs, 'quantifier', many))
       ask('quantifier', many, r.at, saidOf(r));
+    if (id === 'order.count' || id === 'order.of') ask('order', r.word, r.at, [], { counts: true });
+    if (id === 'position.end') ask('position', r.word, r.at, []);
+    // An actor with a name is that user, whatever stands before the name; with none, the word is all.
+    if (id === 'actor.self') ask('actor', r.word, r.at, []);
+    // The other words a piece is made with, each a word of its slot's kind: the article, the type
+    // of a thing or of a value, the unit of an amount, and the options of a verb that has its own.
+    for (const [slot, kinds] of Object.entries(SAYS))
+      for (const x of [r[slot]].flat())
+        for (const kind of typeof x === 'string' ? kinds : [])
+          if (wordOf(defs, kind, x as string)) ask(kind, x, r.at, []);
     if (r.states !== undefined) states(r.states, r.at, saidOf(r));
     if (r.filters !== undefined) claim(r.filters, saidOf(r));
     if (id === 'noun.part') {

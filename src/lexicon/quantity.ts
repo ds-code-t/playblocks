@@ -7,6 +7,8 @@
 // and a loop (take). A loop is an action's scope stretched over nested steps, so it takes what an
 // action takes and has no column of its own. To add a how-many word: one row here.
 
+import type { CountWord } from './tree.ts';
+
 interface Quantity {
   /** The word as stored on a thing: its `quant`, or its count's `word` (`exactly` is the bare count). */
   word: string;
@@ -136,6 +138,12 @@ const QUANTITY: readonly Quantity[] = [
 
 export const quantityOf = (word: string | undefined): Quantity | undefined =>
   word === undefined ? undefined : QUANTITY.find((q) => q.word === word);
+
+/** The how-many word an order word is in front of a number of things (`greater than 3 Rows` is more than 3); undefined when it says no count. */
+export function countWordOf(order: string): CountWord | undefined {
+  const word = { 'greater than': 'more than', 'less than': 'fewer than' }[order] ?? order;
+  return quantityOf(word)?.shape === 'count' ? (word as CountWord) : undefined;
+}
 
 /** A how-many word as a thing carries it: its row, and a count's number and how far off it may be. */
 interface HowMany {

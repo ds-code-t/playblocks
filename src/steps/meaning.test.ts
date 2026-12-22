@@ -35,7 +35,94 @@ const words = [
     forms: { ing: 'outweighing', one: 'outweighs', many: 'outweigh' },
     uses: [{ template: 'claimverb' }],
   },
+  { key: 'yon', kind: 'article', about: 'That one.' },
+  { key: 'most', kind: 'quantifier', about: 'More than half of them.', forms: { group: 'most' } },
+  {
+    key: 'heavier than',
+    kind: 'order',
+    about: 'Weighs more.',
+    forms: { word: 'heavier than', count: 'heavier than' },
+    uses: [{ template: 'order.claim' }, { template: 'order.count' }, { template: 'order.of' }],
+  },
+  { key: 'middle', kind: 'position', about: 'The one in the middle.' },
+  { key: 'Robot', kind: 'actor', about: 'A machine does it.', uses: [{ template: 'actor.self' }] },
+  { key: 'boldly', kind: 'mode', about: 'The step may do as it likes.' },
+  { key: 'poke', kind: 'verb', about: 'Pushes a little.', uses: [{ template: 'action.do', accepts: { Obj: 'ActThing' } }] },
+  { key: 'kept warm', kind: 'saveoption', about: 'Saved warm.', tags: ['how'] },
+  { key: 'at leisure', kind: 'runoption', about: 'Runs slowly.' },
+  { key: 'quietly', kind: 'endoption', about: 'Ends with no word.' },
+  { key: 'that was lost', kind: 'trackoption', about: 'It is gone.' },
+  { key: 'fortnight', kind: 'unit', about: 'Two weeks.' },
+  { key: 'stone', kind: 'measure', about: 'Fourteen pounds.', forms: { many: 'stones' } },
+  { key: 'zone', kind: 'valuetype', about: 'A zone of the city.' },
+  { key: 'Gizmo', kind: 'type', about: 'A little machine.' },
 ];
+
+/** Lines that hold each of them, in every place it may stand. */
+const LINES: Record<string, string[]> = {
+  blindly: [
+    'ensure "a" blindly equals "a"',
+    'ensure "a" is blindly "a"',
+    'ensure the "Save" Button text blindly equals "Save"',
+    'click the Button with an identifier that blindly equals "Save"',
+    'if "a" blindly contains "b" then click the "Save" Button',
+    'until "a" blindly contains "b" then click the "Save" Button',
+  ],
+  gently: ['gently click the "Save" Button', 'try gently click the "Save" Button'],
+  archived: [
+    'ensure the "Case 7" Row is archived',
+    'ensure the "Case 7" Row is not archived',
+    'ensure the "Case 7" Row is visible and archived',
+    'ensure the Row and the Table are not archived',
+    'ensure no archived Row exists',
+    'click the Row that is not archived',
+    'in the archived Table, click the "Save" Button',
+    'click the Button in the archived Row',
+    'click the "Save" Button, then ensure it is not archived',
+    'ensure {{x}} is not archived',
+    'ensure "Case 7" is not archived',
+  ],
+  beside: ['ensure the "A" Button is not beside the "B" Button', 'click the Button beside the Table'],
+  outweighs: ['ensure "a" does not outweigh "b"', 'click the Row outweighing "b"'],
+  yon: ['click yon Row', 'ensure yon Row is visible', 'click the Button in yon Row'],
+  most: ['ensure most Rows are visible', 'ensure most of the Rows are visible'],
+  'heavier than': [
+    'ensure the Rows count is heavier than 3',
+    'ensure heavier than 3 Rows are visible',
+    'ensure heavier than 3 of the Rows are visible',
+    'ensure no Row with heavier than 3 Cells exists',
+  ],
+  middle: ['click the middle Row', 'switch to the middle Tab', 'click the middle 2 Rows'],
+  Robot: ['Robot clicks the "A" Button', 'Robot ensures the "A" Button is visible'],
+  boldly: ['boldly click the "A" Button', 'boldly the "A" Button is visible'],
+  poke: ['poke the "A" Button'],
+  'kept warm': ['save "a" kept warm as "x"', 'save "a" to the test kept warm as "x"'],
+  'at leisure': ['run "Checkout" at leisure', 'run "Checkout" at leisure in the background'],
+  quietly: ['pass the test quietly', 'pass the test anyway quietly'],
+  'that was lost': ['track "1" under "order" that was lost'],
+  fortnight: [
+    'wait for 900 fortnights',
+    'wait for the Toast or 2 fortnights',
+    'ensure "3 days" is less than 2 fortnights',
+    'in the last 2 fortnights, ensure the Toast was visible',
+    'whenever every 2 fortnights, click the "A" Button',
+  ],
+  stone: ['ensure the "A" Text is less than 3 stones'],
+  zone: ['ensure the "A" Text is a zone', 'save the "A" Text zone as "z"', 'ensure "a" zone is "a"'],
+  Gizmo: [
+    'ensure no Gizmo exists',
+    'click the Gizmo',
+    'click the "A" Button in the Gizmo',
+    'ensure the "A" Button is a Gizmo',
+  ],
+};
+/** The kinds a project adds no word to, and those whose meaning is the template its word stands in. */
+const NO_LINE: Record<string, string> = {
+  be: 'a rule of the grammar',
+  do: 'a rule of the grammar',
+  reference: 'a rule of the grammar',
+  condition: 'the branch or the loop its template says',
+};
 
 /** A project of its own as the working folder, with these words and what is given of their meanings. */
 async function project(t: TestContext, meanings: object = {}, files: Record<string, string> = {}) {
@@ -74,33 +161,13 @@ const refused = (line: string, word: string) =>
 
 test('a word nothing gives a meaning is refused wherever it stands in a line', async (t) => {
   await project(t);
-  for (const [word, lines] of Object.entries({
-    blindly: [
-      'ensure "a" blindly equals "a"',
-      'ensure "a" is blindly "a"',
-      'ensure the "Save" Button text blindly equals "Save"',
-      'click the Button with an identifier that blindly equals "Save"',
-      'if "a" blindly contains "b" then click the "Save" Button',
-      'until "a" blindly contains "b" then click the "Save" Button',
-    ],
-    gently: ['gently click the "Save" Button', 'try gently click the "Save" Button'],
-    archived: [
-      'ensure the "Case 7" Row is archived',
-      'ensure the "Case 7" Row is not archived',
-      'ensure the "Case 7" Row is visible and archived',
-      'ensure the Row and the Table are not archived',
-      'ensure no archived Row exists',
-      'click the Row that is not archived',
-      'in the archived Table, click the "Save" Button',
-      'click the Button in the archived Row',
-      'click the "Save" Button, then ensure it is not archived',
-      'ensure {{x}} is not archived',
-      'ensure "Case 7" is not archived',
-    ],
-    beside: ['ensure the "A" Button is not beside the "B" Button', 'click the Button beside the Table'],
-    outweighs: ['ensure "a" does not outweigh "b"', 'click the Row outweighing "b"'],
-  }))
-    for (const line of lines) refused(line, word);
+  for (const { key } of words) for (const line of LINES[key]) refused(line, key);
+});
+
+test('every kind of word there is has a word among them, or says why it has none', () => {
+  const tried = new Set(words.map((w) => w.kind));
+  for (const { id } of DEFINITIONS.kinds)
+    assert.ok(tried.has(id) !== !!NO_LINE[id], `${id}: a word of it here with its lines, or a reason in NO_LINE`);
 });
 
 test('a word that has its meaning reads, in every place it may stand', async (t) => {

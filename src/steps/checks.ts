@@ -4,7 +4,7 @@
 // It fails softly where the mode word's meaning says so.
 import { finishedSteps } from '../data/index.ts';
 import { type Description, categoryWord, seeksUnseen } from '../element-types/index.ts';
-import { compare as compareValues, isNotComparable, listHolds, textMatches } from '../lexicon/index.ts';
+import { compare as compareValues, isNotComparable, listHolds, severalFit, textMatches } from '../lexicon/index.ts';
 import { PbError } from '../registry/index.ts';
 import { forUse } from '../template/index.ts';
 import { statusIs, stepStatus } from './background.ts';
@@ -360,23 +360,31 @@ async function one(a: StepAction, t: Target, v: string | undefined, k: DoKit): P
   const presence = aboutPresence(a.expect);
   const type = typeOf(t);
   const asked = a.options ? { ...a, options: { ...a.options, asked: filled(a.options.asked, k) } } : a;
+  // Nothing there is an answer for a check of whether it is there or shown. A claim that it is not
+  // shown holds (`hidden`, `invisible`, `not visible`, `not present`), as Playwright's toBeHidden
+  // does; one that it is (`not hidden`) does not. Else it is looked for again.
+  const absent = presence && seeksUnseen(a.expect as string) !== not;
   let last: Seen | undefined;
   let found = false;
+  let several = 0;
   const ok = await lookUntil(k, async () => {
-    const [hit] = await s.now(a, t, mode);
-    const seen = hit ? await s.seen(hit) : undefined;
-    if (!seen) {
-      last = undefined;
-      // Nothing there: an answer for a check of whether it is there or shown. A claim that it is not
-      // shown holds (`hidden`, `invisible`, `not visible`, `not present`), as Playwright's
-      // toBeHidden does; one that it is (`not hidden`) does not. Else it is looked for again.
-      return presence && seeksUnseen(a.expect as string) !== not;
+    const hits = await s.now(a, t, mode);
+    several = hits.length > 1 && !('it' in t) && !listOf(t) ? hits.length : 0;
+    last = undefined;
+    // `the` is the one meant, so two that fit answer nothing: they are looked at again, since a page
+    // that changes may show both for a moment. That it is not there, or not shown, is so when none is.
+    if (several && !absent) return false;
+    for (const hit of several ? hits : hits.slice(0, 1)) {
+      const seen = await s.seen(hit);
+      if (!seen) continue;
+      found = true;
+      last = seen;
+      if ((await holdsOn(seen, asked, v, type)) === not) return false;
     }
-    found = true;
-    last = seen;
-    return (await holdsOn(seen, asked, v, type)) !== not;
+    return last !== undefined || absent;
   });
   if (ok) return;
+  if (several && !absent) throw severalFit(several, targetLabel(t), `${stepSaid(a)}: `);
   if (!found && !presence) throw await missing(a, t, s, k);
   const showing = a.expect === 'visible' || a.expect === 'displayed';
   // Not there for a person at all: why, from what is there when hidden things count too.

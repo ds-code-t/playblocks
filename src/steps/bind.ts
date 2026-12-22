@@ -41,9 +41,11 @@ import type { KeysBySystem } from '../driver/index.ts';
 import type { Check, Claim, Filter, Operand, Position, Thing, Value, ValueList } from '../lexicon/index.ts';
 import {
   checkQuantifiedSlots,
+  countWordOf,
   DURATION_UNITS,
   comparesValues,
   ORDER_WORDS,
+  spanUnit,
   unitFamily,
   valueTypeDef,
 } from '../lexicon/index.ts';
@@ -106,14 +108,16 @@ function textOf(tok: string): string {
   return v.text;
 }
 
-/** The milliseconds of a unit of time, from the duration's definition. */
-const UNIT_MS: Readonly<Record<string, number>> = DURATION_UNITS;
+/** So many of a unit of time in milliseconds, the unit as long as the durations in force say. */
+function spanOf(count: number, unit: Reading | undefined): number {
+  const ms = spanUnit(str(unit) ?? '');
+  if (ms === undefined) throw new PbError('E_INPUT', `nothing says how long ${str(unit)} is, as a unit of time`);
+  return count * ms;
+}
 
 /** An amount of time in milliseconds (`2 minutes`). */
-function msOf(n: N): number | undefined {
-  if (idOf(n) !== 'lit.amount') return undefined;
-  return Number(n.count) * (UNIT_MS[str(n.unit) ?? ''] ?? 1);
-}
+const msOf = (n: N): number | undefined =>
+  idOf(n) === 'lit.amount' ? spanOf(Number(n.count), n.unit as Reading) : undefined;
 
 /** A value slot of a verb as text: a written value, a reference, a number, an amount of time. */
 function slotText(r: Reading | undefined): string | undefined {
@@ -406,7 +410,7 @@ function operand(r: Reading, c: BindCtx): Operand {
                   )[str(det.word) ?? ''] ?? (str(det.word) as string),
               }
             : isNode(det) && idOf(det) === 'order.of'
-              ? { word: det.word as string, n: n(det.count) }
+              ? orderedCount(det, c)
               : isNode(det) && idOf(det) === 'of.number'
                 ? { word: 'exactly', n: n(det.count) }
                 : undefined;
@@ -420,10 +424,7 @@ function operand(r: Reading, c: BindCtx): Operand {
         return { ...base, quant: w };
       }
       if (isNode(det) && idOf(det) === 'order.of')
-        return {
-          ...base,
-          count: { word: det.word as never, n: Number.parseInt(String(det.count), 10), ...within },
-        };
+        return { ...base, count: { ...orderedCount(det, c), ...within } };
       if (isNode(det) && idOf(det) === 'of.number')
         return { ...base, count: { word: 'exactly', n: Number.parseInt(String(det.count), 10), ...within } };
       throw cannot(r, c.line, 'this how-many word cannot be read');
@@ -528,14 +529,12 @@ function partsOn(of: Operand, parts: Reading, at: N, c: BindCtx): Operand {
   return cur;
 }
 
-/** An ordering word as a how-many (`greater than` is `more than` in front of a count). */
-const COUNT_OF: Record<
-  string,
-  Thing['count'] extends infer C ? (C extends { word: infer W } ? W : never) : never
-> = {
-  'greater than': 'more than',
-  'less than': 'fewer than',
-};
+/** An order word in front of a number of things, as the how-many it is (`greater than 3 Rows`, `at least 2 of the Rows`). */
+function orderedCount(det: N, c: BindCtx): NonNullable<Thing['count']> & { n: number } {
+  const word = countWordOf(str(det.word) ?? '');
+  if (!word) throw cannot(det, c.line, `"${str(det.word)}" does not say how many`);
+  return { word, n: Number.parseInt(String(det.count), 10) };
+}
 
 function thingOf(r: N, c: BindCtx): Operand {
   const t: Thing = { kind: 'thing', states: [], filters: [] };
@@ -547,8 +546,7 @@ function thingOf(r: N, c: BindCtx): Operand {
     if (idOf(det) === 'det.number') t.count = { word: 'exactly', n: Number(det.count) };
     else if (idOf(det) === 'det.only')
       t.count = { word: 'the only', n: det.count !== undefined ? Number(det.count) : 1 };
-    else if (idOf(det) === 'order.count')
-      t.count = { word: COUNT_OF[str(det.word) ?? ''] ?? (det.word as never), n: Number(det.count) };
+    else if (idOf(det) === 'order.count') t.count = orderedCount(det, c);
   }
   if (r.number === 'many') t.plural = true;
   // `next` and `previous` are positions from "it":
@@ -685,7 +683,7 @@ function claimOf(r: Reading, c: BindCtx): Bound {
     if (idOf(w) === 'relation.filter' && isNode(w.obj) && idOf(w.obj as N) === 'noun.window') {
       const win = w.obj as N;
       const k = isNode(win.position) && win.position.count !== undefined ? Number(win.position.count) : 1;
-      return { ...b, within: k * (UNIT_MS[str(win.unit) ?? ''] ?? 1000) };
+      return { ...b, within: spanOf(k, win.unit as Reading) };
     }
     return { ...b, where: filterOf(w, c) };
   };
@@ -2222,7 +2220,7 @@ function bindStep(n: N, c: BindCtx): Built {
 
 /** A span of time in a whenever line (`5 seconds`), in ms. */
 const spanMs = (r: unknown): number | undefined =>
-  isNode(r as Reading) ? Number((r as N).count) * (UNIT_MS[str((r as N).unit) ?? ''] ?? 1) : undefined;
+  isNode(r as Reading) ? spanOf(Number((r as N).count), (r as N).unit as Reading) : undefined;
 
 /** What each when template (and its tag) watches for. */
 const WHEN_ON: Record<string, WheneverRow['on']> = Object.fromEntries(
@@ -2292,7 +2290,7 @@ function nearestThing(step: N, whole: boolean, engine: Engine): N | undefined {
 
 /** A span of time as the reading of `5 seconds`: the largest unit it is a whole number of. */
 function spanReading(ms: number): N {
-  const [unit, size] = Object.entries(UNIT_MS)
+  const [unit, size] = Object.entries(DURATION_UNITS)
     .sort((a, b) => b[1] - a[1])
     .find(([, u]) => ms >= u && ms % u === 0) ?? ['millisecond', 1];
   return { is: 'when.span', at: 0, count: String(ms / size), unit } as N;
@@ -2609,7 +2607,7 @@ function openerAction0(o: N, chain: N, c: BindCtx): StepAction {
     // `in the last 5 seconds, …`: the window the checks after it look back over.
     const win = f0.obj as N;
     const k = isNode(win.position) && win.position.count !== undefined ? Number(win.position.count) : 1;
-    return { word: word('group'), group: [], window: k * (UNIT_MS[str(win.unit) ?? ''] ?? 1000) };
+    return { word: word('group'), group: [], window: spanOf(k, win.unit as Reading) };
   }
   const filters = many(head.filters);
   const name = isNode(o.naming) ? textOf(o.naming.name as string) : undefined;

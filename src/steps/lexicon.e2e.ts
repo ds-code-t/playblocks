@@ -43,14 +43,14 @@ test('the locked grammar on a page: checks', async (t) => {
   const ok = (s: string) => runSentence(page, s, { timeout: 300 });
   const fails = (s: string) => assert.rejects(runSentence(page, s, { timeout: 300 }), Error, s);
   // In-chain quantifiers: the Row with every Checkbox checked is the first one.
-  await ok('ensure the Row has no Checkbox that is not checked');
+  await ok('ensure a Row has no Checkbox that is not checked');
   await ok('ensure every Row with a Checkbox that is checked has exactly 2 Checkboxes');
-  await ok('ensure the Row has no Checkbox that is checked');
+  await ok('ensure a Row has no Checkbox that is checked');
   await fails('ensure every Row with no Checkbox that is not checked contains "zz"');
   // Counts after the filters.
-  await ok('ensure the Row has exactly 1 checked Checkbox');
-  await ok('ensure the Row with at least 2 checked Checkboxes');
-  await fails('ensure the Row with more than 2 checked Checkboxes');
+  await ok('ensure a Row has exactly 1 checked Checkbox');
+  await ok('ensure a Row with at least 2 checked Checkboxes');
+  await fails('ensure a Row with more than 2 checked Checkboxes');
   // A pick, then a state on it.
   await ok('ensure Checkbox #2 is checked');
   await fails('ensure Checkbox #4 is checked');
@@ -408,7 +408,7 @@ test('what a comparison word reads on a page: what the element holds', async (t)
   await no('ensure the "Notes" Textbox has a value');
   await ok('ensure exactly 4 Textboxes exist');
   await ok('ensure exactly 2 Textboxes that have a value exist');
-  await ok('ensure the Textbox that has no value is visible');
+  await ok('ensure every Textbox that has no value is visible');
   await ok('ensure the Button has a value');
   // A ticked control has a value; a container has one when it holds any text or any control.
   await no('ensure the "Agree" Checkbox has a value');

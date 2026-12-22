@@ -16,7 +16,7 @@ import { convert, handedOff, isOf, valuesIn } from './reading.ts';
 import { isBlankValue, isNotComparable, valueTypeDef } from './valuetypes.ts';
 import type { Claim, Filter, Operand, Position, Thing, Value, ValueList } from './tree.ts';
 import { howManyHolds, howManyTaken, quantityIn, quantityOf } from './quantity.ts';
-import { isPlural } from './tree.ts';
+import { isPlural, meansOne } from './tree.ts';
 import { definitionOf } from './definitions.ts';
 import { asksTruth, countsAs, DataNode, isAnyThing, isDataType } from './data.ts';
 
@@ -85,6 +85,8 @@ interface EvalOptions {
   modifier?: string;
   /** The profiles in force, outermost first (definitions defined per profile apply there). */
   profiles?: string[];
+  /** Whether a state (`not` in front kept) is one of what does not show (hidden, not visible). */
+  unseen?: (state: string) => boolean;
 }
 
 /** One member of a set: an element, or a plain value. */
@@ -164,6 +166,13 @@ function identifierHow(word: string | undefined): string | undefined {
   return word === undefined || word === 'is' || word === 'equals' ? undefined : word;
 }
 
+/** Several fit what `the` says is one: what they fit, and what tells them apart. */
+export const severalFit = (n: number, what: string, before = ''): PbError =>
+  new PbError('E_AMBIGUOUS', `${before}${n} elements match ${what}`, {
+    possibleCause:
+      'this may be because nothing in the description tells them apart: "the" is the one meant (an ordinal, the 2nd ..., or a place, in the "..." Table, says which; "a" takes the first that fits, "every" all of them)',
+  });
+
 // ---------- positions ----------
 
 /** The members a position takes, in order (a range written backwards comes back reversed). */
@@ -227,6 +236,22 @@ export class Evaluator<N> {
     return d && !d.shipped ? d.def : undefined;
   }
 
+  /**
+   * Of what a thing found, what its article means: `the` is the one meant, so two that fit are an
+   * error, and `a` is the first that fits. With a word or a place that says how many, all of them.
+   */
+  meant<T>(o: Operand, found: T[]): T[] {
+    if (found.length < 2 || !meansOne(o)) return found;
+    if (o.article === 'a') return found.slice(0, 1);
+    throw severalFit(found.length, `the ${o.type ?? 'element'} it names`);
+  }
+
+  /** Whether a claim says that the thing is not there, or does not show: true of nothing at all. */
+  ofAbsence(c: Claim): boolean {
+    if (c.kind === 'exists') return !!c.not;
+    return c.kind === 'state' && !!this.opts.unseen?.(c.not ? `not ${c.state}` : c.state);
+  }
+
   /** The members of an operand. */
   async set(o: Operand | Fixed<N>, scope?: N): Promise<Item<N>[]> {
     switch (o.kind) {
@@ -247,8 +272,9 @@ export class Evaluator<N> {
         return Array.isArray(r) ? r.map((node) => ({ node: node as N })) : [{ value: r }];
       }
       case 'of': {
-        const inside = await this.set(o.inside, scope);
-        if (o.vtype === 'count') return [{ value: inside.length }];
+        const found = await this.set(o.inside, scope);
+        if (o.vtype === 'count') return [{ value: found.length }];
+        const inside = this.meant(o.inside, found);
         if (o.vtype === 'matches') {
           const out: Item<N>[] = [];
           // A value type in the pattern's place (`the phone matches in the Address`): its pattern
@@ -507,7 +533,10 @@ export class Evaluator<N> {
       for (const x of object.items) out.push(...(await this.wants(word, x, scope)));
       return out;
     }
-    return (await this.set(object, scope)).map((x) => ('value' in x ? x.value : undefined));
+    const found = await this.set(object, scope);
+    return (object.kind === 'fixed' ? found : this.meant(object, found)).map((x) =>
+      'value' in x ? x.value : undefined,
+    );
   }
 
   /** The number a count names: written, or a template filled in now. */
@@ -736,8 +765,12 @@ export class Evaluator<N> {
         r = await this.partHolds(it, c, scope, type);
         break;
       case 'same': {
-        // is the …: the first element the description finds (a plain singular takes the first match).
-        const first = (await this.set(c.object, scope)).find((x) => 'node' in x);
+        // is the …: the element the description finds.
+        const found = await this.set(c.object, scope);
+        const first = this.meant(
+          c.object,
+          found.filter((x) => 'node' in x),
+        )[0];
         r = 'node' in it && !!first && 'node' in first && (await this.a.same(it.node, first.node));
         break;
       }
@@ -772,7 +805,8 @@ export class Evaluator<N> {
   /**
    * A check: every passes when all members pass (empty: the setting, fail by
    * default), any when at least one does (false on empty), no when none does (true on empty). With
-   * no quantifier, `the X` passes when one member passes; a plural or a count when all do.
+   * no quantifier, `the X` is asked of the one it names, and `a X` passes when one does; a plural or
+   * a count passes when all do. That `the X` is not there, or does not show, holds when no X does.
    */
   async check(subject: Operand, given: Claim, scope?: N): Promise<CheckResult<N>> {
     // A subject read as a value type compares as that type: a value written on the other side with
@@ -793,9 +827,12 @@ export class Evaluator<N> {
       !!inner.vtype &&
       inner.vtype !== 'count' &&
       ((claim.kind === 'state' && !ofValues(claim.state)) || claim.kind === 'same');
-    const members: Item<N>[] = ofElements
+    const found: Item<N>[] = ofElements
       ? (await this.nodes(inner as Thing, scope)).map((node) => ({ node }))
       : await this.set(inner, scope);
+    const absent = meansOne(subject) && this.ofAbsence(claim);
+    // `a` in a check is any one that is as the check says.
+    const members = absent || (meansOne(subject) && subject.article === 'a') ? found : this.meant(subject, found);
     if (claim.kind === 'exists' && !how) {
       const pass = members.length > 0 !== !!claim.not;
       const held = claim.not ? [] : members;
@@ -822,6 +859,7 @@ export class Evaluator<N> {
       pass = onNone !== 'fail';
       if (onNone === 'warn') this.warn(`every ${(subject as Thing).type ?? 'element'}: none was found`);
     } else if (how) pass = howManyHolds(how, passed, n, this.countNumber(how.n));
+      else if (absent) pass = passed === n;
     else if (isPlural(subject)) pass = n > 0 && passed === n;
     else pass = passed > 0;
     return { pass, members: n, passed, held, ...(empty ? { empty } : {}) };
@@ -842,7 +880,7 @@ export class Evaluator<N> {
     // The how-many word says what an action takes (quantity.ts): how many there must be at least,
     // how many are taken at most, in page order. A loop takes the same (for 3 Buttons).
     const how = o.kind === 'thing' ? quantityIn(o) : undefined;
-    if (!how) return { items: await this.set(o, scope) };
+    if (!how) return { items: this.meant(o, await this.set(o, scope)) };
     const th = o as Thing;
     // A word the table does not offer where a word acts (some): "at least one of them" names none.
     if (!how.row.act)

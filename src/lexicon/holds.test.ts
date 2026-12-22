@@ -161,9 +161,10 @@ test('the identifier and the label are compared by naming them', async () => {
     ),
     true,
   );
-  assert.equal(
-    await check(visible(box(where('label', undefined, RE('Name|Email')), { article: 'the' }))),
-    true,
+  // Two fit, and `the` is the one meant.
+  await assert.rejects(
+    check(visible(box(where('label', undefined, RE('Name|Email')), { article: 'the' }))),
+    /2 elements match/,
   );
   assert.equal(await check('the Textbox label containing "Notes" is visible'), false);
   assert.equal(await check('the "Name" Textbox label equals "Name"'), true);

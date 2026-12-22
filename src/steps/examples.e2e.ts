@@ -84,13 +84,16 @@ test('the example of every word that reads or compares a value holds when it is 
     if (/^wait for 1 minute$/.test(w.example!)) continue;
     const id = `${w.kind} ${w.key}`;
     const holds = { ...HOLDS, ...FOR[id] };
-    await page.setContent(`${Object.entries(holds)
-      .map(([k, v]) => `<p aria-label="${k}">${v}</p>`)
-      .join('')}
-      <table><tr><td aria-label="Total">${holds.Total}</td></tr></table>
+    // A name is one thing's: a Total is a Text or a Cell, a Name a Text or a Textbox, as the example says.
+    const other = { Total: / Cell/, Name: / Textbox/ };
+    const texts = Object.entries(holds).filter(([k]) => !other[k as keyof typeof other]?.test(w.example!));
+    const field = (label: string, control: string) =>
+      other[label as keyof typeof other]?.test(w.example!) === false ? '' : `<label>${label} ${control}</label>`;
+    await page.setContent(`${texts.map(([k, v]) => `<p aria-label="${k}">${v}</p>`).join('')}
+      <table>${other.Total.test(w.example!) ? `<tr><td aria-label="Total">${holds.Total}</td></tr>` : ''}</table>
       <table aria-label="People"><tr><td>Ada</td><td><input type="checkbox" checked></td></tr>
         <tr><td>Bo</td><td>Ada</td></tr></table>
-      <label>Name <input value="Ada Lovelace"></label><label>Token <input></label>
+      ${field('Name', '<input value="Ada Lovelace">')}<label>Token <input></label>
       <label>Notes <textarea>a note</textarea></label>`);
     for (const [k, v] of Object.entries({ ...SAVED, ...SAVED_FOR[id] })) data.set(k, v);
     try {
