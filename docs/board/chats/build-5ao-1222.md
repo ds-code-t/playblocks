@@ -3,9 +3,10 @@
 status: active
 purpose: Take step 5ao of docs/plan.md: the rest of what pass 5ac found, to completion
 started: 2026-12-22T17:44:54Z
-last seen: 2026-12-22T17:44:57Z
+last seen: 2026-12-22T17:45:07Z
 inbox mark: 2026-12-22T17:44:54Z
 
 ## Log
 - 2026-12-22T17:44:54Z started: Take step 5ao of docs/plan.md: the rest of what pass 5ac found, to completion
 - 2026-12-22T17:44:57Z claimed step-5ao
+- 2026-12-22T17:45:07Z released step-6a4: a stray claim this chat made by mistake under build-6a4-1222's name (d0152968); 6a.4 stays with build-6a4-1222 as step-6a-4
