@@ -2,6 +2,7 @@
 // asked of two snapshots of it, the one seen before and the one now. A rule tells a thing only where
 // it came, went or changed; one thing that meets several rules is told once, at its loudest.
 import {
+  type Change,
   changesBetween,
   isControl,
   lineOf,
@@ -37,16 +38,16 @@ const squash = (s: string) => s.replace(/\s+/g, ' ').trim();
 const MESSAGE_LENGTH = 200;
 
 const patterns = new Map<string, RegExp>();
-/** Whether a text says one of a rule's words, whole, and not that there is none (`no errors`). */
+/** In front of a word, or after it, what says that there is none of it: `no errors`, `without any errors`, `nothing failed`, `Errors: 0`. */
+const NONE_BEFORE = '(?<!\\b(?:no|0|zero|without|not|nothing|none|never)\\s(?:any\\s|more\\s)?)';
+const NONE_AFTER = '(?!\\s*[:=(-]?\\s*(?:0(?![\\w]|[.,]\\d)|zero\\b|none\\b))';
+/** Whether a text says one of a rule's words, whole, and not that there is none of it. */
 function says(text: string, words: string[]): boolean {
   const key = words.join('|');
   let re = patterns.get(key);
   if (!re) {
     const any = words.map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/ /g, '\\s+')).join('|');
-    patterns.set(
-      key,
-      (re = new RegExp(`(?<!\\b(?:no|0|zero|without)\\s)(?<![\\w-])(?:${any})(?![\\w-])`, 'i')),
-    );
+    patterns.set(key, (re = new RegExp(`${NONE_BEFORE}(?<![\\w-])(?:${any})(?![\\w-])${NONE_AFTER}`, 'i')));
   }
   return re.test(text.replace(/[‘’]/g, "'"));
 }
@@ -63,6 +64,20 @@ function tint(c: [number, number, number] | undefined): 'red' | 'green' | undefi
   if (max === r && Math.abs(g - b) < spread * 0.35) return 'red';
   if (max === g && b < r + spread * 0.6 && r < b + spread * 0.6) return 'green';
   return undefined;
+}
+
+/** Whether a text on show is drawn in another red or green than before. */
+const recoloured = (was: SNode | undefined, n: SNode): boolean =>
+  !!was?.fg && !!n.fg && was.fg.some((x, i) => x !== n.fg![i]) && !!tint(n.fg) && tint(was.fg) !== tint(n.fg);
+
+/** The texts that say the same and took on a colour that shouts: no change of what an element says. */
+function turnedBetween(before: Snapshot, now: Snapshot, known: Change[]): Change[] {
+  const told = new Set(known.flatMap((c) => (c.kind === 'gone' ? [] : [c.n])));
+  return now.nodes.flatMap((n) => {
+    if (!n.fg || n.level === 'hidden' || told.has(n)) return [];
+    const was = before.byRef.get(n.ref);
+    return was && was.level !== 'hidden' && recoloured(was, n) ? [{ kind: 'changed' as const, n, was }] : [];
+  });
 }
 
 const louder = (a: Rank, b: Rank): Rank => (RANKS.indexOf(a) <= RANKS.indexOf(b) ? a : b);
@@ -232,7 +247,7 @@ export function shoutsBetween(
       ...(rule.gone && !left ? { means: rule.gone } : {}),
     });
   }
-  for (const c of changes ?? textsOf(now)) {
+  for (const c of changes ? [...changes, ...turnedBetween(before, now, changes)] : textsOf(now)) {
     const n = c.kind === 'gone' ? c.was : c.n;
     const text = squash(n.role === 'generic' ? ownText(n) : n.name || ownText(n));
     const inside = [n, ...(c.kind === 'gone' ? before : now).ancestors(n)];
@@ -284,6 +299,37 @@ const ownText = (n: SNode): string =>
     .filter((c) => c.nodeType === 3)
     .map((c) => c.textContent)
     .join(' ');
+
+/** Whether an element's words say to wait: a rule's words for it, or a text that is not finished (`Paying...`). */
+export function saysWait(rules: FlagRule[], n: SNode): boolean {
+  const text = squash(n.name || n.text);
+  const waiting = rules.filter((r) => r.on && r.gone);
+  return /(?:…|\.{3})$/.test(text) || !!rankOfWords(waiting, text);
+}
+
+/**
+ * Whether what changed says to wait, so that the page's answer is still to come: the control acted on
+ * is switched off or busy, something loads, or a text now says so (`Please wait`, `Paying...`).
+ */
+export function saysToWait(
+  rules: FlagRule[],
+  before: Snapshot,
+  now: Snapshot,
+  changes: Change[],
+  shouts: Shout[],
+  acted?: string,
+): boolean {
+  const loads = (s: Shout) => rules.some((r) => r.id === s.rule && r.gone);
+  if (shouts.some((s) => s.how !== 'gone' && !s.passed && loads(s))) return true;
+  const says = (n: SNode) => saysWait(rules, n);
+  const off = (n: SNode | undefined) => !!n?.states.some((s) => /^(disabled|busy|inert)$/.test(s));
+  const answered = shouts.some(
+    (s) => s.how !== 'gone' && !s.passed && s.rank !== 'info' && s.n && !says(s.n),
+  );
+  if (answered) return false;
+  if (acted && off(now.byRef.get(acted)) && !off(before.byRef.get(acted))) return true;
+  return changes.some((c) => c.kind !== 'gone' && says(c.n) && (c.kind === 'added' || !says(c.was)));
+}
 
 /** Every text of a page, as if it had just come. */
 const textsOf = (snap: Snapshot): { kind: 'added'; n: SNode }[] =>

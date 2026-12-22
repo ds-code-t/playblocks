@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import '../steps/index.ts';
 import { Snapshot } from '../snapshot/index.ts';
 import { ATTENTION_RULES, type AttentionFlag, withProjectRules } from './attention.ts';
-import { type GlanceFacts, glance } from './glance.ts';
+import { type GlanceFacts, glance, look } from './glance.ts';
 
 /** A page: `#n7` on a tag is its ref, `@x,y,w,h` its box, `!` a click handler, `~r,g,b` its colour. */
 function page(body: string, meta: { url?: string; title?: string; doc?: string } = {}): Snapshot {
@@ -61,7 +61,58 @@ test('the words and the look rank a text: red alone warns, beside an invalid fie
   ]);
   const field = '<input #n3 aria-invalid="true" aria-label="Zip" @10,10,80,20>';
   assert.match(said('Five digits', '200,0,0', field).join('\n'), /"Five digits" turned red \(error\)/);
-  assert.deepEqual(said('No errors found'), ['+ new n8 text "No errors found" since last step']);
+  // A text that says there is none of it is quiet, wherever it says so.
+  for (const none of [
+    'No errors found',
+    'Errors: 0',
+    'Failed (0), passed (12)',
+    'Validation passed without any errors',
+    'No errors were found and nothing failed',
+    'Warnings: none',
+  ])
+    assert.deepEqual(said(none), [`+ new n8 text "${none}" since last step`]);
+  for (const some of ['Errors: 2', 'Error 0x80004005', 'No, it failed', 'Errors 0.5%'])
+    assert.deepEqual(said(some), [`! new n8 text "${some}" (error) since last step`]);
+});
+
+test('a text that only turns red is told, with the words it had; another shade, or red as before, is not', () => {
+  const said = (was: string, now: string, field = '') =>
+    told({
+      before: page(MSG('Balance 12 dollars', was)),
+      now: page(`${field}${MSG('Balance 12 dollars', now)}`),
+      controls: 'never',
+    }).slice(1);
+  assert.deepEqual(said('0,0,0', '200,0,0'), [
+    '! changed n8 text "Balance 12 dollars" turned red (warning) since last step',
+  ]);
+  const field = '<input #n3 aria-invalid="true" aria-label="Zip" @10,10,80,20>';
+  assert.match(said('90,90,90', '200,0,0', field)[0]!, /turned red \(error\)/);
+  assert.deepEqual(said('200,0,0', '190,0,0'), []);
+  assert.deepEqual(said('200,0,0', '0,0,0'), []);
+});
+
+test('what changed says to wait while the control is off, something loads or a text is under way, until an answer comes', () => {
+  const button = (words: string, off = '') => `<button #n7 ${off} @10,100,80,20>${words}</button>`;
+  const waits = (now: string, before = button('Pay')) =>
+    look({
+      rules: ATTENTION_RULES,
+      lines: 40,
+      before: page(before + MSG('')),
+      now: page(now),
+      acted: { ref: 'n7' },
+    }).waits;
+  assert.equal(waits(button('Pay', 'disabled') + MSG('')), true);
+  assert.equal(waits(button('Pay', 'aria-busy="true"') + MSG('')), true);
+  assert.equal(waits(button('Paying...') + MSG('')), true);
+  assert.equal(waits(button('Pay') + MSG('Please wait')), true);
+  assert.equal(
+    waits(`${button('Pay')}${MSG('')}<i #n9 role="progressbar" aria-label="Loading" @10,200,20,20></i>`),
+    true,
+  );
+  // The answer is there, or nothing says to wait.
+  assert.equal(waits(button('Pay', 'disabled') + MSG('Card declined')), false);
+  assert.equal(waits(button('Pay') + MSG('12 rows')), false);
+  assert.equal(waits(button('Pay', 'disabled') + MSG('12 rows'), button('Pay', 'disabled')), false);
 });
 
 test('nothing changed is one line, and a check that is told whole lists the controls', () => {
@@ -253,6 +304,27 @@ test('against the baseline: a success that is missing, a control in another stat
   assert.deepEqual(told({ before: away, now: away, baseline: elsewhere }).slice(1), [
     '! another page (error) baseline: "Checkout" at this step in the golden run',
   ]);
+});
+
+test('beside the golden run, what the last passes show another of each time is not missing', () => {
+  const shop = (row: string, extra = '') =>
+    page(`${PAY}<table @0,200,400,40><tr @0,200,400,20><td @0,200,100,20>${row}</td>
+      <td @100,200,100,20><button data-testid="open-${row}" @100,200,60,20>Open</button></td></tr></table>${extra}`);
+  const help = '<a id="help" href="/help" @10,300,80,20>Help</a>';
+  const side = (...runs: Snapshot[]) => ({
+    said: 'the golden run',
+    pages: runs.map((p) => ({ page: p, texts: [] })),
+  });
+  const missing = (baseline: Parameters<typeof told>[0]['baseline']) =>
+    told({ now: shop('999'), before: shop('999'), baseline }).filter((l) => l.startsWith('- missing'));
+  const against = (...runs: Snapshot[]) => missing(side(...runs));
+  const golden = shop('101', help);
+  assert.deepEqual(against(golden, shop('102', help), shop('103', help)), [
+    '- missing link "Help" baseline: there at this step in the golden run',
+  ]);
+  assert.deepEqual(against(golden, shop('102')), []);
+  // No other pass kept its page: nothing says that the rows are others each time.
+  assert.deepEqual(missing({ ...side(golden), shoutsAlone: true }), []);
 });
 
 test('a project adds a rule of its own for the page, and one that asks for nothing is refused', () => {

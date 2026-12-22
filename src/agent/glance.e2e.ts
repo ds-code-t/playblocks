@@ -2,13 +2,14 @@
 // person sees it, a control with no name included, with the last pass beside it where a saved test
 // holds the step.
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { freshProject } from '../../scripts/testkit.ts';
 import { main } from '../cli/index.ts';
 import { runTests } from '../config/index.ts';
+import { listRecords, resultsDir } from '../record-tools/index.ts';
 import type { Envelope } from '../registry/index.ts';
 import { readHost } from './client.ts';
 
@@ -102,4 +103,91 @@ test('pay for the order', async ({ page }) => {
   );
   const found = await cli('find', /'(.*)'/.exec(table!)![1]!.replace('…', '1042'));
   assert.equal(found.items?.length, 1, JSON.stringify(found));
+});
+
+const ANSWERS = `<!doctype html><title>Till</title>
+<button id="pay">Pay</button> <button id="say">Order</button> <button id="tell">Check</button>
+<p id="answer"></p><p id="balance">Balance 12 dollars</p>
+<script>
+const $ = (id) => document.getElementById(id);
+$('pay').onclick = () => {
+  $('pay').disabled = true;
+  setTimeout(() => { $('answer').textContent = 'Card declined'; $('pay').disabled = false; }, 300);
+};
+$('say').onclick = () => {
+  $('say').textContent = 'Ordering...';
+  setTimeout(() => { $('answer').textContent = 'Order placed'; $('say').textContent = 'Order'; }, 300);
+};
+$('tell').onclick = () => { $('balance').style.color = 'rgb(200, 0, 0)'; };
+</script>`;
+
+test('the answer after a button that is off or says it is busy comes with the click that asked, and a text that only turns red', async (t) => {
+  const server = createServer((_req, res) => {
+    res.writeHead(200, { 'content-type': 'text/html' }).end(ANSWERS);
+  });
+  await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
+  const cwd = freshProject(t, {});
+  const cli = async (...argv: string[]): Promise<Envelope> => main(argv, { out: () => {}, cwd, env: {} });
+  t.after(async () => {
+    await cli('session', 'stop', '--all').catch(() => {});
+    await cli('host', 'stop').catch(() => {});
+    server.close();
+  });
+  assert.ok(
+    (await cli('session', 'start', `http://127.0.0.1:${(server.address() as { port: number }).port}/`)).ok,
+  );
+  const says = async (sentence: string) =>
+    ((await cli('step', sentence)).items ?? []).map(String).filter((l) => l.startsWith('!'));
+  assert.match(
+    (await says('click the "Pay" Button')).join('\n'),
+    /^! new n\d+ text "Card declined" \(error\) since last step$/,
+  );
+  assert.match(
+    (await says('click the "Order" Button')).join('\n'),
+    /^! changed n\d+ text "Order placed" \(success\) since last step$/,
+  );
+  assert.match(
+    (await says('click the "Check" Button')).join('\n'),
+    /^! changed n\d+ text "Balance 12 dollars" turned red \(warning\) since last step$/,
+  );
+});
+
+test("a run that fails at its last step says what the passes had there, and no row's own controls", async (t) => {
+  // Each run has other rows; the message is told in time, or never.
+  const shop = (says: string) => `import { pb, test } from 'playblocks';
+const n = () => Math.floor(Math.random() * 1e6);
+const row = () => { const id = n(); return '<tr><td>' + id + '</td><td><button data-testid="open-' + id + '">Open</button></td></tr>'; };
+test('save it', async ({ page }) => {
+  await page.setContent('<title>Shop</title><button onclick="setTimeout(() => { said.textContent = \\'${says}\\' }, 30)">Save</button>'
+    + '<p id="said"></p><p>Order ' + n() + '</p><table>' + row() + row() + row() + '</table>');
+  await pb('click the "Save" Button');
+  await pb('ensure the "Saved" Text is visible', { timeout: 900 });
+});
+`;
+  const cwd = freshProject(t, {
+    'playwright.config.ts':
+      "import { defineConfig } from 'playblocks';\nexport default defineConfig({ workers: 1 });\n",
+    'save.spec.ts': shop('Saved'),
+  });
+  for (let i = 0; i < 2; i++) await runTests(cwd, {});
+  writeFileSync(join(cwd, 'save.spec.ts'), shop(''));
+  await assert.rejects(runTests(cwd, {}), /Saved/);
+  const cli = async (...argv: string[]): Promise<Envelope> => main(argv, { out: () => {}, cwd, env: {} });
+  t.after(() => cli('host', 'stop').catch(() => {}));
+  const runs = listRecords(resultsDir(cwd));
+  const failed = runs.find((r) => r.status !== 'passed')!;
+  const passed = runs.find((r) => r.status === 'passed')!;
+  const missing = async () =>
+    // A pass may have kept the page as the message came, or the words of it alone.
+    ((await cli('glance', '--run', failed.id)).items ?? [])
+      .map(String)
+      .filter((l) => /missing/.test(l))
+      .map((l) => l.replace('missing text', 'missing'));
+  assert.deepEqual(await missing(), [
+    '! missing "Saved" (success) baseline: shown at this step in the last 2 passes',
+  ]);
+  assert.ok((await cli('runs', 'baseline', passed.id, 'set')).ok);
+  assert.deepEqual(await missing(), [
+    '! missing "Saved" (success) baseline: shown at this step in the golden run',
+  ]);
 });

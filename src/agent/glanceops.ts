@@ -10,6 +10,7 @@ import {
   type RunPages,
   resultsDir,
   runOf,
+  stepOf,
 } from '../record-tools/index.ts';
 import { defineOp, type OpContext, PbError } from '../registry/index.ts';
 import { runSettings, SETTINGS_DEFAULTS } from '../settings/index.ts';
@@ -48,13 +49,8 @@ function runGlance(cwd: string, ref: string, step: number | undefined, lines: nu
   const results = resultsDir(cwd);
   const run = runOf(results, ref);
   const r = pagesOf(results, run);
-  const st = step ?? [...r.steps].find(([, e]) => e.ok === false)?.[0] ?? [...r.steps.keys()].at(-1);
-  const at = st === undefined ? undefined : r.steps.get(st);
-  if (st === undefined || !at)
-    throw new PbError('E_NOT_FOUND', st === undefined ? `${ref} has no steps` : `${ref} has no step ${st}`, {
-      possibleCause: 'its steps may be numbered another way (runs.summary counts them)',
-      candidates: [...r.steps].slice(0, 12).map(([n, e]) => `${n} ${e.msg}`),
-    });
+  const st = step ?? [...r.steps].find(([, e]) => e.ok === false)?.[0] ?? [...r.steps.keys()].at(-1) ?? 0;
+  const at = stepOf(r, st, ref);
   const { rules } = rulesFromFile(cwd);
   const flags = flagsOf(r, st, rules);
   const after = pageAfter(r, st);

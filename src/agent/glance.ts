@@ -24,7 +24,7 @@ import {
 } from '../snapshot/index.ts';
 import type { WatchRow } from '../watch/index.ts';
 import { type AttentionFlag, type FlagRule, type Rank, RANKS } from './attention.ts';
-import { overlaysOf, type Shout, shoutsBetween } from './pageattention.ts';
+import { overlaysOf, saysToWait, saysWait, type Shout, shoutsBetween } from './pageattention.ts';
 import { againstBaseline, type BaselineSide } from './pagebaseline.ts';
 
 export interface GlanceFacts {
@@ -134,7 +134,7 @@ function passing(f: GlanceFacts): Shout[] {
       for (const s of shoutsBetween(f.rules, prev, page)) {
         const left = s.n && f.now.byRef.get(s.n.ref);
         const same = left && left.level !== 'hidden' && left.text === s.n!.text;
-        const waits = f.rules.find((r) => r.id === s.rule)?.gone;
+        const waits = f.rules.find((r) => r.id === s.rule)?.gone || (s.n && saysWait(f.rules, s.n));
         if (s.how !== 'gone' && s.n && !same && !waits)
           out.set(`${s.n.ref} ${s.said}`, { ...s, passed: true });
       }
@@ -279,6 +279,8 @@ interface Seen {
   changes: Told[];
   /** The page is another one, or something on it came, went or changed. */
   changed: boolean;
+  /** What changed says to wait: the page's answer is still to come. */
+  waits: boolean;
 }
 
 export function look(f: GlanceFacts): Seen {
@@ -290,7 +292,12 @@ export function look(f: GlanceFacts): Seen {
     ...passing(f),
   ];
   const changes = changeLines(f, all, new Set(shouts.flatMap((s) => (s.n ? [s.n] : []))));
-  return { shouts, changes, changed: fresh || shouts.some((s) => !s.passed) || changes.length > 0 };
+  return {
+    shouts,
+    changes,
+    changed: fresh || shouts.some((s) => !s.passed) || changes.length > 0,
+    waits: !fresh && saysToWait(rules, before, now, all, shouts, f.acted?.ref),
+  };
 }
 
 /** The glance's lines. */

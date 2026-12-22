@@ -24,8 +24,16 @@ interface BaselinePage {
 export interface StepBaseline {
   /** How a line names it: `the golden run`, `the last pass`, `the last 3 passes`. */
   said: string;
-  /** The newest first. */
+  /**
+   * What the page is compared with first, then what else has to agree: the last passes, the newest
+   * first, after the golden run too, since one run cannot say what is another each time (a row's id).
+   */
   pages: BaselinePage[];
+  /**
+   * The golden run kept its page there and no other pass did, so nothing says which of its controls
+   * are others in each run: only what shouts is compared.
+   */
+  shoutsAlone?: true;
 }
 
 /** A step's sentence however it was written: the grammar's own wording of it. */
@@ -49,23 +57,25 @@ const lines = (sentences: string[]): Line[] => sentences.map((s) => ({ key: word
 const counterpart = (ours: string[], theirs: string[], st: number): number | undefined =>
   spans(lines(ours), lines(theirs)).pairs.find(([a]) => a === st)?.[1];
 
-/** The runs a run is compared with: the golden one, or the last passes. */
-function baselineRuns(all: RunRecord[], r: Pick<RunRecord, 'id' | 'test' | 'startedAt'>): RunRecord[] {
+/** The runs a run is compared with: the golden one, where there is one, and the last passes. */
+function baselineRuns(
+  all: RunRecord[],
+  r: Pick<RunRecord, 'id' | 'test' | 'startedAt'>,
+): { golden?: RunRecord; passes: RunRecord[] } {
   const golden = chooseBaseline(all, r, 'golden');
-  if (golden) return [golden];
-  return Array.from({ length: PASSES }, (_, i) => chooseBaseline(all, r, `rolling:${i + 1}`)).filter(
-    (x): x is RunRecord => !!x,
+  const passes = Array.from({ length: PASSES }, (_, i) => chooseBaseline(all, r, `rolling:${i + 1}`)).filter(
+    (x): x is RunRecord => !!x && x.id !== golden?.id,
   );
+  return { ...(golden ? { golden } : {}), passes };
 }
 
 function baselineAt(
   results: string,
-  runs: RunRecord[],
+  { golden, passes }: ReturnType<typeof baselineRuns>,
   ours: string[],
   st: number,
 ): StepBaseline | undefined {
-  const pages: BaselinePage[] = [];
-  for (const run of runs) {
+  const pageOf = (run: RunRecord): BaselinePage | undefined => {
     const r = pagesOf(results, run);
     const theirs = [...r.steps.values()];
     const at = counterpart(
@@ -74,25 +84,28 @@ function baselineAt(
       st,
     );
     const step = at && theirs[at - 1]?.st;
-    if (!step) continue;
+    if (!step) return undefined;
     const page = pageAfter(r, step)?.file;
     const before = pageBefore(r, step)?.file;
-    pages.push({
+    return {
       ...(page ? { page } : {}),
       ...(before ? { before } : {}),
       texts: page ? [] : appearedAfter(r, step),
-    });
+    };
+  };
+  const first = golden && pageOf(golden);
+  const pages = passes.flatMap((run) => pageOf(run) ?? []);
+  if (first) {
+    // Beside the golden run, a pass that kept no page there says nothing of what varies.
+    const kept = first.page ? pages.filter((p) => p.page) : [];
+    return {
+      said: 'the golden run',
+      pages: [first, ...kept],
+      ...(first.page && pages.length && !kept.length ? { shoutsAlone: true } : {}),
+    };
   }
   if (!pages.length) return undefined;
-  const golden = (runs[0]!.tags ?? []).includes('golden');
-  return {
-    said: golden
-      ? 'the golden run'
-      : pages.length === 1
-        ? 'the last pass'
-        : `the last ${pages.length} passes`,
-    pages,
-  };
+  return { said: pages.length === 1 ? 'the last pass' : `the last ${pages.length} passes`, pages };
 }
 
 /** What step `st` of a run is compared with; none: the step has no counterpart in an earlier run. */

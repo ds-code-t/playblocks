@@ -28,7 +28,7 @@ export interface Doings {
 /** The pages a call read are kept up to this many, and this many elements in all: the first and the latest ones. */
 const PAGES = 24;
 const ELEMENTS = 60_000;
-/** After input that changed nothing yet, the page has this long to answer (ms). */
+/** After input that changed nothing yet, or only what says to wait, the page has this long to answer (ms). */
 const ANSWERS = 500;
 
 /**
@@ -100,6 +100,7 @@ export function sideOf(base: StepBaseline | undefined, cwd: string): BaselineSid
         before: keptPage(p.before, cwd),
         texts: p.texts,
       })),
+      ...(base.shoutsAlone ? { shoutsAlone: true } : {}),
     }
   );
 }
@@ -192,7 +193,7 @@ export async function sessionGlance(
       if (!page) break;
       now = page;
       seen = look(facts(now));
-      if (how === 'asked' || seen.changed || seen.shouts.length) break;
+      if (how === 'asked' || ((seen.changed || seen.shouts.length) && !seen.waits)) break;
       notePage(d, now);
       if (Date.now() >= until || !(await changes(s, stamp, until))) break;
     }

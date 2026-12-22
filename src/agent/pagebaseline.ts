@@ -18,6 +18,8 @@ import { marksOf, rankOfElement, rankOfWords, said, shoutsBetween } from './page
 export interface BaselineSide {
   said: string;
   pages: { page?: Snapshot; before?: Snapshot; texts: string[] }[];
+  /** Nothing says which controls are others in each run (`StepBaseline`): they are not compared. */
+  shoutsAlone?: true;
 }
 
 interface AgainstBaseline {
@@ -103,7 +105,7 @@ export function againstBaseline(rules: FlagRule[], now: Snapshot, base: Baseline
 
   // Controls and headings, by their keys, on every page the baseline kept.
   const pages = base.pages.flatMap((p) => (p.page ? [p.page] : []));
-  if (!pages.length || pages.length < base.pages.length) return { ...none, silent };
+  if (base.shoutsAlone || !pages.length || pages.length < base.pages.length) return { ...none, silent };
   const significant = (s: Snapshot) =>
     s.nodes.filter((n) => shown(n) && (n.role === 'heading' || isControl(s, n)));
   const books = pages.map((p) => bookOf(significant(p)));

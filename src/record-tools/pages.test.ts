@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { type TestContext, test } from 'node:test';
 import { tempDir } from '../../scripts/testkit.ts';
 import type { Entry } from '../records/index.ts';
+import type { PbError } from '../registry/index.ts';
 import { frameOf, loadSnapshot, outline, packFrame, storeFrame } from '../snapshot/index.ts';
 import {
   baselineOfSentences,
@@ -15,6 +16,7 @@ import {
   resultsDir,
   runOf,
 } from './index.ts';
+import { appearedAfter } from './pages.ts';
 
 const page = (words: string) =>
   frameOf({
@@ -87,7 +89,68 @@ test('a step left the first page kept once it was over; the next step acts on it
   assert.equal(pageAfter(pages, 9), undefined);
   // The same page by its pointer, as an operation on a saved snapshot takes it.
   assert.match(outline(loadSnapshot('snap:pay-64e7b26f.st1', cwd)), /"typed"/);
-  assert.throws(() => loadSnapshot('snap:pay-64e7b26f.st9', cwd), /no snapshot/);
+});
+
+test('a step or a page a run does not have is refused with why, and with what it has', (t) => {
+  const { cwd } = project(t, [
+    step(1, 0, 100, 'open the shop'),
+    kept(10, 1, 'empty'),
+    step(2, 200, 100, 'type the card'),
+    kept(210, 2, 'typed'),
+    step(3, 400, 10, 'see it'),
+  ]);
+  const refusal = (ref: string) => {
+    try {
+      loadSnapshot(ref, cwd);
+    } catch (e) {
+      const { code, message, candidates, possibleCause } = e as PbError;
+      return { code, message, candidates, possibleCause };
+    }
+    throw new Error(`${ref} was read`);
+  };
+  const run = 'pay-64e7b26f';
+  const no = refusal(`snap:${run}.st9`);
+  assert.equal(no.code, 'E_NOT_FOUND');
+  assert.equal(no.message, `${run} has no step 9`);
+  assert.deepEqual(no.candidates, ['1 open the shop', '2 type the card', '3 see it']);
+  const unkept = refusal(`snap:${run}.st3`);
+  assert.equal(unkept.message, `step 3 of ${run} (see it): the run kept no page after it`);
+  assert.match(unkept.possibleCause!, /it is the last step/);
+  // The pointers it does have, each read as it is given.
+  assert.equal(unkept.candidates?.length, 1);
+  assert.match(outline(loadSnapshot(unkept.candidates![0]!, cwd)), /"typed"/);
+  assert.match(refusal(`snap:${run}.failure`).possibleCause!, /it passed/);
+});
+
+test("a check at a test's end has the page, or the words, the step before it left", (t) => {
+  const appeared = (t0: number, ...texts: string[]) => ({
+    t: t0,
+    k: 'delta',
+    d: { changes: texts.map((text) => ({ t: t0, text, kind: 'change' })) },
+  });
+  const click = (t0: number, st: number) => ({ t: t0, k: 'input', st, msg: 'click button "Save" at 3,4' });
+  const kept1 = project(t, [
+    step(1, 0, 100, 'save it'),
+    appeared(5, 'the shop'),
+    kept(10, 1, 'empty'),
+    click(20, 1),
+    { t: 50, k: 'frame', st: 1, page: 'Saved' },
+    step(2, 120, 30, 'see it'),
+  ]).pages;
+  assert.match(words(pageAfter(kept1, 1))!, /"Saved"/);
+  assert.match(words(pageAfter(kept1, 2))!, /"Saved"/);
+  // What it is compared with is the page the click met, not the one the check left.
+  assert.match(words(pageBefore(kept1, 2))!, /"empty"/);
+  const noted = project(t, [
+    step(1, 0, 100, 'save it'),
+    appeared(5, 'the shop'),
+    kept(10, 1, 'empty'),
+    click(20, 1),
+    appeared(60, 'Saved'),
+    step(2, 120, 30, 'see it'),
+  ]).pages;
+  assert.equal(pageAfter(noted, 2), undefined);
+  assert.deepEqual(appearedAfter(noted, 2), ['Saved']);
 });
 
 test('a page kept after something else acted is not the page a step left', (t) => {
@@ -144,7 +207,14 @@ test('a step is lined up by its sentence with the last passes, and with the gold
   assert.deepEqual(seen(baselineOfStep(results, run, 2)), ['the last 3 passes', 'typed', 'typed', 'typed']);
   assert.equal(baselineOfStep(results, run, 1), undefined);
   keep(cwd, paid('placed for good'), { day: 1, tags: ['golden'] });
-  assert.deepEqual(seen(baselineOfStep(results, run, 4)), ['the golden run', 'placed for good']);
+  // The last passes are asked beside it: what they show another of each time is no news.
+  assert.deepEqual(seen(baselineOfStep(results, run, 4)), [
+    'the golden run',
+    'placed for good',
+    'placed 4',
+    'placed 3',
+    'placed 2',
+  ]);
 });
 
 test('where a passing run kept no page after a step, the words that came up are what is left of it', (t) => {
@@ -162,8 +232,16 @@ test('where a passing run kept no page after a step, the words that came up are 
     kept(210, 2, 'typed'),
     changes(400, 'Order placed'),
   ]);
-  const run = keep(cwd, paid('declined'), { day: 2, status: 'failed' });
-  assert.deepEqual(seen(baselineOfStep(resultsDir(cwd), run, 2)), ['the last pass', 'Order placed']);
+  const run = keep(cwd, paid('declined'), { day: 4, status: 'failed' });
+  const results = resultsDir(cwd);
+  assert.deepEqual(seen(baselineOfStep(results, run, 2)), ['the last pass', 'Order placed']);
+  // A golden run that kept its page there is alone with it: its controls are compared with nothing.
+  keep(cwd, paid('placed'), { day: 2, tags: ['golden'] });
+  const beside = baselineOfStep(results, run, 2);
+  assert.deepEqual(seen(beside), ['the golden run', 'placed']);
+  assert.equal(beside?.shoutsAlone, true);
+  keep(cwd, paid('placed again'), { day: 3 });
+  assert.equal(baselineOfStep(results, run, 2)?.shoutsAlone, undefined);
 });
 
 test("a live session's sentences find the test that holds the last one and lines up with the most", (t) => {
