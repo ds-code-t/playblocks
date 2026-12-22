@@ -71,7 +71,7 @@ test('whenever lines are one block: rows with their fields, the nested steps ins
     steps: ['log "loaded"', 'fail the test with "too slow"'],
     span: [30, '1000'],
     // The units are the grammar's units of time (the schema's timeUnits), shortest first.
-    units: ['milliseconds', 'seconds', 'minutes', 'hours', 'days'],
+    units: ['milliseconds', 'seconds', 'minutes', 'hours', 'days', 'weeks'],
     fields: { n0: false, sig0: false, n1: true, unit1: true },
     inside: 'pb_line',
     collapsed: '2 triggers',
