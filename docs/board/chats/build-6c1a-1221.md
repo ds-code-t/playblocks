@@ -3,7 +3,7 @@
 status: active
 purpose: Take step 6c-1a of docs/plan.md: profiles, the shape and the grammar (docs/review/2026-12-21-6c-design.md, sections 2, 6 and 7, parts 1 and 2 of 6c-1), to completion
 started: 2026-12-22T05:44:08Z
-last seen: 2026-12-22T07:04:39Z
+last seen: 2026-12-22T07:04:57Z
 inbox mark: 2026-12-22T06:00:37Z
 
 ## Log
