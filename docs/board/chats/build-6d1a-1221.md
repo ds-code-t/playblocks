@@ -3,7 +3,7 @@
 status: active
 purpose: Take step 6d-1a of docs/plan.md: the settings' table and their values (docs/review/2026-12-21-6d-design.md, part 1: when and keepsOnly on every row, the pin on its own block, a reference as a value with its types, the source settings:, the name level), to completion
 started: 2026-12-22T05:44:25Z
-last seen: 2026-12-22T06:26:36Z
+last seen: 2026-12-22T06:52:39Z
 inbox mark: 2026-12-22T06:47:15Z
 
 ## Log
