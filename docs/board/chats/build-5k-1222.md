@@ -3,9 +3,10 @@
 status: active
 purpose: Take step 5k of docs/plan.md: steps under a colon, and a condition, run in the browser, app and place their line says, to completion
 started: 2026-12-22T09:29:56Z
-last seen: 2026-12-22T09:31:48Z
+last seen: 2026-12-22T09:41:45Z
 inbox mark: 2026-12-22T09:29:56Z
 
 ## Log
 - 2026-12-22T09:29:56Z started: Take step 5k of docs/plan.md: steps under a colon, and a condition, run in the browser, app and place their line says, to completion
 - 2026-12-22T09:29:58Z claimed step-5k
+- 2026-12-22T09:41:45Z a browser or an app in front of a line is a context of its own in the plan, and the runner goes there and comes back; first lines right, tests next
