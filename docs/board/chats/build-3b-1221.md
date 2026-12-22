@@ -3,7 +3,7 @@
 status: active
 purpose: Take step 3b of docs/plan.md: phase 7a, Outline, Changes and the glance, to completion
 started: 2026-12-22T00:09:23Z
-last seen: 2026-12-22T01:37:00Z
+last seen: 2026-12-22T01:47:22Z
 inbox mark: 2026-12-22T00:10:13Z
 
 ## Log
@@ -18,3 +18,4 @@ inbox mark: 2026-12-22T00:10:13Z
 - 2026-12-22T01:17:58Z glance e2e passes in Chrome; mending the dialog replies
 - 2026-12-22T01:29:36Z glance done and tested in Chrome; full unit run and docs before the push
 - 2026-12-22T01:37:00Z last checks before the push: the touched e2e files, then the unit tests
+- 2026-12-22T01:47:22Z full check on the rebased build, then the push
