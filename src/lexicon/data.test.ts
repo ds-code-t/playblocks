@@ -36,7 +36,7 @@ test('a Data Table is a list of maps; a Data Row one map; a Data Cell one value 
   assert.deepEqual(await values('Data Rows in {{orders}}'), ['O-1 Ada 5', 'O-2 Bo 12', 'O-3 Ada ']);
   assert.deepEqual(await values('Data Rows containing "Ada" in {{orders}}'), ['O-1 Ada 5', 'O-3 Ada ']);
   assert.deepEqual(await values('the "buyer" Data Cell of the Data Row #2 in {{orders}}'), ['Bo']);
-  assert.deepEqual(await values('Data Cells count in {{orders}}'), [9]);
+  assert.deepEqual(await values(`Data Cells' count in {{orders}}`), [9]);
   assert.equal((await check('every Data Row in {{orders}} contains "O-"')).pass, true);
   assert.equal((await check('the "price" Data Cell of the 3rd Data Row in {{orders}} is empty')).pass, true);
   assert.equal((await check('no Data Row in {{orders}} contains "Cy"')).pass, true);

@@ -522,6 +522,8 @@ export interface Finder {
   scope(q: Query): Promise<Query>;
   /** What `it` is now, in the frame it is in; undefined when nothing is, or it is gone. */
   it(): Promise<{ snap: Snapshot; node: SNode } | undefined>;
+  /** Every element `it` or `them` holds now: the group a check found, or the one element. */
+  held(): Promise<{ snap: Snapshot; node: SNode }[]>;
   /** The element a thing names, or each one of a set (each found again by its identity before its turn). */
   each(a: StepAction, thing: Target, visit: (n: SNode) => Promise<unknown>): Promise<void>;
   /** The element a phrase that gives a name acted on, the last of a set, in the frame it was found in. */
@@ -747,6 +749,12 @@ export function finder(h: DriverHost, o: FinderOptions): Finder {
     if (f && node) foundBy.set(node, f);
     return node && { snap, node };
   };
+  const held = async () => {
+    const q = o.state().prev;
+    if (!q) return [];
+    const snap = await look();
+    return picked(q, await matchAll(snap, q, 'full')).map((node) => ({ snap, node }));
+  };
   return {
     words,
     desc,
@@ -757,13 +765,8 @@ export function finder(h: DriverHost, o: FinderOptions): Finder {
       const { node } = await findWaiting(q);
       return pickOf(q) === undefined ? q : heldQuery(new HeldNode(h, h.last!, node));
     },
-    async it() {
-      const q = o.state().prev;
-      if (!q) return undefined;
-      const snap = await look();
-      const node = picked(q, await matchAll(snap, q, 'full'))[0];
-      return node && { snap, node };
-    },
+    it: async () => (await held())[0],
+    held,
     each,
     acted: (a) => a.nameAs && actedOn.get(a.nameAs),
     them,

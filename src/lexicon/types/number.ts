@@ -113,14 +113,4 @@ export const NUMBERS: ValueTypeDef[] = [
     refuses: { '2.5': 'integer', x: 'number' },
     generate: () => String(Math.floor(Math.random() * 2000) - 1000),
   },
-  {
-    name: 'count',
-    of: 'integer',
-    about: 'How many there are: a whole number from 0. A list read as a count is how many it holds.',
-    takes: (v) => (Array.isArray(v) ? v.length : undefined),
-    narrows: (p) => ((p as number) >= 0 ? undefined : 'it is below 0'),
-    reads: { '0': '0', '12': '12' },
-    refuses: { '-1': 'count', '2.5': 'integer' },
-    generate: () => String(Math.floor(Math.random() * 100)),
-  },
 ];

@@ -51,6 +51,8 @@ interface WordHit {
   ends?: string;
   /** A verb: what its step gives back. */
   gives?: string;
+  /** A member: the element types and value types that have it, each with the kind of value it is there. */
+  of?: Record<string, string>;
   variantOf?: string;
   fixed?: string;
   about?: string;
@@ -106,7 +108,17 @@ const LEXEME_NOTES: Record<string, [string, string, { test(q: string): boolean }
   ],
   ORDINAL: ['A place by number, in front of a type.', '2nd', /^\d+(st|nd|rd|th)$/],
   PICK: ['A pick by number, right after a type; it takes `from last` and a range.', '#2', /^#\d+/],
-  MEMBER: ['A stored member, right after a value or a thing with no space.', '.name', /^\.[A-Za-z0-9]/],
+  DOTTED: ['A stored member, right after a value or a thing with no space.', '.name', /^\.[A-Za-z0-9]/],
+  POSSESSIVE: [
+    'Says that the member after it is of what stands before it: `s` with its mark, or the mark alone after an s.',
+    "'s",
+    /^'s?$/,
+  ],
+  MEMBER: [
+    'A part that a thing or a value names, after a possessive, `its`, `their` or `whose`.',
+    'label',
+    /^$/,
+  ],
   TYPE: ['A type name: one capitalised word or a run of them.', 'Row', /^$/],
 };
 
@@ -172,7 +184,8 @@ export function lookup(query: string, index: Index = indexOf()): Answer {
   const hits: Hit[] = [];
   const templates = new Map(defs.templates.map((t) => [t.id, t]));
   const kinds = new Map(defs.kinds.map((k) => [k.id, k]));
-  const words = new Map(defs.words.map((w) => [w.key, w]));
+  const all = [...defs.words, ...(defs.members ?? [])];
+  const words = new Map(all.map((w) => [`${w.kind} ${w.key}`, w]));
   const madeNames = new Set(defs.templates.flatMap(makesOf));
   const slotUses = (name: string): string[] =>
     defs.templates
@@ -200,9 +213,10 @@ export function lookup(query: string, index: Index = indexOf()): Answer {
       .map(info);
 
   const wordHit = (row: FormRow): WordHit => {
-    const w = words.get(row.key);
+    const w = words.get(`${row.kind} ${row.key}`);
     const kind = kinds.get(row.kind);
-    const fills = (compiled.fills.get(row.key) ?? []).map((f: Filling) => ({
+    const member = row.kind === 'member';
+    const fills = (member ? [] : (compiled.fills.get(row.key) ?? [])).map((f: Filling) => ({
       ...info(templates.get(f.template) as TemplateDef),
       takes: Object.keys(f.accepts).length ? f.accepts : undefined,
       fixedWords: Object.keys(f.words).length ? f.words : undefined,
@@ -224,12 +238,19 @@ export function lookup(query: string, index: Index = indexOf()): Answer {
       ...(w?.opposite ? { opposite: w.opposite } : {}),
       ...(w?.ends ? { ends: w.ends } : {}),
       ...(w?.gives ? { gives: givesText(w.gives) } : {}),
+      ...(member
+        ? {
+            of: Object.fromEntries(
+              defs.words.flatMap((x) => (x.has?.[row.key] ? [[x.key, x.has[row.key]]] : [])),
+            ),
+          }
+        : {}),
       variantOf: w?.variantOf,
       fixed: w?.fixed,
       about: w?.about,
       example: w?.example,
       forms: compiled.forms
-        .filter((f) => f.key === row.key)
+        .filter((f) => f.key === row.key && f.kind === row.kind)
         .map((f) => ({ role: f.role, text: f.text, made: f.made, tags: f.tags })),
       fills,
       open: openTo(row.kind),
@@ -241,7 +262,7 @@ export function lookup(query: string, index: Index = indexOf()): Answer {
     const seen = new Set<string>();
     for (const row of compiled.forms) {
       if (!same(row.text) && !(same(row.key) && row.text === row.key)) continue;
-      const id = `${row.key}|${row.role}|${row.text}`;
+      const id = `${row.kind}|${row.key}|${row.role}|${row.text}`;
       if (seen.has(id)) continue;
       seen.add(id);
       hits.push(wordHit(row));
@@ -299,7 +320,7 @@ export function lookup(query: string, index: Index = indexOf()): Answer {
           about: k.about,
           roles: k.roles,
           complete: k.complete,
-          words: defs.words.filter((w) => w.kind === k.id).map((w) => w.key),
+          words: all.filter((w) => w.kind === k.id).map((w) => w.key),
           templates: [
             ...defs.templates.filter((t) => t.boundTo === k.id).map((t) => t.id),
             ...openTo(k.id).map((t) => t.id),

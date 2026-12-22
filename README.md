@@ -31,7 +31,7 @@ test('approval', async () => {
   await pb('User "Alice" clicks every "Approve" Button');
   await pb('in the "Orders" Table, ensure the number of Rows is at least 2');
   await pb('click the "Delete" Button that is enabled');                                // states narrow what is found
-  await pb('ensure the "Email" Textbox has an "is required" error');                     // markers next to a field
+  await pb(`ensure the "Email" Textbox's error is "is required"`);                     // markers next to a field
   await pb('click the last "Open" Button in the 2nd Section');                           // Sections, Rows, items
   await pb('hover over the "File" Menuitem -> hover over the "Export" Menuitem -> click the "PDF" Menuitem'); // one gesture
   await pb('save the "Order ID" Text as "id"', { name: 'createOrder' });

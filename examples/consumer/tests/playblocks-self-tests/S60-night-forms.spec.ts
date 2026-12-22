@@ -1,5 +1,5 @@
 // The outcome verbs and their states, where comparing a part, a pattern in front of a type, a pattern's matches,
-// a value type's matches, the Rows count, starts with and ends with on what an element shows.
+// a value type's matches, the Rows' count, starts with and ends with on what an element shows.
 import { expect } from '@playwright/test';
 import { pb, resolve, test } from 'playblocks';
 
@@ -27,13 +27,13 @@ test('outcome verbs end in their states', async ({ page }) => {
 
 test('where, patterns, matches and counts', async ({ page }) => {
   await page.setContent(PAGE);
-  await pb('ensure the Textbox with a label equaling "Case Note" is "hello"');
+  await pb(`ensure the Textbox whose label equals "Case Note" is "hello"`);
   await pb('ensure exactly 2 /^Case/ Textboxes exist');
   await pb('ensure the "Case ID" Textbox starts with "C-"');
   await pb('ensure the "Case ID" Textbox ends with "1"');
   await pb('save every phone Match in the Text containing "Call" as "phones"');
   expect(resolve('{{phones}}')).toBeTruthy();
-  await pb('save (the Cells containing "open") count as "open"');
+  await pb(`save (the Cells containing "open")'s count as "open"`);
   expect(String(resolve('{{open}}'))).toBe('2');
   await expect(pb('ensure the "Case ID" Textbox matches /C/', { timeout: 300 })).rejects.toThrow(
     /"matches" is not a known word/,

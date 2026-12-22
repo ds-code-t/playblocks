@@ -124,7 +124,7 @@ test('marked', async ({ page }) => {
   await pb('set the "Note" Textbox to "{{pin}}"');
   await pb('save "' + secret('kept') + '" kept secret as "k"');
   await pb('click the "Ask" Button, then answer "' + secret('dialog') + '" mask to the Dialog');
-  await pb('set the Browser "token" cookie to "' + secret('cookie') + '" mask');
+  await pb('set the Browser\\'s "token" cookie to "' + secret('cookie') + '" mask');
   await pb('verify the "Note" Textbox is "' + secret('check') + '" mask', { timeout: 200 });
   await pb('if the "Gone" Button exists, enter "' + secret('unreached') + '" mask into the "Note" Textbox');
   await pb('log {{$mask(' + [4815, 162342].join('') + ')}}');

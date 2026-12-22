@@ -1,7 +1,7 @@
 // Named elements on a page: what the step grammar calls when a loop names its member
 // (`for every Row as "order":`) or a step saves an element, and when a step's target is
 // `{{order.live}}` or `{{order.query}}`. The data module keeps the named element (description,
-// identity, snapshot) and its default value; this file reads them off a page, or off an app's
+// identity, snapshot) and gives its value; this file reads them off a page, or off an app's
 // frame, and finds them again: one way, on a page and in an app.
 import type { Locator, Page } from '@playwright/test';
 import {
@@ -12,9 +12,8 @@ import {
   nameElement,
   onNamedFallback,
   useNamedFallback,
-  useTypeDefaultValue,
 } from '../data/index.ts';
-import { categoryWord, type Description, getCategory, thingReader } from '../element-types/index.ts';
+import { categoryWord, type Description, thingReader } from '../element-types/index.ts';
 import { type Operand, referencesToThings } from '../lexicon/index.ts';
 import { PbError } from '../registry/index.ts';
 import { flagStep, recordEvent } from '../records/index.ts';
@@ -27,8 +26,6 @@ import { lexMembers, type PageNode, readsValue } from './lexrun.ts';
 import { KeptOnPage, nodeNow, whenFound } from './pagefind.ts';
 import { shownBy } from './seen.ts';
 
-// Each type's definition sets its default value (`defaultValue` in its definition).
-useTypeDefaultValue((type) => getCategory(type)?.defaultValue);
 useNamedFallback(() => {
   const v = (currentSettings() as { namedFallback?: string }).namedFallback;
   return v === 'error' || v === 'silent' ? v : 'warn';
@@ -149,9 +146,10 @@ export function nameNode(
   description: string,
   from: LookedIn,
 ): NamedElement {
-  const snapshot = shownBy(n.snap, n.node);
+  const type = typeNamed(description);
+  const snapshot = shownBy(n.snap, n.node, type);
   const key = new NamedBy(new HeldNode(h, n.snap, n.node).settle(), from);
-  return nameElement(name, { type: typeNamed(description), description, key, snapshot }, currentScope());
+  return nameElement(name, { type, description, key, snapshot }, currentScope());
 }
 
 /**
@@ -165,7 +163,7 @@ export async function nameLocator(
   o: { type: string; description: string; from: LookedIn },
 ): Promise<NamedElement> {
   const now = await nodeNow(loc).catch(() => undefined);
-  const snapshot = (now ? shownBy(now.snap, now.node) : whenFound(loc)) ?? {};
+  const snapshot = (now ? shownBy(now.snap, now.node, o.type) : whenFound(loc)) ?? {};
   const key = new NamedBy(new KeptOnPage(loc), o.from);
   return nameElement(name, { type: o.type, description: o.description, key, snapshot }, currentScope());
 }

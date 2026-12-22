@@ -25,7 +25,7 @@ test('rows redrawn with new ids', async ({ page }) => {
   </script>\`);
   await pb('click every "Go" Button');
   await expect(page).toHaveTitle('AnnBobCy');
-  await pb('ensure the "Name" Textbox "id" attribute is "n"');
+  await pb('ensure the "Name" Textbox\\'s "id" attribute is "n"');
 });
 `;
 

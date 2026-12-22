@@ -1,10 +1,10 @@
-// A written value read through a value type (`"hunter2" mask`, `"{{c}}" hex`, `"{{d}}" date text`), in
+// A written value read through a value type (`"hunter2" mask`, `"{{c}}" hex`, `"{{d}}" date's month`), in
 // whatever slot of a phrase it stands: the plan says which types (`readAs`), and here what the slot
 // gives is converted through them in turn. A doer's kit does it for every slot it reads (`doers.ts`);
 // the runner's own phrases (a dialog's answer, the network, the Clock, the Browser's storage) ask for
 // it themselves.
 import { getTestScope } from '../data/index.ts';
-import { convert } from '../lexicon/index.ts';
+import { readThrough } from '../lexicon/index.ts';
 import {
   addSecret,
   forUse,
@@ -17,13 +17,13 @@ import {
 import { secretsSaid } from './bind.ts';
 import type { Plan, StepAction } from './grammar.ts';
 
-/** The types a slot is written with, by its text in the plan. */
+/** The types and members a slot is read through, by its text in the plan. */
 const typesOf = (a: StepAction, written: string | undefined): string[] =>
   a.readAs?.find((x) => x.written === written)?.types ?? [];
 
 /** What a slot of a phrase gave, read through the types it is written with; `written` is its text in the plan. */
 export function valueReadAs(a: StepAction, written: string | undefined, got: unknown): unknown {
-  return typesOf(a, written).reduce(convert, got);
+  return readThrough(got, typesOf(a, written));
 }
 
 /** The same for a slot whose text leaves PlayBlocks: tagged literals come off, so a masked value is its secret. */

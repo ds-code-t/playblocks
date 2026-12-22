@@ -12,12 +12,13 @@
 // - as a check the two questions come in order: is the set empty, then how do the members tally.
 import { PbError } from '../registry/index.ts';
 import { between, compare, type CompareOptions, kindsHeld, ORDER_WORDS } from './compare.ts';
-import { convert, handedOff, isBareNumber, isOf, plainOf, valuesIn } from './reading.ts';
+import { type MemberDef, memberRead, readsMember } from './members.ts';
+import { handedOff, isBareNumber, isOf, plainOf, readAs, readThrough, valuesIn } from './reading.ts';
 import { isBlankValue, isNoneOfIt, isNotComparable, partOf, valueTypeDef } from './valuetypes.ts';
-import type { Claim, Filter, Operand, Position, Thing, Value, ValueList } from './tree.ts';
+import type { Claim, Filter, Operand, PartFilter, Position, Thing, Value, ValueList } from './tree.ts';
 import { howManyHolds, howManyTaken, quantityIn, quantityOf } from './quantity.ts';
 import { asksThing, isKindOfValue, ofValues, placesThing } from './stands.ts';
-import { isPlural, meansOne } from './tree.ts';
+import { isCount, isPlural, meansOne } from './tree.ts';
 import { definitionOf } from './definitions.ts';
 import { asksTruth, countsAs, DataNode, isAnyThing, isDataType } from './data.ts';
 
@@ -32,8 +33,8 @@ interface Sides {
 export interface Adapter<N> {
   /** Every element of a type (any element when undefined), in page order, inside `within` when given. */
   /**
-   * `how` is a comparison word for the name (with the identifier containing "Case": contain, start
-   * with, end with, match); with none, the name is matched the way the text in front of a type is.
+   * `how` is a comparison word for the name (`whose name contains "Case"`: contain, start with, end
+   * with, match); with none, the name is matched the way the text in front of a type is.
    */
   find(
     type: string | undefined,
@@ -54,8 +55,12 @@ export interface Adapter<N> {
   standing?(set: N[], word: string, others: N[], sides?: Sides): Promise<N[] | undefined>;
   /** The text a value comparison reads (an element's content). */
   text(n: N): Promise<string>;
-  /** A part or a reading of an element (value, content, label, name, number...); default: its default value. */
-  read?(n: N, vtype?: string, type?: string): Promise<unknown>;
+  /** What an element is read as: a member of it (`memberRead`), its value or its text; for a value type, its value. */
+  read?(n: N, as?: string, type?: string): Promise<unknown>;
+  /** How a type defines a member: the kind of value it is, and whether it is a list. */
+  member?(member: string, type?: string): MemberDef | undefined;
+  /** A member of what stands outside the elements (the Page's title, a Browser's cookie); undefined when its type is one. */
+  outside?(of: Thing, member: string, name?: string): Promise<{ value: unknown } | undefined>;
   /** Two handles to the same element. */
   same(a: N, b: N): boolean | Promise<boolean>;
   /** Is the element of this type (the `is a Textbox` claim)? */
@@ -77,6 +82,8 @@ export interface Adapter<N> {
    * is gone, undefined where it names no element. `itself`: no other element stands in for one that is gone.
    */
   named?(v: Value, itself: boolean): Promise<{ nodes: N[]; type: string } | undefined>;
+  /** What a thing finds that no type finds by itself (`the Item of the 3rd "Open" Button`); undefined for every other. */
+  whole?(th: Thing): Promise<N[] | undefined>;
   /** What `it` and `them` stand for here. */
   it?(word: 'it' | 'them'): N[] | unknown | Promise<N[] | unknown>;
 }
@@ -99,8 +106,9 @@ interface EvalOptions {
 /**
  * One member of a set: an element, or a plain value. `none`: the value is plainly none of the type it
  * is read as, and this is why; a check of whether it is the same as one of the type answers no.
+ * `several`: a member that is a list by itself (a Dropdown's options), compared item by item.
  */
-type Item<N> = { node: N } | { value: unknown; none?: PbError };
+type Item<N> = { node: N } | { value: unknown; none?: PbError; several?: true };
 
 interface Fixed<N> {
   kind: 'fixed';
@@ -151,16 +159,9 @@ function plainValue<N>(v: Value, a: Adapter<N>, against?: string): unknown {
     plainOf(x, v.vtype);
     return x;
   }
-  for (const t of [...(v.via ?? []), v.vtype]) x = readAs(x, t);
+  x = readThrough(x, [...(v.via ?? []), v.vtype]);
   return against === undefined ? x : handedOff(x);
 }
-
-/**
- * A value read as a value type. A word that names something a thing holds (its label, its error) is
- * no kind of value: what was read is handed on as it is.
- */
-const readAs = (x: unknown, vtype: string | undefined): unknown =>
-  vtype && valueTypeDef(vtype) ? convert(x, vtype) : x;
 
 /** A value read, or, where it is plainly none of the type it is read as, that it is none and why. */
 async function orNone(read: () => unknown): Promise<{ value: unknown; none?: PbError }> {
@@ -209,9 +210,31 @@ function typedAs(c: Claim, vtype: string): Claim {
   return c;
 }
 
-/** How the finder matches an identifier: `is` and `equals` are its exact match (no mode). */
-function identifierHow(word: string | undefined): string | undefined {
+/** How the finder matches a name: `is` and `equals` are its exact match (no mode). */
+function nameHow(word: string | undefined): string | undefined {
   return word === undefined || word === 'is' || word === 'equals' ? undefined : word;
+}
+
+const NAME = memberRead('name');
+/**
+ * A filter that says what a thing is called, with a written value: the finder's own name match, as
+ * for the words in front of a type, so what a type is found by decides in one place.
+ */
+function saysName(
+  f: Filter | PartFilter,
+): { word: string; names: Value[]; object: Value | ValueList } | undefined {
+  if (f.kind !== 'part' || f.read.length !== 1 || f.read[0] !== NAME) return undefined;
+  const c = f.claim;
+  if (c.kind !== 'couple' || c.and || (c.object.kind !== 'value' && c.object.kind !== 'list'))
+    return undefined;
+  const names =
+    c.object.kind === 'value' ? [c.object] : c.object.items.filter((x): x is Value => x.kind === 'value');
+  if (
+    names.some((x) => x.quote === 'kind') ||
+    (c.object.kind === 'list' && names.length !== c.object.items.length)
+  )
+    return undefined;
+  return { word: c.is ? 'is' : c.word, names, object: c.object };
 }
 
 /** Several fit what `the` says is one: what they fit, and what tells them apart. */
@@ -329,7 +352,7 @@ export class Evaluator<N> {
       case 'fixed':
         return o.nodes.map((node) => ({ node }));
       case 'value':
-        return [await member(() => plainValue(o, this.a))];
+        return (await this.offKept(o, member)) ?? [await member(() => plainValue(o, this.a))];
       case 'list': {
         const out: Item<N>[] = [];
         for (const x of o.items) out.push(...(await this.set(x, scope, asked)));
@@ -344,7 +367,6 @@ export class Evaluator<N> {
       }
       case 'of': {
         const found = await this.set(o.inside, scope);
-        if (o.vtype === 'count') return [{ value: found.length }];
         const inside = this.meant(o.inside, found);
         if (o.vtype === 'matches') {
           const out: Item<N>[] = [];
@@ -369,22 +391,61 @@ export class Evaluator<N> {
           }
           return out;
         }
-        return Promise.all(inside.map((it) => member(() => this.read(it, o.vtype))));
+        const at = this.kindOf(o.inside);
+        const type = o.inside.kind === 'thing' ? o.inside.type : undefined;
+        // How many of a set: of the things found, or of what one value of them holds.
+        if (isCount(o.vtype) && (found.length !== 1 || 'node' in found[0])) return [{ value: found.length }];
+        return Promise.all(inside.map((it) => this.readItem(it, o.vtype, type, member, at)));
       }
       case 'thing': {
+        const m = readsMember(o.vtype);
+        const out = m && (await this.a.outside?.(o, m.member, m.name));
+        if (out) return [out];
         const nodes = await this.nodes(o, scope);
-        if (o.vtype === 'count') return [{ value: nodes.length }];
+        if (isCount(o.vtype)) return [{ value: nodes.length }];
+        // The words that found it are the line's own.
+        if (m?.member === 'description' && o.said !== undefined) return nodes.map(() => ({ value: o.said }));
         if (o.vtype)
-          return Promise.all(nodes.map((node) => member(() => this.read({ node }, o.vtype, o.type))));
+          return Promise.all(nodes.map((node) => this.readItem({ node }, o.vtype, o.type, member)));
         return nodes.map((node) => ({ node }));
       }
     }
   }
 
-  async read(it: Item<N>, vtype?: string, type?: string): Promise<unknown> {
-    if (!('node' in it)) return readAs(it.value, vtype);
+  /** The kind of value an operand is read as, when the line says one: its value type, or its member's kind. */
+  kindOf(o: Operand): string | undefined {
+    if (o.kind !== 'thing' && o.kind !== 'value' && o.kind !== 'of') return undefined;
+    const m = readsMember(o.vtype);
+    if (!m) return o.vtype && valueTypeDef(o.vtype) && !valueTypeDef(o.vtype)?.hands ? o.vtype : undefined;
+    return this.memberKind(m.member, o.kind === 'thing' ? o.type : undefined);
+  }
+
+  /** The kind of value a member of a type is; none for a list, whose items are compared one by one. */
+  memberKind(member: string, type?: string): string | undefined {
+    const def = this.a.member?.(member, type);
+    return def?.kind && !def.several && valueTypeDef(def.kind) ? def.kind : undefined;
+  }
+
+  /** One thing or value read as a value type or a member, as a member of the set it stands for. */
+  async readItem(
+    it: Item<N>,
+    vtype: string | undefined,
+    type: string | undefined,
+    member: (read: () => unknown) => Promise<{ value: unknown; none?: PbError }>,
+    as?: string,
+  ): Promise<Item<N>> {
+    const m = readsMember(vtype);
+    const got = await member(() => this.read(it, vtype, type, as));
+    return m && 'node' in it && this.a.member?.(m.member, type)?.several ? { ...got, several: true } : got;
+  }
+
+  async read(it: Item<N>, vtype?: string, type?: string, as?: string): Promise<unknown> {
+    if (!('node' in it)) return readAs(it.value, vtype, as);
     const raw = this.a.read ? await this.a.read(it.node, vtype, type) : await this.a.text(it.node);
-    return readAs(raw, vtype);
+    const m = readsMember(vtype);
+    if (!m) return readAs(raw, vtype);
+    const kind = this.a.member?.(m.member, type)?.kind;
+    return kind && !Array.isArray(raw) ? readAs(raw, kind) : raw;
   }
 
   /**
@@ -402,6 +463,30 @@ export class Evaluator<N> {
     if (!kept) return o;
     const by: Thing = { kind: 'thing', type: kept.type, states: [], filters: [] };
     return { kind: 'fixed', nodes: kept.nodes, by } satisfies Fixed<N> as unknown as O;
+  }
+
+  /**
+   * A member of a kept element (`{{row}}'s label`): the element is found again and read as it is now.
+   * Undefined for a value that is none, and for one read as a kind of value first.
+   */
+  async offKept(
+    o: Value,
+    member: (read: () => unknown) => Promise<{ value: unknown; none?: PbError }>,
+  ): Promise<Item<N>[] | undefined> {
+    const [first, ...rest] = [...(o.via ?? []), o.vtype];
+    if (!readsMember(first)) return undefined;
+    const kept = (await this.thingOf({ ...o, via: undefined, vtype: undefined })) as Operand | Fixed<N>;
+    if (kept.kind !== 'fixed') return undefined;
+    const type = kept.by?.type;
+    const kind = this.memberKind(readsMember(first)?.member as string, type);
+    return Promise.all(
+      kept.nodes.map(async (node) => {
+        const read = await this.readItem({ node }, first, type, member);
+        return rest.length && 'value' in read
+          ? member(() => readThrough(read.value, [...(kind ? [kind] : []), ...rest]))
+          : read;
+      }),
+    );
   }
 
   /** A filter or a claim whose place words are to the elements its references name. */
@@ -454,6 +539,9 @@ export class Evaluator<N> {
         return out;
       }
     }
+    // An Item is told by what it is the item of: the finder finds it whole.
+    const whole = scope === undefined ? await this.a.whole?.(th) : undefined;
+    if (whole) return whole;
     let set: N[];
     let filters = th.filters;
     // Data elements are found inside the value an `in` or `of` names (`the Data Row in
@@ -481,19 +569,19 @@ export class Evaluator<N> {
       for (const r of roots)
         set.push(...(await this.a.find(th.type, { ...(th.name ? { name: th.name } : {}), within: r as N })));
     } else {
-      // with the identifier "Name" on a thing with no name in front is that name: one search, the
-      // same one `the "Name" Textbox` makes. So is `where the identifier contains "Case"` and a
-      // pattern in front: the finder's own name match in that mode.
+      // whose name is "Name" on a thing with no name in front is that name: one search, the same one
+      // `the "Name" Textbox` makes. So is `whose name contains "Case"` and a pattern in front: the
+      // finder's own name match in that mode.
       let name = th.name;
       let how: string | undefined;
       if (!name) {
         const k = filters.findIndex(
-          (f) => f.kind === 'part' && f.part === 'identifier' && !f.not && f.object.kind === 'value',
+          (f) => f.kind === 'part' && !f.not && !f.claim.not && saysName(f)?.object.kind === 'value',
         );
-        if (k >= 0) {
-          const f = filters[k] as Extract<Filter, { kind: 'part' }>;
-          name = f.object as Value;
-          how = identifierHow(f.word);
+        const said = k >= 0 ? saysName(filters[k]) : undefined;
+        if (said) {
+          name = said.names[0];
+          how = nameHow(said.word);
           filters = filters.filter((_, j) => j !== k);
         }
       }
@@ -510,14 +598,14 @@ export class Evaluator<N> {
     // A type word applies before the filters (the Cell number greater than 5, the Cell duration less
     // than 2 hours, the Textbox label matching /Name|Email/): a filter that compares a value is asked
     // of the thing read as that type, or of the part named.
-    const typed = th.vtype && th.vtype !== 'count' ? th.vtype : undefined;
+    const typed = th.vtype && !isCount(th.vtype) ? th.vtype : undefined;
     for (const written of filters) {
       const f = set.length > 1 ? await this.foundOnce(written, scope) : written;
       set =
         (await this.standing(set, f, th.type)) ??
         (await this.keep(set, async (n) =>
           typed && f.kind === 'couple' && (f.object.kind === 'value' || f.object.kind === 'list')
-            ? this.claim(await orNone(() => this.read({ node: n }, typed, th.type)), f, scope, th.type)
+            ? this.claim(await this.readItem({ node: n }, typed, th.type, orNone), f, scope, th.type)
             : this.filter(n, f, scope, th.type),
         ));
     }
@@ -632,7 +720,11 @@ export class Evaluator<N> {
 
   /** What a comparing word is held against: the values its object gives, a written one never nothing. */
   async wants(word: string, object: Operand | Fixed<N>, scope?: N): Promise<unknown[]> {
-    if (object.kind === 'value') return [plainValue(object, this.a, word)];
+    if (object.kind === 'value') {
+      const kept = await this.offKept(object, async (read) => ({ value: await read() }));
+      if (!kept) return [plainValue(object, this.a, word)];
+      return kept.map((x) => ('value' in x ? x.value : undefined));
+    }
     if (object.kind === 'list') {
       const out: unknown[] = [];
       for (const x of object.items) out.push(...(await this.wants(word, x, scope)));
@@ -661,44 +753,72 @@ export class Evaluator<N> {
   }
 
   /**
-   * A part of the thing against a value. The identifier is what the
-   * type is found by: the adapter is asked which elements answer to the words, the way the text in
-   * front of a type asks, so a type's own definition of its identifier (a list, an algorithm) is
-   * the one place that decides. Any other part (the label, the text, the value, the content) is
-   * read and compared; with no comparison word it equals.
+   * A claim about something read off a thing or a value. What it is called is the finder's to say:
+   * the adapter is asked which elements answer to the words, the way the words in front of a type
+   * ask, so what a type is found by is the one place that decides. Anything else is read, and the
+   * claim is made of what was read.
    */
-  async partHolds(
-    it: Item<N>,
-    f: { part: string; attr?: string; word?: string; object: Value | ValueList },
-    scope?: N,
-    type?: string,
-  ): Promise<boolean> {
-    if (!('node' in it))
-      throw new PbError('E_INPUT', `"the ${f.part}" is a part of an element, not of a value`);
-    const n = it.node;
-    const values =
-      f.object.kind === 'value' ? [f.object] : f.object.items.filter((x): x is Value => x.kind === 'value');
-    const res: boolean[] = [];
-    if (f.part === 'identifier') {
-      for (const name of values) {
+  async partHolds(it: Item<N>, f: PartFilter, scope?: N, type?: string): Promise<boolean> {
+    const said = 'node' in it ? saysName(f) : undefined;
+    if (said && 'node' in it) {
+      const how = nameHow(said.word);
+      const res: boolean[] = [];
+      for (const name of said.names) {
         let hit = false;
-        const how = identifierHow(f.word);
         const found = await this.a.find(type, {
           name,
           ...(how ? { how } : {}),
           ...(scope !== undefined ? { within: scope } : {}),
         });
-        for (const m of found) if (await this.a.same(m, n)) hit = true;
+        for (const m of found) if (await this.a.same(m, it.node)) hit = true;
         res.push(hit);
       }
-      return listHolds(f.object, res);
+      return listHolds(said.object, res) !== !!f.claim.not;
     }
-    const have = await this.read({ node: n }, f.attr !== undefined ? `attribute:${f.attr}` : f.part, type);
-    const how = this.compareOpts(f.object, type);
-    const word = f.word ?? 'equals';
-    for (const w of await this.wants(word, f.object, scope))
-      res.push(this.answer(() => compare(word, have, w, how)));
-    return listHolds(f.object, res);
+    let cur = it;
+    let as: string | undefined;
+    for (const vtype of f.read) {
+      if ('none' in cur && cur.none) break;
+      cur = await this.readItem(cur, vtype, type, orNone, as);
+      const m = readsMember(vtype);
+      const kind = m ? this.memberKind(m.member, type) : vtype;
+      as = kind && valueTypeDef(kind) && !valueTypeDef(kind)?.hands ? kind : undefined;
+    }
+    return this.claim(cur, as ? typedAs(f.claim, as) : f.claim, scope, type);
+  }
+
+  /**
+   * A list by itself (a Dropdown's options) against what a word holds: to be these, all of them in
+   * this order, or to contain them, in any. Values joined by `and` are one list; any other joining
+   * asks each on its own.
+   */
+  async listed(
+    have: unknown[],
+    c: Extract<Claim, { kind: 'couple' }>,
+    scope?: N,
+    type?: string,
+  ): Promise<boolean> {
+    const word = c.is ? 'equals' : c.word;
+    if (word !== 'equals' && word !== 'contains')
+      throw new PbError('E_INPUT', `a list is not compared by "${word}"`, {
+        possibleCause:
+          'this may be because its items are meant: a list is some values, or contains them (the "Colour" Dropdown\'s options contain "Blue")',
+      });
+    const whole = word === 'equals';
+    const how = this.compareOpts(c.object, type);
+    const same = (x: unknown, want: unknown) => this.answer(() => compare('equals', x, want, how));
+    const holds = async (o: Operand): Promise<boolean> => {
+      if (o.kind === 'list' && !(whole && o.by === 'and' && !o.how))
+        return listHolds(o, await Promise.all(o.items.map(holds)));
+      if (o.kind === 'value' && o.quote === 'kind') {
+        const of = have.filter((x) => kindsHeld('equals', x, o.text).length > 0);
+        return whole ? have.length > 0 && of.length === have.length : of.length > 0;
+      }
+      const wants = (await this.wants(word, o, scope)).flat();
+      if (whole) return wants.length === have.length && wants.every((w, i) => same(have[i], w));
+      return wants.length > 0 && wants.every((w) => have.some((x) => same(x, w)));
+    };
+    return holds(c.object);
   }
 
   /** has a value: unset, null and empty text are no value; 0, false and spaces are values. */
@@ -884,15 +1004,35 @@ export class Evaluator<N> {
       case 'same': {
         // is the …: the element the description finds.
         const found = await this.set(c.object, scope);
-        const first = this.meant(
-          c.object,
-          found.filter((x) => 'node' in x),
-        )[0];
-        r = 'node' in it && !!first && 'node' in first && (await this.a.same(it.node, first.node));
+        // A value is one of values: the same as the other, never the same thing.
+        if ('value' in it && it.several) {
+          r = await this.listed(
+            it.value as unknown[],
+            { kind: 'couple', word: 'equals', object: c.object },
+            scope,
+            type,
+          );
+          break;
+        }
+        const isOne = async (x: Item<N> | undefined): Promise<boolean> =>
+          'node' in it && !!x && 'node' in x && (await this.a.same(it.node, x.node));
+        const nodes = found.filter((x) => 'node' in x);
+        // One of several things (`is none of the Rows`, `is any of (the "A" Button and the "B" Button)`):
+        // asked of each, and the how-many word says how many it must be.
+        const how = c.object.kind === 'thing' ? quantityIn(c.object) : undefined;
+        if (how || (c.object.kind === 'list' && c.object.how)) {
+          const each = await Promise.all(nodes.map(isOne));
+          r = how
+            ? howManyHolds(how, each.filter(Boolean).length, each.length, this.countNumber(how.n))
+            : listHolds(c.object, each);
+          break;
+        }
+        r = await isOne(this.meant(c.object, nodes)[0]);
         break;
       }
       case 'couple':
         if ('node' in it) r = await this.couple(it.node, c.is ? 'is' : c.word, c.object, c.and, scope, type);
+        else if (it.several && Array.isArray(it.value)) r = await this.listed(it.value, c, scope, type);
         else if (c.word === 'between' && c.object.kind === 'value' && c.and?.kind === 'value')
           r = this.within(it.value, c.object, c.and, type);
         else if ((c.object.kind === 'value' || c.object.kind === 'list') && hasKind(c.object)) {
@@ -934,8 +1074,12 @@ export class Evaluator<N> {
     const subject: Operand = kept?.by ?? about;
     // A subject read as a value type compares as that type: a value written on the other side with
     // no type of its own is read the same way (`the "Total" Text money is about 10`).
-    const sv = subject.kind === 'thing' || subject.kind === 'value' ? subject.vtype : undefined;
-    const claim = sv && valueTypeDef(sv) && !valueTypeDef(sv)?.hands ? typedAs(given, sv) : given;
+    const sv = this.kindOf(subject);
+    const readsAs =
+      subject.kind === 'thing' || subject.kind === 'value' || subject.kind === 'of'
+        ? subject.vtype
+        : undefined;
+    const claim = sv ? typedAs(given, sv) : given;
     // The subject's how-many word (quantity.ts): a wrapping word or a count. It is taken off before
     // the members are found, and then says how many of them must pass.
     const how = subject.kind === 'thing' ? quantityIn(subject) : undefined;
@@ -948,7 +1092,7 @@ export class Evaluator<N> {
     const ofElements =
       inner.kind === 'thing' &&
       !!inner.vtype &&
-      inner.vtype !== 'count' &&
+      !isCount(inner.vtype) &&
       ((claim.kind === 'state' && !ofValues(claim.state)) || claim.kind === 'same');
     const found: Item<N>[] = ofElements
       ? (await this.nodes(inner as Thing, scope)).map((node) => ({ node }))
@@ -959,9 +1103,11 @@ export class Evaluator<N> {
     const members =
       absent || (meansOne(subject) && subject.article === 'a') ? found : this.meant(subject, found);
     if (claim.kind === 'exists' && !how) {
-      const pass = members.length > 0 !== !!claim.not;
-      const held = claim.not ? [] : members;
-      return { pass, members: members.length, passed: held.length, held };
+      // A member that is not there (an attribute nothing sets, a cookie never kept) reads as nothing.
+      const there = members.filter((m) => 'node' in m || !readsMember(readsAs) || m.value !== undefined);
+      const pass = there.length > 0 !== !!claim.not;
+      const held = claim.not ? [] : there;
+      return { pass, members: there.length, passed: held.length, held };
     }
     const held: Item<N>[] = [];
     const type = subject.kind === 'thing' ? subject.type : undefined;
@@ -988,7 +1134,18 @@ export class Evaluator<N> {
     else if (isPlural(subject)) pass = n > 0 && passed === n;
     else pass = passed > 0;
     const because = pass ? undefined : (this.#because as (() => string) | undefined)?.();
-    return { pass, members: n, passed, held, ...(empty ? { empty } : {}), ...(because ? { because } : {}) };
+    const saw = pass
+      ? []
+      : members.flatMap((m) => ('value' in m && !m.none && !held.includes(m) ? [m.value] : []));
+    return {
+      pass,
+      members: n,
+      passed,
+      held,
+      ...(empty ? { empty } : {}),
+      ...(because ? { because } : {}),
+      ...(saw.length ? { saw } : {}),
+    };
   }
 
   /**
@@ -1051,6 +1208,8 @@ interface CheckResult<N> {
   empty?: 'fail' | 'warn' | 'silent';
   /** It does not hold, and a member is none of the type it was compared as: why. */
   because?: string;
+  /** It does not hold, and values were compared: what was read, for the failure to say. */
+  saw?: unknown[];
 }
 
 /**

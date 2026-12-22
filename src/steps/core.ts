@@ -13,6 +13,8 @@ import {
   type Definitions,
   type Engine,
   engineFor,
+  kindsOf,
+  memberWords,
   type ProjectDefinitions,
   onProjectGrammar,
   typeWord,
@@ -20,11 +22,19 @@ import {
   withProject,
   wordsTagged,
 } from '../backbone/index.ts';
-import { activeBranch, getCategory, TYPE_PARTS, typeNames, typeTags } from '../element-types/index.ts';
+import {
+  activeBranch,
+  getCategory,
+  TYPE_PARTS,
+  typeMembers,
+  typeNames,
+  typeTags,
+} from '../element-types/index.ts';
 import {
   DURATION_UNITS,
   defineMeaning,
   resetDefinitionsFrom,
+  valueMembers,
   valueTypeDef,
   valueTypeNames,
   valueTypeTags,
@@ -352,11 +362,24 @@ function shippedInForce(chain: string[]): { defs: Definitions; stamp: string } {
     if (!known) return w;
     const carried = w.kind === 'type' ? typeTags(w.key) : valueTypeTags(w.key, chain);
     const tags = [...new Set([...(w.kind === 'type' ? (w.tags ?? []).slice(0, 1) : []), ...carried])];
-    stamp.push(`${w.key}:${tags.join(',')}`);
-    return { ...w, tags };
+    const has = kindsOf(w.kind === 'type' ? typeMembers(w.key) : (valueTypeDef(w.key, chain)?.members ?? {}));
+    stamp.push(`${w.key}:${tags.join(',')}:${JSON.stringify(has)}`);
+    return { ...w, tags, ...(has ? { has } : {}) };
   });
-  return { defs: { ...DEFINITIONS, words }, stamp: stamp.join(';') };
+  const members = membersInForce(chain);
+  stamp.push(JSON.stringify(members));
+  return { defs: { ...DEFINITIONS, words, members }, stamp: stamp.join(';') };
 }
+
+/** Every member of the element types and the value types in force, as words. */
+const membersInForce = (chain: string[]): WordDef[] =>
+  memberWords([
+    ...typeNames('in force'),
+    ...valueTypeNames().flatMap((name) => {
+      const members = valueTypeDef(name, chain)?.members;
+      return members ? [{ name: `the value type ${name}`, members, value: true as const }] : [];
+    }),
+  ]);
 
 let typesOf: string | undefined;
 /** The project whose own types this process has read (its selector files): what they say is known here. */
@@ -391,7 +414,12 @@ function projectTypeWords(own: Set<string>, chain: string[] = []): (WordDef & { 
   );
   for (const k of valueTypeNames())
     if (!spelled.has(k) && !own.has(k) && !out.some((t) => t.key === k) && valueTypeDef(k, chain)?.from)
-      out.push({ key: k, kind: 'valuetype', carries: valueTypeTags(k, chain) });
+      out.push({
+        key: k,
+        kind: 'valuetype',
+        carries: valueTypeTags(k, chain),
+        has: kindsOf(valueMembers(k, chain)),
+      });
   return out;
 }
 
@@ -480,6 +508,7 @@ export function stepEngine(
       defs,
       openNames: true,
       openTags,
+      openMembers: kindsOf(typeMembers('element')),
       valueTypesOf: writtenAs,
       meansNothing: (word) => meansNothing(word, { defs, cwd, types: typesOf === cwd }),
     };

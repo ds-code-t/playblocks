@@ -4,6 +4,7 @@
 // categories.ts), and its settings (states, hidden-name rule, mouse path, where it looks). Severity
 // (Error, Warning, Info, Success) follows one rule, strongest clue first, with colour as backing
 // evidence only (`severity=` operand).
+import type { MemberDef } from '../lexicon/index.ts';
 import type { Category, Route } from './categories.ts';
 
 /** How a control is named by words near it: its own text, a linked label, a shared box, a flat run. */
@@ -32,6 +33,15 @@ const MESSAGE =
   'role=alert OR role=status OR css=[class*="alert" i],[class*="banner" i],[class*="notification" i],[class*="message-bar" i],[class*="messagebar" i],[class*="callout" i],[class*="notice" i]';
 const ICONISH =
   'role=img OR css=svg,i[class],span[class*="icon" i],span[class*="material" i],[class*="icon" i]:empty,img[src$=".svg" i]';
+
+/** What a control that is chosen from offers. */
+const OPTIONS: MemberDef = {
+  read: 'builtin:options',
+  kind: 'text',
+  several: true,
+  about: 'The options it offers, one list in their order.',
+  example: `ensure the "Colour" Dropdown's options contain "Blue"`,
+};
 
 export const CATALOG: Record<string, Category> = {
   // ---- 1. Actions ----
@@ -86,7 +96,7 @@ export const CATALOG: Record<string, Category> = {
     tags: ['settable', 'checkable', 'pressable'],
     about: 'A control that is on or off: a checkbox, a switch or a pressed button.',
     example: 'ensure the "Dark mode" Toggle is checked',
-    defaultValue: 'checked',
+    value: 'checked',
     roles: [],
     variants: [{ usual: 'checkbox' }, { query: 'role=switch OR css=[aria-pressed]' }],
     routes: CONTROL,
@@ -97,7 +107,7 @@ export const CATALOG: Record<string, Category> = {
     example: 'click the "Notifications" Switch',
     roles: ['switch'],
     routes: CONTROL,
-    defaultValue: 'checked',
+    value: 'checked',
   },
   expander: {
     tags: ['expandable'],
@@ -116,8 +126,7 @@ export const CATALOG: Record<string, Category> = {
     tags: ['typeable', 'settable'],
     about: 'A box a person types one line of text into, named by its label.',
     example: 'enter "Ada" into the "Name" Textbox',
-    defaultValue: 'value',
-    content: 'value',
+    value: 'field',
     roles: ['textbox', 'searchbox', 'spinbutton'],
     aliases: ['text box'],
     routes: CONTROL,
@@ -199,8 +208,8 @@ export const CATALOG: Record<string, Category> = {
     tags: ['choosable', 'settable', 'expandable'],
     about: 'A control that opens a list to choose from, a native select or one an app draws.',
     example: 'select "Blue" from the "Colour" Dropdown',
-    defaultValue: 'value',
-    content: 'value',
+    members: { options: OPTIONS },
+    value: 'field',
     roles: ['combobox', 'listbox'],
     aliases: ['select'],
     routes: CONTROL,
@@ -249,6 +258,7 @@ export const CATALOG: Record<string, Category> = {
     tags: ['typeable', 'choosable', 'settable', 'expandable'],
     about: 'A box that is typed into and offers a list to choose from.',
     example: 'enter "Par" into the "City" Combobox',
+    members: { options: OPTIONS },
     roles: ['combobox'],
     routes: CONTROL,
   },
@@ -256,6 +266,7 @@ export const CATALOG: Record<string, Category> = {
     tags: ['choosable', 'settable'],
     about: 'A list of options shown open, one or several chosen.',
     example: 'select "Large" from the "Size" Listbox',
+    members: { options: OPTIONS },
     roles: ['listbox'],
     routes: CONTROL,
   },
@@ -299,7 +310,7 @@ export const CATALOG: Record<string, Category> = {
     example: 'click the "I agree" Checkbox',
     roles: ['checkbox'],
     routes: CONTROL,
-    defaultValue: 'checked',
+    value: 'checked',
   },
   radio: {
     tags: ['settable', 'checkable', 'selectable'],
@@ -308,7 +319,7 @@ export const CATALOG: Record<string, Category> = {
     roles: ['radio'],
     aliases: ['radio button'],
     routes: CONTROL,
-    defaultValue: 'checked',
+    value: 'checked',
   },
   slider: {
     tags: ['settable', 'draggable'],
@@ -792,7 +803,7 @@ export const CATALOG: Record<string, Category> = {
     roles: [],
     css: 'label',
     routes: OWN,
-    defaultValue: 'text',
+    value: 'text',
   },
   text: {
     about: 'Any words on the screen.',
@@ -815,6 +826,59 @@ export const CATALOG: Record<string, Category> = {
       child: 'builtin:child',
       ancestor: 'builtin:ancestor',
       descendant: 'builtin:descendant',
+    },
+    members: {
+      label: {
+        read: 'builtin:label',
+        kind: 'text',
+        about:
+          'The words that name it: the label tied to it, else its name for screen readers, else its placeholder.',
+        example: `ensure the "Email" Textbox's label is "Email address"`,
+      },
+      name: {
+        read: 'builtin:name',
+        kind: 'text',
+        about: 'What the words in front of its type are matched with.',
+        example: `click the Button whose name starts with "Sa"`,
+      },
+      description: {
+        read: 'builtin:description',
+        kind: 'text',
+        about: 'The words that found it.',
+        example: `log the "Save" Button's description`,
+      },
+      error: {
+        read: 'builtin:error',
+        kind: 'text',
+        about: 'The error it shows.',
+        example: `ensure the "Email" Textbox's error contains "required"`,
+        cause:
+          "no marker is linked to it by aria-errormessage or aria-describedby or drawn next to it, or this app's markers look different (the element type Error says how they look)",
+      },
+      warning: {
+        read: 'builtin:warning',
+        kind: 'text',
+        about: 'The warning it shows.',
+        example: `ensure the "Password" Textbox's warning contains "weak"`,
+        cause:
+          "no marker is linked to it by aria-errormessage or aria-describedby or drawn next to it, or this app's markers look different (the element type Warning says how they look)",
+      },
+      info: {
+        read: 'builtin:info',
+        kind: 'text',
+        about: 'The hint it shows.',
+        example: `ensure the "Password" Textbox's info contains "8 characters"`,
+        cause:
+          "no marker is linked to it by aria-errormessage or aria-describedby or drawn next to it, or this app's markers look different (the element type Info says how they look)",
+      },
+      attribute: {
+        read: 'builtin:attribute',
+        named: true,
+        about: 'A value from its markup, by name; outside human mode.',
+        example: `log the "Logo" Image's "src" attribute`,
+        cause:
+          'an attribute is what the page started with, not what a person sees now (the value, and checked, read that)',
+      },
     },
   },
   // Any element, told by where it sits: what it is `of` says which (the `of` of Element).
@@ -861,6 +925,14 @@ export const CATALOG: Record<string, Category> = {
     about: 'Anything a step can name, on a screen or not: the root of the element types. It carries no tag.',
     example: 'for every Thing in {{orders}}:',
     roles: [],
+    members: {
+      count: {
+        read: 'builtin:count',
+        kind: 'integer',
+        about: 'How many there are of what the line names.',
+        example: `ensure the Rows' count is 3`,
+      },
+    },
   },
   // ---- Buttons a person names by their look (hidden names allowed, logged) ----
   'hamburger button': lookButton('menu', ['menu button', 'nav toggle', 'hamburger'], {

@@ -33,13 +33,13 @@ test('form controls: selects, radios, checkboxes, switches, and sending the form
 
 test('tables: a row by its text, positions, counts', async () => {
   await pb('navigate to the "Kitchen" Page');
-  await pb('ensure the Rows count in the "Orders" Table is 4');
+  await pb(`ensure the Rows' count in the "Orders" Table is 4`);
   await pb('click the "View" Button near the "A-2" Element');
   await pb('ensure the "viewing A-2" Text is visible');
   await pb('click the last "View" Button in the "Orders" Table');
   await pb('ensure the "viewing A-3" Text is visible');
   // A Cell is called by its column header; the cells that show a word are found by what they hold.
-  await pb('save (the Cells with a text equaling "open") count as "openCount"');
+  await pb(`save (the Cells with a text equaling "open")'s count as "openCount"`);
   await pb('ensure "{{openCount}}" equals 2');
 });
 

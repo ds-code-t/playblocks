@@ -57,9 +57,9 @@ test('a line on a live session checks values, counts and options, and heeds its 
   await assert.rejects(run('ensure the "Email" Textbox value contains "zz"'), /holds for 0 of 1/);
   assert.deepEqual(await run('select "Blue" from the "Colour" Dropdown'), ['select']);
   assert.deepEqual(await run('ensure the "Colour" Dropdown value is "Blue"'), ['ensure']);
-  assert.deepEqual(await run('ensure the "Colour" Dropdown options equal "Red" and "Blue"'), ['ensure']);
-  assert.deepEqual(await run('ensure the List Items count is 2'), ['ensure']);
-  await assert.rejects(run('ensure the List Items count is 3'));
+  assert.deepEqual(await run(`ensure the "Colour" Dropdown's options equal "Red" and "Blue"`), ['ensure']);
+  assert.deepEqual(await run(`ensure the List Items' count is 2`), ['ensure']);
+  await assert.rejects(run(`ensure the List Items' count is 3`));
   // A value is no element: `it` stays what the phrase before it found.
   assert.deepEqual(
     await run(

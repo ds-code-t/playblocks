@@ -423,17 +423,19 @@ describe('quantifiers: the worked table', () => {
         { type: 'Button', text: 'Name' },
       ],
     });
-    // `where the …` has no wording yet: the part filters are written out; the text in front of a
-    // type is the identifier's own wording.
+    // What the finder matches a name by is asked as the filters say it, written out here.
     const where = (word: string | undefined, text: string | string[], not = false): Thing =>
       T('Textbox', {
         filters: [
           {
             kind: 'part',
-            part: 'identifier',
-            ...(word ? { word } : { word: 'equals', is: true }),
-            object: Array.isArray(text) ? { kind: 'list', by: 'or', items: text.map(V) } : V(text),
-            ...(not ? { not: true } : {}),
+            read: ['.name'],
+            claim: {
+              kind: 'couple',
+              ...(word ? { word } : { word: 'equals', is: true as const }),
+              object: Array.isArray(text) ? { kind: 'list', by: 'or', items: text.map(V) } : V(text),
+              ...(not ? { not: true } : {}),
+            },
           },
         ],
       });
@@ -721,8 +723,8 @@ describe('values, value types and relations', () => {
     );
   });
   test('count and matches', async () => {
-    assert.deepEqual(await find(page, 'Cells count'), [2]);
-    assert.deepEqual(await find(page, '(the Cells containing "5") count'), [1]);
+    assert.deepEqual(await find(page, `Cells' count`), [2]);
+    assert.deepEqual(await find(page, `(the Cells containing "5")'s count`), [1]);
     // `matches in` has no wording yet: the trees are written out.
     const digits = (first?: true): Operand => ({
       kind: 'of',
@@ -734,7 +736,7 @@ describe('values, value types and relations', () => {
     });
     assert.deepEqual(await find(page, digits()), ['1', '2', '3']);
     assert.deepEqual(await find(page, digits(true)), ['1']);
-    assert.equal((await check(page, 'Cells count equals 2')).pass, true);
+    assert.equal((await check(page, `Cells' count equals 2`)).pass, true);
     assert.equal((await check(page, 'the 2nd Cell number is greater than 6')).pass, true);
   });
   test('value lists: the last joining word decides', async () => {

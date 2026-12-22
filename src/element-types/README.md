@@ -6,4 +6,6 @@ Nothing here reads text. A description in words (`the 2nd "Save" Button`, `the l
 
 How each state of the grammar shows is one table, `states.ts`: a row per state, with a rule for a live page (run by the isolated in-page engine, as a filter and as a check) and one for a snapshot, or what it is asked of when that is not an element (a value, a step, a kept picture). `stateShows` finds how a state shows here, nearest first: a variant's `states` part, its type's, the type it is a kind of, a profile's or the project's meaning of the word (`state:<word>`), then the row. `tellsState` says whether anything does for a type, and `typesTelling` which types say it themselves: a state nothing tells of an element is no answer either way.
 
+A type's members (`members`: `{ status: "css=.status" }`, or a map that also says the kind of value it is) are what a step reads off one of it by name; `memberShows` finds how, nearest first, as `stateShows` does, and `typeMembers` gives them all. `value` and `text` say what a type gives where the usual order does not (`field`, `checked`, `text`, `attribute:<name>`).
+
 CLI: `playblocks categories.list`; a description is read with `playblocks grammar.read '<line>'`.

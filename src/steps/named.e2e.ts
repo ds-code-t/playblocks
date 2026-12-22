@@ -46,7 +46,7 @@ test('naming elements, default values, .live and .query with the namedFallback s
     // {{order}} gives the type's default value; value types convert outside the braces.
     assert.equal(resolve('{{qty}}'), '3');
     assert.equal(resolve('{{lab}}'), 'Total');
-    assert.equal(resolve('{{agree}}'), 'on');
+    assert.equal(resolve('{{agree}}'), true);
     assert.equal(resolve('{{qty}} items'), '3 items');
     // The description is kept; what it is found again by shows nothing of itself.
     assert.equal(resolve('{{qty.description}}'), 'the 1st Textbox');
@@ -161,14 +161,14 @@ for (const how of ['page', 'session'] as const)
       const got = await keeps(line);
       assert.deepEqual(Object.fromEntries(Object.keys(want).map((k) => [k, got[k]])), want, line);
     };
-    await is('ensure the "Night" Switch is visible as "x"', { gives: 'on', checked: true, role: 'switch' });
+    await is('ensure the "Night" Switch is visible as "x"', { gives: true, checked: true, role: 'switch' });
     await is('ensure the "Bold" Button is visible as "x"', { gives: 'Bold', checked: false });
     await is('ensure the "Colour" Dropdown is visible as "x"', { gives: 'Blue', tag: 'select' });
     await is('ensure the "Volume" Slider is visible as "x"', { gives: '40' });
     await is('ensure the "Body" Textbox is visible as "x"', { gives: 'edit me' });
     await is('ensure the "Off" Button is visible as "x"', { gives: 'Off', disabled: true });
     // After the step: what it is now.
-    await is('click the "Agree" Checkbox as "x"', { gives: 'on', checked: true });
+    await is('click the "Agree" Checkbox as "x"', { gives: true, checked: true });
     // Taken away by the step: what it was, never the one that stands where it was.
     await is('click the "Go" Button as "x"', { gives: 'Go', tag: 'button' });
     // So with the place the element was in, which went with it.

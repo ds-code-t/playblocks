@@ -10,9 +10,9 @@ test('the comparing adverb decides how text matches, for values and elements', a
   );
   // Elements: a name keeps case; a label compared with an adverb matches its way.
   await pb('click the "Save Draft" Button');
-  await pb('click the Button with a label that loosely equals "save draft"');
-  await pb('click the Button with a label that literally equals "Save Draft"');
-  await pb('click the Button with a label that loosely equals "save draft"');
+  await pb(`click the Button whose label loosely equals "save draft"`);
+  await pb(`click the Button whose label literally equals "Save Draft"`);
+  await pb(`click the Button whose label loosely equals "save draft"`);
   await expect(pb('click the "save draft" Button', { profile: { waitTime: 300 } })).rejects.toThrow();
   // Values: the same adverbs.
   await pb('ensure "Hello   World" is "Hello World"');

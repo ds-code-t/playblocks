@@ -86,6 +86,14 @@ export const STRUCTURES: ValueTypeDef[] = [
     read: read((t) => JSON.parse(t)),
     takes: (v) => (v !== null && typeof v === 'object' && isPlain(v) ? v : undefined),
     compared: (p) => JSON.stringify(keysInOrder(p)),
+    members: {
+      count: {
+        kind: 'integer',
+        about: 'how many items a list holds, or keys a map',
+        example: `ensure "[1, 2]" structure's count is 2`,
+        from: (p) => (Array.isArray(p) ? p : Object.keys(p as object)).length,
+      },
+    },
     reads: { '{"total": 40}': '{"total":40}', '[1, 2]': '[1,2]' },
     refuses: { 'total: 40': 'structure' },
   },

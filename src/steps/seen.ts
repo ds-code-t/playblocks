@@ -2,11 +2,16 @@
 // check (`Seen`) and a doer that asks what an element is (`Look`). The page adapter and the driver
 // adapter differ only in how they find the element's node in the frame.
 import { type ElementSnapshot, getTestScope } from '../data/index.ts';
-import { getCategory, typesTelling } from '../element-types/index.ts';
+import { getCategory, rolesOfTypes, typeMembers, typesTelling } from '../element-types/index.ts';
+import { noMember, notComparable, readsMember } from '../lexicon/index.ts';
 import { PbError } from '../registry/index.ts';
 import {
+  byIdFrom,
+  labelTied,
   MARKER_TYPE,
   markersIn,
+  memberWay,
+  query,
   type Snapshot,
   type SNode,
   stateOk,
@@ -16,7 +21,7 @@ import {
 import { currentSettings } from '../settings/index.ts';
 import { inParts } from '../driver-browser/index.ts';
 import { addSecret } from '../template/index.ts';
-import { type Look, PARTLY, type Seen } from './surface.ts';
+import { type Look, PARTLY, type Read, type Seen } from './surface.ts';
 
 /** The roles of an element a person types in. */
 const TAKES_TEXT = new Set(['textbox', 'searchbox', 'combobox', 'spinbutton']);
@@ -54,6 +59,14 @@ function holdsNow(snap: Snapshot, n: SNode): string | undefined {
   return snap.heldValue(n);
 }
 
+/** An attribute of an element's markup; the value a secret field starts with is a secret, as what stands in it is. */
+function attributeOf(snap: Snapshot, n: SNode, name: string): string | undefined {
+  const value = n.el.getAttribute(name) ?? undefined;
+  if (value && name === 'value' && snap.heldSecret(n) !== undefined)
+    addSecret(value, { owner: getTestScope() });
+  return value;
+}
+
 /** What a person sees of an element, as the frame has it; what it holds is read when it is asked for. */
 export function seenOf(snap: Snapshot, n: SNode): Seen {
   // A field holds a value of its own; editable text on a page holds only its text.
@@ -61,10 +74,7 @@ export function seenOf(snap: Snapshot, n: SNode): Seen {
   // A dropdown holds the options chosen, by their words.
   const chosen =
     n.tag === 'select'
-      ? optionsOf(snap, n)
-          .filter((o) => o.states.includes('selected'))
-          .map((o) => (o.name || o.text).trim())
-          .join(', ')
+      ? wordsOf(optionsOf(snap, n).filter((o) => o.states.includes('selected'))).join(', ')
       : undefined;
   const state = (word: string, type?: string): boolean => {
     const is = stateOk(n, word, stateWay(snap, type)(word, n), snap);
@@ -97,11 +107,12 @@ export function seenOf(snap: Snapshot, n: SNode): Seen {
       if (word === 'visible' && is && currentSettings().autoScroll === false) return inWindow(snap, n);
       return is;
     },
-    attribute: async (name) => n.el.getAttribute(name),
-    options: async () => optionsOf(snap, n).map((o) => o.name || o.text),
-    markers: async (kind) => markersIn(snap, n, kind, getCategory(MARKER_TYPE[kind])?.css),
+    read: (as, type) => readOn(snap, n, as, type),
   };
 }
+
+/** What each of some options says. */
+const wordsOf = (options: SNode[]): string[] => options.map((o) => (o.name || o.text).trim());
 
 /** The options inside an element, or in the list it controls. */
 function optionsOf(snap: Snapshot, n: SNode): SNode[] {
@@ -144,23 +155,201 @@ export function lookOf(n: SNode, snap?: Snapshot): Look {
       return value();
     },
     ...(inParts(type) ? { inParts: type } : {}),
-    // What a person reads: a field's value, what is chosen in a list, a bar's words or its number, a
-    // label's caption (a WinForms label named "Status" shows "Ready"), else the element's name, else
-    // its text.
-    get text() {
-      return (
-        field
-          ? (value() ?? '')
-          : n.role === 'combobox' || n.tag === 'select'
-            ? (value() ?? n.text)
-            : BARS.has(n.role)
-              ? n.text || (value() ?? '')
-              : n.role === 'text'
-                ? n.text || n.name
-                : n.name || n.text
-      ).trim();
-    },
   };
+}
+
+// ---------- what a thing holds: its value, its text and its members ----------
+
+/** What an element was asked for that nothing on it tells: left out of a search, and why a check or a save stops. */
+const cannotSay = (what: string, n: SNode, tried: string): PbError =>
+  Object.assign(notComparable(`cannot tell the ${what} of this ${n.role}: ${tried}`), {
+    blank: true,
+    none: true,
+  });
+
+/** The roles of what is drawn and holds no words of its own. */
+const DRAWN = new Set(['img', 'image', 'graphics-symbol', 'separator', 'canvas', 'video']);
+
+/** Whether an element is one that is ticked or not, as its value: a box, a radio button, a switch. */
+const ticks = (n: SNode): boolean => rolesOfTypes('value:checked').has(n.role);
+
+/** Ticked, not ticked, or neither (partly). */
+const ticked = (n: SNode): boolean | string =>
+  tickedPartly(n.el) ? PARTLY : n.states.includes('checked') || n.states.includes('pressed');
+
+/** What is in a field now: typed, chosen or ticked, or how far along it is; undefined for what is no field. */
+function inField(snap: Snapshot, n: SNode): unknown {
+  if (ticks(n)) return ticked(n);
+  const { held } = seenOf(snap, n);
+  if (held !== undefined) return held;
+  // A bar, and a list the page draws itself, hold what the snapshot tells of them.
+  if (BARS.has(n.role) || n.tag === 'input' || n.role === 'combobox') {
+    const value = holdsNow(snap, n);
+    if (value !== undefined) return value;
+  }
+  // A list the page draws itself: the options chosen in it.
+  const list = n.role === 'listbox' ? optionsOf(snap, n) : [];
+  return list.length ? wordsOf(list.filter((o) => o.states.includes('selected'))).join(', ') : undefined;
+}
+
+/** An app's controls that hold the items they open: those items' words are not on the control. */
+const OPENS_ITEMS = new Set(['menu', 'menuitem', 'treeitem']);
+
+/**
+ * The words drawn on an element, or typed or chosen in it when it has none. An app's control with no
+ * words read off it draws its name, and so does one that opens items (`File`, not `File New Open`).
+ */
+function drawnOn(snap: Snapshot, n: SNode): string {
+  const { text } = seenOf(snap, n);
+  return n.tag.startsWith('pb-') ? (OPENS_ITEMS.has(n.role) && n.name) || text || n.name : text;
+}
+
+/** What a type says it gives (`field`, `checked`, `text`, `attribute:<name>`), read. */
+function given(snap: Snapshot, n: SNode, as: string): unknown {
+  if (as === 'field') return inField(snap, n) ?? drawnOn(snap, n);
+  if (as === 'checked') return ticked(n);
+  if (as === 'text') return drawnOn(snap, n);
+  return attributeOf(snap, n, as.replace(/^attribute:/, '')) ?? '';
+}
+
+/**
+ * The value of an element, by the first way that applies, whatever it holds: what its type says it
+ * gives; what is in the field now; its accessibility value; the words drawn on it. `by` says which.
+ */
+function valueHeld(snap: Snapshot, n: SNode, type?: string): Read {
+  const own = type ? getCategory(type)?.value : undefined;
+  if (own) return { value: given(snap, n, own), by: `its type (${own})` };
+  const field = inField(snap, n);
+  if (field !== undefined) return { value: field, by: 'what is in the field' };
+  const access = n.el.getAttribute('aria-valuetext') ?? n.el.getAttribute('aria-valuenow');
+  if (access !== null) return { value: access, by: 'its accessibility value' };
+  if (n.text || !DRAWN.has(n.role)) return { value: drawnOn(snap, n), by: 'the text on it' };
+  throw cannotSay('value', n, 'it is no field, has no accessibility value, and no text is drawn on it');
+}
+
+/** The text of an element: what its type says it gives, else the words drawn on it. */
+function textOn(snap: Snapshot, n: SNode, type?: string): string {
+  const own = type ? getCategory(type)?.text : undefined;
+  return own ? String(given(snap, n, own)) : drawnOn(snap, n);
+}
+
+/** The words of a label, without the control it is wrapped round (`<label>Size <select>…</select></label>`). */
+function wordsOfLabel(l: Element): string {
+  const c = l.cloneNode(true) as Element;
+  for (const k of c.querySelectorAll('input, select, textarea, button, [role=combobox], [role=listbox]'))
+    k.remove();
+  return (c.textContent ?? '').replace(/\s+/g, ' ').trim();
+}
+
+/** What a dropdown shows while nothing is chosen, when it is none of its options. */
+function promptOf(snap: Snapshot, n: SNode): string | undefined {
+  if (n.tag === 'select') {
+    const first = n.el.querySelector('option');
+    const prompt =
+      !!first && !first.getAttribute('value') && ['disabled', 'hidden'].some((a) => first.hasAttribute(a));
+    return prompt ? (first.textContent ?? '').trim() : undefined;
+  }
+  if (!n.text) return undefined;
+  const options = wordsOf(optionsOf(snap, n));
+  if (!options.length)
+    throw cannotSay(
+      'label',
+      n,
+      `no label is tied to it, and the "${n.text}" on it is its placeholder or the option chosen (its options are not on the page yet)`,
+    );
+  return options.includes(n.text) ? undefined : n.text;
+}
+
+/**
+ * The label of an element, by the first that is there: a label tied to it, its name for screen readers,
+ * its placeholder. What a dropdown shows is its placeholder only when it is none of its options.
+ */
+function labelOf(snap: Snapshot, n: SNode): string {
+  const { el } = n;
+  const ids = (el.getAttribute('aria-labelledby') ?? '').split(/\s+/).filter(Boolean);
+  const tied = [
+    ...el.ownerDocument.querySelectorAll('label'),
+    ...ids.flatMap((id) => byIdFrom(el, id) ?? []),
+  ];
+  for (const l of tied) {
+    const words = labelTied(l, el) ? wordsOfLabel(l) : '';
+    if (words) return words;
+  }
+  const chosen =
+    n.role === 'combobox' || n.role === 'listbox' || el.getAttribute('aria-haspopup') === 'listbox';
+  // A dropdown a page draws takes its name from what it shows: that is no label by itself.
+  if (n.name && !(chosen && n.name === n.text)) return n.name;
+  const placeholder = el.getAttribute('placeholder') ?? el.getAttribute('aria-placeholder');
+  const words = placeholder || (chosen ? promptOf(snap, n) : undefined);
+  if (words) return words;
+  throw cannotSay(
+    'label',
+    n,
+    'no label is tied to it, and it has no name for screen readers and no placeholder',
+  );
+}
+
+/** What an element is called: what the words in front of its type are matched with, first its name. */
+function nameOn(snap: Snapshot, n: SNode): string {
+  if (n.name) return n.name;
+  try {
+    return labelOf(snap, n);
+  } catch {
+    return n.text;
+  }
+}
+
+/** What PlayBlocks reads of an element itself, by the name a member's definition says (`builtin:label`). */
+const READERS: Record<string, (snap: Snapshot, n: SNode, name?: string) => unknown> = {
+  label: labelOf,
+  name: nameOn,
+  error: (snap, n) => markedWords(snap, n, 'error'),
+  warning: (snap, n) => markedWords(snap, n, 'warning'),
+  info: (snap, n) => markedWords(snap, n, 'info'),
+  options: (snap, n) => wordsOf(optionsOf(snap, n)),
+  // One nothing sets is none at all: `exists` tells it from an empty one.
+  attribute: (snap, n, name) => attributeOf(snap, n, name ?? ''),
+};
+
+/** The words of the markers attached to an element, each on its own line; none is no text. */
+const markedWords = (snap: Snapshot, n: SNode, kind: 'error' | 'warning' | 'info'): string =>
+  markersIn(snap, n, kind, getCategory(MARKER_TYPE[kind])?.css).words.join('\n');
+
+/**
+ * A member of an element, read off its frame as the types in force say: by what PlayBlocks reads
+ * (`builtin:`), an attribute, or a query for the thing inside whose value it is.
+ */
+function memberOn(snap: Snapshot, n: SNode, member: string, name?: string, type?: string): unknown {
+  const way = memberWay(snap, type)(member, n);
+  if (!way?.read)
+    throw noMember(member, `this ${type ?? n.role}`, Object.keys(typeMembers(type ?? 'element')));
+  const { read } = way;
+  if (read.startsWith('builtin:')) {
+    const reader = READERS[read.slice('builtin:'.length)];
+    if (!reader)
+      throw new PbError(
+        'E_CONFIG',
+        `the member ${member} is read by "${read}", which PlayBlocks does not know`,
+        { candidates: Object.keys(READERS).map((k) => `builtin:${k}`) },
+      );
+    return reader(snap, n, name);
+  }
+  if (read.startsWith('attribute:')) return attributeOf(snap, n, read.slice('attribute:'.length));
+  const inside = query(snap, read, { mode: 'full' })
+    .map((m) => snap.byRef.get(m.ref))
+    .filter((x): x is SNode => !!x && x !== n && n.el.contains(x.el));
+  if (way.several) return inside.map((x) => valueHeld(snap, x).value);
+  if (inside[0]) return valueHeld(snap, inside[0]).value;
+  throw cannotSay(member, n, `nothing inside it is found by ${read}`);
+}
+
+/** An element read as a line says: a member of it, its text, or its value (what any value type converts). */
+export function readOn(snap: Snapshot, n: SNode, as?: string, type?: string): Read {
+  const m = readsMember(as);
+  if (m) return { value: memberOn(snap, n, m.member, m.name, type) };
+  if (as === 'text') return { value: textOn(snap, n, type) };
+  if (as === 'content') return { value: textOn(snap, n, type) || String(inField(snap, n) ?? '') };
+  return valueHeld(snap, n, type);
 }
 
 /** What an element shows now, kept as a plain copy: its tag, text, value, whether it is ticked, and its attributes. */
@@ -182,12 +371,21 @@ export function copyOf(snap: Snapshot, n: SNode): Record<string, unknown> {
  * What an element shows, kept with the name a step gives it: the words on it, what it holds, whether it
  * is ticked (a switch turned on, a button pressed in), and what it is. One partly ticked is neither.
  */
-export function shownBy(snap: Snapshot, n: SNode): ElementSnapshot {
+export function shownBy(snap: Snapshot, n: SNode, type?: string): ElementSnapshot {
   const seen = seenOf(snap, n);
+  const holds = () => {
+    try {
+      return valueHeld(snap, n, type).value;
+    } catch {
+      // A picture holds nothing: it is kept to be found again.
+      return '';
+    }
+  };
   const value = seen.held ?? seen.value ?? (takesTyping(n) ? seen.text : undefined);
   const is = (...states: string[]) => states.some((s) => n.states.includes(s));
   const checked = is('checked', 'pressed') ? true : is('unchecked', 'unpressed') ? false : undefined;
   return {
+    holds: holds(),
     text: seen.text,
     tag: n.tag,
     role: n.role,

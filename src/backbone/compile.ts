@@ -30,9 +30,11 @@ export const LEXEMES = [
   'COUNTOF',
   'ORDINAL',
   'PICK',
-  'MEMBER',
+  'DOTTED',
   'SELECTOR',
   'TYPE',
+  'POSSESSIVE',
+  'MEMBER',
 ];
 
 export interface Problem {
@@ -94,6 +96,8 @@ export interface Compiled {
   lexicon: Map<string, LexEntry>;
   /** Capitalised name (one or more words) -> its terminal. */
   capitals: Map<string, LexEntry>;
+  /** A member's name in its one or many form -> what it is, where a member stands. */
+  members: Map<string, LexEntry>;
   forms: FormRow[];
   /** Word key -> the templates it fills, with what it bound in each. */
   fills: Map<string, Filling[]>;
@@ -136,6 +140,8 @@ export function hashDefinitions(defs: Definitions, engineVersion: string): strin
                     'opposite',
                     'ends',
                     'gives',
+                    'has',
+                    'held',
                   ].includes(k) && x !== undefined,
               )
               .sort(([a], [b]) => (a < b ? -1 : 1))
@@ -846,6 +852,24 @@ export function compile(defs: Definitions): Compiled {
             info: { key: w.key, kind: 'type', role: f.role, plural: f.role === 'many' },
           });
         }
+  // A member is one lexeme too, whatever its name. Where one stands and nothing else could, its name
+  // is read as one (`memberNames`); anywhere else a word of the same spelling is that word.
+  const memberNames = new Map<string, LexEntry>();
+  const memberKind = kinds.get('member');
+  for (const w of defs.members ?? [])
+    for (const f of memberKind ? formsOf(w, memberKind) : []) {
+      const row = { key: w.key, kind: w.kind, role: f.role };
+      const have = memberNames.get(f.text);
+      if (have && have.info?.key !== w.key)
+        bad(
+          'definition',
+          `"${f.text}" is a form of both the member "${have.info?.key}" and the member "${w.key}": one spelling is one member`,
+          [w.key],
+        );
+      else memberNames.set(f.text, { term: 'MEMBER', info: row });
+      forms.push({ ...f, key: w.key, kind: w.kind });
+      if (!lexicon.has(f.text)) lexicon.set(f.text, { term: 'MEMBER', info: row });
+    }
   // A lower-case form may not be spelt like a type, and no other form may start with a capital
   // unless its kind is written that way on purpose (an actor).
   for (const f of forms) {
@@ -907,9 +931,11 @@ export function compile(defs: Definitions): Compiled {
     COUNTOF: '3 of',
     ORDINAL: '2nd',
     PICK: '#2',
-    MEMBER: '.name',
+    DOTTED: '.name',
     SELECTOR: '@save',
     TYPE: 'Row',
+    POSSESSIVE: "'s",
+    MEMBER: 'label',
     $end: 'the end of the line',
   };
   const termSample = new Map<string, string>();
@@ -961,6 +987,7 @@ export function compile(defs: Definitions): Compiled {
     meta,
     lexicon,
     capitals,
+    members: memberNames,
     forms,
     fills,
     literals,

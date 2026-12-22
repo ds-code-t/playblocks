@@ -29,7 +29,7 @@ const BIG = new Set(['type', 'valuetype']);
 function grammarVersion(cwd: string, chain = profileChain()): string {
   const d = stepDefinitions(cwd, chain);
   return createHash('sha256')
-    .update(JSON.stringify([d.templates, d.words]))
+    .update(JSON.stringify([d.templates, d.words, d.members]))
     .digest('hex')
     .slice(0, 12);
 }
@@ -150,7 +150,7 @@ const grammarSuggest = defineOp({
     const ranked: { word: string; kind: string; points: number; why: string[]; example: string }[] = [];
     for (const e of entries) {
       if (kind && e.kind !== kind) continue;
-      const w = d.words.find((x) => x.key === e.key && x.kind === e.kind);
+      const w = [...d.words, ...(d.members ?? [])].find((x) => x.key === e.key && x.kind === e.kind);
       const names = [e.key, ...Object.values(w?.forms ?? {}), ...(w?.aliases ?? []).map((a) => a.text)];
       const why: string[] = [];
       let points = 0;
@@ -263,20 +263,24 @@ const grammarExplain = defineOp({
   run(i: { text: string }, ctx) {
     const c = ctx as OpContext;
     const chain = profileChain();
-    const { lexicon, capitals } = stepEngine(c.cwd, chain).compiled;
+    const { compiled, ownsNext } = stepEngine(c.cwd, chain);
+    const { lexicon, capitals, members } = compiled;
     const entries = new Map(definitionsHere(c.cwd, chain.at(-1)).map((e) => [`${e.kind}\u0000${e.key}`, e]));
-    // The words outside quotes, patterns and references, each looked up by its longest spelling.
+    // The words outside quotes, patterns and references, each looked up by its longest spelling: a member
+    // where one stands (after a possessive, `its`, `their` and `whose`), else the word it is.
     const plain = mapReferences(i.text, () => ' ').replace(
-      /"(?:[^"\\]|\\.)*"|'[^']*'|\/(?:[^/\\]|\\.)+\//g,
+      /"(?:[^"\\]|\\.)*"|(?<![\w})])'[^']*'|\/(?:[^/\\]|\\.)+\//g,
       ' ',
     );
-    const ws = plain.match(/[A-Za-z][\w-]*/g) ?? [];
+    const ws = plain.match(/[A-Za-z][\w-]*|(?<=\w)'s?(?![\w-])/g) ?? [];
     const words: { text: string; word: string; kind: string; about: string; example: string }[] = [];
     for (let k = 0; k < ws.length; ) {
       let hit: { text: string; info: { key: string; kind: string } } | undefined;
       for (let n = Math.min(5, ws.length - k); n >= 1 && !hit; n--) {
         const text = ws.slice(k, k + n).join(' ');
-        const e = lexicon.get(text.toLowerCase()) ?? capitals.get(text);
+        const before = ws[k - 1] ?? '';
+        const owned = before.startsWith("'") || ownsNext.has(lexicon.get(before)?.term ?? '');
+        const e = (owned && members.get(text)) || (lexicon.get(text.toLowerCase()) ?? capitals.get(text));
         if (e?.info) hit = { text, info: e.info };
       }
       if (!hit) {

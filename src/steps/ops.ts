@@ -24,9 +24,10 @@ import {
   TYPE_PARTS,
   typeAsWritten,
   typeDefinition,
+  typeMembers,
   type Variant,
 } from '../element-types/index.ts';
-import { DEFAULT_MODIFIER, pluralOf, VALUE_CODE_PARTS, VALUE_PARTS } from '../lexicon/index.ts';
+import { DEFAULT_MODIFIER, MEMBER_PARTS, pluralOf, VALUE_CODE_PARTS, VALUE_PARTS } from '../lexicon/index.ts';
 import { failureWays, IF_FORMS, LOG_TYPES, REPEAT_SLOTS, TRUE_WHEN } from './modes.ts';
 import { WHENEVER_ON } from './whenon.ts';
 import { parseSentence, schema } from './grammar.ts';
@@ -258,6 +259,14 @@ const schemaOp = defineOp({
       forms: Object.fromEntries(wordFormsOf(stepEngine(ctx.cwd).compiled)),
       // The adverbs this writer emits, for the compare menu. The stored value stays the runner's.
       compare: compareWords(),
+      // The members a thing on a page is found by (`whose label is …`): every element type's that take no name.
+      whose: [
+        ...new Set(
+          categoryNames().flatMap((t) =>
+            Object.entries(typeMembers(t)).flatMap(([name, m]) => (m.named ? [] : [name])),
+          ),
+        ),
+      ],
       // The kinds of query operand (src/select/operands.ts): the query blocks' kinds.
       queryOperands: OPERANDS.map(({ pattern, ...k }) => ({
         ...k,
@@ -334,6 +343,8 @@ const schemaOp = defineOp({
       // What an audit covers (the audit module's categories).
       auditCategories: AUDIT_CATEGORIES,
       typeMeta: TYPE_META,
+      // What a member of either is made of.
+      memberParts: MEMBER_PARTS,
       valueParts: VALUE_PARTS,
       valueCodeParts: VALUE_CODE_PARTS,
     };

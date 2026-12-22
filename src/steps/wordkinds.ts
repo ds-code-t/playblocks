@@ -22,7 +22,7 @@ export const partsOf =
 export const ABOUT = { key: 'about', label: 'What it means', kind: 'text', first: true } as const;
 export const EXAMPLE = { key: 'example', label: 'An example line', kind: 'text', first: true } as const;
 
-const WORD_PARTS = partsOf<Omit<WordDef, 'key' | 'kind'>>()(
+const WORD_PARTS = partsOf<Omit<WordDef, 'key' | 'kind' | 'has' | 'held'>>()(
   { ...ABOUT, about: 'What the word means, in a sentence or two.' },
   { ...EXAMPLE, about: 'A line that uses it.' },
   {

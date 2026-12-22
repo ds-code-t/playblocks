@@ -88,10 +88,16 @@ export const MONEYS: ValueTypeDef[] = [
     writings: [...signed('[$€£¥]'), AMOUNT_CODE, CODE_AMOUNT, IN_UNITS],
     read,
     members: {
-      amount: { kind: 'number', about: 'how much, in the main unit', from: (p) => (p as Money).n },
+      amount: {
+        kind: 'number',
+        about: 'how much, in the main unit',
+        from: (p) => (p as Money).n,
+        example: `ensure "EUR 40" money's amount is 40`,
+      },
       currency: {
         kind: 'text',
         about: "its currency's code, or its sign when nothing says which currency that is",
+        example: `ensure "EUR 40" money's currency is "EUR"`,
         from: (p) => (p as Money).cur,
       },
     },

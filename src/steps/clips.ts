@@ -1,7 +1,7 @@
 // Clips (the name is Claude's): a short stretch of an earlier
 // run's timeline kept as plain data in the project (clips/<name>/clip.json and its pictures), so it
 // is in Git, editable, and runs without PlayBlocks' stores. A clip becomes a step in later tests:
-// `ensure the "Checkout" Clip likeness is at least 80` compares the screen now with the clip's last
+// `ensure the "Checkout" Clip's likeness is at least 80` compares the screen now with the clip's last
 // page and picture by the one comparison (`howAlike`), and says how alike, in parts. The clip keeps the run's
 // last page within the stretch as a frame (a store of its own, clips/<name>/page/), and what was
 // entered and what changed on the way, to show how the screen was reached.

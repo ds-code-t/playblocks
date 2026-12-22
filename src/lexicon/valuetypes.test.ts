@@ -116,7 +116,7 @@ test('one path: up to the type two share and down again, naming the level that r
   assert.equal(refusal('12 items', 'number')?.level, 'number');
   // Two types that share only the root are read through the value's text, which says what it is.
   assert.throws(() => convert('$40', 'number'), /"\$40" cannot be read as number: it is written as money/);
-  assert.throws(() => convert('2.5', 'count'), /cannot be read as count: integer: it is not whole/);
+  assert.throws(() => convert('2.5', 'integer'), /cannot be read as integer: it is not whole/);
 });
 
 test('a definition with only data: its named groups are its members, a variant is what its writings say', (t) => {

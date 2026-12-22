@@ -145,6 +145,13 @@ export async function setBrowserProp(s: Session, name: string, value: string): P
   s.props = { ...(s.props ?? {}), [p.names[0]]: value };
 }
 
+/** A property of an open browser as it stands: the size of its page, or what it was set to; undefined when nothing set it. */
+export function getBrowserProp(s: Session, name: string): string | undefined {
+  const own = propNamed(name).names[0];
+  const size = own === 'Screen size' ? s.current.viewportSize() : null;
+  return size ? `${size.width}x${size.height}` : s.props?.[own];
+}
+
 // ---------- storage ----------
 
 type Store = 'cookie' | 'local' | 'session';
@@ -154,7 +161,7 @@ async function site(page: Page, url?: string): Promise<string> {
   if (!/^https?:/.test(u))
     throw new PbError('E_STATE', `cookies need a website; the current tab is at "${u}"`, {
       possibleCause:
-        'this may be because the tab is on no website yet, and the step names none (set the browser\'s "token" cookie for "https://example.com" to "abc")',
+        'this may be because the tab is on no website yet, and the step names none (set the Browser\'s "token" cookie for "https://example.com" to "abc")',
     });
   return u;
 }
@@ -195,12 +202,20 @@ export async function getStored(
   return v ?? undefined;
 }
 
-export async function clearStored(s: Session, store: Store): Promise<void> {
+/** Clears one stored value, or with no name everything the store holds. */
+export async function clearStored(s: Session, store: Store, key?: string): Promise<void> {
   if (store === 'cookie') {
-    await s.context.clearCookies();
+    await s.context.clearCookies(key === undefined ? undefined : { name: key });
     return;
   }
-  await s.current.evaluate((st) => (st === 'local' ? localStorage : sessionStorage).clear(), store);
+  await s.current.evaluate(
+    ([st, k]) => {
+      const kept = st === 'local' ? localStorage : sessionStorage;
+      if (k === undefined) kept.clear();
+      else kept.removeItem(k);
+    },
+    [store, key] as const,
+  );
 }
 
 /** Everything stored, for {{$BROWSER.cookies.x}} and friends: the current site's cookies, the tab's storages. */

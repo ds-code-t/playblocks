@@ -67,7 +67,7 @@ test('CLI: open, snap, find off screen, reveal, act; human mode filtering', asyn
     // Sentences run on the session through the driver, with the newer phrase forms.
     const steps = await cli(
       'step',
-      'ensure the title starts with "Agent", then ensure the "Deep" Button exists, then ensure the Buttons count is at least 1, then ensure "3" is greater than 2, then ensure the "Nope" Button does not exist',
+      `ensure the title starts with "Agent", then ensure the "Deep" Button exists, then ensure the Buttons' count is at least 1, then ensure "3" is greater than 2, then ensure the "Nope" Button does not exist`,
     );
     assert.ok(steps.ok, JSON.stringify(steps.err));
     // A name one step gives is known to the next, and a log line answers with what it says.

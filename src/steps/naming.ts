@@ -479,15 +479,21 @@ export function stepSaying(act: PickedAct, thing: string, value = ''): string {
   }
 }
 
+/** A member of a named thing, in a step's words: one described further goes in parentheses, for its own member to be meant. */
+const memberSaid = (thing: string, member: string): string =>
+  /^\w+ (?:"(?:[^"\\]|\\.)*" )?[A-Z][\w-]*(?: [A-Z][\w-]*)*$/.test(thing)
+    ? `${thing}'s ${member}`
+    : `(${thing})'s ${member}`;
+
 /** The step that asks a list for its options: these at least, or exactly these in this order. */
 export function optionsStep(thing: string, options: string[], exact: boolean, anyCase: boolean): string {
   const said = options.map((v) => (anyCase ? `'${v.replaceAll("'", '')}'` : quote(v)));
-  return `ensure ${thing} options ${exact ? 'equal' : 'contain'} ${said.join(' and ')}`;
+  return `ensure ${memberSaid(thing, 'options')} ${exact ? 'equal' : 'contain'} ${said.join(' and ')}`;
 }
 
 /** The step that asks the page for a likeness to the one kept under a name. */
 export function likenessStep(name: string, atLeast = 70): string {
-  return `ensure the ${quote(name.replaceAll('"', "'"))} Frozen Page likeness is at least ${atLeast}`;
+  return `ensure the ${quote(name.replaceAll('"', "'"))} Frozen Page's likeness is at least ${atLeast}`;
 }
 
 /** What a person most likely does with an element: type in a field, choose from a list, click a control, else look at it. */

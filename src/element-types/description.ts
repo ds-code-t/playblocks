@@ -49,7 +49,7 @@ export interface Description {
   /** Case-sensitive (otherwise any case). */
   caseSensitive?: boolean;
   /**
-   * The comparing adverb its name is compared by (`with an identifier that loosely equals "save"`),
+   * The comparing adverb its name is compared by (`whose name loosely equals "save"`),
    * as the lexicon defines it; the default when none is written.
    */
   adverb?: string;

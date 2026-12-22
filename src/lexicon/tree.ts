@@ -1,4 +1,8 @@
+import { memberRead } from './members.ts';
 import { quantityOf } from './quantity.ts';
+
+/** How many there are of a set, which is one value whatever the set holds. */
+export const isCount = (vtype: string | undefined): boolean => vtype === memberRead('count');
 
 /** The how-many words that wrap what they count. Their meaning is one row each in quantity.ts. */
 type Quantifier = 'every' | 'some' | 'any' | 'no';
@@ -72,15 +76,17 @@ export interface Thing {
   plural?: boolean;
   /** `Cell #2`: picks first. */
   pick?: number;
-  /** A value type reading this thing (`Price number`, `Cells count`). */
+  /** What it is read as: a value type (`Price number`), or a member read off it (`the Cells' count`, `memberRead`). */
   vtype?: string;
-  /** `(the Cells containing "5") count`: the count of the whole description, written after it. */
+  /** `(the Cells containing "5")'s count`: the count of the whole description, written after it. */
   countAfter?: true;
   /** An in-chain quantifier's own test (`Row with every Cell checked`: checked). */
   test?: Claim;
   filters: Filter[];
   /** The article as typed (kept for writing back). */
   article?: string;
+  /** The words of the line that name it, kept where its `description` is asked for. */
+  said?: string;
   /**
    * The head (states, name, type, pick) as a person typed it into the Workbench's rows: written as
    * it is between the how-many words and the filters, and read by the grammar with the line.
@@ -100,12 +106,7 @@ export type Filter =
   | { kind: 'type'; type: string; not?: boolean }
   /** `that has a value`, `that has no value`. */
   | { kind: 'valued'; not?: boolean }
-  /**
-   * A part of the thing compared: `with the label "Name"`,
-   * `with the identifier containing "Case"`. The identifier is what the type is found by, the text
-   * in front of the type; with no comparison word it is exactly that match. The label is the label
-   * itself. Any comparison word and modifier of the grammar fits; with none, the part equals.
-   */
+  /** A claim about a member of it: `whose label is "Name"`. */
   | PartFilter
   | { kind: 'couple'; word: string; not?: boolean; object: Operand; and?: Operand }
   /**
@@ -115,26 +116,21 @@ export type Filter =
   | { kind: 'any'; items: Filter[]; not?: boolean };
 
 /**
- * A part compared: `where the label is "Name"`, `where the identifier
- * contains /Case/`, `where the attribute "href" contains "/help"`. The comparison word is always
- * written (`is` kept as typed); `with` only relates things. A pattern in front of a type (`the
- * /^Case/ Field`) is `where the identifier contains /^Case/`, written back in front (`front`).
+ * A claim about something read off the thing: `whose label is "Name"`, `whose "href" attribute
+ * contains "/help"`, `whose total money is greater than 5`. A pattern in front of a type (`the
+ * /^Case/ Field`) is one about its name, written back in front (`front`).
  */
 export interface PartFilter {
   kind: 'part';
-  part: string;
-  /** The attribute's name, for `the attribute "href"`. */
-  attr?: string;
-  word?: string;
-  /** Written with `is` (a word of its own that means equals unless defined). */
-  is?: true;
+  /** What is read off it, in order: a member (`memberRead`), then the value types it is read as. */
+  read: string[];
+  claim: Claim;
   /** A pattern typed in front of the type. */
   front?: true;
-  object: Value | ValueList;
   not?: boolean;
 }
 
-/** A value type wrapping what is on its right with `of`: `count of Rows`, `matches of /x/ in...`. */
+/** What is read off what is inside: a member (`memberRead`) or a value type, or the matches of a pattern in it. */
 interface OfWrapper {
   kind: 'of';
   vtype: string;
@@ -172,7 +168,7 @@ export type Claim =
    * unset, null and empty text are not.
    */
   | { kind: 'valued'; not?: boolean }
-  /** A part compared, kept only when a where-filter is pushed back as a claim (no form of its own). */
+  /** A claim about a member, as a filter is asked of what it describes. */
   | PartFilter
   /** `is the 2nd checked Row`: the same element as the one found. */
   | { kind: 'same'; object: Operand; not?: boolean }
@@ -203,16 +199,18 @@ export const meansOne = (o: Operand): o is Thing =>
   !o.nth &&
   !o.position &&
   o.pick === undefined &&
-  o.vtype !== 'count';
+  !isCount(o.vtype);
 
 /** Is the operand several things (the claim agrees with it)? */
 export function isPlural(o: Operand): boolean {
-  // A value type reading its left side (`Rows count`) is one value.
+  // What is read off things together (`the Rows' count`) is one value.
   if (o.kind === 'thing') {
     // A how-many word sets the number by its own row (quantity.ts): some Rows are, every Row is.
     if (o.quant) return quantityOf(o.quant)?.noun === 'many';
-    return o.vtype !== 'count' && (!!o.plural || (o.count !== undefined && o.count.n !== 1));
+    return !isCount(o.vtype) && (!!o.plural || (o.count !== undefined && o.count.n !== 1));
   }
   if (o.kind === 'list') return o.by === 'and';
+  // What is read off several is several (`the Rows' prices`), but for how many there are.
+  if (o.kind === 'of' && o.vtype !== 'matches') return !isCount(o.vtype) && isPlural(o.inside);
   return o.kind === 'it' && o.word === 'them';
 }

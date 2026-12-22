@@ -146,9 +146,6 @@ export interface WheneverRow {
 /** Several values a claim is asked of each: how many must hold, by the joining word or the how-many word in front. */
 export type Joined = Pick<ValueList, 'by' | 'how'>;
 
-/** What a list of texts is asked: a text as written, a pattern, or several of them. */
-export type TextsAsked = string | { pattern: string } | (Joined & { items: TextsAsked[] });
-
 export interface StepAction {
   /**
    * The word that made this action, by its key in the grammar (`dismiss`, `set`, `ensure`, `if`):
@@ -195,16 +192,14 @@ export interface StepAction {
   contexts?: { by: 'and' | 'or'; items: StepAction[] };
   /**
    * The browser's properties: set the browser's "Screen size" to...;
-   * storage: set / save / clear the browser's "token" cookie, local storage, session storage.
+   * storage: set, save and clear the Browser's "token" cookie, its local-storage, its session-storage.
    * On open: open a new Browser with "Device" "iPhone 13" and "Time zone" "Asia/Tokyo".
    */
-  browserOp?: 'set' | 'save' | 'clear';
+  browserOp?: 'set' | 'clear';
   prop?: string;
   store?: 'cookie' | 'local' | 'session';
   site?: string;
   props?: [string, string][];
-  /** What a Dropdown's options are asked: `are` for all of them, in this order; else to hold these, in any. */
-  options?: { are?: true; asked: TextsAsked };
   /** A picture kept before that the check compares the screen with (`the "Checkout" Clip is alike`). */
   kept?: 'Clip' | 'Frozen Page';
   /** check the frozen page "Receipt" [at least 70% alike]: closeness from 0 to 1. */
@@ -218,13 +213,9 @@ export interface StepAction {
   /**
    * What is checked: a state (visible, hidden, enabled, disabled, checked, unchecked, focused,
    * expanded, collapsed, required, selected, editable, read-only, empty), exists, contains, text,
-   * value, title, url, compare (a value), count, none, dialog.
+   * value, compare (a value), count, none, dialog.
    */
   expect?: string;
-  /** A marker check ("has an error"): which kind. */
-  marker?: 'error' | 'warning' | 'info';
-  /** An attribute check names the HTML attribute itself, under the hood. */
-  attr?: string;
   /** Negated check (is not, does not contain, does not exist). */
   not?: boolean;
   /** The check's tense, when it is past (was, had): the runner looks back over what the page did. */
@@ -638,7 +629,8 @@ export function listOf(t?: Target): ListTarget | undefined {
  * tint the phrase and the run log notes it. Undefined for a phrase that names only what a person sees.
  */
 export function underTheHood(a: StepAction): string | undefined {
-  if (a.expect === 'attribute') return `the ${a.attr} attribute`;
+  const attribute = /"\.attribute:([^"]*)"/.exec(JSON.stringify(a.lex ?? ''))?.[1];
+  if (attribute !== undefined) return `the ${attribute} attribute`;
   if (a.hood) return 'what a person cannot see (an exception to human mode)';
   const ts: Target[] = [];
   if (a.target) ts.push(a.target);

@@ -39,7 +39,7 @@ test('colon headers, count agreement, bare templates, Custom * in the lexicon', 
   const round = (s: string) => writeReading(stepEngine(), parseSentence(s).reading);
   assert.equal(round('for every Row as "r":'), 'for every Row as "r":');
   assert.equal(round('in the "Orders" Table:'), 'in the "Orders" Table:');
-  assert.equal(round('ensure Rows count equals 3'), 'ensure Rows count equals 3');
+  assert.equal(round(`ensure Rows' count equals 3`), `ensure Rows' count equals 3`);
   assert.equal(round('ensure the Row #2 equals {{v}}'), 'ensure the Row #2 equals {{v}}');
   assert.equal(round('ensure the Row #2 equals "{{v}}"'), 'ensure the Row #2 equals "{{v}}"');
   const c = parseSentence('ensure the Order Card #2 exists').actions[0];

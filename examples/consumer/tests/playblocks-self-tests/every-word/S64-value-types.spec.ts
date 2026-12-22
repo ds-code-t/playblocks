@@ -128,7 +128,7 @@ test('what a field holds as it is, and as it reads; an element kept and read aga
   await pb('save "7" integer as "count", then save "0.5" number as "half"');
   expect(data.get('count')).toBe(7);
   expect(data.get('half')).toBe(0.5);
-  await pb('ensure the "Notes" Textarea identifier is "notes"');
+  await pb(`ensure the "Notes" Textarea's "id" attribute is "notes"`);
 });
 
 test('a saved value: true or false, what counts as either, read as a kind, its plain form', async () => {
@@ -244,8 +244,7 @@ test('the data kept under a name', async () => {
   await pb('ensure the "users" data contains "alice"');
 });
 
-// Fails today (docs/open-items.md, "Bugs", says which step of docs/plan.md settles it).
-test.fail('the words that describe a thing', async () => {
-  await pb('save the "Notes" Textarea query as "described"');
+test('the words that describe a thing', async () => {
+  await pb(`save the "Notes" Textarea's description as "described"`);
   expect(data.get('described')).toContain('Textarea');
 });

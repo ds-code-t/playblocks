@@ -120,17 +120,11 @@ import { answerWhileBlock } from './blocked.ts';
 import { noteFailedPage } from './failedpage.ts';
 import { keepSoftCopy, noteFailedTarget } from './failurecopy.ts';
 import { markRunning, waitForState } from './background.ts';
-import {
-  clearStored,
-  getStored,
-  openOptions,
-  setBrowserProp,
-  setStored,
-  storedFacts,
-} from './browserprops.ts';
+import { clearStored, openOptions, setBrowserProp, setStored, storedFacts } from './browserprops.ts';
 import { inScreen, screenElement } from './screen.ts';
 import { newMoment, pageFrame } from './capture.ts';
 import { pageSurface } from './pageadapter.ts';
+import { outsideOf } from './outside.ts';
 import { copyOf, inWindow } from './seen.ts';
 import { type DoKit, doerOf, type TestSide, wayLines } from './doers.ts';
 import './checks.ts';
@@ -2417,11 +2411,15 @@ const lexEvaluator = (ctx: RunCtx) => {
 const pageEvaluator = (ctx: RunCtx) =>
   stepEvaluator(
     (d) => finderFor(ctx, d),
-    async () => (ctx.prev ? nodeNow(ctx.prev) : undefined),
+    async () => (await Promise.all((await itNow(ctx)).map(nodeNow))).filter((n) => !!n),
     async (words, alone) => {
       const ref = namedIn(words);
       return ref && namedNow(ref, async () => nodeNow(await namedOnPage(ref, ctx, { wait: ONCE_MS, alone })));
     },
+    outsideOf({
+      where: () => surfaceOf(ctx).where(),
+      browser: () => ctx.session ?? focusedBrowser(ctx.ti),
+    }),
   );
 
 // A profile's own value types apply where it is in force.
@@ -3142,13 +3140,8 @@ async function browserStep(a: StepAction, ctx: RunCtx): Promise<unknown> {
       possibleCause: 'this may be because no step has navigated to a page yet',
     });
   const site = a.site !== undefined ? text(a.site) : undefined;
-  if (a.browserOp === 'clear') return clearStored(s, a.store!);
-  if (a.browserOp === 'save') {
-    const v = await getStored(s, a.store!, text(a.prop!), site);
-    if (v === undefined) return undefined; // nothing found: nothing saved
-    saveIt(ctx.caller, a, v);
-    return v;
-  }
+  if (a.browserOp === 'clear')
+    return clearStored(s, a.store!, a.prop === undefined ? undefined : text(a.prop));
   if (a.store) {
     const v = written(a);
     await setStored(s, a.store, text(a.prop!), v, site);

@@ -134,11 +134,11 @@ test('every Thing in a list handed to the step', async () => {
 
 test('how many times a loop has gone round', async () => {
   await repeat(2, async () => {
-    await pb('ensure the Step round is less than 3, then save the Step round to the test as "round"');
-    await pb('log the Step round');
+    await pb(`ensure the Step's round is less than 3, then save the Step's round to the test as "round"`);
+    await pb(`log the Step's round`);
   });
   expect(resolve('{{round}}')).toBe(2);
-  await expect(pb('log the Step round')).rejects.toThrow(/loop/);
+  await expect(pb(`log the Step's round`)).rejects.toThrow(/loop/);
 });
 
 test('a save of several things keeps each of them', async ({ page }) => {

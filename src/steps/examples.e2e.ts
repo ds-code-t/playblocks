@@ -2,7 +2,8 @@
 // each word whose example is one (the units and measures, the order words, the comparing adverbs, some
 // value types); and for every value type of the lexicon, by its word, each writing its definition says
 // it reads, saved from the page as what it says that becomes, and each it says it refuses, stopping
-// the step at the type it names. A reading that is broken fails here.
+// the step at the type it names. And every member of a thing on a page and of a value, by its example.
+// A reading that is broken fails here.
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import { type Browser, chromium } from '@playwright/test';
@@ -97,7 +98,8 @@ test('the example of every word that reads or compares a value holds when it is 
       <table>${other.Total.test(w.example!) ? `<tr><td aria-label="Total">${holds.Total}</td></tr>` : ''}</table>
       <table aria-label="People"><tr><td>Ada</td><td><input type="checkbox" checked></td></tr>
         <tr><td>Bo</td><td>Ada</td></tr></table>
-      ${field('Name', '<input value="Ada Lovelace">')}<label>Token <input></label>
+      ${field('Name', `<input value="${id === 'valuetype value' ? 'Ada' : 'Ada Lovelace'}">`)}
+      <section aria-label="Terms"><h2>Terms</h2><p>Pay in 30 days</p></section><label>Token <input></label>
       <label>Notes <textarea>a note</textarea></label>`);
     for (const [k, v] of Object.entries({ ...SAVED, ...SAVED_FOR[id] })) data.set(k, v);
     try {
@@ -113,6 +115,53 @@ test('the example of every word that reads or compares a value holds when it is 
   );
   assert.equal(failed.length, OPEN.length, 'an example that holds now leaves OPEN');
   assert.ok(ran > 45, `${ran} examples ran`);
+  await page.close();
+});
+
+/** The members no page holds, each with the test that runs it. */
+const ELSEWHERE: Record<string, string> = {
+  cookie: 'S38 of the demo',
+  setting: 'S38 of the demo',
+  'local-storage': 'S38 of the demo',
+  'session-storage': 'S38 of the demo',
+  duration: 'src/steps/lexicon.e2e.ts',
+  round: 'src/steps/lexicon.e2e.ts',
+  likeness: 'src/steps/clips.e2e.ts',
+  status: 'S20 of the demo',
+};
+
+test('the example of every member holds when it is run', async () => {
+  const page = await browser.newPage();
+  setSettings(currentScope(), { level: 'page' });
+  await page.route('**/*', (r) =>
+    r.fulfill({
+      contentType: 'text/html',
+      body: `<title>Checkout</title>
+        <label for="e">Email address</label>
+        <input id="e" placeholder="Email" aria-invalid="true" aria-errormessage="ee"><span id="ee">Email is required</span>
+        <label for="p">Password</label><input id="p" aria-describedby="ph">
+        <small id="ph" class="hint">At least 8 characters</small><div class="warning-text">Too weak</div>
+        <label for="c">Colour</label><select id="c"><option>Red<option>Blue</select>
+        <img src="logo.png" alt="Logo" width="20" height="20"><button>Save</button>
+        <table><tr><td>1</td></tr><tr><td>2</td></tr><tr><td>3</td></tr></table>`,
+    }),
+  );
+  await page.goto('http://shop.test/cart');
+  const failed: string[] = [];
+  const members = (DEFINITIONS.members ?? []).filter((w) => !ELSEWHERE[w.key]);
+  for (const w of members)
+    try {
+      assert.ok(w.example, 'it has no example');
+      await runSentence(page, w.example, { timeout: 400, mode: 'full' });
+    } catch (e) {
+      failed.push(`${w.key}: ${w.example}: ${(e as Error).message.split('\n')[0]}`);
+    }
+  assert.deepEqual(failed, []);
+  assert.ok(members.length > 40, `${members.length} members`);
+  assert.deepEqual(
+    Object.keys(ELSEWHERE).filter((k) => !DEFINITIONS.members?.some((w) => w.key === k)),
+    [],
+  );
   await page.close();
 });
 
@@ -151,12 +200,10 @@ test('every value type reads from the page what it says it reads, and refuses wh
       await page.locator('textarea').fill(text!);
       data.set('kept', 'nothing');
       data.set('text', text);
-      // The count of a thing is how many there are: a text is read as one by itself.
-      const from = name === 'count' ? '"{{text}}"' : 'the "Value" Textarea';
       let kept: unknown;
       let why: string | undefined;
       try {
-        await runSentence(page, `save ${from} ${name} kept whole as "kept"`, { timeout: 300 });
+        await runSentence(page, `save the "Value" Textarea ${name} kept whole as "kept"`, { timeout: 300 });
         kept = data.get('kept');
       } catch (e) {
         why = (e as Error).message.split('\n')[0];

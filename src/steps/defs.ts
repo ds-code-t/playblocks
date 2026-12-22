@@ -110,7 +110,7 @@ function grammarEntries(d: Definitions): {
 } {
   return {
     // A reserved word (`where`) is listed only once something gives it a meaning.
-    words: d.words.filter((w) => !unmeant(w)).map(wordEntry),
+    words: [...d.words.filter((w) => !unmeant(w)), ...(d.members ?? [])].map(wordEntry),
     templates: d.templates.map((t) => ({
       key: t.id,
       kind: 'template',
@@ -289,7 +289,9 @@ interface DefQuery {
 export function definitionsAnywhere(cwd: string, q: DefQuery = {}): DefEntry[] {
   const book = new Book();
   const shipped = grammarEntries(DEFINITIONS);
-  const shippedWord = new Map(DEFINITIONS.words.map((w) => [`${w.kind}\u0000${w.key}`, w]));
+  const shippedWord = new Map(
+    [...DEFINITIONS.words, ...(DEFINITIONS.members ?? [])].map((w) => [`${w.kind}\u0000${w.key}`, w]),
+  );
   for (const e of shipped.words) {
     const w = shippedWord.get(`${e.kind}\u0000${e.key}`)!;
     book.add(e, { from: SHIPPED, file: shippedFile(w) });

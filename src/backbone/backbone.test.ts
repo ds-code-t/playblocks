@@ -547,8 +547,8 @@ test('a filter describes the nearest noun; after `and` the first noun of the phr
   );
   // What follows a part describes the thing the part is read from.
   assert.equal(
-    reading('log the Button label in the Table'),
-    'step.act(action=action.do(word=log obj=noun.part(of=noun.thing(det=the type=Button filters=[relation.filter(word=in obj=noun.thing(det=the type=Table))]) parts=part(type=label))))',
+    reading(`log the Button's label in the Table`),
+    'step.act(action=action.do(word=log obj=noun.part(of=noun.thing(det=the type=Button filters=[relation.filter(word=in obj=noun.thing(det=the type=Table))]) parts=part.member(member=label))))',
   );
   // After a filter with two ends, the nearest noun is the second end.
   assert.match(
@@ -641,7 +641,7 @@ test('written text is cut into words one way: names, quotes, picks, members, cou
   assert.deepEqual(terms("''it's 'x' here''"), ['VALUE']);
   assert.deepEqual(terms('[~raw: a "b" c~]'), ['VALUE']);
   // A dot right after a word reads a member; with a space before or nothing after, it ends a sentence.
-  assert.deepEqual(terms('{{user}}.name'), ['REF', 'MEMBER']);
+  assert.deepEqual(terms('{{user}}.name'), ['REF', 'DOTTED']);
   assert.deepEqual(terms('click it.').slice(-1), ["'.'"]);
   // A pick takes "from last" and a range with it; a number right before `of` counts.
   assert.deepEqual(terms('Row #2 from last'), ['TYPE', 'PICK']);
@@ -690,9 +690,10 @@ test('every form is made from its key: plurals, tenses and the forms of two-word
   assert.deepEqual(forms('Active Element'), { one: 'Active Element', many: 'Active Elements' });
   assert.deepEqual(forms('Checkbox'), { one: 'Checkbox', many: 'Checkboxes' });
   assert.deepEqual(forms('greater than'), { word: 'greater than', count: 'more than' });
-  // No spelling is two words: every written form belongs to one key.
+  // No spelling is two words: every written form belongs to one key. A member is told by its place.
   const owners = new Map<string, Set<string>>();
-  for (const f of engine.compiled.forms) owners.set(f.text, (owners.get(f.text) ?? new Set()).add(f.key));
+  for (const f of engine.compiled.forms.filter((x) => x.kind !== 'member'))
+    owners.set(f.text, (owners.get(f.text) ?? new Set()).add(f.key));
   assert.deepEqual(
     [...owners].filter(([, keys]) => keys.size > 1).map(([text]) => text),
     [],

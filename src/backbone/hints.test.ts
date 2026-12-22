@@ -29,7 +29,9 @@ test('a joiner in the wrong place: the hint puts the comma in, takes it out, or 
 });
 
 test('a missing grammar word: the hint puts it in where the line stops, or one word before', () => {
-  assert.deepEqual(hints('ensure the Rows count is greater 5'), ['ensure the Rows count is greater than 5']);
+  assert.deepEqual(hints(`ensure the Rows' count is greater 5`), [
+    `ensure the Rows' count is greater than 5`,
+  ]);
   assert.deepEqual(hints('wait 1 second'), ['wait for 1 second']);
   // The count word of a check stands before the number, one word before the stop.
   assert.equal(hints('ensure the Row contains 3 Cells')[0], 'ensure the Row contains exactly 3 Cells');

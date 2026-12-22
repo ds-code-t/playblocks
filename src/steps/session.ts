@@ -10,7 +10,7 @@
 // adds more (each a separate Playwright browser context with its own cookies and tabs). Steps act
 // in the browser in focus. A browser remembers which user and step opened it, so it can be found
 // by name, title, order, or by who opened it ("in Alice's Browser"), but nothing requires that.
-import { VALUE_PARTS, type ValueTypeDef } from '../lexicon/index.ts';
+import { memberDef, type Members, VALUE_PARTS, type ValueTypeDef, wrongMembers } from '../lexicon/index.ts';
 import { playwrightProxy } from '../config/index.ts';
 import { currentSettings } from '../settings/index.ts';
 import { closeSync, mkdirSync, openSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
@@ -608,7 +608,11 @@ export function valueTypeFromFile(file: string, name: string, d: unknown): Value
     else if (p.kind === 'number') ok = typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : undefined;
     else if (p.kind === 'list' || p.kind === 'csv') ok = Array.isArray(v) ? v.map(String) : undefined;
     else if (p.kind === 'map-number') ok = every(v, (x) => typeof x === 'number' && x > 0) ? v : undefined;
-    else if (p.kind === 'map-text')
+    else if (p.kind === 'map-member') {
+      const wrong = wrongMembers(v, 'value');
+      if (wrong) throw bad(wrong);
+      ok = Object.fromEntries(Object.entries(v as Members).map(([k, m]) => [k, memberDef(m, 'value')]));
+    } else if (p.kind === 'map-text')
       ok = every(v, (x) => typeof x !== 'object')
         ? Object.fromEntries(Object.entries(v as object).map(([k, x]) => [k, String(x)]))
         : undefined;
@@ -630,15 +634,8 @@ export function valueTypeFromFile(file: string, name: string, d: unknown): Value
     throw bad('currency is a three-letter currency code (USD, CAD …): the currency a sign stands for');
   const made = Object.keys((out.reads as object | undefined) ?? {});
   return {
-    ...(out as Omit<ValueTypeDef, 'name' | 'from' | 'members'>),
+    ...(out as Omit<ValueTypeDef, 'name' | 'from'>),
     name,
-    ...(out.members
-      ? {
-          members: Object.fromEntries(
-            Object.entries(out.members as Record<string, string>).map(([k, kind]) => [k, { kind }]),
-          ),
-        }
-      : {}),
     // Made up from what it reads, when it says any.
     ...(made.length ? { generate: () => made[Math.floor(Math.random() * made.length)]! } : {}),
     from: file,

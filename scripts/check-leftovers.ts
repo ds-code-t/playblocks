@@ -454,11 +454,14 @@ function stepWords(text: string): { text: string; at: number }[] | undefined {
 
 const written = (words: { text: string }[]): string[] => words.map((w) => w.text);
 
-/** Whether a piece begins with a word of the grammar: a word of its lexicon, a name it knows, or what is no word at all. */
+/**
+ * Whether a piece begins with a word of the grammar: a word of its lexicon, a name it knows, or what is
+ * no word at all. A word that is a member alone (`host`, `name`) begins nothing: it follows a possessive.
+ */
 function beginsInTheGrammar(words: string[], engine: Engine): boolean {
   const { lexicon, capitals } = engine.compiled;
   if (!/^[A-Za-z]/.test(words[0])) return true;
-  if (/^[a-z]/.test(words[0])) return lexicon.has(words[0]);
+  if (/^[a-z]/.test(words[0])) return (lexicon.get(words[0])?.term ?? 'MEMBER') !== 'MEMBER';
   // A run of capitalised words is one name: the run that begins the piece, or the start of it.
   const end = words.findIndex((w) => !/^[A-Z]/.test(w));
   const run = words.slice(0, end < 0 ? words.length : end);

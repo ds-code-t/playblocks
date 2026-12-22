@@ -16,8 +16,12 @@ import {
   stateShows,
   seeksUnseen,
   typesTelling,
+  typesWithMember,
   typeTags,
+  memberShows,
+  memberVariants,
 } from '../element-types/index.ts';
+import type { MemberDef } from '../lexicon/index.ts';
 import { editDistance, PbError } from '../registry/index.ts';
 import { HOOD_NAME, hoodName } from './hoodname.ts';
 import type { Box, Level, RevealAction, SNode } from './model.ts';
@@ -195,6 +199,33 @@ export function stateWay(
     if (way !== undefined || stateRow(st)?.snapshot) return way;
     for (const own of typesTelling(st))
       if (own !== type && isOfType(snap, n, own)) return stateWay(snap, own)(state, n);
+    return undefined;
+  };
+}
+
+/**
+ * How a member of an element is read, nearest first: as the variant it matches says it, its type, a type
+ * that is a kind of; where no type is said, as a type it is that has such a member says.
+ */
+export function memberWay(
+  snap: Snapshot,
+  type: string | undefined,
+): (member: string, n: SNode) => MemberDef | undefined {
+  const variants = memberVariants(type);
+  let finds: Set<SNode>[] | undefined;
+  return (member, n) => {
+    if (variants.length) {
+      finds ??= variants.map(
+        (v) => new Set(select(snapshotBackend(snap, { mode: 'full' }), v.find).nodes as SNode[]),
+      );
+      const k = finds.findIndex((f) => f.has(n));
+      const own = k >= 0 ? memberShows(member, type, variants[k].name) : undefined;
+      if (own) return own.def;
+    }
+    const def = memberShows(member, type)?.def;
+    if (def) return def;
+    for (const own of typesWithMember(member))
+      if (own !== type && isOfType(snap, n, own)) return memberWay(snap, own)(member, n);
     return undefined;
   };
 }

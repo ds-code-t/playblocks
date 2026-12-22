@@ -2,7 +2,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { writeReading } from '../backbone/index.ts';
-import { stepEngine } from './core.ts';
+import { valueTypeDef } from '../lexicon/index.ts';
+import { stepDefinitions, stepEngine } from './core.ts';
 import { parseSentence } from './grammar.ts';
 
 /** A line's plan written back from its reading by the templates alone, in the grammar's wording. */
@@ -72,4 +73,37 @@ test('what the writer writes reads back: a picture with room around it, a save k
 
 test('what the writer writes reads back: the desktop as the context', () => {
   round('in the Root Context, click the "Start" Button');
+});
+
+test('what the writer writes reads back: members, and what is said of several and of their count', () => {
+  round(`ensure the "Email" Textbox's label is "Email address"`);
+  round(`ensure the Buttons' labels are "Save"`);
+  round('ensure the Buttons are visible then ensure their count is 4');
+  round('ensure the Buttons are visible then ensure their labels are "Save"');
+  round('click the Row then ensure its "id" attribute is "r1"');
+  round('click the Textbox whose label is "Name" and whose error is empty');
+  round(`ensure "{{due}}" date's month is 12`);
+  round(`clear the Browser's cookies then clear the Browser's "cart" local-storage`);
+});
+
+test('a type nobody defined may begin with the name of a member', () => {
+  for (const type of ['Red Button', 'Zip Field', 'City Card'])
+    assert.deepEqual(parseSentence(`click the ${type}`).actions[0].target, {
+      ...parseSentence('click the Order Card').actions[0].target,
+      category: type,
+    });
+});
+
+test('a status with no Request named is what a Request is answered with', () => {
+  const [a] = parseSentence('answer "/api/pay" with a "503" status').actions;
+  assert.deepEqual([a.net, a.value, a.status], ['answer', '/api/pay', 503]);
+});
+
+test('every value type a step may name is a definition of the lexicon, never a word alone', () => {
+  const words = stepDefinitions().words.filter((w) => w.kind === 'valuetype');
+  assert.ok(words.length > 40, `${words.length} value types`);
+  assert.deepEqual(
+    words.filter((w) => !valueTypeDef(w.key)).map((w) => w.key),
+    [],
+  );
 });

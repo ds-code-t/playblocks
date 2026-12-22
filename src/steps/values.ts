@@ -3,6 +3,8 @@
 // `forget` lets saved values go; `track` notes a business entity. Each is done the same way on a
 // page and on a driver; where a value is kept, and how it is read, is the kit's.
 import { valuesIn } from '../lexicon/index.ts';
+import type { Description } from '../element-types/index.ts';
+import { recordEvent } from '../records/index.ts';
 import { PbError } from '../registry/index.ts';
 import { isKey, runQuery } from '../template/index.ts';
 import { defineDoer, type DoKit } from './doers.ts';
@@ -11,16 +13,19 @@ import { isMany, notSeveral } from './tally.ts';
 import { track } from './tracked.ts';
 
 /**
- * What a person reads of the element a phrase names (a field's value, else its text), or of each one
- * where it names several, in a list. A plural is each one here, as a check reads it: nothing is acted
+ * The value of the element a phrase names (what is in the field, else what it says it is, else the text
+ * on it), or of each one where it names several, in a list; the log says which it was read by. A plural is each one here, as a check reads it: nothing is acted
  * on, so none has to be the one meant.
  */
-async function readOf(a: StepAction, k: DoKit): Promise<string | string[]> {
+async function readOf(a: StepAction, k: DoKit): Promise<unknown> {
   const t = a.target!;
   const many = !('it' in t) && isMany(t);
-  const read: string[] = [];
+  const read: unknown[] = [];
+  const type = 'it' in t ? undefined : (t as Description).category;
   await k.surface.each(a, many && t.quantity !== 'any' ? { ...t, every: true } : t, async (hit) => {
-    read.push((await k.surface.look(hit)).text ?? '');
+    const got = (await k.surface.seen(hit))?.read('value', type);
+    if (got?.by) recordEvent({ type: 'note', kind: 'value-read', message: `the value is ${got.by}` });
+    read.push(got?.value ?? '');
   });
   if (many && t.plural && !t.every && read.length < 2) throw notSeveral(t, read.length);
   return many || read.length > 1 ? read : (read[0] ?? '');

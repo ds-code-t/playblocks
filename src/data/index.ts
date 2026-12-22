@@ -149,16 +149,13 @@ export {
 } from './definitions.ts';
 // Named and saved elements.
 export {
-  defaultValueFor,
   type ElementSnapshot,
   findNamed,
   NamedElement,
   nameElement,
   namedElement,
   onNamedFallback,
-  registerDefaultValue,
   useNamedFallback,
-  useTypeDefaultValue,
 } from './named.ts';
 export { openAll, ownRunFolder } from './large.ts';
 export {

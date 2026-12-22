@@ -30,7 +30,7 @@ test('steps act on and check what is inside a closed shadow root, a frame in it 
   await run('enter "Ada" into the "Name" Textbox');
   await run('ensure the "Name" Textbox value is "Ada"');
   await run('select "Large" from the "Size" Dropdown');
-  await run('ensure the "Size" Dropdown options equal "Small" and "Large"');
+  await run(`ensure the "Size" Dropdown's options equal "Small" and "Large"`);
   await run('click the "Terms" Checkbox, then ensure it is checked');
   await run('click the "Pay" Button, then ensure the "Paid by Ada" Text is visible');
   await run('click the "Framed" Button');

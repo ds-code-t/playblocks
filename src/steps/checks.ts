@@ -4,13 +4,7 @@
 // It fails softly where the mode word's meaning says so.
 import { finishedSteps } from '../data/index.ts';
 import { type Description, categoryWord, seeksUnseen } from '../element-types/index.ts';
-import {
-  compare as compareValues,
-  isNotComparable,
-  listHolds,
-  severalFit,
-  textMatches,
-} from '../lexicon/index.ts';
+import { compare as compareValues, isNotComparable, listHolds, severalFit } from '../lexicon/index.ts';
 import { PbError } from '../registry/index.ts';
 import { HOOD_NAME } from '../snapshot/index.ts';
 import { forUse } from '../template/index.ts';
@@ -23,7 +17,6 @@ import {
   type StepAction,
   type Target,
   targetLabel,
-  type TextsAsked,
 } from './grammar.ts';
 import { carriesTag, stepEngine, wordFormsOf } from './core.ts';
 import type { Seen, Surface } from './surface.ts';
@@ -113,18 +106,6 @@ async function claim(a: StepAction, k: DoKit): Promise<void> {
             ? `"${a.subject}" is resolved`
             : `${unfilled.join(', ')} ${unfilled.length > 1 ? 'are' : 'is'} not filled`,
         );
-      return;
-    }
-    case 'title':
-    case 'url': {
-      const s = k.surface;
-      let have = '';
-      const ok = await lookUntil(k, async () => {
-        const w = await s.where();
-        have = a.expect === 'title' ? w.title : w.url;
-        return compareValues(a.op ?? 'is', have, written(a, 'value', v ?? ''), { adverb: a.compare }) !== not;
-      });
-      if (!ok) throw new PbError('E_ASSERT', `the ${a.expect} is "${have}"`);
       return;
     }
     case 'dialog': {
@@ -253,63 +234,6 @@ function typeOf(t: Target): string | undefined {
   return 'it' in t || listOf(t) ? undefined : (t as Description).category;
 }
 
-/** Is a text what is asked: written so, seen by the adverb, or of the pattern. */
-const isAsked = (have: string, want: string | { pattern: string }, adverb?: string): boolean =>
-  typeof want === 'string'
-    ? textMatches(have, want, adverb)
-    : compareValues('is', have, new RegExp(want.pattern), { adverb });
-
-/**
- * Do a dropdown's options meet what is asked: to be these texts, all of them in this order, or to
- * hold them, in any? Several joined by `and` are one list; any other joining asks each on its own.
- */
-function offers(
-  have: string[],
-  { are, asked }: NonNullable<StepAction['options']>,
-  adverb?: string,
-): boolean {
-  if (typeof asked === 'string' || 'pattern' in asked)
-    return are
-      ? have.length === 1 && isAsked(have[0], asked, adverb)
-      : have.some((h) => isAsked(h, asked, adverb));
-  const { items } = asked;
-  if (are && asked.by === 'and' && !asked.how) {
-    const all = inOrder(asked);
-    return all.length === have.length && all.every((w, i) => isAsked(have[i], w, adverb));
-  }
-  return listHolds(
-    asked,
-    items.map((x) => offers(have, { are, asked: x }, adverb)),
-  );
-}
-
-/** Texts joined by `and`, one after the other. */
-function inOrder(asked: TextsAsked): (string | { pattern: string })[] {
-  if (typeof asked === 'string' || 'pattern' in asked) return [asked];
-  if (asked.by === 'or' || asked.how)
-    throw new PbError('E_INPUT', 'one list of options is given in order, with no choice inside it', {
-      possibleCause: 'this may be because the choice goes outside: ("Red" and "Blue") or ("Red" and "Green")',
-    });
-  return asked.items.flatMap(inOrder);
-}
-
-/** What is asked with its references filled: one that holds a list is its texts, joined by `and`. */
-function filled(asked: TextsAsked, k: DoKit): TextsAsked {
-  if (typeof asked === 'string') {
-    const v = k.value(asked);
-    return Array.isArray(v) ? { by: 'and', items: v.map((x) => String(forUse(x))) } : k.text(asked);
-  }
-  return 'pattern' in asked ? asked : { ...asked, items: asked.items.map((x) => filled(x, k)) };
-}
-
-/** What is asked of the options, in a failure's words. */
-const askedSaid = (asked: TextsAsked): string =>
-  typeof asked === 'string'
-    ? JSON.stringify(asked)
-    : 'pattern' in asked
-      ? `/${asked.pattern}/`
-      : joinedSaid(asked, asked.items.map(askedSaid));
-
 /** Does what a person sees of an element hold the claim (before `not`)? */
 async function holdsOn(seen: Seen, a: StepAction, v: string | undefined, type?: string): Promise<boolean> {
   const adverb = a.compare;
@@ -341,20 +265,6 @@ async function holdsOn(seen: Seen, a: StepAction, v: string | undefined, type?: 
       return compareValues('is', (seen.held ?? seen.text).trim(), written(a, 'value', (v ?? '').trim()), {
         adverb,
       });
-    case 'attribute': {
-      // The markup's attribute: a starting value, not what a person sees now.
-      const have = await seen.attribute(a.attr ?? '');
-      return have !== null && (v === undefined || textMatches(have, v, adverb ?? 'precisely'));
-    }
-    case 'marker': {
-      const m = await seen.markers(a.marker ?? 'error');
-      return v !== undefined
-        ? m.words.some((w) => textMatches(w, v, adverb) || w.includes(v))
-        : m.words.length > 0 || m.invalid;
-    }
-    case 'options': {
-      return offers(await seen.options(), a.options!, adverb);
-    }
     default:
       return seen.state(a.expect!, type);
   }
@@ -373,7 +283,6 @@ async function one(a: StepAction, t: Target, v: string | undefined, k: DoKit): P
   const mode = a.expect && !not && seeksUnseen(a.expect) ? 'full' : k.mode;
   const presence = aboutPresence(a.expect);
   const type = typeOf(t);
-  const asked = a.options ? { ...a, options: { ...a.options, asked: filled(a.options.asked, k) } } : a;
   // Nothing there is an answer for a check of whether it is there or shown. A claim that it is not
   // shown holds (`hidden`, `invisible`, `not visible`, `not present`), as Playwright's toBeHidden
   // does; one that it is (`not hidden`) does not. Else it is looked for again.
@@ -388,12 +297,13 @@ async function one(a: StepAction, t: Target, v: string | undefined, k: DoKit): P
     // `the` is the one meant, so two that fit answer nothing: they are looked at again, since a page
     // that changes may show both for a moment. That it is not there, or not shown, is so when none is.
     if (several && !absent) return false;
-    for (const hit of several ? hits : hits.slice(0, 1)) {
+    // `it` may be a group a check found: the claim is of each of them.
+    for (const hit of several || 'it' in t ? hits : hits.slice(0, 1)) {
       const seen = await s.seen(hit);
       if (!seen) continue;
       found = true;
       last = seen;
-      if ((await holdsOn(seen, asked, v, type)) === not) return false;
+      if ((await holdsOn(seen, a, v, type)) === not) return false;
     }
     return last !== undefined || absent;
   });
@@ -406,15 +316,10 @@ async function one(a: StepAction, t: Target, v: string | undefined, k: DoKit): P
     const [hit] = await s.now(a, t, 'full').catch(() => []);
     last = hit ? await s.seen(hit) : undefined;
   }
-  // What it has, said beside what was expected: a dropdown's options, why it is not shown.
-  const extra =
-    a.expect === 'options'
-      ? `it has ${JSON.stringify(await last?.options().catch(() => []))}`
-      : showing && !not
-        ? await last?.why()
-        : undefined;
+  // Why it is not shown, said beside what was expected.
+  const extra = showing && !not ? await last?.why() : undefined;
   const elsewhere = last ? undefined : await s.elsewhere(t).catch(() => undefined);
-  throw failure(asked, t, v, last, extra, elsewhere);
+  throw failure(a, t, v, last, extra, elsewhere);
 }
 
 /** The failure of a claim about one element, saying what it saw. */
@@ -438,7 +343,7 @@ function failure(
           `${what} holds ${JSON.stringify(seen.held)}; expected it ${not ? 'not ' : ''}to ${heldWord(a.expect === 'contains' ? 'contains' : (a.op ?? 'is'))} ${vs}`,
           {
             possibleCause:
-              'this may be because a comparison reads what the element holds (what is typed in a field, the option chosen in a dropdown); its label is read by the name in front of the type, or by "labelled"',
+              'this may be because a comparison reads what the element holds (what is typed in a field, the option chosen in a dropdown); its label is read as a member (its possessive and "label")',
           },
         );
       break;
@@ -446,37 +351,6 @@ function failure(
       return new PbError(
         'E_ASSERT',
         `${what} is ${JSON.stringify((seen?.held ?? seen?.text ?? '').trim())}${not ? '' : `, not ${vs}`}`,
-      );
-    case 'attribute':
-      return new PbError(
-        'E_ASSERT',
-        `${what} does not have the ${a.attr} attribute${v !== undefined ? ` ${vs}` : ''}${not ? ' (expected none)' : ''}`,
-        {
-          possibleCause:
-            a.attr === 'value' || a.attr === 'checked'
-              ? `this may be because the ${a.attr} attribute is only the starting value, not what a person sees now ("has value" or "is checked" reads that)`
-              : undefined,
-        },
-      );
-    case 'marker': {
-      const kind = a.marker ?? 'error';
-      return new PbError(
-        'E_ASSERT',
-        `${what} ${not ? 'has' : 'has no'} ${kind}${v !== undefined ? ` ${vs}` : ''}`,
-        {
-          possibleCause: `this may be because no marker is linked by aria-errormessage or aria-describedby or drawn next to the field, or this app's markers look different (an element type named ${kind === 'error' ? 'Error' : kind === 'warning' ? 'Warning' : 'Info'} sets how they look)`,
-        },
-      );
-    }
-    case 'options':
-      return new PbError(
-        'E_ASSERT',
-        `${what} ${not ? 'has' : 'does not have'} ${a.options?.are ? 'exactly ' : ''}the options ${askedSaid(a.options!.asked)}${why ? `; ${why}` : ''}`,
-        {
-          possibleCause: a.options?.are
-            ? 'this may be because "exactly" also requires no other options and the same order'
-            : undefined,
-        },
       );
     case 'value':
     case 'exists':
@@ -496,7 +370,7 @@ function failure(
 }
 
 /** Nothing a claim names is there: say so, never with another element's state. */
-async function missing(a: StepAction, t: Target, s: Surface, k: DoKit): Promise<PbError> {
+export async function missing(a: StepAction, t: Target, s: Surface, k: DoKit): Promise<PbError> {
   // `it` is the element the step before acted on: never found again by position or likeness.
   if ('it' in t)
     return new PbError('E_STALE_REF', `${stepSaid(a)}: it was removed`, {

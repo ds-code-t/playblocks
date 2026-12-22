@@ -20,9 +20,14 @@ export interface Look {
   role: string;
   states: readonly string[];
   value?: string;
-  text?: string;
   /** For a field drawn in parts, what they make: a `date`, a `time`, a `month`, a `week`, a `datetime-local`. */
   inParts?: string;
+}
+
+/** What was read off an element, and for a value which of the ways to tell one it was read by. */
+export interface Read {
+  value: unknown;
+  by?: string;
 }
 
 /**
@@ -45,12 +50,8 @@ export interface Seen {
   why(): Promise<string | undefined>;
   /** A state, by the type's own way, the project's or the state table; one nothing says how to tell is an error. */
   state(word: string, type?: string): Promise<boolean>;
-  /** An attribute of its markup (a starting value, not what a person sees now). */
-  attribute(name: string): Promise<string | null>;
-  /** A dropdown's options, by their words. */
-  options(): Promise<string[]>;
-  /** The words of the markers attached to it (an error, a warning, a note), and whether it says it is invalid. */
-  markers(kind: 'error' | 'warning' | 'info'): Promise<{ words: string[]; invalid: boolean }>;
+  /** What it is read as: a member of it (`memberRead`), its text, or its value, by its type's own way. */
+  read(as?: string, type?: string): Read;
 }
 
 /** A browser's own controls: going to an address, back, forward, reloading. */

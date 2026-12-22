@@ -19,6 +19,10 @@ const ROOT: ValueTypeDef = {
 
 /** Not kinds of value: what is handed on keeps its type, carried by the template module's tagged values. */
 const HANDED: ValueTypeDef[] = [
+  [
+    'value',
+    'What a thing holds now, as a person sees it: what is typed or chosen, ticked or not, how far along, else the text on it. Of a value it is the value itself.',
+  ],
   ['raw', 'A value exactly as it came: nothing inside it is ever filled in.'],
   ['mask', 'A value masked: it never shows in logs, records or pictures.'],
   ['resolve', 'A raw value with what is inside it filled in.'],

@@ -10,6 +10,6 @@ Compares two values by which comes first or which is the bigger.
 - `at most`: That number or fewer. `ensure at most 3 Rows are checked`
 - `exactly`: Exactly that many, in a how-many only. As a claim it is `is` or `equals`; as a way of comparing it is `precisely`. `ensure exactly 2 Rows contain "Ada"`
 - `greater than`: More than a number or a value; `more than` in a how-many. `ensure the "Total" Text is greater than 10`
-- `less than`: Less than a number or a value; `fewer than` in a how-many. `ensure the Rows count is less than 5`
+- `less than`: Less than a number or a value; `fewer than` in a how-many. `ensure the Rows' count is less than 5`
 - `longer than`: Longer than a number of characters or items, or than another value: text and lists. `ensure the "Name" Textbox is longer than 2`
 - `shorter than`: Shorter than a number of characters or items, or than another value: text and lists. `ensure "{{code}}" is shorter than 9`

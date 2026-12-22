@@ -573,8 +573,8 @@ test('a value the evaluator reads is saved, logged and given back, never an empt
   const { run } = await orders();
   assert.deepEqual((await run('save "2026-03-01" date as "s"')).saved, { s: '2026-03-01' });
   assert.deepEqual((await run('save the "Name" Textbox value as "n"')).saved, { n: 'Ada' });
-  assert.deepEqual((await run('save the Rows count as "c"')).saved, { c: '3' });
-  assert.deepEqual((await run('save the Button with an identifier containing "Sav" as "b"')).saved, {
+  assert.deepEqual((await run(`save the Rows' count as "c"`)).saved, { c: '3' });
+  assert.deepEqual((await run(`save the Button whose name contains "Sav" as "b"`)).saved, {
     b: 'Save',
   });
   assert.deepEqual((await run('log the "Name" Textbox value')).done, ['log: Ada']);
@@ -587,17 +587,14 @@ test('a value the evaluator reads is saved, logged and given back, never an empt
 test('an element only the evaluator finds is acted on, and is `it` after', async () => {
   const { run } = await orders();
   const press = async (line: string) => (await run(line)).pressed;
-  assert.deepEqual(await press('click the Button with an identifier containing "Sav"'), [SAVE]);
-  assert.deepEqual(await press('click the Button with an identifier containing "Sav", then click it'), [
-    SAVE,
-    SAVE,
-  ]);
+  assert.deepEqual(await press(`click the Button whose name contains "Sav"`), [SAVE]);
+  assert.deepEqual(await press(`click the Button whose name contains "Sav", then click it`), [SAVE, SAVE]);
   assert.deepEqual(await press('click the 2nd "Open" Button, then click it'), [OPEN[1], OPEN[1]]);
   assert.deepEqual(await press('click the 2nd "Open" Button, then click the next Button'), [
     OPEN[1],
     OPEN[2],
   ]);
-  assert.deepEqual(await press('drag the Row with an identifier containing "Row 1" to the "Row 2" Row'), [
+  assert.deepEqual(await press(`drag the Row whose name contains "Row 1" to the "Row 2" Row`), [
     '270,375,270,405',
   ]);
   assert.deepEqual((await run('click no Button')).pressed, []);
@@ -634,10 +631,9 @@ test('contexts: several at once, left out, by its place in the order, and one th
   ]);
   await assert.rejects(run('not in the "Lines" Group, click the "Edit" Button'), /nothing matches/);
   assert.deepEqual(await press('in the 2nd Row, click the "Open" Button'), [OPEN[1]]);
-  assert.deepEqual(
-    await press('in the 1st Row with an identifier containing "Row 3", click the "Open" Button'),
-    [OPEN[2]],
-  );
+  assert.deepEqual(await press(`in the 1st Row whose name contains "Row 3", click the "Open" Button`), [
+    OPEN[2],
+  ]);
   await assert.rejects(run('in the "Nope" Group, ensure no Button is visible'), /Group "Nope"/);
   // Each pass of a loop looks for its place where the line stands, not in the place of the pass before.
   assert.deepEqual(await press('2 times, in the 2nd Row, click the "Open" Button'), [OPEN[1], OPEN[1]]);
@@ -658,10 +654,7 @@ test('conditions look once, and what they found is `it`; loops go through what t
   const press = async (line: string) => (await run(line)).pressed;
   assert.deepEqual(await press('if the "Nope" Button or the "Save" Button is visible then click it'), [SAVE]);
   assert.deepEqual(await press('if the "Save" Button is before the "Cancel" Button then click it'), [SAVE]);
-  assert.deepEqual(
-    await press('for every Row with an identifier containing "Row", click the "Open" Button'),
-    OPEN,
-  );
+  assert.deepEqual(await press(`for every Row whose name contains "Row", click the "Open" Button`), OPEN);
   assert.deepEqual(await press('in every Row containing "Milk", click the "Open" Button'), [OPEN[1]]);
   await assert.rejects(run('for every "Nope" Row, click the "Open" Button'), /nothing to repeat for/);
 });

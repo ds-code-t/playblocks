@@ -24,6 +24,7 @@ const read = (_g: unknown, t: string) => parseColor(t) ?? refused('no colour is 
 const channel = (k: 'r' | 'g' | 'b', what: string) => ({
   kind: 'integer',
   about: `how much ${what} is in it, from 0 to 255`,
+  example: `ensure "white" color's ${what} is 255`,
   from: (p: unknown) => Math.round((p as Rgba)[k]),
 });
 
@@ -42,12 +43,19 @@ export const COLORS: ValueTypeDef[] = [
       alpha: {
         kind: 'number',
         about: 'how opaque it is, from 0 (clear) to 1',
+        example: `ensure "white" color's alpha is 1`,
         from: (p) => (p as Rgba).a,
       },
-      hex: { kind: 'hex', about: 'it written as hex', from: (p) => colorHex(p as Rgba) },
+      hex: {
+        kind: 'hex',
+        about: 'it written as hex',
+        example: `ensure "white" color's hex is "#ffffff"`,
+        from: (p) => colorHex(p as Rgba),
+      },
       name: {
         kind: 'color-name',
         about: 'the CSS colour name that looks closest',
+        example: `ensure "#ff0000" color's name is "red"`,
         from: (p) => colorName(p as Rgba),
       },
     },

@@ -2,9 +2,8 @@
 //
 // Saving or naming an element (`for every Row as "order":`, a save of an element) stores three things
 // together: the description it was found by, what it is found again by (its identity, and the place
-// it was looked for in), and a snapshot of that element's values (only that element). `{{order}}` gives the element type's default value, set
-// in each type's definition like a toString (a Textbox its typed value, a toggle on or off, a Label
-// its text); value types convert outside the braces (`{{order}} number`). `{{order.live}}` is the
+// it was looked for in), and a snapshot of that element's values (only that element). `{{order}}` gives the element's value (what is typed in a
+// Textbox, whether a box is ticked, the text on a Label); value types convert outside the braces (`{{order}} number`). `{{order.live}}` is the
 // same element by identity, wherever it moved; `{{order.query}}` re-runs the original description in
 // the place it was found in (a loop's member: the same place in the loop's set).
 // If one cannot be found it falls back to the other with a warning (configurable), never silently.
@@ -14,6 +13,8 @@ import type { Scope } from './scope.ts';
 
 /** What was read off an element when it was named (only that element). */
 export type ElementSnapshot = Record<string, unknown> & {
+  /** Its value, as the reader of an element gives it (what is in the field, else the text on it). */
+  holds?: unknown;
   text?: string;
   value?: unknown;
   checked?: boolean;
@@ -23,42 +24,6 @@ export type ElementSnapshot = Record<string, unknown> & {
 interface NamedRef {
   $named: string;
   via: 'live' | 'query';
-}
-
-/** How a type gives its default value: the snapshot part, or a function of the snapshot. */
-type DefaultValueRule = string | ((snap: ElementSnapshot) => unknown);
-
-const defaults = new Map<string, DefaultValueRule>();
-const typeKey = (t: string) => t.trim().toLowerCase().replace(/\s+/g, ' ');
-
-/** Set (or override) a type's default value (`registerDefaultValue('Price Cell', 'text')`). */
-export function registerDefaultValue(type: string, rule: DefaultValueRule): void {
-  defaults.set(typeKey(type), rule);
-}
-
-let typeRule: (type: string) => DefaultValueRule | undefined = () => undefined;
-/** Set by the steps module: a type definition's own `defaultValue` (and its parents'). */
-export function useTypeDefaultValue(fn: (type: string) => DefaultValueRule | undefined): void {
-  typeRule = fn;
-}
-
-// PlayBlocks' built-in types: the type definitions carry `defaultValue` too (the element types'
-// catalog); these back them up where the element types module is not loaded.
-for (const t of ['textbox', 'text box', 'dropdown', 'select', 'combobox', 'slider'])
-  registerDefaultValue(t, 'value');
-for (const t of ['checkbox', 'switch', 'toggle', 'radio', 'radio button', 'toggle button'])
-  registerDefaultValue(t, 'checked');
-registerDefaultValue('label', 'text');
-
-/** The value a type gives for a snapshot. */
-export function defaultValueFor(type: string, snap: ElementSnapshot): unknown {
-  const rule = defaults.get(typeKey(type)) ?? typeRule(type) ?? defaults.get(typeKey(type.replace(/s$/, '')));
-  if (typeof rule === 'function') return rule(snap);
-  if (rule === 'checked') return snap.checked === undefined ? undefined : snap.checked ? 'on' : 'off';
-  if (rule) return snap[rule];
-  // Unset: a field's value, else what it shows.
-  const v = snap.value;
-  return v !== undefined && v !== null && v !== '' ? v : (snap.text ?? '');
 }
 
 /** A named or saved element: its description, what it is found again by, a snapshot of its values. */
@@ -84,9 +49,9 @@ export class NamedElement {
     this.snapshot = Object.freeze({ ...o.snapshot });
   }
 
-  /** The type's default value (what `{{order}}` gives). */
+  /** Its value (what `{{order}}` gives). */
   get value(): unknown {
-    return defaultValueFor(this.type, this.snapshot);
+    return this.snapshot.holds ?? this.snapshot.text ?? '';
   }
   /** Its parts by name, from the snapshot ({{order.content}}, {{order.text}}). */
   get content(): unknown {

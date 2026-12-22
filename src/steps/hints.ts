@@ -4,6 +4,7 @@
 // Workbench shows them on the block they concern (each can be dismissed, and turned off by kind);
 // the agents' tools return the same hints with parse and check. Plain test runs never see them.
 import { categoryWord } from '../element-types/index.ts';
+import { isCount } from '../lexicon/index.ts';
 import { type Engine, read, type ReadingNode, unknownNames, writeReading } from '../backbone/index.ts';
 import { checkItReach } from './itreach.ts';
 import { catalogEntry, pathHead } from '../data/index.ts';
@@ -12,7 +13,7 @@ import { allActions } from './bind.ts';
 import { stepEngine } from './core.ts';
 
 /** The check of a count, as the grammar reads it: its subject is the members it counts. */
-const COUNT_CHECK = 'ensure the Rows count is at least 1';
+const COUNT_CHECK = `ensure the Rows' count is at least 1`;
 
 /**
  * The check that a loop's members are there (`for every Row in the Table` gives `ensure the Rows
@@ -57,7 +58,7 @@ function countsBefore(actions: StepAction[]): boolean {
   return allActions(actions).some(
     (a) =>
       a.lex?.check?.subject.kind === 'thing' &&
-      (a.lex.check.subject.vtype === 'count' || a.lex.check.subject.count !== undefined),
+      (isCount(a.lex.check.subject.vtype) || a.lex.check.subject.count !== undefined),
   );
 }
 
@@ -180,8 +181,8 @@ defineHint({
     const rep = allActions(steps[i]!.actions).find((a) => a.word === 'repeat' && a.each?.need === 'every');
     if (!rep?.each) return undefined;
     if (countsBefore(steps[i - 1]?.actions ?? [])) return undefined;
-    // The members' count, written by the grammar (`the Rows count in the "Orders" Table is at
-    // least 1`); data as it is, with its count after it (`{{orders}} count`).
+    // The members' count, written by the grammar (`the Rows' count in the "Orders" Table is at
+    // least 1`); data as it is, with its count after it (`{{orders}}'s count`).
     const sentence =
       (rep.lex?.query?.kind === 'thing' && countCheck(rep, steps[i]!.engine)) ||
       `ensure ${rep.each.what.trim()} count is at least 1`;

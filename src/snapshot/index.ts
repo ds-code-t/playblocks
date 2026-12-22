@@ -92,12 +92,14 @@ export {
   query,
   queryOne,
   stateOk,
+  memberWay,
   stateWay,
   thingQuery,
   useNameLists,
 } from './query.ts';
 export { INTERACTIVE, tickedPartly, UNNAMED_BUTTON } from './roles.ts';
 export { labelTied } from './belongs.ts';
+export { byIdFrom } from './ids.ts';
 export { nearestFirst, placedBy } from './places.ts';
 export { markedBy, type Platforms, platformsOf } from './platforms.ts';
 export { ID_SCOPED, SCOPE_ATTR } from './ids.ts';

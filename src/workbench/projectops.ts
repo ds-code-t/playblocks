@@ -622,6 +622,7 @@ const VALUE_PART_PARAMS: Record<string, ParamSpec> = Object.fromEntries(
         csv: 'strings',
         'map-number': 'json',
         'map-text': 'json',
+        'map-member': 'json',
       } as const
     )[p.kind];
     out.push([top, { type, desc: p.about }]);
@@ -659,10 +660,11 @@ export const valueTypesSave = defineOp({
         possibleCause:
           'this may be because a shipped type is changed by a variant of it: give the new one its own name and "of"',
       });
-    // One name, one meaning: a value type is never spelt like a word of another kind.
+    // One name, one meaning: a value type is never spelt like a word of another kind (a member, told by
+    // the possessive before it, may be).
     const { stepEngine } = await import('../steps/index.ts');
     const clash = stepEngine(ctx.cwd).compiled.forms.find(
-      (f) => f.text === i.name.toLowerCase() && f.kind !== 'valuetype',
+      (f) => f.text === i.name.toLowerCase() && f.kind !== 'valuetype' && f.kind !== 'member',
     );
     if (clash)
       throw new PbError(

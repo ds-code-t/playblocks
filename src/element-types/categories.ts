@@ -15,7 +15,18 @@
 // a variant with `when` (or `unless`) is a conditional: use it only when that query holds on the
 // page.
 import { type SEVERITIES, type WAIT_FOR, type WHERE, WORD_SLOTS } from './typeparts.ts';
-import { definitionOf, formByRule, plainOf, pluralOf, profilesInForce, readValue } from '../lexicon/index.ts';
+import {
+  definitionOf,
+  formByRule,
+  type MemberDef,
+  memberDef,
+  type Members,
+  plainOf,
+  pluralOf,
+  profilesInForce,
+  readValue,
+  wrongMembers,
+} from '../lexicon/index.ts';
 import { readFileSync } from 'node:fs';
 import { PbError } from '../registry/index.ts';
 import { CATALOG } from './catalog.ts';
@@ -92,6 +103,8 @@ export interface Variant {
   roles?: string[];
   css?: string;
   states?: Record<string, string>;
+  /** Its members said its own way, or more of them, as on a type. */
+  members?: Members;
   words?: Partial<Record<WordSlot, string>>;
   /** What `of` means with this variant as the whole, as on a type. */
   of?: Record<string, string>;
@@ -187,19 +200,20 @@ export interface Category {
    */
   mousePath?: string;
   /**
-   * What a named element of this type gives as its value, like a toString: the
-   * part of its saved snapshot `{{order}}` reads: `value` (what is typed or chosen), `checked` (on
-   * or off), `text` (what it shows), or any other part of the snapshot. Unset: the parent type's,
-   * else a field's value or the element's text.
+   * The parts it names, read off it with a possessive (`the "Email" Textbox's label`), each by how
+   * it is read: a query for the text of what it finds inside the element (`status: 'css=.status'`),
+   * or a whole definition (`MemberDef`). A type keeps the members of the type it is a kind of, and
+   * may say one its own way.
    */
-  defaultValue?: string;
+  members?: Members;
   /**
-   * What the word `content` means for this type (content is definable, like associated text):
-   * `value` (what is typed or chosen), `text` (what it shows), `checked` (on or off), `alt` (an
-   * image's text), or an attribute's name. Unset: the parent type's, else what it shows, else its
-   * value.
+   * What the conversion `value` gives for this type, where the usual order does not say it (what is
+   * in the field now, then its accessibility value, then the text on it): `field` (what is typed or
+   * chosen), `checked` (ticked or not), `text` (the words on it) or `attribute:<name>`.
    */
-  content?: string;
+  value?: string;
+  /** What the conversions `text` and `content` give for this type, said in the same way. Unset: the words on it. */
+  text?: string;
   /** How quoted words reach it, in order (words first). Unset: the built-in's, else "on it". */
   routes?: Route[];
   /**
@@ -501,6 +515,9 @@ function checkVariants(name: string, vs: Variant[]): void {
   }
 }
 
+/** What a type may say it gives as its value or its text. */
+const GIVES = /^(?:field|checked|text|attribute:[\w:-]+)$/;
+
 /**
  * A definition's slots are the known ones: a word slot by another name is a typo. Its state slots
  * are state words of the grammar in force, which the loader checks there (`checkType` in
@@ -510,6 +527,9 @@ function checkSlots(
   name: string,
   d: {
     states?: Record<string, string>;
+    members?: unknown;
+    value?: unknown;
+    text?: unknown;
     words?: Record<string, unknown>;
     relations?: Record<string, string>;
     tags?: unknown;
@@ -528,6 +548,14 @@ function checkSlots(
     if (near && !(near.ok && (near.plain as number) >= 0))
       throw new PbError('E_INPUT', `category "${name}": near is a distance in pixels (300)`);
   }
+  const wrong = d.members === undefined ? undefined : wrongMembers(d.members, 'thing');
+  if (wrong) throw new PbError('E_INPUT', `category "${name}": ${wrong}`);
+  for (const part of ['value', 'text'] as const)
+    if (d[part] !== undefined && !(typeof d[part] === 'string' && GIVES.test(d[part])))
+      throw new PbError(
+        'E_INPUT',
+        `category "${name}": its ${part} is field, checked, text or attribute:<name>`,
+      );
   if (
     d.tags !== undefined &&
     (!Array.isArray(d.tags) || d.tags.some((x) => typeof x !== 'string' || !x.trim()))
@@ -615,6 +643,9 @@ function resolved(c: Category, holds?: Holds, seen = new Set<Category>()): Categ
     ...(c.aliases ? { aliases: c.aliases } : {}),
     ...(c.plural ? { plural: c.plural } : {}),
     ...(from.states || c.states ? { states: { ...from.states, ...c.states } } : {}),
+    ...(from.members || c.members ? { members: { ...from.members, ...c.members } } : {}),
+    ...((c.value ?? from.value) ? { value: c.value ?? from.value } : {}),
+    ...((c.text ?? from.text) ? { text: c.text ?? from.text } : {}),
     ...((c.hiddenNames ?? from.hiddenNames) !== undefined
       ? { hiddenNames: c.hiddenNames ?? from.hiddenNames }
       : {}),
@@ -751,7 +782,7 @@ export function variantFind(v: Variant, holds?: Holds, seen = new Set<Category>(
 }
 
 /** Which kind of slot a lookup asks for: a state's meaning or a comparison word's. */
-type SlotKind = 'states' | 'words' | 'of' | 'relations';
+type SlotKind = 'states' | 'members' | 'words' | 'of' | 'relations';
 
 /**
  * One layered slot lookup: the matched variant, then the type, then the default
@@ -816,6 +847,56 @@ export function stateShows(
   return meant ? { value: meant.def.shows, from: meant.from } : undefined;
 }
 
+/** A member as the types in force define it, nearest first: the variant's, the type's, a type it is a kind of. */
+export function memberShows(
+  member: string,
+  type?: string,
+  variant?: string,
+): { def: MemberDef; from: string } | undefined {
+  const slot = slotOf(type, 'members', member, variant);
+  return slot && { def: memberDef(slot.value as MemberDef | string, 'thing'), from: slot.from };
+}
+
+/** Every member a type has: its own, its variants' and those of each type it is a kind of. */
+export function typeMembers(
+  type: string | undefined,
+  which: 'shipped' | 'in force' = 'in force',
+): Record<string, MemberDef> {
+  const own = type ? names().get(key(type))?.own : undefined;
+  if (!own) return {};
+  const at = (t: string) => (which === 'shipped' ? builtins[t] : rawOf(t));
+  const out: Record<string, MemberDef> = {};
+  const add = (m: Members | undefined) => {
+    for (const [name, d] of Object.entries(m ?? {})) out[name] = memberDef(d, 'thing');
+  };
+  const variants = (vs: Variant[]): void => {
+    for (const v of vs) {
+      add(v.members);
+      variants(variantList(v.variants));
+    }
+  };
+  for (const t of [...basesOf(own).reverse(), own]) add(at(t)?.members);
+  variants(variantList(at(own)?.variants));
+  add(at(own)?.members);
+  return out;
+}
+
+/** The types in force that define a member themselves, or a variant of theirs does: which an element may be of when a line names none. */
+export function typesWithMember(member: string): string[] {
+  const inVariants = (vs: Variant[]): boolean =>
+    vs.some((v) => !!v.members?.[member] || inVariants(variantList(v.variants)));
+  return categoryNames().filter((t) => {
+    const raw = rawOf(t);
+    return !!raw && (!!raw.members?.[member] || inVariants(raw.variants ?? []));
+  });
+}
+
+/** The variants of a type in force, when one of them has members of its own: an element takes the first it matches. */
+export function memberVariants(type: string | undefined): { name: string; find: string }[] {
+  const all = type ? variantsOf(type) : [];
+  return all.some((x) => x.v.members) ? all.map(({ name, find }) => ({ name, find })) : [];
+}
+
 /** Whether a way of showing a state leads anywhere: `builtin:<state>` to a state with a shipped row. */
 const leads = (way: string): boolean => {
   if (!way.startsWith('builtin:')) return true;
@@ -866,6 +947,7 @@ export interface TypeNames {
   plural?: string;
   also?: string[];
   tags?: string[];
+  members?: Record<string, MemberDef>;
 }
 
 /**
@@ -899,11 +981,13 @@ export function typeNames(which: 'shipped' | 'in force'): TypeNames[] {
     if (own.includes('*') || !c) continue;
     const tags = which === 'shipped' ? shippedTags(own) : typeTags(own);
     const also = (c.aliases ?? []).map(titled);
+    const members = typeMembers(own, which);
     out.push({
       name: titled(own),
       ...(c.plural ? { plural: titled(c.plural) } : {}),
       ...(also.length ? { also } : {}),
       ...(tags.length ? { tags } : {}),
+      ...(Object.keys(members).length ? { members } : {}),
     });
   }
   return out;
@@ -953,7 +1037,7 @@ export function rolesOfTypes(having: string): Set<string> {
       const raw = rawOf(own);
       if (!raw) continue;
       const has = having.startsWith('value:')
-        ? raw.defaultValue === having.slice('value:'.length)
+        ? raw.value === having.slice('value:'.length)
         : typeTags(own).includes(having);
       if (has) for (const r of raw.roles ?? []) roles.add(r);
     }
@@ -1102,10 +1186,10 @@ const VALUE_ROLES = new Set(['textbox', 'searchbox', 'spinbutton', 'combobox', '
 /**
  * Whether a type's elements hold a value of their own, apart from what they are called: a Textbox
  * holds what is typed in it and a Dropdown the option chosen, while a Button, a Row or a Cell holds
- * its text. A type says so with `content: value`, or by its roles.
+ * its text. A type says so with `value: field`, or by its roles.
  */
-export function holdsValue(cat: Pick<Category, 'content' | 'roles'> | undefined): boolean {
-  return !!cat && (cat.content === 'value' || !!cat.roles?.some((r) => VALUE_ROLES.has(r)));
+export function holdsValue(cat: Pick<Category, 'value' | 'roles'> | undefined): boolean {
+  return !!cat && (cat.value === 'field' || !!cat.roles?.some((r) => VALUE_ROLES.has(r)));
 }
 
 /**
@@ -1114,7 +1198,7 @@ export function holdsValue(cat: Pick<Category, 'content' | 'roles'> | undefined)
  *. On such a type a comparison word with no part named reads what the
  * element holds, and only the text in front of the type (its identifier) reads what it is called.
  */
-export function namedApart(cat: Pick<Category, 'content' | 'roles' | 'routes'> | undefined): boolean {
+export function namedApart(cat: Pick<Category, 'value' | 'roles' | 'routes'> | undefined): boolean {
   return holdsValue(cat) || !!cat?.routes?.includes('on it without a header');
 }
 

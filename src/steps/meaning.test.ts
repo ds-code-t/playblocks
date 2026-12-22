@@ -63,7 +63,7 @@ const LINES: Record<string, string[]> = {
     'ensure "a" blindly equals "a"',
     'ensure "a" is blindly "a"',
     'ensure the "Save" Button text blindly equals "Save"',
-    'click the Button with an identifier that blindly equals "Save"',
+    'click the Button whose name blindly equals "Save"',
     'if "a" blindly contains "b" then click the "Save" Button',
     'until "a" blindly contains "b" then click the "Save" Button',
   ],
@@ -86,7 +86,7 @@ const LINES: Record<string, string[]> = {
   yon: ['click yon Row', 'ensure yon Row is visible', 'click the Button in yon Row'],
   most: ['ensure most Rows are visible', 'ensure most of the Rows are visible'],
   'heavier than': [
-    'ensure the Rows count is heavier than 3',
+    `ensure the Rows' count is heavier than 3`,
     'ensure heavier than 3 Rows are visible',
     'ensure heavier than 3 of the Rows are visible',
     'ensure no Row with heavier than 3 Cells exists',
@@ -123,6 +123,7 @@ const NO_LINE: Record<string, string> = {
   do: 'a rule of the grammar',
   reference: 'a rule of the grammar',
   condition: 'the branch or the loop its template says',
+  member: 'the type it is a part of says how it is read, or has none by that name',
 };
 
 /** A project of its own as the working folder, with these words and what is given of their meanings, by key. */

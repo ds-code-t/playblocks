@@ -77,7 +77,7 @@ test('groups, Sections, items and between', async () => {
     assert.equal(await out(), 'Sum');
     await run('ensure the last Button between the "Totals" Heading and the "Notes" Heading is "Average"');
     // The item of a match: its highest wrapper holding only that match.
-    await run('ensure (the Item of the 3rd "Open" Button) "class" attribute is "wrap"');
+    await run(`ensure (the Item of the 3rd "Open" Button)'s "class" attribute is "wrap"`);
     await run('ensure the Item of the 3rd "Open" Button contains "Order 3"');
     await run('ensure the Item of the 3rd "Open" Button does not contain "Order 4"');
     // The snapshot (desktop apps, agents, stored pages) reads the same words the same way.

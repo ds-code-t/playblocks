@@ -65,6 +65,10 @@ interface Index {
   terms: Map<string, Map<string, string[]>>;
   /** A type's key → its written form, by role (`one`, `many`). */
   types: Map<string, Map<string, string>>;
+  /** A member's key → its written form, by role. */
+  members: Map<string, Map<string, string>>;
+  /** The written words that name several things and end in s: a possessive after one is the quote mark alone. */
+  plurals: Set<string>;
   /** What a role of a kind adds to the reading of its piece (`number: many`). */
   roleSets: Engine['roleSets'];
   sample: (sym: string) => string;
@@ -120,8 +124,17 @@ function indexOf(engine: Engine): Index {
     if (own || !by.has(e.info.role)) by.set(e.info.role, text);
     types.set(e.info.key, by);
   }
+  const members = new Map<string, Map<string, string>>();
+  for (const [text, e] of compiled.members)
+    if (e.info) members.set(e.info.key, (members.get(e.info.key) ?? new Map()).set(e.info.role, text));
   const idx: Index = {
     byLhs,
+    members,
+    plurals: new Set(
+      compiled.forms
+        .filter((f) => f.role === 'many' && f.text.endsWith('s') && f.key !== f.text)
+        .map((f) => f.text),
+    ),
     meta: compiled.meta,
     templates: engine.templates,
     terms,
@@ -145,7 +158,7 @@ function indexOf(engine: Engine): Index {
 }
 
 /** The marks that stand against what comes before or after them, with no space. */
-function joinTokens(tokens: string[], vowel: Map<string, string>): string {
+function joinTokens(tokens: string[], { vowel, plurals }: Index): string {
   const before = new Map([...vowel].map(([own, other]) => [other, own]));
   let out = '';
   for (const [i, given] of tokens.entries()) {
@@ -156,6 +169,7 @@ function joinTokens(tokens: string[], vowel: Map<string, string>): string {
     else if (before.has(t) && !/^[aeiou]/i.test(next)) t = before.get(t) as string;
     if (!t) continue;
     if (!out) out = t;
+    else if (t === "'s") out += plurals.has(tokens[i - 1]) ? "'" : t;
     else if (/^[,.:;)]/.test(t) || out.endsWith('(')) out += t;
     else out += ` ${t}`;
   }
@@ -247,6 +261,12 @@ class Writer {
       if (typeof v !== 'string') return undefined;
       const role = owner?.number === 'many' ? 'many' : 'one';
       const t = this.ix.types.get(v)?.get(role);
+      return t === undefined ? undefined : [t];
+    }
+    if (sym === 'MEMBER') {
+      if (typeof v !== 'string') return undefined;
+      const by = this.ix.members.get(v);
+      const t = by?.get(owner?.number === 'many' ? 'many' : 'one') ?? by?.values().next().value;
       return t === undefined ? undefined : [t];
     }
     if (sym === 'COUNTOF') return typeof v === 'string' ? [`${v} of`] : undefined;
@@ -484,7 +504,7 @@ class Writer {
       if (!got) return undefined;
       tokens.push(...got);
       used.add(label);
-      if (sym === 'TYPE' && v.number === 'many') used.add('number');
+      if ((sym === 'TYPE' || sym === 'MEMBER') && v.number === 'many') used.add('number');
       // What follows agrees with what was just written.
       if (label === 'subject') this.many = this.plural(value);
       if (sym === 'NUMBER' && typeof value === 'string') this.many = value !== '1';
@@ -498,9 +518,12 @@ class Writer {
   /** Whether a subject is several things: a noun written in its plural, or things joined by `and`. */
   plural(v: Value): boolean {
     if (!isNode(v)) return false;
-    if (v.number === 'many' || tagOf(v.is) === 'many') return true;
-    // A part read in its plural (`the Dropdown options`) is several.
-    if (isNode(v.parts) && tagOf((v.parts as N).is) === 'many') return true;
+    // A part read in its plural (`the Dropdown's options`, `their labels`) is several, and any other is
+    // one (`their count`).
+    const its = baseOf(v.is) === 'noun.its';
+    if (its && !isNode(v.parts)) return v.number === 'many';
+    if (!its && (v.number === 'many' || tagOf(v.is) === 'many')) return true;
+    if (isNode(v.parts)) return (v.parts as N).number === 'many' || tagOf((v.parts as N).is) === 'many';
     // So many of a set (`none of the Rows`): as many as the set.
     if (baseOf(v.is) === 'noun.of') return this.plural(v.of as Value);
     return v.join === 'and' && Array.isArray(v.items) && v.items.length > 1;
@@ -709,7 +732,7 @@ export function writeReading(engine: Engine, reading: Reading, from: Source[] = 
   for (const keep of from.length ? [kept, new Map<string, string>()] : [kept]) {
     const tokens = new Writer(engine, keep).gen(engine.compiled.start, reading);
     if (!tokens) continue;
-    const line = joinTokens(tokens, indexOf(engine).vowel);
+    const line = joinTokens(tokens, indexOf(engine));
     const back = read(engine, line, { hints: false });
     if (back.ok && canon(back.reading) === want) return line;
   }
@@ -726,7 +749,7 @@ export function writeNode(engine: Engine, node: Reading): string {
   const w = new Writer(engine, new Map());
   for (const sym of makesOf(engine, node)) {
     const tokens = w.gen(sym, node);
-    if (tokens) return joinTokens(tokens, indexOf(engine).vowel);
+    if (tokens) return joinTokens(tokens, indexOf(engine));
   }
   throw new PbError('E_UNSUPPORTED', `${show(node)} has no wording in the grammar`);
 }

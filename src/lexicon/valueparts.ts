@@ -5,7 +5,7 @@
 interface ValuePart {
   id: string;
   label: string;
-  kind: 'text' | 'list' | 'csv' | 'number' | 'map-number' | 'map-text';
+  kind: 'text' | 'list' | 'csv' | 'number' | 'map-number' | 'map-text' | 'map-member';
   key: string;
   on: 'value';
   after?: string;
@@ -47,9 +47,8 @@ export const VALUE_PARTS: ValuePart[] = [
     id: 'member',
     about: 'its members: { name: the kind of value it is }, each a named group of a writing',
     label: 'its',
-    kind: 'map-text',
+    kind: 'map-member',
     key: 'members',
-    after: 'is of the kind',
     on: 'value',
     menu: 'a member: a part of the value, by name',
   },

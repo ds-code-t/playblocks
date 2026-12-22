@@ -8,7 +8,7 @@ test('a wait with "or N seconds" ends on either and never fails', async () => {
   await pb('wait for the "Kitchen sink" Heading or 5 seconds, then save it as "seen"');
   await pb('ensure "{{seen}}" is "true"');
   // A limit with `or` ends the repeat quietly. The safety limit, with no `or`, still throws.
-  await pb('until the "Never shown" Text is visible, or the Step duration is greater than 1 second then wait for 1 second');
+  await pb(`until the "Never shown" Text is visible, or the Step's duration is greater than 1 second then wait for 1 second`);
 });
 
 test('the chained joiner runs the next phrase at once and keeps focus', async () => {

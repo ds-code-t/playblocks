@@ -16,6 +16,7 @@ export type {
   Value,
   ValueList,
 } from './tree.ts';
+export { isCount, isPlural } from './tree.ts';
 export {
   coreOverrides,
   defineMeaning,
@@ -49,6 +50,7 @@ export {
   lookIn,
   membersOf,
   plainOf,
+  readThrough,
   readValue,
   useHandingOn,
   valuesIn,
@@ -76,6 +78,7 @@ export {
   BLANKS,
   defineValueType,
   isNotComparable,
+  notComparable,
   partOf,
   profilesInForce,
   removeValueType,
@@ -86,6 +89,7 @@ export {
   useBlanks,
   useLocale,
   useProfilesInForce,
+  valueMembers,
   valueTypeDef,
   type ValueTypeDef,
   valueTypeNames,
@@ -93,4 +97,16 @@ export {
   valueTypeTags,
   withProfiles,
 } from './valuetypes.ts';
+export {
+  MEMBER_PARTS,
+  type MemberDef,
+  memberDef,
+  memberForms,
+  memberRead,
+  type Members,
+  noMember,
+  readsMember,
+  saidRead,
+  wrongMembers,
+} from './members.ts';
 export { VALUE_CODE_PARTS, VALUE_PARTS } from './valueparts.ts';

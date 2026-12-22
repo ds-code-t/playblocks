@@ -68,7 +68,7 @@ interface WordList {
 }
 
 /** Kinds whose words are names every script writes one at a time. */
-const NAMES = new Set(['type', 'valuetype']);
+const NAMES = new Set(['type', 'valuetype', 'member']);
 
 /** Every written form of the shipped grammar's words, each with the kinds of the words it is a form of. */
 export function grammarWordKinds(): Map<string, Set<string>> {

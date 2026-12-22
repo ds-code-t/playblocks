@@ -6,6 +6,7 @@
 // They form a tree. `data` is its root: a value exactly as it was written or stored, so everything
 // is a kind of it. A type with no `of` stands right under it.
 import { PbError } from '../registry/index.ts';
+import type { MemberDef } from './members.ts';
 
 /** Why a value is not read as a type, as its definition says it (`no calendar has month 2, day 30`). */
 export class Refused {
@@ -27,16 +28,6 @@ export const unsettled = (why: string, cause?: string): Refused => new Refused(w
 /** The named groups of the writing a text matched; `bare` is the unit a bare number is read in. */
 type Groups = Record<string, string | undefined>;
 
-/** A part of a value: a date's month, an address's street. */
-interface Member {
-  /** The kind of value it is: a value type. */
-  kind: string;
-  /** One line on it. */
-  about?: string;
-  /** How it is worked out from the plain form; with none it is the writing's group of its name. */
-  from?: (plain: unknown) => unknown;
-}
-
 export interface ValueTypeDef {
   name: string;
   /** The type it is a variant of (`integer` of `number`): it keeps that type's parts and may only be stricter. */
@@ -51,8 +42,8 @@ export interface ValueTypeDef {
    * With none, it is written as its parent is.
    */
   writings?: (string | RegExp)[];
-  /** Its parts, by name. */
-  members?: Record<string, Member>;
+  /** Its parts, by name (a date's month, an address's street). */
+  members?: Record<string, MemberDef>;
   /**
    * The value's plain form from the writing it matched, what it is compared and converted by: a
    * number on the type's scale (a duration's milliseconds) or the type's own (a colour's channels);
@@ -322,10 +313,30 @@ export const valueTypeTags = (name: string, profiles?: string[]): string[] => ta
  * its own tags, whatever a project or a profile defines. A unit of a measured type is left out: it
  * is a word of its own kind.
  */
-export function shippedValueTypes(): { name: string; of?: string; tags: string[] }[] {
+export function shippedValueTypes(): {
+  name: string;
+  of?: string;
+  tags: string[];
+  members: Record<string, MemberDef>;
+}[] {
   return [...SHIPPED.values()]
     .filter((d) => !SHIPPED.get(d.of ?? '')?.units?.[d.name])
-    .map((d) => ({ name: d.name, ...(d.of ? { of: d.of } : {}), tags: d.tags ?? [] }));
+    .map((d) => ({
+      name: d.name,
+      ...(d.of ? { of: d.of } : {}),
+      tags: d.tags ?? [],
+      members: d.members ?? {},
+    }));
+}
+
+/** A value type's members in force, by name: its own and, up its variant line, every parent's, the nearest one's first. */
+export function valueMembers(name: string, profiles?: string[]): Record<string, MemberDef> {
+  return Object.assign(
+    {},
+    ...lineOf(name, profiles)
+      .toReversed()
+      .map((d) => d.members ?? {}),
+  );
 }
 
 /** Every value type with a definition somewhere (the project's, the shipped ones, any profile's). */

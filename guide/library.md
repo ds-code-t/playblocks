@@ -54,4 +54,4 @@ The chapter `writing` says how a step sentence is put together and lists the gra
 
 ## Clips
 
-A clip is a stretch of an earlier run kept as plain data in `clips/<name>/` (its pictures, the page it ended on, what was entered and changed): `playblocks clip make <run> --name "Checkout" --from 2 --to 4`, then the step `ensure the "Checkout" Clip likeness is at least 80` compares the screen by structure and by picture and says how alike, in parts. `clip list` lists them.
+A clip is a stretch of an earlier run kept as plain data in `clips/<name>/` (its pictures, the page it ended on, what was entered and changed): `playblocks clip make <run> --name "Checkout" --from 2 --to 4`, then the step `ensure the "Checkout" Clip's likeness is at least 80` compares the screen by structure and by picture and says how alike, in parts. `clip list` lists them.

@@ -271,12 +271,20 @@ const STATE_WORD = `(?:[A-Z]{2}|${Object.keys(STATE_NAMES)
 
 const ADDRESS_MEMBERS: ValueTypeDef['members'] = Object.fromEntries(
   [
-    ['number', 'its house number'],
-    ['street', 'its street'],
-    ['city', 'its city'],
-    ['state', "its state's two letters"],
-    ['zip', 'its ZIP code'],
-  ].map(([k, about]) => [k, { kind: 'text', about, from: (p: unknown) => partsOf(String(p))[k] }]),
+    ['number', 'its house number', '200'],
+    ['street', 'its street', 'W Washington St'],
+    ['city', 'its city', 'Phoenix'],
+    ['state', "its state's two letters", 'AZ'],
+    ['zip', 'its ZIP code', '85003'],
+  ].map(([k, about, is]) => [
+    k,
+    {
+      kind: 'text',
+      about,
+      example: `ensure "200 W Washington St, Phoenix, AZ 85003" address's ${k} is "${is}"`,
+      from: (p: unknown) => partsOf(String(p))[k],
+    },
+  ]),
 );
 
 export const ADDRESSES: ValueTypeDef[] = [
@@ -287,11 +295,20 @@ export const ADDRESSES: ValueTypeDef[] = [
     writings: [String.raw`\b(?<zip>\d{5})(?:-(?<plusFour>\d{4}))?\b`],
     read: (_g, t) => (zipExists(t) ? t : refused('no place has that ZIP code')),
     members: {
-      zip: { kind: 'text', about: 'its first five digits' },
-      'plus-four': { kind: 'text', about: 'the four digits after the dash, when it has them' },
+      zip: {
+        kind: 'text',
+        about: 'its first five digits',
+        example: `ensure "10001-1234" zip-code's zip is "10001"`,
+      },
+      'plus-four': {
+        kind: 'text',
+        about: 'the four digits after the dash, when it has them',
+        example: `ensure "10001-1234" zip-code's plus-four is "1234"`,
+      },
       state: {
         kind: 'text',
         about: 'the state it is in, by its two letters',
+        example: `ensure "10001" zip-code's state is "NY"`,
         from: (p) => zipState(String(p)),
       },
     },

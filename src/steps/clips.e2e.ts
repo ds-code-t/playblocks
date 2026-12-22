@@ -1,7 +1,7 @@
 // Clips: a stretch of a run kept as plain data in clips/, then
 // checked in a later test by structure and picture; a changed page is told apart, in parts. The clip
 // keeps the run's last page within the stretch as a frame of its own. The step written in the
-// consumer test below: pb('ensure the "Checkout" Clip likeness is at least 85'). A clip is of the run
+// consumer test below: pb(`ensure the "Checkout" Clip's likeness is at least 85`). A clip is of the run
 // it was asked of: the attempt a retry followed, and not the retry.
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
@@ -19,7 +19,7 @@ test('checkout', async ({ page }) => {
   await page.setContent(${JSON.stringify(PAGE(extra))});
   await pb('enter "4111" into the "Card" Textbox');
   await pb('click the "Pay" Button');
-  ${check ? 'await pb(\'ensure the "Checkout" Clip likeness is at least 85\');' : ''}
+  ${check ? 'await pb(`ensure the "Checkout" Clip\'s likeness is at least 85`);' : ''}
 });
 `;
 

@@ -66,7 +66,7 @@ test('the writer writes every reading in the grammar, and an unchanged line as i
     'under the hood, click the "b2" Checkbox',
     'save the "Order ID" Text to the test as "orderId"',
     'pass the test with "done" without cleanup',
-    'ensure the "Color" Dropdown options equal "Red" and "Blue"',
+    `ensure the "Color" Dropdown's options equal "Red" and "Blue"`,
   ]) {
     const p = bindLine(line, stepEngine());
     assert.equal(writeReading(stepEngine(), p.reading, [{ line, reading: p.reading }]), line);
@@ -205,12 +205,23 @@ test('what the grammar means: margins, value lists, option modes, browsers, colo
     by: 'or',
     values: ['a', 'b', 'c'],
   });
-  const opts = one('ensure the "Color" Dropdown options loosely contain "red" and "light green"')[0];
-  assert.equal(opts.expect, 'options');
-  assert.equal(opts.compare, 'loosely');
+  const opts = one(`ensure the "Color" Dropdown's options loosely contain "red" and "light green"`)[0];
+  assert.deepEqual(opts.lex?.check?.subject, {
+    kind: 'thing',
+    states: [],
+    filters: [],
+    article: 'the',
+    name: { kind: 'value', quote: 'double', text: 'Color' },
+    type: 'Dropdown',
+    vtype: '.options',
+  });
+  assert.match(
+    JSON.stringify(opts.lex?.check?.claim),
+    /"by":"and".*"modifier":"loosely".*"modifier":"loosely"/,
+  );
   assert.equal(
-    written('ensure the "Color" Dropdown options loosely contain "red" and "light green"'),
-    'ensure the "Color" Dropdown options loosely contain "red" and "light green"',
+    written(`ensure the "Color" Dropdown's options loosely contain "red" and "light green"`),
+    `ensure the "Color" Dropdown's options loosely contain "red" and "light green"`,
   );
   const inB = one('ensure the "Hello" Heading is visible in the "Bob" Browser')[0];
   assert.deepEqual(inB.inBrowser, { name: 'Bob' });

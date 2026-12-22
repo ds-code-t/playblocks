@@ -15,7 +15,7 @@ interface Limits {
 export type LoopHead =
   /** for every|any|no <what> [as "name"]. */
   | { kind: 'for'; need: 'every' | 'any' | 'no' | 'count'; what: string; as?: string }
-  /** repeat N times (a number, {{n}}, or anything read as times: `Rows count times`). */
+  /** repeat N times (a number, {{n}}, or a value read as one). */
   | { kind: 'times'; times: string }
   /** repeat until|while <claim> [or limits]. */
   | { kind: 'until' | 'while'; claim: string; limits?: Limits };

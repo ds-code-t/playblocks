@@ -1,4 +1,4 @@
-// Every template and word of the grammar, every operation and every setting is exercised by at least one
+// Every template, word and member of the grammar, every operation and every setting is exercised by at least one
 // test file, or excused with a reason in docs/regression/coverage-exceptions.md. One in the demo and one
 // through the Workbench is what the strict check asks (`npm run regression:coverage`).
 import assert from 'node:assert/strict';
@@ -8,7 +8,7 @@ import { coverageMap, coverageMarkdown, placeOf, sentencesIn, strictGaps, uncove
 
 const ROOT = join(import.meta.dirname, '..', '..');
 
-test('every template, word, operation and setting has a test (or a written reason)', async () => {
+test('every template, word, member, operation and setting has a test (or a written reason)', async () => {
   const rows = await coverageMap(ROOT);
   assert.deepEqual(
     uncovered(rows).map((r) => `${r.kind} ${r.name}`),
@@ -30,6 +30,8 @@ test('the map reads sentences from tests and counts the templates and words each
   // `click` and the template of a thing named and typed are read in the demo's tests.
   assert.ok(row('word', 'click')?.where.consumer.length);
   assert.ok(row('template', 'noun.thing')?.where.consumer.length);
+  // A member counts as one, apart from a word spelt the same.
+  assert.ok(row('member', 'label')?.where.consumer.length);
   // A template of several shapes counts by any of them: `is` in the present or the past.
   assert.ok(row('template', 'is')?.where.consumer.length);
   assert.equal(placeOf('examples/consumer/tests/1.spec.ts'), 'consumer');

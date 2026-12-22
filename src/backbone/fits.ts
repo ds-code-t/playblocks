@@ -6,8 +6,8 @@
 // right where it asks something of a value; a value type, the thing it is read from; an adverb, the
 // word it stands before, by that word's own tags. A tag is a thing's or a value's (`TagDef.of`), and
 // each side stands for the other where the word asks for it: a thing compared by a word that asks
-// something of a value stands for the value read from it, and a part of a thing (`the "Email" Textbox
-// label`) stands for its thing where a word asks something of a thing. An element type and a value type carry tags (a variant its parent's too). Where
+// something of a value stands for the value read from it, and a member of a thing (`the "Email"
+// Textbox's label`) stands for its thing where a word asks something of a thing. An element type and a value type carry tags (a variant its parent's too). Where
 // the tag is missing the line is refused, by the reader, the menus and the agents' tools alike: all
 // of them ask here. Three things are not known until a step runs, and nothing is said of them: a
 // bare reference (`it`, `{{row}}`), a type that only says where a thing sits (the Parent of a
@@ -25,10 +25,11 @@ export type SaidOf =
   /** A thing named by its element type. */
   | { is: 'thing'; type: string }
   /**
-   * A value: its value type when one is named, its writing when it is written out, and the thing it
-   * is a part of when it is read off one (`the "Email" Textbox label`).
+   * A value: its value type when one is named, its writing when it is written out, the member it is
+   * and what has that (`the "Email" Textbox's label`; nothing said: the one type it is of when it
+   * stands alone), and the thing it is read off (`owner`).
    */
-  | { is: 'value'; type?: string; written?: string; owner?: SaidOf }
+  | { is: 'value'; type?: string; written?: string; member?: string; holder?: SaidOf; owner?: SaidOf }
   /** A word (an adverb's verb). */
   | { is: 'word'; kind: string; key: string }
   /** Known only when the step runs. */
@@ -39,6 +40,7 @@ export interface Misfit {
   at: number;
   word: string;
   kind: string;
+  /** The tag missing; empty for a member, which needs none. */
   tag: string;
   /** What the word is said of, as a line names it (`the Textbox type`, `"abc"`, `the verb save`). */
   of: string;
@@ -53,7 +55,47 @@ const base = (n: N): string => n.is.split('/')[0];
 const ANY_VALUE_TAG = '\u0000any';
 
 const wordOf = (defs: Definitions, kind: string, key: string): WordDef | undefined =>
-  defs.words.find((w) => w.kind === kind && w.key === key);
+  (kind === 'member' ? (defs.members ?? []) : defs.words).find((w) => w.kind === kind && w.key === key);
+
+/**
+ * The members that what a line names has, each with its kind of value: an element type's, a value
+ * type's with those up its variant line. Undefined when what it is, is known only when the step runs.
+ */
+function membersOf(engine: Engine, said: SaidOf | undefined): Record<string, string> | undefined {
+  const { defs } = engine;
+  if (!said || said.is === 'unknown' || said.is === 'word') return undefined;
+  if (said.is === 'thing') {
+    const word = wordOf(defs, 'type', said.type);
+    if (word?.tags?.some((t) => defs.tags?.[t]?.open)) return undefined;
+    return word ? (word.has ?? {}) : engine.openNames ? engine.openMembers : undefined;
+  }
+  const type = kindSaid(engine, said);
+  if (type === undefined) return undefined;
+  const out: Record<string, string> = {};
+  const seen = new Set<string>();
+  for (
+    let w = wordOf(defs, 'valuetype', type);
+    w && !seen.has(w.key);
+    w = w.variantOf ? wordOf(defs, w.kind, w.variantOf) : undefined
+  ) {
+    seen.add(w.key);
+    for (const [name, kind] of Object.entries(w.has ?? {})) out[name] ??= kind;
+    // What it reads is told only when the step runs (its value, a raw text).
+    if (w.tags?.some((t) => defs.tags?.[t]?.open)) return undefined;
+  }
+  return out;
+}
+
+/** The value type a value is said to be: the one named, or its member's kind; undefined for any value at all. */
+function kindSaid(engine: Engine, said: SaidOf): string | undefined {
+  if (said.is !== 'value') return undefined;
+  if (said.member === undefined) return said.type;
+  const alone = wordOf(engine.defs, 'member', said.member)?.held?.alone;
+  const kind = membersOf(engine, said.holder ?? (alone ? { is: 'thing', type: alone } : undefined))?.[
+    said.member
+  ];
+  return kind === engine.defs.roots.value ? undefined : kind;
+}
 
 /** A word's tags: its own and, up its variant line, every parent's. */
 export function tagsOf(defs: Definitions, word: WordDef | undefined): string[] {
@@ -85,8 +127,9 @@ function carried(engine: Engine, said: SaidOf): string[] | undefined {
     const tags = word ? tagsOf(defs, word) : engine.openNames ? (engine.openTags ?? []) : undefined;
     return !tags || open(tags) ? undefined : tags;
   }
-  if (said.type !== undefined) {
-    const word = wordOf(defs, 'valuetype', said.type);
+  if (said.type !== undefined || said.member !== undefined) {
+    const type = kindSaid(engine, said);
+    const word = type === undefined ? undefined : wordOf(defs, 'valuetype', type);
     const tags = word ? tagsOf(defs, word) : undefined;
     return !tags || open(tags) ? undefined : tags;
   }
@@ -135,13 +178,26 @@ const unquote = (s: string): string =>
       ? s.replace(/^'+|'+$/g, '')
       : s;
 
-/** The value type the parts after a thing or a value name: the last one's, when it names one. */
-function partType(parts: unknown): string | undefined {
-  const list =
-    isNode(parts) && Array.isArray(parts.items) ? parts.items : Array.isArray(parts) ? parts : [parts];
-  const last = list[list.length - 1];
-  return isNode(last) && typeof last.type === 'string' ? last.type : undefined;
+/** The parts after a thing or a value, in the order written. */
+const partsIn = (parts: unknown): N[] =>
+  (isNode(parts) && Array.isArray(parts.items) ? parts.items : Array.isArray(parts) ? parts : [parts]).filter(
+    isNode,
+  );
+
+/** What the parts after something read off it, one by one: a member of what stands before it, or a value type it is read as. */
+function readOff(of: SaidOf, parts: unknown): SaidOf[] {
+  const out = [of];
+  for (const p of partsIn(parts)) {
+    const before = out[out.length - 1];
+    const owner = before.is === 'thing' ? before : before.is === 'value' ? before.owner : undefined;
+    const own = owner ? { owner } : {};
+    if (typeof p.member === 'string') out.push({ is: 'value', member: p.member, holder: before, ...own });
+    else if (typeof p.type === 'string') out.push({ is: 'value', type: p.type, ...own });
+    else out.push({ is: 'unknown' });
+  }
+  return out;
 }
+const lastRead = (of: SaidOf, parts: unknown): SaidOf => readOff(of, parts).at(-1) as SaidOf;
 
 /** What each piece a word may be said of is: a thing by its type, a value by its type or its writing. */
 export function saidOf(r: unknown): SaidOf[] {
@@ -156,16 +212,14 @@ export function saidOf(r: unknown): SaidOf[] {
   switch (base(r)) {
     case 'noun.thing':
       return typeof r.type === 'string' ? [{ is: 'thing', type: r.type }] : [{ is: 'unknown' }];
-    case 'noun.part': {
-      const type = partType(r.parts);
-      const owner = saidOf(r.of).find((s) => s.is === 'thing');
-      return [type ? { is: 'value', type, ...(owner ? { owner } : {}) } : { is: 'unknown' }];
-    }
+    case 'noun.part':
     case 'lit.typed':
-    case 'ref.typed': {
-      const type = partType(r.parts);
-      return [type ? { is: 'value', type } : { is: 'unknown' }];
-    }
+    case 'ref.typed':
+      return saidOf(r.of).map((of) => lastRead(of, r.parts));
+    case 'noun.its':
+      return [lastRead({ is: 'value', member: String(r.member), holder: { is: 'unknown' } }, r.parts ?? [])];
+    case 'noun.member':
+      return [{ is: 'value', member: String(r.member) }];
     case 'noun.value':
       return typeof r.type === 'string' ? [{ is: 'value', type: r.type }] : [{ is: 'unknown' }];
     case 'noun.group':
@@ -183,13 +237,15 @@ export function saidOf(r: unknown): SaidOf[] {
 const named = (said: SaidOf): string =>
   said.is === 'thing'
     ? `the ${said.type} type`
-    : said.is === 'value'
-      ? said.type
-        ? `the value type ${said.type}`
-        : `the value ${JSON.stringify(said.written ?? '')}`
-      : said.is === 'word'
-        ? `the ${said.kind} ${said.key}`
-        : 'it';
+    : said.is === 'value' && said.member !== undefined
+      ? `the ${said.member}${said.holder && said.holder.is !== 'unknown' ? ` of ${named(said.holder)}` : ''}`
+      : said.is === 'value'
+        ? said.type
+          ? `the value type ${said.type}`
+          : `the value ${JSON.stringify(said.written ?? '')}`
+        : said.is === 'word'
+          ? `the ${said.kind} ${said.key}`
+          : 'it';
 
 /** What a word holds on its right: things, or values (a thing among them makes it things). */
 function holdsOf(...objs: unknown[]): 'thing' | 'value' | undefined {
@@ -245,6 +301,10 @@ export interface Asked {
   bare?: true;
   /** An order word that says how many (`more than 3 Rows`), not how a value compares. */
   counts?: true;
+  /** A member: a name stands in front of it, or a verb takes every one of them; nothing named has it; a verb changes it. */
+  named?: true;
+  alone?: true;
+  changedBy?: string;
   /** `of` is the value on its right, held against it: a thing may stand there too when `orThing`. */
   right?: { orThing: boolean };
 }
@@ -328,6 +388,13 @@ function asked(engine: Engine, reading: Reading | Reading[]): Asked[] {
       case 'that':
         claim(c.claim, of);
         return;
+      case 'whose':
+        reads(c, of, [c, ...partsIn(c.parts)]);
+        claim(
+          c.claim,
+          of.map((o) => lastRead(o, [c, ...partsIn(c.parts)])),
+        );
+        return;
       case '(first)':
         claim(c.what, of);
         return;
@@ -372,6 +439,31 @@ function asked(engine: Engine, reading: Reading | Reading[]): Asked[] {
         visit(c);
     }
   };
+  /** What a verb acts on, by the last part read off it: that verb. */
+  const actsOn = new Map<N, string>();
+  /** Whether a verb takes every one of a member with no name said (`clear the Browser's cookies`). */
+  const takenWhole = (p: N): boolean => {
+    const verb = actsOn.get(p);
+    const form = verb && wordOf(defs, 'member', String(p.member))?.held?.whole?.[verb];
+    return !!form && form === (p.number === 'many' ? 'many' : 'one');
+  };
+  /** The members and the value types read off something, each asked of what stands before it. */
+  const reads = (at: N, of: SaidOf[], parts: N[]): void => {
+    for (const o of of.length ? of : [{ is: 'unknown' } as SaidOf]) {
+      const line = readOff(o, parts);
+      for (const [i, p] of parts.entries()) {
+        if (typeof p.member === 'string')
+          out.push({
+            at: p.at ?? at.at,
+            kind: 'member',
+            key: p.member,
+            of: [line[i]],
+            ...(p.name === undefined && !takenWhole(p) ? {} : { named: true }),
+          });
+        else ask('valuetype', p.type, p.at, [line[i]]);
+      }
+    }
+  };
   /** Anything else: each piece says what its own words are said of. */
   function visit(r: unknown): void {
     if (Array.isArray(r)) {
@@ -392,8 +484,17 @@ function asked(engine: Engine, reading: Reading | Reading[]): Asked[] {
         const word = typeof key === 'string' ? wordOf(defs, 'verb', key) : undefined;
         if (!word) continue;
         // A verb acts on things: a value it acts on (a cookie, a saved name) is asked nothing.
-        const things = saidOf(actedOn(engine, r, word)).filter((x) => x.is !== 'value');
+        const on = actedOn(engine, r, word);
+        const last = isNode(on) ? partsIn(on.parts).at(-1) : undefined;
+        if (last) actsOn.set(last, word.key);
+        const acted = saidOf(on);
+        const things = acted.filter((x) => x.is !== 'value');
         ask('verb', word.key, r.at, things, { holds: 'thing', adverb: r.adverb });
+        // One that changes what it acts on changes a member only when that says it may be.
+        if (word.needs)
+          for (const x of acted)
+            if (x.is === 'value' && x.member !== undefined)
+              out.push({ at: r.at, kind: 'member', key: x.member, of: [], changedBy: word.key });
       }
     }
     // A how-many word says how many of what stands after it must pass or are taken.
@@ -412,12 +513,19 @@ function asked(engine: Engine, reading: Reading | Reading[]): Asked[] {
           if (wordOf(defs, kind, x as string)) ask(kind, x, r.at, []);
     if (r.states !== undefined) states(r.states, r.at, saidOf(r));
     if (r.filters !== undefined) claim(r.filters, saidOf(r));
-    if (id === 'noun.part') {
-      // A part read off a thing: the part's own need is asked of the thing.
-      const parts =
-        isNode(r.parts) && Array.isArray(r.parts.items) ? (r.parts.items as unknown[]) : [r.parts];
-      for (const p of parts) if (isNode(p)) ask('valuetype', p.type, p.at, saidOf(r.of));
-    }
+    // What is read off a thing or a value: its own need is asked of what stands before it.
+    if (id === 'noun.part' || id === 'lit.typed' || id === 'ref.typed')
+      reads(r, saidOf(r.of), partsIn(r.parts));
+    if (id === 'noun.its') reads(r, [], [r, ...partsIn(r.parts)]);
+    if (id === 'noun.member')
+      out.push({
+        at: r.at,
+        kind: 'member',
+        key: String(r.member),
+        of: [],
+        alone: true,
+        ...(r.name === undefined ? {} : { named: true }),
+      });
     for (const [k, v] of Object.entries(r))
       if (k !== 'is' && k !== 'at' && k !== 'filters' && k !== 'states') visit(v);
   }
@@ -432,8 +540,16 @@ function asked(engine: Engine, reading: Reading | Reading[]): Asked[] {
 export function misfits(engine: Engine, reading: Reading | Reading[]): Misfit[] {
   const { defs } = engine;
   const out: Misfit[] = [];
-  for (const { at, kind, key, of, holds, adverb, bare, right } of asked(engine, reading)) {
+  for (const q of asked(engine, reading)) {
+    const { at, kind, key, of, holds, adverb, bare, right } = q;
     const word = wordOf(defs, kind, key);
+    const no =
+      kind === 'member'
+        ? memberMisfit(engine, q, word)
+        : kind === 'valuetype'
+          ? memberMeant(engine, q)
+          : undefined;
+    if (no) out.push({ at, word: key, kind, ...no });
     if (!word?.needs) continue;
     for (const said of of) {
       const tag = lacks(engine, word, said, { holds, adverb });
@@ -478,6 +594,58 @@ export function misfits(engine: Engine, reading: Reading | Reading[]): Misfit[] 
     }
   }
   return out;
+}
+
+type NoFit = Pick<Misfit, 'tag' | 'of' | 'message'>;
+const anA = (word: string): string => `${/^[aeiou]/i.test(word) ? 'an' : 'a'} ${word}`;
+
+/** Why a member does not fit where it stands: what it is read off has none, or it is written or changed as it cannot be. */
+function memberMisfit(engine: Engine, q: Asked, word: WordDef | undefined): NoFit | undefined {
+  const { key } = q;
+  const no = (of: string, message: string): NoFit => ({ tag: '', of, message });
+  if (q.changedBy !== undefined)
+    return word?.held?.changes?.includes(q.changedBy)
+      ? undefined
+      : no(
+          `the member ${key}`,
+          word?.held?.changes
+            ? `a step may ${word.held.changes.join(' or ')} ${anA(key)}, not ${q.changedBy} it`
+            : `${anA(key)} is read, never changed: "${q.changedBy}" acts on the thing itself`,
+        );
+  if (q.alone && !word?.held?.alone)
+    return no('nothing named', `"${key}" is a member: the line says whose it is (the "…" Element's ${key})`);
+  for (const said of q.of) {
+    const has = membersOf(engine, said);
+    if (has && !(key in has)) {
+      const names = Object.keys(has);
+      return no(
+        named(said),
+        `${named(said)} has no member ${key}${names.length ? ` (it has ${names.join(', ')})` : ''}`,
+      );
+    }
+  }
+  if (word && !!word.held?.named !== !!q.named)
+    return no(
+      `the member ${key}`,
+      word.held?.named
+        ? `which ${key} is not said: its name goes in front, in quotes ("…" ${key})`
+        : `"${key}" takes no name in front of it`,
+    );
+  return undefined;
+}
+
+/** A value type right after what has a member by that name: the member is meant, and takes its possessive. */
+function memberMeant(engine: Engine, q: Asked): NoFit | undefined {
+  for (const said of q.of) {
+    if (!(q.key in (membersOf(engine, said) ?? {}))) continue;
+    const of = named(said);
+    return {
+      tag: '',
+      of,
+      message: `${q.key} is a member of ${of}, and is read with a possessive ('s ${q.key})`,
+    };
+  }
+  return undefined;
 }
 
 /** A word that says nothing where it stands: nothing gives it a meaning there. */

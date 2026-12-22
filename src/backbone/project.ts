@@ -84,7 +84,7 @@ const ENTRIES: Record<
       ends: 'text',
       gives: 'map',
       way: 'text',
-    } satisfies Record<keyof WordDef, Holds>,
+    } satisfies Record<Exclude<keyof WordDef, 'has' | 'held'>, Holds>,
   },
   templates: {
     is: 'template',

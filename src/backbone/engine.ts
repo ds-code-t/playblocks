@@ -25,7 +25,7 @@ import { buildTables, type Node, parse, type Tables, type Token } from './lr.ts'
 export const QUOTES = { text: '"', value: "'" } as const;
 
 /** Bumped when the engine itself changes what it accepts, so a cached proof is not trusted. */
-export const ENGINE_VERSION = 'backbone-5';
+export const ENGINE_VERSION = 'backbone-6';
 
 export interface Engine {
   defs: Definitions;
@@ -34,6 +34,8 @@ export interface Engine {
   templates: Map<string, TemplateDef>;
   /** Terminal -> the joiner class it begins. */
   joinClass: Map<string, string>;
+  /** The terminals after which nothing but a member may stand, a name in front of it aside (`'s`, `its`, `whose`). */
+  ownsNext: Set<string>;
   /** The marks a joiner looks past (an opening parenthesis), as terminals. */
   joinPast: Set<string>;
   /** `kind.role` -> what that form adds to the reading of its piece. */
@@ -46,6 +48,8 @@ export interface Engine {
   openNames?: boolean;
   /** The tags of that fallback type: what a name no definition has carries. */
   openTags?: string[];
+  /** Its members, each with its kind of value. */
+  openMembers?: Record<string, string>;
   /**
    * The value types a written value is wholly a value of (`40` is a number, `$40` money), from
    * whoever knows the value types' own readings. Absent: nothing is said of a written value's tags.
@@ -62,6 +66,11 @@ export interface Engine {
 }
 
 const isCapitalTerm = (t: string): boolean => t === 'TYPE' || /^'[A-Z]/.test(t);
+
+/** What a name in front of a type or a member is written as. */
+const NAMES = new Set(['TEXT', 'VALUE', 'REF', 'PATTERN']);
+/** Where a possessive starts: a quote mark right after a word, a reference or a group, with `s` or a space next. */
+const POSSESSIVE = /^'(?:s(?![\w-])|(?=\s|$))/;
 
 export function build(defs: Definitions, opts: { mode?: 'lr1' | 'lalr' } = {}): Engine {
   const compiled = compile(defs);
@@ -109,6 +118,20 @@ export function build(defs: Definitions, opts: { mode?: 'lr1' | 'lalr' } = {}): 
       subjects: pair.split(' '),
     });
 
+  // ---- members: after a possessive the next word is a member, whatever else it is a word for
+  const after = new Map<string, Set<string>>();
+  tables.action.forEach((row) => {
+    for (const [term, act] of row)
+      if (act.type === 'shift')
+        for (const next of tables.action[act.to].keys())
+          after.set(term, (after.get(term) ?? new Set()).add(next));
+  });
+  const ownsNext = new Set(
+    [...after]
+      .filter(([, next]) => next.has('MEMBER') && [...next].every((x) => x === 'MEMBER' || NAMES.has(x)))
+      .map(([t]) => t),
+  );
+
   // ---- conflicts, in words
   const seen = new Set<string>();
   for (const c of tables.conflicts) {
@@ -134,6 +157,7 @@ export function build(defs: Definitions, opts: { mode?: 'lr1' | 'lalr' } = {}): 
     tables,
     templates,
     joinClass,
+    ownsNext,
     joinPast,
     roleSets: new Map(
       defs.kinds.flatMap((k) =>
@@ -155,9 +179,11 @@ type LexResult =
 const PICK = /^#\d+( from last)?( to #\d+( from last)?)?/;
 
 export function lex(engine: Engine, text: string): LexResult {
-  const { lexicon, capitals } = engine.compiled;
+  const { lexicon, capitals, members } = engine.compiled;
   const tokens: Token[] = [];
   const skips: boolean[] = [];
+  /** A member stands next, with or without a name in front of it. */
+  let owned = false;
   const push = (
     term: string,
     at: number,
@@ -167,6 +193,7 @@ export function lex(engine: Engine, text: string): LexResult {
   ): void => {
     tokens.push({ term, text: text.slice(at, end), at, info });
     skips.push(skip);
+    owned = engine.ownsNext.has(term) || (owned && NAMES.has(term));
   };
   let i = 0;
   while (i < text.length) {
@@ -184,6 +211,10 @@ export function lex(engine: Engine, text: string): LexResult {
       if (end < 0) return { ok: false, at: i, message: 'a double quote is never closed' };
       push('TEXT', i, end + 1);
       i = end + 1;
+    } else if (i > 0 && /[\w})]/.test(text[i - 1]) && POSSESSIVE.test(rest)) {
+      const [mark] = POSSESSIVE.exec(rest) as RegExpExecArray;
+      push('POSSESSIVE', i, i + mark.length);
+      i += mark.length;
     } else if (ch === QUOTES.value) {
       // A run of single quotes is a fence: it closes at a run of the same length.
       const open = (/^'+/.exec(rest) as RegExpExecArray)[0].length;
@@ -231,10 +262,10 @@ export function lex(engine: Engine, text: string): LexResult {
       push(`'${ch}'`, i, i + 1);
       i++;
     } else if (ch === '.') {
-      // Right after a word with no space, a dot reads a member; anywhere else it ends a sentence.
+      // Right after a word with no space, a dot reads what is stored under a name; anywhere else it ends a sentence.
       const m = /^\.[A-Za-z0-9][\w-]*/.exec(rest);
       if (m && i > 0 && !/\s/.test(text[i - 1])) {
-        push('MEMBER', i, i + m[0].length);
+        push('DOTTED', i, i + m[0].length);
         i += m[0].length;
       } else {
         push("'.'", i, i + 1);
@@ -302,7 +333,9 @@ export function lex(engine: Engine, text: string): LexResult {
         const name = words.slice(0, n).join(' ');
         if (capitals.has(name)) found = name;
       }
-      if (!found && engine.openNames && !lexicon.has(words[0].toLowerCase())) {
+      // A word that is a member alone says nothing where a name stands (`the City Card`).
+      const word = lexicon.get(words[0].toLowerCase());
+      if (!found && engine.openNames && (!word || word.term === 'MEMBER')) {
         // An unknown name: one type, the whole run, singular unless it ends in s.
         const plural = /[^s]s$/.test(run) && capitals.has(run.slice(0, -1));
         push('TYPE', i, i + run.length, {
@@ -323,7 +356,14 @@ export function lex(engine: Engine, text: string): LexResult {
     } else {
       const m = /^[a-z][\w-]*/.exec(rest);
       if (!m) return { ok: false, at: i, message: `"${ch}" cannot stand here` };
-      const e = lexicon.get(m[0]);
+      const e = (owned ? members : lexicon).get(m[0]);
+      if (!e && owned)
+        return {
+          ok: false,
+          at: i,
+          message: `"${m[0]}" is no member: nothing is read off a thing or a value by that name`,
+          unknown: m[0],
+        };
       if (!e) return { ok: false, at: i, message: `"${m[0]}" is not a known word`, unknown: m[0] };
       push(e.joiner ? `${m[0]}~` : e.term, i, i + m[0].length, e.info, e.skip);
       i += m[0].length;
@@ -647,8 +687,13 @@ function repairs(
     }
     // A comma where a joiner belongs.
     if (got.term === "','") for (const j of defs.joiners) tries.push(`${before.trimEnd()} ${j}${rest}`);
-    // The word before and this one, the other way round (a name after its type).
     const prev = tokens[idx - 1];
+    // A member with no possessive (`the "Email" Textbox label`).
+    if (prev && engine.compiled.members.has(got.text))
+      tries.push(
+        `${text.slice(0, prev.at + prev.text.length)}${prev.info?.role === 'many' && prev.text.endsWith('s') ? "'" : "'s"} ${text.slice(got.at)}`,
+      );
+    // The word before and this one, the other way round (a name after its type).
     if (prev) tries.push(`${text.slice(0, prev.at)}${got.text} ${prev.text}${rest}`);
   }
   const here = wordsFor(expected, tokens[idx - 1]?.text);

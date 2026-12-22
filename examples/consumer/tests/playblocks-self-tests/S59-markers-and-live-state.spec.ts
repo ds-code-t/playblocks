@@ -18,11 +18,11 @@ const FORM = `
 
 test('markers attached to a field', async ({ page }) => {
   await page.setContent(FORM);
-  await pb('ensure the "Email" Textbox has an "is required" error');
-  await pb('ensure the "Password" Textbox has a "8 letters" info');
-  await pb('ensure the "Nickname" Textbox has a warning');
-  await pb('ensure the "City" Textbox has no error');
-  await expect(pb('ensure the "City" Textbox has an error', { timeout: 500 })).rejects.toThrow(/has no error/);
+  await pb(`ensure the "Email" Textbox's error is "Email is required"`);
+  await pb(`ensure the "Password" Textbox's info contains "8 letters"`);
+  await pb(`ensure the "Nickname" Textbox's warning is not empty`);
+  await pb(`ensure the "City" Textbox's error is empty`);
+  await expect(pb(`ensure the "City" Textbox's error is not empty`, { timeout: 500 })).rejects.toThrow(/it is empty/);
 });
 
 test('live state versus the HTML attribute', async ({ page }) => {
@@ -30,9 +30,9 @@ test('live state versus the HTML attribute', async ({ page }) => {
   await pb('set the "Nickname" Textbox to "New"');
   await pb('click the "Terms" Checkbox');
   await pb('ensure the "Nickname" Textbox is "New"');
-  await pb('ensure the "Nickname" Textbox "value" attribute is "Old"');
+  await pb(`ensure the "Nickname" Textbox's "value" attribute is "Old"`);
   await pb('ensure the "Terms" Checkbox is unchecked');
-  await pb('ensure the "Terms" Checkbox has a "checked" attribute');
+  await pb(`ensure the "Terms" Checkbox's "checked" attribute exists`);
   await pb('enter "Paris" into the "City" Textbox');
   await pb('ensure the 1st filled Textbox is "New"');
   await pb('ensure an empty Textbox is ""');

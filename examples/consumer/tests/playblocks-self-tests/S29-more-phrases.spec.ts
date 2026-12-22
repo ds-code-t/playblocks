@@ -34,10 +34,10 @@ test('frames, every, custom dropdowns, drag, keys, waits', async ({ page }) => {
   await pb('wait for the Loading');
   await pb('in the "Payment" Frame, enter "4242" into the "Card" Textbox, then click the "Pay" Button');
   await pb('in the "Payment" Frame, ensure the "paid" Text is visible');
-  await pb('ensure the Items count in the "Cart" List is 3');
+  await pb(`ensure the Items' count in the "Cart" List is 3`);
   await pb('click every "Remove" Button');
   await pb('ensure no "Remove" Button exists');
-  await pb('ensure the Items count in the "Cart" List is 0');
+  await pb(`ensure the Items' count in the "Cart" List is 0`);
   await pb('select "Pear" from the "Fruit" Combobox');
   await pb('ensure the "Fruit" Combobox is "Pear"');
   await pb('click the "Details" Button, then ensure it is expanded');
@@ -51,7 +51,7 @@ test('frames, every, custom dropdowns, drag, keys, waits', async ({ page }) => {
   await pb('ensure the Text starting with "$12" is visible');
   await pb('save the "$12.50" Text to the test as "price"');
   await pb('ensure "{{price}}" starts with "$"');
-  await pb('save the Buttons count as "buttons"');
+  await pb(`save the Buttons' count as "buttons"`);
   await pb('ensure "{{buttons}}" is greater than 2');
   expect(await pb.test('the "Nope" Button is visible')).toBe(false);
   expect(await pb.test('the "Details" Button is visible')).toBe(true);

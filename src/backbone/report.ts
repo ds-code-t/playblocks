@@ -11,6 +11,7 @@ const cell = (s: string): string => s.replace(/\|/g, '\\|');
 
 export function backboneReport(engine: Engine, proof: ProofResult, examples: Example[] = EXAMPLES): string {
   const { defs, compiled } = engine;
+  const all = [...defs.words, ...(defs.members ?? [])];
   const out: string[] = [];
   const p = (...lines: string[]): void => {
     out.push(...lines);
@@ -42,7 +43,7 @@ export function backboneReport(engine: Engine, proof: ProofResult, examples: Exa
   );
   p('| Kind | Layer | Job | Forms | Each word must make | Words |', '|---|---|---|---|---|---|');
   for (const k of defs.kinds) {
-    const n = defs.words.filter((w) => w.kind === k.id).length;
+    const n = all.filter((w) => w.kind === k.id).length;
     const roles = k.roles
       .map(
         (r) =>
@@ -98,7 +99,7 @@ export function backboneReport(engine: Engine, proof: ProofResult, examples: Exa
     '',
   );
   for (const k of defs.kinds) {
-    const ws = defs.words.filter((w) => w.kind === k.id);
+    const ws = all.filter((w) => w.kind === k.id);
     if (!ws.length) continue;
     p(
       `### ${k.id} (${k.layer})`,
@@ -109,7 +110,7 @@ export function backboneReport(engine: Engine, proof: ProofResult, examples: Exa
       '|---|---|---|---|---|---|',
     );
     for (const w of ws) {
-      const rows = compiled.forms.filter((f) => f.key === w.key);
+      const rows = compiled.forms.filter((f) => f.key === w.key && f.kind === w.kind);
       const forms = rows
         .filter((f) => !(w.aliases ?? []).some((a) => a.text === f.text && a.role === f.role))
         .map((f) => `${f.role}: ${code(f.text)}${f.made ? '°' : ''}`)
@@ -117,7 +118,7 @@ export function backboneReport(engine: Engine, proof: ProofResult, examples: Exa
       const aliases = (w.aliases ?? [])
         .map((a) => `${code(a.text)} (${a.role}${a.tags ? `; ${a.tags.join(', ')}` : ''})`)
         .join(', ');
-      const fills = (compiled.fills.get(w.key) ?? [])
+      const fills = (w.kind === 'member' ? [] : (compiled.fills.get(w.key) ?? []))
         .map((f) => {
           const bound = [
             ...Object.entries(f.accepts).map(([s, v]) => `${s}=${v === '-' ? 'nothing' : v}`),
@@ -139,6 +140,11 @@ export function backboneReport(engine: Engine, proof: ProofResult, examples: Exa
         w.opposite ? `Opposite: ${code(w.opposite)}.` : '',
         w.ends ? `Ends in ${code(w.ends)}.` : '',
         w.gives ? `Gives back ${givesText(w.gives)}.` : '',
+        w.kind === 'member'
+          ? `Of: ${defs.words
+              .flatMap((x) => (x.has?.[w.key] ? [`${x.key} (${x.has[w.key]})`] : []))
+              .join(', ')}.`
+          : '',
       ]
         .filter(Boolean)
         .join(' ');

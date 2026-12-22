@@ -18,8 +18,8 @@ const SENTENCES = [
   'run test "checkout as a guest"',
   'run flow "login"',
   // `with` takes parts; `where` is freed.
-  'click the Textbox with a "Name" label',
-  'click the Field with an identifier containing "Case"',
+  `click the Textbox whose label is "Name"`,
+  `click the Field whose name contains "Case"`,
   'ensure the "Name" Textbox has a value',
   'ensure the "Notes" Textbox has no value',
   'ensure the Cell duration is less than 2 hours',
@@ -48,12 +48,11 @@ test('every held form reads and is written back as typed', () => {
 });
 
 test("a one-line until-then group is shown in the grammar's words and saved as typed", () => {
-  const sentence =
-    'until the Spinner is hidden, or the Step duration is greater than 5 seconds then wait for 1 second';
+  const sentence = `until the Spinner is hidden, or the Step's duration is greater than 5 seconds then wait for 1 second`;
   const p = parseSentence(sentence);
   assert.deepEqual(groupShown(p), {
     lines: [
-      'until the Loading is hidden, or the Step duration is greater than 5 seconds',
+      `until the Loading is hidden, or the Step's duration is greater than 5 seconds`,
       'wait for 1 second',
     ],
     joins: [' then '],

@@ -63,6 +63,7 @@ import {
 } from './named.ts';
 import { warnIfDistrusted } from './profiles.ts';
 import { maskLine, maskUnread } from './readas.ts';
+import { outsideOf } from './outside.ts';
 import { copyOf } from './seen.ts';
 import { readStep, slotKit } from './slots.ts';
 import './input.ts';
@@ -299,11 +300,12 @@ function onDriver(
   /** The lexicon's evaluator over what this session's finder finds. */
   const ev = stepEvaluator(
     async () => ({ find, host: h }),
-    find.it,
+    find.held,
     async (words, alone) => {
       const ref = namedIn(words);
       return ref && namedNow(ref, () => named(ref, { wait: 0, alone }));
     },
+    outsideOf({ where: () => surface.where() }),
   );
   /** How the evaluator's lines run here. */
   const lexed = (a: StepAction): LexPlace => ({

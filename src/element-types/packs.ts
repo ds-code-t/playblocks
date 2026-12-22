@@ -327,7 +327,7 @@ function withMarkup(type: string, css: string): Partial<Category> {
     ...parts,
     query: `(${categoryQuery(CATALOG[type])}) OR (css=${css})`,
     // What its roles say of it, which a query does not.
-    ...(holdsValue(CATALOG[type]) ? { content: parts.content ?? 'value' } : {}),
+    ...(holdsValue(CATALOG[type]) ? { value: parts.value ?? 'field' } : {}),
   };
 }
 for (const p of Object.values(PACKS))

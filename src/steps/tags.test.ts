@@ -103,7 +103,7 @@ test('for every word with a need, on a type with no tag: the reader refuses the 
     const thing = 'the "X" Plain Card';
     const greyed = tagFits({ thing }).words;
     const needing = engine.defs.words.filter((w) => w.needs && w.kind !== 'adverb');
-    for (const kind of ['verb', 'state', 'relation', 'claimverb', 'order', 'valuetype'])
+    for (const kind of ['verb', 'state', 'relation', 'claimverb', 'order'])
       assert.ok(
         needing.some((w) => w.kind === kind),
         `a ${kind} has a need`,
@@ -169,7 +169,7 @@ test('a word is asked for itself, wherever the line holds it', () => {
     ['click the Row with a checked Heading', 'checked'],
     ['click the Rows that are pressed', 'pressed'],
     ['click the Data Cell near the "Ada" Text', 'near'],
-    ['ensure the "Save" Button likeness is at least 95', 'likeness'],
+    [`ensure the "Save" Button's likeness is at least 95`, 'likeness'],
   ])
     assert.equal(refusal(line)?.lacks?.word, word, line);
   // The Item of a thing is an Item, which a drag moves.
@@ -182,8 +182,62 @@ test('a word is asked for itself, wherever the line holds it', () => {
     'expand the Parent of the "Ada" Text',
   ])
     assert.equal(refusal(line), undefined, line);
-  // A verb acts on things: a cookie it clears is a value, asked nothing.
-  assert.equal(refusal('clear the Browser "token" cookie'), undefined);
+  // A verb acts on things; what it does to a member, the member says it may.
+  assert.equal(refusal(`clear the Browser's "token" cookie`), undefined);
+});
+
+test('a member is read off what has it: another type, a missing name and a change it does not take are refused', () => {
+  const says = (line: string) => refusal(line)?.message ?? '';
+  for (const line of [
+    `ensure the "Email" Textbox's label is "Email address"`,
+    `ensure the "Color" Dropdown's options contain "Blue"`,
+    'click the Row, then ensure its label is "Ada"',
+    'ensure their labels contain "A"',
+    'click the Textbox whose label is "Name" and whose error is not empty',
+    `ensure "{{due}}" date's month is 12`,
+    `save the Row address's zip as "z"`,
+    `ensure the "Color" Dropdown's options' count is 3`,
+    `ensure {{row}}'s label is "Ada"`,
+    'ensure the title is "Shop"',
+    `clear the Browser's cookies`,
+    `clear the Browser's local-storage`,
+    'ensure the url contains "/cart"',
+    // A name no definition has may be a type of the project's, and an element has these.
+    `ensure the Invoice's label is "x"`,
+  ])
+    assert.equal(says(line), '', line);
+  assert.match(
+    says(`ensure the "Save" Button's options contain "Blue"`),
+    /the Button type has no member options \(it has .*label/,
+  );
+  assert.match(
+    says(`click the Button whose options contain "Blue"`),
+    /the Button type has no member options/,
+  );
+  assert.match(
+    says(`ensure "{{due}}" date's street is "x"`),
+    /the value type date has no member street \(it has year, month, day\)/,
+  );
+  assert.match(says(`ensure the "Home" Link's attribute is "x"`), /which attribute is not said/);
+  // Every one of them is cleared by its plural; one of them, by its name.
+  assert.match(says(`clear the Browser's cookie`), /which cookie is not said/);
+  assert.match(says(`save the Browser's cookies as "x"`), /which cookie is not said/);
+  assert.match(says(`ensure the "Home" Link's "x" label is "y"`), /"label" takes no name in front of it/);
+  assert.match(says(`set the "Email" Textbox's label to "x"`), /a label is read, never changed/);
+  assert.match(says(`clear the Browser's "Locale" setting`), /a step may set a setting, not clear it/);
+  assert.match(says('ensure the label is "x"'), /the line says whose it is/);
+  assert.match(
+    says('ensure the "Upload" Step duration is less than 5 seconds'),
+    /duration is a member of the Step type/,
+  );
+  // A line that writes one without its possessive is refused, and shown with it.
+  const bare = read(stepEngine(), 'ensure the "Email" Textbox label is "x"');
+  assert.ok(
+    !bare.ok && bare.tryThis?.includes(`ensure the "Email" Textbox's label is "x"`),
+    JSON.stringify(bare),
+  );
+  const several = read(stepEngine(), 'ensure the Rows count is 3');
+  assert.ok(!several.ok && several.tryThis?.includes(`ensure the Rows' count is 3`), JSON.stringify(several));
 });
 
 test('a comparing word asks its need of a value; a thing stands for the value read from it', () => {
@@ -217,7 +271,7 @@ test('a comparing word asks its need of a value; a thing stands for the value re
     'ensure "Bob" is longer than 2',
     // What a thing shows is read when the step runs: a number or not.
     'ensure the "Total" Text is greater than 10',
-    'ensure the "Email" Textbox label is longer than 3',
+    `ensure the "Email" Textbox's label is longer than 3`,
     // Between two values a thing is compared as its value; between two things it is placed.
     'ensure the "status" Data Cell is between 1 and 5',
     'ensure the "Ada" Row is between the "A" Row and the "B" Row',

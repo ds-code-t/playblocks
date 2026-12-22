@@ -8,7 +8,7 @@
 // entry names it, with the step's sentence and target. Picture mode, the Run view and clips read
 // a run's pages from the record; a run writes nothing into the project.
 //
-// A Frozen Page check (`ensure the "Receipt" Frozen Page likeness is at least 70`) is the one page a
+// A Frozen Page check (`ensure the "Receipt" Frozen Page's likeness is at least 70`) is the one page a
 // person saves on purpose in the project: a store of its own under frozen/<name>/, in the same frame
 // format, compared with the page now by the one comparison (`howAlike`).
 import { join } from 'node:path';

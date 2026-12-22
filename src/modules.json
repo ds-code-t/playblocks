@@ -111,7 +111,7 @@
   },
   "snapshot": {
     "side": "library",
-    "deps": ["registry", "element-types", "select"]
+    "deps": ["registry", "lexicon", "element-types", "select"]
   },
   "driver": {
     "side": "library",

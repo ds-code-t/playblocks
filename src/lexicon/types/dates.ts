@@ -92,9 +92,24 @@ export const DATES: ValueTypeDef[] = [
     takes: (v) => (v instanceof Date && !Number.isNaN(v.getTime()) ? plainDate(v) : undefined),
     write: isoText,
     members: {
-      year: { kind: 'integer', about: 'its year', from: (p) => dateOf(p).getUTCFullYear() },
-      month: { kind: 'integer', about: 'its month, from 1', from: (p) => dateOf(p).getUTCMonth() + 1 },
-      day: { kind: 'integer', about: 'its day of the month', from: (p) => dateOf(p).getUTCDate() },
+      year: {
+        kind: 'integer',
+        about: 'its year',
+        from: (p) => dateOf(p).getUTCFullYear(),
+        example: `ensure "2026-12-24" date's year is 2026`,
+      },
+      month: {
+        kind: 'integer',
+        about: 'its month, from 1',
+        from: (p) => dateOf(p).getUTCMonth() + 1,
+        example: `ensure "2026-12-24" date's month is 12`,
+      },
+      day: {
+        kind: 'integer',
+        about: 'its day of the month',
+        from: (p) => dateOf(p).getUTCDate(),
+        example: `ensure "2026-12-24" date's day is 24`,
+      },
     },
     adds: {
       duration: (p, amount, sign) => Number(p) + (sign * Number(amount)) / DAY,
@@ -139,9 +154,24 @@ export const DATES: ValueTypeDef[] = [
     read: readClock,
     write: clock,
     members: {
-      hours: { kind: 'integer', about: 'its hours, from 0 to 23', from: (p) => Math.floor(Number(p) / 3600) },
-      minutes: { kind: 'integer', about: 'its minutes', from: (p) => Math.floor((Number(p) % 3600) / 60) },
-      seconds: { kind: 'integer', about: 'its seconds', from: (p) => Math.floor(Number(p) % 60) },
+      hours: {
+        kind: 'integer',
+        about: 'its hours, from 0 to 23',
+        from: (p) => Math.floor(Number(p) / 3600),
+        example: `ensure "9:30 PM" time's hours is 21`,
+      },
+      minutes: {
+        kind: 'integer',
+        about: 'its minutes',
+        from: (p) => Math.floor((Number(p) % 3600) / 60),
+        example: `ensure "9:30 PM" time's minutes is 30`,
+      },
+      seconds: {
+        kind: 'integer',
+        about: 'its seconds',
+        from: (p) => Math.floor(Number(p) % 60),
+        example: `ensure "21:05:10" time's seconds is 10`,
+      },
     },
     adds: {
       duration: (p, amount, sign) =>

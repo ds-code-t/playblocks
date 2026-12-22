@@ -41,10 +41,7 @@ test("every reading is written from the templates alone in a line that reads the
   assert.equal(fresh('User "Bob" verifies the Row is checked'), 'User "Bob" verifies the Row is checked');
   assert.equal(fresh('whenever every 5 seconds, log "tick"'), 'whenever every 5 seconds, log "tick"');
   assert.equal(fresh('ensure all of the Rows are checked'), 'ensure all of the Rows are checked');
-  assert.equal(
-    fresh('ensure the Row has an "is required" error'),
-    'ensure the Row has an "is required" error',
-  );
+  assert.equal(fresh(`ensure the Row's error is "is required"`), `ensure the Row's error is "is required"`);
   // An alias is written as the word itself.
   assert.equal(fresh('click the Text Box'), 'click the Textbox');
 });

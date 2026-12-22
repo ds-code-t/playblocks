@@ -9,6 +9,8 @@
 // data and elements; the evaluator finds data members inside a value named by `in` or `of`.
 import { PbError } from '../registry/index.ts';
 import type { Adapter } from './evaluate.ts';
+import { readsMember } from './members.ts';
+import { memberOf } from './reading.ts';
 
 const DATA_TYPES = ['Data Table', 'Data Row', 'Data Cell'] as const;
 
@@ -177,7 +179,12 @@ export function withData<N>(inner: Adapter<N>): EveryHook<Adapter<N | DataNode>>
       return isData(n) ? dataText(n) : inner.text(n);
     },
     async read(n, vtype, type) {
-      if (isData(n)) return vtype === 'name' || vtype === 'label' ? (n.header ?? '') : n.value;
+      if (isData(n)) {
+        const m = readsMember(vtype)?.member;
+        // What a data element is called is its column's name; any other member is its value's.
+        if (m === 'name' || m === 'label') return n.header ?? '';
+        return m ? memberOf(n.value, m) : n.value;
+      }
       return inner.read ? inner.read(n, vtype, type) : inner.text(n);
     },
     same(a, b) {
@@ -207,5 +214,8 @@ export function withData<N>(inner: Adapter<N>): EveryHook<Adapter<N | DataNode>>
     truth: inner.truth?.bind(inner),
     named: inner.named?.bind(inner),
     it: inner.it?.bind(inner),
+    member: inner.member?.bind(inner),
+    whole: inner.whole?.bind(inner),
+    outside: inner.outside?.bind(inner),
   };
 }

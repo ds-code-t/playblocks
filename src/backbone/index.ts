@@ -3,7 +3,16 @@
 // form and template. Standalone: nothing in the running project reads it, and it reads nothing of
 // the running project. Built so that the core redesign can be put on top of it.
 export type { Compiled } from './compile.ts';
-export { DEFINITIONS, KIND_LABELS, KINDS, TEMPLATES, typeWord, WORDS } from './definitions.ts';
+export {
+  DEFINITIONS,
+  KIND_LABELS,
+  KINDS,
+  kindsOf,
+  memberWords,
+  TEMPLATES,
+  typeWord,
+  WORDS,
+} from './definitions.ts';
 export {
   build,
   type Engine,

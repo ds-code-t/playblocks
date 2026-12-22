@@ -45,8 +45,8 @@ test('how many a check holds for: at least, at most, some', async () => {
 });
 
 test('how many: a count less than, the only, a margin', async () => {
-  await pb('ensure the Rows count is less than 5');
-  await expect(pb('ensure the Rows count is less than 3', { timeout: 500 })).rejects.toThrow(/0 of 1/);
+  await pb(`ensure the Rows' count is less than 5`);
+  await expect(pb(`ensure the Rows' count is less than 3`, { timeout: 500 })).rejects.toThrow(/0 of 1/);
   await pb('ensure the only 3 Rows are visible');
   await expect(pb('ensure the only 2 Rows are visible', { timeout: 500 })).rejects.toThrow(/3 of 3/);
   await pb('ensure exactly 3 Rows within 1 are visible');

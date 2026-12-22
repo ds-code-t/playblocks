@@ -3,14 +3,24 @@
 // of the moment, found by the one engine as a step finds them; every relation, text and reading is
 // read from the frame, so nothing runs in the page. A state is what a person sees of the element
 // (`seen.ts`), the same reader a check uses.
-import { customCategory, type Description, getCategory, seeksUnseen } from '../element-types/index.ts';
+import {
+  customCategory,
+  type Description,
+  getCategory,
+  memberShows,
+  seeksUnseen,
+  typesWithMember,
+} from '../element-types/index.ts';
 import {
   type Adapter,
   DataNode,
   DEFAULT_MODIFIER,
   Evaluator,
   foundNothing,
+  isCount,
   isNotComparable,
+  isPlural,
+  readsMember,
   type Operand,
   type Value,
   withData,
@@ -20,7 +30,6 @@ import { PbError } from '../registry/index.ts';
 import { parseQuery } from '../select/index.ts';
 import { currentSettings } from '../settings/index.ts';
 import {
-  labelTied,
   nearestFirst,
   placedBy,
   type Query,
@@ -30,12 +39,15 @@ import {
   thingQuery,
   tickedPartly,
 } from '../snapshot/index.ts';
-import { hasReference, isReference, lazyValue, resolve, truthy } from '../template/index.ts';
+import { forUse, hasReference, isReference, lazyValue, resolve, truthy } from '../template/index.ts';
 import { profilesInForce } from './core.ts';
+import { describeThing } from './bind.ts';
+import { missing } from './checks.ts';
 import { type DoKit, doerOf } from './doers.ts';
 import type { DriverHost, Finder } from './finder.ts';
 import { said, type StepAction } from './grammar.ts';
-import { lookOf, seenOf } from './seen.ts';
+import { nameElement } from './naming.ts';
+import { readOn, seenOf } from './seen.ts';
 
 /** An element of the page, as the frame it was found in has it. */
 export interface PageNode {
@@ -47,9 +59,11 @@ interface PageDeps {
   /** Every element a description names now, inside `within` when given (else where the step looks). */
   find(d: Description, within?: PageNode): Promise<PageNode[]>;
   /** What `it` and `them` stand for. */
-  it?(): Promise<PageNode | undefined>;
+  it?(): Promise<PageNode[]>;
   /** The element a reference's words name, there now; none when it is gone, undefined when they name no element. */
   named?(ref: string, itself: boolean): Promise<{ nodes: PageNode[]; type: string } | undefined>;
+  /** A member of what stands outside the page (`outside.ts`). */
+  outside?: Adapter<PageNode>['outside'];
 }
 
 /**
@@ -95,10 +109,10 @@ function pageAdapter(deps: PageDeps): Adapter<PageNode> {
   };
   return {
     async find(typed, { name, within, how, query: named }) {
-      // A comparison word on the identifier (with the identifier containing "Case") is the finder's
+      // A comparison word on the name (`whose name contains "Case"`) is the finder's
       // own name match in that mode, so the type's definition of what it is found by decides, as it
-      // does for the text in front of a type. A pattern (`the /^Case/ Field`, `where the identifier
-      // is /Case/`) is the finder's regex match, anchored as the comparison word says.
+      // does for the text in front of a type. A pattern (`the /^Case/ Field`, `whose name is /Case/`)
+      // is the finder's regex match, anchored as the comparison word says.
       const re = name?.quote === 'regex' ? name.text : undefined;
       const match: Description['match'] = re
         ? 'regex'
@@ -174,41 +188,17 @@ function pageAdapter(deps: PageDeps): Adapter<PageNode> {
     // What the element holds, which every comparison word reads: a field holds what is typed in
     // it, a dropdown the options chosen (their words, not their codes), and anything else its text.
     text: async (n) => typed(n) ?? shown(n),
-    async read(n, vtype, type) {
-      const el = n.node.el;
-      // `where the attribute "href" …`: the attribute itself.
-      if (vtype?.startsWith('attribute:')) return el.getAttribute(vtype.slice('attribute:'.length)) ?? '';
-      // What `content` means is the type's own definition: its content slot.
-      const own = vtype === 'content' && type ? getCategory(type)?.content : undefined;
-      if (own) {
-        if (own === 'value') return typed(n) ?? shown(n);
-        if (own === 'text') return shown(n);
-        if (own === 'checked') return n.node.states.includes('checked') ? 'on' : 'off';
-        if (own === 'alt') return el.getAttribute('alt') ?? el.getAttribute('aria-label') ?? '';
-        return el.getAttribute(own) ?? '';
-      }
-      if (vtype === 'label') {
-        // The label's own words, without the control it is wrapped round (the label text of
-        // `<label>Size <select>…</select></label>` would carry every option).
-        const aria = el.getAttribute('aria-label');
-        if (aria !== null) return aria;
-        const label = [...el.ownerDocument.querySelectorAll('label')].find((l) => labelTied(l, el));
-        if (!label) return shown(n);
-        const c = label.cloneNode(true) as Element;
-        for (const k of c.querySelectorAll('input, select, textarea, button')) k.remove();
-        return (c.textContent ?? '').replace(/\s+/g, ' ').trim() || shown(n);
-      }
-      // The words of the markers attached to it, each on its own line; none is no text.
-      if (vtype === 'error' || vtype === 'warning' || vtype === 'info')
-        return (await seenOf(n.snap, n.node).markers(vtype)).words.join('\n');
-      // The name the page's markup gives it.
-      if (vtype === 'identifier') return el.getAttribute('id') || el.getAttribute('name') || '';
-      if (vtype === 'name') return el.getAttribute('aria-label') ?? el.getAttribute('name') ?? shown(n);
-      if (vtype === 'content') return shown(n) || typed(n) || '';
-      // value, and the default value (a field's typed value, else its text). A Button has a value
-      // property too, usually empty: what it holds is then its text.
-      return typed(n) || shown(n);
+    async read(n, as, type) {
+      // An element no words of the line named (`its description`) is described as a step would name it.
+      if (readsMember(as)?.member === 'description') return nameElement(n.snap, n.node).thing;
+      return readOn(n.snap, n.node, as, type).value;
     },
+    member: (member, type) =>
+      memberShows(member, type)?.def ??
+      typesWithMember(member)
+        .map((t) => memberShows(member, t)?.def)
+        .find(Boolean),
+    ...(deps.outside ? { outside: deps.outside } : {}),
     async hasValue(n) {
       // A control has a value when something is set in it: typed, chosen, ticked (an empty Textbox
       // has none). A container has one when it holds any text or any control at all (empty Cells
@@ -239,9 +229,13 @@ function pageAdapter(deps: PageDeps): Adapter<PageNode> {
     value: lexValue,
     holdsReference: hasReference,
     truth: truthy,
+    async whole(th) {
+      const d = th.type === 'Item' ? describeThing({ ...th, vtype: undefined }) : undefined;
+      return d?.item ? deps.find({ ...d, every: true }) : undefined;
+    },
     async it() {
-      const n = await deps.it?.();
-      return n ? [n] : undefined;
+      const all = await deps.it?.();
+      return all?.length ? all : undefined;
     },
     named: async (v, itself) => (v.quote === 'template' ? deps.named?.(v.text, itself) : undefined),
   };
@@ -252,13 +246,15 @@ const warnedAt = new Map<string, number>();
 
 /**
  * The lexicon's evaluator over what a finder finds, on a page and a desktop alike: `on` gives the
- * finder for a description (the page it is on), `it` what the phrase before found, `named` the element
- * a name was given to.
+ * finder for a description (the page it is on), `it` what the phrase before found: one element, or the
+ * group a check found (`it` and `them` alike), `named` the element a name was given to, `outside` what
+ * stands outside the page.
  */
 export function stepEvaluator(
   on: (d: Description) => Promise<{ find: Finder; host: DriverHost }>,
-  it: () => Promise<PageNode | undefined>,
+  it: () => Promise<PageNode[]>,
   named: PageDeps['named'],
+  outside?: PageDeps['outside'],
 ): Evaluator<PageNode | DataNode> {
   const adapter = pageAdapter({
     async find(d, within) {
@@ -272,6 +268,7 @@ export function stepEvaluator(
     },
     it,
     named,
+    ...(outside ? { outside } : {}),
   });
   const set = currentSettings();
   // Data elements answer beside the page's: a query can mix them.
@@ -291,15 +288,56 @@ export function stepEvaluator(
   });
 }
 
+/** What was read of the members a claim did not hold for, in a failure's words: the first few. */
+const sawSaid = (saw: unknown[] = []): string => {
+  if (!saw.length) return '';
+  const one = (x: unknown): string => {
+    if (x === undefined || x === null) return 'not there';
+    const v = forUse(x);
+    if (v === '') return 'empty';
+    const text = JSON.stringify(v);
+    return text.length > 80 ? `${text.slice(0, 78)}…` : text;
+  };
+  // One list (a Dropdown's options) is said as the several it holds.
+  const all = saw.length === 1 && Array.isArray(saw[0]) && saw[0].length ? (saw[0] as unknown[]) : saw;
+  return saw.length === 1 && all === saw
+    ? `; it is ${one(saw[0])}`
+    : `; they are ${all.slice(0, 5).map(one).join(', ')}${all.length > 5 ? ' …' : ''}`;
+};
+
+/** The failure of a check of a thing that is not there, saying so as every check does; undefined for what is no thing of the page. */
+async function notThere(a: StepAction, kit: DoKit): Promise<PbError | undefined> {
+  let on = a.lex!.check!.subject;
+  while (on.kind === 'of') on = on.inside;
+  if (on.kind !== 'thing' || !on.type) return undefined;
+  // A plain name is looked for once more, also where no person can see it; anything more said of the thing is not.
+  if (!on.name || on.name.quote === 'regex' || on.filters.length)
+    return nothingFound(a, `no ${on.type} was found`);
+  return missing(
+    a,
+    {
+      category: on.type,
+      text: String(lexValue(on.name) ?? ''),
+      exact: true,
+      states: on.states.filter((x) => !x.not).map((x) => x.state),
+      context: [],
+      every: true,
+    },
+    kit.surface,
+    kit,
+  );
+}
+
 /**
  * A check in the grammar's words, asked again until it holds or the time is up: the elements it found
  * holding, or its failure.
  */
 async function lexCheck(
   a: StepAction,
-  ev: Evaluator<PageNode | DataNode>,
+  p: LexPlace,
   end: number,
 ): Promise<{ found: PageNode[]; failed?: PbError }> {
+  const { ev } = p;
   const { subject, claim } = a.lex!.check!;
   // What a page shows may not be a value of the type yet (a total still loading), or may hold two of
   // what the claim is about while it changes: it is looked at again until the time is up. Written and
@@ -325,19 +363,26 @@ async function lexCheck(
       ),
     };
   const none = r.empty === 'fail';
+  const gone = !none && !r.members && !r.because && (await notThere(a, p.kit));
+  if (gone) return { found: [], failed: gone };
+  const read = subject.kind === 'thing' || subject.kind === 'of' ? readsMember(subject.vtype) : undefined;
+  const cause =
+    read && ev.a.member?.(read.member, subject.kind === 'thing' ? subject.type : undefined)?.cause;
   return {
     found: [],
     failed: new PbError(
       'E_ASSERT',
       none
         ? `${said(a)}: nothing was found, and every needs at least one`
-        : `${said(a)}: it holds for ${r.passed} of ${r.members}${r.because ? ` (${r.because})` : ''}`,
+        : `${said(a)}: it holds for ${r.passed} of ${r.members}${r.because ? ` (${r.because})` : ''}${sawSaid(r.saw)}`,
       none
         ? {
             possibleCause:
               'this may be because the set is empty; the emptyEvery setting can lower this, or "any" allows none',
           }
-        : undefined,
+        : cause
+          ? { possibleCause: `this may be because ${cause}` }
+          : undefined,
     ),
   };
 }
@@ -371,8 +416,8 @@ const pause = () => new Promise((ok) => setTimeout(ok, 200));
 async function lexRead(a: StepAction, q: Operand, p: LexPlace, end: number): Promise<unknown> {
   // How many there are is one value, of a set too.
   const many =
-    (q.kind === 'of' && !q.first) ||
-    (q.kind === 'thing' && q.vtype !== 'count' && (q.plural || q.quant === 'every'));
+    (q.kind === 'of' && q.vtype === 'matches' ? !q.first : isPlural(q)) ||
+    (q.kind === 'thing' && !isCount(q.vtype) && (q.plural || q.quant === 'every'));
   // So many of a set (`save 2 Rows`): as many as an action takes.
   const counted = q.kind === 'thing' && !!q.count;
   let items = counted ? (await p.ev.targets(q)).items : p.ev.meant(q, await p.ev.set(q));
@@ -383,17 +428,21 @@ async function lexRead(a: StepAction, q: Operand, p: LexPlace, end: number): Pro
     }
     if (!items.length) throw nothingFound(a);
   }
-  const values = items.map((x) =>
-    'value' in x ? x.value : x.node instanceof DataNode ? x.node.value : lookOf(x.node.node).text,
-  );
+  const values = items.map((x) => {
+    if ('value' in x) return x.value;
+    if (x.node instanceof DataNode) return x.node.value;
+    return readOn(x.node.snap, x.node.node, undefined, q.kind === 'thing' ? q.type : undefined).value;
+  });
   return many ? values : values[0];
 }
 
 /** Nothing a phrase names is there. */
-function nothingFound(a: StepAction, what = 'nothing was found'): PbError {
-  return new PbError('E_NOT_FOUND', `${said(a)}: ${what}`, {
-    possibleCause: 'this may be because nothing there matches the description yet',
-  });
+function nothingFound(
+  a: StepAction,
+  what = 'nothing was found',
+  cause = 'nothing there matches the description yet',
+): PbError {
+  return new PbError('E_NOT_FOUND', `${said(a)}: ${what}`, { possibleCause: `this may be because ${cause}` });
 }
 
 /** The members of what the evaluator reads, waited for as an action waits for its thing. */
@@ -438,7 +487,7 @@ export async function lexPhrase(a: StepAction, p: LexPlace): Promise<unknown> {
   const lx = a.lex!;
   const end = Date.now() + p.kit.timeout;
   if (lx.check) {
-    const r = await lexCheck(a, p.ev, end).catch((e) => {
+    const r = await lexCheck(a, p, end).catch((e) => {
       // A value that is not of the type it is compared as fails the check, as its mode word says.
       if (isNotComparable(e)) return { found: [], failed: e as PbError };
       throw e;
@@ -453,12 +502,18 @@ export async function lexPhrase(a: StepAction, p: LexPlace): Promise<unknown> {
   if (readsValue(a)) {
     const v = await lexRead(a, lx.query!, p, end);
     if (a.word === 'save') {
+      if (v === undefined)
+        throw nothingFound(
+          a,
+          'it is not there to save',
+          'nothing has set it, or it was cleared (a check with "exists" asks whether it is there)',
+        );
       // Kept as the phrase before's value is: the save's own rules (its name, its place, its marks).
       const kit: DoKit = Object.create(p.kit, { it: { value: () => v } });
       return doerOf(a)!({ ...a, lex: undefined, fromIt: true }, kit);
     }
     if (a.level !== undefined) {
-      const msg = typeof v === 'string' ? v : JSON.stringify(v);
+      const msg = typeof v === 'string' ? v : (JSON.stringify(v) ?? 'nothing');
       p.kit.say(a.level, msg);
       if (a.level === 'error') throw new PbError('E_ASSERT', msg);
     }

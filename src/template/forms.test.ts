@@ -1,7 +1,7 @@
 // The four template forms; the value types raw, mask and key; the save check never resolving.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { defaultValueFor, NamedElement, registerDefaultValue } from '../data/index.ts';
+import { NamedElement } from '../data/index.ts';
 import {
   asKey,
   checkTemplate,
@@ -108,24 +108,17 @@ test('raw, mask and key as value types', () => {
   assert.ok(new KeyName('order') instanceof KeyName);
 });
 
-test('each type has a default value; projects override it', () => {
-  const snap = { text: 'Total', value: '12', checked: true };
-  assert.equal(defaultValueFor('Textbox', snap), '12');
-  assert.equal(defaultValueFor('Checkbox', snap), 'on');
-  assert.equal(defaultValueFor('Checkbox', { ...snap, checked: false }), 'off');
-  assert.equal(defaultValueFor('Label', snap), 'Total');
-  assert.equal(defaultValueFor('Cell', { text: 'x' }), 'x');
-  registerDefaultValue('Price Cell', (s) => Number(String(s.text).replace(/[^\d.]/g, '')));
+test('a kept element gives its value, as the reader of an element kept it', () => {
   const el = new NamedElement({
     name: 'p',
     type: 'Price Cell',
     description: 'the Price Cell',
     key: {},
-    snapshot: { text: '$1,200' },
+    snapshot: { text: 'Price $1,200', holds: 1200 },
   });
   assert.equal(el.value, 1200);
   assert.equal(resolve('{{p}}', { values: { p: el } }), 1200);
   assert.deepEqual(resolve('{{p.live}}', { values: { p: el } }), { $named: 'p', via: 'live' });
-  // A value type converts outside the braces, reading the default value.
+  // A value type converts outside the braces, reading its value.
   assert.equal(convertDataType(el, 'raw'), '[~raw: 1200~]');
 });

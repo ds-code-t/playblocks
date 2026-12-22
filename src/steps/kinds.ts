@@ -16,7 +16,7 @@ import {
   variantList,
 } from '../element-types/index.ts';
 import { SECRET_FIELD_DEFAULTS, type SecretFieldDef, shippedShortcuts } from '../driver/index.ts';
-import { VALUE_PARTS } from '../lexicon/index.ts';
+import { MEMBER_PARTS, VALUE_PARTS } from '../lexicon/index.ts';
 import { DEFAULT_SIGNALS, type SignalDef } from '../records/index.ts';
 import {
   defineKind,
@@ -109,6 +109,7 @@ const PART_KIND: Record<string, KindPart['kind']> = {
   'map-choice': 'map',
   'map-number': 'map',
   'map-text': 'map',
+  'map-member': 'map',
   verb: 'map',
 };
 
@@ -254,6 +255,16 @@ const MORE: Record<string, Partial<KindDef>> = {
   type: { ...TYPE_KIND, check: undefined, shipped: undefined },
   valuetype: { ...VALUE_TYPE_KIND, check: undefined, shipped: undefined, names: undefined },
   state: STATE_KIND,
+  // A member is defined with the type it is a part of (its `members`), never by itself.
+  member: {
+    program: true,
+    parts: tableParts(
+      MEMBER_PARTS.map((p) => ({ ...p, kind: 'text' })),
+      ['read', 'kind', 'about'],
+    ),
+    shipped: undefined,
+    names: undefined,
+  },
 };
 for (const k of KINDS) defineKind({ ...wordKind(k), ...MORE[k.id] });
 

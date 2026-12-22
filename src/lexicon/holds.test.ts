@@ -21,7 +21,6 @@ interface F {
 
 const P = {};
 
-// `where the …` has no wording yet: the part filters are written out.
 const V = (text: string, modifier?: string): Value => ({
   kind: 'value',
   quote: 'double',
@@ -31,10 +30,13 @@ const V = (text: string, modifier?: string): Value => ({
 const RE = (text: string): Value => ({ kind: 'value', quote: 'regex', text });
 const where = (part: string, word: string | undefined, object: Value, not = false): PartFilter => ({
   kind: 'part',
-  part,
-  ...(word ? { word } : { word: 'equals', is: true as const }),
-  object,
-  ...(not ? { not: true } : {}),
+  read: [part],
+  claim: {
+    kind: 'couple',
+    ...(word ? { word } : { word: 'equals', is: true as const }),
+    object,
+    ...(not ? { not: true } : {}),
+  },
 });
 const box = (f: PartFilter, more: Partial<Thing> = {}): Thing => ({
   kind: 'thing',
@@ -81,7 +83,7 @@ const adapter: Adapter<F> = {
     return n.holds;
   },
   async read(n, vtype) {
-    return vtype === 'label' ? n.label : n.holds;
+    return vtype === '.label' ? n.label : n.holds;
   },
   same: (a, b) => a === b,
   async isType(n, t) {
@@ -126,60 +128,60 @@ test('every comparison word reads what the element holds; the name picks it', as
 
 test('the identifier and the label are compared by naming them', async () => {
   assert.deepEqual(await find('"Email" Textbox'), ['Email']);
-  assert.deepEqual(await find(box(where('identifier', undefined, V('Email')))), ['Email']);
-  assert.deepEqual(await find(box(where('identifier', undefined, V('ada@example.com')))), []);
-  assert.deepEqual(await find(box(where('identifier', 'contains', V('mail')))), ['Email']);
-  assert.deepEqual(await find(box(where('identifier', undefined, V('email', 'loosely')))), ['Email']);
-  assert.deepEqual(await find(box(where('identifier', undefined, V('email')))), []);
-  assert.deepEqual(await find(box(where('identifier', 'starts with', V('N')))), ['Name', 'Notes']);
+  assert.deepEqual(await find(box(where('.name', undefined, V('Email')))), ['Email']);
+  assert.deepEqual(await find(box(where('.name', undefined, V('ada@example.com')))), []);
+  assert.deepEqual(await find(box(where('.name', 'contains', V('mail')))), ['Email']);
+  assert.deepEqual(await find(box(where('.name', undefined, V('email', 'loosely')))), ['Email']);
+  assert.deepEqual(await find(box(where('.name', undefined, V('email')))), []);
+  assert.deepEqual(await find(box(where('.name', 'starts with', V('N')))), ['Name', 'Notes']);
   // A pattern in front of the type: the identifier contains it.
   assert.deepEqual(await find('/^N/ Textbox'), ['Name', 'Notes']);
   assert.deepEqual(await find('/mail/ Textbox'), ['Email']);
   // The label itself, with any comparison word and modifier.
-  assert.deepEqual(await find(box(where('label', undefined, V('Email')))), ['Email']);
-  assert.deepEqual(await find(box(where('label', 'contains', V('mail')))), ['Email']);
-  assert.deepEqual(await find(box(where('label', undefined, V('EMAIL', 'loosely')))), ['Email']);
-  assert.deepEqual(await find(box(where('label', undefined, RE('Name|Email')))), ['Name', 'Email']);
-  assert.deepEqual(await find(box(where('label', undefined, V('Email'), true))), ['Name', 'Notes']);
+  assert.deepEqual(await find(box(where('.label', undefined, V('Email')))), ['Email']);
+  assert.deepEqual(await find(box(where('.label', 'contains', V('mail')))), ['Email']);
+  assert.deepEqual(await find(box(where('.label', undefined, V('EMAIL', 'loosely')))), ['Email']);
+  assert.deepEqual(await find(box(where('.label', undefined, RE('Name|Email')))), ['Name', 'Email']);
+  assert.deepEqual(await find(box(where('.label', undefined, V('Email'), true))), ['Name', 'Notes']);
   // What it holds is named the same way.
   assert.deepEqual(await find(box(where('value', undefined, V('ada@example.com')))), ['Email']);
   assert.equal(
     await check({
-      subject: box(where('label', undefined, V('Email')), { article: 'the' }),
+      subject: box(where('.label', undefined, V('Email')), { article: 'the' }),
       claim: { kind: 'couple', word: 'equals', object: V('ada@example.com') },
     }),
     true,
   );
-  assert.equal(await check('the "Name" Textbox label is "Name"'), true);
-  assert.equal(await check('the "Name" Textbox label contains "Ada"'), false);
+  assert.equal(await check(`the "Name" Textbox's label is "Name"`), true);
+  assert.equal(await check(`the "Name" Textbox's label contains "Ada"`), false);
   // A pattern on a part: the part is named, and the comparison reads that part.
   assert.equal(
     await check(
       visible(
-        box(where('label', undefined, RE('Name|Email')), { plural: true, count: { word: 'exactly', n: 2 } }),
+        box(where('.label', undefined, RE('Name|Email')), { plural: true, count: { word: 'exactly', n: 2 } }),
       ),
     ),
     true,
   );
   // Two fit, and `the` is the one meant.
   await assert.rejects(
-    check(visible(box(where('label', undefined, RE('Name|Email')), { article: 'the' }))),
+    check(visible(box(where('.label', undefined, RE('Name|Email')), { article: 'the' }))),
     /2 elements match/,
   );
-  assert.equal(await check('the Textbox label containing "Notes" is visible'), false);
-  assert.equal(await check('the "Name" Textbox label equals "Name"'), true);
-  assert.equal(await check('the "Name" Textbox label equals "Ada Lovelace"'), false);
+  assert.equal(await check(`the Textbox's label containing "Notes" is visible`), false);
+  assert.equal(await check(`the "Name" Textbox's label equals "Name"`), true);
+  assert.equal(await check(`the "Name" Textbox's label equals "Ada Lovelace"`), false);
 });
 
 test('a state only elements have is asked of the elements, a value state of the value read', async () => {
   // visible is a state of the boxes, not of their labels.
   assert.equal(
-    await check(visible(box(where('label', undefined, RE('Name|Email')), { quant: 'every' }))),
+    await check(visible(box(where('.label', undefined, RE('Name|Email')), { quant: 'every' }))),
     true,
   );
-  assert.equal(await check(visible(box(where('label', 'contains', RE('N')), { quant: 'every' }))), false);
+  assert.equal(await check(visible(box(where('.label', 'contains', RE('N')), { quant: 'every' }))), false);
   // empty is a state a value has: it is asked of the part read.
-  assert.equal(await check('the "Notes" Textbox label is empty'), false);
+  assert.equal(await check(`the "Notes" Textbox's label is empty`), false);
   assert.equal(await check('the "Notes" Textbox value is empty'), true);
 });
 

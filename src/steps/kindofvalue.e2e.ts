@@ -42,9 +42,9 @@ test('a condition on a kind of value is asked of each value found', async () => 
     ['the "Total 5 items" Text contains no number that is greater than 9', true],
     ['the "Zip" Textbox has a value that is greater than 5', true],
     ['the "Zip" Textbox has a value that is greater than 9', false],
-    ['the "Zip" Textbox has an error containing "taken"', true],
-    ['the "Zip" Textbox has an error containing "short"', false],
-    ['the "Name" Textbox has no error containing "taken"', true],
+    [`the "Zip" Textbox's error contains "taken"`, true],
+    [`the "Zip" Textbox's error contains "short"`, false],
+    [`the "Name" Textbox's error does not contain "taken"`, true],
   ] as const)
     assert.equal(await holds(claim), is, claim);
 });
@@ -54,10 +54,10 @@ test('a step acts on what is as the line says, and on nothing else', async () =>
     ['click the Cell with a number that is greater than 9', 'Case 12'],
     ['click the Cell with a number between 6 and 8', 'Case 7'],
     ['click the Cell with a duration equaling "3 hours"', '3 hours'],
-    ['click the Textbox with a label that is "Zip"', '7'],
-    ['click the Textbox with a label that is not "Zip"', 'Ada'],
-    ['click the Textbox with a label that is not "Name" and that contains "i"', '7'],
-    ['click the Textbox with no label containing "Zip"', 'Ada'],
+    [`click the Textbox whose label is "Zip"`, '7'],
+    [`click the Textbox whose label is not "Zip"`, 'Ada'],
+    [`click the Textbox whose label is not "Name" and whose label contains "i"`, '7'],
+    ['click the Textbox whose label does not contain "Zip"', 'Ada'],
   ]) {
     await runSentence(page, line, { timeout: 1000 });
     assert.equal(await page.title(), hit, line);

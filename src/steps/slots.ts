@@ -231,7 +231,10 @@ export function truthOf(a: StepAction): boolean {
 export function timesOf(t: string): number {
   const s = t.trim();
   const n = /^\d+$/.test(s) ? Number(s) : resolve(hasReference(s) ? s : `{{${s}}}`);
-  return convert(n, 'count') as number;
+  const times = convert(n, 'integer') as number;
+  if (times < 0)
+    throw new PbError('E_INPUT', `nothing is done ${times} times: a number of times is 0 or more`);
+  return times;
 }
 
 /** How the phrases of a line read their slots and keep their values, for the scope that runs the line. */

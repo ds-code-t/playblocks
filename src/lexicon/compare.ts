@@ -190,8 +190,8 @@ function byLength(word: string, have: unknown, want: unknown): boolean {
   const h = length(have);
   if (h === undefined)
     throw notComparable(`"${word}" compares values with a length (text, a list): ${shown(have)} has none`);
-  const n = readValue(want, 'count');
-  const w = n.ok ? (n.plain as number) : length(want);
+  const n = readValue(want, 'integer');
+  const w = n.ok && (n.plain as number) >= 0 ? (n.plain as number) : length(want);
   if (w === undefined)
     throw notComparable(
       `"${word}" compares with a number or a value with a length: ${shown(want)} is neither`,

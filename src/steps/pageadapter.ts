@@ -6,6 +6,7 @@
 // kept here, for a mouse path that starts where the last gesture left it.
 import type { Locator, Page } from '@playwright/test';
 import type { MousePath } from '../driver/index.ts';
+import { readsMember, saidRead } from '../lexicon/index.ts';
 import { giveGesture, goInHistory } from '../driver-browser/index.ts';
 import { mayRun, PbError } from '../registry/index.ts';
 import { reachOf } from '../settings/index.ts';
@@ -240,25 +241,24 @@ async function seenOnPage(l: Locator): Promise<Seen | undefined> {
 async function standIn(l: Locator): Promise<Seen | undefined> {
   if (!(await l.count().catch(() => 0))) return undefined;
   const norm = (x: string | null) => (x ?? '').replace(/\s+/g, ' ').trim();
-  const none = (what: string) => async (): Promise<never> => {
-    throw new PbError('E_UNSUPPORTED', `${what} cannot be read of text on a canvas`);
-  };
+  const text = norm(
+    await Promise.resolve()
+      .then(() => l.textContent())
+      .catch(() => ''),
+  );
   return {
     tag: '',
-    text: norm(
-      await Promise.resolve()
-        .then(() => l.textContent())
-        .catch(() => ''),
-    ),
+    text,
     why: async () => undefined,
     async state(word) {
       if (word === 'visible' || word === 'displayed') return l.isVisible();
       if (word === 'hidden' || word === 'invisible') return l.isHidden();
       throw new PbError('E_UNSUPPORTED', `"${word}" cannot be checked of text on a canvas`);
     },
-    attribute: none('an attribute'),
-    options: none('the options'),
-    markers: none('the markers'),
+    read(as) {
+      if (!readsMember(as)) return { value: text };
+      throw new PbError('E_UNSUPPORTED', `the ${saidRead(as as string)} cannot be read of text on a canvas`);
+    },
   };
 }
 

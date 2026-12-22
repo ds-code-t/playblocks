@@ -112,7 +112,7 @@ test('a flow brings the caller\'s settings; "without my settings" and "as if nes
   data.set('onlyTheCaller', 'mine');
   await pb('run "Read my pause"', { name: 'brought' });
   expect(resolve('{{brought}}')).toEqual({ pause: 7, callerValue: null });
-  await pb('run "Read my pause" with its own settings', { name: 'without' });
+  await pb(`run "Read my pause" with own settings`, { name: 'without' });
   expect(resolve('{{without}}')).toEqual({ pause: 0, callerValue: null });
   await pb('run "Read my pause" passing the current context', { name: 'nested' });
   expect(resolve('{{nested}}')).toEqual({ pause: 7, callerValue: 'mine' });

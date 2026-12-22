@@ -40,6 +40,7 @@ import { getCategory, categoryWord, stateAskedOf } from '../element-types/index.
 import type { KeysBySystem } from '../driver/index.ts';
 import type { Check, Claim, Filter, Operand, Position, Thing, Value, ValueList } from '../lexicon/index.ts';
 import {
+  readsMember,
   checkQuantifiedSlots,
   countWordOf,
   DURATION_UNITS,
@@ -47,7 +48,9 @@ import {
   ORDER_WORDS,
   isDataType,
   isKindOfValue,
+  memberRead,
   readValue,
+  saidRead,
   spanUnit,
   thingIsNoValue,
   unitFamily,
@@ -59,7 +62,6 @@ import {
   type Plan,
   type PlanParts,
   type StepAction,
-  type TextsAsked,
   type WheneverRow,
   isCheck,
   leads,
@@ -146,11 +148,17 @@ function slotText(r: Reading | undefined): string | undefined {
   return undefined;
 }
 
-/** The value types a value is read through, in turn (`"{{x}}" date text`: as a date, then as text). */
+/** What one part reads what stands before it as: a member of it (`memberRead`), or a value type. */
+const readOf = (p: N): string | undefined =>
+  p.member !== undefined
+    ? memberRead(String(p.member), p.name === undefined ? undefined : textOf(p.name as string))
+    : str(p.type);
+
+/** What a value is read through, in turn (`"{{x}}" date text`: as a date, then as text; `date's month`). */
 const typesOf = (r: N): string[] =>
   many(r.parts).flatMap((p) => {
-    const type = isNode(p) ? str(p.type) : undefined;
-    return type ? [type] : [];
+    const as = isNode(p) ? readOf(p) : undefined;
+    return as ? [as] : [];
   });
 
 /** The written values under a reading that are read through value types, as the plan says them. */
@@ -182,8 +190,6 @@ export function secretsSaid(reading: Reading): string[] {
     if (Array.isArray(x)) x.forEach(look);
     if (!isNode(x)) return;
     if (typesOf(x).includes('mask')) say(x.of as Reading | undefined);
-    // A name written in front of the type (`the Link "href" mask attribute`) is masked with it.
-    if (idOf(x) === 'part' && str(x.type) === 'mask') say(x.name as Reading | undefined);
     if (many(x.options).includes('kept secret')) say(x.a as Reading | undefined);
     Object.values(x).forEach(look);
   };
@@ -263,8 +269,8 @@ function placed(r: N, word: string, c: BindCtx, self?: string): Operand {
     throw cannot(
       r,
       c.line,
-      `nothing is in the ${type} of a thing`,
-      `this may be because the ${type} is that of what is asked for: it goes right after it (every Cell ${type} in the "Orders" Table)`,
+      `nothing is in the ${saidRead(type)} of a thing`,
+      `this may be because the ${saidRead(type)} is that of what is asked for: it goes right after it (every Cell text in the "Orders" Table, every Cell's label in the "Orders" Table)`,
     );
   return o;
 }
@@ -287,7 +293,7 @@ function filterOf(r: Reading, c: BindCtx, self?: string): Filter[] {
         },
       ];
     case 'claimverb.filter': {
-      const part = r.word === 'with' ? partOf(r.obj as Reading, c) : undefined;
+      const part = r.word === 'with' ? valueHeld(r.obj as Reading, c) : undefined;
       if (part) return filtersOfClaim(not(part, r.not), r, c);
       const { object, none } = against(r.obj as Reading, c);
       return [{ kind: 'couple', word: r.word as string, object, ...(none !== !!r.not ? { not: true } : {}) }];
@@ -296,6 +302,11 @@ function filterOf(r: Reading, c: BindCtx, self?: string): Filter[] {
       // `existing`: everything found exists; `not existing` finds nothing.
       if (r.not) throw cannot(r, c.line, '"not existing" describes nothing that can be found');
       return [];
+    case 'whose': {
+      // A claim about a member, asked of what has it.
+      const read = [readOf(r) as string, ...typesOf(r)];
+      return [{ kind: 'part', read, claim: claimOf(r.claim as Reading, c).claim }];
+    }
     case 'that': {
       // A past tense inside a description is read as it is now: the runner's look-back is a
       // check's, and a description finds what is on the page.
@@ -306,9 +317,6 @@ function filterOf(r: Reading, c: BindCtx, self?: string): Filter[] {
       throw cannot(r, c.line, 'this description cannot be read');
   }
 }
-
-/** Whether a value type names something read off a thing (its label, its value) and no kind of value found in a text. */
-const readOff = (type: string, c: BindCtx): boolean => wordsTagged(c.engine.defs, 'view').includes(type);
 
 /** What is said of a value after its name, as claims about it: `that is greater than 9`, `containing "a"`. */
 function conditionOf(r: N, c: BindCtx): Claim | undefined {
@@ -321,41 +329,21 @@ function conditionOf(r: N, c: BindCtx): Claim | undefined {
 }
 
 /**
- * `with a "Name" label`, `with an identifier containing "Case"`, `with a label that is not "Zip"`,
- * `with a value`: what a thing holds under that name, compared as the line says (`with` takes
- * parts). A kind of value (`a number`) is none: it is looked for in the thing's text.
+ * `with a value`, `with a value that is greater than 5`: what a thing holds, that it holds something
+ * and as the line says. A kind of value (`a number`) is none: it is looked for in the thing's text.
  */
-function partOf(r: Reading, c: BindCtx): Claim | undefined {
-  if (!isNode(r) || idOf(r) !== 'noun.value') return undefined;
-  const part = str(r.type) ?? '';
-  if (!readOff(part, c)) return undefined;
+function valueHeld(r: Reading, c: BindCtx): Claim | undefined {
+  if (!isNode(r) || idOf(r) !== 'noun.value' || r.type !== 'value') return undefined;
+  if (r.name !== undefined)
+    throw cannot(
+      r,
+      c.line,
+      'a value is compared, not named',
+      'this may be because the text is what it holds (whose value is …, containing "…")',
+    );
   const said = conditionOf(r, c);
-  const attr = part === 'attribute' && r.name !== undefined ? textOf(r.name as string) : undefined;
-  /** Each comparison of the condition, made with the part. */
-  const compared = (cl: Claim): Claim => {
-    if (cl.kind === 'all' || cl.kind === 'any') return { ...cl, items: cl.items.map(compared) };
-    if (cl.kind !== 'couple' || cl.and || (cl.object.kind !== 'value' && cl.object.kind !== 'list'))
-      throw cannot(r, c.line, `what a thing holds (its ${part}) is compared with a value`);
-    const { word, object, not: no } = cl;
-    return {
-      kind: 'part',
-      part,
-      ...(attr !== undefined ? { attr } : {}),
-      word,
-      object,
-      ...(no ? { not: true } : {}),
-    };
-  };
-  const named: Claim[] =
-    r.name !== undefined && attr === undefined
-      ? [{ kind: 'part', part, object: litValue(r.name as string) }]
-      : [];
-  const items = said ? [...named, compared(said)] : named;
-  if (!items.length) {
-    if (part !== 'value') return undefined;
-    items.push({ kind: 'valued' });
-  }
-  return not(items.length > 1 ? { kind: 'all', items } : items[0], r.det === 'no');
+  const claim: Claim = said ? { kind: 'part', read: ['value'], claim: said } : { kind: 'valued' };
+  return not(claim, r.det === 'no');
 }
 
 /**
@@ -462,12 +450,16 @@ function operand(r: Reading, c: BindCtx): Operand {
         return { ...base, count: { word: 'exactly', n: Number.parseInt(String(det.count), 10), ...within } };
       throw cannot(r, c.line, 'this how-many word cannot be read');
     }
-    case 'noun.part': {
-      const of = operand(r.of as Reading, c);
-      return partsOn(of, r.parts as Reading, r, c);
+    case 'noun.part':
+      return partsOn(operand(r.of as Reading, c), r.parts as Reading, r, c);
+    case 'noun.its': {
+      const it: Operand = { kind: 'it', word: tagOf(r) === 'many' ? 'them' : 'it' };
+      return partsOn({ kind: 'of', vtype: readOf(r) as string, inside: it }, r.parts as Reading, r, c);
     }
+    case 'noun.member':
+      return ofItsOwn(r, c, str(r.member) ?? '', r.name === undefined ? undefined : textOf(r.name as string));
     case 'noun.value': {
-      // `a number`, `an "is required" error`: a kind of value, as the object of a comparison.
+      // `a number`: a kind of value, as the object of a comparison.
       const type = str(r.type) ?? '';
       if (r.det === 'no')
         throw cannot(
@@ -477,6 +469,14 @@ function operand(r: Reading, c: BindCtx): Operand {
           `this may be because the whole list is denied (does not contain a ${type} or …)`,
         );
       const that = conditionOf(r, c);
+      // A kind of value that is spelt like a member of its own thing: `the url` is the Page's.
+      if (
+        r.det === 'the' &&
+        r.name === undefined &&
+        !that &&
+        c.engine.defs.members?.some((w) => w.key === type && w.held?.alone)
+      )
+        return ofItsOwn(r, c, type);
       if (r.name === undefined)
         return { kind: 'value', quote: 'kind', text: type, ...(that ? { that } : {}) };
       if (that) throw cannot(r, c.line, `a ${type} named by its value says all there is to say of it`);
@@ -531,35 +531,38 @@ function operand(r: Reading, c: BindCtx): Operand {
 const isPlainStep = (o: Operand): boolean =>
   o.kind === 'thing' && o.type === 'Step' && !o.vtype && !o.name && !o.states.length && !o.filters.length;
 
-/** Parts read off a thing or a value, left to right (`the Row address zip-code`). */
-function partsOn(of: Operand, parts: Reading, at: N, c: BindCtx): Operand {
+/** What is read off a thing or a value, left to right (`the Row address's zip`). */
+function partsOn(of: Operand, parts: Reading | undefined, at: N, c: BindCtx): Operand {
   let cur = of;
   for (const p of many(parts)) {
     if (!isNode(p)) continue;
-    const vtype =
-      p.member !== undefined
-        ? undefined
-        : p.name !== undefined && str(p.type) === 'attribute'
-          ? `attribute:${textOf(p.name as string)}`
-          : str(p.type);
-    if (p.member !== undefined) {
-      // `{{user}}.name`: a member of a stored value is part of its reference.
+    if (p.dotted !== undefined) {
+      // `{{user}}.name`: what is stored under a name is part of its reference.
       if (cur.kind === 'value' && cur.quote === 'template')
-        cur = { ...cur, text: `${cur.text}${String(p.member)}` };
-      else throw cannot(at, c.line, 'a member is read off a stored value');
+        cur = { ...cur, text: `${cur.text}${String(p.dotted)}` };
+      else throw cannot(at, c.line, 'what is stored under a name is read off a stored value');
       continue;
     }
+    const vtype = readOf(p);
     if (!vtype) throw cannot(at, c.line, 'this part cannot be read');
     // The round of the Step the line is in: which pass of its loop this is, as `{{$loop}}` gives it.
-    if (vtype === 'round' && isPlainStep(cur)) {
+    if (p.member === 'round' && isPlainStep(cur)) {
       cur = { kind: 'value', quote: 'template', text: '$loop' };
       continue;
     }
-    if (cur.kind === 'thing' && !cur.vtype) cur = { ...cur, vtype };
+    if (cur.kind === 'thing' && !cur.vtype)
+      cur = { ...cur, vtype, ...(p.member === 'description' ? { said: writtenText(at.of as N, c) } : {}) };
     else if (cur.kind === 'value' && !cur.vtype) cur = { ...cur, vtype };
     else cur = { kind: 'of', vtype, inside: cur };
   }
   return cur;
+}
+
+/** The one thing a member is of when a line names none (`the title`: the Page's). */
+function ofItsOwn(r: N, c: BindCtx, member: string, name?: string): Operand {
+  const type = c.engine.defs.members?.find((w) => w.key === member)?.held?.alone;
+  if (!type) throw cannot(r, c.line, `nothing says whose ${member} this is`);
+  return { kind: 'thing', states: [], filters: [], article: 'the', type, vtype: memberRead(member, name) };
 }
 
 /** An order word in front of a number of things, as the how-many it is (`greater than 3 Rows`, `at least 2 of the Rows`). */
@@ -602,9 +605,14 @@ function thingOf(r: N, c: BindCtx): Operand {
   for (const s of many(r.states)) if (typeof s === 'string') t.states.push({ state: s });
   if (r.name !== undefined) {
     const nv = litValue(r.name as string);
-    // A pattern in front of a type is its identifier's: `the /^Na/ Textbox`.
+    // A pattern in front of a type is its name's: `the /^Na/ Textbox`.
     if (nv.quote === 'regex' && str(r.type) !== 'Match')
-      t.filters.push({ kind: 'part', part: 'identifier', word: 'contains', front: true, object: nv });
+      t.filters.push({
+        kind: 'part',
+        read: [memberRead('name')],
+        claim: { kind: 'couple', word: 'contains', object: nv },
+        front: true,
+      });
     else t.name = nv;
   }
   const type = str(r.type);
@@ -671,8 +679,6 @@ interface Bound {
   within?: number;
   /** A margin on a compared value (`5 within 1`). */
   margin?: number;
-  /** What the runner checks on its own, where the evaluator does not: a marker, an attribute. */
-  special?: Partial<StepAction>;
 }
 
 const not = (cl: Claim, yes: unknown): Claim => (yes ? ({ ...cl, not: !cl.not } as Claim) : cl);
@@ -757,6 +763,15 @@ function claimOf(r: Reading, c: BindCtx): Bound {
         };
       if (wid === 'noun.a') {
         const det = str(what.det);
+        // `is the "Total" Cell value`, `is the 2nd Row's label`: compared with what is read off it.
+        if (what.parts !== undefined) {
+          const { parts, ...thing } = what;
+          const object = partsOn(thingOf({ ...thing, is: 'noun.thing' } as N, c), parts as Reading, what, c);
+          return {
+            claim: not({ kind: 'couple', word: 'equals', is: true, object: mod(object) }, r.not),
+            past,
+          };
+        }
         if (det === 'the')
           return {
             claim: not({ kind: 'same', object: thingOf({ ...what, is: 'noun.thing' }, c) }, r.not),
@@ -820,30 +835,8 @@ function claimOf(r: Reading, c: BindCtx): Bound {
       const word = r.word as string;
       const neg = tagOf(r) === 'not';
       const obj = r.obj as Reading;
-      // `has an "is required" error`: what the page shows beside a field.
-      if (word === 'with' && isNode(obj) && idOf(obj) === 'noun.value' && !obj.filters) {
-        const type = str(obj.type) ?? '';
-        const no = neg !== (obj.det === 'no') ? { not: true } : {};
-        if (type === 'error' || type === 'warning' || type === 'info')
-          return {
-            claim: { kind: 'exists' },
-            past,
-            special: {
-              expect: 'marker',
-              marker: type,
-              ...(obj.name !== undefined ? { value: textOf(obj.name as string) } : {}),
-              ...no,
-            },
-          };
-        if (type === 'attribute' && obj.name !== undefined)
-          return {
-            claim: { kind: 'exists' },
-            past,
-            special: { expect: 'attribute', attr: textOf(obj.name as string), ...no },
-          };
-      }
-      // `has a value`, `has a label that is not "Zip"`.
-      const part = word === 'with' ? partOf(obj, c) : undefined;
+      // `has a value`, `has a value that is not "Zip"`.
+      const part = word === 'with' ? valueHeld(obj, c) : undefined;
       if (part) return { claim: not(part, neg), past };
       const { object, none } = against(obj, c);
       return {
@@ -868,11 +861,11 @@ function claimOf(r: Reading, c: BindCtx): Bound {
       return claimOf(r.group as Reading, c);
     case 'claims': {
       const items = (r.items as Reading[]).map((x) => claimOf(x, c));
-      if (items.some((x) => x.special || x.past || x.margin !== undefined || x.within !== undefined))
+      if (items.some((x) => x.past || x.margin !== undefined || x.within !== undefined))
         throw cannot(
           r,
           c.line,
-          'a list of claims holds claims the evaluator checks; a past, a margin or a marker goes in a check of its own',
+          'a list of claims holds claims the evaluator checks; a past or a margin goes in a check of its own',
         );
       return {
         claim: { kind: r.join === 'or' ? 'any' : 'all', items: items.map((x) => x.claim) },
@@ -885,7 +878,7 @@ function claimOf(r: Reading, c: BindCtx): Bound {
 }
 
 /** A lexicon thing as the runner's description, where one says it all. */
-function describeThing(o: Operand): Description | undefined {
+export function describeThing(o: Operand): Description | undefined {
   if (o.kind !== 'thing' || o.vtype || o.nth || o.test || o.countAfter) return undefined;
   // A comparison modifier is the lexicon's: such a thing is found by the lexicon.
   if (JSON.stringify(o).includes('"modifier"')) return undefined;
@@ -1085,7 +1078,7 @@ const isType = (vtype: string | undefined): boolean => !!vtype && !!valueTypeDef
  * something that is not a written value?
  */
 function typedCompare(subject: Operand, b: Bound): boolean {
-  if (b.claim.kind !== 'couple' || b.past || b.special) return false;
+  if (b.claim.kind !== 'couple' || b.past) return false;
   const typed = (o: Operand) => o.kind === 'value' && isType(o.vtype) && o.quote !== 'kind';
   const objects = b.claim.object.kind === 'list' ? b.claim.object.items : [b.claim.object];
   if (objects.some((o) => o.kind === 'value' && o.about)) return true;
@@ -1094,23 +1087,8 @@ function typedCompare(subject: Operand, b: Bound): boolean {
     return true;
   if (b.margin !== undefined && subject.kind !== 'value') return true;
   if (b.claim.word !== 'equals' && !ORDER_WORDS[b.claim.word]) return false;
-  return (
-    typed(subject) ||
-    (subject.kind === 'thing' && subject.vtype !== 'count' && isType(subject.vtype)) ||
-    objects.some(typed)
-  );
+  return typed(subject) || (subject.kind === 'thing' && isType(subject.vtype)) || objects.some(typed);
 }
-
-/** Written values as a check asks them of a list of texts. */
-function textsOf(o: Value | ValueList): TextsAsked {
-  if (o.kind === 'value') return o.quote === 'regex' ? { pattern: o.text } : valueText(o);
-  const { by, how } = o;
-  return { by, ...(how ? { how } : {}), items: (o.items as (Value | ValueList)[]).map(textsOf) };
-}
-
-/** The comparing adverb of a claim's values (`options loosely contain "red"`): each carries it. */
-const adverbIn = (o: Value | ValueList): string | undefined =>
-  o.kind === 'value' ? o.modifier : (o.items as (Value | ValueList)[]).map(adverbIn).find(Boolean);
 
 /** A check as the runner's assert. */
 /**
@@ -1141,6 +1119,13 @@ function assertOf(check: N | Reading, mode: string | undefined, c: BindCtx, acto
   return a;
 }
 
+/**
+ * Whether an operand is a member of what a reference names (`{{row}}'s label`): a kept element is found
+ * again and read as it is now, so the evaluator reads it and no plain comparison of two values does.
+ */
+const ofKept = (o: Operand | undefined): boolean =>
+  o?.kind === 'value' && o.quote === 'template' && !!readsMember([...(o.via ?? []), o.vtype][0]);
+
 function assertOf0(check: N | Reading, mode: string | undefined, c: BindCtx): StepAction {
   const r = check as N;
   // How a check's failure counts is its mode word's meaning; the word itself stays in the reading.
@@ -1166,25 +1151,18 @@ function assertOf0(check: N | Reading, mode: string | undefined, c: BindCtx): St
   const b = claimsOf(operand(subjR, c), r.claims as Reading, c);
   // A comparison modifier the runner does not store is the lexicon's.
   // Ignoring case and as written are the runner's compare, so a margin stays with them.
-  // The options of a Dropdown are the runner's, with a compare mode (below).
-  const optionsOf =
-    isNode(subjR) &&
-    idOf(subjR) === 'noun.part' &&
-    many(subjR.parts).length === 1 &&
-    str((many(subjR.parts)[0] as N).type) === 'option';
   const held = heldValueCompare(operand(subjR, c), b.claim);
   // A comparison by a value type's definition (its precision and tolerance, `about`, a margin on
   // something read off the page) is the evaluator's.
-  if (!optionsOf && typedCompare(operand(subjR, c), b))
+  if (typedCompare(operand(subjR, c), b))
     return { ...base, lex: { check: { subject: operand(subjR, c), claim: b.claim } } };
   if (
-    !optionsOf &&
     held === undefined &&
     (JSON.stringify(b.claim).includes('"modifier"') ||
       JSON.stringify(operand(subjR, c)).includes('"modifier"'))
   )
     return { ...base, lex: { check: { subject: operand(subjR, c), claim: b.claim } } };
-  // A picture kept before: `the "Checkout" Clip is alike`, `… likeness is at least 80`.
+  // A picture kept before: `the "Checkout" Clip is alike`, `… Clip's likeness is at least 80`.
   const pic = (x: Reading): StepAction['kept'] =>
     typeOf(x) === 'Clip' ? 'Clip' : typeOf(x) === 'Frozen Page' ? 'Frozen Page' : undefined;
   if (pic(subjR) && b.claim.kind === 'state' && b.claim.state === 'alike')
@@ -1200,72 +1178,12 @@ function assertOf0(check: N | Reading, mode: string | undefined, c: BindCtx): St
       closeness: n / 100,
     };
   }
-  // The options a Dropdown offers, one list: `… options are "Red" and "Blue"` (all of them, in this
-  // order), `… options contain "Red" or "Green"`.
-  if (optionsOf && (b.claim.kind === 'couple' || b.claim.kind === 'same')) {
-    const { object: o, not: turned } = b.claim;
-    const word = b.claim.kind === 'couple' ? b.claim.word : 'equals';
-    const d = describeThing(operand((subjR as N).of as Reading, c));
-    if (d && (word === 'equals' || word === 'contains')) {
-      if (!onlyValues(o))
-        throw cannot(r, c.line, "a Dropdown's options are compared with texts or with a list a step kept");
-      const adverb = adverbIn(o);
-      return {
-        ...base,
-        expect: 'options',
-        target: d,
-        options: { ...(word === 'equals' ? { are: true as const } : {}), asked: textsOf(o) },
-        ...(adverb ? { compare: adverb } : {}),
-        ...(turned ? { not: true } : {}),
-      };
-    }
-  }
-  // The page's own values: `the url contains "/cart"`, `the title is "Shop"`.
-  if (isNode(subjR) && idOf(subjR) === 'noun.value' && subjR.name === undefined) {
-    const t = str(subjR.type);
-    if ((t === 'url' || t === 'title') && b.claim.kind === 'couple') {
-      return {
-        ...base,
-        expect: t,
-        op: opOf(b.claim),
-        value: valueText(b.claim.object),
-        ...numbersIn(operand(subjR, c), b.claim.object),
-        ...(b.claim.not ? { not: true } : {}),
-      };
-    }
-  }
-  // `the "Name" Textbox "value" attribute is "Ada"`: the runner reads the attribute itself.
-  if (
-    isNode(subjR) &&
-    idOf(subjR) === 'noun.part' &&
-    b.claim.kind === 'couple' &&
-    b.margin === undefined &&
-    !b.past
-  ) {
-    const p = many(subjR.parts);
-    const last = p.at(-1);
-    const owner = describeThing(operand(subjR.of as Reading, c));
-    if (p.length === 1 && isNode(last) && last.type === 'attribute' && last.name !== undefined && owner)
-      return {
-        ...base,
-        target: owner,
-        expect: 'attribute',
-        attr: textOf(last.name as string),
-        op: opOf(b.claim),
-        value: valueText(b.claim.object),
-        ...(b.claim.not ? { not: true } : {}),
-      };
-  }
   let subject = operand(subjR, c);
   if (b.where?.length) {
     if (subject.kind !== 'thing') throw cannot(r, c.line, 'a place narrows a thing, not a value');
     subject = { ...subject, filters: [...subject.filters, ...b.where] };
   }
-  if (b.special) {
-    const d = runnerTarget(subject);
-    if (!d) throw cannot(r, c.line, 'a marker or an attribute is checked on one described thing');
-    return { ...base, target: d, ...b.special };
-  }
+  const kept = ofKept(subject) || (b.claim.kind === 'couple' && ofKept(b.claim.object));
   // A margin: two values compared, so far apart at most. An adverb on that comparison stays.
   if (b.margin !== undefined && b.claim.kind === 'couple') {
     const mode =
@@ -1306,6 +1224,7 @@ function assertOf0(check: N | Reading, mode: string | undefined, c: BindCtx): St
     const cl = b.claim;
     const obj = cl.kind === 'couple' ? cl.object : undefined;
     if (
+      !kept &&
       cl.kind === 'couple' &&
       subject.kind === 'value' &&
       !subject.modifier &&
@@ -1331,6 +1250,7 @@ function assertOf0(check: N | Reading, mode: string | undefined, c: BindCtx): St
   // Two values compared (`{{r}} contains "Bo"`): the runner's own comparison.
   // `loosely` and `literally` are that comparison's mode, not a separate lexicon check.
   if (
+    !kept &&
     subject.kind === 'value' &&
     b.within === undefined &&
     b.claim.kind === 'couple' &&
@@ -1716,25 +1636,21 @@ for (const k of ['accept', 'dismiss'] as const)
     return k === 'accept' ? { ...el(v.a, v.ctx) } : { kind: 'element', ...el(v.a, v.ctx) };
   });
 
-/** A part of the Browser: a setting, a cookie, a stored value (`the Browser "token" cookie`). */
-function browserPart(
-  r: Reading | undefined,
-): { prop?: string; store?: StepAction['store']; setting?: boolean } | undefined {
+/** The storages of the Browser, by the member that names each. */
+const STORES: Record<string, NonNullable<StepAction['store']>> = {
+  cookie: 'cookie',
+  'local-storage': 'local',
+  'session-storage': 'session',
+};
+
+/** A member of the Browser that a step sets or clears: a setting, a cookie, a stored value. */
+function browserPart(r: Reading | undefined): { prop?: string; store?: StepAction['store'] } | undefined {
   if (!isNode(r) || idOf(r) !== 'noun.part' || typeOf(r.of as Reading) !== 'Browser') return undefined;
   const p = many(r.parts).at(-1);
-  if (!isNode(p)) return undefined;
+  if (!isNode(p) || p.member === undefined) return undefined;
   const prop = p.name !== undefined ? textOf(p.name as string) : undefined;
-  const t = str(p.type);
-  if (t === 'setting') return { prop, setting: true };
-  const store =
-    t === 'cookie'
-      ? 'cookie'
-      : t === 'local-storage'
-        ? 'local'
-        : t === 'session-storage'
-          ? 'session'
-          : undefined;
-  return store ? { ...(prop !== undefined ? { prop } : {}), store } : undefined;
+  const store = STORES[String(p.member)];
+  return { ...(prop !== undefined ? { prop } : {}), ...(store ? { store } : {}) };
 }
 
 defineBinder('clear', (v) => {
@@ -1828,8 +1744,9 @@ defineBinder('wait for', (v) => {
 function readSlot(r: Reading, v: VerbInput): Partial<StepAction> {
   if (isNode(r) && idOf(r) === 'noun.ref' && (r.word === 'it' || r.word === 'them')) return { fromIt: true };
   if (typeof r === 'string') return { value: textOf(r) };
-  if (isNode(r) && (idOf(r) === 'lit.typed' || idOf(r) === 'ref.typed')) return { value: slotText(r) };
   const o = operand(r, v.ctx);
+  if (isNode(r) && (idOf(r) === 'lit.typed' || idOf(r) === 'ref.typed') && !ofKept(o))
+    return { value: slotText(r) };
   if (o.kind === 'value' && o.quote === 'template' && !o.vtype) return { value: valueText(o) };
   // So many of a set (`save 2 Rows as "two"`) are the evaluator's to take, as an action takes them.
   const d = o.kind === 'thing' && o.count ? undefined : describeThing(o);
@@ -1840,13 +1757,6 @@ function readSlot(r: Reading, v: VerbInput): Partial<StepAction> {
 defineBinder('save', (v) => {
   const a = need(v.a, v, 'what it saves');
   if (typeOf(a) === 'Passkey') return { passkey: 'save' };
-  const bp = browserPart(a);
-  if (bp?.store)
-    return {
-      browserOp: 'save',
-      store: bp.store,
-      ...(bp.prop !== undefined ? { prop: bp.prop } : {}),
-    };
   const out: Unworded = { ...readSlot(a, v) };
   for (const o of many(v.node.options)) applySaveOption(out, o, v);
   return out;
@@ -1952,7 +1862,7 @@ for (const k of ['run', 'run test', 'run flow'] as const)
       if (w === 'passing the current context')
         Object.assign(out, { callSettings: 'nested', passParent: true });
       else if (w === 'in the background') out.background = true;
-      else if (w === 'with its own settings') out.callSettings = 'without';
+      else if (w === 'with own settings') out.callSettings = 'without';
       else if (w === 'when the test ends') out.atEnd = true;
     }
     return out;
@@ -1969,8 +1879,8 @@ defineBinder('answer', (v) => {
       throw dialogPosition(v.node, v.ctx.line, 'answer');
     return { dialog: 'accept', value: slotText(v.a), now: true };
   }
-  if (isNode(b) && idOf(b) === 'noun.value' && b.type === 'status')
-    return { net: 'answer', value: slotText(v.a), status: Number(nameOf(b)) };
+  if (isNode(b) && idOf(b) === 'noun.member' && b.member === 'status')
+    return { net: 'answer', value: slotText(v.a), status: Number(textOf(b.name as string)) };
   return { net: 'answer', value: slotText(v.a), input: slotText(b) };
 });
 defineBinder('forget', (v) => {
@@ -2825,7 +2735,7 @@ function contextAction(f: N, c: BindCtx): StepAction {
   return { word: word('in'), lex: { query: { kind: 'thing', states: [], filters: fs } } };
 }
 
-/** `until <claim> then …`: a loop that checks before each pass; `or the Step duration …` is a limit. */
+/** `until <claim> then …`: a loop that checks before each pass; `or the Step's duration …` is a limit. */
 function loopAction(cond: N, c: BindCtx): StepAction {
   const a = loopAction0(cond, c);
   a.reading ??= cond;
@@ -2855,8 +2765,8 @@ function loopAction0(cond: N, c: BindCtx): StepAction {
       const part = many(subj.parts).at(-1) as N;
       const cl = claimOf(x.claims as Reading, c).claim;
       const objR = isNode(x.claims) ? (x.claims as N).obj : undefined;
-      if (part.type === 'duration' && isNode(objR)) limits.ms = msOf(objR as N);
-      else if (part.type === 'round' && cl.kind === 'couple' && cl.object.kind === 'value')
+      if (part.member === 'duration' && isNode(objR)) limits.ms = msOf(objR as N);
+      else if (part.member === 'round' && cl.kind === 'couple' && cl.object.kind === 'value')
         limits.times = Number(cl.object.text);
       else kept.push(x);
     } else kept.push(x);

@@ -13,9 +13,11 @@ import {
   useLocale,
   type ValueTypeDef,
   valueTypeDef,
+  valueMembers,
   valueTypeNames,
   valueTypeTags,
 } from './valuetypes.ts';
+import { noMember, readsMember } from './members.ts';
 import { PbError } from '../registry/index.ts';
 
 type Groups = Record<string, string | undefined>;
@@ -294,6 +296,8 @@ export const handedOff = (v: unknown): unknown => handing.off(v);
 export function convert(v: unknown, name: string): unknown {
   const line = lineOf(name);
   if (!line.length) throw new PbError('E_INPUT', `no value type "${name}"`);
+  // What a value holds is the value itself.
+  if (line[0].name === 'value') return v;
   if (line[0].hands) return handing.on(line[0].writings ? plainOf(v, name) : v, line[0].name);
   if (line[0].name === 'data') return v;
   return handing.through(v, (x) => {
@@ -377,9 +381,8 @@ const camel = (member: string) => member.replace(/-(.)/g, (_, c: string) => c.to
 export function membersOf(v: unknown, name: string): Record<string, unknown> {
   const r = readValue(v, name);
   if (!r.ok) return {};
-  const line = lineOf(name);
   const out: Record<string, unknown> = {};
-  const has = new Map(line.toReversed().flatMap((d) => Object.entries(d.members ?? {})));
+  const has = new Map(Object.entries(valueMembers(name)));
   // A group a definition says nothing of is a member all the same.
   for (const g of Object.keys(r.groups)) {
     const k = g.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
@@ -388,9 +391,52 @@ export function membersOf(v: unknown, name: string): Record<string, unknown> {
   for (const [k, m] of has) {
     const x = m.from ? m.from(r.plain) : r.groups[camel(k)];
     if (x === undefined || x === '') continue;
-    out[k] = typeof x === 'string' && valueTypeDef(m.kind) ? convert(x, m.kind) : x;
+    out[k] = typeof x === 'string' && m.kind && valueTypeDef(m.kind) ? convert(x, m.kind) : x;
   }
   return out;
+}
+
+/**
+ * One member of a value read as a type (`"{{due}}" date's month`). With no type said, a value that is
+ * one by itself (a list, a Date) is read as that; a text is no kind of value until a step says which.
+ */
+export function memberOf(v: unknown, member: string, as?: string): unknown {
+  const type = as && as !== 'data' ? as : typeOf(v);
+  if (!type && (v === undefined || v === null || v === ''))
+    throw new PbError('E_TEMPLATE', `there is nothing to read the ${member} of`, {
+      possibleCause: 'this may be because nothing was saved under that name before this step',
+    });
+  if (!type)
+    throw new PbError(
+      'E_INPUT',
+      `${shown(v)} is text: nothing says which kind of value its ${member} is a part of`,
+      {
+        possibleCause: `this may be because the kind goes before its member ("{{due}}" date's month)`,
+      },
+    );
+  const has = Object.keys(valueMembers(type));
+  plainOf(v, type);
+  const all = membersOf(v, type);
+  if (!has.includes(member) && !(member in all)) throw noMember(member, `the value type ${type}`, has);
+  return all[member];
+}
+
+/** A value read as a value type, or a member read off it: `as` is the kind of value it was read as before. */
+export function readAs(x: unknown, vtype: string | undefined, as?: string): unknown {
+  const m = readsMember(vtype);
+  if (m) return memberOf(x, m.member, Array.isArray(x) ? undefined : as);
+  return vtype && valueTypeDef(vtype) ? convert(x, vtype) : x;
+}
+
+/** A value read through types and members in turn (`"{{due}}" date's month`). */
+export function readThrough(x: unknown, types: readonly (string | undefined)[]): unknown {
+  let as: string | undefined;
+  let v = x;
+  for (const t of types) {
+    v = readAs(v, t, as);
+    as = readsMember(t) ? undefined : (t ?? as);
+  }
+  return v;
 }
 
 /** The value types a JavaScript value has by itself; a text has none until a step says what it is. */

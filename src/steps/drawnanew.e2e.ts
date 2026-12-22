@@ -90,7 +90,7 @@ test('a control the page draws itself is worked by what is drawn, in a test and 
     // Where nothing is drawn there is nothing to see, whatever the markup says.
     for (const name of ['Bare', 'Skip', 'Menu']) await run(`ensure the "${name}" Checkbox is not visible`);
     await assert.rejects(run('click the "Menu" Checkbox'), way);
-    await run('ensure the Checkboxes count is 5');
+    await run(`ensure the Checkboxes' count is 5`);
   }
   // It is where its drawing is: the box beside its words, not the pixel its input was cut to.
   const page = browser.contexts()[0]!.pages()[0]!;

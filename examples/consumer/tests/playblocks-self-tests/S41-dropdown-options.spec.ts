@@ -7,21 +7,21 @@ test('a dropdown has the options', async ({ page }) => {
   await page.setContent(
     '<label>Color <select><option>Red</option><option>Blue</option><option>  Light   Green </option></select></label>',
   );
-  await pb('ensure the "Color" Dropdown options contain "Blue" and "Red"');
-  await pb('ensure the "Color" Dropdown options equal "Red" and "Blue" and "Light Green"');
-  await pb('ensure the "Color" Dropdown options are "Red" and "Blue" and "Light Green"');
-  await pb('ensure the "Color" Dropdown options contain "Purple" or "Red"');
-  await pb('ensure the "Color" Dropdown options contain none of ("Purple" and "Pink")');
-  await pb('ensure the "Color" Dropdown options loosely contain "red" and "light green"');
-  await pb('ensure the "Color" Dropdown options do not contain "Purple"');
+  await pb(`ensure the "Color" Dropdown's options contain "Blue" and "Red"`);
+  await pb(`ensure the "Color" Dropdown's options equal "Red" and "Blue" and "Light Green"`);
+  await pb(`ensure the "Color" Dropdown's options are "Red" and "Blue" and "Light Green"`);
+  await pb(`ensure the "Color" Dropdown's options contain "Purple" or "Red"`);
+  await pb(`ensure the "Color" Dropdown's options contain none of ("Purple" and "Pink")`);
+  await pb(`ensure the "Color" Dropdown's options loosely contain "red" and "light green"`);
+  await pb(`ensure the "Color" Dropdown's options do not contain "Purple"`);
   await expect(
-    pb('ensure the "Color" Dropdown options equal "Blue" and "Red" and "Light Green"', {
+    pb(`ensure the "Color" Dropdown's options equal "Blue" and "Red" and "Light Green"`, {
       profile: { waitTime: 300 },
     }),
-  ).rejects.toThrow(/it has \["Red","Blue","  Light   Green "\]|it has/);
+  ).rejects.toThrow(/they are "Red", "Blue", "Light Green"/);
   await expect(
-    pb('ensure the "Color" Dropdown options contain "red" and "blue"', { profile: { waitTime: 300 } }),
-  ).rejects.toThrow(/does not have the options/);
+    pb(`ensure the "Color" Dropdown's options contain "red" and "blue"`, { profile: { waitTime: 300 } }),
+  ).rejects.toThrow(/they are "Red", "Blue", "Light Green"/);
 });
 
 test('there is no audit step: audits are a setting on blocks', async ({ page }) => {

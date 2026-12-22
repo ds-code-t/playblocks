@@ -11,7 +11,7 @@ import {
   type WordDef,
 } from './language.ts';
 import { type TypeNames, typeNames } from '../element-types/index.ts';
-import { shippedValueTypes } from '../lexicon/index.ts';
+import { type MemberDef, memberForms, shippedValueTypes } from '../lexicon/index.ts';
 
 // ---------- kinds ----------
 
@@ -211,10 +211,20 @@ export const KINDS: KindDef[] = [
     id: 'valuetype',
     example: 'ensure the "Name" Textbox value is "Ada"',
     layer: 'vocabulary',
-    about: 'a kind of value: names a part of a thing, says what a value is, or converts it',
+    about: 'a kind of value: says what a value is, or converts what stands before it',
     roles: [
       { id: 'one', what: 'everywhere', make: 'key' },
       { id: 'many', what: 'after a number above 1', optional: true },
+    ],
+  },
+  {
+    id: 'member',
+    example: `ensure the "Email" Textbox's label is "Email address"`,
+    layer: 'vocabulary',
+    about: 'a part that a thing or a value names, read off it with a possessive',
+    roles: [
+      { id: 'one', what: 'one of them', make: 'key' },
+      { id: 'many', what: 'several', optional: true, sets: ['number', 'many'] },
     ],
   },
   {
@@ -817,7 +827,7 @@ export const TEMPLATES: TemplateDef[] = [
     id: 'same.noun',
     makes: 'SameN',
     pass: true,
-    pattern: 'Group | Pronoun | NounA',
+    pattern: 'Group | Pronoun | NounOf | NounA',
     about: 'A noun a thing can be said to be.',
     example: 'ensure the Active Element is the "Email" Textbox',
   },
@@ -1082,6 +1092,13 @@ export const TEMPLATES: TemplateDef[] = [
     about: 'A claim used as a filter. Its object is one thing or value, never a list.',
     example: 'that is checked',
   },
+  {
+    id: 'whose',
+    makes: 'That',
+    pattern: "'whose' Name:name? MEMBER:member Parts:parts? ClaimCore1:claim",
+    about: 'A claim about a member, used as a filter on what has it.',
+    example: 'whose label is "Name"',
+  },
 
   // ----- slots: what a word may take (thing, value, either), in the shape the template asks for
   {
@@ -1246,8 +1263,27 @@ export const TEMPLATES: TemplateDef[] = [
     shapes: ['', 'Act'],
     pattern: '@NounT:of Parts:parts | Group:of Parts:parts | Pronoun:of Parts:parts',
     about:
-      'A part of a thing: the value type right after the noun reads it. What follows describes the thing, not the part.',
-    example: 'the Row label',
+      'What is read off a thing: a member after a possessive, or a value type right after the noun, which converts the thing to it. What follows describes the thing, not what is read.',
+    example: "the Row's label",
+  },
+  {
+    id: 'noun.its',
+    makes: '@NounP',
+    shapes: ['', 'Act'],
+    pattern:
+      "[one] 'its' Name:name? MEMBER:member Parts:parts? | [many] 'their' Name:name? MEMBER:member Parts:parts?",
+    about: 'A member of what the lines above are about: of `it`, or of each of `them`.',
+    example: 'click the Row, then ensure its label is "Ada"',
+  },
+  {
+    id: 'noun.member',
+    makes: '@NounV',
+    shapes: ['', 'Act'],
+    opens: true,
+    pattern: '@Det:det Name:name? MEMBER:member',
+    about:
+      'A member with nothing named that has it: that of the one thing it is a part of (the Page has a title).',
+    example: 'ensure the title is "Checkout"',
   },
   {
     id: 'noun.value',
@@ -1399,14 +1435,21 @@ export const TEMPLATES: TemplateDef[] = [
     seq: true,
     pattern: 'Part | Parts Part',
     about: 'Parts read one after another.',
-    example: 'the Row address zip-code',
+    example: "the Row address's zip",
   },
   {
     id: 'part',
     makes: 'Part',
-    pattern: 'ValueType:type | [many] ValueType.many:type | TEXT:name ValueType:type | MEMBER:member',
-    about: 'One part: a value type, a named one, or a stored member.',
-    example: 'the Link "href" attribute',
+    pattern: 'ValueType:type | [many] ValueType.many:type | DOTTED:dotted',
+    about: 'What stands before it, converted to a value type, or what is stored in it under a name.',
+    example: 'the "Total" Cell money',
+  },
+  {
+    id: 'part.member',
+    makes: 'Part',
+    pattern: 'POSSESSIVE:skip Name:name? MEMBER:member',
+    about: 'A member of what stands before it, with a name in front when it takes one.',
+    example: `the Link's "href" attribute`,
   },
 
   // ----- values
@@ -1549,6 +1592,8 @@ const MOUSE_ONLY: WordDef['gives'] = { shape: 'nothing: the mouse moves' };
  */
 const VALUE_WORDS: Record<string, Partial<WordDef>> = {
   data: { example: 'save the "users" data as "users"' },
+  value: { example: 'ensure the "Name" Textbox value is "Ada"', forms: { many: 'values' } },
+  content: { example: 'log the "Terms" Section content' },
   text: { example: 'save the "Total" Cell text as "total"' },
   lowercase: { example: 'ensure the "Code" Text lowercase is "a-1"' },
   uppercase: { example: 'ensure the "Code" Text uppercase is "A-1"' },
@@ -1574,14 +1619,70 @@ const COUNTED = new Set(
 );
 /** The lexicon's value types as words of the grammar. */
 const valueTypeWords = (): WordDef[] =>
-  shippedValueTypes().map(({ name, of, tags }) =>
+  shippedValueTypes().map(({ name, of, tags, members }) =>
     word('valuetype', name, {
       ...(COUNTED.has(name) ? { forms: { many: makeForm(name, 'plural') as string } } : {}),
       ...VALUE_WORDS[name],
       ...(of ? { variantOf: of } : {}),
       ...(tags.length ? { tags } : {}),
+      ...(Object.keys(members).length ? { has: kindsOf(members) } : {}),
     }),
   );
+
+/** Members as a type's word carries them: each name with the kind of value it is (a list is a structure). */
+export function kindsOf(members: Record<string, MemberDef>): Record<string, string> {
+  return Object.fromEntries(
+    Object.entries(members).map(([name, m]) => [name, m.several ? 'structure' : (m.kind ?? 'data')]),
+  );
+}
+
+/**
+ * The members several types define, as the words of their one kind: each name once, with what it is
+ * (of each type that says it another way), an example, and its two forms.
+ */
+export function memberWords(
+  types: { name: string; members?: Record<string, MemberDef>; value?: true }[],
+): WordDef[] {
+  const by = new Map<string, { of: string; def: MemberDef; value?: true }[]>();
+  const outside = Object.entries(OUTSIDE_MEMBERS).map(([name, members]) => ({
+    name,
+    members,
+    value: undefined,
+  }));
+  // What every element has is told as an Element's.
+  const first = [...types].sort((a, b) => Number(b.name === 'Element') - Number(a.name === 'Element'));
+  for (const { name, members, value } of [...first, ...outside])
+    for (const [member, def] of Object.entries(members ?? {})) {
+      const had = by.get(member) ?? [];
+      // A type's own members are said where they are defined, not again by each type that is a kind of it.
+      if (!had.some((x) => x.def === def || (x.def.about ?? '') === (def.about ?? '')))
+        by.set(member, [...had, { of: name, def, ...(value ? { value } : {}) }]);
+    }
+  return [...by].map(([key, said]) => {
+    // A value has one of each of its parts: only a thing's are several (`the Buttons' labels`).
+    const things = said.find((x) => !x.value || x.def.plural || x.def.several);
+    const many = things && memberForms(key, things.def).many;
+    const abouts = said.filter((x) => x.def.about);
+    const about =
+      abouts.length > 1
+        ? abouts.map((x) => `Of ${x.of}: ${x.def.about?.replace(/\.$/, '')}.`).join(' ')
+        : abouts[0]?.def.about;
+    const example = said.find((x) => x.def.example)?.def.example;
+    const { named, changes, whole, alone } = said[0].def;
+    const held = {
+      ...(named ? { named } : {}),
+      ...(changes ? { changes } : {}),
+      ...(whole ? { whole } : {}),
+      ...(alone ? { alone } : {}),
+    };
+    return word('member', key, {
+      ...(many ? { forms: { many } } : {}),
+      ...(Object.keys(held).length ? { held } : {}),
+      ...(about ? { about } : {}),
+      ...(example ? { example } : {}),
+    });
+  });
+}
 
 /** The catalog types the grammar itself relies on: a project may not redefine them. */
 const FIXED_TYPES: Record<string, string> = {
@@ -1605,8 +1706,89 @@ export function typeWord(t: TypeNames, group?: string): WordDef {
     ]),
     fixed: FIXED_TYPES[t.name],
     ...(group || t.tags?.length ? { tags: [...(group ? [group] : []), ...(t.tags ?? [])] } : {}),
+    ...(t.members ? { has: kindsOf(t.members) } : {}),
   });
 }
+
+const LIKENESS: MemberDef = {
+  kind: 'percentage',
+  about: 'How alike it and the page now are, in percent.',
+  example: `ensure the "Checkout" Clip's likeness is at least 95`,
+};
+/**
+ * The members of what a line names outside the page: these types are words of the grammar alone, and
+ * the runner reads their members where it keeps them (the browser, the run's record of a step).
+ */
+const OUTSIDE_MEMBERS: Record<string, Record<string, MemberDef>> = {
+  Page: {
+    title: {
+      kind: 'text',
+      alone: 'Page',
+      about: 'The title of the page, as its tab shows it.',
+      example: 'ensure the title is "Checkout"',
+    },
+    url: {
+      kind: 'text',
+      alone: 'Page',
+      about: 'The address of the page.',
+      example: 'ensure the url contains "/cart"',
+    },
+  },
+  Browser: {
+    setting: {
+      named: true,
+      changes: ['set'],
+      about: 'A setting of the browser, by name.',
+      example: `set the Browser's "Screen size" setting to "390, 844"`,
+    },
+    cookie: {
+      named: true,
+      changes: ['set', 'clear'],
+      whole: { clear: 'many' },
+      about: 'A cookie of the browser, by name.',
+      example: `clear the Browser's "token" cookie`,
+    },
+    'local-storage': {
+      named: true,
+      changes: ['set', 'clear'],
+      whole: { clear: 'one' },
+      about: 'A value the page keeps in its local storage, by name.',
+      example: `log the Browser's "cart" local-storage`,
+    },
+    'session-storage': {
+      named: true,
+      changes: ['set', 'clear'],
+      whole: { clear: 'one' },
+      about: 'A value the page keeps in its session storage, by name.',
+      example: `log the Browser's "step" session-storage`,
+    },
+  },
+  Step: {
+    duration: {
+      kind: 'duration',
+      about: 'How long it has taken, until now while it runs.',
+      example: `ensure the "Checkout" Step's duration is less than 30 seconds`,
+    },
+    round: {
+      kind: 'integer',
+      about: 'How many times a loop has gone round, this time included.',
+      example: `log the Step's round`,
+    },
+  },
+  Request: {
+    status: {
+      kind: 'integer',
+      alone: 'Request',
+      named: true,
+      about: 'The HTTP status it was answered with.',
+      example: 'answer "/api/orders" with a "500" status',
+    },
+  },
+  Clip: { likeness: LIKENESS },
+  'Frozen Page': { likeness: LIKENESS },
+};
+const outside = (type: string): Partial<WordDef> =>
+  OUTSIDE_MEMBERS[type] ? { has: kindsOf(OUTSIDE_MEMBERS[type]) } : {};
 
 export const WORDS: WordDef[] = [
   // ----- structure
@@ -1719,7 +1901,7 @@ export const WORDS: WordDef[] = [
   }),
   word('order', 'less than', {
     about: 'Less than a number or a value; `fewer than` in a how-many.',
-    example: 'ensure the Rows count is less than 5',
+    example: `ensure the Rows' count is less than 5`,
     forms: { word: 'less than', count: 'fewer than' },
     uses: [{ template: 'order' }],
     tags: ['order'],
@@ -2047,9 +2229,9 @@ export const WORDS: WordDef[] = [
         'The flow runs alongside the steps after it.',
         'run "Watch prices" in the background',
       ],
-      'with its own settings': [
-        "The flow runs with its own settings, not the caller's.",
-        'run "Checkout" with its own settings',
+      'with own settings': [
+        "The flow runs with the settings its own blocks say, not the caller's.",
+        'run "Checkout" with own settings',
       ],
       'when the test ends': [
         'The flow runs when the test ends, whatever happened.',
@@ -2825,107 +3007,6 @@ export const WORDS: WordDef[] = [
   // ----- value types: the lexicon's, the root first. A value type's tags say what can be asked of its
   // values; a variant keeps its parent's.
   ...valueTypeWords(),
-  // What a thing holds or a value carries, read off it: no kind of value of its own.
-  ...explained(
-    {
-      content: ['Everything inside it as text, hidden parts included.', 'log the "Terms" Section content'],
-      identifier: [
-        'The name a page gives it in its markup (an id or a name).',
-        'log the "Email" Textbox identifier',
-      ],
-      query: ['The description that found it, as words.', 'log the "Save" Button query'],
-    },
-    (k) => word('valuetype', k, { tags: ['view'] }),
-  ),
-  word('valuetype', 'label', {
-    tags: ['view'],
-    about: 'The words that name it.',
-    example: 'ensure the "Email" Textbox label is "Email address"',
-    forms: { many: 'labels' },
-  }),
-  word('valuetype', 'value', {
-    tags: ['view'],
-    about: 'The value it holds now, as a person sees it.',
-    example: 'ensure the "Name" Textbox value is "Ada"',
-    forms: { many: 'values' },
-  }),
-  word('valuetype', 'attribute', {
-    tags: ['view'],
-    about: 'A value from its markup, by name; outside human mode.',
-    example: 'log the "Logo" Image "src" attribute',
-    forms: { many: 'attributes' },
-  }),
-  word('valuetype', 'error', {
-    tags: ['view'],
-    about: 'The error it shows.',
-    example: 'ensure the "Email" Textbox error contains "required"',
-    forms: { many: 'errors' },
-  }),
-  word('valuetype', 'warning', {
-    tags: ['view'],
-    about: 'The warning it shows.',
-    example: 'ensure the "Password" Textbox warning contains "weak"',
-    forms: { many: 'warnings' },
-  }),
-  word('valuetype', 'info', {
-    tags: ['view'],
-    about: 'The hint it shows.',
-    example: 'ensure the "Password" Textbox info contains "8 characters"',
-  }),
-  word('valuetype', 'status', {
-    tags: ['view'],
-    about: 'An HTTP status.',
-    example: 'answer "/api/orders" with a "500" status',
-    forms: { many: 'statuses' },
-  }),
-  word('valuetype', 'likeness', {
-    tags: ['view'],
-    needs: 'pictured',
-    about: 'How alike, in percent.',
-    example: 'ensure the "Checkout" Clip likeness is at least 95',
-  }),
-  word('valuetype', 'setting', {
-    tags: ['view'],
-    about: 'A setting of the Browser, by name.',
-    example: 'set the Browser "Screen size" setting to "390, 844"',
-    forms: { many: 'settings' },
-  }),
-  word('valuetype', 'cookie', {
-    tags: ['view'],
-    about: 'A cookie of the Browser, by name.',
-    example: 'clear the Browser "token" cookie',
-    forms: { many: 'cookies' },
-  }),
-  word('valuetype', 'option', {
-    tags: ['view'],
-    about: 'The options a Dropdown offers.',
-    example: 'ensure the "Colour" Dropdown options contain "Blue"',
-    forms: { many: 'options' },
-  }),
-  ...explained(
-    {
-      'local-storage': [
-        'A value the page keeps in its local storage, by name.',
-        'log the Browser "cart" local-storage',
-      ],
-      'session-storage': [
-        'A value the page keeps in its session storage, by name.',
-        'log the Browser "step" session-storage',
-      ],
-    },
-    (k) => word('valuetype', k, { tags: ['view'] }),
-  ),
-  word('valuetype', 'round', {
-    tags: ['view'],
-    about: 'How many times a loop has gone round.',
-    example: 'log the Step round',
-    forms: { many: 'rounds' },
-  }),
-  word('valuetype', 'title', {
-    about: 'The page title.',
-    example: 'ensure the title is "Checkout"',
-    tags: ['view'],
-  }),
 
   // ----- types: the ones the grammar itself relies on, the catalog PlayBlocks ships, the things steps
   // act on outside the page, and a few of a project's own for the examples
@@ -2992,7 +3073,7 @@ export const WORDS: WordDef[] = [
         { tags: ['pictured'] },
       ],
     },
-    (k) => word('type', k, { tags: ['outside'] }),
+    (k) => word('type', k, { tags: ['outside'], ...outside(k) }),
   ),
   ...explained(
     {
@@ -3019,6 +3100,16 @@ export const WORDS: WordDef[] = [
   ),
 ];
 
+/** Every member PlayBlocks ships, as words: those of its element types, of what is outside the page and of its value types. */
+const MEMBERS: WordDef[] = memberWords([
+  ...typeNames('shipped'),
+  ...shippedValueTypes().map((t) => ({
+    name: `the value type ${t.name}`,
+    members: t.members,
+    value: true as const,
+  })),
+]);
+
 // ---------- the fixed words and marks: what each does (for lookup; the templates hold the rules) ----------
 
 const MARKS: [string, string][] = [
@@ -3042,6 +3133,16 @@ const MARKS: [string, string][] = [
   ['or', 'Joins like with like, as `and` does. A list uses one joiner; mixing the two needs a group.'],
   ['then', 'Ends a condition.'],
   ['that', 'Turns a claim into a filter on the nearest noun before it.'],
+  [
+    "'s",
+    `Right after a thing or a value: the word after it is a member of it, read off it (\`the "Email" Textbox's label\`); after a plural it is the quote mark alone (\`the Rows' labels\`).`,
+  ],
+  ['its', 'In front of a member: that of what the lines above are about (`its label`).'],
+  ['their', 'In front of a member: that of each of what the lines above are about (`their labels`).'],
+  [
+    'whose',
+    'Turns a claim about a member into a filter on what has it (`the Textbox whose label is "Name"`).',
+  ],
   ['not', 'Plain not: after `is`, after `does`, or in front of a filter.'],
   ['as', 'Gives what stands before it a name.'],
   [
@@ -3222,6 +3323,7 @@ export const KIND_LABELS: Record<string, KindLabel> = {
   unit: { label: 'Units', colour: 'value' },
   quantifier: { label: 'How many', said: 'how-many word', colour: 'thing' },
   measure: { label: 'Measures', colour: 'value' },
+  member: { label: 'Members', colour: 'value' },
   order: { label: 'Orders', said: 'order word', colour: 'check' },
   saveoption: { label: 'Save options', said: 'save option', option: 'saving', colour: 'action' },
   runoption: { label: 'Run options', said: 'run option', option: 'running', colour: 'action' },
@@ -3237,6 +3339,7 @@ export const DEFINITIONS: Definitions = {
   kinds: KINDS,
   templates: TEMPLATES,
   words: WORDS,
+  members: MEMBERS,
   start: 'Line',
   joiners: ['and', 'or'],
   joinClasses: {

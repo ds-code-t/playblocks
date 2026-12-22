@@ -27,8 +27,9 @@
 //                    with a list)
 //
 // Built-in lexemes, in capitals: TEXT "…", VALUE '…', PATTERN /…/, REF {{…}}, NUMBER 3,
-// COUNTOF `3 of`, ORDINAL 2nd, PICK #2, MEMBER .name, TYPE (a capitalised type name). Marks are
-// fixed words: ','.
+// COUNTOF `3 of`, ORDINAL 2nd, PICK #2, DOTTED .name, TYPE (a capitalised type name), POSSESSIVE
+// `'s`, MEMBER (a member's name: right after a possessive a word is a member, whatever else it is a
+// word for). Marks are fixed words: ','.
 import { formByRule } from '../lexicon/index.ts';
 
 type Layer = 'structure' | 'grammar' | 'vocabulary';
@@ -174,6 +175,22 @@ export interface WordDef {
    * `greater than` needs). A word needing that tag fits with the adverb.
    */
   supplies?: string;
+  /**
+   * An element type's and a value type's: the members that can be read off it, by name, each with the
+   * kind of value it is (its own and those of what it is a kind of, like its tags).
+   */
+  has?: Record<string, string>;
+  /**
+   * A member's: whether it takes a name in front (`"token" cookie`), what a step may do to it beside
+   * reading it, the form a verb takes every one of them in with no name (`clear the Browser's
+   * cookies`), and the type it is of when a line names none (`the title` is the Page's).
+   */
+  held?: {
+    named?: true;
+    changes?: readonly string[];
+    whole?: Record<string, 'one' | 'many'>;
+    alone?: string;
+  };
   /** A state: the state that holds exactly when this one does not (`checked` and `unchecked`). */
   opposite?: string;
   /** A verb that brings a thing to a state: the state it ends in (`expand` ends in `expanded`). */
@@ -222,6 +239,12 @@ export interface Definitions {
   kinds: KindDef[];
   templates: TemplateDef[];
   words: WordDef[];
+  /**
+   * The members: the parts a type names (a Textbox's label, a date's month), gathered from the
+   * element types and the value types. A list of their own, since a member may be spelt like a word
+   * (a date's `month`, a Step's `duration`): the place it stands in says it is a member.
+   */
+  members?: WordDef[];
   /** What a line is. */
   start: string;
   /**

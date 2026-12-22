@@ -57,7 +57,7 @@ A command: the same operation on the CLI, MCP, the Workbench and in code.
 | `control.release` | Hand input control back (nobody claims it) | `npx playblocks control.release` |
 | `control.status` | Who drives input now | `npx playblocks control.status` |
 | `control.take` | Take input control (agent or person); the other watches until it is handed back | `npx playblocks control.take` |
-| `coverage` | Where each of PlayBlocks' features is tested (the grammar's templates and words, operations, settings), from the test sources; --write saves docs/regression/coverage.md | `npx playblocks coverage` |
+| `coverage` | Where each of PlayBlocks' features is tested (the grammar's templates, words and members, operations, settings), from the test sources; --write saves docs/regression/coverage.md | `npx playblocks coverage` |
 | `dashboard` | The live dashboard, served by the local hub (the session host or the Workbench); returns its link | `npx playblocks dashboard` |
 | `dashboard.build` | Build the static dashboard (app plus index.db) from run records | `npx playblocks dashboard.build` |
 | `dashboard.publish` | Add run records to a shared dashboard and rebuild it there: --to pages:owner/repo (GitHub Pages) or folder:path | `npx playblocks dashboard.publish` |

@@ -6,7 +6,8 @@
 // and a project's own types are read and drawn by the same table.
 //
 // kind: text (one value), list (each value its own block), csv (a list in one field), query (query
-// blocks), map-query (a key and a query per block), map-choice, choice, number, fixed (present or
+// blocks), map-query (a key and a query per block), map-choice, map-member (a member's name and its
+// parts, `MEMBER_PARTS` of the lexicon), choice, number, fixed (present or
 // not), flag (true when present), verb (a verb and its lines). on: type, variant or both.
 import { TEXT_WORDS } from '../lexicon/index.ts';
 
@@ -20,6 +21,7 @@ interface TypePart {
     | 'query'
     | 'map-query'
     | 'map-choice'
+    | 'map-member'
     | 'choice'
     | 'number'
     | 'fixed'
@@ -159,8 +161,30 @@ export const TYPE_PARTS: TypePart[] = [
     key: 'verbs',
     on: 'both',
   },
-  { id: 'content', label: 'its content is its', kind: 'text', key: 'content', on: 'type' },
-  { id: 'default', label: 'saved, it gives its', kind: 'text', key: 'defaultValue', on: 'type' },
+  {
+    id: 'member',
+    menu: 'a member: a part of it a step reads by name (its status)',
+    label: 'its',
+    kind: 'map-member',
+    key: 'members',
+    on: 'both',
+  },
+  {
+    id: 'value',
+    menu: 'its value: field, checked, text or attribute:<name>, where the usual order does not say it',
+    label: 'its value is',
+    kind: 'text',
+    key: 'value',
+    on: 'type',
+  },
+  {
+    id: 'text',
+    menu: 'its text: field, checked, text or attribute:<name>, when it is not the words on it',
+    label: 'its text is',
+    kind: 'text',
+    key: 'text',
+    on: 'type',
+  },
   { id: 'routes', label: 'quoted words reach it by', kind: 'csv', key: 'routes', on: 'both' },
   {
     id: 'namedBy',

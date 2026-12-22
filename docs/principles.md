@@ -32,6 +32,7 @@ The reasons behind the design that are not part of the program itself. Everythin
 - A value type can be written as a literal and converted; an element type can only be found in a context.
 - A value is text until something says what it is: nothing is typed by its looks, so two texts compare as texts. The one exception is an order word between two texts, which means nothing without a type and takes the one both are wholly written as.
 - Every comparison word follows one rule: a value type's format and tolerance apply the same way to equals, greater than and less than; exact types have a tolerance of zero.
+- A part of a thing or a value takes a possessive and a conversion takes none, so a line never leaves open which it reads. A thing's value is what stands in it or on it, never its label or its name: a save that gave a label would pass a check it should fail.
 - A declared type is never converted silently; a conversion gives a new value and never changes the original, which is always kept exactly as it came in.
 - Keys are always explicit: nothing invents a name for a value.
 - The word-form dictionary (irregular plurals, spelling) is used only by the editor and the save check; runs use only the stored text.
