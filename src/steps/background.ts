@@ -5,7 +5,7 @@
 // A background run's failure follows its own "if it fails" setting; it shows when something waits
 // on it, and at the latest when the test ends, so it is never lost.
 import { test as base, type TestInfo } from '@playwright/test';
-import { finishedStep, finishStep } from '../data/index.ts';
+import { finishedStep, finishStep, maskError } from '../data/index.ts';
 import { PbError } from '../registry/index.ts';
 import { guarded, type IfItFails } from './outcome.ts';
 
@@ -76,8 +76,10 @@ export function inBackground(
       ...(r.value !== undefined ? { $RETURN: r.value } : {}),
       ...(r.error ? { $error: r.error } : {}),
     });
-    if (failed && how === 'stop')
+    if (failed && how === 'stop') {
       entry.error = new PbError('E_ASSERT', `"${name}" failed in the background: ${r.error?.message}`);
+      maskError(entry.error);
+    }
     return r.value;
   })();
   t.set(name, entry);
@@ -113,25 +115,30 @@ export async function waitFor(name: string, opts: { timeout?: number } = {}): Pr
   return value;
 }
 
-/**
- * Wait until a named step is in a state: finished (passed, failed or soft-failed), running,
- * passed, failed. Used by "wait until the "X" step has finished".
- */
-export async function waitForState(
-  name: string,
-  state: 'finished' | 'running' | 'passed' | 'failed',
-  timeout = 30_000,
-): Promise<string> {
+/** How a named step stands: the `$status` of the run's record of it, or '' when nothing of that name has run. */
+export const stepStatus = (name: string): string => String(finishedStep(name)?.$status ?? '');
+
+/** What each of the grammar's states of a step says of its status. */
+const STEP_STATES = {
+  running: (s: string) => s === 'running',
+  finished: (s: string) => s !== '' && s !== 'running',
+  passed: (s: string) => s === 'passed',
+  failed: (s: string) => s === 'failed' || s === 'soft-failed',
+};
+
+export type StepState = keyof typeof STEP_STATES;
+
+/** Whether a status is one of a step's states; undefined for a word that is none of them. */
+export const statusIs = (status: string, state: string): boolean | undefined =>
+  Object.hasOwn(STEP_STATES, state) ? STEP_STATES[state as StepState](status) : undefined;
+
+/** Wait until a named step is in a state (`wait for the "Upload" Step that is passed`). */
+export async function waitForState(name: string, state: StepState, timeout = 30_000): Promise<string> {
   const end = Date.now() + timeout;
   for (;;) {
-    const s = String(finishedStep(name)?.$status ?? '');
-    const done = s && s !== 'running';
-    if (
-      (state === 'finished' && done) ||
-      (state === 'running' && s === 'running') ||
-      (state === 'passed' && s === 'passed') ||
-      (state === 'failed' && (s === 'failed' || s === 'soft-failed'))
-    ) {
+    const s = stepStatus(name);
+    const done = STEP_STATES.finished(s);
+    if (STEP_STATES[state](s)) {
       // A background failure surfaces when something waits on it.
       const p = table().get(name);
       if (p?.error && state !== 'failed') {

@@ -130,7 +130,7 @@ export async function finishWatch(ti: TestInfo): Promise<void> {
     // No watch rows (watching off), but a failure recording: its own short diagnosis.
     if (extra.length && ti.status !== ti.expectedStatus) {
       const file = ti.outputPath('diagnosis.md');
-      writeFileSync(file, `# ${ti.title}\n${extra.join('\n')}\n`);
+      writeFileSync(file, maskText(`# ${ti.title}\n${extra.join('\n')}\n`));
       await ti.attach('diagnosis.md', { path: file, contentType: 'text/markdown' });
     }
     return;
@@ -143,14 +143,12 @@ export async function finishWatch(ti: TestInfo): Promise<void> {
   if (ti.status !== ti.expectedStatus) {
     const file = ti.outputPath('diagnosis.md');
     const err = ti.errors[0];
-    writeFileSync(
-      file,
-      diagnose(w.rows, {
-        title: ti.title,
-        message: err?.message?.replace(/\u001b\[[0-9;]*m/g, ''),
-        step: undefined,
-      }) + (extra.length ? `${extra.join('\n')}\n` : ''),
-    );
+    const lines = diagnose(w.rows, {
+      title: ti.title,
+      message: err?.message?.replace(/\u001b\[[0-9;]*m/g, ''),
+      step: undefined,
+    });
+    writeFileSync(file, maskText(lines + (extra.length ? `${extra.join('\n')}\n` : '')));
     await ti.attach('diagnosis.md', { path: file, contentType: 'text/markdown' });
   }
 }

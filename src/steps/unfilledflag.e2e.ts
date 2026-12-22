@@ -35,6 +35,24 @@ test('a typed value still holding {{...}} goes on, is flagged, and a later failu
   );
 });
 
+test('a name nothing has saved is an answer to a check and a condition, in the run too', async (t) => {
+  const browser = await launch();
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  const ok = (s: string) => runSentence(page, s, { timeout: 200 });
+  for (const ref of ['{{nobody}}', '{{run: nobody}}']) {
+    await ok(`ensure "${ref}" is not resolved`);
+    await assert.rejects(ok(`ensure "${ref}" is resolved`), new RegExp(`\\${ref} is not filled`));
+    await assert.rejects(ok(`ensure "Hi ${ref}" is resolved`), new RegExp(`\\${ref} is not filled`));
+    // A condition on it does not hold, and is no error; the branch not taken would fail.
+    await ok(`if "${ref}" is resolved, fail the step with "taken"`);
+    await ok(`if ${ref} has a value, fail the step with "taken"`);
+    await ok(`if ${ref} is true, fail the step with "taken"`);
+  }
+  // The step that needs the value says why it may be missing.
+  await assert.rejects(ok('wait for the "{{run: nobody}}" Step'), /found nothing[\s\S]*another worker/);
+});
+
 test('hover-only content is not displayed until hovered; aiming at it fails with "appears on hover"', async (t) => {
   const browser = await launch();
   t.after(() => browser.close());

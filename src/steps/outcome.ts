@@ -20,6 +20,7 @@ import {
   setSoftHooks,
   step,
   useTable,
+  maskError,
 } from '../data/index.ts';
 import { type SettingsPatch, useProfile } from '../settings/index.ts';
 import { recordEvent } from '../records/index.ts';
@@ -98,6 +99,7 @@ export function isSoft(): boolean {
 
 /** Record a failed check without stopping the test. */
 export function softFail(err: Error): void {
+  maskError(err);
   outcome().soft++;
   recordEvent({ type: 'soft-failure', message: err.message });
   // Playwright marks the test failed and lists the message, and the test carries on.

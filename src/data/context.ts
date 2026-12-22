@@ -8,7 +8,7 @@ import { test as base, type TestInfo } from '@playwright/test';
 import { PbError } from '../registry/index.ts';
 import { finishedStep, finishStep, useStepOwners } from './layers.ts';
 import { useWriter } from './save.ts';
-import { Scope, type ScopeKind, useSavingFrom } from './scope.ts';
+import { maskError, Scope, type ScopeKind, useSavingFrom } from './scope.ts';
 
 export const RUN_DATA_ENV = 'PLAYBLOCKS_RUN_DATA';
 
@@ -348,6 +348,7 @@ export async function step<T>(title: string, fn: () => T | Promise<T>, opts: Ste
               out = end.value as T;
             }
           } catch (e) {
+            maskError(e);
             if (opts.name)
               finishStep(
                 opts.name,

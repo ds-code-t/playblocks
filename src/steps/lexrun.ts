@@ -196,12 +196,10 @@ function pageAdapter(deps: PageDeps): Adapter<PageNode> {
           });
         }
         case 'before':
-        case 'after': {
-          const pos = x.compareDocumentPosition(y);
-          // FOLLOWING (4): o comes after n, so n is before o; containment does not count.
-          if (pos & 8 || pos & 16) return false;
-          return word === 'before' ? !!(pos & 4) : !!(pos & 2);
-        }
+        case 'after':
+          // By their order in the frame; what holds the other is neither before nor after it.
+          if (x === y || x.contains(y) || y.contains(x)) return false;
+          return word === 'before' ? n.node.order < o.order : n.node.order > o.order;
         default: {
           const [a, b] = [n.node.box, o.box];
           if (!a || !b) return false;

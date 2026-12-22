@@ -141,6 +141,7 @@ export function useMaskShort(fn: () => boolean): void {
 interface MaskOptions {
   /** Masked only by a [~mask: …~] tag: unmasking takes it out of the map again. */
   fromTag?: boolean;
+  /** False: only its text is masked, until something of the test uses it as a secret. */
   screens?: boolean;
   anyCase?: boolean;
   owner?: object;
@@ -175,7 +176,7 @@ export function addSecret(value: unknown, o: MaskOptions = {}): void {
     // Once masked for the run, it stays masked for the run.
     if (!o.owner) had.owner = undefined;
     if (o.anyCase) had.anyCase = true;
-    if (o.screens === false) had.screens = false;
+    if (o.screens !== false) had.screens = true;
     return;
   }
   if (!o.fromTag) tagMasked.delete(value);
@@ -190,6 +191,21 @@ export function addSecret(value: unknown, o: MaskOptions = {}): void {
   if (value.length >= 3) for (const fn of secretListeners) fn(value);
 }
 
+/**
+ * What a line itself says is a secret, a value written in it and masked there
+ * (`{{$mask("hunter2")}}`, `[~mask: hunter2~]`): known before the line runs, so nothing that tells the
+ * line (its title, its log) shows it.
+ */
+export function maskWritten(line: string): void {
+  sealMasks(line);
+  for (const p of scan(line))
+    if (p.kind === 'ref')
+      for (const m of p.raw.matchAll(
+        /\$mask\(\s*(?:"((?:\\.|[^"\\])*)"|'((?:\\.|[^'\\])*)'|(-?\d+(?:\.\d+)?))\s*\)/g,
+      ))
+        addSecret((m[1] ?? m[2] ?? m[3]).replace(/\\(["'\\])/g, '$1'));
+}
+
 useSaveSeal((v, inTest) => {
   const sealed = sealMasks(v);
   // Saved for the worker or the run: the masked texts inside it stay for the run.
@@ -199,6 +215,10 @@ useSaveSeal((v, inTest) => {
 
 /** Values in the map only because a mask tag hid them. */
 const tagMasked = new Set<string>();
+// A PLAYBLOCKS_SECRET_ variable is a secret from the start, in every process of a run: a project's own
+// code may read it and say it (in an error, a log line) before any step does.
+for (const [k, v] of Object.entries(process.env))
+  if (k.startsWith('PLAYBLOCKS_SECRET_')) addSecret(v, { screens: false });
 useMaskAdd((v) => addSecret(v, { fromTag: true }));
 // A masked text belongs to the test running when it was masked.
 useMaskOwner(() => getTestScope());
@@ -268,6 +288,19 @@ export function maskDeep<T>(value: T): T {
     return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, maskDeep(v)])) as T;
   }
   return value;
+}
+
+/** The same for a value a test holds, whose numbers may be secrets too (`{{$mask(48151623)}}`): each a whole one. */
+export function maskValue<T>(value: T): T {
+  const numbers = new Set(maskedValues().flatMap((m) => (isNum(m.value) ? [m.value] : [])));
+  const walk = (v: unknown): unknown => {
+    if (typeof v === 'number') return numbers.has(String(v)) ? MASK : v;
+    if (Array.isArray(v)) return v.map(walk);
+    if (v && typeof v === 'object')
+      return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, walk(x)]));
+    return typeof v === 'string' ? maskText(v) : v;
+  };
+  return (numbers.size ? walk(value) : maskDeep(value)) as T;
 }
 
 function testConfig(): Record<string, unknown> {
@@ -571,11 +604,6 @@ function lookupRef(e: Extract<Expr, { t: 'ref' }>, o: ResolveOptions, raw = fals
           ...(keys && !rest.length ? { keys } : {}),
         };
   }
-  if (want.length === 1 && want[0] === 'run')
-    throw new PbError('E_TEMPLATE', `nothing has saved "${head}" to the run yet`, {
-      possibleCause:
-        "this may be because the test that saves it ran in another worker, and workers run in no fixed order (a step with reuse: 'run' is shared)",
-    });
   return MISSING;
 }
 
@@ -1231,10 +1259,11 @@ function resolveRefInner(raw: string, o: ResolveOptions): Resolved {
 }
 
 /**
- * Unfilled templates: a missing reference inside text stays as written, and each one is noted
- * here, from the parse, never by scanning the result for braces, so double braces that arrive
- * inside a value (JSON, Angular, Handlebars, page text) are never mistaken for templates. Steps
- * read the list right after resolving, where the value leaves PlayBlocks.
+ * Unfilled templates: a missing reference inside text stays as written, one that is the whole
+ * template gives null, and each is noted here, from the parse, never by scanning the result for
+ * braces, so double braces that arrive inside a value (JSON, Angular, Handlebars, page text) are
+ * never mistaken for templates. Steps read the list right after resolving, where the value leaves
+ * PlayBlocks.
  */
 let holes: string[] = [];
 let holeDepth = 0;
@@ -1251,18 +1280,35 @@ function refuseOdd(p: ReturnType<typeof scan>[number]): void {
   if (p.kind === 'ref' && p.problem) throw new PbError('E_TEMPLATE', `in {{${p.raw}}}: ${p.problem}`);
 }
 
+/** How many references inside others have found nothing, so the one around them can tell. */
+let lost = 0;
+
+/**
+ * A template's reference, resolved: it found nothing also when all it came to is a stored value that
+ * is itself one reference finding nothing (`greeting: "{{name}}"` in a data file, no name saved).
+ */
+function found(raw: string, o: ResolveOptions): Resolved {
+  const before = lost;
+  const r = resolveRef(raw, o);
+  const missing = r.missing || (r.value === null && lost > before);
+  if (missing && resolving.length) lost++;
+  return missing ? { ...r, missing } : r;
+}
+
 function resolveTemplate(src: string, o: ResolveOptions): unknown {
   const parts = scan(src);
   for (const p of parts) refuseOdd(p);
   if (parts.length === 1 && parts[0].kind === 'ref') {
-    const r = resolveRef(parts[0].raw, o);
+    const r = found(parts[0].raw, o);
+    // Inside another reference (a data file's value) it is the outer one that says what is unfilled.
+    if (r.missing && !resolving.length) holes.push(`{{${parts[0].raw.trim()}}}`);
     return o.display && r.secret ? MASK : r.value;
   }
   let out = '';
   for (const p of parts) {
     if (p.kind === 'text') out += p.text;
     else {
-      const r = resolveRef(p.raw, o);
+      const r = found(p.raw, o);
       if (r.missing) {
         // Stays as written, to be filled later (a later resolve of the saved text fills it).
         out += `{{${p.raw}}}`;
@@ -1297,7 +1343,7 @@ export function resolve<T = unknown>(template: unknown, opts: ResolveOptions = {
     if (top && order.length && fillListeners.length) {
       const e: FillEvent = {
         before: maskText(template),
-        after: typeof v === 'string' ? maskText(v) : maskDeep(v),
+        after: maskValue(v),
         order: [...order],
         ...(holes.length ? { unfilled: [...new Set(holes)] } : {}),
       };
@@ -1324,7 +1370,7 @@ export function resolveReference(
   }
   holeDepth++;
   try {
-    const r = resolveRef(raw.trim(), opts);
+    const r = found(raw.trim(), opts);
     return { value: sealMasks(r.missing ? undefined : r.value), missing: !!r.missing };
   } finally {
     holeDepth--;

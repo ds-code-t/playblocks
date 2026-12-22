@@ -27,11 +27,23 @@ test('hints: it under a subjectless header', async () => {
   assert.ok(!hintsFor(['for every Row:', 'click it']).some((x) => x.id === 'it-reach'));
 });
 
-test('save "x" mask as "k": the type word right after the value', () => {
-  const a = parseSentence('save "secret" mask as "token"').actions[0];
-  assert.equal(a.saveType, 'mask');
+test('a value read through a type: the plan keeps the value and its types, in any slot of any phrase', () => {
+  const plan = (line: string) => parseSentence(line).actions[0];
+  const a = plan('save "secret" mask as "token"');
+  assert.deepEqual(a.readAs, [{ written: 'secret', types: ['mask'] }]);
+  assert.equal(a.value, 'secret');
   assert.equal(a.saveAs, 'token');
-  assert.equal(parseSentence('save "x" raw as "k"').actions[0].saveType, 'raw');
+  assert.deepEqual(plan('save "x" raw as "k"').readAs, [{ written: 'x', types: ['raw'] }]);
+  for (const line of [
+    'enter "{{d}}" date text into the "Due" Textbox',
+    'set the "Due" Textbox to "{{d}}" date text',
+    'log "{{d}}" date text',
+    'answer "{{d}}" date text to the Dialog',
+    'run "Pay" passing "{{d}}" date text',
+    'ensure the "Due" Textbox is not "{{d}}" date text',
+  ])
+    assert.deepEqual(plan(line).readAs, [{ written: '{{d}}', types: ['date', 'text'] }], line);
+  assert.equal(plan('enter "x" into the "Due" Textbox').readAs, undefined);
   round('save "secret" mask as "token"');
   round('save "{{tok}}" key as "k"');
   // `as` only names: a type word never stands after it.

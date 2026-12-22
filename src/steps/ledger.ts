@@ -10,6 +10,8 @@
 // - Crash-safe: entries go to a local file as they happen (`open/<launch>.jsonl`); at the run's
 //   end that file becomes the run's one new file (`runs/<launch>.jsonl`). A run that dies is
 //   closed by the next run on that machine, marked interrupted (runrecover.ts).
+// - It holds no secret: what an entry says is masked as it is written, so the run's file, and what
+//   publishing copies from it, never had one in clear text.
 // - Shared through the dashboard's own publishing path: publishing adds the run files to the
 //   target's `ledger/` and brings the target's files back into `shared/`, so every machine reads
 //   all of them. Live sharing within a run is the cross-test map.
@@ -27,6 +29,7 @@ import {
 import { hostname, userInfo } from 'node:os';
 import { join } from 'node:path';
 import { PbError } from '../registry/index.ts';
+import { maskText } from '../template/index.ts';
 
 export const LEDGER_DIR = '.playblocks/ledger';
 
@@ -34,6 +37,7 @@ export interface LedgerEntry {
   /** Unique: <launch>/<n>. */
   id: string;
   key: string;
+  /** What it says: masked, and cut at 2,000 characters, saying so. */
   text: string;
   /** ISO time. */
   at: string;
@@ -97,6 +101,17 @@ function registerKey(root: string, key: string): void {
 
 let seq = 0;
 
+/** The longest text an entry keeps. */
+const LONGEST = 2000;
+
+/** An entry's text as the ledger keeps it: masked first, so a cut leaves no part of a secret, and a cut said. */
+function kept(text: string): string {
+  const t = maskText(text);
+  if (t.length <= LONGEST) return t;
+  const n = (x: number) => x.toLocaleString('en-US');
+  return `${t.slice(0, LONGEST)}… (cut: ${n(LONGEST)} of ${n(t.length)} characters)`;
+}
+
 /** Write an entry now (to this run's open file, so a crash loses nothing). */
 export function ledgerWrite(
   key: string,
@@ -110,15 +125,17 @@ export function ledgerWrite(
   const launch = process.env.PLAYBLOCKS_LAUNCH_ID ?? 'local';
   const e: LedgerEntry = {
     id: `${launch}/${process.pid}-${++seq}`,
-    key: key.trim(),
-    text: text.slice(0, 2000),
+    key: maskText(key.trim()),
+    text: kept(text),
     at: new Date().toISOString(),
     initiator: { host: process.env.PLAYBLOCKS_INITIATOR ?? hostname(), user: user() },
     machine: { name: process.env.PLAYBLOCKS_MACHINE ?? hostname(), remote: !!process.env.PLAYBLOCKS_MACHINE },
     launch,
-    ...(process.env.PLAYBLOCKS_LAUNCH_NAME ? { launchName: process.env.PLAYBLOCKS_LAUNCH_NAME } : {}),
-    ...(where.test ? { test: where.test } : {}),
-    ...(where.flow ? { flow: where.flow } : {}),
+    ...(process.env.PLAYBLOCKS_LAUNCH_NAME
+      ? { launchName: maskText(process.env.PLAYBLOCKS_LAUNCH_NAME) }
+      : {}),
+    ...(where.test ? { test: maskText(where.test) } : {}),
+    ...(where.flow ? { flow: maskText(where.flow) } : {}),
   };
   const open = join(dirOf(root), 'open');
   mkdirSync(open, { recursive: true });
@@ -184,16 +201,18 @@ export function ledgerQuery(q: LedgerQuery = {}, root = process.cwd(), now = Dat
         possibleCause: 'the time may be written in another form (a span: 30m, 1h, 2d, or an ISO time)',
       });
   }
-  const t = q.text?.toLowerCase();
+  // What is asked for is masked as what was written is, so an entry that held a secret is found.
+  const key = q.key && maskText(q.key.trim());
+  const t = q.text && maskText(q.text).toLowerCase();
   return ledgerAll(root)
     .filter(
       (e) =>
-        (!q.key || e.key === q.key) &&
+        (!key || e.key === key) &&
         (since === undefined || Date.parse(e.at) >= since) &&
         (!t || e.text.toLowerCase().includes(t)) &&
         (!q.initiator || e.initiator.host === q.initiator || e.initiator.user === q.initiator) &&
         (!q.machine || e.machine.name === q.machine) &&
-        (!q.launchName || e.launchName === q.launchName),
+        (!q.launchName || e.launchName === maskText(q.launchName)),
     )
     .reverse()
     .slice(0, q.limit ?? 100);
@@ -254,7 +273,7 @@ onFlowFail((name, opts, error) => {
       ? opts.ledger.text
       : `${name} failed: ${(error as Error).message?.split('\n')[0] ?? String(error)}`;
   try {
-    ledgerWrite(key, text, { flow: name });
-    recordEvent({ type: 'log', level: 'warn', msg: `ledger: ${key}: ${text}` });
+    const e = ledgerWrite(key, text, { flow: name });
+    recordEvent({ type: 'log', level: 'warn', msg: `ledger: ${e.key}: ${e.text}` });
   } catch {}
 });

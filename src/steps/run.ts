@@ -94,9 +94,11 @@ import {
   refreshReserved,
   staleReserved,
   maskText,
+  maskWritten,
   takeHoles,
   forUse,
   convertDataType,
+  isDataValueType,
   fillWildcards,
   lazyValue,
   hasReference,
@@ -182,6 +184,7 @@ import { phraseOnDriver } from './ondriver.ts';
 import { holds, type LoopSide, runPlan } from './loop.ts';
 import { maskCover } from './maskshot.ts';
 import { pictureAtReach } from './reach.ts';
+import { maskLine, textReadAs, valueReadAs } from './readas.ts';
 import { tagWay } from './tags.ts';
 import { carriesTag, profilesInForce, stepEngine, verbRead } from './core.ts';
 import { changesSince, entryMatches, lastBlockStart, noteBlockStart, recordChanges } from './tense.ts';
@@ -867,10 +870,17 @@ const text = (v?: string) => {
   if ((r === null || r === undefined) && one)
     throw new PbError('E_TEMPLATE', `the step needs a value, and ${src.trim()} found nothing`, {
       possibleCause:
-        'this may be because nothing saved that value before this step, and it has no default ({{$default(x, "...")}})',
+        reference.readHead(onlyReference(src.trim()) ?? '').layers?.join() === 'run'
+          ? "this may be because the test that saves it ran in another worker, and workers run in no fixed order (a step with reuse: 'run' is shared)"
+          : 'this may be because nothing saved that value before this step, and it has no default ({{$default(x, "...")}})',
     });
   return r === null || r === undefined ? '' : typeof r === 'object' ? JSON.stringify(r) : String(r);
 };
+
+/** A slot of the runner's own phrases (the network, the Clock, the Browser): what it holds, as the phrase uses it. */
+const written = (a: StepAction, v = a.value ?? ''): unknown => forUse(valueReadAs(a, v, resolve(v)));
+/** The same as text. */
+const writtenText = (a: StepAction, v = a.value ?? ''): string => textReadAs(a, v, text(v));
 
 /**
  * A value that leaves PlayBlocks (typed, selected, navigated to): templates still unfilled in it
@@ -1266,7 +1276,7 @@ async function runNetwork(a: StepAction, ctx: RunCtx): Promise<unknown> {
   const fn = (u: URL) => match(u.toString());
   mine.set(key, fn);
   if (a.net === 'block') return page.route(fn, (r) => r.abort());
-  const body = a.input !== undefined ? resolve(a.input) : '';
+  const body = a.input !== undefined ? written(a, a.input) : '';
   const isText = typeof body === 'string';
   await page.route(fn, (r) =>
     r.fulfill({
@@ -1284,7 +1294,7 @@ const clocks = new WeakSet<Page>();
 async function runClock(a: StepAction, ctx: RunCtx): Promise<void> {
   const page = ctx.page;
   const when = () => {
-    const v = resolve(a.value ?? '');
+    const v = written(a);
     const d = new Date(v as string);
     if (Number.isNaN(d.getTime()))
       throw new PbError('E_INPUT', `can't read the time ${JSON.stringify(v)}`, {
@@ -1349,9 +1359,7 @@ async function healthForStep(ti: object, ctx: RunCtx): Promise<void> {
 }
 
 /** Save by the saving rules: to the run store, or to a scope; with the sentence's marks. */
-function saveIt(ctx: RunCtx, a: StepAction, v0: unknown): void {
-  // save … as mask|raw|key: the data side's convertDataType.
-  const v = a.saveType ? convertDataType(v0, a.saveType) : v0;
+function saveIt(ctx: RunCtx, a: StepAction, v: unknown): void {
   const h = a.saveHow ?? {};
   const mark =
     h.single ||
@@ -2302,7 +2310,7 @@ const PAGE_SIDE: LoopSide<RunCtx> = {
     if (ctx.session)
       ctx.session.armed = {
         action: next.dialog,
-        text: next.value !== undefined ? text(next.value) : undefined,
+        text: next.value !== undefined ? writtenText(next) : undefined,
       };
     return true;
   },
@@ -2356,7 +2364,7 @@ function fusedDefinition(a: StepAction): unknown {
     const value = d.value;
     return () => {
       recordEvent({ type: 'definition', name: d.name, worked: true });
-      return value;
+      return a.readAs ? valueReadAs(a, value, resolve(value)) : value;
     };
   }
   const fn = () => {
@@ -2704,7 +2712,13 @@ async function runLexOperand(q: import('../lexicon/index.ts').Operand, ctx: RunC
     return items.map((x) => ('node' in x ? (x.node as { loc?: unknown }).loc : undefined));
   if (values.length !== items.length) return items.length;
   const many = (q.kind === 'of' && !q.first) || (q.kind === 'thing' && (q.plural || q.quant === 'every'));
-  return many ? values : values[0];
+  // `save the "Card" Textbox mask as "card"`: masked (or raw, or a key), as a written value is.
+  const type = 'vtype' in q ? q.vtype : undefined;
+  const got =
+    type && isDataValueType(type)
+      ? values.map((v) => (v === null || v === undefined ? v : convertDataType(v, type)))
+      : values;
+  return many ? got : got[0];
 }
 
 /**
@@ -3124,6 +3138,7 @@ export async function recordDeltas(page: Page | undefined): Promise<void> {
 export async function attachScreenshot(page: Page | undefined, name: string): Promise<boolean> {
   const ti = info();
   if (!ti || !page || typeof page.screenshot !== 'function' || page.isClosed?.()) return false;
+  name = maskText(name);
   try {
     // PNG: a reshoot is byte-identical, PlayBlocks decodes PNG
     // already, and on flat UI JPEG quality 60 was not smaller.
@@ -3419,12 +3434,13 @@ async function browserStep(a: StepAction, ctx: RunCtx): Promise<unknown> {
     return v;
   }
   if (a.store) {
-    const v = resolve(a.value ?? '');
+    const v = written(a);
     await setStored(s, a.store, text(a.prop!), v, site);
     return v;
   }
-  await setBrowserProp(s, text(a.prop!), text(a.value ?? ''));
-  return text(a.value ?? '');
+  const v = writtenText(a);
+  await setBrowserProp(s, text(a.prop!), v);
+  return v;
 }
 
 /**
@@ -3437,7 +3453,7 @@ async function dialogStep(a: StepAction, ctx: RunCtx): Promise<void> {
   const s = ctx.session;
   if (!s) throw new PbError('E_STATE', "dialogs need PlayBlocks' test (or usePage)");
   const seen = s.dialogs ?? 0;
-  s.armed = { action: a.dialog!, text: a.value !== undefined ? text(a.value) : undefined };
+  s.armed = { action: a.dialog!, text: a.value !== undefined ? writtenText(a) : undefined };
   const end = Date.now() + (timeout ?? currentSettings().waitTime ?? 5000);
   while (s.armed && Date.now() < end) await sleep(100);
   if (!s.armed) return;
@@ -4237,12 +4253,25 @@ export async function runSentence(
     return slot.ifItFails === 'ignore' ? r.ok : r.value;
   }
   const plan = readStep(sentence);
+  maskLine(sentence, plan.actions);
   registerTestSession(undefined, page);
   const ctx: RunCtx = { page, mode: opts.mode ?? 'human', timeout: opts.timeout, caller: data.scope, at: {} };
   // The browser in focus is this page's: a loop's member and context stay put between phrases.
   const s = focusedBrowser(undefined);
   if (s?.current === page) ctx.session = s;
   return runActions(plan.actions, ctx);
+}
+
+/** A line after a hard failure (`walk`) does not run: the log lists it, without the secrets it writes. */
+function passOver(sentence: string, name?: string): undefined {
+  try {
+    maskLine(sentence, parseSentence(sentence).actions);
+  } catch {
+    // A line nothing can read says a secret only by its form.
+    maskWritten(sentence);
+  }
+  recordEvent({ type: 'skipped', sentence });
+  if (name) finishStep(name, { $status: 'skipped' });
 }
 
 /**
@@ -4291,11 +4320,7 @@ export async function pb(
   const how = opts.ifItFails ?? 'stop';
   if (how !== 'stop') {
     // Soft: keep going but mark it failed. Ignore: a try, giving back true or false.
-    if (skipping()) {
-      recordEvent({ type: 'skipped', sentence });
-      if (opts.name) finishStep(opts.name, { $status: 'skipped' });
-      return undefined;
-    }
+    if (skipping()) return passOver(sentence, opts.name);
     const r = await guarded(how, () => pb(sentence, { ...opts, ifItFails: 'stop' }, then));
     const fixRecord = (k: string) => {
       const rec = finishedStep(k) ?? {};
@@ -4321,9 +4346,7 @@ export async function pb(
   // After a hard failure inside walk(), the following steps are skipped, and listed as skipped.
   if (skipping()) {
     takeFused();
-    recordEvent({ type: 'skipped', sentence });
-    if (opts.name) finishStep(opts.name, { $status: 'skipped' });
-    return undefined;
+    return passOver(sentence, opts.name);
   }
   // A dynamic step resolves its templates first and only then reads the sentence, so templates
   // may supply verbs or whole phrases. Every other step is read first, and its
@@ -4334,10 +4357,14 @@ export async function pb(
     plan = readStep(opts.dynamic ? String(resolve(sentence)) : sentence);
   } catch (e) {
     // A line that is refused is a step that failed, in the report and the record as any other.
-    return step(sentence, () => {
+    maskWritten(sentence);
+    return step(maskText(sentence), () => {
       throw e;
     });
   }
+  // Known before the line runs: Playwright's own reports, and the watch, show it without its secrets.
+  maskLine(sentence, plan.actions);
+  const told = maskText(sentence);
   // A given line runs nothing; the next ordinary step takes the waiting ones.
   if (plan.actions.length === 1 && plan.actions[0].define) return addFused(plan.actions[0], sentence);
   // A whenever line runs nothing by itself either: it puts its trigger where it is watched.
@@ -4403,10 +4430,10 @@ export async function pb(
   try {
     result = await namedStack.run(me.name ? me : parent, () =>
       step(
-        sentence,
+        told,
         () =>
           collecting.run(saved, async () => {
-            watchStep(ti, sentence);
+            watchStep(ti, told);
             // "Since the last block" starts at the step before this one (past checks).
             noteBlockStart(ti);
             await recordChanges(ctx.page);

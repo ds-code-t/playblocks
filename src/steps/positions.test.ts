@@ -20,6 +20,13 @@ test('next is the thing after it; previous is the last one before it', () => {
   assert.equal(filterOf(next).object.kind, 'it');
   const prev = plan('click the "A" Button, then click the previous Button')[1];
   assert.equal(filterOf(prev).word, 'before');
+  // One of them, or as many as the line says: never every one after it.
+  const at = (line: string) =>
+    (plan(`click the "A" Button, then ${line}`)[1].lex as { query: { position: unknown } }).query.position;
+  assert.deepEqual(at('click the next Button'), { n: 1 });
+  assert.deepEqual(at('click the previous Button'), { n: 1, fromEnd: true });
+  assert.deepEqual(at('click the next 2 Buttons'), { n: 1, to: { n: 2 } });
+  assert.deepEqual(at('click the previous 2 Buttons'), { n: 2, fromEnd: true, to: { n: 1, fromEnd: true } });
 });
 
 test('next and previous tabs are positions from the current tab', () => {

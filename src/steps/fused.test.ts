@@ -83,3 +83,14 @@ test('a thing definition finds nothing when the line runs; the next step holds i
   assert.ok(held);
   assert.equal(data.get('btn'), undefined);
 });
+
+test('a given value read through a type is what the type gives', async () => {
+  await pb('save "rgb(255, 0, 0)" as "painted"');
+  await pb('given "five" is "5" number');
+  await pb('given "red" is "{{painted}}" hex');
+  let got: unknown[] = [];
+  await pb('save "z" as "chain"', async () => {
+    got = [resolve('{{five}}'), resolve('{{red}}')];
+  });
+  assert.deepEqual(got, [5, '#ff0000']);
+});

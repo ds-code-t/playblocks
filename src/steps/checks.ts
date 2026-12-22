@@ -2,10 +2,12 @@
 // surface says a person sees of an element (`Seen`) and the values the kit resolves, waits by
 // looking again until the claim holds or the step's time runs out, and fails saying what it saw.
 // It fails softly where the mode word's meaning says so.
+import { finishedSteps } from '../data/index.ts';
 import { type Description, categoryWord, seeksUnseen } from '../element-types/index.ts';
 import { compareStated, textMatches } from '../lexicon/index.ts';
 import { PbError } from '../registry/index.ts';
 import { forUse } from '../template/index.ts';
+import { statusIs, stepStatus } from './background.ts';
 import { type DoKit, defineDoer } from './doers.ts';
 import { listOf, said as stepSaid, type StepAction, type Target, targetLabel } from './grammar.ts';
 import { carriesTag, stepEngine, wordFormsOf } from './core.ts';
@@ -61,6 +63,7 @@ async function claim(a: StepAction, k: DoKit): Promise<void> {
   const not = !!a.not;
   const v = a.value !== undefined ? k.text(a.value) : undefined;
   if (a.chain) return chain(a, k);
+  if (asksStep(a.target)) return ofStep(a, a.target, k);
   if (a.tense) {
     if (!k.past) throw new PbError('E_UNSUPPORTED', `"${stepSaid(a)}" looks back in a browser's timeline`);
     return k.past(a);
@@ -109,6 +112,53 @@ async function claim(a: StepAction, k: DoKit): Promise<void> {
   const t = a.target!;
   if (!('it' in t) && !listOf(t) && isMany(t as Description)) return tally(a, t as Description, v, k);
   return one(a, t, v, k);
+}
+
+/** Whether a claim is asked of a step of the test: a type that runs and comes to an end is no element. */
+const asksStep = (t: Target | undefined): t is Description =>
+  !!t && !('it' in t) && !listOf(t) && !!t.category && carriesTag('type', t.category, 'runnable');
+
+/**
+ * A claim about a named step or a flow's run (`the "Upload" Step is passed`, `no Step is failed`):
+ * the run's record of it answers, never the page. Looked at again until it holds, since a step may be
+ * running in the background; one that has not run is no answer, except to whether it exists.
+ */
+async function ofStep(a: StepAction, d: Description, k: DoKit): Promise<void> {
+  const not = !!a.not;
+  const many = isMany(d);
+  const exists = a.expect === 'exists';
+  const cannot = (why: string) =>
+    new PbError('E_UNSUPPORTED', `${stepSaid(a)}: ${why}`, {
+      possibleCause:
+        'this may be because a check asks the record of a step, by its name, how it stands now: ensure the "Upload" Step is passed',
+    });
+  if (d.text === undefined && !many) throw cannot('the step has no name here');
+  if (!d.exact || d.context.length || d.ordinal !== undefined)
+    throw cannot('a step is found by its whole name, not by a place or a part of it');
+  for (const state of [...d.states, ...(exists ? [] : [a.expect ?? ''])])
+    if (statusIs('', state) === undefined)
+      throw cannot('a step is running, finished, passed or failed, and has nothing else to ask of it');
+  const names = d.text === undefined ? undefined : [k.text(d.text)];
+  let ran: string[] = [];
+  let ok: string[] = [];
+  const held = await lookUntil(k, async () => {
+    ran = (names ?? finishedSteps()).filter((n) => {
+      const s = stepStatus(n);
+      return s !== '' && d.states.every((state) => statusIs(s, state));
+    });
+    ok = ran.filter((n) => (exists || statusIs(stepStatus(n), a.expect!)) !== not);
+    if (many) return quantityHolds(d, ran.length, ok.length);
+    return exists ? !!ran.length !== not : ok.length > 0;
+  });
+  if (held) return;
+  if (many) throw new PbError('E_ASSERT', `${stepSaid(a)}: it holds for ${ok.length} of ${ran.length} steps`);
+  const name = names![0];
+  if (!ran.length)
+    throw new PbError('E_NOT_FOUND', `${stepSaid(a)}: nothing named "${name}" has run`, {
+      possibleCause:
+        'this may be because the step has another name, or has not started yet (a step is named with { name: "Upload" }; a flow has its own name)',
+    });
+  throw new PbError('E_ASSERT', `the "${name}" Step is ${stepStatus(name)}; expected ${stepSaid(a)}`);
 }
 
 /** `ensure A and B`, `ensure A or B`: each a condition, looked at again until the chain holds. */

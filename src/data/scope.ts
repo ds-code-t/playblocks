@@ -39,11 +39,20 @@ function nextValueId(): string {
 
 /** Set by context.ts: the step or flow a save is made from, and the current test's title. */
 let savingFrom: () => { from: string; test?: string } = () => ({ from: '' });
-// Where a value was saved from is a sentence, which may hold a secret typed into it: the
-// template module hands in its masking, which data cannot import.
-let maskFrom: (s: string) => string = (s) => s;
-export function useFromMask(fn: (s: string) => string): void {
-  maskFrom = fn;
+// Where a value was saved from is a sentence, which may hold a secret typed into it, and so may a
+// step's error: the template module hands in its masking, which data cannot import.
+let maskWords: (s: string) => string = (s) => s;
+export function useTextMask(fn: (s: string) => string): void {
+  maskWords = fn;
+}
+/** An error a step throws, with no secret in its words: Playwright's own reports show it as it is thrown. */
+export function maskError(e: unknown): void {
+  if (!(e instanceof Error)) return;
+  const words = e as unknown as Record<string, unknown>;
+  for (const k of ['message', 'stack', 'possibleCause']) {
+    const said = words[k];
+    if (typeof said === 'string' && maskWords(said) !== said) words[k] = maskWords(said);
+  }
 }
 // A saved value's masked spans keep only their key: the template module hands in
 // its sealing, which data cannot import.
@@ -219,7 +228,7 @@ export class Scope {
     this.meta.set(key, {
       id: had?.id ?? nextValueId(),
       at: new Date().toISOString(),
-      from: maskFrom(by.from),
+      from: maskWords(by.from),
       ...(by.test ? { test: by.test } : {}),
       attrs: had?.attrs ?? [],
     });

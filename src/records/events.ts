@@ -10,6 +10,7 @@ import { PbError } from '../registry/index.ts';
 import {
   MASK,
   maskDeep,
+  maskValue,
   onFill,
   onResolve,
   onSecret,
@@ -111,13 +112,13 @@ onResolve((e) => {
     type: 'resolve',
     ref: e.ref,
     layers: e.layers,
-    value: e.secret ? MASK : cutValue(maskDeep(e.value)),
+    value: e.secret ? MASK : cutValue(maskValue(e.value)),
     ...(e.inputs
       ? {
           inputs: e.inputs.map((x) => ({
             name: x.name,
             layer: x.layer,
-            value: e.secret ? MASK : cutValue(maskDeep(x.value), 300),
+            value: e.secret ? MASK : cutValue(maskValue(x.value), 300),
           })),
         }
       : {}),
@@ -149,11 +150,11 @@ onStepMeta((m) => {
   recordEvent({ type: 'step', ...m });
 });
 onSave((e) => {
-  recordEvent({ type: 'save', key: e.key, to: e.scope, value: cutValue(maskDeep(e.value)) });
+  recordEvent({ type: 'save', key: e.key, to: e.scope, value: cutValue(maskValue(e.value)) });
 });
 // A value a name's filter rule skipped is not an error, but the log says why it never arrived.
 onSkip((e) => {
-  recordEvent({ type: 'skip', key: e.key, rule: e.rule, value: cutValue(maskDeep(e.value)) });
+  recordEvent({ type: 'skip', key: e.key, rule: e.rule, value: cutValue(maskValue(e.value)) });
 });
 
 // Secrets resolved in this worker are reported as hashes so the reporter can mask them.

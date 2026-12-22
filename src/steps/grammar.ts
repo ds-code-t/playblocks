@@ -17,6 +17,7 @@ import {
   writeReading,
 } from '../backbone/index.ts';
 import type { KeysBySystem, MousePath } from '../driver/index.ts';
+import type { StepState } from './background.ts';
 import type { Tense } from './tense.ts';
 import { afterFailureSlot, bindLine, describeText, wheneverReading } from './bind.ts';
 import { stepEngine, verbRead } from './core.ts';
@@ -342,8 +343,11 @@ export interface StepAction {
    * into watches it while its nested steps run.
    */
   whenever?: WheneverRow;
-  /** save "x" mask as "k" (written after the value): the value is stored as that data type. */
-  saveType?: 'mask' | 'raw' | 'key';
+  /**
+   * The written values of the phrase that are read through value types (`"hunter2" mask`,
+   * `"{{d}}" date text`): each as the plan holds it, with its types in turn.
+   */
+  readAs?: { written: string; types: string[] }[];
   /** Keys held during a click (shift-click, click ... holding "Control"). */
   modifiers?: string[];
   /** The mouse button of a click, when not the left one. */
@@ -389,7 +393,7 @@ export interface StepAction {
   /** run... in the background: start it and move straight on. */
   background?: boolean;
   /** wait until the "X" step has finished / is running / has passed / has failed. */
-  stepState?: 'finished' | 'running' | 'passed' | 'failed';
+  stepState?: StepState;
   /** wait for loading to finish */
   loading?: boolean;
   /** wait for the Download: the next file the page downloads, saved with the run. */

@@ -71,3 +71,26 @@ test('alphanumerically: only the letters and digits count', async () => {
   await assert.rejects(run('ensure "ab 12-C" equals "AB-12 c"'));
   await assert.rejects(run('ensure "ab 13-C" alphanumerically equals "AB-12 c"'));
 });
+
+test('before and after go by the page’s order, whatever holds each; next and previous take the nearest', async () => {
+  const p = await browser.newPage();
+  const rows = [1, 2, 3, 4, 5].map((n) => `<div>Row ${n} <button id="${n}">Delete</button></div>`).join('');
+  await p.setContent(
+    `<section><div><button id="deep">Deep</button></div></section>${rows}<button id="last">Last</button>
+    <script>const said = []; onclick = (e) => said.push(e.target.id);</script>`,
+  );
+  const pressed = async (line: string) => {
+    await p.evaluate('said.length = 0');
+    await runSentence(p, line, { timeout: 1200 });
+    return p.evaluate('said.join()');
+  };
+  assert.equal(await pressed('click the 2nd "Delete" Button, then click the next "Delete" Button'), '2,3');
+  assert.equal(await pressed('click the 4th "Delete" Button, then click the previous Button'), '4,3');
+  assert.equal(await pressed('click the "Deep" Button, then click the next 2 Buttons'), 'deep,1,2');
+  assert.equal(await pressed('click the "Last" Button, then click the previous 2 Buttons'), 'last,4,5');
+  assert.equal(await pressed('click the "Deep" Button, then click the next Button'), 'deep,1');
+  // A few things found at different depths are counted in the page's order.
+  assert.equal(await pressed('click the 1st Button'), 'deep');
+  assert.equal(await pressed('click the last Button'), 'last');
+  await p.close();
+});

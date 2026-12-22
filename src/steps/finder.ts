@@ -154,7 +154,8 @@ function targetQuery(t: Exclude<Target, { it: true }>, readingOrder = false): { 
       every: false,
     };
     const plain = !rest.context.length && !rest.states.length && rest.text === undefined;
-    const q: Query = plain ? pic! : { op: 'and', args: [parseQuery(pic!), thingQuery(rest)] };
+    const named = parseQuery(pic!);
+    const q: Query = plain ? named : { op: 'and', args: [named, thingQuery(rest)] };
     return { q, ordinal: t.every ? undefined : t.ordinal };
   }
   if (pic && hasPicture(pic)) {
@@ -162,7 +163,8 @@ function targetQuery(t: Exclude<Target, { it: true }>, readingOrder = false): { 
       fromType && t.text !== undefined
         ? thingQuery({ ...t, category: undefined, ordinal: undefined, every: false })
         : undefined;
-    const q: Query = rest ? { op: 'and', args: [rest, parseQuery(pic)] } : pic;
+    const drawn = parseQuery(pic);
+    const q: Query = rest ? { op: 'and', args: [rest, drawn] } : drawn;
     return { q, ordinal: t.every ? undefined : t.ordinal };
   }
   // On a desktop the ordinal counts the drawn boxes in reading order, so it is kept apart

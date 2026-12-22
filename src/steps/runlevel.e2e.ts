@@ -20,11 +20,16 @@ export default profile({
 `;
 
 // The ledger is the library's calls and a flow's option.
-const SPEC = `import { flow, ledger, recordInLedger, test } from 'playblocks';
-const pay = flow('Pay', { ledger: 'payments' }, async () => { throw new Error('card declined'); });
+const SPEC = `import { data, flow, ledger, pb, recordInLedger, test } from 'playblocks';
+const CARD = ['4111', 'Q9z7'].join('-');
+const pay = flow('Pay', { ledger: 'payments' }, async () => {
+  await pb('save "' + CARD + '" kept secret as "card"');
+  throw new Error('card declined ' + data.get('card'));
+});
 test('writes and reads the ledger', async ({ page }) => {
   await page.setContent('<p>hi</p>');
-  recordInLedger('account service', 'service down: 503');
+  await pb('save "' + CARD + '" kept secret as "card"');
+  recordInLedger('account service', 'service down: 503 for ' + CARD);
   if (!ledger({ key: 'account service', since: '1h' }).length) throw new Error('not in the ledger');
 });
 test('a failing flow records once', async () => {
@@ -87,7 +92,9 @@ test('launch names, health checks with the run summary, the ledger and crash-saf
     .split('\n')
     .map((l) => JSON.parse(l));
   assert.deepEqual(lines.map((l) => l.key).sort(), ['account service', 'payments']);
-  assert.match(lines.find((l) => l.key === 'payments').text, /Pay failed: card declined/);
+  // What a test keeps secret is masked in it, so publishing (a copy of this file) shares none.
+  assert.equal(lines.find((l) => l.key === 'payments').text, 'Pay failed: card declined ******');
+  assert.equal(lines.find((l) => l.key === 'account service').text, 'service down: 503 for ******');
   assert.equal(lines[0].launchName, 'Nightly checkout');
   assert.equal(JSON.parse(readFileSync(join(dead, 'launch.json'), 'utf8')).interrupted, true);
   // A later run asks the ledger; a stopping health check stops a run before any test.

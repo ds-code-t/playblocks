@@ -37,6 +37,9 @@ test('catalog, layers, history, named steps, run step', async ({ page }) => {
   expect(resolve('{{Sign in.signedIn}}')).toBe('Ada');
   // Named selectors and categories from a selectors file.
   await pb('ensure the @ui.nameBox is visible');
+  await pb('click the @ui.nameBox');
+  await pb('set the @ui.nameBox to "Ada"');
+  await pb('ensure the @ui.nameBox is "Ada"');
   await pb('ensure the "Name" Entry is "Ada"');
   // Pinned layers.
   expect(resolve('{{data:users.admin.name}}')).toBe('Ada');

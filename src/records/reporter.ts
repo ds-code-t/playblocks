@@ -24,7 +24,7 @@ import type {
   TestResult,
   TestStep,
 } from '@playwright/test/reporter';
-import { addSecret, maskDeep, maskText } from '../template/index.ts';
+import { maskDeep, maskText } from '../template/index.ts';
 import { type ErrorScope, eventsFile, hashSecret, type StampedEvent, shortHash, stepId } from './events.ts';
 import { gitInfo } from './git.ts';
 import type { EntityRecord, ErrorRecord, LaunchRecord, RunRecord, StepRecord } from './model.ts';
@@ -133,7 +133,6 @@ export default class PlayBlocksReporter implements Reporter {
 
   constructor(opts: ReporterOptions = {}) {
     this.#opts = opts;
-    for (const [k, v] of Object.entries(process.env)) if (k.startsWith('PLAYBLOCKS_SECRET_')) addSecret(v);
   }
 
   printsToStdio(): boolean {

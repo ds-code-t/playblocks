@@ -44,6 +44,10 @@ export function asKey(v: unknown): KeyName {
 const DATA_VALUE_TYPES = ['raw', 'mask', 'key'] as const;
 type DataValueType = (typeof DATA_VALUE_TYPES)[number];
 
+/** Whether a value type is one of these (any other is the lexicon's). */
+export const isDataValueType = (type: string): type is DataValueType =>
+  (DATA_VALUE_TYPES as readonly string[]).includes(type);
+
 /**
  * Read a value as one of the data value types: `raw` wraps it so nothing inside ever resolves, `mask`
  * stores it under a key and gives the key's wrapper, `key` makes it a name. A named element is read

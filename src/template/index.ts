@@ -29,6 +29,8 @@ export {
   addSecret,
   dropMasks,
   maskMap,
+  maskValue,
+  maskWritten,
   screenMasks,
   useMaskShort,
   MASK,
@@ -66,7 +68,14 @@ export {
   refreshReserved,
   staleReserved,
 } from './reserved.ts';
-export { asKey, convertDataType, carriedType, isKey, KeyName } from './valuetypes.ts';
+export {
+  asKey,
+  convertDataType,
+  carriedType,
+  isDataValueType,
+  isKey,
+  KeyName,
+} from './valuetypes.ts';
 export { fillTemplateForms, fillWildcards, lazyValue, registerSlotCategory, templateForms } from './forms.ts';
 /** The reading of a reference (what the Workbench's pills show), the one the page loads too. */
 export * as reference from './reference.ts';

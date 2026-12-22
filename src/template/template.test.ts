@@ -4,7 +4,16 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { tempDir } from '../../scripts/testkit.ts';
 import { data, withScope } from '../data/index.ts';
-import { MASK, maskText, registerSource, resolve, resolveDeep, scan } from './index.ts';
+import {
+  MASK,
+  maskText,
+  maskValue,
+  maskWritten,
+  registerSource,
+  resolve,
+  resolveDeep,
+  scan,
+} from './index.ts';
 
 const values = {
   customer: { name: 'Ava', address: { city: 'Tucson' } },
@@ -176,6 +185,44 @@ test('unfilled templates are noted from the parse, never from braces inside a va
   // A deep resolve gathers them from the whole value.
   resolveDeep({ a: 'x {{one}}', b: ['{{two}} y', '{{three}}'] }, { values: { three: 3 } });
   assert.deepEqual(takeHoles(), ['{{one}}', '{{two}}']);
+  // One reference that is the whole text gives null, and is noted too: a name in the run as any other.
+  for (const ref of ['{{name}}', '{{run: name}}', '{{step,test: name}}']) {
+    assert.equal(r(ref), null);
+    assert.deepEqual(takeHoles(), [ref]);
+  }
+  // A null, and an empty text, are values.
+  r('{{none}}', { values: { none: null } });
+  assert.deepEqual(takeHoles(), []);
+  r('{{$default(name, "Guest")}}');
+  assert.deepEqual(takeHoles(), []);
   // Filled later: the saved text resolves again.
   assert.equal(r(r('Hi {{name}}') as string, { values: { name: 'Ada' } }), 'Hi Ada');
+});
+
+test('a stored value that is one reference finding nothing is unfilled itself', async () => {
+  const { takeHoles } = await import('./index.ts');
+  await withScope('test', 'stored', () => {
+    data.set('ada', { greeting: '{{nobody}}', city: 'Rome' });
+    assert.equal(resolve('{{ada.greeting}}'), null);
+    assert.deepEqual(takeHoles(), ['{{ada.greeting}}']);
+    assert.equal(resolve('Hi {{ada.greeting}} of {{ada.city}}'), 'Hi {{ada.greeting}} of Rome');
+    assert.deepEqual(takeHoles(), ['{{ada.greeting}}']);
+    assert.equal(resolve('{{$default(ada.greeting, "Hello")}}'), 'Hello');
+    assert.deepEqual(takeHoles(), []);
+    data.set('nobody', 'Hey');
+    assert.equal(resolve('{{ada.greeting}}'), 'Hey');
+  });
+});
+
+test('what a line masks where it writes it is a secret before the line runs', () => {
+  maskWritten(
+    'enter {{$mask("wr1tten-a")}} and "[~mask: wr1tten-b~]" and {{$mask(token)}} {{$mask(48151623)}}',
+  );
+  assert.equal(maskText('wr1tten-a, wr1tten-b, token'), `${MASK}, ${MASK}, token`);
+  // A value a test holds is masked when it is a number too; any other number stays one.
+  assert.deepEqual(maskValue({ pin: 48151623, pins: [48151623, 4815], id: '48151623' }), {
+    pin: MASK,
+    pins: [MASK, 4815],
+    id: MASK,
+  });
 });

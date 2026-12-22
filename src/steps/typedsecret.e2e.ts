@@ -1,6 +1,7 @@
 // A secret typed into a page that repeats it at each key: on the page as text, as new elements, late
 // and now and then, in its console, its requests, its address and its title. What a run keeps holds
-// none of its beginnings, and still says what the page showed in the end and what came after.
+// none of its beginnings, and still says what the page showed in the end and what came after. And a
+// secret a line marks itself, or an error names: no file a run leaves holds it, Playwright's included.
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
@@ -87,8 +88,11 @@ test('a run keeps no beginning of a secret the page repeats as it is typed', asy
   const rows = files.find(([p]) => /watch.*\.ndjson$/.test(p) && p.includes('playblocks-results'))![1];
   const told: string[] = [];
   for (const [p, text] of files) {
-    if (p.endsWith('last-run.json')) continue; // Playwright's own report
-    for (const m of text.matchAll(/(typed |then |late |for |Find |q=|"|as|made|>)ZQ?(?![\w])|ZQ7/g))
+    // A database holds bytes that are no text: one letter in them says nothing.
+    const begins = p.endsWith('.db')
+      ? /(typed |then |late |for |Find |q=)ZQ?(?![\w])|ZQ7/g
+      : /(typed |then |late |for |Find |q=|"|as|made|>)ZQ?(?![\w])|ZQ7/g;
+    for (const m of text.matchAll(begins))
       told.push(`${relative(dir, p)}: ${text.slice(Math.max(0, m.index - 40), m.index + 30)}`);
   }
   assert.deepEqual(told, []);
@@ -116,24 +120,71 @@ test('a run keeps no beginning of a secret the page repeats as it is typed', asy
   assert.match(record, /\*{6}/);
 });
 
-test('a value a step itself marks as a secret is masked in its own row too, and in its error', async (t) => {
+/** Each way a line itself says a value is a secret, and an error that names one, wherever it is thrown. */
+const MARKED = `import { data, flow, inBackground, pb, step, test } from 'playblocks';
+// Put together here, so the test's own source, which a report quotes, holds none of them.
+const secret = (n) => ['hun', 'ter2-', n].join('');
+const HTML = '<label>Note <input></label><button onclick="prompt(1)">Ask</button>';
+const refuse = flow('Refuse', {}, async () => { throw new Error('card ' + secret('flow') + ' refused'); });
+test('marked', async ({ page }) => {
+  await page.route('https://shop.test/**', (r) => r.fulfill({ contentType: 'text/html', body: HTML }));
+  await page.goto('https://shop.test/');
+  await pb('enter {{$mask("' + secret('function') + '")}} into the "Note" Textbox');
+  await pb('enter "[~mask: ' + secret('tag') + '~]" into the "Note" Textbox');
+  await pb('enter "' + secret('typed') + '" mask into the "Note" Textbox');
+  await pb('set the "Note" Textbox to "' + secret('set') + '" mask');
+  await pb('log "' + secret('log') + '" mask');
+  await pb('given "pin" is "' + secret('given') + '" mask');
+  await pb('set the "Note" Textbox to "{{pin}}"');
+  await pb('save "' + secret('kept') + '" kept secret as "k"');
+  await pb('click the "Ask" Button, then answer "' + secret('dialog') + '" mask to the Dialog');
+  await pb('set the Browser "token" cookie to "' + secret('cookie') + '" mask');
+  await pb('verify the "Note" Textbox is "' + secret('check') + '" mask', { timeout: 200 });
+  await pb('if the "Gone" Button exists, enter "' + secret('unreached') + '" mask into the "Note" Textbox');
+  await pb('log {{$mask(' + [4815, 162342].join('') + ')}}');
+  await pb('fail the test with "' + secret('fail') + '" mask');
+});
+test('in a step', async () => {
+  await pb('save "' + secret('step') + '" kept secret as "k"');
+  await step('refused', async () => { throw new Error('card ' + data.get('k') + ' refused'); });
+});
+test('in a flow', async () => {
+  await pb('log "' + secret('flow') + '" mask');
+  await refuse({});
+});
+test('in the background', async () => {
+  await pb('log "' + secret('behind') + '" mask');
+  inBackground('Upload', async () => { throw new Error('card ' + secret('behind') + ' refused'); });
+});
+test('outside every step', async () => {
+  await pb('save "' + secret('bare') + '" kept secret as "k"');
+  throw new Error('card ' + data.get('k') + ' refused');
+});
+test('a variable', async () => {
+  throw new Error('card ' + process.env.PLAYBLOCKS_SECRET_CARD + ' refused');
+});
+`;
+
+test("what a run leaves, Playwright's own report too, holds no secret a line marks and no error's", async (t) => {
   const dir = freshProject(t, {
     'playwright.config.ts':
       "import { defineConfig } from 'playblocks';\nexport default defineConfig({ workers: 1 });\n",
-    't.spec.ts': `import { group, pb, test } from 'playblocks';
-test('marked', async ({ page }) => {
-  await page.setContent('<label>Note <input></label>');
-  await pb('enter {{$mask("hunter2")}} into the "Note" Textbox');
-  await group('refused', async () => { throw new Error('card hunter2 refused'); });
-});
-`,
+    't.spec.ts': MARKED,
   });
-  await assert.rejects(runTests(dir, {}));
-  const kept = filesOf(dir).filter(([p]) => /playblocks-results|playblocks-events/.test(p));
+  await assert.rejects(runTests(dir, {}, { ...process.env, PLAYBLOCKS_SECRET_CARD: SECRET }), /6 failed/);
+  const files = filesOf(dir);
   assert.deepEqual(
-    kept
-      .filter(([p, text]) => !/spec\.ts|\.md$/.test(p) && text.includes('hunter2'))
-      .map(([p]) => relative(dir, p)),
+    files.flatMap(([p, text]) =>
+      [...new Set(text.match(/hunter2-\w*|ZQ7x\S*|4815162342/g))].map((s) => `${relative(dir, p)}: ${s}`),
+    ),
     [],
   );
+  // A picture is named after its step, so its file's name tells the step too.
+  assert.deepEqual(
+    (readdirSync(dir, { recursive: true }) as string[]).filter((p) => /hunter2/.test(p)),
+    [],
+  );
+  const report = files.find(([p]) => p.endsWith('last-run.json'))![1];
+  assert.match(report, /enter \\"\*{6}\\" mask into the \\"Note\\" Textbox/);
+  assert.ok((report.match(/"message": "Error: card \*{6} refused/g) ?? []).length >= 4);
 });

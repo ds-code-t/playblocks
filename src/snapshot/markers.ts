@@ -5,6 +5,7 @@
  * named Error, Warning or Info sets how a marker looks; these are the defaults.
  */
 import { byIdFrom } from './ids.ts';
+import { pageOrder } from './order.ts';
 import type { Snapshot } from './snapshot.ts';
 import type { SNode } from './model.ts';
 
@@ -74,10 +75,7 @@ export function markersIn(
 
 /** A marker belongs to the control nearest before it (or, with none before, the one after). */
 function ownedBy(m: Element, el: Element, ctrls: Element[]): boolean {
-  const FOLLOWING = 4;
-  const before = ctrls.filter((c) => c.compareDocumentPosition(m) & FOLLOWING);
-  const near = before.length
-    ? before[before.length - 1]
-    : ctrls.find((c) => m.compareDocumentPosition(c) & FOLLOWING);
+  const before = ctrls.filter((c) => pageOrder(c, m) < 0);
+  const near = before.length ? before[before.length - 1] : ctrls.find((c) => pageOrder(m, c) < 0);
   return !near || near === el || el.contains(near) || near.contains(el);
 }

@@ -34,7 +34,7 @@ export { type DataFixtures, expect, test } from './fixture.ts';
 export { syncPost } from './syncpost.ts';
 export { type DataHandle, data, runData } from './handle.ts';
 export { isMissing, parsePath, pathHead, selectPath, walk } from './path.ts';
-export { onSave, Scope, useFromMask, useSaveSeal, type ValueMeta } from './scope.ts';
+export { maskError, onSave, Scope, useTextMask, useSaveSeal, type ValueMeta } from './scope.ts';
 export { yaml } from './yaml.ts';
 export {
   catalog,
@@ -47,6 +47,7 @@ export {
 } from './catalog.ts';
 export {
   finishedStep,
+  finishedSteps,
   finishStep,
   onStepRecord,
   overrideValues,

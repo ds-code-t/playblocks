@@ -7,6 +7,7 @@ import { categoryList, typeTags } from '../element-types/index.ts';
 import { PbError } from '../registry/index.ts';
 import { verbRead } from './core.ts';
 import { type StepAction, type Target, word } from './grammar.ts';
+import { textReadAs, valueReadAs } from './readas.ts';
 import type { Surface } from './surface.ts';
 
 /** What a doer is given: the surface in force and how values are read there. */
@@ -88,7 +89,18 @@ export function doerOf(a: StepAction): Doer | undefined {
   const x = doers.get(a.word);
   if (!x || (x.takes && !x.takes(a))) return undefined;
   const need = bareNeed(a);
-  return need ? (p, k) => x.d(p, needing(k, p, need)) : x.d;
+  return (p, k) => {
+    const kit = p.readAs ? readingAs(k, p) : k;
+    return x.d(p, need ? needing(kit, p, need) : kit);
+  };
+}
+
+/** The kit reading each slot of the phrase through the value types it is written with. */
+function readingAs(k: DoKit, a: StepAction): DoKit {
+  return Object.create(k, {
+    text: { value: (v: string | undefined, how?: string) => textReadAs(a, v, k.text(v, how)) },
+    value: { value: (v: string) => valueReadAs(a, v, k.value(v)) },
+  });
 }
 
 /**

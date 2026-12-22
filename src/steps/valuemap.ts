@@ -6,13 +6,13 @@ import {
   getTestScope,
   readRunStore,
   type Scope,
-  useFromMask,
+  useTextMask,
   type ValueMeta,
 } from '../data/index.ts';
-import { maskDeep, maskText } from '../template/index.ts';
+import { maskText, maskValue } from '../template/index.ts';
 
-// A sentence a value was saved from shows with its secrets masked, as logs do.
-useFromMask(maskText);
+// A sentence a value was saved from, and a step's error, show with their secrets masked, as logs do.
+useTextMask(maskText);
 
 export interface ValueEntry extends ValueMeta {
   key: string;
@@ -22,7 +22,7 @@ export interface ValueEntry extends ValueMeta {
 }
 
 const shown = (v: unknown): { value: unknown; masked?: boolean } => {
-  const m = maskDeep(v);
+  const m = maskValue(v);
   return JSON.stringify(m) === JSON.stringify(v) ? { value: m } : { value: m, masked: true };
 };
 

@@ -28,7 +28,7 @@ import {
   playwrightProxy,
 } from '../config/index.ts';
 import { PbError } from '../registry/index.ts';
-import { dropMasks, dropMaskStore, resolve } from '../template/index.ts';
+import { dropMasks, dropMaskStore, maskDeep, resolve } from '../template/index.ts';
 import { writeHeldFrames } from './frames.ts';
 import { recordDeltas, type StepMode, usePage } from './run.ts';
 import { closeTestSessions, registerBrowser, registerTestSession } from './session.ts';
@@ -220,6 +220,11 @@ export const test: TestType<
             code: 'PLAYBLOCKS_PUBLISH',
           });
         }
+        // An error thrown outside every step: Playwright's own reports show it without its secrets.
+        info.errors.forEach((e, i) => {
+          info.errors[i] = maskDeep(e);
+        });
+        await finishWatch(info).catch(() => {});
         // The test's own masked values leave the mask map; the run's stay.
         const own = getTestScope(info);
         if (own) {
@@ -227,7 +232,6 @@ export const test: TestType<
           // The texts behind its mask keys go with it too.
           dropMaskStore(own);
         }
-        await finishWatch(info).catch(() => {});
         await closeTestSessions(info);
         // Apps the test launched are closed; windows it only found stay open.
         await closeTestApps(info);

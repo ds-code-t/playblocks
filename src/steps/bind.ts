@@ -124,6 +124,28 @@ function slotText(r: Reading | undefined): string | undefined {
   return undefined;
 }
 
+/** The value types a value is read through, in turn (`"{{x}}" date text`: as a date, then as text). */
+const typesOf = (r: N): string[] =>
+  many(r.parts).flatMap((p) => {
+    const type = isNode(p) ? str(p.type) : undefined;
+    return type ? [type] : [];
+  });
+
+/** The written values under a reading that are read through value types, as the plan says them. */
+function readAs(r: Reading): Pick<StepAction, 'readAs'> {
+  const found: NonNullable<StepAction['readAs']> = [];
+  const look = (x: unknown): void => {
+    if (Array.isArray(x)) x.forEach(look);
+    else if (isNode(x)) {
+      if (idOf(x) === 'lit.typed' || idOf(x) === 'ref.typed')
+        found.push({ written: slotText(x) ?? '', types: typesOf(x) });
+      else Object.values(x).forEach(look);
+    }
+  };
+  look(r);
+  return found.length ? { readAs: found } : {};
+}
+
 /** A piece of the line as it was written (`2 megabytes`). */
 function writtenText(r: N, c: BindCtx): string {
   return c.line.slice(r.at, endAt(r) ?? r.at).trim();
@@ -388,9 +410,8 @@ function operand(r: Reading, c: BindCtx): Operand {
     case 'lit.typed':
     case 'ref.typed': {
       const base = litValue(r.of as string);
-      // Each type in turn: `"{{x}}" date text` reads it as a date, then writes that as text.
-      const types = many(r.parts).map((p) => (isNode(p) ? str(p.type) : undefined));
-      const via = types.slice(0, -1).filter((t): t is string => !!t);
+      const types = typesOf(r);
+      const via = types.slice(0, -1);
       return { ...base, vtype: types.at(-1), ...(via.length ? { via } : {}) };
     }
     case 'lit.amount':
@@ -462,15 +483,15 @@ function thingOf(r: N, c: BindCtx): Operand {
   }
   if (r.number === 'many') t.plural = true;
   // `next` and `previous` are positions from "it":
-  // `the next Button` is the first Button after it, `the previous Button` the last one before it.
+  // `the next Button` is the first Button after it, `the previous 2 Buttons` the last two before it.
   const word = isNode(r.position) && idOf(r.position) === 'position.end' ? str(r.position.word) : undefined;
-  if (word === 'next' || word === 'previous') {
+  if (isNode(r.position) && (word === 'next' || word === 'previous')) {
     t.filters.push({
       kind: 'couple',
       word: word === 'next' ? 'after' : 'before',
       object: { kind: 'it', word: 'it' },
     });
-    if (word === 'previous') t.position = { n: 1, fromEnd: true };
+    t.position = positionOf({ ...r.position, word: word === 'next' ? 'first' : 'last' }, c.line);
   } else if (isNode(r.position)) {
     const pos = positionOf(r.position, c.line);
     if (!pos)
@@ -976,7 +997,7 @@ function bareCheck(subject: Operand): Check | undefined {
 }
 
 function assertOf(check: N | Reading, mode: string | undefined, c: BindCtx, actor?: Reading): StepAction {
-  const a = assertOf0(check, mode, c);
+  const a = { ...assertOf0(check, mode, c), ...readAs(check) };
   // A check's reading is the step it is, with its mode word: `ensure the Row is checked`.
   a.reading ??= {
     is: 'step.check',
@@ -1145,6 +1166,13 @@ function assertOf0(check: N | Reading, mode: string | undefined, c: BindCtx): St
     !stateAskedOf(b.claim.state).includes('value')
   )
     subject = { kind: 'thing', states: [], filters: [], article: 'the', name: subject, type: 'Element' };
+  // A step's record answers a check on it (`checks.ts`), and it says how the step stands now.
+  const onStep =
+    subject.kind === 'thing' &&
+    !!subject.type &&
+    wordsTagged(c.engine.defs, 'runnable').includes(subject.type);
+  if (onStep && (b.past || b.within !== undefined))
+    throw cannot(r, c.line, 'a step is asked how it stands now, not how it stood');
   if (b.past) return pastOf2(base, subject, b, r, c);
   // A value compared with a list of values (`"b" is "a" or "b" or "c"`): the runner's own list
   // comparison (each, or any, by the joining word).
@@ -1273,9 +1301,23 @@ function assertOf0(check: N | Reading, mode: string | undefined, c: BindCtx): St
       if (cl.is) return { ...base, target: d, expect: 'shows', value: valueText(cl.object), ...no };
     }
   }
+  // Each state is asked of the record; how the check fails is said once, on the whole.
+  const joined = d && onStep ? stepStates({ word: base.word, target: d }, b.claim) : undefined;
+  if (joined) return { ...joined, ...base };
   const out: StepAction = { ...base, lex: { check: { subject, claim: b.claim } as Check } };
   if (b.within !== undefined) out.within = b.within;
   return out;
+}
+
+/** States joined and asked of a step (`the "Upload" Step is passed or failed`): the runner's own chain of checks. */
+function stepStates(on: StepAction, cl: Claim): StepAction | undefined {
+  if (cl.kind === 'state') return { ...on, expect: cl.state, ...(cl.not ? { not: true } : {}) };
+  if (cl.kind !== 'all' && cl.kind !== 'any') return undefined;
+  const items = cl.items.flatMap((x) => stepStates(on, cl.not ? { ...x, not: !x.not } : x) ?? []);
+  if (items.length < cl.items.length) return undefined;
+  // Not (A or B) is not A and not B.
+  const by = (cl.kind === 'any') === !cl.not ? 'or' : 'and';
+  return { word: on.word, chain: { by, items: items.map((cond) => ({ cond })) } };
 }
 
 function opOf(cl: Extract<Claim, { kind: 'couple' }>): StepAction['op'] {
@@ -1629,18 +1671,7 @@ defineBinder('wait for', (v) => {
 function readSlot(r: Reading, v: VerbInput): Partial<StepAction> {
   if (isNode(r) && idOf(r) === 'noun.ref' && (r.word === 'it' || r.word === 'them')) return { fromIt: true };
   if (typeof r === 'string') return { value: textOf(r) };
-  if (isNode(r) && idOf(r) === 'lit.typed') {
-    const last = many(r.parts).at(-1);
-    const type = isNode(last) ? str(last.type) : undefined;
-    // A value converted to a value type with a plain form (`"{{c}}" hex`, `"{{x}}" date text`): the
-    // evaluator converts it.
-    if (many(r.parts).some((p) => isNode(p) && hasReading(str(p.type) ?? '')))
-      return { lex: { query: operand(r, v.ctx) } };
-    return {
-      value: textOf(r.of as string),
-      ...(type === 'mask' || type === 'raw' || type === 'key' ? { saveType: type } : {}),
-    };
-  }
+  if (isNode(r) && (idOf(r) === 'lit.typed' || idOf(r) === 'ref.typed')) return { value: slotText(r) };
   const o = operand(r, v.ctx);
   const d = describeThing(o);
   if (d) return { target: d };
@@ -1932,7 +1963,7 @@ function bindAction(n: N, c: BindCtx): StepAction[] {
         possibleCause: `this may be because the grammar in force adds the verb \`${w}\` and nothing says what it does; a project's own code is a code line in its test`,
       });
     // The plan keeps the word the grammar read: what it does and what it needs are that word's.
-    const s: StepAction = { ...b(input), word: wordRead(w) };
+    const s: StepAction = { ...b(input), ...readAs(n), word: wordRead(w) };
     // A path adverb is the mouse path, kept as the word read.
     const adv = str(n.adverb);
     if (adv && wordsTagged(c.engine.defs, 'path').includes(adv)) s.path = adv;
@@ -2052,15 +2083,10 @@ function bindStep(n: N, c: BindCtx): Built {
     // The thing as written, from where the reading puts it in the line (a template or quote reads as itself).
     const v = n.value as Reading;
     const text = isNode(v) ? c.line.slice(v.at, readingEnd(v) ?? c.line.length).trim() : String(v);
-    if (o.kind === 'value' && !o.vtype && o.quote !== 'regex' && o.quote !== 'kind')
+    const value = slotText(v);
+    if (o.kind === 'value' && o.quote !== 'regex' && o.quote !== 'kind' && value !== undefined)
       return {
-        actions: [
-          {
-            word: word('step.define'),
-            define: { name, text, value: o.quote === 'template' ? `{{${o.text}}}` : o.text },
-            reading: n,
-          },
-        ],
+        actions: [{ word: word('step.define'), ...readAs(n), define: { name, text, value }, reading: n }],
       };
     return { actions: [{ word: word('step.define'), ...element(o), define: { name, text }, reading: n }] };
   }

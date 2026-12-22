@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { tempDir } from '../../scripts/testkit.ts';
+import { addSecret } from '../template/index.ts';
 import {
   closeLedgerFile,
   LEDGER_DIR,
@@ -45,6 +46,21 @@ test('the ledger: text entries with who, where and when; keys shared; asked by k
     ),
   );
   assert.throws(() => ledgerWrite('', 'x', { root }));
+});
+
+test('the ledger holds no secret, and a long entry says it was cut', (t) => {
+  const root = tempDir(t, 'pb-ledger-');
+  const card = 'ZQ7x-Vault9';
+  addSecret(card);
+  ledgerWrite(`card ${card}`, `declined for ${card}`, { root, test: `pays ${card}`, flow: `pay/${card}` });
+  // The secret stands where the cut falls: masked first, so no part of it is left.
+  const long = ledgerWrite('long', `${'x'.repeat(1996)}${card}${'y'.repeat(100)}`, { root });
+  assert.equal(long.text, `${'x'.repeat(1996)}****… (cut: 2,000 of 2,102 characters)`);
+  const dir = join(root, LEDGER_DIR);
+  for (const f of (readdirSync(dir, { recursive: true }) as string[]).filter((x) => /\.jsonl?$/.test(x)))
+    assert.ok(!readFileSync(join(dir, f), 'utf8').includes('ZQ7'), f);
+  // Asked with the secret itself, it is found: what is asked is masked as what was written.
+  assert.equal(ledgerQuery({ key: `card ${card}`, text: `for ${card}` }, root).length, 1);
 });
 
 test('crash-safe: a run that died is found by the next run on this machine and marked interrupted', async (t) => {

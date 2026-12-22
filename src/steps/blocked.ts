@@ -5,6 +5,7 @@
 import { recordEvent } from '../records/index.ts';
 import { resolve } from '../template/index.ts';
 import { parseSentence } from './grammar.ts';
+import { maskLine, textReadAs } from './readas.ts';
 import { onPageBlocked } from './session.ts';
 import type { TriggerItem } from '../settings/index.ts';
 
@@ -18,7 +19,11 @@ export function dialogAnswerOf(
     const actions = parseSentence(sentence).actions;
     const a = actions.length === 1 ? actions[0] : undefined;
     if (!a?.dialog) return undefined;
-    return { action: a.dialog, ...(a.value !== undefined ? { text: String(resolve(a.value)) } : {}) };
+    maskLine(sentence, a);
+    return {
+      action: a.dialog,
+      ...(a.value !== undefined ? { text: textReadAs(a, a.value, String(resolve(a.value))) } : {}),
+    };
   } catch {
     return undefined;
   }

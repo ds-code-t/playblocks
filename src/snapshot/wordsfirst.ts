@@ -26,6 +26,7 @@ import {
 } from '../element-types/index.ts';
 import { ICON_REFS } from './iconrefs.ts';
 import { byIdFrom, naming } from './ids.ts';
+import { pageOrder } from './order.ts';
 import { INPUT_ROLES, TAG_ROLES } from './roles.ts';
 
 interface WordsQuery {
@@ -1014,19 +1015,13 @@ export function wordsFirst(q: WordsQuery, env: WordsEnv): WordsResult {
       why.push(`${behind.length} behind the open dialog`);
     }
   }
-  // Page order. A big set is ordered by one walk of each root (compareDocumentPosition on 20,000
-  // elements of a big page took 1.4 s); a small one compares pairs.
+  // Page order. A big set is ordered by one walk of each root; a small one compares pairs.
   if (found.length > 64) {
     const at = new Map<Element, number>();
     let i = 0;
     for (const r of roots) for (const e of r.querySelectorAll('*')) at.set(e, i++);
     found.sort((a, b) => (at.get(a) ?? i) - (at.get(b) ?? i));
-  } else
-    found.sort((a, b) => {
-      if (a === b) return 0;
-      const p = a.compareDocumentPosition(b);
-      return p & 4 ? -1 : p & 2 ? 1 : 0;
-    });
+  } else found.sort(pageOrder);
   if (!found.length) {
     const vg = roots
       .flatMap((r) => [...r.querySelectorAll('[aria-rowcount]')])
