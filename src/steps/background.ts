@@ -7,6 +7,7 @@
 import { test as base, type TestInfo } from '@playwright/test';
 import { finishedStep, finishStep, maskError } from '../data/index.ts';
 import { PbError } from '../registry/index.ts';
+import { ownStrand } from './focus.ts';
 import { guarded, type IfItFails, isSoft } from './outcome.ts';
 
 interface Pending {
@@ -67,7 +68,9 @@ export function inBackground(
   const how = opts.ifItFails ?? (isSoft() ? 'soft' : 'stop');
   const entry: Pending = { how, promise: Promise.resolve() };
   entry.promise = (async () => {
-    const r = await guarded(how === 'stop' ? 'ignore' : how, fn);
+    // It begins where the steps are now, and leaves them there.
+    const own = () => ownStrand(info(), fn, { background: true });
+    const r = await guarded(how === 'stop' ? 'ignore' : how, own);
     const rec = (finishedStep(name) ?? {}) as Record<string, unknown>;
     const failed = !r.ok;
     finishStep(name, {

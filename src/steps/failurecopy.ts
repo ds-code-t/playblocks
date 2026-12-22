@@ -46,6 +46,7 @@ import { type AxTreeFile, readAxTree, writtenAxTree } from './axtree.ts';
 import { checkCopy } from './copycheck.ts';
 import { cutShown, heldSecrets, told } from './heldsecrets.ts';
 import { keepFrame, keptFrame, maskedFile } from './frames.ts';
+import { tabKey } from './session.ts';
 
 const lines = new WeakMap<TestInfo, string[]>();
 const failedTarget = new WeakMap<TestInfo, string>();
@@ -135,7 +136,7 @@ export async function readFailure(
 /** The page at a failure as a frame of the run record: kept, and given back to be drawn. */
 async function keepFailureFrame(
   ti: TestInfo,
-  { file, drawing, when, ms }: FailureRead,
+  { page, file, drawing, when, ms }: FailureRead,
   name: string,
   snap?: Snapshot,
 ): Promise<{ id: string; frame: SnapshotFile; assets: Map<string, Buffer> }> {
@@ -143,7 +144,7 @@ async function keepFailureFrame(
   const { assets } = drawing;
   const frame = keptFrame(file, drawing);
   const words = () => pageWords(snap ?? new Snapshot(file));
-  const id = await keepFrame(ti, { frame, words, assets, ms }, { name }, when);
+  const id = await keepFrame(ti, { frame, words, assets, ms }, { name, tab: tabKey(ti, page) }, when);
   return { id, frame, assets };
 }
 

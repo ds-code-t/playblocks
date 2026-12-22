@@ -2,7 +2,9 @@
 // something appears, and at a failure, each as a frame of its launch folder (the `frame` entries of
 // its log). So the page after a step is the first one kept once the step was over, as long as nothing
 // else had acted on the page by then, or the last one kept as something appeared, as long as nothing
-// has acted on it since; a step whose page nobody kept has none.
+// has acted on it since; a step whose page nobody kept has none. A test may be in several tabs, one
+// after the other or at once: each page kept says which it is of, and so does each phrase, so only what
+// happened in the tab a step was in counts for it.
 //
 // This file also gives the snapshot pointers into a run their files: `snap:<run>.failure`, the page
 // at the failure, and `snap:<run>.st4`, the page after step 4.
@@ -59,6 +61,38 @@ export function stepOf(r: RunPages, st: number, ref: string): Entry {
 
 const endOf = (s: Entry): number => s.t + (s.ms ?? 0);
 
+/** The tab (or the app) an entry of the log says it is of. */
+const tabSaid = (e: Entry): string | undefined => (e.d as { tab?: string } | undefined)?.tab;
+
+/** The tab a step was in as it ended: its last phrase's, or that of the last phrase of the steps in it. */
+function tabOf(r: RunPages, st: number): string | undefined {
+  const step = r.steps.get(st);
+  if (!step) return undefined;
+  const inside = new Set([step.id]);
+  for (const s of r.steps.values()) if (s.p !== undefined && inside.has(s.p)) inside.add(s.id);
+  return r.entries
+    .filter((e) => e.k === 'phrase' && e.p !== undefined && inside.has(e.p) && tabSaid(e))
+    .map(tabSaid)
+    .at(-1);
+}
+
+/**
+ * What a run did and kept in the tab a step was in; all of it where the log does not say. An input or a
+ * navigation is of the tab its step was in.
+ */
+export function inTabOf(r: RunPages, st: number): RunPages {
+  const tab = tabOf(r, st);
+  if (tab === undefined) return r;
+  const tabs = new Map<number, string | undefined>();
+  const of = (e: Entry): string | undefined => {
+    if (tabSaid(e) || !acts(e) || e.st === undefined) return tabSaid(e);
+    if (!tabs.has(e.st)) tabs.set(e.st, tabOf(r, e.st));
+    return tabs.get(e.st);
+  };
+  const here = (e: Entry) => (of(e) ?? tab) === tab;
+  return { ...r, entries: r.entries.filter(here), pages: r.pages.filter((p) => here(p.entry)) };
+}
+
 /** What a person or a navigation does to the page: typing and focus are rows that come late or by themselves. */
 const acts = (e: Entry): boolean =>
   (e.k === 'input' && /^(click|down|key|wheel|drop)/.test(e.msg)) ||
@@ -83,9 +117,10 @@ const lastAct = (r: RunPages, until: number): number | undefined => {
  * last one kept by then because something appeared, where nothing has acted on the page since (a
  * check at a test's end leaves the page as the step before it did); else the last such one of its own.
  */
-export function pageAfter(r: RunPages, st: number): KeptPage | undefined {
-  const step = r.steps.get(st);
+export function pageAfter(all: RunPages, st: number): KeptPage | undefined {
+  const step = all.steps.get(st);
   if (!step) return undefined;
+  const r = inTabOf(all, st);
   const end = endOf(step);
   const next = r.pages.find((p) => p.entry.t >= end);
   const actedSince = (until: number, by?: number) =>
@@ -101,9 +136,10 @@ export function pageAfter(r: RunPages, st: number): KeptPage | undefined {
  * The page a step acted on; for a step that acts on nothing, the one the last step before it that did
  * acted on, else the last one kept by then other than the one it left (`st` says whose it is).
  */
-export function pageBefore(r: RunPages, st: number): (KeptPage & { st?: number }) | undefined {
-  const step = r.steps.get(st);
+export function pageBefore(all: RunPages, st: number): (KeptPage & { st?: number }) | undefined {
+  const step = all.steps.get(st);
   if (!step) return undefined;
+  const r = inTabOf(all, st);
   const left = pageAfter(r, st)?.entry;
   const earlier = r.pages.filter((p) => p.entry.t <= step.t && p.entry !== left);
   const page =
@@ -118,9 +154,10 @@ export function pageBefore(r: RunPages, st: number): (KeptPage & { st?: number }
  * that acts on nothing) before it, until something else acted on it, from the log's list of what
  * changed: what is left to go by where no page was kept after the step.
  */
-export function appearedAfter(r: RunPages, st: number): string[] {
-  const step = r.steps.get(st);
+export function appearedAfter(all: RunPages, st: number): string[] {
+  const step = all.steps.get(st);
   if (!step) return [];
+  const r = inTabOf(all, st);
   const own =
     r.pages.some((p) => p.entry.st === st && beforeActing(p)) ||
     r.entries.some((e) => acts(e) && e.st === st);

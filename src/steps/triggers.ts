@@ -33,14 +33,12 @@ import {
   type SignalDef,
   textMatcher,
 } from '../records/index.ts';
-import type { TriggerItem, Triggers } from '../settings/index.ts';
+import type { HookItem, TriggerItem, Triggers } from '../settings/index.ts';
 import { pageFrame } from './capture.ts';
 import { tabOpenedAt } from './session.ts';
 import { watchRows } from './watching.ts';
 
 interface State {
-  fired: number;
-  lastAt: number;
   /** every: the timer that marks it due, and whether it is due now. */
   timer?: ReturnType<typeof setInterval>;
   due?: boolean;
@@ -74,6 +72,28 @@ const readTo = (ti: TestInfo): Read => ({
 });
 
 const started = new WeakMap<object, number>();
+/** How often each whenever line of a test has fired, and when it last did. */
+const turns = new WeakMap<object, Map<string, { fired: number; at: number }>>();
+
+/** Whether a whenever line may fire now by its own options: at most once, spaced by, delayed by. */
+export function mayFire(ti: TestInfo | undefined, name: string, item: HookItem): boolean {
+  if (!ti) return true;
+  const now = Date.now();
+  if (item.delay && now - (started.get(ti) ?? now) < item.delay) return false;
+  const last = turns.get(ti)?.get(name);
+  return !last || !(item.once || (item.gap && now - last.at < item.gap));
+}
+
+/** A whenever line fires: how often it has, this time in it. */
+export function fires(ti: TestInfo | undefined, name: string): number {
+  if (!ti) return 1;
+  const mine = turns.get(ti) ?? new Map<string, { fired: number; at: number }>();
+  turns.set(ti, mine);
+  const fired = (mine.get(name)?.fired ?? 0) + 1;
+  mine.set(name, { fired, at: Date.now() });
+  return fired;
+}
+
 const states = new WeakMap<object, Map<string, State>>();
 const loadCounts = new WeakMap<Page, number>();
 const watched = new WeakSet<Page>();
@@ -209,13 +229,12 @@ export async function fireTriggersAt(
   if (!ti) return;
   const st = states.get(ti) ?? new Map<string, State>();
   states.set(ti, st);
-  const t0 = started.get(ti) ?? Date.now();
   for (const { name, item } of list) {
     if (['step time', 'test time', 'loop', 'page blocked'].includes(item.on)) continue;
     let s = st.get(name);
     const base = phraseStart.get(ti);
     if (!s) {
-      s = { fired: 0, lastAt: 0, pages: new WeakMap(), since: base?.at ?? Date.now(), read: base?.read };
+      s = { pages: new WeakMap(), since: base?.at ?? Date.now(), read: base?.read };
       // every is a timer: it marks the row due on time; the row acts at the next safe point.
       if (item.on === 'every' && item.seconds) {
         const mine = s;
@@ -224,9 +243,8 @@ export async function fireTriggersAt(
       }
       st.set(name, s);
     }
-    const now = Date.now();
-    if (item.delay && now - t0 < item.delay) continue;
-    if (item.once && s.fired) continue;
+    // While its gap runs it still looks: what comes in it is let go by.
+    if (!mayFire(ti, name, { ...item, gap: undefined })) continue;
     let holds = false;
     const open = kit.page && !kit.page.isClosed() ? kit.page : undefined;
     const p = open ? seenPage(s, open, base) : {};
@@ -269,12 +287,7 @@ export async function fireTriggersAt(
         const def = effectiveSignals(signals)[item.signal];
         if (!def) {
           // Switched off here it is not looked for; one nobody defined is a line that can never do anything.
-          if (
-            !s.fired &&
-            !unknown.has(s) &&
-            signals?.[item.signal] !== 'off' &&
-            !DEFAULT_SIGNALS[item.signal]
-          )
+          if (!unknown.has(s) && signals?.[item.signal] !== 'off' && !DEFAULT_SIGNALS[item.signal])
             recordEvent({
               type: 'log',
               level: 'warn',
@@ -297,10 +310,8 @@ export async function fireTriggersAt(
       }
     }
     if (!holds) continue;
-    if (item.gap && s.lastAt && now - s.lastAt < item.gap) continue;
-    s.fired++;
-    s.lastAt = now;
-    recordEvent({ type: 'trigger', name, on: item.on, fired: s.fired });
+    if (!mayFire(ti, name, item)) continue;
+    recordEvent({ type: 'trigger', name, on: item.on, fired: fires(ti, name) });
     await kit.fire(name, item);
     if (s.read) s.read = readTo(ti);
   }
@@ -389,7 +400,9 @@ export function watchStep(scope: Scope, list: Placed[], ti?: TestInfo): void {
       const t0 = Date.now();
       w.timers.push(
         setTimeout(() => {
-          w.stop ??= new TriggerStop(name, item, Date.now() - t0, scope);
+          if (w.stop || !mayFire(ti, name, item)) return;
+          fires(ti, name);
+          w.stop = new TriggerStop(name, item, Date.now() - t0, scope);
           recordEvent({ type: 'trigger', name, on: item.on, stopped: true });
         }, item.over),
       );

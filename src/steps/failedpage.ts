@@ -7,7 +7,7 @@ import type { Page, TestInfo } from '@playwright/test';
 import { own } from '../own/index.ts';
 import type { FailureRead } from './failurecopy.ts';
 import { answered, outcome } from './outcome.ts';
-import { focusedBrowser } from './session.ts';
+import { tabLeft } from './session.ts';
 
 interface Failed {
   /** What was thrown, asked for its message at the end: causes are added and secrets masked on its way out. */
@@ -88,8 +88,7 @@ export function failedPages(ti: TestInfo, own: Page | undefined): FailedPages {
   const first = noted(errors[0]);
   const hard = noted(errors.find((e) => !softs.some((s) => e.includes(s))));
   return {
-    page:
-      first?.read?.page ?? [first?.page, focusedBrowser(ti)?.current, own].find((p) => p && !p.isClosed()),
+    page: first?.read?.page ?? [first?.page, tabLeft(ti), own].find((p) => p && !p.isClosed()),
     ...(first?.read ? { read: first.read } : {}),
     ...(hard?.read && hard !== first ? { stopped: hard.read } : {}),
   };

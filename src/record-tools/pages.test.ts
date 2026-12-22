@@ -179,6 +179,46 @@ test('a page kept after something else acted is not the page a step left', (t) =
   assert.equal(pageAfter(pages, 3), undefined);
 });
 
+test('a step in another tab left the page of that tab, whichever was kept next', (t) => {
+  const phrase = (t0: number, st: number, p: number, tab: string) => ({
+    t: t0,
+    k: 'phrase',
+    st,
+    p,
+    d: { tab },
+  });
+  const of = (tab: string, line: Line) => ({ ...line, d: { ...(line.d as object), tab } });
+  const lines = [
+    step(1, 0, 100, 'type the card'),
+    of('t1', kept(10, 1, 'empty')),
+    phrase(90, 1, 1, 't1'),
+    // Step 2 is in the other tab, and fails there; what runs after it is in the first one.
+    step(2, 200, 100, 'in the "Alice" Browser, click the "Nope" Button'),
+    phrase(290, 2, 4, 't2'),
+    step(3, 400, 100, 'click the "Add" Button'),
+    of('t1', kept(410, 3, 'typed')),
+    phrase(490, 3, 6, 't1'),
+  ];
+  const { pages } = project(t, lines);
+  assert.match(words(pageAfter(pages, 1))!, /"typed"/);
+  assert.match(words(pageBefore(pages, 3))!, /"typed"/);
+  assert.equal(pageAfter(pages, 2), undefined);
+  // It acted on nothing in its tab, and no page of that tab was kept before.
+  assert.equal(pageBefore(pages, 2), undefined);
+  const told = project(t, [...lines, of('t2', { t: 1500, k: 'frame', page: "Alice's" })]).pages;
+  assert.match(words(pageAfter(told, 2))!, /"Alice's"/);
+  assert.match(words(pageAfter(told, 1))!, /"typed"/);
+  // A step with steps in it was where the last of them was.
+  const nested = project(t, [
+    step(1, 0, 300, 'pay'),
+    { ...step(2, 10, 200, 'in the "Alice" Browser, click the "Pay" Button'), p: 1 },
+    phrase(200, 2, 2, 't2'),
+    of('t1', kept(400, 0, 'typed')),
+    of('t2', kept(500, 0, 'paid')),
+  ]).pages;
+  assert.match(words(pageAfter(nested, 1))!, /"paid"/);
+});
+
 const TYPE = 'enter "4242" into the "Card number" Textbox';
 const PAY = 'click the "Pay" Button';
 const OK = 'ensure the "Order placed" Text is visible';

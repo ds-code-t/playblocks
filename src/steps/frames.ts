@@ -41,6 +41,7 @@ import { fieldsHold, MASK, maskDeep, maskStamp, maskText } from '../template/ind
 import type { FeedStamp } from '../watch/index.ts';
 import { handOn, pageRead, pageStamp, readBefore, snapshotOf, type StepRead } from './capture.ts';
 import { log, type LogOptions } from './outcome.ts';
+import { tabKey } from './session.ts';
 
 /** A frame just taken, with the bytes of the assets its drawing names. */
 interface Taken {
@@ -184,6 +185,8 @@ interface FrameNote {
   acted?: string;
   /** A Frozen Page check's name, for a page a failed check saw. */
   check?: string;
+  /** The tab it is of (`tabKey`), or the app. */
+  tab?: string;
 }
 
 /** The frame each test kept last: the next one is kept as its changes against it. */
@@ -333,7 +336,8 @@ export async function keepStepFrame(
     if (stamp && after && stamp.content === after.content) lastTaken.set(page, { stamp: after, held });
     else lastTaken.delete(page);
   }
-  const note: FrameNote = { name: phrase, sentence, ...(target ? { target } : {}) };
+  const tab = tabKey(ti, page);
+  const note: FrameNote = { name: phrase, sentence, tab, ...(target ? { target } : {}) };
   waitingOf(ti).push({ held, note, when });
   await writeHeldFrames(ti, HOLD_ELEMENTS);
   return note;
@@ -392,9 +396,11 @@ export async function checkPage(
           // accept it as the new saved page.
           const ti = currentTestInfo();
           if (ti)
-            await keepFrame(ti, now, { name: `the frozen page "${name}"`, check: name }).catch(
-              () => undefined,
-            );
+            await keepFrame(ti, now, {
+              name: `the frozen page "${name}"`,
+              check: name,
+              tab: tabKey(ti, page),
+            }).catch(() => undefined);
           throw new PbError(
             'E_ASSERT',
             `${likenessLine(l, `the frozen page "${name}"`)}, needs ${Math.round(closeness * 100)}%${likenessChanges(l)}`,

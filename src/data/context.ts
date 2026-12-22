@@ -376,6 +376,12 @@ async function reported<T>(
   );
 }
 
+let runSteps = <T>(fn: () => Promise<T>): Promise<T> => fn();
+/** The step library runs what a step holds: where its steps are goes with them, and is nobody else's. */
+export function useStepRunner(run: typeof runSteps): void {
+  runSteps = run;
+}
+
 /** A Playwright step with its own data scope. Outside a test it just runs fn in a child scope. */
 export async function step<T>(title: string, fn: () => T | Promise<T>, opts: StepOptions = {}): Promise<T> {
   if (opts.skip) {
@@ -488,12 +494,14 @@ export async function step<T>(title: string, fn: () => T | Promise<T>, opts: Ste
         }),
       ),
     ) as Promise<T>;
-  return reported(title, body, {
-    box: opts.box,
-    begun: (me) => {
-      chain.step = me;
-    },
-  });
+  return runSteps(() =>
+    reported(title, body, {
+      box: opts.box,
+      begun: (me) => {
+        chain.step = me;
+      },
+    }),
+  );
 }
 
 /** What a flow is called with: named values (a map), plus the reserved keys below. */
@@ -597,7 +605,7 @@ function fileKey(file: string): string {
   } catch {}
   return process.platform === 'win32' ? f.toLowerCase() : f;
 }
-const flowInputs = new AsyncLocalStorage<{ page?: unknown; parent: Scope }>();
+const flowCallers = new AsyncLocalStorage<Scope>();
 type FlowHook = (input: FlowInput, scope: Scope, opts: FlowOptions) => void | Promise<void>;
 const flowHooks: FlowHook[] = [];
 const flowFailHooks: ((name: string, opts: FlowOptions, error: unknown) => void)[] = [];
@@ -612,16 +620,10 @@ export function onFlowStart(fn: FlowHook): void {
   flowHooks.push(fn);
 }
 
-/** The page a flow was given on purpose, if any (the step library reads it). */
-export function flowPage(): unknown {
-  return flowInputs.getStore()?.page;
-}
-
 /** The current flow's caller, reachable on purpose ({{parent: key}} or input.parent). */
 export function flowParent(): FlowParent | undefined {
-  const f = flowInputs.getStore();
-  if (!f) return undefined;
-  return { name: f.parent.name, get: (path) => f.parent.get(path) };
+  const caller = flowCallers.getStore();
+  return caller && { name: caller.name, get: (path) => caller.get(path) };
 }
 
 /**
@@ -699,7 +701,7 @@ export function flow<R>(
       isFlow: true,
     };
     if (!opts.name) implicitNames.add(stepOpts);
-    return flowInputs.run({ page: input.page, parent: caller }, () =>
+    return flowCallers.run(caller, () =>
       step(
         name,
         async () => {

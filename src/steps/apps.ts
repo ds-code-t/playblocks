@@ -25,6 +25,7 @@ import { applyOverrides, type SNode, Snapshot } from '../snapshot/index.ts';
 import { maskText } from '../template/index.ts';
 import type { AppRef } from './grammar.ts';
 import type { DriverHost } from './finder.ts';
+import { appOfFocus, focusHere, goTo, withApp } from './focus.ts';
 import { graftPlan } from './graft.ts';
 import { windowHolds } from './given.ts';
 import { appOf } from './held.ts';
@@ -58,12 +59,13 @@ export interface App {
   pid?: number;
   driver: Driver;
   host: DriverHost;
+  /** It is closed, or let go of: it is no app of the test any more. */
+  closed?: true;
 }
 
 interface AppState {
+  /** The apps the test has. Which of them is in focus goes with the steps (`focus.ts`). */
   apps: App[];
-  focus?: App;
-  focused: App[];
   n: number;
 }
 
@@ -74,7 +76,7 @@ function stateOf(info: TestInfo | undefined): AppState {
   const k = info ?? NO_TEST;
   let s = states.get(k);
   if (!s) {
-    s = { apps: [], focused: [], n: 0 };
+    s = { apps: [], n: 0 };
     states.set(k, s);
   }
   return s;
@@ -239,7 +241,7 @@ function hostFor(app: Omit<App, 'host'>, cwd: string): DriverHost {
       const prev = h.last;
       h.last = new Snapshot(withThresholds(applyOverrides(await app.driver.snapshot())));
       windowHolds(appOf(h), h.last);
-      if (prev) await noteDesktopChanges(prev, h.last, app.driver).catch(() => undefined);
+      if (prev) await noteDesktopChanges(prev, h.last, app).catch(() => undefined);
       const title = h.last.file.meta?.title;
       if (typeof title === 'string' && title) (app as App).title = title;
       return h.last;
@@ -258,7 +260,11 @@ const NOTABLE_DESKTOP = new Set(['dialog', 'alertdialog', 'alert', 'menu', 'tool
  * appeared. Seen at the next capture, not the instant it happened: live UI Automation events
  * are tuned on a real desktop.
  */
-async function noteDesktopChanges(prev: Snapshot, now: Snapshot, driver: App['driver']): Promise<void> {
+async function noteDesktopChanges(
+  prev: Snapshot,
+  now: Snapshot,
+  { key: tab, driver }: Pick<App, 'key' | 'driver'>,
+): Promise<void> {
   const key = (n: SNode) => `${n.role}\u0001${n.name}`;
   const count = (s: Snapshot) => {
     const m = new Map<string, SNode[]>();
@@ -276,7 +282,7 @@ async function noteDesktopChanges(prev: Snapshot, now: Snapshot, driver: App['dr
     for (const n of ns.slice((b.get(k) ?? []).length))
       changes.push({ t, kind: 'hide', text: n.text.slice(0, 200), name: maskText(n.name), role: n.role });
   if (!changes.length) return;
-  recordEvent({ type: 'delta', changes: changes.slice(0, 200) });
+  recordEvent({ type: 'delta', tab, changes: changes.slice(0, 200) });
   const shown = changes.find((c) => c.kind === 'appear' && NOTABLE_DESKTOP.has(c.role));
   if (shown) {
     const { attachPicture } = await import('./run.ts');
@@ -285,24 +291,11 @@ async function noteDesktopChanges(prev: Snapshot, now: Snapshot, driver: App['dr
   }
 }
 
-function focus(st: AppState, app: App | undefined): void {
-  st.focus = app;
-  if (app) st.focused = [...st.focused.filter((x) => x !== app), app];
-}
-
 /** The app in focus, if an app (not a browser) is in focus. */
-export function focusedApp(info: TestInfo | undefined): App | undefined {
-  return stateOf(info).focus;
-}
-
-/** Put a browser back in focus (switching to or opening a browser does this). */
-export function unfocusApps(info: TestInfo | undefined): void {
-  stateOf(info).focus = undefined;
-}
+export const focusedApp = (info: TestInfo | undefined): App | undefined => appOfFocus(focusHere(info));
 
 export function allApps(info: TestInfo | undefined): { apps: App[]; focus?: App } {
-  const st = stateOf(info);
-  return { apps: st.apps, focus: st.focus };
+  return { apps: stateOf(info).apps, focus: focusedApp(info) };
 }
 
 async function adopt(
@@ -371,7 +364,7 @@ export async function openApp(
     { app: program, ...(o.window ? { window: o.window } : {}) },
     { ...o, launched: true },
   );
-  focus(stateOf(info), app);
+  switchApp(info, app);
   return app;
 }
 
@@ -407,8 +400,9 @@ export async function findApp(
   }
 }
 
+/** The steps here go to an app. */
 export function switchApp(info: TestInfo | undefined, app: App): void {
-  focus(stateOf(info), app);
+  goTo(info, withApp(focusHere(info), app));
 }
 
 /**
@@ -417,7 +411,7 @@ export function switchApp(info: TestInfo | undefined, app: App): void {
  */
 export async function closeApp(info: TestInfo | undefined, app?: App): Promise<App | undefined> {
   const st = stateOf(info);
-  const a = app ?? st.focus;
+  const a = app ?? focusedApp(info);
   if (!a)
     throw new PbError('E_STATE', 'there is no app to close', {
       possibleCause:
@@ -425,18 +419,16 @@ export async function closeApp(info: TestInfo | undefined, app?: App): Promise<A
     });
   await desktopTurn(() => a.driver.close()).catch(() => {});
   st.apps = st.apps.filter((x) => x !== a);
-  st.focused = st.focused.filter((x) => x !== a);
-  if (st.focus === a) st.focus = st.focused.at(-1);
-  return st.focus;
+  a.closed = true;
+  return focusedApp(info);
 }
 
 /** Close every app the test launched, and let go of the ones it found (PlayBlocks' test does this). */
 export async function closeTestApps(info: TestInfo | undefined): Promise<void> {
   const st = stateOf(info);
   for (const a of [...st.apps].reverse()) await desktopTurn(() => a.driver.close()).catch(() => {});
+  for (const a of st.apps) a.closed = true;
   st.apps = [];
-  st.focused = [];
-  st.focus = undefined;
 }
 
 /** One app as {{$APPS}} shows it. */

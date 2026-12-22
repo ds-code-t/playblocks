@@ -28,6 +28,7 @@ import type { SNode, Snapshot } from '../snapshot/index.ts';
 import { MASK, secretTyped } from '../template/index.ts';
 import { feedOf, type Watch } from '../watch/index.ts';
 import { frameForBell, lastFrame } from './capture.ts';
+import { tabKey } from './session.ts';
 
 /** How often the light bell reads the page's stamp while it listens (ms). */
 const BELL_MS = 250;
@@ -275,7 +276,7 @@ async function captureAppeared(
   await keepInTurn(
     ti,
     { frame, words: () => pageWords(snap), assets, ms: Date.now() - t, elements: read.elements },
-    { name: `when ${label} appeared`.slice(0, 160) },
+    { name: `when ${label} appeared`.slice(0, 160), tab: tabKey(ti, page) },
   );
 }
 

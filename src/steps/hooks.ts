@@ -16,6 +16,7 @@ import { recordEvent } from '../records/index.ts';
 import { sourceLevel } from '../snapshot/index.ts';
 import { type Impact, type Level, mayRun, PbError, type Where } from '../registry/index.ts';
 import { defineBuiltIn } from '../template/index.ts';
+import { fires, mayFire } from './triggers.ts';
 import { auditSnapshot } from './auditblock.ts';
 import {
   currentSettings,
@@ -189,7 +190,8 @@ export async function runHooks(moment: HookMoment, info: HookInfo, kit: HookKit)
   const list = hookItems(moment);
   if (!list.length) return;
   for (const [name, item] of list) {
-    if (!applies(item, info, kit)) continue;
+    if (!applies(item, info, kit) || !mayFire(kit.ti, name, item)) continue;
+    fires(kit.ti, name);
     deepHook(moment, name);
     const kind = hookKind(item);
     if (kind.where === 'workbench' && runKind() === 'plain') {

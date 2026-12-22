@@ -66,7 +66,7 @@ import {
 } from './trend.ts';
 import { matcherOf } from '../search-core/index.ts';
 import { runsOwn } from './owncost.ts';
-import { looksAtFailure, newOnPage, pageAfter, pagesOf } from './pages.ts';
+import { inTabOf, looksAtFailure, newOnPage, pageAfter, pagesOf } from './pages.ts';
 import { categoryTokens, entryInCategory, stepIndexes } from './sentence.ts';
 
 const tags = { input: ['control'], view: ['full'], on: ['cli', 'mcp', 'gui'], effect: 'read' } as const;
@@ -872,7 +872,8 @@ export const shotsAt = defineOp({
     const results = resultsDir(ctx.cwd);
     const r = runOf(results, i.run);
     const kept = pagesOf(results, r);
-    const m = momentsOf(kept.entries);
+    // What a step left is on the tab it was in: another one's picture and page are not of it.
+    const m = momentsOf((i.step === undefined ? kept : inTabOf(kept, i.step)).entries);
     const f = i.step !== undefined ? pictureOfStep(m, i.step) : momentAt(m, i.t ?? 0).picture;
     if (!f)
       return reply(

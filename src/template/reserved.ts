@@ -31,15 +31,35 @@ interface Reserved {
   /** What a built-in one holds, and a path into it. */
   about?: string;
   example?: string;
-  value?: unknown;
-  known?: boolean;
-  at?: number;
+  /** What its value goes with: steps that run at once each read their own (the browser in focus). */
+  of?: () => object;
+  /** The values worked out, by what each goes with, and the last of all. */
+  values: WeakMap<object, Kept>;
+  last?: Kept;
+  /** Counts up as its values grow old before their time. */
+  round: number;
+}
+
+interface Kept {
+  value: unknown;
+  at: number;
+  round: number;
+}
+
+/** What a value is that goes with nothing: one for all. */
+const ALL = {};
+const keptOf = (r: Reserved): Kept | undefined => r.values.get(r.of?.() ?? ALL);
+
+function keep(r: Reserved, value: unknown, of = r.of?.() ?? ALL): void {
+  r.last = { value, at: Date.now(), round: r.round };
+  r.values.set(of, r.last);
 }
 
 const NAME = /^[A-Z][A-Z0-9_]*$/;
 const table = new Map<string, Reserved>();
 
-function define(name: string, r: Reserved): void {
+function define(name: string, given: Omit<Reserved, 'values' | 'round'>): void {
+  const r: Reserved = { ...given, values: new WeakMap(), round: 0 };
   if (!NAME.test(name))
     throw new PbError('E_INPUT', `a reserved name is in capitals (letters, digits, _), got "${name}"`, {
       possibleCause:
@@ -76,9 +96,9 @@ export function defineBuiltIn(
   name: string,
   kind: 'constant' | 'live',
   fn: Fn,
-  said: { about: string; example: string; cache?: number },
+  said: { about: string; example: string; cache?: number; of?: () => object },
 ): void {
-  define(name, { kind, fn, builtIn: true, cache: said.cache, about: said.about, example: said.example });
+  define(name, { kind, fn, builtIn: true, ...said });
 }
 
 /** PlayBlocks' own reserved objects, each with what it holds and a path into it. */
@@ -111,15 +131,15 @@ function reservedIn(text: string): string[] {
 export async function refreshReserved(text: string, liveCache = 250): Promise<void> {
   for (const name of reservedIn(text)) {
     const r = table.get(name)!;
-    const fresh = r.known && (r.kind === 'constant' || Date.now() - (r.at ?? 0) < (r.cache ?? liveCache));
-    if (fresh) continue;
+    const had = keptOf(r);
+    const young = had?.round === r.round && Date.now() - had.at < (r.cache ?? liveCache);
+    if (had && (r.kind === 'constant' || young)) continue;
+    const of = r.of?.();
     try {
-      r.value = await r.fn();
+      keep(r, await r.fn(), of);
     } catch (e) {
       throw new PbError('E_STATE', `$${name} could not be worked out: ${(e as Error).message}`);
     }
-    r.known = true;
-    r.at = Date.now();
   }
 }
 
@@ -128,22 +148,19 @@ export function reservedValues(src: string): Record<string, unknown> {
   const out: Record<string, unknown> = {};
   for (const name of reservedIn(src)) {
     const r = table.get(name)!;
-    if (!r.known && r.kind === 'constant') {
+    if (!r.last && r.kind === 'constant') {
       const v = r.fn();
-      if (!(v instanceof Promise)) {
-        r.value = v;
-        r.known = true;
-        r.at = Date.now();
-      }
+      if (!(v instanceof Promise)) keep(r, v);
     }
-    if (r.known) out[name] = r.value;
+    const had = keptOf(r) ?? r.last;
+    if (had) out[name] = had.value;
   }
   return out;
 }
 
 /** Mark live values as old, so the next read works them out again (after a phrase changed the page or browser). */
 export function staleReserved(names?: string[]): void {
-  for (const [n, r] of table) if (r.kind === 'live' && (!names || names.includes(n))) r.at = 0;
+  for (const [n, r] of table) if (r.kind === 'live' && (!names || names.includes(n))) r.round++;
 }
 
 // ---------- $INITIATOR ----------

@@ -5,14 +5,14 @@
 // pass gives its steps a counter (the pass number, from 1). A safety limit (passes and time) makes
 // a condition that never comes true an error instead of an endless loop: running out always throws.
 import type { TriggerItem } from '../settings/index.ts';
-import { stopIfTold } from './triggers.ts';
+import { fires, mayFire, stopIfTold } from './triggers.ts';
 import { recordEvent } from '../records/index.ts';
 import { data, step } from '../data/index.ts';
 import { durationMs } from '../lexicon/index.ts';
 import { PbError } from '../registry/index.ts';
 import { hasReference, isReference, resolve, truthy } from '../template/index.ts';
 import { startPass, switchedOn } from './loop.ts';
-import { inPlace, itemsOf, pb } from './run.ts';
+import { currentTestInfo, inPlace, itemsOf, pb } from './run.ts';
 import { readQuery } from './bind.ts';
 import { currentSettings, rowsInForce, type SettingsPatch, startProfile } from '../settings/index.ts';
 import { currentScope, markLoop, setLoopPass } from '../data/index.ts';
@@ -208,10 +208,13 @@ export async function repeat(
       stopIfTold();
       const t0 = started;
       const dog = dogs.find(
-        ([, d]) =>
-          (d.passes !== undefined && pass >= d.passes) || (d.over !== undefined && Date.now() - t0 > d.over),
+        ([name, d]) =>
+          ((d.passes !== undefined && pass >= d.passes) ||
+            (d.over !== undefined && Date.now() - t0 > d.over)) &&
+          mayFire(currentTestInfo(), name, d),
       );
       if (dog) {
+        fires(currentTestInfo(), dog[0]);
         recordEvent({ type: 'trigger', name: dog[0], on: 'loop', stopped: true });
         if (dog[1].cleanup) await pb(dog[1].cleanup);
         break;

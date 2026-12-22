@@ -322,9 +322,11 @@ export function buildEntries(b: BuildInput, tpl: Templates): { entries: Entry[];
           ...(ev.status === 'failed' ? { ok: false as const } : {}),
           // The level the phrase ran at and the level it needed (level.steps), and what
           // PlayBlocks' own work in it came to.
-          ...(ev.level || ev.counters || ev.own
+          // The tab it ran in, or the app.
+          ...(ev.level || ev.counters || ev.own || ev.tab
             ? {
                 d: {
+                  ...(ev.tab ? { tab: String(ev.tab) } : {}),
                   ...(ev.level ? { level: ev.level, needs: ev.needs } : {}),
                   ...(ev.counters ? { counters: ev.counters } : {}),
                   ...(ev.own ? { own: ownOf(ev.own as PhraseCost) } : {}),
@@ -374,9 +376,10 @@ export function buildEntries(b: BuildInput, tpl: Templates): { entries: Entry[];
           k: 'shot',
           msg: clip(String(ev.name ?? 'screenshot')),
           ref: [`img:${String(ev.img)}`],
-          ...(ev.same || ev.file || ev.masked || ev.bytes
+          ...(ev.same || ev.file || ev.masked || ev.bytes || ev.tab
             ? {
                 d: {
+                  ...(ev.tab ? { tab: String(ev.tab) } : {}),
                   ...(ev.bytes ? { bytes: ev.bytes } : {}),
                   ...(ev.same ? { same: true } : {}),
                   ...(ev.masked ? { masked: true } : {}),
@@ -400,6 +403,7 @@ export function buildEntries(b: BuildInput, tpl: Templates): { entries: Entry[];
             ...(ev.acted ? { acted: String(ev.acted) } : {}),
             ...(ev.check ? { check: String(ev.check) } : {}),
             ...(ev.url ? { url: String(ev.url) } : {}),
+            ...(ev.tab ? { tab: String(ev.tab) } : {}),
             ...(ev.bytes ? { bytes: ev.bytes } : {}),
           },
         };
@@ -454,6 +458,7 @@ export function buildEntries(b: BuildInput, tpl: Templates): { entries: Entry[];
           k: 'delta',
           msg: clip(`${n('appear')} appeared, ${n('change')} changed, ${n('hide')} went away`),
           d: {
+            ...(ev.tab ? { tab: String(ev.tab) } : {}),
             changes: ch.slice(0, 60).map((c) => ({ ...c, t: Math.max(0, c.t - t0) })),
             ...(ch.length > 60 ? { more: ch.length - 60 } : {}),
           },

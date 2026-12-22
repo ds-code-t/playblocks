@@ -2,12 +2,14 @@
 // page (alert, confirm, prompt, "leave this page?") is answered the moment it opens by the first
 // "page blocked" trigger in force whose step is one dialog phrase. Kept apart from triggers.ts,
 // which settings.ts imports, so reading the step does not import the grammar into that cycle.
+import type { TestInfo } from '@playwright/test';
 import { recordEvent } from '../records/index.ts';
 import { parseSentence } from './grammar.ts';
 import { maskLine } from './readas.ts';
 import { onPageBlocked } from './session.ts';
 import { writtenText } from './slots.ts';
 import type { TriggerItem } from '../settings/index.ts';
+import { fires, mayFire } from './triggers.ts';
 
 /** The answer a "page blocked" trigger gives: its step read as one dialog phrase. */
 export function dialogAnswerOf(
@@ -44,12 +46,11 @@ export function answerWhileBlock(list: { name: string; item: TriggerItem }[]): (
 }
 
 /** For one test: the "page blocked" rows in force (the test's and the running blocks', innermost first) answer its page dialogs. */
-export function answerBlockedPages(inForce: { name: string; item: TriggerItem }[]): void {
+export function answerBlockedPages(ti: TestInfo, inForce: { name: string; item: TriggerItem }[]): void {
   const base = inForce.filter((x) => x.item.on === 'page blocked');
-  const fired = new Set<string>();
   onPageBlocked((d) => {
     for (const { name, item } of [...[...blockAnswers].reverse().flat(), ...base]) {
-      if (item.once && fired.has(name)) continue;
+      if (!mayFire(ti, name, item)) continue;
       const a = dialogAnswerOf(item);
       if (!a) {
         recordEvent({
@@ -59,7 +60,7 @@ export function answerBlockedPages(inForce: { name: string; item: TriggerItem }[
         });
         continue;
       }
-      fired.add(name);
+      fires(ti, name);
       recordEvent({
         type: 'log',
         level: 'info',

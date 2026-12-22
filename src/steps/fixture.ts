@@ -249,7 +249,7 @@ export const test: TestType<
         const { triggers, definedAt } = triggersInForce(testScope);
         const placed = triggersHere(triggers, definedAt);
         triggerTestStart(info);
-        answerBlockedPages(placed);
+        answerBlockedPages(info, placed);
         const dogs = triggersHere(triggers, definedAt).filter((x) => x.item.on === 'test time');
         if (dogs.length) watchStep(testScope, dogs, info);
       }

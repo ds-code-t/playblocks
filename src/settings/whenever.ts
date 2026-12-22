@@ -20,6 +20,12 @@ export interface HookItem {
   };
   /** A default row that is off until a block switches it on (whenever: { name: 'on' }). */
   off?: true;
+  /** Fire at most once (per test). */
+  once?: boolean;
+  /** At least this many ms between firings. */
+  gap?: number;
+  /** Start only this many ms after the test started. */
+  delay?: number;
 }
 
 /** Hooks by moment, each a map of named items; 'off' switches an inherited item off. */
@@ -82,12 +88,6 @@ export interface TriggerItem extends HookItem {
   on: TriggerOn;
   /** every: how often, in seconds. */
   seconds?: number;
-  /** Fire at most once (per test). */
-  once?: boolean;
-  /** At least this many ms between firings. */
-  gap?: number;
-  /** Start checking only this many ms after the test started. */
-  delay?: number;
   /** step time, test time: the limit in ms. loop: the time limit of one loop, in ms. */
   over?: number;
   /** loop: the most passes of one loop. */

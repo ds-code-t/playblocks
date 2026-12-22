@@ -5,15 +5,14 @@ import { finishedStep, finishedSteps } from '../data/index.ts';
 import type { Adapter, Thing } from '../lexicon/index.ts';
 import { PbError } from '../registry/index.ts';
 import { resolve } from '../template/index.ts';
-import { getBrowserProp, getStored } from './browserprops.ts';
-import type { Session } from './session.ts';
+import { getBrowserProp, getStored, type InTab } from './browserprops.ts';
 
 /** Where a line runs, as far as what is outside the page goes. */
 interface Place {
   /** The page's address and title now (an app's window title). */
   where(): Promise<{ url: string; title: string }>;
-  /** The browser in focus; undefined in an app. */
-  browser?(): Session | undefined;
+  /** The browser in focus, and its tab; undefined in an app. */
+  browser?(): InTab | undefined;
 }
 
 const STORES = { cookie: 'cookie', 'local-storage': 'local', 'session-storage': 'session' } as const;
@@ -51,14 +50,14 @@ const READ: Record<
     return member === 'url' ? at.url : at.title;
   },
   async Browser(p, member, name = '') {
-    const s = p.browser?.();
-    if (!s)
+    const at = p.browser?.();
+    if (!at)
       throw cannot(
         `no browser is open here to read its ${member} from`,
         'the step runs in an app, or before a page is opened',
       );
     const store = STORES[member as keyof typeof STORES];
-    return store ? getStored(s, store, name) : getBrowserProp(s, name);
+    return store ? getStored(at, store, name) : getBrowserProp(at, name);
   },
   async Step(_p, member, _name, of) {
     const rec = stepMeant(of);
